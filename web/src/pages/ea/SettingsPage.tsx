@@ -27,11 +27,11 @@ export function SettingsPage() {
     <EaPage active="impostazioni" title={t("ea.order.impostazioni")}>
       {!canWrite ? (
         <p className="m-0 max-w-3xl text-muted" data-testid="impostazioni-senza-permesso">
-          {t("ea.order.impostazioniPermesso")}
+          {t("ea.order.settingsPermission")}
         </p>
       ) : (
         <>
-          <p className="m-0 max-w-3xl text-muted">{t("ea.order.impostazioniIntro")}</p>
+          <p className="m-0 max-w-3xl text-muted">{t("ea.order.settingsIntro")}</p>
           <ErrorNote error={types.error ?? settings.error} />
           <RelationTypes types={types.data?.items ?? []} canWrite />
           <Technologies canWrite />

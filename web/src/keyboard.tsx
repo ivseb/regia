@@ -314,7 +314,7 @@ export function CreateDialog({
           </label>
           {report && (
             <div className="flex flex-col gap-2" data-testid="crea-segnala">
-              <p className="m-0 text-[13px] text-muted">{t("keyboard.createKinds.segnala.testo")}</p>
+              <p className="m-0 text-[13px] text-muted">{t("keyboard.createKinds.report.testo")}</p>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -324,7 +324,7 @@ export function CreateDialog({
                     navigate({ to: "/risks", search: { tab: "risks", report: true } as never });
                   }}
                 >
-                  {t("keyboard.createKinds.segnala.apri")}
+                  {t("keyboard.createKinds.report.open")}
                 </button>
                 <button type="button" className="btn" onClick={onClose}>
                   {t("keyboard.create.cancel")}
@@ -338,7 +338,7 @@ export function CreateDialog({
                 {isWork
                   ? t("keyboard.create.space")
                   : current === "test_case"
-                    ? t("keyboard.createKinds.spazioTest")
+                    ? t("keyboard.createKinds.testSpace")
                     : t("keyboard.create.docSpace")}
               </span>
               <Select value={spaceKey} onChange={(e) => setSpace(e.target.value)}>

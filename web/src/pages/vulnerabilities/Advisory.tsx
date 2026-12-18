@@ -14,12 +14,12 @@ export function Advisory({ items }: { items: WithAlert[] }) {
         <span className="flex flex-wrap gap-x-3">
           {a.urls.map((u, i) => (
             <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="break-all">
-              {a.urls.length === 1 ? tr("remedies.avviso.leggi") : tr("remedies.avviso.leggi_n", { n: i + 1 })}
+              {a.urls.length === 1 ? tr("remedies.avviso.leggi") : tr("remedies.avviso.read_n", { n: i + 1 })}
             </a>
           ))}
         </span>
       )}
-      {!a.description && <span className="text-muted">{tr("remedies.avviso.senza_descrizione")}</span>}
+      {!a.description && <span className="text-muted">{tr("remedies.avviso.no_description")}</span>}
     </div>
   );
 }

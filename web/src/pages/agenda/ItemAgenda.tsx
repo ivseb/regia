@@ -44,7 +44,7 @@ export function BookNext({ refKey, organo }: { refKey: string; organo?: string |
   return (
     <div className="flex min-w-0 flex-col gap-1.5" data-testid="prenota-nel-percorso">
       {mine.length > 0 ? (
-        <ul className="m-0 flex list-none flex-col p-0" aria-label={t("agenda.elemento.prenotazioni")}>
+        <ul className="m-0 flex list-none flex-col p-0" aria-label={t("agenda.elemento.bookings")}>
           {mine.map((b) => (
             <Entry key={b.id} b={b} />
           ))}
@@ -58,18 +58,18 @@ export function BookNext({ refKey, organo }: { refKey: string; organo?: string |
             onClick={() => setOpen(!open)}
             data-testid="prenota-organo"
           >
-            {t("agenda.percorso.prenota", { body: body.name })}
+            {t("agenda.percorso.book", { body: body.name })}
           </button>
           {!open && (
             <span className="text-[12.5px] text-muted">
               {slots.length > 0
-                ? t("agenda.percorso.libere", {
+                ? t("agenda.percorso.freeOnes", {
                     dates: slots
                       .slice(0, 3)
                       .map((x) => slotWhen(x))
                       .join(" · "),
                   })
-                : t("agenda.prenota.nessunaLibera")}
+                : t("agenda.book.noneFree")}
             </span>
           )}
         </>
@@ -90,11 +90,7 @@ export function ElementBookings({ refKey }: { refKey: string }) {
   const items = bookings.data?.items ?? [];
   if (items.length === 0) return null;
   return (
-    <section
-      className="flex flex-col gap-1"
-      aria-label={t("agenda.elemento.prenotazioni")}
-      data-testid="agenda-elemento"
-    >
+    <section className="flex flex-col gap-1" aria-label={t("agenda.elemento.bookings")} data-testid="agenda-elemento">
       <SectionTitle>{t("agenda.elemento.sedute")}</SectionTitle>
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((b) => (
@@ -251,10 +247,10 @@ export function Book({
       onSubmit={submit}
       data-testid="prenota-pannello"
     >
-      <h4 className="m-0 text-[15px] font-semibold">{t("agenda.prenota.titolo", { body: body.name })}</h4>
+      <h4 className="m-0 text-[15px] font-semibold">{t("agenda.book.titolo", { body: body.name })}</h4>
       <fieldset className="m-0 flex flex-col border-0 p-0">
-        <legend className="label pb-1">{t("agenda.prenota.finestra")}</legend>
-        {slots.length === 0 && <p className="m-0 text-[13px] text-muted">{t("agenda.prenota.nessunaLibera")}</p>}
+        <legend className="label pb-1">{t("agenda.book.finestra")}</legend>
+        {slots.length === 0 && <p className="m-0 text-[13px] text-muted">{t("agenda.book.noneFree")}</p>}
         {slots.map((s) => (
           <label key={s.meeting_id} className="touch-44 flex items-start gap-2 border-b border-hair py-2 md:min-h-0">
             <input
@@ -268,26 +264,26 @@ export function Book({
               <span className="font-semibold first-letter:uppercase">{slotWhen(s)}</span>
               <span className="text-[12.5px] text-muted">
                 {s.location && <>{s.location} · </>}
-                {t("agenda.finestre.posti", { free: s.free, capacity: s.capacity })} ·{" "}
-                {t("agenda.prenota.minuti", { minutes: s.slot_minutes })}
+                {t("agenda.finestre.seats", { free: s.free, capacity: s.capacity })} ·{" "}
+                {t("agenda.book.minuti", { minutes: s.slot_minutes })}
               </span>
             </span>
           </label>
         ))}
       </fieldset>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("agenda.prenota.nota")}</span>
+        <span className="label">{t("agenda.book.nota")}</span>
         <textarea
           className="field min-h-20"
           maxLength={2000}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder={t("agenda.prenota.notaEsempio")}
+          placeholder={t("agenda.book.noteExample")}
         />
       </label>
       <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-        <legend className="label pb-1">{t("agenda.prenota.allegati")}</legend>
-        <p className="m-0 text-[12.5px] text-muted">{t("agenda.prenota.allegatiAiuto")}</p>
+        <legend className="label pb-1">{t("agenda.book.allegati")}</legend>
+        <p className="m-0 text-[12.5px] text-muted">{t("agenda.book.attachmentsHelp")}</p>
         {(atts.data?.items ?? []).map((a) => (
           <label key={a.id} className="flex items-center gap-2 border-b border-hair py-1.5">
             <input type="checkbox" checked={chosen.includes(a.id)} onChange={() => toggle(a.id)} />
@@ -296,10 +292,10 @@ export function Book({
           </label>
         ))}
         {atts.data && atts.data.items.length === 0 && (
-          <p className="m-0 text-[12.5px] text-muted">{t("agenda.prenota.nessunAllegato")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("agenda.book.noAttachment")}</p>
         )}
         <label className="btn touch-44 mt-1 inline-flex cursor-pointer items-center self-start py-1 text-[12.5px]">
-          {uploading ? t("agenda.prenota.caricamento") : t("agenda.prenota.carica")}
+          {uploading ? t("agenda.book.caricamento") : t("agenda.book.carica")}
           <input
             type="file"
             multiple
@@ -313,7 +309,7 @@ export function Book({
       </fieldset>
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary touch-44" disabled={book.isPending || uploading || !meeting}>
-          {t("agenda.prenota.conferma")}
+          {t("agenda.book.conferma")}
         </button>
         <button type="button" className="btn touch-44" onClick={onDone}>
           {t("agenda.indietro")}
@@ -354,7 +350,7 @@ export function Entry({ b }: { b: Booking }) {
         <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13.5px]" data-testid="esito-atteso">
           <span className="font-semibold">
             {b.delivered_at
-              ? t("agenda.esito.consegnatoDa", { body: b.body })
+              ? t("agenda.esito.deliveredBy", { body: b.body })
               : t("agenda.esito.atteso", { body: b.body, date: dayOf(b.promised_at) })}
           </span>
           <DeadlineOutcome
@@ -369,12 +365,12 @@ export function Entry({ b }: { b: Booking }) {
         </p>
       )}
       {b.status === "held" && !b.promised_at && (
-        <p className="m-0 text-[13px] text-muted">{t("agenda.esito.nonPromesso", { body: b.body })}</p>
+        <p className="m-0 text-[13px] text-muted">{t("agenda.esito.notPromised", { body: b.body })}</p>
       )}
       {b.outcome_note && <p className="m-0 max-w-2xl whitespace-pre-wrap text-[13.5px]">{b.outcome_note}</p>}
       {b.note && (
         <p className="m-0 max-w-2xl whitespace-pre-wrap text-[13px] text-muted">
-          {t("agenda.nostraNota", { note: b.note })}
+          {t("agenda.ourNote", { note: b.note })}
         </p>
       )}
       <BookingAttachments files={b.attachments} />
@@ -384,7 +380,7 @@ export function Entry({ b }: { b: Booking }) {
           type="button"
           className="touch-44 inline-flex items-center self-start text-[12.5px] text-muted underline hover:text-danger md:min-h-0"
           disabled={cancel.isPending}
-          onClick={() => window.confirm(t("agenda.annullaConferma")) && cancel.mutate()}
+          onClick={() => window.confirm(t("agenda.cancelConfirm")) && cancel.mutate()}
         >
           {t("agenda.annulla")}
         </button>

@@ -522,7 +522,7 @@ export default {
 
   "ea.dependencies.workItems.architettura": "Between applications and assets",
   "ea.dependencies.workItems.lavoro": "Between work items",
-  "ea.dependencies.workItems.lavoroAiuto":
+  "ea.dependencies.workItems.workHelp":
     "Work packages, impacts and other items that depend on each other: they are not applications, even when the title repeats an application's name.",
   "ea.dependencies.workItems.di": "{type} of {parent}",
 } satisfies Translation<typeof it>;

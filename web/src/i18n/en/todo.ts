@@ -241,7 +241,7 @@ export default {
   "todo.today.due": "Due {date}",
   "todo.today.overdue": "Overdue since {date}",
   "todo.today.none": "Nothing is assigned to you.",
-  "todo.today.docBozza": "to write and send for review",
+  "todo.today.docDraft": "to write and send for review",
   "todo.today.all": { one: "See all assigned work ({count})", other: "See all assigned work ({count})" },
 
   "todo.old.banner": "Everything waiting for you is now in one place.",
@@ -257,7 +257,7 @@ export default {
   "todo.act.silence": "Mute",
   "todo.act.unsilence": "Unmute",
   "todo.act.silenceAria": "Mute notices for {key}",
-  "todo.act.unsilenceAria": "Unmute notices for {key}",
+  "todo.act.unsilenceSpacing": "Unmute notices for {key}",
   "todo.act.silenced": "Muted",
   "todo.act.silencedHint": "Informational notices for this item no longer arrive. Mentions and decisions still do.",
 

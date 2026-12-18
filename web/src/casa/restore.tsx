@@ -68,7 +68,7 @@ export function RestoreOutcome({ esito }: { esito: Esito }) {
         {esito.testo}{" "}
         {esito.id && (
           <Link to="/settings/proposals/$id" params={{ id: esito.id }} className="underline">
-            {t("settings.ripristino.propostaLink")}
+            {t("settings.ripristino.proposalLink")}
           </Link>
         )}
       </p>
@@ -165,7 +165,7 @@ export function RestoreValues({ seq }: { seq: number }) {
       <ErrorNote error={preview.error} />
       {d && (
         <>
-          <span className="label">{t("settings.ripristino.cosaCambia")}</span>
+          <span className="label">{t("settings.ripristino.whatChanges")}</span>
           {d.changes.length > 0 ? (
             <TabellaCambi changes={d.changes} />
           ) : (

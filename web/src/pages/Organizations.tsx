@@ -55,7 +55,7 @@ export function OrganizationsPage() {
       <div className="flex max-w-[860px] flex-col gap-6 px-4 pb-12 md:px-7">
         {me.data && !me.data.is_platform_admin ? (
           <p role="alert" className="m-0 text-muted">
-            {t("organizations.riservato")}
+            {t("organizations.confidential")}
           </p>
         ) : (
           <>
@@ -122,7 +122,7 @@ function Row({ org, member }: { org: OrgRow; member: boolean }) {
               <input
                 id={nameId}
                 className="field min-w-0 flex-1 basis-48"
-                aria-label={t("organizations.rinomina.nome", { name: org.name })}
+                aria-label={t("organizations.rename.nome", { name: org.name })}
                 required
                 maxLength={120}
                 autoFocus
@@ -130,7 +130,7 @@ function Row({ org, member }: { org: OrgRow; member: boolean }) {
                 onChange={(e) => setName(e.target.value)}
               />
               <button type="submit" className="btn btn-primary" disabled={rename.isPending || !name.trim()}>
-                {t("organizations.rinomina.salva")}
+                {t("organizations.rename.salva")}
               </button>
               <button
                 type="button"
@@ -141,7 +141,7 @@ function Row({ org, member }: { org: OrgRow; member: boolean }) {
                   rename.reset();
                 }}
               >
-                {t("organizations.rinomina.annulla")}
+                {t("organizations.rename.annulla")}
               </button>
             </form>
           ) : (
@@ -171,39 +171,39 @@ function Row({ org, member }: { org: OrgRow; member: boolean }) {
         ) : !member && !suspended ? (
           // Il superamministratore entra anche dove non è membro: diventa amministratore d'ufficio.
           <>
-            <span className="text-[12.5px] text-muted">{t("organizations.elenco.nonMembro")}</span>
+            <span className="text-[12.5px] text-muted">{t("organizations.elenco.nonMember")}</span>
             <button className="btn" disabled={enterByAdmin.isPending} onClick={() => enterByAdmin.mutate(org.id)}>
-              {t("organizations.entraDUfficio")}
+              {t("organizations.enterExOfficio")}
             </button>
           </>
         ) : !member ? (
-          <span className="text-[12.5px] text-muted">{t("organizations.elenco.nonMembro")}</span>
+          <span className="text-[12.5px] text-muted">{t("organizations.elenco.nonMember")}</span>
         ) : null}
         {!editing && (
           <button className="btn" onClick={() => setEditing(true)}>
-            {t("organizations.rinomina")}
+            {t("organizations.rename")}
           </button>
         )}
         {suspended ? (
           <button className="btn" disabled={reactivate.isPending} onClick={() => reactivate.mutate()}>
-            {t("organizations.riattiva")}
+            {t("organizations.reactivate")}
           </button>
         ) : current ? (
-          <span className="text-[12.5px] text-muted">{t("organizations.sospendi.stessa")}</span>
+          <span className="text-[12.5px] text-muted">{t("organizations.suspend.same")}</span>
         ) : (
           <ConfirmButton
-            label={t("organizations.sospendi")}
-            confirm={t("organizations.sospendi.sicuro")}
+            label={t("organizations.suspend")}
+            confirm={t("organizations.suspend.safe")}
             danger
             pending={suspend.isPending}
             onConfirm={() => suspend.mutate()}
           />
         )}
       </div>
-      {!suspended && !current && (
-        <span className="text-[12.5px] text-muted">{t("organizations.sospendi.effetto")}</span>
+      {!suspended && !current && <span className="text-[12.5px] text-muted">{t("organizations.suspend.effect")}</span>}
+      {!member && !suspended && (
+        <span className="text-[12.5px] text-muted">{t("organizations.automatically.effect")}</span>
       )}
-      {!member && !suspended && <span className="text-[12.5px] text-muted">{t("organizations.dUfficio.effetto")}</span>}
       <ErrorNote error={rename.error ?? suspend.error ?? reactivate.error ?? enter.error ?? enterByAdmin.error} />
     </li>
   );
@@ -313,7 +313,7 @@ function CreateForm({ onDone }: { onDone: (r: NewOrgResult) => void }) {
       </div>
       <div className="flex flex-col gap-1.5">
         <label htmlFor={ids[4]} className="label">
-          {t("organizations.nuova.altroAdmin")}
+          {t("organizations.nuova.otherAdmin")}
         </label>
         <input
           id={ids[4]}
@@ -323,12 +323,12 @@ function CreateForm({ onDone }: { onDone: (r: NewOrgResult) => void }) {
           value={adminEmail}
           onChange={(e) => setAdminEmail(e.target.value)}
         />
-        <span className="text-[12.5px] text-muted">{t("organizations.nuova.altroAdminHelp")}</span>
+        <span className="text-[12.5px] text-muted">{t("organizations.nuova.otherAdminHelp")}</span>
       </div>
       <ErrorNote error={create.error} />
       <div>
         <button type="submit" className="btn btn-primary" disabled={create.isPending || !name.trim() || !slug}>
-          {create.isPending ? t("organizations.nuova.creando") : t("organizations.nuova.crea")}
+          {create.isPending ? t("organizations.nuova.creating") : t("organizations.nuova.crea")}
         </button>
       </div>
     </form>
@@ -376,14 +376,14 @@ function Done({ res, onAgain }: { res: NewOrgResult; onAgain: () => void }) {
         <div className="flex flex-col gap-1.5 border-t border-hair pt-3" data-testid="organizzazione-invito">
           <p className="m-0">
             {res.invite.emailed
-              ? t("organizations.invito.inviato", { email: res.invite.email })
-              : t("organizations.invito.copia", { email: res.invite.email })}
+              ? t("organizations.invitation.inviato", { email: res.invite.email })
+              : t("organizations.invitation.copy", { email: res.invite.email })}
           </p>
           {link && (
             <input
               className="field font-mono"
               readOnly
-              aria-label={t("organizations.invito.link")}
+              aria-label={t("organizations.invitation.link")}
               value={href}
               onFocus={(e) => e.currentTarget.select()}
             />
@@ -392,7 +392,7 @@ function Done({ res, onAgain }: { res: NewOrgResult; onAgain: () => void }) {
       )}
       {res.invite_error && (
         <p role="alert" className="m-0 text-muted">
-          {t("organizations.invito.errore")}
+          {t("organizations.invitation.errore")}
         </p>
       )}
     </section>

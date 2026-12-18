@@ -15,9 +15,9 @@ export function StalledProjects({ items }: { items: NonNullable<Todo["stalled"]>
   return (
     <Section
       id={SECTION_ID.stalled}
-      title={t("todo.fermi.stalled.title")}
+      title={t("todo.stuckOnes.stalled.title")}
       count={items.length}
-      hint={t("todo.fermi.stalled.hint")}
+      hint={t("todo.stuckOnes.stalled.hint")}
     >
       {items.map((it) =>
         it.note === "to_ask" ? (
@@ -37,12 +37,12 @@ export function StalledProjects({ items }: { items: NonNullable<Todo["stalled"]>
                 <span className="text-[15px] font-semibold">{it.title}</span>
               </span>
               <span className="text-[12.5px] text-muted">
-                {t("todo.fermi.stalled.toAsk", { phase: it.state ?? "" })}
+                {t("todo.stuckOnes.stalled.toAsk", { phase: it.state ?? "" })}
               </span>
             </div>
             {it.key && (
               <Link to="/e/$key" params={{ key: it.key }} className="btn touch-44 self-start no-underline">
-                {t("todo.fermi.stalled.openPlan")}
+                {t("todo.stuckOnes.stalled.openPlan")}
               </Link>
             )}
           </Card>
@@ -64,7 +64,7 @@ export function StalledProjects({ items }: { items: NonNullable<Todo["stalled"]>
               <span className="text-[12.5px] text-muted">
                 {[
                   t("todo.s.project", { key: it.context_key ?? "", title: it.context ?? "" }),
-                  t("todo.fermi.stalled.what", { stage: it.state ?? "" }),
+                  t("todo.stuckOnes.stalled.what", { stage: it.state ?? "" }),
                   it.assignee ? t("signature.voce.chi", { who: it.assignee }) : t("signature.voce.nessuno"),
                   it.since ? waitingText(t, it.since) : "",
                 ]
@@ -81,7 +81,7 @@ export function StalledProjects({ items }: { items: NonNullable<Todo["stalled"]>
             )}
             {it.key && (
               <Link to="/e/$key" params={{ key: it.key }} className="btn touch-44 self-start no-underline">
-                {t("todo.fermi.stalled.open")}
+                {t("todo.stuckOnes.stalled.open")}
               </Link>
             )}
           </Card>
@@ -102,19 +102,19 @@ export function OnlyRows({ data }: { data: Todo }) {
     <div className="flex flex-col gap-3 text-[13px]">
       {quiet > 0 && (
         <p className="m-0" data-testid="finestre-quiete">
-          {t("todo.fermi.quiet", { count: quiet })}{" "}
+          {t("todo.stuckOnes.quiet", { count: quiet })}{" "}
           <Link to="/governance" className="text-accent underline">
-            {t("todo.fermi.quietLink")}
+            {t("todo.stuckOnes.quietLink")}
           </Link>
         </p>
       )}
       {dec && (
         <div className="m-0 flex flex-col gap-1" data-testid="devsecops-da-decidere">
           <p className="m-0">
-            <span className="font-semibold">{t("todo.fermi.decide", { count: dec.count })}</span>{" "}
-            {t("todo.fermi.decideIn", { count: dec.products })}{" "}
+            <span className="font-semibold">{t("todo.stuckOnes.decide", { count: dec.count })}</span>{" "}
+            {t("todo.stuckOnes.decideIn", { count: dec.products })}{" "}
             <Link to="/devsecops" className="text-accent underline">
-              {t("todo.fermi.decideLink")}
+              {t("todo.stuckOnes.decideLink")}
             </Link>
           </p>
           {/* quale applicazione e quale versione, che cosa si aspetta, e dove si decide (i primi 3, poi il totale). */}
@@ -142,15 +142,15 @@ export function OnlyRows({ data }: { data: Todo }) {
       )}
       {rel && (
         <p className="m-0" data-testid="rilasci-pianificati">
-          {t("todo.fermi.releases", { count: rel.planned })}
+          {t("todo.stuckOnes.releases", { count: rel.planned })}
           {rel.late > 0 && (
             <>
               {" "}
-              <span className="font-semibold text-flag">{t("todo.fermi.releasesLate", { count: rel.late })}</span>
+              <span className="font-semibold text-flag">{t("todo.stuckOnes.releasesLate", { count: rel.late })}</span>
             </>
           )}{" "}
           <Link to="/releases" className="text-accent underline">
-            {t("todo.fermi.releasesLink")}
+            {t("todo.stuckOnes.releasesLink")}
           </Link>
         </p>
       )}

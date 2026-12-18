@@ -9,7 +9,7 @@ export default {
   "github.sections": "Sections",
   "github.tab.integrazioni": "Integrations",
   "github.tab.profili": "Pipeline profiles",
-  "github.tab.sincronizzazioni": "Syncs",
+  "github.tab.syncs": "Syncs",
   "github.sync.running": "running",
   "github.sync.ok": "succeeded",
   "github.sync.partial": "with errors",

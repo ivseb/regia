@@ -3,5 +3,5 @@
 import type { Source } from "../types";
 
 export default {
-  "shell.colori.section.grc": "Rischi e conformità",
+  "shell.colors.section.grc": "Rischi e conformità",
 } satisfies Source;

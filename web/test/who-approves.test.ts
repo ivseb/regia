@@ -37,9 +37,9 @@ const stageGate: Rule[] = [
 ];
 
 test("soglie: «Fino a», «Oltre» il limite più alto prima, «Sempre» da sola", () => {
-  assert.equal(thresholdLabel(stageGate, 0, amount), "whoApproves.approva.soglia.fino(v=50000€)");
-  assert.equal(thresholdLabel(stageGate, 2, amount), "whoApproves.approva.soglia.oltre(v=250000€)");
-  assert.equal(thresholdLabel([{ when: {}, steps: [] }], 0, amount), "whoApproves.approva.soglia.sempre");
+  assert.equal(thresholdLabel(stageGate, 0, amount), "whoApproves.approva.threshold.fino(v=50000€)");
+  assert.equal(thresholdLabel(stageGate, 2, amount), "whoApproves.approva.threshold.beyond(v=250000€)");
+  assert.equal(thresholdLabel([{ when: {}, steps: [] }], 0, amount), "whoApproves.approva.threshold.sempre");
   const risk: Fmt = { say, money, kind: "risk", levels: [{ score: 3, name: "alta" }] };
   assert.equal(
     thresholdLabel(
@@ -50,7 +50,7 @@ test("soglie: «Fino a», «Oltre» il limite più alto prima, «Sempre» da sol
       0,
       risk,
     ),
-    "whoApproves.approva.soglia.oltre(v=alta)",
+    "whoApproves.approva.threshold.beyond(v=alta)",
   );
 });
 
@@ -89,7 +89,7 @@ test("confini e importi scritti a mano", () => {
 
 test("frasi dell'anteprima: passi, esiti e approvazioni già aperte", () => {
   assert.equal(stepsLine([["Sponsor"], ["PMO", "Finanza"]], say), "Sponsor → PMOwhoApproves.approva.eFinanza");
-  assert.equal(stepsLine([], say), "whoApproves.approva.nessunaApprovazione");
+  assert.equal(stepsLine([], say), "whoApproves.approva.noApproval");
   assert.equal(
     changeText(
       {
@@ -98,7 +98,7 @@ test("frasi dell'anteprima: passi, esiti e approvazioni già aperte", () => {
       },
       amount,
     ),
-    "whoApproves.approva.cambia.passi(soglia=whoApproves.approva.soglia.fino(v=50000€),prima=Sponsor,dopo=Sponsor → PMO)",
+    "whoApproves.approva.cambia.passi(soglia=whoApproves.approva.threshold.fino(v=50000€),prima=Sponsor,dopo=Sponsor → PMO)",
   );
   assert.equal(
     changeText({ code: "outcome_changed", params: { outcome: "reject", before: "Respinta", after: "" } }, amount),
@@ -113,7 +113,7 @@ test("frasi dell'anteprima: passi, esiti e approvazioni già aperte", () => {
 
 test("K10: «Sempre» da sola, «Nuovo caso» senza condizione, la cosa col suo nome", () => {
   const one: Fmt = { ...amount, context: [{ when: {}, steps: [] }] };
-  assert.equal(thresholdLabel([{ when: {}, steps: [] }], 0, one), "whoApproves.approva.soglia.sempre");
+  assert.equal(thresholdLabel([{ when: {}, steps: [] }], 0, one), "whoApproves.approva.threshold.sempre");
   assert.equal(
     thresholdLabel(
       [
@@ -123,7 +123,7 @@ test("K10: «Sempre» da sola, «Nuovo caso» senza condizione, la cosa col suo 
       0,
       amount,
     ),
-    "whoApproves.approva.nuovoCaso",
+    "whoApproves.approva.newCase",
   );
   const doc: Fmt = { ...amount, area: "kb_document" };
   assert.equal(
@@ -165,7 +165,7 @@ test("regole con condizione libera: a parole, prima dell'ultima, vuota = bozza i
   };
   const filled: Rule[] = [{ when: { if: "dimensione: grande" }, steps: [] }, out[1]];
   assert.equal(thresholdLabel(filled, 0, f), "Se dimensione: grande");
-  assert.equal(thresholdLabel(filled, 1, f), "whoApproves.approva.soglia.altrimenti");
+  assert.equal(thresholdLabel(filled, 1, f), "whoApproves.approva.threshold.otherwise");
 });
 
 test("Fasi del piano, eccezioni prima del caso generale e ultima riga sempre valida", () => {

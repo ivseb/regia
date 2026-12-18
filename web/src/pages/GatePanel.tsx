@@ -33,10 +33,10 @@ import { Recorded } from "./ReleaseGate";
 
 const RESULT_TEXT: Record<GateResult, string> = {
   get pass() {
-    return tr("governance.gatepanel.via_libera");
+    return tr("governance.gatepanel.green_light");
   },
   get warn() {
-    return tr("governance.gatepanel.con_avvisi");
+    return tr("governance.gatepanel.with_alerts");
   },
   get fail() {
     return tr("governance.gatepanel.bloccato");
@@ -56,7 +56,7 @@ export function ResultBadge({ result, overridden }: { result: GateResult; overri
       className={`inline-flex items-center gap-1 self-start border px-1.5 text-[11.5px] font-semibold whitespace-nowrap ${RESULT_TONE[result]}`}
     >
       <span aria-hidden="true">{RESULT_MARK[result]}</span>
-      {overridden ? tr("governance.gatepanel.superato_con_override") : RESULT_TEXT[result]}
+      {overridden ? tr("governance.gatepanel.passed_with_override") : RESULT_TEXT[result]}
     </span>
   );
 }
@@ -77,23 +77,23 @@ export function gateSentence(o: GateOutcome): { lead: string; rest: string } {
   if (o.overridden) {
     const over = o.reasons.filter((r) => r.overridden);
     return {
-      lead: tr("gate.pannello.lead.override"),
-      rest: over.length ? tr("gate.pannello.resto.override", { count: over.length, first: names(over) }) : "",
+      lead: tr("gate.panel.lead.override"),
+      rest: over.length ? tr("gate.panel.resto.override", { count: over.length, first: names(over) }) : "",
     };
   }
-  if (o.mode === "none" || o.mode === "off") return { lead: tr("gate.pannello.lead.pass"), rest: o.summary };
+  if (o.mode === "none" || o.mode === "off") return { lead: tr("gate.panel.lead.pass"), rest: o.summary };
   if (o.result === "pass") {
-    return { lead: tr("gate.pannello.lead.pass"), rest: tr("gate.pannello.resto.tutteOk") };
+    return { lead: tr("gate.panel.lead.pass"), rest: tr("gate.panel.resto.allOk") };
   }
   if (o.result === "warn") {
     // Il gate dell'ambiente avvisa e non blocca (esito grezzo «bloccato»), oppure le regole hanno solo un avviso.
     const warningOnly = o.raw_result === "fail";
     return {
-      lead: tr("gate.pannello.lead.warn"),
-      rest: tr(warningOnly ? "gate.pannello.resto.soloAvviso" : "gate.pannello.resto.avvisi", { count: n, first }),
+      lead: tr("gate.panel.lead.warn"),
+      rest: tr(warningOnly ? "gate.panel.resto.warningOnly" : "gate.panel.resto.avvisi", { count: n, first }),
     };
   }
-  return { lead: tr("gate.pannello.lead.fail"), rest: tr("gate.pannello.resto.nonSoddisfatte", { count: n, first }) };
+  return { lead: tr("gate.panel.lead.fail"), rest: tr("gate.panel.resto.unmet", { count: n, first }) };
 }
 
 function itLink(url: string | undefined): string | undefined {
@@ -124,19 +124,19 @@ function waiverTarget(
     return {
       to: `/e/${req}`,
       search: { tab: "details" },
-      label: tr("governance.gatepanel.chiedi_deroga_requisito"),
+      label: tr("governance.gatepanel.request_waiver_requirement"),
     };
   if (kind === "requirements" && requestKey)
     return {
       to: `/e/${requestKey}`,
       search: { tab: "requirements" },
-      label: tr("governance.gatepanel.chiedi_deroga_requisito"),
+      label: tr("governance.gatepanel.request_waiver_requirement"),
     };
   if (kind === "vulnerabilities")
     return {
       to: "/devsecops/vulnerabilities",
       search: { view: "list" },
-      label: tr("governance.gatepanel.chiedi_deroga_vulnerabilita"),
+      label: tr("governance.gatepanel.request_waiver_vulnerability"),
     };
   return null;
 }
@@ -155,7 +155,7 @@ function ChangeFix({ d }: { d: DecisionView }) {
           number={d.change}
           request={null}
           canLink
-          emptyText={t("releases.manage.gate.change_senza_richiesta", { numero: d.change })}
+          emptyText={t("releases.manage.gate.change_without_request", { numero: d.change })}
           className="text-[12.5px]"
         />
       )}
@@ -170,12 +170,12 @@ function ChangeFix({ d }: { d: DecisionView }) {
           }}
           className="btn min-h-[44px] self-start justify-center py-1 text-[12.5px] no-underline md:min-h-0"
         >
-          {t("releases.manage.gate.pianifica")}
+          {t("releases.manage.gate.plan")}
         </Link>
       )}
       {d.release_id && (
         <Link to="/releases/$id" params={{ id: d.release_id }} className="self-start text-[12.5px]">
-          {t("releases.manage.gate.apri_rilascio")}
+          {t("releases.manage.gate.open_release")}
         </Link>
       )}
     </span>
@@ -214,8 +214,8 @@ export function ReasonList({
                   ? tr("governance.pipelineadherence.ok")
                   : r.status === "warn"
                     ? tr("governance.gatepanel.avviso")
-                    : tr("governance.gatepanel.non_soddisfatta")}
-                {r.overridden ? tr("governance.gatepanel.superata_dall_override") : ""}
+                    : tr("governance.gatepanel.not_met")}
+                {r.overridden ? tr("governance.gatepanel.exceeded_by_override") : ""}
               </span>
               <br />
               <span className={r.status === "pass" ? "text-muted" : ""}>{r.message}</span>
@@ -231,7 +231,7 @@ export function ReasonList({
                       router.history.push(to);
                     }}
                   >
-                    {tr("governance.gatepanel.apri")}
+                    {tr("governance.gatepanel.open")}
                   </a>
                 </>
               )}
@@ -243,7 +243,7 @@ export function ReasonList({
                       className="btn min-h-[44px] justify-center py-1 text-[12.5px] md:min-h-0"
                       onClick={() => onOverride(r)}
                     >
-                      {tr("governance.gatepanel.chiedi_override")}
+                      {tr("governance.gatepanel.request_override")}
                     </button>
                   )}
                   {waiver && (
@@ -287,23 +287,23 @@ export function GatePanel({ refKey }: { refKey: string }) {
       <p className="m-0 max-w-3xl text-muted">
         {isChange ? (
           <Trans
-            k="gate.pannello.introChange"
-            slots={{ now: <span className="font-semibold text-fg">{tr("gate.pannello.adesso")}</span> }}
+            k="gate.panel.introChange"
+            slots={{ now: <span className="font-semibold text-fg">{tr("gate.panel.now")}</span> }}
           />
         ) : (
           <Trans
-            k="governance.gatepanel.prima_del_deploy_la_pipeline_chiede"
-            params={{ scope: isRequest ? tr("governance.gatepanel.per_le_applicazioni_di_questa") : "" }}
-            slots={{ now: <span className="font-semibold text-fg">{tr("governance.gatepanel.adesso")}</span> }}
+            k="governance.gatepanel.before_deploy_the_pipeline_asks"
+            params={{ scope: isRequest ? tr("governance.gatepanel.for_applications_of_this") : "" }}
+            slots={{ now: <span className="font-semibold text-fg">{tr("governance.gatepanel.now")}</span> }}
           />
         )}
       </p>
       {!p.configured && (
         <div className="flex flex-col gap-2 border-l-2 border-rule pl-3">
-          <p className="m-0">{tr("governance.gatepanel.nessuna_regola_del_gate_e")}</p>
+          <p className="m-0">{tr("governance.gatepanel.no_gate_rule_and")}</p>
           {p.can_configure && (
             <Link to="/settings/gate" className="self-start">
-              {tr("governance.gatepanel.configura_le_regole_del_gate")}
+              {tr("governance.gatepanel.configure_gate_rules")}
             </Link>
           )}
         </div>
@@ -316,10 +316,10 @@ export function GatePanel({ refKey }: { refKey: string }) {
       {p.configured && !p.partial && p.cells.length === 0 && (
         <p className="m-0 text-muted">
           {isChange
-            ? tr("gate.pannello.nessunaVersione")
+            ? tr("gate.panel.nessunaVersione")
             : isRequest
-              ? tr("governance.gatepanel.la_richiesta_non_ha_impatti")
-              : tr("governance.gatepanel.nessun_ambiente_da_valutare")}
+              ? tr("governance.gatepanel.request_has_no_impacts")
+              : tr("governance.gatepanel.no_environment_to_assess")}
         </p>
       )}
       {apps.map((k) => (
@@ -339,7 +339,7 @@ export function GatePanel({ refKey }: { refKey: string }) {
         </Link>
         {p.can_configure && p.configured && (
           <Link to="/settings/gate" className="text-[12.5px]">
-            {tr("governance.gatepanel.configurazione_gate_di_rilascio")}
+            {tr("governance.gatepanel.release_gate_configuration")}
           </Link>
         )}
       </div>
@@ -352,7 +352,7 @@ function ApplicationStatus({ cells, showApp }: { cells: GateCell[]; showApp: boo
   return (
     <section
       className="flex min-w-0 flex-col gap-2"
-      aria-label={tr("governance.gatepanel.stato_del_gate_di", { key: app.key })}
+      aria-label={tr("governance.gatepanel.gate_status_of", { key: app.key })}
     >
       <SectionTitle
         aside={
@@ -363,8 +363,8 @@ function ApplicationStatus({ cells, showApp }: { cells: GateCell[]; showApp: boo
           ) : undefined
         }
       >
-        {tr("governance.gatepanel.adesso_2")}
-        {showApp ? "" : tr("governance.gatepanel.per_ambiente")}
+        {tr("governance.gatepanel.now_2")}
+        {showApp ? "" : tr("governance.gatepanel.per_environment")}
       </SectionTitle>
       <ul className="m-0 flex list-none flex-col p-0">
         {cells.map((c) => (
@@ -382,14 +382,14 @@ function sourceText(cell: GateCell): string {
   switch (cell.source) {
     case "planned":
       return cell.planned_for
-        ? tr("gate.pannello.fonte.plannedOn", { date: date(cell.planned_for) })
-        : tr("gate.pannello.fonte.planned");
+        ? tr("gate.panel.fonte.plannedOn", { date: date(cell.planned_for) })
+        : tr("gate.panel.fonte.planned");
     case "deployed":
-      return tr("gate.pannello.fonte.deployed");
+      return tr("gate.panel.fonte.deployed");
     case "last_decision":
-      return tr("gate.pannello.fonte.last_decision");
+      return tr("gate.panel.fonte.last_decision");
     case "change":
-      return tr("gate.pannello.fonte.change");
+      return tr("gate.panel.fonte.change");
     default:
       return "";
   }
@@ -431,13 +431,13 @@ function Cell({ cell }: { cell: GateCell }) {
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="min-w-[88px] font-semibold">
-          {cell.environment ? environmentName(cell.environment) : tr("releases.gate.senzaDestinazione")}
+          {cell.environment ? environmentName(cell.environment) : tr("releases.gate.noDestination")}
         </span>
         <span className="text-[12px] text-muted">
           {[
-            cell.version ? tr("gate.pannello.versione", { version: cell.version }) : "",
+            cell.version ? tr("gate.panel.versione", { version: cell.version }) : "",
             src,
-            cell.change ? tr("gate.pannello.change", { number: cell.change }) : "",
+            cell.change ? tr("gate.panel.change", { number: cell.change }) : "",
             needsProductionLabel(cell.environment, cell.production)
               ? tr("governance.gatepanel.produzione").replace(/^ · /, "")
               : "",
@@ -448,13 +448,13 @@ function Cell({ cell }: { cell: GateCell }) {
       </div>
       {cell.needs_input && (
         <p className="m-0 max-w-3xl text-[13px]" data-testid="gate-serve-versione">
-          {tr("gate.pannello.nonSo", { env: environmentName(cell.environment) })}
+          {tr("gate.panel.nonSo", { env: environmentName(cell.environment) })}
         </p>
       )}
       {/* la versione gira già: non si valuta «adesso», vale la decisione registrata quando è stata installata. */}
       {cell.no_policy && (
         <p className="m-0 text-[13px]" data-testid="gate-senza-regola">
-          {tr("releases.gate.senzaRegola")}
+          {tr("releases.gate.noRule")}
         </p>
       )}
       {cell.installed && (
@@ -464,7 +464,7 @@ function Cell({ cell }: { cell: GateCell }) {
               <span className="font-semibold">{tr("releases.gate.installata.titolo")}</span>: <Recorded g={cell} />
             </>
           ) : (
-            tr("gate.pannello.installataSenza", { env: environmentName(cell.environment) })
+            tr("gate.panel.installedWithout", { env: environmentName(cell.environment) })
           )}
         </p>
       )}
@@ -476,7 +476,7 @@ function Cell({ cell }: { cell: GateCell }) {
             aria-expanded={open}
             onClick={() => setOpen(!open)}
           >
-            {open ? tr("governance.gatepanel.nascondi_i_motivi") : tr("gate.pannello.mostraMotivi")}
+            {open ? tr("governance.gatepanel.hide_reasons") : tr("gate.panel.showReasons")}
           </button>
         </div>
       )}
@@ -492,7 +492,7 @@ function Cell({ cell }: { cell: GateCell }) {
             onClick={() => setProbing(true)}
             data-testid="gate-prova-apri"
           >
-            {tr("gate.prova.apri")}
+            {tr("gate.prova.open")}
           </button>
         ))}
     </div>
@@ -509,7 +509,7 @@ function OverrideAction({ cell, outcome, prova }: { cell: GateCell; outcome: Gat
   if (cell.override_pending)
     return (
       <p className="m-0 text-[12.5px] text-muted" data-testid="override-pendente">
-        {tr("gate.prova.overridePendente")}
+        {tr("gate.prova.overridePending")}
       </p>
     );
   if (cell.can_override) {
@@ -523,7 +523,7 @@ function OverrideAction({ cell, outcome, prova }: { cell: GateCell; outcome: Gat
             onClick={() => setAsking(true)}
             data-testid="gate-chiedi-override"
           >
-            {tr("governance.gatepanel.chiedi_override")}
+            {tr("governance.gatepanel.request_override")}
           </button>
         )}
         {asking && (
@@ -531,7 +531,7 @@ function OverrideAction({ cell, outcome, prova }: { cell: GateCell; outcome: Gat
             prova={prova}
             cited={
               first
-                ? tr("governance.gatepanel.si_rilascia_lo_stesso_nonostante", {
+                ? tr("governance.gatepanel.released_anyway_despite", {
                     label: first.label,
                     message: first.message,
                   })
@@ -549,8 +549,8 @@ function OverrideAction({ cell, outcome, prova }: { cell: GateCell; outcome: Gat
     return (
       <p className="m-0 text-[12.5px] text-muted" data-testid="override-chi">
         {cell.override_by.length > 0
-          ? tr("governance.gatepanel.override_chiedilo_a", { names: cell.override_by.join(", ") })
-          : tr("governance.gatepanel.override_chiedilo_a_chi_puo")}
+          ? tr("governance.gatepanel.override_ask", { names: cell.override_by.join(", ") })
+          : tr("governance.gatepanel.override_ask_whoever_can")}
       </p>
     );
   }
@@ -611,7 +611,7 @@ function Prova({ cell, onClose }: { cell: GateCell; onClose: () => void }) {
             className="field font-mono"
             value={change}
             onChange={(e) => setChange(e.target.value)}
-            placeholder={tr("gate.prova.changeEsempio")}
+            placeholder={tr("gate.prova.changeExample")}
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -619,27 +619,27 @@ function Prova({ cell, onClose }: { cell: GateCell; onClose: () => void }) {
           <input className="field tabular" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
         </label>
       </div>
-      <p className="m-0 text-[12px] text-muted">{tr("gate.prova.quandoAiuto")}</p>
+      <p className="m-0 text-[12px] text-muted">{tr("gate.prova.whenHelp")}</p>
       <span className="flex gap-2">
         <button className="btn btn-primary" disabled={m.isPending}>
-          {m.isPending ? tr("gate.prova.inCorso") : tr("gate.prova.vai")}
+          {m.isPending ? tr("gate.prova.inProgress") : tr("gate.prova.vai")}
         </button>
         <button type="button" className="btn" onClick={onClose}>
-          {tr("gate.prova.chiudi")}
+          {tr("gate.prova.close")}
         </button>
       </span>
       {empty && (
         <p className="m-0 text-[12.5px] text-danger" role="alert">
-          {tr("gate.prova.versioneObbligatoria")}
+          {tr("gate.prova.versionRequired")}
         </p>
       )}
       <ErrorNote error={m.error} />
       {o && asked && !m.isPending && (
         <div className="flex flex-col gap-2" data-testid="gate-prova-esito">
           <p className="m-0 text-[12px] text-muted">
-            {tr("gate.prova.risultato", {
+            {tr("gate.prova.result", {
               version: o.version || asked.change || "—",
-              when: asked.at ? fmtDateTime(asked.at) : tr("gate.prova.adesso"),
+              when: asked.at ? fmtDateTime(asked.at) : tr("gate.prova.now"),
             })}
           </p>
           <Verdict o={o} />
@@ -709,11 +709,8 @@ export function ReleaseHistory({
   return (
     <details className="mt-2 text-[12.5px]" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer text-muted">
-        {tr("governance.gatepanel.cronologia_di_questo_rilascio", { length: count })}{" "}
-        {count === 1
-          ? tr("governance.gatepanel.decisione_precedente")
-          : tr("governance.gatepanel.decisioni_precedenti")}
-        )
+        {tr("governance.gatepanel.history_of_this_release", { length: count })}{" "}
+        {count === 1 ? tr("governance.gatepanel.previous_decision") : tr("governance.gatepanel.previous_decisions")})
       </summary>
       {open && (
         <>
@@ -735,8 +732,8 @@ export function ReleaseHistory({
 function Decisions({ items, refKey, showApp }: { items: DecisionView[]; refKey: string; showApp: boolean }) {
   const groups = groupReleases(items);
   return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.gatepanel.decisioni_registrate")}>
-      <SectionTitle>{tr("governance.gatepanel.decisioni_della_pipeline")}</SectionTitle>
+    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.gatepanel.recorded_decisions")}>
+      <SectionTitle>{tr("governance.gatepanel.pipeline_decisions")}</SectionTitle>
       {/* Più decisioni sullo stesso rilascio: vale l'ultima, le altre sono storia. */}
       {items.length === 0 && <p className="m-0 text-muted">{tr("governance.gatepanel.la_pipeline_non_ha_ancora")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
@@ -769,7 +766,7 @@ export function DecisionRow({
   // L'override parte dal motivo del blocco: il modulo lo cita sopra la motivazione, che resta da scrivere.
   const onOverride = d.can_override
     ? (r: GateReason) => {
-        setSeed(tr("governance.gatepanel.si_rilascia_lo_stesso_nonostante", { label: r.label, message: r.message }));
+        setSeed(tr("governance.gatepanel.released_anyway_despite", { label: r.label, message: r.message }));
         setAsking(true);
       }
     : undefined;
@@ -795,7 +792,7 @@ export function DecisionRow({
           </details>
         )}
         {superseded && (
-          <span className="text-[12px] text-muted" title={tr("governance.gatepanel.per_lo_stesso_rilascio_c")}>
+          <span className="text-[12px] text-muted" title={tr("governance.gatepanel.for_the_same_release_c")}>
             {tr("governance.gatepanel.superata")}
           </span>
         )}
@@ -813,7 +810,7 @@ export function DecisionRow({
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          {open ? tr("governance.gatepanel.nascondi") : tr("governance.gatepanel.motivi")}
+          {open ? tr("governance.gatepanel.hide") : tr("governance.gatepanel.reasons")}
         </button>
       </div>
       {!open && firstBad && (
@@ -832,8 +829,8 @@ export function DecisionRow({
       {!d.can_override && d.override_by && firstBad && (
         <p className="m-0 text-[12.5px] text-muted" data-testid="override-chi">
           {d.override_by.length > 0
-            ? tr("governance.gatepanel.override_chiedilo_a", { names: d.override_by.join(", ") })
-            : tr("governance.gatepanel.override_chiedilo_a_chi_puo")}
+            ? tr("governance.gatepanel.override_ask", { names: d.override_by.join(", ") })
+            : tr("governance.gatepanel.override_ask_whoever_can")}
         </p>
       )}
       {asking && (
@@ -853,7 +850,7 @@ export function DecisionRow({
 
 const OVERRIDE_TEXT: Record<OverrideView["status"], string> = {
   get pending() {
-    return tr("governance.gatepanel.in_attesa_di_approvazione");
+    return tr("governance.gatepanel.pending_approval");
   },
   get approved() {
     return tr("governance.gatepanel.approvato");
@@ -862,7 +859,7 @@ const OVERRIDE_TEXT: Record<OverrideView["status"], string> = {
     return tr("governance.gatepanel.respinto");
   },
   get revoked() {
-    return tr("governance.gatepanel.ritirato");
+    return tr("governance.gatepanel.retired");
   },
   get expired() {
     return tr("governance.risks.scaduto");
@@ -912,20 +909,20 @@ function OverrideForm({
       }}
     >
       <p className="m-0 text-[12.5px] text-muted">
-        {tr("governance.gatepanel.un_override_supera_i_motivi")}{" "}
+        {tr("governance.gatepanel.an_override_exceeds_reasons")}{" "}
         {approvers?.length
-          ? tr("governance.gatepanel.override_lo_approva", { names: approvers.join(", ") })
-          : tr("governance.gatepanel.override_lo_approva_config")}
+          ? tr("governance.gatepanel.override_approved_by", { names: approvers.join(", ") })
+          : tr("governance.gatepanel.override_approved_by_config")}
       </p>
       {cited && <p className="m-0 text-[12.5px]">{cited}</p>}
       <label className="flex flex-col gap-1">
-        <span className="label">{tr("governance.gatepanel.perche_si_rilascia_lo_stesso")}</span>
+        <span className="label">{tr("governance.gatepanel.why_release_anyway")}</span>
         <textarea
           className="field min-h-[72px]"
           required
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder={tr("governance.gatepanel.es_correzione_urgente_del_pagamento")}
+          placeholder={tr("governance.gatepanel.ex_urgent_payment_fix")}
         />
       </label>
       <label className="flex w-40 flex-col gap-1">
@@ -936,13 +933,13 @@ function OverrideForm({
           value={hours}
           onChange={(e) => setHours(e.target.value.replace(/\D/g, ""))}
           placeholder={
-            maxHours ? tr("governance.gatepanel.massimo_ore", { n: maxHours }) : tr("governance.gatepanel.massimo")
+            maxHours ? tr("governance.gatepanel.max_hours", { n: maxHours }) : tr("governance.gatepanel.maximum")
           }
         />
       </label>
       <span className="flex gap-2">
         <button className="btn btn-primary" disabled={m.isPending || reason.trim() === ""}>
-          {tr("governance.requirements.chiedi_l_approvazione")}
+          {tr("governance.requirements.request_approval")}
         </button>
         <button type="button" className="btn" onClick={onDone}>
           {tr("governance.compliance.annulla")}
@@ -983,7 +980,7 @@ function Overrides({ items, refKey, canRevoke }: { items: OverrideView[]; refKey
               <span className="text-[12px] text-muted">
                 {o.requested_by} · {ago(o.requested_at)}
                 {o.expires_at && o.status === "approved"
-                  ? tr("governance.gatepanel.fino_al", { when: fmtDateTime(o.expires_at) })
+                  ? tr("governance.gatepanel.until_date", { when: fmtDateTime(o.expires_at) })
                   : ""}
               </span>
               {canRevoke && (o.status === "pending" || o.status === "approved") && (
@@ -1006,7 +1003,7 @@ function Overrides({ items, refKey, canRevoke }: { items: OverrideView[]; refKey
                 search={{ tab: "approvals" }}
                 className="self-start text-[12px]"
               >
-                {tr("governance.gatepanel.vedi_l_approvazione")}
+                {tr("governance.gatepanel.see_the_approval")}
               </Link>
             )}
           </li>

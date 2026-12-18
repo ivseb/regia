@@ -20,17 +20,17 @@ function FromRelease({ x }: { x: InstallationToday }) {
   if (!x.today || !x.at_release) return null;
   const d = x.today.critical + x.today.high - x.at_release.critical - x.at_release.high;
   if (d === 0 && x.today.critical + x.today.high === 0) return null;
-  const prima = gravi(x.at_release.critical, x.at_release.high) || tr("panels.cru.nessuna_grave");
+  const prima = gravi(x.at_release.critical, x.at_release.high) || tr("panels.cru.none_severe");
   return (
     <span className="block text-[13px]">
       {d > 0 ? (
-        <b className="text-danger">{tr("panels.cru.uscite_dopo", { count: d })}</b>
+        <b className="text-danger">{tr("panels.cru.exits_after", { count: d })}</b>
       ) : d < 0 ? (
-        <span className="text-ok">{tr("panels.cru.meno_del_rilascio", { count: -d })}</span>
+        <span className="text-ok">{tr("panels.cru.less_than_release", { count: -d })}</span>
       ) : (
-        <span className="text-muted">{tr("panels.cru.come_al_rilascio")}</span>
+        <span className="text-muted">{tr("panels.cru.same_as_release")}</span>
       )}
-      {d !== 0 && <span className="text-muted"> {tr("panels.cru.al_rilascio", { gravi: prima })}</span>}
+      {d !== 0 && <span className="text-muted"> {tr("panels.cru.at_release", { gravi: prima })}</span>}
     </span>
   );
 }
@@ -38,17 +38,17 @@ function FromRelease({ x }: { x: InstallationToday }) {
 function AgainstProduction({ x }: { x: InstallationToday }) {
   const v = x.versus;
   if (!v) return null;
-  if (v.same) return <span className="block text-[13px] text-muted">{tr("panels.cru.come_produzione")}</span>;
+  if (v.same) return <span className="block text-[13px] text-muted">{tr("panels.cru.same_as_production")}</span>;
   return (
     <span className="block text-[13px]">
-      <span className="text-muted">{tr("panels.cru.in_produzione_c_e", { version: v.version })} </span>
+      <span className="text-muted">{tr("panels.cru.in_production_there_is", { version: v.version })} </span>
       {!v.known ? (
-        <span className="text-muted">{tr("panels.cru.non_confrontabile")}</span>
+        <span className="text-muted">{tr("panels.cru.not_comparable")}</span>
       ) : v.added + v.fixed === 0 ? (
-        <span className="text-muted">{tr("panels.cru.stesse")}</span>
+        <span className="text-muted">{tr("panels.cru.same_ones")}</span>
       ) : (
         <>
-          {v.fixed > 0 && <span className="text-ok">{tr("panels.cru.ne_chiude", { count: v.fixed })}</span>}
+          {v.fixed > 0 && <span className="text-ok">{tr("panels.cru.closes_n", { count: v.fixed })}</span>}
           {v.fixed > 0 && v.added > 0 && ", "}
           {v.added > 0 && <b className="text-danger">{tr("panels.cru.ne_porta", { count: v.added })}</b>}
         </>
@@ -59,10 +59,10 @@ function AgainstProduction({ x }: { x: InstallationToday }) {
 
 /** Quando è stata analizzata la versione che gira: i numeri valgono per quel giorno. */
 function Analisi({ x }: { x: InstallationToday }) {
-  if (!x.scanned_at) return <span className="text-muted">{tr("panels.cru.nessuna_analisi")}</span>;
+  if (!x.scanned_at) return <span className="text-muted">{tr("panels.cru.no_analysis")}</span>;
   return (
     <span className={x.old_scan ? "font-semibold text-flag" : ""}>
-      {x.old_scan ? tr("panels.cru.analisi_vecchia", { day: giorno(x.scanned_at) }) : quando(x.scanned_at)}
+      {x.old_scan ? tr("panels.cru.old_analysis", { day: giorno(x.scanned_at) }) : quando(x.scanned_at)}
     </span>
   );
 }
@@ -121,7 +121,7 @@ export function InstallationsTable({
                   <b>{environmentName(x.environment)}</b>
                   <span className="block text-[13px] text-muted">
                     {[
-                      needsProductionLabel(x.environment, x.production) ? tr("panels.amb.produzione") : "",
+                      needsProductionLabel(x.environment, x.production) ? tr("panels.env.produzione") : "",
                       moreServices ? x.service : "",
                     ]
                       .filter(Boolean)
@@ -146,7 +146,7 @@ export function InstallationsTable({
                     to="/releases/$id"
                     params={{ id: x.release_id }}
                     className="nome"
-                    title={tr("releases.apri_rilascio")}
+                    title={tr("releases.open_release")}
                   >
                     <Mono>{x.version}</Mono>
                   </Link>
@@ -155,7 +155,7 @@ export function InstallationsTable({
                 )}
                 <span className={`block text-[13px] ${x.stale ? "font-semibold text-flag" : "text-muted"}`}>
                   {x.stale
-                    ? tr("panels.cru.fermo_da", { count: x.days })
+                    ? tr("panels.cru.stuck_since", { count: x.days })
                     : tr("panels.cru.dal", { day: giorno(x.since) })}
                 </span>
                 {x.change && (
@@ -165,12 +165,12 @@ export function InstallationsTable({
                 )}
                 {x.approved_by && (
                   <span className="block text-[13px] text-muted">
-                    {tr("panels.cru.approvata_da", { name: x.approved_by })}
+                    {tr("panels.cru.approved_by", { name: x.approved_by })}
                   </span>
                 )}
                 {x.waiting && (
                   <span className="block text-[13px] font-semibold text-flag">
-                    {tr("panels.cru.in_attesa", { version: x.waiting })}
+                    {tr("panels.cru.pending", { version: x.waiting })}
                   </span>
                 )}
               </span>
@@ -197,7 +197,7 @@ export function InstallationsTable({
                 )}
                 {x.today && x.today.medium + x.today.low > 0 && byEnvironment && (
                   <span className="block text-[13px] text-muted">
-                    {tr("panels.cru.medie_basse", { medium: fmtNumber(x.today.medium), low: fmtNumber(x.today.low) })}
+                    {tr("panels.cru.low_averages", { medium: fmtNumber(x.today.medium), low: fmtNumber(x.today.low) })}
                   </span>
                 )}
                 <FromRelease x={x} />
@@ -207,7 +207,7 @@ export function InstallationsTable({
             <td data-l={col.storia}>
               <Lineetta
                 series={x.series}
-                label={tr("panels.cru.storia_di", { name: `${x.service}, ${x.environment}` })}
+                label={tr("panels.cru.history_of", { name: `${x.service}, ${x.environment}` })}
               />
             </td>
             <td data-l={col.controlli} className="corta">
@@ -231,7 +231,7 @@ export function InstallationsTable({
                     className={`block text-[13px] ${r.unsupported ? "font-semibold text-danger" : "text-muted"}`}
                   >
                     {r.name} {r.version}
-                    {r.unsupported && ` ${tr("panels.cru.fuori_supporto")}`}
+                    {r.unsupported && ` ${tr("panels.cru.out_of_support")}`}
                   </span>
                 ))}
               </span>
@@ -261,19 +261,19 @@ function Rilasciato({ b }: { b: Ramo }) {
         <span key={r.environment + r.version} className="block">
           {environmentName(r.environment)}: <Mono>{r.version}</Mono>
           {r.exact && <span className="text-[13px] text-ok"> {tr("panels.cru.ramo.aggiornato")}</span>}
-          {r.temporary && <span className="text-[13px] text-muted"> {tr("panels.cru.ramo.temporaneo")}</span>}
+          {r.temporary && <span className="text-[13px] text-muted"> {tr("panels.cru.ramo.temporary")}</span>}
         </span>
       ))}
       {b.runs.length === 0 && (
         <span className="text-muted">
           {b.released
             ? tr("panels.cru.ramo.pubblicata", { version: b.released, day: giorno(b.released_at) })
-            : tr("panels.cru.ramo.non_gira")}
+            : tr("panels.cru.ramo.does_not_run")}
         </span>
       )}
       {b.unreleased > 0 && (
         <span className="block text-[13px] font-semibold text-flag">
-          {tr("panels.cru.ramo.da_rilasciare", { count: b.unreleased })}
+          {tr("panels.cru.ramo.to_release", { count: b.unreleased })}
         </span>
       )}
     </>
@@ -282,10 +282,10 @@ function Rilasciato({ b }: { b: Ramo }) {
 
 function TabellaRami({ rami }: { rami: Ramo[] }) {
   const col = {
-    ramo: tr("panels.svi.col.ramo"),
-    dove: tr("panels.cru.col.rilasciato"),
+    ramo: tr("panels.dev.col.ramo"),
+    dove: tr("panels.cru.col.released"),
     sicurezza: tr("panels.cru.col.oggi"),
-    pipeline: tr("panels.svi.col.pipeline"),
+    pipeline: tr("panels.dev.col.pipeline"),
     analisi: tr("panels.cru.col.analisi"),
   };
   return (
@@ -324,7 +324,7 @@ function TabellaRami({ rami }: { rami: Ramo[] }) {
                 <Severe analyzed={b.vulns.analyzed} critical={b.vulns.critical} high={b.vulns.high} />
                 {b.vulns.version ? (
                   <span className="block text-[13px] text-muted">
-                    {tr("panels.svi.della_versione", { version: b.vulns.version })}
+                    {tr("panels.dev.of_version", { version: b.vulns.version })}
                   </span>
                 ) : (
                   b.vulns.analyzed &&
@@ -340,7 +340,7 @@ function TabellaRami({ rami }: { rami: Ramo[] }) {
               <span className="min-w-0">
                 <PipelineOutcome p={b.pipeline} />
                 <span className="block text-[13px] text-muted">
-                  {tr("panels.per.ultimo_lavoro", { quando: quando(b.last_at) })}
+                  {tr("panels.per.last_job", { quando: quando(b.last_at) })}
                 </span>
               </span>
             </td>
@@ -348,7 +348,7 @@ function TabellaRami({ rami }: { rami: Ramo[] }) {
               {b.vulns.scanned_at ? (
                 <span className="whitespace-nowrap">{quando(b.vulns.scanned_at)}</span>
               ) : (
-                <span className="text-muted">{tr("panels.cru.nessuna_analisi")}</span>
+                <span className="text-muted">{tr("panels.cru.no_analysis")}</span>
               )}
             </td>
             <td className="fai">
@@ -384,7 +384,7 @@ export function ApplicationStatus({ application }: { application: string }) {
   return (
     <>
       <Sezione
-        title={tr("panels.cru.gira_adesso")}
+        title={tr("panels.cru.runs_now")}
         note={items.length > 0 ? <Legenda rilascio /> : undefined}
         testid="stato-applicazione"
       >
@@ -394,7 +394,7 @@ export function ApplicationStatus({ application }: { application: string }) {
           (items.length > 0 ? (
             <InstallationsTable items={items} byEnvironment testid="stato-installazioni" />
           ) : (
-            <p className="mt-3 mb-0 max-w-[80ch] text-muted">{tr("panels.cru.gira_vuoto")}</p>
+            <p className="mt-3 mb-0 max-w-[80ch] text-muted">{tr("panels.cru.runs_empty")}</p>
           ))}
       </Sezione>
       {p.error && <ErrorNote error={p.error} />}

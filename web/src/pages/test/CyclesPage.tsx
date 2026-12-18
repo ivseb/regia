@@ -145,7 +145,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
           <p className="m-0 max-w-3xl text-muted">{t("testing.cycles.intro")}</p>
         )}
         {!canWrite && (
-          <RoleNote text={canExecute ? t("testing.plans.cicli.soloNuovo") : t("testing.plans.cicli.soloLettura")} />
+          <RoleNote text={canExecute ? t("testing.plans.cicli.onlyNew") : t("testing.plans.cicli.viewOnly")} />
         )}
 
         {!context && my.length > 0 && (

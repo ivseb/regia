@@ -176,24 +176,24 @@ const EVENTI: Event[] = [
 ];
 
 const ESEGUE: Record<OpKind, Key> = {
-  rescan: "panels.col.esegue.pipeline",
-  prepare_fix: "panels.col.esegue.pipeline",
-  renovate: "panels.col.esegue.renovate",
-  rerun: "panels.col.esegue.ci",
-  rebuild_image: "panels.col.esegue.pipeline",
-  close_update: "panels.col.esegue.git",
-  merge_update: "panels.col.esegue.git",
-  prepare_release: "panels.col.esegue.pipeline",
-  remove_environment: "panels.col.esegue.pipeline",
+  rescan: "panels.col.executes.pipeline",
+  prepare_fix: "panels.col.executes.pipeline",
+  renovate: "panels.col.executes.renovate",
+  rerun: "panels.col.executes.ci",
+  rebuild_image: "panels.col.executes.pipeline",
+  close_update: "panels.col.executes.git",
+  merge_update: "panels.col.executes.git",
+  prepare_release: "panels.col.executes.pipeline",
+  remove_environment: "panels.col.executes.pipeline",
 };
 const A_PARTE: OpKind[] = ["merge_update", "prepare_release"];
 
 function OneSignal({ s }: { s: Signal }) {
   if (s.state === "none") return <span className="text-muted">{tr("panels.col.non_serve")}</span>;
-  if (s.state === "missing") return <span className="font-semibold text-flag">{tr("panels.col.non_arriva")}</span>;
+  if (s.state === "missing") return <span className="font-semibold text-flag">{tr("panels.col.does_not_arrive")}</span>;
   return (
     <span className="text-ok" title={s.at ? tr("panels.col.ultimo", { day: giorno(s.at) }) : undefined}>
-      {tr("panels.col.arriva")}
+      {tr("panels.col.arrives")}
     </span>
   );
 }
@@ -216,7 +216,11 @@ export function CollegamentiPage() {
         data-testid="collegamenti"
       >
         <PipelineGuide items={items} refresh={() => void q.refetch()} />
-        <Sezione title={tr("panels.col.che_arriva")} note={tr("panels.col.che_arriva.nota")} testid="che-cosa-arriva">
+        <Sezione
+          title={tr("panels.col.what_arrives")}
+          note={tr("panels.col.what_arrives.nota")}
+          testid="che-cosa-arriva"
+        >
           <ErrorNote error={q.error} />
           {q.isPending && <Loading className="pt-4" rows={4} />}
           {q.data && items.length === 0 && <p className="mt-4 mb-0 text-muted">{tr("panels.col.vuoto")}</p>}
@@ -260,7 +264,7 @@ export function CollegamentiPage() {
             </table>
           )}
         </Sezione>
-        <Sezione title={tr("panels.col.eventi")} note={tr("panels.col.eventi.nota")}>
+        <Sezione title={tr("panels.col.events")} note={tr("panels.col.events.nota")}>
           <table className="tab-schede">
             <thead>
               <tr>
@@ -268,7 +272,7 @@ export function CollegamentiPage() {
                   {tr("panels.col.quando")}
                 </th>
                 <th scope="col">{tr("panels.col.evento")}</th>
-                <th scope="col">{tr("panels.col.accende")}</th>
+                <th scope="col">{tr("panels.col.turnsOn")}</th>
                 <th scope="col">
                   <span className="sr-only">{tr("panels.col.azione")}</span>
                 </th>
@@ -284,7 +288,7 @@ export function CollegamentiPage() {
                   <td data-l={tr("panels.col.evento")}>
                     <Mono>{e.path || e.id}</Mono>
                   </td>
-                  <td data-l={tr("panels.col.accende")}>{tr(e.turnsOn)}</td>
+                  <td data-l={tr("panels.col.turnsOn")}>{tr(e.turnsOn)}</td>
                   <td className="fai">
                     <button type="button" className="btn py-1.5" onClick={() => setEv(e)}>
                       {tr("panels.col.esempio")}
@@ -304,12 +308,12 @@ export function CollegamentiPage() {
                   <p className="mt-1 mb-0">{tr("panels.col.come.comando.t")}</p>
                 </div>
                 <div>
-                  <h3>{tr("panels.col.come.chiamata")}</h3>
-                  <p className="mt-1 mb-0">{tr("panels.col.come.chiamata.t")}</p>
+                  <h3>{tr("panels.col.come.call")}</h3>
+                  <p className="mt-1 mb-0">{tr("panels.col.come.call.t")}</p>
                 </div>
                 <div>
-                  <h3>{tr("panels.col.come.connettore")}</h3>
-                  <p className="mt-1 mb-0">{tr("panels.col.come.connettore.t")}</p>
+                  <h3>{tr("panels.col.come.connector")}</h3>
+                  <p className="mt-1 mb-0">{tr("panels.col.come.connector.t")}</p>
                 </div>
               </div>
               <p className="mt-5 mb-0 flex flex-wrap gap-x-5 gap-y-1.5">
@@ -326,8 +330,8 @@ export function CollegamentiPage() {
                     <th scope="col" className="w-[34%]">
                       {tr("panels.col.azione")}
                     </th>
-                    <th scope="col">{tr("panels.col.chi_esegue")}</th>
-                    <th scope="col">{tr("panels.col.chi_chiede")}</th>
+                    <th scope="col">{tr("panels.col.who_executes")}</th>
+                    <th scope="col">{tr("panels.col.who_requests")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -336,16 +340,16 @@ export function CollegamentiPage() {
                       <td className="intera">
                         <b>{tr(`panels.az.${k}`)}</b>
                       </td>
-                      <td data-l={tr("panels.col.chi_esegue")}>{tr(ESEGUE[k])}</td>
-                      <td data-l={tr("panels.col.chi_chiede")}>
-                        {tr(A_PARTE.includes(k) ? "panels.col.chiede.a_parte" : "panels.col.chiede.segue")}
+                      <td data-l={tr("panels.col.who_executes")}>{tr(ESEGUE[k])}</td>
+                      <td data-l={tr("panels.col.who_requests")}>
+                        {tr(A_PARTE.includes(k) ? "panels.col.chiede.separately" : "panels.col.chiede.segue")}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               <p className="mt-3 mb-0 max-w-[90ch] text-[13.5px] text-muted">
-                {tr("panels.col.azioni.fuori")}{" "}
+                {tr("panels.col.azioni.outside")}{" "}
                 <Link to="/settings/vulnerabilities" search={{ tab: "actions" }}>
                   {tr("panels.col.vai.azioni")}
                 </Link>
@@ -359,7 +363,7 @@ export function CollegamentiPage() {
           <p className="m-0 text-[14px]">{tr(ev.nota)}</p>
           {ev.command && (
             <>
-              <h3 className="m-0 text-[14px]">{tr("panels.col.con_comando")}</h3>
+              <h3 className="m-0 text-[14px]">{tr("panels.col.with_command")}</h3>
               <pre className="m-0 overflow-x-auto border border-hair bg-side p-3 font-mono text-[12.5px] whitespace-pre-wrap">
                 {ev.command}
               </pre>
@@ -368,7 +372,7 @@ export function CollegamentiPage() {
           {/* i18n-ok: la chiamata, com'è. */}
           {ev.corpo && (
             <>
-              <h3 className="m-0 text-[14px]">{tr("panels.col.con_chiamata")}</h3>
+              <h3 className="m-0 text-[14px]">{tr("panels.col.with_call")}</h3>
               <pre className="m-0 max-h-80 overflow-auto border border-hair bg-side p-3 font-mono text-[12.5px] whitespace-pre-wrap">{`POST /api/v1/devsecops/${ev.path}\n\n${JSON.stringify({ format: "regia.devsecops/v1", ...ev.corpo }, null, 2)}`}</pre>
             </>
           )}

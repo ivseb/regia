@@ -21,7 +21,7 @@ export default {
   "summary.deleteItem.elimina": "Delete",
   "summary.deleteItem.conferma":
     "Delete the element? It disappears from lists and searches; the audit log keeps a record.",
-  "summary.deleteItem.confermaLegami": {
+  "summary.deleteItem.confirmLinks": {
     one: "Delete the element? {count} link with other elements is removed too.",
     other: "Delete the element? {count} links with other elements are removed too.",
   },

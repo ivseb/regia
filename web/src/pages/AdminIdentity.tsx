@@ -198,7 +198,7 @@ function GroupsSection({
                     disabled={unmap.isPending}
                     onClick={() => unmap.mutate(m.id)}
                   >
-                    {t("settings.common.togli2")}
+                    {t("settings.common.drop2")}
                   </button>
                 </span>
               ))}

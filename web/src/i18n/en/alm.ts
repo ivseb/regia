@@ -10,7 +10,7 @@ export default {
   "alm.tab.integrazioni": "Integrations",
   "alm.tab.unita": "Units",
   "alm.tab.testset": "Test sets read",
-  "alm.tab.sincronizzazioni": "Synchronisations",
+  "alm.tab.syncs": "Synchronisations",
   "alm.sync.running": "running",
   "alm.sync.ok": "succeeded",
   "alm.sync.partial": "with errors",

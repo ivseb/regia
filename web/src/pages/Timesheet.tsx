@@ -544,7 +544,7 @@ const CellInput = memo(function CellInput({
           data-testid="cella-errore"
           className="absolute right-0 top-full z-20 mt-0.5 w-56 border border-danger bg-bg px-2 py-1 text-left text-[12px] text-danger"
         >
-          {t("interactions.durataNonValida", { text: text.trim() })}
+          {t("interactions.durationInvalid", { text: text.trim() })}
         </span>
       )}
     </span>

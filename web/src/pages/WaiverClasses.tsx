@@ -68,12 +68,16 @@ export function DerogheClassiPage() {
   const items = list.data?.items ?? [];
   return (
     <>
-      <PageHeader path={t("waivers.classi.path")} title={t("waivers.classi.title")} aiuto={t("waivers.classi.intro")} />
+      <PageHeader
+        path={t("waivers.classes.path")}
+        title={t("waivers.classes.title")}
+        aiuto={t("waivers.classes.intro")}
+      />
       <div className="flex min-w-0 flex-col gap-5 px-4 pb-10 md:px-7" data-testid="deroghe-classi">
         <ErrorNote error={list.error} />
         {list.isPending && <Loading className="m-0 text-muted" />}
         {list.data && items.length === 0 && sel !== "new" && (
-          <EmptyState title={t("waivers.classi.emptyTitle")} text={t("waivers.classi.emptyText")} />
+          <EmptyState title={t("waivers.classes.emptyTitle")} text={t("waivers.classes.emptyText")} />
         )}
         {items.map((c) => (
           <div key={c.id} className="flex min-w-0 flex-col gap-2 border border-hair p-3" data-testid="deroghe-classe">
@@ -86,10 +90,12 @@ export function DerogheClassiPage() {
               <span className="font-semibold">{c.name}</span>
               <span className="font-mono text-[12px] text-muted">{c.key}</span>
               <span className="text-[12.5px] text-muted">
-                {t("waivers.classi.summary", { days: c.max_days, renewals: c.max_renewals, notice: c.notice_days })}
+                {t("waivers.classes.summary", { days: c.max_days, renewals: c.max_renewals, notice: c.notice_days })}
               </span>
               {c.archived && (
-                <span className="border border-hair px-1.5 text-[11px] text-muted">{t("waivers.classi.archived")}</span>
+                <span className="border border-hair px-1.5 text-[11px] text-muted">
+                  {t("waivers.classes.archived")}
+                </span>
               )}
             </button>
             {sel === c.id && <Editor cls={c} onDone={() => setSel("")} />}
@@ -104,7 +110,7 @@ export function DerogheClassiPage() {
             onClick={() => setSel("new")}
             data-testid="deroghe-classe-nuova"
           >
-            {t("waivers.classi.new")}
+            {t("waivers.classes.new")}
           </button>
         )}
       </div>
@@ -141,7 +147,7 @@ function Editor({ cls, onDone }: { cls: WaiverClass | null; onDone: () => void }
     >
       <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label">{t("waivers.classi.f.name")}</span>
+          <span className="label">{t("waivers.classes.f.name")}</span>
           <input
             className="field"
             required
@@ -151,7 +157,7 @@ function Editor({ cls, onDone }: { cls: WaiverClass | null; onDone: () => void }
           />
         </label>
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label">{t("waivers.classi.f.key")}</span>
+          <span className="label">{t("waivers.classes.f.key")}</span>
           <input
             className="field font-mono"
             required
@@ -160,11 +166,11 @@ function Editor({ cls, onDone }: { cls: WaiverClass | null; onDone: () => void }
             value={d.key}
             onChange={(e) => patch({ key: e.target.value })}
           />
-          <span className="text-[12px] text-muted">{t("waivers.classi.f.keyHint")}</span>
+          <span className="text-[12px] text-muted">{t("waivers.classes.f.keyHint")}</span>
         </label>
       </div>
       <fieldset className="m-0 flex min-w-0 flex-wrap gap-x-5 gap-y-1 border-0 p-0">
-        <legend className="label pb-1">{t("waivers.classi.f.appliesTo")}</legend>
+        <legend className="label pb-1">{t("waivers.classes.f.appliesTo")}</legend>
         {WAIVER_KINDS.map((k) => (
           <label key={k} className="flex min-h-11 items-center gap-2 md:min-h-0">
             <input
@@ -179,16 +185,16 @@ function Editor({ cls, onDone }: { cls: WaiverClass | null; onDone: () => void }
       </fieldset>
       <div className="min-w-0">
         <ConditionBuilder
-          label={t("waivers.classi.f.condition")}
+          label={t("waivers.classes.f.condition")}
           value={d.condition}
           onChange={(v) => patch({ condition: v })}
           facts={factList}
-          empty={t("waivers.classi.f.always")}
+          empty={t("waivers.classes.f.always")}
         />
       </div>
       <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label">{t("waivers.classi.f.maxDays")}</span>
+          <span className="label">{t("waivers.classes.f.maxDays")}</span>
           <input
             className="field tabular"
             type="number"
@@ -199,7 +205,7 @@ function Editor({ cls, onDone }: { cls: WaiverClass | null; onDone: () => void }
           />
         </label>
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label">{t("waivers.classi.f.maxRenewals")}</span>
+          <span className="label">{t("waivers.classes.f.maxRenewals")}</span>
           <input
             className="field tabular"
             type="number"
@@ -210,7 +216,7 @@ function Editor({ cls, onDone }: { cls: WaiverClass | null; onDone: () => void }
           />
         </label>
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label">{t("waivers.classi.f.notice")}</span>
+          <span className="label">{t("waivers.classes.f.notice")}</span>
           <input
             className="field tabular"
             type="number"
@@ -223,9 +229,9 @@ function Editor({ cls, onDone }: { cls: WaiverClass | null; onDone: () => void }
       </div>
       <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label">{t("waivers.classi.f.body")}</span>
+          <span className="label">{t("waivers.classes.f.body")}</span>
           <Select className="field" value={d.body_kind} onChange={(e) => patch({ body_kind: e.target.value })}>
-            <option value="">{t("waivers.classi.f.bodyNone")}</option>
+            <option value="">{t("waivers.classes.f.bodyNone")}</option>
             {Object.entries(kinds).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
@@ -234,12 +240,12 @@ function Editor({ cls, onDone }: { cls: WaiverClass | null; onDone: () => void }
           </Select>
         </label>
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label">{t("waivers.classi.f.source")}</span>
+          <span className="label">{t("waivers.classes.f.source")}</span>
           <input
             className="field"
             maxLength={300}
             value={d.source}
-            placeholder={t("waivers.classi.f.sourceHint")}
+            placeholder={t("waivers.classes.f.sourceHint")}
             onChange={(e) => patch({ source: e.target.value })}
           />
         </label>
@@ -252,8 +258,8 @@ function Editor({ cls, onDone }: { cls: WaiverClass | null; onDone: () => void }
           onChange={(e) => patch({ ratify_in_meeting: e.target.checked })}
         />
         <span className="flex flex-col">
-          <span>{t("waivers.classi.f.ratify")}</span>
-          <span className="text-[12.5px] text-muted">{t("waivers.classi.f.ratifyHint")}</span>
+          <span>{t("waivers.classes.f.ratify")}</span>
+          <span className="text-[12.5px] text-muted">{t("waivers.classes.f.ratifyHint")}</span>
         </span>
       </label>
       {cls && (
@@ -264,7 +270,7 @@ function Editor({ cls, onDone }: { cls: WaiverClass | null; onDone: () => void }
             checked={!!d.archived}
             onChange={(e) => patch({ archived: e.target.checked })}
           />
-          {t("waivers.classi.f.archive")}
+          {t("waivers.classes.f.archive")}
         </label>
       )}
       <ErrorNote error={save.error} />
@@ -275,7 +281,7 @@ function Editor({ cls, onDone }: { cls: WaiverClass | null; onDone: () => void }
           disabled={!ok || save.isPending}
           data-testid="deroghe-classe-salva"
         >
-          {t("waivers.classi.save")}
+          {t("waivers.classes.save")}
         </button>
         <button type="button" className="btn touch-44" onClick={onDone}>
           {t("waivers.scadenze.p.cancel")}

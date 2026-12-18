@@ -57,8 +57,8 @@ export function ContentResults({
               {!c.can_edit && (
                 <span className="text-[12.5px] text-muted" data-testid="contenuto-gestisce">
                   {c.owners.length > 0
-                    ? t("config.cerca.loGestisce", { names: c.owners.join(", ") })
-                    : t("config.cerca.loGestisconoAdmin")}
+                    ? t("config.cerca.managesIt", { names: c.owners.join(", ") })
+                    : t("config.cerca.adminsManageIt")}
                 </span>
               )}
             </>
@@ -71,7 +71,7 @@ export function ContentResults({
                   search={d.entry.search as never}
                   hash={d.hash}
                   className="flex min-h-11 flex-col gap-0.5 py-2.5 text-fg no-underline hover:text-accent"
-                  aria-label={`${c.can_edit ? t("config.cerca.apri") : t("config.cerca.apriLettura")}: ${c.name}`}
+                  aria-label={`${c.can_edit ? t("config.cerca.open") : t("config.cerca.openReadOnly")}: ${c.name}`}
                 >
                   {body}
                 </Link>

@@ -102,21 +102,21 @@ export function formulaInParole(ind: Indicator, t: T): string {
 
 /** L'obiettivo in parole, o «Solo andamento» se non ce n'è. */
 export function objectiveInWords(ind: Indicator, t: T): string {
-  if (ind.target == null) return t("indicators.soloAndamento");
+  if (ind.target == null) return t("indicators.trendOnly");
   return dyn(`indicators.obiettivo.${ind.direction}`, { v: fmtValue(ind.target, ind.unit, t) }) ?? "";
 }
 
 /** Perché manca il dato, in una frase (o null se il dato c'è). */
 export function reasonWithoutData(ind: Indicator, t: T): string | null {
-  if (ind.unavailable.length > 0) return t("indicators.misuraNonDisponibile");
+  if (ind.unavailable.length > 0) return t("indicators.measureUnavailable");
   if (ind.missing.length > 0) {
     const cosa = Array.from(new Set(ind.missing.map((m) => m.param)))
       .map((k) => dyn(`indicators.completa.${k}`) ?? k)
       .join(", ");
-    return t("indicators.daCompletare", { cosa });
+    return t("indicators.toComplete", { cosa });
   }
   const c = ind.current;
-  if (!c) return t("indicators.nonCalcolato");
+  if (!c) return t("indicators.notCalculated");
   if (c.status === "nodata") return dyn(`indicators.nota.${c.note}`) ?? t("indicators.nota.no_data");
   return null;
 }
@@ -128,7 +128,7 @@ export function Trend({ values, unit, target }: { values: IndValue[]; unit: IndU
   const w = 160;
   const h = 44;
   if (values.length < 2 || pts.length < 2) {
-    return <p className="m-0 text-[12px] text-muted">{t("indicators.andamentoVuoto")}</p>;
+    return <p className="m-0 text-[12px] text-muted">{t("indicators.trendEmpty")}</p>;
   }
   const nums = pts.map((v) => v.value as number);
   let lo = Math.min(...nums, target ?? Infinity);
@@ -153,7 +153,7 @@ export function Trend({ values, unit, target }: { values: IndValue[]; unit: IndU
         width="100%"
         height={h}
         role="img"
-        aria-label={t("indicators.andamentoAria", {
+        aria-label={t("indicators.trendAria", {
           n: values.length,
           da: fmtValue(first.value, unit, t),
           a: fmtValue(end.value, unit, t),

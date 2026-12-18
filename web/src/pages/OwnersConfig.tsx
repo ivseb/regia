@@ -80,7 +80,7 @@ function AreaPanel({ area, owners }: { area: ConfigArea; owners: ConfigOwner[] }
       <ul className="m-0 flex list-none flex-col p-0" data-testid="responsabili-elenco">
         <OwnerGroup
           title={t("owners.whole")}
-          hint={area === "approvals" ? t("owners.config.tutta.approvals") : t("owners.wholeHelp")}
+          hint={area === "approvals" ? t("owners.config.whole.approvals") : t("owners.wholeHelp")}
           owners={whole}
           onRemove={(id) => remove.mutate(id)}
           pending={remove.isPending}
@@ -179,10 +179,10 @@ function WholeAreaNote({ area, names }: { area: ConfigArea; names: string[] }) {
       data-testid="responsabili-tutta-area"
     >
       <span className="font-semibold">
-        {area === "approvals" ? t("owners.config.tutta.approvals") : t("owners.config.tutta.generico")}
+        {area === "approvals" ? t("owners.config.whole.approvals") : t("owners.config.whole.generic")}
       </span>
-      {names.length > 0 && <span className="text-muted">{t("owners.config.tutta.oggi", { list })}</span>}
-      <span>{t("owners.config.tutta.suggerimento")}</span>
+      {names.length > 0 && <span className="text-muted">{t("owners.config.whole.oggi", { list })}</span>}
+      <span>{t("owners.config.whole.suggestion")}</span>
     </p>
   );
 }

@@ -474,7 +474,7 @@ export function describe(
             })
           : t("withdrawal.history", { stage: s(added?.stage ?? ""), reason: s(added?.reason ?? "") });
       if (field === "together_partial")
-        return t("work.insiemeParziale.storia", {
+        return t("work.partialSet.storia", {
           covered: ((added?.covered as unknown[]) ?? []).map(s).join(", "),
           remaining: ((added?.remaining as unknown[]) ?? []).map(s).join(", "),
         });
@@ -488,15 +488,15 @@ export function describe(
         });
       // Comitati: decisione riaperta per correggerla, condizioni soddisfatte o riaperte.
       if (field === "reopened")
-        return t("committees.storia.riaperta", {
+        return t("committees.storia.reopened", {
           decision: decisionName(s(added?.decision ?? "")),
           stage: s(added?.stage ?? ""),
           reason: s(added?.reason ?? ""),
         });
       if (field === "condition_met")
-        return t("committees.storia.condizioneSoddisfatta", { condition: s(added?.condition ?? "") });
+        return t("committees.storia.conditionMet", { condition: s(added?.condition ?? "") });
       if (field === "condition_reopened")
-        return t("committees.storia.condizioneRiaperta", { condition: s(added?.condition ?? "") });
+        return t("committees.storia.conditionReopened", { condition: s(added?.condition ?? "") });
       return field === "requested"
         ? h("approvalRequested")
         : added?.comment
@@ -540,13 +540,13 @@ export function describe(
                       : h("field.unknown");
     // Campo calcolato forzato con la motivazione, o tornato al calcolo (engine/fields_computed.go).
     case "computed_override":
-      return t("summary.calcolato.historyForced", {
+      return t("summary.calculated.historyForced", {
         name: fieldNames[field ?? ""] ?? words(field ?? ""),
         value: s(added?.value ?? ""),
         reason: s(added?.reason ?? ""),
       });
     case "computed_revert":
-      return t("summary.calcolato.historyReverted", { name: fieldNames[field ?? ""] ?? words(field ?? "") });
+      return t("summary.calculated.historyReverted", { name: fieldNames[field ?? ""] ?? words(field ?? "") });
     // Piano documentale e scelta del processo da un campo (modules/pianodoc, engine/variant.go).
     case "pianodoc":
       return t(`docplan.history.${field ?? "required"}` as Key, { document: s(added?.document ?? added?.row ?? "") });
@@ -598,24 +598,21 @@ export function describe(
       if (field === "agenda") return h("meetingAgenda", { body: s(added?.body), when: day });
       if (field === "minutes") return h("meetingMinutes", { body: s(added?.body), when: day });
       // Comitati: seduta spostata o annullata, decisione corretta o rettificata.
-      if (field === "moved") return t("committees.storia.sedutaSpostata", { body: s(added?.body), when: day });
+      if (field === "moved") return t("committees.storia.meetingMoved", { body: s(added?.body), when: day });
       if (field === "cancelled")
-        return t("committees.storia.sedutaAnnullata", {
+        return t("committees.storia.meetingCancelled", {
           body: s(added?.body),
           when: day,
           reason: s(added?.reason ?? ""),
         });
       if (field === "corrected" || field === "rectified") {
         const to = hn(`outcome.${s(added?.decision)}`) ?? s(added?.decision);
-        return t(
-          field === "corrected" ? "committees.storia.decisioneCorretta" : "committees.storia.decisioneRettificata",
-          {
-            body: s(added?.body),
-            when: day,
-            outcome: to,
-            reason: s(added?.reason ?? ""),
-          },
-        );
+        return t(field === "corrected" ? "committees.storia.decisionCorrected" : "committees.storia.decisionAmended", {
+          body: s(added?.body),
+          when: day,
+          outcome: to,
+          reason: s(added?.reason ?? ""),
+        });
       }
       const outcome = hn(`outcome.${s(added?.decision)}`) ?? s(added?.decision);
       return (

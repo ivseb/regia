@@ -2,11 +2,11 @@
 import type { Source } from "../types";
 
 export default {
-  "casa.cosaFare.q.azDomanda": "Aggiungere o togliere una domanda nel questionario del mio team",
-  "casa.cosaFare.q.azCampo": "Rendere obbligatorio un campo da una fase",
-  "casa.cosaFare.q.azIndietro": "Aggiungere un passaggio per tornare indietro",
-  "casa.cosaFare.q.azSla": "Cambiare i giorni per correggere le vulnerabilità di una gravità",
-  "casa.cosaFare.q.azNorma": "Dire che una norma vale anche per un'applicazione",
+  "casa.whatToDo.q.azDomanda": "Aggiungere o togliere una domanda nel questionario del mio team",
+  "casa.whatToDo.q.azCampo": "Rendere obbligatorio un campo da una fase",
+  "casa.whatToDo.q.azIndietro": "Aggiungere un passaggio per tornare indietro",
+  "casa.whatToDo.q.azSla": "Cambiare i giorni per correggere le vulnerabilità di una gravità",
+  "casa.whatToDo.q.azNorma": "Dire che una norma vale anche per un'applicazione",
   "casa.indice.e.azDomanda.t": "Domanda in un questionario",
   "casa.indice.e.azDomanda.d": "Aggiungi o togli una domanda nel questionario del tuo team, con anteprima.",
   "casa.indice.e.azDomanda.k": "azione pronta questionario domanda aggiungere togliere parere team",

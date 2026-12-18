@@ -8,7 +8,7 @@ export default {
   "sonar.sections": "Sezioni",
   "sonar.tab.integrazioni": "Integrazioni",
   "sonar.tab.progetti": "Progetti",
-  "sonar.tab.sincronizzazioni": "Sincronizzazioni",
+  "sonar.tab.syncs": "Sincronizzazioni",
   "sonar.sync.running": "in corso",
   "sonar.sync.ok": "riuscita",
   "sonar.sync.partial": "con errori",

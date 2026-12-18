@@ -34,7 +34,7 @@ export const SONAR_TABS: SonarTab[] = ["integrations", "projects", "syncs"];
 const TAB_LABELS: Record<SonarTab, Key> = {
   integrations: "sonar.tab.integrazioni",
   projects: "sonar.tab.progetti",
-  syncs: "sonar.tab.sincronizzazioni",
+  syncs: "sonar.tab.syncs",
 };
 const NEW = "nuovo";
 const PATH = "/settings/integrations/sonar";
@@ -634,7 +634,7 @@ function IntegrationPanel({
           {t("sonar.tab.progetti")}
         </Link>
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "syncs", integration: it.id }}>
-          {t("sonar.tab.sincronizzazioni")}
+          {t("sonar.tab.syncs")}
         </Link>
       </div>
       {result && <TestResultBox r={result} />}

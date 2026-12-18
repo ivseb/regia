@@ -120,9 +120,9 @@ export function CapabilityPage() {
       )}
       {empty && creating === null && (
         <Starter
-          title={t("ea.order.cap.vuotaTitolo")}
-          what={t("ea.order.cap.vuotaCosa")}
-          unlocks={t("ea.order.cap.vuotaSblocca")}
+          title={t("ea.order.cap.emptyStateTitle")}
+          what={t("ea.order.cap.emptyStateWhat")}
+          unlocks={t("ea.order.cap.emptyStateUnlock")}
           canWrite={canWrite}
           onAdd={() => setCreating("")}
           importKind="capabilities"

@@ -61,12 +61,12 @@ export function ScoringPanel({
             </span>
           }
         >
-          {t("settings.qScoring.punteggioDelleRisposte")}
+          {t("settings.qScoring.answerScore")}
         </SectionTitle>
-        <p className="m-0 text-[12.5px] text-muted">{t("settings.qScoring.ogniRispostaPuoDare")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("settings.qScoring.everyAnswerCanGive")}</p>
         {table.length === 0 ? (
           <p className="m-0 border border-dashed border-hair p-4 text-[13px] text-muted">
-            {t("settings.qScoring.nessunaDomandaHaUn")}
+            {t("settings.qScoring.noQuestionHasA")}
           </p>
         ) : (
           <ul className="m-0 flex list-none flex-col p-0">
@@ -121,16 +121,16 @@ export function ScoringPanel({
       </section>
 
       <section className="flex flex-col gap-3">
-        <SectionTitle>{t("settings.qScoring.esitoPropostoDalPunteggio")}</SectionTitle>
-        <p className="m-0 text-[12.5px] text-muted">{t("settings.qScoring.daUnaCertaPercentuale")}</p>
+        <SectionTitle>{t("settings.qScoring.outcomeProposedByScore")}</SectionTitle>
+        <p className="m-0 text-[12.5px] text-muted">{t("settings.qScoring.fromACertainPercentage")}</p>
         <Notes items={problems.filter((p) => p.path.startsWith("scoring"))} />
         <div
           className="relative flex h-6 w-full overflow-hidden border border-hair"
           role="img"
-          aria-label={t("settings.qScoring.fasceDelPunteggioDa")}
+          aria-label={t("settings.qScoring.scoreBandsFrom")}
         >
           {sorted.length === 0 && (
-            <span className="m-auto text-[12px] text-muted">{t("settings.qScoring.nessunaSoglia")}</span>
+            <span className="m-auto text-[12px] text-muted">{t("settings.qScoring.noThreshold")}</span>
           )}
           {sorted.map((t, k) => {
             const from = Math.max(0, Math.min(100, t.min));
@@ -159,14 +159,14 @@ export function ScoringPanel({
                 min={0}
                 max={100}
                 step="any"
-                aria-label={tr("settings.qScoring.percentualeMinima")}
+                aria-label={tr("settings.qScoring.minimumPercentage")}
                 className="field w-20 py-1.5 tabular"
                 value={t.min}
                 onChange={(e) => setTh((l) => void (l[t.i].min = Number(e.target.value)), `m${t.i}`)}
               />
               <span className="text-muted">{tr("settings.qScoring.propone")}</span>
               <Select
-                aria-label={tr("settings.qScoring.esitoProposto")}
+                aria-label={tr("settings.qScoring.proposedOutcome")}
                 className="field w-auto min-w-0 flex-1 py-1.5"
                 value={t.outcome}
                 onChange={(e) => setTh((l) => void (l[t.i].outcome = e.target.value))}
@@ -185,7 +185,7 @@ export function ScoringPanel({
               <button
                 type="button"
                 className="btn px-2 py-1 hover:text-danger"
-                aria-label={tr("settings.qScoring.togliLaSoglia")}
+                aria-label={tr("settings.qScoring.dropTheThreshold")}
                 onClick={() => setTh((l) => void l.splice(t.i, 1))}
               >
                 ×
@@ -207,15 +207,15 @@ export function ScoringPanel({
               )
             }
           >
-            {t("settings.qScoring.soglia")}
+            {t("settings.qScoring.threshold")}
           </button>
           {ths.length === 0 && (
             <button type="button" className="btn" onClick={preset}>
-              {t("settings.qScoring.soglieTipiche")}
+              {t("settings.qScoring.typicalThresholds")}
             </button>
           )}
         </div>
-        <p className="m-0 text-[12px] text-muted">{t("settings.qScoring.gliEsitiSonoQuelli")}</p>
+        <p className="m-0 text-[12px] text-muted">{t("settings.qScoring.outcomesAreThose")}</p>
       </section>
     </div>
   );
@@ -245,14 +245,14 @@ export function RulesPanel({
     );
   return (
     <div className="flex flex-col gap-4">
-      <p className="m-0 text-[12.5px] text-muted">{t("settings.qScoring.quandoLeRisposteO")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("settings.qScoring.whenAnswersOr")}</p>
       <ul className="m-0 flex list-none flex-col gap-5 p-0">
         {rules.map((r, i) => (
           <li key={r.key} className="flex flex-col gap-3 border-t-2 border-rule pt-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-[12px] text-muted">{r.key}</span>
               <Select
-                aria-label={t("settings.qScoring.cheCosaGenera")}
+                aria-label={t("settings.qScoring.whatItGenerates")}
                 className="field ml-auto w-auto py-1"
                 value={r.kind ?? "prescription"}
                 onChange={(e) => upd(i, (x) => (x.kind = e.target.value as Derivation["kind"]))}
@@ -264,7 +264,7 @@ export function RulesPanel({
               <button
                 type="button"
                 className="btn px-2 py-1 hover:text-danger"
-                aria-label={t("settings.common.togliLaRegola")}
+                aria-label={t("settings.common.dropRule")}
                 onClick={() => change((d) => void d.derivations!.splice(i, 1))}
               >
                 ×
@@ -273,7 +273,7 @@ export function RulesPanel({
             <Notes items={problems(`derivations[${i}]`)} />
             <ConditionBuilder
               label={t("settings.vuln.quando")}
-              empty={t("settings.processEditor.vaAggiuntaAlmenoUna")}
+              empty={t("settings.processEditor.atLeastOneMustBeAdded")}
               value={r.when}
               facts={facts}
               onChange={(v) => upd(i, (x) => (x.when = v), "when")}
@@ -326,16 +326,16 @@ export function RulesPanel({
             {r.kind !== "catalog" && (
               <p className="m-0 text-[12.5px] text-muted">
                 {r.kind === "requirement"
-                  ? t("settings.requisitiQ.regola.guidaRequisito")
-                  : t("settings.requisitiQ.regola.guidaPrescrizione")}
+                  ? t("settings.requirementsQ.regola.requirementGuide")
+                  : t("settings.requirementsQ.regola.prescriptionGuide")}
               </p>
             )}
             {r.kind === "requirement" && (
-              <Field label={t("settings.requisitiQ.regola.titolo")}>
+              <Field label={t("settings.requirementsQ.regola.titolo")}>
                 <input
                   className="field"
                   maxLength={140}
-                  placeholder={t("settings.requisitiQ.regola.titoloPlaceholder")}
+                  placeholder={t("settings.requirementsQ.regola.titlePlaceholder")}
                   value={r.title ?? ""}
                   onChange={(e) => upd(i, (x) => (x.title = e.target.value), "title")}
                 />
@@ -346,8 +346,8 @@ export function RulesPanel({
                 <Field
                   label={
                     r.kind === "requirement"
-                      ? t("settings.qScoring.requisitoProposto")
-                      : t("settings.qScoring.prescrizioneProposta")
+                      ? t("settings.qScoring.proposedRequirement")
+                      : t("settings.qScoring.proposedPrescription")
                   }
                 >
                   <textarea
@@ -356,7 +356,7 @@ export function RulesPanel({
                     onChange={(e) => upd(i, (x) => (x.text = e.target.value), "text")}
                   />
                 </Field>
-                <Field label={t("settings.qScoring.categoriaFacoltativa")}>
+                <Field label={t("settings.qScoring.optionalCategory")}>
                   <input
                     className="field md:max-w-[320px]"
                     placeholder={t(
@@ -370,18 +370,18 @@ export function RulesPanel({
             )}
             {r.kind === "requirement" && (
               <div className="flex flex-wrap gap-3">
-                <Field label={t("settings.requisitiQ.regola.metodo")}>
+                <Field label={t("settings.requirementsQ.regola.metodo")}>
                   <Select
                     className="field w-auto"
                     value={r.method ?? "manual"}
                     onChange={(e) => upd(i, (x) => (x.method = e.target.value as Derivation["method"]))}
                   >
-                    <option value="manual">{t("settings.requisitiQ.regola.manuale")}</option>
-                    <option value="evidence">{t("settings.requisitiQ.regola.evidenza")}</option>
+                    <option value="manual">{t("settings.requirementsQ.regola.manuale")}</option>
+                    <option value="evidence">{t("settings.requirementsQ.regola.evidenza")}</option>
                   </Select>
                 </Field>
                 {r.method === "evidence" && (
-                  <Field label={t("settings.requisitiQ.regola.controllo")}>
+                  <Field label={t("settings.requirementsQ.regola.controllo")}>
                     <input
                       className="field font-mono"
                       value={r.check ?? ""}

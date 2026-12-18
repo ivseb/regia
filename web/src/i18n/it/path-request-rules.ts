@@ -2,7 +2,7 @@
 import type { Source } from "../types";
 
 export default {
-  "path.hint.fuoriConto": {
+  "path.hint.outsideAccount": {
     one: "{count} tappa facoltativa o non necessaria non è nel conto",
     other: "{count} tappe facoltative o non necessarie non sono nel conto",
   },

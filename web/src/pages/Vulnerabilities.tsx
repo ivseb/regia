@@ -62,43 +62,43 @@ const EVENT_TEXT: Record<string, string> = {
     return tr("governance.vulnerabilities.presa_in_carico");
   },
   get start() {
-    return tr("governance.vulnerabilities.messa_in_correzione");
+    return tr("governance.vulnerabilities.put_in_fix");
   },
   get resolve() {
-    return tr("governance.vulnerabilities.segnata_come_risolta");
+    return tr("governance.vulnerabilities.marked_as_resolved");
   },
   get reopen() {
-    return tr("governance.vulnerabilities.riaperta");
+    return tr("governance.vulnerabilities.reopened");
   },
   get assign() {
-    return tr("governance.vulnerabilities.assegnata");
+    return tr("governance.vulnerabilities.assigned");
   },
   get false_positive() {
-    return tr("governance.vulnerabilities.segnata_come_falso_positivo");
+    return tr("governance.vulnerabilities.marked_as_false_positive");
   },
   get closed_auto() {
-    return tr("governance.vulnerabilities.chiusa_non_compare_piu_nei");
+    return tr("governance.vulnerabilities.closed_no_longer_appears_in");
   },
   get reopened_auto() {
-    return tr("governance.vulnerabilities.riaperta_e_ricomparsa_nei_report");
+    return tr("governance.vulnerabilities.reopened_and_reappeared_in_reports");
   },
   get escalation() {
-    return tr("governance.vulnerabilities.avviso_di_escalation");
+    return tr("governance.vulnerabilities.escalation_alert");
   },
   get exception_requested() {
-    return tr("governance.vulnerabilities.eccezione_richiesta");
+    return tr("governance.vulnerabilities.exception_requested");
   },
   get exception_approved() {
-    return tr("governance.vulnerabilities.eccezione_approvata");
+    return tr("governance.vulnerabilities.exception_approved");
   },
   get exception_rejected() {
-    return tr("governance.vulnerabilities.eccezione_non_approvata");
+    return tr("governance.vulnerabilities.exception_not_approved");
   },
   get exception_expired() {
-    return tr("governance.vulnerabilities.eccezione_scaduta");
+    return tr("governance.vulnerabilities.exception_expired");
   },
   get exception_revoked() {
-    return tr("governance.vulnerabilities.eccezione_revocata");
+    return tr("governance.vulnerabilities.exception_revoked");
   },
   get vex() {
     return tr("vulnerabilities.evento.vex");
@@ -122,7 +122,7 @@ const EVENT_TEXT: Record<string, string> = {
     return tr("findings.evento");
   },
   get manual_edited() {
-    return tr("findings.evento_corretto");
+    return tr("findings.event_corrected");
   },
 };
 
@@ -144,21 +144,21 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
                 {x.service ?? "—"}
               </span>
               <span>
-                <span className="label mr-1.5 text-muted">{tr("governance.vulnerabilities.strato")}</span>
+                <span className="label mr-1.5 text-muted">{tr("governance.vulnerabilities.layer")}</span>
                 {x.layer === "image"
-                  ? tr("vulnerabilities.detailView.strato_immagine")
+                  ? tr("vulnerabilities.detailView.image_layer")
                   : x.layer === "app"
-                    ? tr("vulnerabilities.detailView.strato_applicazione")
+                    ? tr("vulnerabilities.detailView.application_layer")
                     : "—"}
               </span>
               <span>
-                <span className="label mr-1.5 text-muted">{tr("governance.vulnerabilities.prima_rilevazione")}</span>
+                <span className="label mr-1.5 text-muted">{tr("governance.vulnerabilities.first_detection")}</span>
                 {day(x.first_seen)}
               </span>
               {x.sla_days != null && (
                 <span>
                   <span className="label mr-1.5 text-muted">SLA</span>
-                  {tr("governance.vulnerabilities.sla_giorni", { count: x.sla_days })}
+                  {tr("governance.vulnerabilities.sla_days", { count: x.sla_days })}
                 </span>
               )}
             </div>
@@ -211,16 +211,16 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
                 search={{ tab: "production" }}
                 className="self-start text-[12.5px]"
               >
-                {tr("governance.vulnerabilities.apri_in_produzione", { application: x.application ?? "" })}
+                {tr("governance.vulnerabilities.open_in_production", { application: x.application ?? "" })}
               </Link>
             )}
             {x.exceptions.length > 0 && (
               <div className="flex flex-col gap-1">
-                <span className="label text-muted">{tr("governance.vulnerabilities.eccezioni")}</span>
+                <span className="label text-muted">{tr("governance.vulnerabilities.exceptions")}</span>
                 {x.exceptions.map((e) => (
                   <div key={e.id} className="text-[12.5px]">
                     <span className="font-mono font-semibold">{e.key}</span>{" "}
-                    {tr("governance.vulnerabilities.fino_al", { p: EXC_STATUS[e.status], day: day(e.until) })}
+                    {tr("governance.vulnerabilities.until_date", { p: EXC_STATUS[e.status], day: day(e.until) })}
                     {e.risk_key && (
                       <>
                         {" "}
@@ -242,7 +242,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
             {x.others.length > 0 && (
               <div className="flex flex-col gap-1">
                 <span className="label text-muted">
-                  {tr("governance.vulnerabilities.stessa_vulnerabilita_altrove")}
+                  {tr("governance.vulnerabilities.same_vulnerability_elsewhere")}
                 </span>
                 {elsewhereGrouped(x.others).map((o) => (
                   <span key={o.nome} className="text-[12.5px]">
@@ -262,7 +262,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
                   <p role="status" className="m-0 border-l-2 border-accent bg-sel px-3 py-2 text-[13px]">
                     {msg}{" "}
                     <button type="button" className="ml-2 text-[12px] text-muted underline" onClick={() => setMsg("")}>
-                      {tr("governance.vulnerabilities.chiudi")}
+                      {tr("governance.vulnerabilities.close")}
                     </button>
                   </p>
                 )}
@@ -282,7 +282,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
             {events.controls(x.event_page?.total, d.isFetching)}
             {x.events.length === 0 && (
               <span className="text-[12.5px] text-muted">
-                {tr("governance.vulnerabilities.nessun_passaggio_e_aperta_dalla")}
+                {tr("governance.vulnerabilities.no_transition_and_opened_by")}
               </span>
             )}
             <ol className="m-0 flex list-none flex-col gap-1 p-0">
@@ -313,19 +313,19 @@ const CHIUSE: string[] = ["resolved", "closed", "false_positive", "not_affected"
 
 const EXC_STATUS: Record<string, string> = {
   get pending() {
-    return tr("governance.vulnerabilities.in_approvazione");
+    return tr("governance.vulnerabilities.in_approval");
   },
   get approved() {
-    return tr("governance.vulnerabilities.in_vigore");
+    return tr("governance.vulnerabilities.in_force");
   },
   get rejected() {
-    return tr("governance.vulnerabilities.non_approvata");
+    return tr("governance.vulnerabilities.not_approved");
   },
   get expired() {
     return tr("governance.vulnerabilities.scaduta");
   },
   get revoked() {
-    return tr("governance.vulnerabilities.revocata");
+    return tr("governance.vulnerabilities.revoked");
   },
 };
 
@@ -341,8 +341,8 @@ function OpenPR({ updates }: { updates?: Item["updates"] }) {
   if (!updates || updates.length === 0) return null;
   const u = updates[0];
   const testo = u.to
-    ? tr("vulnerabilities.schede.pr_aperta_verso", { to: u.to })
-    : tr("vulnerabilities.schede.pr_aperta");
+    ? tr("vulnerabilities.schede.pr_open_towards", { to: u.to })
+    : tr("vulnerabilities.schede.pr_open");
   const title = tr("vulnerabilities.schede.pr_title", { title: u.title });
   return (
     <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 text-[11.5px]" data-testid="pr-aperta">
@@ -363,7 +363,7 @@ function OpenPR({ updates }: { updates?: Item["updates"] }) {
       )}
       {updates.length > 1 && (
         <span className="text-muted tabular">
-          {tr("vulnerabilities.schede.pr_altre", { count: updates.length - 1 })}
+          {tr("vulnerabilities.schede.pr_others", { count: updates.length - 1 })}
         </span>
       )}
     </span>
@@ -376,12 +376,12 @@ function WhereItRuns({ where }: { where?: Item["where"] }) {
   if (where.length === 0)
     return (
       <span className="block text-muted" data-testid="dove-gira">
-        {tr("environments.vuln.riga.non_gira")}
+        {tr("environments.vuln.riga.does_not_run")}
       </span>
     );
   return (
     <span className="block" data-testid="dove-gira">
-      {tr("governance.vulnerabilities.gira_in")}{" "}
+      {tr("governance.vulnerabilities.runs_in")}{" "}
       {where.map((w, i) => (
         <span key={w.environment}>
           {i > 0 && " · "}
@@ -406,7 +406,7 @@ function EnvironmentNote({ it, env }: { it: Item; env: string }) {
     if (!it.where?.length) return null;
     return (
       <span className="block text-[11.5px] text-muted" data-testid="corretta-altrove">
-        {auto ? tr("environments.vuln.riga.corretta_altrove") : tr("environments.vuln.riga.risolta_qui_gira")}
+        {auto ? tr("environments.vuln.riga.fixed_elsewhere") : tr("environments.vuln.riga.resolved_runs_here")}
       </span>
     );
   }
@@ -414,7 +414,7 @@ function EnvironmentNote({ it, env }: { it: Item; env: string }) {
   if (!here || here.production) return null;
   return (
     <span className="block text-[11.5px] text-muted" data-testid="corretta-in-produzione">
-      {auto ? tr("environments.vuln.riga.corretta_in_prod") : tr("environments.vuln.riga.risolta_qui_gira")}
+      {auto ? tr("environments.vuln.riga.fixed_in_prod") : tr("environments.vuln.riga.resolved_runs_here")}
     </span>
   );
 }
@@ -450,7 +450,7 @@ function Row({
         {canAct ? (
           <input
             type="checkbox"
-            aria-label={tr("governance.vulnerabilities.seleziona", { cve: it.cve })}
+            aria-label={tr("governance.vulnerabilities.select", { cve: it.cve })}
             className="mt-1 size-4"
             checked={selected}
             onChange={onSelect}
@@ -473,10 +473,10 @@ function Row({
             <span className="font-mono tabular text-muted">{it.version}</span>
             {it.fixed_in ? (
               <span className="block text-ok">
-                {tr("governance.vulnerabilities.correggi_con")} <span className="font-mono">{it.fixed_in}</span>
+                {tr("governance.vulnerabilities.fix_with")} <span className="font-mono">{it.fixed_in}</span>
               </span>
             ) : (
-              <span className="block text-muted">{tr("governance.devsecops.nessuna_correzione_disponibile")}</span>
+              <span className="block text-muted">{tr("governance.devsecops.no_fix_available")}</span>
             )}
           </span>
           {altri.length > 0 && (
@@ -484,7 +484,7 @@ function Row({
               className="mt-0.5 block min-w-0 break-words text-[12.5px] text-muted"
               data-testid="stessa-cve-altri-pacchetti"
             >
-              {tr("remedies.stessa_cve", { count: altri.length })}{" "}
+              {tr("remedies.same_cve", { count: altri.length })}{" "}
               <span className="font-medium text-fg">{altri.map((a) => a.package ?? "—").join(", ")}</span>
             </span>
           )}
@@ -515,7 +515,7 @@ function Row({
             </>
           ) : (
             <span className="text-muted">
-              {it.service ?? "—"} {tr("governance.vulnerabilities.senza_applicazione")}
+              {it.service ?? "—"} {tr("governance.vulnerabilities.no_application")}
             </span>
           )}
           <WhereItRuns where={it.where} />
@@ -524,13 +524,13 @@ function Row({
         <div className={`min-w-0 text-[12.5px] ${narrow ? "col-start-2" : ""}`}>
           <span className="font-medium">{STAGE_NAME[it.stage] ?? it.stage}</span>
           <span className="block text-muted">
-            {it.team ?? tr("governance.vulnerabilities.senza_team")}
+            {it.team ?? tr("governance.vulnerabilities.no_team")}
             {it.team_manual ? tr("governance.vulnerabilities.a_mano") : ""}
             {it.assignee ? ` · ${it.assignee}` : ""}
           </span>
           {it.exception && it.stage !== "exception" && (
             <span className="block text-flag">
-              {tr("governance.vulnerabilities.eccezione_in_approvazione", { exception: it.exception })}
+              {tr("governance.vulnerabilities.exception_in_approval", { exception: it.exception })}
             </span>
           )}
         </div>
@@ -548,19 +548,19 @@ const STAGE_TABS: { key: StageTab; label: string }[] = [
   {
     key: "open",
     get label() {
-      return tr("governance.vulnerabilities.da_correggere_2");
+      return tr("governance.vulnerabilities.to_fix_2");
     },
   },
   {
     key: "exception",
     get label() {
-      return tr("governance.vulnerabilities.in_eccezione");
+      return tr("governance.vulnerabilities.under_exception");
     },
   },
   {
     key: "closed",
     get label() {
-      return tr("governance.vulnerabilities.chiuse_e_risolte");
+      return tr("governance.vulnerabilities.closed_and_resolved");
     },
   },
 ];
@@ -600,10 +600,10 @@ function Azioni({
     refresh();
     const notes = [
       ...r.notes,
-      ...(r.reserved ? [tr("governance.vulnerabilities.riservate", { count: r.reserved })] : []),
+      ...(r.reserved ? [tr("governance.vulnerabilities.confidential", { count: r.reserved })] : []),
     ];
     onDone(
-      tr("governance.vulnerabilities.n_cambiate", {
+      tr("governance.vulnerabilities.n_changed", {
         count: r.changed,
         extra: r.skipped ? tr("governance.vulnerabilities.no", { skipped: r.skipped, notes: notes.join(" ") }) : "",
       }),
@@ -627,7 +627,7 @@ function Azioni({
                 disabled={act.isPending}
                 onClick={() => act.mutate("take")}
               >
-                {tr("governance.vulnerabilities.prendi_in_carico")}
+                {tr("governance.vulnerabilities.take_over")}
               </button>
             )}
             {current !== "in_progress" && (
@@ -637,7 +637,7 @@ function Azioni({
                 disabled={act.isPending}
                 onClick={() => act.mutate("start")}
               >
-                {tr("governance.vulnerabilities.in_correzione")}
+                {tr("governance.vulnerabilities.in_fix")}
               </button>
             )}
             <button type="button" className="btn py-1.5" onClick={() => setPanel("assign")}>
@@ -646,14 +646,14 @@ function Azioni({
             {/* Nel dettaglio l'eccezione si chiede da «Lavoro e azioni collegate», col motivo già avviato: qui resta solo per più vulnerabilità insieme. */}
             {current === undefined && (
               <button type="button" className="btn py-1.5" onClick={() => setPanel("exception")}>
-                {tr("governance.vulnerabilities.chiedi_eccezione")}
+                {tr("governance.vulnerabilities.request_exception")}
               </button>
             )}
             <button type="button" className="btn py-1.5" onClick={() => setPanel("resolve")}>
               {tr("governance.vulnerabilities.risolta")}
             </button>
             <button type="button" className="btn py-1.5" onClick={() => setPanel("false_positive")}>
-              {tr("governance.vulnerabilities.falso_positivo")}
+              {tr("governance.vulnerabilities.false_positive")}
             </button>
           </>
         )}
@@ -717,7 +717,7 @@ function BulkBar({
     <div
       className="sticky bottom-0 z-20 flex flex-col gap-2 border-t-2 border-rule bg-bg px-3 py-3 md:px-4"
       role="region"
-      aria-label={tr("governance.vulnerabilities.azioni_sulle_vulnerabilita_selezionate")}
+      aria-label={tr("governance.vulnerabilities.actions_on_selected_vulnerabilities")}
     >
       <Azioni
         ids={ids}
@@ -726,12 +726,12 @@ function BulkBar({
         onDone={onDone}
         lead={
           <span className="mr-1 text-[13px] font-semibold tabular">
-            {tr("governance.vulnerabilities.n_selezionate", { count: ids.length })}
+            {tr("governance.vulnerabilities.n_selected", { count: ids.length })}
           </span>
         }
         trail={
           <button type="button" className="ml-auto text-[12.5px] text-muted underline hover:text-fg" onClick={onClear}>
-            {tr("governance.vulnerabilities.deseleziona")}
+            {tr("governance.vulnerabilities.deselect")}
           </button>
         }
       />
@@ -761,10 +761,10 @@ function NoteDialog({
     <Dialog
       title={
         reopen
-          ? tr("governance.vulnerabilities.riapri_titolo")
+          ? tr("governance.vulnerabilities.reopen_title")
           : fp
-            ? tr("governance.vulnerabilities.falso_positivo_2")
-            : tr("governance.vulnerabilities.segna_come_risolta")
+            ? tr("governance.vulnerabilities.false_positive_2")
+            : tr("governance.vulnerabilities.mark_as_resolved")
       }
       onClose={onClose}
     >
@@ -778,10 +778,10 @@ function NoteDialog({
         <label className="flex flex-col gap-1">
           <span className="label">
             {reopen
-              ? tr("governance.vulnerabilities.perche_la_riapri")
+              ? tr("governance.vulnerabilities.why_reopen")
               : fp
-                ? tr("governance.vulnerabilities.perche_e_un_falso_positivo")
-                : tr("governance.requirements.cosa_e_stato_fatto_facoltativo")}
+                ? tr("governance.vulnerabilities.why_it_is_a_false_positive")
+                : tr("governance.requirements.what_was_done_optional")}
           </span>
           <textarea
             className="field min-h-20"
@@ -792,19 +792,21 @@ function NoteDialog({
         </label>
         {action === "resolve" && (
           <p className="m-0 text-[12.5px] text-muted">
-            {tr("governance.vulnerabilities.resta_risolta_finche_compare_nei")}
+            {tr("governance.vulnerabilities.stays_resolved_while_it_appears_in")}
           </p>
         )}
         {!reopen && !canSecure && (
           <p className="m-0 text-[12.5px] text-muted">
-            {fp ? tr("governance.vulnerabilities.fp_riservato") : tr("governance.vulnerabilities.critiche_riservate")}
+            {fp
+              ? tr("governance.vulnerabilities.fp_confidential")
+              : tr("governance.vulnerabilities.confidential_critical")}
           </p>
         )}
-        {reopen && <p className="m-0 text-[12.5px] text-muted">{tr("governance.vulnerabilities.riapri_aiuto")}</p>}
+        {reopen && <p className="m-0 text-[12.5px] text-muted">{tr("governance.vulnerabilities.reopen_help")}</p>}
         <ErrorNote error={m.error} />
         <div className="flex gap-2">
           <button className="btn btn-primary" disabled={m.isPending || (required && !note.trim())}>
-            {reopen ? tr("governance.vulnerabilities.riapri_conferma") : tr("governance.vulnerabilities.conferma")}
+            {reopen ? tr("governance.vulnerabilities.reopen_confirm") : tr("governance.vulnerabilities.conferma")}
           </button>
           <button type="button" className="btn" onClick={onClose}>
             {tr("governance.compliance.annulla")}
@@ -848,14 +850,14 @@ function ExceptionDialog({
       vulnApi.requestException({ ids, reason, until, compensating: comp, risk, kind, steps: plan ? steps : undefined }),
     onSuccess: (r) =>
       onDone(
-        tr("governance.vulnerabilities.eccezioni_richieste_ora_attendono", {
+        tr("governance.vulnerabilities.requested_exceptions_now_awaiting", {
           count: r.items.length,
           keys: r.items.map((e) => e.key).join(", "),
         }),
       ),
   });
   return (
-    <Dialog title={tr("governance.vulnerabilities.chiedi_un_eccezione")} onClose={onClose} wide>
+    <Dialog title={tr("governance.vulnerabilities.request_an_exception")} onClose={onClose} wide>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -866,7 +868,7 @@ function ExceptionDialog({
         <p className="m-0 text-[12.5px] text-muted">
           {plan
             ? tr("waivers.piano.intro", { count: ids.length })
-            : tr("governance.vulnerabilities.l_eccezione_accetta_il_rischio", { count: ids.length })}
+            : tr("governance.vulnerabilities.exception_accepts_risk", { count: ids.length })}
         </p>
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
           <legend className="label mb-1">{tr("waivers.piano.tipo")}</legend>
@@ -891,22 +893,22 @@ function ExceptionDialog({
             required
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder={tr("governance.vulnerabilities.perche_non_si_corregge_ora")}
+            placeholder={tr("governance.vulnerabilities.why_not_fixed_now")}
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("governance.vulnerabilities.misure_compensative_facoltative")}</span>
+          <span className="label">{tr("governance.vulnerabilities.compensating_measures_optional")}</span>
           <textarea
             className="field min-h-16"
             value={comp}
             onChange={(e) => setComp(e.target.value)}
-            placeholder={tr("governance.vulnerabilities.per_esempio_componente_non_raggiungibile")}
+            placeholder={tr("governance.vulnerabilities.for_example_component_unreachable")}
           />
         </label>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
             <span className="label">
-              {plan ? tr("waivers.piano.obiettivo") : tr("governance.compliance.valida_fino_al")}
+              {plan ? tr("waivers.piano.obiettivo") : tr("governance.compliance.valid_until")}
             </span>
             <input
               className="field"
@@ -917,12 +919,10 @@ function ExceptionDialog({
               value={until}
               onChange={(e) => setUntil(e.target.value)}
             />
-            <span className="text-[12px] text-muted">
-              {tr("governance.vulnerabilities.al_massimo_giorni", { maxDays })}
-            </span>
+            <span className="text-[12px] text-muted">{tr("governance.vulnerabilities.at_most_days", { maxDays })}</span>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("governance.vulnerabilities.rischio_del_registro_facoltativo")}</span>
+            <span className="label">{tr("governance.vulnerabilities.register_risk_optional")}</span>
             <Select className="field" value={risk} onChange={(e) => setRisk(e.target.value)}>
               <option value="">{tr("governance.devsecops.nessuno")}</option>
               {risks.data?.items.map((r) => (
@@ -950,7 +950,7 @@ function ExceptionDialog({
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="text-[12px] text-muted">{tr("waivers.piano.entro")}</span>
+                  <span className="text-[12px] text-muted">{tr("waivers.piano.within")}</span>
                   <input
                     className="field"
                     type="date"
@@ -967,7 +967,7 @@ function ExceptionDialog({
                     className="btn touch-44"
                     onClick={() => setSteps((l) => l.filter((_, j) => j !== i))}
                   >
-                    {tr("waivers.piano.togli")}
+                    {tr("waivers.piano.drop")}
                   </button>
                 )}
               </div>
@@ -977,7 +977,7 @@ function ExceptionDialog({
               className="btn self-start"
               onClick={() => setSteps((l) => [...l, { action: "", due: until }])}
             >
-              {tr("waivers.piano.aggiungi")}
+              {tr("waivers.piano.add")}
             </button>
             {!stepsOk && <p className="m-0 text-[12.5px] text-muted">{tr("waivers.piano.serveTappa")}</p>}
           </fieldset>
@@ -985,7 +985,7 @@ function ExceptionDialog({
         <ErrorNote error={m.error} />
         <div className="flex gap-2">
           <button className="btn btn-primary" disabled={m.isPending || !reason.trim() || !stepsOk}>
-            {tr("governance.requirements.chiedi_l_approvazione")}
+            {tr("governance.requirements.request_approval")}
           </button>
           <button type="button" className="btn" onClick={onClose}>
             {tr("governance.compliance.annulla")}
@@ -1018,11 +1018,11 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
   });
   const items = q.data?.items ?? [];
   return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.vulnerabilities.eccezioni")}>
+    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.vulnerabilities.exceptions")}>
       <SectionTitle
         aside={
           <Select
-            aria-label={tr("governance.vulnerabilities.stato_delle_eccezioni")}
+            aria-label={tr("governance.vulnerabilities.exceptions_status")}
             className="field w-auto py-1 text-[12.5px]"
             value={status}
             onChange={(e) => setStatus(e.target.value)}
@@ -1036,12 +1036,12 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
           </Select>
         }
       >
-        {tr("governance.vulnerabilities.eccezioni_sulle_vulnerabilita")}
+        {tr("governance.vulnerabilities.vulnerability_exceptions")}
       </SectionTitle>
       <ErrorNote error={q.error || revoke.error || stepDone.error} />
       {registry.controls(q.data?.page.total, q.isFetching)}
       {q.data && items.length === 0 && (
-        <p className="m-0 text-muted">{tr("governance.vulnerabilities.nessuna_eccezione_si_chiedono_dall")}</p>
+        <p className="m-0 text-muted">{tr("governance.vulnerabilities.no_exception_requested_from")}</p>
       )}
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((e) => (
@@ -1065,11 +1065,11 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
                 {e.application}
               </Link>
               <span className="block text-muted">
-                {tr("governance.vulnerabilities.n_vulnerabilita", { count: e.findings })}{" "}
-                {tr("governance.vulnerabilities.la_piu_grave", { p: SEV_NAME[e.worst] ?? e.worst })}
+                {tr("governance.vulnerabilities.n_vulnerabilities", { count: e.findings })}{" "}
+                {tr("governance.vulnerabilities.the_most_severe", { p: SEV_NAME[e.worst] ?? e.worst })}
               </span>
               <span className="block text-muted">
-                {tr("governance.vulnerabilities.chiesta_da")} {e.requested_by ?? "—"} · {ago(e.requested_at)}
+                {tr("governance.vulnerabilities.requested_by")} {e.requested_by ?? "—"} · {ago(e.requested_at)}
               </span>
             </span>
             <div className="min-w-0 text-[12.5px]">
@@ -1084,11 +1084,11 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
                   {[
                     e.class_name ? tr("waivers.piano.classe", { name: e.class_name }) : "",
                     e.max_renewals != null
-                      ? tr("waivers.piano.rinnovi", { used: e.renewal_count ?? 0, max: e.max_renewals })
+                      ? tr("waivers.piano.renewals", { used: e.renewal_count ?? 0, max: e.max_renewals })
                       : (e.renewal_count ?? 0) > 0
-                        ? tr("waivers.piano.rinnoviSenzaMax", { used: e.renewal_count ?? 0 })
+                        ? tr("waivers.piano.renewalsNoMax", { used: e.renewal_count ?? 0 })
                         : "",
-                    e.renewal_of ? tr("waivers.piano.rinnovoDi", { key: e.renewal_of }) : "",
+                    e.renewal_of ? tr("waivers.piano.renewalOf", { key: e.renewal_of }) : "",
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -1102,7 +1102,7 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
                       <span className={st.done ? "text-muted line-through" : ""}>{st.action}</span>
                       <span className={`tabular ${st.late && !st.done ? "font-semibold text-danger" : "text-muted"}`}>
                         {day(st.due)}
-                        {st.late && !st.done ? ` · ${tr("waivers.piano.inRitardo")}` : ""}
+                        {st.late && !st.done ? ` · ${tr("waivers.piano.overdue")}` : ""}
                       </span>
                       {st.done ? (
                         <span className="text-ok">{tr("waivers.piano.fatta")}</span>
@@ -1113,7 +1113,7 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
                           disabled={stepDone.isPending}
                           onClick={() => stepDone.mutate(st.id)}
                         >
-                          {tr("waivers.piano.segnaFatta")}
+                          {tr("waivers.piano.markDone")}
                         </button>
                       ) : null}
                     </li>
@@ -1123,14 +1123,14 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
               <span className="block">
                 {e.risk_key ? (
                   <>
-                    {tr("governance.vulnerabilities.rischio_2")}{" "}
+                    {tr("governance.vulnerabilities.risk_2")}{" "}
                     <Link to="/e/$key" params={{ key: e.risk_key }}>
                       {e.risk_key}
                     </Link>{" "}
                     <span className="text-muted">{e.risk_title}</span>
                   </>
                 ) : (
-                  <span className="text-muted">{tr("governance.vulnerabilities.nessun_rischio_collegato")}</span>
+                  <span className="text-muted">{tr("governance.vulnerabilities.no_risk_linked")}</span>
                 )}
                 {canAct && ["pending", "approved"].includes(e.status) && (
                   <>
@@ -1149,14 +1149,14 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
                 {EXC_STATUS[e.status]}
               </span>
               <span className="block text-muted tabular">
-                {tr("governance.vulnerabilities.fino_al_2", { day: day(e.until) })}
+                {tr("governance.vulnerabilities.until_date_2", { day: day(e.until) })}
                 {e.status === "approved" && e.days_left >= 0
                   ? tr("governance.vulnerabilities.giorni", { count: e.days_left })
                   : ""}
               </span>
               {e.status === "pending" && e.waiting.length > 0 && (
                 <span className="block text-muted">
-                  {tr("governance.vulnerabilities.attende")} {e.waiting.join(", ")}
+                  {tr("governance.vulnerabilities.awaits")} {e.waiting.join(", ")}
                 </span>
               )}
               {canAct && ["pending", "approved"].includes(e.status) && (
@@ -1165,8 +1165,9 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
                   className="text-[12px] text-muted underline hover:text-danger"
                   disabled={revoke.isPending}
                   onClick={() =>
-                    confirm(tr("governance.vulnerabilities.revocare_l_eccezione_le_vulnerabilita", { key: e.key })) &&
-                    revoke.mutate(e)
+                    confirm(
+                      tr("governance.vulnerabilities.revoke_the_exception_the_vulnerabilities", { key: e.key }),
+                    ) && revoke.mutate(e)
                   }
                 >
                   {tr("governance.vulnerabilities.revoca")}
@@ -1193,7 +1194,7 @@ function RiskLinkDialog({ e, onClose }: { e: Exception; onClose: () => void }) {
     },
   });
   return (
-    <Dialog title={tr("governance.vulnerabilities.rischio_collegato_a", { key: e.key })} onClose={onClose}>
+    <Dialog title={tr("governance.vulnerabilities.risk_linked_to", { key: e.key })} onClose={onClose}>
       <form
         className="flex flex-col gap-3"
         onSubmit={(ev) => {
@@ -1202,7 +1203,7 @@ function RiskLinkDialog({ e, onClose }: { e: Exception; onClose: () => void }) {
         }}
       >
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("governance.vulnerabilities.rischio_del_registro")}</span>
+          <span className="label">{tr("governance.vulnerabilities.register_risk")}</span>
           <Select className="field" value={risk} onChange={(ev) => setRisk(ev.target.value)}>
             <option value="">{tr("governance.devsecops.nessuno")}</option>
             {risks.data?.items.map((r) => (
@@ -1211,9 +1212,7 @@ function RiskLinkDialog({ e, onClose }: { e: Exception; onClose: () => void }) {
               </option>
             ))}
           </Select>
-          <span className="text-[12px] text-muted">
-            {tr("governance.vulnerabilities.il_collegamento_unisce_il_rischio")}
-          </span>
+          <span className="text-[12px] text-muted">{tr("governance.vulnerabilities.link_merges_risk")}</span>
         </label>
         <ErrorNote error={m.error} />
         <div className="flex gap-2">
@@ -1255,13 +1254,13 @@ const SCHEDE: { key: Vista; label: string }[] = [
   {
     key: "fixes",
     get label() {
-      return tr("panels.vul.vai.correzioni");
+      return tr("panels.vul.vai.fixes");
     },
   },
   {
     key: "exceptions",
     get label() {
-      return tr("panels.vul.vai.eccezioni");
+      return tr("panels.vul.vai.exceptions");
     },
   },
   {
@@ -1409,7 +1408,7 @@ export function VulnerabilitiesPage() {
             </Link>
             {/* Quello che uno scanner non trova (penetration test, audit) lo aggiunge chi fa sicurezza. */}
             {view === "list" && d?.can_secure && (
-              <NewFinding onDone={(r) => setMsg(tr("findings.registrato", { code: r.cve }))} />
+              <NewFinding onDone={(r) => setMsg(tr("findings.recorded", { code: r.cve }))} />
             )}
           </div>
         )}
@@ -1451,7 +1450,7 @@ export function VulnerabilitiesPage() {
               onClick={() => setShowFilters((v) => !v)}
             >
               {tr("governance.vulnerabilities.filtri")}
-              {filtered ? tr("governance.vulnerabilities.attivi") : ""}
+              {filtered ? tr("governance.vulnerabilities.active_pl") : ""}
             </button>
             <section
               id="filtri-vulnerabilita"
@@ -1463,7 +1462,7 @@ export function VulnerabilitiesPage() {
                   <span className="label text-muted">{tr("governance.requirements.team")}</span>
                   <Select className="field py-1.5" value={team} onChange={(e) => setTeam(e.target.value)}>
                     <option value="">{tr("governance.vulnerabilities.tutti_i_team")}</option>
-                    <option value="none">{tr("governance.vulnerabilities.senza_team")}</option>
+                    <option value="none">{tr("governance.vulnerabilities.no_team")}</option>
                     {d?.filters.teams.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.name}
@@ -1474,7 +1473,7 @@ export function VulnerabilitiesPage() {
                 <label className="flex flex-col gap-1">
                   <span className="label text-muted">{tr("governance.requirements.applicazione")}</span>
                   <Select className="field py-1.5" value={app} onChange={(e) => setApp(e.target.value)}>
-                    <option value="">{tr("governance.vulnerabilities.tutte_le_applicazioni")}</option>
+                    <option value="">{tr("governance.vulnerabilities.all_applications")}</option>
                     {d?.filters.applications.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.name}
@@ -1488,7 +1487,7 @@ export function VulnerabilitiesPage() {
                   <input
                     className="field py-1.5"
                     type="search"
-                    placeholder={tr("governance.vulnerabilities.cve_pacchetto_servizio")}
+                    placeholder={tr("governance.vulnerabilities.cve_package_service")}
                     value={typed}
                     onChange={(e) => setTyped(e.target.value)}
                   />
@@ -1501,7 +1500,7 @@ export function VulnerabilitiesPage() {
                       checked={mine}
                       onChange={(e) => setMine(e.target.checked)}
                     />
-                    {tr("governance.vulnerabilities.solo_quelle_assegnate_a_me")}
+                    {tr("governance.vulnerabilities.only_those_assigned_to_me")}
                   </label>
                   <label className="flex items-center gap-2" title={tr("vulnerabilities.kev.title")}>
                     <input
@@ -1510,7 +1509,7 @@ export function VulnerabilitiesPage() {
                       checked={kev}
                       onChange={(e) => setKev(e.target.checked)}
                     />
-                    {tr("vulnerabilities.filtro.solo_sfruttate")}
+                    {tr("vulnerabilities.filtro.only_exploited")}
                   </label>
                 </div>
               </div>
@@ -1549,7 +1548,7 @@ export function VulnerabilitiesPage() {
                       setSource(baseSource);
                     }}
                   >
-                    {tr("governance.vulnerabilities.azzera_i_filtri")}
+                    {tr("governance.vulnerabilities.reset_filters")}
                   </button>
                 )}
               </div>
@@ -1558,10 +1557,10 @@ export function VulnerabilitiesPage() {
                   <ChosenEnvironment env={env} setEnv={setEnv} envs={envs} />
                   <p className="m-0 text-[12.5px] text-muted" data-testid="numeri-di" aria-live="polite">
                     {env === ALL_ENVS
-                      ? tr("environments.vuln.numeri_di_tutti")
+                      ? tr("environments.vuln.numbers_of_all")
                       : envProd
-                        ? tr("environments.vuln.numeri_di_prod", { env })
-                        : tr("environments.vuln.numeri_di", { env })}
+                        ? tr("environments.vuln.numbers_of_prod", { env })
+                        : tr("environments.vuln.numbers_of", { env })}
                   </p>
                 </div>
               )}
@@ -1572,7 +1571,7 @@ export function VulnerabilitiesPage() {
         {view === "exceptions" && (
           <div className="flex flex-col gap-8">
             <p className="m-0 max-w-3xl text-[12.5px] text-muted" data-testid="decisioni-spiega">
-              {canRead ? tr("vulnerabilities.schede.decisioni_spiega") : tr("reads.vulns.exceptions.team")}
+              {canRead ? tr("vulnerabilities.schede.decisions_explain") : tr("reads.vulns.exceptions.team")}
             </p>
             <ExceptionsRegistry canAct={!!d?.can_act} />
             {canRead && <StatementsRegistry />}
@@ -1613,7 +1612,7 @@ export function VulnerabilitiesPage() {
         {view === "list" && (
           <section
             className="flex min-w-0 flex-col gap-2"
-            aria-label={tr("governance.vulnerabilities.elenco_delle_vulnerabilita")}
+            aria-label={tr("governance.vulnerabilities.vulnerability_list")}
           >
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div role="group" aria-label={tr("governance.vulnerabilities.stadio")} className="flex flex-wrap gap-1">
@@ -1634,26 +1633,26 @@ export function VulnerabilitiesPage() {
                   <span className="label text-muted">{tr("governance.requirements.scadenza")}</span>
                   <Select className="field w-auto py-1" value={due} onChange={(e) => setDue(e.target.value)}>
                     <option value="">{tr("governance.risks.tutte")}</option>
-                    <option value="overdue">{tr("governance.vulnerabilities.oltre_la_scadenza")}</option>
+                    <option value="overdue">{tr("governance.vulnerabilities.past_deadline")}</option>
                     <option value="soon">{tr("governance.vulnerabilities.in_scadenza")}</option>
-                    <option value="nosla">{tr("governance.vulnerabilities.senza_sla_2")}</option>
+                    <option value="nosla">{tr("governance.vulnerabilities.no_sla_2")}</option>
                   </Select>
                 </label>
               )}
               <label className="flex items-center gap-2 text-[12.5px]">
                 <span className="label text-muted">{tr("governance.vulnerabilities.ordina")}</span>
                 <Select className="field w-auto py-1" value={sort} onChange={(e) => setSort(e.target.value)}>
-                  <option value="">{tr("governance.vulnerabilities.per_scadenza")}</option>
-                  <option value="severity">{tr("governance.vulnerabilities.per_gravita")}</option>
-                  <option value="age">{tr("governance.vulnerabilities.per_anzianita")}</option>
-                  <option value="application">{tr("governance.vulnerabilities.per_applicazione_2")}</option>
+                  <option value="">{tr("governance.vulnerabilities.per_deadline")}</option>
+                  <option value="severity">{tr("governance.vulnerabilities.per_severity")}</option>
+                  <option value="age">{tr("governance.vulnerabilities.per_age")}</option>
+                  <option value="application">{tr("governance.vulnerabilities.per_application_2")}</option>
                 </Select>
               </label>
               <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">
                 {list.data
-                  ? tr("governance.vulnerabilities.n_vulnerabilita", { count: list.data.distinct }) +
+                  ? tr("governance.vulnerabilities.n_vulnerabilities", { count: list.data.distinct }) +
                     (list.data.total > list.data.distinct
-                      ? tr("governance.vulnerabilities.n_righe", { n: list.data.total })
+                      ? tr("governance.vulnerabilities.n_rows", { n: list.data.total })
                       : "")
                   : ""}
               </span>
@@ -1664,7 +1663,7 @@ export function VulnerabilitiesPage() {
               <p role="status" className="m-0 border-l-2 border-accent bg-sel px-3 py-2 text-[13px]">
                 {msg}{" "}
                 <button type="button" className="ml-2 text-[12px] text-muted underline" onClick={() => setMsg("")}>
-                  {tr("governance.vulnerabilities.chiudi")}
+                  {tr("governance.vulnerabilities.close")}
                 </button>
               </p>
             )}
@@ -1681,15 +1680,15 @@ export function VulnerabilitiesPage() {
                   onChange={() => setSel(allSel ? [] : items.map((i) => i.id))}
                 />
                 <span className="label text-muted">
-                  {tr("governance.vulnerabilities.seleziona_le_in_vista", { length: items.length })}
+                  {tr("governance.vulnerabilities.select_those_in_view", { length: items.length })}
                 </span>
               </label>
             )}
             {list.data && items.length === 0 && (
               <p className="m-0 py-6 text-muted">
                 {stage === "open" && !filtered && !due
-                  ? tr("governance.vulnerabilities.nessuna_vulnerabilita_da_correggere_i")
-                  : tr("governance.vulnerabilities.nessuna_vulnerabilita_con_questi_filtri")}
+                  ? tr("governance.vulnerabilities.no_vulnerability_to_fix_the")
+                  : tr("governance.vulnerabilities.no_vulnerability_with_these_filters")}
               </p>
             )}
             <ul className="m-0 flex list-none flex-col p-0">

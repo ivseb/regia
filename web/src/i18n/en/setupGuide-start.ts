@@ -4,5 +4,5 @@ import type it from "../it/setupGuide-start";
 
 export default {
   "setupGuide.homeStart.vaBene": "{lingua} is fine",
-  "setupGuide.homeStart.nonMostrare": "Don't show again",
+  "setupGuide.homeStart.doNotShow": "Don't show again",
 } satisfies Translation<typeof it>;

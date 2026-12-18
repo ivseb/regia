@@ -5,8 +5,8 @@ import type it from "../it/organizations";
 export default {
   "organizations.path": "platform / organizations",
   "organizations.title": "Organizations",
-  "organizations.gestisci": "Manage organizations",
-  "organizations.riservato": "This page is only for the instance's super administrator.",
+  "organizations.manage": "Manage organizations",
+  "organizations.confidential": "This page is only for the instance's super administrator.",
   "organizations.intro":
     "An organization is a separate space with its own people, data and settings: nothing in one is visible in the others. When you create one you become its administrator with your own account.",
   "organizations.entra": "Enter",
@@ -19,10 +19,10 @@ export default {
   "organizations.nuova.lingua": "Language",
   "organizations.nuova.linguaHelp": "The language of the starting names of types, phases, roles and processes.",
   "organizations.nuova.valuta": "Base currency",
-  "organizations.nuova.altroAdmin": "Another administrator (optional)",
-  "organizations.nuova.altroAdminHelp": "If you write an address, that person is invited as an administrator.",
+  "organizations.nuova.otherAdmin": "Another administrator (optional)",
+  "organizations.nuova.otherAdminHelp": "If you write an address, that person is invited as an administrator.",
   "organizations.nuova.crea": "Create organization",
-  "organizations.nuova.creando": "Creating…",
+  "organizations.nuova.creating": "Creating…",
 
   "organizations.fatto.title": "“{name}” is ready",
   "organizations.fatto.testo":
@@ -38,11 +38,11 @@ export default {
     "Anyone who already has an account on this instance keeps it: with the same email they also join the new organization and switch between them from the menu at the top.",
   "organizations.persone.vai": "Enter and open People and access",
 
-  "organizations.invito.inviato": "Invitation emailed to {email}.",
-  "organizations.invito.copia":
+  "organizations.invitation.inviato": "Invitation emailed to {email}.",
+  "organizations.invitation.copy":
     "Invitation ready for {email}: this instance does not send email, so copy the link and hand it over yourself.",
-  "organizations.invito.link": "Invitation link",
-  "organizations.invito.errore":
+  "organizations.invitation.link": "Invitation link",
+  "organizations.invitation.errore":
     "The organization was created, but inviting the other administrator failed: you can retry from People and access.",
 
   "organizations.elenco.title": "Organizations on this instance",
@@ -51,16 +51,16 @@ export default {
   "organizations.stato.attiva": "Active",
   "organizations.stato.sospesa": "Suspended",
   "organizations.stato.etichetta": "Status",
-  "organizations.rinomina": "Rename",
-  "organizations.rinomina.nome": "Name of the organization {name}",
-  "organizations.rinomina.salva": "Save",
-  "organizations.rinomina.annulla": "Cancel",
-  "organizations.sospendi": "Suspend",
-  "organizations.sospendi.sicuro": "Yes, suspend",
-  "organizations.sospendi.effetto":
+  "organizations.rename": "Rename",
+  "organizations.rename.nome": "Name of the organization {name}",
+  "organizations.rename.salva": "Save",
+  "organizations.rename.annulla": "Cancel",
+  "organizations.suspend": "Suspend",
+  "organizations.suspend.safe": "Yes, suspend",
+  "organizations.suspend.effect":
     "Members will not be able to enter until you reactivate it. The data stays: nothing is deleted.",
-  "organizations.sospendi.stessa": "You can't suspend the organization you are working in: enter another one.",
-  "organizations.riattiva": "Reactivate",
+  "organizations.suspend.same": "You can't suspend the organization you are working in: enter another one.",
+  "organizations.reactivate": "Reactivate",
   "organizations.altrove": '{key} is in your other organization "{name}", not in this one.',
   "organizations.vaiA": 'Go to "{name}"',
   "organizations.conDaFare": {
@@ -68,7 +68,7 @@ export default {
     one: "{name} · {count} to do",
     other: "{name} · {count} to do",
   },
-  "organizations.sospesaTra": "{name} (suspended)",
+  "organizations.suspendedBetween": "{name} (suspended)",
 
   "organizations.sospesa.title": "Organization suspended",
   "organizations.sospesa.testo": {
@@ -76,9 +76,9 @@ export default {
     other: "The organizations {name} are suspended. Contact the instance administrator.",
   },
 
-  "organizations.elenco.nonMembro": "You are not a member",
-  "organizations.entraDUfficio": "Enter as administrator",
-  "organizations.dUfficio.effetto":
+  "organizations.elenco.nonMember": "You are not a member",
+  "organizations.enterExOfficio": "Enter as administrator",
+  "organizations.automatically.effect":
     "Entering makes you a member with the administrator role: you will appear in People and access and in the organization's audit log.",
   "organizations.altre": "Others (you join as administrator)",
 } satisfies Translation<typeof it>;

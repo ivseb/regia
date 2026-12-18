@@ -32,10 +32,10 @@ export function ApplicationContext({ app }: { app: App }) {
       app.description?.trim() ? (
         app.description
       ) : (
-        <span className="text-muted">{tr("context.app.senza_descrizione")}</span>
+        <span className="text-muted">{tr("context.app.no_description")}</span>
       ),
     ],
-    [tr("context.app.team"), app.team ?? <span className="text-muted">{tr("context.app.senza_team")}</span>],
+    [tr("context.app.team"), app.team ?? <span className="text-muted">{tr("context.app.no_team")}</span>],
     [
       tr("context.app.criticita"),
       <Criticality key="crit" value={app.criticality} critical={app.supports_critical_function} />,
@@ -69,7 +69,7 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
   rows.push([
     tr("context.app.repository"),
     c.repositories.length === 0 ? (
-      <span className="text-muted">{tr("context.app.senza_repository")}</span>
+      <span className="text-muted">{tr("context.app.no_repository")}</span>
     ) : (
       <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="contesto-repository">
         {c.repositories.map((r) => (
@@ -81,7 +81,7 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
   rows.push([
     tr("context.app.servizi"),
     c.services.length === 0 ? (
-      <span className="text-muted">{tr("context.app.senza_servizi")}</span>
+      <span className="text-muted">{tr("context.app.no_services")}</span>
     ) : (
       <span className="flex flex-wrap gap-x-3 gap-y-0.5">
         {c.services.map((s) => (
@@ -98,7 +98,7 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
     r ? (
       <Link to="/releases/$id" params={{ id: r.id }} data-testid="contesto-ultimo-rilascio">
         {r.environment
-          ? tr("context.app.rilascio_valore", {
+          ? tr("context.app.release_value", {
               servizio: r.service,
               versione: r.version,
               ambiente: environmentName(r.environment),
@@ -107,18 +107,18 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
           : `${r.service} ${r.version} · ${tr("environments.pubblicata.breve")} · ${date(r.at)}`}
       </Link>
     ) : (
-      <span className="text-muted">{tr("context.app.senza_rilascio")}</span>
+      <span className="text-muted">{tr("context.app.no_release")}</span>
     ),
   ]);
   rows.push([
     tr("context.app.produzione"),
     c.production.length === 0 ? (
-      <span className="text-muted">{tr("context.app.senza_produzione")}</span>
+      <span className="text-muted">{tr("context.app.no_production")}</span>
     ) : (
       <span className="flex flex-col gap-0.5" data-testid="contesto-produzione">
         {c.production.map((p) => (
           <span key={p.service + p.environment}>
-            {tr("context.app.produzione_valore", {
+            {tr("context.app.production_value", {
               servizio: p.service,
               versione: p.version,
               ambiente: environmentName(p.environment),
@@ -127,7 +127,7 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
           </span>
         ))}
         <Link to="/e/$key" params={{ key }} search={{ tab: "production" }} className="text-[12.5px]">
-          {tr("context.app.vedi_produzione")}
+          {tr("context.app.see_production")}
         </Link>
       </span>
     ),
@@ -170,14 +170,12 @@ function RepoRow({ r }: { r: ContextRepo }) {
           <span className="break-all font-mono text-[13px]">{r.full_name}</span>
         )}
         <span className="text-[12px] text-muted">{tr("context.app.ramo", { ramo: r.default_branch })}</span>
-        {r.private && <span className="text-[11px] text-muted">{tr("context.app.privato")}</span>}
+        {r.private && <span className="text-[11px] text-muted">{tr("context.app.private")}</span>}
         {r.archived && (
           <span className="border border-fg px-1 text-[11px] font-semibold">{tr("context.app.archiviato")}</span>
         )}
       </span>
-      <span className="text-[12.5px] text-muted">
-        {r.description.trim() || tr("context.app.senza_descrizione_repo")}
-      </span>
+      <span className="text-[12.5px] text-muted">{r.description.trim() || tr("context.app.no_repo_description")}</span>
     </li>
   );
 }

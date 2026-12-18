@@ -11,8 +11,8 @@ export function OutOfThreshold() {
   const n = q.data.off_threshold;
   return (
     <p className="m-0 text-[13px]" data-testid="riga-fuori-soglia">
-      <span className="font-semibold">{t("monitoring.fuoriSoglia")}: </span>
-      {n === 0 ? t("monitoring.fuoriSoglia.nessuno") : t("monitoring.fuoriSoglia.n", { count: n })}
+      <span className="font-semibold">{t("monitoring.overThreshold")}: </span>
+      {n === 0 ? t("monitoring.overThreshold.nessuno") : t("monitoring.overThreshold.n", { count: n })}
       {" · "}
       <Link to="/monitoring">{t("monitoring.nav")}</Link>
     </p>

@@ -173,7 +173,7 @@ export function GateDelRilascio({
                   className="touch-44 max-md:inline-flex max-md:items-center"
                   data-testid="gate-apri-pannello"
                 >
-                  {g.can_override ? t("releases.gate.chiediOverride") : t("releases.gate.apriPannello")}
+                  {g.can_override ? t("releases.gate.requestOverride") : t("releases.gate.openPanel")}
                 </Link>
                 {canConfigure && (
                   <Link
@@ -181,7 +181,7 @@ export function GateDelRilascio({
                     className="touch-44 max-md:inline-flex max-md:items-center"
                     data-testid="gate-apri-regola"
                   >
-                    {t("releases.gate.apriRegola", { env: environmentName(g.environment) })}
+                    {t("releases.gate.openTheRule", { env: environmentName(g.environment) })}
                   </Link>
                 )}
               </p>
@@ -294,7 +294,7 @@ function GateReasons({ reasons }: { reasons: GateReason[] }) {
           data-testid="gate-tutti-motivi"
           onClick={() => setTutti((v) => !v)}
         >
-          {tutti ? t("releases.gate.menoMotivi") : t("releases.gate.tuttiMotivi", { count: reasons.length })}
+          {tutti ? t("releases.gate.fewerReasons") : t("releases.gate.allReasons", { count: reasons.length })}
         </button>
       )}
     </>
@@ -310,8 +310,8 @@ function Chi({ a, env }: { a: GateAccepted; env: string }) {
       return (
         <>
           {t("releases.gate.chi.override", {
-            by: a.by || t("releases.gate.qualcuno"),
-            approvato: a.approved_by?.length ? a.approved_by.join(", ") : t("releases.gate.qualcuno"),
+            by: a.by || t("releases.gate.someone"),
+            approvato: a.approved_by?.length ? a.approved_by.join(", ") : t("releases.gate.someone"),
             when: quando,
           })}
           {a.reason && <span className="text-muted"> {t("releases.gate.chi.motivo", { reason: a.reason })}</span>}

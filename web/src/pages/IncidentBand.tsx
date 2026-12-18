@@ -60,10 +60,7 @@ export function IncidentBand({
   const forward = detail.transitions.filter((t) => t.forward && t.blocked.length === 0 && !t.comment_required);
   if (!next && !stalled && !(waiting > 0) && done) return null;
   return (
-    <div
-      className="flex flex-col border-t border-hair"
-      aria-label={tr("governance.incidentband.da_fare_sull_incidente")}
-    >
+    <div className="flex flex-col border-t border-hair" aria-label={tr("governance.incidentband.to_do_on_incident")}>
       {!done && (
         <div className="flex items-center gap-3 px-4 py-2 md:px-7">
           <Link
@@ -79,13 +76,13 @@ export function IncidentBand({
       {next ? (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-l-4 border-flag bg-sel px-4 py-3 md:px-7">
           <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-0.5">
-            <span className="label text-flag">{tr("governance.incidentband.prossima_notifica")}</span>
+            <span className="label text-flag">{tr("governance.incidentband.next_notification")}</span>
             <span className="text-[14px] font-semibold">
               {next.scheme_name.split(" · ")[0]} · {next.stage_name}
             </span>
             <span className="text-[12.5px] text-muted tabular">
-              {tr("governance.riskdetail.entro", { dateTime: dateTime(next.due_at) })}
-              {waiting > 1 ? tr("governance.incidentband.altre_da_inviare", { p: waiting - 1 }) : ""}
+              {tr("governance.riskdetail.within", { dateTime: dateTime(next.due_at) })}
+              {waiting > 1 ? tr("governance.incidentband.others_to_send", { p: waiting - 1 }) : ""}
             </span>
           </div>
           <span className="text-[17px]">
@@ -101,27 +98,27 @@ export function IncidentBand({
               );
             }}
           >
-            {tr("governance.incidentband.prepara_la_notifica")}
+            {tr("governance.incidentband.prepare_notification")}
           </button>
         </div>
       ) : waiting > 0 ? (
         <p className="m-0 border-l-4 border-flag bg-sel px-4 py-3 text-[13px] md:px-7">
           {waiting}{" "}
           {waiting === 1
-            ? tr("governance.incidentband.notifica_attende")
-            : tr("governance.incidentband.notifiche_attendono")}{" "}
-          {tr("governance.incidentband.la_tappa_precedente_la_scadenza")}
+            ? tr("governance.incidentband.notification_waits")
+            : tr("governance.incidentband.notifications_wait")}{" "}
+          {tr("governance.incidentband.previous_step_deadline")}
         </p>
       ) : null}
       {stalled && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-l-4 border-rule bg-sel px-4 py-3 md:px-7">
           <p className="m-0 min-w-0 flex-[1_1_16rem] text-[13px]">
             <span className="font-semibold">
-              {tr("governance.incidentband.risolto_il", { date: date(x.resolved_at!) })}
+              {tr("governance.incidentband.resolved_on", { date: date(x.resolved_at!) })}
             </span>
             {inResolved
-              ? tr("risks.norme.inc.faseRisolto")
-              : tr("governance.incidentband.ma_l_incidente_e_ancora", { state: detail.element.state })}
+              ? tr("risks.norme.inc.stageResolved")
+              : tr("governance.incidentband.but_incident_still", { state: detail.element.state })}
           </p>
           {forward.length > 0 && (
             <span className="flex flex-wrap gap-2">

@@ -629,7 +629,7 @@ const trName = (t: ProcessTransition) =>
   t.system
     ? tr("settings.processEditor.diff.trSystem", { from: t.from.join(", "), to: t.to })
     : tr("settings.processEditor.diff.trUser", {
-        label: t.label || tr("settings.processEditor.senzaEtichetta"),
+        label: t.label || tr("settings.processEditor.noLabel"),
         to: t.to,
       });
 const trId = (t: ProcessTransition) =>
@@ -721,7 +721,7 @@ export function describeDiff(
     if (j < 0) {
       const extra = [
         tr("settings.processEditor.diff.from", {
-          list: shown.from.map((f) => (f === "*" ? tr("settings.processEditor.qualunqueFase") : f)).join(", "),
+          list: shown.from.map((f) => (f === "*" ? tr("settings.processEditor.anyStage") : f)).join(", "),
         }),
         shown.roles?.length && tr("settings.processEditor.diff.forRoles", { list: list(shown.roles.map(role)) }),
         shown.gates?.length &&
@@ -744,14 +744,14 @@ export function describeDiff(
       out.push(
         tr("settings.processEditor.diff.trAlsoFrom", {
           name: n,
-          list: list(fa.map((f) => (f === "*" ? tr("settings.processEditor.qualunqueFase") : f))),
+          list: list(fa.map((f) => (f === "*" ? tr("settings.processEditor.anyStage") : f))),
         }),
       );
     if (fr.length)
       out.push(
         tr("settings.processEditor.diff.trNoLongerFrom", {
           name: n,
-          list: list(fr.map((f) => (f === "*" ? tr("settings.processEditor.qualunqueFase") : f))),
+          list: list(fr.map((f) => (f === "*" ? tr("settings.processEditor.anyStage") : f))),
         }),
       );
     const ga = added(o.gates, t.gates),
@@ -949,7 +949,7 @@ export function layout(d: Definition): Layout {
     const xs = [portX.get(`${g.id}>`)!, ...g.sources.map((s) => portX.get(`${g.id}<${s}`)!)];
     const lo = Math.min(...xs),
       hi = Math.max(...xs);
-    const noLabel = tr("settings.processEditor.senzaEtichetta");
+    const noLabel = tr("settings.processEditor.noLabel");
     const full = t.system
       ? tr("settings.processEditor.layout.outcomeSystem", {
           label: t.label || tr("settings.processEditor.layout.outcome"),

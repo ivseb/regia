@@ -21,8 +21,8 @@ export function InProduction({ refKey }: { refKey: string }) {
     p.in_production === p.total && p.last_at
       ? t("releases.prod.tutti", { totale: p.total, data: date(p.last_at) })
       : p.last_at
-        ? t("releases.prod.salita_ultimo", { n: p.in_production, totale: p.total, data: date(p.last_at) })
-        : t("releases.prod.salita", { n: p.in_production, totale: p.total });
+        ? t("releases.prod.rise_latest", { n: p.in_production, totale: p.total, data: date(p.last_at) })
+        : t("releases.prod.rise", { n: p.in_production, totale: p.total });
   return (
     <details className="group flex min-w-0 flex-col gap-1 text-[13px]" data-testid="in-produzione">
       <summary className="cursor-pointer list-none tabular [&::-webkit-details-marker]:hidden">
@@ -60,7 +60,7 @@ export function InProduction({ refKey }: { refKey: string }) {
                     })
                   )
                 ) : (
-                  t("releases.prod.in_attesa", { servizi: (i.production?.pending ?? []).join(", ") })
+                  t("releases.prod.pending", { servizi: (i.production?.pending ?? []).join(", ") })
                 )}
               </span>
             </span>

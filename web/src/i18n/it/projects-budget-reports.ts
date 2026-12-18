@@ -5,12 +5,12 @@ import type { Source } from "../types";
 export default {
   "projects.contesto.costi": "Totale progetto {key}",
   "projects.contesto.richiesta": "Solo richiesta {key} e relativi impatti",
-  "projects.contesto.contati":
+  "projects.contesto.counted":
     "Include le richieste collegate e il lavoro delle aree. Ogni costo è contato una sola volta.",
   "projects.contesto.resto": "Di cui {amount} fuori da questa richiesta",
   "projects.contesto.stima":
     "Gli impatti descrivono il perimetro e le stime iniziali. Date e avanzamento si gestiscono nelle parti del progetto.",
-  "projects.contesto.apri": "Apri il piano di {key}",
+  "projects.contesto.open": "Apri il piano di {key}",
   "projects.contesto.parte": "Parte {key}",
   "projects.contesto.iniziale": "Stime iniziali delle aree",
   "projects.overview.reason.scope_changed": "Voci aggiunte o tolte rispetto alla baseline",

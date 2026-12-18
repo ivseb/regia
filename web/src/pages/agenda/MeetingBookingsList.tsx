@@ -27,7 +27,7 @@ export function MeetingBookingsList({ meetingId }: { meetingId: string }) {
         aside={
           d.window.capacity != null && (
             <span className="font-mono text-[12px] text-muted tabular">
-              {t("agenda.seduta.posti", { booked: d.window.booked, capacity: d.window.capacity })}
+              {t("agenda.seduta.seats", { booked: d.window.booked, capacity: d.window.capacity })}
             </span>
           )
         }
@@ -63,7 +63,7 @@ function Riga({ b }: { b: Booking }) {
         </Link>
         <span className="min-w-0 text-[15px] font-semibold [overflow-wrap:anywhere]">{b.title}</span>
         {b.booked_by && (
-          <span className="text-[12.5px] text-muted">{t("agenda.seduta.prenotatoDa", { name: b.booked_by })}</span>
+          <span className="text-[12.5px] text-muted">{t("agenda.seduta.bookedBy", { name: b.booked_by })}</span>
         )}
       </div>
       {b.note && <p className="m-0 max-w-2xl whitespace-pre-wrap text-[13.5px]">{b.note}</p>}
@@ -75,7 +75,7 @@ function Riga({ b }: { b: Booking }) {
         >
           <span className="font-semibold">
             {b.delivered_at
-              ? t("agenda.esito.consegnatoDa", { body: b.body })
+              ? t("agenda.esito.deliveredBy", { body: b.body })
               : t("agenda.esito.atteso", { body: b.body, date: dayOf(b.promised_at) })}
           </span>
           <DeadlineOutcome
@@ -89,7 +89,7 @@ function Riga({ b }: { b: Booking }) {
       {b.outcome_note && <p className="m-0 max-w-2xl whitespace-pre-wrap text-[13.5px] text-muted">{b.outcome_note}</p>}
       {b.status === "held" && b.delivered_at == null && b.can_promise && <Promise b={b} />}
       {b.status === "held" && !b.promised_at && !b.can_promise && (
-        <Chip>{t("agenda.esito.nonPromesso", { body: b.body })}</Chip>
+        <Chip>{t("agenda.esito.notPromised", { body: b.body })}</Chip>
       )}
     </li>
   );
@@ -125,13 +125,13 @@ function Promise({ b }: { b: Booking }) {
   return (
     <div className="flex max-w-2xl flex-col gap-3 border-l-2 border-accent pl-3">
       {b.by_admin && (
-        <p className="m-0 text-[12.5px] text-muted">{t("agenda.seduta.dUfficio", { who: b.officers ?? "" })}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("agenda.seduta.automatically", { who: b.officers ?? "" })}</p>
       )}
       <form className="flex flex-col gap-2" onSubmit={prom} data-testid="promessa-esito">
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1">
             <span className="label">
-              {b.promised_at ? t("agenda.seduta.cambiaData") : t("agenda.seduta.promettiEntro")}
+              {b.promised_at ? t("agenda.seduta.changeDate") : t("agenda.seduta.promiseWithin")}
             </span>
             <input
               className="field"
@@ -143,7 +143,7 @@ function Promise({ b }: { b: Booking }) {
             />
           </label>
           <button className="btn btn-primary touch-44" disabled={promise.isPending || !date}>
-            {b.promised_at ? t("agenda.seduta.aggiornaData") : t("agenda.seduta.prometti")}
+            {b.promised_at ? t("agenda.seduta.updateDate") : t("agenda.seduta.promise")}
           </button>
         </div>
         {!b.promised_at && b.proposed_promise && (
@@ -152,7 +152,7 @@ function Promise({ b }: { b: Booking }) {
           </p>
         )}
         <label className="flex flex-col gap-1">
-          <span className="label">{b.by_admin ? t("agenda.seduta.motivazione") : t("agenda.seduta.notaPromessa")}</span>
+          <span className="label">{b.by_admin ? t("agenda.seduta.motivazione") : t("agenda.seduta.promisedNote")}</span>
           <input
             className="field"
             maxLength={2000}
@@ -166,18 +166,18 @@ function Promise({ b }: { b: Booking }) {
       {apri ? (
         <form className="flex flex-col gap-2" onSubmit={cons} data-testid="consegna-esito">
           <label className="flex flex-col gap-1">
-            <span className="label">{b.by_admin ? t("agenda.seduta.motivazioneEsito") : t("agenda.seduta.esito")}</span>
+            <span className="label">{b.by_admin ? t("agenda.seduta.outcomeReason") : t("agenda.seduta.esito")}</span>
             <textarea
               className="field min-h-20"
               maxLength={4000}
               value={esito}
               onChange={(e) => setOutcome(e.target.value)}
-              placeholder={t("agenda.seduta.esitoEsempio")}
+              placeholder={t("agenda.seduta.outcomeExample")}
             />
           </label>
           <div className="flex gap-2">
             <button className="btn btn-primary touch-44" disabled={deliver.isPending}>
-              {t("agenda.seduta.consegna")}
+              {t("agenda.seduta.delivery")}
             </button>
             <button type="button" className="btn touch-44" onClick={() => setOpenAction(false)}>
               {t("agenda.indietro")}
@@ -192,7 +192,7 @@ function Promise({ b }: { b: Booking }) {
           onClick={() => setOpenAction(true)}
           data-testid="apri-consegna"
         >
-          {t("agenda.seduta.consegnaApri")}
+          {t("agenda.seduta.deliveryOpen")}
         </button>
       )}
     </div>

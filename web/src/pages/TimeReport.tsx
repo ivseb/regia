@@ -405,11 +405,11 @@ function Numbers({
               to="/finance"
               search={{ tab: "rates" } as never}
               className="block whitespace-nowrap font-sans text-[11.5px] text-muted underline"
-              title={t("work.minori.tempo.senzaTariffaAiuto", { hours: hoursText(g.cost_missing_minutes) })}
+              title={t("work.minori.tempo.noRateHelp", { hours: hoursText(g.cost_missing_minutes) })}
             >
               {g.cost_cents
-                ? t("work.minori.tempo.parteSenzaTariffa", { hours: hoursText(g.cost_missing_minutes) })
-                : t("work.minori.tempo.senzaTariffa")}
+                ? t("work.minori.tempo.partWithoutRate", { hours: hoursText(g.cost_missing_minutes) })
+                : t("work.minori.tempo.noRate")}
             </Link>
           ) : null}
         </td>

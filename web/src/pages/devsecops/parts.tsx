@@ -93,7 +93,7 @@ export function quando(iso: string | null | undefined): string {
 export function gravi(critical: number, high: number): string {
   return [
     critical > 0 ? tr("environments.matrice.critiche", { count: critical }) : "",
-    high > 0 ? tr("environments.matrice.alte", { count: high }) : "",
+    high > 0 ? tr("environments.matrice.high_pl", { count: high }) : "",
   ]
     .filter(Boolean)
     .join(", ");
@@ -105,13 +105,13 @@ export function Severe({ analyzed, critical, high }: { analyzed: boolean; critic
     return (
       <span
         className="font-semibold text-flag"
-        title={tr("environments.matrice.mai_analizzata_title")}
+        title={tr("environments.matrice.never_analyzed_title")}
         data-testid="mai-analizzata"
       >
-        {tr("panels.mai_analizzata")}
+        {tr("panels.never_analyzed")}
       </span>
     );
-  if (critical + high === 0) return <span className="text-ok">{tr("panels.nessuna_grave")}</span>;
+  if (critical + high === 0) return <span className="text-ok">{tr("panels.none_severe")}</span>;
   return <span className={`font-semibold ${critical > 0 ? "text-danger" : "text-flag"}`}>{gravi(critical, high)}</span>;
 }
 
@@ -245,10 +245,10 @@ export function Azione({
       <span role="status" className="text-[13.5px]">
         {tr(
           m.data.status === "rejected" || m.data.status === "blocked"
-            ? "panels.az.fermata"
+            ? "panels.az.halted"
             : m.data.deduplicated
-              ? "panels.az.gia"
-              : "panels.az.avviata",
+              ? "panels.az.already"
+              : "panels.az.started",
         )}{" "}
         <Link
           to="/devsecops/vulnerabilities"
@@ -312,7 +312,7 @@ export function Azione({
 export function Apri({ url, label }: { url: string; label?: string }) {
   return (
     <a href={url} target="_blank" rel="noreferrer" className="btn py-1.5 no-underline">
-      {label ?? tr("panels.apri_repository")}
+      {label ?? tr("panels.open_repository")}
     </a>
   );
 }

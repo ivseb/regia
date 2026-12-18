@@ -17,11 +17,11 @@ export default {
   "assessments.progetto.review.project": "Progetto",
   "assessments.progetto.review.workPackage": "Work package",
   // Configurazione dei tipi.
-  "assessments.progetto.config.perProgetto": "Per progetto",
+  "assessments.progetto.config.perProject": "Per progetto",
   "assessments.progetto.config.perWp": "Per work package (applicazione)",
-  "assessments.progetto.config.interoProgetto": "Intero progetto",
-  "assessments.progetto.config.ogniWp": "Ogni work package (applicazione)",
-  "assessments.progetto.config.ambitoHint":
+  "assessments.progetto.config.wholeProject": "Intero progetto",
+  "assessments.progetto.config.everyWp": "Ogni work package (applicazione)",
+  "assessments.progetto.config.scopeHint":
     "Richiesta e impatto: le regole del processo delle richieste. Progetto e work package: le regole dei processi del progetto e del work package.",
   // Regole a frase.
   "assessments.progetto.regole.soloWp": "Solo per i work package con",

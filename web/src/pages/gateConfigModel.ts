@@ -98,7 +98,7 @@ export const ruleName = (r: GateRule): string => (r.kind === "condition" && r.la
 
 /** Nome dell'ambiente come si legge: l'iniziale maiuscola, «Tutti gli altri» per il jolly. */
 export function envLabel(name: string): string {
-  if (name === "*") return tr("settings.gate.tuttiGliAltri");
+  if (name === "*") return tr("settings.gate.allOthers");
   const n = environmentName(name);
   return n.charAt(0).toUpperCase() + n.slice(1);
 }

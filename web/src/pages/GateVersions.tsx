@@ -27,7 +27,7 @@ export function VersionHistory({
     queryFn: () => gateApi.policyHistory(env, versions.params),
     enabled: open,
   });
-  const who = (n: string | null) => n ?? t("whoApproves.approva.qualcuno");
+  const who = (n: string | null) => n ?? t("whoApproves.approva.someone");
   return (
     <details
       className="text-[12.5px]"
@@ -48,15 +48,15 @@ export function VersionHistory({
             <li key={v.version} className="flex min-w-0 flex-col gap-0.5 border-b border-hair pb-2 last:border-b-0">
               <span className="flex flex-wrap gap-x-2">
                 <span className="font-semibold">{t("whoApproves.approva.versione", { n: v.version })}</span>
-                {v.current && <span className="text-ok">{t("whoApproves.approva.inVigore")}</span>}
+                {v.current && <span className="text-ok">{t("whoApproves.approva.inForce")}</span>}
                 <span className="text-muted">
                   {v.at
-                    ? t("whoApproves.approva.scrittaDa", { who: who(v.by), when: fmtDateTime(v.at) })
+                    ? t("whoApproves.approva.writtenBy", { who: who(v.by), when: fmtDateTime(v.at) })
                     : t("whoApproves.approva.iniziale")}
                 </span>
                 {v.replaced_at && !v.removed && (
                   <span className="text-muted">
-                    {t("whoApproves.approva.sostituitaDa", {
+                    {t("whoApproves.approva.replacedBy", {
                       who: who(v.replaced_by),
                       when: fmtDateTime(v.replaced_at),
                     })}
@@ -74,7 +74,7 @@ export function VersionHistory({
                     onClick={() => onRestore(v)}
                     data-testid={`gate-torna-v${v.version}`}
                   >
-                    {t("settings.gatevers.tornaQuesta")}
+                    {t("settings.gatevers.backToThis")}
                   </button>
                 )}
               </span>
@@ -94,7 +94,7 @@ function Riepilogo({ v }: { v: GatePolicyVersion }) {
   return (
     <div className="flex min-w-0 flex-col text-muted">
       <span>
-        {t("settings.gatevers.modoRiga", { mode: modeName(v.mode).toLowerCase() })} ·{" "}
+        {t("settings.gatevers.modeRow", { mode: modeName(v.mode).toLowerCase() })} ·{" "}
         {t("settings.gatevers.override", {
           stato: v.override_enabled
             ? t("settings.gatevers.overrideOn", { count: v.override_hours })
@@ -103,7 +103,7 @@ function Riepilogo({ v }: { v: GatePolicyVersion }) {
       </span>
       {v.mode !== "off" &&
         (v.rules.length === 0 ? (
-          <span>{t("settings.gatevers.nessunaRegola")}</span>
+          <span>{t("settings.gatevers.noRule")}</span>
         ) : (
           v.rules.map((r, i) => (
             <span key={r.id || i} className="[overflow-wrap:anywhere]">

@@ -81,10 +81,10 @@ export function StartChecksList() {
               <button
                 type="button"
                 className="btn touch-44"
-                aria-label={t("change.modello.togli", { n: i + 1 })}
+                aria-label={t("change.modello.drop", { n: i + 1 })}
                 onClick={() => touch(items.filter((_, j) => j !== i))}
               >
-                {t("change.checks.togli")}
+                {t("change.checks.drop")}
               </button>
             </div>
           ))}
@@ -106,7 +106,7 @@ export function StartChecksList() {
               />
             </label>
             <button type="button" className="btn touch-44" disabled={!newItem.trim()} onClick={addNew}>
-              {t("change.modello.aggiungi")}
+              {t("change.modello.add")}
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-3">

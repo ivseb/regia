@@ -15,7 +15,7 @@ export default {
   "path.fai.space_without_owner": "Give the space an owner",
   "path.fai.team_space_without_contact": "Choose the team's contact",
   "path.fai.uncovered_roles": "Give a role to someone who can do them",
-  "path.inizia": "Start here",
+  "path.start": "Start here",
   "path.issue.team_without_members": { one: "{count} team with no members", other: "{count} teams with no members" },
   "path.issue.uncovered_roles": {
     one: "{count} action nobody but you can do",

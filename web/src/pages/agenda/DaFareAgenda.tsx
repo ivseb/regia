@@ -18,8 +18,8 @@ export function DaFareAgenda({ items }: { items: AgendaTodo[] }) {
           <div className="flex flex-col gap-0.5" data-testid="dafare-agenda">
             <span className="text-[15px] font-semibold break-words">
               {x.kind === "promise"
-                ? t("agenda.dafare.prometti", { body: x.body })
-                : t("agenda.dafare.consegna", { body: x.body })}
+                ? t("agenda.dafare.promise", { body: x.body })
+                : t("agenda.dafare.delivery", { body: x.body })}
             </span>
             <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px] text-muted">
               <Link
@@ -35,7 +35,7 @@ export function DaFareAgenda({ items }: { items: AgendaTodo[] }) {
           {x.due && (
             <span className="flex flex-wrap gap-1.5">
               <Chip tone={x.late ? "danger" : ""}>
-                {x.late ? t("agenda.inRitardo", { date: dayOf(x.due) }) : t("agenda.entro", { date: dayOf(x.due) })}
+                {x.late ? t("agenda.overdue", { date: dayOf(x.due) }) : t("agenda.within", { date: dayOf(x.due) })}
               </Chip>
             </span>
           )}
@@ -44,7 +44,7 @@ export function DaFareAgenda({ items }: { items: AgendaTodo[] }) {
             params={{ id: x.meeting_id }}
             className="btn touch-44 self-start no-underline"
           >
-            {t("agenda.dafare.apri")}
+            {t("agenda.dafare.open")}
           </Link>
         </Card>
       ))}

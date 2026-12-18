@@ -24,7 +24,7 @@ export function NewChangeButton({ onClick }: { onClick: () => void }) {
   const t = useT();
   return (
     <button type="button" className="btn touch-44" onClick={onClick} data-testid="nuovo-change">
-      {t("change.nuovo.apri")}
+      {t("change.nuovo.open")}
     </button>
   );
 }
@@ -77,14 +77,14 @@ export function NewChangeDialog({ onClose }: { onClose: () => void }) {
         }}
       >
         <label className="flex min-w-0 flex-col gap-1 sm:col-span-2">
-          <span className="label">{t("change.nuovo.titoloCampo")}</span>
+          <span className="label">{t("change.nuovo.fieldTitle")}</span>
           <input
             className="field"
             required
             maxLength={300}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder={t("change.nuovo.titoloEsempio")}
+            placeholder={t("change.nuovo.titleExample")}
             data-testid="nuovo-change-titolo"
           />
         </label>
@@ -101,7 +101,7 @@ export function NewChangeDialog({ onClose }: { onClose: () => void }) {
               </label>
             ))}
           </div>
-          <span className="text-[12px] text-muted">{t("change.nuovo.classeAiuto")}</span>
+          <span className="text-[12px] text-muted">{t("change.nuovo.classHelp")}</span>
         </div>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("change.nuovo.applicazioni")}</span>
@@ -112,7 +112,7 @@ export function NewChangeDialog({ onClose }: { onClose: () => void }) {
             onChange={(v) => setApps(v as string[])}
             aria-label={t("change.nuovo.applicazioni")}
           />
-          <span className="text-[12px] text-muted">{t("change.nuovo.applicazioniAiuto")}</span>
+          <span className="text-[12px] text-muted">{t("change.nuovo.applicationsHelp")}</span>
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("change.nuovo.inizio")}</span>
@@ -135,11 +135,7 @@ export function NewChangeDialog({ onClose }: { onClose: () => void }) {
           />
         </label>
         <p className="m-0 text-[12px] text-muted sm:col-span-2">
-          {wrongOrder ? (
-            <span className="text-danger">{t("change.nuovo.ordine")}</span>
-          ) : (
-            t("change.nuovo.finestraAiuto")
-          )}
+          {wrongOrder ? <span className="text-danger">{t("change.nuovo.ordine")}</span> : t("change.nuovo.windowHelp")}
         </p>
         <div className="flex flex-wrap gap-2 sm:col-span-2">
           <button
@@ -147,7 +143,7 @@ export function NewChangeDialog({ onClose }: { onClose: () => void }) {
             disabled={!ready || create.isPending}
             data-testid="nuovo-change-crea"
           >
-            {create.isPending ? t("change.nuovo.inCorso") : t("change.nuovo.crea")}
+            {create.isPending ? t("change.nuovo.inProgress") : t("change.nuovo.crea")}
           </button>
           <button type="button" className="btn touch-44" onClick={onClose}>
             {t("change.nuovo.annulla")}

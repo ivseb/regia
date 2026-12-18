@@ -28,7 +28,7 @@ export default {
   "work.cabina.src.simulation": "Simulation: the saved budget doesn't change.",
   "work.cabina.src.none": "No budget: type one or link a fiscal year in Finance.",
   "work.cabina.src.link": "Link the Portfolio to the budget",
-  "work.cabina.src.usePlafond": "Use the remaining budget ({amount})",
+  "work.cabina.src.useCeiling": "Use the remaining budget ({amount})",
 
   "work.cabina.stat.inside": "Inside",
   "work.cabina.stat.insideOf": "{n} of {total}",

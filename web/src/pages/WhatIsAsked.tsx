@@ -331,7 +331,7 @@ function BRRow({ projectKey }: { projectKey: string }) {
         {stato}
       </span>
       <Link to="/documents/$key" params={{ key: br.page_key! }} className="text-accent underline">
-        {t("whatIsAsked.brief.apri")}
+        {t("whatIsAsked.brief.open")}
       </Link>
     </div>
   );

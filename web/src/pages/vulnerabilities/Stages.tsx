@@ -34,7 +34,7 @@ export function StageBar({ p }: { p: Fasi }) {
           ))}
         </div>
       )}
-      {leg.length === 0 && <span className="text-[12.5px] text-muted">{tr("vulnerabilities.fasi.nessun_tempo")}</span>}
+      {leg.length === 0 && <span className="text-[12.5px] text-muted">{tr("vulnerabilities.fasi.no_time")}</span>}
       <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-[12.5px]">
         {leg.map((l) => (
           <li key={l.fase} className={`inline-flex items-center gap-1.5 ${l.inProgress ? "font-semibold" : ""}`}>
@@ -44,7 +44,7 @@ export function StageBar({ p }: { p: Fasi }) {
             />
             {FASE_NAME[l.fase]}
             <span className="tabular">{durationText(l.ore)}</span>
-            {l.inProgress && <span className="text-accent">{tr("vulnerabilities.fasi.in_corso")}</span>}
+            {l.inProgress && <span className="text-accent">{tr("vulnerabilities.fasi.in_progress")}</span>}
           </li>
         ))}
       </ul>
@@ -73,7 +73,7 @@ function Critiche({ s }: { s: PhaseStats }) {
 /** «Tempo per fase (ultimi 90 giorni)»: mediane in tutto e per team, e le critiche chiuse entro 48 ore. */
 export function TimePerStage({ all, teams, days }: { all: PhaseStats; teams: PhaseStats[]; days: number }) {
   const pager = useFilteredPages(teams, (t) => [t.name], 25);
-  const title = tr("vulnerabilities.fasi.mediane_titolo", { days });
+  const title = tr("vulnerabilities.fasi.medians_title", { days });
   return (
     <section className="flex min-w-0 flex-col gap-2 lg:col-span-2" aria-label={title}>
       <SectionTitle
@@ -89,13 +89,13 @@ export function TimePerStage({ all, teams, days }: { all: PhaseStats; teams: Pha
       </SectionTitle>
       {pager.controls}
       {all.count === 0 ? (
-        <p className="m-0 text-muted">{tr("vulnerabilities.fasi.nessuna_chiusa", { days })}</p>
+        <p className="m-0 text-muted">{tr("vulnerabilities.fasi.none_closed", { days })}</p>
       ) : (
         <>
           <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilities.fasi.spiega")}</p>
           {all.critical > 0 && (
             <p className="m-0 text-[13px]">
-              {tr("vulnerabilities.fasi.critiche48")}{" "}
+              {tr("vulnerabilities.fasi.critical48")}{" "}
               <span className="font-semibold tabular">
                 {tr("vulnerabilities.fasi.x_su_y", { x: all.critical_within_48h, y: all.critical })}
               </span>
@@ -114,18 +114,18 @@ export function TimePerStage({ all, teams, days }: { all: PhaseStats; teams: Pha
                     </th>
                   ))}
                   <th scope="col" className="border-b-2 border-rule px-2 text-right font-semibold">
-                    {tr("vulnerabilities.fasi.col_chiuse")}
+                    {tr("vulnerabilities.fasi.col_closed")}
                   </th>
                   <th scope="col" className="border-b-2 border-rule pl-2 text-right font-semibold">
-                    {tr("vulnerabilities.fasi.col_critiche")}
+                    {tr("vulnerabilities.fasi.col_critical")}
                   </th>
                 </tr>
               </thead>
               <tbody>
-                {[{ ...all, id: "*", name: tr("vulnerabilities.fasi.in_tutto") }, ...pager.items].map((s) => (
+                {[{ ...all, id: "*", name: tr("vulnerabilities.fasi.in_total") }, ...pager.items].map((s) => (
                   <tr key={s.id || "none"} className={`border-b border-hair ${s.id === "*" ? "font-semibold" : ""}`}>
                     <th scope="row" className="py-2 pr-3 text-left font-medium">
-                      {s.name || tr("governance.vulnerabilities.senza_team")}
+                      {s.name || tr("governance.vulnerabilities.no_team")}
                     </th>
                     {FASI.map((f) => (
                       <td key={f} className="px-2 py-2 text-right tabular">

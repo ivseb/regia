@@ -253,7 +253,7 @@ export function WhoYouAreForRegia({ todo }: { todo?: Todo }) {
           ? { count: "meetings" as const, title: "todo.tasks.sec.meetings" as Key }
           : undefined
         : WHERE[p];
-    return w && (todo?.counts[w.count] ?? 0) > 0 ? t("todo.fermi.where", { section: t(w.title) }) : "";
+    return w && (todo?.counts[w.count] ?? 0) > 0 ? t("todo.stuckOnes.where", { section: t(w.title) }) : "";
   };
   const names = fmt.format(list.map(nameOf));
   const box =
@@ -265,8 +265,8 @@ export function WhoYouAreForRegia({ todo }: { todo?: Todo }) {
         className="touch-44 flex max-w-full min-w-0 shrink-0 items-center gap-2 p-0 text-left text-muted md:min-h-6 md:items-baseline"
         onClick={() => setOpen(true)}
       >
-        <span className="min-w-0 text-[13px] [overflow-wrap:anywhere]">{t("todo.hints.sei", { roles: names })}</span>
-        <span className="shrink-0 text-[13px] text-accent underline">{t("todo.hints.mostra")}</span>
+        <span className="min-w-0 text-[13px] [overflow-wrap:anywhere]">{t("todo.hints.youAre", { roles: names })}</span>
+        <span className="shrink-0 text-[13px] text-accent underline">{t("todo.hints.show")}</span>
       </button>
     ) : (
       <section aria-labelledby={id} data-testid="chi-sei" className="flex flex-col gap-2 bg-sel/60 px-3 py-2.5">
@@ -281,7 +281,7 @@ export function WhoYouAreForRegia({ todo }: { todo?: Todo }) {
               className="touch-44 shrink-0 text-[13px] text-accent underline md:min-h-0"
               onClick={() => setOpen(false)}
             >
-              {t("todo.hints.nascondi")}
+              {t("todo.hints.hide")}
             </button>
           )}
         </div>

@@ -72,15 +72,15 @@ export function CertificationPage({ number, version, onVersion }: Props) {
       <div className="flex max-w-5xl min-w-0 flex-col gap-6 px-4 pb-10 md:px-7">
         {notFound && version ? (
           <div className="flex flex-col gap-2">
-            <p className="m-0">{t("releases.certificazione.versioneNonTrovata", { n: version, number })}</p>
+            <p className="m-0">{t("releases.certificazione.versionNotFound", { n: version, number })}</p>
             <button className="btn self-start" onClick={() => onVersion(undefined)}>
-              {t("releases.certificazione.tornaDalVivo")}
+              {t("releases.certificazione.backFromLive")}
             </button>
           </div>
         ) : notFound ? (
           <div className="flex flex-col gap-1">
-            <h2 className="m-0 text-[18px] font-bold">{t("releases.certificazione.nonTrovato")}</h2>
-            <p className="m-0 text-muted">{t("releases.certificazione.nonTrovatoTesto", { number })}</p>
+            <h2 className="m-0 text-[18px] font-bold">{t("releases.certificazione.notFound")}</h2>
+            <p className="m-0 text-muted">{t("releases.certificazione.notFoundText", { number })}</p>
           </div>
         ) : (
           <ErrorNote error={cert.error} />
@@ -101,9 +101,9 @@ export function CertificationPage({ number, version, onVersion }: Props) {
             {!c.evidence_mapped && c.can_generate && (
               <p className="m-0 max-w-3xl border-l-2 border-hair pl-3 text-[12px] text-muted">
                 <Trans
-                  k="releases.certificazione.evidenzaNonMappata"
+                  k="releases.certificazione.unmappedEvidence"
                   slots={{
-                    gate: <Link to="/settings/gate">{t("releases.certificazione.evidenzaNonMappataLink")}</Link>,
+                    gate: <Link to="/settings/gate">{t("releases.certificazione.unmappedEvidenceLink")}</Link>,
                   }}
                 />
               </p>
@@ -124,10 +124,10 @@ export function CertificationPage({ number, version, onVersion }: Props) {
 
 function statusText(t: ReturnType<typeof useT>, c: Certification): string {
   const v = c.version;
-  if (!v) return t("releases.certificazione.statoVivo", { when: fmtDateTime(c.at) });
+  if (!v) return t("releases.certificazione.liveStatus", { when: fmtDateTime(c.at) });
   return v.by
-    ? t("releases.certificazione.statoVersione", { n: v.version, when: fmtDateTime(v.at), by: v.by })
-    : t("releases.certificazione.statoVersioneAnonima", { n: v.version, when: fmtDateTime(v.at) });
+    ? t("releases.certificazione.versionStatus", { n: v.version, when: fmtDateTime(v.at), by: v.by })
+    : t("releases.certificazione.anonymousVersionStatus", { n: v.version, when: fmtDateTime(v.at) });
 }
 
 /** Il verdetto in testa: rilievi, dati mancanti o nessun rilievo. Le istantanee vecchie non l'hanno. */
@@ -228,7 +228,7 @@ function Meta({ c, print = false }: { c: Certification; print?: boolean }) {
           number={c.change.number}
           request={req}
           canLink
-          emptyText={t("releases.certificazione.senzaRichiesta")}
+          emptyText={t("releases.certificazione.noRequest")}
         />
       ) : (
         <p className="m-0 min-w-0 break-words">
@@ -240,7 +240,7 @@ function Meta({ c, print = false }: { c: Certification; print?: boolean }) {
               {req.title}
             </>
           ) : (
-            <span className="text-muted">{t("releases.certificazione.senzaRichiesta")}</span>
+            <span className="text-muted">{t("releases.certificazione.noRequest")}</span>
           )}
         </p>
       )}
@@ -250,7 +250,7 @@ function Meta({ c, print = false }: { c: Certification; print?: boolean }) {
           <>
             {" "}
             <span className="font-mono text-fg" title={v.sha256}>
-              {t("releases.certificazione.impronta", { hash: shortHash(v.sha256) })}
+              {t("releases.certificazione.fingerprint", { hash: shortHash(v.sha256) })}
             </span>
           </>
         )}
@@ -286,8 +286,8 @@ function Actions({
   const empty = !c.version && c.releases.length === 0 && (c.plans ?? []).length === 0;
   // Verifica per compiti: senza elementi o senza richiesta collegata si chiede conferma prima di generare.
   const missing = [
-    ...(c.items.length === 0 ? [t("releases.manage.cert.manca_elementi")] : []),
-    ...(!c.change.request ? [t("releases.manage.cert.manca_richiesta")] : []),
+    ...(c.items.length === 0 ? [t("releases.manage.cert.missing_elements")] : []),
+    ...(!c.change.request ? [t("releases.manage.cert.missing_request")] : []),
   ];
   const copy = () => {
     void navigator.clipboard
@@ -303,10 +303,10 @@ function Actions({
         <button
           className="btn btn-primary"
           disabled={generating || empty || confirming}
-          title={empty ? t("releases.certificazione.senzaRilasci") : undefined}
+          title={empty ? t("releases.certificazione.noReleases") : undefined}
           onClick={() => (!c.version && missing.length > 0 ? setConfirming(true) : onGenerate())}
         >
-          {generating ? t("releases.certificazione.generazione") : t("releases.certificazione.genera")}
+          {generating ? t("releases.certificazione.generation") : t("releases.certificazione.genera")}
         </button>
       )}
       {/* Senza il permesso il pulsante resta, spento, con il motivo e chi concede il ruolo. */}
@@ -316,21 +316,21 @@ function Actions({
             {t("releases.certificazione.genera")}
           </button>
           <span id="genera-motivo" className="text-[12.5px] text-muted" data-testid="genera-motivo">
-            {t("releases.manage.cert.senza_ruolo", {
+            {t("releases.manage.cert.no_role", {
               nomi: grantorNames(c.grantors, t("releases.manage.ruolo.amministratore")),
             })}
           </span>
         </span>
       )}
       <button className="btn" onClick={() => window.print()}>
-        {t("releases.certificazione.stampa")}
+        {t("releases.certificazione.print")}
       </button>
       <button className="btn" onClick={copy}>
-        {t("releases.certificazione.copiaLink")}
+        {t("releases.certificazione.copyLink")}
       </button>
       {copied && (
         <span role="status" className="self-center text-[12.5px] text-ok">
-          {t("releases.certificazione.linkCopiato")}
+          {t("releases.certificazione.linkCopied")}
         </span>
       )}
       {c.generated.length > 0 && (
@@ -342,10 +342,10 @@ function Actions({
             value={c.version ? String(c.version.version) : ""}
             onChange={(e) => onVersion(e.target.value ? Number(e.target.value) : undefined)}
           >
-            <option value="">{t("releases.certificazione.dalVivo")}</option>
+            <option value="">{t("releases.certificazione.live")}</option>
             {c.generated.map((g) => (
               <option key={g.version} value={String(g.version)}>
-                {t("releases.certificazione.versioneVoce", { n: g.version, when: fmtDate(g.at) })}
+                {t("releases.certificazione.versionEntry", { n: g.version, when: fmtDate(g.at) })}
               </option>
             ))}
           </Select>
@@ -355,16 +355,16 @@ function Actions({
         <div
           className="flex basis-full flex-col gap-2 border-l-2 border-flag pl-3"
           role="alertdialog"
-          aria-label={t("releases.manage.cert.conferma_titolo")}
+          aria-label={t("releases.manage.cert.confirm_title")}
           data-testid="conferma-certificazione"
         >
-          <p className="m-0 font-semibold">{t("releases.manage.cert.conferma_titolo")}</p>
+          <p className="m-0 font-semibold">{t("releases.manage.cert.confirm_title")}</p>
           <ul className="m-0 list-disc pl-5 text-[13px]">
             {missing.map((m) => (
               <li key={m}>{m}</li>
             ))}
           </ul>
-          <p className="m-0 text-[13px] text-muted">{t("releases.manage.cert.conferma_testo")}</p>
+          <p className="m-0 text-[13px] text-muted">{t("releases.manage.cert.confirm_text")}</p>
           <span className="flex flex-wrap gap-2">
             <button
               className="btn btn-primary"
@@ -373,7 +373,7 @@ function Actions({
                 onGenerate();
               }}
             >
-              {t("releases.manage.cert.genera_comunque")}
+              {t("releases.manage.cert.generate_anyway")}
             </button>
             <button className="btn" onClick={() => setConfirming(false)}>
               {t("selectors.annulla")}
@@ -473,8 +473,8 @@ const SN_STATE: Record<string, Key> = {
 /** Finestra «dal … al …» (o solo un estremo); nulla se mancano entrambi. */
 function windowText(t: ReturnType<typeof useT>, from?: string | null, to?: string | null): string | null {
   if (from && to) return t("releases.certificazione.sn.finestra", { from: fmtDateTime(from), to: fmtDateTime(to) });
-  if (from) return t("releases.certificazione.sn.finestraDal", { from: fmtDateTime(from) });
-  if (to) return t("releases.certificazione.sn.finestraAl", { to: fmtDateTime(to) });
+  if (from) return t("releases.certificazione.sn.windowFrom", { from: fmtDateTime(from) });
+  if (to) return t("releases.certificazione.sn.windowTo", { to: fmtDateTime(to) });
   return null;
 }
 
@@ -508,14 +508,14 @@ function ServiceNowRows({ sn }: { sn: ServiceNowChange }) {
         </Row>
       )}
       {actual && (
-        <Row k="releases.certificazione.sn.effettiva">
+        <Row k="releases.certificazione.sn.actual">
           <span className="tabular">{actual}</span>
         </Row>
       )}
       {sn.url && (
         <Row k="releases.certificazione.sn.record">
           <a href={sn.url} target="_blank" rel="noreferrer">
-            {t("releases.certificazione.sn.apri")}
+            {t("releases.certificazione.sn.open")}
           </a>
         </Row>
       )}
@@ -537,7 +537,7 @@ function ChangeSection({ c }: { c: Certification }) {
         </Row>
       )}
       <Row k="releases.certificazione.change.titolo">
-        {ch.title || <span className="text-muted">{t("releases.certificazione.change.nessunTitolo")}</span>}
+        {ch.title || <span className="text-muted">{t("releases.certificazione.change.noTitle")}</span>}
       </Row>
       <Row k="releases.certificazione.change.richiesta">
         {ch.request ? (
@@ -595,7 +595,7 @@ function ReleasesSection({ c }: { c: Certification }) {
                 to="/releases/$id"
                 params={{ id: r.id }}
                 className="font-mono tabular"
-                title={t("releases.certificazione.rilasci.apri")}
+                title={t("releases.certificazione.rilasci.open")}
               >
                 {r.version}
               </Link>
@@ -615,7 +615,7 @@ function ReleasesSection({ c }: { c: Certification }) {
                 to="/releases/$id"
                 params={{ id: p.id }}
                 className="font-mono tabular"
-                title={t("releases.certificazione.rilasci.apri")}
+                title={t("releases.certificazione.rilasci.open")}
               >
                 {p.version}
               </Link>
@@ -683,7 +683,7 @@ function ItemsSection({ c }: { c: Certification }) {
       ))}
       {c.hidden > 0 && (
         <p className="m-0 text-[0.9em] text-muted">
-          {t("releases.certificazione.elementi.nascosti", { count: c.hidden })}
+          {t("releases.certificazione.elementi.hidden", { count: c.hidden })}
         </p>
       )}
     </div>
@@ -759,9 +759,9 @@ function CheckRow({
 }
 
 const EXTRA: Record<"planned" | "blocked" | "not_run", Key> = {
-  planned: "releases.certificazione.test.pianificati",
-  blocked: "releases.certificazione.test.bloccati",
-  not_run: "releases.certificazione.test.nonEseguiti",
+  planned: "releases.certificazione.test.planned",
+  blocked: "releases.certificazione.test.blocked_pl",
+  not_run: "releases.certificazione.test.notExecuted",
 };
 
 /** Nessun esito: dice cosa manca, un ciclo collegato al change, e dove si collega. */
@@ -771,7 +771,7 @@ function NoTests() {
     <Empty>
       {t("releases.certificazione.test.vuoto")}{" "}
       <Link to="/test/cycles" className="text-accent underline print:hidden">
-        {t("releases.certificazione.test.vaiCicli")}
+        {t("releases.certificazione.test.goToCycles")}
       </Link>
     </Empty>
   );
@@ -786,15 +786,15 @@ function TestsSection({ c }: { c: Certification }) {
     <div className="flex min-w-0 flex-col gap-1">
       {tot && (
         <p className="m-0 font-semibold tabular">
-          {t("releases.certificazione.test.totali", {
+          {t("releases.certificazione.test.totals", {
             executed: tot.executed,
             passed: tot.passed,
             failed: tot.failed,
             blocked: tot.blocked,
             not_run: tot.notRun,
           })}
-          {tot.planned && <> · {t("releases.certificazione.test.pianificati", { n: tot.planned })}</>}
-          {tot.skipped && <> · {t("releases.certificazione.test.saltati", { n: tot.skipped })}</>}
+          {tot.planned && <> · {t("releases.certificazione.test.planned", { n: tot.planned })}</>}
+          {tot.skipped && <> · {t("releases.certificazione.test.skipped", { n: tot.skipped })}</>}
         </p>
       )}
       {c.tests.length === 0 && <NoTests />}
@@ -812,7 +812,7 @@ function TestsSection({ c }: { c: Certification }) {
               outcome={r.outcome}
               summary={r.summary}
               url={r.url}
-              linkLabel={alm ? t("releases.certificazione.test.apriAlm") : undefined}
+              linkLabel={alm ? t("releases.certificazione.test.openAlm") : undefined}
               extra={
                 <>
                   <span className="text-muted">
@@ -845,11 +845,11 @@ function TestsSection({ c }: { c: Certification }) {
 }
 
 const SEVERITY: Record<DefectSeverity, { k: Key; tone: string }> = {
-  critical: { k: "releases.certificazione.difetti.critical", tone: "text-danger" },
-  high: { k: "releases.certificazione.difetti.high", tone: "text-danger" },
-  medium: { k: "releases.certificazione.difetti.medium", tone: "text-flag" },
-  low: { k: "releases.certificazione.difetti.low", tone: "" },
-  unknown: { k: "releases.certificazione.difetti.unknown", tone: "text-muted" },
+  critical: { k: "releases.certificazione.defects.critical", tone: "text-danger" },
+  high: { k: "releases.certificazione.defects.high", tone: "text-danger" },
+  medium: { k: "releases.certificazione.defects.medium", tone: "text-flag" },
+  low: { k: "releases.certificazione.defects.low", tone: "" },
+  unknown: { k: "releases.certificazione.defects.unknown", tone: "text-muted" },
 };
 
 /** I difetti aperti dei test del change: i numeri per gravità e l'elenco (quelli che arrivano, al massimo 50). */
@@ -860,7 +860,7 @@ function DefectsBlock({ d }: { d: CertDefects }) {
   return (
     <div className="mt-1 flex min-w-0 break-inside-avoid flex-col">
       <h4 className="m-0 text-[0.9em] font-semibold">
-        {t("releases.certificazione.difetti.titolo")}{" "}
+        {t("releases.certificazione.defects.titolo")}{" "}
         <span className="font-mono font-normal text-muted tabular">{fmtNumber(d.open)}</span>
       </h4>
       <p className="m-0 tabular">
@@ -902,7 +902,7 @@ function DefectsBlock({ d }: { d: CertDefects }) {
       )}
       {d.open > items.length && items.length > 0 && (
         <p className="m-0 text-[0.9em] text-muted">
-          {t("releases.certificazione.difetti.altri", { count: d.open - items.length })}
+          {t("releases.certificazione.defects.others_m", { count: d.open - items.length })}
         </p>
       )}
     </div>
@@ -944,7 +944,7 @@ function SecuritySection({ c }: { c: Certification }) {
               })}
             </span>
           ) : (
-            <span className="text-[0.9em] text-muted">{t("releases.certificazione.cve.nonDichiarate")}</span>
+            <span className="text-[0.9em] text-muted">{t("releases.certificazione.cve.notDeclared")}</span>
           )}
         </li>
       ))}
@@ -999,7 +999,7 @@ function GateSection({ c }: { c: Certification }) {
             if (a.approved_by)
               parts.push(
                 a.approved_at
-                  ? t("releases.certificazione.approvazioni.approvataIl", {
+                  ? t("releases.certificazione.approvazioni.approvedOn", {
                       name: a.approved_by,
                       when: fmtDate(a.approved_at),
                     })
@@ -1042,8 +1042,8 @@ function PrintCopy({ c, title }: { c: Certification; title: string }) {
     return () => root.remove();
   }, [root]);
   const stato = c.version
-    ? t("releases.certificazione.piedeVersione", { n: c.version.version, hash: c.version.sha256 })
-    : t("releases.certificazione.piedeVivo");
+    ? t("releases.certificazione.footerVersion", { n: c.version.version, hash: c.version.sha256 })
+    : t("releases.certificazione.footerLive");
   return createPortal(
     <article className="flex flex-col gap-[3mm] text-[8.5pt] leading-snug">
       <header className="flex flex-col gap-[1mm] border-b-2 border-rule pb-[2mm]">
@@ -1053,7 +1053,7 @@ function PrintCopy({ c, title }: { c: Certification; title: string }) {
       <Verdetto c={c} print />
       <CertBody c={c} print />
       <footer className="border-t border-hair pt-[1mm] font-mono text-[7pt] break-all text-muted">
-        {t("releases.certificazione.piede", { number: c.change.number, stato, when: fmtDateTime(new Date()) })} ·{" "}
+        {t("releases.certificazione.footer", { number: c.change.number, stato, when: fmtDateTime(new Date()) })} ·{" "}
         {window.location.origin + certificatePath(c.path, c.version?.version)}
       </footer>
     </article>,

@@ -102,7 +102,7 @@ export function LockNote({
           className="self-start text-[12.5px] font-semibold text-accent underline"
           onClick={() => reports(lock.until)}
         >
-          {t("blocks.riporta", { until: lock.until })}
+          {t("blocks.carryOver", { until: lock.until })}
         </button>
       ) : (
         !compact && <span className="text-muted">{t("blocks.chiedi", { key: elementKey, until: lock.until })}</span>
@@ -140,7 +140,7 @@ export function NeedNote({
     return (
       <span className="text-[12px] text-muted" data-testid={`serve-${need.key}`}>
         {named
-          ? t("blocks.serve.ufficioCampo", { field: need.name, since: need.since })
+          ? t("blocks.serve.officeField", { field: need.name, since: need.since })
           : t("blocks.serve.ufficio", { since: need.since })}
       </span>
     );
@@ -167,7 +167,7 @@ export function NeedNote({
           className="self-start text-[12.5px] font-semibold text-accent underline"
           onClick={() => reports(need.until)}
         >
-          {t("blocks.serve.riporta", { until: need.until })}
+          {t("blocks.serve.carryOver", { until: need.until })}
         </button>
       ) : (
         need.until && (
@@ -195,7 +195,7 @@ export function BlockError({ error, elementKey }: { error: unknown; elementKey: 
   return (
     <div role="alert" className="flex flex-col gap-1 border-l-[3px] border-flag pl-3" data-testid="blocco-errore">
       <span className="text-[13px] font-semibold">
-        {l.requester ? t("blocks.erroreRichiedente") : t("blocks.errore", { field: l.name || l.key })}
+        {l.requester ? t("blocks.requesterError") : t("blocks.errore", { field: l.name || l.key })}
       </span>
       <LockNote lock={l} elementKey={l.elementKey ?? elementKey} />
       {!l.requester && (

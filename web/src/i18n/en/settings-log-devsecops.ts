@@ -3,11 +3,11 @@ import type { Translation } from "../types";
 import type it from "../it/settings-log-devsecops";
 
 export default {
-  "settings.audit.action.azione_pronta.domanda": "Question added or removed in a questionnaire",
-  "settings.audit.action.azione_pronta.campo": "Field made required for a phase",
-  "settings.audit.action.azione_pronta.sla": "Due days of a severity changed",
-  "settings.audit.action.azione_pronta.norma": "Requirement extended to an application",
-  "settings.audit.action.azione_pronta.indietro": "Step to go back added",
+  "settings.audit.action.action_ready.domanda": "Question added or removed in a questionnaire",
+  "settings.audit.action.action_ready.campo": "Field made required for a phase",
+  "settings.audit.action.action_ready.sla": "Due days of a severity changed",
+  "settings.audit.action.action_ready.norma": "Requirement extended to an application",
+  "settings.audit.action.action_ready.indietro": "Step to go back added",
 
   "settings.audit.action.demand.campaign.create": "Demand campaign created",
   "settings.audit.action.demand.campaign.update": "Demand campaign changed",

@@ -52,8 +52,8 @@ export default {
   "settings.gate.param.v.low": "low",
   "settings.gate.param.v.application": "of the application",
   "settings.gate.param.v.request": "of the request",
-  "settings.gate.apriParametri": "Parameters",
-  "settings.gate.chiudiParametri": "Close",
-  "settings.gate.valeSoloQuandoRiga": "Applies only when: {when}",
-  "settings.gate.valeSempre": "Always applies",
+  "settings.gate.openParameters": "Parameters",
+  "settings.gate.closeParameters": "Close",
+  "settings.gate.appliesOnlyWhenRow": "Applies only when: {when}",
+  "settings.gate.alwaysApplies": "Always applies",
 } satisfies Translation<typeof it>;

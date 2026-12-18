@@ -5,13 +5,13 @@ import type { Source } from "../types";
 
 export default {
   "settings.etichette.titolo": "Traduzioni",
-  "settings.etichette.riassunto": "{n} su {total} in inglese",
-  "settings.etichette.opzioniGuida":
+  "settings.etichette.summary": "{n} su {total} in inglese",
+  "settings.etichette.optionsGuide":
     "Il nome in inglese di ogni valore, mostrato a chi usa l'interfaccia in inglese. Lasciato vuoto segue il nome italiano, che resta quello usato da condizioni e processi.",
-  "settings.etichette.faseGuida":
+  "settings.etichette.stageGuide":
     "Il nome in inglese della fase, mostrato a chi usa l'interfaccia in inglese. Lasciato vuoto segue il nome italiano, che resta quello usato da passaggi, condizioni e codice.",
-  "settings.etichette.opzioneInglese": "Nome in inglese di «{name}»",
-  "settings.etichette.faseInglese": "Nome in inglese",
-  "settings.etichette.nomeItaliano": "Nome",
+  "settings.etichette.englishOption": "Nome in inglese di «{name}»",
+  "settings.etichette.stageEnglish": "Nome in inglese",
+  "settings.etichette.italianName": "Nome",
   "settings.etichette.inglese": "Inglese",
 } satisfies Source;

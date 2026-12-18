@@ -48,7 +48,7 @@ export function RiskAdd({ refKey }: { refKey: string }) {
           onClick={() => setOpen((v) => !v)}
           data-testid="rischi-collega"
         >
-          {t("projects.gestibili.risk.link")}
+          {t("projects.manageables.risk.link")}
         </button>
         {canCreate && (
           <Link
@@ -57,7 +57,7 @@ export function RiskAdd({ refKey }: { refKey: string }) {
             className="btn touch-44 no-underline"
             data-testid="rischi-nuovo"
           >
-            {t("projects.gestibili.risk.new")}
+            {t("projects.manageables.risk.new")}
           </Link>
         )}
       </div>
@@ -72,14 +72,14 @@ export function RiskAdd({ refKey }: { refKey: string }) {
           <EntitySelect
             kind="risk"
             className="field max-w-sm"
-            aria-label={t("projects.gestibili.risk.search")}
-            placeholder={t("projects.gestibili.risk.search")}
+            aria-label={t("projects.manageables.risk.search")}
+            placeholder={t("projects.manageables.risk.search")}
             value={pick}
             onChange={setPick}
             data-testid="rischi-cerca"
           />
           <button className="btn btn-primary touch-44" disabled={!pick || link.isPending}>
-            {t("projects.gestibili.risk.attach")}
+            {t("projects.manageables.risk.attach")}
           </button>
         </form>
       )}
@@ -116,14 +116,14 @@ export function RisksList({
               {(canManage || (canLink && r.own_link)) && (
                 <ConfirmStep
                   primary={false}
-                  label={t("projects.gestibili.risk.remove")}
+                  label={t("projects.manageables.risk.remove")}
                   question={t(
                     r.via && r.via !== refKey
-                      ? "projects.gestibili.risk.removeAskRequest"
-                      : "projects.gestibili.risk.removeAsk",
+                      ? "projects.manageables.risk.removeAskRequest"
+                      : "projects.manageables.risk.removeAsk",
                     { key: r.key, via: r.via ?? refKey },
                   )}
-                  confirmLabel={t("projects.gestibili.risk.removeYes")}
+                  confirmLabel={t("projects.manageables.risk.removeYes")}
                   onConfirm={() => unlink.mutate(r)}
                   disabled={unlink.isPending}
                   testId={`rischio-togli-${r.key}`}

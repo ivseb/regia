@@ -51,8 +51,8 @@ export default {
   "settings.gate.param.v.low": "bassa",
   "settings.gate.param.v.application": "dell'applicazione",
   "settings.gate.param.v.request": "della richiesta",
-  "settings.gate.apriParametri": "Parametri",
-  "settings.gate.chiudiParametri": "Chiudi",
-  "settings.gate.valeSoloQuandoRiga": "Vale solo quando: {when}",
-  "settings.gate.valeSempre": "Vale sempre",
+  "settings.gate.openParameters": "Parametri",
+  "settings.gate.closeParameters": "Chiudi",
+  "settings.gate.appliesOnlyWhenRow": "Vale solo quando: {when}",
+  "settings.gate.alwaysApplies": "Vale sempre",
 } satisfies Source;

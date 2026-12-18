@@ -29,7 +29,7 @@ export function ArchiveTeam({ id, name }: { id: string; name: string }) {
         <span className="flex flex-wrap items-center gap-2">
           <span>{tr("governance.teamArchive.conferma", { name })}</span>
           <button className="btn btn-danger py-1" disabled={m.isPending} onClick={() => m.mutate()}>
-            {tr("governance.teamArchive.archivia")}
+            {tr("governance.teamArchive.archive")}
           </button>
           <button className="btn py-1" onClick={() => setConfirm(false)}>
             {tr("governance.compliance.annulla")}
@@ -37,7 +37,7 @@ export function ArchiveTeam({ id, name }: { id: string; name: string }) {
         </span>
       ) : (
         <button className="self-start text-[12px] text-muted underline hover:text-fg" onClick={() => setConfirm(true)}>
-          {tr("governance.teamArchive.archivia")}
+          {tr("governance.teamArchive.archive")}
         </button>
       )}
       <ErrorNote error={m.error} />
@@ -58,7 +58,7 @@ export function ArchivedTeams() {
   return (
     <details data-testid="team-archiviati">
       <summary className="cursor-pointer text-[12.5px] text-muted">
-        {tr("governance.teamArchive.archiviati", { count: items.length })}
+        {tr("governance.teamArchive.archived_pl", { count: items.length })}
       </summary>
       <ul className="m-0 mt-1 flex list-none flex-col p-0">
         {items.map((x) => (

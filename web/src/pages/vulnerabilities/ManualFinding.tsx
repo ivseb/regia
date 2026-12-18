@@ -91,7 +91,7 @@ function RilievoDialog({ onClose, onDone }: { onClose: () => void; onDone: (d: D
           <label className="flex flex-col gap-1">
             <span className="label">{tr("findings.applicazione")}</span>
             <Select className="field" required value={application} onChange={(e) => setApplication(e.target.value)}>
-              <option value="">{tr("findings.scegli")}</option>
+              <option value="">{tr("findings.choose")}</option>
               {(apps.data?.items ?? []).map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
@@ -118,7 +118,7 @@ function RilievoDialog({ onClose, onDone }: { onClose: () => void; onDone: (d: D
             maxLength={200}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder={tr("findings.cosa_esempio")}
+            placeholder={tr("findings.what_example")}
           />
         </label>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -130,7 +130,7 @@ function RilievoDialog({ onClose, onDone }: { onClose: () => void; onDone: (d: D
               value={severity}
               onChange={(e) => setSeverity(e.target.value as Sev | "")}
             >
-              <option value="">{tr("findings.scegli")}</option>
+              <option value="">{tr("findings.choose")}</option>
               {SEVERITIES.map((s) => (
                 <option key={s} value={s}>
                   {SEV_NAME[s]}
@@ -139,7 +139,7 @@ function RilievoDialog({ onClose, onDone }: { onClose: () => void; onDone: (d: D
             </Select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("findings.trovato_il")}</span>
+            <span className="label">{tr("findings.found_on")}</span>
             <input
               type="date"
               className="field"
@@ -149,7 +149,7 @@ function RilievoDialog({ onClose, onDone }: { onClose: () => void; onDone: (d: D
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("findings.identificativo")}</span>
+            <span className="label">{tr("findings.identifier")}</span>
             <input
               className="field"
               maxLength={60}
@@ -159,7 +159,7 @@ function RilievoDialog({ onClose, onDone }: { onClose: () => void; onDone: (d: D
             />
           </label>
         </div>
-        <p className="m-0 -mt-1 text-[12px] text-muted">{tr("findings.nota_campi")}</p>
+        <p className="m-0 -mt-1 text-[12px] text-muted">{tr("findings.note_fields")}</p>
         <label className="flex flex-col gap-1">
           <span className="label">{tr("findings.descrizione")}</span>
           <textarea
@@ -204,13 +204,13 @@ export function RilievoInfo({ manual }: { manual: ManualInfo }) {
   return (
     <section className="flex flex-col gap-1 rounded border border-hair p-3 text-[13px]" data-testid="rilievo-info">
       <p className="m-0 font-medium">
-        {tr("findings.inserito_a_mano", { kind: KIND_NAME[manual.kind] ?? manual.kind })}
-        {manual.reporter ? tr("findings.trovato_da", { who: manual.reporter }) : ""}
+        {tr("findings.entered_manually", { kind: KIND_NAME[manual.kind] ?? manual.kind })}
+        {manual.reporter ? tr("findings.found_by", { who: manual.reporter }) : ""}
       </p>
       {manual.description && <p className="m-0 whitespace-pre-wrap">{manual.description}</p>}
       <p className="m-0 text-[12px] text-muted">
-        {manual.created_by ? tr("findings.registrato_da", { who: manual.created_by }) + " " : ""}
-        {tr("findings.si_chiude_a_mano")}
+        {manual.created_by ? tr("findings.recorded_by", { who: manual.created_by }) + " " : ""}
+        {tr("findings.closes_manually")}
       </p>
     </section>
   );
@@ -231,7 +231,7 @@ export function FixFinding({ x }: { x: Detail }) {
         onClick={() => setOpen(true)}
         data-testid="correggi-rilievo"
       >
-        {tr("findings.correggi")}
+        {tr("findings.fix")}
       </button>
       {open && <FixDialog x={x} onClose={() => setOpen(false)} />}
     </>
@@ -257,7 +257,7 @@ function FixDialog({ x, onClose }: { x: Detail; onClose: () => void }) {
     },
   });
   return (
-    <Dialog title={tr("findings.correggi_titolo")} onClose={onClose} wide>
+    <Dialog title={tr("findings.fix_title")} onClose={onClose} wide>
       <form
         className="flex flex-col gap-3"
         data-testid="correggi-rilievo-form"
@@ -266,7 +266,7 @@ function FixDialog({ x, onClose }: { x: Detail; onClose: () => void }) {
           if (title.trim() && application) m.mutate();
         }}
       >
-        <p className="m-0 text-[12.5px] text-muted">{tr("findings.correggi_spiega")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("findings.fix_explains")}</p>
         <label className="flex flex-col gap-1">
           <span className="label">{tr("findings.cosa")}</span>
           <input className="field" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -291,7 +291,7 @@ function FixDialog({ x, onClose }: { x: Detail; onClose: () => void }) {
                 </option>
               ))}
             </Select>
-            {x.manual?.from_test && <span className="text-[12px] text-muted">{tr("findings.correggi_solo_test")}</span>}
+            {x.manual?.from_test && <span className="text-[12px] text-muted">{tr("findings.fix_test_only")}</span>}
           </label>
         </div>
         <label className="flex flex-col gap-1">
@@ -306,7 +306,7 @@ function FixDialog({ x, onClose }: { x: Detail; onClose: () => void }) {
         <ErrorNote error={apps.error ?? m.error} />
         <div className="flex gap-2">
           <button className="btn btn-primary touch-44" disabled={m.isPending || !title.trim() || !application}>
-            {tr("findings.correggi_salva")}
+            {tr("findings.fix_save")}
           </button>
           <button type="button" className="btn touch-44" onClick={onClose}>
             {tr("governance.compliance.annulla")}

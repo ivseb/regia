@@ -2,11 +2,11 @@
 import type { Source } from "../types";
 
 export default {
-  "findings.correggi": "Correct",
-  "findings.correggi_titolo": "Correct the finding",
-  "findings.correggi_spiega":
+  "findings.fix": "Correct",
+  "findings.fix_title": "Correct the finding",
+  "findings.fix_explains":
     "Change what was wrong: title, severity, description, application. If you change the severity or the application, the due date is recalculated. The history records who corrected it.",
-  "findings.correggi_solo_test": "The finding comes from a test: it can only move between the test's applications.",
-  "findings.correggi_salva": "Save the correction",
-  "findings.evento_corretto": "Finding corrected",
+  "findings.fix_test_only": "The finding comes from a test: it can only move between the test's applications.",
+  "findings.fix_save": "Save the correction",
+  "findings.event_corrected": "Finding corrected",
 } satisfies Source;

@@ -158,10 +158,10 @@ export default {
   "knowledge.main.home.pages": { one: "{count} pagina", other: "{count} pagine" },
   "knowledge.main.home.adminOnly": "solo amministrazione",
   "knowledge.main.home.toReview": "Da rivedere o approvare",
-  "knowledge.chiFirma.fromPlan":
+  "knowledge.whoSigns.fromPlan":
     "Li indica il piano documentale del progetto {project}, riga «{row}»: chi firma dipende dai ruoli sul progetto.",
-  "knowledge.chiFirma.rule": "Apri la regola",
-  "knowledge.chiFirma.manual": "Li ha scelti chi gestisce il documento, da «Altro → Documento controllato».",
+  "knowledge.whoSigns.rule": "Apri la regola",
+  "knowledge.whoSigns.manual": "Li ha scelti chi gestisce il documento, da «Altro → Documento controllato».",
   "knowledge.send.title": "«{label}»: confermi?",
   "knowledge.send.empty": "Il documento è vuoto: i revisori riceverebbero una pagina bianca.",
   "knowledge.send.untouched":
@@ -315,8 +315,8 @@ export default {
   "knowledge.main.panel.toApproved": "passa alla v{version} approvata",
   "knowledge.main.panel.people": "Revisori e approvatori",
   "knowledge.main.panel.reviewers": "Revisori",
-  "knowledge.main.panel.firmano": "Firmano",
-  "knowledge.nonControllato.firmano": "Nel piano documentale firmano: {names}.",
+  "knowledge.main.panel.sign": "Firmano",
+  "knowledge.notChecked.sign": "Nel piano documentale firmano: {names}.",
   "knowledge.main.panel.approvers": "Approvatori",
   "knowledge.main.panel.tbd": "da indicare",
   "knowledge.main.panel.sentBack": "Rimandato in bozza",
@@ -346,7 +346,7 @@ export default {
     other: "Cambi spazio: la pagina e le sue sottopagine ({count} in tutto) passano a «{space}», con le chiavi nuove.",
   },
   "knowledge.move.conferma": "Spostare «{title}» in «{space}»?",
-  "knowledge.move.conferma2":
+  "knowledge.move.confirm2":
     "La chiave cambia, ma {key} continua a funzionare nei collegamenti e nei testi che la citano. Chi vede la pagina diventa chi vede il nuovo spazio.",
   "knowledge.move.si": "Sì, sposta",
   "knowledge.main.move.title": "Sposta «{title}»",

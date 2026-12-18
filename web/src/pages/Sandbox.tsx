@@ -35,14 +35,14 @@ function Scope() {
     <section className="flex flex-col gap-2" aria-label={t("settings.prova.scope.title")}>
       <SectionTitle>{t("settings.prova.scope.title")}</SectionTitle>
       <p className="m-0 text-[13px]">
-        <span className="font-semibold">{t("settings.prova.scope.copia")}</span> {t("settings.prova.scope.copiaTesto")}
+        <span className="font-semibold">{t("settings.prova.scope.copy")}</span> {t("settings.prova.scope.copyText")}
       </p>
       <p className="m-0 text-[13px]">
-        <span className="font-semibold">{t("settings.prova.scope.promuovi")}</span>{" "}
-        {t("settings.prova.scope.promuoviTesto")}
+        <span className="font-semibold">{t("settings.prova.scope.promote")}</span>{" "}
+        {t("settings.prova.scope.promoteText")}
       </p>
       <p className="m-0 text-[13px] text-muted">
-        <span className="font-semibold">{t("settings.prova.scope.no")}</span> {t("settings.prova.scope.noTesto")}
+        <span className="font-semibold">{t("settings.prova.scope.no")}</span> {t("settings.prova.scope.noText")}
       </p>
     </section>
   );
@@ -105,7 +105,7 @@ function Linked({ s }: { s: TestState }) {
         data-testid="prova-collegata"
       >
         <h2 className="m-0 text-[16px] font-bold">
-          {inTest ? t("settings.prova.linked.inProva") : t("settings.prova.linked.title")}
+          {inTest ? t("settings.prova.linked.inTest") : t("settings.prova.linked.title")}
         </h2>
         <p className="m-0">
           {inTest
@@ -123,26 +123,28 @@ function Linked({ s }: { s: TestState }) {
               disabled={enter.isPending}
               onClick={() => enter.mutate(s.linked!.tenant_id)}
             >
-              {inTest ? t("settings.prova.linked.tornaPrincipale") : t("settings.prova.linked.entra")}
+              {inTest ? t("settings.prova.linked.backToPrimary") : t("settings.prova.linked.entra")}
             </button>
           )}
           {s.can_manage && !confirm && (
             <button className="btn" onClick={() => setConfirm(true)}>
-              {t("settings.prova.linked.ricrea")}
+              {t("settings.prova.linked.recreate")}
             </button>
           )}
         </div>
         {confirm && (
           <div
             role="alertdialog"
-            aria-label={t("settings.prova.linked.ricrea")}
+            aria-label={t("settings.prova.linked.recreate")}
             className="flex flex-col gap-2 border border-flag p-3"
             data-testid="prova-ricrea"
           >
-            <p className="m-0 text-[13px]">{t("settings.prova.linked.ricreaSpiega")}</p>
+            <p className="m-0 text-[13px]">{t("settings.prova.linked.recreateExplain")}</p>
             <div className="flex flex-wrap gap-2">
               <button className="btn btn-primary" disabled={recreate.isPending} onClick={() => recreate.mutate()}>
-                {recreate.isPending ? t("settings.prova.linked.ricreo") : t("settings.prova.linked.ricreaConferma")}
+                {recreate.isPending
+                  ? t("settings.prova.linked.recreating")
+                  : t("settings.prova.linked.recreateConfirm")}
               </button>
               <button className="btn" onClick={() => setConfirm(false)}>
                 {t("settings.common.annulla")}
@@ -194,23 +196,23 @@ function Promote({ inTest }: { inTest: boolean }) {
   return (
     <section
       className="flex flex-col gap-3"
-      aria-label={t("settings.prova.promuovi.title")}
+      aria-label={t("settings.prova.promote.title")}
       data-testid="prova-promuovi"
     >
-      <SectionTitle>{t("settings.prova.promuovi.title")}</SectionTitle>
+      <SectionTitle>{t("settings.prova.promote.title")}</SectionTitle>
       <p className="m-0 text-[13px] text-muted">
-        {inTest ? t("settings.prova.promuovi.dallaProva") : t("settings.prova.promuovi.dalPrincipale")}
+        {inTest ? t("settings.prova.promote.fromTest") : t("settings.prova.promote.fromMain")}
       </p>
       {diff.isPending && <Loading />}
       <ErrorNote error={diff.error} />
       {diff.data && items.length === 0 && (
         <p className="m-0 text-muted" role="status">
-          {t("settings.prova.promuovi.nessuna")}
+          {t("settings.prova.promote.nessuna")}
         </p>
       )}
       {done !== null && (
         <p role="status" className="m-0 font-semibold text-ok" data-testid="prova-promosso">
-          {t("settings.prova.promuovi.fatto", { count: done })}
+          {t("settings.prova.promote.fatto", { count: done })}
         </p>
       )}
       {PROVA_KINDS.map((kind) => {
@@ -233,10 +235,10 @@ function Promote({ inTest }: { inTest: boolean }) {
             onClick={() => promote.mutate()}
           >
             {promote.isPending
-              ? t("settings.prova.promuovi.promuovo")
-              : t("settings.prova.promuovi.bottone", { count: picked.length })}
+              ? t("settings.prova.promote.promoting")
+              : t("settings.prova.promote.button", { count: picked.length })}
           </button>
-          <span className="text-[12.5px] text-muted">{t("settings.prova.promuovi.nota")}</span>
+          <span className="text-[12.5px] text-muted">{t("settings.prova.promote.nota")}</span>
         </div>
       )}
       <ErrorNote error={promote.error} />
@@ -267,13 +269,13 @@ function ItemRow({ item, on, onToggle }: { item: TestItem; on: boolean; onToggle
             className="size-5 shrink-0"
             checked={on}
             onChange={onToggle}
-            aria-label={t("settings.prova.promuovi.scegli", { name: item.name })}
+            aria-label={t("settings.prova.promote.choose", { name: item.name })}
           />
           <span className="min-w-0 break-words font-semibold">{item.name}</span>
         </label>
         <span className="font-mono text-[11.5px] text-muted">{t(`settings.prova.change.${item.change}` as Key)}</span>
         <button className="btn btn-quiet touch-44 text-[13px]" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          {t("settings.prova.cosaCambia")}
+          {t("settings.prova.whatChanges")}
         </button>
       </div>
       {item.conflict && (
@@ -284,7 +286,7 @@ function ItemRow({ item, on, onToggle }: { item: TestItem; on: boolean; onToggle
       {open && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0 pb-2 pl-0 md:pl-8" data-testid="prova-cosa-cambia">
           {item.changes.length === 0 && defChanges.length === 0 && (
-            <li className="text-[13px] text-muted">{t("settings.prova.nessunDettaglio")}</li>
+            <li className="text-[13px] text-muted">{t("settings.prova.noDetail")}</li>
           )}
           {item.changes.map((c, i) => (
             <ChangeLine key={i} c={c} />
@@ -293,10 +295,10 @@ function ItemRow({ item, on, onToggle }: { item: TestItem; on: boolean; onToggle
             <li key={`d${i}`} className="flex flex-col gap-0.5 border-b border-hair pb-2 text-[13px]">
               <span className="font-semibold">{c.label}</span>
               <span className="break-words text-muted">
-                {t("settings.prova.nelPrincipale")}: {c.before}
+                {t("settings.prova.inMain")}: {c.before}
               </span>
               <span className="break-words">
-                {t("settings.prova.nellaProva")}: {c.after}
+                {t("settings.prova.inSandbox")}: {c.after}
               </span>
             </li>
           ))}
@@ -356,15 +358,15 @@ function ChangeLine({ c }: { c: TestChange }) {
   let label = lab(c.attr);
   if (c.attr === "data_locks" && c.sub) {
     // Blocco per fase di un dato del modulo: «fino a Valutazione» → «fino a Triage» (vuoto = mai bloccato).
-    const until = (v: unknown) => (v ? t("sandbox.block.finoA", { phase: String(v) }) : t("sandbox.block.maiBloccato"));
+    const until = (v: unknown) => (v ? t("sandbox.block.upTo", { phase: String(v) }) : t("sandbox.block.neverBlocked"));
     return (
       <li className="flex flex-col gap-0.5 border-b border-hair pb-2 text-[13px]">
         <span className="font-semibold">{t("sandbox.block.blocco", { name: c.sub_name || c.sub })}</span>
         <span className="break-words text-muted">
-          {t("settings.prova.nelPrincipale")}: {until(c.before)}
+          {t("settings.prova.inMain")}: {until(c.before)}
         </span>
         <span className="break-words">
-          {t("settings.prova.nellaProva")}: {until(c.after)}
+          {t("settings.prova.inSandbox")}: {until(c.after)}
         </span>
       </li>
     );
@@ -376,10 +378,10 @@ function ChangeLine({ c }: { c: TestChange }) {
       <li className="flex flex-col gap-0.5 border-b border-hair pb-2 text-[13px]">
         <span className="font-semibold">{lab(c.attr)}</span>
         <span className="break-words text-muted">
-          {t("settings.prova.nelPrincipale")}: {mode(c.before)}
+          {t("settings.prova.inMain")}: {mode(c.before)}
         </span>
         <span className="break-words">
-          {t("settings.prova.nellaProva")}: {mode(c.after)}
+          {t("settings.prova.inSandbox")}: {mode(c.after)}
         </span>
       </li>
     );
@@ -403,10 +405,10 @@ function ChangeLine({ c }: { c: TestChange }) {
     <li className="flex flex-col gap-0.5 border-b border-hair pb-2 text-[13px]">
       <span className="font-semibold">{label}</span>
       <span className="break-words text-muted">
-        {t("settings.prova.nelPrincipale")}: {short(c.before)}
+        {t("settings.prova.inMain")}: {short(c.before)}
       </span>
       <span className="break-words">
-        {t("settings.prova.nellaProva")}: {short(c.after)}
+        {t("settings.prova.inSandbox")}: {short(c.after)}
       </span>
     </li>
   );
@@ -421,7 +423,7 @@ function diffDefinitions(
   const b = before ?? ({ phases: [], transitions: [] } as unknown as Definition);
   const a = after ?? ({ phases: [], transitions: [] } as unknown as Definition);
   const phase = (x: Definition["phases"][number]) =>
-    `${x.category}${x.description ? ` · ${x.description}` : ""}${x.off_path ? ` · ${t("settings.avvio.fuoriPercorso")}` : ""}`;
+    `${x.category}${x.description ? ` · ${x.description}` : ""}${x.off_path ? ` · ${t("settings.avvio.offPath")}` : ""}`;
   const step = (x: Definition["transitions"][number]) =>
     [
       x.label,

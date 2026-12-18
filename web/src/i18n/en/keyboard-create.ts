@@ -6,8 +6,8 @@ export default {
   "keyboard.createKinds.kind.risk_report": "Report a risk",
   "keyboard.createKinds.kind.application": "Application",
   "keyboard.createKinds.kind.test_case": "Test case",
-  "keyboard.createKinds.segnala.testo":
+  "keyboard.createKinds.report.testo":
     "A report asks for description, category, assessment and what is exposed: you fill it in the Risks form.",
-  "keyboard.createKinds.segnala.apri": "Open the report form",
-  "keyboard.createKinds.spazioTest": "Test space",
+  "keyboard.createKinds.report.open": "Open the report form",
+  "keyboard.createKinds.testSpace": "Test space",
 } satisfies Translation<typeof it>;

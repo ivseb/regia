@@ -43,32 +43,32 @@ export function Due({ it, soon }: { it: Item; soon: number }) {
   if (it.stage === "exception")
     return (
       <span className="text-muted">
-        {tr("governance.vulnerabilities.eccezione_fino_al", { day: day(it.exception_until) })}
+        {tr("governance.vulnerabilities.exception_until", { day: day(it.exception_until) })}
       </span>
     );
   if (CLOSED_STAGES.includes(it.stage))
     return (
       <span className="text-muted">
         {it.closed_at
-          ? tr("governance.vulnerabilities.chiusa_il", { day: day(it.closed_at) })
+          ? tr("governance.vulnerabilities.closed_on", { day: day(it.closed_at) })
           : tr("governance.vulnerabilities.chiusa")}
       </span>
     );
   if (it.due_at == null || it.days_left == null)
-    return <span className="text-muted">{tr("governance.vulnerabilities.nessuno_sla")}</span>;
+    return <span className="text-muted">{tr("governance.vulnerabilities.no_sla")}</span>;
   const d = it.days_left;
   if (it.overdue) {
     return (
       <span className="font-semibold text-danger tabular">
-        {tr("governance.vulnerabilities.scaduta_da_giorni", { count: -d })}
+        {tr("governance.vulnerabilities.overdue_for_days", { count: -d })}
       </span>
     );
   }
   return (
     <span className={`tabular ${d <= soon ? "font-semibold text-flag" : "text-muted"}`}>
       {d === 0
-        ? tr("governance.vulnerabilities.scade_oggi")
-        : tr("governance.vulnerabilities.tra_giorni", { count: d })}
+        ? tr("governance.vulnerabilities.expires_today")
+        : tr("governance.vulnerabilities.in_days", { count: d })}
       <span className="block text-[11.5px] font-normal text-muted">
         {tr("governance.vulnerabilities.il", { day: day(it.due_at) })}
       </span>
@@ -81,7 +81,7 @@ export function epssText(e: number | null | undefined): string | null {
   const p = epssPercent(e);
   if (!p) return null;
   const n = p.n.toLocaleString(loc(), { maximumFractionDigits: 1 });
-  return p.less ? tr("vulnerabilities.epss.meno", { n }) : tr("vulnerabilities.epss.valore", { n });
+  return p.less ? tr("vulnerabilities.epss.less", { n }) : tr("vulnerabilities.epss.valore", { n });
 }
 
 /** Una durata in ore a parole: «meno di un'ora», «5 ore», «3 giorni»; «—» senza dati. */

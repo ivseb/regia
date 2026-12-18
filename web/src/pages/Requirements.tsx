@@ -62,10 +62,10 @@ function cellTitle(c: MatrixCell): string {
   const parts = [STATUS_LABELS[c.status]];
   if (c.status === "waived" && c.exception_key)
     parts.push(
-      tr("governance.requirements.deroga_fino_al", { exception_key: c.exception_key, date: date(c.expires_on) }),
+      tr("governance.requirements.waiver_until", { exception_key: c.exception_key, date: date(c.expires_on) }),
     );
-  if (c.exception_expired) parts.push(tr("governance.requirements.deroga_scaduta", { p: c.exception_key ?? "" }));
-  if (c.verified_by) parts.push(tr("governance.requirements.verificato_da", { verified_by: c.verified_by }));
+  if (c.exception_expired) parts.push(tr("governance.requirements.waiver_expired", { p: c.exception_key ?? "" }));
+  if (c.verified_by) parts.push(tr("governance.requirements.verified_by", { verified_by: c.verified_by }));
   return parts.join(" · ");
 }
 
@@ -107,15 +107,15 @@ export default function RequirementsSection({ refKey, isImpact }: { refKey: stri
         aside={
           m?.can.create && !creating ? (
             <button className="text-[12px] text-accent underline" onClick={() => setCreating(true)}>
-              {tr("governance.requirements.nuovo_requisito")}
+              {tr("governance.requirements.new_requirement")}
             </button>
           ) : undefined
         }
       >
         {tr("governance.requirements.requisiti")}{" "}
         {isImpact
-          ? tr("governance.requirements.dell_applicazione")
-          : tr("governance.requirements.e_matrice_di_tracciabilita")}
+          ? tr("governance.requirements.of_application")
+          : tr("governance.requirements.and_traceability_matrix")}
       </SectionTitle>
       {matrix.isPending && <Loading />}
       <ErrorNote error={matrix.error} />
@@ -145,7 +145,7 @@ export default function RequirementsSection({ refKey, isImpact }: { refKey: stri
           />
           {filtered && (
             <button className="btn py-1 text-[12.5px]" onClick={() => setFlt({})}>
-              {tr("governance.requirements.togli_i_filtri")}
+              {tr("governance.requirements.drop_filters")}
             </button>
           )}
           <a
@@ -153,7 +153,7 @@ export default function RequirementsSection({ refKey, isImpact }: { refKey: stri
             href={requirementsApi.csvUrl(refKey, flt)}
             download
           >
-            {tr("governance.requirements.esporta_csv")}
+            {tr("governance.requirements.export_csv")}
           </a>
         </div>
       )}
@@ -161,15 +161,15 @@ export default function RequirementsSection({ refKey, isImpact }: { refKey: stri
       {m && m.rows.length === 0 && (
         <p className="m-0 text-[12.5px] text-muted">
           {filtered
-            ? tr("governance.requirements.nessun_requisito_con_questi_filtri")
-            : tr("governance.requirements.nessun_requisito_nascono_dalle_baseline")}
+            ? tr("governance.requirements.no_requirement_with_these_filters")
+            : tr("governance.requirements.no_requirement_born_from_baselines")}
         </p>
       )}
       {m && m.rows.length > 0 && (narrow || m.columns.length <= 1 ? <MatrixList m={m} /> : <MatrixTable m={m} />)}
       {m && m.more && (
         <div className="flex flex-wrap items-center gap-3 text-[12.5px]">
           <span className="text-muted tabular">
-            {tr("governance.requirements.di_requisiti", { length: m.rows.length, total_rows: m.total_rows })}
+            {tr("governance.requirements.of_requirements", { length: m.rows.length, total_rows: m.total_rows })}
           </span>
           <button
             className="btn py-1 text-[12.5px]"
@@ -179,7 +179,7 @@ export default function RequirementsSection({ refKey, isImpact }: { refKey: stri
             {tr("governance.requirements.mostra_altri", { p: Math.min(MATRIX_PAGE, m.total_rows - m.rows.length) })}
           </button>
           <button className="text-accent underline" disabled={matrix.isFetching} onClick={() => setLimit(m.total_rows)}>
-            {tr("governance.requirements.mostra_tutti")}
+            {tr("governance.requirements.show_all")}
           </button>
         </div>
       )}
@@ -195,17 +195,17 @@ function SummaryLine({ m, isImpact }: { m: Matrix; isImpact: boolean }) {
       <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-muted">
         <Count
           n={s.requisiti}
-          label={isImpact ? tr("governance.requirements.applicabili") : tr("governance.requirements.requisiti_2")}
+          label={isImpact ? tr("governance.requirements.applicable_pl") : tr("governance.requirements.requirements_2")}
         />
-        <Count n={s.requisiti_aperti} label={tr("governance.requirements.da_accettare_o_realizzare")} />
+        <Count n={s.requisiti_aperti} label={tr("governance.requirements.to_accept_or_implement")} />
         <Count
           n={s.requisiti_da_verificare}
           label={tr("governance.requirements.da_verificare")}
           tone={s.requisiti_da_verificare ? "text-accent" : ""}
         />
-        <Count n={s.requisiti_verificati} label={tr("governance.requirements.verificati")} />
+        <Count n={s.requisiti_verificati} label={tr("governance.requirements.checked_many")} />
         {s.requisiti_in_deroga > 0 && (
-          <Count n={s.requisiti_in_deroga} label={tr("governance.requirements.in_deroga")} tone="text-flag" />
+          <Count n={s.requisiti_in_deroga} label={tr("governance.requirements.under_waiver")} tone="text-flag" />
         )}
         {s.deroghe_scadute > 0 && (
           <Count
@@ -217,12 +217,12 @@ function SummaryLine({ m, isImpact }: { m: Matrix; isImpact: boolean }) {
       </p>
       {s.pronto_al_rilascio ? (
         <p className="m-0 self-start border-l-2 border-ok pl-2 text-[12.5px] font-semibold text-ok">
-          {tr("governance.requirements.pronto_al_rilascio_tutti_verificati")}
+          {tr("governance.requirements.ready_for_release_all_verified")}
         </p>
       ) : (
         <p className="m-0 self-start border-l-2 border-flag pl-2 text-[12.5px] text-fg">
-          <span className="font-semibold">{tr("governance.requirements.non_pronto_al_rilascio")}</span>{" "}
-          {tr("governance.requirements.mancano_requisiti", { count: s.mancanti_totale ?? s.mancanti.length })}
+          <span className="font-semibold">{tr("governance.requirements.not_ready_for_release")}</span>{" "}
+          {tr("governance.requirements.missing_requirements", { count: s.mancanti_totale ?? s.mancanti.length })}
         </p>
       )}
     </div>
@@ -275,7 +275,7 @@ function RowHead({ r }: { r: Matrix["rows"][number] }) {
       <span className="text-[11.5px] text-muted">
         {r.scope === "project" ? tr("governance.requirements.progetto") : tr("governance.requirements.applicazione")}
         {r.category ? ` · ${r.category}` : ""} · {ORIGIN_LABELS[r.origin]}
-        {r.method === "evidence" ? tr("governance.requirements.da_evidenza") : ""}
+        {r.method === "evidence" ? tr("governance.requirements.from_evidence") : ""}
         {r.method === "pentest" || r.method === "audit" ? ` · ${tr(`security.method.${r.method}`)}` : ""}
       </span>
     </span>
@@ -326,17 +326,17 @@ function MatrixTable({ m }: { m: Matrix }) {
                       <StatusMark status={c.status} title={cellTitle(c)} />
                       {c.status === "waived" && c.expires_on && (
                         <span className="text-[11.5px] text-muted tabular">
-                          {tr("governance.requirements.fino_al", { date: date(c.expires_on) })}
+                          {tr("governance.requirements.until_date", { date: date(c.expires_on) })}
                         </span>
                       )}
                       {c.exception_expired && (
                         <span className="text-[11.5px] font-semibold text-danger">
-                          {tr("governance.requirements.deroga_scaduta_2")}
+                          {tr("governance.requirements.waiver_expired_2")}
                         </span>
                       )}
                     </span>
                   ) : (
-                    <span className="text-muted" aria-label={tr("governance.requirements.non_si_applica")}>
+                    <span className="text-muted" aria-label={tr("governance.requirements.does_not_apply")}>
                       ·
                     </span>
                   )}
@@ -368,12 +368,12 @@ function MatrixList({ m }: { m: Matrix }) {
                     <StatusMark status={c.status} title={cellTitle(c)} />
                     {c.status === "waived" && c.expires_on && (
                       <span className="text-[11.5px] text-muted tabular">
-                        {tr("governance.requirements.fino_al", { date: date(c.expires_on) })}
+                        {tr("governance.requirements.until_date", { date: date(c.expires_on) })}
                       </span>
                     )}
                     {c.exception_expired && (
                       <span className="text-[11.5px] font-semibold text-danger">
-                        {tr("governance.requirements.deroga_scaduta_2")}
+                        {tr("governance.requirements.waiver_expired_2")}
                       </span>
                     )}
                   </span>
@@ -382,7 +382,7 @@ function MatrixList({ m }: { m: Matrix }) {
             )}
             {r.cells.every((c) => !c) && (
               <span className="flex justify-between text-[12.5px]">
-                <span className="text-muted">{tr("governance.requirements.nessun_impatto")}</span>
+                <span className="text-muted">{tr("governance.requirements.no_impact")}</span>
                 <StatusMark status={r.status} />
               </span>
             )}
@@ -409,21 +409,21 @@ function VerifierFields({
   const byRole = v.role !== "" || (v.team === "" && teams.length === 0);
   return (
     <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-      <legend className="label mb-1">{tr("governance.requirements.chi_verifica")}</legend>
+      <legend className="label mb-1">{tr("governance.requirements.who_verifies")}</legend>
       <div className="flex gap-4 text-[13px]">
         <label className="flex items-center gap-1.5">
           <input type="radio" checked={!byRole} onChange={() => onChange({ team: teams[0]?.key ?? "", role: "" })} />{" "}
-          {tr("governance.requirements.un_team_valutatore")}
+          {tr("governance.requirements.an_assessor_team")}
         </label>
         <label className="flex items-center gap-1.5">
           <input type="radio" checked={byRole} onChange={() => onChange({ team: "", role: roles[0]?.key ?? "" })} />{" "}
-          {tr("governance.requirements.un_ruolo")}
+          {tr("governance.requirements.a_role")}
         </label>
       </div>
       {byRole ? (
         <Select
           className="field"
-          aria-label={tr("governance.requirements.ruolo_che_verifica")}
+          aria-label={tr("governance.requirements.verifying_role")}
           value={v.role}
           onChange={(e) => onChange({ team: "", role: e.target.value })}
         >
@@ -436,7 +436,7 @@ function VerifierFields({
       ) : (
         <Select
           className="field"
-          aria-label={tr("governance.requirements.team_che_verifica")}
+          aria-label={tr("governance.requirements.verifying_team")}
           value={v.team}
           onChange={(e) => onChange({ team: e.target.value, role: "" })}
         >
@@ -540,7 +540,7 @@ function CreateForm({
                 )
               }
             >
-              <option value="">{tr("governance.requirements.progetto_tutte_le_applicazioni")}</option>
+              <option value="">{tr("governance.requirements.project_all_applications")}</option>
               {matrix.columns.map((c) => (
                 <option key={c.impact_id} value={c.impact_key}>
                   {tr("governance.requirements.solo", { application: c.application, impact_key: c.impact_key })}
@@ -552,14 +552,14 @@ function CreateForm({
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("governance.requirements.criterio_di_verifica")}</span>
+          <span className="label">{tr("governance.requirements.verification_criterion")}</span>
           <Select
             className="field"
             value={f.verification_method}
             onChange={(e) => set({ verification_method: e.target.value as VerificationMethod })}
           >
-            <option value="manual">{tr("governance.requirements.manuale_con_la_firma_di")}</option>
-            <option value="evidence">{tr("governance.requirements.automatico_da_evidenza_devsecops")}</option>
+            <option value="manual">{tr("governance.requirements.manual_with_signature_of")}</option>
+            <option value="evidence">{tr("governance.requirements.automatic_from_devsecops_evidence")}</option>
             <option value="pentest">{tr("security.method.pentest.long")}</option>
             <option value="audit">{tr("security.method.audit.long")}</option>
           </Select>
@@ -577,7 +577,7 @@ function CreateForm({
         )}
       </div>
       <label className="flex flex-col gap-1">
-        <span className="label">{tr("governance.requirements.come_si_verifica")}</span>
+        <span className="label">{tr("governance.requirements.how_to_verify")}</span>
         <input
           className="field"
           value={f.verification_criterion ?? ""}
@@ -587,14 +587,14 @@ function CreateForm({
       {cfg.data && <VerifierFields v={v} onChange={setVer} teams={teams} roles={roles} />}
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn btn-primary" disabled={create.isPending || !f.title.trim()}>
-          {tr("governance.requirements.crea_il_requisito")}
+          {tr("governance.requirements.create_the_requirement")}
         </button>
         <button type="button" className="btn" onClick={onDone}>
           {tr("governance.compliance.annulla")}
         </button>
         {cfg.data && cfg.data.catalogs.filter((c) => c.version).length > 0 && (
           <span className="ml-auto flex items-center gap-2 text-[12.5px] text-muted">
-            {tr("governance.requirements.oppure_applica_le_baseline_di")}
+            {tr("governance.requirements.or_apply_baselines_of")}
             {cfg.data.catalogs
               .filter((c) => c.version)
               .map((c) => (
@@ -614,8 +614,8 @@ function CreateForm({
       {baseline.data && (
         <p className="m-0 text-[12.5px] text-muted">
           {baseline.data.created.length
-            ? tr("governance.requirements.creati_requisiti", { count: baseline.data.created.length })
-            : tr("governance.requirements.nessun_requisito_nuovo_le_baseline")}
+            ? tr("governance.requirements.created_requirements", { count: baseline.data.created.length })
+            : tr("governance.requirements.no_new_requirement_the_baselines")}
         </p>
       )}
       <ErrorNote error={create.error ?? baseline.error} />
@@ -646,10 +646,10 @@ function CreateForm({
               ]),
           {
             key: "verification_method",
-            name: tr("governance.requirements.criterio_di_verifica"),
+            name: tr("governance.requirements.verification_criterion"),
             options: [
-              { value: "manual", label: tr("governance.requirements.manuale_con_la_firma_di") },
-              { value: "evidence", label: tr("governance.requirements.automatico_da_evidenza_devsecops") },
+              { value: "manual", label: tr("governance.requirements.manual_with_signature_of") },
+              { value: "evidence", label: tr("governance.requirements.automatic_from_devsecops_evidence") },
             ],
           },
         ]}
@@ -687,7 +687,7 @@ export function RequirementDetail({ refKey }: { refKey: string }) {
   const r = v.requirement;
   return (
     <>
-      <section className="flex flex-col gap-2" aria-label={tr("governance.requirements.il_requisito")}>
+      <section className="flex flex-col gap-2" aria-label={tr("governance.requirements.the_requirement")}>
         <SectionTitle
           aside={
             v.can.edit && (
@@ -701,14 +701,14 @@ export function RequirementDetail({ refKey }: { refKey: string }) {
             )
           }
         >
-          {tr("governance.requirements.il_requisito")}
+          {tr("governance.requirements.the_requirement")}
         </SectionTitle>
         {editing && <RequirementEdit v={v} refKey={refKey} onDone={() => setEditing(false)} />}
         <dl className="m-0 grid grid-cols-[minmax(96px,32%)_minmax(0,1fr)] text-[13px]">
           <Fact k={tr("governance.requirements.ambito")}>
             {r.scope === "project" ? (
               <>
-                {tr("governance.requirements.progetto_tutte_le_applicazioni_di")}{" "}
+                {tr("governance.requirements.project_all_applications_of")}{" "}
                 <Link
                   to="/e/$key"
                   params={{ key: r.request_key }}
@@ -719,7 +719,7 @@ export function RequirementDetail({ refKey }: { refKey: string }) {
               </>
             ) : (
               <>
-                {tr("governance.requirements.applicazione_2", { application: r.application ?? "" })}{" "}
+                {tr("governance.requirements.application_2", { application: r.application ?? "" })}{" "}
                 <Link
                   to="/e/$key"
                   params={{ key: r.impact_key ?? "" }}
@@ -734,7 +734,7 @@ export function RequirementDetail({ refKey }: { refKey: string }) {
             {r.origin === "prescription" && r.review_key ? (
               <span className="flex flex-col gap-0.5">
                 <span>
-                  {tr("governance.requirements.prescrizione_della_valutazione")}{" "}
+                  {tr("governance.requirements.assessment_prescription")}{" "}
                   <Link
                     to="/assessments/$key"
                     params={{ key: r.review_key }}
@@ -747,7 +747,7 @@ export function RequirementDetail({ refKey }: { refKey: string }) {
               </span>
             ) : r.origin === "questionnaire" && r.review_key ? (
               <span>
-                {tr("governance.requisitiQ.origine.regola")}{" "}
+                {tr("governance.requirementsQ.origine.regola")}{" "}
                 <Link
                   to="/assessments/$key"
                   params={{ key: r.review_key }}
@@ -767,7 +767,7 @@ export function RequirementDetail({ refKey }: { refKey: string }) {
                 )}
               </span>
             ) : (
-              tr("governance.requirements.inserito_a_mano")
+              tr("governance.requirements.entered_manually")
             )}
           </Fact>
           <Fact k={tr("governance.requirements.categoria")}>{r.category || "—"}</Fact>
@@ -775,22 +775,20 @@ export function RequirementDetail({ refKey }: { refKey: string }) {
             {r.verification_method === "evidence" ? (
               <span className="flex flex-col gap-0.5">
                 <span>
-                  {tr("governance.requirements.automatica_da_evidenza_controllo")}{" "}
+                  {tr("governance.requirements.automatic_from_control_evidence")}{" "}
                   <span className="font-mono">{r.verification_check}</span>
                 </span>
-                <span className="text-[12.5px] text-muted">
-                  {tr("governance.requirements.si_verifica_da_solo_quando")}
-                </span>
+                <span className="text-[12.5px] text-muted">{tr("governance.requirements.verifies_itself_when")}</span>
               </span>
             ) : (
-              tr("governance.requirements.manuale_con_la_firma_di")
+              tr("governance.requirements.manual_with_signature_of")
             )}
             {r.verification_criterion && (
               <span className="block text-[12.5px] text-muted">{r.verification_criterion}</span>
             )}
           </Fact>
           {/* Chi verifica è chi ha il ruolo sull'elemento (si cambia anche dalla scheda dei ruoli); il team o il ruolo del requisito dicono da dove viene. */}
-          <Fact k={tr("governance.requirements.chi_verifica")}>
+          <Fact k={tr("governance.requirements.who_verifies")}>
             {(v.verifiers?.length ?? 0) > 0 ? (
               <span className="flex flex-col gap-0.5" data-testid="chi-verifica">
                 <span>{v.verifiers!.join(", ")}</span>
@@ -811,7 +809,9 @@ export function RequirementDetail({ refKey }: { refKey: string }) {
             )}
           </Fact>
         </dl>
-        <p className="m-0 text-[12.5px] text-muted">{tr("governance.requirements.chi_realizza_il_requisito_o")}</p>
+        <p className="m-0 text-[12.5px] text-muted">
+          {tr("governance.requirements.who_implements_the_requirement_or")}
+        </p>
       </section>
       <Cells v={v} refKey={refKey} />
       <Verifications v={v} />
@@ -880,10 +880,10 @@ function RequirementEdit({ v, refKey, onDone }: { v: RequirementView; refKey: st
           <input className="field" maxLength={120} value={category} onChange={(e) => setCategory(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("governance.requirements.criterio_di_verifica")}</span>
+          <span className="label">{tr("governance.requirements.verification_criterion")}</span>
           <Select className="field" value={method} onChange={(e) => setMethod(e.target.value as VerificationMethod)}>
-            <option value="manual">{tr("governance.requirements.manuale_con_la_firma_di")}</option>
-            <option value="evidence">{tr("governance.requirements.automatico_da_evidenza_devsecops")}</option>
+            <option value="manual">{tr("governance.requirements.manual_with_signature_of")}</option>
+            <option value="evidence">{tr("governance.requirements.automatic_from_devsecops_evidence")}</option>
             <option value="pentest">{tr("security.method.pentest.long")}</option>
             <option value="audit">{tr("security.method.audit.long")}</option>
           </Select>
@@ -898,7 +898,7 @@ function RequirementEdit({ v, refKey, onDone }: { v: RequirementView; refKey: st
                 value: k,
                 label: k,
               }))}
-              placeholder={tr("governance.requirementsC5.sceltaControllo")}
+              placeholder={tr("governance.requirementsC5.controlChoice")}
               aria-label={tr("governance.compliance.controllo")}
               data-testid="controllo-devsecops"
             />
@@ -906,7 +906,7 @@ function RequirementEdit({ v, refKey, onDone }: { v: RequirementView; refKey: st
         )}
       </div>
       <label className="flex flex-col gap-1">
-        <span className="label">{tr("governance.requirements.come_si_verifica")}</span>
+        <span className="label">{tr("governance.requirements.how_to_verify")}</span>
         <input className="field" value={criterion} onChange={(e) => setCriterion(e.target.value)} />
       </label>
       {cfg.data && <VerifierFields v={shown} onChange={setVer} teams={teams} roles={roles} />}
@@ -919,14 +919,14 @@ function RequirementEdit({ v, refKey, onDone }: { v: RequirementView; refKey: st
             onChange={(e) => setImpact(e.target.value)}
             data-testid="requisito-ambito"
           >
-            <option value="">{tr("governance.requirements.progetto_tutte_le_applicazioni")}</option>
+            <option value="">{tr("governance.requirements.project_all_applications")}</option>
             {columns.data.columns.map((c) => (
               <option key={c.impact_id} value={c.impact_key}>
                 {tr("governance.requirements.solo", { application: c.application, impact_key: c.impact_key })}
               </option>
             ))}
           </Select>
-          <span className="text-[12.5px] text-muted">{tr("governance.requirements.ambitoAiuto")}</span>
+          <span className="text-[12.5px] text-muted">{tr("governance.requirements.scopeHelp")}</span>
         </label>
       )}
       <p className="m-0 text-[12.5px] text-muted">{tr("governance.requirements.nota")}</p>
@@ -963,7 +963,7 @@ function Cells({ v, refKey }: { v: RequirementView; refKey: string }) {
         aside={
           v.can.exception && action?.kind !== "exception" ? (
             <button className="text-[12px] text-accent underline" onClick={() => setAction({ kind: "exception" })}>
-              {tr("governance.requirements.chiedi_una_deroga")}
+              {tr("governance.requirements.request_a_waiver")}
             </button>
           ) : undefined
         }
@@ -971,11 +971,11 @@ function Cells({ v, refKey }: { v: RequirementView; refKey: string }) {
         {tr("governance.compliance.applicazioni")}
       </SectionTitle>
       {v.cells.length === 0 && (
-        <p className="m-0 text-[12.5px] text-muted">{tr("governance.requirements.nessun_impatto_il_requisito_di")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("governance.requirements.no_impact_the_requirement_of")}</p>
       )}
       {v.cells.some((c) => c.status === "verified") && (
         <p className="m-0 text-[12.5px] text-muted" data-testid="verificato-non-si-riapre">
-          {tr("governance.requirements.verificatoFirmato")}
+          {tr("governance.requirements.verifiedSigned")}
         </p>
       )}
       <ul className="m-0 list-none p-0">
@@ -998,19 +998,19 @@ function Cells({ v, refKey }: { v: RequirementView; refKey: string }) {
             <span className="flex flex-wrap gap-x-3 text-[12px] text-muted">
               {c.implemented_by && (
                 <span>
-                  {tr("governance.requirements.realizzato_da", { implemented_by: c.implemented_by })}{" "}
+                  {tr("governance.requirements.built_by", { implemented_by: c.implemented_by })}{" "}
                   {c.implemented_at ? ago(c.implemented_at) : ""}
                 </span>
               )}
               {c.verified_by && (
                 <span>
-                  {tr("governance.requirements.verificato_da_2", { verified_by: c.verified_by })}{" "}
+                  {tr("governance.requirements.verified_by_2", { verified_by: c.verified_by })}{" "}
                   {c.verified_at ? ago(c.verified_at) : ""}
                 </span>
               )}
               {c.status === "waived" && c.exception_key && (
                 <span className="text-flag">
-                  {tr("governance.requirements.in_deroga_fino_al", {
+                  {tr("governance.requirements.under_waiver_until", {
                     exception_key: c.exception_key,
                     date: date(c.expires_on),
                   })}
@@ -1018,7 +1018,7 @@ function Cells({ v, refKey }: { v: RequirementView; refKey: string }) {
               )}
               {c.exception_expired && (
                 <span className="font-semibold text-danger">
-                  {tr("governance.requirements.la_deroga_e_scaduta", { exception_key: c.exception_key ?? "" })}
+                  {tr("governance.requirements.waiver_is_expired", { exception_key: c.exception_key ?? "" })}
                 </span>
               )}
             </span>
@@ -1026,7 +1026,7 @@ function Cells({ v, refKey }: { v: RequirementView; refKey: string }) {
               <span className="flex flex-wrap items-center gap-2">
                 {c.can.ready && (
                   <button className="btn py-1 text-[12.5px]" onClick={() => setAction({ kind: "ready", cell: c })}>
-                    {tr("governance.requirements.pronto_per_la_verifica")}
+                    {tr("governance.requirements.ready_for_verification")}
                   </button>
                 )}
                 {c.can.verify && (
@@ -1078,12 +1078,12 @@ function ReadyForm({ refKey, cell, onDone }: { refKey: string; cell: Requirement
       }}
     >
       <label className="flex flex-col gap-1">
-        <span className="label">{tr("governance.requirements.cosa_e_stato_fatto_facoltativo")}</span>
+        <span className="label">{tr("governance.requirements.what_was_done_optional")}</span>
         <textarea className="field min-h-16" value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <span className="flex gap-2">
         <button className="btn btn-primary" disabled={run.isPending}>
-          {tr("governance.requirements.passa_alla_verifica")}
+          {tr("governance.requirements.move_to_verification")}
         </button>
         <button type="button" className="btn" onClick={onDone}>
           {tr("governance.compliance.annulla")}
@@ -1127,22 +1127,22 @@ function VerifyForm({ refKey, cell, onDone }: { refKey: string; cell: Requiremen
     >
       <fieldset className="m-0 flex flex-wrap gap-4 border-0 p-0 text-[13px]">
         <legend className="label mb-1">
-          {tr("governance.requirements.esito_per", { application: cell.application })}
+          {tr("governance.requirements.outcome_per", { application: cell.application })}
         </legend>
         <label className="flex items-center gap-1.5">
           <input type="radio" name="esito" checked={outcome === "verified"} onChange={() => setOutcome("verified")} />{" "}
-          {tr("governance.requirements.verificato")}
+          {tr("governance.requirements.checked")}
         </label>
         <label className="flex items-center gap-1.5">
           <input type="radio" name="esito" checked={outcome === "rejected"} onChange={() => setOutcome("rejected")} />{" "}
-          {tr("governance.requirements.non_superato_torna_da_realizzare")}
+          {tr("governance.requirements.not_passed_back_to_implement")}
         </label>
       </fieldset>
       <label className="flex flex-col gap-1">
         <span className="label">
           {outcome === "rejected"
             ? tr("governance.requirements.motivazione")
-            : tr("governance.requirements.nota_dell_evidenza")}
+            : tr("governance.requirements.evidence_note")}
         </span>
         <textarea
           className="field min-h-16"
@@ -1152,7 +1152,7 @@ function VerifyForm({ refKey, cell, onDone }: { refKey: string; cell: Requiremen
         />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label">{tr("governance.requirements.link_alle_evidenze_uno_per")}</span>
+        <span className="label">{tr("governance.requirements.evidence_links_one_per")}</span>
         <textarea
           className="field min-h-12 font-mono text-[12.5px]"
           placeholder="https://…"
@@ -1162,7 +1162,7 @@ function VerifyForm({ refKey, cell, onDone }: { refKey: string; cell: Requiremen
       </label>
       {files.length > 0 && (
         <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-          <legend className="label mb-1">{tr("governance.requirements.allegati_del_requisito")}</legend>
+          <legend className="label mb-1">{tr("governance.requirements.requirement_attachments")}</legend>
           {files.map((a) => (
             <label key={a.id} className="flex items-center gap-2 text-[13px]">
               <input
@@ -1177,10 +1177,10 @@ function VerifyForm({ refKey, cell, onDone }: { refKey: string; cell: Requiremen
         </fieldset>
       )}
       {files.length === 0 && (
-        <p className="m-0 text-[12px] text-muted">{tr("governance.requirements.per_allegare_un_file_all")}</p>
+        <p className="m-0 text-[12px] text-muted">{tr("governance.requirements.to_attach_a_file_to")}</p>
       )}
       <label className="flex flex-col gap-1">
-        <span className="label">{tr("governance.requirements.elemento_di_evidenza_facoltativo")}</span>
+        <span className="label">{tr("governance.requirements.optional_evidence_element")}</span>
         <input
           className="field font-mono"
           placeholder="DEM-42"
@@ -1188,10 +1188,10 @@ function VerifyForm({ refKey, cell, onDone }: { refKey: string; cell: Requiremen
           onChange={(e) => setEvidence(e.target.value)}
         />
       </label>
-      <p className="m-0 text-[12px] text-muted">{tr("governance.requirements.la_verifica_si_firma_con")}</p>
+      <p className="m-0 text-[12px] text-muted">{tr("governance.requirements.check_signed_with")}</p>
       <span className="flex gap-2">
         <button className="btn btn-primary" disabled={run.isPending}>
-          {tr("governance.requirements.firma_e_registra")}
+          {tr("governance.requirements.sign_and_record")}
         </button>
         <button type="button" className="btn" onClick={onDone}>
           {tr("governance.compliance.annulla")}
@@ -1238,7 +1238,7 @@ function ExceptionForm({ v, refKey, onDone }: { v: RequirementView; refKey: stri
         run.mutate();
       }}
     >
-      <p className="m-0 text-[12.5px] text-muted">{tr("governance.requirements.la_deroga_copre_le_applicazioni")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{tr("governance.requirements.waiver_covers_applications")}</p>
       {eligible.length > 1 && (
         <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
           <legend className="label mb-1">{tr("governance.compliance.applicazioni")}</legend>
@@ -1262,7 +1262,7 @@ function ExceptionForm({ v, refKey, onDone }: { v: RequirementView; refKey: stri
       </label>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("governance.requirements.rischio_residuo")}</span>
+          <span className="label">{tr("governance.requirements.residual_risk")}</span>
           <Select className="field" value={risk} onChange={(e) => setRisk(e.target.value)}>
             {v.settings.risk_levels.map((l) => (
               <option key={l.key} value={l.key}>
@@ -1285,12 +1285,12 @@ function ExceptionForm({ v, refKey, onDone }: { v: RequirementView; refKey: stri
         </label>
       </div>
       <label className="flex flex-col gap-1">
-        <span className="label">{tr("governance.requirements.misure_compensative")}</span>
+        <span className="label">{tr("governance.requirements.compensating_measures")}</span>
         <textarea className="field min-h-16" value={comp} onChange={(e) => setComp(e.target.value)} />
       </label>
       <span className="flex gap-2">
         <button className="btn btn-primary" disabled={run.isPending || impacts.length === 0}>
-          {tr("governance.requirements.chiedi_l_approvazione")}
+          {tr("governance.requirements.request_approval")}
         </button>
         <button type="button" className="btn" onClick={onDone}>
           {tr("governance.compliance.annulla")}
@@ -1304,11 +1304,11 @@ function ExceptionForm({ v, refKey, onDone }: { v: RequirementView; refKey: stri
 function Verifications({ v }: { v: RequirementView }) {
   if (v.verifications.length === 0) return null;
   return (
-    <section className="flex flex-col gap-2" aria-label={tr("governance.requirements.verifiche")}>
+    <section className="flex flex-col gap-2" aria-label={tr("governance.requirements.checks")}>
       <SectionTitle
         aside={<span className="font-mono text-[11.5px] text-muted tabular">{v.verifications.length}</span>}
       >
-        {tr("governance.requirements.verifiche_firmate")}
+        {tr("governance.requirements.signed_checks")}
       </SectionTitle>
       <ol className="m-0 flex list-none flex-col p-0">
         {v.verifications.map((x) => (
@@ -1320,13 +1320,13 @@ function Verifications({ v }: { v: RequirementView }) {
                   status={x.outcome === "verified" ? "verified" : "open"}
                   /* i18n-ok: stato, non un testo */ title={
                     x.outcome === "verified"
-                      ? tr("governance.requirements.verificato")
+                      ? tr("governance.requirements.checked")
                       : tr("governance.requirements.non_superato")
                   }
                 />{" "}
                 <span className="font-semibold">
                   {x.outcome === "verified"
-                    ? tr("governance.requirements.verificato")
+                    ? tr("governance.requirements.checked")
                     : tr("governance.requirements.non_superato")}
                 </span>
                 <span className="text-muted">
@@ -1392,10 +1392,10 @@ const EXCEPTION_STAGE: Record<string, string> = {
     return tr("governance.requirements.bozza");
   },
   get pending() {
-    return tr("governance.requirements.in_approvazione");
+    return tr("governance.requirements.in_approval");
   },
   get approved() {
-    return tr("governance.requirements.in_vigore");
+    return tr("governance.requirements.in_force");
   },
   get rejected() {
     return tr("governance.requirements.respinta");
@@ -1404,7 +1404,7 @@ const EXCEPTION_STAGE: Record<string, string> = {
     return tr("governance.requirements.scaduta");
   },
   get revoked() {
-    return tr("governance.requirements.revocata");
+    return tr("governance.requirements.revoked");
   },
 };
 
@@ -1432,7 +1432,7 @@ function Exceptions({ v }: { v: RequirementView }) {
               <span
                 className={`text-[12.5px] tabular ${e.stage === "expired" ? "font-semibold text-danger" : "text-muted"}`}
               >
-                {tr("governance.requirements.scade_il", { date: date(e.expires_on) })}
+                {tr("governance.requirements.expires_on", { date: date(e.expires_on) })}
               </span>
             </Link>
           </li>
@@ -1457,7 +1457,7 @@ export function ExceptionDetail({ refKey }: { refKey: string }) {
   if (!e) return <Loading className="m-0 text-muted" />;
   const soon = e.stage === "approved" && e.days_left <= e.settings.expiry_notice_days;
   return (
-    <section className="flex flex-col gap-2" aria-label={tr("governance.requirements.la_deroga")}>
+    <section className="flex flex-col gap-2" aria-label={tr("governance.requirements.the_waiver")}>
       <SectionTitle
         aside={
           e.can.edit && !editing ? (
@@ -1467,7 +1467,7 @@ export function ExceptionDetail({ refKey }: { refKey: string }) {
           ) : undefined
         }
       >
-        {tr("governance.requirements.la_deroga")}
+        {tr("governance.requirements.the_waiver")}
       </SectionTitle>
       {editing ? (
         <ExceptionEdit e={e} refKey={refKey} onDone={() => setEditing(false)} />
@@ -1494,7 +1494,7 @@ export function ExceptionDetail({ refKey }: { refKey: string }) {
             ))}
           </Fact>
           <Fact k={tr("governance.compliance.stato")}>{EXCEPTION_STAGE[e.stage]}</Fact>
-          <Fact k={tr("governance.requirements.rischio_residuo")}>
+          <Fact k={tr("governance.requirements.residual_risk")}>
             <span className={e.risk_score >= 3 ? "font-semibold" : ""}>{e.risk_name}</span>{" "}
             <span className="font-mono text-[12px] text-muted">({e.risk_score})</span>
           </Fact>
@@ -1506,24 +1506,24 @@ export function ExceptionDetail({ refKey }: { refKey: string }) {
             </span>
             {e.stage === "approved" && (
               <span className="text-[12.5px] text-muted tabular">
-                {tr("governance.requirements.tra_giorni", { count: e.days_left })}
+                {tr("governance.requirements.in_days", { count: e.days_left })}
               </span>
             )}
           </Fact>
           <Fact k={tr("governance.requirements.motivazione")}>
             <Markdown text={e.reason} />
           </Fact>
-          <Fact k={tr("governance.requirements.misure_compensative")}>
+          <Fact k={tr("governance.requirements.compensating_measures")}>
             {e.compensating ? <Markdown text={e.compensating} /> : "—"}
           </Fact>
-          <Fact k={tr("governance.requirements.chiesta_da")}>{e.requested_by ?? "—"}</Fact>
+          <Fact k={tr("governance.requirements.requested_by")}>{e.requested_by ?? "—"}</Fact>
         </dl>
       )}
       {e.stage === "pending" && (
-        <p className="m-0 text-[12.5px] text-muted">{tr("governance.requirements.le_decisioni_stanno_nella_scheda")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("governance.requirements.decisions_are_in_tab")}</p>
       )}
       {(e.stage === "expired" || e.stage === "rejected") && (
-        <p className="m-0 text-[12.5px] text-muted">{tr("governance.requirements.per_rinnovarla_riaprila_in_bozza")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("governance.requirements.to_renew_reopen_as_draft")}</p>
       )}
     </section>
   );
@@ -1559,7 +1559,7 @@ function ExceptionEdit({ e, refKey, onDone }: { e: ExceptionView; refKey: string
       </label>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("governance.requirements.rischio_residuo")}</span>
+          <span className="label">{tr("governance.requirements.residual_risk")}</span>
           <Select className="field" value={risk} onChange={(ev) => setRisk(ev.target.value)}>
             {e.settings.risk_levels.map((l) => (
               <option key={l.key} value={l.key}>
@@ -1582,7 +1582,7 @@ function ExceptionEdit({ e, refKey, onDone }: { e: ExceptionView; refKey: string
         </label>
       </div>
       <label className="flex flex-col gap-1">
-        <span className="label">{tr("governance.requirements.misure_compensative")}</span>
+        <span className="label">{tr("governance.requirements.compensating_measures")}</span>
         <textarea className="field min-h-16" value={comp} onChange={(ev) => setComp(ev.target.value)} />
       </label>
       <span className="flex gap-2">
@@ -1615,15 +1615,15 @@ export function VerifyInbox() {
   const items = useMemo(() => inbox.data?.items ?? [], [inbox.data]);
   return (
     <>
-      <PageHeader path={crumbs("demand", "requirements")} title={tr("governance.requirements.da_verificare_2")} />
+      <PageHeader path={crumbs("demand", "requirements")} title={tr("governance.requirements.to_verify_2")} />
       <div className="flex flex-col gap-3 px-4 pb-10 md:px-7">
         <p className="m-0 max-w-3xl text-[13px] text-muted">
-          {tr("governance.requirements.requisiti_pronti_per_la_verifica")}
+          {tr("governance.requirements.requirements_ready_for_verification")}
         </p>
         <ErrorNote error={inbox.error} />
         {inbox.isPending && <Loading className="text-muted" />}
         {inbox.data && items.length === 0 && (
-          <p className="m-0 py-2 text-muted">{tr("governance.requirements.niente_da_verificare")}</p>
+          <p className="m-0 py-2 text-muted">{tr("governance.requirements.nothing_to_verify")}</p>
         )}
         {items.length > 0 && (
           <ul className="m-0 list-none border-t-2 border-rule p-0">
@@ -1642,8 +1642,8 @@ export function VerifyInbox() {
                     <span className="text-[12.5px] text-muted">
                       {it.category || "—"} ·{" "}
                       {it.scope === "project"
-                        ? tr("governance.requirements.progetto_2")
-                        : tr("governance.requirements.applicazione_3")}
+                        ? tr("governance.requirements.project_2")
+                        : tr("governance.requirements.application_3")}
                     </span>
                   </span>
                   <span className="col-span-2 flex min-w-0 flex-col md:col-span-1">
@@ -1653,7 +1653,7 @@ export function VerifyInbox() {
                     <span className="break-words text-[12.5px] text-muted">
                       {it.request_key} {it.request_title}
                       {it.implemented_by
-                        ? tr("governance.requirements.realizzato_da_2", { implemented_by: it.implemented_by })
+                        ? tr("governance.requirements.built_by_2", { implemented_by: it.implemented_by })
                         : ""}
                     </span>
                   </span>
@@ -1665,7 +1665,7 @@ export function VerifyInbox() {
         {inbox.data?.more && (
           <span className="flex flex-wrap items-center gap-3 text-[12.5px] text-muted">
             <span className="tabular">
-              {tr("governance.requirements.le_prime_celle_dalla_piu", { length: items.length })}
+              {tr("governance.requirements.first_cells_from_the_most", { length: items.length })}
             </span>
             {items.length < INBOX_MAX && (
               <button

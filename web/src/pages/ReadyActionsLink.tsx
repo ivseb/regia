@@ -33,7 +33,7 @@ export function ObjectActions({ nomi, oggetto }: { nomi: ActionName[]; oggetto: 
   const t = useT();
   return (
     <p className="m-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[13px]" data-testid="azioni-oggetto">
-      <span className="text-muted">{t("settings.azioniPronte.pronte")}</span>
+      <span className="text-muted">{t("settings.azioniPronte.ready_plural")}</span>
       {nomi.map((n) => (
         <ActionLink key={n} nome={n} oggetto={oggetto} />
       ))}

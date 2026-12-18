@@ -3,12 +3,12 @@ import type { Source } from "../types";
 
 export default {
   "signature.chiesta": "Revisione chiesta da {name} {when}.",
-  "signature.chiestaSenzaNome": "Revisione chiesta {when}.",
+  "signature.requestedNoName": "Revisione chiesta {when}.",
   "signature.scala": "Scala a…",
-  "signature.escalaChi":
+  "signature.escalateWho":
     "Se non risponde, rivolgiti a chi amministra le approvazioni dei documenti: può riassegnare il passo a un'altra persona.",
-  "signature.senzaScadenza": "senza scadenza",
-  "signature.escalaChiNome":
+  "signature.noDeadline": "senza scadenza",
+  "signature.escalateWhoName":
     "Se non risponde, rivolgiti a {names}, che amministra le approvazioni dei documenti: può riassegnare il passo a un'altra persona.",
   "signature.scalaA": "«Scala a…» sposta il passo di {approver} su una persona che scegli tu.",
   // Da fare: «In attesa di altri».
@@ -18,5 +18,5 @@ export default {
   "signature.voce.fase": "fase {stage}",
   "signature.voce.chi": "da {who}",
   "signature.voce.nessuno": "nessuno può decidere adesso",
-  "signature.voce.apri": "Apri",
+  "signature.voce.open": "Apri",
 } satisfies Source;

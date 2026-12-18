@@ -14,7 +14,7 @@ export default {
   "path.fai.space_without_owner": "Dai un responsabile allo spazio",
   "path.fai.team_space_without_contact": "Scegli il referente del team",
   "path.fai.uncovered_roles": "Dai un ruolo a chi può farle",
-  "path.inizia": "Inizia da qui",
+  "path.start": "Inizia da qui",
   "path.issue.team_without_members": { one: "{count} team senza membri", other: "{count} team senza membri" },
   "path.issue.uncovered_roles": {
     one: "{count} azione che nessuno, a parte te, può fare",

@@ -68,7 +68,7 @@ function CopyButton({ text, testId }: { text: string; testId?: string }) {
         });
       }}
     >
-      {done ? t("releases.copiato") : t("releases.copia")}
+      {done ? t("releases.copiato") : t("releases.copy")}
     </button>
   );
 }
@@ -85,7 +85,7 @@ export function ReleasePage({ id }: { id: string }) {
     <>
       <PageHeader
         path={`${crumbs("delivery")} / ${t("releases.manage.titolo")}`}
-        title={planned ? t("releases.manage.titolo_pianificato", { nome: title }) : title}
+        title={planned ? t("releases.manage.planned_title", { nome: title }) : title}
       />
       <div className="flex max-w-4xl flex-col gap-8 px-4 pb-10 md:px-7">
         <Link to="/releases" className="self-start text-[12.5px]" data-testid="tutti-i-rilasci">
@@ -127,7 +127,7 @@ function ChangeLine({ d }: { d: ReleaseDetail }) {
           <>
             {(!d.can_link_request || r.change.request_key !== r.change.number) && " · "}
             <Link to="/e/$key" params={{ key: r.change.element_key }} data-testid="link-change-elemento">
-              {t("releases.pianificato.passo.apri_change", { numero: r.change.element_key })}
+              {t("releases.pianificato.passo.open_change", { numero: r.change.element_key })}
             </Link>
           </>
         )}
@@ -166,13 +166,13 @@ function Finestra({ d }: { d: ReleaseDetail }) {
         <span className="text-muted">
           {change?.element_key ? (
             <>
-              {t("releases.finestra.nessuna_change", { change: changeLabel(change) })}{" "}
+              {t("releases.finestra.no_change_request", { change: changeLabel(change) })}{" "}
               <Link to="/e/$key" params={{ key: change.element_key }} data-testid="compila-finestra-change">
-                {t("releases.finestra.compila_change")}
+                {t("releases.finestra.fill_in_change")}
               </Link>
             </>
           ) : d.can_manage ? (
-            t("releases.finestra.nessuna_modifica")
+            t("releases.finestra.no_change")
           ) : (
             t("releases.finestra.nessuna")
           )}
@@ -207,38 +207,36 @@ function PlanBody({ d, id }: { d: ReleaseDetail; id: string }) {
         </span>
         <span className={p.production ? "font-semibold" : "text-muted"}>{environmentName(p.environment)}</span>
         <span className="tabular">
-          {p.planned_for
-            ? t("releases.manage.previsto", { data: date(p.planned_for) })
-            : t("releases.manage.senza_data")}
+          {p.planned_for ? t("releases.manage.previsto", { data: date(p.planned_for) }) : t("releases.manage.no_date")}
         </span>
         {where && <span className="text-muted">{where}</span>}
       </p>
       <Finestra d={d} />
       <p className="m-0 text-[13px] text-muted">
         {p.created_by
-          ? t("releases.manage.pianificato_da", { nome: p.created_by, quando: fmtDateTime(p.created_at) })
-          : t("releases.manage.pianificato_il", { quando: fmtDateTime(p.created_at) })}
+          ? t("releases.manage.planned_by", { nome: p.created_by, quando: fmtDateTime(p.created_at) })
+          : t("releases.manage.planned_on", { quando: fmtDateTime(p.created_at) })}
       </p>
       {p.asset && (
         <p className="m-0 text-[13.5px]">
           <Link to="/releases" search={{ rilascio: p.change?.id }}>
-            {t("panels.ril.parte_di", { asset: p.asset.title })}
+            {t("panels.rel.part_of", { asset: p.asset.title })}
           </Link>
         </p>
       )}
       <ChangeLine d={d} />
       {/* Senza change lo dice già il «Prossimo passo»; qui solo se il riquadro non c'è. */}
       {!d.release.change && !d.next && (
-        <p className="m-0 text-[13px] text-flag">{t("releases.pianificato.senza_change")}</p>
+        <p className="m-0 text-[13px] text-flag">{t("releases.pianificato.no_change")}</p>
       )}
       {p.status === "planned" && (
         <p className="m-0 max-w-3xl text-[13px] text-muted">
-          {t("releases.manage.aggancio", { versione: p.version, ambiente: environmentName(p.environment) })}
+          {t("releases.manage.hook", { versione: p.version, ambiente: environmentName(p.environment) })}
         </p>
       )}
       {p.status === "cancelled" && (
         <p className="m-0 text-[13px]">
-          {t("releases.manage.annullato_da", {
+          {t("releases.manage.cancelled_by", {
             nome: p.cancelled_by ?? "—",
             quando: p.cancelled_at ? fmtDateTime(p.cancelled_at) : "",
             motivo: p.cancel_reason ?? "",
@@ -263,7 +261,7 @@ function PlanBody({ d, id }: { d: ReleaseDetail; id: string }) {
           }}
         >
           <label className="flex min-w-[260px] flex-1 flex-col gap-1">
-            <span className="label">{t("releases.manage.annulla_motivo")}</span>
+            <span className="label">{t("releases.manage.cancel_reason")}</span>
             <input
               className="field"
               required
@@ -273,7 +271,7 @@ function PlanBody({ d, id }: { d: ReleaseDetail; id: string }) {
             />
           </label>
           <button className="btn" disabled={!reason.trim() || cancel.isPending}>
-            {t("releases.manage.annulla_conferma")}
+            {t("releases.manage.cancel_confirm")}
           </button>
           <button type="button" className="btn" onClick={() => setCancelling(false)}>
             {t("selectors.annulla")}
@@ -298,14 +296,14 @@ function Provenance({ d }: { d: ReleaseDetail }) {
   return (
     <section
       className="flex max-w-3xl flex-col gap-1 border-l-2 border-rule pl-3 text-[13px]"
-      aria-label={t("releases.manage.provenienza.titolo")}
+      aria-label={t("releases.manage.source.titolo")}
       data-testid="provenienza-rilascio"
     >
-      <p className="m-0 font-semibold">{t("releases.manage.provenienza.titolo")}</p>
+      <p className="m-0 font-semibold">{t("releases.manage.source.titolo")}</p>
       {r.manual ? (
         <>
           <p className="m-0">
-            {t("releases.pianificato.provenienza_a_mano", {
+            {t("releases.pianificato.source_manual", {
               ambiente: environmentName(r.environment),
               data: fmtDateTime(r.at),
             })}
@@ -315,33 +313,33 @@ function Provenance({ d }: { d: ReleaseDetail }) {
       ) : (
         <p className="m-0">
           {r.environment
-            ? t("releases.manage.provenienza.pipeline", { ambiente: environmentName(r.environment), data: date(r.at) })
-            : t("environments.pubblicata.provenienza", { data: date(r.at) })}
-          {r.received_by ? ` ${t("releases.manage.provenienza.inviato_da", { nome: r.received_by })}` : ""}
+            ? t("releases.manage.source.pipeline", { ambiente: environmentName(r.environment), data: date(r.at) })
+            : t("environments.pubblicata.source", { data: date(r.at) })}
+          {r.received_by ? ` ${t("releases.manage.source.sent_by", { nome: r.received_by })}` : ""}
         </p>
       )}
       {(r.release_url || r.pull_request || d.change_url) && (
         <p className="m-0 flex flex-wrap gap-x-4 gap-y-1">
           {r.release_url && (
             <a href={r.release_url} target="_blank" rel="noopener noreferrer">
-              {t("releases.manage.provenienza.esecuzione")}
+              {t("releases.manage.source.esecuzione")}
             </a>
           )}
           {r.pull_request && (
             <a href={r.pull_request} target="_blank" rel="noopener noreferrer">
-              {t("releases.manage.provenienza.pull_request")}
+              {t("releases.manage.source.pull_request")}
             </a>
           )}
           {d.change_url && r.change && (
             <a href={d.change_url} target="_blank" rel="noopener noreferrer" data-testid="change-esterno">
-              {t("releases.manage.provenienza.change_esterno", { numero: r.change.number })}
+              {t("releases.manage.source.change_external", { numero: r.change.number })}
             </a>
           )}
         </p>
       )}
       {declared && (
         <p className="m-0 text-muted">
-          {t("releases.manage.provenienza.dichiarato", {
+          {t("releases.manage.source.stated", {
             richiesto: r.requested_by ?? "—",
             approvato: r.approved_by ?? "—",
             quando: r.approved_at ? date(r.approved_at) : "—",
@@ -350,13 +348,13 @@ function Provenance({ d }: { d: ReleaseDetail }) {
       )}
       {!r.change && (
         <p className="m-0 text-muted">
-          {t(r.manual ? "releases.pianificato.senza_change_a_mano" : "releases.manage.provenienza.senza_change")}
+          {t(r.manual ? "releases.pianificato.no_change_manually" : "releases.manage.source.no_change")}
         </p>
       )}
       {!r.change && d.can_set_change && <LinkChange releaseId={r.id} has={false} />}
       {d.plan && (
         <p className="m-0 text-muted">
-          {t("releases.manage.provenienza.da_piano", {
+          {t("releases.manage.source.da_piano", {
             nome: d.plan.created_by ?? "—",
             quando: d.plan.attached_at ? fmtDateTime(d.plan.attached_at) : "",
           })}
@@ -423,7 +421,7 @@ function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
               className="border border-flag px-1.5 text-[12px] font-semibold text-flag"
               data-testid="etichetta-a-mano"
             >
-              {t("releases.pianificato.etichetta_a_mano")}
+              {t("releases.pianificato.manual_label")}
             </span>
           )}
         </p>
@@ -432,7 +430,7 @@ function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
         <p className="m-0 text-[13px] text-muted" data-testid="finestra-rilascio">
           {w.from
             ? t("releases.finestra", { da: date(w.from), precedente: w.previous_version ?? "—", a: date(w.to) })
-            : t("releases.finestra_prima", { a: date(w.to) })}
+            : t("releases.window_before", { a: date(w.to) })}
         </p>
       </section>
       <Provenance d={d} />
@@ -470,16 +468,19 @@ function ScanColumn({
               {tr("release.sicurezza.critiche", { count: scan.critical })}
             </span>
             <span className={scan.high ? "font-semibold" : "text-muted"}>
-              {tr("release.sicurezza.alte", { count: scan.high })}
+              {tr("release.sicurezza.high_pl", { count: scan.high })}
             </span>
             <span className={scan.kev ? "font-semibold text-danger" : "text-muted"}>
               {tr("release.sicurezza.kev", { count: scan.kev })}
             </span>
-            <span className="text-muted">{tr("release.sicurezza.correggibili", { count: scan.fixable })}</span>
+            <span className="text-muted">{tr("release.sicurezza.fixable", { count: scan.fixable })}</span>
           </span>
           {scan.scanned_at && (
             <span className="text-[12px] text-muted">
-              {tr("release.sicurezza.analisi_del", { data: date(scan.scanned_at), scanner: scan.scanners.join(", ") })}
+              {tr("release.sicurezza.analysis_of_the", {
+                data: date(scan.scanned_at),
+                scanner: scan.scanners.join(", "),
+              })}
             </span>
           )}
         </>
@@ -520,7 +521,7 @@ function VersionSecurity({ d }: { d: ReleaseDetail }) {
             className="text-[12.5px]"
             data-testid="sicurezza-versione-link"
           >
-            {tr("release.sicurezza.vedi_vulnerabilita", { servizio: s.service })}
+            {tr("release.sicurezza.see_vulnerability", { servizio: s.service })}
           </Link>
         }
       >
@@ -528,23 +529,23 @@ function VersionSecurity({ d }: { d: ReleaseDetail }) {
       </SectionTitle>
       <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
         <ScanColumn
-          label={`${tr("release.sicurezza.al_rilascio")} · ${date(d.release.at)}`}
+          label={`${tr("release.sicurezza.at_release")} · ${date(d.release.at)}`}
           scan={s.at_release}
-          empty={s.today.analyzed ? tr("release.sicurezza.nessuna_prima") : tr("release.sicurezza.mai_analizzata")}
+          empty={s.today.analyzed ? tr("release.sicurezza.none_first") : tr("release.sicurezza.never_analyzed")}
           testId="sicurezza-al-rilascio"
         />
         <ScanColumn
           label={tr("release.sicurezza.oggi")}
           scan={s.today}
-          empty={tr("release.sicurezza.mai_analizzata")}
+          empty={tr("release.sicurezza.never_analyzed")}
           testId="sicurezza-oggi"
         />
       </div>
       {delta !== 0 && (
         <p className={`m-0 text-[13px] ${delta > 0 ? "font-semibold text-danger" : "text-ok"}`}>
           {delta > 0
-            ? tr("release.sicurezza.nuove_da_allora", { count: delta })
-            : tr("release.sicurezza.meno_da_allora", { count: -delta })}
+            ? tr("release.sicurezza.new_since_then", { count: delta })
+            : tr("release.sicurezza.less_since", { count: -delta })}
         </p>
       )}
       <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
@@ -555,7 +556,7 @@ function VersionSecurity({ d }: { d: ReleaseDetail }) {
                 count: s.sbom.components,
                 data: date(s.sbom.received_at),
               })
-            : tr("release.sicurezza.senza_sbom")}
+            : tr("release.sicurezza.no_sbom")}
         </li>
         <li
           className={
@@ -570,11 +571,11 @@ function VersionSecurity({ d }: { d: ReleaseDetail }) {
         </li>
         {s.declared && (
           <li className="text-muted">
-            {tr("release.sicurezza.dichiarate", { critiche: s.declared.critical, alte: s.declared.high })}
+            {tr("release.sicurezza.declaredItems", { critiche: s.declared.critical, alte: s.declared.high })}
           </li>
         )}
       </ul>
-      <p className="m-0 text-[12px] text-muted">{tr("release.sicurezza.solo_da_decidere")}</p>
+      <p className="m-0 text-[12px] text-muted">{tr("release.sicurezza.only_to_decide")}</p>
       {proofs}
     </section>
   );
@@ -587,14 +588,14 @@ function Arrived({ d }: { d: ReleaseDetail }) {
   return (
     <section
       className="flex min-w-0 flex-col gap-2"
-      aria-label={tr("release.sicurezza.arrivata.titolo")}
+      aria-label={tr("release.sicurezza.arrived.titolo")}
       data-testid="dove-arrivata"
     >
-      <SectionTitle>{tr("release.sicurezza.arrivata.titolo")}</SectionTitle>
+      <SectionTitle>{tr("release.sicurezza.arrived.titolo")}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">
-        {tr("release.sicurezza.arrivata.aiuto", { versione: d.release.version, servizio: d.release.service })}
+        {tr("release.sicurezza.arrived.aiuto", { versione: d.release.version, servizio: d.release.service })}
       </p>
-      {list.length === 0 && <p className="m-0 text-muted">{tr("release.sicurezza.arrivata.nessuna")}</p>}
+      {list.length === 0 && <p className="m-0 text-muted">{tr("release.sicurezza.arrived.nessuna")}</p>}
       <ol className="m-0 flex list-none flex-col p-0">
         {list.map((a) => (
           <li
@@ -606,23 +607,23 @@ function Arrived({ d }: { d: ReleaseDetail }) {
               {environmentName(a.environment)}
               {needsProductionLabel(a.environment, a.production) && (
                 <span className="ml-2 border border-fg px-1 text-[11px] font-semibold">
-                  {tr("release.sicurezza.arrivata.produzione")}
+                  {tr("release.sicurezza.arrived.produzione")}
                 </span>
               )}
             </span>
-            <span className="tabular">{tr("release.sicurezza.arrivata.dal", { data: date(a.at) })}</span>
+            <span className="tabular">{tr("release.sicurezza.arrived.dal", { data: date(a.at) })}</span>
             {a.current ? (
-              <span className="text-ok">{tr("release.sicurezza.arrivata.gira")}</span>
+              <span className="text-ok">{tr("release.sicurezza.arrived.gira")}</span>
             ) : a.replaced_by ? (
               <span className="text-muted">
-                {tr("release.sicurezza.arrivata.sostituita", {
+                {tr("release.sicurezza.arrived.replaced", {
                   versione: a.replaced_by,
                   data: a.replaced_at ? date(a.replaced_at) : "—",
                 })}
               </span>
             ) : a.retired_at ? (
               <span className="text-muted">
-                {tr("release.sicurezza.arrivata.dismessa", { data: date(a.retired_at) })}
+                {tr("release.sicurezza.arrived.decommissioned", { data: date(a.retired_at) })}
               </span>
             ) : null}
             {a.change && <span className="font-mono text-[12.5px]">{a.change}</span>}
@@ -633,7 +634,7 @@ function Arrived({ d }: { d: ReleaseDetail }) {
             )}
             {a.release_id && a.release_id !== d.release.id && (
               <Link to="/releases/$id" params={{ id: a.release_id }} className="text-[12.5px]">
-                {tr("release.sicurezza.arrivata.rilascio")}
+                {tr("release.sicurezza.arrived.rilascio")}
               </Link>
             )}
           </li>
@@ -657,7 +658,7 @@ function Items({ d, id }: { d: ReleaseDetail; id: string }) {
         aside={
           <span className="flex flex-wrap items-center gap-3">
             <span className="font-mono text-[12px] text-muted tabular">
-              {t("releases.conteggio", { count: d.items.length, commit: d.commits })}
+              {t("releases.count", { count: d.items.length, commit: d.commits })}
             </span>
             {d.can_manage && open && !adding && (
               <button
@@ -666,7 +667,7 @@ function Items({ d, id }: { d: ReleaseDetail; id: string }) {
                 onClick={() => setAdding(true)}
                 data-testid="aggiungi-elementi"
               >
-                {t("releases.manage.elementi.aggiungi")}
+                {t("releases.manage.elementi.add")}
               </button>
             )}
           </span>
@@ -677,14 +678,14 @@ function Items({ d, id }: { d: ReleaseDetail; id: string }) {
       {adding && <AddItem d={d} id={id} onClose={() => setAdding(false)} />}
       {!d.can_manage && open && (
         <p className="m-0 max-w-2xl text-[12.5px] text-muted">
-          {t("releases.manage.elementi.senza_ruolo", {
+          {t("releases.manage.elementi.no_role", {
             nomi: grantorNames(d.grantors, t("releases.manage.ruolo.amministratore")),
           })}
         </p>
       )}
       {d.items.length === 0 && (
         <p className="m-0 max-w-2xl text-muted">
-          {t(d.plan?.status === "planned" ? "releases.scope.empty" : "releases.nessun_elemento")}
+          {t(d.plan?.status === "planned" ? "releases.scope.empty" : "releases.no_element")}
         </p>
       )}
       {GROUPS.map((g) => {
@@ -701,7 +702,7 @@ function Items({ d, id }: { d: ReleaseDetail; id: string }) {
           </div>
         );
       })}
-      {d.hidden > 0 && <p className="m-0 text-[12.5px] text-muted">{t("releases.nascosti", { n: d.hidden })}</p>}
+      {d.hidden > 0 && <p className="m-0 text-[12.5px] text-muted">{t("releases.hidden", { n: d.hidden })}</p>}
     </section>
   );
 }
@@ -761,7 +762,7 @@ function AddItem({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose: ()
             maxLength={1000}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder={t(optional ? "releases.scope.optional" : "releases.manage.elementi.motivo_esempio")}
+            placeholder={t(optional ? "releases.scope.optional" : "releases.manage.elementi.reason_example")}
           />
         </label>
         <button
@@ -772,12 +773,12 @@ function AddItem({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose: ()
           {t("releases.manage.elementi.conferma")}
         </button>
         <button type="button" className="btn" onClick={onClose}>
-          {t("releases.manage.elementi.chiudi")}
+          {t("releases.manage.elementi.close")}
         </button>
       </div>
       {done && !add.isPending && (
         <p role="status" className="m-0 text-[12.5px] text-ok">
-          {t("releases.manage.elementi.aggiunto", { elemento: done })}
+          {t("releases.manage.elementi.added_m", { elemento: done })}
         </p>
       )}
       <ErrorNote error={add.error} />
@@ -826,7 +827,7 @@ function ItemRow({ i, id, canManage, d }: { d: ReleaseDetail; i: ReleaseItem; id
                   onClick={() => setRemoving(true)}
                   data-testid="togli-elemento"
                 >
-                  {t("releases.manage.elementi.togli")}
+                  {t("releases.manage.elementi.drop")}
                 </button>
               </>
             )}
@@ -841,7 +842,7 @@ function ItemRow({ i, id, canManage, d }: { d: ReleaseDetail; i: ReleaseItem; id
             }}
           >
             <label className="flex min-w-[220px] flex-1 flex-col gap-1">
-              <span className="label">{t("releases.manage.elementi.togli_motivo")}</span>
+              <span className="label">{t("releases.manage.elementi.drop_reason")}</span>
               <input
                 className="field"
                 required
@@ -851,7 +852,7 @@ function ItemRow({ i, id, canManage, d }: { d: ReleaseDetail; i: ReleaseItem; id
               />
             </label>
             <button className="btn" disabled={!reason.trim() || remove.isPending}>
-              {t("releases.manage.elementi.togli_conferma")}
+              {t("releases.manage.elementi.drop_confirm")}
             </button>
             <button type="button" className="btn" onClick={() => setRemoving(false)}>
               {t("selectors.annulla")}
@@ -898,11 +899,11 @@ function Notes({ d }: { d: ReleaseDetail }) {
               onClick={() => setSource((v) => !v)}
               data-testid="note-sorgente"
             >
-              {t(source ? "releases.note.formattate" : "releases.note.sorgente")}
+              {t(source ? "releases.note.formatted" : "releases.note.source")}
             </button>
             <CopyButton text={md} testId="copia-note" />
             <button type="button" className="btn" onClick={() => download(fileName(d), md)}>
-              {t("releases.scarica")}
+              {t("releases.download")}
             </button>
           </span>
         }
@@ -925,7 +926,7 @@ function Notes({ d }: { d: ReleaseDetail }) {
         <div className="flex flex-col gap-2" data-testid="note-business">
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-[12.5px]">
-              <span className="text-muted">{t("releases.business.indicazioni")}</span>
+              <span className="text-muted">{t("releases.business.directions")}</span>
               <input
                 className="field min-w-0"
                 value={hint}
@@ -935,7 +936,7 @@ function Notes({ d }: { d: ReleaseDetail }) {
               />
             </label>
             <button type="button" className="btn" disabled={rewrite.isPending} onClick={() => rewrite.mutate()}>
-              {rewrite.isPending ? t("releases.business.in_corso") : t("releases.business.riscrivi")}
+              {rewrite.isPending ? t("releases.business.in_progress") : t("releases.business.rewrite")}
             </button>
           </div>
           <ErrorNote error={rewrite.error} />
@@ -952,10 +953,10 @@ function Notes({ d }: { d: ReleaseDetail }) {
                   className="btn"
                   onClick={() => download(fileName(d, "-business"), rewrite.data.text + "\n")}
                 >
-                  {t("releases.scarica")}
+                  {t("releases.download")}
                 </button>
                 <button type="button" className="btn" onClick={() => rewrite.reset()}>
-                  {t("releases.business.scarta")}
+                  {t("releases.business.discard")}
                 </button>
               </div>
             </div>

@@ -79,7 +79,7 @@ export function DaFare() {
             {!!data?.counts.waiting && (
               <span className="ml-2 inline-block">{t("todo.waitCount", { n: data.counts.waiting })}</span>
             )}
-            {data && todayItems.length > 0 && <> {t("todo.fermi.summaryWork", { count: todayItems.length })}</>}
+            {data && todayItems.length > 0 && <> {t("todo.stuckOnes.summaryWork", { count: todayItems.length })}</>}
             <DoneNote msg={msg} />
           </p>
         }
@@ -172,10 +172,10 @@ function DaSapere({ data }: { data: Todo }) {
         <p className="m-0 flex flex-wrap items-baseline gap-x-3" data-testid="avvio-striscia">
           <span>{t("settings.avvio.striscia.testo", { done: avvio.done, total: avvio.total })}</span>
           <Link to="/settings/setup" className="text-accent underline max-md:py-2">
-            {t("settings.avvio.striscia.apri")}
+            {t("settings.avvio.striscia.open")}
           </Link>
           <button type="button" className="touch-44 text-muted underline" onClick={avvio.hide}>
-            {t("setupGuide.homeStart.nonMostrare")}
+            {t("setupGuide.homeStart.doNotShow")}
           </button>
         </p>
       )}
@@ -640,7 +640,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
               d.approval_subject === "budget"
                 ? "todo.decision.amountBudget"
                 : d.approval_subject === "budget_transfer"
-                  ? "separation.trasferimento.importo"
+                  ? "separation.transfer.importo"
                   : "todo.decision.amountEstimate",
               { amount: euro(d.amount_cents) },
             )}
@@ -1617,7 +1617,7 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
       className="flex scroll-mt-16 flex-col gap-3"
     >
       <h2 id={`${SECTION_ID.today}-t`} className="label m-0 border-b border-hair py-1">
-        {t("todo.fermi.workTitle")}
+        {t("todo.stuckOnes.workTitle")}
       </h2>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-live="polite">
         {day && (day.capacity > 0 || day.total > 0) && (
@@ -1679,7 +1679,7 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
                 {/* un documento in bozza è da scrivere e mandare in revisione: lo stato nudo non dice che cosa fare. */}
                 {it.type === "page" && it.category === "todo" && (
                   <span className="font-medium text-fg" data-testid="today-doc-bozza">
-                    {t("todo.today.docBozza")}
+                    {t("todo.today.docDraft")}
                   </span>
                 )}
                 {it.due && (

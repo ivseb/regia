@@ -331,7 +331,7 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
                 }}
                 data-testid="collega-incidente"
               >
-                <p className="m-0 text-[12.5px] text-muted">{t("manageable.sn.collega_testo")}</p>
+                <p className="m-0 text-[12.5px] text-muted">{t("manageable.sn.link_text")}</p>
                 <EntitySelect
                   kind="element"
                   types={["incident"]}
@@ -343,7 +343,7 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
                 />
                 <div className="flex flex-wrap gap-2">
                   <button className="btn btn-primary touch-44" disabled={!target || busy === x.id}>
-                    {t("manageable.sn.collega_si")}
+                    {t("manageable.sn.link_yes")}
                   </button>
                   <button type="button" className="btn touch-44" onClick={() => setLinking(null)}>
                     {t("manageable.annulla")}
@@ -362,7 +362,7 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
             className="touch-44 cursor-pointer self-start border-0 bg-transparent p-0 text-[12.5px] font-semibold text-accent underline"
             onClick={() => setShowExcluded(!showExcluded)}
           >
-            {t("manageable.sn.non_rilevanti", { count: excluded.length })}
+            {t("manageable.sn.not_relevant", { count: excluded.length })}
           </button>
           {showExcluded && (
             <ul className="m-0 flex list-none flex-col p-0">
@@ -378,7 +378,7 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
                       disabled={busy === x.id}
                       onClick={() => decide.mutate({ id: x.id, status: "pending" })}
                     >
-                      {t("manageable.sn.rimetti")}
+                      {t("manageable.sn.putBack")}
                     </button>
                   </div>
                 </li>

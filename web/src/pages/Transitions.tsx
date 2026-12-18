@@ -135,7 +135,7 @@ export function Transitions({
     onSuccess: (_r, t) => {
       setDone(
         rev && t.to === rev.review.to
-          ? tr(reviewer ? "work.vista.inviata" : "work.vista.inviataNessuno", {
+          ? tr(reviewer ? "work.vista.inviata" : "work.vista.sentNone", {
               phase: nm(t.to),
               who: reviewer ?? "",
             })
@@ -182,8 +182,8 @@ export function Transitions({
     const isReview = !!rev && t === rev.review && !blocked && !forced;
     const text = isReview
       ? reviewer
-        ? tr("work.vista.chiRivede", { who: reviewer })
-        : tr("work.vista.chiRivedeChiPuo")
+        ? tr("work.vista.whoReviews", { who: reviewer })
+        : tr("work.vista.whoReviewsWhoCan")
       : forced
         ? tr("byAdmin.passaggio.line")
         : t.override
@@ -239,7 +239,7 @@ export function Transitions({
                 onClick={() => start(t)}
               >
                 {isReview
-                  ? tr("work.vista.finito", { label: t.label.charAt(0).toLowerCase() + t.label.slice(1) })
+                  ? tr("work.vista.finished", { label: t.label.charAt(0).toLowerCase() + t.label.slice(1) })
                   : t.label}
                 {t.back && <span className="font-normal text-muted"> · {nm(t.to)}</span>}
               </button>
@@ -270,7 +270,7 @@ export function Transitions({
         <details className="relative">
           <summary
             className="btn btn-quiet touch-44 cursor-pointer list-none [&::-webkit-details-marker]:hidden"
-            aria-label={tr("work.vista.altroLabel")}
+            aria-label={tr("work.vista.otherLabel")}
           >
             {tr("work.vista.altro")}
           </summary>

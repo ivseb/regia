@@ -57,10 +57,10 @@ const MOTORE: Record<string, string> = { renovate: "Renovate", dependabot: "Depe
 export function interventionTitle(i: Intervento): string {
   switch (i.kind) {
     case "image":
-      return tr(i.state === "nofix" ? "panels.vul.immagine_senza" : "panels.vul.ricostruire");
+      return tr(i.state === "nofix" ? "panels.vul.image_without" : "panels.vul.rebuild");
     case "vendor":
       return i.target
-        ? tr("panels.vul.installare", { version: i.target })
+        ? tr("panels.vul.install", { version: i.target })
         : tr("panels.vul.prodotto", { version: i.current });
     case "version":
       return tr("panels.vul.versione", { version: i.target });
@@ -79,9 +79,9 @@ export function interventionTitle(i: Intervento): string {
 export function interventionDetail(i: Intervento): string {
   if (i.state === "ready") {
     return [
-      i.where.length > 0 ? tr("panels.vul.gira_in", { envs: i.where.join(", ") }) : "",
+      i.where.length > 0 ? tr("panels.vul.runs_in", { envs: i.where.join(", ") }) : "",
       i.release_title && i.release_title !== `${i.service} ${i.target}`
-        ? tr("panels.vul.con_rilascio", { title: i.release_title })
+        ? tr("panels.vul.with_release", { title: i.release_title })
         : "",
       i.planned_for ? tr("panels.previsto", { day: giorno(i.planned_for) }) : "",
     ]
@@ -89,34 +89,36 @@ export function interventionDetail(i: Intervento): string {
       .join(". ");
   }
   if (i.state === "decided")
-    return [i.decision, i.until ? tr("panels.vul.fino_al", { day: giorno(i.until) }) : ""].filter(Boolean).join(". ");
+    return [i.decision, i.until ? tr("panels.vul.until_date", { day: giorno(i.until) }) : ""]
+      .filter(Boolean)
+      .join(". ");
   if (i.file) return tr("panels.vul.file", { file: i.line > 0 ? `${i.file}:${i.line}` : i.file });
   const out: string[] = [];
   const u = i.update;
   if (u) {
-    const chi = MOTORE[u.engine] ?? tr("panels.svi.altro_strumento");
+    const chi = MOTORE[u.engine] ?? tr("panels.dev.other_tool");
     if (u.state === "open")
       out.push(
         u.failed
-          ? tr("panels.vul.proposta_ferma", { chi, ref: u.ref, count: u.days })
-          : tr("panels.vul.proposta_aperta", { chi, ref: u.ref }),
+          ? tr("panels.vul.proposal_stalled", { chi, ref: u.ref, count: u.days })
+          : tr("panels.vul.proposal_open", { chi, ref: u.ref }),
       );
     else
       out.push(
         u.packages > 1
-          ? tr("panels.vul.in_coda_gruppo", { chi, count: u.packages })
+          ? tr("panels.vul.in_group_queue", { chi, count: u.packages })
           : tr("panels.vul.in_coda", { chi }),
       );
   } else if (i.kind === "library" && i.target) {
     out.push(
       i.path?.kind === "transitive" && i.path.via?.length
-        ? tr("panels.vul.portata_da", { via: i.path.via[0] })
-        : tr("panels.vul.nessuno_propone"),
+        ? tr("panels.vul.carried_by", { via: i.path.via[0] })
+        : tr("panels.vul.none_proposes"),
     );
   } else if (i.kind === "image")
-    out.push(tr(i.state === "nofix" ? "panels.vul.immagine_senza.p" : "panels.dec.rebuild.p"));
-  else if (i.kind === "vendor") out.push(i.target ? tr("panels.dec.terze") : tr("panels.vul.nessuna_versione"));
-  if (i.in_progress) out.push(tr("panels.vul.in_lavorazione"));
+    out.push(tr(i.state === "nofix" ? "panels.vul.image_without.p" : "panels.dec.rebuild.p"));
+  else if (i.kind === "vendor") out.push(i.target ? tr("panels.dec.third") : tr("panels.vul.no_version"));
+  if (i.in_progress) out.push(tr("panels.vul.in_work"));
   return out.join(". ");
 }
 
@@ -144,7 +146,7 @@ export function DoIntervention({ i }: { i: Intervento }): ReactNode {
         label={tr("panels.vul.chiedi")}
       />
     );
-  if (i.update?.url) return <Apri url={i.update.url} label={tr("panels.vul.apri_proposta")} />;
+  if (i.update?.url) return <Apri url={i.update.url} label={tr("panels.vul.open_proposal")} />;
   if (i.kind === "image") return <Azione r={{ kind: "rebuild_image", service: i.service_id }} otherwise={assegna} />;
   if (i.kind === "library" && i.target && i.finding_ids[0])
     return <Azione r={{ kind: "prepare_fix", service: i.service_id, finding: i.finding_ids[0] }} otherwise={assegna} />;
@@ -153,7 +155,7 @@ export function DoIntervention({ i }: { i: Intervento }): ReactNode {
 
 function Rows({ stato, items }: { stato: InterventionStatus; items: Intervento[] }) {
   const only = !featureOn(useMe().data, "releases");
-  const howMany = stato === "nofix" || stato === "decided" ? tr("panels.vul.col.quante") : tr("panels.vul.col.chiude");
+  const howMany = stato === "nofix" || stato === "decided" ? tr("panels.vul.col.howMany") : tr("panels.vul.col.chiude");
   return (
     <table className="tab-schede" data-testid={`interventi-${stato}`}>
       <thead>
@@ -208,7 +210,7 @@ function Rows({ stato, items }: { stato: InterventionStatus; items: Intervento[]
                 )}
                 {i.state === "todo" && i.kind === "library" && (i.jump === "major" || i.notes) && (
                   <span className="block text-[13.5px]">
-                    {i.jump === "major" && <span className="text-flag">{tr("panels.vul.importante")} </span>}
+                    {i.jump === "major" && <span className="text-flag">{tr("panels.vul.important")} </span>}
                     {i.notes && (
                       <a href={i.notes.url} target="_blank" rel="noreferrer">
                         {tr("panels.vul.note_rilascio")}
@@ -229,7 +231,7 @@ function Rows({ stato, items }: { stato: InterventionStatus; items: Intervento[]
                       ))}
                       {i.cve_count > cve.length && (
                         <span className="font-sans text-muted">
-                          {tr("panels.e_altri", { count: i.cve_count - cve.length })}
+                          {tr("panels.and_others", { count: i.cve_count - cve.length })}
                         </span>
                       )}
                     </span>
@@ -344,24 +346,24 @@ export function InterventiPage({
           <p className="m-0 max-w-[72ch] text-[16px] text-muted" data-testid="interventi-riepilogo">
             {items.length === 0 ? (
               <>
-                {minori > 0 ? tr("panels.vul.nessuna_grave") : tr("panels.vul.vuoto")}
+                {minori > 0 ? tr("panels.vul.none_severe") : tr("panels.vul.vuoto")}
                 {ofApps.length === 0 && !d.operations?.installs.length && !search.app && (
                   <>
                     {" "}
-                    <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
+                    <Link to="/settings/links">{tr("panels.how_to_connect")}</Link>
                   </>
                 )}
               </>
             ) : (
               <>
                 <b className="text-fg">
-                  {tr("panels.vul.segnalazioni", { count: totale })}, {tr("panels.vul.da_fare", { count: daFare })}.
+                  {tr("panels.vul.reports", { count: totale })}, {tr("panels.vul.da_fare", { count: daFare })}.
                 </b>
                 {n("ready") > 0 && <> {tr("cveOps.waiting", { n: n("ready") })}</>}
                 {!search.all && !search.app && (d.unowned?.open ?? 0) > 0 && (
-                  <> {tr("panels.vul.senza_responsabile", { count: d.unowned!.open })}</>
+                  <> {tr("panels.vul.no_owner", { count: d.unowned!.open })}</>
                 )}
-                {minori > 0 && !search.all && <> {tr("panels.vul.nascoste", { count: minori })}</>}
+                {minori > 0 && !search.all && <> {tr("panels.vul.hidden", { count: minori })}</>}
               </>
             )}
           </p>
@@ -375,7 +377,7 @@ export function InterventiPage({
                 value={search.app ?? ""}
                 onChange={(e) => onSearch({ ...search, app: e.target.value || undefined })}
               >
-                <option value="">{tr("governance.vulnerabilities.tutte_le_applicazioni")}</option>
+                <option value="">{tr("governance.vulnerabilities.all_applications")}</option>
                 {search.app && !apps.some(([k]) => k === search.app) && (
                   <option value={search.app}>{search.app}</option>
                 )}
@@ -394,7 +396,7 @@ export function InterventiPage({
               checked={!!search.all}
               onChange={(e) => onSearch({ ...search, all: e.target.checked || undefined })}
             />
-            {tr("panels.vul.anche_minori")}
+            {tr("panels.vul.also_minor")}
           </label>
         </div>
         {!!items.length && (
@@ -403,7 +405,7 @@ export function InterventiPage({
           </span>
         )}
       </div>
-      {d?.truncated && <p className="m-0 text-[13.5px] text-flag">{tr("panels.troncato")}</p>}
+      {d?.truncated && <p className="m-0 text-[13.5px] text-flag">{tr("panels.truncated")}</p>}
       {d && <ExposureBlock key={JSON.stringify([search.app, origine])} application={search.app} origin={origine} />}
       {d?.operations && (
         <OperationalCycle key={JSON.stringify([search.app, origine])} data={d.operations} app={search.app} />
@@ -423,10 +425,10 @@ export function InterventiPage({
             {tr("panels.vul.vai.cve")}
           </Link>
           <Link to="/devsecops/vulnerabilities" search={{ view: "fixes" }}>
-            {tr("panels.vul.vai.correzioni")}
+            {tr("panels.vul.vai.fixes")}
           </Link>
           <Link to="/devsecops/vulnerabilities" search={{ view: "exceptions" }}>
-            {tr("panels.vul.vai.eccezioni")}
+            {tr("panels.vul.vai.exceptions")}
           </Link>
           <Link to="/devsecops/vulnerabilities" search={{ view: "campaigns" }}>
             {tr("panels.vul.vai.campagne")}
@@ -522,7 +524,7 @@ export function InterventiPage({
                   className="btn mt-3 self-start py-1.5"
                   onClick={() => setIntere((l) => [...l, s])}
                 >
-                  {tr("panels.vul.mostra_altri", { count: tutti.length - vista.length })}
+                  {tr("panels.vul.show_more", { count: tutti.length - vista.length })}
                 </button>
               )}
             </Sezione>

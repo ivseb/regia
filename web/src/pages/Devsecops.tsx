@@ -70,8 +70,8 @@ function KpiNumber({ label, t, note, i }: { label: string; t: Trend; note?: Reac
   const tone = diff > 0 ? "text-danger" : diff < 0 ? "text-ok" : "text-muted";
   const delta =
     diff === 0
-      ? tr("governance.devsecops.uguale_a_7_giorni_fa")
-      : tr("governance.devsecops.rispetto_a_7_giorni_fa", { p: diff > 0 ? "+" : "−", p2: Math.abs(diff) });
+      ? tr("governance.devsecops.same_as_7_days_ago")
+      : tr("governance.devsecops.compared_to_7_days_ago", { p: diff > 0 ? "+" : "−", p2: Math.abs(diff) });
   return (
     <div className="flex min-w-0 flex-col gap-1.5 border-l border-hair pl-3" data-i={i}>
       <span className="text-[12.5px] text-muted">{label}</span>
@@ -90,27 +90,27 @@ function KpiNumber({ label, t, note, i }: { label: string; t: Trend; note?: Reac
 
 function Kpis({ k }: { k: KPIs }) {
   return (
-    <section aria-label={tr("governance.compliance.in_sintesi")} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <section aria-label={tr("governance.compliance.in_summary")} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       <KpiNumber
         i={0}
-        label={tr("governance.devsecops.cve_critiche_in_produzione")}
+        label={tr("governance.devsecops.critical_cves_in_production")}
         t={k.critical_cves}
         note={
           <>
-            {tr("governance.devsecops.ancora_da_correggere_non_in")}
+            {tr("governance.devsecops.still_to_fix_not_in")}
             {!!k.unscanned && (
               <>
                 {" "}
                 · {k.unscanned}{" "}
                 {k.unscanned === 1
-                  ? tr("governance.devsecops.servizio_senza_scansione")
-                  : tr("governance.devsecops.servizi_senza_scansione")}{" "}
-                {tr("governance.devsecops.di_quella_versione")}
+                  ? tr("governance.devsecops.service_without_scan")
+                  : tr("governance.devsecops.services_without_scan")}{" "}
+                {tr("governance.devsecops.of_that_version")}
               </>
             )}
             {!!k.third_party_critical && (
               <span className="block" data-testid="cve-terze-parti">
-                {tr("governance.devsecops.cve_terze_parti", { count: k.third_party_critical })}
+                {tr("governance.devsecops.cve_third_parties", { count: k.third_party_critical })}
               </span>
             )}
           </>
@@ -118,16 +118,16 @@ function Kpis({ k }: { k: KPIs }) {
       />
       <KpiNumber
         i={1}
-        label={tr("governance.devsecops.controlli_bloccanti_falliti_o_in")}
+        label={tr("governance.devsecops.blocking_controls_failed_or_in")}
         t={k.blocking_checks}
         note={
           <>
-            {tr("governance.devsecops.servizi_sul_rilascio_in_produzione")}
+            {tr("governance.devsecops.services_on_production_release")}
             {!!k.no_checks && (
               <>
                 {" "}
                 ·{" "}
-                <span data-testid="senza-esiti">{tr("governance.devsecops.senza_esiti", { count: k.no_checks })}</span>
+                <span data-testid="senza-esiti">{tr("governance.devsecops.no_outcomes", { count: k.no_checks })}</span>
               </>
             )}
           </>
@@ -135,12 +135,12 @@ function Kpis({ k }: { k: KPIs }) {
       />
       <KpiNumber
         i={2}
-        label={tr("governance.devsecops.non_rilasciati_da_piu_di", { stale_days: k.stale_days })}
+        label={tr("governance.devsecops.not_released_for_more_than", { stale_days: k.stale_days })}
         t={k.stale}
         note={
           <>
             <Trans
-              k="governance.devsecops.di_servizi_sulla_pipeline"
+              k="governance.devsecops.of_services_on_pipeline"
               slots={{
                 on: <span className="font-mono tabular text-fg">{k.on_pipeline}</span>,
                 total: <span className="font-mono tabular">{k.services}</span>,
@@ -163,13 +163,13 @@ function Cves({ c, layers }: { c: CVECounts | null; layers?: boolean }) {
           {c.critical} C
         </span>
         <span className="text-muted"> · </span>
-        <span className={c.high > 0 ? "font-semibold" : ""} title={tr("governance.devsecops.alte_2")}>
+        <span className={c.high > 0 ? "font-semibold" : ""} title={tr("governance.devsecops.high_pl_2")}>
           {c.high} H
         </span>
       </span>
       {layers && !c.declared && c.critical + c.high > 0 && (
         <span className="text-[11.5px] whitespace-nowrap text-muted">
-          {tr("governance.devsecops.immagine_app", {
+          {tr("governance.devsecops.app_image", {
             critical: c.image.critical,
             high: c.image.high,
             critical2: c.app.critical,
@@ -177,9 +177,7 @@ function Cves({ c, layers }: { c: CVECounts | null; layers?: boolean }) {
           })}
         </span>
       )}
-      {c.declared && (
-        <span className="text-[11.5px] text-muted">{tr("governance.devsecops.dichiarate_dal_rilascio")}</span>
-      )}
+      {c.declared && <span className="text-[11.5px] text-muted">{tr("governance.devsecops.declared_by_release")}</span>}
       {!c.declared && c.scanned_at && (
         <span className="text-[11.5px] whitespace-nowrap text-muted">
           {(c.scanners ?? []).join(", ")} · {ago(c.scanned_at)}
@@ -191,19 +189,19 @@ function Cves({ c, layers }: { c: CVECounts | null; layers?: boolean }) {
 
 const STATUS_TEXT: Record<ChecksStatus, string> = {
   get ok() {
-    return tr("governance.devsecops.superati");
+    return tr("governance.devsecops.exceeded");
   },
   get warn() {
     return tr("governance.devsecops.avvisi");
   },
   get exception() {
-    return tr("governance.devsecops.in_eccezione");
+    return tr("governance.devsecops.under_exception");
   },
   get failed() {
-    return tr("governance.devsecops.bloccante_fallito");
+    return tr("governance.devsecops.blocking_failed");
   },
   get none() {
-    return tr("governance.devsecops.nessun_dato");
+    return tr("governance.devsecops.no_data");
   },
 };
 
@@ -219,7 +217,7 @@ function ChecksBadge({ status, checks }: { status: ChecksStatus; checks: CheckRe
   const detail = checks
     .map(
       (c) =>
-        `${c.name} (${c.mode}): ${c.outcome}${c.skip ? `${tr("governance.devsecops.eccezione_di", { by: c.skip.by })}${c.skip.reason ? ": " + c.skip.reason : ""}` : ""}`,
+        `${c.name} (${c.mode}): ${c.outcome}${c.skip ? `${tr("governance.devsecops.exception_of", { by: c.skip.by })}${c.skip.reason ? ": " + c.skip.reason : ""}` : ""}`,
     )
     .join("\n");
   const exc = checks.filter((c) => c.skip);
@@ -245,13 +243,13 @@ function Runtimes({ list }: { list: ServiceRow["runtimes"] }) {
           className={`whitespace-nowrap ${r.unsupported ? "font-semibold text-danger" : ""}`}
           title={
             r.end_of_support
-              ? tr("governance.devsecops.fine_supporto", { when: when(r.end_of_support) })
-              : tr("governance.devsecops.fine_supporto_non_configurata")
+              ? tr("governance.devsecops.end_of_support", { when: when(r.end_of_support) })
+              : tr("governance.devsecops.end_of_support_not_configured")
           }
         >
           {r.name} <span className="font-mono tabular">{r.version}</span>
           {r.unsupported && (
-            <span className="text-[11.5px] font-normal">{tr("governance.devsecops.fuori_supporto")}</span>
+            <span className="text-[11.5px] font-normal">{tr("governance.devsecops.out_of_support")}</span>
           )}
         </span>
       ))}
@@ -295,11 +293,11 @@ function Released({ r }: { r: Release }) {
       <span className="tabular whitespace-nowrap">{when(r.at)}</span>
       {r.requested_by && (
         <span className="text-[12px] text-muted">
-          {tr("governance.devsecops.chiesto_da", { requested_by: r.requested_by })}
+          {tr("governance.devsecops.asked_by", { requested_by: r.requested_by })}
         </span>
       )}
       {r.approved_by && (
-        <span className="text-[12px]">{tr("governance.devsecops.approvato_da", { approved_by: r.approved_by })}</span>
+        <span className="text-[12px]">{tr("governance.devsecops.approved_by", { approved_by: r.approved_by })}</span>
       )}
     </span>
   );
@@ -322,9 +320,9 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
       <div className="flex flex-col gap-3">
         <p className="m-0 max-w-2xl text-muted">
           {isAsset
-            ? tr("governance.devsecops.nessun_servizio_per_le_applicazioni")
-            : tr("governance.devsecops.nessun_servizio_per_questa_applicazione")}{" "}
-          {tr("governance.devsecops.i_servizi_arrivano_dalle_pipeline")}
+            ? tr("governance.devsecops.no_service_for_the_applications")
+            : tr("governance.devsecops.no_service_for_this_application")}{" "}
+          {tr("governance.devsecops.services_come_from_pipelines")}
         </p>
         {p.can_configure && <PlannedService panel={p} />}
         <Suspense fallback={null}>
@@ -344,7 +342,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
             className="btn no-underline"
             data-testid="vai-cruscotto"
           >
-            {tr("panels.cru.vai_cruscotto")}
+            {tr("panels.cru.go_to_dashboard")}
           </Link>
           {canPlan && (
             <Link
@@ -353,7 +351,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
               className="btn no-underline"
               data-testid="vai-pianifica"
             >
-              {tr("releases.manage.pianifica")}
+              {tr("releases.manage.plan")}
             </Link>
           )}
         </div>
@@ -364,7 +362,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
           className="btn self-start no-underline"
           data-testid="vai-stato"
         >
-          {tr("panels.cru.vai_stato")}
+          {tr("panels.cru.go_to_status")}
         </Link>
       )}
       {/* Dove gira: per l'applicazione la matrice per ambiente (con le CVE di ogni versione e i rami);
@@ -393,7 +391,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
         <div className="flex flex-col gap-2">
           <PlannedService panel={p} />
           <Link to="/settings/devsecops" className="self-start text-[12.5px]">
-            {tr("governance.devsecops.configurazione_devsecops")}
+            {tr("governance.devsecops.devsecops_configuration")}
           </Link>
         </div>
       )}
@@ -412,7 +410,7 @@ function ProductionTable({ panel }: { panel: Panel }) {
       <SectionTitle
         aside={
           <span className="text-[12px] text-muted">
-            {tr("governance.devsecops.sulla_pipeline_da_portare", { length: active.length, length2: pending.length })}
+            {tr("governance.devsecops.on_the_pipeline_to_bring", { length: active.length, length2: pending.length })}
           </span>
         }
       >
@@ -436,7 +434,7 @@ function ProductionTable({ panel }: { panel: Panel }) {
                   {tr("governance.compliance.versione")}
                 </th>
                 <th scope="col" className="border-b-2 border-rule px-3">
-                  {tr("governance.devsecops.rilasciato")}
+                  {tr("governance.devsecops.released")}
                 </th>
                 {enterprise && (
                   <th scope="col" className="border-b-2 border-rule px-3">
@@ -444,10 +442,10 @@ function ProductionTable({ panel }: { panel: Panel }) {
                   </th>
                 )}
                 <th scope="col" className="border-b-2 border-rule px-3">
-                  {tr("governance.devsecops.cve_oggi")}
+                  {tr("governance.devsecops.cve_today")}
                 </th>
                 <th scope="col" className="border-b-2 border-rule px-3">
-                  {tr("governance.devsecops.al_rilascio")}
+                  {tr("governance.devsecops.at_release")}
                 </th>
                 <th scope="col" className="border-b-2 border-rule px-3">
                   {tr("governance.compliance.controlli")}
@@ -502,7 +500,7 @@ function ServiceName({ s, multiApp }: { s: ServiceRow; multiApp: boolean }) {
       )}
       {s.stale && (s.cves_today?.fixable_critical ?? 0) > 0 ? (
         <span className="text-[12px] font-semibold text-danger" data-testid="fermo">
-          {tr("governance.devsecops.fermo_con_critiche", {
+          {tr("governance.devsecops.stuck_with_criticals", {
             days: s.days_since_release ?? "",
             count: s.cves_today?.fixable_critical ?? 0,
           })}
@@ -530,8 +528,8 @@ function ServiceTr({ s, multiApp, enterprise }: { s: ServiceRow; multiApp: boole
               aria-expanded={open}
               aria-label={tr(
                 open
-                  ? "governance.devsecops.nascondi_le_versioni_precedenti_di"
-                  : "governance.devsecops.mostra_le_versioni_precedenti_di",
+                  ? "governance.devsecops.hide_previous_versions_of"
+                  : "governance.devsecops.show_previous_versions_of",
                 { name: s.name },
               )}
               onClick={() => setOpen((o) => !o)}
@@ -544,14 +542,14 @@ function ServiceTr({ s, multiApp, enterprise }: { s: ServiceRow; multiApp: boole
         <td className="px-3 py-2 font-mono text-[12.5px] tabular">
           {s.prod_version ? (
             r && r.version === s.prod_version ? (
-              <Link to="/releases/$id" params={{ id: r.id }} title={tr("releases.apri_rilascio")}>
+              <Link to="/releases/$id" params={{ id: r.id }} title={tr("releases.open_release")}>
                 {s.prod_version}
               </Link>
             ) : (
               s.prod_version
             )
           ) : (
-            <span className="font-sans text-muted">{tr("governance.devsecops.mai_in_produzione")}</span>
+            <span className="font-sans text-muted">{tr("governance.devsecops.never_in_production")}</span>
           )}
           {r?.image && (
             <span
@@ -616,10 +614,10 @@ function ServiceCard({ s, multiApp, enterprise }: { s: ServiceRow; multiApp: boo
         <span className="font-mono text-[13px] tabular">{s.prod_version || "—"}</span>
       </div>
       <dl className="m-0 flex flex-col">
-        {row(tr("governance.devsecops.rilasciato"), r ? <Released r={r} /> : "—")}
+        {row(tr("governance.devsecops.released"), r ? <Released r={r} /> : "—")}
         {enterprise && row(tr("governance.devsecops.change"), r ? <ChangeLink r={r} /> : "—")}
-        {row(tr("governance.devsecops.cve_oggi"), <Cves c={s.cves_today} layers />)}
-        {row(tr("governance.devsecops.al_rilascio"), <Cves c={s.cves_at_release} />)}
+        {row(tr("governance.devsecops.cve_today"), <Cves c={s.cves_today} layers />)}
+        {row(tr("governance.devsecops.at_release"), <Cves c={s.cves_at_release} />)}
         {row(
           tr("governance.compliance.controlli"),
           r ? <ChecksBadge status={r.checks_status} checks={r.checks} /> : "—",
@@ -631,9 +629,7 @@ function ServiceCard({ s, multiApp, enterprise }: { s: ServiceRow; multiApp: boo
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        {open
-          ? tr("governance.devsecops.nascondi_le_versioni_precedenti")
-          : tr("governance.devsecops.versioni_precedenti")}
+        {open ? tr("governance.devsecops.hide_previous_versions") : tr("governance.devsecops.previous_versions")}
       </button>
       {open && <History id={s.id} />}
     </li>
@@ -651,7 +647,7 @@ function History({ id }: { id: string }) {
   if (!h.data) return <ErrorNote error={h.error} />;
   const rels = h.data.history;
   if (!h.data.page?.total && rels.length === 0)
-    return <p className="m-0 text-muted">{tr("governance.devsecops.nessun_rilascio_registrato")}</p>;
+    return <p className="m-0 text-muted">{tr("governance.devsecops.no_release_recorded")}</p>;
   return (
     <>
       {versions.controls(h.data.page?.total, h.isFetching)}
@@ -665,14 +661,14 @@ function History({ id }: { id: string }) {
               to="/releases/$id"
               params={{ id: r.id }}
               className="font-mono tabular"
-              title={tr("releases.apri_rilascio")}
+              title={tr("releases.open_release")}
             >
               {r.version}
             </Link>
             <span className={r.production ? "font-semibold" : "text-muted"}>{environmentName(r.environment)}</span>
             <span className="col-span-2 text-muted sm:col-span-1">
               {when(r.at)}
-              {r.approved_by ? tr("governance.devsecops.approvato_da_2", { approved_by: r.approved_by }) : ""}
+              {r.approved_by ? tr("governance.devsecops.approved_by_2", { approved_by: r.approved_by }) : ""}
               {r.change ? ` · ${r.change.number}` : ""}
               {r.change?.request_key && r.change.request_key !== r.change.number ? ` (${r.change.request_key})` : ""}
             </span>
@@ -699,19 +695,19 @@ function deployNote(services: ServiceRow[]): CellNote {
     if (c.last_status === "running")
       return (
         <span className="block text-[11.5px] text-muted" title={at}>
-          {tr("governance.devsecops.in_corso")}
+          {tr("governance.devsecops.in_progress")}
         </span>
       );
     if (c.last_status === "rolled_back")
       return (
         <span className="block text-[11.5px] text-danger" title={at}>
-          {tr("governance.devsecops.ritorno_indietro")}
+          {tr("governance.devsecops.going_back")}
         </span>
       );
     if (c.last_status === "failed" && !cell)
       return (
         <span className="block text-[11.5px] text-danger" title={at}>
-          {tr("governance.devsecops.ultimo_deploy_fallito")}
+          {tr("governance.devsecops.last_deploy_failed")}
         </span>
       );
     return null;
@@ -724,9 +720,7 @@ function Environments({ services, envs }: { services: ServiceRow[]; envs: Env[] 
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.devsecops.ambienti")}>
       <SectionTitle
-        aside={
-          <span className="text-[12px] text-muted">{tr("governance.devsecops.in_grassetto_le_versioni_diverse")}</span>
-        }
+        aside={<span className="text-[12px] text-muted">{tr("governance.devsecops.bold_differing_versions")}</span>}
       >
         {tr("governance.devsecops.ambienti")}
       </SectionTitle>
@@ -742,7 +736,7 @@ function Environments({ services, envs }: { services: ServiceRow[]; envs: Env[] 
                   {environmentName(e.name)}
                   {needsProductionLabel(e.name, e.production) && (
                     <span className="ml-1 font-mono text-[10px] text-muted normal-case">
-                      {tr("governance.devsecops.produzione_2")}
+                      {tr("governance.devsecops.production_2")}
                     </span>
                   )}
                 </th>
@@ -766,7 +760,7 @@ function Environments({ services, envs }: { services: ServiceRow[]; envs: Env[] 
                     <td
                       key={e.id}
                       className="px-3 py-1.5"
-                      title={tr("governance.devsecops.ultimo_tentativo_il", {
+                      title={tr("governance.devsecops.last_attempt_on", {
                         last_status: c.last_status,
                         p: new Date(c.last_at).toLocaleString(loc()),
                       })}
@@ -779,12 +773,12 @@ function Environments({ services, envs }: { services: ServiceRow[]; envs: Env[] 
                       {(c.last_status === "failed" || c.last_status === "rolled_back") && (
                         <span className="block text-[11.5px] text-danger">
                           {c.last_status === "failed"
-                            ? tr("governance.devsecops.ultimo_deploy_fallito")
-                            : tr("governance.devsecops.ritorno_indietro")}
+                            ? tr("governance.devsecops.last_deploy_failed")
+                            : tr("governance.devsecops.going_back")}
                         </span>
                       )}
                       {c.last_status === "running" && (
-                        <span className="block text-[11.5px] text-muted">{tr("governance.devsecops.in_corso")}</span>
+                        <span className="block text-[11.5px] text-muted">{tr("governance.devsecops.in_progress")}</span>
                       )}
                     </td>
                   );
@@ -807,8 +801,8 @@ function Changes({ refKey, canSet }: { refKey: string; canSet: boolean }) {
   const groups = changes.data?.items ?? [];
   if (!history.params.offset && !groups.length && !changes.error) return null;
   return (
-    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.devsecops.rilasci_per_change")}>
-      <SectionTitle>{tr("governance.devsecops.rilasci_per_change")}</SectionTitle>
+    <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.devsecops.releases_per_change")}>
+      <SectionTitle>{tr("governance.devsecops.releases_per_change")}</SectionTitle>
       <ErrorNote error={changes.error} />
       {history.controls(changes.data?.page.total, changes.isFetching)}
       <ul className="m-0 flex list-none flex-col p-0">
@@ -820,7 +814,7 @@ function Changes({ refKey, canSet }: { refKey: string; canSet: boolean }) {
                   <span className="font-mono text-[12.5px] font-semibold">{g.change.number}</span>
                   {g.change.aliases.length > 0 && (
                     <span className="font-mono text-[11.5px] text-muted">
-                      {tr("governance.devsecops.gia")} {g.change.aliases.join(", ")}
+                      {tr("governance.devsecops.already")} {g.change.aliases.join(", ")}
                     </span>
                   )}
                   {g.change.request_key ? (
@@ -832,14 +826,14 @@ function Changes({ refKey, canSet }: { refKey: string; canSet: boolean }) {
                     </Link>
                   ) : (
                     <span className="text-[12.5px] text-muted">
-                      {g.change.title || tr("governance.devsecops.nessuna_richiesta_collegata")}
+                      {g.change.title || tr("governance.devsecops.no_request_linked")}
                     </span>
                   )}
                   {g.change.request_state && <span className="text-[12px] text-muted">{g.change.request_state}</span>}
                 </>
               ) : (
                 <span className="text-[12.5px] font-semibold text-muted">
-                  {tr("governance.devsecops.senza_numero_di_change")}
+                  {tr("governance.devsecops.no_change_number")}
                 </span>
               )}
             </div>
@@ -872,7 +866,7 @@ function GroupReleases({ g, canSet, refKey }: { g: ChangeGroup; canSet: boolean;
               to="/releases/$id"
               params={{ id: r.id }}
               className="font-mono tabular"
-              title={tr("releases.apri_rilascio")}
+              title={tr("releases.open_release")}
             >
               {r.version}
             </Link>
@@ -880,7 +874,7 @@ function GroupReleases({ g, canSet, refKey }: { g: ChangeGroup; canSet: boolean;
             <span className="text-muted tabular">{when(r.at)}</span>
             {r.approved_by && (
               <span className="text-muted">
-                {tr("governance.devsecops.approvato_da", { approved_by: r.approved_by })}
+                {tr("governance.devsecops.approved_by", { approved_by: r.approved_by })}
               </span>
             )}
             {/* Un rilascio senza change lo si collega qui, senza aprire la sua pagina (devsecops/release_void.go). */}
@@ -912,7 +906,7 @@ function PlannedService({ panel }: { panel: Panel }) {
   if (!open) {
     return (
       <button className="self-start text-[12.5px] text-accent underline" onClick={() => setOpen(true)}>
-        {tr("governance.devsecops.censisci_un_servizio_non_ancora")}
+        {tr("governance.devsecops.register_a_service_not_yet")}
       </button>
     );
   }
@@ -942,7 +936,7 @@ function PlannedService({ panel }: { panel: Panel }) {
           maxLength={300}
           value={repo}
           onChange={(e) => setRepo(e.target.value)}
-          placeholder={tr("governance.devsecops.facoltativo")}
+          placeholder={tr("governance.devsecops.notRequired")}
         />
       </label>
       {panel.applications.length > 1 && (
@@ -958,7 +952,7 @@ function PlannedService({ panel }: { panel: Panel }) {
         </label>
       )}
       <button className="btn btn-primary" disabled={create.isPending}>
-        {tr("governance.devsecops.censisci")}
+        {tr("governance.devsecops.register")}
       </button>
       <button type="button" className="btn" onClick={() => setOpen(false)}>
         {tr("governance.compliance.annulla")}
@@ -982,7 +976,7 @@ export function DevsecopsConfigPage() {
       <div className="flex max-w-5xl flex-col gap-9 px-4 pb-10 md:px-7">
         <p className="m-0 max-w-3xl text-muted">
           <Trans
-            k="governance.devsecops.le_pipeline_inviano_servizi_controlli_rilasci"
+            k="governance.devsecops.pipelines_send_services_controls_releases"
             slots={{ profile: <Link to="/profile">{tr("governance.devsecops.profilo")}</Link> }}
           />
         </p>
@@ -1036,7 +1030,7 @@ function SettingsForm({ c }: { c: Config }) {
       <SectionTitle>{tr("governance.devsecops.impostazioni")}</SectionTitle>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("governance.devsecops.non_rilasciato_dopo_giorni")}</span>
+          <span className="label">{tr("governance.devsecops.not_released_after_days")}</span>
           <input
             className="field font-mono"
             type="number"
@@ -1048,9 +1042,9 @@ function SettingsForm({ c }: { c: Config }) {
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("governance.devsecops.campo_della_richiesta_con_il")}</span>
+          <span className="label">{tr("governance.devsecops.request_field_with_the")}</span>
           <Select className="field" disabled={ro} value={field} onChange={(e) => setField(e.target.value)}>
-            <option value="">{tr("governance.devsecops.solo_la_chiave_dem_12")}</option>
+            <option value="">{tr("governance.devsecops.only_the_key_dem_12")}</option>
             {c.request_fields.map((f) => (
               <option key={f.key} value={f.key}>
                 {f.name}
@@ -1061,8 +1055,8 @@ function SettingsForm({ c }: { c: Config }) {
         </label>
       </div>
       <div className="flex flex-col gap-1.5">
-        <span className="label">{tr("governance.devsecops.fine_supporto_dei_runtime")}</span>
-        <span className="text-[12px] text-muted">{tr("governance.devsecops.si_confrontano_con_i_componenti")}</span>
+        <span className="label">{tr("governance.devsecops.runtime_end_of_support")}</span>
+        <span className="text-[12px] text-muted">{tr("governance.devsecops.compared_with_components")}</span>
         <div className="flex max-w-xl flex-col gap-1.5">
           {rts.map((r, i) => (
             <div key={i} className="grid grid-cols-[minmax(0,1fr)_80px_150px_auto] items-center gap-2">
@@ -1081,7 +1075,7 @@ function SettingsForm({ c }: { c: Config }) {
                 onChange={(e) => set(i, { version: e.target.value })}
               />
               <input
-                aria-label={tr("governance.devsecops.fine_supporto_2")}
+                aria-label={tr("governance.devsecops.end_of_support_2")}
                 type="date"
                 className="field py-1"
                 disabled={ro}
@@ -1094,7 +1088,7 @@ function SettingsForm({ c }: { c: Config }) {
                   className="text-[12px] text-muted underline hover:text-danger"
                   onClick={() => setRts((l) => l.filter((_, j) => j !== i))}
                 >
-                  {tr("governance.compliance.togli_2")}
+                  {tr("governance.compliance.drop_2")}
                 </button>
               )}
             </div>
@@ -1106,7 +1100,7 @@ function SettingsForm({ c }: { c: Config }) {
             className="self-start text-[12.5px] text-accent underline"
             onClick={() => setRts((l) => [...l, { name: "", version: "", end_of_support: "" }])}
           >
-            {tr("governance.devsecops.aggiungi_un_runtime")}
+            {tr("governance.devsecops.add_a_runtime")}
           </button>
         )}
       </div>
@@ -1117,7 +1111,7 @@ function SettingsForm({ c }: { c: Config }) {
           </button>
           {save.isSuccess && <span className="text-[12.5px] text-ok">{tr("governance.devsecops.salvato")}</span>}
           {c.settings.default && (
-            <span className="text-[12.5px] text-muted">{tr("governance.devsecops.valori_predefiniti")}</span>
+            <span className="text-[12.5px] text-muted">{tr("governance.devsecops.default_values")}</span>
           )}
         </span>
       )}
@@ -1158,10 +1152,10 @@ function EnvironmentsConfig({ c }: { c: Config }) {
     <>
       <EnvironmentsAndBranches c={c} />
       {(expected.length > 0 || c.can_edit) && (
-        <section className="flex flex-col gap-1.5" aria-label={tr("governance.devsecops.ambienti_di_produzione")}>
-          <SectionTitle>{tr("governance.devsecops.ambienti_di_produzione")}</SectionTitle>
-          <span className="label pt-1">{tr("governance.devsecops.nomi_di_produzione_attesi")}</span>
-          <span className="text-[12px] text-muted">{tr("governance.devsecops.ambienti_che_non_sono_ancora")}</span>
+        <section className="flex flex-col gap-1.5" aria-label={tr("governance.devsecops.production_environments")}>
+          <SectionTitle>{tr("governance.devsecops.production_environments")}</SectionTitle>
+          <span className="label pt-1">{tr("governance.devsecops.expected_production_names")}</span>
+          <span className="text-[12px] text-muted">{tr("governance.devsecops.environments_not_yet")}</span>
           <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
             {expected.map((n) => (
               <li
@@ -1173,7 +1167,7 @@ function EnvironmentsConfig({ c }: { c: Config }) {
                   <button
                     type="button"
                     className="text-muted hover:text-danger"
-                    aria-label={tr("governance.devsecops.togli", { n })}
+                    aria-label={tr("governance.devsecops.drop", { n })}
                     disabled={saveNames.isPending}
                     onClick={() => saveNames.mutate(c.settings.production_envs.filter((x) => x !== n))}
                   >
@@ -1195,14 +1189,14 @@ function EnvironmentsConfig({ c }: { c: Config }) {
               }}
             >
               <input
-                aria-label={tr("governance.devsecops.nome_di_un_ambiente_di")}
+                aria-label={tr("governance.devsecops.name_of_an_environment_of")}
                 className="field py-1 font-mono"
                 placeholder={tr("governance.devsecops.es_prod_eu")}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
               <button className="btn" disabled={!name.trim() || saveNames.isPending}>
-                {tr("governance.compliance.aggiungi")}
+                {tr("governance.compliance.add")}
               </button>
             </form>
           )}
@@ -1245,16 +1239,16 @@ function ServicesConfig({ c }: { c: Config }) {
   return (
     <section className="flex min-w-0 flex-col gap-2">
       <SectionTitle
-        aside={<span className="text-[12px] text-muted">{tr("governance.devsecops.da_associare", { unmapped })}</span>}
+        aside={<span className="text-[12px] text-muted">{tr("governance.devsecops.to_assign", { unmapped })}</span>}
       >
-        {tr("governance.devsecops.servizi_e_applicazioni")}
+        {tr("governance.devsecops.services_and_applications")}
       </SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">
-        {tr("governance.devsecops.la_pipeline_dichiara_l_applicazione")}
+        {tr("governance.devsecops.pipeline_declares_application")}
       </p>
       <ErrorNote error={active.error} />
       {active.data?.page.total === 0 && !slice.params.search && (
-        <p className="m-0 text-muted">{tr("governance.devsecops.nessun_servizio_ricevuto")}</p>
+        <p className="m-0 text-muted">{tr("governance.devsecops.no_service_received")}</p>
       )}
       {slice.controls(active.data?.page.total, active.isFetching)}
       <ul className="m-0 flex list-none flex-col p-0">
@@ -1272,23 +1266,23 @@ function ServicesConfig({ c }: { c: Config }) {
             <span className="text-[12.5px] text-muted">
               {s.declared_application ? (
                 <>
-                  {tr("governance.devsecops.dichiarata")}{" "}
+                  {tr("governance.devsecops.declared")}{" "}
                   <span className="font-mono text-fg">{s.declared_application}</span>
                 </>
               ) : (
-                tr("governance.devsecops.nessuna_dichiarata")
+                tr("governance.devsecops.none_declared")
               )}
-              {s.mapping_source === "manual" && tr("governance.devsecops.associata_a_mano")}
+              {s.mapping_source === "manual" && tr("governance.devsecops.associated_manually")}
               {!s.first_seen_at && tr("governance.devsecops.non_ancora_sulla_pipeline_3")}
             </span>
             <Select
-              aria-label={tr("governance.devsecops.applicazione_di", { name: s.name })}
+              aria-label={tr("governance.devsecops.application_of", { name: s.name })}
               className={`field py-1 ${s.application_id ? "" : "border-danger"}`}
               disabled={!c.can_edit || map.isPending}
               value={s.application_id ?? ""}
               onChange={(e) => map.mutate({ id: s.id, app: e.target.value })}
             >
-              <option value="">{tr("governance.devsecops.nessuna_applicazione")}</option>
+              <option value="">{tr("governance.devsecops.no_application")}</option>
               {c.applications.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
@@ -1311,7 +1305,7 @@ function ServicesConfig({ c }: { c: Config }) {
       {c.archived > 0 && (
         <details className="border-t border-rule pt-2" onToggle={(e) => setExpanded(e.currentTarget.open)}>
           <summary className="cursor-pointer font-medium">{tr("governance.servizi.gruppo", { n: c.archived })}</summary>
-          <p className="m-0 mt-1 max-w-3xl text-[12.5px] text-muted">{tr("governance.servizi.gruppo_aiuto")}</p>
+          <p className="m-0 mt-1 max-w-3xl text-[12.5px] text-muted">{tr("governance.servizi.group_help")}</p>
           <ErrorNote error={archived.error} />
           {past.controls(archived.data?.page.total, archived.isFetching)}
           <ul className="m-0 flex list-none flex-col p-0">
@@ -1328,19 +1322,17 @@ function ServicesConfig({ c }: { c: Config }) {
                 </span>
                 <span className="text-[12.5px] text-muted">
                   {s.archived_at && (
-                    <span className="block">
-                      {tr("governance.servizi.archiviato_il", { date: date(s.archived_at) })}
-                    </span>
+                    <span className="block">{tr("governance.servizi.archived_on", { date: date(s.archived_at) })}</span>
                   )}
                   {s.archived_note && (
-                    <span className="block">{tr("governance.servizi.nota_scritta", { note: s.archived_note })}</span>
+                    <span className="block">{tr("governance.servizi.written_note", { note: s.archived_note })}</span>
                   )}
                   <span className="block">
                     {s.last_seen_at
-                      ? tr("governance.servizi.ultimo_invio", { date: date(s.last_seen_at) })
-                      : tr("governance.servizi.nessun_invio")}
+                      ? tr("governance.servizi.last_send", { date: date(s.last_seen_at) })
+                      : tr("governance.servizi.no_dispatch")}
                     {s.last_seen_at && s.archived_at && s.last_seen_at > s.archived_at && (
-                      <> {tr("governance.servizi.ancora_attivo")}</>
+                      <> {tr("governance.servizi.still_active")}</>
                     )}
                   </span>
                 </span>
@@ -1379,7 +1371,7 @@ function ArchiveService({
   if (!ask)
     return (
       <button type="button" className="btn py-1.5" onClick={() => setAsk(true)}>
-        {tr("governance.servizi.archivia")}
+        {tr("governance.servizi.archive")}
       </button>
     );
   return (
@@ -1392,9 +1384,9 @@ function ArchiveService({
         setNote("");
       }}
     >
-      <span className="text-[12.5px] text-muted">{tr("governance.servizi.archivia_aiuto")}</span>
+      <span className="text-[12.5px] text-muted">{tr("governance.servizi.archive_help")}</span>
       <input
-        aria-label={tr("governance.servizi.nota_di", { name: s.name })}
+        aria-label={tr("governance.servizi.note_of", { name: s.name })}
         className="field py-1"
         maxLength={500}
         placeholder={tr("governance.servizi.nota")}
@@ -1403,7 +1395,7 @@ function ArchiveService({
       />
       <span className="flex flex-wrap gap-2">
         <button className="btn btn-primary py-1.5" disabled={pending}>
-          {tr("governance.servizi.archivia_conferma")}
+          {tr("governance.servizi.archive_confirm")}
         </button>
         <button type="button" className="btn py-1.5" onClick={() => setAsk(false)}>
           {tr("common.cancel")}
@@ -1422,9 +1414,9 @@ function ChangesConfig({ c }: { c: Config }) {
   if (!history.params.offset && !history.params.search && changes.data?.page.total === 0) return null;
   return (
     <section className="flex min-w-0 flex-col gap-2">
-      <SectionTitle>{tr("governance.devsecops.change_recenti")}</SectionTitle>
+      <SectionTitle>{tr("governance.devsecops.change_recent")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">
-        {tr("governance.devsecops.un_numero_provvisorio_sostituito_da")}
+        {tr("governance.devsecops.a_provisional_number_replaced_by")}
       </p>
       <ErrorNote error={changes.error} />
       {history.controls(changes.data?.page.total, changes.isFetching)}
@@ -1473,7 +1465,7 @@ function ChangeRow({ ch, canEdit }: { ch: Config["changes"][number]; canEdit: bo
         <span className="min-w-0 text-[12.5px] text-muted">
           {ch.aliases.length > 0 && (
             <span className="font-mono">
-              {tr("governance.devsecops.gia")} {ch.aliases.join(", ")} ·{" "}
+              {tr("governance.devsecops.already")} {ch.aliases.join(", ")} ·{" "}
             </span>
           )}
           {ch.request_key ? (
@@ -1487,7 +1479,7 @@ function ChangeRow({ ch, canEdit }: { ch: Config["changes"][number]; canEdit: bo
                   {" "}
                   ·{" "}
                   {ch.linked_by === "key"
-                    ? tr("governance.devsecops.dalla_chiave")
+                    ? tr("governance.devsecops.from_key")
                     : ch.linked_by === "field"
                       ? tr("governance.devsecops.dal_campo")
                       : tr("governance.devsecops.a_mano")}
@@ -1495,7 +1487,7 @@ function ChangeRow({ ch, canEdit }: { ch: Config["changes"][number]; canEdit: bo
               )}
             </>
           ) : (
-            ch.title || tr("governance.devsecops.nessuna_richiesta")
+            ch.title || tr("governance.devsecops.no_request")
           )}
         </span>
         <EntitySelect

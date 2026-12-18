@@ -29,7 +29,7 @@ export function CampagnaFascia() {
           <>
             {": "}
             {f.phase.ends_on
-              ? t("campaign.fascia.faseFino", { phase: f.phase.label, until: date(f.phase.ends_on) })
+              ? t("campaign.fascia.stageUntil", { phase: f.phase.label, until: date(f.phase.ends_on) })
               : f.phase.label}
           </>
         )}
@@ -38,7 +38,7 @@ export function CampagnaFascia() {
         <p className="m-0 text-[13px]" data-testid="fascia-scadenza">
           {f.group_value
             ? f.deadline.group_value
-              ? t("campaign.fascia.scadenzaGruppo", {
+              ? t("campaign.fascia.deadlineGroup", {
                   group: f.group_label,
                   phase: f.deadline.phase_label,
                   due: date(f.deadline.due_on),

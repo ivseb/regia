@@ -12,8 +12,8 @@ export default {
   },
   "whoApproves.approva.scadenza.nessuna": "No deadline for the decision.",
   "whoApproves.approva.cambia.scadenza": "The decision deadline goes from {prima} to {dopo} business days (0 = none).",
-  "whoApproves.approva.cambia.scadenzaTolta": "The decision will no longer have a deadline.",
-  "whoApproves.approva.cambia.ruoloMancante": {
+  "whoApproves.approva.cambia.deadlineRemoved": "The decision will no longer have a deadline.",
+  "whoApproves.approva.cambia.roleMissing": {
     one: "Note: {count} {cosa} in progress doesn't have “{role}”. Asking for approval would stop until someone assigns it.",
     other:
       "Note: {count} {cosa} in progress don't have “{role}”. Asking for approval would stop until someone assigns it.",

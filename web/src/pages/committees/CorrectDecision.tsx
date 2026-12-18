@@ -41,22 +41,17 @@ export function FixHistory({ it }: { it: AgendaItemMore }) {
   return (
     <ul
       className="m-0 flex list-none flex-col gap-1 border-l-2 border-flag py-0.5 pl-2.5 text-[12.5px]"
-      aria-label={t("committees.correggi.storiaTitolo")}
+      aria-label={t("committees.fix.historyTitle")}
     >
       {list.map((c, i) => (
         <li key={i} className="break-words">
-          {t(
-            c.kind === "rectification"
-              ? "committees.correggi.storia.rectification"
-              : "committees.correggi.storia.correction",
-            {
-              by: c.by ?? "—",
-              when: fmtDate(c.at),
-              from: t(OUTCOME_KEYS[c.from_outcome] ?? "work.governance.outcome.approved"),
-              to: t(OUTCOME_KEYS[c.outcome] ?? "work.governance.outcome.approved"),
-              reason: c.reason,
-            },
-          )}
+          {t(c.kind === "rectification" ? "committees.fix.storia.rectification" : "committees.fix.storia.correction", {
+            by: c.by ?? "—",
+            when: fmtDate(c.at),
+            from: t(OUTCOME_KEYS[c.from_outcome] ?? "work.governance.outcome.approved"),
+            to: t(OUTCOME_KEYS[c.outcome] ?? "work.governance.outcome.approved"),
+            reason: c.reason,
+          })}
           {c.conditions && (
             <span className="text-muted"> {t("work.governance.conditionsIs", { conditions: c.conditions })}</span>
           )}
@@ -110,7 +105,7 @@ export function CorrectDecision({
         className="touch-44 inline-flex items-center self-start text-[12.5px] text-accent underline"
         onClick={() => setOpen(true)}
       >
-        {rect ? t("committees.correggi.apriRettifica") : t("committees.correggi.apri")}
+        {rect ? t("committees.fix.openAmendment") : t("committees.fix.open")}
       </button>
     );
   }
@@ -123,27 +118,27 @@ export function CorrectDecision({
   return (
     <form
       className="flex flex-col gap-2.5 border-l-2 border-accent pl-3"
-      aria-label={rect ? t("committees.correggi.apriRettifica") : t("committees.correggi.apri")}
+      aria-label={rect ? t("committees.fix.openAmendment") : t("committees.fix.open")}
       onSubmit={(e) => {
         e.preventDefault();
         correct.mutate();
       }}
     >
       <p className="m-0 text-[12.5px] text-muted">
-        {rect ? t("committees.correggi.aiutoRettifica") : t("committees.correggi.aiuto")}
+        {rect ? t("committees.fix.helpAmendment") : t("committees.fix.aiuto")}
       </p>
       <p className="m-0 text-[13px]">
-        {t("committees.correggi.ora", { outcome: t(OUTCOME_KEYS[current] ?? "work.governance.outcome.approved") })}
+        {t("committees.fix.ora", { outcome: t(OUTCOME_KEYS[current] ?? "work.governance.outcome.approved") })}
       </p>
       <label className="flex flex-col gap-1">
-        <span className="label">{t("committees.correggi.esito")}</span>
+        <span className="label">{t("committees.fix.esito")}</span>
         <Select
           className="field w-auto max-w-full"
           value={decision}
           onChange={(e) => setDecision(e.target.value)}
           required
         >
-          <option value="">{t("committees.correggi.scegli")}</option>
+          <option value="">{t("committees.fix.choose")}</option>
           {Object.keys(OUTCOME_KEYS).map((k) => (
             <option key={k} value={k}>
               {t(OUTCOME_KEYS[k])}
@@ -164,22 +159,22 @@ export function CorrectDecision({
         </label>
       )}
       <label className="flex flex-col gap-1">
-        <span className="label">{t("committees.correggi.perche")}</span>
+        <span className="label">{t("committees.fix.why")}</span>
         <textarea
           className="field min-h-14"
           required
           maxLength={2000}
-          placeholder={t("committees.correggi.perchePh")}
+          placeholder={t("committees.fix.whyPlaceholder")}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
       </label>
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary touch-44" disabled={correct.isPending || !ready}>
-          {rect ? t("committees.correggi.confermaRettifica") : t("committees.correggi.conferma")}
+          {rect ? t("committees.fix.confirmAmendment") : t("committees.fix.conferma")}
         </button>
         <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>
-          {t("committees.correggi.lascia")}
+          {t("committees.fix.leave")}
         </button>
       </div>
       <ErrorNote error={correct.error} />

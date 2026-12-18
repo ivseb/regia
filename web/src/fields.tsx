@@ -802,9 +802,9 @@ export function ComputedField({ f, detail, canEdit }: { f: FieldView; detail: El
   const origin =
     formula?.kind === "percent"
       ? formula.rate_field
-        ? tr("summary.calcolato.percentFromField", { rate: names[1] ?? formula.rate_field, name: names[0] ?? "" })
-        : tr("summary.calcolato.percentOf", { rate: String(formula.rate ?? 0), name: names[0] ?? "" })
-      : tr("summary.calcolato.matrixFrom", { rows: names[0] ?? "", cols: names[1] ?? "" });
+        ? tr("summary.calculated.percentFromField", { rate: names[1] ?? formula.rate_field, name: names[0] ?? "" })
+        : tr("summary.calculated.percentOf", { rate: String(formula.rate ?? 0), name: names[0] ?? "" })
+      : tr("summary.calculated.matrixFrom", { rows: names[0] ?? "", cols: names[1] ?? "" });
   const editable = canEdit && !f.archived;
   const open = () => {
     setValue(typeof f.value === "string" || typeof f.value === "number" ? String(f.value) : "");
@@ -819,13 +819,13 @@ export function ComputedField({ f, detail, canEdit }: { f: FieldView; detail: El
       <span className="text-[12px] text-muted">{origin}</span>
       {f.override && (
         <span className="border-l-[3px] border-flag pl-2 text-[12px]" data-testid={`forzato-${f.key}`}>
-          {tr("summary.calcolato.forced", { reason: f.override.reason })}
+          {tr("summary.calculated.forced", { reason: f.override.reason })}
         </span>
       )}
       {!forcing && editable && (
         <span className="flex flex-wrap gap-x-3 gap-y-1">
           <button type="button" className="touch-44 text-[12px] text-muted underline hover:text-fg" onClick={open}>
-            {f.override ? tr("summary.calcolato.changeForce") : tr("summary.calcolato.force")}
+            {f.override ? tr("summary.calculated.changeForce") : tr("summary.calculated.force")}
             <span className="sr-only"> {f.name}</span>
           </button>
           {f.override && (
@@ -835,7 +835,7 @@ export function ComputedField({ f, detail, canEdit }: { f: FieldView; detail: El
               disabled={save.isPending}
               onClick={() => save.mutate({ fields: { [f.key]: { override: false } } })}
             >
-              {tr("summary.calcolato.revert")}
+              {tr("summary.calculated.revert")}
               <span className="sr-only"> {f.name}</span>
             </button>
           )}
@@ -867,7 +867,7 @@ export function ComputedField({ f, detail, canEdit }: { f: FieldView; detail: El
           }}
         >
           <label className="flex flex-col gap-1" htmlFor={id}>
-            <span className="label">{tr("summary.calcolato.forcedValue")}</span>
+            <span className="label">{tr("summary.calculated.forcedValue")}</span>
             {formula?.kind === "percent" ? (
               <input
                 id={id}
@@ -897,7 +897,7 @@ export function ComputedField({ f, detail, canEdit }: { f: FieldView; detail: El
             )}
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("summary.calcolato.reason")}</span>
+            <span className="label">{tr("summary.calculated.reason")}</span>
             <textarea
               className="field min-h-16"
               required
@@ -905,11 +905,11 @@ export function ComputedField({ f, detail, canEdit }: { f: FieldView; detail: El
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
-            <span className="text-[12px] text-muted">{tr("summary.calcolato.reasonHint")}</span>
+            <span className="text-[12px] text-muted">{tr("summary.calculated.reasonHint")}</span>
           </label>
           <span className="flex gap-2">
             <button className="btn btn-primary py-1" disabled={save.isPending || !value.trim() || !reason.trim()}>
-              {tr("summary.calcolato.confirm")}
+              {tr("summary.calculated.confirm")}
             </button>
             <button type="button" className="btn py-1" onClick={() => setForcing(false)}>
               {tr("fields.cancel")}

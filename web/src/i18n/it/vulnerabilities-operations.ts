@@ -8,9 +8,9 @@ export default {
   "vulnerabilities.op.elenco": "Cronologia delle operazioni",
   "vulnerabilities.op.spiega":
     "Le azioni che Regia ha avviato nel CI su richiesta: solo quelle consentite dalla sicurezza, mai in produzione. Ogni richiesta resta qui, anche quelle respinte o fermate.",
-  "vulnerabilities.op.n_operazioni": { one: "{count} operazione", other: "{count} operazioni" },
+  "vulnerabilities.op.n_operations": { one: "{count} operazione", other: "{count} operazioni" },
   "vulnerabilities.op.nessuna": "Nessuna operazione con questi filtri.",
-  "vulnerabilities.op.nessuna_mai":
+  "vulnerabilities.op.none_ever":
     "Nessuna operazione ancora. Qui resta la storia di quello che Regia avvia nel CI su richiesta: «Rilancia l'analisi» dalla tabella dei servizi, «Prepara la correzione» da una vulnerabilità.",
   "vulnerabilities.op.filtro.titolo": "Stato delle operazioni",
   "vulnerabilities.op.filtro.all": "Tutte",
@@ -19,10 +19,10 @@ export default {
   "vulnerabilities.op.filtro.failed": "Fallite",
   "vulnerabilities.op.filtro.stopped": "Fermate",
   "vulnerabilities.op.filtro.tipo": "Azione",
-  "vulnerabilities.op.richiesta_il": "Richiesta il {day}",
-  "vulnerabilities.op.chiusa_il": "chiusa il {day}",
-  "vulnerabilities.op.apri_esecuzione": "Apri l'esecuzione nel CI",
-  "vulnerabilities.op.senza_notizie": "(nessuna notizia da ore)",
+  "vulnerabilities.op.requested_on": "Richiesta il {day}",
+  "vulnerabilities.op.closed_on": "chiusa il {day}",
+  "vulnerabilities.op.open_execution": "Apri l'esecuzione nel CI",
+  "vulnerabilities.op.no_news": "(nessuna notizia da ore)",
 
   // I tipi di azione.
   "vulnerabilities.op.tipo.rescan": "Rilancia l'analisi",
@@ -33,7 +33,7 @@ export default {
     "Avvia il workflow del repository che agisce sul cruscotto di Renovate, senza che Regia scriva nel repository. Riceve regia_operation (il codice OP-n) e task: check (cerca aggiornamenti) oppure approve (apre la proposta di un aggiornamento in attesa), con update_branch, il ramo di Renovate.",
   "vulnerabilities.rnv.azione.cerca": "Cerca aggiornamenti",
   "vulnerabilities.rnv.azione.proposta": "Chiedi la proposta",
-  "vulnerabilities.rnv.azione.non_configurata":
+  "vulnerabilities.rnv.azione.not_configured":
     "Per questo servizio manca l'azione «Aggiornamenti con Renovate»: si configura in Configurazione → Vulnerabilità → Azioni nel CI.",
 
   // Gli stati e i motivi.
@@ -62,17 +62,17 @@ export default {
     "Regia chiede al CI di rilanciare l'analisi di {service} con l'azione «{action}».",
   "vulnerabilities.op.conferma.prepare_fix":
     "Regia chiede al CI di preparare la correzione su {service} con l'azione «{action}». La correzione arriva come proposta da rivedere e viene giudicata come le altre.",
-  "vulnerabilities.op.conferma.fuori_produzione":
+  "vulnerabilities.op.conferma.out_of_production":
     "L'azione gira sul ramo fissato dalla sicurezza e non tocca la produzione. Se la stessa richiesta è già in corso, Regia non ne avvia un'altra.",
-  "vulnerabilities.op.conferma.in_corso": "È già in corso {code}: confermando la ritrovi senza avviarne un'altra.",
+  "vulnerabilities.op.conferma.in_progress": "È già in corso {code}: confermando la ritrovi senza avviarne un'altra.",
   "vulnerabilities.op.conferma.vedi": "Aprila",
   "vulnerabilities.op.conferma.ripetibile":
     "La richiesta {code} non dà notizie da più di 6 ore: se vuoi, puoi ripeterla. Prima di allora una richiesta uguale non ne avvia un'altra.",
-  "vulnerabilities.op.gia_chiesta": "Già chiesta ({code}): aspetta l'esito.",
+  "vulnerabilities.op.already_asked": "Già chiesta ({code}): aspetta l'esito.",
   "vulnerabilities.op.ripetibile": "{code} non dà notizie da più di 6 ore: puoi ripeterla.",
-  "vulnerabilities.op.conferma.avvia": "Avvia",
-  "vulnerabilities.op.esito.avviata": "Richiesta {code} avviata.",
-  "vulnerabilities.op.esito.gia": "Era già in corso: {code}.",
+  "vulnerabilities.op.conferma.start": "Avvia",
+  "vulnerabilities.op.esito.started": "Richiesta {code} avviata.",
+  "vulnerabilities.op.esito.already": "Era già in corso: {code}.",
 
   // I dettagli tecnici.
   "vulnerabilities.op.tech.titolo": "Dettagli tecnici",
@@ -89,10 +89,10 @@ export default {
   "vulnerabilities.op.azioni.spiega":
     "Le sole azioni che Regia può avviare nel CI, fuori produzione. Per ognuna fissi il file del workflow e il ramo; chi la chiede sceglie solo il servizio o la vulnerabilità. Il file si approva per contenuto: se cambia, l'azione si ferma finché non lo riapprovi.",
   "vulnerabilities.op.azioni.nessuna": "Nessuna azione consentita: Regia qui può solo leggere.",
-  "vulnerabilities.op.azioni.aggiungi": "Aggiungi un'azione",
+  "vulnerabilities.op.azioni.add": "Aggiungi un'azione",
   "vulnerabilities.op.azioni.crea": "Crea l'azione",
-  "vulnerabilities.op.azioni.sola_lettura": "Le azioni consentite le gestisce la sicurezza.",
-  "vulnerabilities.op.motore.simulated": "Simulato (solo dimostrazione)",
+  "vulnerabilities.op.azioni.read_only": "Le azioni consentite le gestisce la sicurezza.",
+  "vulnerabilities.op.engine.simulated": "Simulato (solo dimostrazione)",
   "vulnerabilities.op.azione.stato.ready": "Pronta",
   "vulnerabilities.op.azione.stato.read_only": "Solo lettura",
   "vulnerabilities.op.azione.stato.unapproved": "Da approvare",
@@ -108,49 +108,49 @@ export default {
   "vulnerabilities.op.azione.spiega.disabled": "Spenta: nessuno la può avviare.",
   "vulnerabilities.op.azione.tipo": "Azione",
   "vulnerabilities.op.azione.nome": "Nome",
-  "vulnerabilities.op.azione.motore": "Motore",
+  "vulnerabilities.op.azione.engine": "Motore",
   "vulnerabilities.op.azione.integrazione": "Integrazione",
   "vulnerabilities.op.azione.file": "File del workflow",
   "vulnerabilities.op.azione.ramo": "Ramo",
   "vulnerabilities.op.azione.credenziale": "Credenziale di avvio",
-  "vulnerabilities.op.azione.credenziale_si": "Impostata {when}",
-  "vulnerabilities.op.azione.credenziale_no": "Non impostata",
-  "vulnerabilities.op.azione.imposta_credenziale": "Credenziale di avvio",
-  "vulnerabilities.op.azione.sostituisci_credenziale": "Sostituisci la credenziale di avvio",
-  "vulnerabilities.op.azione.credenziale_hint":
+  "vulnerabilities.op.azione.credential_yes": "Impostata {when}",
+  "vulnerabilities.op.azione.credential_no": "Non impostata",
+  "vulnerabilities.op.azione.set_credential": "Credenziale di avvio",
+  "vulnerabilities.op.azione.replace_credential": "Sostituisci la credenziale di avvio",
+  "vulnerabilities.op.azione.credential_hint":
     "Separata da quella di lettura e con il solo permesso di avviare: Regia la conserva cifrata e non la mostra più.",
-  "vulnerabilities.op.azione.togli_credenziale": "Togli la credenziale",
-  "vulnerabilities.op.azione.approvati": "Contenuti approvati",
-  "vulnerabilities.op.azione.nessuno_approvato": "Nessuno.",
-  "vulnerabilities.op.azione.togli": "togli",
-  "vulnerabilities.op.azione.da_approvare": "Visti nei repository e non approvati",
-  "vulnerabilities.op.azione.senza_file": "Repository senza il file del workflow",
-  "vulnerabilities.op.azione.senza_file_spiega":
+  "vulnerabilities.op.azione.drop_credential": "Togli la credenziale",
+  "vulnerabilities.op.azione.approved_pl": "Contenuti approvati",
+  "vulnerabilities.op.azione.none_approved": "Nessuno.",
+  "vulnerabilities.op.azione.drop": "togli",
+  "vulnerabilities.op.azione.to_approve": "Visti nei repository e non approvati",
+  "vulnerabilities.op.azione.no_file": "Repository senza il file del workflow",
+  "vulnerabilities.op.azione.no_file_explain":
     "In questi repository non c'è {file} sul ramo {ramo}, oppure l'integrazione non vede il repository: lì l'azione non si può avviare. Non è un errore. Se il servizio deve averla, aggiungi il file come negli altri repository e poi premi «Verifica i file»; se il repository non ha codice da analizzare (per esempio contiene solo un sito già pubblicato), non serve fare niente.",
-  "vulnerabilities.op.azione.non_letti": "File che Regia non è riuscita a leggere",
-  "vulnerabilities.op.azione.non_letti_spiega":
+  "vulnerabilities.op.azione.unread": "File che Regia non è riuscita a leggere",
+  "vulnerabilities.op.azione.unread_explain":
     "Di solito è un problema di accesso: controlla nell'integrazione che il repository sia visibile e che la credenziale sia valida, poi premi «Verifica i file».",
   "vulnerabilities.op.azione.approva": "Approva",
   "vulnerabilities.op.azione.nota": "Nota per l'approvazione (facoltativa)",
   "vulnerabilities.op.azione.modifica": "Modifica",
   "vulnerabilities.op.azione.revisione": "Revisione del file simulato",
-  "vulnerabilities.op.azione.revisione_hint":
+  "vulnerabilities.op.azione.review_hint":
     "Cambiarla equivale a cambiare il file: l'azione si ferma finché non approvi il nuovo contenuto.",
   "vulnerabilities.op.azione.salva": "Salva",
-  "vulnerabilities.op.azione.spegni": "Spegni",
-  "vulnerabilities.op.azione.accendi": "Accendi",
+  "vulnerabilities.op.azione.turnOff": "Spegni",
+  "vulnerabilities.op.azione.turnOn": "Accendi",
   "vulnerabilities.op.azione.verifica": "Verifica i file",
-  "vulnerabilities.op.azione.verifica_hint":
+  "vulnerabilities.op.azione.verify_hint":
     "Legge il file in ogni repository e ne mostra il contenuto (lo SHA) da approvare.",
 
   // Configurazione: limiti.
-  "vulnerabilities.op.limiti.titolo": "Limiti",
-  "vulnerabilities.op.limiti.servizio": "Richieste all'ora per servizio",
-  "vulnerabilities.op.limiti.servizio_hint": "Oltre, la richiesta è respinta con il motivo.",
-  "vulnerabilities.op.limiti.organizzazione": "Richieste all'ora per l'organizzazione",
-  "vulnerabilities.op.limiti.organizzazione_hint": "Tutte le azioni, su tutti i servizi.",
-  "vulnerabilities.op.limiti.finestra": "Minuti in cui una riuscita vale ancora",
-  "vulnerabilities.op.limiti.finestra_hint": "Chi chiede la stessa azione entro questo tempo ritrova quella riuscita.",
-  "vulnerabilities.op.limiti.salva": "Salva i limiti",
-  "vulnerabilities.op.limiti.salvati": "Limiti salvati.",
+  "vulnerabilities.op.limits.titolo": "Limiti",
+  "vulnerabilities.op.limits.servizio": "Richieste all'ora per servizio",
+  "vulnerabilities.op.limits.service_hint": "Oltre, la richiesta è respinta con il motivo.",
+  "vulnerabilities.op.limits.organizzazione": "Richieste all'ora per l'organizzazione",
+  "vulnerabilities.op.limits.organization_hint": "Tutte le azioni, su tutti i servizi.",
+  "vulnerabilities.op.limits.finestra": "Minuti in cui una riuscita vale ancora",
+  "vulnerabilities.op.limits.window_hint": "Chi chiede la stessa azione entro questo tempo ritrova quella riuscita.",
+  "vulnerabilities.op.limits.salva": "Salva i limiti",
+  "vulnerabilities.op.limits.saved": "Limiti salvati.",
 } satisfies Source;

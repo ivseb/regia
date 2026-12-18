@@ -308,7 +308,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
                   onClick={() => setEditingFY(!editingFY)}
                   data-testid="esercizio-modifica"
                 >
-                  {t("budget.fin.modificaEsercizio")}
+                  {t("budget.fin.editFiscalYear")}
                 </button>
               )}
               <NewFiscalYear ov={ov} onDone={(id) => setFY(id)} />
@@ -319,7 +319,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
         </SectionTitle>
         {fy && ov.can_write && editingFY && <EditFiscalYear key={fy.id} fy={fy} onDone={() => setEditingFY(false)} />}
         {ov.fiscal_years.length === 0 ? (
-          <p className="m-0 text-muted">{t("budget.fin.nessunEsercizioCreaneUno")}</p>
+          <p className="m-0 text-muted">{t("budget.fin.noFiscalYearCreateOne")}</p>
         ) : (
           <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
             <Field label={t("budget.fin.esercizio")}>
@@ -400,7 +400,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
             aside={
               richiesta ? (
                 <Link to="/finance" search={{}} className="text-[12px] text-accent underline">
-                  {t("budget.fin.tutteLeRichieste")}
+                  {t("budget.fin.allRequests")}
                 </Link>
               ) : undefined
             }
@@ -431,9 +431,9 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
                 <Th>{t("budget.fin.stato")}</Th>
                 <Th right>{t("budget.fin.totale")}</Th>
                 <Th right hide="hidden md:table-cell">
-                  {t("budget.fin.conTrasferimenti")}
+                  {t("budget.fin.withTransfers")}
                 </Th>
-                <Th hide="hidden xl:table-cell">{t("budget.fin.approvatoDa")}</Th>
+                <Th hide="hidden xl:table-cell">{t("budget.fin.approvedBy")}</Th>
               </>
             }
             empty={budgets.data && budgets.data.items.length === 0 ? t("budget.fin.noBudgets") : undefined}
@@ -614,14 +614,14 @@ function EditFiscalYear({ fy, onDone }: { fy: FiscalYear; onDone: () => void }) 
           data-testid="esercizio-conferma"
         >
           <p id={`fy-ask-${fy.id}`} className="m-0 font-semibold">
-            {t(closing ? "budget.fin.chiudi.titolo" : "budget.fin.riapri.titolo", { name: fy.name })}
+            {t(closing ? "budget.fin.close.titolo" : "budget.fin.riapri.titolo", { name: fy.name })}
           </p>
-          <p className="m-0 text-[13px]">{t(closing ? "budget.fin.chiudi.effetto" : "budget.fin.riapri.effetto")}</p>
+          <p className="m-0 text-[13px]">{t(closing ? "budget.fin.close.effect" : "budget.fin.riapri.effect")}</p>
         </div>
       )}
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary touch-44" disabled={save.isPending}>
-          {ask ? t(closing ? "budget.fin.chiudi.vai" : "budget.fin.riapri.vai") : t("budget.fin.salva")}
+          {ask ? t(closing ? "budget.fin.close.vai" : "budget.fin.riapri.vai") : t("budget.fin.salva")}
         </button>
         <button type="button" className="btn touch-44" onClick={onDone}>
           {t("budget.fin.annulla")}
@@ -654,7 +654,7 @@ function NewFiscalYear({ ov, onDone }: { ov: FinOverview; onDone: (id: string) =
   if (!open)
     return (
       <button className="text-[12px] text-accent underline" onClick={() => setOpen(true)}>
-        {t("budget.fin.nuovoEsercizio")}
+        {t("budget.fin.newFiscalYear")}
       </button>
     );
   return (
@@ -776,7 +776,7 @@ function LinesEditor({
                 .filter((f) => f.active || f.id === l.funding_source_id)
                 .map((f) => (
                   <option key={f.id} value={f.id}>
-                    {f.active ? f.name : t("budget.fin.fonteSpenta", { name: f.name })}
+                    {f.active ? f.name : t("budget.fin.sourceOff", { name: f.name })}
                   </option>
                 ))}
             </Select>
@@ -895,7 +895,7 @@ function BudgetDetail({
         <Status s={d.status} />
         <OutcomeTag b={d as WithOutcome} />
         <button className="ml-auto text-[12px] text-muted underline hover:text-fg" onClick={onClose}>
-          {t("budget.fin.chiudi")}
+          {t("budget.fin.close")}
         </button>
       </div>
       {d.decision_note && d.status === "draft" && (
@@ -945,7 +945,7 @@ function BudgetDetail({
           </Field>
           <div className="flex flex-wrap gap-2">
             <button className="btn" disabled={save.isPending}>
-              {t("budget.fin.salvaLaBozza")}
+              {t("budget.fin.saveTheDraft")}
             </button>
             <button
               type="button"
@@ -956,7 +956,7 @@ function BudgetDetail({
               {d.kind === "forecast" ? t("budget.fin.publishForecast") : t("budget.fin.sendApproval")}
             </button>
             <button type="button" className="btn btn-danger" disabled={del.isPending} onClick={() => del.mutate()}>
-              {t("budget.fin.eliminaLaBozza")}
+              {t("budget.fin.deleteDraft")}
             </button>
           </div>
         </form>
@@ -968,7 +968,7 @@ function BudgetDetail({
               <Th hide="hidden sm:table-cell">{t("budget.fin.mese")}</Th>
               <Th hide="hidden md:table-cell">{t("budget.fin.fonte")}</Th>
               <Th right>{t("budget.fin.importo")}</Th>
-              <Th right>{t("budget.fin.effettivo")}</Th>
+              <Th right>{t("budget.fin.real")}</Th>
             </>
           }
         >
@@ -998,11 +998,11 @@ function BudgetDetail({
         <div className="flex flex-wrap gap-2">
           {d.kind !== "forecast" && (
             <button className="btn" disabled={derive.isPending} onClick={() => derive.mutate("revised")}>
-              {t("budget.fin.nuovaRevisione")}
+              {t("budget.fin.newReview")}
             </button>
           )}
           <button className="btn" disabled={derive.isPending} onClick={() => derive.mutate("forecast")}>
-            {t("budget.fin.nuovaPrevisioneAFinire")}
+            {t("budget.fin.newForecastToFinish")}
           </button>
         </div>
       )}
@@ -1159,7 +1159,7 @@ function NewBudget({
         create.mutate(false);
       }}
     >
-      <h3 className="label m-0">{t("budget.fin.nuovoBudgetProposto")}</h3>
+      <h3 className="label m-0">{t("budget.fin.newProposedBudget")}</h3>
       {richiesta && (
         <p className="m-0 text-[12.5px] text-muted">{t("selectors.budget.guida", { fy: fy?.name ?? "" })}</p>
       )}
@@ -1208,10 +1208,10 @@ function NewBudget({
           disabled={create.isPending || !element || lines.length === 0}
           onClick={() => create.mutate(true)}
         >
-          {t("selectors.budget.creaEInvia")}
+          {t("selectors.budget.createAndSend")}
         </button>
         <button className="btn" disabled={create.isPending || !element}>
-          {t("budget.fin.creaLaBozza")}
+          {t("budget.fin.createDraft")}
         </button>
         <button type="button" className="btn" onClick={() => setOpen(false)}>
           {t("budget.fin.annulla")}
@@ -1349,7 +1349,7 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
               ))}
             </Select>
           </Field>
-          <Field label={t("budget.fin.rigaDiPartenza")}>
+          <Field label={t("budget.fin.sourceRow")}>
             <Select className="field" required value={fromL} onChange={(e) => setFromL(e.target.value)}>
               <option value="">—</option>
               {lineOpt(fromD.data)}
@@ -1373,7 +1373,7 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
               ))}
             </Select>
           </Field>
-          <Field label={t("budget.fin.rigaDiArrivo")}>
+          <Field label={t("budget.fin.targetRow")}>
             <Select className="field" required value={toL} onChange={(e) => setToL(e.target.value)}>
               <option value="">—</option>
               {lineOpt(toD.data)?.filter((o) => o.key !== fromL)}
@@ -1388,11 +1388,11 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
               onChange={(e) => setAmount(e.target.value)}
             />
           </Field>
-          <Field label={t("budget.fin.motivazioneObbligatoriaNellAudit")} wide>
+          <Field label={t("budget.fin.reasonRequiredInAudit")} wide>
             <input className="field" required value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
           <button className="btn btn-primary justify-center" disabled={create.isPending || !reason.trim()}>
-            {t("budget.fin.trasferisci")}
+            {t("budget.fin.transferIt")}
           </button>
           <p className="m-0 text-[12px] text-muted sm:col-span-2 lg:col-span-4">
             {route.data ? (
@@ -1495,12 +1495,12 @@ function CostsTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
         <Field label={t("budget.fin.testo")}>
           <input
             className="field"
-            placeholder={t("budget.fin.descrizioneFornitoreNumero")}
+            placeholder={t("budget.fin.supplierDescriptionNumber")}
             value={draft.q ?? ""}
             onChange={(e) => set("q", e.target.value)}
           />
         </Field>
-        <button className="btn btn-primary justify-center">{t("budget.fin.filtra")}</button>
+        <button className="btn btn-primary justify-center">{t("budget.fin.applyFilter")}</button>
       </form>
       {head && (
         <dl className="m-0 flex flex-wrap gap-x-8 gap-y-2 border-b-2 border-rule pb-3">
@@ -1592,7 +1592,7 @@ function CostsTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
       </Table>
       {list.hasNextPage && (
         <button className="btn self-start" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
-          {t("budget.fin.altreVoci")}
+          {t("budget.fin.otherEntries")}
         </button>
       )}
       {ov.can_write && <NewCost ov={ov} richiesta={filter.element} />}
@@ -1645,7 +1645,7 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
   if (!open)
     return (
       <button className="btn self-start" onClick={() => setOpen(true)}>
-        {t("budget.fin.nuovaVoce")}
+        {t("budget.fin.newEntry")}
       </button>
     );
   return (
@@ -1656,7 +1656,7 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
         create.mutate();
       }}
     >
-      <h3 className="label m-0 sm:col-span-2 lg:col-span-4">{t("budget.fin.nuovaVoceDiCosto")}</h3>
+      <h3 className="label m-0 sm:col-span-2 lg:col-span-4">{t("budget.fin.newCostItem")}</h3>
       <Field label={t("budget.fin.richiesta")}>
         <ElementPick
           types={COST_TYPES}
@@ -1722,7 +1722,7 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
           onChange={(e) => setF({ ...f, currency: e.target.value.toUpperCase() })}
         />
       </Field>
-      <Field label={t("budget.fin.numeroDelDocumento")}>
+      <Field label={t("budget.fin.documentNumber")}>
         <input className="field" value={f.source_ref} onChange={(e) => setF({ ...f, source_ref: e.target.value })} />
       </Field>
       <Field label={t("budget.fin.descrizione")} wide>
@@ -1744,7 +1744,7 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
           {t("budget.fin.registra")}
         </button>
         <button type="button" className="btn" onClick={() => setOpen(false)}>
-          {t("budget.fin.chiudi")}
+          {t("budget.fin.close")}
         </button>
       </div>
       <div className="sm:col-span-2 lg:col-span-4">
@@ -1859,11 +1859,11 @@ function ImportFlow({ ov, target }: { ov: FinOverview; target: ImportTarget }) {
   return (
     <>
       <section className="flex flex-col gap-3">
-        <SectionTitle>{t("budget.fin.1Prova")}</SectionTitle>
+        <SectionTitle>{t("budget.fin.1Test")}</SectionTitle>
         <div className="flex flex-wrap items-end gap-3">
-          <Field label={t("budget.fin.profiloDiMappatura")}>
+          <Field label={t("budget.fin.mappingProfile")}>
             <Select className="field w-auto min-w-52" value={profileID} onChange={(e) => setProfileID(e.target.value)}>
-              {profiles.data?.items.length === 0 && <option value="">{t("budget.fin.nessunProfilo")}</option>}
+              {profiles.data?.items.length === 0 && <option value="">{t("budget.fin.noProfile")}</option>}
               {profiles.data?.items.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -1925,8 +1925,8 @@ function ImportFlow({ ov, target }: { ov: FinOverview; target: ImportTarget }) {
             {(
               [
                 ["rows", t("budget.fin.rowsCap"), run.rows_total],
-                ["ok", run.status === "preview" ? t("budget.fin.toImport") : t("budget.fin.importate"), run.rows_ok],
-                ["dup", t("budget.fin.giaPresenti"), run.rows_duplicate],
+                ["ok", run.status === "preview" ? t("budget.fin.toImport") : t("budget.fin.imported"), run.rows_ok],
+                ["dup", t("budget.fin.alreadyPresent"), run.rows_duplicate],
                 ["err", t("budget.fin.withErrors"), run.rows_error],
               ] as const
             ).map(([id, label, v]) => (
@@ -2020,7 +2020,7 @@ function ImportFlow({ ov, target }: { ov: FinOverview; target: ImportTarget }) {
                       <Td mono>
                         {p.element_key}
                         {p.duplicate && (
-                          <span className="ml-1.5 font-sans text-[11px]">{t("budget.fin.giaImportata")}</span>
+                          <span className="ml-1.5 font-sans text-[11px]">{t("budget.fin.alreadyImported")}</span>
                         )}
                       </Td>
                       <Td hide="hidden md:table-cell">{p.category}</Td>
@@ -2061,7 +2061,7 @@ function ImportFlow({ ov, target }: { ov: FinOverview; target: ImportTarget }) {
       )}
 
       <section className="flex flex-col gap-3">
-        <SectionTitle>{t("budget.fin.importRecenti")}</SectionTitle>
+        <SectionTitle>{t("budget.fin.recentImports")}</SectionTitle>
         <ErrorNote error={runs.error ?? rollback.error} />
         <Table
           head={
@@ -2070,9 +2070,9 @@ function ImportFlow({ ov, target }: { ov: FinOverview; target: ImportTarget }) {
               <Th>{t("budget.fin.file")}</Th>
               <Th hide="hidden md:table-cell">{t("budget.fin.profilo")}</Th>
               <Th>{t("budget.fin.stato")}</Th>
-              <Th right>{t("budget.fin.importate")}</Th>
+              <Th right>{t("budget.fin.imported")}</Th>
               <Th right hide="hidden sm:table-cell">
-                {t("budget.fin.giaPresenti")}
+                {t("budget.fin.alreadyPresent")}
               </Th>
               <Th />
             </>
@@ -2162,22 +2162,22 @@ function ProfileEditor({
       }}
     >
       <div className="grid gap-3 sm:grid-cols-4">
-        <Field label={t("budget.fin.nomeDelProfilo")}>
+        <Field label={t("budget.fin.profileName")}>
           <input className="field" required value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label={t("budget.fin.separatore")}>
+        <Field label={t("budget.fin.separator")}>
           <Select
             className="field"
             value={m.delimiter ?? ""}
             onChange={(e) => setM({ ...m, delimiter: e.target.value })}
           >
             <option value="">{t("budget.fin.automatico")}</option>
-            <option value=";">{t("budget.fin.puntoEVirgola")}</option>
-            <option value=",">{t("budget.fin.virgola")}</option>
-            <option value={"\t"}>{t("budget.fin.tabulazione")}</option>
+            <option value=";">{t("budget.fin.semicolon")}</option>
+            <option value=",">{t("budget.fin.comma")}</option>
+            <option value={"\t"}>{t("budget.fin.tabulation")}</option>
           </Select>
         </Field>
-        <Field label={t("budget.fin.formatoDelleDate")}>
+        <Field label={t("budget.fin.dateFormat")}>
           <Select
             className="field"
             value={m.date_format ?? ""}
@@ -2190,15 +2190,15 @@ function ProfileEditor({
             ))}
           </Select>
         </Field>
-        <Field label={t("budget.fin.separatoreDecimale")}>
+        <Field label={t("budget.fin.decimalSeparator")}>
           <Select className="field" value={m.decimal ?? ","} onChange={(e) => setM({ ...m, decimal: e.target.value })}>
             <option value=",">{t("budget.fin.commaDecimal")}</option>
             <option value=".">{t("budget.fin.dotDecimal")}</option>
           </Select>
         </Field>
       </div>
-      <h4 className="label m-0 text-muted">{t("budget.fin.colonneDelFileCampi")}</h4>
-      {cols.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("budget.fin.scegliUnFileLe")}</p>}
+      <h4 className="label m-0 text-muted">{t("budget.fin.fileColumnsFields")}</h4>
+      {cols.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("budget.fin.chooseAFileThe")}</p>}
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {cols.map((c) => (
           <label key={c} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-center gap-2">
@@ -2206,7 +2206,7 @@ function ProfileEditor({
               {c}
             </span>
             <Select className="field" value={m.columns[c] ?? ""} onChange={(e) => setCol(c, e.target.value)}>
-              <option value="">{t("budget.fin.nonImportare")}</option>
+              <option value="">{t("budget.fin.doNotImport")}</option>
               {Object.keys(fields).map((k) => (
                 <option key={k} value={k}>
                   {fieldLabel(k)}
@@ -2237,7 +2237,7 @@ function ProfileEditor({
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label={t("budget.fin.elementoSeLaColonna")}>
+          <Field label={t("budget.fin.elementIfColumn")}>
             <input
               className="field font-mono"
               placeholder="DEM-12"
@@ -2245,7 +2245,7 @@ function ProfileEditor({
               onChange={(e) => setDef("element", e.target.value.toUpperCase())}
             />
           </Field>
-          <Field label={t("budget.fin.categoriaSeMancaCodice")}>
+          <Field label={t("budget.fin.categoryIfNoCode")}>
             <input
               className="field font-mono"
               placeholder="CONS"
@@ -2253,7 +2253,7 @@ function ProfileEditor({
               onChange={(e) => setDef("category", e.target.value)}
             />
           </Field>
-          <Field label={t("budget.fin.tipoSeManca")}>
+          <Field label={t("budget.fin.typeIfMissing")}>
             <Select className="field" value={m.defaults?.kind ?? ""} onChange={(e) => setDef("kind", e.target.value)}>
               <option value="">{t("budget.fin.consuntivo")}</option>
               <option value="committed">{t("budget.fin.impegnato")}</option>
@@ -2265,11 +2265,11 @@ function ProfileEditor({
         {profile && (
           <label className="flex items-center gap-2 text-[12.5px]">
             <input type="checkbox" checked={asNew} onChange={(e) => setAsNew(e.target.checked)} />{" "}
-            {t("budget.fin.salvaComeNuovoProfilo")}
+            {t("budget.fin.saveAsNewProfile")}
           </label>
         )}
         <button className="btn btn-primary" disabled={save.isPending}>
-          {t("budget.fin.salvaIlProfilo")}
+          {t("budget.fin.saveProfile")}
         </button>
       </div>
       <ErrorNote error={save.error} />
@@ -2297,15 +2297,15 @@ function RatesTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
   return (
     <>
       <section className="flex flex-col gap-3">
-        <SectionTitle>{t("budget.fin.tariffeOrarie")}</SectionTitle>
+        <SectionTitle>{t("budget.fin.hourlyRates")}</SectionTitle>
         <p className="m-0 text-[12.5px] text-muted">{t("budget.fin.ratesHelp")}</p>
         <ErrorNote error={rates.error ?? del.error} />
         <Table
           head={
             <>
-              <Th>{t("budget.fin.personaORuolo")}</Th>
-              <Th right>{t("budget.fin.tariffa")}</Th>
-              <Th>{t("budget.fin.validita")}</Th>
+              <Th>{t("budget.fin.personOrRole")}</Th>
+              <Th right>{t("budget.fin.rate")}</Th>
+              <Th>{t("budget.fin.validity")}</Th>
               <Th right hide="hidden sm:table-cell">
                 {t("budget.fin.voci")}
               </Th>
@@ -2321,7 +2321,7 @@ function RatesTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
                   r.member
                 ) : (
                   <span>
-                    {t("budget.fin.ruolo2")} <span className="font-mono">{r.role_key}</span>
+                    {t("budget.fin.role2")} <span className="font-mono">{r.role_key}</span>
                   </span>
                 )}
                 {r.note && <span className="block text-[11.5px] text-muted">{r.note}</span>}
@@ -2406,12 +2406,12 @@ function RatesTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
                 {w.cost_base_cents != null ? (
                   money(w.cost_base_cents, cur, true)
                 ) : (
-                  <span className="font-sans text-danger">{t("budget.fin.senzaTariffa")}</span>
+                  <span className="font-sans text-danger">{t("budget.fin.noRate")}</span>
                 )}
                 {w.hourly_cents != null && (
                   <span className="block font-sans text-[11px] text-muted">
                     {money(w.hourly_cents, w.rate_currency ?? cur, true)}/{t("budget.fin.hoursUnit")} ·{" "}
-                    {w.rate_kind === "member" ? t("budget.fin.persona2") : t("budget.fin.ruolo2")}
+                    {w.rate_kind === "member" ? t("budget.fin.persona2") : t("budget.fin.role2")}
                   </span>
                 )}
               </Td>
@@ -2473,7 +2473,7 @@ function RateForm({ rate, currency, onDone }: { rate: Rate | null; currency: str
     >
       <Field label={t("budget.fin.per")}>
         <Select className="field" value={subject} onChange={(e) => setSubject(e.target.value as "role" | "member")}>
-          <option value="role">{t("budget.fin.ruolo2")}</option>
+          <option value="role">{t("budget.fin.role2")}</option>
           <option value="member">{t("budget.fin.persona2")}</option>
         </Select>
       </Field>
@@ -2499,7 +2499,7 @@ function RateForm({ rate, currency, onDone }: { rate: Rate | null; currency: str
           />
         </Field>
       )}
-      <Field label={t("budget.fin.tariffaOraria")}>
+      <Field label={t("budget.fin.hourlyRate")}>
         <input
           className="field text-right tabular"
           inputMode="decimal"
@@ -2519,12 +2519,12 @@ function RateForm({ rate, currency, onDone }: { rate: Rate | null; currency: str
       <Field label={t("budget.fin.dal")}>
         <input className="field" type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
       </Field>
-      <Field label={t("budget.fin.alVuotoInCorso")}>
+      <Field label={t("budget.fin.inProgressEmpty")}>
         <input className="field" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
       </Field>
       <div className="flex gap-2">
         <button className="btn btn-primary" disabled={save.isPending}>
-          {rate ? t("budget.fin.salva") : t("budget.fin.aggiungi")}
+          {rate ? t("budget.fin.salva") : t("budget.fin.add")}
         </button>
         {rate && (
           <button type="button" className="btn" onClick={onDone}>
@@ -2626,7 +2626,7 @@ function WorkLogForm({ richiesta }: { richiesta?: string }) {
         {t("budget.fin.capitalizzabile")}
       </label>
       <button className="btn btn-primary" disabled={save.isPending}>
-        {t("budget.fin.registraLeOre")}
+        {t("budget.fin.logHours")}
       </button>
       <div className="sm:col-span-3 lg:col-span-7">
         <ErrorNote error={save.error} />
@@ -2660,14 +2660,14 @@ function EVTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
   return (
     <>
       <section className="flex flex-col gap-3">
-        <SectionTitle>{t("budget.fin.progettiConEarnedValue")}</SectionTitle>
+        <SectionTitle>{t("budget.fin.projectsWithEarnedValue")}</SectionTitle>
         <ErrorNote error={list.error} />
         <Table
           head={
             <>
               <Th>{t("budget.fin.progetto")}</Th>
               <Th hide="hidden md:table-cell">{t("budget.fin.metodo")}</Th>
-              <Th right>{t("budget.fin.completamento2")}</Th>
+              <Th right>{t("budget.fin.completion2")}</Th>
               <Th right>CPI</Th>
               <Th right>SPI</Th>
               <Th right hide="hidden sm:table-cell">
@@ -2714,13 +2714,13 @@ function EVTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
               on.mutate();
             }}
           >
-            <Field label={t("budget.fin.attivaSuUnaRichiesta")}>
+            <Field label={t("budget.fin.activateOnARequest")}>
               <ElementPick
                 className="field w-72"
                 required
                 value={activate}
                 onChange={setActivate}
-                aria-label={t("budget.fin.attivaSuUnaRichiesta")}
+                aria-label={t("budget.fin.activateOnARequest")}
               />
             </Field>
             <button className="btn" disabled={on.isPending}>
@@ -2779,7 +2779,7 @@ function EVDetail({ refKey, currency }: { refKey: string; currency: string }) {
       <SectionTitle
         aside={
           <Link to="/e/$key" params={{ key: d.key }} className="text-[12px] text-accent underline">
-            {t("budget.fin.apriLaRichiesta")}
+            {t("budget.fin.openRequest")}
           </Link>
         }
       >
@@ -2797,7 +2797,7 @@ function EVDetail({ refKey, currency }: { refKey: string; currency: string }) {
       {d.curve && d.curve.length > 0 ? (
         <SCurve project={d} currency={currency} />
       ) : (
-        <p className="m-0 text-muted">{t("budget.fin.senzaDatePianificateNon")}</p>
+        <p className="m-0 text-muted">{t("budget.fin.noPlannedDatesDoNot")}</p>
       )}
       {d.snapshots && d.snapshots.length > 0 && (
         <details>
@@ -2866,7 +2866,7 @@ function EVDetail({ refKey, currency }: { refKey: string; currency: string }) {
             </Select>
           </Field>
           {method === "percent_complete" && (
-            <Field label={t("budget.fin.completamento")}>
+            <Field label={t("budget.fin.completion")}>
               <input
                 className="field w-24 text-right tabular"
                 inputMode="decimal"
@@ -2876,13 +2876,13 @@ function EVDetail({ refKey, currency }: { refKey: string; currency: string }) {
             </Field>
           )}
           <button className="btn btn-primary" disabled={save.isPending}>
-            {t("budget.fin.salvaEAggiorna")}
+            {t("budget.fin.saveAndUpdate")}
           </button>
           <button type="button" className="btn" disabled={snap.isPending} onClick={() => snap.mutate()}>
-            {t("budget.fin.fotografiaDiOggi")}
+            {t("budget.fin.todaySnapshot")}
           </button>
           <button type="button" className="btn btn-danger" disabled={off.isPending} onClick={() => off.mutate()}>
-            {t("budget.fin.disattiva")}
+            {t("budget.fin.deactivate")}
           </button>
           <ErrorNote error={save.error ?? snap.error ?? off.error} />
         </form>
@@ -2914,7 +2914,7 @@ function FundingSourceRow({ f, canWrite }: { f: FundingSource; canWrite: boolean
         <Td colSpan={3}>
           <form
             className="flex flex-wrap items-end gap-2"
-            aria-label={t("budget.fin.rinominaFonte", { name: f.name })}
+            aria-label={t("budget.fin.renameSource", { name: f.name })}
             onSubmit={(e) => {
               e.preventDefault();
               save.mutate({ name: edit.name, code: edit.code });
@@ -2959,20 +2959,20 @@ function FundingSourceRow({ f, canWrite }: { f: FundingSource; canWrite: boolean
           <span className="inline-flex gap-3">
             <button
               className="text-[12px] text-muted underline hover:text-fg"
-              aria-label={t("budget.fin.rinominaFonte", { name: f.name })}
+              aria-label={t("budget.fin.renameSource", { name: f.name })}
               onClick={() => {
                 save.reset();
                 setEdit({ name: f.name, code: f.code ?? "" });
               }}
             >
-              {t("budget.fin.rinomina")}
+              {t("budget.fin.rename")}
             </button>
             <button
               className="text-[12px] text-muted underline hover:text-fg"
               disabled={save.isPending}
               onClick={() => save.mutate({ active: !f.active })}
             >
-              {f.active ? t("budget.fin.disattiva") : t("budget.fin.reactivate")}
+              {f.active ? t("budget.fin.deactivate") : t("budget.fin.reactivate")}
             </button>
           </span>
         )}
@@ -3059,10 +3059,10 @@ function StructureTab({ ov }: { ov: FinOverview }) {
               className="field font-mono"
               disabled
               value={ov.settings.base_currency}
-              title={t("budget.fin.siSceglieAllaCreazione")}
+              title={t("budget.fin.chosenAtCreation")}
             />
           </Field>
-          <Field label={t("budget.fin.categoriaDeiCostiDelle")}>
+          <Field label={t("budget.fin.costCategoryOf")}>
             <Select className="field" disabled={!w} value={labor} onChange={(e) => setLabor(e.target.value)}>
               {ov.categories.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -3079,10 +3079,10 @@ function StructureTab({ ov }: { ov: FinOverview }) {
               onChange={(e) => setBasis(e.target.value as "envelope" | "residual")}
             >
               <option value="residual">{t("budget.fin.residualBasis")}</option>
-              <option value="envelope">{t("budget.fin.plafondDellEsercizio")}</option>
+              <option value="envelope">{t("budget.fin.fiscalYearCeiling")}</option>
             </Select>
           </Field>
-          <Field label={t("budget.fin.soglieDiAllerta")}>
+          <Field label={t("budget.fin.alertThresholds")}>
             <input className="field font-mono" disabled={!w} value={th} onChange={(e) => setTh(e.target.value)} />
           </Field>
           {w && (
@@ -3096,14 +3096,14 @@ function StructureTab({ ov }: { ov: FinOverview }) {
         </form>
       </section>
       <section className="flex flex-col gap-3">
-        <SectionTitle>{t("budget.fin.categorieDiCosto")}</SectionTitle>
+        <SectionTitle>{t("budget.fin.costCategories")}</SectionTitle>
         <Table
           head={
             <>
               <Th>{t("budget.fin.nome")}</Th>
               <Th>{t("budget.fin.codice")}</Th>
-              <Th>{t("budget.fin.natura")}</Th>
-              <Th hide="hidden sm:table-cell">{t("budget.fin.provenienza")}</Th>
+              <Th>{t("budget.fin.nature")}</Th>
+              <Th hide="hidden sm:table-cell">{t("budget.fin.source")}</Th>
               <Th />
             </>
           }
@@ -3122,7 +3122,7 @@ function StructureTab({ ov }: { ov: FinOverview }) {
                     className="text-[12px] text-muted underline hover:text-fg"
                     onClick={() => toggle.mutate({ id: c.id, active: !c.active })}
                   >
-                    {c.active ? t("budget.fin.disattiva") : t("budget.fin.reactivate")}
+                    {c.active ? t("budget.fin.deactivate") : t("budget.fin.reactivate")}
                   </button>
                 )}
               </Td>
@@ -3152,13 +3152,13 @@ function StructureTab({ ov }: { ov: FinOverview }) {
                 onChange={(e) => setCat({ ...cat, code: e.target.value.toUpperCase() })}
               />
             </Field>
-            <Field label={t("budget.fin.natura")}>
+            <Field label={t("budget.fin.nature")}>
               <Select className="field" value={cat.nature} onChange={(e) => setCat({ ...cat, nature: e.target.value })}>
                 <option value="opex">OPEX</option>
                 <option value="capex">CAPEX</option>
               </Select>
             </Field>
-            <Field label={t("budget.fin.provenienza")}>
+            <Field label={t("budget.fin.source")}>
               <Select
                 className="field"
                 value={cat.sourcing}
@@ -3169,7 +3169,7 @@ function StructureTab({ ov }: { ov: FinOverview }) {
               </Select>
             </Field>
             <button className="btn" disabled={addCat.isPending}>
-              {t("budget.fin.aggiungi")}
+              {t("budget.fin.add")}
             </button>
             <div className="sm:col-span-5">
               <ErrorNote error={addCat.error ?? toggle.error} />
@@ -3178,7 +3178,7 @@ function StructureTab({ ov }: { ov: FinOverview }) {
         )}
       </section>
       <section className="flex flex-col gap-3">
-        <SectionTitle>{t("budget.fin.fontiDiFinanziamento")}</SectionTitle>
+        <SectionTitle>{t("budget.fin.fundingSources")}</SectionTitle>
         {/* ogni fonte si rinomina e si disattiva; quella spenta resta sulle righe che la usano. */}
         <Table
           head={
@@ -3188,7 +3188,7 @@ function StructureTab({ ov }: { ov: FinOverview }) {
               <Th />
             </>
           }
-          empty={ov.funding_sources.length === 0 ? t("budget.fin.nessunaFonte") : undefined}
+          empty={ov.funding_sources.length === 0 ? t("budget.fin.noSource") : undefined}
         >
           {ov.funding_sources.map((f) => (
             <FundingSourceRow key={f.id} f={f} canWrite={w} />
@@ -3202,11 +3202,11 @@ function StructureTab({ ov }: { ov: FinOverview }) {
               addFs.mutate();
             }}
           >
-            <Field label={t("budget.fin.nuovaFonte")}>
+            <Field label={t("budget.fin.newSource")}>
               <input className="field w-64" required value={fs} onChange={(e) => setFs(e.target.value)} />
             </Field>
             <button className="btn" disabled={addFs.isPending}>
-              {t("budget.fin.aggiungi")}
+              {t("budget.fin.add")}
             </button>
             <ErrorNote error={addFs.error} />
           </form>
@@ -3214,7 +3214,7 @@ function StructureTab({ ov }: { ov: FinOverview }) {
       </section>
       <section className="flex flex-col gap-3">
         <SectionTitle>{t("budget.fin.fxTitle", { currency: ov.settings.base_currency })}</SectionTitle>
-        <p className="m-0 text-[12.5px] text-muted">{t("budget.fin.ogniVoceUsaL")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("budget.fin.everyEntryUsesThe")}</p>
         <ErrorNote error={rates.error} />
         <Table
           head={
@@ -3272,7 +3272,7 @@ function StructureTab({ ov }: { ov: FinOverview }) {
               />
             </Field>
             <button className="btn" disabled={addFx.isPending}>
-              {t("budget.fin.salvaIlCambio")}
+              {t("budget.fin.saveChange")}
             </button>
             <ErrorNote error={addFx.error} />
           </form>

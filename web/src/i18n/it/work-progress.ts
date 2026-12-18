@@ -3,13 +3,13 @@ import type { Source } from "../types";
 
 export default {
   // Backlog e sprint
-  "work.backlogEmpty.avvioBloccato":
+  "work.backlogEmpty.setupBlocked":
     "Non si può avviare: nello spazio c'è già lo sprint attivo «{sprint}». Chiudilo prima.",
 
   // Board
   "work.boardEmpty.annulla": "Annulla",
   "work.boardEmpty.annullato": "{key} è tornata in «{phase}».",
-  "work.boardEmpty.nonAnnullato": "{key} non è tornata indietro: {reason}",
+  "work.boardEmpty.notCancelled": "{key} non è tornata indietro: {reason}",
 
   // Backlog.
   "work.backlogEpics.emptyEpics": "Epic senza story",

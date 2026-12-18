@@ -54,17 +54,17 @@ export function FixStagePanel({
   // l'elemento per cambiare un dato (per esempio la stima dopo l'approvazione) e farlo riapprovare.
   const fromLock = initialTo !== undefined && !c.closed;
   const intro = fromLock
-    ? t(isRequest ? "path.correggi.introLock" : "path.correggi.introLockOther", {
+    ? t(isRequest ? "path.fix.introLock" : "path.fix.introLockOther", {
         phase: nm(c.phase),
         key: refKey,
         to: nm(to),
       })
-    : t(c.closed ? "path.correggi.intro" : "path.correggi.introOpen", { phase: nm(c.phase), key: refKey });
+    : t(c.closed ? "path.fix.intro" : "path.fix.introOpen", { phase: nm(c.phase), key: refKey });
   return (
     <div className="flex max-w-xl flex-col gap-3">
       <p className="m-0 text-muted">{intro}</p>
       <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-        <legend className="label mb-1">{t("path.correggi.where")}</legend>
+        <legend className="label mb-1">{t("path.fix.where")}</legend>
         {c.targets.map((ph) => (
           <label key={ph} className="flex items-center gap-2">
             <input type="radio" name="correggi-fase-to" checked={to === ph} onChange={() => setTo(ph)} />
@@ -73,7 +73,7 @@ export function FixStagePanel({
         ))}
       </fieldset>
       <label className="flex flex-col gap-1">
-        <span className="label">{t(fromLock ? "path.correggi.reasonLock" : "path.correggi.reason")}</span>
+        <span className="label">{t(fromLock ? "path.fix.reasonLock" : "path.fix.reason")}</span>
         <textarea
           className="field min-h-[64px]"
           required
@@ -81,27 +81,27 @@ export function FixStagePanel({
           maxLength={2000}
           onChange={(e) => setReason(e.target.value)}
         />
-        <span className="text-[12px] text-muted">{t("path.correggi.reasonHelp")}</span>
+        <span className="text-[12px] text-muted">{t("path.fix.reasonHelp")}</span>
       </label>
       <div className="flex flex-col gap-1 border-y border-hair py-2" data-testid="correggi-fase-anteprima">
-        <span className="label">{t("path.correggi.preview")}</span>
+        <span className="label">{t("path.fix.preview")}</span>
         <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5">
-          <li>{t("path.correggi.p.moves", { key: refKey, to: nm(to) })}</li>
-          {!c.closed && <li>{t("path.correggi.p.workStays")}</li>}
+          <li>{t("path.fix.p.moves", { key: refKey, to: nm(to) })}</li>
+          {!c.closed && <li>{t("path.fix.p.workStays")}</li>}
           <li>
             {c.requester
-              ? t(isRequest ? "path.correggi.p.requester" : "path.correggi.p.author", {
+              ? t(isRequest ? "path.fix.p.requester" : "path.fix.p.author", {
                   name: c.requester,
                   key: refKey,
                 })
-              : t("path.correggi.p.followers", { key: refKey })}
+              : t("path.fix.p.followers", { key: refKey })}
           </li>
-          {c.open_approvals > 0 && <li>{t("path.correggi.p.approvals", { count: c.open_approvals })}</li>}
-          <li>{t("path.correggi.p.noRules", { to: nm(to) })}</li>
+          {c.open_approvals > 0 && <li>{t("path.fix.p.approvals", { count: c.open_approvals })}</li>}
+          <li>{t("path.fix.p.noRules", { to: nm(to) })}</li>
           <li>
-            {t("path.correggi.p.history", {
+            {t("path.fix.p.history", {
               name: me.data?.display_name ?? "",
-              reason: ready ? reason.trim() : t("path.correggi.p.reasonMissing"),
+              reason: ready ? reason.trim() : t("path.fix.p.reasonMissing"),
             })}
           </li>
         </ul>
@@ -113,10 +113,10 @@ export function FixStagePanel({
           disabled={!ready || !to || save.isPending}
           onClick={() => save.mutate()}
         >
-          {t("path.correggi.confirm", { to: nm(to) })}
+          {t("path.fix.confirm", { to: nm(to) })}
         </button>
         <button type="button" className="btn" onClick={onClose}>
-          {t("path.correggi.cancel")}
+          {t("path.fix.cancel")}
         </button>
       </div>
       <MutError errors={[save.error]} />
@@ -142,13 +142,13 @@ export function FixRequestStage({ p }: { p: DependencyPath }) {
       data-testid="correggi-fase"
     >
       <h3 id="correggi-fase" className={`m-0 text-[13px] ${open ? "font-semibold" : "font-normal text-muted"}`}>
-        {t("path.correggi.title")}
+        {t("path.fix.title")}
       </h3>
       {!open ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="text-muted">{t("path.correggi.teaser", { phase: nm(c.phase) })}</span>
+          <span className="text-muted">{t("path.fix.teaser", { phase: nm(c.phase) })}</span>
           <button type="button" className="btn" onClick={() => setOpen(true)}>
-            {t("path.correggi.open")}
+            {t("path.fix.open")}
           </button>
         </div>
       ) : (
@@ -172,7 +172,7 @@ export function FixStageDone({ refKey, to }: { refKey: string; to: string }) {
   const t = useT();
   return (
     <div role="status" className="border-l-2 border-accent pl-3 text-[13px]" data-testid="correggi-fase-fatto">
-      {t("path.correggi.done", { key: refKey, to })}
+      {t("path.fix.done", { key: refKey, to })}
     </div>
   );
 }

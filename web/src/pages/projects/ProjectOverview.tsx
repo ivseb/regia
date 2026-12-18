@@ -466,14 +466,14 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
                 </li>
               ) : r === "spend_ahead" && n.spend_ahead ? (
                 <li key={r} data-testid="motivo-spesa-avanti">
-                  {t("projects.governo.reason.spendAhead", {
+                  {t("projects.governance.reason.spendAhead", {
                     spent: n.spend_ahead.consumption_pct,
                     done: n.spend_ahead.progress_pct,
                   })}
                 </li>
               ) : r === "past_target" && !n.end && n.margin_days != null ? (
                 <li key={r} data-testid="motivo-scadenza-passata">
-                  {t("projects.governo.reason.pastTargetNoPlan", { days: Math.abs(n.margin_days) })}
+                  {t("projects.governance.reason.pastTargetNoPlan", { days: Math.abs(n.margin_days) })}
                 </li>
               ) : (
                 <li key={r}>{t(`projects.overview.reason.${r}`)}</li>
@@ -709,7 +709,7 @@ function OpenChangeRequests({ refKey }: { refKey: string }) {
   return (
     <ul
       className="m-0 flex list-none flex-col gap-2 p-0"
-      aria-label={t("projects.governo.cr.openTitle")}
+      aria-label={t("projects.governance.cr.openTitle")}
       data-testid="panoramica-change-request"
     >
       {open.map((c) => (
@@ -719,8 +719,8 @@ function OpenChangeRequests({ refKey }: { refKey: string }) {
             <span className="min-w-0 break-words font-semibold">{c.title}</span>
           </span>
           <span className="min-w-0 break-words text-[13px]" data-testid="panoramica-cr-motivo">
-            <span className="label mr-1.5 text-muted">{t("projects.governo.cr.reason")}</span>
-            {c.reason || <span className="text-muted">{t("projects.governo.cr.noReason")}</span>}
+            <span className="label mr-1.5 text-muted">{t("projects.governance.cr.reason")}</span>
+            {c.reason || <span className="text-muted">{t("projects.governance.cr.noReason")}</span>}
           </span>
           <CRProposal cr={c} />
         </li>

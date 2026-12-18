@@ -68,13 +68,13 @@ export function ApplicationInstallations({
       </ul>
       {can_manage && services.length > 0 && !adding && (
         <button type="button" className="btn self-start py-1.5" onClick={() => setAdding(true)}>
-          {tr("environments.installazioni.aggiungi")}
+          {tr("environments.installazioni.add")}
         </button>
       )}
       {adding && <Nuova services={services} onClose={() => setAdding(false)} />}
       {!can_manage && (
         <p className="m-0 max-w-2xl text-[12.5px] text-muted">
-          {tr("environments.installazioni.senza_ruolo", {
+          {tr("environments.installazioni.no_role", {
             nomi: grantorNames(q.data.grantors, tr("environments.installazioni.amministratore")),
           })}
         </p>
@@ -109,21 +109,21 @@ function Riga({ i, manyServices, canManage }: { i: Installation; manyServices: b
             {manyServices && <span className="break-all text-muted">{i.service}</span>}
             <span className={`tabular ${retired ? "text-muted" : ""}`}>
               {retired
-                ? tr("environments.installazioni.girava", { version: i.version, day: day(i.retired_at!) })
+                ? tr("environments.installazioni.ran", { version: i.version, day: day(i.retired_at!) })
                 : tr("environments.installazioni.gira", { version: i.version, day: day(i.since) })}
             </span>
             {i.ignored && (
               <span
                 className="border border-hair px-1 text-[11px] text-muted"
-                title={tr("environments.installazioni.ignorato_title")}
+                title={tr("environments.installazioni.ignored_title")}
               >
-                {tr("environments.installazioni.ignorato")}
+                {tr("environments.installazioni.ignored")}
               </span>
             )}
           </span>
           {retired ? (
             <span className="text-[12.5px] text-muted">
-              {tr("environments.installazioni.dismessa_da", {
+              {tr("environments.installazioni.decommissioned_by", {
                 day: day(i.retired_at!),
                 nome: i.retired_by || "—",
                 motivo: i.retired_note,
@@ -136,7 +136,7 @@ function Riga({ i, manyServices, canManage }: { i: Installation; manyServices: b
                   {i.url}
                 </a>
               ) : (
-                <span className="text-muted">{tr("environments.installazioni.senza_indirizzo")}</span>
+                <span className="text-muted">{tr("environments.installazioni.no_address")}</span>
               )}
               {i.exposure && (
                 <span className={i.exposure === "internet" ? "font-semibold" : "text-muted"}>
@@ -166,7 +166,7 @@ function Riga({ i, manyServices, canManage }: { i: Installation; manyServices: b
                 disabled={save.isPending}
                 onClick={() => save.mutate({ retired: false })}
               >
-                {tr("environments.installazioni.riattiva")}
+                {tr("environments.installazioni.reactivate")}
               </button>
             ) : (
               <>
@@ -174,7 +174,7 @@ function Riga({ i, manyServices, canManage }: { i: Installation; manyServices: b
                   {tr("environments.installazioni.modifica")}
                 </button>
                 <button type="button" className="btn py-1 text-[12.5px]" onClick={() => setMode("retire")}>
-                  {tr("environments.installazioni.dismetti")}
+                  {tr("environments.installazioni.decommission")}
                 </button>
               </>
             )}
@@ -238,7 +238,7 @@ function Fields({
         <span className="label">{tr("environments.installazioni.nota")}</span>
         <input className="field" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
-      <p className="m-0 basis-full text-[12px] text-muted">{tr("environments.installazioni.esposizione_aiuto")}</p>
+      <p className="m-0 basis-full text-[12px] text-muted">{tr("environments.installazioni.exposure_help")}</p>
     </>
   );
 }
@@ -306,12 +306,12 @@ function Decommission({
         />
       </label>
       <button className="btn btn-danger" disabled={pending || !reason.trim()}>
-        {tr("environments.installazioni.conferma_dismetti")}
+        {tr("environments.installazioni.confirm_decommission")}
       </button>
       <button type="button" className="btn" onClick={onClose}>
         {tr("environments.installazioni.annulla")}
       </button>
-      <p className="m-0 basis-full text-[12px] text-muted">{tr("environments.installazioni.motivo_aiuto")}</p>
+      <p className="m-0 basis-full text-[12px] text-muted">{tr("environments.installazioni.reason_help")}</p>
     </form>
   );
 }
@@ -371,7 +371,7 @@ function Nuova({ services, onClose }: { services: { id: string; name: string }[]
           list={listId}
           value={environment}
           onChange={(e) => setEnvironment(e.target.value)}
-          title={tr("environments.installazioni.ambiente_aiuto")}
+          title={tr("environments.installazioni.environment_help")}
         />
         <datalist id={listId}>
           {(envs.data?.items ?? []).map((e) => (
@@ -452,8 +452,8 @@ export function ApplicationVersions({ application, manyServices }: { application
             {v.at && <span className="tabular text-muted">{day(v.at)}</span>}
             <span className={v.envs.length ? "" : "text-muted"}>
               {v.envs.length
-                ? tr("environments.versioni.gira_in", { ambienti: v.envs.join(", ") })
-                : tr("environments.versioni.non_gira")}
+                ? tr("environments.versioni.runs_in", { ambienti: v.envs.join(", ") })
+                : tr("environments.versioni.does_not_run")}
             </span>
           </li>
         ))}

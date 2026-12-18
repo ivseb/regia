@@ -2,7 +2,7 @@
 import type { Source } from "../types";
 
 export default {
-  "whoApproves.approva.nuovoCaso": "Nuovo caso",
+  "whoApproves.approva.newCase": "Nuovo caso",
   "whoApproves.approva.cosa.process": { one: "richiesta", other: "richieste" },
   "whoApproves.approva.cosa.process.aperti": { one: "aperta", other: "aperte" },
   "whoApproves.approva.cosa.kb_document": { one: "documento", other: "documenti" },

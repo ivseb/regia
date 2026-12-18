@@ -9,7 +9,7 @@ export default {
   "gitea.sections": "Sections",
   "gitea.tab.integrazioni": "Integrations",
   "gitea.tab.profili": "Pipeline profiles",
-  "gitea.tab.sincronizzazioni": "Syncs",
+  "gitea.tab.syncs": "Syncs",
   "gitea.sync.running": "running",
   "gitea.sync.ok": "succeeded",
   "gitea.sync.partial": "with errors",

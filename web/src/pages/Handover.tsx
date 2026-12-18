@@ -66,7 +66,7 @@ function ItemLink({ it }: { it: HandoverItem }) {
   if (it.kind === "body")
     return (
       <Link to="/governance" className="font-mono text-[12px] text-accent no-underline hover:underline">
-        {tr("bodies.consegne.apri")}
+        {tr("bodies.consegne.open")}
       </Link>
     );
   if (it.kind === "space" && it.detail === "knowledge" && it.key)
@@ -96,16 +96,16 @@ function itemText(it: HandoverItem): string {
       return it.key === "chair"
         ? tr("bodies.consegne.presidente", { title: it.title })
         : it.key === "secretary"
-          ? tr("bodies.consegne.segretario", { title: it.title })
-          : tr(it.detail === "voting" ? "bodies.consegne.membroVota" : "bodies.consegne.membroSenzaVoto", {
+          ? tr("bodies.consegne.secretary", { title: it.title })
+          : tr(it.detail === "voting" ? "bodies.consegne.memberVotes" : "bodies.consegne.memberWithoutVote", {
               title: it.title,
             });
     case "approval":
       return tr("handover.page.passo", { title: it.title, step: it.detail ?? "" });
     case "config":
       return it.title
-        ? tr("handover.page.delegaOggetto", { area: tr(`owners.area.${it.detail}` as Key), key: it.key })
-        : tr("handover.page.delegaArea", { area: tr(`owners.area.${it.detail}` as Key) });
+        ? tr("handover.page.delegateSubject", { area: tr(`owners.area.${it.detail}` as Key), key: it.key })
+        : tr("handover.page.delegateArea", { area: tr(`owners.area.${it.detail}` as Key) });
     case "delegation":
       return tr("handover.page.sostituto", { who: it.title, until: it.detail ?? "" });
     default:
@@ -167,8 +167,8 @@ export function SuspensionWithDeliveries({
   const groups = KINDS.map((k) => ({ k, list: items.filter((x) => x.kind === k) })).filter((g) => g.list.length > 0);
   const suspendPlain = (
     <ConfirmButton
-      label={items.length ? tr("handover.page.sospendiSenza") : tr("settings.admin.sospendi")}
-      confirm={tr("settings.admin.sospendiOra")}
+      label={items.length ? tr("handover.page.suspendWithout") : tr("settings.admin.suspend")}
+      confirm={tr("settings.admin.suspendNow")}
       danger
       pending={pending}
       onConfirm={onSuspend}
@@ -211,11 +211,11 @@ export function SuspensionWithDeliveries({
             <p className="m-0 text-[12px] text-muted">{tr("bodies.consegne.nota")}</p>
           )}
           {items.some((x) => x.kind === "delegation") && (
-            <p className="m-0 text-[12px] text-muted">{tr("handover.page.sostitutiNota")}</p>
+            <p className="m-0 text-[12px] text-muted">{tr("handover.page.substitutesNote")}</p>
           )}
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex min-w-[220px] flex-col gap-1">
-              <span className="label">{tr("handover.page.passaA")}</span>
+              <span className="label">{tr("handover.page.switchTo")}</span>
               <EntitySelect
                 kind="member"
                 className="field"
@@ -230,7 +230,7 @@ export function SuspensionWithDeliveries({
               onClick={() => run.mutate()}
               data-testid="consegne-passa"
             >
-              {tr("handover.page.passaESospendi")}
+              {tr("handover.page.switchAndSuspend")}
             </button>
           </div>
           {done !== null && Object.keys(failed).length > 0 && (

@@ -323,18 +323,18 @@ export const STATUS_NAMES: Record<CoverageStatus, string> = {
     return tr("governance.compliancesections.parziale");
   },
   get no_evidence() {
-    return tr("governance.grcapi.senza_evidenza_valida");
+    return tr("governance.grcapi.no_valid_evidence");
   },
   get no_control() {
-    return tr("governance.compliance.senza_controllo_2");
+    return tr("governance.compliance.no_control_2");
   },
   get not_applicable() {
-    return tr("governance.compliance.non_applicabile_2");
+    return tr("governance.compliance.not_applicable_2");
   },
 };
 export const EVIDENCE_STATUS: Record<EvidenceStatus, string> = {
   get valid() {
-    return tr("governance.grcapi.valida");
+    return tr("governance.grcapi.valid");
   },
   get expiring() {
     return tr("governance.vulnerabilities.in_scadenza");
@@ -343,13 +343,13 @@ export const EVIDENCE_STATUS: Record<EvidenceStatus, string> = {
     return tr("governance.vulnerabilities.scaduta");
   },
   get draft() {
-    return tr("governance.grcapi.da_validare");
+    return tr("governance.grcapi.to_validate");
   },
   get rejected() {
     return tr("governance.grcapi.respinta");
   },
   get revoked() {
-    return tr("governance.vulnerabilities.revocata");
+    return tr("governance.vulnerabilities.revoked");
   },
 };
 export const EVIDENCE_KINDS: Record<string, string> = {
@@ -363,7 +363,7 @@ export const EVIDENCE_KINDS: Record<string, string> = {
     return tr("governance.compliancesections.pagina_knowledge");
   },
   get note() {
-    return tr("governance.compliancesections.nota_2");
+    return tr("governance.compliancesections.note_2");
   },
   get release() {
     return tr("governance.grcapi.rilascio");
@@ -372,7 +372,7 @@ export const EVIDENCE_KINDS: Record<string, string> = {
     return tr("governance.grcapi.automatica");
   },
   get requirement_verification() {
-    return tr("governance.grcapi.verifica_di_progetto");
+    return tr("governance.grcapi.project_verification");
   },
 };
 export const FREQUENCIES: Record<string, string> = {
@@ -397,7 +397,7 @@ export const FREQUENCIES: Record<string, string> = {
 };
 export const EFFECTIVENESS: Record<string, string> = {
   get not_assessed() {
-    return tr("governance.grcapi.non_valutata");
+    return tr("governance.grcapi.not_assessed");
   },
   get effective() {
     return tr("governance.compliancesections.efficace");
@@ -414,7 +414,7 @@ export const CONTROL_KINDS: Record<string, string> = {
     return tr("governance.grcapi.preventivo");
   },
   get detective() {
-    return tr("governance.grcapi.di_rilevazione");
+    return tr("governance.grcapi.of_detection");
   },
   get corrective() {
     return tr("governance.grcapi.correttivo");
@@ -433,10 +433,10 @@ export const AUTOMATIONS: Record<string, string> = {
 };
 export const SCOPE_NAMES: Record<ScopeKind, string> = {
   get tenant() {
-    return tr("governance.grcui.tutta_l_organizzazione");
+    return tr("governance.grcui.whole_organization");
   },
   get legal_entity() {
-    return tr("governance.grcapi.entita_legale");
+    return tr("governance.grcapi.legal_entity");
   },
   get application() {
     return tr("governance.requirements.applicazione");

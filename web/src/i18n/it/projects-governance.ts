@@ -5,47 +5,47 @@ import type { Source } from "../types";
 
 export default {
   // Change request: nuova scadenza e nuovo budget (facoltativi).
-  "projects.governo.cr.proposedEnd": "Nuova scadenza (facoltativa)",
-  "projects.governo.cr.proposedBudget": "Nuovo budget (facoltativo)",
-  "projects.governo.cr.budgetHelp":
+  "projects.governance.cr.proposedEnd": "Nuova scadenza (facoltativa)",
+  "projects.governance.cr.proposedBudget": "Nuovo budget (facoltativo)",
+  "projects.governance.cr.budgetHelp":
     "L'importo in euro. Qui si dichiara soltanto: il budget cambia con una revisione in Finanza.",
-  "projects.governo.cr.endHelp": "Se la change request è approvata, questa diventa la scadenza del progetto.",
-  "projects.governo.cr.deadline": "Scadenza: dal {from} al {to}",
-  "projects.governo.cr.deadlineNew": "Scadenza: al {to}",
-  "projects.governo.cr.budget": "Budget: da {from} a {to}",
-  "projects.governo.cr.budgetNew": "Budget: a {to}",
-  "projects.governo.cr.budgetViaFinance": "Il budget si aggiorna con una revisione in Finanza.",
-  "projects.governo.cr.deadlineApplied": "Approvata: la scadenza del progetto è ora quella nuova.",
-  "projects.governo.cr.reason": "Motivo",
-  "projects.governo.cr.openTitle": "Change request da decidere",
-  "projects.governo.cr.noReason": "Nessun motivo scritto.",
+  "projects.governance.cr.endHelp": "Se la change request è approvata, questa diventa la scadenza del progetto.",
+  "projects.governance.cr.deadline": "Scadenza: dal {from} al {to}",
+  "projects.governance.cr.deadlineNew": "Scadenza: al {to}",
+  "projects.governance.cr.budget": "Budget: da {from} a {to}",
+  "projects.governance.cr.budgetNew": "Budget: a {to}",
+  "projects.governance.cr.budgetViaFinance": "Il budget si aggiorna con una revisione in Finanza.",
+  "projects.governance.cr.deadlineApplied": "Approvata: la scadenza del progetto è ora quella nuova.",
+  "projects.governance.cr.reason": "Motivo",
+  "projects.governance.cr.openTitle": "Change request da decidere",
+  "projects.governance.cr.noReason": "Nessun motivo scritto.",
 
   // Date del piano scritte a mano.
-  "projects.governo.dates.start": "Inizio",
-  "projects.governo.dates.end": "Fine",
-  "projects.governo.dates.save": "Salva le date",
-  "projects.governo.dates.help":
+  "projects.governance.dates.start": "Inizio",
+  "projects.governance.dates.end": "Fine",
+  "projects.governance.dates.save": "Salva le date",
+  "projects.governance.dates.help":
     "Puoi scrivere anche date passate. Le voci che dipendono da questa si spostano di conseguenza.",
-  "projects.governo.dates.both": "Scrivi sia l'inizio sia la fine.",
-  "projects.governo.dates.order": "La fine è prima dell'inizio.",
+  "projects.governance.dates.both": "Scrivi sia l'inizio sia la fine.",
+  "projects.governance.dates.order": "La fine è prima dell'inizio.",
 
   // Conferme.
-  "projects.governo.confirm.cancel": "Annulla",
-  "projects.governo.autoPlan.question": {
+  "projects.governance.confirm.cancel": "Annulla",
+  "projects.governance.autoPlan.question": {
     one: "Darò le date a 1 voce: parte da oggi e dura 5 giorni, nel rispetto delle dipendenze. Le voci che hanno già le date non cambiano.",
     other:
       "Darò le date a {count} voci: partono da oggi e durano 5 giorni ciascuna, nel rispetto delle dipendenze. Le voci che hanno già le date non cambiano.",
   },
-  "projects.governo.autoPlan.go": "Sì, pianifica",
-  "projects.governo.baseline.question":
+  "projects.governance.autoPlan.go": "Sì, pianifica",
+  "projects.governance.baseline.question":
     "Fissare la baseline? Il piano di oggi diventa il riferimento e non si cambia più: date e stime si modificano solo con una change request approvata.",
-  "projects.governo.baseline.go": "Sì, fissa la baseline",
-  "projects.governo.report.question": "Inviare lo status report? Una volta inviato non si può più modificare.",
-  "projects.governo.report.go": "Sì, invia",
+  "projects.governance.baseline.go": "Sì, fissa la baseline",
+  "projects.governance.report.question": "Inviare lo status report? Una volta inviato non si può più modificare.",
+  "projects.governance.report.go": "Sì, invia",
 
   // Semaforo.
   "projects.overview.reason.spend_ahead": "Il budget speso è molto più avanti del lavoro fatto",
-  "projects.governo.reason.pastTargetNoPlan":
+  "projects.governance.reason.pastTargetNoPlan":
     "La scadenza è già passata e il piano non ha date: {days} giorni lavorativi di ritardo",
-  "projects.governo.reason.spendAhead": "Budget speso al {spent}% con lavoro fatto al {done}%",
+  "projects.governance.reason.spendAhead": "Budget speso al {spent}% con lavoro fatto al {done}%",
 } satisfies Source;

@@ -28,7 +28,7 @@ export default {
   "work.boardTeam.models.supporto": "Support",
   "work.boardTeam.models.scrumText": "Sprints and backlog; columns To do, In progress, In review, Done.",
   "work.boardTeam.models.kanbanText": "Continuous flow, no sprints; WIP limit on the middle columns.",
-  "work.boardTeam.models.supportoText":
+  "work.boardTeam.models.supportText":
     "Support requests: New, In progress, Waiting for the customer, Resolved; sorted by due date.",
   "work.boardTeam.models.preview": "Preview with today's cards",
   "work.boardTeam.models.apply": "Apply as a draft",

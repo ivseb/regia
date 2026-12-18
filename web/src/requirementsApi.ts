@@ -336,19 +336,19 @@ export const requirementsApi = {
 
 export const STATUS_LABELS: Record<CellStatus, string> = {
   get proposed() {
-    return tr("governance.requirementsapi.da_accettare");
+    return tr("governance.requirementsapi.to_accept");
   },
   get open() {
-    return tr("governance.requirementsapi.da_realizzare");
+    return tr("governance.requirementsapi.to_implement");
   },
   get to_verify() {
-    return tr("governance.requirements.da_verificare_2");
+    return tr("governance.requirements.to_verify_2");
   },
   get verified() {
-    return tr("governance.requirements.verificato");
+    return tr("governance.requirements.checked");
   },
   get waived() {
-    return tr("governance.requirementsapi.in_deroga");
+    return tr("governance.requirementsapi.under_waiver");
   },
   get not_applicable() {
     return tr("governance.requirementsapi.non_applicabile");
@@ -366,6 +366,6 @@ export const ORIGIN_LABELS: Record<string, string> = {
     return tr("governance.requirementsapi.manuale");
   },
   get questionnaire() {
-    return tr("governance.requisitiQ.origine.questionario");
+    return tr("governance.requirementsQ.origine.questionario");
   },
 };

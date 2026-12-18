@@ -14,9 +14,9 @@ export function windowText(f: Finestra): string {
   const e = f.end ? new Date(f.end) : null;
   const giorno = fmtDate(s, { weekday: "long", day: "numeric", month: "long" });
   if (!e) return tr("releases.finestra.dalle", { giorno, ora: fmtTime(s) });
-  if (sameDay(s, e)) return tr("releases.finestra.stesso_giorno", { giorno, da: fmtTime(s), a: fmtTime(e) });
+  if (sameDay(s, e)) return tr("releases.finestra.same_day", { giorno, da: fmtTime(s), a: fmtTime(e) });
   const breve: Intl.DateTimeFormatOptions = { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" };
-  return tr("releases.finestra.piu_giorni", { da: fmtDateTime(s, breve), a: fmtDateTime(e, breve) });
+  return tr("releases.finestra.more_days", { da: fmtDateTime(s, breve), a: fmtDateTime(e, breve) });
 }
 
 /** La finestra con, se viene dal change, la nota. Senza finestra non scrive niente (chi chiama decide che cosa dire). */

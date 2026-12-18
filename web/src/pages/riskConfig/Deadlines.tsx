@@ -17,17 +17,17 @@ export function DueRows({ st, earlier, onChange }: { st: Stage; earlier: Stage[]
   const set = (i: number, d: Due) => onChange(st.due.map((x, j) => (j === i ? d : x)));
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      {st.due.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("settings.rischi.nessunTermine")}</p>}
+      {st.due.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("settings.rischi.noTerm")}</p>}
       {st.due.map((d, i) => (
         <div key={i} className="flex min-w-0 flex-wrap items-center gap-2" data-testid="termine">
           <span className="text-[12.5px] text-muted">
-            {i === 0 ? t("settings.rischi.entro") : t("settings.rischi.oppureEntro")}
+            {i === 0 ? t("settings.rischi.within") : t("settings.rischi.orWithin")}
           </span>
           <input
             type="number"
             min={0}
             className="field w-20 tabular"
-            aria-label={t("settings.rischi.quantita", { stage: st.name, n: i + 1 })}
+            aria-label={t("settings.rischi.quantity", { stage: st.name, n: i + 1 })}
             value={dueAmount(d)}
             onChange={(e) => set(i, dueOf(d.from, Number(e.target.value), dueUnit(d)))}
           />
@@ -58,7 +58,7 @@ export function DueRows({ st, earlier, onChange }: { st: Stage; earlier: Stage[]
             className="touch-44 inline-flex items-center text-[12px] text-muted underline hover:text-danger"
             onClick={() => onChange(st.due.filter((_, j) => j !== i))}
           >
-            {t("settings.common.togli2")}
+            {t("settings.common.drop2")}
           </button>
         </div>
       ))}
@@ -67,7 +67,7 @@ export function DueRows({ st, earlier, onChange }: { st: Stage; earlier: Stage[]
         className="touch-44 inline-flex items-center self-start text-[12.5px] font-semibold text-accent hover:underline"
         onClick={() => onChange([...st.due, { from: "detected", hours: 24 }])}
       >
-        {t("settings.rischi.aggiungiTermine")}
+        {t("settings.rischi.addTerm")}
       </button>
     </div>
   );
@@ -80,10 +80,10 @@ export function DueAdvanced({ st, onChange }: { st: Stage; onChange: (d: Due[]) 
   return (
     <details className="text-[12.5px]">
       <summary className="touch-44 inline-flex cursor-pointer items-center text-muted">
-        {t("settings.rischi.avanzato")}
+        {t("settings.rischi.advanced")}
       </summary>
       <label className="mt-1 flex flex-col gap-1">
-        <span className="text-muted">{t("settings.rischi.avanzatoTermini")}</span>
+        <span className="text-muted">{t("settings.rischi.advancedTerms")}</span>
         <input
           key={text}
           className="field font-mono text-[12.5px]"
@@ -98,8 +98,8 @@ export function DueAdvanced({ st, onChange }: { st: Stage; onChange: (d: Due[]) 
 
 const fmt = (h: number, t: ReturnType<typeof useT>) =>
   h % 24 === 0 && h >= 48
-    ? t("settings.rischi.fmtGiorni", { count: h / 24 })
-    : t("settings.rischi.fmtOre", { count: h });
+    ? t("settings.rischi.fmtDays", { count: h / 24 })
+    : t("settings.rischi.fmtHours", { count: h });
 
 /** Linea del tempo: una barra per tappa, lunga quanto manca alla scadenza dal rilevamento. */
 export function Timeline({ stages }: { stages: Stage[] }) {
@@ -134,10 +134,10 @@ export function Timeline({ stages }: { stages: Stage[] }) {
       </ol>
       {none.length > 0 && (
         <p className="m-0 text-[12px] text-muted">
-          {t("settings.rischi.senzaScadenza", { names: none.map((x) => x.name).join(", ") })}
+          {t("settings.rischi.noDeadline", { names: none.map((x) => x.name).join(", ") })}
         </p>
       )}
-      <p className="m-0 text-[11.5px] text-muted">{t("settings.rischi.lineaNota")}</p>
+      <p className="m-0 text-[11.5px] text-muted">{t("settings.rischi.lineNote")}</p>
     </figure>
   );
 }

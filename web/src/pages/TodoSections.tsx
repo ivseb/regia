@@ -722,7 +722,7 @@ function WaitingActions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) =
       />
       <Target it={it} className="btn btn-quiet touch-44 no-underline">
         {/* Chi amministra non aspetta per forza: nella pagina trova i pulsanti per decidere d'ufficio. */}
-        {admin ? t("separation.decidi") : t("signature.voce.apri")}
+        {admin ? t("separation.decide") : t("signature.voce.open")}
       </Target>
     </div>
   );

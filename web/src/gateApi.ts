@@ -390,19 +390,19 @@ export const gateApi = {
 
 export const RULE_NAMES: Record<RuleKind, string> = {
   get requirements() {
-    return tr("governance.gateapi.requisiti_di_progetto");
+    return tr("governance.gateapi.project_requirements");
   },
   get vulnerabilities() {
     return tr("governance.vulnerabilities.vulnerabilita");
   },
   get change_approved() {
-    return tr("governance.gateapi.change_approvato");
+    return tr("governance.gateapi.change_approved");
   },
   get window() {
-    return tr("governance.gateapi.finestra_di_rilascio");
+    return tr("governance.gateapi.release_window");
   },
   get checks() {
-    return tr("governance.gateapi.controlli_della_pipeline");
+    return tr("governance.gateapi.pipeline_controls");
   },
   get tests() {
     return tr("alm.gate.name");
@@ -414,28 +414,28 @@ export const RULE_NAMES: Record<RuleKind, string> = {
     return tr("test.gate.name");
   },
   get security_test() {
-    return tr("governance.gateapi.test_di_sicurezza");
+    return tr("governance.gateapi.security_tests");
   },
   get condition() {
-    return tr("governance.gateapi.condizione_libera");
+    return tr("governance.gateapi.free_condition");
   },
 };
 
 export const RULE_HELP: Record<RuleKind, string> = {
   get requirements() {
-    return tr("governance.gateapi.ogni_requisito_applicabile_all_applicazione");
+    return tr("governance.gateapi.every_requirement_applicable_to_application");
   },
   get vulnerabilities() {
-    return tr("governance.gateapi.nessuna_cve_oltre_la_soglia");
+    return tr("governance.gateapi.no_cve_over_threshold");
   },
   get change_approved() {
-    return tr("governance.gateapi.la_richiesta_collegata_al_change");
+    return tr("governance.gateapi.request_linked_to_change");
   },
   get window() {
-    return tr("governance.gateapi.si_rilascia_solo_nei_giorni");
+    return tr("governance.gateapi.released_only_on_days");
   },
   get checks() {
-    return tr("governance.gateapi.i_controlli_scelti_sono_superati");
+    return tr("governance.gateapi.selected_controls_are_passed");
   },
   get tests() {
     return tr("alm.gate.help");
@@ -447,50 +447,50 @@ export const RULE_HELP: Record<RuleKind, string> = {
     return tr("test.gate.help");
   },
   get security_test() {
-    return tr("governance.gateapi.test_di_sicurezza_aiuto");
+    return tr("governance.gateapi.security_tests_help");
   },
   get condition() {
-    return tr("governance.gateapi.una_condizione_sui_dati_dell");
+    return tr("governance.gateapi.a_condition_on_the_data_of");
   },
 };
 
 /** Nome leggibile di un controllo della pipeline (gli stessi della politica); i nomi sconosciuti restano com'sono. */
 const CHECK_LABELS: Record<string, string> = {
   get test() {
-    return tr("governance.gateapi.test_automatici");
+    return tr("governance.gateapi.automated_tests");
   },
   get tests() {
-    return tr("governance.gateapi.test_automatici");
+    return tr("governance.gateapi.automated_tests");
   },
   get unit() {
-    return tr("governance.gateapi.test_automatici");
+    return tr("governance.gateapi.automated_tests");
   },
   get lint() {
-    return tr("governance.gateapi.qualita_del_codice");
+    return tr("governance.gateapi.code_quality");
   },
   get secrets() {
-    return tr("governance.gateapi.segreti_nel_codice");
+    return tr("governance.gateapi.secrets_in_code");
   },
   get dependencies() {
-    return tr("governance.gateapi.dipendenze_vulnerabili");
+    return tr("governance.gateapi.vulnerable_dependencies");
   },
   get cves() {
-    return tr("governance.gateapi.dipendenze_vulnerabili");
+    return tr("governance.gateapi.vulnerable_dependencies");
   },
   get cve() {
-    return tr("governance.gateapi.dipendenze_vulnerabili");
+    return tr("governance.gateapi.vulnerable_dependencies");
   },
   get sca() {
-    return tr("governance.gateapi.dipendenze_vulnerabili");
+    return tr("governance.gateapi.vulnerable_dependencies");
   },
   get sast() {
-    return tr("governance.gateapi.analisi_statica_della_sicurezza");
+    return tr("governance.gateapi.static_security_analysis");
   },
   get image() {
-    return tr("governance.gateapi.immagine_del_container");
+    return tr("governance.gateapi.container_image");
   },
   get container() {
-    return tr("governance.gateapi.immagine_del_container");
+    return tr("governance.gateapi.container_image");
   },
 };
 export const checkLabel = (name: string): string => CHECK_LABELS[name.toLowerCase()] ?? name;

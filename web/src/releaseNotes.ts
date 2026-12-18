@@ -30,11 +30,7 @@ export function releaseNotesMarkdown(d: ReleaseDetail, t: Tr, day: (iso: string)
     `# ${releaseName(r.service, r.version)}`,
     "",
     t(
-      planned
-        ? "releases.manage.note_pianificato"
-        : r.environment
-          ? "releases.note.meta"
-          : "environments.pubblicata.note",
+      planned ? "releases.manage.notes_planned" : r.environment ? "releases.note.meta" : "environments.pubblicata.note",
       {
         ambiente: r.environment,
         data: day(r.at),
@@ -60,7 +56,7 @@ export function releaseNotesMarkdown(d: ReleaseDetail, t: Tr, day: (iso: string)
   }
   const omitted = planned ? 0 : d.items.filter((i) => i.proof !== "manifest" && i.proof !== "attested").length;
   if (omitted) lines.push("", t("releases.scope.omitted", { n: omitted }));
-  if (d.items.length === 0) lines.push("", t("releases.note.vuote"));
+  if (d.items.length === 0) lines.push("", t("releases.note.empty_many"));
   return lines.join("\n") + "\n";
 }
 

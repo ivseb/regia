@@ -3,10 +3,10 @@ import type { Source } from "../types";
 
 export default {
   // «Da fare»
-  "todo.hints.sei": "Sei: {roles}",
-  "todo.hints.mostra": "mostra",
-  "todo.hints.nascondi": "Nascondi",
-  "todo.hints.accessiAParte": "È una sezione a parte: non è compresa nel conteggio «cose aspettano te» in alto.",
+  "todo.hints.youAre": "Sei: {roles}",
+  "todo.hints.show": "mostra",
+  "todo.hints.hide": "Nascondi",
+  "todo.hints.separateLogins": "È una sezione a parte: non è compresa nel conteggio «cose aspettano te» in alto.",
   "todo.hints.esito.approve": "Approva: se tutti approvano, la richiesta passa in «{phase}».",
   "todo.hints.esito.approveStay": "Approva: la richiesta resta nella fase in cui è.",
   "todo.hints.esito.conditions":

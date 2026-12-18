@@ -20,14 +20,14 @@ export default {
   "handover.page.kind.delegation": "Substitutions where they are the substitute",
   "handover.page.ruolo": "{role} of “{title}” ({type})",
   "handover.page.passo": "“{title}”, step {step}",
-  "handover.page.delegaArea": "{area}: the whole area",
-  "handover.page.delegaOggetto": "{area}: {key}",
+  "handover.page.delegateArea": "{area}: the whole area",
+  "handover.page.delegateSubject": "{area}: {key}",
   "handover.page.sostituto": "substitutes {who} until {until}",
-  "handover.page.sostitutiNota":
+  "handover.page.substitutesNote":
     "Substitutions where they are the substitute are closed: whoever named them picks someone else.",
-  "handover.page.passaA": "Hand everything over to",
-  "handover.page.passaESospendi": "Hand over and suspend",
-  "handover.page.sospendiSenza": "Suspend without handing over",
+  "handover.page.switchTo": "Hand everything over to",
+  "handover.page.switchAndSuspend": "Hand over and suspend",
+  "handover.page.suspendWithout": "Suspend without handing over",
   "handover.page.motivo": "Handover for the suspension of {who}",
   "handover.page.parziale":
     "{moved} items handed over, {failed} not: the suspension waits. Fix the rows with an error or suspend without handing them over.",

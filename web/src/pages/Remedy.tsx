@@ -43,9 +43,9 @@ export function remedyLabel(r: Remedy, t: ReturnType<typeof useT>): string {
     case "risk_assessment":
       return t("remedy.page.riskAssessment");
     case "incident_postmortem":
-      return t("risks.norme.rimedio.postmortem");
+      return t("risks.norme.remedy.postmortem");
     case "incident_notifications":
-      return t("risks.norme.rimedio.notifiche");
+      return t("risks.norme.remedy.notifiche");
     default:
       return t("remedy.open");
   }

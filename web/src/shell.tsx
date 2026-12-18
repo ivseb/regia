@@ -483,7 +483,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
                 to={"/platform/organizations" as never}
                 className="-mt-3 flex min-h-11 shrink-0 items-center text-[12.5px] text-muted underline hover:text-fg md:min-h-0"
               >
-                {t("organizations.gestisci")}
+                {t("organizations.manage")}
               </Link>
             )}
             <button
@@ -555,7 +555,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
                 data-testid="menu-mostra-tutto"
                 onClick={() => setShowAll(!showAll)}
               >
-                {showAll ? t("shell.menuHints.soloMio") : t("shell.menuHints.mostraTutto")}
+                {showAll ? t("shell.menuHints.onlyMine") : t("shell.menuHints.showAll")}
               </button>
             )}
             <div className="mt-auto flex flex-col gap-3 border-t border-hair pt-4">
@@ -1016,7 +1016,7 @@ function MenuIcone(p: MenuIconeProps) {
           )}
           {me.is_platform_admin && (
             <Link to={"/platform/organizations" as never} className="text-[12.5px] text-muted underline hover:text-fg">
-              {t("organizations.gestisci")}
+              {t("organizations.manage")}
             </Link>
           )}
         </div>
@@ -1214,7 +1214,7 @@ function MenuIcone(p: MenuIconeProps) {
                 data-testid="menu-mostra-tutto"
                 onClick={() => p.mostraTutto!.set(!p.mostraTutto!.on)}
               >
-                {p.mostraTutto.on ? t("shell.menuHints.soloMio") : t("shell.menuHints.mostraTutto")}
+                {p.mostraTutto.on ? t("shell.menuHints.onlyMine") : t("shell.menuHints.showAll")}
               </button>
             )}
             <ThemeSwitch />
@@ -1669,7 +1669,7 @@ function OrgSelect({ me, onPick, className = "" }: { me: Me; onPick: (tenantId: 
         {me.tenants.map((o) => (
           <option key={o.tenant_id} value={o.tenant_id} disabled={!!o.status && o.status !== "active"}>
             {o.status && o.status !== "active"
-              ? tr("organizations.sospesaTra", { name: o.name })
+              ? tr("organizations.suspendedBetween", { name: o.name })
               : o.tenant_id !== me.active_tenant?.tenant_id && altrove.has(o.tenant_id)
                 ? tr("organizations.conDaFare", { name: o.name, count: altrove.get(o.tenant_id)! })
                 : o.name}

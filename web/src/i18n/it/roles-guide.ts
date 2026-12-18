@@ -4,12 +4,12 @@ import type { Source } from "../types";
 export default {
   // 1. Ruoli: a cosa serve ciascuno, e quelli per le macchine a parte
   "roles.guide.persone": "Ruoli per le persone",
-  "roles.guide.macchine": "Ruoli per le macchine (token API)",
-  "roles.guide.macchineAiuto":
+  "roles.guide.machines": "Ruoli per le macchine (token API)",
+  "roles.guide.machinesHelp":
     "Servono ai token API delle pipeline e della raccolta delle evidenze: a una persona non servono.",
   "roles.guide.pm":
     "Il project manager non è un ruolo qui: si sceglie in ogni progetto (scheda del progetto, «Persone»). Per lavorarci serve il ruolo «Editor», che dà la possibilità di creare e modificare elementi.",
-  "roles.guide.segretario":
+  "roles.guide.secretary":
     "Presidente, segretario e membri di un comitato non sono ruoli: si scelgono nel comitato (Governance → Organi e sedute).",
   "roles.guide.desc.tenant_admin": "Gestisce persone, ruoli, gruppi, sicurezza e integrazioni; vede e fa tutto.",
   "roles.guide.desc.editor":

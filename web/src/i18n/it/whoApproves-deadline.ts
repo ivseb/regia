@@ -12,8 +12,8 @@ export default {
   "whoApproves.approva.scadenza.nessuna": "Nessuna scadenza per la decisione.",
   "whoApproves.approva.cambia.scadenza":
     "La scadenza della decisione passa da {prima} a {dopo} giorni lavorativi (0 = nessuna).",
-  "whoApproves.approva.cambia.scadenzaTolta": "La decisione non avrà più una scadenza.",
-  "whoApproves.approva.cambia.ruoloMancante": {
+  "whoApproves.approva.cambia.deadlineRemoved": "La decisione non avrà più una scadenza.",
+  "whoApproves.approva.cambia.roleMissing": {
     one: "Attenzione: {count} {cosa} in corso non ha «{role}». Chiedendo l'approvazione si fermerebbe finché qualcuno non lo assegna.",
     other:
       "Attenzione: {count} {cosa} in corso non hanno «{role}». Chiedendo l'approvazione si fermerebbero finché qualcuno non lo assegna.",

@@ -5,11 +5,11 @@ import type it from "../it/projects-budget-reports";
 export default {
   "projects.contesto.costi": "Project total {key}",
   "projects.contesto.richiesta": "Request {key} and its impacts only",
-  "projects.contesto.contati": "Includes linked requests and work from each area. Each cost is counted once.",
+  "projects.contesto.counted": "Includes linked requests and work from each area. Each cost is counted once.",
   "projects.contesto.resto": "Of which {amount} is outside this request",
   "projects.contesto.stima":
     "Impacts describe the scope and initial estimates. Manage dates and progress in the project work packages.",
-  "projects.contesto.apri": "Open the plan for {key}",
+  "projects.contesto.open": "Open the plan for {key}",
   "projects.contesto.parte": "Work package {key}",
   "projects.contesto.iniziale": "Initial estimates by area",
   "projects.overview.reason.scope_changed": "Items added or removed compared with the baseline",

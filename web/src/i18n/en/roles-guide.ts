@@ -4,12 +4,12 @@ import type it from "../it/roles-guide";
 
 export default {
   "roles.guide.persone": "Roles for people",
-  "roles.guide.macchine": "Roles for machines (API tokens)",
-  "roles.guide.macchineAiuto":
+  "roles.guide.machines": "Roles for machines (API tokens)",
+  "roles.guide.machinesHelp":
     "They are for the API tokens of pipelines and evidence collection: a person has no use for them.",
   "roles.guide.pm":
     'The project manager is not a role here: you choose it in each project (the project page, "People"). To work on a project the person needs the "Editor" role, which lets them create and edit items.',
-  "roles.guide.segretario":
+  "roles.guide.secretary":
     "Chair, secretary and members of a committee are not roles: you choose them in the committee (Governance → Bodies and meetings).",
   "roles.guide.desc.tenant_admin":
     "Manages people, roles, groups, security and integrations; sees and does everything.",

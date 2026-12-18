@@ -76,7 +76,7 @@ export function ControlSection({ refKey }: { refKey: string }) {
  *  che oggi registrano evidenze automatiche (si scelgono con le caselle, non si digitano). */
 const COLLECTOR_NAMES: Record<string, string> = {
   get "devsecops.release"() {
-    return tr("governance.compliancesections.rilasci_e_gate_devsecops");
+    return tr("governance.compliancesections.releases_and_devsecops_gates");
   },
   get "devsecops.gate"() {
     return tr("selectors.raccolta.gate");
@@ -91,7 +91,7 @@ const COLLECTOR_NAMES: Record<string, string> = {
     return tr("selectors.raccolta.continuita");
   },
   get "iam.access_review"() {
-    return tr("selectors.raccolta.accessi");
+    return tr("selectors.raccolta.logins");
   },
 };
 const collectorName = (k: string) => COLLECTOR_NAMES[k] ?? k;
@@ -146,7 +146,7 @@ function ControlFacts({ c, refKey }: { c: ControlView; refKey: string }) {
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label text-muted">{tr("governance.compliance.frequenza_di_verifica")}</span>
+            <span className="label text-muted">{tr("governance.compliance.check_frequency")}</span>
             <Select
               className="field"
               value={form.frequency}
@@ -170,7 +170,7 @@ function ControlFacts({ c, refKey }: { c: ControlView; refKey: string }) {
             </Select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label text-muted">{tr("governance.compliancesections.automazione")}</span>
+            <span className="label text-muted">{tr("governance.compliancesections.automation_it")}</span>
             <Select
               className="field"
               value={form.automation}
@@ -217,12 +217,12 @@ function ControlFacts({ c, refKey }: { c: ControlView; refKey: string }) {
           rows={[
             [
               tr("governance.compliance.responsabile"),
-              c.owner || <span className="text-danger">{tr("governance.compliance.da_indicare")}</span>,
+              c.owner || <span className="text-danger">{tr("governance.compliance.to_specify")}</span>,
             ],
             [tr("governance.compliance.frequenza"), FREQUENCIES[c.frequency]],
             [tr("governance.compliance.tipo"), `${CONTROL_KINDS[c.kind]}, ${AUTOMATIONS[c.automation]}`],
             [
-              tr("governance.compliance.efficacia_2"),
+              tr("governance.compliance.effectiveness_2"),
               <span className={c.effectiveness === "ineffective" ? "text-danger" : ""}>
                 {EFFECTIVENESS[c.effectiveness]}
                 {c.assessed_at && (
@@ -230,7 +230,7 @@ function ControlFacts({ c, refKey }: { c: ControlView; refKey: string }) {
                     {" "}
                     · {c.assessed_by}, {date(c.assessed_at)}
                     {c.next_review
-                      ? tr("governance.compliancesections.prossima_revisione_entro_il", { date: date(c.next_review) })
+                      ? tr("governance.compliancesections.next_review_by", { date: date(c.next_review) })
                       : ""}
                   </span>
                 )}
@@ -238,7 +238,7 @@ function ControlFacts({ c, refKey }: { c: ControlView; refKey: string }) {
               </span>,
             ],
             [
-              tr("governance.compliancesections.raccolte"),
+              tr("governance.compliancesections.collections"),
               c.collectors.length ? (
                 <span>
                   {c.collectors.map((k, i) => (
@@ -265,7 +265,7 @@ function ControlFacts({ c, refKey }: { c: ControlView; refKey: string }) {
           }}
         >
           <label className="flex flex-col gap-1">
-            <span className="label text-muted">{tr("governance.compliancesections.valuta_l_efficacia")}</span>
+            <span className="label text-muted">{tr("governance.compliancesections.assess_effectiveness")}</span>
             <Select className="field" value={eff} onChange={(e) => setEff(e.target.value)}>
               <option value="effective">{tr("governance.compliancesections.efficace")}</option>
               <option value="partial">{tr("governance.compliancesections.parziale")}</option>
@@ -281,7 +281,7 @@ function ControlFacts({ c, refKey }: { c: ControlView; refKey: string }) {
               placeholder={
                 /* i18n-ok: confronto con lo stato */ eff === "effective"
                   ? tr("governance.compliancesections.facoltativa")
-                  : tr("governance.compliancesections.perche_non_e_piena")
+                  : tr("governance.compliancesections.why_not_full")
               }
             />
           </label>
@@ -335,7 +335,7 @@ function MappedRequirements({ c, refKey }: { c: ControlView; refKey: string }) {
           )
         }
       >
-        {tr("governance.compliancesections.requisiti_coperti")}
+        {tr("governance.compliancesections.requirements_covered")}
       </SectionTitle>
       {editing ? (
         <form
@@ -347,7 +347,7 @@ function MappedRequirements({ c, refKey }: { c: ControlView; refKey: string }) {
           }}
         >
           <RequirementRows rows={rows} onChange={setRows} />
-          <span className="text-[12px] text-muted">{tr("selectors.req.aiutoParziale")}</span>
+          <span className="text-[12px] text-muted">{tr("selectors.req.helpPartial")}</span>
           <ErrorNote error={save.error} />
           <span className="flex gap-2">
             <button className="btn btn-primary" disabled={save.isPending}>
@@ -378,17 +378,17 @@ function MappedRequirements({ c, refKey }: { c: ControlView; refKey: string }) {
                 <span className="text-[12px] text-muted">{tr("governance.compliancesections.parziale")}</span>
               )}
               {!r.current && (
-                <span className="text-[12px] text-muted">{tr("governance.compliancesections.versione_superata")}</span>
+                <span className="text-[12px] text-muted">{tr("governance.compliancesections.outdated_version")}</span>
               )}
               {r.current && !r.enabled && (
                 <span className="text-[12px] text-muted">
-                  {tr("governance.compliancesections.normativa_non_abilitata")}
+                  {tr("governance.compliancesections.regulation_not_enabled")}
                 </span>
               )}
             </li>
           ))}
           {c.requirements.length === 0 && (
-            <li className="py-1.5 text-muted">{tr("governance.compliancesections.nessun_requisito_collegato")}</li>
+            <li className="py-1.5 text-muted">{tr("governance.compliancesections.no_requirement_linked")}</li>
           )}
         </ul>
       )}
@@ -404,7 +404,7 @@ function EvidenceList({ c, refKey }: { c: ControlView; refKey: string }) {
         aside={
           c.can.add_evidence && !adding ? (
             <button className="text-[12.5px] text-accent" onClick={() => setAdding(true)}>
-              {tr("governance.compliancesections.aggiungi_evidenza")}
+              {tr("governance.compliancesections.add_evidence")}
             </button>
           ) : undefined
         }
@@ -418,13 +418,13 @@ function EvidenceList({ c, refKey }: { c: ControlView; refKey: string }) {
             <EvidenceLink e={e} />
             <span className="text-[12px] text-muted">
               {EVIDENCE_KINDS[e.kind] ?? e.kind} · {scopeLabel(e.scope)}
-              {e.validated_by ? tr("governance.compliancesections.validata_da", { validated_by: e.validated_by }) : ""}
-              {e.derived ? tr("governance.compliancesections.dalla_verifica_di_un_requisito") : ""}
+              {e.validated_by ? tr("governance.compliancesections.validated_by", { validated_by: e.validated_by }) : ""}
+              {e.derived ? tr("governance.compliancesections.from_requirement_check") : ""}
             </span>
           </li>
         ))}
         {c.evidence.length === 0 && (
-          <li className="py-1.5 text-muted">{tr("governance.compliancesections.nessuna_evidenza")}</li>
+          <li className="py-1.5 text-muted">{tr("governance.compliancesections.no_evidence")}</li>
         )}
       </ul>
     </section>
@@ -487,7 +487,7 @@ function NewEvidence({ controlKey, onDone }: { controlKey: string; onDone: () =>
           <option value="attachment">{tr("selectors.evidenza.allegato")}</option>
           <option value="link">{tr("governance.compliancesections.link")}</option>
           <option value="knowledge_page">{tr("governance.compliancesections.pagina_knowledge")}</option>
-          <option value="note">{tr("governance.compliancesections.nota_2")}</option>
+          <option value="note">{tr("governance.compliancesections.note_2")}</option>
         </Select>
       </label>
       <label className="flex flex-col gap-1">
@@ -530,7 +530,7 @@ function NewEvidence({ controlKey, onDone }: { controlKey: string; onDone: () =>
             required
             value={f.page}
             onChange={(v) => setF({ ...f, page: v })}
-            placeholder={tr("selectors.evidenza.cercaPagina")}
+            placeholder={tr("selectors.evidenza.searchPage")}
           />
         </label>
       )}
@@ -546,10 +546,10 @@ function NewEvidence({ controlKey, onDone }: { controlKey: string; onDone: () =>
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{tr("governance.compliancesections.vale_per")}</span>
         <Select className="field" value={f.scope} onChange={(e) => setF({ ...f, scope: e.target.value, target: "" })}>
-          <option value="tenant">{tr("governance.compliancesections.tutta_l_organizzazione")}</option>
-          <option value="application">{tr("governance.compliancesections.un_applicazione")}</option>
-          <option value="process">{tr("governance.compliancesections.un_processo")}</option>
-          <option value="legal_entity">{tr("governance.compliancesections.un_entita_legale")}</option>
+          <option value="tenant">{tr("governance.compliancesections.whole_organization")}</option>
+          <option value="application">{tr("governance.compliancesections.an_application")}</option>
+          <option value="process">{tr("governance.compliancesections.a_process")}</option>
+          <option value="legal_entity">{tr("governance.compliancesections.a_legal_entity")}</option>
         </Select>
       </label>
       {f.scope !== "tenant" ? (
@@ -561,7 +561,7 @@ function NewEvidence({ controlKey, onDone }: { controlKey: string; onDone: () =>
         <span />
       )}
       <label className="flex flex-col gap-1">
-        <span className="label text-muted">{tr("governance.compliancesections.valida_fino_al_vuoto_la")}</span>
+        <span className="label text-muted">{tr("governance.compliancesections.valid_until_empty_the")}</span>
         <input
           className="field"
           type="date"
@@ -572,14 +572,14 @@ function NewEvidence({ controlKey, onDone }: { controlKey: string; onDone: () =>
       <ErrorNote error={create.error} />
       <div className="flex gap-2 md:col-span-2">
         <button className="btn btn-primary" disabled={create.isPending}>
-          {tr("governance.compliancesections.salva_in_bozza")}
+          {tr("governance.compliancesections.save_as_draft")}
         </button>
         <button type="button" className="btn" onClick={onDone}>
           {tr("governance.compliance.annulla")}
         </button>
       </div>
       <p className="m-0 text-[12px] text-muted md:col-span-2">
-        {tr("governance.compliancesections.la_valida_un_altra_persona")}
+        {tr("governance.compliancesections.another_person_validates_it")}
       </p>
     </form>
   );
@@ -620,7 +620,7 @@ export function ScopeTargetSelect({
         required
         value={value}
         onChange={onChange}
-        placeholder={tr("selectors.evidenza.cercaProcesso")}
+        placeholder={tr("selectors.evidenza.searchProcess")}
         data-testid="perimetro-evidenza"
       />
     );
@@ -668,7 +668,7 @@ export function EvidenceSection({ refKey }: { refKey: string }) {
           ],
           [tr("governance.compliancesections.vale_per"), scopeLabel(e.scope)],
           [
-            tr("governance.compliancesections.validita"),
+            tr("governance.compliancesections.validity"),
             tr("governance.compliancesections.dal", {
               from: date(e.valid_from),
               to: e.valid_until ? tr("governance.compliancesections.al", { to: date(e.valid_until) }) : "",
@@ -691,13 +691,13 @@ export function EvidenceSection({ refKey }: { refKey: string }) {
                   {c.coverage === "partial" && (
                     <span className="text-[12px] text-muted">
                       {" "}
-                      · {tr("governance.compliancesections.copertura_parziale")}
+                      · {tr("governance.compliancesections.partial_coverage")}
                     </span>
                   )}
                   {c.via === "ai" && (
                     <span className="text-[12px] text-muted">
                       {" "}
-                      · {tr("governance.compliancesections.collegata_con_assistente")}
+                      · {tr("governance.compliancesections.linked_with_assistant")}
                     </span>
                   )}
                 </span>
@@ -727,12 +727,12 @@ export function EvidenceSection({ refKey }: { refKey: string }) {
           ...(e.page_restricted
             ? ([[tr("governance.compliancesections.pagina"), tr("projects.restricted")]] as [string, React.ReactNode][])
             : []),
-          [tr("governance.compliancesections.caricata_da"), e.created_by || "—"],
+          [tr("governance.compliancesections.uploaded_by"), e.created_by || "—"],
           ...(e.kind === "attachment"
             ? ([
                 [
                   tr("governance.compliancesections.allegati"),
-                  tr("governance.compliancesections.scheda_allegati", { attachments: e.attachments }),
+                  tr("governance.compliancesections.attachments_tab", { attachments: e.attachments }),
                 ],
               ] as [string, React.ReactNode][])
             : []),
@@ -743,10 +743,10 @@ export function EvidenceSection({ refKey }: { refKey: string }) {
                 <span>
                   {e.validated_by || e.collector}, {e.validated_at ? date(e.validated_at) : ""}{" "}
                   {e.signature_ok ? (
-                    <span className="text-ok">{tr("governance.compliancesections.integra")}</span>
+                    <span className="text-ok">{tr("governance.compliancesections.integrates")}</span>
                   ) : (
                     <span className="font-semibold text-danger">
-                      {tr("governance.compliancesections.il_contenuto_e_cambiato_dopo")}
+                      {tr("governance.compliancesections.content_changed_after")}
                     </span>
                   )}
                 </span>
@@ -775,14 +775,14 @@ export function EvidenceSection({ refKey }: { refKey: string }) {
       {/* Già approvata e firmata: non si riscrive. Chi può revocarla sa come rimediare. */}
       {e.source === "manual" && (e.status === "valid" || e.status === "expiring") && (
         <p className="m-0 max-w-3xl text-[12.5px] text-muted" data-testid="evidenza-bloccata">
-          {e.can.revoke ? tr("manageable.evidenza.bloccata_rimedio") : tr("manageable.evidenza.bloccata")}
+          {e.can.revoke ? tr("manageable.evidenza.blocked_remedy") : tr("manageable.evidenza.blocked")}
         </p>
       )}
       {(e.can.validate || e.can.reject || e.can.revoke) && (
         <form className="flex flex-wrap items-end gap-2" onSubmit={(ev) => ev.preventDefault()}>
           {e.can.validate && (
             <label className="flex flex-col gap-1">
-              <span className="label text-muted">{tr("governance.compliance.valida_fino_al")}</span>
+              <span className="label text-muted">{tr("governance.compliance.valid_until")}</span>
               <input className="field" type="date" value={until} onChange={(ev) => setUntil(ev.target.value)} />
             </label>
           )}
@@ -792,12 +792,12 @@ export function EvidenceSection({ refKey }: { refKey: string }) {
           </label>
           {e.can.validate && (
             <button className="btn btn-primary" onClick={() => act.mutate("validate")} disabled={act.isPending}>
-              {tr("governance.compliancesections.valida_e_firma")}
+              {tr("governance.compliancesections.validate_and_sign")}
             </button>
           )}
           {e.can.reject && (
             <button className="btn" onClick={() => act.mutate("reject")} disabled={act.isPending || !note.trim()}>
-              {tr("governance.compliancesections.respingi")}
+              {tr("governance.compliancesections.reject")}
             </button>
           )}
           {e.can.revoke && (
@@ -808,9 +808,7 @@ export function EvidenceSection({ refKey }: { refKey: string }) {
         </form>
       )}
       {e.status === "draft" && !e.can.validate && (
-        <p className="m-0 text-[12.5px] text-muted">
-          {tr("governance.compliancesections.in_attesa_della_validazione_da")}
-        </p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("governance.compliancesections.pending_validation_by")}</p>
       )}
       <ErrorNote error={act.error} />
     </section>
@@ -846,7 +844,7 @@ export function ApplicationCompliance({ appKey }: { appKey: string }) {
       </SectionTitle>
       <ErrorNote error={sc.error} />
       {s && s.frameworks.length === 0 && (
-        <p className="m-0 text-muted">{tr("governance.compliancesections.nessun_requisito_normativo_proprio_dell")}</p>
+        <p className="m-0 text-muted">{tr("governance.compliancesections.no_regulatory_requirement_own_of_the")}</p>
       )}
       {s?.frameworks.map((f) => (
         <div key={f.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-1.5">
@@ -906,9 +904,7 @@ export function RequirementLinks({ refKey }: { refKey: string }) {
       >
         {tr("governance.compliancesections.riferimenti_normativi")}
       </SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">
-        {tr("governance.compliancesections.la_verifica_di_questo_requisito")}
-      </p>
+      <p className="m-0 text-[12.5px] text-muted">{tr("governance.compliancesections.check_of_this_requirement")}</p>
       {editing ? (
         <form
           className="flex flex-col gap-2"
@@ -941,14 +937,12 @@ export function RequirementLinks({ refKey }: { refKey: string }) {
                   x.title
                 ) : (
                   <span className="text-muted">
-                    {tr("governance.compliancesections.non_presente_nelle_normative_importate")}
+                    {tr("governance.compliancesections.not_present_in_imported_regulations")}
                   </span>
                 )}
               </span>
               {x.from && (
-                <span className="text-[12px] text-muted">
-                  {tr("governance.compliancesections.dalla_voce_del_catalogo")}
-                </span>
+                <span className="text-[12px] text-muted">{tr("governance.compliancesections.from_catalog_entry")}</span>
               )}
             </li>
           ))}
@@ -1005,7 +999,7 @@ export function RequirementControlActions({ r }: { r: RequirementDetail }) {
     ) : null;
   if (!r.can_edit)
     return r.mapped_controls.length === 0 ? (
-      <span className="text-muted">{tr("governance.complianceSections.nessunoChi")}</span>
+      <span className="text-muted">{tr("governance.complianceSections.noneWho")}</span>
     ) : null;
   return (
     <div className="flex flex-col gap-2" data-testid="requisito-controlli">
@@ -1032,7 +1026,7 @@ export function RequirementControlActions({ r }: { r: RequirementDetail }) {
           }}
         >
           <label className="flex min-w-[240px] flex-1 flex-col gap-1">
-            <span className="label text-muted">{tr("governance.complianceSections.scegli")}</span>
+            <span className="label text-muted">{tr("governance.complianceSections.choose")}</span>
             <OptionSelect
               value={pick}
               onChange={setPick}
@@ -1042,7 +1036,7 @@ export function RequirementControlActions({ r }: { r: RequirementDetail }) {
             />
           </label>
           <button className="btn btn-primary" disabled={!pick || link.isPending}>
-            {tr("governance.complianceSections.collegaOk")}
+            {tr("governance.complianceSections.linkOk")}
           </button>
           <button type="button" className="btn" onClick={() => setMode("")}>
             {tr("governance.complianceSections.annulla")}
@@ -1062,13 +1056,13 @@ export function RequirementControlActions({ r }: { r: RequirementDetail }) {
           }}
         >
           <label className="flex min-w-[240px] flex-1 flex-col gap-1">
-            <span className="label text-muted">{tr("governance.complianceSections.nuovoTitolo")}</span>
+            <span className="label text-muted">{tr("governance.complianceSections.newTitle")}</span>
             <input
               className="field"
               required
               maxLength={300}
               value={title}
-              placeholder={tr("governance.complianceSections.nuovoEsempio")}
+              placeholder={tr("governance.complianceSections.newExample")}
               onChange={(e) => setTitle(e.target.value)}
             />
           </label>

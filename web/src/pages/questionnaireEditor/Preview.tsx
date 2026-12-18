@@ -68,7 +68,7 @@ export function Preview({
   try {
     evaluation = evaluate(def, facts, values);
   } catch {
-    return <p className="m-0 text-danger">{t("settings.qPreview.ilQuestionarioNonSi")}</p>;
+    return <p className="m-0 text-danger">{t("settings.qPreview.questionnaireCannot")}</p>;
   }
   const hidden = allQuestions(def).filter((q) => evaluation.visible[q.key] === false).length;
   const pct = evaluation.total ? Math.round((evaluation.answered / evaluation.total) * 100) : 0;
@@ -76,9 +76,9 @@ export function Preview({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <SectionTitle>{t("settings.qPreview.datiDellElementoSimulati")}</SectionTitle>
+        <SectionTitle>{t("settings.qPreview.simulatedElementData")}</SectionTitle>
         {used.length === 0 ? (
-          <p className="m-0 text-[12.5px] text-muted">{t("settings.qPreview.leCondizioniNonUsano")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("settings.qPreview.conditionsDoNotUse")}</p>
         ) : (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {used.map((k) => (
@@ -118,17 +118,17 @@ export function Preview({
               className="text-accent hover:underline"
               onClick={() => setAnswers(extremeAnswers(def))}
             >
-              {t("settings.qPreview.risposteMigliori")}
+              {t("settings.qPreview.bestAnswers")}
             </button>
             <button
               type="button"
               className="text-accent hover:underline"
               onClick={() => setAnswers(extremeAnswers(def, true))}
             >
-              {t("settings.qPreview.rispostePeggiori")}
+              {t("settings.qPreview.worstAnswers")}
             </button>
             <button type="button" className="text-muted underline" onClick={() => setAnswers({})}>
-              {t("settings.common.azzera")}
+              {t("settings.common.reset")}
             </button>
           </span>
         </div>
@@ -138,7 +138,7 @@ export function Preview({
       </div>
 
       {evaluation.scored && <ScoreBox ev={evaluation} def={def} outcomes={outcomes} />}
-      <DerivedList derived={evaluation.derived} title={t("settings.qPreview.prescrizioniERequisitiGenerati")} />
+      <DerivedList derived={evaluation.derived} title={t("settings.qPreview.prescriptionsAndRequirementsGenerated")} />
 
       <div className="flex flex-col gap-4 border-t-2 border-rule pt-3">
         <h3 className="m-0 text-[20px] font-bold">{def.name || t("settings.qPreview.questionario")}</h3>
@@ -159,7 +159,7 @@ export function Preview({
           canAnswer={() => true}
           sectionAside={(s) =>
             s.filled_by === "team" ? (
-              <span className="text-[12.5px] text-muted">{t("settings.qPreview.laCompilaSoloIl")}</span>
+              <span className="text-[12.5px] text-muted">{t("settings.qPreview.filledOnlyBy")}</span>
             ) : null
           }
           onChange={(k, v) => setAnswers((a) => ({ ...a, [k]: v }))}

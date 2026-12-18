@@ -20,7 +20,7 @@ export function PlanButton({
   if (canPlan) {
     return onClick ? (
       <button type="button" className="btn btn-primary" onClick={onClick} data-testid="apri-pianifica">
-        {tr("releases.manage.pianifica")}
+        {tr("releases.manage.plan")}
       </button>
     ) : (
       <Link
@@ -29,11 +29,11 @@ export function PlanButton({
         className="btn btn-primary no-underline"
         data-testid="apri-pianifica"
       >
-        {tr("releases.manage.pianifica")}
+        {tr("releases.manage.plan")}
       </Link>
     );
   }
-  const motivo = tr("panels.ril.pianifica.disattivo", { nomi: grantorsText(grantors ?? g.data?.names) });
+  const motivo = tr("panels.rel.plan.inactive", { nomi: grantorsText(grantors ?? g.data?.names) });
   return (
     <span className="flex flex-col items-start gap-1">
       <button
@@ -43,7 +43,7 @@ export function PlanButton({
         aria-describedby="pianifica-motivo"
         data-testid="apri-pianifica-disattivo"
       >
-        {tr("releases.manage.pianifica")}
+        {tr("releases.manage.plan")}
       </button>
       <span id="pianifica-motivo" className="max-w-[34ch] text-[12.5px] text-muted" data-testid="pianifica-motivo">
         {motivo}

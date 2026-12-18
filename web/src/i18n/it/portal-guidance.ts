@@ -3,12 +3,12 @@ import type { Source } from "../types";
 
 export default {
   // Portale: «Controlla e invia»
-  "portal.hints.nonIndicata": "non indicata",
+  "portal.hints.notIndicated": "non indicata",
   "portal.hints.mancano": "Mancano: {cosa}.",
-  "portal.hints.chiLaRiceve": "Chi la riceve dovrà chiedertelo.",
+  "portal.hints.whoReceivesIt": "Chi la riceve dovrà chiedertelo.",
   "portal.hints.completa": "Completa",
-  "portal.hints.inviaLoStesso": "Invia lo stesso",
-  "portal.required.obbligatori": "Sono obbligatorie per inviare la richiesta.",
+  "portal.hints.sendAnyway": "Invia lo stesso",
+  "portal.required.required": "Sono obbligatorie per inviare la richiesta.",
   "portal.required.vaiAl": "Vai a «{cosa}»",
   // Portale: con una bozza aperta della stessa voce.
   "portal.progress.chooseTitle": {

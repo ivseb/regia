@@ -148,11 +148,11 @@ export function PortalHome() {
         {!canSubmit && (
           <section
             className="flex max-w-[70ch] flex-col gap-1"
-            aria-label={t("shell.ritocchi.portale.soloLettura.title")}
+            aria-label={t("shell.tweaks.portale.viewOnly.title")}
             data-testid="portale-solo-lettura"
           >
-            <h2 className="m-0 text-[17px] font-bold">{t("shell.ritocchi.portale.soloLettura.title")}</h2>
-            <p className="m-0 text-muted">{t("shell.ritocchi.portale.soloLettura.testo")}</p>
+            <h2 className="m-0 text-[17px] font-bold">{t("shell.tweaks.portale.viewOnly.title")}</h2>
+            <p className="m-0 text-muted">{t("shell.tweaks.portale.viewOnly.testo")}</p>
           </section>
         )}
         {/* Le approvazioni che aspettano la sua decisione (è sponsor): prima di tutto. */}
@@ -797,11 +797,9 @@ function Wizard({
       {edit ? (
         <PortalHeader
           path={`${t("work.portal.path")} / ${edit.key}`}
-          title={edit.sent ? t("portal.correggi.title") : t("portal.ritorno.editTitle")}
+          title={edit.sent ? t("portal.fix.title") : t("portal.return.editTitle")}
         >
-          <p className="m-0 max-w-2xl text-muted">
-            {edit.sent ? t("portal.correggi.intro") : t("portal.ritorno.editIntro")}
-          </p>
+          <p className="m-0 max-w-2xl text-muted">{edit.sent ? t("portal.fix.intro") : t("portal.return.editIntro")}</p>
           {/* Il motivo del rinvio resta in vista mentre si corregge. */}
           {edit.returned && <ReturnedBox note={edit.returned} editing />}
         </PortalHeader>
@@ -930,7 +928,7 @@ function Wizard({
                     .join(", "),
                 })}
               </p>
-              <p className="m-0 text-muted">{t("portal.required.obbligatori")}</p>
+              <p className="m-0 text-muted">{t("portal.required.required")}</p>
               <div className="flex flex-wrap gap-2">
                 {blockers.map((m) => (
                   <button key={m} type="button" className="btn" onClick={() => go(stepOfMissing(entry, m))}>
@@ -968,7 +966,7 @@ function Wizard({
                     .join(", "),
                 })}
               </p>
-              <p className="m-0 text-[13px] text-muted">{t("portal.hints.chiLaRiceve")}</p>
+              <p className="m-0 text-[13px] text-muted">{t("portal.hints.whoReceivesIt")}</p>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -989,7 +987,7 @@ function Wizard({
                     fn();
                   }}
                 >
-                  {t("portal.hints.inviaLoStesso")}
+                  {t("portal.hints.sendAnyway")}
                 </button>
               </div>
             </div>
@@ -1020,7 +1018,7 @@ function Wizard({
                   >
                     {updateAndSend.isPending
                       ? t("work.portal.sending")
-                      : t("portal.ritorno.saveAndSend", { label: edit.send.label.toLocaleLowerCase() })}
+                      : t("portal.return.saveAndSend", { label: edit.send.label.toLocaleLowerCase() })}
                   </button>
                 )}
                 <button
@@ -1030,8 +1028,8 @@ function Wizard({
                   {update.isPending
                     ? t("work.portal.saving")
                     : edit.sent
-                      ? t("portal.correggi.save")
-                      : t("portal.ritorno.saveEdit")}
+                      ? t("portal.fix.save")
+                      : t("portal.return.saveEdit")}
                 </button>
               </>
             ) : cur === "invio" ? (
@@ -1048,7 +1046,7 @@ function Wizard({
             )}
             {edit ? (
               <button type="button" className="btn" onClick={() => edit.onDone(false)}>
-                {t("portal.ritorno.cancelEdit")}
+                {t("portal.return.cancelEdit")}
               </button>
             ) : (
               <>
@@ -1087,7 +1085,7 @@ function Wizard({
 /** «Perché è tornata da te» (o la motivazione dell'esito): il commento dell'ultimo passaggio di fase. */
 function ReturnedBox({ note, editing = false }: { note: NonNullable<PortalRequest["returned"]>; editing?: boolean }) {
   const t = useT();
-  const title = note.kind === "back" ? t("portal.ritorno.whyBack") : t("portal.ritorno.whyOutcome", { phase: note.to });
+  const title = note.kind === "back" ? t("portal.return.whyBack") : t("portal.return.whyOutcome", { phase: note.to });
   return (
     <section aria-label={title} className="flex flex-col gap-2 border-l-4 border-flag bg-sel/40 py-3 pr-3 pl-4">
       <h2 className="m-0 text-[17px] font-bold">{title}</h2>
@@ -1096,10 +1094,10 @@ function ReturnedBox({ note, editing = false }: { note: NonNullable<PortalReques
       </blockquote>
       <span className="text-[12.5px] text-muted">
         {note.by
-          ? t("portal.ritorno.byWhen", { name: note.by, when: date(note.at), from: note.from })
-          : t("portal.ritorno.when", { when: date(note.at), from: note.from })}
+          ? t("portal.return.byWhen", { name: note.by, when: date(note.at), from: note.from })
+          : t("portal.return.when", { when: date(note.at), from: note.from })}
       </span>
-      {note.kind === "back" && !editing && <span className="text-[13px]">{t("portal.ritorno.whatNow")}</span>}
+      {note.kind === "back" && !editing && <span className="text-[13px]">{t("portal.return.whatNow")}</span>}
     </section>
   );
 }
@@ -1225,7 +1223,7 @@ function NudgeBox({ r, onDone }: { r: PortalRequest; onDone: () => void }) {
   if (wait)
     return (
       <p className="m-0 text-[12.5px] text-muted" data-testid="sollecito-fatto">
-        {t("portal.sollecita.done", { when: ago(n.last!) })}
+        {t("portal.nudge.done", { when: ago(n.last!) })}
       </p>
     );
   if (!open) {
@@ -1236,28 +1234,28 @@ function NudgeBox({ r, onDone }: { r: PortalRequest; onDone: () => void }) {
         onClick={() => setOpen(true)}
         data-testid="sollecita-apri"
       >
-        {t("portal.sollecita.button")}
+        {t("portal.nudge.button")}
       </button>
     );
   }
   return (
     <form
       className="flex flex-col gap-2 border-l-2 border-flag pl-3"
-      aria-label={t("portal.sollecita.title")}
+      aria-label={t("portal.nudge.title")}
       onSubmit={(e) => {
         e.preventDefault();
         m.mutate();
       }}
     >
-      <h3 className="m-0 text-[14px] font-semibold">{t("portal.sollecita.title")}</h3>
-      <p className="m-0 text-[13px]">{t("portal.sollecita.what", { who: n.to.join(", ") })}</p>
+      <h3 className="m-0 text-[14px] font-semibold">{t("portal.nudge.title")}</h3>
+      <p className="m-0 text-[13px]">{t("portal.nudge.what", { who: n.to.join(", ") })}</p>
       <label className="flex flex-col gap-1">
-        <span className="label text-muted">{t("portal.sollecita.message")}</span>
+        <span className="label text-muted">{t("portal.nudge.message")}</span>
         <textarea className="field min-h-16" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
       </label>
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary min-h-[44px] md:min-h-0" disabled={m.isPending}>
-          {t("portal.sollecita.confirm")}
+          {t("portal.nudge.confirm")}
         </button>
         <button type="button" className="btn min-h-[44px] md:min-h-0" onClick={() => setOpen(false)}>
           {t("requesterWithdrawal.cancel")}
@@ -1412,12 +1410,12 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
         )}
         {edited && (
           <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[14px]">
-            {t("portal.ritorno.edited")}
+            {t("portal.return.edited")}
           </p>
         )}
         {corrected && (
           <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[14px]" data-testid="correzione-salvata">
-            {t("portal.correggi.saved")}
+            {t("portal.fix.saved")}
           </p>
         )}
         {r.my_role && (
@@ -1478,13 +1476,13 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
             {r.delivered && (
               <dl
                 className="m-0 flex max-w-2xl flex-col text-[14px]"
-                aria-label={t("portal.consegnato.title")}
+                aria-label={t("portal.delivered.title")}
                 data-testid="portale-consegnato"
               >
-                <dt className="label mb-1 text-muted">{t("portal.consegnato.title")}</dt>
+                <dt className="label mb-1 text-muted">{t("portal.delivered.title")}</dt>
                 {r.delivered.project && (
                   <div className="grid grid-cols-[90px_minmax(0,1fr)] gap-2 border-b border-hair py-1.5">
-                    <dd className="m-0 text-muted">{t("portal.consegnato.project")}</dd>
+                    <dd className="m-0 text-muted">{t("portal.delivered.project")}</dd>
                     <dd className="m-0 break-words">
                       <span className="font-mono text-[12.5px] text-accent">{r.delivered.project.key}</span>{" "}
                       {r.delivered.project.title}
@@ -1493,20 +1491,20 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                 )}
                 {!r.delivered.release && (
                   <div className="grid grid-cols-[90px_minmax(0,1fr)] gap-2 border-b border-hair py-1.5">
-                    <dd className="m-0 text-muted">{t("portal.consegnato.release")}</dd>
-                    <dd className="m-0 text-muted">{t("portal.consegnato.noRelease")}</dd>
+                    <dd className="m-0 text-muted">{t("portal.delivered.release")}</dd>
+                    <dd className="m-0 text-muted">{t("portal.delivered.noRelease")}</dd>
                   </div>
                 )}
                 {r.delivered.release && (
                   <div className="grid grid-cols-[90px_minmax(0,1fr)] gap-2 border-b border-hair py-1.5">
-                    <dd className="m-0 text-muted">{t("portal.consegnato.release")}</dd>
+                    <dd className="m-0 text-muted">{t("portal.delivered.release")}</dd>
                     <dd className="m-0 break-words">
                       {r.delivered.released_at
-                        ? t("portal.consegnato.releaseDate", {
+                        ? t("portal.delivered.releaseDate", {
                             version: r.delivered.release,
                             when: date(r.delivered.released_at),
                           })
-                        : t("portal.consegnato.releaseNoDate", { version: r.delivered.release })}
+                        : t("portal.delivered.releaseNoDate", { version: r.delivered.release })}
                     </dd>
                   </div>
                 )}
@@ -1590,10 +1588,10 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                   onClick={() => setEditing(true)}
                   data-testid="portale-correggi"
                 >
-                  {r.edit.sent ? t("portal.correggi.button") : t("portal.ritorno.edit")}
+                  {r.edit.sent ? t("portal.fix.button") : t("portal.return.edit")}
                 </button>
                 <span className="text-[12.5px] text-muted">
-                  {r.edit.sent ? t("portal.correggi.hint") : t("portal.ritorno.editHint")}
+                  {r.edit.sent ? t("portal.fix.hint") : t("portal.return.editHint")}
                 </span>
               </div>
             )}
@@ -1646,9 +1644,9 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                     >
                       {a.missing && a.missing.length > 0
                         ? r.path[0]?.state === "current" && a.to === r.path[1]?.name
-                          ? t("portal.azione.mancaInvio", { fields: a.missing.join(", ") })
+                          ? t("portal.azione.missingSubmission", { fields: a.missing.join(", ") })
                           : t("portal.azione.manca", { label: a.label, fields: a.missing.join(", ") })
-                        : t("portal.azione.bloccata", { label: a.label, why: (a.blocked ?? "").replace(/\.$/, "") })}
+                        : t("portal.azione.blocked", { label: a.label, why: (a.blocked ?? "").replace(/\.$/, "") })}
                     </p>
                   ))}
                 {resuming && (
@@ -1705,7 +1703,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
             {r.sponsor_note && (
               <p className="m-0 text-[12.5px] text-muted" data-testid="sponsor-note">
                 {r.sponsor_note}
-                {r.edit && editEntry?.sponsor === "requester" && ` ${t("portal.ritorno.sponsorYou")}`}
+                {r.edit && editEntry?.sponsor === "requester" && ` ${t("portal.return.sponsorYou")}`}
               </p>
             )}
             {r.followed_by.length === 0 ? (

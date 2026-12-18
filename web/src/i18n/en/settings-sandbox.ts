@@ -10,14 +10,14 @@ export default {
     "Before changing the processes, types, fields and release gates in use, try them in a test environment: a separate copy of the configuration. When it works, promote to the main one only what you choose.",
 
   "settings.prova.scope.title": "What is copied and what is promoted",
-  "settings.prova.scope.copia": "Copied:",
-  "settings.prova.scope.copiaTesto":
+  "settings.prova.scope.copy": "Copied:",
+  "settings.prova.scope.copyText":
     "types, fields and options, spaces, published processes, release gates, governance bodies, evaluation types, requirement catalogs and module settings. On request, also a small sample of items with generic titles and no texts, values or people.",
-  "settings.prova.scope.promuovi": "Promoted:",
-  "settings.prova.scope.promuoviTesto":
+  "settings.prova.scope.promote": "Promoted:",
+  "settings.prova.scope.promoteText":
     "fields (with options), types (with their fields), processes (as a new published version: requests already started stay on theirs, move them from the Processes page), release gates, governance bodies and requirement catalogs. Every promotion goes into the audit log of both environments.",
   "settings.prova.scope.no": "Neither copied nor promoted:",
-  "settings.prova.scope.noTesto":
+  "settings.prova.scope.noText":
     "people, roles and permissions, real data and documents, amounts and budgets, control applicability and effectiveness rules, integrations and tokens.",
 
   "settings.prova.none.title": "You do not have a test environment yet",
@@ -29,34 +29,34 @@ export default {
   "settings.prova.none.creating": "Creating the test environment…",
 
   "settings.prova.linked.title": "Linked test environment",
-  "settings.prova.linked.inProva": "You are in the test environment",
+  "settings.prova.linked.inTest": "You are in the test environment",
   "settings.prova.linked.prova": "The test environment is “{name}”.",
   "settings.prova.linked.principale": "The main one is “{name}”. Here you can change anything without touching it.",
   "settings.prova.linked.date": "Created on {created} · refreshed on {refreshed}",
   "settings.prova.linked.campione": "with a sample of items",
   "settings.prova.linked.entra": "Enter the test environment",
-  "settings.prova.linked.tornaPrincipale": "Back to the main one",
-  "settings.prova.linked.ricrea": "Recreate the test environment",
-  "settings.prova.linked.ricreaSpiega":
+  "settings.prova.linked.backToPrimary": "Back to the main one",
+  "settings.prova.linked.recreate": "Recreate the test environment",
+  "settings.prova.linked.recreateExplain":
     "The test environment starts over from a fresh copy of the main one: changes not promoted and items created in it are lost.",
-  "settings.prova.linked.ricreaConferma": "Yes, recreate it",
-  "settings.prova.linked.ricreo": "Recreating…",
+  "settings.prova.linked.recreateConfirm": "Yes, recreate it",
+  "settings.prova.linked.recreating": "Recreating…",
 
-  "settings.prova.promuovi.title": "Promote to the main one",
-  "settings.prova.promuovi.dallaProva":
+  "settings.prova.promote.title": "Promote to the main one",
+  "settings.prova.promote.fromTest":
     "Here is what you changed here compared to the starting copy. Choose what to bring to the main one.",
-  "settings.prova.promuovi.dalPrincipale":
+  "settings.prova.promote.fromMain":
     "Here is what the test environment changed compared to the starting copy. To promote, choose what to bring to the main one.",
-  "settings.prova.promuovi.nessuna": "No differences: the test environment is the same as the main one.",
-  "settings.prova.promuovi.fatto": {
+  "settings.prova.promote.nessuna": "No differences: the test environment is the same as the main one.",
+  "settings.prova.promote.fatto": {
     one: "Promoted {count} object to the main one.",
     other: "Promoted {count} objects to the main one.",
   },
-  "settings.prova.promuovi.bottone": { one: "Promote {count} object", other: "Promote {count} objects" },
-  "settings.prova.promuovi.promuovo": "Promoting…",
-  "settings.prova.promuovi.nota":
+  "settings.prova.promote.button": { one: "Promote {count} object", other: "Promote {count} objects" },
+  "settings.prova.promote.promoting": "Promoting…",
+  "settings.prova.promote.nota":
     "All or nothing: if an object is not valid in the main one, nothing changes. Processes become a new published version.",
-  "settings.prova.promuovi.scegli": "Promote “{name}”",
+  "settings.prova.promote.choose": "Promote “{name}”",
 
   "settings.prova.kind.field": "Fields",
   "settings.prova.kind.type": "Types",
@@ -67,12 +67,12 @@ export default {
   "settings.prova.change.added": "added",
   "settings.prova.change.modified": "changed",
   "settings.prova.change.removed": "removed",
-  "settings.prova.cosaCambia": "What changes",
+  "settings.prova.whatChanges": "What changes",
   "settings.prova.conflitto":
     "The main one also changed after the copy: promoting replaces its version. Not preselected.",
-  "settings.prova.nessunDettaglio": "No further detail.",
-  "settings.prova.nelPrincipale": "In the main one",
-  "settings.prova.nellaProva": "In the test environment",
+  "settings.prova.noDetail": "No further detail.",
+  "settings.prova.inMain": "In the main one",
+  "settings.prova.inSandbox": "In the test environment",
 
   "settings.prova.sub.field": "Field “{name}”",
   "settings.prova.sub.option": "Option “{name}”",

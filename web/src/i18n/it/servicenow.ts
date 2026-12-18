@@ -9,7 +9,7 @@ export default {
   "servicenow.tab.integrazioni": "Integrazioni",
   "servicenow.tab.servizi": "Servizi",
   "servicenow.tab.incidenti": "Incidenti e change",
-  "servicenow.tab.sincronizzazioni": "Sincronizzazioni",
+  "servicenow.tab.syncs": "Sincronizzazioni",
   "servicenow.prio.1": "1 · Critica",
   "servicenow.prio.2": "2 · Alta",
   "servicenow.prio.3": "3 · Moderata",

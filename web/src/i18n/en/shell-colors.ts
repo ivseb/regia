@@ -3,5 +3,5 @@ import type { Translation } from "../types";
 import type it from "../it/shell-colors";
 
 export default {
-  "shell.colori.section.grc": "Risk and compliance",
+  "shell.colors.section.grc": "Risk and compliance",
 } satisfies Translation<typeof it>;

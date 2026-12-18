@@ -89,7 +89,7 @@ function motivo(s: PrepStep, f: PrepFacts, recentDays: number): string {
     const altro = AZIONI.map((k) => f[k]).find((st) => st !== s.reason && st !== "ready");
     if (altro) out.push(tr(`prepare.motivo.actions.${altro}` as Key, { azioni: actionsIn(f, altro) }));
     else if (actionsIn(f, "ready"))
-      out.push(tr("prepare.motivo.actions.gia_pronta", { azioni: actionsIn(f, "ready") }));
+      out.push(tr("prepare.motivo.actions.already_ready", { azioni: actionsIn(f, "ready") }));
   }
   if (s.key === "renovate" && f.dependabot && (s.reason === "missing" || s.reason === "unknown"))
     out.push(tr("prepare.motivo.renovate.dependabot"));
@@ -126,7 +126,7 @@ function Azione({ app, s, v }: { app: PrepApp; s: PrepStep; v: PrepView }) {
       if (f.integration_id)
         return (
           <IntegrationLink kind={f.integration_kind} id={f.integration_id}>
-            {tr("prepare.azione.collega_repository")}
+            {tr("prepare.azione.link_repository")}
           </IntegrationLink>
         );
       const kinds = [...new Set(v.integrations.map((i) => i.kind))];
@@ -134,13 +134,13 @@ function Azione({ app, s, v }: { app: PrepApp; s: PrepStep; v: PrepView }) {
         return (
           <span className="flex flex-wrap gap-2">
             <Link to="/settings/integrations/github" className="btn no-underline">
-              {tr("prepare.collega_github")}
+              {tr("prepare.connect_github")}
             </Link>
             <Link to="/settings/integrations/gitea" className="btn no-underline">
-              {tr("prepare.collega_gitea")}
+              {tr("prepare.connect_gitea")}
             </Link>
             <Link to="/settings/integrations/gitlab" className="btn no-underline">
-              {tr("prepare.collega_gitlab")}
+              {tr("prepare.connect_gitlab")}
             </Link>
           </span>
         );
@@ -150,8 +150,8 @@ function Azione({ app, s, v }: { app: PrepApp; s: PrepStep; v: PrepView }) {
           {kinds.map((k) => (
             <IntegrationLink key={k} kind={k}>
               {kinds.length > 1
-                ? tr("prepare.azione.collega_su", { name: KIND_NAME[k] ?? k })
-                : tr("prepare.azione.collega_repository")}
+                ? tr("prepare.azione.link_on", { name: KIND_NAME[k] ?? k })
+                : tr("prepare.azione.link_repository")}
             </IntegrationLink>
           ))}
         </span>
@@ -214,8 +214,8 @@ type TecKey =
 function Technical({ s, f, servizio }: { s: PrepStep; f: PrepFacts; servizio: string }) {
   const yes = (b: boolean) => tr(b ? "prepare.tec.si" : "prepare.tec.no");
   const legge = [
-    f.profile_reads_sbom && tr("prepare.tec.legge_sbom"),
-    f.profile_reads_vulns && tr("prepare.tec.legge_scansione"),
+    f.profile_reads_sbom && tr("prepare.tec.law_sbom"),
+    f.profile_reads_vulns && tr("prepare.tec.law_scan"),
   ]
     .filter(Boolean)
     .join(", ");
@@ -231,12 +231,12 @@ function Technical({ s, f, servizio }: { s: PrepStep; f: PrepFacts; servizio: st
       add("associazione", f.mapping_status ? <span className="font-mono">{f.mapping_status}</span> : "—");
       break;
     case "release_scan":
-      add("profilo", f.profile || tr("prepare.tec.profilo_nessuno"));
-      add("legge", legge || tr("prepare.tec.legge_niente"));
+      add("profilo", f.profile || tr("prepare.tec.profile_none"));
+      add("legge", legge || tr("prepare.tec.law_nothing"));
       add("ultimo_rilascio", f.last_release_at ? day(f.last_release_at) : tr("prepare.tec.mai"));
       add(
         "ricevuti",
-        `${tr("prepare.tec.legge_sbom")}: ${yes(f.release_sbom)} · ${tr("prepare.tec.legge_scansione")}: ${yes(f.release_report)}`,
+        `${tr("prepare.tec.law_sbom")}: ${yes(f.release_sbom)} · ${tr("prepare.tec.law_scan")}: ${yes(f.release_report)}`,
       );
       break;
     case "weekly_scan":
@@ -256,7 +256,7 @@ function Technical({ s, f, servizio }: { s: PrepStep; f: PrepFacts; servizio: st
   }
   return (
     <details className="text-[12.5px]">
-      <summary className="cursor-pointer text-muted max-md:py-2.5">{tr("prepare.tecnici")}</summary>
+      <summary className="cursor-pointer text-muted max-md:py-2.5">{tr("prepare.technical")}</summary>
       <dl className="m-0 mt-1.5 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1">
         {rows.map(([k, val]) => (
           <div key={k} className="contents">
@@ -267,7 +267,7 @@ function Technical({ s, f, servizio }: { s: PrepStep; f: PrepFacts; servizio: st
       </dl>
       {s.key === "weekly_scan" && (
         <div className="mt-2 flex flex-col gap-1.5">
-          <p className="m-0 text-muted">{tr("prepare.tec.periodica_spiega")}</p>
+          <p className="m-0 text-muted">{tr("prepare.tec.periodic_explain")}</p>
           <PipelineSnippet kind={f.integration_kind} servizio={servizio} />
         </div>
       )}
@@ -295,7 +295,7 @@ function Passo({ app, s, n, v }: { app: PrepApp; s: PrepStep; n: number; v: Prep
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr(`prepare.serve.${s.key}`)}</p>
       <p className="m-0 max-w-3xl text-[13px]">
         {motivo(s, f, v.recent_days)}
-        {s.service && s.state !== "done" && <> {tr("prepare.nel_servizio", { service: s.service })}</>}
+        {s.service && s.state !== "done" && <> {tr("prepare.in_service", { service: s.service })}</>}
       </p>
       <Azione app={app} s={s} v={v} />
       <Technical s={s} f={f} servizio={serviceOf(app, s).name} />
@@ -308,7 +308,7 @@ function ByService({ app }: { app: PrepApp }) {
   if (app.services.length < 2) return null;
   return (
     <details className="text-[12.5px]">
-      <summary className="cursor-pointer text-muted max-md:py-2.5">{tr("prepare.per_servizio")}</summary>
+      <summary className="cursor-pointer text-muted max-md:py-2.5">{tr("prepare.per_service")}</summary>
       <div className="mt-1.5 overflow-x-auto">
         <table className="w-full border-collapse text-[12.5px]">
           <thead>
@@ -414,10 +414,13 @@ function Applicazione({ app, v, aperta, cambia }: { app: PrepApp; v: PrepView; a
           </Link>
         </h2>
         <span className="text-[12.5px] text-muted">
-          {app.team ?? tr("prepare.senza_team")} · {tr("prepare.servizi", { count: app.services.length })}
+          {app.team ?? tr("prepare.no_team")} · {tr("prepare.servizi", { count: app.services.length })}
         </span>
         <span className="w-full text-[12.5px] tabular md:hidden">
-          {tr("prepare.completati", { n: app.steps.filter((s) => s.state === "done").length, total: app.steps.length })}
+          {tr("prepare.completed_pl", {
+            n: app.steps.filter((s) => s.state === "done").length,
+            total: app.steps.length,
+          })}
         </span>
         <span className="flex w-full min-w-0 flex-wrap items-baseline gap-x-3 text-[12.5px] font-semibold md:ml-auto md:w-auto">
           {app.ready ? (
@@ -425,7 +428,7 @@ function Applicazione({ app, v, aperta, cambia }: { app: PrepApp; v: PrepView; a
           ) : !app.next_step ? (
             tr("oversight.missingTeam")
           ) : (
-            tr("prepare.prossimo", { step: nomePasso(app.next_step) })
+            tr("prepare.next", { step: nomePasso(app.next_step) })
           )}
           <button
             type="button"
@@ -435,7 +438,7 @@ function Applicazione({ app, v, aperta, cambia }: { app: PrepApp; v: PrepView; a
             onClick={cambia}
             data-testid="prepara-apri"
           >
-            {tr(aperta ? "prepare.chiudi_passi" : "prepare.apri_passi")}
+            {tr(aperta ? "prepare.close_steps" : "prepare.open_steps")}
           </button>
         </span>
       </div>
@@ -456,11 +459,11 @@ function Applicazione({ app, v, aperta, cambia }: { app: PrepApp; v: PrepView; a
 
 /** Lo stato degli ambienti in una riga: riconosciuti, da rivedere, ignorati. */
 function statusInWords(c: Config): string {
-  if (c.environments.length === 0) return tr("environments.rami.stato_vuoto");
+  if (c.environments.length === 0) return tr("environments.rami.status_empty");
   const st = environmentsStatus(c.environments);
-  const parts = [tr("environments.rami.stato_riconosciuti", { count: st.recognized })];
-  if (st.toReview) parts.push(tr("environments.rami.stato_da_rivedere", { count: st.toReview }));
-  if (st.ignorati) parts.push(tr("environments.rami.stato_ignorati", { count: st.ignorati }));
+  const parts = [tr("environments.rami.status_acknowledged", { count: st.recognized })];
+  if (st.toReview) parts.push(tr("environments.rami.status_to_review", { count: st.toReview }));
+  if (st.ignorati) parts.push(tr("environments.rami.status_ignored", { count: st.ignorati }));
   return parts.join(", ");
 }
 
@@ -479,7 +482,7 @@ function OrganizationEnvironments({ c }: { c: Config }) {
             aria-controls={id}
             onClick={() => setAperta((x) => !x)}
           >
-            {tr(aperta ? "environments.rami.chiudi" : "environments.rami.apri")}
+            {tr(aperta ? "environments.rami.close" : "environments.rami.open")}
           </button>
         }
       >
@@ -601,7 +604,7 @@ export function PreparaPage() {
             >
               <SectionTitle>{tr("prepare.riepilogo.titolo")}</SectionTitle>
               <p className="m-0 border-l-2 border-rule pl-3 text-[15px] font-semibold tabular">
-                {tr("prepare.riepilogo.pronte", { ready: r.ready, count: r.total })}
+                {tr("prepare.riepilogo.ready_plural", { ready: r.ready, count: r.total })}
               </p>
               {r.total > 0 && (
                 <p className="m-0 border-l-2 border-rule pl-3 text-[13.5px]">
@@ -609,11 +612,11 @@ export function PreparaPage() {
                     ? tr("oversight.missingTeam")
                     : r.most
                       ? tr("prepare.riepilogo.manca", { step: nomePasso(r.most), count: r.mostCount })
-                      : tr("prepare.riepilogo.tutto_fatto")}
+                      : tr("prepare.riepilogo.all_done")}
                 </p>
               )}
               {v.truncated && (
-                <p className="m-0 text-[12.5px] text-flag">{tr("prepare.troncato", { max: v.items.length })}</p>
+                <p className="m-0 text-[12.5px] text-flag">{tr("prepare.truncated", { max: v.items.length })}</p>
               )}
             </section>
             <section
@@ -624,7 +627,7 @@ export function PreparaPage() {
                 <span className="label text-muted">{tr("prepare.filtro.team")}</span>
                 <Select className="field py-1.5" value={team} onChange={(e) => setTeam(e.target.value)}>
                   <option value="">{tr("prepare.filtro.tutti")}</option>
-                  <option value="none">{tr("prepare.filtro.senza_team")}</option>
+                  <option value="none">{tr("prepare.filtro.no_team")}</option>
                   {v.teams.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name}
@@ -648,24 +651,24 @@ export function PreparaPage() {
                 {v.can_connect && (
                   <span className="flex flex-wrap gap-2">
                     <Link to="/settings/integrations/github" className="btn no-underline">
-                      {tr("prepare.collega_github")}
+                      {tr("prepare.connect_github")}
                     </Link>
                     <Link to="/settings/integrations/gitea" className="btn no-underline">
-                      {tr("prepare.collega_gitea")}
+                      {tr("prepare.connect_gitea")}
                     </Link>
                     <Link to="/settings/integrations/gitlab" className="btn no-underline">
-                      {tr("prepare.collega_gitlab")}
+                      {tr("prepare.connect_gitlab")}
                     </Link>
                   </span>
                 )}
               </div>
             )}
             {(v.items.length > 0 || team) && items.length === 0 && (
-              <p className="m-0 text-muted">{tr("prepare.vuoto_filtro")}</p>
+              <p className="m-0 text-muted">{tr("prepare.empty_filter")}</p>
             )}
             {soloDaFare && (
               <p className="m-0 text-[13px] tabular" role="status">
-                {tr("prepare.visibili", { shown: items.length, total: v.items.length })}
+                {tr("prepare.visible", { shown: items.length, total: v.items.length })}
               </p>
             )}
             {slice.controls}

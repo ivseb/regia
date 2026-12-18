@@ -119,18 +119,18 @@ function Block({
               className="inline-flex min-h-11 items-center text-accent underline md:min-h-0"
               data-testid={`progetto-${id}-modifica`}
             >
-              {e.readOnly ? t("config.progetto.apri") : t("config.progetto.modifica")}
+              {e.readOnly ? t("config.progetto.open") : t("config.progetto.modifica")}
             </Link>
           ) : (
             <span className="text-muted" data-testid={`progetto-${id}-gestisce`}>
-              {t("config.progetto.gestisce")}
+              {t("config.progetto.manages")}
             </span>
           )}
         </span>
       </div>
       {fromModel && (
         <p className="m-0 text-[12.5px] text-muted" data-testid={`progetto-${id}-modello`}>
-          {t("config.progetto.dalModello", { model: modelName(fromModel) })}
+          {t("config.progetto.fromModel", { model: modelName(fromModel) })}
         </p>
       )}
       {children}
@@ -164,7 +164,7 @@ function Fasi({ v, entries }: { v: ProjectView; entries: Entries }) {
           {others.length > 0 && (
             <details className="flex flex-col gap-2" data-testid="progetto-altri-modelli">
               <summary className="min-h-11 cursor-pointer py-2 text-accent md:min-h-0 md:py-0">
-                {t("config.progetto.fasi.altri", { count: others.length })}
+                {t("config.progetto.fasi.others_m", { count: others.length })}
               </summary>
               <div className="flex flex-col gap-3 pt-2">
                 {others.map((x) => (
@@ -179,8 +179,8 @@ function Fasi({ v, entries }: { v: ProjectView; entries: Entries }) {
       )}
       <p className="m-0 text-[12.5px] text-muted">{t("config.progetto.fasi.legenda")}</p>
       <p className="m-0 text-[13px]" data-testid="progetto-impostazioni">
-        {v.auto_from_request ? t("config.progetto.fasi.daRichiesta.si") : t("config.progetto.fasi.daRichiesta.no")}{" "}
-        {t("config.progetto.fasi.tolleranze", { days: v.tolerance_days, pct: v.tolerance_budget_pct })}{" "}
+        {v.auto_from_request ? t("config.progetto.fasi.fromRequest.si") : t("config.progetto.fasi.fromRequest.no")}{" "}
+        {t("config.progetto.fasi.tolerances", { days: v.tolerance_days, pct: v.tolerance_budget_pct })}{" "}
         {settings && (
           <Link to={settings.to} className="text-accent underline">
             {t("config.progetto.fasi.impostazioni")}
@@ -212,9 +212,9 @@ function Modello({ tpl }: { tpl: ProjectView["templates"][number] }) {
             <span>
               {p.name}
               {p.gate && (
-                <span className="ml-1 text-[12px] font-semibold" title={t("config.progetto.fasi.conCancello")}>
+                <span className="ml-1 text-[12px] font-semibold" title={t("config.progetto.fasi.withGate")}>
                   <span aria-hidden="true">◆</span>
-                  <span className="sr-only"> {t("config.progetto.fasi.conCancello")}</span>
+                  <span className="sr-only"> {t("config.progetto.fasi.withGate")}</span>
                 </span>
               )}
             </span>
@@ -266,16 +266,16 @@ function Iter({ p }: { p: PolicyDetail }) {
     context: p.rules.rules,
     ifText: (src) => phrase(src, names),
   };
-  const nameOf = (a: Approver) => p.names[approverKey(a)] ?? t("whoApproves.approva.nonTrovato");
+  const nameOf = (a: Approver) => p.names[approverKey(a)] ?? t("whoApproves.approva.notFound");
   return (
     <div className="flex flex-col gap-1.5" data-testid={`progetto-iter-${p.area}`}>
       <h3 className="m-0 text-[15px] font-bold">
         {t(`whoApproves.approva.area.${p.area}` as Key, { phase: "", process: "" })}
       </h3>
       {p.area === "project_gate" && (
-        <span className="text-[12.5px] text-muted">{t("config.progetto.approva.cancelloNota")}</span>
+        <span className="text-[12.5px] text-muted">{t("config.progetto.approva.gateNote")}</span>
       )}
-      {p.rules.rules.length === 0 && <span className="text-muted">{t("whoApproves.approva.nessunaApprovazione")}</span>}
+      {p.rules.rules.length === 0 && <span className="text-muted">{t("whoApproves.approva.noApproval")}</span>}
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
         {p.rules.rules.map((r, i) => {
           const names = stepNames(r.steps, nameOf);
@@ -285,7 +285,7 @@ function Iter({ p }: { p: PolicyDetail }) {
                 <span className="text-[12.5px] font-semibold">{thresholdLabel(p.rules.rules, i, fmt)}</span>
               )}
               {r.steps.length === 0 ? (
-                <span>{t("whoApproves.approva.nessunaApprovazione")}</span>
+                <span>{t("whoApproves.approva.noApproval")}</span>
               ) : (
                 <ol className="m-0 flex list-none flex-col gap-0.5 p-0">
                   {r.steps.map((s, j) => (
@@ -310,11 +310,11 @@ function Iter({ p }: { p: PolicyDetail }) {
       </ul>
       <span className="text-[12.5px] text-muted">
         {p.rules.due_days
-          ? t("config.progetto.approva.entro", { count: p.rules.due_days })
-          : t("config.progetto.approva.senzaScadenza")}
-        {p.open_requests > 0 && ` · ${t("config.progetto.approva.inAttesa", { count: p.open_requests })}`}
+          ? t("config.progetto.approva.within", { count: p.rules.due_days })
+          : t("config.progetto.approva.noDeadline")}
+        {p.open_requests > 0 && ` · ${t("config.progetto.approva.pending", { count: p.open_requests })}`}
         {p.managed_by.length > 0 &&
-          ` · ${t("config.progetto.approva.loGestisce", { names: p.managed_by.map((m) => m.name).join(", ") })}`}
+          ` · ${t("config.progetto.approva.managesIt", { names: p.managed_by.map((m) => m.name).join(", ") })}`}
       </span>
     </div>
   );
@@ -354,7 +354,7 @@ function Documenti({ v, entries, factNames }: { v: ProjectView; entries: Entries
             {gruppi.map(([fase, righe], gi) => (
               <StageGroup
                 key={fase}
-                fase={fase || t("config.progetto.documenti.senzaFase")}
+                fase={fase || t("config.progetto.documenti.noStage")}
                 righe={righe}
                 openedBy={gi < 2}
                 roleName={roleName}
@@ -398,7 +398,7 @@ function StageGroup({
       <summary className="flex min-h-11 cursor-pointer flex-wrap items-baseline gap-x-3 py-2 md:min-h-0">
         <span className="font-semibold">{fase}</span>
         <span className="text-[12.5px] text-muted">
-          {t("config.progetto.documenti.nDocumenti", { count: righe.length })}
+          {t("config.progetto.documenti.nDocuments", { count: righe.length })}
         </span>
       </summary>
       <table className="block w-full border-collapse text-left md:table" data-testid="progetto-documenti-tabella">
@@ -429,7 +429,7 @@ function StageGroup({
                 data-testid={`progetto-documento-${r.key}`}
               >
                 <td className={cella} data-label={t("config.progetto.documenti.fase")}>
-                  {r.phase || <span className="text-muted">{t("config.progetto.documenti.senzaFase")}</span>}
+                  {r.phase || <span className="text-muted">{t("config.progetto.documenti.noStage")}</span>}
                 </td>
                 <td className={cella} data-label={t("config.progetto.documenti.documento")}>
                   <span className="font-semibold">{r.name}</span>
@@ -443,7 +443,7 @@ function StageGroup({
                   {author || <span className="text-muted">{t("config.progetto.documenti.nessuno.autore")}</span>}
                 </td>
                 <td className={cella} data-label={t("config.progetto.documenti.approva")}>
-                  {approver || <span className="text-muted">{t("config.progetto.documenti.nessuno.approvatore")}</span>}
+                  {approver || <span className="text-muted">{t("config.progetto.documenti.nessuno.approver")}</span>}
                 </td>
               </tr>
             );
@@ -526,12 +526,12 @@ function Bodies({ v, entries }: { v: ProjectView; entries: Entries }) {
                     .map((w) => t(`config.progetto.organi.dove.${w}` as Key))
                     .join(t("whoApproves.approva.e")),
                 })}
-                {b.by_kind && ` · ${t("config.progetto.organi.perTipo")}`}
-                {b.bookable && ` · ${t("config.progetto.organi.prenotabile")}`}
+                {b.by_kind && ` · ${t("config.progetto.organi.perType")}`}
+                {b.bookable && ` · ${t("config.progetto.organi.bookable")}`}
               </span>
               {b.from_model && (
                 <span className="text-[12.5px] text-muted">
-                  {t("config.progetto.dalModello", { model: modelName(b.from_model) })}
+                  {t("config.progetto.fromModel", { model: modelName(b.from_model) })}
                 </span>
               )}
             </li>
@@ -554,20 +554,18 @@ function Report({ v, entries }: { v: ProjectView; entries: Entries }) {
         className="m-0 grid grid-cols-1 gap-x-6 gap-y-1.5 md:grid-cols-[14rem_1fr]"
         data-testid="progetto-report-dati"
       >
-        <dt className="text-muted">{t("config.progetto.report.periodicita")}</dt>
+        <dt className="text-muted">{t("config.progetto.report.periodicity")}</dt>
         <dd className="m-0 font-semibold">{FREQUENCIES[r.frequency]}</dd>
         {!off && (
           <>
-            <dt className="text-muted">{t("config.progetto.report.promemoria")}</dt>
-            <dd className="m-0">{t("config.progetto.report.giorniPrima", { count: r.reminder_days })}</dd>
+            <dt className="text-muted">{t("config.progetto.report.reminder")}</dt>
+            <dd className="m-0">{t("config.progetto.report.daysBefore", { count: r.reminder_days })}</dd>
             <dt className="text-muted">{t("config.progetto.report.fasi")}</dt>
-            <dd className="m-0">
-              {r.phases.length > 0 ? r.phases.join(", ") : t("config.progetto.report.tutteLeFasi")}
-            </dd>
+            <dd className="m-0">{r.phases.length > 0 ? r.phases.join(", ") : t("config.progetto.report.allStages")}</dd>
           </>
         )}
-        <dt className="text-muted">{t("config.progetto.report.visione")}</dt>
-        <dd className="m-0">{t("config.progetto.report.visioneChi")}</dd>
+        <dt className="text-muted">{t("config.progetto.report.visibility")}</dt>
+        <dd className="m-0">{t("config.progetto.report.visibilityWho")}</dd>
         {r.regulatory.length > 0 && (
           <>
             <dt className="text-muted">{t("config.progetto.report.indicatori")}</dt>

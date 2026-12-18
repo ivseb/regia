@@ -614,7 +614,7 @@ function LinkResult({ link, emailed, onDone }: { link: OneTimeLink; emailed: boo
       value={absoluteLink(link)}
       note={t("settings.admin.linkNote", {
         date: dateTime(link.expires_at),
-        sent: emailed ? t("settings.admin.ePartitoAnchePer") : t("settings.admin.nonEPartitoPer"),
+        sent: emailed ? t("settings.admin.alsoStartedFor") : t("settings.admin.hasNotStartedFor"),
       })}
       onDone={onDone}
     />

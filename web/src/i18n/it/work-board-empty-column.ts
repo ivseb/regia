@@ -2,6 +2,6 @@
 import type { Source } from "../types";
 
 export default {
-  "work.colori.board.vuotoTitolo": "Ancora niente",
-  "work.colori.board.vuotoTesto": "Trascina qui una card.",
+  "work.colors.board.emptyTitle": "Ancora niente",
+  "work.colors.board.emptyText": "Trascina qui una card.",
 } satisfies Source;

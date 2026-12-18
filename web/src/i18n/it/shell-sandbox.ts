@@ -5,6 +5,6 @@ import type { Source } from "../types";
 export default {
   "shell.prova.titolo": "Ambiente di prova",
   "shell.prova.testo": "Stai lavorando su una copia: i dati veri non cambiano.",
-  "shell.prova.promuovi": "Promuovi nel principale",
+  "shell.prova.promote": "Promuovi nel principale",
   "shell.prova.torna": "Torna al principale",
 } satisfies Source;

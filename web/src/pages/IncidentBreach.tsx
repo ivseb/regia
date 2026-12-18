@@ -20,9 +20,7 @@ export function IncidentBreach({ p }: { p: IncidentPrivacy }) {
       data-testid="violazione-dati"
       className={`flex flex-col gap-1 border-l-[3px] pl-3 text-[13px] ${p.status === "overdue" ? "border-danger" : pending ? "border-flag" : "border-rule"}`}
     >
-      <p className="m-0 font-semibold">
-        {toAssess ? t("privacy.page.incidenteTitolo") : t("application.breach.title")}
-      </p>
+      <p className="m-0 font-semibold">{toAssess ? t("privacy.page.incidentTitle") : t("application.breach.title")}</p>
       <p className="m-0">
         {p.source === "application"
           ? t("application.breach.why.application", { apps: p.applications.join(", ") })
@@ -34,7 +32,7 @@ export function IncidentBreach({ p }: { p: IncidentPrivacy }) {
           <Countdown due={p.deadline_at} />
         </p>
       )}
-      {toAssess && <p className="m-0">{t("privacy.page.incidenteDaValutare")}</p>}
+      {toAssess && <p className="m-0">{t("privacy.page.incidentToAssess")}</p>}
       {p.status === "notified" && (
         <p className="m-0">{t("application.breach.notified", { when: dateTime(p.notified_at) })}</p>
       )}

@@ -156,10 +156,10 @@ export default {
   "knowledge.main.home.pages": { one: "{count} page", other: "{count} pages" },
   "knowledge.main.home.adminOnly": "administration only",
   "knowledge.main.home.toReview": "To review or approve",
-  "knowledge.chiFirma.fromPlan":
+  "knowledge.whoSigns.fromPlan":
     "Set by the document plan of project {project}, row «{row}»: who signs depends on the roles on the project.",
-  "knowledge.chiFirma.rule": "Open the rule",
-  "knowledge.chiFirma.manual": "Chosen by whoever manages the document, from «More → Controlled document».",
+  "knowledge.whoSigns.rule": "Open the rule",
+  "knowledge.whoSigns.manual": "Chosen by whoever manages the document, from «More → Controlled document».",
   "knowledge.send.title": "«{label}»: confirm?",
   "knowledge.send.empty": "The document is empty: reviewers would receive a blank page.",
   "knowledge.send.untouched":
@@ -312,8 +312,8 @@ export default {
   "knowledge.main.panel.toApproved": "switch to approved v{version}",
   "knowledge.main.panel.people": "Reviewers and approvers",
   "knowledge.main.panel.reviewers": "Reviewers",
-  "knowledge.main.panel.firmano": "Sign off",
-  "knowledge.nonControllato.firmano": "In the document plan, these people sign off: {names}.",
+  "knowledge.main.panel.sign": "Sign off",
+  "knowledge.notChecked.sign": "In the document plan, these people sign off: {names}.",
   "knowledge.main.panel.approvers": "Approvers",
   "knowledge.main.panel.tbd": "to be assigned",
   "knowledge.main.panel.sentBack": "Sent back to draft",
@@ -343,7 +343,7 @@ export default {
     other: "You are changing space: the page and its subpages ({count} in all) move to “{space}”, with new keys.",
   },
   "knowledge.move.conferma": "Move “{title}” to “{space}”?",
-  "knowledge.move.conferma2":
+  "knowledge.move.confirm2":
     "The key changes, but {key} keeps working in links and in texts that cite it. Who can see the page becomes who can see the new space.",
   "knowledge.move.si": "Yes, move",
   "knowledge.main.move.title": "Move “{title}”",

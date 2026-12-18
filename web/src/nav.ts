@@ -239,7 +239,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     ...(managesAny(me, "approvals") ? [{ to: "/settings/who-approves", label: tr("owners.chiApprova.title") }] : []),
     // Classi di deroga: chi amministra l'istanza, i processi o DevSecOps.
     ...(has("tenant.admin", "process.admin") || dsoAdmin
-      ? [{ to: "/settings/waivers", label: tr("waivers.nav.classi") }]
+      ? [{ to: "/settings/waivers", label: tr("waivers.nav.classes") }]
       : []),
     // Modifiche da approvare (quattro occhi): chi gestisce una parte della configurazione o amministra.
     ...(isAdmin ||
@@ -326,7 +326,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     { label: tr("shell.nav.section.demand"), module: "demand", items: demand },
     { label: tr("shell.nav.section.projects"), module: "work", icon: "list", items: projects },
     { label: tr("shell.nav.section.delivery"), module: "work", items: delivery },
-    { label: tr("shell.colori.section.grc"), module: "grc", items: grc },
+    { label: tr("shell.colors.section.grc"), module: "grc", items: grc },
     // Quando la prima voce ha il nome della sezione, la testata stessa è il collegamento (shell.tsx).
     { label: tr("shell.nav.devsecops"), module: "devsecops", items: devsecops },
     { label: tr("shell.nav.documents"), module: "knowledge", items: documents },
@@ -434,7 +434,7 @@ const GROUPS: Group[] = [
   {
     of: (to) => GRC_TABS.includes(to),
     make: (m, perms) =>
-      single(m, () => ({ to: firstOf(m, grcOrder(perms)), label: tr("shell.colori.section.grc"), also: GRC_TABS })),
+      single(m, () => ({ to: firstOf(m, grcOrder(perms)), label: tr("shell.colors.section.grc"), also: GRC_TABS })),
   },
   {
     of: (to) => to.startsWith("/lists/"),

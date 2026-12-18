@@ -167,8 +167,8 @@ function PlanView({ plan, refKey }: { plan: ProjectPlan; refKey: string }) {
             className="ml-auto"
             testId="piano-auto"
             label={t("projects.piano.autoPlan", { count: undated })}
-            question={t("projects.governo.autoPlan.question", { count: undated })}
-            confirmLabel={t("projects.governo.autoPlan.go")}
+            question={t("projects.governance.autoPlan.question", { count: undated })}
+            confirmLabel={t("projects.governance.autoPlan.go")}
             disabled={busy}
             onConfirm={() => void run(() => projectsApi.autoPlan(refKey))}
           />

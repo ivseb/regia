@@ -44,7 +44,7 @@ export const CRIT_NAME: Record<Crit, string> = {
     return critLabel("low", tr("governance.vulnapi.bassa"));
   },
   get none() {
-    return tr("governance.vulnapi.non_classificata");
+    return tr("governance.vulnapi.unclassified");
   },
 };
 export const STAGE_NAME: Record<string, string> = {
@@ -55,7 +55,7 @@ export const STAGE_NAME: Record<string, string> = {
     return tr("governance.vulnerabilities.presa_in_carico");
   },
   get in_progress() {
-    return tr("governance.vulnapi.in_correzione");
+    return tr("governance.vulnapi.in_fix");
   },
   get exception() {
     return tr("governance.vulnapi.eccezione");
@@ -64,10 +64,10 @@ export const STAGE_NAME: Record<string, string> = {
     return tr("governance.vulnapi.risolta");
   },
   get closed() {
-    return tr("governance.vulnapi.chiusa_automaticamente");
+    return tr("governance.vulnapi.closed_automatically");
   },
   get false_positive() {
-    return tr("governance.vulnapi.falso_positivo");
+    return tr("governance.vulnapi.false_positive");
   },
   get not_affected() {
     return tr("vulnerabilities.stadio.not_affected");

@@ -34,7 +34,7 @@ export function ModulesConfig() {
     return (
       <>
         <PageHeader path={t("settings.path.modules")} title={t("settings.modules.moduli")} />
-        <p className="px-4 text-muted md:px-7">{t("settings.common.serveIlPermessoAmministrare")}</p>
+        <p className="px-4 text-muted md:px-7">{t("settings.common.needAdminPermission")}</p>
       </>
     );
   }
@@ -48,13 +48,13 @@ export function ModulesConfig() {
     <>
       <PageHeader path={t("settings.path.modules")} title={t("settings.modules.moduli")} />
       <div className="flex max-w-[760px] flex-col gap-5 px-4 pb-8 md:px-7">
-        <p className="m-0 text-muted">{t("settings.modules.scegliQualiPartiDi")}</p>
+        <p className="m-0 text-muted">{t("settings.modules.chooseWhichPartsOf")}</p>
         {list.isPending && <Loading />}
         <ErrorNote error={list.error} />
         <a className="text-accent underline" href="/settings/people?tab=groups">
           {t("adoption.navLink")}
         </a>
-        <section aria-label={t("settings.modules.moduliDellOrganizzazione")} className="flex flex-col">
+        <section aria-label={t("settings.modules.orgModules")} className="flex flex-col">
           <SectionTitle>{t("settings.modules.moduli")}</SectionTitle>
           {items.map((m) => {
             const checked = on(m.key, m.enabled);
@@ -94,7 +94,7 @@ export function ModulesConfig() {
         </section>
         {changes.length > 0 && (
           <div role="status" className="flex flex-col gap-1 border border-rule p-3">
-            <span className="label">{t("settings.common.cosaCambia")}</span>
+            <span className="label">{t("settings.common.whatChanges")}</span>
             {turningOff.length > 0 && (
               <span>{t("settings.modules.turningOff", { names: turningOff.map((m) => m.name).join(", ") })}</span>
             )}
@@ -110,7 +110,7 @@ export function ModulesConfig() {
             disabled={changes.length === 0 || save.isPending}
             onClick={() => save.mutate()}
           >
-            {save.isPending ? t("settings.common.salvataggio") : t("settings.modules.salvaLeModifiche")}
+            {save.isPending ? t("settings.common.saving") : t("settings.modules.saveChanges")}
           </button>
           {changes.length > 0 && (
             <button className="btn" onClick={() => setDraft({})}>
@@ -121,7 +121,7 @@ export function ModulesConfig() {
         {justOn.map((k) => (
           <TasksModule key={k} module={k} />
         ))}
-        <p className="m-0 text-[12px] text-muted">{t("settings.modules.ilRevisoreRuoloAuditor")}</p>
+        <p className="m-0 text-[12px] text-muted">{t("settings.modules.reviewerAuditorRole")}</p>
       </div>
     </>
   );

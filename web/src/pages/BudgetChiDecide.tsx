@@ -42,7 +42,7 @@ export function BudgetChiDecide({
           slots={{
             link: (
               <Link to="/approvals" className="text-accent underline">
-                {t("budget.fin.leMieApprovazioni")}
+                {t("budget.fin.myApprovals")}
               </Link>
             ),
           }}
@@ -97,7 +97,7 @@ export function DecideTransfer({
   const step = open.find((s) => s.can_decide);
   return (
     <div className="flex flex-col gap-2 border-l-2 border-accent pl-3 text-[13px]" data-testid="trasferimento-decidi">
-      {open.length > 0 && <p className="m-0 font-semibold">{t("separation.trasferimento", { who: chi(t, open) })}</p>}
+      {open.length > 0 && <p className="m-0 font-semibold">{t("separation.transfer", { who: chi(t, open) })}</p>}
       {step && <DecideStep key={step.id} step={step} outcome={false} conditions={false} onDone={onDone} />}
       {(approval.can_remind || approval.can_withdraw) && (
         <div className="flex flex-wrap items-center gap-2">
@@ -119,7 +119,7 @@ export function OpenApproval({ elementKey }: { elementKey: string }) {
       search={{ tab: "approvals" }}
       className="block text-[12px] text-accent underline"
     >
-      {t("separation.apri")}
+      {t("separation.open")}
     </Link>
   );
 }

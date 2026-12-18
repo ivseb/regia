@@ -37,7 +37,7 @@ const TAB_LABELS: Record<GitHubTab, Key> = {
   integrations: "github.tab.integrazioni",
   repository: "github.tab.repository",
   profiles: "github.tab.profili",
-  syncs: "github.tab.sincronizzazioni",
+  syncs: "github.tab.syncs",
 };
 const NEW = "nuovo";
 const PATH = "/settings/integrations/github";
@@ -575,8 +575,8 @@ function IntegrationForm({
           <span className="label">{t("github.env")}</span>
           <input
             className="field font-mono"
-            placeholder={t("environments.pubblicata.campo_vuoto")}
-            title={t("environments.pubblicata.campo_aiuto")}
+            placeholder={t("environments.pubblicata.field_empty")}
+            title={t("environments.pubblicata.field_help")}
             value={env}
             aria-invalid={bad("release_environment")}
             onChange={(e) => setEnv(e.target.value)}
@@ -705,7 +705,7 @@ function IntegrationPanel({
           {t("github.tab.repository")}
         </Link>
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "syncs", integration: it.id }}>
-          {t("github.tab.sincronizzazioni")}
+          {t("github.tab.syncs")}
         </Link>
       </div>
       {result && (
@@ -1556,7 +1556,7 @@ function PreviewResult({ p }: { p: Preview }) {
         <dl className="m-0">
           <KV label="Release">
             <Trans
-              k={r.environment ? "github.releaseLine" : "environments.pubblicata.connettore"}
+              k={r.environment ? "github.releaseLine" : "environments.pubblicata.connector"}
               params={{ environment: r.environment, date: dateTime(r.at) }}
               slots={{
                 tag: <span className="font-mono">{p.release_tag}</span>,

@@ -37,10 +37,10 @@ export function SourceLink({ className = "" }: { className?: string }) {
             href={h.data.source}
             target="_blank"
             rel="noreferrer noopener"
-            title={t("brand.codiceSorgenteTitolo")}
+            title={t("brand.sourceCodeTitle")}
             className="text-inherit underline"
           >
-            {t("brand.codiceSorgente")}
+            {t("brand.sourceCode")}
           </a>
         </>
       )}

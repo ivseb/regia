@@ -63,7 +63,7 @@ function Fasi({ c, editable }: { c: CampagnaPagina; editable: boolean }) {
               <span className="label text-muted">{t("campaign.fasi.passo", { n: i + 1 })}</span>
               <span className="font-semibold break-words">{p.label}</span>
               <span className="text-[12.5px] text-muted">{intervallo(t, p)}</span>
-              {p.current && <span className="text-[12px] font-semibold text-accent">{t("campaign.faseCorrente")}</span>}
+              {p.current && <span className="text-[12px] font-semibold text-accent">{t("campaign.currentStage")}</span>}
             </li>
           ))}
         </ol>
@@ -174,9 +174,9 @@ function DeadlineRow({ s, onRemove }: { s: Scadenza; onRemove?: () => void }) {
         <button
           className="btn px-2 py-0.5"
           onClick={onRemove}
-          aria-label={t("campaign.scad.togli", { name: s.phase_label })}
+          aria-label={t("campaign.scad.drop", { name: s.phase_label })}
         >
-          {t("campaign.scad.rimuovi")}
+          {t("campaign.scad.remove")}
         </button>
       )}
     </li>
@@ -241,7 +241,7 @@ function NewDeadline({ c }: { c: CampagnaPagina }) {
         </label>
         {c.subgroup_field && (
           <label className="flex min-w-0 flex-col gap-1">
-            <span className="label text-muted">{t("campaign.scad.sottogruppo")}</span>
+            <span className="label text-muted">{t("campaign.scad.subgroup")}</span>
             <OptionSelect
               className="field"
               value={sub}
@@ -263,7 +263,7 @@ function NewDeadline({ c }: { c: CampagnaPagina }) {
       <ErrorNote error={add.error} />
       <div>
         <button className="btn btn-primary" disabled={add.isPending || !due || !phase}>
-          {t("campaign.scad.fissa")}
+          {t("campaign.scad.fixed")}
         </button>
       </div>
     </form>

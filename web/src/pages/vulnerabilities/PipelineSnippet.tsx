@@ -139,7 +139,7 @@ export function PipelineSnippet({ kind, servizio }: { kind: string; servizio: st
   const url = window.location.origin;
   const codice = piece(k, url, servizio);
   const nome = (s: { k: Sistema; nome: string | null }) =>
-    s.nome ?? tr(s.k === "altro" ? "prepare.pezzo.sistema.altro" : "prepare.pezzo.sistema.curl");
+    s.nome ?? tr(s.k === "altro" ? "prepare.piece.sistema.altro" : "prepare.piece.sistema.curl");
   const chosen = SISTEMI.find((s) => s.k === k)!;
   const cambia = (v: Sistema) => {
     setK(v);
@@ -158,11 +158,11 @@ export function PipelineSnippet({ kind, servizio }: { kind: string; servizio: st
   };
   return (
     <div className="flex flex-col gap-2" data-testid="pezzo-pipeline">
-      <p className="m-0 font-semibold">{tr("prepare.pezzo.titolo")}</p>
-      <p className="m-0 text-muted">{tr("prepare.pezzo.intro")}</p>
+      <p className="m-0 font-semibold">{tr("prepare.piece.titolo")}</p>
+      <p className="m-0 text-muted">{tr("prepare.piece.intro")}</p>
       <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
         <label className="flex min-w-[220px] flex-col gap-1">
-          <span className="label text-muted">{tr("prepare.pezzo.sistema")}</span>
+          <span className="label text-muted">{tr("prepare.piece.sistema")}</span>
           <Select
             className="field min-h-11 py-1.5"
             value={k}
@@ -177,10 +177,10 @@ export function PipelineSnippet({ kind, servizio }: { kind: string; servizio: st
           </Select>
         </label>
         <button type="button" className="btn min-h-11" onClick={duplicate} data-testid="pezzo-copia">
-          {tr("prepare.pezzo.copia")}
+          {tr("prepare.piece.copy")}
         </button>
         <span role="status" aria-live="polite" className="text-[12.5px] text-muted">
-          {copied ? tr("prepare.pezzo.copiato") : ""}
+          {copied ? tr("prepare.piece.copiato") : ""}
         </span>
       </div>
       <pre
@@ -191,12 +191,12 @@ export function PipelineSnippet({ kind, servizio }: { kind: string; servizio: st
         {codice}
       </pre>
       {!PROVATI.includes(k) && k !== "curl" && (
-        <p className="m-0 text-muted">{tr("prepare.pezzo.non_provato", { sistema: nome(chosen) })}</p>
+        <p className="m-0 text-muted">{tr("prepare.piece.not_tested", { sistema: nome(chosen) })}</p>
       )}
-      <p className="m-0 text-muted">{tr("prepare.pezzo.token")}</p>
+      <p className="m-0 text-muted">{tr("prepare.piece.token")}</p>
       <p className="m-0">
         <a href={DOCS_PIPELINE} target="_blank" rel="noreferrer noopener" className="text-accent underline">
-          {tr("prepare.pezzo.guida")}
+          {tr("prepare.piece.guida")}
         </a>
       </p>
     </div>

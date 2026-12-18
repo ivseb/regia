@@ -56,27 +56,25 @@ export function LinkChange({
         onClick={() => setOpen(true)}
         data-testid="collega-change-rilascio"
       >
-        {t(has ? "releases.correggi.cambia" : "releases.correggi.collega")}
+        {t(has ? "releases.fix.cambia" : "releases.fix.collega")}
       </button>
     );
   const ready = change.trim() !== "" || request !== "";
   return (
     <form
       className={`flex w-full max-w-2xl flex-col gap-3 border border-hair bg-bg p-3 ${className}`}
-      aria-label={t(has ? "releases.correggi.titoloCambia" : "releases.correggi.titoloCollega")}
+      aria-label={t(has ? "releases.fix.titleChange" : "releases.fix.titleLink")}
       data-testid="form-collega-change"
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
         if (ready) save.mutate();
       }}
     >
-      <p className="m-0 font-semibold">
-        {t(has ? "releases.correggi.titoloCambia" : "releases.correggi.titoloCollega")}
-      </p>
-      {current && <p className="m-0 text-[13px]">{t("releases.correggi.adesso", { change: current })}</p>}
+      <p className="m-0 font-semibold">{t(has ? "releases.fix.titleChange" : "releases.fix.titleLink")}</p>
+      {current && <p className="m-0 text-[13px]">{t("releases.fix.now", { change: current })}</p>}
       <ChangeField value={change} onChange={setChange} />
       <label className="flex min-w-0 flex-col gap-1">
-        <span className="label">{t("releases.correggi.richiesta")}</span>
+        <span className="label">{t("releases.fix.richiesta")}</span>
         <EntitySelect
           kind="element"
           types={["business_request"]}
@@ -87,19 +85,19 @@ export function LinkChange({
           placeholder={t("selectors.change.cerca")}
         />
       </label>
-      <p className="m-0 text-[12.5px] text-muted">{t("releases.correggi.nota")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("releases.fix.nota")}</p>
       <div className="flex flex-wrap items-center gap-2">
         <button
           className="btn btn-primary touch-44"
           disabled={!ready || save.isPending}
           data-testid="conferma-collega-change"
         >
-          {t("releases.correggi.conferma")}
+          {t("releases.fix.conferma")}
         </button>
         <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>
-          {t("releases.correggi.annulla")}
+          {t("releases.fix.annulla")}
         </button>
-        {!ready && <span className="text-[12.5px] text-muted">{t("releases.correggi.serveChange")}</span>}
+        {!ready && <span className="text-[12.5px] text-muted">{t("releases.fix.serveChange")}</span>}
       </div>
       <ErrorNote error={save.error} />
     </form>
@@ -129,7 +127,7 @@ export function CancelEntry({ d, id }: { d: ReleaseDetail; id: string }) {
         onClick={() => setOpen(true)}
         data-testid="annulla-registrazione"
       >
-        {t("releases.annullaReg.apri")}
+        {t("releases.cancelReg.open")}
       </button>
     );
   return (
@@ -140,11 +138,11 @@ export function CancelEntry({ d, id }: { d: ReleaseDetail; id: string }) {
       data-testid="conferma-annulla-registrazione"
     >
       <p id="annulla-reg-titolo" className="m-0 font-semibold">
-        {t("releases.annullaReg.titolo")}
+        {t("releases.cancelReg.titolo")}
       </p>
-      <p className="m-0 text-[13px] text-muted">{t("releases.annullaReg.testo")}</p>
+      <p className="m-0 text-[13px] text-muted">{t("releases.cancelReg.testo")}</p>
       <label className="flex min-w-0 flex-col gap-1">
-        <span className="label">{t("releases.annullaReg.motivo")}</span>
+        <span className="label">{t("releases.cancelReg.motivo")}</span>
         <input
           className="field"
           maxLength={1000}
@@ -162,10 +160,10 @@ export function CancelEntry({ d, id }: { d: ReleaseDetail; id: string }) {
           onClick={() => m.mutate()}
           data-testid="conferma-annulla-registrazione-si"
         >
-          {t("releases.annullaReg.conferma")}
+          {t("releases.cancelReg.conferma")}
         </button>
         <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>
-          {t("releases.annullaReg.no")}
+          {t("releases.cancelReg.no")}
         </button>
       </div>
       <ErrorNote error={m.error} />
@@ -183,7 +181,7 @@ export function EntryCancelled({ d }: { d: ReleaseDetail }) {
       className="m-0 max-w-3xl border-l-[3px] border-flag pl-3 text-[13.5px] font-semibold"
       data-testid="registrazione-annullata"
     >
-      {t("releases.annullaReg.fatta", { nome: v.by ?? "—", quando: fmtDateTime(v.at), motivo: v.reason })}
+      {t("releases.cancelReg.fatta", { nome: v.by ?? "—", quando: fmtDateTime(v.at), motivo: v.reason })}
     </p>
   );
 }

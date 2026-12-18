@@ -70,7 +70,7 @@ function Assets({ canWrite }: { canWrite: boolean }) {
   });
   return (
     <>
-      <p className="m-0 max-w-3xl text-muted">{tr("governance.architecture.un_asset_logico_e_cio")}</p>
+      <p className="m-0 max-w-3xl text-muted">{tr("governance.architecture.a_logical_asset_and_that")}</p>
       {canWrite && (
         <form
           className="flex flex-wrap items-end gap-3"
@@ -80,13 +80,13 @@ function Assets({ canWrite }: { canWrite: boolean }) {
           }}
         >
           <label className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
-            <span className="label">{tr("governance.architecture.nuovo_asset_logico")}</span>
+            <span className="label">{tr("governance.architecture.new_logical_asset")}</span>
             <input
               className="field"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={tr("governance.architecture.es_area_riservata")}
+              placeholder={tr("governance.architecture.ex_private_area")}
             />
           </label>
           <label className="flex w-40 flex-col gap-1">
@@ -100,13 +100,13 @@ function Assets({ canWrite }: { canWrite: boolean }) {
             </Select>
           </label>
           <button className="btn btn-primary" disabled={create.isPending}>
-            {tr("governance.compliance.aggiungi")}
+            {tr("governance.compliance.add")}
           </button>
         </form>
       )}
       <ErrorNote error={create.error ?? assets.error} />
       {assets.data?.items.length === 0 && (
-        <p className="text-muted">{tr("governance.architecture.nessun_asset_logico_aggiungine_uno")}</p>
+        <p className="text-muted">{tr("governance.architecture.no_logical_asset_add_one")}</p>
       )}
       {assets.data?.items.map((a) => (
         <AssetBlock key={a.id} asset={a} canWrite={canWrite} />
@@ -179,7 +179,7 @@ function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
             {asset.state !== "Attivo" && <span className="text-flag">{asset.state}</span>}
             {canWrite && !adding && (
               <button className="text-accent underline" onClick={() => setAdding(true)}>
-                {tr("governance.architecture.collega_applicazione")}
+                {tr("governance.architecture.link_application")}
               </button>
             )}
           </span>
@@ -188,7 +188,7 @@ function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
         {asset.name}
       </SectionTitle>
       {asset.components.length === 0 && (
-        <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.nessuna_applicazione_collegata")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.no_application_linked")}</p>
       )}
       {asset.components.length > 0 && (
         <div className="overflow-x-auto">
@@ -205,10 +205,10 @@ function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
                   <td className="px-3 py-1.5 text-[12.5px] text-muted">
                     {c.relation === "uses"
                       ? tr("governance.architecture.usa")
-                      : tr("governance.architecture.composto_da")}
+                      : tr("governance.architecture.made_up_of")}
                   </td>
                   <td className="px-3 py-1.5">
-                    {c.team ?? <span className="text-flag">{tr("governance.vulnerabilities.senza_team")}</span>}
+                    {c.team ?? <span className="text-flag">{tr("governance.vulnerabilities.no_team")}</span>}
                   </td>
                   <td className="px-3 py-1.5">
                     <Criticality value={c.criticality} />
@@ -220,7 +220,7 @@ function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
                         disabled={remove.isPending}
                         onClick={() => remove.mutate(c.application_id)}
                       >
-                        {tr("governance.riskui.scollega")}
+                        {tr("governance.riskui.unlink")}
                       </button>
                     )}
                   </td>
@@ -243,7 +243,7 @@ function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
             aria-label={tr("governance.requirements.applicazione")}
             className="field max-w-sm"
             required
-            noneLabel={tr("governance.riskdetail.scegli_un_applicazione")}
+            noneLabel={tr("governance.riskdetail.choose_an_application")}
             filter={(o) => !linked.has(o.value)}
             value={appId}
             onChange={setAppId}
@@ -254,14 +254,14 @@ function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
             value={rel}
             onChange={(e) => setRel(e.target.value)}
           >
-            <option value="composed_of">{tr("governance.architecture.composto_da")}</option>
+            <option value="composed_of">{tr("governance.architecture.made_up_of")}</option>
             <option value="uses">{tr("governance.architecture.usa")}</option>
           </Select>
           <button className="btn btn-primary" disabled={add.isPending}>
             {tr("governance.riskdetail.collega")}
           </button>
           <button type="button" className="btn" onClick={() => setAdding(false)}>
-            {tr("governance.compliance.chiudi")}
+            {tr("governance.compliance.close")}
           </button>
         </form>
       )}
@@ -290,7 +290,7 @@ function Applications({ canWrite }: { canWrite: boolean }) {
               setPage(0);
               setSearch(e.target.value);
             }}
-            placeholder={tr("governance.architecture.nome_codice_o_chiave")}
+            placeholder={tr("governance.architecture.name_code_or_key")}
           />
         </label>
       </div>
@@ -346,7 +346,7 @@ function Applications({ canWrite }: { canWrite: boolean }) {
                   <ThirdPartyLabel origin={a.origin} />
                 </td>
                 <td data-l={tr("governance.architecture.team_owner")} className="px-3 py-2">
-                  {a.team ?? <span className="text-flag">{tr("governance.vulnerabilities.senza_team")}</span>}
+                  {a.team ?? <span className="text-flag">{tr("governance.vulnerabilities.no_team")}</span>}
                 </td>
                 <td data-l={tr("governance.riskdetail.criticita")} className="px-3 py-2">
                   <Criticality value={a.criticality} critical={a.supports_critical_function} wrap />
@@ -360,7 +360,7 @@ function Applications({ canWrite }: { canWrite: boolean }) {
                 <td data-l={tr("governance.risks.fase")} className="py-2 pl-3 text-[12.5px] whitespace-nowrap">
                   {a.joined_into ? (
                     <span className="text-muted">
-                      {tr("application.prodotto.riunita_breve", { title: a.joined_into_title ?? a.joined_into })}
+                      {tr("application.prodotto.convened_short", { title: a.joined_into_title ?? a.joined_into })}
                     </span>
                   ) : (
                     a.state
@@ -371,10 +371,10 @@ function Applications({ canWrite }: { canWrite: boolean }) {
             {apps.data?.items.length === 0 && (
               <tr>
                 <td colSpan={7} className="py-8 text-muted">
-                  {tr("governance.architecture.nessuna_applicazione")}
+                  {tr("governance.architecture.no_application")}
                   {search
-                    ? tr("governance.architecture.corrisponde_alla_ricerca")
-                    : tr("governance.architecture.importa_il_catalogo_da_csv")}
+                    ? tr("governance.architecture.matches_search")
+                    : tr("governance.architecture.import_catalog_from_csv")}
                   .
                 </td>
               </tr>
@@ -475,7 +475,7 @@ function NewApplication() {
       <label className="flex items-center gap-2 pb-2">
         <input type="checkbox" checked={f.critical} onChange={(e) => setF({ ...f, critical: e.target.checked })} />
         <span>
-          {norme.dora ? tr("governance.architecture.funzione_critica_dora") : tr("shell.ritocchi.funzioneCritica")}
+          {norme.dora ? tr("governance.architecture.critical_function_dora") : tr("shell.tweaks.criticalFunction")}
         </span>
       </label>
       <button className="btn btn-primary" disabled={create.isPending}>
@@ -535,12 +535,12 @@ function ImportCSV() {
           }}
         />
         <button className="btn" onClick={() => file.current?.click()} disabled={run.isPending}>
-          {tr("governance.architecture.importa_da_csv")}
+          {tr("governance.architecture.import_from_csv")}
         </button>
         <details className="text-[12.5px] text-muted">
           <summary className="cursor-pointer py-2">{tr("ux.csv")}</summary>
           <Trans
-            k="governance.architecture.colonne_asset_prova"
+            k="governance.architecture.columns_test_asset"
             slots={{
               cols: (
                 /* i18n-ok: nomi delle colonne del file */ <code className="font-mono">
@@ -554,9 +554,9 @@ function ImportCSV() {
       {report && (
         <div className="flex flex-col gap-2 border-l-2 border-accent pl-4">
           <p className="m-0">
-            {report.dry_run ? tr("governance.architecture.prova") : tr("governance.architecture.importate")}
+            {report.dry_run ? tr("governance.architecture.prova") : tr("governance.architecture.imported")}
             <Trans
-              k="governance.architecture.nuove_aggiornate"
+              k="governance.architecture.new_updated"
               slots={{
                 created: <span className="font-semibold">{report.created}</span>,
                 updated: <span className="font-semibold">{report.updated}</span>,
@@ -566,14 +566,14 @@ function ImportCSV() {
               <>
                 ,{" "}
                 <span className="font-semibold text-danger">
-                  {tr("governance.architecture.righe_con_errori", { count: report.errors })}
+                  {tr("governance.architecture.rows_with_errors", { count: report.errors })}
                 </span>
               </>
             )}
             {report.teams_created.length > 0 &&
-              tr("governance.architecture.team_nuovi", { p: report.teams_created.join(", ") })}
+              tr("governance.architecture.new_teams", { p: report.teams_created.join(", ") })}
             {report.assets_created.length > 0 &&
-              tr("governance.architecture.asset_nuovi", { p: report.assets_created.join(", ") })}
+              tr("governance.architecture.new_assets", { p: report.assets_created.join(", ") })}
             .
           </p>
           {report.rows
@@ -590,7 +590,7 @@ function ImportCSV() {
                 disabled={run.isPending || report.created + report.updated === 0}
                 onClick={() => run.mutate({ text: csv, dry: false })}
               >
-                {tr("governance.architecture.conferma_l_import")}
+                {tr("governance.architecture.confirm_import")}
               </button>
               <button
                 className="btn"
@@ -638,7 +638,7 @@ function TeamSpaceCell({ teamId, canWrite }: { teamId: string; canWrite: boolean
         disabled={create.isPending}
         onClick={() => create.mutate(proposed)}
       >
-        {tr("governance.architecture.crea_lo_spazio", { proposed })}
+        {tr("governance.architecture.create_the_space", { proposed })}
       </button>
       {create.error && <span className="text-[12px] text-danger">{create.error.message}</span>}
     </span>
@@ -654,11 +654,11 @@ function Teams() {
   const [delivery, setDelivery] = useState<string | null>(null); // team con il riquadro delle metriche aperto
   return (
     <>
-      <p className="m-0 max-w-3xl text-muted">{tr("governance.architecture.il_referente_del_team_diventa")}</p>
+      <p className="m-0 max-w-3xl text-muted">{tr("governance.architecture.team_contact_becomes")}</p>
       <p className="m-0 flex max-w-3xl flex-wrap items-center gap-3">
-        <span>{tr("governance.architecture.team_si_gestiscono_in_tempo")}</span>
+        <span>{tr("governance.architecture.teams_managed_in_real_time")}</span>
         <Link to="/time/team" className="btn no-underline">
-          {tr("governance.architecture.gestisci_i_team")}
+          {tr("governance.architecture.manage_teams")}
         </Link>
       </p>
       <ErrorNote error={teams.error} />
@@ -673,13 +673,13 @@ function Teams() {
                 {tr("governance.riskdetail.referente")}
               </th>
               <th scope="col" className="border-b-2 border-rule px-3 text-right">
-                {tr("governance.architecture.capacita_gg_sett")}
+                {tr("governance.architecture.capacity_days_week")}
               </th>
               <th scope="col" className="border-b-2 border-rule pl-3 text-right">
                 {tr("governance.compliance.applicazioni")}
               </th>
               <th scope="col" className="border-b-2 border-rule pl-3">
-                {tr("governance.architecture.spazio_di_delivery")}
+                {tr("governance.architecture.delivery_space")}
               </th>
             </tr>
           </thead>
@@ -695,7 +695,7 @@ function Teams() {
                       className="ml-3 bg-transparent p-0 text-[12px] font-normal text-accent underline"
                       onClick={() => setDelivery(delivery === t.id ? null : t.id)}
                     >
-                      {tr("governance.architecture.consegna")}
+                      {tr("governance.architecture.delivery")}
                     </button>
                   </td>
                   <td className="px-3 py-1.5">

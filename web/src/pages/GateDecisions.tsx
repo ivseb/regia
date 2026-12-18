@@ -19,11 +19,11 @@ function note(t: ReturnType<typeof useT>, g: Group): string | null {
   const l = g.latest;
   if (l.overridden) return t("gate.decisioni.nota.override");
   if (l.result === "fail" && l.release_id)
-    return t("gate.decisioni.nota.arrivata", { env: environmentName(l.environment) });
+    return t("gate.decisioni.nota.arrived", { env: environmentName(l.environment) });
   if (l.result === "warn" && l.raw_result === "fail" && l.mode === "warn")
     return t("gate.decisioni.nota.avviso", { env: environmentName(l.environment) });
   if (l.result !== "fail" && (l.history?.prior_failed || g.older.some((o) => o.result === "fail" && !o.after_install)))
-    return t("gate.decisioni.nota.poiPassata", { when: ago(l.at) });
+    return t("gate.decisioni.nota.thenPassed", { when: ago(l.at) });
   return null;
 }
 
@@ -71,20 +71,20 @@ export function DecisioniGatePage() {
             )}
             <section
               className="flex min-w-0 flex-col gap-2"
-              aria-label={t("gate.decisioni.bloccati")}
+              aria-label={t("gate.decisioni.blocked_pl")}
               data-testid="gate-blocchi"
             >
               <SectionTitle
                 aside={
                   <span className="font-mono text-[12px] text-muted tabular">
-                    {t("gate.decisioni.conteggio", { count: page?.blocks ?? blocchi.length })}
+                    {t("gate.decisioni.count", { count: page?.blocks ?? blocchi.length })}
                   </span>
                 }
               >
-                {t("gate.decisioni.bloccati")}
+                {t("gate.decisioni.blocked_pl")}
               </SectionTitle>
               {(page?.blocks ?? blocchi.length) === 0 && (
-                <p className="m-0 text-muted">{t("gate.decisioni.nessunBlocco")}</p>
+                <p className="m-0 text-muted">{t("gate.decisioni.noBlock")}</p>
               )}
               {page && page.blocks > 0 && blocchi.length === 0 && (
                 <button className="btn self-start" onClick={() => setOffset(0)}>

@@ -2,6 +2,6 @@
 import type { Source } from "../types";
 
 export default {
-  "governance.requisitiQ.origine.questionario": "Questionario",
-  "governance.requisitiQ.origine.regola": "Regola del questionario della valutazione",
+  "governance.requirementsQ.origine.questionario": "Questionario",
+  "governance.requirementsQ.origine.regola": "Regola del questionario della valutazione",
 } satisfies Source;

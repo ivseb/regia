@@ -244,7 +244,7 @@ export function SeverityBar({ v, max, prima }: { v: Coppia; max: number; prima?:
 export function Lineetta({ series, label }: { series: ([number, number] | null)[]; label: string }) {
   const tot = series.map((s) => (s ? s[0] + s[1] : null));
   if (tot.filter((v) => v !== null).length < 2)
-    return <span className="text-[13px] text-muted">{tr("panels.cru.storia_corta")}</span>;
+    return <span className="text-[13px] text-muted">{tr("panels.cru.history_short")}</span>;
   const W = 120;
   const H = 28;
   const max = Math.max(1, ...tot.map((v) => v ?? 0));
@@ -276,12 +276,12 @@ export function Legenda({ rilascio }: { rilascio?: boolean }) {
       </span>
       <span className="inline-flex items-center gap-1.5">
         <span aria-hidden="true" className="inline-block size-2.5" style={{ background: ALTA }} />
-        {tr("panels.cru.alte")}
+        {tr("panels.cru.high_pl")}
       </span>
       {rilascio && (
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className="inline-block h-3.5 w-[2px] bg-fg" />
-          {tr("panels.cru.legenda_rilascio")}
+          {tr("panels.cru.release_legend")}
         </span>
       )}
     </span>

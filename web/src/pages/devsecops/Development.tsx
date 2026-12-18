@@ -40,28 +40,28 @@ export const nomeProvider = (p: string): string => PROVIDER[p] ?? (p === "other"
 export function warningText(a: Attention): string {
   switch (a.code) {
     case "new_vulns":
-      return tr("panels.svi.att.new_vulns", { count: a.n });
+      return tr("panels.dev.att.new_vulns", { count: a.n });
     case "blocked":
       return [
-        a.name ? tr("panels.svi.att.blocked_su", { stage: a.name }) : tr("panels.svi.att.blocked"),
-        a.n > 0 ? tr("panels.svi.att.chiuderebbe", { count: a.n }) : "",
+        a.name ? tr("panels.dev.att.blocked_su", { stage: a.name }) : tr("panels.dev.att.blocked"),
+        a.n > 0 ? tr("panels.dev.att.wouldClose", { count: a.n }) : "",
       ]
         .filter(Boolean)
         .join(". ");
     case "failed":
-      return a.days > 0 ? tr("panels.svi.att.failed", { count: a.days }) : tr("panels.svi.att.failed_oggi");
+      return a.days > 0 ? tr("panels.dev.att.failed", { count: a.days }) : tr("panels.dev.att.failed_oggi");
     case "ready":
-      return tr("panels.svi.att.ready", { count: a.days });
+      return tr("panels.dev.att.ready", { count: a.days });
     case "hotfix":
-      return tr("panels.svi.att.hotfix", { version: a.name });
+      return tr("panels.dev.att.hotfix", { version: a.name });
     case "unmerged":
-      return tr("panels.svi.att.unmerged", { version: a.name });
+      return tr("panels.dev.att.unmerged", { version: a.name });
     case "review":
-      return tr("panels.svi.att.review", { count: a.days });
+      return tr("panels.dev.att.review", { count: a.days });
     case "never_ran":
-      return tr("panels.svi.att.never_ran");
+      return tr("panels.dev.att.never_ran");
     case "never_scanned":
-      return tr("panels.svi.att.never_scanned");
+      return tr("panels.dev.att.never_scanned");
   }
 }
 
@@ -76,29 +76,29 @@ const TONO: Record<Pipeline["state"], string> = {
 export function pipelineText(p: Pipeline): string {
   switch (p.state) {
     case "passed":
-      return tr("panels.svi.pip.passed");
+      return tr("panels.dev.pip.passed");
     case "failed":
       return p.stage
         ? p.total > 1
-          ? tr("panels.svi.pip.failed_fase", { stage: p.stage, step: p.step, total: p.total })
-          : tr("panels.svi.pip.failed_su", { stage: p.stage })
-        : tr("panels.svi.pip.failed");
+          ? tr("panels.dev.pip.failed_stage", { stage: p.stage, step: p.step, total: p.total })
+          : tr("panels.dev.pip.failed_su", { stage: p.stage })
+        : tr("panels.dev.pip.failed");
     case "running":
       return p.total > 1 && p.step > 0
-        ? tr("panels.svi.pip.running_fase", { step: p.step, total: p.total })
-        : tr("panels.svi.pip.running");
+        ? tr("panels.dev.pip.running_stage", { step: p.step, total: p.total })
+        : tr("panels.dev.pip.running");
     case "queued":
-      return tr("panels.svi.pip.queued");
+      return tr("panels.dev.pip.queued");
     default:
-      return tr("panels.svi.pip.none");
+      return tr("panels.dev.pip.none");
   }
 }
 
 const ESITO: Record<string, () => string> = {
-  passed: () => tr("panels.svi.fase.passed"),
-  failed: () => tr("panels.svi.fase.failed"),
-  running: () => tr("panels.svi.fase.running"),
-  not_run: () => tr("panels.svi.fase.not_run"),
+  passed: () => tr("panels.dev.fase.passed"),
+  failed: () => tr("panels.dev.fase.failed"),
+  running: () => tr("panels.dev.fase.running"),
+  not_run: () => tr("panels.dev.fase.not_run"),
 };
 const TONO_FASE: Record<string, string> = { failed: "text-danger", running: "font-semibold", not_run: "text-muted" };
 
@@ -118,7 +118,7 @@ export function PipelineOutcome({ p }: { p: Pipeline }) {
       </ul>
       {p.url && (
         <a href={p.url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[13.5px]">
-          {tr("panels.svi.pip.apri")}
+          {tr("panels.dev.pip.open")}
         </a>
       )}
     </details>
@@ -128,13 +128,13 @@ export function PipelineOutcome({ p }: { p: Pipeline }) {
 function respect(v: Comparison): string {
   switch (v.base) {
     case "branch":
-      return tr("panels.svi.rispetto.ramo", { name: v.base_name });
+      return tr("panels.dev.compared.ramo", { name: v.base_name });
     case "production":
-      return tr("panels.svi.rispetto.produzione", { version: v.base_name });
+      return tr("panels.dev.compared.produzione", { version: v.base_name });
     case "environment":
-      return tr("panels.svi.rispetto.ambiente", { version: v.base_name });
+      return tr("panels.dev.compared.ambiente", { version: v.base_name });
     case "published":
-      return tr("panels.svi.rispetto.pubblicata", { version: v.base_name });
+      return tr("panels.dev.compared.pubblicata", { version: v.base_name });
     default:
       return "";
   }
@@ -142,17 +142,15 @@ function respect(v: Comparison): string {
 
 /** Le vulnerabilità che il ramo porta o chiude rispetto alla sua destinazione. */
 export function Difference({ v }: { v: Comparison }) {
-  if (!v.analyzed) return <span className="text-muted">{tr("panels.svi.non_si_sa")}</span>;
+  if (!v.analyzed) return <span className="text-muted">{tr("panels.dev.non_si_sa")}</span>;
   if (!v.base) {
     return (
       <>
         <span className={v.critical > 0 ? "text-danger" : ""}>
-          {tr("panels.svi.senza_confronto", { critical: v.critical, high: v.high })}
+          {tr("panels.dev.no_comparison", { critical: v.critical, high: v.high })}
         </span>
         {v.version && (
-          <span className="block text-[13px] text-muted">
-            {tr("panels.svi.della_versione", { version: v.version })}
-          </span>
+          <span className="block text-[13px] text-muted">{tr("panels.dev.of_version", { version: v.version })}</span>
         )}
       </>
     );
@@ -160,14 +158,14 @@ export function Difference({ v }: { v: Comparison }) {
   return (
     <>
       {v.added + v.fixed === 0 ? (
-        tr("panels.svi.nessuna_differenza")
+        tr("panels.dev.no_difference")
       ) : (
         <>
           {v.added > 0 && (
-            <span className="font-semibold text-danger">{tr("panels.svi.nuove", { count: v.added })}</span>
+            <span className="font-semibold text-danger">{tr("panels.dev.new_plural", { count: v.added })}</span>
           )}
           {v.added > 0 && v.fixed > 0 && ", "}
-          {v.fixed > 0 && <span className="font-semibold text-ok">{tr("panels.svi.chiuse", { count: v.fixed })}</span>}
+          {v.fixed > 0 && <span className="font-semibold text-ok">{tr("panels.dev.chiuse", { count: v.fixed })}</span>}
         </>
       )}
       <span className="block text-[13px] text-muted">{respect(v)}</span>
@@ -180,7 +178,7 @@ export function DoOnBranch({ b }: { b: Ramo }) {
   const a = b.attention;
   if (!a) return null;
   if (a.action === "open")
-    return b.url ? <Apri url={b.url} label={b.kind === "pull_request" ? tr("panels.svi.apri_pr") : undefined} /> : null;
+    return b.url ? <Apri url={b.url} label={b.kind === "pull_request" ? tr("panels.dev.open_pr") : undefined} /> : null;
   return (
     <Azione
       r={{
@@ -190,7 +188,7 @@ export function DoOnBranch({ b }: { b: Ramo }) {
         update: a.action === "merge_update" ? a.update : undefined,
       }}
       url={b.url}
-      urlLabel={b.kind === "pull_request" ? tr("panels.svi.apri_pr") : undefined}
+      urlLabel={b.kind === "pull_request" ? tr("panels.dev.open_pr") : undefined}
     />
   );
 }
@@ -204,8 +202,8 @@ export function BranchName({ b }: { b: Ramo }) {
           <span className="block text-[13px] text-muted">
             {[
               b.number > 0 ? `#${b.number}` : "",
-              b.state === "draft" ? tr("panels.svi.bozza") : "",
-              b.origin === "bot" ? tr("panels.svi.automatica") : "",
+              b.state === "draft" ? tr("panels.dev.bozza") : "",
+              b.origin === "bot" ? tr("panels.dev.automatica") : "",
             ]
               .filter(Boolean)
               .join(", ")}
@@ -219,10 +217,10 @@ export function BranchName({ b }: { b: Ramo }) {
       ) : (
         <Mono>{b.ref}</Mono>
       )}
-      {b.target && <span className="text-[13px] text-muted"> {tr("panels.svi.verso", { target: b.target })}</span>}
+      {b.target && <span className="text-[13px] text-muted"> {tr("panels.dev.verso", { target: b.target })}</span>}
       {b.environment && (
         <span className="block text-[13px] text-muted">
-          {tr("panels.svi.alimenta", { env: environmentName(b.environment) })}
+          {tr("panels.dev.feeds", { env: environmentName(b.environment) })}
         </span>
       )}
       {b.attention && (
@@ -240,12 +238,12 @@ function Rami({ services }: { services: ServiceInDevelopment[] }) {
       <thead>
         <tr>
           <th scope="col" className="w-[34%]">
-            {tr("panels.svi.col.ramo")}
+            {tr("panels.dev.col.ramo")}
           </th>
-          <th scope="col">{tr("panels.svi.col.pipeline")}</th>
-          <th scope="col">{tr("panels.svi.col.vulnerabilita")}</th>
-          <th scope="col">{tr("panels.svi.col.in_attesa")}</th>
-          <th scope="col">{tr("panels.svi.col.ultimo")}</th>
+          <th scope="col">{tr("panels.dev.col.pipeline")}</th>
+          <th scope="col">{tr("panels.dev.col.vulnerabilita")}</th>
+          <th scope="col">{tr("panels.dev.col.pending")}</th>
+          <th scope="col">{tr("panels.dev.col.ultimo")}</th>
           <th scope="col">
             <span className="sr-only">{tr("panels.col.azione")}</span>
           </th>
@@ -274,7 +272,7 @@ function Rami({ services }: { services: ServiceInDevelopment[] }) {
               <td className="intera">
                 <BranchName b={b} />
               </td>
-              <td data-l={tr("panels.svi.col.pipeline")}>
+              <td data-l={tr("panels.dev.col.pipeline")}>
                 <div>
                   <PipelineOutcome p={b.pipeline} />
                 </div>
@@ -284,10 +282,10 @@ function Rami({ services }: { services: ServiceInDevelopment[] }) {
                   <Difference v={b.vulns} />
                 </div>
               </td>
-              <td data-l={tr("panels.svi.col.in_attesa")}>
+              <td data-l={tr("panels.dev.col.pending")}>
                 {b.updates > 0 ? <span className="tabular">{b.updates}</span> : <span className="text-muted">0</span>}
               </td>
-              <td data-l={tr("panels.svi.col.ultimo")} className="whitespace-nowrap">
+              <td data-l={tr("panels.dev.col.ultimo")} className="whitespace-nowrap">
                 {quando(b.last_at)}
               </td>
               <td className="fai">{b.attention ? <DoOnBranch b={b} /> : null}</td>
@@ -302,7 +300,7 @@ function Rami({ services }: { services: ServiceInDevelopment[] }) {
 const MOTORE: Record<string, () => string> = {
   renovate: () => "Renovate",
   dependabot: () => "Dependabot",
-  other: () => tr("panels.svi.altro_strumento"),
+  other: () => tr("panels.dev.other_tool"),
 };
 
 function UpdatesView({ app }: { app: string }) {
@@ -322,10 +320,10 @@ function UpdatesView({ app }: { app: string }) {
   if (!d) return q.error ? <ErrorNote error={q.error} /> : <Loading rows={4} />;
   return (
     <>
-      <Sezione title={tr("panels.svi.agg.titolo")} note={tr("panels.svi.agg.nota")}>
+      <Sezione title={tr("panels.dev.upd.titolo")} note={tr("panels.dev.upd.nota")}>
         {pager.controls}
         {d.items.length === 0 ? (
-          <p className="mt-4 mb-0 text-muted">{tr("panels.svi.agg.vuoto")}</p>
+          <p className="mt-4 mb-0 text-muted">{tr("panels.dev.upd.vuoto")}</p>
         ) : (
           <table className="tab-schede" data-testid="tabella-aggiornamenti">
             <thead>
@@ -333,9 +331,9 @@ function UpdatesView({ app }: { app: string }) {
                 <th scope="col" className="w-[40%]">
                   {tr("panels.col.applicazione")}
                 </th>
-                <th scope="col">{tr("panels.svi.agg.chi")}</th>
-                <th scope="col">{tr("panels.svi.agg.importanti")}</th>
-                <th scope="col">{tr("panels.svi.agg.piccoli")}</th>
+                <th scope="col">{tr("panels.dev.upd.chi")}</th>
+                <th scope="col">{tr("panels.dev.upd.importantOnes")}</th>
+                <th scope="col">{tr("panels.dev.upd.small")}</th>
                 <th scope="col">
                   <span className="sr-only">{tr("panels.col.azione")}</span>
                 </th>
@@ -349,8 +347,8 @@ function UpdatesView({ app }: { app: string }) {
                     <details className="text-[13.5px]">
                       <summary className="cursor-pointer text-muted">
                         {[
-                          u.open > 0 ? tr("panels.svi.agg.aperte", { count: u.open }) : "",
-                          u.pending > 0 ? tr("panels.svi.agg.in_attesa", { n: u.pending }) : "",
+                          u.open > 0 ? tr("panels.dev.upd.aperte", { count: u.open }) : "",
+                          u.pending > 0 ? tr("panels.dev.upd.pending", { n: u.pending }) : "",
                         ]
                           .filter(Boolean)
                           .join(", ")}
@@ -372,11 +370,11 @@ function UpdatesView({ app }: { app: string }) {
                                 .map((p) => `${p.name} ${p.from} → ${p.to}`)
                                 .join(", ")}
                               {(i.packages?.length ?? 0) > 3 &&
-                                ` ${tr("panels.e_altri", { count: i.packages!.length - 3 })}`}
+                                ` ${tr("panels.and_others", { count: i.packages!.length - 3 })}`}
                               {i.state === "pending_approval"
-                                ? `. ${tr("panels.svi.agg.in_coda")}`
+                                ? `. ${tr("panels.dev.upd.in_coda")}`
                                 : i.days > 0
-                                  ? `. ${tr("panels.svi.agg.aperta", { count: i.days })}`
+                                  ? `. ${tr("panels.dev.upd.aperta", { count: i.days })}`
                                   : ""}
                             </span>
                           </li>
@@ -384,15 +382,15 @@ function UpdatesView({ app }: { app: string }) {
                       </ul>
                     </details>
                   </td>
-                  <td data-l={tr("panels.svi.agg.chi")}>
+                  <td data-l={tr("panels.dev.upd.chi")}>
                     {u.engines.map((e) => MOTORE[e]?.() ?? e).join(", ") || (
-                      <span className="text-muted">{tr("panels.svi.agg.nessuno")}</span>
+                      <span className="text-muted">{tr("panels.dev.upd.nessuno")}</span>
                     )}
                   </td>
-                  <td data-l={tr("panels.svi.agg.importanti")} className="tabular">
+                  <td data-l={tr("panels.dev.upd.importantOnes")} className="tabular">
                     {u.major}
                   </td>
-                  <td data-l={tr("panels.svi.agg.piccoli")} className="tabular">
+                  <td data-l={tr("panels.dev.upd.small")} className="tabular">
                     {u.minor}
                   </td>
                   <td className="fai">
@@ -407,9 +405,9 @@ function UpdatesView({ app }: { app: string }) {
           </table>
         )}
       </Sezione>
-      <Sezione title={tr("panels.svi.img.titolo")} note={tr("panels.svi.img.nota")}>
+      <Sezione title={tr("panels.dev.img.titolo")} note={tr("panels.dev.img.nota")}>
         {d.images.length === 0 ? (
-          <p className="mt-4 mb-0 text-muted">{tr("panels.svi.img.vuoto")}</p>
+          <p className="mt-4 mb-0 text-muted">{tr("panels.dev.img.vuoto")}</p>
         ) : (
           <table className="tab-schede" data-testid="tabella-immagini">
             <thead>
@@ -417,8 +415,8 @@ function UpdatesView({ app }: { app: string }) {
                 <th scope="col" className="w-[40%]">
                   {tr("panels.col.applicazione")}
                 </th>
-                <th scope="col">{tr("panels.svi.img.costruita")}</th>
-                <th scope="col">{tr("panels.svi.img.chiude")}</th>
+                <th scope="col">{tr("panels.dev.img.built")}</th>
+                <th scope="col">{tr("panels.dev.img.chiude")}</th>
                 <th scope="col">
                   <span className="sr-only">{tr("panels.col.azione")}</span>
                 </th>
@@ -430,10 +428,10 @@ function UpdatesView({ app }: { app: string }) {
                   <td className="intera">
                     <ServiceName name={i.service} app={i.application_ref} /> <Mono>{i.version}</Mono>
                   </td>
-                  <td data-l={tr("panels.svi.img.costruita")}>
-                    {tr("panels.svi.img.quando", { day: giorno(i.built_at), count: i.days })}
+                  <td data-l={tr("panels.dev.img.built")}>
+                    {tr("panels.dev.img.quando", { day: giorno(i.built_at), count: i.days })}
                   </td>
-                  <td data-l={tr("panels.svi.img.chiude")}>
+                  <td data-l={tr("panels.dev.img.chiude")}>
                     <b className="tabular">{i.closes}</b>
                   </td>
                   <td className="fai">
@@ -499,7 +497,7 @@ export function SviluppoPage({
     JSON.stringify([search, show]),
   );
   return (
-    <Panel aiuto={tr("panels.svi.intro")} title={tr("panels.sviluppo")} testid="pannello-sviluppo">
+    <Panel aiuto={tr("panels.dev.intro")} title={tr("panels.sviluppo")} testid="pannello-sviluppo">
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
           <Scelta
@@ -508,8 +506,8 @@ export function SviluppoPage({
             onChange={(v) => onSearch({ ...search, view: v === "updates" ? v : undefined })}
             testid="sviluppo-vista"
             options={[
-              { key: "branches", label: tr("panels.svi.vista.rami") },
-              { key: "updates", label: tr("panels.svi.vista.aggiornamenti") },
+              { key: "branches", label: tr("panels.dev.vista.rami") },
+              { key: "updates", label: tr("panels.dev.vista.aggiornamenti") },
             ]}
           />
           {(apps.length > 1 || app) && (
@@ -520,7 +518,7 @@ export function SviluppoPage({
                 value={app}
                 onChange={(e) => onSearch({ ...search, app: e.target.value || undefined })}
               >
-                <option value="">{tr("governance.vulnerabilities.tutte_le_applicazioni")}</option>
+                <option value="">{tr("governance.vulnerabilities.all_applications")}</option>
                 {app && !apps.some(([k]) => k === app) && <option value={app}>{app}</option>}
                 {apps.map(([k, n]) => (
                   <option key={k} value={k}>
@@ -533,7 +531,7 @@ export function SviluppoPage({
           {vista === "branches" && (
             <>
               <label className="flex min-w-0 flex-col gap-1 text-[13px] text-muted">
-                {tr("panels.svi.chi")}
+                {tr("panels.dev.chi")}
                 <Select
                   className="field py-1.5 text-fg"
                   value={search.who ?? ""}
@@ -541,9 +539,9 @@ export function SviluppoPage({
                     onSearch({ ...search, who: (e.target.value || undefined) as DevelopmentSearch["who"] })
                   }
                 >
-                  <option value="">{tr("panels.svi.chi.tutti")}</option>
-                  <option value="people">{tr("panels.svi.chi.persone")}</option>
-                  <option value="bots">{tr("panels.svi.chi.robot")}</option>
+                  <option value="">{tr("panels.dev.chi.tutti")}</option>
+                  <option value="people">{tr("panels.dev.chi.persone")}</option>
+                  <option value="bots">{tr("panels.dev.chi.robot")}</option>
                 </Select>
               </label>
               <label className="flex items-center gap-2 pb-1.5 text-[13.5px]">
@@ -552,7 +550,7 @@ export function SviluppoPage({
                   checked={!!search.attention}
                   onChange={(e) => onSearch({ ...search, attention: e.target.checked || undefined })}
                 />
-                {tr("panels.svi.solo_attenzione")}
+                {tr("panels.dev.only_attention")}
               </label>
             </>
           )}
@@ -567,10 +565,10 @@ export function SviluppoPage({
           {d && services.length === 0 && (
             <p className="m-0 max-w-[70ch] text-muted" data-testid="sviluppo-vuoto">
               {filtrato ? (
-                tr("panels.svi.vuoto_filtri")
+                tr("panels.dev.empty_filters")
               ) : (
                 <>
-                  {tr("panels.svi.vuoto")} <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
+                  {tr("panels.dev.vuoto")} <Link to="/settings/links">{tr("panels.how_to_connect")}</Link>
                 </>
               )}
             </p>
@@ -585,34 +583,34 @@ export function SviluppoPage({
                 onClick={() => setShow((v) => !v)}
                 data-testid="mostra-fermi"
               >
-                {show ? tr("panels.svi.nascondi") : tr("panels.svi.mostra", { count: stalled.length })}
+                {show ? tr("panels.dev.hide") : tr("panels.dev.show", { count: stalled.length })}
               </button>
             </p>
           )}
-          {d?.truncated && <p className="m-0 text-[13.5px] text-flag">{tr("panels.troncato")}</p>}
+          {d?.truncated && <p className="m-0 text-[13.5px] text-flag">{tr("panels.truncated")}</p>}
           {d && (
             <div className="flex flex-col gap-1.5 text-[13.5px] text-muted">
               {d.closed + d.stale > 0 && (
                 <p className="m-0" data-testid="rami-fuori">
-                  {tr("panels.svi.fuori", { closed: d.closed, stale: d.stale, days: d.days })}{" "}
+                  {tr("panels.dev.outside", { closed: d.closed, stale: d.stale, days: d.days })}{" "}
                   <button
                     type="button"
                     className="cursor-pointer border-0 bg-transparent p-0 text-accent underline"
                     onClick={() => setRules(true)}
                   >
-                    {tr("panels.svi.regole")}
+                    {tr("panels.dev.regole")}
                   </button>
                 </p>
               )}
               {d.silent.length > 0 && !filtrato && (
                 <p className="m-0">
-                  {tr("panels.svi.muti", { count: d.silent.length })}{" "}
+                  {tr("panels.dev.mutes", { count: d.silent.length })}{" "}
                   {d.silent
                     .slice(0, 12)
                     .map((a) => a.title || a.ref)
                     .join(", ")}
-                  {d.silent.length > 12 && ` ${tr("panels.e_altri", { count: d.silent.length - 12 })}`}.{" "}
-                  <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
+                  {d.silent.length > 12 && ` ${tr("panels.and_others", { count: d.silent.length - 12 })}`}.{" "}
+                  <Link to="/settings/links">{tr("panels.how_to_connect")}</Link>
                 </p>
               )}
             </div>
@@ -620,14 +618,14 @@ export function SviluppoPage({
         </div>
       )}
       {regole && d && (
-        <Dialog title={tr("panels.svi.regole")} onClose={() => setRules(false)} wide>
+        <Dialog title={tr("panels.dev.regole")} onClose={() => setRules(false)} wide>
           <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-[14px]">
-            <li>{tr("panels.svi.regole.1")}</li>
-            <li>{tr("panels.svi.regole.2")}</li>
-            <li>{tr("panels.svi.regole.3", { days: d.days })}</li>
+            <li>{tr("panels.dev.regole.1")}</li>
+            <li>{tr("panels.dev.regole.2")}</li>
+            <li>{tr("panels.dev.regole.3", { days: d.days })}</li>
           </ul>
           <p className="m-0 text-[14px]">
-            <Link to="/settings/devsecops">{tr("panels.svi.regole.dove")}</Link>
+            <Link to="/settings/devsecops">{tr("panels.dev.regole.dove")}</Link>
           </p>
         </Dialog>
       )}

@@ -23,11 +23,11 @@ function List() {
   return (
     <section
       className="flex max-w-3xl flex-col gap-2 py-6"
-      aria-label={t("settings.elencoEtichette.title")}
+      aria-label={t("settings.labelList.title")}
       data-testid="config-etichette"
     >
-      <SectionTitle>{t("settings.elencoEtichette.title")}</SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">{t("settings.elencoEtichette.intro")}</p>
+      <SectionTitle>{t("settings.labelList.title")}</SectionTitle>
+      <p className="m-0 text-[12.5px] text-muted">{t("settings.labelList.intro")}</p>
       <ErrorNote error={q.error} />
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((l) => (
@@ -54,9 +54,7 @@ function Riga({ l }: { l: LabelUse }) {
     <li className="flex flex-col gap-2 border-b border-hair py-2">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="min-w-0 break-words font-semibold">{l.name}</span>
-        <span className="text-[12.5px] text-muted tabular">
-          {t("settings.elencoEtichette.uses", { count: l.uses })}
-        </span>
+        <span className="text-[12.5px] text-muted tabular">{t("settings.labelList.uses", { count: l.uses })}</span>
         {mode === "" && (
           <span className="ml-auto flex gap-1">
             <button
@@ -67,14 +65,14 @@ function Riga({ l }: { l: LabelUse }) {
                 setMode("rename");
               }}
             >
-              {t("settings.elencoEtichette.rename")}
+              {t("settings.labelList.rename")}
             </button>
             <button
               type="button"
               className="btn touch-44 py-1 text-[12.5px] text-danger"
               onClick={() => setMode("delete")}
             >
-              {t("settings.elencoEtichette.delete")}
+              {t("settings.labelList.delete")}
             </button>
           </span>
         )}
@@ -88,28 +86,28 @@ function Riga({ l }: { l: LabelUse }) {
           }}
         >
           <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
-            <span className="label">{t("settings.elencoEtichette.newName")}</span>
+            <span className="label">{t("settings.labelList.newName")}</span>
             <input className="field" autoFocus maxLength={50} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <button
             className="btn btn-primary touch-44"
             disabled={rename.isPending || !name.trim() || name.trim() === l.name}
           >
-            {t("settings.elencoEtichette.save")}
+            {t("settings.labelList.save")}
           </button>
           <button type="button" className="btn touch-44" onClick={() => setMode("")}>
-            {t("settings.elencoEtichette.cancel")}
+            {t("settings.labelList.cancel")}
           </button>
         </form>
       )}
       {mode === "delete" && (
         <div
           role="alertdialog"
-          aria-label={t("settings.elencoEtichette.deleteTitle", { name: l.name })}
+          aria-label={t("settings.labelList.deleteTitle", { name: l.name })}
           className="flex flex-col gap-2 border-l-[3px] border-flag pl-3 text-[13px]"
         >
-          <p className="m-0 font-semibold">{t("settings.elencoEtichette.deleteTitle", { name: l.name })}</p>
-          <p className="m-0">{t("settings.elencoEtichette.deleteBody", { count: l.uses })}</p>
+          <p className="m-0 font-semibold">{t("settings.labelList.deleteTitle", { name: l.name })}</p>
+          <p className="m-0">{t("settings.labelList.deleteBody", { count: l.uses })}</p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -117,10 +115,10 @@ function Riga({ l }: { l: LabelUse }) {
               disabled={remove.isPending}
               onClick={() => remove.mutate()}
             >
-              {t("settings.elencoEtichette.deleteGo")}
+              {t("settings.labelList.deleteGo")}
             </button>
             <button type="button" className="btn touch-44" onClick={() => setMode("")}>
-              {t("settings.elencoEtichette.cancel")}
+              {t("settings.labelList.cancel")}
             </button>
           </div>
         </div>

@@ -2,9 +2,9 @@
 import type { Source } from "../types";
 
 export default {
-  "roles.apri": "Che cosa può fare",
+  "roles.open": "Che cosa può fare",
   "roles.titolo": "che cosa può fare chi ha questo ruolo",
-  "roles.aiuto.apri": "Spiegazione: che cosa può fare un ruolo",
+  "roles.aiuto.open": "Spiegazione: che cosa può fare un ruolo",
   "roles.aiuto.testo":
     "Spunta ciò che questo ruolo può fare sugli oggetti dove è assegnato. Il nome del ruolo non conta: contano le caselle. Le caselle di partenza fanno ciò che questi ruoli facevano da sempre.",
   "roles.cap.plans": "Può pianificare il progetto",

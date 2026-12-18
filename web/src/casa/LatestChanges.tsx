@@ -96,7 +96,7 @@ function Riga({ it }: { it: ConfigAuditItem }) {
       {restoredNote(it.payload, t) && <span className="text-[12.5px] text-muted">{restoredNote(it.payload, t)}</span>}
       <span className="text-[12.5px] text-muted">
         {it.actor_name ??
-          (it.actor_member_id ? t("settings.audit.membroNonPiuPresente") : t("settings.recenti.system"))}
+          (it.actor_member_id ? t("settings.audit.memberNoLongerPresent") : t("settings.recenti.system"))}
         {" · "}
         <time dateTime={it.at}>{dateTime(it.at)}</time>
         {hasPayload && (
@@ -126,8 +126,8 @@ function Riga({ it }: { it: ConfigAuditItem }) {
 /** «Ripristino della modifica n. 12» / «Riportata la versione 3», se l'evento nasce da un ripristino. */
 export function restoredNote(payload: Record<string, unknown> | undefined, t: ReturnType<typeof useT>): string | null {
   const seq = payload?.restored_from_seq;
-  if (typeof seq === "number") return t("settings.ripristino.daRipristino", { seq });
+  if (typeof seq === "number") return t("settings.ripristino.fromRestore", { seq });
   const n = payload?.restored_from_version;
-  if (typeof n === "number") return t("settings.ripristino.daVersione", { n });
+  if (typeof n === "number") return t("settings.ripristino.fromVersion", { n });
   return null;
 }

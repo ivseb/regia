@@ -202,7 +202,7 @@ export function Login({ onLogin }: { onLogin?: (me: Me) => void }) {
                     : t("auth.login.submit")}
               </button>
               {/* Il recupero non c'è: l'amministratore manda da Persone e accessi il link per scegliere una nuova password. */}
-              <p className="m-0 text-[12.5px] text-muted">{t("auth.loginHint.dimenticata")}</p>
+              <p className="m-0 text-[12.5px] text-muted">{t("auth.loginHint.forgotten")}</p>
             </>
           )}
         </form>

@@ -47,7 +47,7 @@ export function CeilingBar({ envelope, used }: { envelope: number | null; used: 
       </div>
       <p className={`m-0 text-[12.5px] tabular ${over ? "font-semibold text-danger" : "text-muted"}`}>
         {label}
-        {over ? ` · ${t("campaign.plafond.oltre", { over: moneyShort(used - envelope) })}` : ""}
+        {over ? ` · ${t("campaign.plafond.beyond", { over: moneyShort(used - envelope) })}` : ""}
       </p>
     </div>
   );
@@ -58,7 +58,7 @@ export function intervallo(t: ReturnType<typeof useT>, f: Pick<CampaignStage, "s
   if (f.starts_on && f.ends_on) return t("campaign.fase.dal", { from: date(f.starts_on), to: date(f.ends_on) });
   if (f.starts_on) return t("campaign.fase.daSolo", { from: date(f.starts_on) });
   if (f.ends_on) return t("campaign.fase.fino", { to: date(f.ends_on) });
-  return t("campaign.fase.senzaDate");
+  return t("campaign.fase.noDates");
 }
 
 /** Lo stato di una scadenza, in parole: «Superata da 3 giorni, 2 richieste incomplete». */

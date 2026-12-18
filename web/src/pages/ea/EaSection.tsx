@@ -108,7 +108,7 @@ function ProfileView({ profile }: { profile: Profile }) {
           className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12.5px] text-muted"
           data-testid="senza-dipendenze"
         >
-          <span>{t("ea.order.sezione.senzaDipendenze")}</span>
+          <span>{t("ea.order.sezione.noDependencies")}</span>
           {canWrite && !adding && (
             <button className="text-accent underline" onClick={() => setAdding(true)}>
               {t("ea.sections.addDependency")}
@@ -292,7 +292,7 @@ function Lifecycle({ profile, canWrite }: { profile: Profile; canWrite: boolean 
               {techs.data?.items.length === 0 && (
                 <span className="text-muted">
                   <Trans
-                    k="ea.order.sezione.noCatalogo"
+                    k="ea.order.sezione.noCatalogue"
                     slots={{
                       link: (
                         <Link to="/architecture/settings" className="text-accent underline">

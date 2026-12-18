@@ -178,7 +178,7 @@ function ServedCapabilities({ d }: { d: ApplicationContinuity }) {
       <span className="label">{t("continuity.block.capability")}</span>
       {caps.length === 0 && (
         <p className="m-0 text-[12.5px]">
-          <span className="text-muted">{t("continuity.block.nessunaCapability")} </span>
+          <span className="text-muted">{t("continuity.block.noCapability")} </span>
           <Link to="/architecture/capability">{t("continuity.block.collega")}</Link>
         </p>
       )}
@@ -207,7 +207,7 @@ function ServedCapabilities({ d }: { d: ApplicationContinuity }) {
                   <Minutes m={c.bia.rpo_minutes} />
                 </span>
                 <Link to="/e/$key" params={{ key: c.bia.key }} className="text-accent">
-                  {t("continuity.block.apri")}
+                  {t("continuity.block.open")}
                 </Link>
               </>
             ) : (
@@ -216,7 +216,7 @@ function ServedCapabilities({ d }: { d: ApplicationContinuity }) {
                 {d.can.write ? (
                   <StartBia capability={c} />
                 ) : (
-                  <span className="text-muted">{t("continuity.block.chiAvvia")}</span>
+                  <span className="text-muted">{t("continuity.block.whoStarts")}</span>
                 )}
               </>
             )}
@@ -244,11 +244,11 @@ function StartBia({ capability }: { capability: { id: string; key: string; title
       <button
         type="button"
         className="btn py-0.5 text-[12.5px]"
-        aria-label={t("continuity.block.avviaAria", { name: capability.title })}
+        aria-label={t("continuity.block.startAria", { name: capability.title })}
         disabled={start.isPending}
         onClick={() => start.mutate()}
       >
-        {t("continuity.block.avvia")}
+        {t("continuity.block.start")}
       </button>
       <ErrorNote error={start.error} />
     </>

@@ -244,7 +244,7 @@ export function ProposalBox({ refKey }: { refKey: string }) {
                 {tr("governance.controlli.conferma")}
               </button>
               <button className="btn" onClick={() => setMode("decline")}>
-                {tr("governance.controlli.non_conferma")}
+                {tr("governance.controlli.does_not_confirm")}
               </button>
             </div>
           )}
@@ -458,7 +458,7 @@ export function RiskControlsPanel({
                   disabled={busy}
                   onClick={() => onUnlink(c.key)}
                 >
-                  {tr("governance.controlli.scollega")}
+                  {tr("governance.controlli.unlink")}
                 </button>
               )}
             </span>

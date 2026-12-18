@@ -2,11 +2,11 @@
 import type { Source } from "../types";
 
 export default {
-  "findings.correggi": "Correggi",
-  "findings.correggi_titolo": "Correggi il rilievo",
-  "findings.correggi_spiega":
+  "findings.fix": "Correggi",
+  "findings.fix_title": "Correggi il rilievo",
+  "findings.fix_explains":
     "Cambia ciò che era sbagliato: titolo, gravità, descrizione, applicazione. Se cambi la gravità o l'applicazione, la scadenza si ricalcola. Resta scritto nella storia chi ha corretto.",
-  "findings.correggi_solo_test": "Il rilievo viene da un test: si sposta solo fra le applicazioni del test.",
-  "findings.correggi_salva": "Salva la correzione",
-  "findings.evento_corretto": "Rilievo corretto",
+  "findings.fix_test_only": "Il rilievo viene da un test: si sposta solo fra le applicazioni del test.",
+  "findings.fix_save": "Salva la correzione",
+  "findings.event_corrected": "Rilievo corretto",
 } satisfies Source;

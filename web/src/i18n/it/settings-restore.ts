@@ -8,26 +8,26 @@ export default {
   "settings.torna.processo.title": "Riporta la v{version} in bozza",
   "settings.torna.processo.intro":
     "La definizione della v{version} viene copiata nella bozza. Per chi lavora sulle richieste non cambia niente finché non pubblichi.",
-  "settings.torna.processo.cosaCambia": "Cosa cambia rispetto alla v{current} pubblicata",
-  "settings.torna.processo.nessunaPubblicata":
+  "settings.torna.processo.whatChanges": "Cosa cambia rispetto alla v{current} pubblicata",
+  "settings.torna.processo.nonePublished":
     "Non c'è una versione pubblicata: la bozza avrà il contenuto della v{version}.",
-  "settings.torna.processo.uguale": "La v{version} è uguale a quella pubblicata: nella bozza non cambia niente.",
-  "settings.torna.processo.sostituisce":
+  "settings.torna.processo.equal": "La v{version} è uguale a quella pubblicata: nella bozza non cambia niente.",
+  "settings.torna.processo.replaces":
     "C'è già una bozza aperta (v{draft}). Se riporti la v{version}, la bozza di prima viene sostituita e il lavoro non pubblicato va perso.",
-  "settings.torna.processo.confermaSostituzione": "Ho capito: sostituisci la bozza aperta",
+  "settings.torna.processo.confirmReplacement": "Ho capito: sostituisci la bozza aperta",
   "settings.torna.processo.conferma": "Riporta in bozza",
   "settings.torna.processo.annulla": "Annulla",
   "settings.torna.processo.caricamento": "Leggo la v{version}…",
   "settings.torna.processo.fatto": "Fatto: la v{version} è nella bozza. Rivedila e pubblicala quando vuoi.",
   // --- «Chi approva»: «Torna a questa versione»
   "settings.torna.politica.button": "Torna a questa versione",
-  "settings.torna.politica.caricata":
+  "settings.torna.politica.uploaded":
     "Le regole della versione {n} sono nella modifica. Controlla «Cosa cambia» e pubblica: si crea una versione nuova e lo storico resta com'è.",
   // --- Impostazioni senza versioni: «Ripristina questi valori»
   "settings.ripristino.button": "Ripristina questi valori",
   "settings.ripristino.title": "Ripristina i valori di prima",
   "settings.ripristino.intro": "Tornano i valori che c'erano prima di questa modifica.",
-  "settings.ripristino.cosaCambia": "Cosa cambia",
+  "settings.ripristino.whatChanges": "Cosa cambia",
   "settings.ripristino.col.campo": "Impostazione",
   "settings.ripristino.col.ora": "Ora",
   "settings.ripristino.col.dopo": "Dopo il ripristino",
@@ -42,12 +42,12 @@ export default {
   "settings.ripristino.fatto": "Fatto: i valori sono tornati quelli di prima.",
   "settings.ripristino.proposta":
     "La modifica è sensibile: il ripristino è una proposta e va in vigore quando un secondo responsabile la approva.",
-  "settings.ripristino.propostaLink": "Vedi la proposta",
+  "settings.ripristino.proposalLink": "Vedi la proposta",
   "settings.ripristino.vuoto": "(vuoto)",
   "settings.ripristino.si": "Sì",
   "settings.ripristino.no": "No",
-  "settings.ripristino.daRipristino": "Ripristino della modifica n. {seq}",
-  "settings.ripristino.daVersione": "Riportata la versione {n}",
+  "settings.ripristino.fromRestore": "Ripristino della modifica n. {seq}",
+  "settings.ripristino.fromVersion": "Riportata la versione {n}",
   // Nomi delle impostazioni (primo pezzo del percorso del campo)
   "settings.ripristino.campo.matrix": "Giorni per correggere",
   "settings.ripristino.campo.dora_percent": "Percentuale per le funzioni critiche",

@@ -6,16 +6,16 @@ export default {
 
   // 9. Continuità nella scheda dell'applicazione
   "continuity.block.capability": "Capability servite e la loro BIA",
-  "continuity.block.nessunaCapability":
+  "continuity.block.noCapability":
     "L'applicazione non supporta ancora nessuna capability: senza, nessuna BIA le chiede RTO e RPO.",
   "continuity.block.collega": "Collega le capability",
   "continuity.block.senzaBia": "Nessuna BIA",
-  "continuity.block.apri": "Apri",
-  "continuity.block.avvia": "Avvia la BIA",
-  "continuity.block.avviaAria": "Avvia la BIA di {name}",
-  "continuity.block.chiAvvia": "La BIA la avvia chi ha il ruolo «Responsabile della continuità».",
+  "continuity.block.open": "Apri",
+  "continuity.block.start": "Avvia la BIA",
+  "continuity.block.startAria": "Avvia la BIA di {name}",
+  "continuity.block.whoStarts": "La BIA la avvia chi ha il ruolo «Responsabile della continuità».",
 
   // 10. Titolare della BIA
-  "continuity.bia.titolare": "Titolare",
-  "continuity.bia.nessunTitolare": "nessuno",
+  "continuity.bia.holder": "Titolare",
+  "continuity.bia.noHolder": "nessuno",
 } satisfies Source;

@@ -22,14 +22,12 @@ export function RequestConditions({ elementKey, requestId }: { elementKey: strin
   return (
     <section
       className="flex flex-col gap-1.5 pl-4 md:pl-7"
-      aria-label={t("committees.condizioni.elenco")}
+      aria-label={t("committees.conditions.elenco")}
       data-testid="condizioni-richiesta"
     >
       <h4 className="m-0 flex flex-wrap items-baseline gap-2 text-[13px] font-semibold">
-        {t("committees.condizioni.elenco")}
-        <span className="font-normal text-muted">
-          {t("committees.condizioni.conteggio", { count: items.length, met })}
-        </span>
+        {t("committees.conditions.elenco")}
+        <span className="font-normal text-muted">{t("committees.conditions.count", { count: items.length, met })}</span>
       </h4>
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((c) => (
@@ -74,18 +72,18 @@ function Entry({ c, elementKey }: { c: Condition; elementKey: string }) {
           <span className={`break-words ${isMet ? "text-muted line-through" : ""}`}>{c.text}</span>
           <span className="flex flex-wrap gap-x-2.5 text-[12px] text-muted">
             <span>
-              {c.owner ? t("committees.condizioni.di", { name: c.owner }) : t("committees.condizioni.nessuno")}
+              {c.owner ? t("committees.conditions.di", { name: c.owner }) : t("committees.conditions.nessuno")}
             </span>
             {c.due && !isMet && (
               <span className={c.late ? "font-semibold text-danger" : ""}>
                 {c.late
-                  ? t("committees.condizioni.scaduta", { date: fmtDate(c.due) })
-                  : t("committees.condizioni.entro", { date: fmtDate(c.due) })}
+                  ? t("committees.conditions.scaduta", { date: fmtDate(c.due) })
+                  : t("committees.conditions.within", { date: fmtDate(c.due) })}
               </span>
             )}
             {isMet && c.met_at && (
               <span className="text-ok">
-                {t("committees.condizioni.soddisfatta", { by: c.met_by ?? "—", when: fmtDate(c.met_at) })}
+                {t("committees.conditions.satisfied", { by: c.met_by ?? "—", when: fmtDate(c.met_at) })}
               </span>
             )}
           </span>
@@ -96,7 +94,7 @@ function Entry({ c, elementKey }: { c: Condition; elementKey: string }) {
         <div className="flex flex-wrap gap-2 pl-7">
           {!isMet && c.can_meet && (
             <button type="button" className="btn touch-44 py-1" onClick={() => setMode("met")}>
-              {t("committees.condizioni.segna")}
+              {t("committees.conditions.mark")}
             </button>
           )}
           {isMet && c.can_meet && (
@@ -106,7 +104,7 @@ function Entry({ c, elementKey }: { c: Condition; elementKey: string }) {
               disabled={reopen.isPending}
               onClick={() => reopen.mutate()}
             >
-              {t("committees.condizioni.riapri")}
+              {t("committees.conditions.riapri")}
             </button>
           )}
           {!isMet && c.can_edit && (
@@ -115,7 +113,7 @@ function Entry({ c, elementKey }: { c: Condition; elementKey: string }) {
               className="touch-44 inline-flex items-center text-[12.5px] text-accent underline"
               onClick={() => setMode("edit")}
             >
-              {t("committees.condizioni.cambia")}
+              {t("committees.conditions.cambia")}
             </button>
           )}
         </div>
@@ -129,7 +127,7 @@ function Entry({ c, elementKey }: { c: Condition; elementKey: string }) {
           }}
         >
           <label className="flex flex-col gap-1">
-            <span className="label">{t("committees.condizioni.nota")}</span>
+            <span className="label">{t("committees.conditions.nota")}</span>
             <textarea
               className="field min-h-14"
               value={note}
@@ -139,10 +137,10 @@ function Entry({ c, elementKey }: { c: Condition; elementKey: string }) {
           </label>
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary touch-44" disabled={meet.isPending}>
-              {t("committees.condizioni.conferma")}
+              {t("committees.conditions.conferma")}
             </button>
             <button type="button" className="btn touch-44" onClick={() => setMode("")}>
-              {t("committees.condizioni.lasciaAperta")}
+              {t("committees.conditions.leaveOpen")}
             </button>
           </div>
         </form>
@@ -156,7 +154,7 @@ function Entry({ c, elementKey }: { c: Condition; elementKey: string }) {
           }}
         >
           <label className="flex min-w-48 flex-1 flex-col gap-1 text-[12.5px]">
-            <span className="text-muted">{t("committees.condizioni.responsabile")}</span>
+            <span className="text-muted">{t("committees.conditions.responsabile")}</span>
             <EntitySelect
               kind="member"
               className="field py-1"
@@ -166,14 +164,14 @@ function Entry({ c, elementKey }: { c: Condition; elementKey: string }) {
             />
           </label>
           <label className="flex flex-col gap-1 text-[12.5px]">
-            <span className="text-muted">{t("committees.condizioni.scadenza")}</span>
+            <span className="text-muted">{t("committees.conditions.scadenza")}</span>
             <input className="field py-1" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
           </label>
           <button className="btn btn-primary touch-44" disabled={save.isPending}>
-            {t("committees.condizioni.salva")}
+            {t("committees.conditions.salva")}
           </button>
           <button type="button" className="btn touch-44" onClick={() => setMode("")}>
-            {t("committees.condizioni.lascia")}
+            {t("committees.conditions.leave")}
           </button>
         </form>
       )}

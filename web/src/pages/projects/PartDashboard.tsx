@@ -307,9 +307,9 @@ export function PartRisks({ item }: { item: PlanItemView }) {
               {b.can_link_risk && (
                 <ConfirmStep
                   primary={false}
-                  label={t("projects.gestibili.risk.remove")}
-                  question={t("projects.gestibili.risk.removeAsk", { key: r.key, via: item.key })}
-                  confirmLabel={t("projects.gestibili.risk.removeYes")}
+                  label={t("projects.manageables.risk.remove")}
+                  question={t("projects.manageables.risk.removeAsk", { key: r.key, via: item.key })}
+                  confirmLabel={t("projects.manageables.risk.removeYes")}
                   onConfirm={() => unlink.mutate(r.key)}
                   disabled={unlink.isPending}
                   testId={`rischio-togli-${r.key}`}

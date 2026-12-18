@@ -91,12 +91,12 @@ export function ChangeDossier({ f }: { f: ChangeFile }) {
       <Line label={t("releases.certificazione.fascicolo.autorizzazione")}>
         {f.authorization ? (
           <>
-            {t("releases.certificazione.fascicolo.autorizzatoDa", { via: viaText(t, f.authorization) })}
+            {t("releases.certificazione.fascicolo.authorizedBy", { via: viaText(t, f.authorization) })}
             {f.authorization.by && <> · {f.authorization.by}</>}
             {f.authorization.at && <> · {fmtDate(f.authorization.at)}</>}
           </>
         ) : (
-          <span className="text-muted">{t("releases.certificazione.fascicolo.nonAutorizzato")}</span>
+          <span className="text-muted">{t("releases.certificazione.fascicolo.unauthorized")}</span>
         )}
       </Line>
       {f.decisions.length > 0 && (
@@ -115,7 +115,7 @@ export function ChangeDossier({ f }: { f: ChangeFile }) {
                       {st.approver}: {dec(st.decision)}
                       {st.decided_by && ` · ${st.decided_by}`}
                       {st.meeting_at &&
-                        ` · ${t("releases.certificazione.fascicolo.inSeduta", { when: fmtDate(st.meeting_at) })}`}
+                        ` · ${t("releases.certificazione.fascicolo.inMeeting", { when: fmtDate(st.meeting_at) })}`}
                       {st.comment && <span className="text-muted"> · {st.comment}</span>}
                     </li>
                   ))}
@@ -139,21 +139,21 @@ export function ChangeDossier({ f }: { f: ChangeFile }) {
         </Line>
       )}
       {f.conditions.length > 0 && (
-        <Line label={t("releases.certificazione.fascicolo.condizioni")}>
+        <Line label={t("releases.certificazione.fascicolo.conditions")}>
           <ul className="m-0 list-none p-0">
             {f.conditions.map((c, i) => (
               <li key={i}>
                 <span className={c.status === "open" ? "font-semibold text-danger" : "text-ok"}>
                   {c.status === "open"
-                    ? t("releases.certificazione.fascicolo.condAperta")
-                    : t("releases.certificazione.fascicolo.condSoddisfatta")}
+                    ? t("releases.certificazione.fascicolo.condOpen")
+                    : t("releases.certificazione.fascicolo.condMet")}
                 </span>{" "}
                 {c.text}
                 {c.owner && <span className="text-muted"> · {c.owner}</span>}
                 {c.due && (
                   <span className="text-muted">
                     {" "}
-                    · {t("releases.certificazione.fascicolo.entro", { when: fmtDate(c.due) })}
+                    · {t("releases.certificazione.fascicolo.within", { when: fmtDate(c.due) })}
                   </span>
                 )}
               </li>
@@ -162,7 +162,7 @@ export function ChangeDossier({ f }: { f: ChangeFile }) {
         </Line>
       )}
       {f.verifications.length > 0 && (
-        <Line label={t("releases.certificazione.fascicolo.verifiche")}>
+        <Line label={t("releases.certificazione.fascicolo.checks")}>
           <ul className="m-0 list-none p-0">
             {f.verifications.map((v, i) => (
               <li key={i}>
@@ -178,12 +178,12 @@ export function ChangeDossier({ f }: { f: ChangeFile }) {
       )}
       {f.outcome && <Line label={t("releases.certificazione.fascicolo.esito")}>{f.outcome}</Line>}
       {f.rolled_back && (
-        <Line label={t("releases.certificazione.fascicolo.rollbackEseguito")}>
+        <Line label={t("releases.certificazione.fascicolo.rollbackDone")}>
           {t("releases.certificazione.fascicolo.si")}
         </Line>
       )}
       {f.handover && (
-        <Line label={t("releases.certificazione.fascicolo.consegna")}>
+        <Line label={t("releases.certificazione.fascicolo.delivery")}>
           {fmtDate(f.handover.at)}
           {f.handover.by && ` · ${f.handover.by}`}
         </Line>

@@ -31,9 +31,9 @@ const sum = (s: TPSplit) => s.critical + s.high + s.other;
 /** «2 critiche, 5 alte»: le parti non nulle, dalla più grave. */
 function perGravita(s: TPSplit): string {
   return [
-    s.critical > 0 ? tr("application.terzeparti.risolvo.critiche", { count: s.critical }) : "",
-    s.high > 0 ? tr("application.terzeparti.risolvo.alte", { count: s.high }) : "",
-    s.other > 0 ? tr("application.terzeparti.risolvo.altre", { count: s.other }) : "",
+    s.critical > 0 ? tr("application.terzeparti.resolve.critiche", { count: s.critical }) : "",
+    s.high > 0 ? tr("application.terzeparti.resolve.high_pl", { count: s.high }) : "",
+    s.other > 0 ? tr("application.terzeparti.resolve.altre", { count: s.other }) : "",
   ]
     .filter(Boolean)
     .join(", ");
@@ -43,9 +43,9 @@ function Kev() {
   return (
     <span
       className="border border-danger px-1 text-[11px] font-semibold whitespace-nowrap text-danger"
-      title={tr("application.terzeparti.resta.sfruttata_title")}
+      title={tr("application.terzeparti.resta.exploited_title")}
     >
-      {tr("application.terzeparti.resta.sfruttata")}
+      {tr("application.terzeparti.resta.exploited")}
     </span>
   );
 }
@@ -60,7 +60,7 @@ function differentVersions(services: TPService[]): string {
   if (n.size < 2) return "";
   return [...n]
     .sort((a, b) => b[1] - a[1])
-    .map(([version, count]) => tr("application.prodotto.versione_su", { version, count }))
+    .map(([version, count]) => tr("application.prodotto.version_on", { version, count }))
     .join(", ");
 }
 
@@ -70,8 +70,8 @@ function Versioni({ services }: { services: TPService[] }) {
     return (
       <p className="m-0 text-muted">
         {services.length === 0
-          ? tr("application.terzeparti.aggiornato.nessun_deploy")
-          : tr("application.terzeparti.aggiornato.nessuna_versione")}
+          ? tr("application.terzeparti.aggiornato.no_deploy")
+          : tr("application.terzeparti.aggiornato.no_version")}
       </p>
     );
   }
@@ -80,7 +80,7 @@ function Versioni({ services }: { services: TPService[] }) {
     <>
       {diverse && (
         <p className="m-0 max-w-2xl font-semibold text-flag" data-testid="terzeparti-versioni-diverse">
-          {tr("application.prodotto.versioni_diverse", { elenco: diverse })}
+          {tr("application.prodotto.different_versions", { elenco: diverse })}
         </p>
       )}
       <ul className="m-0 flex list-none flex-col p-0">
@@ -109,8 +109,8 @@ function Versioni({ services }: { services: TPService[] }) {
             ))}
             <span className={`text-[12.5px] ${s.analyzed_at ? "text-muted" : "font-semibold text-flag"}`}>
               {s.analyzed_at
-                ? tr("application.terzeparti.aggiornato.analizzata", { quando: ago(s.analyzed_at) })
-                : tr("application.terzeparti.aggiornato.mai_analizzata")}
+                ? tr("application.terzeparti.aggiornato.analyzed", { quando: ago(s.analyzed_at) })
+                : tr("application.terzeparti.aggiornato.never_analyzed")}
             </span>
           </li>
         ))}
@@ -166,7 +166,7 @@ function Updated({ d, refKey, title }: { d: ThirdPartySheet; refKey: string; tit
       <Versioni services={d.services} />
       {d.can_join && d.services.length > 0 && <GatherProduct refKey={refKey} title={title} />}
       <div className="flex flex-col gap-1">
-        <span className="label text-muted">{tr("application.terzeparti.aggiornato.in_attesa")}</span>
+        <span className="label text-muted">{tr("application.terzeparti.aggiornato.pending")}</span>
         {pager.controls}
         {d.updates.length === 0 ? (
           <p className="m-0 text-muted">{tr("application.terzeparti.aggiornato.nessuno")}</p>
@@ -196,32 +196,32 @@ function Resolving({ d }: { d: ThirdPartySheet }) {
   if (con + senza === 0) {
     body = (
       <p className="m-0 text-muted">
-        {analyzed ? tr("application.terzeparti.risolvo.nessuna") : tr("application.terzeparti.risolvo.senza_analisi")}
+        {analyzed ? tr("application.terzeparti.resolve.nessuna") : tr("application.terzeparti.resolve.no_analysis")}
       </p>
     );
   } else {
     body = (
       <div className="flex max-w-2xl flex-col gap-1.5">
         <p className="m-0">
-          {tr("application.terzeparti.risolvo.con_correzione", { count: con })}
+          {tr("application.terzeparti.resolve.with_fix", { count: con })}
           {con > 0 && <span className="text-muted"> ({perGravita(d.fix.with_fix)})</span>}
         </p>
         <p className="m-0">
-          {tr("application.terzeparti.risolvo.senza_correzione", { count: senza })}
+          {tr("application.terzeparti.resolve.no_fix", { count: senza })}
           {senza > 0 && <span className="text-muted"> ({perGravita(d.fix.without_fix)})</span>}
         </p>
         {d.services.length > 1 && (
-          <p className="m-0 text-[12.5px] text-muted">{tr("application.prodotto.conta_per_servizio")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{tr("application.prodotto.count_per_service")}</p>
         )}
         {!d.updates.some((u) => u.impact) && (
-          <p className="m-0 text-[12.5px] text-muted">{tr("application.terzeparti.risolvo.nota")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{tr("application.terzeparti.resolve.nota")}</p>
         )}
       </div>
     );
   }
   return (
     <section className="flex flex-col gap-3" data-testid="terzeparti-risolvo">
-      <SectionTitle>{tr("application.terzeparti.risolvo.titolo")}</SectionTitle>
+      <SectionTitle>{tr("application.terzeparti.resolve.titolo")}</SectionTitle>
       {body}
     </section>
   );
@@ -249,8 +249,8 @@ function Prima({ h, withServices }: { h: TPHighlight; withServices: boolean }) {
       )}
       <span className="text-muted">
         {h.fixed_in
-          ? tr("application.terzeparti.resta.corretta_in", { version: h.fixed_in })
-          : tr("application.terzeparti.resta.senza_correzione")}
+          ? tr("application.terzeparti.resta.fixed_in", { version: h.fixed_in })
+          : tr("application.terzeparti.resta.no_fix")}
       </span>
       {withServices && h.services.length > 0 && (
         <span className="text-[12.5px] text-muted [overflow-wrap:anywhere]">
@@ -265,7 +265,7 @@ function Prima({ h, withServices }: { h: TPHighlight; withServices: boolean }) {
 function groupTitle(g: TPGroup): string {
   if (g.key === "libraries" && g.subtype) {
     return tr("application.terzeparti.resta.gruppo_libraries_tipo", {
-      tipo: g.subtype === "other" ? tr("application.terzeparti.resta.tipo_altro") : g.subtype,
+      tipo: g.subtype === "other" ? tr("application.terzeparti.resta.type_other") : g.subtype,
     });
   }
   return tr(`application.terzeparti.resta.gruppo_${g.key}`);
@@ -274,11 +274,11 @@ function groupTitle(g: TPGroup): string {
 /** «96 critiche, 700 alte, 310 con correzione a monte». */
 function sintesi(g: TPGroup): string {
   return [
-    g.kev > 0 ? tr("application.terzeparti.resta.sintesi_kev", { count: g.kev }) : "",
-    g.critical > 0 ? tr("application.terzeparti.resta.sintesi_critiche", { count: g.critical }) : "",
-    g.high > 0 ? tr("application.terzeparti.resta.sintesi_alte", { count: g.high }) : "",
-    g.other > 0 ? tr("application.terzeparti.resta.sintesi_altre", { count: g.other }) : "",
-    g.with_fix > 0 ? tr("application.terzeparti.resta.sintesi_correzione", { count: g.with_fix }) : "",
+    g.kev > 0 ? tr("application.terzeparti.resta.summary_kev", { count: g.kev }) : "",
+    g.critical > 0 ? tr("application.terzeparti.resta.summary_critical", { count: g.critical }) : "",
+    g.high > 0 ? tr("application.terzeparti.resta.summary_high", { count: g.high }) : "",
+    g.other > 0 ? tr("application.terzeparti.resta.summary_other", { count: g.other }) : "",
+    g.with_fix > 0 ? tr("application.terzeparti.resta.summary_fix", { count: g.with_fix }) : "",
   ]
     .filter(Boolean)
     .join(", ");
@@ -293,14 +293,14 @@ function Package({ p }: { p: TPPackage }) {
       )}
       <span className="text-muted">
         {p.fixed_in
-          ? tr("application.terzeparti.resta.corretta_in", { version: p.fixed_in })
-          : tr("application.terzeparti.resta.senza_correzione")}
+          ? tr("application.terzeparti.resta.fixed_in", { version: p.fixed_in })
+          : tr("application.terzeparti.resta.no_fix")}
       </span>
       <span className="text-[12.5px] text-muted">
         {[
-          p.critical > 0 ? tr("application.terzeparti.resta.sintesi_critiche", { count: p.critical }) : "",
-          p.high > 0 ? tr("application.terzeparti.resta.sintesi_alte", { count: p.high }) : "",
-          tr("application.terzeparti.resta.pacchetto_conta", { count: p.count }),
+          p.critical > 0 ? tr("application.terzeparti.resta.summary_critical", { count: p.critical }) : "",
+          p.high > 0 ? tr("application.terzeparti.resta.summary_high", { count: p.high }) : "",
+          tr("application.terzeparti.resta.package_counts", { count: p.count }),
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -320,7 +320,7 @@ function Packages({ g }: { g: TPGroup }) {
       </ul>
       {g.more > 0 && (
         <span className="text-[12.5px] text-muted">
-          {tr("application.terzeparti.resta.altri_pacchetti", { count: g.more })}
+          {tr("application.terzeparti.resta.other_packages", { count: g.more })}
         </span>
       )}
     </div>
@@ -359,7 +359,7 @@ function Resta({ d, title }: { d: ThirdPartySheet; title: string }) {
           {d.highlights.length > 0 && (
             <div className="flex flex-col gap-1">
               <span className="label text-muted">{tr("application.terzeparti.resta.prime")}</span>
-              <p className="m-0 text-[12.5px] text-muted">{tr("application.terzeparti.resta.prime_spiega")}</p>
+              <p className="m-0 text-[12.5px] text-muted">{tr("application.terzeparti.resta.first_explain")}</p>
               <ul className="m-0 flex list-none flex-col p-0">
                 {d.highlights.map((h) => (
                   <Prima key={h.id} h={h} withServices={d.services.length > 1} />
@@ -373,7 +373,7 @@ function Resta({ d, title }: { d: ThirdPartySheet; title: string }) {
               <Gruppo key={`${g.key}|${g.subtype ?? ""}`} g={g} />
             ))}
           </div>
-          <p className="m-0 text-[12.5px] text-muted">{tr("application.terzeparti.resta.come_si_correggono")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{tr("application.terzeparti.resta.how_to_fix")}</p>
           <Link to="/devsecops/vulnerabilities" search={{ q: title }} className="self-start text-[12.5px]">
             {tr("application.terzeparti.resta.tutte")}
           </Link>

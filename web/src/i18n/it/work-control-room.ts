@@ -28,7 +28,7 @@ export default {
   "work.cabina.src.simulation": "Simulazione: il budget salvato non cambia.",
   "work.cabina.src.none": "Nessun budget: scrivilo o collega un esercizio in Finanza.",
   "work.cabina.src.link": "Collega il Portafoglio al plafond",
-  "work.cabina.src.usePlafond": "Usa il residuo del plafond ({amount})",
+  "work.cabina.src.useCeiling": "Usa il residuo del plafond ({amount})",
 
   // Esito
   "work.cabina.stat.inside": "Dentro",

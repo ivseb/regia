@@ -66,7 +66,7 @@ export function TeamContact({ team }: { team: TeamView }) {
           />
         </label>
         <button className="btn touch-44" disabled={rename.isPending || !name.trim() || name.trim() === team.name}>
-          {t("work.referente.rinomina")}
+          {t("work.referente.rename")}
         </button>
         <ErrorNote error={rename.error} />
       </form>

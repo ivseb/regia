@@ -130,7 +130,7 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
                   </span>
                   {r.dispute_open ? (
                     <strong className="text-flag" data-testid="esito-contestato">
-                      {t("work.disaccordo.inAttesa")}
+                      {t("work.disaccordo.pending")}
                     </strong>
                   ) : (
                     <span className="shrink-0">{r.state}</span>

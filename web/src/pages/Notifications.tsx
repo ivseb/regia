@@ -962,7 +962,7 @@ function GroupRow({
               <button
                 className="btn btn-quiet py-1 text-[12.5px]"
                 aria-label={
-                  silenced ? t("todo.act.unsilenceAria", { key: g.key }) : t("todo.act.silenceAria", { key: g.key })
+                  silenced ? t("todo.act.unsilenceSpacing", { key: g.key }) : t("todo.act.silenceAria", { key: g.key })
                 }
                 onClick={() => onSilence(g, !silenced)}
               >
@@ -984,7 +984,7 @@ function GroupRow({
           <button
             className="btn btn-quiet py-1 text-[12.5px]"
             aria-label={
-              silenced ? t("todo.act.unsilenceAria", { key: g.key }) : t("todo.act.silenceAria", { key: g.key })
+              silenced ? t("todo.act.unsilenceSpacing", { key: g.key }) : t("todo.act.silenceAria", { key: g.key })
             }
             onClick={() => onSilence(g, !silenced)}
           >

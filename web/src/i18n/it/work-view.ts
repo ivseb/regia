@@ -2,20 +2,20 @@
 import type { Source } from "../types";
 
 export default {
-  "work.vista.finito": "Ho finito: {label}",
-  "work.vista.chiRivede": "La rivede: {who}",
-  "work.vista.chiRivedeChiPuo": "La rivede chi ha il permesso di chiuderla o rimandarla indietro.",
+  "work.vista.finished": "Ho finito: {label}",
+  "work.vista.whoReviews": "La rivede: {who}",
+  "work.vista.whoReviewsWhoCan": "La rivede chi ha il permesso di chiuderla o rimandarla indietro.",
   "work.vista.altro": "Altro",
-  "work.vista.altroLabel": "Altro: altre azioni sul lavoro",
+  "work.vista.otherLabel": "Altro: altre azioni sul lavoro",
   "work.vista.inviata": "Passata a «{phase}». La rivede: {who}.",
-  "work.vista.inviataNessuno": "Passata a «{phase}». La rivede chi può chiuderla o rimandarla indietro.",
-  "work.vista.oreTitolo": "Ore sul lavoro",
-  "work.vista.registraOre": "Registra ore",
-  "work.vista.oreAnnulla": "Annulla",
-  "work.vista.oreSalvate": "Ore registrate.",
-  "work.vista.oreTotale": "Ore registrate: {time}",
-  "work.vista.oreNessuna": "Nessuna ora registrata",
-  "work.vista.criteriInvito":
+  "work.vista.sentNone": "Passata a «{phase}». La rivede chi può chiuderla o rimandarla indietro.",
+  "work.vista.hoursTitle": "Ore sul lavoro",
+  "work.vista.recordHours": "Registra ore",
+  "work.vista.hoursCancel": "Annulla",
+  "work.vista.hoursSaved": "Ore registrate.",
+  "work.vista.hoursTotal": "Ore registrate: {time}",
+  "work.vista.hoursNone": "Nessuna ora registrata",
+  "work.vista.inviteCriteria":
     "Nessun criterio scritto. Scrivi come si capisce che la story è finita: clicca qui sotto.",
-  "work.vista.criteriVuoti": "Nessun criterio scritto.",
+  "work.vista.emptyCriteria": "Nessun criterio scritto.",
 } satisfies Source;

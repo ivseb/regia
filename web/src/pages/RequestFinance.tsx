@@ -93,7 +93,7 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
             {draft ? t("selectors.budget.completa") : t("selectors.budget.prepara")}
           </Link>
           <span className="text-[12.5px] text-muted">
-            {draft ? t("selectors.budget.completaAiuto") : t("selectors.budget.preparaAiuto")}
+            {draft ? t("selectors.budget.completeHelp") : t("selectors.budget.prepareHelp")}
           </span>
         </p>
       )}
@@ -278,7 +278,7 @@ function ProjectCosts({ requestKey, actual, currency }: { requestKey: string; ac
               {t("projects.contesto.resto", { amount: moneyExact(b.spent_cents - actual, currency) })}
             </span>
           )}
-          <span className="text-[12.5px] text-muted">{t("projects.contesto.contati")}</span>
+          <span className="text-[12.5px] text-muted">{t("projects.contesto.counted")}</span>
         </div>
       )}
       <strong className="text-[13px]">{t("projects.contesto.richiesta", { key: requestKey })}</strong>

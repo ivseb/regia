@@ -253,10 +253,10 @@ function Checks({ refKey }: { refKey: string }) {
                 <button
                   type="button"
                   className="touch-44 text-[12.5px] text-muted underline"
-                  aria-label={t("change.checks.togliAria", { item: r.item })}
+                  aria-label={t("change.checks.dropSpacing", { item: r.item })}
                   onClick={() => setRemoving(r.id)}
                 >
-                  {t("change.checks.togli")}
+                  {t("change.checks.drop")}
                 </button>
               )}
             </div>
@@ -268,9 +268,9 @@ function Checks({ refKey }: { refKey: string }) {
                 data-testid="conferma-togli-verifica"
               >
                 <p id={`togli-verifica-${r.id}`} className="m-0 font-semibold">
-                  {t("change.checks.confermaTitolo", { item: r.item })}
+                  {t("change.checks.confirmTitle", { item: r.item })}
                 </p>
-                <p className="m-0 text-[13px] text-muted">{t("change.checks.confermaTesto")}</p>
+                <p className="m-0 text-[13px] text-muted">{t("change.checks.confirmText")}</p>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
@@ -278,7 +278,7 @@ function Checks({ refKey }: { refKey: string }) {
                     disabled={remove.isPending}
                     onClick={() => remove.mutate(r.id)}
                   >
-                    {t("change.checks.confermaSi")}
+                    {t("change.checks.confirmYes")}
                   </button>
                   <button type="button" className="btn touch-44" onClick={() => setRemoving(null)}>
                     {t("change.checks.annulla")}
@@ -305,12 +305,12 @@ function Checks({ refKey }: { refKey: string }) {
               maxLength={300}
               value={newItem}
               onChange={(e) => setNewItem(e.target.value)}
-              placeholder={t("change.checks.nuovaEsempio")}
+              placeholder={t("change.checks.newExample")}
               data-testid="nuova-verifica"
             />
           </label>
           <button className="btn touch-44" disabled={!newItem.trim() || add.isPending} data-testid="aggiungi-verifica">
-            {t("change.checks.aggiungiSi")}
+            {t("change.checks.addYes")}
           </button>
         </form>
       )}

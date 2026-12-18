@@ -79,13 +79,13 @@ const TAB_LABELS: Record<ComplianceTab, string> = {
     return tr("governance.compliance.controlli");
   },
   get mapping() {
-    return tr("governance.controlli.tab_mappatura");
+    return tr("governance.controlli.tab_mapping");
   },
   get evidence() {
     return tr("governance.compliance.evidenze");
   },
   get catalogs() {
-    return tr("governance.compliance.cataloghi");
+    return tr("governance.compliance.catalogs_it");
   },
   get rules() {
     return tr("governance.compliance.applicabilita");
@@ -95,7 +95,7 @@ const TAB_LABELS: Record<ComplianceTab, string> = {
 export function Compliance({ search }: { search: ComplianceSearch }) {
   const { read, admin } = useGrcPerms();
   useEffect(() => {
-    document.title = tr("governance.compliance.conformita_regia");
+    document.title = tr("governance.compliance.regia_compliance");
     return () => {
       document.title = "Regia";
     };
@@ -134,14 +134,14 @@ function ComplianceView({ search, admin }: { search: ComplianceSearch; admin: bo
         actions={
           <>
             <button className="btn" onClick={() => setPrinting(true)} disabled={!dash.data}>
-              {tr("governance.compliance.report_stampabile")}
+              {tr("governance.compliance.printable_report")}
             </button>
             <a
               className="btn btn-primary no-underline"
               href={grcApi.auditPackUrl(tab === "regulations" ? search.regulation : "")}
               download
             >
-              {tr("governance.compliance.pacchetto_per_l_audit")}
+              {tr("governance.compliance.audit_package")}
             </a>
           </>
         }
@@ -150,7 +150,7 @@ function ComplianceView({ search, admin }: { search: ComplianceSearch; admin: bo
         sub={
           <div
             role="tablist"
-            aria-label={tr("governance.compliance.sezioni")}
+            aria-label={tr("governance.compliance.sections")}
             className="flex shrink-0 items-end gap-x-5"
           >
             {COMPLIANCE_TABS.map((k) => (
@@ -219,27 +219,27 @@ function Overview({ d }: { d: Dashboard }) {
   return (
     <>
       <section
-        aria-label={tr("governance.compliance.in_sintesi")}
+        aria-label={tr("governance.compliance.in_summary")}
         className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4"
       >
         <Stat
           i={0}
-          label={tr("governance.compliance.copertura_pesata_per_criticita")}
+          label={tr("governance.compliance.coverage_weighted_by_criticality")}
           value={d.tenant.applicable ? `${d.tenant.weighted_percent}%` : "—"}
-          note={tr("governance.compliance.semplice_coppie_coperte_su_un", {
+          note={tr("governance.compliance.simple_pairs_covered_on_a", {
             percent: d.tenant.percent,
             covered: d.tenant.covered,
             applicable: d.tenant.applicable,
           })}
         />
-        <Stat i={1} label={tr("governance.compliance.controlli_in_esercizio")} value={d.controls} />
+        <Stat i={1} label={tr("governance.compliance.controls_in_operation")} value={d.controls} />
         <Stat i={2} label={tr("governance.compliance.evidenze_valide")} value={d.valid_evidence} />
         <Stat
           i={3}
           label={tr("governance.compliance.evidenze_in_scadenza")}
           value={d.expiring.length}
           tone={d.expiring.length ? "text-flag" : ""}
-          note={tr("governance.compliance.entro_giorni", { expiry_notice_days: d.settings.expiry_notice_days })}
+          note={tr("governance.compliance.within_days", { expiry_notice_days: d.settings.expiry_notice_days })}
         />
       </section>
       <section
@@ -255,7 +255,7 @@ function Overview({ d }: { d: Dashboard }) {
         </div>
       </section>
       <section className="flex flex-col gap-2">
-        <SectionTitle>{tr("governance.compliance.per_normativa")}</SectionTitle>
+        <SectionTitle>{tr("governance.compliance.per_regulation")}</SectionTitle>
         <div className="overflow-x-auto">
           <table className="tab-schede ux-catalog lg:min-w-[640px] border-collapse text-[13px]">
             <thead>
@@ -264,20 +264,15 @@ function Overview({ d }: { d: Dashboard }) {
                 <th className="label py-1.5">{tr("governance.compliance.copertura")}</th>
                 <th
                   className="label py-1.5 text-right"
-                  title={tr("governance.compliance.requisiti_con_almeno_un_perimetro")}
+                  title={tr("governance.compliance.requirements_with_at_least_one_scope")}
                 >
-                  {tr("governance.compliance.senza_controllo")}
+                  {tr("governance.compliance.no_control")}
                 </th>
-                <th
-                  className="label py-1.5 text-right"
-                  title={tr("governance.compliance.controlli_che_in_qualche_perimetro")}
-                >
-                  {tr("governance.compliance.controlli_senza_evidenza")}
+                <th className="label py-1.5 text-right" title={tr("governance.compliance.controls_that_in_some_scope")}>
+                  {tr("governance.compliance.controls_without_evidence")}
                 </th>
                 <th className="label py-1.5 text-right">{tr("governance.compliance.in_scadenza")}</th>
-                <th className="label hidden py-1.5 text-right md:table-cell">
-                  {tr("governance.compliance.perimetri")}
-                </th>
+                <th className="label hidden py-1.5 text-right md:table-cell">{tr("governance.compliance.scopes")}</th>
               </tr>
             </thead>
             <tbody>
@@ -292,7 +287,7 @@ function Overview({ d }: { d: Dashboard }) {
                       <span className="font-semibold text-fg">{f.name}</span>
                       <span className="flex items-center gap-2 text-[12px] text-muted">
                         <FrameworkTag k={f.key} />{" "}
-                        {tr("governance.compliance.versione_requisiti", {
+                        {tr("governance.compliance.requirements_version", {
                           version: f.version,
                           requirements: f.requirements,
                         })}
@@ -303,7 +298,7 @@ function Overview({ d }: { d: Dashboard }) {
                     <CoverageBar c={f} wide />
                   </td>
                   <td
-                    data-l={tr("governance.compliance.senza_controllo")}
+                    data-l={tr("governance.compliance.no_control")}
                     className={`py-2 text-right font-mono tabular ${f.without_control ? "text-danger" : ""}`}
                   >
                     {f.without_control ? (
@@ -322,7 +317,7 @@ function Overview({ d }: { d: Dashboard }) {
                     )}
                   </td>
                   <td
-                    data-l={tr("governance.compliance.controlli_senza_evidenza")}
+                    data-l={tr("governance.compliance.controls_without_evidence")}
                     className={`py-2 text-right font-mono tabular ${f.controls_without_evidence ? "text-danger" : ""}`}
                   >
                     {f.controls_without_evidence}
@@ -334,7 +329,7 @@ function Overview({ d }: { d: Dashboard }) {
                     {f.expiring_evidence}
                   </td>
                   <td
-                    data-l={tr("governance.compliance.perimetri")}
+                    data-l={tr("governance.compliance.scopes")}
                     className="hidden py-2 text-right font-mono tabular md:table-cell"
                   >
                     {f.scopes}
@@ -386,7 +381,7 @@ function Overview({ d }: { d: Dashboard }) {
               </li>
             ))}
             {d.without_control.length === 0 && (
-              <li className="py-1.5 text-muted">{tr("governance.compliance.ogni_requisito_ha_almeno_un")}</li>
+              <li className="py-1.5 text-muted">{tr("governance.compliance.every_requirement_has_at_least_one")}</li>
             )}
             {gaps.length > 12 && (
               <li>
@@ -403,7 +398,7 @@ function Overview({ d }: { d: Dashboard }) {
               <span className="font-mono text-[11.5px] text-muted tabular">{d.controls_without_evidence.length}</span>
             }
           >
-            {tr("governance.compliance.controlli_senza_evidenza_valida")}
+            {tr("governance.compliance.controls_without_valid_evidence")}
           </SectionTitle>
           <ul className="m-0 flex list-none flex-col p-0">
             {d.controls_without_evidence.map((c) => (
@@ -420,13 +415,13 @@ function Overview({ d }: { d: Dashboard }) {
                   <span className="min-w-0 break-words">{c.title}</span>
                 </span>
                 <span className="text-[12px] text-muted">
-                  {c.owner || tr("governance.compliance.senza_responsabile")} {tr("governance.compliance.manca_in")}{" "}
+                  {c.owner || tr("governance.compliance.no_owner")} {tr("governance.compliance.missing_in")}{" "}
                   {c.missing.map(scopeLabel).join(", ")}
                 </span>
               </li>
             ))}
             {d.controls_without_evidence.length === 0 && (
-              <li className="py-1.5 text-muted">{tr("governance.compliance.tutti_i_controlli_hanno_evidenze")}</li>
+              <li className="py-1.5 text-muted">{tr("governance.compliance.all_controls_have_evidence")}</li>
             )}
           </ul>
         </section>
@@ -439,13 +434,13 @@ function Overview({ d }: { d: Dashboard }) {
               <li key={e.id} className="flex flex-col border-b border-hair py-1.5">
                 <EvidenceLink e={e} />
                 <span className="text-[12px] text-muted">
-                  {tr("governance.compliance.controlli_2")} {(e.controls ?? []).join(", ")}
+                  {tr("governance.compliance.controls_2")} {(e.controls ?? []).join(", ")}
                 </span>
               </li>
             ))}
             {d.expiring.length === 0 && (
               <li className="py-1.5 text-muted">
-                {tr("governance.compliance.nessuna_nei_prossimi_giorni", {
+                {tr("governance.compliance.none_in_coming_days", {
                   expiry_notice_days: d.settings.expiry_notice_days,
                 })}
               </li>
@@ -454,10 +449,10 @@ function Overview({ d }: { d: Dashboard }) {
         </section>
       </div>
       <p className="m-0 font-mono text-[11px] text-muted">
-        {tr("governance.compliance.calcolata_il_evidenza", {
+        {tr("governance.compliance.calculated_on_evidence", {
           date: date(d.generated_at),
           recomputed: d.settings.recomputed_at
-            ? tr("governance.compliance.applicabilita_ricalcolata_il", { date: date(d.settings.recomputed_at) })
+            ? tr("governance.compliance.applicability_recalculated_on", { date: date(d.settings.recomputed_at) })
             : "",
         })}
       </p>
@@ -472,7 +467,7 @@ function Legend() {
       <CoverageMark status="partial" />
       <CoverageMark status="no_evidence" />
       <CoverageMark status="no_control" />
-      <span>{tr("governance.compliance.la_percentuale_conta_i_requisiti")}</span>
+      <span>{tr("governance.compliance.percentage_counts_requirements")}</span>
     </p>
   );
 }
@@ -480,12 +475,12 @@ function Legend() {
 function Empty({ canEdit }: { canEdit: boolean }) {
   return (
     <div className="ux-panel flex max-w-2xl flex-col gap-3">
-      <h2 className="m-0 text-[20px] font-bold">{tr("governance.compliance.nessuna_normativa_abilitata")}</h2>
-      <p className="m-0 text-muted">{tr("governance.compliance.le_normative_sono_cataloghi_di")}</p>
+      <h2 className="m-0 text-[20px] font-bold">{tr("governance.compliance.no_regulation_enabled")}</h2>
+      <p className="m-0 text-muted">{tr("governance.compliance.regulations_are_catalogs_of")}</p>
       {canEdit && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <Link to="/compliance" search={{ tab: "catalogs" }} className="btn btn-primary self-start no-underline">
-            {tr("governance.compliance.vai_ai_cataloghi")}
+            {tr("governance.compliance.go_to_catalogs")}
           </Link>
           <Link
             to="/settings/setup"
@@ -504,14 +499,14 @@ function ScopeTable({ d }: { d: Dashboard }) {
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{d.scopes.length}</span>}>
-        {tr("governance.compliance.per_applicazione_e_perimetro")}
+        {tr("governance.compliance.per_application_and_scope")}
       </SectionTitle>
       <div className="overflow-x-auto">
         <table className="tab-schede ux-catalog lg:min-w-[560px] border-collapse text-[13px]">
           <thead>
             <tr className="border-b-2 border-rule text-left">
               <th className="label py-1.5">{tr("governance.compliance.perimetro")}</th>
-              <th className="label py-1.5">{tr("governance.compliance.normative_a_cui_e_soggetto")}</th>
+              <th className="label py-1.5">{tr("governance.compliance.regulations_it_is_subject_to")}</th>
               <th className="label py-1.5">{tr("governance.compliance.copertura")}</th>
             </tr>
           </thead>
@@ -530,7 +525,7 @@ function ScopeTable({ d }: { d: Dashboard }) {
                     </span>
                   </Link>
                 </td>
-                <td data-l={tr("governance.compliance.normative_a_cui_e_soggetto")} className="py-2 pr-3">
+                <td data-l={tr("governance.compliance.regulations_it_is_subject_to")} className="py-2 pr-3">
                   <span className="flex flex-wrap gap-x-3 gap-y-1">
                     {s.frameworks.map((f) => (
                       <span key={f.key} className="inline-flex items-center gap-1.5">
@@ -608,7 +603,7 @@ function FrameworkTree({ fwKey, open }: { fwKey: string; open?: string }) {
           <span className="flex flex-col">
             <span className="text-[17px] font-bold">{c.framework.name}</span>
             <span className="text-[12px] text-muted">
-              {tr("governance.compliance.versione_requisiti_perimetri", {
+              {tr("governance.compliance.requirements_version_scopes", {
                 version: c.framework.version,
                 requirements: c.framework.requirements,
                 scopes: c.framework.scopes,
@@ -620,7 +615,7 @@ function FrameworkTree({ fwKey, open }: { fwKey: string; open?: string }) {
               <CoverageBar c={c.framework} wide />
             </div>
           ) : (
-            <span className="text-muted">{tr("governance.compliance.non_abilitata_nessuna_copertura_calcolata")}</span>
+            <span className="text-muted">{tr("governance.compliance.not_enabled_no_coverage_calculated")}</span>
           )}
           <div className="flex gap-2">
             <a className="btn no-underline" href={grcApi.exportUrl(fwKey, "oscal")} download>
@@ -638,9 +633,9 @@ function FrameworkTree({ fwKey, open }: { fwKey: string; open?: string }) {
           checked={filter === "problemi"}
           onChange={(e) => setFilter(e.target.checked ? "problemi" : "")}
         />
-        {tr("governance.compliance.solo_i_requisiti_da_sistemare")}
+        {tr("governance.compliance.only_requirements_to_fix")}
       </label>
-      <ul className="m-0 flex list-none flex-col p-0" aria-label={tr("governance.compliance.voci_del_catalogo")}>
+      <ul className="m-0 flex list-none flex-col p-0" aria-label={tr("governance.compliance.catalog_entries")}>
         {shown.map((it) => {
           const isOpen = expanded === it.id;
           const pad = { paddingLeft: `${depth(it) * 16}px` };
@@ -655,7 +650,7 @@ function FrameworkTree({ fwKey, open }: { fwKey: string; open?: string }) {
                 <span className="font-semibold">{it.title}</span>
                 {it.counts.applicable > 0 && (
                   <span className="ml-auto text-[12px] text-muted tabular">
-                    {tr("governance.compliance.coperti", {
+                    {tr("governance.compliance.covered_pl", {
                       covered: it.counts.covered,
                       applicable: it.counts.applicable,
                     })}
@@ -694,8 +689,7 @@ function FrameworkTree({ fwKey, open }: { fwKey: string; open?: string }) {
 }
 
 function PairsTable({ pairs }: { pairs: PairView[] }) {
-  if (pairs.length === 0)
-    return <p className="m-0 text-muted">{tr("governance.compliance.non_si_applica_a_nessun")}</p>;
+  if (pairs.length === 0) return <p className="m-0 text-muted">{tr("governance.compliance.does_not_apply_to_any")}</p>;
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[520px] border-collapse text-[13px]">
@@ -703,7 +697,7 @@ function PairsTable({ pairs }: { pairs: PairView[] }) {
           <tr className="border-b-2 border-rule text-left">
             <th className="label py-1">{tr("governance.compliance.perimetro")}</th>
             <th className="label py-1">{tr("governance.compliance.stato")}</th>
-            <th className="label py-1">{tr("governance.compliance.controlli_ed_evidenze")}</th>
+            <th className="label py-1">{tr("governance.compliance.controls_and_evidence")}</th>
           </tr>
         </thead>
         <tbody>
@@ -743,9 +737,7 @@ function PairsTable({ pairs }: { pairs: PairView[] }) {
                         </Link>
                         <span>{c.title}</span>
                         {c.coverage === "partial" && (
-                          <span className="text-[12px] text-muted">
-                            {tr("governance.compliance.copertura_parziale")}
-                          </span>
+                          <span className="text-[12px] text-muted">{tr("governance.compliance.partial_coverage")}</span>
                         )}
                         {c.effectiveness !== "effective" && c.effectiveness !== "not_assessed" && (
                           <span className="text-[12px] text-danger">
@@ -760,7 +752,7 @@ function PairsTable({ pairs }: { pairs: PairView[] }) {
                       ))}
                       {c.evidence.length === 0 && (
                         <span className="pl-3 text-[12.5px] text-danger">
-                          {tr("governance.compliance.nessuna_evidenza_valida")}
+                          {tr("governance.compliance.no_valid_evidence")}
                         </span>
                       )}
                     </li>
@@ -814,7 +806,7 @@ function RequirementPanel({ id, summary, pairs }: { id: string; summary: string;
       {r && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="flex flex-col gap-1">
-            <span className="label text-muted">{tr("governance.compliance.controlli_collegati")}</span>
+            <span className="label text-muted">{tr("governance.compliance.linked_controls")}</span>
             {r.mapped_controls.map((c) => (
               <span key={c.id} className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
                 <Link
@@ -835,7 +827,7 @@ function RequirementPanel({ id, summary, pairs }: { id: string; summary: string;
             <RequirementControlActions r={r} />
           </div>
           <div className="flex flex-col gap-1">
-            <span className="label text-muted">{tr("governance.compliance.corrispondenze_con_altre_normative")}</span>
+            <span className="label text-muted">{tr("governance.compliance.mappings_to_other_regulations")}</span>
             {r.mappings.length === 0 && <span className="text-muted">{tr("governance.compliance.nessuna")}</span>}
             {r.mappings.map((m) => {
               const other = m.from_id === id ? { ref: m.to, title: m.to_title } : { ref: m.from, title: m.from_title };
@@ -852,7 +844,7 @@ function RequirementPanel({ id, summary, pairs }: { id: string; summary: string;
           </div>
           {r.rules.length > 0 && (
             <p className="m-0 text-[12.5px] text-muted md:col-span-2">
-              {tr("governance.compliance.si_applica_solo_dove_lo")}{" "}
+              {tr("governance.compliance.applies_only_where_it")}{" "}
               <span className="font-mono">{r.rules.join(", ")}</span>.
             </p>
           )}
@@ -861,13 +853,13 @@ function RequirementPanel({ id, summary, pairs }: { id: string; summary: string;
               <ActionLink nome="norma" oggetto={id} />
               {tenantNA ? (
                 <p className="m-0 text-[13px]">
-                  {tr("governance.compliance.non_applicabile_all_organizzazione", {
+                  {tr("governance.compliance.not_applicable_to_org", {
                     justification: tenantNA.justification,
                     decided_by: tenantNA.decided_by,
                     date: date(tenantNA.decided_at),
                   })}{" "}
                   <button className="btn ml-2" onClick={() => save.mutate(false)} disabled={save.isPending}>
-                    {tr("governance.compliance.torna_applicabile")}
+                    {tr("governance.compliance.applicable_again")}
                   </button>
                 </p>
               ) : editing ? (
@@ -879,11 +871,11 @@ function RequirementPanel({ id, summary, pairs }: { id: string; summary: string;
                   }}
                 >
                   <label className="flex min-w-[260px] flex-1 flex-col gap-1">
-                    <span className="label text-muted">{tr("governance.compliance.perche_non_si_applica")}</span>
+                    <span className="label text-muted">{tr("governance.compliance.why_not_applicable")}</span>
                     <input className="field" required value={why} onChange={(e) => setWhy(e.target.value)} />
                   </label>
                   <button className="btn btn-primary" disabled={!why.trim() || save.isPending}>
-                    {tr("governance.compliance.segna_non_applicabile")}
+                    {tr("governance.compliance.mark_not_applicable")}
                   </button>
                   <button type="button" className="btn" onClick={() => setEditing(false)}>
                     {tr("governance.compliance.annulla")}
@@ -924,7 +916,7 @@ function Scopes({ d, selected }: { d: Dashboard; selected?: string }) {
       ) : (
         <p className="m-0 text-muted">
           <Trans
-            k="governance.compliance.nessun_perimetro_con_requisiti_propri_regole"
+            k="governance.compliance.no_scope_with_own_requirements_rules"
             slots={{
               /* i18n-ok: esempio di condizione, i nomi dei campi sono dati */ example: (
                 <span className="font-mono">funzione_critica: sì</span>
@@ -952,7 +944,7 @@ function ScopeDetail({ kind, target }: { kind: string; target: string }) {
           </Link>
         )}
         <span className="text-[12.5px] text-muted">
-          {tr("governance.compliance.normative_con_requisiti_propri_piu", {
+          {tr("governance.compliance.regulations_with_own_requirements_more", {
             p: SCOPE_NAMES[s.scope.kind],
             length: s.frameworks.length,
             applicable: s.tenant.applicable,
@@ -961,7 +953,7 @@ function ScopeDetail({ kind, target }: { kind: string; target: string }) {
         </span>
       </div>
       {s.frameworks.length === 0 && (
-        <p className="m-0 text-muted">{tr("governance.compliance.nessun_requisito_proprio_di_questo")}</p>
+        <p className="m-0 text-muted">{tr("governance.compliance.no_requirement_own_of_this")}</p>
       )}
       {s.frameworks.map((f) => (
         <div key={f.key} className="flex flex-col gap-2">
@@ -1033,7 +1025,7 @@ function Controls() {
           ) : undefined
         }
       >
-        {tr("governance.compliance.controlli_interni")}
+        {tr("governance.compliance.internal_controls")}
       </SectionTitle>
       {creating && <NewControl onDone={() => setCreating(false)} />}
       <ErrorNote error={list.error} />
@@ -1045,13 +1037,13 @@ function Controls() {
               <th className="label py-1.5">{tr("governance.compliance.controllo")}</th>
               <th className="label py-1.5">{tr("governance.compliance.responsabile")}</th>
               <th className="label py-1.5">{tr("governance.compliance.frequenza")}</th>
-              <th className="label py-1.5">{tr("governance.compliance.efficacia_2")}</th>
+              <th className="label py-1.5">{tr("governance.compliance.effectiveness_2")}</th>
               <th className="label py-1.5">{tr("governance.compliance.normative")}</th>
               <th className="label py-1.5 text-right">{tr("governance.compliance.evidenze_valide")}</th>
-              <th className="label py-1.5 text-right" title={tr("governance.compliance.perimetri_in_cui_serve_e")}>
-                {tr("governance.compliance.scoperti")}
+              <th className="label py-1.5 text-right" title={tr("governance.compliance.scopes_where_needed_and")}>
+                {tr("governance.compliance.uncovered")}
               </th>
-              <th className="label py-1.5 text-right">{tr("governance.compliance.prossima_scadenza")}</th>
+              <th className="label py-1.5 text-right">{tr("governance.compliance.next_deadline")}</th>
             </tr>
           </thead>
           <tbody>
@@ -1071,13 +1063,13 @@ function Controls() {
                   </Link>
                 </td>
                 <td data-l={tr("governance.compliance.responsabile")} className="py-2 pr-3">
-                  {c.owner || <span className="text-danger">{tr("governance.compliance.da_indicare")}</span>}
+                  {c.owner || <span className="text-danger">{tr("governance.compliance.to_specify")}</span>}
                 </td>
                 <td data-l={tr("governance.compliance.frequenza")} className="py-2 pr-3">
                   {FREQUENCIES[c.frequency]}
                 </td>
                 <td
-                  data-l={tr("governance.compliance.efficacia_2")}
+                  data-l={tr("governance.compliance.effectiveness_2")}
                   className={`py-2 pr-3 ${c.effectiveness === "ineffective" ? "text-danger" : ""}`}
                 >
                   {EFFECTIVENESS[c.effectiveness]}
@@ -1100,13 +1092,13 @@ function Controls() {
                   {c.valid_evidence}
                 </td>
                 <td
-                  data-l={tr("governance.compliance.scoperti")}
+                  data-l={tr("governance.compliance.uncovered")}
                   className={`py-2 text-right font-mono tabular ${c.missing_scopes ? "text-danger" : ""}`}
                 >
                   {c.operational ? c.missing_scopes : "—"}
                 </td>
                 <td
-                  data-l={tr("governance.compliance.prossima_scadenza")}
+                  data-l={tr("governance.compliance.next_deadline")}
                   className={`py-2 text-right font-mono tabular ${c.expiring_evidence ? "text-flag" : ""}`}
                 >
                   {c.next_expiry ? date(c.next_expiry) : "—"}
@@ -1116,7 +1108,7 @@ function Controls() {
             {items.length === 0 && list.data && (
               <tr>
                 <td colSpan={8} className="py-3 text-muted">
-                  {tr("governance.compliance.nessun_controllo_un_controllo_copre")}
+                  {tr("governance.compliance.no_control_a_control_covers")}
                 </td>
               </tr>
             )}
@@ -1163,11 +1155,11 @@ function NewControl({ onDone }: { onDone: () => void }) {
           required
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder={tr("governance.compliance.backup_e_prove_di_ripristino")}
+          placeholder={tr("governance.compliance.backup_and_restore_tests")}
         />
       </label>
       <label className="flex flex-col gap-1 md:col-span-2">
-        <span className="label text-muted">{tr("governance.compliance.come_funziona")}</span>
+        <span className="label text-muted">{tr("governance.compliance.how_it_works")}</span>
         <textarea className="field min-h-[64px]" value={text} onChange={(e) => setText(e.target.value)} />
       </label>
       <label className="flex flex-col gap-1">
@@ -1175,7 +1167,7 @@ function NewControl({ onDone }: { onDone: () => void }) {
         <EntitySelect kind="member" noneLabel="—" className="field" value={owner} onChange={(v) => setOwner(v)} />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label text-muted">{tr("governance.compliance.frequenza_di_verifica")}</span>
+        <span className="label text-muted">{tr("governance.compliance.check_frequency")}</span>
         <Select className="field" value={freq} onChange={(e) => setFreq(e.target.value)}>
           {Object.entries(FREQUENCIES).map(([k, v]) => (
             <option key={k} value={k}>
@@ -1185,13 +1177,13 @@ function NewControl({ onDone }: { onDone: () => void }) {
         </Select>
       </label>
       <div className="flex flex-col gap-2 md:col-span-2" data-testid="nuovo-controllo-requisiti">
-        <span className="label text-muted">{tr("governance.compliancesections.requisiti_coperti")}</span>
+        <span className="label text-muted">{tr("governance.compliancesections.requirements_covered")}</span>
         <RequirementRows rows={rows} onChange={setRows} />
       </div>
       <ErrorNote error={create.error} />
       <div className="flex gap-2 md:col-span-2">
         <button className="btn btn-primary" disabled={!title.trim() || create.isPending}>
-          {tr("governance.compliance.crea_il_controllo")}
+          {tr("governance.compliance.create_the_control")}
         </button>
         <button type="button" className="btn" onClick={onDone}>
           {tr("governance.compliance.annulla")}
@@ -1242,7 +1234,7 @@ function EvidenceTab({ status, admin }: { status?: string; admin: boolean }) {
               <th className="label py-1.5">{tr("governance.compliance.perimetro")}</th>
               <th className="label py-1.5">{tr("governance.compliance.controlli")}</th>
               <th className="label py-1.5">{tr("governance.compliance.stato")}</th>
-              <th className="label py-1.5 text-right">{tr("governance.compliance.valida_fino_al")}</th>
+              <th className="label py-1.5 text-right">{tr("governance.compliance.valid_until")}</th>
             </tr>
           </thead>
           <tbody>
@@ -1255,7 +1247,7 @@ function EvidenceTab({ status, admin }: { status?: string; admin: boolean }) {
                   </Link>
                   {e.validated_by && (
                     <span className="block text-[12px] text-muted">
-                      {tr("governance.compliance.validata_da", { validated_by: e.validated_by })}
+                      {tr("governance.compliance.validated_by", { validated_by: e.validated_by })}
                     </span>
                   )}
                 </td>
@@ -1271,7 +1263,7 @@ function EvidenceTab({ status, admin }: { status?: string; admin: boolean }) {
                 <td data-l={tr("governance.compliance.stato")} className="py-2 pr-3">
                   <EvidenceMark status={e.status} />
                 </td>
-                <td data-l={tr("governance.compliance.valida_fino_al")} className="py-2 text-right font-mono tabular">
+                <td data-l={tr("governance.compliance.valid_until")} className="py-2 text-right font-mono tabular">
                   {e.valid_until ? date(e.valid_until) : "—"}
                 </td>
               </tr>
@@ -1279,8 +1271,8 @@ function EvidenceTab({ status, admin }: { status?: string; admin: boolean }) {
             {items.length === 0 && list.data && (
               <tr>
                 <td colSpan={6} className="py-3 text-muted">
-                  {tr(admin ? "governance.compliance.nessuna_evidenza_aggiungi" : "governance.compliance.empty", {
-                    state: status ? tr("governance.compliance.in_questo_stato") : "",
+                  {tr(admin ? "governance.compliance.no_evidence_add" : "governance.compliance.empty", {
+                    state: status ? tr("governance.compliance.in_this_status") : "",
                   })}
                 </td>
               </tr>
@@ -1306,12 +1298,10 @@ function Catalogs() {
   const pending = l.starters.filter((s) => !s.imported);
   return (
     <div className="flex flex-col gap-6">
-      <p className="m-0 max-w-3xl text-[13px] text-muted">
-        {tr("governance.compliance.le_normative_sono_dati_cataloghi")}
-      </p>
+      <p className="m-0 max-w-3xl text-[13px] text-muted">{tr("governance.compliance.regulations_are_catalog_data")}</p>
       {l.can_edit && pending.length > 0 && (
         <section className="flex flex-col gap-2">
-          <SectionTitle>{tr("governance.compliance.pacchetti_di_partenza")}</SectionTitle>
+          <SectionTitle>{tr("governance.compliance.starter_packages")}</SectionTitle>
           <ul className="m-0 flex list-none flex-col p-0">
             {pending.map((s) => (
               <li key={s.key} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-hair py-2">
@@ -1322,7 +1312,7 @@ function Catalogs() {
                   </span>
                 </span>
                 <button className="btn" onClick={() => starter.mutate(s.key)} disabled={starter.isPending}>
-                  {tr("governance.compliance.importa_e_abilita")}
+                  {tr("governance.compliance.import_and_enable")}
                 </button>
               </li>
             ))}
@@ -1334,14 +1324,14 @@ function Catalogs() {
         <SectionTitle
           aside={
             <a href={grcApi.exportPackageUrl()} className="text-[12.5px]" download>
-              {tr("governance.compliance.esporta_la_configurazione_json")}
+              {tr("governance.compliance.export_configuration_json")}
             </a>
           }
         >
           {tr("governance.compliance.normative")}
         </SectionTitle>
         {l.frameworks.length === 0 && (
-          <p className="m-0 text-muted">{tr("governance.compliance.nessuna_normativa_importata")}</p>
+          <p className="m-0 text-muted">{tr("governance.compliance.no_regulation_imported")}</p>
         )}
         {l.frameworks.map((f) => (
           <FrameworkRow key={f.id} f={f} canEdit={l.can_edit} />
@@ -1355,7 +1345,7 @@ function Catalogs() {
 
 const FW_STATUS: Record<string, string> = {
   get active() {
-    return tr("governance.compliance.abilitata");
+    return tr("governance.compliance.enabled");
   },
   get paused() {
     return tr("governance.compliance.sospesa");
@@ -1364,7 +1354,7 @@ const FW_STATUS: Record<string, string> = {
     return tr("governance.compliance.ritirata");
   },
   get ""() {
-    return tr("governance.compliance.non_abilitata");
+    return tr("governance.compliance.not_enabled");
   },
 };
 
@@ -1401,14 +1391,16 @@ function FrameworkRow({ f, canEdit }: { f: FrameworkInfo; canEdit: boolean }) {
           </span>
           <span className="text-[12px] text-muted">
             {f.current
-              ? tr("governance.compliance.versione_requisiti_2", {
+              ? tr("governance.compliance.requirements_version_2", {
                   version: f.current.version,
                   assessable: f.current.assessable,
                 })
-              : tr("governance.compliance.mai_pubblicata")}
-            {f.draft ? tr("governance.compliance.bozza_voci", { version: f.draft.version, items: f.draft.items }) : ""}{" "}
+              : tr("governance.compliance.never_published")}
+            {f.draft
+              ? tr("governance.compliance.draft_entries", { version: f.draft.version, items: f.draft.items })
+              : ""}{" "}
             · {FW_STATUS[f.status]}
-            {f.system ? tr("governance.compliance.catalogo_di_sistema") : ""}
+            {f.system ? tr("governance.compliance.system_catalog") : ""}
           </span>
         </span>
         <span className="flex flex-wrap gap-2">
@@ -1427,17 +1419,17 @@ function FrameworkRow({ f, canEdit }: { f: FrameworkInfo; canEdit: boolean }) {
           )}
           {canEdit && f.current && f.status !== "active" && (
             <button className="btn btn-primary" onClick={() => act.mutate("enable")} disabled={act.isPending}>
-              {tr("governance.compliance.abilita")}
+              {tr("governance.compliance.enable")}
             </button>
           )}
           {canEdit && f.status === "active" && (
             <button className="btn" onClick={() => act.mutate("pause")} disabled={act.isPending}>
-              {tr("governance.compliance.sospendi")}
+              {tr("governance.compliance.suspend")}
             </button>
           )}
           {editable && (
             <button className="btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-              {open ? tr("governance.compliance.chiudi") : tr("governance.compliance.versioni")}
+              {open ? tr("governance.compliance.close") : tr("governance.compliance.versioni")}
             </button>
           )}
         </span>
@@ -1451,10 +1443,10 @@ function FrameworkRow({ f, canEdit }: { f: FrameworkInfo; canEdit: boolean }) {
               <DraftEditor fwKey={f.key} />
               <span className="flex flex-wrap gap-2">
                 <button className="btn btn-primary" onClick={() => act.mutate("publish")} disabled={act.isPending}>
-                  {tr("governance.compliance.pubblica_la_bozza", { version: f.draft.version })}
+                  {tr("governance.compliance.publish_the_draft", { version: f.draft.version })}
                 </button>
                 <button className="btn" onClick={() => act.mutate("discard")} disabled={act.isPending}>
-                  {tr("governance.compliance.scarta_la_bozza")}
+                  {tr("governance.compliance.discard_the_draft")}
                 </button>
               </span>
             </>
@@ -1467,7 +1459,7 @@ function FrameworkRow({ f, canEdit }: { f: FrameworkInfo; canEdit: boolean }) {
               }}
             >
               <label className="flex flex-col gap-1">
-                <span className="label text-muted">{tr("governance.compliance.nuova_versione")}</span>
+                <span className="label text-muted">{tr("governance.compliance.new_version")}</span>
                 <input
                   className="field"
                   required
@@ -1477,12 +1469,12 @@ function FrameworkRow({ f, canEdit }: { f: FrameworkInfo; canEdit: boolean }) {
                 />
               </label>
               <button className="btn" disabled={!version.trim() || act.isPending}>
-                {tr("governance.compliance.apri_la_bozza")}
+                {tr("governance.compliance.open_the_draft")}
               </button>
             </form>
           )}
           <p className="m-0 text-[12px] text-muted">
-            {tr("governance.compliance.versioni_2")}{" "}
+            {tr("governance.compliance.versions_2")}{" "}
             {f.versions
               .map(
                 (v) =>
@@ -1523,9 +1515,9 @@ function DraftEditor({ fwKey }: { fwKey: string }) {
             <button
               className="text-[12px] text-muted hover:text-danger"
               onClick={() => remove.mutate(x.ref)}
-              aria-label={tr("governance.compliance.togli", { ref: x.ref })}
+              aria-label={tr("governance.compliance.drop", { ref: x.ref })}
             >
-              {tr("governance.compliance.togli_2")}
+              {tr("governance.compliance.drop_2")}
             </button>
           </li>
         ))}
@@ -1572,16 +1564,16 @@ function DraftEditor({ fwKey }: { fwKey: string }) {
         <input
           className="field col-span-2 md:col-span-1"
           required
-          placeholder={tr("governance.compliance.titolo_breve")}
+          placeholder={tr("governance.compliance.short_title")}
           value={it.title}
           onChange={(e) => setIt({ ...it, title: e.target.value })}
         />
         <button className="btn col-span-2 md:col-span-1" disabled={save.isPending}>
-          {tr("governance.compliance.aggiungi")}
+          {tr("governance.compliance.add")}
         </button>
         <textarea
           className="field col-span-2 min-h-[48px] md:col-span-5"
-          placeholder={tr("governance.compliance.sintesi_scritta_da_voi_mai")}
+          placeholder={tr("governance.compliance.summary_written_by_you_never")}
           value={it.summary}
           onChange={(e) => setIt({ ...it, summary: e.target.value })}
         />
@@ -1619,7 +1611,7 @@ function ImportForm() {
   });
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle>{tr("governance.compliance.importa_un_catalogo")}</SectionTitle>
+      <SectionTitle>{tr("governance.compliance.import_a_catalog")}</SectionTitle>
       <form
         className="grid grid-cols-1 gap-3 md:grid-cols-4"
         onSubmit={(e) => {
@@ -1680,14 +1672,14 @@ function ImportForm() {
         <div className="flex flex-wrap items-center gap-4 md:col-span-4">
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} />{" "}
-            {tr("governance.compliance.pubblica_subito")}
+            {tr("governance.compliance.publish_now")}
           </label>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={enable} disabled={!publish} onChange={(e) => setEnable(e.target.checked)} />{" "}
-            {tr("governance.compliance.abilita_per_l_organizzazione")}
+            {tr("governance.compliance.enable_for_org")}
           </label>
           <button className="btn btn-primary" disabled={!content || imp.isPending}>
-            {tr("governance.compliance.importa")}
+            {tr("governance.compliance.import")}
           </button>
         </div>
         <ErrorNote error={imp.error} />
@@ -1695,8 +1687,8 @@ function ImportForm() {
           <p className="m-0 text-ok md:col-span-4">
             {imp.data.name}:{" "}
             {imp.data.current
-              ? tr("governance.compliance.versione_pubblicata", { version: imp.data.current.version })
-              : tr("governance.compliance.bozza_salvata")}
+              ? tr("governance.compliance.published_version", { version: imp.data.current.version })
+              : tr("governance.compliance.draft_saved")}
             .
           </p>
         )}
@@ -1734,7 +1726,7 @@ function MappingsSection({ frameworks, canEdit }: { frameworks: FrameworkInfo[];
           </a>
         }
       >
-        {tr("governance.compliance.corrispondenze_tra_normative")}
+        {tr("governance.compliance.mappings_between_regulations")}
       </SectionTitle>
       <Select
         className="field max-w-xs"
@@ -1759,13 +1751,13 @@ function MappingsSection({ frameworks, canEdit }: { frameworks: FrameworkInfo[];
             </span>
             {canEdit && !m.system && (
               <button className="text-[12px] text-muted hover:text-danger" onClick={() => del.mutate(m.id)}>
-                {tr("governance.compliance.togli_2")}
+                {tr("governance.compliance.drop_2")}
               </button>
             )}
           </li>
         ))}
         {items.length === 0 && maps.data && (
-          <li className="py-1.5 text-muted">{tr("governance.compliance.nessuna_corrispondenza")}</li>
+          <li className="py-1.5 text-muted">{tr("governance.compliance.no_match")}</li>
         )}
       </ul>
       {canEdit && (
@@ -1793,7 +1785,7 @@ function MappingsSection({ frameworks, canEdit }: { frameworks: FrameworkInfo[];
             aria-label={tr("governance.compliance.a")}
           />
           <button className="btn" disabled={add.isPending}>
-            {tr("governance.compliance.aggiungi")}
+            {tr("governance.compliance.add")}
           </button>
         </form>
       )}
@@ -1841,7 +1833,7 @@ function RulesTab() {
     <section className="flex flex-col gap-4">
       <p className="m-0 max-w-3xl text-[13px] text-muted">
         <Trans
-          k="governance.compliance.senza_regole_un_requisito_di_una"
+          k="governance.compliance.no_rules_a_requirement_of_a"
           slots={{
             /* i18n-ok: esempio di condizione */ ex1: <span className="font-mono">funzione_critica: sì</span>,
             /* i18n-ok: esempio di condizione */ ex2: (
@@ -1853,14 +1845,14 @@ function RulesTab() {
       <div className="flex flex-wrap items-center gap-3">
         {r.can_edit && (
           <button className="btn" onClick={() => recompute.mutate()} disabled={recompute.isPending}>
-            {tr("governance.compliance.ricalcola_ora")}
+            {tr("governance.compliance.recalculate_now")}
           </button>
         )}
         <span className="text-[12px] text-muted">
           {r.recomputed_at
-            ? tr("governance.compliance.ultimo_ricalcolo", { date: date(r.recomputed_at) })
-            : tr("governance.compliance.mai_ricalcolata")}{" "}
-          {tr("governance.compliance.ogni_ora_in_automatico")}
+            ? tr("governance.compliance.last_recalculation", { date: date(r.recomputed_at) })
+            : tr("governance.compliance.never_recalculated")}{" "}
+          {tr("governance.compliance.every_hour_automatically")}
         </span>
       </div>
       <ErrorNote error={recompute.error ?? save.error} />
@@ -1883,7 +1875,7 @@ function RulesTab() {
                 ...items,
                 {
                   key: `regola_${items.length + 1}`,
-                  name: tr("governance.compliance.nuova_regola"),
+                  name: tr("governance.compliance.new_rule"),
                   framework: "",
                   refs: [],
                   scope: "application",
@@ -1893,12 +1885,12 @@ function RulesTab() {
               ])
             }
           >
-            {tr("governance.compliance.aggiungi_una_regola")}
+            {tr("governance.compliance.add_a_rule")}
           </button>
           {draft && (
             <>
               <button className="btn btn-primary" onClick={() => save.mutate(draft)} disabled={save.isPending}>
-                {tr("governance.compliance.salva_e_ricalcola")}
+                {tr("governance.compliance.save_and_recalculate")}
               </button>
               <button className="btn" onClick={() => setDraft(null)}>
                 {tr("governance.compliance.annulla")}
@@ -1972,8 +1964,8 @@ function RuleCard({
             onChange={(e) => onChange({ scope: e.target.value as RuleInput["scope"] })}
           >
             <option value="application">{tr("governance.compliance.applicazioni")}</option>
-            <option value="process">{tr("governance.compliance.processi")}</option>
-            <option value="legal_entity">{tr("governance.compliance.entita_legali")}</option>
+            <option value="process">{tr("governance.compliance.processes")}</option>
+            <option value="legal_entity">{tr("governance.compliance.legal_entities")}</option>
           </Select>
         </label>
         <label className="flex flex-col gap-1">
@@ -1988,15 +1980,15 @@ function RuleCard({
           />
         </label>
         <label className="flex flex-col gap-1 md:col-span-2">
-          <span className="label text-muted">{tr("selectors.regola.riferimenti")}</span>
+          <span className="label text-muted">{tr("selectors.regola.references")}</span>
           <RequirementSelect
             framework={rule.framework ?? ""}
             multiple
             value={rule.refs ?? []}
             disabled={!canEdit}
             onChange={(refs) => onChange({ refs })}
-            placeholder={rule.framework ? tr("selectors.regola.tutti") : tr("selectors.req.primaNormativa")}
-            aria-label={tr("selectors.regola.riferimenti")}
+            placeholder={rule.framework ? tr("selectors.regola.tutti") : tr("selectors.req.firstRegulation")}
+            aria-label={tr("selectors.regola.references")}
             data-testid="regola-riferimenti"
           />
         </label>
@@ -2025,14 +2017,14 @@ function RuleCard({
         {view && (
           <span className="text-muted">
             <Trans
-              k="governance.compliance.oggi_si_applica_a"
+              k="governance.compliance.today_applies_to"
               params={{ count: view.matches }}
               slots={{ n: <span className="font-semibold text-fg tabular">{view.matches}</span> }}
             />
             {view.missing.length > 0 && (
               <span className="text-danger">
                 {" "}
-                {tr("governance.compliance.riferimenti_mancanti")} {view.missing.join(", ")}
+                {tr("governance.compliance.missing_references")} {view.missing.join(", ")}
               </span>
             )}
           </span>
@@ -2048,7 +2040,7 @@ function RuleCard({
               {tr("governance.compliance.attiva")}
             </label>
             <button type="button" className="text-muted hover:text-danger" onClick={onRemove}>
-              {tr("governance.compliance.togli_la_regola")}
+              {tr("governance.compliance.drop_rule")}
             </button>
           </>
         )}
@@ -2095,12 +2087,10 @@ function PrintReport({ d, onDone }: { d: Dashboard; onDone: () => void }) {
   return createPortal(
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-1 border-b-2 border-rule pb-2">
-        <span className="font-mono text-[11px] text-muted">{tr("governance.compliance.conformita_report")}</span>
-        <h1 className="m-0 text-[24px] leading-tight font-bold">
-          {tr("governance.compliance.stato_della_conformita")}
-        </h1>
+        <span className="font-mono text-[11px] text-muted">{tr("governance.compliance.compliance_report")}</span>
+        <h1 className="m-0 text-[24px] leading-tight font-bold">{tr("governance.compliance.compliance_status")}</h1>
         <p className="m-0 text-[12px]">
-          {tr("governance.compliance.al_copertura_complessiva_su_pesata", {
+          {tr("governance.compliance.overall_coverage_on_weighted", {
             date: date(d.generated_at),
             percent: d.tenant.percent,
             covered: d.tenant.covered,
@@ -2116,8 +2106,8 @@ function PrintReport({ d, onDone }: { d: Dashboard; onDone: () => void }) {
           <tr className="border-b-2 border-rule text-left">
             <th className="py-1">{tr("governance.compliance.normativa")}</th>
             <th className="py-1 text-right">{tr("governance.compliance.copertura")}</th>
-            <th className="py-1 text-right">{tr("governance.compliance.senza_controllo")}</th>
-            <th className="py-1 text-right">{tr("governance.compliance.controlli_senza_evidenza")}</th>
+            <th className="py-1 text-right">{tr("governance.compliance.no_control")}</th>
+            <th className="py-1 text-right">{tr("governance.compliance.controls_without_evidence")}</th>
             <th className="py-1 text-right">{tr("governance.compliance.in_scadenza")}</th>
           </tr>
         </thead>
@@ -2160,7 +2150,7 @@ function PrintReport({ d, onDone }: { d: Dashboard; onDone: () => void }) {
           </table>
         </section>
       ))}
-      <p className="m-0 text-[9pt]">{tr("governance.compliance.il_dettaglio_di_mappature_controlli")}</p>
+      <p className="m-0 text-[9pt]">{tr("governance.compliance.mapping_detail_of_controls")}</p>
     </div>,
     root,
   );
@@ -2174,12 +2164,12 @@ const STATUS_TEXT: Record<string, string> = {
     return tr("governance.compliancesections.parziale");
   },
   get no_evidence() {
-    return tr("governance.compliance.senza_evidenza");
+    return tr("governance.compliance.no_evidence");
   },
   get no_control() {
-    return tr("governance.compliance.senza_controllo_2");
+    return tr("governance.compliance.no_control_2");
   },
   get not_applicable() {
-    return tr("governance.compliance.non_applicabile_2");
+    return tr("governance.compliance.not_applicable_2");
   },
 };

@@ -14,7 +14,7 @@ export function Thumbnail({ def, className = "" }: { def: Definition; className?
       viewBox={`0 0 ${l.width} ${l.height}`}
       preserveAspectRatio="xMinYMid meet"
       role="img"
-      aria-label={t("settings.mappa.miniatura", { phases: def.phases.map((p) => p.name).join(", ") })}
+      aria-label={t("settings.mappa.thumbnail", { phases: def.phases.map((p) => p.name).join(", ") })}
       className={`block h-auto w-full ${className}`}
     >
       {l.edges.map((e) => (

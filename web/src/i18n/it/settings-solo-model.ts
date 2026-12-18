@@ -10,15 +10,15 @@ export default {
   "settings.avvio.kind.team": "Team",
   "settings.avvio.kind.board": "Board",
   "settings.persona.chiave": "Chiave della board",
-  "settings.persona.chiaveAiuto":
+  "settings.persona.keyHelp":
     "Lettere maiuscole e cifre, inizia con una lettera (per esempio HL). Fa parte del codice di ogni elemento, come HL-1.",
   "settings.persona.team": "Nome del team",
-  "settings.persona.teamAiuto":
+  "settings.persona.teamHelp":
     "Il team che lavora sulla board: tu sei il referente e l'unico membro, gli altri si aggiungono dopo.",
-  "settings.persona.teamPredefinito": "Home lab",
+  "settings.persona.defaultTeam": "Home lab",
   "settings.persona.spento": "spento",
   "settings.persona.archiviato": "archiviato",
-  "settings.persona.fattoVaiBoard": "Apri la board",
+  "settings.persona.doneGoBoard": "Apri la board",
   "settings.persona.nota":
     "Story, epic e sprint si archiviano solo se non hanno elementi. Il flusso nuovo si pubblica come nuova versione del processo di ciascun tipo: niente si cancella.",
 } satisfies Source;

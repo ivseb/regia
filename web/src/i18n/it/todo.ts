@@ -258,7 +258,7 @@ export default {
   "todo.today.due": "Scade il {date}",
   "todo.today.overdue": "Scaduto il {date}",
   "todo.today.none": "Non hai niente di assegnato.",
-  "todo.today.docBozza": "da scrivere e mandare in revisione",
+  "todo.today.docDraft": "da scrivere e mandare in revisione",
   "todo.today.all": {
     one: "Vedi tutto il lavoro assegnato ({count})",
     other: "Vedi tutto il lavoro assegnato ({count})",
@@ -279,7 +279,7 @@ export default {
   "todo.act.silence": "Silenzia",
   "todo.act.unsilence": "Riattiva",
   "todo.act.silenceAria": "Silenzia gli avvisi di {key}",
-  "todo.act.unsilenceAria": "Riattiva gli avvisi di {key}",
+  "todo.act.unsilenceSpacing": "Riattiva gli avvisi di {key}",
   "todo.act.silenced": "Silenziato",
   "todo.act.silencedHint":
     "Gli avvisi informativi di questo elemento non arrivano più. Le menzioni e le decisioni arrivano comunque.",

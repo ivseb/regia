@@ -51,7 +51,7 @@ export function BiaListPage({ capability }: { capability?: string }) {
           {items.length === 0 && <p className="m-0 text-muted">{t("continuity.bia.empty")}</p>}
           {items.length === 0 && criticalOnly && (
             <p role="status" className="m-0 max-w-3xl border-l-2 border-warn pl-3">
-              {t("work.minori.bia.senzaCapability")}{" "}
+              {t("work.minori.bia.noCapability")}{" "}
               <Link to="/architecture/capability">{t("work.minori.bia.creaCapability")}</Link>
             </p>
           )}

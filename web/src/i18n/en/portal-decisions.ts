@@ -25,7 +25,7 @@ export default {
   "portal.decisioni.conditions": "Approve with conditions",
   "portal.decisioni.defer": "Defer",
   "portal.decisioni.reject": "Reject",
-  "portal.decisioni.inSeduta": "This decision is taken in a meeting, not from here.",
+  "portal.decisioni.inMeeting": "This decision is taken in a meeting, not from here.",
   "portal.decisioni.todo": 'Open "To do"',
   "portal.decisioni.done.approved": 'You approved "{what}".',
   "portal.decisioni.done.approved_with_conditions": 'You approved "{what}" with conditions.',

@@ -594,7 +594,7 @@ function PlanForm() {
                   <li key={i}>{l}</li>
                 ))}
                 {preview.data && preview.data.existing > 0 && (
-                  <li>{t("docplan.cambia.esistenti", { count: preview.data.existing })}</li>
+                  <li>{t("docplan.cambia.existingOnes", { count: preview.data.existing })}</li>
                 )}
                 {lines.length === 0 && !preview.error && <li>{t("docplan.cambia.nessuno")}</li>}
               </ul>
@@ -660,7 +660,7 @@ function PlanForm() {
         {save.isSuccess && !dirty && done && (
           <span className="text-[12px] text-muted" role="status">
             {done.version > 0 ? t("docplan.config.savedVersion", { n: done.version }) : t("docplan.config.saved")}
-            {done.existing > 0 ? ` ${t("docplan.cambia.esistenti", { count: done.existing })}` : ""}
+            {done.existing > 0 ? ` ${t("docplan.cambia.existingOnes", { count: done.existing })}` : ""}
           </span>
         )}
       </div>
@@ -688,7 +688,7 @@ function changeLines(changes: PlanChange[], t: ReturnType<typeof useT>): string[
     const name = String(p.name ?? "") || t("docplan.row.nuovo");
     switch (c.code) {
       case "row_added":
-        out.push(t("docplan.cambia.aggiunto", { name }));
+        out.push(t("docplan.cambia.added_m", { name }));
         break;
       case "row_removed":
         out.push(t("docplan.cambia.tolto", { name }));
@@ -709,7 +709,7 @@ function changeLines(changes: PlanChange[], t: ReturnType<typeof useT>): string[
         break;
     }
   }
-  if (recalc) out.push(t("docplan.cambia.ricalcolo"));
+  if (recalc) out.push(t("docplan.cambia.recalculation"));
   return out;
 }
 
@@ -747,17 +747,17 @@ function History({
               <li key={v.version} className="flex flex-col gap-0.5 border-b border-hair pb-2">
                 <span className="flex flex-wrap items-center gap-x-2">
                   <span className="font-semibold">{t("docplan.storico.versione", { n: v.version })}</span>
-                  {v.current && <span className="text-ok">{t("docplan.storico.inVigore")}</span>}
+                  {v.current && <span className="text-ok">{t("docplan.storico.inForce")}</span>}
                   <span className="text-muted">
                     {v.at
-                      ? t("docplan.storico.scrittaDa", {
-                          who: v.by ?? t("docplan.storico.qualcuno"),
+                      ? t("docplan.storico.writtenBy", {
+                          who: v.by ?? t("docplan.storico.someone"),
                           when: fmtDateTime(v.at),
                         })
                       : t("docplan.storico.iniziale")}
                   </span>
                   {v.restored_from ? (
-                    <span className="text-muted">{t("docplan.storico.ripresa", { n: v.restored_from })}</span>
+                    <span className="text-muted">{t("docplan.storico.resumed", { n: v.restored_from })}</span>
                   ) : null}
                   {canRestore && !v.current && (
                     <button

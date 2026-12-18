@@ -57,7 +57,7 @@ export function CoverageBar({ c, wide }: { c: Counts; wide?: boolean }) {
       <div
         className="flex h-2 flex-1 gap-px bg-hair"
         role="img"
-        aria-label={tr("governance.grcui.coperti_parziali_senza_evidenza_senza", {
+        aria-label={tr("governance.grcui.covered_partial_without_evidence_without", {
           covered: c.covered,
           partial: c.partial,
           no_evidence: c.no_evidence,
@@ -92,7 +92,7 @@ export function FrameworkTag({ k, title }: { k: string; title?: string }) {
 }
 
 export function scopeLabel(s: Scope): string {
-  if (s.kind === "tenant") return tr("governance.grcui.tutta_l_organizzazione");
+  if (s.kind === "tenant") return tr("governance.grcui.whole_organization");
   return s.key ? `${s.key} · ${s.name}` : s.name;
 }
 
@@ -112,7 +112,7 @@ export function EvidenceLink({ e }: { e: EvidenceRef }) {
       <EvidenceMark status={e.status} />
       {e.valid_until && (
         <span className="text-[12px] text-muted tabular">
-          {tr("governance.requirements.fino_al", { date: date(e.valid_until) })}
+          {tr("governance.requirements.until_date", { date: date(e.valid_until) })}
         </span>
       )}
     </span>

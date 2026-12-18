@@ -323,7 +323,7 @@ export function Criticality({
         {value ? (CRITICALITY[value] ?? value) : "—"}
       </span>
       {/* «DORA» solo se la norma vale per l'organizzazione, altrimenti «Funzione critica» (regulations.ts). */}
-      {critical && <CriticalFunctionLabel title={norme.dora ? t("common.doraTitle") : t("common.criticaTitle")} />}
+      {critical && <CriticalFunctionLabel title={norme.dora ? t("common.doraTitle") : t("common.criticalTitle")} />}
     </span>
   );
 }
@@ -349,7 +349,7 @@ export function useExitWarning(dirty: boolean, onLeave?: () => void): () => void
   useBlocker({
     shouldBlockFn: ({ current, next }) => {
       if (!blocca() || current.pathname === next.pathname) return false;
-      if (!confirmExit(next.pathname + JSON.stringify(next.search ?? {}), tr("interactions.nonSalvate"))) return true;
+      if (!confirmExit(next.pathname + JSON.stringify(next.search ?? {}), tr("interactions.notSaved"))) return true;
       stato.current.onLeave?.();
       return false;
     },

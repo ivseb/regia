@@ -31,7 +31,7 @@ export function CampaignBaseline({ c }: { c: CampagnaPagina }) {
       {q.error && <ErrorNote error={q.error} />}
       {q.data && q.data.items.length === 0 && (
         <p className="m-0 text-[13.5px] text-muted">
-          {c.status === "closed" ? t("campaign.base.nessuna") : t("campaign.base.nessunaAperta")}
+          {c.status === "closed" ? t("campaign.base.nessuna") : t("campaign.base.noneOpen")}
         </p>
       )}
       {q.data && q.data.items.length > 0 && (
@@ -55,7 +55,7 @@ export function CampaignBaseline({ c }: { c: CampagnaPagina }) {
                   aria-expanded={open === b.id}
                   onClick={() => setOpen(open === b.id ? null : b.id)}
                 >
-                  {open === b.id ? t("campaign.base.nascondi") : t("campaign.base.dettaglio")}
+                  {open === b.id ? t("campaign.base.hide") : t("campaign.base.dettaglio")}
                 </button>
               </div>
               {b.note && <p className="m-0 text-[13px] break-words text-muted">{b.note}</p>}
@@ -129,7 +129,7 @@ function Dettaglio({ campaign, b }: { campaign: string; b: Baseline }) {
           <span
             className={`border px-1.5 text-[11.5px] font-semibold ${r.inside ? "border-accent text-accent" : "border-danger text-danger"}`}
           >
-            {r.inside ? t("campaign.cens.dentroTag") : t("campaign.cens.oltreTag")}
+            {r.inside ? t("campaign.census.insideTag") : t("campaign.census.beyondTag")}
           </span>
         </li>
       ))}

@@ -99,12 +99,12 @@ export function Processes() {
     <>
       <PageHeader
         path={t("settings.path.processes")}
-        title={t("settings.processes.processi")}
+        title={t("settings.processes.processes")}
         actions={
           canAll && (
             <>
               <button className="btn btn-primary" onClick={() => setCreating(!creating)} aria-expanded={creating}>
-                {t("settings.processes.nuovoProcesso")}
+                {t("settings.processes.newProcess")}
               </button>
               <input
                 ref={file}
@@ -118,7 +118,7 @@ export function Processes() {
                 }}
               />
               <button className="btn" onClick={() => file.current?.click()} disabled={imp.isPending}>
-                {t("settings.processes.importaDaJson")}
+                {t("settings.processes.importFromJson")}
               </button>
             </>
           )
@@ -177,7 +177,7 @@ export function Processes() {
                 {t("settings.processes.priorita")}
               </th>
               <th scope="col" className="border-b-2 border-rule px-3">
-                {t("settings.processes.siApplicaQuando")}
+                {t("settings.processes.appliesWhen")}
               </th>
               <th scope="col" className="border-b-2 border-rule px-3">
                 {t("settings.processes.versione")}
@@ -248,7 +248,7 @@ export function Processes() {
                     {cur ? (
                       <span className="font-mono text-[12px]">v{cur.number}</span>
                     ) : (
-                      <span className="text-flag">{t("settings.processes.nonPubblicato")}</span>
+                      <span className="text-flag">{t("settings.processes.unpublished")}</span>
                     )}
                     {draft && (
                       <span className="ml-2 border border-accent px-1 text-[11.5px] text-accent">
@@ -264,11 +264,11 @@ export function Processes() {
               <tr>
                 <td colSpan={6} className="py-8">
                   <EmptyState
-                    title={t("settings.processes.nessunProcessoConfigurato")}
-                    text={t("settings.processes.unProcessoDiceCome")}
+                    title={t("settings.processes.noProcessConfigured")}
+                    text={t("settings.processes.aProcessSaysHow")}
                     action={
                       <button className="btn btn-primary" onClick={() => setCreating(true)}>
-                        {t("settings.processes.creaIlPrimoProcesso")}
+                        {t("settings.processes.createFirstProcess")}
                       </button>
                     }
                   />
@@ -307,7 +307,7 @@ function Frase({ p }: { p: ProcessInfo }) {
 function Migrazione({ p }: { p: ProcessInfo }) {
   const t = useT();
   const cur = p.versions.find((v) => v.status === "published");
-  if (!cur) return <span className="text-flag">{t("settings.processes.nonPubblicato")}</span>;
+  if (!cur) return <span className="text-flag">{t("settings.processes.unpublished")}</span>;
   const stale = p.versions.filter((v) => v.status === "superseded" && v.elements > 0);
   const count = stale.reduce((n, v) => n + v.elements, 0);
   if (stale.length === 0)
@@ -397,7 +397,7 @@ function ProcessCard({ p, all }: { p: ProcessInfo; all: ProcessInfo[] }) {
       </p>
       {ties.length > 0 && (
         <p className="m-0 text-[12px] font-semibold text-danger">
-          {t("settings.mappa.parita", {
+          {t("settings.mappa.tie", {
             names: ties.map((x) => t("settings.processEditor.quoted", { text: x.name })).join(", "),
           })}
         </p>
@@ -417,8 +417,8 @@ function NoDelegation() {
       className="flex max-w-3xl flex-col gap-1 border-l-2 border-flag pl-3"
       data-testid="processi-senza-delega"
     >
-      <span className="font-semibold">{t("settings.processDelegation.senzaDelega.titolo")}</span>
-      <span>{t("settings.processDelegation.senzaDelega.testo", { nomi: grantorsText(who.data?.names) })}</span>
+      <span className="font-semibold">{t("settings.processDelegation.noDelegate.titolo")}</span>
+      <span>{t("settings.processDelegation.noDelegate.testo", { nomi: grantorsText(who.data?.names) })}</span>
     </div>
   );
 }
@@ -433,7 +433,7 @@ function Intro() {
           <Trans
             k="settings.processes.introStages"
             slots={{
-              flow: <i>{t("settings.processes.bozzaInviataTriageValutazione")}</i>,
+              flow: <i>{t("settings.processes.draftSentTriageAssessment")}</i>,
               onHold: <i>{t("settings.processes.sospesa")}</i>,
               rejected: <i>{t("settings.processes.respinta")}</i>,
             }}
@@ -442,10 +442,10 @@ function Intro() {
       ),
     },
     {
-      title: t("settings.common.passaggi"),
+      title: t("settings.common.transitions"),
       text: (
         <>
-          <Trans k="settings.processes.introTransitions" slots={{ example: <i>{t("settings.processes.invia")}</i> }} />
+          <Trans k="settings.processes.introTransitions" slots={{ example: <i>{t("settings.processes.send")}</i> }} />
         </>
       ),
     },
@@ -456,7 +456,7 @@ function Intro() {
           <Trans
             k="settings.processes.introGates"
             slots={{
-              example: <code className="font-mono text-[12px]">{t("settings.processes.stimaMaxPresente")}</code>,
+              example: <code className="font-mono text-[12px]">{t("settings.processes.maxEstimatePresent")}</code>,
             }}
           />
         </>
@@ -464,15 +464,15 @@ function Intro() {
     },
     {
       title: t("settings.common.regole"),
-      text: <>{t("settings.processes.leAzioniAutomaticheEsempio")}</>,
+      text: <>{t("settings.processes.automaticActionsExample")}</>,
     },
   ];
   return (
     <section
       className="mx-4 mb-6 flex max-w-5xl flex-col gap-3 md:mx-7"
-      aria-label={t("settings.processes.comeFunzionanoIProcessi")}
+      aria-label={t("settings.processes.howProcessesWork")}
     >
-      <p className="m-0 max-w-3xl">{t("settings.processes.unProcessoDescriveCome")}</p>
+      <p className="m-0 max-w-3xl">{t("settings.processes.aProcessDescribesHow")}</p>
       <dl className="m-0 grid border-y border-hair md:grid-cols-4">
         {parts.map((p, i) => (
           <div
@@ -484,7 +484,7 @@ function Intro() {
           </div>
         ))}
       </dl>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("settings.processes.sePiuProcessiValgono")}</p>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("settings.processes.ifMultipleProcessesApply")}</p>
     </section>
   );
 }
@@ -559,21 +559,17 @@ function NewProcess({ items, onClose }: { items: ProcessInfo[]; onClose: () => v
   return (
     <section
       className="mx-4 mb-6 flex max-w-3xl flex-col gap-4 border-y-2 border-rule py-4 md:mx-7"
-      aria-label={t("settings.processes.nuovoProcesso")}
+      aria-label={t("settings.processes.newProcess")}
     >
-      <h2 className="label m-0">{t("settings.processes.nuovoProcesso")}</h2>
+      <h2 className="label m-0">{t("settings.processes.newProcess")}</h2>
       <ErrorNote error={catalog.error} />
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-        <legend className="label mb-1.5">{t("settings.processes.siParte")}</legend>
+        <legend className="label mb-1.5">{t("settings.processes.startsFrom")}</legend>
         {(
           [
-            ["blank", t("settings.common.daZero"), t("settings.processes.conLeFasiAttuali")],
-            [
-              "copy",
-              t("settings.processes.copiandoUnProcessoEsistente"),
-              t("settings.processes.laSuaVersioneCorrente"),
-            ],
-            ["starter", t("settings.processes.daUnPacchettoDi"), t("settings.processes.unProcessoProntoIncluso")],
+            ["blank", t("settings.common.daZero"), t("settings.processes.withCurrentStages")],
+            ["copy", t("settings.processes.copyingExistingProcess"), t("settings.processes.itsCurrentVersion")],
+            ["starter", t("settings.processes.fromAPackageOf"), t("settings.processes.aReadyProcessIncluded")],
           ] as const
         ).map(([k, label, hint]) => (
           <label key={k} className="flex items-start gap-2">
@@ -596,9 +592,9 @@ function NewProcess({ items, onClose }: { items: ProcessInfo[]; onClose: () => v
       </fieldset>
       {origin === "copy" && (
         <label className="flex flex-col gap-1">
-          <span className="label">{t("settings.processes.processoDaCopiare")}</span>
+          <span className="label">{t("settings.processes.processToCopy")}</span>
           <Select className="field" value={source} onChange={(e) => pickSource("copy", e.target.value)}>
-            <option value="">{t("settings.common.scegli")}</option>
+            <option value="">{t("settings.common.choose")}</option>
             {copyable.map((p) => (
               <option key={p.key} value={p.key}>
                 {p.name} · {p.type_name}
@@ -609,9 +605,9 @@ function NewProcess({ items, onClose }: { items: ProcessInfo[]; onClose: () => v
       )}
       {origin === "starter" && (
         <label className="flex flex-col gap-1">
-          <span className="label">{t("settings.processes.pacchetto")}</span>
+          <span className="label">{t("settings.processes.package")}</span>
           <Select className="field" value={source} onChange={(e) => pickSource("starter", e.target.value)}>
-            <option value="">{t("settings.common.scegli")}</option>
+            <option value="">{t("settings.common.choose")}</option>
             {starters.map((s) => (
               <option key={s.key} value={s.key}>
                 {s.name} · {t("settings.processes.stageCount", { count: s.definition.phases.length })}
@@ -630,7 +626,7 @@ function NewProcess({ items, onClose }: { items: ProcessInfo[]; onClose: () => v
             className="field"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={t("settings.processes.esChangeRapido")}
+            placeholder={t("settings.processes.exQuickChange")}
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -645,9 +641,9 @@ function NewProcess({ items, onClose }: { items: ProcessInfo[]; onClose: () => v
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("settings.processes.tipoDiElemento")}</span>
+          <span className="label">{t("settings.processes.elementType")}</span>
           <Select className="field" value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="">{t("settings.common.scegli")}</option>
+            <option value="">{t("settings.common.choose")}</option>
             {types.map((t) => (
               <option key={t.key} value={t.key}>
                 {t.name}
@@ -686,12 +682,12 @@ function NewProcess({ items, onClose }: { items: ProcessInfo[]; onClose: () => v
           className="field"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder={t("settings.processes.aCosaServe")}
+          placeholder={t("settings.processes.whatFor")}
         />
       </label>
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={!ready || create.isPending} onClick={() => create.mutate()}>
-          {t("settings.processes.creaEApriL")}
+          {t("settings.processes.createAndOpen")}
         </button>
         <button className="btn" onClick={onClose}>
           {t("settings.common.annulla")}
@@ -780,7 +776,7 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
         <section className="flex flex-col gap-5">
           <div
             role="tablist"
-            aria-label={t("settings.processes.vistaDellaDefinizione")}
+            aria-label={t("settings.processes.definitionView")}
             className="flex flex-wrap gap-x-5 border-b border-hair"
           >
             {VIEWS.map((v) => (
@@ -796,7 +792,7 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
             ))}
           </div>
           {view === "editor" && (
-            <Suspense fallback={<p className="m-0 text-muted">{t("settings.processes.caricamentoDellEditor")}</p>}>
+            <Suspense fallback={<p className="m-0 text-muted">{t("settings.processes.loadingEditor")}</p>}>
               <ProcessEditor key={`${proc.key}.${editorGen}`} proc={proc} />
             </Suspense>
           )}
@@ -881,13 +877,13 @@ function Settings({ proc }: { proc: ProcessInfo }) {
     ? priorityTies(all.data?.items ?? [], { key: proc.key, type: proc.type, priority: Number(priority), when })
     : [];
   const names = useMemo(() => Object.fromEntries((meta.data?.facts ?? []).map((f) => [f.key, f.name])), [meta.data]);
-  const always = t("settings.processes.ilProcessoValePer");
+  const always = t("settings.processes.processAppliesTo");
   const changes = diffFields([
     { label: t("settings.processes.nome"), before: proc.name, after: name },
     { label: t("settings.processes.descrizione"), before: proc.description ?? "", after: description },
     { label: t("settings.processes.priorita"), before: String(proc.priority), after: priority },
     {
-      label: t("settings.processes.siApplicaQuando"),
+      label: t("settings.processes.appliesWhen"),
       before: proc.applies_when,
       after: when,
       format: (v) => (String(v ?? "").trim() ? describeCondition(String(v), names) : always),
@@ -950,8 +946,8 @@ function Settings({ proc }: { proc: ProcessInfo }) {
                   x.kind === "all"
                     ? "settings.mappa.pariTutti"
                     : x.kind === "same"
-                      ? "settings.mappa.pariStessi"
-                      : "settings.mappa.pariForse",
+                      ? "settings.mappa.tieSame"
+                      : "settings.mappa.tieMaybe",
                   { name: x.name, type: proc.type_name, priority },
                 )}
               </li>
@@ -971,7 +967,7 @@ function Settings({ proc }: { proc: ProcessInfo }) {
         <div className="min-w-0 flex-[1_1_360px]">
           {meta.data ? (
             <ConditionBuilder
-              label={t("settings.processes.siApplicaQuando")}
+              label={t("settings.processes.appliesWhen")}
               value={when}
               onChange={setWhen}
               facts={meta.data.facts}
@@ -981,11 +977,11 @@ function Settings({ proc }: { proc: ProcessInfo }) {
             />
           ) : (
             <label className="flex flex-col gap-1">
-              <span className="label">{t("settings.processes.siApplicaQuando")}</span>
+              <span className="label">{t("settings.processes.appliesWhen")}</span>
               <input
                 className="field font-mono text-[12.5px]"
                 spellCheck={false}
-                placeholder={t("settings.processes.vuotoSempreEsStima")}
+                placeholder={t("settings.processes.emptyAlwaysEgEstimate")}
                 value={when}
                 onChange={(e) => setWhen(e.target.value)}
               />
@@ -1020,7 +1016,7 @@ function Settings({ proc }: { proc: ProcessInfo }) {
           disabled={save.isPending}
           onClick={() => save.mutate({ archived: !proc.archived })}
         >
-          {proc.archived ? t("settings.common.riattiva") : t("settings.common.archivia")}
+          {proc.archived ? t("settings.common.reactivate") : t("settings.common.archive")}
         </button>
       </form>
     </section>
@@ -1212,9 +1208,7 @@ function DefinitionView({ def, title }: { def: Definition; title: string }) {
                       <span className="size-2.5 shrink-0" style={{ background: p.color }} aria-hidden="true" />
                     )}
                     <span className="font-medium">{p.name}</span>
-                    {p.off_path && (
-                      <span className="text-[11.5px] text-muted">{t("settings.common.fuoriPercorso")}</span>
-                    )}
+                    {p.off_path && <span className="text-[11.5px] text-muted">{t("settings.common.offPath")}</span>}
                   </span>
                 </Cell>
                 <Cell>{CATEGORY[p.category] ?? p.category}</Cell>
@@ -1225,7 +1219,7 @@ function DefinitionView({ def, title }: { def: Definition; title: string }) {
         </table>
       </div>
       <div className="overflow-x-auto">
-        <h4 className="label m-0 mb-1">{t("settings.common.passaggi")}</h4>
+        <h4 className="label m-0 mb-1">{t("settings.common.transitions")}</h4>
         <table className="w-full min-w-[720px] border-collapse">
           <Head
             cols={[
@@ -1245,14 +1239,12 @@ function DefinitionView({ def, title }: { def: Definition; title: string }) {
                 </Cell>
                 <Cell>
                   {t.system ? (
-                    <span className="text-muted">{tr("settings.processes.automaticoEsitoApprovazione")}</span>
+                    <span className="text-muted">{tr("settings.processes.automaticApprovalOutcome")}</span>
                   ) : (
                     t.label
                   )}
                   {t.comment_required && (
-                    <span className="block text-[12px] text-muted">
-                      {tr("settings.processes.motivazioneObbligatoria")}
-                    </span>
+                    <span className="block text-[12px] text-muted">{tr("settings.processes.reasonRequired")}</span>
                   )}
                 </Cell>
                 <Cell>
@@ -1260,7 +1252,7 @@ function DefinitionView({ def, title }: { def: Definition; title: string }) {
                     ? tr("settings.processes.system")
                     : t.roles?.length
                       ? t.roles.map((r) => ROLE_NAMES[r] ?? r).join(", ")
-                      : tr("settings.processes.chiPuoModificare")}
+                      : tr("settings.processes.whoCanEdit")}
                 </Cell>
                 <Cell>
                   <span className="flex flex-col gap-0.5">
@@ -1334,9 +1326,9 @@ function DefinitionView({ def, title }: { def: Definition; title: string }) {
                   <Cell>{r.name}</Cell>
                   <Cell mono>
                     {r.on
-                      .replace(/^enter:/, t("settings.processes.entraIn"))
-                      .replace(/^exit:/, t("settings.processes.esceDa"))
-                      .replace(/^create$/, t("settings.common.allaCreazione"))}
+                      .replace(/^enter:/, t("settings.processes.enterIn"))
+                      .replace(/^exit:/, t("settings.processes.exitsFrom"))
+                      .replace(/^create$/, t("settings.common.onCreation"))}
                   </Cell>
                   <Cell>{r.when ? describeCondition(r.when) : t("settings.processes.sempre")}</Cell>
                   <Cell>
@@ -1367,7 +1359,7 @@ function DefinitionView({ def, title }: { def: Definition; title: string }) {
 
 function Problems({ problems }: { problems: Problem[] }) {
   const t = useT();
-  if (problems.length === 0) return <p className="m-0 text-ok">{t("settings.common.nessunProblemaLaBozza")}</p>;
+  if (problems.length === 0) return <p className="m-0 text-ok">{t("settings.common.noIssueTheDraft")}</p>;
   return (
     <ul className="m-0 flex list-none flex-col gap-1 p-0">
       {problems.map((p, i) => (
@@ -1439,12 +1431,12 @@ function DraftEditor({ proc }: { proc: ProcessInfo }) {
           slots={{
             // i18n-ok: sintassi del linguaggio delle condizioni, uguale in ogni lingua
             example1: <code className="font-mono">stima_max: &gt;50000 driver: normativo</code>,
-            example2: <code className="font-mono">{t("settings.processes.ruoloSponsorPresente")}</code>,
+            example2: <code className="font-mono">{t("settings.processes.sponsorRolePresent")}</code>,
           }}
         />
       </p>
       <textarea
-        aria-label={t("settings.processes.definizioneDelProcessoIn")}
+        aria-label={t("settings.processes.processDefinitionIn")}
         className="field min-h-[420px] font-mono text-[12px] leading-[1.5]"
         spellCheck={false}
         value={text}
@@ -1452,17 +1444,17 @@ function DraftEditor({ proc }: { proc: ProcessInfo }) {
       />
       {parseError && <p className="m-0 text-danger">{t("settings.processes.invalidJson", { error: parseError })}</p>}
       <label className="flex max-w-xl flex-col gap-1">
-        <span className="label">{t("settings.common.noteDellaVersione")}</span>
+        <span className="label">{t("settings.common.versionNotes")}</span>
         <input
           className="field"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder={t("settings.common.cosaCambiaEPerche")}
+          placeholder={t("settings.common.whatChangesAndWhy")}
         />
       </label>
       <div className="flex flex-wrap gap-2">
         <button className="btn" disabled={save.isPending} onClick={() => save.mutate()}>
-          {t("settings.common.salvaBozza")}
+          {t("settings.common.saveDraft")}
         </button>
         {draftV && (
           <>
@@ -1474,7 +1466,7 @@ function DraftEditor({ proc }: { proc: ProcessInfo }) {
               {t("settings.processEditor.publishVersion", { version: draftV.number })}
             </button>
             <button className="btn btn-danger" disabled={discard.isPending} onClick={() => discard.mutate()}>
-              {t("settings.common.scartaBozza")}
+              {t("settings.common.discardDraft")}
             </button>
           </>
         )}
@@ -1517,10 +1509,10 @@ function Migration({ proc }: { proc: ProcessInfo }) {
           )
         }
       >
-        {t("settings.processes.migrazioneDelleRichiesteIn")}
+        {t("settings.processes.requestsMigrationIn")}
       </SectionTitle>
       <ErrorNote error={preview.error} />
-      {plan && plan.total === 0 && <p className="m-0 text-muted">{t("settings.processes.tutteLeRichiesteSono")}</p>}
+      {plan && plan.total === 0 && <p className="m-0 text-muted">{t("settings.processes.allRequestsAre")}</p>}
       {plan && plan.total > 0 && (
         <>
           <table className="w-full border-collapse tabular">
@@ -1545,7 +1537,7 @@ function Migration({ proc }: { proc: ProcessInfo }) {
                       value={map[g.phase] ?? (g.ok ? g.target_phase : "")}
                       onChange={(e) => setMap({ ...map, [g.phase]: e.target.value })}
                     >
-                      {!g.ok && <option value="">{t("settings.processes.scegliUnaFase")}</option>}
+                      {!g.ok && <option value="">{t("settings.processes.chooseAStage")}</option>}
                       {phases.map((p) => (
                         <option key={p.name} value={p.name}>
                           {p.name}
@@ -1591,7 +1583,7 @@ function ConditionTester() {
   const r = check.data;
   return (
     <section className="flex flex-col gap-3">
-      <SectionTitle>{t("settings.processes.provaUnaCondizione")}</SectionTitle>
+      <SectionTitle>{t("settings.processes.testACondition")}</SectionTitle>
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
@@ -1606,11 +1598,11 @@ function ConditionTester() {
             spellCheck={false}
             value={cond}
             onChange={(e) => setCond(e.target.value)}
-            placeholder={t("settings.processes.driverNormativoOppureStima")}
+            placeholder={t("settings.processes.regulatoryDriverOrEstimate")}
           />
         </label>
         <label className="flex w-36 flex-col gap-1">
-          <span className="label">{t("settings.processes.suElemento")}</span>
+          <span className="label">{t("settings.processes.onElement")}</span>
           <input
             className="field font-mono text-[12.5px]"
             value={el}
@@ -1629,7 +1621,7 @@ function ConditionTester() {
       {r && r.ok && r.result === undefined && (
         <p className="m-0 text-ok">
           {t("settings.processes.validUses", {
-            keys: r.keys.join(", ") || t("settings.processes.nessunCampo"),
+            keys: r.keys.join(", ") || t("settings.processes.noField"),
           })}
         </p>
       )}
@@ -1697,7 +1689,7 @@ function ProcessPublishFlow({ proc }: { proc: ProcessInfo }) {
         count: g.count,
         mode: g.mode,
         missing: g.missing,
-        note: changed.has(g.phase.toLowerCase()) ? tr("settings.sposta.anteprimaNota") : undefined,
+        note: changed.has(g.phase.toLowerCase()) ? tr("settings.sposta.previewNote") : undefined,
       })),
       counts: { auto: r.plan.auto, stay: r.plan.stay, manual: r.plan.manual },
       errors: (r.problems ?? []).filter((p) => p.level === "error").length,

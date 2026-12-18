@@ -144,7 +144,7 @@ export function ScorecardEditor({
           )
         }
       >
-        {t("settings.scorecard.modificaNuovaVersione")}
+        {t("settings.scorecard.editNewVersion")}
       </SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("settings.scorecardEditor.help")}</p>
 
@@ -230,15 +230,15 @@ export function ScorecardEditor({
         </button>
       </div>
 
-      <AdvancedJson value={def} label={t("settings.scorecard.definizioneDellaScorecardJson")} onApply={edit} />
+      <AdvancedJson value={def} label={t("settings.scorecard.scorecardDefinitionJson")} onApply={edit} />
 
       <label className="flex flex-col gap-1">
-        <span className="label">{t("settings.common.noteDellaVersione")}</span>
+        <span className="label">{t("settings.common.versionNotes")}</span>
         <input className="field" value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn" disabled={save.isPending} onClick={() => save.mutate()}>
-          {t("settings.common.salvaLaBozza")}
+          {t("settings.common.saveTheDraft")}
         </button>
         <button
           className="btn btn-primary"
@@ -251,10 +251,10 @@ export function ScorecardEditor({
         </button>
         {sc.draft && (
           <button className="btn" disabled={discard.isPending} onClick={() => discard.mutate()}>
-            {t("settings.common.scartaLaBozza")}
+            {t("settings.common.discardTheDraft")}
           </button>
         )}
-        {dirty && <span className="text-[12.5px] text-flag">{t("settings.common.modificheNonSalvate")}</span>}
+        {dirty && <span className="text-[12.5px] text-flag">{t("settings.common.unsavedChanges")}</span>}
       </div>
       <ErrorNote error={err} />
     </section>
@@ -401,7 +401,7 @@ function CriterionCard({
       </div>
 
       <div className="flex flex-col gap-2">
-        <span className="label">{t("settings.scorecard.valoreProposto")}</span>
+        <span className="label">{t("settings.scorecard.proposedValue")}</span>
         {suggest.length === 0 && (
           <p className="m-0 text-[12.5px] text-muted">{t("settings.scorecardEditor.noRules")}</p>
         )}

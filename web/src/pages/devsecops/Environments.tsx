@@ -32,8 +32,8 @@ const FONTE: Record<string, () => string> = {
   gitops: () => tr("panels.qa.gitops"),
   inventory: () => tr("panels.qa.inventory"),
   scan: () => tr("panels.qa.signalScan"),
-  pipeline: () => tr("panels.amb.fonte.pipeline"),
-  manual: () => tr("panels.amb.fonte.manual"),
+  pipeline: () => tr("panels.env.fonte.pipeline"),
+  manual: () => tr("panels.env.fonte.manual"),
   release: () => tr("panels.qa.releaseReport"),
 };
 
@@ -50,7 +50,7 @@ export function Cella({ c }: { c: MatrixCell }) {
         </span>
       )}
       {releases && c.release_id ? (
-        <Link to="/releases/$id" params={{ id: c.release_id }} className="nome" title={tr("releases.apri_rilascio")}>
+        <Link to="/releases/$id" params={{ id: c.release_id }} className="nome" title={tr("releases.open_release")}>
           <Mono>{c.version}</Mono>
         </Link>
       ) : (
@@ -59,15 +59,15 @@ export function Cella({ c }: { c: MatrixCell }) {
       {w && (
         <span className="text-[13px] font-semibold text-flag" data-testid="in-attesa">
           {w.note
-            ? tr("panels.amb.attesa_nota", { version: w.version, note: w.note })
+            ? tr("panels.env.pending_note", { version: w.version, note: w.note })
             : w.approved_at
-              ? tr("panels.amb.approvata", { version: w.version, day: giorno(w.approved_at) })
-              : tr("panels.amb.in_arrivo", { version: w.version })}
+              ? tr("panels.env.approvata", { version: w.version, day: giorno(w.approved_at) })
+              : tr("panels.env.incoming", { version: w.version })}
         </span>
       )}
       {c.health === "degraded" && (
         <span className="text-[13px] font-semibold text-danger" data-testid="degradata">
-          {tr("panels.amb.degradata")}
+          {tr("panels.env.degradata")}
         </span>
       )}
       {c.failed && (
@@ -77,15 +77,15 @@ export function Cella({ c }: { c: MatrixCell }) {
       )}
       {!c.analyzed && c.other_scan && (
         <span className="text-[13px] text-muted" data-testid="altra-analisi">
-          {tr("panels.amb.altra_analisi", { version: c.other_scan.version })}
+          {tr("panels.env.other_analysis", { version: c.other_scan.version })}
         </span>
       )}
       {c.hotfix ? (
-        <span className="text-[13px]">{tr("panels.amb.hotfix")}</span>
+        <span className="text-[13px]">{tr("panels.env.hotfix")}</span>
       ) : (
-        c.behind && <span className="text-[13px]">{tr("panels.amb.indietro", { env: c.behind })}</span>
+        c.behind && <span className="text-[13px]">{tr("panels.env.indietro", { env: c.behind })}</span>
       )}
-      <span className="text-[13px] text-muted" title={tr("environments.matrice.gira_dal", { day: giorno(c.since) })}>
+      <span className="text-[13px] text-muted" title={tr("environments.matrice.runs_since", { day: giorno(c.since) })}>
         {[FONTE[c.source ?? ""]?.() ?? tr("panels.qa.unknownSource"), quando(c.signal_at ?? c.since)]
           .filter(Boolean)
           .join(", ")}
@@ -93,15 +93,15 @@ export function Cella({ c }: { c: MatrixCell }) {
       {c.analyzed && c.scanned_at && (
         <span className="text-[13px] text-muted">{tr("panels.qa.reported", { day: giorno(c.scanned_at) })}</span>
       )}
-      {c.exposure === "internet" && <span className="text-[13px] text-muted">{tr("panels.amb.internet")}</span>}
+      {c.exposure === "internet" && <span className="text-[13px] text-muted">{tr("panels.env.internet")}</span>}
     </span>
   );
 }
 
 const Vuota = () => (
-  <span className="text-muted" title={tr("panels.amb.non_gira")}>
+  <span className="text-muted" title={tr("panels.env.does_not_run")}>
     <span aria-hidden="true">–</span>
-    <span className="sr-only">{tr("panels.amb.non_gira")}</span>
+    <span className="sr-only">{tr("panels.env.does_not_run")}</span>
   </span>
 );
 
@@ -121,7 +121,7 @@ function SevereSum({ s }: { s: Somma }) {
   return (
     <>
       {(s.critical + s.high > 0 || !s.mai) && <Severe analyzed critical={s.critical} high={s.high} />}
-      {s.mai && <span className="block text-[13px] font-semibold text-flag">{tr("panels.amb.alcune_mai")}</span>}
+      {s.mai && <span className="block text-[13px] font-semibold text-flag">{tr("panels.env.some_never")}</span>}
     </>
   );
 }
@@ -182,7 +182,7 @@ function Product({
   aperto: boolean;
   onOpen: () => void;
 }) {
-  const titolo = a.id ? a.title || a.ref || "" : tr("environments.matrice.senza_applicazione");
+  const titolo = a.id ? a.title || a.ref || "" : tr("environments.matrice.no_application");
   if (a.services.length === 1) {
     const s = a.services[0];
     return (
@@ -214,14 +214,14 @@ function Product({
             <ThirdPartyLabel origin={a.origin} />
           </>
         }
-        below={[tr("panels.ril.componenti", { count: a.services.length }), a.team ?? ""].filter(Boolean).join(", ")}
+        below={[tr("panels.rel.componenti", { count: a.services.length }), a.team ?? ""].filter(Boolean).join(", ")}
         celle={(e) => {
           const k = somma(a.services.map((s) => s.cells[e]));
           return (
             k && (
               <>
                 <SevereSum s={k} />
-                <span className="block text-[13px] text-muted">{tr("panels.amb.in_componenti", { count: k.n })}</span>
+                <span className="block text-[13px] text-muted">{tr("panels.env.in_components", { count: k.n })}</span>
               </>
             )
           );
@@ -299,7 +299,7 @@ function Matrice({ apps, envs }: { apps: MatrixApp[]; envs: EnvColumn[] }) {
               scope="col"
               className="sticky left-0 z-[1] border-b-2 border-rule bg-bg pr-4 pb-2 text-left text-[13px] font-semibold text-muted"
             >
-              {tr("panels.amb.prodotto")}
+              {tr("panels.env.prodotto")}
             </th>
             {envs.map((e) => {
               const k = somma(apps.flatMap((a) => a.services.map((s) => s.cells[e.name])));
@@ -310,7 +310,7 @@ function Matrice({ apps, envs }: { apps: MatrixApp[]; envs: EnvColumn[] }) {
                   className="border-b-2 border-rule pr-4 pb-2 text-left text-[13.5px] font-normal"
                 >
                   <span className="block text-[15.5px] font-bold">{e.name}</span>
-                  {k ? <SevereSum s={k} /> : <span className="text-muted">{tr("panels.amb.vuoto_env")}</span>}
+                  {k ? <SevereSum s={k} /> : <span className="text-muted">{tr("panels.env.empty_env")}</span>}
                 </th>
               );
             })}
@@ -357,9 +357,9 @@ export function AmbientiPage({
     return (
       <Panel title={tr("panels.ambienti")} testid="pannello-ambienti">
         <p className="m-0">
-          <Link to="/devsecops/environments">{tr("panels.amb.torna")}</Link>
+          <Link to="/devsecops/environments">{tr("panels.env.torna")}</Link>
         </p>
-        <Sezione title={tr("panels.amb.indirizzi")} note={tr("panels.amb.indirizzi.nota")}>
+        <Sezione title={tr("panels.env.addresses")} note={tr("panels.env.addresses.nota")}>
           <div className="pt-4">
             <InstallationsList />
           </div>
@@ -384,26 +384,26 @@ export function AmbientiPage({
   );
   const temp = tipo === "production" ? [] : (d?.temporary ?? []);
   return (
-    <Panel aiuto={tr("panels.amb.intro")} title={tr("panels.ambienti")} testid="pannello-ambienti">
+    <Panel aiuto={tr("panels.env.intro")} title={tr("panels.ambienti")} testid="pannello-ambienti">
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
           {conProd && withOthers && (
             <Scelta
-              label={tr("panels.amb.quali")}
+              label={tr("panels.env.quali")}
               value={tipo}
               onChange={(t) => onSearch({ ...search, kind: t })}
               testid="ambienti-tipo"
               options={[
-                { key: "production", label: tr("panels.amb.produzione") },
-                { key: "others", label: tr("panels.amb.altri") },
-                { key: "all", label: tr("panels.amb.tutti") },
+                { key: "production", label: tr("panels.env.produzione") },
+                { key: "others", label: tr("panels.env.others_m") },
+                { key: "all", label: tr("panels.env.tutti") },
               ]}
             />
           )}
           <SourceFilter origine={origine} setSource={setSource} />
           {search.app && (
             <button type="button" className="btn py-1.5" onClick={() => onSearch({ ...search, app: undefined })}>
-              {tr("panels.tutte_le_applicazioni")}
+              {tr("panels.all_applications")}
             </button>
           )}
         </div>
@@ -414,10 +414,10 @@ export function AmbientiPage({
         {d && inVista.length === 0 && (
           <p className="m-0 max-w-[70ch] text-muted" data-testid="matrice-vuota">
             {search.app || origine || search.kind ? (
-              tr("panels.amb.vuoto_filtri")
+              tr("panels.env.empty_filters")
             ) : (
               <>
-                {tr("panels.amb.vuoto")} <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
+                {tr("panels.env.vuoto")} <Link to="/settings/links">{tr("panels.how_to_connect")}</Link>
               </>
             )}
           </p>
@@ -431,32 +431,32 @@ export function AmbientiPage({
               onClick={() => setShow((v) => !v)}
               data-testid="mostra-quiete"
             >
-              {show ? tr("panels.amb.nascondi") : tr("panels.amb.mostra", { count: quiete.length })}
+              {show ? tr("panels.env.hide") : tr("panels.env.show", { count: quiete.length })}
             </button>
           </p>
         )}
-        {d?.truncated && <p className="m-0 text-[13.5px] text-flag">{tr("panels.troncato")}</p>}
+        {d?.truncated && <p className="m-0 text-[13.5px] text-flag">{tr("panels.truncated")}</p>}
         {d && d.envs.length > 0 && (
           <p className="m-0 text-[13.5px] text-muted">
-            {tr("panels.amb.chi_lo_dice")}{" "}
+            {tr("panels.env.chi_lo_dice")}{" "}
             <button
               type="button"
               className="cursor-pointer border-0 bg-transparent p-0 text-accent underline"
               onClick={() => setCome(true)}
             >
-              {tr("panels.amb.come")}
+              {tr("panels.env.come")}
             </button>
             {". "}
             <Link to="/devsecops/environments" search={{ view: "installations" }} data-testid="vai-installazioni">
-              {tr("panels.amb.indirizzi")}
+              {tr("panels.env.addresses")}
             </Link>
           </p>
         )}
       </div>
       {temp.length > 0 && (
         <Sezione
-          title={tr("panels.amb.temporanei")}
-          note={tr("panels.amb.temporanei.nota")}
+          title={tr("panels.env.temporary_many")}
+          note={tr("panels.env.temporary_many.nota")}
           testid="ambienti-temporanei"
         >
           <table className="tab-schede">
@@ -464,8 +464,8 @@ export function AmbientiPage({
               <tr>
                 <th scope="col">{tr("environments.installazioni.ambiente")}</th>
                 <th scope="col">{tr("panels.col.applicazione")}</th>
-                <th scope="col">{tr("panels.amb.ramo")}</th>
-                <th scope="col">{tr("panels.amb.ultimo_uso")}</th>
+                <th scope="col">{tr("panels.env.ramo")}</th>
+                <th scope="col">{tr("panels.env.last_use")}</th>
                 <th scope="col">{tr("panels.col.scadenza")}</th>
                 <th scope="col">
                   <span className="sr-only">{tr("panels.col.azione")}</span>
@@ -479,19 +479,17 @@ export function AmbientiPage({
                     <b>{t.name}</b>
                     {t.forgotten && (
                       <span className="block text-[13.5px] font-semibold text-flag">
-                        {tr(
-                          t.forgotten === "branch" ? "panels.amb.dimenticato.ramo" : "panels.amb.dimenticato.scaduto",
-                        )}
+                        {tr(t.forgotten === "branch" ? "panels.env.missed.ramo" : "panels.env.missed.scaduto")}
                       </span>
                     )}
                   </td>
                   <td data-l={tr("panels.col.applicazione")}>
                     <ServiceName name={t.service} app={t.application_ref} />
                   </td>
-                  <td data-l={tr("panels.amb.ramo")}>
+                  <td data-l={tr("panels.env.ramo")}>
                     {t.branch ? <Mono>{t.branch}</Mono> : <span className="text-muted">{tr("panels.non_si_sa")}</span>}
                   </td>
-                  <td data-l={tr("panels.amb.ultimo_uso")}>{quando(t.last_at)}</td>
+                  <td data-l={tr("panels.env.last_use")}>{quando(t.last_at)}</td>
                   <td data-l={tr("panels.col.scadenza")}>
                     {t.expires_at ? giorno(t.expires_at) : <span className="text-muted">{tr("panels.nessuna")}</span>}
                   </td>
@@ -508,7 +506,7 @@ export function AmbientiPage({
       )}
       {(senza.length > 0 || (d?.no_data?.length ?? 0) > 0) && !search.kind && (
         <p className="m-0 max-w-[90ch] text-muted" data-testid="non-installate">
-          {tr("panels.amb.non_installate")}{" "}
+          {tr("panels.env.not_installed")}{" "}
           {[
             ...senza.map(({ a, s }) => ({
               key: s.id,
@@ -539,14 +537,14 @@ export function AmbientiPage({
         </p>
       )}
       {come && (
-        <Dialog title={tr("panels.amb.come.titolo")} onClose={() => setCome(false)} wide>
-          <p className="m-0 text-[14px]">{tr("panels.amb.come.intro")}</p>
+        <Dialog title={tr("panels.env.come.titolo")} onClose={() => setCome(false)} wide>
+          <p className="m-0 text-[14px]">{tr("panels.env.come.intro")}</p>
           <ol className="m-0 flex list-decimal flex-col gap-1.5 pl-5 text-[14px]">
-            <li>{tr("panels.amb.come.1")}</li>
-            <li>{tr("panels.amb.come.2")}</li>
-            <li>{tr("panels.amb.come.3")}</li>
+            <li>{tr("panels.env.come.1")}</li>
+            <li>{tr("panels.env.come.2")}</li>
+            <li>{tr("panels.env.come.3")}</li>
           </ol>
-          <p className="m-0 text-[14px]">{tr("panels.amb.come.fine")}</p>
+          <p className="m-0 text-[14px]">{tr("panels.env.come.fine")}</p>
         </Dialog>
       )}
     </Panel>

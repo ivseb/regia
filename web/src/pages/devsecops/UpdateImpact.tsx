@@ -11,7 +11,7 @@ const somma = (s: TPSplit) => s.critical + s.high + s.other;
 function perGravita(s: TPSplit): string {
   return [
     s.critical > 0 ? tr("application.terzeparti.impatto.critiche", { count: s.critical }) : "",
-    s.high > 0 ? tr("application.terzeparti.impatto.alte", { count: s.high }) : "",
+    s.high > 0 ? tr("application.terzeparti.impatto.high_pl", { count: s.high }) : "",
   ]
     .filter(Boolean)
     .join(", ");
@@ -32,17 +32,17 @@ export function UpdateImpact({ impact }: { impact?: TPImpact | null }) {
               count: chiuse,
               dettaglio: elenco ? tr("application.terzeparti.impatto.dettaglio", { elenco }) : "",
             })
-          : tr("application.terzeparti.impatto.non_chiude")}{" "}
+          : tr("application.terzeparti.impatto.does_not_close")}{" "}
         {newF > 0
-          ? tr("application.terzeparti.impatto.compaiono", { count: newF })
-          : tr("application.terzeparti.impatto.nessuna_nuova")}
+          ? tr("application.terzeparti.impatto.appear", { count: newF })
+          : tr("application.terzeparti.impatto.none_new")}
         {", "}
-        {tr("application.terzeparti.impatto.restano", { count: stay })}.
+        {tr("application.terzeparti.impatto.remain", { count: stay })}.
       </span>
       <span className="text-muted">
         {impact.target
-          ? tr("application.terzeparti.impatto.analizzata", { target: impact.target, quando })
-          : tr("application.terzeparti.impatto.analizzata_senza_immagine", { quando })}
+          ? tr("application.terzeparti.impatto.analyzed", { target: impact.target, quando })
+          : tr("application.terzeparti.impatto.analyzed_without_image", { quando })}
       </span>
     </p>
   );

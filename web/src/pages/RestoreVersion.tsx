@@ -67,15 +67,15 @@ export function RestoreVersion({
         <div className="flex flex-col gap-1.5">
           <span className="label">
             {cur
-              ? t("settings.torna.processo.cosaCambia", { current: cur.number })
-              : t("settings.ripristino.cosaCambia")}
+              ? t("settings.torna.processo.whatChanges", { current: cur.number })
+              : t("settings.ripristino.whatChanges")}
           </span>
           {!cur ? (
             <p className="m-0 text-[13px] text-muted">
-              {t("settings.torna.processo.nessunaPubblicata", { version: number })}
+              {t("settings.torna.processo.nonePublished", { version: number })}
             </p>
           ) : changes.length === 0 ? (
-            <p className="m-0 text-[13px] text-muted">{t("settings.torna.processo.uguale", { version: number })}</p>
+            <p className="m-0 text-[13px] text-muted">{t("settings.torna.processo.equal", { version: number })}</p>
           ) : (
             <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-[13px]" data-testid="riporta-cambi">
               {changes.map((c, i) => (
@@ -90,11 +90,11 @@ export function RestoreVersion({
       {draft && (
         <div className="flex flex-col gap-1.5">
           <p className="m-0 max-w-3xl text-[12.5px] text-flag" data-testid="riporta-sostituisce">
-            {t("settings.torna.processo.sostituisce", { draft: draft.number, version: number })}
+            {t("settings.torna.processo.replaces", { draft: draft.number, version: number })}
           </p>
           <label className="flex items-start gap-2 text-[13px]">
             <input type="checkbox" className="mt-1" checked={ok} onChange={(e) => setOk(e.target.checked)} />
-            <span>{t("settings.torna.processo.confermaSostituzione")}</span>
+            <span>{t("settings.torna.processo.confirmReplacement")}</span>
           </label>
         </div>
       )}

@@ -379,7 +379,7 @@ export function TraceTable({ rows, kinds, links = true }: { rows: TraceRow[]; ki
                 r.verification_method ? (
                   <span className="text-muted">{t("traceability.senza")}</span>
                 ) : (
-                  <span className="font-semibold text-flag">{t("traceability.nonCoperto")}</span>
+                  <span className="font-semibold text-flag">{t("traceability.notCovered")}</span>
                 )
               ) : (
                 (r.cases ?? []).map((c) => (
@@ -390,7 +390,7 @@ export function TraceTable({ rows, kinds, links = true }: { rows: TraceRow[]; ki
               )}
               {(r.open_defects ?? []).length > 0 && (
                 <span className="text-danger">
-                  {t("traceability.difetti", { list: r.open_defects.map((x) => x.key).join(", ") })}
+                  {t("traceability.defects", { list: r.open_defects.map((x) => x.key).join(", ") })}
                 </span>
               )}
             </span>
@@ -413,7 +413,7 @@ export function TraceTable({ rows, kinds, links = true }: { rows: TraceRow[]; ki
       </ul>
       {shown.length < rows.length && (
         <button type="button" className="btn self-start" onClick={() => setAll(true)} data-testid="matrice-tutte">
-          {t("traceability.mostraTutte", { count: rows.length })}
+          {t("traceability.showAllF", { count: rows.length })}
         </button>
       )}
     </>
@@ -457,11 +457,11 @@ export function TraceabilityTab({ refKey }: { refKey: string }) {
         </label>
         <label className="flex items-center gap-2 text-[13px]">
           <input type="checkbox" checked={uncovered} onChange={(e) => setUncovered(e.target.checked)} />
-          {t("traceability.soloNonCoperti")}
+          {t("traceability.onlyUncovered")}
         </label>
         <label className="flex items-center gap-2 text-[13px]">
           <input type="checkbox" checked={defects} onChange={(e) => setDefects(e.target.checked)} />
-          {t("traceability.soloDifetti")}
+          {t("traceability.onlyDefects")}
         </label>
         <a className="btn no-underline" href={testingApi.traceabilityCsv(refKey)} download data-testid="matrice-csv">
           {t("traceability.intero")}
@@ -477,7 +477,7 @@ export function TraceabilityTab({ refKey }: { refKey: string }) {
             </p>
           )}
           <p className="m-0 text-[13px] tabular" data-testid="matrice-totali">
-            {t("traceability.totali", {
+            {t("traceability.totals", {
               total: m.summary.total,
               uncovered: m.summary.uncovered,
               defects: m.summary.with_defects,

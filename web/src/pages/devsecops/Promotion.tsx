@@ -28,13 +28,13 @@ function bySeverity(list: PromoCVE[]): PromoCVE[] {
 function perGravita(list: PromoCVE[]): string {
   const n = (s: string) => list.filter((c) => c.severity === s).length;
   const parts = [
-    n("critical") > 0 ? tr("environments.promozione.sev_critical", { count: n("critical") }) : "",
-    n("high") > 0 ? tr("environments.promozione.sev_high", { count: n("high") }) : "",
-    n("medium") > 0 ? tr("environments.promozione.sev_medium", { count: n("medium") }) : "",
-    n("low") > 0 ? tr("environments.promozione.sev_low", { count: n("low") }) : "",
+    n("critical") > 0 ? tr("environments.promotion.sev_critical", { count: n("critical") }) : "",
+    n("high") > 0 ? tr("environments.promotion.sev_high", { count: n("high") }) : "",
+    n("medium") > 0 ? tr("environments.promotion.sev_medium", { count: n("medium") }) : "",
+    n("low") > 0 ? tr("environments.promotion.sev_low", { count: n("low") }) : "",
   ];
   const altre = list.filter((c) => !(SEV_ORDER as readonly string[]).includes(c.severity)).length;
-  if (altre > 0) parts.push(tr("environments.promozione.sev_altre", { count: altre }));
+  if (altre > 0) parts.push(tr("environments.promotion.sev_altre", { count: altre }));
   return parts.filter(Boolean).join(", ");
 }
 
@@ -43,7 +43,7 @@ function Esito({ p }: { p: Promotion }) {
   if (!p.analyzed)
     return (
       <span className="font-semibold text-flag" data-testid="promo-esito">
-        {tr("environments.promozione.non_si_puo_dire")}
+        {tr("environments.promotion.cannot_say")}
       </span>
     );
   const critiche = p.introduced.filter((c) => c.severity === "critical").length;
@@ -51,20 +51,20 @@ function Esito({ p }: { p: Promotion }) {
   let testo: string;
   let cls = "font-semibold";
   if (critiche > 0) {
-    testo = tr("environments.promozione.esito_critiche", { count: critiche });
+    testo = tr("environments.promotion.outcome_criticals", { count: critiche });
     cls += " text-danger";
   } else if (kev) {
-    testo = tr("environments.promozione.esito_kev");
+    testo = tr("environments.promotion.outcome_kev");
     cls += " text-danger";
   } else if (p.introduced.length === 0 && p.fixed.length > 0) {
-    testo = tr("environments.promozione.esito_meglio");
+    testo = tr("environments.promotion.outcome_better");
     cls += " text-ok";
   } else if (p.introduced.length > 0 && p.fixed.length > 0) {
-    testo = tr("environments.promozione.esito_misto");
+    testo = tr("environments.promotion.outcome_mixed");
   } else if (p.introduced.length > 0) {
-    testo = tr("environments.promozione.esito_porta");
+    testo = tr("environments.promotion.outcome_leads");
   } else {
-    testo = tr("environments.promozione.esito_uguale");
+    testo = tr("environments.promotion.outcome_same");
     cls = "text-muted";
   }
   return (
@@ -79,23 +79,23 @@ function Numbers({ p }: { p: Promotion }) {
   const parts: { key: string; text: string; cls?: string }[] = [];
   if (p.analyzed) {
     if (p.fixed.length > 0)
-      parts.push({ key: "toglie", text: tr("environments.promozione.toglie", { elenco: perGravita(p.fixed) }) });
+      parts.push({ key: "toglie", text: tr("environments.promotion.toglie", { elenco: perGravita(p.fixed) }) });
     if (p.introduced.length > 0) {
       const kev = p.introduced.filter((c) => c.kev).length;
-      const extra = kev > 0 ? ` (${tr("environments.promozione.di_cui_kev", { count: kev })})` : "";
+      const extra = kev > 0 ? ` (${tr("environments.promotion.of_which_kev", { count: kev })})` : "";
       parts.push({
         key: "porta",
-        text: tr("environments.promozione.porta", { elenco: perGravita(p.introduced) }) + extra,
+        text: tr("environments.promotion.porta", { elenco: perGravita(p.introduced) }) + extra,
       });
     }
   }
   if (p.sbom) {
     parts.push({
       key: "comp",
-      text: tr("environments.promozione.componenti", { count: p.added.length + p.removed.length + p.changed.length }),
+      text: tr("environments.promotion.componenti", { count: p.added.length + p.removed.length + p.changed.length }),
     });
   } else {
-    parts.push({ key: "comp", text: tr("environments.promozione.senza_sbom"), cls: "text-muted" });
+    parts.push({ key: "comp", text: tr("environments.promotion.no_sbom"), cls: "text-muted" });
   }
   return (
     <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-[12.5px]">
@@ -129,14 +129,14 @@ function CVEList({ title, list }: { title: string; list: PromoCVE[] }) {
             <SevBadge sev={c.severity} />
             {c.package && <span className="font-mono text-muted [overflow-wrap:anywhere]">{c.package}</span>}
             {c.fixed_in && (
-              <span className="text-muted">{tr("environments.promozione.corretta_in", { version: c.fixed_in })}</span>
+              <span className="text-muted">{tr("environments.promotion.fixed_in", { version: c.fixed_in })}</span>
             )}
             {c.kev && (
               <span
                 className="border border-danger px-1 text-[11px] font-semibold whitespace-nowrap text-danger"
-                title={tr("environments.promozione.kev_title")}
+                title={tr("environments.promotion.kev_title")}
               >
-                {tr("environments.promozione.kev")}
+                {tr("environments.promotion.kev")}
               </span>
             )}
           </li>
@@ -172,22 +172,22 @@ function Dettaglio({ p }: { p: Promotion }) {
   const tronco = [p.fixed, p.introduced, p.added, p.removed, p.changed].some((l) => l.length >= LIMITE);
   return (
     <details className="text-[12.5px]">
-      <summary className="cursor-pointer text-muted">{tr("environments.promozione.dettaglio")}</summary>
+      <summary className="cursor-pointer text-muted">{tr("environments.promotion.dettaglio")}</summary>
       <div className="mt-2 flex flex-col gap-3">
         {cve && (
           <>
-            <CVEList title={tr("environments.promozione.cve_portate")} list={p.introduced} />
-            <CVEList title={tr("environments.promozione.cve_tolte")} list={p.fixed} />
+            <CVEList title={tr("environments.promotion.cve_brought")} list={p.introduced} />
+            <CVEList title={tr("environments.promotion.cve_removed")} list={p.fixed} />
           </>
         )}
         {comp && (
           <>
-            <ComponentList title={tr("environments.promozione.cambiati")} list={p.changed} />
-            <ComponentList title={tr("environments.promozione.aggiunti")} list={p.added} />
-            <ComponentList title={tr("environments.promozione.tolti")} list={p.removed} />
+            <ComponentList title={tr("environments.promotion.changed_pl")} list={p.changed} />
+            <ComponentList title={tr("environments.promotion.added_pl")} list={p.added} />
+            <ComponentList title={tr("environments.promotion.removed")} list={p.removed} />
           </>
         )}
-        {tronco && <p className="m-0 text-muted">{tr("environments.promozione.troncato", { n: LIMITE })}</p>}
+        {tronco && <p className="m-0 text-muted">{tr("environments.promotion.truncated", { n: LIMITE })}</p>}
       </div>
     </details>
   );
@@ -212,8 +212,8 @@ function Transition({ p }: { p: Promotion }) {
         </span>
         <span className="text-[12.5px] tabular [overflow-wrap:anywhere]">
           {p.to_version
-            ? tr("environments.promozione.sostituisce", { nuova: p.from_version, vecchia: p.to_version })
-            : tr("environments.promozione.prima_volta", { nuova: p.from_version })}
+            ? tr("environments.promotion.replaces", { nuova: p.from_version, vecchia: p.to_version })
+            : tr("environments.promotion.prima_volta", { nuova: p.from_version })}
         </span>
       </span>
       <Esito p={p} />
@@ -238,11 +238,11 @@ export function WhatPromotionBrings({ application }: { application: string }) {
   return (
     <section
       className="flex min-w-0 flex-col gap-1"
-      aria-label={tr("environments.promozione.titolo")}
+      aria-label={tr("environments.promotion.titolo")}
       data-testid="cosa-porta-la-promozione"
     >
-      <SectionTitle aside={<span className="text-[12px] text-muted">{tr("environments.promozione.aside")}</span>}>
-        {tr("environments.promozione.titolo")}
+      <SectionTitle aside={<span className="text-[12px] text-muted">{tr("environments.promotion.aside")}</span>}>
+        {tr("environments.promotion.titolo")}
       </SectionTitle>
       <ul className="m-0 flex list-none flex-col p-0">
         {q.data.items.map((p) => (

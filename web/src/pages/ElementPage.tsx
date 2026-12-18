@@ -730,9 +730,9 @@ function Header({
           </span>
           {el.type === "business_request" && <span> · {tn.name(el.type, el.type_name)}</span>}
           {detail.previous_keys && detail.previous_keys.length > 0 && (
-            <span data-testid="chiavi-precedenti" title={t("keys.precedenti.spiega")}>
+            <span data-testid="chiavi-precedenti" title={t("keys.previous.spiega")}>
               {" · "}
-              {t("keys.precedenti.etichetta", { keys: detail.previous_keys.join(", ") })}
+              {t("keys.previous.etichetta", { keys: detail.previous_keys.join(", ") })}
             </span>
           )}
         </span>
@@ -806,12 +806,12 @@ function Header({
         >
           <span className="flex min-w-0 flex-1 basis-60 flex-col">
             <span className="font-semibold">
-              {t("separation.aspetta", { stage: byAdmin.request.stage, who: byAdmin.step.approver })}
+              {t("separation.waits", { stage: byAdmin.request.stage, who: byAdmin.step.approver })}
             </span>
-            <span className="text-[12.5px] text-muted">{t("separation.puoi")}</span>
+            <span className="text-[12.5px] text-muted">{t("separation.you_can")}</span>
           </span>
           <button type="button" className="btn touch-44" onClick={() => onTab("approvals")}>
-            {t("separation.decidi")}
+            {t("separation.decide")}
           </button>
         </div>
       )}
@@ -884,7 +884,7 @@ function Header({
           data-rimedio="correct_phase"
         >
           <h3 id="correggi-fase-scheda" className="m-0 text-[13px] font-semibold">
-            {t("path.correggi.title")}
+            {t("path.fix.title")}
           </h3>
           <FixStagePanel
             key={correctTo ?? ""}
@@ -1023,7 +1023,7 @@ function MoreMenu({
       )}
       {onCorrect && (
         <button type="button" role="menuitem" onClick={onCorrect}>
-          {t("path.correggi.open")}
+          {t("path.fix.open")}
         </button>
       )}
       {onAsk && (
@@ -2355,7 +2355,7 @@ function Watchers({ refKey }: { refKey: string }) {
         disabled={set.isPending}
         onClick={() => set.mutate(!following)}
       >
-        {following ? t("settings.collab.nonSeguire") : t("settings.collab.segui")}
+        {following ? t("settings.collab.doNotFollow") : t("settings.collab.segui")}
       </button>
       <ErrorNote error={set.error} />
       <FollowersList refKey={refKey} />

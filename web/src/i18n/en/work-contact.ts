@@ -6,6 +6,6 @@ export default {
   "work.referente.label": "Team lead",
   "work.referente.nessuno": "No team lead",
   "work.referente.nome": "Team name",
-  "work.referente.rinomina": "Rename",
+  "work.referente.rename": "Rename",
   "work.referente.di": "Team lead: {name}",
 } satisfies Translation<typeof it>;

@@ -3,10 +3,10 @@ import type { Translation } from "../types";
 import type it from "../it/work-requirements";
 
 export default {
-  "work.requisitiQ.proposti.titolo": "Requirements proposed by the answers",
-  "work.requisitiQ.proposti.guida":
+  "work.requirementsQ.proposed.titolo": "Requirements proposed by the answers",
+  "work.requirementsQ.proposed.guida":
     "They become real requirements when the assessment is closed with a favorable outcome or with directives; the assessing team verifies them.",
-  "work.requisitiQ.proposti.nessuno": "None for now: they depend on the answers.",
-  "work.requisitiQ.proposti.manuale": "Manual verification with a signature",
-  "work.requisitiQ.proposti.daEvidenza": "Verification from evidence ({check})",
+  "work.requirementsQ.proposed.nessuno": "None for now: they depend on the answers.",
+  "work.requirementsQ.proposed.manuale": "Manual verification with a signature",
+  "work.requirementsQ.proposed.fromEvidence": "Verification from evidence ({check})",
 } satisfies Translation<typeof it>;

@@ -57,10 +57,10 @@ export function ChangeApplications({ c, refKey }: { c: ChangeView; refKey: strin
                 <button
                   type="button"
                   className="touch-44 text-[12.5px] text-muted underline"
-                  aria-label={t("change.apps.togliAria", { name: a.title })}
+                  aria-label={t("change.apps.dropSpacing", { name: a.title })}
                   onClick={() => setRemoving(a.key)}
                 >
-                  {t("change.apps.togli")}
+                  {t("change.apps.drop")}
                 </button>
               )}
             </li>
@@ -75,9 +75,9 @@ export function ChangeApplications({ c, refKey }: { c: ChangeView; refKey: strin
           data-testid="conferma-togli-applicazione"
         >
           <p id="togli-app-titolo" className="m-0 font-semibold">
-            {t("change.apps.confermaTitolo", { name: target.title })}
+            {t("change.apps.confirmTitle", { name: target.title })}
           </p>
-          <p className="m-0 text-[13px] text-muted">{t("change.apps.confermaTesto")}</p>
+          <p className="m-0 text-[13px] text-muted">{t("change.apps.confirmText")}</p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -85,7 +85,7 @@ export function ChangeApplications({ c, refKey }: { c: ChangeView; refKey: strin
               disabled={save.isPending}
               onClick={() => save.mutate({ remove: [target.key] })}
             >
-              {t("change.apps.confermaSi")}
+              {t("change.apps.confirmYes")}
             </button>
             <button type="button" className="btn touch-44" onClick={() => setRemoving(null)}>
               {t("change.apps.annulla")}
@@ -95,7 +95,7 @@ export function ChangeApplications({ c, refKey }: { c: ChangeView; refKey: strin
       )}
       {canEdit && (
         <label className="flex max-w-md flex-col gap-1">
-          <span className="label">{t("change.apps.aggiungi")}</span>
+          <span className="label">{t("change.apps.add")}</span>
           <EntitySelect
             kind="application"
             value={pick}
@@ -104,7 +104,7 @@ export function ChangeApplications({ c, refKey }: { c: ChangeView; refKey: strin
               if (v) save.mutate({ add: [v as string] });
             }}
             placeholder={t("change.apps.cerca")}
-            aria-label={t("change.apps.aggiungi")}
+            aria-label={t("change.apps.add")}
           />
         </label>
       )}

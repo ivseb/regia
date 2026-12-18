@@ -59,7 +59,7 @@ export function EditCampaign({
         data-testid="modifica-campagna"
       >
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("vulnerabilities.cmp.apri.nome")}</span>
+          <span className="label">{tr("vulnerabilities.cmp.open.nome")}</span>
           <input className="field" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -88,7 +88,7 @@ export function EditCampaign({
             </Select>
           </label>
         </div>
-        <p className="m-0 text-[12.5px] text-muted">{tr("manageable.cmp.soggetto")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("manageable.cmp.subject")}</p>
         <ErrorNote error={m.error} />
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-primary touch-44" disabled={m.isPending || !title.trim() || !due}>
@@ -138,7 +138,7 @@ function EditRecipe({ r, onClose, onDone }: { r: Recipe; onClose: () => void; on
       >
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("vulnerabilities.cve.col_pacchetto")}</span>
+            <span className="label">{tr("vulnerabilities.cve.col_package")}</span>
             <input
               className="field font-mono"
               required
@@ -152,7 +152,7 @@ function EditRecipe({ r, onClose, onDone }: { r: Recipe; onClose: () => void; on
             <input className="field font-mono" maxLength={120} value={safe} onChange={(e) => setSafe(e.target.value)} />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("vulnerabilities.cmp.ricetta.strada")}</span>
+            <span className="label">{tr("vulnerabilities.cmp.ricetta.route")}</span>
             <Select className="field" value={strategy} onChange={(e) => setStrategy(e.target.value)}>
               {STRADE.map((s) => (
                 <option key={s} value={s}>
@@ -182,9 +182,7 @@ function EditRecipe({ r, onClose, onDone }: { r: Recipe; onClose: () => void; on
           />
         </label>
         {r.campaigns > 0 && (
-          <p className="m-0 text-[12.5px] text-muted">
-            {tr("manageable.ricette.usata_modifica", { count: r.campaigns })}
-          </p>
+          <p className="m-0 text-[12.5px] text-muted">{tr("manageable.ricette.used_edit", { count: r.campaigns })}</p>
         )}
         <ErrorNote error={m.error} />
         <div className="flex flex-wrap gap-2">
@@ -217,19 +215,19 @@ function RemoveRecipe({ r, onNo, onDone }: { r: Recipe; onNo: () => void; onDone
       data-testid="conferma-togli-ricetta"
     >
       <p id={`togli-${r.id}`} className="m-0 font-semibold">
-        {tr("manageable.ricette.togli_titolo", { code: r.code, pkg: r.package })}
+        {tr("manageable.ricette.drop_title", { code: r.code, pkg: r.package })}
       </p>
       <p className="m-0 text-[13px] text-muted">
         {r.campaigns > 0
-          ? tr("manageable.ricette.togli_usata", { count: r.campaigns })
-          : tr("manageable.ricette.togli_libera")}
+          ? tr("manageable.ricette.drop_used", { count: r.campaigns })
+          : tr("manageable.ricette.drop_free")}
       </p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary touch-44" disabled={m.isPending} onClick={() => m.mutate()}>
-          {tr("manageable.ricette.togli_si")}
+          {tr("manageable.ricette.drop_yes")}
         </button>
         <button type="button" className="btn touch-44" onClick={onNo}>
-          {tr("manageable.ricette.togli_no")}
+          {tr("manageable.ricette.drop_no")}
         </button>
       </div>
       <ErrorNote error={m.error} />
@@ -275,8 +273,8 @@ export function RecipeList({ onDone }: { onDone: (m: string) => void }) {
                 </span>
                 <span className="text-muted">
                   {r.campaigns > 0
-                    ? tr("manageable.ricette.usata", { count: r.campaigns })
-                    : tr("manageable.ricette.libera")}
+                    ? tr("manageable.ricette.used", { count: r.campaigns })
+                    : tr("manageable.ricette.free")}
                 </span>
                 <span className="ml-auto flex gap-3">
                   <button
@@ -291,7 +289,7 @@ export function RecipeList({ onDone }: { onDone: (m: string) => void }) {
                     className="touch-44 text-[12.5px] text-muted underline hover:text-danger"
                     onClick={() => setDel(r.id)}
                   >
-                    {tr("manageable.ricette.togli")}
+                    {tr("manageable.ricette.drop")}
                   </button>
                 </span>
               </div>

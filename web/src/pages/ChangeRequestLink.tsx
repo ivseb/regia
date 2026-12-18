@@ -62,7 +62,7 @@ export function ChangeRequestLink({ number, request, canLink, emptyText, classNa
         </button>
         {request && (
           <button type="button" className="btn" disabled={save.isPending} onClick={() => save.mutate("")}>
-            {t("selectors.change.stacca")}
+            {t("selectors.change.detach")}
           </button>
         )}
         <button type="button" className="btn" onClick={() => setEditing(false)}>
@@ -93,7 +93,7 @@ export function ChangeRequestLink({ number, request, canLink, emptyText, classNa
             onClick={() => setEditing(true)}
             data-testid="apri-collega-change"
           >
-            {request ? t("selectors.change.cambia") : t("selectors.change.apri")}
+            {request ? t("selectors.change.cambia") : t("selectors.change.open")}
           </button>
         </>
       )}

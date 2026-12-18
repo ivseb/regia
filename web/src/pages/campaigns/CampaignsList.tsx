@@ -77,15 +77,15 @@ export function CampagnePage() {
                 <div className="flex min-w-0 flex-col gap-0.5 text-[13px]">
                   {c.current_phase && c.status !== "closed" ? (
                     <>
-                      <span className="label text-muted">{t("campaign.faseCorrente")}</span>
+                      <span className="label text-muted">{t("campaign.currentStage")}</span>
                       <span className="font-medium">{c.current_phase.label}</span>
                       <span className="text-[12.5px] text-muted">{intervallo(t, c.current_phase)}</span>
                     </>
                   ) : (
                     <span className="text-muted">
                       {c.status === "closed" && c.closed_at
-                        ? t("campaign.chiusaIl", { when: date(c.closed_at) })
-                        : t("campaign.nessunaFase")}
+                        ? t("campaign.closedOn", { when: date(c.closed_at) })
+                        : t("campaign.noStage")}
                     </span>
                   )}
                 </div>
@@ -146,12 +146,12 @@ function NewCampaign({ onDone }: { onDone: () => void }) {
             onChange={(v) => {
               setYear(v);
               if (!title)
-                setTitle(t("campaign.form.titoloProposto", { year: free.find((y) => y.id === v)?.name ?? "" }));
+                setTitle(t("campaign.form.proposedTitle", { year: free.find((y) => y.id === v)?.name ?? "" }));
             }}
-            placeholder={t("campaign.form.scegliEsercizio")}
+            placeholder={t("campaign.form.chooseFiscalYear")}
             options={free.map((y) => ({
               value: y.id,
-              label: `${y.name}${y.envelope_cents != null ? ` · ${t("campaign.form.conPlafond")}` : ""}`,
+              label: `${y.name}${y.envelope_cents != null ? ` · ${t("campaign.form.withCeiling")}` : ""}`,
             }))}
           />
         </label>
@@ -165,24 +165,24 @@ function NewCampaign({ onDone }: { onDone: () => void }) {
             className="field"
             value={group}
             onChange={setGroup}
-            noneLabel={t("campaign.form.nessunGruppo")}
+            noneLabel={t("campaign.form.noGroup")}
             options={campi}
           />
-          <span className="text-[12px] text-muted">{t("campaign.form.gruppoAiuto")}</span>
+          <span className="text-[12px] text-muted">{t("campaign.form.groupHelp")}</span>
         </label>
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label text-muted">{t("campaign.form.sottogruppo")}</span>
+          <span className="label text-muted">{t("campaign.form.subgroup")}</span>
           <OptionSelect
             className="field"
             value={subgroup}
             onChange={setSubgroup}
-            noneLabel={t("campaign.form.nessunGruppo")}
+            noneLabel={t("campaign.form.noGroup")}
             options={campi.filter((c) => c.value !== group)}
           />
         </label>
       </div>
       {years.data && free.length === 0 && (
-        <p className="m-0 text-[13px] text-flag">{t("campaign.form.nessunEsercizio")}</p>
+        <p className="m-0 text-[13px] text-flag">{t("campaign.form.noFiscalYear")}</p>
       )}
       <ErrorNote error={create.error} />
       <div className="flex flex-wrap gap-2">

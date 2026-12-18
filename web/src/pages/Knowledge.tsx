@@ -1845,10 +1845,10 @@ export function SpaceSettings({ spaceKey }: { spaceKey: string }) {
         {sp.rights.manage && (
           <section
             className="flex flex-col gap-2"
-            aria-label={t("knowledge.base.archivioTitolo")}
+            aria-label={t("knowledge.base.archiveHeading")}
             data-testid="archivia-spazio"
           >
-            <SectionTitle>{t("knowledge.base.archivioTitolo")}</SectionTitle>
+            <SectionTitle>{t("knowledge.base.archiveHeading")}</SectionTitle>
             {sp.archived ? (
               <>
                 <p className="m-0 text-[13px]">{t("knowledge.base.archiviato")}</p>
@@ -1864,16 +1864,16 @@ export function SpaceSettings({ spaceKey }: { spaceKey: string }) {
               </>
             ) : (
               <>
-                <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("knowledge.base.archivioAiuto")}</p>
+                <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("knowledge.base.archiveHelp")}</p>
                 {confirmArchive ? (
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[13px]">{t("knowledge.base.archivioConferma", { name: sp.name })}</span>
+                    <span className="text-[13px]">{t("knowledge.base.archiveConfirm", { name: sp.name })}</span>
                     <button
                       className="btn btn-danger"
                       disabled={update.isPending}
                       onClick={() => update.mutate({ archived: true }, { onSuccess: () => setConfirmArchive(false) })}
                     >
-                      {t("knowledge.base.archivia")}
+                      {t("knowledge.base.archive")}
                     </button>
                     <button className="btn" onClick={() => setConfirmArchive(false)}>
                       {t("knowledge.main.cancel")}
@@ -1882,7 +1882,7 @@ export function SpaceSettings({ spaceKey }: { spaceKey: string }) {
                 ) : (
                   <div>
                     <button className="btn" onClick={() => setConfirmArchive(true)}>
-                      {t("knowledge.base.archivia")}
+                      {t("knowledge.base.archive")}
                     </button>
                   </div>
                 )}
@@ -1909,7 +1909,7 @@ function ArchivedSpaces() {
   return (
     <details className="mt-2" data-testid="spazi-archiviati">
       <summary className="cursor-pointer text-[12.5px] text-muted">
-        {t("knowledge.base.archiviati", { count: items.length })}
+        {t("knowledge.base.archived_pl", { count: items.length })}
       </summary>
       <ul className="m-0 mt-1 flex list-none flex-col p-0">
         {items.map((s) => (
@@ -1921,7 +1921,7 @@ function ArchivedSpaces() {
               params={{ space: s.key }}
               className="text-[12.5px] text-accent"
             >
-              {t("knowledge.base.apriImpostazioni")}
+              {t("knowledge.base.openSettings")}
             </Link>
           </li>
         ))}
@@ -2036,8 +2036,8 @@ export function TemplatesSection({
                   : t("knowledge.main.tpl.allSpaces")}
                 {" · "}
                 {tp.review_months
-                  ? t("knowledge.templates.ogniMesi", { count: tp.review_months })
-                  : t("knowledge.templates.senzaRevisione")}
+                  ? t("knowledge.templates.everyMonths", { count: tp.review_months })
+                  : t("knowledge.templates.noReview")}
               </span>
             </span>
             {tp.can_edit && (
@@ -2130,17 +2130,17 @@ export function TemplatesSection({
                 value={edit.review}
                 onChange={(e) => setEdit({ ...edit, review: Number(e.target.value) })}
               >
-                <option value={0}>{t("knowledge.templates.senzaRevisione")}</option>
+                <option value={0}>{t("knowledge.templates.noReview")}</option>
                 {[3, 6, 12, 24, 36].map((m) => (
                   <option key={m} value={m}>
-                    {t("knowledge.templates.ogniMesi", { count: m })}
+                    {t("knowledge.templates.everyMonths", { count: m })}
                   </option>
                 ))}
                 {edit.review > 0 && ![3, 6, 12, 24, 36].includes(edit.review) && (
-                  <option value={edit.review}>{t("knowledge.templates.ogniMesi", { count: edit.review })}</option>
+                  <option value={edit.review}>{t("knowledge.templates.everyMonths", { count: edit.review })}</option>
                 )}
               </Select>
-              <span className="text-[12px] text-muted">{t("knowledge.templates.revisioneAiuto")}</span>
+              <span className="text-[12px] text-muted">{t("knowledge.templates.reviewHelp")}</span>
             </label>
             {edit.id && (
               <label className="flex items-start gap-2">
@@ -2152,7 +2152,7 @@ export function TemplatesSection({
                 />
                 <span className="flex flex-col">
                   {t("knowledge.templates.archiviato")}
-                  <span className="text-[12px] text-muted">{t("knowledge.templates.archiviatoAiuto")}</span>
+                  <span className="text-[12px] text-muted">{t("knowledge.templates.archivedHelp")}</span>
                 </span>
               </label>
             )}
@@ -2766,7 +2766,7 @@ function ControlledPanel({
         <span className="label text-flag">{t("knowledge.main.panel.controlled")}</span>
         {(d.phases ?? []).length > 0 && (
           <span className="flex flex-wrap items-center gap-x-1.5">
-            <span className="text-muted">{t("knowledge.documentsEmpty.versioneLavoro", { version: p.version })}</span>
+            <span className="text-muted">{t("knowledge.documentsEmpty.workingVersion", { version: p.version })}</span>
             <StageGate states={d.phases} current={p.state} />
           </span>
         )}
@@ -2822,7 +2822,7 @@ function ControlledPanel({
             </dd>
           </div>
           <div className="flex min-w-0 gap-2">
-            <dt className="text-muted">{t("knowledge.main.panel.firmano")}</dt>
+            <dt className="text-muted">{t("knowledge.main.panel.sign")}</dt>
             <dd className="m-0 min-w-0 font-semibold [overflow-wrap:anywhere]">
               {d.approvers.map((r) => r.name).join(", ") || (
                 <span className="font-normal text-muted">{t("knowledge.main.panel.tbd")}</span>
@@ -2965,7 +2965,7 @@ function ControlledPanel({
           to="/settings/who-approves"
           className="touch-44 inline-flex items-center self-start text-[13px] text-accent underline"
         >
-          {t("knowledge.passo.vaiChiApprova")}
+          {t("knowledge.passo.goToWhoApproves")}
         </Link>
       )}
     </section>
@@ -2986,12 +2986,12 @@ function ChiFirmaDaDove({ pageKey }: { pageKey: string }) {
   if (doc.isLoading) return null;
   // Senza permesso di leggere il piano non si sa da dove vengono: meglio non dire niente che dire il falso.
   if (doc.error && !(doc.error instanceof ApiError && doc.error.status === 404)) return null;
-  if (!doc.data?.project) return <p className="m-0 pt-1 text-[12.5px] text-muted">{t("knowledge.chiFirma.manual")}</p>;
+  if (!doc.data?.project) return <p className="m-0 pt-1 text-[12.5px] text-muted">{t("knowledge.whoSigns.manual")}</p>;
   return (
     <p className="m-0 pt-1 text-[12.5px] text-muted" data-testid="chi-firma-da-dove">
-      {t("knowledge.chiFirma.fromPlan", { project: doc.data.project.key, row: doc.data.name })}{" "}
+      {t("knowledge.whoSigns.fromPlan", { project: doc.data.project.key, row: doc.data.name })}{" "}
       <Link to="/settings/document-plan" className="text-accent underline">
-        {t("knowledge.chiFirma.rule")}
+        {t("knowledge.whoSigns.rule")}
       </Link>
     </p>
   );
@@ -3041,8 +3041,8 @@ function ApprovalSteps({ steps, onDone }: { steps: Step[]; onDone: () => void })
                       missing: s.missing ?? 0,
                       count: s.missing ?? 0,
                     })
-                  : t("knowledge.passo.nessunaFirma", { missing: s.missing ?? 0, count: s.missing ?? 0 })}
-                {s.you_signed ? ` ${t("knowledge.passo.haiFirmato")}` : ""}
+                  : t("knowledge.passo.noSignature", { missing: s.missing ?? 0, count: s.missing ?? 0 })}
+                {s.you_signed ? ` ${t("knowledge.passo.youSigned")}` : ""}
               </span>
             )}
             {s.can_decide && s.decision === "pending" && (
@@ -3301,7 +3301,7 @@ function MoveDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
             <p id="sposta-conferma" className="m-0 font-semibold">
               {t("knowledge.move.conferma", { title: d.page.title, space: destName })}
             </p>
-            <p className="m-0 text-[13px]">{t("knowledge.move.conferma2", { key: d.page.key })}</p>
+            <p className="m-0 text-[13px]">{t("knowledge.move.confirm2", { key: d.page.key })}</p>
           </div>
         )}
         <ErrorNote error={move.error} />
@@ -3351,7 +3351,7 @@ function ControlDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
   const reopen = useMutation({
     mutationFn: async () => {
       const first = after!.transitions.find((x) => x.to !== "In revisione" && x.blocked.length === 0);
-      if (!first) throw new Error(t("knowledge.control.nonSiPuo"));
+      if (!first) throw new Error(t("knowledge.control.cannotBeDone"));
       await api.transition(after!.page.id, first.to);
       await api.transition(after!.page.id, "In revisione");
     },
@@ -3387,12 +3387,12 @@ function ControlDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
             {t("knowledge.control.salvato")}
           </p>
           <p className="m-0 text-[13px]">
-            {t("knowledge.control.servePerFirmare", { version: after.page.approved_version ?? after.page.version })}
+            {t("knowledge.control.neededToSign", { version: after.page.approved_version ?? after.page.version })}
           </p>
           <ErrorNote error={reopen.error} />
           <div className="flex justify-end gap-2">
             <button type="button" className="btn" onClick={onClose}>
-              {t("knowledge.control.piuTardi")}
+              {t("knowledge.control.later")}
             </button>
             <button
               type="button"
@@ -3400,7 +3400,7 @@ function ControlDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
               disabled={reopen.isPending}
               onClick={() => reopen.mutate()}
             >
-              {t("knowledge.control.avvia")}
+              {t("knowledge.control.start")}
             </button>
           </div>
         </div>
@@ -3457,7 +3457,7 @@ function ControlDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
         {/* Senza revisori e approvatori «Invia in revisione» resta bloccato: si chiedono qui. */}
         {missingPeople && (
           <p role="status" className="m-0 text-[12.5px] font-semibold text-flag" data-testid="controllo-servono">
-            {t("knowledge.newDocument.control.servono")}
+            {t("knowledge.newDocument.control.needed")}
           </p>
         )}
         <ErrorNote error={save.error} />
@@ -3488,22 +3488,22 @@ function Unchecked({ pageKey, onControl }: { pageKey: string; onControl: () => v
   const completo = doc.data?.status === "accepted" && !doc.data.has_approver;
   return (
     <section
-      aria-label={t(completo ? "knowledge.nonControllato.completo.titolo" : "knowledge.newDocument.bozza.titolo")}
+      aria-label={t(completo ? "knowledge.notChecked.completo.titolo" : "knowledge.newDocument.bozza.titolo")}
       className="flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-hair py-2.5 text-[12.5px]"
       data-testid="non-controllato"
     >
       <span className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
         <span className="label">
-          {t(completo ? "knowledge.nonControllato.completo.titolo" : "knowledge.newDocument.bozza.titolo")}
+          {t(completo ? "knowledge.notChecked.completo.titolo" : "knowledge.newDocument.bozza.titolo")}
         </span>
         <details className="text-muted">
           <summary className="cursor-pointer">{t("knowledge.source.rules")}</summary>
-          {t(completo ? "knowledge.nonControllato.completo.testo" : "knowledge.newDocument.bozza.testo")}
+          {t(completo ? "knowledge.notChecked.completo.testo" : "knowledge.newDocument.bozza.testo")}
         </details>
         {/* se il piano documentale indica già chi firma, lo si dice prima di controllare il documento. */}
         {doc.data?.project && doc.data.approvers.length > 0 && (
           <span className="text-muted" data-testid="non-controllato-firmano">
-            {t("knowledge.nonControllato.firmano", { names: doc.data.approvers.join(", ") })}
+            {t("knowledge.notChecked.sign", { names: doc.data.approvers.join(", ") })}
           </span>
         )}
       </span>
@@ -3526,7 +3526,7 @@ function ComeSiFirma() {
       ? t("knowledge.control.firma.uno")
       : r.mode === "all"
         ? t("knowledge.control.firma.tutti")
-        : t("knowledge.control.firma.misto");
+        : t("knowledge.control.firma.mixed");
   return (
     <p className="m-0 text-[12.5px]" data-testid="controllo-come-si-firma">
       <span className="font-semibold">{frase}</span>{" "}

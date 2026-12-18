@@ -135,11 +135,11 @@ function RiskDetail({ refKey }: { refKey: string }) {
             <Edit
               on={r.can.treat && editing === ""}
               onClick={() => setEditing("assessment")}
-              label={tr("governance.riskdetail.valuta_e_tratta")}
+              label={tr("governance.riskdetail.assess_and_treat")}
             />
           }
         >
-          {tr("governance.riskdetail.valutazione_2", { name: r.matrix.name })}
+          {tr("governance.riskdetail.assessment_2", { name: r.matrix.name })}
         </SectionTitle>
         {r.can.treat && editing === "" && <NextRiskStep r={r} onOpen={() => setEditing("assessment")} />}
         {editing === "assessment" && r.can.treat ? (
@@ -167,14 +167,14 @@ function RiskDetail({ refKey }: { refKey: string }) {
             <Fact k={tr("governance.riskdetail.piano")}>
               {r.treatment_plan ? <Markdown text={r.treatment_plan} /> : "—"}
             </Fact>
-            <Fact k={tr("governance.riskdetail.scadenza_del_trattamento")}>{date(r.treatment_due)}</Fact>
-            <Fact k={tr("governance.riskdetail.prossima_revisione")}>{date(r.review_due)}</Fact>
-            <Fact k={tr("governance.riskdetail.titolare")}>{r.owner ?? "—"}</Fact>
+            <Fact k={tr("governance.riskdetail.treatment_deadline")}>{date(r.treatment_due)}</Fact>
+            <Fact k={tr("governance.riskdetail.next_review")}>{date(r.review_due)}</Fact>
+            <Fact k={tr("governance.riskdetail.holder")}>{r.owner ?? "—"}</Fact>
             <Fact k={tr("governance.riskdetail.accettazione")}>
               {r.acceptance_name}
               {r.accepted_until && r.acceptance !== "none" && (
                 <span className="text-muted tabular">
-                  {tr("governance.riskdetail.fino_al", { date: date(r.accepted_until) })}
+                  {tr("governance.riskdetail.until_date", { date: date(r.accepted_until) })}
                 </span>
               )}
             </Fact>
@@ -182,30 +182,30 @@ function RiskDetail({ refKey }: { refKey: string }) {
         )}
         {r.route && <DecisionPath route={r.route} />}
         {r.acceptance === "pending" && (
-          <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.le_decisioni_stanno_nella_scheda")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.decisions_are_in_tab")}</p>
         )}
         {r.can.request_acceptance && editing === "" && (
           <button className="btn self-start" onClick={() => setEditing("accept")}>
-            {tr("governance.riskdetail.chiedi_l_accettazione_del_residuo")}
+            {tr("governance.riskdetail.request_residual_acceptance")}
           </button>
         )}
         {editing === "accept" && <AcceptForm refKey={refKey} onDone={() => setEditing("")} />}
       </section>
       <section
         className="grid grid-cols-1 gap-6 sm:grid-cols-2"
-        aria-label={tr("governance.riskdetail.posizione_sulla_matrice")}
+        aria-label={tr("governance.riskdetail.position_on_matrix")}
       >
         <Heatmap
           matrix={r.matrix}
           cells={cells(r.inherent)}
-          label={tr("governance.riskdetail.rischio_inerente")}
+          label={tr("governance.riskdetail.inherent_risk")}
           title={tr("governance.riskdetail.inerente")}
           legend={false}
         />
         <Heatmap
           matrix={r.matrix}
           cells={cells(r.residual)}
-          label={tr("governance.requirements.rischio_residuo")}
+          label={tr("governance.requirements.residual_risk")}
           title={tr("governance.riskdetail.residuo")}
           legend={false}
         />
@@ -226,11 +226,10 @@ function NextRiskStep({ r, onOpen }: { r: RiskView; onOpen: () => void }) {
   if (!r.inherent) {
     // La valutazione inerente la scrive chi amministra i rischi (nel modulo è in sola lettura per gli altri).
     if (!r.can.edit) return null;
-    what = tr("risks.detail.prossimo.inerente");
-  } else if (!r.treatment) what = tr("risks.detail.prossimo.trattamento");
-  else if (r.treatment === "accept" && !r.residual) what = tr("risks.detail.prossimo.residuo");
-  else if (r.treatment !== "accept" && (!r.treatment_plan || !r.treatment_due))
-    what = tr("risks.detail.prossimo.piano");
+    what = tr("risks.detail.next.inerente");
+  } else if (!r.treatment) what = tr("risks.detail.next.trattamento");
+  else if (r.treatment === "accept" && !r.residual) what = tr("risks.detail.next.residuo");
+  else if (r.treatment !== "accept" && (!r.treatment_plan || !r.treatment_due)) what = tr("risks.detail.next.piano");
   if (!what) return null;
   return (
     <div
@@ -238,11 +237,11 @@ function NextRiskStep({ r, onOpen }: { r: RiskView; onOpen: () => void }) {
       data-testid="rischio-prossimo-passo"
     >
       <span className="flex min-w-0 flex-[1_1_18rem] flex-col">
-        <span className="label text-accent">{tr("risks.detail.prossimo")}</span>
+        <span className="label text-accent">{tr("risks.detail.next")}</span>
         <span>{what}</span>
       </span>
       <button type="button" className="btn btn-primary" onClick={onOpen}>
-        {tr("governance.riskdetail.valuta_e_tratta")}
+        {tr("governance.riskdetail.assess_and_treat")}
       </button>
     </div>
   );
@@ -295,7 +294,7 @@ function AssessmentForm({ r, refKey, onDone }: { r: RiskView; refKey: string; on
     <label className="flex w-44 flex-col gap-1">
       <span className="label">{label}</span>
       <Select className="field" value={v} disabled={disabled} onChange={(e) => set(Number(e.target.value))}>
-        <option value={0}>{tr("governance.riskdetail.da_valutare")}</option>
+        <option value={0}>{tr("governance.riskdetail.to_assess")}</option>
         {levels.map((x) => (
           <option key={x.value} value={x.value}>
             {x.value} · {x.name}
@@ -314,21 +313,21 @@ function AssessmentForm({ r, refKey, onDone }: { r: RiskView; refKey: string; on
     >
       <div className="flex flex-wrap gap-3">
         {sel(
-          tr("governance.riskdetail.probabilita_inerente"),
+          tr("governance.riskdetail.inherent_likelihood"),
           f.il,
           (n) => setF({ ...f, il: n }),
           r.matrix.likelihood,
           !r.can.edit,
         )}
         {sel(
-          tr("governance.riskdetail.impatto_inerente"),
+          tr("governance.riskdetail.inherent_impact"),
           f.ii,
           (n) => setF({ ...f, ii: n }),
           r.matrix.impact,
           !r.can.edit,
         )}
-        {sel(tr("governance.riskdetail.probabilita_residua"), f.rl, (n) => setF({ ...f, rl: n }), r.matrix.likelihood)}
-        {sel(tr("governance.riskdetail.impatto_residuo"), f.ri, (n) => setF({ ...f, ri: n }), r.matrix.impact)}
+        {sel(tr("governance.riskdetail.residual_likelihood"), f.rl, (n) => setF({ ...f, rl: n }), r.matrix.likelihood)}
+        {sel(tr("governance.riskdetail.residual_impact"), f.ri, (n) => setF({ ...f, ri: n }), r.matrix.impact)}
       </div>
       <div className="flex flex-wrap gap-3">
         <label className="flex w-44 flex-col gap-1">
@@ -343,11 +342,11 @@ function AssessmentForm({ r, refKey, onDone }: { r: RiskView; refKey: string; on
           </Select>
         </label>
         <label className="flex w-44 flex-col gap-1">
-          <span className="label">{tr("governance.riskdetail.scadenza_del_trattamento")}</span>
+          <span className="label">{tr("governance.riskdetail.treatment_deadline")}</span>
           <input className="field" type="date" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} />
         </label>
         <label className="flex w-44 flex-col gap-1">
-          <span className="label">{tr("governance.riskdetail.prossima_revisione")}</span>
+          <span className="label">{tr("governance.riskdetail.next_review")}</span>
           <input
             className="field"
             type="date"
@@ -362,7 +361,7 @@ function AssessmentForm({ r, refKey, onDone }: { r: RiskView; refKey: string; on
               <input className="field" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} />
             </label>
             <label className="flex w-48 flex-col gap-1">
-              <span className="label">{tr("governance.riskdetail.titolare")}</span>
+              <span className="label">{tr("governance.riskdetail.holder")}</span>
               <EntitySelect
                 kind="member"
                 noneLabel="—"
@@ -375,12 +374,12 @@ function AssessmentForm({ r, refKey, onDone }: { r: RiskView; refKey: string; on
         )}
       </div>
       <label className="flex flex-col gap-1">
-        <span className="label">{tr("governance.riskdetail.piano_di_trattamento")}</span>
+        <span className="label">{tr("governance.riskdetail.treatment_plan")}</span>
         <textarea
           className="field min-h-20"
           value={f.plan}
           onChange={(e) => setF({ ...f, plan: e.target.value })}
-          placeholder={tr("governance.riskdetail.controlli_da_introdurre_chi_li")}
+          placeholder={tr("governance.riskdetail.controls_to_introduce_who")}
         />
       </label>
       <div className="flex gap-2">
@@ -415,10 +414,10 @@ function AcceptForm({ refKey, onDone }: { refKey: string; onDone: () => void }) 
         run.mutate();
       }}
     >
-      <p className="m-0 text-[13px] text-muted">{tr("governance.riskdetail.l_approvazione_segue_la_politica")}</p>
+      <p className="m-0 text-[13px] text-muted">{tr("governance.riskdetail.approval_follows_policy")}</p>
       <div className="flex flex-wrap gap-3">
         <label className="flex w-48 flex-col gap-1">
-          <span className="label">{tr("governance.riskdetail.accettato_fino_al")}</span>
+          <span className="label">{tr("governance.riskdetail.accepted_until")}</span>
           <input className="field" type="date" required value={until} onChange={(e) => setUntil(e.target.value)} />
         </label>
         <label className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
@@ -428,7 +427,7 @@ function AcceptForm({ refKey, onDone }: { refKey: string; onDone: () => void }) 
       </div>
       <div className="flex gap-2">
         <button className="btn btn-primary" disabled={run.isPending}>
-          {tr("governance.requirements.chiedi_l_approvazione")}
+          {tr("governance.requirements.request_approval")}
         </button>
         <button type="button" className="btn" onClick={onDone}>
           {tr("governance.compliance.annulla")}
@@ -485,17 +484,17 @@ function RiskLinks({ r, refKey }: { r: RiskView; refKey: string }) {
   const link = useMutation({ mutationFn: (t: string) => riskApi.linkRisk(refKey, t), onSuccess: refresh });
   const unlink = useMutation({ mutationFn: (t: string) => riskApi.unlinkRisk(refKey, t), onSuccess: refresh });
   return (
-    <section className="flex flex-col gap-3" aria-label={tr("governance.riskdetail.collegamenti_del_rischio")}>
-      <SectionTitle>{tr("governance.riskdetail.esposti_al_rischio")}</SectionTitle>
+    <section className="flex flex-col gap-3" aria-label={tr("governance.riskdetail.risk_links")}>
+      <SectionTitle>{tr("governance.riskdetail.exposed_to_risk")}</SectionTitle>
       <RefList
         items={r.targets}
-        empty={tr("governance.riskdetail.nessuna_applicazione_asset_o_fornitore")}
+        empty={tr("governance.riskdetail.no_application_asset_or_supplier")}
         onRemove={r.can.edit ? (x) => unlink.mutate(x.key) : undefined}
         busy={unlink.isPending}
       />
       {r.can.edit && (
         <LinkPicker
-          placeholder={tr("selectors.rischio.esposti")}
+          placeholder={tr("selectors.rischio.exposed")}
           types={["application", "logical_asset", "ict_provider", "project", "business_request", "control"]}
           onPick={(k) => link.mutate(k)}
           busy={link.isPending}
@@ -517,16 +516,16 @@ function RiskLinks({ r, refKey }: { r: RiskView; refKey: string }) {
 
 const LOSS: Record<string, string> = {
   get availability() {
-    return tr("governance.riskdetail.disponibilita");
+    return tr("governance.riskdetail.availability");
   },
   get integrity() {
-    return tr("governance.riskdetail.integrita");
+    return tr("governance.riskdetail.integrity");
   },
   get confidentiality() {
     return tr("governance.riskdetail.riservatezza");
   },
   get authenticity() {
-    return tr("governance.riskdetail.autenticita");
+    return tr("governance.riskdetail.authenticity");
   },
 };
 
@@ -555,7 +554,7 @@ function IncidentDetail({ refKey }: { refKey: string }) {
       {x.privacy && <IncidentBreach p={x.privacy} />}
       <section className="flex flex-col gap-2" aria-label={tr("governance.riskdetail.impatto")}>
         <SectionTitle aside={<Edit on={manage && !editing} onClick={() => setEditing(true)} />}>
-          {tr("governance.riskdetail.impatto_e_criteri")}
+          {tr("governance.riskdetail.impact_and_criteria")}
         </SectionTitle>
         {editing ? (
           <ImpactForm
@@ -568,8 +567,8 @@ function IncidentDetail({ refKey }: { refKey: string }) {
           />
         ) : (
           <Facts>
-            <Fact k={tr("governance.riskdetail.rilevato")}>{dateTime(x.detected_at)}</Fact>
-            <Fact k={tr("governance.riskdetail.classificato")}>{dateTime(x.classified_at)}</Fact>
+            <Fact k={tr("governance.riskdetail.detected")}>{dateTime(x.detected_at)}</Fact>
+            <Fact k={tr("governance.riskdetail.classified")}>{dateTime(x.classified_at)}</Fact>
             <Fact k={tr("governance.riskdetail.contenuto")}>{dateTime(x.contained_at)}</Fact>
             <Fact k={tr("governance.riskdetail.risolto")}>{dateTime(x.resolved_at)}</Fact>
             <Fact k={tr("governance.riskdetail.durata")}>
@@ -580,7 +579,7 @@ function IncidentDetail({ refKey }: { refKey: string }) {
               </span>
               {x.downtime_minutes != null && (
                 <span className="ml-1 text-muted tabular">
-                  {tr("governance.riskdetail.fermo_min", {
+                  {tr("governance.riskdetail.stuck_min", {
                     downtime_minutes: fmtNumber(x.downtime_minutes, ALWAYS_GROUPED),
                   })}
                 </span>
@@ -592,12 +591,12 @@ function IncidentDetail({ refKey }: { refKey: string }) {
                 {x.clients_affected_pct != null && ` (${x.clients_affected_pct.toLocaleString(loc())}%)`}
               </span>
             </Fact>
-            <Fact k={tr("governance.riskdetail.perdita_di_dati")}>
+            <Fact k={tr("governance.riskdetail.data_loss")}>
               {x.data_loss.length
                 ? x.data_loss.map((d) => LOSS[d] ?? d).join(", ")
                 : tr("governance.riskdetail.nessuna")}
             </Fact>
-            <Fact k={tr("governance.riskdetail.impatto_economico_2")}>{euroCents(x.economic_impact_cents)}</Fact>
+            <Fact k={tr("governance.riskdetail.economic_impact_2")}>{euroCents(x.economic_impact_cents)}</Fact>
             <Fact k={tr("governance.riskdetail.stati_membri")}>{x.member_states ?? "—"}</Fact>
             <Fact k={tr("governance.riskdetail.reputazione")}>
               {x.reputational ? tr("governance.riskdetail.si") : tr("governance.riskdetail.no")}
@@ -659,16 +658,12 @@ function PhaseMovePanel({
   return (
     <section
       role="status"
-      aria-label={tr("governance.riskdetail.fase_dopo_la_risoluzione")}
+      aria-label={tr("governance.riskdetail.stage_after_resolution")}
       className={`flex flex-col gap-2 border-l-4 px-3 py-3 ${move.status === "moved" ? "border-ok" : "border-flag"} bg-sel`}
     >
       <p className="m-0 text-[13.5px] font-semibold">{move.message}</p>
       {move.status === "choose" && move.options.length > 0 && (
-        <div
-          className="flex flex-wrap gap-2"
-          role="group"
-          aria-label={tr("governance.riskdetail.in_quale_fase_portare_l")}
-        >
+        <div className="flex flex-wrap gap-2" role="group" aria-label={tr("governance.riskdetail.which_stage_to_move")}>
           {move.options.map((o) => (
             <button
               key={o.to}
@@ -682,9 +677,7 @@ function PhaseMovePanel({
         </div>
       )}
       <button className="self-start text-[12.5px] text-muted underline" onClick={onClose}>
-        {move.status === "choose"
-          ? tr("governance.riskdetail.lascia_la_fase_com_e")
-          : tr("governance.compliance.chiudi")}
+        {move.status === "choose" ? tr("governance.riskdetail.leave_stage_as_is") : tr("governance.compliance.close")}
       </button>
       <ErrorNote error={go.error} />
     </section>
@@ -782,13 +775,13 @@ function ImpactForm({
       }}
     >
       <div className="flex flex-wrap gap-3">
-        {field(tr("governance.riskdetail.rilevato_il"), "detected", {
+        {field(tr("governance.riskdetail.detected_on"), "detected", {
           type: "datetime-local",
           required: true,
           className: "field w-full" /* i18n-ok: classi CSS */,
         })}
-        {field(tr("governance.riskdetail.contenuto_il"), "contained", { type: "datetime-local" })}
-        {field(tr("governance.riskdetail.risolto_il"), "resolved", { type: "datetime-local" })}
+        {field(tr("governance.riskdetail.content_on"), "contained", { type: "datetime-local" })}
+        {field(tr("governance.riskdetail.resolved_on"), "resolved", { type: "datetime-local" })}
       </div>
       <div className="flex flex-wrap gap-3">
         {field(tr("governance.riskdetail.clienti_coinvolti"), "clients", { inputMode: "numeric" })}
@@ -798,7 +791,7 @@ function ImpactForm({
         {field(tr("governance.riskdetail.stati_membri"), "states", { inputMode: "numeric" })}
       </div>
       <fieldset className="m-0 flex flex-wrap gap-x-4 gap-y-1 border-0 p-0">
-        <legend className="label mb-1">{tr("governance.riskdetail.perdita_di_dati")}</legend>
+        <legend className="label mb-1">{tr("governance.riskdetail.data_loss")}</legend>
         {Object.entries(LOSS).map(([k, v]) => (
           <label key={k} className="flex items-baseline gap-1.5 text-[13px]">
             <input
@@ -826,7 +819,7 @@ function ImpactForm({
           <label className="flex w-56 flex-col gap-1">
             <span className="label">{tr("governance.riskdetail.fornitore")}</span>
             <Select className="field" value={f.provider} onChange={(e) => setF({ ...f, provider: e.target.value })}>
-              <option value="">{tr("governance.riskdetail.scegli_il_fornitore")}</option>
+              <option value="">{tr("governance.riskdetail.choose_supplier")}</option>
               {providers.data?.items.map((p) => (
                 <option key={p.id} value={p.key}>
                   {p.name} ({p.key})
@@ -855,10 +848,10 @@ function ImpactForm({
         </label>
         <label className="flex items-center gap-2 pb-2 text-[13px]">
           <input type="checkbox" checked={f.recurring} onChange={(e) => setF({ ...f, recurring: e.target.checked })} />
-          {tr("governance.riskdetail.ricorrente_2")}
+          {tr("governance.riskdetail.recurring_2")}
         </label>
       </div>
-      <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.se_l_incidente_e_gia")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.if_incident_already")}</p>
       <div className="flex gap-2">
         <button className="btn btn-primary" disabled={save.isPending}>
           {tr("governance.compliancesections.salva")}
@@ -878,7 +871,7 @@ function Classification({ x, refKey }: { x: IncidentView; refKey: string }) {
   const run = useMutation({ mutationFn: () => riskApi.classify(refKey, false), onSuccess: refresh });
   const results = preview.data?.results ?? x.classification;
   return (
-    <section className="flex flex-col gap-2" aria-label={tr("governance.riskdetail.classificazione_normativa")}>
+    <section className="flex flex-col gap-2" aria-label={tr("governance.riskdetail.regulatory_classification")}>
       <SectionTitle
         aside={
           x.can.manage ? (
@@ -888,22 +881,22 @@ function Classification({ x, refKey }: { x: IncidentView; refKey: string }) {
               </button>
               {x.classified_at && (
                 <button className="text-accent underline" disabled={run.isPending} onClick={() => run.mutate()}>
-                  {tr("governance.riskdetail.riclassifica")}
+                  {tr("governance.riskdetail.reclassify")}
                 </button>
               )}
             </span>
           ) : undefined
         }
       >
-        {tr("governance.riskdetail.classificazione_normativa")}
+        {tr("governance.riskdetail.regulatory_classification")}
       </SectionTitle>
       {!x.classified_at && !preview.data && (
         <p className="m-0 text-[12.5px] text-muted">
-          {tr("governance.riskdetail.non_ancora_classificato_la_classificazione")}
+          {tr("governance.riskdetail.not_yet_classified_the_classification")}
         </p>
       )}
       {preview.data && (
-        <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.anteprima_sui_dati_attuali_non")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.preview_on_current_data_not")}</p>
       )}
       {results.map((r) => (
         <div key={r.key} className="flex flex-col gap-1 border-b border-hair pb-2">
@@ -919,7 +912,7 @@ function Classification({ x, refKey }: { x: IncidentView; refKey: string }) {
                 <span aria-hidden="true">{c.met ? "■" : "□"}</span> {c.name}
                 {c.primary && <span className="text-muted">{tr("governance.riskdetail.principale")}</span>}
                 <span className="sr-only">
-                  {c.met ? tr("governance.riskdetail.soddisfatto") : tr("governance.riskdetail.non_soddisfatto")}
+                  {c.met ? tr("governance.riskdetail.fulfilled") : tr("governance.riskdetail.not_met_m")}
                 </span>
               </li>
             ))}
@@ -941,9 +934,9 @@ function Notifications({ x, refKey }: { x: IncidentView; refKey: string }) {
       id="notifiche"
       data-rimedio="incident_notifications"
       className="flex scroll-mt-4 flex-col gap-2"
-      aria-label={tr("governance.riskdetail.notifiche_normative")}
+      aria-label={tr("governance.riskdetail.regulatory_notifications")}
     >
-      <SectionTitle>{tr("governance.riskdetail.notifiche_normative")}</SectionTitle>
+      <SectionTitle>{tr("governance.riskdetail.regulatory_notifications")}</SectionTitle>
       {x.notifications.map((n) => (
         <NotificationCard key={n.id} n={n} refKey={refKey} manage={x.can.manage} />
       ))}
@@ -1029,7 +1022,7 @@ function FixNotification({ n, refKey }: { n: Notification; refKey: string }) {
         onClick={() => setOpen(true)}
         data-testid="correggi-notifica"
       >
-        {sent ? tr("manageable.notifica.correggi") : tr("manageable.notifica.riapri")}
+        {sent ? tr("manageable.notifica.fix") : tr("manageable.notifica.riapri")}
       </button>
     );
   return (
@@ -1040,17 +1033,17 @@ function FixNotification({ n, refKey }: { n: Notification; refKey: string }) {
       data-testid="correggi-notifica-form"
     >
       <p id={`corr-${n.id}`} className="m-0 font-semibold">
-        {sent ? tr("manageable.notifica.correggi_titolo") : tr("manageable.notifica.riapri_titolo")}
+        {sent ? tr("manageable.notifica.fix_title") : tr("manageable.notifica.reopen_title")}
       </p>
       <p className="m-0 text-[13px] text-muted">
-        {sent ? tr("manageable.notifica.correggi_testo") : tr("manageable.notifica.riapri_testo")}
+        {sent ? tr("manageable.notifica.fix_text") : tr("manageable.notifica.reopen_text")}
       </p>
       {sent && (
         <div className="flex flex-wrap items-end gap-2">
           <input
             className="field w-52"
             type="datetime-local"
-            aria-label={tr("governance.riskdetail.inviata_il")}
+            aria-label={tr("governance.riskdetail.sent_on")}
             value={at}
             onChange={(e) => setAt(e.target.value)}
           />
@@ -1088,7 +1081,7 @@ function FixNotification({ n, refKey }: { n: Notification; refKey: string }) {
           disabled={!reason.trim() || m.isPending}
           onClick={() => m.mutate()}
         >
-          {sent ? tr("manageable.notifica.correggi_si") : tr("manageable.notifica.riapri_si")}
+          {sent ? tr("manageable.notifica.fix_yes") : tr("manageable.notifica.reopen_yes")}
         </button>
         <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>
           {tr("manageable.notifica.no")}
@@ -1147,7 +1140,7 @@ function NotificationCard({ n, refKey, manage }: { n: Notification; refKey: stri
             <>
               {n.due_at && (
                 <span className="mr-2 text-[12.5px] text-muted tabular">
-                  {tr("governance.riskdetail.entro", { dateTime: dateTime(n.due_at) })}
+                  {tr("governance.riskdetail.within", { dateTime: dateTime(n.due_at) })}
                 </span>
               )}
               <Countdown due={n.due_at} />
@@ -1158,13 +1151,13 @@ function NotificationCard({ n, refKey, manage }: { n: Notification; refKey: stri
       {n.hint && !done && <p className="m-0 text-[12.5px] text-muted">{n.hint}</p>}
       {manage && !done && !open && (
         <button className="self-start text-[12.5px] text-accent underline" onClick={() => setOpen(true)}>
-          {n.status === "draft" ? tr("governance.riskdetail.riprendi_la_bozza") : tr("governance.riskdetail.prepara")}
+          {n.status === "draft" ? tr("governance.riskdetail.resume_the_draft") : tr("governance.riskdetail.prepara")}
         </button>
       )}
       {manage && done && <FixNotification n={n} refKey={refKey} />}
       {done && n.content && (
         <details className="text-[13px]">
-          <summary className="cursor-pointer text-muted">{tr("governance.riskdetail.contenuto_inviato")}</summary>
+          <summary className="cursor-pointer text-muted">{tr("governance.riskdetail.content_sent")}</summary>
           <div className="mt-1">
             <Markdown text={n.content} />
           </div>
@@ -1208,18 +1201,18 @@ function NotificationCard({ n, refKey, manage }: { n: Notification; refKey: stri
           </label>
           <div className="flex flex-wrap gap-2">
             <button className="btn" disabled={draft.isPending} onClick={() => draft.mutate()}>
-              {tr("governance.riskdetail.salva_la_bozza")}
+              {tr("governance.riskdetail.save_the_draft")}
             </button>
             <button className="btn" onClick={() => setOpen(false)}>
-              {tr("governance.compliance.chiudi")}
+              {tr("governance.compliance.close")}
             </button>
           </div>
           <fieldset className="m-0 flex flex-wrap items-end gap-2 border-0 p-0">
-            <legend className="label mb-1">{tr("governance.riskdetail.registra_l_invio_fatto_fuori")}</legend>
+            <legend className="label mb-1">{tr("governance.riskdetail.record_dispatch_done_outside")}</legend>
             <input
               className="field w-52"
               type="datetime-local"
-              aria-label={tr("governance.riskdetail.inviata_il")}
+              aria-label={tr("governance.riskdetail.sent_on")}
               value={at}
               onChange={(e) => setAt(e.target.value)}
             />
@@ -1238,20 +1231,20 @@ function NotificationCard({ n, refKey, manage }: { n: Notification; refKey: stri
               onChange={(e) => setChannel(e.target.value)}
             />
             <button className="btn btn-primary" disabled={submit.isPending} onClick={() => submit.mutate()}>
-              {tr("governance.riskdetail.registra_l_invio")}
+              {tr("governance.riskdetail.record_the_dispatch")}
             </button>
           </fieldset>
           <fieldset className="m-0 flex flex-wrap items-end gap-2 border-0 p-0">
-            <legend className="label mb-1">{tr("governance.riskdetail.oppure_non_dovuta")}</legend>
+            <legend className="label mb-1">{tr("governance.riskdetail.or_not_due")}</legend>
             <input
               className="field min-w-0 flex-[1_1_260px]"
-              placeholder={tr("governance.riskdetail.perche_non_e_dovuta")}
+              placeholder={tr("governance.riskdetail.why_not_due")}
               aria-label={tr("governance.requirements.motivazione")}
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
             <button className="btn" disabled={skip.isPending} onClick={() => skip.mutate()}>
-              {tr("governance.riskdetail.dichiara_non_dovuta")}
+              {tr("governance.riskdetail.declare_not_due")}
             </button>
           </fieldset>
           <ErrorNote error={draft.error ?? submit.error ?? skip.error ?? prefill.error} />
@@ -1266,23 +1259,26 @@ function Impacted({ x, refKey }: { x: IncidentView; refKey: string }) {
   const link = useMutation({ mutationFn: (t: string) => riskApi.linkIncident(refKey, t), onSuccess: refresh });
   const unlink = useMutation({ mutationFn: (t: string) => riskApi.unlinkIncident(refKey, t), onSuccess: refresh });
   return (
-    <section className="flex flex-col gap-2" aria-label={tr("governance.riskdetail.applicazioni_e_servizi_impattati")}>
-      <SectionTitle>{tr("governance.riskdetail.applicazioni_e_servizi_impattati")}</SectionTitle>
+    <section
+      className="flex flex-col gap-2"
+      aria-label={tr("governance.riskdetail.impacted_applications_and_services")}
+    >
+      <SectionTitle>{tr("governance.riskdetail.impacted_applications_and_services")}</SectionTitle>
       <RefList
         items={x.impacted}
-        empty={tr("governance.riskdetail.nessuna_applicazione_o_asset_collegato")}
+        empty={tr("governance.riskdetail.no_application_or_asset_linked")}
         onRemove={x.can.manage ? (r) => unlink.mutate(r.key) : undefined}
         busy={unlink.isPending}
       />
       {x.risks.length > 0 && (
         <>
-          <h4 className="label m-0 mt-1 text-muted">{tr("governance.riskdetail.rischi_concretizzati")}</h4>
+          <h4 className="label m-0 mt-1 text-muted">{tr("governance.riskdetail.materialized_risks")}</h4>
           <RefList items={x.risks} empty="" onRemove={x.can.manage ? (r) => unlink.mutate(r.key) : undefined} />
         </>
       )}
       {x.can.manage && (
         <LinkPicker
-          placeholder={tr("selectors.rischio.impattati")}
+          placeholder={tr("selectors.rischio.impacted")}
           types={["application", "logical_asset", "risk"]}
           onPick={(k) => link.mutate(k)}
           busy={link.isPending}
@@ -1330,7 +1326,7 @@ function Timeline({ x, refKey }: { x: IncidentView; refKey: string }) {
       {/* Il registro non si riscrive: fa prova. */}
       {x.events.length > 0 && (
         <p className="m-0 max-w-3xl text-[12.5px] text-muted">
-          {x.can.manage ? tr("manageable.timeline.prova") : tr("manageable.timeline.prova_lettura")}
+          {x.can.manage ? tr("manageable.timeline.prova") : tr("manageable.timeline.test_read")}
         </p>
       )}
       {x.can.manage && (
@@ -1343,7 +1339,7 @@ function Timeline({ x, refKey }: { x: IncidentView; refKey: string }) {
         >
           <Select
             className="field w-40"
-            aria-label={tr("governance.riskdetail.tipo_di_evento")}
+            aria-label={tr("governance.riskdetail.event_type")}
             value={kind}
             onChange={(e) => setKind(e.target.value)}
           >
@@ -1356,7 +1352,7 @@ function Timeline({ x, refKey }: { x: IncidentView; refKey: string }) {
           <input
             className="field w-52"
             type="datetime-local"
-            aria-label={tr("governance.riskdetail.quando_vuoto_adesso")}
+            aria-label={tr("governance.riskdetail.when_empty_now")}
             value={at}
             onChange={(e) => setAt(e.target.value)}
           />
@@ -1364,12 +1360,12 @@ function Timeline({ x, refKey }: { x: IncidentView; refKey: string }) {
             className="field min-w-0 flex-[1_1_240px]"
             required
             aria-label={tr("governance.riskdetail.evento")}
-            placeholder={tr("governance.riskdetail.cosa_e_successo")}
+            placeholder={tr("governance.riskdetail.what_happened")}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
           <button className="btn" disabled={add.isPending}>
-            {tr("governance.compliance.aggiungi")}
+            {tr("governance.compliance.add")}
           </button>
         </form>
       )}
@@ -1421,7 +1417,7 @@ function PostmortemSection({ x, refKey }: { x: IncidentView; refKey: string }) {
           <Edit
             on={x.can.manage && !editing}
             onClick={() => setEditing(true)}
-            label={x.postmortem ? tr("governance.compliancesections.modifica") : tr("governance.riskdetail.compila")}
+            label={x.postmortem ? tr("governance.compliancesections.modifica") : tr("governance.riskdetail.fill_in")}
           />
         }
       >
@@ -1436,8 +1432,8 @@ function PostmortemSection({ x, refKey }: { x: IncidentView; refKey: string }) {
           }}
         >
           {area(tr("governance.riskdetail.riepilogo"), "summary", "min-h-20")}
-          {area(tr("governance.riskdetail.causa_principale"), "root_cause")}
-          {area(tr("governance.riskdetail.lezioni_apprese"), "lessons")}
+          {area(tr("governance.riskdetail.root_cause"), "root_cause")}
+          {area(tr("governance.riskdetail.lessons_learned"), "lessons")}
           <div className="flex gap-2">
             <button className="btn btn-primary" disabled={save.isPending}>
               {tr("governance.compliancesections.salva")}
@@ -1451,19 +1447,19 @@ function PostmortemSection({ x, refKey }: { x: IncidentView; refKey: string }) {
       ) : x.postmortem ? (
         <Facts>
           {show(tr("governance.riskdetail.riepilogo"), x.postmortem.summary)}
-          {show(tr("governance.riskdetail.causa_principale"), x.postmortem.root_cause)}
-          {show(tr("governance.riskdetail.lezioni_apprese"), x.postmortem.lessons)}
+          {show(tr("governance.riskdetail.root_cause"), x.postmortem.root_cause)}
+          {show(tr("governance.riskdetail.lessons_learned"), x.postmortem.lessons)}
           <Fact k={tr("governance.riskdetail.compilato")}>
             {dateTime(x.postmortem_at)}
             {x.postmortem_by && ` · ${x.postmortem_by}`}
           </Fact>
         </Facts>
       ) : (
-        <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.non_ancora_compilato")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.not_yet_filled")}</p>
       )}
       <h4 className="label m-0 mt-2">{tr("governance.riskdetail.azioni_correttive")}</h4>
       {x.actions.length === 0 ? (
-        <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.nessuna_azione_correttiva")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.no_corrective_action")}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {x.actions.map((t) => (
@@ -1476,12 +1472,10 @@ function PostmortemSection({ x, refKey }: { x: IncidentView; refKey: string }) {
                 {t.key}
               </Link>
               <span className="min-w-[11rem] flex-1">{t.title}</span>
-              <span className="text-[12px] text-muted">
-                {t.assignee ?? tr("governance.riskdetail.senza_assegnatario")}
-              </span>
+              <span className="text-[12px] text-muted">{t.assignee ?? tr("governance.riskdetail.no_assignee")}</span>
               {t.due && (
                 <span className="text-[12px] text-muted tabular">
-                  {tr("governance.riskdetail.entro_2", { date: date(t.due) })}
+                  {tr("governance.riskdetail.within_2", { date: date(t.due) })}
                 </span>
               )}
               <span className={`text-[12px] ${t.state_category === "done" ? "text-ok" : "text-muted"}`}>{t.state}</span>
@@ -1500,8 +1494,8 @@ function PostmortemSection({ x, refKey }: { x: IncidentView; refKey: string }) {
           <input
             className="field min-w-0 flex-[1_1_240px]"
             required
-            aria-label={tr("governance.riskdetail.azione_correttiva")}
-            placeholder={tr("governance.riskdetail.nuova_azione_correttiva")}
+            aria-label={tr("governance.riskdetail.corrective_action")}
+            placeholder={tr("governance.riskdetail.new_corrective_action")}
             value={a.title}
             onChange={(e) => setA({ ...a, title: e.target.value })}
           />
@@ -1509,13 +1503,13 @@ function PostmortemSection({ x, refKey }: { x: IncidentView; refKey: string }) {
             kind="team"
             className="field w-44"
             aria-label={tr("governance.requirements.team")}
-            noneLabel={tr("governance.riskdetail.spazio_incidenti")}
+            noneLabel={tr("governance.riskdetail.incident_space")}
             value={a.team}
             onChange={(v) => setA({ ...a, team: v })}
           />
           <EntitySelect
             kind="member"
-            noneLabel={tr("governance.riskdetail.assegnatario_2")}
+            noneLabel={tr("governance.riskdetail.assignee_2")}
             className="field w-44"
             aria-label={tr("governance.riskdetail.assegnatario")}
             value={a.assignee}
@@ -1524,7 +1518,7 @@ function PostmortemSection({ x, refKey }: { x: IncidentView; refKey: string }) {
           <input
             className="field w-40"
             type="date"
-            aria-label={tr("governance.riskdetail.entro_3")}
+            aria-label={tr("governance.riskdetail.within_3")}
             value={a.due}
             onChange={(e) => setA({ ...a, due: e.target.value })}
           />
@@ -1551,28 +1545,28 @@ function ProviderDetail({ refKey }: { refKey: string }) {
   if (!p) return <Loading className="m-0 text-muted" />;
   return (
     <>
-      <section className="flex flex-col gap-2" aria-label={tr("governance.riskdetail.il_fornitore")}>
+      <section className="flex flex-col gap-2" aria-label={tr("governance.riskdetail.the_supplier")}>
         <SectionTitle aside={<Edit on={p.can.edit && !editing} onClick={() => setEditing(true)} />}>
-          {tr("governance.riskdetail.il_fornitore")}
+          {tr("governance.riskdetail.the_supplier")}
         </SectionTitle>
         {p.critical && (
           <p className="m-0 self-start border border-flag px-2 py-0.5 text-[12.5px] font-semibold text-flag">
             {norme.dora
-              ? tr("governance.riskdetail.fornitore_critico_dora", { critical_reason: p.critical_reason })
-              : tr("shell.ritocchi.fornitoreCritico", { critical_reason: p.critical_reason })}
+              ? tr("governance.riskdetail.critical_supplier_dora", { critical_reason: p.critical_reason })
+              : tr("shell.tweaks.criticalSupplier", { critical_reason: p.critical_reason })}
           </p>
         )}
         {editing ? (
           <ProviderForm p={p} refKey={refKey} onDone={() => setEditing(false)} />
         ) : (
           <Facts>
-            <Fact k={tr("governance.riskdetail.ragione_sociale")}>{p.legal_name}</Fact>
-            <Fact k={tr("governance.riskdetail.codice_lei")}>
+            <Fact k={tr("governance.riskdetail.company_name")}>{p.legal_name}</Fact>
+            <Fact k={tr("governance.riskdetail.lei_code")}>
               <span className="font-mono">{p.lei ?? "—"}</span>
             </Fact>
             <Fact k={tr("governance.riskdetail.paese")}>{p.country ?? "—"}</Fact>
             <Fact k={tr("governance.compliance.tipo")}>{p.provider_type ?? "—"}</Fact>
-            <Fact k={tr("governance.riskdetail.intragruppo_2")}>
+            <Fact k={tr("governance.riskdetail.intragroup_2")}>
               {p.is_intragroup ? tr("common.yes") : tr("common.no")}
             </Fact>
             <Fact k={tr("governance.riskdetail.sostituibilita")}>{p.substitutability_name || "—"}</Fact>
@@ -1584,7 +1578,7 @@ function ProviderDetail({ refKey }: { refKey: string }) {
       <section className="flex flex-col gap-3" aria-label={tr("governance.riskdetail.contratti")}>
         <SectionTitle>{tr("governance.riskdetail.contratti")}</SectionTitle>
         {p.contract_list.length === 0 && (
-          <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.nessun_contratto")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.no_contract")}</p>
         )}
         {p.contract_list.map((c) => (
           <ContractBlock key={c.id} c={c} p={p} refKey={refKey} />
@@ -1593,7 +1587,7 @@ function ProviderDetail({ refKey }: { refKey: string }) {
       </section>
       {p.risks.length > 0 && (
         <section className="flex flex-col gap-2">
-          <SectionTitle>{tr("governance.riskdetail.rischi_sul_fornitore")}</SectionTitle>
+          <SectionTitle>{tr("governance.riskdetail.supplier_risks")}</SectionTitle>
           <RefList items={p.risks} empty="" />
         </section>
       )}
@@ -1639,11 +1633,11 @@ function ProviderForm({ p, refKey, onDone }: { p: ProviderView; refKey: string; 
     >
       <div className="flex flex-wrap gap-3">
         <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
-          <span className="label">{tr("governance.riskdetail.ragione_sociale")}</span>
+          <span className="label">{tr("governance.riskdetail.company_name")}</span>
           <input className="field" value={f.legal_name} onChange={(e) => setF({ ...f, legal_name: e.target.value })} />
         </label>
         <label className="flex w-56 flex-col gap-1">
-          <span className="label">{tr("governance.riskdetail.codice_lei")}</span>
+          <span className="label">{tr("governance.riskdetail.lei_code")}</span>
           <input
             className="field font-mono"
             maxLength={20}
@@ -1734,11 +1728,11 @@ function ProviderApps({ p, refKey }: { p: ProviderView; refKey: string }) {
   const unlink = useMutation({ mutationFn: (k: string) => riskApi.unlinkApp(refKey, k), onSuccess: refresh });
   const linked = new Set(p.application_refs.map((a) => a.id));
   return (
-    <section className="flex flex-col gap-2" aria-label={tr("governance.riskdetail.applicazioni_servite")}>
-      <SectionTitle>{tr("governance.riskdetail.applicazioni_servite")}</SectionTitle>
+    <section className="flex flex-col gap-2" aria-label={tr("governance.riskdetail.served_applications")}>
+      <SectionTitle>{tr("governance.riskdetail.served_applications")}</SectionTitle>
       <RefList
         items={p.application_refs}
-        empty={tr("governance.riskdetail.nessuna_applicazione_collegata")}
+        empty={tr("governance.riskdetail.no_application_linked")}
         onRemove={p.can.edit ? (r) => unlink.mutate(r.key) : undefined}
         busy={unlink.isPending}
       />
@@ -1755,7 +1749,7 @@ function ProviderApps({ p, refKey }: { p: ProviderView; refKey: string }) {
             className="field max-w-sm"
             aria-label={tr("governance.requirements.applicazione")}
             required
-            noneLabel={tr("governance.riskdetail.scegli_un_applicazione")}
+            noneLabel={tr("governance.riskdetail.choose_an_application")}
             filter={(o) => !linked.has(o.value)}
             value={app}
             onChange={setApp}
@@ -1784,7 +1778,7 @@ function ContractBlock({ c, p, refKey }: { c: Contract; p: ProviderView; refKey:
           <span
             className={`tabular ${c.expired ? "font-semibold text-danger" : c.expiring ? "font-semibold text-flag" : "text-muted"}`}
           >
-            {c.expired ? tr("governance.riskdetail.scaduto_il") : tr("governance.riskdetail.scade_il")}{" "}
+            {c.expired ? tr("governance.riskdetail.expired_on") : tr("governance.riskdetail.expires_on")}{" "}
             {date(c.end_date)}
           </span>
         )}
@@ -1798,19 +1792,19 @@ function ContractBlock({ c, p, refKey }: { c: Contract; p: ProviderView; refKey:
               disabled={del.isPending}
               onClick={() => {
                 if (
-                  window.confirm(tr("governance.riskdetail.cancellare_il_contratto_non_si", { reference: c.reference }))
+                  window.confirm(tr("governance.riskdetail.deleting_the_contract_is_not", { reference: c.reference }))
                 )
                   del.mutate();
               }}
             >
-              {tr("governance.riskdetail.cancella")}
+              {tr("governance.riskdetail.delete")}
             </button>
           </span>
         )}
       </p>
       <Facts>
         <Fact k={tr("governance.devsecops.servizi")}>{c.services || "—"}</Fact>
-        <Fact k={tr("governance.riskdetail.funzioni_supportate")}>
+        <Fact k={tr("governance.riskdetail.supported_functions")}>
           {c.functions || "—"}
           {c.supports_critical_function && (
             <span className="ml-1.5 border border-flag px-1 text-[10.5px] font-semibold text-flag">
@@ -1823,32 +1817,32 @@ function ContractBlock({ c, p, refKey }: { c: Contract; p: ProviderView; refKey:
           {date(c.start_date)} – {date(c.end_date)}
           {c.notice_days != null && (
             <span className="text-muted">
-              {tr("governance.riskdetail.preavviso_giorni", { notice_days: c.notice_days })}
+              {tr("governance.riskdetail.notice_days", { notice_days: c.notice_days })}
             </span>
           )}
-          {c.auto_renewal && <span className="text-muted">{tr("governance.riskdetail.rinnovo_automatico")}</span>}
+          {c.auto_renewal && <span className="text-muted">{tr("governance.riskdetail.auto_renewal")}</span>}
         </Fact>
-        <Fact k={tr("governance.riskdetail.costo_annuo")}>
+        <Fact k={tr("governance.riskdetail.annual_cost")}>
           {c.annual_cost_cents != null ? moneyExact(c.annual_cost_cents, c.currency ?? "EUR") : "—"}
         </Fact>
-        <Fact k={tr("governance.riskdetail.dati_conservati_in")}>{c.data_locations.join(", ") || "—"}</Fact>
-        <Fact k={tr("governance.riskdetail.dati_trattati_in")}>{c.processing_locations.join(", ") || "—"}</Fact>
-        <Fact k={tr("governance.riskdetail.subappalti")}>
+        <Fact k={tr("governance.riskdetail.data_stored_in")}>{c.data_locations.join(", ") || "—"}</Fact>
+        <Fact k={tr("governance.riskdetail.data_processed_in")}>{c.processing_locations.join(", ") || "—"}</Fact>
+        <Fact k={tr("governance.riskdetail.subcontracting")}>
           {c.subcontractors.length
             ? c.subcontractors
                 .map((s) => `${s.name}${s.country ? ` (${s.country})` : ""}${s.service ? `: ${s.service}` : ""}`)
                 .join("; ")
             : "—"}
         </Fact>
-        <Fact k={tr("governance.riskdetail.strategia_di_uscita")}>
+        <Fact k={tr("governance.riskdetail.exit_strategy")}>
           {c.exit_strategy ? <Markdown text={c.exit_strategy} /> : "—"}
           {c.exit_tested_on && (
             <span className="block text-[12px] text-muted">
-              {tr("governance.riskdetail.provata_il", { date: date(c.exit_tested_on) })}
+              {tr("governance.riskdetail.tested_on", { date: date(c.exit_tested_on) })}
             </span>
           )}
         </Fact>
-        <Fact k={tr("governance.riskdetail.legge_applicabile")}>{c.governing_law ?? "—"}</Fact>
+        <Fact k={tr("governance.riskdetail.applicable_law")}>{c.governing_law ?? "—"}</Fact>
         <Fact k={tr("continuity.contract.commitment")}>
           {tr("continuity.contract.values", { rto: fmtMinutes(c.rto_minutes), rpo: fmtMinutes(c.rpo_minutes) })}
         </Fact>
@@ -1958,7 +1952,7 @@ function ContractForm({
   if (!open)
     return (
       <button className="btn self-start" onClick={() => setOpen(true)}>
-        {tr("governance.riskdetail.nuovo_contratto")}
+        {tr("governance.riskdetail.new_contract")}
       </button>
     );
   const input = (label: string, k: keyof typeof f, props: Record<string, unknown> = {}, w = "w-44") => (
@@ -1983,17 +1977,17 @@ function ContractForm({
       <div className="flex flex-wrap gap-3">
         {input(tr("governance.compliance.riferimento"), "reference", { required: true }, "w-40")}
         {input(
-          tr("governance.riskdetail.tipo_di_servizio_ict"),
+          tr("governance.riskdetail.ict_service_type"),
           "service_type",
           {},
           "min-w-0 flex-[1_1_200px]" /* i18n-ok: classi CSS */,
         )}
         {input(tr("governance.riskdetail.inizio"), "start", { type: "date" })}
         {input(tr("governance.requirements.scadenza"), "end", { type: "date" })}
-        {input(tr("governance.riskdetail.preavviso_giorni_2"), "notice", { inputMode: "numeric" }, "w-36")}
+        {input(tr("governance.riskdetail.notice_days_2"), "notice", { inputMode: "numeric" }, "w-36")}
       </div>
       <label className="flex flex-col gap-1">
-        <span className="label">{tr("governance.riskdetail.servizi_forniti")}</span>
+        <span className="label">{tr("governance.riskdetail.services_provided")}</span>
         <textarea
           className="field min-h-12"
           value={f.services}
@@ -2002,7 +1996,7 @@ function ContractForm({
       </label>
       <div className="flex flex-wrap items-end gap-3">
         {input(
-          tr("governance.riskdetail.funzioni_supportate"),
+          tr("governance.riskdetail.supported_functions"),
           "functions",
           {},
           "min-w-0 flex-[1_1_260px]" /* i18n-ok: classi CSS */,
@@ -2025,18 +2019,18 @@ function ContractForm({
         </label>
         <label className="flex items-center gap-2 pb-2 text-[13px]">
           <input type="checkbox" checked={f.critical} onChange={(e) => setF({ ...f, critical: e.target.checked })} />
-          {tr("governance.riskdetail.supporta_una_funzione_critica_o")}
+          {tr("governance.riskdetail.supports_a_critical_function_or")}
         </label>
       </div>
       <div className="flex flex-wrap gap-3">
-        {input(tr("governance.riskdetail.paesi_dei_dati_conservazione"), "data", { placeholder: "IT, DE" }, "w-56")}
-        {input(tr("governance.riskdetail.paesi_dei_dati_trattamento"), "processing", { placeholder: "IT" }, "w-56")}
-        {input(tr("governance.riskdetail.costo_annuo"), "cost", { inputMode: "decimal" }, "w-36")}
+        {input(tr("governance.riskdetail.data_countries_storage"), "data", { placeholder: "IT, DE" }, "w-56")}
+        {input(tr("governance.riskdetail.data_countries_processing"), "processing", { placeholder: "IT" }, "w-56")}
+        {input(tr("governance.riskdetail.annual_cost"), "cost", { inputMode: "decimal" }, "w-36")}
         {input(tr("governance.riskdetail.valuta"), "currency", { maxLength: 3 }, "w-20")}
-        {input(tr("governance.riskdetail.legge_applicabile"), "law", {}, "w-40")}
+        {input(tr("governance.riskdetail.applicable_law"), "law", {}, "w-40")}
       </div>
       <label className="flex flex-col gap-1">
-        <span className="label">{tr("governance.riskdetail.subappaltatori_uno_per_riga_nome")}</span>
+        <span className="label">{tr("governance.riskdetail.subcontractors_one_per_line_name")}</span>
         <textarea
           className="field min-h-12 font-mono text-[12.5px]"
           value={f.subs}
@@ -2045,13 +2039,13 @@ function ContractForm({
       </label>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-0 flex-[1_1_320px] flex-col gap-1">
-          <span className="label">{tr("governance.riskdetail.strategia_di_uscita")}</span>
+          <span className="label">{tr("governance.riskdetail.exit_strategy")}</span>
           <textarea className="field min-h-12" value={f.exit} onChange={(e) => setF({ ...f, exit: e.target.value })} />
         </label>
-        {input(tr("governance.riskdetail.uscita_provata_il"), "tested", { type: "date" })}
+        {input(tr("governance.riskdetail.exit_tested_on"), "tested", { type: "date" })}
         <label className="flex items-center gap-2 pb-2 text-[13px]">
           <input type="checkbox" checked={f.renewal} onChange={(e) => setF({ ...f, renewal: e.target.checked })} />
-          {tr("governance.riskdetail.rinnovo_automatico_2")}
+          {tr("governance.riskdetail.auto_renewal_2")}
         </label>
       </div>
       {/* Impegno di ripristino del fornitore: lo legge la continuità operativa. */}
@@ -2061,7 +2055,7 @@ function ContractForm({
       </div>
       {p.application_refs.length > 0 && (
         <fieldset className="m-0 flex flex-wrap gap-x-4 gap-y-1 border-0 p-0">
-          <legend className="label mb-1">{tr("governance.riskdetail.applicazioni_coperte")}</legend>
+          <legend className="label mb-1">{tr("governance.riskdetail.covered_applications")}</legend>
           {p.application_refs.map((a) => (
             <label key={a.id} className="flex items-baseline gap-1.5 text-[13px]">
               <input
@@ -2098,7 +2092,7 @@ function ContractForm({
       )}
       <div className="flex gap-2">
         <button className="btn btn-primary" disabled={save.isPending}>
-          {c ? tr("governance.compliancesections.salva") : tr("governance.riskdetail.aggiungi_il_contratto")}
+          {c ? tr("governance.compliancesections.salva") : tr("governance.riskdetail.add_the_contract")}
         </button>
         <button type="button" className="btn" onClick={() => (c ? onDone?.() : setOpen(false))}>
           {tr("governance.compliance.annulla")}

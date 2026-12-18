@@ -92,7 +92,7 @@ function Strip({ me }: { me: Me }) {
         to="/settings/setup"
         className="touch-44 inline-flex items-center text-[13px] font-semibold text-accent underline"
       >
-        {t("settings.avvio.striscia.apri")}
+        {t("settings.avvio.striscia.open")}
       </Link>
       <Link
         to="/settings/setup"
@@ -102,7 +102,7 @@ function Strip({ me }: { me: Me }) {
         {t("setupGuide.return")}
       </Link>
       <button className="btn btn-quiet text-[13px]" onClick={hide}>
-        {t("setupGuide.homeStart.nonMostrare")}
+        {t("setupGuide.homeStart.doNotShow")}
       </button>
     </div>
   );

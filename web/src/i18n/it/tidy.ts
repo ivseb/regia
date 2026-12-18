@@ -3,6 +3,6 @@ import type { Source } from "../types";
 
 export default {
   "tidy.more": "Altro",
-  "tidy.explain.apri": "Che cos'è «{title}»",
-  "tidy.explain.chiudi": "Chiudi la spiegazione di «{title}»",
+  "tidy.explain.open": "Che cos'è «{title}»",
+  "tidy.explain.close": "Chiudi la spiegazione di «{title}»",
 } satisfies Source;

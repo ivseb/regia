@@ -9,7 +9,7 @@ export default {
   "gitlab.sections": "Sections",
   "gitlab.tab.integrazioni": "Integrations",
   "gitlab.tab.profili": "Pipeline profiles",
-  "gitlab.tab.sincronizzazioni": "Syncs",
+  "gitlab.tab.syncs": "Syncs",
   "gitlab.sync.running": "running",
   "gitlab.sync.ok": "succeeded",
   "gitlab.sync.partial": "with errors",

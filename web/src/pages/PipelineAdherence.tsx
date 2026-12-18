@@ -39,9 +39,7 @@ function ControlPills({ controls }: { controls: ControlState[] }) {
   const list = controls.filter((c) => c.status !== "na");
   if (list.length === 0)
     return (
-      <span className="text-[12.5px] text-muted">
-        {tr("governance.pipelineadherence.la_politica_non_richiede_controlli")}
-      </span>
+      <span className="text-[12.5px] text-muted">{tr("governance.pipelineadherence.policy_requires_no_controls")}</span>
     );
   return (
     <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
@@ -82,7 +80,7 @@ function ServiceRows({ app }: { app: AppAdherence }) {
   if (app.services.length === 0) {
     return (
       <p className="m-0 py-2 text-[12.5px] text-muted">
-        {tr("governance.pipelineadherence.nessun_repository_o_servizio_collegato", { class: app.class })}{" "}
+        {tr("governance.pipelineadherence.no_repository_or_service_linked", { class: app.class })}{" "}
         {app.required.map((c) => `${c.name} (${MODE_NAME[c.required].toLowerCase()})`).join(", ") || "nessuno"}.
       </p>
     );
@@ -97,13 +95,13 @@ function ServiceRows({ app }: { app: AppAdherence }) {
             <StatusBadge status={s.status} />
             {s.last_run && (
               <span className="text-[12px] text-muted">
-                {tr("governance.pipelineadherence.ultimo_esito", { ago: ago(s.last_run) })}
+                {tr("governance.pipelineadherence.last_outcome", { ago: ago(s.last_run) })}
               </span>
             )}
           </span>
           {s.status === "non_in_pipeline" ? (
             <span className="text-[12.5px] text-muted">
-              {tr("governance.pipelineadherence.nessun_esito_dei_controlli_e")}
+              {tr("governance.pipelineadherence.no_control_outcome_and")}
             </span>
           ) : (
             <ControlPills controls={s.controls} />
@@ -146,7 +144,7 @@ export function Adherence() {
         {d?.configured && (
           <>
             <section
-              aria-label={tr("governance.compliance.in_sintesi")}
+              aria-label={tr("governance.compliance.in_summary")}
               className="grid grid-cols-1 gap-x-10 gap-y-5 border-y-2 border-rule py-4 md:grid-cols-2"
             >
               <StatusCounts c={d.apps} label={tr("governance.compliance.applicazioni")} />
@@ -154,7 +152,7 @@ export function Adherence() {
                 c={d.services}
                 label={
                   d.unassigned_services
-                    ? tr("governance.pipelineadherence.servizi_piu_senza_applicazione", { n: d.unassigned_services })
+                    ? tr("governance.pipelineadherence.services_more_without_application", { n: d.unassigned_services })
                     : tr("governance.devsecops.servizi")
                 }
               />
@@ -164,11 +162,11 @@ export function Adherence() {
               <SectionTitle
                 aside={
                   <span className="text-[12px] text-muted">
-                    {tr("governance.pipelineadherence.servizi_collegati_ad_applicazioni_per")}
+                    {tr("governance.pipelineadherence.services_linked_to_applications_for")}
                   </span>
                 }
               >
-                {tr("governance.pipelineadherence.quali_controlli_mancano")}
+                {tr("governance.pipelineadherence.which_controls_missing")}
               </SectionTitle>
               <ul className="m-0 flex list-none flex-col p-0">
                 {d.gaps.map((g) => {
@@ -183,7 +181,7 @@ export function Adherence() {
                       <div
                         className="flex h-2 w-full overflow-hidden bg-hair"
                         role="img"
-                        aria-label={tr("governance.pipelineadherence.in_regola_troppo_deboli_mancanti", {
+                        aria-label={tr("governance.pipelineadherence.compliant_too_weak_missing", {
                           ok: g.ok,
                           weaker: g.weaker,
                           missing: g.missing,
@@ -194,7 +192,7 @@ export function Adherence() {
                         <span className="bg-danger" style={{ width: `${(g.missing / total) * 100}%` }} />
                       </div>
                       <span className="text-[12.5px] text-muted tabular">
-                        {tr("governance.pipelineadherence.in_regola_piu_deboli", { ok: g.ok, weaker: g.weaker })}{" "}
+                        {tr("governance.pipelineadherence.compliant_weakest", { ok: g.ok, weaker: g.weaker })}{" "}
                         <span className={g.missing ? "font-semibold text-danger" : ""}>
                           {tr("governance.pipelineadherence.mancanti", { missing: g.missing })}
                         </span>
@@ -210,7 +208,7 @@ export function Adherence() {
                 <div role="tablist" aria-label={tr("governance.vulnerabilities.vista")} className="flex gap-4">
                   {(
                     [
-                      ["app", tr("governance.vulnerabilities.per_applicazione")],
+                      ["app", tr("governance.vulnerabilities.per_application")],
                       ["asset", tr("governance.devsecops.per_asset")],
                     ] as const
                   ).map(([k, n]) => (
@@ -229,7 +227,7 @@ export function Adherence() {
                 {view === "app" && (
                   <div
                     role="group"
-                    aria-label={tr("governance.pipelineadherence.filtro_per_stato")}
+                    aria-label={tr("governance.pipelineadherence.status_filter")}
                     className="ml-auto flex flex-wrap gap-1.5"
                   >
                     <button
@@ -257,7 +255,7 @@ export function Adherence() {
                 <ul className="m-0 flex list-none flex-col p-0">
                   {apps.length === 0 && (
                     <li className="py-3 text-muted">
-                      {tr("governance.pipelineadherence.nessuna_applicazione_in_questo_stato")}
+                      {tr("governance.pipelineadherence.no_application_in_this_status")}
                     </li>
                   )}
                   {pager.items.map((a) => (
@@ -278,7 +276,7 @@ export function Adherence() {
                               class: a.class,
                               length: a.services.length,
                             })}{" "}
-                            {tr("governance.pipelineadherence.servizio_n", { count: a.services.length })}
+                            {tr("governance.pipelineadherence.service_n", { count: a.services.length })}
                           </span>
                         </button>
                         <StatusBadge status={a.status} />
@@ -293,7 +291,7 @@ export function Adherence() {
                       </div>
                       {a.missing.length > 0 && open !== a.id && (
                         <p className="m-0 mt-1 text-[12.5px] text-muted">
-                          {tr("governance.pipelineadherence.da_sistemare")}{" "}
+                          {tr("governance.pipelineadherence.to_resolve")}{" "}
                           {a.missing.map((k) => d.gaps.find((g) => g.key === k)?.name ?? k).join(", ")}
                         </p>
                       )}
@@ -303,7 +301,7 @@ export function Adherence() {
                           {a.status !== "aderente" && (
                             <div className="pt-1">
                               <button className="btn" onClick={() => setWizard(a)}>
-                                {tr("governance.pipelineadherence.proponi_la_pipeline")}
+                                {tr("governance.pipelineadherence.propose_the_pipeline")}
                               </button>
                             </div>
                           )}
@@ -326,7 +324,7 @@ export function Adherence() {
                 <ul className="m-0 flex list-none flex-col p-0">
                   {d.assets.length === 0 && (
                     <li className="py-3 text-muted">
-                      {tr("governance.pipelineadherence.nessun_asset_logico_con_applicazioni")}
+                      {tr("governance.pipelineadherence.no_logical_asset_with_applications")}
                     </li>
                   )}
                   {d.assets.map((a) => (
@@ -341,7 +339,7 @@ export function Adherence() {
                       </Link>
                       <StatusCounts
                         c={a.applications}
-                        label={tr("governance.pipelineadherence.n_applicazioni", { count: a.applications.total })}
+                        label={tr("governance.pipelineadherence.n_applications", { count: a.applications.total })}
                       />
                     </li>
                   ))}
@@ -349,13 +347,13 @@ export function Adherence() {
               )}
               {d.truncated && (
                 <p className="m-0 text-[12.5px] text-muted">
-                  {tr("governance.pipelineadherence.elenco_limitato_alle_prime_applicazioni")}
+                  {tr("governance.pipelineadherence.list_limited_to_first_applications")}
                 </p>
               )}
             </section>
             {d.observed && (
               <details className="border-t-2 border-rule pt-3">
-                <summary className="cursor-pointer py-1 font-semibold">{tr("adherence.osservata.mostra")}</summary>
+                <summary className="cursor-pointer py-1 font-semibold">{tr("adherence.osservata.show")}</summary>
                 <div className="pt-3">
                   <ObservedSection obs={d.observed} configured />
                 </div>
@@ -383,7 +381,7 @@ export function PipelineSection({ refKey }: { refKey: string }) {
   return (
     <section
       className="flex min-w-0 flex-col gap-4"
-      aria-label={tr("governance.pipelineadherence.pipeline_e_politica")}
+      aria-label={tr("governance.pipelineadherence.pipeline_and_policy")}
     >
       <SectionTitle
         aside={
@@ -399,7 +397,7 @@ export function PipelineSection({ refKey }: { refKey: string }) {
           </span>
         }
       >
-        {tr("governance.pipelineadherence.pipeline_e_politica")}
+        {tr("governance.pipelineadherence.pipeline_and_policy")}
       </SectionTitle>
       {v.applications.map((a) => (
         <AppPipelineCard key={a.application.id} a={a} prs={adoptions[a.application.id] ?? []} refKey={refKey} />
@@ -410,9 +408,9 @@ export function PipelineSection({ refKey }: { refKey: string }) {
 
 function ItemMark({ state }: { state: ChecklistItem["state"] }) {
   const m = {
-    ok: ["✓", "text-ok", tr("governance.pipelineadherence.fatto_2")],
+    ok: ["✓", "text-ok", tr("governance.pipelineadherence.done_2")],
     todo: ["!", "text-danger", tr("governance.pipelineadherence.da_fare")],
-    info: ["…", "text-muted", tr("governance.devsecops.in_corso")],
+    info: ["…", "text-muted", tr("governance.devsecops.in_progress")],
   }[state];
   return (
     <span className={`w-4 shrink-0 text-center font-bold ${m[1]}`} aria-label={m[2]} role="img">
@@ -434,19 +432,19 @@ function ItemAction({
     case "propose":
       return canConfigure ? (
         <button className="btn py-1" onClick={onPropose}>
-          {tr("governance.pipelineadherence.proponi_la_pipeline")}
+          {tr("governance.pipelineadherence.propose_the_pipeline")}
         </button>
       ) : null;
     case "policy":
       return canConfigure ? (
         <Link to="/settings/devsecops/policy" search={{ tab: "matrix" }} className="text-[12.5px]">
-          {tr("governance.pipelineadherence.definisci_la_politica")}
+          {tr("governance.pipelineadherence.define_policy")}
         </Link>
       ) : null;
     case "template":
       return canConfigure ? (
         <Link to="/settings/devsecops/policy" search={{ tab: "adoption" }} className="text-[12.5px]">
-          {tr("governance.pipelineadherence.configura_i_template")}
+          {tr("governance.pipelineadherence.configure_templates")}
         </Link>
       ) : null;
     case "repository":
@@ -458,8 +456,8 @@ function ItemAction({
           className="text-[12.5px]"
         >
           {item.action === "github"
-            ? tr("governance.pipelineadherence.collega_github")
-            : tr("governance.pipelineadherence.associa_un_repository")}
+            ? tr("governance.pipelineadherence.connect_github")
+            : tr("governance.pipelineadherence.associate_a_repository")}
         </Link>
       ) : null;
   }
@@ -490,7 +488,7 @@ function AppPipelineCard({ a, prs, refKey }: { a: PipelineApp; prs: AdoptionPR[]
         {a.configured && <StatusBadge status={app.status} />}
         {a.configured && (
           <span className="text-[12.5px] text-muted">
-            {tr("governance.pipelineadherence.classe_politica_v", { class: app.class, version: a.version })}
+            {tr("governance.pipelineadherence.policy_class_v", { class: app.class, version: a.version })}
           </span>
         )}
       </div>
@@ -501,7 +499,7 @@ function AppPipelineCard({ a, prs, refKey }: { a: PipelineApp; prs: AdoptionPR[]
         </p>
       )}
       <div>
-        <span className="label text-muted">{tr("governance.pipelineadherence.cosa_manca")}</span>
+        <span className="label text-muted">{tr("governance.pipelineadherence.what_is_missing_2")}</span>
         <ul className="m-0 mt-1 flex list-none flex-col p-0">
           {items.map((it) => (
             <li
@@ -524,12 +522,12 @@ function AppPipelineCard({ a, prs, refKey }: { a: PipelineApp; prs: AdoptionPR[]
       {prs.length > 0 && (
         <div className="flex flex-col gap-1">
           <span className="flex items-center gap-3">
-            <span className="label text-muted">{tr("governance.pipelineadherence.pull_request_di_adozione")}</span>
+            <span className="label text-muted">{tr("governance.pipelineadherence.adoption_pull_request")}</span>
             {a.can_configure && prs.some((p) => p.state === "open") && (
               <button className="btn py-0.5 text-[12px]" disabled={sync.isPending} onClick={() => sync.mutate()}>
                 {sync.isPending
                   ? tr("governance.pipelineadherence.controllo")
-                  : tr("governance.pipelineadherence.aggiorna_lo_stato")}
+                  : tr("governance.pipelineadherence.update_status")}
               </button>
             )}
           </span>
@@ -544,7 +542,7 @@ function AppPipelineCard({ a, prs, refKey }: { a: PipelineApp; prs: AdoptionPR[]
       {a.can_configure && a.configured && !todo && app.status !== "aderente" && (
         <div>
           <button className="btn" onClick={() => setWizard(true)}>
-            {tr("governance.pipelineadherence.proponi_la_pipeline")}
+            {tr("governance.pipelineadherence.propose_the_pipeline")}
           </button>
         </div>
       )}
@@ -564,7 +562,7 @@ function AppPipelineCard({ a, prs, refKey }: { a: PipelineApp; prs: AdoptionPR[]
 const prState = (): Record<AdoptionPR["state"], [string, string]> => ({
   open: [tr("governance.vulnapi.aperta"), "border-rule text-fg"],
   merged: [tr("governance.pipelineadherence.unita"), "border-ok text-ok"],
-  closed: [tr("governance.pipelineadherence.chiusa_senza_unire"), "border-hair text-muted"],
+  closed: [tr("governance.pipelineadherence.closed_without_merging"), "border-hair text-muted"],
 });
 
 function PRRow({ p }: { p: AdoptionPR }) {
@@ -578,9 +576,9 @@ function PRRow({ p }: { p: AdoptionPR }) {
       </span>
       <span className="min-w-0 text-[12.5px]">{p.repository}</span>
       <span className="text-[12px] text-muted">
-        {p.class ? tr("governance.pipelineadherence.classe_2", { class: p.class }) : ""}
+        {p.class ? tr("governance.pipelineadherence.class_2", { class: p.class }) : ""}
         {p.policy_version
-          ? tr("governance.pipelineadherence.politica_v", { policy_version: p.policy_version })
+          ? tr("governance.pipelineadherence.policy_v", { policy_version: p.policy_version })
           : ""} · {ago(p.created_at)}
       </span>
       {p.last_error && <span className="basis-full text-[12px] text-danger">{p.last_error}</span>}
@@ -611,7 +609,7 @@ function DiffView({ lines }: { lines: DiffLine[] }) {
     <pre
       className="m-0 max-h-[320px] overflow-auto border border-hair bg-field font-mono text-[12px] leading-[1.5]"
       tabIndex={0}
-      aria-label={tr("governance.pipelineadherence.differenze_del_file")}
+      aria-label={tr("governance.pipelineadherence.file_differences")}
     >
       {rows.map((r) =>
         r.l ? (
@@ -624,7 +622,7 @@ function DiffView({ lines }: { lines: DiffLine[] }) {
           </div>
         ) : (
           <div key={r.i} className="px-6 text-muted">
-            {tr("governance.pipelineadherence.righe_invariate", { count: r.skipped ?? 0 })}
+            {tr("governance.pipelineadherence.rows_unchanged", { count: r.skipped ?? 0 })}
           </div>
         ),
       )}
@@ -637,10 +635,10 @@ const FILE_STATUS: Record<PreviewFile["status"], string> = {
     return tr("governance.pipelineadherence.nuovo");
   },
   get changed() {
-    return tr("governance.pipelineadherence.da_aggiornare");
+    return tr("governance.pipelineadherence.to_update");
   },
   get unchanged() {
-    return tr("governance.pipelineadherence.gia_uguale");
+    return tr("governance.pipelineadherence.already_same");
   },
 };
 
@@ -736,7 +734,7 @@ export function AdoptionWizard({
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-label={tr("governance.pipelineadherence.proponi_la_pipeline_per", { name: app.name })}
+        aria-label={tr("governance.pipelineadherence.propose_the_pipeline_for", { name: app.name })}
         onKeyDown={(e) => e.key === "Escape" && onClose()}
         className="flex max-h-screen w-full max-w-[920px] flex-col overflow-y-auto border-[1.5px] border-rule bg-bg outline-none md:max-h-[92vh]"
       >
@@ -744,11 +742,11 @@ export function AdoptionWizard({
           <div className="min-w-0 flex-1">
             <span className="font-mono text-[11.5px] text-muted">{app.key}</span>
             <h2 className="m-0 text-[20px] leading-tight font-bold">
-              {tr("governance.pipelineadherence.proponi_la_pipeline_a", { name: app.name })}
+              {tr("governance.pipelineadherence.propose_the_pipeline_to", { name: app.name })}
             </h2>
           </div>
-          <button className="btn" onClick={onClose} aria-label={tr("governance.compliance.chiudi")}>
-            {tr("governance.compliance.chiudi")}
+          <button className="btn" onClick={onClose} aria-label={tr("governance.compliance.close")}>
+            {tr("governance.compliance.close")}
           </button>
         </header>
 
@@ -758,11 +756,11 @@ export function AdoptionWizard({
           {o && o.sources.length === 0 && (
             <p className="m-0 max-w-xl">
               <Trans
-                k="governance.pipelineadherence.nessun_profilo_di_pipeline_ha_template"
+                k="governance.pipelineadherence.no_pipeline_profile_has_template"
                 slots={{
                   link: (
                     <Link to="/settings/devsecops/policy" search={{ tab: "adoption" }} onClick={onClose}>
-                      {tr("governance.pipelineadherence.politica_della_pipeline_adozione")}
+                      {tr("governance.pipelineadherence.pipeline_policy_adoption")}
                     </Link>
                   ),
                 }}
@@ -773,16 +771,16 @@ export function AdoptionWizard({
           {created && (
             <div className="flex flex-col gap-2 border-l-2 border-ok pl-3" role="status">
               <p className="m-0 text-[15px] font-semibold">
-                {tr("governance.pipelineadherence.pull_request_aperta_su", {
+                {tr("governance.pipelineadherence.pull_request_open_on", {
                   number: created.number,
                   repository: created.repository,
                 })}
               </p>
               <p className="m-0">
                 <a href={created.url} target="_blank" rel="noreferrer">
-                  {tr("governance.pipelineadherence.apri_su_github")}
+                  {tr("governance.pipelineadherence.open_on_github")}
                 </a>
-                {tr("governance.pipelineadherence.quando_la_unisci_lo_stato")}
+                {tr("governance.pipelineadherence.when_you_merge_the_status")}
               </p>
               <div>
                 <button className="btn btn-primary" onClick={onClose}>
@@ -795,10 +793,10 @@ export function AdoptionWizard({
           {o && src && !created && (
             <>
               <section className="flex flex-col gap-3" aria-label={tr("governance.pipelineadherence.template")}>
-                <SectionTitle>{tr("governance.pipelineadherence.1_cosa_proporre")}</SectionTitle>
+                <SectionTitle>{tr("governance.pipelineadherence.1_what_to_propose")}</SectionTitle>
                 {o.sources.length > 1 && (
                   <label className="flex max-w-md flex-col gap-1">
-                    <span className="label">{tr("governance.pipelineadherence.profilo_dei_template")}</span>
+                    <span className="label">{tr("governance.pipelineadherence.template_profile")}</span>
                     <Select
                       className="field"
                       value={srcIdx}
@@ -835,7 +833,7 @@ export function AdoptionWizard({
                           <span className="block break-all font-mono text-[12px] text-muted">{t.uses}</span>
                           {t.needs.length > 0 && (
                             <span className="block text-[12px] text-muted">
-                              {tr("governance.pipelineadherence.richiede")} {t.needs.join(", ")}
+                              {tr("governance.pipelineadherence.requires")} {t.needs.join(", ")}
                             </span>
                           )}
                         </span>
@@ -880,20 +878,20 @@ export function AdoptionWizard({
                       <span className="font-mono text-[12.5px]">{r.full_name}</span>
                       <span className="text-[12px] text-muted">
                         {r.mapped
-                          ? tr("governance.pipelineadherence.associato_a_questa_applicazione")
+                          ? tr("governance.pipelineadherence.associated_with_this_application")
                           : r.suggested
-                            ? tr("governance.pipelineadherence.proposto_per_questa_applicazione")
-                            : tr("governance.pipelineadherence.altro_repository")}
+                            ? tr("governance.pipelineadherence.proposed_for_this_application")
+                            : tr("governance.pipelineadherence.other_repository")}
                       </span>
                     </label>
                   ))}
                   <label className="flex cursor-pointer items-baseline gap-2.5 border-b border-hair py-2">
                     <input type="radio" name="repo" checked={repo === ""} onChange={() => setRepoId("")} />
-                    <span>{tr("governance.pipelineadherence.nessun_repository_solo_i_file")}</span>
+                    <span>{tr("governance.pipelineadherence.no_repository_only_the_files")}</span>
                   </label>
                 </div>
                 <label className="flex max-w-sm flex-col gap-1">
-                  <span className="label">{tr("governance.pipelineadherence.cerca_un_altro_repository")}</span>
+                  <span className="label">{tr("governance.pipelineadherence.search_another_repository")}</span>
                   <input
                     className="field"
                     value={search}
@@ -903,7 +901,7 @@ export function AdoptionWizard({
                 </label>
                 {delayedSearch.length >= 2 && found.data && found.data.items.length === 0 && (
                   <p className="m-0 text-[12.5px] text-muted">
-                    {tr("governance.pipelineadherence.nessun_repository_scoperto_con_quel")}
+                    {tr("governance.pipelineadherence.no_repository_found_with_that")}
                   </p>
                 )}
               </section>
@@ -917,7 +915,7 @@ export function AdoptionWizard({
                   aside={
                     pv && (
                       <span className="text-[12px] text-muted">
-                        {tr("governance.pipelineadherence.classe_politica_v_2", {
+                        {tr("governance.pipelineadherence.policy_class_v_2", {
                           class: pv.class,
                           policy_version: pv.policy_version,
                         })}
@@ -925,13 +923,13 @@ export function AdoptionWizard({
                     )
                   }
                 >
-                  {tr("governance.pipelineadherence.3_anteprima_dei_file")}
+                  {tr("governance.pipelineadherence.3_file_preview")}
                 </SectionTitle>
                 <ErrorNote error={preview.error} />
                 {pv && (
                   <div className={`flex flex-col gap-4 ${preview.isFetching ? "opacity-60" : ""}`}>
                     <p className="m-0 text-[12.5px] text-muted">
-                      {tr("governance.pipelineadherence.controlli_richiesti")}{" "}
+                      {tr("governance.pipelineadherence.required_controls")}{" "}
                       {pv.controls
                         .filter((c) => c.mode !== "off")
                         .map((c) => `${c.name} (${MODE_NAME[c.mode].toLowerCase()})`)
@@ -941,7 +939,7 @@ export function AdoptionWizard({
                     {pv.uncovered.length > 0 && (
                       <p className="m-0 border-l-2 border-rule pl-3 text-[12.5px]">
                         <Trans
-                          k="governance.pipelineadherence.i_template_scelti_non_dichiarano_di"
+                          k="governance.pipelineadherence.selected_templates_do_not_declare"
                           slots={{ checks: <strong>{pv.uncovered.join(", ")}</strong> }}
                         />
                       </p>
@@ -966,7 +964,7 @@ export function AdoptionWizard({
                           <DiffView lines={f.diff} />
                         ) : (
                           <p className="m-0 text-[12.5px] text-muted">
-                            {tr("governance.pipelineadherence.il_repository_ha_gia_questo")}
+                            {tr("governance.pipelineadherence.repository_already_has_this")}
                           </p>
                         )}
                       </div>
@@ -983,18 +981,18 @@ export function AdoptionWizard({
                     {canPR && (
                       <button className="btn btn-primary" disabled={open.isPending} onClick={() => open.mutate()}>
                         {open.isPending
-                          ? tr("governance.pipelineadherence.apro_la_pull_request")
-                          : tr("governance.pipelineadherence.apri_la_pull_request_su", { repository: pv.repository })}
+                          ? tr("governance.pipelineadherence.i_open_the_pull_request")
+                          : tr("governance.pipelineadherence.open_the_pull_request_on", { repository: pv.repository })}
                       </button>
                     )}
                     <button className="btn" onClick={download}>
-                      {tr("governance.pipelineadherence.scarica_i_file_zip")}
+                      {tr("governance.pipelineadherence.download_zip_files")}
                     </button>
                   </div>
                   {openPR && (
                     <p className="m-0 border-l-2 border-rule pl-3 text-[12.5px]">
                       <Trans
-                        k="governance.pipelineadherence.c_e_gia_una_pull_request"
+                        k="governance.pipelineadherence.a_pull_request_already_exists"
                         slots={{
                           link: (
                             <a href={openPR.url} target="_blank" rel="noreferrer">
@@ -1008,9 +1006,9 @@ export function AdoptionWizard({
                   {!canPR && !openPR && (
                     <p className="m-0 text-[12.5px] text-muted">
                       {!repo
-                        ? tr("governance.pipelineadherence.scegli_un_repository_per_aprire")
+                        ? tr("governance.pipelineadherence.choose_a_repository_to_open")
                         : !changed
-                          ? tr("governance.pipelineadherence.il_repository_e_gia_allineato")
+                          ? tr("governance.pipelineadherence.repository_already_aligned")
                           : pv.can_open_reason}
                     </p>
                   )}

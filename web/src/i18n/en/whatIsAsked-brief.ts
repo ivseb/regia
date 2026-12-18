@@ -6,5 +6,5 @@ export default {
   "whatIsAsked.brief.bozza": "Draft",
   "whatIsAsked.brief.revisione": "In review",
   "whatIsAsked.brief.approvato": "Approved",
-  "whatIsAsked.brief.apri": "Open the page",
+  "whatIsAsked.brief.open": "Open the page",
 } satisfies Source;

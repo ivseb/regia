@@ -34,7 +34,7 @@ export default {
   "docplan.cambia.titolo": "What changes if you save",
   "docplan.cambia.calcolo": "Comparing with the plan in force…",
   "docplan.cambia.nessuno": "No difference from the plan in force.",
-  "docplan.cambia.aggiunto": "New document “{name}”: projects that meet its condition need it.",
+  "docplan.cambia.added_m": "New document “{name}”: projects that meet its condition need it.",
   "docplan.cambia.tolto": "“{name}” leaves the plan: projects are no longer asked for it.",
   "docplan.cambia.cambiato": "“{name}”: {fields} change.",
   "docplan.cambia.ordine": "The order of the documents changes.",
@@ -49,8 +49,8 @@ export default {
   "docplan.cambia.campo.archived": "archiving",
   "docplan.cambia.impostazione.space": "The space where documents are created changes.",
   "docplan.cambia.impostazione.gate": "The stage gate behaviour changes.",
-  "docplan.cambia.ricalcolo": "Changed conditions apply whenever a project's plan is recalculated.",
-  "docplan.cambia.esistenti": {
+  "docplan.cambia.recalculation": "Changed conditions apply whenever a project's plan is recalculated.",
+  "docplan.cambia.existingOnes": {
     one: "{count} document that already exists in projects stays as it is: author, approvers and template only apply to documents created from now on.",
     other:
       "{count} documents that already exist in projects stay as they are: author, approvers and template only apply to documents created from now on.",
@@ -59,11 +59,11 @@ export default {
   "docplan.storico.titolo": "Previous versions",
   "docplan.storico.nessuna": "The plan has not been changed from here yet.",
   "docplan.storico.versione": "Version {n}",
-  "docplan.storico.inVigore": "in force",
-  "docplan.storico.scrittaDa": "written by {who} on {when}",
+  "docplan.storico.inForce": "in force",
+  "docplan.storico.writtenBy": "written by {who} on {when}",
   "docplan.storico.iniziale": "the starting one",
-  "docplan.storico.qualcuno": "someone",
-  "docplan.storico.ripresa": "restored from version {n}",
+  "docplan.storico.someone": "someone",
+  "docplan.storico.resumed": "restored from version {n}",
   "docplan.storico.torna": "Go back to this one",
   "docplan.storico.contenuto": { one: "{count} document", other: "{count} documents" },
 } satisfies Translation<typeof it>;

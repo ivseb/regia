@@ -57,8 +57,8 @@ export function TypesConfig() {
   if (list.error instanceof ApiError && list.error.status === 403) {
     return (
       <>
-        <PageHeader path={t("settings.path.types")} title={t("settings.common.tipiDiElemento")} />
-        <p className="px-4 text-muted md:px-7">{t("settings.common.serveIlPermessoAmministrare")}</p>
+        <PageHeader path={t("settings.path.types")} title={t("settings.common.elementTypes")} />
+        <p className="px-4 text-muted md:px-7">{t("settings.common.needAdminPermission")}</p>
       </>
     );
   }
@@ -71,16 +71,16 @@ export function TypesConfig() {
     <>
       <PageHeader
         path={t("settings.path.types")}
-        title={t("settings.common.tipiDiElemento")}
+        title={t("settings.common.elementTypes")}
         actions={
           <button className="btn btn-primary" onClick={() => go(NEW)}>
-            {t("settings.types.nuovoTipo")}
+            {t("settings.types.newType")}
           </button>
         }
       />
       <div className="flex min-h-0 flex-1 flex-wrap">
         <div className="min-w-0 flex-[999_1_520px] px-4 pb-8 md:px-7">
-          <p className="m-0 mb-4 max-w-[640px] text-muted">{t("settings.types.ogniTipoHaUn")}</p>
+          <p className="m-0 mb-4 max-w-[640px] text-muted">{t("settings.types.everyTypeHasA")}</p>
           <label className="mb-3 flex items-center gap-2">
             <input
               type="checkbox"
@@ -88,7 +88,7 @@ export function TypesConfig() {
               checked={archived}
               onChange={(e) => setArchived(e.target.checked)}
             />
-            <span>{t("settings.common.mostraGliArchiviati")}</span>
+            <span>{t("settings.common.showArchived")}</span>
           </label>
           {list.isPending && <Loading />}
           <ErrorNote error={list.error} />
@@ -108,7 +108,7 @@ export function TypesConfig() {
         {tipo && list.data && (
           <aside
             ref={editor}
-            aria-label={t("settings.types.schedaDelTipo")}
+            aria-label={t("settings.types.typeTab")}
             className="flex min-w-0 flex-[1_1_420px] flex-col gap-5 border-l border-rule px-4 py-5 md:px-6"
           >
             {tipo === NEW ? (
@@ -155,7 +155,7 @@ function TypeRow({ t, on, onSelect }: { t: TypeConfig; on: boolean; onSelect: ()
           <span>{tr("settings.types.elementCount", { count: t.elements })}</span>
           <span className="hidden sm:inline">{tr("settings.types.fieldCount", { count: t.fields })}</span>
         </span>
-        {t.is_system && <span className="label shrink-0 text-muted">{tr("settings.common.diSistema")}</span>}
+        {t.is_system && <span className="label shrink-0 text-muted">{tr("settings.common.system")}</span>}
         {t.archived && <span className="label shrink-0 text-flag">{tr("settings.common.archiviato")}</span>}
       </button>
     </li>
@@ -190,13 +190,13 @@ function Look({
   return (
     <>
       <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
-        <legend className="label mb-1.5 p-0">{t("settings.types.icona")}</legend>
+        <legend className="label mb-1.5 p-0">{t("settings.types.icon")}</legend>
         <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8">
           <button
             type="button"
             aria-pressed={icon === ""}
-            aria-label={t("settings.types.inizialeDelNome")}
-            title={t("settings.types.inizialeDelNome")}
+            aria-label={t("settings.types.nameInitial")}
+            title={t("settings.types.nameInitial")}
             onClick={() => onIcon("")}
             className={`btn flex items-center justify-center p-1 ${icon === "" ? "border-accent bg-sel" : ""}`}
           >
@@ -218,7 +218,7 @@ function Look({
         </div>
       </fieldset>
       <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
-        <legend className="label mb-1.5 p-0">{t("settings.common.colore")}</legend>
+        <legend className="label mb-1.5 p-0">{t("settings.common.color")}</legend>
         <div className="flex flex-wrap gap-1.5">
           {TYPE_COLORS.map((c) => (
             <button
@@ -261,7 +261,7 @@ function Preview({
         <div className="flex min-w-0 items-center gap-3 border-b border-hair pb-2">
           <TypeMark icon={icon} color={color} name={n} size={22} />
           <span className="font-mono text-[12px] text-accent">{keyText}-12</span>
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t("settings.types.titoloDiUnElemento")}</span>
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t("settings.types.elementTitle")}</span>
           <span className="text-[12px] text-muted">{n}</span>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-[12.5px] text-muted">
@@ -325,21 +325,21 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
   const dirty = bozza.dirty;
   const changes = diffFields([
     { label: tr("settings.common.nome"), before: base.name, after: d.name },
-    { label: tr("settings.types.nomeAlPlurale"), before: base.plural, after: d.plural },
+    { label: tr("settings.types.pluralName"), before: base.plural, after: d.plural },
     { label: tr("settings.common.descrizione"), before: base.description, after: d.description },
     {
-      label: tr("settings.types.icona"),
+      label: tr("settings.types.icon"),
       before: base.icon,
       after: d.icon,
-      format: (v) => (v ? (TYPE_ICONS[String(v)]?.label ?? String(v)) : tr("settings.types.inizialeDelNome")),
+      format: (v) => (v ? (TYPE_ICONS[String(v)]?.label ?? String(v)) : tr("settings.types.nameInitial")),
     },
     {
-      label: tr("settings.common.colore"),
+      label: tr("settings.common.color"),
       before: base.color,
       after: d.color,
       format: (v) => TYPE_COLORS.find((c) => c.key === v)?.label ?? String(v || "—"),
     },
-    { label: tr("settings.types.apribileDalPortale"), before: base.portal, after: d.portal },
+    { label: tr("settings.types.openableFromPortal"), before: base.portal, after: d.portal },
     { label: tr("settings.types.nameEnglish"), before: base.enName, after: d.enName },
     { label: tr("settings.types.pluralEnglish"), before: base.enPlural, after: d.enPlural },
   ]);
@@ -353,12 +353,12 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
           <span className="text-[12.5px] text-muted">
             {MODULE_LABELS[t.module] ?? t.module} · {tr("settings.types.elementCount", { count: t.elements })} ·{" "}
             {tr("settings.types.updatedAgo", { when: ago(t.updated_at) })}
-            {t.is_system ? tr("settings.types.diSistema") : ""}
+            {t.is_system ? tr("settings.types.system") : ""}
             {t.archived ? tr("settings.types.archiviato") : ""}
           </span>
         </div>
         <button className="btn py-1" onClick={onClose}>
-          {tr("settings.common.chiudi")}
+          {tr("settings.common.close")}
         </button>
       </div>
       <form
@@ -378,11 +378,11 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
               onChange={(e) => set("name", e.target.value)}
             />
           </Labeled>
-          <Labeled label={tr("settings.types.nomeAlPlurale")} hint={tr("settings.types.ilNomeAlSingolare")}>
+          <Labeled label={tr("settings.types.pluralName")} hint={tr("settings.types.nameSingular")}>
             <input className="field" maxLength={80} value={d.plural} onChange={(e) => set("plural", e.target.value)} />
           </Labeled>
         </div>
-        <Labeled label={tr("settings.common.descrizione")} hint={tr("settings.types.aiutaChiSceglieIl")}>
+        <Labeled label={tr("settings.common.descrizione")} hint={tr("settings.types.helpsWhoChoosesThe")}>
           <textarea
             className="field min-h-16"
             maxLength={500}
@@ -390,7 +390,7 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
             onChange={(e) => set("description", e.target.value)}
           />
         </Labeled>
-        <SectionTitle>{tr("settings.common.aspetto")}</SectionTitle>
+        <SectionTitle>{tr("settings.common.appearance")}</SectionTitle>
         <Look
           icon={d.icon}
           color={d.color}
@@ -414,12 +414,12 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
             onChange={(e) => set("portal", e.target.checked)}
           />
           <span className="flex flex-col">
-            <span>{tr("settings.types.apribileDalPortale")}</span>
-            <span className="text-[12px] text-muted">{tr("settings.types.iRichiedentiSenzaAccesso")}</span>
+            <span>{tr("settings.types.openableFromPortal")}</span>
+            <span className="text-[12px] text-muted">{tr("settings.types.requestersWithoutAccess")}</span>
           </span>
         </label>
-        <SectionTitle>{tr("settings.types.traduzioni")}</SectionTitle>
-        <p className="m-0 text-[12.5px] text-muted">{tr("settings.types.nomiInInglesePer")}</p>
+        <SectionTitle>{tr("settings.types.translations")}</SectionTitle>
+        <p className="m-0 text-[12.5px] text-muted">{tr("settings.types.namesInEnglishFor")}</p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Labeled label={tr("settings.types.nameEnglish")}>
             <input className="field" maxLength={80} value={d.enName} onChange={(e) => set("enName", e.target.value)} />
@@ -473,7 +473,7 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
             <span className="text-muted">
               <Trans
                 k="settings.types.noAppliedProcess"
-                slots={{ link: <Link to="/processes">{tr("settings.types.vaiAiProcessi")}</Link> }}
+                slots={{ link: <Link to="/processes">{tr("settings.types.goToProcesses")}</Link> }}
               />
             </span>
           )}
@@ -485,16 +485,16 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
         return (
           <section className="flex flex-col gap-2">
             <SectionTitle>
-              {t.archived ? tr("settings.types.tipoArchiviato") : tr("settings.common.archivia")}
+              {t.archived ? tr("settings.types.archivedType") : tr("settings.common.archive")}
             </SectionTitle>
             <p className="m-0 text-[12.5px] text-muted">
-              {t.archived ? tr("settings.types.ilTipoNonCompare") : tr("settings.types.ilTipoSparisceDai")}
+              {t.archived ? tr("settings.types.typeNotShown") : tr("settings.types.typeDisappearsFrom")}
             </p>
             {t.is_system && (
               <p className="m-0 text-[12px] text-muted">
                 {blocked
-                  ? tr("settings.tipiLavoro.sistemaConElementi", { count: t.elements })
-                  : tr("settings.tipiLavoro.sistema")}
+                  ? tr("settings.workTypes.systemWithElements", { count: t.elements })
+                  : tr("settings.workTypes.sistema")}
               </p>
             )}
             <ErrorNote error={archive.error} />
@@ -504,7 +504,7 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
                 disabled={archive.isPending || blocked}
                 onClick={() => archive.mutate(!t.archived)}
               >
-                {t.archived ? tr("settings.types.riattivaIlTipo") : tr("settings.types.archiviaIlTipo")}
+                {t.archived ? tr("settings.types.reactivateType") : tr("settings.types.archiveType")}
               </button>
             </div>
           </section>
@@ -577,23 +577,23 @@ function NewType({
         <div className="flex flex-col gap-1">
           <span className="font-mono text-[12px] text-accent">NUOVO TIPO · PASSO {step} DI 2</span>
           <h2 className="m-0 text-[20px] leading-[1.15] font-bold">
-            {step === 1 ? t("settings.types.daDoveParti") : t("settings.types.comeSiChiama")}
+            {step === 1 ? t("settings.types.whereToStartFrom") : t("settings.types.whatIsItCalled")}
           </h2>
         </div>
         <button className="btn py-1" onClick={onClose}>
-          {t("settings.common.chiudi")}
+          {t("settings.common.close")}
         </button>
       </div>
       {step === 1 ? (
         <div className="flex flex-col gap-4">
-          <p className="m-0 text-[12.5px] text-muted">{t("settings.types.ilTipoNuovoEredita")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("settings.types.newTypeInherits")}</p>
           <fieldset className="m-0 flex flex-col border-0 p-0">
-            <legend className="sr-only">{t("settings.types.tipoDiPartenza")}</legend>
+            <legend className="sr-only">{t("settings.types.startType")}</legend>
             <label className="flex items-start gap-3 border-b border-hair py-2.5">
               <input type="radio" name="modello" className="mt-1" checked={from === ""} onChange={() => choose("")} />
               <span className="flex flex-col">
                 <span className="font-semibold">{t("settings.common.daZero")}</span>
-                <span className="text-[12px] text-muted">{t("settings.types.nessunaFaseNeCampo")}</span>
+                <span className="text-[12px] text-muted">{t("settings.types.noStageNorField")}</span>
               </span>
             </label>
             {models.map((t) => (
@@ -633,7 +633,7 @@ function NewType({
           }}
         >
           <p className="m-0 text-[12.5px] text-muted">
-            {model ? t("settings.types.startFrom", { name: model.name }) : t("settings.types.partiDaZero")}
+            {model ? t("settings.types.startFrom", { name: model.name }) : t("settings.types.startFromScratch")}
           </p>
           <Labeled label={t("settings.common.nome")}>
             <input
@@ -649,7 +649,7 @@ function NewType({
             />
           </Labeled>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Labeled label={t("settings.types.nomeAlPlurale")}>
+            <Labeled label={t("settings.types.pluralName")}>
               <input
                 className="field"
                 maxLength={80}
@@ -671,7 +671,7 @@ function NewType({
             </Labeled>
           </div>
           {!model || !creatable.includes(model.module) ? (
-            <Labeled label={t("settings.types.modulo")} hint={t("settings.types.doveCompareIlTipo")}>
+            <Labeled label={t("settings.types.modulo")} hint={t("settings.types.whereTypeAppears")}>
               <Select className="field" value={d.module} onChange={(e) => set("module", e.target.value)}>
                 {creatable.map((m) => (
                   <option key={m} value={m}>
@@ -702,7 +702,7 @@ function NewType({
           <ErrorNote error={create.error} />
           <div className="flex gap-2">
             <button className="btn btn-primary" disabled={create.isPending}>
-              {create.isPending ? t("settings.types.creazione") : t("settings.types.creaIlTipo")}
+              {create.isPending ? t("settings.types.creazione") : t("settings.types.createType")}
             </button>
             <button type="button" className="btn" onClick={() => setStep(1)}>
               {t("settings.types.indietro")}

@@ -59,7 +59,7 @@ export function FollowButton({ refKey }: { refKey: string }) {
         className="btn btn-quiet"
         title={[
           t("settings.collab.followerCount", { count: followers }),
-          auto ? t("settings.collab.loSeguiPercheSei") : "",
+          auto ? t("settings.collab.youFollowBecauseYouAre") : "",
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -67,7 +67,7 @@ export function FollowButton({ refKey }: { refKey: string }) {
         disabled={set.isPending}
         onClick={() => set.mutate(!following)}
       >
-        {following ? t("settings.collab.nonSeguire") : t("settings.collab.segui")}
+        {following ? t("settings.collab.doNotFollow") : t("settings.collab.segui")}
       </button>
     </span>
   );
@@ -121,7 +121,7 @@ function Jobs({ jobs, dismiss }: { jobs: Job[]; dismiss: (id: number) => void })
               <>
                 <span className="text-danger">{j.error}</span>
                 <button className="text-muted underline" onClick={() => dismiss(j.id)}>
-                  {t("settings.common.chiudi")}
+                  {t("settings.common.close")}
                 </button>
               </>
             ) : (
@@ -163,7 +163,7 @@ function UploadButtons({
       </label>
       {coarse && (
         <label className="btn cursor-pointer py-1 text-[12.5px]">
-          {t("settings.collab.scattaFoto")}
+          {t("settings.collab.takePhoto")}
           <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={pick} />
         </label>
       )}
@@ -280,14 +280,14 @@ export function Attachments({ refKey }: { refKey: string }) {
         </ul>
       )}
       {list.data && items.length === 0 && (
-        <p className="m-0 text-[12.5px] text-muted">{t("settings.collab.nessunAllegato")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("settings.collab.noAttachment")}</p>
       )}
       <Jobs jobs={jobs} dismiss={dismiss} />
       {canUpload && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <UploadButtons onFiles={(f) => upload(f)} />
           <span className="text-[12px] text-muted">
-            {coarse ? "" : t("settings.collab.oppureTrascinaQuiI")}
+            {coarse ? "" : t("settings.collab.orDragHereThe")}
             {list.data ? t("settings.collab.maxPerFile", { size: bytes(list.data.max_bytes) }) : ""}
           </span>
         </div>
@@ -406,7 +406,7 @@ export function MentionBox({
         <ul
           id={listId}
           role="listbox"
-          aria-label={t("settings.collab.personeDaMenzionare")}
+          aria-label={t("settings.collab.peopleToMention")}
           className="absolute inset-x-0 top-full z-30 m-0 list-none border border-rule bg-bg p-0"
         >
           {suggestions.map((m, i) => (
@@ -557,7 +557,7 @@ export function Comments({ refKey }: { refKey: string }) {
         </ol>
       )}
       {list.data && items.length === 0 && (
-        <p className="m-0 text-[12.5px] text-muted">{t("settings.collab.nessunCommentoScriviIl")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("settings.collab.noCommentWriteThe")}</p>
       )}
       <CommentComposer refKey={refKey} />
     </section>
@@ -592,7 +592,7 @@ export function CommentComposer({ refKey, autoFocus }: { refKey: string; autoFoc
   const submit = () => {
     if (body.trim() && !send.isPending) send.mutate();
   };
-  if (!canComment) return <p className="m-0 text-[12.5px] text-muted">{t("settings.collab.puoiLeggereICommenti")}</p>;
+  if (!canComment) return <p className="m-0 text-[12.5px] text-muted">{t("settings.collab.youCanReadComments")}</p>;
   return (
     <form
       className="flex flex-col gap-2 pt-1"
@@ -602,7 +602,7 @@ export function CommentComposer({ refKey, autoFocus }: { refKey: string; autoFoc
       }}
     >
       <label className="sr-only" htmlFor={`commento-${refKey}`}>
-        {t("settings.collab.nuovoCommento")}
+        {t("settings.collab.newComment")}
       </label>
       <MentionBox
         id={`commento-${refKey}`}
@@ -612,7 +612,7 @@ export function CommentComposer({ refKey, autoFocus }: { refKey: string; autoFoc
         members={members.data?.items ?? []}
         autoFocus={autoFocus}
         compact
-        placeholder={t("settings.collab.scriviUnCommentoPer")}
+        placeholder={t("settings.collab.writeCommentFor")}
       />
       {files.length > 0 && (
         <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
@@ -636,7 +636,7 @@ export function CommentComposer({ refKey, autoFocus }: { refKey: string; autoFoc
         <button className="btn btn-primary" disabled={send.isPending || !body.trim()}>
           {send.isPending ? t("settings.collab.invio") : t("settings.collab.commenta")}
         </button>
-        <UploadButtons label={t("settings.collab.allega")} onFiles={(f) => setFiles((fs) => [...fs, ...f])} />
+        <UploadButtons label={t("settings.collab.attach")} onFiles={(f) => setFiles((fs) => [...fs, ...f])} />
         <span className="hidden text-[12px] text-muted md:inline">{t("collaboration.comments.helpSend")}</span>
       </div>
       <ErrorNote error={send.error} />

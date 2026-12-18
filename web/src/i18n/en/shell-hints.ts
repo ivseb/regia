@@ -3,8 +3,8 @@ import type { Translation } from "../types";
 import type it from "../it/shell-hints";
 
 export default {
-  "shell.menuHints.mostraTutto": "Show the whole menu",
-  "shell.menuHints.soloMio": "Show only my menu",
+  "shell.menuHints.showAll": "Show the whole menu",
+  "shell.menuHints.onlyMine": "Show only my menu",
   "shell.navTasks.committees": "Boards and meetings",
 
   "shell.crumbs.auditSpace": "auditor's space",

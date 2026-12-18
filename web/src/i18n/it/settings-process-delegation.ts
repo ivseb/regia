@@ -22,7 +22,7 @@ export default {
     "Nessuna valutazione né regola di approvazione: definiscile o applica un modello.",
 
   // 4. Processi senza delega
-  "settings.processDelegation.senzaDelega.titolo": "Ti serve la delega dei Processi",
-  "settings.processDelegation.senzaDelega.testo":
+  "settings.processDelegation.noDelegate.titolo": "Ti serve la delega dei Processi",
+  "settings.processDelegation.noDelegate.testo":
     "I processi li vede e li modifica chi ha la delega dell'area Processi, o di un singolo processo. Chiedila a {nomi}: la assegna in Configurazione → Persone → Responsabili.",
 } satisfies Source;

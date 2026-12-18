@@ -64,5 +64,5 @@ export default {
     "La BIA non ha campi aggiuntivi: la griglia degli impatti, RTO e RPO stanno nella scheda «{tab}».",
   "fields.elsewhere.altrove.resilience_test":
     "La prova non ha campi aggiuntivi: scenario, esito e rilievi stanno nella scheda «{tab}».",
-  "fields.elsewhere.altrove.apri": "Apri «{tab}»",
+  "fields.elsewhere.altrove.open": "Apri «{tab}»",
 } satisfies Source;

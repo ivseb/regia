@@ -3,8 +3,8 @@ import type { Source } from "../types";
 
 export default {
   // Menu per ruolo
-  "shell.menuHints.mostraTutto": "Mostra tutto il menu",
-  "shell.menuHints.soloMio": "Mostra solo il mio menu",
+  "shell.menuHints.showAll": "Mostra tutto il menu",
+  "shell.menuHints.onlyMine": "Mostra solo il mio menu",
   "shell.navTasks.committees": "Organi e sedute",
 
   // Briciole di pane.

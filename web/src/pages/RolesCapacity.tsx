@@ -73,7 +73,7 @@ export function RoleCapacity({
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="label p-0">
           {t("roles.titolo")}
-          <Help label={t("roles.aiuto.apri")}>{t("roles.aiuto.testo")}</Help>
+          <Help label={t("roles.aiuto.open")}>{t("roles.aiuto.testo")}</Help>
         </legend>
         {CAPS.map((c) => (
           <label key={c} className="flex items-start gap-2">
@@ -96,7 +96,7 @@ export function RoleCapacity({
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="label p-0">
           {t("roles.nomina.titolo")}
-          <Help label={t("roles.aiuto.apri")}>{t("roles.nomina.aiuto")}</Help>
+          <Help label={t("roles.aiuto.open")}>{t("roles.nomina.aiuto")}</Help>
         </legend>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={by.includes("team_lead")} onChange={() => toggleBy("team_lead")} />

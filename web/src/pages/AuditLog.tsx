@@ -121,22 +121,22 @@ export function AuditLog() {
   if (page.error instanceof ApiError && page.error.status === 403) {
     return (
       <>
-        <PageHeader path={t("settings.path.audit")} title={t("settings.audit.registroDiAudit")} />
-        <p className="px-4 text-muted md:px-7">{t("settings.audit.serveIlPermessoLeggere")}</p>
+        <PageHeader path={t("settings.path.audit")} title={t("settings.audit.auditLog")} />
+        <p className="px-4 text-muted md:px-7">{t("settings.audit.needReadPermission")}</p>
       </>
     );
   }
   const v = verify.data;
   return (
     <>
-      <PageHeader path={t("settings.path.audit")} title={t("settings.audit.registroDiAudit")} />
+      <PageHeader path={t("settings.path.audit")} title={t("settings.audit.auditLog")} />
       <div className="flex max-w-[1100px] flex-col gap-6 px-4 pb-10 md:px-7">
         <section className="flex flex-col gap-2">
-          <SectionTitle>{t("settings.audit.integrita")}</SectionTitle>
-          <p className="m-0 max-w-[680px] text-muted">{t("settings.audit.ogniEventoContieneL")}</p>
+          <SectionTitle>{t("settings.audit.integrity")}</SectionTitle>
+          <p className="m-0 max-w-[680px] text-muted">{t("settings.audit.everyEventContainsThe")}</p>
           <div className="flex flex-wrap items-center gap-3">
             <button className="btn" disabled={verify.isPending} onClick={() => verify.mutate()}>
-              {verify.isPending ? t("settings.audit.verificaInCorso") : t("settings.audit.verificaLaCatena")}
+              {verify.isPending ? t("settings.audit.verifyInProgress") : t("settings.audit.verifyChain")}
             </button>
             {v && (
               <span role="status" className={v.intact ? "font-semibold text-ok" : "font-semibold text-danger"}>
@@ -187,7 +187,7 @@ export function AuditLog() {
             <span className="label">{t("settings.audit.autore")}</span>
             <EntitySelect
               kind="member"
-              noneLabel={t("settings.audit.chiunque")}
+              noneLabel={t("settings.audit.anyone")}
               className="field"
               value={draft.actor ?? ""}
               onChange={(v) => setDraft({ ...draft, actor: v || undefined })}
@@ -212,7 +212,7 @@ export function AuditLog() {
             />
           </label>
           <div className="flex gap-2">
-            <button className="btn btn-primary">{t("settings.audit.filtra")}</button>
+            <button className="btn btn-primary">{t("settings.audit.applyFilter")}</button>
             <button
               type="button"
               className="btn"
@@ -221,7 +221,7 @@ export function AuditLog() {
                 setFilter({});
               }}
             >
-              {t("settings.common.azzera")}
+              {t("settings.common.reset")}
             </button>
           </div>
           {filter.entity_id && (
@@ -239,7 +239,7 @@ export function AuditLog() {
                   setDraft(f);
                 }}
               >
-                {t("settings.common.togli2")}
+                {t("settings.common.drop2")}
               </button>
             </p>
           )}
@@ -249,7 +249,7 @@ export function AuditLog() {
           <a className="btn no-underline" href={adminApi.auditExportUrl(filter)} download data-testid="esporta-audit">
             {t("settings.audit.esporta")}
           </a>
-          <span className="text-[12.5px] text-muted">{t("settings.audit.esportaAiuto")}</span>
+          <span className="text-[12.5px] text-muted">{t("settings.audit.exportHelp")}</span>
         </div>
         <ErrorNote error={page.error} />
         <ol className="m-0 flex list-none flex-col p-0">
@@ -268,13 +268,13 @@ export function AuditLog() {
             />
           ))}
           {!page.isPending && items.length === 0 && (
-            <li className="py-8 text-muted">{t("settings.audit.nessunEventoConQuesti")}</li>
+            <li className="py-8 text-muted">{t("settings.audit.noEventWithThese")}</li>
           )}
         </ol>
         {page.hasNextPage && (
           <div>
             <button className="btn" disabled={page.isFetchingNextPage} onClick={() => page.fetchNextPage()}>
-              {page.isFetchingNextPage ? t("settings.audit.caricamento") : t("settings.audit.eventiPrecedenti")}
+              {page.isFetchingNextPage ? t("settings.audit.caricamento") : t("settings.audit.previousEvents")}
             </button>
           </div>
         )}
@@ -315,7 +315,7 @@ function AuditRow({
           <button
             type="button"
             className="block max-w-full min-w-0 [overflow-wrap:anywhere] text-left font-mono text-[11.5px] text-muted hover:text-accent"
-            title={t("settings.audit.mostraSoloQuestaEntita")}
+            title={t("settings.audit.showOnlyThisEntity")}
             onClick={onEntity}
           >
             {entityText(it.entity_type, it.entity_id, entities)}
@@ -330,7 +330,7 @@ function AuditRow({
               aria-expanded={open}
               onClick={() => setOpen((o) => !o)}
             >
-              {open ? t("settings.audit.nascondiIDettagli") : t("settings.audit.details")}
+              {open ? t("settings.audit.hideDetails") : t("settings.audit.details")}
             </button>
             {open && (
               <dl
@@ -354,12 +354,12 @@ function AuditRow({
         )}
       </span>
       <span className="text-[12.5px] sm:text-right">
-        {actor ?? (it.actor_member_id ? t("settings.audit.membroNonPiuPresente") : t("settings.audit.system"))}
+        {actor ?? (it.actor_member_id ? t("settings.audit.memberNoLongerPresent") : t("settings.audit.system"))}
         {/* Azione fatta da chi amministra mentre simulava la persona (impersonate.ts): si legge subito chi c'era davvero. */}
         {typeof it.payload?.impersonated_by === "string" && (
           <span className="block text-muted" data-testid="audit-simulata-da">
             {t("impersonate.audit.by", {
-              name: entities[it.payload.impersonated_by]?.name ?? t("settings.audit.membroNonPiuPresente"),
+              name: entities[it.payload.impersonated_by]?.name ?? t("settings.audit.memberNoLongerPresent"),
             })}
           </span>
         )}

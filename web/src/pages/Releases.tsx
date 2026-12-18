@@ -106,7 +106,7 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
           className="touch-44 max-md:inline-flex max-md:items-center self-start text-accent underline"
           data-testid="torna-pannello-rilasci"
         >
-          {t("panels.ril.torna")}
+          {t("panels.rel.torna")}
         </Link>
         {d && !newChange && !planning && (
           <DeliveryGuide
@@ -128,7 +128,7 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
             aside={
               d ? (
                 <span className="font-mono text-[12px] text-muted tabular">
-                  {t("releases.manage.conteggio", { count: d.items.length })}
+                  {t("releases.manage.count", { count: d.items.length })}
                 </span>
               ) : undefined
             }
@@ -152,7 +152,7 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
           className="touch-44 max-md:inline-flex max-md:items-center self-start text-accent underline"
           data-testid="vai-decisioni-gate"
         >
-          {t("gate.decisioni.vaiPannello")}
+          {t("gate.decisioni.goToPanel")}
         </Link>
       </div>
     </>
@@ -173,7 +173,7 @@ function WhoCreates({ d }: { d?: ReleaseList }) {
         <li>{t("releases.manage.chi.pianificato")}</li>
       </ul>
       {d && !d.can_plan && (
-        <p className="m-0 text-muted">{t("releases.manage.chi.senza_ruolo", { nomi: grantorsText(t, d.grantors) })}</p>
+        <p className="m-0 text-muted">{t("releases.manage.chi.no_role", { nomi: grantorsText(t, d.grantors) })}</p>
       )}
     </section>
   );
@@ -220,7 +220,7 @@ function Filters({
           value={change}
           onChange={(e) => setChange(e.target.value)}
           onBlur={() => set({ change: change.trim() || undefined })}
-          placeholder={t("releases.manage.filtro.change_esempio")}
+          placeholder={t("releases.manage.filtro.change_example")}
         />
       </label>
       <label className="flex min-w-0 flex-[0_1_200px] flex-col gap-1">
@@ -261,7 +261,7 @@ function Filters({
           value={search.status ?? ""}
           onChange={(e) => set({ status: (e.target.value || undefined) as ReleaseStatus | undefined })}
         >
-          <option value="">{t("releases.manage.filtro.tutti_attivi")}</option>
+          <option value="">{t("releases.manage.filtro.all_active")}</option>
           {RELEASE_STATUSES.map((s) => (
             <option key={s} value={s}>
               {t(STATUS_TEXT[s])}
@@ -281,8 +281,8 @@ function whereText(t: ReturnType<typeof useT>, r: ReleaseRow): string {
   if (r.environment) return environmentName(r.environment);
   if (r.kind === "plan") return "—";
   return r.running_in?.length
-    ? t("environments.pubblicata.gira_in", { ambienti: r.running_in.map(environmentName).join(", ") })
-    : t("environments.pubblicata.non_installata");
+    ? t("environments.pubblicata.runs_in", { ambienti: r.running_in.map(environmentName).join(", ") })
+    : t("environments.pubblicata.not_installed");
 }
 
 function Table({ rows }: { rows: ReleaseRow[] }) {
@@ -389,22 +389,22 @@ function Plan({ d, search, onClose }: { d: ReleaseList; search: ReleasesSearch; 
   return (
     <section
       className="flex max-w-4xl flex-col gap-3 border border-hair p-4"
-      aria-label={t("releases.manage.pianifica")}
+      aria-label={t("releases.manage.plan")}
       data-testid="pianifica-rilascio"
     >
       <h2 className="m-0 text-[16px] font-bold">
-        {t(search.modifica ? "panels.ril.modifica" : "releases.manage.pianifica")}
+        {t(search.modifica ? "panels.rel.modifica" : "releases.manage.plan")}
       </h2>
       {!search.modifica && (
         <div>
           <Scelta
-            label={t("panels.ril.asset.che_cosa")}
+            label={t("panels.rel.asset.what")}
             value={che}
             onChange={setChe}
             testid="che-cosa-esce"
             options={[
-              { key: "una", label: t("panels.ril.asset.una") },
-              { key: "asset", label: t("panels.ril.asset.piu") },
+              { key: "una", label: t("panels.rel.asset.una") },
+              { key: "asset", label: t("panels.rel.asset.more") },
             ]}
           />
         </div>
@@ -468,7 +468,7 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
             maxLength={200}
             value={version}
             onChange={(e) => setVersion(e.target.value)}
-            placeholder={t("releases.manage.piano.versione_esempio")}
+            placeholder={t("releases.manage.piano.version_example")}
           />
         </label>
         <label className="flex min-w-0 flex-col gap-1">
@@ -489,7 +489,7 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
             value={app}
             onChange={setApp}
             noneLabel={t("releases.manage.piano.nessuna")}
-            placeholder={t("releases.manage.piano.cerca_applicazione")}
+            placeholder={t("releases.manage.piano.search_application")}
           />
         </label>
         <label className="flex min-w-0 flex-col gap-1">
@@ -519,7 +519,7 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("releases.manage.piano.ambiente")}</span>
           <Select className="field" value={env} onChange={(e) => setEnv(e.target.value)}>
-            <option value="">{t("releases.manage.piano.ambiente_produzione")}</option>
+            <option value="">{t("releases.manage.piano.production_environment")}</option>
             {d.environments.map((e) => (
               <option key={e} value={e}>
                 {environmentName(e)}
@@ -527,20 +527,20 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
             ))}
           </Select>
         </label>
-        <p className="m-0 self-end text-[12px] text-muted sm:col-span-1">{t("releases.manage.piano.aggancio")}</p>
+        <p className="m-0 self-end text-[12px] text-muted sm:col-span-1">{t("releases.manage.piano.hook")}</p>
         <div className="flex flex-wrap gap-2 sm:col-span-2">
           <button
             className="btn btn-primary"
             disabled={plan.isPending || !version.trim() || (!app && !space)}
             data-testid="conferma-pianifica"
           >
-            {plan.isPending ? t("releases.manage.piano.in_corso") : t("releases.manage.piano.conferma")}
+            {plan.isPending ? t("releases.manage.piano.in_progress") : t("releases.manage.piano.conferma")}
           </button>
           <button type="button" className="btn" onClick={onClose}>
             {t("selectors.annulla")}
           </button>
           {!app && !space && (
-            <span className="self-center text-[12.5px] text-muted">{t("releases.manage.piano.serve_ambito")}</span>
+            <span className="self-center text-[12.5px] text-muted">{t("releases.manage.piano.scope_needed")}</span>
           )}
         </div>
         <div className="sm:col-span-2">

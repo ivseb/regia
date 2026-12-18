@@ -55,8 +55,8 @@ export default function RiskConfig() {
   return (
     <>
       <p className="m-0 max-w-3xl text-muted">
-        {t("settings.risk.matriciSogliePoliticaDi")}
-        {!c.can_edit && t("settings.risk.perModificareMatriciE")}
+        {t("settings.risk.matricesThresholdsPolicyOf")}
+        {!c.can_edit && t("settings.risk.toEditMatricesAnd")}
       </p>
       <RegulationsEditor />
       <ComplianceSettings />
@@ -187,7 +187,7 @@ function MatrixEditor({ m, c }: { m: Matrix; c: Config }) {
         }
       >
         {t("settings.risk.matrixTitle", { name: m.name })}
-        {m.default ? t("settings.risk.predefinita") : ""}
+        {m.default ? t("settings.risk.default") : ""}
       </SectionTitle>
       <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
         <Heatmap matrix={x} cells={cells} label={t("settings.risk.matrixBands", { name: x.name })} />
@@ -205,7 +205,7 @@ function MatrixEditor({ m, c }: { m: Matrix; c: Config }) {
                 <input className="field" value={x.name} onChange={(e) => edit((d) => (d.name = e.target.value))} />
               </label>
               <label className="flex w-40 flex-col gap-1">
-                <span className="label">{t("settings.risk.sogliaDiAttenzione")}</span>
+                <span className="label">{t("settings.risk.warningThreshold")}</span>
                 <input
                   className="field"
                   inputMode="numeric"
@@ -221,7 +221,7 @@ function MatrixEditor({ m, c }: { m: Matrix; c: Config }) {
                   checked={x.default}
                   onChange={(e) => edit((d) => (d.default = e.target.checked))}
                 />
-                {t("settings.risk.predefinita2")}
+                {t("settings.risk.default2")}
               </label>
             </div>
             {m.appetite_score !== x.appetite_score &&
@@ -229,9 +229,9 @@ function MatrixEditor({ m, c }: { m: Matrix; c: Config }) {
             {(["likelihood", "impact"] as const).map((kind) => (
               <fieldset key={kind} className="m-0 flex flex-col gap-1 border-0 p-0">
                 <legend className="label mb-1 flex items-center gap-2">
-                  {kind === "likelihood" ? t("settings.risk.probabilita") : t("settings.risk.impatto")}
+                  {kind === "likelihood" ? t("settings.risk.likelihood") : t("settings.risk.impatto")}
                   <Select
-                    aria-label={t("settings.risk.numeroDiLivelli")}
+                    aria-label={t("settings.risk.numberOfLevels")}
                     className="field w-16 py-0"
                     value={x[kind].length}
                     onChange={(e) => resize(kind, Number(e.target.value))}
@@ -288,13 +288,13 @@ function MatrixEditor({ m, c }: { m: Matrix; c: Config }) {
                     )
                   }
                 >
-                  {t("settings.risk.aggiungiUnaFascia")}
+                  {t("settings.risk.addABand")}
                 </button>
               )}
             </fieldset>
             <div className="flex gap-2">
               <button className="btn btn-primary" disabled={save.isPending}>
-                {t("settings.risk.salvaLaMatrice")}
+                {t("settings.risk.saveMatrix")}
               </button>
               <button type="button" className="btn" onClick={() => setDraft(null)}>
                 {t("settings.common.annulla")}
@@ -303,9 +303,7 @@ function MatrixEditor({ m, c }: { m: Matrix; c: Config }) {
             <ErrorNote error={save.error} />
           </form>
         ) : (
-          <p className="m-0 text-[13px] text-muted">
-            {m.description || t("settings.risk.punteggioProbabilitaImpatto")}
-          </p>
+          <p className="m-0 text-[13px] text-muted">{m.description || t("settings.risk.likelihoodImpactScore")}</p>
         )}
       </div>
     </section>
@@ -318,7 +316,7 @@ function BandRow({ b, onChange, onRemove }: { b: Band; onChange: (b: Band) => vo
     <div className="flex flex-wrap items-center gap-2">
       <input
         className="field w-28 font-mono"
-        aria-label={t("settings.risk.chiaveDellaFascia")}
+        aria-label={t("settings.risk.bandKey")}
         value={b.key}
         onChange={(e) => onChange({ ...b, key: e.target.value })}
       />
@@ -345,7 +343,7 @@ function BandRow({ b, onChange, onRemove }: { b: Band; onChange: (b: Band) => vo
       />
       <Select
         className="field w-44"
-        aria-label={t("settings.risk.tono")}
+        aria-label={t("settings.risk.tone")}
         value={b.tone}
         onChange={(e) => onChange({ ...b, tone: e.target.value as Tone })}
       >
@@ -357,7 +355,7 @@ function BandRow({ b, onChange, onRemove }: { b: Band; onChange: (b: Band) => vo
       </Select>
       {onRemove && (
         <button type="button" className="text-[12px] text-muted underline hover:text-danger" onClick={onRemove}>
-          {t("settings.common.togli2")}
+          {t("settings.common.drop2")}
         </button>
       )}
     </div>
@@ -404,18 +402,18 @@ function NewMatrix() {
       }}
     >
       <label className="flex w-56 flex-col gap-1">
-        <span className="label">{t("settings.risk.nuovaMatriceChiave")}</span>
+        <span className="label">{t("settings.risk.newMatrixKey")}</span>
         <input
           className="field font-mono"
           required
           pattern="[a-z][a-z0-9_]*"
           value={key}
           onChange={(e) => setKey(e.target.value)}
-          placeholder={t("settings.risk.esFornitori")}
+          placeholder={t("settings.risk.exSuppliers")}
         />
       </label>
       <button className="btn" disabled={create.isPending}>
-        {t("settings.risk.creaUnaMatrice")}
+        {t("settings.risk.createMatrix")}
       </button>
       <ErrorNote error={create.error} />
     </form>
@@ -440,14 +438,14 @@ function SettingsEditor({ c }: { c: Config }) {
       return { ...x, register_columns: cols };
     });
   return (
-    <section className="flex flex-col gap-3" aria-label={t("settings.risk.preavvisiERegistroDelle")}>
-      <SectionTitle>{t("settings.risk.preavvisiERegistroDelle")}</SectionTitle>
+    <section className="flex flex-col gap-3" aria-label={t("settings.risk.noticesAndLogOf")}>
+      <SectionTitle>{t("settings.risk.noticesAndLogOf")}</SectionTitle>
       <div className="flex flex-wrap gap-3">
         {(
           [
-            ["contract_notice_days", t("settings.risk.preavvisoDeiContrattiGiorni")],
-            ["review_notice_days", t("settings.risk.preavvisoDiRevisioniE")],
-            ["notification_warning_hours", t("settings.risk.preavvisoDelleNotificheNormati")],
+            ["contract_notice_days", t("settings.risk.contractNoticeDays")],
+            ["review_notice_days", t("settings.risk.reviewNoticeAnd")],
+            ["notification_warning_hours", t("settings.risk.regulatoryNotificationNotice")],
           ] as const
         ).map(([k, label]) => (
           <label key={k} className="flex w-60 flex-col gap-1">
@@ -464,7 +462,7 @@ function SettingsEditor({ c }: { c: Config }) {
       </div>
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-1">
-          <h4 className="label m-0">{t("settings.risk.colonneDellExportNell")}</h4>
+          <h4 className="label m-0">{t("settings.risk.exportColumnsIn")}</h4>
           <ol className="m-0 flex list-none flex-col p-0">
             {s.register_columns.map((col, i) => (
               <li key={col.key} className="flex items-center gap-2 border-b border-hair py-1 text-[13px]">
@@ -506,7 +504,7 @@ function SettingsEditor({ c }: { c: Config }) {
                       className="touch-44 text-muted underline hover:text-danger"
                       onClick={() => setS({ ...s, register_columns: s.register_columns.filter((_, j) => j !== i) })}
                     >
-                      {t("settings.common.togli2")}
+                      {t("settings.common.drop2")}
                     </button>
                   </span>
                 )}
@@ -516,7 +514,7 @@ function SettingsEditor({ c }: { c: Config }) {
         </div>
         {c.can_edit && (
           <div className="flex min-w-0 flex-col gap-1">
-            <h4 className="label m-0">{t("settings.risk.colonneDisponibili")}</h4>
+            <h4 className="label m-0">{t("settings.risk.availableColumns")}</h4>
             <ul className="m-0 flex list-none flex-col p-0">
               {c.column_catalog
                 .filter((x) => !keys.includes(x.key))
@@ -532,7 +530,7 @@ function SettingsEditor({ c }: { c: Config }) {
                         setS({ ...s, register_columns: [...s.register_columns, { key: x.key, label: x.label }] })
                       }
                     >
-                      {t("settings.risk.aggiungi")}
+                      {t("settings.risk.add")}
                     </button>
                   </li>
                 ))}
@@ -542,7 +540,7 @@ function SettingsEditor({ c }: { c: Config }) {
       </div>
       {c.can_edit && (
         <button className="btn btn-primary self-start" disabled={save.isPending} onClick={() => save.mutate()}>
-          {t("settings.common.salvaLeImpostazioni")}
+          {t("settings.common.saveSettings")}
         </button>
       )}
       <ErrorNote error={save.error} />
@@ -557,8 +555,8 @@ function PolicyEditor({ c }: { c: Config }) {
   const t = useT();
   const saved = useSaved();
   return (
-    <section className="flex flex-col gap-3" aria-label={t("settings.risk.politicaDiAccettazione")}>
-      <SectionTitle>{t("settings.risk.accettazioneDelRischioResiduo")}</SectionTitle>
+    <section className="flex flex-col gap-3" aria-label={t("settings.risk.acceptancePolicy")}>
+      <SectionTitle>{t("settings.risk.residualRiskAcceptance")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[13px] text-muted">{t("whoApproves.approva.nota.rischi")}</p>
       <WhoApproves stage="@risk_acceptance" canCreate={c.can_edit} onSaved={saved} />
     </section>
@@ -593,7 +591,7 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
             </button>
           ) : (
             <span className="text-[12px] text-muted">
-              {s.active ? t("settings.risk.attivo") : t("settings.common.nonAttivo")}
+              {s.active ? t("settings.risk.attivo") : t("settings.common.inactive")}
             </span>
           )
         }
@@ -649,7 +647,7 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
               <input className="field" value={x.name} onChange={(e) => edit((y) => (y.name = e.target.value))} />
             </label>
             <label className="flex w-40 flex-col gap-1">
-              <span className="label">{t("settings.risk.esitoPositivo")}</span>
+              <span className="label">{t("settings.risk.positiveOutcome")}</span>
               <input
                 className="field"
                 value={x.outcome_name}
@@ -662,7 +660,7 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
             </label>
           </div>
           <label className="flex flex-col gap-1">
-            <span className="label">{t("settings.risk.riferimentoSoloIlRiferimento")}</span>
+            <span className="label">{t("settings.risk.referenceOnlyTheReference")}</span>
             <input
               className="field"
               value={x.reference ?? ""}
@@ -678,7 +676,7 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
             />
           </label>
           <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-            <legend className="label mb-1">{t("settings.risk.criteriCondizioniSuiFatti")}</legend>
+            <legend className="label mb-1">{t("settings.risk.criteriaConditionsOnFacts")}</legend>
             {x.criteria.map((c, i) => (
               <CriterionRow
                 key={i}
@@ -700,18 +698,18 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
                 )
               }
             >
-              {t("settings.risk.aggiungiUnCriterio")}
+              {t("settings.risk.addACriterion")}
             </button>
           </fieldset>
           <ConditionBuilder
-            label={t("settings.risk.regolaDellEsitoUsa")}
+            label={t("settings.risk.outcomeRuleUses")}
             value={x.when}
             onChange={(c) => edit((y) => (y.when = c))}
             facts={outcomeFacts(x.criteria, incidentFacts.facts)}
             empty={t("casa.risk.outcomeNever")}
           />
           <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
-            <legend className="label mb-1">{t("settings.risk.tappeDiNotificaTermini")}</legend>
+            <legend className="label mb-1">{t("settings.risk.notificationDeadlineSteps")}</legend>
             {x.stages.map((st, i) => (
               <StageRow
                 key={i}
@@ -734,13 +732,13 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
                 )
               }
             >
-              {t("settings.risk.aggiungiUnaTappa")}
+              {t("settings.risk.addAStep")}
             </button>
             <Timeline stages={x.stages} />
           </fieldset>
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex w-48 flex-col gap-1">
-              <span className="label">{t("settings.risk.anteprimaSuUnIncidente")}</span>
+              <span className="label">{t("settings.risk.previewOnAnIncident")}</span>
               <input
                 className="field font-mono"
                 placeholder="INC-1"
@@ -759,11 +757,11 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
                 {preview.data.result.criteria
                   .filter((c) => c.met)
                   .map((c) => c.name)
-                  .join(", ") || t("settings.risk.nessunCriterio")}
+                  .join(", ") || t("settings.risk.noCriterion")}
               </span>
             )}
             {preview.data && !preview.data.result && (
-              <span className="text-[13px] text-ok">{t("settings.risk.schemaValido")}</span>
+              <span className="text-[13px] text-ok">{t("settings.risk.validSchema")}</span>
             )}
           </div>
           <div className="flex gap-2">
@@ -831,11 +829,11 @@ function CriterionRow({
       </div>
       <label className="flex items-center gap-1 text-[12.5px]">
         <input type="checkbox" checked={!!c.primary} onChange={(e) => onChange({ ...c, primary: e.target.checked })} />
-        {t("settings.risk.principale2")}
+        {t("settings.risk.main2")}
       </label>
       {onRemove && (
         <button type="button" className="text-[12px] text-muted underline hover:text-danger" onClick={onRemove}>
-          {t("settings.common.togli2")}
+          {t("settings.common.drop2")}
         </button>
       )}
     </div>
@@ -874,7 +872,7 @@ function StageRow({
           className="touch-44 inline-flex items-center text-[12px] text-muted underline hover:text-danger"
           onClick={onRemove}
         >
-          {t("settings.common.togli2")}
+          {t("settings.common.drop2")}
         </button>
       </div>
       <DueRows st={st} earlier={earlier} onChange={(due) => onChange({ ...st, due })} />
@@ -901,17 +899,17 @@ function ImportExport() {
           <SectionTitle>{t("settings.risk.exportEImportJson")}</SectionTitle>
           <textarea
             className="field min-h-32 font-mono text-[12px]"
-            aria-label={t("settings.risk.configurazioneInJson")}
+            aria-label={t("settings.risk.jsonConfiguration")}
             value={raw}
             onChange={(e) => setRaw(e.target.value)}
             placeholder={t("settings.risk.formatRegiaRiskV")}
           />
           <div className="flex gap-2">
             <button className="btn" disabled={exp.isPending} onClick={() => exp.mutate()}>
-              {t("settings.risk.esportaLaConfigurazione")}
+              {t("settings.risk.exportConfiguration")}
             </button>
             <button className="btn btn-primary" disabled={imp.isPending || !raw.trim()} onClick={() => imp.mutate()}>
-              {t("settings.common.importa")}
+              {t("settings.common.import")}
             </button>
             {imp.data && (
               <span className="self-center text-[13px] text-ok">

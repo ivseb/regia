@@ -137,7 +137,7 @@ export function NewRequest() {
           title={tn.create("business_request", t("work.newrequest.typeFallback"))}
         />
         <p role="status" className="m-0 max-w-[70ch] px-4 text-muted md:px-7">
-          {t("shell.ritocchi.nonPuoiCreareRichieste")}
+          {t("shell.tweaks.cannotCreateRequests")}
         </p>
       </>
     );

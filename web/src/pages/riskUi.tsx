@@ -102,7 +102,7 @@ export function Heatmap({
         viewBox={`0 0 ${w} ${h}`}
         className="block h-auto w-full max-w-[460px]"
         role="img"
-        aria-label={tr("governance.riskui.rischi_aperti_sulla_matrice_per", { label, count: total, L, I })}
+        aria-label={tr("governance.riskui.open_risks_on_matrix_by", { label, count: total, L, I })}
       >
         {Array.from({ length: L }, (_, r) => {
           const l = L - r;
@@ -130,7 +130,7 @@ export function Heatmap({
                     key={i}
                     role={onSelect ? "button" : undefined}
                     tabIndex={onSelect && n > 0 ? 0 : undefined}
-                    aria-label={tr("governance.riskui.probabilita_impatto_rischi", { l, i, count: n })}
+                    aria-label={tr("governance.riskui.likelihood_impact_risks", { l, i, count: n })}
                     onClick={() => onSelect?.(n > 0 && !sel && it ? it : null)}
                     onKeyDown={(e) => {
                       if ((e.key === "Enter" || e.key === " ") && it && n > 0) {
@@ -224,7 +224,7 @@ export function Heatmap({
       {legend && (
         <figcaption className="flex flex-col gap-1 text-[12px] text-muted">
           <span>
-            <span className="label mr-1.5">{tr("governance.riskui.probabilita")}</span>
+            <span className="label mr-1.5">{tr("governance.riskui.likelihood")}</span>
             {matrix.likelihood.map((x) => `${x.value} ${x.name}`).join(" · ")}
           </span>
           <span>
@@ -246,9 +246,7 @@ export function Heatmap({
               </span>
             ))}
             {matrix.appetite_score != null && (
-              <span>
-                {tr("governance.riskui.soglia_di_attenzione_oltre", { appetite_score: matrix.appetite_score })}
-              </span>
+              <span>{tr("governance.riskui.warning_threshold_over", { appetite_score: matrix.appetite_score })}</span>
             )}
           </span>
         </figcaption>
@@ -265,8 +263,7 @@ export function Countdown({ due, done }: { due: string | null; done?: boolean })
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
   }, [due, done]);
-  if (!due)
-    return <span className="text-[12.5px] text-muted">{tr("governance.riskui.in_attesa_della_tappa_precedente")}</span>;
+  if (!due) return <span className="text-[12.5px] text-muted">{tr("governance.riskui.pending_previous_step")}</span>;
   if (done) return null;
   const ms = new Date(due).getTime() - now;
   const abs = Math.abs(ms);
@@ -281,7 +278,7 @@ export function Countdown({ due, done }: { due: string | null; done?: boolean })
       role="timer"
       aria-live="off"
     >
-      {ms < 0 ? tr("governance.riskui.scaduta_da", { txt }) : tr("governance.riskui.mancano", { txt })}
+      {ms < 0 ? tr("governance.riskui.overdue_for", { txt }) : tr("governance.riskui.mancano", { txt })}
     </span>
   );
 }
@@ -349,7 +346,9 @@ export function RefList({
             {r.critical && (
               <CriticalFunctionLabel
                 className="ml-1.5"
-                title={norme.dora ? tr("governance.riskui.supporta_una_funzione_critica_o") : tr("common.criticaTitle")}
+                title={
+                  norme.dora ? tr("governance.riskui.supports_a_critical_function_or") : tr("common.criticalTitle")
+                }
               />
             )}
           </span>
@@ -360,7 +359,7 @@ export function RefList({
               disabled={busy}
               onClick={() => onRemove(r)}
             >
-              {tr("governance.riskui.scollega")}
+              {tr("governance.riskui.unlink")}
             </button>
           )}
         </li>

@@ -97,8 +97,8 @@ export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: str
               <ConfirmStep
                 testId="baseline-fissa"
                 label={t("projects.baseline.set")}
-                question={t("projects.governo.baseline.question")}
-                confirmLabel={t("projects.governo.baseline.go")}
+                question={t("projects.governance.baseline.question")}
+                confirmLabel={t("projects.governance.baseline.go")}
                 disabled={busy || plan.items.length === 0}
                 onConfirm={() =>
                   void run(() => projectsApi.createBaseline(refKey, note)).then((ok) => ok && setNote(""))
@@ -200,7 +200,7 @@ function CRRow({
       </div>
       {cr.reason && (
         <p className="m-0 text-[13px]" data-testid="cr-motivo">
-          <span className="label mr-1.5 text-muted">{t("projects.governo.cr.reason")}</span>
+          <span className="label mr-1.5 text-muted">{t("projects.governance.cr.reason")}</span>
           {cr.reason}
         </p>
       )}
@@ -415,10 +415,10 @@ export function CRProposal({ cr }: { cr: ChangeRequest }) {
       {end && (
         <li data-testid="cr-scadenza" className="tabular">
           {cr.current_target
-            ? t("projects.governo.cr.deadline", { from: date(cr.current_target), to: date(end) })
-            : t("projects.governo.cr.deadlineNew", { to: date(end) })}
+            ? t("projects.governance.cr.deadline", { from: date(cr.current_target), to: date(end) })
+            : t("projects.governance.cr.deadlineNew", { to: date(end) })}
           {cr.status === "approved" && (
-            <span className="ml-2 text-muted">{t("projects.governo.cr.deadlineApplied")}</span>
+            <span className="ml-2 text-muted">{t("projects.governance.cr.deadlineApplied")}</span>
           )}
         </li>
       )}
@@ -426,10 +426,10 @@ export function CRProposal({ cr }: { cr: ChangeRequest }) {
         <li data-testid="cr-budget" className="flex flex-col">
           <span className="tabular">
             {cr.current_budget_cents != null
-              ? t("projects.governo.cr.budget", { from: euro(cr.current_budget_cents), to: euro(budget) })
-              : t("projects.governo.cr.budgetNew", { to: euro(budget) })}
+              ? t("projects.governance.cr.budget", { from: euro(cr.current_budget_cents), to: euro(budget) })
+              : t("projects.governance.cr.budgetNew", { to: euro(budget) })}
           </span>
-          <span className="text-[12.5px] text-muted">{t("projects.governo.cr.budgetViaFinance")}</span>
+          <span className="text-[12.5px] text-muted">{t("projects.governance.cr.budgetViaFinance")}</span>
         </li>
       )}
     </ul>
@@ -484,7 +484,7 @@ function AskForm({
       </label>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label">{t("projects.governo.cr.proposedEnd")}</span>
+          <span className="label">{t("projects.governance.cr.proposedEnd")}</span>
           <input
             type="date"
             className="field"
@@ -493,11 +493,11 @@ function AskForm({
             aria-describedby="cr-end-help"
           />
           <span id="cr-end-help" className="text-[12px] text-muted">
-            {t("projects.governo.cr.endHelp")}
+            {t("projects.governance.cr.endHelp")}
           </span>
         </label>
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label">{t("projects.governo.cr.proposedBudget")}</span>
+          <span className="label">{t("projects.governance.cr.proposedBudget")}</span>
           <input
             type="number"
             inputMode="decimal"
@@ -510,7 +510,7 @@ function AskForm({
             aria-invalid={!budgetOk}
           />
           <span id="cr-budget-help" className="text-[12px] text-muted">
-            {t("projects.governo.cr.budgetHelp")}
+            {t("projects.governance.cr.budgetHelp")}
           </span>
         </label>
       </div>

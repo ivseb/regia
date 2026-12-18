@@ -20,9 +20,7 @@ export function IndicatoriPage() {
     mutationFn: indicatorsApi.starter,
     onSuccess: (r) => {
       setMsg(
-        r.added.length > 0
-          ? t("indicators.pacchettoAggiunto", { count: r.added.length })
-          : t("indicators.pacchettoNiente"),
+        r.added.length > 0 ? t("indicators.packageAdded", { count: r.added.length }) : t("indicators.packageNothing"),
       );
       void qc.invalidateQueries({ queryKey: ["indicators"] });
     },
@@ -38,7 +36,7 @@ export function IndicatoriPage() {
         actions={
           canConfigure ? (
             <Link to="/settings/indicators" className="btn no-underline" data-testid="configura-indicatori">
-              {t("indicators.configura")}
+              {t("indicators.configure")}
             </Link>
           ) : undefined
         }
@@ -65,7 +63,7 @@ export function IndicatoriPage() {
                   disabled={starter.isPending}
                   onClick={() => starter.mutate()}
                 >
-                  {t("indicators.aggiungiPacchetto")}
+                  {t("indicators.addPackage")}
                 </button>
               ) : undefined
             }
@@ -130,13 +128,13 @@ function Tab({ ind, canCompute }: { ind: Indicator; canCompute: boolean }) {
       <Trend values={ind.history} unit={ind.unit} target={ind.target} />
       {ind.parts.length > 0 && (
         <div>
-          <p className="label m-0 mb-1">{t("indicators.parti")}</p>
+          <p className="label m-0 mb-1">{t("indicators.parts")}</p>
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[13px]" data-testid="parti-indicatore">
             {ind.parts.map((p) => (
               <li key={p.breakdown_value ?? "_"} className="flex justify-between gap-3">
                 <span className="min-w-0 break-words">
                   {!p.breakdown_value || p.breakdown_value === "_none"
-                    ? t("indicators.parteSenzaValore")
+                    ? t("indicators.partWithoutValue")
                     : p.breakdown_value}
                 </span>
                 <span className="shrink-0 font-semibold">{fmtValue(p.value, ind.unit, t)}</span>
@@ -154,7 +152,7 @@ function Tab({ ind, canCompute }: { ind: Indicator; canCompute: boolean }) {
         </button>
         {canCompute && (
           <button className="btn" disabled={compute.isPending} onClick={() => compute.mutate()}>
-            {t("indicators.ricalcola")}
+            {t("indicators.recalculate")}
           </button>
         )}
       </div>
@@ -164,10 +162,10 @@ function Tab({ ind, canCompute }: { ind: Indicator; canCompute: boolean }) {
           {ind.description && <p className="m-0">{ind.description}</p>}
           {ind.source && <p className="m-0">{t("indicators.fonte", { fonte: ind.source })}</p>}
           {c?.detail?.avg != null && (
-            <p className="m-0">{t("indicators.dettaglioMedia", { v: fmtValue(c.detail.avg, ind.unit, t) })}</p>
+            <p className="m-0">{t("indicators.averageDetail", { v: fmtValue(c.detail.avg, ind.unit, t) })}</p>
           )}
-          {c?.detail?.count != null && <p className="m-0">{t("indicators.dettaglioConto", { n: c.detail.count })}</p>}
-          {c && <p className="m-0">{t("indicators.calcolatoIl", { data: fmtDateTime(c.computed_at) })}</p>}
+          {c?.detail?.count != null && <p className="m-0">{t("indicators.accountDetail", { n: c.detail.count })}</p>}
+          {c && <p className="m-0">{t("indicators.calculatedOn", { data: fmtDateTime(c.computed_at) })}</p>}
         </div>
       )}
     </li>

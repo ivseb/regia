@@ -10,14 +10,14 @@ export default {
     "Prima di cambiare processi, tipi, campi e gate di rilascio in uso, provali in un ambiente di prova: una copia separata della configurazione. Quando va bene, promuovi nel principale solo ciò che scegli.",
 
   "settings.prova.scope.title": "Cosa si copia e cosa si promuove",
-  "settings.prova.scope.copia": "Si copia:",
-  "settings.prova.scope.copiaTesto":
+  "settings.prova.scope.copy": "Si copia:",
+  "settings.prova.scope.copyText":
     "tipi, campi e opzioni, spazi, processi pubblicati, gate di rilascio, organi di governo, tipi di valutazione, cataloghi di requisiti e le impostazioni dei moduli. Se lo chiedi, anche un piccolo campione di elementi con titoli generici e senza testi, valori né persone.",
-  "settings.prova.scope.promuovi": "Si promuove:",
-  "settings.prova.scope.promuoviTesto":
+  "settings.prova.scope.promote": "Si promuove:",
+  "settings.prova.scope.promoteText":
     "campi (con le opzioni), tipi (con i loro campi), processi (come versione nuova pubblicata: le richieste già avviate restano sulla loro, le sposti dalla pagina Processi), gate di rilascio, organi di governo e cataloghi di requisiti. Ogni promozione finisce nel registro di audit di entrambi gli ambienti.",
   "settings.prova.scope.no": "Non si copia né si promuove:",
-  "settings.prova.scope.noTesto":
+  "settings.prova.scope.noText":
     "persone, ruoli e permessi, dati e documenti veri, importi e budget, regole di applicabilità e di efficacia dei controlli, integrazioni e token.",
 
   "settings.prova.none.title": "Non hai ancora un ambiente di prova",
@@ -30,34 +30,34 @@ export default {
   "settings.prova.none.creating": "Creo l'ambiente di prova…",
 
   "settings.prova.linked.title": "Ambiente di prova collegato",
-  "settings.prova.linked.inProva": "Sei nell'ambiente di prova",
+  "settings.prova.linked.inTest": "Sei nell'ambiente di prova",
   "settings.prova.linked.prova": "La prova è «{name}».",
   "settings.prova.linked.principale": "Il principale è «{name}». Qui puoi cambiare tutto senza toccarlo.",
   "settings.prova.linked.date": "Creata il {created} · riallineata il {refreshed}",
   "settings.prova.linked.campione": "con campione di elementi",
   "settings.prova.linked.entra": "Entra nell'ambiente di prova",
-  "settings.prova.linked.tornaPrincipale": "Torna al principale",
-  "settings.prova.linked.ricrea": "Ricrea la prova",
-  "settings.prova.linked.ricreaSpiega":
+  "settings.prova.linked.backToPrimary": "Torna al principale",
+  "settings.prova.linked.recreate": "Ricrea la prova",
+  "settings.prova.linked.recreateExplain":
     "La prova ricomincia da una copia nuova del principale: le modifiche non promosse e gli elementi creati nella prova si perdono.",
-  "settings.prova.linked.ricreaConferma": "Sì, ricrea la prova",
-  "settings.prova.linked.ricreo": "Ricreo la prova…",
+  "settings.prova.linked.recreateConfirm": "Sì, ricrea la prova",
+  "settings.prova.linked.recreating": "Ricreo la prova…",
 
-  "settings.prova.promuovi.title": "Promuovi nel principale",
-  "settings.prova.promuovi.dallaProva":
+  "settings.prova.promote.title": "Promuovi nel principale",
+  "settings.prova.promote.fromTest":
     "Ecco cosa hai cambiato qui rispetto alla copia di partenza. Scegli cosa portare nel principale.",
-  "settings.prova.promuovi.dalPrincipale":
+  "settings.prova.promote.fromMain":
     "Ecco cosa la prova ha cambiato rispetto alla copia di partenza. Per promuovere, scegli cosa portare nel principale.",
-  "settings.prova.promuovi.nessuna": "Nessuna differenza: la prova è uguale al principale.",
-  "settings.prova.promuovi.fatto": {
+  "settings.prova.promote.nessuna": "Nessuna differenza: la prova è uguale al principale.",
+  "settings.prova.promote.fatto": {
     one: "Promosso {count} oggetto nel principale.",
     other: "Promossi {count} oggetti nel principale.",
   },
-  "settings.prova.promuovi.bottone": { one: "Promuovi {count} oggetto", other: "Promuovi {count} oggetti" },
-  "settings.prova.promuovi.promuovo": "Promuovo…",
-  "settings.prova.promuovi.nota":
+  "settings.prova.promote.button": { one: "Promuovi {count} oggetto", other: "Promuovi {count} oggetti" },
+  "settings.prova.promote.promoting": "Promuovo…",
+  "settings.prova.promote.nota":
     "Tutto o niente: se un oggetto non è valido nel principale, non cambia nulla. I processi diventano una versione nuova pubblicata.",
-  "settings.prova.promuovi.scegli": "Promuovi «{name}»",
+  "settings.prova.promote.choose": "Promuovi «{name}»",
 
   "settings.prova.kind.field": "Campi",
   "settings.prova.kind.type": "Tipi",
@@ -68,12 +68,12 @@ export default {
   "settings.prova.change.added": "aggiunto",
   "settings.prova.change.modified": "modificato",
   "settings.prova.change.removed": "tolto",
-  "settings.prova.cosaCambia": "Cosa cambia",
+  "settings.prova.whatChanges": "Cosa cambia",
   "settings.prova.conflitto":
     "Anche il principale è cambiato dopo la copia: promuovendo si sostituisce la sua versione. Non è preselezionato.",
-  "settings.prova.nessunDettaglio": "Nessun altro dettaglio.",
-  "settings.prova.nelPrincipale": "Nel principale",
-  "settings.prova.nellaProva": "Nella prova",
+  "settings.prova.noDetail": "Nessun altro dettaglio.",
+  "settings.prova.inMain": "Nel principale",
+  "settings.prova.inSandbox": "Nella prova",
 
   "settings.prova.sub.field": "Campo «{name}»",
   "settings.prova.sub.option": "Opzione «{name}»",

@@ -61,7 +61,7 @@ export function AreaTabs({ catalog, active }: { catalog?: CatalogTab; active?: E
         className="flex items-start gap-6 overflow-x-auto border-b border-hair px-4 md:px-7"
         data-testid="area-schede"
       >
-        <GroupLabel first>{t("ea.order.gruppoCatalogo")}</GroupLabel>
+        <GroupLabel first>{t("ea.order.catalogGroup")}</GroupLabel>
         {CATALOG_TABS.map((c) => (
           <Link
             key={c.id}
@@ -74,7 +74,7 @@ export function AreaTabs({ catalog, active }: { catalog?: CatalogTab; active?: E
             {t(c.label)}
           </Link>
         ))}
-        <GroupLabel>{t("ea.order.gruppoAnalisi")}</GroupLabel>
+        <GroupLabel>{t("ea.order.analysisGroup")}</GroupLabel>
         {EA_TABS.filter((tab) => moduleOn(me, tab.module ?? "architecture")).map((tab) => (
           <Link
             key={tab.id}
@@ -93,7 +93,7 @@ export function AreaTabs({ catalog, active }: { catalog?: CatalogTab; active?: E
             title={t("ea.order.impostazioni")}
             className={`ml-auto shrink-0 pb-2.5 text-[12.5px] whitespace-nowrap ${active === "impostazioni" ? "font-semibold text-fg" : "text-muted hover:text-fg"}`}
           >
-            {t("ea.order.impostazioniBreve")}
+            {t("ea.order.settingsShort")}
           </Link>
         )}
       </div>

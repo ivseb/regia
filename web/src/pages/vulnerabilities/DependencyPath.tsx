@@ -17,10 +17,10 @@ export function DependencyPath({ path }: { path: DepPath | null | undefined }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5 text-[12.5px]" data-testid="percorso" data-percorso={path.kind}>
       <span className="label text-muted">{tr("remedies.percorso.titolo")}</span>
-      {path.kind === "direct" && <span>{tr("remedies.percorso.diretta")}</span>}
+      {path.kind === "direct" && <span>{tr("remedies.percorso.direct")}</span>}
       {path.kind === "transitive" && (
         <span className="break-words">
-          {tr("remedies.percorso.transitiva")} <span className="font-mono">{path.via.join(" → ")}</span>
+          {tr("remedies.percorso.transitive")} <span className="font-mono">{path.via.join(" → ")}</span>
         </span>
       )}
       {path.kind === "unknown" && (

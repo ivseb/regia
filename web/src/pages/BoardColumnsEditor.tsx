@@ -26,7 +26,7 @@ const MODEL_NAME = {
 const MODEL_TEXT = {
   scrum: "work.boardTeam.models.scrumText",
   kanban: "work.boardTeam.models.kanbanText",
-  supporto: "work.boardTeam.models.supportoText",
+  supporto: "work.boardTeam.models.supportText",
 } as const;
 type ModelKey = keyof typeof MODEL_NAME;
 const BUILTIN_MODELS = (Object.keys(MODEL_NAME) as ModelKey[]).map((k) => ({ key: k, name: k }));

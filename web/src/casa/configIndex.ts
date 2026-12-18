@@ -282,9 +282,9 @@ const DEFS: Def[] = [
     goal: "processes",
     to: "/settings/waivers",
     perms: ["tenant.admin", "process.admin", "devsecops.admin"],
-    title: "waivers.indice.classi.t",
-    description: "waivers.indice.classi.d",
-    keywords: "waivers.indice.classi.k",
+    title: "waivers.indice.classes.t",
+    description: "waivers.indice.classes.d",
+    keywords: "waivers.indice.classes.k",
   },
   {
     id: "scadenze",

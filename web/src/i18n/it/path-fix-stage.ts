@@ -2,36 +2,36 @@
 import type { Source } from "../types";
 
 export default {
-  "path.correggi.title": "Correggi la fase",
-  "path.correggi.intro":
+  "path.fix.title": "Correggi la fase",
+  "path.fix.intro":
     "«{phase}» è un errore? Puoi riportare {key} in una fase che ha già attraversato. Si torna solo indietro, così nessun controllo viene saltato.",
-  "path.correggi.teaser": "È in «{phase}» per errore?",
-  "path.correggi.open": "Correggi la fase…",
-  "path.correggi.where": "In quale fase torna?",
-  "path.correggi.reason": "Perché la correggi?",
-  "path.correggi.reasonHelp": "Obbligatorio: resta nella storia e nel registro delle attività.",
-  "path.correggi.preview": "Che cosa succede",
-  "path.correggi.p.moves": "{key} torna in «{to}».",
-  "path.correggi.p.requester": "Il richiedente, {name}, riceve un avviso, come chi segue la richiesta.",
-  "path.correggi.p.followers": "Chi segue {key} riceve un avviso.",
-  "path.correggi.introOpen":
+  "path.fix.teaser": "È in «{phase}» per errore?",
+  "path.fix.open": "Correggi la fase…",
+  "path.fix.where": "In quale fase torna?",
+  "path.fix.reason": "Perché la correggi?",
+  "path.fix.reasonHelp": "Obbligatorio: resta nella storia e nel registro delle attività.",
+  "path.fix.preview": "Che cosa succede",
+  "path.fix.p.moves": "{key} torna in «{to}».",
+  "path.fix.p.requester": "Il richiedente, {name}, riceve un avviso, come chi segue la richiesta.",
+  "path.fix.p.followers": "Chi segue {key} riceve un avviso.",
+  "path.fix.introOpen":
     "Il passaggio a «{phase}» è stato un errore, per esempio un avvio fatto troppo presto? Puoi riportare {key} in una fase che ha già attraversato. Si torna solo indietro, così nessun controllo viene saltato.",
-  "path.correggi.introLock":
+  "path.fix.introLock":
     "Per cambiare un dato bloccato in «{phase}» riporti {key} in «{to}»: lì il dato si modifica, e poi la richiesta ripassa dalle fasi successive e torna a farsi approvare. Non serve che il passaggio sia stato un errore.",
-  "path.correggi.introLockOther":
+  "path.fix.introLockOther":
     "Per cambiare un dato bloccato in «{phase}» riporti {key} in «{to}»: lì il dato si modifica, e poi {key} ripassa dalle fasi successive, approvazioni comprese. Non serve che il passaggio sia stato un errore.",
-  "path.correggi.reasonLock": "Che cosa cambi e perché?",
-  "path.correggi.p.workStays": "Il lavoro fatto nel frattempo resta: cambia solo la fase.",
-  "path.correggi.p.author": "{name}, che ha creato {key}, riceve un avviso, come chi segue {key}.",
-  "path.correggi.p.approvals": {
+  "path.fix.reasonLock": "Che cosa cambi e perché?",
+  "path.fix.p.workStays": "Il lavoro fatto nel frattempo resta: cambia solo la fase.",
+  "path.fix.p.author": "{name}, che ha creato {key}, riceve un avviso, come chi segue {key}.",
+  "path.fix.p.approvals": {
     one: "L'approvazione in attesa si chiude.",
     other: "Le {count} approvazioni in attesa si chiudono.",
   },
-  "path.correggi.p.noRules":
+  "path.fix.p.noRules":
     "Non scattano le regole di ingresso in «{to}» e il processo non cambia: nessuna versione nuova.",
-  "path.correggi.p.history": "Nella storia resta: corretta da {name}, motivo «{reason}».",
-  "path.correggi.p.reasonMissing": "…",
-  "path.correggi.confirm": "Riporta in «{to}»",
-  "path.correggi.cancel": "Annulla",
-  "path.correggi.done": "Fatto: {key} ora è in «{to}».",
+  "path.fix.p.history": "Nella storia resta: corretta da {name}, motivo «{reason}».",
+  "path.fix.p.reasonMissing": "…",
+  "path.fix.confirm": "Riporta in «{to}»",
+  "path.fix.cancel": "Annulla",
+  "path.fix.done": "Fatto: {key} ora è in «{to}».",
 } satisfies Source;

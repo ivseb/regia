@@ -248,7 +248,7 @@ export function CorrectionBox({ r }: { r: PortalRequest }) {
   const [text, setText] = useState("");
   const [sent, setSent] = useState(false);
   const m = useMutation({
-    mutationFn: () => collab.addComment(r.key, `${t("portal.correggi.signal.head")}\n\n${text.trim()}`),
+    mutationFn: () => collab.addComment(r.key, `${t("portal.fix.signal.head")}\n\n${text.trim()}`),
     onSuccess: () => {
       setSent(true);
       setOpen(false);
@@ -259,7 +259,7 @@ export function CorrectionBox({ r }: { r: PortalRequest }) {
   if (sent) {
     return (
       <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[14px]" data-testid="correzione-segnalata">
-        {t("portal.correggi.signal.sent")}
+        {t("portal.fix.signal.sent")}
       </p>
     );
   }
@@ -271,22 +271,22 @@ export function CorrectionBox({ r }: { r: PortalRequest }) {
         onClick={() => setOpen(true)}
         data-testid="correzione-apri"
       >
-        {t("portal.correggi.signal.open")}
+        {t("portal.fix.signal.open")}
       </button>
     );
   }
   return (
     <form
       className="flex max-w-2xl flex-col gap-2 border-l-2 border-flag pl-3"
-      aria-label={t("portal.correggi.signal.open")}
+      aria-label={t("portal.fix.signal.open")}
       onSubmit={(e) => {
         e.preventDefault();
         if (text.trim()) m.mutate();
       }}
     >
-      <p className="m-0 text-[13px]">{t("portal.correggi.signal.hint")}</p>
+      <p className="m-0 text-[13px]">{t("portal.fix.signal.hint")}</p>
       <label className="flex flex-col gap-1">
-        <span className="label text-muted">{t("portal.correggi.signal.label")}</span>
+        <span className="label text-muted">{t("portal.fix.signal.label")}</span>
         <textarea
           className="field min-h-16"
           required
@@ -297,10 +297,10 @@ export function CorrectionBox({ r }: { r: PortalRequest }) {
       </label>
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary min-h-[44px] md:min-h-0" disabled={m.isPending || !text.trim()}>
-          {t("portal.correggi.signal.send")}
+          {t("portal.fix.signal.send")}
         </button>
         <button type="button" className="btn min-h-[44px] md:min-h-0" onClick={() => setOpen(false)}>
-          {t("portal.correggi.signal.cancel")}
+          {t("portal.fix.signal.cancel")}
         </button>
       </div>
       <ErrorNote error={m.error} />

@@ -64,15 +64,15 @@ export function NextStepBox({ d, id }: { d: ReleaseDetail; id: string }) {
     case "change":
       text = d.can_manage
         ? t("releases.pianificato.passo.change")
-        : t("releases.pianificato.passo.change_altri", { nomi: manager });
+        : t("releases.pianificato.passo.change_others", { nomi: manager });
       break;
     case "authorize":
       text = n.pending
-        ? t("releases.pianificato.passo.in_autorizzazione", {
+        ? t("releases.pianificato.passo.in_authorization", {
             numero: reference,
-            chi: who || t("releases.pianificato.passo.chi_approva"),
+            chi: who || t("releases.pianificato.passo.who_approves"),
           })
-        : t("releases.pianificato.passo.autorizza", {
+        : t("releases.pianificato.passo.authorize", {
             numero: reference,
             fase: n.change_state || "—",
             chi: who
@@ -88,7 +88,7 @@ export function NextStepBox({ d, id }: { d: ReleaseDetail; id: string }) {
       });
       break;
     case "certify":
-      text = t("releases.pianificato.passo.certifica", { numero: reference });
+      text = t("releases.pianificato.passo.certify", { numero: reference });
       break;
   }
   return (
@@ -117,7 +117,7 @@ export function NextStepBox({ d, id }: { d: ReleaseDetail; id: string }) {
             onClick={() => setPanel("modifica")}
             data-testid="scegli-change"
           >
-            {t("releases.pianificato.passo.scegli_change")}
+            {t("releases.pianificato.passo.choose_change")}
           </button>
         )}
         {n.kind === "authorize" && n.change_key && (
@@ -127,7 +127,7 @@ export function NextStepBox({ d, id }: { d: ReleaseDetail; id: string }) {
             className="btn btn-primary no-underline"
             data-testid="apri-change"
           >
-            {t("releases.pianificato.passo.apri_change", { numero: n.change_key })}
+            {t("releases.pianificato.passo.open_change", { numero: n.change_key })}
           </Link>
         )}
         {(n.kind === "pipeline" || n.kind === "authorize") && d.declare?.can && (
@@ -137,7 +137,7 @@ export function NextStepBox({ d, id }: { d: ReleaseDetail; id: string }) {
             onClick={() => setPanel("registra")}
             data-testid="apri-registra"
           >
-            {t("releases.pianificato.registra.apri")}
+            {t("releases.pianificato.registra.open")}
           </button>
         )}
         {n.kind === "certify" && n.change_number && (
@@ -152,15 +152,15 @@ export function NextStepBox({ d, id }: { d: ReleaseDetail; id: string }) {
         )}
         {open && d.can_manage && n.kind !== "change" && p.asset == null && panel !== "modifica" && (
           <button type="button" className="btn" onClick={() => setPanel("modifica")} data-testid="modifica-pianificato">
-            {t("releases.pianificato.modifica.apri")}
+            {t("releases.pianificato.modifica.open")}
           </button>
         )}
       </div>
       {n.kind === "pipeline" && d.declare?.can && panel !== "registra" && (
-        <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("releases.pianificato.passo.senza_pipeline")}</p>
+        <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("releases.pianificato.passo.no_pipeline")}</p>
       )}
       {open && d.declare?.needs_application && (
-        <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("releases.pianificato.registra.serve_app")}</p>
+        <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("releases.pianificato.registra.app_needed")}</p>
       )}
       {panel === "modifica" && <EditPlan d={d} id={id} onClose={() => setPanel("")} />}
       {panel === "registra" && <DeclarePlan d={d} id={id} onClose={() => setPanel("")} />}
@@ -312,7 +312,7 @@ function DeclarePlan({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose
           role="note"
           data-testid="avviso-pipeline"
         >
-          {t("releases.pianificato.registra.avviso_pipeline", {
+          {t("releases.pianificato.registra.pipeline_alert", {
             count: info.pipeline.releases,
             servizio: info.pipeline.service,
             data: date(info.pipeline.last_at),
@@ -341,7 +341,7 @@ function DeclarePlan({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose
               onChange={(e) => setService(e.target.value)}
               data-testid="registra-servizio"
             >
-              <option value="">{t("releases.pianificato.registra.scegli_servizio")}</option>
+              <option value="">{t("releases.pianificato.registra.choose_service")}</option>
               {info.services.map((s) => (
                 <option key={s} value={s}>
                   {s}
@@ -359,7 +359,7 @@ function DeclarePlan({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose
           maxLength={1000}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder={t("releases.pianificato.registra.motivo_esempio")}
+          placeholder={t("releases.pianificato.registra.reason_example")}
           data-testid="registra-motivo"
         />
       </label>
@@ -371,7 +371,7 @@ function DeclarePlan({ d, id, onClose }: { d: ReleaseDetail; id: string; onClose
           data-testid="conferma-registra"
         >
           {declare.isPending
-            ? t("releases.pianificato.registra.in_corso")
+            ? t("releases.pianificato.registra.in_progress")
             : t("releases.pianificato.registra.conferma")}
         </button>
         <button type="button" className="btn" onClick={onClose}>

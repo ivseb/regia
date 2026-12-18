@@ -85,7 +85,7 @@ export function ImportBlock({
               }}
             />
             <button className="btn" disabled={run.isPending} onClick={() => file.current?.click()}>
-              {empty ? t("ea.order.importaCsv") : t("ea.import.importFile")}
+              {empty ? t("ea.order.importCsv") : t("ea.import.importFile")}
             </button>
           </>
         )}
@@ -109,7 +109,7 @@ export function ImportBlock({
             className="btn self-start px-2.5 py-1 text-[12px]"
             onClick={() => void navigator.clipboard?.writeText(EXAMPLES[kind])}
           >
-            {t("ea.order.copiaEsempio")}
+            {t("ea.order.copyExample")}
           </button>
         </div>
       )}

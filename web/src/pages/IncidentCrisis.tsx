@@ -250,11 +250,11 @@ function GdprRow({ p, first }: { p: IncidentPrivacy; first: boolean }) {
           {t("crisis.clock.due", { when: dateTime(p.deadline_at) })}
           {" · "}
           {p.dpos.length > 0
-            ? t("crisis.incident.gdprChi", { dpos: p.dpos.join(", ") })
+            ? t("crisis.incident.gdprWho", { dpos: p.dpos.join(", ") })
             : t("application.breach.noDpo")}
         </span>
         {p.status === "overdue" && (
-          <span className="text-[12.5px] font-semibold text-danger">{t("crisis.incident.gdprScaduta")}</span>
+          <span className="text-[12.5px] font-semibold text-danger">{t("crisis.incident.gdprExpired")}</span>
         )}
       </div>
       <span className={first ? "text-[20px]" : "text-[15px]"}>
@@ -262,7 +262,7 @@ function GdprRow({ p, first }: { p: IncidentPrivacy; first: boolean }) {
       </span>
       {dpoView && (
         <Link to="/privacy" search={{ tab: "breaches" }} className="btn min-h-[44px] justify-center no-underline">
-          {t("crisis.incident.gdprApri")}
+          {t("crisis.incident.gdprOpen")}
         </Link>
       )}
     </div>

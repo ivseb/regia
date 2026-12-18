@@ -3,7 +3,7 @@ import type { Translation } from "../types";
 import type it from "../it/path-request-rules";
 
 export default {
-  "path.hint.fuoriConto": {
+  "path.hint.outsideAccount": {
     one: "{count} optional or unneeded stop is not in the count",
     other: "{count} optional or unneeded stops are not in the count",
   },

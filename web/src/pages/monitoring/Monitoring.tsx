@@ -25,7 +25,7 @@ export function MonitoraggioPage() {
         <ErrorNote error={q.error} />
         {nothing && (
           <p className="m-0 font-semibold" data-testid="tutto-bene">
-            {t("monitoring.tuttoBene")}
+            {t("monitoring.allGood")}
           </p>
         )}
         {d && (

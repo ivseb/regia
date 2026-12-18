@@ -31,8 +31,8 @@ export function BookableFields({ value, onChange }: { value: AgendaFields; onCha
           data-testid="organo-prenotabile"
         />
         <span className="flex flex-col">
-          <span>{t("agenda.organo.prenotabile")}</span>
-          <span className="text-[12.5px] text-muted">{t("agenda.organo.prenotabileAiuto")}</span>
+          <span>{t("agenda.organo.bookable")}</span>
+          <span className="text-[12.5px] text-muted">{t("agenda.organo.bookableHelp")}</span>
         </span>
       </label>
       {value.bookable && (
@@ -58,7 +58,7 @@ export function BookableFields({ value, onChange }: { value: AgendaFields; onCha
               value={value.outcomeDays}
               onChange={(e) => onChange({ ...value, outcomeDays: e.target.value })}
             />
-            <span className="text-[12.5px] text-muted">{t("agenda.organo.giorniAiuto")}</span>
+            <span className="text-[12.5px] text-muted">{t("agenda.organo.daysHelp")}</span>
           </label>
         </div>
       )}

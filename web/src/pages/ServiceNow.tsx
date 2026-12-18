@@ -37,7 +37,7 @@ const TAB_LABELS: Record<ServiceNowTab, Key> = {
   integrations: "servicenow.tab.integrazioni",
   services: "servicenow.tab.servizi",
   incidents: "servicenow.tab.incidenti",
-  syncs: "servicenow.tab.sincronizzazioni",
+  syncs: "servicenow.tab.syncs",
 };
 const NEW = "nuovo";
 const PATH = "/settings/integrations/servicenow";
@@ -877,7 +877,7 @@ function IntegrationPanel({
           {t("servicenow.tab.incidenti")}
         </Link>
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "syncs", integration: it.id }}>
-          {t("servicenow.tab.sincronizzazioni")}
+          {t("servicenow.tab.syncs")}
         </Link>
       </div>
       {result && <TestResultBox r={result} />}

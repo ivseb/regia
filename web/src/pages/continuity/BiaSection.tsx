@@ -137,9 +137,9 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
           {view.capability.title}
         </Link>
         {/* Il titolare: chi l'ha avviata. */}
-        <span className="ml-4 text-muted">{t("continuity.bia.titolare")} </span>
+        <span className="ml-4 text-muted">{t("continuity.bia.holder")} </span>
         <span data-testid="bia-titolare">
-          {view.owner ?? <span className="text-muted">{t("continuity.bia.nessunTitolare")}</span>}
+          {view.owner ?? <span className="text-muted">{t("continuity.bia.noHolder")}</span>}
         </span>
       </p>
       {view.config_changed && (

@@ -595,13 +595,13 @@ export const TREATMENTS: Record<string, string> = {
 };
 export const EVENT_KINDS: Record<string, string> = {
   get detected() {
-    return tr("governance.riskapi.rilevazione");
+    return tr("governance.riskapi.detection");
   },
   get classified() {
     return tr("governance.riskapi.classificazione");
   },
   get contained() {
-    return tr("governance.riskapi.contenimento");
+    return tr("governance.riskapi.containment");
   },
   get resolved() {
     return tr("governance.riskapi.ripristino");
@@ -610,7 +610,7 @@ export const EVENT_KINDS: Record<string, string> = {
     return tr("governance.riskapi.aggiornamento");
   },
   get communication() {
-    return tr("governance.riskapi.comunicazione");
+    return tr("governance.riskapi.communication");
   },
   get decision() {
     return tr("crisis.event.decision");
@@ -627,7 +627,7 @@ export const EVENT_KINDS: Record<string, string> = {
 };
 export const NOTIFICATION_STATUS: Record<string, string> = {
   get pending() {
-    return tr("governance.riskapi.da_preparare");
+    return tr("governance.riskapi.to_prepare");
   },
   get draft() {
     return tr("governance.riskapi.bozza");
@@ -636,6 +636,6 @@ export const NOTIFICATION_STATUS: Record<string, string> = {
     return tr("governance.riskapi.inviata");
   },
   get not_required() {
-    return tr("governance.riskapi.non_dovuta");
+    return tr("governance.riskapi.not_due");
   },
 };

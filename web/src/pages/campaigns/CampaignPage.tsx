@@ -48,7 +48,7 @@ export function CampagnaPage({ id }: { id: string }) {
                 <StatusChip status={c.status} />
                 <span>{t("campaign.esercizio", { year: c.fiscal_year })}</span>
                 {c.status === "closed" && c.closed_at && (
-                  <span>· {t("campaign.chiusaIl", { when: date(c.closed_at) })}</span>
+                  <span>· {t("campaign.closedOn", { when: date(c.closed_at) })}</span>
                 )}
               </div>
               <CeilingBar envelope={c.envelope_cents} used={c.committed_cents} />
@@ -112,12 +112,12 @@ function Azioni({ c }: { c: CampagnaPagina }) {
           onClick={() => open.mutate()}
           data-testid="apri-campagna"
         >
-          {t("campaign.apri")}
+          {t("campaign.open")}
         </button>
       )}
       {c.status === "open" && (
         <button className="btn" onClick={() => setClosing(true)} aria-haspopup="dialog" data-testid="chiudi-campagna">
-          {t("campaign.chiudi")}
+          {t("campaign.close")}
         </button>
       )}
       {open.error && <ErrorNote error={open.error} />}
@@ -144,28 +144,28 @@ function CloseCampaign({ c, onDone }: { c: CampagnaPagina; onDone: () => void })
     <div
       role="dialog"
       aria-modal="false"
-      aria-label={t("campaign.chiudi.titolo")}
+      aria-label={t("campaign.close.titolo")}
       className="fixed inset-x-0 bottom-0 z-30 flex max-h-[85vh] flex-col gap-3 overflow-y-auto border-t-2 border-fg bg-bg p-4 shadow-lg md:inset-x-auto md:right-6 md:bottom-6 md:w-[460px] md:border-2"
       data-testid="chiudi-dialogo"
     >
-      <h2 className="m-0 text-[17px] font-bold">{t("campaign.chiudi.titolo")}</h2>
-      <p className="m-0 text-[13px] text-muted">{t("campaign.chiudi.testo")}</p>
+      <h2 className="m-0 text-[17px] font-bold">{t("campaign.close.titolo")}</h2>
+      <p className="m-0 text-[13px] text-muted">{t("campaign.close.testo")}</p>
       <label className="flex flex-col gap-1">
-        <span className="label text-muted">{t("campaign.chiudi.nota")}</span>
+        <span className="label text-muted">{t("campaign.close.nota")}</span>
         <textarea className="field" rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label text-muted">{t("campaign.chiudi.sposta")}</span>
+        <span className="label text-muted">{t("campaign.close.sposta")}</span>
         <OptionSelect
           className="field"
           value={move}
           onChange={setMove}
-          noneLabel={t("campaign.chiudi.restano")}
+          noneLabel={t("campaign.close.remain")}
           options={(type.data?.states ?? [])
             .filter((s) => s.category !== "done")
             .map((s) => ({ value: s.name, label: stateName(s.name, s.labels) }))}
         />
-        <span className="text-[12px] text-muted">{t("campaign.chiudi.spostaAiuto", { year: c.fiscal_year })}</span>
+        <span className="text-[12px] text-muted">{t("campaign.close.moveHelp", { year: c.fiscal_year })}</span>
       </label>
       <ErrorNote error={close.error} />
       <div className="flex flex-wrap gap-2">
@@ -175,7 +175,7 @@ function CloseCampaign({ c, onDone }: { c: CampagnaPagina; onDone: () => void })
           onClick={() => close.mutate()}
           data-testid="conferma-chiusura"
         >
-          {t("campaign.chiudi.conferma")}
+          {t("campaign.close.conferma")}
         </button>
         <button className="btn" onClick={onDone}>
           {t("common.cancel")}

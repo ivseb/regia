@@ -39,7 +39,7 @@ const TAB_LABELS: Record<GitLabTab, Key> = {
   integrations: "gitlab.tab.integrazioni",
   projects: "gitlab.tab.progetti",
   profiles: "gitlab.tab.profili",
-  syncs: "gitlab.tab.sincronizzazioni",
+  syncs: "gitlab.tab.syncs",
 };
 const NEW = "nuovo";
 const PATH = "/settings/integrations/gitlab";
@@ -522,8 +522,8 @@ function IntegrationForm({
           <span className="label">{t("gitlab.env")}</span>
           <input
             className="field font-mono"
-            placeholder={t("environments.pubblicata.campo_vuoto")}
-            title={t("environments.pubblicata.campo_aiuto")}
+            placeholder={t("environments.pubblicata.field_empty")}
+            title={t("environments.pubblicata.field_help")}
             value={env}
             aria-invalid={bad("release_environment")}
             onChange={(e) => setEnv(e.target.value)}
@@ -713,7 +713,7 @@ function IntegrationPanel({
           {t("gitlab.tab.progetti")}
         </Link>
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "syncs", integration: it.id }}>
-          {t("gitlab.tab.sincronizzazioni")}
+          {t("gitlab.tab.syncs")}
         </Link>
       </div>
       {result && (
@@ -1458,7 +1458,7 @@ function PreviewResult({ p }: { p: Preview }) {
         <dl className="m-0">
           <KV label="Release">
             <Trans
-              k={r.environment ? "gitlab.releaseLine" : "environments.pubblicata.connettore"}
+              k={r.environment ? "gitlab.releaseLine" : "environments.pubblicata.connector"}
               params={{ environment: r.environment, date: dateTime(r.at) }}
               slots={{
                 tag: <span className="font-mono">{p.release_tag}</span>,

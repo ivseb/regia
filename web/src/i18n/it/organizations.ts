@@ -5,8 +5,8 @@ import type { Source } from "../types";
 export default {
   "organizations.path": "piattaforma / organizzazioni",
   "organizations.title": "Organizzazioni",
-  "organizations.gestisci": "Gestisci organizzazioni",
-  "organizations.riservato": "Questa pagina è riservata al superamministratore dell'istanza.",
+  "organizations.manage": "Gestisci organizzazioni",
+  "organizations.confidential": "Questa pagina è riservata al superamministratore dell'istanza.",
   "organizations.intro":
     "Un'organizzazione è uno spazio separato, con le sue persone, i suoi dati e le sue impostazioni: niente di quello che c'è in una si vede nelle altre. Creandola ne diventi amministratore con il tuo account.",
   "organizations.entra": "Entra",
@@ -18,10 +18,10 @@ export default {
   "organizations.nuova.lingua": "Lingua",
   "organizations.nuova.linguaHelp": "È la lingua dei nomi di tipi, fasi, ruoli e processi di partenza.",
   "organizations.nuova.valuta": "Valuta base",
-  "organizations.nuova.altroAdmin": "Un altro amministratore (facoltativo)",
-  "organizations.nuova.altroAdminHelp": "Se la scrivi, la persona riceve un invito con il ruolo di amministratore.",
+  "organizations.nuova.otherAdmin": "Un altro amministratore (facoltativo)",
+  "organizations.nuova.otherAdminHelp": "Se la scrivi, la persona riceve un invito con il ruolo di amministratore.",
   "organizations.nuova.crea": "Crea organizzazione",
-  "organizations.nuova.creando": "Creazione in corso…",
+  "organizations.nuova.creating": "Creazione in corso…",
 
   "organizations.fatto.title": "«{name}» è pronta",
   "organizations.fatto.testo":
@@ -37,34 +37,35 @@ export default {
     "Chi ha già un account su questa istanza lo riusa: con la stessa email entra anche nella nuova organizzazione e le cambia dal menu in alto.",
   "organizations.persone.vai": "Entra e apri Persone e accessi",
 
-  "organizations.invito.inviato": "Invito inviato per email a {email}.",
-  "organizations.invito.copia": "Invito pronto per {email}: l'istanza non invia email, copia il link e consegnalo tu.",
-  "organizations.invito.link": "Link di invito",
-  "organizations.invito.errore":
+  "organizations.invitation.inviato": "Invito inviato per email a {email}.",
+  "organizations.invitation.copy":
+    "Invito pronto per {email}: l'istanza non invia email, copia il link e consegnalo tu.",
+  "organizations.invitation.link": "Link di invito",
+  "organizations.invitation.errore":
     "L'organizzazione è stata creata, ma l'invito all'altro amministratore non è riuscito: puoi rifarlo da Persone e accessi.",
 
   "organizations.elenco.title": "Organizzazioni dell'istanza",
   "organizations.elenco.persone": { one: "{count} persona", other: "{count} persone" },
   "organizations.elenco.attiva": "Sei qui",
-  "organizations.elenco.nonMembro": "Non ne fai parte",
-  "organizations.entraDUfficio": "Entra d'ufficio",
-  "organizations.dUfficio.effetto":
+  "organizations.elenco.nonMember": "Non ne fai parte",
+  "organizations.enterExOfficio": "Entra d'ufficio",
+  "organizations.automatically.effect":
     "Entrando diventi membro con il ruolo di amministratore: lo trovi in Persone e accessi e nel registro dell'organizzazione.",
   "organizations.altre": "Altre (entri d'ufficio)",
 
   "organizations.stato.attiva": "Attiva",
   "organizations.stato.sospesa": "Sospesa",
   "organizations.stato.etichetta": "Stato",
-  "organizations.rinomina": "Rinomina",
-  "organizations.rinomina.nome": "Nome dell'organizzazione {name}",
-  "organizations.rinomina.salva": "Salva",
-  "organizations.rinomina.annulla": "Annulla",
-  "organizations.sospendi": "Sospendi",
-  "organizations.sospendi.sicuro": "Sì, sospendi",
-  "organizations.sospendi.effetto":
+  "organizations.rename": "Rinomina",
+  "organizations.rename.nome": "Nome dell'organizzazione {name}",
+  "organizations.rename.salva": "Salva",
+  "organizations.rename.annulla": "Annulla",
+  "organizations.suspend": "Sospendi",
+  "organizations.suspend.safe": "Sì, sospendi",
+  "organizations.suspend.effect":
     "I membri non potranno più entrare finché non la riattivi. I dati restano: non viene cancellato niente.",
-  "organizations.sospendi.stessa": "Non puoi sospendere l'organizzazione in cui stai lavorando: entra in un'altra.",
-  "organizations.riattiva": "Riattiva",
+  "organizations.suspend.same": "Non puoi sospendere l'organizzazione in cui stai lavorando: entra in un'altra.",
+  "organizations.reactivate": "Riattiva",
   "organizations.altrove": "{key} sta nell'altra tua organizzazione «{name}», non in questa.",
   "organizations.vaiA": "Vai a «{name}»",
   "organizations.conDaFare": {
@@ -72,7 +73,7 @@ export default {
     one: "{name} · {count} da fare",
     other: "{name} · {count} da fare",
   },
-  "organizations.sospesaTra": "{name} (sospesa)",
+  "organizations.suspendedBetween": "{name} (sospesa)",
 
   "organizations.sospesa.title": "Organizzazione sospesa",
   "organizations.sospesa.testo": {

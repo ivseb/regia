@@ -328,7 +328,7 @@ function EditApplication({
           checked={f.critical}
           onChange={(e) => setF({ ...f, critical: e.target.checked })}
         />
-        <span>{norme.dora ? t("application.critical") : t("shell.ritocchi.funzioneCritica")}</span>
+        <span>{norme.dora ? t("application.critical") : t("shell.tweaks.criticalFunction")}</span>
       </label>
       <div className="sm:col-span-2">
         <DataKindsPicker value={f.data} onChange={(v) => setF({ ...f, data: v })} disabled={!full} />

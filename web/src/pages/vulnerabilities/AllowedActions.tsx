@@ -60,10 +60,10 @@ const ENGINE_NAME: Record<string, string> = {
   github: "GitHub Actions", // i18n-ok: nome del prodotto
   gitlab: "GitLab CI", // i18n-ok: nome del prodotto
   get gitea() {
-    return tr("gitea.operazioni.motore");
+    return tr("gitea.operazioni.engine");
   },
   get simulated() {
-    return tr("vulnerabilities.op.motore.simulated");
+    return tr("vulnerabilities.op.engine.simulated");
   },
 };
 const FILE_ESEMPIO: Record<string, string> = {
@@ -77,7 +77,7 @@ const KEY = ["ops-catalog"];
 
 /** La spiegazione della credenziale di avvio: su Gitea un token con scrittura sul repository. */
 const credentialHint = (engine: string | undefined) =>
-  engine === "gitea" ? tr("gitea.operazioni.credenziale_hint") : tr("vulnerabilities.op.azione.credenziale_hint");
+  engine === "gitea" ? tr("gitea.operazioni.credential_hint") : tr("vulnerabilities.op.azione.credential_hint");
 
 export function AllowedActions() {
   const q = useQuery({ queryKey: KEY, queryFn: opsApi.catalog });
@@ -117,10 +117,10 @@ function Contenuto({ c }: { c: Catalog }) {
           <NewAction c={c} onClose={() => setAdding(false)} />
         ) : (
           <button type="button" className="btn self-start" onClick={() => setAdding(true)}>
-            {tr("vulnerabilities.op.azioni.aggiungi")}
+            {tr("vulnerabilities.op.azioni.add")}
           </button>
         ))}
-      {!c.can_manage && <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.op.azioni.sola_lettura")}</p>}
+      {!c.can_manage && <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.op.azioni.read_only")}</p>}
       <LimitsForm c={c} />
     </>
   );
@@ -180,7 +180,7 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
       </div>
       <p className="m-0 text-[12.5px] text-muted">{STATE_HINT[a.state]?.(a.blocked)}</p>
       <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1 text-[12.5px]">
-        <dt className="label text-muted">{tr("vulnerabilities.op.azione.motore")}</dt>
+        <dt className="label text-muted">{tr("vulnerabilities.op.azione.engine")}</dt>
         <dd className="m-0">
           {ENGINE_NAME[a.engine] ?? a.engine}
           {a.integration ? ` · ${a.integration}` : ""}
@@ -192,17 +192,17 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
         <dt className="label text-muted">{tr("vulnerabilities.op.azione.credenziale")}</dt>
         <dd className="m-0" data-testid="credenziale">
           {a.trigger_set
-            ? tr("vulnerabilities.op.azione.credenziale_si", { when: a.trigger_set_at ? ago(a.trigger_set_at) : "" })
+            ? tr("vulnerabilities.op.azione.credential_yes", { when: a.trigger_set_at ? ago(a.trigger_set_at) : "" })
             : a.trigger_via === "app"
-              ? tr("gitea.operazioni.credenziale_app")
-              : tr("vulnerabilities.op.azione.credenziale_no")}
+              ? tr("gitea.operazioni.app_credential")
+              : tr("vulnerabilities.op.azione.credential_no")}
         </dd>
       </dl>
 
       <div className="flex flex-col gap-1.5">
-        <span className="label text-muted">{tr("vulnerabilities.op.azione.approvati")}</span>
+        <span className="label text-muted">{tr("vulnerabilities.op.azione.approved_pl")}</span>
         {a.approved.length === 0 && (
-          <span className="text-[12.5px] text-muted">{tr("vulnerabilities.op.azione.nessuno_approvato")}</span>
+          <span className="text-[12.5px] text-muted">{tr("vulnerabilities.op.azione.none_approved")}</span>
         )}
         {a.approved.map((s) => (
           <span key={s.sha} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
@@ -217,7 +217,7 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
                 disabled={revoke.isPending}
                 onClick={() => revoke.mutate(s.sha)}
               >
-                {tr("vulnerabilities.op.azione.togli")}
+                {tr("vulnerabilities.op.azione.drop")}
               </button>
             )}
             {s.note && (
@@ -231,7 +231,7 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
 
       {nuovi.length > 0 && (
         <div className="flex flex-col gap-1.5" data-testid="da-approvare">
-          <span className="label text-muted">{tr("vulnerabilities.op.azione.da_approvare")}</span>
+          <span className="label text-muted">{tr("vulnerabilities.op.azione.to_approve")}</span>
           {approvals.controls}
           {approvals.items.map((n) => (
             <span key={n.sha} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
@@ -262,25 +262,25 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
 
       {withoutFile.length > 0 && (
         <div className="flex flex-col gap-1 border-l-2 border-hair pl-3" data-testid="senza-file">
-          <span className="label text-muted">{tr("vulnerabilities.op.azione.senza_file")}</span>
+          <span className="label text-muted">{tr("vulnerabilities.op.azione.no_file")}</span>
           {missing.controls}
           <span className="text-[12.5px] font-medium">{missing.items.map((f) => f.service).join(", ")}</span>
           <span className="max-w-3xl text-[12.5px] text-muted">
-            {tr("vulnerabilities.op.azione.senza_file_spiega", { file: a.workflow, ramo: a.ref })}
+            {tr("vulnerabilities.op.azione.no_file_explain", { file: a.workflow, ramo: a.ref })}
           </span>
         </div>
       )}
 
       {errori.length > 0 && (
         <div className="flex flex-col gap-1 border-l-2 border-danger pl-3" data-testid="non-letti">
-          <span className="label text-danger">{tr("vulnerabilities.op.azione.non_letti")}</span>
+          <span className="label text-danger">{tr("vulnerabilities.op.azione.unread")}</span>
           {errors.controls}
           {errors.items.map((f) => (
             <span key={f.service_id} className="text-[12.5px] break-words">
               <span className="font-medium">{f.service}</span>: <span className="text-muted">{f.error}</span>
             </span>
           ))}
-          <span className="max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilities.op.azione.non_letti_spiega")}</span>
+          <span className="max-w-3xl text-[12.5px] text-muted">{tr("vulnerabilities.op.azione.unread_explain")}</span>
         </div>
       )}
 
@@ -291,8 +291,8 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
             <label className="flex max-w-md flex-col gap-1">
               <span className="label">
                 {a.trigger_set
-                  ? tr("vulnerabilities.op.azione.sostituisci_credenziale")
-                  : tr("vulnerabilities.op.azione.imposta_credenziale")}
+                  ? tr("vulnerabilities.op.azione.replace_credential")
+                  : tr("vulnerabilities.op.azione.set_credential")}
               </span>
               <input
                 className="field font-mono"
@@ -303,7 +303,7 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
               />
               <span className="text-[12px] text-muted">{credentialHint(a.engine)}</span>
               {a.trigger_via === "app" && !a.trigger_set && (
-                <span className="text-[12px] text-muted">{tr("gitea.operazioni.credenziale_app_hint")}</span>
+                <span className="text-[12px] text-muted">{tr("gitea.operazioni.app_credential_hint")}</span>
               )}
             </label>
             {a.engine === "simulated" && (
@@ -316,7 +316,7 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
                   value={rev}
                   onChange={(e) => setRev(e.target.value)}
                 />
-                <span className="text-[12px] text-muted">{tr("vulnerabilities.op.azione.revisione_hint")}</span>
+                <span className="text-[12px] text-muted">{tr("vulnerabilities.op.azione.review_hint")}</span>
               </label>
             )}
             <div className="flex flex-wrap gap-2">
@@ -340,7 +340,7 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
                   disabled={upd.isPending}
                   onClick={() => upd.mutate({ remove_trigger_token: true })}
                 >
-                  {tr("vulnerabilities.op.azione.togli_credenziale")}
+                  {tr("vulnerabilities.op.azione.drop_credential")}
                 </button>
               )}
               <button
@@ -349,7 +349,7 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
                 disabled={upd.isPending}
                 onClick={() => upd.mutate({ enabled: !a.enabled })}
               >
-                {a.enabled ? tr("vulnerabilities.op.azione.spegni") : tr("vulnerabilities.op.azione.accendi")}
+                {a.enabled ? tr("vulnerabilities.op.azione.turnOff") : tr("vulnerabilities.op.azione.turnOn")}
               </button>
             </div>
             <ErrorNote error={upd.error} />
@@ -362,7 +362,7 @@ function Azione({ a, c }: { a: ActionView; c: Catalog }) {
           <button type="button" className="btn" disabled={check.isPending} onClick={() => check.mutate()}>
             {tr("vulnerabilities.op.azione.verifica")}
           </button>
-          <span className="text-[12px] text-muted">{tr("vulnerabilities.op.azione.verifica_hint")}</span>
+          <span className="text-[12px] text-muted">{tr("vulnerabilities.op.azione.verify_hint")}</span>
         </div>
       )}
       <ErrorNote error={check.error ?? approve.error ?? revoke.error} />
@@ -431,7 +431,7 @@ function NewAction({ c, onClose }: { c: Catalog; onClose: () => void }) {
             <span className="text-[12px] text-muted">{tr("panels.az.ingressi", { inputs: INGRESSI[x.kind]! })}</span>
           )}
           {(x.kind === "merge_update" || x.kind === "prepare_release") && (
-            <span className="text-[12px] text-muted">{tr("panels.az.a_parte")}</span>
+            <span className="text-[12px] text-muted">{tr("panels.az.separately")}</span>
           )}
         </label>
         <label className="flex flex-col gap-1">
@@ -439,7 +439,7 @@ function NewAction({ c, onClose }: { c: Catalog; onClose: () => void }) {
           <input className="field" required value={x.name} onChange={(e) => set({ name: e.target.value })} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("vulnerabilities.op.azione.motore")}</span>
+          <span className="label">{tr("vulnerabilities.op.azione.engine")}</span>
           <Select
             className="field"
             value={x.engine}
@@ -484,7 +484,7 @@ function NewAction({ c, onClose }: { c: Catalog; onClose: () => void }) {
           <input className="field font-mono" required value={x.ref} onChange={(e) => set({ ref: e.target.value })} />
         </label>
         <label className="flex flex-col gap-1 md:col-span-2">
-          <span className="label">{tr("vulnerabilities.op.azione.imposta_credenziale")}</span>
+          <span className="label">{tr("vulnerabilities.op.azione.set_credential")}</span>
           <input
             className="field font-mono"
             type="password"
@@ -540,24 +540,24 @@ function LimitsForm({ c }: { c: Catalog }) {
   );
   return (
     <div className="flex flex-col gap-3 border-t border-hair pt-4" data-testid="limiti-operazioni">
-      <span className="font-semibold">{tr("vulnerabilities.op.limiti.titolo")}</span>
+      <span className="font-semibold">{tr("vulnerabilities.op.limits.titolo")}</span>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {field(
           "per_service_hour",
-          tr("vulnerabilities.op.limiti.servizio"),
-          tr("vulnerabilities.op.limiti.servizio_hint"),
+          tr("vulnerabilities.op.limits.servizio"),
+          tr("vulnerabilities.op.limits.service_hint"),
           1000,
         )}
         {field(
           "per_tenant_hour",
-          tr("vulnerabilities.op.limiti.organizzazione"),
-          tr("vulnerabilities.op.limiti.organizzazione_hint"),
+          tr("vulnerabilities.op.limits.organizzazione"),
+          tr("vulnerabilities.op.limits.organization_hint"),
           10000,
         )}
         {field(
           "window_minutes",
-          tr("vulnerabilities.op.limiti.finestra"),
-          tr("vulnerabilities.op.limiti.finestra_hint"),
+          tr("vulnerabilities.op.limits.finestra"),
+          tr("vulnerabilities.op.limits.window_hint"),
           1440,
         )}
       </div>
@@ -569,11 +569,11 @@ function LimitsForm({ c }: { c: Catalog }) {
             disabled={m.isPending || !dirty || bad.length > 0}
             onClick={() => m.mutate()}
           >
-            {tr("vulnerabilities.op.limiti.salva")}
+            {tr("vulnerabilities.op.limits.salva")}
           </button>
           {m.isSuccess && !dirty && (
             <span className="text-[12.5px] text-ok" role="status">
-              {tr("vulnerabilities.op.limiti.salvati")}
+              {tr("vulnerabilities.op.limits.saved")}
             </span>
           )}
           <ErrorNote error={m.error} />

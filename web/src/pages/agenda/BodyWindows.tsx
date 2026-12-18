@@ -55,11 +55,11 @@ export function BodyWindows({ body, defaultOpen = false }: { body: GovBody; defa
         >
           {t("agenda.finestre.titolo", { body: body.name })}
         </button>
-        <span className="text-[12.5px] text-muted">{t("agenda.finestre.libere", { count: freeOnes })}</span>
+        <span className="text-[12.5px] text-muted">{t("agenda.finestre.freeOnes", { count: freeOnes })}</span>
       </div>
       {!open && upcoming.length > 0 && (
         <p className="m-0 text-[12.5px] text-muted" data-testid="finestre-prossime">
-          {t("bodies.finestre.prossime", {
+          {t("bodies.finestre.upcoming", {
             dates: upcoming
               .slice(0, 3)
               .map((s) => slotWhen({ scheduled_at: s.scheduled_at, duration_minutes: null }))
@@ -84,7 +84,7 @@ export function BodyWindows({ body, defaultOpen = false }: { body: GovBody; defa
                 data-testid="cambia-serie"
                 onClick={() => setMove(sposta && !sposta.only ? null : {})}
               >
-                {t("bodies.sposta.apri")}
+                {t("bodies.sposta.open")}
               </button>
               {sposta && (
                 <MoveSeries
@@ -134,7 +134,7 @@ function Riga({ slot, canManage, onMove }: { slot: Slot; canManage: boolean; onM
         </Link>
         {slot.location && <span className="text-[12.5px] text-muted">{slot.location}</span>}
         <Chip tone={slot.free === 0 ? "flag" : ""}>
-          {t("agenda.finestre.posti", { free: slot.free, capacity: slot.capacity })}
+          {t("agenda.finestre.seats", { free: slot.free, capacity: slot.capacity })}
         </Chip>
         {chiusa && <Chip>{t(`work.governance.status.${slot.status as "held"}`)}</Chip>}
         {canManage && !chiusa && (
@@ -157,7 +157,7 @@ function Riga({ slot, canManage, onMove }: { slot: Slot; canManage: boolean; onM
         >
           {slot.booked > 0 && (
             <div className="flex flex-col gap-1 text-[12.5px]" data-testid="finestra-cadono">
-              <p className="m-0 font-semibold">{t("agenda.finestre.cadono", { count: slot.booked })}</p>
+              <p className="m-0 font-semibold">{t("agenda.finestre.fall", { count: slot.booked })}</p>
               {(slot.bookers ?? []).length > 0 && (
                 <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                   {(slot.bookers ?? []).map((b) => (
@@ -169,15 +169,15 @@ function Riga({ slot, canManage, onMove }: { slot: Slot; canManage: boolean; onM
                 </ul>
               )}
               <p className="m-0 text-muted">
-                {t("bodies.finestre.spostaInvece")}{" "}
+                {t("bodies.finestre.moveInstead")}{" "}
                 <button type="button" className="text-accent underline" onClick={onMove} data-testid="sposta-invece">
-                  {t("bodies.finestre.spostaQuesta")}
+                  {t("bodies.finestre.moveThis")}
                 </button>
               </p>
             </div>
           )}
           <label className="flex flex-col gap-1 text-[12.5px]">
-            <span className="text-muted">{t("agenda.finestre.perche")}</span>
+            <span className="text-muted">{t("agenda.finestre.why")}</span>
             <input
               className="field"
               required
@@ -188,7 +188,7 @@ function Riga({ slot, canManage, onMove }: { slot: Slot; canManage: boolean; onM
           </label>
           <div className="flex gap-2">
             <button className="btn btn-primary touch-44" disabled={cancel.isPending || !reason.trim()}>
-              {t("agenda.finestre.confermaAnnulla")}
+              {t("agenda.finestre.confirmCancel")}
             </button>
             <button type="button" className="btn touch-44" onClick={() => setCancel(false)}>
               {t("agenda.indietro")}
@@ -253,7 +253,7 @@ function MoveSeries({ slots, only, onDone }: { slots: Slot[]; only?: Slot; onDon
           {t("bodies.sposta.fatto", { count: done.moves, notified: done.notified })}
         </p>
         <button type="button" className="btn touch-44 w-fit" onClick={onDone}>
-          {t("bodies.sposta.chiudi")}
+          {t("bodies.sposta.close")}
         </button>
       </div>
     );
@@ -267,7 +267,7 @@ function MoveSeries({ slots, only, onDone }: { slots: Slot[]; only?: Slot; onDon
         run.mutate();
       }}
     >
-      <p className="m-0 text-[12.5px] text-muted">{only ? t("bodies.sposta.aiutoUna") : t("bodies.sposta.aiuto")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{only ? t("bodies.sposta.helpA") : t("bodies.sposta.aiuto")}</p>
       {!only && serie.length > 1 && (
         <label className="flex flex-col gap-1">
           <span className="label">{t("bodies.sposta.quale")}</span>
@@ -290,7 +290,7 @@ function MoveSeries({ slots, only, onDone }: { slots: Slot[]; only?: Slot; onDon
       )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">
-          <span className="label">{t("bodies.sposta.nuovoGiorno")}</span>
+          <span className="label">{t("bodies.sposta.newDay")}</span>
           <Select className="field" value={weekday} onChange={(e) => setWeekday(e.target.value)}>
             {[1, 2, 3, 4, 5, 6, 7].map((d) => (
               <option key={d} value={String(d)}>
@@ -300,7 +300,7 @@ function MoveSeries({ slots, only, onDone }: { slots: Slot[]; only?: Slot; onDon
           </Select>
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("bodies.sposta.nuovaOra")}</span>
+          <span className="label">{t("bodies.sposta.newTime")}</span>
           <input className="field" type="time" required value={time} onChange={(e) => setTime(e.target.value)} />
         </label>
       </div>
@@ -315,10 +315,8 @@ function MoveSeries({ slots, only, onDone }: { slots: Slot[]; only?: Slot; onDon
               to: dayOf(p.moves[0]?.to),
               last: dayOf(p.moves[p.moves.length - 1]?.to),
             })}{" "}
-            {p.bookings > 0
-              ? t("bodies.sposta.prenotazioni", { count: p.bookings })
-              : t("bodies.sposta.nessunaPrenotazione")}{" "}
-            {t("bodies.sposta.avvisati", { count: p.notified })}
+            {p.bookings > 0 ? t("bodies.sposta.bookings", { count: p.bookings }) : t("bodies.sposta.noBooking")}{" "}
+            {t("bodies.sposta.notified", { count: p.notified })}
           </p>
           {feste.length > 0 && (
             <p className="m-0 font-semibold text-flag" role="alert" data-testid="sposta-feste">
@@ -441,7 +439,7 @@ function Pubblica({ body, luogo }: { body: GovBody; luogo: string }) {
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("agenda.pubblica.posti")}</span>
+          <span className="label">{t("agenda.pubblica.seats")}</span>
           <input
             className="field font-mono"
             type="number"
@@ -453,7 +451,7 @@ function Pubblica({ body, luogo }: { body: GovBody; luogo: string }) {
           />
         </label>
         <label className="flex flex-col gap-1 sm:col-span-2">
-          <span className="label">{t("agenda.pubblica.luogo")}</span>
+          <span className="label">{t("agenda.pubblica.place")}</span>
           <input className="field" maxLength={200} value={location} onChange={(e) => setPlace(e.target.value)} />
         </label>
       </div>
@@ -484,7 +482,7 @@ function Pubblica({ body, luogo }: { body: GovBody; luogo: string }) {
       )}
       <div className="flex flex-wrap items-center gap-3">
         <button className="btn btn-primary touch-44" disabled={publish.isPending}>
-          {t("agenda.pubblica.invia")}
+          {t("agenda.pubblica.send")}
         </button>
         {done && (
           <span className="text-[12.5px] font-semibold text-ok" role="status" data-testid="finestre-pubblicate">

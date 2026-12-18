@@ -55,9 +55,9 @@ export function AccessExplainSection({ id }: { id: string }) {
   const x = q.data;
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle>{t("settings.adminAccess.daDoveArrivanoI")}</SectionTitle>
+      <SectionTitle>{t("settings.adminAccess.whereDoTheyComeFrom")}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">
-        {x.inheritance ? t("settings.adminAccess.iRuoliDiUn") : t("settings.adminAccess.iRuoliDiUn2")}
+        {x.inheritance ? t("settings.adminAccess.rolesOfA") : t("settings.adminAccess.rolesOfA2")}
       </p>
       <ul className="m-0 flex list-none flex-col p-0">
         {x.grants.map((g, i) => (
@@ -69,7 +69,7 @@ export function AccessExplainSection({ id }: { id: string }) {
             </span>
           </li>
         ))}
-        {x.grants.length === 0 && <li className="py-1.5 text-muted">{t("settings.adminAccess.nessunRuolo")}</li>}
+        {x.grants.length === 0 && <li className="py-1.5 text-muted">{t("settings.adminAccess.noRole")}</li>}
       </ul>
       {x.permissions.length > 0 && (
         <details className="text-[12.5px]">
@@ -119,7 +119,7 @@ export function GroupInheritanceSection() {
   const on = sec.data?.group_inheritance ?? true;
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle>{t("settings.adminAccess.permessiLungoIGruppi")}</SectionTitle>
+      <SectionTitle>{t("settings.adminAccess.permissionsAlongGroups")}</SectionTitle>
       <label className="flex items-start gap-2">
         <input
           type="checkbox"
@@ -129,8 +129,8 @@ export function GroupInheritanceSection() {
           onChange={(e) => set.mutate(e.target.checked)}
         />
         <span>
-          <span className="font-medium">{t("settings.adminAccess.iRuoliDiUn3")}</span>
-          <span className="block text-[12.5px] text-muted">{t("settings.adminAccess.unRuoloDatoAl")}</span>
+          <span className="font-medium">{t("settings.adminAccess.rolesOfA3")}</span>
+          <span className="block text-[12.5px] text-muted">{t("settings.adminAccess.aRoleGivenTo")}</span>
         </span>
       </label>
       <ErrorNote error={sec.error ?? set.error} />

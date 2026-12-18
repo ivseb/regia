@@ -18,7 +18,7 @@ export default {
   "releases.certificazione.crumb": "certificazione del rilascio",
   "releases.certificazione.titolo": "Certificazione del rilascio · {number}",
   "releases.certificazione.richiesta": "Richiesta {key}",
-  "releases.certificazione.senzaRichiesta": "Nessuna richiesta collegata al change.",
+  "releases.certificazione.noRequest": "Nessuna richiesta collegata al change.",
   "releases.certificazione.verdetto.titolo": "Verdetto",
   "releases.certificazione.verdetto.clean": "Nessun rilievo nei dati raccolti.",
   "releases.certificazione.verdetto.findings": "Ci sono rilievi: da leggere prima di approvare.",
@@ -65,30 +65,30 @@ export default {
     one: "{count} controllo di qualità del codice fallito",
     other: "{count} controlli di qualità del codice falliti",
   },
-  "releases.certificazione.statoVivo": "Dati dal vivo, letti il {when}.",
-  "releases.certificazione.statoVersione": "Versione {n}, generata il {when} da {by}.",
-  "releases.certificazione.statoVersioneAnonima": "Versione {n}, generata il {when}.",
-  "releases.certificazione.impronta": "Impronta SHA-256 {hash}",
+  "releases.certificazione.liveStatus": "Dati dal vivo, letti il {when}.",
+  "releases.certificazione.versionStatus": "Versione {n}, generata il {when} da {by}.",
+  "releases.certificazione.anonymousVersionStatus": "Versione {n}, generata il {when}.",
+  "releases.certificazione.fingerprint": "Impronta SHA-256 {hash}",
   "releases.certificazione.genera": "Genera la certificazione",
-  "releases.certificazione.generazione": "Generazione…",
-  "releases.certificazione.senzaRilasci": "Il change non ha ancora nessun rilascio: non c'è niente da certificare.",
-  "releases.certificazione.stampa": "Stampa o salva in PDF",
-  "releases.certificazione.copiaLink": "Copia il link",
-  "releases.certificazione.linkCopiato": "Link copiato",
+  "releases.certificazione.generation": "Generazione…",
+  "releases.certificazione.noReleases": "Il change non ha ancora nessun rilascio: non c'è niente da certificare.",
+  "releases.certificazione.print": "Stampa o salva in PDF",
+  "releases.certificazione.copyLink": "Copia il link",
+  "releases.certificazione.linkCopied": "Link copiato",
   "releases.certificazione.versioni": "Versione mostrata",
-  "releases.certificazione.dalVivo": "Dal vivo",
-  "releases.certificazione.versioneVoce": "v{n} · {when}",
-  "releases.certificazione.evidenzaNonMappata":
+  "releases.certificazione.live": "Dal vivo",
+  "releases.certificazione.versionEntry": "v{n} · {when}",
+  "releases.certificazione.unmappedEvidence":
     "Alla generazione non nasce un'evidenza GRC finché in {gate} non si mappa un controllo sulla sorgente «Certificazione del rilascio».",
-  "releases.certificazione.evidenzaNonMappataLink": "Configurazione → Gate di rilascio",
+  "releases.certificazione.unmappedEvidenceLink": "Configurazione → Gate di rilascio",
   "releases.certificazione.evidenza": "Evidenza GRC {key}",
-  "releases.certificazione.nonTrovato": "Change non trovato",
-  "releases.certificazione.nonTrovatoTesto": "Il change {number} non esiste, oppure non hai il permesso di vederlo.",
-  "releases.certificazione.versioneNonTrovata": "La versione {n} della certificazione di {number} non esiste.",
-  "releases.certificazione.tornaDalVivo": "Mostra i dati dal vivo",
-  "releases.certificazione.piede": "Certificazione del rilascio {number} · {stato} · stampata il {when}",
-  "releases.certificazione.piedeVivo": "dati dal vivo",
-  "releases.certificazione.piedeVersione": "versione {n}, SHA-256 {hash}",
+  "releases.certificazione.notFound": "Change non trovato",
+  "releases.certificazione.notFoundText": "Il change {number} non esiste, oppure non hai il permesso di vederlo.",
+  "releases.certificazione.versionNotFound": "La versione {n} della certificazione di {number} non esiste.",
+  "releases.certificazione.backFromLive": "Mostra i dati dal vivo",
+  "releases.certificazione.footer": "Certificazione del rilascio {number} · {stato} · stampata il {when}",
+  "releases.certificazione.footerLive": "dati dal vivo",
+  "releases.certificazione.footerVersion": "versione {n}, SHA-256 {hash}",
 
   // Sezioni (titoli, anche nella configurazione)
   "releases.certificazione.sezione.change": "Change",
@@ -104,7 +104,7 @@ export default {
   "releases.certificazione.change.alias": "Già noto come",
   "releases.certificazione.change.titolo": "Titolo",
   "releases.certificazione.change.richiesta": "Richiesta",
-  "releases.certificazione.change.nessunTitolo": "Senza titolo",
+  "releases.certificazione.change.noTitle": "Senza titolo",
   "releases.certificazione.sn.stato": "Stato in ServiceNow",
   "releases.certificazione.sn.stato.new": "Nuova",
   "releases.certificazione.sn.stato.assess": "Valutazione",
@@ -121,19 +121,19 @@ export default {
   "releases.certificazione.sn.approvazione.rejected": "respinta",
   "releases.certificazione.sn.tipo": "Tipo",
   "releases.certificazione.sn.pianificata": "Finestra pianificata",
-  "releases.certificazione.sn.effettiva": "Finestra effettiva",
+  "releases.certificazione.sn.actual": "Finestra effettiva",
   "releases.certificazione.sn.finestra": "dal {from} al {to}",
-  "releases.certificazione.sn.finestraDal": "dal {from}",
-  "releases.certificazione.sn.finestraAl": "fino al {to}",
+  "releases.certificazione.sn.windowFrom": "dal {from}",
+  "releases.certificazione.sn.windowTo": "fino al {to}",
   "releases.certificazione.sn.record": "ServiceNow",
-  "releases.certificazione.sn.apri": "Apri in ServiceNow",
+  "releases.certificazione.sn.open": "Apri in ServiceNow",
 
   // Rilasci
   "releases.certificazione.rilasci.servizio": "Servizio",
   "releases.certificazione.rilasci.versione": "Versione",
   "releases.certificazione.rilasci.ambiente": "Ambiente",
   "releases.certificazione.rilasci.data": "Data",
-  "releases.certificazione.rilasci.apri": "Apri il rilascio",
+  "releases.certificazione.rilasci.open": "Apri il rilascio",
   "releases.certificazione.rilasci.nessuno": "Nessun rilascio collegato al change.",
 
   // Elementi
@@ -141,17 +141,17 @@ export default {
   "releases.certificazione.elementi.fix": "Correzioni",
   "releases.certificazione.elementi.other": "Altro",
   "releases.certificazione.elementi.nessuno": "Nessun elemento citato dai commit dei rilasci.",
-  "releases.certificazione.elementi.nascosti": {
+  "releases.certificazione.elementi.hidden": {
     one: "{count} elemento non visibile",
     other: "{count} elementi non visibili",
   },
 
   // Test
-  "releases.certificazione.test.totali":
+  "releases.certificazione.test.totals":
     "Eseguiti {executed} · superati {passed} · falliti {failed} · bloccati {blocked} · non eseguiti {not_run}",
   "releases.certificazione.test.vuoto":
     "Nessun ciclo di test collegato a questo change: collega un ciclo dai cicli di test indicando il numero del change. Gli esiti della pipeline compaiono da soli.",
-  "releases.certificazione.test.vaiCicli": "Vai ai cicli di test",
+  "releases.certificazione.test.goToCycles": "Vai ai cicli di test",
   "releases.certificazione.test.origine.pipeline": "pipeline",
   "releases.certificazione.test.origine.alm": "ALM",
   "releases.certificazione.test.origine.native": "test management",
@@ -160,18 +160,18 @@ export default {
   "releases.certificazione.esito.skipped": "saltato",
   "releases.certificazione.esito.not_run": "non eseguito",
   "releases.certificazione.dettaglio": "Dettaglio",
-  "releases.certificazione.test.pianificati": "pianificati {n}",
-  "releases.certificazione.test.bloccati": "bloccati {n}",
-  "releases.certificazione.test.nonEseguiti": "non eseguiti {n}",
-  "releases.certificazione.test.saltati": "saltati {n}",
-  "releases.certificazione.test.apriAlm": "apri in ALM",
-  "releases.certificazione.difetti.titolo": "Difetti aperti",
-  "releases.certificazione.difetti.critical": "critici {n}",
-  "releases.certificazione.difetti.high": "alti {n}",
-  "releases.certificazione.difetti.medium": "medi {n}",
-  "releases.certificazione.difetti.low": "bassi {n}",
-  "releases.certificazione.difetti.unknown": "senza gravità {n}",
-  "releases.certificazione.difetti.altri": {
+  "releases.certificazione.test.planned": "pianificati {n}",
+  "releases.certificazione.test.blocked_pl": "bloccati {n}",
+  "releases.certificazione.test.notExecuted": "non eseguiti {n}",
+  "releases.certificazione.test.skipped": "saltati {n}",
+  "releases.certificazione.test.openAlm": "apri in ALM",
+  "releases.certificazione.defects.titolo": "Difetti aperti",
+  "releases.certificazione.defects.critical": "critici {n}",
+  "releases.certificazione.defects.high": "alti {n}",
+  "releases.certificazione.defects.medium": "medi {n}",
+  "releases.certificazione.defects.low": "bassi {n}",
+  "releases.certificazione.defects.unknown": "senza gravità {n}",
+  "releases.certificazione.defects.others_m": {
     one: "e {count} altro non elencato",
     other: "e altri {count} non elencati",
   },
@@ -181,7 +181,7 @@ export default {
 
   // Sicurezza
   "releases.certificazione.cve": "critiche {c} · alte {h} · medie {m} · basse {l}",
-  "releases.certificazione.cve.nonDichiarate": "CVE non dichiarate al rilascio",
+  "releases.certificazione.cve.notDeclared": "CVE non dichiarate al rilascio",
   "releases.certificazione.sicurezza.vuoto": "Nessun rilascio, nessun dato di sicurezza.",
 
   // Gate e approvazioni
@@ -194,33 +194,33 @@ export default {
   "releases.certificazione.approvazioni": "Approvazioni dichiarate",
   "releases.certificazione.approvazioni.richiesta": "richiesta da {name}",
   "releases.certificazione.approvazioni.approvata": "approvata da {name}",
-  "releases.certificazione.approvazioni.approvataIl": "approvata da {name} il {when}",
+  "releases.certificazione.approvazioni.approvedOn": "approvata da {name} il {when}",
   "releases.certificazione.approvazioni.nessuna": "nessuna approvazione dichiarata",
   "releases.certificazione.approvazioni.vuoto": "Nessun rilascio, nessuna approvazione.",
 
   // Mappatura delle evidenze (Configurazione → Gate di rilascio)
-  "releases.certificazione.sorgente": "Certificazione del rilascio generata",
+  "releases.certificazione.source": "Certificazione del rilascio generata",
 
   // Impostazioni dei rilasci (Configurazione → DevSecOps)
   "releases.certificazione.impostazioni.titolo": "Rilasci",
-  "releases.certificazione.impostazioni.solaLettura":
+  "releases.certificazione.impostazioni.readOnly":
     "Le impostazioni dei rilasci le cambia chi configura il catalogo o l'amministratore.",
   "releases.certificazione.impostazioni.chiusura": "Chiudi gli elementi citati con fixes, closes o resolves nei commit",
-  "releases.certificazione.impostazioni.chiusuraAiuto":
+  "releases.certificazione.impostazioni.closureHelp":
     "Spenta per default. Un commit del branch predefinito con «fixes HL-12» sposta l'elemento nella fase finale solo se il suo processo lo consente; altrimenti lascia una nota nella storia dell'elemento.",
-  "releases.certificazione.impostazioni.eccezioni": "Eccezioni per spazio",
-  "releases.certificazione.impostazioni.eccezioniAiuto": "Uno spazio senza riga segue l'impostazione generale.",
-  "releases.certificazione.impostazioni.nessunaEccezione":
+  "releases.certificazione.impostazioni.exceptions": "Eccezioni per spazio",
+  "releases.certificazione.impostazioni.exceptionsHelp": "Uno spazio senza riga segue l'impostazione generale.",
+  "releases.certificazione.impostazioni.noException":
     "Nessuna eccezione: tutti gli spazi seguono l'impostazione generale.",
   "releases.certificazione.impostazioni.spazio": "Chiave dello spazio",
-  "releases.certificazione.impostazioni.chiudeSpazio": "Chiusura con le parole chiave in {key}",
+  "releases.certificazione.impostazioni.closesSpace": "Chiusura con le parole chiave in {key}",
   "releases.certificazione.impostazioni.si": "sì, chiude",
   "releases.certificazione.impostazioni.no": "no, non chiude",
-  "releases.certificazione.impostazioni.aggiungiSpazio": "Aggiungi uno spazio",
-  "releases.certificazione.impostazioni.togliSpazio": "Togli l'eccezione di {key}",
-  "releases.certificazione.impostazioni.togli": "Togli",
-  "releases.certificazione.impostazioni.sezioni": "Sezioni della certificazione",
-  "releases.certificazione.impostazioni.sezioniAiuto":
+  "releases.certificazione.impostazioni.addSpace": "Aggiungi uno spazio",
+  "releases.certificazione.impostazioni.dropSpace": "Togli l'eccezione di {key}",
+  "releases.certificazione.impostazioni.drop": "Togli",
+  "releases.certificazione.impostazioni.sections": "Sezioni della certificazione",
+  "releases.certificazione.impostazioni.sectionsHelp":
     "Le sezioni spente non compaiono nella certificazione; le frecce cambiano l'ordine.",
   "releases.certificazione.impostazioni.su": "Sposta in su {name}",
   "releases.certificazione.impostazioni.giu": "Sposta in giù {name}",

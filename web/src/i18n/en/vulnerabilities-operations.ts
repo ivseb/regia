@@ -6,9 +6,9 @@ export default {
   "vulnerabilities.op.elenco": "Operation history",
   "vulnerabilities.op.spiega":
     "The actions Regia started in CI on request: only those allowed by security, never in production. Every request stays here, including rejected or stopped ones.",
-  "vulnerabilities.op.n_operazioni": { one: "{count} operation", other: "{count} operations" },
+  "vulnerabilities.op.n_operations": { one: "{count} operation", other: "{count} operations" },
   "vulnerabilities.op.nessuna": "No operations with these filters.",
-  "vulnerabilities.op.nessuna_mai":
+  "vulnerabilities.op.none_ever":
     "No operations yet. This is the history of what Regia starts in the CI on request: «Run the analysis again» from the services table, «Prepare the fix» from a vulnerability.",
   "vulnerabilities.op.filtro.titolo": "Operation status",
   "vulnerabilities.op.filtro.all": "All",
@@ -17,10 +17,10 @@ export default {
   "vulnerabilities.op.filtro.failed": "Failed",
   "vulnerabilities.op.filtro.stopped": "Stopped",
   "vulnerabilities.op.filtro.tipo": "Action",
-  "vulnerabilities.op.richiesta_il": "Requested on {day}",
-  "vulnerabilities.op.chiusa_il": "closed on {day}",
-  "vulnerabilities.op.apri_esecuzione": "Open the CI run",
-  "vulnerabilities.op.senza_notizie": "(no news for hours)",
+  "vulnerabilities.op.requested_on": "Requested on {day}",
+  "vulnerabilities.op.closed_on": "closed on {day}",
+  "vulnerabilities.op.open_execution": "Open the CI run",
+  "vulnerabilities.op.no_news": "(no news for hours)",
 
   "vulnerabilities.op.tipo.rescan": "Run the scan again",
   "vulnerabilities.op.terze_parti": "Third-party software: it is fixed by updating the product.",
@@ -30,7 +30,7 @@ export default {
     "Starts the repository workflow that acts on the Renovate dashboard, without Regia writing to the repository. It receives regia_operation (the OP-n code) and task: check (look for updates) or approve (open the pull request of an update waiting for approval), with update_branch, the Renovate branch.",
   "vulnerabilities.rnv.azione.cerca": "Look for updates",
   "vulnerabilities.rnv.azione.proposta": "Ask for the proposal",
-  "vulnerabilities.rnv.azione.non_configurata":
+  "vulnerabilities.rnv.azione.not_configured":
     'This service has no "Updates with Renovate" action: set it up in Configuration → Vulnerabilities → Actions in the CI.',
 
   "vulnerabilities.op.stato.checking": "Checking",
@@ -56,18 +56,18 @@ export default {
   "vulnerabilities.op.conferma.rescan": "Regia asks CI to run the scan of {service} again with the action “{action}”.",
   "vulnerabilities.op.conferma.prepare_fix":
     "Regia asks CI to prepare the fix on {service} with the action “{action}”. The fix arrives as a proposal to review and is judged like the others.",
-  "vulnerabilities.op.conferma.fuori_produzione":
+  "vulnerabilities.op.conferma.out_of_production":
     "The action runs on the branch set by security and does not touch production. If the same request is already running, Regia does not start another one.",
-  "vulnerabilities.op.conferma.in_corso":
+  "vulnerabilities.op.conferma.in_progress":
     "{code} is already running: confirming brings it back without starting another one.",
   "vulnerabilities.op.conferma.vedi": "Open it",
   "vulnerabilities.op.conferma.ripetibile":
     "Request {code} has not reported for more than 6 hours: you can repeat it if you like. Until then an identical request does not start another one.",
-  "vulnerabilities.op.gia_chiesta": "Already requested ({code}): wait for the outcome.",
+  "vulnerabilities.op.already_asked": "Already requested ({code}): wait for the outcome.",
   "vulnerabilities.op.ripetibile": "{code} has not reported for more than 6 hours: you can repeat it.",
-  "vulnerabilities.op.conferma.avvia": "Start",
-  "vulnerabilities.op.esito.avviata": "Request {code} started.",
-  "vulnerabilities.op.esito.gia": "Already running: {code}.",
+  "vulnerabilities.op.conferma.start": "Start",
+  "vulnerabilities.op.esito.started": "Request {code} started.",
+  "vulnerabilities.op.esito.already": "Already running: {code}.",
 
   "vulnerabilities.op.tech.titolo": "Technical details",
   "vulnerabilities.op.tech.action": "Action",
@@ -82,10 +82,10 @@ export default {
   "vulnerabilities.op.azioni.spiega":
     "The only actions Regia can start in CI, outside production. For each one you set the workflow file and the branch; whoever asks only picks the service or the vulnerability. The file is approved by content: if it changes, the action stops until you approve it again.",
   "vulnerabilities.op.azioni.nessuna": "No allowed actions: Regia can only read here.",
-  "vulnerabilities.op.azioni.aggiungi": "Add an action",
+  "vulnerabilities.op.azioni.add": "Add an action",
   "vulnerabilities.op.azioni.crea": "Create the action",
-  "vulnerabilities.op.azioni.sola_lettura": "Allowed actions are managed by security.",
-  "vulnerabilities.op.motore.simulated": "Simulated (demo only)",
+  "vulnerabilities.op.azioni.read_only": "Allowed actions are managed by security.",
+  "vulnerabilities.op.engine.simulated": "Simulated (demo only)",
   "vulnerabilities.op.azione.stato.ready": "Ready",
   "vulnerabilities.op.azione.stato.read_only": "Read only",
   "vulnerabilities.op.azione.stato.unapproved": "To approve",
@@ -102,49 +102,49 @@ export default {
   "vulnerabilities.op.azione.spiega.disabled": "Off: nobody can start it.",
   "vulnerabilities.op.azione.tipo": "Action",
   "vulnerabilities.op.azione.nome": "Name",
-  "vulnerabilities.op.azione.motore": "Engine",
+  "vulnerabilities.op.azione.engine": "Engine",
   "vulnerabilities.op.azione.integrazione": "Integration",
   "vulnerabilities.op.azione.file": "Workflow file",
   "vulnerabilities.op.azione.ramo": "Branch",
   "vulnerabilities.op.azione.credenziale": "Start credential",
-  "vulnerabilities.op.azione.credenziale_si": "Set {when}",
-  "vulnerabilities.op.azione.credenziale_no": "Not set",
-  "vulnerabilities.op.azione.imposta_credenziale": "Start credential",
-  "vulnerabilities.op.azione.sostituisci_credenziale": "Replace the start credential",
-  "vulnerabilities.op.azione.credenziale_hint":
+  "vulnerabilities.op.azione.credential_yes": "Set {when}",
+  "vulnerabilities.op.azione.credential_no": "Not set",
+  "vulnerabilities.op.azione.set_credential": "Start credential",
+  "vulnerabilities.op.azione.replace_credential": "Replace the start credential",
+  "vulnerabilities.op.azione.credential_hint":
     "Separate from the read credential and only allowed to start runs: Regia keeps it encrypted and never shows it again.",
-  "vulnerabilities.op.azione.togli_credenziale": "Remove the credential",
-  "vulnerabilities.op.azione.approvati": "Approved contents",
-  "vulnerabilities.op.azione.nessuno_approvato": "None.",
-  "vulnerabilities.op.azione.togli": "remove",
-  "vulnerabilities.op.azione.da_approvare": "Seen in the repositories and not approved",
-  "vulnerabilities.op.azione.senza_file": "Repositories without the workflow file",
-  "vulnerabilities.op.azione.senza_file_spiega":
+  "vulnerabilities.op.azione.drop_credential": "Remove the credential",
+  "vulnerabilities.op.azione.approved_pl": "Approved contents",
+  "vulnerabilities.op.azione.none_approved": "None.",
+  "vulnerabilities.op.azione.drop": "remove",
+  "vulnerabilities.op.azione.to_approve": "Seen in the repositories and not approved",
+  "vulnerabilities.op.azione.no_file": "Repositories without the workflow file",
+  "vulnerabilities.op.azione.no_file_explain":
     'These repositories have no {file} on branch {ramo}, or the integration cannot see the repository: the action cannot start there. This is not an error. If the service should have it, add the file as in the other repositories and then press "Check the files"; if the repository has no code to analyse (for example it only holds an already published site), nothing needs to be done.',
-  "vulnerabilities.op.azione.non_letti": "Files Regia could not read",
-  "vulnerabilities.op.azione.non_letti_spiega":
+  "vulnerabilities.op.azione.unread": "Files Regia could not read",
+  "vulnerabilities.op.azione.unread_explain":
     'Usually an access problem: check in the integration that the repository is visible and the credential is valid, then press "Check the files".',
   "vulnerabilities.op.azione.approva": "Approve",
   "vulnerabilities.op.azione.nota": "Approval note (optional)",
   "vulnerabilities.op.azione.modifica": "Change",
   "vulnerabilities.op.azione.revisione": "Revision of the simulated file",
-  "vulnerabilities.op.azione.revisione_hint":
+  "vulnerabilities.op.azione.review_hint":
     "Changing it is like changing the file: the action stops until you approve the new content.",
   "vulnerabilities.op.azione.salva": "Save",
-  "vulnerabilities.op.azione.spegni": "Turn off",
-  "vulnerabilities.op.azione.accendi": "Turn on",
+  "vulnerabilities.op.azione.turnOff": "Turn off",
+  "vulnerabilities.op.azione.turnOn": "Turn on",
   "vulnerabilities.op.azione.verifica": "Check the files",
-  "vulnerabilities.op.azione.verifica_hint":
+  "vulnerabilities.op.azione.verify_hint":
     "Reads the file in every repository and shows its content (the SHA) to approve.",
 
-  "vulnerabilities.op.limiti.titolo": "Limits",
-  "vulnerabilities.op.limiti.servizio": "Requests per hour per service",
-  "vulnerabilities.op.limiti.servizio_hint": "Beyond this, the request is rejected with the reason.",
-  "vulnerabilities.op.limiti.organizzazione": "Requests per hour for the organization",
-  "vulnerabilities.op.limiti.organizzazione_hint": "All actions, on all services.",
-  "vulnerabilities.op.limiti.finestra": "Minutes a success still counts",
-  "vulnerabilities.op.limiti.finestra_hint":
+  "vulnerabilities.op.limits.titolo": "Limits",
+  "vulnerabilities.op.limits.servizio": "Requests per hour per service",
+  "vulnerabilities.op.limits.service_hint": "Beyond this, the request is rejected with the reason.",
+  "vulnerabilities.op.limits.organizzazione": "Requests per hour for the organization",
+  "vulnerabilities.op.limits.organization_hint": "All actions, on all services.",
+  "vulnerabilities.op.limits.finestra": "Minutes a success still counts",
+  "vulnerabilities.op.limits.window_hint":
     "Whoever asks for the same action within this time gets the successful one back.",
-  "vulnerabilities.op.limiti.salva": "Save the limits",
-  "vulnerabilities.op.limiti.salvati": "Limits saved.",
+  "vulnerabilities.op.limits.salva": "Save the limits",
+  "vulnerabilities.op.limits.saved": "Limits saved.",
 } satisfies Source;

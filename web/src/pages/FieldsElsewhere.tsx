@@ -39,7 +39,7 @@ export function FieldsElsewhere({ type, refKey }: { type: string; refKey: string
           if (type === "risk") announceRemedy({ kind: "risk_assessment" });
         }}
       >
-        {tr("fields.elsewhere.altrove.apri", { tab })}
+        {tr("fields.elsewhere.altrove.open", { tab })}
       </Link>
     </p>
   );

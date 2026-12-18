@@ -57,7 +57,7 @@ export function InstallationsList() {
         <label className="flex min-w-0 flex-[1_1_150px] flex-col gap-1">
           <span className="label text-muted">{tr("environments.installazioni.ambiente")}</span>
           <Select className="field py-1.5" value={environment} onChange={(e) => setEnvironment(e.target.value)}>
-            <option value="">{tr("environments.elenco.tutti_ambienti")}</option>
+            <option value="">{tr("environments.elenco.all_environments")}</option>
             {(d?.envs ?? []).map((e) => (
               <option key={e} value={e}>
                 {e}
@@ -68,7 +68,7 @@ export function InstallationsList() {
         <label className="flex min-w-0 flex-[1_1_150px] flex-col gap-1">
           <span className="label text-muted">{tr("environments.installazioni.esposizione")}</span>
           <Select className="field py-1.5" value={exposure} onChange={(e) => setExposure(e.target.value)}>
-            <option value="">{tr("environments.elenco.tutte_esposizioni")}</option>
+            <option value="">{tr("environments.elenco.all_exposures")}</option>
             {ESPOSIZIONI.map((e) => (
               <option key={e} value={e || "none"}>
                 {exposureText(e)}
@@ -80,7 +80,7 @@ export function InstallationsList() {
           <span className="label text-muted">{tr("governance.requirements.team")}</span>
           <Select className="field py-1.5" value={team} onChange={(e) => setTeam(e.target.value)}>
             <option value="">{tr("governance.vulnerabilities.tutti_i_team")}</option>
-            <option value="none">{tr("governance.vulnerabilities.senza_team")}</option>
+            <option value="none">{tr("governance.vulnerabilities.no_team")}</option>
             {(teams.data?.items ?? []).map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
@@ -91,7 +91,7 @@ export function InstallationsList() {
         <SourceFilter origine={origine} setSource={setSource} className="flex-[1_1_170px]" />
         <label className="flex min-h-[36px] items-center gap-2 text-[13px]">
           <input type="checkbox" className="size-4" checked={retired} onChange={(e) => setRetired(e.target.checked)} />
-          {tr("environments.elenco.anche_dismesse")}
+          {tr("environments.elenco.also_decommissioned")}
         </label>
       </section>
 
@@ -99,15 +99,15 @@ export function InstallationsList() {
       {list.isPending && <Loading className="m-0 text-muted" rows={4} />}
       {d && d.items.length === 0 && (
         <p className="m-0 max-w-2xl text-muted">
-          {filtered ? tr("environments.elenco.vuoto_filtri") : tr("environments.elenco.vuoto")}
+          {filtered ? tr("environments.elenco.empty_filters") : tr("environments.elenco.vuoto")}
         </p>
       )}
       {d && d.items.length > 0 && (
         <div className={`flex min-w-0 flex-col gap-2 ${list.isPlaceholderData ? "opacity-60" : ""}`}>
           <p className="m-0 text-[12.5px] text-muted" role="status">
             {d.truncated
-              ? tr("environments.elenco.troncato", { n: d.items.length })
-              : tr("environments.elenco.conteggio", { count: d.items.length })}
+              ? tr("environments.elenco.truncated", { n: d.items.length })
+              : tr("environments.elenco.count", { count: d.items.length })}
           </p>
           {/* Stretta: ogni riga diventa un blocco, senza scorrere di lato. */}
           <table className="w-full border-collapse text-[13.5px] max-md:block">
@@ -184,7 +184,7 @@ function Riga({ i, canManage }: { i: Installation; canManage: boolean }) {
             <ThirdPartyLabel origin={i.application_origin} />
           </span>
           {!i.application_ref ? (
-            <span className="block text-[12px] text-muted">{tr("environments.elenco.senza_applicazione")}</span>
+            <span className="block text-[12px] text-muted">{tr("environments.elenco.no_application")}</span>
           ) : (
             i.service !== name && <span className="block text-[12px] break-all text-muted">{i.service}</span>
           )}
@@ -194,9 +194,9 @@ function Riga({ i, canManage }: { i: Installation; canManage: boolean }) {
           {i.ignored && (
             <span
               className="ml-2 border border-hair px-1 text-[11px] whitespace-nowrap text-muted"
-              title={tr("environments.installazioni.ignorato_title")}
+              title={tr("environments.installazioni.ignored_title")}
             >
-              {tr("environments.installazioni.ignorato")}
+              {tr("environments.installazioni.ignored")}
             </span>
           )}
         </td>
@@ -204,7 +204,7 @@ function Riga({ i, canManage }: { i: Installation; canManage: boolean }) {
           <span className="font-mono break-all tabular">{i.version}</span>
           <span className="block text-[12px] text-muted tabular max-md:ml-2 max-md:inline">
             {retired
-              ? tr("environments.elenco.fino_al", { day: day(i.retired_at!) })
+              ? tr("environments.elenco.until_date", { day: day(i.retired_at!) })
               : tr("environments.elenco.dal", { day: day(i.since) })}
           </span>
         </td>
@@ -214,7 +214,7 @@ function Riga({ i, canManage }: { i: Installation; canManage: boolean }) {
               {i.url}
             </a>
           ) : (
-            <span className="text-muted">{tr("environments.installazioni.senza_indirizzo")}</span>
+            <span className="text-muted">{tr("environments.installazioni.no_address")}</span>
           )}
         </td>
         <td className={`${CELLA} ${i.exposure === "internet" && !retired ? "font-semibold" : "text-muted"}`}>
@@ -227,7 +227,7 @@ function Riga({ i, canManage }: { i: Installation; canManage: boolean }) {
               <button
                 type="button"
                 className="btn py-1 text-[12.5px]"
-                aria-label={tr("environments.elenco.modifica_nome", { service: i.service, environment: i.environment })}
+                aria-label={tr("environments.elenco.edit_name", { service: i.service, environment: i.environment })}
                 onClick={() => setEditing(true)}
               >
                 {tr("environments.installazioni.modifica")}

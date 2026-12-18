@@ -39,14 +39,14 @@ export default function CodeSection({ refKey, open = true }: { refKey: string; o
         <p className="m-0 text-[13px] text-muted">
           {rel
             ? rel.lead_days < 1
-              ? t("work.codice.rilasciatoOggi", { versione: rel.version, data: date(rel.at) })
-              : t("work.codice.rilasciato", { versione: rel.version, data: date(rel.at), giorni: days })
-            : t("work.codice.nonRilasciato")}
+              ? t("work.codice.releasedToday", { versione: rel.version, data: date(rel.at) })
+              : t("work.codice.released", { versione: rel.version, data: date(rel.at), giorni: days })
+            : t("work.codice.notReleased")}
           {rel?.release_id && (
             <>
               {" "}
               <Link to="/releases/$id" params={{ id: rel.release_id }} data-testid="link-rilascio">
-                {t("releases.apri_rilascio")}
+                {t("releases.open_release")}
               </Link>
             </>
           )}
@@ -61,7 +61,7 @@ export default function CodeSection({ refKey, open = true }: { refKey: string; o
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-mono text-[12px]"
-                    aria-label={t("work.codice.apri", { sha: c.sha.slice(0, 7) })}
+                    aria-label={t("work.codice.open", { sha: c.sha.slice(0, 7) })}
                   >
                     {c.sha.slice(0, 7)}
                   </a>

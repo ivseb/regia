@@ -80,9 +80,9 @@ export function DependenciesPage() {
       <ErrorNote error={rels.error ?? types.error} />
       {noneAtAll && !adding && (
         <Starter
-          title={t("ea.order.deps.vuotaTitolo")}
-          what={t("ea.order.deps.vuotaCosa")}
-          unlocks={t("ea.order.deps.vuotaSblocca")}
+          title={t("ea.order.deps.emptyStateTitle")}
+          what={t("ea.order.deps.emptyStateWhat")}
+          unlocks={t("ea.order.deps.emptyStateUnlock")}
           canWrite={canWrite}
           onAdd={() => setAdding(true)}
           importKind="dependencies"
@@ -144,14 +144,14 @@ export function DependenciesPage() {
               >
                 {t("ea.dependencies.workItems.lavoro")}
               </SectionTitle>
-              <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("ea.dependencies.workItems.lavoroAiuto")}</p>
+              <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("ea.dependencies.workItems.workHelp")}</p>
               <DependencyTable rows={workRows} schemaOf={schemaOf} canWrite={canWrite} />
             </section>
           )}
           <ImportBlock kind="dependencies" canWrite={canWrite} />
         </>
       )}
-      {canWrite && <SettingsPointer k="ea.order.tipiRimando" />}
+      {canWrite && <SettingsPointer k="ea.order.typesPointer" />}
     </EaPage>
   );
 }

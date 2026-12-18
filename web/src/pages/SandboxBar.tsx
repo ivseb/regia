@@ -24,7 +24,7 @@ export function SandboxBar() {
         to={"/settings/sandbox" as never}
         className="touch-44 inline-flex items-center text-[13px] font-semibold text-accent underline"
       >
-        {t("shell.prova.promuovi")}
+        {t("shell.prova.promote")}
       </Link>
       {s.linked && (
         <button

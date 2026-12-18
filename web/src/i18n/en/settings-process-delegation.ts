@@ -19,7 +19,7 @@ export default {
   "settings.homeSetup.step.assessments.done": "Reviews and approvals have been defined, or brought in by a template.",
   "settings.homeSetup.step.assessments.todo": "No reviews or approval rules yet: define them or apply a template.",
 
-  "settings.processDelegation.senzaDelega.titolo": "You need the Processes delegation",
-  "settings.processDelegation.senzaDelega.testo":
+  "settings.processDelegation.noDelegate.titolo": "You need the Processes delegation",
+  "settings.processDelegation.noDelegate.testo":
     "Processes are seen and edited by whoever has the delegation for the Processes area, or for a single process. Ask {nomi}: it is assigned in Configuration → People → Owners.",
 } satisfies Translation<typeof it>;

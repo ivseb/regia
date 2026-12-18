@@ -3,19 +3,19 @@ import type { Source } from "../types";
 
 export default {
   // Seduta: la decisione che non sposta la richiesta, detta prima del clic.
-  "committees.meetingActions.nonSposta": "Questa decisione resta agli atti della seduta e non sposta la richiesta.",
+  "committees.meetingActions.doesNotMove": "Questa decisione resta agli atti della seduta e non sposta la richiesta.",
   "committees.meetingActions.serve": "Per farla avanzare serve l'approvazione «{stage}», che decide {who}.",
-  "committees.meetingActions.serveSenzaNomi":
+  "committees.meetingActions.neededWithoutNames":
     "Per farla avanzare serve l'approvazione «{stage}», che ancora non ha approvatori: chiedi a chi configura le approvazioni.",
-  "committees.meetingActions.nessunaAperta":
+  "committees.meetingActions.noneOpen":
     "Sulla richiesta non c'è un'approvazione aperta: la fa avanzare chi la segue, dalla sua scheda.",
-  "committees.meetingActions.apriRichiesta": "Apri {key}",
+  "committees.meetingActions.openTheRequest": "Apri {key}",
   "committees.meetingActions.dopo": "La decisione è agli atti: la richiesta resta in «{state}».",
   // Inizio della seduta: chi la inizia è presente, e la data diversa da oggi si dice.
   "committees.meetingActions.presente": "Risulterai presente; gli altri presenti li segni nelle presenze.",
-  "committees.meetingActions.fuoriData":
+  "committees.meetingActions.outOfDate":
     "La seduta è prevista per {date}, non oggi. Se la inizi adesso risulta svolta oggi.",
-  "committees.meetingActions.iniziaComunque": "Inizia lo stesso",
+  "committees.meetingActions.startAnyway": "Inizia lo stesso",
 
   // Condizioni dell'approvazione aperte (comitati/OpenConditions.tsx, projects/start_conditions.go).
   "committees.openConditions.title": "Condizioni dell'approvazione da soddisfare",

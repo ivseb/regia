@@ -35,7 +35,7 @@ export function ChangeReleasePlans({ c }: { c: ChangeView }) {
   return (
     <div className="flex flex-col gap-2" data-testid="change-rilasci-pianificati">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="label">{t("change.pianifica.titolo")}</span>
+        <span className="label">{t("change.plan.titolo")}</span>
         {c.can_plan_release && !open && (
           <button
             type="button"
@@ -43,13 +43,13 @@ export function ChangeReleasePlans({ c }: { c: ChangeView }) {
             onClick={() => setOpen(true)}
             data-testid="pianifica-dal-change"
           >
-            {t("change.pianifica.apri")}
+            {t("change.plan.open")}
           </button>
         )}
       </div>
       <Pages page={page} change={setPage} more={!!q.data?.truncated} busy={q.isFetching} />
       {q.error != null && <ErrorNote error={q.error} />}
-      {q.data && rows.length === 0 && <p className="m-0 text-[13px] text-muted">{t("change.pianifica.nessuno")}</p>}
+      {q.data && rows.length === 0 && <p className="m-0 text-[13px] text-muted">{t("change.plan.nessuno")}</p>}
       {rows.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-0 text-[13px]">
           {rows.map((r) => (
@@ -129,7 +129,7 @@ function PlanFromChange({ c, environments, onClose }: { c: ChangeView; environme
       {c.scope?.revision && !c.scope.review && (c.authorization || c.state === "In autorizzazione") ? (
         <p className="m-0 text-flag text-sm sm:col-span-2">{t("scale.scope.warn")}</p>
       ) : null}
-      <p className="m-0 text-[12.5px] text-muted sm:col-span-2">{t("change.pianifica.aiuto", { numero: c.number })}</p>
+      <p className="m-0 text-[12.5px] text-muted sm:col-span-2">{t("change.plan.aiuto", { numero: c.number })}</p>
       <label className="flex min-w-0 flex-col gap-1">
         <span className="label">{t("releases.manage.piano.applicazione")}</span>
         <Select
@@ -144,17 +144,17 @@ function PlanFromChange({ c, environments, onClose }: { c: ChangeView; environme
               {a.code ? ` · ${a.code}` : ""}
             </option>
           ))}
-          <option value={ALTRA}>{t("change.pianifica.altra")}</option>
+          <option value={ALTRA}>{t("change.plan.altra")}</option>
         </Select>
       </label>
       {choice === ALTRA ? (
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="label">{t("change.pianifica.cerca")}</span>
+          <span className="label">{t("change.plan.cerca")}</span>
           <EntitySelect
             kind="application"
             value={other}
             onChange={setOther}
-            placeholder={t("releases.manage.piano.cerca_applicazione")}
+            placeholder={t("releases.manage.piano.search_application")}
           />
         </label>
       ) : (
@@ -168,7 +168,7 @@ function PlanFromChange({ c, environments, onClose }: { c: ChangeView; environme
           maxLength={200}
           value={version}
           onChange={(e) => setVersion(e.target.value)}
-          placeholder={t("releases.manage.piano.versione_esempio")}
+          placeholder={t("releases.manage.piano.version_example")}
           data-testid="pianifica-versione"
         />
       </label>
@@ -185,7 +185,7 @@ function PlanFromChange({ c, environments, onClose }: { c: ChangeView; environme
       <label className="flex min-w-0 flex-col gap-1">
         <span className="label">{t("releases.manage.piano.ambiente")}</span>
         <Select className="field" value={env} onChange={(e) => setEnv(e.target.value)}>
-          <option value="">{t("releases.manage.piano.ambiente_produzione")}</option>
+          <option value="">{t("releases.manage.piano.production_environment")}</option>
           {environments.map((e) => (
             <option key={e} value={e}>
               {environmentName(e)}
@@ -199,7 +199,7 @@ function PlanFromChange({ c, environments, onClose }: { c: ChangeView; environme
           disabled={plan.isPending || !version.trim() || !app}
           data-testid="conferma-pianifica-dal-change"
         >
-          {plan.isPending ? t("releases.manage.piano.in_corso") : t("releases.manage.piano.conferma")}
+          {plan.isPending ? t("releases.manage.piano.in_progress") : t("releases.manage.piano.conferma")}
         </button>
         <button type="button" className="btn" onClick={onClose}>
           {t("selectors.annulla")}

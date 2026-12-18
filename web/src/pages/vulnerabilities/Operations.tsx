@@ -145,7 +145,7 @@ export function UnlockWith({ reason }: { reason: OpAvailability }) {
           className="text-[12px] text-accent underline"
           data-testid="sblocca-prepara"
         >
-          {tr("remedies.op.sblocca.prepara")}
+          {tr("remedies.op.unlock.prepara")}
         </Link>
       );
     case "azioni":
@@ -156,7 +156,7 @@ export function UnlockWith({ reason }: { reason: OpAvailability }) {
           className="text-[12px] text-accent underline"
           data-testid="sblocca-azioni"
         >
-          {tr("remedies.op.sblocca.azioni")}
+          {tr("remedies.op.unlock.azioni")}
         </Link>
       );
     default:
@@ -221,7 +221,7 @@ export function OperationStatus({ op }: { op: OpItem }) {
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold">
         <span aria-hidden="true" className={`inline-block size-2.5 ${GROUP_MARK[g]}`} />
         {STATUS_NAME[op.status] ?? op.status}
-        {op.stale && <span className="font-normal text-muted">{tr("vulnerabilities.op.senza_notizie")}</span>}
+        {op.stale && <span className="font-normal text-muted">{tr("vulnerabilities.op.no_news")}</span>}
       </span>
       {op.reason && <span className="text-[12px] text-muted">{REASON_NAME[op.reason] ?? op.reason}</span>}
     </span>
@@ -280,7 +280,7 @@ function Collegamenti({ op }: { op: OpItem }) {
     <span className="flex flex-wrap gap-x-3 text-[12.5px]">
       {op.run_url && (
         <a href={op.run_url} target="_blank" rel="noreferrer">
-          {tr("vulnerabilities.op.apri_esecuzione")}
+          {tr("vulnerabilities.op.open_execution")}
         </a>
       )}
       {op.fix_code && (
@@ -366,7 +366,7 @@ export function StartOperation({ kind, service, finding, compact }: Target & { c
           </button>
           {inProgress && (
             <span className="text-[12px] text-muted" data-testid="gia-chiesta">
-              {tr("vulnerabilities.op.gia_chiesta", { code: inProgress.code })}
+              {tr("vulnerabilities.op.already_asked", { code: inProgress.code })}
             </span>
           )}
           {withoutNews && (
@@ -431,8 +431,8 @@ function Conferma({ t, onClose, onDone }: { t: Target; onClose: () => void; onDo
       ricarica();
       onDone(
         r.deduplicated
-          ? tr("vulnerabilities.op.esito.gia", { code: r.code })
-          : tr("vulnerabilities.op.esito.avviata", { code: r.code }),
+          ? tr("vulnerabilities.op.esito.already", { code: r.code })
+          : tr("vulnerabilities.op.esito.started", { code: r.code }),
       );
     },
     onError: () => ricarica(),
@@ -459,10 +459,10 @@ function Conferma({ t, onClose, onDone }: { t: Target; onClose: () => void; onDo
             )}
           </p>
         )}
-        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.op.conferma.fuori_produzione")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.op.conferma.out_of_production")}</p>
         {a?.running && (
           <p className="m-0 text-[12.5px]" data-testid="conferma-in-corso">
-            {tr("vulnerabilities.op.conferma.in_corso", { code: a.running.code })}{" "}
+            {tr("vulnerabilities.op.conferma.in_progress", { code: a.running.code })}{" "}
             <Link
               to="/devsecops/vulnerabilities"
               search={{ view: "operations", op: a.running.code }}
@@ -493,7 +493,7 @@ function Conferma({ t, onClose, onDone }: { t: Target; onClose: () => void; onDo
         <ErrorNote error={m.error} />
         <div className="flex gap-2">
           <button className="btn btn-primary" disabled={m.isPending || !p.show || !p.enabled || !!a?.running}>
-            {tr("vulnerabilities.op.conferma.avvia")}
+            {tr("vulnerabilities.op.conferma.start")}
           </button>
           <button type="button" className="btn" onClick={onClose}>
             {tr("governance.compliance.annulla")}
@@ -536,7 +536,7 @@ function OpLine({ op, open, onOpen }: { op: OpItem; open: boolean; onOpen: () =>
               {op.application}
             </Link>
           ) : (
-            <span className="text-muted">{tr("governance.vulnerabilities.senza_applicazione")}</span>
+            <span className="text-muted">{tr("governance.vulnerabilities.no_application")}</span>
           )}
           <span className="block text-muted">
             {op.service}
@@ -556,11 +556,11 @@ function OpLine({ op, open, onOpen }: { op: OpItem; open: boolean; onOpen: () =>
       {open && (
         <div className="flex flex-col gap-2 border-t border-hair bg-sel/40 px-3 py-3 md:px-4">
           <span className="text-[12.5px]">
-            {tr("vulnerabilities.op.richiesta_il", { day: day(op.created_at) })}
+            {tr("vulnerabilities.op.requested_on", { day: day(op.created_at) })}
             {op.finished_at && (
               <>
                 {" · "}
-                {tr("vulnerabilities.op.chiusa_il", { day: day(op.finished_at) })}
+                {tr("vulnerabilities.op.closed_on", { day: day(op.finished_at) })}
               </>
             )}
           </span>
@@ -632,7 +632,7 @@ export function Operations({
           </Select>
         </label>
         <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">
-          {list.data ? tr("vulnerabilities.op.n_operazioni", { count: list.data.total }) : ""}
+          {list.data ? tr("vulnerabilities.op.n_operations", { count: list.data.total }) : ""}
         </span>
       </div>
       <ErrorNote error={list.error} />
@@ -645,7 +645,7 @@ export function Operations({
       )}
       {list.data && items.length === 0 && (
         <p className="m-0 py-6 text-muted" data-testid="operazioni-vuote">
-          {tr(filtro || kind ? "vulnerabilities.op.nessuna" : "vulnerabilities.op.nessuna_mai")}
+          {tr(filtro || kind ? "vulnerabilities.op.nessuna" : "vulnerabilities.op.none_ever")}
         </p>
       )}
       <ul className="m-0 flex list-none flex-col border-t-2 border-rule p-0">

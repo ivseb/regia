@@ -270,7 +270,7 @@ function SourceStep({ onCreated, catalog }: { onCreated: (id: string) => void; c
                 className="field"
                 type="url"
                 required
-                placeholder={source === "jira_api" ? t("import.urlJira") : t("import.urlYoutrack")}
+                placeholder={source === "jira_api" ? t("import.urlJira") : t("import.youtrackUrl")}
                 value={conn.base_url}
                 onChange={(e) => setConn({ ...conn, base_url: e.target.value })}
               />
@@ -296,7 +296,7 @@ function SourceStep({ onCreated, catalog }: { onCreated: (id: string) => void; c
               </Field>
             )}
             {source === "jira_api" && conn.deployment === "cloud" && (
-              <Field label={t("import.tokenEmail")}>
+              <Field label={t("import.emailToken")}>
                 <input
                   className="field"
                   type="email"

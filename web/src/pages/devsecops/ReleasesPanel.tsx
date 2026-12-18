@@ -21,33 +21,33 @@ import { useMe } from "../../shell";
 import { Azione, Mono, ServiceName, Panel, Sezione, giorno } from "./parts";
 
 const PROVA: Record<Componente["proofs"][number]["key"], () => string> = {
-  scan: () => tr("panels.ril.prova.scan"),
-  tests: () => tr("panels.ril.prova.tests"),
-  quality: () => tr("panels.ril.prova.quality"),
-  review: () => tr("panels.ril.prova.review"),
+  scan: () => tr("panels.rel.prova.scan"),
+  tests: () => tr("panels.rel.prova.tests"),
+  quality: () => tr("panels.rel.prova.quality"),
+  review: () => tr("panels.rel.prova.review"),
 };
 
 function manca(m: Rilascio["missing"][number]): string {
   const names = m.names.join(", ");
   switch (m.code) {
     case "expected":
-      return tr("panels.ril.manca.expected", { names });
+      return tr("panels.rel.manca.expected", { names });
     case "hotfix":
-      return tr("panels.ril.manca.hotfix", { names });
+      return tr("panels.rel.manca.hotfix", { names });
     case "provisional":
-      return tr("panels.ril.manca.provisional", { names });
+      return tr("panels.rel.manca.provisional", { names });
     case "scan":
-      return tr("panels.ril.manca.scan", { names });
+      return tr("panels.rel.manca.scan", { names });
     case "tests":
-      return tr("panels.ril.manca.tests", { names });
+      return tr("panels.rel.manca.tests", { names });
     case "quality":
-      return tr("panels.ril.manca.quality", { names });
+      return tr("panels.rel.manca.quality", { names });
     case "review":
-      return tr("panels.ril.manca.review", { names });
+      return tr("panels.rel.manca.review", { names });
     case "approval":
-      return tr("panels.ril.manca.approval");
+      return tr("panels.rel.manca.approval");
     case "install":
-      return names ? tr("panels.ril.manca.install_di", { names }) : tr("panels.ril.manca.install");
+      return names ? tr("panels.rel.manca.install_di", { names }) : tr("panels.rel.manca.install");
     default:
       return m.text ?? "";
   }
@@ -93,23 +93,23 @@ function statusOf(g: Rilascio): Stato {
       tono: "flag",
     };
   }
-  if (g.done) return { testo: tr("panels.ril.stato.fatto"), breve: tr("panels.ril.stato.fatto.breve"), tono: "ok" };
+  if (g.done) return { testo: tr("panels.rel.stato.fatto"), breve: tr("panels.rel.stato.fatto.breve"), tono: "ok" };
   if ((fase("installed")?.done ?? 0) > 0)
     return {
-      testo: tr("panels.ril.stato.parte", { fatti: fatti.join(", "), mancano: mancano.join(", ") }),
-      breve: tr("panels.ril.stato.parte.breve"),
+      testo: tr("panels.rel.stato.parte", { fatti: fatti.join(", "), mancano: mancano.join(", ") }),
+      breve: tr("panels.rel.stato.parte.breve"),
       tono: "flag",
     };
   if ((fase("prepared")?.done ?? 0) < 1)
     return {
-      testo: tr("panels.ril.stato.preparazione", readyOnes(g)),
-      breve: tr("panels.ril.stato.preparazione.breve"),
+      testo: tr("panels.rel.stato.preparazione", readyOnes(g)),
+      breve: tr("panels.rel.stato.preparazione.breve"),
       tono: "muted",
     };
   const app = fase("approved");
   if (app && app.done < 1)
-    return { testo: tr("panels.ril.stato.approvare"), breve: tr("panels.ril.stato.approvare.breve"), tono: "flag" };
-  return { testo: tr("panels.ril.stato.installare"), breve: tr("panels.ril.stato.installare.breve"), tono: "flag" };
+    return { testo: tr("panels.rel.stato.approvare"), breve: tr("panels.rel.stato.approvare.breve"), tono: "flag" };
+  return { testo: tr("panels.rel.stato.install"), breve: tr("panels.rel.stato.install.breve"), tono: "flag" };
 }
 
 /** Ciò che chiede attenzione anche se il resto va bene: ritorni indietro di versione, vulnerabilità gravi in più. */
@@ -118,7 +118,7 @@ function attenzioni(g: Rilascio): string[] {
   const indietro = g.components.filter((c) => c.downgrade);
   if (indietro.length > 0)
     out.push(
-      tr("panels.ril.att.indietro", {
+      tr("panels.rel.att.indietro", {
         names: indietro.map((c) => `${c.service} (${c.from} → ${c.to})`).join(", "),
         count: indietro.length,
       }),
@@ -126,7 +126,7 @@ function attenzioni(g: Rilascio): string[] {
   const more = g.components.filter((c) => c.before !== null && c.after !== null && c.after > c.before);
   if (more.length > 0)
     out.push(
-      tr("panels.ril.att.gravi", {
+      tr("panels.rel.att.severe", {
         names: more.map((c) => `${c.service} (${c.before} → ${c.after})`).join(", "),
         count: more.length,
       }),
@@ -135,24 +135,24 @@ function attenzioni(g: Rilascio): string[] {
 }
 
 function stageText(g: Rilascio, f: Rilascio["phases"][number]): string {
-  if (f.done >= 1) return f.at ? giorno(f.at) : tr("panels.ril.fase.fatto");
-  if (f.key === "prepared" && f.done > 0) return tr("panels.ril.fase.pronti_su", readyOnes(g));
+  if (f.done >= 1) return f.at ? giorno(f.at) : tr("panels.rel.fase.fatto");
+  if (f.key === "prepared" && f.done > 0) return tr("panels.rel.fase.ready_on", readyOnes(g));
   if (f.key === "installed") {
     const { fatti, mancano } = installation(g);
-    if (f.done > 0) return tr("panels.ril.fase.in_parte", { fatti: fatti.join(", "), mancano: mancano.join(", ") });
-    if (g.planned_for) return tr("panels.ril.fase.previsto", { day: giorno(g.planned_for) });
+    if (f.done > 0) return tr("panels.rel.fase.in_part", { fatti: fatti.join(", "), mancano: mancano.join(", ") });
+    if (g.planned_for) return tr("panels.rel.fase.previsto", { day: giorno(g.planned_for) });
   }
-  return tr("panels.ril.fase.non_ancora");
+  return tr("panels.rel.fase.non_ancora");
 }
 const FASE: Record<Rilascio["phases"][number]["key"], () => string> = {
-  prepared: () => tr("panels.ril.fase.prepared"),
-  approved: () => tr("panels.ril.fase.approved"),
-  installed: () => tr("panels.ril.fase.installed"),
+  prepared: () => tr("panels.rel.fase.prepared"),
+  approved: () => tr("panels.rel.fase.approved"),
+  installed: () => tr("panels.rel.fase.installed"),
 };
 
 /** «8 → 1»: quante erano e quante restano; senza un'analisi si dice. */
 function BeforeAfter({ before, after, grande }: { before: number | null; after: number | null; grande?: boolean }) {
-  if (after === null) return <span className="text-muted">{tr("panels.mai_analizzata")}</span>;
+  if (after === null) return <span className="text-muted">{tr("panels.never_analyzed")}</span>;
   const tono = after > 0 ? "text-flag" : "text-ok";
   return (
     <span className={`tabular ${grande ? `text-[26px] leading-tight font-bold ${tono}` : ""}`}>
@@ -182,7 +182,7 @@ function CertifyVersion({ c }: { c: Componente }) {
         onClick={() => m.mutate()}
         data-testid="certifica-versione"
       >
-        {tr("panels.ril.certifica", { service: c.service, version: c.to })}
+        {tr("panels.rel.certify", { service: c.service, version: c.to })}
       </button>
       <ErrorNote error={m.error} />
     </span>
@@ -193,16 +193,16 @@ function CertifyVersion({ c }: { c: Componente }) {
 function Certificato({ g }: { g: Rilascio }) {
   const versioni = (g.certified ?? []).map((x) => (x.planned ? x.version : `${x.service} ${x.version}`));
   const stale = g.cert_stale ?? [];
-  const by = g.certified_by ? tr("panels.ril.certificato_da", { by: g.certified_by }) : "";
+  const by = g.certified_by ? tr("panels.rel.certified_by", { by: g.certified_by }) : "";
   return (
     <div className="flex flex-col gap-0.5" data-testid="rilascio-certificato">
       <p className={`m-0 font-semibold ${stale.length ? "" : "text-ok"}`}>
         {versioni.length
-          ? tr("panels.ril.certificato_per", { day: giorno(g.certified_at), by, versions: versioni.join(", ") })
-          : tr("panels.ril.certificato", { day: giorno(g.certified_at), by })}
+          ? tr("panels.rel.certified_for", { day: giorno(g.certified_at), by, versions: versioni.join(", ") })
+          : tr("panels.rel.certificate", { day: giorno(g.certified_at), by })}
       </p>
       {stale.length > 0 && (
-        <p className="m-0 text-flag">{tr("panels.ril.certificato_non_copre", { names: stale.join(", ") })}</p>
+        <p className="m-0 text-flag">{tr("panels.rel.certificate_does_not_cover", { names: stale.join(", ") })}</p>
       )}
     </div>
   );
@@ -314,7 +314,7 @@ function ReleaseBody({
         <div className="flex min-w-0 flex-col gap-4">
           {g.assets.length > 0 && (
             <p className="m-0">
-              {tr("panels.ril.asset.asset")}:{" "}
+              {tr("panels.rel.asset.asset")}:{" "}
               {g.assets.map((a, i) => (
                 <span key={a.id}>
                   {i > 0 && ", "}
@@ -328,11 +328,11 @@ function ReleaseBody({
           <table className="tab-schede">
             <thead>
               <tr>
-                <th scope="col">{tr("panels.ril.col.componente")}</th>
-                <th scope="col">{tr("panels.ril.col.da")}</th>
-                <th scope="col">{tr("panels.ril.col.a")}</th>
-                <th scope="col">{tr("panels.ril.col.gravi")}</th>
-                <th scope="col">{tr("panels.ril.col.prove")}</th>
+                <th scope="col">{tr("panels.rel.col.componente")}</th>
+                <th scope="col">{tr("panels.rel.col.da")}</th>
+                <th scope="col">{tr("panels.rel.col.a")}</th>
+                <th scope="col">{tr("panels.rel.col.severe")}</th>
+                <th scope="col">{tr("panels.rel.col.prove")}</th>
               </tr>
             </thead>
             <tbody>
@@ -350,14 +350,14 @@ function ReleaseBody({
                     <td className="intera">
                       <ServiceName name={c.service} app={c.application_ref} title={c.application} />
                     </td>
-                    <td data-l={tr("panels.ril.col.da")}>
+                    <td data-l={tr("panels.rel.col.da")}>
                       {c.from ? (
                         <Mono>{c.from}</Mono>
                       ) : (
-                        <span className="text-muted whitespace-nowrap">{tr("panels.ril.prima_volta")}</span>
+                        <span className="text-muted whitespace-nowrap">{tr("panels.rel.prima_volta")}</span>
                       )}
                     </td>
-                    <td data-l={tr("panels.ril.col.a")}>
+                    <td data-l={tr("panels.rel.col.a")}>
                       <div>
                         {c.release_id ? (
                           <Link
@@ -387,43 +387,43 @@ function ReleaseBody({
                         )}
                         {c.planned && (
                           <span className="block text-[13px] text-flag">
-                            {tr("panels.ril.era_prevista", { version: c.planned })}
+                            {tr("panels.rel.was_planned", { version: c.planned })}
                           </span>
                         )}
                         {c.downgrade && (
                           <span className="block text-[13px] font-semibold text-flag" data-testid="componente-indietro">
-                            {tr("panels.ril.indietro", { from: c.from })}
+                            {tr("panels.rel.indietro", { from: c.from })}
                           </span>
                         )}
                         {c.elsewhere.length > 0 && (
                           <span className="block text-[13px] text-muted">
-                            {tr("panels.ril.gia_in", { envs: c.elsewhere.join(", ") })}
+                            {tr("panels.rel.already_in", { envs: c.elsewhere.join(", ") })}
                           </span>
                         )}
                       </div>
                     </td>
-                    <td data-l={tr("panels.ril.col.gravi")}>
+                    <td data-l={tr("panels.rel.col.severe")}>
                       <div>
                         <BeforeAfter before={c.before} after={c.after} />
                         {c.before !== null && c.after !== null && c.after > c.before && (
                           <span className="block text-[13px] font-semibold text-flag">
-                            {tr("panels.ril.piu_gravi", { count: c.after - c.before })}
+                            {tr("panels.rel.more_severe", { count: c.after - c.before })}
                           </span>
                         )}
                       </div>
                     </td>
-                    <td data-l={tr("panels.ril.col.prove")}>
+                    <td data-l={tr("panels.rel.col.prove")}>
                       <div>
                         <span className={mancano.length ? "font-semibold text-flag" : "text-ok"}>
-                          {tr("panels.ril.prove_su", { ok, total: c.proofs.length })}
+                          {tr("panels.rel.prove_su", { ok, total: c.proofs.length })}
                         </span>
                         {mancano.length > 0 && (
                           <span className="block text-[13px] text-muted">
-                            {tr("panels.ril.manca", {
+                            {tr("panels.rel.manca", {
                               names: mancano
                                 .map(
                                   (p) =>
-                                    PROVA[p.key]() + (p.state === "failed" ? ` (${tr("panels.svi.fase.failed")})` : ""),
+                                    PROVA[p.key]() + (p.state === "failed" ? ` (${tr("panels.dev.fase.failed")})` : ""),
                                 )
                                 .join(", "),
                             })}
@@ -433,11 +433,11 @@ function ReleaseBody({
                         {mancano.length > 0 && c.installed.length > 0 && (g.certified_at || noAcceptance) && (
                           <span className="block text-[13px] text-muted" data-testid="prove-accettate">
                             {g.certified_at
-                              ? tr("panels.ril.prove_accettate", {
+                              ? tr("panels.rel.tests_accepted", {
                                   day: giorno(g.certified_at),
-                                  by: g.certified_by ? tr("panels.ril.certificato_da", { by: g.certified_by }) : "",
+                                  by: g.certified_by ? tr("panels.rel.certified_by", { by: g.certified_by }) : "",
                                 })
-                              : tr("panels.ril.prove_non_accettate")}
+                              : tr("panels.rel.tests_not_accepted")}
                           </span>
                         )}
                       </div>
@@ -450,8 +450,8 @@ function ReleaseBody({
                   <td className="intera">
                     <ServiceName name={e.name} app={e.application_ref} title={e.application} />
                   </td>
-                  <td data-l={tr("panels.ril.col.da")}>{e.from && <Mono>{e.from}</Mono>}</td>
-                  <td data-l={tr("panels.ril.col.a")}>
+                  <td data-l={tr("panels.rel.col.da")}>{e.from && <Mono>{e.from}</Mono>}</td>
+                  <td data-l={tr("panels.rel.col.a")}>
                     <Link
                       className="touch-44 max-md:inline-flex max-md:items-center"
                       to="/releases/$id"
@@ -463,10 +463,10 @@ function ReleaseBody({
                   <td colSpan={2} className={`intera ${e.arrived ? "text-ok" : "font-semibold text-flag"}`}>
                     {tr(
                       e.installed
-                        ? "panels.ril.gia_installata"
+                        ? "panels.rel.already_installed"
                         : e.arrived
-                          ? "panels.ril.arrivata"
-                          : "panels.ril.attesa",
+                          ? "panels.rel.arrived"
+                          : "panels.rel.attesa",
                     )}
                   </td>
                 </tr>
@@ -475,7 +475,7 @@ function ReleaseBody({
           </table>
           {fuori.length > 0 && (
             <p className="m-0 text-muted" data-testid="restano-fuori">
-              {tr("panels.ril.fuori")}: {fuori.map((x) => x.name).join(", ")}.
+              {tr("panels.rel.outside")}: {fuori.map((x) => x.name).join(", ")}.
             </p>
           )}
         </div>
@@ -483,12 +483,12 @@ function ReleaseBody({
           {g.after !== null && (
             <p className="m-0">
               <BeforeAfter before={g.before} after={g.after} grande />
-              <span className="block text-[13.5px] text-muted">{tr("panels.ril.prima_dopo")}</span>
+              <span className="block text-[13.5px] text-muted">{tr("panels.rel.before_after")}</span>
             </p>
           )}
           {g.missing.length > 0 && (
             <div>
-              <h3>{tr("panels.ril.che_manca")}</h3>
+              <h3>{tr("panels.rel.what_is_missing")}</h3>
               <ul className="mt-2 mb-0 flex list-disc flex-col gap-1 pl-5">
                 {g.missing.map((m) => (
                   <li key={m.code + m.names.join()}>{manca(m)}</li>
@@ -508,7 +508,7 @@ function ReleaseBody({
                   className="btn py-1.5 no-underline"
                   data-testid="modifica-rilascio"
                 >
-                  {g.assets.length > 1 ? tr("panels.ril.modifica_di", { asset: a.title }) : tr("panels.ril.modifica")}
+                  {g.assets.length > 1 ? tr("panels.rel.edit_of", { asset: a.title }) : tr("panels.rel.modifica")}
                 </Link>
               ))}
             {changes && g.change && (
@@ -517,7 +517,7 @@ function ReleaseBody({
                 params={{ number: g.change }}
                 className="btn py-1.5 no-underline"
               >
-                {tr(g.certified_at ? "panels.ril.vedi_prove" : "panels.ril.prepara_certificazione")}
+                {tr(g.certified_at ? "panels.rel.see_tests" : "panels.rel.prepare_certification")}
               </Link>
             )}
             {daCertificare.map((c) => (
@@ -525,7 +525,7 @@ function ReleaseBody({
             ))}
             {moduleOn(me, "demand") && g.request && (
               <Link to="/e/$key" params={{ key: g.request.key }} className="btn py-1.5 no-underline">
-                {tr("panels.ril.richiesta", { key: g.request.key })}
+                {tr("panels.rel.richiesta", { key: g.request.key })}
               </Link>
             )}
           </div>
@@ -568,7 +568,7 @@ export function ReleasesPanel({
   const me = useMe().data;
   const canCreateChange = useCanCreateChange();
   return (
-    <Panel rilasci aiuto={tr("panels.ril.intro")} title={tr("panels.rilasci")} testid="pannello-rilasci">
+    <Panel rilasci aiuto={tr("panels.rel.intro")} title={tr("panels.rilasci")} testid="pannello-rilasci">
       {d && (
         <DeliveryGuide
           plan={<PlanButton canPlan={d.can_plan} />}
@@ -580,7 +580,7 @@ export function ReleasesPanel({
                 className="btn touch-44 no-underline"
                 data-testid="nuovo-change"
               >
-                {tr("change.nuovo.apri")}
+                {tr("change.nuovo.open")}
               </Link>
             )
           }
@@ -625,7 +625,7 @@ export function ReleasesPanel({
               <div className="flex flex-col border-t-2 border-rule">
                 {d.groups.length === 0 && (
                   <p className="mt-4 mb-0 max-w-[70ch] text-muted" data-testid="rilasci-vuoto">
-                    {tr("panels.ril.vuoto")} <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
+                    {tr("panels.rel.vuoto")} <Link to="/settings/links">{tr("panels.how_to_connect")}</Link>
                   </p>
                 )}
                 {(d.truncated || d.groups.length > 15) && (
@@ -656,29 +656,29 @@ export function ReleasesPanel({
                       <h2 className="apribile [overflow-wrap:anywhere]">{g.title}</h2>
                       <span className="text-muted">
                         {g.expected.length > 0
-                          ? tr("panels.ril.pronti_su", readyOnes(g))
-                          : tr("panels.ril.componenti", { count: g.components.length })}
+                          ? tr("panels.rel.ready_on", readyOnes(g))
+                          : tr("panels.rel.componenti", { count: g.components.length })}
                         , <b className={statusOf(g).tono === "ok" ? "text-ok" : "text-fg"}>{statusOf(g).breve}</b>
                       </span>
                       <GateStatus coverage={coverage[i]} />
                       <span className="md:ml-auto">
                         {g.change ? (
                           <>
-                            {tr("panels.ril.change")} <Mono>{g.change}</Mono>
-                            {g.provisional && <b className="ml-1.5 text-flag">{tr("panels.ril.provvisorio")}</b>}
+                            {tr("panels.rel.change")} <Mono>{g.change}</Mono>
+                            {g.provisional && <b className="ml-1.5 text-flag">{tr("panels.rel.provisional")}</b>}
                           </>
                         ) : (
-                          <span className="text-muted">{tr("panels.ril.senza_change")}</span>
+                          <span className="text-muted">{tr("panels.rel.no_change")}</span>
                         )}
                       </span>
                     </summary>
                     <ReleaseBody g={g} canCertify={d.can_certify} canPlan={d.can_plan} coverage={coverage[i]} />
                   </details>
                 ))}
-                {d.truncated && <p className="mt-3 mb-0 text-[13.5px] text-flag">{tr("panels.troncato")}</p>}
+                {d.truncated && <p className="mt-3 mb-0 text-[13.5px] text-flag">{tr("panels.truncated")}</p>}
               </div>
               {d.plans.length > 0 && (
-                <Sezione title={tr("panels.ril.piani")} note={tr("panels.ril.piani.nota")}>
+                <Sezione title={tr("panels.rel.plans")} note={tr("panels.rel.plans.nota")}>
                   <ul className="m-0 list-none p-0">
                     {d.plans.length > 12 && <li className="py-2">{planPage.controls}</li>}
                     {planPage.items.map((p) => (
@@ -695,7 +695,7 @@ export function ReleasesPanel({
                             p.environment,
                             p.planned_for
                               ? tr("panels.previsto", { day: giorno(p.planned_for) })
-                              : tr("panels.ril.senza_data"),
+                              : tr("panels.rel.no_date"),
                           ]
                             .filter(Boolean)
                             .join(", ")}
@@ -706,15 +706,15 @@ export function ReleasesPanel({
                 </Sezione>
               )}
               {d.unreleased.length > 0 && (
-                <Sezione title={tr("panels.ril.fermo")} note={tr("panels.ril.fermo.nota")} testid="non-rilasciato">
+                <Sezione title={tr("panels.rel.fermo")} note={tr("panels.rel.fermo.nota")} testid="non-rilasciato">
                   <table className="tab-schede">
                     <thead>
                       <tr>
                         <th scope="col" className="w-[40%]">
                           {tr("panels.col.applicazione")}
                         </th>
-                        <th scope="col">{tr("panels.ril.fermo.versione")}</th>
-                        <th scope="col">{tr("panels.ril.fermo.commit")}</th>
+                        <th scope="col">{tr("panels.rel.fermo.versione")}</th>
+                        <th scope="col">{tr("panels.rel.fermo.commit")}</th>
                         <th scope="col">
                           <span className="sr-only">{tr("panels.col.azione")}</span>
                         </th>
@@ -726,15 +726,15 @@ export function ReleasesPanel({
                           <td className="intera">
                             <ServiceName name={u.service} app={u.application_ref} />
                           </td>
-                          <td data-l={tr("panels.ril.fermo.versione")}>
+                          <td data-l={tr("panels.rel.fermo.versione")}>
                             <div>
                               <Mono>{u.version}</Mono>{" "}
                               <span className="text-[13px] text-muted">
-                                {tr("panels.ril.fermo.del", { day: giorno(u.since) })}
+                                {tr("panels.rel.fermo.del", { day: giorno(u.since) })}
                               </span>
                             </div>
                           </td>
-                          <td data-l={tr("panels.ril.fermo.commit")} className="tabular">
+                          <td data-l={tr("panels.rel.fermo.commit")} className="tabular">
                             {u.commits}
                           </td>
                           <td className="fai">
@@ -748,21 +748,21 @@ export function ReleasesPanel({
               )}
               {pathOn(me, "/change/calendar") && (
                 <Sezione
-                  title={tr("panels.ril.certificazioni")}
-                  note={tr("panels.ril.certificazioni.nota")}
+                  title={tr("panels.rel.certificazioni")}
+                  note={tr("panels.rel.certificazioni.nota")}
                   testid="certificazioni"
                 >
                   {d.certifications.length === 0 ? (
-                    <p className="mt-4 mb-0 text-muted">{tr("panels.ril.certificazioni.vuoto")}</p>
+                    <p className="mt-4 mb-0 text-muted">{tr("panels.rel.certificazioni.vuoto")}</p>
                   ) : (
                     <table className="tab-schede">
                       <thead>
                         <tr>
                           <th scope="col" className="w-[50%]">
-                            {tr("panels.ril.certificazioni.versioni")}
+                            {tr("panels.rel.certificazioni.versioni")}
                           </th>
-                          <th scope="col">{tr("panels.ril.certificazioni.quando")}</th>
-                          <th scope="col">{tr("panels.ril.change")}</th>
+                          <th scope="col">{tr("panels.rel.certificazioni.quando")}</th>
+                          <th scope="col">{tr("panels.rel.change")}</th>
                           <th scope="col">
                             <span className="sr-only">{tr("panels.col.azione")}</span>
                           </th>
@@ -778,7 +778,7 @@ export function ReleasesPanel({
                                   {x.planned ? (
                                     <>
                                       <b>{releaseName(x.service, x.version)}</b>{" "}
-                                      <span className="text-muted">{tr("panels.ril.certificazioni.pianificata")}</span>
+                                      <span className="text-muted">{tr("panels.rel.certificazioni.pianificata")}</span>
                                     </>
                                   ) : (
                                     <>
@@ -788,15 +788,15 @@ export function ReleasesPanel({
                                 </span>
                               ))}
                             </td>
-                            <td data-l={tr("panels.ril.certificazioni.quando")}>
+                            <td data-l={tr("panels.rel.certificazioni.quando")}>
                               <div>
                                 {giorno(c.at)}
                                 {c.by && <span className="block text-[13px] text-muted">{c.by}</span>}
                               </div>
                             </td>
-                            <td data-l={tr("panels.ril.change")}>
+                            <td data-l={tr("panels.rel.change")}>
                               {c.own_version ? (
-                                <span className="text-muted">{tr("panels.ril.senza_change")}</span>
+                                <span className="text-muted">{tr("panels.rel.no_change")}</span>
                               ) : (
                                 <div>
                                   <Mono>{c.change}</Mono>
@@ -811,7 +811,7 @@ export function ReleasesPanel({
                                 search={{ version: c.version }}
                                 className="btn py-1.5 no-underline"
                               >
-                                {tr("panels.ril.vedi_prove")}
+                                {tr("panels.rel.see_tests")}
                               </Link>
                             </td>
                           </tr>
@@ -828,7 +828,7 @@ export function ReleasesPanel({
                   className="touch-44 max-md:inline-flex max-md:items-center"
                   data-testid="tutti-i-rilasci"
                 >
-                  {tr("panels.ril.tutti")}
+                  {tr("panels.rel.tutti")}
                 </Link>
                 <Link className="touch-44 max-md:inline-flex max-md:items-center" to="/devsecops/metrics">
                   {tr("shell.nav.metrics")}

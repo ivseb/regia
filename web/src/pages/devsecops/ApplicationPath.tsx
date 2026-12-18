@@ -28,7 +28,7 @@ function UnaTappa({ t }: { t: Tappa }) {
     <li className="tappa" data-tono={t.tone} data-testid={`tappa-${t.name}`}>
       <span className="text-[13px] text-muted">
         {t.production && !(t.kind === "environment" && !needsProductionLabel(t.name, true))
-          ? tr("panels.amb.produzione")
+          ? tr("panels.env.produzione")
           : TIPO[t.kind]()}
       </span>
       <h3 className={t.kind === "branch" ? "font-mono" : ""}>
@@ -44,17 +44,17 @@ function UnaTappa({ t }: { t: Tappa }) {
               <Difference v={t.branch.vulns} />
             </span>
             <span className="text-[13px] text-muted">
-              {tr("panels.per.ultimo_lavoro", { quando: quando(t.branch.last_at) })}
+              {tr("panels.per.last_job", { quando: quando(t.branch.last_at) })}
             </span>
           </>
         ) : (
-          <span className="text-muted">{tr("panels.per.nessun_segnale")}</span>
+          <span className="text-muted">{tr("panels.per.no_signal")}</span>
         )
       ) : t.kind === "environment" ? (
         t.cell ? (
           <Cella c={t.cell} />
         ) : (
-          <span className="text-muted">{tr("panels.amb.non_gira")}</span>
+          <span className="text-muted">{tr("panels.env.does_not_run")}</span>
         )
       ) : (
         <>
@@ -62,11 +62,11 @@ function UnaTappa({ t }: { t: Tappa }) {
           <span className={t.waiting ? "font-semibold text-flag" : "text-muted"}>
             {t.waiting
               ? t.at
-                ? tr("panels.per.in_attesa_dal", { day: giorno(t.at) })
-                : tr("panels.per.in_attesa")
+                ? tr("panels.per.pending_since", { day: giorno(t.at) })
+                : tr("panels.per.pending")
               : t.at
                 ? giorno(t.at)
-                : tr("panels.per.niente_in_attesa")}
+                : tr("panels.per.nothing_pending")}
           </span>
         </>
       )}
@@ -85,7 +85,7 @@ function Componente({ p, solo }: { p: DependencyPath; solo: boolean }) {
     .join(", ");
   return (
     <Sezione
-      title={solo ? tr("panels.per.il_suo") : p.service}
+      title={solo ? tr("panels.per.its") : p.service}
       note={
         <>
           {chi}
@@ -101,7 +101,7 @@ function Componente({ p, solo }: { p: DependencyPath; solo: boolean }) {
     >
       {p.stages.length === 0 ? (
         <p className="mt-4 mb-0 text-muted">
-          {tr("panels.per.vuoto")} <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
+          {tr("panels.per.vuoto")} <Link to="/settings/links">{tr("panels.how_to_connect")}</Link>
         </p>
       ) : (
         <ol className="percorso m-0 mt-5 list-none p-0">
@@ -143,7 +143,7 @@ export function PercorsoApplicazionePage({ application }: { application: string 
       {q.isPending && <Loading rows={6} />}
       {q.data && items.length === 0 && (
         <p className="m-0 max-w-[70ch] text-muted">
-          {tr("panels.per.vuoto")} <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
+          {tr("panels.per.vuoto")} <Link to="/settings/links">{tr("panels.how_to_connect")}</Link>
         </p>
       )}
       {q.data && items.length > 0 && <ApplicationStatus application={application} />}
@@ -161,7 +161,7 @@ export function PercorsoApplicazionePage({ application }: { application: string 
                   {items.length > 1 && <span className="block text-[13px] text-muted">{i.service}</span>}
                 </span>
                 <span className="min-w-0">
-                  {tr(i.state === "decided" ? "panels.per.decise" : "panels.per.chiude", { count: i.count })}{" "}
+                  {tr(i.state === "decided" ? "panels.per.decided" : "panels.per.chiude", { count: i.count })}{" "}
                   <span className="text-muted">{interventionDetail(i)}</span>
                 </span>
                 <span className="md:text-right">

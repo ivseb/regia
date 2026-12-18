@@ -47,7 +47,7 @@ export function environmentsStatus(envs: EnvConfig[]): { recognized: number; toR
 }
 
 function typeName(k: EnvKind): string {
-  return k ? tr(`environments.rami.tipo.${k}`) : tr("environments.rami.tipo.non_detto");
+  return k ? tr(`environments.rami.tipo.${k}`) : tr("environments.rami.tipo.not_necessarily");
 }
 
 /** L'ultimo deploy: relativo se recente, altrimenti giorno e mese. */
@@ -74,7 +74,7 @@ function campi(e: EnvConfig, ro: boolean, busy: boolean, aggiorna: Refresh): Fie
   const tipo = (
     <Select
       className="field py-1"
-      aria-label={tr("environments.rami.tipo_di", { name: e.name })}
+      aria-label={tr("environments.rami.type_of", { name: e.name })}
       disabled={ro || busy || e.ignored}
       value={e.kind}
       onChange={(ev) => {
@@ -94,7 +94,7 @@ function campi(e: EnvConfig, ro: boolean, busy: boolean, aggiorna: Refresh): Fie
     <input
       type="checkbox"
       className="size-4"
-      aria-label={tr("environments.rami.ignora_di", { name: e.name })}
+      aria-label={tr("environments.rami.ignore_of", { name: e.name })}
       disabled={ro || busy}
       checked={e.ignored}
       onChange={(ev) => aggiorna(e, { ignored: ev.target.checked })}
@@ -107,7 +107,7 @@ function campi(e: EnvConfig, ro: boolean, busy: boolean, aggiorna: Refresh): Fie
       className="field w-20 py-1 font-mono"
       min={0}
       max={1000}
-      aria-label={tr("environments.rami.ordine_di", { name: e.name })}
+      aria-label={tr("environments.rami.order_of", { name: e.name })}
       disabled={ro}
       defaultValue={e.ordinal}
       onBlur={(ev) => {
@@ -126,7 +126,7 @@ function campi(e: EnvConfig, ro: boolean, busy: boolean, aggiorna: Refresh): Fie
       key={`a-${e.aliases.join(",")}`}
       className="field w-full py-1 font-mono"
       aria-label={tr("environments.rami.alias_di", { name: e.name })}
-      placeholder={ro ? "" : tr("environments.rami.alias_esempio")}
+      placeholder={ro ? "" : tr("environments.rami.alias_example")}
       disabled={ro}
       defaultValue={e.aliases.join(", ")}
       onBlur={(ev) => salvaAlias(ev.target.value)}
@@ -146,7 +146,7 @@ function Nome({ e }: { e: EnvConfig }) {
   return (
     <span className="inline-flex flex-wrap items-baseline gap-x-2">
       <span className="font-mono font-semibold">{e.name}</span>
-      {e.ignored && <span className="text-[11.5px] text-muted">{tr("environments.rami.ignorato")}</span>}
+      {e.ignored && <span className="text-[11.5px] text-muted">{tr("environments.rami.ignored")}</span>}
     </span>
   );
 }
@@ -268,7 +268,7 @@ function Proposals({ envs, busy, aggiorna }: { envs: EnvConfig[]; busy: boolean;
         >
           {tr("environments.rami.proposta", { name: e.name })}
           <button type="button" className="btn py-0.5" disabled={busy} onClick={() => aggiorna(e, { ignored: true })}>
-            {tr("environments.rami.proposta_ignora")}
+            {tr("environments.rami.proposal_ignore")}
           </button>
         </li>
       ))}
@@ -301,7 +301,7 @@ function RamiDuraturi({ ro }: { ro: boolean }) {
   return (
     <div className="flex flex-col gap-2" data-testid="rami-duraturi">
       <span className="label">{tr("environments.rami.rami")}</span>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("environments.rami.rami_spiega")}</p>
+      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("environments.rami.branches_explain")}</p>
       <ErrorNote error={q.error} />
       {b && (
         <>
@@ -316,7 +316,7 @@ function RamiDuraturi({ ro }: { ro: boolean }) {
                   <button
                     type="button"
                     className="text-muted hover:text-danger"
-                    aria-label={tr("environments.rami.togli", { name: r })}
+                    aria-label={tr("environments.rami.drop", { name: r })}
                     disabled={save.isPending}
                     onClick={() => save.mutate({ durable_branches: list.filter((x) => x !== r) })}
                   >
@@ -325,10 +325,10 @@ function RamiDuraturi({ ro }: { ro: boolean }) {
                 )}
               </li>
             ))}
-            {list.length === 0 && <li className="text-[12.5px] text-muted">{tr("environments.rami.rami_nessuno")}</li>}
+            {list.length === 0 && <li className="text-[12.5px] text-muted">{tr("environments.rami.branches_none")}</li>}
           </ul>
           <p className="m-0 text-[12px] text-muted">
-            {b.default && <>{tr("environments.rami.rami_predefiniti")} </>}
+            {b.default && <>{tr("environments.rami.default_branches")} </>}
             {!ro && tr("environments.rami.rami_jolly")}
           </p>
           {!ro && (
@@ -341,13 +341,13 @@ function RamiDuraturi({ ro }: { ro: boolean }) {
             >
               <input
                 className="field min-w-0 flex-1 py-1 font-mono"
-                aria-label={tr("environments.rami.ramo_nuovo")}
-                placeholder={tr("environments.rami.ramo_esempio")}
+                aria-label={tr("environments.rami.new_branch")}
+                placeholder={tr("environments.rami.branch_example")}
                 value={nuovo}
                 onChange={(e) => setNew(e.target.value)}
               />
               <button className="btn" disabled={!nuovo.trim() || save.isPending}>
-                {tr("environments.rami.aggiungi")}
+                {tr("environments.rami.add")}
               </button>
               {!b.default && !defaults && (
                 <button
@@ -362,7 +362,7 @@ function RamiDuraturi({ ro }: { ro: boolean }) {
             </form>
           )}
           <label className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px]" data-testid="giorni-rami">
-            {tr("panels.svi.giorni")}
+            {tr("panels.dev.giorni")}
             <input
               key={b.branch_days}
               type="number"
@@ -418,8 +418,8 @@ export function EnvironmentsAndBranches({ c, titolo = true }: { c: Config; titol
       <div className="flex flex-col gap-2">
         <span className="label">{tr("environments.rami.ambienti")}</span>
         <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("environments.rami.intro")}</p>
-        {ro && <p className="m-0 text-[12.5px] text-muted">{tr("environments.rami.sola_lettura")}</p>}
-        {envs.length === 0 && <p className="m-0 text-muted">{tr("environments.rami.nessun_ambiente")}</p>}
+        {ro && <p className="m-0 text-[12.5px] text-muted">{tr("environments.rami.read_only")}</p>}
+        {envs.length === 0 && <p className="m-0 text-muted">{tr("environments.rami.no_environment")}</p>}
         {!ro && <Proposals envs={envs} busy={busy} aggiorna={aggiorna} />}
         {envs.length > 0 &&
           (narrow ? (
@@ -430,7 +430,7 @@ export function EnvironmentsAndBranches({ c, titolo = true }: { c: Config; titol
         <ErrorNote error={upd.error} />
         {envs.length > 0 && (
           <p className="m-0 max-w-3xl text-[12px] text-muted">
-            {tr("environments.rami.alias_spiega")} {tr("environments.rami.ignorati_spiega")}
+            {tr("environments.rami.alias_explains")} {tr("environments.rami.ignored_explain")}
           </p>
         )}
       </div>

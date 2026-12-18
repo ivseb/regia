@@ -3,7 +3,7 @@ import type { Translation } from "../types";
 import type it from "../it/keys-per-type";
 
 export default {
-  "keys.precedenti.etichetta": "formerly {keys}",
-  "keys.precedenti.spiega":
+  "keys.previous.etichetta": "formerly {keys}",
+  "keys.previous.spiega":
     "Keys this item had before per-type numbering: links, searches and commit messages that use them still lead here.",
 } satisfies Translation<typeof it>;

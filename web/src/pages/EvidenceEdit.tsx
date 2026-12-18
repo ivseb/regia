@@ -57,7 +57,7 @@ export function EditEvidence({ e, refKey, onClose }: { e: EvidenceView; refKey: 
       }}
     >
       {expired && (
-        <p className="m-0 text-[12.5px] text-muted md:col-span-2">{tr("manageable.evidenza.scaduta_testo")}</p>
+        <p className="m-0 text-[12.5px] text-muted md:col-span-2">{tr("manageable.evidenza.overdue_text")}</p>
       )}
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{tr("governance.compliance.titolo")}</span>
@@ -99,7 +99,7 @@ export function EditEvidence({ e, refKey, onClose }: { e: EvidenceView; refKey: 
             value={page}
             onChange={setPage}
             hints={e.page ? { [e.page.id]: `${e.page.key} ${e.page.title}` } : undefined}
-            placeholder={e.page_restricted ? tr("projects.restricted") : tr("selectors.evidenza.cercaPagina")}
+            placeholder={e.page_restricted ? tr("projects.restricted") : tr("selectors.evidenza.searchPage")}
           />
         </label>
       )}
@@ -122,10 +122,10 @@ export function EditEvidence({ e, refKey, onClose }: { e: EvidenceView; refKey: 
             setTarget("");
           }}
         >
-          <option value="tenant">{tr("governance.compliancesections.tutta_l_organizzazione")}</option>
-          <option value="application">{tr("governance.compliancesections.un_applicazione")}</option>
-          <option value="process">{tr("governance.compliancesections.un_processo")}</option>
-          <option value="legal_entity">{tr("governance.compliancesections.un_entita_legale")}</option>
+          <option value="tenant">{tr("governance.compliancesections.whole_organization")}</option>
+          <option value="application">{tr("governance.compliancesections.an_application")}</option>
+          <option value="process">{tr("governance.compliancesections.a_process")}</option>
+          <option value="legal_entity">{tr("governance.compliancesections.a_legal_entity")}</option>
         </Select>
       </label>
       {scope !== "tenant" ? (
@@ -137,17 +137,17 @@ export function EditEvidence({ e, refKey, onClose }: { e: EvidenceView; refKey: 
         <span />
       )}
       <label className="flex flex-col gap-1">
-        <span className="label text-muted">{tr("manageable.evidenza.valida_dal")}</span>
+        <span className="label text-muted">{tr("manageable.evidenza.valid_from")}</span>
         <input className="field" type="date" value={from} onChange={(ev) => setFrom(ev.target.value)} />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="label text-muted">{tr("governance.compliancesections.valida_fino_al_vuoto_la")}</span>
+        <span className="label text-muted">{tr("governance.compliancesections.valid_until_empty_the")}</span>
         <input className="field" type="date" value={until} onChange={(ev) => setUntil(ev.target.value)} />
       </label>
       <ErrorNote error={m.error} />
       <div className="flex flex-wrap gap-2 md:col-span-2">
         <button className="btn btn-primary touch-44" disabled={m.isPending || missing}>
-          {expired ? tr("manageable.evidenza.salva_bozza") : tr("manageable.salva")}
+          {expired ? tr("manageable.evidenza.save_draft") : tr("manageable.salva")}
         </button>
         <button type="button" className="btn touch-44" onClick={onClose}>
           {tr("governance.compliance.annulla")}

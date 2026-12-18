@@ -67,28 +67,28 @@ const STATO_MARK: Record<string, string> = {
 /** Come si muove la libreria, a parole (le strade del correttore). */
 export const STRADA: Record<string, string> = {
   get lockfile() {
-    return tr("vulnerabilities.cmp.strada.lockfile");
+    return tr("vulnerabilities.cmp.route.lockfile");
   },
   get direct() {
-    return tr("vulnerabilities.cmp.strada.direct");
+    return tr("vulnerabilities.cmp.route.direct");
   },
   get parent() {
-    return tr("vulnerabilities.cmp.strada.parent");
+    return tr("vulnerabilities.cmp.route.parent");
   },
   get major() {
-    return tr("vulnerabilities.cmp.strada.major");
+    return tr("vulnerabilities.cmp.route.major");
   },
   get override() {
-    return tr("vulnerabilities.cmp.strada.override");
+    return tr("vulnerabilities.cmp.route.override");
   },
   get base_image() {
-    return tr("vulnerabilities.cmp.strada.base_image");
+    return tr("vulnerabilities.cmp.route.base_image");
   },
   get os_packages() {
-    return tr("vulnerabilities.cmp.strada.os_packages");
+    return tr("vulnerabilities.cmp.route.os_packages");
   },
   get remove() {
-    return tr("vulnerabilities.cmp.strada.remove");
+    return tr("vulnerabilities.cmp.route.remove");
   },
 };
 
@@ -153,7 +153,7 @@ function Avanzamento({ c }: { c: CampaignItem }) {
         <span className="block h-full bg-ok" style={{ width: `${p}%` }} />
       </span>
       <span className="text-[12px] tabular">
-        {tr("vulnerabilities.cmp.chiusi_su", { done: c.summary.done, total: c.summary.total, p })}
+        {tr("vulnerabilities.cmp.closed_on_pl", { done: c.summary.done, total: c.summary.total, p })}
       </span>
     </span>
   );
@@ -171,7 +171,7 @@ function OreResidue({ due }: { due: string }) {
 
 function Scadenza({ c }: { c: CampaignItem }) {
   if (c.status === "closed")
-    return <span className="text-muted">{tr("vulnerabilities.cmp.chiusa_il", { day: day(c.closed_at) })}</span>;
+    return <span className="text-muted">{tr("vulnerabilities.cmp.closed_on", { day: day(c.closed_at) })}</span>;
   const d = daysToDeadline(c.due_at);
   if (d == null) return <span className="text-muted">—</span>;
   return (
@@ -179,16 +179,16 @@ function Scadenza({ c }: { c: CampaignItem }) {
       {Math.abs(Date.parse(c.due_at) - Date.now()) <= 48 * 3_600_000 ? (
         <OreResidue due={c.due_at} />
       ) : d < 0 ? (
-        <span className="font-semibold text-danger">{tr("vulnerabilities.cmp.scaduta_da", { count: -d })}</span>
+        <span className="font-semibold text-danger">{tr("vulnerabilities.cmp.overdue_for", { count: -d })}</span>
       ) : (
         <span className={d <= 1 ? "font-semibold text-flag" : ""}>
           {d === 0
-            ? tr("governance.vulnerabilities.scade_oggi")
-            : tr("governance.vulnerabilities.tra_giorni", { count: d })}
+            ? tr("governance.vulnerabilities.expires_today")
+            : tr("governance.vulnerabilities.in_days", { count: d })}
         </span>
       )}
       <span className="block text-[11.5px] text-muted">
-        {tr("vulnerabilities.cmp.entro", { day: dataOra(c.due_at) })}
+        {tr("vulnerabilities.cmp.within", { day: dataOra(c.due_at) })}
       </span>
     </span>
   );
@@ -205,7 +205,7 @@ function Counts({ c }: { c: CampaignItem }) {
       {c.summary.worse > 0 && (
         <span className="font-semibold text-flag">
           {parts.length > 0 ? " · " : ""}
-          {tr("vulnerabilities.cmp.peggiori", { count: c.summary.worse })}
+          {tr("vulnerabilities.cmp.worst", { count: c.summary.worse })}
         </span>
       )}
     </span>
@@ -250,7 +250,7 @@ function CampaignLine({
           <span className="text-muted">{tr("vulnerabilities.cmp.responsabile")}</span> {c.owner ?? "—"}
           {c.recipe && (
             <span className="block text-muted">
-              {tr("vulnerabilities.cmp.ricetta_breve", {
+              {tr("vulnerabilities.cmp.recipe_short", {
                 code: c.recipe.code,
                 strada: STRADA[c.recipe.strategy] ?? c.recipe.strategy,
               })}
@@ -273,7 +273,7 @@ function RecipeText({ r }: { r: Recipe }) {
       <span>
         {r.safe_version
           ? tr("vulnerabilities.cmp.ricetta.porta", { pkg: r.package, version: r.safe_version })
-          : tr("vulnerabilities.cmp.ricetta.correggi", { pkg: r.package })}{" "}
+          : tr("vulnerabilities.cmp.ricetta.fix", { pkg: r.package })}{" "}
         {r.parent
           ? tr("vulnerabilities.cmp.ricetta.come_padre", { strada: STRADA[r.strategy] ?? r.strategy, parent: r.parent })
           : tr("vulnerabilities.cmp.ricetta.come", { strada: STRADA[r.strategy] ?? r.strategy })}
@@ -303,7 +303,7 @@ function Bersaglio({ t, due }: { t: CampaignTarget; due: string }) {
               {t.application}
             </Link>
           ) : (
-            tr("governance.vulnerabilities.senza_applicazione")
+            tr("governance.vulnerabilities.no_application")
           )}
           {t.team && (
             <>
@@ -322,7 +322,7 @@ function Bersaglio({ t, due }: { t: CampaignTarget; due: string }) {
           <span className="block text-[12.5px] font-medium text-flag">{tr("cveOps.conflict")}</span>
         )}
         {t.uses_upstream && t.phase === "waiting_upstream" && (
-          <span className="block text-muted">{tr("vulnerabilities.cmp.usa_il_monte")}</span>
+          <span className="block text-muted">{tr("vulnerabilities.cmp.use_the_pool")}</span>
         )}
       </td>
       <td className="px-2 py-2">
@@ -337,11 +337,11 @@ function Bersaglio({ t, due }: { t: CampaignTarget; due: string }) {
                 {t.fix.code}
               </Link>
               <VerdictBadge v={t.fix.verdict} />
-              {t.fix.pending && <span className="font-semibold text-flag">{tr("vulnerabilities.cmp.da_firmare")}</span>}
+              {t.fix.pending && <span className="font-semibold text-flag">{tr("vulnerabilities.cmp.to_sign")}</span>}
             </span>
             {t.fix.worse && (
               <span className="mt-0.5 block border-l-2 border-flag pl-2 text-[12px]" data-testid="strada-peggiore">
-                {tr("vulnerabilities.cmp.strada_peggiore", { strada: STRADA[t.fix.strategy] ?? t.fix.strategy })}
+                {tr("vulnerabilities.cmp.route_worst", { strada: STRADA[t.fix.strategy] ?? t.fix.strategy })}
               </span>
             )}
           </>
@@ -357,7 +357,7 @@ function Bersaglio({ t, due }: { t: CampaignTarget; due: string }) {
         {t.open > 0 ? (
           tr("vulnerabilities.cmp.aperte", { count: t.open })
         ) : (
-          <span className="text-muted">{tr("vulnerabilities.cmp.nessuna_aperta")}</span>
+          <span className="text-muted">{tr("vulnerabilities.cmp.none_open")}</span>
         )}
       </td>
     </tr>
@@ -404,7 +404,7 @@ function CampaignPanel({ id, onDone }: { id: string; onDone: (m: string) => void
             )}
             <span>
               <span className="label text-muted">{tr("vulnerabilities.cmp.aperta")}</span>{" "}
-              {tr("vulnerabilities.cmp.aperta_da", { who: d.created_by ?? "—", when: ago(d.created_at) })}
+              {tr("vulnerabilities.cmp.opened_by", { who: d.created_by ?? "—", when: ago(d.created_at) })}
             </span>
             {d.cve && (
               <Link to="/devsecops/vulnerabilities" search={{ view: "cve", cve: d.cve }} className="font-mono">
@@ -414,7 +414,7 @@ function CampaignPanel({ id, onDone }: { id: string; onDone: (m: string) => void
           </div>
           {d.status === "closed" && (
             <p className="m-0 border-l-2 border-ok pl-3 text-[12.5px]">
-              {tr("vulnerabilities.cmp.chiusa_da", { who: d.closed_by ?? "—", day: day(d.closed_at) })}
+              {tr("vulnerabilities.cmp.closed_by", { who: d.closed_by ?? "—", day: day(d.closed_at) })}
               {d.close_note && <span className="block text-muted">{d.close_note}</span>}
             </p>
           )}
@@ -441,7 +441,7 @@ function CampaignPanel({ id, onDone }: { id: string; onDone: (m: string) => void
                   })}{" "}
                   {d.upstream.released ? (
                     <span className="font-semibold text-ok">
-                      {tr("vulnerabilities.cmp.monte.rilasciato", {
+                      {tr("vulnerabilities.cmp.monte.released", {
                         version: d.upstream.version || "—",
                         day: day(d.upstream.released_at),
                       })}
@@ -449,8 +449,8 @@ function CampaignPanel({ id, onDone }: { id: string; onDone: (m: string) => void
                   ) : (
                     <span className="font-semibold text-flag">
                       {d.upstream.version
-                        ? tr("vulnerabilities.cmp.monte.aspetta_versione", { version: d.upstream.version })
-                        : tr("vulnerabilities.cmp.monte.aspetta")}
+                        ? tr("vulnerabilities.cmp.monte.waits_for_version", { version: d.upstream.version })
+                        : tr("vulnerabilities.cmp.monte.waits")}
                     </span>
                   )}
                 </p>
@@ -458,8 +458,8 @@ function CampaignPanel({ id, onDone }: { id: string; onDone: (m: string) => void
             )}
           </div>
 
-          <section className="flex min-w-0 flex-col gap-1" aria-label={tr("vulnerabilities.cmp.bersagli")}>
-            <span className="label text-muted">{tr("vulnerabilities.cmp.bersagli")}</span>
+          <section className="flex min-w-0 flex-col gap-1" aria-label={tr("vulnerabilities.cmp.targets")}>
+            <span className="label text-muted">{tr("vulnerabilities.cmp.targets")}</span>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-[12.5px]">
                 <thead>
@@ -468,13 +468,13 @@ function CampaignPanel({ id, onDone }: { id: string; onDone: (m: string) => void
                       {tr("governance.devsecops.servizio")}
                     </th>
                     <th scope="col" className={th}>
-                      {tr("vulnerabilities.cmp.col_stato")}
+                      {tr("vulnerabilities.cmp.col_status")}
                     </th>
                     <th scope="col" className={th}>
-                      {tr("vulnerabilities.cmp.col_correzione")}
+                      {tr("vulnerabilities.cmp.col_fix")}
                     </th>
                     <th scope="col" className={`${th} text-right`}>
-                      {tr("vulnerabilities.cmp.col_vulnerabilita")}
+                      {tr("vulnerabilities.cmp.col_vulnerabilities")}
                     </th>
                   </tr>
                 </thead>
@@ -485,7 +485,7 @@ function CampaignPanel({ id, onDone }: { id: string; onDone: (m: string) => void
                 </tbody>
               </table>
             </div>
-            {targets.length === 0 && <p className="m-0 text-muted">{tr("vulnerabilities.cmp.nessun_bersaglio")}</p>}
+            {targets.length === 0 && <p className="m-0 text-muted">{tr("vulnerabilities.cmp.no_target")}</p>}
           </section>
 
           {d.can_manage && d.status === "open" && (
@@ -499,21 +499,21 @@ function CampaignPanel({ id, onDone }: { id: string; onDone: (m: string) => void
                 {tr("manageable.modifica")}
               </button>
               <button type="button" className="btn touch-44" onClick={() => setClosing(true)}>
-                {tr("vulnerabilities.cmp.chiudi.azione")}
+                {tr("vulnerabilities.cmp.close.azione")}
               </button>
             </div>
           )}
 
           <details className="border-t border-hair pt-2" data-testid="dettagli-tecnici">
             <summary className="cursor-pointer text-[12.5px] font-semibold text-muted">
-              {tr("vulnerabilities.fx.tecnici.titolo")}
+              {tr("vulnerabilities.fx.technical.titolo")}
             </summary>
             <dl className="mt-3 grid grid-cols-[170px_minmax(0,1fr)] gap-x-2 gap-y-1 text-[12.5px]">
-              <dt className="text-muted">{tr("vulnerabilities.cmp.tecnici.filtro")}</dt>
+              <dt className="text-muted">{tr("vulnerabilities.cmp.technical.filtro")}</dt>
               <dd className="m-0 font-mono">{[d.cve, d.package].filter(Boolean).join(" · ")}</dd>
               {d.recipe && (
                 <>
-                  <dt className="text-muted">{tr("vulnerabilities.cmp.tecnici.ricetta")}</dt>
+                  <dt className="text-muted">{tr("vulnerabilities.cmp.technical.ricetta")}</dt>
                   <dd className="m-0 font-mono">
                     {d.recipe.code} · {d.recipe.strategy}
                     {d.recipe.parent ? ` · ${d.recipe.parent}` : ""}
@@ -523,15 +523,15 @@ function CampaignPanel({ id, onDone }: { id: string; onDone: (m: string) => void
               )}
               {d.upstream && (
                 <>
-                  <dt className="text-muted">{tr("vulnerabilities.cmp.tecnici.monte")}</dt>
+                  <dt className="text-muted">{tr("vulnerabilities.cmp.technical.monte")}</dt>
                   <dd className="m-0 font-mono">
                     {d.upstream.package}
                     {d.upstream.version ? `@${d.upstream.version}` : ""}
                   </dd>
                 </>
               )}
-              <dt className="text-muted">{tr("vulnerabilities.cmp.tecnici.calcolo")}</dt>
-              <dd className="m-0">{tr("vulnerabilities.cmp.tecnici.calcolo_spiega")}</dd>
+              <dt className="text-muted">{tr("vulnerabilities.cmp.technical.calcolo")}</dt>
+              <dd className="m-0">{tr("vulnerabilities.cmp.technical.calculation_explains")}</dd>
             </dl>
           </details>
           {editing && (
@@ -568,12 +568,12 @@ function CloseDialog({ d, onClose, onDone }: { d: CampaignDetail; onClose: () =>
     mutationFn: () => campaignApi.close(d.id, note.trim()),
     onSuccess: (r) => {
       ricarica();
-      onDone(tr("vulnerabilities.cmp.chiudi.fatto", { code: r.code }));
+      onDone(tr("vulnerabilities.cmp.close.fatto", { code: r.code }));
     },
   });
   const missing = open > 0 && !note.trim();
   return (
-    <Dialog title={tr("vulnerabilities.cmp.chiudi.titolo", { code: d.code })} onClose={onClose}>
+    <Dialog title={tr("vulnerabilities.cmp.close.titolo", { code: d.code })} onClose={onClose}>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -583,12 +583,12 @@ function CloseDialog({ d, onClose, onDone }: { d: CampaignDetail; onClose: () =>
       >
         <p className="m-0 text-[12.5px]">
           {open > 0
-            ? tr("vulnerabilities.cmp.chiudi.aperti", { count: open })
-            : tr("vulnerabilities.cmp.chiudi.completa")}
+            ? tr("vulnerabilities.cmp.close.aperti", { count: open })
+            : tr("vulnerabilities.cmp.close.completa")}
         </p>
         <label className="flex flex-col gap-1">
           <span className="label">
-            {open > 0 ? tr("vulnerabilities.cmp.chiudi.perche") : tr("vulnerabilities.cmp.chiudi.nota")}
+            {open > 0 ? tr("vulnerabilities.cmp.close.why") : tr("vulnerabilities.cmp.close.nota")}
           </span>
           <textarea
             className="field min-h-20"
@@ -600,7 +600,7 @@ function CloseDialog({ d, onClose, onDone }: { d: CampaignDetail; onClose: () =>
         <ErrorNote error={m.error} />
         <div className="flex gap-2">
           <button className="btn btn-primary" disabled={m.isPending || missing}>
-            {tr("vulnerabilities.cmp.chiudi.conferma")}
+            {tr("vulnerabilities.cmp.close.conferma")}
           </button>
           <button type="button" className="btn" onClick={onClose}>
             {tr("governance.compliance.annulla")}
@@ -641,7 +641,7 @@ export function VulnCampaigns({ openCmp, onOpen }: { openCmp: string; onOpen: (c
           ))}
         </div>
         <span className="ml-auto text-[12.5px] text-muted tabular" aria-live="polite">
-          {list.data ? tr("vulnerabilities.cmp.n_campagne", { count: list.data.page.total }) : ""}
+          {list.data ? tr("vulnerabilities.cmp.n_campaigns", { count: list.data.page.total }) : ""}
         </span>
       </div>
       <ErrorNote error={list.error} />
@@ -650,14 +650,14 @@ export function VulnCampaigns({ openCmp, onOpen }: { openCmp: string; onOpen: (c
         <p role="status" className="m-0 border-l-2 border-accent bg-sel px-3 py-2 text-[13px]">
           {msg}{" "}
           <button type="button" className="ml-2 text-[12px] text-muted underline" onClick={() => setMsg("")}>
-            {tr("governance.vulnerabilities.chiudi")}
+            {tr("governance.vulnerabilities.close")}
           </button>
         </p>
       )}
       {history.controls(list.data?.page.total, list.isFetching)}
       {list.data && items.length === 0 && (
         <p className="m-0 py-6 text-muted">
-          {stage === "open" ? tr("vulnerabilities.cmp.nessuna_aperta_elenco") : tr("vulnerabilities.cmp.nessuna")}
+          {stage === "open" ? tr("vulnerabilities.cmp.none_open_list") : tr("vulnerabilities.cmp.nessuna")}
         </p>
       )}
       {openCmp && list.data && !items.some(isOpen) && (
@@ -665,7 +665,7 @@ export function VulnCampaigns({ openCmp, onOpen }: { openCmp: string; onOpen: (c
           <div className="flex items-baseline justify-between gap-3 px-3 py-2 md:px-4">
             <span className="font-mono text-[13px] font-semibold text-accent">{openCmp}</span>
             <button type="button" className="text-[12px] text-muted underline" onClick={() => onOpen("")}>
-              {tr("governance.vulnerabilities.chiudi")}
+              {tr("governance.vulnerabilities.close")}
             </button>
           </div>
           <CampaignPanel id={openCmp} onDone={setMsg} />
@@ -725,7 +725,7 @@ export function CVECampaigns({ d }: { d: CVEDetail }) {
             ·{" "}
             {c.status === "closed"
               ? tr("vulnerabilities.cmp.filtro.closed").toLowerCase()
-              : tr("vulnerabilities.cmp.chiusi_su", {
+              : tr("vulnerabilities.cmp.closed_on_pl", {
                   done: c.summary.done,
                   total: c.summary.total,
                   p: percentuale(c.summary.done, c.summary.total),
@@ -735,7 +735,7 @@ export function CVECampaigns({ d }: { d: CVEDetail }) {
       ))}
       {q.data.can_manage && d.open > 0 && (
         <button type="button" className="btn self-start" onClick={() => setOpening(true)}>
-          {tr("vulnerabilities.cmp.apri.azione")}
+          {tr("vulnerabilities.cmp.open.azione")}
         </button>
       )}
       {opening && (
@@ -758,7 +758,7 @@ function OpenDialog({ d, onClose, onDone }: { d: CVEDetail; onClose: () => void;
   const services = d.services;
   const [pkg, setPkg] = useState(pkgs[0] ?? "");
   const [title, setTitle] = useState(() =>
-    pkgs[0] ? tr("vulnerabilities.cmp.apri.titolo_predefinito", { cve: d.cve, pkg: pkgs[0] }) : d.cve,
+    pkgs[0] ? tr("vulnerabilities.cmp.open.default_title", { cve: d.cve, pkg: pkgs[0] }) : d.cve,
   );
   const reference = d.campaign_references?.[pkg];
   const [manualDue, setManualDue] = useState<string>();
@@ -810,7 +810,7 @@ function OpenDialog({ d, onClose, onDone }: { d: CVEDetail; onClose: () => void;
   });
   const missing = !title.trim() || (needsParent && !parent.trim()) || (up && !upService.trim());
   return (
-    <Dialog title={tr("vulnerabilities.cmp.apri.titolo", { cve: d.cve })} onClose={onClose} wide>
+    <Dialog title={tr("vulnerabilities.cmp.open.titolo", { cve: d.cve })} onClose={onClose} wide>
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -821,13 +821,13 @@ function OpenDialog({ d, onClose, onDone }: { d: CVEDetail; onClose: () => void;
       >
         <p className="m-0 text-[12.5px] text-muted">{tr("cveOps.fullScope")}</p>
         <label className="flex flex-col gap-1">
-          <span className="label">{tr("vulnerabilities.cmp.apri.nome")}</span>
+          <span className="label">{tr("vulnerabilities.cmp.open.nome")}</span>
           <input className="field" required value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
         </label>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           {pkgs.length > 0 && (
             <label className="flex flex-col gap-1">
-              <span className="label">{tr("vulnerabilities.cve.col_pacchetto")}</span>
+              <span className="label">{tr("vulnerabilities.cve.col_package")}</span>
               <Select
                 className="field"
                 value={pkg}
@@ -841,7 +841,7 @@ function OpenDialog({ d, onClose, onDone }: { d: CVEDetail; onClose: () => void;
                     {p}
                   </option>
                 ))}
-                <option value="">{tr("vulnerabilities.cmp.apri.tutti_i_pacchetti")}</option>
+                <option value="">{tr("vulnerabilities.cmp.open.all_packages")}</option>
               </Select>
             </label>
           )}
@@ -866,7 +866,7 @@ function OpenDialog({ d, onClose, onDone }: { d: CVEDetail; onClose: () => void;
           <label className="flex flex-col gap-1">
             <span className="label">{tr("vulnerabilities.cmp.responsabile")}</span>
             <Select className="field" value={owner} onChange={(e) => setOwner(e.target.value)}>
-              <option value="">{tr("vulnerabilities.cmp.apri.io")}</option>
+              <option value="">{tr("vulnerabilities.cmp.open.io")}</option>
               {(cfg.data?.members ?? []).map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.name}
@@ -878,7 +878,7 @@ function OpenDialog({ d, onClose, onDone }: { d: CVEDetail; onClose: () => void;
 
         <fieldset className="m-0 flex flex-col gap-2 border border-hair p-3">
           <legend className="label px-1">{tr("vulnerabilities.cmp.ricetta.titolo")}</legend>
-          <p className="m-0 text-[12px] text-muted">{tr("vulnerabilities.cmp.apri.ricetta_spiega")}</p>
+          <p className="m-0 text-[12px] text-muted">{tr("vulnerabilities.cmp.open.recipe_explain")}</p>
           <label className="flex flex-col gap-1">
             <span className="sr-only">{tr("vulnerabilities.cmp.ricetta.titolo")}</span>
             <Select
@@ -895,8 +895,8 @@ function OpenDialog({ d, onClose, onDone }: { d: CVEDetail; onClose: () => void;
                   {r.safe_version ? ` ≥ ${r.safe_version}` : ""} · {STRADA[r.strategy] ?? r.strategy}
                 </option>
               ))}
-              <option value="new">{tr("vulnerabilities.cmp.apri.ricetta_nuova")}</option>
-              <option value="">{tr("vulnerabilities.cmp.apri.senza_ricetta")}</option>
+              <option value="new">{tr("vulnerabilities.cmp.open.recipe_new")}</option>
+              <option value="">{tr("vulnerabilities.cmp.open.no_recipe")}</option>
             </Select>
           </label>
           {recipeId === "new" && (
@@ -911,7 +911,7 @@ function OpenDialog({ d, onClose, onDone }: { d: CVEDetail; onClose: () => void;
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="label">{tr("vulnerabilities.cmp.ricetta.strada")}</span>
+                <span className="label">{tr("vulnerabilities.cmp.ricetta.route")}</span>
                 <Select className="field" value={strategy} onChange={(e) => setStrategy(e.target.value)}>
                   {STRADE.map((s) => (
                     <option key={s} value={s}>
@@ -949,14 +949,14 @@ function OpenDialog({ d, onClose, onDone }: { d: CVEDetail; onClose: () => void;
           <label className="flex items-start gap-2 text-[13px]">
             <input type="checkbox" className="mt-1 size-4" checked={up} onChange={(e) => setUp(e.target.checked)} />
             <span>
-              {tr("vulnerabilities.cmp.apri.monte")}
-              <span className="block text-[12px] text-muted">{tr("vulnerabilities.cmp.apri.monte_hint")}</span>
+              {tr("vulnerabilities.cmp.open.monte")}
+              <span className="block text-[12px] text-muted">{tr("vulnerabilities.cmp.open.monte_hint")}</span>
             </span>
           </label>
           {up && (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <label className="flex flex-col gap-1">
-                <span className="label">{tr("vulnerabilities.cmp.apri.monte_servizio")}</span>
+                <span className="label">{tr("vulnerabilities.cmp.open.upstream_service")}</span>
                 <input
                   className="field"
                   list="campagna-servizi"
@@ -971,7 +971,7 @@ function OpenDialog({ d, onClose, onDone }: { d: CVEDetail; onClose: () => void;
                 </datalist>
               </label>
               <label className="flex flex-col gap-1">
-                <span className="label">{tr("vulnerabilities.cmp.apri.monte_pacchetto")}</span>
+                <span className="label">{tr("vulnerabilities.cmp.open.upstream_package")}</span>
                 <input
                   className="field font-mono"
                   value={upPackage}
@@ -980,7 +980,7 @@ function OpenDialog({ d, onClose, onDone }: { d: CVEDetail; onClose: () => void;
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="label">{tr("vulnerabilities.cmp.apri.monte_versione")}</span>
+                <span className="label">{tr("vulnerabilities.cmp.open.upstream_version")}</span>
                 <input className="field font-mono" value={upVersion} onChange={(e) => setUpVersion(e.target.value)} />
               </label>
             </div>
@@ -989,7 +989,7 @@ function OpenDialog({ d, onClose, onDone }: { d: CVEDetail; onClose: () => void;
         <ErrorNote error={m.error} />
         <div className="flex gap-2">
           <button className="btn btn-primary" disabled={m.isPending || missing}>
-            {tr("vulnerabilities.cmp.apri.conferma")}
+            {tr("vulnerabilities.cmp.open.conferma")}
           </button>
           <button type="button" className="btn" onClick={onClose}>
             {tr("governance.compliance.annulla")}

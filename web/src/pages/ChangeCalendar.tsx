@@ -95,13 +95,13 @@ export function ChangeCalendarPage() {
       // Senza finestra, il giorno previsto; con la finestra, il giorno in cui comincia (in ora locale).
       const day = r.finestra ? localDay(r.finestra.start) : r.day;
       if (!day) continue;
-      const quando = r.finestra ? windowText(r.finestra) : t("releases.calendario.senza_finestra");
+      const quando = r.finestra ? windowText(r.finestra) : t("releases.calendario.no_window");
       out.push({
         id: `r-${r.id}`,
         start: day,
         end: r.finestra?.end ? localDay(r.finestra.end) : undefined,
         label: `${r.finestra ? fmtTime(r.finestra.start) + " " : ""}${t("releases.calendario.rilascio", { nome: r.name, versione: r.version })}`,
-        title: t("releases.calendario.titolo_rilascio", {
+        title: t("releases.calendario.release_title", {
           nome: r.name,
           versione: r.version,
           quando,
@@ -219,7 +219,7 @@ export function ChangeCalendarPage() {
                               to="/releases"
                               search={{ plan: true, giorno: day }}
                               className="touch-44 px-1 font-mono text-[12px] leading-none text-accent no-underline hover:underline"
-                              aria-label={t("releases.calendario.nuovo_giorno", {
+                              aria-label={t("releases.calendario.new_day", {
                                 giorno: fmtDate(day, { weekday: "long", day: "numeric", month: "long" }),
                               })}
                               title={t("releases.calendario.nuovo")}
@@ -335,7 +335,7 @@ function AgendaList({
                     {t("releases.calendario.rilascio", { nome: r.name, versione: r.version })}
                   </button>{" "}
                   <span className="text-muted">
-                    · {r.finestra ? windowText(r.finestra) : t("releases.calendario.senza_finestra")}
+                    · {r.finestra ? windowText(r.finestra) : t("releases.calendario.no_window")}
                     {r.change ? ` · ${r.change}` : ""}
                   </span>
                 </span>

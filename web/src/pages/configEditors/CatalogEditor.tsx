@@ -141,7 +141,7 @@ export function CatalogEditor({
     .filter(({ it }) => !needle || `${it.key} ${it.title} ${it.category ?? ""}`.toLowerCase().includes(needle));
 
   return (
-    <section className="flex min-w-0 flex-col gap-5" aria-label={t("settings.requirements.bozza2")}>
+    <section className="flex min-w-0 flex-col gap-5" aria-label={t("settings.requirements.draft2")}>
       <SectionTitle
         aside={
           c?.draft ? (
@@ -151,7 +151,7 @@ export function CatalogEditor({
           ) : undefined
         }
       >
-        {c?.draft ? t("settings.requirements.bozza2") : t("settings.requirements.nuovaVersione")}
+        {c?.draft ? t("settings.requirements.draft2") : t("settings.requirements.newVersion")}
       </SectionTitle>
       <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("settings.catalogEditor.help")}</p>
 
@@ -257,18 +257,18 @@ export function CatalogEditor({
         </div>
       </div>
 
-      <AdvancedJson value={def} label={t("settings.requirements.definizioneDelCatalogoIn")} onApply={edit} />
+      <AdvancedJson value={def} label={t("settings.requirements.catalogDefinitionIn")} onApply={edit} />
 
       {problems.length === 0 && dirty && (
-        <p className="m-0 text-[12.5px] text-ok">{t("settings.requirements.nessunProblema")}</p>
+        <p className="m-0 text-[12.5px] text-ok">{t("settings.requirements.noIssue")}</p>
       )}
       <label className="flex flex-col gap-1">
-        <span className="label">{t("settings.common.noteDellaVersione")}</span>
+        <span className="label">{t("settings.common.versionNotes")}</span>
         <input className="field" value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
       <span className="flex flex-wrap items-center gap-2">
         <button className="btn" disabled={save.isPending || !dirty} onClick={() => save.mutate()}>
-          {t("settings.common.salvaLaBozza")}
+          {t("settings.common.saveTheDraft")}
         </button>
         {c?.draft && (
           <>
@@ -280,11 +280,11 @@ export function CatalogEditor({
               {t("settings.requirements.pubblica")}
             </button>
             <button className="btn btn-danger" disabled={discard.isPending} onClick={() => discard.mutate()}>
-              {t("settings.common.scartaLaBozza")}
+              {t("settings.common.discardTheDraft")}
             </button>
           </>
         )}
-        {dirty && <span className="text-[12.5px] text-flag">{t("settings.common.modificheNonSalvate")}</span>}
+        {dirty && <span className="text-[12.5px] text-flag">{t("settings.common.unsavedChanges")}</span>}
       </span>
       <ErrorNote error={save.error ?? publish.error ?? discard.error} />
     </section>
@@ -450,7 +450,7 @@ function BaselineCard({
   const name = b.name || b.key;
   const type = b.scope === "project" ? "business_request" : "application";
   const noun =
-    b.scope === "project" ? t("settings.requirements.richiesteAperte") : t("settings.requirements.applicazioniAttive");
+    b.scope === "project" ? t("settings.requirements.openRequests") : t("settings.requirements.activeApplications");
   const countItems = async (cond: string): Promise<CondCount> => {
     const r = await requirementsApi.preview(cond, b.scope);
     const hit = r.items.filter((x) => x.matched);
@@ -486,7 +486,7 @@ function BaselineCard({
             value={b.scope}
             onChange={(e) => onChange({ scope: e.target.value as Baseline["scope"] })}
           >
-            <option value="application">{t("settings.requirements.perApplicazione")}</option>
+            <option value="application">{t("settings.requirements.perApplication")}</option>
             <option value="project">{t("settings.requirements.project")}</option>
           </Select>
         </div>

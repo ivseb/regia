@@ -130,12 +130,12 @@ export function RequirementRows({
               className="text-[12.5px] text-muted hover:text-danger"
               onClick={() => onChange(rows.filter((x) => x.ref !== r.ref))}
             >
-              {tr("selectors.togli")}
+              {tr("selectors.drop")}
             </button>
           </li>
         ))}
         {rows.length === 0 && (
-          <li className="py-1.5 text-muted">{tr("governance.compliancesections.nessun_requisito_collegato")}</li>
+          <li className="py-1.5 text-muted">{tr("governance.compliancesections.no_requirement_linked")}</li>
         )}
       </ul>
       <AddRequirements
@@ -179,7 +179,7 @@ export function AddRequirements({
           multiple
           value={refs}
           onChange={setRefs}
-          placeholder={fw ? tr("selectors.req.cerca") : tr("selectors.req.primaNormativa")}
+          placeholder={fw ? tr("selectors.req.cerca") : tr("selectors.req.firstRegulation")}
           aria-label={tr("selectors.req.requisiti")}
           data-testid="scegli-requisiti"
         />
@@ -205,7 +205,7 @@ export function AddRequirements({
           setPartial(false);
         }}
       >
-        {tr("selectors.aggiungi")}
+        {tr("selectors.add")}
       </button>
     </div>
   );

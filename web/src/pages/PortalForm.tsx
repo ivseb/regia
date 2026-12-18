@@ -387,7 +387,7 @@ export function ReviewStep({
 }) {
   const t = useT();
   const facts = entryFacts(entry, f, custom);
-  const none = t("portal.hints.nonIndicata");
+  const none = t("portal.hints.notIndicated");
   // «req»: la voce è obbligatoria; le facoltative vuote si leggono in grigio, senza il puntino rosso.
   const rows: { label: string; value: string; req: boolean }[] = [
     { label: entry.title_label || t("work.portal.sumRequest"), value: f.title, req: true },
@@ -395,8 +395,8 @@ export function ReviewStep({
   ];
   if (entry.sponsor === "requester")
     rows.push({
-      label: t("portal.ritorno.sponsor"),
-      value: f.sponsor_name || t("portal.ritorno.sponsorLater"),
+      label: t("portal.return.sponsor"),
+      value: f.sponsor_name || t("portal.return.sponsorLater"),
       req: false,
     });
   // Nell'ordine dei passi e con le stesse etichette che il richiedente ha visto compilando.
@@ -499,26 +499,26 @@ export function SponsorField({ entry, f, setF }: { entry: EntryView; f: Form; se
   }
   if (f.sponsor_id) {
     return (
-      <div className="flex flex-col gap-1.5" role="group" aria-label={t("portal.ritorno.sponsor")}>
-        <span className="label">{t("portal.ritorno.sponsor")}</span>
+      <div className="flex flex-col gap-1.5" role="group" aria-label={t("portal.return.sponsor")}>
+        <span className="label">{t("portal.return.sponsor")}</span>
         <span className="flex flex-wrap items-center gap-2">
-          <span className="font-semibold">{f.sponsor_name || t("portal.ritorno.sponsorChosen")}</span>
+          <span className="font-semibold">{f.sponsor_name || t("portal.return.sponsorChosen")}</span>
           <button type="button" className="btn py-1" onClick={() => setF({ ...f, sponsor_id: "", sponsor_name: "" })}>
-            {t("portal.ritorno.sponsorChange")}
+            {t("portal.return.sponsorChange")}
           </button>
         </span>
-        <span className="text-[12.5px] text-muted">{t("portal.ritorno.sponsorHint")}</span>
+        <span className="text-[12.5px] text-muted">{t("portal.return.sponsorHint")}</span>
       </div>
     );
   }
   const items = typed.length >= 2 ? (found.data?.items ?? []) : [];
   return (
     <div className="flex flex-col gap-1.5">
-      <Field label={t("portal.ritorno.sponsor")} hint={t("portal.ritorno.sponsorHint")}>
+      <Field label={t("portal.return.sponsor")} hint={t("portal.return.sponsorHint")}>
         <input
           type="search"
           className="field max-w-md"
-          placeholder={t("portal.ritorno.sponsorSearch")}
+          placeholder={t("portal.return.sponsorSearch")}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
@@ -526,7 +526,7 @@ export function SponsorField({ entry, f, setF }: { entry: EntryView; f: Form; se
       {items.length > 0 && (
         <ul
           className="m-0 flex max-w-md list-none flex-col border border-hair p-0"
-          aria-label={t("portal.ritorno.sponsorResults")}
+          aria-label={t("portal.return.sponsorResults")}
         >
           {items.map((p) => (
             <li key={p.key} className="border-b border-hair last:border-b-0">
@@ -543,7 +543,7 @@ export function SponsorField({ entry, f, setF }: { entry: EntryView; f: Form; se
       )}
       {typed.length >= 2 && found.data && items.length === 0 && (
         <span role="status" className="text-[12.5px] text-muted">
-          {t("portal.ritorno.sponsorNone", { text: typed })}
+          {t("portal.return.sponsorNone", { text: typed })}
         </span>
       )}
     </div>

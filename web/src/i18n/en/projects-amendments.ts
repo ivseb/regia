@@ -3,30 +3,30 @@ import type { Translation } from "../types";
 import type it from "../it/projects-amendments";
 
 export default {
-  "projects.rettifiche.decideWho": "The project's PM or PMO accepts or rejects.",
-  "projects.rettifiche.revoke.open": "Revoke the acceptance",
-  "projects.rettifiche.revoke.reason": "Why it must be revoked",
-  "projects.rettifiche.revoke.confirm": "Confirm the revocation",
-  "projects.rettifiche.revoke.keep": "Leave it as it is",
-  "projects.rettifiche.revoke.done": "Acceptance revoked by {who} on {when}",
-  "projects.rettifiche.revoke.claimHelp":
+  "projects.amendments.decideWho": "The project's PM or PMO accepts or rejects.",
+  "projects.amendments.revoke.open": "Revoke the acceptance",
+  "projects.amendments.revoke.reason": "Why it must be revoked",
+  "projects.amendments.revoke.confirm": "Confirm the revocation",
+  "projects.amendments.revoke.keep": "Leave it as it is",
+  "projects.amendments.revoke.done": "Acceptance revoked by {who} on {when}",
+  "projects.amendments.revoke.claimHelp":
     "The progress claim goes back to rejected: it no longer counts for progress or amounts, and the supplier submits a new one with the right figures. The supplier contact is notified.",
-  "projects.rettifiche.revoke.deliverableHelp":
+  "projects.amendments.revoke.deliverableHelp":
     "The deliverable goes back to be delivered and the supplier delivers it again. The supplier contact is notified.",
 
-  "projects.rettifiche.contact.noSupplier":
+  "projects.amendments.contact.noSupplier":
     "The contact is the supplier's person who submits progress claims and delivers deliverables. Choose the supplier above.",
-  "projects.rettifiche.contact.invitedNote":
+  "projects.amendments.contact.invitedNote":
     "{name} has been invited and hasn't accepted yet: they will find the role on the work package when they sign in.",
-  "projects.rettifiche.contact.invite": "Invite the supplier contact",
-  "projects.rettifiche.contact.inviteHelp":
+  "projects.amendments.contact.invite": "Invite the supplier contact",
+  "projects.amendments.contact.inviteHelp":
     "If the person isn't in Regia yet, invite them from here: they join with only the contact role on this work package and don't see the rest of the organization. Administrators are notified.",
-  "projects.rettifiche.contact.name": "Full name",
-  "projects.rettifiche.contact.email": "Email",
-  "projects.rettifiche.contact.send": "Invite",
-  "projects.rettifiche.contact.existing": "The person was already in Regia: they are now the supplier contact.",
-  "projects.rettifiche.contact.emailed": "Invitation sent by email: the person is the supplier contact.",
-  "projects.rettifiche.contact.notEmailed":
+  "projects.amendments.contact.name": "Full name",
+  "projects.amendments.contact.email": "Email",
+  "projects.amendments.contact.send": "Invite",
+  "projects.amendments.contact.existing": "The person was already in Regia: they are now the supplier contact.",
+  "projects.amendments.contact.emailed": "Invitation sent by email: the person is the supplier contact.",
+  "projects.amendments.contact.notEmailed":
     "Invitation ready, but email isn't configured: administrators were notified and send the link from the person's page.",
 
   "projects.scadenza.title": "Deadline",

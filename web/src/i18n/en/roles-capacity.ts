@@ -3,9 +3,9 @@ import type { Translation } from "../types";
 import type it from "../it/roles-capacity";
 
 export default {
-  "roles.apri": "What it can do",
+  "roles.open": "What it can do",
   "roles.titolo": "what someone with this role can do",
-  "roles.aiuto.apri": "Explanation: what a role can do",
+  "roles.aiuto.open": "Explanation: what a role can do",
   "roles.aiuto.testo":
     "Tick what this role can do on the objects where it is assigned. The name of the role does not matter: the boxes do. The starting boxes do what these roles have always done.",
   "roles.cap.plans": "Can plan the project",

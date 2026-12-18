@@ -38,11 +38,11 @@ export function FormAsset({
   const f = q.data;
   return (
     <>
-      <p className="m-0 max-w-[75ch] text-[13.5px] text-muted">{tr("panels.ril.asset.aiuto")}</p>
+      <p className="m-0 max-w-[75ch] text-[13.5px] text-muted">{tr("panels.rel.asset.aiuto")}</p>
       {!id && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className={campo}>
-            <span className="label">{tr("panels.ril.asset.asset")}</span>
+            <span className="label">{tr("panels.rel.asset.asset")}</span>
             <EntitySelect
               kind="element"
               types={["logical_asset"]}
@@ -50,13 +50,13 @@ export function FormAsset({
               value={chosen}
               onChange={setChosenOne}
               hints={f ? { [chosen]: f.asset.title } : undefined}
-              placeholder={tr("panels.ril.asset.cerca")}
+              placeholder={tr("panels.rel.asset.cerca")}
             />
           </label>
           <label className={campo}>
             <span className="label">{tr("releases.manage.piano.ambiente")}</span>
             <Select className="field" value={env || f?.environment || ""} onChange={(e) => setEnv(e.target.value)}>
-              {!f && <option value="">{tr("releases.manage.piano.ambiente_produzione")}</option>}
+              {!f && <option value="">{tr("releases.manage.piano.production_environment")}</option>}
               {f && !environments.some((e) => e.toLowerCase() === f.environment) && (
                 <option value={f.environment}>{f.environment}</option>
               )}
@@ -71,7 +71,7 @@ export function FormAsset({
       )}
       <ErrorNote error={q.error} />
       {q.isLoading && <Loading rows={3} />}
-      {f && f.rows.length === 0 && <p className="m-0 text-muted">{tr("panels.ril.asset.vuoto")}</p>}
+      {f && f.rows.length === 0 && <p className="m-0 text-muted">{tr("panels.rel.asset.vuoto")}</p>}
       {f && f.rows.length > 0 && <Entries key={`${f.id}|${f.asset.key}|${f.environment}`} f={f} onClose={onClose} />}
       {!(f && f.rows.length > 0) && (
         <button type="button" className="btn self-start" onClick={onClose}>
@@ -123,7 +123,7 @@ function Entries({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
         : releasesApi.updateAsset(f.id, {
             planned_for: day || undefined,
             items,
-            reason: tr("panels.ril.asset.tolta"),
+            reason: tr("panels.rel.asset.tolta"),
             change: cambia ? change.trim() || undefined : undefined,
             request: cambia ? request || undefined : undefined,
           });
@@ -170,17 +170,17 @@ function Entries({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
         ) : (
           <div className="flex min-w-0 flex-col gap-1.5 self-end pb-2">
             <p className="m-0">
-              <b>{f.asset.title}</b>, {tr("panels.ril.change")} <Mono>{f.change}</Mono>,{" "}
+              <b>{f.asset.title}</b>, {tr("panels.rel.change")} <Mono>{f.change}</Mono>,{" "}
               {environmentName(f.environment)}
             </p>
             {f.request && (
               <p className="m-0 text-[13px] text-muted">
-                {tr("panels.ril.asset.richiesta_attuale", { key: f.request, title: f.request_title })}
+                {tr("panels.rel.asset.current_request", { key: f.request, title: f.request_title })}
               </p>
             )}
             {f.change_locked ? (
               <p className="m-0 text-[12.5px] text-muted" data-testid="change-bloccato">
-                {tr("panels.ril.asset.change_bloccato")}
+                {tr("panels.rel.asset.change_blocked")}
               </p>
             ) : (
               !cambia && (
@@ -190,7 +190,7 @@ function Entries({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
                   onClick={() => setCambia(true)}
                   data-testid="cambia-change-asset"
                 >
-                  {tr("panels.ril.asset.cambia_change")}
+                  {tr("panels.rel.asset.change_the_change")}
                 </button>
               )
             )}
@@ -203,7 +203,7 @@ function Entries({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
           >
             <ChangeField value={change} onChange={setChange} />
             <label className={campo}>
-              <span className="label">{tr("releases.correggi.richiesta")}</span>
+              <span className="label">{tr("releases.fix.richiesta")}</span>
               <EntitySelect
                 kind="element"
                 types={["business_request"]}
@@ -214,7 +214,7 @@ function Entries({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
                 placeholder={tr("selectors.change.cerca")}
               />
             </label>
-            <p className="m-0 text-[12.5px] text-muted">{tr("panels.ril.asset.cambia_change_nota")}</p>
+            <p className="m-0 text-[12.5px] text-muted">{tr("panels.rel.asset.change_the_change_note")}</p>
             <button
               type="button"
               className="btn touch-44 self-start"
@@ -224,7 +224,7 @@ function Entries({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
                 setRequest("");
               }}
             >
-              {tr("panels.ril.asset.cambia_change_no")}
+              {tr("panels.rel.asset.change_the_change_no")}
             </button>
           </div>
         )}
@@ -232,17 +232,17 @@ function Entries({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
           <span className="label">{tr("releases.manage.piano.data")}</span>
           <input className="field" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
         </label>
-        {nuovo && <p className="m-0 self-end pb-1 text-[12.5px] text-muted">{tr("panels.ril.asset.change_o")}</p>}
+        {nuovo && <p className="m-0 self-end pb-1 text-[12.5px] text-muted">{tr("panels.rel.asset.change_o")}</p>}
       </div>
       <table className="tab-schede" data-testid="voci-asset">
         <thead>
           <tr>
             <th scope="col" className="w-[44%]">
-              {tr("panels.ril.asset.col.esce")}
+              {tr("panels.rel.asset.col.esce")}
             </th>
-            <th scope="col">{tr("panels.ril.asset.col.gira")}</th>
+            <th scope="col">{tr("panels.rel.asset.col.gira")}</th>
             <th scope="col" className="w-[34%]">
-              {tr("panels.ril.asset.col.versione")}
+              {tr("panels.rel.asset.col.versione")}
             </th>
           </tr>
         </thead>
@@ -259,44 +259,42 @@ function Entries({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
                       type="checkbox"
                       checked={si}
                       disabled={arrived}
-                      aria-label={tr("panels.ril.asset.esce_di", { name: nome(r) })}
+                      aria-label={tr("panels.rel.asset.exits_of", { name: nome(r) })}
                       onChange={(e) => setExit((x) => ({ ...x, [k]: e.target.checked }))}
                     />
                     <span className="min-w-0">
                       <b className={si ? "" : "font-normal text-muted"}>{nome(r)}</b>
                       {(r.service || r.shared) && (
                         <span className="block text-[13px] text-muted">
-                          {[r.service && r.name, r.shared && tr("panels.ril.asset.condivisa")]
-                            .filter(Boolean)
-                            .join(". ")}
+                          {[r.service && r.name, r.shared && tr("panels.rel.asset.shared")].filter(Boolean).join(". ")}
                         </span>
                       )}
                     </span>
                   </label>
                 </td>
-                <td data-l={tr("panels.ril.asset.col.gira")}>
+                <td data-l={tr("panels.rel.asset.col.gira")}>
                   {r.running ? (
                     <Mono>{r.running}</Mono>
                   ) : (
-                    <span className="text-muted">{tr("panels.ril.asset.niente")}</span>
+                    <span className="text-muted">{tr("panels.rel.asset.niente")}</span>
                   )}
                 </td>
-                <td data-l={tr("panels.ril.asset.col.versione")}>
+                <td data-l={tr("panels.rel.asset.col.versione")}>
                   {arrived ? (
                     <div>
                       <Mono>{r.version}</Mono>
-                      <span className="block text-[13px] text-ok">{tr("panels.ril.asset.arrivata")}</span>
+                      <span className="block text-[13px] text-ok">{tr("panels.rel.asset.arrived")}</span>
                     </div>
                   ) : si ? (
                     <input
                       className="field w-full font-mono"
                       maxLength={200}
                       value={versioni[k] ?? ""}
-                      aria-label={tr("panels.ril.asset.versione_di", { name: nome(r) })}
+                      aria-label={tr("panels.rel.asset.version_of", { name: nome(r) })}
                       onChange={(e) => setVersions((x) => ({ ...x, [k]: e.target.value }))}
                     />
                   ) : (
-                    <span className="text-muted">{tr("panels.ril.asset.resta_fuori")}</span>
+                    <span className="text-muted">{tr("panels.rel.asset.stays_out")}</span>
                   )}
                 </td>
               </tr>
@@ -306,17 +304,17 @@ function Entries({ f, onClose }: { f: AssetReleaseForm; onClose: () => void }) {
       </table>
       <p className="m-0" aria-live="polite" data-testid="conto-asset">
         <b>
-          {tr("panels.ril.asset.escono", { count: inside.length })}, {tr("panels.ril.asset.fuori", { count: fuori })}.
+          {tr("panels.rel.asset.exit", { count: inside.length })}, {tr("panels.rel.asset.outside", { count: fuori })}.
         </b>
         {senza.length > 0 && (
           <span className="block text-flag">
-            {tr("panels.ril.asset.manca_versione", { names: senza.map(nome).join(", ") })}
+            {tr("panels.rel.asset.missing_version", { names: senza.map(nome).join(", ") })}
           </span>
         )}
       </p>
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={!pronto || salva.isPending} data-testid="conferma-asset">
-          {tr(nuovo ? "panels.ril.asset.pianifica" : "panels.ril.asset.salva")}
+          {tr(nuovo ? "panels.rel.asset.plan" : "panels.rel.asset.salva")}
         </button>
         <button type="button" className="btn" onClick={nuovo ? onClose : () => fatto(f.change_id)}>
           {tr("selectors.annulla")}
@@ -333,16 +331,16 @@ function CancelRelease({ id, onDone }: { id: string; onDone: () => void }) {
   const m = useMutation({ mutationFn: () => releasesApi.cancelAsset(id, reason.trim()), onSuccess: onDone });
   return (
     <details className="border-t border-hair pt-3">
-      <summary className="cursor-pointer text-muted">{tr("panels.ril.asset.annulla")}</summary>
+      <summary className="cursor-pointer text-muted">{tr("panels.rel.asset.annulla")}</summary>
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <label className="flex min-w-[220px] flex-1 flex-col gap-1">
-          <span className="label">{tr("releases.manage.annulla_motivo")}</span>
+          <span className="label">{tr("releases.manage.cancel_reason")}</span>
           <input className="field" maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
         </label>
         <button type="button" className="btn" disabled={!reason.trim() || m.isPending} onClick={() => m.mutate()}>
-          {tr("panels.ril.asset.annulla")}
+          {tr("panels.rel.asset.annulla")}
         </button>
-        <p className="m-0 basis-full text-[13px] text-muted">{tr("panels.ril.asset.annulla_nota")}</p>
+        <p className="m-0 basis-full text-[13px] text-muted">{tr("panels.rel.asset.cancel_note")}</p>
         <div className="basis-full">
           <ErrorNote error={m.error} />
         </div>

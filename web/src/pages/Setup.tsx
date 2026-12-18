@@ -184,7 +184,7 @@ function Steps() {
                     {st.done
                       ? t("settings.avvio.stato.fatto")
                       : st.starter
-                        ? t("settings.avvio.stato.dipartenza")
+                        ? t("settings.avvio.stato.starting")
                         : t("settings.avvio.stato.dafare")}
                   </span>
                 </span>
@@ -210,9 +210,9 @@ function Steps() {
                     className="btn"
                     disabled={review.isPending}
                     onClick={() => review.mutate({ step: st.key, on: true })}
-                    aria-label={t("settings.avvio.vaBeneCosiPer", { name: t(stepText(st.key, "title")) })}
+                    aria-label={t("settings.avvio.fineAsIsFor", { name: t(stepText(st.key, "title")) })}
                   >
-                    {t("settings.avvio.vaBeneCosi")}
+                    {t("settings.avvio.fineAsIs")}
                   </button>
                 )}
                 {st.key === "organization" && !st.done && current && (
@@ -230,14 +230,14 @@ function Steps() {
                   to={link.to as never}
                   search={link.search as never}
                   className="btn no-underline"
-                  aria-label={t("settings.avvio.apri", {
+                  aria-label={t("settings.avvio.open", {
                     name: gaps ? t("settings.avvio.gapsAction") : title,
                   })}
                 >
                   {gaps
                     ? t("settings.avvio.gapsAction")
                     : st.done || st.starter
-                      ? t("settings.avvio.rivedi")
+                      ? t("settings.avvio.review")
                       : t("settings.avvio.vai")}
                 </Link>
               </span>
@@ -251,20 +251,20 @@ function Steps() {
         </Link>
         {complete && !s.closed && (
           <button className="btn btn-primary" disabled={toggle.isPending} onClick={() => toggle.mutate(true)}>
-            {t("settings.avvio.richiudi")}
+            {t("settings.avvio.reclose")}
           </button>
         )}
         {s.closed && (
           <>
             <span className="text-muted" role="status">
-              {t("settings.avvio.richiusa")}
+              {t("settings.avvio.reclosed")}
             </span>
             <button className="btn" disabled={toggle.isPending} onClick={() => toggle.mutate(false)}>
               {t("settings.avvio.riapri")}
             </button>
           </>
         )}
-        {!complete && <span className="text-[12.5px] text-muted">{t("settings.avvio.richiudiDopo")}</span>}
+        {!complete && <span className="text-[12.5px] text-muted">{t("settings.avvio.recloseAfter")}</span>}
       </div>
       <ErrorNote error={toggle.error ?? confirmLang.error ?? review.error} />
     </div>
@@ -292,7 +292,7 @@ function StepZero({ model }: { model: string }) {
         </span>
       </div>
       <Link to="/settings/setup" search={{ tab: model ? "applied" : "models" }} className="btn no-underline">
-        {model ? t("settings.avvio.vediApplicato") : t("settings.avvio.zero.scegli")}
+        {model ? t("settings.avvio.seeApplied") : t("settings.avvio.zero.choose")}
       </Link>
     </div>
   );
@@ -402,7 +402,7 @@ function Models({ suggested }: { suggested?: ModelKey }) {
     enabled: !!result,
   });
   // Parametri del modello «persona sola»: l'anteprima si rilegge quando si esce dal campo.
-  const [draft, setDraft] = useState({ board_key: "HL", team_name: t("settings.persona.teamPredefinito") });
+  const [draft, setDraft] = useState({ board_key: "HL", team_name: t("settings.persona.defaultTeam") });
   const [params, setParams] = useState<ModelParams>(draft);
   const paramsOf = (k: ModelKey): ModelParams | undefined => (k === "persona_sola" ? params : undefined);
   const preview = useQuery({
@@ -448,7 +448,7 @@ function Models({ suggested }: { suggested?: ModelKey }) {
                   {t(modelKey(k, "nome"))}
                   {!available && (
                     <span className="ml-2 border border-rule px-1.5 font-mono text-[11.5px] font-normal text-muted">
-                      {t("settings.avvio.inArrivo")}
+                      {t("settings.avvio.incoming")}
                     </span>
                   )}
                   {row?.applied && (
@@ -469,7 +469,7 @@ function Models({ suggested }: { suggested?: ModelKey }) {
                     setOpen(open === k ? null : k);
                   }}
                 >
-                  {open === k ? t("settings.avvio.chiudiAnteprima") : t("settings.avvio.anteprima")}
+                  {open === k ? t("settings.avvio.closePreview") : t("settings.avvio.anteprima")}
                 </button>
               )}
               {open === k && (
@@ -526,14 +526,14 @@ function Models({ suggested }: { suggested?: ModelKey }) {
                           className="btn btn-primary no-underline"
                           data-testid="modello-apri-board"
                         >
-                          {t("settings.persona.fattoVaiBoard")}
+                          {t("settings.persona.doneGoBoard")}
                         </Link>
                       )}
                       <Link to="/settings/setup" search={{ tab: "steps" }} className="btn btn-primary no-underline">
-                        {t("settings.avvio.tornaAiPassi")}
+                        {t("settings.avvio.backToSteps")}
                       </Link>
                       <Link to="/settings/setup" search={{ tab: "applied" }} className="btn no-underline">
-                        {t("settings.avvio.vediApplicato")}
+                        {t("settings.avvio.seeApplied")}
                       </Link>
                     </div>
                   )}
@@ -620,7 +620,7 @@ function ApplyBar(props: {
       >
         {t("settings.avvio.applica")}
       </button>
-      <span className="text-[12.5px] text-muted">{t("settings.avvio.nonCancellaNiente")}</span>
+      <span className="text-[12.5px] text-muted">{t("settings.avvio.deletesNothing")}</span>
     </div>
   );
 }
@@ -665,7 +665,7 @@ function PersonaFields({
         </label>
       </div>
       <p id="persona-chiave-aiuto" className="m-0 text-[12.5px] text-muted">
-        {t("settings.persona.chiaveAiuto")} {t("settings.persona.teamAiuto")}
+        {t("settings.persona.keyHelp")} {t("settings.persona.teamHelp")}
       </p>
       <p className="m-0 text-[12.5px] text-muted">{t("settings.persona.nota")}</p>
     </div>
@@ -680,12 +680,12 @@ function PreviewList({ data, done = false }: { data: SetupPreview; done?: boolea
       <p className="m-0 font-semibold" role="status">
         {done
           ? t("settings.avvio.fatto", { new: data.new, present: data.present })
-          : t("settings.avvio.creera", { new: data.new, present: data.present })}
+          : t("settings.avvio.willCreate", { new: data.new, present: data.present })}
       </p>
       {unverified && (
         <p role="note" className="m-0 border border-danger p-3 text-[13px]" data-testid="nota-da-verificare">
-          <span className="font-semibold">{t("settings.avvio.daVerificare")}. </span>
-          {t("settings.avvio.notaNormativa")}
+          <span className="font-semibold">{t("settings.avvio.toVerify")}. </span>
+          {t("settings.avvio.regulationNote")}
         </p>
       )}
       {KIND_ORDER.map((kind) => {
@@ -699,7 +699,7 @@ function PreviewList({ data, done = false }: { data: SetupPreview; done?: boolea
                 {t(`settings.avvio.kind.${kind}` as Key)} <span className="font-mono tabular">{items.length}</span>
               </h3>
               <span className="text-[12px] text-muted">
-                {t("settings.avvio.gruppoConteggio", { new: nuovi, present: items.length - nuovi })}
+                {t("settings.avvio.groupCount", { new: nuovi, present: items.length - nuovi })}
               </span>
             </summary>
             <ul className="m-0 list-none p-0">
@@ -721,7 +721,7 @@ function PreviewRow({ item, done }: { item: SetupItem; done: boolean }) {
       <span className="min-w-0 flex-1 basis-48">
         {item.name}
         {item.using ? (
-          <span className="block text-[12.5px] text-muted">{t("settings.avvio.usaOrgano", { name: item.using })}</span>
+          <span className="block text-[12.5px] text-muted">{t("settings.avvio.useBody", { name: item.using })}</span>
         ) : null}
       </span>
       {item.detail ? (
@@ -731,7 +731,7 @@ function PreviewRow({ item, done }: { item: SetupItem; done: boolean }) {
       ) : null}
       {item.unverified && (
         <span className="border border-danger px-1.5 font-mono text-[11.5px] text-danger">
-          {t("settings.avvio.daVerificare")}
+          {t("settings.avvio.toVerify")}
         </span>
       )}
       {item.off && (
@@ -771,7 +771,7 @@ function AppliedTab() {
 
       <section className="flex flex-col" aria-label={t("settings.avvio.applicato.modelli")}>
         <SectionTitle>{t("settings.avvio.applicato.modelli")}</SectionTitle>
-        {a.models.length === 0 && <p className="m-0 text-muted">{t("settings.avvio.applicato.nessunModello")}</p>}
+        {a.models.length === 0 && <p className="m-0 text-muted">{t("settings.avvio.applicato.noModel")}</p>}
         {a.models.map((m) => (
           <div key={m.key} className="border-b border-hair py-2">
             <span className="font-semibold">{t(modelKey(m.key, "nome"))}</span>
@@ -780,14 +780,14 @@ function AppliedTab() {
               —{" "}
               {m.applied_by
                 ? t("settings.avvio.applicato.il", { date: date(m.applied_at), by: m.applied_by })
-                : t("settings.avvio.applicato.ilSistema", { date: date(m.applied_at) })}
+                : t("settings.avvio.applicato.theSystem", { date: date(m.applied_at) })}
             </span>
           </div>
         ))}
       </section>
 
-      <section className="flex flex-col" aria-label={t("settings.avvio.applicato.processi")}>
-        <SectionTitle>{t("settings.avvio.applicato.processi")}</SectionTitle>
+      <section className="flex flex-col" aria-label={t("settings.avvio.applicato.processes")}>
+        <SectionTitle>{t("settings.avvio.applicato.processes")}</SectionTitle>
         {a.processes.map((p) => (
           <div
             key={p.key}
@@ -805,7 +805,7 @@ function AppliedTab() {
                 {p.model && (MODEL_KEYS as string[]).includes(p.model) && (
                   <span className="text-[12.5px] text-muted">
                     {" "}
-                    · {t("settings.avvio.portatoDal", { name: t(modelKey(p.model, "nome")) })}
+                    · {t("settings.avvio.carriedBy", { name: t(modelKey(p.model, "nome")) })}
                   </span>
                 )}
               </span>
@@ -816,14 +816,14 @@ function AppliedTab() {
               </span>
               {p.restored_at && (
                 <span className="text-[12px] text-muted">
-                  {t("settings.avvio.ripristinatoIl", { date: date(p.restored_at) })}
+                  {t("settings.avvio.restoredOn", { date: date(p.restored_at) })}
                 </span>
               )}
               {p.state === "modified" && restoring !== p.key && (
                 <button
                   className="btn"
                   onClick={() => setRestoring(p.key)}
-                  aria-label={t("settings.avvio.ripristinaPacchetto", { name: p.name })}
+                  aria-label={t("settings.avvio.restorePackage", { name: p.name })}
                 >
                   {t("settings.avvio.ripristina")}
                 </button>
@@ -840,9 +840,9 @@ function AppliedTab() {
         ))}
       </section>
 
-      <section className="flex flex-col" aria-label={t("settings.avvio.applicato.cataloghi")}>
-        <SectionTitle>{t("settings.avvio.applicato.cataloghi")}</SectionTitle>
-        {a.catalogs.length === 0 && <p className="m-0 text-muted">{t("settings.avvio.applicato.nessunCatalogo")}</p>}
+      <section className="flex flex-col" aria-label={t("settings.avvio.applicato.catalogs_it")}>
+        <SectionTitle>{t("settings.avvio.applicato.catalogs_it")}</SectionTitle>
+        {a.catalogs.length === 0 && <p className="m-0 text-muted">{t("settings.avvio.applicato.noCatalogFound")}</p>}
         {a.catalogs.map((c) => (
           <div
             key={c.key}
@@ -855,34 +855,34 @@ function AppliedTab() {
               {c.model && (MODEL_KEYS as string[]).includes(c.model) && (
                 <span className="text-[12.5px] text-muted">
                   {" "}
-                  · {t("settings.avvio.portatoDal", { name: t(modelKey(c.model, "nome")) })}
+                  · {t("settings.avvio.carriedBy", { name: t(modelKey(c.model, "nome")) })}
                 </span>
               )}
             </span>
             {c.unverified ? (
               <>
                 <span className="border border-danger px-1.5 font-mono text-[11.5px] text-danger">
-                  {t("settings.avvio.daVerificare")}
+                  {t("settings.avvio.toVerify")}
                 </span>
                 <button
                   className="btn"
                   disabled={verify.isPending}
                   onClick={() => verify.mutate(c.key)}
-                  aria-label={t("settings.avvio.segnaVerificato", { name: c.name })}
+                  aria-label={t("settings.avvio.markVerified", { name: c.name })}
                 >
-                  {t("settings.avvio.segnaVerificatoBreve")}
+                  {t("settings.avvio.markVerifiedShort")}
                 </button>
               </>
             ) : (
               <span className="text-[12.5px] text-ok">
-                {t("settings.avvio.verificatoIl", { date: date(c.verified_at), by: c.verified_by ?? "—" })}
+                {t("settings.avvio.verifiedOn", { date: date(c.verified_at), by: c.verified_by ?? "—" })}
               </span>
             )}
           </div>
         ))}
         {a.catalogs.some((c) => c.unverified) && (
           <p role="note" className="mt-2 mb-0 text-[12.5px] text-muted">
-            {t("settings.avvio.notaNormativa")}
+            {t("settings.avvio.regulationNote")}
           </p>
         )}
         <ErrorNote error={verify.error} />
@@ -890,12 +890,12 @@ function AppliedTab() {
 
       <section className="flex flex-col" aria-label={t("settings.avvio.applicato.organi")}>
         <SectionTitle>{t("settings.avvio.applicato.organi")}</SectionTitle>
-        {a.bodies.length === 0 && <p className="m-0 text-muted">{t("settings.avvio.applicato.nessunOrgano")}</p>}
+        {a.bodies.length === 0 && <p className="m-0 text-muted">{t("settings.avvio.applicato.noBody")}</p>}
         {a.bodies.map((b) => (
           <div key={b.key} className="flex flex-wrap items-center gap-x-3 border-b border-hair py-2">
             <span className="min-w-0 flex-1 basis-48">{b.name}</span>
             <span className="text-[12.5px] text-muted">
-              {t("settings.avvio.portatoDal", { name: t(modelKey(b.model, "nome")) })}
+              {t("settings.avvio.carriedBy", { name: t(modelKey(b.model, "nome")) })}
             </span>
           </div>
         ))}
@@ -912,7 +912,7 @@ function AppliedTab() {
           </div>
         ))}
         <Link to="/settings/modules" className="touch-44 mt-2 inline-flex items-center text-accent underline">
-          {t("settings.avvio.gestisciModuli")}
+          {t("settings.avvio.manageModules")}
         </Link>
       </section>
     </div>
@@ -941,15 +941,15 @@ function RestorePanel({
   const changes: Change[] = d && d.current ? diffDefinitions(d.current, d.original, t) : [];
   return (
     <div className="flex flex-col gap-3 border border-rule p-3" data-testid="ripristino-pannello">
-      <span className="label">{t("settings.avvio.cosaCambia")}</span>
+      <span className="label">{t("settings.avvio.whatChanges")}</span>
       {prev.isPending && <Loading />}
       <ErrorNote error={prev.error} />
       {d && (
         <>
           <p className="m-0 text-[13px]">
-            {t("settings.avvio.ripristinoSpiega", { name: d.name, version: d.version })}
+            {t("settings.avvio.restorationExplain", { name: d.name, version: d.version })}
           </p>
-          {changes.length === 0 && <p className="m-0 text-muted">{t("settings.avvio.nessunaDifferenza")}</p>}
+          {changes.length === 0 && <p className="m-0 text-muted">{t("settings.avvio.noDifference")}</p>}
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {changes.map((c, i) => (
               <li
@@ -969,16 +969,16 @@ function RestorePanel({
           </ul>
           {d.has_draft && (
             <p role="note" className="m-0 text-[12.5px] text-danger">
-              {t("settings.avvio.bozzaSostituita")}
+              {t("settings.avvio.draftReplaced")}
             </p>
           )}
           {d.elements > 0 && (
-            <p className="m-0 text-[12.5px] text-muted">{t("settings.avvio.elementiRestano", { count: d.elements })}</p>
+            <p className="m-0 text-[12.5px] text-muted">{t("settings.avvio.elementsRemain", { count: d.elements })}</p>
           )}
           <ErrorNote
             error={
               run.error instanceof ApiError && run.error.status === 409
-                ? new ApiError(409, "conflict", t("settings.avvio.versioneCambiata"))
+                ? new ApiError(409, "conflict", t("settings.avvio.versionChanged"))
                 : run.error
             }
           />
@@ -988,7 +988,7 @@ function RestorePanel({
               disabled={run.isPending || !d.modified}
               onClick={() => run.mutate(d.version)}
             >
-              {run.isPending ? t("settings.avvio.ripristino") : t("settings.avvio.confermaRipristino")}
+              {run.isPending ? t("settings.avvio.ripristino") : t("settings.avvio.confirmRestore")}
             </button>
             <button className="btn" onClick={onClose}>
               {t("settings.common.annulla")}
@@ -1003,7 +1003,7 @@ function RestorePanel({
 /** Differenze tra la versione in uso e quella di partenza, in parole: fasi, passaggi, gate e regole. */
 function diffDefinitions(cur: Definition, orig: Definition, t: ReturnType<typeof useT>): Change[] {
   const phase = (x: Definition["phases"][number]) =>
-    `${x.category}${x.description ? ` · ${x.description}` : ""}${x.off_path ? ` · ${t("settings.avvio.fuoriPercorso")}` : ""}`;
+    `${x.category}${x.description ? ` · ${x.description}` : ""}${x.off_path ? ` · ${t("settings.avvio.offPath")}` : ""}`;
   const step = (x: Definition["transitions"][number]) =>
     [
       x.label,

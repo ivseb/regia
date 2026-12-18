@@ -61,13 +61,13 @@ export function DeadlineOutcome({
   if (delivered) {
     return (
       <Chip tone={deliveredLate ? "flag" : "ok"}>
-        {deliveredLate ? t("agenda.consegnatoInRitardo", { date: dayOf(date) }) : t("agenda.consegnato")}
+        {deliveredLate ? t("agenda.deliveredLate", { date: dayOf(date) }) : t("agenda.delivered")}
       </Chip>
     );
   }
   return (
     <Chip tone={late ? "danger" : ""}>
-      {late ? t("agenda.inRitardo", { date: dayOf(date) }) : t("agenda.entro", { date: dayOf(date) })}
+      {late ? t("agenda.overdue", { date: dayOf(date) }) : t("agenda.within", { date: dayOf(date) })}
     </Chip>
   );
 }

@@ -132,7 +132,7 @@ export function SubstitutesSection({ memberId, memberName }: { memberId?: string
               {t("work.minori.sostituti.fineData", { date: dayText(until) })}{" "}
             </strong>
           ) : null}
-          {other ? t("work.minori.sostituti.scadenzaAltro", { name }) : t("work.minori.sostituti.scadenza")}
+          {other ? t("work.minori.sostituti.deadlineOther", { name }) : t("work.minori.sostituti.scadenza")}
         </p>
         {/* Oggi al sostituto passano solo le approvazioni: «Tutto» valeva lo stesso e non si offre più. */}
         <p className="m-0 flex flex-col gap-1" data-testid="sostituti-ambito">
@@ -141,7 +141,7 @@ export function SubstitutesSection({ memberId, memberName }: { memberId?: string
             <span className="font-semibold">{t("substitutes.scope.approvals.label")}</span>{" "}
             {/* Nella scheda di un'altra persona la frase parla di lei, non di chi guarda. */}
             <span className="text-muted">
-              {other ? t("substitutes.scope.ambitoAltro", { name }) : t("substitutes.scope.approvals.hint")}
+              {other ? t("substitutes.scope.scopeOther", { name }) : t("substitutes.scope.approvals.hint")}
             </span>
           </span>
         </p>
@@ -250,7 +250,7 @@ function Row({ d, who, onRevoke, pending }: { d: Delegation; who: string; onRevo
         </span>
         {d.status !== "past" && (
           <span className="text-[12.5px] font-semibold">
-            {t(d.status === "active" ? "work.minori.sostituti.fineRigaInCorso" : "work.minori.sostituti.fineRiga", {
+            {t(d.status === "active" ? "work.minori.sostituti.endOfRowInProgress" : "work.minori.sostituti.endOfRow", {
               date: dayText(d.to_date),
             })}
           </span>

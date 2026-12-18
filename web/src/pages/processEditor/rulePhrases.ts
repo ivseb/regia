@@ -175,7 +175,7 @@ export const WEEKDAYS = [
 /** Nome di un campo del tipo («titolo» è il titolo dell'elemento). */
 export function fieldName(t: T, key: string | undefined, names: Names = {}): string {
   if (!key) return t("settings.regole.chi.nessuno");
-  if (key === "titolo") return t("settings.regole.campoTitolo");
+  if (key === "titolo") return t("settings.regole.fieldTitle");
   return names.fields?.find((f) => f.key === key)?.name ?? key;
 }
 
@@ -217,15 +217,15 @@ export function eventPhrase(t: T, on: string, names: Names = {}): string {
       return t("settings.regole.evento.change", { field: fieldName(t, ev.field, names) });
     case "review":
       return ev.review === "*"
-        ? t("settings.regole.evento.valutazioneQualsiasi")
+        ? t("settings.regole.evento.assessmentAny")
         : t("settings.regole.evento.valutazione", {
             review: names.reviewTypes?.find((x) => x.key === ev.review)?.name ?? ev.review,
           });
     case "at": {
       const date = dateName(t, ev.date, names);
       if (ev.offset < 0) return t("settings.regole.evento.atPrima", { count: -ev.offset, date });
-      if (ev.offset > 0) return t("settings.regole.evento.atDopo", { count: ev.offset, date });
-      return t("settings.regole.evento.atGiorno", { date });
+      if (ev.offset > 0) return t("settings.regole.evento.atAfter", { count: ev.offset, date });
+      return t("settings.regole.evento.atDay", { date });
     }
     case "every":
       return ev.weekday
@@ -280,7 +280,7 @@ function recipients(t: T, a: RuleAction, names: Names): string {
   if (a.member) parts.push(t("settings.regole.chi.membro"));
   if (a.group) parts.push(t("settings.regole.chi.gruppo", { name: a.group }));
   if (a.role) parts.push(t("settings.regole.chi.ruolo", { role: nameOf(names.roles, a.role, "") }));
-  if (a.params?.followers === "true") parts.push(t("settings.regole.chi.seguaci"));
+  if (a.params?.followers === "true") parts.push(t("settings.regole.chi.followers"));
   if (!parts.length) return t("settings.regole.chi.nessuno");
   if (parts.length === 1) return parts[0];
   return t("settings.regole.chi.elenco", { first: parts.slice(0, -1).join(", "), last: parts[parts.length - 1] });
@@ -298,13 +298,13 @@ export function actionPhrase(t: T, a: RuleAction, refs: RuleRefs, names: Names =
       if (when && rt?.scope === "work_package")
         return t("assessments.progetto.regole.open_reviewWp", { name, condition: when });
       return when
-        ? t("settings.regole.azione.open_reviewImpatti", { name, condition: when })
+        ? t("settings.regole.azione.open_reviewImpacts", { name, condition: when })
         : t("settings.regole.azione.open_review", { name });
     }
     case "apply_baseline": {
       const name = refs.catalogs.find((x) => x.key === a.ref)?.name ?? (a.ref || none);
       return when
-        ? t("settings.regole.azione.apply_baselineImpatti", { name, condition: when })
+        ? t("settings.regole.azione.apply_baselineImpacts", { name, condition: when })
         : t("settings.regole.azione.apply_baseline", { name });
     }
     case "assign_role": {
@@ -318,12 +318,12 @@ export function actionPhrase(t: T, a: RuleAction, refs: RuleRefs, names: Names =
     }
     case "set_field": {
       const field = fieldName(t, p.field, names);
-      if (p.mode === "clear") return t("settings.regole.azione.set_fieldSvuota", { field });
+      if (p.mode === "clear") return t("settings.regole.azione.set_fieldClear", { field });
       if (p.mode === "today") {
         const days = Number.parseInt(p.days ?? "", 10) || 0;
-        if (days > 0) return t("settings.regole.azione.set_fieldOggiPiu", { field, count: days });
-        if (days < 0) return t("settings.regole.azione.set_fieldOggiMeno", { field, count: -days });
-        return t("settings.regole.azione.set_fieldOggi", { field });
+        if (days > 0) return t("settings.regole.azione.set_fieldTodayPlus", { field, count: days });
+        if (days < 0) return t("settings.regole.azione.set_fieldTodayMinus", { field, count: -days });
+        return t("settings.regole.azione.set_fieldToday", { field });
       }
       return t("settings.regole.azione.set_field", { field, value: excerpt(p.value) });
     }
@@ -336,9 +336,7 @@ export function actionPhrase(t: T, a: RuleAction, refs: RuleRefs, names: Names =
         type: nameOf(names.types, p.type, none),
         title: excerpt(p.title),
         relation: nameOf(names.relations, p.relation, none),
-        where: p.space
-          ? " " + t("settings.regole.azione.nelloSpazio", { space: nameOf(names.spaces, p.space, none) })
-          : "",
+        where: p.space ? " " + t("settings.regole.azione.inSpace", { space: nameOf(names.spaces, p.space, none) }) : "",
       };
       return t(
         p.direction === "in" ? "settings.regole.azione.create_linkedIn" : "settings.regole.azione.create_linked",
@@ -353,15 +351,13 @@ export function actionPhrase(t: T, a: RuleAction, refs: RuleRefs, names: Names =
       return t("rules.azione.register_in_portfolio");
     case "set_linked_phase":
       return t(
-        p.phase?.startsWith("significato:")
-          ? "rules.azione.set_linked_phaseSignificato"
-          : "rules.azione.set_linked_phase",
+        p.phase?.startsWith("significato:") ? "rules.azione.set_linked_phaseMeaning" : "rules.azione.set_linked_phase",
         { phase: p.phase ? phaseRefName(t, p.phase) : none },
       );
     case "set_phase": {
       const phase = p.phase || none;
       return p.comment?.trim()
-        ? t("settings.regole.azione.set_phaseMotivo", { phase, comment: excerpt(p.comment) })
+        ? t("settings.regole.azione.set_phaseReason", { phase, comment: excerpt(p.comment) })
         : t("settings.regole.azione.set_phase", { phase });
     }
   }
@@ -381,7 +377,7 @@ export function ruleSentence(
   const event = eventPhrase(t, r.on, names);
   const actions = r.actions.length
     ? r.actions.map((a) => actionPhrase(t, a, refs, names)).join(", ")
-    : t("settings.regole.nessunaAzione");
+    : t("settings.regole.noAction");
   let facts = names.facts;
   if (ev.kind === "change")
     facts = {
@@ -394,8 +390,8 @@ export function ruleSentence(
   if (ev.kind === "every") {
     const Event = event.charAt(0).toUpperCase() + event.slice(1);
     return when
-      ? t("settings.regole.frasePeriodicaSe", { event: Event, condition: when, actions })
-      : t("settings.regole.frasePeriodica", { event: Event, actions });
+      ? t("settings.regole.periodicPhraseIf", { event: Event, condition: when, actions })
+      : t("settings.regole.periodicPhrase", { event: Event, actions });
   }
   return when
     ? t("settings.regole.fraseSe", { event, condition: when, actions })

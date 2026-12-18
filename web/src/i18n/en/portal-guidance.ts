@@ -3,12 +3,12 @@ import type { Translation } from "../types";
 import type it from "../it/portal-guidance";
 
 export default {
-  "portal.hints.nonIndicata": "not given",
+  "portal.hints.notIndicated": "not given",
   "portal.hints.mancano": "Missing: {cosa}.",
-  "portal.hints.chiLaRiceve": "Whoever receives it will have to ask you.",
+  "portal.hints.whoReceivesIt": "Whoever receives it will have to ask you.",
   "portal.hints.completa": "Complete it",
-  "portal.hints.inviaLoStesso": "Send anyway",
-  "portal.required.obbligatori": "They are required to send the request.",
+  "portal.hints.sendAnyway": "Send anyway",
+  "portal.required.required": "They are required to send the request.",
   "portal.required.vaiAl": "Go to “{cosa}”",
   "portal.progress.chooseTitle": {
     one: "You already have a draft request of this kind",

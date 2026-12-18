@@ -47,14 +47,14 @@ export function RequirementsConfigPage({ tab, catalog }: { tab: RequirementsConf
         title={t("settings.requirements.requisiti")}
         actions={
           <a className="btn no-underline" href={requirementsApi.exportUrl()} download="requirements.json">
-            {t("settings.common.esportaJson")}
+            {t("settings.common.exportJson")}
           </a>
         }
       />
       <TabRail>
         <div
           role="tablist"
-          aria-label={t("settings.common.sezioni")}
+          aria-label={t("settings.common.sections")}
           className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7"
         >
           {tabs.map(([k, l]) => (
@@ -121,7 +121,7 @@ function Catalogs({ cfg, selected }: { cfg: RequirementConfig; selected?: string
         <Trans
           k="settings.requirements.catalogIntro"
           slots={{
-            example: <span className="font-mono">{t("settings.requirements.criticitaAltaCritica")}</span>,
+            example: <span className="font-mono">{t("settings.requirements.criticalityHighCritical")}</span>,
           }}
         />
       </p>
@@ -136,7 +136,7 @@ function Catalogs({ cfg, selected }: { cfg: RequirementConfig; selected?: string
             <span className="font-semibold">{c.name}</span>
             <span className="text-[12px] text-muted tabular">
               {t("settings.requirements.catalogMeta", {
-                version: c.version ? `v${c.version}` : t("settings.requirements.maiPubblicato"),
+                version: c.version ? `v${c.version}` : t("settings.requirements.neverPublished"),
                 items: c.items,
                 baselines: c.baselines.length,
                 draft: c.has_draft ? t("settings.requirements.bozza") : "",
@@ -153,7 +153,7 @@ function Catalogs({ cfg, selected }: { cfg: RequirementConfig; selected?: string
             }}
           >
             <label className="flex flex-col gap-1">
-              <span className="label">{t("settings.requirements.nuovoCatalogoChiave")}</span>
+              <span className="label">{t("settings.requirements.newCatalogKey")}</span>
               <input
                 className="field font-mono"
                 pattern="[a-z][a-z0-9_]{0,62}"
@@ -288,7 +288,7 @@ function Baselines({ def }: { def: CatalogDefinition }) {
                   ·{" "}
                   {b.scope === "project"
                     ? t("settings.requirements.project")
-                    : t("settings.requirements.perApplicazione")}
+                    : t("settings.requirements.perApplication")}
                 </span>
               </span>
               <button
@@ -296,8 +296,8 @@ function Baselines({ def }: { def: CatalogDefinition }) {
                 onClick={() => setOpen(open === b.key ? null : b.key)}
               >
                 {open === b.key
-                  ? t("settings.requirements.chiudiLAnteprima")
-                  : t("settings.requirements.anteprimaDellaCondizione")}
+                  ? t("settings.requirements.closeThePreview")
+                  : t("settings.requirements.conditionPreview")}
               </button>
             </span>
             <span className="text-[12.5px]">
@@ -325,8 +325,8 @@ function ConditionPreview({ baseline }: { baseline: Baseline }) {
   const type = baseline.scope === "project" ? "business_request" : "application";
   const noun =
     baseline.scope === "project"
-      ? t("settings.requirements.richiesteAperte")
-      : t("settings.requirements.applicazioniAttive");
+      ? t("settings.requirements.openRequests")
+      : t("settings.requirements.activeApplications");
   // Stessa anteprima del server per il conteggio del costruttore e per l'elenco sotto.
   const prev = useQuery({
     queryKey: ["requirement-config", "preview", applied, baseline.scope],
@@ -444,8 +444,8 @@ function RiskLevels({ cfg }: { cfg: RequirementConfig }) {
     setS({ ...s, risk_levels: s.risk_levels.map((l, j) => (j === i ? { ...l, ...p } : l)) });
   return (
     <section className="flex flex-col gap-3">
-      <SectionTitle>{t("settings.requirements.rischioResiduoEDurata")}</SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">{t("settings.requirements.iLivelliInOrdine")}</p>
+      <SectionTitle>{t("settings.requirements.residualRiskAndDuration")}</SectionTitle>
+      <p className="m-0 text-[12.5px] text-muted">{t("settings.requirements.levelsInOrder")}</p>
       <table className="w-full border-collapse text-[13px]">
         <thead>
           <tr className="label text-left">
@@ -513,12 +513,12 @@ function RiskLevels({ cfg }: { cfg: RequirementConfig }) {
             })
           }
         >
-          {t("settings.requirements.aggiungiUnLivello")}
+          {t("settings.requirements.addALevel")}
         </button>
       )}
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1">
-          <span className="label">{t("settings.requirements.durataMassimaGiorni")}</span>
+          <span className="label">{t("settings.requirements.maxDurationDays")}</span>
           <input
             className="field tabular"
             type="number"
@@ -530,7 +530,7 @@ function RiskLevels({ cfg }: { cfg: RequirementConfig }) {
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("settings.requirements.preavvisoDellaScadenzaGiorni")}</span>
+          <span className="label">{t("settings.requirements.deadlineNoticeDays")}</span>
           <input
             className="field tabular"
             type="number"
@@ -559,7 +559,7 @@ function PolicyEditor({ cfg }: { cfg: RequirementConfig }) {
   const levels = cfg.settings.risk_levels.map((l) => ({ score: l.score, name: l.name }));
   return (
     <section className="flex min-w-0 flex-col gap-3">
-      <SectionTitle>{t("settings.requirements.politicaDiApprovazione")}</SectionTitle>
+      <SectionTitle>{t("settings.requirements.approvalPolicy")}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">{t("whoApproves.approva.nota.deroghe")}</p>
       <WhoApproves
         stage="@exception"

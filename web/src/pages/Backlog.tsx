@@ -315,7 +315,7 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
                           {/* Con uno sprint già attivo nello spazio l'avvio non è possibile: il motivo sta accanto al pulsante. */}
                           {active && (
                             <span className="text-[12px] text-muted" id={`avvio-${s.id}`}>
-                              {t("work.backlogEmpty.avvioBloccato", { sprint: active.title })}
+                              {t("work.backlogEmpty.setupBlocked", { sprint: active.title })}
                             </span>
                           )}
                           <button

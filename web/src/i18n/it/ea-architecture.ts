@@ -543,7 +543,7 @@ export default {
   // 7. Dipendenze: applicazioni separate dagli oggetti di lavoro
   "ea.dependencies.workItems.architettura": "Fra applicazioni e asset",
   "ea.dependencies.workItems.lavoro": "Fra oggetti di lavoro",
-  "ea.dependencies.workItems.lavoroAiuto":
+  "ea.dependencies.workItems.workHelp":
     "Work package, impatti e altri elementi che dipendono l'uno dall'altro: non sono applicazioni, anche quando il titolo ne ripete il nome.",
   "ea.dependencies.workItems.di": "{type} di {parent}",
 } satisfies Source;

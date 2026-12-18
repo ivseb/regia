@@ -181,7 +181,7 @@ function ModelDetail({ m, canWrite }: { m: ChangeModel; canWrite: boolean }) {
           <span className="text-[12.5px] text-muted">{t("cab.modelli.revoca.nota")}</span>
         </div>
       )}
-      {m.state === "In approvazione" && <p className="m-0 text-[13px] text-muted">{t("cab.modelli.inApprovazione")}</p>}
+      {m.state === "In approvazione" && <p className="m-0 text-[13px] text-muted">{t("cab.modelli.inApproval")}</p>}
       {editable ? (
         <form
           className="flex flex-col gap-4"
@@ -197,7 +197,7 @@ function ModelDetail({ m, canWrite }: { m: ChangeModel; canWrite: boolean }) {
             count={(c) => cabApi.preview(c)}
             noun={t("cab.modelli.noun")}
             label={t("cab.modelli.condizione")}
-            empty={t("cab.modelli.condizioneVuota")}
+            empty={t("cab.modelli.emptyCondition")}
           />
           <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
             <legend className="label mb-1 p-0">{t("cab.modelli.finestra")}</legend>
@@ -207,7 +207,7 @@ function ModelDetail({ m, canWrite }: { m: ChangeModel; canWrite: boolean }) {
                 checked={win !== null}
                 onChange={(e) => setWin(e.target.checked ? NO_WINDOW : null)}
               />
-              {t("cab.modelli.finestraSolo")}
+              {t("cab.modelli.windowOnly")}
             </label>
             {win && (
               <>
@@ -275,7 +275,7 @@ function ModelDetail({ m, canWrite }: { m: ChangeModel; canWrite: boolean }) {
                 onChange={(e) => setSample(e.target.value)}
               />
             </label>
-            <p className="m-0 basis-full text-[12px] text-muted">{t("cab.modelli.campioneAiuto")}</p>
+            <p className="m-0 basis-full text-[12px] text-muted">{t("cab.modelli.sampleHelp")}</p>
           </div>
           <ErrorNote error={save.error} />
           <div className="flex flex-wrap items-center gap-2">
@@ -298,23 +298,23 @@ function ModelDetail({ m, canWrite }: { m: ChangeModel; canWrite: boolean }) {
       ) : (
         <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-[10rem_1fr]">
           <dt className="label">{t("cab.modelli.condizione")}</dt>
-          <dd className="m-0 break-words font-mono text-[12.5px]">{m.condition || t("cab.modelli.condizioneVuota")}</dd>
+          <dd className="m-0 break-words font-mono text-[12.5px]">{m.condition || t("cab.modelli.emptyCondition")}</dd>
           <dt className="label">{t("cab.modelli.finestra")}</dt>
           <dd className="m-0">{m.window ? windowText(m.window, days) : t("cab.modelli.sempre")}</dd>
           <dt className="label">{t("cab.modelli.scadenza")}</dt>
-          <dd className="m-0">{m.valid_until ? fmtDate(m.valid_until) : t("cab.modelli.nessunaScadenza")}</dd>
+          <dd className="m-0">{m.valid_until ? fmtDate(m.valid_until) : t("cab.modelli.noDeadline")}</dd>
           <dt className="label">{t("cab.modelli.campione")}</dt>
           <dd className="m-0">{m.sample_rate}%</dd>
         </dl>
       )}
-      <p className="m-0 text-[12.5px] text-muted">{t("cab.modelli.usato", { count: m.used })}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("cab.modelli.inUse", { count: m.used })}</p>
       <div className="flex flex-wrap items-center gap-3">
         <Link to="/e/$key" params={{ key: m.key }} className="text-[13px]">
-          {t("cab.modelli.apri")}
+          {t("cab.modelli.open")}
         </Link>
         {canWrite && approved && !m.revoke_proposed_at && !revoking && (
           <button className="btn py-1" onClick={() => setRevoking(true)}>
-            {t("cab.modelli.revoca.proponi")}
+            {t("cab.modelli.revoca.propose")}
           </button>
         )}
         {canWrite && (approved || closed) && !reopening && (
@@ -332,7 +332,7 @@ function ModelDetail({ m, canWrite }: { m: ChangeModel; canWrite: boolean }) {
           }}
         >
           <label className="flex flex-col gap-1">
-            <span className="label">{t("cab.modelli.revoca.perche")}</span>
+            <span className="label">{t("cab.modelli.revoca.why")}</span>
             <textarea
               className="field min-h-16"
               required
@@ -340,7 +340,7 @@ function ModelDetail({ m, canWrite }: { m: ChangeModel; canWrite: boolean }) {
               onChange={(e) => setRevokeWhy(e.target.value)}
             />
           </label>
-          <p className="m-0 text-[12.5px] text-muted">{t("cab.modelli.revoca.effetto")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("cab.modelli.revoca.effect")}</p>
           <div className="flex gap-2">
             <button className="btn btn-danger" disabled={revoke.isPending || !revokeWhy.trim()}>
               {t("cab.modelli.revoca.conferma")}
@@ -361,7 +361,7 @@ function ModelDetail({ m, canWrite }: { m: ChangeModel; canWrite: boolean }) {
           }}
         >
           <label className="flex flex-col gap-1">
-            <span className="label">{t("cab.modelli.riapriPerche")}</span>
+            <span className="label">{t("cab.modelli.reopenWhy")}</span>
             <textarea
               className="field min-h-16"
               required
@@ -369,7 +369,7 @@ function ModelDetail({ m, canWrite }: { m: ChangeModel; canWrite: boolean }) {
               onChange={(e) => setReopenWhy(e.target.value)}
             />
           </label>
-          <p className="m-0 text-[12.5px] text-muted">{t("cab.modelli.riapriEffetto")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("cab.modelli.reopenEffect")}</p>
           <div className="flex gap-2">
             <button className="btn btn-primary" disabled={reopen.isPending || !reopenWhy.trim()}>
               {t("cab.modelli.riapri")}
@@ -411,14 +411,14 @@ function NewModel({ onDone, onCancel }: { onDone: (m: ChangeModel) => void; onCa
           maxLength={200}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder={t("cab.modelli.nomeEsempio")}
+          placeholder={t("cab.modelli.nameExample")}
         />
       </label>
       <label className="flex flex-col gap-1">
         <span className="label">{t("cab.modelli.descrizione")}</span>
         <textarea className="field min-h-16" value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
-      <p className="m-0 text-[12.5px] text-muted">{t("cab.modelli.nuovoAiuto")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("cab.modelli.newHelp")}</p>
       <ErrorNote error={create.error} />
       <div className="flex gap-2">
         <button className="btn btn-primary" disabled={create.isPending || !title.trim()}>

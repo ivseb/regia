@@ -3,7 +3,7 @@ import type { Translation } from "../types";
 import type it from "../it/whoApproves-subject";
 
 export default {
-  "whoApproves.approva.nuovoCaso": "New case",
+  "whoApproves.approva.newCase": "New case",
   "whoApproves.approva.cosa.process": { one: "request", other: "requests" },
   "whoApproves.approva.cosa.process.aperti": { one: "open", other: "open" },
   "whoApproves.approva.cosa.kb_document": { one: "document", other: "documents" },

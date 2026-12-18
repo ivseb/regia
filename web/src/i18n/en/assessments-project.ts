@@ -15,11 +15,11 @@ export default {
   "assessments.progetto.section.wpOpen": "{n} mandatory open on the work packages",
   "assessments.progetto.review.project": "Project",
   "assessments.progetto.review.workPackage": "Work package",
-  "assessments.progetto.config.perProgetto": "Per project",
+  "assessments.progetto.config.perProject": "Per project",
   "assessments.progetto.config.perWp": "Per work package (application)",
-  "assessments.progetto.config.interoProgetto": "Whole project",
-  "assessments.progetto.config.ogniWp": "Each work package (application)",
-  "assessments.progetto.config.ambitoHint":
+  "assessments.progetto.config.wholeProject": "Whole project",
+  "assessments.progetto.config.everyWp": "Each work package (application)",
+  "assessments.progetto.config.scopeHint":
     "Request and impact: the rules of the request process. Project and work package: the rules of the project and work package processes.",
   "assessments.progetto.regole.soloWp": "Only for work packages with",
   "assessments.progetto.regole.open_reviewWp": "open the review “{name}” (only for work packages with {condition})",

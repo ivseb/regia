@@ -253,7 +253,7 @@ export function Governance() {
               onClick={() => setShowArchived(!showArchived)}
               data-testid="organi-mostra-archiviati"
             >
-              {showArchived ? t("bodies.archivia.nascondi") : t("bodies.archivia.mostra", { count: archivedCount })}
+              {showArchived ? t("bodies.archive.hide") : t("bodies.archive.show", { count: archivedCount })}
             </button>
           )}
         </section>
@@ -298,7 +298,7 @@ export function Governance() {
           <MonthGrid month={month} items={meetings.data?.items ?? []} />
           {monthRest.length === 0 && (meetings.data?.items.length ?? 0) > 0 ? (
             <p className="m-0 text-[12.5px] text-muted" data-testid="calendario-gia-sopra">
-              {t("bodies.calendario.giaSopra")}
+              {t("bodies.calendario.alreadyAbove")}
             </p>
           ) : (
             <MeetingList
@@ -600,7 +600,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
           />
           {missing === "name" && (
             <span id="organo-nome-err" role="alert" className="text-[12.5px] text-danger">
-              {t("bodies.form.nomeManca")}
+              {t("bodies.form.nameMissing")}
             </span>
           )}
         </label>
@@ -617,7 +617,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
             aria-describedby={missing === "kind" ? "organo-tipo-err" : undefined}
             onChange={(e) => (setKind(e.target.value), setMissing(null))}
           >
-            <option value="">{t("bodies.form.tipoScegli")}</option>
+            <option value="">{t("bodies.form.typeChoose")}</option>
             {Object.entries(kinds).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
@@ -627,7 +627,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
           </Select>
           {missing === "kind" && (
             <span id="organo-tipo-err" role="alert" className="text-[12.5px] text-danger">
-              {t("bodies.form.tipoManca")}
+              {t("bodies.form.typeMissing")}
             </span>
           )}
         </label>
@@ -659,7 +659,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
           />
           {missing === "chair" && (
             <span id="organo-presidente-err" role="alert" className="text-[12.5px] text-danger">
-              {t("bodies.form.presidenteManca")}
+              {t("bodies.form.chairMissing")}
             </span>
           )}
         </label>
@@ -692,7 +692,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
         />
         <span className="flex flex-col">
           <span>{t("cab.organo.automatico")}</span>
-          <span className="text-[12.5px] text-muted">{t("cab.organo.automaticoAiuto")}</span>
+          <span className="text-[12.5px] text-muted">{t("cab.organo.automaticHelp")}</span>
         </span>
       </label>
       {autoAgenda && (
@@ -706,7 +706,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
             value={sampleSize}
             onChange={(e) => setSampleSize(e.target.value)}
           />
-          <span className="text-[12.5px] text-muted">{t("cab.organo.campioneAiuto")}</span>
+          <span className="text-[12.5px] text-muted">{t("cab.organo.sampleHelp")}</span>
         </label>
       )}
       <label className="flex items-start gap-2">
@@ -1117,7 +1117,7 @@ function AgendaRow({
             className={`shrink-0 border px-1.5 py-0.5 text-[12px] font-semibold ${good ? "border-fg bg-fg text-bg" : outcome === "informational" ? "border-muted text-muted" : "border-danger text-danger"}`}
           >
             {t(scopeOutcome(it.purpose, outcome) ?? OUTCOMES[outcome])}
-            {rect && <span className="font-normal"> · {t("committees.correggi.rettificata")}</span>}
+            {rect && <span className="font-normal"> · {t("committees.fix.amended")}</span>}
           </span>
         ) : (
           m.can_manage &&

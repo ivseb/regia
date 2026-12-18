@@ -22,14 +22,14 @@ export function WaitingSignature({ request, onDone }: { request: ApprovalRequest
       <p className="m-0 text-muted">
         {request.requested_by
           ? t("signature.chiesta", { name: request.requested_by, when })
-          : t("signature.chiestaSenzaNome", { when })}
+          : t("signature.requestedNoName", { when })}
       </p>
-      <RemindApproval request={request} onDone={onDone} noDueText={t("signature.senzaScadenza")} />
+      <RemindApproval request={request} onDone={onDone} noDueText={t("signature.noDeadline")} />
       {open.length > 0 && !open.some((s) => s.can_reassign) && (
         <p className="m-0 text-muted" data-testid="firma-scala-chi">
           {managers.length > 0
-            ? t("signature.escalaChiNome", { names: managers.join(", ") })
-            : t("signature.escalaChi")}
+            ? t("signature.escalateWhoName", { names: managers.join(", ") })
+            : t("signature.escalateWho")}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">

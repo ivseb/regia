@@ -3,6 +3,6 @@ import type { Source } from "../types";
 
 export default {
   // Accesso
-  "auth.loginHint.dimenticata":
+  "auth.loginHint.forgotten":
     "Password dimenticata? Chiedi all'amministratore della tua organizzazione di reimpostarla.",
 } satisfies Source;

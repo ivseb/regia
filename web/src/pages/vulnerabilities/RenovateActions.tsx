@@ -82,12 +82,12 @@ function ActionRenovate({
           </button>
           {m.data?.deduplicated && (
             <span role="status" className="text-[12.5px]">
-              {tr("vulnerabilities.op.esito.gia", { code: m.data.code })}
+              {tr("vulnerabilities.op.esito.already", { code: m.data.code })}
             </span>
           )}
           {m.data && !m.data.deduplicated && (
             <span role="status" className="text-[12.5px]">
-              {tr("vulnerabilities.op.esito.avviata", { code: m.data.code })}
+              {tr("vulnerabilities.op.esito.started", { code: m.data.code })}
             </span>
           )}
         </span>
@@ -97,10 +97,10 @@ function ActionRenovate({
           className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[12px] text-muted"
           data-testid={`${prova}-spento`}
         >
-          {p.reason === "none" ? tr("vulnerabilities.rnv.azione.non_configurata") : SPENTO[p.reason]}
+          {p.reason === "none" ? tr("vulnerabilities.rnv.azione.not_configured") : SPENTO[p.reason]}
           {p.reason === "none" || p.reason === "unapproved" || p.reason === "blocked" || p.reason === "read_only" ? (
             <Link to="/settings/vulnerabilities" search={{ tab: "actions" }} className="text-[12px]">
-              {tr("remedies.op.sblocca.azioni")}
+              {tr("remedies.op.unlock.azioni")}
             </Link>
           ) : (
             <UnlockWith reason={p.reason} />

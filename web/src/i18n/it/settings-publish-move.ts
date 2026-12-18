@@ -3,10 +3,10 @@
 import type { Source } from "../types";
 
 export default {
-  "settings.sposta.editorAvviso": {
+  "settings.sposta.editorNotice": {
     one: "{count} richiesta è ferma in {phase} su una versione precedente: alla pubblicazione passerà alla versione nuova.",
     other:
       "{count} richieste sono ferme in {phase} su versioni precedenti: alla pubblicazione passeranno alla versione nuova.",
   },
-  "settings.sposta.anteprimaNota": "Cambiano i passaggi in uscita da questa fase.",
+  "settings.sposta.previewNote": "Cambiano i passaggi in uscita da questa fase.",
 } satisfies Source;

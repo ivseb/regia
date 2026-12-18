@@ -17,7 +17,7 @@ type Gruppo = "urgenza" | "prodotto" | "responsabile" | "fornitore";
 
 /** Che cosa succede e perché conta, a parole. */
 export function racconta(d: Decisione): { che: string; why: string } {
-  const thirdParty = tr("panels.dec.terze");
+  const thirdParty = tr("panels.dec.third");
   switch (d.code) {
     case "kev":
       return {
@@ -65,7 +65,7 @@ export function racconta(d: Decisione): { che: string; why: string } {
       return d.n === 1
         ? {
             che: tr("panels.dec.updates.uno", { name: d.name, from: d.current, to: d.version, count: d.count }),
-            why: d.action ? tr("panels.dec.updates.coda") : tr("panels.dec.updates.chiedere"),
+            why: d.action ? tr("panels.dec.updates.coda") : tr("panels.dec.updates.ask"),
           }
         : { che: tr("panels.dec.updates", { n: d.n, count: d.count }), why: gravi(d.critical, d.high) };
     case "release":
@@ -127,12 +127,12 @@ function scadenza(d: Decisione): string {
   if (d.due_at)
     return new Date(d.due_at).getTime() < Date.now()
       ? tr("panels.scaduta", { day: giorno(d.due_at) })
-      : tr("panels.entro", { day: giorno(d.due_at) });
+      : tr("panels.within", { day: giorno(d.due_at) });
   if (d.planned_for) return tr("panels.previsto", { day: giorno(d.planned_for) });
   return d.since
     ? tr("panels.dal", { day: giorno(d.since) })
     : d.days > 0
-      ? tr("panels.da_giorni", { count: d.days })
+      ? tr("panels.from_days", { count: d.days })
       : "";
 }
 
@@ -222,7 +222,7 @@ export function DeciderePage() {
       per === "prodotto"
         ? (x.application ?? x.service)
         : per === "responsabile"
-          ? (x.team ?? tr("panels.dec.senza_team"))
+          ? (x.team ?? tr("panels.dec.no_team"))
           : (x.supplier ??
             (x.origin === "third_party" ? tr("environments.origine.third_party") : tr("panels.dec.interno")));
     const by = new Map<string, Decisione[]>();
@@ -232,7 +232,7 @@ export function DeciderePage() {
       .map(([title, list]) => ({ key: title, title, items: list }));
   }, [page.items, per]);
   return (
-    <Panel title={tr("panels.decidere")} testid="pannello-decidere">
+    <Panel title={tr("panels.toDecide")} testid="pannello-decidere">
       <Priority mine={mine} />
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={5} />}
@@ -241,44 +241,44 @@ export function DeciderePage() {
           <div className="flex flex-col gap-4">
             <p className="ux-panel m-0 text-[16px] text-muted" data-testid="decidere-riepilogo">
               {d.total === 0 ? (
-                tr(mine ? "panels.dec.vuoto_miei" : "panels.dec.vuoto")
+                tr(mine ? "panels.dec.empty_mine" : "panels.dec.vuoto")
               ) : d.items.length === 0 ? (
                 <b className="text-fg">{tr("panels.dec.niente", { count: d.total })}</b>
               ) : (
                 <>
                   <b className="text-fg">
-                    {tr("panels.dec.cose", { count: d.items.length })}{" "}
+                    {tr("panels.dec.things", { count: d.items.length })}{" "}
                     {d.total === 1
-                      ? tr("panels.dec.in_unico")
-                      : tr("panels.dec.in_prodotti", { count: d.products, total: d.total })}
+                      ? tr("panels.dec.in_single")
+                      : tr("panels.dec.in_products", { count: d.products, total: d.total })}
                   </b>
-                  {d.total > d.products && <> {tr("panels.dec.gli_altri", { count: d.total - d.products })}</>}
+                  {d.total > d.products && <> {tr("panels.dec.the_others", { count: d.total - d.products })}</>}
                 </>
               )}
               {d.total === 0 && !mine && (
                 <>
                   {" "}
-                  <Link to="/settings/links">{tr("panels.come_si_collega")}</Link>
+                  <Link to="/settings/links">{tr("panels.how_to_connect")}</Link>
                 </>
               )}
             </p>
             {(d.total > 0 || mine) && (
               <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
                 <Scelta
-                  label={tr("panels.dec.raggruppa")}
+                  label={tr("panels.dec.group")}
                   value={per}
                   onChange={setPer}
                   testid="decidere-gruppi"
                   options={[
-                    { key: "urgenza", label: tr("panels.dec.per_urgenza") },
-                    { key: "prodotto", label: tr("panels.dec.per_prodotto") },
-                    { key: "responsabile", label: tr("panels.dec.per_responsabile") },
-                    { key: "fornitore", label: tr("panels.dec.per_fornitore") },
+                    { key: "urgenza", label: tr("panels.dec.per_urgency") },
+                    { key: "prodotto", label: tr("panels.dec.per_product") },
+                    { key: "responsabile", label: tr("panels.dec.per_owner") },
+                    { key: "fornitore", label: tr("panels.dec.per_supplier") },
                   ]}
                 />
                 <label className="flex items-center gap-2 text-[13.5px]">
                   <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />
-                  {tr("environments.matrice.solo_miei")}
+                  {tr("environments.matrice.only_mine")}
                 </label>
               </div>
             )}

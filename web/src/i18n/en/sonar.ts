@@ -9,7 +9,7 @@ export default {
   "sonar.sections": "Sections",
   "sonar.tab.integrazioni": "Integrations",
   "sonar.tab.progetti": "Projects",
-  "sonar.tab.sincronizzazioni": "Syncs",
+  "sonar.tab.syncs": "Syncs",
   "sonar.sync.running": "running",
   "sonar.sync.ok": "succeeded",
   "sonar.sync.partial": "with errors",

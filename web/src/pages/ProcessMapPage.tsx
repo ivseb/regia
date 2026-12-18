@@ -41,12 +41,12 @@ export function ProcessMapPage() {
           <>
             {admin && (
               <Link to="/settings/setup" search={{ tab: "steps" }} className="btn no-underline">
-                {t("path.inizia")}
+                {t("path.start")}
               </Link>
             )}
             {canConfig && (
               <Link to="/processes" className="btn no-underline">
-                {t("map.configura")}
+                {t("map.configure")}
               </Link>
             )}
           </>
@@ -69,8 +69,8 @@ export function ProcessMapPage() {
         ))}
         {q.data && q.data.unpublished.length > 0 && (
           <section className="flex flex-col gap-1" data-testid="mappa-non-pubblicati">
-            <h2 className="m-0 text-[16px] font-bold">{t("map.nonPubblicati")}</h2>
-            <p className="m-0 text-[13px] text-muted">{t("map.nonPubblicatiTesto")}</p>
+            <h2 className="m-0 text-[16px] font-bold">{t("map.unpublished")}</h2>
+            <p className="m-0 text-[13px] text-muted">{t("map.unpublishedText")}</p>
             <ul className="m-0 flex list-none flex-col p-0">
               {q.data.unpublished.map((u) => (
                 <li key={u.key} className="border-b border-hair py-2 text-[13.5px]">
@@ -122,7 +122,7 @@ function ProcessMapView({ p, canConfig }: { p: MapProcess; canConfig: boolean })
             to="/processes/$key"
             params={{ key: p.key }}
             className="touch-44 inline-flex items-center text-[14px] text-accent underline"
-            aria-label={t("map.apri", { name: p.name })}
+            aria-label={t("map.open", { name: p.name })}
           >
             {p.name}
           </Link>
@@ -133,7 +133,7 @@ function ProcessMapView({ p, canConfig }: { p: MapProcess; canConfig: boolean })
       </div>
       {p.applies_when && (
         <p className="m-0 text-[13px] text-muted">
-          {t("map.siApplica", { cond: describeCondition(p.applies_when, p.facts) })}
+          {t("map.applies", { cond: describeCondition(p.applies_when, p.facts) })}
         </p>
       )}
       <ol
@@ -164,7 +164,7 @@ function ProcessMapView({ p, canConfig }: { p: MapProcess; canConfig: boolean })
       <div className="flex flex-col gap-1 text-[13px]">
         <div className="flex flex-wrap gap-x-2">
           <span className="font-semibold">{t("map.team")}:</span>
-          <span data-testid={`mappa-team-${p.key}`}>{p.teams.length ? p.teams.join(", ") : t("map.nessunTeam")}</span>
+          <span data-testid={`mappa-team-${p.key}`}>{p.teams.length ? p.teams.join(", ") : t("map.noTeam")}</span>
         </div>
         <div className="flex flex-col gap-0.5">
           <span className="font-semibold">{t("map.collegamenti")}</span>
@@ -173,7 +173,7 @@ function ProcessMapView({ p, canConfig }: { p: MapProcess; canConfig: boolean })
               {links}
             </ul>
           ) : (
-            <span className="text-muted">{t("map.nessunCollegamento")}</span>
+            <span className="text-muted">{t("map.noLink")}</span>
           )}
         </div>
       </div>
@@ -204,7 +204,7 @@ function PhaseView({
           <span className="font-mono text-[11.5px] text-muted">{n}</span>
           <span className="font-semibold">{f.name}</span>
           {f.initial && <span className="font-mono text-[11.5px] text-muted">{t("map.iniziale")}</span>}
-          {f.off_path && <span className="font-mono text-[11.5px] text-muted">{t("map.fuoriPercorso")}</span>}
+          {f.off_path && <span className="font-mono text-[11.5px] text-muted">{t("map.offPath")}</span>}
         </div>
         {f.items.map((it, i) => (
           <ItemView key={`${it.kind}-${it.key}-${i}`} it={it} p={p} canConfig={canConfig} />
@@ -254,7 +254,7 @@ function ItemView({ it, p, canConfig }: { it: MapItem; p: MapProcess; canConfig:
         ))}
       {it.missing && (
         <span className="text-[12px] font-semibold text-danger">
-          {it.kind === "approval" ? t("map.approvaSenza") : t("map.mancante")}
+          {it.kind === "approval" ? t("map.approveWithout") : t("map.mancante")}
         </span>
       )}
     </>
@@ -274,7 +274,7 @@ function ItemView({ it, p, canConfig }: { it: MapItem; p: MapProcess; canConfig:
         search={{ tab: "types" } as never}
         className={`${cls} hover:border-accent`}
         data-testid={id}
-        aria-label={t("map.apri", { name: title })}
+        aria-label={t("map.open", { name: title })}
       >
         {body}
       </Link>
@@ -287,7 +287,7 @@ function ItemView({ it, p, canConfig }: { it: MapItem; p: MapProcess; canConfig:
       search={(it.rule ? { rule: it.rule } : {}) as never}
       className={`${cls} hover:border-accent`}
       data-testid={id}
-      aria-label={t("map.apri", { name: title })}
+      aria-label={t("map.open", { name: title })}
     >
       {body}
     </Link>

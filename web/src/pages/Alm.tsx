@@ -46,7 +46,7 @@ const TAB_LABELS: Record<AlmTab, Key> = {
   integrations: "alm.tab.integrazioni",
   units: "alm.tab.unita",
   testset: "alm.tab.testset",
-  syncs: "alm.tab.sincronizzazioni",
+  syncs: "alm.tab.syncs",
 };
 const NEW = "nuovo";
 const PATH = "/settings/integrations/alm";
@@ -945,7 +945,7 @@ function IntegrationPanel({
           {t("alm.tab.testset")}
         </Link>
         <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "syncs", integration: it.id }}>
-          {t("alm.tab.sincronizzazioni")}
+          {t("alm.tab.syncs")}
         </Link>
       </div>
       {result && <TestResultBox r={result} />}

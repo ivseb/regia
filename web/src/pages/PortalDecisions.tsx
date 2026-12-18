@@ -215,14 +215,14 @@ function Riquadro({ item, onDone }: { item: InboxItem; onDone: (d: Decision) => 
               className="m-0 text-[12.5px] text-muted"
               data-testid="portale-nota-motivo"
             >
-              {t("shell.ritocchi.portale.serveNota")}
+              {t("shell.tweaks.portale.noteNeeded")}
             </p>
           )}
           <ErrorNote error={decide.error} />
         </>
       ) : (
         <p className="m-0 text-[14px]">
-          {t("portal.decisioni.inSeduta")}{" "}
+          {t("portal.decisioni.inMeeting")}{" "}
           <Link to="/todo" className="text-accent underline">
             {t("portal.decisioni.todo")}
           </Link>

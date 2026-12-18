@@ -63,5 +63,5 @@ export default {
   "fields.elsewhere.altrove.bia": "The BIA has no extra fields: the impact grid, RTO and RPO are in the “{tab}” tab.",
   "fields.elsewhere.altrove.resilience_test":
     "The test has no extra fields: scenario, outcome and findings are in the “{tab}” tab.",
-  "fields.elsewhere.altrove.apri": "Open “{tab}”",
+  "fields.elsewhere.altrove.open": "Open “{tab}”",
 } satisfies Translation<typeof it>;

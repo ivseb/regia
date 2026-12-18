@@ -79,21 +79,21 @@ export default {
   "portal.chiarimento.fromRegia.open": "Apri {key} in Regia",
 
   // Correggere dopo l'invio
-  "portal.correggi.button": "Correggi la richiesta",
-  "portal.correggi.hint": "Non è ancora stata presa in carico: puoi correggerla. Chi la segue riceve un avviso.",
-  "portal.correggi.title": "Correggi la richiesta",
-  "portal.correggi.intro":
+  "portal.fix.button": "Correggi la richiesta",
+  "portal.fix.hint": "Non è ancora stata presa in carico: puoi correggerla. Chi la segue riceve un avviso.",
+  "portal.fix.title": "Correggi la richiesta",
+  "portal.fix.intro":
     "Il modulo è già compilato con quello che avevi inviato. Cambia quello che serve e salva: la richiesta resta inviata e chi la segue riceve un avviso della correzione.",
-  "portal.correggi.save": "Salva la correzione",
-  "portal.correggi.saved": "Correzione salvata: chi la segue è stato avvisato.",
-  "portal.correggi.signal.open": "Segnala una correzione",
-  "portal.correggi.signal.hint":
+  "portal.fix.save": "Salva la correzione",
+  "portal.fix.saved": "Correzione salvata: chi la segue è stato avvisato.",
+  "portal.fix.signal.open": "Segnala una correzione",
+  "portal.fix.signal.hint":
     "Dopo l'invio la richiesta non si modifica più da qui. Scrivi che cosa va corretto: lo legge chi la segue e la corregge per te.",
-  "portal.correggi.signal.label": "Che cosa va corretto",
-  "portal.correggi.signal.send": "Invia la segnalazione",
-  "portal.correggi.signal.cancel": "Annulla",
-  "portal.correggi.signal.head": "Segnalo una correzione:",
-  "portal.correggi.signal.sent": "Segnalazione inviata: chi la segue la legge nei commenti.",
+  "portal.fix.signal.label": "Che cosa va corretto",
+  "portal.fix.signal.send": "Invia la segnalazione",
+  "portal.fix.signal.cancel": "Annulla",
+  "portal.fix.signal.head": "Segnalo una correzione:",
+  "portal.fix.signal.sent": "Segnalazione inviata: chi la segue la legge nei commenti.",
 
   // Chiedi un chiarimento (pagina di Regia di chi segue la richiesta)
   "portal.chiedi.title": "Chiarimenti al richiedente",

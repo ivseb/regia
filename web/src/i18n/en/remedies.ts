@@ -3,17 +3,17 @@ import type { Source } from "../types";
 
 export default {
   "remedies.avviso.leggi": "Read the advisory",
-  "remedies.avviso.leggi_n": "Advisory {n}",
-  "remedies.avviso.senza_descrizione":
+  "remedies.avviso.read_n": "Advisory {n}",
+  "remedies.avviso.no_description":
     "The scanner did not report a description: the original advisory says what it is about.",
 
   "remedies.op.spento.none": "Action not yet approved for this application: no action is set up for its service.",
-  "remedies.op.sblocca.prepara": "Go to “Get vulnerabilities ready”",
-  "remedies.op.sblocca.azioni": "Go to the allowed actions",
-  "remedies.stessa_cve": { one: "Same CVE in another package:", other: "Same CVE in {count} other packages:" },
+  "remedies.op.unlock.prepara": "Go to “Get vulnerabilities ready”",
+  "remedies.op.unlock.azioni": "Go to the allowed actions",
+  "remedies.same_cve": { one: "Same CVE in another package:", other: "Same CVE in {count} other packages:" },
   "remedies.percorso.titolo": "How it gets into the service",
-  "remedies.percorso.diretta": "Direct: declared by the service.",
-  "remedies.percorso.transitiva": "Transitive, brought in by",
+  "remedies.percorso.direct": "Direct: declared by the service.",
+  "remedies.percorso.transitive": "Transitive, brought in by",
   "remedies.percorso.no_sbom": "Path not available: no SBOM of the service contains this package.",
   "remedies.percorso.no_graph": "Path not available: the SBOM does not report the dependencies.",
   "remedies.percorso.not_reachable":

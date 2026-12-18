@@ -4,6 +4,6 @@ import type it from "../it/tidy";
 
 export default {
   "tidy.more": "More",
-  "tidy.explain.apri": "What is “{title}”",
-  "tidy.explain.chiudi": "Close the explanation of “{title}”",
+  "tidy.explain.open": "What is “{title}”",
+  "tidy.explain.close": "Close the explanation of “{title}”",
 } satisfies Translation<typeof it>;

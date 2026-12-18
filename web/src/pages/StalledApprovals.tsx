@@ -21,7 +21,7 @@ function Row({ it }: { it: OpenApproval }) {
   return (
     <tr className="border-b border-hair align-top hover:bg-sel/50" data-testid={`ferma-${it.why}`}>
       <td className="py-2.5 pr-3 font-mono text-[12px] font-medium whitespace-nowrap text-accent">
-        {timesheet ? t("work.inbox.timesheetStage") : it.element_key || t("separation.trasferimento.riga")}
+        {timesheet ? t("work.inbox.timesheetStage") : it.element_key || t("separation.transfer.riga")}
       </td>
       <td className="px-3 py-2.5">
         {timesheet ? (

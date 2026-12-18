@@ -125,7 +125,7 @@ function RemoveLink({ l, kind }: { l: ProblemLink; kind: ProblemKind }) {
         onClick={() => setAsk(true)}
         data-testid="togli-collegamento"
       >
-        {t("manageable.problema.togli")}
+        {t("manageable.problema.drop")}
       </button>
     );
   return (
@@ -136,18 +136,18 @@ function RemoveLink({ l, kind }: { l: ProblemLink; kind: ProblemKind }) {
       data-testid="conferma-togli-collegamento"
     >
       <p id={`togli-${l.id}`} className="m-0 font-semibold">
-        {t("manageable.problema.togli_titolo", { work: l.ref })}
+        {t("manageable.problema.drop_title", { work: l.ref })}
       </p>
       <p className="m-0 text-[13px] text-muted">
-        {t("manageable.problema.togli_testo")}
-        {kind === "continuity" ? ` ${t("manageable.problema.togli_continuita")}` : ""}
+        {t("manageable.problema.drop_text")}
+        {kind === "continuity" ? ` ${t("manageable.problema.drop_continuity")}` : ""}
       </p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary touch-44" disabled={m.isPending} onClick={() => m.mutate()}>
-          {t("manageable.problema.togli_si")}
+          {t("manageable.problema.drop_yes")}
         </button>
         <button type="button" className="btn touch-44" onClick={() => setAsk(false)}>
-          {t("manageable.problema.togli_no")}
+          {t("manageable.problema.drop_no")}
         </button>
       </div>
       <ErrorNote error={m.error} />
@@ -187,7 +187,7 @@ function LinkWork({
           if (work) m.mutate();
         }}
       >
-        <p className="m-0 text-[12.5px] text-muted">{t("manageable.problema.collega_testo")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("manageable.problema.link_text")}</p>
         <label className="flex flex-col gap-1">
           <span className="label">{t("manageable.problema.lavoro")}</span>
           <EntitySelect
@@ -203,7 +203,7 @@ function LinkWork({
         <ErrorNote error={m.error} />
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-primary touch-44" disabled={!work || m.isPending}>
-            {t("manageable.problema.collega_si")}
+            {t("manageable.problema.link_yes")}
           </button>
           <button type="button" className="btn touch-44" onClick={onClose}>
             {t("manageable.annulla")}

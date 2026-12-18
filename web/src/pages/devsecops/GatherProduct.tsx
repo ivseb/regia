@@ -15,7 +15,7 @@ export function GatherProduct({ refKey, title }: { refKey: string; title: string
   if (!open) {
     return (
       <button type="button" className="btn self-start py-1.5" onClick={() => setOpen(true)}>
-        {tr("application.prodotto.apri")}
+        {tr("application.prodotto.open")}
       </button>
     );
   }
@@ -57,14 +57,14 @@ function Merge({ refKey, title, onClose }: { refKey: string; title: string; onCl
         <p className="m-0">{tr("application.prodotto.nessuna")}</p>
       ) : (
         <label className="flex min-w-0 max-w-xl flex-col gap-1">
-          <span className="label">{tr("application.prodotto.scegli")}</span>
+          <span className="label">{tr("application.prodotto.choose")}</span>
           <OptionSelect
             multiple
             options={options}
             value={choices}
             onChange={setChoices}
             placeholder={tr("application.prodotto.cerca")}
-            aria-label={tr("application.prodotto.scegli")}
+            aria-label={tr("application.prodotto.choose")}
           />
         </label>
       )}
@@ -77,7 +77,7 @@ function Merge({ refKey, title, onClose }: { refKey: string; title: string; onCl
                 <span className="text-muted">
                   {a.services.length
                     ? tr("application.prodotto.passano", { count: a.services.length, elenco: a.services.join(", ") })
-                    : tr("application.prodotto.senza_servizi")}
+                    : tr("application.prodotto.no_services")}
                 </span>
               </li>
             ))}
@@ -89,10 +89,10 @@ function Merge({ refKey, title, onClose }: { refKey: string; title: string; onCl
           )}
           {p.statements_gained > 0 && (
             <p className="m-0 max-w-2xl font-semibold text-flag">
-              {tr("application.prodotto.vex_estese", { count: p.statements_gained, title })}
+              {tr("application.prodotto.extended_vex", { count: p.statements_gained, title })}
             </p>
           )}
-          <p className="m-0 max-w-2xl text-muted">{tr("application.prodotto.ritirate")}</p>
+          <p className="m-0 max-w-2xl text-muted">{tr("application.prodotto.withdrawn_many")}</p>
         </div>
       )}
       <div className="flex flex-wrap gap-2">
@@ -113,11 +113,11 @@ export function MergedInto({ app }: { app: Application }) {
   if (!app.joined_into) return null;
   return (
     <p className="m-0 max-w-2xl border-l-2 border-flag pl-3" data-testid="riunita-in">
-      {tr("application.prodotto.riunita_in")}{" "}
+      {tr("application.prodotto.convened_in")}{" "}
       <Link to="/e/$key" params={{ key: app.joined_into }} className="font-semibold">
         {app.joined_into_title}
       </Link>
-      . <span className="text-muted">{tr("application.prodotto.riunita_spiega")}</span>
+      . <span className="text-muted">{tr("application.prodotto.convened_explain")}</span>
     </p>
   );
 }

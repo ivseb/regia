@@ -4,11 +4,11 @@ import type it from "../it/blocks";
 
 export default {
   "blocks.motivo": "Locked: {key} is in “{phase}” and this item can be changed up to “{until}”.",
-  "blocks.riporta": "Correct the stage back to “{until}”…",
+  "blocks.carryOver": "Correct the stage back to “{until}”…",
   "blocks.chiedi": "To change it, ask whoever manages {key} to take it back to “{until}” with “Correct the stage”.",
   "blocks.richiedente":
     "The request has been submitted: you can edit it again only if it is sent back to you in “{until}”.",
-  "blocks.erroreRichiedente": "The request has already been submitted.",
+  "blocks.requesterError": "The request has already been submitted.",
   "blocks.errore": "“{field}” can no longer be changed at this stage.",
   "blocks.dopo": "After the correction {key} goes through the later stages again, approval included.",
   "blocks.serve.errore": "“{field}” cannot be cleared.",
@@ -17,11 +17,11 @@ export default {
   "blocks.serve.sempre": "{key} needs this value from “{since}” (check “{gate}”): you can change it, not remove it.",
   "blocks.serve.breve": "Needed from “{since}” onwards: it can be changed, not cleared.",
   "blocks.serve.breveCampo": "“{field}” is needed from “{since}” onwards: it can be changed, not cleared.",
-  "blocks.serve.ufficioCampo":
+  "blocks.serve.officeField":
     "“{field}” is needed from “{since}” onwards: clearing it is an administrator override and stays in the history.",
   "blocks.serve.ufficio":
     "Needed from “{since}” onwards: clearing it is an administrator override and stays in the history.",
-  "blocks.serve.riporta": "To remove it, correct the stage back to “{until}”…",
+  "blocks.serve.carryOver": "To remove it, correct the stage back to “{until}”…",
   "blocks.serve.chiedi":
     "To remove it, ask whoever manages {key} to take it back to “{until}” with “Correct the stage”.",
   "blocks.proposta.title": "Recommended locks for “{type}”",

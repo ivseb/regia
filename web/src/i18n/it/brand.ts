@@ -2,6 +2,6 @@
 import type { Source } from "../types";
 
 export default {
-  "brand.codiceSorgente": "Codice sorgente",
-  "brand.codiceSorgenteTitolo": "Il codice di questa versione di Regia, con licenza AGPL-3.0",
+  "brand.sourceCode": "Codice sorgente",
+  "brand.sourceCodeTitle": "Il codice di questa versione di Regia, con licenza AGPL-3.0",
 } satisfies Source;

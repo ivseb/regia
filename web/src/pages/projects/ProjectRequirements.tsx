@@ -29,7 +29,7 @@ export default function ProjectRequirements({ refKey }: { refKey: string }) {
       {sources.length > 1 && (
         <section className="flex flex-col gap-2" aria-label={t("traceability.origine")}>
           {counts.some((q) => q.isError) ? (
-            <span className="text-flag">{t("traceability.nonDisponibile")}</span>
+            <span className="text-flag">{t("traceability.unavailable")}</span>
           ) : (
             counts.every((q) => q.data) && (
               <strong className="tabular">

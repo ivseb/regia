@@ -3,10 +3,10 @@ import type { Source } from "../types";
 
 export default {
   "blocks.motivo": "Bloccato: {key} è in «{phase}» e questo dato si modifica fino a «{until}».",
-  "blocks.riporta": "Correggi la fase verso «{until}»…",
+  "blocks.carryOver": "Correggi la fase verso «{until}»…",
   "blocks.chiedi": "Per cambiarlo chiedi a chi gestisce {key} di riportarla in «{until}» con «Correggi la fase».",
   "blocks.richiedente": "La richiesta è già inviata: la modifichi di nuovo solo se ti viene rimandata in «{until}».",
-  "blocks.erroreRichiedente": "La richiesta è già stata inviata.",
+  "blocks.requesterError": "La richiesta è già stata inviata.",
   "blocks.errore": "«{field}» non si modifica più in questa fase.",
   "blocks.dopo": "Dopo la correzione {key} ripassa dalle fasi successive, approvazione compresa.",
   "blocks.serve.errore": "«{field}» non si può svuotare.",
@@ -16,11 +16,11 @@ export default {
     "{key} chiede questo dato fin da «{since}» (controllo «{gate}»): puoi cambiarlo, non toglierlo.",
   "blocks.serve.breve": "Serve da «{since}» in poi: si cambia, non si svuota.",
   "blocks.serve.breveCampo": "«{field}» serve da «{since}» in poi: si cambia, non si svuota.",
-  "blocks.serve.ufficioCampo":
+  "blocks.serve.officeField":
     "«{field}» serve da «{since}» in poi: se lo svuoti lo fai d'ufficio, da amministratore, e resta nella storia.",
   "blocks.serve.ufficio":
     "Serve da «{since}» in poi: se lo svuoti lo fai d'ufficio, da amministratore, e resta nella storia.",
-  "blocks.serve.riporta": "Per toglierlo, correggi la fase verso «{until}»…",
+  "blocks.serve.carryOver": "Per toglierlo, correggi la fase verso «{until}»…",
   "blocks.serve.chiedi": "Per toglierlo chiedi a chi gestisce {key} di riportarla in «{until}» con «Correggi la fase».",
   "blocks.proposta.title": "Blocchi consigliati per «{type}»",
   "blocks.proposta.intro":

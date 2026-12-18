@@ -8,7 +8,7 @@ export default {
   "github.sections": "Sezioni",
   "github.tab.integrazioni": "Integrazioni",
   "github.tab.profili": "Profili di pipeline",
-  "github.tab.sincronizzazioni": "Sincronizzazioni",
+  "github.tab.syncs": "Sincronizzazioni",
   "github.sync.running": "in corso",
   "github.sync.ok": "riuscita",
   "github.sync.partial": "con errori",

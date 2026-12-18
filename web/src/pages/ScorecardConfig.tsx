@@ -89,7 +89,7 @@ function CriteriaTable({ def }: { def: ScorecardDefinition }) {
             <th className="border-b-2 border-rule pr-2">{t("settings.scorecard.criterio")}</th>
             <th className="border-b-2 border-rule px-2 text-right">{t("settings.common.peso")}</th>
             <th className="border-b-2 border-rule px-2">{t("settings.scorecard.scala")}</th>
-            <th className="border-b-2 border-rule pl-2">{t("settings.scorecard.valoreProposto")}</th>
+            <th className="border-b-2 border-rule pl-2">{t("settings.scorecard.proposedValue")}</th>
           </tr>
         </thead>
         <tbody>
@@ -98,7 +98,7 @@ function CriteriaTable({ def }: { def: ScorecardDefinition }) {
               <td className="py-1.5 pr-2">
                 <span className="font-semibold">{c.name}</span>
                 {c.direction === "lower_better" && (
-                  <span className="ml-1.5 text-muted">{t("settings.scorecard.piuBassoEMeglio")}</span>
+                  <span className="ml-1.5 text-muted">{t("settings.scorecard.lowerIsBetter")}</span>
                 )}
                 {c.description && <span className="block text-muted">{c.description}</span>}
               </td>
@@ -173,7 +173,7 @@ function SettingsForm() {
           )
         }
       >
-        {t("settings.scorecard.impostazioniDellaGraduatoria")}
+        {t("settings.scorecard.rankingSettings")}
       </SectionTitle>
       <form
         className="grid max-w-3xl grid-cols-1 gap-3 md:grid-cols-2"
@@ -184,33 +184,33 @@ function SettingsForm() {
       >
         <label className="flex items-center gap-2">
           <input type="checkbox" disabled={!can} checked={mandatory} onChange={(e) => setMandatory(e.target.checked)} />
-          {t("settings.scorecard.obblighiNormativiInTesta")}
+          {t("settings.scorecard.regulatoryObligationsOnTop")}
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("settings.scorecard.stimaCheSiSomma")}</span>
+          <span className="label">{t("settings.scorecard.estimateThatAddsUp")}</span>
           <Select
             className="field"
             disabled={!can}
             value={basis}
             onChange={(e) => setBasis(e.target.value as typeof basis)}
           >
-            <option value="high">{t("settings.scorecard.massimaPrudente")}</option>
+            <option value="high">{t("settings.scorecard.maxPrudent")}</option>
             <option value="mid">{t("settings.scorecard.media")}</option>
             <option value="low">{t("settings.scorecard.minima")}</option>
           </Select>
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("settings.scorecard.fasiEscluse")}</span>
+          <span className="label">{t("settings.scorecard.excludedStages")}</span>
           <input className="field" disabled={!can} value={phases} onChange={(e) => setPhases(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("settings.scorecard.ruoliCheForzanoL")}</span>
+          <span className="label">{t("settings.scorecard.rolesThatForce")}</span>
           <input className="field font-mono" disabled={!can} value={roles} onChange={(e) => setRoles(e.target.value)} />
         </label>
         {can && (
           <div className="md:col-span-2">
             <button className="btn btn-primary" disabled={save.isPending}>
-              {t("settings.common.salvaLeImpostazioni")}
+              {t("settings.common.saveSettings")}
             </button>
           </div>
         )}

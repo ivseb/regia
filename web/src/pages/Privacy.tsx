@@ -163,7 +163,7 @@ function HomeTab({
         </Block>
       )}
       {h.to_assess.length > 0 && (
-        <Block title={t("privacy.page.homeDaValutare")} count={c.breaches_to_assess}>
+        <Block title={t("privacy.page.homeToAssess")} count={c.breaches_to_assess}>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {h.to_assess.map((b) => (
               <li key={b.id}>
@@ -379,8 +379,8 @@ function ReportBreach({ canWrite, managers }: { canWrite: boolean; managers?: st
     return (
       <p className="m-0 border-l-2 border-accent pl-3 text-[13px]" data-testid="violazione-chi-apre">
         {managers.length > 0
-          ? t("privacy.breach.chiApre", { who: managers.join(", ") })
-          : t("privacy.breach.chiApreNessuno")}
+          ? t("privacy.breach.whoOpens", { who: managers.join(", ") })
+          : t("privacy.breach.whoOpensNobody")}
       </p>
     );
   }
@@ -403,12 +403,12 @@ function ReportBreach({ canWrite, managers }: { canWrite: boolean; managers?: st
             setOpen(true);
           }}
         >
-          {t("privacy.breach.segnala")}
+          {t("privacy.breach.report")}
         </button>
       ) : (
         <form
           className="flex flex-col gap-3 border-l-2 border-accent pl-3"
-          aria-label={t("privacy.breach.segnala")}
+          aria-label={t("privacy.breach.report")}
           onSubmit={(e) => {
             e.preventDefault();
             save.mutate();
@@ -417,11 +417,11 @@ function ReportBreach({ canWrite, managers }: { canWrite: boolean; managers?: st
           <p className="m-0 text-[12.5px] text-muted">{t("privacy.breach.aiuto")}</p>
           <div className="flex flex-wrap gap-3">
             <label className="flex min-w-0 flex-[2_1_280px] flex-col gap-1">
-              <span className="label">{t("governance.risks.cosa_succede")}</span>
+              <span className="label">{t("governance.risks.what_happens")}</span>
               <input className="field" required value={title} onChange={(e) => setTitle(e.target.value)} />
             </label>
             <label className="flex w-56 flex-col gap-1">
-              <span className="label">{t("governance.riskdetail.rilevato_il")}</span>
+              <span className="label">{t("governance.riskdetail.detected_on")}</span>
               <input
                 className="field"
                 type="datetime-local"
@@ -437,7 +437,7 @@ function ReportBreach({ canWrite, managers }: { canWrite: boolean; managers?: st
               className="field"
               value={note}
               maxLength={2000}
-              placeholder={t("privacy.breach.notaEsempio")}
+              placeholder={t("privacy.breach.noteExample")}
               onChange={(e) => setNote(e.target.value)}
             />
           </label>
@@ -525,9 +525,9 @@ function BreachesTab({ canWrite }: { canWrite: boolean }) {
       </ul>
       {toAssess.length > 0 && (
         <section className="flex flex-col gap-3" data-testid="violazioni-da-valutare">
-          <h3 className="m-0 text-[15px] font-semibold">{t("privacy.page.daValutare", { n: toAssess.length })}</h3>
-          <p className="m-0 text-[13px] text-muted">{t("privacy.page.daValutareAiuto")}</p>
-          <ul className="m-0 flex list-none flex-col gap-4 p-0" aria-label={t("privacy.page.daValutareLista")}>
+          <h3 className="m-0 text-[15px] font-semibold">{t("privacy.page.toAssess", { n: toAssess.length })}</h3>
+          <p className="m-0 text-[13px] text-muted">{t("privacy.page.toAssessHelp")}</p>
+          <ul className="m-0 flex list-none flex-col gap-4 p-0" aria-label={t("privacy.page.toAssessList")}>
             {toAssess.map(row)}
           </ul>
         </section>
@@ -536,7 +536,7 @@ function BreachesTab({ canWrite }: { canWrite: boolean }) {
         {t("governance.privacy.breach.showAll")}
       </Check>
       {all && others.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-4 p-0" aria-label={t("privacy.page.altri")}>
+        <ul className="m-0 flex list-none flex-col gap-4 p-0" aria-label={t("privacy.page.others_m")}>
           {others.map(row)}
         </ul>
       )}
@@ -567,7 +567,7 @@ function AssessActions({ b }: { b: Breach }) {
         disabled={assess.isPending}
         onClick={() => assess.mutate(true)}
       >
-        {t("privacy.page.eViolazione")}
+        {t("privacy.page.andViolation")}
       </button>
       <button
         type="button"
@@ -575,7 +575,7 @@ function AssessActions({ b }: { b: Breach }) {
         disabled={assess.isPending}
         onClick={() => assess.mutate(false)}
       >
-        {t("privacy.page.nonEViolazione")}
+        {t("privacy.page.isNotViolation")}
       </button>
       <ErrorNote error={assess.error} />
     </>

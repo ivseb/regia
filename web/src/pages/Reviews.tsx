@@ -142,7 +142,7 @@ export function ReviewInbox() {
             {(inbox.data.dispute?.length ?? 0) > 0 && (
               <InboxTable
                 title={t("work.disaccordo.coda")}
-                hint={t("work.disaccordo.codaAiuto")}
+                hint={t("work.disaccordo.queueHelp")}
                 items={inbox.data.dispute ?? []}
                 empty={null}
               />
@@ -246,7 +246,7 @@ function InboxTable({
                   <Target r={r} />
                 </span>
                 <span className="text-[12.5px]">
-                  {r.dispute_open ? t("work.disaccordo.inAttesa") : r.state}
+                  {r.dispute_open ? t("work.disaccordo.pending") : r.state}
                   {r.required_missing > 0 && r.stage !== "submitted" && r.stage !== "exam" && (
                     <span className="block text-muted tabular">
                       {t("work.reviews.requiredMissing", { n: r.required_missing })}
@@ -697,7 +697,7 @@ function DossierNote({
       <span>
         {entry.ref?.key
           ? t("assessments.dossier.fonte", { name: entry.name, source: entry.ref.key })
-          : t("assessments.dossier.fonteSenzaElemento", { name: entry.name })}
+          : t("assessments.dossier.sourceWithoutElement", { name: entry.name })}
       </span>
       {entry.empty ? (
         <span>{t("assessments.dossier.nessuno")}</span>
@@ -706,7 +706,7 @@ function DossierNote({
       )}
       {entry.differs && !entry.empty && (
         <span className="font-semibold text-warn" data-testid="dossier-differenza">
-          {t("assessments.dossier.differenza")}
+          {t("assessments.dossier.difference")}
         </span>
       )}
       {entry.fill && onFill && (
@@ -737,9 +737,9 @@ function RevisitBanner({
   if (!v.revisit) return null;
   return (
     <section className="flex flex-col gap-2 border border-warn p-3" role="status" data-testid="valutazione-da-rivedere">
-      <span className="label text-warn">{t("assessments.dossier.daRivedere")}</span>
+      <span className="label text-warn">{t("assessments.dossier.toReview")}</span>
       <span>
-        {t("assessments.dossier.daRivedereMotivo", { fields: v.revisit.reasons.map((x) => x.name).join(", ") })}
+        {t("assessments.dossier.toReviewReason", { fields: v.revisit.reasons.map((x) => x.name).join(", ") })}
       </span>
       {v.can.clear_revisit && (
         <div className="flex flex-wrap items-end gap-2">
@@ -787,15 +787,15 @@ export function RequirementProposals({
   return (
     <section
       className="flex flex-col gap-2"
-      aria-label={t("work.requisitiQ.proposti.titolo")}
+      aria-label={t("work.requirementsQ.proposed.titolo")}
       data-testid="requirement-proposals"
     >
       <SectionTitle aside={<span className="font-mono text-[12px] text-muted tabular">{proposals.length}</span>}>
-        {t("work.requisitiQ.proposti.titolo")}
+        {t("work.requirementsQ.proposed.titolo")}
       </SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">{t("work.requisitiQ.proposti.guida")}</p>
+      <p className="m-0 text-[12.5px] text-muted">{t("work.requirementsQ.proposed.guida")}</p>
       {proposals.length === 0 ? (
-        <p className="m-0 text-[12.5px] text-muted">{t("work.requisitiQ.proposti.nessuno")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("work.requirementsQ.proposed.nessuno")}</p>
       ) : (
         <ul className="m-0 list-none p-0">
           {proposals.map((d) => (
@@ -805,8 +805,8 @@ export function RequirementProposals({
               <span>{d.text}</span>
               <span className="text-[12px] text-muted">
                 {d.method === "evidence"
-                  ? t("work.requisitiQ.proposti.daEvidenza", { check: d.check ?? "" })
-                  : t("work.requisitiQ.proposti.manuale")}
+                  ? t("work.requirementsQ.proposed.fromEvidence", { check: d.check ?? "" })
+                  : t("work.requirementsQ.proposed.manuale")}
                 {d.requirement && (
                   <>
                     {" · "}
@@ -1013,7 +1013,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
             className="flex flex-wrap items-center gap-x-4 gap-y-1 border-l-4 border-flag bg-sel/40 p-3"
             data-testid="valutazione-contestata"
           >
-            <strong>{t("work.disaccordo.inAttesa")}</strong>
+            <strong>{t("work.disaccordo.pending")}</strong>
             <span>{t("work.disaccordo.aperto", { who: v.dispute.who ?? "" })}</span>
             <a href="#disaccordo" className="text-accent underline">
               {t("work.disaccordo.vedi")}
@@ -1153,7 +1153,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
               )}
               {selected && (
                 <span className="text-muted" role="status">
-                  {t("work.disaccordo.restano", { n: mine.length })}
+                  {t("work.disaccordo.remain", { n: mine.length })}
                 </span>
               )}
             </div>
@@ -1239,7 +1239,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
             </p>
             <p className="m-0 text-[12.5px] text-muted">
               {t("work.reviews.stage", {
-                name: v.dispute?.open ? t("work.disaccordo.inAttesa") : (STAGES[r.stage] ?? r.stage),
+                name: v.dispute?.open ? t("work.disaccordo.pending") : (STAGES[r.stage] ?? r.stage),
               })}
             </p>
           </section>

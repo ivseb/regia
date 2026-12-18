@@ -36,7 +36,7 @@ export function AssignFinding({
   if (done)
     return (
       <span role="status" className="text-[13.5px]">
-        {done.changed > 0 ? tr("panels.az.assegnata") : done.notes.join(" ") || tr("panels.az.non_assegnata")}
+        {done.changed > 0 ? tr("panels.az.assigned") : done.notes.join(" ") || tr("panels.az.unassigned")}
       </span>
     );
   return (
@@ -82,7 +82,7 @@ export function AssignDialog({
     onSuccess: onDone,
   });
   return (
-    <Dialog title={tr("governance.vulnerabilities.assegna_n", { count: ids.length })} onClose={onClose}>
+    <Dialog title={tr("governance.vulnerabilities.assign_n", { count: ids.length })} onClose={onClose}>
       <form
         className="flex flex-col gap-3 text-left text-[13.5px] whitespace-normal"
         onSubmit={(e) => {
@@ -93,10 +93,8 @@ export function AssignDialog({
         <label className="flex flex-col gap-1">
           <span className="label">{tr("governance.requirements.team")}</span>
           <Select className="field" value={team} onChange={(e) => setTeam(e.target.value)}>
-            <option value="">{tr("governance.vulnerabilities.non_cambiare")}</option>
-            <option value="auto">
-              {tr("governance.vulnerabilities.quello_proprietario_dell_applicazione_automatico")}
-            </option>
+            <option value="">{tr("governance.vulnerabilities.do_not_change")}</option>
+            <option value="auto">{tr("governance.vulnerabilities.application_owner_one_automatic")}</option>
             {cfg.data?.teams.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
@@ -107,7 +105,7 @@ export function AssignDialog({
         <label className="flex flex-col gap-1">
           <span className="label">{tr("governance.vulnerabilities.persona")}</span>
           <Select className="field" value={who} onChange={(e) => setWho(e.target.value)}>
-            <option value="">{tr("governance.vulnerabilities.non_cambiare")}</option>
+            <option value="">{tr("governance.vulnerabilities.do_not_change")}</option>
             {cfg.data?.members.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
@@ -115,13 +113,13 @@ export function AssignDialog({
             ))}
           </Select>
           <span className="text-[12px] text-muted">
-            {tr("governance.vulnerabilities.una_vulnerabilita_aperta_a_cui")}
+            {tr("governance.vulnerabilities.an_open_vulnerability_to_which")}
           </span>
         </label>
         <ErrorNote error={m.error} />
         <div className="flex gap-2">
           <button className="btn btn-primary" disabled={m.isPending || (!team && !who)}>
-            {tr("governance.vulnerabilities.assegna_3")}
+            {tr("governance.vulnerabilities.assign_3")}
           </button>
           <button type="button" className="btn" onClick={onClose}>
             {tr("governance.compliance.annulla")}

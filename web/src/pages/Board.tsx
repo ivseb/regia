@@ -221,7 +221,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
         qc.invalidateQueries({ queryKey: ["work", "board", current] });
         setNotice({ tone: "ok", text: t("work.boardEmpty.annullato", { key: u.key, phase: u.to }) });
       },
-      (e) => setNotice({ tone: "error", text: t("work.boardEmpty.nonAnnullato", { key: u.key, reason: reason(e) }) }),
+      (e) => setNotice({ tone: "error", text: t("work.boardEmpty.notCancelled", { key: u.key, reason: reason(e) }) }),
     );
   };
 
@@ -1016,8 +1016,8 @@ const Cell = memo(function Cell({
         {/* Colonna vuota: una riga sobria, il disegno grande sembrava un segno di «fatto». */}
         {cards.length === 0 && more === 0 && fill && (
           <div className="pointer-events-none absolute inset-x-2 top-2 py-2 text-center text-[12.5px] text-muted">
-            {t("work.colori.board.vuotoTitolo")}
-            {canDrag && <> · {t("work.colori.board.vuotoTesto")}</>}
+            {t("work.colors.board.emptyTitle")}
+            {canDrag && <> · {t("work.colors.board.emptyText")}</>}
           </div>
         )}
       </div>

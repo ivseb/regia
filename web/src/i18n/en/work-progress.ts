@@ -3,11 +3,11 @@ import type { Translation } from "../types";
 import type it from "../it/work-progress";
 
 export default {
-  "work.backlogEmpty.avvioBloccato": "Can't start: the space already has an active sprint, “{sprint}”. Close it first.",
+  "work.backlogEmpty.setupBlocked": "Can't start: the space already has an active sprint, “{sprint}”. Close it first.",
 
   "work.boardEmpty.annulla": "Undo",
   "work.boardEmpty.annullato": "{key} is back in “{phase}”.",
-  "work.boardEmpty.nonAnnullato": "{key} did not go back: {reason}",
+  "work.boardEmpty.notCancelled": "{key} did not go back: {reason}",
 
   "work.backlogEpics.emptyEpics": "Epics without stories",
   "work.backlogEpics.emptyEpicsHint":

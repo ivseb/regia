@@ -247,7 +247,7 @@ function ChangeAuthor({ x, onDone }: { x: PlanItem; onDone: (v: unknown) => void
           {t("docplan.autore.save")}
         </button>
         <button type="button" className="btn touch-44" onClick={() => setOpen(false)}>
-          {t("projects.governo.confirm.cancel")}
+          {t("projects.governance.confirm.cancel")}
         </button>
       </div>
     </form>

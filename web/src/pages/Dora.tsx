@@ -60,7 +60,7 @@ const METRIC_SHORT: Record<MetricKey, string> = {
     return tr("governance.dora.lead_time");
   },
   get change_failure_rate() {
-    return tr("governance.dora.fallimenti");
+    return tr("governance.dora.failures");
   },
   get mttr_hours() {
     return tr("governance.dora.ripristino");
@@ -74,7 +74,7 @@ const PERIODS: { key: Period; label: string; prev: string }[] = [
       return tr("governance.dora.settimana");
     },
     get prev() {
-      return tr("governance.dora.settimana_precedente");
+      return tr("governance.dora.previous_week");
     },
   },
   {
@@ -83,16 +83,16 @@ const PERIODS: { key: Period; label: string; prev: string }[] = [
       return tr("governance.dora.mese");
     },
     get prev() {
-      return tr("governance.dora.mese_precedente");
+      return tr("governance.dora.previous_month");
     },
   },
   {
     key: "quarter",
     get label() {
-      return tr("governance.dora.trimestre");
+      return tr("governance.dora.quarter");
     },
     get prev() {
-      return tr("governance.dora.trimestre_precedente");
+      return tr("governance.dora.previous_quarter");
     },
   },
 ];
@@ -143,7 +143,7 @@ function fmt(key: MetricKey, v: number | null | undefined): { num: string; unit:
   if (v == null) return { num: "—", unit: "" };
   switch (key) {
     case "deploy_frequency":
-      return { num: nf(v, v < 10 ? 1 : 0), unit: tr("governance.dora.a_settimana") };
+      return { num: nf(v, v < 10 ? 1 : 0), unit: tr("governance.dora.per_week") };
     case "lead_time_days": {
       if (v < 1) return { num: nf(v * 24, 0), unit: tr("governance.dora.ore") };
       const num = nf(v, v < 10 ? 1 : 0);
@@ -166,7 +166,7 @@ function fmtOne(key: MetricKey, v: number | null | undefined): string {
   const f = fmt(key, v);
   return v == null
     ? "—"
-    : `${f.num}${f.unit === "%" ? " %" : ` ${f.unit === tr("governance.dora.a_settimana") ? tr("governance.dora.sett") : f.unit}`}`;
+    : `${f.num}${f.unit === "%" ? " %" : ` ${f.unit === tr("governance.dora.per_week") ? tr("governance.dora.sett") : f.unit}`}`;
 }
 
 const utc = { timeZone: "UTC" } as const;
@@ -211,17 +211,17 @@ function LevelMark({ level, compact }: { level: Level | "" | undefined; compact?
 function Trend({ card, prevLabel }: { card: MetricCard; prevLabel: string }) {
   if (card.value == null || card.prev == null)
     return (
-      <span className="text-[12px] text-muted">{tr("governance.dora.nessun_confronto_con_il", { prevLabel })}</span>
+      <span className="text-[12px] text-muted">{tr("governance.dora.no_comparison_with_the", { prevLabel })}</span>
     );
   const diff = card.value - card.prev;
   if (Math.abs(diff) < 0.005)
-    return <span className="text-[12px] text-muted">{tr("governance.dora.uguale_al", { prevLabel })}</span>;
+    return <span className="text-[12px] text-muted">{tr("governance.dora.equal_to_the", { prevLabel })}</span>;
   const better = card.higher_better ? diff > 0 : diff < 0;
   const f = fmt(card.key, Math.abs(diff));
   return (
     <span className={`text-[12px] tabular ${better ? "text-ok" : "text-danger"}`}>
-      {better ? tr("governance.dora.migliora") : tr("governance.dora.peggiora")}{" "}
-      {tr("governance.dora.di", { num: f.num })} {f.unit === tr("governance.dora.a_settimana") ? "" : f.unit}{" "}
+      {better ? tr("governance.dora.improves") : tr("governance.dora.worsens")}{" "}
+      {tr("governance.dora.di", { num: f.num })} {f.unit === tr("governance.dora.per_week") ? "" : f.unit}{" "}
       <span className="text-muted">{tr("governance.dora.sul", { prevLabel })}</span>
     </span>
   );
@@ -275,7 +275,7 @@ function Chart({
   const labelIdx = [0, Math.floor((pts.length - 1) / 2), pts.length - 1].filter(
     (v, i, a) => a.indexOf(v) === i && pts.length > 0,
   );
-  const summary = tr("governance.dora.ultimi_periodi", {
+  const summary = tr("governance.dora.latest_periods", {
     name: card.name,
     length: pts.length,
     p: pts.map((p) => `${periodName(p.at, period, true)} ${fmtOne(card.key, p.value)}`).join("; "),
@@ -305,7 +305,7 @@ function Chart({
         ))}
       {pts.map((p, i) => {
         const sel = selected === p.at;
-        const label = `${periodName(p.at, period)}: ${fmtOne(card.key, p.value)}${p.level ? ` (${LEVEL_LABEL[p.level]})` : ""}${p.partial ? tr("governance.dora.in_corso_2") : ""}`;
+        const label = `${periodName(p.at, period)}: ${fmtOne(card.key, p.value)}${p.level ? ` (${LEVEL_LABEL[p.level]})` : ""}${p.partial ? tr("governance.dora.in_progress_2") : ""}`;
         return (
           <g
             key={p.at}
@@ -435,9 +435,9 @@ function MetricBlock({
       <Trend card={card} prevLabel={prevLabel} />
       {card.key === "mttr_hours" && card.value == null && !ex && (
         <p className="m-0 text-[12px] text-fg">
-          {tr("governance.dora.nessun_incidente_risolto_nel_periodo")}
+          {tr("governance.dora.no_incident_resolved_in_period")}
           {openIncidents
-            ? tr("governance.dora.il_tempo_si_calcola_alla", { openIncidents, p: tr("governance.dora.aperto") })
+            ? tr("governance.dora.time_calculated_at", { openIncidents, p: tr("governance.dora.aperto") })
             : ""}
           .
         </p>
@@ -453,28 +453,28 @@ function MetricBlock({
 // Cosa ha contato ogni metrica, e cosa manca quando è vuota
 
 const FREQ_SOURCE: Record<string, () => string> = {
-  release: () => tr("metrics.spiegate.fonte.release"),
-  pipeline: () => tr("metrics.spiegate.fonte.pipeline"),
-  gitops: () => tr("metrics.spiegate.fonte.gitops"),
-  manual: () => tr("metrics.spiegate.fonte.manual"),
+  release: () => tr("metrics.explained.fonte.release"),
+  pipeline: () => tr("metrics.explained.fonte.pipeline"),
+  gitops: () => tr("metrics.explained.fonte.gitops"),
+  manual: () => tr("metrics.explained.fonte.manual"),
 };
 const FAIL_REASON: Record<string, () => string> = {
-  status: () => tr("metrics.spiegate.motivo.status"),
-  incident: () => tr("metrics.spiegate.motivo.incident"),
-  rollback: () => tr("metrics.spiegate.motivo.rollback"),
-  hotfix: () => tr("metrics.spiegate.motivo.hotfix"),
-  linked: () => tr("metrics.spiegate.motivo.linked"),
+  status: () => tr("metrics.explained.motivo.status"),
+  incident: () => tr("metrics.explained.motivo.incident"),
+  rollback: () => tr("metrics.explained.motivo.rollback"),
+  hotfix: () => tr("metrics.explained.motivo.hotfix"),
+  linked: () => tr("metrics.explained.motivo.linked"),
 };
 const INCIDENT_SOURCE: Record<string, () => string> = {
-  regia: () => tr("metrics.spiegate.incidenti.regia"),
-  connector: () => tr("metrics.spiegate.incidenti.connector"),
+  regia: () => tr("metrics.explained.incidenti.regia"),
+  connector: () => tr("metrics.explained.incidenti.connector"),
 };
 const LEAD_HINT: Record<DoraSettings["lead_time_start"], () => string> = {
-  auto: () => tr("metrics.spiegate.manca.lead.auto"),
-  commit: () => tr("metrics.spiegate.manca.lead.commit"),
-  check_run: () => tr("metrics.spiegate.manca.lead.check_run"),
-  change: () => tr("metrics.spiegate.manca.lead.change"),
-  request: () => tr("metrics.spiegate.manca.lead.request"),
+  auto: () => tr("metrics.explained.manca.lead.auto"),
+  commit: () => tr("metrics.explained.manca.lead.commit"),
+  check_run: () => tr("metrics.explained.manca.lead.check_run"),
+  change: () => tr("metrics.explained.manca.lead.change"),
+  request: () => tr("metrics.explained.manca.lead.request"),
 };
 
 /** Il nome leggibile di una provenienza o di un motivo, secondo la metrica. */
@@ -497,54 +497,53 @@ function countsLine(list: ExplainCount[], name: (c: ExplainCount) => string, max
     .slice(0, max)
     .map((c) => `${name(c)} ${c.count}`)
     .join(", ");
-  return list.length > max ? `${head} ${tr("metrics.spiegate.e_altri", { count: list.length - max })}` : head;
+  return list.length > max ? `${head} ${tr("metrics.explained.and_others", { count: list.length - max })}` : head;
 }
 
 function MetricExplainBox({ ex, explain, scope }: { ex: MetricExplain; explain: DoraExplain; scope: Scope }) {
   const key = ex.key;
   const others = explain.environments.some((e) => !e.production && e.deploys > 0);
   let summary = "";
-  if (key === "deploy_frequency" && ex.counted > 0)
-    summary = tr("metrics.spiegate.freq.conteggio", { count: ex.counted });
+  if (key === "deploy_frequency" && ex.counted > 0) summary = tr("metrics.explained.freq.count", { count: ex.counted });
   if (key === "lead_time_days" && ex.counted > 0)
-    summary = tr("metrics.spiegate.lead.conteggio", { counted: ex.counted, total: ex.total });
+    summary = tr("metrics.explained.lead.count", { counted: ex.counted, total: ex.total });
   if (key === "change_failure_rate" && ex.total > 0)
     summary =
       ex.counted > 0
-        ? tr("metrics.spiegate.fail.conteggio", { counted: ex.counted, total: ex.total })
-        : tr("metrics.spiegate.fail.nessuno", { count: ex.total });
+        ? tr("metrics.explained.fail.count", { counted: ex.counted, total: ex.total })
+        : tr("metrics.explained.fail.nessuno", { count: ex.total });
   if (key === "mttr_hours" && ex.counted > 0)
-    summary = tr("metrics.spiegate.rest.conteggio", { counted: ex.counted, total: ex.total });
+    summary = tr("metrics.explained.rest.count", { counted: ex.counted, total: ex.total });
   const missing: string[] = [];
   switch (ex.missing) {
     case "no_production_env":
-      missing.push(tr("metrics.spiegate.manca.no_production_env"));
+      missing.push(tr("metrics.explained.manca.no_production_env"));
       break;
     case "no_production_deploys":
-      missing.push(tr("metrics.spiegate.manca.no_production_deploys"));
-      if (others) missing.push(tr("metrics.spiegate.manca.altri_ambienti"));
+      missing.push(tr("metrics.explained.manca.no_production_deploys"));
+      if (others) missing.push(tr("metrics.explained.manca.other_environments"));
       break;
     case "no_lead_start":
       missing.push(LEAD_HINT[explain.lead_time_start]());
       break;
     case "some_without_start":
       missing.push(
-        tr("metrics.spiegate.manca.senza_inizio", { count: ex.total - ex.counted }),
+        tr("metrics.explained.manca.no_start", { count: ex.total - ex.counted }),
         LEAD_HINT[explain.lead_time_start](),
       );
       break;
     case "no_incidents":
       missing.push(
         tr(
-          scope === "service" ? "metrics.spiegate.manca.no_incidents_servizio" : "metrics.spiegate.manca.no_incidents",
+          scope === "service" ? "metrics.explained.manca.no_incidents_service" : "metrics.explained.manca.no_incidents",
         ),
       );
       break;
     case "open_incidents":
-      missing.push(tr("metrics.spiegate.manca.open_incidents", { count: ex.total }));
+      missing.push(tr("metrics.explained.manca.open_incidents", { count: ex.total }));
       break;
   }
-  const byWhat = key === "mttr_hours" ? tr("metrics.spiegate.per_applicazione") : tr("metrics.spiegate.per_servizio");
+  const byWhat = key === "mttr_hours" ? tr("metrics.explained.per_application") : tr("metrics.explained.per_service");
   const name = (c: ExplainCount) => sourceName(key, c);
   return (
     <div
@@ -552,7 +551,7 @@ function MetricExplainBox({ ex, explain, scope }: { ex: MetricExplain; explain: 
       data-testid="metrica-spiegazione"
       data-metric={key}
     >
-      <span className="label text-muted">{tr("metrics.spiegate.cosa_conta")}</span>
+      <span className="label text-muted">{tr("metrics.explained.what_counts")}</span>
       {summary && (
         <p className="m-0">
           {summary}
@@ -566,7 +565,7 @@ function MetricExplainBox({ ex, explain, scope }: { ex: MetricExplain; explain: 
       )}
       {key === "change_failure_rate" && ex.total > 0 && (
         <p className="m-0 text-muted">
-          {tr("metrics.spiegate.fail.regola", {
+          {tr("metrics.explained.fail.regola", {
             ore: explain.failure_window_hours,
             parole: explain.hotfix_words.join(", ") || "—",
           })}
@@ -579,11 +578,11 @@ function MetricExplainBox({ ex, explain, scope }: { ex: MetricExplain; explain: 
       ))}
       {(ex.services.length > 3 || ex.sources.length > 4) && (
         <details>
-          <summary className="cursor-pointer text-muted">{tr("metrics.spiegate.dettaglio")}</summary>
+          <summary className="cursor-pointer text-muted">{tr("metrics.explained.dettaglio")}</summary>
           <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
             {ex.sources.length > 0 && (
               <div className="flex flex-col">
-                <span className="label">{tr("metrics.spiegate.da_dove")}</span>
+                <span className="label">{tr("metrics.explained.da_dove")}</span>
                 <ul className="m-0 list-none p-0">
                   {ex.sources.map((c) => (
                     <li key={c.key} className="flex justify-between gap-2">
@@ -620,29 +619,29 @@ function EnvDeploysTable({ explain, period }: { explain: DoraExplain; period: Pe
   return (
     <section
       className="flex min-w-0 flex-col gap-1.5"
-      aria-label={tr("metrics.spiegate.ambienti.titolo")}
+      aria-label={tr("metrics.explained.ambienti.titolo")}
       data-testid="deploy-per-ambiente"
     >
       <SectionTitle
         aside={<span className="font-mono text-[11.5px] text-muted">{periodName(explain.start, period)}</span>}
       >
-        {tr("metrics.spiegate.ambienti.titolo")}
+        {tr("metrics.explained.ambienti.titolo")}
       </SectionTitle>
-      <p className="m-0 text-[12px] text-muted">{tr("metrics.spiegate.ambienti.aiuto")}</p>
+      <p className="m-0 text-[12px] text-muted">{tr("metrics.explained.ambienti.aiuto")}</p>
       {explain.environments.length === 0 ? (
-        <p className="m-0 text-muted">{tr("metrics.spiegate.ambienti.nessuno")}</p>
+        <p className="m-0 text-muted">{tr("metrics.explained.ambienti.nessuno")}</p>
       ) : (
         <table className="w-full max-w-xl border-collapse text-[13px]">
           <thead>
             <tr className="label h-8 text-left">
               <th scope="col" className="border-b border-rule pr-3">
-                {tr("metrics.spiegate.ambienti.ambiente")}
+                {tr("metrics.explained.ambienti.ambiente")}
               </th>
               <th scope="col" className="border-b border-rule px-3 text-right">
-                {tr("metrics.spiegate.ambienti.deploy")}
+                {tr("metrics.explained.ambienti.deploy")}
               </th>
               <th scope="col" className="border-b border-rule px-3 text-right">
-                {tr("metrics.spiegate.ambienti.servizi")}
+                {tr("metrics.explained.ambienti.servizi")}
               </th>
               <th scope="col" className="border-b border-rule pl-3" />
             </tr>
@@ -653,13 +652,13 @@ function EnvDeploysTable({ explain, period }: { explain: DoraExplain; period: Pe
                 <td className={`py-1.5 pr-3 ${e.production ? "font-semibold" : ""}`}>
                   {e.name}
                   {e.production && (
-                    <span className="ml-2 text-[11px] text-muted">{tr("metrics.spiegate.ambienti.produzione")}</span>
+                    <span className="ml-2 text-[11px] text-muted">{tr("metrics.explained.ambienti.produzione")}</span>
                   )}
                 </td>
                 <td className="px-3 py-1.5 text-right font-mono tabular">{e.deploys}</td>
                 <td className="px-3 py-1.5 text-right font-mono tabular">{e.services}</td>
                 <td className="py-1.5 pl-3 text-[12px] text-muted">
-                  {tr("metrics.spiegate.ambienti.a_settimana", { n: nf(e.deploys / Math.max(days / 7, 1 / 7), 1) })}
+                  {tr("metrics.explained.ambienti.per_week", { n: nf(e.deploys / Math.max(days / 7, 1 / 7), 1) })}
                 </td>
               </tr>
             ))}
@@ -686,7 +685,7 @@ function CompareTable({
 }) {
   const subject = SCOPES.find((s) => s.key === scope)?.label.toLowerCase() ?? "";
   if (rows.length === 0)
-    return <p className="m-0 text-muted">{tr("governance.dora.nessun_dato_per_nell_ultimo", { subject })}</p>;
+    return <p className="m-0 text-muted">{tr("governance.dora.no_data_for_in_the_last", { subject })}</p>;
   if (narrow)
     return (
       <ul className="m-0 flex list-none flex-col p-0">
@@ -773,13 +772,13 @@ const SOURCE: Record<string, string> = {
     return tr("governance.dora.primo_commit");
   },
   get check_run() {
-    return tr("governance.dora.primo_controllo_del_commit");
+    return tr("governance.dora.first_check_of_commit");
   },
   get change() {
-    return tr("governance.dora.creazione_del_change");
+    return tr("governance.dora.change_creation");
   },
   get request() {
-    return tr("governance.dora.creazione_della_richiesta");
+    return tr("governance.dora.request_creation");
   },
 };
 
@@ -797,20 +796,20 @@ function DrillPanel({
   const v = drill.values;
   const show = (k: MetricKey) => !metric || metric === k;
   return (
-    <section className="flex flex-col gap-4" aria-label={tr("governance.dora.rilasci_e_incidenti_del_periodo")}>
+    <section className="flex flex-col gap-4" aria-label={tr("governance.dora.releases_and_incidents_of_period")}>
       <SectionTitle
         aside={
           <span className="font-mono text-[11.5px] text-muted">
             {periodName(drill.start, period)}
-            {v.partial ? tr("governance.dora.in_corso") : ""}
+            {v.partial ? tr("governance.dora.in_progress") : ""}
           </span>
         }
       >
-        {tr("governance.dora.cosa_compone_i_numeri")}
+        {tr("governance.dora.what_makes_up_the_numbers")}
       </SectionTitle>
       <p className="m-0 max-w-3xl text-[13px] text-muted">
         <Trans
-          k="governance.dora.drilldown_riepilogo"
+          k="governance.dora.drilldown_summary"
           params={{ name: drill.subject.name }}
           slots={{
             deploys: <span className="tabular text-fg">{v.deploys}</span>,
@@ -823,9 +822,9 @@ function DrillPanel({
       </p>
       {(show("deploy_frequency") || show("lead_time_days") || show("change_failure_rate")) && (
         <div className="flex flex-col gap-1">
-          <h4 className="label m-0">{tr("governance.dora.rilasci_in_produzione")}</h4>
+          <h4 className="label m-0">{tr("governance.dora.releases_in_production")}</h4>
           {drill.deploys.length === 0 && (
-            <p className="m-0 text-muted">{tr("governance.dora.nessun_rilascio_in_questo_periodo")}</p>
+            <p className="m-0 text-muted">{tr("governance.dora.no_release_in_this_period")}</p>
           )}
           {narrow ? (
             <ul className="m-0 flex list-none flex-col p-0">
@@ -837,9 +836,9 @@ function DrillPanel({
                     </span>
                     <span className={`text-[12px] font-semibold ${d.failed ? "text-danger" : "text-ok"}`}>
                       {d.failed
-                        ? tr("governance.dora.fallito_2")
+                        ? tr("governance.dora.failed_2")
                         : d.status === "succeeded"
-                          ? tr("governance.dora.riuscito_2")
+                          ? tr("governance.dora.succeeded_2")
                           : d.status}
                     </span>
                   </div>
@@ -867,7 +866,7 @@ function DrillPanel({
                         {tr("governance.dora.quando")}
                       </th>
                       <th scope="col" className="border-b-2 border-rule px-3">
-                        {tr("governance.dora.servizio_e_versione")}
+                        {tr("governance.dora.service_and_version")}
                       </th>
                       <th scope="col" className="border-b-2 border-rule px-3">
                         {tr("governance.devsecops.change")}
@@ -910,7 +909,7 @@ function DrillPanel({
                             {d.failed
                               ? tr("governance.dora.fallito")
                               : d.status === "succeeded"
-                                ? tr("governance.dora.riuscito")
+                                ? tr("governance.dora.succeeded")
                                 : d.status}
                           </span>
                           {d.reasons.map((r, i) => (
@@ -930,9 +929,9 @@ function DrillPanel({
       )}
       {show("mttr_hours") && (
         <div className="flex flex-col gap-1">
-          <h4 className="label m-0">{tr("governance.dora.incidenti_collegati")}</h4>
+          <h4 className="label m-0">{tr("governance.dora.linked_incidents")}</h4>
           {drill.incidents.length === 0 && (
-            <p className="m-0 text-muted">{tr("governance.dora.nessun_incidente_collegato_in_questo")}</p>
+            <p className="m-0 text-muted">{tr("governance.dora.no_incident_linked_in_this")}</p>
           )}
           <ul className="m-0 flex list-none flex-col p-0">
             {drill.incidents.map((i) => (
@@ -962,7 +961,7 @@ function DrillPanel({
                       {dateTime(i.resolved_at)} <span className="font-semibold">({fmtOne("mttr_hours", i.hours)})</span>
                     </>
                   ) : (
-                    <span className="text-danger">{tr("governance.dora.non_ancora_ripristinato")}</span>
+                    <span className="text-danger">{tr("governance.dora.not_yet_restored")}</span>
                   )}
                 </span>
               </li>
@@ -1004,14 +1003,13 @@ const num = (s: string) => Number(s.replace(",", ".").trim());
 function fromDraft(d: Draft): { body: Omit<DoraSettings, "updated_at" | "default"> | null; error: string | null } {
   const w = num(d.window);
   const fd = num(d.factDays);
-  if (!Number.isInteger(w) || w < 1 || w > 720) return { body: null, error: tr("governance.dora.la_finestra_va_da_1") };
-  if (!Number.isInteger(fd) || fd < 7 || fd > 365)
-    return { body: null, error: tr("governance.dora.i_giorni_dei_fatti_vanno") };
+  if (!Number.isInteger(w) || w < 1 || w > 720) return { body: null, error: tr("governance.dora.window_goes_from_1") };
+  if (!Number.isInteger(fd) || fd < 7 || fd > 365) return { body: null, error: tr("governance.dora.fact_days_go") };
   const th = {} as Record<MetricKey, Ladder>;
   for (const k of METRIC_KEYS) {
     const l = { elite: num(d.th[k].elite), high: num(d.th[k].high), medium: num(d.th[k].medium) };
     if ([l.elite, l.high, l.medium].some((x) => !Number.isFinite(x) || x < 0))
-      return { body: null, error: tr("governance.dora.servono_numeri_positivi", { p: METRIC_SHORT[k] }) };
+      return { body: null, error: tr("governance.dora.positive_numbers_needed", { p: METRIC_SHORT[k] }) };
     const ok =
       k === "deploy_frequency"
         ? l.elite > l.high && l.high > l.medium && l.medium > 0
@@ -1021,8 +1019,8 @@ function fromDraft(d: Draft): { body: Omit<DoraSettings, "updated_at" | "default
         body: null,
         error:
           k === "deploy_frequency"
-            ? tr("governance.dora.frequenza_le_soglie_devono_scendere")
-            : tr("governance.dora.le_soglie_devono_salire_da", { p: METRIC_SHORT[k] }),
+            ? tr("governance.dora.frequency_thresholds_must_decrease")
+            : tr("governance.dora.thresholds_must_rise_from", { p: METRIC_SHORT[k] }),
       };
     th[k] = l;
   }
@@ -1046,16 +1044,16 @@ const START_HELP: Record<DoraSettings["lead_time_start"], string> = {
     return tr("governance.dora.il_primo_commit");
   },
   get commit() {
-    return tr("governance.dora.il_primo_commit_solo");
+    return tr("governance.dora.first_commit_only");
   },
   get check_run() {
-    return tr("governance.dora.il_primo_controllo_della_pipeline");
+    return tr("governance.dora.first_pipeline_check");
   },
   get change() {
-    return tr("governance.dora.la_creazione_del_change_in");
+    return tr("governance.dora.change_creation_in");
   },
   get request() {
-    return tr("governance.dora.la_creazione_della_richiesta_collegata");
+    return tr("governance.dora.linked_request_creation");
   },
 };
 
@@ -1108,18 +1106,18 @@ function SettingsPanel({ settings, period, onSaved }: { settings: DoraSettings; 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
-        <h4 className="label m-0">{tr("governance.dora.livelli_dove_cade_ogni_soglia")}</h4>
-        <p className="m-0 max-w-3xl text-[13px] text-muted">{tr("governance.dora.un_valore_e_a_un")}</p>
+        <h4 className="label m-0">{tr("governance.dora.levels_where_each_threshold_falls")}</h4>
+        <p className="m-0 max-w-3xl text-[13px] text-muted">{tr("governance.dora.a_value_is_at_a")}</p>
         {METRIC_KEYS.map((k) => {
           const unit =
             k === "deploy_frequency"
-              ? tr("governance.dora.a_settimana")
+              ? tr("governance.dora.per_week")
               : k === "lead_time_days"
                 ? tr("governance.dora.giorni")
                 : k === "change_failure_rate"
                   ? "%"
                   : tr("governance.dora.ore");
-          const op = k === "deploy_frequency" ? tr("governance.dora.da_2") : tr("governance.dora.fino_a");
+          const op = k === "deploy_frequency" ? tr("governance.dora.da_2") : tr("governance.dora.up_to");
           return (
             <fieldset
               key={k}
@@ -1149,15 +1147,15 @@ function SettingsPanel({ settings, period, onSaved }: { settings: DoraSettings; 
         })}
       </div>
       <div className="flex flex-col gap-3">
-        <h4 className="label m-0">{tr("governance.dora.quando_un_rilascio_e_fallito")}</h4>
+        <h4 className="label m-0">{tr("governance.dora.when_a_release_has_failed")}</h4>
         <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
           <NumField
-            label={tr("governance.dora.finestra_ore")}
+            label={tr("governance.dora.window_hours")}
             value={draft.window}
             onChange={(v) => setDraft((d) => ({ ...d, window: v }))}
           />
           <label className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
-            <span className="label">{tr("governance.dora.parole_di_hotfix_e_rollback")}</span>
+            <span className="label">{tr("governance.dora.hotfix_and_rollback_words")}</span>
             <input
               className="field"
               value={draft.words}
@@ -1166,34 +1164,34 @@ function SettingsPanel({ settings, period, onSaved }: { settings: DoraSettings; 
             />
           </label>
         </div>
-        <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("governance.dora.un_rilascio_in_produzione_e")}</p>
+        <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("governance.dora.a_production_release_is")}</p>
       </div>
       <div className="flex flex-col gap-3">
-        <h4 className="label m-0">{tr("governance.dora.da_dove_parte_il_lead")}</h4>
+        <h4 className="label m-0">{tr("governance.dora.where_lead_starts")}</h4>
         <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("governance.dora.inizio_della_modifica")}</span>
+            <span className="label">{tr("governance.dora.edit_start")}</span>
             <Select
               className="field"
               value={draft.start}
               onChange={(e) => setDraft((d) => ({ ...d, start: e.target.value as Draft["start"] }))}
             >
               <option value="auto">{tr("governance.dora.automatico")}</option>
-              <option value="commit">{tr("governance.dora.primo_commit_2")}</option>
-              <option value="check_run">{tr("governance.dora.primo_controllo_del_commit_2")}</option>
-              <option value="change">{tr("governance.dora.creazione_del_change_2")}</option>
-              <option value="request">{tr("governance.dora.creazione_della_richiesta_2")}</option>
+              <option value="commit">{tr("governance.dora.first_commit_2")}</option>
+              <option value="check_run">{tr("governance.dora.first_check_of_commit_2")}</option>
+              <option value="change">{tr("governance.dora.change_creation_2")}</option>
+              <option value="request">{tr("governance.dora.request_creation_2")}</option>
             </Select>
           </label>
           <NumField
-            label={tr("governance.dora.giorni_per_i_fatti")}
+            label={tr("governance.dora.days_for_facts")}
             value={draft.factDays}
             onChange={(v) => setDraft((d) => ({ ...d, factDays: v }))}
           />
         </div>
         <p className="m-0 max-w-3xl text-[12.5px] text-muted">
           <Trans
-            k="governance.dora.start_help_nota"
+            k="governance.dora.start_help_note"
             params={{ help: START_HELP[draft.start] }}
             slots={{
               a: /* i18n-ok: nome di un campo dei fatti */ <span className="font-mono">frequenza_rilascio</span>,
@@ -1206,7 +1204,7 @@ function SettingsPanel({ settings, period, onSaved }: { settings: DoraSettings; 
       </div>
       <div className="flex flex-col gap-2" aria-live="polite">
         <h4 className="label m-0">
-          {tr("governance.dora.anteprima_sull_ultimo_concluso", {
+          {tr("governance.dora.preview_on_last_completed", {
             p: PERIODS.find((p) => p.key === period)!.label.toLowerCase(),
           })}
         </h4>
@@ -1214,7 +1212,7 @@ function SettingsPanel({ settings, period, onSaved }: { settings: DoraSettings; 
         {!parsed.error && preview.isPending && <p className="m-0 text-muted">{tr("governance.compliance.calcolo")}</p>}
         <ErrorNote error={preview.error} />
         {!parsed.error && preview.data && changed.length === 0 && (
-          <p className="m-0 text-muted">{tr("governance.dora.con_queste_impostazioni_nessun_livello")}</p>
+          <p className="m-0 text-muted">{tr("governance.dora.with_these_settings_no_level")}</p>
         )}
         {!parsed.error && changed.length > 0 && (
           <ul className="m-0 flex list-none flex-col p-0">
@@ -1224,7 +1222,7 @@ function SettingsPanel({ settings, period, onSaved }: { settings: DoraSettings; 
           </ul>
         )}
         {!parsed.error && changed.length > 20 && (
-          <p className="m-0 text-[12px] text-muted">{tr("governance.dora.e_altri", { p: changed.length - 20 })}</p>
+          <p className="m-0 text-[12px] text-muted">{tr("governance.dora.and_others", { p: changed.length - 20 })}</p>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-3">
@@ -1233,7 +1231,7 @@ function SettingsPanel({ settings, period, onSaved }: { settings: DoraSettings; 
           disabled={!parsed.body || !dirty || save.isPending}
           onClick={() => save.mutate()}
         >
-          {tr("governance.compliance.salva_e_ricalcola")}
+          {tr("governance.compliance.save_and_recalculate")}
         </button>
         <button
           className="btn"
@@ -1251,11 +1249,9 @@ function SettingsPanel({ settings, period, onSaved }: { settings: DoraSettings; 
             )
           }
         >
-          {tr("governance.dora.ripristina_le_predefinite")}
+          {tr("governance.dora.restore_defaults")}
         </button>
-        {save.isSuccess && !dirty && (
-          <span className="text-ok">{tr("governance.dora.salvato_i_punti_sono_stati")}</span>
-        )}
+        {save.isSuccess && !dirty && <span className="text-ok">{tr("governance.dora.saved_points_were")}</span>}
       </div>
       <ErrorNote error={save.error} />
     </div>
@@ -1279,7 +1275,7 @@ function PreviewLine({ r }: { r: PreviewRow }) {
           <>
             <LevelMark level={r.current_level} compact />
             <span aria-hidden="true">→</span>
-            <span className="sr-only">{tr("governance.dora.diventa")}</span>
+            <span className="sr-only">{tr("governance.dora.becomes")}</span>
             <LevelMark level={r.proposed_level} compact />
           </>
         )}
@@ -1288,7 +1284,7 @@ function PreviewLine({ r }: { r: PreviewRow }) {
         {diffs
           .map(
             (k) =>
-              `${METRIC_SHORT[k]}: ${r.current_levels[k] ? LEVEL_LABEL[r.current_levels[k]!] : tr("governance.dora.senza_dati")} → ${r.proposed_levels[k] ? LEVEL_LABEL[r.proposed_levels[k]!] : tr("governance.dora.senza_dati")}`,
+              `${METRIC_SHORT[k]}: ${r.current_levels[k] ? LEVEL_LABEL[r.current_levels[k]!] : tr("governance.dora.no_data")} → ${r.proposed_levels[k] ? LEVEL_LABEL[r.proposed_levels[k]!] : tr("governance.dora.no_data")}`,
           )
           .join(" · ")}
       </span>
@@ -1334,11 +1330,11 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
     <>
       <PageHeader
         path={crumbs("governance", "devsecops", "metrics")}
-        title={tr("governance.dora.metriche_di_consegna")}
+        title={tr("governance.dora.delivery_metrics")}
         actions={
           d?.can_configure ? (
             <button className="btn" disabled={recompute.isPending} onClick={() => recompute.mutate()}>
-              {recompute.isPending ? tr("governance.compliance.calcolo") : tr("governance.compliance.ricalcola_ora")}
+              {recompute.isPending ? tr("governance.compliance.calcolo") : tr("governance.compliance.recalculate_now")}
             </button>
           ) : undefined
         }
@@ -1350,7 +1346,7 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
             team={scope === "team" ? search.subject : undefined}
           />
         )}
-        <p className="m-0 max-w-3xl text-muted">{tr("governance.dora.le_quattro_misure_dora_dai")}</p>
+        <p className="m-0 max-w-3xl text-muted">{tr("governance.dora.four_dora_metrics_from")}</p>
         <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
           <div role="group" aria-label={tr("governance.dora.periodo")} className="flex">
             {PERIODS.map((p, i) => (
@@ -1400,7 +1396,7 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
           )}
           {scope === "tenant" && (
             <label className="flex flex-col gap-1">
-              <span className="label">{tr("governance.dora.confronta_per")}</span>
+              <span className="label">{tr("governance.dora.compare_by")}</span>
               <Select
                 className="field"
                 value={compare}
@@ -1420,7 +1416,7 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
           <p className="m-0 max-w-2xl border-l-2 border-rule pl-3">
             {d.can_configure ? (
               <Trans
-                k="governance.dora.metriche_non_calcolate_oppure"
+                k="governance.dora.metrics_not_calculated_or"
                 slots={{
                   now: (
                     <button
@@ -1428,27 +1424,27 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
                       className="bg-transparent p-0 text-accent underline"
                       onClick={() => recompute.mutate()}
                     >
-                      {tr("governance.dora.calcolale_adesso")}
+                      {tr("governance.dora.calculate_now")}
                     </button>
                   ),
                 }}
               />
             ) : (
-              tr("governance.dora.metriche_non_calcolate")
+              tr("governance.dora.metrics_not_calculated")
             )}{" "}
-            {tr("governance.dora.servono_rilasci_in_produzione")}
+            {tr("governance.dora.production_releases_needed")}
           </p>
         )}
         {d?.empty && (
           <p className="m-0 max-w-2xl border-l-2 border-rule pl-3" data-testid="metriche-ambito-vuoto">
-            {tr("metrics.spiegate.ambito_vuoto", {
+            {tr("metrics.explained.scope_empty", {
               ambito: SCOPES.find((s) => s.key === scope)?.label.toLowerCase() ?? "",
             })}
           </p>
         )}
         {d && d.computed && !d.empty && (
           <>
-            <section aria-label={tr("governance.compliance.in_sintesi")} className="flex flex-col gap-4">
+            <section aria-label={tr("governance.compliance.in_summary")} className="flex flex-col gap-4">
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b-2 border-rule pb-2">
                 <h2 className="m-0 text-[20px] leading-tight font-bold">{d.subject.name}</h2>
                 <span className="text-[13px] text-muted">{periodName(d.bucket, period)}</span>
@@ -1477,7 +1473,7 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
                 ))}
               </div>
               {d.explain && <EnvDeploysTable explain={d.explain} period={period} />}
-              <p className="m-0 text-[12px] text-muted">{tr("governance.dora.l_ultimo_punto_vuoto_o")}</p>
+              <p className="m-0 text-[12px] text-muted">{tr("governance.dora.last_point_empty_or")}</p>
             </section>
             {pick && (
               <div ref={drillRef}>
@@ -1491,7 +1487,7 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
                 <SectionTitle
                   aside={<span className="font-mono text-[11.5px] text-muted">{periodName(d.bucket, period)}</span>}
                 >
-                  {tr("governance.dora.confronto_per", {
+                  {tr("governance.dora.comparison_by", {
                     p: SCOPES.find((s) => s.key === compare)?.label.toLowerCase() ?? "",
                   })}
                 </SectionTitle>
@@ -1507,7 +1503,9 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
         )}
         {d?.can_configure && (
           <details className="border-t-2 border-rule pt-3" open={false}>
-            <summary className="cursor-pointer py-1 font-semibold">{tr("governance.dora.soglie_e_criteri")}</summary>
+            <summary className="cursor-pointer py-1 font-semibold">
+              {tr("governance.dora.thresholds_and_criteria")}
+            </summary>
             <div className="pt-4">
               <SettingsPanel
                 key={d.settings.updated_at ?? "default"}
@@ -1542,10 +1540,10 @@ export function DoraCard({ scope, subject }: { scope: Scope; subject: string }) 
   return (
     <section
       className="flex min-w-0 flex-col gap-3 border-y-2 border-rule py-3"
-      aria-label={tr("governance.dora.metriche_di_consegna")}
+      aria-label={tr("governance.dora.delivery_metrics")}
     >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="label m-0">{tr("governance.dora.metriche_di_consegna")}</h3>
+        <h3 className="label m-0">{tr("governance.dora.delivery_metrics")}</h3>
         {d && hasData && <span className="text-[12px] text-muted">{periodName(d.bucket, "month")}</span>}
         {d && hasData && (
           <span className="ml-auto">
@@ -1555,7 +1553,7 @@ export function DoraCard({ scope, subject }: { scope: Scope; subject: string }) 
       </div>
       <ErrorNote error={q.error} />
       {q.isPending && <Loading className="m-0 text-muted" />}
-      {d && !hasData && <p className="m-0 text-muted">{tr("governance.dora.nessun_rilascio_in_produzione_ne")}</p>}
+      {d && !hasData && <p className="m-0 text-muted">{tr("governance.dora.no_production_release_in")}</p>}
       {d && hasData && (
         <div className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">
           {d.metrics.map((m) => {
@@ -1579,7 +1577,7 @@ export function DoraCard({ scope, subject }: { scope: Scope; subject: string }) 
           search={{ period: "month", scope: scope, subject: d.subject.id }}
           className="text-[13px]"
         >
-          {tr("governance.dora.apri_le_metriche_con_i")}
+          {tr("governance.dora.open_the_metrics_with_the")}
         </Link>
       )}
     </section>

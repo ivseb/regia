@@ -7,24 +7,24 @@ export default {
   "settings.torna.processo.title": "Restore v{version} as the draft",
   "settings.torna.processo.intro":
     "The definition of v{version} is copied into the draft. Nothing changes for the people working on requests until you publish.",
-  "settings.torna.processo.cosaCambia": "What changes compared with the published v{current}",
-  "settings.torna.processo.nessunaPubblicata":
+  "settings.torna.processo.whatChanges": "What changes compared with the published v{current}",
+  "settings.torna.processo.nonePublished":
     "There is no published version: the draft will have the content of v{version}.",
-  "settings.torna.processo.uguale": "v{version} is the same as the published one: nothing changes in the draft.",
-  "settings.torna.processo.sostituisce":
+  "settings.torna.processo.equal": "v{version} is the same as the published one: nothing changes in the draft.",
+  "settings.torna.processo.replaces":
     "There is already an open draft (v{draft}). If you restore v{version}, the previous draft is replaced and unpublished work is lost.",
-  "settings.torna.processo.confermaSostituzione": "I understand: replace the open draft",
+  "settings.torna.processo.confirmReplacement": "I understand: replace the open draft",
   "settings.torna.processo.conferma": "Restore as the draft",
   "settings.torna.processo.annulla": "Cancel",
   "settings.torna.processo.caricamento": "Reading v{version}…",
   "settings.torna.processo.fatto": "Done: v{version} is in the draft. Review it and publish when you are ready.",
   "settings.torna.politica.button": "Go back to this version",
-  "settings.torna.politica.caricata":
+  "settings.torna.politica.uploaded":
     'The rules of version {n} are in the editor. Check "What changes" and publish: a new version is created and the history stays as it is.',
   "settings.ripristino.button": "Restore these values",
   "settings.ripristino.title": "Restore the previous values",
   "settings.ripristino.intro": "The values go back to what they were before this change.",
-  "settings.ripristino.cosaCambia": "What changes",
+  "settings.ripristino.whatChanges": "What changes",
   "settings.ripristino.col.campo": "Setting",
   "settings.ripristino.col.ora": "Now",
   "settings.ripristino.col.dopo": "After restoring",
@@ -39,12 +39,12 @@ export default {
   "settings.ripristino.fatto": "Done: the values are back to what they were.",
   "settings.ripristino.proposta":
     "This is a sensitive change: the restore is a proposal and takes effect once a second owner approves it.",
-  "settings.ripristino.propostaLink": "See the proposal",
+  "settings.ripristino.proposalLink": "See the proposal",
   "settings.ripristino.vuoto": "(empty)",
   "settings.ripristino.si": "Yes",
   "settings.ripristino.no": "No",
-  "settings.ripristino.daRipristino": "Restore of change no. {seq}",
-  "settings.ripristino.daVersione": "Restored version {n}",
+  "settings.ripristino.fromRestore": "Restore of change no. {seq}",
+  "settings.ripristino.fromVersion": "Restored version {n}",
   "settings.ripristino.campo.matrix": "Days to fix",
   "settings.ripristino.campo.dora_percent": "Percentage for critical functions",
   "settings.ripristino.campo.exposed_percent": "Percentage for exposed applications",

@@ -5,8 +5,8 @@ export default {
   "work.codice.titolo": "Codice",
   "work.codice.commit": "{n} commit",
   "work.codice.pullRequest": "PR n. {n}",
-  "work.codice.rilasciato": "Rilasciato in {versione} il {data}, lead time {giorni} giorni.",
-  "work.codice.rilasciatoOggi": "Rilasciato in {versione} il {data}, lead time inferiore a un giorno.",
-  "work.codice.nonRilasciato": "Non ancora rilasciato in produzione.",
-  "work.codice.apri": "Apri il commit {sha}",
+  "work.codice.released": "Rilasciato in {versione} il {data}, lead time {giorni} giorni.",
+  "work.codice.releasedToday": "Rilasciato in {versione} il {data}, lead time inferiore a un giorno.",
+  "work.codice.notReleased": "Non ancora rilasciato in produzione.",
+  "work.codice.open": "Apri il commit {sha}",
 } satisfies Source;

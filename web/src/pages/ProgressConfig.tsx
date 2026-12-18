@@ -26,7 +26,7 @@ export function ProgressConfig() {
   const canPortal = has("tenant.admin") || has("portfolio.admin");
   return (
     <>
-      <PageHeader path={t("settings.path.progress")} title={t("settings.progress.statusReportEPortale")} />
+      <PageHeader path={t("settings.path.progress")} title={t("settings.progress.statusReportAndPortal")} />
       <div className="flex max-w-4xl flex-col gap-10 px-4 pb-12 md:px-7">
         <ReportSettingsForm />
         {canPortal && <PortalSettingsForm />}
@@ -70,7 +70,7 @@ function ReportSettingsForm() {
       <SectionTitle>{t("settings.progress.statusReport")}</SectionTitle>
       <div className="flex flex-wrap gap-6">
         <label className="flex flex-col gap-1">
-          <span className="label">{t("settings.progress.periodicitaDiDefault")}</span>
+          <span className="label">{t("settings.progress.defaultPeriodicity")}</span>
           <Select
             className="field"
             disabled={ro}
@@ -85,7 +85,7 @@ function ReportSettingsForm() {
           </Select>
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("settings.progress.promemoriaAlPm")}</span>
+          <span className="label">{t("settings.progress.reminderToPm")}</span>
           <span className="flex items-center gap-2">
             <input
               type="number"
@@ -96,12 +96,12 @@ function ReportSettingsForm() {
               value={s.reminder_days}
               onChange={(e) => setS({ ...s, reminder_days: Number(e.target.value) })}
             />
-            <span className="text-muted">{t("settings.progress.giorniPrimaDellaScadenza")}</span>
+            <span className="text-muted">{t("settings.progress.daysBeforeDeadline")}</span>
           </span>
         </label>
       </div>
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-        <legend className="label mb-1.5 p-0">{t("settings.progress.fasiInCuiIl")}</legend>
+        <legend className="label mb-1.5 p-0">{t("settings.progress.stagesInWhichThe")}</legend>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           {phases.map((p) => (
             <label key={p} className="flex items-center gap-1.5">
@@ -121,8 +121,8 @@ function ReportSettingsForm() {
         <span className="text-[12px] text-muted">{t("settings.progress.ilPmOSe")}</span>
       </fieldset>
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="label mb-1.5 p-0">{t("settings.progress.indicatoriNormativiDelCruscott")}</legend>
-        <span className="text-[12px] text-muted">{t("settings.progress.unEtichettaEUna")}</span>
+        <legend className="label mb-1.5 p-0">{t("settings.progress.regulatoryIndicatorsOfDashboard")}</legend>
+        <span className="text-[12px] text-muted">{t("settings.progress.aLabelAndA")}</span>
         {s.regulatory.map((r, i) => (
           <div key={i} className="grid grid-cols-[120px_minmax(0,1fr)_auto] items-center gap-2">
             <input
@@ -145,7 +145,7 @@ function ReportSettingsForm() {
                 className="text-[12px] text-muted underline hover:text-danger"
                 onClick={() => setS({ ...s, regulatory: s.regulatory.filter((_, j) => j !== i) })}
               >
-                {t("settings.common.togli")}
+                {t("settings.common.drop")}
               </button>
             )}
           </div>
@@ -155,7 +155,7 @@ function ReportSettingsForm() {
             className="btn self-start"
             onClick={() => setS({ ...s, regulatory: [...s.regulatory, { label: "", query: "" }] })}
           >
-            {t("settings.progress.aggiungiUnIndicatore")}
+            {t("settings.progress.addAnIndicator")}
           </button>
         )}
       </fieldset>
@@ -167,7 +167,7 @@ function ReportSettingsForm() {
           {save.isSuccess && <span className="text-[12px] text-muted">{t("settings.common.salvato")}</span>}
         </div>
       )}
-      {ro && <p className="m-0 text-[12px] text-muted">{t("settings.progress.leModificaIlGoverno")}</p>}
+      {ro && <p className="m-0 text-[12px] text-muted">{t("settings.progress.governanceEditsThem")}</p>}
       <ErrorNote error={save.error} />
     </section>
   );
@@ -194,21 +194,21 @@ function PortalSettingsForm() {
     setS({ ...s, types: s.types.map((t) => (t.type === k ? { ...t, ...patch } : t)) });
   const toggle = (list: string[], v: string, on: boolean) => (on ? [...list, v] : list.filter((x) => x !== v));
   return (
-    <section className="flex flex-col gap-5" aria-label={t("settings.progress.portaleDelRichiedente")}>
-      <SectionTitle>{t("settings.progress.portaleDelRichiedente")}</SectionTitle>
+    <section className="flex flex-col gap-5" aria-label={t("settings.progress.requesterPortal")}>
+      <SectionTitle>{t("settings.progress.requesterPortal")}</SectionTitle>
       <label className="flex flex-col gap-1.5">
-        <span className="label">{t("settings.progress.testoDiBenvenuto")}</span>
+        <span className="label">{t("settings.progress.welcomeText")}</span>
         <textarea
           className="field min-h-24"
           maxLength={4000}
           value={s.welcome}
           onChange={(e) => setS({ ...s, welcome: e.target.value })}
-          placeholder={t("settings.progress.perEsempioChiSiamo")}
+          placeholder={t("settings.progress.forExampleWhoWeAre")}
         />
-        <span className="text-[12px] text-muted">{t("settings.progress.markdownGrassettoElenchiCon")}</span>
+        <span className="text-[12px] text-muted">{t("settings.progress.markdownBoldListsWith")}</span>
       </label>
       <div className="flex flex-col gap-3">
-        <span className="label">{t("settings.progress.tipiDiRichiestaEsposti")}</span>
+        <span className="label">{t("settings.progress.exposedRequestTypes")}</span>
         {(s.available ?? []).map((a) => {
           const t = exposed(a.key);
           return (
@@ -243,23 +243,23 @@ function PortalSettingsForm() {
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <input
                       className="field"
-                      aria-label={tr("settings.progress.nomeNelPortale")}
+                      aria-label={tr("settings.progress.portalName")}
                       maxLength={80}
                       value={t.label}
                       onChange={(e) => setType(a.key, { label: e.target.value })}
                     />
                     <input
                       className="field"
-                      aria-label={tr("settings.progress.descrizioneNelPortale")}
+                      aria-label={tr("settings.progress.portalDescription")}
                       maxLength={400}
-                      placeholder={tr("settings.progress.descrizionePerIlRichiedente")}
+                      placeholder={tr("settings.progress.descriptionForRequester")}
                       value={t.description}
                       onChange={(e) => setType(a.key, { description: e.target.value })}
                     />
                   </div>
                   {a.key === "business_request" && (
                     <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[13px]">
-                      <span className="text-muted">{tr("settings.progress.datiDellaDomanda")}</span>
+                      <span className="text-muted">{tr("settings.progress.questionData")}</span>
                       {(s.standard_fields ?? []).map((f) => (
                         <label key={f.key} className="flex items-center gap-1.5">
                           <input
@@ -295,8 +295,8 @@ function PortalSettingsForm() {
         })}
       </div>
       <div className="flex flex-col gap-2">
-        <span className="label">{t("settings.progress.leFasiInParole")}</span>
-        <span className="text-[12px] text-muted">{t("settings.progress.vuotoIlTestoProposto")}</span>
+        <span className="label">{t("settings.progress.stagesInWords")}</span>
+        <span className="text-[12px] text-muted">{t("settings.progress.emptyProposedText")}</span>
         {(s.phases ?? []).map((p) => (
           <label
             key={p.name}
@@ -315,7 +315,7 @@ function PortalSettingsForm() {
       </div>
       <div className="flex items-center gap-2">
         <button className="btn btn-primary" disabled={save.isPending} onClick={() => save.mutate()}>
-          {t("settings.progress.salvaIlPortale")}
+          {t("settings.progress.savePortal")}
         </button>
         {save.isSuccess && <span className="text-[12px] text-muted">{t("settings.common.salvato")}</span>}
       </div>

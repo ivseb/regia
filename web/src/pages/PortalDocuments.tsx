@@ -25,12 +25,12 @@ function useStatusLine() {
     if (!d.controlled && d.status === "accepted")
       return { text: t("portal.documenti.stato.completato"), tone: "text-ok" };
     if (d.controlled && d.state_category === "in_progress")
-      return { text: t("portal.documenti.stato.inRevisione"), tone: "text-accent" };
+      return { text: t("portal.documenti.stato.inReview"), tone: "text-accent" };
     if (d.controlled && d.state_category === "done")
       return { text: t("portal.documenti.stato.approvato"), tone: "text-ok" };
     // Approvato e riaperto: la versione approvata resta in vigore mentre si scrive la successiva.
-    if (d.status === "accepted") return { text: t("portal.documenti.stato.nuovaVersione"), tone: "text-flag" };
-    return { text: t("portal.documenti.stato.daScrivere"), tone: "text-flag" };
+    if (d.status === "accepted") return { text: t("portal.documenti.stato.newVersion"), tone: "text-flag" };
+    return { text: t("portal.documenti.stato.toWrite"), tone: "text-flag" };
   };
 }
 
@@ -251,7 +251,7 @@ function Reader({
         </article>
         {d.approved && (
           <p className="m-0 text-[12.5px] text-muted">
-            {t("portal.documenti.inVigore", { n: d.approved.version, date: date(d.approved.approved_at) })}
+            {t("portal.documenti.inForce", { n: d.approved.version, date: date(d.approved.approved_at) })}
           </p>
         )}
       </section>
@@ -275,7 +275,7 @@ function Reader({
                 onClick={() => send.mutate()}
                 data-testid="manda-in-revisione"
               >
-                {t("portal.documenti.manda")}
+                {t("portal.documenti.dispatch")}
               </button>
             )}
             {d.can_complete && (
@@ -298,11 +298,11 @@ function Reader({
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
               />
-              <span className="text-[12px] text-muted">{t("portal.documenti.commentoAiuto")}</span>
+              <span className="text-[12px] text-muted">{t("portal.documenti.commentHelp")}</span>
             </label>
           )}
           {canSendHere && doc.version < 2 && (
-            <p className="m-0 text-[13px] text-muted">{t("portal.documenti.primaScrivi")}</p>
+            <p className="m-0 text-[13px] text-muted">{t("portal.documenti.writeFirst")}</p>
           )}
           {d.blocked.length > 0 && (
             <ul
@@ -363,9 +363,8 @@ function Situation({ d, inReview, rejected }: { d: AuthorPage; inReview: boolean
   let text: string;
   let border = "border-accent";
   if (!doc.controlled)
-    text =
-      doc.status === "accepted" ? t("portal.documenti.sit.completato") : t("portal.documenti.sit.senzaApprovatori");
-  else if (inReview) text = t("portal.documenti.sit.inRevisione", { approvers });
+    text = doc.status === "accepted" ? t("portal.documenti.sit.completato") : t("portal.documenti.sit.noApprovers");
+  else if (inReview) text = t("portal.documenti.sit.inReview", { approvers });
   else if (doc.state_category === "done")
     ((text = t("portal.documenti.sit.approvato", { n: doc.approved_version ?? doc.version })), (border = "border-ok"));
   else if (rejected)
@@ -374,8 +373,8 @@ function Situation({ d, inReview, rejected }: { d: AuthorPage; inReview: boolean
       date: date(rejected.decided_at),
     })),
       (border = "border-flag"));
-  else if (doc.approved_version) text = t("portal.documenti.sit.nuovaVersione", { n: doc.approved_version, approvers });
-  else text = t("portal.documenti.sit.daScrivere", { approvers });
+  else if (doc.approved_version) text = t("portal.documenti.sit.newVersion", { n: doc.approved_version, approvers });
+  else text = t("portal.documenti.sit.toWrite", { approvers });
   return (
     <div
       className={`flex max-w-[70ch] flex-col gap-1 border-l-[3px] ${border} pl-3`}
@@ -480,7 +479,7 @@ function Editor({ d, onDone }: { d: AuthorPage; onDone: (pg?: AuthorPage) => voi
       <p className="m-0 max-w-[70ch] text-[14px] text-muted">{t("portal.documenti.editor.intro")}</p>
       {draft && (
         <p role="status" className="m-0 border-l-[3px] border-accent pl-3 text-[13.5px]">
-          {t("portal.documenti.editor.bozzaRipresa")}
+          {t("portal.documenti.editor.draftResumed")}
         </p>
       )}
       {held && (
@@ -492,7 +491,7 @@ function Editor({ d, onDone }: { d: AuthorPage; onDone: (pg?: AuthorPage) => voi
             })}
           </span>
           <button type="button" className="btn touch-44" onClick={() => void takeLock(true)}>
-            {t("portal.documenti.lock.subentra")}
+            {t("portal.documenti.lock.steppingIn")}
           </button>
         </div>
       )}
@@ -513,7 +512,7 @@ function Editor({ d, onDone }: { d: AuthorPage; onDone: (pg?: AuthorPage) => voi
           maxLength={500}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder={t("portal.documenti.editor.notaEsempio")}
+          placeholder={t("portal.documenti.editor.noteExample")}
         />
       </label>
       <ErrorNote error={save.error} />
@@ -523,7 +522,7 @@ function Editor({ d, onDone }: { d: AuthorPage; onDone: (pg?: AuthorPage) => voi
           className="btn touch-44 self-start"
           onClick={() => void takeLock(true).then(() => save.reset())}
         >
-          {t("portal.documenti.lock.subentra")}
+          {t("portal.documenti.lock.steppingIn")}
         </button>
       )}
       <div className="flex flex-wrap gap-2">

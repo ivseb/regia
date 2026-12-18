@@ -79,7 +79,7 @@ export function Inbox() {
                 ) : (
                   <>
                     <td className="py-2.5 pr-3 font-mono text-[12px] font-medium whitespace-nowrap text-accent">
-                      {it.element_key || t("separation.trasferimento.riga")}
+                      {it.element_key || t("separation.transfer.riga")}
                     </td>
                     <td className="px-3 py-2.5">
                       <Link

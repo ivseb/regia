@@ -177,7 +177,7 @@ export function ConditionBuilder({
           type="button"
           className="text-[12px] text-accent hover:underline disabled:text-muted disabled:no-underline"
           disabled={text && toGroups(value) === null}
-          title={text && toGroups(value) === null ? t("settings.conditionBuilder.laCondizioneETroppo") : undefined}
+          title={text && toGroups(value) === null ? t("settings.conditionBuilder.conditionTooLong") : undefined}
           onClick={() => {
             if (text) {
               const g = toGroups(value);
@@ -186,7 +186,7 @@ export function ConditionBuilder({
             setText(!text);
           }}
         >
-          {text ? t("settings.conditionBuilder.usaIlCostruttore") : t("settings.conditionBuilder.scriviComeTesto")}
+          {text ? t("settings.conditionBuilder.useBuilder") : t("settings.conditionBuilder.writeAsText")}
         </button>
       </div>
 
@@ -196,7 +196,7 @@ export function ConditionBuilder({
           className="field min-h-[60px] font-mono text-[12.5px]"
           spellCheck={false}
           value={value}
-          placeholder={t("settings.conditionBuilder.esStimaMaxDriver")}
+          placeholder={t("settings.conditionBuilder.exEstimateMaxDriver")}
           onChange={(e) => {
             emitted.current = e.target.value;
             onChange(e.target.value);
@@ -245,7 +245,7 @@ export function ConditionBuilder({
                       className="text-[12.5px] font-semibold text-accent hover:underline"
                       onClick={() => emit(groups.map((gg, a) => (a === gi ? [...gg, newRow()] : gg)))}
                     >
-                      {t("settings.conditionBuilder.aggiungiUnaRiga")}
+                      {t("settings.conditionBuilder.addARow")}
                     </button>
                     {many && (
                       <button
@@ -284,7 +284,7 @@ export function ConditionBuilder({
       {!text &&
         unknownValues(groups, facts, extraValues).map((u) => (
           <p key={u.fact + u.value} className="m-0 text-[12.5px] text-danger" role="alert" data-testid="cond-mai-vera">
-            {t("settings.conditionBuilder.valoreSconosciuto", {
+            {t("settings.conditionBuilder.unknownValue", {
               value: u.value,
               name: names[u.fact] ?? u.fact,
               values: u.known.join(", "),
@@ -393,7 +393,7 @@ function Row({
     <div className="flex flex-col gap-1.5">
       <div className="flex gap-1.5">
         <Select
-          aria-label={t("settings.conditionBuilder.dato")}
+          aria-label={t("settings.conditionBuilder.value")}
           className="field min-w-0 flex-1 py-1.5"
           value={row.fact}
           onChange={(e) => {
@@ -401,7 +401,7 @@ function Row({
             onChange({ fact: e.target.value, op: defaultOp(f?.kind), values: [] });
           }}
         >
-          {!fact && <option value={row.fact}>{row.fact || t("settings.conditionBuilder.scegliUnDato")}</option>}
+          {!fact && <option value={row.fact}>{row.fact || t("settings.conditionBuilder.chooseAField")}</option>}
           {SOURCES.map((s) => {
             const fs = facts.filter((f) => f.source === s.key && (advanced || !f.advanced || f.key === row.fact));
             return fs.length ? (
@@ -418,8 +418,8 @@ function Row({
         <button
           type="button"
           className="btn px-2.5 py-1"
-          aria-label={t("settings.conditionBuilder.togliLaRiga")}
-          title={t("settings.conditionBuilder.togliLaRiga")}
+          aria-label={t("settings.conditionBuilder.dropRow")}
+          title={t("settings.conditionBuilder.dropRow")}
           onClick={onRemove}
         >
           ×
@@ -440,20 +440,20 @@ function Row({
         </Select>
         {need === 1 && compare && (
           <Select
-            aria-label={t("rules.cond.confronta")}
+            aria-label={t("rules.cond.compare")}
             className="field w-auto py-1.5"
             value={other !== null ? "fact" : "value"}
             onChange={(e) => onChange({ values: e.target.value === "fact" ? [refText(candidates[0]?.key ?? "")] : [] })}
           >
-            <option value="value">{t("rules.cond.unValore")}</option>
+            <option value="value">{t("rules.cond.aValue")}</option>
             <option value="fact" disabled={candidates.length === 0 && other === null}>
-              {t("rules.cond.unAltroDato")}
+              {t("rules.cond.anotherField")}
             </option>
           </Select>
         )}
         {need === 1 && other !== null && (
           <Select
-            aria-label={t("rules.cond.altroDato")}
+            aria-label={t("rules.cond.otherData")}
             className="field min-w-0 flex-1 py-1.5"
             value={other}
             onChange={(e) => onChange({ values: [refText(e.target.value)] })}
@@ -532,11 +532,11 @@ function Values({
           </span>
         ))}
         <input
-          aria-label={t("settings.conditionBuilder.aggiungiUnValore")}
+          aria-label={t("settings.conditionBuilder.addAValue")}
           className="field w-32 flex-1 py-1 text-[12.5px]"
           list={listId}
           value={draft}
-          placeholder={values.length ? t("settings.conditionBuilder.altroValore") : t("settings.common.valore")}
+          placeholder={values.length ? t("settings.conditionBuilder.otherValue") : t("settings.common.valore")}
           onChange={(e) => {
             if (e.target.value.endsWith(",")) add(e.target.value.slice(0, -1));
             else setDraft(e.target.value);
@@ -580,7 +580,7 @@ function Tester({ condition, sample }: { condition: string; sample?: string }) {
     return (
       <div>
         <button type="button" className="text-[12px] text-accent hover:underline" onClick={() => setOpen(true)}>
-          {t("settings.conditionBuilder.provaSuUnElemento")}
+          {t("settings.conditionBuilder.testOnElement")}
         </button>
       </div>
     );
@@ -591,7 +591,7 @@ function Tester({ condition, sample }: { condition: string; sample?: string }) {
     <div className="flex flex-col gap-1.5 border-l-2 border-hair pl-2.5">
       <div className="flex items-center gap-1.5">
         <input
-          aria-label={t("settings.conditionBuilder.elementoSuCuiProvare")}
+          aria-label={t("settings.conditionBuilder.elementToTest")}
           className="field w-28 py-1 font-mono text-[12.5px]"
           value={el}
           placeholder="DEM-12"

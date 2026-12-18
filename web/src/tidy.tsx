@@ -61,8 +61,8 @@ export function useExplain(id: string, testo: ReactNode, titolo: string): { bott
         className="spiega-btn"
         aria-expanded={open}
         aria-controls={corpo}
-        aria-label={t(open ? "tidy.explain.chiudi" : "tidy.explain.apri", { title: titolo })}
-        title={t(open ? "tidy.explain.chiudi" : "tidy.explain.apri", { title: titolo })}
+        aria-label={t(open ? "tidy.explain.close" : "tidy.explain.open", { title: titolo })}
+        title={t(open ? "tidy.explain.close" : "tidy.explain.open", { title: titolo })}
         onClick={() => setOpen(!open)}
       >
         ?

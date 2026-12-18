@@ -3,8 +3,8 @@
 import type { Source } from "../types";
 
 export default {
-  "prepare.completati": "Passi completati · {n} di {total}",
-  "prepare.visibili": "Applicazioni visualizzate · {shown} di {total}",
+  "prepare.completed_pl": "Passi completati · {n} di {total}",
+  "prepare.visible": "Applicazioni visualizzate · {shown} di {total}",
   "prepare.link": "Prepara le vulnerabilità",
   "prepare.titolo": "Prepara le vulnerabilità",
   "prepare.intro":
@@ -14,14 +14,14 @@ export default {
   "prepare.indice.d":
     "Applicazione per applicazione, cosa manca perché Regia veda e governi le vulnerabilità, e dove farlo.",
   "prepare.indice.k": "vulnerabilità sbom scansione repository github gitea gitlab renovate azioni ci",
-  "prepare.cosaFare": "Far arrivare in Regia le vulnerabilità delle applicazioni",
-  "prepare.cosaFare.h":
+  "prepare.whatToDo": "Far arrivare in Regia le vulnerabilità delle applicazioni",
+  "prepare.whatToDo.h":
     "«Prepara le vulnerabilità» dice, applicazione per applicazione, il passo che manca e porta dove si fa.",
   "prepare.config.spiega":
     "Non sai da dove cominciare? La pagina «Prepara le vulnerabilità» dice, applicazione per applicazione, cosa manca e dove farlo.",
 
   "prepare.riepilogo.titolo": "In sintesi",
-  "prepare.riepilogo.pronte": {
+  "prepare.riepilogo.ready_plural": {
     one: "{ready} su {count} applicazione è pronta",
     other: "{ready} su {count} applicazioni sono pronte",
   },
@@ -29,26 +29,26 @@ export default {
     one: "Il passo che manca più spesso: «{step}» ({count} applicazione)",
     other: "Il passo che manca più spesso: «{step}» ({count} applicazioni)",
   },
-  "prepare.riepilogo.tutto_fatto": "Non manca niente: tutte le applicazioni sono pronte.",
-  "prepare.troncato": "Sono mostrate le prime {max} applicazioni: usa il filtro per team per vedere le altre.",
+  "prepare.riepilogo.all_done": "Non manca niente: tutte le applicazioni sono pronte.",
+  "prepare.truncated": "Sono mostrate le prime {max} applicazioni: usa il filtro per team per vedere le altre.",
 
   "prepare.filtri": "Filtri",
   "prepare.filtro.team": "Team",
   "prepare.filtro.tutti": "Tutti i team",
-  "prepare.filtro.senza_team": "Senza team",
+  "prepare.filtro.no_team": "Senza team",
   "prepare.filtro.da_fare": "Solo quelle con qualcosa da fare",
   "prepare.vuoto":
     "Nessuna applicazione ha ancora servizi associati. Puoi inviare i primi dati dalla pipeline e collegare il servizio al catalogo in seguito.",
-  "prepare.vuoto_filtro": "Nessuna applicazione con questi filtri.",
-  "prepare.collega_github": "Collega GitHub",
-  "prepare.collega_gitea": "Collega Gitea",
-  "prepare.collega_gitlab": "Collega GitLab",
+  "prepare.empty_filter": "Nessuna applicazione con questi filtri.",
+  "prepare.connect_github": "Collega GitHub",
+  "prepare.connect_gitea": "Collega Gitea",
+  "prepare.connect_gitlab": "Collega GitLab",
 
   "prepare.pronta": "Pronta",
-  "prepare.prossimo": "Prossimo passo: {step}",
-  "prepare.senza_team": "senza team",
+  "prepare.next": "Prossimo passo: {step}",
+  "prepare.no_team": "senza team",
   "prepare.servizi": { one: "{count} servizio", other: "{count} servizi" },
-  "prepare.nel_servizio": "Nel servizio {service}.",
+  "prepare.in_service": "Nel servizio {service}.",
   "prepare.passi": "Passi di {app}",
 
   "prepare.stato.done": "Fatto",
@@ -88,7 +88,7 @@ export default {
   "prepare.motivo.actions.ready": "Le due azioni sono pronte.",
   "prepare.motivo.actions.none": "Da aggiungere al catalogo per questo servizio: {azioni}.",
   "prepare.motivo.actions.e": " e ",
-  "prepare.motivo.actions.gia_pronta": "{azioni} invece è già pronta: manca solo l'altra.",
+  "prepare.motivo.actions.already_ready": "{azioni} invece è già pronta: manca solo l'altra.",
   "prepare.motivo.actions.read_only":
     "Per {azioni} Regia può solo leggere: manca la credenziale per avviare (su GitHub è la App «Regia (azioni)»).",
   "prepare.motivo.actions.unapproved": "La sicurezza non ha ancora approvato il file del workflow di {azioni}.",
@@ -103,8 +103,8 @@ export default {
   "prepare.motivo.renovate.invalid": "Il file di Renovate del repository non è leggibile.",
   "prepare.motivo.renovate.needs_repository": "Serve prima il repository del servizio.",
 
-  "prepare.azione.collega_repository": "Collega il repository",
-  "prepare.azione.collega_su": "Collega il repository su {name}",
+  "prepare.azione.link_repository": "Collega il repository",
+  "prepare.azione.link_on": "Collega il repository su {name}",
   "prepare.azione.pipeline": "Proponi la modifica della pipeline",
   "prepare.azione.token": "Crea il token per il CI",
   "prepare.azione.azioni": "Configura le azioni consentite",
@@ -114,16 +114,16 @@ export default {
   "prepare.chiedi.weekly_scan": "Il token per il CI lo crea chi può inviare dati a Regia (permesso devsecops.write).",
   "prepare.chiedi.actions": "Approvare le azioni consentite spetta alla sicurezza.",
 
-  "prepare.tecnici": "Dettagli tecnici",
+  "prepare.technical": "Dettagli tecnici",
   "prepare.tec.integrazione": "Integrazione",
   "prepare.tec.repository": "Repository",
   "prepare.tec.associazione": "Associazione",
   "prepare.tec.profilo": "Profilo della pipeline",
-  "prepare.tec.profilo_nessuno": "nessuno",
+  "prepare.tec.profile_none": "nessuno",
   "prepare.tec.legge": "Legge dal rilascio",
-  "prepare.tec.legge_sbom": "SBOM",
-  "prepare.tec.legge_scansione": "scansione",
-  "prepare.tec.legge_niente": "niente",
+  "prepare.tec.law_sbom": "SBOM",
+  "prepare.tec.law_scan": "scansione",
+  "prepare.tec.law_nothing": "niente",
   "prepare.tec.ultimo_rilascio": "Ultimo rilascio",
   "prepare.tec.ricevuti": "Al rilascio",
   "prepare.tec.ultima_scansione": "Ultima scansione",
@@ -139,29 +139,29 @@ export default {
   "prepare.tec.si": "sì",
   "prepare.tec.no": "no",
   "prepare.tec.mai": "mai",
-  "prepare.tec.periodica_spiega":
+  "prepare.tec.periodic_explain":
     "Conta come settimanale una scansione fatta più di 12 ore dopo il rilascio della stessa versione.",
 
-  "prepare.per_servizio": "Dettaglio per servizio",
+  "prepare.per_service": "Dettaglio per servizio",
   "prepare.col.applicazione": "Applicazione",
   "prepare.stato_breve.done": "fatto",
   "prepare.stato_breve.todo": "da fare",
   "prepare.stato_breve.na": "non serve",
-  "prepare.apri_passi": "mostra i passi",
-  "prepare.chiudi_passi": "nascondi i passi",
+  "prepare.open_steps": "mostra i passi",
+  "prepare.close_steps": "nascondi i passi",
   "prepare.col.servizio": "Servizio",
 
-  "prepare.pezzo.titolo": "Il pezzo da incollare nella tua pipeline",
-  "prepare.pezzo.intro":
+  "prepare.piece.titolo": "Il pezzo da incollare nella tua pipeline",
+  "prepare.piece.intro":
     "Lo stesso comando (regia-ci scan) manda a Regia SBOM e vulnerabilità: va bene sia al rilascio sia per la scansione settimanale, che decide il CI (per esempio ogni lunedì).",
-  "prepare.pezzo.sistema": "Sistema di CI",
-  "prepare.pezzo.sistema.altro": "Altro (con Docker)",
-  "prepare.pezzo.sistema.curl": "curl e jq",
-  "prepare.pezzo.copia": "Copia",
-  "prepare.pezzo.copiato": "Copiato negli appunti",
-  "prepare.pezzo.non_provato":
+  "prepare.piece.sistema": "Sistema di CI",
+  "prepare.piece.sistema.altro": "Altro (con Docker)",
+  "prepare.piece.sistema.curl": "curl e jq",
+  "prepare.piece.copy": "Copia",
+  "prepare.piece.copiato": "Copiato negli appunti",
+  "prepare.piece.not_tested":
     "Scritto seguendo la documentazione di {sistema}: se qualcosa non torna, «regia-ci info» dice cosa ha riconosciuto.",
-  "prepare.pezzo.token":
+  "prepare.piece.token":
     "Il token si crea da Profilo → Token API, con il permesso «Inviare i dati delle pipeline»: mettilo nel segreto REGIA_TOKEN del tuo sistema, mai nel file.",
-  "prepare.pezzo.guida": "La guida completa alla pipeline",
+  "prepare.piece.guida": "La guida completa alla pipeline",
 } satisfies Source;

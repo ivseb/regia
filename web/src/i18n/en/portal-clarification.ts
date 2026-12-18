@@ -70,21 +70,21 @@ export default {
     "It is not a portal request: you will find it, with all its data, on its Regia page.",
   "portal.chiarimento.fromRegia.open": "Open {key} in Regia",
 
-  "portal.correggi.button": "Correct the request",
-  "portal.correggi.hint": "It has not been taken on yet: you can correct it. Whoever follows it gets a notice.",
-  "portal.correggi.title": "Correct the request",
-  "portal.correggi.intro":
+  "portal.fix.button": "Correct the request",
+  "portal.fix.hint": "It has not been taken on yet: you can correct it. Whoever follows it gets a notice.",
+  "portal.fix.title": "Correct the request",
+  "portal.fix.intro":
     "The form is already filled in with what you sent. Change what is needed and save: the request stays sent and whoever follows it gets a notice of the correction.",
-  "portal.correggi.save": "Save the correction",
-  "portal.correggi.saved": "Correction saved: whoever follows it has been notified.",
-  "portal.correggi.signal.open": "Report a correction",
-  "portal.correggi.signal.hint":
+  "portal.fix.save": "Save the correction",
+  "portal.fix.saved": "Correction saved: whoever follows it has been notified.",
+  "portal.fix.signal.open": "Report a correction",
+  "portal.fix.signal.hint":
     "Once sent, the request can no longer be edited from here. Write what needs correcting: whoever follows it reads it and corrects it for you.",
-  "portal.correggi.signal.label": "What needs correcting",
-  "portal.correggi.signal.send": "Send the report",
-  "portal.correggi.signal.cancel": "Cancel",
-  "portal.correggi.signal.head": "I report a correction:",
-  "portal.correggi.signal.sent": "Report sent: whoever follows it reads it in the comments.",
+  "portal.fix.signal.label": "What needs correcting",
+  "portal.fix.signal.send": "Send the report",
+  "portal.fix.signal.cancel": "Cancel",
+  "portal.fix.signal.head": "I report a correction:",
+  "portal.fix.signal.sent": "Report sent: whoever follows it reads it in the comments.",
 
   "portal.chiedi.title": "Clarifications for the requester",
   "portal.chiedi.teaser": "Any doubt about the request? Ask {who}: they reply from the portal and you get a notice.",

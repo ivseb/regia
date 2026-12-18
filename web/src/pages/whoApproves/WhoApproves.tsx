@@ -168,7 +168,7 @@ function Summary({ rules, fmt, nameOf }: { rules: Rule[]; fmt: Fmt; nameOf: (a: 
   const t = useT();
   const line = (r: Rule) =>
     r.steps.length === 0
-      ? say("whoApproves.approva.nessunaApprovazione")
+      ? say("whoApproves.approva.noApproval")
       : r.steps
           .map((st) => {
             const ns = st.approvers.map(nameOf).join(say("whoApproves.approva.e"));
@@ -199,7 +199,7 @@ function Summary({ rules, fmt, nameOf }: { rules: Rule[]; fmt: Fmt; nameOf: (a: 
       ))}
       {rules.length > shown.length && (
         <span className="text-[12.5px] text-muted">
-          {t("whoApproves.approva.indice.altri", { count: rules.length - shown.length })}
+          {t("whoApproves.approva.indice.others_m", { count: rules.length - shown.length })}
         </span>
       )}
     </>
@@ -389,7 +389,7 @@ function PolicyCard({
     for (const g of choices.data?.groups ?? []) m[`group:${g.key}`] = g.name;
     return m;
   }, [p, choices.data]);
-  const nameOf = (a: Approver) => names[approverKey(a)] ?? say("whoApproves.approva.nonTrovato");
+  const nameOf = (a: Approver) => names[approverKey(a)] ?? say("whoApproves.approva.notFound");
   const incomplete =
     draft.rules.some((r) =>
       r.steps.some((s) => s.approvers.some((a) => !(a.role ?? a.body ?? a.group ?? a.member ?? "").trim())),
@@ -410,7 +410,7 @@ function PolicyCard({
         : whoApprovesApi.save(id!, p!.version, clean, restoredFrom ?? undefined),
     onSuccess: (d) => {
       // Un solo punto che legge l'esito del salvataggio di un ripristino (casa/restore.tsx).
-      setOutcome(restoredFrom !== null ? restoreOutcome(d, t("whoApproves.approva.pubblicato")) : null);
+      setOutcome(restoredFrom !== null ? restoreOutcome(d, t("whoApproves.approva.published")) : null);
       setRestoredFrom(null);
       // Quattro occhi: chi non amministra prepara la modifica (202), l'iter resta com'è finché non è approvata.
       if (isProposed(d)) {
@@ -441,7 +441,7 @@ function PolicyCard({
         data-testid="chi-approva-politica"
       >
         <h3 className="m-0 text-[15px] font-semibold">{title}</h3>
-        <p className="m-0 text-[12.5px] text-muted">{t("whoApproves.approva.nessunoScelto")}</p>
+        <p className="m-0 text-[12.5px] text-muted">{t("whoApproves.approva.noneChosen")}</p>
       </section>
     );
   }
@@ -477,7 +477,7 @@ function PolicyCard({
           <Summary rules={saved.rules} fmt={fmt} nameOf={nameOf} />
           {/* Al caricamento la bozza è vuota per un attimo («dirty» senza regole): non è una bozza vera. */}
           {dirty && draft.rules.length > 0 && (
-            <span className="text-[12px] font-semibold text-flag">{t("whoApproves.approva.bozzaAperta")}</span>
+            <span className="text-[12px] font-semibold text-flag">{t("whoApproves.approva.draftOpen")}</span>
           )}
         </span>
       </section>
@@ -500,11 +500,11 @@ function PolicyCard({
           )}
         </div>
         {p && <Managers p={p} />}
-        {creating && <p className="m-0 text-[12.5px] text-muted">{t("whoApproves.approva.daCreare")}</p>}
+        {creating && <p className="m-0 text-[12.5px] text-muted">{t("whoApproves.approva.toCreate")}</p>}
       </div>
       {p && p.open_requests > 0 && (
         <p className="m-0 text-[12.5px] text-muted">
-          {t("whoApproves.approva.aperteOra", { count: p.open_requests, ...whatOf(fmt, p.open_requests) })}
+          {t("whoApproves.approva.openNow", { count: p.open_requests, ...whatOf(fmt, p.open_requests) })}
         </p>
       )}
       <AmbiguousBodies rules={edit ? draft.rules : saved.rules} ambiguous={p?.ambiguous ?? {}} />
@@ -575,8 +575,8 @@ function PolicyCard({
           incomplete={incomplete}
           incompleteText={
             hasEmptyIf(draft.rules)
-              ? t("whoApproves.approva.condizione.incompleta")
-              : t("whoApproves.approva.incompleta")
+              ? t("whoApproves.approva.condizione.incomplete")
+              : t("whoApproves.approva.incomplete")
           }
           changes={
             creating
@@ -607,7 +607,7 @@ function PolicyCard({
       )}
       {edit && restoredFrom !== null && (
         <p role="status" className="m-0 text-[12.5px] text-muted" data-testid="chi-approva-ripristino">
-          {t("settings.torna.politica.caricata", { n: restoredFrom })}
+          {t("settings.torna.politica.uploaded", { n: restoredFrom })}
         </p>
       )}
       {!edit &&
@@ -616,7 +616,7 @@ function PolicyCard({
           <RestoreOutcome esito={esito} />
         ) : (
           <p role="status" className="m-0 text-[12.5px] text-ok">
-            {t("whoApproves.approva.pubblicato")}
+            {t("whoApproves.approva.published")}
           </p>
         ))}
       {edit && <Advanced rules={draft.rules} fmt={fmt} onChange={setRules} />}
@@ -633,14 +633,14 @@ function Managers({ p }: { p: PolicyDetail }) {
       m.owner && m.kind === "group"
         ? t("owners.owns.group", { name: m.name, people: t("owners.people", { count: m.people ?? 0 }) })
         : m.kind === "group"
-          ? t("whoApproves.approva.gestisce.gruppo", { name: m.name })
+          ? t("whoApproves.approva.manages.gruppo", { name: m.name })
           : m.name,
     )
     .join(", ");
   return (
     <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-[12.5px]" data-testid="chi-approva-gestisce">
-      <span>{t("whoApproves.approva.gestisce", { who: who || t("whoApproves.approva.gestisce.admin") })}</span>
-      {!p.can_edit && <span className="font-semibold text-muted">{t("whoApproves.approva.solaLettura")}</span>}
+      <span>{t("whoApproves.approva.manages", { who: who || t("whoApproves.approva.manages.admin") })}</span>
+      {!p.can_edit && <span className="font-semibold text-muted">{t("whoApproves.approva.readOnly")}</span>}
     </p>
   );
 }
@@ -775,7 +775,7 @@ function ThresholdTable({
                       className="touch-44 mt-1 block text-[12px] font-normal text-muted underline hover:text-danger"
                       onClick={() => onChange(rules.filter((_, j) => j !== i))}
                     >
-                      {t("whoApproves.approva.togliSoglia", { soglia: label })}
+                      {t("whoApproves.approva.dropThreshold", { soglia: label })}
                     </button>
                   )}
                 </th>
@@ -802,12 +802,12 @@ function ThresholdTable({
       </table>
       {edit && thresholds && (
         <button type="button" className="btn self-start" onClick={() => onChange(addThreshold(rules, fmt))}>
-          {t("whoApproves.approva.aggiungiSoglia")}
+          {t("whoApproves.approva.addThreshold")}
         </button>
       )}
       {edit && !thresholds && canIf && (
         <button type="button" className="btn self-start" onClick={() => onChange(addConditionRule(rules))}>
-          {t("whoApproves.approva.condizione.aggiungiRegola")}
+          {t("whoApproves.approva.condizione.addRule")}
         </button>
       )}
     </div>
@@ -842,7 +842,7 @@ function IfEditor({
         className="touch-44 mt-1 block text-[12.5px] font-normal text-accent underline"
         onClick={() => onChange({ ...rule.when, if: "" })}
       >
-        {t("whoApproves.approva.condizione.aggiungi", { n })}
+        {t("whoApproves.approva.condizione.add", { n })}
       </button>
     );
   }
@@ -866,7 +866,7 @@ function IfEditor({
           onChange(rest);
         }}
       >
-        {t("whoApproves.approva.condizione.togli", { n })}
+        {t("whoApproves.approva.condizione.drop", { n })}
       </button>
     </div>
   );
@@ -887,8 +887,8 @@ function BoundEditor({
   const t = useT();
   const { lte, gt } = boundsOf(rule.when, fmt.kind);
   const field = (which: "lte" | "gt", v: number | undefined) => {
-    const label = t(which === "lte" ? "whoApproves.approva.fino" : "whoApproves.approva.oltre");
-    const aria = t("whoApproves.approva.valoreSoglia", { n, cosa: label });
+    const label = t(which === "lte" ? "whoApproves.approva.fino" : "whoApproves.approva.beyond");
+    const aria = t("whoApproves.approva.thresholdValue", { n, cosa: label });
     if (fmt.kind === "risk" && fmt.levels && fmt.levels.length > 0) {
       return (
         <Select
@@ -937,19 +937,19 @@ function BoundEditor({
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-normal">
       {gt != null && (
         <>
-          <span>{t("whoApproves.approva.oltre")}</span>
+          <span>{t("whoApproves.approva.beyond")}</span>
           {field("gt", gt)}
         </>
       )}
       {lte != null && (
         <>
-          <span>{gt != null ? t("whoApproves.approva.eFinoA") : t("whoApproves.approva.fino")}</span>
+          <span>{gt != null ? t("whoApproves.approva.andUntil") : t("whoApproves.approva.fino")}</span>
           {field("lte", lte)}
         </>
       )}
       {rule.when.driver && (
         <span className="text-[12px] text-muted">
-          {t("whoApproves.approva.soglia.driver", { driver: rule.when.driver })}
+          {t("whoApproves.approva.threshold.driver", { driver: rule.when.driver })}
         </span>
       )}
     </span>
@@ -988,11 +988,11 @@ function StepsCell({
 }: StepsProps) {
   const t = useT();
   if (!edit) {
-    if (steps.length === 0) return <span className="text-muted">{t("whoApproves.approva.nessunaApprovazione")}</span>;
+    if (steps.length === 0) return <span className="text-muted">{t("whoApproves.approva.noApproval")}</span>;
     return (
       <ol
         className="m-0 flex list-none flex-wrap items-center gap-x-1.5 gap-y-1 p-0"
-        aria-label={t("whoApproves.approva.passiDi", { soglia: label })}
+        aria-label={t("whoApproves.approva.stepsOf", { soglia: label })}
       >
         {steps.map((s, i) => (
           <li key={i} className="inline-flex items-center gap-1.5">
@@ -1014,7 +1014,7 @@ function StepsCell({
               )}
             </span>
             {s.approvers.some((a) => ambiguous[approverKey(a)]) && (
-              <span className="text-[12px] font-semibold text-flag">{t("committees.organi.ambiguoBreve")}</span>
+              <span className="text-[12px] font-semibold text-flag">{t("committees.organi.ambiguousShort")}</span>
             )}
           </li>
         ))}
@@ -1032,11 +1032,11 @@ function StepsCell({
     // Come in lettura: i passi uno dopo l'altro, con la freccia; sul telefono uno sotto l'altro.
     <ol
       className="m-0 flex min-w-0 list-none flex-col gap-2 p-0 md:flex-row md:flex-wrap md:items-start"
-      aria-label={t("whoApproves.approva.passiDi", { soglia: label })}
+      aria-label={t("whoApproves.approva.stepsOf", { soglia: label })}
     >
       {steps.length === 0 && (
         <li className="self-center text-muted">
-          {needsSteps ? t("whoApproves.approva.serveUnPasso") : t("whoApproves.approva.nessunaApprovazione")}
+          {needsSteps ? t("whoApproves.approva.serveUnPasso") : t("whoApproves.approva.noApproval")}
         </li>
       )}
       {steps.map((s, i) => (
@@ -1050,7 +1050,7 @@ function StepsCell({
             <span className="label text-muted">{t("whoApproves.approva.passoN", { n: i + 1 })}</span>
             {s.approvers.map((a, k) => (
               <div key={k} className="flex min-w-0 flex-wrap items-center gap-2">
-                {k > 0 && <span className="text-[12px] text-muted">{t("whoApproves.approva.insiemeA")}</span>}
+                {k > 0 && <span className="text-[12px] text-muted">{t("whoApproves.approva.setA")}</span>}
                 <ApproverPicker
                   value={a}
                   n={i + 1}
@@ -1069,7 +1069,7 @@ function StepsCell({
                 <button
                   type="button"
                   className="touch-44 inline-flex items-center text-[12px] text-muted underline hover:text-danger"
-                  aria-label={t("whoApproves.approva.togliApprovatore", { name: nameOf(a), n: i + 1 })}
+                  aria-label={t("whoApproves.approva.dropApprover", { name: nameOf(a), n: i + 1 })}
                   onClick={() =>
                     setStep(
                       i,
@@ -1077,7 +1077,7 @@ function StepsCell({
                     )
                   }
                 >
-                  {t("whoApproves.approva.togli")}
+                  {t("whoApproves.approva.drop")}
                 </button>
               </div>
             ))}
@@ -1086,7 +1086,7 @@ function StepsCell({
               className="touch-44 inline-flex items-center self-start text-[12.5px] text-accent underline"
               onClick={() => setStep(i, [...s.approvers, { role: "" }])}
             >
-              {t("whoApproves.approva.aggiungiInsieme")}
+              {t("whoApproves.approva.addSet")}
             </button>
             {/* «devono firmare tutti» è la scelta iniziale; «ne basta uno» chiude il passo alla prima firma. */}
             <fieldset className="m-0 flex flex-col gap-0.5 border-0 p-0" data-testid="chi-approva-modo">
@@ -1140,7 +1140,7 @@ function StepsCell({
           className="touch-44 inline-flex items-center text-[12.5px] font-semibold text-accent underline"
           onClick={() => onChange([...steps, { approvers: [{ role: "" }], mode: "all" }])}
         >
-          {t("whoApproves.approva.aggiungiDopo")}
+          {t("whoApproves.approva.addAfter")}
         </button>
       </li>
     </ol>
@@ -1181,15 +1181,15 @@ function ApproverPicker({
   ];
   // Un ruolo o un organo che non c'è più resta visibile, segnalato.
   if ((value.role || value.body || value.group) && !options.some((o) => o.value === key))
-    options.unshift({ value: key, label: names[key] ?? t("whoApproves.approva.nonTrovato") });
+    options.unshift({ value: key, label: names[key] ?? t("whoApproves.approva.notFound") });
   const picked = value.member !== undefined ? "member:" : value.role || value.body || value.group ? key : "";
   return (
     <>
       <OptionSelect
         className="field w-auto min-w-48 max-w-full py-1"
-        aria-label={t("whoApproves.approva.sceltaApprovatore", { n })}
+        aria-label={t("whoApproves.approva.approverChoice", { n })}
         options={options}
-        placeholder={t("whoApproves.approva.scegli")}
+        placeholder={t("whoApproves.approva.choose")}
         value={picked}
         onChange={(v) =>
           onChange(
@@ -1205,14 +1205,14 @@ function ApproverPicker({
       />
       {ambiguous[key] && (
         <span className="basis-full text-[12px] font-semibold text-flag">
-          {t("committees.organi.ambiguo", { names: ambiguous[key].map((b) => b.name).join(", ") })}
+          {t("committees.organi.ambiguous", { names: ambiguous[key].map((b) => b.name).join(", ") })}
         </span>
       )}
       {value.member !== undefined && (
         <EntitySelect
           kind="member"
           className="field w-auto min-w-48 max-w-full py-1"
-          aria-label={t("whoApproves.approva.sceltaPersona", { n })}
+          aria-label={t("whoApproves.approva.personChoice", { n })}
           value={value.member}
           hints={value.member ? { [value.member]: names[`member:${value.member}`] ?? "" } : undefined}
           filter={(o) => !o.requester}
@@ -1339,7 +1339,7 @@ function ChangesBar({
   if (!dirty) {
     return published ? (
       <p role="status" className="m-0 text-[12.5px] text-ok">
-        {t("whoApproves.approva.pubblicato")}
+        {t("whoApproves.approva.published")}
       </p>
     ) : null;
   }
@@ -1387,13 +1387,13 @@ function ChangesBar({
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary" disabled={blocked || pending} onClick={onPublish}>
           {pending
-            ? t("whoApproves.approva.pubblicando")
+            ? t("whoApproves.approva.publishing")
             : warnings.length > 0
-              ? t("whoApproves.approva.cambia.pubblicaComunque")
+              ? t("whoApproves.approva.cambia.publishAnyway")
               : t("whoApproves.approva.pubblica")}
         </button>
         <button type="button" className="btn" disabled={pending} onClick={onDiscard}>
-          {t("whoApproves.approva.scarta")}
+          {t("whoApproves.approva.discard")}
         </button>
       </div>
       <ErrorNote error={error} />
@@ -1422,7 +1422,7 @@ function History({
     queryFn: () => whoApprovesApi.history(id),
     enabled: open,
   });
-  const who = (n: string | null) => n ?? t("whoApproves.approva.qualcuno");
+  const who = (n: string | null) => n ?? t("whoApproves.approva.someone");
   return (
     <details
       className="text-[12.5px]"
@@ -1440,15 +1440,15 @@ function History({
             <li key={v.version} className="flex flex-col gap-0.5 border-b border-hair pb-1.5">
               <span className="flex flex-wrap gap-x-2">
                 <span className="font-semibold">{t("whoApproves.approva.versione", { n: v.version })}</span>
-                {v.current && <span className="text-ok">{t("whoApproves.approva.inVigore")}</span>}
+                {v.current && <span className="text-ok">{t("whoApproves.approva.inForce")}</span>}
                 <span className="text-muted">
                   {v.at
-                    ? t("whoApproves.approva.scrittaDa", { who: who(v.by), when: fmtDateTime(v.at) })
+                    ? t("whoApproves.approva.writtenBy", { who: who(v.by), when: fmtDateTime(v.at) })
                     : t("whoApproves.approva.iniziale")}
                 </span>
                 {v.replaced_at && (
                   <span className="text-muted">
-                    {t("whoApproves.approva.sostituitaDa", {
+                    {t("whoApproves.approva.replacedBy", {
                       who: who(v.replaced_by),
                       when: fmtDateTime(v.replaced_at),
                     })}
@@ -1473,7 +1473,7 @@ function History({
                 {(v.rules.rules ?? []).map((r, i, all) => {
                   const line =
                     r.steps.length === 0
-                      ? say("whoApproves.approva.nessunaApprovazione")
+                      ? say("whoApproves.approva.noApproval")
                       : r.steps
                           .map((st) => {
                             const ns = st.approvers.map(nameOf);
@@ -1508,15 +1508,15 @@ function Advanced({ rules, fmt, onChange }: { rules: Rule[]; fmt: Fmt; onChange:
   return (
     <details className="text-[12.5px]" data-testid="chi-approva-avanzate">
       <summary className="touch-44 inline-flex cursor-pointer items-center text-muted">
-        {t("whoApproves.approva.avanzate")}
+        {t("whoApproves.approva.advanced_f_pl")}
       </summary>
-      <p className="m-0 mt-1 text-muted">{t("whoApproves.approva.avanzateHelp")}</p>
+      <p className="m-0 mt-1 text-muted">{t("whoApproves.approva.advancedHelp")}</p>
       {rules.map((r, i) => {
         const text = stepsText(r.steps);
         const label = thresholdLabel(rules, i, fmt);
         return (
           <label key={`${i}-${text}`} className="mt-1.5 flex flex-col gap-1">
-            <span className="text-muted">{t("whoApproves.approva.avanzatePassi", { soglia: label })}</span>
+            <span className="text-muted">{t("whoApproves.approva.advancedSteps", { soglia: label })}</span>
             <input
               className="field font-mono text-[12.5px]"
               defaultValue={text}
@@ -1546,7 +1546,7 @@ function AmbiguousBodies({ rules, ambiguous }: { rules: Rule[]; ambiguous: Recor
       role="note"
       data-testid="chi-approva-ambiguo"
     >
-      {t("committees.organi.ambiguoAvviso", { names })}
+      {t("committees.organi.ambiguousWarning", { names })}
     </p>
   );
 }

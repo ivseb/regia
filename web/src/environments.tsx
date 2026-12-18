@@ -17,12 +17,12 @@ const PRODUZIONE = /^(production|prod|produzione)$/i;
  */
 export const environmentName = (environment: string): string =>
   PRODUZIONE.test(environment.trim())
-    ? tr("panels.amb.produzione")
+    ? tr("panels.env.produzione")
     : environment || tr("environments.pubblicata.breve");
 
 /** Vero se, oltre al nome, serve dire che è produzione (un ambiente di produzione con un altro nome, per esempio «live»). */
 export const needsProductionLabel = (name: string, production: boolean | undefined): boolean =>
-  !!production && environmentName(name).toLowerCase() !== tr("panels.amb.produzione").toLowerCase();
+  !!production && environmentName(name).toLowerCase() !== tr("panels.env.produzione").toLowerCase();
 
 /** Un ambiente come lo vede Regia nei deploy, con il suo nome: Regia non impone int, pre o prod. */
 export type EnvColumn = { name: string; production: boolean };
@@ -262,17 +262,17 @@ export function ChosenEnvironment({
 }) {
   return (
     <label className={`flex items-center gap-2 ${className ?? ""}`} data-testid="ambiente-scelto">
-      <span className="label text-muted">{tr("environments.stai_guardando")}</span>
+      <span className="label text-muted">{tr("environments.you_are_viewing")}</span>
       <Select
         className="field py-1.5"
         value={env}
         onChange={(e) => setEnv(e.target.value)}
-        aria-label={tr("environments.stai_guardando")}
+        aria-label={tr("environments.you_are_viewing")}
       >
         <option value={ALL_ENVS}>{tr("environments.tutti")}</option>
         {envs.map((e) => (
           <option key={e.name} value={e.name}>
-            {e.production ? tr("environments.produzione_nome", { name: e.name }) : e.name}
+            {e.production ? tr("environments.production_name", { name: e.name }) : e.name}
           </option>
         ))}
       </Select>
@@ -347,7 +347,7 @@ export function ThirdPartyLabel({ origin }: { origin?: string | null }) {
   return (
     <span
       className="border border-hair px-1 text-[11px] font-normal whitespace-nowrap text-muted"
-      title={tr("environments.origine.etichetta_title")}
+      title={tr("environments.origine.label_title")}
       data-testid="etichetta-terze-parti"
     >
       {tr("environments.origine.third_party_etichetta")}

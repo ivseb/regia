@@ -33,7 +33,7 @@ export default {
   "docplan.cambia.titolo": "Cosa cambia se salvi",
   "docplan.cambia.calcolo": "Sto confrontando con il piano in vigore…",
   "docplan.cambia.nessuno": "Nessuna differenza con il piano in vigore.",
-  "docplan.cambia.aggiunto": "Nuovo documento «{name}»: serve ai progetti che rispettano la sua condizione.",
+  "docplan.cambia.added_m": "Nuovo documento «{name}»: serve ai progetti che rispettano la sua condizione.",
   "docplan.cambia.tolto": "«{name}» esce dal piano: non si chiede più ai progetti.",
   "docplan.cambia.cambiato": "«{name}»: cambia {fields}.",
   "docplan.cambia.ordine": "Cambia l'ordine dei documenti.",
@@ -48,8 +48,8 @@ export default {
   "docplan.cambia.campo.archived": "l'archiviazione",
   "docplan.cambia.impostazione.space": "Cambia lo spazio dove nascono i documenti.",
   "docplan.cambia.impostazione.gate": "Cambia il comportamento del cancello di fase.",
-  "docplan.cambia.ricalcolo": "Le condizioni cambiate valgono a ogni ricalcolo del piano di un progetto.",
-  "docplan.cambia.esistenti": {
+  "docplan.cambia.recalculation": "Le condizioni cambiate valgono a ogni ricalcolo del piano di un progetto.",
+  "docplan.cambia.existingOnes": {
     one: "{count} documento già esistente nei progetti resta com'è: autore, approvatori e modello valgono solo per quelli che nascono da ora.",
     other:
       "{count} documenti già esistenti nei progetti restano come sono: autore, approvatori e modello valgono solo per quelli che nascono da ora.",
@@ -58,11 +58,11 @@ export default {
   "docplan.storico.titolo": "Versioni precedenti",
   "docplan.storico.nessuna": "Il piano non è ancora stato modificato da qui.",
   "docplan.storico.versione": "Versione {n}",
-  "docplan.storico.inVigore": "in vigore",
-  "docplan.storico.scrittaDa": "scritta da {who} il {when}",
+  "docplan.storico.inForce": "in vigore",
+  "docplan.storico.writtenBy": "scritta da {who} il {when}",
   "docplan.storico.iniziale": "quella di partenza",
-  "docplan.storico.qualcuno": "qualcuno",
-  "docplan.storico.ripresa": "ripresa dalla versione {n}",
+  "docplan.storico.someone": "qualcuno",
+  "docplan.storico.resumed": "ripresa dalla versione {n}",
   "docplan.storico.torna": "Torna a questa",
   "docplan.storico.contenuto": { one: "{count} documento", other: "{count} documenti" },
 } satisfies Source;

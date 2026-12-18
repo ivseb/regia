@@ -72,7 +72,7 @@ export function EditAssignment({ eng, onClose }: { eng: EngagementDetail; onClos
               hints={hints}
               aria-label={tr("governance.auditor.new_controls")}
             />
-            <span className="text-[12px] text-muted">{tr("manageable.audit.controlli_aiuto")}</span>
+            <span className="text-[12px] text-muted">{tr("manageable.audit.controls_help")}</span>
           </>
         ) : (
           <button
@@ -80,7 +80,7 @@ export function EditAssignment({ eng, onClose }: { eng: EngagementDetail; onClos
             className="touch-44 self-start text-[12.5px] text-accent underline"
             onClick={() => setChangeControls(true)}
           >
-            {tr("manageable.audit.cambia_controlli", { count: eng.controls })}
+            {tr("manageable.audit.change_controls", { count: eng.controls })}
           </button>
         )}
       </div>

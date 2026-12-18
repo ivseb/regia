@@ -57,7 +57,7 @@ const TABS: { key: PolicyTab; label: string }[] = [
   {
     key: "adoption",
     get label() {
-      return tr("governance.pipelinepolicy.adozione");
+      return tr("governance.pipelinepolicy.adoption");
     },
   },
   {
@@ -134,8 +134,8 @@ function ModeCell({ value, onChange, label }: { value: Mode; onChange: (m: Mode)
       type="button"
       className={`min-w-[78px] border px-2 py-1 text-[12.5px] font-semibold ${modeClass(value)}`}
       onClick={() => onChange(next)}
-      aria-label={tr("governance.pipelinepolicy.cambia_in", { label, p: MODE_NAME[value], p2: MODE_NAME[next] })}
-      title={tr("governance.pipelinepolicy.passa_a", { p: MODE_NAME[next].toLowerCase() })}
+      aria-label={tr("governance.pipelinepolicy.change_to", { label, p: MODE_NAME[value], p2: MODE_NAME[next] })}
+      title={tr("governance.pipelinepolicy.switch_to", { p: MODE_NAME[next].toLowerCase() })}
     >
       {MODE_NAME[value]}
     </button>
@@ -196,15 +196,15 @@ function Chips({
           </button>
         ))}
         {all.length === 0 && !addable && (
-          <span className="text-[12.5px] text-muted">{tr("governance.pipelinepolicy.nessun_valore")}</span>
+          <span className="text-[12.5px] text-muted">{tr("governance.pipelinepolicy.no_value")}</span>
         )}
       </div>
       {addable && (
         <input
           className="field max-w-[260px] py-1.5 text-[12.5px]"
-          placeholder={tr("governance.pipelinepolicy.altro_valore_poi_invio")}
+          placeholder={tr("governance.pipelinepolicy.other_value_then_enter")}
           value={text}
-          aria-label={tr("governance.pipelinepolicy.aggiungi_un_valore_a", { label })}
+          aria-label={tr("governance.pipelinepolicy.add_a_value_to", { label })}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== "Enter") return;
@@ -229,15 +229,13 @@ function condSummary(c: PolicyClass, exposureOn: boolean): string {
           .join(tr("governance.pipelinepolicy.o")),
       }),
     );
-  if (c.critical_function === "yes") p.push(tr("governance.pipelinepolicy.funzione_critica_dora"));
-  if (c.critical_function === "no") p.push(tr("governance.pipelinepolicy.senza_funzione_critica"));
+  if (c.critical_function === "yes") p.push(tr("governance.pipelinepolicy.critical_function_dora"));
+  if (c.critical_function === "no") p.push(tr("governance.pipelinepolicy.no_critical_function"));
   if (c.data?.length)
     p.push(tr("governance.pipelinepolicy.dati", { values: c.data.join(tr("governance.pipelinepolicy.o")) }));
   if (exposureOn && c.exposure?.length)
-    p.push(
-      tr("governance.pipelinepolicy.esposizione_2", { values: c.exposure.join(tr("governance.pipelinepolicy.o")) }),
-    );
-  return p.length ? p.join(", ") : tr("governance.pipelinepolicy.tutte_le_altre");
+    p.push(tr("governance.pipelinepolicy.exposure_2", { values: c.exposure.join(tr("governance.pipelinepolicy.o")) }));
+  return p.length ? p.join(", ") : tr("governance.pipelinepolicy.all_the_others");
 }
 
 // ---------------------------------------------------------------------
@@ -249,12 +247,12 @@ export function PipelinePolicyPage({ tab, from }: { tab: PolicyTab; from?: numbe
     <>
       <PageHeader
         path={crumbs("configuration", "devsecops", "policy")}
-        title={tr("governance.pipelinepolicy.politica_della_pipeline")}
+        title={tr("governance.pipelinepolicy.pipeline_policy")}
       />
       <TabRail>
         <div
           role="tablist"
-          aria-label={tr("governance.compliance.sezioni")}
+          aria-label={tr("governance.compliance.sections")}
           className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7"
         >
           {TABS.map((t) => (
@@ -314,14 +312,12 @@ function MatrixTab({ state, fromVersion }: { state: PolicyState; fromVersion?: n
     if (prefill) sessionStorage.removeItem(PREFILL_KEY);
   }, [prefill]);
   if (fromVersion && old.isPending)
-    return (
-      <p className="m-0 text-muted">{tr("governance.pipelinepolicy.caricamento_della_versione", { fromVersion })}</p>
-    );
+    return <p className="m-0 text-muted">{tr("governance.pipelinepolicy.loading_the_version", { fromVersion })}</p>;
   if (prefill && state.version === baseVersion) {
     return (
       <>
         <p className="m-0 max-w-3xl border-l-2 border-accent pl-3" data-testid="politica-precompilata">
-          {tr("adherence.osservata.precompilata")}
+          {tr("adherence.osservata.prefilled")}
         </p>
         <MatrixEditor
           key={`${state.version}-precompilata`}
@@ -359,7 +355,7 @@ function MatrixEditor({
   const [draft, setDraft] = useState<PolicyDef>(() => structuredClone(initial));
   const [sel, setSel] = useState(0); // classe aperta nelle condizioni; classes.length = quella di ripiego
   const [note, setNote] = useState(
-    restored ? tr("governance.pipelinepolicy.ripristina_la_versione", { restored }) : (initialNote ?? ""),
+    restored ? tr("governance.pipelinepolicy.restore_the_version", { restored }) : (initialNote ?? ""),
   );
   const edit = (fn: (d: PolicyDef) => void) =>
     setDraft((d) => {
@@ -399,7 +395,7 @@ function MatrixEditor({
       while (d.classes.some((c) => c.key === `classe_${n}`) || d.fallback.key === `classe_${n}`) n++;
       d.classes.push({
         key: `classe_${n}`,
-        name: tr("governance.pipelinepolicy.nuova_classe", { n }),
+        name: tr("governance.pipelinepolicy.new_class", { n }),
         modes: { ...d.fallback.modes },
       });
     });
@@ -425,23 +421,23 @@ function MatrixEditor({
       <div className="flex min-w-0 flex-col gap-7">
         <p className="m-0 max-w-2xl text-muted">
           <Trans
-            k="governance.pipelinepolicy.per_ogni_classe_di_applicazione_scegli"
+            k="governance.pipelinepolicy.for_each_application_class_choose"
             slots={{
               block: <strong className="text-fg">{tr("governance.pipelinepolicy.blocca")}</strong>,
               warn: <strong className="text-fg">{tr("governance.pipelinepolicy.avviso")}</strong>,
               off: <strong className="text-fg">{tr("governance.pipelinepolicy.spento")}</strong>,
             }}
           />
-          {!state.configured && tr("governance.pipelinepolicy.questa_e_una_proposta_di")}
+          {!state.configured && tr("governance.pipelinepolicy.this_is_a_proposal_of")}
         </p>
         {restored && (
           <p className="m-0 border-l-2 border-accent pl-3">
-            {tr("governance.pipelinepolicy.stai_modificando_una_copia_della", { restored })}
+            {tr("governance.pipelinepolicy.you_are_editing_a_copy_of_the", { restored })}
           </p>
         )}
 
-        <section className="flex flex-col gap-3" aria-label={tr("governance.pipelinepolicy.matrice_dei_controlli")}>
-          <SectionTitle>{tr("governance.pipelinepolicy.classi_e_controlli")}</SectionTitle>
+        <section className="flex flex-col gap-3" aria-label={tr("governance.pipelinepolicy.controls_matrix")}>
+          <SectionTitle>{tr("governance.pipelinepolicy.classes_and_controls")}</SectionTitle>
           {narrow ? (
             <div className="flex flex-col gap-3">
               <label className="flex flex-col gap-1">
@@ -487,7 +483,7 @@ function MatrixEditor({
                           className={`flex w-full flex-col items-start gap-0.5 bg-transparent p-0 text-left ${sel === i ? "text-accent" : "text-fg"}`}
                           onClick={() => setSel(i)}
                           aria-pressed={sel === i}
-                          title={tr("governance.pipelinepolicy.modifica_le_condizioni_di_questa")}
+                          title={tr("governance.pipelinepolicy.edit_conditions_of_this")}
                         >
                           <span className="text-[13px] font-semibold">{c.name}</span>
                           <span className="max-w-[170px] text-[11.5px] font-normal text-muted">
@@ -522,14 +518,14 @@ function MatrixEditor({
           {!ro && (
             <div>
               <button type="button" className="btn" onClick={addClass} disabled={draft.classes.length >= 12}>
-                {tr("governance.pipelinepolicy.aggiungi_una_classe")}
+                {tr("governance.pipelinepolicy.add_a_class")}
               </button>
             </div>
           )}
         </section>
 
-        <section className="flex flex-col gap-3" aria-label={tr("governance.pipelinepolicy.classe_selezionata")}>
-          <SectionTitle>{tr("governance.pipelinepolicy.classe_2", { name: selClass.name })}</SectionTitle>
+        <section className="flex flex-col gap-3" aria-label={tr("governance.pipelinepolicy.selected_class")}>
+          <SectionTitle>{tr("governance.pipelinepolicy.class_2", { name: selClass.name })}</SectionTitle>
           <label className="flex max-w-sm flex-col gap-1">
             <span className="label">{tr("governance.compliance.nome")}</span>
             <input
@@ -540,7 +536,7 @@ function MatrixEditor({
             />
           </label>
           {isFallback ? (
-            <p className="m-0 max-w-xl text-muted">{tr("governance.pipelinepolicy.vale_per_le_applicazioni_che")}</p>
+            <p className="m-0 max-w-xl text-muted">{tr("governance.pipelinepolicy.applies_to_applications_that")}</p>
           ) : (
             <div className="flex flex-col gap-4">
               <Chips
@@ -550,10 +546,10 @@ function MatrixEditor({
                 onChange={(v) => patchClass(sel, (c) => void (c.criticality = v))}
               />
               <div className="flex flex-col gap-1.5">
-                <span className="label">{tr("governance.pipelinepolicy.funzione_critica_dora_2")}</span>
+                <span className="label">{tr("governance.pipelinepolicy.critical_function_dora_2")}</span>
                 <div
                   role="radiogroup"
-                  aria-label={tr("governance.pipelinepolicy.funzione_critica_dora_2")}
+                  aria-label={tr("governance.pipelinepolicy.critical_function_dora_2")}
                   className="flex max-w-sm"
                 >
                   {(
@@ -577,7 +573,7 @@ function MatrixEditor({
                 </div>
               </div>
               <Chips
-                label={tr("governance.pipelinepolicy.classificazione_dei_dati")}
+                label={tr("governance.pipelinepolicy.data_classification")}
                 addable
                 options={state.observed.data.map((v): [string, string] => [v, v])}
                 value={selClass.data ?? []}
@@ -603,7 +599,7 @@ function MatrixEditor({
                       setSel(sel - 1);
                     }}
                   >
-                    {tr("governance.pipelinepolicy.sposta_prima")}
+                    {tr("governance.pipelinepolicy.move_before")}
                   </button>
                   <button
                     type="button"
@@ -614,10 +610,10 @@ function MatrixEditor({
                       setSel(sel + 1);
                     }}
                   >
-                    {tr("governance.pipelinepolicy.sposta_dopo")}
+                    {tr("governance.pipelinepolicy.move_after")}
                   </button>
                   <button type="button" className="btn btn-danger" onClick={() => removeClass(sel)}>
-                    {tr("governance.pipelinepolicy.elimina_la_classe")}
+                    {tr("governance.pipelinepolicy.delete_class")}
                   </button>
                 </div>
               )}
@@ -636,13 +632,13 @@ function MatrixEditor({
             }}
           >
             <label className="flex max-w-xl flex-col gap-1">
-              <span className="label">{tr("governance.pipelinepolicy.nota_della_versione_facoltativa")}</span>
+              <span className="label">{tr("governance.pipelinepolicy.version_note_optional")}</span>
               <input
                 className="field"
                 value={note}
                 maxLength={500}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder={tr("governance.pipelinepolicy.per_esempio_il_sast_diventa")}
+                placeholder={tr("governance.pipelinepolicy.for_example_sast_becomes")}
               />
             </label>
             <PolicyError error={save.error} />
@@ -651,8 +647,8 @@ function MatrixEditor({
                 {save.isPending
                   ? tr("governance.pipelinepolicy.salvo")
                   : state.configured
-                    ? tr("governance.pipelinepolicy.salva_come_versione", { p: state.version + 1 })
-                    : tr("governance.pipelinepolicy.salva_la_prima_versione")}
+                    ? tr("governance.pipelinepolicy.save_as_version", { p: state.version + 1 })
+                    : tr("governance.pipelinepolicy.save_first_version")}
               </button>
               {dirty && state.configured && (
                 <button
@@ -663,23 +659,23 @@ function MatrixEditor({
                     setSel(0);
                   }}
                 >
-                  {tr("governance.pipelinepolicy.annulla_le_modifiche")}
+                  {tr("governance.pipelinepolicy.discard_changes")}
                 </button>
               )}
               {!dirty && state.configured && (
                 <span className="text-muted">
-                  {tr("governance.pipelinepolicy.nessuna_modifica_rispetto_alla_versione", { version: state.version })}
+                  {tr("governance.pipelinepolicy.no_change_from_version", { version: state.version })}
                 </span>
               )}
             </div>
           </form>
         )}
-        {ro && <p className="m-0 text-muted">{tr("governance.pipelinepolicy.serve_il_permesso_di_gestire")}</p>}
+        {ro && <p className="m-0 text-muted">{tr("governance.pipelinepolicy.need_manage_permission")}</p>}
       </div>
 
       <aside
         className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4 lg:self-start"
-        aria-label={tr("governance.pipelinepolicy.cosa_cambia")}
+        aria-label={tr("governance.pipelinepolicy.what_changes")}
       >
         <ImpactPanel
           impact={impact.data}
@@ -741,7 +737,7 @@ function ControlsEditor({
   return (
     <section className="flex flex-col gap-3" aria-label={tr("governance.compliance.controlli")}>
       <SectionTitle>{tr("governance.compliance.controlli")}</SectionTitle>
-      <p className="m-0 max-w-2xl text-muted">{tr("governance.pipelinepolicy.le_pipeline_riportano_i_controlli")}</p>
+      <p className="m-0 max-w-2xl text-muted">{tr("governance.pipelinepolicy.pipelines_report_controls")}</p>
       <ul className="m-0 flex list-none flex-col p-0">
         {draft.controls.map((c: Control, i) => (
           <li
@@ -761,7 +757,7 @@ function ControlsEditor({
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="label">{tr("governance.pipelinepolicy.nomi_alternativi")}</span>
+              <span className="label">{tr("governance.pipelinepolicy.alternative_names")}</span>
               <input
                 className="field font-mono"
                 disabled={ro}
@@ -789,7 +785,7 @@ function ControlsEditor({
                   })
                 }
               >
-                {tr("governance.pipelinepolicy.togli")}
+                {tr("governance.pipelinepolicy.drop")}
               </button>
             )}
           </li>
@@ -797,7 +793,7 @@ function ControlsEditor({
       </ul>
       {unknown.length > 0 && (
         <p className="m-0 text-[12.5px] text-muted">
-          {tr("governance.pipelinepolicy.controlli_che_le_pipeline_riportano")}{" "}
+          {tr("governance.pipelinepolicy.controls_that_pipelines_report")}{" "}
           <span className="font-mono">{unknown.slice(0, 12).join(", ")}</span>
         </p>
       )}
@@ -811,34 +807,32 @@ function ControlsEditor({
         >
           <input
             className="field"
-            placeholder={tr("governance.pipelinepolicy.nuovo_controllo_per_esempio_licenze")}
+            placeholder={tr("governance.pipelinepolicy.new_control_for_example_licenses")}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            aria-label={tr("governance.pipelinepolicy.nome_del_nuovo_controllo")}
+            aria-label={tr("governance.pipelinepolicy.name_of_new_control")}
           />
           <button className="btn" disabled={!name.trim() || draft.controls.length >= 30}>
-            {tr("governance.compliance.aggiungi")}
+            {tr("governance.compliance.add")}
           </button>
         </form>
       )}
       <label className="flex max-w-sm flex-col gap-1">
-        <span className="label">{tr("governance.pipelinepolicy.campo_dell_esposizione")}</span>
+        <span className="label">{tr("governance.pipelinepolicy.exposure_field")}</span>
         <Select
           className="field"
           disabled={ro}
           value={draft.exposure_field ?? ""}
           onChange={(e) => edit((d) => void (d.exposure_field = e.target.value || undefined))}
         >
-          <option value="">{tr("governance.pipelinepolicy.non_usare_l_esposizione")}</option>
+          <option value="">{tr("governance.pipelinepolicy.do_not_use_exposure")}</option>
           {state.fields.map((f) => (
             <option key={f.key} value={f.key}>
               {f.name}
             </option>
           ))}
         </Select>
-        <span className="text-[12px] text-muted">
-          {tr("governance.pipelinepolicy.un_campo_personalizzato_dell_applicazione")}
-        </span>
+        <span className="text-[12px] text-muted">{tr("governance.pipelinepolicy.a_custom_application_field")}</span>
       </label>
     </section>
   );
@@ -862,12 +856,12 @@ function ImpactPanel({
   return (
     <section
       className="flex flex-col gap-3 border-t-2 border-rule pt-3"
-      aria-label={tr("governance.pipelinepolicy.anteprima_dell_impatto")}
+      aria-label={tr("governance.pipelinepolicy.impact_preview")}
       aria-busy={loading}
     >
-      <h3 className="label m-0">{tr("governance.pipelinepolicy.cosa_cambia")}</h3>
+      <h3 className="label m-0">{tr("governance.pipelinepolicy.what_changes")}</h3>
       <ErrorNote error={error} />
-      {!dirty && <p className="m-0 text-muted">{tr("governance.pipelinepolicy.modifica_la_matrice_qui_vedi")}</p>}
+      {!dirty && <p className="m-0 text-muted">{tr("governance.pipelinepolicy.edit_matrix_here_see")}</p>}
       {dirty && !impact && <p className="m-0 text-muted">{tr("governance.compliance.calcolo")}</p>}
       {dirty && impact && (
         <div className={`flex flex-col gap-4 ${loading ? "opacity-60" : ""}`}>
@@ -884,21 +878,21 @@ function ImpactPanel({
               {impact.before_configured ? (
                 <p className="m-0 text-[15px] font-semibold">
                   {impact.changed_apps + impact.changed_services === 0
-                    ? tr("governance.pipelinepolicy.nessuna_applicazione_o_servizio_cambia")
-                    : tr("governance.pipelinepolicy.cambiano_stato", {
-                        apps: tr("governance.pipelinepolicy.n_applicazioni", { count: impact.changed_apps }),
-                        services: tr("governance.pipelinepolicy.n_servizi_cambiano", {
+                    ? tr("governance.pipelinepolicy.no_application_or_service_changes")
+                    : tr("governance.pipelinepolicy.change_status", {
+                        apps: tr("governance.pipelinepolicy.n_applications", { count: impact.changed_apps }),
+                        services: tr("governance.pipelinepolicy.n_services_change", {
                           count: impact.changed_services,
                         }),
                       })}
                 </p>
               ) : (
                 <p className="m-0 text-[15px] font-semibold">
-                  {configured ? "" : tr("governance.pipelinepolicy.prima_versione_ecco_come_si")}
+                  {configured ? "" : tr("governance.pipelinepolicy.first_version_here_is_how")}
                 </p>
               )}
-              <StatusCounts c={impact.after.apps} label={tr("governance.pipelinepolicy.applicazioni_dopo")} />
-              <StatusCounts c={impact.after.services} label={tr("governance.pipelinepolicy.servizi_dopo")} />
+              <StatusCounts c={impact.after.apps} label={tr("governance.pipelinepolicy.applications_after")} />
+              <StatusCounts c={impact.after.services} label={tr("governance.pipelinepolicy.services_after")} />
               <div className="flex flex-col gap-2 border-l-2 border-rule pl-3" data-testid="policy-impact">
                 <strong>{tr("oversight.dry")}</strong>
                 <span>
@@ -949,7 +943,7 @@ function ImpactPanel({
                         <span className="font-medium">{i.name}</span>{" "}
                         <span className="text-muted">
                           {i.kind === "service"
-                            ? tr("governance.pipelinepolicy.servizio_di", { of: i.of ?? "" })
+                            ? tr("governance.pipelinepolicy.service_of", { of: i.of ?? "" })
                             : i.key}
                         </span>
                         <span className="block text-muted">
@@ -960,7 +954,7 @@ function ImpactPanel({
                   </ul>
                 </details>
               )}
-              <ChangeList changes={impact.changes} title={tr("governance.pipelinepolicy.modifiche_alla_politica")} />
+              <ChangeList changes={impact.changes} title={tr("governance.pipelinepolicy.policy_changes")} />
             </>
           )}
         </div>
@@ -980,7 +974,7 @@ export function ChangeList({ changes, title }: { changes: Change[]; title: strin
             {c.text}
             {c.stricter !== undefined && (
               <span className={`ml-1.5 text-[11.5px] font-semibold ${c.stricter ? "text-fg" : "text-muted"}`}>
-                {c.stricter ? tr("governance.pipelinepolicy.piu_severa") : tr("governance.pipelinepolicy.piu_morbida")}
+                {c.stricter ? tr("governance.pipelinepolicy.stricter") : tr("governance.pipelinepolicy.softer")}
               </span>
             )}
           </li>
@@ -1009,7 +1003,7 @@ function VersionsTab({ state }: { state: PolicyState }) {
   const f = from ?? prev;
   const diff = useQuery({ queryKey: ["pol-diff", f, to], queryFn: () => polApi.diff(f, to), enabled: to > 0 });
   if (!state.configured)
-    return <p className="m-0 text-muted">{tr("governance.pipelinepolicy.nessuna_versione_salvata_la_prima")}</p>;
+    return <p className="m-0 text-muted">{tr("governance.pipelinepolicy.no_version_saved_the_first")}</p>;
   return (
     <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
       <section className="flex min-w-0 flex-col gap-2" aria-label={tr("governance.pipelinepolicy.storico")}>
@@ -1046,17 +1040,17 @@ function VersionsTab({ state }: { state: PolicyState }) {
           ))}
         </ul>
       </section>
-      <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.pipelinepolicy.differenze")}>
+      <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.pipelinepolicy.differences")}>
         <SectionTitle>
           {to > 0
-            ? tr("governance.pipelinepolicy.differenze_nella_versione", { to })
-            : tr("governance.pipelinepolicy.differenze")}
+            ? tr("governance.pipelinepolicy.version_differences", { to })
+            : tr("governance.pipelinepolicy.differences")}
         </SectionTitle>
         {to > 0 && (
           <label className="flex max-w-xs items-center gap-2">
-            <span className="whitespace-nowrap text-muted">{tr("governance.pipelinepolicy.rispetto_a")}</span>
+            <span className="whitespace-nowrap text-muted">{tr("governance.pipelinepolicy.compared_to")}</span>
             <Select className="field" value={f} onChange={(e) => setFrom(Number(e.target.value))}>
-              <option value={0}>{tr("governance.pipelinepolicy.nessuna_tutto_e_nuovo")}</option>
+              <option value={0}>{tr("governance.pipelinepolicy.none_all_is_new")}</option>
               {[...new Set([prev, f, ...vs.map((v) => v.version)])]
                 .filter((n) => n > 0 && n < to)
                 .sort((a, b) => b - a)
@@ -1070,14 +1064,14 @@ function VersionsTab({ state }: { state: PolicyState }) {
         )}
         <ErrorNote error={diff.error} />
         {diff.data && diff.data.changes.length === 0 && (
-          <p className="m-0 text-muted">{tr("governance.pipelinepolicy.nessuna_differenza")}</p>
+          <p className="m-0 text-muted">{tr("governance.pipelinepolicy.no_difference")}</p>
         )}
         {diff.data && (
           <ChangeList
             changes={diff.data.changes}
             title={
               diff.data.changes.length === 1
-                ? tr("governance.pipelinepolicy.1_modifica")
+                ? tr("governance.pipelinepolicy.1_edit")
                 : tr("governance.pipelinepolicy.modifiche", { length: diff.data.changes.length })
             }
           />
@@ -1085,7 +1079,7 @@ function VersionsTab({ state }: { state: PolicyState }) {
         {state.can_edit && to > 0 && to !== state.version && (
           <div>
             <Link to="/settings/devsecops/policy" search={{ tab: "matrix", from: to }} className="btn no-underline">
-              {tr("governance.pipelinepolicy.ripristina_nella_matrice")}
+              {tr("governance.pipelinepolicy.restore_in_matrix")}
             </Link>
           </div>
         )}
@@ -1103,7 +1097,7 @@ function AdoptionTab({ state }: { state: PolicyState }) {
   const profiles = useQuery({ queryKey: ["pol-profiles"], queryFn: polApi.profiles });
   const [sel, setSel] = useState<string>("");
   if (profiles.error instanceof ApiError && profiles.error.status === 403) {
-    return <p className="m-0 text-muted">{tr("governance.pipelinepolicy.serve_il_permesso_amministrare_l")}</p>;
+    return <p className="m-0 text-muted">{tr("governance.pipelinepolicy.need_admin_permission_for")}</p>;
   }
   const items = profiles.data?.items ?? [];
   const cur =
@@ -1112,9 +1106,9 @@ function AdoptionTab({ state }: { state: PolicyState }) {
     <div className="flex flex-col gap-5">
       <p className="m-0 max-w-3xl text-muted">
         <Trans
-          k="governance.pipelinepolicy.regia_non_conosce_il_contenuto_dei"
+          k="governance.pipelinepolicy.regia_does_not_know_the_content_of"
           slots={{
-            workflows: <strong className="text-fg">{tr("governance.pipelinepolicy.workflow_riusabili")}</strong>,
+            workflows: <strong className="text-fg">{tr("governance.pipelinepolicy.reusable_workflows")}</strong>,
           }}
         />
       </p>
@@ -1122,11 +1116,11 @@ function AdoptionTab({ state }: { state: PolicyState }) {
       {profiles.data && items.length === 0 && (
         <p className="m-0">
           <Trans
-            k="governance.pipelinepolicy.non_c_e_nessun_profilo_di"
+            k="governance.pipelinepolicy.there_is_no_profile_of"
             slots={{
               link: (
                 <Link to="/settings/integrations/github" search={{ tab: "profiles" }}>
-                  {tr("governance.pipelinepolicy.configurazione_github_profili_di_pipeline")}
+                  {tr("governance.pipelinepolicy.github_configuration_pipeline_profiles")}
                 </Link>
               ),
             }}
@@ -1189,7 +1183,7 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
         profile.id,
         profile.name,
         { ...profile.definition, adoption: clean },
-        tr("governance.pipelinepolicy.template_di_adozione"),
+        tr("governance.pipelinepolicy.adoption_template"),
       );
     },
     onSuccess: () => {
@@ -1203,7 +1197,7 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
       while (s.templates.some((t) => t.key === `template_${n}`)) n++;
       s.templates.push({
         key: `template_${n}`,
-        name: tr("governance.pipelinepolicy.nuovo_template"),
+        name: tr("governance.pipelinepolicy.new_template"),
         uses: "",
         default: s.templates.length === 0,
       });
@@ -1220,7 +1214,7 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
       }}
     >
       <section className="flex flex-col gap-3">
-        <SectionTitle>{tr("governance.pipelinepolicy.file_generati")}</SectionTitle>
+        <SectionTitle>{tr("governance.pipelinepolicy.generated_files")}</SectionTitle>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <label className="flex flex-col gap-1">
             <span className="label">{tr("governance.pipelinepolicy.workflow")}</span>
@@ -1232,7 +1226,7 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("governance.pipelinepolicy.file_dei_controlli")}</span>
+            <span className="label">{tr("governance.pipelinepolicy.controls_file")}</span>
             <input
               className="field font-mono"
               placeholder=".github/pipeline.yml"
@@ -1241,7 +1235,7 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("governance.pipelinepolicy.chiave_dei_controlli_nel_file")}</span>
+            <span className="label">{tr("governance.pipelinepolicy.control_keys_in_file")}</span>
             <input
               className="field font-mono"
               /* i18n-ok: chiave del file di configurazione */ placeholder="checks"
@@ -1250,10 +1244,10 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="label">{tr("governance.pipelinepolicy.branch_che_avviano_il_workflow")}</span>
+            <span className="label">{tr("governance.pipelinepolicy.branches_that_start_the_workflow")}</span>
             <input
               className="field font-mono"
-              placeholder={tr("governance.pipelinepolicy.il_branch_predefinito")}
+              placeholder={tr("governance.pipelinepolicy.default_branch")}
               value={(spec.branches ?? []).join(", ")}
               onChange={(e) =>
                 edit(
@@ -1270,9 +1264,9 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
       </section>
 
       <section className="flex flex-col gap-3">
-        <SectionTitle>{tr("governance.pipelinepolicy.parametri_chiesti_nella_procedura")}</SectionTitle>
+        <SectionTitle>{tr("governance.pipelinepolicy.parameters_asked_in_procedure")}</SectionTitle>
         <p className="m-0 text-[12.5px] text-muted">
-          {tr("governance.pipelinepolicy.si_usano_nei_valori_dei_template", {
+          {tr("governance.pipelinepolicy.used_in_template_values", {
             example: getLang() === "en" ? "{name}" : "{nome}",
             available: "{application}, {service}, {repository}, {default_branch}",
           })}
@@ -1299,7 +1293,7 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="label">{tr("governance.pipelinepolicy.predefinito")}</span>
+              <span className="label">{tr("governance.pipelinepolicy.default")}</span>
               <input
                 className="field"
                 value={p.default ?? ""}
@@ -1307,7 +1301,7 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="label">{tr("governance.pipelinepolicy.opzioni_virgole")}</span>
+              <span className="label">{tr("governance.pipelinepolicy.options_commas")}</span>
               <input
                 className="field"
                 value={(p.options ?? []).join(", ")}
@@ -1323,7 +1317,7 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
               />
             </label>
             <button type="button" className="btn btn-danger" onClick={() => edit((s) => void s.params!.splice(i, 1))}>
-              {tr("governance.pipelinepolicy.togli")}
+              {tr("governance.pipelinepolicy.drop")}
             </button>
           </div>
         ))}
@@ -1333,7 +1327,7 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
             className="btn"
             onClick={() => edit((s) => void (s.params = [...(s.params ?? []), { key: "stack", label: "Stack" }]))}
           >
-            {tr("governance.pipelinepolicy.aggiungi_un_parametro")}
+            {tr("governance.pipelinepolicy.add_a_parameter")}
           </button>
         </div>
       </section>
@@ -1341,7 +1335,7 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
       <section className="flex flex-col gap-3">
         <SectionTitle>{tr("governance.pipelineadherence.template")}</SectionTitle>
         {spec.templates.length === 0 && (
-          <p className="m-0 text-muted">{tr("governance.pipelinepolicy.nessun_template_aggiungi_il_primo")}</p>
+          <p className="m-0 text-muted">{tr("governance.pipelinepolicy.no_template_add_the_first")}</p>
         )}
         {spec.templates.map((t, i) => (
           <fieldset key={i} className="m-0 flex flex-col gap-3 border border-hair p-3">
@@ -1356,7 +1350,7 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="label">{tr("governance.pipelinepolicy.chiave_nome_del_job")}</span>
+                <span className="label">{tr("governance.pipelinepolicy.job_name_key")}</span>
                 <input
                   className="field font-mono"
                   value={t.key}
@@ -1365,7 +1359,7 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
               </label>
             </div>
             <label className="flex flex-col gap-1">
-              <span className="label">{tr("governance.pipelinepolicy.workflow_riusabile_uses")}</span>
+              <span className="label">{tr("governance.pipelinepolicy.workflow_reusable_uses")}</span>
               <input
                 className="field font-mono"
                 placeholder="organizzazione/repository/.github/workflows/ci.yml@v1"
@@ -1382,7 +1376,7 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="label">{tr("governance.pipelinepolicy.parametri_passati_al_template_uno")}</span>
+              <span className="label">{tr("governance.pipelinepolicy.parameters_passed_to_template_one")}</span>
               <textarea
                 className="field min-h-[72px] font-mono text-[12.5px]"
                 value={withText[i] ?? ""}
@@ -1390,7 +1384,7 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
               />
             </label>
             <Chips
-              label={tr("governance.pipelinepolicy.controlli_che_esegue")}
+              label={tr("governance.pipelinepolicy.controls_it_runs")}
               options={controls.map((c): [string, string] => [c.key, c.name])}
               value={t.controls ?? []}
               onChange={(v) => edit((s) => void (s.templates[i]!.controls = v))}
@@ -1410,7 +1404,7 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
                   checked={!!t.default}
                   onChange={(e) => edit((s) => void (s.templates[i]!.default = e.target.checked))}
                 />{" "}
-                {tr("governance.pipelinepolicy.preselezionato")}
+                {tr("governance.pipelinepolicy.preselected")}
               </label>
               <label className="flex items-center gap-2">
                 <input
@@ -1418,7 +1412,7 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
                   checked={!!t.inherit_secrets}
                   onChange={(e) => edit((s) => void (s.templates[i]!.inherit_secrets = e.target.checked))}
                 />{" "}
-                {tr("governance.pipelinepolicy.passa_i_segreti_del_repository")}
+                {tr("governance.pipelinepolicy.pass_repository_secrets")}
               </label>
               <button
                 type="button"
@@ -1428,14 +1422,14 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
                   setWithText((w) => w.filter((_, j) => j !== i));
                 }}
               >
-                {tr("governance.pipelinepolicy.togli_il_template")}
+                {tr("governance.pipelinepolicy.drop_template")}
               </button>
             </div>
           </fieldset>
         ))}
         <div>
           <button type="button" className="btn" onClick={add}>
-            {tr("governance.pipelinepolicy.aggiungi_un_template")}
+            {tr("governance.pipelinepolicy.add_a_template")}
           </button>
         </div>
       </section>
@@ -1443,13 +1437,13 @@ function AdoptionEditor({ profile, controls }: { profile: ProfileItem; controls:
       <PolicyError error={save.error} />
       <div className="flex flex-wrap items-center gap-3 border-t-2 border-rule pt-4">
         <button className="btn btn-primary" disabled={!dirty || save.isPending}>
-          {save.isPending ? tr("governance.pipelinepolicy.salvo") : tr("governance.pipelinepolicy.salva_nel_profilo")}
+          {save.isPending ? tr("governance.pipelinepolicy.salvo") : tr("governance.pipelinepolicy.save_in_profile")}
         </button>
         {save.isSuccess && !dirty && (
-          <span className="text-ok">{tr("governance.pipelinepolicy.salvato_nuova_versione_del_profilo")}</span>
+          <span className="text-ok">{tr("governance.pipelinepolicy.saved_new_profile_version")}</span>
         )}
         <span className="text-[12.5px] text-muted">
-          {tr("governance.pipelinepolicy.profilo_versione", { name: profile.name, version: profile.version })}
+          {tr("governance.pipelinepolicy.profile_version", { name: profile.name, version: profile.version })}
         </span>
       </div>
     </form>

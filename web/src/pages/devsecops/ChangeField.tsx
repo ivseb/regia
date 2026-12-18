@@ -20,15 +20,15 @@ export function ChangeField({
   const [esterno, setExternal] = useState(value !== "" && !isUUID(value));
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <span className="label">{t("releases.campochange.etichetta")}</span>
+      <span className="label">{t("releases.fieldchange.etichetta")}</span>
       {esterno ? (
         <input
           className="field font-mono"
           maxLength={120}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder={t("releases.campochange.esterno_esempio")}
-          aria-label={t("releases.campochange.esterno")}
+          placeholder={t("releases.fieldchange.outer_example")}
+          aria-label={t("releases.fieldchange.esterno")}
           data-testid={testId}
         />
       ) : (
@@ -38,9 +38,9 @@ export function ChangeField({
           memory="rilascio-change"
           value={value}
           onChange={onChange}
-          noneLabel={t("releases.campochange.nessuno")}
-          placeholder={t("releases.campochange.cerca")}
-          aria-label={t("releases.campochange.etichetta")}
+          noneLabel={t("releases.fieldchange.nessuno")}
+          placeholder={t("releases.fieldchange.cerca")}
+          aria-label={t("releases.fieldchange.etichetta")}
           data-testid={testId}
         />
       )}
@@ -52,7 +52,7 @@ export function ChangeField({
           onChange("");
         }}
       >
-        {esterno ? t("releases.campochange.torna") : t("releases.campochange.altro_sistema")}
+        {esterno ? t("releases.fieldchange.torna") : t("releases.fieldchange.other_system")}
       </button>
     </div>
   );

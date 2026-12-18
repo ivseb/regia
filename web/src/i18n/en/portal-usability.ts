@@ -12,12 +12,12 @@ export default {
   "portal.esito.continues": "Continues in {key}",
   "portal.esito.continuesTitle": "Continues in {key}: {title}",
   "portal.esito.stoppedHere": "it stopped here",
-  "portal.consegnato.title": "What was delivered",
-  "portal.consegnato.project": "Project",
-  "portal.consegnato.release": "Release",
-  "portal.consegnato.releaseDate": "{version}, in production since {when}",
-  "portal.consegnato.releaseNoDate": "{version}",
-  "portal.consegnato.noRelease": "no production release recorded",
+  "portal.delivered.title": "What was delivered",
+  "portal.delivered.project": "Project",
+  "portal.delivered.release": "Release",
+  "portal.delivered.releaseDate": "{version}, in production since {when}",
+  "portal.delivered.releaseNoDate": "{version}",
+  "portal.delivered.noRelease": "no production release recorded",
 
   "portal.nuova.stepOf": "Step {n} of {total}: {name}",
   "portal.nuova.driverExamples": "Examples for each reason",
@@ -53,13 +53,13 @@ export default {
   "portal.home.hideClosed": "Hide closed",
   "portal.home.noneOpen": "No open requests.",
 
-  "portal.sollecita.button": "Nudge",
-  "portal.sollecita.title": "Nudge whoever follows it",
-  "portal.sollecita.what":
+  "portal.nudge.button": "Nudge",
+  "portal.nudge.title": "Nudge whoever follows it",
+  "portal.nudge.what":
     "You send a notice to {who}: it reminds them you are waiting for an answer. You can do it once a day.",
-  "portal.sollecita.message": "Message (optional)",
-  "portal.sollecita.confirm": "Send the nudge",
-  "portal.sollecita.done": "You nudged {when}: you can do it again tomorrow.",
+  "portal.nudge.message": "Message (optional)",
+  "portal.nudge.confirm": "Send the nudge",
+  "portal.nudge.done": "You nudged {when}: you can do it again tomorrow.",
   "portal.notif.nudge": "<b>{actor}</b> is waiting for an answer on <b>{key}</b>: “{quote}”",
   "portal.notif.nudgeNoNote": "<b>{actor}</b> is waiting for an answer on <b>{key}</b>.",
 } satisfies Translation<typeof it>;

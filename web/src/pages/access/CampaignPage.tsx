@@ -83,7 +83,7 @@ function CampaignBody({ c }: { c: Campaign }) {
           {c.status !== "draft" && (
             <KV label={t("access.field.progress")}>
               {autoN > 0
-                ? t("work.minori.accessi.progressChiusa", {
+                ? t("work.minori.logins.progressClosed", {
                     done: c.counts.total - autoN,
                     auto: autoN,
                     total: c.counts.total,
@@ -98,7 +98,7 @@ function CampaignBody({ c }: { c: Campaign }) {
           {c.status !== "draft" && (
             <KV label={t("access.field.outcomes")}>
               {autoN > 0
-                ? t("work.minori.accessi.esitiChiusa", {
+                ? t("work.minori.logins.outcomesClosed", {
                     keep: c.counts.keep - c.counts.auto_keep,
                     revoke: c.counts.revoke - c.counts.auto_revoke,
                     autoKeep: c.counts.auto_keep,
@@ -191,45 +191,40 @@ function DraftSummary({ c }: { c: Campaign }) {
   const groupName = (id: string) => (groups.data?.items ?? []).find((g) => g.id === id)?.name ?? id;
   const reviewer = c.default_reviewer?.name ?? t("access.form.reviewerNone");
   return (
-    <div
-      className="flex flex-col gap-1.5 border-l-2 border-rule pl-3"
-      aria-label={t("work.minori.accessi.bozzaTitolo")}
-    >
-      <SectionTitle>{t("work.minori.accessi.bozzaTitolo")}</SectionTitle>
+    <div className="flex flex-col gap-1.5 border-l-2 border-rule pl-3" aria-label={t("work.minori.logins.draftTitle")}>
+      <SectionTitle>{t("work.minori.logins.draftTitle")}</SectionTitle>
       {c.kind === "regia" ? (
         <>
-          <p className="m-0">{t("work.minori.accessi.bozzaVoci")}</p>
+          <p className="m-0">{t("work.minori.logins.draftEntries")}</p>
           <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5">
             {c.scope.parts.map((p) => (
               <li key={p}>{t(`access.part.${p}`)}</li>
             ))}
           </ul>
-          {c.scope.parts.length === 0 && <p className="m-0 text-danger">{t("work.minori.accessi.bozzaNessunaVoce")}</p>}
+          {c.scope.parts.length === 0 && <p className="m-0 text-danger">{t("work.minori.logins.draftNoEntry")}</p>}
           <p className="m-0 text-[12.5px] text-muted">
             {c.scope.roles.length > 0
-              ? t("work.minori.accessi.bozzaSoloRuoli", { roles: c.scope.roles.join(", ") })
-              : t("work.minori.accessi.bozzaTuttiRuoli")}{" "}
+              ? t("work.minori.logins.draftRolesOnly", { roles: c.scope.roles.join(", ") })
+              : t("work.minori.logins.draftAllRoles")}{" "}
             {c.scope.groups.length > 0
-              ? t("work.minori.accessi.bozzaSoloGruppi", { groups: c.scope.groups.map(groupName).join(", ") })
-              : t("work.minori.accessi.bozzaTuttiGruppi")}
+              ? t("work.minori.logins.draftGroupsOnly", { groups: c.scope.groups.map(groupName).join(", ") })
+              : t("work.minori.logins.draftAllGroups")}
           </p>
         </>
       ) : (
         <>
-          <p className="m-0">{t("work.minori.accessi.bozzaApplicazioni", { count: c.scope.applications.length })}</p>
+          <p className="m-0">{t("work.minori.logins.draftApplications", { count: c.scope.applications.length })}</p>
           <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5">
             {c.scope.applications.map((a) => (
               <li key={a}>{appName(a)}</li>
             ))}
           </ul>
-          {c.scope.applications.length === 0 && (
-            <p className="m-0 text-danger">{t("work.minori.accessi.bozzaNessunaApp")}</p>
-          )}
+          {c.scope.applications.length === 0 && <p className="m-0 text-danger">{t("work.minori.logins.draftNoApp")}</p>}
         </>
       )}
       <p className="m-0 text-[12.5px] text-muted">
-        {t("work.minori.accessi.bozzaRevisori", { name: reviewer })}{" "}
-        {t("work.minori.accessi.bozzaRegola", { rule: t(`access.undecided.${c.undecided}`).toLowerCase() })}
+        {t("work.minori.logins.draftReviewers", { name: reviewer })}{" "}
+        {t("work.minori.logins.draftRule", { rule: t(`access.undecided.${c.undecided}`).toLowerCase() })}
       </p>
     </div>
   );
@@ -279,7 +274,7 @@ function DraftScope({ c, onSaved }: { c: Campaign; onSaved: () => void }) {
                     save.mutate(next);
                   }}
                 >
-                  {t("settings.common.togli2")}
+                  {t("settings.common.drop2")}
                 </button>
               </li>
             ))}
@@ -318,7 +313,7 @@ function DraftScope({ c, onSaved }: { c: Campaign; onSaved: () => void }) {
               ))}
             </Select>
             <button className="btn py-1.5" disabled={!group || !who || save.isPending}>
-              {t("settings.common.aggiungi")}
+              {t("settings.common.add")}
             </button>
           </form>
           <label className="flex flex-col gap-1">

@@ -14,12 +14,12 @@ export default {
   "portal.esito.continues": "Continua in {key}",
   "portal.esito.continuesTitle": "Continua in {key}: {title}",
   "portal.esito.stoppedHere": "qui si è fermata",
-  "portal.consegnato.title": "Cosa è stato consegnato",
-  "portal.consegnato.project": "Progetto",
-  "portal.consegnato.release": "Rilascio",
-  "portal.consegnato.releaseDate": "{version}, in produzione dal {when}",
-  "portal.consegnato.releaseNoDate": "{version}",
-  "portal.consegnato.noRelease": "nessun rilascio in produzione registrato",
+  "portal.delivered.title": "Cosa è stato consegnato",
+  "portal.delivered.project": "Progetto",
+  "portal.delivered.release": "Rilascio",
+  "portal.delivered.releaseDate": "{version}, in produzione dal {when}",
+  "portal.delivered.releaseNoDate": "{version}",
+  "portal.delivered.noRelease": "nessun rilascio in produzione registrato",
 
   // Modulo «Nuova richiesta».
   "portal.nuova.stepOf": "Passo {n} di {total}: {name}",
@@ -64,13 +64,12 @@ export default {
   "portal.home.noneOpen": "Nessuna richiesta aperta.",
 
   // «Sollecita».
-  "portal.sollecita.button": "Sollecita",
-  "portal.sollecita.title": "Sollecita chi la segue",
-  "portal.sollecita.what":
-    "Mandi un avviso a {who}: ricorda che aspetti una risposta. Si può fare una volta al giorno.",
-  "portal.sollecita.message": "Messaggio (facoltativo)",
-  "portal.sollecita.confirm": "Manda il sollecito",
-  "portal.sollecita.done": "Hai sollecitato {when}: potrai farlo di nuovo domani.",
+  "portal.nudge.button": "Sollecita",
+  "portal.nudge.title": "Sollecita chi la segue",
+  "portal.nudge.what": "Mandi un avviso a {who}: ricorda che aspetti una risposta. Si può fare una volta al giorno.",
+  "portal.nudge.message": "Messaggio (facoltativo)",
+  "portal.nudge.confirm": "Manda il sollecito",
+  "portal.nudge.done": "Hai sollecitato {when}: potrai farlo di nuovo domani.",
   "portal.notif.nudge": "<b>{actor}</b> aspetta una risposta su <b>{key}</b>: «{quote}»",
   "portal.notif.nudgeNoNote": "<b>{actor}</b> aspetta una risposta su <b>{key}</b>.",
 } satisfies Source;

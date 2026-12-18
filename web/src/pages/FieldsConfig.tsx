@@ -55,8 +55,8 @@ export function FieldsConfig() {
   if (list.error instanceof ApiError && list.error.status === 403) {
     return (
       <>
-        <PageHeader path={tr("settings.path.fields")} title={tr("settings.common.campiPersonalizzati")} />
-        <p className="px-4 text-muted md:px-7">{tr("settings.fields.serveIlRuoloAmministratore")}</p>
+        <PageHeader path={tr("settings.path.fields")} title={tr("settings.common.customFields")} />
+        <p className="px-4 text-muted md:px-7">{tr("settings.fields.needAdminRole")}</p>
       </>
     );
   }
@@ -73,7 +73,7 @@ export function FieldsConfig() {
     <>
       <PageHeader
         path={tr("settings.path.fields")}
-        title={tr("settings.common.campiPersonalizzati")}
+        title={tr("settings.common.customFields")}
         actions={
           <>
             <ImportButton />
@@ -81,7 +81,7 @@ export function FieldsConfig() {
               {tr("settings.common.esporta")}
             </a>
             <button className="btn btn-primary" onClick={() => go({ field: NEW })}>
-              {tr("settings.fields.nuovoCampo")}
+              {tr("settings.fields.newField")}
             </button>
           </>
         }
@@ -91,7 +91,7 @@ export function FieldsConfig() {
           <span className="sr-only">{tr("settings.common.cerca")}</span>
           <input
             className="field"
-            placeholder={tr("settings.fields.cercaPerNomeChiave")}
+            placeholder={tr("settings.fields.searchByNameKey")}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
@@ -103,7 +103,7 @@ export function FieldsConfig() {
             value={tipo ?? ""}
             onChange={(e) => navigate({ search: { field: campo, kind: e.target.value || undefined } })}
           >
-            <option value="">{tr("settings.fields.tuttiITipi")}</option>
+            <option value="">{tr("settings.fields.allTypes")}</option>
             {(catalog.data?.types ?? []).map((ty) => (
               <option key={ty.key} value={ty.key}>
                 {ty.name}
@@ -118,7 +118,7 @@ export function FieldsConfig() {
             checked={archived}
             onChange={(e) => setArchived(e.target.checked)}
           />
-          <span>{tr("settings.common.mostraGliArchiviati")}</span>
+          <span>{tr("settings.common.showArchived")}</span>
         </label>
       </div>
       <div className="flex min-h-0 flex-1 flex-wrap">
@@ -142,7 +142,7 @@ export function FieldsConfig() {
         {campo && catalog.data && (
           <aside
             ref={editor}
-            aria-label={tr("settings.fields.modificaDelCampo")}
+            aria-label={tr("settings.fields.fieldEdit")}
             className="flex min-w-0 flex-[1_1_420px] flex-col gap-5 border-l border-rule px-4 py-5 md:px-6"
           >
             {campo === NEW ? (
@@ -205,13 +205,13 @@ function FieldList({
             {t("settings.fields.campo")}
           </th>
           <th scope="col" className="hidden border-b-2 border-rule px-3 @min-[36rem]/campi:table-cell">
-            {t("settings.fields.chiaveEAlias")}
+            {t("settings.fields.keyAndAlias")}
           </th>
           <th scope="col" className="border-b-2 border-rule px-3">
             {t("settings.common.tipo")}
           </th>
           <th scope="col" className="hidden border-b-2 border-rule pl-3 @min-[48rem]/campi:table-cell">
-            {t("settings.common.tipiDiElemento")}
+            {t("settings.common.elementTypes")}
           </th>
         </tr>
       </thead>
@@ -245,7 +245,7 @@ function FieldList({
               </td>
               <td className="min-w-[136px] px-3 py-2.5 text-[12.5px]">
                 {DATA_TYPE_LABELS[f.data_type] ?? f.data_type}
-                {f.multi && <span className="text-muted"> {t("settings.fields.multiplo")}</span>}
+                {f.multi && <span className="text-muted"> {t("settings.fields.multiple")}</span>}
                 {f.options && f.options.length > 0 && (
                   <span className="mt-1 flex flex-wrap gap-1">
                     {f.options
@@ -273,7 +273,7 @@ function FieldList({
                               ? t("settings.fields.requiredFromSuffix", { stage: a.required_from })
                               : ""}
                           {a.editable_until ? t("blocks.assoc.suffix", { stage: a.editable_until }) : ""}
-                          {a.visible_when ? t("settings.fields.condizionale") : ""}
+                          {a.visible_when ? t("settings.fields.conditional") : ""}
                         </span>
                         {a.problem && <span className="block text-flag">{a.problem}</span>}
                       </li>
@@ -287,7 +287,7 @@ function FieldList({
         {!loading && items.length === 0 && (
           <tr>
             <td colSpan={4} className="py-8 text-muted">
-              {t("settings.fields.nessunCampoCreaneUno")}
+              {t("settings.fields.noFieldCreateOne")}
             </td>
           </tr>
         )}
@@ -355,7 +355,7 @@ function TypeOrder({ type, fields, catalog }: { type: string; fields: FieldConfi
       </ol>
       <div className="mt-2 flex gap-2">
         <button className="btn btn-primary" disabled={!changed || save.isPending} onClick={() => save.mutate()}>
-          {t("settings.fields.salvaLOrdine")}
+          {t("settings.fields.saveOrder")}
         </button>
         {changed && (
           <button className="btn" onClick={() => setOrder(sig.split("|"))}>
@@ -488,7 +488,7 @@ function FieldForm({
   // Anteprima del campo come lo vedrà chi compila (anche per scegliere il predefinito).
   const preview: FieldView = {
     key: d.key || "anteprima",
-    name: d.name || t("settings.fields.nuovoCampo"),
+    name: d.name || t("settings.fields.newField"),
     data_type: d.data_type,
     multi: d.multi,
     help: d.help,
@@ -516,21 +516,21 @@ function FieldForm({
             {isNew ? t("settings.fields.newFieldCaps") : field.key}
           </span>
           <h2 className="m-0 text-[20px] leading-[1.15] font-bold">
-            {isNew ? t("settings.fields.nuovoCampo") : field.name}
+            {isNew ? t("settings.fields.newField") : field.name}
           </h2>
           {!isNew && (
             <span className="text-[12.5px] text-muted">
               {field.elements > 0
                 ? t("settings.fields.usedIn", { count: field.elements })
                 : used
-                  ? t("settings.fields.inUso")
-                  : t("settings.fields.nonAncoraUsato")}{" "}
+                  ? t("settings.fields.inUse")
+                  : t("settings.fields.notYetUsed")}{" "}
               · {t("settings.fields.updatedAgo", { when: ago(field.updated_at) })}
             </span>
           )}
         </div>
         <button className="btn py-1" onClick={onClose}>
-          {t("settings.common.chiudi")}
+          {t("settings.common.close")}
         </button>
       </div>
       <form
@@ -540,7 +540,7 @@ function FieldForm({
           save.mutate();
         }}
       >
-        <SectionTitle>{t("settings.fields.definizione")}</SectionTitle>
+        <SectionTitle>{t("settings.fields.definition")}</SectionTitle>
         <Labeled label={t("settings.common.nome")}>
           <input
             className="field"
@@ -556,7 +556,7 @@ function FieldForm({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Labeled
             label={t("settings.common.chiave")}
-            hint={used ? t("settings.fields.nonCambiaSuUn2") : t("settings.fields.perQueryCondizioniE")}
+            hint={used ? t("settings.fields.doesNotChangeOnA2") : t("settings.fields.perQueryConditionsAnd")}
           >
             <input
               className="field font-mono"
@@ -571,13 +571,13 @@ function FieldForm({
             />
           </Labeled>
           <Labeled
-            label={t("settings.fields.tipoDiDato")}
+            label={t("settings.fields.dataType")}
             hint={
               isNew
                 ? t("settings.fields.typeHint", {
                     example: (d.data_type && DATA_TYPE_EXAMPLES[d.data_type]) || t("settings.fields.chooseTypeExample"),
                   })
-                : t("settings.fields.nonCambiaDopoLa")
+                : t("settings.fields.doesNotChangeAfterThe")
             }
           >
             <Select
@@ -596,7 +596,7 @@ function FieldForm({
                 }));
               }}
             >
-              {isNew && <option value="">{t("settings.fields.scegliIlTipo")}</option>}
+              {isNew && <option value="">{t("settings.fields.chooseType")}</option>}
               {catalog.data_types.map((t) => (
                 <option key={t} value={t}>
                   {DATA_TYPE_LABELS[t] ?? t}
@@ -614,11 +614,11 @@ function FieldForm({
               checked={d.multi}
               onChange={(e) => setD((x) => ({ ...x, multi: e.target.checked, defaultValue: null }))}
             />
-            <span>{t("settings.fields.piuValori")}</span>
-            {used && <span className="text-[12px] text-muted">{t("settings.fields.nonCambiaSuUn")}</span>}
+            <span>{t("settings.fields.moreValues")}</span>
+            {used && <span className="text-[12px] text-muted">{t("settings.fields.doesNotChangeOnA")}</span>}
           </label>
         )}
-        <Labeled label={t("settings.fields.aiuto")} hint={t("settings.fields.siVedeSottoIl")}>
+        <Labeled label={t("settings.fields.aiuto")} hint={t("settings.fields.seenUnderThe")}>
           <textarea
             className="field min-h-16"
             maxLength={1000}
@@ -626,7 +626,7 @@ function FieldForm({
             onChange={(e) => set("help", e.target.value)}
           />
         </Labeled>
-        <Labeled label={t("settings.fields.alias")} hint={t("settings.fields.altriNomiPerLe")}>
+        <Labeled label={t("settings.fields.alias")} hint={t("settings.fields.otherNamesFor")}>
           <input className="field" value={d.aliases} onChange={(e) => set("aliases", e.target.value)} />
         </Labeled>
         <Constraints d={d} catalog={catalog} onChange={(s) => set("settings", s)} />
@@ -643,7 +643,7 @@ function FieldForm({
         )}
         {d.data_type !== "computed" && (
           <section className="flex flex-col gap-2">
-            <SectionTitle>{t("settings.fields.valorePredefinito")}</SectionTitle>
+            <SectionTitle>{t("settings.fields.defaultValue")}</SectionTitle>
             {canDefault ? (
               <>
                 <FieldEditor
@@ -656,7 +656,7 @@ function FieldForm({
               </>
             ) : (
               <p className="m-0 text-[12.5px] text-muted">
-                {isNew ? t("settings.fields.ilPredefinitoDiUn") : t("settings.fields.salvaPrimaLeOpzioni")}
+                {isNew ? t("settings.fields.defaultOfA") : t("settings.fields.saveOptionsFirst")}
               </p>
             )}
           </section>
@@ -695,14 +695,14 @@ function FieldForm({
       {!isNew && <Associations field={field} catalog={catalog} />}
       {!isNew && (
         <section className="flex flex-col gap-2">
-          <SectionTitle>{t("settings.fields.archiviazione")}</SectionTitle>
+          <SectionTitle>{t("settings.fields.archiving")}</SectionTitle>
           <p className="m-0 text-[12.5px] text-muted">
-            {t("settings.fields.unCampoArchiviatoNon")}
-            {used ? t("settings.fields.haGiaValoriNon") : t("settings.fields.senzaValoriSiPuo")}
+            {t("settings.fields.anArchivedFieldDoesNot")}
+            {used ? t("settings.fields.alreadyHasValuesNot") : t("settings.fields.withoutValuesYouCan")}
           </p>
           <div className="flex flex-wrap gap-2">
             <button className="btn" disabled={archive.isPending} onClick={() => archive.mutate(!field.archived)}>
-              {field.archived ? t("settings.fields.ripristina") : t("settings.common.archivia")}
+              {field.archived ? t("settings.fields.ripristina") : t("settings.common.archive")}
             </button>
             {!used && !field.system && (
               <button
@@ -762,8 +762,8 @@ function Constraints({
   if (d.data_type === "computed") {
     return (
       <section className="flex flex-col gap-3">
-        <SectionTitle>{t("settings.campiCalcolati.formula")}</SectionTitle>
-        <p className="m-0 text-[12.5px] text-muted">{t("settings.campiCalcolati.intro")}</p>
+        <SectionTitle>{t("settings.computedFields.formula")}</SectionTitle>
+        <p className="m-0 text-[12.5px] text-muted">{t("settings.computedFields.intro")}</p>
         <FormulaEditor value={s.formula} ownKey={d.key} onChange={(formula) => onChange({ ...s, formula })} />
       </section>
     );
@@ -771,7 +771,7 @@ function Constraints({
   if (!numeric && !["element", "member", "group", "text"].includes(d.data_type)) return null;
   return (
     <section className="flex flex-col gap-3">
-      <SectionTitle>{t("settings.fields.vincoli")}</SectionTitle>
+      <SectionTitle>{t("settings.fields.constraints")}</SectionTitle>
       {d.data_type === "text" && (
         <label className="flex items-center gap-2">
           <input
@@ -785,7 +785,7 @@ function Constraints({
       )}
       {d.data_type === "element" && (
         <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-          <legend className="label mb-1.5 p-0">{t("settings.fields.tipiDiElementoAmmessi")}</legend>
+          <legend className="label mb-1.5 p-0">{t("settings.fields.allowedElementTypes")}</legend>
           <div className="flex flex-wrap gap-x-4 gap-y-1.5">
             {catalog.types.map((t) => (
               <label key={t.key} className="flex items-center gap-2">
@@ -802,13 +802,13 @@ function Constraints({
         </fieldset>
       )}
       {d.data_type === "member" && (
-        <Labeled label={t("settings.fields.soloIMembriDel")} hint={t("settings.fields.vuotoQualunqueMembroAttivo")}>
+        <Labeled label={t("settings.fields.onlyMembersOfThe")} hint={t("settings.fields.emptyAnyActiveMember")}>
           <Select
             className="field"
             value={s.group ?? ""}
             onChange={(e) => onChange({ ...s, group: e.target.value || undefined })}
           >
-            <option value="">{t("settings.fields.qualunque")}</option>
+            <option value="">{t("settings.fields.whichever")}</option>
             {catalog.groups.map((g) => (
               <option key={g} value={g}>
                 {g}
@@ -819,7 +819,7 @@ function Constraints({
       )}
       {d.data_type === "group" && (
         <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-          <legend className="label mb-1.5 p-0">{t("settings.fields.gruppiAmmessiNessunoTutti")}</legend>
+          <legend className="label mb-1.5 p-0">{t("settings.fields.allowedGroupsNoneAll")}</legend>
           <div className="flex flex-wrap gap-x-4 gap-y-1.5">
             {catalog.groups.map((g) => (
               <label key={g} className="flex items-center gap-2">
@@ -837,7 +837,7 @@ function Constraints({
       )}
       {d.data_type === "money" && (
         <Labeled
-          label={t("settings.fields.valutaProposta")}
+          label={t("settings.fields.evaluateProposal")}
           hint={t("settings.fields.baseCurrencyHint", { currency: catalog.base_currency })}
         >
           <input
@@ -853,8 +853,8 @@ function Constraints({
           <Labeled
             label={
               d.data_type === t("settings.fields.duration")
-                ? t("settings.fields.minimoMinuti")
-                : t("settings.fields.minimo")
+                ? t("settings.fields.minMinutes")
+                : t("settings.fields.minimum")
             }
           >
             <input
@@ -867,8 +867,8 @@ function Constraints({
           <Labeled
             label={
               d.data_type === t("settings.fields.duration")
-                ? t("settings.fields.massimoMinuti")
-                : t("settings.fields.massimo")
+                ? t("settings.fields.maxMinutes")
+                : t("settings.fields.maximum")
             }
           >
             <input
@@ -939,12 +939,12 @@ function OptionsEditor({
           </span>
         }
       >
-        {t("settings.fields.valori")}
+        {t("settings.fields.values")}
       </SectionTitle>
       {sets.length > 0 && (
-        <Labeled label={t("settings.fields.insiemeDiValori")} hint={t("settings.fields.siPuoCondividereL")}>
+        <Labeled label={t("settings.fields.setOfValues")} hint={t("settings.fields.canShareThe")}>
           <Select className="field" value={setId} onChange={(e) => onSet(e.target.value)}>
-            <option value="">{t("settings.fields.nuovoInsiemeLeOpzioni")}</option>
+            <option value="">{t("settings.fields.newSetTheOptions")}</option>
             {sets.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name} ({t("settings.types.fieldCount", { count: s.fields })})
@@ -1009,7 +1009,7 @@ function OptionsEditor({
                       className="btn px-2 py-0.5 text-[12px]"
                       onClick={() => upd(i, { archived: !o.archived })}
                     >
-                      {o.archived ? t("settings.fields.ripristina") : t("settings.common.archivia")}
+                      {o.archived ? t("settings.fields.ripristina") : t("settings.common.archive")}
                     </button>
                   ) : (
                     <button
@@ -1033,9 +1033,9 @@ function OptionsEditor({
               setFocusNew(true);
             }}
           >
-            {t("settings.fields.aggiungiUnOpzione")}
+            {t("settings.fields.addAnOption")}
           </button>
-          <p className="m-0 text-[12px] text-muted">{t("settings.fields.archiviareUnOpzioneLa")}</p>
+          <p className="m-0 text-[12px] text-muted">{t("settings.fields.archiveAnOptionThe")}</p>
           {options.some((o) => o.name.trim()) && (
             <details className="group border border-hair px-3 py-2">
               <summary className="flex cursor-pointer select-none items-baseline gap-2 marker:content-none">
@@ -1047,14 +1047,14 @@ function OptionsEditor({
                 </span>
                 <span className="label">{t("settings.etichette.titolo")}</span>
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-right text-[12px] text-muted group-open:hidden">
-                  {t("settings.etichette.riassunto", {
+                  {t("settings.etichette.summary", {
                     n: options.filter((o) => o.labels?.en?.trim()).length,
                     total: options.filter((o) => o.name.trim()).length,
                   })}
                 </span>
               </summary>
               <div className="mt-2 flex flex-col gap-2 pl-5">
-                <p className="m-0 text-[12.5px] text-muted">{t("settings.etichette.opzioniGuida")}</p>
+                <p className="m-0 text-[12.5px] text-muted">{t("settings.etichette.optionsGuide")}</p>
                 {options.map((o, i) =>
                   o.name.trim() ? (
                     <label
@@ -1068,7 +1068,7 @@ function OptionsEditor({
                       </span>
                       <input
                         className="field py-1"
-                        aria-label={t("settings.etichette.opzioneInglese", { name: o.name })}
+                        aria-label={t("settings.etichette.englishOption", { name: o.name })}
                         maxLength={100}
                         value={o.labels?.en ?? ""}
                         onChange={(e) => upd(i, { labels: { ...o.labels, en: e.target.value } })}
@@ -1093,14 +1093,14 @@ function Associations({ field, catalog }: { field: FieldConfig; catalog: FieldCa
   if (field.archived) {
     return (
       <section className="flex flex-col gap-2">
-        <SectionTitle>{t("settings.common.tipiDiElemento")}</SectionTitle>
-        <p className="m-0 text-[12.5px] text-muted">{t("settings.fields.ilCampoEArchiviato")}</p>
+        <SectionTitle>{t("settings.common.elementTypes")}</SectionTitle>
+        <p className="m-0 text-[12.5px] text-muted">{t("settings.fields.fieldIsArchived")}</p>
       </section>
     );
   }
   return (
     <section className="flex flex-col gap-3">
-      <SectionTitle>{t("settings.common.tipiDiElemento")}</SectionTitle>
+      <SectionTitle>{t("settings.common.elementTypes")}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">{t("settings.fields.doveCompareIlCampo")}</p>
       {catalog.types.map((t) => (
         <AssocRow key={t.key} field={field} type={t} />
@@ -1140,7 +1140,7 @@ function AssocRow({ field, type }: { field: FieldConfig; type: FieldCatalog["typ
           {a ? (
             <>
               <button className="btn py-1 text-[12.5px]" onClick={() => setOpen((o) => !o)}>
-                {open ? t("settings.common.chiudi") : t("settings.common.regole")}
+                {open ? t("settings.common.close") : t("settings.common.regole")}
               </button>
               <button
                 className="btn py-1 text-[12.5px]"
@@ -1150,12 +1150,12 @@ function AssocRow({ field, type }: { field: FieldConfig; type: FieldCatalog["typ
                   drop.mutate()
                 }
               >
-                {t("settings.common.togli")}
+                {t("settings.common.drop")}
               </button>
             </>
           ) : (
             <button className="btn py-1 text-[12.5px]" onClick={() => setOpen((o) => !o)}>
-              {open ? t("settings.common.chiudi") : t("settings.fields.associa")}
+              {open ? t("settings.common.close") : t("settings.fields.associate")}
             </button>
           )}
         </span>
@@ -1163,10 +1163,10 @@ function AssocRow({ field, type }: { field: FieldConfig; type: FieldCatalog["typ
       {a && !open && (
         <p className="m-0 text-[12.5px] text-muted">
           {a.required
-            ? t("settings.fields.obbligatorio2")
+            ? t("settings.fields.required2")
             : a.required_from
               ? t("settings.fields.requiredFrom", { stage: a.required_from })
-              : t("settings.fields.facoltativo")}
+              : t("settings.fields.notRequired")}
           {a.editable_until ? t("blocks.assoc.suffix", { stage: a.editable_until }) : ""}
           {a.section ? t("settings.fields.sectionSuffix", { section: a.section }) : ""}
           {a.visible_when ? t("settings.fields.visibleIfSuffix", { condition: a.visible_when }) : ""}
@@ -1188,10 +1188,10 @@ function AssocRow({ field, type }: { field: FieldConfig; type: FieldCatalog["typ
               checked={v.required}
               onChange={(e) => setV({ ...v, required: e.target.checked })}
             />
-            <span>{t("settings.fields.sempreObbligatorioAncheAlla")}</span>
+            <span>{t("settings.fields.alwaysRequiredEvenInThe")}</span>
           </label>
           {phases.length > 0 && (
-            <Labeled label={t("settings.fields.obbligatorioDallaFase")} hint={t("settings.fields.daQuestaFaseIn")}>
+            <Labeled label={t("settings.fields.requiredFromStage")} hint={t("settings.fields.fromThisStageIn")}>
               <Select
                 className="field"
                 value={v.required_from}
@@ -1224,13 +1224,13 @@ function AssocRow({ field, type }: { field: FieldConfig; type: FieldCatalog["typ
             </Labeled>
           )}
           <ConditionBuilder
-            label={t("settings.fields.visibileSe")}
+            label={t("settings.fields.visibleIf")}
             value={v.visible_when}
             onChange={(c) => setV({ ...v, visible_when: c })}
             type={type.key}
             empty={t("casa.fields.alwaysVisible")}
           />
-          <Labeled label={t("settings.fields.sezione")} hint={t("settings.fields.raggruppaICampiNel")}>
+          <Labeled label={t("settings.fields.sezione")} hint={t("settings.fields.groupFieldsIn")}>
             <input
               className="field"
               list={`sezioni-${type.key}`}
@@ -1247,7 +1247,7 @@ function AssocRow({ field, type }: { field: FieldConfig; type: FieldCatalog["typ
           <ErrorNote error={save.error} />
           <div className="flex gap-2">
             <button className="btn btn-primary" disabled={save.isPending}>
-              {a ? t("settings.common.salvaLeRegole") : t("settings.fields.associa")}
+              {a ? t("settings.common.saveRules") : t("settings.fields.associate")}
             </button>
             <button type="button" className="btn" onClick={() => setOpen(false)}>
               {t("settings.common.annulla")}
@@ -1312,16 +1312,16 @@ function ImportButton() {
   return (
     <>
       <button className="btn" onClick={() => input.current?.click()}>
-        {t("settings.common.importa")}
+        {t("settings.common.import")}
       </button>
       <input ref={input} type="file" accept="application/json,.json" className="hidden" onChange={onFile} />
       {(report || error) && (
         <div
           role="dialog"
-          aria-label={t("settings.fields.importDeiCampi")}
+          aria-label={t("settings.fields.fieldImport")}
           className="fixed inset-x-0 top-16 z-50 mx-auto flex w-[min(560px,calc(100%-2rem))] flex-col gap-3 border border-rule bg-bg p-4"
         >
-          <SectionTitle>{t("settings.fields.importDeiCampi")}</SectionTitle>
+          <SectionTitle>{t("settings.fields.fieldImport")}</SectionTitle>
           <ErrorNote error={error} />
           {report && (
             <>
@@ -1344,13 +1344,13 @@ function ImportButton() {
                   ))}
                 </ul>
               )}
-              <p className="m-0 text-[12px] text-muted">{t("settings.fields.lImportNonElimina")}</p>
+              <p className="m-0 text-[12px] text-muted">{t("settings.fields.importDoesNotDelete")}</p>
             </>
           )}
           <div className="flex gap-2">
             {report && (
               <button className="btn btn-primary" disabled={run.isPending} onClick={() => run.mutate()}>
-                {run.isPending ? t("settings.fields.import") : t("settings.fields.importaDavvero")}
+                {run.isPending ? t("settings.fields.import") : t("settings.fields.importNow")}
               </button>
             )}
             <button
@@ -1361,7 +1361,7 @@ function ImportButton() {
                 setBundle(null);
               }}
             >
-              {t("settings.common.chiudi")}
+              {t("settings.common.close")}
             </button>
           </div>
         </div>

@@ -98,14 +98,14 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
   // Cosa succede davvero (DeleteItem): le attività vanno con il work package, le dipendenze si tolgono; epic, SAL e
   // deliverable non si cancellano; una voce della baseline tolta è uno scostamento di perimetro.
   const removeQuestion = [
-    t("projects.gestibili.remove.ask", { title: item.title }),
-    activities.length > 0 && t("projects.gestibili.remove.activities", { count: activities.length }),
+    t("projects.manageables.remove.ask", { title: item.title }),
+    activities.length > 0 && t("projects.manageables.remove.activities", { count: activities.length }),
     (item.deps.length > 0 || siblings.some((x) => x.deps.some((d) => d.id === item.id))) &&
-      t("projects.gestibili.remove.deps"),
-    wp && item.epics.length > 0 && t("projects.gestibili.remove.epics", { count: item.epics.length }),
-    wp && (item.deliverables > 0 || !!item.supplier_id) && t("projects.gestibili.remove.supplier"),
-    item.in_baseline && t("projects.gestibili.remove.baseline"),
-    t("projects.gestibili.remove.final"),
+      t("projects.manageables.remove.deps"),
+    wp && item.epics.length > 0 && t("projects.manageables.remove.epics", { count: item.epics.length }),
+    wp && (item.deliverables > 0 || !!item.supplier_id) && t("projects.manageables.remove.supplier"),
+    item.in_baseline && t("projects.manageables.remove.baseline"),
+    t("projects.manageables.remove.final"),
   ]
     .filter(Boolean)
     .join(" ");
@@ -247,11 +247,11 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
             </>
           )}
           {item.kind !== "milestone" && (canEdit || item.assignee_id || !wp) && (
-            <Row label={t("projects.gestibili.assignee")}>
+            <Row label={t("projects.manageables.assignee")}>
               <span className="block" data-testid="voce-responsabile">
                 <Entity
                   kind="member"
-                  label={t("projects.gestibili.assignee")}
+                  label={t("projects.manageables.assignee")}
                   id={item.assignee_id}
                   name={item.assignee}
                   canEdit={canEdit}
@@ -386,9 +386,9 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
               {canEdit && item.own_epics.includes(e.id) && (
                 <ConfirmStep
                   primary={false}
-                  label={t("projects.gestibili.epic.detach")}
-                  question={t("projects.gestibili.epic.detachAsk", { epic: e.key })}
-                  confirmLabel={t("projects.gestibili.epic.detachYes")}
+                  label={t("projects.manageables.epic.detach")}
+                  question={t("projects.manageables.epic.detachAsk", { epic: e.key })}
+                  confirmLabel={t("projects.manageables.epic.detachYes")}
                   onConfirm={() => run(() => projectsApi.unlinkEpic(item.id, e.key))}
                   disabled={busy}
                   testId={`epic-stacca-${e.key}`}
@@ -483,14 +483,14 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
       {canEdit && on("dati") && (
         <section
           className="flex max-w-3xl flex-col gap-2 border-t border-hair pt-4"
-          aria-label={t("projects.gestibili.remove.title")}
+          aria-label={t("projects.manageables.remove.title")}
         >
           <ConfirmStep
             primary={false}
             className="self-start"
-            label={t("projects.gestibili.remove.label")}
+            label={t("projects.manageables.remove.label")}
             question={removeQuestion}
-            confirmLabel={t("projects.gestibili.remove.yes")}
+            confirmLabel={t("projects.manageables.remove.yes")}
             disabled={busy}
             testId="voce-elimina"
             onConfirm={() =>
@@ -528,7 +528,7 @@ function LinkEpic({ busy, onLink }: { busy: boolean; onLink: (epic: string) => v
         onClick={() => setOpen(true)}
         data-testid="epic-collega"
       >
-        {t("projects.gestibili.epic.link")}
+        {t("projects.manageables.epic.link")}
       </button>
     );
   return (
@@ -546,17 +546,17 @@ function LinkEpic({ busy, onLink }: { busy: boolean; onLink: (epic: string) => v
         kind="element"
         types={["epic"]}
         className="field w-full sm:w-96"
-        aria-label={t("projects.gestibili.epic.search")}
-        placeholder={t("projects.gestibili.epic.search")}
+        aria-label={t("projects.manageables.epic.search")}
+        placeholder={t("projects.manageables.epic.search")}
         value={pick}
         onChange={setPick}
         data-testid="epic-cerca"
       />
       <button className="btn btn-primary touch-44" disabled={busy || !pick}>
-        {t("projects.gestibili.epic.attach")}
+        {t("projects.manageables.epic.attach")}
       </button>
       <button type="button" className="btn btn-quiet touch-44" onClick={() => setOpen(false)}>
-        {t("projects.governo.confirm.cancel")}
+        {t("projects.governance.confirm.cancel")}
       </button>
     </form>
   );
@@ -693,11 +693,11 @@ function DatesRow({
   const unchanged = start === (item.start ?? "") && end === (item.end ?? "");
   const half = (start === "") !== (end === "");
   const inverted = start !== "" && end !== "" && end < start;
-  const msg = half ? t("projects.governo.dates.both") : inverted ? t("projects.governo.dates.order") : null;
+  const msg = half ? t("projects.governance.dates.both") : inverted ? t("projects.governance.dates.order") : null;
   return (
     <Row
-      label={`${t("projects.governo.dates.start")} / ${t("projects.governo.dates.end")}`}
-      help={can ? t("projects.governo.dates.help") : undefined}
+      label={`${t("projects.governance.dates.start")} / ${t("projects.governance.dates.end")}`}
+      help={can ? t("projects.governance.dates.help") : undefined}
     >
       <form
         className="flex flex-wrap items-end gap-2"
@@ -708,7 +708,7 @@ function DatesRow({
         }}
       >
         <label className="flex flex-col gap-1">
-          <span className="label">{t("projects.governo.dates.start")}</span>
+          <span className="label">{t("projects.governance.dates.start")}</span>
           <input
             type="date"
             className="field w-44"
@@ -718,7 +718,7 @@ function DatesRow({
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">{t("projects.governo.dates.end")}</span>
+          <span className="label">{t("projects.governance.dates.end")}</span>
           <input
             type="date"
             className="field w-44"
@@ -729,7 +729,7 @@ function DatesRow({
         </label>
         {can && (
           <button type="submit" className="btn touch-44" disabled={busy || unchanged || !!msg || !start || !end}>
-            {t("projects.governo.dates.save")}
+            {t("projects.governance.dates.save")}
           </button>
         )}
         {msg && (

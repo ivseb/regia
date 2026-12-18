@@ -45,7 +45,7 @@ export function ReviewDispute({
             onClick={() => setAsking(true)}
             data-testid="disaccordo-apri"
           >
-            {t("work.disaccordo.apri")}
+            {t("work.disaccordo.open")}
           </button>
         ) : (
           <form
@@ -56,9 +56,9 @@ export function ReviewDispute({
             }}
           >
             <SectionTitle>{t("work.disaccordo.titolo")}</SectionTitle>
-            <p className="m-0 text-[12.5px] text-muted">{t("work.disaccordo.apriAiuto")}</p>
+            <p className="m-0 text-[12.5px] text-muted">{t("work.disaccordo.openHelp")}</p>
             <label className="flex flex-col gap-1 text-[13px]">
-              {t("work.disaccordo.perche")}
+              {t("work.disaccordo.why")}
               <textarea
                 className="field min-h-[80px]"
                 value={note}
@@ -74,7 +74,7 @@ export function ReviewDispute({
                 disabled={!note.trim() || open.isPending}
                 data-testid="disaccordo-invia"
               >
-                {t("work.disaccordo.invia")}
+                {t("work.disaccordo.send")}
               </button>
               <button type="button" className="btn touch-44" onClick={() => setAsking(false)}>
                 {t("work.disaccordo.annulla")}
@@ -102,7 +102,7 @@ export function ReviewDispute({
         <p className="m-0 text-[13px]" data-testid="disaccordo-stato">
           {d.open
             ? t("work.disaccordo.aperto", { who: d.who ?? "" })
-            : t(d.decision === "changed" ? "work.disaccordo.cambiato" : "work.disaccordo.confermato", {
+            : t(d.decision === "changed" ? "work.disaccordo.cambiato" : "work.disaccordo.confirmed", {
                 before: d.previous_label ?? "",
                 after: v.review.outcome_label ?? "",
               })}
@@ -129,7 +129,7 @@ export function ReviewDispute({
         {!d.open && d.decision !== "changed" && (
           <>
             <p className="m-0 text-[12.5px] text-muted">
-              {t("work.disaccordo.decisoDa", { who: d.decided_by ?? "—", when: when(d.decided_at) })}
+              {t("work.disaccordo.decidedBy", { who: d.decided_by ?? "—", when: when(d.decided_at) })}
             </p>
             {d.decision_note && (
               <div className="break-words text-[13px]">
@@ -153,7 +153,7 @@ export function ReviewDispute({
               {t("work.disaccordo.ufficio", { who: d.who ?? "" })}
             </p>
           )}
-          <p className="m-0 text-[12.5px] text-muted">{t("work.disaccordo.decidiAiuto")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("work.disaccordo.decideHelp")}</p>
           <div role="radiogroup" aria-label={t("work.disaccordo.esito")} className="flex flex-col gap-1.5">
             {v.outcomes.map((o) => (
               <label key={o.key} className="touch-44 flex items-center gap-2 text-[13px] md:min-h-0">
@@ -166,7 +166,7 @@ export function ReviewDispute({
                 />
                 <span>
                   {o.label}
-                  {o.key === v.review.outcome ? ` · ${t("work.disaccordo.attuale")}` : ""}
+                  {o.key === v.review.outcome ? ` · ${t("work.disaccordo.current")}` : ""}
                 </span>
               </label>
             ))}

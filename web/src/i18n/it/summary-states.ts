@@ -22,7 +22,7 @@ export default {
   "summary.deleteItem.elimina": "Elimina",
   "summary.deleteItem.conferma":
     "Eliminare l'elemento? Sparisce da elenchi e ricerche; il registro di audit lo ricorda.",
-  "summary.deleteItem.confermaLegami": {
+  "summary.deleteItem.confirmLinks": {
     one: "Eliminare l'elemento? Si toglie anche {count} collegamento con altri elementi.",
     other: "Eliminare l'elemento? Si tolgono anche {count} collegamenti con altri elementi.",
   },

@@ -67,7 +67,7 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
   if (!c.operational)
     return (
       <p className="m-0 text-[13px] text-muted">
-        {tr("governance.compliancesections.il_controllo_copre_i_requisiti", { phase: c.phase })}
+        {tr("governance.compliancesections.control_covers_requirements", { phase: c.phase })}
       </p>
     );
   const excluded = c.scopes.filter((d) => d.status === "not_applicable");
@@ -88,11 +88,11 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
       <WaitingProposals kinds={["control_applicability"]} objKey={refKey} />
       {proposed && (
         <p role="status" className="m-0 text-[12.5px] text-muted" data-testid="perimetro-in-attesa">
-          {tr("governance.controlScopes.inAttesa")}
+          {tr("governance.controlScopes.pending")}
         </p>
       )}
       {c.needs.length === 0 && (
-        <p className="m-0 text-muted">{tr("governance.compliancesections.i_requisiti_collegati_non_si")}</p>
+        <p className="m-0 text-muted">{tr("governance.compliancesections.linked_requirements_cannot")}</p>
       )}
       <ul className="m-0 flex list-none flex-col p-0">
         {c.needs.map((n) => {
@@ -105,14 +105,14 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
                   className={`text-[12.5px] ${n.status === "ok" ? "text-ok" : n.status === "expiring" ? "text-flag" : "text-danger"}`}
                 >
                   {n.status === "ok"
-                    ? tr("governance.compliancesections.evidenza_valida")
+                    ? tr("governance.compliancesections.valid_evidence")
                     : n.status === "expiring"
-                      ? tr("governance.compliancesections.evidenza_in_scadenza")
-                      : tr("governance.compliancesections.manca_un_evidenza_valida")}
+                      ? tr("governance.compliancesections.evidence_expiring")
+                      : tr("governance.compliancesections.missing_valid_evidence")}
                 </span>
                 {waiting.has(id) && (
                   <span className="text-[12.5px] text-flag" data-testid="perimetro-in-approvazione">
-                    {tr("governance.controlScopes.inAttesaRiga")}
+                    {tr("governance.controlScopes.pendingRow")}
                   </span>
                 )}
                 {c.can.edit && open !== id && !waiting.has(id) && (
@@ -123,7 +123,7 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
                       setReason("");
                     }}
                   >
-                    {tr("governance.controlScopes.nonSiApplica")}
+                    {tr("governance.controlScopes.doesNotApply")}
                   </button>
                 )}
               </span>
@@ -165,7 +165,7 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
       </ul>
       {excluded.length > 0 && (
         <>
-          <span className="label mt-2 text-muted">{tr("governance.controlScopes.esclusi")}</span>
+          <span className="label mt-2 text-muted">{tr("governance.controlScopes.excluded")}</span>
           <ul className="m-0 flex list-none flex-col p-0" data-testid="perimetri-esclusi">
             {excluded.map((d) => (
               <li key={scopeId(d.scope)} className="flex flex-col gap-0.5 border-b border-hair py-1.5">
@@ -173,8 +173,8 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
                   <span className="font-medium">{scopeLabel(d.scope)}</span>
                   <span className="text-[12.5px] text-muted">
                     {d.rule
-                      ? tr("governance.controlScopes.daRegola", { rule: d.rule })
-                      : tr("governance.controlScopes.nonApplicabile")}
+                      ? tr("governance.controlScopes.fromRule", { rule: d.rule })
+                      : tr("governance.controlScopes.notApplicable")}
                   </span>
                   {c.can.edit && !d.rule && (
                     <button
@@ -182,14 +182,14 @@ export function ControlScopes({ c, refKey }: { c: ControlView; refKey: string })
                       disabled={save.isPending}
                       onClick={() => include(d)}
                     >
-                      {tr("governance.controlScopes.riapplica")}
+                      {tr("governance.controlScopes.reapply")}
                     </button>
                   )}
                 </span>
                 {d.justification && <span className="text-[12.5px]">«{d.justification}»</span>}
                 {d.decided_by && (
                   <span className="text-[11.5px] text-muted">
-                    {tr("governance.controlScopes.decisoDa", { who: d.decided_by, date: date(d.decided_at) })}
+                    {tr("governance.controlScopes.decidedBy", { who: d.decided_by, date: date(d.decided_at) })}
                   </span>
                 )}
               </li>

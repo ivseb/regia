@@ -143,7 +143,7 @@ function NewTeamForm() {
   });
   return (
     <form
-      aria-label={t("governance.architecture.nuovo_team")}
+      aria-label={t("governance.architecture.new_team")}
       className="flex flex-wrap items-end gap-3 border border-hair p-3"
       onSubmit={(e) => {
         e.preventDefault();
@@ -151,7 +151,7 @@ function NewTeamForm() {
       }}
     >
       <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
-        <span className="label text-muted">{t("governance.architecture.nuovo_team")}</span>
+        <span className="label text-muted">{t("governance.architecture.new_team")}</span>
         <input className="field" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="flex w-56 flex-col gap-1">
@@ -183,7 +183,7 @@ function NewTeamForm() {
         {t("work.teamspage.createTeam")}
       </button>
       <p id="nuovo-team-chiave" className="m-0 basis-full text-[12.5px] text-muted">
-        {t("governance.team.chiaveAiuto")}
+        {t("governance.team.keyHelp")}
       </p>
       <div className="basis-full">
         <ErrorNote error={create.error} />
@@ -235,7 +235,7 @@ function TeamSection({
             </>
           ) : (
             <span className="text-muted">
-              {t.lead_id || t.lead ? tr("shell.ritocchi.team.soloReferente") : tr("work.teamspage.noPeople")}
+              {t.lead_id || t.lead ? tr("shell.tweaks.team.onlyContact") : tr("work.teamspage.noPeople")}
             </span>
           )}
         </span>

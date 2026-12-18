@@ -139,7 +139,7 @@ export function ConfigHome() {
                     className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent"
                     data-testid="ingresso-avvio"
                   >
-                    <span className="text-[16px] font-bold">{t("path.inizia")}</span>
+                    <span className="text-[16px] font-bold">{t("path.start")}</span>
                     <span className="text-[12.5px] text-muted">{t("settings.homeSetup.ingresso")}</span>
                   </Link>
                 )}
@@ -153,9 +153,9 @@ export function ConfigHome() {
                 </Link>
               </div>
               {admin && (
-                <nav aria-label={t("settings.admin.personeEAccessi")} data-testid="config-accessi">
+                <nav aria-label={t("settings.admin.peopleAndAccess")} data-testid="config-accessi">
                   <h2 className="m-0 border-b-2 border-rule pb-1.5 text-[18px] font-bold">
-                    {t("settings.admin.personeEAccessi")}
+                    {t("settings.admin.peopleAndAccess")}
                   </h2>
                   <div className="flex flex-wrap gap-x-4">
                     {all
@@ -180,9 +180,9 @@ export function ConfigHome() {
               <section className="flex flex-col" aria-labelledby="cosa-fare" data-testid="cosa-fare">
                 <div className="flex flex-wrap items-baseline gap-x-3 border-b-2 border-rule pb-1.5">
                   <h2 id="cosa-fare" className="m-0 scroll-mt-5 text-[18px] font-bold">
-                    {t("casa.cosaFare.title")}
+                    {t("casa.whatToDo.title")}
                   </h2>
-                  <span className="text-[12.5px] text-muted">{t("casa.cosaFare.intro")}</span>
+                  <span className="text-[12.5px] text-muted">{t("casa.whatToDo.intro")}</span>
                 </div>
                 <ul id="cosa-fare-elenco" className="m-0 list-none p-0">
                   {(altre ? domande : domande.slice(0, DOMANDE_VISIBILI)).map((d) => (
@@ -209,8 +209,8 @@ export function ConfigHome() {
                     onClick={() => setOthers((v) => !v)}
                   >
                     {altre
-                      ? t("casa.cosaFare.meno")
-                      : t("casa.cosaFare.altre", { count: domande.length - DOMANDE_VISIBILI })}
+                      ? t("casa.whatToDo.less")
+                      : t("casa.whatToDo.altre", { count: domande.length - DOMANDE_VISIBILI })}
                   </button>
                 )}
               </section>
@@ -224,7 +224,7 @@ export function ConfigHome() {
             data-testid="cosa-fare-trovate"
           >
             <h2 id="cosa-fare-trovate" className="m-0 border-b-2 border-rule pb-1.5 text-[18px] font-bold">
-              {t("casa.cosaFare.title")}
+              {t("casa.whatToDo.title")}
             </h2>
             <ul className="m-0 list-none p-0">
               {foundF.map((d) => (

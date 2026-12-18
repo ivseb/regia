@@ -230,9 +230,9 @@ function Requests({ data, refKey }: { data: Overview; refKey: string }) {
               {!r.restricted && data.can_edit && (
                 <ConfirmStep
                   primary={false}
-                  label={t("projects.gestibili.request.detach")}
-                  question={t("projects.gestibili.request.detachAsk", { key: r.key })}
-                  confirmLabel={t("projects.gestibili.request.detachYes")}
+                  label={t("projects.manageables.request.detach")}
+                  question={t("projects.manageables.request.detachAsk", { key: r.key })}
+                  confirmLabel={t("projects.manageables.request.detachYes")}
                   onConfirm={() => void detach(r.key)}
                   disabled={busy}
                   testId={`richiesta-togli-${r.key}`}

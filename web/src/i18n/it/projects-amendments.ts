@@ -4,30 +4,30 @@
 import type { Source } from "../types";
 
 export default {
-  "projects.rettifiche.decideWho": "Accetta o respinge il PM o il PMO del progetto.",
-  "projects.rettifiche.revoke.open": "Annulla l'accettazione",
-  "projects.rettifiche.revoke.reason": "Perché va annullata",
-  "projects.rettifiche.revoke.confirm": "Conferma l'annullamento",
-  "projects.rettifiche.revoke.keep": "Lascia com'è",
-  "projects.rettifiche.revoke.done": "Accettazione annullata da {who} il {when}",
-  "projects.rettifiche.revoke.claimHelp":
+  "projects.amendments.decideWho": "Accetta o respinge il PM o il PMO del progetto.",
+  "projects.amendments.revoke.open": "Annulla l'accettazione",
+  "projects.amendments.revoke.reason": "Perché va annullata",
+  "projects.amendments.revoke.confirm": "Conferma l'annullamento",
+  "projects.amendments.revoke.keep": "Lascia com'è",
+  "projects.amendments.revoke.done": "Accettazione annullata da {who} il {when}",
+  "projects.amendments.revoke.claimHelp":
     "Il SAL torna respinto: non conta più per l'avanzamento né per gli importi, e il fornitore ne dichiara uno nuovo con i numeri giusti. Il contatto del fornitore riceve un avviso.",
-  "projects.rettifiche.revoke.deliverableHelp":
+  "projects.amendments.revoke.deliverableHelp":
     "Il deliverable torna da consegnare e il fornitore lo consegna di nuovo. Il contatto del fornitore riceve un avviso.",
 
-  "projects.rettifiche.contact.noSupplier":
+  "projects.amendments.contact.noSupplier":
     "Il contatto è la persona del fornitore che dichiara i SAL e consegna i deliverable. Scegli il fornitore qui sopra.",
-  "projects.rettifiche.contact.invitedNote":
+  "projects.amendments.contact.invitedNote":
     "{name} è invitata e non ha ancora accettato: il ruolo sul work package lo trova quando entra.",
-  "projects.rettifiche.contact.invite": "Invita il contatto del fornitore",
-  "projects.rettifiche.contact.inviteHelp":
+  "projects.amendments.contact.invite": "Invita il contatto del fornitore",
+  "projects.amendments.contact.inviteHelp":
     "Se la persona non è ancora in Regia, la inviti da qui: entra con il solo ruolo di contatto su questo work package e non vede il resto dell'organizzazione. Gli amministratori ricevono un avviso.",
-  "projects.rettifiche.contact.name": "Nome e cognome",
-  "projects.rettifiche.contact.email": "Email",
-  "projects.rettifiche.contact.send": "Invita",
-  "projects.rettifiche.contact.existing": "La persona era già in Regia: ora è il contatto del fornitore.",
-  "projects.rettifiche.contact.emailed": "Invito mandato per email: la persona è il contatto del fornitore.",
-  "projects.rettifiche.contact.notEmailed":
+  "projects.amendments.contact.name": "Nome e cognome",
+  "projects.amendments.contact.email": "Email",
+  "projects.amendments.contact.send": "Invita",
+  "projects.amendments.contact.existing": "La persona era già in Regia: ora è il contatto del fornitore.",
+  "projects.amendments.contact.emailed": "Invito mandato per email: la persona è il contatto del fornitore.",
+  "projects.amendments.contact.notEmailed":
     "Invito pronto, ma la posta non è configurata: l'amministratore ha ricevuto un avviso e manda il link dalla scheda della persona.",
 
   "projects.scadenza.title": "Scadenza",

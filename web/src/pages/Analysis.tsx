@@ -170,7 +170,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
             search={{ tab: "plan" }}
             className="btn btn-primary no-underline"
           >
-            {t("projects.contesto.apri", { key: project })}
+            {t("projects.contesto.open", { key: project })}
           </Link>
         </div>
       ) : (

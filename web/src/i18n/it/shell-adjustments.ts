@@ -2,17 +2,17 @@
 import type { Source } from "../types";
 
 export default {
-  "shell.ritocchi.funzioneCritica": "Supporta una funzione essenziale o importante",
-  "shell.ritocchi.fornitoreCritico": "Fornitore critico: {critical_reason}",
-  "shell.ritocchi.funzioneCriticaDurata": "Funzione essenziale o importante: durata dello SLA",
-  "shell.ritocchi.siSommaAlFattore": "Si somma al fattore della funzione essenziale: i due si moltiplicano.",
-  "shell.ritocchi.vulnExample":
+  "shell.tweaks.criticalFunction": "Supporta una funzione essenziale o importante",
+  "shell.tweaks.criticalSupplier": "Fornitore critico: {critical_reason}",
+  "shell.tweaks.criticalFunctionDuration": "Funzione essenziale o importante: durata dello SLA",
+  "shell.tweaks.addedToFactor": "Si somma al fattore della funzione essenziale: i due si moltiplicano.",
+  "shell.tweaks.vulnExample":
     "su un'applicazione critica: {base} · con funzione essenziale: {dora} · funzione essenziale ed esposta: {both} · solo esposta: {exposed}",
-  "shell.ritocchi.nonPuoiCreareRichieste":
+  "shell.tweaks.cannotCreateRequests":
     "Non puoi creare richieste con il tuo ruolo. Se ti serve, chiedilo all'amministratore dell'organizzazione.",
-  "shell.ritocchi.portale.serveNota": "Per rinviare, respingere o mettere condizioni scrivi la nota.",
-  "shell.ritocchi.portale.soloLettura.title": "Il tuo ruolo non può aprire richieste",
-  "shell.ritocchi.portale.soloLettura.testo":
+  "shell.tweaks.portale.noteNeeded": "Per rinviare, respingere o mettere condizioni scrivi la nota.",
+  "shell.tweaks.portale.viewOnly.title": "Il tuo ruolo non può aprire richieste",
+  "shell.tweaks.portale.viewOnly.testo":
     "Con il ruolo di Lettore puoi guardare ma non aprire richieste dal portale. Per poterlo fare chiedi all'amministratore dell'organizzazione di cambiarti il ruolo. Se qualcuno ti ha chiesto di decidere su una richiesta, comparirà qui sotto, in «Da decidere»: se non la vedi, non c'è niente che aspetta te.",
-  "shell.ritocchi.team.soloReferente": "solo il referente",
+  "shell.tweaks.team.onlyContact": "solo il referente",
 } satisfies Source;

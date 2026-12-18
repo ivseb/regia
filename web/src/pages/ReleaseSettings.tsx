@@ -61,7 +61,7 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
         save.mutate();
       }}
     >
-      {ro && <p className="m-0 text-[12.5px] text-muted">{t("releases.certificazione.impostazioni.solaLettura")}</p>}
+      {ro && <p className="m-0 text-[12.5px] text-muted">{t("releases.certificazione.impostazioni.readOnly")}</p>}
 
       <label className="flex max-w-3xl items-start gap-3">
         <input
@@ -74,15 +74,15 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
         />
         <span className="flex min-w-0 flex-col">
           <span className="font-semibold">{t("releases.certificazione.impostazioni.chiusura")}</span>
-          <span className="text-[12px] text-muted">{t("releases.certificazione.impostazioni.chiusuraAiuto")}</span>
+          <span className="text-[12px] text-muted">{t("releases.certificazione.impostazioni.closureHelp")}</span>
         </span>
       </label>
 
       <div className="flex min-w-0 flex-col gap-1.5">
-        <span className="label">{t("releases.certificazione.impostazioni.eccezioni")}</span>
-        <span className="text-[12px] text-muted">{t("releases.certificazione.impostazioni.eccezioniAiuto")}</span>
+        <span className="label">{t("releases.certificazione.impostazioni.exceptions")}</span>
+        <span className="text-[12px] text-muted">{t("releases.certificazione.impostazioni.exceptionsHelp")}</span>
         {spaces.length === 0 && (
-          <p className="m-0 text-[12.5px] text-muted">{t("releases.certificazione.impostazioni.nessunaEccezione")}</p>
+          <p className="m-0 text-[12.5px] text-muted">{t("releases.certificazione.impostazioni.noException")}</p>
         )}
         <ul className="m-0 flex max-w-xl list-none flex-col gap-1.5 p-0">
           {spaces.map((sp, i) => {
@@ -101,7 +101,7 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
                   {name && <span className="truncate text-[11.5px] text-muted">{name}</span>}
                 </span>
                 <Select
-                  aria-label={t("releases.certificazione.impostazioni.chiudeSpazio", { key: k || "—" })}
+                  aria-label={t("releases.certificazione.impostazioni.closesSpace", { key: k || "—" })}
                   className="field py-1"
                   disabled={ro}
                   value={sp.close ? "yes" : "no"}
@@ -114,10 +114,10 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
                   <button
                     type="button"
                     className="text-[12px] text-muted underline hover:text-danger"
-                    aria-label={t("releases.certificazione.impostazioni.togliSpazio", { key: k || "—" })}
+                    aria-label={t("releases.certificazione.impostazioni.dropSpace", { key: k || "—" })}
                     onClick={() => setSpaces((l) => l.filter((_, j) => j !== i))}
                   >
-                    {t("releases.certificazione.impostazioni.togli")}
+                    {t("releases.certificazione.impostazioni.drop")}
                   </button>
                 ) : (
                   <span />
@@ -132,14 +132,14 @@ function SettingsForm({ s }: { s: ReleaseSettings }) {
             className="self-start text-[12.5px] text-accent underline"
             onClick={() => setSpaces((l) => [...l, { key: "", close: !close }])}
           >
-            {t("releases.certificazione.impostazioni.aggiungiSpazio")}
+            {t("releases.certificazione.impostazioni.addSpace")}
           </button>
         )}
       </div>
 
       <div className="flex min-w-0 flex-col gap-1.5">
-        <span className="label">{t("releases.certificazione.impostazioni.sezioni")}</span>
-        <span className="text-[12px] text-muted">{t("releases.certificazione.impostazioni.sezioniAiuto")}</span>
+        <span className="label">{t("releases.certificazione.impostazioni.sections")}</span>
+        <span className="text-[12px] text-muted">{t("releases.certificazione.impostazioni.sectionsHelp")}</span>
         <ol className="m-0 flex max-w-md list-none flex-col p-0">
           {rows.map((r, i) => {
             const name = t(SECTION_NAME[r.key]);

@@ -139,13 +139,13 @@ export function RationalizationPage() {
             </SectionTitle>
             {d.end_of_support.length === 0 && techs.data && techs.data.items.length === 0 && (
               <Starter
-                title={t("ea.order.rat.tecVuotaTitolo")}
-                what={t("ea.order.rat.tecVuotaCosa")}
-                unlocks={t("ea.order.rat.tecVuotaSblocca")}
+                title={t("ea.order.rat.tecEmptyTitle")}
+                what={t("ea.order.rat.tecEmptyWhat")}
+                unlocks={t("ea.order.rat.tecEmptyUnlock")}
                 canWrite={canWrite}
                 extra={
                   <Link to="/architecture/settings" className="btn btn-primary no-underline">
-                    {t("ea.order.rat.tecAggiungi")}
+                    {t("ea.order.rat.tecAdd")}
                   </Link>
                 }
               />
@@ -224,7 +224,7 @@ export function RationalizationPage() {
           </div>
 
           <TimeTable apps={d.applications} canWrite={canWrite} />
-          {canWrite && <SettingsPointer k="ea.order.tecnologieRimando" />}
+          {canWrite && <SettingsPointer k="ea.order.technologiesPointer" />}
         </>
       )}
     </EaPage>
@@ -239,10 +239,10 @@ function Unrated({ apps, canWrite }: { apps: RatApp[]; canWrite: boolean }) {
   return (
     <section
       className="flex max-w-3xl flex-col gap-1.5"
-      aria-label={t("ea.order.rat.daValutare", { count: apps.length })}
+      aria-label={t("ea.order.rat.toAssess", { count: apps.length })}
       data-testid="non-valutate"
     >
-      <SectionTitle>{t("ea.order.rat.daValutare", { count: apps.length })}</SectionTitle>
+      <SectionTitle>{t("ea.order.rat.toAssess", { count: apps.length })}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">
         {t("ea.order.rat.comeSiValuta")}
         {canWrite && (
@@ -265,7 +265,7 @@ function Unrated({ apps, canWrite }: { apps: RatApp[]; canWrite: boolean }) {
           <AppName key={a.id} a={a} />
         ))}
         {apps.length > SHOWN && (
-          <span className="text-muted">{t("ea.order.rat.eAltre", { count: apps.length - SHOWN })}</span>
+          <span className="text-muted">{t("ea.order.rat.andOthers", { count: apps.length - SHOWN })}</span>
         )}
       </p>
     </section>

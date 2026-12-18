@@ -2,11 +2,11 @@ import type { Source } from "../types";
 
 export default {
   // Registro di audit: etichette delle azioni pronte (docs/sviluppo/azioni-pronte.md).
-  "settings.audit.action.azione_pronta.domanda": "Domanda aggiunta o tolta in un questionario",
-  "settings.audit.action.azione_pronta.campo": "Campo reso obbligatorio per una fase",
-  "settings.audit.action.azione_pronta.sla": "Giorni di scadenza di una gravità cambiati",
-  "settings.audit.action.azione_pronta.norma": "Norma estesa a un'applicazione",
-  "settings.audit.action.azione_pronta.indietro": "Passaggio per tornare indietro aggiunto",
+  "settings.audit.action.action_ready.domanda": "Domanda aggiunta o tolta in un questionario",
+  "settings.audit.action.action_ready.campo": "Campo reso obbligatorio per una fase",
+  "settings.audit.action.action_ready.sla": "Giorni di scadenza di una gravità cambiati",
+  "settings.audit.action.action_ready.norma": "Norma estesa a un'applicazione",
+  "settings.audit.action.action_ready.indietro": "Passaggio per tornare indietro aggiunto",
 
   // Registro di audit: campagna di demand per esercizio (internal/modules/demand/campaign*.go).
   "settings.audit.action.demand.campaign.create": "Campagna di demand creata",

@@ -553,8 +553,8 @@ function DraftEditor({ report, refKey }: { report: StatusReport; refKey: string 
         <ConfirmStep
           testId="report-invia"
           label={submit.isPending ? t("work.statusreports.sending") : t("work.statusreports.send")}
-          question={t("projects.governo.report.question")}
-          confirmLabel={t("projects.governo.report.go")}
+          question={t("projects.governance.report.question")}
+          confirmLabel={t("projects.governance.report.go")}
           disabled={submit.isPending || !r.sections.summary.trim()}
           onConfirm={() => submit.mutate()}
         />

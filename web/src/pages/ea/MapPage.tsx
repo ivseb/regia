@@ -270,7 +270,7 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
           </label>
           <label className="flex items-center gap-1.5 pb-1.5 text-[12.5px]">
             <input type="checkbox" checked={doraOnly} onChange={(e) => setDoraOnly(e.target.checked)} />
-            {norme.dora ? t("risks.norme.soloCriticheDora") : t("risks.norme.soloCritiche")}
+            {norme.dora ? t("risks.norme.onlyCriticalNow") : t("risks.norme.onlyCritical")}
           </label>
           <form
             className="flex min-w-0 flex-[1_1_200px] flex-col gap-1"
@@ -413,10 +413,10 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
         {edgeKinds.length <= 1 && nodes.length > 0 && (
           <p className="m-0 px-4 py-2 text-[12.5px] text-muted md:px-7" data-testid="mappa-un-tipo">
             {edgeKinds.length === 0
-              ? t("ea.order.mappa.nessunCollegamento")
-              : t("ea.order.mappa.unTipo", { type: typeOf.get(edgeKinds[0])?.outward_name ?? edgeKinds[0] })}{" "}
+              ? t("ea.order.mappa.noLink")
+              : t("ea.order.mappa.aType", { type: typeOf.get(edgeKinds[0])?.outward_name ?? edgeKinds[0] })}{" "}
             <Link to="/architecture/dependencies" className="text-accent underline">
-              {t("ea.order.mappa.vaiDipendenze")}
+              {t("ea.order.mappa.goToDependencies")}
             </Link>
           </p>
         )}

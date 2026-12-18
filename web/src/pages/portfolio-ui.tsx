@@ -164,7 +164,7 @@ export function FinanceTabs({ sub }: { sub?: ReactNode } = {}) {
 export function DevsecopsTabs() {
   const t = useT();
   return (
-    <PageTabs paths={DEVSECOPS_TABS} label={t("shell.nav.devsecops")} labels={{ "/devsecops": t("panels.decidere") }} />
+    <PageTabs paths={DEVSECOPS_TABS} label={t("shell.nav.devsecops")} labels={{ "/devsecops": t("panels.toDecide") }} />
   );
 }
 
@@ -177,5 +177,5 @@ export function ReleasesTabs() {
 /** Schede di Rischi e conformità, secondo i permessi: Rischi e incidenti, Conformità, Privacy, Spazio dell'auditor. */
 export function GrcTabs({ sub }: { sub?: ReactNode } = {}) {
   const t = useT();
-  return <PageTabs sub={sub} paths={GRC_TABS} label={t("shell.colori.section.grc")} />;
+  return <PageTabs sub={sub} paths={GRC_TABS} label={t("shell.colors.section.grc")} />;
 }

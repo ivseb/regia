@@ -3,8 +3,8 @@ import type { Translation } from "../types";
 import type it from "../it/prepare-vulnerabilities";
 
 export default {
-  "prepare.completati": "Completed steps · {n} of {total}",
-  "prepare.visibili": "Applications shown · {shown} of {total}",
+  "prepare.completed_pl": "Completed steps · {n} of {total}",
+  "prepare.visible": "Applications shown · {shown} of {total}",
   "prepare.link": "Get vulnerabilities ready",
   "prepare.titolo": "Get vulnerabilities ready",
   "prepare.intro":
@@ -14,14 +14,14 @@ export default {
   "prepare.indice.d":
     "Application by application, what is missing for Regia to see and govern vulnerabilities, and where to do it.",
   "prepare.indice.k": "vulnerabilities sbom scan repository github gitea gitlab renovate actions ci",
-  "prepare.cosaFare": "Get the applications' vulnerabilities into Regia",
-  "prepare.cosaFare.h":
+  "prepare.whatToDo": "Get the applications' vulnerabilities into Regia",
+  "prepare.whatToDo.h":
     "“Get vulnerabilities ready” tells you, application by application, the missing step and takes you where it is done.",
   "prepare.config.spiega":
     'Not sure where to start? The "Get vulnerabilities ready" page tells you, application by application, what is missing and where to do it.',
 
   "prepare.riepilogo.titolo": "Summary",
-  "prepare.riepilogo.pronte": {
+  "prepare.riepilogo.ready_plural": {
     one: "{ready} of {count} application is ready",
     other: "{ready} of {count} applications are ready",
   },
@@ -29,26 +29,26 @@ export default {
     one: 'The step missing most often: "{step}" ({count} application)',
     other: 'The step missing most often: "{step}" ({count} applications)',
   },
-  "prepare.riepilogo.tutto_fatto": "Nothing is missing: every application is ready.",
-  "prepare.troncato": "Only the first {max} applications are shown: filter by team to see the others.",
+  "prepare.riepilogo.all_done": "Nothing is missing: every application is ready.",
+  "prepare.truncated": "Only the first {max} applications are shown: filter by team to see the others.",
 
   "prepare.filtri": "Filters",
   "prepare.filtro.team": "Team",
   "prepare.filtro.tutti": "All teams",
-  "prepare.filtro.senza_team": "No team",
+  "prepare.filtro.no_team": "No team",
   "prepare.filtro.da_fare": "Only those with something to do",
   "prepare.vuoto":
     "No applications have mapped services yet. Send the first data from the pipeline and map the service to the catalog later.",
-  "prepare.vuoto_filtro": "No application matches these filters.",
-  "prepare.collega_github": "Connect GitHub",
-  "prepare.collega_gitea": "Connect Gitea",
-  "prepare.collega_gitlab": "Connect GitLab",
+  "prepare.empty_filter": "No application matches these filters.",
+  "prepare.connect_github": "Connect GitHub",
+  "prepare.connect_gitea": "Connect Gitea",
+  "prepare.connect_gitlab": "Connect GitLab",
 
   "prepare.pronta": "Ready",
-  "prepare.prossimo": "Next step: {step}",
-  "prepare.senza_team": "no team",
+  "prepare.next": "Next step: {step}",
+  "prepare.no_team": "no team",
   "prepare.servizi": { one: "{count} service", other: "{count} services" },
-  "prepare.nel_servizio": "In the service {service}.",
+  "prepare.in_service": "In the service {service}.",
   "prepare.passi": "Steps for {app}",
 
   "prepare.stato.done": "Done",
@@ -89,7 +89,7 @@ export default {
   "prepare.motivo.actions.ready": "Both actions are ready.",
   "prepare.motivo.actions.none": "The catalog still lacks {azioni} for this service.",
   "prepare.motivo.actions.e": " and ",
-  "prepare.motivo.actions.gia_pronta": "{azioni} is already ready: only the other one is missing.",
+  "prepare.motivo.actions.already_ready": "{azioni} is already ready: only the other one is missing.",
   "prepare.motivo.actions.read_only":
     'For {azioni} Regia can only read: the credential to start runs is missing (on GitHub it is the "Regia (actions)" App).',
   "prepare.motivo.actions.unapproved": "Security has not approved the workflow file of {azioni} yet.",
@@ -104,8 +104,8 @@ export default {
   "prepare.motivo.renovate.invalid": "The repository's Renovate file cannot be read.",
   "prepare.motivo.renovate.needs_repository": "The service's repository comes first.",
 
-  "prepare.azione.collega_repository": "Connect the repository",
-  "prepare.azione.collega_su": "Connect the repository on {name}",
+  "prepare.azione.link_repository": "Connect the repository",
+  "prepare.azione.link_on": "Connect the repository on {name}",
   "prepare.azione.pipeline": "Propose the pipeline change",
   "prepare.azione.token": "Create the CI token",
   "prepare.azione.azioni": "Set up allowed actions",
@@ -116,16 +116,16 @@ export default {
     "The CI token is created by someone allowed to send data to Regia (devsecops.write permission).",
   "prepare.chiedi.actions": "Approving allowed actions is up to security.",
 
-  "prepare.tecnici": "Technical details",
+  "prepare.technical": "Technical details",
   "prepare.tec.integrazione": "Integration",
   "prepare.tec.repository": "Repository",
   "prepare.tec.associazione": "Mapping",
   "prepare.tec.profilo": "Pipeline profile",
-  "prepare.tec.profilo_nessuno": "none",
+  "prepare.tec.profile_none": "none",
   "prepare.tec.legge": "Reads from the release",
-  "prepare.tec.legge_sbom": "SBOM",
-  "prepare.tec.legge_scansione": "scan",
-  "prepare.tec.legge_niente": "nothing",
+  "prepare.tec.law_sbom": "SBOM",
+  "prepare.tec.law_scan": "scan",
+  "prepare.tec.law_nothing": "nothing",
   "prepare.tec.ultimo_rilascio": "Last release",
   "prepare.tec.ricevuti": "At release",
   "prepare.tec.ultima_scansione": "Last scan",
@@ -141,29 +141,29 @@ export default {
   "prepare.tec.si": "yes",
   "prepare.tec.no": "no",
   "prepare.tec.mai": "never",
-  "prepare.tec.periodica_spiega":
+  "prepare.tec.periodic_explain":
     "A scan counts as weekly when it was taken more than 12 hours after the release of the same version.",
 
-  "prepare.per_servizio": "Detail by service",
+  "prepare.per_service": "Detail by service",
   "prepare.col.applicazione": "Application",
   "prepare.stato_breve.done": "done",
   "prepare.stato_breve.todo": "to do",
   "prepare.stato_breve.na": "not needed",
-  "prepare.apri_passi": "show the steps",
-  "prepare.chiudi_passi": "hide the steps",
+  "prepare.open_steps": "show the steps",
+  "prepare.close_steps": "hide the steps",
   "prepare.col.servizio": "Service",
 
-  "prepare.pezzo.titolo": "The snippet to paste into your pipeline",
-  "prepare.pezzo.intro":
+  "prepare.piece.titolo": "The snippet to paste into your pipeline",
+  "prepare.piece.intro":
     "The same command (regia-ci scan) sends SBOM and vulnerabilities to Regia: it works both at release and for the weekly scan, whose schedule is up to your CI (for example every Monday).",
-  "prepare.pezzo.sistema": "CI system",
-  "prepare.pezzo.sistema.altro": "Other (with Docker)",
-  "prepare.pezzo.sistema.curl": "curl and jq",
-  "prepare.pezzo.copia": "Copy",
-  "prepare.pezzo.copiato": "Copied to the clipboard",
-  "prepare.pezzo.non_provato":
+  "prepare.piece.sistema": "CI system",
+  "prepare.piece.sistema.altro": "Other (with Docker)",
+  "prepare.piece.sistema.curl": "curl and jq",
+  "prepare.piece.copy": "Copy",
+  "prepare.piece.copiato": "Copied to the clipboard",
+  "prepare.piece.not_tested":
     "Written following the {sistema} documentation: if something does not add up, “regia-ci info” tells you what it recognised.",
-  "prepare.pezzo.token":
+  "prepare.piece.token":
     "Create the token from Profile → API tokens, with the “Send pipeline data” permission: store it in your system's REGIA_TOKEN secret, never in the file.",
-  "prepare.pezzo.guida": "The full pipeline guide",
+  "prepare.piece.guida": "The full pipeline guide",
 } satisfies Translation<typeof it>;

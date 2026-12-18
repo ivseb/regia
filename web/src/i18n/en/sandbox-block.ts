@@ -4,8 +4,8 @@ import type it from "../it/sandbox-block";
 
 export default {
   "sandbox.block.blocco": "Phase lock: {name}",
-  "sandbox.block.finoA": "editable until {phase}",
-  "sandbox.block.maiBloccato": "always editable",
+  "sandbox.block.upTo": "editable until {phase}",
+  "sandbox.block.neverBlocked": "always editable",
   "sandbox.block.modo.configured": "set by whoever manages the process",
   "sandbox.block.modo.proposed": "proposed, waiting to be accepted",
   "sandbox.block.modo.dismissed": "proposal dismissed",

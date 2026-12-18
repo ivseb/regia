@@ -21,7 +21,7 @@ export function AccessTodo() {
       id="revisioni-accessi"
       title={t("access.todo.title")}
       count={items.length}
-      hint={`${t("access.todo.hint")} ${t("todo.hints.accessiAParte")}`}
+      hint={`${t("access.todo.hint")} ${t("todo.hints.separateLogins")}`}
     >
       {[...campaigns.entries()].map(([n, c]) => (
         <Card key={n}>

@@ -3,11 +3,11 @@ import type { Translation } from "../types";
 import type it from "../it/casa-ready-actions";
 
 export default {
-  "casa.cosaFare.q.azDomanda": "Add or remove a question in my team's questionnaire",
-  "casa.cosaFare.q.azCampo": "Make a field required from a phase",
-  "casa.cosaFare.q.azIndietro": "Add a step to go back",
-  "casa.cosaFare.q.azSla": "Change the days to fix vulnerabilities of a severity",
-  "casa.cosaFare.q.azNorma": "Say that a requirement applies to an application too",
+  "casa.whatToDo.q.azDomanda": "Add or remove a question in my team's questionnaire",
+  "casa.whatToDo.q.azCampo": "Make a field required from a phase",
+  "casa.whatToDo.q.azIndietro": "Add a step to go back",
+  "casa.whatToDo.q.azSla": "Change the days to fix vulnerabilities of a severity",
+  "casa.whatToDo.q.azNorma": "Say that a requirement applies to an application too",
   "casa.indice.e.azDomanda.t": "Question in a questionnaire",
   "casa.indice.e.azDomanda.d": "Add or remove a question in your team's questionnaire, with a preview.",
   "casa.indice.e.azDomanda.k": "ready action questionnaire question add remove opinion team",

@@ -3,10 +3,10 @@ import type { Translation } from "../types";
 import type it from "../it/todo-tasks";
 
 export default {
-  "todo.hints.sei": "You are: {roles}",
-  "todo.hints.mostra": "show",
-  "todo.hints.nascondi": "Hide",
-  "todo.hints.accessiAParte":
+  "todo.hints.youAre": "You are: {roles}",
+  "todo.hints.show": "show",
+  "todo.hints.hide": "Hide",
+  "todo.hints.separateLogins":
     'This is a separate section: it is not part of the "things are waiting for you" count above.',
   "todo.hints.esito.approve": "Approve: if everyone approves, the request moves to “{phase}”.",
   "todo.hints.esito.approveStay": "Approve: the request stays in its current phase.",

@@ -31,20 +31,20 @@ export function TodoConditions({ items }: { items: ConditionTodo[] }) {
                 {c.element_key}
               </Link>
               <span>{c.title}</span>
-              {c.decided_by && <span>· {t("committees.dafare.postaDa", { name: c.decided_by })}</span>}
+              {c.decided_by && <span>· {t("committees.dafare.postedBy", { name: c.decided_by })}</span>}
             </span>
           </div>
           {c.due && (
             <span className="flex flex-wrap gap-1.5">
               <Chip tone={c.late ? "danger" : ""}>
                 {c.late
-                  ? t("committees.condizioni.scaduta", { date: fmtDate(c.due) })
-                  : t("committees.condizioni.entro", { date: fmtDate(c.due) })}
+                  ? t("committees.conditions.scaduta", { date: fmtDate(c.due) })
+                  : t("committees.conditions.within", { date: fmtDate(c.due) })}
               </Chip>
             </span>
           )}
           <Link to="/e/$key" params={{ key: c.element_key }} className="btn touch-44 self-start no-underline">
-            {t("committees.dafare.apri")}
+            {t("committees.dafare.open")}
           </Link>
         </Card>
       ))}

@@ -25,7 +25,7 @@ export default {
   "portal.decisioni.conditions": "Approva con condizioni",
   "portal.decisioni.defer": "Rinvia",
   "portal.decisioni.reject": "Respingi",
-  "portal.decisioni.inSeduta": "Questa decisione si prende in seduta, non da qui.",
+  "portal.decisioni.inMeeting": "Questa decisione si prende in seduta, non da qui.",
   "portal.decisioni.todo": "Apri «Da fare»",
   "portal.decisioni.done.approved": "Hai approvato «{what}».",
   "portal.decisioni.done.approved_with_conditions": "Hai approvato «{what}» con condizioni.",

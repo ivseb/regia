@@ -27,7 +27,7 @@ export default {
   "work.boardTeam.models.supporto": "Supporto",
   "work.boardTeam.models.scrumText": "Sprint e backlog; colonne Da fare, In corso, In revisione, Fatto.",
   "work.boardTeam.models.kanbanText": "Flusso continuo, senza sprint; limite WIP sulle colonne centrali.",
-  "work.boardTeam.models.supportoText":
+  "work.boardTeam.models.supportText":
     "Richieste di assistenza: Nuova, In lavorazione, In attesa del cliente, Risolta; ordinate per scadenza.",
   "work.boardTeam.models.preview": "Anteprima con le card di oggi",
   "work.boardTeam.models.apply": "Applica come bozza",

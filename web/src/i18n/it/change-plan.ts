@@ -2,10 +2,10 @@
 import type { Source } from "../types";
 
 export default {
-  "change.pianifica.titolo": "Rilasci pianificati e arrivati",
-  "change.pianifica.apri": "Pianifica il rilascio",
-  "change.pianifica.nessuno": "Nessun rilascio pianificato o arrivato per questo change.",
-  "change.pianifica.aiuto": "Il change {numero} è già scritto. Scegli l'applicazione, la versione e la data prevista.",
-  "change.pianifica.altra": "Un'altra applicazione…",
-  "change.pianifica.cerca": "Cerca l'applicazione",
+  "change.plan.titolo": "Rilasci pianificati e arrivati",
+  "change.plan.open": "Pianifica il rilascio",
+  "change.plan.nessuno": "Nessun rilascio pianificato o arrivato per questo change.",
+  "change.plan.aiuto": "Il change {numero} è già scritto. Scegli l'applicazione, la versione e la data prevista.",
+  "change.plan.altra": "Un'altra applicazione…",
+  "change.plan.cerca": "Cerca l'applicazione",
 } satisfies Source;

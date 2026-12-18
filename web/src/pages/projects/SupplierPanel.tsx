@@ -233,7 +233,7 @@ function Contract({ v, busy, run }: { v: SupplierView; busy: boolean; run: Run }
               onChange={(id) => run(() => projectsApi.updateSupplier(v.item_id, { contact_id: id }))}
             />
             {!v.supplier_id && !contact && (
-              <span className="text-[12px] text-muted">{t("projects.rettifiche.contact.noSupplier")}</span>
+              <span className="text-[12px] text-muted">{t("projects.amendments.contact.noSupplier")}</span>
             )}
           </>
         ) : (
@@ -241,7 +241,7 @@ function Contract({ v, busy, run }: { v: SupplierView; busy: boolean; run: Run }
         )}
         {contact?.invited && (
           <span className="text-[12px] text-muted" data-testid="contatto-invitato">
-            {t("projects.rettifiche.contact.invitedNote", { name: contact.name })}
+            {t("projects.amendments.contact.invitedNote", { name: contact.name })}
           </span>
         )}
         {v.can_decide && <InviteContact itemId={v.item_id} busy={busy} run={run} />}
@@ -500,12 +500,12 @@ function ClaimRow({ c, cur, v, busy, run }: { c: Claim; cur: string; v: Supplier
         />
       )}
       {pending && !v.can_decide && v.can_edit && (
-        <span className="text-[12px] text-muted">{t("projects.rettifiche.decideWho")}</span>
+        <span className="text-[12px] text-muted">{t("projects.amendments.decideWho")}</span>
       )}
       {c.status === "accepted" && v.can_revoke && (
         <RevokeAcceptance
           busy={busy}
-          help={t("projects.rettifiche.revoke.claimHelp")}
+          help={t("projects.amendments.revoke.claimHelp")}
           onRevoke={(note) => run(() => projectsApi.revokeClaim(c.id, note))}
         />
       )}
@@ -767,15 +767,15 @@ function DeliverableRow({
               onClick={() => setEditing(true)}
               data-testid="deliverable-modifica"
             >
-              {t("projects.gestibili.deliverable.edit")}
+              {t("projects.manageables.deliverable.edit")}
             </button>
           )}
           {canCancel && (
             <ConfirmStep
               primary={false}
-              label={t("projects.gestibili.deliverable.cancel")}
-              question={t("projects.gestibili.deliverable.cancelAsk", { title: d.title })}
-              confirmLabel={t("projects.gestibili.deliverable.cancelYes")}
+              label={t("projects.manageables.deliverable.cancel")}
+              question={t("projects.manageables.deliverable.cancelAsk", { title: d.title })}
+              confirmLabel={t("projects.manageables.deliverable.cancelYes")}
               disabled={busy}
               testId={`deliverable-annulla-${d.key}`}
               onConfirm={() =>
@@ -785,7 +785,7 @@ function DeliverableRow({
                   const tr =
                     el.transitions.find((x) => x.to === "Annullato") ??
                     el.transitions.find((x) => x.label === "Annulla");
-                  if (!tr) throw new Error(t("projects.gestibili.deliverable.cancelNo"));
+                  if (!tr) throw new Error(t("projects.manageables.deliverable.cancelNo"));
                   await api.transition(el.element.id, tr.to);
                   return projectsApi.supplier(itemId);
                 })
@@ -805,12 +805,12 @@ function DeliverableRow({
         />
       )}
       {d.status === "delivered" && !v.can_decide && v.can_edit && (
-        <span className="text-[12px] text-muted">{t("projects.rettifiche.decideWho")}</span>
+        <span className="text-[12px] text-muted">{t("projects.amendments.decideWho")}</span>
       )}
       {d.status === "accepted" && v.can_revoke && !d.restricted && (
         <RevokeAcceptance
           busy={busy}
-          help={t("projects.rettifiche.revoke.deliverableHelp")}
+          help={t("projects.amendments.revoke.deliverableHelp")}
           onRevoke={(note) => run(() => projectsApi.revokeDeliverable(d.id, note))}
         />
       )}
@@ -842,7 +842,7 @@ function EditDeliverable({
   return (
     <form
       className="flex flex-col gap-2 border-l-2 border-accent pl-3"
-      aria-label={t("projects.gestibili.deliverable.edit")}
+      aria-label={t("projects.manageables.deliverable.edit")}
       data-testid="deliverable-modifica-form"
       onSubmit={(e) => {
         e.preventDefault();
@@ -875,7 +875,7 @@ function EditDeliverable({
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="submit" className="btn btn-primary touch-44" disabled={busy || !title.trim() || unchanged}>
-          {t("projects.gestibili.deliverable.save")}
+          {t("projects.manageables.deliverable.save")}
         </button>
         <button type="button" className="btn btn-quiet touch-44" onClick={onClose}>
           {t("projects.fornitori.cancel")}

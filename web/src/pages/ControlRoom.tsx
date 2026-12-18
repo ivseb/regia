@@ -559,7 +559,7 @@ function BudgetPanel(props: {
               className="touch-44 text-accent underline"
               onClick={() => props.onBudget(pl.residual_cents)}
             >
-              {t("work.cabina.src.usePlafond", { amount: euro(pl.residual_cents) })}
+              {t("work.cabina.src.useCeiling", { amount: euro(pl.residual_cents) })}
             </button>
           )}
         </div>
