@@ -66,7 +66,7 @@ func (s *Service) ensureReady(ctx context.Context, tx pgx.Tx) error {
 	if ok, err := ready(ctx, tx); err != nil || ok {
 		return err
 	}
-	if err := lockTenant(ctx, tx, "prepara"); err != nil {
+	if err := lockTenant(ctx, tx, "prepare"); err != nil {
 		return err
 	}
 	if ok, err := ready(ctx, tx); err != nil || ok { // un altro l'ha preparato mentre aspettavamo

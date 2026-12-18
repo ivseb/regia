@@ -101,7 +101,7 @@ func (s *Service) viaOf(ctx context.Context, tx pgx.Tx, ev engine.TransitionEven
 		ref = "seduta:" + *meeting
 	}
 	switch sqlval.Deref(bodyKind) {
-	case "cab_emergency", "cab_emergenza":
+	case "cab_emergency":
 		return devsecops.ChangeViaRestrictedCAB, ref, nil
 	case "cab":
 		return devsecops.ChangeViaCAB, ref, nil

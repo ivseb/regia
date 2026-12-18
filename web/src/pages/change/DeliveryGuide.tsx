@@ -49,7 +49,7 @@ export function DeliveryGuide({ plan, change }: { plan?: ReactNode; change?: Rea
           <Link
             className="btn touch-44 no-underline"
             to="/change/calendar"
-            search={{ view: "log", filter: "decisioni" }}
+            search={{ view: "log", filter: "decisions" }}
           >
             {t("scale.inbox")}
           </Link>
