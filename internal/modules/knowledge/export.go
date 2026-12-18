@@ -21,7 +21,7 @@ import (
 
 // Export in Markdown: uno spazio intero o una pagina con le sue sottopagine diventano uno zip
 // con una cartella per ogni pagina che ha figli, un file .md per pagina (con una breve
-// intestazione: titolo, chiave, versione, stato, ordine), gli allegati in _allegati/<chiave>/
+// intestazione: title, key, version, state, order), gli allegati in _attachments/<chiave>/
 // e i collegamenti riscritti in relativi. L'import (import.go) legge lo stesso formato e
 // quindi anche cartelle di Markdown scritte altrove.
 
@@ -40,7 +40,7 @@ func (s *Service) SetFiles(f FileStore) { s.files = f }
 const (
 	// ManifestName è il file con l'elenco delle pagine esportate.
 	ManifestName   = "regia-export.json"
-	assetsDir      = "_allegati"
+	assetsDir      = "_attachments"
 	maxExportPages = 5000
 )
 
@@ -294,7 +294,7 @@ func frontMatter(n *exportNode) string {
 		state = "-"
 	}
 	st, _ := json.Marshal(state)
-	return fmt.Sprintf("---\ntitolo: %s\nchiave: %s\nversione: %d\nstato: %s\nordine: %d\n---\n\n", title, n.Key, n.version, st, n.order)
+	return fmt.Sprintf("---\ntitle: %s\nkey: %s\nversion: %d\nstate: %s\norder: %d\n---\n\n", title, n.Key, n.version, st, n.order)
 }
 
 // Write scrive lo zip. Gli allegati citati nel testo vengono copiati se il deposito c'è.
@@ -352,8 +352,8 @@ func (p *ExportPlan) Write(ctx context.Context, tx pgx.Tx, actor engine.Actor, w
 	}
 	enc := json.NewEncoder(mf)
 	enc.SetIndent("", "  ")
-	if err := enc.Encode(map[string]any{"formato": "regia-markdown/1", "spazio": p.space.Key, "esportato": time.Now().UTC().Format(time.RFC3339),
-		"solo_approvate": p.opt.Approved, "pagine": manifest}); err != nil {
+	if err := enc.Encode(map[string]any{"format": "regia-markdown/1", "space": p.space.Key, "exported": time.Now().UTC().Format(time.RFC3339),
+		"approved_only": p.opt.Approved, "pages": manifest}); err != nil {
 		return err
 	}
 	if err := zw.Close(); err != nil {

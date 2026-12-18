@@ -114,7 +114,7 @@ Come si chiede una deroga e chi la approva.
 ## Storia del documento
 Le versioni, gli autori e le approvazioni sono nello storico della pagina.
 `},
-	{Key: "verbale", Name: "Verbale di riunione", Description: "Partecipanti, ordine del giorno, decisioni e azioni con responsabile e scadenza.", Body: `| | |
+	{Key: "minutes", Name: "Verbale di riunione", Description: "Partecipanti, ordine del giorno, decisioni e azioni con responsabile e scadenza.", Body: `| | |
 |---|---|
 | Data | {{data}} |
 | Redatto da | {{autore}} |
@@ -133,7 +133,7 @@ Le versioni, gli autori e le approvazioni sono nello storico della pagina.
 |---|---|---|
 | | | |
 `},
-	{Key: "guida", Name: "Guida", Description: "Istruzioni passo passo per chi usa un sistema o un processo.", Body: `## A chi serve
+	{Key: "guide", Name: "Guida", Description: "Istruzioni passo passo per chi usa un sistema o un processo.", Body: `## A chi serve
 
 ## Prima di iniziare
 -

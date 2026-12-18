@@ -19,7 +19,7 @@ func TestProjectProjectTab(t *testing.T) {
 	// Il modello c'è tra quelli di partenza.
 	found := false
 	for _, x := range admin.do("GET", "/api/v1/kb/spaces/DOC/templates", nil, http.StatusOK)["items"].([]any) {
-		if x.(map[string]any)["key"] == "scheda_progetto" {
+		if x.(map[string]any)["key"] == "project_sheet" {
 			found = true
 		}
 	}
@@ -47,7 +47,7 @@ func TestProjectProjectTab(t *testing.T) {
 	if want := pk + " · Nuovo portale clienti: scheda di progetto"; title != want {
 		t.Fatalf("titolo %q, atteso %q", title, want)
 	}
-	if page["template_key"] != "scheda_progetto" {
+	if page["template_key"] != "project_sheet" {
 		t.Fatalf("modello %v", page["template_key"])
 	}
 	body := page["body"].(string)
@@ -69,7 +69,7 @@ func TestProjectProjectTab(t *testing.T) {
 		t.Fatalf("collegamenti della pagina: %v", links)
 	}
 	// Una pagina scritta a mano dal modello non porta le graffe dei segnaposto.
-	hand := admin.do("POST", "/api/v1/kb/spaces/DOC/pages", map[string]any{"title": "A mano", "template": "scheda_progetto"}, http.StatusCreated)["page"].(map[string]any)
+	hand := admin.do("POST", "/api/v1/kb/spaces/DOC/pages", map[string]any{"title": "A mano", "template": "project_sheet"}, http.StatusCreated)["page"].(map[string]any)
 	if strings.Contains(hand["body"].(string), "{{") {
 		t.Errorf("segnaposto nella pagina a mano:\n%s", hand["body"])
 	}

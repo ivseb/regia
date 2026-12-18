@@ -344,7 +344,7 @@ func (s *Service) GetPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	}
 	v.Links = []engine.LinkedElement{}
 	for _, l := range links.Relations {
-		if l.Relation == "documenta" || l.Relation == "" {
+		if l.RelationKey == RelDocuments || l.Relation == "" {
 			v.Links = append(v.Links, l)
 		}
 	}
