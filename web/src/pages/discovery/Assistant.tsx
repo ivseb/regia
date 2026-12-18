@@ -1,4 +1,4 @@
-import { AIUnavailable, CompanyEvidence, useEvidence } from "./CompanyEvidence";
+import { AIUnavailable, CompanyEvidence, SourceLabel, useEvidence } from "./CompanyEvidence";
 import { createPortal } from "react-dom";
 import { Select } from "../../select";
 import { useEffect, useRef, useState } from "react";
@@ -62,7 +62,7 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
   const [match, found] = useState<Evidence>(),
     [useMatch, include] = useState(false);
   const automatic = personal && !useMatch;
-  const evidence = useEvidence(d, selected, automatic);
+  const evidence = useEvidence(d, selected, automatic, text);
   const pendingContext = automatic && !evidence.ready;
   const started = useRef(false);
   const previous = useRef("");
@@ -182,7 +182,7 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
                 resetContext();
                 context(ev.target.value as ContextMode);
                 search("");
-                scope("");
+                scope(ev.target.value === "repository" ? (v.repositories?.[0] ?? "") : "");
               }}
             >
               {contexts.map((c) => (
@@ -194,14 +194,32 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
             {source !== "architecture" && (
               <label>
                 {source === "repository" ? t("repoName") : t("space")}
-                <input
-                  className="field"
-                  value={space}
-                  onChange={(e) => {
-                    scope(e.target.value);
-                    resetContext();
-                  }}
-                />
+                {source === "repository" ? (
+                  <Select
+                    className="field"
+                    value={space}
+                    onChange={(e) => {
+                      scope(e.target.value);
+                      resetContext();
+                    }}
+                  >
+                    {!space && <option value="">—</option>}
+                    {v.repositories?.map((x) => (
+                      <option key={x} value={x}>
+                        {x}
+                      </option>
+                    ))}
+                  </Select>
+                ) : (
+                  <input
+                    className="field"
+                    value={space}
+                    onChange={(e) => {
+                      scope(e.target.value);
+                      resetContext();
+                    }}
+                  />
+                )}
               </label>
             )}
             <label>
@@ -448,7 +466,7 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
             <strong>{t("citations")}</strong>
             {answer.citations.map((n, i) => (
               <small key={i}>
-                [{n}] {result.labels[n - 1]}
+                [{n}] <SourceLabel label={result.labels[n - 1]} />
               </small>
             ))}
             <small>

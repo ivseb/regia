@@ -11,6 +11,11 @@ var words = regexp.MustCompile(`[\pL\pN]+`)
 var ignored = map[string]bool{}
 
 func init() {
+	// Request wording alone is not evidence that an application, a past
+	// project or a document is related to the current initiative.
+	for _, word := range strings.Fields("analisi applicazione applicazioni assistant autorizzato aziendale chiarire codice code confronta contesto conoscere numeri parametri senza dicono stesso prima dopo fonti indica leggere quali riferimento riferimenti chiarimento prossime incontro intervista copertura dillo direttamente domanda domande estratti evidenza file funziona gruppo informazioni ipotizzare limiti massimo modello numerici obiettivi progetto processo quanti quante quale quali quanto repository ricerca risposta riscontri tecnico tecnica tecniche tecnici trova trovato verificare verifica sources source search answer technical project application context please about check function implementation") {
+		ignored[word] = true
+	}
 	for _, word := range strings.Fields("abbiamo about alcuni alla alle altre altro anche avere azienda before che chi come con cosa could dal dalla data degli dell della delle deve devono essere fare from già gruppo hanno have improve interview intervista into lavoro loro migliorare more must need nel nella nelle non nostro nuova nuovo obiettivo ogni per più possiamo possibile prima progetto project proposta quale quanto quello questa queste questo regole rendere richiesta richieste rispetto should solo sono stato sulla sulle team that their these this trascrizione tutti tutto una user utente utenti verbale viene vogliamo voglio vorrei want what when which will with would") {
 		ignored[word] = true
 	}

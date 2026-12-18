@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { send, useD, type Desk, type View } from "./model";
 import { ErrorNote } from "../../ui";
@@ -19,6 +19,7 @@ type Preview = {
     repositories?: string[];
     files?: { repo: string; path: string; commit: string; text: string; line: number; via?: string }[];
     unavailable?: boolean;
+    quota?: boolean;
     partial?: boolean;
     more_repos?: boolean;
     partial_work?: boolean;
@@ -49,15 +50,61 @@ export function AIUnavailable({ view }: { view: View }) {
   );
 }
 
-export function useEvidence(d: Desk, selected: string[], enabled: boolean) {
+// Links are built from the server's pinned citation, never a URL from a model.
+export function SourceLabel({ label }: { label: string }) {
+  const m = /^https:\/\/github\.com\/([a-zA-Z0-9-]+\/[a-zA-Z0-9._-]+)\/(.+)@([a-f0-9]{40})(?:#L([1-9][0-9]*))?$/.exec(
+    label,
+  );
+  if (!m || m[2].split("/").some((part) => !part || part === "." || part === "..")) return <>{label}</>;
+  const [, repo, file, sha, line] = m;
+  const href =
+    "https://github.com/" +
+    repo +
+    "/blob/" +
+    sha +
+    "/" +
+    file.split("/").map(encodeURIComponent).join("/") +
+    (line ? "#L" + line : "");
+  return (
+    <a className="ds-link ds-read" href={href} target="_blank" rel="noopener noreferrer">
+      {repo}/{file} · {sha.slice(0, 10)}
+      {line ? " · L" + line : ""} ↗
+    </a>
+  );
+}
+
+export function useEvidence(d: Desk, selected: string[], enabled: boolean, question = "") {
+  const [focus, setFocus] = useState("");
+  useEffect(() => {
+    if (!enabled || focus === question.trim()) return;
+    const id = setTimeout(() => setFocus(question.trim()), 750);
+    return () => clearTimeout(id);
+  }, [enabled, question, focus]);
+  const current = question.trim() === focus;
   const v = d.view;
   const [choice, choose] = useState("@auto");
   const repo = v.repository ? choice : "";
   const query = useQuery({
-    queryKey: ["discovery", d.tenant, d.member, v.space.id, v.space.rev, "evidence", selected, repo, v.repositories],
+    queryKey: [
+      "discovery",
+      d.tenant,
+      d.member,
+      v.space.id,
+      v.space.rev,
+      "evidence",
+      selected,
+      repo,
+      v.repositories,
+      focus,
+    ],
     queryFn: ({ signal }) =>
-      send<Preview>(d, { action: "explore", kind: "auto", private: true, selected, mapping: { repo } }, true, signal),
-    enabled: enabled && v.ai,
+      send<Preview>(
+        d,
+        { action: "explore", kind: "auto", private: true, selected, mapping: { repo, focus } },
+        true,
+        signal,
+      ),
+    enabled: enabled && v.ai && current,
     gcTime: 0,
     retry: false,
     staleTime: 15000,
@@ -67,8 +114,8 @@ export function useEvidence(d: Desk, selected: string[], enabled: boolean) {
   });
   const data = enabled && !query.isError ? query.data?.evidence : undefined;
   const snapshot = data ? query.data?.snapshot : "";
-  const ready = !!snapshot && !query.isFetching;
-  const extra = ready ? { kind: "auto", mapping: { repo, snapshot } } : {};
+  const ready = current && !!snapshot && !query.isFetching;
+  const extra = ready ? { kind: "auto", mapping: { repo, snapshot, focus } } : {};
   return { data, repo, choose, query, ready, snapshot, extra };
 }
 type Props = {
@@ -161,7 +208,13 @@ export function CompanyEvidence({ d, evidence, busy, change }: Props) {
             {files.map((file) => (
               <div key={file.repo + "/" + file.path}>
                 <strong>
-                  {file.repo}/{file.path} · {file.commit.slice(0, 10)} · L{file.line}
+                  {file.repo.startsWith("https://github.com/") ? (
+                    <SourceLabel label={file.repo + "/" + file.path + "@" + file.commit + "#L" + file.line} />
+                  ) : (
+                    <>
+                      {file.repo}/{file.path} · {file.commit.slice(0, 10)} · L{file.line}
+                    </>
+                  )}
                 </strong>
                 {file.via && (
                   <small>
@@ -200,9 +253,10 @@ export function CompanyEvidence({ d, evidence, busy, change }: Props) {
           </label>
           {repo && <small>{t("codeHelp")}</small>}
           {!!data?.repositories?.length && <small>{data.repositories.join(" · ")}</small>}
-          {repo && data && !files.length && !data.unavailable && <small>{t("noCode")}</small>}
+          {repo && data && !files.length && !data.unavailable && !data.quota && <small>{t("noCode")}</small>}
         </>
       )}
+      {data?.quota && <small role="status">{t("quota")}</small>}
       {data?.unavailable && <small>{t("codeFailed")}</small>}
       {(data?.partial || data?.more_repos) && <small>{t("codePartial")}</small>}
       {data?.partial_work && <small>{t("partialWork")}</small>}

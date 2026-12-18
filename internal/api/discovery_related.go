@@ -48,6 +48,40 @@ var discoveryAreas = map[string]string{
 var discoveryCVE = regexp.MustCompile(`(?i)\bCVE-[0-9]{4}-[0-9]{4,12}\b`)
 var discoveryExplicitKey = regexp.MustCompile(`\b[A-Z][A-Z0-9_]{0,19}-[1-9][0-9]{0,12}\b`)
 
+// A single incidental word in the body of a long document is a poor
+// reason to send it to a model. Prefer title matches, short identifiers
+// or multiple different cues in the excerpt the user can actually review.
+func relevantExcerpt(title, body string, topics []string) bool {
+	tokens := func(text string) map[string]bool {
+		result := map[string]bool{}
+		for _, w := range guideTerms.FindAllString(strings.ToLower(text), -1) {
+			result[w] = true
+			if len(w) >= 6 {
+				result[strings.TrimRight(w, "aeio")] = true
+			}
+		}
+		return result
+	}
+	heading, excerpt := tokens(title), tokens(body)
+	matches := 0
+	for _, topic := range topics {
+		stem := topic
+		if len(stem) >= 6 {
+			stem = strings.TrimRight(stem, "aeio")
+		}
+		if heading[topic] || heading[stem] {
+			return true
+		}
+		if excerpt[topic] || excerpt[stem] {
+			matches++
+			if matches >= 2 || len(topic) <= 4 || len(topics) <= 2 || topic == topics[0] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (s *Server) relatedWork(tx pgx.Tx, e *discoveryEnv, c *discoveryContext, materials []string, changes bool) error {
 	// Use the ordinary engine, including confidential parents, space and type visibility.
 	// Never pass free text as the query language.
@@ -70,9 +104,13 @@ func (s *Server) relatedWork(tx pgx.Tx, e *discoveryEnv, c *discoveryContext, ma
 			if !ok || e.off[area] || el.Key == "" || seen[el.Key] || counts[area] >= 3 || el.TypeKey == "change" && !changes || !engine.CanReadType(e.actor, el.TypeKey) {
 				continue
 			}
+			excerpt := shortEvidence(el.BodyText, 450)
+			if !strings.EqualFold(term, el.Key) && !relevantExcerpt(el.Title, excerpt, c.Company.Topics) {
+				continue
+			}
 			seen[el.Key] = true
 			counts[area]++
-			c.related("element", el.Key, el.Title, el.TypeName+" · "+el.State+" · "+el.BodyText)
+			c.related("element", el.Key, el.Title, el.TypeName+" · "+el.State+" · "+excerpt)
 			if len(seen) >= 12 {
 				c.Company.PartialWork = true
 				return nil

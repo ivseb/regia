@@ -44,7 +44,7 @@ func nearbyPaths(file, text string, tree []string) []string {
 	}
 	var links []link
 	for _, f := range tree {
-		if f == file || !safeDiscoveryPath(f) {
+		if f == file || !safeDiscoveryPath(f) || (path.Ext(f) == ".md" && path.Ext(file) != ".md") {
 			continue
 		}
 		stem := strings.TrimSuffix(f, path.Ext(f))
@@ -92,6 +92,9 @@ func passage(text string, terms []string) (string, int, int) {
 		for _, t := range terms {
 			if len(t) >= 3 && strings.Contains(low, t) {
 				score++
+				if strings.Contains(low, t+"(") && (strings.Contains(low, "func ") || strings.Contains(low, "function ") || strings.Contains(low, "def ")) {
+					score += 8
+				}
 			}
 		}
 		if score > best {
@@ -114,9 +117,18 @@ type candidatePath struct {
 }
 
 func walkEvidence(ctx context.Context, repo, sha string, tree, terms []string, partial bool, read func(string) ([]byte, error)) ([]Evidence, bool, error) {
+	// The name of the repository often occurs in every source file.
+	if _, name := path.Split(repo); len(terms) > 1 {
+		terms = slices.DeleteFunc(slices.Clone(terms), func(t string) bool { return strings.EqualFold(name, t) })
+	}
 	roots := rankPaths(tree, terms)
+	// A named source file takes precedence over guesses from unrelated paths.
+	exact := len(roots) > 0 && slices.Contains(terms, strings.ToLower(path.Base(roots[0])))
 	var queue []candidatePath
 	for _, f := range roots {
+		if exact && !slices.Contains(terms, strings.ToLower(path.Base(f))) {
+			continue
+		}
 		queue = append(queue, candidatePath{file: f})
 	}
 	// Conventional entry points allow discovery of symbols whose file names
@@ -126,7 +138,7 @@ func walkEvidence(ctx context.Context, repo, sha string, tree, terms []string, p
 		if len(queue) >= 7 {
 			break
 		}
-		if safeDiscoveryPath(f) && slices.Contains(entries, strings.ToLower(f)) && !slices.Contains(roots, f) {
+		if !exact && safeDiscoveryPath(f) && slices.Contains(entries, strings.ToLower(f)) && !slices.Contains(roots, f) {
 			queue = append(queue, candidatePath{file: f})
 		}
 	}
@@ -153,7 +165,7 @@ func walkEvidence(ctx context.Context, repo, sha string, tree, terms []string, p
 		if relevant {
 			out = append(out, Evidence{Repo: repo, Path: x.file, Commit: sha, Text: excerpt, Line: line, Via: x.via})
 		}
-		if x.depth >= 2 || len(out) == 3 {
+		if exact || x.depth >= 2 || len(out) == 3 {
 			continue
 		}
 		var next []candidatePath
@@ -167,10 +179,8 @@ func walkEvidence(ctx context.Context, repo, sha string, tree, terms []string, p
 			}
 			next = append(next, candidatePath{file: f, via: via, depth: x.depth + 1})
 		}
-		// Try one direct dependency before the next independent starting point.
-		if len(next) > 0 {
-			queue = append(append(next[:1:1], queue...), next[1:]...)
-		}
+		// Prefer direct matches before inferred references.
+		queue = append(queue, next...)
 	}
 	return out, partial || len(queue) > 0, nil
 }

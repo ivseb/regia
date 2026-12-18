@@ -18,3 +18,13 @@ func TestDiscoveryAllowedRepositories(t *testing.T) {
 		t.Fatal(x)
 	}
 }
+
+func TestDiscoveryIncidentalWord(t *testing.T) {
+	topics := []string{"forn", "acquisti", "controlli", "approvazioni"}
+	if relevantExcerpt("Denuncia del sinistro", "Il perito esegue i controlli previsti", topics) {
+		t.Fatal("incidental match")
+	}
+	if !relevantExcerpt("Limiti di acquisto", "", topics) || !relevantExcerpt("Intervista", "Le approvazioni e i controlli richiedono due giorni.", topics) || !relevantExcerpt("Registro", "FORN è in manutenzione", topics) {
+		t.Fatal("dropped relevant evidence")
+	}
+}

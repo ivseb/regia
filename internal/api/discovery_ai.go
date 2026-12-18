@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"regia/internal/ai"
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/connectors/github"
 	dsc "regia/internal/modules/discovery"
 	"regia/internal/modules/knowledge"
 	"regia/internal/platform/auth"
@@ -258,6 +259,11 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 		// If a connector was disabled during a read or a name is ambiguous
 		// across GitHub hosts, do not release its source to the user or model.
 		for repo := range readRepos {
+			// Public URLs never resolve through a tenant integration. The fresh
+			// input below still enforces the membership, modules and exact allowlist.
+			if _, public := github.PublicDiscoveryRepo(repo); public {
+				continue
+			}
 			var unique bool
 			if x := tx.QueryRow(ctx, `select count(*)=1 from connector_repositories r
 			  join integrations i on (i.tenant_id,i.id)=(r.tenant_id,r.integration_id)

@@ -101,11 +101,12 @@ type Options struct {
 
 // Service gestisce le integrazioni GitHub di tutti i tenant.
 type Service struct {
-	o       Options
-	tokens  *ghapi.TokenCache
-	mu      sync.Mutex
-	clients map[string]*http.Client // politica + CA → client HTTP condiviso
-	caps    map[string]capEntry     // integrazione → può aprire pull request (adopt.go)
+	publicTrees []publicTree // immutable metadata only, never repository contents
+	o           Options
+	tokens      *ghapi.TokenCache
+	mu          sync.Mutex
+	clients     map[string]*http.Client // politica + CA → client HTTP condiviso
+	caps        map[string]capEntry     // integrazione → può aprire pull request (adopt.go)
 	// manifests: le App in creazione con il manifest (manifest.go), per un'ora.
 	manifests map[string]*manifestState
 	wg        sync.WaitGroup

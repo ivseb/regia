@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"regia/internal/ai"
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/connectors/github"
 	dsc "regia/internal/modules/discovery"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
@@ -242,8 +243,11 @@ func (e *discoveryEnv) start(tx pgx.Tx, in discoveryRequest) (any, error) {
 				return nil, engine.ErrForbidden
 			}
 			for _, repo := range in.Repositories {
-				if !dsc.Valid(repo, 200) || strings.Count(repo, "/") != 1 {
-					return nil, engine.InvalidValue("repository", "Usa il formato organizzazione/repository.")
+				if _, public := github.PublicDiscoveryRepo(repo); public {
+					continue
+				}
+				if !dsc.Valid(repo, 200) || strings.Count(repo, "/") != 1 || strings.ContainsAny(repo, ":?#%\\") {
+					return nil, engine.InvalidValue("repository", "Usa organizzazione/repository o un URL pubblico https://github.com/organizzazione/repository.")
 				}
 			}
 			if in.Repositories == nil {

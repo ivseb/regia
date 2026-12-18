@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"unicode/utf8"
+
+	"regia/internal/modules/devsecops/connectors/github/ghapi"
 )
 
 // DiscoveryFile uses a read at a pinned commit. The caller verifies the dedicated
@@ -18,28 +20,15 @@ func (s *Service) DiscoveryFile(ctx context.Context, tenant, repo, file string) 
 	if !safeDiscoveryPath(file) {
 		return "", "", invalid
 	}
-	r, it, sec, err := s.renovateRepo(ctx, tenant, repo)
-	if err != nil {
+	source, err := s.discoverySource(ctx, tenant, repo)
+	if err != nil || !slices.Contains(source.paths, file) {
 		return "", "", invalid
 	}
-	cl, err := s.client(r.integrationID, it.Config, sec)
-	if err != nil {
-		return "", "", invalid
-	}
-	commit, err := cl.BranchHead(ctx, r.fullName, r.branch)
-	if err != nil {
-		return "", "", invalid
-	}
-	// Contents may dereference a symbolic link. Check its mode in the same tree.
-	paths, _, err := cl.SourcePaths(ctx, r.fullName, commit)
-	if err != nil || !slices.Contains(paths, file) {
-		return "", "", invalid
-	}
-	b, _, err := cl.File(ctx, r.fullName, file, commit)
+	b, err := source.read(file)
 	if err != nil || !safeContent(b) {
 		return "", "", invalid
 	}
-	return string(b), commit, nil
+	return string(b), source.sha, nil
 }
 
 var sensitiveContent = regexp.MustCompile(`(?i)-----BEGIN [^\n]*PRIVATE KEY|(?:password|client_secret|api[_-]?key|access[_-]?token)\s*["']?\s*[:=]+\s*["'][^"'\n]{6,}|gh[pousr]_[a-z0-9]{20,}|AKIA[A-Z0-9]{16}|AIza[\w-]{30,}`)
@@ -83,16 +72,7 @@ func rankPaths(paths, terms []string) []string {
 		if !safeDiscoveryPath(p) {
 			continue
 		}
-		low := strings.ToLower(p)
-		score := 0
-		for _, term := range terms {
-			if len(term) >= 3 && strings.Contains(low, term) {
-				score++
-				if strings.Contains(path.Base(low), term) {
-					score += 3
-				}
-			}
-		}
+		score := pathScore(p, terms)
 		if score > 0 {
 			ranked = append(ranked, scored{p, score})
 		}
@@ -113,24 +93,46 @@ func rankPaths(paths, terms []string) []string {
 // Only the selected, allowlisted repository is read. No clone, no checkout,
 // no execution and no indexing of unrelated source files.
 func (s *Service) DiscoverEvidence(ctx context.Context, tenant, repo string, terms []string) ([]Evidence, bool, error) {
-	r, it, sec, err := s.renovateRepo(ctx, tenant, repo)
+	src, err := s.discoverySource(ctx, tenant, repo)
 	if err != nil {
 		return nil, false, err
+	}
+	return walkEvidence(ctx, repo, src.sha, src.paths, terms, src.partial, src.read)
+}
+
+type discoverySource struct {
+	sha     string
+	paths   []string
+	partial bool
+	read    func(string) ([]byte, error)
+}
+
+func (s *Service) discoverySource(ctx context.Context, tenant, repo string) (*discoverySource, error) {
+	if name, ok := PublicDiscoveryRepo(repo); ok {
+		hc, err := s.httpClient(ghapi.Public, "")
+		if err != nil {
+			return nil, err
+		}
+		return s.publicDiscovery(ctx, hc, name)
+	}
+	r, it, sec, err := s.renovateRepo(ctx, tenant, repo)
+	if err != nil {
+		return nil, err
 	}
 	cl, err := s.client(r.integrationID, it.Config, sec)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	sha, err := cl.BranchHead(ctx, r.fullName, r.branch)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	files, partial, err := cl.SourcePaths(ctx, r.fullName, sha)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
-	return walkEvidence(ctx, repo, sha, files, terms, partial, func(file string) ([]byte, error) {
+	return &discoverySource{sha: sha, paths: files, partial: partial, read: func(file string) ([]byte, error) {
 		b, _, err := cl.File(ctx, r.fullName, file, sha)
 		return b, err
-	})
+	}}, nil
 }

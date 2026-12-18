@@ -27,7 +27,8 @@ The owner controls invitations and archiving. Readers see shared material. Edito
 - Architecture and Knowledge supply matching applications, capabilities, dependencies and document excerpts.
 - Related work can include requests, projects, requirements, tasks, incidents, risks, tests and changes. Matching applications may include their latest release, versions in production and open CVEs.
 - Other active discoveries you participate in can contribute their goal and confirmed Vision. Interviews in those workspaces remain excluded even for administrators.
-- Code requires an administrator, DevSecOps and GitHub repositories already connected and allowed in Discovery settings. Automatic selection prioritises confirmed application links, then relevant repository names. A single allowed repository is considered directly. You can also pick one repository, look up a file or exclude code.
+- Reading code requires an administrator and DevSecOps. In **Discovery settings** enter one repository per line. Use `owner/repository` for an existing GitHub connection. For public projects paste the full address, for example `https://github.com/owner/repository`. This read-only option uses GitHub’s anonymous quota without credentials and leaves pipeline collection unchanged.
+- Automatic selection prioritises confirmed application links, then relevant repository names. A single allowed repository is considered directly. You can pick one repository, look up a file or exclude code. Mention a file or function in your question to narrow the results. For public repositories follow a citation to the line at the exact revision used.
 
 Automatic lookup selects up to three repositories. For each, it reads up to eight files from the default branch, follows up to two reference hops and suggests up to three excerpts with commit and line numbers. Missing matches do not rule out an impact. Review refreshed evidence if sources, code or access change.
 

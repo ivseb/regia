@@ -1,0 +1,75 @@
+package github
+
+import (
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// Technical identifiers would otherwise be split into generic words by the
+// natural language tokenizer. They are ranking hints, never paths to fetch.
+var codeIdentifier = regexp.MustCompile(`\b[A-Za-z0-9_][A-Za-z0-9_-]{1,95}\.[a-zA-Z]{1,8}\b|\b[A-Za-z]+[a-z][A-Z][A-Za-z0-9_]{2,72}\b`)
+
+func DiscoveryCodeTerms(materials, topics []string) []string {
+	var terms []string
+	add := func(term string) {
+		if len(terms) < 20 && !slices.Contains(terms, term) {
+			terms = append(terms, term)
+		}
+	}
+	for _, part := range materials {
+		for _, id := range codeIdentifier.FindAllString(part, 8) {
+			if strings.Contains(id, ".") && !safeDiscoveryPath(id) {
+				continue
+			}
+			add(strings.ToLower(id))
+		}
+		if len(terms) >= 8 {
+			break
+		}
+	}
+	// Keep domain terms even when a long interview ranks them below the
+	// first twelve keywords. These hints never affect business search.
+	if len(materials) > 0 {
+		scope := strings.ToLower(materials[0])
+		for _, pair := range [][2]string{{"vulnerabil", "vuln"}, {"rilasci", "release"}, {"approvazion", "approval"}, {"permess", "permission"}, {"pianificazion", "planning"}, {"predefinit", "default"}, {"accesso", "access"}, {"scadenz", "due"}} {
+			if strings.Contains(scope, pair[0]) {
+				add(pair[1])
+			}
+		}
+	}
+	for _, topic := range topics {
+		add(topic)
+	}
+	return terms
+}
+
+func pathScore(file string, terms []string) int {
+	low := strings.ToLower(file)
+	base := path.Base(low)
+	stem := strings.TrimSuffix(base, path.Ext(base))
+	score := 0
+	for _, term := range terms {
+		if len(term) < 3 || !strings.Contains(low, term) {
+			continue
+		}
+		score++
+		if strings.Contains(base, term) {
+			score += 3
+		}
+		if term == base {
+			score += 100
+		}
+		if term == stem {
+			score += 2
+		}
+	}
+	if score <= 0 {
+		return 0
+	}
+	if strings.HasSuffix(stem, "_test") || strings.HasSuffix(stem, ".test") || strings.HasSuffix(stem, ".spec") || strings.Contains(low, "/i18n/") || strings.HasPrefix(low, "docs/") || strings.HasPrefix(low, "migrations/") {
+		score = max(1, score-4)
+	}
+	return score
+}

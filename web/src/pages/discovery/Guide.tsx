@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AiMark } from "../../AiMark";
 import { ErrorNote } from "../../ui";
-import { CompanyEvidence, useEvidence } from "./CompanyEvidence";
+import { CompanyEvidence, SourceLabel, useEvidence } from "./CompanyEvidence";
 import { runAnalysis, type Answer, type Mode } from "./analysis";
 import { key, pages, send, useD, type Desk, type Page, type Kind } from "./model";
 import type { Draft } from "./Records";
@@ -242,7 +242,7 @@ export function Guide({ d, go, edit, note, close }: Props) {
                 <summary>{t("citations")}</summary>
                 {a.result.citations.map((n, j) => (
                   <small key={j}>
-                    [{n}] {a.labels[n - 1]}
+                    [{n}] <SourceLabel label={a.labels[n - 1]} />
                   </small>
                 ))}
                 <small>

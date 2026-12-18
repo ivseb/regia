@@ -43,7 +43,8 @@ export default {
   "discovery.autoCode": "Approfondisci nel codice",
   "discovery.noRepo": "Nessun repository autorizzato per questo profilo. L’analisi non include il codice.",
   "discovery.codeOff": "Escludi codice",
-  "discovery.codePartial": "Copertura parziale. Alcuni file non sono disponibili.",
+  "discovery.codePartial": "Ricerca parziale. Per controllare un file preciso usa Cerca manualmente.",
+  "discovery.quota": "Quota GitHub esaurita. Riprova più tardi o usa un collegamento DevSecOps autenticato.",
   "discovery.codeFailed": "Repository non leggibile. Verifica il collegamento GitHub e le autorizzazioni.",
   "discovery.noCode": "Nessun estratto pertinente. Puoi scegliere un repository diverso o cercare un file.",
   "discovery.relatedBusy": "Cerco riscontri accessibili…",
@@ -79,9 +80,9 @@ export default {
   "discovery.configHint":
     "Gli amministratori possono sempre creare. Gli invitati vedono solo le Discovery condivise con loro.",
   "discovery.configAI": "Abilita suggerimenti AI usando la funzione Bozze e il budget dell’organizzazione",
-  "discovery.repos": "Repository GitHub ammessi, uno per riga (organizzazione/repository)",
+  "discovery.repos": "Repository GitHub autorizzati, uno per riga",
   "discovery.repoHelp":
-    "Gli amministratori possono cercare per percorso e consultare estratti sul ramo principale dei repository GitHub collegati.",
+    "Usa organizzazione/repository per un collegamento DevSecOps esistente. Per un repository pubblico incolla https://github.com/organizzazione/repository. La lettura pubblica usa la quota anonima di GitHub, senza token. Solo gli amministratori possono includere il codice.",
   "discovery.emergency": "Accesso amministrativo motivato",
   "discovery.why": "Motivazione per il registro di audit",
   "discovery.override": "Accedi per 15 minuti",
@@ -240,7 +241,7 @@ export default {
   "discovery.demo": "Carica un esempio sintetico",
   "discovery.example":
     "Esercizio conferma il deploy delle patch. Sicurezza richiede una verifica su ciascun ambiente. Il Business chiede di ridurre gli scambi via mail per definire un BR. Come gestire un rilascio parziale?",
-  "discovery.repoName": "GitHub · organizzazione/repository",
+  "discovery.repoName": "Repository autorizzato",
   "discovery.tokens": "token",
   "discovery.conditions": "Completa le condizioni aperte nel Demand prima del trasferimento.",
   "discovery.unread": "Aggiornamenti",

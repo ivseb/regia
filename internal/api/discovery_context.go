@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -18,6 +19,8 @@ import (
 // Exploration does not contact the model. Rebuild the preview under the current
 // identity on analysis and reject changed evidence instead of silently sending it.
 type discoveryEvidence struct {
+	codeTerms    []string
+	Quota        bool                  `json:"quota,omitempty"`
 	Topics       []string              `json:"topics"`
 	Applications []guideMatch          `json:"applications"`
 	Documents    []knowledge.SearchHit `json:"documents"`
@@ -38,7 +41,7 @@ func (s *Server) relatedEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 	// Use a bounded plain text field, never an expression from the caller.
 	materials := []string{c.Goal}
 	if focus := strings.TrimSpace(in.Mapping["focus"]); focus != "" {
-		if len([]rune(focus)) > 800 {
+		if len([]rune(focus)) > 3000 {
 			return engine.ErrForbidden
 		}
 		materials = append([]string{focus}, materials...)
@@ -68,7 +71,7 @@ func (s *Server) relatedEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 	if !e.off["architecture"] && e.actor.Has("element.read") {
 		query := guideExclusions.ReplaceAllString(strings.Join(materials, " "), " ")
 		terms := dsc.Topics(in.Mapping["focus"], query)
-		search := []rune(strings.Join(terms, " ") + " " + strings.Join(guideTokens(query), " "))
+		search := []rune(strings.Join(terms, " "))
 		if len(search) > 1 {
 			item, err := s.discoveryContext(tx, e, h, discoveryRequest{Kind: "architecture", Text: string(search[:min(4900, len(search))])})
 			if err != nil {
@@ -85,13 +88,15 @@ func (s *Server) relatedEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 		if err != nil {
 			return err
 		}
-		info.Documents = hits
 		for _, hit := range hits {
 			var excerpt strings.Builder
 			for _, segment := range hit.Excerpt {
 				excerpt.WriteString(segment.Text)
 			}
-			c.add(hit.Key+" · "+hit.Title, excerpt.String())
+			if relevantExcerpt(hit.Title, excerpt.String(), topics) {
+				info.Documents = append(info.Documents, hit)
+				c.add(hit.Key+" · "+hit.Title, excerpt.String())
+			}
 		}
 	}
 	linked, err := s.operationalEvidence(tx, e, h, c, materials)
@@ -105,6 +110,7 @@ func (s *Server) relatedEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 	if !e.admin || s.gh == nil || e.off["devsecops"] {
 		return engine.ErrForbidden
 	}
+	info.codeTerms = github.DiscoveryCodeTerms(materials, topics)
 	if repo == "@auto" {
 		info.Repositories, info.MoreRepos = chooseRepositories(allowed, linked, topics)
 	} else if slices.Contains(allowed, repo) {
@@ -127,7 +133,7 @@ func chooseRepositories(allowed, linked, topics []string) ([]string, bool) {
 		}
 	}
 	for _, repo := range allowed {
-		_, name, _ := strings.Cut(strings.ToLower(repo), "/")
+		_, name, _ := strings.Cut(strings.ToLower(strings.TrimPrefix(repo, "https://github.com/")), "/")
 		if !slices.Contains(found, repo) && (len(allowed) == 1 || slices.ContainsFunc(topics, func(t string) bool { return len(t) >= 3 && strings.Contains(name, t) })) {
 			found = append(found, repo)
 		}
@@ -139,7 +145,7 @@ func (s *Server) exploreCode(ctx context.Context, tenant string, info *discovery
 	if len(info.Repositories) == 0 {
 		return
 	}
-	terms := slices.Clone(info.Topics)
+	terms := slices.Clone(info.codeTerms)
 	for _, m := range info.Applications {
 		terms = append(terms, strings.ToLower(m.Code))
 	}
@@ -162,7 +168,11 @@ func (s *Server) exploreCode(ctx context.Context, tenant string, info *discovery
 	}
 	group.Wait()
 	for _, r := range results {
-		info.Unavailable = info.Unavailable || r.err != nil
+		if errors.Is(r.err, github.ErrDiscoveryQuota) {
+			info.Quota = true
+		} else {
+			info.Unavailable = info.Unavailable || r.err != nil
+		}
 		info.Partial = info.Partial || r.partial
 		info.Files = append(info.Files, r.files...)
 	}
