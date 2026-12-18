@@ -152,8 +152,10 @@ func (s *Server) registerSensitive() {
 		title string, apply func(ctx context.Context, tx pgx.Tx, a engine.Actor, rules []approval.Rule) (any, error)) {
 		fe.Register(engine.Sensitive{
 			Kind: kind, Area: area, ObjectKind: objKind, Perms: perms, Default: true, Can: can,
-			Title:   fixed(title),
-			Current: func(ctx context.Context, tx pgx.Tx, _ string) (any, error) { return approval.StageCurrent(ctx, tx, stage) },
+			Title: fixed(title),
+			Current: func(ctx context.Context, tx pgx.Tx, _ string) (any, error) {
+				return approval.StageCurrent(ctx, tx, stage)
+			},
 			Changes: func(ctx context.Context, tx pgx.Tx, a engine.Actor, _ string, raw json.RawMessage) ([]engine.SensitiveChange, error) {
 				in, err := decodeRaw[rulesPayload](raw)
 				if err != nil {
@@ -458,8 +460,6 @@ func (s *Server) registerSensitive() {
 // decisionKey identifica il perimetro di una decisione (tutta l'organizzazione non ha target).
 func decisionKey(d grc.Decision) string { return d.Scope + ":" + d.Target }
 
-
-
 // rebaseDecisions porta sulla proposta in attesa la modifica di quella nuova: le righe che la nuova
 // cambia rispetto alla configurazione in vigore (aggiunte, cambiate o tolte) si applicano al
 // contenuto in attesa. Se la nuova parte già dal contenuto in attesa il risultato non cambia.
@@ -518,8 +518,6 @@ func rebaseDecisions(current, pending, proposed json.RawMessage) (json.RawMessag
 	}
 	return json.Marshal(map[string]any{"items": out})
 }
-
-
 
 // stageChanges: «Cosa cambia» di una politica di stage, con l'anteprima di «Chi approva».
 func (s *Server) stageChanges(ctx context.Context, tx pgx.Tx, a engine.Actor, stage string, rules []approval.Rule) ([]engine.SensitiveChange, error) {

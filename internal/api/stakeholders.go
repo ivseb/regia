@@ -279,8 +279,6 @@ func dedupeRoleNames(slots []RoleSlot) []RoleSlot {
 	return out
 }
 
-
-
 func (s *Server) elementRoles(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*ElementRoles, error) {
 		actor := actorOf(r, p)
@@ -447,8 +445,6 @@ func roleReasonOf(reason string, needed bool) (string, error) {
 	}
 	return reason, nil
 }
-
-
 
 // docRolesChanged: un ruolo del progetto è cambiato; i documenti del piano nati senza quel ruolo lo ricevono.
 func (s *Server) docRolesChanged(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) error {

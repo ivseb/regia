@@ -27,10 +27,6 @@ func rolesWithIn(caps map[string]engine.RoleCaps, capability string) []string {
 	return out
 }
 
-
-
-
-
 // appointerFlags dice, per ogni ruolo che dichiara chi lo nomina, se l'attore è tra i nominatori.
 func appointerFlags(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, caps map[string]engine.RoleCaps) (map[string]bool, error) {
 	out := map[string]bool{}
