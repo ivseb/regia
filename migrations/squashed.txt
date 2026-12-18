@@ -1,0 +1,1 @@
+# Migrazioni accorpate in 0000_baseline.sql: versione e SHA-256, come in schema_migrations.

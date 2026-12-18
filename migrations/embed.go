@@ -6,5 +6,5 @@ package migrations
 
 import "embed"
 
-//go:embed *.sql
+//go:embed *.sql squashed.txt
 var FS embed.FS
