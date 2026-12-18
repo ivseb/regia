@@ -51,10 +51,11 @@ type rulesPayload struct {
 
 func (s *Server) registerSensitive() {
 	fe := s.fe
-	nameQ := func(q string) func(ctx context.Context, tx pgx.Tx, key string, _ json.RawMessage) string {
+	// nameOf dà il titolo di una voce con il nome letto dal suo modulo; se non lo trova resta la chiave.
+	nameOf := func(look func(ctx context.Context, tx pgx.Tx, key string) (string, error)) func(ctx context.Context, tx pgx.Tx, key string, _ json.RawMessage) string {
 		return func(ctx context.Context, tx pgx.Tx, key string, _ json.RawMessage) string {
-			var n string
-			if tx.QueryRow(ctx, q, key).Scan(&n) != nil {
+			n, err := look(ctx, tx, key)
+			if err != nil {
 				return key
 			}
 			return n
@@ -89,13 +90,13 @@ func (s *Server) registerSensitive() {
 			}
 			return err == nil && d.CanEdit, err
 		},
-		Title: nameQ(`select name from approval_policies where id::text = $1`),
+		Title: nameOf(approval.PolicyName),
 		Current: func(ctx context.Context, tx pgx.Tx, key string) (any, error) {
 			if !engine.IsUUID(key) {
 				return nil, engine.ErrNotFound
 			}
-			var v int
-			if err := tx.QueryRow(ctx, `select version from approval_policies where id = $1::uuid`, key).Scan(&v); err != nil {
+			v, err := approval.PolicyCurrentVersion(ctx, tx, key)
+			if err != nil {
 				return nil, engine.ErrNotFound
 			}
 			return map[string]any{"version": v}, nil
@@ -133,7 +134,7 @@ func (s *Server) registerSensitive() {
 			return approval.CanAdministerIn(scope, a, "", key, "", ""), nil
 		},
 		Title:   fixed(""),
-		Current: stageCurrent,
+		Current: approval.StageCurrent,
 		Changes: func(_ context.Context, _ pgx.Tx, _ engine.Actor, key string, _ json.RawMessage) ([]engine.SensitiveChange, error) {
 			return []engine.SensitiveChange{{Code: "policy_created", Params: map[string]any{"stage": key}}}, nil
 		},
@@ -152,7 +153,7 @@ func (s *Server) registerSensitive() {
 		fe.Register(engine.Sensitive{
 			Kind: kind, Area: area, ObjectKind: objKind, Perms: perms, Default: true, Can: can,
 			Title:   fixed(title),
-			Current: func(ctx context.Context, tx pgx.Tx, _ string) (any, error) { return stageCurrent(ctx, tx, stage) },
+			Current: func(ctx context.Context, tx pgx.Tx, _ string) (any, error) { return approval.StageCurrent(ctx, tx, stage) },
 			Changes: func(ctx context.Context, tx pgx.Tx, a engine.Actor, _ string, raw json.RawMessage) ([]engine.SensitiveChange, error) {
 				in, err := decodeRaw[rulesPayload](raw)
 				if err != nil {
@@ -192,7 +193,7 @@ func (s *Server) registerSensitive() {
 		Kind: vGateApprovers, Area: engine.AreaDevsecops, Perms: []string{"devsecops.admin"}, Default: true, Can: dso,
 		Title: fixed("Approvatori degli override del gate"),
 		Current: func(ctx context.Context, tx pgx.Tx, _ string) (any, error) {
-			return stageCurrent(ctx, tx, "@gate_override")
+			return approval.StageCurrent(ctx, tx, "@gate_override")
 		},
 		Changes: func(ctx context.Context, tx pgx.Tx, _ engine.Actor, _ string, raw json.RawMessage) ([]engine.SensitiveChange, error) {
 			in, err := decodeRaw[approversPayload](raw)
@@ -208,10 +209,10 @@ func (s *Server) registerSensitive() {
 				for _, x := range l {
 					n := x.Name
 					if n == "" && x.Member != "" {
-						_ = tx.QueryRow(ctx, `select display_name from members where id::text = $1`, x.Member).Scan(&n)
+						n, _ = engine.MemberDisplayName(ctx, tx, x.Member)
 					}
 					if n == "" && x.Role != "" {
-						_ = tx.QueryRow(ctx, `select name from stakeholder_roles where key = $1`, x.Role).Scan(&n)
+						n, _ = engine.StakeholderRoleName(ctx, tx, x.Role)
 					}
 					out = append(out, n)
 				}
@@ -319,7 +320,7 @@ func (s *Server) registerSensitive() {
 	}
 	fe.Register(engine.Sensitive{
 		Kind: vRiskMatrix, Area: areaRisk, Perms: []string{risk.PermAdmin}, Default: true,
-		Title: nameQ(`select name from risk_matrices where key = $1`),
+		Title: nameOf(risk.MatrixName),
 		Current: func(ctx context.Context, tx pgx.Tx, key string) (any, error) {
 			m, err := matrixCurrent(ctx, tx, key)
 			if m != nil {
@@ -376,7 +377,7 @@ func (s *Server) registerSensitive() {
 			if old, ok := was[decisionKey(d)]; ok && old.Status == d.Status && old.Justification == d.Justification {
 				continue
 			}
-			ref, name := scopeNameOf(ctx, tx, d.Scope, d.Target)
+			ref, name := grc.ScopeName(ctx, tx, d.Scope, d.Target)
 			out = append(out, engine.SensitiveChange{Code: "decision", Params: map[string]any{"scope": d.Scope, "target": d.Target,
 				"ref": ref, "name": name, "status": d.Status, "justification": d.Justification}})
 		}
@@ -384,34 +385,28 @@ func (s *Server) registerSensitive() {
 			if now[decisionKey(d)] {
 				continue
 			}
-			ref, name := scopeNameOf(ctx, tx, d.Scope, d.Target)
+			ref, name := grc.ScopeName(ctx, tx, d.Scope, d.Target)
 			out = append(out, engine.SensitiveChange{Code: "decision_removed", Params: map[string]any{"scope": d.Scope, "target": d.Target,
 				"ref": ref, "name": name, "status": d.Status}})
 		}
 		return out, nil
 	}
-	const decisionsSel = `select coalesce(jsonb_agg(jsonb_build_object('scope', scope_kind, 'target', coalesce(target_element_id, target_org_unit_id)::text,
-		'status', status, 'justification', coalesce(justification, '')) order by scope_kind, coalesce(target_element_id, target_org_unit_id)), '[]'::jsonb)
-		from applicability where requirement_element_id is null and rule_key is null and `
 	fe.Register(engine.Sensitive{
 		Kind: vReqApplicability, Area: areaGRC, Perms: []string{grc.PermAdmin}, Default: true,
-		Title: nameQ(`select coalesce(f.name || ' ' || r.ref, r.ref) from requirements r join framework_versions v on v.id = r.version_id
-			join frameworks f on f.id = v.framework_id where r.id::text = $1`),
+		Title: nameOf(grc.RequirementLabel),
 		Current: func(ctx context.Context, tx pgx.Tx, key string) (any, error) {
-			var cur json.RawMessage
-			err := tx.QueryRow(ctx, decisionsSel+`requirement_id::text = $1`, key).Scan(&cur)
-			return cur, err
+			return grc.RequirementDecisions(ctx, tx, key)
 		},
 		Changes: func(ctx context.Context, tx pgx.Tx, _ engine.Actor, key string, raw json.RawMessage) ([]engine.SensitiveChange, error) {
-			var cur json.RawMessage
-			if err := tx.QueryRow(ctx, decisionsSel+`requirement_id::text = $1`, key).Scan(&cur); err != nil {
+			cur, err := grc.RequirementDecisions(ctx, tx, key)
+			if err != nil {
 				return nil, err
 			}
 			return decisionChanges(ctx, tx, cur, raw)
 		},
 		Rebase: func(ctx context.Context, tx pgx.Tx, key string, pending, proposed json.RawMessage) (json.RawMessage, error) {
-			var cur json.RawMessage
-			if err := tx.QueryRow(ctx, decisionsSel+`requirement_id::text = $1`, key).Scan(&cur); err != nil {
+			cur, err := grc.RequirementDecisions(ctx, tx, key)
+			if err != nil {
 				return nil, err
 			}
 			return rebaseDecisions(cur, pending, proposed)
@@ -427,25 +422,22 @@ func (s *Server) registerSensitive() {
 			return s.grc.Requirement(ctx, tx, a, key)
 		},
 	})
-	const controlID = `(select e.id from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where e.id = element_ref_id($1))`
 	fe.Register(engine.Sensitive{
 		Kind: vCtrlApplicability, Area: areaGRC, Perms: []string{grc.PermAdmin}, Default: true,
-		Title: nameQ(`select e.title from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where e.id = element_ref_id($1)`),
+		Title: nameOf(grc.ControlTitle),
 		Current: func(ctx context.Context, tx pgx.Tx, key string) (any, error) {
-			var cur json.RawMessage
-			err := tx.QueryRow(ctx, decisionsSel+`control_element_id = `+controlID, key).Scan(&cur)
-			return cur, err
+			return grc.ControlDecisions(ctx, tx, key)
 		},
 		Changes: func(ctx context.Context, tx pgx.Tx, _ engine.Actor, key string, raw json.RawMessage) ([]engine.SensitiveChange, error) {
-			var cur json.RawMessage
-			if err := tx.QueryRow(ctx, decisionsSel+`control_element_id = `+controlID, key).Scan(&cur); err != nil {
+			cur, err := grc.ControlDecisions(ctx, tx, key)
+			if err != nil {
 				return nil, err
 			}
 			return decisionChanges(ctx, tx, cur, raw)
 		},
 		Rebase: func(ctx context.Context, tx pgx.Tx, key string, pending, proposed json.RawMessage) (json.RawMessage, error) {
-			var cur json.RawMessage
-			if err := tx.QueryRow(ctx, decisionsSel+`control_element_id = `+controlID, key).Scan(&cur); err != nil {
+			cur, err := grc.ControlDecisions(ctx, tx, key)
+			if err != nil {
 				return nil, err
 			}
 			return rebaseDecisions(cur, pending, proposed)
@@ -466,20 +458,7 @@ func (s *Server) registerSensitive() {
 // decisionKey identifica il perimetro di una decisione (tutta l'organizzazione non ha target).
 func decisionKey(d grc.Decision) string { return d.Scope + ":" + d.Target }
 
-// scopeNameOf: chiave e nome del perimetro, per «Cosa cambia». Tutta l'organizzazione non ne ha
-// (l'interfaccia scrive «a tutta l'organizzazione»); un perimetro sparito resta senza nome.
-func scopeNameOf(ctx context.Context, tx pgx.Tx, scope, target string) (ref, name string) {
-	switch scope {
-	case "tenant", "":
-		return "", ""
-	case "legal_entity":
-		_ = tx.QueryRow(ctx, `select coalesce(code, ''), name from org_units where id::text = $1`, target).Scan(&ref, &name)
-	default:
-		_ = tx.QueryRow(ctx, `select e.ref, e.title from elements e
-			join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where e.id::text = $1`, target).Scan(&ref, &name)
-	}
-	return ref, name
-}
+
 
 // rebaseDecisions porta sulla proposta in attesa la modifica di quella nuova: le righe che la nuova
 // cambia rispetto alla configurazione in vigore (aggiunte, cambiate o tolte) si applicano al
@@ -540,23 +519,11 @@ func rebaseDecisions(current, pending, proposed json.RawMessage) (json.RawMessag
 	return json.Marshal(map[string]any{"items": out})
 }
 
-// stageCurrent è lo stato attuale della politica con quello stage: versione e regole. Senza riga
-// (la politica nasce alla prima modifica) la versione è 0.
-func stageCurrent(ctx context.Context, tx pgx.Tx, stage string) (any, error) {
-	var v int
-	var rules json.RawMessage
-	err := tx.QueryRow(ctx, `select version, rules from approval_policies where stage = $1 and active order by type_id nulls last limit 1`, stage).Scan(&v, &rules)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return map[string]any{"version": 0}, nil
-	}
-	return map[string]any{"version": v, "rules": rules}, err
-}
+
 
 // stageChanges: «Cosa cambia» di una politica di stage, con l'anteprima di «Chi approva».
 func (s *Server) stageChanges(ctx context.Context, tx pgx.Tx, a engine.Actor, stage string, rules []approval.Rule) ([]engine.SensitiveChange, error) {
-	var id string
-	var raw json.RawMessage
-	err := tx.QueryRow(ctx, `select id::text, rules from approval_policies where stage = $1 and active order by type_id nulls last limit 1`, stage).Scan(&id, &raw)
+	id, raw, err := approval.ActiveStagePolicy(ctx, tx, stage)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return []engine.SensitiveChange{{Code: "policy_created", Params: map[string]any{"stage": stage}}}, nil
 	}
@@ -585,21 +552,7 @@ func policyChanges(cs []approval.Change) []engine.SensitiveChange {
 
 // registerProcessPublish: la pubblicazione di una bozza che ha fasi con approvazione.
 func (s *Server) registerProcessPublish() {
-	type draft struct {
-		ID, Hash string
-		Number   int
-		Raw      json.RawMessage
-	}
-	load := func(ctx context.Context, tx pgx.Tx, key string) (*draft, error) {
-		var d draft
-		err := tx.QueryRow(ctx, `select v.id::text, v.number, md5(v.definition::text), v.definition from process_versions v
-			join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
-			where (p.key = $1 or p.id::text = $1) and v.status = 'draft'`, key).Scan(&d.ID, &d.Number, &d.Hash, &d.Raw)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil
-		}
-		return &d, err
-	}
+	load := engine.LoadProcessDraft
 	approvals := func(raw json.RawMessage) []engine.Transition {
 		w, err := engine.DecodeDefinition(raw)
 		if err != nil {
@@ -616,8 +569,8 @@ func (s *Server) registerProcessPublish() {
 	s.fe.Register(engine.Sensitive{
 		Kind: vProcessPublish, Area: engine.AreaProcesses, ObjectKind: engine.KindProcess, Default: true,
 		Title: func(ctx context.Context, tx pgx.Tx, key string, _ json.RawMessage) string {
-			var n string
-			if tx.QueryRow(ctx, `select name from process_definitions where key = $1 or id::text = $1`, key).Scan(&n) != nil {
+			n, err := engine.ProcessName(ctx, tx, key)
+			if err != nil {
 				return key
 			}
 			return n
@@ -643,9 +596,7 @@ func (s *Server) registerProcessPublish() {
 			if err != nil || d == nil {
 				return nil, err
 			}
-			var inForce int
-			_ = tx.QueryRow(ctx, `select coalesce(max(v.number), 0) from process_versions v join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
-				where (p.key = $1 or p.id::text = $1) and v.status = 'published'`, key).Scan(&inForce)
+			inForce, _ := engine.PublishedProcessNumber(ctx, tx, key)
 			out := []engine.SensitiveChange{{Code: "process_publish", Params: map[string]any{"version": d.Number, "in_force": inForce}}}
 			for _, t := range approvals(d.Raw) {
 				out = append(out, engine.SensitiveChange{Code: "process_approval", Params: map[string]any{"to": t.To, "approval": t.Approval}})

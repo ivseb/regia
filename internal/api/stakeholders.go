@@ -62,10 +62,7 @@ type RoleSlot struct {
 }
 
 // RoleChoice è un altro ruolo che si può aggiungere all'elemento.
-type RoleChoice struct {
-	Key  string `json:"key"`
-	Name string `json:"name"`
-}
+type RoleChoice = engine.StakeholderRoleChoice
 
 // ElementRoles è il modello dell'editor.
 type ElementRoles struct {
@@ -155,19 +152,13 @@ func (s *Server) elementRolesOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	// Progetto: i ruoli delle impostazioni dei progetti, con gli obbligatori.
 	if el.TypeKey == projects.TypeProject {
-		rows, err := tx.Query(ctx, `select r.key, pr.required from project_roles pr
-			join stakeholder_roles r on r.tenant_id = pr.tenant_id and r.id = pr.role_id order by pr.ordinal, r.key`)
+		projectRoles, err := engine.ProjectRoles(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
-		var k string
-		var req bool
-		if _, err := pgx.ForEachRow(rows, []any{&k, &req}, func() error {
-			add(k)
-			required[k] = req
-			return nil
-		}); err != nil {
-			return nil, err
+		for _, pr := range projectRoles {
+			add(pr.Key)
+			required[pr.Key] = pr.Required
 		}
 	}
 	if el.TypeKey == projects.TypeProgram {
@@ -187,12 +178,7 @@ func (s *Server) elementRolesOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 			}
 		}
 	}
-	rows, err := tx.Query(ctx, `select distinct r #>> '{}' from approval_policies p, jsonb_path_query(p.rules, 'lax $.**.role') r
-		where p.type_id = $1 and p.active and jsonb_typeof(r) = 'string' order by 1`, el.TypeID)
-	if err != nil {
-		return nil, err
-	}
-	policyRoles, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	policyRoles, err := engine.ApprovalPolicyRoles(ctx, tx, el.TypeID)
 	if err != nil {
 		return nil, err
 	}
@@ -206,11 +192,7 @@ func (s *Server) elementRolesOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 		add(h.Role)
 	}
 	// Nomi dei ruoli; quelli che l'organizzazione non ha si tralasciano.
-	rows, err = tx.Query(ctx, `select key, name from stakeholder_roles order by name`)
-	if err != nil {
-		return nil, err
-	}
-	all, err := pgx.CollectRows(rows, pgx.RowToStructByPos[RoleChoice])
+	all, err := engine.StakeholderRoleChoices(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -244,8 +226,8 @@ func (s *Server) elementRolesOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 	// deroghe anche su una richiesta o su una story. Non dipende da out.CanEdit: senza
 	// ruoli previsti quello resterebbe falso e il menu non si aprirebbe mai. Un nome compare una volta sola.
 	if !declared {
-		var custom bool
-		if err := tx.QueryRow(ctx, `select not is_system from element_types where id = $1`, el.TypeID).Scan(&custom); err != nil {
+		custom, err := engine.IsCustomType(ctx, tx, el.TypeID)
+		if err != nil {
 			return nil, err
 		}
 		seen := map[string]bool{}
@@ -261,7 +243,7 @@ func (s *Server) elementRolesOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 			}
 		}
 	}
-	if err := tx.QueryRow(ctx, `select confidential_root_id is not null from elements where id = $1`, el.ID).Scan(&out.Confidential); err != nil {
+	if out.Confidential, err = engine.IsConfidential(ctx, tx, el.ID); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -297,32 +279,7 @@ func dedupeRoleNames(slots []RoleSlot) []RoleSlot {
 	return out
 }
 
-// confHolderOK: su un elemento riservato il nuovo titolare deve già vedere la richiesta.
-func confHolderOK(ctx context.Context, tx pgx.Tx, elementID, memberID, groupID string) error {
-	var root *string
-	if err := tx.QueryRow(ctx, `select confidential_root_id::text from elements where id = $1`, elementID).Scan(&root); err != nil {
-		return err
-	}
-	if root == nil {
-		return nil
-	}
-	var ok bool
-	var err error
-	if memberID != "" {
-		err = tx.QueryRow(ctx, `select conf_can_see($1::uuid, $2::uuid)`, *root, memberID).Scan(&ok)
-	} else {
-		err = tx.QueryRow(ctx, `select exists (select 1 from element_visibility where element_id = $1 and group_id::text = $2)
-			or exists (select 1 from stakeholders where element_id = $1 and group_id::text = $2)`, *root, groupID).Scan(&ok)
-	}
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return engine.InvalidCode("validation.stakeholder_confidential", "member_id",
-			"la richiesta ha l'accesso ristretto e chi hai scelto non la vede: aggiungilo prima in «Chi la vede»")
-	}
-	return nil
-}
+
 
 func (s *Server) elementRoles(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*ElementRoles, error) {
@@ -357,8 +314,8 @@ func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p
 			return nil, engine.InvalidCode("validation.stakeholder_holder", "member_id", "indica una persona o un gruppo")
 		}
 		if in.GroupID != "" {
-			var ok bool
-			if err := tx.QueryRow(ctx, `select exists (select 1 from groups where id::text = $1)`, in.GroupID).Scan(&ok); err != nil {
+			ok, err := engine.GroupExists(ctx, tx, in.GroupID)
+			if err != nil {
 				return nil, err
 			}
 			if !ok {
@@ -372,7 +329,7 @@ func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p
 		if !perm.can(role) {
 			return nil, notAppointerOr(perm, role)
 		}
-		if err := confHolderOK(ctx, tx, el.ID, in.MemberID, in.GroupID); err != nil {
+		if err := engine.ConfidentialHolderOK(ctx, tx, el.ID, in.MemberID, in.GroupID); err != nil {
 			return nil, err
 		}
 		manager := role == projects.ManagerRole(el.TypeKey)
@@ -384,7 +341,7 @@ func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p
 		reason := ""
 		if replace {
 			// Chi perde il ruolo: i titolari che non sono quello nuovo.
-			lost, err := roleLosers(ctx, tx, el.ID, role, in.MemberID, in.GroupID)
+			lost, err := engine.RoleLosers(ctx, tx, el.ID, role, in.MemberID, in.GroupID)
 			if err != nil {
 				return nil, err
 			}
@@ -491,18 +448,7 @@ func roleReasonOf(reason string, needed bool) (string, error) {
 	return reason, nil
 }
 
-// roleLosers elenca chi ha il ruolo e lo perderebbe sostituendolo con la persona o il gruppo indicati.
-func roleLosers(ctx context.Context, tx pgx.Tx, elementID, role, memberID, groupID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, sh.group_id::text) from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		where sh.element_id = $1 and r.key = $2
-		  and not (sh.member_id is not null and sh.member_id::text = $3)
-		  and not (sh.group_id is not null and sh.group_id::text = $4)`, elementID, role, memberID, groupID)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
-}
+
 
 // docRolesChanged: un ruolo del progetto è cambiato; i documenti del piano nati senza quel ruolo lo ricevono.
 func (s *Server) docRolesChanged(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) error {
