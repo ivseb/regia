@@ -11,6 +11,7 @@ import { ErrorNote, date } from "../../ui";
 import { useT } from "../../i18n/react";
 import { DecisionPath } from "../DecisionPath";
 import { currentPhase } from "./currentStage";
+import { daysSince } from "../../lib/dates";
 
 export type Run = (fn: () => Promise<unknown>) => Promise<void>;
 
@@ -28,11 +29,6 @@ export function gateBefore(phases: Phase[], phase: Phase): Phase | null {
       .filter((p) => p.gate_enabled && p.gate_status !== "approved")
       .pop() ?? null
   );
-}
-
-/** Giorni interi trascorsi da un istante (0 = oggi). */
-export function daysSince(iso: string): number {
-  return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
 }
 
 /** Stato del cancello in parole, con chi decide; per chi pianifica, «Chiedi l'approvazione del cancello». */

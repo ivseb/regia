@@ -22,7 +22,6 @@ import {
   type Route,
   type SponsorMode,
 } from "../portalCatalogApi";
-import { useDebounced } from "../casaApi";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import {
   CatalogIcon,
@@ -37,6 +36,7 @@ import {
 } from "./PortalForm";
 import { useT } from "../i18n/react";
 import { fmtDateTime } from "../i18n/format";
+import { useDebounced } from "../lib/useDebounced";
 
 function clone<T>(x: T): T {
   return JSON.parse(JSON.stringify(x));

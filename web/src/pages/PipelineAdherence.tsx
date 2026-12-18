@@ -26,11 +26,12 @@ import {
   type Status,
 } from "../policyApi";
 import { ErrorNote, SectionTitle, ago, Loading, useInvioUnico } from "../ui";
-import { StatusBadge, StatusCounts, useDebounced } from "./PipelinePolicy";
+import { StatusBadge, StatusCounts } from "./PipelinePolicy";
 import { ProblemActions } from "./ProblemActions";
 import { tr } from "../i18n/core";
 import { Trans } from "../i18n/Trans";
 import { AderenzaGuida, ObservedSection } from "./adherence/Observed";
+import { useDebounced } from "../lib/useDebounced";
 
 const STATUSES: Status[] = ["fuori_politica", "parziale", "non_in_pipeline", "aderente"];
 

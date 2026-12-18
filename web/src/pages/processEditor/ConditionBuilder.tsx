@@ -6,10 +6,11 @@ import { ErrorNote } from "../../ui";
 import { OPS, conditionError, defaultOp, humanFact, refOf, refText, type CondRow, type Op } from "./model";
 import { Explain } from "./Explain";
 import { completeRows, fromGroups, phrase, toGroups, type CondGroups } from "../../casa/groups";
-import { casaApi, useDebounced, useTypeFacts, type CondCount } from "../../casaApi";
+import { casaApi, useTypeFacts, type CondCount } from "../../casaApi";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
 import { tr } from "../../i18n/core";
+import { useDebounced } from "../../lib/useDebounced";
 
 // Costruttore unico di condizioni: righe «dato, operatore,
 // valore» (E) raccolte in gruppi alternativi (O), la condizione in parole («Solo se…») e,

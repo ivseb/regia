@@ -55,6 +55,7 @@ import { ProcessProposals } from "./ProcessProposals";
 import { WaitingSignature } from "./WaitingSignature";
 import { useDocumentRule } from "./useDocumentRule";
 import type { ApprovalRequestMore } from "../approvalsApi";
+import { useDebounced } from "../lib/useDebounced";
 
 // Knowledge (passo 19): «Documenti» con gli spazi e le pagine
 // recenti, spazio con l'albero delle pagine e la ricerca, pagina con indice automatico,
@@ -1401,15 +1402,6 @@ function NewPageDialog({
 
 // ---------------------------------------------------------------------
 // Spazio: presentazione, ricerca, impostazioni
-
-function useDebounced<T>(v: T, ms: number): T {
-  const [d, setD] = useState(v);
-  useEffect(() => {
-    const t = setTimeout(() => setD(v), ms);
-    return () => clearTimeout(t);
-  }, [v, ms]);
-  return d;
-}
 
 export function SpacePage({ spaceKey, q, onSearch }: { spaceKey: string; q?: string; onSearch: (q: string) => void }) {
   const t = useT();

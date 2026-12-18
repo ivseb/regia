@@ -1,5 +1,4 @@
 import { Pages } from "../../components/Pages";
-import { useDebounced } from "../../casaApi";
 import { AlreadyStarted } from "./AlreadyStarted";
 // Elenco dei progetti (/projects) e «Nuovo progetto» (/projects/new).
 import { BriefEntry } from "../BriefEntry";
@@ -25,6 +24,7 @@ import { useT } from "../../i18n/react";
 import { ItemLink, ProgressBar, SignalName } from "./shared";
 import { PortfolioMap } from "./PortfolioMap";
 import { MyParts } from "./PartDashboard";
+import { useDebounced } from "../../lib/useDebounced";
 
 function dates(p: ProjectSummary, none: string): string {
   if (p.start && p.end) return `${date(p.start)} – ${date(p.end)}`;

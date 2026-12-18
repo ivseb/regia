@@ -26,14 +26,19 @@ export type TabKey = (typeof TAB_KEYS)[number];
 
 export type ListSearch = { q?: string; sel?: string; view?: "lista" | "tabella"; v?: string; g?: string };
 
+/** Un parametro di testo dell'indirizzo: solo una stringa non vuota, altrimenti assente. */
+export const searchText = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+
+/** Un parametro sì/no dell'indirizzo: vale true se c'è («1», «true»), altrimenti è assente. */
+export const searchFlag = (v: unknown) => (v === true || v === "1" || v === 1 || v === "true" ? true : undefined);
+
 /** Validazione comune dei parametri dell'indirizzo, per le rotte delle liste. */
 export function validateListSearch(s: Record<string, unknown>): ListSearch {
-  const str = (x: unknown) => (typeof x === "string" && x ? x : undefined);
   return {
     q: typeof s.q === "string" ? s.q : undefined,
-    sel: str(s.sel),
-    v: str(s.v),
-    g: str(s.g),
+    sel: searchText(s.sel),
+    v: searchText(s.v),
+    g: searchText(s.g),
     view: s.view === "tabella" || s.view === "lista" ? s.view : undefined,
   };
 }

@@ -5,8 +5,9 @@ import { usePiano } from "./AreasWork";
 import { type Phase } from "../../projectsApi";
 import { date } from "../../ui";
 import { useT } from "../../i18n/react";
-import { currentPhase, daysSince } from "./PhaseControls";
+import { currentPhase } from "./PhaseControls";
 import { PrenotaProssima } from "../agenda/ItemAgenda";
+import { daysSince } from "../../lib/dates";
 
 export function ProjectStage({
   refKey,

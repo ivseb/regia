@@ -14,7 +14,7 @@ import { moneyExact } from "../../money";
 import { useT } from "../../i18n/react";
 import { ItemLink, ProgressBar, SignalMark, useConflictText } from "./shared";
 import { WaitingList } from "./WaitingAcceptance";
-import { currentPhase, daysSince } from "./PhaseControls";
+import { currentPhase } from "./PhaseControls";
 import { useMe } from "../../shell";
 import { RAG_LABEL, reportsOf, type RAG } from "../../reportApi";
 import { RagMark } from "../StatusReports";
@@ -26,6 +26,7 @@ import { RisksList, useCanManageRisks } from "./ProjectRisks";
 import { RequestSendback } from "./RequestSendback";
 import { CRProposal } from "./ProjectBaseline";
 import { TermHint, type TermKey } from "../../help";
+import { daysSince } from "../../lib/dates";
 
 // «Attinge da» (docs/sviluppo/budget-collegamento.md) per chi vede la finanza: lo stesso componente della richiesta.
 const BudgetSourceList = lazy(() =>

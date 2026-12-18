@@ -39,6 +39,7 @@ import {
   typeahead,
   type Opt,
 } from "./selectLogic";
+import { useDebounced } from "./lib/useDebounced";
 
 export type { EntityKind } from "./entities";
 export type { Opt } from "./selectLogic";
@@ -76,16 +77,6 @@ export function parseOptions(children: ReactNode, group?: string, out: Opt[] = [
 
 // ---------------------------------------------------------------------
 // Utilità
-
-function useDebounced<T>(v: T, ms: number): T {
-  const [d, setD] = useState(v);
-  useEffect(() => {
-    if (ms === 0) return setD(v);
-    const t = setTimeout(() => setD(v), ms);
-    return () => clearTimeout(t);
-  }, [v, ms]);
-  return ms === 0 ? v : d;
-}
 
 const NO_OPTS: Opt[] = [];
 const PHONE = "(max-width: 639px)";
