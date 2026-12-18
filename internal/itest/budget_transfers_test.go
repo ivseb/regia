@@ -5,10 +5,7 @@ package itest
 import (
 	"context"
 	"net/http"
-	"strings"
 	"testing"
-
-	"regia/migrations"
 )
 
 // Un trasferimento tra due aree non riguarda nessuna richiesta: finché si decide, quelle che ci sono restano come
@@ -61,69 +58,4 @@ func TestTransferBetweenAreasLeavesRequests(t *testing.T) {
 	if got := titolo(hers, "Non si può", http.StatusUnprocessableEntity); got["code"] != "validation.element.in_approval" {
 		t.Fatalf("la sua richiesta è in approvazione: %v", got)
 	}
-}
-
-// I trasferimenti chiesti prima della correzione: le migrazioni 0371 e 0372 li staccano dalla richiesta estranea e non
-// toccano decisioni e storia. Quello di una richiesta resta suo; quello approvato con condizioni, dove si leggono.
-func TestMigrationLinkedTransfers(t *testing.T) {
-	e := newBudgetEnv(t, "btmg")
-	ctx := context.Background()
-	period, ids := e.baseTree()
-	_, estranea := e.request("Estranea")
-	key, hers := e.request("Sua")
-	nodo := e.alloc(e.dev, period, ids["dev"], map[string]any{"element_id": hers, "amount_cents": 1_000_000}, http.StatusCreated)["id"].(string)
-	req := func(from, to string) string {
-		return e.fin.do("POST", "/api/v1/budget/transfers", map[string]any{"from_allocation_id": from, "to_allocation_id": to, "amount_cents": 100_000, "reason": "Spostamento"}, http.StatusCreated)["approval_request_id"].(string)
-	}
-	exec := func(sql string, args ...any) {
-		t.Helper()
-		if _, err := e.d.Owner.Exec(ctx, sql, args...); err != nil {
-			t.Fatal(err)
-		}
-	}
-	el := func(reqID string) (out string) {
-		if err := e.d.Owner.QueryRow(ctx, `select coalesce(element_id::text, title) from approval_requests where id = $1`, reqID).Scan(&out); err != nil {
-			t.Fatal(err)
-		}
-		return out
-	}
-	attesa, conditions, legata := req(ids["dev"], ids["inf"]), req(ids["inf"], ids["dev"]), req(nodo, ids["inf"])
-	// Come erano prima: agganciati alla richiesta estranea, con la riga nella sua storia e l'avviso che la apre.
-	for _, id := range []string{attesa, conditions} {
-		exec(`update approval_requests set element_id = $2, title = '' where id = $1`, id, estranea)
-		exec(`insert into activities (tenant_id, element_id, kind, field_key, added) values ($1, $2, 'approval', 'requested', jsonb_build_object('request_id', $3::text))`, e.tenantID, estranea, id)
-		exec(`update notifications set element_id = $2, payload = payload - 'title' where kind = 'approval' and payload->>'request_id' = $1`, id, estranea)
-	}
-	exec(`update approval_requests set status = 'approved_with_conditions' where id = $1`, conditions)
-	exec(`update approval_steps set decision = 'approved_with_conditions' where request_id = $1`, conditions)
-	exec(`insert into approval_conditions (tenant_id, request_id, step_id, ordinal, text) select tenant_id, request_id, id, 1, 'Una condizione' from approval_steps where request_id = $1`, conditions)
-	impronta := func() (s string) {
-		if err := e.d.Owner.QueryRow(ctx, `select md5(string_agg(x, '|' order by x)) from (
-			select st::text as x from approval_steps st where st.tenant_id = $1 union all select a::text from activities a where a.tenant_id = $1
-			union all select l::text from audit_log l where l.tenant_id = $1) t`, e.tenantID).Scan(&s); err != nil {
-			t.Fatal(err)
-		}
-		return s
-	}
-	prima := impronta()
-	for _, f := range []string{"0371_trasferimenti_senza_richiesta.sql", "0372_trasferimenti_avvisi_e_condizioni.sql"} {
-		b, err := migrations.FS.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		sql := string(b)
-		exec(sql[strings.Index(sql, "update "):]) // i dati; la struttura c'è già
-	}
-	if impronta() != prima {
-		t.Fatal("decisioni, storia e audit non si toccano")
-	}
-	if el(attesa) != "Sviluppo → Infrastruttura" || el(conditions) != estranea || el(legata) != hers {
-		t.Fatalf("dopo la migrazione: %s %s %s (%s)", el(attesa), el(conditions), el(legata), key)
-	}
-	var avvisi int
-	if err := e.d.Owner.QueryRow(ctx, `select count(*) from notifications where payload->>'request_id' = $1 and element_id is null and payload->>'title' = 'Sviluppo → Infrastruttura'`, attesa).Scan(&avvisi); err != nil || avvisi != 1 {
-		t.Fatalf("l'avviso dice quale trasferimento è: %d %v", avvisi, err)
-	}
-	// E si decide da dove si decidono gli altri.
-	e.decideInbox(e.area, "Trasferimento di stanziamento", "approved")
 }

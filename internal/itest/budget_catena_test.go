@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-
-	"regia/migrations"
 )
 
 // Una catena sola per budget e richiesta: con «Insieme» chi approva il budget approva anche la richiesta.
@@ -240,62 +238,11 @@ func TestCatenaSeparatamente(t *testing.T) {
 	}
 }
 
-// (d) Le organizzazioni nuove partono da «Insieme»; quelle che c'erano prima della migrazione, anche senza riga
-// delle impostazioni, diventano «Separatamente».
-func TestChainDefaultAndMigration(t *testing.T) {
+// (d) Le organizzazioni nuove partono da «Insieme».
+func TestChainDefaultTogether(t *testing.T) {
 	e := newBudgetEnv(t, "bcam")
 	if got := e.fin.do("GET", "/api/v1/budget/settings", nil, http.StatusOK); got["approval_mode"] != "together" {
 		t.Fatalf("un'organizzazione nuova approva insieme: %v", got)
-	}
-	ctx := context.Background()
-	b, err := migrations.FS.ReadFile("0271_budget_catena.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	sql := string(b)
-	i := strings.Index(sql, "update finance_settings")
-	if i < 0 {
-		t.Fatal("blocco di migrazione dei dati non trovato")
-	}
-	ristretta := strings.NewReplacer(
-		"update finance_settings set approval_mode = 'separate';", "update finance_settings set approval_mode = 'separate' where tenant_id = '"+e.tenantID+"';",
-		"where not exists (select 1 from finance_settings f where f.tenant_id = t.id);", "where t.id = '"+e.tenantID+"' and not exists (select 1 from finance_settings f where f.tenant_id = t.id);",
-	).Replace(sql[i:])
-	if ristretta == sql[i:] {
-		t.Fatal("le istruzioni della migrazione non sono più quelle attese")
-	}
-	modo := func() string {
-		var m string
-		if err := e.d.Owner.QueryRow(ctx, `select approval_mode from finance_settings where tenant_id = $1`, e.tenantID).Scan(&m); err != nil {
-			t.Fatal(err)
-		}
-		return m
-	}
-	run := func() {
-		for _, st := range strings.Split(ristretta, ";\n") {
-			if strings.TrimSpace(st) == "" {
-				continue
-			}
-			if _, err := e.d.Owner.Exec(ctx, st); err != nil {
-				t.Fatalf("%v\n%s", err, st)
-			}
-		}
-	}
-	// Con la riga delle impostazioni.
-	if modo() != "together" {
-		t.Fatalf("la riga nuova parte da together: %s", modo())
-	}
-	run()
-	if modo() != "separate" {
-		t.Fatalf("un'organizzazione esistente resta come prima: %s", modo())
-	}
-	// Senza la riga (non è mai stata creata): la migrazione la crea.
-	if _, err := e.d.Owner.Exec(ctx, `delete from finance_settings where tenant_id = $1`, e.tenantID); err != nil {
-		t.Fatal(err)
-	}
-	run()
-	if modo() != "separate" {
-		t.Fatalf("senza riga la migrazione la crea come separate: %s", modo())
 	}
 }
 

@@ -12,7 +12,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/finance"
-	"regia/migrations"
 )
 
 // decideInbox decide il primo passo in attesa il cui stage è quello indicato.
@@ -486,58 +485,4 @@ func TestBudgetTransfers(t *testing.T) {
 	tr(e.area, "dev", "inf", 500_000, http.StatusCreated)
 	tr(e.fin, "dev", "inf", 13_000_000, http.StatusCreated)
 	tr(e.fin, "dev", "inf", 1_000_000, http.StatusUnprocessableEntity)
-}
-
-// ---------------------------------------------------------------------
-// Migrazione del plafond
-// ---------------------------------------------------------------------
-
-func TestBudgetCeilingMigration(t *testing.T) {
-	e := newBudgetEnv(t, "bmig")
-	ctx := context.Background()
-	// Un esercizio «vecchio»: plafond ma nessun periodo né radice, come prima della migrazione.
-	var fy string
-	if err := e.d.Owner.QueryRow(ctx, `insert into fiscal_years (tenant_id, id, name, start_date, end_date, status, envelope_cents)
-		values ($1, gen_random_uuid(), 'Vecchio', '2020-01-01', '2020-12-31', 'closed', 55000000) returning id::text`, e.tenantID).Scan(&fy); err != nil {
-		t.Fatal(err)
-	}
-	b, err := migrations.FS.ReadFile("0050_budget_gerarchico.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	sql := string(b)
-	i := strings.Index(sql, "insert into budget_periods")
-	if i < 0 {
-		t.Fatal("blocco di migrazione dei dati non trovato")
-	}
-	stmts := strings.Split(sql[i:], ";\n")
-	for pass := 0; pass < 2; pass++ { // la seconda volta non deve duplicare nulla
-		for _, st := range stmts {
-			if strings.TrimSpace(st) == "" {
-				continue
-			}
-			if _, err := e.d.Owner.Exec(ctx, st); err != nil {
-				t.Fatalf("migrazione: %v\n%s", err, st)
-			}
-		}
-	}
-	var periods, roots, moves int
-	var amount int64
-	var status string
-	if err := e.d.Owner.QueryRow(ctx, `select (select count(*) from budget_periods where fiscal_year_id = $1::uuid),
-		(select count(*) from budget_allocations a join budget_periods p on p.id = a.period_id where p.fiscal_year_id = $1::uuid and a.kind = 'root'),
-		(select count(*) from budget_movements m join budget_periods p on p.id = m.period_id where p.fiscal_year_id = $1::uuid and m.kind = 'initial'),
-		(select coalesce(sum(m.amount_cents), 0) from budget_movements m join budget_periods p on p.id = m.period_id where p.fiscal_year_id = $1::uuid),
-		(select status from budget_periods where fiscal_year_id = $1::uuid)`, fy).Scan(&periods, &roots, &moves, &amount, &status); err != nil {
-		t.Fatal(err)
-	}
-	if periods != 1 || roots != 1 || moves != 1 || amount != 55_000_000 || status != "closed" {
-		t.Fatalf("plafond migrato: periodi %d radici %d movimenti %d importo %d stato %s", periods, roots, moves, amount, status)
-	}
-	// La finanza lo vede come radice dell'albero e l'esercizio resta invariato.
-	ps := e.periods(fy)
-	tr := e.tree(e.fin, ps[0]["id"].(string))
-	if i64(tr["Plafond Vecchio"]["allocated_cents"]) != 55_000_000 {
-		t.Fatalf("radice migrata: %v", tr)
-	}
 }

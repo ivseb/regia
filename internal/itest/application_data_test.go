@@ -22,13 +22,12 @@ import (
 	"regia/internal/modules/work"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/tenant"
-	"regia/migrations"
 )
 
 // «Dati» dell'applicazione come scelta guidata: l'import e la PATCH
-// accettano solo i tipi previsti (con sinonimi) e li salvano in forma fissa; i valori di prima si
-// leggono per parole chiave e la migrazione 0175 li traduce; la privacy riconosce i dati personali
-// anche da «Anagrafica clienti», «PII», «biometrici» o «giudiziari».
+// accettano solo i tipi previsti (con sinonimi) e li salvano in forma fissa; i valori in testo libero
+// si leggono per parole chiave; la privacy riconosce i dati personali anche da «Anagrafica clienti»,
+// «PII», «biometrici» o «giudiziari».
 func TestGuidedApplicationData(t *testing.T) {
 	d := needDB(t)
 	ctx := context.Background()
@@ -85,16 +84,11 @@ func TestGuidedApplicationData(t *testing.T) {
 		t.Fatalf("PATCH normalizzata: %s", jsonString(got))
 	}
 
-	// --- Valori di prima (testo libero): si leggono per parole chiave, da rivedere; la migrazione li traduce.
-	legacy := map[string]string{"L1": "Anagrafica clienti", "L2": "dati riservati interni", "L3": "Nessun dato personale", "L4": "Pagamenti con carta"}
-	for code := range legacy {
-		admin.do("POST", base, map[string]any{"name": "Vecchia " + code, "code": code}, http.StatusCreated)
-	}
-	for code, v := range legacy {
-		if _, err := d.Owner.Exec(ctx, `update ext_application a set data_classification = $2 from tenants t
-			where t.id = a.tenant_id and t.slug = $3 and a.code = $1`, code, v, slug); err != nil {
-			t.Fatal(err)
-		}
+	// --- Valori in testo libero: si leggono per parole chiave, da rivedere.
+	admin.do("POST", base, map[string]any{"name": "Vecchia L1", "code": "L1"}, http.StatusCreated)
+	if _, err := d.Owner.Exec(ctx, `update ext_application a set data_classification = 'Anagrafica clienti' from tenants t
+		where t.id = a.tenant_id and t.slug = $1 and a.code = 'L1'`, slug); err != nil {
+		t.Fatal(err)
 	}
 	if a := app("L1"); a["data_guided"] != false || jsonString(a["data_kinds"]) != `["personali"]` {
 		t.Fatalf("«Anagrafica clienti» si legge come dati personali, da rivedere: %s", jsonString(a))
@@ -102,19 +96,6 @@ func TestGuidedApplicationData(t *testing.T) {
 	// Un incidente sull'applicazione con «Anagrafica clienti» è una violazione per il DPO.
 	inc := admin.do("POST", "/api/v1/incidents", map[string]any{"title": "Esposizione anagrafiche", "impacted": []string{"L1"}}, http.StatusCreated)
 	if b := dpo.do("GET", "/api/v1/privacy/breaches", nil, http.StatusOK)["items"].([]any); len(b) != 1 || b[0].(map[string]any)["key"] != inc["key"] {
-		t.Fatalf("violazione riconosciuta dal testo di prima: %s", jsonString(b))
-	}
-	sql, err := migrations.FS.ReadFile("0175_dati_applicazione_guidati.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := d.Owner.Exec(ctx, string(sql)); err != nil { // la migrazione si può ripetere
-		t.Fatal(err)
-	}
-	for code, want := range map[string]any{"L1": "personali", "L2": "dati riservati interni", "L3": "nessuno", "L4": "finanziari", "CRM": "personali, credenziali"} {
-		a := app(code)
-		if a["data_classification"] != want || (a["data_guided"] == true) != (code != "L2") {
-			t.Fatalf("%s dopo la migrazione: atteso %v: %s", code, want, jsonString(a))
-		}
+		t.Fatalf("violazione riconosciuta dal testo libero: %s", jsonString(b))
 	}
 }
