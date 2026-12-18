@@ -26,6 +26,7 @@ export default {
   "settings.audit.action.devsecops.dependency_updates": "Aggiornamenti delle dipendenze ricevuti",
 
   // Registro di audit: etichetta dell'azione sui nomi della criticità delle applicazioni.
+  "settings.audit.action.architecture.source.updated": "Configurazione del repository applicativo aggiornata",
   "settings.audit.action.architecture.criticality_labels": "Nomi della criticità delle applicazioni modificati",
 
   // Registro di audit: etichette delle azioni, DevSecOps. Una frase breve al participio, per chi non è tecnico.

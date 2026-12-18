@@ -108,6 +108,9 @@ export default {
   "errors.validation.devsecops.ops_no_pull": "There is no open pull request on this branch.",
   "errors.validation.devsecops.ops_not_temporary":
     "Only this application's temporary environments can be shut down from here.",
+  "errors.validation.devsecops.source_reason": "Enter an audit reason between 10 and 500 characters.",
+  "errors.validation.devsecops.source_branch": "Enter a valid branch or leave the field blank to use the default.",
+  "errors.validation.devsecops.source_repository": "Select an available repository or enter a valid public GitHub URL.",
   "errors.validation.devsecops.ops_update_branch":
     "The update's branch is not valid: Regia does not pass it to the workflow.",
   "errors.validation.devsecops.ops_closed": "The operation is already closed.",
