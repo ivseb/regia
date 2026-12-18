@@ -1,4 +1,4 @@
-// Budget gerarchico, interfaccia (replica/budget.md §6, passi 1-4): organizzazione, albero dei budget con
+// Budget gerarchico, interfaccia: organizzazione, albero dei budget con
 // modifica in linea e «Ripartisci» con anteprima, visibilità per sottoalbero, chiusura guidata,
 // graduatoria per area, un caso a 375 px e una pagina in inglese.
 import { test, expect, type APIRequestContext, type Playwright } from "@playwright/test";

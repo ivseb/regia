@@ -1,4 +1,4 @@
-// Configurazione → indice (replica/usabilita.md, proposta 7A): una casa unica per tutte le
+// Configurazione → indice: una casa unica per tutte le
 // impostazioni, per obiettivo e con ricerca, comprese quelle che stanno nelle pagine operative.
 import { Select } from "../select";
 import { useEffect, useMemo, useRef, useState } from "react";

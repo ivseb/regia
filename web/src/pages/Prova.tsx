@@ -1,4 +1,4 @@
-// Configurazione → Ambiente di prova (replica/usabilita/configurazione.md §5): un tenant di prova
+// Configurazione → Ambiente di prova: un tenant di prova
 // collegato, con una copia della configurazione, in cui si lavora con le pagine normali; «Promuovi»
 // porta nel principale gli oggetti scelti, con «Cosa cambia» per ognuno. Vedi internal/api/prova.go.
 import { useState } from "react";

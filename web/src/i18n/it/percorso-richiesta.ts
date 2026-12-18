@@ -1,4 +1,4 @@
-// Percorso di una richiesta o di un impatto e «Cosa faccio adesso» (ondata «semplicità»).
+// Percorso di una richiesta o di un impatto e «Cosa faccio adesso».
 // Le chiavi iniziano con «percorso.richiesta.»: vedi web/src/i18n/GLOSSARIO.md.
 import type { Source } from "../types";
 

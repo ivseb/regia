@@ -1,4 +1,4 @@
-// Quinta ondata di correzioni di usabilità: modelli comuni dei documenti dalle impostazioni,
+// Modelli comuni dei documenti dalle impostazioni,
 // selettori al posto dei codici scritti a mano, e i testi nuovi che non stanno in un'area propria.
 import type { Source } from "../types";
 

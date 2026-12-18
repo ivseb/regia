@@ -25,7 +25,7 @@ export const TERMS = [
   "change",
   "rilascio",
   "certificazione",
-  // Sigle e termini della panoramica del progetto (verifica di usabilità, G15).
+  // Sigle e termini della panoramica del progetto.
   "baseline",
   "sal",
 ] as const;

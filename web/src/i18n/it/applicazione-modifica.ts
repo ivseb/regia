@@ -1,10 +1,9 @@
 // Applicazione modificabile dalla scheda, dati come scelta guidata, fornitori ICT dell'applicazione,
-// fascia della possibile violazione di dati personali sull'incidente (verifica di usabilità, seconda
-// ondata 2A: B2, G32, G33, F19, F22). ApplicationFacts.tsx, DatiApplicazione.tsx, RiskDetail.tsx.
+// fascia della possibile violazione di dati personali sull'incidente. ApplicationFacts.tsx, DatiApplicazione.tsx, RiskDetail.tsx.
 import type { Source } from "../types";
 
 export default {
-  // Blocco «Applicazione» e modulo di modifica (B2)
+  // Blocco «Applicazione» e modulo di modifica
   "applicazione.edit": "Modifica",
   "applicazione.editTitle": "Modifica l'applicazione",
   "applicazione.rto": "RTO",
@@ -35,7 +34,7 @@ export default {
   "applicazione.dataNone": "Non indicati",
   "applicazione.badDuration": "Scrivi un numero (anche con la virgola), oppure lascia vuoto.",
 
-  // Dati come scelta guidata (G32)
+  // Dati come scelta guidata
   "applicazione.data.legend": "Dati trattati",
   "applicazione.data.hint":
     "Scegli tutti i tipi che l'applicazione conserva o elabora. La privacy li usa per riconoscere le violazioni di dati personali: anche i dati finanziari e le credenziali contano come personali, se non sono solo dell'azienda.",
@@ -56,7 +55,7 @@ export default {
   "applicazione.data.nessuno": "Nessuno di questi",
   "applicazione.data.nessuno.hint": "solo dati pubblici, aggregati o tecnici",
 
-  // Fornitori ICT dell'applicazione (F19)
+  // Fornitori ICT dell'applicazione
   "applicazione.providers.title": "Fornitori ICT",
   "applicazione.providers.empty": "Nessun fornitore ICT collegato.",
   "applicazione.providers.pick": "Scegli un fornitore",
@@ -64,12 +63,12 @@ export default {
   "applicazione.providers.readOnly": "I fornitori li collega chi gestisce i rischi ICT.",
   "applicazione.providers.new": "Il fornitore non c'è? Crealo nel registro dei fornitori",
 
-  // Elenco delle applicazioni (F22)
+  // Elenco delle applicazioni
   "applicazione.col.code": "Codice",
   "applicazione.col.team": "Team owner",
   "applicazione.col.criticality": "Criticità",
 
-  // Possibile violazione di dati personali sull'incidente (G33)
+  // Possibile violazione di dati personali sull'incidente
   "applicazione.breach.title": "Possibile violazione di dati personali",
   "applicazione.breach.deadline": "Notifica al Garante entro il {when}",
   "applicazione.breach.notified": "Notifica al Garante inviata il {when}.",

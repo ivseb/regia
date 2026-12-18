@@ -1,4 +1,4 @@
-// Configurazione → Avanzamento (piano, passi 13 e 14): periodicità e promemoria degli
+// Configurazione → Avanzamento: periodicità e promemoria degli
 // status report, indicatori normativi del cruscotto, portale del richiedente (benvenuto,
 // tipi esposti, campi mostrati, fasi spiegate in parole semplici).
 import { Select } from "../select";

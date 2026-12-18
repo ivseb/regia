@@ -1,4 +1,4 @@
-// Selettori al posto dei codici digitati (verifica di usabilità, G30, G22, G18).
+// Selettori al posto dei codici digitati.
 import type { Translation } from "../types";
 import type it from "../it/selettori";
 

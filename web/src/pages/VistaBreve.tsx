@@ -1,4 +1,4 @@
-// Vista breve della richiesta e del progetto (verifica di usabilità, G15): per chi non pianifica (sponsor,
+// Vista breve della richiesta e del progetto: per chi non pianifica (sponsor,
 // richiedente, legale, chi passa a dare un'occhiata) una pagina sola con quattro cose: come va e dove siamo,
 // cosa tocca a te, i numeri chiave, chi è coinvolto. Il resto resta nelle schede di dettaglio («Mostra tutto»).
 // Si carica solo quando serve; l'interruttore e la preferenza stanno in VistaBreveScelta.tsx.

@@ -72,7 +72,7 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
           {detail.transitions
             .filter((t) => t.blocked.length > 0)
             .map((t) => {
-              // Ogni controllo non superato con il suo rimedio (G4); senza i dettagli, il solo testo.
+              // Ogni controllo non superato con il suo rimedio; senza i dettagli, il solo testo.
               const failed = (t.gates as (GateResult & { remedy?: Remedy | null })[]).filter(
                 (g) => !g.passed && g.message,
               );
@@ -166,10 +166,10 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
   );
 }
 
-/** Blocco «Applicazione», modificabile dalla scheda (ApplicationFacts.tsx, verifica di usabilità B2). */
+/** Blocco «Applicazione», modificabile dalla scheda (ApplicationFacts.tsx). */
 export { ApplicationFacts } from "./ApplicationFacts";
 
-/** «Dati della domanda»: tutti modificabili dopo la creazione (DatiDomanda.tsx, G5 e G7). */
+/** «Dati della domanda»: tutti modificabili dopo la creazione (DatiDomanda.tsx). */
 export const DemandFacts = DatiDomanda;
 
 export function People({ detail, bare }: { detail: ElementDetail; bare?: boolean }) {
@@ -325,7 +325,7 @@ function StepRow({
         </p>
       )}
       <ReassignedNote step={step} />
-      {/* Il passo aspetta un organo: la prenotazione della sua prossima finestra sta qui (P14). */}
+      {/* Il passo aspetta un organo: la prenotazione della sua prossima finestra sta qui. */}
       {!done && !withdrawn && (
         <div className="pl-4 md:pl-7">
           <PrenotaProssima refKey={refKey} organo={step.approver} />
@@ -481,7 +481,7 @@ export function describe(
           to: s(added?.to ?? "?"),
           reason: s(added?.reason ?? ""),
         });
-      // Comitati (G11, G12): decisione riaperta per correggerla, condizioni soddisfatte o riaperte.
+      // Comitati: decisione riaperta per correggerla, condizioni soddisfatte o riaperte.
       if (field === "reopened")
         return t("comitati.storia.riaperta", {
           decision: decisionName(s(added?.decision ?? "")),
@@ -577,7 +577,7 @@ export function describe(
       return field === "removed"
         ? h("attachmentRemoved", { name: s(added?.name ?? "") })
         : h("attachmentAdded", { name: s(added?.name ?? "") });
-    // Valutazione, graduatoria e governance (piano, passi 8 e 9).
+    // Valutazione, graduatoria e governance.
     case "score":
       return (
         h("score", { total: Number(added?.total).toLocaleString(loc()), version: s(added?.version) }) +
@@ -592,7 +592,7 @@ export function describe(
       const day = when(added?.scheduled_at);
       if (field === "agenda") return h("meetingAgenda", { body: s(added?.body), when: day });
       if (field === "minutes") return h("meetingMinutes", { body: s(added?.body), when: day });
-      // Comitati (G10, G11): seduta spostata o annullata, decisione corretta o rettificata.
+      // Comitati: seduta spostata o annullata, decisione corretta o rettificata.
       if (field === "moved") return t("comitati.storia.sedutaSpostata", { body: s(added?.body), when: day });
       if (field === "cancelled")
         return t("comitati.storia.sedutaAnnullata", {
@@ -615,7 +615,7 @@ export function describe(
         (added?.conditions ? h("meetingConditions", { conditions: s(added.conditions) }) : "")
       );
     }
-    // Agenda prenotabile degli organi (ondata 5, C10).
+    // Agenda prenotabile degli organi.
     case "booking": {
       const day = when(added?.scheduled_at);
       if (field === "promise")
@@ -655,7 +655,7 @@ export function describe(
       return field === "escalation"
         ? h("slaEscalation", { count: Number(added?.late_days) || 0 })
         : h("slaLate", { due: s(added?.due) });
-    // Work management (piano, passi 10 e 18): assegnatario, sprint, epic, ore.
+    // Work management: assegnatario, sprint, epic, ore.
     case "work": {
       const ref = (v: Record<string, unknown> | null) => (v?.key ? `${s(v.key)} ${s(v.title ?? "")}`.trim() : "");
       const mins = (m: unknown) => {

@@ -1,4 +1,4 @@
-// Le condizioni di un'approvazione una per una (verifica di usabilità, G12): il testo, chi la deve
+// Le condizioni di un'approvazione una per una: il testo, chi la deve
 // soddisfare e la scadenza. Senza responsabile la condizione va a chi ha chiesto l'approvazione.
 import { EntitySelect } from "../../select";
 import { useT } from "../../i18n/react";

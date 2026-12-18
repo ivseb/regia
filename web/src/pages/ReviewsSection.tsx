@@ -145,7 +145,7 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
           ))}
         </ul>
       )}
-      {/* Una valutazione aperta il cui team è un organo: la sua prossima finestra si prenota qui (P14). */}
+      {/* Una valutazione aperta il cui team è un organo: la sua prossima finestra si prenota qui. */}
       {[...new Set(items.filter((r) => r.stage !== "concluded" && r.stage !== "cancelled").map((r) => r.team))].map(
         (n) => (
           <PrenotaProssima key={n} refKey={refKey} organo={n} />

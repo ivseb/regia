@@ -1,4 +1,4 @@
-// Ondata 3, proposta 6 (seconda metà): le regole dei processi si leggono e si compilano come frasi
+// Le regole dei processi si leggono e si compilano come frasi
 // «Quando… solo se… allora…», e il tipo di valutazione mostra «Quando si apre» con «Aggiungi una regola».
 import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "../fixtures";

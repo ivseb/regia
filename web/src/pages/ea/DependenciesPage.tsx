@@ -1,7 +1,6 @@
 import { useDebounced } from "../../casaApi";
 import { Pages, usePages } from "../../components/Pages";
-// Dipendenze tra applicazioni e tipi di relazione configurabili (replica/architettura-ea.md
-// §3): elenco con attributi (protocollo, criticità, dati scambiati e classificazione),
+// Dipendenze tra applicazioni e tipi di relazione configurabili: elenco con attributi (protocollo, criticità, dati scambiati e classificazione),
 // creazione con i soli tipi ammessi, configurazione dei tipi, import ed export.
 import { Select } from "../../select";
 import { useMemo, useState } from "react";

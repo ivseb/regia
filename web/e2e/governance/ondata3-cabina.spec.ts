@@ -1,4 +1,4 @@
-// Ondata 3, proposta 9 «Cabina di portafoglio»: si sposta la linea di taglio e si vedono residuo e team in
+// «Cabina di portafoglio»: si sposta la linea di taglio e si vedono residuo e team in
 // sovraccarico, si salvano e si confrontano due scenari, si genera il verbale della seduta, a 375 px la
 // roadmap è una lista per mese.
 import { test, expect } from "@playwright/test";

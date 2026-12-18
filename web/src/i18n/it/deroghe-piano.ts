@@ -1,4 +1,4 @@
-// Ondata 4 (C12): eccezione o piano di rimedio nella richiesta, e tappe, classe e rinnovi sulle schede del registro.
+// Eccezione o piano di rimedio nella richiesta, e tappe, classe e rinnovi sulle schede del registro.
 import type { Source } from "../types";
 
 export default {

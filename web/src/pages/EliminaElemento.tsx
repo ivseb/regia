@@ -1,4 +1,4 @@
-// «Elimina» per gli elementi di catalogo rimasti (verifica di usabilità, F20): applicazioni,
+// «Elimina» per gli elementi di catalogo rimasti: applicazioni,
 // asset logici, rischi, controlli e fornitori ICT creati per errore o doppi dopo un import.
 // Si elimina solo ciò che non ha storia (GET /elements/{ref}/deletion dice cosa la impedisce);
 // il resto si chiude con il suo processo. internal/api/elimina_elementi.go.

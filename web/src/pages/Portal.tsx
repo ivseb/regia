@@ -1,6 +1,6 @@
 import { GuidedEntry } from "./GuidedEntry";
 import { BriefEntry, appendBrief, appendBriefText } from "./BriefEntry";
-// Portale del richiedente (demand.md §14 D01, §16 decisione 7; piano, passo 14; ondata 3: catalogo).
+// Portale del richiedente (docs/sviluppo/demand.md §14).
 // Semplice e accogliente ma sobrio: un catalogo di voci (carte con ricerca), ognuna con il suo modulo a passi e la
 // bozza salvata sul server; le mie richieste con la fase spiegata in parole semplici, il prossimo passo, chi la
 // segue, i commenti e gli allegati per i chiarimenti. Il modulo di ogni voce si disegna in Configurazione → Portale.
@@ -148,7 +148,7 @@ export function PortalHome() {
             <p className="m-0 text-muted">{t("shell.ritocchi.portale.soloLettura.testo")}</p>
           </section>
         )}
-        {/* Le approvazioni che aspettano la sua decisione (è sponsor): prima di tutto (verifica Voltaria, G8). */}
+        {/* Le approvazioni che aspettano la sua decisione (è sponsor): prima di tutto. */}
         <DaDecidereHome />
         {/* I documenti del piano di cui è autrice (per esempio i requisiti di business): li scrive da qui. */}
         <DocumentiDaScrivere />
@@ -162,9 +162,9 @@ export function PortalHome() {
   );
 }
 
-/** Aspetta chi l'ha aperta: rimandata indietro, oppure con una domanda senza risposta (C12). */
+/** Aspetta chi l'ha aperta: rimandata indietro, oppure con una domanda senza risposta. */
 const waitsForMe = (r: MyRequest) => !!r.returned || !!r.asked;
-/** La richiesta già creata ma ancora nella prima fase (bozza): sta con le bozze, non tra le richieste (C2). */
+/** La richiesta già creata ma ancora nella prima fase (bozza): sta con le bozze, non tra le richieste. */
 const isDraftRequest = (r: MyRequest) => r.category === "todo" && r.step === 1 && !waitsForMe(r) && !r.role;
 
 /** La ricerca nel catalogo serve da questo numero di voci in su: con poche voci basta guardarle. */
@@ -628,7 +628,7 @@ type EditTarget = {
   version: number;
   /** Perché è tornata da te: resta in vista mentre la si modifica. */
   returned?: PortalRequest["returned"];
-  /** Già inviata e non ancora presa in carico: si corregge (C15), non si reinvia. */
+  /** Già inviata e non ancora presa in carico: si corregge, non si reinvia. */
   sent?: boolean;
   /** Il passaggio che la invia di nuovo («Invia»): l'ultimo passo «Controlla e invia» lo offre davvero. */
   send?: { to: string; label: string };
@@ -726,7 +726,7 @@ function Wizard({
       reportApi.updatePortalRequest(edit!.key, { title: f.title, data: body(step).data, version: edit!.version }),
     onSuccess: () => edit!.onDone(true),
   });
-  // Rimandata in bozza con una domanda (C13): per reinviarla si risponde, e la risposta resta sulla richiesta.
+  // Rimandata in bozza con una domanda: per reinviarla si risponde, e la risposta resta sulla richiesta.
   const [reply, setReply] = useState("");
   const needsReply = !!edit?.send && edit.returned?.kind === "back";
   // «Salva e invia»: le modifiche, poi il passaggio di invio, in un clic solo.
@@ -1100,7 +1100,7 @@ function ReturnedBox({ note, editing = false }: { note: NonNullable<PortalReques
   );
 }
 
-/** «Non mi serve più» (C16, C17): ritira subito con la conferma, oppure chiede di chiuderla a chi la segue. */
+/** «Non mi serve più»: ritira subito con la conferma, oppure chiede di chiuderla a chi la segue. */
 function WithdrawBox({ r, onDone }: { r: PortalRequest; onDone: () => void }) {
   const t = useT();
   const w = r.withdraw!;
@@ -1203,7 +1203,7 @@ function WithdrawBox({ r, onDone }: { r: PortalRequest; onDone: () => void }) {
   );
 }
 
-/** «Sollecita» (C7): un avviso a chi segue la richiesta, con un messaggio facoltativo, al massimo uno al giorno. */
+/** «Sollecita»: un avviso a chi segue la richiesta, con un messaggio facoltativo, al massimo uno al giorno. */
 function NudgeBox({ r, onDone }: { r: PortalRequest; onDone: () => void }) {
   const t = useT();
   const n = r.nudge!;
@@ -1264,7 +1264,7 @@ function NudgeBox({ r, onDone }: { r: PortalRequest; onDone: () => void }) {
   );
 }
 
-/** «da 12 giorni» accanto al passo corrente (B7). */
+/** «da 12 giorni» accanto al passo corrente. */
 function daysSince(t: ReturnType<typeof useT>, iso: string): string {
   const days = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
   return days === 0 ? t("portale.chiarimento.path.today") : t("portale.chiarimento.path.since", { count: days });
@@ -1282,7 +1282,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   const [edited, setEdited] = useState(false);
   const [corrected, setCorrected] = useState(false);
   const [sent, setSent] = useState(false);
-  // C17: «Riprendi» riporta in Bozza e va reinviata a mano: prima si legge e si conferma.
+  // «Riprendi» riporta in Bozza e va reinviata a mano: prima si legge e si conferma.
   const [resuming, setResuming] = useState<string | null>(null);
   const portal = useQuery({ queryKey: ["portal"], queryFn: reportApi.portal, enabled: !!req.data?.edit });
   const act = useMutation({
@@ -1295,7 +1295,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
       qc.invalidateQueries({ queryKey: ["portal"] });
     },
   });
-  // B10: se la richiesta non si apre nel portale ma la persona la vede in Regia, lo si dice, con il collegamento.
+  // se la richiesta non si apre nel portale ma la persona la vede in Regia, lo si dice, con il collegamento.
   const notFound = req.error instanceof ApiError && req.error.status === 404;
   const inRegia = useQuery({
     queryKey: ["portal-request-regia", refKey],
@@ -1364,7 +1364,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   const sendAction = r.actions.find(
     (a) => a.to === r.path.find((p) => p.state === "todo")?.name && !a.comment_required && !a.blocked,
   );
-  // C13: rimandata in bozza con una domanda, il reinvio passa dalla risposta (obbligatoria).
+  // rimandata in bozza con una domanda, il reinvio passa dalla risposta (obbligatoria).
   const replyToSend = r.returned?.kind === "back" && !!r.edit && !!sendAction;
   if (editing && r.edit && portal.data && editEntry) {
     return (
@@ -1631,7 +1631,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                       </button>
                     ))}
                 </div>
-                {/* B5: un pulsante spento dice perché, con i nomi dei campi. */}
+                {/* un pulsante spento dice perché, con i nomi dei campi. */}
                 {r.actions
                   .filter((a) => !(replyToSend && a.to === sendAction!.to) && !!a.blocked)
                   .map((a) => (

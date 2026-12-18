@@ -1,4 +1,4 @@
-// Importo approvato diverso dal presentato (G9), «in approvazione» nell'albero «Budget per area» e avviso «In
+// Importo approvato diverso dal presentato, «in approvazione» nell'albero «Budget per area» e avviso «In
 // approvazione da altri» alla creazione di un budget: i dati si preparano via API, le schermate si guardano a 1400 e
 // a 375 px (gli screenshot vanno in test-results/schermate/voltaria-g/).
 import { test, expect, type Page } from "@playwright/test";

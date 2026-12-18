@@ -1,5 +1,5 @@
 import { AiMark } from "../AiMark";
-// Assistente alla creazione (replica/ai.md §2 punto 2, ondata 3): duplicati probabili e
+// Assistente alla creazione: duplicati probabili e
 // classificazione proposta per l'elemento che la persona sta scrivendo. La ricerca testuale trova i
 // candidati, il modello li rilegge; la persona accetta ogni proposta campo per campo e sceglie gli
 // asset da citare dopo il salvataggio. Senza AI accesa il form non cambia. La categoria di rischio

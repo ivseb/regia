@@ -1,4 +1,4 @@
-// Mappa d'insieme dei processi (ondata «semplicità»). Chiavi con prefisso «mappa.».
+// Mappa d'insieme dei processi. Chiavi con prefisso «mappa.».
 import type { Source } from "../types";
 
 export default {

@@ -1,5 +1,5 @@
 // Ciò che si vede si può anche cambiare: asset, campagne e ricette, notifiche normative, collegamenti dei problemi,
-// evidenze, incarichi di audit, incidenti letti da ServiceNow (C7-C21).
+// evidenze, incarichi di audit, incidenti letti da ServiceNow.
 import type { Source } from "../types";
 
 export default {

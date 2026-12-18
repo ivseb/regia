@@ -1,4 +1,4 @@
-// Progetti (replica/progetti.md): scheda «Dettagli» delle voci di piano e Configurazione → Progetti.
+// Progetti: scheda «Dettagli» delle voci di piano e Configurazione → Progetti.
 import type { Source } from "../types";
 
 export default {

@@ -1,4 +1,4 @@
-// Sintesi di scheda (replica/usabilita.md, proposta 2): ogni scheda si apre sulla sintesi giusta.
+// Sintesi di scheda: ogni scheda si apre sulla sintesi giusta.
 // - RequestSummaryTab: la richiesta «decisione prima», con i numeri della graduatoria, del budget gerarchico,
 //   delle valutazioni e dei requisiti, e cosa manca e a chi tocca;
 // - Application360: la vista unica dell'applicazione, con ciò che richiede azione in cima e un riquadro per
@@ -116,7 +116,7 @@ export function actionText(a: SummaryAction): string {
   );
 }
 
-/** Il pulsante di un blocco: porta dove si rimedia (G4), nella scheda giusta o fuori (budget, ruoli). */
+/** Il pulsante di un blocco: porta dove si rimedia, nella scheda giusta o fuori (budget, ruoli). */
 export function RemedyOpen({
   a,
   elementKey,
@@ -507,7 +507,7 @@ function RequestSummaryBody({
         )}
       </NumbersBlock>
 
-      {/* N18: senza nessun riquadro la griglia non si disegna (restava uno spazio vuoto sopra la riga «Niente da segnalare»). */}
+      {/* senza nessun riquadro la griglia non si disegna (restava uno spazio vuoto sopra la riga «Niente da segnalare»). */}
       <div
         className={`min-w-0 grid-cols-1 gap-6 lg:grid-cols-2 ${(s.reviews && !noReviews) || (s.requirements && !noReqs) || !noRisks || s.impacts > 0 ? "grid" : "hidden"}`}
       >
@@ -1125,7 +1125,7 @@ function Application360Body({
           <AffidataA appKey={s.key} />
         </Suspense>
       </Block>
-      {/* «Continuità» nella sintesi, dove si arriva (seconda verifica per compiti, ondata B): le
+      {/* «Continuità» nella sintesi, dove si arriva: le
           capability servite con la loro BIA, «Apri» e «Avvia la BIA». Con il modulo spento non c'è. */}
       <Suspense fallback={null}>
         <ContinuityBlock kind="application" refKey={s.key} />

@@ -166,7 +166,7 @@ function ApplicationBlock({ d }: { d: ApplicationContinuity }) {
 
 /**
  * Le capability che l'applicazione serve, con la loro BIA: stato, RTO e RPO, «Apri» e, dove manca,
- * «Avvia la BIA» (seconda verifica per compiti, ondata B). La BIA è per capability: chi guarda la
+ * «Avvia la BIA». La BIA è per capability: chi guarda la
  * scheda dell'applicazione deve vedere da qui dove sta e come farla.
  */
 function ServedCapabilities({ d }: { d: ApplicationContinuity }) {

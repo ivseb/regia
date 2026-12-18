@@ -192,7 +192,7 @@ export default {
   "configurazione.audit.action.exception.revoked": "Exception revoked",
   "configurazione.audit.action.admin.by_admin": "Administrator action on someone's behalf",
 
-  // Audit labels for the starter process update proposals (usability review, second wave: going back).
+  // Audit labels for the starter process update proposals.
   "configurazione.audit.action.process.proposal.apply": "Starter process update applied",
 
   "configurazione.audit.action.approval.together_partial": "Request partly covered by the budget approval",
@@ -219,7 +219,7 @@ export default {
   "configurazione.audit.action.devsecops.release_item.remove": "Item removed by hand from a release",
   "configurazione.audit.action.devsecops.asset_release.change": "Change of an asset release replaced",
 
-  // Audit labels for withdrawing and reminding approvals and the budget check (usability review, first wave).
+  // Audit labels for withdrawing and reminding approvals and the budget check.
   "configurazione.audit.action.approval.withdraw": "Approval request withdrawn",
   "configurazione.audit.action.approval.remind": "Decision reminder sent",
   "configurazione.audit.action.budget.withdrawn": "Budget withdrawn from approval",
@@ -247,7 +247,7 @@ export default {
   "configurazione.audit.action.review.dispute_decide": "Disagreement on the outcome decided by the level above",
   "configurazione.audit.action.projects.tranche": "Budget tranche released",
 
-  // Audit log: labels of the fourth usability wave actions (4B: G36, F20).
+  // Audit log: labels of the fourth usability wave actions.
   "configurazione.audit.action.member.handover": "Responsibilities handed over to another person before suspension",
   "configurazione.audit.action.team.archive": "Team archived",
   "configurazione.audit.action.team.restore": "Team restored",

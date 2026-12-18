@@ -1,4 +1,4 @@
-// Portale del richiedente, verifica di usabilità (C2, C7, C11, C12, C13, C15, B1, B2, B7, B10): le domande di chi segue
+// Portale del richiedente: le domande di chi segue
 // la richiesta con il campo per rispondere, la risposta al rimando in bozza, cosa ti chiederemo, le date dei passi,
 // i contatti di chi la segue, «Correggi» e «Segnala una correzione», la richiesta che si segue da Regia.
 import type { Source } from "../types";

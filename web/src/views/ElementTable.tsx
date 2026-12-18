@@ -158,7 +158,7 @@ export function useListColumns(
     enabled: withDemand,
   });
   const reqStates = withDemand ? reqType.data?.states : undefined;
-  // Elenco delle applicazioni (verifica di usabilità, F22): codice, team owner e criticità dal catalogo.
+  // Elenco delle applicazioni: codice, team owner e criticità dal catalogo.
   const apps = useQuery({
     queryKey: ["applications", ""],
     queryFn: () => api.applications(),

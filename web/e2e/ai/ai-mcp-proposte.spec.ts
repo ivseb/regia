@@ -1,4 +1,4 @@
-// Proposte scritte da un assistente collegato con il server MCP (ondata E): con l'AI di Regia
+// Proposte scritte da un assistente collegato con il server MCP: con l'AI di Regia
 // spenta e il server MCP acceso, l'assistente registra le story di un epic con «proponi_story»;
 // nella scheda dell'epic compaiono con l'etichetta «Dall'assistente (MCP)», senza il pulsante per
 // chiederne altre a Regia, e si creano come le altre; la resa le conta in una riga a parte. Anche a

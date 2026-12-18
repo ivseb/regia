@@ -35,7 +35,7 @@ export default {
     "Il change {change} non ha ancora nessun rilascio, né dalla pipeline né pianificato: non c'è niente da certificare.",
   "errors.validation.devsecops.asset_release_out": "Una parte del rilascio è già uscita: il change non si cambia più.",
 
-  // Errori della verifica per compiti, tema «Portale e progetti» (ondata-compiti-c.ts): «Chiedi un aggiornamento» al PM.
+  // Errori della verifica per compiti, tema «Portale e progetti»: «Chiedi un aggiornamento» al PM.
   "errors.validation.report.ask_update_no_manager":
     "Non c'è un PM a cui chiedere l'aggiornamento: indicalo tra le persone coinvolte.",
   "errors.validation.report.ask_update_self":
@@ -43,7 +43,7 @@ export default {
   "errors.validation.report.ask_update_recent": "Hai già chiesto un aggiornamento nell'ultima ora.",
 
   // Errori del ritiro e del sollecito delle approvazioni, dei dati della domanda e di «Chi approva»
-  // (verifica di usabilità, prima ondata: B1, G4, G5, G7, G8).
+  //.
   "errors.validation.approval.role_missing":
     "{type} {key}: manca «{role}». Assegnalo in Persone e ruoli prima di chiedere l'approvazione.",
   "errors.validation.approval.withdraw_subject":
@@ -55,13 +55,13 @@ export default {
   "errors.validation.demand.reason_after_approval": "La richiesta è già approvata: scrivi perché cambia la stima.",
   "errors.validation.chi_approva.due_days": "La scadenza va da 0 (nessuna) a {max} giorni lavorativi.",
 
-  // Errori delle rifiniture dopo la quarta ondata: motivazione dei cambi di ruolo (stakeholders.go) e dei
+  // Errori delle rifiniture: motivazione dei cambi di ruolo (stakeholders.go) e dei
   // passaggi con avvisi dei moduli (engine/avvisi_passaggio.go).
   "errors.validation.stakeholder_reason": "Scrivi perché cambi o togli il ruolo: la motivazione resta nella storia.",
   "errors.validation.transition_warning_reason":
     "Per procedere nonostante gli avvisi scrivi perché: la motivazione resta nella storia.",
 
-  // Errori delle firme «tutti o uno», del gruppo come approvatore e del ruolo mancante sul documento (K1 e K9, 10/12/2026).
+  // Errori delle firme «tutti o uno», del gruppo come approvatore e del ruolo mancante sul documento (10/12/2026).
   "errors.validation.approval.already_signed": "Hai già firmato questo passo: mancano le firme delle altre persone.",
   "errors.validation.approval.group_gone":
     "Il gruppo che deve approvare non c'è più: cambia chi approva in «Chi approva».",
@@ -78,7 +78,7 @@ export default {
   // Errori della «Chiedi il budget alla finanza» (internal/api/dafare_budget.go).
   "errors.validation.budget.ask_approved": "Il budget è già approvato: non serve chiederlo alla finanza.",
 
-  // Messaggi della quarta ondata di usabilità (4B): rischi segnalati, passaggio di consegne,
+  // Messaggi: rischi segnalati, passaggio di consegne,
   // eliminazione degli elementi e archiviazione dei team.
   "errors.validation.risk.report_fields":
     "Chi segnala un rischio indica titolo, descrizione, categoria, valutazione inerente e cosa è esposto: titolare, residuo e trattamento li decide il risk manager.",

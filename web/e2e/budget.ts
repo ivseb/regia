@@ -1,5 +1,5 @@
 // Budget approvato per una richiesta, preparato via API: nel processo di partenza la richiesta entra in
-// Approvazione solo con il budget approvato (verifica di usabilità, N2). La finanza (admin) prepara e
+// Approvazione solo con il budget approvato. La finanza (admin) prepara e
 // invia una versione da 10.000 €, lo sponsor (Marta Ferri, sponsor delle richieste di newRequest) la
 // approva. Non spegne il controllo: lo soddisfa.
 import { expect } from "@playwright/test";

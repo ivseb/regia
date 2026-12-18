@@ -3,7 +3,7 @@ import { AiMark } from "../AiMark";
 // la persona chiede le proposte, sceglie quali creare (anche cambiando il tipo di intervento) e
 // scarta le altre. Compare solo con l'AI accesa, la funzione pronta, l'architettura accesa e il
 // permesso di creare gli impatti della richiesta (can_edit dell'analisi). Con il server MCP acceso
-// compare anche quando ci sono proposte scritte da un assistente collegato (ondata E), senza il
+// compare anche quando ci sono proposte scritte da un assistente collegato, senza il
 // pulsante per chiederne altre se la funzione non è pronta.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";

@@ -1,4 +1,4 @@
-// Ondata 2, pacchetto «tastiera» (replica/usabilita.md, proposta 10): scorciatoie con il pannello «?»,
+// Ondata 2, pacchetto «tastiera»: scorciatoie con il pannello «?»,
 // «+ Crea» globale, ⌘K che trova persone, unità, pagine della configurazione ed elementi con azioni
 // dirette; filtro per tipo e colonne della lista richieste. Telefono a 375 px e una vista in inglese.
 import { test, expect, type Page } from "@playwright/test";

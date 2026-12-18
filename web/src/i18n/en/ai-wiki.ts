@@ -5,7 +5,7 @@ export default {
   "ai.tool.wiki": "personal wiki",
   "ai.tool.wiki_scrivi": "wiki writing",
 
-  // Seguito dell'ondata 3: analisi alla creazione nei form del lavoro e dell'architettura.
+  // Seguito dell'assistente nella scheda: analisi alla creazione nei form del lavoro e dell'architettura.
   "ai.triage.helpDuplicates":
     "Looks for similar items of the same type that may be the same, only among those you can see.",
   "ai.triage.helpOther":

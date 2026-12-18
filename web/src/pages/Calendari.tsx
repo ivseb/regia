@@ -238,7 +238,7 @@ function Editor({
   const patch = (p: Partial<CalendarInput>) => setDraft({ ...draft, ...p });
   const setDay = (i: number, p: Partial<SpecialDay>) =>
     patch({ days: draft.days.map((d, j) => (j === i ? { ...d, ...p } : d)) });
-  // Il giorno aggiunto riceve il fuoco sul nome (quinta ondata): si scrive subito, senza cercarlo.
+  // Il giorno aggiunto riceve il fuoco sul nome: si scrive subito, senza cercarlo.
   const [added, setAdded] = useState<number | null>(null);
   const addDay = (kind: DayKind) => {
     setAdded(draft.days.length);

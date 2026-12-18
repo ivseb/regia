@@ -1,4 +1,4 @@
-// Progetti (replica/progetti.md, passi 1-4): client delle API /projects, /plan-items,
+// Progetti: client delle API /projects, /plan-items,
 // /plan-phases, /plan-baselines, /change-requests, /progress-claims, /deliverables e /programs. Il progetto è un elemento di tipo «project» dello spazio PRJ; il piano ha fasi,
 // work package (agile, a cascata o fornitore), attività dei work package a cascata, milestone e
 // dipendenze fs/ss/ff con ritardo in giorni lavorativi. I numeri (avanzamento pesato, ritardi,
@@ -32,7 +32,7 @@ export type ProjectHead = {
   start: string | null;
   end: string | null;
   requests: RequestRef[];
-  /** Scadenza scritta sul progetto (G27); null se vale quella delle richieste. */
+  /** Scadenza scritta sul progetto; null se vale quella delle richieste. */
   deadline: string | null;
   /** La scadenza che vale: quella del progetto o, senza, la normativa (o la data desiderata) più vicina delle richieste. */
   target: string | null;
@@ -43,7 +43,7 @@ export type ProjectHead = {
   program: Ref | null;
 };
 
-/** Ciò che non torna tra progetto, work package, richieste e date (G28). */
+/** Ciò che non torna tra progetto, work package, richieste e date. */
 export type CoherenceCode =
   | "wp_started_project_planning"
   | "open_wps_project_closed"
@@ -55,7 +55,7 @@ export type CoherenceCode =
   | "deadline_after_regulatory";
 export type Coherence = { code: CoherenceCode; count: number; ref?: Ref; state?: string; date?: string };
 
-/** Richiesta approvata senza progetto, da collegare (F4). */
+/** Richiesta approvata senza progetto, da collegare. */
 export type RequestCandidate = { id: string; key: string; title: string; state: string };
 
 export type Phase = {
@@ -332,7 +332,7 @@ export type Numbers = {
   spend_ahead?: { consumption_pct: number; progress_pct: number } | null;
   signal: Signal;
   reasons: Reason[];
-  /** Solo nella Panoramica (G28). */
+  /** Solo nella Panoramica. */
   coherence?: Coherence[];
 };
 
@@ -569,7 +569,7 @@ export type Claim = {
   decided_by: string | null;
   decided_at: string | null;
   decision_note: string;
-  /** Accettazione annullata (G24): chi, quando, perché. */
+  /** Accettazione annullata: chi, quando, perché. */
   revoked_by: string | null;
   revoked_at: string | null;
   revoke_note: string;
@@ -593,7 +593,7 @@ export type Deliverable = {
   decided_by: string | null;
   decided_at: string | null;
   decision_note: string;
-  /** Accettazione annullata (G24): chi, quando, perché. */
+  /** Accettazione annullata: chi, quando, perché. */
   revoked_by: string | null;
   revoked_at: string | null;
   revoke_note: string;
@@ -607,7 +607,7 @@ export type SupplierView = {
   supplier: string | null;
   /** Il contatto del fornitore dichiara i SAL e consegna i deliverable (altrimenti solo il PM). */
   supplier_updates: boolean;
-  /** invited: invitato, non ha ancora accettato l'invito (G25). */
+  /** invited: invitato, non ha ancora accettato l'invito. */
   contacts: { id: string; name: string; invited: boolean }[];
   /** ref, amount_cents e currency valgono: quelli del work package o, dove mancano, del contratto collegato.
    * own_* sono quelli scritti sul work package; gli importi sono null per chi non li vede. */
@@ -628,9 +628,9 @@ export type SupplierView = {
   amounts_visible: boolean;
   /** Contratto, contatto, nuovi deliverable. */
   can_edit: boolean;
-  /** Accettare o respingere SAL e deliverable: PM e PMO del progetto (G20). */
+  /** Accettare o respingere SAL e deliverable: PM e PMO del progetto. */
   can_decide: boolean;
-  /** Annullare un'accettazione data per errore: chi decide e la finanza (G24). */
+  /** Annullare un'accettazione data per errore: chi decide e la finanza. */
   can_revoke: boolean;
   /** Dichiarare un SAL, consegnare un deliverable. */
   can_declare: boolean;
@@ -887,7 +887,7 @@ export const projectsApi = {
   documentationSheet: (ref: string, space: string) =>
     call<{ page: { key: string; title: string } }>("POST", `/projects/${q(ref)}/documentation-sheet`, { space }),
   attachRequest: (ref: string, request: string) => call<Element>("POST", `/projects/${q(ref)}/requests`, { request }),
-  /** Richieste approvate senza progetto che si possono collegare (F4). */
+  /** Richieste approvate senza progetto che si possono collegare. */
   requestCandidates: (ref: string, search = "") =>
     call<{ items: RequestCandidate[] }>(
       "GET",
@@ -962,12 +962,12 @@ export const projectsApi = {
     call<SupplierView>("POST", `/deliverables/${q(deliverableId)}/deliver`, { note }).then(veilSupplier),
   decideDeliverable: (deliverableId: string, d: Decision) =>
     call<SupplierView>("POST", `/deliverables/${q(deliverableId)}/decision`, d).then(veilSupplier),
-  /** Annulla l'accettazione (G24): il SAL torna respinto, il deliverable da consegnare. */
+  /** Annulla l'accettazione: il SAL torna respinto, il deliverable da consegnare. */
   revokeClaim: (claimId: string, note: string) =>
     call<SupplierView>("POST", `/progress-claims/${q(claimId)}/revoke`, { note }).then(veilSupplier),
   revokeDeliverable: (deliverableId: string, note: string) =>
     call<SupplierView>("POST", `/deliverables/${q(deliverableId)}/revoke`, { note }).then(veilSupplier),
-  /** Invita il contatto del fornitore (G25): solo il ruolo sul work package; emailed dice se l'invito è partito per email. */
+  /** Invita il contatto del fornitore: solo il ruolo sul work package; emailed dice se l'invito è partito per email. */
   inviteContact: (id: string, p: { email: string; display_name: string }) =>
     call<{ supplier: SupplierView; invited: boolean; emailed: boolean }>(
       "POST",

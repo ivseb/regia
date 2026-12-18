@@ -1,6 +1,6 @@
 import type { Source } from "../types";
 
-// Ondata 4 (C12): i punti «Ratifica» dell'ordine del giorno, per le decisioni che l'organo ha preso fuori seduta.
+// I punti «Ratifica» dell'ordine del giorno, per le decisioni che l'organo ha preso fuori seduta.
 export default {
   "cab.scopo.ratifica": "Ratifiche",
   "cab.scopo.ratifica.aiuto": "Decisioni prese fuori seduta, per esempio dalla presidente: la seduta le ratifica o no.",

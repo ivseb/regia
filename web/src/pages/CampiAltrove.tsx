@@ -1,4 +1,4 @@
-// Pannello «Campi» vuoto per i tipi con una scheda propria (verifica per compiti, ondata 2): rischio,
+// Pannello «Campi» vuoto per i tipi con una scheda propria: rischio,
 // incidente, fornitore, controllo, evidenza, BIA e prova di resilienza non hanno campi personalizzati
 // ma i loro dati stanno in una scheda della pagina. Al posto di «Nessun campo per questo tipo.» il
 // pannello dice dove sono e ci porta; per il rischio apre anche il modulo «Valuta e tratta».

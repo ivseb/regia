@@ -1,4 +1,4 @@
-// Requisiti (piano, passi 5 e 6): scheda «Requisiti» della richiesta e dell'impatto con la
+// Requisiti: scheda «Requisiti» della richiesta e dell'impatto con la
 // matrice di tracciabilità, dettaglio del requisito (celle, verifica con evidenze e firma,
 // deroghe), dettaglio della deroga, inbox «Da verificare». Il modulo si carica alla prima
 // visita: il bundle iniziale non cresce.
@@ -619,8 +619,8 @@ function CreateForm({
         </p>
       )}
       <ErrorNote error={create.error ?? baseline.error} />
-      {/* Con l'AI accesa: requisiti simili che potrebbero essere lo stesso (seguito dell'ondata 3, fatto nell'ondata 5). */}
-      {/* Con l'AI accesa: requisiti simili (ondata 5) e categoria, ambito e criterio di verifica
+      {/* Con l'AI accesa: requisiti simili che potrebbero essere lo stesso. */}
+      {/* Con l'AI accesa: requisiti simili e categoria, ambito e criterio di verifica
           proposti fra i valori del form, da accettare uno per uno (ondata 6). */}
       <CreateAssistant
         type="requirement"
@@ -820,7 +820,7 @@ export function RequirementDetail({ refKey }: { refKey: string }) {
   );
 }
 
-// Modifica del requisito (verifica di usabilità, G26): categoria, criterio di verifica e chi
+// Modifica del requisito: categoria, criterio di verifica e chi
 // verifica, finché il requisito è proposto o accettato (can.edit). Titolo e testo si cambiano
 // sull'elemento, come prima.
 function RequirementEdit({ v, refKey, onDone }: { v: RequirementView; refKey: string; onDone: () => void }) {
@@ -828,7 +828,7 @@ function RequirementEdit({ v, refKey, onDone }: { v: RequirementView; refKey: st
   const cfg = useQuery({ queryKey: ["requirement-config"], queryFn: requirementsApi.config, staleTime: 60_000 });
   const refresh = useRefreshRequirement(refKey);
   const [category, setCategory] = useState(r.category ?? "");
-  // Il metodo resta quello che è: prima «penetration test» e «audit» si aprivano come «manuale» e si perdevano salvando altro (B12).
+  // Il metodo resta quello che è: prima «penetration test» e «audit» si aprivano come «manuale» e si perdevano salvando altro.
   const [method, setMethod] = useState<VerificationMethod>(r.verification_method as VerificationMethod);
   const [check, setCheck] = useState(r.verification_check ?? "");
   const [criterion, setCriterion] = useState(r.verification_criterion ?? "");

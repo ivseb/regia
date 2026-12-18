@@ -1,5 +1,5 @@
 // La regola «Chi approva» dei documenti controllati (fase «In revisione» del tipo documento): quale è, come si firma
-// (tutti o uno) e chi la amministra. Serve alla finestra «Documento controllato» (K1) e alla firma in attesa (L9).
+// (tutti o uno) e chi la amministra. Serve alla finestra «Documento controllato» e alla firma in attesa.
 import { useQuery } from "@tanstack/react-query";
 import { chiApprovaApi } from "../chiApprovaApi";
 

@@ -1,4 +1,4 @@
-// Configurazione → Import (replica/usabilita.md, quasi vittoria «import unificati»): una sola
+// Configurazione → Import (quasi vittoria «import unificati»): una sola
 // pagina per portare dati dentro Regia. Si sceglie che cosa si importa (lavoro da Jira,
 // YouTrack e CSV; applicazioni; costi; organizzazione) e ognuno ha il suo modello CSV da
 // scaricare. Le procedure sono quelle già esistenti, qui raccolte.

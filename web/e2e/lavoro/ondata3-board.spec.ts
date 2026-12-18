@@ -1,4 +1,4 @@
-// Ondata 3: board per team con colonne proprie e modelli (Scrum, Kanban, Supporto). Il modello Kanban si
+// Board per team con colonne proprie e modelli (Scrum, Kanban, Supporto). Il modello Kanban si
 // applica con l'anteprima, una colonna raccoglie due fasi, una carta si sposta nella colonna, il limite WIP
 // superato si legge a parole, un team senza configurazione resta com'era, e a 375 px non si scorre.
 import { test, expect } from "@playwright/test";

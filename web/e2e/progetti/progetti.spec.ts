@@ -1,4 +1,4 @@
-// Progetti (replica/progetti.md): richiesta approvata che diventa progetto, Panoramica del PM, tabella dei
+// Progetti: richiesta approvata che diventa progetto, Panoramica del PM, tabella dei
 // work package, «Nuovo progetto» misto e telefono senza scorrimento orizzontale.
 import { test, expect } from "@playwright/test";
 import { scegli, advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "../fixtures";
@@ -35,7 +35,7 @@ async function approvedRequestWithImpacts(playwright: Parameters<typeof apiAs>[0
     version: el.element.version,
     fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
   });
-  await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato (N2)
+  await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
   const sp = await apiAs(playwright, baseURL, "sponsor");
@@ -61,7 +61,7 @@ test("richiesta approvata: il progetto, la Panoramica e i work package agili", a
 }) => {
   const { key } = await approvedRequestWithImpacts(playwright, baseURL!, "MFA sui canali digitali");
   await login(page, "dm");
-  // La Sintesi della richiesta approvata nomina il progetto nato da lei (verifica per compiti).
+  // La Sintesi della richiesta approvata nomina il progetto nato da lei.
   await page.goto(`/e/${key}?scheda=sintesi`);
   const nato = page.getByTestId("progetto-nato");
   await expect(nato).toContainText(/È nato il progetto PRJ-\d+/);

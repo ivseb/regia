@@ -1,4 +1,4 @@
-// Registro di audit in parole (quinta ondata di correzioni di usabilità): l'oggetto di una voce
+// Registro di audit in parole: l'oggetto di una voce
 // con il suo tipo, la chiave e il nome («Passo di approvazione · WEB-12 Rinnovo del portale»)
 // invece di «approval_step 01a238e8-…», e i dettagli come righe «Motivazione: …» invece del JSON.
 // I nomi arrivano dal server (GET /audit, campo entities). Funzioni pure, provate con `pnpm test`.

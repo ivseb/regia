@@ -1,4 +1,4 @@
-// API dell'AI (replica/ai.md, ondata 1). Rispecchia internal/api/ai.go.
+// API dell'AI. Rispecchia internal/api/ai.go.
 import { ApiError, call } from "./api";
 import { fmtCurrency } from "./i18n/format";
 
@@ -20,7 +20,7 @@ export type AISettings = {
   fast: TierChoice;
   deep: TierChoice;
   routes: Record<string, Route>;
-  /** Server MCP acceso (interruttore suo, ondata 2). */
+  /** Server MCP acceso (interruttore suo). */
   mcp_enabled: boolean;
   /** Analisi all'invio delle richieste (categoria di rischio e impatti proposti in background). */
   submit_analysis: boolean;
@@ -59,7 +59,7 @@ export type AIKind = {
   tools: boolean;
   proposed: AIModel[];
 };
-/** Esito della prova di connessione (ondata 6). */
+/** Esito della prova di connessione. */
 export type ProviderTest = { ok: boolean; models: AIModel[]; model?: string; no_tools: string[]; latency_ms: number };
 export type AIFeature = { key: string; tier: TierKey; needs_tools: boolean; active: boolean };
 
@@ -94,7 +94,7 @@ export type AIStatus = {
   masked: boolean;
   budget: AIBudget;
   retention_days: number;
-  /** Funzioni della scheda pronte (ondata 3): riassunti, mancanze, bozze, classificazione. */
+  /** Funzioni della scheda pronte: riassunti, mancanze, bozze, classificazione. */
   features?: Record<string, boolean>;
   /** Server MCP acceso: la scheda mostra anche le proposte scritte da un client MCP. */
   mcp?: boolean;
@@ -208,7 +208,7 @@ export type GraphResult = {
   status: AIStatus;
 };
 
-/** Assistente nella scheda (internal/ai/card.go, ondata 3). */
+/** Assistente nella scheda (internal/ai/card.go). */
 export type DraftKind = "descrizione" | "commento" | "risposta";
 export type CardGap = {
   kind: "campo" | "descrizione" | "relazione" | "domanda" | "incoerenza";
@@ -231,7 +231,7 @@ export type CardResult = {
   status: AIStatus;
 };
 export type TriageField = { key: string; name: string; value: unknown; display: string; reason: string };
-/** Elenco proprio del form (ondata 6): il modello propone un valore fra questi. */
+/** Elenco proprio del form: il modello propone un valore fra questi. */
 export type TriageFormField = {
   key: string;
   name: string;

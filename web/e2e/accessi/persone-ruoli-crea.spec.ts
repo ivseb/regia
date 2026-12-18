@@ -1,4 +1,4 @@
-// Persone e ruoli (verifica di usabilità K31, K32, K25, C30, C31, K37/L41/C40): chi si aggiunge sa che il project
+// Persone e ruoli: chi si aggiunge sa che il project
 // manager si sceglie nel progetto; «Chi fa cosa» e «Ruoli sugli oggetti» dicono come si guida un progetto; il catalogo
 // del portale crea il campo nuovo senza uscire; cambiando organizzazione le conferme non restano e un indirizzo
 // dell'altra organizzazione dice dov'è; sul telefono «+ Crea» non copre Configurazione né le decisioni di una seduta.

@@ -84,7 +84,7 @@ test("vulnerabilità: gravità nel «Da fare», CVE chiusa senza triage e con la
   // --- L36: la CVE chiusa non dice «Triage da fare», non offre il modulo e dice con quale versione si è chiusa.
   await page.goto(`/devsecops/vulnerabilita?vista=cve&cve=${cveChiusa}`);
   await page.getByRole("button", { name: /^Tutte/ }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(cveChiusa); // L39: il titolo è il codice
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(cveChiusa); // il titolo è il codice
   const riga = page.getByTestId("riga-cve").filter({ hasText: cveChiusa });
   await expect(riga).toContainText("Nessun triage da fare");
   await expect(riga).not.toContainText("Triage da fare");

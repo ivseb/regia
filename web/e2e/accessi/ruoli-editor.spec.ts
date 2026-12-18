@@ -1,4 +1,4 @@
-// Editor dei ruoli nella scheda (verifica di usabilità N1, G14, G34, G35): il Responsabile con «Seguo io»,
+// Editor dei ruoli nella scheda: il Responsabile con «Seguo io»,
 // un ruolo aggiunto, cambiato e tolto; lo sponsor che non cambia sé stesso; «Mancano ruoli obbligatori»
 // che dice quali e «Assegna» che apre l'editor; la voce di menu del responsabile degli accessi e
 // «Indica l'owner» che porta al team owner dell'applicazione.

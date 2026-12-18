@@ -17,7 +17,7 @@ test("approvazione dello sponsor dall'inbox", async ({ page, playwright, baseURL
     estimate_high_cents: 3_000_000,
   });
   await advance(dm.req, id, "Prioritizzazione");
-  await budgetApprovato(playwright, baseURL!, key); // la richiesta si approva dopo il budget (N2)
+  await budgetApprovato(playwright, baseURL!, key); // la richiesta si approva dopo il budget
 
   // Regressione: senza il piano di rilascio (obbligatorio da Pianificazione) l'approvazione
   // non si chiede. Prima si apriva e lo sponsor riceveva un errore che non poteva risolvere.

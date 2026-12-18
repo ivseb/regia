@@ -1,4 +1,4 @@
-// Ondata 3, C6: spazio dell'auditor. Il revisore ha una home dedicata con l'incarico (perimetro e
+// Spazio dell'auditor. Il revisore ha una home dedicata con l'incarico (perimetro e
 // periodo), estrae un campione ripetibile, chiede un'evidenza al responsabile, apre un rilievo che il
 // responsabile affronta con un piano e che lui chiude; scrive solo queste cose. Telefono a 375 px.
 import { test, expect, type APIRequestContext } from "@playwright/test";

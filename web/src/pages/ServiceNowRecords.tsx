@@ -216,7 +216,7 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
     queryFn: () => servicenowApi.incidents({ proposals: true, limit: 20 }),
     retry: false,
   });
-  // Quelli segnati «non rilevante» spariscono dalle proposte: si ritrovano qui e si rimettono in attesa (C21).
+  // Quelli segnati «non rilevante» spariscono dalle proposte: si ritrovano qui e si rimettono in attesa.
   const excl = useQuery({
     queryKey: ["sn-incidents", "excluded"],
     queryFn: () => servicenowApi.incidents({ excluded: true, limit: 50 }),

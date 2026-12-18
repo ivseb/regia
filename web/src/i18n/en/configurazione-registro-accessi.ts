@@ -2,7 +2,7 @@ import type { Translation } from "../types";
 import type it from "../it/configurazione-registro-accessi";
 
 export default {
-  // Audit log: commands to change what is shown (manageable compliance, C8-C20).
+  // Audit log: commands to change what is shown (manageable compliance).
   "configurazione.audit.action.architecture.asset.kind": "Logical asset type changed",
   "configurazione.audit.action.devsecops.campaign_update": "Fix campaign edited",
   "configurazione.audit.action.devsecops.recipe_delete": "Fix recipe removed",

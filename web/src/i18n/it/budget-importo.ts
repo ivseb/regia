@@ -1,4 +1,4 @@
-// Importo approvato diverso dal presentato (G9) e «in approvazione» nell'albero. Chiavi «budget.importo.».
+// Importo approvato diverso dal presentato e «in approvazione» nell'albero. Chiavi «budget.importo.».
 import type { Source } from "../types";
 
 export default {

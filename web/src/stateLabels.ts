@@ -8,7 +8,7 @@ import { localName } from "./i18n/localName";
 
 type StateLabelMap = Record<string, Record<string, string>>;
 
-/** `const stateName = useStateName(); stateName(el.state)`: il nome della fase nella lingua corrente. */
+/** `const stateName = useStateName; stateName(el.state)`: il nome della fase nella lingua corrente. */
 export function useStateName(): (name: string, labels?: Record<string, string> | null) => string {
   const lang = useLang();
   const q = useQuery({

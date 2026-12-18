@@ -1,6 +1,6 @@
 import { usePages } from "../components/Pages";
 import { TabRail } from "../TabRail";
-// Configurazione → Requisiti (piano, passi 5 e 6): cataloghi versionati con le baseline e
+// Configurazione → Requisiti: cataloghi versionati con le baseline e
 // l'anteprima delle loro condizioni sulle applicazioni; livelli di rischio residuo e
 // politica di approvazione delle deroghe a soglie. Il catalogo si modifica con l'editor
 // visuale (configEditors/CatalogEditor), con i problemi controllati dal server mentre si scrive;

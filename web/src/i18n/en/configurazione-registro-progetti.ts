@@ -62,7 +62,7 @@ export default {
   "configurazione.audit.action.testing.run.bug_link": "Existing bug linked to a test step",
   "configurazione.audit.action.testing.run.bug_unlink": "Bug detached from a test step",
 
-  // Audit labels for projects and suppliers (usability review, third wave: G24, G25, G27).
+  // Audit labels for projects and suppliers.
   "configurazione.audit.action.plan.claim.revoke": "Progress claim acceptance revoked",
   "configurazione.audit.action.plan.deliverable.revoke": "Deliverable acceptance revoked",
   "configurazione.audit.action.plan.supplier.contact_invite": "Supplier contact invited",

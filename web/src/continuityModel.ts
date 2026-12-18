@@ -1,5 +1,5 @@
 // Modello della continuità operativa (docs/sviluppo/continuita.md): i tipi del contratto delle
-// API e le funzioni pure (minuti, proposta della BIA, frasi delle incoerenze, raggruppamenti)
+// API e le funzioni pure (minuti, frasi delle incoerenze, raggruppamenti)
 // usate dalle pagine e provate da web/test/continuita.test.ts. Nessuna chiamata al server qui.
 import { lookup, tr } from "./i18n/core.ts";
 
@@ -379,7 +379,7 @@ export function actionLink(a: Issue["action"], year = new Date().getFullYear()):
     case "start_bia":
       return { to: "/architettura/continuita/bia", search: { capability: a.target } };
     // RTO, RPO e funzione critica si scrivono sull'applicazione: la scheda si apre sui dettagli con il
-    // modulo di modifica sul campo giusto (ApplicationFacts.tsx, verifica di usabilità B2).
+    // modulo di modifica sul campo giusto (ApplicationFacts.tsx).
     case "set_rto":
       return { to: "/e/$key", params: { key: a.target }, search: { scheda: "dettagli" }, hash: "modifica-rto" };
     case "set_rpo":

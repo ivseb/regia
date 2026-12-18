@@ -95,7 +95,7 @@ function Riga({ b }: { b: Booking }) {
   );
 }
 
-/** Chi presiede o verbalizza: la data promessa (proposta da Regia) e la consegna dell'esito. */
+/** Chi presiede o verbalizza: la data promessa e la consegna dell'esito. */
 function Promessa({ b }: { b: Booking }) {
   const t = useT();
   const qc = useQueryClient();

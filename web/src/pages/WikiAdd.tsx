@@ -1,4 +1,4 @@
-// «Aggiungi alla mia wiki» (replica/ai.md §7, ondata 4): da una scheda (l'elemento) o da una risposta
+// «Aggiungi alla mia wiki»: da una scheda (l'elemento) o da una risposta
 // dell'assistente (il testo). Si aggiunge in fondo a una pagina della wiki personale e resta come
 // fonte per il prossimo aggiornamento dell'assistente. Funziona anche senza AI.
 import { useId, useState } from "react";

@@ -1,5 +1,5 @@
 import { historyQuery, type WindowParams } from "./components/HistoryPages";
-// API DevSecOps (piano, passo 21; replica/devsecops.md): pannello dell'asset e
+// API DevSecOps (passo 21): pannello dell'asset e
 // dell'applicazione, panoramica del portafoglio, storico di un servizio, configurazione.
 // Modulo a parte, caricato con le pagine DevSecOps: il bundle iniziale non cresce.
 import { call } from "./api";

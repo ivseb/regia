@@ -1,4 +1,4 @@
-// AI, ondata 4 (replica/ai.md): la wiki personale nel profilo.
+// AI: la wiki personale nel profilo.
 // Le chiavi iniziano con «ai.»: vedi docs/sviluppo/testi-e-lingue.md.
 import type { Source } from "../types";
 
@@ -6,7 +6,7 @@ export default {
   "ai.tool.wiki": "wiki personale",
   "ai.tool.wiki_scrivi": "scrittura nella wiki",
 
-  // Seguito dell'ondata 3: analisi alla creazione nei form del lavoro e dell'architettura.
+  // Seguito dell'assistente nella scheda: analisi alla creazione nei form del lavoro e dell'architettura.
   "ai.triage.helpDuplicates":
     "Cerca elementi simili dello stesso tipo che potrebbero essere lo stesso, solo fra quelli che vedi.",
   "ai.triage.helpOther":

@@ -1,4 +1,4 @@
-// Ondata 2, proposta 1 «Da fare»: decisione in linea con motivazione, organo senza decisione in linea,
+// «Da fare»: decisione in linea con motivazione, organo senza decisione in linea,
 // impatto accettato dal referente del team, campanello che conta solo ciò che chiede un'azione, avvisi
 // raggruppati per elemento con «Silenzia», stato vuoto, il telefono a 375 px e una vista in inglese.
 import { test, expect, type APIRequestContext } from "@playwright/test";
@@ -38,7 +38,7 @@ async function requestInApproval(
     version: el.element.version,
     fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
   });
-  await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato (N2)
+  await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
   return { id, key, title };
@@ -225,7 +225,7 @@ test("campanello: conta solo ciò che chiede un'azione; gli avvisi stanno nelle 
   // Il campanello conta le azioni (decisioni e menzioni), non tutte le notifiche non lette.
   expect(c.decisions).toBeGreaterThanOrEqual(1);
   expect(c.mentions).toBeGreaterThanOrEqual(1);
-  // Il totale è la somma di tutte le sezioni (anche quelle aggiunte con la verifica di usabilità, G1).
+  // Il totale è la somma di tutte le sezioni (anche quelle aggiunte in un secondo tempo).
   expect(c.total).toBe(
     c.decisions +
       c.reviews +
@@ -370,7 +370,7 @@ test.describe("in inglese", () => {
 });
 
 // ---------------------------------------------------------------------
-// Quasi vittorie dell'area lavoro (ondata 2)
+// Quasi vittorie dell'area lavoro
 
 test("richieste: «Prendi in carico» dalla riga e «Seguo io» in blocco sulla selezione multipla", async ({
   page,
@@ -392,7 +392,7 @@ test("richieste: «Prendi in carico» dalla riga e «Seguo io» in blocco sulla 
   await expect(page.getByText("Seleziona più richieste per agire su tutte insieme", { exact: false })).toBeVisible();
   const rowA = page.getByRole("row", { name: new RegExp(a.key + " ") });
   await expect(rowA).toBeVisible();
-  // Sulla richiesta inviata «Prendi in carico» la porta in Triage e ne fa il Responsabile (G14).
+  // Sulla richiesta inviata «Prendi in carico» la porta in Triage e ne fa il Responsabile.
   await rowA.getByRole("button", { name: "Prendi in carico" }).click();
   await expect(page.getByText(`${a.key}: presa in carico, ora è in Triage e la segui tu.`)).toBeVisible();
   await expect(rowA.getByRole("button", { name: "Prendi in carico" })).toHaveCount(0);

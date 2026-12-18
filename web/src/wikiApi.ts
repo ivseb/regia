@@ -1,4 +1,4 @@
-// API della wiki personale (replica/ai.md §2 punto 1, ondata 4). Rispecchia internal/api/wiki.go.
+// API della wiki personale. Rispecchia internal/api/wiki.go.
 import { call } from "./api";
 import type { DiffLine } from "./knowledgeApi";
 

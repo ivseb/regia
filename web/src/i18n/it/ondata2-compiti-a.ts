@@ -1,4 +1,4 @@
-// Verifica per compiti, seconda ondata (gruppo A): rischi, comitati, privacy, conformità e
+// Rischi, comitati, privacy, conformità e
 // spazio dell'auditor. Ogni schermata dice dove si fa il passo successivo.
 import type { Source } from "../types";
 

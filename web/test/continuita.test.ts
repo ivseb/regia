@@ -269,7 +269,7 @@ test("raggruppamento per gravità: prima le alte, ordine conservato, niente grup
 });
 
 test("azioni dirette: dove porta ogni tipo", () => {
-  // RTO, RPO e funzione critica aprono il modulo dell'applicazione sul campo giusto (B2).
+  // RTO, RPO e funzione critica aprono il modulo dell'applicazione sul campo giusto.
   assert.deepEqual(actionLink({ kind: "set_rto", target: "APP-1" }), {
     to: "/e/$key",
     params: { key: "APP-1" },

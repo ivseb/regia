@@ -1,4 +1,4 @@
-// I valori cancellati si svuotano davvero (B40, C32): prima un campo svuotato restava com'era, senza dirlo,
+// I valori cancellati si svuotano davvero: prima un campo svuotato restava com'era, senza dirlo,
 // perché il modulo non mandava nulla e il server leggeva il vuoto come «non cambiare». Dove il processo
 // chiede il dato per una fase già raggiunta la pagina dice perché non si può togliere e che cosa fare
 // (internal/engine/svuota.go, pages/Blocchi.tsx).

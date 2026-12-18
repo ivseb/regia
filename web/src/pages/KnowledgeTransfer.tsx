@@ -13,7 +13,7 @@ import { fmtDate } from "../i18n/format";
 import { Dialog } from "./work-ui";
 import "../print.css";
 
-// Export e import di Markdown (replica/knowledge.md): lo spazio o una pagina con le sue
+// Export e import di Markdown: lo spazio o una pagina con le sue
 // sottopagine in uno zip con gli allegati e i collegamenti relativi; l'import legge lo stesso
 // formato (e cartelle di Markdown scritte altrove) e mostra prima l'anteprima.
 // La stampa in PDF usa il browser: il documento finisce in #print-root con il suo CSS.

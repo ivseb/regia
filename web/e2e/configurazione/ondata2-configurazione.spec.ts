@@ -1,4 +1,4 @@
-// Ondata 2, configurazione (replica/usabilita.md, proposte 6 e 7A): costruttore unico di
+// Ondata 2, configurazione: costruttore unico di
 // condizioni (righe, gruppi, frase, conteggio), indice «Configurazione» con ricerca,
 // «modifica → anteprima → pubblica», «Quando si apre» e righe per esiti e ruoli nel tipo di
 // valutazione, import unificati con i modelli CSV. Una parte in inglese.
@@ -108,7 +108,7 @@ test("indice Configurazione: per obiettivo, con ricerca e pagine sparse", async 
   await page.getByLabel("Cerca una impostazione").fill("conformita norme");
   await expect(page.getByRole("link", { name: "Apri Applicabilità delle norme" })).toBeVisible();
   await page.getByLabel("Cerca una impostazione").fill("xyzxyz");
-  // Senza pagine né contenuti che corrispondono (A11): lo dice una riga sola.
+  // Senza pagine né contenuti che corrispondono: lo dice una riga sola.
   await expect(page.getByText("Nessun contenuto trovato con queste parole.")).toBeVisible();
 
   await page.getByLabel("Cerca una impostazione").fill("webhook");

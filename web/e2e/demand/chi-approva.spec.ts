@@ -1,4 +1,4 @@
-// «Chi approva» (configurazione delegata, seconda ondata): la vista unica degli iter di
+// «Chi approva» (configurazione delegata): la vista unica degli iter di
 // approvazione. Chi gestisce il budget lo modifica con l'anteprima in frasi e lo storico; il
 // processo ha la scheda «Chi approva» (con il link dall'editor); chi non ha il permesso d'area la
 // vede in sola lettura; sul telefono la tabella va a capo senza scorrimento orizzontale.
@@ -61,7 +61,7 @@ test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo
   await storico.locator("summary").click();
   await expect(storico).toContainText("in vigore");
   await expect(storico).toContainText("sostituita da Admin Demo");
-  // K11: ogni versione dice cosa conteneva (per ogni caso, chi firma e in che ordine).
+  // ogni versione dice cosa conteneva (per ogni caso, chi firma e in che ordine).
   await expect(storico.getByTestId("chi-approva-storico-passi").first()).toBeVisible();
 
   // Si torna come prima: la soglia aggiunta si toglie e si pubblica.
@@ -119,7 +119,7 @@ test("processo: ogni passo dice se devono firmare tutti o ne basta uno, e un gru
   const politica = page.getByTestId("chi-approva-politica").filter({ hasText: "Fase «Approvazione»" });
   await apriRegolaChiApprova(politica);
   const oltre = politica.getByTestId("chi-approva-soglia").last();
-  // In lettura la frase dice già come si chiude il passo (K1: i passi esistenti passano a «tutti»).
+  // In lettura la frase dice già come si chiude il passo (i passi esistenti passano a «tutti»).
   await expect(oltre.getByTestId("chi-approva-modo-testo").first()).toContainText(
     "Devono firmare tutte le persone con questo ruolo",
   );
@@ -130,7 +130,7 @@ test("processo: ogni passo dice se devono firmare tutti o ne basta uno, e un gru
   await modo.getByRole("radio", { name: "Ne basta uno" }).check();
   const cambia = politica.getByTestId("chi-approva-cambia");
   await expect(cambia).toContainText("Passo 1 (Sponsor): ora ne basta uno.");
-  // K9: i gruppi stanno nella tendina del passo, accanto a ruoli, organi e persone.
+  // i gruppi stanno nella tendina del passo, accanto a ruoli, organi e persone.
   const { groups } = await call<{ groups: { key: string; name: string }[] }>(
     page.request,
     "GET",

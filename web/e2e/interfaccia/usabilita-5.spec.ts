@@ -1,4 +1,4 @@
-// Quinta ondata di correzioni di usabilità: perimetri dei controlli con i quattro occhi (due
+// Perimetri dei controlli con i quattro occhi (due
 // esclusioni di fila restano, la riga dice «in attesa di approvazione», l'approvatore legge nomi e
 // motivi), modelli comuni dei documenti dalle impostazioni, registro di audit in parole, fuoco sul
 // primo campo dei moduli che si aprono.

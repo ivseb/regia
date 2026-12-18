@@ -1,4 +1,4 @@
-// «In arrivo dai progetti» (replica/progetti.md §6 «Team», passo 5): nel backlog del team, il lavoro che i
+// «In arrivo dai progetti» (passo 5): nel backlog del team, il lavoro che i
 // progetti hanno pianificato su di lui nelle prossime settimane, prima che diventi lavoro sulla board. Work
 // package con il suo team (quelli ancora da accettare sono «proposti») e le attività di quei work package;
 // il work package agile già accettato porta all'epic sulla board. Le voci che la persona non legge si contano.
@@ -114,7 +114,7 @@ function Row({ it }: { it: IncomingItem }) {
 }
 
 /**
- * In testa alla board del team (verifica per compiti, team lead): «In arrivo: 1 work package da accettare», con il
+ * In testa alla board del team (team lead): «In arrivo: 1 work package da accettare», con il
  * link al work package (o al backlog, dove «In arrivo dai progetti» li elenca tutti). Niente se non ce ne sono.
  */
 export function IncomingLine({ spaceKey }: { spaceKey: string }) {

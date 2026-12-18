@@ -476,7 +476,7 @@ export function ReviewStep({
 }
 
 /**
- * Lo sponsor nel modulo (verifica di usabilità G17). Se la voce lo chiede al richiedente, si cerca per nome e si
+ * Lo sponsor nel modulo. Se la voce lo chiede al richiedente, si cerca per nome e si
  * sceglie (facoltativo: senza, lo indica il demand manager); altrimenti una riga dice chi lo indicherà.
  */
 export function SponsorField({ entry, f, setF }: { entry: EntryView; f: Form; setF: (f: Form) => void }) {

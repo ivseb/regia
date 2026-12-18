@@ -1,4 +1,4 @@
-// I ruoli di sistema spiegati in una riga (seconda verifica per compiti, ondata B): chi assegna
+// I ruoli di sistema spiegati in una riga: chi assegna
 // un ruolo a una persona deve capire a cosa serve senza aprire l'elenco dei permessi. I ruoli
 // per le macchine (token API delle pipeline e dei collettori) stanno a parte: a una persona non
 // servono. Le chiavi sono quelle di internal/platform/rbac.

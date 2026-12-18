@@ -124,7 +124,7 @@ export function ElementList({
     storeLayout(storageKey, { cols, widths });
   };
 
-  // Barra della query aperta: la scelta di chi la usa resta nel browser (F12).
+  // Barra della query aperta: la scelta di chi la usa resta nel browser.
   const [queryOpen, setQueryOpenState] = useState(() => {
     try {
       return localStorage.getItem(QUERY_OPEN) === "1";

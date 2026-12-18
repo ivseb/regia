@@ -1,4 +1,4 @@
-// Governance: controlli GRC vivi (proposta di efficacia, regola, evidenze dal grafo, controlli del rischio, mappatura guidata).
+// Governance: controlli GRC vivi (regola, evidenze dal grafo, controlli del rischio, mappatura guidata).
 // Le chiavi iniziano con «governance.»: vedi web/src/i18n/GLOSSARIO.md e docs/sviluppo/testi-e-lingue.md.
 import type { Source } from "../types";
 

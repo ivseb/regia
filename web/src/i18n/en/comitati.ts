@@ -1,5 +1,5 @@
-// Committees (usability review, third wave): specific body in “Who approves” (G9), editable meeting and
-// cancellation with a reason (G10), corrected and rectified decisions (G11), conditions as items (G12).
+// Committees: specific body in “Who approves”, editable meeting and
+// cancellation with a reason, corrected and rectified decisions, conditions as items.
 import type { Translation } from "../types";
 import type it from "../it/comitati";
 

@@ -1,4 +1,4 @@
-// AI, ondata 3 (replica/ai.md): assistente nella scheda e alla creazione.
+// AI: assistente nella scheda e alla creazione.
 // Le chiavi iniziano con «ai.»: vedi docs/sviluppo/testi-e-lingue.md.
 import type { Source } from "../types";
 

@@ -1,4 +1,4 @@
-// Ritiro, sollecito e scadenza delle approvazioni nelle notifiche e nella storia (verifica di usabilità, B1 e G8).
+// Ritiro, sollecito e scadenza delle approvazioni nelle notifiche e nella storia.
 import type { Source } from "../../types";
 
 export default {

@@ -167,7 +167,7 @@ export function CyclePage({ id }: { id: string }) {
                           {t("testing.cycle.lastRun")}
                         </Link>
                       )}
-                      {/* F2: un caso messo per errore si toglie finché non ha esecuzioni. */}
+                      {/* un caso messo per errore si toglie finché non ha esecuzioni. */}
                       {d.can.edit && d.status === "open" && !it.last_run_id && !it.open_run_id && (
                         <RemoveItem itemId={it.id} cycleId={d.id} name={`${it.case_key} ${it.case_title}`} />
                       )}

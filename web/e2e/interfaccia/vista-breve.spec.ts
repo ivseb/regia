@@ -1,7 +1,7 @@
-// Vista breve della richiesta e del progetto (verifica di usabilità, G15), e i ritocchi di chiarezza
-// della quarta ondata (4C): schede con nomi chiari, barra della query chiusa per chi non la usa (F12),
-// titolo che apre il progetto (F24), unità richiedente nei dati della domanda (F11), avvisi della
-// cabina cliccabili (F10). Dati della demo: DEM-3 (approvata, in Pianificazione) e il progetto PRJ-1
+// Vista breve della richiesta e del progetto, e i ritocchi di chiarezza
+//: schede con nomi chiari, barra della query chiusa per chi non la usa,
+// titolo che apre il progetto, unità richiedente nei dati della domanda, avvisi della
+// cabina cliccabili. Dati della demo: DEM-3 (approvata, in Pianificazione) e il progetto PRJ-1
 // nato da lei, con sponsor@ come sponsor.
 import { test, expect } from "@playwright/test";
 import { login } from "../fixtures";

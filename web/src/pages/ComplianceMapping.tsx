@@ -1,4 +1,4 @@
-// Mappatura guidata requisito ↔ controllo (ondata 3, proposta 4): a schermo diviso, a sinistra i
+// Mappatura guidata requisito ↔ controllo: a schermo diviso, a sinistra i
 // requisiti senza controllo raggruppati per normativa, a destra i controlli con i suggerimenti per
 // somiglianza di testo e di categoria; l'associazione si applica in blocco e non toglie quelle che
 // ci sono già. Sul telefono una colonna alla volta.

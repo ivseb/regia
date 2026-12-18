@@ -270,7 +270,7 @@ function EntryEditor({ cfg, entryKey, onBack }: { cfg: CatalogConfig; entryKey: 
   };
   const patch = () => ({ ...meta, ...(formDirty ? { form } : {}) });
   const saveDraft = useMutation({ mutationFn: () => catalogApi.update(entryKey, patch()), onSuccess: apply });
-  // Dopo «Pubblica» si dice che è online (il solo pulsante spento non bastava, verifica di usabilità K26).
+  // Dopo «Pubblica» si dice che è online (il solo pulsante spento non bastava).
   const [justPublished, setJustPublished] = useState(false);
   const publish = useMutation({
     mutationFn: async () => {
@@ -506,7 +506,7 @@ function StepsSection({
   const stepTitle = useStepTitle();
   const [drag, setDrag] = useState<Pos | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  // Il passo in cui si sta creando un campo nuovo, e l'esito dell'ultima creazione (K25).
+  // Il passo in cui si sta creando un campo nuovo, e l'esito dell'ultima creazione.
   const [creating, setCreating] = useState<number | null>(null);
   const [created, setCreated] = useState<{ name: string; step: number } | null>(null);
   const typeName = cfg.types.find((x) => x.key === entry.type)?.name ?? entry.type;
@@ -833,7 +833,7 @@ function StepsSection({
 
 const SPONSOR_MODES: SponsorMode[] = ["", "requester", "unit_manager", "member"];
 
-/** «Chi è lo sponsor» delle richieste della voce (verifica di usabilità G17): una scelta semplice invece di una regola. */
+/** «Chi è lo sponsor» delle richieste della voce: una scelta semplice invece di una regola. */
 function SponsorSection({ form, setForm }: { form: EntryForm; setForm: (f: EntryForm) => void }) {
   const t = useT();
   const mode = form.sponsor?.mode ?? "";

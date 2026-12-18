@@ -216,7 +216,7 @@ function RiskDetail({ refKey }: { refKey: string }) {
 }
 
 /**
- * Il passo successivo del rischio (verifica per compiti, ondata 2): «Valuta» è un passaggio di fase,
+ * Il passo successivo del rischio: «Valuta» è un passaggio di fase,
  * ma probabilità, impatto e trattamento si scrivono in «Valuta e tratta». Qui si dice cosa manca
  * perché il ciclo vada avanti, con il pulsante che apre il modulo.
  */
@@ -439,7 +439,7 @@ function AcceptForm({ refKey, onDone }: { refKey: string; onDone: () => void }) 
   );
 }
 
-/** Collegamento per nome (G30): cerca fra gli elementi dei tipi ammessi, niente chiavi da digitare. */
+/** Collegamento per nome: cerca fra gli elementi dei tipi ammessi, niente chiavi da digitare. */
 function LinkPicker({
   placeholder,
   types,
@@ -738,7 +738,7 @@ function ImpactForm({
       };
       // La causa «fornitore terzo» si sceglie dall'elenco dei fornitori ICT; con un'altra causa il fornitore si toglie.
       if (f.cause === "provider") body.cause_provider = f.provider;
-      // Un valore cancellato si svuota davvero, date e numeri (C15): prima restava quello vecchio, senza dirlo.
+      // Un valore cancellato si svuota davvero, date e numeri: prima restava quello vecchio, senza dirlo.
       if (f.contained || x.contained_at) body.contained_at = f.contained ? fromLocalInput(f.contained) : "";
       if (f.resolved || x.resolved_at) body.resolved_at = f.resolved ? fromLocalInput(f.resolved) : "";
       const emptied = (
@@ -753,7 +753,7 @@ function ImpactForm({
         .filter(([, now, was]) => now.trim() === "" && was != null)
         .map(([name]) => name);
       if (emptied.length > 0) body.clear = emptied;
-      // «—» toglie il responsabile (C31): prima il vuoto non veniva mandato e la persona restava.
+      // «—» toglie il responsabile: prima il vuoto non veniva mandato e la persona restava.
       if (f.lead !== (x.lead_id ?? "")) body.lead_id = f.lead;
       return riskApi.updateIncident(refKey, body);
     },
@@ -997,11 +997,11 @@ function VoluntaryNotices({
 // Modelli che il server sa precompilare (notice_templates.go).
 const TEMPLATED = ["dora", "nis2", "dora_volontaria", "nis2_volontaria"];
 
-// Bozza DORA con l'assistente (AI, ondata 5): caricata solo aprendo una notifica DORA; senza AI
+// Bozza DORA con l'assistente: caricata solo aprendo una notifica DORA; senza AI
 // mostra al più le versioni salvate (che esistono solo se l'assistente è stato usato).
 const DoraNoticeAssist = lazy(() => import("./GrcAssistant").then((m) => ({ default: m.DoraNoticeAssist })));
 
-/** Correggere un invio già registrato o tornare indietro da «non dovuta»: motivo obbligatorio, resta nella storia (C17). */
+/** Correggere un invio già registrato o tornare indietro da «non dovuta»: motivo obbligatorio, resta nella storia. */
 function CorreggiNotifica({ n, refKey }: { n: Notification; refKey: string }) {
   const refresh = useRefresh(refKey);
   const [open, setOpen] = useState(false);
@@ -1326,7 +1326,7 @@ function Timeline({ x, refKey }: { x: IncidentView; refKey: string }) {
           </li>
         ))}
       </ol>
-      {/* Il registro non si riscrive: fa prova (C16). */}
+      {/* Il registro non si riscrive: fa prova. */}
       {x.events.length > 0 && (
         <p className="m-0 max-w-3xl text-[12.5px] text-muted">
           {x.can.manage ? tr("gestibile.timeline.prova") : tr("gestibile.timeline.prova_lettura")}
@@ -1620,7 +1620,7 @@ function ProviderForm({ p, refKey, onDone }: { p: ProviderView; refKey: string; 
         provider_type: f.provider_type,
         is_intragroup: f.is_intragroup,
         substitutability: f.substitutability,
-        // «—» toglie il referente (C31): prima il vuoto non veniva mandato e la persona restava.
+        // «—» toglie il referente: prima il vuoto non veniva mandato e la persona restava.
         ...(f.owner !== (p.owner_id ?? "") ? { owner_id: f.owner } : {}),
       }),
     onSuccess: () => {
@@ -1934,7 +1934,7 @@ function ContractForm({
         rto_minutes: f.rto,
         rpo_minutes: f.rpo,
       };
-      // Preavviso e costo cancellati dal campo si svuotano (C32): prima restavano quelli vecchi, senza dirlo.
+      // Preavviso e costo cancellati dal campo si svuotano: prima restavano quelli vecchi, senza dirlo.
       if (c) {
         const emptied = (
           [

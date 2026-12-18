@@ -33,7 +33,7 @@ test("la richiesta confluita nel progetto mostra l'ultimo status report del prog
     version: el.element.version,
     fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
   });
-  await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato (N2)
+  await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
   const sp = await apiAs(playwright, baseURL!, "sponsor");

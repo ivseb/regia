@@ -1,4 +1,4 @@
-// Organi e sedute (verifica di usabilità, giro 10/12): finestre con «Cambia giorno o ora», avviso sulle feste,
+// Organi e sedute: finestre con «Cambia giorno o ora», avviso sulle feste,
 // consegne con i ruoli negli organi, assenza di presidente e segretario, «Dove interviene questo organo»,
 // «Riunisci questi organi» e i campi obbligatori del nuovo organo (pages/Governance.tsx, pages/agenda, comitati/).
 import type { Source } from "../types";

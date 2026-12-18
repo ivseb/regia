@@ -1,5 +1,5 @@
 import { AiMark } from "../AiMark";
-// Assistente nella scheda (replica/ai.md §2 punto 2, ondata 3): riassunto, «cosa manca per
+// Assistente nella scheda: riassunto, «cosa manca per
 // decidere» con i link a campi, commenti ed elementi, bozze di testo che la persona rilegge e
 // inserisce con un clic. Compare solo con l'AI accesa e le funzioni pronte: senza AI la scheda non
 // cambia. Ogni risposta è del modello e si rilegge: nulla si scrive senza la persona.

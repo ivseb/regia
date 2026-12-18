@@ -24,7 +24,7 @@ export default {
   "configurazione.audit.action.review.revisit_clear": "Assessment confirmed after a data change",
   "configurazione.audit.action.pianodoc.remind": "Plan document author reminded",
 
-  // Audit log: clarifications for the requester (C11, C12, C13).
+  // Audit log: clarifications for the requester.
   "configurazione.audit.action.demand.clarify_ask": "Clarification asked to the requester",
   "configurazione.audit.action.demand.clarify_answer": "Clarification answered by the requester",
   "configurazione.audit.action.portal.return_answer": "Requester's reply to the request sent back to draft",
@@ -54,7 +54,7 @@ export default {
   "configurazione.audit.action.exception.update": "Exception changed",
   "configurazione.audit.action.exception_policy.update": "Exception policy changed",
 
-  // Audit log: "I no longer need it" (C16) and "Propose to the committee" (C33).
+  // Audit log: "I no longer need it" and "Propose to the committee".
   "configurazione.audit.action.demand.close_ask": "Closing of the request asked by the requester",
   "configurazione.audit.action.demand.nudge": "Nudge to the request followers, sent by the requester",
   "configurazione.audit.action.demand.close_answer": "Closing request decided",

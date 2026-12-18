@@ -1,4 +1,4 @@
-// Report del tempo (piano, passo 18; replica/work.md «Tempo e team»): le ore per persona,
+// Report del tempo (passo 18): le ore per persona,
 // team, spazio, epic, richiesta, elemento, settimana o mese, con raggruppamento a due livelli,
 // confronto con la stima e con la capacità. Ogni numero apre le registrazioni che lo
 // compongono; l'export è in CSV. I costi li vede solo chi legge la finanza.

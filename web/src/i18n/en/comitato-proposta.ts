@@ -1,4 +1,4 @@
-// "Propose to the committee" (usability review, C33, C37, C39): web/src/pages/ProponiComitato.tsx, the secretary's
+// "Propose to the committee": web/src/pages/ProponiComitato.tsx, the secretary's
 // to-do entry (DaFareChiusura.tsx) and the agenda item in the meeting (Governance.tsx).
 import type { Translation } from "../types";
 import type it from "../it/comitato-proposta";

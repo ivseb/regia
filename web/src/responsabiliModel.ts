@@ -11,7 +11,7 @@ export type ConfigArea =
   | "portal"
   | "governance"
   | "organization"
-  // Verifica di usabilità (F23): conformità, rischi, continuità e documenti (aree intere).
+  // Verifica di usabilità: conformità, rischi, continuità e documenti (aree intere).
   | "compliance"
   | "risks"
   | "continuity"

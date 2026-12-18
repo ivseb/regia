@@ -46,14 +46,14 @@ export function DecidiPasso({
   onOpen?: (open: boolean) => void;
   outcome?: boolean;
   /** «Con condizioni»: no se non c'è un elemento dove leggerle. */ conditions?: boolean;
-  /** Di che approvazione si tratta: «Respingi la chiude: non si farà» vale solo per una richiesta (K15). */ subject?: string;
+  /** Di che approvazione si tratta: «Respingi la chiude: non si farà» vale solo per una richiesta. */ subject?: string;
 }) {
   const t = useT();
   const [mode, setMode] = useState<string | null>(null);
   useEffect(() => onOpen?.(mode !== null), [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const [text, setText] = useState("");
   // Le condizioni una per una, con chi le soddisfa (persona scelta) e la scadenza, anche fuori dalla
-  // seduta (G12): senza responsabile vanno a chi ha chiesto l'approvazione.
+  // seduta: senza responsabile vanno a chi ha chiesto l'approvazione.
   const [conds, setConds] = useState<ConditionInput[]>([emptyCondition()]);
   const decide = useMutation({
     mutationFn: (decision: string) =>

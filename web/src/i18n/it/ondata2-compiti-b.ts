@@ -1,4 +1,4 @@
-// Seconda verifica per compiti, ondata B: da ogni schermata deve essere ovvio il passo successivo.
+// Seconda verifica per compiti: da ogni schermata deve essere ovvio il passo successivo.
 // Ruoli con una riga di descrizione e ruoli per le macchine a parte, sostituti in terza persona,
 // «Tutta l'area» di Chi approva spiegata, processi senza delega, ruoli dei test, piano dei test
 // come cartelle, dipendenze fra applicazioni separate dal resto, continuità nella scheda

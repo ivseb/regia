@@ -1,5 +1,5 @@
 // Catalogo del portale → una voce → «Crea un campo nuovo»: crea il campo personalizzato e lo collega
-// già al tipo della voce, senza passare da «Campi personalizzati» (verifica di usabilità K25).
+// già al tipo della voce, senza passare da «Campi personalizzati».
 // Serve il ruolo che configura i campi (fields.admin): senza, il server lo dice e il campo non si crea.
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";

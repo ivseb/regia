@@ -1,4 +1,4 @@
-// Ciò che «Da fare» dice senza essere lavoro della persona (verifica di usabilità P8, L1, L32): i suoi
+// Ciò che «Da fare» dice senza essere lavoro della persona: i suoi
 // progetti fermi con chi deve decidere, le finestre di seduta ancora quiete in una riga, i rilasci
 // pianificati. Nessuna di queste voci entra nel totale.
 import { Link } from "@tanstack/react-router";
@@ -21,7 +21,7 @@ export function ProgettiFermi({ items }: { items: NonNullable<Todo["stalled"]> }
     >
       {items.map((it) =>
         it.note === "to_ask" ? (
-          // L1: il cancello della fase corrente c'è, si può chiedere e nessuno lo ha chiesto.
+          // il cancello della fase corrente c'è, si può chiedere e nessuno lo ha chiesto.
           <Card key={it.id} label={it.key ?? it.title}>
             <div className="flex flex-col gap-0.5" data-testid="dafare-project_gate_to_ask">
               <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
@@ -117,7 +117,7 @@ export function RigheSole({ data }: { data: Todo }) {
               {t("dafare.fermi.decideLink")}
             </Link>
           </p>
-          {/* L32: quale applicazione e quale versione, che cosa si aspetta, e dove si decide (i primi 3, poi il totale). */}
+          {/* quale applicazione e quale versione, che cosa si aspetta, e dove si decide (i primi 3, poi il totale). */}
           {dec.top && dec.top.length > 0 && (
             <ul
               className="m-0 flex list-none flex-col p-0 [&>li]:border-t [&>li]:border-hair [&>li]:py-1.5 md:[&_.btn]:min-h-0 md:[&_.btn]:border-0 md:[&_.btn]:p-0 md:[&_.btn]:font-normal md:[&_.btn]:text-accent md:[&_.btn]:underline"

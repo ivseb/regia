@@ -1,6 +1,6 @@
 import { moduleOn } from "../../modules";
 import { useMe } from "../../shell";
-// Prenotare la finestra di un organo, dove il processo lo chiede (verifica di usabilità, P14): il blocco che aspetta
+// Prenotare la finestra di un organo, dove il processo lo chiede: il blocco che aspetta
 // l'organo (cancello, approvazione, valutazione, documento) porta «Prenota la prossima finestra di…» con le date
 // libere; per il resto c'è «Porta a un comitato…» in «Altro». Le prenotazioni, con la data promessa per l'esito e
 // l'esito consegnato, si vedono dove sta il passo (scheda Avanzamento). La scheda «Agenda degli organi» non c'è più.

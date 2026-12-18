@@ -1,4 +1,4 @@
-// AI, ondata 5 (replica/ai.md §2 punto 5): GRC assistito. Collegamento evidenza → controllo con le
+// AI: GRC assistito. Collegamento evidenza → controllo con le
 // proposte accettate una per una, cosa manca al controllo, bozza di policy salvata come documento
 // controllato in bozza, bozza della notifica DORA con i campi del modello ufficiale, salvata e
 // esportata. Senza AI schede e notifiche restano identiche. Tutto con il fornitore finto, in

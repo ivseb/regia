@@ -1,4 +1,4 @@
-// «Dati della domanda» modificabili dopo la creazione (verifica di usabilità, G5 e G7): DatiDomanda.tsx.
+// «Dati della domanda» modificabili dopo la creazione: DatiDomanda.tsx.
 import type { Source } from "../types";
 
 export default {

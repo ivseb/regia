@@ -1,4 +1,4 @@
-// Indicatori configurabili (ondata 5, C15): pagina /indicatori e Configurazione → Indicatori.
+// Indicatori configurabili: pagina /indicatori e Configurazione → Indicatori.
 import type { Source } from "../types";
 
 export default {

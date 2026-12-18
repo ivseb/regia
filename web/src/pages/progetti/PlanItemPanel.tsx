@@ -1,4 +1,4 @@
-// Progetti (replica/progetti.md, §3 «Piano» e «Modo di consegna»): scheda «Dettagli» di una voce di
+// Progetti: scheda «Dettagli» di una voce di
 // piano (work package, attività, milestone). Progetto e fase, modo di consegna, team, applicazione,
 // fornitore, stima e peso, avanzamento (dichiarato con storico, oppure dalle epic o dalle attività),
 // data della milestone e dipendenze con tipo e ritardo. Modifica il piano chi ha `can_edit`; avanzamento

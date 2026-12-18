@@ -1,4 +1,4 @@
-// «Il mio budget» nel cruscotto (replica/budget.md §6): per chi risponde di un'unità o di un elemento, lo
+// «Il mio budget» nel cruscotto: per chi risponde di un'unità o di un elemento, lo
 // stanziato, l'impegnato, lo speso e il residuo del suo nodo e i giorni alla chiusura del periodo.
 // Compare solo se si vede almeno un nodo che non sia la radice (la finanza usa la pagina Budget).
 import { Link } from "@tanstack/react-router";

@@ -1,4 +1,4 @@
-// Voce «Modelli comuni dei documenti» dell'indice delle impostazioni (quinta ondata).
+// Voce «Modelli comuni dei documenti» dell'indice delle impostazioni.
 import type { Source } from "../types";
 
 export default {

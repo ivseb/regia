@@ -48,7 +48,7 @@ export type AuthorPage = {
     status: string;
     requested_at: string;
     steps: ReviewStep[];
-    /** Sollecito e ritiro per chi ha mandato il documento in revisione (L9). */
+    /** Sollecito e ritiro per chi ha mandato il documento in revisione. */
     due_at: string | null;
     overdue: boolean;
     reminded_at: string | null;

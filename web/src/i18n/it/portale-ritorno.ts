@@ -1,5 +1,5 @@
 // Portale del richiedente: richiesta tornata in bozza (modifica con il modulo, «Perché è tornata da te») e
-// sponsor indicato dal richiedente (verifica di usabilità B4, G17).
+// sponsor indicato dal richiedente.
 import type { Source } from "../types";
 
 export default {

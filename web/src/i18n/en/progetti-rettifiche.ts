@@ -1,6 +1,6 @@
-// Projects and suppliers, third wave of usability fixes: who decides on progress claims (G20),
-// revoking an acceptance (G24), inviting the supplier contact (G25), project deadline (G27),
-// consistency between project, work packages and request (G28), linking a request (F4).
+// Projects and suppliers, third wave of usability fixes: who decides on progress claims,
+// revoking an acceptance, inviting the supplier contact, project deadline,
+// consistency between project, work packages and request, linking a request.
 import type { Translation } from "../types";
 import type it from "../it/progetti-rettifiche";
 

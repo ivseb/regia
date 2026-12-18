@@ -1,4 +1,4 @@
-// AI, ondata 3 (replica/ai.md): assistente nella scheda (riassunto, cosa manca per decidere con i
+// AI: assistente nella scheda (riassunto, cosa manca per decidere con i
 // link, bozza riletta e inserita) e alla creazione (duplicati probabili, campi accettati uno per
 // uno, asset da citare). Senza AI la scheda e il form restano identici. Tutto con il fornitore
 // finto, in un'organizzazione creata apposta: niente cambia per gli altri test.

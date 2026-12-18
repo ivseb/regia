@@ -1,4 +1,4 @@
-// Modello del grafo dell'architettura (replica/architettura-ea.md §4): dipendenze nei due
+// Modello del grafo dell'architettura: dipendenze nei due
 // versi, vicini fino a N livelli, layout automatico scritto a mano. Solo funzioni pure,
 // provate con `pnpm test` (test/eaGraph.test.ts). Nessuna libreria.
 import type { EdgeType, GraphEdge, GraphNode } from "../../eaApi";

@@ -1,4 +1,4 @@
-// Celle colorate delle liste (replica/mockup/interfaccia-colori.html): fase, punteggio, persona, unità, scadenza.
+// Celle colorate delle liste: fase, punteggio, persona, unità, scadenza.
 // Le tinte servono per fondi e quadratini; il testo resta nel colore normale.
 import type { State } from "./api";
 import { useT } from "./i18n/react";

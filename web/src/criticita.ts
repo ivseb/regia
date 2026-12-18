@@ -2,7 +2,7 @@
 // internal/api/criticita.go). I valori di sistema (low, medium, high, critical) restano quelli che usano gli SLA e
 // le regole delle vulnerabilità: qui cambia solo come si chiamano a schermo. Senza un nome dell'azienda vale
 // quello di sistema. I nomi stanno in un deposito di modulo, così CRITICALITY (ui.tsx) e CRIT_NAME (vulnApi.ts)
-// li leggono senza cambiare forma; useCriticalityLabels() li carica e fa ridisegnare chi li mostra.
+// li leggono senza cambiare forma; useCriticalityLabels li carica e fa ridisegnare chi li mostra.
 import { useQuery } from "@tanstack/react-query";
 import { call } from "./api";
 

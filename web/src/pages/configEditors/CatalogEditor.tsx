@@ -1,4 +1,4 @@
-// Editor visuale del catalogo dei requisiti (replica/usabilita.md, proposte 6 e 8): voci con
+// Editor visuale del catalogo dei requisiti: voci con
 // verifica e verificatore, baseline con condizione scritta col costruttore e voci scelte da
 // menu, importazione CSV con anteprima. Il JSON resta nel riquadro «Avanzato». Bozza,
 // pubblicazione e problemi del server come prima; i problemi stanno accanto alla riga giusta.

@@ -972,7 +972,7 @@ export function CustomFields({
   const [allShown, setAllShown] = useState(false);
   let fields = (detail.custom_fields ?? []).filter((f) => f.visible);
   if (only != null) fields = fields.filter((f) => !isEmpty(f.value) || f.required_now).slice(0, only);
-  // compact (colonna di destra, P5): i primi campi e quelli che la fase chiede ora; gli altri dietro «Mostra tutti».
+  // compact (colonna di destra): i primi campi e quelli che la fase chiede ora; gli altri dietro «Mostra tutti».
   const total = fields.length;
   // Oltre 12 campi: prima i compilati e gli obbligatori mancanti (questi sempre in vista), in tutto al più 10; senza compilati, i primi.
   const folded = compact != null && only == null && total > Math.max(12, compact + 2);

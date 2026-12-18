@@ -1,4 +1,4 @@
-// Icone e colori dei moduli (replica/mockup/interfaccia-colori.html). Le icone sono le stesse del
+// Icone e colori dei moduli. Le icone sono le stesse del
 // sito (site/build.mjs, costante ICONS): tratto 2 px, angoli vivi. Il colore lo dà la classe m-*
 // (styles.css), che imposta --mc; le icone usano currentColor.
 import type { ReactNode } from "react";

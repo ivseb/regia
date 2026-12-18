@@ -1,4 +1,4 @@
-// AI, ondata 2 (replica/ai.md): server MCP, domande sul grafo, streaming, avviso del budget.
+// AI: server MCP, domande sul grafo, streaming, avviso del budget.
 // Le chiavi iniziano con «ai.»: vedi docs/sviluppo/testi-e-lingue.md.
 import type { Source } from "../types";
 

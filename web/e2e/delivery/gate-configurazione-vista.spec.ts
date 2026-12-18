@@ -1,4 +1,4 @@
-// Configurazione del gate (verifica di usabilità A5, A6, A7, K14) e il gate nelle pagine dei rilasci (K12):
+// Configurazione del gate e il gate nelle pagine dei rilasci:
 //  - la pagina si apre sull'ambiente che blocca (non sul primo in ordine alfabetico), con la vista «che cosa controlla»;
 //  - la regola ha un nome solo, «Change autorizzato», come nel pannello;
 //  - le versioni delle regole si leggono a parole e «Torna a questa» le porta nella modifica;

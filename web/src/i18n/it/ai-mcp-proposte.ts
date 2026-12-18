@@ -1,4 +1,4 @@
-// Proposte scritte da un assistente collegato con il server MCP (ondata E): etichetta nella scheda
+// Proposte scritte da un assistente collegato con il server MCP: etichetta nella scheda
 // e riga a parte nella resa delle proposte.
 // Le chiavi iniziano con «ai.»: vedi docs/sviluppo/testi-e-lingue.md.
 import type { Source } from "../types";

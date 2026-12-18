@@ -430,7 +430,7 @@ function CorpoRilascio({
                             })}
                           </span>
                         )}
-                        {/* L31: con prove che mancano ma versione già installata, dice chi ha accettato di andare avanti (o che nessuno l'ha fatto). */}
+                        {/* con prove che mancano ma versione già installata, dice chi ha accettato di andare avanti (o che nessuno l'ha fatto). */}
                         {mancano.length > 0 && c.installed.length > 0 && (g.certified_at || noAcceptance) && (
                           <span className="block text-[13px] text-muted" data-testid="prove-accettate">
                             {g.certified_at

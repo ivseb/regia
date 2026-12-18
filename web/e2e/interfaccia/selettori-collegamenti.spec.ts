@@ -1,4 +1,4 @@
-// Collegamenti per nome invece che per codice (verifica di usabilità, G30 e G22): requisiti coperti e
+// Collegamenti per nome invece che per codice: requisiti coperti e
 // raccolte di un controllo, evidenza con l'allegato nello stesso modulo e il perimetro scelto, esposti al
 // rischio, change collegato a una richiesta dalla certificazione da chi lavora sulla richiesta, avviso sul
 // numero di change sconosciuto di un ciclo di test.

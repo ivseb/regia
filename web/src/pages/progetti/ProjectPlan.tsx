@@ -1,4 +1,4 @@
-// «Piano» del progetto: Gantt con fasi, work package, attività e milestone (replica/progetti.md §6).
+// «Piano» del progetto: Gantt con fasi, work package, attività e milestone.
 // Si parte dal Gantt della richiesta (pages/Plan.tsx): trascinando una barra la si sposta, dai bordi
 // la si allunga; chi dipende da lei slitta a cascata già durante il trascinamento, con le regole del
 // server (plan-logic.ts). Sul telefono c'è l'elenco per fase: il Gantt si guarda e non si modifica.
@@ -134,7 +134,7 @@ function PlanView({ plan, refKey }: { plan: ProjectPlan; refKey: string }) {
 
   const undated = plan.items.filter((i) => !i.start && i.state_category !== "cancelled").length;
   const canEdit = plan.can_edit && !narrow;
-  // P2: «Fasi e cancelli» in cima; sul telefono le voci stanno sotto la loro fase, una lista sola.
+  // «Fasi e cancelli» in cima; sul telefono le voci stanno sotto la loro fase, una lista sola.
   const phone = narrow ? <PhoneRows plan={plan} /> : null;
   return (
     <div className="flex flex-col gap-4">
@@ -629,7 +629,7 @@ function LabelCell(p: LabelProps) {
   if (r.k === "phase") {
     const ph = r.phase;
     return (
-      // Il nome della fase si legge intero (K30): sta in cima, a capo se serve; il cancello va sotto, non gli toglie posto.
+      // Il nome della fase si legge intero: sta in cima, a capo se serve; il cancello va sotto, non gli toglie posto.
       <div
         className="relative flex flex-col justify-end gap-1 border-b border-hair bg-hair/25 px-3 pb-1"
         style={{ height: H.phase }}

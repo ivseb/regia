@@ -1,4 +1,4 @@
-// Selettori al posto dei codici digitati (verifica di usabilità, G30, G22, G18): collegamenti fatti
+// Selettori al posto dei codici digitati: collegamenti fatti
 // scegliendo per nome invece di scrivere «DEM-12», «dora:Art. 9», «ARC-3» o «CHG0045120».
 import type { Source } from "../types";
 

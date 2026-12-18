@@ -21,7 +21,7 @@ import { fmtDate } from "../i18n/format";
 import type { Key } from "../i18n/core";
 
 // Profilo, sezione "Aspetto": tema e font personali con anteprima dal vivo, e default
-// dell'organizzazione per chi ha tenant.admin (replica/design.md, "Temi e font").
+// dell'organizzazione per chi ha tenant.admin ("Temi e font").
 
 const SAMPLE_STATE_KEYS: Key[] = [
   "profile.sample.state.draft",

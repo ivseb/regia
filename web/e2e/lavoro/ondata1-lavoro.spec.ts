@@ -36,7 +36,7 @@ async function requestInApproval(playwright: Parameters<typeof apiAs>[0], baseUR
     version: el.element.version,
     fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
   });
-  await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato (N2)
+  await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
   return { id, key, title };

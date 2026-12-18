@@ -1,4 +1,4 @@
-// Rifiniture dopo la quarta ondata di correzioni di usabilità: motivazione dei cambi di ruolo, avviso ai
+// Rifiniture: motivazione dei cambi di ruolo, avviso ai
 // partecipanti delle sedute spostate o annullate, condizioni di approvazione all'avvio del progetto,
 // selettore della richiesta nei change recenti, blocchi dei dati nella Prova.
 import type { Source } from "../types";

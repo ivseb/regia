@@ -1,4 +1,4 @@
-// Progetti, passo 6: scheda «Progetti» dell'applicazione (replica/progetti.md §6, «Componente»). I work package
+// Progetti, passo 6: scheda «Progetti» dell'applicazione («Componente»). I work package
 // dei progetti che toccano l'applicazione, nel tempo, con fase, team e modo di consegna, e i conflitti tra
 // progetti aperti nello stesso periodo (gli stessi del piano, passo 4). Le voci non leggibili restano con le date.
 import type { ReactNode } from "react";

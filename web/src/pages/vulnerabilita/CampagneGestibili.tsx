@@ -1,4 +1,4 @@
-// Campagne e ricette che si cambiano dove si leggono (C13, C14): modifica di titolo, scadenza e
+// Campagne e ricette che si cambiano dove si leggono: modifica di titolo, scadenza e
 // responsabile di una campagna aperta; elenco delle ricette con «Modifica» e «Togli».
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

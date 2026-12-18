@@ -1,4 +1,4 @@
-// API della Vista DPO (ondata 3, replica/usabilita/governo.md, C8): registro dei trattamenti, DPIA,
+// API della Vista DPO: registro dei trattamenti, DPIA,
 // violazioni dei dati personali e flussi di dati. Modulo a parte, caricato con la pagina che lo usa.
 import { call } from "./api";
 

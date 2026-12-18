@@ -1,4 +1,4 @@
-// «Persone e ruoli» nella scheda di ogni elemento (verifica di usabilità, N1 e G14): chi ha quale
+// «Persone e ruoli» nella scheda di ogni elemento: chi ha quale
 // ruolo, il Responsabile della richiesta e, per chi può, l'editor per aggiungere, cambiare o
 // togliere una persona o un gruppo. I ruoli obbligatori che mancano stanno in cima con «Assegna».
 // Un avviso altrove (Panoramica del progetto) apre l'editor su un ruolo con openRoleEditor.
@@ -414,7 +414,7 @@ function RoleEditor(p: {
   );
 }
 
-/** Il Responsabile della richiesta (G14): chi la segue giorno per giorno, oltre ai ruoli. */
+/** Il Responsabile della richiesta: chi la segue giorno per giorno, oltre ai ruoli. */
 function AssigneeRow({ detail }: { detail: ElementDetail }) {
   const t = useT();
   const el = detail.element;
@@ -490,7 +490,7 @@ function AssigneeRow({ detail }: { detail: ElementDetail }) {
 }
 
 /**
- * Il team owner dell'applicazione e il suo responsabile (G34): è lui che rivede gli accessi. Chi
+ * Il team owner dell'applicazione e il suo responsabile: è lui che rivede gli accessi. Chi
  * ha architecture.write cambia il team; il responsabile del team si cambia in Architettura → Team.
  */
 function OwnerTeamRow({ detail }: { detail: ElementDetail }) {

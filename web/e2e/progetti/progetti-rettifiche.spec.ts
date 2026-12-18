@@ -1,6 +1,6 @@
-// Terza ondata di correzioni di usabilità, progetti e fornitori: chi decide sui SAL (G20), annullare
-// un'accettazione (G24), invitare il contatto del fornitore (G25), scadenza del progetto (G27), cose che
-// non tornano (G28) e «Collega una richiesta» (F4). Dati via API come amministratore; date lontane.
+// Progetti e fornitori: chi decide sui SAL, annullare
+// un'accettazione, invitare il contatto del fornitore, scadenza del progetto, cose che
+// non tornano e «Collega una richiesta». Dati via API come amministratore; date lontane.
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { apiAs, apriSezione, call, login, uniq } from "../fixtures";
 

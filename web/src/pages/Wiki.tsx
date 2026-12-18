@@ -1,4 +1,4 @@
-// Wiki personale (replica/ai.md §2 punto 1, ondata 4): pagine private della persona in Markdown,
+// Wiki personale: pagine private della persona in Markdown,
 // con i link agli elementi, la storia di ogni modifica (autore, differenze, annullamento) e il
 // registro. Con l'AI accesa l'assistente le tiene aggiornate; senza, si scrivono a mano.
 import { AiMark } from "../AiMark";

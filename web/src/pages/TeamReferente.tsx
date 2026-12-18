@@ -1,4 +1,4 @@
-// Referente di un team (verifica Voltaria, G2): il passo «Spazi» di «Inizia da qui» conta i team senza
+// Referente di un team: il passo «Spazi» di «Inizia da qui» conta i team senza
 // referente e porta qui; prima la persona si sceglieva solo alla creazione del team.
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";

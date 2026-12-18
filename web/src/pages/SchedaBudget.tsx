@@ -1,4 +1,4 @@
-// Il budget nella Sintesi della richiesta (verifica di usabilità, N2 e G5; internal/api/scheda_budget.go):
+// Il budget nella Sintesi della richiesta (internal/api/scheda_budget.go):
 // i numeri della decisione affiancati e, per chi amministra il processo, il controllo «serve il budget
 // approvato» da accendere, spegnere o cambiare.
 import { useState } from "react";

@@ -329,13 +329,13 @@ export function Criticality({
 }
 
 // ---------------------------------------------------------------------
-// Difetti di interazione (seconda ondata): bozze che restano, avviso prima di uscire, un invio solo.
+// Difetti di interazione: bozze che restano, avviso prima di uscire, un invio solo.
 
 /**
  * Avvisa «hai modifiche non salvate» prima di uscire dalla pagina: navigazione nell'app verso un
  * altro indirizzo (cambiare scheda, cioè solo la query, non conta), ricarica e chiusura della
  * scheda del browser. Se si esce lo stesso si chiama `onLeave` (per buttare la bozza).
- * Restituisce `libera()`: da chiamare subito dopo un salvataggio riuscito che porta altrove, prima
+ * Restituisce `libera`: da chiamare subito dopo un salvataggio riuscito che porta altrove, prima
  * che la pagina si ridisegni senza modifiche.
  */
 export function useAvvisoUscita(dirty: boolean, onLeave?: () => void): () => void {
@@ -370,7 +370,7 @@ type OpzioniBozza<T> = {
 /**
  * La bozza di un modulo. Parte da `saved` (i dati salvati, o il modulo vuoto per creare); con
  * `chiave` resta nella sessione del browser quando si cambia scheda o la sezione si rimonta, finché
- * si salva (`discard()` dopo il salvataggio), si annulla o si esce confermando l'avviso. Se i dati
+ * si salva (`discard` dopo il salvataggio), si annulla o si esce confermando l'avviso. Se i dati
  * salvati cambiano mentre il modulo è aperto (salvataggio, un'altra persona), la bozza riparte da lì.
  */
 export function useBozzaModulo<T>(saved: T, chiave: string | null | undefined, opts: OpzioniBozza<T> = {}) {

@@ -1,4 +1,4 @@
-// Procedura guidata «Coinvolgi un team» (replica/prossimi-passi.md): quale team, quando entra in gioco,
+// Procedura guidata «Coinvolgi un team»: quale team, quando entra in gioco,
 // cosa fa, e un'anteprima in parole semplici prima di scrivere. Scrive da sola il tipo di valutazione,
 // la regola del processo e la nuova versione, senza passare da cinque pagine di configurazione.
 import { useState } from "react";

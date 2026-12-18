@@ -1,4 +1,4 @@
-// Lingua dell'interfaccia, area lavoro (replica/lingua.md, passo 2): le pagine principali del
+// Lingua dell'interfaccia, area lavoro (passo 2): le pagine principali del
 // lavoro si aprono in inglese (browser in inglese, nessuna scelta salvata) e nei testi principali
 // non compaiono parole italiane tipiche dell'interfaccia.
 import { test, expect, type Page } from "@playwright/test";

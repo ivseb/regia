@@ -1,6 +1,6 @@
 import type { Source } from "../types";
 
-// Il gate nei rilasci: «Bloccato dal gate» e «Andato avanti senza il via libera pieno» (K12, L31).
+// Il gate nei rilasci: «Bloccato dal gate» e «Andato avanti senza il via libera pieno».
 export default {
   "rilasci.desk.tests": "Test superati per questa versione {passed}/{all}",
   "rilasci.desk.noTests": "Nessun test per questa versione",

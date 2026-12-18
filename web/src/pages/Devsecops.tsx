@@ -1,5 +1,5 @@
 import { useHistoryPage, useHistorySearch } from "../components/HistoryPages";
-// DevSecOps, fase 1 (piano, passo 21; replica/devsecops.md §3.1): cosa gira in produzione per
+// DevSecOps, fase 1 (passo 21): cosa gira in produzione per
 // un asset o un'applicazione, con quali CVE, approvato da chi e per quale richiesta.
 // - ProductionPanel: scheda «Produzione» dell'asset logico e «Servizi e rilasci» dell'applicazione;
 // - DevsecopsConfigPage: /configurazione/devsecops.
@@ -1440,7 +1440,7 @@ function ChangesConfig({ c }: { c: Config }) {
   );
 }
 
-// La richiesta del change si sceglie per nome (rifiniture dopo la quarta ondata, come «Collega a una
+// La richiesta del change si sceglie per nome (rifiniture, come «Collega a una
 // richiesta» del change, ChangeRequestLink.tsx): il valore è la chiave della richiesta collegata o l'id di
 // quella scelta, il server accetta entrambi; «Nessuna richiesta» stacca.
 function ChangeRow({ ch, canEdit }: { ch: Config["changes"][number]; canEdit: boolean }) {

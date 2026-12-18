@@ -1,4 +1,4 @@
-// Regressione per rischio (ondata B): nella pagina del ciclo «Proponi la regressione» elenca i
+// Regressione per rischio: nella pagina del ciclo «Proponi la regressione» elenca i
 // casi con il punteggio e i motivi calcolati da Regia (elemento cambiato nella versione, file in
 // comune con il lavoro passato, applicazione dipendente), anche senza AI; si spuntano e si
 // aggiungono al ciclo. Con l'AI finta accesa l'ordine e la prima riga vengono dal modello e la

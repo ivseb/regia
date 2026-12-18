@@ -1,4 +1,4 @@
-// Scheda «Documenti» del progetto (simulazione Voltaria, G16): le pagine di documentazione collegate al
+// Scheda «Documenti» del progetto (simulazione Voltaria): le pagine di documentazione collegate al
 // progetto (la stessa relazione dei «Documenti collegati»), «Scrivi la scheda di progetto» (pagina dal
 // modello, già collegata) e «Collega una pagina esistente». Chi non scrive in nessuno spazio legge e basta.
 import { ProjectBriefHistory } from "./ProjectBriefHistory";
@@ -25,7 +25,7 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
   const [linking, setLinking] = useState(false);
   const [pick, setPick] = useState("");
   const writable = (spaces.data?.items ?? []).filter((s) => s.rights.write);
-  // Un documento del piano si mostra una volta sola, con lo stato del piano (verifica di usabilità, P6): qui restano le pagine
+  // Un documento del piano si mostra una volta sola, con lo stato del piano: qui restano le pagine
   // che il piano non conosce. La query è quella della scheda del piano, che sta sopra.
   const plan = useQuery({
     queryKey: ["pianodoc", "project", refKey],

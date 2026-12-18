@@ -1,4 +1,4 @@
-// Verifica per compiti, seconda ondata (C): le regole e le proposte della scorecard a parole, «Coinvolgi un
+// Le regole e le proposte della scorecard a parole, «Coinvolgi un
 // team» dalla sintesi, chi deve stimare gli impatti (con «Sollecita»), la stima nel budget proposto e chi
 // decide, lo stato dei progetti dalla graduatoria, «Impatti nel tempo» sulla richiesta, il fornitore del
 // work package, le notifiche del portale e l'aiuto sotto i commenti. Le chiavi iniziano con «ondata2.c.».

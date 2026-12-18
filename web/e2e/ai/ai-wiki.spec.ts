@@ -1,4 +1,4 @@
-// AI, ondata 4 (replica/ai.md): la wiki personale nel profilo. Senza AI si scrive a mano (pagina
+// AI: la wiki personale nel profilo. Senza AI si scrive a mano (pagina
 // con i link agli elementi, modifica, differenze, annullamento); «aggiungi alla wiki» dalla scheda e
 // da una risposta dell'assistente; con il fornitore finto l'assistente aggiorna la wiki e la sua
 // modifica si annulla dal registro. Tutto in un'organizzazione creata apposta.

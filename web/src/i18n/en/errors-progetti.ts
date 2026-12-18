@@ -68,7 +68,7 @@ export default {
   "errors.validation.work.item_type_invalid": "Type not allowed: choose one of {types}.",
   "errors.validation.type.archive_in_use": "The type has {count} items: it can only be archived when it has none.",
 
-  // Project and supplier errors, third wave of usability fixes (G24, G25).
+  // Project and supplier errors, third wave of usability fixes.
   "errors.validation.projects.revoke_reason": "Explain why the acceptance must be revoked.",
   "errors.validation.projects.revoke_status":
     "Only an acceptance can be revoked: the progress claim or deliverable isn't accepted.",

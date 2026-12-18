@@ -1,4 +1,4 @@
-// Portale del richiedente, verifica di usabilità (10/12): fasi in parole da richiedente, come è finita una richiesta,
+// Portale del richiedente: fasi in parole da richiedente, come è finita una richiesta,
 // cosa è stato consegnato, allegati nel modulo, riepilogo con «dopo l'invio», notifiche raggruppate.
 import type { Source } from "../types";
 
@@ -64,7 +64,7 @@ export default {
   "portale.home.hideClosed": "Nascondi le chiuse",
   "portale.home.noneOpen": "Nessuna richiesta aperta.",
 
-  // «Sollecita» (C7).
+  // «Sollecita».
   "portale.sollecita.button": "Sollecita",
   "portale.sollecita.title": "Sollecita chi la segue",
   "portale.sollecita.what":

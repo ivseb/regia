@@ -7,7 +7,7 @@ import { grantorsText, useGrantors } from "../../chiConcede";
 
 /**
  * In testa a «Piano dei test» e «Cicli», per chi può solo consultare: quale ruolo serve e chi lo
- * concede (seconda verifica per compiti, ondata B). Prima si leggeva solo dentro un ciclo.
+ * concede. Prima si leggeva solo dentro un ciclo.
  */
 export function RoleNote({ text }: { text: string }) {
   const t = useT();

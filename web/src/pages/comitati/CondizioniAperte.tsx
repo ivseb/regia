@@ -1,4 +1,4 @@
-// Condizioni dell'approvazione non ancora soddisfatte (rifiniture dopo la quarta ondata; G12 della terza):
+// Condizioni dell'approvazione non ancora soddisfatte:
 // nella Sintesi della richiesta e nella Panoramica del progetto (le condizioni delle sue richieste).
 // «Avvia l'esecuzione» con condizioni aperte chiede conferma e motivazione (projects/condizioni_avvio.go);
 // qui si vede prima che cosa manca e a chi tocca, con la richiesta da aprire.

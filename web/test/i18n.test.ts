@@ -1,6 +1,6 @@
 // Catalogo dei testi (web/src/i18n): stesse chiavi e segnaposto in italiano e inglese, nessuna
 // chiave doppia tra le aree, ogni `code` degli errori del backend ha la sua voce, e la
-// funzione t() con interpolazione, plurali e formati. `pnpm test`.
+// funzione t con interpolazione, plurali e formati. `pnpm test`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";

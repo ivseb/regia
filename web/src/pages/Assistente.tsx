@@ -1,5 +1,5 @@
 import { AiMark } from "../AiMark";
-// Pannello «Assistente» (replica/ai.md, ondata 1: primo uso). La persona fa una domanda,
+// Pannello «Assistente». La persona fa una domanda,
 // l'assistente legge con gli strumenti e con i permessi della persona e risponde con i link
 // agli elementi; le scritture arrivano come proposte da confermare o rifiutare qui. Compare
 // solo con l'AI accesa e un modello configurato: senza, il resto dell'app non cambia.
@@ -140,7 +140,7 @@ function Message({ m, onProposal }: { m: ChatMessage; onProposal: (p: Proposal) 
       {tools.length > 0 && (
         <span className="text-[12px] text-muted">{t("ai.panel.usedTools", { tools: tools.join(", ") })}</span>
       )}
-      {/* Wiki personale (ondata 4): la risposta si aggiunge a mano alla wiki. */}
+      {/* Wiki personale: la risposta si aggiunge a mano alla wiki. */}
       {m.text.trim() && <WikiAdd text={m.text} compact />}
     </div>
   );

@@ -1,4 +1,4 @@
-// Configurazione → Gate di rilascio (piano, passo 21, fase 4; replica/devsecops.md §3.5):
+// Configurazione → Gate di rilascio (passo 21):
 // regole per ambiente con anteprima «cosa succederebbe ora», chi approva gli override e la
 // mappatura dei controlli della pipeline sui controlli GRC (evidenze automatiche).
 import { isProposed } from "../quattroOcchiModel";

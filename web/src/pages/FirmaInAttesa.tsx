@@ -1,4 +1,4 @@
-// «Firma in attesa» (verifica di usabilità, L9): per una richiesta di approvazione aperta dice chi la aspetta,
+// «Firma in attesa»: per una richiesta di approvazione aperta dice chi la aspetta,
 // da quando, entro quando, e dà le azioni: «Sollecita», «Scala a…» (riassegna il passo) e «Ritira». È un
 // componente unico, fatto dei pezzi che c'erano già sui cancelli di fase (RitiraApprovazione.tsx,
 // RiassegnaPasso.tsx); lo usa il documento controllato (Knowledge.tsx). Il server dice chi può cosa
@@ -37,7 +37,7 @@ export function FirmaInAttesa({ request, onDone }: { request: ApprovalRequestMor
         ))}
         {request.can_withdraw && <WithdrawApproval requestId={request.id} kind="stage" onDone={onDone} />}
       </div>
-      {/* L9: «Scala a…» dice di chi è il passo e che la persona la sceglie chi scala. */}
+      {/* «Scala a…» dice di chi è il passo e che la persona la sceglie chi scala. */}
       {open
         .filter((s) => s.can_reassign)
         .map((s) => (

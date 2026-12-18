@@ -1,4 +1,4 @@
-// «Modelli comuni dei documenti» (quinta ondata di correzioni di usabilità): i modelli di pagina che
+// «Modelli comuni dei documenti»: i modelli di pagina che
 // valgono in tutti gli spazi. Li gestisce l'amministratore e chi è responsabile dell'area
 // «Documenti», che prima non aveva una strada: non amministra nessuno spazio, quindi non vedeva le
 // impostazioni dove stavano. Si apre dalla pagina Impostazioni.

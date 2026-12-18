@@ -1,4 +1,4 @@
-// Tinte stabili per persone, fasi, tipi e unità (replica/mockup/interfaccia-colori.html).
+// Tinte stabili per persone, fasi, tipi e unità.
 // Restituiscono un modulo: il colore vero lo dà la classe m-<modulo> (styles.css) o var(--m-<modulo>).
 import type { UiModule } from "./moduleIcon";
 

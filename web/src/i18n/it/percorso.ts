@@ -1,4 +1,4 @@
-// Percorso guidato dell'amministratore (ondata «semplicità»). Chiavi con prefisso «percorso.».
+// Percorso guidato dell'amministratore. Chiavi con prefisso «percorso.».
 import type { Source } from "../types";
 
 export default {

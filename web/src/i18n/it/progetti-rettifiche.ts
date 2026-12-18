@@ -1,6 +1,6 @@
-// Progetti e fornitori, terza ondata di correzioni di usabilità: chi decide sui SAL (G20), annullare
-// un'accettazione (G24), invitare il contatto del fornitore (G25), scadenza del progetto (G27),
-// coerenza tra progetto, work package e richiesta (G28), collegare una richiesta (F4).
+// Progetti e fornitori,: chi decide sui SAL, annullare
+// un'accettazione, invitare il contatto del fornitore, scadenza del progetto,
+// coerenza tra progetto, work package e richiesta, collegare una richiesta.
 import type { Source } from "../types";
 
 export default {

@@ -1,4 +1,4 @@
-// Progetti, passo 3: baseline del piano, tolleranze e change request (replica/progetti.md §3).
+// Progetti, passo 3: baseline del piano, tolleranze e change request.
 import type { Source } from "../types";
 
 export default {

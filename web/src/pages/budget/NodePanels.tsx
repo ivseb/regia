@@ -1,5 +1,5 @@
 // Pannelli di un nodo dell'albero dei budget: storia dei movimenti, «Ripartisci» con anteprima,
-// «Chiedi trasferimento», aggiunta di un figlio e dettagli (replica/budget.md §6).
+// «Chiedi trasferimento», aggiunta di un figlio e dettagli.
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {

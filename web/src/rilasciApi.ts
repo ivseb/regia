@@ -99,7 +99,7 @@ export type ReleaseRow = {
   running_in?: string[];
   /** Dichiarato a mano, senza pipeline. */
   manual?: ManualDecl | null;
-  /** Quando esce: dal change o dal piano (L26). */
+  /** Quando esce: dal change o dal piano. */
   finestra?: Finestra | null;
 };
 
@@ -198,7 +198,7 @@ export type ReleaseDetail = {
   }[];
   removed?: { key: string; reason: string; baseline: boolean; at: string }[];
   release: Release;
-  /** Quando esce: dal change o dal piano (L26). */
+  /** Quando esce: dal change o dal piano. */
   finestra?: Finestra | null;
   /** Intervallo dei commit: (from, to]. from nullo = primo rilascio del servizio nell'ambiente. */
   window: { from: string | null; to: string; previous_version: string | null };
@@ -206,7 +206,7 @@ export type ReleaseDetail = {
   /** Elementi del rilascio che chi guarda non può leggere. */
   hidden: number;
   commits: number;
-  /** Chi guarda può collegare il change del rilascio a una richiesta (G22). */
+  /** Chi guarda può collegare il change del rilascio a una richiesta. */
   can_link_request?: boolean;
   /** Il rilascio pianificato: con status «planned» la pipeline non l'ha ancora dichiarato. */
   plan?: ReleasePlan | null;
@@ -553,7 +553,7 @@ export type Certification = {
   path: string;
   /** C'è un controllo GRC mappato sulla sorgente «certification»: la generazione registra un'evidenza. */
   evidence_mapped: boolean;
-  /** Chi guarda può collegare il change a una richiesta (G22). */
+  /** Chi guarda può collegare il change a una richiesta. */
   can_link_request?: boolean;
   /** Chi può concedere il ruolo «Release manager» (per chi non può generare). */
   grantors?: string[];

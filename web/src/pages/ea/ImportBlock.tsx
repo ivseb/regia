@@ -1,4 +1,4 @@
-// Import ed export del catalogo esteso (replica/architettura-ea.md §7): CSV di capability o
+// Import ed export del catalogo esteso: CSV di capability o
 // dipendenze, catalogo completo in JSON. Prima una prova senza salvare, poi la conferma.
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";

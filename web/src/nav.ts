@@ -26,14 +26,14 @@ export type NavItem = {
   /** La voce resta da sola nel menu snello, anche se la sua pagina fa parte di un gruppo («Comitati»). */
   solo?: boolean;
 };
-/** Ogni sezione ha un modulo (colore, replica/mockup/interfaccia-colori.html) e un'icona; senza icona quella del modulo. */
+/** Ogni sezione ha un modulo (colore) e un'icona; senza icona quella del modulo. */
 export type NavSection = { label: string; module: UiModule; icon?: IconKey; items: NavItem[] };
 
 /** Numeri accanto alle voci (code di lavoro dell'utente). */
 export type NavCounts = {
   /**
    * «Da fare»: tutto ciò che chiede un'azione (decisioni, valutazioni, verifiche, impatti, tempo, menzioni, e
-   * dalla verifica di usabilità G1 richieste da far avanzare, progetti, test, sicurezza, scadenze normative,
+   * richieste da far avanzare, progetti, test, sicurezza, scadenze normative,
    * auditor, controlli e prese visione): il totale di /todo/count.
    */
   todo?: number;
@@ -89,16 +89,16 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     { to: "/cabina", label: tr("shell.menu.portfolio") },
     { to: "/campagne", label: tr("campagna.title") },
     // Chi siede in un organo (presidente, segretario o membro) trova le sedute come voce propria,
-    // «Comitati», non come terza scheda del Portafoglio (verifica per compiti).
-    // L'amministratore la vede sempre, anche senza sedere in un organo (verifica Voltaria, G3).
+    // «Comitati», non come terza scheda del Portafoglio.
+    // L'amministratore la vede sempre, anche senza sedere in un organo.
     me?.active_tenant?.committees || has("tenant.admin")
       ? { to: "/governance", label: tr("ondata.compiti.nav.committees"), solo: true, match: "/governance" }
       : { to: "/governance", label: tr("shell.nav.governance") },
-    // Budget e costi (piano, passi 11 e 12): solo per finanza e PMO.
+    // Budget e costi: solo per finanza e PMO.
     ...(has("finance.read") ? [{ to: "/finanza", label: tr("shell.nav.finance") }] : []),
-    // Budget gerarchico (replica/budget.md): l'albero dei budget; ciò che si vede lo decide il database.
+    // Budget gerarchico: l'albero dei budget; ciò che si vede lo decide il database.
     ...(has("element.read") ? [{ to: "/budget", label: tr("budget.nav.tree") }] : []),
-    // Indicatori configurabili e monitoraggio per eccezione (ondata 5, C15).
+    // Indicatori configurabili e monitoraggio per eccezione.
     ...(has("element.read")
       ? [
           { to: "/indicatori", label: tr("indicatori.nav") },
@@ -122,7 +122,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
       : []),
   ];
 
-  // Progetti (replica/progetti.md): il piano del PM sopra le epiche.
+  // Progetti: il piano del PM sopra le epiche.
   const projects: NavItem[] = has("element.read")
     ? [
         { to: "/progetti", label: names.plural("project", tr("shell.nav.projects")) },
@@ -130,7 +130,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
       ]
     : [];
 
-  // Work management (piano, passi 10 e 18).
+  // Work management.
   const delivery: NavItem[] = [
     { to: "/delivery/board", label: tr("shell.nav.board") },
     { to: "/delivery/backlog", label: tr("shell.nav.backlog") },
@@ -146,7 +146,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     },
     // Gestione dei test (modulo «testing», spento di default): piano, cicli ed esecuzione.
     ...(has("element.read") ? [{ to: "/test", label: tr("testing.nav.menu") }] : []),
-    // Rilasci (R1): la pagina del release manager e di chi li segue sta in Delivery, non solo sotto DevSecOps;
+    // Rilasci: la pagina del release manager e di chi li segue sta in Delivery, non solo sotto DevSecOps;
     // il pulsante «Pianifica un rilascio» è visibile a tutti e dice chi lo concede. Con il calendario è una voce sola.
     ...(has("element.read")
       ? [
@@ -157,10 +157,10 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
   ];
 
   // L'ex sezione «Governance» è divisa per modulo: rischi e conformità, DevSecOps, documenti, architettura.
-  // «Governance» resta il nome della pagina di demand (replica/design.md, «Vocabolario e lingua»).
+  // «Governance» resta il nome della pagina di demand («Vocabolario e lingua»).
   const readEl = has("element.read");
   const grc: NavItem[] = [
-    // Spazio dell'auditor (ondata 3, C6): per chi ha il permesso di audit.
+    // Spazio dell'auditor: per chi ha il permesso di audit.
     ...(has("grc.audit") ? [{ to: "/audit-spazio", label: tr("shell.nav.auditSpace") }] : []),
     // Lettura per modulo: la voce c'è per chi legge almeno uno dei tre registri o può segnalare.
     // Chi non legge i registri ma ha rischi o incidenti suoi (titolare, segnalatore) la tiene: lì trova i suoi.
@@ -169,12 +169,12 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
       : []),
     // Conformità (piano, passo 20): con grc.read o grc.admin; senza, la voce non compare.
     ...(has("grc.read", "grc.admin") ? [{ to: "/conformita", label: tr("shell.nav.compliance") }] : []),
-    // Vista DPO (ondata 3): con privacy.read o privacy.write.
+    // Vista DPO: con privacy.read o privacy.write.
     ...(has("privacy.read", "privacy.write") ? [{ to: "/privacy", label: tr("shell.nav.privacy") }] : []),
     // Scadenze di deroghe, eccezioni, piani di rimedio e test di sicurezza: scheda di Rischi e conformità
     // (la coda la filtra il database per chi guarda).
     ...(readEl ? [{ to: "/scadenze", label: tr("deroghe.nav.scadenze") }] : []),
-    // Revisione degli accessi (G35): il responsabile degli accessi ha la sua voce, non solo ⌘K. Conta il
+    // Revisione degli accessi: il responsabile degli accessi ha la sua voce, non solo ⌘K. Conta il
     // permesso vero e proprio: l'amministratore ("*") la trova già nell'indice della Configurazione.
     ...(perms.includes("access.review")
       ? [
@@ -185,7 +185,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
           },
         ]
       : []),
-    // Continuità operativa (verifica di usabilità, F21): per chi ne è responsabile sta anche qui, accanto a
+    // Continuità operativa: per chi ne è responsabile sta anche qui, accanto a
     // rischi e conformità, non solo come nona scheda di Architettura. Conta il permesso vero e proprio, come
     // per la revisione degli accessi: l'amministratore ("*") la trova nella scheda e in ⌘K, e il suo menu
     // resta corto. Con il modulo spento la voce sparisce (pathVisible).
@@ -259,7 +259,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     ...(has("tenant.admin", "finance.write") || managesAny(me, "organization")
       ? [{ to: "/configurazione/calendari", label: tr("calendari.nav") }]
       : []),
-    // Continuità: categorie d'impatto, orizzonti e tipi di test (F21; come nell'indice della Configurazione).
+    // Continuità: categorie d'impatto, orizzonti e tipi di test (come nell'indice della Configurazione).
     ...(has("continuity.admin", "tenant.admin")
       ? [{ to: "/configurazione/continuita", label: tr("continuita.config.title") }]
       : []),
@@ -269,7 +269,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     ...(isAdmin ? [{ to: "/configurazione/modelli-di-piano", label: tr("pianodoc.nav.templates") }] : []),
     // Tipi di elemento: nomi, icone e colori per tenant (tenant.admin).
     ...(isAdmin ? [{ to: "/configurazione/tipi", label: tr("shell.nav.types") }] : []),
-    // Status report e portale (piano, passi 13 e 14): governo del portafoglio o amministratore.
+    // Status report e portale: governo del portafoglio o amministratore.
     ...(has("portfolio.admin", "tenant.admin")
       ? [{ to: "/configurazione/avanzamento", label: tr("shell.nav.progress") }]
       : []),
@@ -320,7 +320,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
 
   // Indice per obiettivo: la casa unica delle impostazioni (compare solo a chi ne ha almeno una).
   if (config.length > 0) config.unshift({ to: "/configurazione", label: tr("casa.nav.config") });
-  // Menu personale: «Da fare» è la prima voce (ondata 2, proposta 1), poi le Attività (gli avvisi).
+  // Menu personale: «Da fare» è la prima voce, poi le Attività (gli avvisi).
   const personal: NavItem[] = [
     ...(me.active_tenant?.discovery ? [{ to: "/discovery", label: tr("discovery.name") }] : []),
     { to: "/da-fare", label: tr("dafare.nav.todo"), count: c.todo, more: c.todoMore, hot: true },
@@ -375,10 +375,10 @@ export const DEVSECOPS_TABS = [
   "/devsecops/vulnerabilita",
   "/sicurezza/test",
 ];
-/** Rilasci e il loro calendario: una voce di Delivery con due schede (R1, L26). */
+/** Rilasci e il loro calendario: una voce di Delivery con due schede. */
 export const RILASCI_TABS = ["/rilasci", "/change/calendario"];
 export const GRC_TABS = ["/rischi", "/conformita", "/privacy", "/audit-spazio", "/scadenze"];
-/** Il cruscotto con il monitoraggio per eccezione e gli indicatori (ondata 5, C15): una voce sola con le schede. */
+/** Il cruscotto con il monitoraggio per eccezione e gli indicatori: una voce sola con le schede. */
 export const DASHBOARD_TABS = ["/cruscotto", "/monitoraggio", "/indicatori"];
 
 /**
@@ -392,7 +392,7 @@ const single = (m: NavItem[], hub: () => NavItem): NavItem[] => (m.length === 1 
 const firstOf = (m: NavItem[], order: string[]) => order.find((to) => m.some((x) => x.to === to)) ?? m[0].to;
 
 /**
- * Dove porta «Rischi e conformità»: alla scheda del lavoro di chi apre (verifica per compiti). L'auditor
+ * Dove porta «Rischi e conformità»: alla scheda del lavoro di chi apre. L'auditor
  * al suo spazio, il risk manager (e l'amministratore) ai rischi, il compliance officer alla conformità,
  * il DPO alla privacy; prima la voce apriva i rischi a tutti, anche a chi non li gestisce.
  */
@@ -421,7 +421,7 @@ const GROUPS: Group[] = [
     make: (m) =>
       single(m, () => ({ to: firstOf(m, DASHBOARD_TABS), label: tr("shell.nav.dashboard"), also: DASHBOARD_TABS })),
   },
-  // Due nomi per due pagine (A10): chi ha la finanza apre «Finanza», che ha il budget come scheda; chi vede solo l'albero
+  // Due nomi per due pagine: chi ha la finanza apre «Finanza», che ha il budget come scheda; chi vede solo l'albero
   // dei budget apre «Budget». Un nome solo portava a due pagine diverse secondo il ruolo.
   { of: (to) => FINANCE.includes(to), make: (m) => [{ to: m[0].to, label: m[0].label, also: FINANCE }] },
   // DevSecOps: i pannelli sono schede (Vista d'insieme, Sviluppo, Ambienti, Vulnerabilità); i Rilasci stanno in Delivery; la voce ha il nome della sezione,

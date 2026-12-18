@@ -1,4 +1,4 @@
-// Campagna di demand per esercizio (ondata 5, C11): si crea dall'esercizio, si apre, il censimento mette le
+// Campagna di demand per esercizio: si crea dall'esercizio, si apre, il censimento mette le
 // richieste in ordine con la linea del plafond tracciata tra due righe, la chiusura scrive la baseline. A 375 px
 // il censimento è una lista a schede, senza scorrimento orizzontale.
 import { test, expect } from "@playwright/test";

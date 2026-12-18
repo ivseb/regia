@@ -1,4 +1,4 @@
-// Configurazione → Consumo dell'AI (replica/ai.md §1 e §4): il registro delle chiamate del mese,
+// Configurazione → Consumo dell'AI: il registro delle chiamate del mese,
 // con il budget, i totali per funzione, persona e modello e le ultime chiamate (hash del prompt,
 // mai il contenuto). Solo per chi amministra l'organizzazione.
 import { useState } from "react";

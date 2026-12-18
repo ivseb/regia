@@ -1,5 +1,5 @@
 import { useMeetingApi } from "../../cabSessionApi";
-// Correggere una decisione di comitato registrata per errore (verifica di usabilità, G11). Prima
+// Correggere una decisione di comitato registrata per errore. Prima
 // dell'approvazione del verbale la correggono il presidente o il segretario; dopo, il verbale non cambia e
 // il presidente registra una rettifica, un atto nuovo che rimanda alla decisione. In entrambi i casi la
 // richiesta riceve l'esito giusto e la motivazione resta nella storia.

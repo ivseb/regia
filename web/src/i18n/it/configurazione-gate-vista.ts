@@ -1,7 +1,7 @@
 import type { Source } from "../types";
 
 // Configurazione del gate: la vista d'insieme «che cosa controlla», le versioni delle regole e
-// l'impatto di una modifica (verifica di usabilità A5, A6, A7, K14).
+// l'impatto di una modifica.
 export default {
   "configurazione.gatevista.titolo": "Gate di produzione: che cosa controlla",
   "configurazione.gatevista.intro":

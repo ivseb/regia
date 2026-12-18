@@ -1,4 +1,4 @@
-// Notifica al DPO di una possibile violazione di dati personali (verifica di usabilità, G33): Notifications.tsx.
+// Notifica al DPO di una possibile violazione di dati personali: Notifications.tsx.
 import type { Source } from "../types";
 
 export default {

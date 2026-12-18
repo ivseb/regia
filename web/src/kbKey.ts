@@ -1,4 +1,4 @@
-// Chiave proposta per un nuovo spazio dei documenti (simulazione Voltaria, F80): le iniziali delle parole e le cifre
+// Chiave proposta per un nuovo spazio dei documenti (simulazione Voltaria): le iniziali delle parole e le cifre
 // che contano, almeno tre caratteri quando il nome lo permette. «Progetti 2026» dava «P2»: ora «PRO26».
 
 /** Chiave proposta dal nome (al massimo 10 caratteri, maiuscole e cifre). */

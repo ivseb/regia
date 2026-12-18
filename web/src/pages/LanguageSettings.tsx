@@ -11,7 +11,7 @@ import { useMe } from "../shell";
 import { ErrorNote, SectionTitle } from "../ui";
 
 // Profilo, sezione «Lingua»: la scelta personale (nulla = segue l'organizzazione) e, per chi
-// ha tenant.admin, la lingua predefinita dell'organizzazione (replica/lingua.md).
+// ha tenant.admin, la lingua predefinita dell'organizzazione.
 
 const nameOf = (l: string | null | undefined) => LANGUAGES.find((x) => x.key === l)?.name ?? "";
 const asLang = (v: string): Lang | null => (isLang(v) ? v : null);

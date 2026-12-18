@@ -1,4 +1,4 @@
-// Scorciatoie da tastiera globali (piano, passo 16; replica/usabilita.md, proposta 10).
+// Scorciatoie da tastiera globali (passo 16).
 // Qui resta solo ciò che serve al guscio: l'ascolto dei tasti. La palette dei comandi, il
 // pannello «?» e il dialogo «+ Crea» si caricano alla prima apertura (palette.tsx, tastiera.tsx).
 import { useCallback, useEffect, useRef } from "react";
@@ -64,7 +64,7 @@ export function createKinds(me: Me | undefined | null, workKinds: CreateKind[] =
   if (moduleOn(me, "knowledge")) out.push("document");
   if (moduleOn(me, "grc") && has("risk.admin")) out.push("risk");
   // Chi non governa il registro ma può segnalare (stesso permesso di «Segnala un rischio» in /rischi):
-  // la segnalazione ha il suo modulo, che «+ Crea» apre (seconda verifica per compiti, ondata B).
+  // la segnalazione ha il suo modulo, che «+ Crea» apre.
   else if (moduleOn(me, "grc") && has("element.write", "risk.report")) out.push("risk_report");
   if (moduleOn(me, "grc") && has("element.write", "incident.manage")) out.push("incident");
   // Le creazioni semplici dei moduli accesi: applicazione per chi gestisce il catalogo, caso di test per chi scrive i test.

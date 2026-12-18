@@ -1,4 +1,4 @@
-// Il gate nelle pagine dei rilasci (verifica di usabilità K12 e L31): «Bloccato dal gate di produzione: perché»,
+// Il gate nelle pagine dei rilasci: «Bloccato dal gate di produzione: perché»,
 // con i motivi e il collegamento alla regola, e «Andato avanti senza il via libera pieno», che dice in chiaro
 // chi ha accettato (un override, il gate in avviso, la pipeline che non ha atteso). Il server risponde
 // in devsecops/gate_rilascio.go; i motivi sono quelli del pannello del gate (ReasonList).
@@ -129,7 +129,7 @@ export function GateDelRilascio({
   const blockedTitle = stop.every((g) => g.production)
     ? t("rilasci.gate.bloccato")
     : t("rilasci.gate.environmentBlock");
-  // L28: una versione già in produzione non si valuta «adesso»: si dice che cosa rispose il gate quando fu installata.
+  // una versione già in produzione non si valuta «adesso»: si dice che cosa rispose il gate quando fu installata.
   const installate = gates.filter((g) => g.recorded && !g.accepted);
   if (
     !coverage.checks.length ||

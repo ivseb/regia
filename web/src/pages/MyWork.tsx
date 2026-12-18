@@ -1,7 +1,7 @@
 // Il mio lavoro: gli elementi assegnati a me in tutti gli spazi (story, task, bug, ma anche
 // impatti e valutazioni), raggruppati per fase: prima in corso, poi da fare, poi i chiusi
 // degli ultimi sette giorni. In fondo le voci di piano dei progetti in cui la persona lavora
-// (work package e attività dei suoi team, G29), su cui registra le ore.
+// (work package e attività dei suoi team), su cui registra le ore.
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -133,7 +133,7 @@ export function MyWork() {
                       >
                         {it.key}
                       </Link>
-                      {/* Il titolo apre l'elemento, come la chiave (verifica di usabilità L17). */}
+                      {/* Il titolo apre l'elemento, come la chiave. */}
                       <Link
                         to="/e/$key"
                         params={{ key: it.key }}
@@ -188,7 +188,7 @@ export function MyWork() {
         {mine.data && !term && open === 0 && plan.length === 0 && (
           <p className="m-0 text-muted">{t("lavoro.mywork.noOpen")}</p>
         )}
-        {/* L17: la prima parte è vuota ma il lavoro c'è, nei progetti: lo dice e porta lì. */}
+        {/* la prima parte è vuota ma il lavoro c'è, nei progetti: lo dice e porta lì. */}
         {mine.data && open === 0 && plan.length > 0 && (
           <p className="m-0 text-muted" data-testid="mywork-solo-progetti">
             {t("lavoro.mywork.noOpenPlan", { count: plan.length })}{" "}

@@ -1,4 +1,4 @@
-// Agenda prenotabile degli organi (ondata 5, C10): l'organo pubblica le finestre, chi porta un progetto ne
+// Agenda prenotabile degli organi: l'organo pubblica le finestre, chi porta un progetto ne
 // prenota una con nota e allegato, a seduta svolta si promette la data dell'esito e poi lo si consegna.
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, uniq } from "../fixtures";
@@ -50,7 +50,7 @@ test("agenda prenotabile: pubblica, prenota con allegato, promette la data e con
   await expectNoHorizontalScroll(page);
 
   // Chi porta il progetto prenota la finestra, con una nota e un allegato.
-  // Fuori dal processo (P14): «Altro» → «Porta a un comitato…»; la scheda «Agenda degli organi» non c'è più.
+  // Fuori dal processo: «Altro» → «Porta a un comitato…»; la scheda «Agenda degli organi» non c'è più.
   await page.goto(`/e/${prj.key}`);
   await expect(page.getByRole("tab", { name: "Agenda degli organi" })).toHaveCount(0);
   await page.getByLabel("Altro: altre azioni").click();

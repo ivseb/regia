@@ -1,4 +1,4 @@
-// Componente comune «modifica → anteprima → pubblica» (replica/usabilita.md, proposta 7A):
+// Componente comune «modifica → anteprima → pubblica»:
 // bozza locale che sopravvive a un cambio di pagina, «n modifiche non salvate», «Cosa cambia»
 // (differenze con la versione pubblicata), impatto previsto, Pubblica e Scarta.
 import { useEffect, useRef, useState, type ReactNode } from "react";

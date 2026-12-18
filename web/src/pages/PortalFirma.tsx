@@ -19,7 +19,7 @@ export function PortalFirma({ step }: { step: string }) {
   const q = useQuery({ queryKey: ["firma", step], queryFn: () => testingApi.stepSign(step), retry: false });
   const [note, setNote] = useState("");
   const [done, setDone] = useState<"approved" | "rejected" | null>(null);
-  // C22: firmare e respingere non si annullano: prima una conferma con il riepilogo di cosa succede.
+  // firmare e respingere non si annullano: prima una conferma con il riepilogo di cosa succede.
   const [confirm, setConfirm] = useState<"approved" | "rejected" | null>(null);
   const decide = useInvioUnico({
     mutationFn: (d: "approved" | "rejected") => dafareApi.decide(step, d, note.trim()).then(() => d),
@@ -50,7 +50,7 @@ export function PortalFirma({ step }: { step: string }) {
             {t("test.firma.gone")}
           </p>
         )}
-        {/* C23: se è già deciso, l'esito sta in cima e la frase che chiede di accettare non c'è più. */}
+        {/* se è già deciso, l'esito sta in cima e la frase che chiede di accettare non c'è più. */}
         {!done && d?.decided && <Decided d={d.decided} review={d.kind === "test_acceptance" ? d.review : undefined} />}
         {done && (
           <p role="status" className="m-0 border-l-[3px] border-ok pl-3 text-[14.5px]" data-testid="firma-registrata">
@@ -119,7 +119,7 @@ export function PortalFirma({ step }: { step: string }) {
                   </div>
                 ) : (
                   <div className="flex flex-col gap-2">
-                    {/* C20: cosa succede per ogni scelta, scritto sotto il pulsante. */}
+                    {/* cosa succede per ogni scelta, scritto sotto il pulsante. */}
                     <div className="flex flex-wrap gap-x-6 gap-y-3">
                       <span className="flex max-w-xs flex-col gap-1">
                         <button
@@ -155,7 +155,7 @@ export function PortalFirma({ step }: { step: string }) {
   );
 }
 
-/** C23: l'esito della decisione già presa, in cima alla pagina. C24: con che cosa si è deciso, dalla fotografia dei dati. */
+/** l'esito della decisione già presa, in cima alla pagina; con che cosa si è deciso, dalla fotografia dei dati. */
 function Decided({ d, review }: { d: StepDecided; review?: AcceptanceReview }) {
   const t = useT();
   const rejected = d.outcome === "rejected";
@@ -181,7 +181,7 @@ function Decided({ d, review }: { d: StepDecided; review?: AcceptanceReview }) {
   );
 }
 
-/** C24: «Al momento della firma: 3 criteri su 3 soddisfatti, 3 casi su 3 superati, nessun difetto aperto». */
+/** «Al momento della firma: 3 criteri su 3 soddisfatti, 3 casi su 3 superati, nessun difetto aperto». */
 function AtSign({ r }: { r: AcceptanceReview }) {
   const t = useT();
   if (!r.snapshot_at)
@@ -210,7 +210,7 @@ function AcceptanceBody({ r, decided }: { r: AcceptanceReview; decided: boolean 
   const t = useT();
   return (
     <div className="flex flex-col gap-5">
-      {/* C18: il ciclo può essere ancora aperto: la frase dice lo stato vero. */}
+      {/* il ciclo può essere ancora aperto: la frase dice lo stato vero. */}
       <p className="m-0 max-w-3xl text-[15px]">
         {decided
           ? t("test.firma.acceptanceIntroDecided", {
@@ -286,7 +286,7 @@ function AcceptanceBody({ r, decided }: { r: AcceptanceReview; decided: boolean 
   );
 }
 
-/** C19: in cima, in parole semplici, quello che non va: prove fallite, non fatte, difetti gravi aperti. */
+/** in cima, in parole semplici, quello che non va: prove fallite, non fatte, difetti gravi aperti. */
 function Riepilogo({ r, decided }: { r: AcceptanceReview; decided: boolean }) {
   const t = useT();
   const failed = r.cases.filter((c) => c.status === "failed" || c.status === "blocked").length;

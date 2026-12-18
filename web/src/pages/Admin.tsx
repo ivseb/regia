@@ -1032,7 +1032,7 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
         ) : (
           <div className="flex flex-col gap-1.5">
             <span className="text-[12.5px] text-muted">{t("configurazione.admin.laSospensioneChiudeLe")}</span>
-            {/* Prima della sospensione: cosa resta senza responsabile e a chi passarlo (G36). */}
+            {/* Prima della sospensione: cosa resta senza responsabile e a chi passarlo. */}
             <SospensioneConConsegne memberId={x.id} pending={suspend.isPending} onSuspend={() => suspend.mutate()} />
           </div>
         )}

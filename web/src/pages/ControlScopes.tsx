@@ -1,4 +1,4 @@
-// «Dove serve» del controllo con «Non si applica qui» (verifica di usabilità, G31).
+// «Dove serve» del controllo con «Non si applica qui».
 //
 // Ogni perimetro in cui il controllo serve (un'applicazione, un processo, un'entità legale o
 // tutta l'organizzazione) si può dichiarare «non applicabile», con la motivazione. La rotta è

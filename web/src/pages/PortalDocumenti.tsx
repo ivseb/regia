@@ -1,4 +1,4 @@
-// Portale: i documenti da scrivere (esito dell'ondata 6 §5, internal/api/portale_documenti.go). Chi il piano
+// Portale: i documenti da scrivere (internal/api/portale_documenti.go). Chi il piano
 // documentale indica come autore, per esempio la referente di business per i requisiti di business, scrive qui la
 // sola pagina del suo documento: la legge, la scrive con l'editor a blocchi, salva le versioni e la manda in
 // revisione. Non vede lo spazio dei documenti né le altre pagine. Il blocco dell'editor è lo stesso della Knowledge:
@@ -235,7 +235,7 @@ function Reader({
         </p>
       )}
       {!sent && <Situation d={d} inReview={inReview} rejected={rejected} />}
-      {/* Chi l'ha mandato in revisione può sollecitare chi non risponde o ritirare la richiesta (L9). */}
+      {/* Chi l'ha mandato in revisione può sollecitare chi non risponde o ritirare la richiesta. */}
       {inReview && lr && lr.status === "pending" && (lr.can_remind || lr.can_withdraw || lr.due_at) && (
         <FirmaDelDocumento lr={lr} />
       )}

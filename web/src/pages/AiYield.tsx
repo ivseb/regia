@@ -1,4 +1,4 @@
-// Riquadro «Resa delle proposte» nella pagina del consumo dell'AI (ondata 0): per funzione,
+// Riquadro «Resa delle proposte» nella pagina del consumo dell'AI: per funzione,
 // quante proposte sono nate, quante accettate (anche dopo averle cambiate), scartate, in attesa
 // o non riuscite, il tasso di accettazione e il costo per proposta accettata. Stessi permessi
 // del consumo: il riquadro compare solo dove la pagina si vede già.

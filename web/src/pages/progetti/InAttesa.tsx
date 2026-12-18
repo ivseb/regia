@@ -1,4 +1,4 @@
-// SAL e deliverable in attesa di accettazione (verifica di usabilità, G23): un passo invece di cinque.
+// SAL e deliverable in attesa di accettazione: un passo invece di cinque.
 // La Panoramica del progetto li elenca con il collegamento al work package e la decisione in linea;
 // «Da fare» usa la stessa decisione (SupplierDecide). Le API sono quelle del pannello del fornitore.
 import { useState, type FormEvent, type ReactNode } from "react";

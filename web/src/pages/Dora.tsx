@@ -1,5 +1,5 @@
 import { Delivery } from "./devsecops/Presidio";
-// Metriche di consegna (DevSecOps, fase 5a; replica/devsecops.md §3.6): le quattro chiavi DORA
+// Metriche di consegna: le quattro chiavi DORA
 // dai rilasci, dai deploy, dai controlli e dagli incidenti già in Regia.
 // - DoraPage: /devsecops/metriche, cruscotto con trend, grafici, confronto e approfondimento;
 // - DoraCard: riquadro compatto nella pagina dell'applicazione e del team;

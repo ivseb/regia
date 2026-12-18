@@ -1,4 +1,4 @@
-// Lingua dell'interfaccia, passo 2, area governance (replica/lingua.md): le pagine di
+// Lingua dell'interfaccia, passo 2, area governance: le pagine di
 // conformità, rischi, incidente, vulnerabilità e DevSecOps si aprono in inglese e non
 // lasciano parole italiane tipiche dell'interfaccia. La lingua viene dal browser
 // (Accept-Language), perché la persona non ha scelto: non tocca gli altri test.

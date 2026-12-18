@@ -1,4 +1,4 @@
-// Verifica per compiti, seconda ondata (C): chi parte dalla schermata dove arriva trova il passo successivo.
+// Chi parte dalla schermata dove arriva trova il passo successivo.
 // Le regole di «Cosa succede dopo» e i voti proposti si leggono a parole (i codici in un dettaglio per esperti);
 // dalla sintesi «Coinvolgi un team» apre l'analisi sul modulo con le etichette; il passaggio fermo per le stime
 // dice quale team deve stimare e si sollecita; il budget proposto parte dalla stima e dice chi decide; dalla
@@ -23,7 +23,7 @@ test("demand manager: le regole di «Cosa succede dopo» e i voti proposti si le
 
   await login(page, "dm");
   await page.goto(`/e/${key}`);
-  // Le regole che scattano stanno chiuse (C35), dentro «Cosa succede dopo» chiuso: si aprono dal titolo.
+  // Le regole che scattano stanno chiuse, dentro «Cosa succede dopo» chiuso: si aprono dal titolo.
   await apriSezione(page, "Cosa succede dopo");
   const regole = page.getByTestId("regole-che-scattano").first();
   await expect(regole).not.toHaveAttribute("open", "");

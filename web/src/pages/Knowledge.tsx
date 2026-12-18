@@ -56,7 +56,7 @@ import { FirmaInAttesa } from "./FirmaInAttesa";
 import { useRegolaDocumenti } from "./useRegolaDocumenti";
 import type { ApprovalRequestMore } from "../approvazioniApi";
 
-// Knowledge (piano, passo 19; replica/knowledge.md): «Documenti» con gli spazi e le pagine
+// Knowledge (passo 19): «Documenti» con gli spazi e le pagine
 // recenti, spazio con l'albero delle pagine e la ricerca, pagina con indice automatico,
 // versioni e confronto, documento controllato con revisione e approvazione. L'editor si
 // carica solo quando si modifica (KnowledgeEditor.tsx).
@@ -245,7 +245,7 @@ export function KnowledgeHome() {
   const [filter, setFilter] = useState("");
   const term = filter.trim().toLocaleLowerCase();
   const spaces = (h?.spaces ?? []).filter((s) => (s.key + " " + s.name).toLocaleLowerCase().includes(term));
-  // «Nuovo documento» con la scelta dello spazio (seconda verifica per compiti, ondata B): prima da
+  // «Nuovo documento» con la scelta dello spazio: prima da
   // qui si poteva solo creare uno spazio, e il documento si cercava entrando in uno spazio.
   const writable = (h?.spaces ?? []).filter((s) => s.rights.write && !s.archived);
   return (
@@ -772,7 +772,7 @@ function SpaceTree({ view, current, onPick }: { view: SpaceView; current?: strin
   const t = useT();
   const qc = useQueryClient();
   const idx = useMemo(() => indexTree(view.pages), [view.pages]);
-  // I documenti dei progetti stanno sotto il loro progetto, chiuso tranne quello della pagina aperta (N21): nello
+  // I documenti dei progetti stanno sotto il loro progetto, chiuso tranne quello della pagina aperta: nello
   // spazio di tutti i progetti l'elenco era lungo un centinaio di righe.
   const openFor = () =>
     new Set([...ancestors(idx, current), ...(projectOf(idx, current) ? ["project:" + projectOf(idx, current)] : [])]);
@@ -1849,7 +1849,7 @@ export function SpaceSettings({ spaceKey }: { spaceKey: string }) {
           canCreate={sp.rights.manage}
           error={templates.error}
         />
-        {/* Archiviare lo spazio (verifica di usabilità, F16): esce dall'elenco, le pagine restano. */}
+        {/* Archiviare lo spazio: esce dall'elenco, le pagine restano. */}
         {sp.rights.manage && (
           <section
             className="flex flex-col gap-2"
@@ -1908,7 +1908,7 @@ export function SpaceSettings({ spaceKey }: { spaceKey: string }) {
   );
 }
 
-/** Gli spazi archiviati che chi guarda amministra (verifica di usabilità, F16): si riaprono dalle impostazioni. */
+/** Gli spazi archiviati che chi guarda amministra: si riaprono dalle impostazioni. */
 function ArchivedSpaces() {
   const t = useT();
   const q = useQuery({ queryKey: ["kb", "archived-spaces"], queryFn: kb.archivedSpaces, staleTime: 60_000 });
@@ -1955,7 +1955,7 @@ export function TemplatesSection({
 }) {
   const t = useT();
   const qc = useQueryClient();
-  // Revisione periodica in mesi (0 = nessuna) e archiviazione (verifica di usabilità, F17).
+  // Revisione periodica in mesi (0 = nessuna) e archiviazione.
   const [edit, setEdit] = useState<{
     id?: string;
     key: string;
@@ -2327,7 +2327,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
   >(null);
   const [printing, setPrinting] = useState(false);
   const wide = !useNarrow();
-  // L5: un documento del piano documentale di un progetto parte dalle briciole del progetto, da cui si torna all'elenco.
+  // un documento del piano documentale di un progetto parte dalle briciole del progetto, da cui si torna all'elenco.
   const owner = useQuery({
     queryKey: ["pianodoc", "page", p.key],
     enabled: moduleOn(useMe().data, "projects"),
@@ -2499,7 +2499,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
             onControl={() => setDialog("control")}
           />
         )}
-        {/* Il documento controllato si sceglie da qui, non solo dal menu «Altro» (seconda verifica per compiti, ondata B). */}
+        {/* Il documento controllato si sceglie da qui, non solo dal menu «Altro». */}
         {!p.controlled && d.rights.write && !history && (
           <NonControllato pageKey={p.key} onControl={() => setDialog("control")} />
         )}
@@ -2716,7 +2716,7 @@ function ControlledPanel({
   const [pending, setPending] = useState<{ to: string; label: string } | null>(null);
   const [comment, setComment] = useState("");
   // «Invia in revisione» chiede conferma con chi lo riceve (e avvisa se il documento è vuoto); dopo, resta scritto
-  // a chi è andato, in vista (verifica di usabilità L10, L11).
+  // a chi è andato, in vista.
   const [askSend, setAskSend] = useState<{ to: string; label: string } | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const panel = useRef<HTMLElement>(null);
@@ -2815,7 +2815,7 @@ function ControlledPanel({
           </span>
         )}
       </div>
-      {/* K2: chi firma e perché, sempre in vista: i nomi, la regola che li decide e (a chi può) il collegamento. */}
+      {/* chi firma e perché, sempre in vista: i nomi, la regola che li decide e (a chi può) il collegamento. */}
       <div className="flex flex-col gap-1 text-[13px]" data-testid="chi-firma-e-perche">
         {d.reviewers.some((r) => d.approvers.some((s) => s.id === r.id)) && (
           <p className="m-0 text-flag">{t("progetti.governance.docs")}</p>
@@ -2842,7 +2842,7 @@ function ControlledPanel({
         <ComeSiFirma />
       </div>
       {active && <ApprovalSteps steps={active.steps} onDone={refresh} />}
-      {/* Chi aspetta le firme: da quando, entro quando, sollecito, scala e ritira (L9). */}
+      {/* Chi aspetta le firme: da quando, entro quando, sollecito, scala e ritira. */}
       {active && <FirmaInAttesa request={active as ApprovalRequestMore} onDone={refresh} />}
       {!active &&
         p.state_category === "todo" &&
@@ -2962,7 +2962,7 @@ function ControlledPanel({
       )}
       {p.state && <ProposteProcesso refKey={p.key} phase={p.state} />}
       <ErrorNote error={move.error ?? reviewed.error} />
-      {/* K9: l'errore dice cosa manca; qui c'è il punto dove si rimedia davvero per un documento. */}
+      {/* l'errore dice cosa manca; qui c'è il punto dove si rimedia davvero per un documento. */}
       {move.error instanceof ApiError && move.error.code === "validation.approval.role_missing_control" && (
         <button type="button" className="touch-44 self-start text-[13px] text-accent underline" onClick={onControl}>
           {t("knowledge.main.panel.label")}
@@ -2980,7 +2980,7 @@ function ControlledPanel({
   );
 }
 
-/** Da dove vengono revisori e approvatori (K2): la riga del piano documentale del progetto, con il collegamento
+/** Da dove vengono revisori e approvatori: la riga del piano documentale del progetto, con il collegamento
  * alla regola; altrimenti la scelta fatta in «Documento controllato». */
 function ChiFirmaDaDove({ pageKey }: { pageKey: string }) {
   const t = useT();
@@ -3040,7 +3040,7 @@ function ApprovalSteps({ steps, onDone }: { steps: Step[]; onDone: () => void })
               {DECISIONS[s.decision] ?? s.decision}
               {s.decided_by ? ` · ${s.decided_by}` : ""}
             </span>
-            {/* K1: un passo «devono firmare tutti» dice chi ha già firmato e quante firme mancano. */}
+            {/* un passo «devono firmare tutti» dice chi ha già firmato e quante firme mancano. */}
             {s.everyone && s.decision === "pending" && (
               <span className="basis-full pl-8 text-[12.5px] text-muted" data-testid="passo-firme">
                 {(s.signed ?? []).length > 0
@@ -3329,7 +3329,7 @@ function MoveDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
 function ControlDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
   const t = useT();
   const qc = useQueryClient();
-  // K6: la finestra si apre con la periodicità che il documento ha già; se non ne ha, «Nessuna»: chi salva non
+  // la finestra si apre con la periodicità che il documento ha già; se non ne ha, «Nessuna»: chi salva non
   // attiva una revisione periodica senza saperlo.
   const [controlled, setControlled] = useState(true);
   const [months, setMonths] = useState<string>(d.page.review_months ? String(d.page.review_months) : "");
@@ -3483,7 +3483,7 @@ function ControlDialog({ d, onClose }: { d: PageDetail; onClose: () => void }) {
 }
 
 /** Pagina non controllata: «Bozza · non controllato». Se il piano documentale del progetto l'ha segnata completa (l'autore
- * l'ha consegnata, senza approvatori), lo dice con le parole del piano: le due pagine non si contraddicono (N5). */
+ * l'ha consegnata, senza approvatori), lo dice con le parole del piano: le due pagine non si contraddicono. */
 function NonControllato({ pageKey, onControl }: { pageKey: string; onControl: () => void }) {
   const t = useT();
   const doc = useQuery({
@@ -3508,7 +3508,7 @@ function NonControllato({ pageKey, onControl }: { pageKey: string; onControl: ()
           <summary className="cursor-pointer">{t("knowledge.source.rules")}</summary>
           {t(completo ? "knowledge.nonControllato.completo.testo" : "ondata2.b.doc.bozza.testo")}
         </details>
-        {/* K2: se il piano documentale indica già chi firma, lo si dice prima di controllare il documento. */}
+        {/* se il piano documentale indica già chi firma, lo si dice prima di controllare il documento. */}
         {doc.data?.project && doc.data.approvers.length > 0 && (
           <span className="text-muted" data-testid="non-controllato-firmano">
             {t("knowledge.nonControllato.firmano", { names: doc.data.approvers.join(", ") })}
@@ -3522,7 +3522,7 @@ function NonControllato({ pageKey, onControl }: { pageKey: string; onControl: ()
   );
 }
 
-/** K1: come si firma un documento controllato (tutti o uno) secondo la regola vigente, con il collegamento alla regola
+/** come si firma un documento controllato (tutti o uno) secondo la regola vigente, con il collegamento alla regola
  * solo per chi può cambiarla. */
 function ComeSiFirma() {
   const t = useT();

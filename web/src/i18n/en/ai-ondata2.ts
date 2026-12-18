@@ -1,4 +1,4 @@
-// AI, wave 2 (replica/ai.md): MCP server, graph questions, streaming, budget notice.
+// AI, wave 2: MCP server, graph questions, streaming, budget notice.
 import type { Translation } from "../types";
 import type it from "../it/ai-ondata2";
 

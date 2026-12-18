@@ -1,4 +1,4 @@
-// «Da fare» completo (verifica di usabilità, G1, G23, F21): la richiesta inviata si prende in carico
+// «Da fare» completo: la richiesta inviata si prende in carico
 // dalla pagina; quella rimandata torna al richiedente con il motivo e si rinvia da lì; il SAL del
 // fornitore si accetta in un passo, dalla Panoramica del progetto e da «Da fare»; sul telefono niente
 // scorrimento laterale.

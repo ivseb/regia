@@ -1,4 +1,4 @@
-// Requester portal, usability review (C2, C7, C11, C12, C13, C15, B1, B2, B7, B10): questions from whoever follows the
+// Requester portal, usability review: questions from whoever follows the
 // request with a reply field, the reply to a request sent back to draft, what we will ask of you, step dates, contacts
 // of the people following it, "Correct" and "Report a correction", the request followed from Regia.
 import type { Source } from "../types";

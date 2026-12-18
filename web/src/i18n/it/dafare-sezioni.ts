@@ -1,4 +1,4 @@
-// «Da fare» completo (verifica di usabilità, G1 e G23): le sezioni con tutto il lavoro della persona
+// «Da fare» completo: le sezioni con tutto il lavoro della persona
 // (richieste da far avanzare, progetti, test, sicurezza, scadenze normative, richieste dell'auditor,
 // controlli da rivedere e approvare, prese visione) e i SAL in attesa nella Panoramica del progetto.
 import type { Source } from "../types";
@@ -99,7 +99,7 @@ export default {
   "dafare.s.rejected": "{key}: respinto.",
   "dafare.s.group": "Azioni su {key}",
 
-  // Panoramica del progetto (G23)
+  // Panoramica del progetto
   "dafare.s.ov.hint": "Il fornitore ha dichiarato o consegnato: accetta da qui, o respingi spiegando perché.",
   "dafare.s.ov.readOnly": "Accetta o respinge chi pianifica il progetto.",
 } satisfies Source;

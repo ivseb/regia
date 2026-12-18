@@ -1,4 +1,4 @@
-// Campagna di demand per esercizio (ondata 5, C11): elenco, pagina a schede, fascia del portale.
+// Campagna di demand per esercizio: elenco, pagina a schede, fascia del portale.
 import type { Source } from "../types";
 
 export default {

@@ -1,4 +1,4 @@
-// Banda in testa all'incidente (replica/usabilita.md, sezione 4): la prossima notifica normativa
+// Banda in testa all'incidente: la prossima notifica normativa
 // con il conto alla rovescia, e l'invito a portare avanti o chiudere l'incidente quando ha una
 // data di risoluzione ma la fase è ferma. Sta sopra le schede, quindi si vede subito anche sul
 // telefono; i pulsanti hanno un bersaglio di almeno 44 px.

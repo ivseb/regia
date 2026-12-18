@@ -64,7 +64,7 @@ export default {
   "errors.validation.audit.sample_size_invalid": "La dimensione del campione va da 1 a 200.",
   "errors.validation.audit.severity_invalid": "Gravità non ammessa: bassa, media, alta o critica.",
 
-  // Errori di «Chi approva» per la condizione libera di una regola (C13).
+  // Errori di «Chi approva» per la condizione libera di una regola.
   "errors.validation.chi_approva.if_invalid": "La regola {rule} ha una condizione che non si capisce: {error}",
   "errors.validation.chi_approva.if_order":
     "La regola {rule} non scatta mai: una regola prima, senza condizione, vale già per tutti i casi. Mettila per ultima.",
@@ -101,7 +101,7 @@ export default {
   // Messaggi di «Chi può farlo» (internal/api/chi_fa_cosa.go).
   "errors.validation.chi_puo.perm": "Permesso sconosciuto: non si può dire chi lo ha.",
 
-  // Errori dei comandi per cambiare ciò che si vede (conformità gestibile, C13-C21).
+  // Errori dei comandi per cambiare ciò che si vede (conformità gestibile).
   "errors.validation.devsecops.campaign_closed_edit": "Una campagna chiusa non si modifica: aprine una nuova.",
   "errors.validation.risk.fix_reason": "Spiega perché si corregge: resta nella storia.",
   "errors.validation.risk.fix_not_sent": "Si corregge solo un invio già registrato.",

@@ -1,4 +1,4 @@
-// Le azioni di due voci del «Da fare» (verifica di usabilità, C16 e C33):
+// Le azioni di due voci del «Da fare»:
 // - «Il richiedente chiede di chiuderla»: chi segue la richiesta la chiude o risponde senza chiuderla;
 // - «Proposta per il comitato»: il segretario la aggiunge alla prossima seduta o dice perché no.
 import { useState } from "react";

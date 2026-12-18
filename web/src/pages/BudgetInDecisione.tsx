@@ -1,4 +1,4 @@
-// Le righe del budget per chi lo decide (verifica di usabilità, G6; internal/api/approvazioni_budget.go):
+// Le righe del budget per chi lo decide (internal/api/approvazioni_budget.go):
 // lo sponsor non ha il permesso della finanza, ma vede le voci della versione in decisione e cosa cambia
 // rispetto alla precedente.
 import { useState } from "react";
@@ -10,7 +10,7 @@ import { useT } from "../i18n/react";
 import { centsToInput, fmtMonth, parseMoney, versionLabel } from "./finance-ui";
 
 type BudgetReview = {
-  /** Chi guarda decide l'ultimo passo e può indicare un importo approvato più basso (G9). */
+  /** Chi guarda decide l'ultimo passo e può indicare un importo approvato più basso. */
   can_set_amount?: boolean;
   budget: Budget & { approved_target_cents?: number | null; presented_cents?: number | null };
   previous: Budget | null;
@@ -27,7 +27,7 @@ const setApprovedAmount = (stepId: string, cents: number | null) =>
     { approved_cents: cents },
   );
 
-/** «Importo approvato» (G9): chi chiude la catena può approvare meno del presentato, prima di decidere. */
+/** «Importo approvato»: chi chiude la catena può approvare meno del presentato, prima di decidere. */
 function ImportoApprovato({ stepId, review }: { stepId: string; review: BudgetReview }) {
   const t = useT();
   const qc = useQueryClient();

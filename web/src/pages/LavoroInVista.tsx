@@ -1,4 +1,4 @@
-// Il lavoro dello sviluppatore sulla pagina di una story, di un task o di un bug (verifica di usabilità, L15 e L16):
+// Il lavoro dello sviluppatore sulla pagina di una story, di un task o di un bug:
 // «Ho finito» ha un solo pulsante principale (manda in revisione) con chi rivede; «Registra ore» sta in alto,
 // vicino al titolo, e i criteri di accettazione stanno al centro, non solo nella colonna dei campi.
 import { useState } from "react";

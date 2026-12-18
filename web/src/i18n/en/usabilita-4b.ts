@@ -1,6 +1,6 @@
-// Usability review, fourth wave (4B): control scopes (G31), handover on suspension (G36),
-// requirement editing (G26), document spaces and templates (F16, F17), risks reported by anyone
-// (F18), deletion and archiving (F20).
+// Usability review, fourth wave: control scopes, handover on suspension,
+// requirement editing, document spaces and templates, risks reported by anyone
+//, deletion and archiving.
 import type { Translation } from "../types";
 import type it from "../it/usabilita-4b";
 

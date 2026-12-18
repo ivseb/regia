@@ -1,4 +1,4 @@
-// Mattoni dell'agenda prenotabile (ondata 5, C10): date, finestre, allegati e il segno «in ritardo».
+// Mattoni dell'agenda prenotabile: date, finestre, allegati e il segno «in ritardo».
 import { collab } from "../../api";
 import { fmtDate, fmtTime } from "../../i18n/format";
 import { useT } from "../../i18n/react";

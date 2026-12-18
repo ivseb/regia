@@ -1,5 +1,5 @@
 // Date, numeri, valute e durate con Intl, nella lingua della persona. Niente «it-IT» scritto
-// a mano nei componenti: si usa loc() o una di queste funzioni.
+// a mano nei componenti: si usa loc o una di queste funzioni.
 import { getLang, lookup } from "./core.ts";
 import { LANGUAGES } from "./languages.ts";
 

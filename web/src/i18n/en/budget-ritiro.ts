@@ -1,4 +1,4 @@
-// Budget e trasferimenti ritirati dall'approvazione (verifica di usabilità, B1): Finance.tsx.
+// Budget e trasferimenti ritirati dall'approvazione: Finance.tsx.
 import type { Translation } from "../types";
 import type it from "../it/budget-ritiro";
 

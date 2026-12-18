@@ -1,4 +1,4 @@
-// API delle metriche DORA delle quattro chiavi (DevSecOps, fase 5a; replica/devsecops.md §3.6).
+// API delle metriche DORA delle quattro chiavi.
 // Modulo a parte, caricato con la pagina «Metriche di consegna»: il bundle iniziale non cresce.
 import { call } from "./api";
 

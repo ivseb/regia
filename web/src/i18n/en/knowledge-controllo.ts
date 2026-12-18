@@ -1,4 +1,4 @@
-// “Controlled document” dialog: after changing who signs an already approved document, offer the new review (K6).
+// “Controlled document” dialog: after changing who signs an already approved document, offer the new review.
 import type { Translation } from "../types";
 import type it from "../it/knowledge-controllo";
 

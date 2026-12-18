@@ -33,7 +33,7 @@ import {
   type SentenceAction,
 } from "./rulePhrases";
 
-// Regole a frase (replica/usabilita.md, proposta 6): «Quando [evento] solo se [condizione] allora
+// Regole a frase: «Quando [evento] solo se [condizione] allora
 // [azioni]». Il formato salvato è quello di sempre (Rule: on, when, actions): qui cambia solo il
 // modo di leggerlo e di compilarlo. Le azioni offerte sono quelle che il motore esegue davvero.
 // Le frasi (eventi, azioni, regola intera) stanno in rulePhrases.ts, provate con `pnpm test`.

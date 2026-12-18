@@ -1,4 +1,4 @@
-// Costruttore unico di condizioni (replica/usabilita.md, proposta 6): il modello a gruppi.
+// Costruttore unico di condizioni: il modello a gruppi.
 // Una condizione è una lista di alternative («oppure»); ogni alternativa è un gruppo di righe
 // tutte vere («e»). È esattamente la forma del linguaggio di condizioni, quindi ogni testo
 // valido e fatto di righe semplici si converte in gruppi e torna uguale, senza perdite.

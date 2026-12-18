@@ -52,7 +52,7 @@ test("portale: tornata da te in evidenza, motivo in vista e «Salva e invia» al
   await expect(page.getByRole("region", { name: "Perché è tornata da te" })).toContainText(motivo);
   // «Controlla e invia» invia davvero; si può anche solo salvare.
   await expect(page.getByRole("button", { name: "Salva le modifiche" })).toBeVisible();
-  // La domanda del rimando ha una risposta obbligatoria: senza, «Salva e invia» resta spento (C13).
+  // La domanda del rimando ha una risposta obbligatoria: senza, «Salva e invia» resta spento.
   await expect(page.getByRole("button", { name: "Salva e invia" })).toBeDisabled();
   await page
     .getByTestId("portale-risposta-rimando-modulo")

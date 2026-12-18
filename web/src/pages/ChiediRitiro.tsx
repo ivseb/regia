@@ -1,4 +1,4 @@
-// «Chiedi il ritiro o una modifica» (verifica di usabilità, F14). Dopo la presa in carico il richiedente
+// «Chiedi il ritiro o una modifica». Dopo la presa in carico il richiedente
 // non ha più passaggi sulla richiesta e non sa come chiedere di ritirarla o di cambiarla. Qui lo scrive:
 // la domanda va nei commenti con una menzione al demand manager, che la ritira («Ritira su richiesta del
 // richiedente», nel processo di partenza) o la rimanda in bozza. Nessun passaggio nuovo per il richiedente:

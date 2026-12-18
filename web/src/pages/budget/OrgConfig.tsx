@@ -1,4 +1,4 @@
-// Configurazione → Organizzazione (replica/budget.md §6, passo 1): albero delle unità con aggiunta, spostamento
+// Configurazione → Organizzazione (passo 1): albero delle unità con aggiunta, spostamento
 // (trascinando o con «Sposta in…»), archiviazione, codice di centro di costo, responsabile e persone con ruolo;
 // ricerca di una persona; import CSV con anteprima e conferma. La visibilità dei budget segue questo albero.
 import { useMemo, useRef, useState, type DragEvent } from "react";

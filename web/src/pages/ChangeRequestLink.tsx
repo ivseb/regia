@@ -1,4 +1,4 @@
-// «Collega a una richiesta» sul change (verifica di usabilità, G22): nella certificazione del change e
+// «Collega a una richiesta» sul change: nella certificazione del change e
 // nella pagina del rilascio. Prima si faceva solo in Configurazione → DevSecOps scrivendo la chiave;
 // ora lo fa chi lavora sulla richiesta (demand manager, PM, PMO) con il selettore delle richieste.
 // Il server (devsecops/change_link.go) dice chi può (can_link_request) e lo ricontrolla al salvataggio.

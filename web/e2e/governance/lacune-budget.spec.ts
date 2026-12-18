@@ -45,7 +45,7 @@ async function nuovoBudget(page: import("@playwright/test").Page, s: Awaited<Ret
   await page.goto("/finanza");
   await scegli(page.getByRole("combobox", { name: "Esercizio", exact: true }), new RegExp(s.fyName));
   await page.getByRole("button", { name: "Nuovo budget" }).click();
-  // La richiesta si sceglie per nome (G18), non si digita la chiave.
+  // La richiesta si sceglie per nome, non si digita la chiave.
   await scegli(page.getByTestId("budget-elemento"), new RegExp(s.key), { cerca: s.key });
   return page.getByRole("region", { name: "Attinge da" });
 }

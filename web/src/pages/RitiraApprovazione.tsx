@@ -1,4 +1,4 @@
-// Ritiro e sollecito di una richiesta di approvazione (approvazioniApi.ts; verifica di usabilità, B1 e G8).
+// Ritiro e sollecito di una richiesta di approvazione (approvazioniApi.ts).
 // Si usano nella sezione Approvazioni di una richiesta (ElementSections.tsx) e nella finanza (Finance.tsx)
 // per i budget inviati e i trasferimenti in attesa.
 import { useState } from "react";
@@ -77,7 +77,7 @@ export function RemindApproval({
   noDueText?: string;
 }) {
   const t = useT();
-  // Chi ha ricevuto il sollecito (L8): «mandato a Anna, Bruno» invece di «mandato a chi deve decidere».
+  // Chi ha ricevuto il sollecito: «mandato a Anna, Bruno» invece di «mandato a chi deve decidere».
   const [sent, setSent] = useState<string[] | null>(null);
   const run = useMutation({
     mutationFn: () => approvazioniApi.remind(request.id),

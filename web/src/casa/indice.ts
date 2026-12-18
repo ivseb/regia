@@ -1,4 +1,4 @@
-// Indice «Configurazione» (replica/usabilita.md, proposta 7A): tutte le pagine di impostazioni,
+// Indice «Configurazione»: tutte le pagine di impostazioni,
 // anche quelle sparse nelle pagine operative, organizzate per obiettivo. L'elenco serve alla
 // pagina `/configurazione` e alla palette ⌘K (`configEntries`): una sola fonte.
 import type { Me } from "../api";
@@ -142,7 +142,7 @@ const DEFS: Def[] = [
     perms: ["element.read"],
     editPerms: ["element.write", "tenant.admin"],
   },
-  // Modelli comuni a tutti gli spazi: anche per chi ha solo l'area «Documenti» (quinta ondata).
+  // Modelli comuni a tutti gli spazi: anche per chi ha solo l'area «Documenti».
   {
     id: "docTemplates",
     goal: "organization",

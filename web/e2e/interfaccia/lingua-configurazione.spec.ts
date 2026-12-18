@@ -1,4 +1,4 @@
-// Lingua dell'interfaccia (replica/lingua.md, passo 2), area configurazione: le pagine di
+// Lingua dell'interfaccia (passo 2), area configurazione: le pagine di
 // configurazione e amministrazione si aprono in inglese (browser in inglese, nessuna scelta
 // personale) e non lasciano parole italiane del prodotto. I nomi dei tipi, dei campi e dei
 // processi sono dati dell'organizzazione e possono restare in italiano.

@@ -1,6 +1,6 @@
 // Configurazione → Moduli: quali parti del prodotto usa l'organizzazione. Un modulo spento
 // sparisce da menu, ⌘K e pagine e le sue funzioni non rispondono più; i dati restano e tornano
-// visibili riaccendendolo (replica/usabilita.md, sezione 6 punto 5).
+// visibili riaccendendolo (sezione 6 punto 5).
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";

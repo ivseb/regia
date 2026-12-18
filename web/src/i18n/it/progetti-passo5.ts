@@ -1,5 +1,5 @@
 // Progetti, passo 5: budget e status report sul progetto, «In arrivo dai progetti», perimetro, ritiro
-// della change request in approvazione, tolleranze del progetto (replica/progetti.md §3, §6, §8).
+// della change request in approvazione, tolleranze del progetto.
 import type { Source } from "../types";
 
 export default {

@@ -1,4 +1,4 @@
-// «Da fare» → «Agenda degli organi» (ondata 5, C10): per chi presiede o verbalizza un organo prenotabile, le
+// «Da fare» → «Agenda degli organi»: per chi presiede o verbalizza un organo prenotabile, le
 // date da promettere dopo una seduta e gli esiti promessi da consegnare, con la scadenza in evidenza.
 // Dati: /todo, campo agenda (internal/api/dafare_agenda.go). La voce apre la seduta, dove si promette e si consegna.
 import { Link } from "@tanstack/react-router";

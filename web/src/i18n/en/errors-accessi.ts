@@ -95,7 +95,7 @@ export default {
 
   "errors.validation.chi_puo.perm": "Unknown permission: we cannot say who has it.",
 
-  // Errors of the commands to change what is shown (manageable compliance, C13-C21).
+  // Errors of the commands to change what is shown (manageable compliance).
   "errors.validation.devsecops.campaign_closed_edit": "A closed campaign cannot be edited: open a new one.",
   "errors.validation.risk.fix_reason": "Explain why you are correcting: it stays in the history.",
   "errors.validation.risk.fix_not_sent": "Only a recorded submission can be corrected.",

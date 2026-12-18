@@ -1,4 +1,4 @@
-// «Chi approva»: il nome della cosa su cui si decide nelle frasi di «Cosa cambia se pubblichi» (K10) e «Nuovo caso» (K7). 10/12/2026.
+// «Chi approva»: il nome della cosa su cui si decide nelle frasi di «Cosa cambia se pubblichi» e «Nuovo caso». 10/12/2026.
 import type { Source } from "../types";
 
 export default {

@@ -51,9 +51,9 @@ test("lo sviluppatore vede la consegna; vede «Budget», la finanza «Finanza»;
   const nav = page.getByRole("navigation", { name: NAV });
   await expect(nav.getByRole("link", { name: "Board dei team", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: /^Timesheet/ })).toBeVisible();
-  // Chi scrive trova «Rilasci» in Delivery (R1): non deve cercarlo sotto DevSecOps.
+  // Chi scrive trova «Rilasci» in Delivery: non deve cercarlo sotto DevSecOps.
   await expect(nav.getByRole("link", { name: "Rilasci", exact: true })).toBeVisible();
-  // Due nomi per due pagine (A10): chi vede solo il budget apre «Budget», chi ha la finanza «Finanza».
+  // Due nomi per due pagine: chi vede solo il budget apre «Budget», chi ha la finanza «Finanza».
   await expect(nav.getByRole("link", { name: "Budget", exact: true })).toHaveAttribute("href", "/budget");
   await expect(nav.getByRole("link", { name: "Finanza", exact: true })).toHaveCount(0);
 

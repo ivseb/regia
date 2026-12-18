@@ -54,7 +54,7 @@ import { ApriApprovazione, BudgetChiDecide } from "./BudgetChiDecide";
 import { COST_TYPES, ElementPick } from "./budget/ElementPick";
 import { Markdown } from "../markdown";
 
-// Pagina Finanza (demand.md §9-10, schermate D08 e D09): esercizi, budget e trasferimenti;
+// Pagina Finanza (docs/sviluppo/demand.md §9-10): esercizi, budget e trasferimenti;
 // voci di costo con filtri; import CSV in due tempi; tariffe e ore; earned value; struttura.
 // Solo per chi ha finance.read; le modifiche chiedono finance.write (il server verifica).
 
@@ -268,7 +268,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
   const [editingFY, setEditingFY] = useState(false);
   // L'invio di «Crea e invia» non riuscito: la bozza è nata e si apre, con l'errore scritto lì.
   const [unsent, setUnsent] = useState<{ id: string; error: unknown } | null>(null);
-  // Percorso guidato dalla richiesta (G18): con «?richiesta=» si apre l'esercizio giusto (quello del
+  // Percorso guidato dalla richiesta: con «?richiesta=» si apre l'esercizio giusto (quello del
   // budget già avviato, o del periodo di competenza della richiesta) e la bozza aperta o il modulo nuovo.
   const guide = useBudgetGuide(ov, richiesta);
   const guided = useRef("");
@@ -1116,7 +1116,7 @@ function NewBudget({
       setLines([{ ...lines[0], amount: centsToInput(estimate) }]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, estimate, element]);
-  // «Crea e invia» (G18): la bozza nasce e va subito in approvazione, un passo invece di due.
+  // «Crea e invia»: la bozza nasce e va subito in approvazione, un passo invece di due.
   const create = useInvioUnico({
     mutationFn: async (send: boolean) => {
       const b = await financeApi.createBudget({
@@ -2892,7 +2892,7 @@ function EVDetail({ refKey, currency }: { refKey: string; currency: string }) {
 // Struttura: categorie, fonti, cambi, impostazioni
 // ---------------------------------------------------------------------
 
-/** Una fonte di finanziamento: nome e codice, con «Rinomina» e «Disattiva»/«Riattiva» per chi scrive (F13). */
+/** Una fonte di finanziamento: nome e codice, con «Rinomina» e «Disattiva»/«Riattiva» per chi scrive. */
 function FundingSourceRow({ f, canWrite }: { f: FundingSource; canWrite: boolean }) {
   const t = useT();
   const invalidate = useInvalidate();
@@ -3175,7 +3175,7 @@ function StructureTab({ ov }: { ov: FinOverview }) {
       </section>
       <section className="flex flex-col gap-3">
         <SectionTitle>{t("budget.fin.fontiDiFinanziamento")}</SectionTitle>
-        {/* F13: ogni fonte si rinomina e si disattiva; quella spenta resta sulle righe che la usano. */}
+        {/* ogni fonte si rinomina e si disattiva; quella spenta resta sulle righe che la usano. */}
         <Table
           head={
             <>

@@ -1,4 +1,4 @@
-// Verifica di usabilità, C16, C17, C33, C37, C39:
+// Ritiro e proposta al comitato:
 // - «Non mi serve più» nella richiesta del portale: ritira subito (con conferma) in Inviata, dalla presa in carico
 //   chiede di chiuderla e chi la segue la trova in «Da fare»;
 // - «Proponi al comitato» sulla richiesta: il segretario la trova in «Da fare» e la aggiunge alla seduta, con la
@@ -145,7 +145,7 @@ test("telefono: la richiesta nel portale con «Non mi serve più» entra in 375 
   await page.setViewportSize({ width: 375, height: 800 });
   await login(page, "richiedente");
   await page.goto(`/portale/richieste/${key}`);
-  // C1: chi è in più organizzazioni ha il selettore nella testata del portale, su una riga.
+  // chi è in più organizzazioni ha il selettore nella testata del portale, su una riga.
   const org = page.getByRole("banner").getByRole("combobox", { name: "Organizzazione" });
   await expect(org).toBeVisible();
   expect((await page.getByRole("banner").boundingBox())!.height).toBeLessThan(76);

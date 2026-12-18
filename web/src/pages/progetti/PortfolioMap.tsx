@@ -1,4 +1,4 @@
-// Progetti, passo 6: mappa dei semafori del portafoglio (replica/progetti.md §6 «Programma e portafoglio»).
+// Progetti, passo 6: mappa dei semafori del portafoglio.
 // I progetti che l'utente legge, raggruppati per programma, con un semaforo per ambito: tempi, budget,
 // perimetro, rischi e conflitti. I semafori li deduce il server dagli stessi numeri della Panoramica; qui si
 // filtrano. Il budget di chi non lo vede resta «non visibile».

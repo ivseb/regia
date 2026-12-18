@@ -1,7 +1,7 @@
 // «Cosa vuoi fare?» in cima a Configurazione: le domande frequenti di chi configura senza essere
 // tecnico (responsabili di sicurezza, architetture, PMO, legale), ognuna con il link all'azione.
 // Come le voci dell'indice (indice.ts): si vede solo se la persona ha il permesso di farla e se
-// il modulo della pagina è acceso. Una domanda per compito (quinta ondata): dove c'è un'azione
+// il modulo della pagina è acceso. Una domanda per compito: dove c'è un'azione
 // pronta (poche domande, anteprima, conferma) è lei la strada principale, e l'aiuto dice dove si fa
 // la versione completa.
 import type { Me } from "../api";
@@ -16,7 +16,7 @@ type Def = {
   text: Key;
   /** Una riga che spiega dove si fa, quando il link da solo non basta. */
   hint?: Key;
-  /** Parole con cui la si cerca (K16: «ferie», «sostituto»…), oltre a quelle del testo. */
+  /** Parole con cui la si cerca («ferie», «sostituto»…), oltre a quelle del testo. */
   keys?: Key;
   to: string;
   search?: Record<string, string>;

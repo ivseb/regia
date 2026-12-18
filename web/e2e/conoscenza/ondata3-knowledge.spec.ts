@@ -1,4 +1,4 @@
-// Ondata 3: editor a blocchi del Knowledge (blocchi con «/», maniglia, barra sulla selezione, modo Markdown)
+// Editor a blocchi del Knowledge (blocchi con «/», maniglia, barra sulla selezione, modo Markdown)
 // e pannello «Questo documento è evidenza di…». Il formato salvato resta Markdown. Telefono a 375 px.
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, scegli, uniq } from "../fixtures";

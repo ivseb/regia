@@ -1,5 +1,5 @@
 import { moduleOn } from "../modules";
-// Comandi in blocco (piano, passo 18; replica/work.md «Tempo e team»): selezione multipla con
+// Comandi in blocco (passo 18): selezione multipla con
 // Maiusc e Ctrl/Cmd, una barra di comandi scritti («assegna @anna fase In corso sprint 12») con
 // completamento e i pulsanti guidati per chi preferisce scegliere. Ogni comando passa da
 // un'anteprima: cosa cambia per ogni elemento e, per quelli bloccati (gate, ruoli), il
@@ -95,8 +95,8 @@ export function SelectBox({
 type Done = { text: string; blocked: number } | null;
 
 /**
- * `requests`: la selezione è di richieste (lista richieste, ondata 2): fasi e campi sono quelli del tipo richiesta,
- * non ci sono sprint né eliminazione, e c'è il pulsante «Seguo io» (assegna a me, con anteprima; la fase non cambia, G14).
+ * `requests`: la selezione è di richieste (lista richieste): fasi e campi sono quelli del tipo richiesta,
+ * non ci sono sprint né eliminazione, e c'è il pulsante «Seguo io» (assegna a me, con anteprima, la fase non cambia).
  */
 export function BulkBar({
   ids,

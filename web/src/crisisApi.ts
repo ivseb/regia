@@ -1,5 +1,4 @@
-// API della vista di crisi dell'incidente e del «dal problema all'azione» (replica/usabilita.md,
-// proposte 3 e 5). Modulo a parte, caricato con le pagine che lo usano.
+// API della vista di crisi dell'incidente e del «dal problema all'azione». Modulo a parte, caricato con le pagine che lo usano.
 import { call } from "./api";
 import type { IncidentEvent, IncidentView, Notification, Ref } from "./riskApi";
 

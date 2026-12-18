@@ -1,4 +1,4 @@
-// Monitoraggio per eccezione (ondata 5, C15): si guarda solo ciò che è fuori tolleranza.
+// Monitoraggio per eccezione: si guarda solo ciò che è fuori tolleranza.
 import type { Source } from "../types";
 
 export default {

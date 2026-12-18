@@ -1,4 +1,4 @@
-// Portale (verifica di usabilità B4 e G17): la richiesta rimandata al richiedente mostra «Perché è tornata da
+// Portale: la richiesta rimandata al richiedente mostra «Perché è tornata da
 // te» e si modifica con il modulo già compilato, poi si reinvia; la voce del catalogo fa scegliere lo sponsor
 // al richiedente, che lo cerca per nome nel modulo.
 import { test, expect } from "@playwright/test";
@@ -47,7 +47,7 @@ test("richiesta rimandata: perché è tornata, modifica con il modulo e nuovo in
 
   await expect(page.getByRole("status").filter({ hasText: "Modifiche salvate" })).toBeVisible();
   await expect(page.getByText("Volume annuo: 4.000 contratti.")).toBeVisible();
-  // Reinvio: senza risposta non si reinvia, la domanda ha il suo campo (C13); poi il riquadro sparisce.
+  // Reinvio: senza risposta non si reinvia, la domanda ha il suo campo; poi il riquadro sparisce.
   const risposta = page.getByTestId("portale-risposta-rimando");
   await expect(risposta.getByRole("button", { name: "Rispondi e reinvia" })).toBeDisabled();
   await risposta.getByRole("textbox").fill("Ho aggiunto il volume annuo nella descrizione.");
@@ -58,7 +58,7 @@ test("richiesta rimandata: perché è tornata, modifica con il modulo e nuovo in
     .click({ timeout: 2000 })
     .catch(() => undefined);
   await expect(page.getByRole("region", { name: "Perché è tornata da te" })).toHaveCount(0);
-  // La domanda e la risposta restano sulla richiesta (C13).
+  // La domanda e la risposta restano sulla richiesta.
   const storia = page.getByTestId("portale-domande-storia");
   await expect(storia).toContainText(motivo);
   await expect(storia).toContainText("Ho aggiunto il volume annuo nella descrizione.");

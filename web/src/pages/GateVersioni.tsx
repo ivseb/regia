@@ -1,5 +1,5 @@
 import { useHistoryPage } from "../components/HistoryPages";
-// Le versioni delle regole di un ambiente (verifica di usabilità, K14): chi le ha scritte e quando,
+// Le versioni delle regole di un ambiente: chi le ha scritte e quando,
 // a parole (modalità, override, una riga per regola: mai JSON) e «Torna a questa», che porta le
 // regole nella modifica in corso: si controlla «Cosa cambia» e si pubblica, come per «Chi approva».
 import { useState } from "react";

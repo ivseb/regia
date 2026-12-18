@@ -1,5 +1,5 @@
-// Più organizzazioni: che cosa aspetta la persona nelle altre (selettore, C31) e «questo è nell'organizzazione X:
-// vai» quando si apre l'indirizzo di un elemento che sta in un'altra (C30). Il server guarda solo le
+// Più organizzazioni: che cosa aspetta la persona nelle altre (selettore) e «questo è nell'organizzazione X:
+// vai» quando si apre l'indirizzo di un elemento che sta in un'altra. Il server guarda solo le
 // organizzazioni di cui la persona è membro (internal/api/org_da_fare.go, org_dove.go).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";

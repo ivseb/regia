@@ -1,4 +1,4 @@
-// Timesheet settimanale (piano, passo 18; replica/work.md «Tempo e team»): una griglia di
+// Timesheet settimanale (passo 18): una griglia di
 // giorni × elementi con inserimento da tastiera (frecce, Invio, Tab), totali di riga e di
 // colonna, durate scritte a mano ("1h30", "1,5", "45m"). Sopra le ore di sempre: ogni cella
 // è la somma delle registrazioni di quel giorno. Invio e approvazione sono facoltativi (regola
@@ -51,7 +51,7 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
   const [error, setError] = useState<unknown>(null);
   const [rules, setRules] = useState(false);
   const [rejecting, setRejecting] = useState<{ member: string; week: string; name: string } | null>(null);
-  // Correzione delle ore approvate (G2): la richiesta della persona, la riapertura e il «lascia chiusa».
+  // Correzione delle ore approvate: la richiesta della persona, la riapertura e il «lascia chiusa».
   const [asking, setAsking] = useState(false);
   const [reopening, setReopening] = useState<{ member: string; week: string; name: string } | null>(null);
   const [declining, setDeclining] = useState<{ member: string; week: string; name: string } | null>(null);

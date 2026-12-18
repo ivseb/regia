@@ -1,4 +1,4 @@
-// AI (replica/ai.md, ondata 1): impostazioni, consumo e pannello «Assistente».
+// AI: impostazioni, consumo e pannello «Assistente».
 // Le chiavi iniziano con «ai.»: vedi docs/sviluppo/testi-e-lingue.md.
 import type { Source } from "../types";
 

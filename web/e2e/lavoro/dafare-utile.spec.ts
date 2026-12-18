@@ -1,4 +1,4 @@
-// «Da fare» utile per ogni ruolo (verifica di usabilità P8, P9, P12, L14, C32): le finestre di seduta
+// «Da fare» utile per ogni ruolo: le finestre di seduta
 // vuote e lontane stanno in una riga, un progetto annullato non chiede più niente, il riquadro dei ruoli
 // parte chiuso e cita solo le sezioni presenti, il lavoro di oggi sta in cima.
 import { test, expect } from "@playwright/test";

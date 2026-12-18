@@ -2,7 +2,7 @@ import type { Translation } from "../types";
 import type it from "../it/configurazione-registro-governance";
 
 export default {
-  // Audit log: labels of the committee actions (usability review, third wave: G11 and G12).
+  // Audit log: labels of the committee actions.
   "configurazione.audit.action.approval.reopen": "Approval decision reopened to correct it",
   "configurazione.audit.action.approval.condition.update": "Owner or due date of a condition changed",
   "configurazione.audit.action.approval.condition.met": "Approval condition met",

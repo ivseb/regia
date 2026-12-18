@@ -1,6 +1,6 @@
 // Sulla scheda «Piano» della richiesta: il suo progetto, oppure «Crea il progetto» se è approvata.
 // Prima di crearlo si sceglie il PM (predefinito: quello della richiesta, altrimenti chi crea) e, se la
-// richiesta non lo ha, il referente di business (facoltativo): verifica di usabilità, N1.
+// richiesta non lo ha, il referente di business (facoltativo).
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";

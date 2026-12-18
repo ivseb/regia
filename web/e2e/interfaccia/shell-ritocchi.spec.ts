@@ -1,4 +1,4 @@
-// Ritocchi della struttura comune (verifica Voltaria, giro J): senza DORA nessuna etichetta «DORA» in
+// Ritocchi della struttura comune (giro J): senza DORA nessuna etichetta «DORA» in
 // architettura e nella scheda dell'incidente; il revisore (sola lettura) non vede i moduli di scrittura; il
 // portale di un Lettore spiega che cosa può fare e fa decidere; la nota dei pulsanti disattivati si legge; il
 // referente conta nel team; il fondo della pagina libero a 375 px; il CSV del registro con chiave e titolo.

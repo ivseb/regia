@@ -8,7 +8,7 @@ export default {
     "Nessun punto ha una decisione: il verbale si genera dopo le decisioni.",
   "errors.validation.portfolio.minutes_no_space": "Non c'è uno spazio di Knowledge in cui puoi scrivere.",
 
-  // Messaggi dei comitati: organo preciso, correzione delle decisioni (verifica di usabilità, G9 e G11).
+  // Messaggi dei comitati: organo preciso, correzione delle decisioni.
   "errors.validation.governance.merge_same": "Scegli un altro organo in cui riunire questo.",
   "errors.validation.governance.merge_archived": "Uno dei due organi è archiviato: si riuniscono solo organi attivi.",
   "errors.validation.governance.merge_kind": "Si riuniscono solo organi dello stesso tipo.",
@@ -94,7 +94,7 @@ export default {
   "errors.validation.supplier_no_roles":
     "Una persona del fornitore non riceve ruoli né gruppi: vede solo le applicazioni affidate al suo fornitore.",
 
-  // Errori degli indicatori e del monitoraggio (ondata 5, C15).
+  // Errori degli indicatori e del monitoraggio.
   "errors.validation.indicatori.measure_required": "Scegli la misura.",
   "errors.validation.indicatori.measure_unknown": "La misura «{measure}» non c'è nel catalogo di questa installazione.",
   "errors.validation.indicatori.param_invalid": "Il valore del parametro «{param}» non è tra quelli ammessi.",

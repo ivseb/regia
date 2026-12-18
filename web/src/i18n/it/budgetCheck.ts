@@ -1,4 +1,4 @@
-// Il budget nella Sintesi e il controllo «serve il budget approvato» (verifica di usabilità, N2 e G5).
+// Il budget nella Sintesi e il controllo «serve il budget approvato».
 import type { Source } from "../types";
 
 export default {

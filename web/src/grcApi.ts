@@ -1,4 +1,4 @@
-// API della conformità (piano, passo 20; replica/grc.md): cataloghi normativi, controlli,
+// API della conformità (passo 20): cataloghi normativi, controlli,
 // applicabilità, evidenze, cruscotto e pacchetto per l'audit. Modulo a parte, caricato con
 // le pagine della conformità, così il bundle iniziale non cresce.
 import { call } from "./api";
@@ -536,7 +536,7 @@ export const grcApi = {
     call<ControlView>("POST", `/grc/controls/${q(ref)}/assessment`, { effectiveness, note }),
   setControlRequirements: (ref: string, items: { ref: string; coverage?: string; note?: string }[]) =>
     call<ControlView>("PUT", `/grc/controls/${q(ref)}/requirements`, { items }),
-  /** Decisioni a mano sui perimetri del controllo (verifica di usabilità, G31): l'elenco intero
+  /** Decisioni a mano sui perimetri del controllo: l'elenco intero
    *  sostituisce quello di prima. Con i quattro occhi la risposta è `{ proposed: true }`. */
   setControlScopes: (ref: string, items: ScopeDecision[]) =>
     call<ControlView | { proposed: true; proposal_id: string }>("PUT", `/grc/controls/${q(ref)}/scopes`, { items }),

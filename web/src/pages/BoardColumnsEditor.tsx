@@ -1,4 +1,4 @@
-// Colonne della board di un team (ondata 3, replica/usabilita/configurazione.md §3.14): ogni team
+// Colonne della board di un team: ogni team
 // ha le sue colonne (nome, colore, limite WIP, fasi dei processi, anche diverse per tipo), i modelli
 // Scrum, Kanban e Supporto con anteprima, e il percorso «modifica → anteprima → pubblica».
 import { useEffect, useMemo, useState } from "react";

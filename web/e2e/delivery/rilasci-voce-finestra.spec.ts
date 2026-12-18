@@ -1,4 +1,4 @@
-// Rilasci in Delivery (R1), finestra con data e ora e calendario dei rilasci (L26):
+// Rilasci in Delivery, finestra con data e ora e calendario dei rilasci:
 //  - chi scrive (qui lo sviluppatore) trova «Rilasci» nel menu e il pulsante «Pianifica un rilascio» disattivato, con chi concede il ruolo;
 //  - il release manager pianifica un rilascio con la finestra, la vede nella pagina del rilascio e nel calendario,
 //    e dal calendario apre «Pianifica un rilascio» già con il giorno scelto.

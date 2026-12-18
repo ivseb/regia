@@ -1,4 +1,4 @@
-// “Who approves”: the name of the thing being decided in the “What changes if you publish” sentences (K10) and “New case” (K7).
+// “Who approves”: the name of the thing being decided in the “What changes if you publish” sentences and “New case”.
 import type { Translation } from "../types";
 import type it from "../it/chi-approva-cosa";
 

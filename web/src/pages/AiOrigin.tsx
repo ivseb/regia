@@ -1,4 +1,4 @@
-// Etichetta dell'origine di una proposta dell'AI (ondata E): le proposte scritte da un assistente
+// Etichetta dell'origine di una proposta dell'AI: le proposte scritte da un assistente
 // collegato con il server MCP (Claude Code, Claude Desktop, un IDE) si riconoscono da quelle del
 // modello di Regia. Le altre non hanno etichetta.
 import { useT } from "../i18n/react";

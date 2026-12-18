@@ -1,4 +1,4 @@
-// «Chi approva»: la condizione libera di una regola (C13).
+// «Chi approva»: la condizione libera di una regola.
 import type { Source } from "../types";
 
 export default {

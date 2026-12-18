@@ -1,4 +1,4 @@
-// Configurazione → Progetti (replica/progetti.md, §8): modello predefinito, richiesta che diventa
+// Configurazione → Progetti: modello predefinito, richiesta che diventa
 // progetto, metodo di avanzamento, programmi, tolleranze oltre cui una modifica del piano apre una
 // change request e ruoli del progetto (obbligatori, ereditati dalla richiesta, nell'ordine in cui
 // compaiono). Modifica chi amministra l'organizzazione.

@@ -66,7 +66,7 @@ export const LISTS: Record<string, ListConfig> = {
       return tr("altro.views.list.applicazioni.title");
     },
     baseQuery: "tipo: application ordina per: titolo asc", // i18n-ok: sintassi della query (parole chiave italiane)
-    // Codice, team owner e criticità al posto dell'assegnatario, sempre vuoto per le applicazioni (F22).
+    // Codice, team owner e criticità al posto dell'assegnatario, sempre vuoto per le applicazioni.
     typeKey: "application",
     modes: ["tabella"],
     defaultCols: ["key", "title", "app_code", "app_team", "app_criticality", "state", "updated"],
@@ -160,7 +160,7 @@ export const LISTS: Record<string, ListConfig> = {
     },
     href: "/elenco/documenti",
   },
-  // Domande sul grafo (replica/ai.md, ondata 2): la query di una domanda, su qualsiasi tipo.
+  // Domande sul grafo: la query di una domanda, su qualsiasi tipo.
   // Si scrive anche a mano: senza AI la lista funziona uguale.
   domande: {
     page: "domande",

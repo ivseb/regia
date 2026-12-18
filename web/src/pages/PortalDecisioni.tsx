@@ -1,4 +1,4 @@
-// Portale: «Tocca a te decidere» (verifica Voltaria, G8). Chi ha solo il ruolo Richiedente ed è sponsor di una
+// Portale: «Tocca a te decidere». Chi ha solo il ruolo Richiedente ed è sponsor di una
 // richiesta riceve l'approvazione da decidere, ma il portale mostrava solo fasi e commenti: qui il riquadro con
 // che cosa si approva, l'importo, le righe del budget e i quattro pulsanti. Si appoggia a tre chiamate già
 // aperte a chi deve decidere, senza permessi di finanza: la posta delle approvazioni, le righe del budget del
@@ -233,7 +233,7 @@ function Riquadro({ item, onDone }: { item: InboxItem; onDone: (d: Decision) => 
 }
 
 /**
- * La change request da decidere (verifica di usabilità B11, C28, C29): titolo, motivo con le strade proposte,
+ * La change request da decidere: titolo, motivo con le strade proposte,
  * scadenza e budget chiesti e che cosa succede se si approva o si respinge. Prima si leggeva solo «Change
  * request: CR-1» e il resto stava nell'applicazione interna.
  */

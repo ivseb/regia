@@ -1,4 +1,4 @@
-// Terza ondata di correzioni di usabilità, 3B (lavoro, tempo e sicurezza): la settimana approvata si
+// La settimana approvata si
 // corregge chiedendolo a chi l'ha approvata, il referente del team gestisce gli sprint anche in sola
 // lettura e riapre quelli chiusi, una vulnerabilità chiusa si riapre con il motivo, i team si creano
 // in un posto solo e la scheda di Architettura rimanda lì.
@@ -102,7 +102,7 @@ test("il referente del team in sola lettura gestisce gli sprint e riapre quello 
   await login(page, "lead");
   await page.goto(`/delivery/backlog?spazio=${space}`);
   await expect(page.getByRole("heading", { name: "Backlog e sprint" })).toBeVisible();
-  // Dalla quinta ondata il referente riempie anche lo sprint: niente riquadro di sola lettura,
+  // Il referente riempie anche lo sprint: niente riquadro di sola lettura,
   // può creare le card del suo spazio.
   await expect(page.getByRole("note").filter({ hasText: "Card in sola lettura" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Nuovo elemento" })).toBeVisible();

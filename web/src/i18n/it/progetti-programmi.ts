@@ -1,4 +1,4 @@
-// Progetti, passo 4: programmi (progetti con un obiettivo comune), roadmap e notifiche dei progetti (replica/progetti.md §4).
+// Progetti, passo 4: programmi (progetti con un obiettivo comune), roadmap e notifiche dei progetti.
 import type { Source } from "../types";
 
 export default {

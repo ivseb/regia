@@ -1,4 +1,4 @@
-// AI, wave 5 (replica/ai.md §2 item 5): assisted GRC.
+// AI, wave 5: assisted GRC.
 import type { Translation } from "../types";
 import type it from "../it/ai-grc";
 

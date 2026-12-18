@@ -407,7 +407,7 @@ export function CycleDialog({
   });
   const application = f.application === sourceKey && sourceApp ? sourceApp.id : f.application;
   const set = (k: keyof CycleInput, v: string) => setF((x) => ({ ...x, [k]: v }));
-  // Il numero di change che Regia non conosce (G30): un refuso stacca i test da certificazione e gate.
+  // Il numero di change che Regia non conosce: un refuso stacca i test da certificazione e gate.
   // Dopo il salvataggio il dialogo resta aperto con l'avviso, finché non si corregge o si conferma.
   const [unknown, setUnknown] = useState<{ id: string; number: string } | null>(
     cycle && (cycle as Known).change_known === false ? { id: cycle.id, number: cycle.change_number } : null,

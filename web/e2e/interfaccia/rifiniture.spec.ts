@@ -1,4 +1,4 @@
-// Rifiniture dopo la quarta ondata di correzioni di usabilità: le condizioni dell'approvazione ancora aperte
+// Rifiniture: le condizioni dell'approvazione ancora aperte
 // nella Sintesi e nella Panoramica, con «Avvia l'esecuzione» che chiede conferma e il perché; l'avviso ai
 // partecipanti di una seduta spostata; la richiesta dei «Change recenti» scelta per nome. I ruoli con la
 // motivazione sono in ruoli-editor.spec.ts, i blocchi per fase della Prova in ondata3-prova.spec.ts.
@@ -30,7 +30,7 @@ test("condizioni aperte: Sintesi e Panoramica le mostrano, «Avvia l'esecuzione�
   await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
     version: el.element.version,
     fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
-  }); // «Data go-live richiesta» è confluita nella data desiderata (G16)
+  }); // «Data go-live richiesta» è confluita nella data desiderata
   await advance(dm.req, id, "Approvazione");
 
   // Chi decide per primo approva con una condizione; gli altri approvano.

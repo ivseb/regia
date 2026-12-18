@@ -1,4 +1,4 @@
-// Il contesto di un punto all'ordine del giorno per chi decide (verifica Voltaria, F40/F38/F50 e F24):
+// Il contesto di un punto all'ordine del giorno per chi decide:
 // le decisioni già prese nei passi precedenti, il budget in decisione con quanto resta nell'area e gli avvisi di
 // conflitto d'interesse (internal/modules/governance/contesto.go).
 import { BudgetInDecisione } from "../BudgetInDecisione";
@@ -113,7 +113,7 @@ export function puntiConConflitto(items: AgendaItemMore[]): number {
 }
 
 /**
- * N17: con il conflitto su più punti l'avviso per esteso (titolo, suggerimento, «nessun blocco») sta una volta sola in
+ * con il conflitto su più punti l'avviso per esteso (titolo, suggerimento, «nessun blocco») sta una volta sola in
  * cima all'ordine del giorno; ogni punto ripete solo chi è coinvolto, in una riga. Con un punto solo resta com'era.
  */
 export function RiepilogoConflitti({ items }: { items: AgendaItemMore[] }) {

@@ -1,4 +1,4 @@
-// Correggere un incarico di audit aperto (C20): titolo, periodo, controlli, applicazioni, nota.
+// Correggere un incarico di audit aperto: titolo, periodo, controlli, applicazioni, nota.
 // I controlli con campioni, esami, richieste o rilievi non si tolgono (il server risponde con il perché).
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";

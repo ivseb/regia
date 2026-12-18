@@ -1,4 +1,4 @@
-// Ondata 1 del governo (replica/usabilita.md, sezione 4): incidenti (banda della prossima
+// Ondata 1 del governo: incidenti (banda della prossima
 // notifica, scheda «Dettagli», risoluzione che porta la fase, invito a chiudere, causa come
 // fornitore), heatmap con elenco e frecce, gate (un solo stato per rilascio, override dal motivo),
 // vulnerabilità sul telefono, copertura pesata e scheda del controllo, codice di catalogo,
@@ -171,7 +171,7 @@ test("heatmap: il clic su una cella elenca i rischi, con le frecce da inerente a
 
 test("gate: un solo stato per rilascio e «Chiedi override» parte dal motivo del blocco", async ({ page }) => {
   await login(page, "admin");
-  // Le decisioni del gate hanno la loro pagina (L30): non stanno più in fondo a «Pianifica un rilascio», che rimanda lì.
+  // Le decisioni del gate hanno la loro pagina: non stanno più in fondo a «Pianifica un rilascio», che rimanda lì.
   await page.goto("/rilasci?elenco=1");
   await page.getByTestId("vai-decisioni-gate").click();
   await expect(page).toHaveURL(/\/devsecops\/gate$/);
@@ -187,7 +187,7 @@ test("gate: un solo stato per rilascio e «Chiedi override» parte dal motivo de
   const override = gate.getByRole("button", { name: "Chiedi override" }).first();
   await expect(override).toBeVisible();
   await override.click();
-  // L27: il motivo del blocco è citato sopra; la motivazione resta da scrivere.
+  // il motivo del blocco è citato sopra; la motivazione resta da scrivere.
   await expect(gate.getByText(/Il motivo del blocco: «/).first()).toBeVisible();
   await expect(gate.getByLabel("Perché si rilascia lo stesso")).toHaveValue("");
 });

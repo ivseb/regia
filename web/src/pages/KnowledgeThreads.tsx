@@ -10,7 +10,7 @@ import { useNarrow } from "./timeline";
 import { useT } from "../i18n/react";
 import { fmtDateTime } from "../i18n/format";
 
-// Commenti in linea (replica/knowledge.md): si seleziona una frase della pagina e si
+// Commenti in linea: si seleziona una frase della pagina e si
 // commenta. Il thread resta ancorato alla frase; le frasi commentate sono evidenziate nel
 // testo (CSS Custom Highlight API, senza toccare il DOM) e il pannello a lato elenca le
 // discussioni con risposte, menzioni e stato. Sul telefono il pannello sta sotto il testo.

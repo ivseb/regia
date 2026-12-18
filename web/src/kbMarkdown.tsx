@@ -259,7 +259,7 @@ function inline(text: string, ctx: Ctx, k: string): ReactNode[] {
     } else if (elKey) {
       const info = ctx.refs.get(elKey);
       out.push(<ElementRef key={key} k={elKey} info={info} bare={ctx.compact} />);
-      // «MS-1 Rate attive»: se il testo che segue è già il titolo dell'elemento, il collegamento lo mostra e non lo si ripete (F80).
+      // «MS-1 Rate attive»: se il testo che segue è già il titolo dell'elemento, il collegamento lo mostra e non lo si ripete.
       if (info?.title && !ctx.compact) {
         const rest = text.slice(at + all.length);
         const lead = /^[\s\-–—:]+/.exec(rest)?.[0] ?? "";

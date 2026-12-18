@@ -285,7 +285,7 @@ function RuleForm({
   const t = useT();
   const [r, setR] = useState<OrgRuleInput>(initial);
   const patch = (p: Partial<OrgRuleInput>) => setR((x) => ({ ...x, ...p }));
-  // All'apertura il fuoco va sul primo campo (quinta ondata), come negli altri moduli.
+  // All'apertura il fuoco va sul primo campo, come negli altri moduli.
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     const first = formRef.current?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea, button");

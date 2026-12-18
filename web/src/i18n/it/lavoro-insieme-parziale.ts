@@ -1,4 +1,4 @@
-// Cronologia dell'elemento: l'approvazione del budget copre solo alcuni passi della richiesta (C16).
+// Cronologia dell'elemento: l'approvazione del budget copre solo alcuni passi della richiesta.
 import type { Source } from "../types";
 
 export default {

@@ -38,7 +38,7 @@ export default {
   "errors.validation.report.ask_update_self": "You would be asking yourself: update the status report directly.",
   "errors.validation.report.ask_update_recent": "You already asked for an update in the last hour.",
 
-  // Errors for withdrawing and reminding approvals, demand data and “Who approves” (usability review, first wave).
+  // Errors for withdrawing and reminding approvals, demand data and “Who approves”.
   "errors.validation.approval.role_missing":
     "{type} {key} has no “{role}”: assign it in People and roles before asking for approval.",
   "errors.validation.approval.withdraw_subject":
@@ -56,7 +56,7 @@ export default {
   "errors.validation.transition_warning_reason":
     "To go ahead despite the warnings, say why: the reason stays in the history.",
 
-  // Errors for “everyone or one” signatures, a group as approver and a missing role on a document (K1 and K9, 10 Dec 2026).
+  // Errors for “everyone or one” signatures, a group as approver and a missing role on a document (10 Dec 2026).
   "errors.validation.approval.already_signed":
     "You have already signed this step: the other people still have to sign.",
   "errors.validation.approval.group_gone":
@@ -73,7 +73,7 @@ export default {
 
   "errors.validation.budget.ask_approved": "The budget is already approved: there is no need to ask finance for it.",
 
-  // Fourth usability wave (4B) messages: reported risks, handover, element deletion and team archiving.
+  // Fourth usability wave messages: reported risks, handover, element deletion and team archiving.
   "errors.validation.risk.report_fields":
     "Whoever reports a risk gives title, description, category, inherent assessment and what is exposed: the risk manager decides owner, residual risk and treatment.",
   "errors.validation.risk.report_controls": "The risk manager links the controls that mitigate the risk.",

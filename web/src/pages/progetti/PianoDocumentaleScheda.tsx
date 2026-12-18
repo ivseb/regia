@@ -24,7 +24,7 @@ export function PianoDocumentaleScheda({ refKey }: { refKey: string }) {
     qc.setQueryData(["pianodoc", "project", refKey], v);
     qc.invalidateQueries({ queryKey: ["kb", "documents", refKey] });
   };
-  // L5: la scadenza di un documento è la fine prevista della sua fase (le date del piano).
+  // la scadenza di un documento è la fine prevista della sua fase (le date del piano).
   const plan = useQuery({
     queryKey: projectKeys.plan(refKey),
     queryFn: () => projectsApi.plan(refKey),
@@ -116,7 +116,7 @@ export function PianoDocumentaleScheda({ refKey }: { refKey: string }) {
               {x.no_longer_required && (
                 <span className="text-[12px] text-muted">{t("pianodoc.scheda.notRequired")}</span>
               )}
-              {/* Il documento lo scrive o lo approva un organo: la sua prossima finestra si prenota qui (P14). */}
+              {/* Il documento lo scrive o lo approva un organo: la sua prossima finestra si prenota qui. */}
               {x.status !== "accepted" &&
                 x.status !== "cancelled" &&
                 [x.author, ...x.approvers]

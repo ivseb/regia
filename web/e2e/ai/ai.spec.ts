@@ -1,4 +1,4 @@
-// AI, ondata 1 (replica/ai.md): l'amministratore configura il fornitore finto (solo in sviluppo,
+// AI: l'amministratore configura il fornitore finto (solo in sviluppo,
 // niente rete né chiavi) e accende l'AI; la persona fa una domanda nel pannello «Assistente» e
 // arriva all'elemento dal link; una scrittura resta una proposta finché non si conferma; il
 // consumo mostra le chiamate; spenta, il pannello sparisce. Lavora in un'organizzazione
@@ -79,7 +79,7 @@ test.describe("AI: fondamenta e assistente", () => {
     const { req } = await apiAs(playwright, baseURL!, "admin");
     const slug = `ai-${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
     await createTenant(req, uniq("Org AI"), slug);
-    // login() resta nel demo se non trova l'organizzazione: qui si verifica che l'amministratore ci sia.
+    // login resta nel demo se non trova l'organizzazione: qui si verifica che l'amministratore ci sia.
     const me = await call<{ tenants: { slug: string }[] }>(req, "GET", "/api/v1/me");
     expect(me.tenants.map((t) => t.slug)).toContain(slug);
     await req.dispose();

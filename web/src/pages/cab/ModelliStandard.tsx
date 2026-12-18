@@ -1,4 +1,4 @@
-// Configurazione → Change → Modelli standard (ondata 3, C7). Un modello dice quando un change è «standard»:
+// Configurazione → Change → Modelli standard. Un modello dice quando un change è «standard»:
 // una condizione sui dati del change e della sua applicazione, una finestra, una scadenza e quanti change
 // rivedere a campione. Lo approva il CAB; finché è approvato e non scaduto, i change che lo rispettano si
 // autorizzano senza riunione. Server: internal/api/cab.go.

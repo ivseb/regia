@@ -22,13 +22,13 @@ export default {
     "Questo elemento lo vedi solo in breve: per aprirlo serve il permesso {perm}. Chiedilo a chi amministra l'organizzazione.",
   "errors.auth.portal_only": "Questa pagina non fa parte del portale.",
 
-  // Errori dei chiarimenti (C11, C12, C13).
+  // Errori dei chiarimenti.
   "errors.validation.report.clarify_closed": "La richiesta è chiusa: non c'è più niente da chiarire.",
   "errors.validation.report.clarify_answered": "Hai già risposto a questa domanda.",
   "errors.validation.report.return_none":
     "La richiesta non è stata rimandata indietro: non c'è una domanda a cui rispondere.",
 
-  // Messaggi di validazione del portale: richiesta modificata in bozza e sponsor (verifica di usabilità B4, G17).
+  // Messaggi di validazione del portale: richiesta modificata in bozza e sponsor.
   "errors.validation.portal.sponsor_member": "Scegli una persona attiva come sponsor.",
   "errors.validation.portal.sponsor_mode": "La scelta dello sponsor non è valida.",
   "errors.validation.portal.edit_not_draft": "La richiesta si modifica dal portale solo finché non è presa in carico.",
@@ -69,7 +69,7 @@ export default {
   "errors.validation.demand.frozen":
     "La richiesta è in portafoglio: si cambia solo il budget. Per cambiare il perimetro serve una change request del progetto.",
 
-  // Errori di «Non mi serve più» (C16) e «Proponi al comitato» (C33).
+  // Errori di «Non mi serve più» e «Proponi al comitato».
   "errors.validation.report.close_already_closed": "La richiesta è già chiusa.",
   "errors.validation.report.close_withdraw_direct":
     "Da questa fase puoi ritirare la richiesta da solo: non serve chiedere.",

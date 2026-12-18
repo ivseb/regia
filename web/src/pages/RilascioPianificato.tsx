@@ -98,7 +98,7 @@ export function NextStepBox({ d, id }: { d: ReleaseDetail; id: string }) {
       <p className="m-0 max-w-3xl text-[14px]" data-testid="prossimo-passo-testo" data-passo={n.kind}>
         {text}
       </p>
-      {/* L24: il change nato dal piano è vuoto: si dice cosa manca prima di poterlo autorizzare. */}
+      {/* il change nato dal piano è vuoto: si dice cosa manca prima di poterlo autorizzare. */}
       {n.kind === "authorize" && !n.pending && (n.missing?.length ?? 0) > 0 && (
         <p className="m-0 max-w-3xl text-[13px]" data-testid="prossimo-passo-manca">
           {t("rilasci.pianificato.passo.manca", {

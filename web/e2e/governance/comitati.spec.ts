@@ -1,7 +1,7 @@
-// Comitati (verifica di usabilità, terza ondata): la seduta si sposta e si annulla con la motivazione (G10),
-// una decisione si corregge prima del verbale e si rettifica dopo (G11), le condizioni di un'approvazione sono
-// voci con un responsabile che arrivano in «Da fare» (G12), «Chi approva» propone gli organi uno per uno e
-// avvisa se un tipo di organo è ambiguo (G9).
+// Comitati: la seduta si sposta e si annulla con la motivazione,
+// una decisione si corregge prima del verbale e si rettifica dopo, le condizioni di un'approvazione sono
+// voci con un responsabile che arrivano in «Da fare», «Chi approva» propone gli organi uno per uno e
+// avvisa se un tipo di organo è ambiguo.
 import { test, expect } from "@playwright/test";
 import {
   advance,

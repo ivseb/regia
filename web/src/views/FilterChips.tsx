@@ -61,7 +61,7 @@ const DATE_PRESETS = [
 
 const isDate = (f?: QueryField) => f?.kind === "date" || f?.data_type === "date" || f?.data_type === "datetime";
 
-/** `name`: il nome mostrato di un valore (per il tipo, «Richiesta» al posto di business_request: F12). */
+/** `name`: il nome mostrato di un valore (per il tipo, «Richiesta» al posto di business_request). */
 function summary(c: Clause, name: (v: string) => string = (v) => v): string {
   const vs = c.values.map(showValue).map(name);
   return vs.length > 2 ? `${vs.slice(0, 2).join(", ")} +${vs.length - 2}` : vs.join(", ");

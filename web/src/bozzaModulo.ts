@@ -1,4 +1,4 @@
-// Bozze dei moduli nella sessione del browser (difetti di interazione, seconda ondata): ciò che si sta
+// Bozze dei moduli nella sessione del browser: ciò che si sta
 // scrivendo resta quando si cambia scheda o si rimonta la sezione, finché si salva, si annulla o si
 // esce dalla pagina confermando. Gli aiuti React stanno in ui.tsx (useBozzaModulo, useAvvisoUscita).
 

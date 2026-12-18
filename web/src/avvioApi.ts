@@ -1,4 +1,4 @@
-// Primo avvio guidato (replica/usabilita.md, proposta 7B): passi calcolati dal sistema, modelli per tipo
+// Primo avvio guidato: passi calcolati dal sistema, modelli per tipo
 // di azienda con anteprima, cosa è applicato e ripristino dei processi di partenza. Vedi internal/api/avvio.go.
 import type { Key } from "./i18n/core";
 import { call, type Definition } from "./api";

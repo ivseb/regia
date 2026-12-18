@@ -102,7 +102,7 @@ function Templates() {
                   <span className="ml-2 text-[11.5px] font-normal text-muted">{t("pianodoc.tpl.archived")}</span>
                 )}
               </span>
-              {/* K29: la chiave tecnica non si mostra nell'elenco: si legge il nome e le fasi. */}
+              {/* la chiave tecnica non si mostra nell'elenco: si legge il nome e le fasi. */}
               <span className="text-[12.5px] text-muted">
                 {x.phases
                   .map(

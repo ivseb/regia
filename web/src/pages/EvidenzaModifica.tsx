@@ -1,4 +1,4 @@
-// Correggere un'evidenza (C19): titolo, «vale per», validità, controlli e collegamento, finché è una
+// Correggere un'evidenza: titolo, «vale per», validità, controlli e collegamento, finché è una
 // bozza o è scaduta. Una già approvata e firmata non si tocca: la pagina lo dice e indica come si rimedia.
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";

@@ -1,7 +1,7 @@
 // Durate scritte a mano nel foglio ore (tempoApi.ts, Timesheet.tsx). Funzioni pure, senza import:
 // si provano con node:test (web/test/durate.test.ts).
 const HM = /^(\d+)\s*[h:]\s*(\d{1,2})\s*m?$/;
-// Unità scritte a parole (difetti di interazione, seconda ondata): «2 ore», «1 ora e mezza», «45 min».
+// Unità scritte a parole: «2 ore», «1 ora e mezza», «45 min».
 const ORE = "(?:h|hr|hrs|ora|ore|hour|hours)";
 const MIN = "(?:m|min|mins|minuto|minuti|minute|minutes)";
 const GIORNI = "(?:g|gg|giorno|giorni|d|day|days)";

@@ -1,5 +1,5 @@
 // What you can see you can also change: assets, campaigns and recipes, regulatory notices, problem links,
-// evidence, audit engagements, incidents read from ServiceNow (C7-C21).
+// evidence, audit engagements, incidents read from ServiceNow.
 import type { Translation } from "../types";
 import type it from "../it/gestibile";
 

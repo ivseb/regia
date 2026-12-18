@@ -1,5 +1,5 @@
 import { usePages, useFilteredPages } from "../../components/Pages";
-// Mappa delle capability di business (replica/architettura-ea.md §2): livelli annidati,
+// Mappa delle capability di business: livelli annidati,
 // colore per copertura applicativa o per criticità, collegamenti con applicazioni e asset.
 import { Select } from "../../select";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";

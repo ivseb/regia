@@ -28,8 +28,8 @@ test("board su telefono: si apre sulla prima colonna con schede", async ({ page 
 });
 
 test("sprint: chi ha la sola lettura non vede i pulsanti e il server rifiuta", async ({ page }) => {
-  // Il referente del team Web (ruolo di sola lettura) gestisce gli sprint del suo team (G19) e dalla
-  // quinta ondata li riempie: vede «Nuovo sprint», «Nuovo elemento» e nessun riquadro di sola lettura.
+  // Il referente del team Web (ruolo di sola lettura) gestisce gli sprint del suo team e li
+  // riempie: vede «Nuovo sprint», «Nuovo elemento» e nessun riquadro di sola lettura.
   await login(page, "lead");
   await page.goto("/delivery/backlog?spazio=WEB");
   await expect(page.getByRole("heading", { name: "Backlog e sprint" })).toBeVisible();

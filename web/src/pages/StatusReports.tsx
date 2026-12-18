@@ -1,4 +1,4 @@
-// Scheda «Stato» della richiesta (demand.md §11, D11; piano, passo 13): status report
+// Scheda «Stato» della richiesta (demand.md §11, passo 13): status report
 // periodici con i semafori per ambito, precompilati dai dati (Gantt, budget, valutazioni,
 // impatti) e corretti dal PM; storico, confronto con il precedente, presa visione dello
 // sponsor, export in PDF (stampa del browser) e Markdown.
@@ -157,7 +157,7 @@ function ReportsBody({ refKey }: { refKey: string }) {
 }
 
 /**
- * «Chiedi un aggiornamento a <PM>» (verifica per compiti, PMO sulla scheda «Stato»): chi segue il progetto senza
+ * «Chiedi un aggiornamento a <PM>» (PMO sulla scheda «Stato»): chi segue il progetto senza
  * scriverne i report manda al PM un avviso, con una nota facoltativa, invece di scrivere il report al suo posto.
  */
 function AskUpdate({ refKey, managers }: { refKey: string; managers: string[] }) {
@@ -228,7 +228,7 @@ function AskUpdate({ refKey, managers }: { refKey: string; managers: string[] })
   );
 }
 
-/** Riepilogo sulla richiesta confluita in un progetto (passo 6 dei progetti): gli status report ora sono
+/** Riepilogo sulla richiesta confluita in un progetto: gli status report ora sono
  * del progetto; qui l'ultimo inviato, in evidenza, con il link alla scheda «Stato» del progetto. */
 function ProjectReports({ link }: { link: ProjectLink }) {
   const t = useT();
@@ -534,7 +534,7 @@ function DraftEditor({ report, refKey }: { report: StatusReport; refKey: string 
       </fieldset>
 
       <DataPanel report={r} />
-      {/* Una volta sola, senza la parola tecnica (verifica di usabilità L13). */}
+      {/* Una volta sola, senza la parola tecnica. */}
       <p className="m-0 text-[12px] text-muted">{t("lavoro.statusreports.markdownHint")}</p>
 
       {SECTION_LABELS.map((s) => (

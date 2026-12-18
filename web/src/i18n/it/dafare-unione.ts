@@ -1,4 +1,4 @@
-// «Da fare» dopo l'unione (verifica di usabilità): budget da preparare, richieste ferme con il rimedio,
+// «Da fare» dopo l'unione: budget da preparare, richieste ferme con il rimedio,
 // conferma dei passaggi importanti, correzioni delle ore.
 import type { Source } from "../types";
 

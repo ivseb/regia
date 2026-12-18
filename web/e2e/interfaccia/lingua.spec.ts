@@ -1,4 +1,4 @@
-// Lingua dell'interfaccia (replica/lingua.md, passo 1): Accept-Language alla prima visita,
+// Lingua dell'interfaccia (passo 1): Accept-Language alla prima visita,
 // accesso e Profilo in inglese, errori tradotti dal `code`, date nel formato della lingua,
 // cambio dal Profilo senza ricaricare e persistenza della scelta.
 import { test, expect, type Page, type Playwright } from "@playwright/test";

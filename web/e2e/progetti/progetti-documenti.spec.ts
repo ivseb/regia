@@ -1,4 +1,4 @@
-// Scheda «Documenti» del progetto (simulazione «Voltaria», G16): stato vuoto, «Scrivi la scheda di
+// Scheda «Documenti» del progetto (simulazione «Voltaria»): stato vuoto, «Scrivi la scheda di
 // progetto» dal modello (già collegata, compilata con ciò che il progetto sa), «Collega una pagina
 // esistente», il riquadro «Questo documento riguarda…». Screenshot a 1400 e 375 px da guardare a occhio.
 import { test, expect, type Page } from "@playwright/test";

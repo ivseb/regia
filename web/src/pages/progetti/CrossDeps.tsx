@@ -1,4 +1,4 @@
-// Progetti, passo 6: dipendenze tra progetti nel piano (replica/progetti.md §6 «Programma e portafoglio»).
+// Progetti, passo 6: dipendenze tra progetti nel piano.
 // Il progetto, o una sua voce, ha bisogno di una milestone di un altro progetto entro una data. Se la
 // milestone è prevista oltre, il server la segna in ritardo (late_days), il semaforo diventa giallo e il PM
 // riceve un avviso. Qui l'elenco delle dipendenze, quelle di altri progetti sulle milestone di questo e

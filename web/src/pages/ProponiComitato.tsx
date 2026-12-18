@@ -1,4 +1,4 @@
-// «Proponi al comitato» (verifica di usabilità, C33). Sulla richiesta, chi la segue (demand manager, PMO,
+// «Proponi al comitato». Sulla richiesta, chi la segue (demand manager, PMO,
 // amministratore) sceglie il comitato con sedute in programma e scrive che cosa chiede di decidere; la proposta
 // arriva al segretario come cosa da fare e qui si vede a che punto è («la mette all'ordine del giorno il
 // segretario…»). Non è un passaggio di fase: la richiesta resta dov'è.
@@ -43,7 +43,7 @@ export function ProponiComitato({
   const { key, eligible, q } = useProposteComitato(detail);
   const [bodyId, setBodyId] = useState("");
   const [ask, setAsk] = useState("");
-  // «Ritira la proposta»: chiede conferma in pagina (id della proposta in attesa di conferma).
+  // «Ritira la proposta»: chiede conferma in pagina.
   const [askWithdraw, setAskWithdraw] = useState<string | null>(null);
   const withdraw = useMutation({
     mutationFn: (id: string) => portfolioApi.withdrawProposal(id),

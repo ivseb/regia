@@ -1,4 +1,4 @@
-// «Da fare» utile per ogni ruolo (verifica di usabilità P8, P9, L1, L14, L20, L32, C32): finestre di seduta
+// «Da fare» utile per ogni ruolo: finestre di seduta
 // quiete, progetti fermi, rilasci, cicli di test del gruppo, lavoro di oggi in cima, sezioni citate dal riquadro dei ruoli.
 import type { Source } from "../types";
 

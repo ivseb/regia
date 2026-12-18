@@ -171,7 +171,7 @@ function OwnerGroup({
 }
 
 /**
- * Cosa dà «Tutta l'area» prima di assegnarla (seconda verifica per compiti, ondata B): in «Chi
+ * Cosa dà «Tutta l'area» prima di assegnarla: in «Chi
  * approva» vuol dire tutti gli iter, dalle richieste ai gate. Si elencano gli oggetti che oggi
  * copre e si suggerisce «Un solo oggetto» quando ne basta uno.
  */

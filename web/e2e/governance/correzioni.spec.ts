@@ -184,7 +184,7 @@ test("correzioni: un override rosso con i motivi, la firma e la correzione nel d
   await expect(page.getByTestId("dettaglio-correzione")).toBeVisible();
 
   // --- La pagina della CVE: il titolo è il suo codice, dice come si chiude, porta la linea del tempo della
-  // correzione e un collegamento alla correzione dalla riga dell'applicazione (L35, L39).
+  // correzione e un collegamento alla correzione dalla riga dell'applicazione.
   await page.goto(`/devsecops/vulnerabilita?vista=cve&cve=${cve}`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(cve);
   const come = page.getByTestId("come-si-chiude");

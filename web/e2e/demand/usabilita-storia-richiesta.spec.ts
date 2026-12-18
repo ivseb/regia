@@ -1,4 +1,4 @@
-// Verifica di usabilità (L15, L16, C34-C36, L42): la pagina della story per chi ci lavora, quella della richiesta
+// Verifica di usabilità: la pagina della story per chi ci lavora, quella della richiesta
 // per il demand manager, le schede che scorrono e la tabella delle applicazioni colpite a schermo stretto.
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, login, memberId, newRequest, uniq, apriSezione } from "../fixtures";

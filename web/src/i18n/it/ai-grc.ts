@@ -1,4 +1,4 @@
-// AI, ondata 5 (replica/ai.md §2 punto 5): GRC assistito.
+// AI: GRC assistito.
 // Le chiavi iniziano con «ai.»: vedi docs/sviluppo/testi-e-lingue.md.
 import type { Source } from "../types";
 

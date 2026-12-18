@@ -70,9 +70,9 @@ import { FollowersList, LabelsSide, WorkActionPanel, useWorkActions, type WorkAc
 import { roleKeys, ruoliApi } from "../ruoliApi";
 import { Benefici } from "./Benefici";
 import { CriteriInVista, RegistraOre } from "./LavoroInVista";
-// Persone e ruoli con l'editor dei ruoli e il Responsabile (verifica di usabilità, N1 e G14).
+// Persone e ruoli con l'editor dei ruoli e il Responsabile.
 import { PeopleRoles } from "./PeopleRoles";
-// Sintesi di scheda (proposta 2): richiesta «decisione prima» e applicazione 360.
+// Sintesi di scheda: richiesta «decisione prima» e applicazione 360.
 import { Application360, RequestSummaryTab } from "./Scheda";
 import { PercorsoPanel } from "./Percorso";
 // Knowledge (piano, passo 19): documenti collegati; le pagine si aprono nella vista dei documenti.
@@ -88,7 +88,7 @@ import { LavoroAree } from "./progetti/LavoroAree";
 import { PartiFerme, usePartiFerme } from "./progetti/PartiFerme";
 import { TypeMark } from "./work-ui";
 import { TermHint, type TermKey } from "../help";
-// Vista breve della richiesta e del progetto per chi non pianifica (verifica di usabilità, G15).
+// Vista breve della richiesta e del progetto per chi non pianifica.
 import { BRIEF_TYPES, BriefSwitch, useBriefPref } from "./VistaBreveScelta";
 import { Altro } from "../pulizia";
 const RequestBrief = lazy(() => import("./VistaBreve").then((m) => ({ default: m.RequestBrief })));
@@ -97,14 +97,14 @@ const ProjectBrief = lazy(() => import("./VistaBreve").then((m) => ({ default: m
 type T = ReturnType<typeof useT>;
 
 const ReviewsSection = lazy(() => import("./ReviewsSection"));
-// Assistente nella scheda (AI, ondata 3): si carica solo con l'AI accesa e le funzioni pronte.
+// Assistente nella scheda: si carica solo con l'AI accesa e le funzioni pronte.
 const WikiAdd = lazy(() => import("./WikiAdd").then((m) => ({ default: m.WikiAdd })));
 const CardAssistant = lazy(() => import("./CardAssistant").then((m) => ({ default: m.CardAssistant })));
 const CodiceSection = lazy(() => import("./CodiceSection"));
 // Status report della richiesta (piano, passo 13): scheda «Stato», caricata alla prima apertura.
 const StatusReportsTab = lazy(() => import("./StatusReports").then((m) => ({ default: m.StatusReportsTab })));
 
-// Requisiti, verifica e deroghe (piano, passi 5 e 6): si caricano alla prima apertura.
+// Requisiti, verifica e deroghe: si caricano alla prima apertura.
 const RequirementsSection = lazy(() => import("./Requirements"));
 const ProjectRequirements = lazy(() => import("./progetti/RequisitiProgetto"));
 const TestSicurezzaBody = lazy(() =>
@@ -127,7 +127,7 @@ const TestSection = lazy(() => import("./continuita/TestSection").then((m) => ({
 // Rischi, incidenti e fornitori ICT (piano, passo 20).
 const GrcDetail = lazy(() => import("./RiskDetail"));
 const GRC_TYPES = ["risk", "incident", "ict_provider"];
-// GRC assistito (AI, ondata 5): solo con l'AI accesa e la funzione «grc» pronta.
+// GRC assistito: solo con l'AI accesa e la funzione «grc» pronta.
 const GrcElementAssist = lazy(() => import("./GrcAssistant"));
 
 // DevSecOps (piano, passo 21): scheda «Produzione» dell'asset e «Servizi e rilasci» dell'applicazione.
@@ -143,7 +143,7 @@ const ServiceNowAppSection = lazy(() =>
 // DevSecOps: qualità del codice dal connettore Sonar in sola lettura (SonarQuality.tsx).
 const SonarAppSection = lazy(() => import("./SonarQuality").then((m) => ({ default: m.SonarAppSection })));
 
-// Eliminare un elemento di catalogo senza storia (verifica di usabilità, F20).
+// Eliminare un elemento di catalogo senza storia.
 const EliminaElemento = lazy(() => import("./EliminaElemento"));
 const DELETABLE_TYPES = ["application", "logical_asset", "risk", "ict_provider", "control"];
 
@@ -174,7 +174,7 @@ const COVERED_TYPES = ["story", "epic", "bug", "requirement"];
 // Story proposte dall'AI nella scheda di un epic, sotto la descrizione (funzione «story», docs/sviluppo/ai.md).
 const AiStoryProposals = lazy(() => import("./AiStoryProposals").then((m) => ({ default: m.AiStoryProposals })));
 
-// Progetti (replica/progetti.md, passi 1 e 2): Panoramica del PM, Piano, Work package e Milestone del
+// Progetti: Panoramica del PM, Piano, Work package e Milestone del
 // progetto; «Dettagli» delle voci di piano; il progetto della richiesta nella scheda «Piano».
 const ProjectOverview = lazy(() => import("./progetti/ProjectOverview").then((m) => ({ default: m.ProjectOverview })));
 const ProgramOverview = lazy(() => import("./progetti/ProgramOverview").then((m) => ({ default: m.ProgramOverview })));
@@ -209,7 +209,7 @@ function reached(d: ElementDetail, meaning: string): boolean {
 }
 
 /**
- * Schede presenti per tipo di elemento. Nella richiesta (G15) Requisiti compare dalla Valutazione, Piano e
+ * Schede presenti per tipo di elemento. Nella richiesta Requisiti compare dalla Valutazione, Piano e
  * Gate di rilascio dalla Pianificazione; la scheda chiesta dal link (only) resta sempre.
  */
 function tabsFor(
@@ -313,7 +313,7 @@ function tabsFor(
   // Passo 6 dei progetti: i progetti che toccano l'applicazione, nel tempo, con i conflitti.
   if (ty === "application" && projectsOn)
     tabs.push({ key: "progetti", label: tn.plural("project", t("progetti.passo6.app.tab")) });
-  // Le prenotazioni agli organi si vedono dove sta il passo: nelle approvazioni (P14), anche se non c'è un'approvazione.
+  // Le prenotazioni agli organi si vedono dove sta il passo: nelle approvazioni, anche se non c'è un'approvazione.
   if (ty === "business_request" || d.approvals.length > 0 || (AGENDA_TYPES.includes(ty) && bookings > 0))
     tabs.push({ key: "approvazioni", label: t("lavoro.elementpage.tabApprovals"), count: d.approvals.length });
   if (ty === "project") tabs.push({ key: "documenti", label: t("progetti.documenti.tab") });
@@ -441,10 +441,10 @@ export function ElementPage({
     return true;
   });
   const active = tabs.find((x) => x.key === tab)?.key ?? defaultTab(d, tabs, me.data?.active_tenant?.member_id);
-  // Vista breve (G15): per richiesta e progetto, se la persona la preferisce e il link non chiede una scheda.
+  // Vista breve: per richiesta e progetto, se la persona la preferisce e il link non chiede una scheda.
   // Chi deve decidere un'approvazione arriva invece sui pulsanti della decisione, come prima.
   const hasBrief = BRIEF_TYPES.includes(d.element.type);
-  // Nella richiesta la descrizione va in cima (C34), tranne quando c'è una decisione in attesa: quella resta la prima cosa.
+  // Nella richiesta la descrizione va in cima, tranne quando c'è una decisione in attesa: quella resta la prima cosa.
   const decideHere = d.approvals.some((r) => r.status === "pending");
   const brief = hasBrief && !tab && briefPref && (askedBrief || !awaitsMyDecision(d));
   const setBrief = (b: boolean) => {
@@ -495,7 +495,7 @@ export function ElementPage({
             {/* Nella richiesta le schede stanno subito sotto la testata; ciò che segue è la Sintesi. Nelle altre schede il
               Percorso è in una riga, così si vede subito il contenuto scelto. */}
             {(req || project) && <SchedeElemento type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
-            {/* C34: la descrizione è la prima cosa della Sintesi (le prime righe, il resto dietro «Mostra tutta la descrizione»),
+            {/* la descrizione è la prima cosa della Sintesi (le prime righe, il resto dietro «Mostra tutta la descrizione»),
               tranne quando c'è una decisione in attesa. */}
             {d.element.key && moduleOn(me.data, "architecture") && <RelatedDiagrams refKey={d.element.key} />}
             {req && active === "sintesi" && !decideHere && <CosaSiChiede detail={d} />}
@@ -623,7 +623,7 @@ function Header({
   // La richiesta di approvazione in cui la persona deve decidere (se c'è): la riga in testata la porta lì.
   const waiting = yourApproval(detail);
   const byAdmin = adminApproval(detail);
-  // «Correggi la fase» (G3): per ogni tipo con processo, a chi amministra il processo o ne è responsabile.
+  // «Correggi la fase»: per ogni tipo con processo, a chi amministra il processo o ne è responsabile.
   const correction = useQuery({
     queryKey: ["element", key, "correzione"],
     queryFn: () => indietroApi.correction(key),
@@ -638,7 +638,7 @@ function Header({
   // Nel progetto e nella richiesta i passaggi indietro o di uscita («Respingi», «Sospendi», «Ritira») stanno in «Altro»:
   // la scelta apre la conferma sotto la testata.
   const [pick, setPick] = useState<{ to: string; n: number } | null>(null);
-  // «Porta a un comitato…» (P14): la prenotazione fuori dal processo; dentro il processo la offre il blocco che aspetta l'organo.
+  // «Porta a un comitato…»: la prenotazione fuori dal processo; dentro il processo la offre il blocco che aspetta l'organo.
   const [booking, setBooking] = useState(false);
   // Elimina, sposta in un altro team, cambia tipo (lavoro dei team): la conferma si apre sotto la testata.
   const [workAction, setWorkAction] = useState<WorkAction | null>(null);
@@ -813,9 +813,9 @@ function Header({
       )}
       {haFasi && (
         <div className="flex max-w-4xl flex-col gap-1.5">
-          {/* Richiesta e impatto hanno le fasi nel Percorso, sotto: qui solo la fase attuale (G15). La barra resta
+          {/* Richiesta e impatto hanno le fasi nel Percorso, sotto: qui solo la fase attuale. La barra resta
               dove il Percorso è chiuso in una riga (scheda Approvazioni, telefono) e nella vista breve. */}
-          {/* P1: nel progetto la fase che conta è quella del piano; il ciclo di vita è un'etichetta. */}
+          {/* nel progetto la fase che conta è quella del piano; il ciclo di vita è un'etichetta. */}
           {el.type === "project" ? (
             <FaseProgetto
               highlighted={gateFirst ? held?.phase : undefined}
@@ -1217,7 +1217,7 @@ function Description({ detail, clamp = false }: { detail: ElementDetail; clamp?:
 // Schede
 
 /**
- * Le schede dell'elemento. Il progetto le raggruppa per domanda (P7): «Avanzamento · Piano · Storia». Tutto sta in una
+ * Le schede dell'elemento. Il progetto le raggruppa per domanda: «Avanzamento · Piano · Storia». Tutto sta in una
  * riga sola: il gruppo aperto mostra le sue schede subito dopo il suo nome, gli altri sono un nome da cliccare.
  * Gli altri tipi hanno la riga unica di sempre. Come lì, sul telefono la riga scorre e da tablet in su ciò che non ci
  * sta va a capo (le schede del gruppo aperto una per una, non in blocco): nessuna scheda resta tagliata.
@@ -2009,13 +2009,13 @@ function Sidebar({
       {el.type === "business_request" && <LabelsSide detail={detail} Section={SideSection} />}
       {el.type !== "project" && moduleOn(access, "knowledge") && <LinkedDocuments refKey={key} open={false} />}
       <Watchers refKey={key} />
-      {/* Wiki personale (AI, ondata 4): «aggiungi alla wiki», anche senza AI. */}
+      {/* Wiki personale: «aggiungi alla wiki», anche senza AI. */}
       <SideSection title={t("ai.wiki.sideTitle")} open={false}>
         <Suspense fallback={null}>
           <WikiAdd element={key} />
         </Suspense>
       </SideSection>
-      {/* Elementi di catalogo senza storia: si eliminano (verifica di usabilità, F20). */}
+      {/* Elementi di catalogo senza storia: si eliminano. */}
       {DELETABLE_TYPES.includes(el.type) && (
         <Suspense fallback={null}>
           <EliminaElemento refKey={key} />

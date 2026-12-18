@@ -1,6 +1,6 @@
-// Pannello fornitore, terza ondata di correzioni di usabilità.
-// G24: «Annulla l'accettazione» di un SAL o di un deliverable accettati per errore, con il motivo.
-// G25: «Invita il contatto del fornitore»: una persona nuova entra con il solo ruolo sul work package.
+// Pannello fornitore,.
+// «Annulla l'accettazione» di un SAL o di un deliverable accettati per errore, con il motivo.
+// «Invita il contatto del fornitore»: una persona nuova entra con il solo ruolo sul work package.
 import { useState } from "react";
 import { date } from "../../ui";
 import { useT } from "../../i18n/react";

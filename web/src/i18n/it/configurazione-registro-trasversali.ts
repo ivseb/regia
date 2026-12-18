@@ -194,15 +194,14 @@ export default {
   "configurazione.audit.action.exception.revoked": "Deroga revocata",
   "configurazione.audit.action.admin.by_admin": "Azione d'ufficio dell'amministratore",
 
-  // Etichette del registro per le proposte di aggiornamento dei processi di partenza (seconda ondata di
-  // correzioni di usabilità: tornare indietro, engine/proposte.go).
+  // Etichette del registro per le proposte di aggiornamento dei processi di partenza (tornare indietro, engine/proposte.go).
   "configurazione.audit.action.process.proposal.apply": "Aggiornamento del processo di partenza applicato",
 
-  // Etichetta del registro per la richiesta approvata solo in parte insieme al budget (C16).
+  // Etichetta del registro per la richiesta approvata solo in parte insieme al budget.
   "configurazione.audit.action.approval.together_partial": "Richiesta coperta in parte dall'approvazione del budget",
 
   // Registro di audit: etichette delle azioni dei rilasci pianificati e degli elementi collegati a mano
-  // (verifica per compiti, tema «Rilasci»; devsecops/plans.go). Stanno in un configurazione-*.ts perché
+  // (tema «Rilasci», devsecops/plans.go). Stanno in un configurazione-*.ts perché
   // il test internal/platform/audit/etichette_test.go le cerca lì.
   "configurazione.audit.action.responsibilities.rules": "Regole delle responsabilità aggiornate",
   "configurazione.audit.action.responsibilities.review": "Intervento amministrativo riesaminato",
@@ -228,7 +227,7 @@ export default {
   "configurazione.audit.action.devsecops.asset_release.change": "Change del rilascio di un asset cambiato",
 
   // Etichette del registro per il ritiro e il sollecito delle approvazioni e il controllo del budget
-  // (verifica di usabilità, prima ondata: B1, G8, N2).
+  //.
   "configurazione.audit.action.approval.withdraw": "Richiesta di approvazione ritirata",
   "configurazione.audit.action.approval.remind": "Decisione sollecitata",
   "configurazione.audit.action.budget.withdrawn": "Budget ritirato dall'approvazione",
@@ -236,7 +235,7 @@ export default {
   "configurazione.audit.action.process.budget_check": "Controllo del budget cambiato nel processo",
   "configurazione.audit.action.demand.estimate_over_approved": "Stima oltre l'importo approvato",
 
-  // Registro di audit, ondata 4: accettazione firmata, classi di deroga, rinnovi e piani di rimedio, ratifica in seduta.
+  // Registro di audit: accettazione firmata, classi di deroga, rinnovi e piani di rimedio, ratifica in seduta.
   "configurazione.audit.action.testing.acceptance.request": "Firma dell'accettazione chiesta",
   "configurazione.audit.action.testing.acceptance.signed": "Accettazione firmata",
   "configurazione.audit.action.testing.acceptance.rejected": "Accettazione rifiutata",
@@ -260,7 +259,7 @@ export default {
   "configurazione.audit.action.review.dispute_decide": "Disaccordo sull'esito deciso dal livello sopra",
   "configurazione.audit.action.projects.tranche": "Tranche di budget sbloccata",
 
-  // Registro di audit: etichette delle azioni della quarta ondata di usabilità (4B: G36, F20).
+  // Registro di audit: etichette delle azioni.
   "configurazione.audit.action.member.handover": "Consegne passate a un'altra persona prima della sospensione",
   "configurazione.audit.action.team.archive": "Team archiviato",
   "configurazione.audit.action.team.restore": "Team ripristinato",

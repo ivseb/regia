@@ -11,7 +11,7 @@ export default {
   "configurazione.audit.action.budget.approved_amount": "Importo approvato indicato prima della decisione",
   "configurazione.audit.action.budget.reduce": "Budget ridotto all'importo approvato",
 
-  // Registro di audit: etichette delle azioni dell'ondata 2 (dossier, piano documentale, ritorno alla richiesta).
+  // Registro di audit: etichette delle azioni (dossier, piano documentale, ritorno alla richiesta).
   "configurazione.audit.action.budget.return_unused": "Budget non impegnato restituito",
   "configurazione.audit.action.demand.return": "Richiesta riportata al business",
   "configurazione.audit.action.demand.return.decide": "Decisione del business sul ritorno",
@@ -27,7 +27,7 @@ export default {
   "configurazione.audit.action.review.revisit_clear": "Valutazione confermata dopo il cambio di un dato",
   "configurazione.audit.action.pianodoc.remind": "Autore di un documento del piano sollecitato",
 
-  // Registro di audit: chiarimenti al richiedente (C11, C12, C13).
+  // Registro di audit: chiarimenti al richiedente.
   "configurazione.audit.action.demand.clarify_ask": "Chiarimento chiesto al richiedente",
   "configurazione.audit.action.demand.clarify_answer": "Chiarimento risposto dal richiedente",
   "configurazione.audit.action.portal.return_answer": "Risposta del richiedente al rimando in bozza",
@@ -63,7 +63,7 @@ export default {
   "configurazione.audit.action.exception.update": "Deroga modificata",
   "configurazione.audit.action.exception_policy.update": "Politica delle deroghe modificata",
 
-  // Registro di audit: «Non mi serve più» (C16) e «Proponi al comitato» (C33).
+  // Registro di audit: «Non mi serve più» e «Proponi al comitato».
   "configurazione.audit.action.demand.close_ask": "Chiusura della richiesta chiesta dal richiedente",
   "configurazione.audit.action.demand.nudge": "Sollecito di chi segue la richiesta, mandato dal richiedente",
   "configurazione.audit.action.demand.close_answer": "Richiesta di chiusura decisa",

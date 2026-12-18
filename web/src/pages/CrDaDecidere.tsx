@@ -1,5 +1,5 @@
 // «Da fare»: la change request da decidere con il suo titolo, il motivo, la scadenza e il budget chiesti e
-// che cosa succede se si approva o si respinge (verifica di usabilità C28 e C29). Stesso contenuto del portale
+// che cosa succede se si approva o si respinge. Stesso contenuto del portale
 // (PortalDecisioni.tsx), qui in un file a parte: se arriva la risposta dell'elenco delle change request del
 // progetto si mostra questo, altrimenti resta il riquadro con i dati già dentro la voce («fallback»).
 import type { ReactNode } from "react";

@@ -1,9 +1,9 @@
-// Prima ondata di correzioni di usabilità, sessione 1B: approvazioni e soldi.
-//   - G4: un controllo bloccante porta dove si rimedia («Aggiorna la stima» apre il modulo dei dati);
-//   - G7: i dati della domanda si cambiano dopo la creazione;
-//   - B1: un'approvazione chiesta per errore si ritira, con la motivazione, e la richiesta torna indietro;
-//   - N2: la Sintesi avvisa «budget non approvato» e, a chi amministra il processo, mostra il controllo;
-//   - G6: lo sponsor vede le righe del budget che deve decidere.
+// Approvazioni e soldi.
+//   - un controllo bloccante porta dove si rimedia («Aggiorna la stima» apre il modulo dei dati);
+//   - i dati della domanda si cambiano dopo la creazione;
+//   - un'approvazione chiesta per errore si ritira, con la motivazione, e la richiesta torna indietro;
+//   - la Sintesi avvisa «budget non approvato» e, a chi amministra il processo, mostra il controllo;
+//   - lo sponsor vede le righe del budget che deve decidere.
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "../fixtures";
 import { budgetApprovato } from "../budget";
@@ -20,13 +20,13 @@ test("rimedio della stima, dati della domanda e ritiro dell'approvazione", async
 
   await login(page, "dm");
   await page.goto(`/e/${key}`);
-  // G4: senza stima il passaggio è bloccato e il pulsante porta al rimedio.
+  // senza stima il passaggio è bloccato e il pulsante porta al rimedio.
   const next = page.getByRole("button", { name: "Passa alla prioritizzazione" });
   await expect(next).toBeDisabled();
   await page.getByRole("button", { name: "Aggiorna la stima" }).first().click();
   const form = page.getByRole("form", { name: "Modifica i dati" });
   await expect(form).toBeVisible();
-  // G7: stima e data desiderata dallo stesso modulo.
+  // stima e data desiderata dallo stesso modulo.
   await form.getByLabel("Minimo k€").fill("20");
   await form.getByLabel("Massimo k€").fill("30");
   await form.getByLabel("Data desiderata").fill("2027-04-30");
@@ -42,12 +42,12 @@ test("rimedio della stima, dati della domanda e ritiro dell'approvazione", async
     version: el.element.version,
     fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
   });
-  await budgetApprovato(playwright, baseURL!, key); // la richiesta si approva dopo il budget (N2)
+  await budgetApprovato(playwright, baseURL!, key); // la richiesta si approva dopo il budget
   await page.reload();
   await page.getByRole("button", { name: "Chiedi l'approvazione" }).click();
   await expect(page.getByText("Fase attuale: Approvazione")).toBeVisible();
 
-  // B1: ritiro con motivazione; la richiesta torna in Prioritizzazione.
+  // ritiro con motivazione; la richiesta torna in Prioritizzazione.
   await page.goto(`/e/${key}?scheda=approvazioni`);
   await page.getByRole("button", { name: "Ritira la richiesta di approvazione" }).click();
   const ritira = page.getByRole("button", { name: "Ritira", exact: true });
@@ -111,7 +111,7 @@ test("Sintesi: budget non approvato, controllo del processo per l'amministratore
   await expect(page.getByTestId("passaggio-scavalca").first()).toContainText("d'ufficio");
   await expectNoHorizontalScroll(page);
 
-  // G6: inviato, lo sponsor (senza la finanza) ne vede le righe dal «Da fare».
+  // inviato, lo sponsor (senza la finanza) ne vede le righe dal «Da fare».
   await call(admin.req, "POST", `/api/v1/finance/budgets/${b.id}/submit`);
   await admin.req.dispose();
   await page.context().clearCookies();

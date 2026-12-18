@@ -1,4 +1,4 @@
-// Modelli di change standard e CAB (ondata 3, C7, primo tempo): la pagina Configurazione → Change → Modelli
+// Modelli di change standard e CAB (primo tempo): la pagina Configurazione → Change → Modelli
 // standard e l'ordine del giorno di una seduta raggruppato per scopo.
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, uniq } from "../fixtures";

@@ -13,7 +13,7 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await expect(nav.getByRole("link", { name: "Cruscotto", exact: true })).toBeVisible();
   // Prima erano circa 59 voci; ora le pagine sorelle e le impostazioni sono dietro una voce sola.
   // «Organi e sedute» è una voce propria per chi siede in un organo (l'amministratore lo presiede).
-  expect(await nav.locator(".nav-voce").count()).toBeLessThanOrEqual(21); // con «Rilasci» in Delivery (R1)
+  expect(await nav.locator(".nav-voce").count()).toBeLessThanOrEqual(21); // con «Rilasci» in Delivery
   for (const name of ["Portafoglio", "Finanza", "DevSecOps", "Rischi e conformità", "Elenchi", "Configurazione"]) {
     await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
   }
@@ -75,7 +75,7 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await expect(page).toHaveURL(/\/budget/);
   await expect(nav.getByRole("link", { name: "Finanza", exact: true })).toHaveAttribute("aria-current", "page");
 
-  // Rilasci (R1): una voce di Delivery, con il calendario come seconda scheda.
+  // Rilasci: una voce di Delivery, con il calendario come seconda scheda.
   await nav.getByRole("link", { name: "Rilasci", exact: true }).click();
   await expect(page).toHaveURL(/\/rilasci$/);
   const ril = page.getByRole("navigation", { name: "Rilasci" });

@@ -2,8 +2,8 @@
 // «il fornitore aggiorna da sé», SAL (dichiarati dal contatto o dal PM, accettati o respinti dal PM)
 // e deliverable (creati dal PM, consegnati da chi dichiara, accettati o respinti dal PM).
 // Il server calcola l'avanzamento e dice chi può fare cosa (can_edit, can_decide, can_revoke, can_declare):
-// qui si mostra. Terza ondata di correzioni: decide solo il PM o il PMO (G20), un'accettazione sbagliata
-// si annulla con il motivo (G24), il contatto si invita da qui (G25).
+// qui si mostra.: decide solo il PM o il PMO, un'accettazione sbagliata
+// si annulla con il motivo, il contatto si invita da qui.
 import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";

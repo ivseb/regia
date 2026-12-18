@@ -1,4 +1,4 @@
-// AI, ondata 6 (replica/ai.md §3, §4): fornitori nativi nelle impostazioni. Bedrock e Vertex si
+// AI: fornitori nativi nelle impostazioni. Bedrock e Vertex si
 // configurano con regione e credenziali, che non tornano mai indietro; la prova di connessione
 // (con il fornitore finto: nessuna chiamata a servizi veri, nessuna chiave vera) elenca i modelli
 // e segna quello senza strumenti, e il livello lo dice. Lavora in un'organizzazione creata

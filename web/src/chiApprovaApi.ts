@@ -11,9 +11,9 @@ export type When = {
   risk_gt?: number;
   if?: string;
 };
-/** Un approvatore: ruolo sull'oggetto, organo di governance (il suo id o, nelle politiche di prima, il tipo), gruppo (K9) o persona precisa. */
+/** Un approvatore: ruolo sull'oggetto, organo di governance (il suo id o, nelle politiche di prima, il tipo), gruppo o persona precisa. */
 export type Approver = { role?: string; body?: string; member?: string; group?: string };
-/** «all»: devono firmare tutti; «any»: ne basta uno (K1). Senza scelta vale «tutti». */
+/** «all»: devono firmare tutti; «any»: ne basta uno. Senza scelta vale «tutti». */
 export type StepMode = "all" | "any";
 /** Gli approvatori di un passo decidono insieme; i passi vanno uno dopo l'altro. */
 export type Step = { approvers: Approver[]; mode?: StepMode; independent?: boolean };
@@ -65,7 +65,7 @@ export type PolicyDetail = PolicySummary & {
   rules: Rules;
   /** "role:<chiave>", "body:<id dell'organo o tipo>", "group:<id>", "member:<id>" → nome. */
   names: Record<string, string>;
-  /** "body:<tipo>" → gli organi di quel tipo quando sono più d'uno: va scelto quello preciso (G9). */
+  /** "body:<tipo>" → gli organi di quel tipo quando sono più d'uno: va scelto quello preciso. */
   ambiguous?: Record<string, Choice[]>;
   phases: string[];
 };

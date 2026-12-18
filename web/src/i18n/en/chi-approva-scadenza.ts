@@ -1,4 +1,4 @@
-// “Who approves”: decision deadline and roles open requests don't have (usability review, G4 and G8).
+// “Who approves”: decision deadline and roles open requests don't have.
 import type { Translation } from "../types";
 import type it from "../it/chi-approva-scadenza";
 

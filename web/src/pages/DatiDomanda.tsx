@@ -1,4 +1,4 @@
-// «Dati della domanda» di una richiesta (verifica di usabilità, G5 e G7): si leggono e si cambiano tutti dopo
+// «Dati della domanda» di una richiesta: si leggono e si cambiano tutti dopo
 // la creazione (unità richiedente, motivazione, obbligo normativo, scadenza normativa, data desiderata, stima), le date si
 // svuotano. Cambiare l'obbligo chiede il perché; dopo l'approvazione anche cambiare la stima, e se supera
 // l'importo approvato il modulo lo dice prima di salvare: serve una nuova approvazione.
@@ -113,7 +113,7 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
   const { editing, ...f } = bozza.draft;
   const setF = (next: Form) => bozza.setDraft({ ...next, editing: true });
   const setEditing = (on: boolean) => (on ? bozza.setDraft((b) => ({ ...b, editing: true })) : bozza.discard());
-  // «Salvato»: conferma dopo il salvataggio (C36); sparisce alla prossima modifica.
+  // «Salvato»: conferma dopo il salvataggio; sparisce alla prossima modifica.
   const [saved2, setSaved2] = useState(false);
   const open = () => {
     if (!d || editing) return;
@@ -228,7 +228,7 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
   };
   const items: Item[] = [
     {
-      // L'unità richiedente si cambia qui, insieme agli altri dati (F11): bloccata come loro dalla fase.
+      // L'unità richiedente si cambia qui, insieme agli altri dati: bloccata come loro dalla fase.
       id: "unit",
       lock: locks.unita,
       label: t("lavoro.elementsections.requestingUnit"),
@@ -404,7 +404,7 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
   ];
   const free = items.filter((x) => !x.lock);
   const locked = items.filter((x) => x.lock);
-  // Minimo, massimo e giorni sono la stima dei costi: nel modulo stanno insieme, sotto il loro titolo (C36).
+  // Minimo, massimo e giorni sono la stima dei costi: nel modulo stanno insieme, sotto il loro titolo.
   const STIMA = ["low", "high", "days"];
   // Dal trimestre e al trimestre sono la stima nel tempo: insieme anche loro, col loro titolo.
   const PERIODO = ["from", "to"];
@@ -483,7 +483,7 @@ export function DatiDomanda({ detail, onDone }: { detail: ElementDetail; onDone:
           {t("scheda.vista.salvato")}
         </p>
       )}
-      {/* Mentre si modifica, l'elenco in sola lettura sparisce: i valori sono già nel modulo (C36). */}
+      {/* Mentre si modifica, l'elenco in sola lettura sparisce: i valori sono già nel modulo. */}
       {!(editing && canEdit) && (
         <dl className="m-0 grid grid-cols-[140px_minmax(0,1fr)]">
           {rows.map(([k, v, lock]) => (

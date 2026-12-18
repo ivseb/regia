@@ -1,4 +1,4 @@
-// Le schede del progetto raggruppate per domanda (verifica di usabilità, P7): dodici schede in fila uscivano dallo
+// Le schede del progetto raggruppate per domanda: dodici schede in fila uscivano dallo
 // schermo. Il gruppo si ricava dalla scheda aperta, quindi i vecchi indirizzi «?scheda=<scheda>» restano validi: portano
 // al gruppo giusto con la scheda giusta aperta. Una scheda che nessun gruppo conosce va nell'ultimo, mai persa.
 

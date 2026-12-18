@@ -1,4 +1,4 @@
-// Conformità (piano, passo 20; replica/grc.md): Governance → Conformità, /conformita.
+// Conformità (passo 20): Governance → Conformità, /conformita.
 // Panoramica per normativa e per applicazione, drill-down requisito → perimetro → controllo
 // → evidenza, controlli, evidenze, cataloghi (pacchetti di partenza, import ed export OSCAL,
 // CSV e JSON, versioni, corrispondenze) e regole di applicabilità. Pacchetto per l'audit
@@ -775,7 +775,7 @@ function PairsTable({ pairs }: { pairs: PairView[] }) {
   );
 }
 
-// GRC assistito (AI, ondata 5): bozza di policy o runbook dal requisito, solo con l'AI accesa.
+// GRC assistito: bozza di policy o runbook dal requisito, solo con l'AI accesa.
 const RequirementAssist = lazy(() => import("./GrcAssistant").then((m) => ({ default: m.RequirementAssist })));
 
 function RequirementPanel({ id, summary, pairs }: { id: string; summary: string; pairs: PairView[] }) {

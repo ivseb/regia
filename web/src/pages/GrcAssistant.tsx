@@ -1,5 +1,5 @@
 import { AiMark } from "../AiMark";
-// GRC assistito (replica/ai.md §2 punto 5, ondata 5): collegamento evidenza → controllo nei due
+// GRC assistito: collegamento evidenza → controllo nei due
 // versi, bozze di policy e runbook, bozza della notifica DORA. Compare solo con l'AI accesa e la
 // funzione «grc» pronta: senza AI le schede e le notifiche restano identiche. Ogni proposta si
 // accetta una per una; le bozze si rileggono e si salvano solo con il clic della persona.

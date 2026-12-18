@@ -1,7 +1,7 @@
 import { useHistoryPage } from "../components/HistoryPages";
 import { useFilteredPages } from "../components/Pages";
 import { TabRail } from "../TabRail";
-// Politica centrale della pipeline (DevSecOps, fase 3; replica/devsecops.md §3.3): quali controlli
+// Politica centrale della pipeline: quali controlli
 // sono obbligatori, e in quale modalità, per ogni classe di applicazione. Si modifica con una
 // matrice classi × controlli, con l'anteprima di quante applicazioni e servizi cambiano stato.
 // - Matrice: l'editor; Versioni: lo storico con le differenze leggibili;

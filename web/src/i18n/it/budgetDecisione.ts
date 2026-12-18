@@ -1,4 +1,4 @@
-// Le righe del budget per chi lo decide (verifica di usabilità, G6): BudgetInDecisione.tsx.
+// Le righe del budget per chi lo decide: BudgetInDecisione.tsx.
 import type { Source } from "../types";
 
 export default {

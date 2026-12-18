@@ -1,4 +1,4 @@
-// «Panoramica» del programma (replica/progetti.md §4): i numeri di tutti i progetti insieme, la tabella dei progetti
+// «Panoramica» del programma: i numeri di tutti i progetti insieme, la tabella dei progetti
 // e la roadmap con una riga per progetto. Tutti i numeri li calcola il server con la funzione dei progetti.
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";

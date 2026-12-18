@@ -1,4 +1,4 @@
-// Avanzamento (piano, passi 13 e 14): status report, cruscotto di portafoglio, portale del richiedente.
+// Avanzamento: status report, cruscotto di portafoglio, portale del richiedente.
 import { ApiError, call, type Element } from "./api";
 import { tr } from "./i18n/core";
 import type { FieldView } from "./fieldsApi";
@@ -472,7 +472,7 @@ const q = encodeURIComponent;
 
 /**
  * Status report di un elemento: la richiesta (scheda «Stato», sotto la domanda) oppure il progetto
- * (passo 5 dei progetti, sotto il modulo dei progetti). Le operazioni sono le stesse, cambiano gli indirizzi.
+ * (sotto il modulo dei progetti). Le operazioni sono le stesse, cambiano gli indirizzi.
  */
 export type ReportKind = "request" | "project";
 export function reportsOf(kind: ReportKind) {

@@ -1,4 +1,4 @@
-// Finestra «Documento controllato»: dopo aver cambiato chi firma su un documento già approvato si propone la nuova revisione (K6). 10/12/2026.
+// Finestra «Documento controllato»: dopo aver cambiato chi firma su un documento già approvato si propone la nuova revisione. 10/12/2026.
 import type { Source } from "../types";
 
 export default {

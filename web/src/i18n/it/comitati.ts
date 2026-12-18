@@ -1,16 +1,16 @@
-// Comitati (verifica di usabilità, terza ondata): organo preciso in «Chi approva» (G9), seduta modificabile
-// e annullata con la motivazione (G10), decisioni corrette e rettificate (G11), condizioni come voci (G12).
+// Comitati: organo preciso in «Chi approva», seduta modificabile
+// e annullata con la motivazione, decisioni corrette e rettificate, condizioni come voci.
 import type { Source } from "../types";
 
 export default {
-  // G9 · «Chi approva»
+  // «Chi approva»
   "comitati.organi.ambiguo": "Ci sono più organi di questo tipo ({names}): scegli quale decide.",
   "comitati.organi.ambiguoBreve": "più organi: scegli quale",
   "comitati.organi.ambiguoAvviso":
     "Questo iter indica un tipo di organo, non un organo preciso, e gli organi di quel tipo sono più d'uno ({names}). Oggi decide il primo in ordine di nome. Apri «Modifica» e scegli quale organo decide.",
   "comitati.organi.o": " o ",
 
-  // G10 · seduta
+  // seduta
   "comitati.seduta.modifica": "Modifica",
   "comitati.seduta.modificaTitolo": "Data, ora e luogo della seduta",
   "comitati.seduta.modificaAiuto":
@@ -31,7 +31,7 @@ export default {
   "comitati.seduta.nonAnnullare": "Non annullare",
   "comitati.seduta.annullata": "Annullata il {when} da {by}: «{reason}»",
 
-  // G11 · correzione e rettifica
+  // correzione e rettifica
   "comitati.correggi.apri": "Correggi la decisione…",
   "comitati.correggi.apriRettifica": "Rettifica la decisione…",
   "comitati.correggi.aiuto":
@@ -52,7 +52,7 @@ export default {
   "comitati.correggi.storia.rectification":
     "Rettificata dopo il verbale da {by} il {when}: ora «{to}», nel verbale «{from}». Perché: {reason}",
 
-  // G12 · condizioni
+  // condizioni
   "comitati.condizioni.titolo": "Condizioni",
   "comitati.condizioni.aiuto":
     "Ognuna diventa una voce da seguire, con chi la deve soddisfare e la scadenza. Senza responsabile va a chi ha chiesto l'approvazione.",

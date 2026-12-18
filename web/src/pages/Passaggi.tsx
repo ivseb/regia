@@ -28,7 +28,7 @@ const needsConfirm = (tv: Passaggio) => !!tv.confirm || warningsOf(tv).length > 
 // conferma, con una nota facoltativa che resta nella cronologia.
 
 /** Una riga che dice cosa fa un passaggio «all'indietro» (non porta avanti nel percorso); nessuna per quelli in avanti. */
-// Tipi il cui nome è maschile: «Lo chiude senza portarlo a termine» (verifica di usabilità, L7). Il resto («richiesta») è femminile.
+// Tipi il cui nome è maschile: «Lo chiude senza portarlo a termine». Il resto («richiesta») è femminile.
 const MASCHILI = [
   "project",
   "program",
@@ -71,7 +71,7 @@ export function backLine(
   const cur = detail.element.state_category;
   if (cur === "done" || cur === "cancelled") return null;
   if (target?.off_path) return tr("accordatura2.a.back.pause", { phase });
-  // Il lavoro di un team torna indietro e si riprende: nessuno l'aveva «mandato» (L15).
+  // Il lavoro di un team torna indietro e si riprende: nessuno l'aveva «mandato».
   if (["story", "task", "bug", "epic"].includes(detail.element.type))
     return tr("accordatura2.a.back.phaseWork", { phase });
   return tr(`accordatura2.a.back.phase${m}` as never, { phase });
@@ -123,10 +123,10 @@ export function Transitions({
   // Conferma con nota facoltativa (rischio): la nota non è obbligatoria.
   const [note, setNote] = useState(false);
   // Dopo un passaggio all'indietro resta scritto che è fatto e dove è andato: la pagina poi dice
-  // «Nessuna azione per te» e senza questa riga non si capisce se ha funzionato (verifica di usabilità, C14).
+  // «Nessuna azione per te» e senza questa riga non si capisce se ha funzionato.
   const [done, setDone] = useState<string | null>(null);
   const request = detail.element.type === "business_request";
-  // Lavoro finito (L15): nella story, nel task e nel bug un solo pulsante principale «Ho finito: manda in
+  // Lavoro finito: nella story, nel task e nel bug un solo pulsante principale «Ho finito: manda in
   // revisione»; «Chiudi» passa tra le azioni secondarie. Si dice chi rivede, prima e dopo l'invio.
   const rev = quietForward ? undefined : trovaRevisione(detail, list);
   const reviewer = useChiRivede(detail, !!rev);
@@ -314,10 +314,10 @@ export function Transitions({
           {shown
             .filter((t) => t.blocked.length > 0)
             .map((t) => {
-              // Ogni controllo non superato con il suo rimedio (G4); senza i dettagli, il solo testo.
+              // Ogni controllo non superato con il suo rimedio; senza i dettagli, il solo testo.
               const failed = (t.gates as Gate[]).filter((g) => !g.passed && g.message);
               // Un motivo che nomina già la fase d'arrivo si legge da solo: il nome del pulsante davanti lo
-              // ripeterebbe («Prendi in carico: per passare a «Triage»…», verifica di usabilità).
+              // ripeterebbe («Prendi in carico: per passare a «Triage»…»).
               const self = failed.length > 0 && namesPhase(failed[0].message ?? "", t.to);
               return (
                 <li key={t.to} id={gateId(t.to)} className="text-muted">

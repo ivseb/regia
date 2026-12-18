@@ -1,4 +1,4 @@
-// Configurazione → Portale: chi è lo sponsor delle richieste di una voce (verifica di usabilità G17).
+// Configurazione → Portale: chi è lo sponsor delle richieste di una voce.
 import type { Source } from "../types";
 
 export default {

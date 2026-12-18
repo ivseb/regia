@@ -55,11 +55,11 @@ export function Requests() {
   const isSubmitted = (el: Element) => !!submittedPhase && el.state === submittedPhase;
   const members = useQuery({ queryKey: ["members"], queryFn: api.members, staleTime: 300_000 });
   const names = useMemo(() => new Map((members.data?.items ?? []).map((m) => [m.id, m.display_name])), [members.data]);
-  // Selezione multipla (ondata 2): le richieste scelte si prendono in carico, si assegnano, cambiano fase insieme.
+  // Selezione multipla: le richieste scelte si prendono in carico, si assegnano, cambiano fase insieme.
   const [listed, setListed] = useState<string[]>([]);
   const selection = useSelection(listed);
   const [taken, setTaken] = useState("");
-  // G14: sulla richiesta inviata «Prendi in carico» la porta in Triage e ne fa di me il Responsabile
+  // sulla richiesta inviata «Prendi in carico» la porta in Triage e ne fa di me il Responsabile
   // (il server assegna con il passaggio); altrove «Seguo io» assegna soltanto, senza cambiare fase.
   const take = useMutation({
     mutationFn: async (el: Element) => {

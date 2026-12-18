@@ -1,4 +1,4 @@
-// Progetti: le schede raggruppate per domanda (verifica di usabilità, P7).
+// Progetti: le schede raggruppate per domanda.
 import type { Source } from "../types";
 
 export default {

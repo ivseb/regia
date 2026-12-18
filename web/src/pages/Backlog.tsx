@@ -1,5 +1,5 @@
 import { PlanBar, usePlanFilter } from "./Scope";
-// Backlog e sprint (piano, passo 18; ricognizione S06): sprint aperti in cima, backlog sotto,
+// Backlog e sprint: sprint aperti in cima, backlog sotto,
 // tutto nell'ordine manuale. Si trascina per riordinare e per pianificare uno sprint (sul
 // telefono si usa «Sposta in»). Avvio e chiusura sono passaggi del processo dello sprint:
 // alla chiusura gli incompiuti passano al successivo o tornano nel backlog. Burndown dalla
@@ -750,7 +750,7 @@ const Row = memo(function Row({
 });
 
 /**
- * Creazione rapida in linea (ondata 2): tipo, titolo e Invio. In testa al backlog crea nel backlog; in fondo a
+ * Creazione rapida in linea: tipo, titolo e Invio. In testa al backlog crea nel backlog; in fondo a
  * ogni sprint (`sprint`) crea già dentro lo sprint, senza trascinare l'elemento dopo.
  */
 function QuickAdd({

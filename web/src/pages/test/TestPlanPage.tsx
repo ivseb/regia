@@ -25,7 +25,7 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
   const spaces = useQuery({ queryKey: ["testing", "spaces"], queryFn: testingApi.spaces });
   const list = spaces.data?.items ?? [];
   // Senza scelta: l'ultimo team scelto (lo stesso di Board e Backlog), poi il primo team di cui la persona è
-  // membro, poi il primo dell'elenco (verifica Voltaria, F78).
+  // membro, poi il primo dell'elenco.
   const work = useQuery({
     queryKey: ["work", "spaces"],
     queryFn: workApi.spaces,
@@ -34,7 +34,7 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
   });
   const mineKeys = new Set((work.data?.items ?? []).filter((s) => s.mine).map((s) => s.key));
   // Senza scelta esplicita si apre uno spazio che ha casi: aprire sul piano vuoto del primo team
-  // faceva pensare che non ci fosse niente da fare (verifica di usabilità L21).
+  // faceva pensare che non ci fosse niente da fare.
   const withCases = (k?: string) => !!k && (list.find((s) => s.key === k)?.cases ?? 0) > 0;
   const ranked = [...list].sort((a, b) => Number(b.cases > 0) - Number(a.cases > 0));
   const last = lastSpace();

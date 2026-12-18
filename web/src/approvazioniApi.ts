@@ -1,5 +1,4 @@
-// Ritiro e sollecito delle richieste di approvazione (internal/api/approval_reassign.go; verifica di
-// usabilità, B1 e G8): chi ha chiesto l'approvazione, il demand manager e il PMO la ritirano con una
+// Ritiro e sollecito delle richieste di approvazione (internal/api/approval_reassign.go): chi ha chiesto l'approvazione, il demand manager e il PMO la ritirano con una
 // motivazione, o sollecitano chi deve decidere. Lo stesso comando vale per i budget e i trasferimenti.
 import { call, type ApprovalRequest } from "./api";
 
@@ -40,6 +39,6 @@ export const approvazioniApi = {
   open: () => call<{ items: OpenApproval[] }>("GET", "/approvals/open"),
   withdraw: (requestId: string, reason: string) =>
     call<void>("POST", `/approvals/requests/${q(requestId)}/withdraw`, { reason }),
-  /** Il sollecito risponde con i nomi di chi l'ha ricevuto (L8). */
+  /** Il sollecito risponde con i nomi di chi l'ha ricevuto. */
   remind: (requestId: string) => call<{ to: string[] }>("POST", `/approvals/requests/${q(requestId)}/remind`),
 };

@@ -1,4 +1,4 @@
-// Verifica per compiti, tema «Rilasci» (ondata B): elenco dei rilasci, «Pianifica un rilascio»,
+// Verifica per compiti, tema «Rilasci»: elenco dei rilasci, «Pianifica un rilascio»,
 // elementi aggiunti e tolti a mano, da dove arriva il rilascio, certificazione senza permesso o con
 // dati mancanti, azioni nella riga del motivo del gate. Server: devsecops/plans.go; docs/rilasci.md.
 import type { Source } from "../types";

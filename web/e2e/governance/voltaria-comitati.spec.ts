@@ -1,4 +1,4 @@
-// Simulazione Voltaria su comitati e sedute (F40/F38/F50, F41, F24), registro di audit (F83) e documenti (F80):
+// Simulazione Voltaria su comitati e sedute, registro di audit e documenti:
 // chi decide in seduta vede le decisioni dei passi precedenti, il budget in decisione con lo stanziamento
 // dell'area e l'avviso di conflitto d'interesse; il verbale chiede conferma; il registro si esporta e parla italiano.
 import { test, expect, type Page } from "@playwright/test";
@@ -146,7 +146,7 @@ test("seduta: contesto del budget, avviso di conflitto con conferma e verbale co
   await foto(page, "cabina-pacchetto", page.locator("[data-cabina-agenda]"));
   await page.goto(`/governance/sedute/${meeting.id}`);
   const punto = page.getByRole("listitem").filter({ has: page.getByText(key, { exact: true }) });
-  // F40/F38/F50: il budget in decisione, quanto resta nell'area, le decisioni dei passi precedenti.
+  // il budget in decisione, quanto resta nell'area, le decisioni dei passi precedenti.
   const ctx = punto.getByTestId("punto-contesto");
   await expect(ctx.getByTestId("punto-budget")).toContainText("Budget in decisione: 300.000");
   await expect(ctx.getByTestId("punto-budget")).toContainText(
@@ -157,7 +157,7 @@ test("seduta: contesto del budget, avviso di conflitto con conferma e verbale co
   await expect(ctx.getByTestId("punto-precedenti")).toContainText("Le casse servono entro l'estate");
   await expect(ctx.getByTestId("punto-precedenti")).toContainText("approvata con condizioni");
   await expect(ctx.getByTestId("punto-precedenti")).toContainText("Condizioni: Ridurre la consulenza del 10%");
-  // F24: lo sponsor siede nel comitato.
+  // lo sponsor siede nel comitato.
   await expect(punto.getByTestId("avviso-conflitto")).toContainText("Marta Ferri è sponsor di questa richiesta");
   await expect(punto.getByTestId("avviso-conflitto")).toContainText("astenersi");
   await foto(page, "seduta-punto", punto);
@@ -173,7 +173,7 @@ test("seduta: contesto del budget, avviso di conflitto con conferma e verbale co
   await conferma.getByRole("button", { name: "Registra comunque" }).click();
   await expect(punto.getByText("approvata", { exact: true }).first()).toBeVisible();
 
-  // F41: il verbale chiede conferma prima di diventare immutabile.
+  // il verbale chiede conferma prima di diventare immutabile.
   await page.getByRole("button", { name: "Approva il verbale" }).click();
   const cv = page.getByTestId("conferma-verbale");
   await expect(cv).toContainText("Dopo l'approvazione il verbale non si modifica più");

@@ -1,4 +1,4 @@
-// Client di tempo e team (piano, passo 18; replica/work.md «Tempo e team»): timesheet
+// Client di tempo e team (passo 18): timesheet
 // settimanale, report del tempo, comandi in blocco, membri dei team con capacità e assenze.
 import { call } from "./api";
 import { loc } from "./i18n/format";

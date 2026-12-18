@@ -186,7 +186,7 @@ function useTodoCounter(enabled: boolean) {
 function Shell({ me, children }: { me: Me; children: ReactNode }) {
   const t = useT();
   const qc = useQueryClient();
-  // «Da fare» (ondata 2): un solo numero per ciò che chiede un'azione, per il menu e per il campanello.
+  // «Da fare»: un solo numero per ciò che chiede un'azione, per il menu e per il campanello.
   const todoCount = useTodoCounter(!!me.active_tenant && !cveOnly(me));
   // Avvisi non letti: il numero accanto ad «Attività».
   const unread = useQuery({
@@ -222,7 +222,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
     setPaletteOpen((o) => !o);
   }, []);
   usePaletteShortcut(togglePalette);
-  // Assistente (replica/ai.md, ondata 1): solo con l'AI accesa e un modello pronto.
+  // Assistente: solo con l'AI accesa e un modello pronto.
   const aiStatus = useQuery({
     queryKey: ["ai-status"],
     queryFn: aiApi.status,
@@ -248,7 +248,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
     [aiReady, host, closeLocalAssistant],
   );
   useEffect(() => setAssistantOpen(false), [me.active_tenant?.tenant_id]);
-  // Tastiera e «+ Crea» (replica/usabilita.md, proposta 10): pannello «?», dialogo di creazione e avvisi brevi.
+  // Tastiera e «+ Crea»: pannello «?», dialogo di creazione e avvisi brevi.
   const navigate = useNavigate();
   const [helpOpen, setHelpOpen] = useState(false);
   const [creating, setCreating] = useState<{ kind?: CreateKind } | null>(null);
@@ -276,7 +276,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
     clearTimeout(noticeTimer.current);
     noticeTimer.current = setTimeout(() => setNotice(""), 4000);
   }, []);
-  // C30: l'avviso breve della pagina precedente non segue il cambio di organizzazione.
+  // l'avviso breve della pagina precedente non segue il cambio di organizzazione.
   useEffect(() => setNotice(""), [me.active_tenant?.tenant_id]);
   // Quattro occhi: una modifica sensibile salvata da un responsabile diventa una proposta (202).
   useEffect(() => {
@@ -658,7 +658,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
             <>
               <ProvaBar />
               {!cveOnly(me) && <AvvioStrip me={me} />}
-              {/* C30: cambiando organizzazione la pagina si rimonta: conferme, bozze e messaggi dell'altra non restano. */}
+              {/* cambiando organizzazione la pagina si rimonta: conferme, bozze e messaggi dell'altra non restano. */}
               <AssistantScope.Provider value={localAssistant}>
                 <PageEnter key={me.active_tenant.tenant_id} path={path}>
                   {children}
@@ -1461,7 +1461,7 @@ function ModuleOff({ module, me }: { module: ModuleKey; me: Me }) {
   return (
     <div>
       <PageHeader path="moduli" title={t("shell.moduleOff.title")} />
-      {/* C30: l'indirizzo è di un dato di un'altra organizzazione della persona: lo dice e offre di andarci. */}
+      {/* l'indirizzo è di un dato di un'altra organizzazione della persona: lo dice e offre di andarci. */}
       <AltraOrganizzazione me={me} />
       <div className="flex max-w-[60ch] flex-col gap-3 px-4 pb-8 md:px-7">
         <p className="m-0">{t("shell.moduleOff.text", { name: t(MODULE_NAMES[module]) })}</p>
@@ -1604,7 +1604,7 @@ function Bell({ enabled, todo = false }: { enabled: boolean; todo?: boolean }) {
       ? t("dafare.bellTodo", { n: big ? t("shell.moreThan99") : n })
       : todoCount.data
         ? t("dafare.bellNone")
-        : t("dafare.nav.todo") // finché il numero non è arrivato non si dice «niente in attesa» (P12)
+        : t("dafare.nav.todo") // finché il numero non è arrivato non si dice «niente in attesa»
     : n
       ? t("shell.notificationsUnread", { n: big ? t("shell.moreThan99") : n })
       : t("shell.notifications");
@@ -1645,10 +1645,10 @@ function Bell({ enabled, todo = false }: { enabled: boolean; todo?: boolean }) {
 
 const PORTAL_PATHS = ["/portale", "/notifiche", "/profilo"];
 
-/** Il selettore dell'organizzazione: lo stesso nella barra laterale e nella testata del portale (C1). Il nome lungo sta su una riga con i puntini. */
+/** Il selettore dell'organizzazione: lo stesso nella barra laterale e nella testata del portale. Il nome lungo sta su una riga con i puntini. */
 function OrgSelect({ me, onPick, className = "" }: { me: Me; onPick: (tenantId: string) => void; className?: string }) {
   const t = useT();
-  // C31: nelle altre organizzazioni, quante cose aspettano la persona, anche «niente da fare» (se il server non lo sa, solo il nome).
+  // nelle altre organizzazioni, quante cose aspettano la persona, anche «niente da fare» (se il server non lo sa, solo il nome).
   // Si chiedono quando ci si avvicina al selettore o lo si apre con la tastiera o il tocco, non a ogni pagina.
   const [wanted, setWanted] = useState(false);
   const altrove = useDaFareAltrove(me, wanted);
@@ -1708,7 +1708,7 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
     else navigate({ to: "/portale", replace: true });
   }, [allowed, path, navigate]);
   const tenantName = me.tenants.find((t) => t.tenant_id === me.active_tenant?.tenant_id)?.name ?? "Regia";
-  // C1: chi è in più organizzazioni sceglie per quale chiede. Dopo il cambio si torna all'inizio del portale
+  // chi è in più organizzazioni sceglie per quale chiede. Dopo il cambio si torna all'inizio del portale
   // (o dell'applicazione, se nell'altra organizzazione è una persona interna), mai a un indirizzo dell'altra.
   const several = me.tenants.length + (me.other_tenants?.length ?? 0) > 1;
   const switchTenant = useMutation({
@@ -1756,7 +1756,7 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
           </Link>
         )}
         <span className="ml-auto flex shrink-0 items-center gap-1.5">
-          {/* Nella home del portale il catalogo ha già «Inizia» per ogni voce: il pulsante della testata sarebbe un doppione (C2). */}
+          {/* Nella home del portale il catalogo ha già «Inizia» per ogni voce: il pulsante della testata sarebbe un doppione. */}
           {path.replace(/\/+$/, "") !== "/portale" && (
             <Link to="/portale/nuova" className="btn btn-primary hidden py-1 no-underline sm:inline-flex">
               {tn.create("business_request", t("shell.portal.requestFallback"))}

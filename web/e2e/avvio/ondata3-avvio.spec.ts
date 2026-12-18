@@ -1,4 +1,4 @@
-// Ondata 3, proposta 7B: primo avvio guidato. Un tenant nuovo (slug «avvio», solo dell'account avvio@)
+// Primo avvio guidato. Un tenant nuovo (slug «avvio», solo dell'account avvio@)
 // mostra stati vuoti con spiegazione e pulsante; «Inizia da qui» calcola i passi dal sistema; il modello
 // banca/assicurazione ha l'anteprima prima di applicare e porta i testi normativi «da verificare»;
 // un processo di partenza modificato si riporta all'originale con l'anteprima della differenza; telefono.

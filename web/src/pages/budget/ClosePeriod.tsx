@@ -1,4 +1,4 @@
-// Chiusura guidata di un periodo (replica/budget.md §3): anteprima nodo per nodo di ciò che torna al padre,
+// Chiusura guidata di un periodo: anteprima nodo per nodo di ciò che torna al padre,
 // si riporta o decade; avviso sugli impegni aperti; conferma; annullamento finché il periodo successivo non ha ripartizioni.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

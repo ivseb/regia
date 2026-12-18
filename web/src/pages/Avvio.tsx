@@ -1,7 +1,7 @@
 import { LaunchGuide } from "./LaunchGuide";
 import { currentSteps, STEP_LINK } from "../avvioPassi";
 import { pathOn } from "../modules";
-// Configurazione → Inizia da qui (replica/usabilita.md, proposta 7B): la checklist del primo avvio con
+// Configurazione → Inizia da qui: la checklist del primo avvio con
 // stato calcolato dal sistema, i modelli per tipo di azienda con anteprima prima di applicare e
 // l'elenco di ciò che è applicato, con il ripristino di un processo di partenza.
 import { useEffect, useRef, useState } from "react";

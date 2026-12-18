@@ -460,7 +460,7 @@ function Concluded({ d }: { d: RunView }) {
 
 /**
  * Dopo «Concludi»: il prossimo caso del ciclo ancora da eseguire e il ritorno al ciclo, invece di una
- * pagina che finisce lì (verifica di usabilità L23).
+ * pagina che finisce lì.
  */
 function AfterRun({ d, cycleId }: { d: RunView; cycleId: string }) {
   const t = useT();

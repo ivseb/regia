@@ -1,4 +1,4 @@
-// Seconda tornata di difetti d'uso (replica/usabilita.md, sezione 2): titoli della scheda del
+// Seconda tornata di difetti d'uso: titoli della scheda del
 // browser, percorsi in minuscolo, salto al contenuto, menu del revisore, editor dei processi
 // (fase nuova prima di «Fatto», gate nel pannello del passaggio), ruoli ereditati dai gruppi,
 // carico della graduatoria e della roadmap a 375 px, caricamento con scheletro.

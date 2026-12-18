@@ -1,4 +1,4 @@
-// Editor visuale della scorecard (replica/usabilita.md, proposte 6 e 8): criteri come schede
+// Editor visuale della scorecard: criteri come schede
 // con nome, direzione, scala, peso con cursore e regole di proposta scritte con il costruttore
 // di condizioni. Il JSON resta nel riquadro «Avanzato». Bozza, pubblicazione e problemi del
 // server come prima; i problemi compaiono accanto al criterio a cui si riferiscono.

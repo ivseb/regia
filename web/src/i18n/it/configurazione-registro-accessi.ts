@@ -1,7 +1,7 @@
 import type { Source } from "../types";
 
 export default {
-  // Registro di audit: comandi per cambiare ciò che si vede (conformità gestibile, C8-C20).
+  // Registro di audit: comandi per cambiare ciò che si vede (conformità gestibile).
   "configurazione.audit.action.architecture.asset.kind": "Tipo di un asset logico cambiato",
   "configurazione.audit.action.devsecops.campaign_update": "Campagna di correzione modificata",
   "configurazione.audit.action.devsecops.recipe_delete": "Ricetta di correzione tolta",

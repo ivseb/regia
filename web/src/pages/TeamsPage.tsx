@@ -1,8 +1,8 @@
-// Team e capacità (piano, passo 18; replica/work.md «Tempo e team»): le persone di ogni team
+// Team e capacità (passo 18): le persone di ogni team
 // con ruolo (responsabile o membro), funzione, quota di allocazione e ore a settimana, e le
 // assenze semplici. La capacità del team è la somma delle ore per l'allocazione: la leggono il
 // carico dei team, il timesheet e il report del tempo. È l'unico posto in cui i team si creano e si
-// gestiscono (verifica di usabilità, F6): la scheda Team in Architettura li mostra e rimanda qui.
+// gestiscono: la scheda Team in Architettura li mostra e rimanda qui.
 import { EntitySelect, Select } from "../select";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -106,7 +106,7 @@ export function TeamSetup({ embedded = false }: { embedded?: boolean }) {
               onCreateSpace={(model) => createSpace.mutate({ team: team.id, model })}
               creating={createSpace.isPending}
             />
-            {/* Doppioni e team sciolti si archiviano (verifica di usabilità, F20). */}
+            {/* Doppioni e team sciolti si archiviano. */}
             {canCreate && <ArchiviaTeam id={team.id} name={team.name} />}
           </div>
         ))}

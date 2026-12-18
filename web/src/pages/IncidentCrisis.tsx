@@ -1,4 +1,4 @@
-// Vista di crisi dell'incidente (replica/usabilita.md, proposta 3), pensata prima per il telefono:
+// Vista di crisi dell'incidente, pensata prima per il telefono:
 // l'orologio delle notifiche in cima, la prossima azione, e una barra fissa in basso con i comandi
 // che si usano con il pollice. Sotto, l'impatto sulle applicazioni (dal grafo), i fornitori,
 // decisioni e comunicazioni, la bozza della notifica e la cronologia. Su schermo largo le stesse
@@ -178,7 +178,7 @@ function Clock({
   manage: boolean;
 }) {
   const t = useT();
-  // La notifica al Garante (GDPR) conta come le altre (verifica per compiti, ondata 2): la Vista DPO
+  // La notifica al Garante (GDPR) conta come le altre: la Vista DPO
   // e la vista di crisi dello stesso incidente dicono la stessa cosa.
   const gdpr = privacy && (privacy.status === "open" || privacy.status === "overdue") ? privacy : null;
   const clockRow = (n: Notification, first: boolean) => (

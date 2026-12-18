@@ -1,6 +1,6 @@
 import { useHistoryPage } from "../../components/HistoryPages";
 import { useHistorySearch } from "../../components/HistoryPages";
-// Vista per CVE (DevSecOps, passo 2; internal/modules/devsecops/vulncve.go). Nelle ondate (una
+// Vista per CVE (DevSecOps; internal/modules/devsecops/vulncve.go). Nelle emergenze (una
 // libreria usata ovunque, una CVE critica) si ragiona per CVE: quante applicazioni, quante scadute,
 // il triage è fatto? Il dettaglio mostra ogni applicazione colpita, le dichiarazioni e il modulo di triage.
 import { featureOn } from "../../modules";
@@ -166,7 +166,7 @@ const VIVE = ["checking", "running"];
  * Sotto lo stadio di una riga: dove si va a vedere la correzione («in correzione» non portava da nessuna parte)
  * e, per le chiuse da sole, quale versione (e quale change) le ha chiuse.
  */
-/** Per questa riga una correzione o una richiesta è già in corso: non se ne offre un'altra, c'è il collegamento (L37). */
+/** Per questa riga una correzione o una richiesta è già in corso: non se ne offre un'altra, c'è il collegamento. */
 const giaInCorso = (it: Item, fixes: CVEDetail["fixes"], ops: CVEDetail["operations"]) =>
   fixes.some((f) => f.service_id === it.service_id && !["withdrawn", "abandoned", "failed"].includes(f.status)) ||
   ops.some((o) => o.service_id === it.service_id && VIVE.includes(o.status) && !o.stale);
@@ -350,7 +350,7 @@ function CVEPanel({ cve, soon }: { cve: string; soon: number }) {
             <span className="label text-muted">{tr("vulnerabilita.cve.colpite")}</span>
             {!first && <ErrorNote error={rows.error} />}
             {pager.controls(table?.page?.total, first ? q.isFetching : rows.isFetching)}
-            {/* Sotto i 768 px ogni applicazione è una riga-scheda (L42): date e nomi non si spezzano su cinque colonne. */}
+            {/* Sotto i 768 px ogni applicazione è una riga-scheda: date e nomi non si spezzano su cinque colonne. */}
             <div className="md:overflow-x-auto">
               <table className="block w-full border-collapse text-[12.5px] md:table">
                 <thead className="hidden md:table-header-group">

@@ -1,4 +1,4 @@
-// Controlli GRC vivi (ondata 3, proposta 4): nella scheda del controllo il riquadro «Proposta del
+// Controlli GRC vivi: nella scheda del controllo il riquadro «Proposta del
 // sistema» (regola di efficacia, motivo, dati, conferma o non conferma con la nota) e, nella
 // scheda del rischio, i controlli di trattamento con efficacia, proposta ed evidenze, gli
 // incidenti e le CVE che l'hanno concretizzato. Lo stato ufficiale cambia solo con la conferma.

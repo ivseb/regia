@@ -1,4 +1,4 @@
-// Dossier (ondata 2): una domanda legata a un dato del progetto arriva precompilata con la fonte; se il dato cambia
+// Dossier: una domanda legata a un dato del progetto arriva precompilata con la fonte; se il dato cambia
 // dopo la conclusione, la valutazione diventa «da rivedere» e chi la segue la conferma con una nota.
 // Screenshot a 1440 e 375 px da guardare a occhio.
 import { test, expect, type Page } from "@playwright/test";

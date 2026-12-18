@@ -140,7 +140,7 @@ function ChangeLine({ d }: { d: ReleaseDetail }) {
           {t("rilasci.certificazione")}
         </Link>
       </p>
-      {/* Chi lavora sulla richiesta (o il release manager) collega qui il change del rilascio (G22). */}
+      {/* Chi lavora sulla richiesta (o il release manager) collega qui il change del rilascio. */}
       {moduleOn(me.data, "demand") && d.can_link_request && (
         <ChangeRequestLink
           number={r.change.number}

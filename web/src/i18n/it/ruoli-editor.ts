@@ -1,4 +1,4 @@
-// Editor dei ruoli nella scheda (pages/PeopleRoles.tsx, verifica di usabilità N1 e G14): chi ha quale
+// Editor dei ruoli nella scheda (pages/PeopleRoles.tsx): chi ha quale
 // ruolo, il Responsabile della richiesta, il team owner dell'applicazione, «Crea il progetto» con il PM.
 import type { Source } from "../types";
 

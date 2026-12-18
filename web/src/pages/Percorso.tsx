@@ -563,7 +563,7 @@ function NextStep({ n, nm, rules, names }: { n: PcNext; nm: Name; rules: PcTrigg
           </ul>
         </div>
       )}
-      {/* Le regole che scattano sono per chi configura: chiuse di default, con il numero nel titolo (C35). */}
+      {/* Le regole che scattano sono per chi configura: chiuse di default, con il numero nel titolo. */}
       <details className="flex flex-col gap-0.5 text-[13px]" data-testid="regole-che-scattano">
         <summary className="cursor-pointer text-muted">
           {t("percorso.richiesta.next.rulesLabel", { phase: nm(n.to) })}

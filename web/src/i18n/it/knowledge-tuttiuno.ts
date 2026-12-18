@@ -1,4 +1,4 @@
-// Il passo di approvazione di un documento: chi ha firmato e quante firme mancano (K1, 10/12/2026).
+// Il passo di approvazione di un documento: chi ha firmato e quante firme mancano (10/12/2026).
 import type { Source } from "../types";
 
 export default {

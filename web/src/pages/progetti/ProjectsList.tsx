@@ -84,7 +84,7 @@ export function ProjectsPage() {
   const lead = (p: ProjectSummary) =>
     p.project_manager ??
     (p.coordinators ? t("progetti.list.coordOnly", { who: p.coordinators }) : t("progetti.list.noPm"));
-  // Le colonne vuote per tutti i progetti non si mostrano (verifica di usabilità, P13): sul telefono resta la riga.
+  // Le colonne vuote per tutti i progetti non si mostrano: sul telefono resta la riga.
   const anyDates = items.some((p) => p.start || p.end);
   const anyNext = items.some((p) => p.next_milestone);
   // «Nuovo progetto» sta qui e in ⌘K (non più nel menu): solo per chi può scrivere.
@@ -533,7 +533,7 @@ function ProgramsTab({
 
 const TEMPLATES: SystemTemplate[] = ["agile", "waterfall", "mixed", "contract"];
 
-/** I modelli dell'organizzazione non archiviati, dopo i quattro di sistema (K27): nome e fasi come descrizione. */
+/** I modelli dell'organizzazione non archiviati, dopo i quattro di sistema: nome e fasi come descrizione. */
 export function useOrgPlanTemplates() {
   const q = useQuery({ queryKey: ["plan-templates"], queryFn: () => pianodocApi.templates(), retry: false });
   return (q.data?.items ?? []).filter((x) => !x.system && !x.archived);
@@ -560,7 +560,7 @@ export function NewProjectPage() {
   const [touched, setTouched] = useState(false);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
-  // G27: la scadenza (entro quando deve essere finito), distinta dalla fine prevista.
+  // la scadenza (entro quando deve essere finito), distinta dalla fine prevista.
   const [deadline, setDeadline] = useState("");
   // Il modello predefinito viene dalle impostazioni, finché la persona non ne sceglie uno.
   useEffect(() => {
@@ -741,7 +741,7 @@ export function NewProjectPage() {
   );
 }
 
-/** Il titolo apre il progetto (o il programma), come la chiave (verifica di usabilità, F24). */
+/** Il titolo apre il progetto (o il programma), come la chiave. */
 function TitleLink({ itemKey, title, block = false }: { itemKey: string; title: string; block?: boolean }) {
   return (
     <Link
@@ -754,11 +754,11 @@ function TitleLink({ itemKey, title, block = false }: { itemKey: string; title: 
   );
 }
 
-/** L2: sotto il semaforo, i cancelli di fase che aspettano una decisione e da quanti giorni. */
+/** sotto il semaforo, i cancelli di fase che aspettano una decisione e da quanti giorni. */
 function GatesWaiting({ p }: { p: ProjectSummary }) {
   const t = useT();
   const d = p.gate_waiting_days ?? 0;
-  // L12: il semaforo lo calcola il piano; se l'ultimo report inviato dice altro, lo si legge qui.
+  // il semaforo lo calcola il piano; se l'ultimo report inviato dice altro, lo si legge qui.
   const says =
     p.report && ["green", "amber", "red"].includes(p.signal) && p.report !== p.signal ? (p.report as RAG) : null;
   return (

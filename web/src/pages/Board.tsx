@@ -1,6 +1,6 @@
 import { moduleOn } from "../modules";
 import { PlanBar, usePlanFilter, PlanSelect } from "./Scope";
-// Board del team (piano, passo 18; ricognizione S05-S06). Colonne = fasi del processo con il
+// Board del team. Colonne = fasi del processo con il
 // limite WIP (evidenziato quando è superato), swimlane per assegnatario, epic o priorità,
 // card nell'ordine manuale. Trascinando una card si cambia fase (secondo il processo: se un
 // gate o un ruolo lo impedisce la card torna al suo posto e si vede il motivo), posizione e
@@ -1018,7 +1018,7 @@ const Cell = memo(function Cell({
             style={{ top: Math.max(0, 8 + dropIndex * ROW - 6) }}
           />
         )}
-        {/* Colonna vuota: una riga sobria, il disegno grande sembrava un segno di «fatto» (verifica di usabilità L19). */}
+        {/* Colonna vuota: una riga sobria, il disegno grande sembrava un segno di «fatto». */}
         {cards.length === 0 && more === 0 && fill && (
           <div className="pointer-events-none absolute inset-x-2 top-2 py-2 text-center text-[12.5px] text-muted">
             {t("lavoro.colori.board.vuotoTitolo")}
@@ -1393,10 +1393,10 @@ export function NewCard({
   const [mine, setMine] = useState(false);
   const target = sprint ?? b.sprint?.key;
   const [inSprint, setInSprint] = useState(!!target);
-  // Dal backlog il dialogo ha il selettore dello sprint (ondata 2): si sceglie dove nasce l'elemento.
+  // Dal backlog il dialogo ha il selettore dello sprint: si sceglie dove nasce l'elemento.
   const [plan, setPlan] = useState("");
   const [sprintPick, setSprintPick] = useState(sprint ?? "");
-  // Valori accettati dall'assistente alla creazione (seguito dell'ondata 3 dell'AI).
+  // Valori accettati dall'assistente alla creazione.
   const [custom, setCustom] = useState<Record<string, unknown>>({});
   const create = useMutation({
     mutationFn: () =>

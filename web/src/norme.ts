@@ -1,5 +1,5 @@
 // Norme a cui è soggetta l'organizzazione (scelta in Configurazione → Rischi e incidenti).
-// useNorme() dice se vale DORA; etichettaCritica() dà il nome dell'etichetta delle applicazioni con
+// useNorme dice se vale DORA; etichettaCritica dà il nome dell'etichetta delle applicazioni con
 // funzione critica: «DORA» se la norma vale, altrimenti «Funzione critica».
 import { useQuery } from "@tanstack/react-query";
 import { call } from "./api";

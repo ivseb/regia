@@ -22,7 +22,7 @@ export default {
     "You only see this item in brief: opening it takes the {perm} permission. Ask your organization's administrator.",
   "errors.auth.portal_only": "This page is not part of the portal.",
 
-  // Errors of the clarifications (C11, C12, C13).
+  // Errors of the clarifications.
   "errors.validation.report.clarify_closed": "The request is closed: there is nothing left to clarify.",
   "errors.validation.report.clarify_answered": "You have already answered this question.",
   "errors.validation.report.return_none": "The request was not sent back: there is no question to answer.",
@@ -66,7 +66,7 @@ export default {
   "errors.validation.demand.frozen":
     "The request is in the portfolio: only the budget can change. To change the scope, raise a change request on the project.",
 
-  // Errors of "I no longer need it" (C16) and "Propose to the committee" (C33).
+  // Errors of "I no longer need it" and "Propose to the committee".
   "errors.validation.report.close_already_closed": "The request is already closed.",
   "errors.validation.report.close_withdraw_direct":
     "From this phase you can withdraw the request yourself: no need to ask.",

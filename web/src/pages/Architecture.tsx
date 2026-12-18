@@ -34,7 +34,7 @@ export function Architecture({ tab: fromRoute }: { tab: Tab }) {
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const canWrite = perms.includes("*") || perms.includes("architecture.write");
   // Senza ?tab si parte dalle applicazioni, dove sta «Nuova applicazione» (seconda verifica per
-  // compiti, ondata B): la rotta passa ancora «asset» come scheda predefinita, quindi qui si guarda
+  // compiti): la rotta passa ancora «asset» come scheda predefinita, quindi qui si guarda
   // se la scheda è davvero nell'indirizzo.
   const asked = (useSearch({ strict: false }) as { tab?: Tab }).tab;
   const tab: Tab = asked ? fromRoute : "applicazioni";
@@ -150,7 +150,7 @@ function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
     },
   });
   const remove = useMutation({ mutationFn: (app: string) => api.removeComponent(asset.id, app), onSuccess: done });
-  // Il tipo si cambia dove si legge (C8): prodotto, servizio, canale...
+  // Il tipo si cambia dove si legge: prodotto, servizio, canale...
   const setKind = useMutation({ mutationFn: (kind: string) => api.setAssetKind(asset.id, kind), onSuccess: done });
   const linked = new Set(asset.components.map((c) => c.application_id));
   return (
@@ -468,7 +468,7 @@ function NewApplication() {
           ))}
         </Select>
       </label>
-      {/* Tipi di dati come scelta guidata (verifica di usabilità, G32). */}
+      {/* Tipi di dati come scelta guidata. */}
       <div className="basis-full">
         <DataKindsPicker value={f.data} onChange={(v) => setF({ ...f, data: v })} compact />
       </div>
@@ -487,7 +487,7 @@ function NewApplication() {
       <div className="basis-full">
         <ErrorNote error={create.error} />
       </div>
-      {/* Con l'AI accesa: applicazioni simili che potrebbero essere la stessa (seguito dell'ondata 3). */}
+      {/* Con l'AI accesa: applicazioni simili che potrebbero essere la stessa. */}
       <div className="flex min-w-0 basis-full flex-col">
         <CreateAssistant
           type="application"
@@ -648,7 +648,7 @@ function TeamSpaceCell({ teamId, canWrite }: { teamId: string; canWrite: boolean
 }
 
 /** Team in Architettura: le applicazioni di ciascuno, la capacità e le metriche di consegna. Si creano e
- *  si gestiscono in un posto solo, Tempo → Team (verifica di usabilità, F6): qui c'è il collegamento. */
+ *  si gestiscono in un posto solo, Tempo → Team: qui c'è il collegamento. */
 function Teams() {
   const teams = useQuery({ queryKey: ["teams"], queryFn: api.teams });
   const [delivery, setDelivery] = useState<string | null>(null); // team con il riquadro delle metriche aperto

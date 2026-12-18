@@ -1,7 +1,7 @@
-// Seconda ondata di correzioni di usabilità, 2A: l'applicazione si modifica dalla scheda (B2) con i dati
-// come scelta guidata (G32); le azioni della continuità aprono il modulo sul campo giusto; i fornitori
-// ICT si vedono e si collegano dalla scheda (F19); l'elenco delle applicazioni mostra codice, team owner
-// e criticità (F22); chi gestisce un incidente con dati personali vede la scadenza del Garante (G33).
+// L'applicazione si modifica dalla scheda con i dati
+// come scelta guidata; le azioni della continuità aprono il modulo sul campo giusto; i fornitori
+// ICT si vedono e si collegano dalla scheda; l'elenco delle applicazioni mostra codice, team owner
+// e criticità; chi gestisce un incidente con dati personali vede la scadenza del Garante.
 // Le regole (permessi della continuità, import senza doppioni, migrazione, avviso al DPO) le provano
 // internal/itest/applicazione_modifica_test.go, dati_applicazione_test.go e violazione_incidente_test.go.
 import { test, expect } from "@playwright/test";
@@ -67,7 +67,7 @@ test("l'architetto modifica l'applicazione dalla scheda: codice, criticità, dat
   await form.getByRole("button", { name: "Salva" }).click();
   await expect(block.getByText("— / 30 min")).toBeVisible();
 
-  // Fornitori ICT della scheda (F19): l'architetto li vede, li collega chi gestisce i rischi ICT.
+  // Fornitori ICT della scheda: l'architetto li vede, li collega chi gestisce i rischi ICT.
   await expect(
     page.getByRole("region", { name: "Fornitori ICT" }).getByText("Nessun fornitore ICT collegato."),
   ).toBeVisible();

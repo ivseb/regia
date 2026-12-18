@@ -13,7 +13,7 @@ import { TYPE_MARK, fmtMinutes, lastSpace, rememberSpace, workApi, type Option }
 
 /**
  * Spazi dei team e quello scelto: dalla query, poi l'ultimo team scelto dalla persona, poi il primo team di
- * cui è membro, poi il primo dell'elenco (verifica Voltaria, F57). Si ricorda solo una scelta vera (la query
+ * cui è membro, poi il primo dell'elenco. Si ricorda solo una scelta vera (la query
  * o il selettore), non il ripiego: altrimenti il primo team in ordine alfabetico diventerebbe «l'ultimo usato».
  */
 export function pickSpace<T extends { key: string; mine?: boolean }>(
@@ -131,7 +131,7 @@ export function Dialog({
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    // Il fuoco va sul primo campo (quinta ondata); se non ce n'è, sul primo pulsante («Chiudi»).
+    // Il fuoco va sul primo campo; se non ce n'è, sul primo pulsante («Chiudi»).
     const el = ref.current;
     (
       el?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea") ??

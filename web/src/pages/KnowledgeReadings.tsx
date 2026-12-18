@@ -9,7 +9,7 @@ import { Dialog } from "./work-ui";
 import { useT } from "../i18n/react";
 import { fmtDate } from "../i18n/format";
 
-// Conferma di lettura dei documenti controllati (replica/knowledge.md): una campagna dice chi
+// Conferma di lettura dei documenti controllati: una campagna dice chi
 // deve leggere (persone, gruppi, ruoli), entro quando e quale versione; ogni persona conferma
 // con «Ho letto e compreso». Chi gestisce vede lo stato di ciascuno, sollecita, esporta il CSV
 // per l'audit e può far riaprire la campagna a ogni nuova versione approvata.

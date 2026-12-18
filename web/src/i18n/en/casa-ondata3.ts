@@ -1,4 +1,4 @@
-// Voci dell'indice «Configurazione» aggiunte nell'ondata 3 (web/src/casa/indice.ts).
+// Voci dell'indice «Configurazione» aggiunte (web/src/casa/indice.ts).
 import type { Translation } from "../types";
 import type it from "../it/casa-ondata3";
 

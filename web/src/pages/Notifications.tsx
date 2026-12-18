@@ -37,7 +37,7 @@ export const KIND_LABELS: Record<NotificationKind, { label: Key; hint: Key }> = 
     label: "lavoro.notifications.kind.vulnerability.label",
     hint: "lavoro.notifications.kind.vulnerability.hint",
   },
-  // Budget (replica/budget.md §3): l'etichetta si legge al momento dell'uso, così segue la lingua.
+  // Budget: l'etichetta si legge al momento dell'uso, così segue la lingua.
   budget: { label: "budget.notif.label", hint: "budget.notif.hint" },
   risk: { label: "lavoro.notifications.kind.risk.label", hint: "lavoro.notifications.kind.risk.hint" },
   timesheet: { label: "lavoro.notifications.kind.timesheet.label", hint: "lavoro.notifications.kind.timesheet.hint" },
@@ -90,7 +90,7 @@ const PORTAL_GROUP: Record<PortalPhase, Key> = {
   moved: "ondata2.c.notif.groupMoved",
 };
 
-/** Nome e spiegazione di un tipo di avviso; i tipi senza voce in KIND_LABELS (audit) dal catalogo di questa ondata. */
+/** Nome e spiegazione di un tipo di avviso; i tipi senza voce in KIND_LABELS (audit) dal catalogo. */
 function kindText(kind: string, part: "label" | "hint"): string {
   const k = KIND_LABELS[kind as NotificationKind];
   if (k) return tr(k[part]);
@@ -215,7 +215,7 @@ export function Describe({ n }: { n: Notification }) {
             slots={{ actor }}
           />
         );
-      // «Non mi serve più» (C16): il richiedente chiede di chiudere, chi la segue risponde.
+      // «Non mi serve più»: il richiedente chiede di chiudere, chi la segue risponde.
       if (ev === "follow_nudge")
         return p.quote ? (
           <Rich k="portale.notif.nudge" params={{ quote: str(p.quote) }} slots={{ actor, key }} />
@@ -381,7 +381,7 @@ export function Describe({ n }: { n: Notification }) {
             need: p.need ? fmtDate(str(p.need)) : "",
             date: p.date ? fmtDate(str(p.date)) : "",
           });
-        // Campagna di demand (ondata 5, C11): apertura, invito e sollecito di una scadenza.
+        // Campagna di demand: apertura, invito e sollecito di una scadenza.
         case "campaign_open":
           return <Rich k="campagna.notif.open" params={{ campaign: str(p.campaign) }} />;
         case "campaign_invite":
@@ -446,7 +446,7 @@ export function Describe({ n }: { n: Notification }) {
         before_time: str(p.before_time),
         reason: str(p.reason),
       };
-      // Proposta al comitato (C33) e punto aggiunto (C39).
+      // Proposta al comitato e punto aggiunto.
       if (ev === "proposal")
         return (
           <Rich k="comitato.notif.proposal" params={{ body: str(p.body), ask: str(p.ask) }} slots={{ actor, key }} />

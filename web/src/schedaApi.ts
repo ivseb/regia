@@ -1,4 +1,4 @@
-// API delle sintesi di scheda (replica/usabilita.md, proposta 2): la richiesta «decisione prima» e la
+// API delle sintesi di scheda: la richiesta «decisione prima» e la
 // vista 360 dell'applicazione. Una sola richiesta per scheda: il server compone i numeri con le stesse
 // funzioni delle pagine che li mostrano per esteso. Un blocco che manca (null) non è leggibile dalla
 // persona o appartiene a un modulo spento.
@@ -28,7 +28,7 @@ export type SumDecision = {
   steps_all: number;
   can_decide: boolean;
   inline: boolean;
-  /** Stima, importo già approvato e budget affiancati (G5). */
+  /** Stima, importo già approvato e budget affiancati. */
   estimate_cents?: number | null;
   approved_cents?: number | null;
   budget_cents?: number | null;

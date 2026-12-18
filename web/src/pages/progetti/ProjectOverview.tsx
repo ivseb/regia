@@ -1,5 +1,5 @@
 import { moduleOn } from "../../modules";
-// «Panoramica» del PM (replica/progetti.md §3 e §6): semaforo con i motivi, avanzamento, prossima milestone,
+// «Panoramica» del PM: semaforo con i motivi, avanzamento, prossima milestone,
 // baseline, budget e margine; sotto, ciò che chiede attenzione. Tutti i numeri li calcola il server.
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -107,7 +107,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
       {empty ? null : (
         <>
           <Head data={q.data} refKey={refKey} />
-          {/* Terza ondata: ciò che non torna (G28), scadenza (G27) e richieste collegate (F4). */}
+          {/*: ciò che non torna, scadenza e richieste collegate. */}
           <ProjectFrame data={q.data} refKey={refKey} part="alert" />
           <div className="grid gap-7 md:grid-cols-2">
             {!emptyBlocks.late && (
@@ -130,7 +130,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
                       >
                         <ItemLink itemKey={b.item.key} title={b.item.title} />
                         <span className="text-muted">
-                          {/* A parole (G15): il tipo di dipendenza (fine→inizio…) resta nel piano. */}
+                          {/* A parole: il tipo di dipendenza (fine→inizio…) resta nel piano. */}
                           {b.reason === "waiting" ? t("progetti.overview.waiting") : t("progetti.overview.violated")}
                         </span>
                         <ItemLink itemKey={b.waits_on.key} title={b.waits_on.title} />
@@ -246,7 +246,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
                 </ul>
               </Block>
             )}
-            {/* G23: SAL e deliverable in attesa con il collegamento al work package e la decisione qui. */}
+            {/* SAL e deliverable in attesa con il collegamento al work package e la decisione qui. */}
             {!emptyBlocks.waiting && (
               <Block title={t("progetti.fornitori.pending.title")} term="sal">
                 <WaitingList refKey={refKey} fallback={null} />
@@ -404,7 +404,7 @@ function ProgramRow({ data, refKey }: { data: Overview; refKey: string }) {
   );
 }
 
-/** L12: il semaforo qui lo calcola il piano; lo status report lo scrive il responsabile. Se l'ultimo inviato dice altro, si legge. */
+/** il semaforo qui lo calcola il piano; lo status report lo scrive il responsabile. Se l'ultimo inviato dice altro, si legge. */
 function ReportNote({ refKey, signal }: { refKey: string; signal: string }) {
   const t = useT();
   const q = useQuery({
@@ -440,7 +440,7 @@ function ReportNote({ refKey, signal }: { refKey: string; signal: string }) {
 function Head({ data, refKey }: { data: Overview; refKey: string }) {
   const t = useT();
   const n = data.numbers;
-  // L2: un cancello in approvazione ferma il progetto anche se il piano è in regola.
+  // un cancello in approvazione ferma il progetto anche se il piano è in regola.
   const waitingGates = data.phases.filter((p) => p.gate_enabled && p.gate_status === "pending");
   const nm = n.next_milestone;
   const b = moduleOn(useMe().data, "demand") ? n.budget : undefined;
@@ -483,7 +483,7 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
         <GatesWaiting data={data} />
         <ReportNote refKey={refKey} signal={n.signal} />
       </div>
-      {/* Budget non approvato (verifica di usabilità, N2): subito dopo lo stato, prima dei numeri. */}
+      {/* Budget non approvato: subito dopo lo stato, prima dei numeri. */}
       {(!b || b.approved_cents == null) && (
         <p
           role="note"
@@ -657,7 +657,7 @@ function Details({
 }
 
 /** La fase in corso in una riga (le fasi con i cancelli stanno nella scheda «Piano»). */
-/** I cancelli di fase in attesa di approvazione, con da quanto e chi decide (L2): nel semaforo, e da soli col piano vuoto. */
+/** I cancelli di fase in attesa di approvazione, con da quanto e chi decide: nel semaforo, e da soli col piano vuoto. */
 function GatesWaiting({ data }: { data: Overview }) {
   const t = useT();
   const waitingGates = data.phases.filter((p) => p.gate_enabled && p.gate_status === "pending");

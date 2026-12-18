@@ -1,4 +1,4 @@
-// Diagrammi (replica/architettura-ea.md §6): viste salvate del grafo con le posizioni
+// Diagrammi: viste salvate del grafo con le posizioni
 // fissate dall'utente e le annotazioni. Nomi, dati e collegamenti arrivano sempre dal
 // grafo: se un'applicazione cambia nome, il diagramma lo mostra. Export SVG e PNG.
 import { nextPosition, Proposal, RecordPanel, useDiagramAction } from "./Proposal";

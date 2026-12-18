@@ -1,4 +1,4 @@
-// «Pianifica un rilascio» (R1): il pulsante c'è sempre. A chi non ha il ruolo «Release manager» resta
+// «Pianifica un rilascio»: il pulsante c'è sempre. A chi non ha il ruolo «Release manager» resta
 // disattivato e dice chi lo concede, come promette la guida; chi lo ha apre il modulo (con `day`, già
 // con la data scelta nel calendario).
 import { Link } from "@tanstack/react-router";

@@ -75,8 +75,8 @@ function sentence(text: string): Change {
 
 /**
  * Il perimetro di una decisione di applicabilità come lo legge l'approvatore: chiave e nome
- * («ARC-3 · Gestione ordini»), «tutta l'organizzazione», e per le proposte di prima della quinta
- * ondata (senza nome) il tipo e l'identificativo.
+ * («ARC-3 · Gestione ordini»), «tutta l'organizzazione», e per le proposte di prima dell'introduzione dei nomi
+ * (senza nome) il tipo e l'identificativo.
  */
 export function scopeText(p: Record<string, unknown>): string {
   const s = (v: unknown) => (typeof v === "string" ? v : "");

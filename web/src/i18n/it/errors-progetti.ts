@@ -70,14 +70,14 @@ export default {
   "errors.validation.work.item_type_invalid": "Tipo non ammesso: scegli tra {types}.",
   "errors.validation.type.archive_in_use": "Il tipo ha {count} elementi: si archivia solo quando non ne ha più.",
 
-  // Errori di progetti e fornitori della terza ondata di correzioni di usabilità (G24, G25).
+  // Errori di progetti e fornitori.
   "errors.validation.projects.revoke_reason": "Spiega perché l'accettazione va annullata.",
   "errors.validation.projects.revoke_status":
     "Si annulla solo un'accettazione: il SAL o il deliverable non è accettato.",
   "errors.validation.projects.contact_email": "Indirizzo email non valido.",
   "errors.validation.projects.contact_suspended": "Questa persona è sospesa: chiedi all'amministratore di riattivarla.",
 
-  // Messaggi di validazione dei progetti: piano, dipendenze, avanzamento, cancelli di fase (replica/progetti.md).
+  // Messaggi di validazione dei progetti: piano, dipendenze, avanzamento, cancelli di fase.
   "errors.validation.projects.dep_kind": "Tipo di dipendenza non ammesso: fine→inizio, inizio→inizio o fine→fine.",
   "errors.validation.projects.dep_lag": "Il ritardo va da 0 a 365 giorni lavorativi.",
   "errors.validation.projects.dep_self": "Una voce non può dipendere da sé stessa.",

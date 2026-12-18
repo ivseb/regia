@@ -1,4 +1,4 @@
-// Wave 4 (C12): exception or remediation plan in the request, and steps, class and renewals on the register cards.
+// Wave 4: exception or remediation plan in the request, and steps, class and renewals on the register cards.
 import type { Translation } from "../types";
 import type it from "../it/deroghe-piano";
 

@@ -73,7 +73,7 @@ export function ControlSection({ refKey }: { refKey: string }) {
 }
 
 /** Nome leggibile di una sorgente automatica di evidenze; la chiave resta in piccolo accanto. Sono le sorgenti
- *  che oggi registrano evidenze automatiche (G30: si scelgono con le caselle, non si digitano). */
+ *  che oggi registrano evidenze automatiche (si scelgono con le caselle, non si digitano). */
 const COLLECTOR_NAMES: Record<string, string> = {
   get "devsecops.release"() {
     return tr("governance.compliancesections.rilasci_e_gate_devsecops");
@@ -458,7 +458,7 @@ function NewEvidence({ controlKey, onDone }: { controlKey: string; onDone: () =>
         done = { ref: ev.key || ev.id, sent: 0 };
         setCreated(done);
       }
-      // L'allegato nello stesso modulo (G30): si carica sull'evidenza appena nata, ancora in bozza.
+      // L'allegato nello stesso modulo: si carica sull'evidenza appena nata, ancora in bozza.
       if (f.kind === "attachment")
         for (const file of files.slice(done.sent)) {
           await collab.upload(done.ref, file);
@@ -772,7 +772,7 @@ export function EvidenceSection({ refKey }: { refKey: string }) {
         </button>
       )}
       {editing && <ModificaEvidenza e={e} refKey={refKey} onClose={() => setEditing(false)} />}
-      {/* Già approvata e firmata: non si riscrive (C19). Chi può revocarla sa come rimediare. */}
+      {/* Già approvata e firmata: non si riscrive. Chi può revocarla sa come rimediare. */}
       {e.source === "manual" && (e.status === "valid" || e.status === "expiring") && (
         <p className="m-0 max-w-3xl text-[12.5px] text-muted" data-testid="evidenza-bloccata">
           {e.can.revoke ? tr("gestibile.evidenza.bloccata_rimedio") : tr("gestibile.evidenza.bloccata")}
@@ -960,7 +960,7 @@ export function RequirementLinks({ refKey }: { refKey: string }) {
 }
 
 // ---------------------------------------------------------------------
-// Requisito senza controlli (verifica per compiti, ondata 2)
+// Requisito senza controlli
 
 /**
  * Sotto «Controlli collegati» del requisito: «Collega un controllo esistente» e «Nuovo controllo per

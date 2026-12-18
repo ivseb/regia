@@ -509,7 +509,7 @@ function ExpiringContracts({ items, settings }: { items: Contract[]; settings: D
 // ---------------------------------------------------------------------
 // Registro dei rischi
 
-// Chi crea elementi segnala un rischio, come un incidente (verifica di usabilità, F18): titolare,
+// Chi crea elementi segnala un rischio, come un incidente: titolare,
 // residuo e trattamento li decide poi il risk manager (admin).
 /** I filtri dei registri nell'indirizzo della pagina (router.tsx, RisksSearch): «indietro» li ritrova. */
 function useRisksSearch() {
@@ -774,7 +774,7 @@ function NewRisk({ onDone, admin, forKey }: { onDone: () => void; admin: boolean
       }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["risk"] });
-      // Chi segnala (verifica per compiti, ondata 2) non valuta: resta qui con la conferma e chi lo
+      // Chi segnala non valuta: resta qui con la conferma e chi lo
       // prende in carico. Chi amministra i rischi va al modulo di valutazione del rischio nuovo.
       if (!admin) {
         setReported(r.key);
@@ -899,7 +899,7 @@ function NewRisk({ onDone, admin, forKey }: { onDone: () => void; admin: boolean
         </button>
       </div>
       <ErrorNote error={create.error} />
-      {/* Con l'AI accesa: rischi simili già nel registro (ondata 5) e probabilità e impatto inerenti
+      {/* Con l'AI accesa: rischi simili già nel registro e probabilità e impatto inerenti
           proposti fra i valori della matrice, da accettare uno per uno (ondata 6). */}
       <CreateAssistant
         type="risk"
@@ -1418,7 +1418,7 @@ function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNPr
         </button>
       </div>
       <ErrorNote error={create.error} />
-      {/* Con l'AI accesa: incidenti simili già aperti (ondata 5) e applicazioni impattate proposte,
+      {/* Con l'AI accesa: incidenti simili già aperti e applicazioni impattate proposte,
           da accettare (si aggiungono a quelle già scelte; ondata 6). */}
       <CreateAssistant
         type="incident"

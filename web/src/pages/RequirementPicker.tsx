@@ -1,4 +1,4 @@
-// Scelta di normativa e requisiti per nome (verifica di usabilità, G30): al posto delle righe
+// Scelta di normativa e requisiti per nome: al posto delle righe
 // «dora:Art. 9 parziale» scritte a mano nei requisiti coperti da un controllo e dei riferimenti
 // separati da virgola nelle regole di applicabilità. Le voci vengono dalla versione pubblicata
 // della normativa; si propongono solo i requisiti valutabili (le foglie, non capi e allegati).

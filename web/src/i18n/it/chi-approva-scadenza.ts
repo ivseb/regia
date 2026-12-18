@@ -1,4 +1,4 @@
-// «Chi approva»: scadenza della decisione e ruoli che le richieste aperte non hanno (verifica di usabilità, G4 e G8).
+// «Chi approva»: scadenza della decisione e ruoli che le richieste aperte non hanno.
 import type { Source } from "../types";
 
 export default {

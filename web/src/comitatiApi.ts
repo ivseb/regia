@@ -1,5 +1,5 @@
-// Comitati (verifica di usabilità, terza ondata): seduta modificabile e annullata con la motivazione
-// (G10), correzione e rettifica delle decisioni (G11), condizioni delle approvazioni come voci (G12).
+// Comitati: seduta modificabile e annullata con la motivazione
+//, correzione e rettifica delle decisioni, condizioni delle approvazioni come voci.
 // Server: internal/api/comitati.go, internal/modules/governance/correzioni.go, internal/engine/approval/condizioni.go.
 import { call, type AgendaItem, type MeetingDetail } from "./api";
 

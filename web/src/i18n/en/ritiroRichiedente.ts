@@ -1,5 +1,5 @@
 // "I no longer need it" on the portal request page and the reply from whoever follows it
-// (web/src/pages/Portal.tsx, web/src/pages/DaFareSezioni.tsx). Usability review, C16 and C17.
+// (web/src/pages/Portal.tsx, web/src/pages/DaFareSezioni.tsx).
 import type { Translation } from "../types";
 import type it from "../it/ritiroRichiedente";
 

@@ -1,12 +1,12 @@
-// Verifica di usabilità, quarta ondata (4B): perimetri dei controlli (G31), passaggio di consegne
-// alla sospensione (G36), modifica del requisito (G26), spazi e modelli dei documenti (F16, F17),
-// rischi segnalati da chiunque (F18), eliminazione e archiviazione (F20).
+// Perimetri dei controlli, passaggio di consegne
+// alla sospensione, modifica del requisito, spazi e modelli dei documenti,
+// rischi segnalati da chiunque, eliminazione e archiviazione.
 import type { Source } from "../types";
 
 export default {
   "usabilita.b4.salva": "Salva",
 
-  // G26: requisito
+  // requisito
   "usabilita.b4.req.ambitoAiuto":
     "Se restringi l'ambito a una sola applicazione si tolgono le celle delle altre, ma solo se sono ancora da fare: quelle già realizzate, verificate o in deroga restano e l'ambito non si cambia. Chi realizza il requisito resta lo stesso: lo cambi dai ruoli.",
   "usabilita.b4.req.verificatoFirmato":
@@ -16,7 +16,7 @@ export default {
   "usabilita.b4.req.nota":
     "Titolo e testo si cambiano in alto, sull'elemento. Il criterio di verifica si cambia finché il requisito non è in realizzazione.",
 
-  // G31: perimetri del controllo
+  // perimetri del controllo
   "usabilita.b4.scopes.nonSiApplica": "Non si applica qui",
   "usabilita.b4.scopes.motivazione": "Perché il controllo non si applica a {scope}?",
   "usabilita.b4.scopes.conferma": "Escludi questo perimetro",
@@ -28,7 +28,7 @@ export default {
   "usabilita.b4.scopes.inAttesa": "Decisione inviata: vale quando un secondo responsabile la approva.",
   "usabilita.b4.scopes.inAttesaRiga": "non applicabile, in attesa di approvazione",
 
-  // G36: passaggio di consegne
+  // passaggio di consegne
   "usabilita.b4.ho.niente": "Non resta niente senza responsabile: nessun ruolo, approvazione, team, spazio o delega.",
   "usabilita.b4.ho.titolo": {
     one: "Sospendendo {who} resta senza responsabile {count} cosa:",
@@ -58,7 +58,7 @@ export default {
   "usabilita.b4.ho.parziale":
     "Passate {moved} voci, {failed} no: la sospensione aspetta. Correggi le righe con l'errore o sospendi senza passarle.",
 
-  // F16: spazi documentali
+  // spazi documentali
   "usabilita.b4.kb.archivioTitolo": "Archiviazione",
   "usabilita.b4.kb.archivioAiuto":
     "Uno spazio archiviato esce dall'elenco dei documenti. Le pagine restano leggibili da chi le vedeva e i link continuano a funzionare. Puoi ripristinarlo quando vuoi.",
@@ -69,7 +69,7 @@ export default {
   "usabilita.b4.kb.archiviati": { one: "{count} spazio archiviato", other: "{count} spazi archiviati" },
   "usabilita.b4.kb.apriImpostazioni": "Impostazioni",
 
-  // F17: modelli di pagina
+  // modelli di pagina
   "usabilita.b4.tpl.revisione": "Revisione periodica",
   "usabilita.b4.tpl.revisioneAiuto": "Le pagine create con questo modello chiedono una revisione dopo questo periodo.",
   "usabilita.b4.tpl.senzaRevisione": "Nessuna revisione periodica",
@@ -78,12 +78,12 @@ export default {
   "usabilita.b4.tpl.archiviatoAiuto":
     "Un modello archiviato non si usa più per le pagine nuove; quelle già create non cambiano.",
 
-  // F18: rischi
+  // rischi
   "usabilita.b4.risk.segnala": "Segnala un rischio",
   "usabilita.b4.risk.invia": "Segnala il rischio",
   "usabilita.b4.risk.nota": "Titolare, rischio residuo e trattamento li decide il risk manager.",
 
-  // F20: eliminazione e archiviazione
+  // eliminazione e archiviazione
   "usabilita.b4.del.titolo": "Eliminazione",
   "usabilita.b4.del.aiuto": "Non ha storia: se è un doppione o è stato creato per errore, puoi eliminarlo.",
   "usabilita.b4.del.elimina": "Elimina",

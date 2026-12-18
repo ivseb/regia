@@ -1,4 +1,4 @@
-// Percorso guidato del budget dalla richiesta (verifica di usabilità, G18): «Prepara il budget» nella
+// Percorso guidato del budget dalla richiesta: «Prepara il budget» nella
 // scheda della richiesta apre la Finanza con la richiesta già scelta, l'esercizio del suo periodo di
 // competenza e il modulo aperto; «Crea e invia in approvazione» fa bozza e invio in un passo. Una bozza
 // lasciata a metà si riapre da lì («Completa il budget»).

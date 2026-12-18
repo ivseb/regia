@@ -1,5 +1,5 @@
 // Nella scheda della richiesta: unità richiedente (si legge; si cambia nei dati della domanda) e periodo di competenza, con lo stanziamento da cui la richiesta
-// attingerebbe, proposto dall'unità (replica/budget.md §6).
+// attingerebbe, proposto dall'unità.
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, budgetApi, orgApi, type ElementDetail } from "../../api";
@@ -56,7 +56,7 @@ export function RequestBudget({ detail, hasBudget }: { detail: ElementDetail; ha
     <section className="flex flex-col gap-2" aria-label={t("budget.request.title")}>
       <h4 className="label m-0 text-muted">{t("budget.request.title")}</h4>
       <div className="grid gap-3 sm:grid-cols-2">
-        {/* L'unità si cambia nei «Dati della domanda», con i blocchi per fase (F11): qui si legge. */}
+        {/* L'unità si cambia nei «Dati della domanda», con i blocchi per fase: qui si legge. */}
         <Field label={t("budget.request.unit")}>
           <span>{d.requesting_unit ?? "—"}</span>
           {canEdit && <span className="text-[12px] text-muted">{t("budget.request.unitWhere")}</span>}

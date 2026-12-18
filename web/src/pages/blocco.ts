@@ -1,4 +1,4 @@
-// Il motivo di un passaggio bloccato scritto una volta sola (verifica di usabilità): il motore lo scrive
+// Il motivo di un passaggio bloccato scritto una volta sola: il motore lo scrive
 // già con la fase d'arrivo («per passare a «Triage» compila: Classificazione»), e il nome del pulsante
 // davanti lo ripeterebbe («Prendi in carico: per passare a…»). Provato da `pnpm test` (web/test/blocco.test.ts).
 

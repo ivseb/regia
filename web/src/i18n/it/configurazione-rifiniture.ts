@@ -1,4 +1,4 @@
-// Configurazione → Ambiente di prova: i blocchi per fase nel confronto (rifiniture dopo la quarta ondata,
+// Configurazione → Ambiente di prova: i blocchi per fase nel confronto (rifiniture,
 // Prova.tsx e prova_diff.go).
 import type { Source } from "../types";
 

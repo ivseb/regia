@@ -1,4 +1,4 @@
-// Testata del progetto: la fase del piano in cui si è (verifica di usabilità, P1). Le fasi del piano sono quelle che il
+// Testata del progetto: la fase del piano in cui si è. Le fasi del piano sono quelle che il
 // processo regolato governa: «Sviluppo, 4 di 7» con il suo cancello e chi decide. Lo stato del ciclo di vita
 // («In pianificazione») resta un'etichetta, accanto, e «Avvia l'esecuzione» un'azione secondaria.
 import { usePiano } from "./LavoroAree";
@@ -53,7 +53,7 @@ export function FaseProgetto({
           {t("progetti.head.toPlan")}
         </button>
       </p>
-      {/* Il cancello aspetta un organo: la sua prossima finestra si prenota qui (P14). */}
+      {/* Il cancello aspetta un organo: la sua prossima finestra si prenota qui. */}
       {shown.gate_status === "pending" && shown.gate_body && (
         <PrenotaProssima refKey={refKey} organo={shown.gate_body} />
       )}
@@ -76,7 +76,7 @@ function gateText(t: ReturnType<typeof useT>, p: Phase): string {
       return `${head}${who ? ` ${t("progetti.head.gate.decides", { names: who })}` : ""}${when}`;
     }
     default: {
-      // L3: se la politica fa decidere un organo, il suo nome e la prossima seduta, anche prima di chiedere il cancello.
+      // se la politica fa decidere un organo, il suo nome e la prossima seduta, anche prima di chiedere il cancello.
       const sp = p.gate_body || (p.gate_sponsors ?? []).join(", ");
       const next =
         p.gate_body && p.gate_meeting_at

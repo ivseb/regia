@@ -55,7 +55,7 @@ import { FinestreOrgano } from "./agenda/FinestreOrgano";
 import { PrenotazioniSeduta } from "./agenda/PrenotazioniSeduta";
 import { ArchiviaOrgano, Assenza, DoveInterviene, MembriAssenti, OrganiDoppi } from "./comitati/OrganiExtra";
 
-// Governance (demand.md §7, D06): organi con presidente, segretario, membri e quorum;
+// Governance (demand.md §7): organi con presidente, segretario, membri e quorum;
 // calendario delle sedute; dettaglio della seduta con ordine del giorno proposto dalle
 // approvazioni attive dell'organo, presenze, decisioni e verbale.
 
@@ -235,7 +235,7 @@ export function Governance() {
                   </p>
                 )}
                 {editing === b && <BodyForm body={b} onDone={(id) => (setEditing(null), setSavedBody(id ?? null))} />}
-                {/* Dove interviene si legge a organo salvato e ogni volta che lo si riapre (A9). */}
+                {/* Dove interviene si legge a organo salvato e ogni volta che lo si riapre. */}
                 {(savedBody === b.id || editing === b) && <DoveInterviene body={b} />}
                 {b.bookable && !b.archived && (
                   <FinestreOrgano key={`${b.id}:${savedBody === b.id}`} body={b} defaultOpen={savedBody === b.id} />
@@ -384,7 +384,7 @@ function MeetingList({ items, empty }: { items: MeetingSummary[]; empty: string 
           >
             <span className="w-36 shrink-0 font-mono text-[12.5px] tabular">{dayTime(m.scheduled_at)}</span>
             <span className="min-w-0 flex-1">
-              {/* A8: una seduta senza titolo si chiama come il suo organo (la data sta già accanto). */}
+              {/* una seduta senza titolo si chiama come il suo organo (la data sta già accanto). */}
               <span className="font-semibold">{m.title.trim() || m.body}</span>{" "}
               {m.title.trim() && <span className="text-[12px] text-muted">{m.body}</span>}
             </span>
@@ -409,7 +409,7 @@ export function NewMeeting({ bodies, onDone }: { bodies: GovBody[]; onDone: () =
   const portfolioApi = useMeetingApi();
   const cab = useContext(CabContext);
   const qc = useQueryClient();
-  // L'organo di cui la persona è segretario (o presidente), non il primo dell'elenco (verifica per compiti, ondata 2).
+  // L'organo di cui la persona è segretario (o presidente), non il primo dell'elenco.
   const meId = useMe().data?.active_tenant?.member_id;
   const mine =
     (meId && (bodies.find((b) => b.secretary_id === meId) ?? bodies.find((b) => b.chair_id === meId))) || bodies[0];
@@ -518,7 +518,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
     Object.fromEntries((body?.groups ?? []).map((g) => [g.group_id, g.voting])),
   );
   const [name, setName] = useState(body?.name ?? "");
-  // K22: il tipo di un organo nuovo parte vuoto e si sceglie (salvare lo chiede): «Altro organo» è un tipo come gli altri,
+  // il tipo di un organo nuovo parte vuoto e si sceglie (salvare lo chiede): «Altro organo» è un tipo come gli altri,
   // non il valore che resta quando nessuno ha guardato il campo.
   const [kind, setKind] = useState(body?.kind ?? "");
   const [missing, setMissing] = useState<"name" | "chair" | "kind" | null>(null);
@@ -986,7 +986,7 @@ function Session({ id, cab }: { id: string; cab: boolean }) {
             </SectionTitle>
             {m.items.length === 0 && <p className="m-0 text-muted">{t("lavoro.governance.noAgenda")}</p>}
             <RiepilogoConflitti items={m.items} />
-            {/* Ordine del giorno composto (ondata 3): i punti stanno raggruppati per scopo. */}
+            {/* Ordine del giorno composto: i punti stanno raggruppati per scopo. */}
             {(() => {
               const gruppi = groupByPurpose(m.items);
               return gruppi.map((g) => (
@@ -1039,7 +1039,7 @@ function AgendaRow({
   const [conditions, setConditions] = useState<ConditionInput[]>([emptyCondition()]);
   // Decisa qui senza un passo dell'organo: dopo il clic si ricorda che la richiesta non si è mossa.
   const [noStepDecided, setNoStepDecided] = useState(false);
-  // Un membro del comitato ha un ruolo sulla richiesta: prima di registrare si chiede conferma (F24); non blocca.
+  // Un membro del comitato ha un ruolo sulla richiesta: prima di registrare si chiede conferma; non blocca.
   const [ask, setAsk] = useState<string | null>(null);
   const conflicts = it.conflicts ?? [];
   const portfolioApi = useMeetingApi();
@@ -1070,7 +1070,7 @@ function AgendaRow({
   const attempt = (decision: string) => (conflicts.length > 0 ? setAsk(decision) : decide.mutate(decision));
   const remove = useMutation({ mutationFn: () => portfolioApi.removeItem(m.id, it.key), onSuccess: onDone });
   const canDecide = m.can_decide && m.status === "held" && !it.outcome && (!file || !!version);
-  // Dopo il verbale vale l'ultima rettifica (G11): il punto del verbale resta com'era.
+  // Dopo il verbale vale l'ultima rettifica: il punto del verbale resta com'era.
   const rect = lastRectification(it);
   const outcome = rect?.outcome ?? it.outcome;
   const good = outcome?.startsWith("approved");
@@ -1102,7 +1102,7 @@ function AgendaRow({
             {it.proposed && <span className="text-muted">{t("lavoro.governance.proposed")}</span>}
             <TipoPunto type={it.type} typeName={it.type_name} itemKey={it.key} />
           </span>
-          {/* C37: che cosa si chiede di decidere e di che cosa si tratta, senza aprire la richiesta. */}
+          {/* che cosa si chiede di decidere e di che cosa si tratta, senza aprire la richiesta. */}
           {it.ask && (
             <span className="text-[13px] font-semibold" data-testid="punto-domanda">
               {t("comitato.item.ask", { ask: it.ask })}
@@ -1217,7 +1217,7 @@ function AgendaRow({
               {!m.quorum.reached && (
                 <span className="self-center text-[12px] text-danger">{t("lavoro.governance.noQuorum")}</span>
               )}
-              {/* C38: «Respingi la chiude» è vero solo quando il punto decide un passo dell'iter; altrimenti resta agli atti. */}
+              {/* «Respingi la chiude» è vero solo quando il punto decide un passo dell'iter; altrimenti resta agli atti. */}
               <p className="m-0 basis-full text-[12px] text-muted">
                 {t(it.step_active ? "accordatura2.a.deferExplain" : "accordatura2.a.deferExplainAtti")}
               </p>
@@ -1271,7 +1271,7 @@ function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail)
   const t = useT();
   const portfolioApi = useMeetingApi();
   const [ref, setRef] = useState("");
-  // C39: dopo l'aggiunta si dice se i membri sono stati avvisati e quanti.
+  // dopo l'aggiunta si dice se i membri sono stati avvisati e quanti.
   const [added, setAdded] = useState<string | null>(null);
   const add = useInvioUnico({
     mutationFn: (key: string) => portfolioApi.addItem(m.id, key),
@@ -1325,7 +1325,7 @@ function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail)
           if (ref.trim()) add.mutate(ref.trim());
         }}
       >
-        {/* Il punto per nome (G30): richieste e progetti, senza digitare la chiave. */}
+        {/* Il punto per nome: richieste e progetti, senza digitare la chiave. */}
         <EntitySelect
           kind="element"
           types={["business_request", "project"]}
@@ -1430,7 +1430,7 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
       onDone(d);
     },
   });
-  // Dopo l'approvazione il verbale è immutabile: un clic non basta, serve la conferma in pagina (F41).
+  // Dopo l'approvazione il verbale è immutabile: un clic non basta, serve la conferma in pagina.
   const [confirming, setConfirming] = useState(false);
   const changedFromDraft = useMemo(
     () => m.minutes != null && m.minutes !== m.minutes_draft,

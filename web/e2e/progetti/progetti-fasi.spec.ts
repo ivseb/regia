@@ -1,4 +1,4 @@
-// Fasi del piano e cancelli di approvazione (verifica di usabilità B3 e F3): «+ Fase», menu «Gestisci» di
+// Fasi del piano e cancelli di approvazione: «+ Fase», menu «Gestisci» di
 // ogni fase (rinomina, sposta, cancello, elimina), «Chiedi l'approvazione del cancello» con chi decide,
 // e il cancello spento che annulla l'approvazione aperta. Nel Piano e nella Panoramica.
 import { test, expect, type APIRequestContext } from "@playwright/test";
@@ -91,7 +91,7 @@ test("Cancello: si chiede, dice chi decide e spegnendolo l'approvazione si annul
     estimate_low_cents: 1_000_000,
     estimate_high_cents: 2_000_000,
   });
-  await budgetApprovato(playwright, baseURL!, key); // la richiesta si approva dopo il budget (N2)
+  await budgetApprovato(playwright, baseURL!, key); // la richiesta si approva dopo il budget
   await advance(dm.req, id, "Prioritizzazione", "Approvazione");
   await dm.req.dispose();
   const sp = await apiAs(playwright, baseURL!, "sponsor");

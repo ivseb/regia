@@ -1,4 +1,4 @@
-// Organi e sedute (verifica di usabilità, giro 10/12): nuovo organo con i campi obbligatori segnati e l'errore
+// Organi e sedute: nuovo organo con i campi obbligatori segnati e l'errore
 // sotto il campo, «Dove interviene questo organo» a organo salvato, «Cambia giorno o ora» su una serie di
 // finestre e «Riunisci questi organi» per chi ne ha due dello stesso tipo.
 import { test, expect } from "@playwright/test";
@@ -14,7 +14,7 @@ test("nuovo organo: obbligatori segnati, errore sotto il campo e «Dove intervie
   await page.getByRole("button", { name: "Nuovo organo" }).click();
   const nome = uniq("Comitato di prova");
   const form = page.locator("form", { has: page.getByLabel(/^Nome/) });
-  // K22: il tipo iniziale è vuoto, da scegliere («Scegli il tipo»), né «Steering committee» né «Altro organo» già messo.
+  // il tipo iniziale è vuoto, da scegliere («Scegli il tipo»), né «Steering committee» né «Altro organo» già messo.
   await expect(form.locator("#organo-tipo")).toContainText("Scegli il tipo");
   await expect(form.getByText("obbligatorio").first()).toBeVisible();
   await form.getByRole("button", { name: "Crea l'organo" }).click();

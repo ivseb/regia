@@ -343,7 +343,7 @@ export type AcceptanceReview = {
   matrix: { rows: TraceRow[]; kinds: string[]; total: number; shown: number; uncovered: number };
   status: AcceptanceStatus;
   note: string;
-  /** Quando sono stati fotografati i dati mostrati (alla richiesta della firma) e se da allora sono cambiati (C24). */
+  /** Quando sono stati fotografati i dati mostrati (alla richiesta della firma) e se da allora sono cambiati. */
   snapshot_at?: string;
   changed?: boolean;
 };
@@ -358,11 +358,11 @@ export type PageToSign = {
   body: string;
   stage: string;
 };
-/** La decisione già presa sul passo (C23): la pagina la mostra invece dei pulsanti. */
+/** La decisione già presa sul passo: la pagina la mostra invece dei pulsanti. */
 export type StepDecided = { outcome: string; by: string; at: string; note: string; mine?: boolean };
 export type StepSign = ({ kind: "test_acceptance"; review: AcceptanceReview } | { kind: "page"; page: PageToSign }) & {
   decided?: StepDecided | null;
-  /** Chi ha chiesto la firma, per fargli una domanda prima di decidere (C20). */
+  /** Chi ha chiesto la firma, per fargli una domanda prima di decidere. */
   asked?: { by: string; email?: string; at: string } | null;
 };
 

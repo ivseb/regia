@@ -1,4 +1,4 @@
-// “Who approves”: “everyone must sign” / “one is enough” (K1), groups and steps nobody can do (K9). Usability review, 10 Dec 2026.
+// “Who approves”: “everyone must sign” / “one is enough”, groups and steps nobody can do. Usability review, 10 Dec 2026.
 import type { Translation } from "../types";
 import type it from "../it/chi-approva-tuttiuno";
 

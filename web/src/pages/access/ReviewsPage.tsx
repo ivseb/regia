@@ -230,7 +230,7 @@ function NewCampaign({ onCancel }: { onCancel: () => void }) {
                   </span>
                 </span>
               </label>
-              {/* Il collegamento sta fuori dall'etichetta della casella (G34). */}
+              {/* Il collegamento sta fuori dall'etichetta della casella. */}
               {!a.owner && (
                 <span className="pl-6 text-[12px]">
                   <OwnerLink app={a} />
@@ -424,7 +424,7 @@ function ExpiringTab() {
 }
 
 /**
- * «senza owner» porta alla scheda dell'applicazione (G34): in «Persone e ruoli» si sceglie il team
+ * «senza owner» porta alla scheda dell'applicazione: in «Persone e ruoli» si sceglie il team
  * owner, e da lì si indica il responsabile del team, che è chi rivede gli accessi.
  */
 function NoOwner({ app }: { app: AppSummary }) {

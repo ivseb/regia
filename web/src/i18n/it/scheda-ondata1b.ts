@@ -1,4 +1,4 @@
-// Sintesi della richiesta: budget non approvato e stima oltre l'approvato (verifica di usabilità, N2 e G5).
+// Sintesi della richiesta: budget non approvato e stima oltre l'approvato.
 import type { Source } from "../types";
 
 export default {

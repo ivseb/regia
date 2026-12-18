@@ -136,7 +136,7 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
         <Link to="/e/$key" params={{ key: view.capability.key }} className="font-medium">
           {view.capability.title}
         </Link>
-        {/* Il titolare: chi l'ha avviata (seconda verifica per compiti, ondata B). */}
+        {/* Il titolare: chi l'ha avviata. */}
         <span className="ml-4 text-muted">{t("ondata2.b.bia.titolare")} </span>
         <span data-testid="bia-titolare">
           {view.owner ?? <span className="text-muted">{t("ondata2.b.bia.nessunTitolare")}</span>}

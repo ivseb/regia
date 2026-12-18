@@ -1,4 +1,4 @@
-// Le condizioni di un'approvazione nella scheda della richiesta (verifica di usabilità, G12): chi le deve
+// Le condizioni di un'approvazione nella scheda della richiesta: chi le deve
 // soddisfare, entro quando, e il pulsante per segnarle come soddisfatte. Chi ha deciso (o il PMO) cambia
 // responsabile e scadenza.
 import { useState } from "react";

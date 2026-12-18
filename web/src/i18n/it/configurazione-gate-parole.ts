@@ -1,4 +1,4 @@
-// Parametri delle regole del gate a parole nel riepilogo «Cosa cambia» (verifica di usabilità, F8).
+// Parametri delle regole del gate a parole nel riepilogo «Cosa cambia».
 import type { Source } from "../types";
 
 export default {

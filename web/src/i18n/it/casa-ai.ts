@@ -1,4 +1,4 @@
-// Indice «Configurazione»: le pagine dell'AI (replica/ai.md).
+// Indice «Configurazione»: le pagine dell'AI.
 import type { Source } from "../types";
 
 export default {

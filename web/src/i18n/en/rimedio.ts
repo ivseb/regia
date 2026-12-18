@@ -1,4 +1,4 @@
-// Where to fix a blocking check (usability review, G4).
+// Where to fix a blocking check.
 import type { Translation } from "../types";
 import type it from "../it/rimedio";
 

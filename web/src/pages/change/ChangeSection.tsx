@@ -39,7 +39,7 @@ export function ChangeSection({ refKey }: { refKey: string }) {
       )}
       <section className="flex flex-col gap-2" aria-label={t("change.facts")}>
         <SectionTitle>{t("change.facts")}</SectionTitle>
-        {/* L24: un numero che non è la chiave di Regia l'ha scritto una persona o è di un altro sistema. */}
+        {/* un numero che non è la chiave di Regia l'ha scritto una persona o è di un altro sistema. */}
         {c.external_number && (
           <p
             className="m-0 max-w-3xl border-l-2 border-hair pl-3 text-[12.5px] text-muted"
@@ -129,7 +129,7 @@ export function ChangeSection({ refKey }: { refKey: string }) {
               {c.releases.map((r, i) => (
                 <li key={i}>
                   {r.service} {r.version} · {nomeAmbiente(r.environment)}
-                  {/* R7: «production · produzione» era un doppione: l'etichetta serve solo se il nome non lo dice già. */}
+                  {/* «production · produzione» era un doppione: l'etichetta serve solo se il nome non lo dice già. */}
                   {r.production && !/^(prod|production|produzione)$/i.test(r.environment)
                     ? ` · ${t("change.production")}`
                     : ""}{" "}
@@ -212,7 +212,7 @@ function Checks({ refKey }: { refKey: string }) {
       >
         {t("change.checks")}
       </SectionTitle>
-      {/* R10: consegnato o chiuso con verifiche rimaste senza esito (il cancello le chiede chiuse: solo un'eccezione d'ufficio le salta). */}
+      {/* consegnato o chiuso con verifiche rimaste senza esito (il cancello le chiede chiuse: solo un'eccezione d'ufficio le salta). */}
       {checks.open > 0 && checks.delivered && (
         <p className="m-0 border-l-2 border-flag pl-3 text-[13px]" data-testid="change-verifiche-vuote">
           {t("change.checksHandedOver", { count: checks.open, state: checks.state })}

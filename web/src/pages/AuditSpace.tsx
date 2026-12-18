@@ -1,4 +1,4 @@
-// Spazio dell'auditor (ondata 3, C6): la pagina iniziale di chi ha il profilo auditor. Mostra l'incarico
+// Spazio dell'auditor: la pagina iniziale di chi ha il profilo auditor. Mostra l'incarico
 // (norma, perimetro, periodo), l'avanzamento dell'esame dei controlli, le richieste e i rilievi
 // aperti; da qui si estrae un campione, si chiede un'evidenza, si apre un rilievo e si scarica il
 // pacchetto sul perimetro e sul periodo dell'incarico. L'auditor scrive solo queste cose.
@@ -515,7 +515,7 @@ export function AuditSpace({ incarico }: { incarico?: string }) {
               {editingEng && h.current.status === "open" && (
                 <ModificaIncarico eng={h.current} onClose={() => setEditingEng(false)} />
               )}
-              {/* Un incarico chiuso non si riapre: le conclusioni non si riscrivono (C20). */}
+              {/* Un incarico chiuso non si riapre: le conclusioni non si riscrivono. */}
               {h.current.status === "closed" && h.can_audit && (
                 <p className="m-0 max-w-[60ch] text-[12.5px] text-muted" data-testid="incarico-chiuso">
                   {tr("gestibile.audit.chiuso")}

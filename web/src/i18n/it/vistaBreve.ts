@@ -1,4 +1,4 @@
-// Vista breve della richiesta e del progetto (verifica di usabilità, G15).
+// Vista breve della richiesta e del progetto.
 import type { Source } from "../types";
 
 export default {

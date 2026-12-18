@@ -1,4 +1,4 @@
-// Budget → Albero (replica/budget.md §6, passo 2): esercizio e periodo in testa, tabella ad albero con una barra
+// Budget → Albero (passo 2): esercizio e periodo in testa, tabella ad albero con una barra
 // per nodo e i numeri del §2, modifica in linea dell'importo, «Ripartisci» con anteprima, storia, trasferimenti
 // e chiusura guidata. Sul telefono: carte con discesa nell'albero.
 import { Fragment, useMemo, useState, type ReactNode } from "react";

@@ -1,4 +1,4 @@
-// Ondata 2, proposta 2 (replica/usabilita.md): ogni scheda si apre sulla sintesi giusta.
+// Ogni scheda si apre sulla sintesi giusta.
 // Richiesta «decisione prima» (numeri coerenti con la graduatoria), apertura predefinita per ruolo
 // invariata, applicazione 360, telefono a 375 px e una vista in inglese.
 import { test, expect } from "@playwright/test";
@@ -64,7 +64,7 @@ test("apertura predefinita per ruolo: la decisione in attesa batte la sintesi", 
     version: el.element.version,
     fields: { piano_rilascio: "https://intranet.example.com/rilasci/piano" },
   });
-  await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato (N2)
+  await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
 

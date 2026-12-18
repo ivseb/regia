@@ -36,7 +36,7 @@ import { EsitoRipristino, evitaSalvataggioEditor, type Esito } from "../casa/rip
 import { BlocchiTipo } from "./Blocchi";
 import { grantorsText, useGrantors } from "../chiConcede";
 
-// Configurazione dei processi (piano, passi 1 e 7): elenco con una spiegazione e la
+// Configurazione dei processi: elenco con una spiegazione e la
 // creazione di un processo; nel dettaglio l'editor visuale della bozza, la lettura
 // della definizione in tabelle e, per i casi avanzati, il JSON.
 
@@ -407,7 +407,7 @@ function ProcessCard({ p, all }: { p: ProcessInfo; all: ProcessInfo[] }) {
 }
 
 /** Che cos'è un processo, con l'esempio del ciclo di vita della domanda. */
-/** /processi senza delega: quale delega serve e chi la assegna (seconda verifica per compiti, ondata B). */
+/** /processi senza delega: quale delega serve e chi la assegna. */
 function NoDelegation() {
   const t = useT();
   const who = useGrantors();

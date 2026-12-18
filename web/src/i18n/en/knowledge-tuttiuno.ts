@@ -1,4 +1,4 @@
-// A document's approval step: who has signed and how many signatures are missing (K1, 10 Dec 2026).
+// A document's approval step: who has signed and how many signatures are missing (10 Dec 2026).
 import type { Translation } from "../types";
 import type it from "../it/knowledge-tuttiuno";
 

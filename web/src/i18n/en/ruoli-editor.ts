@@ -1,4 +1,4 @@
-// Role editor on the card (pages/PeopleRoles.tsx, usability review N1 and G14): who holds which role,
+// Role editor on the card (pages/PeopleRoles.tsx): who holds which role,
 // the request owner, the application's owner team, «Create the project» with the PM.
 import type { Translation } from "../types";
 import type it from "../it/ruoli-editor";

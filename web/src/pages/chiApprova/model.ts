@@ -1,5 +1,5 @@
 // «Chi approva»: funzioni pure su soglie, passi e cambiamenti, provate con `pnpm test`
-// (web/test/chi-approva.test.ts). I testi arrivano dalla funzione `say` (la t() della pagina),
+// (web/test/chi-approva.test.ts). I testi arrivano dalla funzione `say` (la t della pagina),
 // così qui non si importa il catalogo.
 import type { Approver, Area, PolicyChange, Rule, Step, Thresholds, When } from "../../chiApprovaApi.ts";
 
@@ -17,11 +17,11 @@ export type Fmt = {
   context?: Rule[];
   /** La condizione libera di una regola a parole («Se Dimensione è grande»); senza, si legge com'è scritta. */
   ifText?: (src: string) => string;
-  /** K10: di cosa si decide (documenti, richieste, change…): le frasi del riquadro usano il nome della cosa. */
+  /** di cosa si decide (documenti, richieste, change…): le frasi del riquadro usano il nome della cosa. */
   area?: Area;
 };
 
-/** K10: il nome della cosa su cui si decide, con l'accordo («3 documenti», «aperti»). */
+/** il nome della cosa su cui si decide, con l'accordo («3 documenti», «aperti»). */
 export function cosaDi(f: Pick<Fmt, "say" | "area">, count: number): { cosa: string; aperti: string } {
   const a = f.area ?? "other";
   return { cosa: f.say(`chi.approva.cosa.${a}`, { count }), aperti: f.say(`chi.approva.cosa.${a}.aperti`, { count }) };
@@ -67,7 +67,7 @@ export function whenText(w: When, f: Fmt): string {
   else if (hasIf(w) && !w.driver) s = "";
   else {
     const tops = (f.context ?? []).map((r) => boundsOf(r.when, f.kind).lte).filter((x): x is number => x != null);
-    // K10: «In tutti gli altri casi» solo se ci sono altri casi; con una regola sola vale sempre.
+    // «In tutti gli altri casi» solo se ci sono altri casi; con una regola sola vale sempre.
     const others = (f.context?.length ?? 0) > 1;
     s =
       tops.length > 0 && !w.driver
@@ -76,7 +76,7 @@ export function whenText(w: When, f: Fmt): string {
           ? f.say("chi.approva.soglia.altrimenti")
           : f.say("chi.approva.soglia.sempre");
   }
-  // K7: una regola appena creata non ha ancora né limiti né condizione: «Nuovo caso», non un titolo vuoto.
+  // una regola appena creata non ha ancora né limiti né condizione: «Nuovo caso», non un titolo vuoto.
   return (
     [s, w.driver ? f.say("chi.approva.soglia.driver", { driver: w.driver }) : "", cond].filter(Boolean).join(" · ") ||
     f.say("chi.approva.nuovoCaso")
@@ -107,13 +107,13 @@ export function approverKey(a: Approver): string {
   return `member:${a.member ?? ""}`;
 }
 
-/** K1: la frase del passo, «Devono firmare tutti: A, B» / «Ne basta uno fra: A, B»; con un ruolo solo, senza ripetere il nome; un solo nome senza ruolo: nessuna scelta da dire. */
+/** la frase del passo, «Devono firmare tutti: A, B» / «Ne basta uno fra: A, B»; con un ruolo solo, senza ripetere il nome; un solo nome senza ruolo: nessuna scelta da dire. */
 export function modeText(s: Step, names: string[], say: Say): string {
   if (names.length === 0) return "";
   const hasRole = s.approvers.some((a) => a.role !== undefined && a.role !== "");
   if (names.length < 2 && !hasRole) return "";
   // Un ruolo solo ripeterebbe il nome scritto subito sopra («Sponsor» e «Devono firmare tutti: Sponsor»), ma può
-  // essere coperto da più persone e «tutti / ne basta uno» conta ancora: la regola si scrive senza il nome (N28).
+  // essere coperto da più persone e «tutti / ne basta uno» conta ancora: la regola si scrive senza il nome.
   if (names.length === 1)
     return (s.mode ?? "all") === "any" ? say("chi.approva.modo.fraUnoRuolo") : say("chi.approva.modo.fraTuttiRuolo");
   const list = names.join(say("chi.approva.e"));
@@ -137,7 +137,7 @@ const asSteps = (v: unknown): string[][] => (Array.isArray(v) ? (v as string[][]
 
 const asStrings = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) : []);
 
-/** K9: «Il passo 2 (PMO) non ha nessuno su 12 documenti: …»; il rimedio dipende da cosa c'è nel passo. */
+/** «Il passo 2 (PMO) non ha nessuno su 12 documenti: …»; il rimedio dipende da cosa c'è nel passo. */
 export function stepWithoutPeopleText(p: Record<string, unknown>, say: Say): string {
   const kind = p.kind === "group" || p.kind === "body" ? p.kind : "member";
   return say(`chi.approva.cambia.passoVuoto.${kind}`, {

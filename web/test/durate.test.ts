@@ -1,4 +1,4 @@
-// Durate scritte a mano nel foglio ore (difetti di interazione, seconda ondata): `pnpm test` (node:test).
+// Durate scritte a mano nel foglio ore: `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseMinutes } from "../src/durate.ts";

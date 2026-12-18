@@ -1,4 +1,4 @@
-// Configurazione → «Progetto» (replica/usabilita.md §3, principio «per oggetto»): come funziona un progetto
+// Configurazione → «Progetto» (principio «per oggetto»): come funziona un progetto
 // in questa organizzazione, in un posto solo e in sola lettura. Riunisce ciò che oggi sta in sette pagine
 // (modelli di piano, impostazioni, piano documentale, Chi approva, valutazioni, organi, status report); ogni
 // blocco ha «Modifica» verso la pagina di oggi. Niente si cambia da qui.

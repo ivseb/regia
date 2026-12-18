@@ -1,7 +1,7 @@
 import type { Source } from "../types";
 
 export default {
-  // Registro di audit: etichette delle azioni dei comitati (verifica di usabilità, terza ondata: G11 e G12).
+  // Registro di audit: etichette delle azioni dei comitati.
   "configurazione.audit.action.approval.reopen": "Decisione di approvazione riaperta per correggerla",
   "configurazione.audit.action.approval.condition.update": "Responsabile o scadenza di una condizione cambiati",
   "configurazione.audit.action.approval.condition.met": "Condizione di approvazione soddisfatta",
@@ -42,7 +42,7 @@ export default {
   "configurazione.audit.action.change_model.revoke_dismissed": "Proposta di revoca del modello respinta",
   "configurazione.audit.action.change_model.revoked": "Modello di change standard revocato",
 
-  // Etichette del registro di audit per gli indicatori e il semaforo di qualità (ondata 5, C15).
+  // Etichette del registro di audit per gli indicatori e il semaforo di qualità.
   "configurazione.audit.action.report.indicator.create": "Indicatore creato",
   "configurazione.audit.action.report.indicator.update": "Indicatore modificato",
   "configurazione.audit.action.report.indicator.delete": "Indicatore eliminato",

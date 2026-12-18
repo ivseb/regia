@@ -1,4 +1,4 @@
-// Firma in attesa su un documento in revisione (verifica di usabilità, L9): FirmaInAttesa.tsx, «In attesa di altri» di Da fare.
+// Firma in attesa su un documento in revisione: FirmaInAttesa.tsx, «In attesa di altri» di Da fare.
 import type { Source } from "../types";
 
 export default {

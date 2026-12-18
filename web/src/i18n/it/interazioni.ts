@@ -1,4 +1,4 @@
-// Difetti di interazione (seconda ondata): avviso delle modifiche non salvate, durate scritte a parole.
+// Difetti di interazione: avviso delle modifiche non salvate, durate scritte a parole.
 import type { Source } from "../types";
 
 export default {

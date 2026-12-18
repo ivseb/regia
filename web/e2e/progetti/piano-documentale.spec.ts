@@ -1,4 +1,4 @@
-// Piano documentale (ondata 2): la configurazione si apre e si salva, il progetto riceve il documento richiesto
+// Piano documentale: la configurazione si apre e si salva, il progetto riceve il documento richiesto
 // dai suoi dati, lo scrive l'autore e lo segna completo (senza approvatore), il fascicolo si apre e il modello di
 // piano si aggiunge. Screenshot a 1440 e 375 px da guardare a occhio.
 import { test, expect, type Page } from "@playwright/test";
@@ -52,7 +52,7 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
   await page.goto("/configurazione/piano-documentale");
   const cfg = page.getByTestId("pianodoc-config");
   await expect(page.getByRole("heading", { name: "Piano documentale", level: 1 })).toBeVisible();
-  // K3: una riga per documento in tabella; si apre per cambiarlo, e «Serve quando» si sceglie da tendine.
+  // una riga per documento in tabella; si apre per cambiarlo, e «Serve quando» si sceglie da tendine.
   const riga_ui = cfg.getByTestId("pianodoc-row").filter({ hasText: `Piano di collaudo ${sfx}` });
   await expect(riga_ui).toHaveCount(1);
   await expect(riga_ui).toContainText("Taglia");
@@ -67,7 +67,7 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
   const editor = cfg.getByTestId("pianodoc-editor");
   await expect(editor.getByLabel("Nome del documento")).toHaveValue(`Piano di collaudo ${sfx}`);
   await expect(editor.getByTestId("pianodoc-condizione")).toBeVisible();
-  // K5: cambiare qualcosa mostra «Cosa cambia se salvi»; si salva e compare la versione.
+  // cambiare qualcosa mostra «Cosa cambia se salvi»; si salva e compare la versione.
   await editor.getByLabel("Fase entro cui serve").fill("Collaudo");
   await expect(page.getByTestId("pianodoc-cambia")).toContainText(`Piano di collaudo ${sfx}`);
   await page.getByRole("button", { name: "Salva", exact: true }).click();
@@ -98,7 +98,7 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
   await expect(piano.getByText(`Piano di collaudo ${sfx}`)).toBeVisible();
   await expect(piano.getByText("senza approvatore")).toBeVisible();
   await foto(page, "piano-scheda");
-  // L5: il titolo si legge come un collegamento; «Stampa» c'è solo quando il documento ha un testo; «Sollecita» avvisa l'autore.
+  // il titolo si legge come un collegamento; «Stampa» c'è solo quando il documento ha un testo; «Sollecita» avvisa l'autore.
   await expect(piano.getByRole("link", { name: `Piano di collaudo ${sfx}` })).toHaveClass(/underline/);
   await expect(piano.getByRole("link", { name: "Stampa" })).toHaveCount(0);
   await piano.getByRole("button", { name: /^Sollecita/ }).click();

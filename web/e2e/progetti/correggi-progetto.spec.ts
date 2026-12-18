@@ -1,4 +1,4 @@
-// Tornare indietro (seconda ondata di correzioni di usabilità, G3 e F9): «Avvia l'esecuzione» di un
+// Tornare indietro: «Avvia l'esecuzione» di un
 // progetto chiede conferma e dice cosa succede; se l'avvio è stato un errore, «Correggi la fase» (dal menu
 // «Altro») riporta il progetto In pianificazione, con la motivazione e l'anteprima in frasi. Sospeso,
 // «Riprendi» dice dove torna: alla fase da cui era stato sospeso.

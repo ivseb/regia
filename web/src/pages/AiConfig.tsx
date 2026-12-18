@@ -1,5 +1,5 @@
 import { GuidedConfig } from "./GuidedEntry";
-// Configurazione → Intelligenza artificiale (replica/ai.md §3, §4, §7): fornitori con la chiave
+// Configurazione → Intelligenza artificiale: fornitori con la chiave
 // cifrata (non torna mai), livelli «rapido» e «approfondito», funzioni spostate su un altro livello
 // o modello, budget mensile, mascheramento dei dati personali, conservazione delle conversazioni.
 // Solo per chi amministra l'organizzazione. L'AI parte spenta.

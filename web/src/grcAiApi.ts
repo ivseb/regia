@@ -1,4 +1,4 @@
-// GRC assistito (AI, ondata 5). Rispecchia internal/api/ai_grc.go e internal/api/risk_drafts.go.
+// GRC assistito. Rispecchia internal/api/ai_grc.go e internal/api/risk_drafts.go.
 import { call } from "./api";
 import type { AIStatus, Ref } from "./aiApi";
 import type { Notification } from "./riskApi";

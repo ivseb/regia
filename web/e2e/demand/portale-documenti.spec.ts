@@ -1,4 +1,4 @@
-// Autore dal portale (esito dell'ondata 6 §5): la referente di business, con il solo ruolo «Richiedente», è
+// Autore dal portale: la referente di business, con il solo ruolo «Richiedente», è
 // l'autrice dei requisiti di business secondo il piano documentale. Li trova nella casa del portale, li scrive con
 // l'editor a blocchi, li manda in revisione; respinti, rivede la nota e li rimanda; approvati, il documento del
 // piano è a posto. Le regole (solo la sua pagina, blocco, versioni, chi non è autore) le prova

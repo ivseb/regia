@@ -1,4 +1,4 @@
-// API dei controlli GRC vivi (ondata 3, proposta 4): regola e proposta di efficacia, evidenze dal
+// API dei controlli GRC vivi: regola e proposta di efficacia, evidenze dal
 // grafo, controlli di un rischio e mappatura guidata requisito ↔ controllo.
 import { call } from "./api";
 import type { ControlView } from "./grcApi";

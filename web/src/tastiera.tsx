@@ -1,5 +1,5 @@
 import { PlanSelect } from "./pages/Scope";
-// Tastiera e creazione globale (replica/usabilita.md, proposta 10): il pannello «?» con l'elenco
+// Tastiera e creazione globale: il pannello «?» con l'elenco
 // delle scorciatoie, il dialogo «+ Crea» (un solo punto per creare qualunque tipo permesso, con i
 // campi essenziali) e le azioni sull'elemento aperto (assegna a me, segui, copia il link,
 // commenta). Si carica alla prima apertura, come la palette.

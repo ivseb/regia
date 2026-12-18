@@ -1,4 +1,4 @@
-// Il progetto mostra la fase vera (verifica di usabilità, P1-P4, L2, L3, L6): in testata la fase del piano con il suo
+// Il progetto mostra la fase vera: in testata la fase del piano con il suo
 // cancello («Analisi, 1 di 6») e lo stato del ciclo di vita come etichetta; «Avvia l'esecuzione» non è il pulsante in
 // evidenza; nel Piano «Fasi e cancelli» sta sopra il Gantt, «Chiedi l'approvazione» c'è solo dove si può, le fasi dopo
 // dicono «dopo Analisi»; spegnere il cancello voluto dal modello chiede il perché; l'elenco dei progetti dice da
@@ -18,7 +18,7 @@ test("testata e piano del progetto: la fase del piano, il cancello solo dove ser
   });
   await login(page, "admin");
 
-  // P1: la fase del piano in testata, il ciclo di vita come etichetta, «Avvia l'esecuzione» non in evidenza.
+  // la fase del piano in testata, il ciclo di vita come etichetta, «Avvia l'esecuzione» non in evidenza.
   await page.goto(`/e/${p.key}`);
   const testata = page.getByTestId("fase-progetto");
   await expect(testata).toContainText("Fase del piano:");
@@ -29,7 +29,7 @@ test("testata e piano del progetto: la fase del piano, il cancello solo dove ser
   await expect(page.getByRole("button", { name: "Avvia l'esecuzione" })).not.toHaveClass(/btn-primary/);
   await page.screenshot({ path: test.info().outputPath("testata-1440.png") });
 
-  // P2: «Fasi e cancelli» sopra il Gantt.
+  // «Fasi e cancelli» sopra il Gantt.
   await page.goto(`/e/${p.key}?scheda=piano`);
   const fasi = page.getByRole("region", { name: "Fasi e cancelli" });
   await expect(fasi).toBeVisible();
@@ -39,7 +39,7 @@ test("testata e piano del progetto: la fase del piano, il cancello solo dove ser
   const boxGantt = (await primoGantt.boundingBox())!;
   expect(boxFasi.y).toBeLessThan(boxGantt.y);
 
-  // P3: il pulsante solo sulla fase corrente; le altre dicono quando.
+  // il pulsante solo sulla fase corrente; le altre dicono quando.
   await expect(fasi.getByRole("button", { name: "Chiedi l'approvazione del cancello" })).toHaveCount(1);
   await expect(
     fasi.getByRole("listitem", { name: "Analisi" }).getByRole("button", { name: "Chiedi l'approvazione del cancello" }),
@@ -48,7 +48,7 @@ test("testata e piano del progetto: la fase del piano, il cancello solo dove ser
     "Si chiede dopo l'approvazione di «Analisi»",
   );
 
-  // P4: il cancello voluto dal modello si spegne solo con il perché.
+  // il cancello voluto dal modello si spegne solo con il perché.
   const analisi = fasi.getByRole("listitem", { name: "Analisi" });
   await analisi.getByRole("button", { name: "Modifica la fase Analisi" }).click();
   const menu = page.getByRole("dialog", { name: "Fase «Analisi»" });
@@ -80,14 +80,14 @@ test("fasi con il nome lungo: nel Gantt si leggono per intero; sul telefono una 
   });
   await login(page, "admin");
   await page.goto(`/e/${p.key}?scheda=piano`);
-  // L6: l'etichetta della fase non è tagliata (più righe, nome intero anche nel title).
+  // l'etichetta della fase non è tagliata (più righe, nome intero anche nel title).
   const etichetta = page.locator('[title="Analisi funzionale dei processi"]').first();
   await expect(etichetta).toBeVisible();
   const taglio = await etichetta.evaluate((el) => el.scrollHeight - el.clientHeight);
   expect(taglio).toBeLessThanOrEqual(1);
   await page.screenshot({ path: test.info().outputPath("piano-1440.png"), fullPage: true });
 
-  // P2: a 375 px le fasi compaiono una volta sola.
+  // a 375 px le fasi compaiono una volta sola.
   await page.setViewportSize({ width: 375, height: 900 });
   await page.goto(`/e/${p.key}?scheda=piano`);
   const fasi = page.getByRole("region", { name: "Fasi e cancelli" });

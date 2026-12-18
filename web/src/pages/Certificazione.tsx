@@ -222,7 +222,7 @@ function Meta({ c, print = false }: { c: Certification; print?: boolean }) {
       <strong className={v ? "text-fg" : "text-flag"} data-testid="cert-tipo">
         {v ? t("rilasci.certificazione.issued", { n: v.version }) : t("rilasci.certificazione.preview")}
       </strong>
-      {/* Dal vivo, chi lavora sulla richiesta collega il change qui (G22). */}
+      {/* Dal vivo, chi lavora sulla richiesta collega il change qui. */}
       {!print && !v && c.can_link_request ? (
         <ChangeRequestLink
           number={c.change.number}
@@ -764,7 +764,7 @@ const EXTRA: Record<"planned" | "blocked" | "not_run", Key> = {
   not_run: "rilasci.certificazione.test.nonEseguiti",
 };
 
-/** Nessun esito (F1): dice cosa manca, un ciclo collegato al change, e dove si collega. */
+/** Nessun esito: dice cosa manca, un ciclo collegato al change, e dove si collega. */
 function NoTests() {
   const t = useT();
   return (

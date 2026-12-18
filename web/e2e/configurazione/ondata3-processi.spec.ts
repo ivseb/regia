@@ -1,4 +1,4 @@
-// Ondata 3, proposta 8: configurare i processi senza sapere come. «Aggiungi un passo» con condizione e
+// Configurare i processi senza sapere come. «Aggiungi un passo» con condizione e
 // gate nello stesso riquadro, diagramma che si adatta e si ingrandisce, avviso a parità di priorità,
 // mappa dei processi, accettazione del rischio e scadenze degli incidenti a righe, 375 px.
 import { test, expect, type Page } from "@playwright/test";

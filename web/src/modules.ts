@@ -1,5 +1,4 @@
-// Moduli accendibili per tenant e profilo di menu del revisore (replica/usabilita.md, sezione 6
-// punto 5). Le chiavi coincidono con internal/api/modules.go. Un modulo spento sparisce da
+// Moduli accendibili per tenant e profilo di menu del revisore. Le chiavi coincidono con internal/api/modules.go. Un modulo spento sparisce da
 // barra laterale, ⌘K e pagine; i suoi dati restano e le sue API rispondono 404.
 import { call, type Me } from "./api";
 
@@ -189,7 +188,7 @@ export function pathAfterSwitch(me: Me | undefined | null, path: string): string
 
 /** Pagine del profilo di menu del revisore: i moduli di controllo, in sola lettura. */
 const AUDITOR_PATHS = [
-  // Richieste, Portafoglio, Progetti e Finanza: il revisore legge tutto, in sola lettura (Voltaria, G17).
+  // Richieste, Portafoglio, Progetti e Finanza: il revisore legge tutto, in sola lettura (Voltaria).
   "/richieste",
   "/cabina",
   "/progetti",

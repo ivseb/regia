@@ -1,4 +1,4 @@
-// Tornare indietro ovunque (seconda ondata di correzioni di usabilità): «Correggi la fase» per ogni tipo
+// Tornare indietro ovunque: «Correggi la fase» per ogni tipo
 // con processo, i passaggi importanti che chiedono conferma e le proposte di aggiornamento dei processi
 // di partenza (internal/engine/correggi.go, indietro.go, proposte.go).
 import { call, type TransitionView } from "./api";

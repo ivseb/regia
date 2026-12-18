@@ -1,4 +1,4 @@
-// Una catena sola per budget e richiesta (G13): l'impostazione «Budget e richiesta si approvano» si vede nelle
+// Una catena sola per budget e richiesta: l'impostazione «Budget e richiesta si approvano» si vede nelle
 // regole del budget, si salva e resta, a 1400 e a 375 px senza scorrimento orizzontale. Si prova in
 // un'organizzazione creata apposta, così le altre prove non cambiano comportamento.
 import { test, expect } from "@playwright/test";

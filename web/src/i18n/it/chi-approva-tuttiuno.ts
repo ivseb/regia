@@ -1,4 +1,4 @@
-// «Chi approva»: «devono firmare tutti» / «ne basta uno» (K1), gruppi e passi senza nessuno (K9). Valutazione di usabilità, 10/12/2026.
+// «Chi approva»: «devono firmare tutti» / «ne basta uno», gruppi e passi senza nessuno. Valutazione di usabilità, 10/12/2026.
 import type { Source } from "../types";
 
 export default {

@@ -1,7 +1,7 @@
 // Governo dei progetti (simulazione «Voltaria»): scadenza passata senza date di piano, change request
 // con nuova scadenza e nuovo budget, date scritte a mano, conferme prima di fissare la baseline e di
 // pianificare, link alle tolleranze solo a chi modifica il piano. Gli screenshot (1400 e 375 px) vanno
-// in test.info().outputPath e si guardano a occhio.
+// in test.info.outputPath e si guardano a occhio.
 import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, memberId, uniq } from "../fixtures";
 

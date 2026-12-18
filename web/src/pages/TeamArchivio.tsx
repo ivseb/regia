@@ -1,4 +1,4 @@
-// Archiviare un team (verifica di usabilità, F20): i doppioni dell'import e i team sciolti escono
+// Archiviare un team: i doppioni dell'import e i team sciolti escono
 // da elenchi, board e capacità; ore e assegnazioni restano. internal/api/team_archivio.go.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

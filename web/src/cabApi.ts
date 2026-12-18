@@ -1,4 +1,4 @@
-// Modelli di change standard e CAB (ondata 3, C7). Server: internal/api/cab.go, internal/modules/changemodel.
+// Modelli di change standard e CAB. Server: internal/api/cab.go, internal/modules/changemodel.
 import { call } from "./api";
 import type { CondCount } from "./casaApi";
 

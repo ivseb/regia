@@ -1,4 +1,4 @@
-// API dello spazio dell'auditor (ondata 3, C6): incarichi, campioni, richieste di evidenza,
+// API dello spazio dell'auditor: incarichi, campioni, richieste di evidenza,
 // commenti e rilievi. L'auditor scrive solo queste cose; il resto della conformità è in lettura.
 import { call } from "./api";
 

@@ -1,4 +1,4 @@
-// Client del work management (piano, passi 10 e 18; replica/work.md): spazi dei team,
+// Client del work management: spazi dei team,
 // board, backlog e sprint, ore lavorate, il mio lavoro, epic dei team.
 import { call, type Element, type Tag } from "./api";
 import { loc } from "./i18n/format";
@@ -173,7 +173,7 @@ export type Backlog = {
   /** Solo con la paginazione: totale del backlog (senza sprint) e se dopo le voci caricate ce ne sono altre. */
   backlog_total?: number;
   more?: boolean;
-  /** Epic aperti dello spazio ancora senza story (verifica per compiti): non stanno negli sprint. */
+  /** Epic aperti dello spazio ancora senza story: non stanno negli sprint. */
   empty_epics?: { key: string; title: string; state?: string }[];
 };
 

@@ -52,7 +52,7 @@ export default {
   "portale.home.hideClosed": "Hide closed",
   "portale.home.noneOpen": "No open requests.",
 
-  // «Nudge» (C7).
+  // «Nudge».
   "portale.sollecita.button": "Nudge",
   "portale.sollecita.title": "Nudge whoever follows it",
   "portale.sollecita.what":

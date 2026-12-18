@@ -1,4 +1,4 @@
-// Sollecito e scadenza delle approvazioni (verifica di usabilità, G8): RitiraApprovazione.tsx, storia.
+// Sollecito e scadenza delle approvazioni: RitiraApprovazione.tsx, storia.
 import type { Source } from "../types";
 
 export default {

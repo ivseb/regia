@@ -51,7 +51,7 @@ export const MODES: { key: GatePolicy["mode"]; name: string; help: string }[] = 
 export const modeName = (m: GatePolicy["mode"]): string => MODES.find((x) => x.key === m)?.name ?? m;
 
 /**
- * I parametri di una regola a parole (verifica di usabilità, F8): «età massima dell'analisi: 30 giorni»
+ * I parametri di una regola a parole: «età massima dell'analisi: 30 giorni»
  * al posto di {"max_age_days":30}. Una chiave senza testo resta col suo nome.
  */
 export function paramsText(params: Record<string, unknown> | undefined): string {

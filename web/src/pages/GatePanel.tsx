@@ -1,5 +1,5 @@
 import { useHistoryPage } from "../components/HistoryPages";
-// Gate di rilascio (piano, passo 21, fase 4; replica/devsecops.md §3.5):
+// Gate di rilascio (passo 21):
 // - GatePanel: scheda «Gate di rilascio» dell'applicazione e della richiesta, con lo stato per
 //   ambiente adesso, i motivi, lo storico delle decisioni e gli override;
 // - DecisioniGate (pages/DecisioniGate.tsx) usa DecisionRow, ReleaseHistory e groupReleases di qui.
@@ -62,7 +62,7 @@ export function ResultBadge({ result, overridden }: { result: GateResult; overri
 }
 
 /**
- * Una frase sola per l'esito (R5): il verdetto in apertura e il resto che dice perché. Niente più «via libera · in avviso ·
+ * Una frase sola per l'esito: il verdetto in apertura e il resto che dice perché. Niente più «via libera · in avviso ·
  * Tutte le regole sono soddisfatte · Mostra i motivi (1)»: quattro messaggi che non stavano insieme.
  */
 export function gateSentence(o: GateOutcome): { lead: string; rest: string } {
@@ -117,8 +117,8 @@ function derogaTarget(
   requestKey?: string,
   message = "",
 ): { to: string; search?: Record<string, string>; label: string } | null {
-  // R8: accanto a «Chiedi override» (passa una volta, per questo rilascio) il nome dice su cosa vale la deroga.
-  // I requisiti di un progetto non stanno sulla richiesta da cui nasce: si va al primo requisito che manca, lì si chiede la deroga (K15).
+  // accanto a «Chiedi override» (passa una volta, per questo rilascio) il nome dice su cosa vale la deroga.
+  // I requisiti di un progetto non stanno sulla richiesta da cui nasce: si va al primo requisito che manca, lì si chiede la deroga.
   const req = /\bREQ-\d+\b/.exec(message)?.[0];
   if (kind === "requirements" && req && !(requestKey && message.includes(`${requestKey}, impatto`)))
     return {
@@ -142,7 +142,7 @@ function derogaTarget(
 }
 
 /**
- * L'azione che sistema il motivo «Change autorizzato» (verifica per compiti, tema «Rilasci»): con il
+ * L'azione che sistema il motivo «Change autorizzato» (tema «Rilasci»): con il
  * change ma senza richiesta, «Collega a una richiesta» qui; senza change, «Pianifica il rilascio»
  * con il change (il gate lo userà alla prossima domanda); e il rilascio, se la pipeline l'ha già.
  */
@@ -461,7 +461,7 @@ function Cell({ cell }: { cell: GateCell }) {
           {tr("gate.pannello.nonSo", { env: nomeAmbiente(cell.environment) })}
         </p>
       )}
-      {/* L28: la versione gira già: non si valuta «adesso», vale la decisione registrata quando è stata installata. */}
+      {/* la versione gira già: non si valuta «adesso», vale la decisione registrata quando è stata installata. */}
       {cell.no_policy && (
         <p className="m-0 text-[13px]" data-testid="gate-senza-regola">
           {tr("rilasci.gate.senzaRegola")}
@@ -788,7 +788,7 @@ export function DecisionRow({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <ResultBadge result={d.result} overridden={d.overridden} />
         <span className="font-semibold">{nomeAmbiente(d.environment)}</span>
-        {/* Nome e codice insieme (verifica per compiti): «Portale clienti · APP-MOB», non solo il codice. */}
+        {/* Nome e codice insieme: «Portale clienti · APP-MOB», non solo il codice. */}
         {showApp && (
           <Link to="/e/$key" params={{ key: d.application.key }} search={{ scheda: "gate" }} className="no-underline">
             {d.application.title}

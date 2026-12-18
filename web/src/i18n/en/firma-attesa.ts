@@ -1,4 +1,4 @@
-// Signature pending on a document in review (usability review, L9): FirmaInAttesa.tsx, «Waiting on others» in To do.
+// Signature pending on a document in review: FirmaInAttesa.tsx, «Waiting on others» in To do.
 import type { Translation } from "../types";
 import type it from "../it/firma-attesa";
 

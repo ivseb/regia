@@ -1,5 +1,5 @@
 import type { WindowParams } from "./components/HistoryPages";
-// API delle vulnerabilità governate (DevSecOps, fase 2; replica/devsecops.md §3.2): cruscotto,
+// API delle vulnerabilità governate: cruscotto,
 // elenco con azioni in blocco, eccezioni, politica di SLA e di escalation con l'anteprima.
 // Modulo a parte, caricato con le sue pagine: il bundle iniziale non cresce.
 import type { ManualInfo } from "./rilieviApi";
@@ -460,7 +460,7 @@ export type FixItem = {
   approval_asked_at: string | null;
   approvals: number;
   approvals_needed: number;
-  /** Chi firma (L38): security, o security_or_lead per il giallo. */
+  /** Chi firma: security, o security_or_lead per il giallo. */
   sign_by?: "security" | "security_or_lead";
 };
 export type FixChange = { package: string; from: string; to: string; strategy: string; parent: string; layer: string };

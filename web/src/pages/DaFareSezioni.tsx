@@ -1,4 +1,4 @@
-// «Da fare» completo (verifica di usabilità, G1): le sezioni con il resto del lavoro di chi guarda,
+// «Da fare» completo: le sezioni con il resto del lavoro di chi guarda,
 // ognuna con il pulsante dell'azione. Richieste da far avanzare, progetti, test, sicurezza, scadenze
 // normative, richieste dell'auditor, controlli da rivedere e approvare, prese visione. Dalla verifica
 // per compiti anche sedute, rischi da valutare o da trattare e richieste dell'auditor del perimetro (in
@@ -82,10 +82,10 @@ export const MORE_SECTIONS: { key: SectionKey; id: string; title: Key; hint: Key
     title: "ondata.compiti.sec.auditWatch",
     hint: "ondata.compiti.hint.auditWatch",
   },
-  // Le firme e le approvazioni che ho chiesto io e che aspettano altri, con «Sollecita» (L9).
+  // Le firme e le approvazioni che ho chiesto io e che aspettano altri, con «Sollecita».
   { key: "waiting", id: SECTION_ID.waiting, title: "firma.sec.titolo", hint: "firma.sec.aiuto", closed: true },
   { key: "checks", id: SECTION_ID.checks, title: "dafare.s.sec.checks", hint: "dafare.s.hint.checks" },
-  // Le azioni che nessuno può fare (N12): non sono cose da approvare, sono configurazione da sistemare.
+  // Le azioni che nessuno può fare: non sono cose da approvare, sono configurazione da sistemare.
   { key: "setup", id: SECTION_ID.setup, title: "dafare.s.sec.setup", hint: "dafare.s.hint.setup" },
   { key: "readings", id: SECTION_ID.readings, title: "dafare.s.sec.readings", hint: "dafare.s.hint.readings" },
 ];
@@ -574,7 +574,7 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
   const open = (label: Key, quiet = false) => (
     <Target it={it} className={`btn touch-44 self-start no-underline ${quiet ? "btn-quiet" : ""}`}>
       {t(label)}
-      {/* K7: il pulsante dice su cosa agisce anche a chi legge con lo screen reader. */}
+      {/* il pulsante dice su cosa agisce anche a chi legge con lo screen reader. */}
       {it.title && <span className="sr-only"> «{it.title}»</span>}
     </Target>
   );

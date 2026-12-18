@@ -1,6 +1,6 @@
-// Verifica Voltaria: chi ha solo il ruolo «Richiedente» ed è sponsor decide dal portale (G8); il passo
-// «Spazi» di «Inizia da qui» porta alla pagina dei team (G2); Board, Backlog e Test si aprono sul team della
-// persona (F57, F78).
+// Verifica Voltaria: chi ha solo il ruolo «Richiedente» ed è sponsor decide dal portale; il passo
+// «Spazi» di «Inizia da qui» porta alla pagina dei team; Board, Backlog e Test si aprono sul team della
+// persona.
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { apiAs, call, expectNoHorizontalScroll, login, memberId, newRequest, uniq } from "../fixtures";

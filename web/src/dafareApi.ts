@@ -1,4 +1,4 @@
-// Client di «Da fare» (ondata 2, proposta 1): la pagina unica con decisioni, valutazioni, verifiche,
+// Client di «Da fare»: la pagina unica con decisioni, valutazioni, verifiche,
 // impatti del team, tempo e menzioni, e il numero per il campanello. Le azioni usano le API già
 // esistenti (decisione del passo, passaggio di fase, stima dell'impatto, timesheet).
 import { call, type GateResult, type InboxItem, type Notification } from "./api";
@@ -161,15 +161,15 @@ export type TodoCounts = {
   audit: number;
   checks: number;
   readings: number;
-  /** Condizioni delle approvazioni da soddisfare (G12). */
+  /** Condizioni delle approvazioni da soddisfare. */
   conditions?: number;
-  /** Date da promettere ed esiti da consegnare degli organi prenotabili (agenda, ondata 5). */
+  /** Date da promettere ed esiti da consegnare degli organi prenotabili (agenda). */
   agenda?: number;
   /** Verifica per compiti: rischi da valutare o trattare, sedute, richieste dell'auditor seguite (fuori dal totale). */
   risks?: number;
   meetings?: number;
   audit_watch?: number;
-  /** Firme e approvazioni chieste da me che aspettano altri (fuori dal totale; L9). */
+  /** Firme e approvazioni chieste da me che aspettano altri (fuori dal totale). */
   waiting?: number;
   total: number;
   more: boolean;
@@ -198,18 +198,18 @@ export type Todo = {
   meetings?: TodoItem[];
   audit_watch?: TodoItem[];
   waiting?: TodoItem[];
-  /** Condizioni delle approvazioni da soddisfare (G12, comitatiApi.ts). */
+  /** Condizioni delle approvazioni da soddisfare (comitatiApi.ts). */
   conditions?: ConditionTodo[];
   /** Agenda degli organi: promessa e consegna dell'esito (agendaApi.ts). */
   agenda?: AgendaTodo[];
   next_meeting: { at: string; body: string; title: string } | null;
-  /** Finestre di seduta pubblicate, senza prenotazioni e lontane: una riga sola (P8). */
+  /** Finestre di seduta pubblicate, senza prenotazioni e lontane: una riga sola. */
   quiet_windows?: number;
-  /** Approvazioni ferme sui miei progetti, in sola lettura (L1). */
+  /** Approvazioni ferme sui miei progetti, in sola lettura. */
   stalled?: TodoItem[];
-  /** Rilasci pianificati e oltre la data prevista, per chi li gestisce (L32). */
+  /** Rilasci pianificati e oltre la data prevista, per chi li gestisce. */
   releases?: { planned: number; late: number } | null;
-  /** Le cose da decidere del DevSecOps (pannello «Da decidere»), per chi gestisce rilasci o DevSecOps (R11). */
+  /** Le cose da decidere del DevSecOps (pannello «Da decidere»), per chi gestisce rilasci o DevSecOps. */
   to_decide?: { count: number; products: number; top?: Decisione[] } | null;
   /** Vulnerabilità da correggere senza assegnatario: solo per chi decide da sicurezza. */
   unowned_vulns?: { open: number; critical: number } | null;
@@ -218,7 +218,7 @@ export type Todo = {
 };
 
 /**
- * Voce delle sezioni aggiunte con la verifica di usabilità (G1; internal/api/dafare_sezioni.go). `kind` dice
+ * Voce delle sezioni aggiunte in un secondo tempo (internal/api/dafare_sezioni.go). `kind` dice
  * di che cosa si tratta e quale azione porta:
  * - richieste: take (presa in carico), approval (approvazione da chiedere), start (esecuzione da avviare),
  *   resubmit (rimandata al richiedente);
@@ -262,7 +262,7 @@ export type TodoItemKind =
   | "meeting_record"
   | "meeting_minutes"
   | "meeting_approve"
-  // Il richiedente chiede di chiuderla (C16) e una richiesta proposta a un organo, da mettere in seduta (C33).
+  // Il richiedente chiede di chiuderla e una richiesta proposta a un organo, da mettere in seduta.
   | "close_asked"
   | "meeting_proposal"
   | "audit_watch"
@@ -303,7 +303,7 @@ export type TodoItem = {
   fallback?: string;
 };
 
-/** SAL o deliverable in attesa di accettazione (Panoramica del progetto, G23). */
+/** SAL o deliverable in attesa di accettazione (Panoramica del progetto). */
 export type SupplierWaiting = {
   kind: "claim" | "deliverable";
   id: string;
@@ -340,7 +340,7 @@ export const dafareApi = {
   silence: (ref: string, on: boolean) => call<void>(on ? "PUT" : "DELETE", `/me/silenced/${q(ref)}`),
   /** «Chi sei per Regia» (internal/api/ruoli.go): i profili dai ruoli che la persona ha davvero. */
   profile: () => call<MyProfile>("GET", "/me/profilo"),
-  /** SAL e deliverable in attesa del progetto (Panoramica, G23). */
+  /** SAL e deliverable in attesa del progetto (Panoramica). */
   supplierWaiting: (ref: string) => call<{ items: SupplierWaiting[] }>("GET", `/projects/${q(ref)}/supplier-waiting`),
   /** Gli epic nati dal work package accettato, con la board (internal/api/dafare_compiti.go). */
   bornEpics: (ref: string) => call<{ items: BornEpic[] }>("GET", `/todo/born-epics/${q(ref)}`),

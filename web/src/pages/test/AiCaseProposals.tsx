@@ -4,7 +4,7 @@ import { AiMark } from "../../AiMark";
 // e scarta le altre.
 // Compare solo con l'AI accesa, la funzione configurata, il modulo «testing» acceso (la scheda
 // «Test» c'è solo allora) e il permesso di scrivere casi. Con il server MCP acceso compare anche
-// quando ci sono proposte scritte da un assistente collegato (ondata E), senza il pulsante per
+// quando ci sono proposte scritte da un assistente collegato, senza il pulsante per
 // chiederne altre se la funzione non è pronta.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -151,7 +151,7 @@ export function AiCaseProposals({ story }: { story: string }) {
   );
 }
 
-// Draft: solo ciò che la persona ha cambiato (il server confronta con la proposta per «modificata»).
+// Draft: solo ciò che la persona ha cambiato.
 type Draft = Omit<AICaseAccept, "id">;
 
 function ProposalItem({

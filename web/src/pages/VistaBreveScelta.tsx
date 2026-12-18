@@ -1,4 +1,4 @@
-// Vista breve della richiesta e del progetto (verifica di usabilità, G15): la preferenza e l'interruttore in
+// Vista breve della richiesta e del progetto: la preferenza e l'interruttore in
 // testata. È il predefinito per chi non può modificare gli elementi; ognuno passa dall'una all'altra e la scelta
 // resta salvata nel browser. Un link a una scheda precisa (?scheda=...) apre sempre la vista completa.
 // Le viste stanno in VistaBreve.tsx, caricate solo quando servono.

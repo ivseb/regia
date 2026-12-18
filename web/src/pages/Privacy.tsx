@@ -1,4 +1,4 @@
-// Vista DPO (ondata 3, replica/usabilita/governo.md, C8): home con ciò che chiede attenzione, registro dei
+// Vista DPO: home con ciò che chiede attenzione, registro dei
 // trattamenti, DPIA, violazioni dei dati personali con le 72 ore per la notifica e flussi di dati dalle
 // applicazioni. I riferimenti al GDPR sono da verificare. Telefono di primo livello: una colonna sola,
 // bersagli da 44 px, nessuno scorrimento orizzontale.
@@ -345,7 +345,7 @@ function BreachClock({ b, compact }: { b: Breach; compact?: boolean }) {
 }
 
 /**
- * «Segnala una violazione» (verifica per compiti, ondata 2). Una violazione sta su un incidente: chi
+ * «Segnala una violazione». Una violazione sta su un incidente: chi
  * tiene la privacy e può aprire incidenti la registra da qui, con l'incidente già segnato come
  * violazione di dati personali; chi non può aprirli legge chi li apre (l'incident manager).
  */

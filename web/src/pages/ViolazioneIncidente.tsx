@@ -1,5 +1,4 @@
-// Fascia «Possibile violazione di dati personali» nella scheda dell'incidente (verifica di usabilità,
-// G33): chi gestisce l'incidente vede la scadenza del Garante e se il DPO è stato avvisato, anche
+// Fascia «Possibile violazione di dati personali» nella scheda dell'incidente: chi gestisce l'incidente vede la scadenza del Garante e se il DPO è stato avvisato, anche
 // senza i permessi della privacy. Il calcolo è quello della Vista DPO (privacy/breaches.go).
 import { Link } from "@tanstack/react-router";
 import type { IncidentPrivacy } from "../riskApi";

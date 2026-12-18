@@ -1,5 +1,5 @@
 import { useMeetingApi } from "../../cabSessionApi";
-// Le azioni sulla seduta (verifica di usabilità, G10): «Modifica» per data, ora, luogo e collegamento
+// Le azioni sulla seduta: «Modifica» per data, ora, luogo e collegamento
 // finché è pianificata o convocata; «Inizia la seduta» e «Annulla la seduta…» chiedono conferma, e
 // l'annullamento la motivazione. Ordine del giorno e presenze restano quando la seduta si sposta.
 import { useState } from "react";
@@ -146,7 +146,7 @@ export function SedutaPannello({
       </form>
     );
   if (mode === "start") {
-    // Fuori data (verifica per compiti, ondata 2): la seduta di un altro giorno si inizia solo sapendolo.
+    // Fuori data: la seduta di un altro giorno si inizia solo sapendolo.
     const offDay = localInput(m.scheduled_at).slice(0, 10) !== localInput(new Date().toISOString()).slice(0, 10);
     const sits = !!meId && m.attendance.some((a) => a.member_id === meId && !a.present);
     return (

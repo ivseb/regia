@@ -1,4 +1,4 @@
-// Dal problema all'azione (replica/usabilita.md, proposta 5): sotto una vulnerabilità, un blocco
+// Dal problema all'azione: sotto una vulnerabilità, un blocco
 // del gate, un requisito o un'aderenza mancante, le azioni dirette (elemento di lavoro nel team
 // dell'applicazione, eccezione con il motivo già scritto) e tutto ciò che è stato fatto a partire
 // da quel problema, anche da altri moduli. I dati del problema non si riscrivono.
@@ -105,7 +105,7 @@ export function ProblemActions({
   );
 }
 
-/** «Togli» accanto a un lavoro collegato: chiede conferma e dice che il lavoro resta (C18). */
+/** «Togli» accanto a un lavoro collegato: chiede conferma e dice che il lavoro resta. */
 function TogliCollegamento({ l, kind }: { l: ProblemLink; kind: ProblemKind }) {
   const t = useT();
   const qc = useQueryClient();
@@ -216,7 +216,7 @@ function CollegaLavoro({
 
 function LinkLine({ l }: { l: ProblemLink }) {
   const t = useT();
-  // La deroga a un requisito ha il suo nome (DER-n); «Eccezione» è quella sulle vulnerabilità (K15).
+  // La deroga a un requisito ha il suo nome (DER-n); «Eccezione» è quella sulle vulnerabilità.
   const label =
     l.action === "exception" && l.element ? t("crisi.problem.action.waiver") : t(`crisi.problem.action.${l.action}`);
   const status = l.status ? ` · ${statusText(t, l)}` : "";

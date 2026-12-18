@@ -3,7 +3,7 @@ import { AiMark } from "../AiMark";
 // le proposte, sceglie quali creare (anche cambiando titolo, criteri, descrizione e punti) e scarta
 // le altre. Compare solo con l'AI accesa, la funzione pronta, il modulo «work» acceso e il
 // permesso di creare elementi di lavoro (element.write, come la board). Con il server MCP acceso
-// compare anche quando ci sono proposte scritte da un assistente collegato (ondata E), senza il
+// compare anche quando ci sono proposte scritte da un assistente collegato, senza il
 // pulsante per chiederne altre se la funzione non è pronta.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -164,7 +164,7 @@ export function AiStoryProposals({ epic }: { epic: string }) {
   );
 }
 
-// Draft: solo ciò che la persona ha cambiato (il server confronta con la proposta per «modificata»).
+// Draft: solo ciò che la persona ha cambiato.
 type Draft = Omit<AIStoryAccept, "id">;
 
 function ProposalItem({

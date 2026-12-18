@@ -1,6 +1,6 @@
 import { CabInbox } from "./cab/CabFile";
 import { moduleOn } from "../modules";
-// «Da fare» (ondata 2, proposta 1): una sola pagina con ciò che aspetta la persona. Sezioni: decisioni,
+// «Da fare»: una sola pagina con ciò che aspetta la persona. Sezioni: decisioni,
 // valutazioni, verifiche e requisiti, impatti del mio team, timesheet e report, menzioni, e la parte
 // «Oggi» con il lavoro assegnato, il timer per elemento e il totale del giorno. Si progetta prima per
 // il telefono (375 px): ogni riga è una carta e i pulsanti sono da 44 px. I numeri delle righe vengono
@@ -102,7 +102,7 @@ export function DaFare() {
               <>
                 {total === 0 && <EmptyDone data={data} work={withWork ? todayItems.length : 0} />}
                 {data.counts.more && <p className="m-0 text-[12.5px] text-muted">{t("dafare.more")}</p>}
-                {/* Il lavoro di oggi (storie, task, bug assegnati) è il lavoro vero: in cima, non in fondo (L14). */}
+                {/* Il lavoro di oggi (storie, task, bug assegnati) è il lavoro vero: in cima, non in fondo. */}
                 {withWork && todayItems.length > 0 && <Today items={todayItems} loading={false} />}
                 <Focus data={data} work={todayItems} />
                 {moduleOn(active, "demand") && <ScadenzeBenefici />}
@@ -295,7 +295,7 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
     { id: SECTION_ID.time, label: t("pulizia.salto.time"), n: c.time + c.reports },
     { id: SECTION_ID.mentions, label: t("pulizia.salto.mentions"), n: c.mentions },
     { id: SECTION_ID.config, label: t("pulizia.salto.config"), n: c.config_changes },
-    // Le sezioni della verifica di usabilità (G1), nell'ordine della pagina.
+    // Le sezioni aggiunte, nell'ordine della pagina.
     ...MORE_SECTIONS.map((x) => ({
       id: x.id,
       label: t(`pulizia.salto.${x.key}` as const),
@@ -311,7 +311,7 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
     .sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   if (accessN > 0) items.push({ id: "revisioni-accessi", label: t("pulizia.salto.access"), n: accessN });
   if (hasToday) items.unshift({ id: SECTION_ID.today, label: t("dafare.sec.today"), n: 0 });
-  // Con una sezione sola la barra ripeterebbe il titolo che sta subito sotto (N19): serve per saltare tra più sezioni.
+  // Con una sezione sola la barra ripeterebbe il titolo che sta subito sotto: serve per saltare tra più sezioni.
   const [expanded, setExpanded] = useState(false);
   if (items.length < 2) return null;
   const compact = items.length > 6;
@@ -346,7 +346,7 @@ function EmptyDone({ data, work }: { data: Todo; work: number }) {
   const m = data.next_meeting;
   const u = data.unowned_vulns;
   // Con vulnerabilità senza assegnatario «Hai finito» sarebbe falso: niente è tuo, ma c'è da fare.
-  // Con lavoro aperto o rilasci in corso nemmeno «Niente è assegnato a te» sarebbe vero (L14, L32).
+  // Con lavoro aperto o rilasci in corso nemmeno «Niente è assegnato a te» sarebbe vero.
   const open = work > 0 || (data.releases?.planned ?? 0) > 0 || (data.to_decide?.count ?? 0) > 0;
   const title =
     work > 0
@@ -398,7 +398,7 @@ const DECISIONS: {
 ];
 
 /**
- * Che cosa si decide (verifica per compiti): la stessa richiesta può aspettare due decisioni, il budget e
+ * Che cosa si decide: la stessa richiesta può aspettare due decisioni, il budget e
  * il passaggio di fase, e prima le distingueva solo la riga «Fase: Budget 2026 · v2».
  */
 export function decisionWhat(
@@ -423,7 +423,7 @@ export function decisionWhat(
   }
 }
 
-/** Override, deroghe e cancelli: chi chiede, su quale applicazione e versione, perché e per quanto (L33). */
+/** Override, deroghe e cancelli: chi chiede, su quale applicazione e versione, perché e per quanto. */
 function DecisionContext({ c }: { c: NonNullable<TodoDecision["context"]> }) {
   const t = useT();
   const rows: [string, string][] = [];
@@ -495,7 +495,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
   const qc = useQueryClient();
   const [choice, setChoice] = useState<Decision | null>(null);
   const [text, setText] = useState("");
-  // Le condizioni una per una, con chi le soddisfa e la scadenza (come in seduta, G12).
+  // Le condizioni una per una, con chi le soddisfa e la scadenza (come in seduta).
   const [conds, setConds] = useState<ConditionInput[]>([emptyCondition()]);
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -641,7 +641,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
         {d.on_behalf_of && <Chip tone="flag">{t("sostituti.decide.onBehalf", { name: d.on_behalf_of })}</Chip>}
         {d.by_admin && <Chip tone="flag">{t("separazione.dafare")}</Chip>}
         {/* Un cancello di fase non ha importo: niente «Importo 0 €». */}
-        {/* L'importo detto per nome: il budget da approvare non è la stima della richiesta (C26). */}
+        {/* L'importo detto per nome: il budget da approvare non è la stima della richiesta. */}
         {d.amount_cents != null && d.amount_cents > 0 && (
           <Chip>
             {t(
@@ -728,7 +728,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
       ) : (
         changeBox
       )}
-      {/* Chi decide un budget ne vede le righe e il confronto con la versione precedente (G6). */}
+      {/* Chi decide un budget ne vede le righe e il confronto con la versione precedente. */}
       {d.approval_subject === "budget" && <BudgetInDecisione stepId={d.step_id} />}
       {d.inline_decision ? (
         <>
@@ -1689,7 +1689,7 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
               >
                 {it.key}
               </Link>
-              {/* Il titolo porta all'elemento, come la chiave (verifica per compiti: l'epic appena nato si apriva solo dalla chiave). */}
+              {/* Il titolo porta all'elemento, come la chiave. */}
               <Link
                 to="/e/$key"
                 params={{ key: it.key }}
@@ -1700,7 +1700,7 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
               <span className="flex shrink-0 flex-wrap items-center gap-2.5 text-[12px] text-muted">
                 <span>{tn.name(it.type, it.type_name)}</span>
                 <span>{stateName(it.state)}</span>
-                {/* L1: un documento in bozza è da scrivere e mandare in revisione: lo stato nudo non dice che cosa fare. */}
+                {/* un documento in bozza è da scrivere e mandare in revisione: lo stato nudo non dice che cosa fare. */}
                 {it.type === "page" && it.category === "todo" && (
                   <span className="font-medium text-fg" data-testid="today-doc-bozza">
                     {t("dafare.today.docBozza")}

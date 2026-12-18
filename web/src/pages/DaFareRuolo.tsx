@@ -199,7 +199,7 @@ function useBoxOpen(member: string): [boolean, (v: boolean) => void] {
     } catch {
       /* archivio non disponibile: vale il predefinito */
     }
-    return false; // si apre a richiesta: il primo schermo resta alle cose da fare (L1)
+    return false; // si apre a richiesta: il primo schermo resta alle cose da fare
   });
   return [
     open,
@@ -245,7 +245,7 @@ export function ChiSeiPerRegia({ todo }: { todo?: Todo }) {
   // Il passo è quello del posto più alto (l'elenco degli organi arriva già in quest'ordine).
   const nextOf = (p: string) =>
     p === "committee" ? t(BODY_NEXT[bodies[0].role] ?? BODY_NEXT.member) : t(PROFILES[p].next);
-  // «Le trovi qui sotto, in «Sedute»» solo quando la sezione c'è davvero (C32).
+  // «Le trovi qui sotto, in «Sedute»» solo quando la sezione c'è davvero.
   const whereOf = (p: string): string => {
     const w =
       p === "committee"

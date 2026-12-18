@@ -1,4 +1,4 @@
-// Il rimedio di un controllo bloccante (verifica di usabilità, G4; internal/engine/rimedio.go): accanto a
+// Il rimedio di un controllo bloccante (internal/engine/rimedio.go): accanto a
 // «serve uno sponsor…», «prima compila…», «impatti ancora da stimare» un pulsante porta dove si rimedia.
 //
 // Per i rimedi sulla stessa pagina (stima, campi, ruoli) il pulsante manda l'evento «regia:rimedio» con

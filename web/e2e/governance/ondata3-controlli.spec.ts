@@ -1,4 +1,4 @@
-// Ondata 3, proposta 4: controlli GRC vivi. L'efficacia la propone il sistema (regola sui dati del
+// Controlli GRC vivi. L'efficacia la propone il sistema (regola sui dati del
 // grafo, con il motivo), la conferma una persona con la nota; evidenze automatiche; i controlli di
 // trattamento nella scheda del rischio; mappatura guidata requisito ↔ controllo in blocco; telefono.
 import { test, expect, type APIRequestContext } from "@playwright/test";

@@ -1,4 +1,4 @@
-// Il gate di rilascio dove si lavora (verifica di usabilità R2, R3, R4, R5, L28, L30): il pannello sul change, una
+// Il gate di rilascio dove si lavora: il pannello sul change, una
 // frase sola per l'esito, la prova per versione e istante con «Chiedi override», i link dei motivi verso schede che
 // esistono e la pagina delle decisioni con i blocchi aperti in cima. Le regole le prova internal/itest/devsecops_gate_lavoro_test.go.
 import { test, expect } from "@playwright/test";
@@ -50,7 +50,7 @@ test("il change ha la scheda «Gate di rilascio», con le versioni collegate", a
   await expect(frase).toBeVisible();
   await expect(page.getByText("versione 9.8.7").first()).toBeVisible();
   await expect(page.getByText("rilascio pianificato").first()).toBeVisible();
-  // R5: una frase sola, non «via libera · in avviso · tutte le regole… · Mostra i motivi (1)».
+  // una frase sola, non «via libera · in avviso · tutte le regole… · Mostra i motivi (1)».
   await expect(page.getByRole("button", { name: /Mostra i motivi \(/ })).toHaveCount(0);
   await expect(frase).toContainText(/^(✓|!|✕)\s*(Via libera|Bloccato)/);
   // Togliere una regola non deve nascondere le versioni collegate né simulare un via libera.

@@ -1,4 +1,4 @@
-// Client dell'architettura enterprise (piano, passo 20; replica/architettura-ea.md):
+// Client dell'architettura enterprise (passo 20):
 // capability, dipendenze tipizzate, grafo e analisi d'impatto, ciclo di vita,
 // razionalizzazione, diagrammi, import ed export del catalogo esteso.
 import { call } from "./api";

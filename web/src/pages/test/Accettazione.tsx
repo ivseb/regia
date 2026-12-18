@@ -49,7 +49,7 @@ export function ExitLines({ exit }: { exit: ExitResult }) {
 
 /**
  * La frase d'insieme dei criteri. «Soddisfatti» da solo, con un caso fallito, uno da eseguire o
- * l'accettazione respinta, sembrava contraddire la pagina (verifica di usabilità L22): si dice cosa resta
+ * l'accettazione respinta, sembrava contraddire la pagina: si dice cosa resta
  * dentro le soglie tollerate.
  */
 function ExitSummary({ d }: { d: CycleView }) {

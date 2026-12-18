@@ -1,4 +1,4 @@
-// Voci dell'indice «Configurazione» aggiunte nell'ondata «semplicità» (web/src/casa/indice.ts).
+// Voci dell'indice «Configurazione» aggiunte (web/src/casa/indice.ts).
 import type { Source } from "../types";
 
 export default {

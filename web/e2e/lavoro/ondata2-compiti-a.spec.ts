@@ -1,4 +1,4 @@
-// Verifica per compiti, seconda ondata (gruppo A): chi parte dalla schermata dove arriva trova il passo
+// Chi parte dalla schermata dove arriva trova il passo
 // successivo. Il risk owner va dal pannello «Campi» e dal passaggio bloccato al modulo «Valuta e tratta»;
 // chi segnala un rischio sa chi lo prende in carico; il segretario legge prima del clic che la decisione
 // non sposta la richiesta, trova il suo organo in «Nuova seduta» e inizia fuori data solo sapendolo; il DPO

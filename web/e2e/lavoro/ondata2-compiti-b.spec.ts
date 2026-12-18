@@ -1,4 +1,4 @@
-// Seconda verifica per compiti, ondata B: si parte dalla schermata dove la persona arriva e si
+// Seconda verifica per compiti: si parte dalla schermata dove la persona arriva e si
 // controlla che il passo successivo sia ovvio. Ruoli spiegati e ruoli per le macchine a parte,
 // sostituti in terza persona, «Tutta l'area» di Chi approva, processi senza delega, ruoli dei test,
 // piano dei test come cartelle, dipendenze fra applicazioni separate dal lavoro, Architettura che
@@ -171,7 +171,7 @@ test("documenti: «Nuovo documento» con lo spazio, poi «Rendilo controllato» 
   const finestra = page.getByRole("dialog", { name: "Documento controllato" });
   await expect(finestra.getByTestId("controllo-servono")).toBeVisible();
   await expect(finestra.getByRole("button", { name: "Salva" })).toBeDisabled();
-  // K6: le persone si scelgono da un elenco con ricerca (come altrove nell'app), non da una lista lunga di caselle.
+  // le persone si scelgono da un elenco con ricerca (come altrove nell'app), non da una lista lunga di caselle.
   for (const [ruolo, persona] of [
     ["Revisori", "Anna Moretti"],
     ["Approvatori", "Marco Gallo"],

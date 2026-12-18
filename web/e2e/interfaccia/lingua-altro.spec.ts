@@ -1,4 +1,4 @@
-// Lingua dell'interfaccia (replica/lingua.md, passo 2: shell, palette, Knowledge, architettura, import):
+// Lingua dell'interfaccia (passo 2: shell, palette, Knowledge, architettura, import):
 // con il browser in inglese e nessuna scelta salvata (vale Accept-Language) menu, ⌘K e le pagine
 // principali non mostrano parole italiane tipiche dell'interfaccia.
 import { test, expect, type Page } from "@playwright/test";

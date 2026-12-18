@@ -1,4 +1,4 @@
-// Name of the project planning permission (third wave of usability fixes, G20).
+// Name of the project planning permission (third wave of usability fixes).
 import type { Translation } from "../types";
 import type it from "../it/profile-progetti";
 

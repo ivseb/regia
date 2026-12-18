@@ -68,7 +68,7 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
         aside={
           d.can_see_details ? (
             <span className="flex flex-wrap gap-x-3">
-              {/* «Dettaglio» porta al budget della richiesta (G18); i costi restano a un clic. */}
+              {/* «Dettaglio» porta al budget della richiesta; i costi restano a un clic. */}
               <Link to="/finanza" search={{ richiesta: key }} className="text-[12px] text-accent underline">
                 {t("budget.reqfin.detail")}
               </Link>
@@ -85,7 +85,7 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
       >
         {t("budget.reqfin.title")}
       </SectionTitle>
-      {/* Percorso guidato (G18): dalla richiesta al modulo del budget già compilato con richiesta ed esercizio. */}
+      {/* Percorso guidato: dalla richiesta al modulo del budget già compilato con richiesta ed esercizio. */}
       {d.can_edit && d.can_see_details && !open && (d.approved_cents == null || draft) && (
         <p className="m-0 flex flex-wrap items-center gap-3" data-rimedio="budget">
           <Link

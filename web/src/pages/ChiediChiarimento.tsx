@@ -1,4 +1,4 @@
-// «Chiedi un chiarimento» (verifica di usabilità, C11). Sulla richiesta, in qualsiasi fase, chi la segue (demand
+// «Chiedi un chiarimento». Sulla richiesta, in qualsiasi fase, chi la segue (demand
 // manager, PMO, project manager, amministratore) scrive una domanda al richiedente: la trova in cima alla pagina della
 // richiesta nel portale, risponde da lì e a chi ha chiesto arriva l'avviso. Non è un passaggio di fase (a differenza
 // di «Rimanda indietro»): la richiesta resta dov'è. Qui si leggono anche le domande già fatte, con la risposta.

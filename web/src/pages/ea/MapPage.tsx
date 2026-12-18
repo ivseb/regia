@@ -1,4 +1,4 @@
-// Mappa dell'architettura (piano, passo 20; replica/architettura-ea.md §4): grafo
+// Mappa dell'architettura (passo 20): grafo
 // interattivo di applicazioni, asset e capability con filtri, layout automatico, zoom e
 // spostamento anche con il tocco, vicini fino a N livelli e analisi d'impatto esportabile.
 import { Select } from "../../select";

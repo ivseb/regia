@@ -1,5 +1,5 @@
 // API dei requisiti, della matrice di tracciabilità, delle verifiche e delle deroghe
-// (piano, passi 5 e 6). Sta in un modulo a parte, caricato con le pagine dei requisiti,
+//. Sta in un modulo a parte, caricato con le pagine dei requisiti,
 // così il bundle iniziale non cresce. L'inbox (numero nel menu) è in api.ts.
 import { call, requirementInbox, type Element, type Problem } from "./api";
 import { tr } from "./i18n/core";

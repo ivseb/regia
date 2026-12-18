@@ -1,4 +1,4 @@
-// Agenda prenotabile degli organi (ondata 5, C10): finestre, prenotazioni, data promessa dell'esito.
+// Agenda prenotabile degli organi: finestre, prenotazioni, data promessa dell'esito.
 // Pagine: web/src/pages/agenda/. Server: internal/modules/governance/booking.go e slots.go.
 import type { Source } from "../types";
 

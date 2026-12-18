@@ -1,4 +1,4 @@
-// «Cosa faccio adesso» quando il lavoro è finito (verifica per compiti, WEB-21 e PRJ-8): l'epic con tutte le
+// «Cosa faccio adesso» quando il lavoro è finito (WEB-21 e PRJ-8): l'epic con tutte le
 // story chiuse restava «Da fare» con il solo «Avvia», e il work package al 100 % restava «Accettato». Qui si
 // suggerisce il passo giusto: sull'epic «Chiudi l'epic» (e poi, se l'epic è di un work package, «Completa il
 // work package»); sul work package prima le epic ancora aperte, poi «Completa il work package». Il pulsante

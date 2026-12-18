@@ -1,10 +1,10 @@
-// Blocco «Applicazione» della scheda di un'applicazione (verifica di usabilità, seconda ondata 2A):
-// - B2: «Modifica» apre il modulo per codice, team owner, criticità, funzione critica, dati, hosting,
+// Blocco «Applicazione» della scheda di un'applicazione:
+// - «Modifica» apre il modulo per codice, team owner, criticità, funzione critica, dati, hosting,
 //   RTO e RPO (PATCH /architecture/applications/{id}). Chi ha solo continuity.write cambia RTO, RPO e
 //   funzione critica; le azioni del cruscotto della continuità aprono il modulo sul campo giusto
 //   con l'ancora #modifica-rto, #modifica-rpo o #modifica-funzione-critica (continuityModel.ts).
-// - G32: «Dati» è una scelta guidata (DatiApplicazione.tsx).
-// - F19: i fornitori ICT da cui dipende l'applicazione, collegabili da qui.
+// - «Dati» è una scelta guidata (DatiApplicazione.tsx).
+// - i fornitori ICT da cui dipende l'applicazione, collegabili da qui.
 // - Fornitori delegati: «Affidata a Nordsoft fino al 30/06/2027» (fornitori/AffidataA.tsx).
 import { useNorme } from "../norme";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
@@ -132,7 +132,7 @@ export function ApplicationFacts({ app }: { app: App }) {
         )}
       </section>
       {moduleOn(me, "grc") && <ApplicationProviders app={app} />}
-      {/* «Continuità» subito sotto i dati dell'applicazione (seconda verifica per compiti, ondata B):
+      {/* «Continuità» subito sotto i dati dell'applicazione:
           capability servite con la loro BIA, «Apri» e «Avvia la BIA». Prima stava in fondo alla
           sezione dell'architettura. Con il modulo spento non compare. */}
       {moduleOn(me, "continuity") && (
@@ -375,7 +375,7 @@ function EditApplication({
   );
 }
 
-/** I fornitori ICT da cui dipende l'applicazione (F19): si collegano e scollegano da qui. */
+/** I fornitori ICT da cui dipende l'applicazione: si collegano e scollegano da qui. */
 function ApplicationProviders({ app }: { app: App }) {
   const t = useT();
   const qc = useQueryClient();

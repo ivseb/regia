@@ -393,7 +393,7 @@ export type IncidentView = {
   options: { data_loss: Record<string, string>; cause: Record<string, string> };
   voluntary: VoluntaryOption[];
   can: { manage: boolean };
-  /** Possibile violazione di dati personali con la scadenza del Garante (verifica di usabilità, G33); null se non tocca dati personali. */
+  /** Possibile violazione di dati personali con la scadenza del Garante; null se non tocca dati personali. */
   privacy?: IncidentPrivacy | null;
 };
 export type IncidentInput = Partial<{
@@ -518,7 +518,7 @@ export const riskApi = {
     call<ProviderView>("POST", `/ict/providers/${q(ref)}/applications`, { application }),
   unlinkApp: (ref: string, app: string) =>
     call<ProviderView>("DELETE", `/ict/providers/${q(ref)}/applications/${q(app)}`),
-  /** Fornitori ICT di un'applicazione, per la sua scheda (verifica di usabilità, F19). */
+  /** Fornitori ICT di un'applicazione, per la sua scheda. */
   applicationProviders: (app: string) =>
     call<{ providers: Ref[]; can_edit: boolean }>("GET", `/ict/applications/${q(app)}/providers`),
   createContract: (ref: string, in_: ContractInput) =>

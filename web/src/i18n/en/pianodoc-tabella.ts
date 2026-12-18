@@ -1,4 +1,4 @@
-// Document plan: one row per document, “what changes if you save” and previous versions (K3, K5, K39).
+// Document plan: one row per document, “what changes if you save” and previous versions.
 import type { Translation } from "../types";
 import type it from "../it/pianodoc-tabella";
 

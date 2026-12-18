@@ -42,7 +42,7 @@ export default {
   "pannelli.ril.manca.install": "L'installazione in produzione",
   "pannelli.ril.pianifica.disattivo": "Serve il ruolo «Release manager»: lo concede {nomi}.",
   "pannelli.ril.manca.install_di": "L'installazione in produzione di {names}",
-  // Lo stato del rilascio, uno solo (R9).
+  // Lo stato del rilascio, uno solo.
   "pannelli.ril.stato.fatto": "Concluso: tutto è installato in produzione.",
   "pannelli.ril.stato.fatto.breve": "concluso",
   "pannelli.ril.stato.parte": "In corso: installato {fatti}; mancano {mancano}.",

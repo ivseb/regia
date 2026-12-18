@@ -1,4 +1,4 @@
-// L'ordine del giorno di una seduta raggruppato per scopo (ondata 3, C7): decisioni, revisioni a posteriori,
+// L'ordine del giorno di una seduta raggruppato per scopo: decisioni, revisioni a posteriori,
 // controlli a campione, informazioni, proposte di revoca. Un punto di decisione si decide come sempre; gli
 // altri hanno esiti con il loro nome («confermata», «conforme», «modello revocato»).
 import { Link } from "@tanstack/react-router";

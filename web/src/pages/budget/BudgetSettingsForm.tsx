@@ -1,4 +1,4 @@
-// Impostazioni del budget gerarchico (replica/budget.md §7), nella configurazione della finanza:
+// Impostazioni del budget gerarchico, nella configurazione della finanza:
 // granularità dei periodi, politica di fine periodo, soglia dei trasferimenti, ripartizione libera, giorni di avviso.
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

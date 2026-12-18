@@ -1,5 +1,5 @@
 import { useFilteredPages } from "../../components/Pages";
-// Ciclo di vita e razionalizzazione (replica/architettura-ea.md §5): valutazione TIME,
+// Ciclo di vita e razionalizzazione: valutazione TIME,
 // capability con più applicazioni, fine supporto vicina, applicazioni senza capability,
 // tecnologie con le date di fine supporto e fine vita, impostazioni del tenant.
 import { Select } from "../../select";

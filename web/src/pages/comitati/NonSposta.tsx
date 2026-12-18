@@ -1,5 +1,5 @@
 // Punto all'ordine del giorno senza un passo d'approvazione dell'organo (verifica per compiti,
-// ondata 2): la decisione della seduta resta agli atti e non sposta la richiesta. Il segretario lo
+//): la decisione della seduta resta agli atti e non sposta la richiesta. Il segretario lo
 // legge prima del clic, con l'approvazione che serve davvero e chi la decide
 // (internal/modules/governance/passi_aperti.go), e dopo la decisione si ricorda dove è rimasta.
 import { Link } from "@tanstack/react-router";

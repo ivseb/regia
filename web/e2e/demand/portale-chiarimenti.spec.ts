@@ -1,5 +1,5 @@
-// Portale del richiedente, verifica di usabilità: chiarimento chiesto da chi segue la richiesta (C11, C12), una sola
-// lista di bozze in home (C2), «Correggi» dopo l'invio (C15), date dei passi e cosa serve da te (B1, B7). Anche a 375 px.
+// Portale del richiedente: chiarimento chiesto da chi segue la richiesta, una sola
+// lista di bozze in home, «Correggi» dopo l'invio, date dei passi e cosa serve da te. Anche a 375 px.
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, expectNoHorizontalScroll, login, mostraTuttoPortale, newRequest, uniq } from "../fixtures";
 
@@ -42,7 +42,7 @@ test("il demand manager chiede un chiarimento, il richiedente lo vede in cima e 
   const yBox = (await domande.boundingBox())!.y;
   const yPercorso = (await page.getByRole("region", { name: "A che punto è" }).boundingBox())!.y;
   expect(yBox).toBeLessThan(yPercorso);
-  // Date dei passi e cosa serve da te (B1, B7).
+  // Date dei passi e cosa serve da te.
   await expect(domande.getByText("Cosa serve da te")).toBeVisible();
   await expect(page.getByText(/Per ora non devi fare niente|Per ora niente/)).toHaveCount(0);
   await page.screenshot({ path: "test-results/portale-chiarimento-1440.png", fullPage: true });

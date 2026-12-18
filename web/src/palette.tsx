@@ -1,4 +1,4 @@
-// Palette dei comandi ⌘K / Ctrl+K (piano, passo 16; replica/usabilita.md, proposta 10): ricerca
+// Palette dei comandi ⌘K / Ctrl+K (passo 16): ricerca
 // di elementi di tutti i moduli accesi, persone, unità, pagine, pagine della configurazione e
 // comandi; azioni sull'elemento aperto; ricerche recenti. Su ogni risultato ci sono azioni
 // dirette («Apri», «Assegna a me», «Copia link»: Tab sceglie, Invio esegue). Stile Atlante:

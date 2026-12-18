@@ -1,4 +1,4 @@
-// Le schede del progetto raggruppate per domanda (P7): ogni vecchia scheda sta in un gruppo, così i vecchi indirizzi
+// Le schede del progetto raggruppate per domanda: ogni vecchia scheda sta in un gruppo, così i vecchi indirizzi
 // «?scheda=<scheda>» aprono il gruppo giusto con la scheda giusta.
 import { test } from "node:test";
 import assert from "node:assert/strict";

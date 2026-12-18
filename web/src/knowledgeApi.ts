@@ -1,4 +1,4 @@
-// Client del modulo Knowledge (piano, passo 19; replica/knowledge.md): spazi di documentazione,
+// Client del modulo Knowledge (passo 19): spazi di documentazione,
 // pagine ad albero, versioni e confronto, blocco di modifica, template, documenti controllati,
 // ricerca nello spazio, documenti collegati agli elementi.
 import { ApiError, call, type ApprovalRequest, type Mention, type State, type TransitionView } from "./api";
@@ -17,7 +17,7 @@ export type Space = {
   pages: number;
   updated_at: string | null;
   rights: Rights;
-  /** Archiviato (verifica di usabilità, F16): fuori dall'elenco, si ripristina dalle impostazioni. */
+  /** Archiviato: fuori dall'elenco, si ripristina dalle impostazioni. */
   archived: boolean;
 };
 export type TreeNode = {

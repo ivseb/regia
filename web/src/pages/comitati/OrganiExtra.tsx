@@ -11,7 +11,7 @@ import { dayOf } from "../agenda/parti";
 import { Chip } from "../DaFareParti";
 import type { Key } from "../../i18n/core";
 
-/** A9: dove si applica la regola, come lo dice «Chi approva» (documenti controllati, cancelli di fase, deroghe…). */
+/** dove si applica la regola, come lo dice «Chi approva» (documenti controllati, cancelli di fase, deroghe…). */
 function doveSiApplica(t: ReturnType<typeof useT>, p: { area: string; stage: string }): string {
   if (p.area === "process") return t("chi.approva.area.processNone", { phase: p.stage });
   if (p.area === "kb_document") return t("chi.approva.area.kb_document", { phase: p.stage });

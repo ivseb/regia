@@ -1,4 +1,4 @@
-// Piano documentale: tabella con una riga per documento, «cosa cambia se salvi» e versioni precedenti (K3, K5, K39). 10/12/2026.
+// Piano documentale: tabella con una riga per documento, «cosa cambia se salvi» e versioni precedenti. 10/12/2026.
 import type { Source } from "../types";
 
 export default {

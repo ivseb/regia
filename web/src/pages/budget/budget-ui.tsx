@@ -1,4 +1,4 @@
-// Pezzi comuni del budget gerarchico: importi, barra di un nodo, periodi e stati (replica/budget.md §6).
+// Pezzi comuni del budget gerarchico: importi, barra di un nodo, periodi e stati.
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";

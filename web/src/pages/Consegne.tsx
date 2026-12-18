@@ -1,4 +1,4 @@
-// Sospensione con passaggio di consegne (verifica di usabilità, G36).
+// Sospensione con passaggio di consegne.
 //
 // Prima di sospendere una persona, Regia mostra cosa resterebbe senza responsabile
 // (GET /admin/members/{id}/handover, internal/api/consegne.go) e offre di passare tutto a

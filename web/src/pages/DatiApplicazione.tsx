@@ -1,7 +1,6 @@
-// «Dati» di un'applicazione come scelta guidata (verifica di usabilità, G32): personali, particolari,
+// «Dati» di un'applicazione come scelta guidata: personali, particolari,
 // giudiziari, finanziari, credenziali, nessuno. Finanziari e credenziali contano come dati personali
-// per la privacy, salvo la casella «solo dati aziendali, non di persone» (chiave «aziendali», quinta
-// ondata). Il valore è l'elenco delle chiavi separate da ", ",
+// per la privacy, salvo la casella «solo dati aziendali, non di persone» (chiave «aziendali»). Il valore è l'elenco delle chiavi separate da ", ",
 // come lo salva il server (internal/modules/architecture/datakinds.go). Serve alla scheda
 // dell'applicazione (ApplicationFacts.tsx) e alla creazione nel catalogo (Architecture.tsx).
 import type { Application } from "../api";

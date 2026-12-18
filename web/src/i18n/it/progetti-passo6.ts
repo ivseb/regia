@@ -1,6 +1,6 @@
 // Progetti, passo 6: riepilogo dei report sulla richiesta, progetti sull'applicazione, dipendenze tra
 // progetti, mappa dei semafori e roadmap di portafoglio, contratto del fornitore dal registro ICT
-// (replica/progetti.md §3, §4, §6).
+//.
 import type { Source } from "../types";
 
 export default {

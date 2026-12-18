@@ -1,4 +1,4 @@
-// Una catena sola per budget e richiesta (G13): l'impostazione nelle regole del budget. Chiavi «budget.catena.».
+// Una catena sola per budget e richiesta: l'impostazione nelle regole del budget. Chiavi «budget.catena.».
 import type { Source } from "../types";
 
 export default {

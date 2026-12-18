@@ -1,4 +1,4 @@
-// Projects: tabs grouped by question (usability review, P7).
+// Projects: tabs grouped by question.
 import type { Translation } from "../types";
 import type it from "../it/progetti-gruppi";
 

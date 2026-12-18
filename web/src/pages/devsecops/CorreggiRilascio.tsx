@@ -1,4 +1,4 @@
-// Correggere un rilascio già uscito (verifica di usabilità, C4 e C5; server: devsecops/release_void.go):
+// Correggere un rilascio già uscito (server: devsecops/release_void.go):
 //   - «Collega un change» / «Cambia il change»: per chi gestisce i rilasci, quando la pipeline non ha indicato il
 //     change o ne ha indicato uno sbagliato. Le decisioni del gate già prese non cambiano, e il testo lo dice;
 //   - «Annulla questa registrazione»: solo per un rilascio registrato a mano, con il motivo; il piano torna

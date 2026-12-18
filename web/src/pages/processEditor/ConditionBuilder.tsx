@@ -11,7 +11,7 @@ import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
 import { tr } from "../../i18n/core";
 
-// Costruttore unico di condizioni (replica/usabilita.md, proposta 6): righe «dato, operatore,
+// Costruttore unico di condizioni: righe «dato, operatore,
 // valore» (E) raccolte in gruppi alternativi (O), la condizione in parole («Solo se…») e,
 // se si sa su che cosa contare, quanti elementi la soddisfano oggi. La sintassi testuale resta
 // in «avanzato». Genera il testo del linguaggio di condizioni (sdlc.md §10).
@@ -79,7 +79,7 @@ type Props = {
   count?: (condition: string) => Promise<CondCount>;
   /** Testo quando la condizione è vuota (es. "sempre"). */
   empty?: string;
-  /** Frase intera al posto di «Nessuna condizione: …», quando il dato ha già una sua condizione altrove (K24). */
+  /** Frase intera al posto di «Nessuna condizione: …», quando il dato ha già una sua condizione altrove. */
   emptyNote?: string;
   /** Elemento proposto per la prova (dai metadati). */
   sample?: string;
@@ -91,7 +91,7 @@ type Props = {
 };
 
 /**
- * I valori scritti a mano che il dato non può avere (K23): la riga non sarà mai vera e chi configura non se ne
+ * I valori scritti a mano che il dato non può avere: la riga non sarà mai vera e chi configura non se ne
  * accorge, perché si salva e si pubblica lo stesso. Solo per i dati con un elenco di valori noto.
  */
 export function unknownValues(

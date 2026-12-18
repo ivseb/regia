@@ -1,4 +1,4 @@
-// Baseline e change request del progetto (replica/progetti.md §3 «Baseline e variazioni», passo 3),
+// Baseline e change request del progetto (passo 3),
 // sotto il Gantt della scheda «Piano». La baseline è una versione immutabile del piano: la prima la
 // fissa il PM, le successive nascono da una change request approvata. Quando una modifica porta una
 // milestone o la fine oltre le tolleranze, la change request nasce da sola e va in approvazione

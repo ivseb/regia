@@ -4,7 +4,7 @@ export default {
   // Errori dell'analisi all'invio della richiesta.
   "errors.ai.risk_option_gone": "La categoria proposta non è più fra quelle configurate.",
 
-  // Errori del GRC assistito (AI, ondata 5).
+  // Errori del GRC assistito.
   "errors.ai.grc_map_subject": "Indica un'evidenza oppure un controllo.",
   "errors.ai.grc_kind_invalid": "Tipo di documento sconosciuto: policy o runbook.",
   "errors.ai.grc_source_invalid": "La bozza nasce da un controllo, da un rischio o da un requisito normativo.",
@@ -16,13 +16,13 @@ export default {
   "errors.ai.backtest_limit": "Al massimo 100 richieste per prova.",
   "errors.validation.demand.ai_impacts_nothing": "Scegli almeno una proposta da creare o da scartare.",
 
-  // Errori dell'AI, ondata 2 (server MCP, streaming dell'assistente).
+  // Errori dell'AI (server MCP, streaming dell'assistente).
   "errors.ai.mcp_disabled":
     "Il server MCP non è acceso in questa organizzazione: lo accende chi la amministra, in Configurazione → Intelligenza artificiale.",
   "errors.ai.stream_interrupted": "La risposta si è interrotta prima della fine: riprova.",
   "errors.auth.token_required": "Serve un token API: Authorization: Bearer seguito dal token.",
 
-  // Errori dell'AI, ondata 6 (internal/ai/cloud.go).
+  // Errori dell'AI (internal/ai/cloud.go).
   "errors.ai.region_invalid":
     "Regione non valida: per AWS per esempio eu-central-1, per Google Cloud europe-west8, eu o global.",
   "errors.ai.project_invalid": "ID del progetto Google Cloud non valido.",
@@ -40,7 +40,7 @@ export default {
   // Errori dell'AI: ragionamento configurabile (internal/ai/settings.go).
   "errors.ai.reasoning_invalid": "Ragionamento non valido: automatico, basso, medio o alto.",
 
-  // Errori dell'AI, ondata 3 (assistente nella scheda, conteggio dei token).
+  // Errori dell'AI (assistente nella scheda, conteggio dei token).
   "errors.ai.brief_timeout": "Tempo massimo di generazione superato.",
   "errors.ai.brief_invalid": "Estratti o riferimenti non validi.",
   "errors.ai.brief_incomplete": "Proposta incompleta. Riduci il testo e riprova.",
@@ -62,7 +62,7 @@ export default {
   "errors.validation.work.ai_story_criteria": "I criteri di accettazione sono vuoti.",
   "errors.validation.work.ai_story_points": "I punti vanno da 0 (escluso) a 100.",
 
-  // Errori della wiki personale (AI, ondata 4).
+  // Errori della wiki personale.
   "errors.wiki.not_found": "Pagina non trovata: non esiste, è stata tolta o è di un'altra persona.",
   "errors.wiki.conflict":
     "La pagina è cambiata nel frattempo (forse l'ha aggiornata l'assistente): ricaricala e riprova.",

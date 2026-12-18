@@ -193,7 +193,7 @@ export type Step = {
   not_you?: "requested" | "decided" | "contributor";
   /** Puoi decidere il passo solo d'ufficio, da amministratore dell'organizzazione: resta nell'audit. */
   by_admin?: boolean;
-  /** K1: «all» (devono firmare tutti), «any» (ne basta uno) o assente (richiesta aperta prima della scelta). */
+  /** «all» (devono firmare tutti), «any» (ne basta uno) o assente (richiesta aperta prima della scelta). */
   mode?: "all" | "any";
   /** Passo «tutti» su un ruolo: chi ha già firmato, quante firme mancano, se hai già firmato tu. */
   everyone?: boolean;
@@ -254,7 +254,7 @@ export type Application = {
   criticality: string | null;
   supports_critical_function: boolean;
   data_classification: string | null;
-  /** Tipi di dati (scelta guidata, G32); data_guided è falso per un testo libero di prima, da rivedere. */
+  /** Tipi di dati (scelta guidata); data_guided è falso per un testo libero di prima, da rivedere. */
   data_kinds?: string[];
   data_guided?: boolean;
   hosting: string | null;
@@ -923,7 +923,7 @@ export const ssoApi = {
 };
 
 // ---------------------------------------------------------------------------
-// Valutazione e priorità del portafoglio, governance (piano, passi 8 e 9).
+// Valutazione e priorità del portafoglio, governance.
 // ---------------------------------------------------------------------------
 
 export type ScaleLevel = { value: number; label: string };
@@ -1046,7 +1046,7 @@ export type Ranking = {
   };
 };
 
-// Cabina di portafoglio (ondata 3): graduatoria, plafond, capacità dei team, roadmap e scenari in una chiamata.
+// Cabina di portafoglio: graduatoria, plafond, capacità dei team, roadmap e scenari in una chiamata.
 export type CabinaRow = {
   sponsor: string;
   unit: string;
@@ -1257,7 +1257,7 @@ export type AgendaItem = {
   conditions: string | null;
   decided_by: string | null;
   decided_at: string | null;
-  /** Che cosa si chiede di decidere (dalla proposta) e la descrizione breve della richiesta (C37). */
+  /** Che cosa si chiede di decidere (dalla proposta) e la descrizione breve della richiesta. */
   ask?: string;
   summary?: string;
 };
@@ -1313,7 +1313,7 @@ export type MeetingDetail = Omit<MeetingSummary, "items" | "decided"> & {
   secretary: string | null;
   items: AgendaItem[];
   proposals: MeetingProposal[];
-  /** Quante persone sono state avvisate dall'ultimo punto aggiunto (C39). */
+  /** Quante persone sono state avvisate dall'ultimo punto aggiunto. */
   notified?: number;
   attendance: { member_id: string; name: string; voting: boolean; present: boolean }[];
   quorum: { required: number; present: number; voting: number; reached: boolean };
@@ -1404,7 +1404,7 @@ export const portfolioApi = {
   decide: (id: string, element: string, decision: string, note?: string, conditions?: string) =>
     call<MeetingDetail>("POST", `${mp(id)}/items/${q(element)}/decision`, { decision, note, conditions }),
   saveMinutes: (id: string, text: string) => call<MeetingDetail>("PUT", `${mp(id)}/minutes`, { text }),
-  // «Proponi al comitato» (C33).
+  // «Proponi al comitato».
   proposals: (ref: string) => call<CommitteeProposals>("GET", `/governance/requests/${q(ref)}/proposals`),
   propose: (ref: string, body_id: string, ask: string) =>
     call<CommitteeProposals>("POST", `/governance/requests/${q(ref)}/proposals`, { body_id, ask }),
@@ -1417,7 +1417,7 @@ export const portfolioApi = {
 };
 
 // ---------------------------------------------------------------------
-// Budget e costi (piano, passi 11 e 12): /finanza per chi ha finance.read, totali
+// Budget e costi: /finanza per chi ha finance.read, totali
 // aggregati della richiesta per tutti quelli che la vedono.
 // ---------------------------------------------------------------------
 
@@ -1810,7 +1810,7 @@ export const financeApi = {
     call<CostCategory>("PATCH", `/finance/categories/${q(id)}`, c),
   createFundingSource: (name: string, code?: string) =>
     call<FundingSource>("POST", "/finance/funding-sources", { name, code }),
-  /** Rinomina, ricodifica, disattiva o riattiva una fonte (F13). */
+  /** Rinomina, ricodifica, disattiva o riattiva una fonte. */
   updateFundingSource: (id: string, p: { name?: string; code?: string; active?: boolean }) =>
     call<FundingSource>("PATCH", `/finance/funding-sources/${q(id)}`, p),
   exchangeRates: () => call<{ items: ExchangeRate[] }>("GET", "/finance/exchange-rates"),
@@ -2194,7 +2194,7 @@ export const reviewInbox = (limit?: number) =>
     `/reviews/inbox${limit ? `?limit=${limit}` : ""}`,
   );
 
-// Requisiti (piano, passi 5 e 6): celle da verificare per il numero nel menu; il resto
+// Requisiti: celle da verificare per il numero nel menu; il resto
 // dell'API dei requisiti è in requirementsApi.ts (caricato con le pagine).
 export type VerifyItem = {
   requirement_id: string;
@@ -2404,7 +2404,7 @@ export const processEditorApi = {
 };
 
 // ---------------------------------------------------------------------
-// Organizzazione e budget gerarchico (replica/budget.md; docs/budget-api.md). Solo tipi e chiamate:
+// Organizzazione e budget gerarchico (docs/budget-api.md). Solo tipi e chiamate:
 // le pagine arrivano a parte. Gli importi sono centesimi nella valuta base.
 // ---------------------------------------------------------------------
 export type OrgRole = "manager" | "finance_ref" | "member";

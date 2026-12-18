@@ -1,4 +1,4 @@
-// «Gate di produzione: che cosa controlla» (verifica di usabilità, A6): in un posto solo ciò che
+// «Gate di produzione: che cosa controlla»: in un posto solo ciò che
 // decide se un rilascio passa: le regole del gate, i controlli che la pipeline deve fare per classe
 // di applicazione, le scadenze delle vulnerabilità e chi approva gli override. Sola lettura: ogni
 // blocco rimanda alla pagina in cui si modifica.

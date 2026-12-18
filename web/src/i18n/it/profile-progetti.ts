@@ -1,4 +1,4 @@
-// Nome del permesso di pianificazione dei progetti (terza ondata di correzioni di usabilità, G20).
+// Nome del permesso di pianificazione dei progetti.
 import type { Source } from "../types";
 
 export default {

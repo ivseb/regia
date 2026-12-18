@@ -1,8 +1,8 @@
-// Panoramica del progetto, terza ondata di correzioni di usabilità:
-// G27: la scadenza del progetto (sua, o quella delle richieste come valore predefinito);
-// F4: le richieste del progetto e «Collega una richiesta» da un selettore;
-// G28: ciò che non torna tra progetto, work package, richieste e date, con la voce da aprire;
-// le condizioni dell'approvazione delle richieste ancora aperte (rifiniture dopo la quarta ondata).
+// Panoramica del progetto,:
+// la scadenza del progetto (sua, o quella delle richieste come valore predefinito);
+// le richieste del progetto e «Collega una richiesta» da un selettore;
+// ciò che non torna tra progetto, work package, richieste e date, con la voce da aprire;
+// le condizioni dell'approvazione delle richieste ancora aperte.
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -166,7 +166,7 @@ function Deadline({ data, refKey }: { data: Overview; refKey: string }) {
   );
 }
 
-/** Richieste del progetto e «Collega una richiesta» (F4). */
+/** Richieste del progetto e «Collega una richiesta». */
 function Requests({ data, refKey }: { data: Overview; refKey: string }) {
   const t = useT();
   const refresh = useRefresh();

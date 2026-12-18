@@ -1,6 +1,6 @@
-// Verifica di usabilità, quarta ondata (4B): sospensione con passaggio di consegne (G36), modifica
-// del requisito (G26), spazio documentale archiviato e modello con revisione (F16, F17), rischio
-// segnalato da chi non è risk manager (F18), elemento senza storia eliminato e team archiviato (F20).
+// Sospensione con passaggio di consegne, modifica
+// del requisito, spazio documentale archiviato e modello con revisione, rischio
+// segnalato da chi non è risk manager, elemento senza storia eliminato e team archiviato.
 import { test, expect } from "@playwright/test";
 import { apiAs, call, login, memberId, newRequest, scegli, uniq } from "../fixtures";
 
@@ -130,7 +130,7 @@ test("chi non è risk manager segnala un rischio, senza titolare né trattamento
   await page.getByLabel("Rischio", { exact: true }).fill(titolo);
   await expect(page.getByText("Titolare, rischio residuo e trattamento li decide il risk manager.")).toBeVisible();
   await page.getByRole("button", { name: "Segnala il rischio" }).click();
-  // Verifica per compiti, ondata 2: prima la conferma con chi lo prende in carico, poi il rischio.
+  // Verifica per compiti: prima la conferma con chi lo prende in carico, poi il rischio.
   await page
     .getByTestId("rischio-segnalato")
     .getByRole("link", { name: /^Apri RIS-\d+$/ })

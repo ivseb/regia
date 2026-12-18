@@ -1,4 +1,4 @@
-// Inizio e fine della finestra di un rilascio, nei moduli «Pianifica» e «Modifica» (L26).
+// Inizio e fine della finestra di un rilascio, nei moduli «Pianifica» e «Modifica».
 import { tr } from "../../i18n/core";
 
 export function CampiFinestra({

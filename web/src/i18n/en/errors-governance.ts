@@ -8,7 +8,7 @@ export default {
     "No item has a decision yet. Generate the minutes after the decisions.",
   "errors.validation.portfolio.minutes_no_space": "There's no Knowledge space you can write in.",
 
-  // Committee messages: specific body, decision corrections (usability review, G9 and G11).
+  // Committee messages: specific body, decision corrections.
   "errors.validation.governance.merge_same": "Choose another board to merge this one into.",
   "errors.validation.governance.merge_archived": "One of the two boards is archived: only active boards can be merged.",
   "errors.validation.governance.merge_kind": "Only boards of the same type can be merged.",

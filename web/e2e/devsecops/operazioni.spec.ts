@@ -148,7 +148,7 @@ test("operazioni: credenziale assente, approvazione del file, avvio, cronologia 
   await expect(esito).toContainText(/Richiesta OP-\d+ avviata\./);
   const op = /OP-\d+/.exec((await esito.textContent()) ?? "")![0];
   await expect(avvia.getByRole("link", { name: op })).toBeVisible();
-  // Già chiesta: il pulsante non ne offre una seconda e dice quale richiesta aspettare (L37).
+  // Già chiesta: il pulsante non ne offre una seconda e dice quale richiesta aspettare.
   await expect(avvia.getByTestId("gia-chiesta")).toContainText(op);
   await expect(avvia.getByRole("button", { name: "Prepara la correzione" })).toBeDisabled();
 

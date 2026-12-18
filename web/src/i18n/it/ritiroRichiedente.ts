@@ -1,5 +1,5 @@
 // «Non mi serve più» nella pagina della richiesta del portale e la risposta di chi la segue
-// (web/src/pages/Portal.tsx, web/src/pages/DaFareSezioni.tsx). Verifica di usabilità, C16 e C17.
+// (web/src/pages/Portal.tsx, web/src/pages/DaFareSezioni.tsx).
 import type { Source } from "../types";
 
 export default {

@@ -82,7 +82,7 @@ const stuckApprovalsRoute = createRoute({
   path: "/approvazioni/ferme",
   component: ApprovazioniFerme,
 });
-// «Da fare» (ondata 2): la pagina unica di ciò che aspetta la persona; le vecchie code rimandano qui.
+// «Da fare»: la pagina unica di ciò che aspetta la persona; le vecchie code rimandano qui.
 const todoRoute = createRoute({ getParentRoute: () => rootRoute, path: "/da-fare", component: DaFare });
 
 const roadmapRoute = createRoute({ getParentRoute: () => rootRoute, path: "/roadmap", component: Roadmap });
@@ -157,7 +157,7 @@ const notificationsRoute = createRoute({
 
 // Profilo e token API (piano, passo 15).
 const profileRoute = createRoute({ getParentRoute: () => rootRoute, path: "/profilo", component: Profile });
-// Wiki personale (AI, ondata 4): le pagine della persona e quelle condivise con lei.
+// Wiki personale: le pagine della persona e quelle condivise con lei.
 const WikiHomePage = lazy(() => import("./pages/Wiki").then((m) => ({ default: m.WikiHome })));
 const WikiPagePage = lazy(() => import("./pages/Wiki").then((m) => ({ default: m.WikiPageView })));
 const wikiLoading = <Loading className="px-4 py-6 text-muted md:px-7" />;
@@ -197,7 +197,7 @@ const wikiPageRoute = createRoute({
   },
 });
 
-// Valutazione e priorità del portafoglio, governance (piano, passi 8 e 9).
+// Valutazione e priorità del portafoglio, governance.
 // La vecchia pagina «Graduatoria» non c'è più: i link e i preferiti arrivano al Portafoglio con gli stessi filtri.
 const rankingRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -220,7 +220,7 @@ const meetingRoute = createRoute({
     return <MeetingPage key={id} id={id} />;
   },
 });
-// Portafoglio (ondata 3): graduatoria, budget, capacità, roadmap e scenari insieme.
+// Portafoglio: graduatoria, budget, capacità, roadmap e scenari insieme.
 const CabinaPage = lazyRouteComponent(() => import("./pages/Cabina"), "CabinaPage");
 const cabinaRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -235,7 +235,7 @@ const cabinaRoute = createRoute({
     return <CabinaPage unit={unita} period={periodo} view={vista ?? "portafoglio"} />;
   },
 });
-// Campagna di demand per esercizio (ondata 5, C11).
+// Campagna di demand per esercizio.
 const CampagnePage = lazyRouteComponent(() => import("./pages/campagne/CampagneElenco"), "CampagnePage");
 const CampagnaPage = lazyRouteComponent(() => import("./pages/campagne/CampagnaPagina"), "CampagnaPage");
 const campagneRoute = createRoute({ getParentRoute: () => rootRoute, path: "/campagne", component: CampagnePage });
@@ -249,7 +249,7 @@ const campagnaRoute = createRoute({
 });
 const portfolioRoutes = [rankingRoute, cabinaRoute, governanceRoute, meetingRoute, campagneRoute, campagnaRoute];
 
-// Budget e costi (piano, passi 11 e 12): pagina riservata a finance.read, caricata alla prima visita.
+// Budget e costi: pagina riservata a finance.read, caricata alla prima visita.
 const Finance = lazyRouteComponent(() => import("./pages/Finance"), "Finance");
 type FinTabKey = "budget" | "costi" | "import" | "tariffe" | "ev" | "struttura";
 const FIN_TABS: FinTabKey[] = ["budget", "costi", "import", "tariffe", "ev", "struttura"];
@@ -265,7 +265,7 @@ export const financeRoute = createRoute({
     return <Finance tab={tab ?? "budget"} richiesta={richiesta} />;
   },
 });
-// Budget gerarchico (replica/budget.md): albero dei budget e organizzazione, caricati alla prima visita.
+// Budget gerarchico: albero dei budget e organizzazione, caricati alla prima visita.
 const BudgetTreePage = lazyRouteComponent(() => import("./pages/budget/BudgetTree"), "BudgetTreePage");
 const OrgConfig = lazyRouteComponent(() => import("./pages/budget/OrgConfig"), "OrgConfig");
 const budgetRoute = createRoute({
@@ -321,7 +321,7 @@ const reviewConfigRoute = createRoute({
 });
 const reviewRoutes = [reviewInboxRoute, reviewRoute, reviewConfigRoute];
 
-// Requisiti (piano, passi 5 e 6): inbox «Da verificare» e configurazione, alla prima visita.
+// Requisiti: inbox «Da verificare» e configurazione, alla prima visita.
 const VerifyInbox = lazyRouteComponent(() => import("./pages/Requirements"), "VerifyInbox");
 const RequirementsConfigPage = lazyRouteComponent(() => import("./pages/RequirementsConfig"), "RequirementsConfigPage");
 const verifyInboxRoute = createRoute({
@@ -435,7 +435,7 @@ const criticalityConfigRoute = createRoute({
   path: "/configurazione/applicazioni",
   component: CriticalityConfigPage,
 });
-// Configurazione → Change → Modelli standard (ondata 3, C7): quando un change si autorizza da solo.
+// Configurazione → Change → Modelli standard: quando un change si autorizza da solo.
 const ModelliStandardPage = lazyRouteComponent(() => import("./pages/cab/ModelliStandard"), "ModelliStandardPage");
 const IndicatoriPage = lazyRouteComponent(() => import("./pages/indicatori/Indicatori"), "IndicatoriPage");
 const IndicatoriConfigPage = lazyRouteComponent(
@@ -825,7 +825,7 @@ const requestPageRoute = createRoute({
 });
 // Configurazione → indice per obiettivo (casa unica delle impostazioni), caricato alla prima visita.
 const ConfigHome = lazyRouteComponent(() => import("./pages/ConfigHome"), "ConfigHome");
-// Procedura guidata «Coinvolgi un team» (ondata semplicità).
+// Procedura guidata «Coinvolgi un team».
 const CoinvolgiPage = lazyRouteComponent(() => import("./pages/Coinvolgi"), "CoinvolgiPage");
 const coinvolgiRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -882,7 +882,7 @@ const typesConfigRoute = createRoute({
 export { typesConfigRoute };
 const elementRoutes = [elementRoute, requestPageRoute, fieldsConfigRoute, typesConfigRoute];
 
-// Work management (piano, passi 10 e 18): board dei team, backlog e sprint, il mio lavoro.
+// Work management: board dei team, backlog e sprint, il mio lavoro.
 // Le pagine si caricano alla prima visita; lo spazio scelto e i filtri stanno nella query.
 const BoardPage = lazy(() => import("./pages/Board").then((m) => ({ default: m.Board })));
 const BacklogPage = lazy(() => import("./pages/Backlog").then((m) => ({ default: m.Backlog })));
@@ -986,7 +986,7 @@ const tempoTeamRoute = createRoute({
   },
 });
 const tempoRoutes = [tempoRoute, tempoReportRoute, tempoTeamRoute];
-// Avanzamento (piano, passi 13 e 14): cruscotto di portafoglio, portale del richiedente e
+// Avanzamento: cruscotto di portafoglio, portale del richiedente e
 // configurazione; si caricano alla prima visita.
 const Dashboard = lazyRouteComponent(() => import("./pages/Dashboard"), "Dashboard");
 const PortalHome = lazyRouteComponent(() => import("./pages/Portal"), "PortalHome");
@@ -1252,7 +1252,7 @@ const modulesRoute = createRoute({
   path: "/configurazione/moduli",
   component: ModulesConfig,
 });
-// Primo avvio guidato (proposta 7B): «Inizia da qui», modelli per tipo di azienda e cosa è applicato.
+// Primo avvio guidato: «Inizia da qui», modelli per tipo di azienda e cosa è applicato.
 const AvvioPage = lazyRouteComponent(() => import("./pages/Avvio"), "AvvioPage");
 const AVVIO_TABS = ["guida", "passi", "modelli", "applicato"] as const;
 const avvioRoute = createRoute({
@@ -1266,14 +1266,14 @@ const avvioRoute = createRoute({
     return <AvvioPage tab={tab ?? "passi"} />;
   },
 });
-// Ambiente di prova e promuovi (ondata 3): tenant di prova collegato, confronto e promozione.
+// Ambiente di prova e promuovi: tenant di prova collegato, confronto e promozione.
 const ProvaPage = lazyRouteComponent(() => import("./pages/Prova"), "ProvaPage");
 const provaRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/configurazione/prova",
   component: ProvaPage,
 });
-// Mappa d'insieme dei processi (ondata «semplicità»). La guida di avvio è una sola, «Inizia da qui»:
+// Mappa d'insieme dei processi. La guida di avvio è una sola, «Inizia da qui»:
 // il vecchio indirizzo del percorso guidato rimanda lì.
 const MappaProcessi = lazyRouteComponent(() => import("./pages/MappaProcessi"), "MappaProcessi");
 const guidaAdminRoutes = [
@@ -1392,7 +1392,7 @@ export const risksRoute = createRoute({
   },
 });
 
-// Vista di crisi dell'incidente (replica/usabilita.md, proposta 3): una pagina sola, telefono prima.
+// Vista di crisi dell'incidente: una pagina sola, telefono prima.
 const IncidentCrisisPage = lazy(() =>
   import("./pages/IncidentCrisis").then((m) => ({ default: m.IncidentCrisisPage })),
 );
@@ -1502,7 +1502,7 @@ const kbPageRoute = createRoute({
     );
   },
 });
-// Modelli comuni a tutti gli spazi (quinta ondata): dalla pagina Impostazioni, anche per chi ha solo
+// Modelli comuni a tutti gli spazi: dalla pagina Impostazioni, anche per chi ha solo
 // l'area «Documenti».
 const ModelliComuniPage = lazyRouteComponent(() => import("./pages/ModelliComuni"), "ModelliComuniPage");
 const kbCommonTemplatesRoute = createRoute({
@@ -1918,7 +1918,7 @@ export const complianceRoute = createRoute({
     );
   },
 }); // i18n-ok: codice TypeScript letto come testo
-// Spazio dell'auditor (ondata 3, C6): incarico, avanzamento, campioni, richieste e rilievi.
+// Spazio dell'auditor: incarico, avanzamento, campioni, richieste e rilievi.
 const AuditSpace = lazyRouteComponent(() => import("./pages/AuditSpace"), "AuditSpace");
 export const auditSpaceRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -1929,7 +1929,7 @@ export const auditSpaceRoute = createRoute({
     return <AuditSpace incarico={incarico} />;
   },
 }); // i18n-ok: codice TypeScript letto come testo
-// Vista DPO (ondata 3): trattamenti, DPIA, violazioni dei dati e flussi; si carica alla prima visita.
+// Vista DPO: trattamenti, DPIA, violazioni dei dati e flussi; si carica alla prima visita.
 const PrivacyPage = lazy(() =>
   withTexts("privacy", import("./pages/Privacy")).then((m) => ({ default: m.PrivacyPage })),
 ); // i18n-ok: codice TypeScript letto come testo
@@ -1979,7 +1979,7 @@ export const listRoute = createRoute({
   component: Lists,
 }); // i18n-ok: codice TypeScript letto come testo
 
-// Progetti (replica/progetti.md, passi 1 e 2): elenco, nuovo progetto, piano a tutta pagina, impostazioni.
+// Progetti: elenco, nuovo progetto, piano a tutta pagina, impostazioni.
 const ProjectsPage = lazyRouteComponent(() => import("./pages/progetti/ProjectsList"), "ProjectsPage");
 const NewProjectPage = lazyRouteComponent(() => import("./pages/progetti/ProjectsList"), "NewProjectPage");
 const ProjectPlanRoute = lazyRouteComponent(() => import("./pages/progetti/ProjectPlan"), "ProjectPlanRoute");
@@ -1992,7 +1992,7 @@ const ModelliPianoPage = lazyRouteComponent(() => import("./pages/progetti/Model
 const ConfigProgettoPage = lazyRouteComponent(() => import("./pages/ConfigProgetto"), "ConfigProgetto");
 const FascicoloPage = lazyRouteComponent(() => import("./pages/progetti/Fascicolo"), "FascicoloPage");
 const DocumentoStampaPage = lazyRouteComponent(() => import("./pages/progetti/Fascicolo"), "DocumentoStampaPage");
-// Rimando: /progetti/PRJ-5 porta alla pagina vera del progetto (P13).
+// Rimando: /progetti/PRJ-5 porta alla pagina vera del progetto.
 const progettoRimandoRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/progetti/$key",
@@ -2021,7 +2021,7 @@ const projectRoutes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/configurazione/progetti", component: ProjectSettingsPage }), // i18n-ok: codice TypeScript letto come testo
 ];
 
-// AI (replica/ai.md, ondata 1): impostazioni e consumo, per chi amministra l'organizzazione.
+// AI: impostazioni e consumo, per chi amministra l'organizzazione.
 const AiConfigPage = lazyRouteComponent(() => import("./pages/AiConfig"), "AiConfig");
 const AiUsagePage = lazyRouteComponent(() => import("./pages/AiUsage"), "AiUsage");
 const aiRoutes = [

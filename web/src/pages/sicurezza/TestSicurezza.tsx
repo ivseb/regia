@@ -163,7 +163,7 @@ function EditForm({ d, onDone }: { d: TestView; onDone: () => void }) {
     outcome: d.outcome ?? "",
     report_url: d.report_url ?? "",
   });
-  // Tipo, applicazioni con la versione provata e progetto (C10). Il tipo si cambia solo finché il test è «Richiesto».
+  // Tipo, applicazioni con la versione provata e progetto. Il tipo si cambia solo finché il test è «Richiesto».
   const versionOf = (a: { key: string; code?: string }) => d.versions[a.key] ?? d.versions[a.code ?? ""] ?? "";
   const [kind, setKind] = useState<TestKind>(d.kind);
   const [apps, setApps] = useState<string[]>(d.applications.map((a) => a.id));
@@ -385,7 +385,7 @@ function Checklist({ d, onDone }: { d: TestView; onDone: () => void }) {
   );
 }
 
-/** Responsabile e scadenza di una voce della preparazione, e «Togli la voce» con la conferma in pagina (C11). */
+/** Responsabile e scadenza di una voce della preparazione, e «Togli la voce» con la conferma in pagina. */
 function VoceEditor({
   d,
   i,

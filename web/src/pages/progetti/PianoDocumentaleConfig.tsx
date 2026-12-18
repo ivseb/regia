@@ -1,7 +1,7 @@
 // Configurazione → Progetti → Piano documentale: quali documenti servono a un progetto secondo i suoi dati. Una tabella con
 // una riga per documento (nome, fase, autore, approvatore, quando serve) che si apre per cambiarlo; la condizione si
-// sceglie da tendine (K3). Prima di salvare si vede cosa cambia e quanti documenti già esistenti restano come sono, e le
-// versioni precedenti si ripristinano (K5). Si esporta e si importa come pacchetto JSON. Scrive chi amministra l'organizzazione.
+// sceglie da tendine. Prima di salvare si vede cosa cambia e quanti documenti già esistenti restano come sono, e le
+// versioni precedenti si ripristinano. Si esporta e si importa come pacchetto JSON. Scrive chi amministra l'organizzazione.
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { kb } from "../../knowledgeApi";
@@ -93,7 +93,7 @@ function PlanForm() {
   const cfg = useQuery({ queryKey: ["pianodoc", "config"], queryFn: pianodocApi.config });
   const roles = useQuery({ queryKey: ["project-settings"], queryFn: projectsApi.settings, staleTime: 60_000 });
   const spaces = useQuery({ queryKey: ["kb", "spaces"], queryFn: kb.spaces, staleTime: 30_000 });
-  // K4: il gruppo si sceglie da una tendina (prima era testo libero, senza suggerimenti).
+  // il gruppo si sceglie da una tendina (prima era testo libero, senza suggerimenti).
   const groups = useQuery({ queryKey: ["groups", "names"], queryFn: accessApi.groups, staleTime: 60_000 });
   const tpls = useQuery({
     queryKey: ["kb", "common-templates"],
@@ -141,7 +141,7 @@ function PlanForm() {
   if (cfg.error) return <ErrorNote error={cfg.error} />;
   if (!pkg) return <Loading className="m-0 text-muted" />;
   const settings: PlanSettings = pkg.settings ?? { space_key: "", gate_mode: "block" };
-  // Un nome per ruolo: due ruoli con lo stesso nome (es. «Compliance») si distinguono con la chiave (K4).
+  // Un nome per ruolo: due ruoli con lo stesso nome (es. «Compliance») si distinguono con la chiave.
   const roleList = (roles.data?.available_roles ?? []).map((r, _i, all) =>
     all.filter((x) => x.name === r.name).length > 1 ? { ...r, name: `${r.name} (${r.key})` } : r,
   );
@@ -175,7 +175,7 @@ function PlanForm() {
       </label>
     );
   };
-  // «Firmano: …»: ruolo e gruppo si sommano, e va scritto (K4).
+  // «Firmano: …»: ruolo e gruppo si sommano, e va scritto.
   const who = (role: string, group: string) =>
     [role && roleName(role), group && t("pianodoc.row.groupOf", { name: group })]
       .filter(Boolean)
@@ -361,7 +361,7 @@ function PlanForm() {
                 const isOpen = open === i;
                 return (
                   <Fragment key={i}>
-                    {/* K39: a schermo stretto la riga chiusa sono tre righe (nome e fase, chi scrive, chi firma) e un solo
+                    {/* a schermo stretto la riga chiusa sono tre righe (nome e fase, chi scrive, chi firma) e un solo
                         pulsante; condizione e spostamenti si vedono aprendo la riga. */}
                     <tr
                       className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 border-b border-hair py-1.5 xl:table-row ${r.archived ? "text-muted" : ""}`}
@@ -484,7 +484,7 @@ function PlanForm() {
                                 ? t("pianodoc.row.signers", { who: who(r.approver_role, r.approver_group) })
                                 : t("pianodoc.row.approverHelp")}
                             </p>
-                            {/* K3: «Serve quando» si sceglie da tendine (dato, è / non è, valore); il testo scritto a mano resta accettato. */}
+                            {/* «Serve quando» si sceglie da tendine (dato, è / non è, valore); il testo scritto a mano resta accettato. */}
                             <div data-testid="pianodoc-condizione">
                               {ro ? (
                                 <p className="m-0">

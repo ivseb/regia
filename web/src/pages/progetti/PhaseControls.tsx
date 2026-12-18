@@ -1,4 +1,4 @@
-// Fasi del piano e cancelli di approvazione (verifica di usabilità B3, F3, P1-P4, L3): la riga del cancello con lo
+// Fasi del piano e cancelli di approvazione: la riga del cancello con lo
 // stato, chi decide, da quando aspetta e «Chiedi l'approvazione del cancello» (solo sulla fase corrente: le altre
 // dicono «dopo X»); per ogni fase un menu «Modifica» (rinomina, sposta, cancello acceso o spento con il motivo se
 // lo voleva il modello, elimina) e «+ Fase». Le stesse parti nel Piano (Gantt e telefono) e nella Panoramica.
@@ -18,7 +18,7 @@ export type Run = (fn: () => Promise<unknown>) => Promise<void>;
 export { currentPhase };
 
 /** Il cancello che ferma «Chiedi l'approvazione» di una fase: l'ultimo cancello acceso e non approvato tra quelle prima,
- * cioè quello della fase che la precede nella catena («Deployment» dopo «Test e accettazione», non dopo «Sviluppo»; N6). */
+ * cioè quello della fase che la precede nella catena («Deployment» dopo «Test e accettazione», non dopo «Sviluppo»). */
 export function gateBefore(phases: Phase[], phase: Phase): Phase | null {
   const sorted = [...phases].sort((a, b) => a.ordinal - b.ordinal);
   const i = sorted.findIndex((p) => p.id === phase.id);
@@ -77,9 +77,9 @@ export function GateLine({
         : t("progetti.fasi.gate.rejected");
   else text = t("progetti.fasi.gate.open");
   const canAsk = canEdit && !phase.no_mandate && (s === "open" || s === "rejected") && !after;
-  // P3: il pulsante è solo della fase corrente; le fasi dopo dicono quando si potrà chiedere.
+  // il pulsante è solo della fase corrente; le fasi dopo dicono quando si potrà chiedere.
   const later = canEdit && (s === "open" || s === "rejected") && !!after;
-  // L4: il rifiuto si legge sotto il pulsante, non in fondo alla pagina; i documenti mancanti sono collegamenti.
+  // il rifiuto si legge sotto il pulsante, non in fondo alla pagina; i documenti mancanti sono collegamenti.
   const ask = (waiver = false) =>
     run(async () => {
       setAskErr(null);
@@ -142,7 +142,7 @@ export function GateLine({
             <DecisionPath route={phase.route} />
           </details>
         ))}
-      {/* L3: l'organo che deciderebbe, la sua prossima seduta e chi ne fa parte, già prima di chiedere il cancello. */}
+      {/* l'organo che deciderebbe, la sua prossima seduta e chi ne fa parte, già prima di chiedere il cancello. */}
       {(s === "open" || s === "rejected") && phase.gate_body && (
         <span className="flex flex-col gap-0.5 text-muted" data-testid="cancello-organo">
           <span>
@@ -188,7 +188,7 @@ export function GateLine({
   );
 }
 
-/** Cancello in approvazione (L3): da quando aspetta, la seduta se è prenotata, chi fa parte dell'organo che decide. */
+/** Cancello in approvazione: da quando aspetta, la seduta se è prenotata, chi fa parte dell'organo che decide. */
 function GateWaiting({ phase }: { phase: Phase }) {
   const t = useT();
   const bits: string[] = [];
@@ -316,7 +316,7 @@ export function PhaseEditor({
   const idx = sorted.findIndex((p) => p.id === phase.id);
   const pending = phase.gate_enabled && phase.gate_status === "pending";
   const move = (to: number) => run(() => projectsApi.updatePhase(phase.id, { ordinal: sorted[to].ordinal }));
-  // P4: spegnere un cancello voluto dal modello chiede il perché (resta nel registro).
+  // spegnere un cancello voluto dal modello chiede il perché (resta nel registro).
   const [asking, setAsking] = useState(false);
   const [why, setWhy] = useState("");
   const switchOff = () => {
@@ -555,7 +555,7 @@ export function PhasesPanel({
   canEdit: boolean;
   run: Run;
   busy: boolean;
-  /** Sotto ogni fase, per esempio le sue voci sul telefono: una lista sola invece di due (P2). */
+  /** Sotto ogni fase, per esempio le sue voci sul telefono: una lista sola invece di due. */
   extra?: (phase: Phase) => ReactNode;
   /** Mostra l'elenco anche senza cancelli e senza diritto di modifica. */
   always?: boolean;

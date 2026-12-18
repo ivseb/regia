@@ -1,4 +1,4 @@
-// Budget di progetto collegato a un nodo dell'albero (replica/budget.md §2, «Collegamento con i budget di progetto»):
+// Budget di progetto collegato a un nodo dell'albero («Collegamento con i budget di progetto»):
 // il campo «Attinge da» nel budget di un elemento, con il residuo del nodo e quanto il budget ne userebbe,
 // e l'elenco dei budget che attingono da un nodo nel suo pannello.
 import { useId, useRef } from "react";

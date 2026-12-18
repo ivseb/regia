@@ -1,4 +1,4 @@
-// Verifica Voltaria: il menu del revisore legge tutto (G17) e «Organi e sedute» non sparisce all'amministratore (G3).
+// Verifica Voltaria: il menu del revisore legge tutto e «Organi e sedute» non sparisce all'amministratore.
 import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { expectNoHorizontalScroll, login } from "../fixtures";

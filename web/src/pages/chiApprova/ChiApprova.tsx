@@ -1,4 +1,4 @@
-// «Chi approva» (configurazione delegata, seconda ondata; docs/sviluppo/chi-approva.md): una vista
+// «Chi approva» (configurazione delegata, docs/sviluppo/chi-approva.md): una vista
 // unica per gli iter di approvazione di richieste, progetti, budget, trasferimenti, documenti,
 // rischi, deroghe, vulnerabilità e gate. Sopra chi lo gestisce; una tabella di soglie con i passi
 // in sequenza (persone, ruoli e organi per nome, mai chiavi); gli esiti in frase per i processi;
@@ -121,7 +121,7 @@ export function ChiApprova({ process, stage, area, levels, onSaved, focus, canCr
   );
 }
 
-/** Con molte regole: l'indice dei soli titoli, come collegamenti in fila; il riassunto sta nelle righe chiuse sotto (N27). */
+/** Con molte regole: l'indice dei soli titoli, come collegamenti in fila; il riassunto sta nelle righe chiuse sotto. */
 function Indice({ ids }: { ids: string[] }) {
   const t = useT();
   return (
@@ -660,7 +660,7 @@ type TableProps = {
   roles: Choice[];
   bodies: Choice[];
   groups: Choice[];
-  /** "body:<tipo>" → gli organi di quel tipo, quando sono più d'uno (G9). */
+  /** "body:<tipo>" → gli organi di quel tipo, quando sono più d'uno. */
   ambiguous: Record<string, Choice[]>;
   onChange: (r: Rule[]) => void;
 };
@@ -1004,7 +1004,7 @@ function StepsCell({
               {s.independent && (
                 <span className="text-[12px] font-semibold text-accent">{t("progetti.governance.review")}</span>
               )}
-              {/* K1: ogni passo dice se devono firmare tutti o ne basta uno. */}
+              {/* ogni passo dice se devono firmare tutti o ne basta uno. */}
               {modeText(s, s.approvers.map(nameOf), say) && (
                 <span className="text-[12px] text-muted" data-testid="chi-approva-modo-testo">
                   {modeText(s, s.approvers.map(nameOf), say)}
@@ -1086,7 +1086,7 @@ function StepsCell({
             >
               {t("chi.approva.aggiungiInsieme")}
             </button>
-            {/* K1: «devono firmare tutti» è la scelta iniziale; «ne basta uno» chiude il passo alla prima firma. */}
+            {/* «devono firmare tutti» è la scelta iniziale; «ne basta uno» chiude il passo alla prima firma. */}
             <fieldset className="m-0 flex flex-col gap-0.5 border-0 p-0" data-testid="chi-approva-modo">
               <legend className="label mb-0.5 text-muted">{t("chi.approva.modo.titolo")}</legend>
               {(["all", "any"] as const).map((m) => (
@@ -1222,7 +1222,7 @@ function ApproverPicker({
 }
 
 /** Gli esiti in frase: «Se approvata passa in «Pianificazione»». */
-/** Scadenza della decisione in giorni lavorativi: passata, chi decide, chi ha chiesto e i responsabili ricevono l'avviso (G8). */
+/** Scadenza della decisione in giorni lavorativi: passata, chi decide, chi ha chiesto e i responsabili ricevono l'avviso. */
 function DueDays({ value, edit, onChange }: { value: number; edit: boolean; onChange: (n: number) => void }) {
   const t = useT();
   if (!edit)
@@ -1303,7 +1303,7 @@ type BarProps = {
   incomplete: boolean;
   incompleteText: string;
   changes: string[];
-  /** K9: passi che nessuno potrebbe fare; si pubblica solo confermando («Pubblica lo stesso») o correggendo. */
+  /** passi che nessuno potrebbe fare; si pubblica solo confermando («Pubblica lo stesso») o correggendo. */
   warnings?: { text: string; link: { to: string; search?: Record<string, string> } }[];
   loading: boolean;
   previewError: unknown;
@@ -1456,7 +1456,7 @@ function History({
                   </button>
                 )}
               </span>
-              {/* K11: cosa conteneva la versione: per ogni caso, chi firma e in che ordine (tutti o uno). */}
+              {/* cosa conteneva la versione: per ogni caso, chi firma e in che ordine (tutti o uno). */}
               <ul
                 className="m-0 flex list-none flex-col gap-0.5 p-0 text-[12px]"
                 data-testid="chi-approva-storico-passi"
@@ -1523,7 +1523,7 @@ function Advanced({ rules, fmt, onChange }: { rules: Rule[]; fmt: Fmt; onChange:
   );
 }
 
-/** Il tipo di organo con più organi (G9): oggi decide il primo per nome; va scelto quello preciso. */
+/** Il tipo di organo con più organi: oggi decide il primo per nome; va scelto quello preciso. */
 function OrganiAmbigui({ rules, ambiguous }: { rules: Rule[]; ambiguous: Record<string, Choice[]> }) {
   const t = useT();
   const keys = new Set<string>();

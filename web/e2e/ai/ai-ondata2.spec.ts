@@ -1,4 +1,4 @@
-// AI, ondata 2 (replica/ai.md): domande sul grafo nel pannello «Assistente» (query visibile,
+// AI: domande sul grafo nel pannello «Assistente» (query visibile,
 // modificabile, salvata come vista, corretta una volta se non è valida), risposta in streaming,
 // server MCP acceso dall'amministratore e usato con un token API, avviso del budget come
 // notifica. Tutto con il fornitore finto, in un'organizzazione creata apposta: l'AI accesa e

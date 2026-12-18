@@ -1,5 +1,5 @@
-// Portale del richiedente: le domande di chi segue la richiesta (C12), la risposta al rimando in bozza (C13),
-// «Cosa ti chiederemo» (B2), «Segnala una correzione» (C15) e la richiesta che si segue da Regia (B10).
+// Portale del richiedente: le domande di chi segue la richiesta, la risposta al rimando in bozza,
+// «Cosa ti chiederemo», «Segnala una correzione» e la richiesta che si segue da Regia.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -132,7 +132,7 @@ export function QuestionHistory({ items }: { items: Clarification[] }) {
   );
 }
 
-/** C13: la richiesta è tornata in bozza con una domanda; si risponde (obbligatorio) e si reinvia, in un gesto solo. */
+/** la richiesta è tornata in bozza con una domanda; si risponde (obbligatorio) e si reinvia, in un gesto solo. */
 export function ReturnReply({ r, sendTo, onDone }: { r: PortalRequest; sendTo: string; onDone: () => void }) {
   const t = useT();
   const [text, setText] = useState("");
@@ -183,7 +183,7 @@ export function ReturnReply({ r, sendTo, onDone }: { r: PortalRequest; sendTo: s
   );
 }
 
-/** B2: i documenti del progetto collegato che la persona scrive o approva, con fase e stato. */
+/** i documenti del progetto collegato che la persona scrive o approva, con fase e stato. */
 export function DocsToDo({ asks }: { asks: DocAsk[] }) {
   const t = useT();
   if (asks.length === 0) return null;
@@ -240,7 +240,7 @@ export function DocsToDo({ asks }: { asks: DocAsk[] }) {
   );
 }
 
-/** C15: dalla presa in carico la richiesta non si modifica più; si segnala una correzione a chi la segue (un commento). */
+/** dalla presa in carico la richiesta non si modifica più; si segnala una correzione a chi la segue (un commento). */
 export function CorrectionBox({ r }: { r: PortalRequest }) {
   const t = useT();
   const qc = useQueryClient();
@@ -308,7 +308,7 @@ export function CorrectionBox({ r }: { r: PortalRequest }) {
   );
 }
 
-/** B10: la richiesta non è del portale ma la persona la vede in Regia: lo dice e porta alla sua pagina. */
+/** la richiesta non è del portale ma la persona la vede in Regia: lo dice e porta alla sua pagina. */
 export function FromRegia({ refKey }: { refKey: string }) {
   const t = useT();
   return (

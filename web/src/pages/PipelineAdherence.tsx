@@ -1,6 +1,5 @@
 import { useFilteredPages } from "../components/Pages";
-// Aderenza della pipeline alla politica e adozione guidata (DevSecOps, fase 3;
-// replica/devsecops.md §3.3 e §3.4).
+// Aderenza della pipeline alla politica e adozione guidata (DevSecOps).
 // - Aderenza: la scheda «Chi la segue» della politica, per applicazione e per asset;
 // - PipelineSection: la sezione «Pipeline» della scheda Produzione di un'applicazione o di un asset,
 //   con l'elenco guidato «cosa manca» e il pulsante «Proponi la pipeline»;

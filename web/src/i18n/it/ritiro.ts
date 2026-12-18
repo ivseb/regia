@@ -1,4 +1,4 @@
-// Ritiro delle richieste di approvazione (verifica di usabilità, B1): RitiraApprovazione.tsx, Finance.tsx.
+// Ritiro delle richieste di approvazione: RitiraApprovazione.tsx, Finance.tsx.
 import type { Source } from "../types";
 
 export default {

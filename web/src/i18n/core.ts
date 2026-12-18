@@ -1,8 +1,8 @@
-// Catalogo dei testi e funzione t(), scritti in casa (replica/lingua.md): nessuna libreria.
+// Catalogo dei testi e funzione t, scritti in casa: nessuna libreria.
 // Le chiavi sono controllate da TypeScript contro il catalogo italiano (la sorgente); la
 // lingua inglese si carica solo se serve, con un import dinamico.
 //
-// Dentro i componenti si usa useT() (react.ts); fuori da React, tr() qui sotto.
+// Dentro i componenti si usa useT (react.ts); fuori da React, tr qui sotto.
 import type { Entry, Lang, Params } from "./types";
 import { DEFAULT_LANG, browserLang, isLang } from "./languages.ts";
 import type itCatalog from "./it/index.ts";

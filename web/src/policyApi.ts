@@ -1,6 +1,5 @@
 import { historyQuery, type WindowParams } from "./components/HistoryPages";
-// API della politica della pipeline, dell'aderenza e dell'adozione guidata (DevSecOps, fase 3;
-// replica/devsecops.md §3.3 e §3.4). Modulo a parte, caricato con le pagine che lo usano.
+// API della politica della pipeline, dell'aderenza e dell'adozione guidata (DevSecOps). Modulo a parte, caricato con le pagine che lo usano.
 import { ApiError, call } from "./api";
 import { tr } from "./i18n/core";
 

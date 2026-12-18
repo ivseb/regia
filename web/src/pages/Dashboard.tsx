@@ -1,4 +1,4 @@
-// Cruscotto di portafoglio (demand.md §11, D12; piano, passo 13). Numeri grandi, regole
+// Cruscotto di portafoglio (demand.md §11, passo 13). Numeri grandi, regole
 // sottili, un accento: ogni numero porta alla lista delle richieste con la query che lo
 // riproduce. Filtri per unità, driver e periodo (nell'indirizzo, così si condivide);
 // pannelli scelti e ordinati da ciascuno.

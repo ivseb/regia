@@ -52,7 +52,7 @@ import {
 import { PortfolioTabs } from "./portafoglio-ui";
 import { Altro, Gruppo, Numero, useRicordato, useSpiega } from "../pulizia";
 
-// Cabina di portafoglio (ondata 3, proposta 9): graduatoria, budget, capacità dei team, roadmap, scenari
+// Cabina di portafoglio: graduatoria, budget, capacità dei team, roadmap, scenari
 // e pacchetto della seduta sulla stessa pagina, con un solo carico di dati (GET /portfolio/cabina).
 // La linea di taglio si sposta (trascinando o con le frecce) e tutto il resto si ricalcola nel browser.
 
@@ -67,7 +67,7 @@ const rangeTitle = (low: number | null, high: number | null) =>
       : `${moneyExact(low)} – ${moneyExact(high)}`;
 
 const K = 100_000; // centesimi in un k€
-/** La scheda della richiesta dove si rimedia a ogni avviso della cabina (F10). */
+/** La scheda della richiesta dove si rimedia a ogni avviso della cabina. */
 const RISK_TAB: Record<CabinaRow["risk"][number], "piano" | "dettagli"> = {
   late: "piano",
   unplanned: "piano",
@@ -983,7 +983,7 @@ function RankList(props: {
                           <span data-why className="text-muted">
                             {t(`lavoro.cabina.why.${why.k}` as Key, why.params)}
                           </span>
-                          {/* F10: lo sponsor che manca si vede anche quando c'è l'unità, e porta dove si assegna. */}
+                          {/* lo sponsor che manca si vede anche quando c'è l'unità, e porta dove si assegna. */}
                           <span className="text-muted">
                             <span aria-hidden="true">· </span>
                             {row?.sponsor ? (

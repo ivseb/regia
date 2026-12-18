@@ -1,4 +1,4 @@
-// Difetti di interazione, seconda ondata: le modifiche non salvate restano cambiando scheda e uscendo
+// Le modifiche non salvate restano cambiando scheda e uscendo
 // si avvisa (useBozzaModulo), un doppio clic non crea doppioni (useInvioUnico), il foglio ore capisce
 // «2 ore» e non cancella ciò che non capisce, la data della richiesta di correzione si legge, il
 // questionario salva l'ultima risposta uscendo, i filtri dei registri restano con «indietro»,
@@ -13,7 +13,7 @@ async function cambiaSchedaETorna(page: Page) {
   const gruppoPrima = page.locator("[data-gruppo][aria-current]");
   const gruppo = (await gruppoPrima.count()) > 0 ? await gruppoPrima.getAttribute("data-gruppo") : null;
   const attivita = page.getByRole("tab", { name: /^Attività/ }).first();
-  // Il progetto raggruppa le schede (P7): «Attività» sta in «Storia».
+  // Il progetto raggruppa le schede: «Attività» sta in «Storia».
   if (!(await attivita.isVisible())) await page.locator('[data-gruppo="storia"]').click();
   await attivita.click();
   await expect(attivita).toHaveAttribute("aria-selected", "true");

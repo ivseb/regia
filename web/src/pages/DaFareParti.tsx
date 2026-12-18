@@ -34,7 +34,7 @@ export const SECTION_ID = {
 
 /**
  * La conferma dopo un'azione di «Da fare»: il testo e, quando il lavoro continua altrove, il link a
- * dove si continua (verifica per compiti: «DEM-67: fatto.» senza link lasciava la persona senza strada).
+ * dove si continua.
  */
 export type DoneMsg = string | { text: string; link?: { label: string; to: string; params?: Record<string, string> } };
 
@@ -103,7 +103,7 @@ export function Section({
   children: ReactNode;
   limit?: number;
   closed?: boolean;
-  /** Resta anche senza voci: c'è ancora un esito da leggere (L18). */ keep?: boolean;
+  /** Resta anche senza voci: c'è ancora un esito da leggere. */ keep?: boolean;
 }) {
   const t = useT();
   const [open, setOpen] = useState(!closed);

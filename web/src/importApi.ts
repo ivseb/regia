@@ -225,7 +225,7 @@ export const importApi = {
   deleteProfile: (id: string) => call<void>("DELETE", `/import-profiles/${q(id)}`),
 };
 
-// Etichette: i testi stanno nel catalogo (altro.import.*); si leggono con t().
+// Etichette: i testi stanno nel catalogo (altro.import.*); si leggono con t.
 export const SOURCE_LABEL: Record<Source, Key> = {
   jira_csv: "altro.import.source.jira_csv",
   youtrack_csv: "altro.import.source.youtrack_csv",

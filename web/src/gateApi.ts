@@ -1,5 +1,5 @@
 import { historyQuery, type WindowParams } from "./components/HistoryPages";
-// API del gate di rilascio (piano, passo 21, fase 4; replica/devsecops.md §3.5): regole per
+// API del gate di rilascio (passo 21): regole per
 // ambiente, anteprima, decisioni, override, mappatura delle evidenze GRC.
 // Modulo a parte, caricato con le pagine DevSecOps: il bundle iniziale non cresce.
 import { call, type FactInfo } from "./api";

@@ -1,4 +1,4 @@
-// Spazio dell'auditor (ondata 3, C6): i pezzi che servono sia alla home dell'auditor sia alla scheda
+// Spazio dell'auditor: i pezzi che servono sia alla home dell'auditor sia alla scheda
 // del controllo: richieste di evidenza con la risposta, rilievi con piano e chiusura, campioni con
 // l'esito di ogni elemento, commenti in linea. Telefono di primo livello: bersagli da 44 px.
 import { useState, type ReactNode } from "react";
