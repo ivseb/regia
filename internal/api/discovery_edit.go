@@ -16,7 +16,7 @@ func publishesDiscovery(h discoveryHead) bool { return managesDiscovery(h) || h.
 func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest) (any, error) {
 	ctx, id := e.ctx, h.ID
 	if in.Action == "seen" {
-		_, err := tx.Exec(ctx, `insert into discovery_reads(discovery_id,rev)values($1,$2) on conflict(tenant_id,discovery_id,member_id) do update set rev=greatest(discovery_reads.rev,excluded.rev)`, id, h.Rev)
+		err := dsc.MarkRead(ctx, tx, id, h.Rev)
 		return map[string]bool{"ok": err == nil}, err
 	}
 	if in.Action == "context" {
@@ -26,7 +26,7 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 		return s.discoveryPreview(tx, e, h, in)
 	}
 	if in.Action == "end_override" && e.admin {
-		_, err := tx.Exec(ctx, `delete from discovery_overrides where discovery_id=$1 and member_id=app_member() and session_hash=$2`, id, e.session)
+		err := dsc.EndOverride(ctx, tx, id, e.session)
 		if err != nil {
 			return nil, err
 		}
@@ -44,14 +44,14 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 		if !managesDiscovery(h) {
 			return nil, engine.ErrForbidden
 		}
-		_, err = tx.Exec(ctx, `update discoveries set archived=$2 where id=$1`, id, in.Action == "archive")
+		err = dsc.SetArchived(ctx, tx, id, in.Action == "archive")
 	case "invite", "revoke":
 		if !managesDiscovery(h) || !engine.IsUUID(in.Member) {
 			return nil, engine.ErrForbidden
 		}
 		meta["member"] = in.Member
 		if in.Action == "revoke" {
-			_, err = tx.Exec(ctx, `delete from discovery_members where discovery_id=$1 and member_id=$2`, id, in.Member)
+			err = dsc.RemoveMember(ctx, tx, id, in.Member)
 		} else {
 			if !slices.Contains([]string{"read", "edit", "publish"}, in.Access) {
 				return nil, engine.ErrForbidden
@@ -60,16 +60,16 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 				return nil, err
 			}
 			meta["access"] = in.Access
-			tag, x := tx.Exec(ctx, `insert into discovery_members(discovery_id,member_id,access) select id,$2,$3 from discoveries where id=$1 and owner_id<>$2 on conflict(tenant_id,discovery_id,member_id) do update set access=excluded.access`, id, in.Member, in.Access)
+			changed, x := dsc.InviteMember(ctx, tx, id, in.Member, in.Access)
 			if x != nil {
 				return nil, x
 			}
-			if tag.RowsAffected() != 1 {
+			if changed != 1 {
 				return nil, engine.ErrConflict
 			}
 		}
 		if err == nil {
-			_, err = tx.Exec(ctx, `delete from discovery_summaries where discovery_id=$1 and member_id=$2`, id, in.Member)
+			err = dsc.DeleteMemberSummaries(ctx, tx, id, in.Member)
 		}
 	case "source":
 		if !dsc.Valid(in.Title, 240) || !dsc.Valid(in.Text, 300000) || !slices.Contains([]string{"interview", "note", "document", "minutes"}, in.Kind) {
@@ -87,8 +87,7 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 			if !engine.IsUUID(in.ID) {
 				return nil, engine.ErrNotFound
 			}
-			var ok bool
-			err = tx.QueryRow(ctx, `select max(version)=$3 and bool_and(private=$4 and (author_id=app_member() or $5)) from discovery_sources where discovery_id=$1 and id=$2 having count(*)>0`, id, in.ID, in.Version, in.Private, h.Access == "admin").Scan(&ok)
+			ok, err := dsc.SourceIsCurrent(ctx, tx, id, in.ID, in.Version, in.Private, h.Access == "admin")
 			if err != nil {
 				return nil, err
 			}
@@ -98,14 +97,14 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 		}
 		hash := dsc.Hash(strings.Join(strings.Fields(in.Text), " "))
 		var dupe string
-		err = tx.QueryRow(ctx, `select id::text from discovery_sources where discovery_id=$1 and digest=$2 and private=$3 limit 1`, id, hash, in.Private).Scan(&dupe)
+		dupe, err = dsc.DuplicateSource(ctx, tx, id, hash, in.Private)
 		if err == nil {
 			return map[string]any{"id": dupe, "duplicate": true}, nil
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
-		_, err = tx.Exec(ctx, `insert into discovery_sources(discovery_id,id,version,author_id,title,kind,body,digest,private) values($1,$2,$3,coalesce((select author_id from discovery_sources where discovery_id=$1 and id=$2 limit 1),app_member()),$4,$5,$6,$7,$8)`, id, in.ID, in.Version+1, in.Title, in.Kind, in.Text, hash, in.Private)
+		err = dsc.InsertSource(ctx, tx, id, in.ID, in.Version+1, in.Title, in.Kind, in.Text, hash, in.Private)
 		touched = !in.Private
 		result["id"] = in.ID
 	case "note":
@@ -120,8 +119,8 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 				return nil, engine.ErrConflict
 			}
 			if in.Kind == "vision" {
-				var exists bool
-				if err = tx.QueryRow(ctx, `select exists(select from discovery_notes where discovery_id=$1 and kind='vision')`, id).Scan(&exists); err != nil {
+				exists, err := dsc.HasVision(ctx, tx, id)
+				if err != nil {
 					return nil, err
 				}
 				if exists {
@@ -133,9 +132,7 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 			if !engine.IsUUID(in.ID) {
 				return nil, engine.ErrNotFound
 			}
-			var v int
-			var confirmed bool
-			err = tx.QueryRow(ctx, `select version,coalesce((content->>'confirmed')::boolean,false) from discovery_notes where discovery_id=$1 and id=$2 and kind=$3 order by version desc limit 1`, id, in.ID, in.Kind).Scan(&v, &confirmed)
+			v, confirmed, err := dsc.LatestNoteState(ctx, tx, id, in.ID, in.Kind)
 			if err != nil {
 				return nil, err
 			}
@@ -159,15 +156,15 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 			}
 		}
 		for _, ref := range in.Content.Evidence {
-			var ok bool
-			if err = tx.QueryRow(ctx, `select exists(select from discovery_sources where discovery_id=$1 and not private and id::text||':'||version::text=$2)`, id, ref).Scan(&ok); err != nil {
+			ok, err := dsc.PublicSourceExists(ctx, tx, id, ref)
+			if err != nil {
 				return nil, err
 			}
 			if !ok {
 				return nil, engine.ErrForbidden
 			}
 		}
-		_, err = tx.Exec(ctx, `insert into discovery_notes(discovery_id,id,version,author_id,kind,content)values($1,$2,$3,app_member(),$4,$5)`, id, in.ID, in.Version+1, in.Kind, in.Content)
+		err = dsc.InsertNote(ctx, tx, id, in.ID, in.Version+1, in.Kind, in.Content)
 		result["id"] = in.ID
 	case "publish", "transfer", "project":
 		if !publishesDiscovery(h) || !in.Consent || e.off["demand"] {
@@ -185,7 +182,7 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 		return nil, err
 	}
 	if touched {
-		if _, err = tx.Exec(ctx, `update discoveries set rev=rev+1,changed=now() where id=$1`, id); err != nil {
+		if err = dsc.Touch(ctx, tx, id); err != nil {
 			return nil, err
 		}
 	}
@@ -229,7 +226,7 @@ func (s *Server) discoveryContext(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 			// Do not disclose unverified capability or dependency names from other objects.
 			if m.Capability != "" {
 				var ref string
-				x = tx.QueryRow(e.ctx, `select c.id::text from elements c join ext_capability x on x.element_id=c.id join relations r on r.target_id=c.id and r.tenant_id=c.tenant_id join relation_types rt on rt.id=r.type_id and rt.tenant_id=c.tenant_id where r.source_id=$1 and c.title=$2 and rt.ea_category='capability' and not rt.archived and c.deleted_at is null and not c.is_draft order by c.id limit 1`, app.ID, m.Capability).Scan(&ref)
+				ref, x = dsc.ApplicationCapabilityRef(e.ctx, tx, app.ID, m.Capability)
 				if x == nil {
 					_, x = s.eng.Get(e.ctx, tx, e.actor, ref)
 				}
