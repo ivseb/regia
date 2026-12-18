@@ -56,7 +56,7 @@ func TestDiscoveryExplicitPublicURL(t *testing.T) {
 		return resp, nil
 	})}
 	for i := 0; i < 2; i++ {
-		src, err := svc.publicDiscovery(context.Background(), client, name)
+		src, err := svc.publicDiscovery(context.Background(), client, "t1", name)
 		if err != nil || src.sha != sha || !slices.Equal(src.paths, []string{"src/billing.ts"}) {
 			t.Fatal(err)
 		}
@@ -69,10 +69,21 @@ func TestDiscoveryExplicitPublicURL(t *testing.T) {
 	}
 	for _, code := range []int{302, 404, 429} {
 		status = code
-		_, err := svc.publicDiscovery(context.Background(), client, name)
+		_, err := svc.publicDiscovery(context.Background(), client, "t1", name)
 		if err == nil || code == 429 && !errors.Is(err, ErrDiscoveryQuota) {
 			t.Fatal("cached after denial or quota", code, err)
 		}
+	}
+	// Ogni organizzazione ha la sua parte della quota anonima: finita la propria, le altre proseguono.
+	status = 200
+	for i := 0; i < publicTenantQuota; i++ {
+		svc.takePublic("t2")
+	}
+	if _, err := svc.publicDiscovery(context.Background(), client, "t2", name); !errors.Is(err, ErrDiscoveryQuota) {
+		t.Fatal("quota dell'organizzazione non rispettata", err)
+	}
+	if _, err := svc.publicDiscovery(context.Background(), client, "t3", name); err != nil {
+		t.Fatal("la quota di un'altra organizzazione blocca anche questa", err)
 	}
 }
 

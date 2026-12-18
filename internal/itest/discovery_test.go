@@ -283,4 +283,21 @@ func TestDiscoveryContextRevocation(t *testing.T) {
 	if strings.Contains(fmt.Sprint(preview()), "Fatturazione pagamenti") {
 		t.Fatal("restricted demand disclosed")
 	}
+
+	// La Vision di un altro Discovery entra solo se tutte le persone di questo la possono già leggere.
+	rev := func(url string) int {
+		return int(admin.do("GET", url, nil, 200)["space"].(map[string]any)["rev"].(float64))
+	}
+	post(admin, two, rev(two), "invite", map[string]any{"member": reader.member, "access": "read"}, 200)
+	look := func() string {
+		return fmt.Sprint(post(reader, one+"/assist", rev(one), "explore", map[string]any{"kind": "auto", "private": true}, 200))
+	}
+	if !strings.Contains(look(), "CONFERMATO") {
+		t.Fatal("la Vision condivisa da tutti non entra nel contesto")
+	}
+	other := e.member("altro", tenant.MemberInput{Roles: []string{"editor"}})
+	post(admin, one, rev(one), "invite", map[string]any{"member": other.member, "access": "read"}, 200)
+	if strings.Contains(look(), "CONFERMATO") {
+		t.Fatal("la Vision di un Discovery che un membro non vede entra nella bozza comune")
+	}
 }

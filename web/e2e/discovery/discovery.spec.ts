@@ -41,7 +41,7 @@ test("Discovery · consenso, Vision e due Demand distinti @leggibilita", async (
     fast: { provider_id: provider.id, model: "finto-rapido" },
     deep: { provider_id: provider.id, model: "finto-approfondito" },
   });
-  await call(api, "POST", "/api/v1/discovery", { action: "settings", tenant, consent: true, repositories: [] });
+  await call(api, "POST", "/api/v1/discovery", { action: "settings", tenant, repositories: [] });
   await page.goto("/discovery");
   await button(/Nuova Discovery/).click();
   await desk.getByLabel("Titolo", { exact: true }).fill("Regia · Pilota aziendale");
@@ -128,9 +128,10 @@ test("Discovery · consenso, Vision e due Demand distinti @leggibilita", async (
   await shot("08-progetto");
   await button("Panoramica").click();
   await shot("06-panoramica");
-  await call(api, "POST", "/api/v1/discovery", { action: "settings", tenant, consent: false, repositories: [] });
+  // L'AI di Discovery segue l'impostazione dell'organizzazione.
+  await call(api, "PUT", "/api/v1/ai/settings", { enabled: false });
   await page.reload();
-  await expect(desk).toContainText("I suggerimenti sono disattivati nelle impostazioni di Discovery");
+  await expect(desk).toContainText("L’AI è disattivata per l’organizzazione");
   await expect(button("Analizza")).toHaveCount(0);
 });
 
@@ -169,10 +170,10 @@ test("Discovery · consenso, memoria personale e analisi incrementale @leggibili
     expect([403, 404]).toContain(result.status());
   };
   expect((await call(api, "GET", target)).ai).toBe(true);
-  await call(api, "POST", path, { action: "settings", tenant, consent: false });
-  expect((await call(api, "GET", target)).ai_reason).toBe("local");
-  await reject(data);
-  await call(api, "POST", path, { action: "settings", tenant, consent: true });
+  await call(api, "PUT", "/api/v1/ai/settings", { enabled: false });
+  expect((await call(api, "GET", target)).ai_reason).toBe("organisation");
+  expect((await api.post(target + "/assist", { data })).status()).toBe(409);
+  await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep: { provider_id: provider.id, model: "finto-approfondito" } });
   await reject({ ...data, consent: false });
   await reject({ ...data, private: false });
   const assist = () => call(api, "POST", target + "/assist", data);
@@ -326,7 +327,7 @@ test("Discovery · dalla fonte alla Vision, confronto personale e controllo dell
   expect(await status(run)).toBe(409);
   await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep });
   expect((await call(api, "GET", "/api/v1/" + target)).ai).toBe(true);
-  await post("discovery", { action: "settings", tenant, consent: false });
-  expect((await call(api, "GET", "/api/v1/" + target)).ai_reason).toBe("local");
-  expect(await status(run)).toBe(403);
+  await call(api, "PUT", "/api/v1/ai/settings", { enabled: false });
+  expect((await call(api, "GET", "/api/v1/" + target)).ai_reason).toBe("organisation");
+  expect(await status(run)).toBe(409);
 });

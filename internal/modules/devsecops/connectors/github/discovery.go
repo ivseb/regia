@@ -113,7 +113,7 @@ func (s *Service) discoverySource(ctx context.Context, tenant, repo string) (*di
 		if err != nil {
 			return nil, err
 		}
-		return s.publicDiscovery(ctx, hc, name)
+		return s.publicDiscovery(ctx, hc, tenant, name)
 	}
 	r, it, sec, err := s.renovateRepo(ctx, tenant, repo)
 	if err != nil {

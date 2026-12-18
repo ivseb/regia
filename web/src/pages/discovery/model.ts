@@ -25,7 +25,6 @@ export type Index = {
   items: Head[];
   admin: boolean;
   create: boolean;
-  configured?: boolean;
   repositories?: string[];
   creators?: Person[];
 };
@@ -77,7 +76,7 @@ export type View = {
   records: Entry[];
   links: Connection[];
   ai: boolean;
-  ai_reason: "local" | "organisation" | "budget" | "billing" | "drafts" | "model" | "service";
+  ai_reason: "organisation" | "budget" | "billing" | "drafts" | "model" | "service";
   configure: boolean;
   repositories?: string[];
   projects: boolean;

@@ -50,7 +50,6 @@ export default {
   "discovery.evidenceHelp": "Show sources and excerpts",
   "discovery.refresh": "Refresh evidence",
   "discovery.reasonOrg": "AI is off for this organisation.",
-  "discovery.reasonLocal": "AI suggestions are turned off in Discovery settings.",
   "discovery.reasonModel": "A model is required for drafting.",
   "discovery.reasonBilling":
     "The AI provider suspended calls because of a credit or billing issue. Check the provider account.",
@@ -77,7 +76,6 @@ export default {
   "discovery.manage": "Discovery settings",
   "discovery.allow": "Who can create discoveries",
   "discovery.configHint": "Admins can always create. Invitees can only see discoveries shared with them.",
-  "discovery.configAI": "Enable AI suggestions using Drafts and the organisation’s budget",
   "discovery.repos": "Allowed GitHub repositories, one per line",
   "discovery.repoHelp":
     "Enter owner/repository for an existing DevSecOps connection. For a public repository paste https://github.com/owner/repository. Public reads use GitHub’s anonymous quota without a token. Only administrators can include code.",

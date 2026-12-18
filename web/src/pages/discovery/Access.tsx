@@ -121,7 +121,6 @@ export function People({ d }: { d: Desk }) {
 }
 export function Settings({ data, save, busy }: { data: Index; save: (ch: Change) => void; busy: boolean }) {
   const t = useD(),
-    [model, setModel] = useState(!!data.configured),
     [repos, setRepos] = useState((data.repositories ?? []).join("\n"));
   const [id, setId] = useState(""),
     [reason, setReason] = useState("");
@@ -142,10 +141,6 @@ export function Settings({ data, save, busy }: { data: Index; save: (ch: Change)
             </div>
           ))}
           <Picker busy={busy} select={(member) => save({ action: "grant", member })} exclude={list.map((p) => p.id)} />
-          <label className="ds-check">
-            <input type="checkbox" checked={model} onChange={(e) => setModel(e.target.checked)} />
-            {t("configAI")}
-          </label>
           <label>
             {t("repos")}
             <textarea className="field" value={repos} onChange={(e) => setRepos(e.target.value)} />
@@ -157,7 +152,6 @@ export function Settings({ data, save, busy }: { data: Index; save: (ch: Change)
             onClick={() =>
               save({
                 action: "settings",
-                consent: model,
                 repositories: repos
                   .split("\n")
                   .map((x) => x.trim())

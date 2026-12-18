@@ -177,9 +177,9 @@ func (e *discoveryEnv) load(tx pgx.Tx, id string, lock bool) (h discoveryHead, e
 	return
 }
 func (e *discoveryEnv) index(tx pgx.Tx, q string, offset int) (any, error) {
-	var create, model bool
+	var create bool
 	var repos []string
-	err := tx.QueryRow(e.ctx, `select exists(select from discovery_config where app_member()=any(creators)),coalesce((select ai from discovery_config),true),coalesce((select repositories from discovery_config),'{}')`).Scan(&create, &model, &repos)
+	err := tx.QueryRow(e.ctx, `select exists(select from discovery_config where app_member()=any(creators)),coalesce((select repositories from discovery_config),'{}')`).Scan(&create, &repos)
 	if err != nil {
 		return nil, err
 	}
@@ -194,7 +194,6 @@ func (e *discoveryEnv) index(tx pgx.Tx, q string, offset int) (any, error) {
 	out := map[string]any{"items": items, "create": e.admin || create, "admin": e.admin}
 	if e.admin {
 		out["repositories"] = repos
-		out["configured"] = model
 		rows, err = tx.Query(e.ctx, `select id::text,display_name,'creator' from members where id=any((select creators from discovery_config)::uuid[]) order by display_name`)
 		if err != nil {
 			return nil, err
@@ -253,7 +252,7 @@ func (e *discoveryEnv) start(tx pgx.Tx, in discoveryRequest) (any, error) {
 			if in.Repositories == nil {
 				in.Repositories = []string{}
 			}
-			_, err = tx.Exec(e.ctx, `update discovery_config set ai=$1,repositories=$2`, in.Consent, in.Repositories)
+			_, err = tx.Exec(e.ctx, `update discovery_config set repositories=$1`, in.Repositories)
 		} else {
 			if !engine.IsUUID(in.Member) {
 				return nil, engine.ErrNotFound
@@ -271,7 +270,7 @@ func (e *discoveryEnv) start(tx pgx.Tx, in discoveryRequest) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]string{"id": id}, e.auditDiscovery(tx, id, in.Action, map[string]any{"member": in.Member, "ai": in.Consent})
+	return map[string]string{"id": id}, e.auditDiscovery(tx, id, in.Action, map[string]any{"member": in.Member})
 }
 func (e *discoveryEnv) override(tx pgx.Tx, id, reason string) (any, error) {
 	if !e.admin || e.session == "" || !dsc.Valid(reason, 500) || len(strings.TrimSpace(reason)) < 10 {
@@ -344,18 +343,16 @@ func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any
 		return nil, err
 	}
 	slices.SortFunc(notes, func(a, b dsc.Record) int { return b.At.Compare(a.At) })
-	var model bool
 	var repos []string
-	if err = tx.QueryRow(e.ctx, `select coalesce((select ai from discovery_config),true),coalesce((select repositories from discovery_config),'{}')`).Scan(&model, &repos); err != nil {
+	if err = tx.QueryRow(e.ctx, `select coalesce((select repositories from discovery_config),'{}')`).Scan(&repos); err != nil {
 		return nil, err
 	}
 	if !e.admin || s.gh == nil || e.off["devsecops"] {
 		repos = nil
 	}
 	reason := ""
+	// L'AI di Discovery segue l'impostazione dell'organizzazione: non c'è un interruttore proprio del modulo.
 	switch {
-	case !model:
-		reason = "local"
 	case s.ai == nil:
 		reason = "service"
 	default:

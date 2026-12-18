@@ -51,7 +51,6 @@ export default {
   "discovery.evidenceHelp": "Mostra le fonti e gli estratti",
   "discovery.refresh": "Aggiorna riscontri",
   "discovery.reasonOrg": "L’AI è disattivata per l’organizzazione.",
-  "discovery.reasonLocal": "I suggerimenti sono disattivati nelle impostazioni di Discovery.",
   "discovery.reasonModel": "Serve un modello configurato per le bozze.",
   "discovery.reasonBilling":
     "Il fornitore AI ha sospeso le chiamate per un problema di credito o fatturazione. Verifica il conto del fornitore.",
@@ -79,7 +78,6 @@ export default {
   "discovery.allow": "Chi può creare una Discovery",
   "discovery.configHint":
     "Gli amministratori possono sempre creare. Gli invitati vedono solo le Discovery condivise con loro.",
-  "discovery.configAI": "Abilita suggerimenti AI usando la funzione Bozze e il budget dell’organizzazione",
   "discovery.repos": "Repository GitHub autorizzati, uno per riga",
   "discovery.repoHelp":
     "Usa organizzazione/repository per un collegamento DevSecOps esistente. Per un repository pubblico incolla https://github.com/organizzazione/repository. La lettura pubblica usa la quota anonima di GitHub, senza token. Solo gli amministratori possono includere il codice.",

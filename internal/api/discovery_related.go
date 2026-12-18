@@ -120,8 +120,10 @@ func (s *Server) relatedWork(tx pgx.Tx, e *discoveryEnv, c *discoveryContext, ma
 	return nil
 }
 
-// Other initiatives supply only their objective and latest confirmed Vision.
-// Never search interviews or use an administrator's temporary override here.
+// relatedVisions porta nella bozza l'obiettivo e l'ultima Vision confermata di altri Discovery sugli stessi
+// temi (mai le interviste, mai con l'accesso d'emergenza dell'amministratore). Solo quelli che ogni persona del
+// Discovery corrente può già leggere: la bozza la vedono tutti loro, e non deve mostrare il contenuto di uno
+// spazio a chi non ne fa parte.
 func relatedVisions(tx pgx.Tx, e *discoveryEnv, h discoveryHead, c *discoveryContext) error {
 	if len(c.Company.Topics) == 0 {
 		return nil
@@ -135,6 +137,8 @@ func relatedVisions(tx pgx.Tx, e *discoveryEnv, h discoveryHead, c *discoveryCon
  where strpos(lower(d.title||' '||d.goal||' '||coalesce(v.content->>'body','')),term)>0) hit
  where d.id<>$1 and not d.archived and hit.score>0 and discovery_visible(d.id)
  and (d.owner_id=app_member() or exists(select from discovery_members m where m.discovery_id=d.id and m.member_id=app_member()))
+ and not exists(select from (select owner_id m from discoveries where id=$1 union select member_id from discovery_members where discovery_id=$1) x
+  where x.m<>d.owner_id and not exists(select from discovery_members dm where dm.discovery_id=d.id and dm.member_id=x.m))
  order by hit.score desc,d.changed desc,d.id limit 4`, h.ID, c.Company.Topics)
 	if err != nil {
 		return err

@@ -51,9 +51,8 @@ func (s *Server) discoveryInput(tx pgx.Tx, e *discoveryEnv, id string, in discov
 	if h.Rev != in.Rev || h.Archived {
 		return c, engine.ErrConflict
 	}
-	var model bool
 	var repos []string
-	err = tx.QueryRow(e.ctx, `select coalesce((select ai from discovery_config),true),coalesce((select repositories from discovery_config),'{}')`).Scan(&model, &repos)
+	err = tx.QueryRow(e.ctx, `select coalesce((select repositories from discovery_config),'{}')`).Scan(&repos)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return c, err
 	}
@@ -66,7 +65,7 @@ func (s *Server) discoveryInput(tx pgx.Tx, e *discoveryEnv, id string, in discov
 		}
 	}
 	preview := in.Action == "explore" && in.Kind == "auto" && in.Private
-	if !preview && (!in.Consent || !slices.Contains([]string{"vision", "interview", "analysis", "candidate", "ask", "synthesis"}, in.Action)) || !model || s.ai == nil || len(in.Selected) > 20 || len([]rune(in.Text)) > 3000 {
+	if !preview && (!in.Consent || !slices.Contains([]string{"vision", "interview", "analysis", "candidate", "ask", "synthesis"}, in.Action)) || s.ai == nil || len(in.Selected) > 20 || len([]rune(in.Text)) > 3000 {
 		return c, engine.ErrForbidden
 	}
 	if !in.Private && (in.Project != "" || in.Kind != "" || h.Access == "read") {

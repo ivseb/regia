@@ -28,7 +28,6 @@ type Preview = {
 export function AIUnavailable({ view }: { view: View }) {
   const t = useD();
   const messages = {
-    local: "reasonLocal",
     budget: "reasonBudget",
     billing: "reasonBilling",
     organisation: "reasonOrg",
@@ -40,8 +39,8 @@ export function AIUnavailable({ view }: { view: View }) {
     <div className="ds-stack" role="status">
       <strong>{t(messages[view.ai_reason] ?? "noAI")}</strong>
       {view.configure ? (
-        <a href={view.ai_reason === "local" ? "/discovery" : "/configurazione/ai"} className="ds-link">
-          {t(view.ai_reason === "local" ? "manage" : "configureAI")}
+        <a href="/configurazione/ai" className="ds-link">
+          {t("configureAI")}
         </a>
       ) : (
         <small>{t("askAdmin")}</small>

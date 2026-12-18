@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
 )
@@ -27,6 +28,41 @@ func PublicDiscoveryRepo(raw string) (string, bool) {
 	return m[1], true
 }
 
+// La quota anonima di GitHub (60 richieste l'ora per indirizzo) è dell'intera istanza: ogni organizzazione ne
+// usa al più publicTenantQuota, così una sola non la esaurisce per tutte. La cache tiene publicTreeCache alberi.
+const (
+	publicTenantQuota = 20
+	publicTreeCache   = 5
+)
+
+type publicUse struct {
+	since time.Time
+	count int
+}
+
+// takePublic conta una richiesta all'API pubblica per l'organizzazione; false se ha finito la sua parte.
+func (s *Service) takePublic(tenant string) bool {
+	now := time.Now()
+	if s.o.Now != nil {
+		now = s.o.Now()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.publicUse == nil {
+		s.publicUse = map[string]publicUse{}
+	}
+	u := s.publicUse[tenant]
+	if now.Sub(u.since) >= time.Hour {
+		u = publicUse{since: now}
+	}
+	if u.count >= publicTenantQuota {
+		return false
+	}
+	u.count++
+	s.publicUse[tenant] = u
+	return true
+}
+
 type publicTree struct {
 	key     string
 	paths   []string
@@ -35,10 +71,14 @@ type publicTree struct {
 
 // No credentials, no caller-controlled origin, no redirects. Always verify public
 // access and HEAD before reusing tree metadata, even on an analysis of a preview.
-func (s *Service) publicDiscovery(ctx context.Context, hc *http.Client, name string) (*discoverySource, error) {
+func (s *Service) publicDiscovery(ctx context.Context, hc *http.Client, tenant, name string) (*discoverySource, error) {
 	client := *hc
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	get := func(endpoint, accept string, limit int64) ([]byte, error) {
+		// I file grezzi (raw.githubusercontent.com) non consumano la quota dell'API.
+		if strings.HasPrefix(endpoint, "https://api.github.com/") && !s.takePublic(tenant) {
+			return nil, ErrDiscoveryQuota
+		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 		if err != nil {
 			return nil, err
@@ -97,7 +137,7 @@ func (s *Service) publicDiscovery(ctx context.Context, hc *http.Client, name str
 	}
 	src.paths, src.partial = tree.Files()
 	s.mu.Lock()
-	s.publicTrees = append([]publicTree{{key, src.paths, src.partial}}, s.publicTrees[:min(len(s.publicTrees), 5)]...)
+	s.publicTrees = append([]publicTree{{key, src.paths, src.partial}}, s.publicTrees[:min(len(s.publicTrees), publicTreeCache-1)]...)
 	s.mu.Unlock()
 	return src, nil
 }
