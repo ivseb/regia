@@ -35,8 +35,8 @@
               {"key": "internet_exposed", "label": "L'applicazione o le sue API sono raggiungibili da internet?", "type": "yes_no", "required": true,
                "help": "Anche solo una parte, per esempio un endpoint per i partner o un'app mobile."},
               {"key": "authentication", "label": "Come si autenticano gli utenti?", "type": "single", "required": true, "visible_when": "internet_exposed: sì",
-               "options": [{"value": "sso", "label": "SSO aziendale (OIDC/SAML)"}, {"value": "local", "label": "Credenziali gestite dall'applicazione"}, {"value": "none", "label": "Nessuna autenticazione"}]},
-              {"key": "mfa", "label": "Gli accessi da internet richiedono più fattori (MFA)?", "type": "yes_no", "required": true, "visible_when": "internet_exposed: sì -authentication: none"},
+               "options": [{"value": "sso", "label": "SSO aziendale (OIDC/SAML)"}, {"value": "local", "label": "Credenziali gestite dall'applicazione"}, {"value": "no_auth", "label": "Nessuna autenticazione"}]},
+              {"key": "mfa", "label": "Gli accessi da internet richiedono più fattori (MFA)?", "type": "yes_no", "required": true, "visible_when": "internet_exposed: sì -authentication: no_auth"},
               {"key": "external_users", "label": "Accedono utenti esterni all'azienda (clienti, fornitori)?", "type": "yes_no"}
             ]
           },

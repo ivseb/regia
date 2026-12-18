@@ -81,7 +81,7 @@
             "title": "Controlli di base",
             "questions": [
               {"key": "authentication", "label": "Come si autenticano gli utenti?", "type": "single", "required": true,
-               "options": [{"value": "sso", "label": "Accesso unico aziendale"}, {"value": "local", "label": "Credenziali gestite dall'applicazione"}, {"value": "none", "label": "Nessuna autenticazione"}]},
+               "options": [{"value": "sso", "label": "Accesso unico aziendale"}, {"value": "local", "label": "Credenziali gestite dall'applicazione"}, {"value": "no_auth", "label": "Nessuna autenticazione"}]},
               {"key": "mfa", "label": "Gli accessi da Internet richiedono un secondo fattore?", "type": "yes_no", "required": true, "visible_when": "exposure: internet"},
               {"key": "secrets", "label": "Dove sono custoditi segreti e chiavi?", "type": "single", "required": true,
                "options": [{"value": "vault", "label": "Gestore dei segreti"}, {"value": "config", "label": "File di configurazione o variabili"}, {"value": "code", "label": "Nel codice"}]},

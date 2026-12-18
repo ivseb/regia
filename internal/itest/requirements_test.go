@@ -228,7 +228,7 @@ func TestRequirements(t *testing.T) {
 	save := func(u *user, answers map[string]any) map[string]any {
 		return u.do("PUT", "/api/v1/reviews/"+secKey+"/answers", map[string]any{"answers": answers}, http.StatusOK)
 	}
-	save(lead, map[string]any{"internet_exposed": true, "authentication": "none"})
+	save(lead, map[string]any{"internet_exposed": true, "authentication": "no_auth"})
 	v := save(lead, map[string]any{"encryption_at_rest": false, "secrets": "config", "third_parties": true, "third_party_list": "Servizio SMS"})
 	if m := list(obj(v["evaluation"])["missing"]); len(m) != 0 {
 		t.Fatalf("domande mancanti: %v", m)

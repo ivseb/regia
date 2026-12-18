@@ -2,7 +2,7 @@
 // serve al questionario per mostrare e nascondere le domande mentre si risponde, senza
 // aspettare il server. Il server resta l'autorità: ricalcola tutto a ogni salvataggio.
 //
-//   internet_exposed: sì -authentication: none
+//   internet_exposed: sì -authentication: no_auth
 //   criticality: high, critical oppure critical_function: sì
 //   retention_months: >120
 

@@ -235,7 +235,7 @@ func TestReviews(t *testing.T) {
 	if p := derived(v); p["waf"] == "" || p["sso"] == "" || p["pentest"] == "" {
 		t.Fatalf("prescrizioni proposte: %v", v["prescriptions"])
 	}
-	v = save(lead, secKey, map[string]any{"authentication": "none"}, http.StatusOK)
+	v = save(lead, secKey, map[string]any{"authentication": "no_auth"}, http.StatusOK)
 	if visible(v, "mfa") || derived(v)["sso"] != "" {
 		t.Fatalf("mfa nascosta e sso tolta senza credenziali locali: %v %v", obj(v["evaluation"])["visible"], derived(v))
 	}
