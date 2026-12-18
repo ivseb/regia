@@ -503,7 +503,7 @@ export function NoticeVersions({ notification, items }: { notification: string; 
               })}
             </span>
             <span className="text-[12px] text-muted">
-              {t(v.source === "assistente" ? "ai.grc.versions.byAssistant" : "ai.grc.versions.byPerson")}
+              {t(v.source === "assistant" ? "ai.grc.versions.byAssistant" : "ai.grc.versions.byPerson")}
             </span>
             <a
               className="touch-44 inline-flex items-center"

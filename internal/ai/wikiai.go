@@ -251,7 +251,7 @@ func (s *Service) gatherWiki(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			note = " · nota della persona: " + src.Note
 		}
 		switch src.Kind {
-		case "elemento":
+		case "element":
 			el, err := s.o.Tools.Engine.Get(ctx, tx, actor, src.ElementID)
 			if errors.Is(err, engine.ErrNotFound) {
 				continue
@@ -282,7 +282,7 @@ func (s *Service) UpdateWiki(ctx context.Context, tenantID, memberID string, for
 	if !claimed {
 		return nil, ErrWikiBusy
 	}
-	run := &WikiRun{Outcome: "nulla", Pages: []string{}}
+	run := &WikiRun{Outcome: "nothing", Pages: []string{}}
 	defer func() {
 		bg := context.WithoutCancel(ctx)
 		_ = s.WikiTx(bg, tenantID, memberID, false, func(tx pgx.Tx) error {
@@ -296,7 +296,7 @@ func (s *Service) UpdateWiki(ctx context.Context, tenantID, memberID string, for
 			// La persona riceve un avviso quando l'aggiornamento non riesce,
 			// una volta sola finché un aggiornamento non torna a riuscire (niente avvisi ripetuti
 			// ogni ora con l'aggiornamento automatico).
-			if run.Outcome == "errore" && prev.LastOutcome != "errore" {
+			if run.Outcome == "error" && prev.LastOutcome != "error" {
 				_, err := notify.EmitDirect(bg, tx, notify.KindAI, []string{memberID}, map[string]any{"event": "wiki_failed", "code": run.Error})
 				return err
 			}
@@ -304,7 +304,7 @@ func (s *Service) UpdateWiki(ctx context.Context, tenantID, memberID string, for
 		})
 	}()
 	fail := func(err error) (*WikiRun, error) {
-		run.Outcome = "errore"
+		run.Outcome = "error"
 		var ae *Error
 		if errors.As(err, &ae) {
 			run.Error = ae.Code

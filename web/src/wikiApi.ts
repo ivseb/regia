@@ -2,7 +2,7 @@
 import { call } from "./api";
 import type { DiffLine } from "./knowledgeApi";
 
-export type WikiAuthor = "persona" | "assistente";
+export type WikiAuthor = "person" | "assistant";
 
 export type WikiSummary = {
   id: string;
@@ -46,7 +46,7 @@ export type WikiRef = {
   state_category: string;
 };
 
-export type WikiOp = "crea" | "modifica" | "elimina" | "ripristina" | "annulla";
+export type WikiOp = "create" | "update" | "delete" | "restore" | "undo";
 
 export type WikiRevision = {
   id: string;
@@ -70,7 +70,7 @@ export type WikiState = {
   running: boolean;
   requested_at?: string;
   last_run_at?: string;
-  last_outcome?: "ok" | "nulla" | "errore";
+  last_outcome?: "ok" | "nothing" | "error";
   last_error?: string;
   last_pages: number;
   last_note?: string;

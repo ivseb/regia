@@ -22,8 +22,8 @@ import (
 
 // Esiti della ratifica.
 const (
-	Ratified    = "ratificata"
-	NotRatified = "non_ratificata"
+	Ratified    = "ratified"
+	NotRatified = "not_ratified"
 )
 
 // RatifyStep è una decisione presa fuori seduta da ratificare.

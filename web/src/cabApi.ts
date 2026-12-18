@@ -57,21 +57,21 @@ export const cabApi = {
 
 /** Scopi di un punto dell'ordine del giorno, nell'ordine in cui l'interfaccia li raggruppa. */
 export const PURPOSES = [
-  "decisione",
-  "ratifica",
-  "revisione_a_posteriori",
-  "campione",
-  "informazione",
-  "revoca",
+  "decision",
+  "ratification",
+  "retrospective_review",
+  "sample",
+  "information",
+  "revocation",
 ] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
 /** Gli esiti che un punto ammette, secondo lo scopo (specchio di governance/agenda.go). */
 export const PURPOSE_DECISIONS: Record<Purpose, string[]> = {
-  decisione: ["approved", "approved_with_conditions", "deferred", "rejected", "informational"],
-  ratifica: ["approved", "rejected", "deferred"],
-  revisione_a_posteriori: ["approved", "rejected", "deferred"],
-  campione: ["approved", "rejected", "deferred"],
-  informazione: ["informational"],
-  revoca: ["approved", "rejected", "deferred"],
+  decision: ["approved", "approved_with_conditions", "deferred", "rejected", "informational"],
+  ratification: ["approved", "rejected", "deferred"],
+  retrospective_review: ["approved", "rejected", "deferred"],
+  sample: ["approved", "rejected", "deferred"],
+  information: ["informational"],
+  revocation: ["approved", "rejected", "deferred"],
 };

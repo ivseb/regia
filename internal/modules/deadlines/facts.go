@@ -11,6 +11,6 @@ import (
 func RatificaNegata(ctx context.Context, tx pgx.Tx, elementID string) (bool, error) {
 	var n int
 	err := tx.QueryRow(ctx, `select count(*) from approval_steps st join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		where rq.element_id::text = $1 and st.ratification_outcome = 'non_ratificata'`, elementID).Scan(&n)
+		where rq.element_id::text = $1 and st.ratification_outcome = 'not_ratified'`, elementID).Scan(&n)
 	return n > 0, err
 }

@@ -76,9 +76,9 @@ func (s *Service) changePoints(ctx context.Context, tx pgx.Tx, c governance.Comp
 		out = append(out, governance.AgendaPoint{ElementID: id, Purpose: purpose})
 	}
 	rows, err = tx.Query(ctx, `select ch.element_id::text from changes ch
-		where ch.element_id is not null and ch.authorized_via = 'cab_ristretto'
+		where ch.element_id is not null and ch.authorized_via = 'restricted_cab'
 		  and not exists (select 1 from meeting_items i join meetings m on m.tenant_id = i.tenant_id and m.id = i.meeting_id
-		                  where i.element_id = ch.element_id and i.purpose = 'revisione_a_posteriori' and i.outcome in ('approved', 'rejected') and m.status <> 'cancelled')
+		                  where i.element_id = ch.element_id and i.purpose = 'retrospective_review' and i.outcome in ('approved', 'rejected') and m.status <> 'cancelled')
 		order by ch.authorized_at`)
 	if err != nil {
 		return nil, err

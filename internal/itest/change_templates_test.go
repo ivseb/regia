@@ -150,7 +150,7 @@ func TestModelloStandardCicloECheck(t *testing.T) {
 	e.pres.do("POST", "/api/v1/elements/"+m1["id"].(string)+"/transitions", map[string]any{"to": "In approvazione"}, http.StatusOK)
 	mt := e.pres.do("GET", "/api/v1/governance/meetings/"+mid, nil, http.StatusOK)
 	it := items(mt)["MCS-1"]
-	if it == nil || it["proposed"] != true || it["purpose"] != "decisione" || it["type"] != "change_model" {
+	if it == nil || it["proposed"] != true || it["purpose"] != "decision" || it["type"] != "change_model" {
 		t.Fatalf("punto iscritto da solo: %v", mt["items"])
 	}
 	// In approvazione la definizione non si cambia.
@@ -231,7 +231,7 @@ func TestModelloStandardCicloECheck(t *testing.T) {
 	// Una seduta nuova, alla convocazione, riceve il punto di revoca; il CAB la respinge: il modello torna a valere.
 	m2 := e.meeting(14)
 	cv := e.pres.do("POST", "/api/v1/governance/meetings/"+m2+"/status", map[string]any{"status": "convened"}, http.StatusOK)
-	if it := items(cv)["MCS-1"]; it == nil || it["purpose"] != "revoca" || it["proposed"] != true {
+	if it := items(cv)["MCS-1"]; it == nil || it["purpose"] != "revocation" || it["proposed"] != true {
 		t.Fatalf("punto di revoca: %v", cv["items"])
 	}
 	e.pres.do("POST", "/api/v1/governance/meetings/"+m2+"/status", map[string]any{"status": "held"}, http.StatusOK)
@@ -303,12 +303,12 @@ func TestOrdineDelGiornoPerScopo(t *testing.T) {
 	mid := e.meeting(7)
 	e.pres.do("POST", "/api/v1/governance/meetings/"+mid+"/status", map[string]any{"status": "convened"}, http.StatusOK)
 	// Altri punti con scopo diverso, aggiunti a mano.
-	e.pres.do("POST", "/api/v1/governance/meetings/"+mid+"/items", map[string]any{"element": m2["key"], "purpose": "revisione_a_posteriori"}, http.StatusOK)
+	e.pres.do("POST", "/api/v1/governance/meetings/"+mid+"/items", map[string]any{"element": m2["key"], "purpose": "retrospective_review"}, http.StatusOK)
 	e.pres.do("POST", "/api/v1/governance/meetings/"+mid+"/items", map[string]any{"element": m1["key"], "purpose": "inventato"}, http.StatusUnprocessableEntity)
 	e.hold(mid)
 	mt := e.pres.do("GET", "/api/v1/governance/meetings/"+mid, nil, http.StatusOK)
 	its := items(mt)
-	if its[m1["key"].(string)]["purpose"] != "decisione" || its[m2["key"].(string)]["purpose"] != "revisione_a_posteriori" {
+	if its[m1["key"].(string)]["purpose"] != "decision" || its[m2["key"].(string)]["purpose"] != "retrospective_review" {
 		t.Fatalf("scopi: %v", mt["items"])
 	}
 	url := func(k any) string { return "/api/v1/governance/meetings/" + mid + "/items/" + k.(string) + "/decision" }

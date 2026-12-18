@@ -8,10 +8,10 @@ import { useT } from "../i18n/react";
 
 export function SandboxBar() {
   const t = useT();
-  const state = useQuery({ queryKey: ["prova"], queryFn: provaApi.state, staleTime: 60_000 });
+  const state = useQuery({ queryKey: ["sandbox"], queryFn: provaApi.state, staleTime: 60_000 });
   const enter = useEnterTenant();
   const s = state.data;
-  if (!s || s.role !== "prova") return null;
+  if (!s || s.role !== "sandbox") return null;
   return (
     <div
       role="note"

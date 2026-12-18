@@ -42,7 +42,7 @@ func TestAIWiki(t *testing.T) {
 	demKey := dem["key"].(string)
 	pg := e.obj(e.ed.do("POST", "/api/v1/wiki/pages", map[string]any{"title": "Comitato IT", "body": "Segue " + demKey + ".\nCodice inesistente APP-NIENTE."}, http.StatusCreated)["page"])
 	pid := pg["id"].(string)
-	if pg["version"] != float64(1) || pg["updated_by"] != "persona" || pg["mine"] != true {
+	if pg["version"] != float64(1) || pg["updated_by"] != "person" || pg["mine"] != true {
 		t.Fatalf("pagina creata: %v", pg)
 	}
 	view := e.ed.do("GET", "/api/v1/wiki/pages/"+pid, nil, http.StatusOK)
@@ -54,7 +54,7 @@ func TestAIWiki(t *testing.T) {
 	// Versione di partenza vecchia: conflitto, niente si perde.
 	e.ed.do("PUT", "/api/v1/wiki/pages/"+pid, map[string]any{"title": "Comitato IT", "body": "altro", "base_version": 1}, http.StatusConflict)
 	hist := e.list(e.ed.do("GET", "/api/v1/wiki/pages/"+pid+"/history", nil, http.StatusOK)["items"])
-	if len(hist) != 2 || e.obj(hist[0])["op"] != "modifica" || e.obj(hist[0])["added"] != float64(1) || e.obj(hist[0])["latest"] != true {
+	if len(hist) != 2 || e.obj(hist[0])["op"] != "update" || e.obj(hist[0])["added"] != float64(1) || e.obj(hist[0])["latest"] != true {
 		t.Fatalf("storia: %v", hist)
 	}
 	diff := e.ed.do("GET", "/api/v1/wiki/pages/"+pid+"/versions/2", nil, http.StatusOK)
@@ -184,7 +184,7 @@ func TestAIWiki(t *testing.T) {
 			prio = e.obj(p)
 		}
 	}
-	if prio == nil || prio["updated_by"] != "assistente" {
+	if prio == nil || prio["updated_by"] != "assistant" {
 		t.Fatalf("pagina scritta dall'assistente: %v", prio)
 	}
 	body := e.obj(e.cur.do("GET", "/api/v1/wiki/pages/"+prio["id"].(string), nil, http.StatusOK)["page"])["body"].(string)
@@ -196,18 +196,18 @@ func TestAIWiki(t *testing.T) {
 	}
 	// Registro della wiki: la modifica dell'assistente si annulla (la pagina nuova si toglie).
 	logItems := e.list(e.cur.do("GET", "/api/v1/wiki/log", nil, http.StatusOK)["items"])
-	if r0 := e.obj(logItems[0]); r0["author"] != "assistente" || r0["page_title"] != "Le mie priorità" || r0["op"] != "crea" {
+	if r0 := e.obj(logItems[0]); r0["author"] != "assistant" || r0["page_title"] != "Le mie priorità" || r0["op"] != "create" {
 		t.Fatalf("registro: %v", logItems)
 	}
 	e.cur.do("POST", "/api/v1/wiki/revisions/"+e.obj(logItems[0])["id"].(string)+"/undo", nil, http.StatusOK)
 	e.cur.do("GET", "/api/v1/wiki/pages/"+prio["id"].(string), nil, http.StatusNotFound)
 	logItems = e.list(e.cur.do("GET", "/api/v1/wiki/log", nil, http.StatusOK)["items"])
-	if r0 := e.obj(logItems[0]); r0["op"] != "annulla" || r0["author"] != "persona" || r0["deleted"] != true {
+	if r0 := e.obj(logItems[0]); r0["op"] != "undo" || r0["author"] != "person" || r0["deleted"] != true {
 		t.Fatalf("annullamento nel registro: %v", logItems[0])
 	}
 	// Niente di nuovo: l'aggiornamento automatico non chiama il modello.
 	before := ownerCount(`select count(*) from ai_calls where tenant_id = $1 and feature = 'wiki'`, e.tid)
-	if run, err := e.api.AI().UpdateWiki(e.ctx, e.tid, curMember, false); err != nil || run.Outcome != "nulla" {
+	if run, err := e.api.AI().UpdateWiki(e.ctx, e.tid, curMember, false); err != nil || run.Outcome != "nothing" {
 		t.Fatalf("aggiornamento senza novità: %+v %v", run, err)
 	}
 	if after := ownerCount(`select count(*) from ai_calls where tenant_id = $1 and feature = 'wiki'`, e.tid); after != before {
@@ -281,7 +281,7 @@ func TestAIWiki(t *testing.T) {
 	if _, err := e.api.AI().UpdateWiki(e.ctx, e.tid, edMember, true); err == nil {
 		t.Fatal("aggiornamento oltre il budget")
 	}
-	if st := e.obj(e.ed.do("GET", "/api/v1/wiki", nil, http.StatusOK)["state"]); st["last_outcome"] != "errore" || !strings.HasPrefix(st["last_error"].(string), "ai.budget") {
+	if st := e.obj(e.ed.do("GET", "/api/v1/wiki", nil, http.StatusOK)["state"]); st["last_outcome"] != "error" || !strings.HasPrefix(st["last_error"].(string), "ai.budget") {
 		t.Fatalf("stato dopo il budget: %v", st)
 	}
 	// Seguito: la persona riceve un avviso, una volta sola finché l'aggiornamento non

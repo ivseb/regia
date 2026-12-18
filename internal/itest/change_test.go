@@ -206,7 +206,7 @@ func TestChangeCiclo(t *testing.T) {
 	// La scheda: rilasci collegati e autorizzazione in parole.
 	view := e.admin.do("GET", "/api/v1/changes/"+key, nil, http.StatusOK)
 	auth := chgObj(view["authorization"])
-	if auth["via"] != "responsabile" || len(chgList(view["releases"])) < 2 || view["in_production"] != true {
+	if auth["via"] != "owner" || len(chgList(view["releases"])) < 2 || view["in_production"] != true {
 		t.Fatalf("scheda: %v", view)
 	}
 	if len(chgList(view["applications"])) != 0 { // le applicazioni stanno nelle relazioni, non nella scheda
@@ -235,7 +235,7 @@ func TestChangeCiclo(t *testing.T) {
 		t.Fatalf("consegna con una verifica negativa: %d", r.status)
 	}
 	last := chgObj(items[3])["id"].(string)
-	got := save(e.ao, map[string]any{"items": []any{map[string]any{"id": last, "outcome": "non_applicabile", "note": "non pertinente"}}}, http.StatusOK)
+	got := save(e.ao, map[string]any{"items": []any{map[string]any{"id": last, "outcome": "not_applicable", "note": "non pertinente"}}}, http.StatusOK)
 	if got["open"].(float64) != 0 || got["failed"].(float64) != 0 {
 		t.Fatalf("verifiche chiuse: %v", got)
 	}

@@ -19,7 +19,7 @@ import (
 // chiuse e senza esiti negativi (fatti verifiche_aperte e verifiche_ko).
 
 // Esiti ammessi di una verifica.
-var Outcomes = []string{"da_fare", "ok", "ko", "non_applicabile"}
+var Outcomes = []string{"todo", "ok", "ko", "not_applicable"}
 
 // Verification è una voce delle verifiche dopo il rilascio.
 type Verification struct {
@@ -136,7 +136,7 @@ func (s *Service) verificationsOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	out := &Verifications{Change: el.Key, State: el.State, Items: items, Delivered: el.State == PhaseHandedOver || el.State == PhaseClosed}
 	for _, v := range items {
 		switch v.Outcome {
-		case "da_fare":
+		case "todo":
 			out.Open++
 		case "ko":
 			out.Failed++
@@ -190,18 +190,18 @@ func (s *Service) SaveVerifications(ctx context.Context, tx pgx.Tx, actor engine
 			if len([]rune(item)) > 300 {
 				return nil, engine.TooLong("item", 300, "voce troppo lunga")
 			}
-			outcome := "da_fare"
+			outcome := "todo"
 			if x.Outcome != nil {
 				outcome = *x.Outcome
 			}
 			if _, err := tx.Exec(ctx, `insert into change_verifications (tenant_id, id, change_id, ordinal, item, outcome, note, decided_by, decided_at)
-				select app_tenant(), $1, $2, coalesce(max(ordinal), 0) + 1, $3, $4, $5, case when $4 = 'da_fare' then null else $6::uuid end,
-				       case when $4 = 'da_fare' then null else now() end
+				select app_tenant(), $1, $2, coalesce(max(ordinal), 0) + 1, $3, $4, $5, case when $4 = 'todo' then null else $6::uuid end,
+				       case when $4 = 'todo' then null else now() end
 				from change_verifications where change_id = $2`, db.NewID(), id, item, outcome, deref2(x.Note), nullable(actor.MemberID)); err != nil {
 				return nil, err
 			}
 		case x.Remove:
-			tag, err := tx.Exec(ctx, `delete from change_verifications where id::text = $1 and change_id = $2 and outcome = 'da_fare'`, x.ID, id)
+			tag, err := tx.Exec(ctx, `delete from change_verifications where id::text = $1 and change_id = $2 and outcome = 'todo'`, x.ID, id)
 			if err != nil {
 				return nil, err
 			}
@@ -212,8 +212,8 @@ func (s *Service) SaveVerifications(ctx context.Context, tx pgx.Tx, actor engine
 			tag, err := tx.Exec(ctx, `update change_verifications set
 					outcome = coalesce($3, outcome),
 					note = coalesce($4, note),
-					decided_by = case when coalesce($3, outcome) = 'da_fare' then null else coalesce($5::uuid, decided_by) end,
-					decided_at = case when coalesce($3, outcome) = 'da_fare' then null else case when $3 is not null then now() else coalesce(decided_at, now()) end end
+					decided_by = case when coalesce($3, outcome) = 'todo' then null else coalesce($5::uuid, decided_by) end,
+					decided_at = case when coalesce($3, outcome) = 'todo' then null else case when $3 is not null then now() else coalesce(decided_at, now()) end end
 				where id::text = $1 and change_id = $2`, x.ID, id, x.Outcome, x.Note, nullable(actor.MemberID))
 			if err != nil {
 				return nil, err

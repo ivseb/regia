@@ -25,13 +25,13 @@ import (
 
 // Scopi di un punto dell'ordine del giorno.
 const (
-	PurposeDecision   = "decisione"
-	PurposePostReview = "revisione_a_posteriori"
-	PurposeSample     = "campione"
-	PurposeInfo       = "informazione"
-	PurposeRevoke     = "revoca"
+	PurposeDecision   = "decision"
+	PurposePostReview = "retrospective_review"
+	PurposeSample     = "sample"
+	PurposeInfo       = "information"
+	PurposeRevoke     = "revocation"
 	// PurposeRatify: decisioni prese dall'organo fuori seduta, da ratificare (ratification.go).
-	PurposeRatify = "ratifica"
+	PurposeRatify = "ratification"
 )
 
 // PurposeOrder è l'ordine in cui l'interfaccia raggruppa i punti.
@@ -294,7 +294,7 @@ func (s *Service) afterDecision(ctx context.Context, tx pgx.Tx, actor engine.Act
 func PostReviewState(ctx context.Context, tx pgx.Tx, elementID string) (string, error) {
 	var outcome *string
 	err := tx.QueryRow(ctx, `select i.outcome from meeting_items i join meetings m on m.tenant_id = i.tenant_id and m.id = i.meeting_id
-		where i.element_id::text = $1 and i.purpose = 'revisione_a_posteriori' and m.status <> 'cancelled'
+		where i.element_id::text = $1 and i.purpose = 'retrospective_review' and m.status <> 'cancelled'
 		order by (i.outcome is null or i.outcome = 'deferred') desc, i.decided_at desc nulls last, m.scheduled_at desc limit 1`, elementID).Scan(&outcome)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil

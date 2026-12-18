@@ -50,8 +50,8 @@ export default {
   "change.checkOutcome": "Esito della verifica: {item}",
   "change.checkNote": "Nota della verifica: {item}",
   "change.checkSave": "Registra",
-  "change.outcome.da_fare": "Da fare",
+  "change.outcome.todo": "Da fare",
   "change.outcome.ok": "Ok",
   "change.outcome.ko": "Negativa",
-  "change.outcome.non_applicabile": "Non applicabile",
+  "change.outcome.not_applicable": "Non applicabile",
 } satisfies Source;

@@ -244,7 +244,7 @@ func TestCampagnaCensimentoEScadenze(t *testing.T) {
 		t.Fatalf("workshop: %v", ws)
 	}
 	var purposes int
-	if err := testDB.Owner.QueryRow(ctx, `select count(*) from meeting_items where meeting_id = $1 and purpose = 'informazione'`, mt["id"]).Scan(&purposes); err != nil || purposes != 4 {
+	if err := testDB.Owner.QueryRow(ctx, `select count(*) from meeting_items where meeting_id = $1 and purpose = 'information'`, mt["id"]).Scan(&purposes); err != nil || purposes != 4 {
 		t.Fatalf("punti dell'ordine del giorno: %d %v", purposes, err)
 	}
 	if ws = c.admin.do("POST", "/api/v1/demand/campaigns/"+c.camp+"/workshop", map[string]any{"meeting_id": mt["id"], "group_value": c.alfa}, http.StatusOK); len(ws["added"].([]any)) != 0 || len(ws["already"].([]any)) != 4 {

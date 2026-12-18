@@ -82,7 +82,7 @@ func TestAmbienteProvaPromuovi(t *testing.T) {
 	adm.do("POST", "/api/v1/sandbox", nil, http.StatusUnprocessableEntity)
 	st := adm.do("GET", "/api/v1/sandbox", nil, http.StatusOK)
 	sbxID := obj(st["linked"])["tenant_id"].(string)
-	if st["role"] != "principale" || obj(st["linked"])["slug"] != slug+"-prova" || st["with_sample"] != true {
+	if st["role"] != "main" || obj(st["linked"])["slug"] != slug+"-prova" || st["with_sample"] != true {
 		t.Fatalf("stato dopo la creazione: %v", st)
 	}
 	// Nessuna fuga: la prova ha solo l'amministratore, nessun testo del principale, e il principale non ha righe della prova.
@@ -109,7 +109,7 @@ func TestAmbienteProvaPromuovi(t *testing.T) {
 
 	// Entra nella prova e cambia un processo e un campo.
 	sbxMember := obj(adm.do("POST", "/api/v1/me/tenant", map[string]any{"tenant_id": sbxID}, http.StatusOK)["active_tenant"])["member_id"]
-	if st := adm.do("GET", "/api/v1/sandbox", nil, http.StatusOK); st["role"] != "prova" {
+	if st := adm.do("GET", "/api/v1/sandbox", nil, http.StatusOK); st["role"] != "sandbox" {
 		t.Fatalf("nella prova: %v", st)
 	}
 	procs := adm.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK)

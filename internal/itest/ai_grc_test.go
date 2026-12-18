@@ -293,14 +293,14 @@ func TestAIGRC(t *testing.T) {
 	}
 	ed.do("POST", "/api/v1/ai/grc/notice/save", map[string]any{"notification": initial, "fields": save}, http.StatusForbidden)
 	sv := im.do("POST", "/api/v1/ai/grc/notice/save", map[string]any{"notification": initial, "fields": save}, http.StatusOK)
-	if obj(sv["notification"])["status"] != "draft" || obj(sv["version"])["version"] != 1.0 || obj(sv["version"])["source"] != "assistente" ||
+	if obj(sv["notification"])["status"] != "draft" || obj(sv["version"])["version"] != 1.0 || obj(sv["version"])["source"] != "assistant" ||
 		!strings.Contains(obj(sv["notification"])["content"].(string), "5299000000000000AB12") {
 		t.Fatalf("bozza salvata: %s", jsonString(sv))
 	}
 	// Da qui anche il salvataggio a mano è una versione; senza storia invece no (modulo identico).
 	im.do("PUT", "/api/v1/regulatory-notifications/"+initial+"/draft", map[string]any{"content": "Corretta a mano"}, http.StatusOK)
 	hist := im.do("GET", "/api/v1/regulatory-notifications/"+initial+"/drafts", nil, http.StatusOK)
-	if items := list(hist["items"]); len(items) != 2 || obj(items[0])["source"] != "persona" || obj(items[1])["source"] != "assistente" {
+	if items := list(hist["items"]); len(items) != 2 || obj(items[0])["source"] != "person" || obj(items[1])["source"] != "assistant" {
 		t.Fatalf("storia delle bozze: %s", jsonString(hist))
 	}
 	ed.do("GET", "/api/v1/regulatory-notifications/"+initial+"/drafts", nil, http.StatusForbidden)

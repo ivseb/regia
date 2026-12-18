@@ -51,8 +51,8 @@ export default {
   "change.checkOutcome": "Check outcome: {item}",
   "change.checkNote": "Check note: {item}",
   "change.checkSave": "Record",
-  "change.outcome.da_fare": "To do",
+  "change.outcome.todo": "To do",
   "change.outcome.ok": "Ok",
   "change.outcome.ko": "Negative",
-  "change.outcome.non_applicabile": "Not applicable",
+  "change.outcome.not_applicable": "Not applicable",
 } satisfies Translation<typeof it>;

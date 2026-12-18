@@ -1175,7 +1175,7 @@ function AgendaRow({
                 </button>
               </div>
             </div>
-          ) : !mode && purposeOf(it.purpose) !== "decisione" ? (
+          ) : !mode && purposeOf(it.purpose) !== "decision" ? (
             <EsitiScopo
               purpose={purposeOf(it.purpose)}
               quorumReached={m.quorum.reached}

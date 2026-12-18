@@ -417,7 +417,7 @@ func TestMonitoraggioPerEccezione(t *testing.T) {
 	e.admin.do("POST", "/api/v1/governance/meetings/"+m1+"/compose", nil, http.StatusOK)
 	mt := e.admin.do("POST", "/api/v1/governance/meetings/"+m1+"/compose", nil, http.StatusOK)
 	its := items(mt)
-	if len(its) != 1 || its[pa["key"].(string)]["purpose"] != "informazione" {
+	if len(its) != 1 || its[pa["key"].(string)]["purpose"] != "information" {
 		t.Fatalf("ordine del giorno del monitoraggio: %v", its)
 	}
 	// Una seconda seduta, con il punto ancora aperto nella prima, non lo ripete.

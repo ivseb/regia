@@ -16,7 +16,7 @@ import { ChangeApplications } from "./ChangeApplications";
 import { nomeAmbiente } from "../../environments";
 import { SupplierReports } from "../suppliers/Assignments";
 
-const OUTCOMES: ChangeOutcome[] = ["da_fare", "ok", "ko", "non_applicabile"];
+const OUTCOMES: ChangeOutcome[] = ["todo", "ok", "ko", "not_applicable"];
 
 export function ChangeSection({ refKey }: { refKey: string }) {
   const t = useT();
@@ -249,7 +249,7 @@ function Checks({ refKey }: { refKey: string }) {
                   {t("change.checkSave")}
                 </button>
               )}
-              {checks.can_edit && r.outcome === "da_fare" && removing !== r.id && (
+              {checks.can_edit && r.outcome === "todo" && removing !== r.id && (
                 <button
                   type="button"
                   className="touch-44 text-[12.5px] text-muted underline"

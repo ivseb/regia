@@ -666,10 +666,10 @@ test.describe("SDLC regolato", () => {
     });
     await call(admin, "POST", `/api/v1/governance/meetings/${seduta.id}/items`, {
       element: chg.key,
-      purpose: "revisione_a_posteriori",
+      purpose: "retrospective_review",
     });
     await page.goto(`/governance/meetings/${seduta.id}`);
-    await expect(page.getByTestId("scopo-revisione_a_posteriori")).toContainText("Revisioni a posteriori");
+    await expect(page.getByTestId("scopo-retrospective_review")).toContainText("Revisioni a posteriori");
     await expect(page.getByText(chg.title as string)).toBeVisible();
     await expectNoHorizontalScroll(page);
   });

@@ -235,8 +235,8 @@ export default {
   "settings.audit.action.waiver_class.update": "Waiver class changed",
   "settings.audit.action.devsecops.vuln_exception_renewed": "Vulnerability exception renewed",
   "settings.audit.action.devsecops.vuln_plan_step": "Remediation plan step done",
-  "settings.audit.action.governance.ratification.ratificata": "Off-session decision ratified",
-  "settings.audit.action.governance.ratification.non_ratificata": "Off-session decision not ratified",
+  "settings.audit.action.governance.ratification.ratified": "Off-session decision ratified",
+  "settings.audit.action.governance.ratification.not_ratified": "Off-session decision not ratified",
 
   "settings.audit.action.process.version_restore": "Process version restored as the draft",
 

@@ -21,7 +21,7 @@ import type { Key } from "../i18n/core";
 
 export function ProvaPage() {
   const t = useT();
-  const state = useQuery({ queryKey: ["prova"], queryFn: provaApi.state });
+  const state = useQuery({ queryKey: ["sandbox"], queryFn: provaApi.state });
   return (
     <>
       <PageHeader path={t("settings.prova.path")} title={t("settings.prova.title")} aiuto={t("settings.prova.intro")} />
@@ -62,7 +62,7 @@ function Create({ canManage }: { canManage: boolean }) {
   const create = useInvioUnico({
     mutationFn: () => provaApi.create(sample),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["prova"] });
+      qc.invalidateQueries({ queryKey: ["sandbox"] });
       qc.invalidateQueries({ queryKey: ["me"] });
     },
   });
@@ -96,12 +96,12 @@ function Linked({ s }: { s: ProvaState }) {
   const qc = useQueryClient();
   const enter = useEnterTenant();
   const [confirm, setConfirm] = useState(false);
-  const inProva = s.role === "prova";
+  const inProva = s.role === "sandbox";
   const recreate = useMutation({
     mutationFn: provaApi.recreate,
     onSuccess: () => {
       setConfirm(false);
-      qc.invalidateQueries({ queryKey: ["prova"] });
+      qc.invalidateQueries({ queryKey: ["sandbox"] });
     },
   });
   return (
@@ -171,7 +171,7 @@ function Linked({ s }: { s: ProvaState }) {
 function Promote({ inProva }: { inProva: boolean }) {
   const t = useT();
   const qc = useQueryClient();
-  const diff = useQuery({ queryKey: ["prova", "diff"], queryFn: provaApi.diff });
+  const diff = useQuery({ queryKey: ["sandbox", "diff"], queryFn: provaApi.diff });
   const [off, setOff] = useState<Set<string>>(new Set());
   const [touched, setTouched] = useState(false);
   const [done, setDone] = useState<number | null>(null);
@@ -186,9 +186,9 @@ function Promote({ inProva }: { inProva: boolean }) {
       setDone(r.promoted.length);
       setTouched(false);
       setOff(new Set());
-      qc.invalidateQueries({ queryKey: ["prova"] });
+      qc.invalidateQueries({ queryKey: ["sandbox"] });
       // Le pagine di configurazione del principale mostrano subito il nuovo.
-      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "me" && q.queryKey[0] !== "prova" });
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "me" && q.queryKey[0] !== "sandbox" });
     },
   });
   const toggle = (i: ProvaItem) => {
@@ -479,7 +479,7 @@ function diffDefinitions(
 
 function History() {
   const t = useT();
-  const h = useQuery({ queryKey: ["prova", "storico"], queryFn: provaApi.history });
+  const h = useQuery({ queryKey: ["sandbox", "history"], queryFn: provaApi.history });
   const rows = h.data?.items ?? [];
   return (
     <section className="flex flex-col" aria-label={t("settings.prova.storico.title")}>

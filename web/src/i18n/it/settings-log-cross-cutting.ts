@@ -244,8 +244,8 @@ export default {
   "settings.audit.action.waiver_class.update": "Classe di deroga modificata",
   "settings.audit.action.devsecops.vuln_exception_renewed": "Eccezione sulle vulnerabilità rinnovata",
   "settings.audit.action.devsecops.vuln_plan_step": "Tappa del piano di rimedio fatta",
-  "settings.audit.action.governance.ratification.ratificata": "Decisione fuori seduta ratificata",
-  "settings.audit.action.governance.ratification.non_ratificata": "Decisione fuori seduta non ratificata",
+  "settings.audit.action.governance.ratification.ratified": "Decisione fuori seduta ratificata",
+  "settings.audit.action.governance.ratification.not_ratified": "Decisione fuori seduta non ratificata",
 
   // Registro di audit: etichette delle azioni dei ripristini («Torna a questa versione»).
   // Una frase breve al participio, per chi non è tecnico. Il test internal/platform/audit/labels_test.go

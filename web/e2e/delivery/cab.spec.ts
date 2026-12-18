@@ -60,7 +60,7 @@ test("seduta del CAB: i punti stanno raggruppati per scopo, con gli esiti dello 
   });
   await call(admin.req, "POST", `/api/v1/governance/meetings/${meeting.id}/items`, {
     element: m.key,
-    purpose: "revisione_a_posteriori",
+    purpose: "retrospective_review",
   });
   await call(admin.req, "POST", `/api/v1/governance/meetings/${meeting.id}/status`, { status: "held" });
   await call(admin.req, "PUT", `/api/v1/governance/meetings/${meeting.id}/attendance`, {
@@ -68,7 +68,7 @@ test("seduta del CAB: i punti stanno raggruppati per scopo, con gli esiti dello 
   });
   await login(page, "admin");
   await page.goto(`/governance/meetings/${meeting.id}`);
-  await expect(page.getByTestId("scopo-revisione_a_posteriori")).toContainText("Revisioni a posteriori");
+  await expect(page.getByTestId("scopo-retrospective_review")).toContainText("Revisioni a posteriori");
   await expect(page.getByRole("button", { name: "Conferma l'esito" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Non confermato" })).toBeVisible();
   await page.getByRole("button", { name: "Conferma l'esito" }).click();

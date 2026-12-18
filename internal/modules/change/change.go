@@ -166,7 +166,7 @@ func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f en
 	}
 	var open, ko int
 	if ca != nil {
-		if err := tx.QueryRow(ctx, `select count(*) filter (where outcome = 'da_fare'), count(*) filter (where outcome = 'ko')
+		if err := tx.QueryRow(ctx, `select count(*) filter (where outcome = 'todo'), count(*) filter (where outcome = 'ko')
 			from change_verifications where change_id = $1`, ca.ID).Scan(&open, &ko); err != nil {
 			return err
 		}

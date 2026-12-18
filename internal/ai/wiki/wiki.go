@@ -37,17 +37,17 @@ import (
 
 // Autori di una modifica.
 const (
-	AuthorPerson    = "persona"
-	AuthorAssistant = "assistente"
+	AuthorPerson    = "person"
+	AuthorAssistant = "assistant"
 )
 
 // Operazioni della storia.
 const (
-	OpCreate  = "crea"
-	OpEdit    = "modifica"
-	OpDelete  = "elimina"
-	OpRestore = "ripristina"
-	OpUndo    = "annulla"
+	OpCreate  = "create"
+	OpEdit    = "update"
+	OpDelete  = "delete"
+	OpRestore = "restore"
+	OpUndo    = "undo"
 )
 
 // Limiti.
@@ -839,7 +839,7 @@ func Add(ctx context.Context, tx pgx.Tx, eng *engine.Service, actor engine.Actor
 		if err != nil {
 			return nil, err // inesistente o non visibile: 404 come per la scheda
 		}
-		kind, elementID = "elemento", el.ID
+		kind, elementID = "element", el.ID
 		key := el.Key
 		if key == "" {
 			key = el.ID
@@ -850,7 +850,7 @@ func Add(ctx context.Context, tx pgx.Tx, eng *engine.Service, actor engine.Actor
 		}
 		note = "Aggiunto " + key
 	} else {
-		kind = "risposta"
+		kind = "answer"
 		var b strings.Builder
 		for _, l := range strings.Split(in.Text, "\n") {
 			b.WriteString("> " + l + "\n")

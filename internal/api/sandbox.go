@@ -109,10 +109,10 @@ func (s *Server) provaEnv(ctx context.Context, tx pgx.Tx, p *auth.Principal, ip 
 		return nil, err
 	}
 	if link == nil {
-		return nil, engine.InvalidCode("validation.sandbox.not_linked", "prova", "non c'è nessun ambiente di prova collegato")
+		return nil, engine.InvalidCode("validation.sandbox.not_linked", "sandbox", "non c'è nessun ambiente di prova collegato")
 	}
 	env := &provaEnv{Role: link.Role, Member: map[string]string{}, Actor: map[string]engine.Actor{}}
-	if link.Role == "principale" {
+	if link.Role == "main" {
 		env.MainID, env.SbxID = p.TenantID, link.Linked
 	} else {
 		env.MainID, env.SbxID = link.Linked, p.TenantID
@@ -233,11 +233,11 @@ func (s *Server) provaCreate(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if err != nil {
 			return err
 		}
-		if l != nil && l.Role == "prova" {
-			return engine.InvalidCode("validation.sandbox.in_sandbox", "prova", "questo è già un ambiente di prova")
+		if l != nil && l.Role == "sandbox" {
+			return engine.InvalidCode("validation.sandbox.in_sandbox", "sandbox", "questo è già un ambiente di prova")
 		}
 		if l != nil {
-			return engine.InvalidCode("validation.sandbox.exists", "prova", "esiste già un ambiente di prova collegato")
+			return engine.InvalidCode("validation.sandbox.exists", "sandbox", "esiste già un ambiente di prova collegato")
 		}
 		_ = tx.QueryRow(ctx, "select locale from tenant_language").Scan(&lang)
 		return nil
@@ -257,7 +257,7 @@ func (s *Server) provaCreate(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	created, err := tenant.Create(ctx, s.db, tenant.CreateInput{Slug: base + "-prova", Name: mainName + " (prova)", AdminEmail: p.Email,
 		AdminName: p.DisplayName, BaseCurrency: currency, Language: lang})
 	if errors.Is(err, tenant.ErrSlugTaken) {
-		s.engineError(w, r, engine.InvalidCode("validation.sandbox.slug_taken", "prova", "esiste già un tenant con l'identificativo della prova"))
+		s.engineError(w, r, engine.InvalidCode("validation.sandbox.slug_taken", "sandbox", "esiste già un tenant con l'identificativo della prova"))
 		return
 	}
 	if err != nil {
@@ -267,7 +267,7 @@ func (s *Server) provaCreate(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	ip := clientIP(r)
 	err = s.db.InTenant(ctx, p.TenantID, dbRW, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `insert into sandbox_links (tenant_id, role, linked_tenant_id, with_sample, created_by)
-			values (app_tenant(), 'principale', $1, $2, $3)`, created.TenantID, in.Sample, p.MemberID); err != nil {
+			values (app_tenant(), 'main', $1, $2, $3)`, created.TenantID, in.Sample, p.MemberID); err != nil {
 			return err
 		}
 		if err := copyConfig(ctx, tx, p.TenantID, created.TenantID, created.AdminMemberID, in.Sample); err != nil {
@@ -278,7 +278,7 @@ func (s *Server) provaCreate(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			return err
 		}
 		if _, err := tx.Exec(ctx, `insert into sandbox_links (tenant_id, role, linked_tenant_id, with_sample, created_by, baseline)
-			values (app_tenant(), 'prova', $1, $2, $3, $4)`, p.TenantID, in.Sample, created.AdminMemberID, baselineOf(snap)); err != nil {
+			values (app_tenant(), 'sandbox', $1, $2, $3, $4)`, p.TenantID, in.Sample, created.AdminMemberID, baselineOf(snap)); err != nil {
 			return err
 		}
 		env := &provaEnv{Member: map[string]string{p.TenantID: p.MemberID, created.TenantID: created.AdminMemberID}}

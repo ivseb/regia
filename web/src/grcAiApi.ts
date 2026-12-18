@@ -68,7 +68,7 @@ export type DraftVersion = {
   version: number;
   content: string;
   fields: { num: string; name: string; value: string; status: FieldStatus; source?: string; hint?: string }[];
-  source: "assistente" | "persona";
+  source: "assistant" | "person";
   created_by: string;
   created_at: string;
 };

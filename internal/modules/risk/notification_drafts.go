@@ -20,8 +20,8 @@ import (
 
 // Fonti di una versione.
 const (
-	DraftByAssistant = "assistente"
-	DraftByPerson    = "persona"
+	DraftByAssistant = "assistant"
+	DraftByPerson    = "person"
 )
 
 // NoticeField è un campo del modello di notifica com'è stato salvato.

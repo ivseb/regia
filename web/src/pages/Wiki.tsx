@@ -86,7 +86,7 @@ function lastRun(t: ReturnType<typeof useT>, st: WikiState): string {
   if (!st.last_run_at) return t("ai.wiki.ai.never");
   const when = ago(st.last_run_at);
   if (st.last_outcome === "ok") return t("ai.wiki.ai.lastOk", { when, count: st.last_pages });
-  if (st.last_outcome === "nulla") return t("ai.wiki.ai.lastNothing", { when });
+  if (st.last_outcome === "nothing") return t("ai.wiki.ai.lastNothing", { when });
   const code = st.last_error ?? "";
   const reason = code.startsWith("ai.budget")
     ? t("ai.wiki.ai.error.budget")

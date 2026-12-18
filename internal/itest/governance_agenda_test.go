@@ -156,7 +156,7 @@ func TestAgendaPubblicazioneEPrenotazione(t *testing.T) {
 	// Il punto è all'ordine del giorno, con scopo «decisione», non proposto dal sistema.
 	m := a.seg.do("GET", "/api/v1/governance/meetings/"+w1, nil, http.StatusOK)
 	items := a.list(m["items"])
-	if len(items) != 1 || a.obj(items[0])["key"] != keyA || a.obj(items[0])["purpose"] != "decisione" || a.obj(items[0])["proposed"] != false {
+	if len(items) != 1 || a.obj(items[0])["key"] != keyA || a.obj(items[0])["purpose"] != "decision" || a.obj(items[0])["proposed"] != false {
 		t.Fatalf("ordine del giorno: %v", m["items"])
 	}
 	// Due volte la stessa: 422; un secondo elemento ci sta; il terzo trova la finestra piena.

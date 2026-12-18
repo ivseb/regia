@@ -2,7 +2,7 @@
 // rilascio, elenco di partenza delle verifiche.
 import { call } from "./api";
 
-export type ChangeOutcome = "da_fare" | "ok" | "ko" | "non_applicabile";
+export type ChangeOutcome = "todo" | "ok" | "ko" | "not_applicable";
 
 export type ChangeAuthorization = { via: string; via_text: string; by?: string; at: string | null; ref?: string };
 export type ChangeDecisionStep = {

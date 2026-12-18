@@ -229,7 +229,7 @@ func TestDerogheUniformiEccezioni(t *testing.T) {
 	var outcome, decision string
 	var ratifiedIn *string
 	if err := d.Owner.QueryRow(ctx, `select ratification_outcome, ratified_meeting_id::text, decision from approval_steps where tenant_id = $1 and ratification_outcome is not null`,
-		ten.TenantID).Scan(&outcome, &ratifiedIn, &decision); err != nil || outcome != "non_ratificata" || ratifiedIn == nil || *ratifiedIn != meeting || decision != "approved" {
+		ten.TenantID).Scan(&outcome, &ratifiedIn, &decision); err != nil || outcome != "not_ratified" || ratifiedIn == nil || *ratifiedIn != meeting || decision != "approved" {
 		t.Fatalf("passo dopo la non ratifica (resta approvato): %s %v %s %v", outcome, ratifiedIn, decision, err)
 	}
 	// La non ratifica non annulla: il piano vale ancora; lascia il fatto, un'attività, una notifica al richiedente e l'audit.
@@ -243,7 +243,7 @@ func TestDerogheUniformiEccezioni(t *testing.T) {
 		t.Fatal("ratifica_negata non vale per un'altra applicazione")
 	}
 	var n int
-	if err := d.Owner.QueryRow(ctx, `select count(*) from audit_log where tenant_id = $1 and action = 'governance.ratification.non_ratificata'`, ten.TenantID).Scan(&n); err != nil || n != 1 {
+	if err := d.Owner.QueryRow(ctx, `select count(*) from audit_log where tenant_id = $1 and action = 'governance.ratification.not_ratified'`, ten.TenantID).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("audit della ratifica: %d %v", n, err)
 	}
 	if err := d.Owner.QueryRow(ctx, `select count(*) from notifications where tenant_id = $1 and kind = 'approval' and payload->>'event' = 'not_ratified'`, ten.TenantID).Scan(&n); err != nil || n != 1 {
@@ -487,7 +487,7 @@ func TestDerogheUniformiEccezioni(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.Owner.QueryRow(ctx, `select count(*) from approval_steps where tenant_id = $1 and ratification_outcome = 'ratificata'`, ten.TenantID).Scan(&n); err != nil || n != 1 {
+	if err := d.Owner.QueryRow(ctx, `select count(*) from approval_steps where tenant_id = $1 and ratification_outcome = 'ratified'`, ten.TenantID).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("passi ratificati: %d %v", n, err)
 	}
 	if got := ratifyList(t, d, ten.TenantID, bodyID); len(got) != 0 {

@@ -74,17 +74,17 @@ func TestRatificaFuoriSeduta(t *testing.T) {
 		}
 		return n
 	}
-	if n := count(`select count(*) from approval_steps where tenant_id = $1 and ratified_meeting_id::text = $2 and ratification_outcome = 'ratificata' and decision = 'approved'`, mid); n != 1 {
+	if n := count(`select count(*) from approval_steps where tenant_id = $1 and ratified_meeting_id::text = $2 and ratification_outcome = 'ratified' and decision = 'approved'`, mid); n != 1 {
 		t.Fatalf("passi ratificati: %d", n)
 	}
 	// La non ratifica non annulla: il passo resta approvato.
-	if n := count(`select count(*) from approval_steps where tenant_id = $1 and ratified_meeting_id::text = $2 and ratification_outcome = 'non_ratificata' and decision = 'approved'`, mid); n != 1 {
+	if n := count(`select count(*) from approval_steps where tenant_id = $1 and ratified_meeting_id::text = $2 and ratification_outcome = 'not_ratified' and decision = 'approved'`, mid); n != 1 {
 		t.Fatalf("passi non ratificati: %d", n)
 	}
 	if n := count(`select count(*) from activities a where a.tenant_id = $1 and a.kind = 'ratification'`); n != 2 {
 		t.Fatalf("attività di ratifica: %d", n)
 	}
-	if n := count(`select count(*) from audit_log where tenant_id = $1 and action in ('governance.ratification.ratificata', 'governance.ratification.non_ratificata')`); n != 2 {
+	if n := count(`select count(*) from audit_log where tenant_id = $1 and action in ('governance.ratification.ratified', 'governance.ratification.not_ratified')`); n != 2 {
 		t.Fatalf("audit: %d", n)
 	}
 	// Il richiedente viene avvisato di entrambe.
@@ -114,7 +114,7 @@ func TestRatificaInOrdineDelGiorno(t *testing.T) {
 	mid := mt["id"].(string)
 	mt = c.seg.do("POST", "/api/v1/governance/meetings/"+mid+"/compose", nil, http.StatusOK)
 	it := items(mt)[key]
-	if it == nil || it["purpose"] != "ratifica" || len(c.list(mt["items"])) != 1 {
+	if it == nil || it["purpose"] != "ratification" || len(c.list(mt["items"])) != 1 {
 		t.Fatalf("punto di ratifica iscritto: %v", mt["items"])
 	}
 	// Ricomporre non lo duplica.
@@ -132,7 +132,7 @@ func TestRatificaInOrdineDelGiorno(t *testing.T) {
 	}
 	var n int
 	if err := testDB.Owner.QueryRow(context.Background(), `select count(*) from approval_steps where tenant_id = $1 and ratified_meeting_id::text = $2
-		and ratification_outcome = 'ratificata' and decision = 'approved'`, c.e.tenantID, mid).Scan(&n); err != nil || n != 1 {
+		and ratification_outcome = 'ratified' and decision = 'approved'`, c.e.tenantID, mid).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("passo ratificato in seduta: %d %v", n, err)
 	}
 }

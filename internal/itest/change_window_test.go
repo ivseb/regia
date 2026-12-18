@@ -97,7 +97,7 @@ func newChgEnv(t *testing.T, prefix string) *chgEnv {
 		e.exec(`update elements set fields = (fields - $4::text[]) || $2::jsonb where tenant_id = $3 and id = $1`, e.el[n], string(raw), ce.ten.TenantID,
 			[]string{devsecops.FieldChangeStart, devsecops.FieldChangeEnd, devsecops.FieldChangeModel})
 		if authorized {
-			e.exec(`update changes set authorized_at = now(), authorized_via = 'responsabile' where tenant_id = $1 and number = $2`, ce.ten.TenantID, n)
+			e.exec(`update changes set authorized_at = now(), authorized_via = 'owner' where tenant_id = $1 and number = $2`, ce.ten.TenantID, n)
 		} else {
 			e.exec(`update changes set authorized_at = null, authorized_via = null where tenant_id = $1 and number = $2`, ce.ten.TenantID, n)
 		}

@@ -1,7 +1,7 @@
 // Ambiente di prova e promuovi: vedi internal/api/sandbox.go.
 import { call, type Definition } from "./api";
 
-export type ProvaRole = "none" | "principale" | "prova";
+export type ProvaRole = "none" | "main" | "sandbox";
 export type ProvaState = {
   role: ProvaRole;
   linked?: { tenant_id: string; slug: string; name: string };

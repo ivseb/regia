@@ -77,7 +77,7 @@ var azioniDinamiche = []string{
 	"devsecops.vuln_take", "devsecops.vuln_start", "devsecops.vuln_resolve", "devsecops.vuln_false_positive",
 	"devsecops.vuln_reopen", "devsecops.vuln_assign", "devsecops.vuln_exception_revoked", "devsecops.vuln_exception_expired",
 	// governance/ratification.go («"governance.ratification." + esito») e testmgmt/acceptance.go («"testing.acceptance." + stato»).
-	"governance.ratification.ratificata", "governance.ratification.non_ratificata",
+	"governance.ratification.ratified", "governance.ratification.not_ratified",
 	"testing.acceptance.signed", "testing.acceptance.rejected", "testing.acceptance.withdrawn",
 }
 

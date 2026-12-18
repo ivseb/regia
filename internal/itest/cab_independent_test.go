@@ -93,7 +93,7 @@ func TestCABEmergenzaRatifica(t *testing.T) {
 	mid := e.admin.do("POST", root+"/meetings", map[string]any{"body_id": bid, "scheduled_at": start.Add(24 * time.Hour).Format(time.RFC3339)}, 201)["id"].(string)
 	meeting := root + "/meetings/" + mid
 	m := e.admin.do("POST", meeting+"/status", map[string]any{"status": "held"}, 200)
-	if it := items(m)[key]; it == nil || it["purpose"] != "ratifica" {
+	if it := items(m)[key]; it == nil || it["purpose"] != "ratification" {
 		t.Fatalf("ordine del giorno %v", m["items"])
 	}
 	e.admin.do("PUT", meeting+"/attendance", map[string]any{"attendance": []any{map[string]any{"member_id": e.ao.member, "present": true}}}, 200)

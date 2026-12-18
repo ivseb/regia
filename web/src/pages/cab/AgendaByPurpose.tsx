@@ -8,7 +8,7 @@ import type { Key } from "../../i18n/core";
 
 /** Lo scopo noto di un punto; un punto senza scopo (server vecchio) è una decisione. */
 export const purposeOf = (p: string | undefined): Purpose =>
-  (PURPOSES as readonly string[]).includes(p ?? "") ? (p as Purpose) : "decisione";
+  (PURPOSES as readonly string[]).includes(p ?? "") ? (p as Purpose) : "decision";
 
 export type Gruppo<T> = { purpose: Purpose; items: T[]; first: number };
 
@@ -26,7 +26,7 @@ export function groupByPurpose<T extends { purpose?: string }>(items: T[]): Grup
 }
 
 /** Le intestazioni dei gruppi servono se c'è più di uno scopo, o se l'unico non è la decisione. */
-export const showHeads = (g: Gruppo<unknown>[]) => g.length > 1 || (g.length === 1 && g[0].purpose !== "decisione");
+export const showHeads = (g: Gruppo<unknown>[]) => g.length > 1 || (g.length === 1 && g[0].purpose !== "decision");
 
 export function IntestazioneScopo({ purpose, count }: { purpose: Purpose; count: number }) {
   const t = useT();
@@ -44,28 +44,28 @@ export function IntestazioneScopo({ purpose, count }: { purpose: Purpose; count:
 /** Il nome dell'esito di un punto con uno scopo particolare; undefined se vale il nome di sempre. */
 export function esitoScopo(purpose: string | undefined, outcome: string): Key | undefined {
   const p = purposeOf(purpose);
-  if (p === "decisione" || p === "informazione") return undefined;
+  if (p === "decision" || p === "information") return undefined;
   return `cab.esito.${p}.${outcome}` as Key;
 }
 
 /** Gli esiti che il punto ammette senza passare dal modulo delle condizioni: approvata, respinta e rinviata. */
 const SCELTE: Partial<Record<Purpose, { outcome: string; primary?: boolean; danger?: boolean; reason?: boolean }[]>> = {
-  revisione_a_posteriori: [
+  retrospective_review: [
     { outcome: "approved", primary: true },
     { outcome: "rejected", danger: true, reason: true },
     { outcome: "deferred", reason: true },
   ],
-  campione: [
+  sample: [
     { outcome: "approved", primary: true },
     { outcome: "rejected", danger: true, reason: true },
     { outcome: "deferred", reason: true },
   ],
-  ratifica: [
+  ratification: [
     { outcome: "approved", primary: true },
     { outcome: "rejected", danger: true, reason: true },
     { outcome: "deferred", reason: true },
   ],
-  revoca: [
+  revocation: [
     { outcome: "approved", danger: true },
     { outcome: "rejected", primary: true, reason: true },
     { outcome: "deferred", reason: true },
@@ -87,7 +87,7 @@ export function EsitiScopo({
   setMode: (mode: string) => void;
 }) {
   const t = useT();
-  if (purpose === "informazione") {
+  if (purpose === "information") {
     return (
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary py-1.5" disabled={pending} onClick={() => attempt("informational")}>

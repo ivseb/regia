@@ -28,18 +28,18 @@ const DECISION: Record<string, Key> = {
   informational: "releases.certificazione.fascicolo.dec.informational",
 };
 const CHECK: Record<string, Key> = {
-  da_fare: "releases.certificazione.fascicolo.check.da_fare",
+  todo: "releases.certificazione.fascicolo.check.todo",
   ok: "releases.certificazione.fascicolo.check.ok",
   ko: "releases.certificazione.fascicolo.check.ko",
-  non_applicabile: "releases.certificazione.fascicolo.check.non_applicabile",
+  not_applicable: "releases.certificazione.fascicolo.check.not_applicable",
 };
 
 const VIA: Record<string, Key> = {
   standard: "releases.certificazione.fascicolo.via.standard",
-  responsabile: "releases.certificazione.fascicolo.via.responsabile",
+  owner: "releases.certificazione.fascicolo.via.owner",
   cab: "releases.certificazione.fascicolo.via.cab",
-  cab_ristretto: "releases.certificazione.fascicolo.via.cab_ristretto",
-  esterno: "releases.certificazione.fascicolo.via.esterno",
+  restricted_cab: "releases.certificazione.fascicolo.via.restricted_cab",
+  external: "releases.certificazione.fascicolo.via.external",
 };
 
 /** La via dell'autorizzazione nella lingua corrente (il testo italiano del server è solo il ripiego). */

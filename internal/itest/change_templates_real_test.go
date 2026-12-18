@@ -139,10 +139,10 @@ func TestChangeModelloStandardECAB(t *testing.T) {
 	for k, it := range its {
 		purposes[k], _ = it["purpose"].(string)
 	}
-	if purposes[ke] != "revisione_a_posteriori" || (purposes[k1] == purposes[k3]) || !((purposes[k1] == "campione" && purposes[k3] == "informazione") || (purposes[k1] == "informazione" && purposes[k3] == "campione")) {
+	if purposes[ke] != "retrospective_review" || (purposes[k1] == purposes[k3]) || !((purposes[k1] == "sample" && purposes[k3] == "information") || (purposes[k1] == "information" && purposes[k3] == "sample")) {
 		t.Fatalf("punti del CAB: %v", purposes)
 	}
-	if purposes[kh] != "decisione" {
+	if purposes[kh] != "decision" {
 		t.Fatalf("il rischio alto aspetta la decisione del CAB: %v", purposes)
 	}
 	// La revisione a posteriori si decide: confermata. Il fatto del change lo dice.

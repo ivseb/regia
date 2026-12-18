@@ -18,10 +18,10 @@ import (
 // Vie dell'autorizzazione di un change.
 const (
 	ChangeViaStandard     = "standard"      // modello standard approvato dal CAB
-	ChangeViaResponsabile = "responsabile"  // responsabile dell'applicazione
+	ChangeViaResponsabile = "owner"  // responsabile dell'applicazione
 	ChangeViaCAB          = "cab"           // CAB in seduta
-	ChangeViaCABRistretto = "cab_ristretto" // CAB ristretto, per le emergenze
-	ChangeViaEsterno      = "esterno"       // sistema esterno (connettore ITSM)
+	ChangeViaCABRistretto = "restricted_cab" // CAB ristretto, per le emergenze
+	ChangeViaEsterno      = "external"       // sistema esterno (connettore ITSM)
 )
 
 // ChangeAuth è lo stato di autorizzazione di un change dell'anagrafica.

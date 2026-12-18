@@ -729,7 +729,7 @@ export function describe(
     case "notification":
       if (field === "draft_version")
         return (
-          h(added?.source === "assistente" ? "notificationDraftAi" : "notificationDraft", {
+          h(added?.source === "assistant" ? "notificationDraftAi" : "notificationDraft", {
             scheme: s(added?.scheme ?? ""),
             version: s(added?.version ?? ""),
           }) + (added?.stage ? ` · ${s(added.stage)}` : "")
