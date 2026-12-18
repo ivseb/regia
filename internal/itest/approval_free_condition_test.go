@@ -207,7 +207,7 @@ func TestWorkPackageRuleWithProjectFacts(t *testing.T) {
 		}
 	}
 	if !visto {
-		t.Fatalf("l'editor non propone project.metodologia: %v", meta["facts"])
+		t.Fatalf("l'editor non propone project.methodology: %v", meta["facts"])
 	}
 
 	// Le due regole di apertura valgono solo se il progetto non è correttivo.
@@ -218,7 +218,7 @@ func TestWorkPackageRuleWithProjectFacts(t *testing.T) {
 		if m["key"] != "security_assessment_wp" && m["key"] != "architecture_assessment_wp" {
 			continue
 		}
-		cond := "-project.metodologia: correttivo"
+		cond := "-project.methodology: correttivo"
 		if w, _ := m["when"].(string); w != "" {
 			cond = w + " " + cond
 		}

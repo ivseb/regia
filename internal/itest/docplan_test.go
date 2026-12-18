@@ -40,7 +40,7 @@ func TestPianoDocumentale(t *testing.T) {
 			{"key": "analysis", "name": "Analisi dei requisiti", "condition": "project_size: Media oppure project_size: Grande",
 				"phase": "Analisi", "author_role": "business_owner", "reviewer_role": "project_manager", "approver_role": "sponsor", "template": "policy", "source": "Procedura interna di progetto"},
 			{"key": "closure", "name": "Chiusura formale", "condition": "project_size: Grande", "phase": "Rilascio",
-				"author_role": "business_owner", "template": "minutes"},
+				"author_role": "business_owner", "template": "verbale"},
 		},
 	}
 	pm.do("PUT", "/api/v1/projects/document-plan", plan, http.StatusForbidden)
@@ -451,8 +451,8 @@ func TestDocumentPlanAuthorGroup(t *testing.T) {
 	admin.do("PUT", "/api/v1/projects/document-plan", map[string]any{
 		"settings": map[string]any{"space_key": "DOC", "gate_mode": "block"},
 		"rows": []map[string]any{
-			{"key": "minutes", "name": "Verbale di avvio", "condition": "project_size: Grande", "author_group": "Redattori", "template": "minutes"},
-			{"key": "memo", "name": "Nota di chiusura", "condition": "project_size: Grande", "author_group": "Redattori", "template": "minutes"},
+			{"key": "minutes", "name": "Verbale di avvio", "condition": "project_size: Grande", "author_group": "Redattori", "template": "verbale"},
+			{"key": "memo", "name": "Nota di chiusura", "condition": "project_size: Grande", "author_group": "Redattori", "template": "verbale"},
 		},
 	}, http.StatusOK)
 	pk := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Archivio sinistri", "template": "mixed"}, http.StatusCreated)["key"].(string)

@@ -9,6 +9,7 @@
 --     proposte in attesa.
 -- Si può ripetere.
 
+drop table if exists pg_temp.grc_rule_map;
 create temporary table grc_rule_map (it text primary key, en text not null) on commit drop;
 insert into grc_rule_map values ('dora_funzioni_critiche', 'dora_critical_functions'), ('gdpr_dati_personali', 'gdpr_personal_data');
 

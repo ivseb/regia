@@ -121,7 +121,7 @@ func TestQuestionnaires(t *testing.T) {
 
 	// --- Fatti per il costruttore e permessi dell'editor.
 	facts := admin.do("GET", "/api/v1/review-config/template-facts", nil, http.StatusOK)
-	if !strings.Contains(jsonString(facts["request"]), `"key":"stato"`) || !strings.Contains(jsonString(facts["impact"]), `"key":"richiesta.stato"`) {
+	if !strings.Contains(jsonString(facts["request"]), `"key":"state"`) || !strings.Contains(jsonString(facts["impact"]), `"key":"richiesta.state"`) {
 		t.Fatalf("fatti per le condizioni: %s", jsonString(facts))
 	}
 	man.do("GET", "/api/v1/review-config/template-facts", nil, http.StatusForbidden)

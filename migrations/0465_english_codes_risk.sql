@@ -10,9 +10,11 @@
 --   - le proposte di matrice in attesa della seconda firma.
 -- Le chiavi scelte dall'organizzazione che non vengono dal pacchetto di partenza restano come sono.
 
+drop table if exists pg_temp.risk_band_map;
 create temporary table risk_band_map (it text primary key, en text not null) on commit drop;
 insert into risk_band_map values ('basso', 'low'), ('medio', 'medium'), ('alto', 'high'), ('critico', 'critical');
 
+drop table if exists pg_temp.risk_criterion_map;
 create temporary table risk_criterion_map (it text primary key, en text not null) on commit drop;
 insert into risk_criterion_map values
   ('servizi_critici', 'critical_services'), ('perdita_dati', 'data_losses'), ('clienti', 'clients'),
@@ -20,11 +22,13 @@ insert into risk_criterion_map values
   ('reputazione', 'reputational_impact'), ('perturbazione', 'service_disruption'),
   ('perdita_economica', 'financial_loss'), ('danni_a_terzi', 'harm_to_others');
 
+drop table if exists pg_temp.risk_stage_map;
 create temporary table risk_stage_map (it text primary key, en text not null) on commit drop;
 insert into risk_stage_map values
   ('iniziale', 'initial'), ('intermedia', 'intermediate'), ('finale', 'final'),
   ('preallarme', 'early_warning'), ('notifica', 'notification'), ('volontaria', 'voluntary');
 
+drop table if exists pg_temp.risk_column_map;
 create temporary table risk_column_map (it text primary key, en text not null) on commit drop;
 insert into risk_column_map values
   ('registro.lei', 'register.lei'), ('registro.nome', 'register.name'),

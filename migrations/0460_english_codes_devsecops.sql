@@ -7,18 +7,19 @@
 -- aderente, parziale, fuori_politica, non_in_pipeline): le condizioni salvate che confrontano quel fatto
 -- con i valori di prima si riscrivono, solo nella clausola del fatto.
 
+drop table if exists pg_temp.dso_class_map;
 create temporary table dso_class_map (it text primary key, en text not null) on commit drop;
 insert into dso_class_map (it, en) values
   ('funzione_critica', 'critical_function'),
   ('criticita_alta', 'high_criticality'),
   ('altre', 'others');
 
-create function pg_temp.dso_class(k text) returns text language sql stable as $$
+create or replace function pg_temp.dso_class(k text) returns text language sql stable as $$
   select coalesce((select en from dso_class_map where it = k), k)
 $$;
 
 -- Le chiavi di una definizione della politica: quelle delle classi e quella di riserva.
-create function pg_temp.dso_policy_keys(d jsonb) returns text[] language sql immutable as $$
+create or replace function pg_temp.dso_policy_keys(d jsonb) returns text[] language sql immutable as $$
   select coalesce(array_agg(k), '{}') from (
     select c ->> 'key' as k
       from jsonb_array_elements(case when jsonb_typeof(d -> 'classes') = 'array' then d -> 'classes' else '[]' end) c
@@ -27,7 +28,7 @@ create function pg_temp.dso_policy_keys(d jsonb) returns text[] language sql imm
   ) x where k is not null
 $$;
 
-create function pg_temp.dso_policy(d jsonb) returns jsonb language plpgsql stable as $$
+create or replace function pg_temp.dso_policy(d jsonb) returns jsonb language plpgsql stable as $$
 begin
   if jsonb_typeof(d -> 'classes') = 'array' then
     d := jsonb_set(d, '{classes}', (
@@ -54,7 +55,7 @@ update pipeline_adoptions a set class_key = pg_temp.dso_class(a.class_key)
 
 -- Valori del fatto nella sua clausola: «pipeline_adherence: parziale, fuori_politica» diventa
 -- «pipeline_adherence: partial, out_of_policy». Gli altri fatti con valori uguali non si toccano.
-create function pg_temp.dso_cond(s text) returns text language plpgsql stable as $$
+create or replace function pg_temp.dso_cond(s text) returns text language plpgsql stable as $$
 declare
   r record;
 begin
@@ -72,7 +73,7 @@ end
 $$;
 
 -- Le stringhe di condizione dentro un documento JSON (stesse chiavi della riscrittura dei fatti).
-create function pg_temp.dso_json(j jsonb) returns jsonb language plpgsql stable as $$
+create or replace function pg_temp.dso_json(j jsonb) returns jsonb language plpgsql stable as $$
 declare
   k text;
   v jsonb;

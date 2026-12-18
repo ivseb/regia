@@ -296,7 +296,7 @@ func TestGRCRisks(t *testing.T) {
 	if it := reg("?treatment=accept"); len(it) != 2 {
 		t.Fatalf("filtro trattamento: %d", len(it))
 	}
-	if it := reg("?level=medio&category=Terze%20parti"); len(it) != 1 || obj(it[0])["key"] != r1Key {
+	if it := reg("?level=medium&category=Terze%20parti"); len(it) != 1 || obj(it[0])["key"] != r1Key {
 		t.Fatalf("filtro livello e categoria: %v", it)
 	}
 	if it := reg("?linked=" + apps["REP"]); len(it) != 1 || obj(it[0])["key"] != r3Key {

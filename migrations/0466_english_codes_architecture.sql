@@ -8,11 +8,13 @@
 --     nello schema degli attributi dei tipi di relazione.
 -- Le condizioni salvate con le parole italiane continuano a valere: il fatto porta anche quelle.
 
+drop table if exists pg_temp.data_kind_map;
 create temporary table data_kind_map (it text primary key, en text not null) on commit drop;
 insert into data_kind_map values
   ('personali', 'personal'), ('particolari', 'special'), ('giudiziari', 'judicial'), ('finanziari', 'financial'),
   ('credenziali', 'credentials'), ('aziendali', 'company_only'), ('nessuno', 'none');
 
+drop table if exists pg_temp.data_class_map;
 create temporary table data_class_map (it text primary key, en text not null) on commit drop;
 insert into data_class_map values
   ('pubblici', 'public'), ('interni', 'internal'), ('riservati', 'confidential'), ('personali', 'personal'), ('particolari', 'special');

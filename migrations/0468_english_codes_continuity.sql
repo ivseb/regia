@@ -7,6 +7,7 @@
 -- inglese (aggiunta a mano); la griglia segue la configurazione a cui appartiene. I nomi mostrati e la
 -- versione delle impostazioni non cambiano. Si può ripetere.
 
+drop table if exists pg_temp.continuity_key_map;
 create temporary table continuity_key_map (kind text, it text, en text, primary key (kind, it)) on commit drop;
 insert into continuity_key_map values
   ('categories', 'economico', 'economic'), ('categories', 'normativo', 'regulatory'),
