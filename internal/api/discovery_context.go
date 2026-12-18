@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -20,7 +21,10 @@ type discoveryEvidence struct {
 	Topics       []string              `json:"topics"`
 	Applications []guideMatch          `json:"applications"`
 	Documents    []knowledge.SearchHit `json:"documents"`
-	Repository   string                `json:"repository,omitempty"`
+	Related      []relatedItem         `json:"related,omitempty"`
+	Repositories []string              `json:"repositories,omitempty"`
+	PartialWork  bool                  `json:"partial_work,omitempty"`
+	MoreRepos    bool                  `json:"more_repos,omitempty"`
 	Files        []github.Evidence     `json:"files,omitempty"`
 	Partial      bool                  `json:"partial,omitempty"`
 	Unavailable  bool                  `json:"unavailable,omitempty"`
@@ -30,9 +34,15 @@ func (s *Server) relatedEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 	if !in.Private || in.Project != "" {
 		return engine.ErrForbidden
 	}
-	// A follow-up question is passed separately to the model. Only reviewed sources
-	// can change the evidence a user is asked to approve.
+	// The question can narrow the search but never becomes a cited source.
+	// Use a bounded plain text field, never an expression from the caller.
 	materials := []string{c.Goal}
+	if focus := strings.TrimSpace(in.Mapping["focus"]); focus != "" {
+		if len([]rune(focus)) > 800 {
+			return engine.ErrForbidden
+		}
+		materials = append([]string{focus}, materials...)
+	}
 	for i, body := range c.Texts {
 		// Clip each source separately to keep the preview bounded for long interviews.
 		runes := []rune(body)
@@ -42,11 +52,22 @@ func (s *Server) relatedEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 		materials = append(materials, c.Labels[i]+" "+string(runes))
 	}
 	topics := dsc.Topics(materials...)
+	if len(in.Mapping["focus"]) > 0 {
+		// Keep a term from the latest question even after many long interviews.
+		focus := dsc.Topics(in.Mapping["focus"])
+		terms := slices.Clone(focus[:min(3, len(focus))])
+		for _, term := range topics {
+			if !slices.Contains(terms, term) {
+				terms = append(terms, term)
+			}
+		}
+		topics = terms[:min(len(terms), 12)]
+	}
 	info := &discoveryEvidence{Topics: topics}
 	c.Company = info
 	if !e.off["architecture"] && e.actor.Has("element.read") {
 		query := guideExclusions.ReplaceAllString(strings.Join(materials, " "), " ")
-		terms := dsc.Topics(query)
+		terms := dsc.Topics(in.Mapping["focus"], query)
 		search := []rune(strings.Join(terms, " ") + " " + strings.Join(guideTokens(query), " "))
 		if len(search) > 1 {
 			item, err := s.discoveryContext(tx, e, h, discoveryRequest{Kind: "architecture", Text: string(search[:min(4900, len(search))])})
@@ -73,17 +94,49 @@ func (s *Server) relatedEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 			c.add(hit.Key+" · "+hit.Title, excerpt.String())
 		}
 	}
-	if repo := in.Mapping["repo"]; repo != "" {
-		if !e.admin || s.gh == nil || e.off["devsecops"] || !slices.Contains(allowed, repo) {
-			return engine.ErrForbidden
-		}
-		info.Repository = repo
+	linked, err := s.operationalEvidence(tx, e, h, c, materials)
+	if err != nil {
+		return err
+	}
+	repo := in.Mapping["repo"]
+	if repo == "" {
+		return nil
+	}
+	if !e.admin || s.gh == nil || e.off["devsecops"] {
+		return engine.ErrForbidden
+	}
+	if repo == "@auto" {
+		info.Repositories, info.MoreRepos = chooseRepositories(allowed, linked, topics)
+	} else if slices.Contains(allowed, repo) {
+		info.Repositories = []string{repo}
+	} else {
+		return engine.ErrForbidden
 	}
 	return nil
 }
 
+// Prefer mappings confirmed on the application. Do not query arbitrary repositories
+// when no repository matches and the choice would be ambiguous.
+func chooseRepositories(allowed, linked, topics []string) ([]string, bool) {
+	var found []string
+	for _, mapped := range linked {
+		for _, repo := range allowed {
+			if strings.EqualFold(repo, mapped) && !slices.Contains(found, repo) {
+				found = append(found, repo)
+			}
+		}
+	}
+	for _, repo := range allowed {
+		_, name, _ := strings.Cut(strings.ToLower(repo), "/")
+		if !slices.Contains(found, repo) && (len(allowed) == 1 || slices.ContainsFunc(topics, func(t string) bool { return len(t) >= 3 && strings.Contains(name, t) })) {
+			found = append(found, repo)
+		}
+	}
+	return found[:min(3, len(found))], len(found) > 3
+}
+
 func (s *Server) exploreCode(ctx context.Context, tenant string, info *discoveryEvidence) {
-	if info.Repository == "" {
+	if len(info.Repositories) == 0 {
 		return
 	}
 	terms := slices.Clone(info.Topics)
@@ -92,9 +145,27 @@ func (s *Server) exploreCode(ctx context.Context, tenant string, info *discovery
 	}
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
-	var err error
-	info.Files, info.Partial, err = s.gh.DiscoverEvidence(ctx, tenant, info.Repository, terms)
-	info.Unavailable = err != nil
+	// Collect in repository order so identical previews have identical fingerprints.
+	type result struct {
+		files   []github.Evidence
+		partial bool
+		err     error
+	}
+	results := make([]result, len(info.Repositories))
+	var group sync.WaitGroup
+	for i, repo := range info.Repositories {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			results[i].files, results[i].partial, results[i].err = s.gh.DiscoverEvidence(ctx, tenant, repo, terms)
+		}()
+	}
+	group.Wait()
+	for _, r := range results {
+		info.Unavailable = info.Unavailable || r.err != nil
+		info.Partial = info.Partial || r.partial
+		info.Files = append(info.Files, r.files...)
+	}
 }
 
 // Include the exact file snippets and the permission-scoped material in the digest.

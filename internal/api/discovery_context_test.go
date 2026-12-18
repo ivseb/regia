@@ -1,0 +1,20 @@
+package api
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestDiscoveryAllowedRepositories(t *testing.T) {
+	allowed := []string{"a/discovery", "ops/ledger", "org/web", "org/tax", "org/misc"}
+	repos, more := chooseRepositories(allowed, []string{"org/TAX", "private/hidden", "ORG/TAX", "org/web", "ops/ledger"}, []string{"discovery"})
+	if !slices.Equal(repos, []string{"org/tax", "org/web", "ops/ledger"}) || !more {
+		t.Fatal(repos, more)
+	}
+	if x, _ := chooseRepositories(allowed, []string{"private/misc"}, []string{"different"}); len(x) != 0 {
+		t.Fatal(x)
+	}
+	if x, _ := chooseRepositories(nil, []string{"private/hidden"}, nil); len(x) != 0 {
+		t.Fatal(x)
+	}
+}

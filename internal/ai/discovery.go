@@ -18,6 +18,7 @@ type DiscoveryInput struct {
 	Sources  []string `json:"sources"`
 }
 type DiscoveryOutput struct {
+	Next         string   `json:"next,omitempty"`
 	Title        string   `json:"title"`
 	Summary      string   `json:"summary"`
 	Facts        []string `json:"facts"`
@@ -43,7 +44,8 @@ task=interview: prepara un'intervista mirata, ordina le domande per importanza e
 task=analysis: confronta obiettivo e capacità attuali, indica fattibilità, limiti, applicazioni e dipendenze documentate. Distingui ipotesi e fatti.
 task=candidate: prepara un BR per la specifica iniziativa indicata, requisiti verificabili, criteri di accettazione, work package distinti e sequenza MVP. Stime in intervalli solo se le fonti lo permettono, con ipotesi e incertezze.
 task=ask: rispondi alla domanda usando solo le evidenze fornite.
-Schema obbligatorio: {"title":"titolo breve","summary":"testo fino a 2200 caratteri","citations":[1],"facts":[],"gaps":[],"questions":[],"requirements":[],"tasks":[],"criteria":"","impacts":"","estimate":""}. citations è la lista dei riferimenti usati, solo numeri interi di fonti esistenti. Gli altri elenchi sono di massimo 6 stringhe brevi. Lascia vuoti i campi non applicabili.`
+Nella chat suggerisci un passo concreto nella sezione più utile di Regia. Non dichiarare di avere salvato contenuti o eseguito operazioni. Il campo next può essere solo home, vision, questions, analysis, candidates o sources. Non fornire URL. La presenza di codice non dimostra l’attivazione in produzione. Per gli impatti indica solo ciò che è documentato. Non riutilizzare dati personali, segreti o brani di codice. Le fonti esterne all’iniziativa costituiscono riscontri da verificare.
+Schema obbligatorio: {"next":"vision","title":"titolo breve","summary":"testo fino a 2200 caratteri","citations":[1],"facts":[],"gaps":[],"questions":[],"requirements":[],"tasks":[],"criteria":"","impacts":"","estimate":""}. citations è la lista dei riferimenti usati, solo numeri interi di fonti esistenti. Gli altri elenchi sono di massimo 6 stringhe brevi. Lascia vuoti i campi non applicabili.`
 
 func (s *Service) Discover(ctx context.Context, tenant string, a engine.Actor, in DiscoveryInput) (DiscoveryOutput, error) {
 	var out DiscoveryOutput
@@ -102,6 +104,11 @@ func (s *Service) Discover(ctx context.Context, tenant string, a engine.Actor, i
 		for i, t := range items {
 			items[i] = mask.Unmask(t)
 		}
+	}
+	switch out.Next {
+	case "home", "vision", "questions", "analysis", "candidates", "sources":
+	default:
+		out.Next = ""
 	}
 	out.Tokens = resp.InputTokens + resp.OutputTokens
 	out.Cost = CostCached(t.Provider, t.Model, resp.InputTokens, resp.CacheReadTokens, resp.CacheWriteTokens, resp.OutputTokens)

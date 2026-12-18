@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -57,6 +58,48 @@ func TestDiscoveryPinnedTree(t *testing.T) {
 	}
 	files, partial, err := c.SourcePaths(context.Background(), "lab/catalog", "abcd")
 	if err != nil || !partial || !slices.Equal(files, []string{"app.ts"}) {
+		t.Fatal(files, partial, err)
+	}
+}
+
+func TestDiscoveryReferencesStayInsidePinnedTree(t *testing.T) {
+	tree := []string{"src/acquisti.ts", "src/helper.ts", "src/lib/Policy.ts", "src/lib/secret.ts", "vendor/lib.ts", "ignored/other.ts"}
+	source := map[string]string{
+		"src/acquisti.ts": `import {check} from "./helper"
+import external from "https://example.test/x"
+import value from "./lib/secret"
+check()`,
+		"src/helper.ts": `import {Policy} from './lib/Policy'
+export function check(){ return Policy() }`,
+		"src/lib/Policy.ts": strings.Repeat("// unrelated context\n", 210) + "export function Policy(){return acquisti.verify()}",
+	}
+	read := func(name string) ([]byte, error) {
+		b, ok := source[name]
+		if !ok {
+			t.Fatalf("out of scope read: %s", name)
+		}
+		return []byte(b), nil
+	}
+	files, _, err := walkEvidence(context.Background(), "org/source", "abc", tree, []string{"acquisti"}, false, read)
+	if err != nil || len(files) != 3 || files[1].Via != "src/acquisti.ts" || files[2].Via != "src/helper.ts" || files[2].Line < 200 || !strings.Contains(files[2].Text, "acquisti.verify") || !strings.Contains(files[2].Reference(), "@abc#L") {
+		t.Fatalf("incomplete references: %+v, %v", files, err)
+	}
+}
+
+func TestDiscoveryEntryPointAndSensitiveContent(t *testing.T) {
+	tree := []string{"main.go", "pkg/work/guard.go", "pkg/work/entry.go"}
+	read := func(name string) ([]byte, error) {
+		switch name {
+		case "main.go":
+			return []byte("package main\nimport \"org/pkg/work\""), nil
+		case "pkg/work/guard.go":
+			return []byte("func valid(){ /* autorizzazione */ }"), nil
+		default:
+			return []byte(`const password="sample-value" // autorizzazione`), nil
+		}
+	}
+	files, partial, err := walkEvidence(context.Background(), "org/source", "abc", tree, []string{"autorizzazione"}, false, read)
+	if err != nil || !partial || len(files) != 1 || files[0].Path != tree[1] {
 		t.Fatal(files, partial, err)
 	}
 }

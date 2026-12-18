@@ -2,6 +2,7 @@ package itest
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http/httptest"
 	"os"
@@ -219,5 +220,67 @@ func TestDiscoveryBranches(t *testing.T) {
 	after := links()
 	if after[ids[1]]["demand"] != b["demand"] || after[ids[1]]["version"] != float64(2) || after[ids[0]]["project"] != a["project"] {
 		t.Fatal(after)
+	}
+}
+
+// A reader can compare two workspaces only until access to the second is revoked.
+// Even before revocation, source text and unconfirmed drafts stay local to it.
+func TestDiscoveryContextRevocation(t *testing.T) {
+	e := newSGEnv(t, "cross")
+	admin := login(t, e.srv.URL, "admin@"+e.slug+".test", testPassword)
+	reader := e.member("editor", tenant.MemberInput{Roles: []string{"editor"}})
+	admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]bool{"discovery": true}}, 200)
+	provider := admin.do("POST", "/api/v1/ai/providers", map[string]any{"kind": "fake", "name": "Context test"}, 201)
+	admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": provider["id"], "model": "finto-approfondito"}}, 200)
+	const path = "/api/v1/discovery"
+	post := func(u *user, url string, rev int, action string, body map[string]any, status int) map[string]any {
+		body["action"] = action
+		body["tenant"] = e.tenantID
+		body["rev"] = rev
+		return u.do("POST", url, body, status)
+	}
+	create := func(title string) string {
+		return path + "/" + post(admin, path, 0, "create", map[string]any{"title": title, "text": "fatturazione elettronica"}, 200)["id"].(string)
+	}
+	one, two := create("Fatturazione"), create("Fatturazione accordi")
+	grant := func(url string) {
+		post(admin, url, 1, "invite", map[string]any{"member": reader.member, "access": "read"}, 200)
+	}
+	grant(one)
+	preview := func() map[string]any {
+		return post(reader, one+"/assist", 2, "explore", map[string]any{"kind": "auto", "private": true}, 200)
+	}
+	if strings.Contains(fmt.Sprint(preview()), "accordi") {
+		t.Fatal("uninvited discovery")
+	}
+	grant(two)
+	post(admin, two, 2, "source", map[string]any{"kind": "note", "private": true, "title": "Hidden", "text": "fatturazione SEGRETO"}, 200)
+	post(admin, two, 2, "note", map[string]any{"kind": "vision", "content": map[string]any{"title": "Vision", "body": "CONFERMATO", "confirmed": true}}, 200)
+	snapshot := preview()
+	if out := fmt.Sprint(snapshot); !strings.Contains(out, "CONFERMATO") || strings.Contains(out, "SEGRETO") {
+		t.Fatal(out)
+	}
+	run := map[string]any{"kind": "auto", "private": true, "consent": true, "mapping": map[string]string{"snapshot": snapshot["snapshot"].(string)}}
+	post(reader, one+"/assist", 2, "vision", run, 200)
+	post(reader, one+"/assist", 2, "explore", map[string]any{"kind": "auto", "private": true, "mapping": map[string]string{"repo": "@auto"}}, 403)
+	post(admin, two, 3, "revoke", map[string]any{"member": reader.member}, 200)
+	post(reader, one+"/assist", 2, "vision", run, 409)
+	if out := fmt.Sprint(preview()); strings.Contains(out, "accordi") || strings.Contains(out, "CONFERMATO") {
+		t.Fatal(out)
+	}
+
+	sponsor := e.member("sponsor", tenant.MemberInput{Roles: []string{"editor"}})
+	request := admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Fatturazione pagamenti", "sponsor_id": sponsor.member}, 201)
+	url := "/api/v1/elements/" + request["id"].(string)
+	admin.do("POST", url+"/transitions", map[string]any{"to": "Inviata"}, 200)
+	before := preview()
+	if !strings.Contains(fmt.Sprint(before), "Fatturazione pagamenti") {
+		t.Fatal("missing visible demand", before)
+	}
+	run["mapping"] = map[string]string{"snapshot": before["snapshot"].(string)}
+	admin.do("PUT", url+"/confidential", map[string]any{"on": true, "members": []string{admin.member}}, 200)
+	post(reader, one+"/assist", 2, "vision", run, 409)
+	if strings.Contains(fmt.Sprint(preview()), "Fatturazione pagamenti") {
+		t.Fatal("restricted demand disclosed")
 	}
 }

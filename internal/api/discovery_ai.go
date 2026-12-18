@@ -65,7 +65,7 @@ func (s *Server) discoveryInput(tx pgx.Tx, e *discoveryEnv, id string, in discov
 		}
 	}
 	preview := in.Action == "explore" && in.Kind == "auto" && in.Private
-	if !preview && (!in.Consent || !slices.Contains([]string{"vision", "interview", "analysis", "candidate", "ask", "synthesis"}, in.Action)) || !model || s.ai == nil || len(in.Selected) > 20 || len(in.Text) > 3000 {
+	if !preview && (!in.Consent || !slices.Contains([]string{"vision", "interview", "analysis", "candidate", "ask", "synthesis"}, in.Action)) || !model || s.ai == nil || len(in.Selected) > 20 || len([]rune(in.Text)) > 3000 {
 		return c, engine.ErrForbidden
 	}
 	if !in.Private && (in.Project != "" || in.Kind != "" || h.Access == "read") {
@@ -80,7 +80,7 @@ func (s *Server) discoveryInput(tx pgx.Tx, e *discoveryEnv, id string, in discov
 		c.Model += "/" + quick.Provider.ID + "@" + quick.Model
 	}
 	c.Goal = h.Title + "\n" + h.Goal
-	c.Scope = h.Access
+	c.Scope = h.Access + "|" + e.p.MemberID + "|" + id
 	for _, ref := range in.Selected {
 		sid, version, ok := strings.Cut(ref, ":")
 		if !ok || !engine.IsUUID(sid) {
@@ -94,7 +94,7 @@ func (s *Server) discoveryInput(tx pgx.Tx, e *discoveryEnv, id string, in discov
 		}
 		c.add(title+" · v"+v, body)
 	}
-	rows, err := tx.Query(e.ctx, `select kind,content from (select distinct on(id) id,kind,content,version from discovery_notes where discovery_id=$1 and kind in('vision','decision','question') order by id,version desc) t where content->>'confirmed'='true' order by kind desc,id limit 12`, id)
+	rows, err := tx.Query(e.ctx, `select kind,content from (select distinct on(id) id,kind,content,version from discovery_notes where discovery_id=$1 and kind in('vision','decision','question','analysis','candidate') order by id,version desc) t where content->>'confirmed'='true' order by case kind when 'vision' then 0 when 'decision' then 1 when 'question' then 2 else 3 end,id limit 18`, id)
 	if err != nil {
 		return c, err
 	}
@@ -105,12 +105,16 @@ func (s *Server) discoveryInput(tx pgx.Tx, e *discoveryEnv, id string, in discov
 			rows.Close()
 			return c, err
 		}
-		c.add(kind+" · "+p.Title, p.Body+" "+p.Answer)
+		body := p.Body + " " + p.Answer
+		if kind == "analysis" || kind == "candidate" {
+			body = shortEvidence(body+" "+strings.Join(p.Requirements, " ")+" "+p.Impacts, 1800)
+		}
+		c.add(kind+" · "+p.Title, body)
 	}
 	if err = rows.Err(); err != nil {
 		return c, err
 	}
-	if len(c.Texts) == 0 && (in.Action == "synthesis" || in.Action == "explore" || in.Action == "vision" || in.Action == "interview" || in.Action == "ask") {
+	if len(c.Texts) == 0 {
 		c.add(h.Title, h.Goal)
 	}
 	if in.Kind == "auto" {
@@ -192,7 +196,7 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 		for i, t := range c.Texts {
 			total += len(t)
 			for _, part := range discoveryChunks(t) {
-				if len(work) >= 48 {
+				if len(work) >= 100 {
 					return engine.InvalidValue("sources", "Seleziona meno fonti per questa analisi.")
 				}
 				work = append(work, discoveryPart{dsc.Hash("dsc2|" + lang + "|" + c.Model + "|" + c.Scope + "|" + part), part, i})
@@ -213,6 +217,9 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 					work[i].text = summary
 				}
 			}
+		}
+		if len(missing) > 48 {
+			return engine.InvalidValue("sources", "Riduci le fonti della sintesi.")
 		}
 		return nil
 	})
@@ -240,7 +247,28 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 			return
 		}
 	}
+	readRepos := map[string]bool{}
+	if input.Project != "" {
+		readRepos[input.Project] = true
+	}
 	recheck := func(tx pgx.Tx) error {
+		if err := e.checkDiscoveryRights(tx); err != nil {
+			return err
+		}
+		// If a connector was disabled during a read or a name is ambiguous
+		// across GitHub hosts, do not release its source to the user or model.
+		for repo := range readRepos {
+			var unique bool
+			if x := tx.QueryRow(ctx, `select count(*)=1 from connector_repositories r
+			  join integrations i on (i.tenant_id,i.id)=(r.tenant_id,r.integration_id)
+			  where i.active and i.kind='github' and lower(r.full_name)=lower($1)
+			  and r.missing_since is null and not r.archived`, repo).Scan(&unique); x != nil {
+				return x
+			}
+			if !unique {
+				return engine.ErrConflict
+			}
+		}
 		fresh, x := s.discoveryInput(tx, e, id, input)
 		if x != nil {
 			return x
@@ -253,13 +281,16 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 	if c.Company != nil {
 		info := *c.Company
 		s.exploreCode(ctx, p.TenantID, &info)
+		for _, file := range info.Files {
+			readRepos[file.Repo] = true
+		}
 		digest := info.digest(before)
 		if input.Action == "explore" {
 			err = s.discoveryTx(e, false, func(tx pgx.Tx) error {
 				if x := recheck(tx); x != nil {
 					return x
 				}
-				if info.Repository != "" {
+				if len(info.Repositories) > 0 {
 					return e.auditDiscovery(tx, id, "repository.read", map[string]any{"files": len(info.Files)})
 				}
 				return nil
@@ -277,7 +308,7 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 		}
 		for _, f := range info.Files {
 			work = append(work, discoveryPart{text: f.Text, index: len(c.Texts)})
-			c.add(f.Repo+"/"+f.Path+"@"+f.Commit, f.Text)
+			c.add(f.Reference(), f.Text)
 		}
 	}
 	if input.Action == "file" {
@@ -352,4 +383,25 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 		return
 	}
 	writeJSON(w, 200, map[string]any{"result": out, "labels": c.Labels, "personal": input.Private, "cost": out.Cost, "tokens": out.Tokens})
+}
+
+// A role or a membership may be revoked while the provider is working.
+func (e *discoveryEnv) checkDiscoveryRights(tx pgx.Tx) error {
+	var active bool
+	if err := tx.QueryRow(e.ctx, `select exists(select from members where id=app_member() and member_type='standard' and status='active' and (access_until is null or access_until>now()))`).Scan(&active); err != nil {
+		return err
+	}
+	if !active {
+		return engine.ErrForbidden
+	}
+	now, err := auth.MemberPermissions(e.ctx, tx, auth.Membership{TenantID: e.p.TenantID, MemberID: e.p.MemberID, MemberType: e.p.MemberType})
+	if err != nil {
+		return err
+	}
+	for _, perm := range e.actor.Permissions {
+		if !slices.Contains(now, perm) {
+			return engine.ErrForbidden
+		}
+	}
+	return nil
 }

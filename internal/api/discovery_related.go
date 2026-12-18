@@ -1,0 +1,214 @@
+package api
+
+import (
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+	"regia/internal/engine"
+	"regia/internal/modules/devsecops"
+	"regia/internal/platform/rbac"
+)
+
+// Only link to routes constructed by Regia. Neither retrieved text nor model
+// output may supply a URL or select a tool.
+type relatedItem struct {
+	Key    string `json:"key"`
+	Title  string `json:"title"`
+	Detail string `json:"detail"`
+	Kind   string `json:"kind"`
+}
+
+func (c *discoveryContext) related(kind, key, title, detail string) {
+	item := relatedItem{key, shortEvidence(title, 150), shortEvidence(detail, 450), kind}
+	c.Company.Related = append(c.Company.Related, item)
+	c.add(item.Kind+" · "+item.Key+" · "+item.Title, item.Detail)
+}
+
+func shortEvidence(text string, maxLen int) string {
+	r := []rune(strings.Join(strings.Fields(text), " "))
+	if len(r) > maxLen {
+		return string(r[:maxLen]) + "…"
+	}
+	return string(r)
+}
+
+// Explicit type allowlist. An element becoming searchable should not
+// automatically make it eligible for processing by a model.
+var discoveryAreas = map[string]string{
+	"business_request": "demand", "project": "projects", "work_package": "projects", "milestone": "projects",
+	"requirement": "projects", "change_request": "projects", "program": "projects",
+	"task": "work", "story": "work", "epic": "work", "bug": "work",
+	"risk": "grc", "incident": "grc", "control": "grc", "ict_provider": "grc",
+	"test_case": "testing", "bia": "continuity", "resilience_test": "continuity", "change": "devsecops",
+}
+var discoveryCVE = regexp.MustCompile(`(?i)\bCVE-[0-9]{4}-[0-9]{4,12}\b`)
+var discoveryExplicitKey = regexp.MustCompile(`\b[A-Z][A-Z0-9_]{0,19}-[1-9][0-9]{0,12}\b`)
+
+func (s *Server) relatedWork(tx pgx.Tx, e *discoveryEnv, c *discoveryContext, materials []string, changes bool) error {
+	// Use the ordinary engine, including confidential parents, space and type visibility.
+	// Never pass free text as the query language.
+	terms := discoveryExplicitKey.FindAllString(strings.Join(materials, " "), 3)
+	for _, topic := range c.Company.Topics[:min(6, len(c.Company.Topics))] {
+		terms = append(terms, `"`+topic+`"`)
+	}
+	seen := map[string]bool{}
+	counts := map[string]int{}
+	for _, term := range terms {
+		page, err := s.eng.Search(e.ctx, tx, e.actor, term, 15, "")
+		if err != nil {
+			return err
+		}
+		for _, el := range page.Items {
+			area, ok := discoveryAreas[el.TypeKey]
+			if el.TypeKey == "control" && !e.admin && !e.p.Can(rbac.GRCRead) {
+				continue
+			}
+			if !ok || e.off[area] || el.Key == "" || seen[el.Key] || counts[area] >= 3 || el.TypeKey == "change" && !changes || !engine.CanReadType(e.actor, el.TypeKey) {
+				continue
+			}
+			seen[el.Key] = true
+			counts[area]++
+			c.related("element", el.Key, el.Title, el.TypeName+" · "+el.State+" · "+el.BodyText)
+			if len(seen) >= 12 {
+				c.Company.PartialWork = true
+				return nil
+			}
+		}
+	}
+	return nil
+}
+
+// Other initiatives supply only their objective and latest confirmed Vision.
+// Never search interviews or use an administrator's temporary override here.
+func relatedVisions(tx pgx.Tx, e *discoveryEnv, h discoveryHead, c *discoveryContext) error {
+	if len(c.Company.Topics) == 0 {
+		return nil
+	}
+	rows, err := tx.Query(e.ctx, `
+ select d.id::text,d.title,d.goal,coalesce(v.content->>'body','')
+ from discoveries d
+ left join lateral (select content from discovery_notes where discovery_id=d.id and kind='vision'
+ order by version desc limit 1) v on v.content->>'confirmed'='true'
+ cross join lateral (select count(*) score from unnest($2::text[]) term
+ where strpos(lower(d.title||' '||d.goal||' '||coalesce(v.content->>'body','')),term)>0) hit
+ where d.id<>$1 and not d.archived and hit.score>0 and discovery_visible(d.id)
+ and (d.owner_id=app_member() or exists(select from discovery_members m where m.discovery_id=d.id and m.member_id=app_member()))
+ order by hit.score desc,d.changed desc,d.id limit 4`, h.ID, c.Company.Topics)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, title, goal, vision string
+		if err := rows.Scan(&id, &title, &goal, &vision); err != nil {
+			return err
+		}
+		c.related("discovery", id, title, shortEvidence(goal, 160)+" "+vision)
+	}
+	return rows.Err()
+}
+
+func (s *Server) operationalEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, c *discoveryContext, materials []string) ([]string, error) {
+	if err := relatedVisions(tx, e, h, c); err != nil {
+		return nil, err
+	}
+	if !e.actor.Has("element.read") {
+		return nil, nil
+	}
+	focused, features, err := cveFocus(e.ctx, tx, e.p)
+	if err != nil {
+		return nil, err
+	}
+	visible := func(feature string) bool { return !focused || slices.Contains(features, feature) }
+	if !focused {
+		if err = s.relatedWork(tx, e, c, materials, visible("changes")); err != nil {
+			return nil, err
+		}
+	}
+	if e.off["devsecops"] || s.dso == nil {
+		return nil, nil
+	}
+	var linked []string
+	apps := slices.Clone(c.Company.Applications)
+	known := map[string]bool{}
+	for _, app := range apps {
+		known[app.Key] = true
+	}
+	seen := map[string]bool{}
+	finding := func(v devsecops.VulnItem, key, title string) {
+		if v.CVE == "" || seen[v.ID] {
+			return
+		}
+		seen[v.ID] = true
+		detail := v.CVE + " · " + v.Severity + " · " + v.Stage
+		if v.Package != nil {
+			detail += " · " + *v.Package
+		}
+		if v.Version != nil {
+			detail += " " + *v.Version
+		}
+		c.related("vulnerability", key, title, detail)
+	}
+	// An explicitly cited CVE can identify an application even if nobody
+	// mentioned the application name in the interview.
+	for _, id := range discoveryCVE.FindAllString(strings.Join(materials, " "), 2) {
+		list, x := s.dso.ListVulns(e.ctx, tx, e.actor, devsecops.VulnFilter{CVE: id, Stage: "open", Limit: 3, Followed: !seesVulns(e.p)})
+		if x != nil {
+			return nil, x
+		}
+		for _, v := range list.Items {
+			if v.AppID == nil {
+				continue
+			}
+			app, x := s.eng.Get(e.ctx, tx, e.actor, *v.AppID)
+			if errors.Is(x, engine.ErrNotFound) || errors.Is(x, engine.ErrForbidden) {
+				continue
+			}
+			if x != nil {
+				return nil, x
+			}
+			if app.TypeKey != "application" || app.Key == "" {
+				continue
+			}
+			finding(v, app.Key, app.Title)
+			if !known[app.Key] {
+				known[app.Key] = true
+				apps = append(apps, guideMatch{Key: app.Key, App: app.Title})
+			}
+		}
+	}
+	for _, m := range apps[:min(4, len(apps))] {
+		// Catalog was filtered with eng.Get before resolving each reference.
+		info, x := s.dso.ApplicationContext(e.ctx, tx, e.actor, m.Key)
+		if x != nil {
+			return nil, x
+		}
+		if e.admin {
+			for _, r := range info.Repositories {
+				if r.Provider == "github" && !r.Archived {
+					linked = append(linked, r.FullName)
+				}
+			}
+		}
+		if r := info.LastRelease; r != nil && visible("releases") {
+			c.related("release", m.Key, m.App, fmt.Sprintf("%s · %s · %s · %s", r.Service, r.Version, r.Environment, r.At.UTC().Format("2006-01-02")))
+		}
+		if visible("inventory") {
+			for _, p := range info.Production[:min(2, len(info.Production))] {
+				c.related("production", m.Key, m.App, p.Service+" · "+p.Version+" · "+p.Environment)
+			}
+		}
+		list, x := s.dso.ListVulns(e.ctx, tx, e.actor, devsecops.VulnFilter{Application: m.Key, Stage: "open", Limit: 3, Followed: !seesVulns(e.p)})
+		if x != nil {
+			return nil, x
+		}
+		for _, v := range list.Items {
+			finding(v, m.Key, m.App)
+		}
+	}
+	return linked, nil
+}

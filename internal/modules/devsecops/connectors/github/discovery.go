@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -29,6 +30,11 @@ func (s *Service) DiscoveryFile(ctx context.Context, tenant, repo, file string) 
 	if err != nil {
 		return "", "", invalid
 	}
+	// Contents may dereference a symbolic link. Check its mode in the same tree.
+	paths, _, err := cl.SourcePaths(ctx, r.fullName, commit)
+	if err != nil || !slices.Contains(paths, file) {
+		return "", "", invalid
+	}
 	b, _, err := cl.File(ctx, r.fullName, file, commit)
 	if err != nil || !safeContent(b) {
 		return "", "", invalid
@@ -46,7 +52,7 @@ func safeDiscoveryPath(file string) bool {
 		return false
 	}
 	lower := "/" + strings.ToLower(file)
-	for _, skip := range []string{"/vendor/", "/dist/", "/node_modules/", "/build/", "/test-results/", "secret", "credential", "password", "private_key", ".min."} {
+	for _, skip := range []string{"/vendor/", "/generated/", "/fixtures/", "/testdata/", "/coverage/", "/keys/", "/secrets/", "/auth-token/", "/dist/", "/node_modules/", "/build/", "/test-results/", "secret", "credential", "password", "private_key", ".min."} {
 		if strings.Contains(lower, skip) {
 			return false
 		}
@@ -63,6 +69,8 @@ type Evidence struct {
 	Path   string `json:"path"`
 	Commit string `json:"commit"`
 	Text   string `json:"text"`
+	Line   int    `json:"line"`
+	Via    string `json:"via,omitempty"`
 }
 
 func rankPaths(paths, terms []string) []string {
@@ -121,18 +129,8 @@ func (s *Service) DiscoverEvidence(ctx context.Context, tenant, repo string, ter
 	if err != nil {
 		return nil, false, err
 	}
-	var out []Evidence
-	for _, file := range rankPaths(files, terms) {
+	return walkEvidence(ctx, repo, sha, files, terms, partial, func(file string) ([]byte, error) {
 		b, _, err := cl.File(ctx, r.fullName, file, sha)
-		if err != nil || !safeContent(b) {
-			partial = true
-			continue
-		}
-		text := []rune(string(b))
-		out = append(out, Evidence{repo, file, sha, string(text[:min(3200, len(text))])})
-		if len(out) == 3 {
-			break
-		}
-	}
-	return out, partial, nil
+		return b, err
+	})
 }
