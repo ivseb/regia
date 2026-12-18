@@ -117,6 +117,11 @@ export default {
   "errors.validation.devsecops.ops_no_pull": "Su questo ramo non c'è una pull request aperta.",
   "errors.validation.devsecops.ops_not_temporary":
     "Da qui si spengono solo gli ambienti temporanei di questa applicazione.",
+  "errors.validation.devsecops.source_reason": "Inserisci una motivazione da 10 a 500 caratteri per il registro.",
+  "errors.validation.devsecops.source_branch":
+    "Indica un ramo valido o lascia il campo vuoto per usare quello predefinito.",
+  "errors.validation.devsecops.source_repository":
+    "Seleziona un repository disponibile oppure indica un URL pubblico GitHub valido.",
   "errors.validation.devsecops.ops_update_branch":
     "Il ramo dell'aggiornamento non è valido: Regia non lo passa al workflow.",
   "errors.validation.devsecops.ops_closed": "L'operazione è già chiusa.",

@@ -24,6 +24,7 @@ export default {
   "settings.audit.action.devsecops.renovate_pr": "Renovate configuration proposed with a pull request",
   "settings.audit.action.devsecops.dependency_updates": "Dependency updates received",
 
+  "settings.audit.action.architecture.source.updated": "Application repository settings updated",
   "settings.audit.action.architecture.criticality_labels": "Application criticality names changed",
 
   "settings.audit.action.devsecops.settings": "DevSecOps settings changed",

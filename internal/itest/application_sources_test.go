@@ -18,6 +18,9 @@ func TestApplicationSourcePolicy(t *testing.T) {
 	if item(admin.do("GET", url, nil, 200))["enabled"] != false {
 		t.Fatal("unexpected consent")
 	}
+	admin.do("PUT", url, map[string]any{}, 422)
+	admin.do("PUT", url, map[string]any{"reason": in["reason"]}, 422)
+	admin.do("PUT", url, map[string]any{"repository": repo["id"], "reason": "short"}, 422)
 	first := item(admin.do("PUT", url, in, 200))
 	if first["branch"] != "release/next" || first["enabled"] != true {
 		t.Fatal(first)
@@ -25,7 +28,7 @@ func TestApplicationSourcePolicy(t *testing.T) {
 	admin.do("PUT", url, in, 409)
 	in["revision"] = first["revision"]
 	in["branch"] = "../release"
-	admin.do("PUT", url, in, 403)
+	admin.do("PUT", url, in, 422)
 	in["branch"] = "main"
 	createPlainMember(t, e).do("PUT", url, in, 404)
 	admin.do("PUT", url, in, 200)

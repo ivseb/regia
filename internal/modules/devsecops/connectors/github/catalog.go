@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
+	"regia/internal/platform/i18n"
 )
 
 type CatalogSource struct {
@@ -110,15 +111,19 @@ func ValidSourceBranch(branch string) bool {
 	return true
 }
 
+func invalidSource(ctx context.Context, field, code string) error {
+	return engine.InvalidCode(code, field, "%s", i18n.T(i18n.Lang(ctx), code))
+}
+
 func (s *Service) sourceBinding(ctx context.Context, tx pgx.Tx, a Actor, app string, in SourceChange) (string, error) {
 	if in.Repository == "" {
 		if _, ok := PublicDiscoveryRepo(in.PublicURL); !ok {
-			return "", engine.ErrForbidden
+			return "", invalidSource(ctx, "repository", "validation.devsecops.source_repository")
 		}
 		return in.PublicURL, nil
 	}
 	if !validID(in.Repository) || in.PublicURL != "" {
-		return "", engine.ErrForbidden
+		return "", invalidSource(ctx, "repository", "validation.devsecops.source_repository")
 	}
 	var name, integration, status, mapped string
 	var active bool
@@ -156,8 +161,11 @@ func (s *Service) ChangeSource(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return engine.ErrForbidden
 	}
 	reason := strings.TrimSpace(in.Reason)
-	if !ValidSourceBranch(in.Branch) || len([]rune(reason)) < 10 || len([]rune(reason)) > 500 {
-		return engine.ErrForbidden
+	if n := len([]rune(reason)); n < 10 || n > 500 {
+		return invalidSource(ctx, "reason", "validation.devsecops.source_reason")
+	}
+	if !ValidSourceBranch(in.Branch) {
+		return invalidSource(ctx, "branch", "validation.devsecops.source_branch")
 	}
 	name, err := s.sourceBinding(ctx, tx, a, app, in)
 	if err != nil {
