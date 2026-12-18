@@ -47,7 +47,7 @@ export function template(p: Plan): ModelKey | undefined {
   if (p.sector === "finance" && p.modules.includes("grc")) return "banca_assicurazione";
   if (!p.modules.includes("projects")) return;
   if (p.level === "regulated") return "sdlc_regolato";
-  return p.level === "basic" ? "demand_snello" : "demand_progetto";
+  return p.level === "basic" ? "demand_snello" : "demand_project";
 }
 export function toggleGoal(items: ModuleKey[], k: ModuleKey) {
   const next = new Set(items);

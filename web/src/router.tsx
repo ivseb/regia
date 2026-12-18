@@ -231,7 +231,7 @@ const controlRoomRoute = createRoute({
   }),
   component: function ControlRoomRoute() {
     const { view: vista, unit: unita, period: periodo } = controlRoomRoute.useSearch();
-    return <CabinaPage unit={unita} period={periodo} view={vista ?? "portafoglio"} />;
+    return <CabinaPage unit={unita} period={periodo} view={vista ?? "portfolio"} />;
   },
 });
 // Campagna di demand per esercizio.

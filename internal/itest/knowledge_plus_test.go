@@ -360,13 +360,13 @@ func TestKnowledgePlus(t *testing.T) {
 		entries[f.Name] = string(b)
 	}
 	root := "procedura-di-backup.md"
-	if !strings.Contains(entries[root], "titolo: \"Procedura di backup\"") || !strings.Contains(entries[root], "chiave: "+key) ||
-		!strings.Contains(entries[root], "![vista](_allegati/"+key+"/schema_backup.png)") ||
-		!strings.Contains(entries[root], "![schema](_allegati/"+key+"/schema_backup.png)") ||
+	if !strings.Contains(entries[root], "title: \"Procedura di backup\"") || !strings.Contains(entries[root], "key: "+key) ||
+		!strings.Contains(entries[root], "![vista](_attachments/"+key+"/schema_backup.png)") ||
+		!strings.Contains(entries[root], "![schema](_attachments/"+key+"/schema_backup.png)") ||
 		!strings.Contains(entries[root], "(procedura-di-backup/ripristino-dei-dati.md)") {
 		t.Fatalf("pagina esportata:\n%s\nfile: %v", entries[root], keysOfMap(entries))
 	}
-	if _, ok := entries["_allegati/"+key+"/schema_backup.png"]; !ok {
+	if _, ok := entries["_attachments/"+key+"/schema_backup.png"]; !ok {
 		t.Fatalf("allegato mancante: %v", keysOfMap(entries))
 	}
 	if c := entries["procedura-di-backup/ripristino-dei-dati.md"]; !strings.Contains(c, "(../procedura-di-backup.md)") {
@@ -400,7 +400,7 @@ func TestKnowledgePlus(t *testing.T) {
 	}
 	imp := autore.do("GET", "/api/v1/kb/pages/IMPO-1", nil, http.StatusOK)
 	body := imp["page"].(map[string]any)["body"].(string)
-	if imp["page"].(map[string]any)["title"] != "Procedura di backup" || !strings.Contains(body, "(IMPO-2)") || strings.Contains(body, "_allegati") ||
+	if imp["page"].(map[string]any)["title"] != "Procedura di backup" || !strings.Contains(body, "(IMPO-2)") || strings.Contains(body, "_attachments") ||
 		!strings.Contains(body, "![schema](/api/v1/attachments/") {
 		t.Fatalf("pagina importata:\n%s", body)
 	}

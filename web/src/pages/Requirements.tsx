@@ -189,40 +189,40 @@ export default function RequirementsSection({ refKey, isImpact }: { refKey: stri
 
 function SummaryLine({ m, isImpact }: { m: Matrix; isImpact: boolean }) {
   const s = m.summary;
-  if (s.requisiti === 0) return null;
+  if (s.requirements === 0) return null;
   return (
     <div className="flex flex-col gap-1.5">
       <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-muted">
         <Count
-          n={s.requisiti}
+          n={s.requirements}
           label={isImpact ? tr("governance.requirements.applicable_pl") : tr("governance.requirements.requirements_2")}
         />
-        <Count n={s.requisiti_aperti} label={tr("governance.requirements.to_accept_or_implement")} />
+        <Count n={s.open_requirements} label={tr("governance.requirements.to_accept_or_implement")} />
         <Count
-          n={s.requisiti_da_verificare}
+          n={s.requirements_to_verify}
           label={tr("governance.requirements.da_verificare")}
-          tone={s.requisiti_da_verificare ? "text-accent" : ""}
+          tone={s.requirements_to_verify ? "text-accent" : ""}
         />
-        <Count n={s.requisiti_verificati} label={tr("governance.requirements.checked_many")} />
-        {s.requisiti_in_deroga > 0 && (
-          <Count n={s.requisiti_in_deroga} label={tr("governance.requirements.under_waiver")} tone="text-flag" />
+        <Count n={s.verified_requirements} label={tr("governance.requirements.checked_many")} />
+        {s.waived_requirements > 0 && (
+          <Count n={s.waived_requirements} label={tr("governance.requirements.under_waiver")} tone="text-flag" />
         )}
-        {s.deroghe_scadute > 0 && (
+        {s.expired_waivers > 0 && (
           <Count
-            n={s.deroghe_scadute}
+            n={s.expired_waivers}
             label={tr("governance.requirements.deroghe_scadute")}
             tone="font-semibold text-danger"
           />
         )}
       </p>
-      {s.pronto_al_rilascio ? (
+      {s.release_ready ? (
         <p className="m-0 self-start border-l-2 border-ok pl-2 text-[12.5px] font-semibold text-ok">
           {tr("governance.requirements.ready_for_release_all_verified")}
         </p>
       ) : (
         <p className="m-0 self-start border-l-2 border-flag pl-2 text-[12.5px] text-fg">
           <span className="font-semibold">{tr("governance.requirements.not_ready_for_release")}</span>{" "}
-          {tr("governance.requirements.missing_requirements", { count: s.mancanti_totale ?? s.mancanti.length })}
+          {tr("governance.requirements.missing_requirements", { count: s.missing_total ?? s.missing.length })}
         </p>
       )}
     </div>

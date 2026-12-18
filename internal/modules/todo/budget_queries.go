@@ -113,7 +113,7 @@ func BudgetAskNote(state, outcome string) (note string, show bool) {
 	case "rejected":
 		return "", false
 	case "deferred":
-		return "rinviato", true
+		return "deferred", true
 	}
 	return state, true
 }

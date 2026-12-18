@@ -41,16 +41,16 @@ export type MissingItem = {
   application?: string;
 };
 export type Coverage = {
-  requisiti: number;
-  requisiti_aperti: number;
-  requisiti_da_verificare: number;
-  requisiti_verificati: number;
-  requisiti_in_deroga: number;
-  deroghe_scadute: number;
-  pronto_al_rilascio: boolean;
-  mancanti: MissingItem[];
-  /** Solo nella matrice a pagine: quanti mancano in tutto (mancanti elenca i primi). */
-  mancanti_totale?: number;
+  requirements: number;
+  open_requirements: number;
+  requirements_to_verify: number;
+  verified_requirements: number;
+  waived_requirements: number;
+  expired_waivers: number;
+  release_ready: boolean;
+  missing: MissingItem[];
+  /** Solo nella matrice a pagine: quanti mancano in tutto (missing elenca i primi). */
+  missing_total?: number;
 };
 export type Matrix = {
   request: { id: string; key: string; title: string; state: string };

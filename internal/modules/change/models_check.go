@@ -119,7 +119,7 @@ func (s *Service) conditionFacts(ctx context.Context, tx pgx.Tx, el *engine.Elem
 	}
 	var expo []any
 	for _, id := range appIDs {
-		v := "interna"
+		v := "internal"
 		if expField != nil && *expField != "" {
 			app, err := s.eng.Get(ctx, tx, engine.SystemReader, id)
 			if err != nil {
@@ -128,7 +128,7 @@ func (s *Service) conditionFacts(ctx context.Context, tx pgx.Tx, el *engine.Elem
 			if got := strings.TrimSpace(fmt.Sprint(app.Fields[*expField])); got != "" {
 				for _, x := range expValues {
 					if strings.EqualFold(x, got) {
-						v = "esposta"
+						v = "exposed"
 					}
 				}
 			}
@@ -166,7 +166,7 @@ func describeModelFacts(eng *engine.Service) {
 	yn := []string{"sì", "no"}
 	eng.DescribeFacts(TypeKey,
 		engine.FactInfo{Key: "application.criticality", Name: "Criticità delle applicazioni toccate", Kind: "text", Values: []string{"low", "medium", "high", "critical"}},
-		engine.FactInfo{Key: "application.exposure", Name: "Esposizione delle applicazioni toccate", Kind: "text", Values: []string{"esposta", "interna"}},
+		engine.FactInfo{Key: "application.exposure", Name: "Esposizione delle applicazioni toccate", Kind: "text", Values: []string{"exposed", "internal"}},
 		engine.FactInfo{Key: "open_blocking_cves", Name: "Vulnerabilità gravi ancora aperte nelle applicazioni toccate", Kind: "number", Example: "0"},
 		engine.FactInfo{Key: "open_waivers", Name: "Deroghe alle vulnerabilità ancora aperte", Kind: "number", Example: "0"},
 		engine.FactInfo{Key: "green_pipeline_controls", Name: "Gli ultimi controlli della pipeline sono tutti passati", Kind: "bool", Values: yn},

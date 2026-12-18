@@ -362,7 +362,7 @@ func (s *Service) Start(ctx context.Context, tenantID string, actor engine.Actor
 			return engine.Duplicate("status", "c'è già un import in corso: aspetta che finisca")
 		}
 		if _, err := tx.Exec(ctx, `update import_runs set status = 'running', dry_run = false, started_at = coalesce(started_at, now()),
-			heartbeat_at = now(), finished_at = null, progress = $2 where id = $1`, runID, jsonb(Progress{Phase: "preparazione"})); err != nil {
+			heartbeat_at = now(), finished_at = null, progress = $2 where id = $1`, runID, jsonb(Progress{Phase: "preparing"})); err != nil {
 			return err
 		}
 		if err := audit.Append(ctx, tx, audit.Event{Action: "import.start", EntityType: "import_run", EntityID: runID,
@@ -425,7 +425,7 @@ func (s *Service) runImport(ctx context.Context, tenantID, runID string, actor e
 		if _, err := tx.Exec(ctx, `update import_runs set space_id = $2 where id = $1`, runID, p.space.id); err != nil {
 			return err
 		}
-		return s.progress(ctx, tx, runID, Progress{Phase: "elementi", Total: len(p.issues)})
+		return s.progress(ctx, tx, runID, Progress{Phase: "items", Total: len(p.issues)})
 	}); err != nil {
 		return err
 	}
@@ -436,7 +436,7 @@ func (s *Service) runImport(ctx context.Context, tenantID, runID string, actor e
 			if err := p.writeIssues(ctx, tx, runID, p.issues[i:j], rec); err != nil {
 				return err
 			}
-			return s.progress(ctx, tx, runID, Progress{Phase: "elementi", Done: j, Total: len(p.issues)})
+			return s.progress(ctx, tx, runID, Progress{Phase: "items", Done: j, Total: len(p.issues)})
 		}); err != nil {
 			return fmt.Errorf("elementi %d-%d: %w", i+1, j, err)
 		}
@@ -451,7 +451,7 @@ func (s *Service) runImport(ctx context.Context, tenantID, runID string, actor e
 			if err != nil {
 				return err
 			}
-			return s.progress(ctx, tx, runID, Progress{Phase: "collegamenti", Done: j, Total: len(p.links)})
+			return s.progress(ctx, tx, runID, Progress{Phase: "links", Done: j, Total: len(p.links)})
 		}); err != nil {
 			return err
 		}
@@ -476,7 +476,7 @@ func (s *Service) runImport(ctx context.Context, tenantID, runID string, actor e
 			if err := p.writeComments(ctx, tx, runID, cs[i:j]); err != nil {
 				return err
 			}
-			return s.progress(ctx, tx, runID, Progress{Phase: "commenti", Done: j, Total: len(cs)})
+			return s.progress(ctx, tx, runID, Progress{Phase: "comments", Done: j, Total: len(cs)})
 		}); err != nil {
 			return err
 		}
@@ -490,7 +490,7 @@ func (s *Service) runImport(ctx context.Context, tenantID, runID string, actor e
 			if ids, err = p.writeWorklogs(ctx, tx, runID, ws[i:j]); err != nil {
 				return err
 			}
-			return s.progress(ctx, tx, runID, Progress{Phase: "ore", Done: j, Total: len(ws)})
+			return s.progress(ctx, tx, runID, Progress{Phase: "work_logs", Done: j, Total: len(ws)})
 		}); err != nil {
 			return err
 		}
@@ -526,7 +526,7 @@ func (s *Service) runImport(ctx context.Context, tenantID, runID string, actor e
 		}
 		if _, err := tx.Exec(ctx, `update import_runs set status = 'done', finished_at = now(), report = $2, errors = $3, rows_ok = $4,
 			rows_error = $5, progress = $6, heartbeat_at = now() where id = $1`, runID, jsonb(rep), jsonb(errs), rep.Created+rep.Updated, rep.Errors,
-			jsonb(Progress{Phase: "completato", Done: len(p.issues), Total: len(p.issues)})); err != nil {
+			jsonb(Progress{Phase: "completed", Done: len(p.issues), Total: len(p.issues)})); err != nil {
 			return err
 		}
 		s.forgetToken(runID)

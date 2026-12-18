@@ -382,7 +382,7 @@ func (s *Service) GetCatalog(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		return nil, err
 	}
 	rows, err = tx.Query(ctx, `select key, outward_name from relation_types where key <> all($1) order by key`,
-		[]string{work.RelPlannedIn, "composed_of", "nasce_da", "origin"})
+		[]string{work.RelPlannedIn, "composed_of", "origin"})
 	if err != nil {
 		return nil, err
 	}

@@ -16,7 +16,7 @@ test("I modelli di avvio tengono conto di settore, complessità e perimetro", ()
   const regulated: Plan = { ...enterprise, level: "regulated" };
   const finance: Plan = { ...regulated, sector: "finance" };
   for (const [plan, key] of [
-    [enterprise, "demand_progetto"],
+    [enterprise, "demand_project"],
     [regulated, "sdlc_regolato"],
     [finance, "banca_assicurazione"],
   ] as const) {

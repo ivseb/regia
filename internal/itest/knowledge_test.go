@@ -478,7 +478,7 @@ func TestKnowledge(t *testing.T) {
 
 	// --- Template dello spazio, home ----------------------------------------------------------
 	tpls := lettore.do("GET", "/api/v1/kb/spaces/DOC/templates", nil, http.StatusOK)["items"].([]any)
-	if k := keysOf(tpls, "key"); strings.Join(k, ",") != "runbook,adr,policy,verbale,guida,scheda_progetto" {
+	if k := keysOf(tpls, "key"); strings.Join(k, ",") != "runbook,adr,policy,minutes,guide,project_sheet" {
 		t.Fatalf("template di partenza: %v", k)
 	}
 	lettore.do("POST", "/api/v1/kb/spaces/DOC/templates", map[string]any{"key": "postmortem", "name": "Postmortem"}, http.StatusForbidden)

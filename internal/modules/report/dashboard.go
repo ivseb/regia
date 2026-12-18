@@ -671,15 +671,15 @@ func (s *Service) rag(ctx context.Context, tx pgx.Tx, d *Dashboard, reqCTE strin
 
 // Panels sono i pannelli del cruscotto, nell'ordine di default.
 var Panels = []struct{ Key, Label string }{
-	{"fasi", "Richieste per fase e tempi di attraversamento"},
-	{"ritardi", "Richieste in ritardo"},
-	{"normativi", "Obblighi normativi"},
+	{"phases", "Richieste per fase e tempi di attraversamento"},
+	{"late", "Richieste in ritardo"},
+	{"regulatory", "Obblighi normativi"},
 	{"budget", "Budget e costi"},
-	{"semafori", "Semafori degli status report"},
-	{"valutazioni", "Valutazioni in ritardo per team"},
-	{"carico", "Carico dei team"},
+	{"rag", "Semafori degli status report"},
+	{"reviews", "Valutazioni in ritardo per team"},
+	{"load", "Carico dei team"},
 	{"driver", "Distribuzione per driver"},
-	{"unita", "Distribuzione per unità"},
+	{"units", "Distribuzione per unità"},
 }
 
 type PanelPref struct {
@@ -688,7 +688,7 @@ type PanelPref struct {
 	Visible bool   `json:"visible"`
 }
 
-const layoutName = "portafoglio"
+const layoutName = "portfolio"
 
 // Layout restituisce i pannelli della persona: quelli salvati, poi i nuovi in coda.
 func (s *Service) Layout(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]PanelPref, error) {

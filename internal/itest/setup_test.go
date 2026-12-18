@@ -96,7 +96,7 @@ func TestSetupModelAndRestore(t *testing.T) {
 	// Il terzo è «Demand snello, valutazioni nel progetto» (project_assessments_test.go), il quarto «SDLC regolato» (sdlc_regulated_test.go), il quinto «Dal demand al progetto» (model_demand_project_test.go).
 	if len(ms) != 9 || obj(ms[0])["key"] != "banca_assicurazione" || obj(ms[0])["available"] != true || obj(ms[1])["key"] != "persona_sola" ||
 		obj(ms[2])["key"] != "demand_snello" || obj(ms[2])["available"] != true || obj(ms[3])["key"] != "sdlc_regolato" || obj(ms[3])["available"] != true ||
-		obj(ms[4])["key"] != "demand_progetto" || obj(ms[4])["available"] != true || obj(ms[5])["available"] != false {
+		obj(ms[4])["key"] != "demand_project" || obj(ms[4])["available"] != true || obj(ms[5])["available"] != false {
 		t.Fatalf("modelli: %v", ms)
 	}
 	adm.do("GET", "/api/v1/setup/models/software_house", nil, http.StatusUnprocessableEntity)

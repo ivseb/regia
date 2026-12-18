@@ -58,7 +58,7 @@ func TestBudgetATranche(t *testing.T) {
 		select b.tenant_id, b.id, $2 from governance_bodies b where b.tenant_id = $1 and b.kind = 'investment_committee'`, e.tenID, membro.member); err != nil {
 		t.Fatal(err)
 	}
-	membro.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/pmo_progetto", map[string]any{"member_id": coord.member}, http.StatusOK)
+	membro.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/project_pmo", map[string]any{"member_id": coord.member}, http.StatusOK)
 	quota := func(u *user, i int, cents int64, status int) map[string]any {
 		t.Helper()
 		return u.do("PUT", part[i], map[string]any{"budget_cents": cents}, status)

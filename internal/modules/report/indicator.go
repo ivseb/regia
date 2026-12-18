@@ -415,7 +415,7 @@ func (s *Service) cleanRef(ctx context.Context, tx pgx.Tx, field string, ref *Me
 		}
 	}
 	// La ricerca si prova subito: una query scritta male si dice a chi configura, non al calcolo di domani.
-	if m.Name == "elementi" {
+	if m.Name == "elements" {
 		if q := pStr(out.Params, "query"); q != "" {
 			sp, err := tx.Begin(ctx)
 			if err != nil {

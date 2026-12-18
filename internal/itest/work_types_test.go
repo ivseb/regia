@@ -97,7 +97,7 @@ func TestWorkTypes(t *testing.T) {
 		}
 		return false
 	}
-	if b = admin.do("GET", board+"?sprint=tutti", nil, http.StatusOK); !found(b["cards"]) {
+	if b = admin.do("GET", board+"?sprint=all", nil, http.StatusOK); !found(b["cards"]) {
 		t.Fatalf("la card non è sulla board: %v", b["cards"])
 	}
 	if bl := admin.do("GET", "/api/v1/work/spaces/WEB/backlog", nil, http.StatusOK); !found(bl["items"]) {

@@ -65,7 +65,7 @@ test("scheda Documenti: stato vuoto, scheda di progetto dal modello, la pagina c
     `/api/v1/kb/pages/${key}`,
   );
   expect(doc.page.title).toBe(`${p.key} · ${titolo}: scheda di progetto`);
-  expect(doc.page.template_key).toBe("scheda_progetto");
+  expect(doc.page.template_key).toBe("project_sheet");
   for (const s of [
     "Obiettivo e benefici attesi",
     "Perimetro",

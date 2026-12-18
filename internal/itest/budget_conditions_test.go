@@ -54,7 +54,7 @@ func TestBudgetInConditions(t *testing.T) {
 	// La Sintesi avvisa e mette il budget tra le cose che mancano.
 	sum := e.dm.do("GET", "/api/v1/elements/"+key+"/summary", nil, http.StatusOK)
 	bud := sum["budget"].(map[string]any)
-	if bud["warning"] != true || bud["state"] != "bozza" || bud["approved"] != false || i64(bud["total_cents"]) != 3_500_000 {
+	if bud["warning"] != true || bud["state"] != "draft" || bud["approved"] != false || i64(bud["total_cents"]) != 3_500_000 {
 		t.Fatalf("budget nella Sintesi: %v", bud)
 	}
 	found := false
@@ -87,12 +87,12 @@ func TestBudgetInConditions(t *testing.T) {
 	}
 	e.dm.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
 	sum = e.dm.do("GET", "/api/v1/elements/"+key+"/summary", nil, http.StatusOK)
-	if bud := sum["budget"].(map[string]any); bud["warning"] != false || bud["state"] != "approvato" {
+	if bud := sum["budget"].(map[string]any); bud["warning"] != false || bud["state"] != "approved" {
 		t.Fatalf("budget approvato nella Sintesi: %v", bud)
 	}
 	// Nella decisione stima e budget affiancati.
 	dec := sum["decision"].(map[string]any)
-	if i64(dec["estimate_cents"]) != 4_000_000 || i64(dec["budget_cents"]) != 3_500_000 || dec["budget_state"] != "approvato" {
+	if i64(dec["estimate_cents"]) != 4_000_000 || i64(dec["budget_cents"]) != 3_500_000 || dec["budget_state"] != "approved" {
 		t.Fatalf("numeri della decisione: %v", dec)
 	}
 
@@ -123,7 +123,7 @@ func TestBudgetInConditions(t *testing.T) {
 		"lines": []map[string]any{{"cost_category_id": cats["CONS"], "amount_cents": 900_000}}}, http.StatusCreated)
 	e.dm.do("POST", "/api/v1/elements/"+id3+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusUnprocessableEntity)
 	e.dm.do("POST", "/api/v1/elements/"+id2+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
-	if bud := e.dm.do("GET", "/api/v1/elements/"+key2+"/summary", nil, http.StatusOK)["budget"].(map[string]any); bud["warning"] != true || bud["state"] != "nessuno" {
+	if bud := e.dm.do("GET", "/api/v1/elements/"+key2+"/summary", nil, http.StatusOK)["budget"].(map[string]any); bud["warning"] != true || bud["state"] != "none" {
 		t.Fatalf("Sintesi di una richiesta senza budget in approvazione: %v", bud)
 	}
 

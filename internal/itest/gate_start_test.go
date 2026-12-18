@@ -85,7 +85,7 @@ func TestSetupGateBlocked(t *testing.T) {
 				continue
 			}
 			for _, g := range m["gates"].([]any) {
-				if gm := g.(map[string]any); gm["key"] == "cancello_fase" {
+				if gm := g.(map[string]any); gm["key"] == "phase_gate" {
 					return m, gm
 				}
 			}

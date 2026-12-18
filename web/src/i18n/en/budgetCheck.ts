@@ -4,17 +4,16 @@ import type it from "../it/budgetCheck";
 
 export default {
   "budgetCheck.warning": "Budget not approved.",
-  "budgetCheck.warningState.nessuno":
-    "The request has no budget yet: prepare it in Finance and submit it for approval.",
-  "budgetCheck.warningState.bozza": "The budget proposal is still a draft: complete it and submit it for approval.",
-  "budgetCheck.warningState.inviato":
+  "budgetCheck.warningState.none": "The request has no budget yet: prepare it in Finance and submit it for approval.",
+  "budgetCheck.warningState.draft": "The budget proposal is still a draft: complete it and submit it for approval.",
+  "budgetCheck.warningState.submitted":
     "The budget proposal is waiting for a decision: the request is approved after the budget.",
   "budgetCheck.project":
     "The project and the requests it comes from have no approved budget: starting execution asks for confirmation.",
-  "budgetCheck.state.nessuno": "none",
-  "budgetCheck.state.bozza": "draft",
-  "budgetCheck.state.inviato": "awaiting approval",
-  "budgetCheck.state.approvato": "approved",
+  "budgetCheck.state.none": "none",
+  "budgetCheck.state.draft": "draft",
+  "budgetCheck.state.submitted": "awaiting approval",
+  "budgetCheck.state.approved": "approved",
   "budgetCheck.num.estimate": "Estimate {amount}",
   "budgetCheck.num.approved": "approved {amount}",
   "budgetCheck.num.budget": "budget {amount} ({state})",

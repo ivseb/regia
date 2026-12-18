@@ -141,7 +141,7 @@ func modules(o LoadOptions, w world) []scenario {
 		}},
 		{"board con filtro", 4, 100 * time.Millisecond, func(c *client, r *rand.Rand) error {
 			f := []string{"priorita: Alta", "priorita: Bloccante, Alta", "-assegnatario: vuoto", "tipo: story"}
-			return get("/api/v1/work/spaces/"+space(r)+"/board?sprint=tutti&q="+url.QueryEscape(f[r.IntN(len(f))]))(c, r)
+			return get("/api/v1/work/spaces/"+space(r)+"/board?sprint=all&q="+url.QueryEscape(f[r.IntN(len(f))]))(c, r)
 		}},
 		{"backlog", 4, 100 * time.Millisecond, func(c *client, r *rand.Rand) error {
 			// Come l'interfaccia: sprint interi e le prime 200 voci del backlog (le altre a richiesta).

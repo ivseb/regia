@@ -23,47 +23,47 @@ export type ListConfig = {
 const cols = ["key", "title", "state", "assignee", "updated"];
 
 export const LISTS: Record<string, ListConfig> = {
-  richieste: {
-    page: "richieste",
+  requests: {
+    page: "requests",
     get path() {
       return crumbs("demand", "requests");
     },
     get title() {
-      return tr("views.list.richieste.title");
+      return tr("views.list.requests.title");
     },
     baseQuery: "tipo: business_request stato: aperta", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "business_request",
     modes: ["table", "list"],
     defaultCols: ["key", "title", "unit", "sponsor", "estimate", "deadline", "score", "stage", "assignee"],
     get emptyText() {
-      return tr("views.list.richieste.empty");
+      return tr("views.list.requests.empty");
     },
     href: "/requests",
   },
-  impatti: {
-    page: "impatti",
+  impacts: {
+    page: "impacts",
     get path() {
       return crumbs("architecture", "impacts");
     },
     get title() {
-      return tr("views.list.impatti.title");
+      return tr("views.list.impacts.title");
     },
     baseQuery: "tipo: impact ordina per: aggiornata desc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "impact",
     modes: ["table"],
     defaultCols: ["key", "title", "state", "assignee", "updated"],
     get emptyText() {
-      return tr("views.list.impatti.empty");
+      return tr("views.list.impacts.empty");
     },
-    href: "/lists/impatti",
+    href: "/lists/impacts",
   },
-  applicazioni: {
-    page: "applicazioni",
+  applications: {
+    page: "applications",
     get path() {
       return crumbs("architecture", "applications");
     },
     get title() {
-      return tr("views.list.applicazioni.title");
+      return tr("views.list.applications.title");
     },
     baseQuery: "tipo: application ordina per: titolo asc", // i18n-ok: sintassi della query (parole chiave italiane)
     // Codice, team owner e criticità al posto dell'assegnatario, sempre vuoto per le applicazioni.
@@ -71,99 +71,99 @@ export const LISTS: Record<string, ListConfig> = {
     modes: ["table"],
     defaultCols: ["key", "title", "app_code", "app_team", "app_criticality", "state", "updated"],
     get emptyText() {
-      return tr("views.list.applicazioni.empty");
+      return tr("views.list.applications.empty");
     },
-    href: "/lists/applicazioni",
+    href: "/lists/applications",
   },
-  asset: {
-    page: "asset",
+  assets: {
+    page: "assets",
     get path() {
       return crumbs("architecture", "assets");
     },
     get title() {
-      return tr("views.list.asset.title");
+      return tr("views.list.assets.title");
     },
     baseQuery: "tipo: logical_asset ordina per: titolo asc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "logical_asset",
     modes: ["table"],
     defaultCols: ["key", "title", "state", "updated"],
     get emptyText() {
-      return tr("views.list.asset.empty");
+      return tr("views.list.assets.empty");
     },
-    href: "/lists/asset",
+    href: "/lists/assets",
   },
-  rischi: {
-    page: "rischi",
+  risks: {
+    page: "risks",
     get path() {
       return crumbs("governance", "risks");
     },
     get title() {
-      return tr("views.list.rischi.title");
+      return tr("views.list.risks.title");
     },
     baseQuery: "tipo: risk ordina per: aggiornata desc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "risk",
     modes: ["table"],
     defaultCols: cols,
     get emptyText() {
-      return tr("views.list.rischi.empty");
+      return tr("views.list.risks.empty");
     },
-    href: "/lists/rischi",
+    href: "/lists/risks",
   },
-  incidenti: {
-    page: "incidenti",
+  incidents: {
+    page: "incidents",
     get path() {
       return crumbs("governance", "incidents");
     },
     get title() {
-      return tr("views.list.incidenti.title");
+      return tr("views.list.incidents.title");
     },
     baseQuery: "tipo: incident ordina per: aggiornata desc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "incident",
     modes: ["table"],
     defaultCols: cols,
     get emptyText() {
-      return tr("views.list.incidenti.empty");
+      return tr("views.list.incidents.empty");
     },
-    href: "/lists/incidenti",
+    href: "/lists/incidents",
   },
-  controlli: {
-    page: "controlli",
+  controls: {
+    page: "controls",
     get path() {
       return crumbs("governance", "compliance");
     },
     get title() {
-      return tr("views.list.controlli.title");
+      return tr("views.list.controls.title");
     },
     baseQuery: "tipo: control ordina per: chiave asc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "control",
     modes: ["table"],
     defaultCols: cols,
     get emptyText() {
-      return tr("views.list.controlli.empty");
+      return tr("views.list.controls.empty");
     },
-    href: "/lists/controlli",
+    href: "/lists/controls",
   },
-  documenti: {
-    page: "documenti",
+  documents: {
+    page: "documents",
     get path() {
       return crumbs("governance", "documents");
     },
     get title() {
-      return tr("views.list.documenti.title");
+      return tr("views.list.documents.title");
     },
     baseQuery: "tipo: page ordina per: aggiornata desc", // i18n-ok: sintassi della query (parole chiave italiane)
     typeKey: "page",
     modes: ["table"],
     defaultCols: cols,
     get emptyText() {
-      return tr("views.list.documenti.empty");
+      return tr("views.list.documents.empty");
     },
-    href: "/lists/documenti",
+    href: "/lists/documents",
   },
   // Domande sul grafo: la query di una domanda, su qualsiasi tipo.
   // Si scrive anche a mano: senza AI la lista funziona uguale.
-  domande: {
-    page: "domande",
+  questions: {
+    page: "questions",
     get path() {
       return tr("ai.graph.path");
     },
@@ -177,7 +177,7 @@ export const LISTS: Record<string, ListConfig> = {
     get emptyText() {
       return tr("ai.graph.listEmpty");
     },
-    href: "/lists/domande",
+    href: "/lists/questions",
   },
 };
 

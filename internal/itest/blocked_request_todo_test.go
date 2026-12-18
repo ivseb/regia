@@ -102,7 +102,7 @@ func TestRequestStalledOnBudget(t *testing.T) {
 		t.Fatalf("seconda richiesta nello stesso giorno: %v", again)
 	}
 	ask := e.find("fin", "requests", id)
-	if ask == nil || ask["kind"] != "budget" || ask["by"] != "Dm1" || ask["note"] != "nessuno" {
+	if ask == nil || ask["kind"] != "budget" || ask["by"] != "Dm1" || ask["note"] != "none" {
 		t.Fatalf("voce «Budget da preparare» per la finanza: %v", ask)
 	}
 	if n := e.count("fin", "requests"); n != 1 {
@@ -281,7 +281,7 @@ func TestBudgetApprovedAndInPreparation(t *testing.T) {
 	})
 	b := e.users["dm1"].do("GET", "/api/v1/elements/"+id+"/summary", nil, http.StatusOK)["budget"].(map[string]any)
 	p, _ := b["pending"].(map[string]any)
-	if b["approved"] != true || b["approved_cents"] != float64(1_000_000) || p == nil || p["year"] != "2091" || p["total_cents"] != float64(450_000) || p["state"] != "bozza" {
+	if b["approved"] != true || b["approved_cents"] != float64(1_000_000) || p == nil || p["year"] != "2091" || p["total_cents"] != float64(450_000) || p["state"] != "draft" {
 		t.Fatalf("budget approvato e in preparazione: %v", b)
 	}
 }

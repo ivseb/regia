@@ -39,7 +39,7 @@ export type ModelKey =
   | "banca_assicurazione"
   | "demand_snello"
   | "sdlc_regolato"
-  | "demand_progetto"
+  | "demand_project"
   | "persona_sola"
   | "software_house"
   | "pmi"
@@ -205,7 +205,7 @@ export const MODEL_KEYS: ModelKey[] = [
   "banca_assicurazione",
   "demand_snello",
   "sdlc_regolato",
-  "demand_progetto",
+  "demand_project",
   "persona_sola",
   "software_house",
   "pmi",
@@ -216,6 +216,6 @@ export const MODEL_KEYS: ModelKey[] = [
 /** Chiave del testo di un modello (nome, testo, cambia, somma): i modelli nuovi hanno i loro testi nell'area «giro». */
 export function modelKey(k: string, part: string): Key {
   return (
-    k === "demand_progetto" ? `config.demandProjectModel.${k}.${part}` : `settings.avvio.modello.${k}.${part}`
+    k === "demand_project" ? `config.demandProjectModel.${k}.${part}` : `settings.avvio.modello.${k}.${part}`
   ) as Key;
 }

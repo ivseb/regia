@@ -39,8 +39,8 @@ test("un modulo spento sparisce da menu, ⌘K e pagine, e le sue API rispondono 
     // Indice degli elenchi: sparisce l'elenco dei documenti, gli altri restano.
     await nav.getByRole("link", { name: "Elenchi", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Elenchi", level: 1 })).toBeVisible();
-    await expect(page.locator('a[href="/lists/rischi"]').first()).toBeVisible();
-    await expect(page.locator('a[href="/lists/documenti"]')).toHaveCount(0);
+    await expect(page.locator('a[href="/lists/risks"]').first()).toBeVisible();
+    await expect(page.locator('a[href="/lists/documents"]')).toHaveCount(0);
 
     // ⌘K: la pagina non si trova più, le altre sì.
     await page.keyboard.press("ControlOrMeta+k");

@@ -462,15 +462,15 @@ func TestReportDashboardPortal(t *testing.T) {
 
 	// Pannelli scelti dalla persona.
 	lay := list(lettore.do("GET", "/api/v1/dashboard/portfolio/layout", nil, http.StatusOK)["panels"])
-	if len(lay) != len(report.Panels) || obj(lay[0])["key"] != "fasi" {
+	if len(lay) != len(report.Panels) || obj(lay[0])["key"] != "phases" {
 		t.Fatalf("pannelli di default: %v", lay)
 	}
 	lay = list(lettore.do("PUT", "/api/v1/dashboard/portfolio/layout", map[string]any{"panels": []map[string]any{
-		{"key": "semafori", "visible": true}, {"key": "fasi", "visible": false}}}, http.StatusOK)["panels"])
-	if obj(lay[0])["key"] != "semafori" || obj(lay[1])["visible"] != false || len(lay) != len(report.Panels) {
+		{"key": "rag", "visible": true}, {"key": "phases", "visible": false}}}, http.StatusOK)["panels"])
+	if obj(lay[0])["key"] != "rag" || obj(lay[1])["visible"] != false || len(lay) != len(report.Panels) {
 		t.Fatalf("pannelli salvati: %v", lay)
 	}
-	if obj(list(admin.do("GET", "/api/v1/dashboard/portfolio/layout", nil, http.StatusOK)["panels"])[0])["key"] != "fasi" {
+	if obj(list(admin.do("GET", "/api/v1/dashboard/portfolio/layout", nil, http.StatusOK)["panels"])[0])["key"] != "phases" {
 		t.Fatal("la scelta dei pannelli di una persona vale per le altre")
 	}
 	lettore.do("PUT", "/api/v1/dashboard/portfolio/layout", map[string]any{"panels": []map[string]any{{"key": "boh", "visible": true}}}, http.StatusUnprocessableEntity)

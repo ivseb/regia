@@ -94,7 +94,7 @@ export function Requests() {
   return (
     <>
       <ElementList
-        config={LISTS.richieste}
+        config={LISTS.requests}
         search={search}
         onSearch={(s) => navigate({ search: { ...s, sel: s.sel ?? (s.v === search.v ? sel : undefined) } })}
         selection={canWrite ? { ids: selection.sel, onChange: (ids) => selection.set([...ids]) } : undefined}

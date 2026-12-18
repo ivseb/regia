@@ -5,9 +5,9 @@ import type it from "../it/todo-merge";
 export default {
   "todo.s.kind.budget": "Budget to prepare",
   "todo.s.askedBy": "Asked by {name}",
-  "todo.s.budgetState.nessuno": "No budget",
-  "todo.s.budgetState.bozza": "Draft budget",
-  "todo.s.budgetState.rinviato": "Deferred: to be resubmitted",
+  "todo.s.budgetState.none": "No budget",
+  "todo.s.budgetState.draft": "Draft budget",
+  "todo.s.budgetState.deferred": "Deferred: to be resubmitted",
   "todo.s.prepareBudget": "Prepare the budget",
   "todo.s.waitingNow": "Waiting for a moment",
   "todo.s.waitingSince": "Waiting since {date}",

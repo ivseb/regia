@@ -243,16 +243,16 @@ export const STATUS_LABEL: Record<RunStatus, Key> = {
 };
 
 export const PHASE_LABEL: Record<string, Key> = {
-  lettura: "import.phase.lettura",
-  preparazione: "import.phase.preparazione",
-  elementi: "import.phase.elementi",
-  collegamenti: "import.phase.collegamenti",
-  commenti: "import.phase.commenti",
-  ore: "import.phase.ore",
-  allegati: "import.phase.allegati",
-  completato: "import.phase.completato",
-  annullamento: "import.phase.annullamento",
-  annullato: "import.phase.annullato",
+  reading: "import.phase.reading",
+  preparing: "import.phase.preparing",
+  items: "import.phase.items",
+  links: "import.phase.links",
+  comments: "import.phase.comments",
+  work_logs: "import.phase.work_logs",
+  attachments: "import.phase.attachments",
+  completed: "import.phase.completed",
+  rolling_back: "import.phase.rolling_back",
+  rolled_back: "import.phase.rolled_back",
 };
 
 export const DATA_TYPE_LABEL: Record<string, Key> = {

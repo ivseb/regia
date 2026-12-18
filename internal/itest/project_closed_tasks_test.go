@@ -31,9 +31,9 @@ func TestCancelledProjectAsksNoDocuments(t *testing.T) {
 			{"key": "requisiti_business", "name": "Requisiti di business", "condition": "dimensione_progetto: Media", "phase": "Analisi",
 				"author_role": "business_owner", "reviewer_role": "project_manager", "approver_role": "sponsor", "template": "policy"},
 			{"key": "note_business", "name": "Note del business", "condition": "dimensione_progetto: Media", "phase": "Analisi",
-				"author_role": "business_owner", "template": "verbale"},
+				"author_role": "business_owner", "template": "minutes"},
 			{"key": "piano_test", "name": "Piano dei test", "condition": "dimensione_progetto: Media", "phase": "Analisi",
-				"author_role": "project_manager", "template": "verbale"},
+				"author_role": "project_manager", "template": "minutes"},
 		},
 	}, http.StatusOK)
 	pj := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Disdetta online", "template": "mixed"}, http.StatusCreated)

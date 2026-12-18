@@ -382,7 +382,7 @@ function RequestBriefBody({
                   {budget.approved && budget.pending && (
                     <span className="block" data-testid="breve-budget-in-preparazione">
                       {t(
-                        budget.pending.state === "inviato"
+                        budget.pending.state === "submitted"
                           ? "shortView.budgetSubmittedFor"
                           : "shortView.budgetPreparingFor",
                         {

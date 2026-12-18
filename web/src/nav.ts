@@ -213,7 +213,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
 
   // Elenchi con filtri visuali, viste salvate e raggruppamento (piano, passo 16).
   const lists: NavItem[] = readEl
-    ? ["impatti", "applicazioni", "asset", "rischi", "incidenti", "controlli", "documenti"].map((p) => ({
+    ? ["impacts", "applications", "assets", "risks", "incidents", "controls", "documents"].map((p) => ({
         to: LISTS[p].href,
         label: tr("shell.nav.list", { type: names.plural(LISTS[p].typeKey, LISTS[p].title).toLowerCase() }),
       }))

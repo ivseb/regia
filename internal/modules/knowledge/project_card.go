@@ -15,7 +15,7 @@ import (
 // (scheda «Documenti»), già collegata a lui, con le parti che il sistema conosce già compilate.
 
 // TemplateProjectSheet è la chiave del modello.
-const TemplateProjectSheet = "scheda_progetto"
+const TemplateProjectSheet = "project_sheet"
 
 // ProjectSheetVars sono i segnaposto del modello che si compilano dal progetto.
 var ProjectSheetVars = []string{"obiettivo", "persone", "milestone", "budget"}

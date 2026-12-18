@@ -9,7 +9,7 @@ import { useStateName } from "../../stateLabels";
 import { Pages, usePages } from "../../components/Pages";
 import { ErrorNote, Loading, date } from "../../ui";
 
-export function ChangeRegister({ filter = "aperti", text = "" }: { filter?: string; text?: string }) {
+export function ChangeRegister({ filter = "open", text = "" }: { filter?: string; text?: string }) {
   const me = useMe().data;
   const t = useT(),
     stateName = useStateName();
@@ -17,14 +17,14 @@ export function ChangeRegister({ filter = "aperti", text = "" }: { filter?: stri
   const [word, setWord] = useState(text);
   const [stack, setStack] = useState<string[]>([]);
   const filters = [
-    ["aperti", t("scale.open"), "fase: aperta"],
-    ["miei", t("scale.mine"), "autore: me"],
-    ["decisioni", t("scale.decide"), ""],
-    ["conclusi", t("scale.history"), "fase: chiusa"],
-    ["tutti", t("scale.all"), ""],
+    ["open", t("scale.open"), "fase: aperta"],
+    ["mine", t("scale.mine"), "autore: me"],
+    ["decisions", t("scale.decide"), ""],
+    ["closed", t("scale.history"), "fase: chiusa"],
+    ["all", t("scale.all"), ""],
   ];
   const tab = filters.find(([v]) => v === filter) ?? filters[0];
-  const mine = tab[0] === "decisioni";
+  const mine = tab[0] === "decisions";
   const search = text.trim();
   const term = /^CHG-\d+$/i.test(search)
     ? "chiave: " + search.toUpperCase()

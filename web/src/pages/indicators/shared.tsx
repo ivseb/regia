@@ -48,31 +48,31 @@ const asList = (v: unknown): string => (Array.isArray(v) ? v.join(", ") : v == n
 export function misuraInParole(ref: MeasureRef, aggregate?: string): string {
   const p = ref.params ?? {};
   const on = (k: string) => p[k] !== undefined && p[k] !== "" && p[k] !== false;
-  const gravita = asList(p.gravita ?? p.criticita)
+  const gravita = asList(p.gravita ?? p.criticality)
     .split(", ")
     .filter(Boolean)
     .map((g) => dyn(`indicators.gravita.${g}`) ?? g)
     .join(", ");
   const v = {
     query: asList(p.query),
-    ruolo: asList(p.con_ruolo),
+    ruolo: asList(p.with_role),
     tipo: asList(p.review_type) || "…",
-    giorni: asList(p.giorni),
+    giorni: asList(p.days),
     gravita,
   };
   let suffix = "base";
   switch (ref.measure) {
-    case "celle_requisiti":
-      suffix = on("rilavorate") ? "rilavorate" : p.outcome === "rejected" ? "respinte" : "verificate";
+    case "requirement_cells":
+      suffix = on("reworked") ? "reworked" : p.outcome === "rejected" ? "rejected" : "verified";
       break;
-    case "rilasci_produzione":
-      suffix = on("con_incidente") ? "con_incidente" : "base";
+    case "production_releases":
+      suffix = on("with_incident") ? "with_incident" : "base";
       break;
     case "team":
-      suffix = on("con_ruolo") ? "con_ruolo" : "base";
+      suffix = on("with_role") ? "with_role" : "base";
       break;
-    case "applicazioni":
-      suffix = on("con_valutazione") ? "con_valutazione" : "base";
+    case "applications":
+      suffix = on("with_review") ? "with_review" : "base";
       break;
     case "vulnerabilita_aperte":
       suffix = aggregate === "avg" || aggregate === "max" ? "eta" : "base";

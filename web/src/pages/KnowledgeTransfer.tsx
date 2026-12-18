@@ -37,7 +37,7 @@ export function ExportDialog({
       <div className="flex flex-col gap-3">
         <p className="m-0 text-[12.5px] text-muted">
           {/* i18n-ok: nome fisso della cartella nello zip */}
-          <Trans k="knowledge.transfer.exportIntro" slots={{ dir: <code className="font-mono">_allegati/</code> }} />
+          <Trans k="knowledge.transfer.exportIntro" slots={{ dir: <code className="font-mono">_attachments/</code> }} />
         </p>
         {page && (
           <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
