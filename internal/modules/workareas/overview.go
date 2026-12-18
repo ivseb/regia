@@ -37,6 +37,10 @@ func Overview(ctx context.Context, tx pgx.Tx, a engine.Actor) (json.RawMessage, 
  and ($2 or id in(select area_id from mine))
  )
  select json_build_object('admin',$2,'explore',$3 and exists(select from members where id=$1 and member_type='standard'),
+ 'shared',$3 and exists(select from members where id=$1 and member_type='standard') and exists(
+ select from area_publications p join work_areas w on w.id=p.area_id
+ where not w.archived and (w.expires_on is null or w.expires_on>=current_date)
+ and (w.mode='open' or w.mode='summary' and p.published)),
  'conditions',array(select json_build_object('id',c.id,'name',d.external_id,'cycle',c.cycle_id,'app',e.title,'application',e.id,
  'due',c.due_on,'target',c.target_version,'canClose',(c.verifier_id=$1 or $2) and not d.open,'workaround',c.workaround)
  from acceptance_conditions c join test_sets s on s.id=c.cycle_id and s.acceptance_status='signed'

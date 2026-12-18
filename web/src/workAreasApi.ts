@@ -14,6 +14,7 @@ export type Overview = {
   tasks: (Option & { cycle: string; version: string })[];
   admin: boolean;
   explore: boolean;
+  shared: boolean;
   areas: Area[];
 };
 export type Assignment = { member: string; group: string; team: string; duty: string; until: string };

@@ -83,7 +83,6 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
   const has = (...ps: string[]) => perms.includes("*") || ps.some((p) => perms.includes(p));
 
   const demand: NavItem[] = [
-    ...(has("element.read") ? [{ to: "/portal/areas", label: tr("areas.title") }] : []),
     { to: "/requests", label: names.plural("business_request", tr("shell.nav.requests")) },
     { to: "/dashboard", label: tr("shell.nav.dashboard") },
     { to: "/roadmap", label: tr("shell.nav.roadmap") },

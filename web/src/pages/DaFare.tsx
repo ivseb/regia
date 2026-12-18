@@ -44,6 +44,7 @@ import { fmtMinutes, workApi, type MyItem } from "../workApi";
 import { useTypeNames } from "../typesApi";
 import { AccessTodo } from "./access/AccessTodo";
 import { accessApi } from "../accessApi";
+import { AreaEntry } from "./areas/AreaEntry";
 import { WhoYouAreForRegia } from "./TodoRole";
 import { StalledProjects, OnlyRows } from "./TodoStalled";
 import { proposalTitle } from "../fourEyesApi";
@@ -84,9 +85,12 @@ export function DaFare() {
           </p>
         }
         actions={
-          <Link to="/notifications" className="btn no-underline">
-            {t("todo.activity")}
-          </Link>
+          <>
+            <AreaEntry />
+            <Link to="/notifications" className="btn no-underline">
+              {t("todo.activity")}
+            </Link>
+          </>
         }
       />
       <div className="ux-todo flex flex-col gap-3 px-4 pb-12 md:gap-4 md:px-7">

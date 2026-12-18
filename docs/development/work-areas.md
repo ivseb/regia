@@ -24,7 +24,7 @@ Una persona può avere più incarichi. **Tutte le mie aree** riunisce il lavoro,
 
 ## Un’anomalia, due viste
 
-Dal portale aprire **Le mie aree e le anomalie**. Indicare l’applicazione, dove è successo il problema, risultato osservato e atteso, impatto, urgenza e gravità. Lo stesso bug appare nel backlog. Il team può pubblicare un aggiornamento o scrivere una nota interna. Gli allegati caricati dalla discussione condivisa sono leggibili dal pubblico di quella discussione. Gli avvisi rinviano all’area senza copiare messaggi o nomi.
+Dalla pagina **Da fare** o dal portale aprire **Le mie aree e le anomalie**. Indicare l’applicazione, dove è successo il problema, risultato osservato e atteso, impatto, urgenza e gravità. Lo stesso bug appare nel backlog. Il team può pubblicare un aggiornamento o scrivere una nota interna. Gli allegati caricati dalla discussione condivisa sono leggibili dal pubblico di quella discussione. Gli avvisi rinviano all’area senza copiare messaggi o nomi.
 
 **Pronta** significa che il lavoro tecnico è finito. Per chiedere una verifica, indicare versione e ambiente di distribuzione. Chi verifica può confermare, riaprire o segnalare un impedimento. Se il bug riguarda un caso di test serve una prova positiva sulla versione distribuita. Le verifiche obbligatorie devono essere tutte completate. Una modifica della priorità tecnica lascia invariata la gravità.
 

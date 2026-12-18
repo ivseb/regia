@@ -63,3 +63,16 @@ test("business tracks a defect and attaches evidence from a phone", async ({ pag
   await expect(page.getByRole("link", { name: "riscontro.txt" })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
+
+test("assigned members open work areas from their daily tasks", async ({ page }) => {
+  const me = await login(page, "admin");
+  await call(page.request, "POST", "/api/v1/work-areas/configuration", {
+    name: uniq("Mobile"),
+    mode: "restricted",
+    owner: me.active_tenant!.member_id,
+    reason: "Configurazione",
+  });
+  await page.goto("/todo");
+  await page.getByRole("link", { name: "Le mie aree e le anomalie" }).click();
+  await expect(page.getByRole("heading", { name: "Aree di lavoro", exact: true })).toBeVisible();
+});
