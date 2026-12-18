@@ -68,11 +68,11 @@ var prefissiArea = map[string][]string{
 	AreaProjects:      {"plan", "project", "projects", "docplan", "portfolio", "board", "demand", "problem", "status_report", "sprint"},
 	AreaTest:          {"testing", "test"},
 	AreaIA:            {"ai"},
-	AreaOrganizzazione: {"tenant.create", "tenant.update", "tenant.appearance", "tenant.language", "tenant.modules", "tenant.cve_profile", "tenant.group_navigation", "tenant.cve_reconciled",
+	AreaOrganizzazione: {"area", "tenant.create", "tenant.update", "tenant.appearance", "tenant.language", "tenant.modules", "tenant.cve_profile", "tenant.group_navigation", "tenant.cve_reconciled",
 		"import", "import_profile", "fields", "field", "type", "view", "automation", "time", "space", "sandbox",
 		"setup.catalog", "setup.model", "setup.step", "report", "config"},
 	AreaCalendars: {"calendar"},
-	AreaContents:  {"element", "comment", "attachment", "work", "work_log", "absence", "timesheet", "team", "assignment"},
+	AreaContents:  {"defect", "element", "comment", "attachment", "work", "work_log", "absence", "timesheet", "team", "assignment"},
 }
 
 // legacyPrefixes: i prefissi italiani delle azioni scritte prima che i codici passassero all'inglese.

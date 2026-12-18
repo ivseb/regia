@@ -1,0 +1,20 @@
+import type { Source } from "../types";
+export default {
+  "settings.audit.action.area.publish": "Work area configuration published",
+  "settings.audit.action.area.share": "Participating areas and summary updated",
+  "settings.audit.action.defect.report": "Defect reported",
+  "settings.audit.action.defect.comment": "Shared defect comment added",
+  "settings.audit.action.defect.attach": "Defect evidence attached",
+  "settings.audit.action.defect.internal": "Internal defect note added",
+  "settings.audit.action.defect.analysis": "Defect review started",
+  "settings.audit.action.defect.fixing": "Fix started",
+  "settings.audit.action.defect.ready": "Fix ready",
+  "settings.audit.action.defect.available": "Fix deployed and verification requested",
+  "settings.audit.action.defect.withdraw": "Version withdrawn from verification",
+  "settings.audit.action.defect.verified": "Successful verification recorded",
+  "settings.audit.action.defect.reopened": "Defect reopened",
+  "settings.audit.action.defect.blocked": "Verification blocked",
+  "settings.audit.action.testing.acceptance.plan": "Acceptance plan updated",
+  "settings.audit.action.testing.condition.propose": "Acceptance condition proposed",
+  "settings.audit.action.testing.condition.close": "Acceptance condition resolved",
+} satisfies Source;

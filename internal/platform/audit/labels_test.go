@@ -41,6 +41,7 @@ func etichette(t *testing.T, root, lingua string) map[string]string {
 // scrive per intero, quindi si elencano qui i valori possibili. Chi aggiunge un valore lo
 // aggiunge anche qui.
 var dynamicActions = []string{
+	"defect.comment", "defect.attach", "defect.internal", "defect.analysis", "defect.fixing", "defect.ready", "defect.available", "defect.withdraw", "defect.verified", "defect.reopened", "defect.blocked",
 	"discovery.create",
 	"discovery.settings",
 	"discovery.grant",

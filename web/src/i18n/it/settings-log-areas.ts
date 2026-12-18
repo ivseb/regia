@@ -1,0 +1,20 @@
+import type { Source } from "../types";
+export default {
+  "settings.audit.action.area.publish": "Configurazione dell’area pubblicata",
+  "settings.audit.action.area.share": "Aree partecipanti e sintesi aggiornate",
+  "settings.audit.action.defect.report": "Anomalia segnalata",
+  "settings.audit.action.defect.comment": "Commento condiviso sull’anomalia",
+  "settings.audit.action.defect.attach": "Prova allegata all’anomalia",
+  "settings.audit.action.defect.internal": "Nota interna aggiunta all’anomalia",
+  "settings.audit.action.defect.analysis": "Anomalia presa in carico",
+  "settings.audit.action.defect.fixing": "Correzione avviata",
+  "settings.audit.action.defect.ready": "Correzione pronta",
+  "settings.audit.action.defect.available": "Correzione distribuita e verifica richiesta",
+  "settings.audit.action.defect.withdraw": "Versione ritirata dalla verifica",
+  "settings.audit.action.defect.verified": "Verifica positiva registrata",
+  "settings.audit.action.defect.reopened": "Anomalia riaperta",
+  "settings.audit.action.defect.blocked": "Verifica bloccata",
+  "settings.audit.action.testing.acceptance.plan": "Piano delle firme aggiornato",
+  "settings.audit.action.testing.condition.propose": "Riserva di collaudo proposta",
+  "settings.audit.action.testing.condition.close": "Riserva di collaudo sciolta",
+} satisfies Source;
