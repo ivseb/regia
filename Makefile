@@ -38,6 +38,7 @@ vet:
 	cd web && pnpm typecheck
 	node scripts/check-contrast.mjs --quiet
 	node scripts/check-comments.mjs
+	node scripts/check-migrations.mjs
 
 # Formattazione: gofmt per Go, Prettier per web/ e scripts/.
 fmt-check:

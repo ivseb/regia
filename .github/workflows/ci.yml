@@ -101,6 +101,8 @@ jobs:
           base="${{ github.event.pull_request.base.sha || github.event.before }}"
           if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then base=$(git rev-parse HEAD~1); fi
           echo "LINT_BASE=$base" >> "$GITHUB_ENV"
+      - name: Migrazioni distribuite intatte
+        run: node scripts/check-migrations.mjs "$LINT_BASE"
       - name: Formattazione
         run: make fmt-check
       - name: Linter
