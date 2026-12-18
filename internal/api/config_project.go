@@ -179,7 +179,7 @@ func (s *Server) configProgetto(w http.ResponseWriter, r *http.Request, p *auth.
 
 // appliedModels: le chiavi dei modelli d'avvio applicati, in ordine di applicazione.
 func appliedModels(ctx context.Context, tx pgx.Tx) ([]string, error) {
-	rows, err := tx.Query(ctx, `select key from avvio_applicazioni where kind = 'modello' order by applied_at`)
+	rows, err := tx.Query(ctx, `select key from setup_applied_models where kind = 'modello' order by applied_at`)
 	if err != nil {
 		return nil, err
 	}
@@ -248,7 +248,7 @@ func (s *Server) progettoBodies(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 
 // bodyOrigins: nome dell'organo → modello d'avvio che lo ha portato (dal registro delle applicazioni).
 func bodyOrigins(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
-	rows, err := tx.Query(ctx, `select key, model from avvio_applicazioni where kind = 'organo'`)
+	rows, err := tx.Query(ctx, `select key, model from setup_applied_models where kind = 'organo'`)
 	if err != nil {
 		return nil, err
 	}

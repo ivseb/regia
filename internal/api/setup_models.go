@@ -620,7 +620,7 @@ func (s *Server) avvioModels(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		Applied   bool   `json:"applied"`
 	}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
-		rows, err := tx.Query(r.Context(), `select key from avvio_applicazioni where kind = 'modello'`)
+		rows, err := tx.Query(r.Context(), `select key from setup_applied_models where kind = 'modello'`)
 		if err != nil {
 			return nil, err
 		}
@@ -678,7 +678,7 @@ func (s *Server) avvioPreview(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		}
 		out := &avvioPreview{Key: m.Key, Available: true, Items: items}
 		out.New, out.Present = countItems(items)
-		err = sp.QueryRow(ctx, `select exists (select 1 from avvio_applicazioni where kind = 'modello' and key = $1)`, m.Key).Scan(&out.Applied)
+		err = sp.QueryRow(ctx, `select exists (select 1 from setup_applied_models where kind = 'modello' and key = $1)`, m.Key).Scan(&out.Applied)
 		return out, err
 	})
 }
@@ -724,7 +724,7 @@ func recordModelApplication(ctx context.Context, tx pgx.Tx, m avvioModel, member
 		by = memberID
 	}
 	rec := func(kind, key string, unverified bool) error {
-		_, err := tx.Exec(ctx, `insert into avvio_applicazioni (tenant_id, model, kind, key, applied_by, unverified)
+		_, err := tx.Exec(ctx, `insert into setup_applied_models (tenant_id, model, kind, key, applied_by, unverified)
 			values (app_tenant(), $1, $2, $3, $4, $5)
 			on conflict (tenant_id, kind, key) do update set applied_by = excluded.applied_by, applied_at = now()`, m.Key, kind, key, by, unverified)
 		return err

@@ -18,7 +18,7 @@ Nessuna migrazione.
 | Campi | Solo la priorità (`priorita`): `punti` e `stima` si tolgono dai tre tipi (`type_fields`). |
 | Team e board | Un team (nome predefinito «Home lab», modificabile) con chi applica il modello come referente e membro, il suo spazio di delivery con la **chiave scelta dall'utente** (proposta `HL`) e una board **kanban senza sprint** con i tipi `task`, `bug` e `idea`. Le colonne si calcolano con `work.ModelSettings("kanban")` sui tre tipi e quelle senza fasi («In revisione») si tolgono. |
 
-Il modello non scrive righe in `avvio_applicazioni` per i processi (solo quella del modello): i processi di
+Il modello non scrive righe in `setup_applied_models` per i processi (solo quella del modello): i processi di
 partenza modificati restano riconoscibili come tali nella scheda «Cosa è applicato» e si possono ripristinare.
 
 ## Parametri

@@ -50,7 +50,7 @@ func (p launchPlan) valid() bool {
 
 func loadLaunch(ctx context.Context, tx pgx.Tx) (launchDraft, error) {
 	d := launchDraft{Plan: launchPlan{Sector: "general", Size: "small", Level: "basic", Access: "local", Modules: []string{"demand"}}}
-	err := tx.QueryRow(ctx, "select revision,plan,updated_at from avvio_guida").Scan(&d.Revision, &d.Plan, &d.Updated)
+	err := tx.QueryRow(ctx, "select revision,plan,updated_at from setup_guide").Scan(&d.Revision, &d.Plan, &d.Updated)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, nil
 	}
@@ -85,10 +85,10 @@ func (s *Server) launchGuide(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}
 	tenantJSON(s, w, r, p, !write, 200, func(tx pgx.Tx) (any, error) {
 		if write {
-			tag, err := tx.Exec(ctx, `insert into avvio_guida(tenant_id,plan)
- select app_tenant(),$1::jsonb where $2::int=0 or exists(select from avvio_guida where revision=$2)
- on conflict(tenant_id) do update set plan=excluded.plan,revision=avvio_guida.revision+1,updated_at=now()
- where avvio_guida.revision=$2`, d.Plan, d.Revision)
+			tag, err := tx.Exec(ctx, `insert into setup_guide(tenant_id,plan)
+ select app_tenant(),$1::jsonb where $2::int=0 or exists(select from setup_guide where revision=$2)
+ on conflict(tenant_id) do update set plan=excluded.plan,revision=setup_guide.revision+1,updated_at=now()
+ where setup_guide.revision=$2`, d.Plan, d.Revision)
 			if err != nil {
 				return nil, err
 			}

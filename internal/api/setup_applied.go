@@ -132,7 +132,7 @@ func (s *Server) avvioApplied(w http.ResponseWriter, r *http.Request, p *auth.Pr
 
 func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*avvioApplied, error) {
 	out := &avvioApplied{Models: []avvioAppliedModel{}, Processes: []avvioProcess{}, Catalogs: []avvioCatalog{}, Bodies: []avvioBodyRow{}}
-	rows, err := tx.Query(ctx, `select a.key, a.applied_at, m.display_name from avvio_applicazioni a
+	rows, err := tx.Query(ctx, `select a.key, a.applied_at, m.display_name from setup_applied_models a
 		left join members m on m.tenant_id = a.tenant_id and m.id = a.applied_by where a.kind = 'modello' order by a.applied_at`)
 	if err != nil {
 		return nil, err
@@ -149,7 +149,7 @@ func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		return nil, err
 	}
 	restored := map[string]time.Time{}
-	rr, err := tx.Query(ctx, `select key, restored_at from avvio_applicazioni where kind = 'processo' and restored_at is not null`)
+	rr, err := tx.Query(ctx, `select key, restored_at from setup_applied_models where kind = 'processo' and restored_at is not null`)
 	if err != nil {
 		return nil, err
 	}
@@ -165,7 +165,7 @@ func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	rr.Close()
 	// A4: da quale modello viene ogni processo, dove il registro lo sa. Le righe «ripristino» non dicono da dove viene.
 	carried := map[string]string{}
-	pr, err := tx.Query(ctx, `select key, model from avvio_applicazioni where kind = 'processo' and model not in ('ripristino', 'verifica')`)
+	pr, err := tx.Query(ctx, `select key, model from setup_applied_models where kind = 'processo' and model not in ('ripristino', 'verifica')`)
 	if err != nil {
 		return nil, err
 	}
@@ -211,7 +211,7 @@ func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	crows, err := tx.Query(ctx, `select f.key, f.name, f.starter, (a.verified_at is null), a.verified_at, vm.display_name,
 		       case when a.model in ('verifica', 'ripristino') then '' else coalesce(a.model, '') end
 		from frameworks f
-		left join avvio_applicazioni a on a.kind = 'catalogo' and a.key = f.key
+		left join setup_applied_models a on a.kind = 'catalogo' and a.key = f.key
 		left join members vm on vm.tenant_id = a.tenant_id and vm.id = a.verified_by
 		where f.owner_tenant_id = app_tenant() and f.starter is not null order by f.name`)
 	if err != nil {
@@ -228,7 +228,7 @@ func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		for _, b := range m.Bodies {
 			var key, name, model string
 			err := tx.QueryRow(ctx, `select a.key, coalesce((select g.name from governance_bodies g where g.name = any($2) limit 1), a.key), a.model
-				from avvio_applicazioni a where a.kind = 'organo' and a.key = $1 and a.model = $3`, b.Key, []string{b.It, b.En}, m.Key).Scan(&key, &name, &model)
+				from setup_applied_models a where a.kind = 'organo' and a.key = $1 and a.model = $3`, b.Key, []string{b.It, b.En}, m.Key).Scan(&key, &name, &model)
 			if errors.Is(err, pgx.ErrNoRows) {
 				continue
 			}
@@ -323,7 +323,7 @@ func (s *Server) avvioRestore(w http.ResponseWriter, r *http.Request, p *auth.Pr
 			}
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, `insert into avvio_applicazioni (tenant_id, model, kind, key, applied_by, restored_by, restored_at)
+		if _, err := tx.Exec(ctx, `insert into setup_applied_models (tenant_id, model, kind, key, applied_by, restored_by, restored_at)
 			values (app_tenant(), 'ripristino', 'processo', $1, $2, $2, now())
 			on conflict (tenant_id, kind, key) do update set restored_by = excluded.restored_by, restored_at = now()`, key, p.MemberID); err != nil {
 			return nil, err
@@ -354,7 +354,7 @@ func (s *Server) avvioVerify(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if !ok {
 			return nil, engine.ErrNotFound
 		}
-		if _, err := tx.Exec(ctx, `insert into avvio_applicazioni (tenant_id, model, kind, key, applied_by, unverified, verified_by, verified_at)
+		if _, err := tx.Exec(ctx, `insert into setup_applied_models (tenant_id, model, kind, key, applied_by, unverified, verified_by, verified_at)
 			values (app_tenant(), 'verifica', 'catalogo', $1, $2, false, $2, now())
 			on conflict (tenant_id, kind, key) do update set unverified = false, verified_by = excluded.verified_by, verified_at = now()`, key, p.MemberID); err != nil {
 			return nil, err

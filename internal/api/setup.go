@@ -50,7 +50,7 @@ type avvioStep struct {
 	Done      bool `json:"done"`
 	NotNeeded bool `json:"not_needed,omitempty"`
 	// Starter: c'è già qualcosa, ma viene dal modello o dall'avvio dell'organizzazione e nessuno l'ha riguardato:
-	// «di partenza, da rivedere». Non conta tra i passi fatti finché qualcuno non lo conferma (avvio_passi_rivisti)
+	// «di partenza, da rivedere». Non conta tra i passi fatti finché qualcuno non lo conferma (setup_reviewed_steps)
 	// o non lo cambia a mano.
 	Starter bool `json:"starter,omitempty"`
 	// Count: quanti oggetti lo soddisfano (persone, team, organi…), per la frase sotto il titolo.
@@ -84,7 +84,7 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 		return n, err
 	}
 	out := &avvioState{Steps: []avvioStep{}}
-	if err := tx.QueryRow(ctx, `select coalesce((select key from avvio_applicazioni where kind = 'modello' order by applied_at desc limit 1), '')`).Scan(&out.Model); err != nil {
+	if err := tx.QueryRow(ctx, `select coalesce((select key from setup_applied_models where kind = 'modello' order by applied_at desc limit 1), '')`).Scan(&out.Model); err != nil {
 		return nil, err
 	}
 	hasModel := out.Model != ""
@@ -92,7 +92,7 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 		out.Steps = append(out.Steps, avvioStep{Key: key, Count: count, Done: done || notNeeded, NotNeeded: notNeeded})
 	}
 	// Passi con contenuti di partenza: fatti se qualcuno li ha riguardati o cambiati a mano, altrimenti «di partenza».
-	reviewedRows, err := tx.Query(ctx, `select step from avvio_passi_rivisti`)
+	reviewedRows, err := tx.Query(ctx, `select step from setup_reviewed_steps`)
 	if err != nil {
 		return nil, err
 	}
@@ -207,7 +207,7 @@ func (s *Server) computeAvvio(ctx context.Context, tx pgx.Tx, tenantID string) (
 			out.Done++
 		}
 	}
-	err = tx.QueryRow(ctx, `select exists (select 1 from avvio_stato)`).Scan(&out.Closed)
+	err = tx.QueryRow(ctx, `select exists (select 1 from setup_state)`).Scan(&out.Closed)
 	return out, err
 }
 
@@ -223,10 +223,10 @@ func (s *Server) avvioClose(closed bool) func(http.ResponseWriter, *http.Request
 			ctx := r.Context()
 			var err error
 			if closed {
-				_, err = tx.Exec(ctx, `insert into avvio_stato (tenant_id, closed_by) values (app_tenant(), $1)
+				_, err = tx.Exec(ctx, `insert into setup_state (tenant_id, closed_by) values (app_tenant(), $1)
 					on conflict (tenant_id) do update set closed_by = excluded.closed_by, closed_at = now()`, p.MemberID)
 			} else {
-				_, err = tx.Exec(ctx, `delete from avvio_stato`)
+				_, err = tx.Exec(ctx, `delete from setup_state`)
 			}
 			if err != nil {
 				return nil, err
@@ -255,10 +255,10 @@ func (s *Server) avvioReviewed(on bool) func(http.ResponseWriter, *http.Request,
 			ctx := r.Context()
 			var err error
 			if on {
-				_, err = tx.Exec(ctx, `insert into avvio_passi_rivisti (tenant_id, step, reviewed_by) values (app_tenant(), $1, $2)
+				_, err = tx.Exec(ctx, `insert into setup_reviewed_steps (tenant_id, step, reviewed_by) values (app_tenant(), $1, $2)
 					on conflict (tenant_id, step) do update set reviewed_by = excluded.reviewed_by, reviewed_at = now()`, step, p.MemberID)
 			} else {
-				_, err = tx.Exec(ctx, `delete from avvio_passi_rivisti where step = $1`, step)
+				_, err = tx.Exec(ctx, `delete from setup_reviewed_steps where step = $1`, step)
 			}
 			if err != nil {
 				return nil, err

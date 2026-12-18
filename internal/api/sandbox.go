@@ -69,7 +69,7 @@ type provaLink struct {
 
 func readLink(ctx context.Context, tx pgx.Tx) (*provaLink, error) {
 	l := &provaLink{}
-	err := tx.QueryRow(ctx, `select role, linked_tenant_id, with_sample, created_at, refreshed_at, baseline from ambiente_prova`).
+	err := tx.QueryRow(ctx, `select role, linked_tenant_id, with_sample, created_at, refreshed_at, baseline from sandbox_links`).
 		Scan(&l.Role, &l.Linked, &l.WithSample, &l.CreatedAt, &l.RefreshedAt, &l.Baseline)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -266,7 +266,7 @@ func (s *Server) provaCreate(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}
 	ip := clientIP(r)
 	err = s.db.InTenant(ctx, p.TenantID, dbRW, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `insert into ambiente_prova (tenant_id, role, linked_tenant_id, with_sample, created_by)
+		if _, err := tx.Exec(ctx, `insert into sandbox_links (tenant_id, role, linked_tenant_id, with_sample, created_by)
 			values (app_tenant(), 'principale', $1, $2, $3)`, created.TenantID, in.Sample, p.MemberID); err != nil {
 			return err
 		}
@@ -277,7 +277,7 @@ func (s *Server) provaCreate(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into ambiente_prova (tenant_id, role, linked_tenant_id, with_sample, created_by, baseline)
+		if _, err := tx.Exec(ctx, `insert into sandbox_links (tenant_id, role, linked_tenant_id, with_sample, created_by, baseline)
 			values (app_tenant(), 'prova', $1, $2, $3, $4)`, p.TenantID, in.Sample, created.AdminMemberID, baselineOf(snap)); err != nil {
 			return err
 		}
@@ -324,13 +324,13 @@ func (s *Server) provaRecreate(w http.ResponseWriter, r *http.Request, p *auth.P
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "update ambiente_prova set baseline = $1, refreshed_at = now()", baselineOf(snap)); err != nil {
+		if _, err := tx.Exec(ctx, "update sandbox_links set baseline = $1, refreshed_at = now()", baselineOf(snap)); err != nil {
 			return err
 		}
 		if err := bindTo(ctx, tx, env.MainID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "update ambiente_prova set refreshed_at = now()"); err != nil {
+		if _, err := tx.Exec(ctx, "update sandbox_links set refreshed_at = now()"); err != nil {
 			return err
 		}
 		pl := map[string]any{"sandbox_tenant_id": env.SbxID, "objects": len(snap)}
@@ -475,7 +475,7 @@ func (s *Server) provaPromote(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		if err := bindTo(ctx, tx, env.SbxID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "update ambiente_prova set baseline = $1", base); err != nil {
+		if _, err := tx.Exec(ctx, "update sandbox_links set baseline = $1", base); err != nil {
 			return err
 		}
 		list := make([]map[string]string, 0, len(promoted))
@@ -488,7 +488,7 @@ func (s *Server) provaPromote(w http.ResponseWriter, r *http.Request, p *auth.Pr
 			return err
 		}
 		raw, _ := json.Marshal(list)
-		if _, err := tx.Exec(ctx, `insert into ambiente_prova_promozioni (tenant_id, sandbox_tenant_id, promoted_by, items, summary)
+		if _, err := tx.Exec(ctx, `insert into sandbox_promotions (tenant_id, sandbox_tenant_id, promoted_by, items, summary)
 			values (app_tenant(), $1, $2, $3, $4)`, env.SbxID, env.Member[env.MainID], raw, summary); err != nil {
 			return err
 		}
@@ -518,7 +518,7 @@ func (s *Server) provaHistory(w http.ResponseWriter, r *http.Request, p *auth.Pr
 			return nil, err
 		}
 		rows, err := tx.Query(ctx, `select h.id, h.promoted_at, coalesce(m.display_name, ''), h.items, h.summary
-			from ambiente_prova_promozioni h left join members m on m.tenant_id = h.tenant_id and m.id = h.promoted_by
+			from sandbox_promotions h left join members m on m.tenant_id = h.tenant_id and m.id = h.promoted_by
 			order by h.promoted_at desc limit 50`)
 		if err != nil {
 			return nil, err

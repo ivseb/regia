@@ -9,7 +9,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-// Norme a cui è soggetta l'organizzazione (tabella tenant_norme). Per ora una scelta sola: DORA,
+// Norme a cui è soggetta l'organizzazione (tabella tenant_regulations). Per ora una scelta sola: DORA,
 // che vale per le entità finanziarie. Se la riga non c'è (tenant creato dopo la migrazione senza
 // passare dall'avvio guidato) vale lo schema DORA degli incidenti, se è attivo.
 
@@ -22,7 +22,7 @@ type Norme struct {
 // DoraApplies dice se all'organizzazione si applica DORA.
 func DoraApplies(ctx context.Context, tx pgx.Tx) (bool, error) {
 	var v bool
-	err := tx.QueryRow(ctx, `select coalesce((select dora_applies from tenant_norme where tenant_id = app_tenant()),
+	err := tx.QueryRow(ctx, `select coalesce((select dora_applies from tenant_regulations where tenant_id = app_tenant()),
 		exists (select 1 from incident_schemes where key = 'dora' and active))`).Scan(&v)
 	return v, err
 }
@@ -46,7 +46,7 @@ func (s *Service) SetNorme(ctx context.Context, tx pgx.Tx, actor engine.Actor, d
 	if err := SetDoraApplies(ctx, tx, actor.MemberID, dora); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "risk.norme.update", EntityType: "tenant_norme",
+	if err := audit.Append(ctx, tx, audit.Event{Action: "risk.norme.update", EntityType: "tenant_regulations",
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"dora": dora}}); err != nil {
 		return nil, err
 	}
@@ -59,7 +59,7 @@ func SetDoraApplies(ctx context.Context, tx pgx.Tx, memberID string, dora bool) 
 	if memberID != "" {
 		by = memberID
 	}
-	if _, err := tx.Exec(ctx, `insert into tenant_norme (tenant_id, dora_applies, updated_by) values (app_tenant(), $1, $2)
+	if _, err := tx.Exec(ctx, `insert into tenant_regulations (tenant_id, dora_applies, updated_by) values (app_tenant(), $1, $2)
 		on conflict (tenant_id) do update set dora_applies = excluded.dora_applies, updated_by = excluded.updated_by, updated_at = now()`, dora, by); err != nil {
 		return err
 	}

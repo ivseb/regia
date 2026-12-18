@@ -116,7 +116,7 @@ func (s *Server) checkPilot(ctx context.Context, tx pgx.Tx, plan launchPlan, in 
 		required         bool
 	}
 	checks := []pilotCheck{
-		{"delegation", "", "not exists(select from avvio_incarichi where state<>'done')", 4, true},
+		{"delegation", "", "not exists(select from setup_assignments where state<>'done')", 4, true},
 		{"teamReady", "work", `exists(select from teams t join spaces s on s.id=t.delivery_space_id and not s.archived
  join members lead on lead.id=t.lead_id and lead.status='active'
  join team_members tm on tm.team_id=t.id join members m on m.id=tm.member_id and m.status='active'

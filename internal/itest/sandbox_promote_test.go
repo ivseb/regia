@@ -214,7 +214,7 @@ func TestAmbienteProvaPromuovi(t *testing.T) {
 	if h := list(adm.do("GET", "/api/v1/prova/promozioni", nil, http.StatusOK)["items"]); len(h) != 3 {
 		t.Fatalf("storico: %v", h)
 	}
-	if n := count("select count(*) from ambiente_prova_promozioni where tenant_id = $1", sbxID); n != 0 {
+	if n := count("select count(*) from sandbox_promotions where tenant_id = $1", sbxID); n != 0 {
 		t.Fatal("lo storico va nel principale")
 	}
 
