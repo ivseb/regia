@@ -9,7 +9,7 @@ test("valutazione: compila il questionario, poi il team decide", async ({ page, 
   const { id } = await newRequest(req, title);
   await req.dispose();
   const { req: dm } = await apiAs(playwright, baseURL!, "dm");
-  const opened = await call(dm, "POST", `/api/v1/elements/${id}/reviews`, { type: "parere_compliance" });
+  const opened = await call(dm, "POST", `/api/v1/elements/${id}/reviews`, { type: "compliance_opinion" });
   const rk = opened.review.key as string;
   await dm.dispose();
 
@@ -70,7 +70,7 @@ test("valutazione a punteggio: cosa scrive sull'elemento e forzatura motivata", 
 }) => {
   const { req: admin } = await apiAs(playwright, baseURL!, "admin");
   const cfg = await call(admin, "GET", "/api/v1/review-config");
-  const team = cfg.types.find((x: { key: string }) => x.key === "parere_compliance").team as string;
+  const team = cfg.types.find((x: { key: string }) => x.key === "compliance_opinion").team as string;
   const fields = await call(admin, "GET", "/api/v1/types/business_request/fields");
   const urgenza = fields.items.find((f: { key: string }) => f.key === "urgenza");
   const options = urgenza.options.map((o: { name: string }) => o.name) as string[];
@@ -86,21 +86,21 @@ test("valutazione a punteggio: cosa scrive sull'elemento e forzatura motivata", 
         {
           key: "g",
           title: "Generale",
-          questions: [{ key: "utenti", label: "Quanti utenti?", type: "scale", min: 1, max: 5, required: true }],
+          questions: [{ key: "users", label: "Quanti utenti?", type: "scale", min: 1, max: 5, required: true }],
         },
       ],
       scoring: {
         thresholds: [
-          { min: 0, outcome: "piccolo" },
-          { min: 75, outcome: "grande" },
+          { min: 0, outcome: "small" },
+          { min: 75, outcome: "large" },
         ],
       },
     },
   });
   await call(admin, "POST", `/api/v1/review-config/templates/${tpl}/publish`, {});
   const outcomes = [
-    { key: "piccolo", label: "Piccolo", polarity: "positive" },
-    { key: "grande", label: "Grande", polarity: "positive" },
+    { key: "small", label: "Piccolo", polarity: "positive" },
+    { key: "large", label: "Grande", polarity: "positive" },
   ];
   await call(admin, "POST", "/api/v1/review-config/types", {
     key: id,
@@ -110,7 +110,7 @@ test("valutazione a punteggio: cosa scrive sull'elemento e forzatura motivata", 
     template_key: tpl,
     outcomes,
     output_fields: [
-      { source: "outcome", field: "urgenza", map: { piccolo: options[0], grande: options[options.length - 1] } },
+      { source: "outcome", field: "urgenza", map: { small: options[0], large: options[options.length - 1] } },
     ],
   });
 
@@ -140,7 +140,7 @@ test("valutazione a punteggio: cosa scrive sull'elemento e forzatura motivata", 
   await rq.dispose();
   const opened = await call(admin, "POST", `/api/v1/elements/${reqId}/reviews`, { type: id });
   const rk = opened.review.key as string;
-  await call(admin, "PUT", `/api/v1/reviews/${rk}/answers`, { answers: { utenti: 5 } });
+  await call(admin, "PUT", `/api/v1/reviews/${rk}/answers`, { answers: { users: 5 } });
   await call(admin, "POST", `/api/v1/elements/${opened.element.id}/transitions`, { to: "Inviata al team" });
   await admin.dispose();
   await page.context().clearCookies();

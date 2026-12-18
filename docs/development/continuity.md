@@ -11,7 +11,7 @@ Codice:
 ## Modello (motore unico + estensioni)
 - **BIA:** elemento di tipo `bia` nello spazio `ARC`, una per capability, con estensione `ext_bia`.
   - **Processo di partenza** (`bia_standard`): Bozza → In revisione → Approvata, più Archiviata.
-    - «Invia in revisione» e «Approva» hanno il gate `bia_completa`: la griglia è piena e RTO e RPO ci sono.
+    - «Invia in revisione» e «Approva» hanno il gate `bia_complete`: la griglia è piena e RTO e RPO ci sono.
     - «Approva» è un passaggio di sistema: lo esegue `POST /continuity/bia/{rif}/approve`, che chiede `continuity.approve`.
     - «Aggiorna» riporta in Bozza una BIA approvata.
   - **Approvazione:** entrare in «Approvata» (aggancio `OnTransition`) congela la versione in `bia_versions`: istantanea, autore, data e versione della configurazione. Il valore in vigore è sempre l'ultima versione approvata. Una bozza successiva non lo cambia.
@@ -23,7 +23,7 @@ Codice:
 - **Piano di continuità:** pagina della Knowledge resa documento controllato, collegata a capability o applicazione con la relazione `continuity_plan_for` (pagina → elemento). È coperta se la pagina ha una versione approvata (`kb_pages.approved_version`).
 - **Test di resilienza:** elemento `resilience_test` nello spazio `ARC`, con estensione `ext_resilience_test`.
   - **Oggetto:** un'applicazione o una capability.
-  - **Processo di partenza** (`resilience_test_standard`): Pianificato → In esecuzione → Eseguito → Chiuso, più Annullato. Il gate `esito_test` chiede l'esito per arrivare a «Eseguito».
+  - **Processo di partenza** (`resilience_test_standard`): Pianificato → In esecuzione → Eseguito → Chiuso, più Annullato. Il gate `test_outcome` chiede l'esito per arrivare a «Eseguito».
   - **Entrando in «Eseguito»** nasce l'evidenza automatica `grc.RecordAutomatic`:
     - collettore `continuity.test`, riferimento esterno uguale alla chiave del test;
     - va sull'applicazione (per una capability, sul tenant);

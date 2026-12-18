@@ -34,7 +34,7 @@ Alcune stime sono una parte di un'altra: il collaudo vale il 25% dello sviluppo.
 
 ### Cosa vedi nella scheda
 
-Il valore calcolato mostra da dove viene («Calcolato da Tipo di intervento × Criticità», oppure «Calcolato: 25% di Stima sviluppo»). Nei moduli di creazione non compare: si ricava quando l'elemento è salvato. Si può cercare e filtrare come gli altri campi (`classe_sicurezza: "Classe 1"`).
+Il valore calcolato mostra da dove viene («Calcolato da Tipo di intervento × Criticità», oppure «Calcolato: 25% di Stima sviluppo»). Nei moduli di creazione non compare: si ricava quando l'elemento è salvato. Si può cercare e filtrare come gli altri campi (`security_class: "Classe 1"`).
 
 ### Forzare il valore
 

@@ -16,11 +16,11 @@
     ],
     "initial": "Pianificato",
     "gates": [
-      {"key": "esito", "name": "Esito del test", "check": "esito_test", "message": "registra l'esito, la data di esecuzione e, per un esito con rilievi o non superato, almeno un rilievo"}
+      {"key": "outcome", "name": "Esito del test", "check": "test_outcome", "message": "registra l'esito, la data di esecuzione e, per un esito con rilievi o non superato, almeno un rilievo"}
     ],
     "transitions": [
       {"from": ["Pianificato"], "to": "In esecuzione", "label": "Avvia il test"},
-      {"from": ["Pianificato", "In esecuzione"], "to": "Eseguito", "label": "Registra l'esito", "gates": ["esito"]},
+      {"from": ["Pianificato", "In esecuzione"], "to": "Eseguito", "label": "Registra l'esito", "gates": ["outcome"]},
       {"from": ["Eseguito"], "to": "Chiuso", "label": "Chiudi il test"},
       {"from": ["Pianificato", "In esecuzione"], "to": "Annullato", "label": "Annulla", "comment_required": true},
       {"from": ["Annullato"], "to": "Pianificato", "label": "Ripianifica"}

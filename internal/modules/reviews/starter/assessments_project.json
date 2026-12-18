@@ -9,9 +9,9 @@
       "key": "security_review_wp",
       "name": "Security review dell'applicazione",
       "description": "Valutazione di sicurezza di ogni work package su un'applicazione critica.",
-      "team": "sicurezza",
+      "team": "security",
       "scope": "work_package",
-      "template_key": "security_applicativa",
+      "template_key": "application_security",
       "mandatory": true,
       "deciders": "team",
       "owner_roles": ["team_lead", "project_manager"]
@@ -20,7 +20,7 @@
       "key": "design_review_wp",
       "name": "Design review dell'applicazione",
       "description": "Revisione architetturale di ogni work package su un'applicazione.",
-      "team": "architetture",
+      "team": "architecture",
       "scope": "work_package",
       "template_key": "design_review",
       "mandatory": true,
@@ -28,23 +28,23 @@
       "owner_roles": ["team_lead", "project_manager"]
     },
     {
-      "key": "dpia_applicazione",
+      "key": "application_dpia",
       "name": "DPIA dell'applicazione",
       "description": "Valutazione privacy dei work package su applicazioni che trattano dati personali; decide il DPO.",
       "team": "privacy",
       "scope": "work_package",
-      "template_key": "dpia_preliminare",
+      "template_key": "preliminary_dpia",
       "mandatory": true,
       "deciders": "lead",
       "owner_roles": ["project_manager", "team_lead"]
     },
     {
-      "key": "parere_compliance_progetto",
+      "key": "project_compliance_opinion",
       "name": "Parere compliance e DORA del progetto",
       "description": "Parere della Compliance sul progetto che tocca funzioni critiche.",
       "team": "compliance",
       "scope": "project",
-      "template_key": "parere_dora",
+      "template_key": "dora_opinion",
       "mandatory": false,
       "deciders": "team",
       "owner_roles": ["project_manager"]
@@ -56,7 +56,7 @@
       "notes": "Valutazioni nel progetto: regole di apertura sul work package e cancello prima dell'avvio",
       "gates": [
         {
-          "key": "valutazioni",
+          "key": "assessments",
           "name": "Valutazioni del work package chiuse",
           "condition": "-open_mandatory_assessments: >0 -unfavorable_assessments: >0",
           "message": "servono le valutazioni obbligatorie del work package chiuse e nessun esito non favorevole"
@@ -65,15 +65,15 @@
       "transition_gates": [
         {
           "to": "In corso",
-          "gate": "valutazioni"
+          "gate": "assessments"
         }
       ],
       "rules": [
         {
-          "key": "valutazione_sicurezza_wp",
+          "key": "security_assessment_wp",
           "name": "Applicazione a criticità alta o critica: security review del work package",
           "on": "enter:Proposto",
-          "when": "criticality: alta, critica",
+          "when": "criticality: high, critical",
           "actions": [
             {
               "kind": "open_review",
@@ -82,7 +82,7 @@
           ]
         },
         {
-          "key": "valutazione_architettura_wp",
+          "key": "architecture_assessment_wp",
           "name": "Sempre: design review del work package",
           "on": "enter:Proposto",
           "actions": [
@@ -93,26 +93,26 @@
           ]
         },
         {
-          "key": "valutazione_privacy_wp",
+          "key": "privacy_assessment_wp",
           "name": "Dati personali: DPIA dell'applicazione",
           "on": "enter:Proposto",
-          "when": "data_classification: personali, particolari",
+          "when": "data_classification: personal, special",
           "actions": [
             {
               "kind": "open_review",
-              "ref": "dpia_applicazione"
+              "ref": "application_dpia"
             }
           ]
         },
         {
-          "key": "valutazione_compliance_progetto",
+          "key": "project_compliance_assessment",
           "name": "Funzione critica: parere della Compliance sul progetto",
           "on": "enter:Proposto",
           "when": "critical_function: sì",
           "actions": [
             {
               "kind": "open_review",
-              "ref": "parere_compliance_progetto"
+              "ref": "project_compliance_opinion"
             }
           ]
         }
@@ -123,7 +123,7 @@
       "notes": "Valutazioni nel progetto: cancello prima dell'esecuzione",
       "gates": [
         {
-          "key": "valutazioni",
+          "key": "assessments",
           "name": "Valutazioni del progetto e dei work package chiuse",
           "condition": "-open_mandatory_project_assessments: >0 -open_mandatory_work_package_assessments: >0 -unfavorable_assessments: >0",
           "message": "servono le valutazioni obbligatorie del progetto e di tutti i work package chiuse, e nessun esito non favorevole"
@@ -132,7 +132,7 @@
       "transition_gates": [
         {
           "to": "In esecuzione",
-          "gate": "valutazioni"
+          "gate": "assessments"
         }
       ]
     }

@@ -280,7 +280,7 @@ func TestDemandProjectModel(t *testing.T) {
 	move(admin, pid, "In esecuzione", http.StatusUnprocessableEntity)
 	var brItem map[string]any
 	for _, it := range list(admin.do("GET", "/api/v1/projects/"+pk+"/document-plan", nil, http.StatusOK)["items"]) {
-		if m := obj(it); m["row_key"] == "requisiti_business" {
+		if m := obj(it); m["row_key"] == "business_requirements" {
 			brItem = m
 		}
 	}
@@ -340,13 +340,13 @@ func TestDemandProjectModel(t *testing.T) {
 	if r := move(admin, pid, "In pianificazione", http.StatusUnprocessableEntity); !strings.Contains(r["detail"].(string), "dimensione del progetto") {
 		t.Fatalf("il cancello deve chiedere la dimensione del progetto: %v", r)
 	}
-	if trs, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+pk, nil, http.StatusOK)["transitions"]); !strings.Contains(string(trs), `"remedy":{"kind":"field","target":"dimensione_progetto"}`) {
+	if trs, _ := json.Marshal(admin.do("GET", "/api/v1/elements/"+pk, nil, http.StatusOK)["transitions"]); !strings.Contains(string(trs), `"remedy":{"kind":"field","target":"project_size"}`) {
 		t.Fatalf("il cancello della dimensione deve portare al campo: %s", trs)
 	}
 	size := func(ref string) {
 		t.Helper()
 		v := obj(admin.do("GET", "/api/v1/elements/"+ref, nil, http.StatusOK)["element"])
-		admin.do("PATCH", "/api/v1/elements/"+v["id"].(string), map[string]any{"version": v["version"], "fields": map[string]any{"dimensione_progetto": "Media"}}, http.StatusOK)
+		admin.do("PATCH", "/api/v1/elements/"+v["id"].(string), map[string]any{"version": v["version"], "fields": map[string]any{"project_size": "Media"}}, http.StatusOK)
 	}
 	size(pk)
 
@@ -537,7 +537,7 @@ func TestDemandProjectModelAfterRegulated(t *testing.T) {
 	plan := admin.do("GET", "/api/v1/projects/document-plan", nil, http.StatusOK)
 	found := false
 	for _, r := range plan["rows"].([]any) {
-		if m := obj(r); m["key"] == "requisiti_business" {
+		if m := obj(r); m["key"] == "business_requirements" {
 			found = true
 			if m["approver_role"] != "pmo_progetto,project_manager" || m["template"] == "" {
 				t.Fatalf("la riga dei requisiti di business dopo il regolato: %v", m)

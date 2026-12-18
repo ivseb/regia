@@ -307,9 +307,9 @@ type Outcome struct {
 
 // DefaultOutcomes sono gli esiti di default.
 var DefaultOutcomes = []Outcome{
-	{"favorevole", "Favorevole", "positive"},
-	{"favorevole_con_prescrizioni", "Favorevole con prescrizioni", "conditional"},
-	{"non_favorevole", "Non favorevole", "negative"},
+	{"favorable", "Favorevole", "positive"},
+	{"favorable_with_directives", "Favorevole con prescrizioni", "conditional"},
+	{"unfavorable", "Non favorevole", "negative"},
 }
 
 // ReviewType è un tipo di valutazione.

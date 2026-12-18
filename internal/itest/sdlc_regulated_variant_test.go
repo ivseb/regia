@@ -73,7 +73,7 @@ func TestSdlcRegulatedFixAfterCreation(t *testing.T) {
 	// Una delle valutazioni è già conclusa: non si tocca.
 	var conclusa string
 	for k := range prima {
-		if k != "sicurezza_progetto" {
+		if k != "project_security" {
 			conclusa = k
 			break
 		}
@@ -85,7 +85,7 @@ func TestSdlcRegulatedFixAfterCreation(t *testing.T) {
 
 	el := admin.do("GET", "/api/v1/elements/"+prj["id"].(string), nil, http.StatusOK)
 	// Con ask (il clic sulla scheda) la modifica non si salva: si dice il processo nuovo e che cosa si chiuderebbe.
-	asked := admin.do("PATCH", "/api/v1/elements/"+prj["id"].(string), map[string]any{"version": obj(el["element"])["version"], "ask": true, "fields": map[string]any{"metodologia": "Correttiva"}}, http.StatusConflict)
+	asked := admin.do("PATCH", "/api/v1/elements/"+prj["id"].(string), map[string]any{"version": obj(el["element"])["version"], "ask": true, "fields": map[string]any{"methodology": "Correttiva"}}, http.StatusConflict)
 	eff := obj(asked["effects"])
 	if asked["code"] != "element.confirm_change" || eff["process_to"] == nil || eff["process_from"] == eff["process_to"] {
 		t.Fatalf("effetti da confermare: %v", asked)
@@ -105,7 +105,7 @@ func TestSdlcRegulatedFixAfterCreation(t *testing.T) {
 	// Un campo che non cambia strada si salva subito anche con ask.
 	el = admin.do("PATCH", "/api/v1/elements/"+prj["id"].(string), map[string]any{"version": obj(el["element"])["version"], "ask": true, "title": "Correzione degli interessi"}, http.StatusOK)
 	el = map[string]any{"element": el}
-	admin.do("PATCH", "/api/v1/elements/"+prj["id"].(string), map[string]any{"version": obj(el["element"])["version"], "fields": map[string]any{"metodologia": "Correttiva"}}, http.StatusOK)
+	admin.do("PATCH", "/api/v1/elements/"+prj["id"].(string), map[string]any{"version": obj(el["element"])["version"], "fields": map[string]any{"methodology": "Correttiva"}}, http.StatusOK)
 
 	dopo := stages()
 	t.Logf("prima %v, dopo %v", prima, dopo)
@@ -115,7 +115,7 @@ func TestSdlcRegulatedFixAfterCreation(t *testing.T) {
 			if dopo[k] != "concluded" {
 				t.Errorf("«%s» era conclusa e non si tocca: ora %s", k, dopo[k])
 			}
-		case k == "sicurezza_progetto":
+		case k == "project_security":
 			if dopo[k] == "cancelled" {
 				t.Errorf("la sicurezza è chiesta dal correttivo: non doveva chiudersi (%s)", dopo[k])
 			}
@@ -123,7 +123,7 @@ func TestSdlcRegulatedFixAfterCreation(t *testing.T) {
 			t.Errorf("«%s» non è chiesta dal correttivo: attesa «cancelled», trovata «%s»", k, dopo[k])
 		}
 	}
-	if dopo["sicurezza_progetto"] == "" || dopo["sicurezza_progetto"] == "cancelled" {
+	if dopo["project_security"] == "" || dopo["project_security"] == "cancelled" {
 		t.Errorf("manca la valutazione di sicurezza aperta: %v", dopo)
 	}
 	// Attività sul progetto e audit.

@@ -28,7 +28,7 @@ sola lettura, letto da `ext_application`).
   `POST /api/v1/reviews/{ref}/revisit/clear` `{"note": "..."}` toglie il segno: la nota è obbligatoria (massimo 10000 caratteri)
   e resta nella storia e nell'audit. Possono farlo il team, il referente, il responsabile e l'amministratore.
 
-Esempio di domanda: `{"key":"cloud","label":"Usa il cloud?","type":"yes_no","dossier":"usa_cloud"}`.
+Esempio di domanda: `{"key":"cloud","label":"Usa il cloud?","type":"yes_no","dossier":"uses_cloud"}`.
 
 ## Derivazione `catalog`
 

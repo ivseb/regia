@@ -187,7 +187,7 @@ def fixture(path):
     if path == "/regulations":
         return {"dora": True, "can_edit": True}
     if path == "/review-config":
-        return {"types": [{"key": k} for k in ("security_review", "design_review", "dpia_preliminare", "parere_compliance")]}
+        return {"types": [{"key": k} for k in ("security_review", "design_review", "preliminary_dpia", "compliance_opinion")]}
     if path.startswith("/elements/"):
         return {"element": {"id": "id-0", "key": "SIM-0", "state": ""}, "approvals": [], "transitions": [], "stakeholders": []}
     return {"items": []}

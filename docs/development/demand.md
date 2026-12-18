@@ -93,10 +93,10 @@ I moduli aggiungono campi con `eng.QueryField(engine.QueryField{...})`: nomi, so
 
 - **Valutazioni di un elemento:**
   - `GET /api/v1/elements/{richiesta o impatto}/reviews`: valutazioni (anche degli impatti, per una richiesta), conteggi per i gate, tipi apribili dall'attore, impatti;
-  - `POST /api/v1/elements/{richiesta o impatto}/reviews` con `{"type": "dpia_preliminare", "impact": "DEM-9"}` (l'impatto serve solo per i tipi con ambito impatto aperti dalla richiesta).
+  - `POST /api/v1/elements/{richiesta o impatto}/reviews` con `{"type": "preliminary_dpia", "impact": "DEM-9"}` (l'impatto serve solo per i tipi con ambito impatto aperti dalla richiesta).
 - **La valutazione:**
   - `GET /api/v1/reviews/{chiave}`: elemento, passaggi, fasi, questionario della sua versione, risposte con autore e origine, fatti, valutazione delle condizioni, assegnazioni, prescrizioni, esiti, permessi (`can`);
-  - `PUT /api/v1/reviews/{chiave}/answers` con `{"answers": {"esposto_internet": true, "paesi": null}}`: salvataggio parziale, `null` cancella;
+  - `PUT /api/v1/reviews/{chiave}/answers` con `{"answers": {"internet_exposed": true, "countries": null}}`: salvataggio parziale, `null` cancella;
   - `GET /api/v1/reviews/{chiave}/history?question=…`: storia delle risposte;
   - `PUT /api/v1/reviews/{chiave}/assignments/{sezione}` con `{"member_id"}` (vuoto toglie l'assegnazione);
   - prescrizioni: `POST /api/v1/reviews/{chiave}/prescriptions` con `{"text", "category"}`, `PATCH …/prescriptions/{id}` con `{"status": "accepted" | "rejected" | "proposed", "text", "category"}`, `DELETE …/prescriptions/{id}` (solo quelle manuali);

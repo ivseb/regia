@@ -4,62 +4,62 @@
   "description": "Team valutatori, tipi di valutazione e questionari di esempio. Le regole e il gate si aggiungono ai processi della domanda e dell'impatto come nuova versione.",
   "groups": ["Sicurezza", "Architetture", "Privacy (DPO)", "Compliance"],
   "teams": [
-    {"key": "sicurezza", "name": "Sicurezza", "description": "Sicurezza applicativa e infrastrutturale.", "group": "Sicurezza", "sla_days": 5, "reminder_days": 1, "escalation_days": 2},
-    {"key": "architetture", "name": "Architetture", "description": "Architetture applicative, integrazioni, linee guida tecnologiche.", "group": "Architetture", "sla_days": 5, "reminder_days": 1, "escalation_days": 3},
+    {"key": "security", "name": "Sicurezza", "description": "Sicurezza applicativa e infrastrutturale.", "group": "Sicurezza", "sla_days": 5, "reminder_days": 1, "escalation_days": 2},
+    {"key": "architecture", "name": "Architetture", "description": "Architetture applicative, integrazioni, linee guida tecnologiche.", "group": "Architetture", "sla_days": 5, "reminder_days": 1, "escalation_days": 3},
     {"key": "privacy", "name": "Privacy (DPO)", "description": "Protezione dei dati personali: DPIA e trattamenti.", "group": "Privacy (DPO)", "sla_days": 10, "reminder_days": 2, "escalation_days": 3},
     {"key": "compliance", "name": "Compliance", "description": "Conformità normativa: DORA, NIS2, registro dei fornitori ICT.", "group": "Compliance", "sla_days": 10, "reminder_days": 2, "escalation_days": 5}
   ],
   "templates": [
     {
-      "key": "security_applicativa",
+      "key": "application_security",
       "notes": "Pacchetto di partenza",
       "definition": {
         "name": "Security review applicativa",
         "description": "Esposizione, accessi, dati e segreti dell'applicazione toccata dalla richiesta.",
         "sections": [
           {
-            "key": "contesto",
+            "key": "context",
             "title": "Contesto",
             "description": "Dati già noti dal catalogo applicativo: conferma o correggi.",
             "questions": [
-              {"key": "criticita", "label": "Criticità dell'applicazione", "type": "single", "required": true, "prefill": "criticality",
-               "options": [{"value": "bassa", "label": "Bassa"}, {"value": "media", "label": "Media"}, {"value": "alta", "label": "Alta"}, {"value": "critica", "label": "Critica"}]},
-              {"key": "classificazione_dati", "label": "Classificazione dei dati trattati", "type": "single", "required": true, "prefill": "data_classification",
-               "options": [{"value": "pubblici", "label": "Pubblici"}, {"value": "aggregati", "label": "Aggregati o anonimi"}, {"value": "contrattuali", "label": "Contrattuali"}, {"value": "personali", "label": "Personali"}, {"value": "particolari", "label": "Categorie particolari"}, {"value": "finanziari", "label": "Finanziari"}, {"value": "credenziali", "label": "Credenziali"}]}
+              {"key": "criticality", "label": "Criticità dell'applicazione", "type": "single", "required": true, "prefill": "criticality",
+               "options": [{"value": "low", "label": "Bassa"}, {"value": "medium", "label": "Media"}, {"value": "high", "label": "Alta"}, {"value": "critical", "label": "Critica"}]},
+              {"key": "data_classification", "label": "Classificazione dei dati trattati", "type": "single", "required": true, "prefill": "data_classification",
+               "options": [{"value": "public", "label": "Pubblici"}, {"value": "aggregated", "label": "Aggregati o anonimi"}, {"value": "contractual", "label": "Contrattuali"}, {"value": "personal", "label": "Personali"}, {"value": "special", "label": "Categorie particolari"}, {"value": "financial", "label": "Finanziari"}, {"value": "credentials", "label": "Credenziali"}]}
             ]
           },
           {
-            "key": "esposizione",
+            "key": "exposure",
             "title": "Esposizione e accessi",
             "questions": [
-              {"key": "esposto_internet", "label": "L'applicazione o le sue API sono raggiungibili da internet?", "type": "yes_no", "required": true,
+              {"key": "internet_exposed", "label": "L'applicazione o le sue API sono raggiungibili da internet?", "type": "yes_no", "required": true,
                "help": "Anche solo una parte, per esempio un endpoint per i partner o un'app mobile."},
-              {"key": "autenticazione", "label": "Come si autenticano gli utenti?", "type": "single", "required": true, "visible_when": "esposto_internet: sì",
-               "options": [{"value": "sso", "label": "SSO aziendale (OIDC/SAML)"}, {"value": "locale", "label": "Credenziali gestite dall'applicazione"}, {"value": "nessuna", "label": "Nessuna autenticazione"}]},
-              {"key": "mfa", "label": "Gli accessi da internet richiedono più fattori (MFA)?", "type": "yes_no", "required": true, "visible_when": "esposto_internet: sì -autenticazione: nessuna"},
-              {"key": "utenti_esterni", "label": "Accedono utenti esterni all'azienda (clienti, fornitori)?", "type": "yes_no"}
+              {"key": "authentication", "label": "Come si autenticano gli utenti?", "type": "single", "required": true, "visible_when": "internet_exposed: sì",
+               "options": [{"value": "sso", "label": "SSO aziendale (OIDC/SAML)"}, {"value": "local", "label": "Credenziali gestite dall'applicazione"}, {"value": "none", "label": "Nessuna autenticazione"}]},
+              {"key": "mfa", "label": "Gli accessi da internet richiedono più fattori (MFA)?", "type": "yes_no", "required": true, "visible_when": "internet_exposed: sì -authentication: none"},
+              {"key": "external_users", "label": "Accedono utenti esterni all'azienda (clienti, fornitori)?", "type": "yes_no"}
             ]
           },
           {
-            "key": "dati",
+            "key": "data",
             "title": "Dati, segreti e terze parti",
             "questions": [
-              {"key": "cifratura_riposo", "label": "I dati sono cifrati a riposo?", "type": "yes_no", "required": true},
-              {"key": "segreti", "label": "Dove sono custoditi segreti e chiavi?", "type": "single", "required": true,
-               "options": [{"value": "vault", "label": "Vault aziendale"}, {"value": "config", "label": "File di configurazione o variabili d'ambiente"}, {"value": "codice", "label": "Nel codice"}]},
-              {"key": "terze_parti", "label": "Ci sono integrazioni con servizi di terze parti?", "type": "yes_no", "required": true},
-              {"key": "elenco_terze_parti", "label": "Quali servizi e con quali dati?", "type": "text", "multiline": true, "required": true, "visible_when": "terze_parti: sì"},
-              {"key": "schema_architettura", "label": "Schema dell'architettura", "type": "attachment", "help": "Facoltativo: aiuta il team a rispondere prima."}
+              {"key": "encryption_at_rest", "label": "I dati sono cifrati a riposo?", "type": "yes_no", "required": true},
+              {"key": "secrets", "label": "Dove sono custoditi segreti e chiavi?", "type": "single", "required": true,
+               "options": [{"value": "vault", "label": "Vault aziendale"}, {"value": "config", "label": "File di configurazione o variabili d'ambiente"}, {"value": "code", "label": "Nel codice"}]},
+              {"key": "third_parties", "label": "Ci sono integrazioni con servizi di terze parti?", "type": "yes_no", "required": true},
+              {"key": "third_party_list", "label": "Quali servizi e con quali dati?", "type": "text", "multiline": true, "required": true, "visible_when": "third_parties: sì"},
+              {"key": "architecture_diagram", "label": "Schema dell'architettura", "type": "attachment", "help": "Facoltativo: aiuta il team a rispondere prima."}
             ]
           }
         ],
         "derivations": [
-          {"key": "waf", "when": "esposto_internet: sì", "text": "Pubblicare dietro il WAF aziendale con profilo OWASP e rate limiting.", "category": "Sicurezza perimetrale"},
-          {"key": "mfa", "when": "esposto_internet: sì mfa: no", "text": "Attivare l'autenticazione a più fattori per tutti gli accessi da internet.", "category": "Identità e accessi"},
-          {"key": "sso", "when": "autenticazione: locale", "text": "Integrare l'autenticazione con l'SSO aziendale ed eliminare le credenziali locali.", "category": "Identità e accessi"},
-          {"key": "cifratura", "when": "cifratura_riposo: no classificazione_dati: personali, particolari, finanziari, credenziali", "text": "Cifrare i dati a riposo (AES-256) con chiavi gestite nel KMS aziendale.", "category": "Protezione dei dati"},
-          {"key": "segreti", "when": "segreti: config, codice", "text": "Spostare segreti e chiavi nel vault aziendale, con rotazione automatica.", "category": "Gestione dei segreti"},
-          {"key": "pentest", "when": "criticita: alta, critica esposto_internet: sì", "text": "Penetration test sul perimetro esposto prima del rilascio in produzione.", "category": "Verifiche"}
+          {"key": "waf", "when": "internet_exposed: sì", "text": "Pubblicare dietro il WAF aziendale con profilo OWASP e rate limiting.", "category": "Sicurezza perimetrale"},
+          {"key": "mfa", "when": "internet_exposed: sì mfa: no", "text": "Attivare l'autenticazione a più fattori per tutti gli accessi da internet.", "category": "Identità e accessi"},
+          {"key": "sso", "when": "authentication: local", "text": "Integrare l'autenticazione con l'SSO aziendale ed eliminare le credenziali locali.", "category": "Identità e accessi"},
+          {"key": "encryption", "when": "encryption_at_rest: no data_classification: personal, special, financial, credentials", "text": "Cifrare i dati a riposo (AES-256) con chiavi gestite nel KMS aziendale.", "category": "Protezione dei dati"},
+          {"key": "secrets", "when": "secrets: config, code", "text": "Spostare segreti e chiavi nel vault aziendale, con rotazione automatica.", "category": "Gestione dei segreti"},
+          {"key": "pentest", "when": "criticality: high, critical internet_exposed: sì", "text": "Penetration test sul perimetro esposto prima del rilascio in produzione.", "category": "Verifiche"}
         ]
       }
     },
@@ -71,140 +71,140 @@
         "description": "Soluzione, tecnologie e integrazioni dell'intervento sull'applicazione.",
         "sections": [
           {
-            "key": "soluzione",
+            "key": "solution",
             "title": "Soluzione",
             "questions": [
-              {"key": "tipo_intervento", "label": "Tipo di intervento", "type": "single", "required": true, "prefill": "tipo_intervento",
-               "options": [{"value": "nuova", "label": "Nuova applicazione"}, {"value": "modifica", "label": "Modifica"}, {"value": "configurazione", "label": "Configurazione"}, {"value": "dismissione", "label": "Dismissione"}]},
-              {"key": "descrizione", "label": "Descrivi la soluzione in poche righe", "type": "text", "multiline": true, "required": true,
+              {"key": "change_kind", "label": "Tipo di intervento", "type": "single", "required": true, "prefill": "tipo_intervento",
+               "options": [{"value": "new", "label": "Nuova applicazione"}, {"value": "change", "label": "Modifica"}, {"value": "config", "label": "Configurazione"}, {"value": "decommission", "label": "Dismissione"}]},
+              {"key": "description", "label": "Descrivi la soluzione in poche righe", "type": "text", "multiline": true, "required": true,
                "help": "Componenti toccati, flussi principali, dove gira."},
               {"key": "hosting", "label": "Dove gira la soluzione?", "type": "single", "required": true,
-               "options": [{"value": "cloud_ue", "label": "Cloud aziendale (UE)"}, {"value": "on_premise", "label": "Data center aziendale"}, {"value": "saas", "label": "SaaS di un fornitore"}]},
-              {"key": "nuove_tecnologie", "label": "Introduce tecnologie non presenti nello stack aziendale?", "type": "yes_no", "required": true},
-              {"key": "tecnologie", "label": "Quali tecnologie e perché", "type": "text", "multiline": true, "required": true, "visible_when": "nuove_tecnologie: sì"}
+               "options": [{"value": "eu_cloud", "label": "Cloud aziendale (UE)"}, {"value": "on_premise", "label": "Data center aziendale"}, {"value": "saas", "label": "SaaS di un fornitore"}]},
+              {"key": "new_technologies", "label": "Introduce tecnologie non presenti nello stack aziendale?", "type": "yes_no", "required": true},
+              {"key": "technologies", "label": "Quali tecnologie e perché", "type": "text", "multiline": true, "required": true, "visible_when": "new_technologies: sì"}
             ]
           },
           {
-            "key": "integrazioni",
+            "key": "integrations",
             "title": "Integrazioni",
             "questions": [
-              {"key": "nuove_api", "label": "Espone o consuma API nuove?", "type": "yes_no", "required": true},
-              {"key": "standard_api", "label": "Le API seguono le linee guida aziendali (OpenAPI 3, versionamento)?", "type": "yes_no", "required": true, "visible_when": "nuove_api: sì"},
-              {"key": "volumi", "label": "Chiamate al giorno attese", "type": "number", "min": 0, "unit": "chiamate/giorno", "visible_when": "nuove_api: sì"},
-              {"key": "diagramma", "label": "Diagramma di contesto", "type": "attachment"}
+              {"key": "new_apis", "label": "Espone o consuma API nuove?", "type": "yes_no", "required": true},
+              {"key": "standard_api", "label": "Le API seguono le linee guida aziendali (OpenAPI 3, versionamento)?", "type": "yes_no", "required": true, "visible_when": "new_apis: sì"},
+              {"key": "volumes", "label": "Chiamate al giorno attese", "type": "number", "min": 0, "unit": "chiamate/giorno", "visible_when": "new_apis: sì"},
+              {"key": "diagram", "label": "Diagramma di contesto", "type": "attachment"}
             ]
           }
         ],
         "derivations": [
-          {"key": "tecnologie", "when": "nuove_tecnologie: sì", "text": "Presentare le nuove tecnologie al comitato architetture prima dell'adozione.", "category": "Governance tecnologica"},
-          {"key": "api", "when": "nuove_api: sì standard_api: no", "text": "Adeguare le API alle linee guida aziendali (OpenAPI 3, versionamento semantico).", "category": "Integrazione"},
+          {"key": "technologies", "when": "new_technologies: sì", "text": "Presentare le nuove tecnologie al comitato architetture prima dell'adozione.", "category": "Governance tecnologica"},
+          {"key": "api", "when": "new_apis: sì standard_api: no", "text": "Adeguare le API alle linee guida aziendali (OpenAPI 3, versionamento semantico).", "category": "Integrazione"},
           {"key": "saas", "when": "hosting: saas", "text": "Verificare il fornitore SaaS con la checklist cloud aziendale.", "category": "Cloud"},
-          {"key": "carico", "when": "volumi: >1000000", "text": "Test di carico con i volumi attesi prima del rilascio.", "category": "Prestazioni"}
+          {"key": "load_test", "when": "volumes: >1000000", "text": "Test di carico con i volumi attesi prima del rilascio.", "category": "Prestazioni"}
         ]
       }
     },
     {
-      "key": "dpia_preliminare",
+      "key": "preliminary_dpia",
       "notes": "Pacchetto di partenza",
       "definition": {
         "name": "DPIA preliminare",
         "description": "Prima valutazione del trattamento di dati personali: dice se serve la DPIA completa (art. 35 GDPR).",
         "sections": [
           {
-            "key": "trattamento",
+            "key": "processing",
             "title": "Il trattamento",
             "questions": [
-              {"key": "finalita", "label": "Per quale finalità si trattano i dati?", "type": "text", "multiline": true, "required": true},
-              {"key": "interessati", "label": "Di chi sono i dati?", "type": "multi", "required": true,
-               "options": [{"value": "clienti", "label": "Clienti"}, {"value": "dipendenti", "label": "Dipendenti"}, {"value": "fornitori", "label": "Fornitori"}, {"value": "minori", "label": "Minori"}]},
-              {"key": "dati_particolari", "label": "Si trattano categorie particolari (salute, opinioni, biometrici)?", "type": "yes_no", "required": true},
-              {"key": "profilazione", "label": "Ci sono profilazione o decisioni automatizzate?", "type": "yes_no", "required": true},
-              {"key": "larga_scala", "label": "Il trattamento è su larga scala?", "type": "yes_no", "required": true,
+              {"key": "purpose", "label": "Per quale finalità si trattano i dati?", "type": "text", "multiline": true, "required": true},
+              {"key": "data_subjects", "label": "Di chi sono i dati?", "type": "multi", "required": true,
+               "options": [{"value": "customers", "label": "Clienti"}, {"value": "employees", "label": "Dipendenti"}, {"value": "suppliers", "label": "Fornitori"}, {"value": "minors", "label": "Minori"}]},
+              {"key": "special_data", "label": "Si trattano categorie particolari (salute, opinioni, biometrici)?", "type": "yes_no", "required": true},
+              {"key": "profiling", "label": "Ci sono profilazione o decisioni automatizzate?", "type": "yes_no", "required": true},
+              {"key": "large_scale", "label": "Il trattamento è su larga scala?", "type": "yes_no", "required": true,
                "help": "Indicativamente: più di 10.000 interessati o un'intera categoria di clienti."}
             ]
           },
           {
-            "key": "misure",
+            "key": "measures",
             "title": "Base giuridica e conservazione",
             "questions": [
-              {"key": "base_giuridica", "label": "Base giuridica", "type": "single", "required": true,
-               "options": [{"value": "contratto", "label": "Esecuzione di un contratto"}, {"value": "consenso", "label": "Consenso"}, {"value": "obbligo_legale", "label": "Obbligo di legge"}, {"value": "legittimo_interesse", "label": "Legittimo interesse"}]},
-              {"key": "conservazione_mesi", "label": "Per quanto tempo si conservano i dati?", "type": "number", "required": true, "min": 1, "unit": "mesi"},
-              {"key": "extra_ue", "label": "I dati escono dall'Unione europea?", "type": "yes_no", "required": true},
-              {"key": "paesi", "label": "Verso quali paesi e quali fornitori?", "type": "text", "required": true, "visible_when": "extra_ue: sì"},
-              {"key": "informativa", "label": "Bozza dell'informativa", "type": "attachment"}
+              {"key": "legal_basis", "label": "Base giuridica", "type": "single", "required": true,
+               "options": [{"value": "contract", "label": "Esecuzione di un contratto"}, {"value": "consent", "label": "Consenso"}, {"value": "legal_obligation", "label": "Obbligo di legge"}, {"value": "legitimate_interest", "label": "Legittimo interesse"}]},
+              {"key": "retention_months", "label": "Per quanto tempo si conservano i dati?", "type": "number", "required": true, "min": 1, "unit": "mesi"},
+              {"key": "outside_eu", "label": "I dati escono dall'Unione europea?", "type": "yes_no", "required": true},
+              {"key": "countries", "label": "Verso quali paesi e quali fornitori?", "type": "text", "required": true, "visible_when": "outside_eu: sì"},
+              {"key": "privacy_notice", "label": "Bozza dell'informativa", "type": "attachment"}
             ]
           }
         ],
         "derivations": [
-          {"key": "dpia_completa", "when": "dati_particolari: sì oppure profilazione: sì oppure larga_scala: sì", "text": "Svolgere la DPIA completa prima dell'avvio del trattamento (art. 35 GDPR).", "category": "Privacy"},
-          {"key": "minori", "when": "interessati: minori", "text": "Raccogliere il consenso dei genitori e adeguare l'informativa per i minori.", "category": "Privacy"},
-          {"key": "trasferimenti", "when": "extra_ue: sì", "text": "Clausole contrattuali standard e valutazione d'impatto del trasferimento (TIA).", "category": "Trasferimenti"},
-          {"key": "conservazione", "when": "conservazione_mesi: >120", "text": "Motivare la conservazione oltre i 10 anni oppure ridurla.", "category": "Minimizzazione"},
-          {"key": "registro", "when": "finalita: presente", "text": "Aggiornare il registro dei trattamenti.", "category": "Registro"}
+          {"key": "full_dpia", "when": "special_data: sì oppure profiling: sì oppure large_scale: sì", "text": "Svolgere la DPIA completa prima dell'avvio del trattamento (art. 35 GDPR).", "category": "Privacy"},
+          {"key": "minors", "when": "data_subjects: minors", "text": "Raccogliere il consenso dei genitori e adeguare l'informativa per i minori.", "category": "Privacy"},
+          {"key": "transfers", "when": "outside_eu: sì", "text": "Clausole contrattuali standard e valutazione d'impatto del trasferimento (TIA).", "category": "Trasferimenti"},
+          {"key": "retention", "when": "retention_months: >120", "text": "Motivare la conservazione oltre i 10 anni oppure ridurla.", "category": "Minimizzazione"},
+          {"key": "register", "when": "purpose: presente", "text": "Aggiornare il registro dei trattamenti.", "category": "Registro"}
         ]
       }
     },
     {
-      "key": "parere_dora",
+      "key": "dora_opinion",
       "notes": "Pacchetto di partenza",
       "definition": {
         "name": "Parere compliance e DORA",
         "description": "Funzioni critiche, fornitori ICT e continuità operativa (Regolamento UE 2022/2554).",
         "sections": [
           {
-            "key": "fornitori",
+            "key": "suppliers",
             "title": "Funzioni e fornitori",
             "questions": [
-              {"key": "funzione_critica", "label": "La richiesta tocca una funzione essenziale o importante?", "type": "yes_no", "required": true, "prefill": "critical_function",
+              {"key": "critical_function", "label": "La richiesta tocca una funzione essenziale o importante?", "type": "yes_no", "required": true, "prefill": "critical_function",
                "help": "Precompilata dal catalogo applicativo: è vera se almeno un'applicazione impattata supporta una funzione critica."},
-              {"key": "nuovo_fornitore", "label": "Coinvolge un fornitore ICT nuovo?", "type": "yes_no", "required": true},
-              {"key": "fornitore", "label": "Quale fornitore e per quale servizio?", "type": "text", "required": true, "visible_when": "nuovo_fornitore: sì"},
-              {"key": "subappalto", "label": "Il fornitore subappalta parti del servizio?", "type": "yes_no", "visible_when": "nuovo_fornitore: sì"}
+              {"key": "new_supplier", "label": "Coinvolge un fornitore ICT nuovo?", "type": "yes_no", "required": true},
+              {"key": "supplier", "label": "Quale fornitore e per quale servizio?", "type": "text", "required": true, "visible_when": "new_supplier: sì"},
+              {"key": "subcontracting", "label": "Il fornitore subappalta parti del servizio?", "type": "yes_no", "visible_when": "new_supplier: sì"}
             ]
           },
           {
-            "key": "continuita",
+            "key": "continuity",
             "title": "Continuità operativa",
-            "visible_when": "funzione_critica: sì",
+            "visible_when": "critical_function: sì",
             "questions": [
-              {"key": "rto_ore", "label": "Tempo massimo di ripristino richiesto (RTO)", "type": "number", "required": true, "min": 0, "unit": "ore"},
-              {"key": "piano_uscita", "label": "Esiste una strategia di uscita dal fornitore?", "type": "yes_no", "required": true, "visible_when": "nuovo_fornitore: sì"}
+              {"key": "rto_hours", "label": "Tempo massimo di ripristino richiesto (RTO)", "type": "number", "required": true, "min": 0, "unit": "ore"},
+              {"key": "exit_plan", "label": "Esiste una strategia di uscita dal fornitore?", "type": "yes_no", "required": true, "visible_when": "new_supplier: sì"}
             ]
           }
         ],
         "derivations": [
-          {"key": "registro", "when": "nuovo_fornitore: sì", "text": "Iscrivere il fornitore nel registro delle informazioni (art. 28 DORA).", "category": "DORA"},
-          {"key": "clausole", "when": "nuovo_fornitore: sì funzione_critica: sì", "text": "Inserire nel contratto le clausole dell'art. 30 DORA: audit, livelli di servizio, uscita.", "category": "DORA"},
-          {"key": "uscita", "when": "piano_uscita: no", "text": "Definire la strategia di uscita e il piano di transizione dal fornitore.", "category": "DORA"},
-          {"key": "resilienza", "when": "funzione_critica: sì", "text": "Includere la funzione nei test di resilienza operativa digitale.", "category": "Resilienza"}
+          {"key": "register", "when": "new_supplier: sì", "text": "Iscrivere il fornitore nel registro delle informazioni (art. 28 DORA).", "category": "DORA"},
+          {"key": "clauses", "when": "new_supplier: sì critical_function: sì", "text": "Inserire nel contratto le clausole dell'art. 30 DORA: audit, livelli di servizio, uscita.", "category": "DORA"},
+          {"key": "exit", "when": "exit_plan: no", "text": "Definire la strategia di uscita e il piano di transizione dal fornitore.", "category": "DORA"},
+          {"key": "resilience", "when": "critical_function: sì", "text": "Includere la funzione nei test di resilienza operativa digitale.", "category": "Resilienza"}
         ]
       }
     }
   ],
   "types": [
-    {"key": "security_review", "name": "Security review", "description": "Valutazione di sicurezza di ogni applicazione critica toccata dalla richiesta.", "team": "sicurezza", "scope": "impact", "template_key": "security_applicativa", "mandatory": true, "deciders": "team"},
-    {"key": "design_review", "name": "Design review", "description": "Revisione architetturale di ogni intervento su un'applicazione.", "team": "architetture", "scope": "impact", "template_key": "design_review", "mandatory": true, "deciders": "team"},
-    {"key": "dpia_preliminare", "name": "DPIA preliminare", "description": "Prima valutazione privacy della richiesta che tratta dati personali; decide il DPO.", "team": "privacy", "scope": "request", "template_key": "dpia_preliminare", "mandatory": true, "deciders": "lead"},
-    {"key": "parere_compliance", "name": "Parere compliance e DORA", "description": "Parere della Compliance sulle richieste che toccano funzioni critiche.", "team": "compliance", "scope": "request", "template_key": "parere_dora", "mandatory": false, "deciders": "team"}
+    {"key": "security_review", "name": "Security review", "description": "Valutazione di sicurezza di ogni applicazione critica toccata dalla richiesta.", "team": "security", "scope": "impact", "template_key": "application_security", "mandatory": true, "deciders": "team"},
+    {"key": "design_review", "name": "Design review", "description": "Revisione architetturale di ogni intervento su un'applicazione.", "team": "architecture", "scope": "impact", "template_key": "design_review", "mandatory": true, "deciders": "team"},
+    {"key": "preliminary_dpia", "name": "DPIA preliminare", "description": "Prima valutazione privacy della richiesta che tratta dati personali; decide il DPO.", "team": "privacy", "scope": "request", "template_key": "preliminary_dpia", "mandatory": true, "deciders": "lead"},
+    {"key": "compliance_opinion", "name": "Parere compliance e DORA", "description": "Parere della Compliance sulle richieste che toccano funzioni critiche.", "team": "compliance", "scope": "request", "template_key": "dora_opinion", "mandatory": false, "deciders": "team"}
   ],
   "process_patches": [
     {
       "process": "demand_standard",
       "notes": "Valutazioni: regole di attivazione e gate prima dell'approvazione",
       "gates": [
-        {"key": "valutazioni", "name": "Valutazioni chiuse", "condition": "-open_mandatory_assessments: >0 -unfavorable_assessments: >0",
+        {"key": "assessments", "name": "Valutazioni chiuse", "condition": "-open_mandatory_assessments: >0 -unfavorable_assessments: >0",
          "message": "servono le valutazioni obbligatorie chiuse e nessun esito non favorevole"}
       ],
-      "transition_gates": [{"to": "Approvazione", "gate": "valutazioni"}],
+      "transition_gates": [{"to": "Approvazione", "gate": "assessments"}],
       "rules": [
-        {"key": "valutazione_privacy", "name": "Dati personali: DPIA preliminare del DPO", "on": "enter:Valutazione",
-         "when": "data_classification: personali, particolari", "actions": [{"kind": "open_review", "ref": "dpia_preliminare"}]},
-        {"key": "valutazione_compliance", "name": "Funzione critica: parere della Compliance (DORA)", "on": "enter:Valutazione",
-         "when": "critical_function: sì", "actions": [{"kind": "open_review", "ref": "parere_compliance"}]},
-        {"key": "valutazione_sicurezza", "name": "Applicazioni a criticità alta o critica: security review", "on": "enter:Valutazione",
-         "when": "max_criticality: alta, critica", "actions": [{"kind": "open_review", "ref": "security_review", "when": "criticality: alta, critica"}]},
-        {"key": "valutazione_architettura", "name": "Sempre: design review di ogni applicazione", "on": "enter:Valutazione",
+        {"key": "privacy_assessment", "name": "Dati personali: DPIA preliminare del DPO", "on": "enter:Valutazione",
+         "when": "data_classification: personal, special", "actions": [{"kind": "open_review", "ref": "preliminary_dpia"}]},
+        {"key": "compliance_assessment", "name": "Funzione critica: parere della Compliance (DORA)", "on": "enter:Valutazione",
+         "when": "critical_function: sì", "actions": [{"kind": "open_review", "ref": "compliance_opinion"}]},
+        {"key": "security_assessment", "name": "Applicazioni a criticità alta o critica: security review", "on": "enter:Valutazione",
+         "when": "max_criticality: high, critical", "actions": [{"kind": "open_review", "ref": "security_review", "when": "criticality: high, critical"}]},
+        {"key": "architecture_assessment", "name": "Sempre: design review di ogni applicazione", "on": "enter:Valutazione",
          "actions": [{"kind": "open_review", "ref": "design_review"}]}
       ]
     },
@@ -212,7 +212,7 @@
       "process": "impact_standard",
       "notes": "Valutazioni: un impatto nuovo riceve le valutazioni delle regole della fase della richiesta",
       "rules": [
-        {"key": "valutazioni_richiesta", "name": "Le regole delle valutazioni valgono anche per gli impatti nuovi", "on": "create",
+        {"key": "request_assessments", "name": "Le regole delle valutazioni valgono anche per gli impatti nuovi", "on": "create",
          "actions": [{"kind": "sync_reviews"}]}
       ]
     }

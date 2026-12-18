@@ -79,22 +79,22 @@ func applyApprovals(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, 
 	// Cancello di fase: il progetto grande ha due firme (sponsor e PMO), con la Design Authority al posto del
 	// PMO se è coinvolta; il medio e il piccolo una firma, dello sponsor.
 	gate := approval.Policy{Rules: []approval.Rule{
-		rule("dimensione_progetto: Grande coinvolgimento_da: Coinvolta", step(appr("role", "sponsor")), step(appr("body", "architecture_board"))),
-		rule("dimensione_progetto: Grande", step(appr("role", "sponsor")), step(appr("role", "pmo"))),
+		rule("project_size: Grande da_involvement: Coinvolta", step(appr("role", "sponsor")), step(appr("body", "architecture_board"))),
+		rule("project_size: Grande", step(appr("role", "sponsor")), step(appr("role", "pmo"))),
 		rule("", step(appr("role", "sponsor"))),
 	}}
 	if err := savePolicyOnce(ctx, tx, d, actor, res, approval.PolicyFilter{Stage: projects.GatePolicyStage}, projects.TypeProject,
-		"gate_fase", "Cancello di fase del progetto", gate); err != nil {
+		"phase_gate", "Cancello di fase del progetto", gate); err != nil {
 		return err
 	}
 	// Change request del progetto: per dimensione.
 	cr := approval.Policy{Rules: []approval.Rule{
-		rule("dimensione_progetto: Grande", step(appr("role", "sponsor")), step(appr("role", "pmo"))),
-		rule("dimensione_progetto: Media", step(appr("role", "sponsor"))),
+		rule("project_size: Grande", step(appr("role", "sponsor")), step(appr("role", "pmo"))),
+		rule("project_size: Media", step(appr("role", "sponsor"))),
 		rule("", step(appr("role", "pmo"))),
 	}}
 	if err := savePolicyOnce(ctx, tx, d, actor, res, approval.PolicyFilter{Stage: projects.CRPolicyStage}, projects.TypeProject,
-		"change_request_progetto", "Change request del progetto", cr); err != nil {
+		"project_change_request", "Change request del progetto", cr); err != nil {
 		return err
 	}
 	// Budget: oltre la soglia decide il comitato investimenti; sotto, nessuna approvazione aggiuntiva.
@@ -113,8 +113,8 @@ func applyApprovals(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, 
 	if err := applyDocumentSignature(ctx, tx, d, actor, res); err != nil {
 		return err
 	}
-	res.add("approval_policy", "change_per_classe", "Autorizzazione del change per classe", false)
-	res.add("approval_policy", "accettazione_uat", "Accettazione UAT del business", false)
+	res.add("approval_policy", "change_by_class", "Autorizzazione del change per classe", false)
+	res.add("approval_policy", "uat_acceptance", "Accettazione UAT del business", false)
 	return nil
 }
 
@@ -129,7 +129,7 @@ func applyVulnerabilities(ctx context.Context, tx pgx.Tx, d Deps, actor engine.A
 		return err
 	}
 	if has {
-		res.add("setting", "tempi_vulnerabilita", "Tempi di correzione delle vulnerabilità", false)
+		res.add("setting", "vulnerability_deadlines", "Tempi di correzione delle vulnerabilità", false)
 	} else {
 		p := devsecops.DefaultVulnPolicy()
 		days := map[string]int{"critical": 30, "high": 60, "medium": 90}
@@ -149,7 +149,7 @@ func applyVulnerabilities(ctx context.Context, tx pgx.Tx, d Deps, actor engine.A
 		if _, _, err := d.Dso.SaveVulnPolicy(ctx, tx, actor, p); err != nil {
 			return fmt.Errorf("tempi delle vulnerabilità: %w", err)
 		}
-		res.add("setting", "tempi_vulnerabilita", "Tempi di correzione delle vulnerabilità", true)
+		res.add("setting", "vulnerability_deadlines", "Tempi di correzione delle vulnerabilità", true)
 	}
 	// Chi approva le eccezioni sulle vulnerabilità (accettazione del rischio, piano di rimedio): il comitato rischi.
 	// Senza una politica nessuna eccezione si può chiedere.
@@ -158,13 +158,13 @@ func applyVulnerabilities(ctx context.Context, tx pgx.Tx, d Deps, actor engine.A
 		return err
 	}
 	if len(ep.Rules) > 0 {
-		res.add("approval_policy", "eccezioni_vulnerabilita", "Eccezioni sulle vulnerabilità", false)
+		res.add("approval_policy", "vulnerability_exceptions", "Eccezioni sulle vulnerabilità", false)
 	} else {
 		rules := []approval.Rule{{When: approval.When{}, Steps: []approval.Step{{Approvers: []approval.Approver{{Body: "risk_committee"}}}}}}
 		if _, err := d.Dso.UpdateExceptionPolicy(ctx, tx, actor, rules); err != nil {
 			return fmt.Errorf("eccezioni sulle vulnerabilità: %w", err)
 		}
-		res.add("approval_policy", "eccezioni_vulnerabilita", "Eccezioni sulle vulnerabilità", true)
+		res.add("approval_policy", "vulnerability_exceptions", "Eccezioni sulle vulnerabilità", true)
 	}
 	return applyGates(ctx, tx, d, actor, res)
 }
@@ -204,8 +204,8 @@ func applyGates(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 		env, key, name string
 		pol            devsecops.GatePolicy
 	}{
-		{"production", "gate_produzione", "Gate di rilascio in produzione", prod},
-		{"collaudo", "gate_collaudo", "Gate di rilascio in collaudo (ad avviso)", collaudo},
+		{"production", "production_gate", "Gate di rilascio in produzione", prod},
+		{"collaudo", "testing_gate", "Gate di rilascio in collaudo (ad avviso)", collaudo},
 	} {
 		has, err := exists(ctx, tx, `select exists (select 1 from gate_policies where environment = $1)`, g.env)
 		if err != nil {
@@ -232,7 +232,7 @@ func applyTests(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 			return err
 		}
 		if has {
-			res.add("setting", "criteri_uscita_test", "Criteri di uscita dei test", false)
+			res.add("setting", "test_exit_criteria", "Criteri di uscita dei test", false)
 		} else {
 			n := func(v int) *int { return &v }
 			yes := true
@@ -247,7 +247,7 @@ func applyTests(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 			if _, err := d.Tm.SaveSettings(ctx, tx, actor, in); err != nil {
 				return fmt.Errorf("criteri di uscita: %w", err)
 			}
-			res.add("setting", "criteri_uscita_test", "Criteri di uscita dei test", true)
+			res.add("setting", "test_exit_criteria", "Criteri di uscita dei test", true)
 		}
 	}
 	if d.Sec != nil {
@@ -256,7 +256,7 @@ func applyTests(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 			return err
 		}
 		if has {
-			res.add("setting", "cadenza_test_sicurezza", "Cadenza dei test di sicurezza", false)
+			res.add("setting", "security_test_cadence", "Cadenza dei test di sicurezza", false)
 		} else {
 			rows := []sectest.CadenceRow{
 				{Kind: "pentest", Criticality: "critical", Months: 12},
@@ -266,7 +266,7 @@ func applyTests(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 			if _, err := d.Sec.SaveConfig(ctx, tx, actor, sectest.ConfigInput{Cadence: &rows}); err != nil {
 				return fmt.Errorf("cadenza dei test di sicurezza: %w", err)
 			}
-			res.add("setting", "cadenza_test_sicurezza", "Cadenza dei test di sicurezza", true)
+			res.add("setting", "security_test_cadence", "Cadenza dei test di sicurezza", true)
 		}
 	}
 	return nil
@@ -276,11 +276,11 @@ func applyTests(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 func applyWaiverClasses(ctx context.Context, tx pgx.Tx, actor engine.Actor, res *Result) error {
 	one := 14
 	for _, c := range []deadlines.ClassInput{
-		{Key: "deroga_requisito", Name: "Deroga a un requisito", AppliesTo: []string{deadlines.RequirementKind}, Condition: "type: requirement",
+		{Key: "requirement_waiver", Name: "Deroga a un requisito", AppliesTo: []string{deadlines.RequirementKind}, Condition: "type: requirement",
 			MaxDays: 90, MaxRenewals: 1, NoticeDays: &one, Source: "Scelta del modello"},
-		{Key: "eccezione_vulnerabilita", Name: "Eccezione su una vulnerabilità", AppliesTo: []string{deadlines.VulnerabilityKind}, Condition: "type: vulnerability",
+		{Key: "vulnerability_exception", Name: "Eccezione su una vulnerabilità", AppliesTo: []string{deadlines.VulnerabilityKind}, Condition: "type: vulnerability",
 			MaxDays: 180, MaxRenewals: 1, NoticeDays: &one, BodyKind: "risk_committee", Source: "Scelta del modello"},
-		{Key: "piano_rimedio", Name: "Piano di rimedio", AppliesTo: []string{deadlines.RemediationPlanKind}, Condition: "type: remediation_plan",
+		{Key: "remediation_plan", Name: "Piano di rimedio", AppliesTo: []string{deadlines.RemediationPlanKind}, Condition: "type: remediation_plan",
 			MaxDays: 365, MaxRenewals: 1, NoticeDays: &one, BodyKind: "risk_committee", RatifyInMeeting: true, Source: "Scelta del modello"},
 	} {
 		has, err := exists(ctx, tx, `select exists (select 1 from waiver_classes where key = $1)`, c.Key)
@@ -353,7 +353,7 @@ func applyAgenda(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res
 	if err != nil {
 		return fmt.Errorf("finestre della Design Authority: %w", err)
 	}
-	res.add("agenda", "finestra_design_authority", name, len(r.Created) > 0, len(r.Created)+r.Existing)
+	res.add("agenda", "design_authority_window", name, len(r.Created) > 0, len(r.Created)+r.Existing)
 	return nil
 }
 
@@ -374,7 +374,7 @@ func applyDocumentSignature(ctx context.Context, tx pgx.Tx, d Deps, actor engine
 	if err != nil {
 		return err
 	}
-	const key, name = "documenti_una_firma", "Documenti del piano: una firma dell'approvatore"
+	const key, name = "documents_single_signature", "Documenti del piano: una firma dell'approvatore"
 	if version > 1 {
 		res.add("approval_policy", key, name, false)
 		return nil

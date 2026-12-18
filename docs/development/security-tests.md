@@ -5,7 +5,7 @@ Un test di sicurezza (pentest, DAST, revisione del codice, audit) è un elemento
 ## Codice
 - Pacchetto `internal/modules/sectest` (`Register(eng, requirements, devsecops)`):
   - `sectest.go`: costanti (tipi di test, esiti, stadi, ruoli), `Register`, permessi del modulo;
-  - `tests.go`: creazione, modifica, transizioni, letture (`Brief`, `View`), controlli del processo `sectest_checklist` e `sectest_esito`;
+  - `tests.go`: creazione, modifica, transizioni, letture (`Brief`, `View`), controlli del processo `sectest_checklist` e `sectest_outcome`;
   - `checklist.go`: lista di preparazione;
   - `findings.go`: rilievi del rapporto;
   - `cadence.go`: configurazione, ripetizione periodica, prenotazione, job `RunCadence`;
@@ -23,7 +23,7 @@ Un test di sicurezza (pentest, DAST, revisione del codice, audit) è un elemento
 
 ## Modello
 - **`ext_security_test`:** tipo (`pentest`, `dast`, `revisione_codice`, `audit`), stadio, applicazioni provate (almeno una), versioni per applicazione, progetto collegato, perimetro (massimo 10 000 caratteri), fascia di costo, fornitore, codice del fornitore (unico, 1-60 caratteri), finestra (da, a), esito, data di conclusione, link al rapporto. Un test concluso ha sempre l'esito.
-- **Processo di partenza** (`security_test_standard`): Richiesto → In preparazione → Pianificato → In esecuzione → Concluso; Annullato fuori percorso, da cui si torna a Richiesto con «Riapri». Controlli: `sectest_checklist` per «Avvia il test», `sectest_esito` per «Concludi il test». Gli stadi dell'estensione (`requested`, `preparing`, `planned`, `running`, `concluded`, `cancelled`) sono scritti dall'azione `sectest_stage`.
+- **Processo di partenza** (`security_test_standard`): Richiesto → In preparazione → Pianificato → In esecuzione → Concluso; Annullato fuori percorso, da cui si torna a Richiesto con «Riapri». Controlli: `sectest_checklist` per «Avvia il test», `sectest_outcome` per «Concludi il test». Gli stadi dell'estensione (`requested`, `preparing`, `planned`, `running`, `concluded`, `cancelled`) sono scritti dall'azione `sectest_stage`.
 - **Esiti:** `superato`, `superato_con_rilievi`, `non_superato`.
 - **Lista di preparazione:** `security_test_checklist` (voce, scadenza calcolata dall'inizio della finestra, fatto o no); l'elenco di partenza per tipo sta in `sectest_settings.checklist_template`.
 - **Rilievi:** righe di `findings` con il riferimento al test (`security_test_element_id`).

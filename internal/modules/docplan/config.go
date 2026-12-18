@@ -27,7 +27,7 @@ var keyRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
 type Row struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
-	// Condition: linguaggio delle regole sui fatti del progetto («dimensione_progetto: Grande oppure dimensione_progetto: Media»); vuota = sempre.
+	// Condition: linguaggio delle regole sui fatti del progetto («project_size: Grande oppure project_size: Media»); vuota = sempre.
 	Condition string `json:"condition"`
 	// Phase: nome della fase del piano entro cui il documento serve; vuoto = nessuna.
 	Phase string `json:"phase"`

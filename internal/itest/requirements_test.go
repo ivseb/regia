@@ -228,8 +228,8 @@ func TestRequirements(t *testing.T) {
 	save := func(u *user, answers map[string]any) map[string]any {
 		return u.do("PUT", "/api/v1/reviews/"+secKey+"/answers", map[string]any{"answers": answers}, http.StatusOK)
 	}
-	save(lead, map[string]any{"esposto_internet": true, "autenticazione": "nessuna"})
-	v := save(lead, map[string]any{"cifratura_riposo": false, "segreti": "config", "terze_parti": true, "elenco_terze_parti": "Servizio SMS"})
+	save(lead, map[string]any{"internet_exposed": true, "authentication": "none"})
+	v := save(lead, map[string]any{"encryption_at_rest": false, "secrets": "config", "third_parties": true, "third_party_list": "Servizio SMS"})
 	if m := list(obj(v["evaluation"])["missing"]); len(m) != 0 {
 		t.Fatalf("domande mancanti: %v", m)
 	}
@@ -240,7 +240,7 @@ func TestRequirements(t *testing.T) {
 	accepted := 0
 	for _, p := range list(v["prescriptions"]) {
 		status := "rejected"
-		if k, _ := obj(p)["rule_key"].(string); k == "waf" || k == "segreti" {
+		if k, _ := obj(p)["rule_key"].(string); k == "waf" || k == "secrets" {
 			status = "accepted"
 			accepted++
 		}
@@ -249,7 +249,7 @@ func TestRequirements(t *testing.T) {
 	if accepted != 2 {
 		t.Fatalf("prescrizioni proposte: %v", v["prescriptions"])
 	}
-	sec1.do("POST", "/api/v1/reviews/"+secKey+"/decision", map[string]any{"outcome": "favorevole_con_prescrizioni", "note": "Ok con le prescrizioni"}, http.StatusOK)
+	sec1.do("POST", "/api/v1/reviews/"+secKey+"/decision", map[string]any{"outcome": "favorable_with_directives", "note": "Ok con le prescrizioni"}, http.StatusOK)
 	m = matrix(man, feKey, "")
 	presc := []row{}
 	for _, r := range rowsOf(m) {
@@ -262,7 +262,7 @@ func TestRequirements(t *testing.T) {
 	}
 	pv := lead.do("GET", "/api/v1/requirements/"+presc[0].key, nil, http.StatusOK)
 	pinfo := obj(pv["requirement"])
-	if pinfo["review_key"] != secKey || pinfo["verifier_team_key"] != "sicurezza" || pinfo["prescription"] == nil || pinfo["stage"] != "proposed" {
+	if pinfo["review_key"] != secKey || pinfo["verifier_team_key"] != "security" || pinfo["prescription"] == nil || pinfo["stage"] != "proposed" {
 		t.Fatalf("origine del requisito: %v", pinfo)
 	}
 	if links := lead.do("GET", "/api/v1/elements/"+presc[0].key+"/links", nil, http.StatusOK); !strings.Contains(jsonString(links["relations"]), secKey) {
@@ -270,17 +270,17 @@ func TestRequirements(t *testing.T) {
 	}
 
 	// --- Inserimento manuale: di progetto e di applicazione (dalla richiesta, indicando l'impatto).
-	req.do("POST", "/api/v1/elements/"+brKey+"/requirements", map[string]any{"title": "X", "verifier_team": "sicurezza"}, http.StatusForbidden)
+	req.do("POST", "/api/v1/elements/"+brKey+"/requirements", map[string]any{"title": "X", "verifier_team": "security"}, http.StatusForbidden)
 	man.do("POST", "/api/v1/elements/"+brKey+"/requirements", map[string]any{"title": "Senza verificatore"}, http.StatusUnprocessableEntity)
-	man.do("POST", "/api/v1/elements/"+brKey+"/requirements", map[string]any{"title": "Impatto mancante", "scope": "application", "verifier_team": "sicurezza"}, http.StatusUnprocessableEntity)
+	man.do("POST", "/api/v1/elements/"+brKey+"/requirements", map[string]any{"title": "Impatto mancante", "scope": "application", "verifier_team": "security"}, http.StatusUnprocessableEntity)
 	mp := man.do("POST", "/api/v1/elements/"+brKey+"/requirements", map[string]any{"title": "Manuale operativo aggiornato", "text": "Il manuale operativo descrive avvio, arresto e ripristino.",
-		"category": "Documentazione", "scope": "project", "verifier_team": "architetture"}, http.StatusCreated)
+		"category": "Documentazione", "scope": "project", "verifier_team": "architecture"}, http.StatusCreated)
 	manualProject := obj(mp["requirement"])["key"].(string)
 	if len(list(mp["cells"])) != 2 || obj(mp["requirement"])["origin"] != "manual" {
 		t.Fatalf("requisito di progetto manuale: %v", mp)
 	}
 	ma := man.do("POST", "/api/v1/elements/"+brKey+"/requirements", map[string]any{"title": "Report senza dati personali in chiaro", "category": "Dati",
-		"scope": "application", "impact": repKey, "verifier_team": "sicurezza", "verification_criterion": "Campione di report controllato"}, http.StatusCreated)
+		"scope": "application", "impact": repKey, "verifier_team": "security", "verification_criterion": "Campione di report controllato"}, http.StatusCreated)
 	manualApp := obj(ma["requirement"])["key"].(string)
 	if len(list(ma["cells"])) != 1 || obj(list(ma["cells"])[0])["impact_key"] != repKey {
 		t.Fatalf("requisito di applicazione manuale: %v", ma)
@@ -670,7 +670,7 @@ func TestRequirements(t *testing.T) {
 	// --- Versioni del catalogo: bozza con errori bloccata, pubblicazione, immutabilità.
 	cat := admin.do("GET", "/api/v1/requirement-config/catalogs/sicurezza_applicativa", nil, http.StatusOK)
 	def := obj(obj(cat["current"])["definition"])
-	def["baselines"] = append(list(def["baselines"]), map[string]any{"key": "nuova", "name": "Nuova", "scope": "application", "items": []any{"NON-ESISTE"}})
+	def["baselines"] = append(list(def["baselines"]), map[string]any{"key": "new", "name": "Nuova", "scope": "application", "items": []any{"NON-ESISTE"}})
 	dr := admin.do("PUT", "/api/v1/requirement-config/catalogs/sicurezza_applicativa/draft", map[string]any{"definition": def}, http.StatusOK)
 	if !strings.Contains(jsonString(dr["draft_problems"]), "NON-ESISTE") {
 		t.Fatalf("problemi della bozza: %v", dr["draft_problems"])

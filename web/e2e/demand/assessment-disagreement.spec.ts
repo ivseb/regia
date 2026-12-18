@@ -29,7 +29,7 @@ test("disaccordo sull'esito: sale al responsabile del team, che cambia l'esito",
   // Un team suo, con lo stesso gruppo di chi esamina i pareri di conformità e un responsabile: il livello sopra.
   const cfg = await call(admin, "GET", "/api/v1/review-config");
   const base = cfg.teams.find(
-    (x: { name: string }) => x.name === cfg.types.find((y: { key: string }) => y.key === "parere_compliance").team,
+    (x: { name: string }) => x.name === cfg.types.find((y: { key: string }) => y.key === "compliance_opinion").team,
   );
   const teamName = `Pareri ${sfx}`;
   await call(admin, "POST", "/api/v1/review-config/teams", {

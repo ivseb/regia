@@ -72,10 +72,10 @@ func TestRequirementsOnProject(t *testing.T) {
 
 	tpl := func(catalog string) map[string]any {
 		return map[string]any{"name": "Parere progetto", "sections": []any{map[string]any{"key": "g", "title": "Generale", "questions": []any{
-			map[string]any{"key": "dati", "label": "Tratta dati?", "type": "yes_no", "required": true},
+			map[string]any{"key": "data", "label": "Tratta dati?", "type": "yes_no", "required": true},
 		}}}, "derivations": []any{
-			map[string]any{"key": "r1", "when": "dati: yes", "kind": "catalog", "catalog": catalog, "baselines": []any{"base"}, "items": []any{"P2"}},
-			map[string]any{"key": "r2", "when": "dati: yes", "kind": "catalog", "catalog": catalog, "items": []any{"P2"}},
+			map[string]any{"key": "r1", "when": "data: yes", "kind": "catalog", "catalog": catalog, "baselines": []any{"base"}, "items": []any{"P2"}},
+			map[string]any{"key": "r2", "when": "data: yes", "kind": "catalog", "catalog": catalog, "items": []any{"P2"}},
 		}}
 	}
 	// Un catalogo inesistente si segnala al salvataggio.
@@ -85,7 +85,7 @@ func TestRequirementsOnProject(t *testing.T) {
 	admin.do("PUT", "/api/v1/review-config/templates/quest_prj/draft", map[string]any{"definition": tpl("cat_prj")}, http.StatusOK)
 	admin.do("POST", "/api/v1/review-config/templates/quest_prj/publish", map[string]any{}, http.StatusOK)
 	for _, x := range list(admin.do("GET", "/api/v1/review-config", nil, http.StatusOK)["types"]) {
-		if obj(x)["key"] == "parere_compliance_progetto" {
+		if obj(x)["key"] == "project_compliance_opinion" {
 			admin.do("PATCH", "/api/v1/review-config/types/"+obj(x)["id"].(string), map[string]any{"template_key": "quest_prj"}, http.StatusOK)
 		}
 	}
@@ -104,9 +104,9 @@ func TestRequirementsOnProject(t *testing.T) {
 	}
 	crm, site := wp("CRM", "CRM"), wp("Sito", "SITO")
 
-	opened := admin.do("POST", "/api/v1/elements/"+pk+"/reviews", map[string]any{"type": "parere_compliance_progetto"}, http.StatusCreated)
+	opened := admin.do("POST", "/api/v1/elements/"+pk+"/reviews", map[string]any{"type": "project_compliance_opinion"}, http.StatusCreated)
 	rk, rid := obj(opened["review"])["key"].(string), obj(opened["element"])["id"].(string)
-	v := admin.do("PUT", "/api/v1/reviews/"+rk+"/answers", map[string]any{"answers": map[string]any{"dati": true}}, http.StatusOK)
+	v := admin.do("PUT", "/api/v1/reviews/"+rk+"/answers", map[string]any{"answers": map[string]any{"data": true}}, http.StatusOK)
 	// Le due regole accendono P2: la proposta è una per regola, il requisito nascerà una volta sola.
 	if len(list(v["catalog_proposals"])) != 2 {
 		t.Fatalf("proposte di catalogo: %v", v["catalog_proposals"])

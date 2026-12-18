@@ -121,10 +121,10 @@ func TestSizingBeforePlanning(t *testing.T) {
 	if !slices.Contains(w.Transitions[0].Gates, gateSize) || len(w.Transitions[1].Gates) != 0 || len(w.Transitions[2].Gates) != 0 || len(w.Gates) != 1 {
 		t.Fatalf("il controllo sta solo sul passaggio a mano dal disegno alla pianificazione: %+v", w.Transitions)
 	}
-	if g := w.Gates[0]; g.Condition != "dimensione_progetto: presente" || g.Name != "La dimensione del progetto è indicata" {
+	if g := w.Gates[0]; g.Condition != "project_size: presente" || g.Name != "La dimensione del progetto è indicata" {
 		t.Fatalf("il controllo guarda il campo della dimensione: %+v", g)
 	}
-	if r := engine.GateRemedy(w.Gates[0]); r == nil || r.Kind != "field" || r.Target != "dimensione_progetto" {
+	if r := engine.GateRemedy(w.Gates[0]); r == nil || r.Kind != "field" || r.Target != "project_size" {
 		t.Fatalf("il rimedio porta al campo: %+v", r)
 	}
 	w.Transitions[0].Gates = []string{"coordinatore"} // l'organizzazione lo stacca dal passaggio

@@ -54,7 +54,7 @@ const (
 
 	settingFreeze = "richiesta_ferma_in_portafoglio"
 
-	planRowKey   = "requisiti_business"
+	planRowKey   = "business_requirements"
 	templateKey  = "br_requisiti_business"
 	notes        = "Dal demand al progetto"
 	policyName   = "Approvazione dello stage-gate (verifica del budget)"
@@ -390,8 +390,8 @@ func applyProjectProcess(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Ac
 
 // Condizioni con cui si aprono le valutazioni dei work package, per tipo (fatti del work package); le altre sempre.
 var wpReviewWhen = map[string]string{
-	"security_review_wp": "criticality: alta, critica",
-	"dpia_applicazione":  "data_classification: personali, particolari",
+	"security_review_wp": "criticality: high, critical",
+	"application_dpia":   "data_classification: personal, special",
 }
 
 // phaseStyle: il percorso principale della richiesta nel nuovo modello.

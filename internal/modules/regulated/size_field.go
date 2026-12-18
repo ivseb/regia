@@ -7,7 +7,7 @@ import (
 )
 
 // SizeFieldKey è la chiave del campo «Dimensione del progetto» (starter/fields.json).
-const SizeFieldKey = "dimensione_progetto"
+const SizeFieldKey = "project_size"
 
 // SizeField restituisce il campo «Dimensione del progetto» come lo porta il processo regolato: stessa chiave e
 // stessi valori per i modelli che lo garantiscono senza applicare tutto il regolato (demandprogetto).

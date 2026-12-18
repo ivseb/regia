@@ -15,19 +15,19 @@
     ],
     "initial": "Bozza",
     "transitions": [
-      {"from": ["Bozza"], "to": "In esercizio", "label": "Metti in esercizio", "roles": ["grc_reviewer"], "gates": ["responsabile", "requisiti"]},
+      {"from": ["Bozza"], "to": "In esercizio", "label": "Metti in esercizio", "roles": ["grc_reviewer"], "gates": ["owner", "requirements"]},
       {"from": ["In esercizio"], "to": "In revisione", "label": "Avvia la revisione", "roles": ["control_owner", "grc_reviewer"]},
-      {"from": ["In revisione"], "to": "In esercizio", "label": "Chiudi la revisione", "roles": ["grc_reviewer"], "gates": ["efficacia"]},
+      {"from": ["In revisione"], "to": "In esercizio", "label": "Chiudi la revisione", "roles": ["grc_reviewer"], "gates": ["effectiveness"]},
       {"from": ["Bozza", "In esercizio", "In revisione"], "to": "Dismesso", "label": "Dismetti", "roles": ["grc_reviewer"], "comment_required": true},
       {"from": ["Dismesso"], "to": "Bozza", "label": "Riattiva", "roles": ["grc_reviewer"]}
     ],
     "gates": [
-      {"key": "responsabile", "name": "Responsabile indicato", "condition": "owner: presente", "message": "Indica il responsabile del controllo."},
-      {"key": "requisiti", "name": "Requisiti collegati", "condition": "requirements: >0", "message": "Collega almeno un requisito normativo."},
-      {"key": "efficacia", "name": "Efficacia valutata", "condition": "effectiveness: efficace, parziale, inefficace", "message": "Valuta l'efficacia prima di chiudere la revisione."}
+      {"key": "owner", "name": "Responsabile indicato", "condition": "owner: presente", "message": "Indica il responsabile del controllo."},
+      {"key": "requirements", "name": "Requisiti collegati", "condition": "requirements: >0", "message": "Collega almeno un requisito normativo."},
+      {"key": "effectiveness", "name": "Efficacia valutata", "condition": "effectiveness: effective, partial, ineffective", "message": "Valuta l'efficacia prima di chiudere la revisione."}
     ],
     "rules": [
-      {"key": "revisori", "name": "La compliance segue il controllo", "on": "create", "actions": [{"kind": "assign_role", "role": "grc_reviewer", "group": "Compliance"}]}
+      {"key": "reviewers", "name": "La compliance segue il controllo", "on": "create", "actions": [{"kind": "assign_role", "role": "grc_reviewer", "group": "Compliance"}]}
     ]
   }
 }

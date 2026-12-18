@@ -18,16 +18,16 @@
     ],
     "initial": "Identificato",
     "gates": [
-      {"key": "valutazione_inerente", "name": "Valutazione inerente", "condition": "inherent_score: presente", "message": "valuta probabilità e impatto inerenti"},
-      {"key": "piano", "name": "Piano di trattamento", "condition": "treatment: mitigare, trasferire, evitare treatment_plan: presente treatment_due: presente", "message": "scegli un trattamento diverso dall'accettazione, con piano e scadenza"},
-      {"key": "residuo", "name": "Rischio residuo", "condition": "residual_score: presente", "message": "valuta probabilità e impatto residui"},
-      {"key": "accettazione", "name": "Accettazione", "condition": "treatment: accettare residual_score: presente", "message": "per chiedere l'accettazione il trattamento è «accettare» e il residuo è valutato"}
+      {"key": "inherent_assessment", "name": "Valutazione inerente", "condition": "inherent_score: presente", "message": "valuta probabilità e impatto inerenti"},
+      {"key": "plan", "name": "Piano di trattamento", "condition": "treatment: mitigate, transfer, avoid treatment_plan: presente treatment_due: presente", "message": "scegli un trattamento diverso dall'accettazione, con piano e scadenza"},
+      {"key": "residual", "name": "Rischio residuo", "condition": "residual_score: presente", "message": "valuta probabilità e impatto residui"},
+      {"key": "acceptance", "name": "Accettazione", "condition": "treatment: accept residual_score: presente", "message": "per chiedere l'accettazione il trattamento è «accettare» e il residuo è valutato"}
     ],
     "transitions": [
-      {"from": ["Identificato"], "to": "Valutato", "label": "Valuta", "roles": ["risk_owner", "risk_committee"], "gates": ["valutazione_inerente"]},
-      {"from": ["Valutato", "Monitorato"], "to": "In trattamento", "label": "Avvia il trattamento", "roles": ["risk_owner", "risk_committee"], "gates": ["piano"]},
-      {"from": ["In trattamento"], "to": "Monitorato", "label": "Trattamento completato", "roles": ["risk_owner", "risk_committee"], "gates": ["residuo"]},
-      {"from": ["Valutato", "In trattamento", "Monitorato"], "to": "In accettazione", "label": "Chiedi l'accettazione", "roles": ["risk_owner", "risk_committee"], "gates": ["accettazione"]},
+      {"from": ["Identificato"], "to": "Valutato", "label": "Valuta", "roles": ["risk_owner", "risk_committee"], "gates": ["inherent_assessment"]},
+      {"from": ["Valutato", "Monitorato"], "to": "In trattamento", "label": "Avvia il trattamento", "roles": ["risk_owner", "risk_committee"], "gates": ["plan"]},
+      {"from": ["In trattamento"], "to": "Monitorato", "label": "Trattamento completato", "roles": ["risk_owner", "risk_committee"], "gates": ["residual"]},
+      {"from": ["Valutato", "In trattamento", "Monitorato"], "to": "In accettazione", "label": "Chiedi l'accettazione", "roles": ["risk_owner", "risk_committee"], "gates": ["acceptance"]},
       {"from": ["In accettazione"], "to": "Accettato", "system": true},
       {"from": ["In accettazione"], "to": "Valutato", "system": true},
       {"from": ["Accettato"], "to": "Valutato", "system": true},
@@ -36,10 +36,10 @@
       {"from": ["Chiuso"], "to": "Identificato", "label": "Riapri", "roles": ["risk_committee"]}
     ],
     "rules": [
-      {"key": "comitato", "name": "Il comitato rischi segue ogni rischio", "on": "create", "actions": [{"kind": "assign_role", "role": "risk_committee", "group": "Risk management"}]},
-      {"key": "accettazione_richiesta", "name": "Si apre l'approvazione dell'accettazione", "on": "enter:In accettazione", "actions": [{"kind": "risk_acceptance", "ref": "submitted"}]},
-      {"key": "accettazione_approvata", "name": "Il residuo è accettato", "on": "enter:Accettato", "actions": [{"kind": "risk_acceptance", "ref": "accepted"}]},
-      {"key": "rivalutazione", "name": "Rivalutazione: l'accettazione in corso o scaduta si chiude", "on": "enter:Valutato", "actions": [{"kind": "risk_acceptance", "ref": "reopened"}]}
+      {"key": "committee", "name": "Il comitato rischi segue ogni rischio", "on": "create", "actions": [{"kind": "assign_role", "role": "risk_committee", "group": "Risk management"}]},
+      {"key": "acceptance_requested", "name": "Si apre l'approvazione dell'accettazione", "on": "enter:In accettazione", "actions": [{"kind": "risk_acceptance", "ref": "submitted"}]},
+      {"key": "acceptance_approved", "name": "Il residuo è accettato", "on": "enter:Accettato", "actions": [{"kind": "risk_acceptance", "ref": "accepted"}]},
+      {"key": "reassessment", "name": "Rivalutazione: l'accettazione in corso o scaduta si chiude", "on": "enter:Valutato", "actions": [{"kind": "risk_acceptance", "ref": "reopened"}]}
     ]
   }
 }

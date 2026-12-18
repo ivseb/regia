@@ -92,7 +92,7 @@ async function decideReview(team: APIRequestContext, key: string, note: string) 
   for (const p of open)
     await call(team, "PATCH", `/api/v1/reviews/${key}/prescriptions/${p.id}`, { status: "accepted" });
   await call(team, "POST", `/api/v1/reviews/${key}/decision`, {
-    outcome: open.length ? "favorevole_con_prescrizioni" : "favorevole",
+    outcome: open.length ? "favorable_with_directives" : "favorable",
     note,
   });
 }

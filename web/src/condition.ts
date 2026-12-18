@@ -2,9 +2,9 @@
 // serve al questionario per mostrare e nascondere le domande mentre si risponde, senza
 // aspettare il server. Il server resta l'autorità: ricalcola tutto a ogni salvataggio.
 //
-//   esposto_internet: sì -autenticazione: nessuna
-//   criticita: alta, critica oppure funzione_critica: sì
-//   conservazione_mesi: >120
+//   internet_exposed: sì -authentication: none
+//   criticality: high, critical oppure critical_function: sì
+//   retention_months: >120
 
 import { tr } from "./i18n/core.ts";
 export type Facts = Record<string, unknown[]>;
@@ -211,7 +211,7 @@ export type Question = {
   help?: string;
   visible_when?: string;
   prefill?: string;
-  /** Dato del dossier a cui la domanda è legata (chiave del campo o «applicazione.…»). */
+  /** Dato del dossier a cui la domanda è legata (chiave del campo o «application.…»). */
   dossier?: string;
   options?: QOption[];
   multiline?: boolean;

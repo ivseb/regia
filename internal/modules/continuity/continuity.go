@@ -71,8 +71,8 @@ func Register(eng *engine.Service) *Service {
 	eng.Facts(BIAType, s.biaFacts)
 	eng.Facts(ResTestType, s.testFacts)
 	describeFacts(eng)
-	eng.Guard("bia_completa", s.guardBIA)
-	eng.Guard("esito_test", s.guardTest)
+	eng.Guard("bia_complete", s.guardBIA)
+	eng.Guard("test_outcome", s.guardTest)
 	eng.OnTransition(s.afterTransition)
 	for _, f := range starterFiles {
 		raw, err := starters.ReadFile("starter/" + f)

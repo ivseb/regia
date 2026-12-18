@@ -65,7 +65,7 @@ func TestSdlcRegulated(t *testing.T) {
 	// Lo stato scritto: classi di deroga, modelli di change non approvati, gate, tempi.
 	if err := tenant.Apply(ctx, d, slug, func(tx pgx.Tx, _ string) error {
 		var n int
-		if err := tx.QueryRow(ctx, `select count(*) from waiver_classes where key in ('deroga_requisito','eccezione_vulnerabilita','piano_rimedio')`).Scan(&n); err != nil || n != 3 {
+		if err := tx.QueryRow(ctx, `select count(*) from waiver_classes where key in ('requirement_waiver','vulnerability_exception','remediation_plan')`).Scan(&n); err != nil || n != 3 {
 			t.Errorf("classi di deroga: %d (%v)", n, err)
 		}
 		// L'UAT del gate di produzione non vale per i change d'emergenza né per quelli standard (preapprovati e collaudati).

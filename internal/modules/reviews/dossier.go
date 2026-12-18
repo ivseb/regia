@@ -31,21 +31,21 @@ import (
 // KindCatalog è il tipo di derivazione che accende voci di un catalogo di requisiti per riferimento.
 const KindCatalog = "catalog"
 
-const dossierAppPrefix = "applicazione."
+const dossierAppPrefix = "application."
 
 // appDatum è un dato dell'applicazione leggibile da una domanda (sola lettura).
 type appDatum struct {
-	Key   string // chiave della domanda legata, «applicazione.criticita»
+	Key   string // chiave della domanda legata, «application.criticality»
 	Fact  string // fatto dell'applicazione da cui si legge
 	Name  string // nome di sistema (si traduce con i18n.Name)
 	Types []string
 }
 
 var appData = []appDatum{
-	{"applicazione.criticita", "criticality", "Criticità dell'applicazione", []string{QSingle, QText}},
-	{"applicazione.classificazione_dati", "data_classification", "Classificazione dei dati dell'applicazione", []string{QSingle, QMulti, QText}},
-	{"applicazione.hosting", "hosting", "Hosting dell'applicazione", []string{QSingle, QText}},
-	{"applicazione.funzione_critica", "critical_function", "Funzione critica supportata dall'applicazione", []string{QYesNo}},
+	{"application.criticality", "criticality", "Criticità dell'applicazione", []string{QSingle, QText}},
+	{"application.data_classification", "data_classification", "Classificazione dei dati dell'applicazione", []string{QSingle, QMulti, QText}},
+	{"application.hosting", "hosting", "Hosting dell'applicazione", []string{QSingle, QText}},
+	{"application.critical_function", "critical_function", "Funzione critica supportata dall'applicazione", []string{QYesNo}},
 }
 
 func appDatumOf(key string) *appDatum {
@@ -350,7 +350,7 @@ func (s *Service) dossierTargets(ctx context.Context, tx pgx.Tx, r *reviewRow) (
 
 // DossierEntry è il dato a cui è legata una domanda, per la pagina della valutazione.
 type DossierEntry struct {
-	Key      string `json:"key"`    // il dato (chiave del campo o «applicazione.…»)
+	Key      string `json:"key"`    // il dato (chiave del campo o «application.…»)
 	Name     string `json:"name"`   // nome leggibile del dato
 	Source   string `json:"source"` // project | work_package | request | impact | application | none
 	Ref      *Ref   `json:"ref,omitempty"`
@@ -701,7 +701,7 @@ func (s *Service) onFieldsChanged(ctx context.Context, tx pgx.Tx, ev engine.Fiel
 }
 
 // onApplicationChanged: lo stesso per i dati dell'applicazione (criticità, classificazione dei
-// dati, hosting, funzione critica) letti dalle domande «applicazione.…».
+// dati, hosting, funzione critica) letti dalle domande «application.…».
 func (s *Service) onApplicationChanged(ctx context.Context, tx pgx.Tx, ev engine.ApplicationChangedEvent) error {
 	ids, err := s.concludedFor(ctx, tx, `exists (select 1 from ext_work_package w where w.element_id = x.work_package_id and w.application_id = $1)
 		or exists (select 1 from ext_impact i where i.element_id = x.impact_id and i.application_id = $1)`, ev.ApplicationID)

@@ -27,7 +27,7 @@ type TemplatePhase struct {
 	Gate bool `json:"gate"`
 	// Build: la fase in cui vanno i work package nati dagli impatti della richiesta.
 	Build bool `json:"build"`
-	// When: la fase serve solo ai progetti che soddisfano la condizione («dimensione_progetto: Grande»), come nel
+	// When: la fase serve solo ai progetti che soddisfano la condizione («project_size: Grande»), come nel
 	// piano documentale; vuota = sempre (conditional_stages.go).
 	When string `json:"when,omitempty"`
 }

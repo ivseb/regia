@@ -97,7 +97,7 @@ func TestSdlcRegulatedFixes(t *testing.T) {
 		}
 		return n
 	}
-	if n := approvers("requisiti_business"); n != 0 {
+	if n := approvers("business_requirements"); n != 0 {
 		t.Fatalf("requisiti di business: %d approvatori prima dello sponsor", n)
 	}
 	sponsor, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: "sponsor@" + slug + ".test", Name: "sponsor", Password: testPassword, Roles: []string{"viewer"}})
@@ -105,19 +105,19 @@ func TestSdlcRegulatedFixes(t *testing.T) {
 		t.Fatal(err)
 	}
 	admin.do("PUT", "/api/v1/elements/"+prj["key"].(string)+"/stakeholders/sponsor", map[string]any{"member_id": sponsor}, http.StatusOK)
-	if n := approvers("requisiti_business"); n != 1 {
+	if n := approvers("business_requirements"); n != 1 {
 		t.Errorf("requisiti di business: %d approvatori dopo l'arrivo dello sponsor, atteso 1", n)
 	}
 
 	// 4. Un progetto che diventa correttivo dopo la nascita apre la sua valutazione di sicurezza.
 	corr := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Correzione dell'arrotondamento"}, http.StatusCreated)
 	el := admin.do("GET", "/api/v1/elements/"+corr["id"].(string), nil, http.StatusOK)
-	admin.do("PATCH", "/api/v1/elements/"+corr["id"].(string), map[string]any{"version": obj(el["element"])["version"], "fields": map[string]any{"metodologia": "Correttiva"}}, http.StatusOK)
+	admin.do("PATCH", "/api/v1/elements/"+corr["id"].(string), map[string]any{"version": obj(el["element"])["version"], "fields": map[string]any{"methodology": "Correttiva"}}, http.StatusOK)
 	var kinds []string
 	for _, it := range list(admin.do("GET", "/api/v1/elements/"+corr["key"].(string)+"/reviews", nil, http.StatusOK)["items"]) {
 		kinds = append(kinds, obj(it)["type_key"].(string))
 	}
-	if !slices.Contains(kinds, "sicurezza_progetto") {
+	if !slices.Contains(kinds, "project_security") {
 		t.Errorf("correttivo deciso dopo la nascita: manca la valutazione di sicurezza (aperte: %v)", kinds)
 	}
 }
