@@ -142,7 +142,7 @@ function PlanForm() {
   const roleList = (roles.data?.available_roles ?? []).map((r, _i, all) =>
     all.filter((x) => x.name === r.name).length > 1 ? { ...r, name: `${r.name} (${r.key})` } : r,
   );
-  // Un ruolo può avere ripieghi («pmo_progetto,project_manager»: vale il primo che ha un titolare): si legge in fila.
+  // Un ruolo può avere ripieghi («project_pmo,project_manager»: vale il primo che ha un titolare): si legge in fila.
   const roleName = (k: string) =>
     k
       .split(",")

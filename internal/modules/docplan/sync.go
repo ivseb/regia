@@ -201,7 +201,7 @@ func roleHolders(ctx context.Context, tx pgx.Tx, projectID, role string) (holder
 		return h, nil
 	}
 	// Più ruoli separati da virgola sono un ripiego: vale il primo che sul progetto ha almeno un titolare
-	// («pmo_progetto,project_manager»: chi coordina, e se nessuno è nominato il project manager).
+	// («project_pmo,project_manager»: chi coordina, e se nessuno è nominato il project manager).
 	if parts := splitRoles(role); len(parts) > 1 {
 		for _, r := range parts {
 			got, err := roleHolders(ctx, tx, projectID, r)
