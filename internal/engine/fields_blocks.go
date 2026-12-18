@@ -57,7 +57,7 @@ func (d LockableData) DefaultUntil(states []State) string {
 }
 
 // RequesterLockKey è il dato «modifiche di chi ha aperto l'elemento».
-const RequesterLockKey = "richiedente"
+const RequesterLockKey = "requester"
 
 var lockRegistry = struct {
 	sync.RWMutex

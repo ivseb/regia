@@ -1762,7 +1762,7 @@ export const githubRoute = createRoute({
     sel: typeof s.sel === "string" && s.sel ? s.sel : undefined,
     integration: typeof s.integration === "string" && s.integration ? s.integration : undefined,
     // Ritorno da GitHub dopo la creazione o l'installazione di una App (manifest.go).
-    app: s.app === "installata" || s.app === "errore" ? s.app : undefined,
+    app: s.app === "installed" || s.app === "error" ? s.app : undefined,
     reason: typeof s.reason === "string" && s.reason ? s.reason.slice(0, 300) : undefined,
     kind: s.kind === "read" || s.kind === "actions" ? s.kind : undefined,
   }),

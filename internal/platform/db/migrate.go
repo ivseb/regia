@@ -101,10 +101,10 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS, log *slog.Logg
 			continue
 		}
 		if m.noTx {
-			log.Info("applico la migrazione fuori transazione", "versione", m.version)
+			log.Info("applico la migrazione fuori transazione", "version", m.version)
 			err = applyNoTx(ctx, conn.Conn(), m, log)
 		} else {
-			log.Info("applico la migrazione", "versione", m.version)
+			log.Info("applico la migrazione", "version", m.version)
 			err = applyTx(ctx, conn.Conn(), m)
 		}
 		if err != nil {
@@ -192,14 +192,14 @@ func applyBaseline(ctx context.Context, conn *pgx.Conn, m migration, files []mig
 	}
 	switch {
 	case len(squashed) > 0 && missing == 0:
-		log.Info("segno la base: lo schema c'è già", "versione", m.version)
+		log.Info("segno la base: lo schema c'è già", "version", m.version)
 		_, err := conn.Exec(ctx, "insert into schema_migrations (version, checksum) values ($1, $2)", m.version, m.sum[:])
 		return false, err
 	case missing < len(squashed):
 		return false, fmt.Errorf("il database ha solo %d delle %d migrazioni accorpate in %s: aggiornalo prima con la versione di Regia che arriva fino a %s",
 			len(squashed)-missing, len(squashed), m.name, squashed[len(squashed)-1].version)
 	}
-	log.Info("applico la base", "versione", m.version, "accorpate", len(squashed))
+	log.Info("applico la base", "version", m.version, "squashed", len(squashed))
 	err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "set local statement_timeout = 0"); err != nil {
 			return err
@@ -314,7 +314,7 @@ func concurrentlyIndex(ctx context.Context, conn *pgx.Conn, unique bool, name, t
 		if err := dropInvalidIndex(ctx, conn, child, log); err != nil {
 			return err
 		}
-		log.Info("indice sulla partizione", "partizione", p.name, "indice", child)
+		log.Info("indice sulla partizione", "partition", p.name, "index", child)
 		if _, err := conn.Exec(ctx, fmt.Sprintf("create %sindex concurrently if not exists %s on %s %s", uq, child, p.name, rest)); err != nil {
 			return err
 		}
@@ -375,7 +375,7 @@ func dropInvalidIndex(ctx context.Context, conn *pgx.Conn, name string, log *slo
 	if err != nil || !invalid {
 		return err
 	}
-	log.Warn("indice non valido lasciato da un tentativo precedente: lo ricreo", "indice", name)
+	log.Warn("indice non valido lasciato da un tentativo precedente: lo ricreo", "index", name)
 	_, err = conn.Exec(ctx, "drop index concurrently if exists "+name)
 	return err
 }

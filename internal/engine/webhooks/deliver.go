@@ -111,7 +111,7 @@ func (s *Service) Run(ctx context.Context, every time.Duration) {
 			return
 		case <-t.C:
 			if _, err := s.RunOnce(ctx); err != nil {
-				s.o.Log.Warn("webhook", "errore", err)
+				s.o.Log.Warn("webhook", "error", err)
 			}
 		}
 	}

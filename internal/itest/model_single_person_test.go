@@ -50,16 +50,16 @@ func TestSetupModelSinglePerson(t *testing.T) {
 
 	// Il modello è disponibile e subito dopo quello di banca e assicurazione.
 	ms := list(adm.do("GET", "/api/v1/setup/models", nil, http.StatusOK)["items"])
-	if obj(ms[1])["key"] != "persona_sola" || obj(ms[1])["available"] != true {
+	if obj(ms[1])["key"] != "solo_person" || obj(ms[1])["available"] != true {
 		t.Fatalf("modelli: %v", ms)
 	}
 
 	// Una chiave non valida è un errore di campo; l'anteprima elenca cosa nasce e non lascia niente.
-	bad := adm.do("GET", "/api/v1/setup/models/persona_sola?board_key=1x", nil, http.StatusUnprocessableEntity)
+	bad := adm.do("GET", "/api/v1/setup/models/solo_person?board_key=1x", nil, http.StatusUnprocessableEntity)
 	if bad["field"] != "board_key" {
 		t.Fatalf("chiave non valida: %v", bad)
 	}
-	pre := adm.do("GET", "/api/v1/setup/models/persona_sola?board_key=HL&team_name=Home%20lab", nil, http.StatusOK)
+	pre := adm.do("GET", "/api/v1/setup/models/solo_person?board_key=HL&team_name=Home%20lab", nil, http.StatusOK)
 	kinds := map[string]map[string]string{}
 	for _, it := range list(pre["items"]) {
 		o := obj(it)
@@ -78,7 +78,7 @@ func TestSetupModelSinglePerson(t *testing.T) {
 
 	// Applicazione.
 	body := map[string]string{"board_key": "hl", "team_name": "Home lab"}
-	res := adm.do("POST", "/api/v1/setup/models/persona_sola", body, http.StatusCreated)
+	res := adm.do("POST", "/api/v1/setup/models/solo_person", body, http.StatusCreated)
 	if res["applied"] != true || res["new"].(float64) < 10 {
 		t.Fatalf("applicazione: %v", res)
 	}
@@ -175,7 +175,7 @@ func TestSetupModelSinglePerson(t *testing.T) {
 	}
 
 	// Riapplicarlo non duplica niente: nessuna versione in più, un solo spazio.
-	again := adm.do("POST", "/api/v1/setup/models/persona_sola", body, http.StatusCreated)
+	again := adm.do("POST", "/api/v1/setup/models/solo_person", body, http.StatusCreated)
 	if again["new"].(float64) != 0 {
 		t.Fatalf("la seconda applicazione crea ancora: %v", again)
 	}
@@ -189,7 +189,7 @@ func TestSetupModelSinglePerson(t *testing.T) {
 	}
 
 	// Una chiave già usata (con un altro nome di team) è un errore di campo.
-	dup := adm.do("POST", "/api/v1/setup/models/persona_sola", map[string]string{"board_key": "HL", "team_name": "Altro team"}, http.StatusUnprocessableEntity)
+	dup := adm.do("POST", "/api/v1/setup/models/solo_person", map[string]string{"board_key": "HL", "team_name": "Altro team"}, http.StatusUnprocessableEntity)
 	if dup["field"] != "board_key" {
 		t.Fatalf("chiave usata: %v", dup)
 	}

@@ -36,16 +36,16 @@ export type SetupState = {
 };
 
 export type ModelKey =
-  | "banca_assicurazione"
-  | "demand_snello"
-  | "sdlc_regolato"
+  | "bank_insurance"
+  | "lean_demand"
+  | "regulated_sdlc"
   | "demand_project"
-  | "persona_sola"
+  | "solo_person"
   | "software_house"
-  | "pmi"
-  | "pa"
-  | "consulente";
-/** Parametri facoltativi di un modello (oggi solo «persona_sola»): chiave della board e nome del team. */
+  | "sme"
+  | "public_sector"
+  | "consultant";
+/** Parametri facoltativi di un modello (oggi solo «solo_person»): chiave della board e nome del team. */
 export type ModelParams = { board_key?: string; team_name?: string };
 function paramsQuery(p?: ModelParams): string {
   const q = new URLSearchParams();
@@ -202,15 +202,15 @@ export const setupApi = {
 };
 
 export const MODEL_KEYS: ModelKey[] = [
-  "banca_assicurazione",
-  "demand_snello",
-  "sdlc_regolato",
+  "bank_insurance",
+  "lean_demand",
+  "regulated_sdlc",
   "demand_project",
-  "persona_sola",
+  "solo_person",
   "software_house",
-  "pmi",
-  "pa",
-  "consulente",
+  "sme",
+  "public_sector",
+  "consultant",
 ];
 
 /** Chiave del testo di un modello (nome, testo, cambia, somma): i modelli nuovi hanno i loro testi nell'area «giro». */

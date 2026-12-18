@@ -23,7 +23,7 @@ const (
 )
 
 // kind degli organi che valgono come CAB nel calendario.
-var cabKinds = []string{"cab", "cab_emergency", "cab_emergenza"}
+var cabKinds = []string{"cab", "cab_emergency"}
 
 type CalendarBlackout struct {
 	ID           string   `json:"id,omitempty"` // vuoto per i blocchi che stanno dentro una regola del gate

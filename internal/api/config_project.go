@@ -138,8 +138,8 @@ func (s *Server) projectConfig(w http.ResponseWriter, r *http.Request, p *auth.P
 			if pk.Settings != nil {
 				out.Documents.GateMode = pk.Settings.GateMode
 			}
-			if slices.Contains(models, "sdlc_regolato") && len(out.Documents.Rows) > 0 {
-				out.Documents.FromModel = "sdlc_regolato"
+			if slices.Contains(models, "regulated_sdlc") && len(out.Documents.Rows) > 0 {
+				out.Documents.FromModel = "regulated_sdlc"
 			}
 		}
 		if s.reviews != nil {
@@ -158,10 +158,10 @@ func (s *Server) projectConfig(w http.ResponseWriter, r *http.Request, p *auth.P
 				out.Reviews = append(out.Reviews, projectReview{Key: t.Key, Name: t.Name, Scope: t.Scope, Mandatory: t.Mandatory, Team: t.Team, Template: tpl, CanEdit: t.CanEdit})
 			}
 			switch {
-			case slices.Contains(models, "sdlc_regolato") && len(out.Reviews) > 0:
-				out.ReviewsFrom = "sdlc_regolato"
-			case slices.Contains(models, "demand_snello") && len(out.Reviews) > 0:
-				out.ReviewsFrom = "demand_snello"
+			case slices.Contains(models, "regulated_sdlc") && len(out.Reviews) > 0:
+				out.ReviewsFrom = "regulated_sdlc"
+			case slices.Contains(models, "lean_demand") && len(out.Reviews) > 0:
+				out.ReviewsFrom = "lean_demand"
 			}
 		}
 		if s.report != nil {

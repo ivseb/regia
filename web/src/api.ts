@@ -1086,8 +1086,8 @@ export type Cabina = {
   release_dates?: Record<string, string>;
   actual?: Record<string, string>;
   ranking: Ranking;
-  budget_origin: "allocation" | "fiscal_year" | "plafond" | "simulation" | "manual" | "none";
-  plafond: ControlRoomCeiling | null;
+  budget_origin: "allocation" | "fiscal_year" | "ceiling" | "simulation" | "manual" | "none";
+  ceiling: ControlRoomCeiling | null;
   rows: Record<string, ControlRoomRow>;
   windows: Record<string, RequestWindow>;
   weeks: string[];
@@ -2267,7 +2267,7 @@ export type FactInfo = {
   kind: "text" | "number" | "bool" | "date" | "presence";
   example?: string;
   values?: string[];
-  source: "base" | "modulo" | "campo" | "ruolo" | "elemento" | "domanda";
+  source: "base" | "module" | "field" | "role" | "element" | "question";
   /** Fuori contesto (es. un ruolo che nessun elemento del tipo usa): si vede in modalità avanzata. */
   advanced?: boolean;
 };
@@ -2307,7 +2307,7 @@ export type ProcessMeta = {
   meanings?: { key: string; names: string[] }[];
 };
 export type MetaField = { key: string; name: string; kind: string; multi?: boolean };
-export type DateSourceInfo = { key: string; name: string; source: "base" | "campo" | "modulo" };
+export type DateSourceInfo = { key: string; name: string; source: "base" | "field" | "module" };
 /** Anteprima di una regola: per «at:» i prossimi `days` giorni, per «every:» il prossimo giro, per gli altri eventi oggi. */
 export type RulePreview = {
   ok: boolean;

@@ -65,5 +65,5 @@ test("un modulo spento toglie le sue azioni", () => {
 
 test("i nomi nell'indirizzo sono quelli delle azioni", () => {
   assert.ok(AZIONI.every((n) => isAction(n)));
-  assert.equal(isAction("coinvolgi"), false);
+  assert.equal(isAction("involve"), false);
 });

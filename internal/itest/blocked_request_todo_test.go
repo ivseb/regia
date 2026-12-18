@@ -85,7 +85,7 @@ func TestRequestStalledOnBudget(t *testing.T) {
 	if it == nil || it["kind"] != "approval" || st == nil || len(st["blocked"].([]any)) == 0 {
 		t.Fatalf("richiesta ferma per il budget: %v", it)
 	}
-	g := gateIn(st, "budget_approvato")
+	g := gateIn(st, "approved_budget")
 	if g == nil || g["passed"] != false || g["remedy"].(map[string]any)["kind"] != "budget" {
 		t.Fatalf("controllo del budget con il rimedio: %v", st["gates"])
 	}
@@ -339,7 +339,7 @@ func TestSetupProjectWithoutBudget(t *testing.T) {
 		return admin.do("POST", "/api/v1/projects", map[string]any{"title": title, "template": "mixed"}, http.StatusCreated)["key"].(string)
 	}
 	p1 := newProject("Intranet nata da zero")
-	if g := gateOf(t, admin, p1, "In esecuzione", "budget_avvio"); g == nil || g["passed"] != true || g["warning"] == true {
+	if g := gateOf(t, admin, p1, "In esecuzione", "start_budget"); g == nil || g["passed"] != true || g["warning"] == true {
 		t.Fatalf("progetto senza richieste né budget: %v", g)
 	}
 
@@ -347,14 +347,14 @@ func TestSetupProjectWithoutBudget(t *testing.T) {
 	const proc = "/api/v1/processes/project_standard"
 	def := admin.do("GET", proc, nil, http.StatusOK)["current"].(map[string]any)
 	for _, g := range def["gates"].([]any) {
-		if m := g.(map[string]any); m["key"] == "budget_avvio" {
+		if m := g.(map[string]any); m["key"] == "start_budget" {
 			m["condition"] = "approved_budget: >0"
 		}
 	}
 	admin.do("PUT", proc+"/draft", map[string]any{"definition": def, "notes": "come prima"}, http.StatusOK)
 	admin.do("POST", proc+"/publish", map[string]any{"notes": "come prima"}, http.StatusOK)
 	p2 := newProject("Intranet sul processo di prima")
-	if g := gateOf(t, admin, p2, "In esecuzione", "budget_avvio"); g == nil || g["warning"] != true {
+	if g := gateOf(t, admin, p2, "In esecuzione", "start_budget"); g == nil || g["warning"] != true {
 		t.Fatalf("sul processo di prima l'avviso c'è: %v", g)
 	}
 	r := admin.doRaw("GET", "/api/v1/elements/"+p2+"/process-proposals", nil)
@@ -365,15 +365,15 @@ func TestSetupProjectWithoutBudget(t *testing.T) {
 	}
 	var prop map[string]any
 	for _, p := range ps {
-		if p["key"] == "avvio_senza_budget" {
+		if p["key"] == "start_without_budget" {
 			prop = p
 		}
 	}
 	if prop == nil || prop["can_enable"] != true || prop["ready"] != false {
 		t.Fatalf("proposta dell'avvio senza budget: %v", ps)
 	}
-	admin.do("POST", "/api/v1/elements/"+p2+"/process-proposals/avvio_senza_budget", nil, http.StatusOK)
-	if g := gateOf(t, admin, p2, "In esecuzione", "budget_avvio"); g == nil || g["warning"] == true {
+	admin.do("POST", "/api/v1/elements/"+p2+"/process-proposals/start_without_budget", nil, http.StatusOK)
+	if g := gateOf(t, admin, p2, "In esecuzione", "start_budget"); g == nil || g["warning"] == true {
 		t.Fatalf("dopo la proposta niente avviso: %v", g)
 	}
 }

@@ -25,8 +25,8 @@ const names: Names = {
     { key: "note", name: "Note" },
   ],
   dates: [
-    { key: "scadenza", name: "Scadenza" },
-    { key: "campo.fine", name: "Fine" },
+    { key: "due", name: "Scadenza" },
+    { key: "field.fine", name: "Fine" },
   ],
   types: [{ key: "task", name: "Attività" }],
   relations: [{ key: "blocks", name: "blocca" }],
@@ -40,9 +40,9 @@ test("gli eventi si leggono e tornano uguali", () => {
     "exit:Bozza",
     "change:priorita",
     "change:titolo",
-    "at:scadenza:-30",
-    "at:campo.fine:7",
-    "at:scadenza:0",
+    "at:due:-30",
+    "at:field.fine:7",
+    "at:due:0",
     "every:day",
     "every:week:7",
     "review:dimensione",
@@ -50,11 +50,11 @@ test("gli eventi si leggono e tornano uguali", () => {
   ]) {
     assert.equal(formatEvent(parseEvent(on)), on, on);
   }
-  assert.deepEqual(parseEvent("at:campo.fine:+7"), { kind: "at", date: "campo.fine", offset: 7 });
+  assert.deepEqual(parseEvent("at:field.fine:+7"), { kind: "at", date: "field.fine", offset: 7 });
   for (const bad of [
-    "at:scadenza",
-    "at:scadenza:x",
-    "at:scadenza:4000",
+    "at:due",
+    "at:due:x",
+    "at:due:4000",
     "every:week:8",
     "every:month",
     "change:",
@@ -65,7 +65,7 @@ test("gli eventi si leggono e tornano uguali", () => {
   ]) {
     assert.equal(parseEvent(bad).kind, "unknown", bad);
   }
-  assert.ok(isTimed("at:scadenza:-30") && isTimed("every:day") && isTimed("every:week:1"));
+  assert.ok(isTimed("at:due:-30") && isTimed("every:day") && isTimed("every:week:1"));
   assert.ok(!isTimed("create") && !isTimed("change:priorita"));
 });
 
@@ -73,10 +73,10 @@ test("eventi e regole in italiano", async () => {
   await setLang("it", false);
   assert.equal(eventPhrase(tr, "change:priorita", names), "cambia il campo «Priorità»");
   assert.equal(eventPhrase(tr, "change:titolo", names), "cambia il campo «Titolo»");
-  assert.equal(eventPhrase(tr, "at:scadenza:-30", names), "mancano 30 giorni a «Scadenza»");
-  assert.equal(eventPhrase(tr, "at:scadenza:-1", names), "manca 1 giorno a «Scadenza»");
-  assert.equal(eventPhrase(tr, "at:campo.fine:7", names), "sono passati 7 giorni da «Fine»");
-  assert.equal(eventPhrase(tr, "at:scadenza:0", names), "è il giorno di «Scadenza»");
+  assert.equal(eventPhrase(tr, "at:due:-30", names), "mancano 30 giorni a «Scadenza»");
+  assert.equal(eventPhrase(tr, "at:due:-1", names), "manca 1 giorno a «Scadenza»");
+  assert.equal(eventPhrase(tr, "at:field.fine:7", names), "sono passati 7 giorni da «Fine»");
+  assert.equal(eventPhrase(tr, "at:due:0", names), "è il giorno di «Scadenza»");
   assert.equal(
     eventPhrase(tr, "review:dimensione", { reviewTypes: [{ key: "dimensione", name: "Dimensione" }] }),
     "si conclude la valutazione «Dimensione»",
@@ -89,7 +89,7 @@ test("eventi e regole in italiano", async () => {
 
   const comment = { kind: "add_comment", params: { text: "Scade il {{campo.fine}}" } };
   assert.equal(
-    ruleSentence(tr, { on: "at:scadenza:-30", actions: [comment] }, refs, names),
+    ruleSentence(tr, { on: "at:due:-30", actions: [comment] }, refs, names),
     "Quando mancano 30 giorni a «Scadenza», allora aggiungi il commento «Scade il {{campo.fine}}».",
   );
   assert.equal(
@@ -163,10 +163,10 @@ test("azioni delle automazioni in italiano", async () => {
 test("fatti «before.» per gli eventi change", async () => {
   await setLang("it", false);
   const facts = [
-    { key: "priorita", name: "Priorità", kind: "text" as const, source: "campo" as const, values: ["alta", "bassa"] },
+    { key: "priorita", name: "Priorità", kind: "text" as const, source: "field" as const, values: ["alta", "bassa"] },
   ];
   assert.deepEqual(changeFacts(tr, "change:priorita", facts, names), [
-    { key: "before.priorita", name: "Priorità (prima)", kind: "text", values: ["alta", "bassa"], source: "campo" },
+    { key: "before.priorita", name: "Priorità (prima)", kind: "text", values: ["alta", "bassa"], source: "field" },
   ]);
   assert.deepEqual(
     changeFacts(tr, "change:titolo", facts, names).map((f) => f.key),
@@ -179,9 +179,9 @@ test("eventi, azioni e regole in inglese", async () => {
   await setLang("en", false);
   try {
     assert.equal(eventPhrase(tr, "change:priorita", names), "the field “Priorità” changes");
-    assert.equal(eventPhrase(tr, "at:scadenza:-30", names), "it is 30 days before “Scadenza”");
-    assert.equal(eventPhrase(tr, "at:campo.fine:1", names), "it is 1 day after “Fine”");
-    assert.equal(eventPhrase(tr, "at:scadenza:0", names), "it is the day of “Scadenza”");
+    assert.equal(eventPhrase(tr, "at:due:-30", names), "it is 30 days before “Scadenza”");
+    assert.equal(eventPhrase(tr, "at:field.fine:1", names), "it is 1 day after “Fine”");
+    assert.equal(eventPhrase(tr, "at:due:0", names), "it is the day of “Scadenza”");
     assert.equal(eventPhrase(tr, "every:week:1"), "every Monday");
     const a = (x: Record<string, unknown>) => actionPhrase(tr, x as never, refs, names);
     assert.equal(a({ kind: "set_field", params: { field: "priorita", value: "alta" } }), "set “Priorità” to “alta”");
@@ -201,12 +201,7 @@ test("eventi, azioni e regole in inglese", async () => {
       "Every day, then add the comment “Check”.",
     );
     assert.equal(
-      ruleSentence(
-        tr,
-        { on: "at:scadenza:-30", actions: [{ kind: "webhook", params: { webhook: "T" } }] },
-        refs,
-        names,
-      ),
+      ruleSentence(tr, { on: "at:due:-30", actions: [{ kind: "webhook", params: { webhook: "T" } }] }, refs, names),
       "When it is 30 days before “Scadenza”, then send the webhook “T”.",
     );
   } finally {

@@ -588,9 +588,9 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 	w.Rules = withRule(rules,
 		engine.Rule{Key: "dp_crea_progetto", Name: "Dall'ingresso in portafoglio nasce il progetto", On: "enter:" + phasePortfolio,
 			Actions: []engine.Action{{Kind: projects.ActionCreateProject}}},
-		engine.Rule{Key: "dp_segue_progetto", Name: "La richiesta segue il progetto che parte", On: "linked:enter:significato:" + engine.MeaningExecution,
+		engine.Rule{Key: "dp_segue_progetto", Name: "La richiesta segue il progetto che parte", On: "linked:enter:meaning:" + engine.MeaningExecution,
 			Actions: []engine.Action{{Kind: engine.ActionSetPhase, Params: map[string]string{"phase": phaseRunning}}}},
-		engine.Rule{Key: "dp_chiude_con_progetto", Name: "La richiesta si chiude con il progetto", On: "linked:enter:categoria:done",
+		engine.Rule{Key: "dp_chiude_con_progetto", Name: "La richiesta si chiude con il progetto", On: "linked:enter:category:done",
 			Actions: []engine.Action{{Kind: engine.ActionSetPhase, Params: map[string]string{"phase": "Chiusa"}}}},
 	)
 	followProjectGate(w)
@@ -648,7 +648,7 @@ func cancelledProjectStep(w *engine.Workflow) bool {
 	}
 	if !slices.ContainsFunc(w.Rules, func(r engine.Rule) bool { return r.Key == ruleCancelled }) {
 		w.Rules = append(w.Rules, engine.Rule{Key: ruleCancelled, Name: "Annullato il progetto, la richiesta torna a chi governa la domanda",
-			On:      "linked:enter:categoria:cancelled",
+			On:      "linked:enter:category:cancelled",
 			Actions: []engine.Action{{Kind: engine.ActionSetPhase, Params: map[string]string{"phase": phaseCancelled}}}})
 		changed = true
 	}

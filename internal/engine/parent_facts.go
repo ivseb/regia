@@ -61,7 +61,7 @@ func (s *Service) parentFactInfos(ctx context.Context, tx pgx.Tx, typeKey string
 
 // fieldFactInfo descrive un campo personalizzato come fatto (con le opzioni se è una scelta).
 func fieldFactInfo(ctx context.Context, tx pgx.Tx, d FieldDef, keyPrefix, namePrefix string) (FactInfo, error) {
-	f := FactInfo{Key: keyPrefix + strings.ToLower(d.Key), Name: namePrefix + d.Name, Kind: fieldKind(d.DataType), Source: "campo"}
+	f := FactInfo{Key: keyPrefix + strings.ToLower(d.Key), Name: namePrefix + d.Name, Kind: fieldKind(d.DataType), Source: "field"}
 	if d.DataType == "enum" && d.OptionSetID != nil {
 		rows, err := tx.Query(ctx, `select name from options where option_set_id = $1 and not archived order by ordinal`, *d.OptionSetID)
 		if err != nil {

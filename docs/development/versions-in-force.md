@@ -9,9 +9,9 @@
 - `process_guides`: guide del processo (`phase` nulla) o di una fase; tipo `document`, `link` o `knowledge` (chiave della pagina). RLS del tenant.
 
 ## Regola di transizione
-`{"default": "resta", "phases": {"<fase>": "auto" | "resta" | "manuale"}}` sulle fasi delle versioni di partenza.
+`{"default": "stay", "phases": {"<fase>": "auto" | "stay" | "manual"}}` sulle fasi delle versioni di partenza.
 - Predefinita (`DefaultTransitionRule`): le fasi iniziali (categoria «da fare», sul percorso principale) passano da sole, le altre restano. Chi pubblica la cambia per fase nell'anteprima.
-- `auto` migra con la macchina di migrazione esistente (`moveGroups`: storia di ogni richiesta + audit `process.transition`); una fase che la versione nuova non ha diventa `manuale` (`missing`).
+- `auto` migra con la macchina di migrazione esistente (`moveGroups`: storia di ogni richiesta + audit `process.transition`); una fase che la versione nuova non ha diventa `manual` (`missing`).
 - Senza `transition` nella pubblicazione non si sposta niente (comportamento storico, usato anche da «Pubblica vN» dell'editor e dall'import).
 
 ## Backend

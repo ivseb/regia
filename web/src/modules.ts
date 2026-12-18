@@ -50,7 +50,7 @@ const MODULE_PATHS: Record<ModuleKey, string[]> = {
     "/settings/assessments",
     "/settings/requirements",
     "/lists/impacts",
-    "/settings/actions/domanda",
+    "/settings/actions/question",
   ],
   projects: ["/projects", "/settings/projects", "/settings/project"],
   work: ["/delivery", "/time"],
@@ -79,7 +79,7 @@ const MODULE_PATHS: Record<ModuleKey, string[]> = {
     "/lists/risks",
     "/lists/incidents",
     "/lists/controls",
-    "/settings/actions/norma",
+    "/settings/actions/regulation",
   ],
   architecture: ["/architecture", "/lists/applications", "/lists/assets"],
   // Continuità operativa: sta dentro Architettura, quindi vince il percorso più specifico.

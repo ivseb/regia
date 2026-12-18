@@ -112,8 +112,8 @@ func TestAITestCases(t *testing.T) {
 	reqs := fakeai.Requests(fakeai.ModelDeep)
 	last := reqs[len(reqs)-1]
 	if strings.Contains(last.System, "Bonifico istantaneo") || len(last.Tools) != 0 ||
-		!strings.Contains(last.Messages[0].Text, `<dati origine="story">`) || !strings.Contains(last.Messages[0].Text, "Sopra soglia chiede la conferma") ||
-		!strings.Contains(last.Messages[0].Text, `<dati origine="casi_esistenti">`) || !strings.Contains(last.Messages[0].Text, "Bonifico con importo valido") {
+		!strings.Contains(last.Messages[0].Text, `<data source="story">`) || !strings.Contains(last.Messages[0].Text, "Sopra soglia chiede la conferma") ||
+		!strings.Contains(last.Messages[0].Text, `<data source="existing_cases">`) || !strings.Contains(last.Messages[0].Text, "Bonifico con importo valido") {
 		t.Fatalf("messaggio al modello: %.300s | %.600s", last.System, last.Messages[0].Text)
 	}
 	if n := count(`select count(*) from ai_calls where feature = 'test_cases' and outcome = 'ok' and tier = 'deep' and $1 = any(element_ids)`, sID); n != 1 {

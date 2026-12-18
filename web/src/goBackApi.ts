@@ -20,15 +20,15 @@ export type ConfirmKind = "start" | "close" | "cancel" | "reject";
 export type Transition = TransitionView & { confirm?: ConfirmKind; back?: boolean };
 
 export type ProposalKey =
-  | "riprendi_da_dove_era"
-  | "conferma_avvio"
-  | "ritiro_su_richiesta"
-  | "riapri_incidente"
-  | "annulla_in_gestione"
-  | "riapri_sprint"
-  | "annulla_sprint_attivo"
-  | "ripristina_bozza"
-  | "avvio_senza_budget";
+  | "resume_where_left"
+  | "confirm_start"
+  | "withdraw_on_request"
+  | "reopen_incident"
+  | "cancel_in_progress"
+  | "reopen_sprint"
+  | "cancel_active_sprint"
+  | "restore_draft"
+  | "start_without_budget";
 
 /** Un aggiornamento del processo di partenza che serve all'elemento nella fase in cui si trova. */
 export type ProcessProposal = {

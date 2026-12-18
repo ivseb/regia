@@ -383,8 +383,8 @@ export const gateApi = {
   requestOverride: (decision: string, reason: string, hours?: number) =>
     call<OverrideView>("POST", "/devsecops/gate/overrides", { decision, reason, hours }),
   /** Dalla simulazione: il server registra la decisione di quella domanda e chiede di superarla. */
-  requestOverrideSandbox: (prova: TestInput, reason: string, hours?: number) =>
-    call<OverrideView>("POST", "/devsecops/gate/overrides", { prova, reason, hours }),
+  requestOverrideSandbox: (test: TestInput, reason: string, hours?: number) =>
+    call<OverrideView>("POST", "/devsecops/gate/overrides", { test, reason, hours }),
   revokeOverride: (id: string) => call<void>("POST", `/devsecops/gate/overrides/${q(id)}/revoke`),
 };
 

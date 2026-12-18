@@ -189,7 +189,7 @@ func (s *Server) platformCreateTenant(w http.ResponseWriter, r *http.Request, p 
 		inv, err := s.inviteFirstAdmin(r, p, out, in)
 		if err != nil {
 			// L'organizzazione c'è: l'invito si può rifare da Configurazione → Persone.
-			s.log.Warn("organizzazioni: invito del primo amministratore non riuscito", "errore", err, "request_id", requestID(r.Context()))
+			s.log.Warn("organizzazioni: invito del primo amministratore non riuscito", "error", err, "request_id", requestID(r.Context()))
 			res["invite_error"] = true
 		} else {
 			res["invite"] = inv

@@ -85,10 +85,10 @@ func (s *Service) ChangeAuthor(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, err
 		}
 	}
-	if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "pianodoc", "author", map[string]any{"document": del.Title, "author": name}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "docplan", "author", map[string]any{"document": del.Title, "author": name}, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "pianodoc.author", EntityType: projects.TypeDeliverable, EntityID: del.ID,
+	if err := audit.Append(ctx, tx, audit.Event{Action: "docplan.author", EntityType: projects.TypeDeliverable, EntityID: del.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
 		Payload: map[string]any{"member_id": memberID, "group_id": groupID}}); err != nil {
 		return nil, err

@@ -45,7 +45,7 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   const budgetBox = page.getByRole("textbox", { name: "Budget disponibile" });
   await expect(budgetBox).toBeVisible();
   await openSimulate(page);
-  if (cab.plafond) await expect(page.locator("[data-plafond]")).toBeVisible();
+  if (cab.ceiling) await expect(page.locator("[data-plafond]")).toBeVisible();
 
   // Budget: «aggiungi k€» sposta il valore di 100.
   const kEur = async () => Number((await budgetBox.inputValue()).replace(/\./g, "").replace(",", ".") || "0");

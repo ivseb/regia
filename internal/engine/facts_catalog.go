@@ -79,10 +79,10 @@ func (s *Service) FactNames(ctx context.Context, tx pgx.Tx, typeKeys ...string) 
 			return nil, err
 		}
 		for _, d := range defs {
-			facts = append(facts, FactInfo{Key: strings.ToLower(d.Key), Name: d.Name, Source: "campo"})
+			facts = append(facts, FactInfo{Key: strings.ToLower(d.Key), Name: d.Name, Source: "field"})
 		}
 		for _, r := range roles {
-			facts = append(facts, FactInfo{Key: "role." + r.Key, Name: "Ruolo " + r.Name, Source: "ruolo"})
+			facts = append(facts, FactInfo{Key: "role." + r.Key, Name: "Ruolo " + r.Name, Source: "role"})
 		}
 		for _, f := range localizeFacts(ctx, facts) {
 			if _, ok := out[f.Key]; !ok && f.Name != "" {

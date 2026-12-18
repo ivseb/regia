@@ -35,7 +35,7 @@ $M dev scenari --data "$DATA" --slug esempio
 # Gli account sono gli stessi delle altre organizzazioni; qui hanno i ruoli e i gruppi del processo regolato.
 $M tenant create --data "$DATA" --slug regolato --name "Esempio regolato" --admin-email admin@demo.test || true
 $M tenant provision --data "$DATA" --slug regolato
-$M tenant apply-model --data "$DATA" --slug regolato --model sdlc_regolato
+$M tenant apply-model --data "$DATA" --slug regolato --model regulated_sdlc
 $M member add --data "$DATA" --tenant demo --email richiedente@demo.test --name "Luca Neri"   --type requester --roles requester || true
 $M member add --data "$DATA" --tenant demo --email dm@demo.test          --name "Sara Villa"  --roles editor --groups "Demand management" || true
 $M member add --data "$DATA" --tenant demo --email sponsor@demo.test     --name "Marta Ferri" --roles viewer || true

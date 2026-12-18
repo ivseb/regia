@@ -52,7 +52,7 @@ func TestChangeCalendar(t *testing.T) {
 	for _, b := range []struct {
 		kind string
 		out  *string
-	}{{"cab", &cab}, {"cab_emergenza", &cabR}, {"steering", &steer}} {
+	}{{"cab", &cab}, {"cab_emergency", &cabR}, {"steering", &steer}} {
 		if err := e.d.Owner.QueryRow(e.ctx, `insert into governance_bodies (tenant_id, name, kind) values ($1, $2, $3) returning id::text`, e.ten.TenantID, "Organo "+b.kind, b.kind).Scan(b.out); err != nil {
 			t.Fatal(err)
 		}
@@ -65,7 +65,7 @@ func TestChangeCalendar(t *testing.T) {
 	meet(steer, at(3, 11), "planned")
 	meet(cab, at(4, 10), "cancelled")
 	ms := list(cal(d(-3), d(20))["meetings"])
-	if len(ms) != 2 || obj(ms[0])["kind"] != "cab" || obj(ms[0])["emergency"] != false || obj(ms[1])["kind"] != "cab_emergenza" || obj(ms[1])["emergency"] != true {
+	if len(ms) != 2 || obj(ms[0])["kind"] != "cab" || obj(ms[0])["emergency"] != false || obj(ms[1])["kind"] != "cab_emergency" || obj(ms[1])["emergency"] != true {
 		t.Fatalf("sedute: %v", ms)
 	}
 

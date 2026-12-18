@@ -20,7 +20,7 @@ export function ActionLink({
       to="/settings/actions/$name"
       params={{ name: nome }}
       search={{ object: oggetto, stage: fase }}
-      data-testid={`azione-${nome}`}
+      data-testid={`action-${nome}`}
       className={className ?? "inline-flex min-h-11 items-center text-accent underline md:min-h-0"}
     >
       {t(`settings.azioniPronte.vai.${nome}`)}

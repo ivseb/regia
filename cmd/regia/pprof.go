@@ -19,7 +19,7 @@ func startPprof(log *slog.Logger) {
 	}
 	host, _, err := net.SplitHostPort(addr)
 	if ip := net.ParseIP(host); err != nil || ip == nil || !ip.IsLoopback() {
-		log.Warn("REGIA_PPROF ignorata: serve un indirizzo di loopback (127.0.0.1:porta)", "valore", addr)
+		log.Warn("REGIA_PPROF ignorata: serve un indirizzo di loopback (127.0.0.1:porta)", "value", addr)
 		return
 	}
 	mux := http.NewServeMux()
@@ -29,9 +29,9 @@ func startPprof(log *slog.Logger) {
 	mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
 	go func() {
 		srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-		log.Info("profili di Go attivi", "indirizzo", addr)
+		log.Info("profili di Go attivi", "addr", addr)
 		if err := srv.ListenAndServe(); err != nil {
-			log.Warn("profili di Go", "errore", err)
+			log.Warn("profili di Go", "error", err)
 		}
 	}()
 }

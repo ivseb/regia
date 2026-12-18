@@ -90,7 +90,7 @@ test("modello banca/assicurazione: anteprima prima di applicare, testi normativi
   await expect(sw).toContainText("In arrivo");
   await expect(sw.getByRole("button")).toHaveCount(0);
 
-  const banca = page.getByTestId("modello-banca_assicurazione");
+  const banca = page.getByTestId("modello-bank_insurance");
   await banca.getByRole("button", { name: "Vedi cosa crea" }).click();
   const anteprima = banca.getByTestId("modello-anteprima");
   await expect(anteprima).toBeVisible();
@@ -226,11 +226,11 @@ test("telefono a 375 px: niente scorrimento orizzontale e bersagli da 44 px", as
   // Anteprima del modello e ripristino sul telefono.
   await page.goto("/settings/setup?tab=models");
   await page
-    .getByTestId("modello-banca_assicurazione")
+    .getByTestId("modello-bank_insurance")
     .getByRole("button", { name: /Vedi cosa crea|Chiudi l'anteprima/ })
     .click();
   await expect(page.getByTestId("modello-anteprima")).toBeVisible();
   await expectNoHorizontalScroll(page);
-  for (const b of await page.getByTestId("modello-banca_assicurazione").getByRole("button").all())
+  for (const b of await page.getByTestId("modello-bank_insurance").getByRole("button").all())
     expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
 });

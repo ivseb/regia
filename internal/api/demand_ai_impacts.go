@@ -161,7 +161,7 @@ func (s *Server) impAIDecide(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if err != nil {
 			msg, ok := impactErrorText(err)
 			if !ok {
-				s.log.Warn("impatto dalla proposta dell'AI", "errore", err, "request_id", requestID(r.Context()))
+				s.log.Warn("impatto dalla proposta dell'AI", "error", err, "request_id", requestID(r.Context()))
 			}
 			d.Status, d.Error = "failed", msg
 			out.Failed = append(out.Failed, impAIFailed{ID: a.ID, App: prop.Application, Error: msg})

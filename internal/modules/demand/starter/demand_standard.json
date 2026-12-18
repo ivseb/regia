@@ -110,7 +110,7 @@
         "message": "ci sono impatti sulle applicazioni ancora da stimare"
       },
       {
-        "key": "budget_approvato",
+        "key": "approved_budget",
         "name": "Budget approvato",
         "condition": "approved_budget: >0",
         "message": "serve il budget approvato prima di chiedere l'approvazione: preparalo in Finanza e fallo approvare",
@@ -119,7 +119,7 @@
         }
       },
       {
-        "key": "budget_avvio",
+        "key": "start_budget",
         "name": "Budget approvato all'avvio",
         "condition": "approved_budget: >0",
         "message": "il budget non è approvato: confermi l'avvio dell'esecuzione?",
@@ -201,7 +201,7 @@
         "gates": [
           "stima",
           "sponsor",
-          "budget_approvato"
+          "approved_budget"
         ],
         "approval": "stage_gate"
       },
@@ -252,7 +252,7 @@
           "project_manager"
         ],
         "gates": [
-          "budget_avvio"
+          "start_budget"
         ],
         "confirm": "start"
       },

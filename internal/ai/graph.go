@@ -233,7 +233,7 @@ func (s *Service) GraphQuestion(ctx context.Context, tenantID string, actor engi
 	}
 	// Istruzioni e catalogo prima, identici fra le domande dello stesso tenant: con Anthropic
 	// stanno nella cache del prompt.
-	system := fmt.Sprintf(graphPrompt, langName(lang)) + "\n\n" + tools.Data("catalogo", masker.Mask(catalog))
+	system := fmt.Sprintf(graphPrompt, langName(lang)) + "\n\n" + tools.Data("catalog", masker.Mask(catalog))
 	q := in.Question
 	if wctx != "" {
 		// La wiki della persona aiuta a capire «i miei progetti», «il comitato»…

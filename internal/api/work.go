@@ -345,7 +345,7 @@ func (s *Server) workLogTime(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		costed = res.Costed > 0
 		return err
 	}); err != nil {
-		s.log.Warn("costo delle ore non calcolato", "errore", err, "work_log", id, "request_id", requestID(r.Context()))
+		s.log.Warn("costo delle ore non calcolato", "error", err, "work_log", id, "request_id", requestID(r.Context()))
 	}
 	tenantJSON(s, w, r, p, true, http.StatusCreated, func(tx pgx.Tx) (any, error) {
 		sum, err := s.work.TimeOf(r.Context(), tx, actorOf(r, p), r.PathValue("ref"))

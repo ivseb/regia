@@ -170,7 +170,7 @@ func TestAIWiki(t *testing.T) {
 	if !strings.Contains(all, mine["key"].(string)) || strings.Contains(all, "curioso") || !strings.Contains(all, "[persona-") {
 		t.Fatalf("fonti della wiki (con mascheramento): %.600s", all)
 	}
-	if strings.Contains(wreq.System, "Stampante") || !strings.Contains(wreq.Messages[0].Text, `<dati origine="elementi seguiti o creati`) {
+	if strings.Contains(wreq.System, "Stampante") || !strings.Contains(wreq.Messages[0].Text, `<data source="elementi seguiti o creati`) {
 		t.Fatalf("il contenuto non è delimitato come dato: %.300s", wreq.Messages[0].Text)
 	}
 	hasTool := map[string]bool{}
@@ -240,17 +240,17 @@ func TestAIWiki(t *testing.T) {
 	reqs := fakeai.Requests(fakeai.ModelDeep)
 	last := reqs[len(reqs)-1]
 	q := last.Messages[0].Text
-	if !strings.Contains(q, `<dati origine="wiki personale">`) || !strings.Contains(q, "## Comitato IT") || len(q) > ai.WikiContextChars+2000 {
+	if !strings.Contains(q, `<data source="wiki personale">`) || !strings.Contains(q, "## Comitato IT") || len(q) > ai.WikiContextChars+2000 {
 		t.Fatalf("contesto della wiki nel pannello: %.500s", q)
 	}
 	e.ed.do("POST", "/api/v1/ai/card", map[string]any{"element": demKey, "action": "summary"}, http.StatusOK)
 	reqs = fakeai.Requests(fakeai.ModelDeep)
-	if c := reqs[len(reqs)-1].Messages[0].Text; !strings.Contains(c, `<dati origine="wiki personale">`) {
+	if c := reqs[len(reqs)-1].Messages[0].Text; !strings.Contains(c, `<data source="wiki personale">`) {
 		t.Fatalf("contesto della wiki nella scheda: %.500s", c)
 	}
 	e.ed.do("POST", "/api/v1/ai/graph", map[string]any{"question": "richieste del comitato"}, http.StatusOK)
 	reqs = fakeai.Requests(fakeai.ModelDeep)
-	if c := reqs[len(reqs)-1].Messages[0].Text; !strings.Contains(c, `<dati origine="wiki personale">`) {
+	if c := reqs[len(reqs)-1].Messages[0].Text; !strings.Contains(c, `<data source="wiki personale">`) {
 		t.Fatalf("contesto della wiki nelle domande sul grafo: %.500s", c)
 	}
 	// Senza pagine pertinenti niente contesto (l'altra persona non ha pagine sul comitato).
@@ -266,7 +266,7 @@ func TestAIWiki(t *testing.T) {
 	roTok := e.ed.do("POST", "/api/v1/me/tokens", map[string]any{"name": "sola lettura", "scopes": []string{"element.read"}}, http.StatusCreated)["token"].(string)
 	s := e.mcpSession(t, roTok)
 	r, err := s.CallTool(e.ctx, &mcp.CallToolParams{Name: "wiki", Arguments: map[string]any{"page": "Comitato IT"}})
-	if err != nil || r.IsError || !strings.Contains(toolText(r), "Decisione: avanti.") || !strings.Contains(toolText(r), `<dati origine="wiki: Comitato IT">`) {
+	if err != nil || r.IsError || !strings.Contains(toolText(r), "Decisione: avanti.") || !strings.Contains(toolText(r), `<data source="wiki: Comitato IT">`) {
 		t.Fatalf("strumento wiki via MCP: %v %v", toolText(r), err)
 	}
 	r, _ = s.CallTool(e.ctx, &mcp.CallToolParams{Name: "wiki", Arguments: map[string]any{"page": "Mia"}})

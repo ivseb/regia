@@ -47,7 +47,7 @@ func (e *actionEnv) requiredField(raw json.RawMessage) (*actionResult, error) {
 	res := newActionResult()
 	var phase string
 	var entering int
-	pe, err := e.editProcess(in.Process, e.t("azione.campo.note", i18n.P{"field": field.Name, "phase": strings.TrimSpace(in.Phase)}), func(w *engine.Workflow) error {
+	pe, err := e.editProcess(in.Process, e.t("ready_action.field.note", i18n.P{"field": field.Name, "phase": strings.TrimSpace(in.Phase)}), func(w *engine.Workflow) error {
 		pi := slices.IndexFunc(w.Phases, func(p engine.Phase) bool { return strings.EqualFold(p.Name, strings.TrimSpace(in.Phase)) })
 		if pi < 0 {
 			return engine.InvalidParams("validation.ready_action.phase_unknown", "phase", map[string]any{"phase": in.Phase}, "la fase %q non esiste nel processo", in.Phase)
@@ -64,8 +64,8 @@ func (e *actionEnv) requiredField(raw json.RawMessage) (*actionResult, error) {
 		if err != nil {
 			return err
 		}
-		w.Gates = append(w.Gates, engine.Gate{Key: gk, Name: e.t("azione.campo.gate", i18n.P{"field": field.Name}), Condition: cond,
-			Message: e.t("azione.campo.messaggio", i18n.P{"field": field.Name, "phase": phase})})
+		w.Gates = append(w.Gates, engine.Gate{Key: gk, Name: e.t("ready_action.field.gate", i18n.P{"field": field.Name}), Condition: cond,
+			Message: e.t("ready_action.field.message", i18n.P{"field": field.Name, "phase": phase})})
 		for i := range w.Transitions {
 			t := &w.Transitions[i]
 			if strings.EqualFold(t.To, phase) && !slices.Contains(t.Gates, gk) {
@@ -81,9 +81,9 @@ func (e *actionEnv) requiredField(raw json.RawMessage) (*actionResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	k := "azione.campo.frase.other"
+	k := "ready_action.field.sentence.other"
 	if entering == 1 {
-		k = "azione.campo.frase.one"
+		k = "ready_action.field.sentence.one"
 	}
 	res.say(e.t(k, i18n.P{"field": field.Name, "phase": phase, "n": entering}))
 	e.processPhrases(res, pe)
@@ -131,7 +131,7 @@ func (e *actionEnv) handoffBack(raw json.RawMessage) (*actionResult, error) {
 	}
 	res := newActionResult()
 	var from, to string
-	pe, err := e.editProcess(in.Process, e.t("azione.indietro.note", i18n.P{"from": in.From, "to": in.To}), func(w *engine.Workflow) error {
+	pe, err := e.editProcess(in.Process, e.t("ready_action.back.note", i18n.P{"from": in.From, "to": in.To}), func(w *engine.Workflow) error {
 		find := func(name string) int {
 			return slices.IndexFunc(w.Phases, func(p engine.Phase) bool { return strings.EqualFold(p.Name, strings.TrimSpace(name)) })
 		}
@@ -151,17 +151,17 @@ func (e *actionEnv) handoffBack(raw json.RawMessage) (*actionResult, error) {
 				return engine.InvalidParams("validation.ready_action.back_exists", "to", map[string]any{"from": from, "to": to}, "da %q a %q il passaggio c'è già", from, to)
 			}
 		}
-		w.Transitions = append(w.Transitions, engine.Transition{From: []string{from}, To: to, Label: e.t("azione.indietro.etichetta", i18n.P{"to": to}), Roles: roles})
+		w.Transitions = append(w.Transitions, engine.Transition{From: []string{from}, To: to, Label: e.t("ready_action.back.label", i18n.P{"to": to}), Roles: roles})
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	who := e.t("azione.indietro.chiunque")
+	who := e.t("ready_action.back.anyone")
 	if len(roleNames) > 0 {
-		who = e.t("azione.indietro.ruoli", i18n.P{"roles": strings.Join(roleNames, ", ")})
+		who = e.t("ready_action.back.roles", i18n.P{"roles": strings.Join(roleNames, ", ")})
 	}
-	res.say(e.t("azione.indietro.frase", i18n.P{"from": from, "to": to, "who": who}))
+	res.say(e.t("ready_action.back.sentence", i18n.P{"from": from, "to": to, "who": who}))
 	e.processPhrases(res, pe)
 	res.Data["from"], res.Data["to"], res.Data["roles"] = from, to, roles
 	return res, nil
@@ -247,21 +247,21 @@ func (e *actionEnv) slaVulnerability(raw json.RawMessage) (*actionResult, error)
 	}
 	_ = saved
 	res := newActionResult()
-	where := e.t("azione.sla.tutte")
+	where := e.t("ready_action.sla.all")
 	if in.Criticality != "" {
-		where = e.t("azione.sla.criticita", i18n.P{"c": e.t("azione.sla.c." + in.Criticality)})
+		where = e.t("ready_action.sla.criticality", i18n.P{"c": e.t("ready_action.sla.c." + in.Criticality)})
 	}
-	res.say(e.t("azione.sla.frase", i18n.P{"severity": e.t("azione.sla.g." + in.Severity), "where": where, "days": in.Days, "before": strings.Join(before, ", ")}))
-	k := "azione.sla.cambiano.other"
+	res.say(e.t("ready_action.sla.sentence", i18n.P{"severity": e.t("ready_action.sla.g." + in.Severity), "where": where, "days": in.Days, "before": strings.Join(before, ", ")}))
+	k := "ready_action.sla.changing.other"
 	switch changed {
 	case 0:
-		k = "azione.sla.cambiano.none"
+		k = "ready_action.sla.changing.none"
 	case 1:
-		k = "azione.sla.cambiano.one"
+		k = "ready_action.sla.changing.one"
 	}
 	res.say(e.t(k, i18n.P{"n": changed}))
 	if pv.Proposed.Overdue != pv.Current.Overdue {
-		res.say(e.t("azione.sla.scadute", i18n.P{"a": pv.Current.Overdue, "b": pv.Proposed.Overdue}))
+		res.say(e.t("ready_action.sla.overdue", i18n.P{"a": pv.Current.Overdue, "b": pv.Proposed.Overdue}))
 	}
 	res.Links = append(res.Links, actionLink{Kind: "vulns"})
 	res.entityType = "vuln_policy"
@@ -334,14 +334,14 @@ func (e *actionEnv) applicationRegulation(raw json.RawMessage) (*actionResult, e
 	}
 	name := strings.TrimSpace(rd.Framework.Name + " " + rd.Ref)
 	res := newActionResult()
-	res.say(e.t("azione.norma.frase", i18n.P{"req": name, "app": app.Name}))
+	res.say(e.t("ready_action.regulation.sentence", i18n.P{"req": name, "app": app.Name}))
 	if replaced != "" {
-		res.say(e.t("azione.norma.prima", i18n.P{"app": app.Name, "status": e.t("azione.norma.stato." + replaced)}))
+		res.say(e.t("ready_action.regulation.before", i18n.P{"app": app.Name, "status": e.t("ready_action.regulation.state." + replaced)}))
 	}
 	if kept > 0 {
-		k := "azione.norma.altre.other"
+		k := "ready_action.regulation.others.other"
 		if kept == 1 {
-			k = "azione.norma.altre.one"
+			k = "ready_action.regulation.others.one"
 		}
 		res.say(e.t(k, i18n.P{"n": kept}))
 	}

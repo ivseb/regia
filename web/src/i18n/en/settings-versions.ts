@@ -36,8 +36,8 @@ export default {
   "settings.versioni.col.what": "What happens",
   "settings.versioni.modeFor": "What happens in stage {phase}",
   "settings.versioni.mode.auto": "Move to the new version",
-  "settings.versioni.mode.resta": "Stay on the current version",
-  "settings.versioni.mode.manuale": "I will move them myself, later",
+  "settings.versioni.mode.stay": "Stay on the current version",
+  "settings.versioni.mode.manual": "I will move them myself, later",
   "settings.versioni.missingPhase": "The new version does not have this stage.",
   "settings.versioni.counts": "{auto} move on their own, {stay} stay, {manual} to be moved by hand.",
   "settings.versioni.confirmNow":

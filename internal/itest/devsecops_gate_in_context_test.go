@@ -142,7 +142,7 @@ func TestGateWhereWorkHappens(t *testing.T) {
 
 	// L'override si chiede anche dalla prova. Chi non può scrivere non lascia nemmeno la decisione.
 	prova := map[string]any{"application": "SIN", "environment": "prod", "version": "9.9.9"}
-	e.reader.do("POST", "/api/v1/devsecops/gate/overrides", map[string]any{"prova": prova, "reason": "Provo"}, http.StatusForbidden)
+	e.reader.do("POST", "/api/v1/devsecops/gate/overrides", map[string]any{"test": prova, "reason": "Provo"}, http.StatusForbidden)
 	var before int
 	if err := e.d.Owner.QueryRow(ctx, "select count(*) from gate_decisions where tenant_id = $1 and version = '9.9.9'", e.ten.TenantID).Scan(&before); err != nil || before != 0 {
 		t.Fatalf("decisioni del lettore: %d %v", before, err)
@@ -154,7 +154,7 @@ func TestGateWhereWorkHappens(t *testing.T) {
 	if c := cellOf(panel(e.admin, "SIN"), "SIN", "5.0.0"); c == nil || c["can_override"] != true {
 		t.Fatalf("chi può scrivere chiede l'override dalla cella: %v", c)
 	}
-	ov := e.admin.do("POST", "/api/v1/devsecops/gate/overrides", map[string]any{"prova": prova, "reason": "Correzione urgente concordata"}, http.StatusCreated)
+	ov := e.admin.do("POST", "/api/v1/devsecops/gate/overrides", map[string]any{"test": prova, "reason": "Correzione urgente concordata"}, http.StatusCreated)
 	if ov["status"] != "pending" || ov["version"] != "9.9.9" || ov["environment"] != "prod" {
 		t.Fatalf("override dalla prova: %v", ov)
 	}

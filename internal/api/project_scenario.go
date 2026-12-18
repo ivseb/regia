@@ -73,25 +73,25 @@ func (s *Server) suggestProjectPlan(w http.ResponseWriter, r *http.Request, p *a
 		}
 		projectID = plan.Project.ID
 		clip := func(v string, n int) string { u := []rune(v); return string(u[:min(n, len(u))]) }
-		contextData := map[string]any{"modalita": "proposta", "ambito": "nuovi work package e milestone", "progetto": clip(plan.Project.Title, 300), "obiettivo": strings.TrimSpace(in.Goal), "scadenza": plan.Project.Target}
+		contextData := map[string]any{"mode": "proposal", "scope": "nuovi work package e milestone", "project": clip(plan.Project.Title, 300), "goal": strings.TrimSpace(in.Goal), "due": plan.Project.Target}
 		v, doc, err := currentBrief(ctx, tx, projectID)
 		if err != nil {
 			return err
 		}
 		if doc != nil {
-			contextData["versione"] = v
-			contextData["sintesi"] = clip(doc.Summary, 2200)
+			contextData["version"] = v
+			contextData["summary"] = clip(doc.Summary, 2200)
 			var requirements []string
 			for _, row := range doc.Requirements[:min(18, len(doc.Requirements))] {
 				requirements = append(requirements, clip(row.Text, 240))
 			}
-			contextData["requisiti"] = requirements
+			contextData["requirements"] = requirements
 		} else {
 			el, err := s.eng.Get(ctx, tx, actor, ref)
 			if err != nil {
 				return err
 			}
-			contextData["sintesi"] = clip(el.BodyText, 2200)
+			contextData["summary"] = clip(el.BodyText, 2200)
 		}
 		var existing []map[string]any
 		found := in.Scenario.Parent == ""
@@ -101,11 +101,11 @@ func (s *Server) suggestProjectPlan(w http.ResponseWriter, r *http.Request, p *a
 			}
 			if it.ID == in.Scenario.Parent && it.StateCategory != "done" && it.Kind == projects.TypeWorkPackage && it.Mode != nil && *it.Mode == projects.ModeWaterfall {
 				found = true
-				contextData["ambito"] = "nuove attività e milestone per " + clip(it.Title, 200)
-				contextData["capacita_giorni_settimana"] = it.Capacity
+				contextData["scope"] = "nuove attività e milestone per " + clip(it.Title, 200)
+				contextData["capacity_days_per_week"] = it.Capacity
 			}
 			if len(existing) < 40 {
-				existing = append(existing, map[string]any{"voce": clip(it.Title, 160), "tipo": it.Kind, "inizio": it.Start, "fine": it.End, "avanzamento": it.Progress})
+				existing = append(existing, map[string]any{"item": clip(it.Title, 160), "kind": it.Kind, "start": it.Start, "end": it.End, "progress": it.Progress})
 			}
 		}
 		if !found {
@@ -121,20 +121,20 @@ func (s *Server) suggestProjectPlan(w http.ResponseWriter, r *http.Request, p *a
 			if name == "" {
 				return engine.ErrForbidden
 			}
-			contextData["fase"] = name
+			contextData["phase"] = name
 		}
-		contextData["voci"] = existing
+		contextData["items"] = existing
 		if !delay {
-			contextData["prima_data_utile"] = clip(in.Scenario.From, 10)
+			contextData["first_available_date"] = clip(in.Scenario.From, 10)
 		}
 		if delay {
 			preview, err := plan.Preview(in.Scenario)
 			if err != nil {
 				return err
 			}
-			contextData["modalita"] = "ritardo"
-			contextData["giorni"] = in.Scenario.Days
-			contextData["effetti"] = preview.Lines[:min(24, len(preview.Lines))]
+			contextData["mode"] = "delay"
+			contextData["days"] = in.Scenario.Days
+			contextData["effects"] = preview.Lines[:min(24, len(preview.Lines))]
 		}
 		source, err = json.Marshal(contextData)
 		return err

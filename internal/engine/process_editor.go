@@ -93,7 +93,7 @@ func (s *Service) DescribeFacts(typeKey string, facts ...FactInfo) {
 	for _, f := range facts {
 		f.Key = strings.ToLower(f.Key)
 		if f.Source == "" {
-			f.Source = "modulo"
+			f.Source = "module"
 		}
 		if f.Kind == "" {
 			f.Kind = "text"
@@ -114,7 +114,7 @@ func (s *Service) DescribeFactsModule(module string, facts ...FactInfo) {
 	for _, f := range facts {
 		f.Key = strings.ToLower(f.Key)
 		if f.Source == "" {
-			f.Source = "modulo"
+			f.Source = "module"
 		}
 		if f.Kind == "" {
 			f.Kind = "text"
@@ -427,7 +427,7 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 		if byName[strings.ToLower(r.Name)] > 1 {
 			name += " (" + r.Key + ")"
 		}
-		add(FactInfo{Key: "role." + r.Key, Name: name, Kind: "presence", Source: "ruolo", Advanced: len(used) > 0 && !used[r.Key]})
+		add(FactInfo{Key: "role." + r.Key, Name: name, Kind: "presence", Source: "role", Advanced: len(used) > 0 && !used[r.Key]})
 	}
 
 	// Esempi da un elemento del tipo: il più recente che chi configura può leggere.
@@ -464,7 +464,7 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 		if strings.HasPrefix(k, "role.") {
 			continue // i ruoli sono già elencati sopra, con il loro nome
 		}
-		f := FactInfo{Key: k, Name: factLabel(k), Kind: valueKind(vals[0]), Example: exampleOf(vals), Source: "elemento"}
+		f := FactInfo{Key: k, Name: factLabel(k), Kind: valueKind(vals[0]), Example: exampleOf(vals), Source: "element"}
 		if f.Kind == "text" {
 			f.Values = textValues(vals)
 		}

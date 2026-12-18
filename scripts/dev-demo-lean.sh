@@ -2,7 +2,7 @@
 # Pochi dati di esempio in un'organizzazione portata al modello «Demand snello, valutazioni nel progetto»
 # (docs/development/project-assessments.md; solo sviluppo e prova): due richieste con la stima di massima, un
 # progetto con due work package su applicazioni diverse e le valutazioni aperte dalla regola del work package.
-# Uso: scripts/dev-demo-lean.sh <url> <slug>  — dopo «regia tenant apply-model --slug <slug> --model demand_snello».
+# Uso: scripts/dev-demo-lean.sh <url> <slug>  — dopo «regia tenant apply-model --slug <slug> --model lean_demand».
 # Accede come admin@demo.test, che deve essere amministratore dell'organizzazione.
 set -euo pipefail
 B=${1:?uso: dev-demo-lean.sh <url> <slug>}; S=${2:?uso: dev-demo-lean.sh <url> <slug>}

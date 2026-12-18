@@ -308,7 +308,7 @@ function ReadBody({ detail, skipBody }: { detail: ElementDetail; skipBody: strin
 function BRRow({ projectKey }: { projectKey: string }) {
   const t = useT();
   const q = useQuery({
-    queryKey: ["pianodoc", "project", projectKey],
+    queryKey: ["docplan", "project", projectKey],
     queryFn: () => plandocApi.forProject(projectKey),
     retry: false,
   });

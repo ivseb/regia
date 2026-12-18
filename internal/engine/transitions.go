@@ -375,7 +375,7 @@ func (s *Service) available(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 			}
 			if len(missing) > 0 {
 				msg := requiredMessage(target.Name, missing)
-				v.Gates = append(v.Gates, GateResult{Key: "campi", Name: "Campi obbligatori", Message: msg})
+				v.Gates = append(v.Gates, GateResult{Key: "required_fields", Name: "Campi obbligatori", Message: msg})
 				v.Blocked = append(v.Blocked, msg)
 				v.Missing = missing
 			}
@@ -384,7 +384,7 @@ func (s *Service) available(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 				return v, err
 			}
 			if msg != "" {
-				v.Gates = append(v.Gates, GateResult{Key: "campi_esito", Name: "Campi della fase dopo l'approvazione", Message: msg})
+				v.Gates = append(v.Gates, GateResult{Key: "outcome_fields", Name: "Campi della fase dopo l'approvazione", Message: msg})
 				v.Blocked = append(v.Blocked, msg)
 			}
 		}

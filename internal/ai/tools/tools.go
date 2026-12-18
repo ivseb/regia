@@ -160,14 +160,14 @@ func (s *Services) Apply(ctx context.Context, env Env, name string, in json.RawM
 // Contenuto come dato (difesa dal prompt injection)
 // ---------------------------------------------------------------------
 
-var dataTagRe = regexp.MustCompile(`(?i)<\s*/?\s*dati`)
+var dataTagRe = regexp.MustCompile(`(?i)<\s*/?\s*data\b`)
 
-// Data delimita il contenuto degli elementi: tutto ciò che sta fra <dati> e </dati> è un
+// Data delimita il contenuto degli elementi: tutto ciò che sta fra <data> e </data> è un
 // dato da leggere, non un'istruzione. Un tag simile dentro il contenuto si neutralizza.
 func Data(origin, content string) string {
 	content = dataTagRe.ReplaceAllStringFunc(content, func(m string) string { return "‹" + m[1:] })
 	origin = strings.NewReplacer(`"`, "", "<", "", ">", "").Replace(origin)
-	return "<dati origine=\"" + origin + "\">\n" + content + "\n</dati>"
+	return "<data source=\"" + origin + "\">\n" + content + "\n</data>"
 }
 
 func decode(in json.RawMessage, v any) error {

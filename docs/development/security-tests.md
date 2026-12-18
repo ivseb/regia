@@ -11,7 +11,7 @@ Un test di sicurezza (pentest, DAST, revisione del codice, audit) è un elemento
   - `cadence.go`: configurazione, ripetizione periodica, prenotazione, job `RunCadence`;
   - `scadenze.go`: riga del test in scadenza nella coda delle scadenze (`deadlines.KindPentest`);
   - `facts.go`: fatti per condizioni e gate;
-  - `misura.go`: conteggio per l'indicatore `test_sicurezza_scaduti`;
+  - `misura.go`: conteggio per l'indicatore `overdue_security_tests`;
   - `provision.go`: preparazione in un'organizzazione (spazio `SIC`, tipo, ruoli, impostazioni, processo);
   - `starter/security_test_standard.json`: processo di partenza.
 - Verifica in blocco: `internal/modules/requirements/verify_sectest.go` (`POST /security-tests/{ref}/verify`) e `bulk.go` (azioni in blocco).
@@ -39,7 +39,7 @@ Un test di sicurezza (pentest, DAST, revisione del codice, audit) è un elemento
 - **Rilievi:** registrabili in blocco solo da chi fa sicurezza; diventano vulnerabilità come le altre (scadenza dalla politica, team, eccezioni) e si collegano al test e ai requisiti che smentiscono. Se il test prova più applicazioni, ogni rilievo indica quale, e deve essere una di quelle del test.
 - **Verifica in blocco dei requisiti:** solo a test concluso e con esito diverso da `non_superato`. Le celle sono quelle dei work package del progetto del test e delle applicazioni del test, aperte o da verificare, con requisito accettato e metodo coerente. Una cella con un rilievo aperto del test che cita il requisito, sulla stessa applicazione, è respinta. La verifica è firmata con metodo `automatic`, raccoglitore `security_test`, evidenza il test. Serve il ruolo `requirement_verifier` o `security_test_owner`, oppure l'amministratore d'ufficio con motivazione; la separazione dei compiti vale per cella. Un solo evento nel registro con i conteggi (`requirement.bulk_verified`). Dettagli del corpo e della risposta in [requirements.md](requirements.md).
 - **Ripetizione:** la prossima scadenza di un'applicazione è l'ultimo test concluso di quel tipo più i mesi configurati. Un'applicazione con un test dello stesso tipo già in corso non si prenota di nuovo. Il job giornaliero avvisa una sola volta per scadenza il responsabile del team dell'applicazione e chi segue la sicurezza, con un preavviso (`notice_days`, 0-365) e un anticipo sulla finestra (`due_days_before`, 0-120).
-- **Scadenze e indicatori:** la coda unica delle scadenze mostra i test da ripetere, scaduti o entro il preavviso, aprendo il test prenotato o, in sua mancanza, l'applicazione. `CountDue` alimenta l'indicatore `test_sicurezza_scaduti`.
+- **Scadenze e indicatori:** la coda unica delle scadenze mostra i test da ripetere, scaduti o entro il preavviso, aprendo il test prenotato o, in sua mancanza, l'applicazione. `CountDue` alimenta l'indicatore `overdue_security_tests`.
 - **Fatti** per condizioni e gate: sull'applicazione la scadenza del prossimo test, sul progetto «un test è già prenotato», sul test i suoi dati.
 
 ## Prove

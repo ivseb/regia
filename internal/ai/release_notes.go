@@ -77,7 +77,7 @@ func (s *Service) ReleaseNotes(ctx context.Context, tenantID string, actor engin
 		}
 		fmt.Fprintf(&b, "- %s · %s · %s · %s\n", it.Key, groups[it.Group], it.Type, it.Title)
 	}
-	user := tools.Data("rilascio", masker.Mask(b.String()))
+	user := tools.Data("release", masker.Mask(b.String()))
 	if in.Hint != "" {
 		user += "\n\n" + tools.Data("indicazioni della persona", masker.Mask(in.Hint))
 	}

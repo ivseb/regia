@@ -13,20 +13,20 @@ import (
 // così i processi già pubblicati non cambiano comportamento.
 const (
 	// Richiesta.
-	MeaningDraft         = "bozza"
-	MeaningSent          = "inviata"
-	MeaningTakenInCharge = "presa_in_carico"
-	MeaningAssessment    = "valutazione"
-	MeaningPriority      = "priorita"
-	MeaningApproval      = "approvazione"
-	MeaningApproved      = "approvata"
+	MeaningDraft         = "draft"
+	MeaningSent          = "submitted"
+	MeaningTakenInCharge = "taken_on"
+	MeaningAssessment    = "assessment"
+	MeaningPriority      = "priority"
+	MeaningApproval      = "approval"
+	MeaningApproved      = "approved"
 	// MeaningExecution vale sia per la richiesta sia per il progetto.
-	MeaningExecution = "esecuzione"
+	MeaningExecution = "execution"
 	// Progetto.
-	MeaningPlanning = "pianificazione"
-	MeaningClosure  = "chiusura"
+	MeaningPlanning = "planning"
+	MeaningClosure  = "closure"
 	// Parte del progetto (work package): chi la realizza l'ha accettata, il lavoro non è ancora partito.
-	MeaningAccepted = "accettata"
+	MeaningAccepted = "accepted"
 )
 
 // Meanings è il vocabolario ammesso, nell'ordine in cui lo si presenta.

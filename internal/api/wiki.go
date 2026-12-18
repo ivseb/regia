@@ -398,7 +398,7 @@ func (s *Server) wikiRefresh(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 15*time.Minute)
 		defer cancel()
 		if _, err := s.ai.UpdateWiki(ctx, tenantID, memberID, true); err != nil && !errors.Is(err, ai.ErrWikiBusy) {
-			s.log.Info("aggiornamento della wiki non riuscito", "errore", err)
+			s.log.Info("aggiornamento della wiki non riuscito", "error", err)
 		}
 	}()
 	s.wikiTx(w, r, p, true, http.StatusAccepted, func(tx pgx.Tx) (any, error) {

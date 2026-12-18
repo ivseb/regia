@@ -37,7 +37,7 @@ var starters embed.FS
 
 // Chiave del modello e dei suoi oggetti principali.
 const (
-	ModelKey = "sdlc_regolato"
+	ModelKey = "regulated_sdlc"
 	// CatalogKey è il catalogo d'esempio dei requisiti.
 	CatalogKey = "catalogo_regolato"
 	// CorrectiveProcess è la variante del processo del progetto scelta dalla metodologia «Correttiva».

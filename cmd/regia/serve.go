@@ -212,7 +212,7 @@ func cmdServe(ctx context.Context, args []string) error {
 		Password: cfg.Collab.SMTPPassword, From: cfg.Collab.SMTPFrom}); smtpCfg.Enabled() {
 		notify.EnableEmail(true)
 		go notify.NewMailer(rt.db, notify.SMTPSender{Cfg: smtpCfg}, cfg.Collab.MailInterval, cfg.Collab.BaseURL, log).Run(ctx)
-		log.Info("email delle notifiche attive", "smtp", smtpCfg.Host, "intervallo", cfg.Collab.MailInterval.String())
+		log.Info("email delle notifiche attive", "smtp", smtpCfg.Host, "interval", cfg.Collab.MailInterval.String())
 	}
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
@@ -241,9 +241,9 @@ func cmdServe(ctx context.Context, args []string) error {
 				return
 			case <-t.C:
 				if n, err := authSvc.PurgeExpired(ctx); err != nil {
-					log.Warn("pulizia sessioni", "errore", err)
+					log.Warn("pulizia sessioni", "error", err)
 				} else if n > 0 {
-					log.Info("sessioni scadute rimosse", "numero", n)
+					log.Info("sessioni scadute rimosse", "count", n)
 				}
 			}
 		}
@@ -251,7 +251,7 @@ func cmdServe(ctx context.Context, args []string) error {
 
 	errCh := make(chan error, 1)
 	go func() {
-		log.Info("server avviato", "indirizzo", cfg.HTTPAddr, "versione", version, "dev", cfg.Dev)
+		log.Info("server avviato", "addr", cfg.HTTPAddr, "version", version, "dev", cfg.Dev)
 		errCh <- srv.ListenAndServe()
 	}()
 
@@ -265,7 +265,7 @@ func cmdServe(ctx context.Context, args []string) error {
 		sctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		if err := srv.Shutdown(sctx); err != nil {
-			log.Warn("arresto del server HTTP", "errore", err)
+			log.Warn("arresto del server HTTP", "error", err)
 		}
 	}
 	return nil

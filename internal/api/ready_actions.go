@@ -84,11 +84,11 @@ type readyAction struct {
 
 func (s *Server) readyActions() []readyAction {
 	return []readyAction{
-		{"domanda", "azione_pronta.domanda", (*actionEnv).domanda},
-		{"campo", "azione_pronta.campo", (*actionEnv).requiredField},
-		{"sla", "azione_pronta.sla", (*actionEnv).slaVulnerability},
-		{"norma", "azione_pronta.norma", (*actionEnv).applicationRegulation},
-		{"indietro", "azione_pronta.indietro", (*actionEnv).handoffBack},
+		{"question", "ready_action.question", (*actionEnv).domanda},
+		{"field", "ready_action.field", (*actionEnv).requiredField},
+		{"sla", "ready_action.sla", (*actionEnv).slaVulnerability},
+		{"regulation", "ready_action.regulation", (*actionEnv).applicationRegulation},
+		{"back", "ready_action.back", (*actionEnv).handoffBack},
 	}
 }
 
@@ -196,9 +196,9 @@ func (e *actionEnv) approvazione(res *actionResult, sub *engine.Submission) {
 	}
 	res.NeedsApproval, res.ProposalID = true, sub.ProposalID
 	if e.dry {
-		res.say(e.t("azione.approvazione"))
+		res.say(e.t("ready_action.approval"))
 	} else {
-		res.say(e.t("azione.proposta"))
+		res.say(e.t("ready_action.proposal"))
 	}
 }
 
@@ -270,16 +270,16 @@ func (e *actionEnv) editProcess(ref, notes string, mutate func(w *engine.Workflo
 
 // processPhrases aggiunge la versione nuova e lo spostamento delle richieste ferme.
 func (e *actionEnv) processPhrases(res *actionResult, pe *processEdit) {
-	res.say(e.t("azione.processo.versione", i18n.P{"n": pe.version, "process": pe.info.Name}))
+	res.say(e.t("ready_action.process.version", i18n.P{"n": pe.version, "process": pe.info.Name}))
 	for _, m := range pe.moves {
-		key := "azione.processo.sposta.other"
+		key := "ready_action.process.moves.other"
 		if m.Count == 1 {
-			key = "azione.processo.sposta.one"
+			key = "ready_action.process.moves.one"
 		}
 		res.say(e.t(key, i18n.P{"n": m.Count, "phase": m.Phase}))
 	}
 	if len(pe.moves) == 0 {
-		res.say(e.t("azione.processo.nessuno"))
+		res.say(e.t("ready_action.process.none"))
 	}
 	e.approvazione(res, pe.sub)
 	res.Links = append(res.Links, actionLink{Kind: "process", Key: pe.info.Key})
@@ -351,7 +351,7 @@ func (e *actionEnv) domanda(raw json.RawMessage) (*actionResult, error) {
 	default:
 		return nil, engine.InvalidValue("mode", "scegli se aggiungere o togliere una domanda")
 	}
-	notes := e.t("azione.domanda.note", i18n.P{"template": name})
+	notes := e.t("ready_action.question.note", i18n.P{"template": name})
 	out, _ := json.Marshal(def)
 	if _, err := e.s.reviews.SaveTemplateDraft(e.ctx, e.tx, e.actor, key, out, notes); err != nil {
 		return nil, err
@@ -360,11 +360,11 @@ func (e *actionEnv) domanda(raw json.RawMessage) (*actionResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	res.say(e.t("azione.domanda.versione", i18n.P{"n": pub.Current.Version}))
+	res.say(e.t("ready_action.question.version", i18n.P{"n": pub.Current.Version}))
 	if n := tpl.Current.Reviews; n > 0 {
-		k := "azione.domanda.aperte.other"
+		k := "ready_action.question.open.other"
 		if n == 1 {
-			k = "azione.domanda.aperte.one"
+			k = "ready_action.question.open.one"
 		}
 		res.say(e.t(k, i18n.P{"n": n}))
 	}
@@ -389,7 +389,7 @@ func (e *actionEnv) addQuestion(def *reviews.Definition, in questionIn, tpl stri
 		return engine.InvalidValue("type", "scegli il tipo di risposta: sì o no, testo o scelta")
 	}
 	q := reviews.Question{Label: label, Type: qt, Required: in.Required, Help: strings.TrimSpace(in.Help)}
-	typeText := e.t("azione.domanda.tipo." + in.Type)
+	typeText := e.t("ready_action.question.type." + in.Type)
 	switch qt {
 	case reviews.QText:
 		q.Multiline = true
@@ -414,7 +414,7 @@ func (e *actionEnv) addQuestion(def *reviews.Definition, in questionIn, tpl stri
 			used = append(used, v)
 			q.Options = append(q.Options, reviews.Option{Value: v, Label: o})
 		}
-		typeText = e.t("azione.domanda.tipo.single", i18n.P{"options": strings.Join(seen, ", ")})
+		typeText = e.t("ready_action.question.type.single", i18n.P{"options": strings.Join(seen, ", ")})
 	}
 	// La sezione: quella scelta, altrimenti l'ultima; se il modello non ne ha, una nuova.
 	si := len(def.Sections) - 1
@@ -424,7 +424,7 @@ func (e *actionEnv) addQuestion(def *reviews.Definition, in questionIn, tpl stri
 		}
 	}
 	if si < 0 {
-		def.Sections = append(def.Sections, reviews.Section{Key: "domande", Title: e.t("azione.domanda.sezione")})
+		def.Sections = append(def.Sections, reviews.Section{Key: "domande", Title: e.t("ready_action.question.section")})
 		si = 0
 	}
 	q.Key, _ = freeKey(slugOf(label), func(k string) (bool, error) {
@@ -436,11 +436,11 @@ func (e *actionEnv) addQuestion(def *reviews.Definition, in questionIn, tpl stri
 		return false, nil
 	})
 	def.Sections[si].Questions = append(def.Sections[si].Questions, q)
-	req := e.t("azione.domanda.facoltativa")
+	req := e.t("ready_action.question.optional")
 	if in.Required {
-		req = e.t("azione.domanda.obbligatoria")
+		req = e.t("ready_action.question.mandatory")
 	}
-	res.say(e.t("azione.domanda.add", i18n.P{"template": tpl, "label": label, "type": typeText, "required": req, "section": def.Sections[si].Title}))
+	res.say(e.t("ready_action.question.add", i18n.P{"template": tpl, "label": label, "type": typeText, "required": req, "section": def.Sections[si].Title}))
 	res.Data["question"] = q.Key
 	return nil
 }
@@ -480,7 +480,7 @@ func (e *actionEnv) removeQuestion(def *reviews.Definition, in questionIn, tpl s
 			}
 			def.Sections = slices.Delete(def.Sections, si, si+1)
 		}
-		res.say(e.t("azione.domanda.remove", i18n.P{"template": tpl, "label": label}))
+		res.say(e.t("ready_action.question.remove", i18n.P{"template": tpl, "label": label}))
 		res.Data["question"] = key
 		return nil
 	}

@@ -8,7 +8,7 @@
 #   4. una campagna di demand aperta;
 #   5. una prenotazione della Design Authority;
 #   6. gli indicatori con i valori calcolati.
-# Uso: scripts/dev-demo-regulated.sh <url> <slug>  — dopo «regia tenant apply-model --slug <slug> --model sdlc_regolato»
+# Uso: scripts/dev-demo-regulated.sh <url> <slug>  — dopo «regia tenant apply-model --slug <slug> --model regulated_sdlc»
 # e dopo dev-seed.sh (che dà all'organizzazione le persone). Accede come admin@demo.test e come gli altri account di prova.
 # Deve stare sotto i 60 secondi: gira anche all'avvio di ogni giro e2e.
 set -euo pipefail

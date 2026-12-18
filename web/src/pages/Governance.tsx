@@ -1044,10 +1044,7 @@ function AgendaRow({
   const conflicts = it.conflicts ?? [];
   const portfolioApi = useMeetingApi();
   const me = useMe();
-  const file =
-    it.type === "change" &&
-    pathOn(me.data, "/change/cab") &&
-    ["cab", "cab_emergency", "cab_emergenza"].includes(m.body_kind);
+  const file = it.type === "change" && pathOn(me.data, "/change/cab") && ["cab", "cab_emergency"].includes(m.body_kind);
   const [version, setVersion] = useState<string>();
   const decide = useMutation({
     mutationFn: (decision: string) =>

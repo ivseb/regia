@@ -23,7 +23,9 @@ const say = (k: string, p?: Record<string, string | number>) => lookup(k, p) ?? 
 /** Il nome di un modello d'avvio (stessi testi di «Inizia da qui»). */
 const modelName = (key: string) =>
   lookup(
-    key === "demand_project" ? "config.demandProjectModel.demand_project.nome" : `settings.avvio.modello.${key}.nome`,
+    key === "demand_project"
+      ? "config.demandProjectModel.demand_project.nome"
+      : `settings.avvio.modello.${key}.nome`,
   ) ?? key;
 
 export function ConfigProject() {

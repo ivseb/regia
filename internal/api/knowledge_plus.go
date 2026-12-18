@@ -242,7 +242,7 @@ func (s *Server) kbExport(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 	if err != nil {
 		if w.Header().Get("Content-Type") == "application/zip" {
-			s.log.Error("export dello spazio interrotto", "errore", err)
+			s.log.Error("export dello spazio interrotto", "error", err)
 			return
 		}
 		s.engineError(w, r, err)

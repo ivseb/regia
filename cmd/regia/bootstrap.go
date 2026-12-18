@@ -64,7 +64,7 @@ func start(ctx context.Context, cfg config.Config, log *slog.Logger) (*runtime, 
 		return nil, err
 	}
 	if n > 0 {
-		log.Info("migrazioni applicate", "numero", n)
+		log.Info("migrazioni applicate", "count", n)
 	}
 
 	rt.db, err = db.Open(ctx, ownerURL, appURL)

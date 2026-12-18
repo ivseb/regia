@@ -44,10 +44,10 @@ export function suggest(p: Plan): ModuleKey[] {
 }
 export function template(p: Plan): ModelKey | undefined {
   if (!p.modules.includes("demand")) return;
-  if (p.sector === "finance" && p.modules.includes("grc")) return "banca_assicurazione";
+  if (p.sector === "finance" && p.modules.includes("grc")) return "bank_insurance";
   if (!p.modules.includes("projects")) return;
-  if (p.level === "regulated") return "sdlc_regolato";
-  return p.level === "basic" ? "demand_snello" : "demand_project";
+  if (p.level === "regulated") return "regulated_sdlc";
+  return p.level === "basic" ? "lean_demand" : "demand_project";
 }
 export function toggleGoal(items: ModuleKey[], k: ModuleKey) {
   const next = new Set(items);

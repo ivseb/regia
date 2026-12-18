@@ -368,11 +368,11 @@ function PolicyCard({
         key: "plan_phase",
         kind: "text",
         name: t("projects.governance.phase"),
-        source: "modulo",
+        source: "module",
         values: planPhaseNames,
         openValues: true,
       },
-      { key: "change_authorized", kind: "bool", name: t("projects.governance.authorized"), source: "modulo" },
+      { key: "change_authorized", kind: "bool", name: t("projects.governance.authorized"), source: "module" },
       ...standard.filter((f) => !["plan_phase", "change_authorized"].includes(f.key)),
     ];
   }, [factType, typeFacts.facts, common.facts, area, t]);

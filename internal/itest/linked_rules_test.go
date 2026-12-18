@@ -11,7 +11,7 @@ import (
 
 // Regole tra richiesta e progetto, e confronto tra due dati (mossa 3): l'organizzazione scrive nel
 // processo, senza codice, che l'approvazione fa nascere il progetto (create_project), che la richiesta
-// segue il progetto quando va in esecuzione (linked:enter:significato:esecuzione), che il cancello
+// segue il progetto quando va in esecuzione (linked:enter:meaning:execution), che il cancello
 // confronta la stima con il budget approvato (estimate_max: <= {approved_budget}), che un progetto
 // nato senza richiesta ne ottiene una a ritroso (register_in_portfolio) e che i documenti del piano
 // citano la richiesta d'origine ({{richiesta.titolo}}).
@@ -86,7 +86,7 @@ func TestLinkedRules(t *testing.T) {
 		addRules(def,
 			map[string]any{"key": "crea_progetto", "name": "Dall'approvazione nasce il progetto", "on": "enter:Pianificazione",
 				"actions": []any{act("create_project", nil)}},
-			map[string]any{"key": "segue_progetto", "name": "La richiesta segue il progetto", "on": "linked:enter:significato:esecuzione",
+			map[string]any{"key": "segue_progetto", "name": "La richiesta segue il progetto", "on": "linked:enter:meaning:execution",
 				"actions": []any{act("set_phase", map[string]any{"phase": "In esecuzione"})}},
 		)
 	}, http.StatusOK)

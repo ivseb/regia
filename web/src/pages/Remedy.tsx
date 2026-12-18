@@ -120,7 +120,8 @@ export function RemedyButton({
   const t = useT();
   const navigate = useNavigate();
   const finance = useFinanceReader();
-  const r: Remedy | null = remedy ?? (gateKey === "campi" || gateKey === "campi_esito" ? { kind: "field" } : null);
+  const r: Remedy | null =
+    remedy ?? (gateKey === "required_fields" || gateKey === "outcome_fields" ? { kind: "field" } : null);
   if (!r) return null;
   // Il budget: chi non apre la finanza lo chiede a chi lo prepara.
   if (r.kind === "budget" && !finance) return <AskBudget elementKey={elementKey} className={className} />;

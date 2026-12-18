@@ -365,7 +365,7 @@ function BudgetPanel(props: {
   const t = useT();
   const qc = useQueryClient();
   const { cab, budget, ev } = props;
-  const pl = cab.plafond;
+  const pl = cab.ceiling;
   const [text, setText] = useState(budget != null ? fmtNumber(budget / K, { maximumFractionDigits: 0 }) : "");
   useEffect(() => setText(budget != null ? fmtNumber(budget / K, { maximumFractionDigits: 0 }) : ""), [budget]);
   const link = useMutation({
@@ -400,7 +400,7 @@ function BudgetPanel(props: {
     budget === 0 &&
     pl &&
     pl.residual_cents < 0 &&
-    (cab.budget_origin === "plafond" || (cab.budget_origin === "fiscal_year" && pl.basis === "residual"))
+    (cab.budget_origin === "ceiling" || (cab.budget_origin === "fiscal_year" && pl.basis === "residual"))
       ? pl.residual_cents - ev.committed
       : ev.residual;
   const baseCut = autoCut(cab.ranking.items, cab.ranking.budget_cents);
@@ -418,7 +418,7 @@ function BudgetPanel(props: {
         })
       : origin === "fiscal_year" && pl
         ? t("work.cabina.src.fiscalYear", { name: pl.name })
-        : origin === "plafond" && pl
+        : origin === "ceiling" && pl
           ? t("work.cabina.src.plafond", { name: pl.name, amount: euro(pl.residual_cents) })
           : origin === "manual"
             ? t("work.cabina.src.manual")
@@ -533,7 +533,7 @@ function BudgetPanel(props: {
       <ErrorNote error={link.error ?? saveBudget.error} />
       <div id="cabina-simula" hidden={!simula} className="flex flex-col gap-2 bg-side px-3 py-2.5 [&[hidden]]:hidden">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-muted">
-          {origin === "plafond" && pl && cab.ranking.can_admin && (
+          {origin === "ceiling" && pl && cab.ranking.can_admin && (
             <button
               type="button"
               className="touch-44 text-accent underline"

@@ -36,8 +36,8 @@ export default {
   "settings.versioni.col.what": "Che cosa succede",
   "settings.versioni.modeFor": "Che cosa succede in fase {phase}",
   "settings.versioni.mode.auto": "Passano alla versione nuova",
-  "settings.versioni.mode.resta": "Restano sulla versione attuale",
-  "settings.versioni.mode.manuale": "Le sposto io, dopo",
+  "settings.versioni.mode.stay": "Restano sulla versione attuale",
+  "settings.versioni.mode.manual": "Le sposto io, dopo",
   "settings.versioni.missingPhase": "La versione nuova non ha questa fase.",
   "settings.versioni.counts": "{auto} passano da sole, {stay} restano, {manual} da spostare a mano.",
   "settings.versioni.confirmNow":

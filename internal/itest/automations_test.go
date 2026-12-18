@@ -122,7 +122,7 @@ func TestAutomations(t *testing.T) {
 		return map[string]any{"kind": kind, "params": params}
 	}
 	for want, r := range map[string]map[string]any{
-		"validation.rule.date_unknown":         {"key": "x", "name": "x", "on": "at:campo.inventato:-3", "actions": []any{act("add_comment", map[string]any{"text": "x"})}},
+		"validation.rule.date_unknown":         {"key": "x", "name": "x", "on": "at:field.inventato:-3", "actions": []any{act("add_comment", map[string]any{"text": "x"})}},
 		"validation.rule.field_unknown":        {"key": "x", "name": "x", "on": "change:inventato", "actions": []any{act("add_comment", map[string]any{"text": "x"})}},
 		"validation.rule.event_invalid":        {"key": "x", "name": "x", "on": "every:month", "actions": []any{act("add_comment", map[string]any{"text": "x"})}},
 		"validation.rule.param_invalid":        {"key": "x", "name": "x", "on": "create", "actions": []any{act("create_linked", map[string]any{"type": "business_request", "title": "x", "relation": "segue"})}},
@@ -144,7 +144,7 @@ func TestAutomations(t *testing.T) {
 		map[string]any{"key": "catena", "name": "Esito cambiato", "on": "change:esito_auto", "actions": []any{
 			act("set_field", map[string]any{"field": "nota_auto", "value": "rimbalzo"}),
 		}},
-		map[string]any{"key": "promemoria", "name": "Contratto in scadenza", "on": "at:campo.fine_contratto:-30", "actions": []any{
+		map[string]any{"key": "promemoria", "name": "Contratto in scadenza", "on": "at:field.fine_contratto:-30", "actions": []any{
 			act("add_comment", map[string]any{"text": "Il contratto di {{titolo}} scade il {{campo.fine_contratto}}"}),
 			act("notify", map[string]any{"message": "Contratto in scadenza: {{titolo}}", "followers": "true"}),
 		}},
@@ -229,7 +229,7 @@ func TestAutomations(t *testing.T) {
 
 	// Anteprima: nei prossimi 30 giorni la regola «promemoria» scatterebbe su A (se oggi è lunedì,
 	// l'occorrenza è oggi; altrimenti cade entro la finestra).
-	prev := admin.do("POST", "/api/v1/rules/preview", map[string]any{"type": "business_request", "on": "at:campo.fine_contratto:-30", "days": 30}, http.StatusOK)
+	prev := admin.do("POST", "/api/v1/rules/preview", map[string]any{"type": "business_request", "on": "at:field.fine_contratto:-30", "days": 30}, http.StatusOK)
 	if prev["ok"] != true || prev["matched"].(float64) != 1 || prev["items"].([]any)[0].(map[string]any)["key"] != aKey {
 		t.Fatalf("anteprima: %v", prev)
 	}

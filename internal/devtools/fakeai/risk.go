@@ -17,12 +17,12 @@ var riskCatRe = regexp.MustCompile(`(?m)^- (.+)$`)
 
 func riskRules(text string) Step {
 	bl := blocks(text)
-	req := strings.ToLower(bl["richiesta"])
+	req := strings.ToLower(bl["request"])
 	out := map[string]string{"category": "", "reason": ""}
 	if strings.Contains(req, "inventa") {
 		out = map[string]string{"category": "Rischio inventato", "reason": "Categoria che non esiste."}
 	} else {
-		for _, m := range riskCatRe.FindAllStringSubmatch(bl["categorie"], -1) {
+		for _, m := range riskCatRe.FindAllStringSubmatch(bl["categories"], -1) {
 			name := strings.TrimSpace(m[1])
 			if name != "" && strings.Contains(req, strings.ToLower(name)) {
 				out = map[string]string{"category": name, "reason": "La richiesta parla di «" + strings.ToLower(name) + "»."}

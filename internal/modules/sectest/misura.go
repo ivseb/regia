@@ -7,7 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// DueCount riassume le scadenze dei test periodici per la misura degli indicatori «test_sicurezza_scaduti»
+// DueCount riassume le scadenze dei test periodici per la misura degli indicatori «overdue_security_tests»
 // (internal/api/indicators.go): Required sono le coppie applicazione e tipo di test con una ripetizione
 // configurata, Overdue quelle con la prossima esecuzione già passata, Never quelle mai fatte.
 type DueCount struct {

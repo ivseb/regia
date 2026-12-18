@@ -63,7 +63,7 @@ test("documento e tabella in locale, bozza e decisione separata sugli impatti", 
     summary: "Quadratura giornaliera",
     driver: "operational",
     fields: [
-      { key: "obiettivi", ref: 1, text: "Confrontare i movimenti" },
+      { key: "goals", ref: 1, text: "Confrontare i movimenti" },
       { key: "is_mandatory", ref: 1, text: "true" },
     ],
     requirements: [{ ref: 2, text: "Aggiornare il prospetto", test: "Confronta il totale" }],

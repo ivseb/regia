@@ -3,9 +3,34 @@
 // internal/platform/audit/labels_test.go fallisce se un'azione scritta nel codice Go non ne ha una.
 import { lookup } from "./i18n/core";
 
+// Le righe scritte prima che i codici passassero all'inglese hanno ancora il codice italiano: il
+// registro è a catena di hash e non si riscrive. Qui il codice vecchio diventa quello nuovo, solo per
+// trovare l'etichetta (internal/platform/audit/area.go ha gli stessi prefissi, per il filtro per area).
+const LEGACY_ACTIONS: [string, string][] = [
+  ["process.vigore", "process.validity"],
+  ["avvio.step.guida", "setup.step.guide"],
+  ["avvio.step.incarico", "setup.step.assignment"],
+  ["avvio.step.collaudo", "setup.step.trial"],
+  ["avvio.", "setup."],
+  ["coinvolgi.", "involve."],
+  ["azione_pronta.domanda", "ready_action.question"],
+  ["azione_pronta.campo", "ready_action.field"],
+  ["azione_pronta.norma", "ready_action.regulation"],
+  ["azione_pronta.indietro", "ready_action.back"],
+  ["azione_pronta.", "ready_action."],
+  ["pianodoc.", "docplan."],
+];
+
+export function currentAction(action: string): string {
+  for (const [old, now] of LEGACY_ACTIONS) {
+    if (action === old || (old.endsWith(".") && action.startsWith(old))) return now + action.slice(old.length);
+  }
+  return action;
+}
+
 /** Frase breve per l'azione; se manca la chiave, il codice dell'azione. */
 export function actionLabel(action: string): string {
-  return lookup(`settings.audit.action.${action}`) ?? action;
+  return lookup(`settings.audit.action.${currentAction(action)}`) ?? action;
 }
 
 /** Aree del registro, nell'ordine del selettore (le stesse di internal/platform/audit/area.go). */

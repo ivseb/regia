@@ -192,7 +192,7 @@ func (s *Server) hiddenFrom(ctx context.Context, tenant, path string) map[string
 		return err
 	})
 	if err != nil {
-		s.log.Error("destinatari dell'aggiornamento in tempo reale", "errore", err)
+		s.log.Error("destinatari dell'aggiornamento in tempo reale", "error", err)
 		for _, m := range people {
 			out[m] = true
 		}

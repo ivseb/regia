@@ -176,7 +176,7 @@ func TestAIQuestionnaires(t *testing.T) {
 		t.Fatalf("proposte della sezione: %s | %v", jsonString(view["ai_proposals"]), res)
 	}
 	reqs := fakeai.Requests(fakeai.ModelDeep)
-	if len(reqs) != before+1 || !strings.Contains(reqs[len(reqs)-1].Messages[0].Text, `<dati origine="fonti">`) ||
+	if len(reqs) != before+1 || !strings.Contains(reqs[len(reqs)-1].Messages[0].Text, `<data source="sources">`) ||
 		!strings.Contains(reqs[len(reqs)-1].Messages[0].Text, "fatto del grafo") || len(reqs[len(reqs)-1].Tools) != 0 {
 		t.Fatalf("richiesta al modello: %.800s", reqs[len(reqs)-1].Messages[0].Text)
 	}

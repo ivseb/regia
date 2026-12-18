@@ -299,7 +299,7 @@ func Restore(ctx context.Context, o RestoreOptions) (*Summary, error) {
 	}
 	if serverNum/10000 < m.Postgres.ServerMajor {
 		o.Log.Warn("il server di destinazione è più vecchio di quello del backup: il ripristino potrebbe fallire",
-			"backup", m.Postgres.ServerMajor, "destinazione", serverNum/10000)
+			"backup", m.Postgres.ServerMajor, "target", serverNum/10000)
 	}
 	available, err := queryStrings(ctx, conn, "select name from pg_available_extensions")
 	if err != nil {
@@ -365,7 +365,7 @@ func Restore(ctx context.Context, o RestoreOptions) (*Summary, error) {
 	if err != nil {
 		return nil, err
 	}
-	o.Log.Info("archivio verificato", "voci", s.Entries, "allegati", s.Files)
+	o.Log.Info("archivio verificato", "entries", s.Entries, "attachments", s.Files)
 
 	dump := filepath.Join(stage, filepath.FromSlash(dumpName))
 	args := []string{"--no-owner", "--exit-on-error", "--single-transaction", "--no-password", "--dbname=" + o.OwnerURL}
@@ -389,7 +389,7 @@ func Restore(ctx context.Context, o RestoreOptions) (*Summary, error) {
 	if _, err := conn.Exec(ctx, "analyze"); err != nil {
 		return nil, err
 	}
-	o.Log.Info("database ripristinato", "durata", time.Since(start).Round(time.Millisecond).String())
+	o.Log.Info("database ripristinato", "duration", time.Since(start).Round(time.Millisecond).String())
 
 	for _, sub := range []string{"keys", "files"} {
 		src := filepath.Join(stage, sub)
@@ -423,7 +423,7 @@ func PrepareDir(dataDir, sub string, force bool, log *slog.Logger) error {
 	if err := os.MkdirAll(aside, 0o700); err != nil {
 		return err
 	}
-	log.Warn("sposto da parte la cartella esistente", "da", p, "a", aside)
+	log.Warn("sposto da parte la cartella esistente", "from", p, "to", aside)
 	return os.Rename(p, filepath.Join(aside, sub))
 }
 

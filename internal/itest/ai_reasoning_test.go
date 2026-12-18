@@ -102,7 +102,7 @@ func TestAIReasoningAndSummary(t *testing.T) {
 	// Le istruzioni portano il linguaggio di query e il catalogo dei tipi con le fasi per
 	// categoria, come dato, uguali a ogni giro (cache del prompt).
 	sys := reqs[0].System
-	if !strings.Contains(sys, "Linguaggio di query") || !strings.Contains(sys, `<dati origine="catalogo">`) ||
+	if !strings.Contains(sys, "Linguaggio di query") || !strings.Contains(sys, `<data source="catalog">`) ||
 		!strings.Contains(sys, "- business_request (") || !strings.Contains(sys, "da fare: ") {
 		t.Fatalf("catalogo nelle istruzioni: %s", sys)
 	}

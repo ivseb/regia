@@ -158,7 +158,7 @@ func Create(ctx context.Context, o Options) (*Result, error) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return nil, fmt.Errorf("pg_dump: %w\n%s", err, strings.TrimSpace(string(out)))
 	}
-	o.Log.Info("dump del database completato", "durata", time.Since(start).Round(time.Millisecond).String())
+	o.Log.Info("dump del database completato", "duration", time.Since(start).Round(time.Millisecond).String())
 
 	tmp, err := tempPath(dir, ".regia-backup-")
 	if err != nil {

@@ -105,7 +105,7 @@ func (s *Server) approveProposal(w http.ResponseWriter, r *http.Request, p *auth
 		s.engineError(w, r, err)
 	case d.Stale:
 		// La proposta è stata segnata «superata» (la transazione è confermata): va rifatta.
-		writeProblem(w, r, http.StatusConflict, "quattro_occhi.stale", engine.ErrProposalStale.Error())
+		writeProblem(w, r, http.StatusConflict, "four_eyes.stale", engine.ErrProposalStale.Error())
 	default:
 		writeJSON(w, http.StatusOK, d.Proposal)
 	}

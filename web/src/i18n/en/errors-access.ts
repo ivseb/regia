@@ -158,8 +158,8 @@ export default {
   "errors.validation.docplan.author_inactive": "This person is not active: choose someone else.",
   "errors.validation.docplan.author_group": "The group does not exist.",
 
-  "errors.quattro_occhi.closed": "The change has already been decided or withdrawn.",
-  "errors.quattro_occhi.stale":
+  "errors.four_eyes.closed": "The change has already been decided or withdrawn.",
+  "errors.four_eyes.stale":
     "The object changed after this change was prepared, so it is no longer valid. Prepare it again.",
   "errors.validation.four_eyes.kind": "This sensitive change does not exist.",
   "errors.validation.four_eyes.payload": "The proposal cannot be read. Prepare it again.",

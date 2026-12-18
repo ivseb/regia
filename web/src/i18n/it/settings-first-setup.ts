@@ -32,78 +32,78 @@ export default {
   "settings.avvio.striscia.testo": "Inizia da qui: {done} di {total} passi fatti.",
   "settings.avvio.striscia.open": "Apri",
 
-  "settings.avvio.step.organization.title": "Organizzazione e lingua",
-  "settings.avvio.step.organization.text":
+  "settings.setup.step.organization.title": "Organizzazione e lingua",
+  "settings.setup.step.organization.text":
     "Scegli la lingua dell'organizzazione: i nomi di tipi, fasi e processi nascono in quella lingua.",
-  "settings.avvio.step.organization.done": "La lingua dell'organizzazione è scelta.",
-  "settings.avvio.step.organization.todo": "Non l'hai ancora scelta: per ora è l'italiano.",
-  "settings.avvio.step.modules.title": "Moduli scelti",
-  "settings.avvio.step.modules.text":
+  "settings.setup.step.organization.done": "La lingua dell'organizzazione è scelta.",
+  "settings.setup.step.organization.todo": "Non l'hai ancora scelta: per ora è l'italiano.",
+  "settings.setup.step.modules.title": "Moduli scelti",
+  "settings.setup.step.modules.text":
     "Tieni accese solo le parti del prodotto che usate: le altre spariscono da menu e ricerche.",
-  "settings.avvio.step.modules.done": "I moduli sono stati scelti.",
-  "settings.avvio.step.modules.todo": "Per ora sono accesi tutti i moduli.",
-  "settings.avvio.step.people.title": "Persone invitate",
-  "settings.avvio.step.people.text": "Invita colleghe e colleghi e dai a ciascuno il ruolo giusto.",
-  "settings.avvio.step.people.done": {
+  "settings.setup.step.modules.done": "I moduli sono stati scelti.",
+  "settings.setup.step.modules.todo": "Per ora sono accesi tutti i moduli.",
+  "settings.setup.step.people.title": "Persone invitate",
+  "settings.setup.step.people.text": "Invita colleghe e colleghi e dai a ciascuno il ruolo giusto.",
+  "settings.setup.step.people.done": {
     one: "{count} persona oltre a te.",
     other: "{count} persone oltre a te.",
   },
-  "settings.avvio.step.people.gaps": {
+  "settings.setup.step.people.gaps": {
     one: "{count} persona oltre a te, ma {gaps} azioni non hanno ancora nessuno che le faccia: dai il ruolo in «Chi fa cosa».",
     other:
       "{count} persone oltre a te, ma {gaps} azioni non hanno ancora nessuno che le faccia: dai il ruolo in «Chi fa cosa».",
   },
-  "settings.avvio.step.people.todo": "Per ora ci sei solo tu.",
-  "settings.avvio.step.team.title": "Team",
-  "settings.avvio.step.team.text": "Crea i team che fanno il lavoro: ognuno ha la sua board.",
-  "settings.avvio.step.team.done": { one: "{count} team.", other: "{count} team." },
-  "settings.avvio.step.team.todo": "Nessun team: la board non ha dove mostrare il lavoro.",
-  "settings.avvio.step.process.title": "Processo della richiesta",
-  "settings.avvio.step.process.text":
+  "settings.setup.step.people.todo": "Per ora ci sei solo tu.",
+  "settings.setup.step.team.title": "Team",
+  "settings.setup.step.team.text": "Crea i team che fanno il lavoro: ognuno ha la sua board.",
+  "settings.setup.step.team.done": { one: "{count} team.", other: "{count} team." },
+  "settings.setup.step.team.todo": "Nessun team: la board non ha dove mostrare il lavoro.",
+  "settings.setup.step.process.title": "Processo della richiesta",
+  "settings.setup.step.process.text":
     "Guarda le fasi con cui una richiesta arriva alla decisione e adattale al vostro modo di lavorare.",
-  "settings.avvio.step.process.done": "Il processo è stato adattato o confermato.",
-  "settings.avvio.step.process.todo":
+  "settings.setup.step.process.done": "Il processo è stato adattato o confermato.",
+  "settings.setup.step.process.todo":
     "Stai usando il processo di partenza: controllalo, adattalo o parti da un modello.",
-  "settings.avvio.step.bodies.title": "Organi di governo",
-  "settings.avvio.step.bodies.text": "I comitati che decidono: chi ne fa parte e di cosa rispondono.",
-  "settings.avvio.step.bodies.done": { one: "{count} organo di governo.", other: "{count} organi di governo." },
-  "settings.avvio.step.bodies.todo": "C'è solo il comitato investimenti, con te dentro.",
-  "settings.avvio.step.regulations.title": "Norme applicabili",
-  "settings.avvio.step.regulations.text":
+  "settings.setup.step.bodies.title": "Organi di governo",
+  "settings.setup.step.bodies.text": "I comitati che decidono: chi ne fa parte e di cosa rispondono.",
+  "settings.setup.step.bodies.done": { one: "{count} organo di governo.", other: "{count} organi di governo." },
+  "settings.setup.step.bodies.todo": "C'è solo il comitato investimenti, con te dentro.",
+  "settings.setup.step.regulations.title": "Norme applicabili",
+  "settings.setup.step.regulations.text":
     "Carica i cataloghi normativi che vi riguardano e decidi a quali requisiti siete soggetti.",
-  "settings.avvio.step.regulations.done": { one: "{count} norma caricata.", other: "{count} norme caricate." },
-  "settings.avvio.step.regulations.todo": "Nessuna norma caricata.",
-  "settings.avvio.step.code.title": "Codice e vulnerabilità",
-  "settings.avvio.step.code.text":
+  "settings.setup.step.regulations.done": { one: "{count} norma caricata.", other: "{count} norme caricate." },
+  "settings.setup.step.regulations.todo": "Nessuna norma caricata.",
+  "settings.setup.step.code.title": "Codice e vulnerabilità",
+  "settings.setup.step.code.text":
     "Collega GitHub, Gitea o GitLab: Regia legge rilasci e scansioni, e «Prepara le vulnerabilità» ti dice applicazione per applicazione cosa manca.",
-  "settings.avvio.step.code.done": {
+  "settings.setup.step.code.done": {
     one: "{count} integrazione con il codice.",
     other: "{count} integrazioni con il codice.",
   },
-  "settings.avvio.step.code.todo": "Nessun repository collegato ancora.",
-  "settings.avvio.step.request.title": "Prima richiesta",
-  "settings.avvio.step.request.text": "Inserisci una richiesta vera per provare il percorso dall'invio alla decisione.",
-  "settings.avvio.step.request.done": {
+  "settings.setup.step.code.todo": "Nessun repository collegato ancora.",
+  "settings.setup.step.request.title": "Prima richiesta",
+  "settings.setup.step.request.text": "Inserisci una richiesta vera per provare il percorso dall'invio alla decisione.",
+  "settings.setup.step.request.done": {
     one: "{count} richiesta inserita.",
     other: "{count} richieste inserite.",
   },
-  "settings.avvio.step.request.todo": "Nessuna richiesta ancora.",
+  "settings.setup.step.request.todo": "Nessuna richiesta ancora.",
 
   "settings.avvio.modelli.intro":
     "Un modello porta in un colpo solo ciò che serve a un tipo di azienda: moduli, processi, organi di governo e norme. Prima di applicarlo vedi esattamente cosa crea; non cancella e non sovrascrive niente di ciò che c'è già.",
-  "settings.avvio.modello.banca_assicurazione.nome": "Banca o assicurazione",
-  "settings.avvio.modello.banca_assicurazione.testo":
+  "settings.avvio.modello.bank_insurance.nome": "Banca o assicurazione",
+  "settings.avvio.modello.bank_insurance.testo":
     "DORA, NIS2, comitati e rischi IT. Usa insieme conformità, DevSecOps e architettura.",
   "settings.avvio.modello.software_house.nome": "Software house",
   "settings.avvio.modello.software_house.testo":
     "Prodotto, rilasci e sicurezza della pipeline. Disponibile prossimamente.",
-  "settings.avvio.modello.pmi.nome": "PMI",
-  "settings.avvio.modello.pmi.testo":
+  "settings.avvio.modello.sme.nome": "PMI",
+  "settings.avvio.modello.sme.testo":
     "Poche persone e pochi processi: il minimo per partire. Disponibile prossimamente.",
-  "settings.avvio.modello.pa.nome": "Pubblica amministrazione",
-  "settings.avvio.modello.pa.testo": "Norme AgID, procedimenti e trasparenza. Disponibile prossimamente.",
-  "settings.avvio.modello.consulente.nome": "Consulente o studio",
-  "settings.avvio.modello.consulente.testo": "Più clienti, ognuno con il suo spazio. Disponibile prossimamente.",
+  "settings.avvio.modello.public_sector.nome": "Pubblica amministrazione",
+  "settings.avvio.modello.public_sector.testo": "Norme AgID, procedimenti e trasparenza. Disponibile prossimamente.",
+  "settings.avvio.modello.consultant.nome": "Consulente o studio",
+  "settings.avvio.modello.consultant.testo": "Più clienti, ognuno con il suo spazio. Disponibile prossimamente.",
   "settings.avvio.incoming": "In arrivo",
   "settings.avvio.applicato": "Applicato",
   "settings.avvio.anteprima": "Vedi cosa crea",
@@ -128,8 +128,8 @@ export default {
   // Modello «Demand snello, valutazioni nel progetto» (docs/development/project-assessments.md).
   "settings.avvio.kind.review_type": "Tipi di valutazione",
   "settings.avvio.kind.version": "Nuove versioni dei processi",
-  "settings.avvio.modello.demand_snello.nome": "Demand snello, valutazioni nel progetto",
-  "settings.avvio.modello.demand_snello.testo":
+  "settings.avvio.modello.lean_demand.nome": "Demand snello, valutazioni nel progetto",
+  "settings.avvio.modello.lean_demand.testo":
     "La richiesta decide cosa fare e il budget con una stima di massima; sicurezza, architettura, privacy e compliance si valutano sul progetto e su ogni applicazione toccata. Pubblica nuove versioni dei processi: le richieste già avviate restano sul loro percorso.",
   "settings.avvio.kind.setting": "Impostazioni",
   "settings.avvio.kind.plan_template": "Modelli di piano",
@@ -140,8 +140,8 @@ export default {
   "settings.avvio.kind.waiver_class": "Classi di deroga",
   "settings.avvio.kind.change_model": "Modelli di change standard",
   "settings.avvio.kind.agenda": "Finestre dell'agenda",
-  "settings.avvio.modello.sdlc_regolato.nome": "SDLC regolato",
-  "settings.avvio.modello.sdlc_regolato.testo":
+  "settings.avvio.modello.regulated_sdlc.nome": "SDLC regolato",
+  "settings.avvio.modello.regulated_sdlc.testo":
     "Demand annuale, valutazioni sul progetto, piano documentale per dimensione, change e CAB solo quando servono, sicurezza per classe. Contenuti d'esempio: i vostri questionari e il vostro catalogo si importano.",
 
   "settings.avvio.applicato.intro":
@@ -186,9 +186,9 @@ export default {
   "settings.avvio.gate": "Controlli",
   "settings.avvio.regola": "Regola",
   "settings.avvio.stato.starting": "di partenza, da rivedere",
-  "settings.avvio.step.starter":
+  "settings.setup.step.starter":
     "Di partenza, da rivedere: c'è già del contenuto, portato da un modello o nato con l'organizzazione, e nessuno l'ha ancora riguardato.",
-  "settings.avvio.step.bodies.starter": {
+  "settings.setup.step.bodies.starter": {
     one: "Di partenza, da rivedere: {count} organo, ma dentro non c'è nessuno a parte te.",
     other: "Di partenza, da rivedere: {count} organi, ma dentro non c'è nessuno a parte te.",
   },
@@ -208,21 +208,20 @@ export default {
   "settings.avvio.riga.indietro": "Tornare indietro",
   "settings.avvio.indietro":
     "Non c'è un pulsante «Annulla»: il modello non cancella né sovrascrive niente, ma ciò che crea resta. Gli oggetti nuovi si archiviano o si modificano a mano; un processo modificato si riporta all'originale da «Cosa è applicato».",
-  "settings.avvio.modello.banca_assicurazione.cambia":
+  "settings.avvio.modello.bank_insurance.cambia":
     "Accende conformità, DevSecOps e architettura, carica DORA e NIS2 (testi da verificare) e crea quattro comitati: rischi ICT, sicurezza delle informazioni, architetture e modifiche (CAB).",
-  "settings.avvio.modello.banca_assicurazione.somma":
+  "settings.avvio.modello.bank_insurance.somma":
     "Si somma agli altri: ciò che c'è già resta com'è. È il modello delle norme e dei comitati del settore; il processo di sviluppo lo porta «SDLC regolato». Il comitato modifiche (CAB) in comune non si duplica.",
-  "settings.avvio.modello.demand_snello.cambia":
+  "settings.avvio.modello.lean_demand.cambia":
     "Sposta le valutazioni di sicurezza, architettura, privacy e compliance dalla richiesta al progetto, con nuove versioni dei processi: le richieste già avviate restano sul loro percorso.",
-  "settings.avvio.modello.demand_snello.somma":
-    "È la base di «SDLC regolato», che lo include: non servono tutti e due.",
-  "settings.avvio.modello.sdlc_regolato.cambia":
+  "settings.avvio.modello.lean_demand.somma": "È la base di «SDLC regolato», che lo include: non servono tutti e due.",
+  "settings.avvio.modello.regulated_sdlc.cambia":
     "Porta il processo regolato completo: campi, requisiti, questionari, piano documentale per dimensione, gate di rilascio, deroghe, change e CAB, con contenuti d'esempio da sostituire con i vostri.",
-  "settings.avvio.modello.sdlc_regolato.somma":
+  "settings.avvio.modello.regulated_sdlc.somma":
     "Include «Demand snello». «Banca o assicurazione» non lo sostituisce: aggiunge le norme e i comitati del settore, e i due si possono applicare uno dopo l'altro.",
-  "settings.avvio.modello.persona_sola.cambia":
+  "settings.avvio.modello.solo_person.cambia":
     "Crea un team, una board kanban e un flusso Da fare, In corso, Fatto; spegne domanda e conformità.",
-  "settings.avvio.modello.persona_sola.somma":
+  "settings.avvio.modello.solo_person.somma":
     "È per chi lavora da solo: spegne moduli che gli altri modelli accendono, non si somma a loro.",
   "settings.avvio.conferma.titolo": "Applico «{name}»?",
   "settings.avvio.conferma.testo":

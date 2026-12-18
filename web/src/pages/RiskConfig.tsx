@@ -789,9 +789,9 @@ function outcomeFacts(criteria: Criterion[], base: FactInfo[]): FactInfo[] {
       key: `criterion.${c.key}`,
       name: tr("configHub.risk.criterionMet", { name: c.name }),
       kind: "bool",
-      source: "modulo",
+      source: "module",
     })),
-    { key: "secondary_criteria", name: tr("configHub.risk.secondaryCount"), kind: "number", source: "modulo" },
+    { key: "secondary_criteria", name: tr("configHub.risk.secondaryCount"), kind: "number", source: "module" },
     ...base,
   ];
 }

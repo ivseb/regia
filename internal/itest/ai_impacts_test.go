@@ -167,9 +167,9 @@ func TestAIImpacts(t *testing.T) {
 	last := reqs[len(reqs)-1]
 	msg := last.Messages[0].Text
 	if strings.Contains(last.System, "pagamenti rapidi") || len(last.Tools) != 0 ||
-		!strings.Contains(msg, `<dati origine="catalogo">`) || !strings.Contains(msg, "dipende da: "+keys["PAY"]) ||
-		!strings.Contains(msg, `<dati origine="richieste_simili">`) || !strings.Contains(msg, r1Key) || !strings.Contains(msg, "stesso richiedente") ||
-		!strings.Contains(msg, `<dati origine="gia_impattate">`) || !strings.Contains(msg, `<dati origine="asset_citati">`) {
+		!strings.Contains(msg, `<data source="catalog">`) || !strings.Contains(msg, "dipende da: "+keys["PAY"]) ||
+		!strings.Contains(msg, `<data source="similar_requests">`) || !strings.Contains(msg, r1Key) || !strings.Contains(msg, "stesso richiedente") ||
+		!strings.Contains(msg, `<data source="already_impacted">`) || !strings.Contains(msg, `<data source="cited_assets">`) {
 		t.Fatalf("messaggio al modello: %.300s | %.1500s", last.System, msg)
 	}
 	if n := count(`select count(*) from ai_calls where feature = 'impacts' and outcome = 'ok' and tier = 'deep' and $1 = any(element_ids)`, rid); n != 1 {

@@ -62,11 +62,11 @@ func (s *Service) missingDocs(ctx context.Context, tx pgx.Tx, projectID, phaseID
 	for _, x := range list {
 		author := x.author
 		if author == "" {
-			author = i18n.T(lang, "pianodoc.nobody")
+			author = i18n.T(lang, "docplan.nobody")
 		}
-		who := i18n.T(lang, "pianodoc.who.noApprover", i18n.P{"author": author})
+		who := i18n.T(lang, "docplan.who.noApprover", i18n.P{"author": author})
 		if x.approvers != "" {
-			who = i18n.T(lang, "pianodoc.who", i18n.P{"author": author, "approvers": x.approvers})
+			who = i18n.T(lang, "docplan.who", i18n.P{"author": author, "approvers": x.approvers})
 		}
 		d := DocInfo{Name: x.name, PageKey: x.page, Author: x.author, WhoLine: who, Phase: x.phase}
 		if x.authorID != "" {
@@ -322,7 +322,7 @@ func (s *Service) Recalc(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "pianodoc.recalc", EntityType: projects.TypeProject, EntityID: proj.ID,
+	if err := audit.Append(ctx, tx, audit.Event{Action: "docplan.recalc", EntityType: projects.TypeProject, EntityID: proj.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
 		Payload: map[string]any{"created": res.Created, "cancelled": res.Cancelled, "reactivated": res.Reactivated}}); err != nil {
 		return nil, err
@@ -383,10 +383,10 @@ func (s *Service) Complete(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if _, err := tx.Exec(ctx, `update ext_deliverable set completed_version = $2 where element_id = $1`, del.ID, version); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "pianodoc", "completed", map[string]any{"document": del.Title, "version": version}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "docplan", "completed", map[string]any{"document": del.Title, "version": version}, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "pianodoc.complete", EntityType: projects.TypeDeliverable, EntityID: del.ID,
+	if err := audit.Append(ctx, tx, audit.Event{Action: "docplan.complete", EntityType: projects.TypeDeliverable, EntityID: del.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"version": version}}); err != nil {
 		return nil, err
 	}

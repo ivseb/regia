@@ -36,7 +36,7 @@ type controlRoomOut struct {
 	Ranking      *portfolio.Ranking  `json:"ranking"`
 	// BudgetOrigin: allocation | fiscal_year | plafond (proposto, non ancora collegato) | simulation | manual | none.
 	BudgetOrigin string                            `json:"budget_origin"`
-	Plafond      *controlRoomCeiling               `json:"plafond"`
+	Plafond      *controlRoomCeiling               `json:"ceiling"`
 	Rows         map[string]*controlRoomRow        `json:"rows"`
 	Windows      map[string]planning.RequestWindow `json:"windows"`
 	Weeks        []string                          `json:"weeks"`
@@ -76,7 +76,7 @@ func (s *Server) getCab(w http.ResponseWriter, r *http.Request, p *auth.Principa
 			if rk, err = s.rankingScopedIn(r, p, tx, &base, pl.ID); err != nil {
 				return nil, err
 			}
-			out.BudgetOrigin = "plafond"
+			out.BudgetOrigin = "ceiling"
 		default:
 			out.BudgetOrigin = "none"
 		}

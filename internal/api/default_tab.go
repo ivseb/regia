@@ -435,7 +435,7 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 					a.Tab = g.Remedy.Target
 				case g.Remedy != nil && (g.Remedy.Kind == "field" || g.Remedy.Kind == "estimate"):
 					a.Tab = "details"
-				case g.Remedy == nil && (g.Key == "campi" || g.Key == "campi_esito"):
+				case g.Remedy == nil && (g.Key == "required_fields" || g.Key == "outcome_fields"):
 					a.Tab = "details"
 				}
 				out.Missing = append(out.Missing, a)

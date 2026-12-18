@@ -37,22 +37,22 @@ func impactsRules(text string) Step {
 		k, _, _ := strings.Cut(strings.TrimSpace(part), " ")
 		return k
 	}
-	for _, m := range impAssetRe.FindAllStringSubmatch(bl["asset_citati"], -1) {
+	for _, m := range impAssetRe.FindAllStringSubmatch(bl["cited_assets"], -1) {
 		for _, part := range strings.Split(m[2], "; ") {
 			if k := firstKey(part); k != "" {
 				add(k, "L'asset citato «"+m[1]+"» la comprende.", "high", "asset")
 			}
 		}
 	}
-	for _, m := range impSimilarRe.FindAllStringSubmatch(bl["richieste_simili"], -1) {
+	for _, m := range impSimilarRe.FindAllStringSubmatch(bl["similar_requests"], -1) {
 		for _, part := range strings.Split(m[1], "; ") {
 			if k := firstKey(part); k != "" {
 				add(k, "Le richieste simili l'hanno impattata.", "high", "similar")
 			}
 		}
 	}
-	req := strings.ToLower(bl["richiesta"])
-	cat := impCatRe.FindAllStringSubmatch(bl["catalogo"], -1)
+	req := strings.ToLower(bl["request"])
+	cat := impCatRe.FindAllStringSubmatch(bl["catalog"], -1)
 	for _, m := range cat {
 		for _, w := range strings.Fields(strings.ToLower(m[2])) {
 			if len([]rune(w)) >= 5 && strings.Contains(req, w) {
@@ -71,7 +71,7 @@ func impactsRules(text string) Step {
 			}
 		}
 	}
-	if m := impCatRe.FindStringSubmatch(bl["gia_impattate"]); m != nil {
+	if m := impCatRe.FindStringSubmatch(bl["already_impacted"]); m != nil {
 		out = append(out, map[string]any{"application": m[1], "reason": "Già impattata.", "sources": []string{"text"}, "confidence": "high"})
 	}
 	out = append(out, map[string]any{"application": "APP-999", "reason": "Applicazione inventata.", "sources": []string{"catalog"}, "confidence": "medium"})

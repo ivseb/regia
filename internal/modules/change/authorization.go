@@ -63,7 +63,7 @@ func (s *Service) authorize(ctx context.Context, tx pgx.Tx, ev engine.Transition
 }
 
 // viaOf: dal passaggio senza approvazione il modello standard; dopo un'approvazione, chi ha deciso per ultimo:
-// un organo «cab» (CAB), un organo «cab_emergency» o «cab_emergenza» (CAB ristretto), un ruolo o una persona
+// un organo «cab» (CAB), un organo «cab_emergency» (CAB ristretto), un ruolo o una persona
 // (responsabile). Il riferimento è il modello (campo modello_standard) o la richiesta di approvazione, o la
 // seduta se la decisione è stata presa in seduta.
 func (s *Service) viaOf(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) (via, ref string, err error) {

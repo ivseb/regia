@@ -248,12 +248,12 @@ func autoBackup(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, owne
 		Passphrase: pass, Version: version, Commit: commit, Log: log,
 	}, bs.Dir, bs.Keep)
 	if auto != nil && auto.Result != nil {
-		log.Info("backup automatico scritto", "file", auto.Result.Path, "dimensione", humanBytes(auto.Result.Bytes), "allegati", auto.Result.Files)
+		log.Info("backup automatico scritto", "file", auto.Result.Path, "size", humanBytes(auto.Result.Bytes), "attachments", auto.Result.Files)
 		for _, n := range auto.Removed {
 			log.Info("backup automatico vecchio rimosso", "file", n)
 		}
 		if err != nil { // solo la pulizia dei vecchi è fallita: il backup c'è
-			log.Warn("pulizia dei backup automatici vecchi", "errore", err)
+			log.Warn("pulizia dei backup automatici vecchi", "error", err)
 			return nil
 		}
 	}

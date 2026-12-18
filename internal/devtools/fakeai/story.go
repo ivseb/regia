@@ -40,7 +40,7 @@ func storiesRules(text string) Step {
 			"criteria": []string{item + " funziona come descritto", "In caso di errore compare un messaggio chiaro"},
 			"points":   3, "reason": "Punto dell'epic: " + item, "confidence": "high"})
 	}
-	if m := stAppRe.FindStringSubmatch(bl["applicazioni"]); m != nil {
+	if m := stAppRe.FindStringSubmatch(bl["applications"]); m != nil {
 		out = append(out, map[string]any{"title": "Adeguare " + m[2], "description": "L'applicazione " + m[1] + " è coinvolta dall'epic.",
 			"criteria": "1. Le funzioni esistenti di " + m[2] + " continuano a funzionare\n2. Il rilascio è documentato",
 			"points":   "5", "reason": "Applicazione coinvolta " + m[1] + ".", "confidence": "medium"})
@@ -51,7 +51,7 @@ func storiesRules(text string) Step {
 				"criteria": []string{"La funzione descritta dall'epic è disponibile"}, "reason": "Dal titolo.", "confidence": "low"})
 		}
 	}
-	if m := stExistingRe.FindStringSubmatch(bl["story_esistenti"]); m != nil {
+	if m := stExistingRe.FindStringSubmatch(bl["existing_stories"]); m != nil {
 		out = append(out, map[string]any{"title": "Come cliente voglio " + strings.ToUpper(m[2]), "description": "Doppione.",
 			"criteria": []string{"Uguale"}, "reason": "Doppione di " + m[1] + ".", "confidence": "high"})
 	}

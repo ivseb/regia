@@ -50,10 +50,10 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
 
   await login(page, "admin");
   await page.goto("/settings/document-plan");
-  const cfg = page.getByTestId("pianodoc-config");
+  const cfg = page.getByTestId("docplan-config");
   await expect(page.getByRole("heading", { name: "Piano documentale", level: 1 })).toBeVisible();
   // una riga per documento in tabella; si apre per cambiarlo, e «Serve quando» si sceglie da tendine.
-  const ui_row = cfg.getByTestId("pianodoc-row").filter({ hasText: `Piano di collaudo ${sfx}` });
+  const ui_row = cfg.getByTestId("docplan-row").filter({ hasText: `Piano di collaudo ${sfx}` });
   await expect(ui_row).toHaveCount(1);
   await expect(ui_row).toContainText("Taglia");
   const groups = cfg.getByRole("group", { name: "Quando serve il documento" });
@@ -64,16 +64,16 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
   await groups.getByRole("button", { name: /^Tutti/ }).click();
   await photo(page, "piano-config");
   await ui_row.getByRole("button", { name: /^Modifica/ }).click();
-  const editor = cfg.getByTestId("pianodoc-editor");
+  const editor = cfg.getByTestId("docplan-editor");
   await expect(editor.getByLabel("Nome del documento")).toHaveValue(`Piano di collaudo ${sfx}`);
-  await expect(editor.getByTestId("pianodoc-condizione")).toBeVisible();
+  await expect(editor.getByTestId("docplan-condition")).toBeVisible();
   // cambiare qualcosa mostra «Cosa cambia se salvi»; si salva e compare la versione.
   await editor.getByLabel("Fase entro cui serve").fill("Collaudo");
-  await expect(page.getByTestId("pianodoc-cambia")).toContainText(`Piano di collaudo ${sfx}`);
+  await expect(page.getByTestId("docplan-change")).toContainText(`Piano di collaudo ${sfx}`);
   await page.getByRole("button", { name: "Salva", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: /Salvato: il piano è alla versione/ })).toBeVisible();
-  await page.getByTestId("pianodoc-storico").getByText("Versioni precedenti").click();
-  await expect(page.getByTestId("pianodoc-storico").getByText("in vigore")).toBeVisible();
+  await page.getByTestId("docplan-history").getByText("Versioni precedenti").click();
+  await expect(page.getByTestId("docplan-history").getByText("in vigore")).toBeVisible();
   await photo(page, "piano-config-versioni");
 
   const p = await call<{ key: string; id: string }>(req, "POST", "/api/v1/projects", {
@@ -172,7 +172,7 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
 
   // Modelli di piano: se ne aggiunge uno con il cancello.
   await page.goto("/settings/plan-templates");
-  const mod = page.getByTestId("pianodoc-modelli");
+  const mod = page.getByTestId("docplan-templates-list");
   await mod.getByRole("button", { name: "Aggiungi un modello" }).click();
   const form = mod.getByRole("form", { name: "Modello di piano" });
   await form.getByLabel("Nome", { exact: true }).fill(`Ciclo ${sfx}`);

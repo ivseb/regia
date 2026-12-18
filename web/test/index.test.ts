@@ -108,7 +108,7 @@ test("«Cosa vuoi fare?» mostra solo ciò che la persona può fare", () => {
 
   // La domanda porta alla scheda giusta, con l'aiuto quando il link da solo non basta.
   const q = tutte.find((d) => d.id === "azDomanda")!;
-  assert.equal(q.to, "/settings/actions/domanda");
+  assert.equal(q.to, "/settings/actions/question");
   assert.match(q.hint ?? "", /Valutazioni/);
   // Una domanda per compito: niente doppioni dell'azione pronta, «Decidere chi approva» porta a «Chi approva».
   const allIds = ids(tutte);
