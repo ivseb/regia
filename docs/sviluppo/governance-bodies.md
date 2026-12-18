@@ -31,7 +31,7 @@ Il modulo `governance` gestisce gli organi collegiali (comitato investimenti, st
 - **Seduta** (`meetings`): organo, data, luogo, link, stato, capienza (se è una finestra), presenze, punti (`meeting_items`) con decisione, verbale.
 - **Stati della seduta:** pianificata → convocata → svolta → verbalizzata; annullata. Da pianificata si va a convocata, svolta o annullata; da convocata a svolta o annullata; «verbalizzata» si raggiunge solo approvando il verbale.
 - **Decisioni** su un punto: `approved`, `approved_with_conditions`, `rejected`, `deferred`, `informational` (presa d'atto).
-- **Scopi di un punto:** `decisione`, `ratifica`, `revisione_a_posteriori`, `campione`, `informazione`, `revoca`.
+- **Scopi di un punto:** `decisione`, `ratifica`, `post_review`, `campione`, `informazione`, `revoca`.
 - **Correzioni** (`meeting_decision_corrections`), **proposte** al comitato, **prenotazioni** di una finestra (stati `booked`, `held`, `cancelled`) con esito promesso e consegnato.
 - **Permessi:** `portfolio.admin` e il responsabile dell'area governance (`engine.RequireConfigure` con `AreaGovernance`) creano e configurano; `element.read` legge; gestiscono una seduta il presidente, il segretario e `portfolio.admin` (`CanManage`).
 
@@ -43,14 +43,14 @@ Il modulo `governance` gestisce gli organi collegiali (comitato investimenti, st
 - **Decisione:** a seduta svolta, da presidente o segretario. Serve il quorum, tranne per la presa d'atto. Se il punto ha un passo di approvazione attivo dell'organo la decisione lo chiude (`approval.Decide`) e la richiesta avanza; senza passo attivo la decisione resta agli atti ma non sposta nulla, e il segretario lo sa prima del clic.
 - **Correzione:** a seduta svolta, prima dell'approvazione del verbale, presidente o segretario cambiano una decisione sempre con motivazione. Il passo si riapre (`ReopenStep`) e si decide di nuovo.
 - **Verbale:** la bozza nasce da presenze e decisioni, il segretario la corregge, il presidente la approva; approvato non si modifica più.
-- **Ratifica:** con `ratify_offsession` i passi decisi fuori seduta da un membro tornano alla seduta successiva (scopo `ratifica`). Esiti `ratificata` e `non_ratificata`; la non ratifica non annulla nulla ma lascia un'attività, avvisa il richiedente e crea il fatto `ratifica_negata`.
+- **Ratifica:** con `ratify_offsession` i passi decisi fuori seduta da un membro tornano alla seduta successiva (scopo `ratifica`). Esiti `ratificata` e `non_ratificata`; la non ratifica non annulla nulla ma lascia un'attività, avvisa il richiedente e crea il fatto `ratification_denied`.
 - **Proposte:** chi segue la richiesta (demand manager, PMO, amministratore) non mette un punto in agenda: propone una domanda («che cosa si chiede di decidere»), il segretario (o il presidente se manca) la aggiunge alla prossima seduta o la rifiuta; chi propone può ritirarla. Non si propone se l'organo non ha né presidente né segretario o se non c'è una seduta futura, né se esiste già una proposta aperta.
 - **Agenda prenotabile:**
   - un organo prenotabile pubblica finestre (sedute con capienza 1-50), una per settimana su un giorno e un'ora fissi, da 1 a 52 settimane, durata 5-720 minuti; ripubblicare la stessa data non duplica; una finestra non può stare nel passato;
   - prenota chi può modificare l'elemento; il tipo ammesso è un progetto, una richiesta o un work package; un elemento non si prenota due volte nella stessa finestra né in due finestre dello stesso organo;
   - gli allegati scelti devono essere dell'iniziativa;
   - prenotare crea il punto con scopo `decisione` (o si aggancia a quello già iscritto); dopo la seduta non si annulla più;
-  - a seduta svolta presidente o segretario promettono la data dell'esito (non prima della seduta) e poi lo consegnano; la data diventa una scadenza (sollecito il giorno prima e il giorno dopo), una milestone del progetto e un fatto per regole e cancelli (`organo.esito_atteso`, `organo.esito_in_ritardo`).
+  - a seduta svolta presidente o segretario promettono la data dell'esito (non prima della seduta) e poi lo consegnano; la data diventa una scadenza (sollecito il giorno prima e il giorno dopo), una milestone del progetto e un fatto per regole e cancelli (`board.outcome_due`, `board.outcome_late`).
 - **Riunire organi:** il secondo organo viene svuotato (membri, gruppi, sedute, finestre con le prenotazioni) e archiviato.
 - **Estensioni:** altri moduli si agganciano con `gov.Compose` e `gov.OnDecision(scopo, …)`; il progetto registra la milestone «Esito <organo>» con una funzione iniettata dal livello API.
 

@@ -57,7 +57,7 @@ Il modulo `finance` tiene tutto ciò che riguarda il denaro: esercizi, categorie
 - **Restituzione:** «Chiudi e restituisci» riporta al padre `stanziato − ripartito ai figli − max(ordini aperti, consuntivo)` per ogni nodo dell'elemento in un periodo non chiuso, in un solo gruppo di movimenti, e scollega i budget dai nodi.
 - **Earned value:** opzionale per progetto. BAC è il budget di baseline o l'approvato; PV segue le date e le stime degli impatti; EV segue il metodo (`percent_complete`, `milestones`, `work_packages`).
 - **Avvisi di fine periodo:** a `warn_days` giorni dalla chiusura chi è responsabile di un'unità con residuo non impegnato riceve una notifica, una volta per periodo e nodo.
-- **Fatti per le condizioni** (sul tipo `business_request`): `budget_approvato`, `consuntivo`, `consumo_budget`.
+- **Fatti per le condizioni** (sul tipo `business_request`): `approved_budget`, `actual`, `budget_consumption`.
 
 ## Prove
 - Integrazione: `internal/itest/finance_test.go`, `budget_test.go`, `budget2_test.go`, `budget_catena_test.go`, `budget_amount_test.go`, `budget_fiscal_year_test.go`, `budget_ceilings_test.go`, `budget_transfers_test.go`, `budget_tranche_test.go`, `budget_link_test.go`, `budget_proposal_test.go`, `budget_conditions_test.go`, `budget_help_test.go`, `budget_over_node_test.go`, `ranking_budget_fiscal_year_test.go`, `hours_import_test.go`, `admin_decides_approvals_test.go`.

@@ -411,7 +411,7 @@ Ogni sezione compare solo se ha qualcosa per te. La Panoramica del progetto most
 - bug, vulnerabilità, hotspot da rivedere, code smell, copertura, duplicazioni e rating;
 - la data dell'ultima analisi e il link al progetto in Sonar.
 
-**Regola «Qualità del codice» nel gate.** Il gate di rilascio può chiedere il quality gate di Sonar superato per tutti i progetti dell'applicazione, anche con un'analisi non più vecchia di tanti giorni. Per regole più fini ci sono i fatti `sonar_*`, per esempio `sonar_copertura: >=80` in una condizione. → [Gate di rilascio e condizioni](devsecops-sonar.md#7-gate-di-rilascio-e-condizioni)
+**Regola «Qualità del codice» nel gate.** Il gate di rilascio può chiedere il quality gate di Sonar superato per tutti i progetti dell'applicazione, anche con un'analisi non più vecchia di tanti giorni. Per regole più fini ci sono i fatti `sonar_*`, per esempio `sonar_coverage: >=80` in una condizione. → [Gate di rilascio e condizioni](devsecops-sonar.md#7-gate-di-rilascio-e-condizioni)
 
 ## 1 dicembre 2026: story proposte dall'AI dall'epic
 

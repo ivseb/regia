@@ -77,15 +77,15 @@ Sulla **mappa**, l'interruttore «Continuità» mostra gli RTO sui nodi e colora
 ## Regole e automazioni
 Le condizioni di processi, regole e automazioni possono usare questi fatti:
 - **sull'applicazione:**
-  - `rto_richiesto_minuti`, `rpo_richiesto_minuti`;
-  - `rto_incoerente`;
-  - `continuita_problemi`;
-  - `ultimo_test_giorni`;
-  - `piano_continuita`;
-  - `funzione_critica_bia`;
-- **sulla capability:** `bia_critica`, `mtpd_minuti`, `rto_richiesto_minuti`, `bia_giorni`.
+  - `required_rto_minutes`, `required_rpo_minutes`;
+  - `rto_inconsistent`;
+  - `continuity_issues`;
+  - `last_test_days`;
+  - `continuity_plan`;
+  - `bia_critical_function`;
+- **sulla capability:** `bia_critical`, `mtpd_minutes`, `required_rto_minutes`, `bia_days`.
 
-Per esempio, `ultimo_test_giorni: >330 funzione_critica_bia: sì` può avvisare l'owner un mese prima che il test scada.
+Per esempio, `last_test_days: >330 bia_critical_function: sì` può avvisare l'owner un mese prima che il test scada.
 
 ## Permessi
 | Permesso | Cosa consente |

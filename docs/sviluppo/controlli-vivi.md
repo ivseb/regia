@@ -18,11 +18,11 @@ non ce n'è nessuna, tutte le applicazioni), in `internal/modules/grc/living.go`
 
 | Fatto | Da dove |
 | --- | --- |
-| `vuln_critiche_scadute`, `vuln_scadute` | `findings` aperti con `due_at` passata (stesse fasi di `devsecops/vulnfacts.go`) |
-| `gate_superati_90g`, `gate_falliti_90g` | `gate_decisions` degli ultimi 90 giorni |
-| `rilasci_approvati_90g`, `rilasci_senza_sbom` | `releases` in produzione degli ultimi 90 giorni, con o senza `sboms` della stessa versione |
-| `giorni_riesame_accessi` | ultima evidenza valida del collettore `iam.access_review` (assente se non c'è) |
-| `evidenze_valide`, `evidenze_scadute` | evidenze del controllo |
+| `vuln_critical_overdue`, `vuln_overdue` | `findings` aperti con `due_at` passata (stesse fasi di `devsecops/vulnfacts.go`) |
+| `gates_passed_90d`, `gates_failed_90d` | `gate_decisions` degli ultimi 90 giorni |
+| `releases_approved_90d`, `releases_without_sbom` | `releases` in produzione degli ultimi 90 giorni, con o senza `sboms` della stessa versione |
+| `access_review_days` | ultima evidenza valida del collettore `iam.access_review` (assente se non c'è) |
+| `valid_evidence`, `expired_evidence` | evidenze del controllo |
 
 Il riesame degli accessi lo alimentano le campagne della [revisione degli accessi](revisione-accessi.md), che alla
 chiusura registrano un'evidenza del collettore `iam.access_review`. Resta possibile anche un collettore esterno

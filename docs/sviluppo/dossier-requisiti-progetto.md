@@ -23,7 +23,7 @@ sola lettura, letto da `ext_application`).
 - **Da rivedere.** Se un dato cambia, le valutazioni concluse (non sostituite) che lo usavano si segnano da rivedere,
   con il dato, la domanda, prima e dopo. Non si segna la valutazione che ha scritto il dato, né quando il nuovo valore
   coincide con la risposta. L'aggancio è `eng.OnFieldsChanged` (campi di elemento) e `eng.OnApplicationChanged`
-  (dati dell'applicazione, chiamato da `architecture.UpdateApplication`). Il fatto `valutazioni_da_rivedere` conta le
+  (dati dell'applicazione, chiamato da `architecture.UpdateApplication`). Il fatto `assessments_to_review` conta le
   valutazioni da rivedere su richiesta, impatto, progetto e work package. Il team le trova nella coda `revisit` della inbox.
   `POST /api/v1/reviews/{ref}/revisit/clear` `{"note": "..."}` toglie il segno: la nota è obbligatoria (massimo 10000 caratteri)
   e resta nella storia e nell'audit. Possono farlo il team, il referente, il responsabile e l'amministratore.

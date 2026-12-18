@@ -12,7 +12,7 @@ Un modello di change standard dice, una volta per tutte, quando un change si pu�
   - `compose.go`: punti automatici dell'ordine del giorno del CAB;
   - `starter/change_model_standard.json`: processo di partenza.
 - Rotte in `internal/api/cab.go` (`cabInit`): `GET|POST /api/v1/change-models`, `POST /change-models/preview`, `GET|PATCH /change-models/{ref}`, `POST /change-models/{ref}/revocation`. Passare da una fase all'altra usa le transizioni generiche degli elementi.
-- Collegamenti: `change.Service.ConnectModels` imposta `change.ModelCheck` (fatto `modello_standard_valido`); `risk.UseChangeModels` fa arrivare qui i collegamenti tra incidente e change.
+- Collegamenti: `change.Service.ConnectModels` imposta `change.ModelCheck` (fatto `standard_model_valid`); `risk.UseChangeModels` fa arrivare qui i collegamenti tra incidente e change.
 - Migrazioni: `0324_modelli_change_standard.sql` (tabella `ext_change_model`), `0326_approvazione_modello_change.sql`, `0424_cab_revisioni.sql`.
 - Web: `web/src/pages/cab/StandardModels.tsx`, client `web/src/cabApi.ts`; rotta `/settings/change/models`. Testi: `web/src/i18n/{it,en}/cab-models.ts`.
 
@@ -22,12 +22,12 @@ Un modello di change standard dice, una volta per tutte, quando un change si pu�
 - **Processo di partenza** (`change_model_standard`): Bozza → In approvazione → Approvato; fuori percorso Revocato e Scaduto. Da Approvato, Revocato e Scaduto si torna a Bozza. Cancello: la condizione deve essere scritta.
 - **Politica «Approvazione del modello standard»:** stage «In approvazione», un passo con l'organo `cab`. Esiti: approva → Approvato, respingi o rinvia → Bozza.
 - **Relazione** `caused_by_change` (incidente → change), creata in `Provision`.
-- **Fatti del modello** (per gate e politiche): `condizione`, `scadenza`, `scaduto`, `campione`, `revoca_proposta`.
+- **Fatti del modello** (per gate e politiche): `condition`, `due_date`, `overdue`, `sample`, `revocation_proposed`.
 - **Permessi:** `element.write` per creare, modificare e proporre la revoca. La lettura passa dal permesso degli elementi.
 
 ## Regole
 - **Quando un modello vale** (`Check`): è «approvato» (stato nella categoria `done`), non scaduto, senza revoca proposta, con una condizione non vuota vera sui fatti del change; se ha una finestra, il change deve averne una e il suo inizio deve cadere dentro. Il risultato è `ok` più una frase del perché. Un modello che non esiste dà `ok` falso, non un errore.
-- **Fatti usati dalla condizione:** quelli del change (campi a scelta con il loro nome) più quelli aggiunti da `change.conditionFacts`: `applicazione.criticita`, `applicazione.esposizione`, `cve_bloccanti_aperte`, `deroghe_aperte`, `controlli_pipeline_verdi`; `change.checkModel` li prende senza rientrare nel controllo del modello.
+- **Fatti usati dalla condizione:** quelli del change (campi a scelta con il loro nome) più quelli aggiunti da `change.conditionFacts`: `applicazione.criticita`, `applicazione.esposizione`, `open_blocking_cves`, `open_waivers`, `green_pipeline_controls`; `change.checkModel` li prende senza rientrare nel controllo del modello.
 - **Modifica:** la definizione si cambia solo in una fase di categoria `todo` (bozza). Un modello approvato non si modifica: si riapre come bozza e il CAB lo approva di nuovo. Riaprirlo cancella la proposta di revoca.
 - **Separazione dei compiti:** chi ha proposto il modello non lo approva (`SeparateRequester` sul soggetto `change_model`).
 - **Anteprima:** `PreviewCondition` valuta la condizione sui change esistenti (al massimo 500) e risponde «oggi vera per N su M»; una condizione non valida non è un errore HTTP, la risposta dice perché. `ValidateCondition` controlla la sintassi e che i fatti citati esistano.

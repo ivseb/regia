@@ -25,16 +25,16 @@ Il modulo tiene due cose in comune a deroghe ai requisiti, eccezioni sulle vulne
 - **Permessi:** la coda chiede `element.read`. Le classi si creano e si modificano con `tenant.admin`, `process.admin` o `devsecops.admin`.
 
 ## Regole
-- **Assegnazione della classe** (`Assign`): vale la prima, per ordinale, che si applica al tipo di richiesta e la cui condizione è vera sui fatti del caso: `tipo`, `gravita`, `livello_rischio`, `criticita`, `rinnovo`. Se nessuna classe vale, restano i massimi di sempre. Il caso passa a «Chi approva» anche come `classe_deroga` (`Case.Extra`).
+- **Assegnazione della classe** (`Assign`): vale la prima, per ordinale, che si applica al tipo di richiesta e la cui condizione è vera sui fatti del caso: `tipo`, `gravita`, `risk_level`, `criticita`, `rinnovo`. Se nessuna classe vale, restano i massimi di sempre. Il caso passa a «Chi approva» anche come `waiver_class` (`Case.Extra`).
 - **Validazione di una classe:** nome 1-120 caratteri; almeno un tipo ammesso; condizione valida e al massimo 2000 caratteri; durata 1-1095 giorni; rinnovi 0-10; preavviso 0-120 giorni; fonte al massimo 500. Ogni modifica è nell'audit.
-- **Chi decide** non sta nella classe: lo dicono le regole di «Chi approva» con la condizione `classe_deroga`.
+- **Chi decide** non sta nella classe: lo dicono le regole di «Chi approva» con la condizione `waiver_class`.
 - **Finestra di rinnovo** (`CanRenew`): si rinnova se mancano al massimo `notice_days` giorni, o se la scadenza è passata da non più di 30 giorni (`RenewGrace`), e finché i rinnovi fatti non raggiungono il massimo. La coda guarda indietro per 90 giorni (`LookbackDays`).
 - **Azioni sulle righe:** la deroga ha «apri», «rinnova» (se non c'è già un rinnovo in corso) e «revoca» (se in vigore). L'override del gate ha «apri» e «revoca». Le azioni vere stanno nelle rotte dei moduli: la coda dice soltanto quali sono ammesse.
 - **Visibilità:** chi non legge le vulnerabilità vede le tappe che deve fare lui e quelle dei piani del suo team; le eccezioni sulle vulnerabilità sono limitate allo stesso modo (`TeamExceptionSQL`, `vulnScope`). Gli elementi riservati restano nascosti a chi non è autorizzato.
 - **Filtri** della coda: giorni (`Within`), tipo, organo (per id, tipo o nome), stato. I totali per tipo sono calcolati prima del filtro sul tipo. L'ordine è per scadenza e poi per chiave.
 - **`Count`** conta le righe non scadute entro N giorni, per «Da fare».
 - **Nuova sorgente:** chiamare `deadlines.Register` da un `init()` del proprio modulo; la stessa chiave sostituisce la sorgente precedente. Per una riga semplice basta `DueItem`.
-- **Ratifica negata:** `RatificaNegata` dice se un organo ha rifiutato di ratificare una decisione presa fuori seduta, ed è il fatto `ratifica_negata` per i processi.
+- **Ratifica negata:** `RatificaNegata` dice se un organo ha rifiutato di ratificare una decisione presa fuori seduta, ed è il fatto `ratification_denied` per i processi.
 
 ## Prove
 - Integrazione: `internal/itest/waivers_uniform_test.go`; la coda è toccata anche da `todo_sections_test.go`, `grc_compliance_test.go`, `grc_risks_test.go`, `test_security_test.go`, `requirements_test.go`.

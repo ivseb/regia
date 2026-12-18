@@ -106,16 +106,16 @@ Sull'applicazione:
 
 | Fatto | Che cosa |
 |---|---|
-| `sonar_progetti` | progetti Sonar letti (0 se nessuno) |
-| `sonar_gate_superato` | sì se il quality gate è superato da tutti |
-| `sonar_gate_falliti` | progetti con il quality gate non superato |
-| `sonar_bug`, `sonar_vulnerabilita`, `sonar_hotspot_da_rivedere`, `sonar_code_smell` | somme sui progetti |
-| `sonar_copertura` | la copertura più bassa tra i progetti (%) |
-| `sonar_duplicazioni` | la quota di righe duplicate più alta (%) |
-| `sonar_rating_sicurezza` | il rating di sicurezza peggiore (A–E) |
-| `sonar_analisi_giorni` | i giorni dall'analisi più vecchia |
+| `sonar_projects` | progetti Sonar letti (0 se nessuno) |
+| `sonar_gate_passed` | sì se il quality gate è superato da tutti |
+| `sonar_gates_failed` | progetti con il quality gate non superato |
+| `sonar_bug`, `sonar_vulnerabilities`, `sonar_hotspots_to_review`, `sonar_code_smell` | somme sui progetti |
+| `sonar_coverage` | la copertura più bassa tra i progetti (%) |
+| `sonar_duplications` | la quota di righe duplicate più alta (%) |
+| `sonar_security_rating` | il rating di sicurezza peggiore (A–E) |
+| `sonar_analysis_days` | i giorni dall'analisi più vecchia |
 
-Esempi: una regola del gate di tipo **Condizione libera** con `sonar_copertura: >=80`, oppure `sonar_gate_superato: sì sonar_analisi_giorni: <=7`. Senza progetti Sonar esiste solo `sonar_progetti: 0` e le condizioni sugli altri fatti non sono vere.
+Esempi: una regola del gate di tipo **Condizione libera** con `sonar_coverage: >=80`, oppure `sonar_gate_passed: sì sonar_analysis_days: <=7`. Senza progetti Sonar esiste solo `sonar_projects: 0` e le condizioni sugli altri fatti non sono vere.
 
 ## 8. Rete, proxy e certificati
 

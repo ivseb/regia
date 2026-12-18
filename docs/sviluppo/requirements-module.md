@@ -29,7 +29,7 @@ Il modulo tiene i requisiti di una richiesta, di un progetto e di ogni applicazi
 - **Configurazione:** `requirement_catalogs` (versionati), `requirement_settings` (livelli di rischio, durata massima, preavviso, origine del responsabile), politica di approvazione `@exception`, `review_requirement_proposals` (requisiti proposti durante la compilazione di un questionario).
 - **Ruoli sull'elemento:** `requirement_owner` (accetta e realizza), `requirement_verifier` (verifica), `exception_requester` (chi chiede una deroga, che non la approva).
 - **Permessi:** `requirements.admin` per cataloghi, impostazioni e politica (lo ha chi ha `process.admin`); `release.read` per il gate; il resto passa dai permessi degli elementi e dai ruoli sul requisito.
-- **Fatti** per condizioni e cancelli (su richiesta, impatto, progetto, work package): `requisiti`, `requisiti_aperti`, `requisiti_da_verificare`, `requisiti_verificati`, `requisiti_in_deroga`, `deroghe_scadute`, `pronto_al_rilascio`. Sul requisito: `stadio`, `ambito`, `origine`, `categoria`, `verifica`. Sulla deroga: `rischio`, `punteggio_rischio`, `scadenza`, `giorni_alla_scadenza`, `ratifica_negata`.
+- **Fatti** per condizioni e cancelli (su richiesta, impatto, progetto, work package): `requirements`, `open_requirements`, `requirements_to_verify`, `verified_requirements`, `waived_requirements`, `expired_waivers`, `release_ready`. Sul requisito: `stage`, `scope`, `origin`, `category`, `verification`. Sulla deroga: `risk`, `risk_score`, `due_date`, `days_to_due`, `ratification_denied`.
 - **Azioni di processo:** `requirement_stage`, `apply_baseline`, `sync_requirements`, `exception_stage`. Controllo del gate `requisiti_rilascio`.
 
 ## Regole

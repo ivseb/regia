@@ -18,7 +18,7 @@ Senza una classe valgono i limiti generali dell'istanza e i rinnovi sono illimit
 
 ## Chi approva
 
-Nelle regole di «Chi approva» si può chiedere `classe_deroga: nome_della_classe`: così una classe va al comitato, le altre a un referente.
+Nelle regole di «Chi approva» si può chiedere `waiver_class: nome_della_classe`: così una classe va al comitato, le altre a un referente.
 
 ## Rinnovare
 
@@ -26,7 +26,7 @@ Una deroga o un'eccezione si rinnova negli ultimi giorni di preavviso, o fino a 
 
 ## Piano di rimedio
 
-Per le vulnerabilità alte o critiche, al posto di una semplice eccezione si può presentare un **piano di rimedio**: una data obiettivo e una serie di tappe, ciascuna con azione, scadenza e responsabile. Le critiche richiedono una classe che ammetta i piani. Quando una tappa è in ritardo il responsabile riceve un avviso, una volta sola, e l'applicazione riporta il fatto `tappe_in_ritardo`. Chi è responsabile segna la tappa come fatta, con una nota.
+Per le vulnerabilità alte o critiche, al posto di una semplice eccezione si può presentare un **piano di rimedio**: una data obiettivo e una serie di tappe, ciascuna con azione, scadenza e responsabile. Le critiche richiedono una classe che ammetta i piani. Quando una tappa è in ritardo il responsabile riceve un avviso, una volta sola, e l'applicazione riporta il fatto `late_steps`. Chi è responsabile segna la tappa come fatta, con una nota.
 
 ## Scadenze
 

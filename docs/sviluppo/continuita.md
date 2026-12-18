@@ -63,13 +63,13 @@ Il riferimento del problema (`Issue.ref`) è `<code>:<id oggetto>[:<id altro>]`.
 
 Fatti per le condizioni:
 - **Applicazione:**
-  - `rto_richiesto_minuti`, `rpo_richiesto_minuti`;
-  - `rto_incoerente` (sì/no);
-  - `continuita_problemi`;
-  - `ultimo_test_giorni`;
-  - `piano_continuita` (sì/no);
-  - `funzione_critica_bia` (sì/no).
-- **Capability:** `bia_critica`, `mtpd_minuti`, `rto_richiesto_minuti`, `bia_giorni`.
+  - `required_rto_minutes`, `required_rpo_minutes`;
+  - `rto_inconsistent` (sì/no);
+  - `continuity_issues`;
+  - `last_test_days`;
+  - `continuity_plan` (sì/no);
+  - `bia_critical_function` (sì/no).
+- **Capability:** `bia_critical`, `mtpd_minutes`, `required_rto_minutes`, `bia_days`.
 
 ## API (`/api/v1/continuity`)
 Tutte rispondono JSON. Gli errori usano il Problem standard. I minuti sono interi o `null`, le date `AAAA-MM-GG`.
