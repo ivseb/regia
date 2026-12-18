@@ -1,5 +1,7 @@
 # Sviluppo
 
+Per orientarsi nel codice parti da [Architettura del codice](architecture.md) e dalle regole in [AGENTS.md](../AGENTS.md).
+
 ## Requisiti
 - Go (la versione è in `go.mod`; il toolchain si scarica da solo)
 - Node 24 e pnpm (versione in `web/package.json`)
@@ -16,12 +18,13 @@ Persone di prova nel tenant demo: `admin@`, `richiedente@` (solo portale), `dm@`
 Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh http://127.0.0.1:8080` (con il server avviato).
 
 ## Argomenti
+- [Avvio del frontend](sviluppo/bootstrap.md): primo caricamento, sessione, router e come si aggiunge una pagina senza appesantire l'avvio.
 - [Interfaccia](sviluppo/interfaccia.md): design, temi, schermate, barra della query.
 - [Testi e lingue](sviluppo/testi-e-lingue.md): catalogo dei testi, aree registrate in automatico, nuove lingue, formati, testi del server.
 - [Esercizio e dati](sviluppo/esercizio.md): come gira il binario, variabili d'ambiente, regole sui dati, migrazioni, Docker, comandi di amministrazione.
 - [Test e benchmark](sviluppo/test.md): suite Go e frontend, e2e Playwright, benchmark.
 - [Demand e richieste](sviluppo/demand.md): API del demand, processi, impatti, questionari, campi personalizzati, status report.
-- [Valutazione, budget e governo](sviluppo/governance.md): graduatoria, governance, budget e costi, ondata 1 del governo, sintesi di scheda.
+- [Valutazione, budget e governo](sviluppo/governance.md): graduatoria, governance, budget e costi, sintesi di scheda.
 - [Budget collegato all'albero](sviluppo/budget-collegamento.md): «Attinge da» nel budget di un elemento, disponibile del nodo, budget di progetto nella scheda del nodo.
 - [Architettura enterprise](sviluppo/architettura-ea.md): capacità, applicazioni, dipendenze, diagrammi.
 - [Accessi e persone](sviluppo/accessi.md): OIDC, token API, MFA, webhook, permessi lungo i gruppi, moduli per tenant.
@@ -62,6 +65,7 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Tipi del lavoro](sviluppo/tipi-lavoro.md): board, backlog e «Il mio lavoro» per ogni tipo del modulo work, «Nuovo elemento» con i tipi e i campi della board, tipi di sistema archiviabili senza elementi.
 - [Lavoro](sviluppo/lavoro.md): pianificazione e tempo, commenti e notifiche, work management, import, viste salvate, «Da fare», etichette nelle liste (`etichetta:`) e board paginata con tutti gli sprint.
 - [Timesheet nel motore delle approvazioni](sviluppo/timesheet-approvazioni.md): settimana inviata come richiesta `timesheet` in «Le mie approvazioni», deleghe, notifiche di invio ed esito.
+- [Dossier e requisiti sul progetto](sviluppo/dossier-requisiti-progetto.md): risposte dei questionari legate ai dati dichiarati una volta, requisiti su progetto e work package.
 - [Requisiti e gate di rilascio](sviluppo/requisiti.md): requisiti, verifica, deroghe, gate; requisiti veri dalle regole dei questionari (origine `questionnaire`).
 - [AI](sviluppo/ai.md): impostazioni del tenant, adattatori Anthropic e compatibile OpenAI (cache del prompt e streaming), registro e budget, strumenti con i permessi della persona, assistente, domande sul grafo, server MCP, wiki personale, GRC assistito (collegamenti evidenza → controllo, bozze di policy e runbook, notifica DORA), questionari precompilati con fonte e confidenza, casi di test dalla story, resa delle proposte, regressione per rischio, ragionamento configurabile, fornitore finto ([guida per chi amministra](ai.md), [collegare i client MCP](ai-mcp.md)).
 - [DevSecOps](sviluppo/devsecops.md): vulnerabilità, connettori GitHub, GitLab, Gitea, ServiceNow, ALM/Quality Center e SonarQube in lettura ([guida Gitea](devsecops-gitea.md), [ServiceNow](devsecops-servicenow.md), [ALM](devsecops-alm.md), [Sonar](devsecops-sonar.md)), gate, politica della pipeline, DORA.
