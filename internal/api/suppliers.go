@@ -13,6 +13,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
+	"regia/internal/modules/suppliers"
 	"regia/internal/platform/admin"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
@@ -124,88 +125,9 @@ func canManageSuppliers(p *auth.Principal) bool {
 	return p.Can(rbac.TenantAdmin) || p.Can(rbac.DevsecopsAdmin)
 }
 
-type supplierRow struct {
-	ID          string     `json:"id"`
-	Name        string     `json:"name"`
-	Note        string     `json:"note"`
-	ArchivedAt  *time.Time `json:"archived_at"`
-	CreatedAt   time.Time  `json:"created_at"`
-	People      int        `json:"people"`
-	ActiveApps  int        `json:"active_applications"`
-	NextEndDate *string    `json:"next_end"`
-}
-
-type supplierPerson struct {
-	ID     string `json:"id"`
-	Name   string `json:"display_name"`
-	Email  string `json:"email"`
-	Status string `json:"status"`
-}
-
-type supplierAssignment struct {
-	ID         string     `json:"id"`
-	SupplierID string     `json:"supplier_id"`
-	Supplier   string     `json:"supplier"`
-	AppID      string     `json:"application_id"`
-	AppKey     string     `json:"application_key"`
-	App        string     `json:"application"`
-	StartsOn   string     `json:"starts_on"`
-	EndsOn     string     `json:"ends_on"`
-	Note       string     `json:"note"`
-	GrantedBy  *string    `json:"granted_by"`
-	CreatedAt  time.Time  `json:"created_at"`
-	RevokedAt  *time.Time `json:"revoked_at"`
-	RevokedBy  *string    `json:"revoked_by"`
-	RevokeNote string     `json:"revoke_note"`
-	State      string     `json:"state"` // active | scheduled | expired | revoked
-}
-
-const supplierRowSQL = `
-	select s.id::text, s.name, s.note, s.archived_at, s.created_at,
-	       (select count(*) from supplier_members sm join members m on m.tenant_id = sm.tenant_id and m.id = sm.member_id
-	          where sm.supplier_id = s.id and m.status in ('active', 'invited'))::int,
-	       (select count(distinct sa.application_element_id) from supplier_assignments sa where sa.supplier_id = s.id
-	          and sa.revoked_at is null and current_date >= sa.starts_on and current_date < sa.ends_on)::int,
-	       (select to_char(min(sa.ends_on), 'YYYY-MM-DD') from supplier_assignments sa where sa.supplier_id = s.id
-	          and sa.revoked_at is null and current_date < sa.ends_on)
-	from suppliers s`
-
-func scanSupplier(row pgx.Row) (supplierRow, error) {
-	var o supplierRow
-	err := row.Scan(&o.ID, &o.Name, &o.Note, &o.ArchivedAt, &o.CreatedAt, &o.People, &o.ActiveApps, &o.NextEndDate)
-	return o, err
-}
-
-const assignmentSQL = `
-	select sa.id::text, s.id::text, s.name, e.id::text, e.ref, e.title, to_char(sa.starts_on, 'YYYY-MM-DD'), to_char(sa.ends_on, 'YYYY-MM-DD'),
-	       sa.note, g.display_name, sa.created_at, sa.revoked_at, rv.display_name, sa.revoke_note,
-	       case when sa.revoked_at is not null then 'revoked'
-	            when current_date < sa.starts_on then 'scheduled'
-	            when current_date >= sa.ends_on then 'expired' else 'active' end
-	from supplier_assignments sa
-	join suppliers s on s.tenant_id = sa.tenant_id and s.id = sa.supplier_id
-	join elements e on e.tenant_id = sa.tenant_id and e.id = sa.application_element_id
-	left join members g on g.tenant_id = sa.tenant_id and g.id = sa.granted_by
-	left join members rv on rv.tenant_id = sa.tenant_id and rv.id = sa.revoked_by`
-
-func scanAssignments(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]supplierAssignment, error) {
-	rows, err := tx.Query(ctx, assignmentSQL+" "+where, args...)
-	if err != nil {
-		return nil, err
-	}
-	out := []supplierAssignment{}
-	for rows.Next() {
-		var a supplierAssignment
-		if err := rows.Scan(&a.ID, &a.SupplierID, &a.Supplier, &a.AppID, &a.AppKey, &a.App, &a.StartsOn, &a.EndsOn, &a.Note, &a.GrantedBy,
-			&a.CreatedAt, &a.RevokedAt, &a.RevokedBy, &a.RevokeNote, &a.State); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		out = append(out, a)
-	}
-	rows.Close()
-	return out, rows.Err()
-}
+type supplierRow = suppliers.Row
+type supplierPerson = suppliers.Person
+type supplierAssignment = suppliers.Assignment
 
 func isUniqueViolation(err error) bool {
 	var pg *pgconn.PgError
@@ -218,21 +140,8 @@ func (s *Server) listSuppliers(w http.ResponseWriter, r *http.Request, p *auth.P
 		return
 	}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		rows, err := tx.Query(r.Context(), supplierRowSQL+" order by s.archived_at nulls first, lower(s.name)")
-		if err != nil {
-			return nil, err
-		}
-		items := []supplierRow{}
-		for rows.Next() {
-			o, err := scanSupplier(rows)
-			if err != nil {
-				rows.Close()
-				return nil, err
-			}
-			items = append(items, o)
-		}
-		rows.Close()
-		return map[string]any{"items": items}, rows.Err()
+		items, err := suppliers.List(r.Context(), tx)
+		return map[string]any{"items": items}, err
 	})
 }
 
@@ -269,9 +178,8 @@ func (s *Server) createSupplier(w http.ResponseWriter, r *http.Request, p *auth.
 			return nil, err
 		}
 		note := clip.TrimmedRunes(sqlval.Deref(in.Note), 2000)
-		var id string
-		if err := tx.QueryRow(ctx, `insert into suppliers (tenant_id, name, note, created_by) values (app_tenant(), $1, $2, nullif($3, '')::uuid) returning id::text`,
-			name, note, p.MemberID).Scan(&id); err != nil {
+		id, err := suppliers.Create(ctx, tx, name, note, p.MemberID)
+		if err != nil {
 			if isUniqueViolation(err) {
 				return nil, engine.InvalidCode("validation.supplier_exists", "name", "esiste già un fornitore con questo nome")
 			}
@@ -280,7 +188,7 @@ func (s *Server) createSupplier(w http.ResponseWriter, r *http.Request, p *auth.
 		if err := s.supplierAudit(ctx, tx, r, p, "supplier.create", id, map[string]any{"name": name}); err != nil {
 			return nil, err
 		}
-		return scanSupplier(tx.QueryRow(ctx, supplierRowSQL+" where s.id = $1", id))
+		return suppliers.ByID(ctx, tx, id)
 	})
 }
 
@@ -291,33 +199,18 @@ func (s *Server) getSupplier(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ctx := r.Context()
-		sup, err := scanSupplier(tx.QueryRow(ctx, supplierRowSQL+" where s.id::text = $1", r.PathValue("id")))
+		sup, err := suppliers.ByIDText(ctx, tx, r.PathValue("id"))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}
 		if err != nil {
 			return nil, err
 		}
-		rows, err := tx.Query(ctx, `select m.id::text, m.display_name, coalesce(m.email, ''), m.status
-			from supplier_members sm join members m on m.tenant_id = sm.tenant_id and m.id = sm.member_id
-			where sm.supplier_id = $1 order by m.status = 'active' desc, lower(m.display_name)`, sup.ID)
+		people, err := suppliers.People(ctx, tx, sup.ID)
 		if err != nil {
 			return nil, err
 		}
-		people := []supplierPerson{}
-		for rows.Next() {
-			var o supplierPerson
-			if err := rows.Scan(&o.ID, &o.Name, &o.Email, &o.Status); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			people = append(people, o)
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return nil, err
-		}
-		as, err := scanAssignments(ctx, tx, "where sa.supplier_id = $1 order by sa.revoked_at is not null, sa.ends_on desc, lower(e.title)", sup.ID)
+		as, err := suppliers.AssignmentsOfSupplier(ctx, tx, sup.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -337,8 +230,8 @@ func (s *Server) updateSupplier(w http.ResponseWriter, r *http.Request, p *auth.
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ctx := r.Context()
 		id := r.PathValue("id")
-		var cur string
-		if err := tx.QueryRow(ctx, "select id::text from suppliers where id::text = $1 for update", id).Scan(&cur); errors.Is(err, pgx.ErrNoRows) {
+		cur, err := suppliers.LockID(ctx, tx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		} else if err != nil {
 			return nil, err
@@ -349,7 +242,7 @@ func (s *Server) updateSupplier(w http.ResponseWriter, r *http.Request, p *auth.
 			if err != nil {
 				return nil, err
 			}
-			if _, err := tx.Exec(ctx, "update suppliers set name = $2 where id = $1", cur, name); err != nil {
+			if err := suppliers.Rename(ctx, tx, cur, name); err != nil {
 				if isUniqueViolation(err) {
 					return nil, engine.InvalidCode("validation.supplier_exists", "name", "esiste già un fornitore con questo nome")
 				}
@@ -358,14 +251,14 @@ func (s *Server) updateSupplier(w http.ResponseWriter, r *http.Request, p *auth.
 			payload["name"] = name
 		}
 		if in.Note != nil {
-			if _, err := tx.Exec(ctx, "update suppliers set note = $2 where id = $1", cur, clip.TrimmedRunes(*in.Note, 2000)); err != nil {
+			if err := suppliers.SetNote(ctx, tx, cur, clip.TrimmedRunes(*in.Note, 2000)); err != nil {
 				return nil, err
 			}
 			payload["note"] = true
 		}
 		if in.Archived != nil {
 			// Archiviato, il fornitore perde subito il perimetro (perimeter_apps); gli affidamenti restano nella storia.
-			if _, err := tx.Exec(ctx, "update suppliers set archived_at = case when $2 then coalesce(archived_at, now()) else null end where id = $1", cur, *in.Archived); err != nil {
+			if err := suppliers.SetArchived(ctx, tx, cur, *in.Archived); err != nil {
 				return nil, err
 			}
 			payload["archived"] = *in.Archived
@@ -375,7 +268,7 @@ func (s *Server) updateSupplier(w http.ResponseWriter, r *http.Request, p *auth.
 				return nil, err
 			}
 		}
-		return scanSupplier(tx.QueryRow(ctx, supplierRowSQL+" where s.id = $1", cur))
+		return suppliers.ByID(ctx, tx, cur)
 	})
 }
 
@@ -400,8 +293,9 @@ func (s *Server) addSupplierMember(w http.ResponseWriter, r *http.Request, p *au
 	}
 	supplierID := r.PathValue("id")
 	var archived bool
-	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		return tx.QueryRow(r.Context(), "select archived_at is not null from suppliers where id::text = $1", supplierID).Scan(&archived)
+	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) (err error) {
+		archived, err = suppliers.IsArchived(r.Context(), tx, supplierID)
+		return err
 	})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -444,9 +338,8 @@ func (s *Server) assignToSupplier(w http.ResponseWriter, r *http.Request, p *aut
 	}
 	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
 		ctx := r.Context()
-		var supplierID string
-		var archived bool
-		if err := tx.QueryRow(ctx, "select id::text, archived_at is not null from suppliers where id::text = $1", r.PathValue("id")).Scan(&supplierID, &archived); errors.Is(err, pgx.ErrNoRows) {
+		supplierID, archived, err := suppliers.IDAndArchived(ctx, tx, r.PathValue("id"))
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		} else if err != nil {
 			return nil, err
@@ -454,9 +347,7 @@ func (s *Server) assignToSupplier(w http.ResponseWriter, r *http.Request, p *aut
 		if archived {
 			return nil, engine.InvalidCode("validation.supplier_archived", "supplier", "il fornitore è archiviato")
 		}
-		var appID string
-		err := tx.QueryRow(ctx, `select e.id::text from elements e join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-			where (e.id::text = $1 or e.id = element_ref_id($1)) and e.deleted_at is null`, strings.TrimSpace(in.Application)).Scan(&appID)
+		appID, err := suppliers.ApplicationID(ctx, tx, strings.TrimSpace(in.Application))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.InvalidCode("validation.supplier_application", "application", "scegli un'applicazione del catalogo")
 		}
@@ -467,7 +358,8 @@ func (s *Server) assignToSupplier(w http.ResponseWriter, r *http.Request, p *aut
 		if starts == "" {
 			// Oggi per il database, lo stesso giorno che decide se l'affidamento è in corso:
 			// l'ora del server può essere già domani (o ancora ieri) rispetto a current_date.
-			if err := tx.QueryRow(ctx, `select to_char(current_date, 'YYYY-MM-DD')`).Scan(&starts); err != nil {
+			var err error
+			if starts, err = suppliers.Today(ctx, tx); err != nil {
 				return nil, err
 			}
 		}
@@ -482,10 +374,7 @@ func (s *Server) assignToSupplier(w http.ResponseWriter, r *http.Request, p *aut
 		if !en.After(st) || en.After(st.AddDate(1, 0, 1)) {
 			return nil, engine.InvalidCode("validation.supplier_period", "ends_on", "la fine va dopo l'inizio e al massimo un anno dopo")
 		}
-		var id string
-		err = tx.QueryRow(ctx, `insert into supplier_assignments (tenant_id, supplier_id, application_element_id, starts_on, ends_on, note, granted_by)
-			values (app_tenant(), $1, $2, $3, $4, $5, nullif($6, '')::uuid) returning id::text`,
-			supplierID, appID, st, en, clip.TrimmedRunes(in.Note, 2000), p.MemberID).Scan(&id)
+		id, err := suppliers.Assign(ctx, tx, supplierID, appID, st, en, clip.TrimmedRunes(in.Note, 2000), p.MemberID)
 		if isUniqueViolation(err) {
 			return nil, engine.InvalidCode("validation.supplier_assigned", "application", "l'applicazione è già affidata a questo fornitore: revoca l'affidamento in corso per cambiarne le date")
 		}
@@ -496,7 +385,7 @@ func (s *Server) assignToSupplier(w http.ResponseWriter, r *http.Request, p *aut
 			"assignment": id, "application": appID, "starts_on": st.Format(time.DateOnly), "ends_on": en.Format(time.DateOnly)}); err != nil {
 			return nil, err
 		}
-		as, err := scanAssignments(ctx, tx, "where sa.id = $1", id)
+		as, err := suppliers.AssignmentByID(ctx, tx, id)
 		if err != nil || len(as) == 0 {
 			return nil, err
 		}
@@ -517,10 +406,7 @@ func (s *Server) revokeSupplierAssignment(w http.ResponseWriter, r *http.Request
 	}
 	tenantJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ctx := r.Context()
-		var id, supplierID, appID string
-		err := tx.QueryRow(ctx, `update supplier_assignments set revoked_at = now(), revoked_by = nullif($2, '')::uuid, revoke_note = $3
-			where id::text = $1 and revoked_at is null returning id::text, supplier_id::text, application_element_id::text`,
-			r.PathValue("id"), p.MemberID, clip.TrimmedRunes(in.Note, 2000)).Scan(&id, &supplierID, &appID)
+		id, supplierID, appID, err := suppliers.Revoke(ctx, tx, r.PathValue("id"), p.MemberID, clip.TrimmedRunes(in.Note, 2000))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}
@@ -530,7 +416,7 @@ func (s *Server) revokeSupplierAssignment(w http.ResponseWriter, r *http.Request
 		if err := s.supplierAudit(ctx, tx, r, p, "supplier.revoke", supplierID, map[string]any{"assignment": id, "application": appID}); err != nil {
 			return nil, err
 		}
-		as, err := scanAssignments(ctx, tx, "where sa.id = $1", id)
+		as, err := suppliers.AssignmentByID(ctx, tx, id)
 		if err != nil || len(as) == 0 {
 			return nil, err
 		}
@@ -549,9 +435,9 @@ func (s *Server) listSupplierAssignments(w http.ResponseWriter, r *http.Request,
 		var items []supplierAssignment
 		var err error
 		if app != "" {
-			items, err = scanAssignments(r.Context(), tx, "where (sa.application_element_id::text = $1 or sa.application_element_id = element_ref_id($1)) order by sa.revoked_at is not null, sa.ends_on desc", app)
+			items, err = suppliers.AssignmentsOfApplication(r.Context(), tx, app)
 		} else {
-			items, err = scanAssignments(r.Context(), tx, "where sa.revoked_at is null and current_date < sa.ends_on order by lower(s.name), lower(e.title)")
+			items, err = suppliers.ActiveAssignments(r.Context(), tx)
 		}
 		return map[string]any{"items": items, "can_manage": canManageSuppliers(p)}, err
 	})
@@ -577,11 +463,7 @@ func supplierActor(r *http.Request, p *auth.Principal, write bool) engine.Actor 
 }
 
 func perimeterOf(ctx context.Context, tx pgx.Tx, memberID string) ([]string, error) {
-	rows, err := tx.Query(ctx, "select id::text from perimeter_apps($1::uuid) as id", memberID)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return suppliers.Perimeter(ctx, tx, memberID)
 }
 
 // onlySuppliers: il portale è per le persone dei fornitori; gli altri hanno le viste DevSecOps.
@@ -593,64 +475,21 @@ func (s *Server) onlySuppliers(w http.ResponseWriter, r *http.Request, p *auth.P
 	return true
 }
 
-type supplierApp struct {
-	ID          string     `json:"id"`
-	Key         string     `json:"key"`
-	Title       string     `json:"title"`
-	Criticality *string    `json:"criticality"`
-	Team        *string    `json:"team"`
-	EndsOn      string     `json:"ends_on"`
-	Critical    int        `json:"critical"`
-	High        int        `json:"high"`
-	Medium      int        `json:"medium"`
-	Low         int        `json:"low"`
-	Overdue     int        `json:"overdue"`
-	NextDue     *time.Time `json:"next_due"`
-}
-
 func (s *Server) supplierPortal(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !s.onlySuppliers(w, r, p) {
 		return
 	}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ctx := r.Context()
-		var name *string
-		if err := tx.QueryRow(ctx, `select s.name from supplier_members sm join suppliers s on s.tenant_id = sm.tenant_id and s.id = sm.supplier_id
-			where sm.member_id = $1::uuid`, p.MemberID).Scan(&name); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		name, err := suppliers.SupplierNameOfMember(ctx, tx, p.MemberID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
-		rows, err := tx.Query(ctx, `
-			with apps as (select perimeter_apps($1::uuid) as id),
-			ends as (select sa.application_element_id as id, to_char(max(sa.ends_on), 'YYYY-MM-DD') as ends_on
-			         from supplier_assignments sa join supplier_members sm on sm.tenant_id = sa.tenant_id and sm.supplier_id = sa.supplier_id
-			         where sm.member_id = $1::uuid and sa.revoked_at is null and current_date >= sa.starts_on and current_date < sa.ends_on
-			         group by 1)
-			select e.id::text, e.ref, e.title, a.criticality, t.name, coalesce(en.ends_on, ''),
-			       count(f.id) filter (where f.severity = 'critical')::int, count(f.id) filter (where f.severity = 'high')::int,
-			       count(f.id) filter (where f.severity = 'medium')::int, count(f.id) filter (where f.severity = 'low')::int,
-			       count(f.id) filter (where f.due_at < now())::int, min(f.due_at)
-			from apps join elements e on e.id = apps.id and e.deleted_at is null
-			left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-			left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-			left join ends en on en.id = e.id
-			left join findings f on f.tenant_id = e.tenant_id and f.application_element_id = e.id
-			     and f.stage in ('open', 'taken', 'in_progress') and f.severity <> 'info'
-			group by e.id, e.ref, e.title, a.criticality, t.name, en.ends_on
-			order by lower(e.title)`, p.MemberID)
+		apps, err := suppliers.PortalApps(ctx, tx, p.MemberID)
 		if err != nil {
 			return nil, err
 		}
-		apps := []supplierApp{}
-		for rows.Next() {
-			var o supplierApp
-			if err := rows.Scan(&o.ID, &o.Key, &o.Title, &o.Criticality, &o.Team, &o.EndsOn, &o.Critical, &o.High, &o.Medium, &o.Low, &o.Overdue, &o.NextDue); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			apps = append(apps, o)
-		}
-		rows.Close()
-		return map[string]any{"supplier": name, "applications": apps}, rows.Err()
+		return map[string]any{"supplier": name, "applications": apps}, nil
 	})
 }
 
@@ -672,9 +511,7 @@ func (s *Server) supplierVulns(w http.ResponseWriter, r *http.Request, p *auth.P
 
 // inPerimeter dice se tutte le vulnerabilità indicate sono di applicazioni del perimetro.
 func inPerimeter(ctx context.Context, tx pgx.Tx, memberID string, ids []string) (bool, error) {
-	var n int
-	err := tx.QueryRow(ctx, `select count(*) from findings f where f.id::text = any($1::text[])
-		and f.application_element_id in (select perimeter_apps($2::uuid))`, ids, memberID).Scan(&n)
+	n, err := suppliers.FindingsInPerimeter(ctx, tx, memberID, ids)
 	return n == len(ids) && n > 0, err
 }
 
