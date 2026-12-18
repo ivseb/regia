@@ -305,14 +305,14 @@ func TestIndicatorsConfigAndPermissions(t *testing.T) {
 	for _, m := range cat["measures"].([]any) {
 		names[m.(map[string]any)["name"].(string)] = true
 	}
-	for _, n := range []string{"elementi", "celle_requisiti", "rilasci_produzione", "team", "applicazioni", "vulnerabilita_aperte", "progetti_fuori_tolleranza"} {
+	for _, n := range []string{"elementi", "celle_requisiti", "rilasci_produzione", "team", "applicazioni", "open_vulnerabilities", "projects_out_of_tolerance"} {
 		if !names[n] {
 			t.Fatalf("catalogo senza %s: %v", n, names)
 		}
 	}
 	// La misura dei test di sicurezza periodici viene dal modulo dei test di sicurezza.
-	if !names["test_sicurezza_scaduti"] {
-		t.Fatal("catalogo senza test_sicurezza_scaduti")
+	if !names["overdue_security_tests"] {
+		t.Fatal("catalogo senza overdue_security_tests")
 	}
 
 	// Un indicatore proprio: bug aperti sul totale degli elementi, con soglie; la ricerca si prova al salvataggio.

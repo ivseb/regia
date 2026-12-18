@@ -96,3 +96,63 @@ func TestEngineCodesMigration(t *testing.T) {
 		t.Errorf("evento riscritto non valido: %v", err)
 	}
 }
+
+// La migrazione dei modelli di avvio e delle misure degli indicatori riscrive le chiavi salvate prima:
+// il modello applicato e i suoi organi, il tipo dell'organo del CAB ristretto, la misura con i parametri.
+func TestSetupCodesMigration(t *testing.T) {
+	d := needDB(t)
+	ctx := context.Background()
+	slug := "sc-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
+	ten, err := tenant.Create(ctx, d, tenant.CreateInput{Slug: slug, Name: "Codici dell'avvio", AdminEmail: "admin@" + slug + ".test",
+		AdminPassword: testPassword, Provision: []tenant.Provisioner{demand.Provision}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := migrations.FS.ReadFile("0501_english_setup_and_indicator_codes.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := pgx.Connect(ctx, testPG.OwnerURL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	for _, q := range []string{
+		`insert into setup_applied_models (tenant_id, model, kind, key) values ($1, 'sdlc_regolato', 'model', 'sdlc_regolato'),
+			($1, 'sdlc_regolato', 'body', 'comitato_investimenti'), ($1, 'restore', 'process', 'demand_standard')`,
+		`insert into governance_bodies (tenant_id, name, kind) values ($1, 'CAB ristretto', 'cab_emergenza')`,
+		`insert into indicators (tenant_id, key, name, numerator, denominator, aggregate, unit, period) values
+			($1, 'prova_vuln', 'Vuln', '{"measure": "vulnerabilita_aperte", "params": {"gravita": ["critical"]}}', null, 'count', 'count', 'now'),
+			($1, 'prova_test', 'Test', '{"measure": "test_sicurezza_scaduti", "params": {}}', '{"measure": "test_sicurezza_scaduti", "params": {"richiedenti": true}}', 'ratio', 'percent', 'now')`,
+	} {
+		if _, err := tx.Exec(ctx, q, ten.TenantID); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := tx.Exec(ctx, string(body)); err != nil {
+		t.Fatalf("migrazione: %v", err)
+	}
+
+	checks := map[string]string{
+		`select string_agg(model || ':' || kind || ':' || key, ',' order by kind, key) from setup_applied_models where tenant_id = $1`:           "regulated_sdlc:body:investment_committee,regulated_sdlc:model:regulated_sdlc,restore:process:demand_standard",
+		`select kind from governance_bodies where tenant_id = $1 and name = 'CAB ristretto'`:                                                     "cab_emergency",
+		`select numerator::text from indicators where tenant_id = $1 and key = 'prova_vuln'`:                                                     `{"params": {"severity": ["critical"]}, "measure": "open_vulnerabilities"}`,
+		`select numerator ->> 'measure' || ' / ' || (denominator -> 'params')::text from indicators where tenant_id = $1 and key = 'prova_test'`: `overdue_security_tests / {"requiring": true}`,
+	}
+	for q, want := range checks {
+		var v string
+		if err := tx.QueryRow(ctx, q, ten.TenantID).Scan(&v); err != nil {
+			t.Fatal(err)
+		}
+		if v != want {
+			t.Errorf("%s = %q, atteso %q", q, v, want)
+		}
+	}
+}

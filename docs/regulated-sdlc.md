@@ -10,7 +10,7 @@ Ogni passo descritto qui sotto è provato da `web/e2e/delivery/sdlc-regulated.sp
 2. Scegli **SDLC regolato** e premi **Vedi cosa crea**: l'anteprima elenca, per tipo, ciò che il modello aggiungerebbe e ciò che c'è già.
 3. **Applica**. Il modello si può applicare anche a un'organizzazione già avviata: crea solo ciò che manca e non tocca ciò che avete già scritto (nell'anteprima è «già presente»). Riapplicarlo non duplica niente.
 
-Da riga di comando: `regia tenant apply-model --slug <organizzazione> --model sdlc_regolato`.
+Da riga di comando: `regia tenant apply-model --slug <organizzazione> --model regulated_sdlc`.
 
 ## Cosa accende il modello
 

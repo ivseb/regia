@@ -3,8 +3,8 @@ import type { Translation } from "../types";
 import type it from "../it/settings-solo-model";
 
 export default {
-  "settings.avvio.modello.persona_sola.nome": "Solo person / home lab",
-  "settings.avvio.modello.persona_sola.testo":
+  "settings.avvio.modello.solo_person.nome": "Solo person / home lab",
+  "settings.avvio.modello.solo_person.testo":
     "For working alone: tasks, bugs and ideas on a kanban board, with a simple flow (To do, In progress, Done). Turns on work, DevSecOps, Knowledge and architecture; turns off demand and compliance.",
   "settings.avvio.kind.field": "Fields",
   "settings.avvio.kind.team": "Team",

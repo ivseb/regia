@@ -38,7 +38,7 @@ func (s *Server) cabScopeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/devsecops/cab/inbox", inTenant(s.cabInbox))
 }
 
-var cabKinds = []string{"cab", "cab_emergency", "cab_emergenza"}
+var cabKinds = []string{"cab", "cab_emergency"}
 
 func cabPath(r *http.Request) bool {
 	return strings.Contains(r.Pattern, "/devsecops/cab/") || strings.HasPrefix(r.URL.Path, "/api/v1/devsecops/cab/")

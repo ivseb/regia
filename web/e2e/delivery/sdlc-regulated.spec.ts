@@ -57,7 +57,7 @@ test.describe("SDLC regolato", () => {
   test("organizzazione vuota: il modello si applica dall'anteprima", async ({ page }) => {
     await login(page, "admin", slug);
     await page.goto("/settings/setup?tab=models");
-    const scheda = page.getByTestId("modello-sdlc_regolato");
+    const scheda = page.getByTestId("modello-regulated_sdlc");
     await expect(scheda).toContainText("SDLC regolato");
     await scheda.getByRole("button", { name: "Vedi cosa crea" }).click();
     const anteprima = page.getByTestId("modello-anteprima");

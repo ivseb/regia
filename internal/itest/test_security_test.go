@@ -354,7 +354,7 @@ func TestSecurityTest(t *testing.T) {
 	if x := dueFE(); x == nil || x["status"] != "scaduto" {
 		t.Fatalf("test concluso 14 mesi fa: %v", x)
 	}
-	// L'indicatore «Pentest scaduti» del pacchetto di partenza conta la stessa scadenza (misura test_sicurezza_scaduti).
+	// L'indicatore «Pentest scaduti» del pacchetto di partenza conta la stessa scadenza (misura overdue_security_tests).
 	admin.do("POST", "/api/v1/indicators/starter", nil, http.StatusOK)
 	pi := admin.do("POST", "/api/v1/indicators/pentest_scaduti/compute", nil, http.StatusOK)
 	if c := obj(pi["current"]); c["numerator"] != 1.0 || c["denominator"].(float64) < 1 || c["status"] == "nodata" {

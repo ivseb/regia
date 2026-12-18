@@ -50,10 +50,10 @@ var systemActor = engine.Actor{Permissions: []string{"*"}}
 // indicatorMeasures registra le misure che dipendono da altri moduli.
 func (s *Server) indicatorMeasures() {
 	s.report.RegisterMeasure(report.Measure{
-		Name: "vulnerabilita_aperte", Stock: true,
-		Params: []report.MeasureParam{{Key: "gravita", Kind: report.ParamEnumList, Options: []string{"critical", "high", "medium", "low"}}},
+		Name: "open_vulnerabilities", Stock: true,
+		Params: []report.MeasureParam{{Key: "severity", Kind: report.ParamEnumList, Options: []string{"critical", "high", "medium", "low"}}},
 		Run: func(ctx context.Context, tx pgx.Tx, env report.MeasureEnv, p map[string]any) (report.MeasureResult, error) {
-			st, err := devsecops.OpenVulnerabilityStats(ctx, tx, report.PList(p, "gravita"), env.Now)
+			st, err := devsecops.OpenVulnerabilityStats(ctx, tx, report.PList(p, "severity"), env.Now)
 			if err != nil {
 				return report.MeasureResult{}, err
 			}
@@ -61,21 +61,21 @@ func (s *Server) indicatorMeasures() {
 		},
 	})
 	s.report.RegisterMeasure(report.Measure{
-		Name: "progetti_fuori_tolleranza", Stock: true,
+		Name: "projects_out_of_tolerance", Stock: true,
 		Params: []report.MeasureParam{
-			{Key: "ambiti", Kind: report.ParamEnumList, Options: []string{"schedule", "budget", "scope", "quality"}},
-			{Key: "tutti", Kind: report.ParamBool},
+			{Key: "areas", Kind: report.ParamEnumList, Options: []string{"schedule", "budget", "scope", "quality"}},
+			{Key: "all", Kind: report.ParamBool},
 		},
 		Run: func(ctx context.Context, tx pgx.Tx, _ report.MeasureEnv, p map[string]any) (report.MeasureResult, error) {
 			pf, err := s.proj.Portfolio(ctx, tx, systemActor, false)
 			if err != nil {
 				return report.MeasureResult{}, err
 			}
-			if report.MeasureBool(p, "tutti") {
+			if report.MeasureBool(p, "all") {
 				return report.MeasureResult{Count: float64(len(pf.Projects))}, nil
 			}
 			only := map[string]bool{}
-			for _, a := range report.PList(p, "ambiti") {
+			for _, a := range report.PList(p, "areas") {
 				only[a] = true
 			}
 			n := 0
@@ -93,24 +93,24 @@ func (s *Server) indicatorMeasures() {
 	// Test di sicurezza periodici: le coppie applicazione e tipo di test scadute; con «richiedenti»
 	// tutte quelle che hanno una ripetizione configurata, il denominatore; con «mai_fatti» anche quelle mai eseguite.
 	s.report.RegisterMeasure(report.Measure{
-		Name: "test_sicurezza_scaduti", Stock: true,
+		Name: "overdue_security_tests", Stock: true,
 		Params: []report.MeasureParam{
-			{Key: "tipi", Kind: report.ParamEnumList, Options: sectest.Kinds},
-			{Key: "richiedenti", Kind: report.ParamBool},
-			{Key: "mai_fatti", Kind: report.ParamBool},
+			{Key: "kinds", Kind: report.ParamEnumList, Options: sectest.Kinds},
+			{Key: "requiring", Kind: report.ParamBool},
+			{Key: "never_done", Kind: report.ParamBool},
 		},
 		Run: func(ctx context.Context, tx pgx.Tx, _ report.MeasureEnv, p map[string]any) (report.MeasureResult, error) {
 			if s.sec == nil {
 				return report.MeasureResult{}, nil
 			}
-			c, err := s.sec.CountDue(ctx, tx, report.PList(p, "tipi"))
+			c, err := s.sec.CountDue(ctx, tx, report.PList(p, "kinds"))
 			if err != nil {
 				return report.MeasureResult{}, err
 			}
 			switch {
-			case report.MeasureBool(p, "richiedenti"):
+			case report.MeasureBool(p, "requiring"):
 				return report.MeasureResult{Count: float64(c.Required)}, nil
-			case report.MeasureBool(p, "mai_fatti"):
+			case report.MeasureBool(p, "never_done"):
 				return report.MeasureResult{Count: float64(c.Overdue + c.Never)}, nil
 			}
 			return report.MeasureResult{Count: float64(c.Overdue)}, nil

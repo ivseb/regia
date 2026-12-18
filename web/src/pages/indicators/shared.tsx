@@ -48,7 +48,7 @@ const asList = (v: unknown): string => (Array.isArray(v) ? v.join(", ") : v == n
 export function misuraInParole(ref: MeasureRef, aggregate?: string): string {
   const p = ref.params ?? {};
   const on = (k: string) => p[k] !== undefined && p[k] !== "" && p[k] !== false;
-  const gravita = asList(p.gravita ?? p.criticita)
+  const gravita = asList(p.severity ?? p.criticita)
     .split(", ")
     .filter(Boolean)
     .map((g) => dyn(`indicators.gravita.${g}`) ?? g)
@@ -74,14 +74,14 @@ export function misuraInParole(ref: MeasureRef, aggregate?: string): string {
     case "applicazioni":
       suffix = on("con_valutazione") ? "con_valutazione" : "base";
       break;
-    case "vulnerabilita_aperte":
+    case "open_vulnerabilities":
       suffix = aggregate === "avg" || aggregate === "max" ? "eta" : "base";
       break;
-    case "test_sicurezza_scaduti":
-      suffix = on("richiedenti") ? "richiedenti" : "base";
+    case "overdue_security_tests":
+      suffix = on("requiring") ? "requiring" : "base";
       break;
-    case "progetti_fuori_tolleranza":
-      suffix = on("tutti") ? "tutti" : "base";
+    case "projects_out_of_tolerance":
+      suffix = on("all") ? "all" : "base";
       break;
   }
   return (

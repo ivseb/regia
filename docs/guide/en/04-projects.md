@@ -172,7 +172,7 @@ Open **Documents** to check each required deliverable, deadline phase and author
 
 ## The “From demand to project” model
 
-From “Start here → Models” (or `regia tenant apply-model --slug … --model demand_progetto`) an organisation can pick a single path from request to project. It can be applied after the other models; requests and projects already started keep their path. It can be applied again: an organisation that applied an earlier version gets the fixes, and requests and projects waiting in the corrected phases move to the new version.
+From “Start here → Models” (or `regia tenant apply-model --slug … --model demand_to_project`) an organisation can pick a single path from request to project. It can be applied after the other models; requests and projects already started keep their path. It can be applied again: an organisation that applied an earlier version gets the fixes, and requests and projects waiting in the corrected phases move to the new version.
 
 - **The request** goes from “Draft” to “Candidate”, then “Being refined” (whoever takes it on estimates it and prepares the budget), “Budget review” (the sponsor and the bodies required by the thresholds decide here) and “In portfolio”. “Rejected”, “Withdrawn”, “Postponed” (to next year) and “On hold” stay off the path. The request only holds the need, the estimate and the areas touched: technical reviews are done on the project.
 - **The project is born by itself** as soon as the request is “In portfolio”, and starts in “Design”. Moving to planning needs someone appointed to coordinate; entering planning opens the work package reviews.

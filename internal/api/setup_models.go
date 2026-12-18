@@ -78,14 +78,14 @@ type setupModel struct {
 // setupCatalogItem: il primo modello è banca/assicurazione; gli altri hanno la struttura ma sono «in arrivo».
 var setupCatalogItem = []setupModel{
 	{
-		Key: "banca_assicurazione", Available: true,
+		Key: "bank_insurance", Available: true,
 		ModulesOn: []string{"demand", "work", "knowledge", "devsecops", "grc", "architecture", "continuity", "testing"},
 		Catalogs:  []string{"dora", "nis2"},
 		Bodies: []setupBody{
-			{"rischi_ict", "other", "Comitato rischi ICT", "ICT risk committee"},
-			{"sicurezza_info", "other", "Comitato sicurezza delle informazioni", "Information security committee"},
-			{"architetture", "architecture_board", "Comitato architetture", "Architecture board"},
-			{"modifiche_cab", "cab", "Comitato modifiche (CAB)", "Change advisory board (CAB)"},
+			{"ict_risk", "other", "Comitato rischi ICT", "ICT risk committee"},
+			{"info_security", "other", "Comitato sicurezza delle informazioni", "Information security committee"},
+			{"architecture", "architecture_board", "Comitato architetture", "Architecture board"},
+			{"change_cab", "cab", "Comitato modifiche (CAB)", "Change advisory board (CAB)"},
 		},
 	},
 	{Key: personaKey, Available: true, Persona: true, ModulesOn: personaOn},
@@ -97,20 +97,20 @@ var setupCatalogItem = []setupModel{
 	{Key: regulated.ModelKey, Available: true, Lean: true, Regulated: true,
 		ModulesOn: []string{"demand", "work", "knowledge", "devsecops", "grc", "architecture", "continuity", "testing"},
 		Bodies: []setupBody{
-			{"comitato_investimenti", "investment_committee", "Comitato investimenti", "Investment committee"},
+			{"investment_committee", "investment_committee", "Comitato investimenti", "Investment committee"},
 			{"design_authority", "architecture_board", "Design Authority", "Design Authority"},
 			{"cab", "cab", "Comitato modifiche (CAB)", "Change advisory board (CAB)"},
-			{"cab_ristretto", "cab_emergency", "CAB ristretto per le emergenze", "Emergency CAB"},
-			{"comitato_rischi", "risk_committee", "Comitato rischi", "Risk committee"},
+			{"emergency_cab", "cab_emergency", "CAB ristretto per le emergenze", "Emergency CAB"},
+			{"risk_committee", "risk_committee", "Comitato rischi", "Risk committee"},
 		},
 		BookableBodies: []string{"design_authority"}},
 	// Dal demand al progetto (docs/guide/04-projects.md): la richiesta entra in portafoglio dopo la verifica del
 	// budget, da lì nasce il progetto, che parte dal disegno e si avvia solo dentro il budget approvato.
 	{Key: demandproject.ModelKey, Available: true, Lean: true, DemandProject: true, ModulesOn: []string{"demand", "work", "knowledge"}},
 	{Key: "software_house"},
-	{Key: "pmi"},
-	{Key: "pa"},
-	{Key: "consulente"},
+	{Key: "sme"},
+	{Key: "public_sector"},
+	{Key: "consultant"},
 }
 
 func setupModelByKey(key string) (setupModel, bool) {
@@ -244,7 +244,7 @@ func cliServer() *Server {
 }
 
 // LeanModelKey è la chiave del modello «Demand snello, valutazioni nel progetto».
-const LeanModelKey = "demand_snello"
+const LeanModelKey = "lean_demand"
 
 // ApplyModel applica un modello per tipo di azienda a un'organizzazione che esiste già, da riga di
 // comando («regia tenant apply-model»). Le Provision ricevono l'amministratore (responsabile dei team

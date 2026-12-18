@@ -91,19 +91,19 @@ export default {
 
   "settings.avvio.modelli.intro":
     "Un modello porta in un colpo solo ciò che serve a un tipo di azienda: moduli, processi, organi di governo e norme. Prima di applicarlo vedi esattamente cosa crea; non cancella e non sovrascrive niente di ciò che c'è già.",
-  "settings.avvio.modello.banca_assicurazione.nome": "Banca o assicurazione",
-  "settings.avvio.modello.banca_assicurazione.testo":
+  "settings.avvio.modello.bank_insurance.nome": "Banca o assicurazione",
+  "settings.avvio.modello.bank_insurance.testo":
     "DORA, NIS2, comitati e rischi IT. Usa insieme conformità, DevSecOps e architettura.",
   "settings.avvio.modello.software_house.nome": "Software house",
   "settings.avvio.modello.software_house.testo":
     "Prodotto, rilasci e sicurezza della pipeline. Disponibile prossimamente.",
-  "settings.avvio.modello.pmi.nome": "PMI",
-  "settings.avvio.modello.pmi.testo":
+  "settings.avvio.modello.sme.nome": "PMI",
+  "settings.avvio.modello.sme.testo":
     "Poche persone e pochi processi: il minimo per partire. Disponibile prossimamente.",
-  "settings.avvio.modello.pa.nome": "Pubblica amministrazione",
-  "settings.avvio.modello.pa.testo": "Norme AgID, procedimenti e trasparenza. Disponibile prossimamente.",
-  "settings.avvio.modello.consulente.nome": "Consulente o studio",
-  "settings.avvio.modello.consulente.testo": "Più clienti, ognuno con il suo spazio. Disponibile prossimamente.",
+  "settings.avvio.modello.public_sector.nome": "Pubblica amministrazione",
+  "settings.avvio.modello.public_sector.testo": "Norme AgID, procedimenti e trasparenza. Disponibile prossimamente.",
+  "settings.avvio.modello.consultant.nome": "Consulente o studio",
+  "settings.avvio.modello.consultant.testo": "Più clienti, ognuno con il suo spazio. Disponibile prossimamente.",
   "settings.avvio.incoming": "In arrivo",
   "settings.avvio.applicato": "Applicato",
   "settings.avvio.anteprima": "Vedi cosa crea",
@@ -128,8 +128,8 @@ export default {
   // Modello «Demand snello, valutazioni nel progetto» (docs/development/project-assessments.md).
   "settings.avvio.kind.review_type": "Tipi di valutazione",
   "settings.avvio.kind.version": "Nuove versioni dei processi",
-  "settings.avvio.modello.demand_snello.nome": "Demand snello, valutazioni nel progetto",
-  "settings.avvio.modello.demand_snello.testo":
+  "settings.avvio.modello.lean_demand.nome": "Demand snello, valutazioni nel progetto",
+  "settings.avvio.modello.lean_demand.testo":
     "La richiesta decide cosa fare e il budget con una stima di massima; sicurezza, architettura, privacy e compliance si valutano sul progetto e su ogni applicazione toccata. Pubblica nuove versioni dei processi: le richieste già avviate restano sul loro percorso.",
   "settings.avvio.kind.setting": "Impostazioni",
   "settings.avvio.kind.plan_template": "Modelli di piano",
@@ -140,8 +140,8 @@ export default {
   "settings.avvio.kind.waiver_class": "Classi di deroga",
   "settings.avvio.kind.change_model": "Modelli di change standard",
   "settings.avvio.kind.agenda": "Finestre dell'agenda",
-  "settings.avvio.modello.sdlc_regolato.nome": "SDLC regolato",
-  "settings.avvio.modello.sdlc_regolato.testo":
+  "settings.avvio.modello.regulated_sdlc.nome": "SDLC regolato",
+  "settings.avvio.modello.regulated_sdlc.testo":
     "Demand annuale, valutazioni sul progetto, piano documentale per dimensione, change e CAB solo quando servono, sicurezza per classe. Contenuti d'esempio: i vostri questionari e il vostro catalogo si importano.",
 
   "settings.avvio.applicato.intro":
@@ -208,21 +208,20 @@ export default {
   "settings.avvio.riga.indietro": "Tornare indietro",
   "settings.avvio.indietro":
     "Non c'è un pulsante «Annulla»: il modello non cancella né sovrascrive niente, ma ciò che crea resta. Gli oggetti nuovi si archiviano o si modificano a mano; un processo modificato si riporta all'originale da «Cosa è applicato».",
-  "settings.avvio.modello.banca_assicurazione.cambia":
+  "settings.avvio.modello.bank_insurance.cambia":
     "Accende conformità, DevSecOps e architettura, carica DORA e NIS2 (testi da verificare) e crea quattro comitati: rischi ICT, sicurezza delle informazioni, architetture e modifiche (CAB).",
-  "settings.avvio.modello.banca_assicurazione.somma":
+  "settings.avvio.modello.bank_insurance.somma":
     "Si somma agli altri: ciò che c'è già resta com'è. È il modello delle norme e dei comitati del settore; il processo di sviluppo lo porta «SDLC regolato». Il comitato modifiche (CAB) in comune non si duplica.",
-  "settings.avvio.modello.demand_snello.cambia":
+  "settings.avvio.modello.lean_demand.cambia":
     "Sposta le valutazioni di sicurezza, architettura, privacy e compliance dalla richiesta al progetto, con nuove versioni dei processi: le richieste già avviate restano sul loro percorso.",
-  "settings.avvio.modello.demand_snello.somma":
-    "È la base di «SDLC regolato», che lo include: non servono tutti e due.",
-  "settings.avvio.modello.sdlc_regolato.cambia":
+  "settings.avvio.modello.lean_demand.somma": "È la base di «SDLC regolato», che lo include: non servono tutti e due.",
+  "settings.avvio.modello.regulated_sdlc.cambia":
     "Porta il processo regolato completo: campi, requisiti, questionari, piano documentale per dimensione, gate di rilascio, deroghe, change e CAB, con contenuti d'esempio da sostituire con i vostri.",
-  "settings.avvio.modello.sdlc_regolato.somma":
+  "settings.avvio.modello.regulated_sdlc.somma":
     "Include «Demand snello». «Banca o assicurazione» non lo sostituisce: aggiunge le norme e i comitati del settore, e i due si possono applicare uno dopo l'altro.",
-  "settings.avvio.modello.persona_sola.cambia":
+  "settings.avvio.modello.solo_person.cambia":
     "Crea un team, una board kanban e un flusso Da fare, In corso, Fatto; spegne domanda e conformità.",
-  "settings.avvio.modello.persona_sola.somma":
+  "settings.avvio.modello.solo_person.somma":
     "È per chi lavora da solo: spegne moduli che gli altri modelli accendono, non si somma a loro.",
   "settings.avvio.conferma.titolo": "Applico «{name}»?",
   "settings.avvio.conferma.testo":

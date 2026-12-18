@@ -59,7 +59,7 @@
     "name": "Vulnerabilità critiche aperte",
     "description": "Vulnerabilità critiche ancora da correggere.",
     "area": "sicurezza",
-    "numerator": {"measure": "vulnerabilita_aperte", "params": {"gravita": ["critical"]}},
+    "numerator": {"measure": "open_vulnerabilities", "params": {"severity": ["critical"]}},
     "aggregate": "count", "unit": "count", "period": "now",
     "target": 0, "direction": "lower_better", "warn": 0, "alert": 0,
     "source": "Minimo di gruppo sulla sicurezza"
@@ -69,7 +69,7 @@
     "name": "Vulnerabilità alte aperte",
     "description": "Vulnerabilità di gravità alta ancora da correggere.",
     "area": "sicurezza",
-    "numerator": {"measure": "vulnerabilita_aperte", "params": {"gravita": ["high"]}},
+    "numerator": {"measure": "open_vulnerabilities", "params": {"severity": ["high"]}},
     "aggregate": "count", "unit": "count", "period": "now",
     "target": 0, "direction": "lower_better", "warn": 0, "alert": 5,
     "source": "Minimo di gruppo sulla sicurezza"
@@ -79,7 +79,7 @@
     "name": "Età delle critiche e alte aperte",
     "description": "Giorni da quando sono state viste le vulnerabilità critiche e alte ancora aperte: il più vecchio, con la media nel dettaglio.",
     "area": "sicurezza",
-    "numerator": {"measure": "vulnerabilita_aperte", "params": {"gravita": ["critical", "high"]}},
+    "numerator": {"measure": "open_vulnerabilities", "params": {"severity": ["critical", "high"]}},
     "aggregate": "max", "unit": "days", "period": "now",
     "target": 30, "direction": "lower_better", "warn": 30, "alert": 60,
     "source": "Minimo di gruppo sulla sicurezza"
@@ -89,8 +89,8 @@
     "name": "Pentest scaduti",
     "description": "Test di sicurezza periodici con la prossima esecuzione già passata, sulle applicazioni che li richiedono.",
     "area": "sicurezza",
-    "numerator": {"measure": "test_sicurezza_scaduti", "params": {}},
-    "denominator": {"measure": "test_sicurezza_scaduti", "params": {"richiedenti": true}},
+    "numerator": {"measure": "overdue_security_tests", "params": {}},
+    "denominator": {"measure": "overdue_security_tests", "params": {"requiring": true}},
     "aggregate": "ratio", "unit": "percent", "period": "now",
     "target": 0, "direction": "lower_better", "warn": 0, "alert": 20,
     "source": "Minimo di gruppo sulla sicurezza"
@@ -100,8 +100,8 @@
     "name": "Progetti fuori tolleranza",
     "description": "Progetti attivi con il semaforo rosso su tempi, budget, perimetro o qualità, sul totale dei progetti attivi.",
     "area": "progetti",
-    "numerator": {"measure": "progetti_fuori_tolleranza", "params": {}},
-    "denominator": {"measure": "progetti_fuori_tolleranza", "params": {"tutti": true}},
+    "numerator": {"measure": "projects_out_of_tolerance", "params": {}},
+    "denominator": {"measure": "projects_out_of_tolerance", "params": {"all": true}},
     "aggregate": "ratio", "unit": "percent", "period": "now",
     "target": 10, "direction": "lower_better", "warn": 10, "alert": 25,
     "source": "Procedura SDLC locale, indicatori"

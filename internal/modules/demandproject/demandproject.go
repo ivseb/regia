@@ -31,7 +31,7 @@ import (
 )
 
 // ModelKey è la chiave del modello di avvio.
-const ModelKey = "demand_progetto"
+const ModelKey = "demand_to_project"
 
 // Nomi che il modello dà alle fasi, ai ruoli e agli oggetti che porta. Sono dati del modello, non del codice dei moduli.
 const (

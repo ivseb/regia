@@ -47,7 +47,7 @@ test.describe("valutazioni nel progetto", () => {
 
     // «Inizia da qui» → Modelli: anteprima con i tipi di valutazione e le nuove versioni dei processi.
     await page.goto("/settings/setup?tab=models");
-    const scheda = page.getByTestId("modello-demand_snello");
+    const scheda = page.getByTestId("modello-lean_demand");
     await expect(scheda).toContainText("Demand snello, valutazioni nel progetto");
     await scheda.getByRole("button", { name: "Vedi cosa crea" }).click();
     const anteprima = page.getByTestId("modello-anteprima");

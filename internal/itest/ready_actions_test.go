@@ -129,7 +129,7 @@ func TestReadyActionsDemand(t *testing.T) {
 	v0 := nVersions(lead1, "quest_uno")
 	var pre map[string]any
 	silent(t, lead1, "anteprima di un'azione pronta", func() {
-		pre = lead1.do("POST", AP+"domanda/preview", add, http.StatusOK)
+		pre = lead1.do("POST", AP+"question/preview", add, http.StatusOK)
 	})
 	if pre["applied"] != false || !strings.Contains(sentences(pre), "I backup sono cifrati?") || nVersions(lead1, "quest_uno") != v0 {
 		t.Fatalf("anteprima: %v", pre)
@@ -142,7 +142,7 @@ func TestReadyActionsDemand(t *testing.T) {
 	}
 
 	// Chi guida un altro team o non guida niente riceve 403; la conferma del responsabile applica.
-	lead2.do("POST", AP+"domanda/preview", add, http.StatusForbidden)
+	lead2.do("POST", AP+"question/preview", add, http.StatusForbidden)
 	lead2.do("POST", AP+"question", add, http.StatusForbidden)
 	nessuno.do("POST", AP+"question", add, http.StatusForbidden)
 	done := lead1.do("POST", AP+"question", add, http.StatusOK)
@@ -218,14 +218,14 @@ func TestReadyActionsProcesses(t *testing.T) {
 
 	// --- Campo obbligatorio: anteprima senza scrivere, 403 per chi gestisce un altro processo.
 	v0 := versionsOf(adm, "demand_standard")
-	pre := pm1.do("POST", AP+"campo/preview", campo, http.StatusOK)
+	pre := pm1.do("POST", AP+"field/preview", campo, http.StatusOK)
 	if pre["applied"] != false || pre["needs_approval"] != true || !strings.Contains(sentences(pre), "secondo responsabile") || !strings.Contains(sentences(pre), "Codice di budget") {
 		t.Fatalf("anteprima del campo: %v", pre)
 	}
 	if versionsOf(adm, "demand_standard") != v0 || asObj(adm.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK))["draft"] != nil || proposals(adm) != 0 {
 		t.Fatal("l'anteprima ha scritto qualcosa")
 	}
-	pm3.do("POST", AP+"campo/preview", campo, http.StatusForbidden)
+	pm3.do("POST", AP+"field/preview", campo, http.StatusForbidden)
 	pm3.do("POST", AP+"field", campo, http.StatusForbidden)
 	nessuno.do("POST", AP+"field", campo, http.StatusForbidden)
 	pm1.do("POST", AP+"field", map[string]any{"process": "demand_standard", "phase": "Inesistente", "field": "cod_budget"}, http.StatusUnprocessableEntity)
@@ -256,7 +256,7 @@ func TestReadyActionsProcesses(t *testing.T) {
 	// --- Passaggio per tornare indietro: da «Valutazione» a «Triage».
 	back := map[string]any{"process": "demand_standard", "from": "Valutazione", "to": "Triage", "roles": []string{"demand_manager"}}
 	vb := versionsOf(adm, "demand_standard")
-	pre = adm.do("POST", AP+"indietro/preview", back, http.StatusOK)
+	pre = adm.do("POST", AP+"back/preview", back, http.StatusOK)
 	if pre["needs_approval"] != false || asObj(pre["data"])["moved"] != float64(2) || !strings.Contains(sentences(pre), "1 richiesta ferma in «Valutazione»") {
 		t.Fatalf("anteprima dello spostamento: %v", pre)
 	}
@@ -349,7 +349,7 @@ func TestReadyActionsRegulation(t *testing.T) {
 	in := map[string]any{"requirement": req, "application": apps["PAY"]}
 
 	// L'anteprima dice che serve un secondo responsabile e non scrive né decisioni né proposte.
-	pre := co1.do("POST", AP+"norma/preview", in, http.StatusOK)
+	pre := co1.do("POST", AP+"regulation/preview", in, http.StatusOK)
 	if pre["applied"] != false || pre["needs_approval"] != true || !strings.Contains(sentences(pre), "secondo responsabile") || !strings.Contains(sentences(pre), "Pagamenti") {
 		t.Fatalf("anteprima: %v", pre)
 	}

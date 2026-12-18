@@ -404,9 +404,9 @@ function Models({ suggested }: { suggested?: ModelKey }) {
   // Parametri del modello «persona sola»: l'anteprima si rilegge quando si esce dal campo.
   const [draft, setDraft] = useState({ board_key: "HL", team_name: t("settings.persona.defaultTeam") });
   const [params, setParams] = useState<ModelParams>(draft);
-  const paramsOf = (k: ModelKey): ModelParams | undefined => (k === "persona_sola" ? params : undefined);
+  const paramsOf = (k: ModelKey): ModelParams | undefined => (k === "solo_person" ? params : undefined);
   const preview = useQuery({
-    queryKey: ["avvio", "anteprima", open, open === "persona_sola" ? params : null],
+    queryKey: ["avvio", "anteprima", open, open === "solo_person" ? params : null],
     queryFn: () => setupApi.preview(open!, paramsOf(open!)),
     enabled: !!open && !result,
     retry: false,
@@ -415,7 +415,7 @@ function Models({ suggested }: { suggested?: ModelKey }) {
     mutationFn: (key: ModelKey) =>
       setupApi.apply(
         key,
-        key === "persona_sola"
+        key === "solo_person"
           ? { board_key: draft.board_key.trim().toUpperCase(), team_name: draft.team_name.trim() }
           : undefined,
       ),
@@ -475,7 +475,7 @@ function Models({ suggested }: { suggested?: ModelKey }) {
               {open === k && (
                 <div className="flex w-full basis-full flex-col gap-3 border-t border-hair pt-3">
                   {!result && <ModelSummary k={k} />}
-                  {k === "persona_sola" && !result && (
+                  {k === "solo_person" && !result && (
                     <PersonaFields
                       value={draft}
                       onChange={setDraft}
@@ -519,7 +519,7 @@ function Models({ suggested }: { suggested?: ModelKey }) {
                   {result && <DoThisNow percorso={dopo.data} />}
                   {result && (
                     <div className="flex flex-wrap items-center gap-3">
-                      {k === "persona_sola" && result.items.some((i) => i.kind === "board") && (
+                      {k === "solo_person" && result.items.some((i) => i.kind === "board") && (
                         <Link
                           to={"/delivery/board" as never}
                           search={{ space: result.items.find((i) => i.kind === "board")!.key } as never}

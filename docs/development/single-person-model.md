@@ -1,7 +1,7 @@
 # Modello «Persona sola / home lab»
 
 Il pilota «Home lab» (una persona sola, un laboratorio personale) ha richiesto una trentina di chiamate per
-arrivare a una configurazione semplice. Il modello `persona_sola` di «Inizia da qui → Modelli» la porta in un
+arrivare a una configurazione semplice. Il modello `solo_person` di «Inizia da qui → Modelli» la porta in un
 passo, in **una transazione**, ed è **idempotente**: riapplicarlo non duplica team, tipi o versioni dei processi.
 
 Codice: `internal/api/setup_person.go` (il passo) e `internal/api/setup_models.go` (catalogo, anteprima,
@@ -29,8 +29,8 @@ Facoltativi, retrocompatibili con gli altri modelli (che li ignorano):
   caratteri (come `EnsureTeamSpace`). Vuota = `HL`.
 - `team_name`: nome del team. Vuoto = «Home lab».
 
-Anteprima: `GET /api/v1/setup/models/persona_sola?board_key=HL&team_name=Home%20lab`. Applicazione:
-`POST /api/v1/setup/models/persona_sola` con corpo JSON `{"board_key": "HL", "team_name": "Home lab"}` (il corpo
+Anteprima: `GET /api/v1/setup/models/solo_person?board_key=HL&team_name=Home%20lab`. Applicazione:
+`POST /api/v1/setup/models/solo_person` con corpo JSON `{"board_key": "HL", "team_name": "Home lab"}` (il corpo
 può mancare).
 
 Errori di campo (HTTP 422, `field: "board_key"`): chiave non valida (`validation.invalid_value`) o già usata da un

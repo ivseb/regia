@@ -26,7 +26,7 @@ func cmdTenant(ctx context.Context, args []string) error {
 		return cmdTenantApplyModel(ctx, args[1:])
 	}
 	if len(args) == 0 || args[0] != "create" {
-		return errors.New("uso: regia tenant create --slug acme --name \"ACME S.p.A.\" --admin-email nome@dominio | regia tenant provision --slug acme | regia tenant apply-model --slug acme --model demand_snello|demand_progetto")
+		return errors.New("uso: regia tenant create --slug acme --name \"ACME S.p.A.\" --admin-email nome@dominio | regia tenant provision --slug acme | regia tenant apply-model --slug acme --model lean_demand|demand_to_project")
 	}
 	fs := flag.NewFlagSet("tenant create", flag.ContinueOnError)
 	slug := fs.String("slug", "", "identificativo del tenant (minuscole, cifre, trattini)")

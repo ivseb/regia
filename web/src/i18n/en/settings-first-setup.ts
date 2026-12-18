@@ -85,17 +85,17 @@ export default {
 
   "settings.avvio.modelli.intro":
     "A template brings in, in one go, what a type of company needs: modules, processes, governance bodies and regulations. Before applying it you see exactly what it creates; it deletes and overwrites nothing that is already there.",
-  "settings.avvio.modello.banca_assicurazione.nome": "Bank or insurer",
-  "settings.avvio.modello.banca_assicurazione.testo":
+  "settings.avvio.modello.bank_insurance.nome": "Bank or insurer",
+  "settings.avvio.modello.bank_insurance.testo":
     "DORA, NIS2, committees and IT risks. Uses compliance, DevSecOps and architecture together.",
   "settings.avvio.modello.software_house.nome": "Software house",
   "settings.avvio.modello.software_house.testo": "Product, releases and pipeline security. Available soon.",
-  "settings.avvio.modello.pmi.nome": "Small business",
-  "settings.avvio.modello.pmi.testo": "Few people and few processes: the minimum to get going. Available soon.",
-  "settings.avvio.modello.pa.nome": "Public administration",
-  "settings.avvio.modello.pa.testo": "AgID rules, procedures and transparency. Available soon.",
-  "settings.avvio.modello.consulente.nome": "Consultant or firm",
-  "settings.avvio.modello.consulente.testo": "Several clients, each with its own space. Available soon.",
+  "settings.avvio.modello.sme.nome": "Small business",
+  "settings.avvio.modello.sme.testo": "Few people and few processes: the minimum to get going. Available soon.",
+  "settings.avvio.modello.public_sector.nome": "Public administration",
+  "settings.avvio.modello.public_sector.testo": "AgID rules, procedures and transparency. Available soon.",
+  "settings.avvio.modello.consultant.nome": "Consultant or firm",
+  "settings.avvio.modello.consultant.testo": "Several clients, each with its own space. Available soon.",
   "settings.avvio.incoming": "Coming soon",
   "settings.avvio.applicato": "Applied",
   "settings.avvio.anteprima": "See what it creates",
@@ -119,8 +119,8 @@ export default {
   "settings.avvio.kind.catalog": "Regulatory catalogs",
   "settings.avvio.kind.review_type": "Review types",
   "settings.avvio.kind.version": "New process versions",
-  "settings.avvio.modello.demand_snello.nome": "Lean demand, reviews in the project",
-  "settings.avvio.modello.demand_snello.testo":
+  "settings.avvio.modello.lean_demand.nome": "Lean demand, reviews in the project",
+  "settings.avvio.modello.lean_demand.testo":
     "The request decides what to do and the budget with a rough estimate; security, architecture, privacy and compliance are reviewed on the project and on each application it touches. Publishes new process versions: requests already started stay on their path.",
   "settings.avvio.kind.setting": "Settings",
   "settings.avvio.kind.plan_template": "Plan templates",
@@ -131,8 +131,8 @@ export default {
   "settings.avvio.kind.waiver_class": "Waiver classes",
   "settings.avvio.kind.change_model": "Standard change models",
   "settings.avvio.kind.agenda": "Agenda windows",
-  "settings.avvio.modello.sdlc_regolato.nome": "Regulated SDLC",
-  "settings.avvio.modello.sdlc_regolato.testo":
+  "settings.avvio.modello.regulated_sdlc.nome": "Regulated SDLC",
+  "settings.avvio.modello.regulated_sdlc.testo":
     "Annual demand, reviews on the project, a document plan by project size, change and CAB only when needed, security by class. Sample content: import your own questionnaires and catalog.",
 
   "settings.avvio.applicato.intro":
@@ -198,21 +198,21 @@ export default {
   "settings.avvio.riga.indietro": "Going back",
   "settings.avvio.indietro":
     "There is no “Undo” button: a template deletes and overwrites nothing, but what it creates stays. New objects can be archived or edited by hand; a changed process can be restored to the original from “What is applied”.",
-  "settings.avvio.modello.banca_assicurazione.cambia":
+  "settings.avvio.modello.bank_insurance.cambia":
     "Turns on compliance, DevSecOps and architecture, loads DORA and NIS2 (texts to be checked) and creates four committees: ICT risk, information security, architecture and change (CAB).",
-  "settings.avvio.modello.banca_assicurazione.somma":
+  "settings.avvio.modello.bank_insurance.somma":
     "It adds up with the others: what is already there stays as it is. It is the template for the sector's standards and committees; the development process comes with “Regulated SDLC”. The shared change committee (CAB) is not duplicated.",
-  "settings.avvio.modello.demand_snello.cambia":
+  "settings.avvio.modello.lean_demand.cambia":
     "Moves the security, architecture, privacy and compliance reviews from the request to the project, with new process versions: requests already started stay on their path.",
-  "settings.avvio.modello.demand_snello.somma":
+  "settings.avvio.modello.lean_demand.somma":
     "It is the base of “Regulated SDLC”, which includes it: you do not need both.",
-  "settings.avvio.modello.sdlc_regolato.cambia":
+  "settings.avvio.modello.regulated_sdlc.cambia":
     "Brings the complete regulated process: fields, requirements, questionnaires, document plan by size, release gates, waivers, change and CAB, with sample content to replace with your own.",
-  "settings.avvio.modello.sdlc_regolato.somma":
+  "settings.avvio.modello.regulated_sdlc.somma":
     "It includes “Lean demand”. “Bank or insurer” does not replace it: it adds the sector's standards and committees, and the two can be applied one after the other.",
-  "settings.avvio.modello.persona_sola.cambia":
+  "settings.avvio.modello.solo_person.cambia":
     "Creates a team, a kanban board and a To do, In progress, Done flow; turns off demand and compliance.",
-  "settings.avvio.modello.persona_sola.somma":
+  "settings.avvio.modello.solo_person.somma":
     "It is for people working alone: it turns off modules other templates turn on, so it does not add up with them.",
   "settings.avvio.conferma.titolo": "Apply “{name}”?",
   "settings.avvio.conferma.testo":

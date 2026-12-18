@@ -30,9 +30,9 @@ import (
 // semplice uguale per i tre tipi, solo il campo priorità, un team con la sua board kanban.
 // Si può riapplicare: ciò che è già come deve essere non si tocca né si duplica.
 
-const personaKey = "persona_sola"
+const personaKey = "solo_person"
 
-// setupParams sono i parametri facoltativi di un modello (oggi solo di persona_sola).
+// setupParams sono i parametri facoltativi di un modello (oggi solo di solo_person).
 type setupParams struct {
 	BoardKey string `json:"board_key"` // chiave dello spazio e della board (HL)
 	TeamName string `json:"team_name"` // nome del team (Home lab)
