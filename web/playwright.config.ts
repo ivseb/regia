@@ -20,7 +20,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   // I test condividono un solo server: ognuno crea i propri dati con nomi unici.
   fullyParallel: true,
-  workers: process.env.CI ? 2 : 4,
+  workers: process.env.CI ? 3 : 4,
   retries: process.env.CI ? 1 : 0,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
