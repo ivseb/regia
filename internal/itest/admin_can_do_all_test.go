@@ -110,7 +110,7 @@ func TestAdminAssessmentsAndGate(t *testing.T) {
 		for _, tv := range append(list(det["transitions"]), list(det["reserved_transitions"])...) {
 			if obj(tv)["to"] == "In esecuzione" {
 				for _, g := range list(obj(tv)["gates"]) {
-					if obj(g)["key"] == "valutazioni" {
+					if obj(g)["key"] == "assessments" {
 						return obj(g), obj(tv)["can_override"] == true
 					}
 				}
