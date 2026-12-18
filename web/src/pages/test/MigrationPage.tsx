@@ -1,4 +1,4 @@
-// Migrazione da ALM con lo storico (/test/migrazione): scegli integrazione e progetto, guarda
+// Migrazione da ALM con lo storico (/test/migration): scegli integrazione e progetto, guarda
 // l'anteprima (quante cartelle, casi, passi, test set, esecuzioni, difetti), abbina chi ha
 // eseguito i test alle persone di Regia, scegli spazio e applicazione e avvia. La migrazione gira
 // in background: la pagina ne mostra fase e numeri, e permette di fermarla, rieseguirla o

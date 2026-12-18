@@ -161,7 +161,7 @@ Esclusi i casi cancellati, obsoleti (`cancelled`), già nel ciclo o che la perso
 - Nella pagina del caso, «Esecuzioni» con la storia.
 - `/settings/test` (`TestConfigPage.tsx`): strumento dei test, eccezioni per applicazione, spazio dei casi automatici, esempio `curl` per JUnit. Voce nell'indice della configurazione (obiettivo DevSecOps).
 - Nella certificazione del rilascio l'origine `import` si legge «storico ALM».
-- `/test/migrazione` (`MigrationPage.tsx`, solo per chi configura): nuova migrazione con anteprima e abbinamento delle persone, elenco con avanzamento (si aggiorna ogni 2 secondi mentre una migrazione gira), «Riesegui», «Annulla la migrazione» con conferma, «Passa l'applicazione a Regia».
+- `/test/migration` (`MigrationPage.tsx`, solo per chi configura): nuova migrazione con anteprima e abbinamento delle persone, elenco con avanzamento (si aggiorna ogni 2 secondi mentre una migrazione gira), «Riesegui», «Annulla la migrazione» con conferma, «Passa l'applicazione a Regia».
 - Allegati rimasti in ALM nella pagina del caso e nell'esecuzione (`AttachmentLinks`).
 
 ## Prove

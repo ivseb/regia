@@ -295,7 +295,7 @@ function Lifecycle({ profile, canWrite }: { profile: Profile; canWrite: boolean 
                     k="ea.order.sezione.noCatalogo"
                     slots={{
                       link: (
-                        <Link to="/architecture/impostazioni" className="text-accent underline">
+                        <Link to="/architecture/settings" className="text-accent underline">
                           {t("ea.order.impostazioni")}
                         </Link>
                       ),

@@ -1,4 +1,4 @@
-// Configurazione dei test di sicurezza (/settings/sicurezza-test): ogni quanti mesi si rifà un test per tipo e criticità
+// Configurazione dei test di sicurezza (/settings/security-tests): ogni quanti mesi si rifà un test per tipo e criticità
 // dell'applicazione, quanto prima avvisare, e la lista di preparazione di partenza per ogni tipo.
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

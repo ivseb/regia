@@ -68,7 +68,7 @@ const MODULE_PATHS: Record<ModuleKey, string[]> = {
     "/settings/suppliers",
     "/settings/change",
     "/security/test",
-    "/settings/sicurezza-test",
+    "/settings/security-tests",
   ],
   grc: [
     "/compliance",
@@ -83,7 +83,7 @@ const MODULE_PATHS: Record<ModuleKey, string[]> = {
   ],
   architecture: ["/architecture", "/lists/applicazioni", "/lists/asset"],
   // Continuità operativa: sta dentro Architettura, quindi vince il percorso più specifico.
-  continuity: ["/architecture/continuity", "/settings/continuita"],
+  continuity: ["/architecture/continuity", "/settings/continuity"],
   // Gestione dei test: piano, cicli, esecuzione e configurazione.
   discovery: ["/discovery"],
   testing: ["/test", "/settings/test"],
@@ -156,7 +156,7 @@ export function pathOn(me: Me | undefined | null, path: string): boolean {
       ["changes", ["/change", "/settings/change"]],
       ["inventory", ["/devsecops/environments", "/devsecops/applications"]],
       ["releases", ["/releases", "/devsecops/gate", "/settings/gate"]],
-      ["security_tests", ["/security/test", "/settings/sicurezza-test"]],
+      ["security_tests", ["/security/test", "/settings/security-tests"]],
     ];
     for (const [feature, roots] of choices) {
       if (roots.some((root) => under(base, root))) return featureOn(me, feature);

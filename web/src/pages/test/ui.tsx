@@ -47,7 +47,7 @@ export function TestNav({ active }: { active: TestTab }) {
       </Link>
       {admin && (
         <Link
-          to="/test/migrazione"
+          to="/test/migration"
           className={cls(active === "migrazione")}
           aria-current={active === "migrazione" ? "page" : undefined}
         >

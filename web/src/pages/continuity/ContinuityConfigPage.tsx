@@ -1,4 +1,4 @@
-// Configurazione → Continuità (/settings/continuita): categorie d'impatto e livelli, livello
+// Configurazione → Continuità (/settings/continuity): categorie d'impatto e livelli, livello
 // intollerabile, orizzonti, tipi di test e soglie; si salva con la versione (409 se qualcuno ha
 // salvato nel frattempo), con lo storico delle versioni. In fondo i controlli GRC iscritti al
 // collettore `continuity.test`, a cui va l'evidenza dei test eseguiti.

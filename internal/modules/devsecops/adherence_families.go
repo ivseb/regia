@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Famiglie dei controlli osservati (/devsecops/aderenza): i nomi dei job arrivano dalle pipeline
+// Famiglie dei controlli osservati (/devsecops/adherence): i nomi dei job arrivano dalle pipeline
 // così come sono («e2e (2/4)», «ci / test (push)», «goreleaser (archives, sbom, image)»), a
 // decine. Per dire a colpo d'occhio cosa fa la pipeline di un servizio ogni controllo si mette
 // in una famiglia (build, test, qualità, vulnerabilità, SBOM, rilascio, aggiornamenti) letta dal

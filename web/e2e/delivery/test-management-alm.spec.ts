@@ -58,7 +58,7 @@ test("migrazione da ALM: anteprima, persone, avanzamento, casi con i passi, annu
     private_network: true,
     projects: [{ domain: "QUALITA", project: "Pagamenti" }],
   });
-  await page.goto("/test/migrazione");
+  await page.goto("/test/migration");
   await expect(page.getByRole("heading", { name: "Migrazione da ALM", level: 1 })).toBeVisible();
   const form = page.getByRole("region", { name: "Nuova migrazione" });
   await form.getByRole("combobox", { name: "Integrazione ALM" }).click();
@@ -89,7 +89,7 @@ test("migrazione da ALM: anteprima, persone, avanzamento, casi con i passi, annu
 test("a 375 px: la pagina della migrazione non scorre in orizzontale", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await login(page, "admin");
-  await page.goto("/test/migrazione");
+  await page.goto("/test/migration");
   await expect(page.getByRole("region", { name: "Migrazioni" })).toBeVisible();
   await reteFerma(page);
   await expectNoHorizontalScroll(page);

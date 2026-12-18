@@ -504,8 +504,8 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       [t("palette.page.documents"), "/documents"],
       [t("palette.page.archMap"), "/architecture/map"],
       [t("palette.page.capability"), "/architecture/capability"],
-      [t("palette.page.deps"), "/architecture/dipendenze"],
-      [t("palette.page.rationalization"), "/architecture/razionalizzazione"],
+      [t("palette.page.deps"), "/architecture/dependencies"],
+      [t("palette.page.rationalization"), "/architecture/rationalization"],
       [t("palette.page.diagrams"), "/architecture/diagrams"],
       ...(seesRiskArea(perms) || me?.active_tenant?.own_risks
         ? ([

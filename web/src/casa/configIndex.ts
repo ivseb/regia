@@ -442,14 +442,14 @@ const DEFS: Def[] = [
   {
     id: "continuity",
     goal: "compliance",
-    to: "/settings/continuita",
+    to: "/settings/continuity",
     perms: ["continuity.admin", "tenant.admin"],
   },
   { id: "testing", goal: "devsecops", to: "/settings/test", perms: ["testing.admin", "tenant.admin"] },
   {
     id: "sicurezzatest",
     goal: "devsecops",
-    to: "/settings/sicurezza-test",
+    to: "/settings/security-tests",
     perms: ["devsecops.admin", "tenant.admin"],
   },
   {

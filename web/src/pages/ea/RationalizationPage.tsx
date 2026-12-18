@@ -144,7 +144,7 @@ export function RationalizationPage() {
                 unlocks={t("ea.order.rat.tecVuotaSblocca")}
                 canWrite={canWrite}
                 extra={
-                  <Link to="/architecture/impostazioni" className="btn btn-primary no-underline">
+                  <Link to="/architecture/settings" className="btn btn-primary no-underline">
                     {t("ea.order.rat.tecAggiungi")}
                   </Link>
                 }

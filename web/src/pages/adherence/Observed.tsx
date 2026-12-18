@@ -1,5 +1,5 @@
 import { useFilteredPages } from "../../components/Pages";
-// «Cosa fanno oggi le pipeline» in /devsecops/aderenza: prima il colpo d'occhio (una riga per
+// «Cosa fanno oggi le pipeline» in /devsecops/adherence: prima il colpo d'occhio (una riga per
 // servizio, una colonna per famiglia di controlli), poi, richiudibili, ogni controllo riportato
 // servizio per servizio e tutti i nomi dei job così come arrivano. La guida in testa dice a cosa
 // serve la pagina quando la politica non c'è ancora.

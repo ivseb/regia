@@ -415,7 +415,7 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
             {edgeKinds.length === 0
               ? t("ea.order.mappa.nessunCollegamento")
               : t("ea.order.mappa.unTipo", { type: typeOf.get(edgeKinds[0])?.outward_name ?? edgeKinds[0] })}{" "}
-            <Link to="/architecture/dipendenze" className="text-accent underline">
+            <Link to="/architecture/dependencies" className="text-accent underline">
               {t("ea.order.mappa.vaiDipendenze")}
             </Link>
           </p>

@@ -1,4 +1,4 @@
-// Aderenza della pipeline (/devsecops/aderenza, web/src/pages/PipelineAdherence.tsx): cosa fanno
+// Aderenza della pipeline (/devsecops/adherence, web/src/pages/PipelineAdherence.tsx): cosa fanno
 // oggi le pipeline, anche senza politica, e la politica precompilata da quello che si vede
 // (letta dall'editor in web/src/pages/PipelinePolicy.tsx).
 import type { Source } from "../types";

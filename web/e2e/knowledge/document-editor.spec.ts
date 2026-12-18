@@ -32,7 +32,7 @@ test("blocchi con «/», spostamento con Alt+↓, grassetto dalla barra, salvata
   await page.keyboard.press("Enter");
   await page.keyboard.type("Registro degli accessi");
   await page.keyboard.press("Enter");
-  await page.keyboard.type("/lists p");
+  await page.keyboard.type("/elenco p");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Primo");
   await page.keyboard.press("Enter");

@@ -47,7 +47,7 @@ test("Moduli · 25 viste isolate, pagine complementari e ripristino", async ({ p
     architecture: ["/architecture", "/architecture/capability"],
     testing: ["/test", "/settings/test"],
     grc: ["/compliance", "/risks"],
-    continuity: ["/architecture/continuity", "/settings/continuita"],
+    continuity: ["/architecture/continuity", "/settings/continuity"],
   };
   const faults: string[] = [];
   let current = "";

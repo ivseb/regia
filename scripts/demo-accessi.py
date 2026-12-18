@@ -116,7 +116,7 @@ def prepare(call, slug, modules, apply, coverage_only=False):
     for group in groups:
         if not group["system"] and not group["members"]:
             print("Gruppo senza membri diretti", group["name"])
-    coverage = call("GET", "/admin/chi-fa-cosa")["items"]
+    coverage = call("GET", "/admin/who-does-what")["items"]
     for duty in coverage:
         if duty["key"] in DUTIES:
             print(duty["key"], len(duty["holders"]), "titolari", "attivo" if duty["enabled"] else "modulo spento")

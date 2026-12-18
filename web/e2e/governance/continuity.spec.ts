@@ -68,7 +68,7 @@ test("a 375 px: cosa manca, BIA e piano dei test senza scorrimento orizzontale",
     "/architecture/continuity",
     "/architecture/continuity/bia",
     "/architecture/continuity/test",
-    "/settings/continuita",
+    "/settings/continuity",
   ]) {
     await page.goto(path);
     await expect(page.locator("main")).toBeVisible();

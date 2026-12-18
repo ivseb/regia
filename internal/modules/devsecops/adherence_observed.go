@@ -13,7 +13,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// Cosa fanno oggi le pipeline, anche senza una politica (/devsecops/aderenza): per ogni servizio
+// Cosa fanno oggi le pipeline, anche senza una politica (/devsecops/adherence): per ogni servizio
 // i controlli che le pipeline riportano (nei check_runs degli ultimi 90 giorni, l'ultima volta
 // di ciascuno, con l'esecuzione che l'ha riportato), le analisi delle vulnerabilità, le SBOM e
 // l'ultimo rilascio. I nomi dei controlli si traducono nel catalogo della politica (quella

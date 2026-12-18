@@ -769,9 +769,9 @@ const rimando = (path: string, to: string, search?: Record<string, string>) =>
   });
 const pipelineRoutes = [
   pipelinePolicyRoute,
-  rimando("/devsecops/aderenza", "/settings/devsecops/policy", { tab: "aderenza" }),
+  rimando("/devsecops/adherence", "/settings/devsecops/policy", { tab: "aderenza" }),
   rimando("/devsecops/applications", "/devsecops/environments"),
-  rimando("/devsecops/installazioni", "/devsecops/environments", { vista: "installazioni" }),
+  rimando("/devsecops/installations", "/devsecops/environments", { vista: "installazioni" }),
 ];
 
 // Pagina di dettaglio completa di un elemento (sdlc.md §10): /e/CHIAVE per tutti i tipi,
@@ -1552,10 +1552,10 @@ const eaPage = <P extends string>(path: P, Page: React.LazyExoticComponent<() =>
     },
   }); // i18n-ok: codice TypeScript letto come testo
 const eaCapabilityRoute = eaPage("/architecture/capability", EaCapabilityPage);
-const eaDependenciesRoute = eaPage("/architecture/dipendenze", EaDependenciesPage);
-const eaRationalizationRoute = eaPage("/architecture/razionalizzazione", EaRationalizationPage);
+const eaDependenciesRoute = eaPage("/architecture/dependencies", EaDependenciesPage);
+const eaRationalizationRoute = eaPage("/architecture/rationalization", EaRationalizationPage);
 const eaDiagramsRoute = eaPage("/architecture/diagrams", EaDiagramsPage);
-const eaSettingsRoute = eaPage("/architecture/impostazioni", EaSettingsPage);
+const eaSettingsRoute = eaPage("/architecture/settings", EaSettingsPage);
 const eaDiagramRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/architecture/diagrams/$id",
@@ -1632,7 +1632,7 @@ const continuityTestsRoute = createRoute({
     );
   },
 }); // i18n-ok: codice TypeScript letto come testo
-const continuityConfigRoute = eaPage("/settings/continuita", ContinuityConfigPage);
+const continuityConfigRoute = eaPage("/settings/continuity", ContinuityConfigPage);
 // «/continuity» non è una pagina: chi la scrive a mano (o la trova in una nota) arriva alla scheda vera.
 const continuityAliasRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -1729,7 +1729,7 @@ const testRunRoute = createRoute({
 const TestConfigPageTM = lazy(() => import("./pages/test/TestConfigPage").then((m) => ({ default: m.TestConfigPage }))); // i18n-ok: codice TypeScript letto come testo
 const testConfigRoute = eaPage("/settings/test", TestConfigPageTM);
 const MigrationPageTM = lazy(() => import("./pages/test/MigrationPage").then((m) => ({ default: m.MigrationPage }))); // i18n-ok: codice TypeScript letto come testo
-const testMigrationRoute = eaPage("/test/migrazione", MigrationPageTM);
+const testMigrationRoute = eaPage("/test/migration", MigrationPageTM);
 // Test di sicurezza pianificati (modulo DevSecOps): scadenze ed elenco, scheda del test, configurazione.
 const SicurezzaElencoPage = lazy(() =>
   import("./pages/security/SecurityTestList").then((m) => ({ default: m.SecurityTestList })),
@@ -1753,7 +1753,7 @@ const sicurezzaTestRoute = createRoute({
     );
   },
 }); // i18n-ok: codice TypeScript letto come testo
-const sicurezzaConfigRoute = eaPage("/settings/sicurezza-test", SicurezzaConfigPage);
+const sicurezzaConfigRoute = eaPage("/settings/security-tests", SicurezzaConfigPage);
 const sicurezzaRoutes = [sicurezzaElencoRoute, sicurezzaTestRoute, sicurezzaConfigRoute];
 
 const testingRoutes = [

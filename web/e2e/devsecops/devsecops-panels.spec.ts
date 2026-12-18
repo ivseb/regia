@@ -190,8 +190,8 @@ test("gli indirizzi di prima portano alle pagine nuove", async ({ page }) => {
   await login(page, "admin", "esempio");
   for (const [prima, dopo] of [
     ["/devsecops/applications", /\/devsecops\/environments$/],
-    ["/devsecops/installazioni", /\/devsecops\/environments\?vista=installazioni/],
-    ["/devsecops/aderenza", /\/settings\/devsecops\/policy\?tab=aderenza/],
+    ["/devsecops/installations", /\/devsecops\/environments\?vista=installazioni/],
+    ["/devsecops/adherence", /\/settings\/devsecops\/policy\?tab=aderenza/],
     ["/devsecops/vulnerabilities?vista=ambienti", /\/devsecops\/environments$/],
     ["/devsecops/vulnerabilities?vista=aggiornamenti", /\/devsecops\/development\?vista=aggiornamenti/],
   ] as const) {

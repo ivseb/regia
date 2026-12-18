@@ -145,7 +145,7 @@ test("accesso aperto direttamente da /login: si va alla pagina iniziale o a quel
 
   // Con il parametro di ritorno: la pagina chiesta (e solo un percorso interno).
   await page.context().clearCookies();
-  await page.goto("/login?next=%2Fprofilo");
+  await page.goto("/login?next=%2Fprofile");
   await fillLogin(page, "dev2@demo.test", PASSWORD);
   await expect(page).toHaveURL(/\/profile$/);
 });

@@ -22,11 +22,11 @@ export const CATALOG_TABS: { id: CatalogTab; label: Key }[] = [
 ];
 
 export const EA_TABS: { id: EaTab; label: Key; to: string; module?: ModuleKey }[] = [
-  { id: "dipendenze", label: "ea.tabs.dependencies", to: "/architecture/dipendenze" },
+  { id: "dipendenze", label: "ea.tabs.dependencies", to: "/architecture/dependencies" },
   { id: "capability", label: "ea.tabs.capability", to: "/architecture/capability" },
   { id: "mappa", label: "ea.tabs.map", to: "/architecture/map" },
   { id: "diagrammi", label: "ea.tabs.diagrams", to: "/architecture/diagrams" },
-  { id: "razionalizzazione", label: "ea.tabs.rationalization", to: "/architecture/razionalizzazione" },
+  { id: "razionalizzazione", label: "ea.tabs.rationalization", to: "/architecture/rationalization" },
   { id: "continuita", label: "continuity.tab", to: "/architecture/continuity", module: "continuity" },
 ];
 
@@ -88,7 +88,7 @@ export function AreaTabs({ catalog, active }: { catalog?: CatalogTab; active?: E
         ))}
         {canConfigure && (
           <Link
-            to="/architecture/impostazioni"
+            to="/architecture/settings"
             data-testid="link-impostazioni-architettura"
             title={t("ea.order.impostazioni")}
             className={`ml-auto shrink-0 pb-2.5 text-[12.5px] whitespace-nowrap ${active === "impostazioni" ? "font-semibold text-fg" : "text-muted hover:text-fg"}`}

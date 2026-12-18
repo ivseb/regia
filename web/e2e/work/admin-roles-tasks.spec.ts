@@ -96,7 +96,7 @@ test("architetto: Architettura parte dalle applicazioni; le dipendenze del lavor
   await page.goto("/architecture?tab=asset");
   await expect(page.getByRole("tab", { name: "Asset logici" })).toHaveAttribute("aria-selected", "true");
 
-  await page.goto("/architecture/dipendenze");
+  await page.goto("/architecture/dependencies");
   const app = page.getByTestId("dipendenze-architettura");
   const lavoro = page.getByTestId("dipendenze-lavoro");
   await expect(app.getByRole("link", { name: /Backend API clienti/ }).first()).toBeVisible();

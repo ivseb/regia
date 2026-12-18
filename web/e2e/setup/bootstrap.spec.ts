@@ -46,7 +46,7 @@ test("SSO obbligatorio, ritorno, cambio lingua e accesso di emergenza", async ({
   await expect(page).toHaveURL(/\/requests\?q=prova$/);
   await expect(page.getByRole("link", { name: /SSO Demo/ })).toHaveAttribute(
     "href",
-    "/api/v1/auth/oidc/start?next=%2Frichieste%3Fq%3Dprova",
+    "/api/v1/auth/oidc/start?next=%2Frequests%3Fq%3Dprova",
   );
   await expect(page.getByLabel("Email")).toHaveCount(0);
   await scegli(page.getByRole("combobox", { name: "Lingua" }), { value: "en" });
@@ -60,7 +60,7 @@ test("accesso da /login mantiene la destinazione interna e la query", async ({ p
   page.on("request", (req) => {
     if (new URL(req.url()).pathname === "/api/v1/me/preferences") preferences.push(req.url());
   });
-  await page.goto("/login?next=%2Frichieste%3Fvista%3Dtabella");
+  await page.goto("/login?next=%2Frequests%3Fvista%3Dtabella");
   await page.getByLabel("Email").fill("dm@demo.test");
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Accedi", exact: true }).click();

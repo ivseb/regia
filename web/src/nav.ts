@@ -257,7 +257,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
       : []),
     // Continuità: categorie d'impatto, orizzonti e tipi di test (come nell'indice della Configurazione).
     ...(has("continuity.admin", "tenant.admin")
-      ? [{ to: "/settings/continuita", label: tr("continuity.config.title") }]
+      ? [{ to: "/settings/continuity", label: tr("continuity.config.title") }]
       : []),
     // Progetti: modello predefinito, nascita dalla richiesta, ruoli del progetto (tenant.admin).
     ...(isAdmin ? [{ to: "/settings/projects", label: tr("shell.nav.projectsCfg") }] : []),
@@ -305,7 +305,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
           { to: "/settings/integrations/alm", label: tr("shell.nav.alm") },
           { to: "/settings/integrations/sonar", label: tr("shell.nav.sonar") },
           { to: "/settings/test", label: tr("testing.config.nav") },
-          { to: "/settings/sicurezza-test", label: tr("security.config.nav") },
+          { to: "/settings/security-tests", label: tr("security.config.nav") },
           { to: "/settings/ai", label: tr("ai.nav.settings") },
           { to: "/settings/ai/usage", label: tr("ai.nav.usage") },
         ]

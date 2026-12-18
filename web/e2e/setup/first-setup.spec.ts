@@ -66,7 +66,7 @@ test("dal primo avvio al collaudo con ripresa e codice monouso", async ({ page, 
     const reply = page.waitForResponse((r) => r.url() === setup);
     await page.getByRole("button", { name: "Crea e vai all’accesso" }).click();
     expect((await reply).status()).toBe(204);
-    await expect(page).toHaveURL(/avvio.*guida/);
+    await expect(page).toHaveURL(/setup.*guida/);
     expect(existsSync(file)).toBe(false);
     expect((await request.post(setup, { data: { ...attempt, code } })).status()).toBe(403);
     await page.getByLabel("Email", { exact: true }).fill(email);
