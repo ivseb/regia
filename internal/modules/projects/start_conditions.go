@@ -153,7 +153,7 @@ func (s *Service) conditionsWarning(ctx context.Context, tx pgx.Tx, el *engine.E
 		remedy = &engine.Remedy{Kind: "link", Target: "/e/" + open[0].Request.Key}
 	}
 	return []engine.TransitionWarning{{
-		Key:         "condizioni_approvazione",
+		Key:         "approval_conditions",
 		Name:        i18n.T(lang, "projects.conditions_open.name"),
 		Message:     i18n.T(lang, "projects.conditions_open", i18n.P{"count": len(open), "list": strings.Join(parts, "; ")}),
 		Remedy:      remedy,

@@ -120,7 +120,7 @@ func (s *Service) gateBlocks(ctx context.Context, tx pgx.Tx, el *engine.Element,
 		remedy = &engine.Remedy{Kind: "link", Target: g.Plan, Label: label}
 	}
 	return []engine.TransitionWarning{{
-		Key:     "cancello_fase",
+		Key:     "phase_gate",
 		Name:    i18n.T(lang, "projects.gate_closed.name"),
 		Message: i18n.T(lang, "projects.gate_closed."+status, i18n.P{"phase": g.Phase}),
 		Remedy:  remedy,

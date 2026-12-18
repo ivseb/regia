@@ -72,7 +72,7 @@ func TestConditionsAtRequestSetup(t *testing.T) {
 	if tr == nil || tr["comment_required"] != true || len(tr["blocked"].([]any)) != 0 {
 		t.Fatalf("passaggio di avvio: %v", tr)
 	}
-	g := gateOf(t, e.pmo, key, "In esecuzione", "condizioni_approvazione")
+	g := gateOf(t, e.pmo, key, "In esecuzione", "approval_conditions")
 	if g == nil || g["passed"] != true || g["warning"] != true || !strings.Contains(g["message"].(string), "2 condizioni") ||
 		!strings.Contains(g["message"].(string), "«Parere del DPO» (responsabile sponsor, entro il 31/01/2099)") {
 		t.Fatalf("avviso delle condizioni: %v", g)
@@ -89,7 +89,7 @@ func TestConditionsAtRequestSetup(t *testing.T) {
 	for _, c := range e.sponsor.do("GET", "/api/v1/elements/"+key+"/approval-conditions", nil, http.StatusOK)["items"].([]any) {
 		e.admin.do("POST", "/api/v1/approval-conditions/"+c.(map[string]any)["id"].(string)+"/met", map[string]any{}, http.StatusOK)
 	}
-	if g := gateOf(t, e.pmo, key, "In esecuzione", "condizioni_approvazione"); g != nil {
+	if g := gateOf(t, e.pmo, key, "In esecuzione", "approval_conditions"); g != nil {
 		t.Fatalf("avviso con le condizioni soddisfatte: %v", g)
 	}
 	if tr := transitionTo(t, e.pmo, key, "In esecuzione"); tr["comment_required"] != false {
@@ -164,7 +164,7 @@ func TestConditionsAtProjectSetup(t *testing.T) {
 	}
 
 	// «Avvia l'esecuzione» del progetto avvisa, con la richiesta da aprire.
-	g := gateOf(t, u["editor"], pk, "In esecuzione", "condizioni_approvazione")
+	g := gateOf(t, u["editor"], pk, "In esecuzione", "approval_conditions")
 	if g == nil || g["warning"] != true || !strings.Contains(g["message"].(string), "Una condizione") || !strings.Contains(g["message"].(string), key) {
 		t.Fatalf("avviso sul progetto: %v", g)
 	}
