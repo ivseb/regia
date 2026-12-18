@@ -201,7 +201,7 @@ test("«+ Crea»: un editor segnala un rischio dal modulo giusto; chi gestisce i
   await scegli(crea.getByRole("combobox", { name: "Che cosa" }), "Segnala un rischio");
   await expect(crea.getByTestId("crea-segnala")).toContainText("si compila nel modulo dei Rischi");
   await crea.getByRole("button", { name: "Apri il modulo della segnalazione" }).click();
-  await expect(page).toHaveURL(/\/risks\?.*segnala=true/);
+  await expect(page).toHaveURL(/\/risks\?.*report=true/);
   await expect(page.getByText("Titolare, rischio residuo e trattamento li decide il risk manager.")).toBeVisible();
 
   await login(page, "arch");

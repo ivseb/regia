@@ -72,7 +72,7 @@ test("campione ripetibile, richiesta di evidenza, rilievo: l'auditor chiede, il 
   const eng = await engagementFor(aud.req, key, uniq("Incarico"));
 
   await login(page, "revisore");
-  await page.goto(`/audit-space?incarico=${eng.id}`);
+  await page.goto(`/audit-space?assignment=${eng.id}`);
   await expect(page.getByTestId("stat-progress")).toContainText("0 / 1");
   const card = page.getByTestId("audit-control").filter({ hasText: key });
   await expect(card).toContainText("da esaminare");
@@ -144,7 +144,7 @@ test("campione ripetibile, richiesta di evidenza, rilievo: l'auditor chiede, il 
 
   // L'auditor chiude il rilievo e la richiesta; lo stato si vede nella scheda del controllo.
   await login(page, "revisore");
-  await page.goto(`/audit-space?incarico=${eng.id}`);
+  await page.goto(`/audit-space?assignment=${eng.id}`);
   const f2 = page.getByRole("region", { name: "Rilievi" }).getByTestId("audit-finding").filter({ hasText: findTitle });
   await expect(f2).toContainText("Firma obbligatoria");
   await f2.getByRole("button", { name: "Chiudi il rilievo" }).click();
@@ -198,7 +198,7 @@ test("telefono a 375 px: home e lavoro sul controllo senza scorrimento orizzonta
   const eng = await engagementFor(aud.req, key, uniq("Incarico telefono"));
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "revisore");
-  await page.goto(`/audit-space?incarico=${eng.id}`);
+  await page.goto(`/audit-space?assignment=${eng.id}`);
   await expect(page.getByTestId("stat-progress")).toBeVisible();
   await expectNoHorizontalScroll(page);
   const card = page.getByTestId("audit-control").filter({ hasText: key });

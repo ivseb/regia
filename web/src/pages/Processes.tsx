@@ -745,12 +745,12 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
   const [shown, setShown] = useState<number | null>(null);
   // Dopo «Riporta la vN in bozza» l'editor riparte dalla bozza nuova.
   const [editorGen, setEditorGen] = useState(0);
-  // «Chi approva» si apre anche dal link dell'editor (?vista=chi-approva&politica=<id>).
-  const search = useSearch({ strict: false }) as { vista?: string; politica?: string };
-  const [view, setView] = useState<View>(search.vista === "chi-approva" ? "who" : "editor");
+  // «Chi approva» si apre anche dal link dell'editor (?view=chi-approva&policy=<id>).
+  const search = useSearch({ strict: false }) as { view?: string; policy?: string };
+  const [view, setView] = useState<View>(search.view === "chi-approva" ? "who" : "editor");
   useEffect(() => {
-    if (search.vista === "chi-approva") setView("who");
-  }, [search.vista, search.politica]);
+    if (search.view === "chi-approva") setView("who");
+  }, [search.view, search.policy]);
   if (p.isPending) return <Loading className="p-8 text-muted" />;
   if (p.error)
     return (
@@ -803,7 +803,7 @@ export function ProcessDetail({ processKey }: { processKey: string }) {
           {view === "who" && (
             <div className="flex max-w-4xl flex-col gap-4">
               <p className="m-0 text-[13px] text-muted">{t("whoApproves.approva.intro")}</p>
-              <WhoApproves process={proc.key} focus={search.politica} />
+              <WhoApproves process={proc.key} focus={search.policy} />
             </div>
           )}
           {view === "avvisi" && (

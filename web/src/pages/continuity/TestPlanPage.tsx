@@ -1,4 +1,4 @@
-// Piano annuale dei test di resilienza (/architecture/continuity/test?anno=): righe = funzioni
+// Piano annuale dei test di resilienza (/architecture/continuity/test?year=): righe = funzioni
 // critiche e oggetti con test nell'anno, colonne = mesi (sul telefono un elenco), chi non ha test
 // nell'anno è evidenziato; «Pianifica» crea un test dalla riga.
 import { useEffect, useRef, useState } from "react";
@@ -13,7 +13,7 @@ import { EaPage } from "../ea/tabs";
 import { continuityApi, testMonth, type TestBrief, type TestPlanRow, type TestType } from "../../continuityApi";
 import { ContinuityError, ContinuityNav, Minutes } from "./ui";
 
-export type TestPlanSearch = { anno?: number; riga?: string };
+export type TestPlanSearch = { year?: number; row?: string };
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
 const monthName = (m: number, year: number) => fmtDate(new Date(year, m, 1), { month: "short" });
@@ -21,14 +21,14 @@ const monthName = (m: number, year: number) => fmtDate(new Date(year, m, 1), { m
 export function TestPlanPage({ search }: { search: TestPlanSearch }) {
   const t = useT();
   const nav = useNavigate();
-  const year = search.anno ?? new Date().getFullYear();
+  const year = search.year ?? new Date().getFullYear();
   const plan = useQuery({ queryKey: ["continuity", "tests", year], queryFn: () => continuityApi.tests(year) });
   const [planning, setPlanning] = useState<TestPlanRow | null>(null);
-  const go = (y: number) => nav({ to: "/architecture/continuity/test", search: { anno: y }, replace: true });
+  const go = (y: number) => nav({ to: "/architecture/continuity/test", search: { year: y }, replace: true });
   const d = plan.data;
   const rows = d?.rows ?? [];
   const missing = rows.filter((r) => !r.planned_in_year).length;
-  const isRow = (r: TestPlanRow) => !!search.riga && (search.riga === r.subject.id || search.riga === r.subject.key);
+  const isRow = (r: TestPlanRow) => !!search.row && (search.row === r.subject.id || search.row === r.subject.key);
   return (
     <EaPage active="continuita" title={t("continuity.tests.title")}>
       <ContinuityNav active="test" />

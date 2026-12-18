@@ -122,7 +122,7 @@ test("a 375 px non scorre in orizzontale", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
   for (const search of [`tab=integrazioni&sel=${integration}`, "tab=unita", "tab=testset", "tab=sincronizzazioni"]) {
-    await page.goto(`${PATH}?${search}&integrazione=${integration}`);
+    await page.goto(`${PATH}?${search}&integration=${integration}`);
     await expect(page.getByRole("heading", { name: TITLE, exact: true })).toBeVisible();
     await reteFerma(page);
     await expectNoHorizontalScroll(page);

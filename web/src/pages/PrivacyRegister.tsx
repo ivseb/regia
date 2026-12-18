@@ -379,7 +379,7 @@ export function DpiaTab({ canWrite, onDpia }: { canWrite: boolean; onDpia: (t: T
       {unlinked > 0 && (
         <Link
           to="/privacy"
-          search={{ scheda: "flussi" }}
+          search={{ tab: "flussi" }}
           className="self-start border-l-2 border-flag pl-3 text-accent underline"
         >
           {t("governance.privacy.dpia.unlinked", { n: unlinked })}
@@ -390,7 +390,7 @@ export function DpiaTab({ canWrite, onDpia }: { canWrite: boolean; onDpia: (t: T
         (q.data.items.length === 0 ? (
           <div className="flex flex-col items-start gap-2">
             <p className="m-0">{t("governance.privacy.dpia.noRegister")}</p>
-            <Link to="/privacy" search={{ scheda: "trattamenti" }} className="btn no-underline">
+            <Link to="/privacy" search={{ tab: "trattamenti" }} className="btn no-underline">
               {t("governance.privacy.tab.trattamenti")}
             </Link>
           </div>

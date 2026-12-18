@@ -623,7 +623,7 @@ function TeamSpaceCell({ teamId, canWrite }: { teamId: string; canWrite: boolean
     return (
       <Link
         to="/delivery/board"
-        search={{ spazio: sp.key }}
+        search={{ space: sp.key }}
         className="font-mono text-[12px] text-accent no-underline hover:underline"
       >
         {tr("governance.architecture.board", { key: sp.key })}

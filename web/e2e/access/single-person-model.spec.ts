@@ -41,7 +41,7 @@ test("persona sola: un passo da «Inizia da qui» alla board con Attività e Ide
 
   // La board dello spazio: kanban senza sprint, tre colonne.
   await page.getByTestId("modello-apri-board").click();
-  await expect(page).toHaveURL(new RegExp(`spazio=${chiave}`));
+  await expect(page).toHaveURL(new RegExp(`space=${chiave}`));
   await expect(page.getByRole("heading", { name: "Board", level: 1 })).toBeVisible();
   for (const colonna of ["Da fare", "In corso", "Fatto"]) {
     await expect(page.getByRole("group", { name: new RegExp(`^${colonna}: \\d+ element[io]$`) })).toBeVisible();

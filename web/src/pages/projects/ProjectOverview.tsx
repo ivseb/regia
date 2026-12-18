@@ -496,7 +496,7 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
           </span>
           <Link
             to="/finance"
-            search={{ tab: "budget", richiesta: refKey }}
+            search={{ tab: "budget", request: refKey }}
             className="text-[12.5px] font-semibold text-accent underline"
           >
             {t("remedy.budget")}
@@ -788,7 +788,7 @@ function BudgetBlock({ data, refKey }: { data: Overview; refKey: string }) {
           finance ? (
             <Link
               to="/finance"
-              search={{ richiesta: sources[0] ?? refKey }}
+              search={{ request: sources[0] ?? refKey }}
               className="text-[12px] text-accent underline"
             >
               {t("projects.passo5.budget.openFinance")}

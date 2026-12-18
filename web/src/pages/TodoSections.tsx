@@ -295,13 +295,13 @@ export function Target({ it, className, children }: { it: TodoItem; className: s
     case "vuln":
     case "vuln_team":
       return (
-        <Link to="/devsecops/vulnerabilities" search={{ vista: "elenco", q: it.key }} className={className}>
+        <Link to="/devsecops/vulnerabilities" search={{ view: "elenco", q: it.key }} className={className}>
           {children}
         </Link>
       );
     case "breach":
       return (
-        <Link to="/privacy" search={{ scheda: "violazioni" }} className={className}>
+        <Link to="/privacy" search={{ tab: "violazioni" }} className={className}>
           {children}
         </Link>
       );
@@ -321,7 +321,7 @@ export function Target({ it, className, children }: { it: TodoItem; className: s
           </Link>
         );
       return (
-        <Link to="/e/$key" params={{ key: it.key }} search={{ scheda: "approvazioni" }} className={className}>
+        <Link to="/e/$key" params={{ key: it.key }} search={{ tab: "approvazioni" }} className={className}>
           {children}
         </Link>
       );
@@ -346,7 +346,7 @@ export function Target({ it, className, children }: { it: TodoItem; className: s
       );
     case "update_asked":
       return it.key ? (
-        <Link to="/e/$key" params={{ key: it.key }} search={{ scheda: "stato" }} className={className}>
+        <Link to="/e/$key" params={{ key: it.key }} search={{ tab: "stato" }} className={className}>
           {children}
         </Link>
       ) : (
@@ -630,7 +630,7 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
         <div className="flex flex-wrap gap-2">
           <Link
             to="/finance"
-            search={{ tab: "budget", richiesta: it.key }}
+            search={{ tab: "budget", request: it.key }}
             className="btn btn-primary touch-44 no-underline"
           >
             {t("todo.s.prepareBudget")}

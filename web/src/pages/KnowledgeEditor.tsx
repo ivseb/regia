@@ -215,7 +215,7 @@ function ReleaseSource({ suggestions, insert }: { suggestions: string[]; insert:
       "/change/" +
       encodeURIComponent(v.change.number) +
       "/certification" +
-      (v.version ? "?versione=" + v.version.version : "");
+      (v.version ? "?version=" + v.version.version : "");
     const records = [
       ...(v.releases ?? []).map((r) => [r.service, r.version, r.environment, t("knowledge.release.reported")]),
       ...(v.plans ?? []).map((r) => [

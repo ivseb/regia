@@ -97,11 +97,11 @@ function motivo(s: PrepStep, f: PrepFacts, recentDays: number): string {
 
 /** Il collegamento alla pagina di un'integrazione, sulla scheda dei repository. */
 function LinkIntegrazione({ kind, id, children }: { kind: string; id?: string | null; children: ReactNode }) {
-  const search = { tab: "repository" as const, ...(id ? { integrazione: id } : {}) };
+  const search = { tab: "repository" as const, ...(id ? { integration: id } : {}) };
   const to = paginaIntegrazione(kind);
   if (to === "/settings/integrations/gitlab")
     return (
-      <Link to={to} search={{ tab: "progetti", ...(id ? { integrazione: id } : {}) }} className="btn no-underline">
+      <Link to={to} search={{ tab: "progetti", ...(id ? { integration: id } : {}) }} className="btn no-underline">
         {children}
       </Link>
     );
@@ -174,7 +174,7 @@ function Azione({ app, s, v }: { app: PrepApp; s: PrepStep; v: PrepView }) {
     case "actions":
       if (!v.can_actions) return nota("actions");
       return (
-        <Link to="/settings/vulnerabilities" search={{ scheda: "azioni" }} className="btn self-start no-underline">
+        <Link to="/settings/vulnerabilities" search={{ tab: "azioni" }} className="btn self-start no-underline">
           {tr("prepare.azione.azioni")}
         </Link>
       );
@@ -183,7 +183,7 @@ function Azione({ app, s, v }: { app: PrepApp; s: PrepStep; v: PrepView }) {
         <Link
           to="/e/$key"
           params={{ key: app.application_key }}
-          search={{ scheda: "produzione" }}
+          search={{ tab: "produzione" }}
           className="btn self-start no-underline"
         >
           {tr("prepare.azione.renovate")}

@@ -169,7 +169,7 @@ function LinkTo({ l }: { l: AzioneLink }) {
       );
     case "template":
       return (
-        <Link to="/settings/assessments" search={{ tab: "modelli", modello: l.key }} className={cls}>
+        <Link to="/settings/assessments" search={{ tab: "modelli", model: l.key }} className={cls}>
           {text}
         </Link>
       );
@@ -187,7 +187,7 @@ function LinkTo({ l }: { l: AzioneLink }) {
       );
     case "requirement":
       return (
-        <Link to="/compliance" search={{ tab: "normative", normativa: l.extra, requisito: l.key }} className={cls}>
+        <Link to="/compliance" search={{ tab: "normative", regulation: l.extra, requirement: l.key }} className={cls}>
           {text}
         </Link>
       );
@@ -223,7 +223,7 @@ function DomandaForm({ search, onBody }: FormProps) {
   const t = useT();
   const cfg = useQuery({ queryKey: ["review-config"], queryFn: reviewsApi.config });
   const templates = (cfg.data?.templates ?? []).filter((x) => x.can_edit && x.current);
-  const [tpl, setTpl] = useState(search.oggetto ?? "");
+  const [tpl, setTpl] = useState(search.object ?? "");
   const [mode, setMode] = useState<"add" | "remove">("add");
   const [label, setLabel] = useState("");
   const [type, setType] = useState("yes_no");
@@ -396,8 +396,8 @@ function ProcessoRow({ p }: { p: ReturnType<typeof useProcessi> }) {
 
 function CampoForm({ search, onBody }: FormProps) {
   const t = useT();
-  const p = useProcessi(search.oggetto);
-  const [phase, setPhase] = useState(search.fase ?? "");
+  const p = useProcessi(search.object);
+  const [phase, setPhase] = useState(search.stage ?? "");
   const [field, setField] = useState("");
   const fields = (p.meta.data?.fields ?? []).filter((f) => f.key);
   const body = { process: p.key, phase, field };
@@ -429,8 +429,8 @@ function CampoForm({ search, onBody }: FormProps) {
 
 function IndietroForm({ search, onBody }: FormProps) {
   const t = useT();
-  const p = useProcessi(search.oggetto);
-  const [from, setFrom] = useState(search.fase ?? "");
+  const p = useProcessi(search.object);
+  const [from, setFrom] = useState(search.stage ?? "");
   const [to, setTo] = useState("");
   const [roles, setRoles] = useState<string[]>([]);
   const body = { process: p.key, from, to, roles };
@@ -536,7 +536,7 @@ function SlaForm({ onBody }: FormProps) {
 
 function NormaForm({ search, onBody }: FormProps) {
   const t = useT();
-  const preset = search.oggetto ?? "";
+  const preset = search.object ?? "";
   const lib = useQuery({ queryKey: ["grc", "library"], queryFn: grcApi.library, enabled: !preset });
   const [fw, setFw] = useState("");
   const [req, setReq] = useState(preset);

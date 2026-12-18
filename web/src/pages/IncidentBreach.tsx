@@ -54,7 +54,7 @@ export function IncidentBreach({ p }: { p: IncidentPrivacy }) {
       {dpoView && (
         <Link
           to="/privacy"
-          search={{ scheda: "violazioni" }}
+          search={{ tab: "violazioni" }}
           className="self-start text-[12.5px] text-accent underline"
         >
           {t("application.breach.open")}

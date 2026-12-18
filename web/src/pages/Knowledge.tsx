@@ -65,7 +65,7 @@ const PageEditor = lazy(() =>
   withTexts("editor", import("./KnowledgeEditor")).then((m) => ({ default: m.PageEditor })),
 );
 
-export type PageSearch = { vista?: "storia" | "modifica"; v?: number; da?: number; a?: number; approvata?: boolean };
+export type PageSearch = { view?: "storia" | "modifica"; v?: number; from?: number; to?: number; approved?: boolean };
 
 function AccessBadge({ access }: { access: Space["access"] }) {
   const t = useT();
@@ -171,7 +171,7 @@ function DocumentDesk() {
         className="flex items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          nav({ to: "/search", search: { q: query.trim(), tipo: "page" } });
+          nav({ to: "/search", search: { q: query.trim(), kind: "page" } });
         }}
       >
         <label className="flex min-w-0 flex-1 flex-col gap-1">
@@ -204,7 +204,7 @@ function DocumentDesk() {
                   </div>
                 </div>
                 {d.page ? (
-                  <Link className="btn" to="/documents/$key" params={{ key: d.page }} search={{ vista: "modifica" }}>
+                  <Link className="btn" to="/documents/$key" params={{ key: d.page }} search={{ view: "modifica" }}>
                     {t("knowledge.private.resume")}
                   </Link>
                 ) : (
@@ -2207,7 +2207,7 @@ export function KnowledgePage({
   }, [d]);
   if (detail.isPending) return <Loading className="px-4 py-6 text-muted md:px-7" />;
   if (!d) return <PageNotReadable pageKey={pageKey} error={detail.error} />;
-  if (search.vista === "modifica" && d.rights.write) {
+  if (search.view === "modifica" && d.rights.write) {
     return (
       <Suspense fallback={<p className="px-4 py-6 text-muted md:px-7">{t("knowledge.main.page.loadingEditor")}</p>}>
         <PageEditor key={d.page.id} detail={d} onDone={() => onSearch({})} />
@@ -2248,7 +2248,7 @@ function ProjectSources({ project }: { project: string }) {
   return (
     <section className="rounded border border-hair px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Link to="/e/$key" params={{ key: project }} search={{ scheda: "documenti" }}>
+        <Link to="/e/$key" params={{ key: project }} search={{ tab: "documenti" }}>
           {t("knowledge.source.project", { key: project })}
         </Link>
         <Link to="/projects/$key/dossier" params={{ key: project }}>
@@ -2283,7 +2283,7 @@ function ProjectSources({ project }: { project: string }) {
               )}
             </div>
           ))}
-          <Link to="/test/cycles" search={{ progetto: project, stato: "all" }}>
+          <Link to="/test/cycles" search={{ progetto: project, status: "all" }}>
             {t("knowledge.source.all")}
           </Link>
         </>
@@ -2310,10 +2310,10 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
     enabled: decider,
   });
   const openThreads = discussions.data?.items.filter((a) => a.status === "open") ?? [];
-  const showApproved = !!d.approved && (search.approvata ?? (!d.rights.write && !decider));
+  const showApproved = !!d.approved && (search.approved ?? (!d.rights.write && !decider));
   const body = showApproved ? d.approved!.body : p.body;
   const title = showApproved ? d.approved!.title : p.title;
-  const history = search.vista === "storia";
+  const history = search.view === "storia";
   const toc = useMemo(() => headingsOf(body).filter((h) => h.level <= 3), [body]);
   const keys = useMemo(() => citedKeys(body), [body]);
   const refs = useQuery({
@@ -2338,9 +2338,9 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
   const project = owner.data?.project;
   const showingVersion = showApproved ? d.approved!.version : p.version;
   const showVersion = (v: number) => {
-    if (v === d.approved?.version) onSearch({ approvata: true });
-    else if (v === p.version) onSearch({ approvata: false });
-    else onSearch({ vista: "storia", v });
+    if (v === d.approved?.version) onSearch({ approved: true });
+    else if (v === p.version) onSearch({ approved: false });
+    else onSearch({ view: "storia", v });
   };
   return (
     <SpaceShell
@@ -2374,7 +2374,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
                 <Link
                   to="/e/$key"
                   params={{ key: project.key }}
-                  search={{ scheda: "documenti" }}
+                  search={{ tab: "documenti" }}
                   className="text-muted no-underline hover:text-accent"
                   title={project.title}
                   data-testid="briciola-progetto"
@@ -2385,7 +2385,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
                 <Link
                   to="/e/$key"
                   params={{ key: project.key }}
-                  search={{ scheda: "documenti" }}
+                  search={{ tab: "documenti" }}
                   className="text-muted no-underline hover:text-accent"
                 >
                   {t("knowledge.main.page.projectDocs")}
@@ -2466,7 +2466,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
             {d.approved && (
               <button
                 className="btn"
-                onClick={() => onSearch({ vista: "storia", da: d.approved!.version, a: p.version })}
+                onClick={() => onSearch({ view: "storia", from: d.approved!.version, to: p.version })}
               >
                 {t("knowledge.source.compare", { a: d.approved.version, b: p.version })}
               </button>
@@ -2495,7 +2495,7 @@ function PageReader({ d, search, onSearch }: { d: PageDetail; search: PageSearch
           <ControlledPanel
             d={d}
             showApproved={showApproved}
-            onToggle={() => onSearch({ ...search, approvata: !showApproved })}
+            onToggle={() => onSearch({ ...search, approved: !showApproved })}
             onControl={() => setDialog("control")}
           />
         )}
@@ -2646,11 +2646,11 @@ function PageActions({
   return (
     <div className="relative flex shrink-0 flex-wrap gap-2">
       {editable && !history && (
-        <button className="btn btn-primary" onClick={() => onSearch({ vista: "modifica" })}>
+        <button className="btn btn-primary" onClick={() => onSearch({ view: "modifica" })}>
           {t("knowledge.main.actions.edit")}
         </button>
       )}
-      <button className="btn" onClick={() => onSearch(history ? {} : { vista: "storia" })} aria-pressed={history}>
+      <button className="btn" onClick={() => onSearch(history ? {} : { view: "storia" })} aria-pressed={history}>
         {history ? t("knowledge.main.actions.backToPage") : t("knowledge.main.actions.history")}
       </button>
       <button
@@ -3594,9 +3594,9 @@ function History({ d, search, onSearch }: { d: PageDetail; search: PageSearch; o
   const key = d.page.key;
   const list = useQuery({ queryKey: ["kb", "versions", key, d.page.version], queryFn: () => kb.versions(key) });
   const items = list.data?.items ?? [];
-  const to = search.a ?? d.page.version;
-  const from = search.da ?? Math.max(1, to - 1);
-  const comparing = search.da !== undefined || search.a !== undefined;
+  const to = search.to ?? d.page.version;
+  const from = search.from ?? Math.max(1, to - 1);
+  const comparing = search.from !== undefined || search.to !== undefined;
   const view = search.v;
   const diff = useQuery({
     queryKey: ["kb", "diff", key, from, to],
@@ -3613,7 +3613,7 @@ function History({ d, search, onSearch }: { d: PageDetail; search: PageSearch; o
     onSuccess: (r) => {
       qc.setQueryData(["kb", "page", key], r);
       qc.invalidateQueries({ queryKey: ["kb", "versions", key] });
-      onSearch({ vista: "storia" });
+      onSearch({ view: "storia" });
     },
   });
   return (
@@ -3651,8 +3651,8 @@ function History({ d, search, onSearch }: { d: PageDetail; search: PageSearch; o
                   v={v}
                   canRestore={d.rights.write && !v.current}
                   active={view === v.version}
-                  onView={() => onSearch({ vista: "storia", v: v.version })}
-                  onCompare={() => onSearch({ vista: "storia", da: Math.max(1, v.version - 1), a: v.version })}
+                  onView={() => onSearch({ view: "storia", v: v.version })}
+                  onCompare={() => onSearch({ view: "storia", from: Math.max(1, v.version - 1), to: v.version })}
                   onRestore={() => restore.mutate(v.version)}
                 />
               ))}
@@ -3669,7 +3669,7 @@ function History({ d, search, onSearch }: { d: PageDetail; search: PageSearch; o
               <Select
                 className="field py-1"
                 value={from}
-                onChange={(e) => onSearch({ vista: "storia", da: Number(e.target.value), a: to })}
+                onChange={(e) => onSearch({ view: "storia", from: Number(e.target.value), to: to })}
               >
                 {items.map((v) => (
                   <option key={v.version} value={v.version}>
@@ -3683,7 +3683,7 @@ function History({ d, search, onSearch }: { d: PageDetail; search: PageSearch; o
               <Select
                 className="field py-1"
                 value={to}
-                onChange={(e) => onSearch({ vista: "storia", da: from, a: Number(e.target.value) })}
+                onChange={(e) => onSearch({ view: "storia", from: from, to: Number(e.target.value) })}
               >
                 {items.map((v) => (
                   <option key={v.version} value={v.version}>
@@ -3693,7 +3693,7 @@ function History({ d, search, onSearch }: { d: PageDetail; search: PageSearch; o
               </Select>
             </label>
             {!comparing && (
-              <button className="btn" onClick={() => onSearch({ vista: "storia", da: from, a: to })}>
+              <button className="btn" onClick={() => onSearch({ view: "storia", from: from, to: to })}>
                 {t("knowledge.main.history.compare")}
               </button>
             )}
@@ -3707,7 +3707,7 @@ function History({ d, search, onSearch }: { d: PageDetail; search: PageSearch; o
         <section className="flex flex-col gap-2" aria-label={t("knowledge.main.history.version", { version: view })}>
           <SectionTitle
             aside={
-              <button className="text-[12px] text-muted underline" onClick={() => onSearch({ vista: "storia" })}>
+              <button className="text-[12px] text-muted underline" onClick={() => onSearch({ view: "storia" })}>
                 {t("knowledge.main.close")}
               </button>
             }

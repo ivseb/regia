@@ -121,7 +121,7 @@ function ElencoCVE({ title, list }: { title: string; list: PromoCVE[] }) {
           >
             <Link
               to="/devsecops/vulnerabilities"
-              search={{ vista: "cve", cve: c.cve }}
+              search={{ view: "cve", cve: c.cve }}
               className="font-mono font-semibold [overflow-wrap:anywhere]"
             >
               {c.cve}

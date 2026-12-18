@@ -51,7 +51,7 @@ async function setAI(req: APIRequestContext, on: boolean) {
 }
 
 async function openAnalysis(page: Page) {
-  await page.goto(`/e/${REQUEST}?scheda=analisi`);
+  await page.goto(`/e/${REQUEST}?tab=analisi`);
   return page.getByRole("tabpanel", { name: "Analisi" });
 }
 

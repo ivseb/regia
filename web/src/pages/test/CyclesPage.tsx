@@ -1,4 +1,4 @@
-// Cicli di test (/test/cycles?stato=&q=): i casi da eseguire assegnati a me, i cicli aperti e quelli
+// Cicli di test (/test/cycles?status=&q=): i casi da eseguire assegnati a me, i cicli aperti e quelli
 // chiusi o importati da ALM, con i numeri. «Nuovo ciclo» chiede applicazione, versione, ambiente e
 // numero di change, gli stessi dati con cui certificazione e gate trovano i test.
 import { useState } from "react";
@@ -18,12 +18,12 @@ import type { Key } from "../../i18n/core";
 import { nomeAmbiente } from "../../environments";
 
 export type CyclesSearch = {
-  stato?: string;
+  status?: string;
   q?: string;
-  tipo?: string;
+  kind?: string;
   app?: string;
   change?: string;
-  versione?: string;
+  version?: string;
   progetto?: string;
 };
 /** Il server dice se il numero di change è noto (testmgmt/cycles.go, ChangeKnown). */
@@ -35,16 +35,16 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const canWrite = perms.includes("*") || perms.includes("testing.write");
   const canExecute = perms.includes("*") || perms.includes("testing.execute");
-  const status = search.stato ?? "open";
+  const status = search.status ?? "open";
   const [text, setText] = useState(search.q ?? "");
   const list = useQuery({
-    queryKey: ["testing", "cycles", status, search.q ?? "", search.tipo ?? "", search.app ?? "", search.progetto ?? ""],
+    queryKey: ["testing", "cycles", status, search.q ?? "", search.kind ?? "", search.app ?? "", search.progetto ?? ""],
     queryFn: () =>
       testingApi.cycles({
         project: search.progetto,
         status: status === "all" ? "" : status,
         q: search.q,
-        kind: search.tipo,
+        kind: search.kind,
         application: search.app,
       }),
   });
@@ -62,7 +62,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
     String(today.getMonth() + 1).padStart(2, "0"),
     String(today.getDate()).padStart(2, "0"),
   ].join("-");
-  const context = !!search.app && !!search.versione;
+  const context = !!search.app && !!search.version;
   // Dal pannello rilasci arriva una chiave (ARC-…), dal gate un id.
   // Il selettore lavora con id e deve riconoscere entrambi anche senza cicli precedenti.
   const source = useQuery({
@@ -76,7 +76,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
   const rank = (c: CycleBrief) =>
     !context
       ? 0
-      : c.version.toLowerCase() !== search.versione!.toLowerCase()
+      : c.version.toLowerCase() !== search.version!.toLowerCase()
         ? 2
         : search.change && c.change_number !== search.change
           ? 1
@@ -94,8 +94,8 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
     ? {
         application: app?.id ?? search.app,
         change_number: search.change,
-        version: search.versione,
-        kind: CYCLE_KINDS.find((k) => k === search.tipo) ?? "",
+        version: search.version,
+        kind: CYCLE_KINDS.find((k) => k === search.kind) ?? "",
       }
     : undefined;
   const issues = cycles.filter((c) => c.counts.failed > 0 || c.counts.blocked > 0);
@@ -127,7 +127,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
           >
             <strong>
               {label && label + " · "}
-              {t("testing.qa.context", { version: search.versione!, change: search.change || "—" })}
+              {t("testing.qa.context", { version: search.version!, change: search.change || "—" })}
             </strong>
             <span>{t("testing.qa.scope")}</span>
             <div className="flex flex-wrap gap-4">
@@ -172,7 +172,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex flex-col gap-1">
             <span className="label">{t("testing.cycles.status")}</span>
-            <Select className="field" value={status} onChange={(e) => go({ stato: e.target.value })}>
+            <Select className="field" value={status} onChange={(e) => go({ status: e.target.value })}>
               <option value="open">{t("testing.cycles.open")}</option>
               <option value="closed">{t("testing.cycles.closed")}</option>
               <option value="all">{t("testing.cycles.all")}</option>
@@ -182,8 +182,8 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
             <span className="label">{t("test.kind.label")}</span>
             <Select
               className="field"
-              value={search.tipo ?? ""}
-              onChange={(e) => go({ tipo: e.target.value || undefined })}
+              value={search.kind ?? ""}
+              onChange={(e) => go({ kind: e.target.value || undefined })}
             >
               <option value="">{t("test.kind.any")}</option>
               {CYCLE_KINDS.map((k) => (

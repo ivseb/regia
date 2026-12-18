@@ -36,7 +36,7 @@ test("più applicazioni di un asset escono con un solo change", async ({ page, p
   const change = `CHG-${rnd}`.toUpperCase();
 
   await login(page, "rilasci");
-  await page.goto(`/e/${key}?scheda=produzione`);
+  await page.goto(`/e/${key}?tab=produzione`);
   await page.getByTestId("vai-pianifica").click();
   const form = page.getByTestId("pianifica-rilascio");
   // È già spuntata solo quella con una versione pronta.

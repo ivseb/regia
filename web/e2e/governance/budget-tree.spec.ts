@@ -151,7 +151,7 @@ test("stanziamento in linea e ripartizione con anteprima", async ({ page, playwr
   const setupReq = await admin(playwright, baseURL!);
   const s = await setup(setupReq);
   await login(page, "finanza");
-  await page.goto(`/budget?periodo=${s.periodId}`);
+  await page.goto(`/budget?period=${s.periodId}`);
   await expect(page.getByRole("heading", { name: "Budget per area", level: 1 })).toBeVisible();
   const areaRow = page.locator(`[data-node="${s.area.name}"]`);
   await expect(areaRow).toBeVisible();
@@ -212,7 +212,7 @@ test("un responsabile di reparto vede solo il suo sottoalbero, anche nel cruscot
   );
   expect(tree.items.map((n) => n.label)).toEqual([s.rep.name]);
 
-  await page.goto(`/budget?periodo=${s.periodId}`);
+  await page.goto(`/budget?period=${s.periodId}`);
   await expect(page.locator(`[data-node="${s.rep.name}"]`)).toBeVisible();
   await expect(page.locator(`[data-node="${s.area.name}"]`)).toHaveCount(0);
   await expect(page.getByText(/Plafond|plafond/)).toHaveCount(0);
@@ -228,7 +228,7 @@ test("chiusura guidata del periodo: anteprima, conferma e annullamento", async (
   const setupReq = await admin(playwright, baseURL!);
   const s = await setup(setupReq, { repAmount: 30_000_000, late: true });
   await login(page, "finanza");
-  await page.goto(`/budget?periodo=${s.periodId}`);
+  await page.goto(`/budget?period=${s.periodId}`);
   await page.getByRole("button", { name: "Chiudi il periodo" }).click();
   const wiz = page.getByRole("region", { name: /^Chiusura di / });
   await expect(wiz.getByText("Torna al padre").first()).toBeVisible();
@@ -299,7 +299,7 @@ test("a 375 px l'albero è a carte, con discesa nei figli, senza scorrimento ori
   const s = await setup(setupReq, { repAmount: 10_000_000 });
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "finanza");
-  await page.goto(`/budget?periodo=${s.periodId}`);
+  await page.goto(`/budget?period=${s.periodId}`);
   const areaCard = page.locator(`[data-node="${s.area.name}"]`);
   await expect(page.getByRole("table")).toHaveCount(0);
   await page
@@ -323,7 +323,7 @@ test.describe("in inglese", () => {
     const setupReq = await admin(playwright, baseURL!);
     const s = await setup(setupReq, { repAmount: 10_000_000 });
     await login(page, "finanza");
-    await page.goto(`/budget?periodo=${s.periodId}`);
+    await page.goto(`/budget?period=${s.periodId}`);
     await expect(page.getByRole("heading", { name: "Budget by area", level: 1 })).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "Allocated" })).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "Committed", exact: true })).toBeVisible();

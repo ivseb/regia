@@ -55,7 +55,7 @@ export function ChangeRegister({ filter = "aperti", text = "" }: { filter?: stri
   );
   const view = usePages(pending, search);
   const go = (f: string, q: string) =>
-    nav({ to: "/change/calendar", search: { vista: "registro", filtro: f, q: q.trim() || undefined } });
+    nav({ to: "/change/calendar", search: { view: "registro", filter: f, q: q.trim() || undefined } });
   const rows = items.data;
   return (
     <section className="flex max-w-6xl min-w-0 flex-col gap-3" data-testid="change-register">
@@ -124,7 +124,7 @@ export function ChangeRegister({ filter = "aperti", text = "" }: { filter?: stri
                   className="touch-44 max-md:inline-flex max-md:items-center"
                   to="/e/$key"
                   params={{ key: s.element_key }}
-                  search={{ scheda: "approvazioni" }}
+                  search={{ tab: "approvazioni" }}
                 >
                   {t("scale.read")}
                 </Link>

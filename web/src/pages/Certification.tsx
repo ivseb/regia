@@ -1,7 +1,7 @@
 // Certificazione del rilascio: /change/$number/certification (router.tsx, certificationRoute).
 // Un documento di una pagina A4 per numero di change: versioni rilasciate, elementi, test,
 // Sonar, CVE al rilascio, decisioni del gate e approvazioni. Si legge dal vivo; «Genera»
-// congela un'istantanea numerata con impronta SHA-256 (?versione=N la mostra).
+// congela un'istantanea numerata con impronta SHA-256 (?version=N la mostra).
 // Stampa: il documento sta anche in #print-root (print.css nasconde il resto della pagina),
 // così vale sia il pulsante sia ⌘P; in stampa niente pulsanti né selettore, due colonne compatte.
 import { confrontoCertificato, percorsoCertificato } from "./certificateCompare";
@@ -173,7 +173,7 @@ function AmbitoProve({ c }: { c: Certification }) {
       {earlierDecision && <span>{t("testing.qa.pastGate")}</span>}
       <span className="text-muted">
         {t("testing.qa.time")}{" "}
-        <Link to="/devsecops/environments" search={{ tipo: "tutti" }}>
+        <Link to="/devsecops/environments" search={{ kind: "tutti" }}>
           {t("testing.qa.checkEnv")}
         </Link>
       </span>

@@ -91,7 +91,7 @@ export function IncidentCrisisPage({ refKey }: { refKey: string }) {
           <Link
             to="/e/$key"
             params={{ key: inc.key }}
-            search={{ scheda: "dettagli" }}
+            search={{ tab: "dettagli" }}
             className="font-mono text-[12.5px]"
           >
             {"← "}
@@ -266,7 +266,7 @@ function GdprRow({ p, first }: { p: IncidentPrivacy; first: boolean }) {
         <Countdown due={p.deadline_at} />
       </span>
       {dpoView && (
-        <Link to="/privacy" search={{ scheda: "violazioni" }} className="btn min-h-[44px] justify-center no-underline">
+        <Link to="/privacy" search={{ tab: "violazioni" }} className="btn min-h-[44px] justify-center no-underline">
           {t("crisis.incident.gdprApri")}
         </Link>
       )}
@@ -346,7 +346,7 @@ function ActionBar({
       <Link
         to="/e/$key"
         params={{ key: x.incident.key }}
-        search={{ scheda: "dettagli" }}
+        search={{ tab: "dettagli" }}
         className={`${btn} no-underline`}
       >
         {t("crisis.bar.resolve")}
@@ -363,7 +363,7 @@ function ActionBar({
       <Link
         to="/e/$key"
         params={{ key: x.incident.key }}
-        search={{ scheda: "dettagli" }}
+        search={{ tab: "dettagli" }}
         className={`${btn} no-underline`}
       >
         {t("crisis.bar.postmortem")}
@@ -521,7 +521,7 @@ function AppCard({ a, detected }: { a: CrisisApp; detected: string }) {
   return (
     <article className="flex flex-col gap-1.5 border-l-2 border-rule pl-3">
       <h4 className="m-0 flex flex-wrap items-baseline gap-x-2 text-[15px] font-semibold">
-        <Link to="/e/$key" params={{ key: a.ref.key }} search={{ scheda: "produzione" }}>
+        <Link to="/e/$key" params={{ key: a.ref.key }} search={{ tab: "produzione" }}>
           <span className="font-mono text-[12.5px]">{a.ref.key}</span> {a.ref.title}
         </Link>
         {a.ref.critical && <span className="label text-flag">{t("crisis.impact.critical")}</span>}
@@ -545,7 +545,7 @@ function AppCard({ a, detected }: { a: CrisisApp; detected: string }) {
         {a.vulns.open === 0 ? (
           <span className="text-muted">{t("crisis.impact.noVulns")}</span>
         ) : (
-          <Link to="/devsecops/vulnerabilities" search={{ vista: "elenco", q: a.ref.title }}>
+          <Link to="/devsecops/vulnerabilities" search={{ view: "elenco", q: a.ref.title }}>
             {t("crisis.impact.vulnsText", { open: a.vulns.open, overdue: a.vulns.overdue, critical: a.vulns.critical })}
           </Link>
         )}
@@ -775,7 +775,7 @@ function Draft({
         <Link
           to="/e/$key"
           params={{ key: x.incident.key }}
-          search={{ scheda: "dettagli" }}
+          search={{ tab: "dettagli" }}
           className="self-start text-[12.5px]"
         >
           {t("crisis.draft.fill")}

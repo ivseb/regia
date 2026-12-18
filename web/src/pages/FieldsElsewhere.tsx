@@ -32,7 +32,7 @@ export function FieldsElsewhere({ type, refKey }: { type: string; refKey: string
       <Link
         to="/e/$key"
         params={{ key: refKey }}
-        search={{ scheda: "dettagli" }}
+        search={{ tab: "dettagli" }}
         hash={type === "risk" ? RISK_FORM_HASH : undefined}
         className="self-start font-semibold text-accent underline"
         onClick={() => {

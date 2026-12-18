@@ -362,7 +362,7 @@ function Types({ cfg }: { cfg: Config }) {
                     <span>{scopeLabel(t.scope)}</span>
                     <span>
                       {tr("settings.review.templateLabel")}{" "}
-                      <Link to="/settings/assessments" search={{ tab: "modelli", modello: t.template_key }}>
+                      <Link to="/settings/assessments" search={{ tab: "modelli", model: t.template_key }}>
                         {t.template ?? t.template_key}
                       </Link>
                       {t.template_version ? ` v${t.template_version}` : tr("settings.review.nonPubblicato")}
@@ -477,7 +477,7 @@ function WhenOpens({ type, cfg }: { type: ReviewType; cfg: Config }) {
               <Link
                 to="/processes/$key"
                 params={{ key: x.process_key }}
-                search={{ regola: x.rule_key }}
+                search={{ rule: x.rule_key }}
                 className="inline-flex min-h-11 items-center self-start md:min-h-0"
               >
                 {x.process_name}: {t("settings.regole.apriLaRegola")}
@@ -521,7 +521,7 @@ function WhenOpens({ type, cfg }: { type: ReviewType; cfg: Config }) {
                     nav({
                       to: "/processes/$key",
                       params: { key: chosen },
-                      search: { nuova: `open_review:${type.key}` },
+                      search: { create: `open_review:${type.key}` },
                     })
                   }
                 >
@@ -850,7 +850,7 @@ function Templates({ cfg, selected }: { cfg: Config; selected?: string }) {
           <li key={t.key}>
             <Link
               to="/settings/assessments"
-              search={{ tab: "modelli", modello: t.key }}
+              search={{ tab: "modelli", model: t.key }}
               className={`no-underline ${t.key === current ? "font-semibold text-accent" : "text-fg hover:text-accent"}`}
             >
               {t.name}
@@ -870,7 +870,7 @@ function Templates({ cfg, selected }: { cfg: Config; selected?: string }) {
               onChange={(e) => setNewKey(e.target.value)}
             />
             {newKey && (
-              <Link to="/settings/assessments" search={{ tab: "modelli", modello: newKey }} className="text-[12.5px]">
+              <Link to="/settings/assessments" search={{ tab: "modelli", model: newKey }} className="text-[12.5px]">
                 {t("settings.common.crea")}
               </Link>
             )}

@@ -18,14 +18,14 @@ const risoluzioni = [
 ];
 const viste = [
   "/settings/setup?tab=guida",
-  "/change/calendar?vista=registro",
-  "/change/calendar?vista=registro&filtro=decisioni",
-  "/releases?vista=pianificazione",
+  "/change/calendar?view=registro",
+  "/change/calendar?view=registro&filter=decisioni",
+  "/releases?view=pianificazione",
   "/e/PRJ-1",
-  "/e/PRJ-1?scheda=piano",
+  "/e/PRJ-1?tab=piano",
   "/e/ARC-6",
-  "/e/DEM-3?scheda=analisi",
-  "/e/DEM-3?scheda=requisiti",
+  "/e/DEM-3?tab=analisi",
+  "/e/DEM-3?tab=requisiti",
   "/e/DEM-5",
   "/e/WEB-1",
   "/e/RIS-1",
@@ -40,7 +40,7 @@ const viste = [
   "/documents/DOC-1",
   "/lists/impatti",
   "/lists/asset",
-  "/architecture/map?nodo=ARC-6",
+  "/architecture/map?node=ARC-6",
 ];
 const dettagli = [
   ["/releases", "devsecops/releases"],
@@ -50,7 +50,7 @@ const dettagli = [
 ];
 
 function indirizzo(path: string) {
-  if (path === "/test" || path.startsWith("/delivery/")) return path + "?spazio=WEB";
+  if (path === "/test" || path.startsWith("/delivery/")) return path + "?space=WEB";
   if (path === "/search") return "/search?q=portale";
   return path;
 }

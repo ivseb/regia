@@ -75,7 +75,7 @@ export function Finance({ tab, richiesta }: { tab: FinTab; richiesta?: string })
               <Link
                 key={k}
                 to="/finance"
-                search={{ tab: k === "budget" ? undefined : k, richiesta }}
+                search={{ tab: k === "budget" ? undefined : k, request: richiesta }}
                 role="tab"
                 aria-selected={tab === k}
                 className={subTabClass(tab === k)}
@@ -268,7 +268,7 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
   const [editingFY, setEditingFY] = useState(false);
   // L'invio di «Crea e invia» non riuscito: la bozza è nata e si apre, con l'errore scritto lì.
   const [unsent, setUnsent] = useState<{ id: string; error: unknown } | null>(null);
-  // Percorso guidato dalla richiesta: con «?richiesta=» si apre l'esercizio giusto (quello del
+  // Percorso guidato dalla richiesta: con «?request=» si apre l'esercizio giusto (quello del
   // budget già avviato, o del periodo di competenza della richiesta) e la bozza aperta o il modulo nuovo.
   const guide = useBudgetGuide(ov, richiesta);
   const guided = useRef("");

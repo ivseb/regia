@@ -93,7 +93,7 @@ test.describe("Collegamento con OAuth del server MCP", () => {
     const { verifier, challenge } = pkce();
     await page.goto(authorizeURL(baseURL!, challenge, "stato-1"));
     // Niente sessione: compare l'accesso normale, sulla pagina del consenso.
-    await expect(page).toHaveURL(/\/authorize\?richiesta=/);
+    await expect(page).toHaveURL(/\/authorize\?request=/);
     await page.getByLabel("Email").fill("admin@demo.test");
     await page.getByLabel("Password").fill(PASSWORD);
     await page.getByRole("button", { name: "Accedi" }).click();
@@ -158,13 +158,13 @@ test.describe("Collegamento con OAuth del server MCP", () => {
         encodeURIComponent("http://127.0.0.1:9/altro"),
       ),
     );
-    await expect(page).toHaveURL(/\/authorize\?errore=redirect/);
+    await expect(page).toHaveURL(/\/authorize\?error=redirect/);
     await expect(page.getByRole("alert")).toContainText("non è tra quelli che ha registrato");
     // Senza PKCE la richiesta non torna all'app: la pagina dice il motivo.
     await page.goto(
       authorizeURL(baseURL!, challenge, "stato-4").replace("code_challenge_method=S256", "code_challenge_method=plain"),
     );
-    await expect(page).toHaveURL(/\/authorize\?errore=richiesta&motivo=pkce/);
+    await expect(page).toHaveURL(/\/authorize\?error=richiesta&reason=pkce/);
     await expect(page.getByRole("alert")).toContainText("PKCE");
   });
 

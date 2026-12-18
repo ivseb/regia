@@ -13,8 +13,8 @@ import type { Key } from "../i18n/core";
 import { fmtDateTime } from "../i18n/format";
 import { eventPhrase } from "./processEditor/rulePhrases";
 
-/** Filtri della pagina, anche nell'indirizzo: ?esito=…&processo=…&giorni=… */
-export type AutomazioniSearch = { esito?: Esito; processo?: string; giorni?: number };
+/** Filtri della pagina, anche nell'indirizzo: ?outcome=…&process=…&days=… */
+export type AutomazioniSearch = { outcome?: Esito; process?: string; days?: number };
 export const ESITI = ["problems", "applied", "not_applied", "error"] as const;
 export type Esito = (typeof ESITI)[number];
 export const PERIODI = [1, 7, 30, 90, 0] as const;
@@ -165,17 +165,17 @@ function ImpostazioniForm({ s }: { s: AutomationSettings }) {
 function Esecuzioni({ search }: { search: AutomazioniSearch }) {
   const t = useT();
   const nav = useNavigate();
-  const esito = search.esito ?? "";
-  const processo = search.processo ?? "";
-  const giorni = search.giorni ?? PERIODO_PREDEFINITO;
+  const esito = search.outcome ?? "";
+  const processo = search.process ?? "";
+  const giorni = search.days ?? PERIODO_PREDEFINITO;
   const set = (patch: Partial<AutomazioniSearch>) =>
     nav({
       to: "/settings/automations",
       search: (prev: AutomazioniSearch) => {
         const next: AutomazioniSearch = { ...prev, ...patch };
-        if (!next.esito) delete next.esito;
-        if (!next.processo) delete next.processo;
-        if (next.giorni === PERIODO_PREDEFINITO) delete next.giorni;
+        if (!next.outcome) delete next.outcome;
+        if (!next.process) delete next.process;
+        if (next.days === PERIODO_PREDEFINITO) delete next.days;
         return next;
       },
       replace: true,
@@ -213,7 +213,7 @@ function Esecuzioni({ search }: { search: AutomazioniSearch }) {
             aria-label={t("settings.automazioni.filtroEsito")}
             className="field w-56 max-w-full"
             value={esito}
-            onChange={(e) => set({ esito: (e.target.value || undefined) as Esito | undefined })}
+            onChange={(e) => set({ outcome: (e.target.value || undefined) as Esito | undefined })}
           >
             <option value="">{t("settings.automazioni.tutti")}</option>
             {ESITI.map((x) => (
@@ -229,7 +229,7 @@ function Esecuzioni({ search }: { search: AutomazioniSearch }) {
             aria-label={t("settings.automazioni.filtroProcesso")}
             className="field w-64 max-w-full"
             value={processo}
-            onChange={(e) => set({ processo: e.target.value || undefined })}
+            onChange={(e) => set({ process: e.target.value || undefined })}
           >
             <option value="">{t("settings.automazioni.tutti")}</option>
             {!!processo && !procs.some((p) => p.key === processo) && <option value={processo}>{processo}</option>}
@@ -246,7 +246,7 @@ function Esecuzioni({ search }: { search: AutomazioniSearch }) {
             aria-label={t("settings.automazioni.filtroPeriodo")}
             className="field w-48 max-w-full"
             value={String(giorni)}
-            onChange={(e) => set({ giorni: Number(e.target.value) })}
+            onChange={(e) => set({ days: Number(e.target.value) })}
           >
             {PERIODI.map((d) => (
               <option key={d} value={String(d)}>
@@ -302,7 +302,7 @@ function Riga({ r }: { r: AutomationRun }) {
           <Link
             to="/processes/$key"
             params={{ key: r.process_key }}
-            search={{ regola: r.rule_key }}
+            search={{ rule: r.rule_key }}
             className="min-w-0 text-[12.5px] text-accent [overflow-wrap:anywhere]"
           >
             {r.process_name || r.process_key}

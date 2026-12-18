@@ -26,7 +26,7 @@ test("richiesta: la stima cancellata si svuota; dalla Prioritizzazione la massim
     };
 
   await login(page, "dm");
-  await page.goto(`/e/${key}?scheda=dettagli`);
+  await page.goto(`/e/${key}?tab=dettagli`);
   const sezione = page.locator('[data-rimedio="estimate"]');
   const form = page.getByRole("form", { name: "Modifica i dati" });
   // In Valutazione nessun controllo ha ancora chiesto la stima: minima e giornate si svuotano.
@@ -45,7 +45,7 @@ test("richiesta: la stima cancellata si svuota; dalla Prioritizzazione la massim
   // In Prioritizzazione la stima massima serve al processo: il modulo lo dice sotto il campo, il rifiuto
   // spiega perché e offre «Correggi la fase»; il valore resta.
   await advance(dm.req, id, "Prioritizzazione");
-  await page.goto(`/e/${key}?scheda=dettagli`);
+  await page.goto(`/e/${key}?tab=dettagli`);
   await sezione.getByRole("button", { name: "Modifica", exact: true }).click();
   await expect(form.getByTestId("serve-stima_max")).toContainText(
     "Serve da «Prioritizzazione» in poi: si cambia, non si svuota.",

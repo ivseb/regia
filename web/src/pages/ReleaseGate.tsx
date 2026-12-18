@@ -169,7 +169,7 @@ export function GateDelRilascio({
                 <Link
                   to="/e/$key"
                   params={{ key: g.application.key }}
-                  search={{ scheda: "gate" }}
+                  search={{ tab: "gate" }}
                   className="touch-44 max-md:inline-flex max-md:items-center"
                   data-testid="gate-apri-pannello"
                 >

@@ -32,19 +32,19 @@ import {
   type Timesheet as TS,
 } from "../tempoApi";
 
-export type TimesheetSearch = { settimana?: string; persona?: string };
+export type TimesheetSearch = { week?: string; person?: string };
 
 export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSearch: (s: TimesheetSearch) => void }) {
   const t = useT();
   const qc = useQueryClient();
   const narrow = useNarrow();
   const navigate = useNavigate();
-  const week = mondayOf(search.settimana);
-  const person = search.persona;
+  const week = mondayOf(search.week);
+  const person = search.person;
   const key = ["tempo", "ts", week, person ?? ""] as const;
   const ts = useQuery({ queryKey: key, queryFn: () => tempoApi.timesheet(week, person), placeholderData: (p) => p });
   useDropBadSearch(ts.error, !!person, () =>
-    navigate({ to: "/time", search: { settimana: search.settimana }, replace: true }),
+    navigate({ to: "/time", search: { week: search.week }, replace: true }),
   );
   const pending = useQuery({ queryKey: ["tempo", "pending"], queryFn: tempoApi.pending, staleTime: 30_000 });
   const [extra, setExtra] = useState<TSSuggestion[]>([]);
@@ -143,7 +143,7 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
   });
   const lockedDays = d?.days.filter((x) => x.locked) ?? [];
 
-  const go = (w: string) => onSearch({ settimana: w === mondayOf() ? undefined : w, persona: person });
+  const go = (w: string) => onSearch({ week: w === mondayOf() ? undefined : w, person: person });
   const thisWeek = week === mondayOf();
   const editable = !!d?.editable && !person;
   const canSubmit = !!d && d.mine && d.settings.require_approval && (d.status === "draft" || d.status === "rejected");
@@ -163,7 +163,7 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
                   noneLabel={t("work.timesheet.personMe")}
                   className="field w-[200px] py-1"
                   value={person ?? ""}
-                  onChange={(v) => onSearch({ settimana: search.settimana, persona: v || undefined })}
+                  onChange={(v) => onSearch({ week: search.week, person: v || undefined })}
                 />
               </label>
               <button className="btn" onClick={() => setRules(true)}>
@@ -177,7 +177,7 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
       <div className="flex max-w-[1180px] flex-col gap-4 px-4 pt-4 pb-12 md:px-7">
         {person && (
           <p className="m-0 flex flex-wrap items-center gap-3 text-[13px]">
-            <Link to="/time" search={{ settimana: search.settimana }} className="text-accent underline">
+            <Link to="/time" search={{ week: search.week }} className="text-accent underline">
               {t("work.timesheet.backToMine")}
             </Link>
             <span className="text-muted">{t("work.timesheet.viewingOther", { name: d?.member ?? "…" })}</span>
@@ -187,7 +187,7 @@ export function Timesheet({ search, onSearch }: { search: TimesheetSearch; onSea
           <PendingPanel
             items={pending.data!.items}
             busy={decide.isPending}
-            onOpen={(p) => onSearch({ settimana: p.week, persona: p.member_id })}
+            onOpen={(p) => onSearch({ week: p.week, person: p.member_id })}
             onApprove={(p) => decide.mutate({ member: p.member_id, week: p.week, approve: true })}
             onReject={(p) => setRejecting({ member: p.member_id, week: p.week, name: p.member })}
             onReopen={(p) => setReopening({ member: p.member_id, week: p.week, name: p.member })}

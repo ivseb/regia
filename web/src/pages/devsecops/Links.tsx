@@ -346,7 +346,7 @@ export function CollegamentiPage() {
               </table>
               <p className="mt-3 mb-0 max-w-[90ch] text-[13.5px] text-muted">
                 {tr("panels.col.azioni.fuori")}{" "}
-                <Link to="/settings/vulnerabilities" search={{ scheda: "azioni" }}>
+                <Link to="/settings/vulnerabilities" search={{ tab: "azioni" }}>
                   {tr("panels.col.vai.azioni")}
                 </Link>
               </p>

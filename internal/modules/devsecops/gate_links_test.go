@@ -7,10 +7,10 @@ import "testing"
 func TestElementLinkOfTaceLeSchedeCheNonCi(t *testing.T) {
 	s := &Service{}
 	for _, c := range []struct{ typeKey, key, tab, want string }{
-		{"application", "ARC-7", "gate", "/e/ARC-7?scheda=gate"},
-		{"business_request", "DEM-6", "requisiti", "/e/DEM-6?scheda=requisiti"},
-		{"impact", "IMP-2", "requisiti", "/e/IMP-2?scheda=requisiti"},
-		{"change", "CHG-8", "dettagli", "/e/CHG-8?scheda=dettagli"},
+		{"application", "ARC-7", "gate", "/e/ARC-7?tab=gate"},
+		{"business_request", "DEM-6", "requisiti", "/e/DEM-6?tab=requisiti"},
+		{"impact", "IMP-2", "requisiti", "/e/IMP-2?tab=requisiti"},
+		{"change", "CHG-8", "dettagli", "/e/CHG-8?tab=dettagli"},
 		// Il change ha il gate, ma non i requisiti; il progetto non ha né gate né requisiti.
 		{"change", "CHG-8", "requisiti", "/e/CHG-8"},
 		{"project", "PRJ-5", "requisiti", "/e/PRJ-5"},

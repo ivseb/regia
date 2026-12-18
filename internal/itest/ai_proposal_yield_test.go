@@ -40,7 +40,7 @@ func TestAIResa(t *testing.T) {
 		// Questionari: accettata, modificata, scartata, in attesa; la superata non conta.
 		for i, st := range []string{"accepted", "edited", "discarded", "proposed", "superseded"} {
 			if err := ins(`insert into questionnaire_ai_proposals (tenant_id, review_id, question_key, confidence, status, created_by)
-				values (app_tenant(), $1, $2, 'media', $3, $4)`, reqID, "d"+string(rune('a'+i)), st, member); err != nil {
+				values (app_tenant(), $1, $2, 'medium', $3, $4)`, reqID, "d"+string(rune('a'+i)), st, member); err != nil {
 				return err
 			}
 		}

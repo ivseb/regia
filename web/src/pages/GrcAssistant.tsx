@@ -86,7 +86,7 @@ function ProposalItem({ p, mode }: { p: GrcProposal; mode: "evidenza" | "control
         <Link
           to="/e/$key"
           params={{ key: other.key }}
-          search={{ scheda: "dettagli" }}
+          search={{ tab: "dettagli" }}
           className="touch-44 inline-flex items-center font-mono text-[12.5px]"
         >
           {other.key}

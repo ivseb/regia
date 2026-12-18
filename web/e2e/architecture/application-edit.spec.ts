@@ -22,7 +22,7 @@ test("l'architetto modifica l'applicazione dalla scheda: codice, criticità, dat
   });
 
   await login(page, "arch");
-  await page.goto(`/e/${app.key}?scheda=dettagli`);
+  await page.goto(`/e/${app.key}?tab=dettagli`);
   const block = page.getByRole("region", { name: "Applicazione", exact: true });
   await block.getByRole("button", { name: "Modifica" }).click();
   const form = page.getByRole("form", { name: "Modifica l'applicazione" });
@@ -90,7 +90,7 @@ test("dalla continuità «Dichiara l'RTO» apre il modulo sul campo; i fornitori
 
   await login(page, "admin");
   // Il collegamento dell'azione «Dichiara l'RTO» (continuityModel.ts, actionLink).
-  await page.goto(`/e/${app.key}?scheda=dettagli#modifica-rto`);
+  await page.goto(`/e/${app.key}?tab=dettagli#modifica-rto`);
   const form = page.getByRole("form", { name: "Modifica l'applicazione" });
   await expect(form).toBeVisible();
   await expect(form.getByRole("textbox", { name: "RTO" })).toBeFocused();

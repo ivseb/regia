@@ -200,7 +200,7 @@ test.describe("AI, ondata 4: wiki personale", () => {
       type: "task",
       title: `Rinnovo ${word} portale`,
     });
-    await page.goto(`/delivery/board?spazio=${space}&sprint=tutti`);
+    await page.goto(`/delivery/board?space=${space}&sprint=tutti`);
     await page.getByRole("button", { name: "Nuovo elemento" }).click();
     await page.getByRole("radio", { name: "Task" }).click();
     await page.getByLabel("Titolo").fill(`Rinnovare ${word} portale`);

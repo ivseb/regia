@@ -35,7 +35,7 @@ test("incidente: si apre su «Dettagli» con la banda della prossima notifica", 
   await expect(band.getByRole("timer")).toContainText(/mancano|scaduta/);
   // La scheda «Attività» resta raggiungibile e la scelta si ricorda nell'indirizzo.
   await page.getByRole("tab", { name: "Attività" }).click();
-  await expect(page).toHaveURL(/scheda=attivita/);
+  await expect(page).toHaveURL(/tab=attivita/);
   await expect(page.getByRole("tab", { name: "Attività" })).toHaveAttribute("aria-selected", "true");
 });
 

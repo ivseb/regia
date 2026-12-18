@@ -402,12 +402,12 @@ export function DependencyPath({ application, canVuln }: { application: string; 
           </Link>
         )}
         {pathVisible(me, "/devsecops/gate") && (
-          <Link to="/e/$key" params={{ key: application }} search={{ scheda: "gate" }}>
+          <Link to="/e/$key" params={{ key: application }} search={{ tab: "gate" }}>
             {tr("oversight.gate")}
           </Link>
         )}
         {pathVisible(me, "/devsecops/metrics") && (
-          <Link to="/devsecops/metrics" search={{ ambito: "application", soggetto: application }}>
+          <Link to="/devsecops/metrics" search={{ scope: "application", subject: application }}>
             {tr("oversight.metric")}
           </Link>
         )}

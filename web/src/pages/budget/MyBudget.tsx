@@ -49,7 +49,7 @@ function MyBudgetPeriod({ period }: { period: BudgetPeriod }) {
     <section className="flex flex-col gap-3" aria-label={t("budget.mine.title")}>
       <SectionTitle
         aside={
-          <Link to="/budget" search={{ periodo: period.id }} className="text-[12px] text-accent underline">
+          <Link to="/budget" search={{ period: period.id }} className="text-[12px] text-accent underline">
             {t("budget.mine.open")}
           </Link>
         }

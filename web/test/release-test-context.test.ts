@@ -14,7 +14,7 @@ test("Il promemoria distingue riferimenti espliciti all’ambiente da parole gen
   assert.deepEqual(passiDaRileggere("custom", steps), []);
 });
 test("Il link alla versione non torna all’anteprima", () => {
-  assert.equal(percorsoCertificato("/c", 2), "/c?versione=2");
+  assert.equal(percorsoCertificato("/c", 2), "/c?version=2");
   assert.equal(percorsoCertificato("/c"), "/c");
 });
 test("Due rilasci diversi a parità di numero e test non misurati restano distinguibili", () => {

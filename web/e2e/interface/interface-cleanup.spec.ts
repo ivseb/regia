@@ -8,7 +8,7 @@ const COLONNA = { name: "Fase, campi e persone" };
 
 test("board: il filtro propone al clic senza impegnare, e «Solo i miei» sta nella barra", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/delivery/board?spazio=WEB");
+  await page.goto("/delivery/board?space=WEB");
   const filtro = page.getByRole("combobox", { name: /^filtro$/i });
   const elenco = page.getByRole("listbox", { name: "Suggerimenti" });
 

@@ -173,7 +173,7 @@ function Riga({ i, canManage }: { i: Installazione; canManage: boolean }) {
               <Link
                 to="/e/$key"
                 params={{ key: i.application_ref }}
-                search={{ scheda: "produzione" }}
+                search={{ tab: "produzione" }}
                 className="font-semibold"
               >
                 {name}

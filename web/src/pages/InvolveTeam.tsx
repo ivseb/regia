@@ -330,7 +330,7 @@ function Done({ r }: { r: CoinvolgiResult }) {
         <Link
           to="/processes/$key"
           params={{ key: r.rule.process }}
-          search={{ regola: r.rule.key }}
+          search={{ rule: r.rule.key }}
           className="text-accent underline"
         >
           {t("settings.coinvolgi.fatto.vediRegola")}
@@ -338,7 +338,7 @@ function Done({ r }: { r: CoinvolgiResult }) {
         {r.review && (
           <Link
             to="/settings/assessments"
-            search={{ tab: "modelli", modello: r.review.template_key }}
+            search={{ tab: "modelli", model: r.review.template_key }}
             className="text-accent underline"
           >
             {t("settings.coinvolgi.fatto.modificaQuestionario")}

@@ -89,7 +89,7 @@ function ThresholdPreview({ matrix }: { matrix: Matrix }) {
   const t = useT();
   const reg = useQuery({
     queryKey: ["risk", "register", { fase: "aperti" }],
-    queryFn: () => riskApi.risks({ fase: "aperti" }),
+    queryFn: () => riskApi.risks({ stage: "aperti" }),
     retry: false,
   });
   if (reg.isPending) return <Loading rows={1} />;

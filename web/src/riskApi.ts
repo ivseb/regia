@@ -74,11 +74,11 @@ export type RiskRegister = {
 };
 export type RiskFilter = {
   q?: string;
-  fase?: string;
-  livello?: string;
-  trattamento?: string;
-  categoria?: string;
-  oltre_soglia?: boolean;
+  stage?: string;
+  level?: string;
+  treatment?: string;
+  category?: string;
+  over_threshold?: boolean;
 };
 
 export type RiskView = {
@@ -510,7 +510,7 @@ export const riskApi = {
     call<RiskView>("POST", `/risks/${q(ref)}/acceptance`, { until, comment }),
 
   providers: (search = "", critical = false) =>
-    call<{ items: Provider[] }>("GET", `/ict/providers${qs({ q: search, critici: critical })}`),
+    call<{ items: Provider[] }>("GET", `/ict/providers${qs({ q: search, critical: critical })}`),
   createProvider: (in_: ProviderInput) => call<ProviderView>("POST", "/ict/providers", in_),
   provider: (ref: string) => call<ProviderView>("GET", `/ict/providers/${q(ref)}`),
   updateProvider: (ref: string, in_: ProviderInput) => call<ProviderView>("PATCH", `/ict/providers/${q(ref)}`, in_),
@@ -525,7 +525,7 @@ export const riskApi = {
     call<Contract>("POST", `/ict/providers/${q(ref)}/contracts`, in_),
   updateContract: (id: string, in_: ContractInput) => call<Contract>("PATCH", `/ict/contracts/${q(id)}`, in_),
   deleteContract: (id: string) => call<void>("DELETE", `/ict/contracts/${q(id)}`),
-  contracts: (expiring = false) => call<{ items: Contract[] }>("GET", `/ict/contracts${qs({ in_scadenza: expiring })}`),
+  contracts: (expiring = false) => call<{ items: Contract[] }>("GET", `/ict/contracts${qs({ expiring: expiring })}`),
   registerCSV: (columns: string[] = [], grain = "") =>
     `/api/v1/ict/register.csv${qs({ columns: columns.join(","), grain })}`,
   entities: () => call<{ items: Entity[]; entity_types: string[]; can_edit: boolean }>("GET", "/ict/entities"),

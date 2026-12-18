@@ -85,7 +85,7 @@ test("inserisce nel testo le versioni del change e distingue l’anteprima dalla
     body: "## Comunicazione\n\nImpatto sul portale.",
   });
   const url = "/documents/" + doc.key;
-  await page.goto(url + "?vista=modifica");
+  await page.goto(url + "?view=modifica");
   await page.getByRole("button", { name: /Inserisci nota di rilascio/ }).click();
   const board = await call<{ groups: { change: string; components: unknown[] }[] }>(
     page.request,

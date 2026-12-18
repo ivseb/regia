@@ -25,7 +25,7 @@ export function PlanButton({
     ) : (
       <Link
         to="/releases"
-        search={{ pianifica: true, giorno: day }}
+        search={{ plan: true, giorno: day }}
         className="btn btn-primary no-underline"
         data-testid="apri-pianifica"
       >

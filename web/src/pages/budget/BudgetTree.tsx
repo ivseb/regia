@@ -38,7 +38,7 @@ export function BudgetTreePage({ period }: { period?: string }) {
   }, [list]);
   const year = current?.fiscal_year_id ?? "";
   const inYear = list.filter((p) => p.fiscal_year_id === year);
-  const go = (id: string) => navigate({ to: "/budget", search: { periodo: id } });
+  const go = (id: string) => navigate({ to: "/budget", search: { period: id } });
 
   return (
     <>

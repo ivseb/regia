@@ -18,7 +18,7 @@ test("board: sposta un elemento, con il blocco del gate", async ({ page, playwri
   await req.dispose();
 
   await login(page, "admin");
-  await page.goto(`/delivery/board?spazio=${space}&sprint=tutti`);
+  await page.goto(`/delivery/board?space=${space}&sprint=tutti`);
   await expect(page.getByRole("heading", { name: new RegExp(`Board · ${team}`) })).toBeVisible();
   const card = page.getByRole("article", { name: `${story.key} Ricerca per codice fiscale` });
   const todo = page.getByLabel(/^Da fare: \d+ element[io]$/);

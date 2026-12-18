@@ -95,7 +95,7 @@ test("rischio: l'applicazione esposta si sceglie per nome", async ({ page, playw
     inherent_impact: 3,
   });
   await login(page, "rischi");
-  await page.goto(`/e/${risk.key}?scheda=dettagli`);
+  await page.goto(`/e/${risk.key}?tab=dettagli`);
   await scegli(page.getByTestId("collega-esposto"), /Frontend area riservata/, { cerca: "Frontend area" });
   await page.getByRole("button", { name: "Collega", exact: true }).click();
   const region = page.getByRole("region", { name: "Collegamenti del rischio" });

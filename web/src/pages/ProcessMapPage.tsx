@@ -284,7 +284,7 @@ function ItemView({ it, p, canConfig }: { it: MapItem; p: MapProcess; canConfig:
     <Link
       to="/processes/$key"
       params={{ key: p.key }}
-      search={(it.rule ? { regola: it.rule } : {}) as never}
+      search={(it.rule ? { rule: it.rule } : {}) as never}
       className={`${cls} hover:border-accent`}
       data-testid={id}
       aria-label={t("map.apri", { name: title })}

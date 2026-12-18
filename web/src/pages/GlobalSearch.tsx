@@ -60,7 +60,7 @@ export function GlobalSearch({ q = "", tipo = "" }: { q?: string; tipo?: string 
   const [text, setText] = useState(q);
   useEffect(() => setText(q), [q]);
   const run = (term: string, scope: string) =>
-    navigate({ to: "/search", search: { q: term.trim(), tipo: scope || undefined } });
+    navigate({ to: "/search", search: { q: term.trim(), kind: scope || undefined } });
   const query = paletteQuery(q, tipo ? types.filter((k) => k === tipo) : types);
   const search = useInfiniteQuery({
     queryKey: ["search", "global", me?.active_tenant?.member_id, query],

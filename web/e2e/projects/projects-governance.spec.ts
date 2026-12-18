@@ -33,7 +33,7 @@ test("scadenza passata senza date di piano: rosso, con i giorni di ritardo", asy
     delivery_mode: "agile",
   });
   await login(page, "admin");
-  await page.goto(`/e/${p.key}?scheda=panoramica`);
+  await page.goto(`/e/${p.key}?tab=panoramica`);
   const semaforo = page.getByTestId("semaforo");
   await expect(semaforo).toContainText("Rosso");
   await expect(page.getByTestId("motivo-scadenza-passata")).toContainText(
@@ -81,7 +81,7 @@ test("la change request chiede nuova scadenza e nuovo budget; il motivo si legge
   await expect(cr.getByTestId("cr-budget")).toContainText("Il budget si aggiorna con una revisione in Finanza");
   await foto(page, "cr-scheda");
 
-  await page.goto(`/e/${p.key}?scheda=panoramica`);
+  await page.goto(`/e/${p.key}?tab=panoramica`);
   const box = page.getByTestId("panoramica-change-request");
   await expect(box.getByTestId("panoramica-cr-motivo")).toContainText(
     "Seconda finanziaria e fine lavori al 22 gennaio",
@@ -115,7 +115,7 @@ test("date del work package scritte a mano, anche nel passato; «Pianifica» chi
   await login(page, "admin");
 
   // Le date della parte stanno nel suo piano.
-  await page.goto(`/e/${a.key}?scheda=piano`);
+  await page.goto(`/e/${a.key}?tab=piano`);
   const dates = page.getByTestId("date-voce");
   await dates.getByLabel("Inizio").fill("2020-01-06");
   await dates.getByLabel("Fine").fill("2020-01-17");

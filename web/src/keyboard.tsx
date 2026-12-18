@@ -281,7 +281,7 @@ export function CreateDialog({
       notify(t("keyboard.created", { key: r.key }));
       onClose();
       if (r.document)
-        navigate({ to: "/documents/$key", params: { key: r.key }, search: { vista: "modifica" } as never });
+        navigate({ to: "/documents/$key", params: { key: r.key }, search: { view: "modifica" } as never });
       else navigate({ to: "/e/$key", params: { key: r.key } });
     },
   });
@@ -322,7 +322,7 @@ export function CreateDialog({
                   className="btn btn-primary"
                   onClick={() => {
                     onClose();
-                    navigate({ to: "/risks", search: { tab: "rischi", segnala: true } as never });
+                    navigate({ to: "/risks", search: { tab: "rischi", report: true } as never });
                   }}
                 >
                   {t("keyboard.createKinds.segnala.apri")}

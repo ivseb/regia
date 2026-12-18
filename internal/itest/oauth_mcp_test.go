@@ -93,10 +93,10 @@ func consent(t *testing.T, u *user, authURL, tenantID string, readOnly, approve 
 	}
 	resp.Body.Close()
 	loc := resp.Header.Get("Location")
-	if resp.StatusCode != http.StatusFound || !strings.HasPrefix(loc, "/authorize?richiesta=") {
+	if resp.StatusCode != http.StatusFound || !strings.HasPrefix(loc, "/authorize?request=") {
 		t.Fatalf("authorize: stato %d, Location %q", resp.StatusCode, loc)
 	}
-	id := strings.TrimPrefix(loc, "/authorize?richiesta=")
+	id := strings.TrimPrefix(loc, "/authorize?request=")
 	view := u.do("GET", "/api/v1/auth/oauth/requests/"+id, nil, http.StatusOK)
 	res := u.do("POST", "/api/v1/auth/oauth/requests/"+id, map[string]any{"csrf": view["csrf"], "approve": approve, "tenant_id": tenantID, "read_only": readOnly}, http.StatusOK)
 	r, err := url.Parse(res["redirect"].(string))
@@ -195,9 +195,9 @@ func TestOAuthMCP(t *testing.T) {
 	// --- Authorize: errori che non tornano al client (client o redirect sconosciuti).
 	verifier := oauth2.GenerateVerifier()
 	for _, c := range []struct{ url, want string }{
-		{authorizeURL(base, clientID, "http://127.0.0.1:53682/altro", "", verifier, "s1", nil), "errore=redirect"},
-		{authorizeURL(base, clientID, "http://127.0.0.1:53683/callback", "", verifier, "s1", nil), "errore=redirect"},
-		{authorizeURL(base, "00000000-0000-4000-8000-000000000000", oauthRedirect, "", verifier, "s1", nil), "errore=client"},
+		{authorizeURL(base, clientID, "http://127.0.0.1:53682/altro", "", verifier, "s1", nil), "error=redirect"},
+		{authorizeURL(base, clientID, "http://127.0.0.1:53683/callback", "", verifier, "s1", nil), "error=redirect"},
+		{authorizeURL(base, "00000000-0000-4000-8000-000000000000", oauthRedirect, "", verifier, "s1", nil), "error=client"},
 	} {
 		resp, err := noRedirect(e.ed).Get(c.url)
 		if err != nil {
@@ -225,7 +225,7 @@ func TestOAuthMCP(t *testing.T) {
 			t.Fatal(err)
 		}
 		resp.Body.Close()
-		if loc := resp.Header.Get("Location"); loc != "/authorize?errore=richiesta&motivo="+c.want {
+		if loc := resp.Header.Get("Location"); loc != "/authorize?error=richiesta&reason="+c.want {
 			t.Fatalf("authorize %s: Location %q", c.want, loc)
 		}
 	}
@@ -236,7 +236,7 @@ func TestOAuthMCP(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	reqID := strings.TrimPrefix(resp.Header.Get("Location"), "/authorize?richiesta=")
+	reqID := strings.TrimPrefix(resp.Header.Get("Location"), "/authorize?request=")
 	view := e.ed.do("GET", "/api/v1/auth/oauth/requests/"+reqID, nil, http.StatusOK)
 	if view["client"].(map[string]any)["name"] != "Claude Code prova" || view["write_requested"] != true || view["redirect_loopback"] != true {
 		t.Fatalf("vista del consenso: %v", view)
@@ -409,7 +409,7 @@ func TestOAuthMCP(t *testing.T) {
 	}
 	resp, _ = noRedirect(e.ed).Get(authorizeURL(base, clientID, oauthRedirect, "", v2, "s7", nil))
 	resp.Body.Close()
-	id7 := strings.TrimPrefix(resp.Header.Get("Location"), "/authorize?richiesta=")
+	id7 := strings.TrimPrefix(resp.Header.Get("Location"), "/authorize?request=")
 	v7 := e.ed.do("GET", "/api/v1/auth/oauth/requests/"+id7, nil, http.StatusOK)
 	if o := v7["organizations"].([]any)[0].(map[string]any); o["available"] != false || o["reason"] != "oauth_off" {
 		t.Fatalf("organizzazione con OAuth spento: %v", o)
@@ -442,7 +442,7 @@ func TestOAuthMCP(t *testing.T) {
 	}
 	resp, _ = noRedirect(e.ed).Get(authorizeURL(base, clientID, oauthRedirect, "", v2, "s8", nil))
 	resp.Body.Close()
-	if loc := resp.Header.Get("Location"); !strings.Contains(loc, "errore=client") {
+	if loc := resp.Header.Get("Location"); !strings.Contains(loc, "error=client") {
 		t.Fatalf("authorize con il client revocato: %q", loc)
 	}
 

@@ -27,7 +27,7 @@ function Row({ it }: { it: OpenApproval }) {
         {timesheet ? (
           <Link
             to="/time"
-            search={{ settimana: it.timesheet_week ?? undefined, persona: it.timesheet_member ?? undefined }}
+            search={{ week: it.timesheet_week ?? undefined, person: it.timesheet_member ?? undefined }}
             className="touch-44 inline-flex flex-wrap items-center gap-x-1.5 font-medium text-fg no-underline hover:underline"
           >
             {t("work.inbox.timesheetOpen", { name: it.title })}
@@ -40,7 +40,7 @@ function Row({ it }: { it: OpenApproval }) {
         ) : (
           <Link
             {...(it.element_key
-              ? ({ to: "/e/$key", params: { key: it.element_key }, search: { scheda: "approvazioni" } } as const)
+              ? ({ to: "/e/$key", params: { key: it.element_key }, search: { tab: "approvazioni" } } as const)
               : ({ to: "/budget" } as const))}
             className="touch-44 inline-flex items-center font-medium text-fg no-underline hover:underline"
           >

@@ -98,7 +98,7 @@ test("agenda prenotabile: pubblica, prenota con allegato, promette la data e con
   await page.screenshot({ path: test.info().outputPath("seduta-375.png"), fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  await page.goto(`/e/${prj.key}?scheda=agenda`);
+  await page.goto(`/e/${prj.key}?tab=agenda`);
   await expect(page.getByTestId("esito-atteso")).toContainText(/attese entro (il |l')/);
 
   // La consegna dell'esito chiude la scadenza.
@@ -113,7 +113,7 @@ test("agenda prenotabile: pubblica, prenota con allegato, promette la data e con
   await page.screenshot({ path: test.info().outputPath("seduta-1440.png"), fullPage: true });
 
   await page.setViewportSize({ width: 375, height: 900 });
-  await page.goto(`/e/${prj.key}?scheda=agenda`);
+  await page.goto(`/e/${prj.key}?tab=agenda`);
   await expect(page.getByTestId("prenotazione")).toContainText("Esito consegnato");
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: test.info().outputPath("elemento-375.png"), fullPage: true });

@@ -39,10 +39,10 @@ export function ChangeCalendarPage() {
   const perms = me?.active_tenant?.permissions ?? [];
   const canEdit = perms.some((p) => ["*", "tenant.admin", "devsecops.admin"].includes(p));
   const canCreate = useCanCreateChange();
-  // ⌘K → «Nuovo change» arriva qui con ?nuovo=1 e il riquadro già aperto.
-  const search = useSearch({ strict: false }) as { nuovo?: boolean; vista?: string; filtro?: string; q?: string };
-  const registry = search.vista === "registro";
-  const [creating, setCreating] = useState(!!search.nuovo);
+  // ⌘K → «Nuovo change» arriva qui con ?create=1 e il riquadro già aperto.
+  const search = useSearch({ strict: false }) as { create?: boolean; view?: string; filter?: string; q?: string };
+  const registry = search.view === "registro";
+  const [creating, setCreating] = useState(!!search.create);
   const [month, setMonth] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -168,7 +168,7 @@ export function ChangeCalendarPage() {
       <div className="flex flex-col gap-6 px-4 pb-10 md:px-7">
         {canCreate && creating && <NewChangeDialog onClose={() => setCreating(false)} />}
         {registry ? (
-          <ChangeRegister key={JSON.stringify([search.filtro, search.q])} filter={search.filtro} text={search.q} />
+          <ChangeRegister key={JSON.stringify([search.filter, search.q])} filter={search.filter} text={search.q} />
         ) : (
           <>
             {!creating && data && (
@@ -217,7 +217,7 @@ export function ChangeCalendarPage() {
                         ? (day) => (
                             <Link
                               to="/releases"
-                              search={{ pianifica: true, giorno: day }}
+                              search={{ plan: true, giorno: day }}
                               className="touch-44 px-1 font-mono text-[12px] leading-none text-accent no-underline hover:underline"
                               aria-label={t("releases.calendario.nuovo_giorno", {
                                 giorno: fmtDate(day, { weekday: "long", day: "numeric", month: "long" }),

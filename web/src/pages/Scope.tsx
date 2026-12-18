@@ -362,7 +362,7 @@ export function PlanOverview({ filter = "", selected }: { filter?: string; selec
           value={filter}
           placeholder={t("releases.scope.type")}
           onChange={(e) =>
-            navigate({ search: { vista: "pianificazione", filtro: e.target.value || undefined }, replace: true })
+            navigate({ search: { view: "pianificazione", filter: e.target.value || undefined }, replace: true })
           }
         />
         {manage !== undefined && <PlanButton canPlan={manage} />}
@@ -396,8 +396,8 @@ export function PlanOverview({ filter = "", selected }: { filter?: string; selec
               className="block text-sm"
               to="/releases"
               search={{
-                vista: "pianificazione",
-                filtro: filter || undefined,
+                view: "pianificazione",
+                filter: filter || undefined,
                 piano: selected === p.id ? undefined : p.id,
               }}
               aria-expanded={selected === p.id}

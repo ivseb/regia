@@ -1,5 +1,5 @@
 // Le schede del progetto raggruppate per domanda: dodici schede in fila uscivano dallo
-// schermo. Il gruppo si ricava dalla scheda aperta, quindi i vecchi indirizzi «?scheda=<scheda>» restano validi: portano
+// schermo. Il gruppo si ricava dalla scheda aperta, quindi i vecchi indirizzi «?tab=<scheda>» restano validi: portano
 // al gruppo giusto con la scheda giusta aperta. Una scheda che nessun gruppo conosce va nell'ultimo, mai persa.
 
 /** «Dove siamo» (Avanzamento), «cosa si fa e quando» (Piano), «cosa è successo» (Storia). */

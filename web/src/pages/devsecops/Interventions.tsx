@@ -225,7 +225,7 @@ function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }
                     </summary>
                     <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[12.5px]">
                       {cve.map((c) => (
-                        <Link key={c} to="/devsecops/vulnerabilities" search={{ vista: "cve", cve: c }}>
+                        <Link key={c} to="/devsecops/vulnerabilities" search={{ view: "cve", cve: c }}>
                           {c}
                         </Link>
                       ))}
@@ -290,7 +290,7 @@ function Righe({ stato, items }: { stato: StatoIntervento; items: Intervento[] }
 
 const PRIME = 40;
 
-export type InterventiSearch = { app?: string; tutte?: boolean };
+export type InterventiSearch = { app?: string; all?: boolean };
 
 export function InterventiPage({
   search,
@@ -320,7 +320,7 @@ export function InterventiPage({
   const delleApp = (d?.items ?? []).filter((i) => !search.app || i.application_ref === search.app);
   // Di partenza critiche e alte, più i rilievi del codice: le altre si vedono se si chiedono.
   const importanti = delleApp.filter((i) => i.important);
-  const items = search.tutte
+  const items = search.all
     ? delleApp
     : importanti.map((i) => ({ ...i, distinct: i.priority_distinct ?? i.distinct }));
   const n = (s: StatoIntervento) => items.filter((i) => i.state === s).reduce((a, i) => a + i.distinct, 0);
@@ -362,10 +362,10 @@ export function InterventiPage({
                   {tr("panels.vul.segnalazioni", { count: totale })}, {tr("panels.vul.da_fare", { count: daFare })}.
                 </b>
                 {n("ready") > 0 && <> {tr("cveOps.waiting", { n: n("ready") })}</>}
-                {!search.tutte && !search.app && (d.unowned?.open ?? 0) > 0 && (
+                {!search.all && !search.app && (d.unowned?.open ?? 0) > 0 && (
                   <> {tr("panels.vul.senza_responsabile", { count: d.unowned!.open })}</>
                 )}
-                {minori > 0 && !search.tutte && <> {tr("panels.vul.nascoste", { count: minori })}</>}
+                {minori > 0 && !search.all && <> {tr("panels.vul.nascoste", { count: minori })}</>}
               </>
             )}
           </p>
@@ -395,15 +395,15 @@ export function InterventiPage({
           <label className="flex items-center gap-2 pb-1.5 text-[13.5px]">
             <input
               type="checkbox"
-              checked={!!search.tutte}
-              onChange={(e) => onSearch({ ...search, tutte: e.target.checked || undefined })}
+              checked={!!search.all}
+              onChange={(e) => onSearch({ ...search, all: e.target.checked || undefined })}
             />
             {tr("panels.vul.anche_minori")}
           </label>
         </div>
         {!!items.length && (
           <span className="text-[13px] text-muted">
-            {tr("cveOps.counts")} {!search.tutte && tr("cveOps.priority")}
+            {tr("cveOps.counts")} {!search.all && tr("cveOps.priority")}
           </span>
         )}
       </div>
@@ -420,23 +420,23 @@ export function InterventiPage({
           className="flex flex-wrap gap-x-5 gap-y-1.5"
           data-testid="vulnerabilita-altro"
         >
-          <Link to="/devsecops/vulnerabilities" search={{ vista: "elenco" }}>
+          <Link to="/devsecops/vulnerabilities" search={{ view: "elenco" }}>
             {tr("panels.vul.vai.elenco")}
           </Link>
-          <Link to="/devsecops/vulnerabilities" search={{ vista: "cve" }}>
+          <Link to="/devsecops/vulnerabilities" search={{ view: "cve" }}>
             {tr("panels.vul.vai.cve")}
           </Link>
-          <Link to="/devsecops/vulnerabilities" search={{ vista: "correzioni" }}>
+          <Link to="/devsecops/vulnerabilities" search={{ view: "correzioni" }}>
             {tr("panels.vul.vai.correzioni")}
           </Link>
-          <Link to="/devsecops/vulnerabilities" search={{ vista: "eccezioni" }}>
+          <Link to="/devsecops/vulnerabilities" search={{ view: "eccezioni" }}>
             {tr("panels.vul.vai.eccezioni")}
           </Link>
-          <Link to="/devsecops/vulnerabilities" search={{ vista: "campagne" }}>
+          <Link to="/devsecops/vulnerabilities" search={{ view: "campagne" }}>
             {tr("panels.vul.vai.campagne")}
           </Link>
           {!only && (
-            <Link to="/devsecops/vulnerabilities" search={{ vista: "operazioni" }}>
+            <Link to="/devsecops/vulnerabilities" search={{ view: "operazioni" }}>
               {tr("panels.vul.vai.operazioni")}
             </Link>
           )}
@@ -464,7 +464,7 @@ export function InterventiPage({
             <Link
               className="inline-flex min-h-11 items-center"
               to="/devsecops/environments"
-              search={{ app: search.app, tipo: "tutti" }}
+              search={{ app: search.app, kind: "tutti" }}
             >
               {tr("panels.qa.compareEnv")}
             </Link>

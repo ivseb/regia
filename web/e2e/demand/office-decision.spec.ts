@@ -32,7 +32,7 @@ test("l'amministratore trova la richiesta tra le approvazioni ferme e la approva
 
   // Chi non amministra non ha la voce di menu né i pulsanti.
   await login(page, "dm");
-  await page.goto(`/e/${key}?scheda=approvazioni`);
+  await page.goto(`/e/${key}?tab=approvazioni`);
   await expect(page.getByTestId("passo-d-ufficio")).toHaveCount(0);
 
   await login(page, "admin");

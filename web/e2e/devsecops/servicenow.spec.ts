@@ -137,7 +137,7 @@ test("a 375 px non scorre in orizzontale", async ({ page }) => {
     "tab=incidenti",
     "tab=sincronizzazioni",
   ]) {
-    await page.goto(`${PATH}?${search}&integrazione=${integration}`);
+    await page.goto(`${PATH}?${search}&integration=${integration}`);
     await expect(page.getByRole("heading", { name: "ServiceNow", exact: true })).toBeVisible();
     await reteFerma(page);
     await expectNoHorizontalScroll(page);

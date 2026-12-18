@@ -51,7 +51,7 @@ test("approvazioni: il link apre la scheda giusta, con la decisione in vista", a
   await login(page, "sponsor");
   await page.goto("/approvals");
   await page.getByRole("link", { name: title }).click();
-  await expect(page).toHaveURL(new RegExp(`/e/${key}\\?scheda=approvazioni`));
+  await expect(page).toHaveURL(new RegExp(`/e/${key}\\?tab=approvazioni`));
   // La riga in testata, la scheda «Approvazioni» aperta e il pulsante già in vista.
   await expect(page.getByRole("status").filter({ hasText: "Aspetta la tua decisione" })).toBeVisible();
   await expect(page.getByRole("tab", { name: /Approvazioni/ })).toHaveAttribute("aria-selected", "true");
@@ -76,7 +76,7 @@ test.describe("approvazione dal telefono (375 px)", () => {
     const link = page.getByRole("link", { name: title });
     expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
     await link.click();
-    await expect(page).toHaveURL(new RegExp(`/e/${key}\\?scheda=approvazioni`));
+    await expect(page).toHaveURL(new RegExp(`/e/${key}\\?tab=approvazioni`));
     await expect(page.getByRole("status").filter({ hasText: "Aspetta la tua decisione" })).toBeVisible();
     const approva = page.getByRole("button", { name: "Approva", exact: true });
     await expect(approva).toBeInViewport();
@@ -145,7 +145,7 @@ test("backlog e board: etichette dello sprint, «Solo i miei», sprint ricordato
   await req.dispose();
 
   await login(page, "admin");
-  await page.goto(`/delivery/backlog?spazio=${space}`);
+  await page.goto(`/delivery/backlog?space=${space}`);
   await expect(page.getByRole("heading", { name: "Backlog e sprint" })).toBeVisible();
   await expect(page.getByText(/5 pt impegnati · 0 fatti · 0 di 1 chiusi/)).toBeVisible();
 
@@ -158,19 +158,19 @@ test("backlog e board: etichette dello sprint, «Solo i miei», sprint ricordato
   await expect(page).not.toHaveURL(/q=assegnatario/);
 
   // La board ricorda lo sprint scelto per quel team.
-  await page.goto(`/delivery/board?spazio=${space}`);
+  await page.goto(`/delivery/board?space=${space}`);
   const scelta = page.getByRole("combobox", { name: /^Sprint/ });
   await expect(scelta).toBeVisible();
   await scegli(scelta, { value: sprint.key });
   await expect(page.getByText("Voce nello sprint")).toBeVisible();
-  await page.goto(`/delivery/board?spazio=${space}`);
+  await page.goto(`/delivery/board?space=${space}`);
   await expect(page.getByRole("combobox", { name: /^Sprint/ })).toHaveAttribute("data-value", sprint.key);
   await expect(page.getByRole("button", { name: "Solo i miei" })).toBeVisible();
 
   // Chi non può modificare il lavoro lo sa: banner «Sola lettura».
   await page.context().clearCookies();
   await login(page, "sponsor");
-  await page.goto(`/delivery/backlog?spazio=${space}`);
+  await page.goto(`/delivery/backlog?space=${space}`);
   await expect(page.getByRole("heading", { name: "Backlog e sprint" })).toBeVisible();
   await expect(page.getByRole("note").filter({ hasText: "Sola lettura" })).toBeVisible();
 });

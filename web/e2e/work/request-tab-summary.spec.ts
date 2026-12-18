@@ -72,7 +72,7 @@ test("apertura predefinita per ruolo: la decisione in attesa batte la sintesi", 
   await page.goto(`/e/${key}`);
   await expect(page.getByRole("tab", { name: /Approvazioni/ })).toHaveAttribute("aria-selected", "true");
   // Con la scheda indicata nel link vale il link.
-  await page.goto(`/e/${key}?scheda=sintesi`);
+  await page.goto(`/e/${key}?tab=sintesi`);
   await expect(page.getByRole("tab", { name: "Sintesi" })).toHaveAttribute("aria-selected", "true");
   // I link ai commenti (notifiche) aprono l'attività.
   await page.goto(`/e/${key}#commenti`);

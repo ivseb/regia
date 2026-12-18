@@ -20,7 +20,7 @@ test("tipi del lavoro: un tipo nuovo si crea dalla board, senza punti se il tipo
   await req.dispose();
 
   await login(page, "admin");
-  await page.goto(`/delivery/board?spazio=${space}&sprint=tutti`);
+  await page.goto(`/delivery/board?space=${space}&sprint=tutti`);
   await expect(page.getByRole("heading", { name: new RegExp(`Board · ${team}`) })).toBeVisible();
   await page.getByRole("button", { name: "Nuovo elemento" }).click();
   const dialog = page.getByRole("dialog", { name: "Nuovo elemento" });

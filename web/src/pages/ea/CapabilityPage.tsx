@@ -523,7 +523,7 @@ function CapDetail({
             <Link to="/e/$key" params={{ key: cap.key }} className="font-mono text-accent no-underline hover:underline">
               {cap.key}
             </Link>
-            <Link to="/architecture/map" search={{ nodo: cap.key }} className="text-accent underline">
+            <Link to="/architecture/map" search={{ node: cap.key }} className="text-accent underline">
               {t("ea.capabilities.onMap")}
             </Link>
           </span>

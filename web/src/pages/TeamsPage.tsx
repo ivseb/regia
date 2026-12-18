@@ -221,7 +221,7 @@ function TeamSection({
         {t.space_key && (
           <Link
             to="/delivery/board"
-            search={{ spazio: t.space_key }}
+            search={{ space: t.space_key }}
             className="font-mono text-[12px] text-accent no-underline hover:underline"
           >
             {t.space_key}

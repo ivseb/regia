@@ -57,7 +57,7 @@ function Perimetro({ items }: { items: InstallazioneOggi[] }) {
         </strong>
         <span>{tr("testing.qa.fresh", { n: items.length - absent - old, total: items.length })}</span>
         {absent + old > 0 && <span className="text-flag">{tr("testing.qa.unknown", { old, absent })}</span>}
-        <Link to="/devsecops/environments" search={{ tipo: "tutti" }}>
+        <Link to="/devsecops/environments" search={{ kind: "tutti" }}>
           {tr("testing.qa.installations")}
         </Link>
       </div>
@@ -88,12 +88,12 @@ function Numero({
   search: CruscottoSearch;
   cambia: Cambia;
 }) {
-  const acceso = search.solo === solo;
+  const acceso = search.only === solo;
   return (
     <button
       type="button"
       aria-pressed={acceso}
-      onClick={() => cambia({ solo: acceso ? undefined : solo })}
+      onClick={() => cambia({ only: acceso ? undefined : solo })}
       data-testid={`numero-${solo}`}
       className={`flex min-w-0 cursor-pointer flex-col items-start gap-0.5 border-0 border-t-4 bg-transparent px-0 pt-2.5 pb-1 text-left text-fg ${acceso ? "border-accent" : "border-hair hover:border-fg"}`}
     >
@@ -314,7 +314,7 @@ function Griglia({
   const righe = useMemo(
     () =>
       gruppi(
-        filtra(items, search, ["env", "solo", CAMPO[per]]),
+        filtra(items, search, ["env", "only", CAMPO[per]]),
         per,
         d.assets,
         tr(per === "asset" ? "panels.cru.senza_asset" : "panels.cru.senza_area"),
@@ -343,7 +343,7 @@ function Griglia({
           label={tr("panels.cru.per")}
           value={per}
           options={opzioni}
-          onChange={(v) => cambia({ per: v })}
+          onChange={(v) => cambia({ by: v })}
           testid="griglia-per"
         />
       </div>
@@ -526,7 +526,7 @@ export function CruscottoPage({
   onSearch: (next: CruscottoSearch) => void;
 }) {
   const { origine, setOrigine } = useOrigine();
-  const giorni = search.giorni ?? 30;
+  const giorni = search.days ?? 30;
   const q = useQuery({
     queryKey: ["pannelli", "cruscotto", giorni, "", origine],
     queryFn: () => pannelliApi.cruscotto(giorni, { origin: origine || undefined }),
@@ -539,7 +539,7 @@ export function CruscottoPage({
   const tutte = d?.installs ?? [];
   // «solo» vale per la tabella: i numeri in cima restano interi, altrimenti non si potrebbe confrontarli.
   const { vista, righe } = useMemo(
-    () => ({ vista: filtra(tutte, search, ["solo"]), righe: filtra(tutte, search).sort(perGravita) }),
+    () => ({ vista: filtra(tutte, search, ["only"]), righe: filtra(tutte, search).sort(perGravita) }),
     [tutte, search],
   );
   const aree = useMemo(
@@ -550,8 +550,8 @@ export function CruscottoPage({
     [tutte],
   );
   const per =
-    search.per === "asset" && d && d.assets.length === 0 ? "area" : (search.per ?? (aree.length > 1 ? "area" : "app"));
-  const attivi = !!(search.asset || search.area || search.env || search.app || search.solo);
+    search.by === "asset" && d && d.assets.length === 0 ? "area" : (search.by ?? (aree.length > 1 ? "area" : "app"));
+  const attivi = !!(search.asset || search.area || search.env || search.app || search.only);
   const app = search.app ? tutte.find((x) => (x.application_ref ?? x.service_id) === search.app) : undefined;
   return (
     <Pannello title={tr("panels.cruscotto")} testid="pannello-cruscotto">
@@ -615,7 +615,7 @@ export function CruscottoPage({
               label={tr("panels.cru.periodo")}
               value={String(giorni)}
               options={PERIODI.map((g) => ({ key: String(g), label: tr(`panels.cru.periodo.${g}`) }))}
-              onChange={(v) => cambia({ giorni: PERIODI.find((g) => String(g) === v) })}
+              onChange={(v) => cambia({ days: PERIODI.find((g) => String(g) === v) })}
               testid="periodo"
             />
             {app && (
@@ -633,7 +633,7 @@ export function CruscottoPage({
               <button
                 type="button"
                 className="btn py-1.5"
-                onClick={() => onSearch({ per: search.per, giorni: search.giorni })}
+                onClick={() => onSearch({ by: search.by, days: search.days })}
                 data-testid="togli-filtri"
               >
                 {tr("panels.cru.togli_tutti")}
@@ -662,7 +662,7 @@ export function CruscottoPage({
               {vista.length > 0 && (
                 <>
                   <Sezione
-                    title={search.solo ? tr(`panels.cru.solo.${search.solo}`) : tr("panels.cru.uno_per_uno")}
+                    title={search.only ? tr(`panels.cru.solo.${search.only}`) : tr("panels.cru.uno_per_uno")}
                     note={<Legenda rilascio />}
                     testid="uno-per-uno"
                   >

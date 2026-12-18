@@ -59,7 +59,7 @@ test("Cruscotto: i numeri, i grafici e i filtri con un clic, che restano nell'in
   const tutte = await righe.count();
   // Un numero filtra la tabella.
   await page.getByTestId("numero-critiche").click();
-  await expect(page).toHaveURL(/solo=critiche/);
+  await expect(page).toHaveURL(/only=critiche/);
   await expect.poll(() => righe.count()).toBeLessThan(tutte);
   await page.getByTestId("togli-filtri").click();
   await expect.poll(() => righe.count()).toBe(tutte);
@@ -72,7 +72,7 @@ test("Cruscotto: i numeri, i grafici e i filtri con un clic, che restano nell'in
   await page.reload();
   await expect(page.getByTestId("stato-web-spedizioni-preproduzione")).toBeVisible();
   // I rilasci si raggruppano per change, anche con più servizi.
-  await page.goto("/devsecops/dashboard?giorni=90");
+  await page.goto("/devsecops/dashboard?days=90");
   await expect(page.getByTestId("rilasci").getByTestId("uscita").filter({ hasText: "CHG-2164" })).toContainText(
     "api-spedizioni",
   );
@@ -80,9 +80,9 @@ test("Cruscotto: i numeri, i grafici e i filtri con un clic, che restano nell'in
 
 test("la scheda di un asset apre il cruscotto già filtrato", async ({ page }) => {
   await login(page, "admin", "esempio");
-  await page.goto("/devsecops/dashboard?per=asset");
+  await page.goto("/devsecops/dashboard?by=asset");
   await expect(page.getByTestId("griglia")).toContainText("Consegnare un pacco");
-  await page.goto("/e/AST-1?scheda=produzione");
+  await page.goto("/e/AST-1?tab=produzione");
   await page.getByTestId("vai-cruscotto").click();
   await expect(page).toHaveURL(/dashboard\?asset=AST-1/);
   await expect(page.getByTestId("togli-filtri")).toBeVisible();
@@ -98,7 +98,7 @@ test("Sviluppo: i rami con la pull request, il robot, le differenze di vulnerabi
   const prima = await page.locator('[data-testid^="ramo-"]').count();
   await page.getByTestId("mostra-fermi").click();
   expect(await page.locator('[data-testid^="ramo-"]').count()).toBeGreaterThan(prima);
-  await page.goto("/devsecops/development?chi=persone");
+  await page.goto("/devsecops/development?who=persone");
   await expect(page.locator('[data-testid^="ramo-"]').first()).toBeVisible();
   await expect(robot).toHaveCount(0);
   await page.getByTestId("sviluppo-vista").getByRole("button", { name: "Aggiornamenti e immagini" }).click();
@@ -151,7 +151,7 @@ test("un'azione chiesta da un pannello parte e si ritrova tra le azioni chieste"
   const dialogo = page.getByRole("dialog");
   await dialogo.getByTestId("azione-conferma").click();
   await expect(page.getByText(/OP-\d+/).first()).toBeVisible();
-  await page.goto("/devsecops/vulnerabilities?vista=operazioni");
+  await page.goto("/devsecops/vulnerabilities?view=operazioni");
   await expect(page.getByText(/OP-\d+/).first()).toBeVisible();
 });
 
@@ -159,12 +159,12 @@ const PAGINE = [
   "/devsecops",
   "/devsecops/pipeline",
   "/devsecops/dashboard",
-  "/devsecops/dashboard?per=asset&env=tutti&giorni=90",
+  "/devsecops/dashboard?by=asset&env=tutti&days=90",
   "/devsecops/applications/ARC-1",
   "/devsecops/development",
-  "/devsecops/development?vista=aggiornamenti",
+  "/devsecops/development?view=aggiornamenti",
   "/releases",
-  "/devsecops/environments?tipo=tutti",
+  "/devsecops/environments?kind=tutti",
   "/devsecops/vulnerabilities",
   "/settings/links",
 ];
@@ -190,10 +190,10 @@ test("gli indirizzi di prima portano alle pagine nuove", async ({ page }) => {
   await login(page, "admin", "esempio");
   for (const [prima, dopo] of [
     ["/devsecops/applications", /\/devsecops\/environments$/],
-    ["/devsecops/installations", /\/devsecops\/environments\?vista=installazioni/],
+    ["/devsecops/installations", /\/devsecops\/environments\?view=installazioni/],
     ["/devsecops/adherence", /\/settings\/devsecops\/policy\?tab=aderenza/],
-    ["/devsecops/vulnerabilities?vista=ambienti", /\/devsecops\/environments$/],
-    ["/devsecops/vulnerabilities?vista=aggiornamenti", /\/devsecops\/development\?vista=aggiornamenti/],
+    ["/devsecops/vulnerabilities?view=ambienti", /\/devsecops\/environments$/],
+    ["/devsecops/vulnerabilities?view=aggiornamenti", /\/devsecops\/development\?view=aggiornamenti/],
   ] as const) {
     await page.goto(prima);
     await expect(page).toHaveURL(dopo);

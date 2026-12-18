@@ -51,7 +51,7 @@ function OneBudget({ b, cur, canWrite }: { b: Budget; cur: string; canWrite: boo
         <span className="text-muted" data-status={b.status}>
           · {statusLabel(b.status)}
         </span>
-        <Link to="/finance" search={{ richiesta: b.element_key }} className="ml-auto text-[12px] text-accent underline">
+        <Link to="/finance" search={{ request: b.element_key }} className="ml-auto text-[12px] text-accent underline">
           {t("budget.reqlink.open")}
         </Link>
       </p>

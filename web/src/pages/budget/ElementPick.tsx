@@ -1,5 +1,5 @@
 // Richiesta o progetto scelti per nome nella finanza: al posto dei
-// campi «chiave, es. DEM-12». Il valore può arrivare anche come chiave (dal link «?richiesta=DEM-12»):
+// campi «chiave, es. DEM-12». Il valore può arrivare anche come chiave (dal link «?request=DEM-12»):
 // il nome si legge una volta dall'elemento, poi il selettore lavora con gli id come sempre.
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api";

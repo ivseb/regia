@@ -602,7 +602,7 @@ func (s *Service) certEvidence(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		Title: fmt.Sprintf("Certificazione del rilascio %s (v%d)", ch.Number, version), Summary: summary,
 		Controls: controls, OccurredAt: &d.At}
 	if s.PublicURL != "" { // l'evidenza vuole un indirizzo assoluto
-		in.URL = s.link(certPath(ch.Number) + "?versione=" + strconv.Itoa(version))
+		in.URL = s.link(certPath(ch.Number) + "?version=" + strconv.Itoa(version))
 	}
 	res, err := s.grc.RecordAutomatic(ctx, tx, sysGRC(actor), in)
 	var ve *engine.ValidationError

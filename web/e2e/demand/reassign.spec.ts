@@ -38,13 +38,13 @@ test("passo fermo dello sponsor: riassegnato con motivazione a un'altra persona,
 
   // Chi non amministra l'iter non vede il pulsante.
   await login(page, "dm");
-  await page.goto(`/e/${key}?scheda=approvazioni`);
+  await page.goto(`/e/${key}?tab=approvazioni`);
   // Anche i due riepiloghi citano lo sponsor all'interno di una frase.
   await expect(page.getByText("Sponsor · Marta Ferri", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Riassegna…" })).toHaveCount(0);
 
   await login(page, "admin");
-  await page.goto(`/e/${key}?scheda=approvazioni`);
+  await page.goto(`/e/${key}?tab=approvazioni`);
   await page.getByRole("button", { name: "Riassegna…" }).click();
   const dialog = page.getByRole("dialog", { name: "Riassegna il passo" });
   await expect(dialog).toContainText("Il passo di «Sponsor · Marta Ferri» è fermo?");
@@ -60,7 +60,7 @@ test("passo fermo dello sponsor: riassegnato con motivazione a un'altra persona,
   await expect(note).toContainText("Riassegnato da Sponsor · Marta Ferri a Paolo Riva");
   await expect(note).toContainText(`(Admin Demo): «${motivo}»`);
   // La storia della richiesta racconta la riassegnazione.
-  await page.goto(`/e/${key}?scheda=attivita`);
+  await page.goto(`/e/${key}?tab=attivita`);
   await page.getByRole("radio", { name: "Storia" }).click();
   await expect(
     page.getByText(`ha riassegnato un passo di approvazione da Sponsor · Marta Ferri a Paolo Riva, motivo «${motivo}»`),
@@ -85,7 +85,7 @@ test("da telefono: il dialogo sta nello schermo e la motivazione resta obbligato
   const { key } = await requestInApproval(playwright, baseURL!, "Riassegna da telefono");
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
-  await page.goto(`/e/${key}?scheda=approvazioni`);
+  await page.goto(`/e/${key}?tab=approvazioni`);
   await page.getByRole("button", { name: "Riassegna…" }).click();
   const dialog = page.getByRole("dialog", { name: "Riassegna il passo" });
   await expect(dialog).toBeVisible();

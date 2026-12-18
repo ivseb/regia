@@ -1,5 +1,5 @@
 import { moduleOn } from "../../modules";
-// Piano dei test (/test?spazio=&cartella=&q=): cartelle ad albero a sinistra, casi a destra; sul
+// Piano dei test (/test?space=&folder=&q=): cartelle ad albero a sinistra, casi a destra; sul
 // telefono la cartella si sceglie da un elenco sopra i casi. «Nuovo caso» crea il caso e apre la
 // sua pagina, dove si scrivono i passi.
 import { useMemo, useState, type ReactElement } from "react";
@@ -14,7 +14,7 @@ import { lastSpace, rememberSpace, workApi } from "../../workApi";
 import { folderChildren, folderPathOf, folderTotal, testingApi, type Folder, type Plan } from "../../testingApi";
 import { KindTag, OutcomeTag, RoleNote, TestNav } from "./ui";
 
-export type TestPlanSearch = { spazio?: string; cartella?: string; q?: string };
+export type TestPlanSearch = { space?: string; folder?: string; q?: string };
 
 export function TestPlanPage({ search }: { search: TestPlanSearch }) {
   const t = useT();
@@ -40,10 +40,10 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
   const last = lastSpace();
   const space = pickSpace(
     ranked.map((s) => ({ key: s.key, mine: mineKeys.has(s.key) && s.cases > 0 })),
-    search.spazio,
+    search.space,
     withCases(last) ? last : undefined,
   );
-  const folder = search.cartella ?? "";
+  const folder = search.folder ?? "";
   const [text, setText] = useState(search.q ?? "");
   const [kind, setKind] = useState("");
   const plan = useQuery({
@@ -99,7 +99,7 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
               value={space ?? ""}
               onChange={(e) => {
                 rememberSpace(e.target.value);
-                go({ spazio: e.target.value, cartella: undefined });
+                go({ space: e.target.value, folder: undefined });
               }}
             >
               {list.map((s) => (
@@ -114,7 +114,7 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
         {!notReady && <ErrorNote error={plan.error} />}
         {d && (
           <div className="grid gap-5 md:grid-cols-[260px_minmax(0,1fr)]">
-            <FolderTree plan={d} active={folder} onPick={(id) => go({ cartella: id || undefined })} />
+            <FolderTree plan={d} active={folder} onPick={(id) => go({ folder: id || undefined })} />
             <section className="flex min-w-0 flex-col gap-2" aria-label={t("testing.plan.cases")}>
               <form
                 className="flex flex-wrap items-end gap-2"

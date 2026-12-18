@@ -25,7 +25,7 @@ export function RequestProjectBanner({ refKey }: { refKey: string }) {
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: projectKeys.ofRequest(refKey) });
       qc.invalidateQueries({ queryKey: projectKeys.list });
-      nav({ to: "/e/$key", params: { key: r.project.key }, search: { scheda: "piano" } });
+      nav({ to: "/e/$key", params: { key: r.project.key }, search: { tab: "piano" } });
     },
   });
   if (q.error || !q.data) return null;
@@ -49,7 +49,7 @@ export function RequestProjectBanner({ refKey }: { refKey: string }) {
         <Link
           to="/e/$key"
           params={{ key: project.key }}
-          search={{ scheda: "piano" }}
+          search={{ tab: "piano" }}
           className="touch-44 inline-flex items-center text-accent underline"
         >
           {t("projects.request.open")}

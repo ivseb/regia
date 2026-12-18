@@ -40,7 +40,7 @@ test("l'attività registra l'avanzamento con una nota e il work package lo mostr
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const s = await setup(req);
   await login(page, "admin");
-  await page.goto(`/e/${s.a1.key}?scheda=dettagli`);
+  await page.goto(`/e/${s.a1.key}?tab=dettagli`);
   await expect(page.getByRole("heading", { name: "Avanzamento dichiarato" })).toBeVisible();
   await page.getByLabel("Percentuale").fill("40");
   await page.getByPlaceholder("Che cosa è cambiato").fill("Piano scritto");
@@ -55,7 +55,7 @@ test("l'attività registra l'avanzamento con una nota e il work package lo mostr
   await expect(numeri).toContainText("20%");
   await expect(numeri).toContainText("dalle attività");
   // Le attività stanno nel piano della parte.
-  await page.goto(`/e/${s.wp.key}?scheda=piano`);
+  await page.goto(`/e/${s.wp.key}?tab=piano`);
   await expect(page.getByRole("heading", { name: "Attività", exact: true })).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Attività", exact: true }).getByRole("link", { name: /Piano di prova/ }),
@@ -66,7 +66,7 @@ test("aggiunge una dipendenza inizio→inizio con ritardo 2 e viene salvata", as
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const s = await setup(req);
   await login(page, "admin");
-  await page.goto(`/e/${s.a2.key}?scheda=dettagli`);
+  await page.goto(`/e/${s.a2.key}?tab=dettagli`);
   await expect(page.getByRole("heading", { name: "Dipendenze" })).toBeVisible();
   await scegli(page.getByRole("combobox", { name: /Voce da cui dipende/ }), new RegExp(s.a1.key));
   await scegli(page.getByRole("combobox", { name: /^Tipo/ }), "Inizio → inizio");
@@ -133,14 +133,14 @@ test("a 375 px la scheda di un'attività e quella del work package non scorrono 
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
   // L'attività ha la scheda unica; la parte ha le dipendenze nel piano.
-  for (const url of [`/e/${s.a1.key}?scheda=dettagli`, `/e/${s.wp.key}?scheda=piano`]) {
+  for (const url of [`/e/${s.a1.key}?tab=dettagli`, `/e/${s.wp.key}?tab=piano`]) {
     await page.goto(url);
     await expect(page.getByRole("heading", { name: "Dipendenze" })).toBeVisible();
     await reteFerma(page);
     await expectNoHorizontalScroll(page);
   }
   for (const scheda of ["panoramica", "conti", "dettagli"]) {
-    await page.goto(`/e/${s.wp.key}?scheda=${scheda}`);
+    await page.goto(`/e/${s.wp.key}?tab=${scheda}`);
     await reteFerma(page);
     await expectNoHorizontalScroll(page);
   }

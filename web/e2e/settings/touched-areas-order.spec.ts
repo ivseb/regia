@@ -43,7 +43,7 @@ test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede 
 
   // --- Senza ordine: nessun numero, una riga lo dice a chi può darlo ---------------------------------
   await login(page, "dm");
-  await page.goto(`/e/${key}?scheda=analisi`);
+  await page.goto(`/e/${key}?tab=analisi`);
   const nota = page.getByTestId("aree-senza-ordine");
   await expect(nota).toContainText("L'ordine di priorità non è ancora stato dato");
   await expect(page.getByTestId("area-priorita")).toHaveCount(0);
@@ -90,7 +90,7 @@ test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede 
 
   // --- Chi legge soltanto vede il posto di ogni area, senza pulsanti ---------------------------------
   await login(page, "sponsor");
-  await page.goto(`/e/${key}?scheda=analisi`);
+  await page.goto(`/e/${key}?tab=analisi`);
   await expect(righe).toContainText([PAY, API, IAM]);
   await expect(tabella.getByTestId("area-priorita")).toHaveText(["1", "2", "3"]);
   await expect(page.getByRole("button", { name: /^Sposta (su|giù):/ })).toHaveCount(0);
@@ -139,7 +139,7 @@ test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede 
   expect(parts.parts.map((p) => `${p.title}=${p.priority}`)).toEqual([`${PAY}=1`, `${API}=2`, `${IAM}=3`]);
 
   await login(page, "admin");
-  await page.goto(`/e/${pk}?scheda=wp`);
+  await page.goto(`/e/${pk}?tab=wp`);
   const quadro = page.getByTestId("parti-conti");
   const conti = quadro.getByRole("table");
   await expect(conti.getByRole("columnheader", { name: "Priorità" })).toBeVisible();
@@ -148,12 +148,12 @@ test("aree toccate: l'ordine di priorità si dà con i pulsanti, chi legge vede 
   await page.screenshot({ path: testInfo.outputPath("parti-priorita-1400.png"), fullPage: true });
   // Nella scheda dei dati della parte: «Priorità per il business».
   const prima = parts.parts[0];
-  await page.goto(`/e/${prima.key}?scheda=dettagli`);
+  await page.goto(`/e/${prima.key}?tab=dettagli`);
   await expect(page.getByText("Priorità per il business")).toBeVisible();
   await expect(page.getByTestId("voce-priorita")).toHaveText("1");
   await page.setViewportSize({ width: 375, height: 812 });
   await expectNoHorizontalScroll(page);
-  await page.goto(`/e/${pk}?scheda=wp`);
+  await page.goto(`/e/${pk}?tab=wp`);
   await expect(quadro.getByRole("list").getByTestId("parte-priorita").first()).toHaveText("Priorità 1");
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: testInfo.outputPath("parti-priorita-375.png"), fullPage: true });

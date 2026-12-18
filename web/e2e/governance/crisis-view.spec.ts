@@ -277,7 +277,7 @@ test("gate: lavoro dal blocco e override tracciato accanto al motivo", async ({ 
 
   // Dalla pagina dell'applicazione: «Motivi» mostra le azioni sul blocco e il lavoro si crea da lì.
   await login(page, "admin");
-  await page.goto(`/e/${d!.application.key}?scheda=gate`);
+  await page.goto(`/e/${d!.application.key}?tab=gate`);
   const buttons = page.getByRole("button", { name: "Motivi" });
   await expect(buttons.first()).toBeVisible();
   for (const b of await buttons.all()) await b.click();

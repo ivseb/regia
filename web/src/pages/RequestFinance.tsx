@@ -69,12 +69,12 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
           d.can_see_details ? (
             <span className="flex flex-wrap gap-x-3">
               {/* «Dettaglio» porta al budget della richiesta; i costi restano a un clic. */}
-              <Link to="/finance" search={{ richiesta: key }} className="text-[12px] text-accent underline">
+              <Link to="/finance" search={{ request: key }} className="text-[12px] text-accent underline">
                 {t("budget.reqfin.detail")}
               </Link>
               <Link
                 to="/finance"
-                search={{ tab: "costi", richiesta: key }}
+                search={{ tab: "costi", request: key }}
                 className="text-[12px] text-accent underline"
               >
                 {t("selectors.budget.costi")}
@@ -90,7 +90,7 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
         <p className="m-0 flex flex-wrap items-center gap-3" data-rimedio="budget">
           <Link
             to="/finance"
-            search={{ richiesta: key }}
+            search={{ request: key }}
             className="btn btn-primary no-underline"
             data-testid="prepara-budget"
           >
@@ -264,7 +264,7 @@ function ProjectCosts({ requestKey, actual, currency }: { requestKey: string; ac
           <Link
             to="/e/$key"
             params={{ key }}
-            search={{ scheda: "panoramica" }}
+            search={{ tab: "panoramica" }}
             className="font-semibold text-accent underline"
           >
             {t("projects.contesto.costi", { key })}

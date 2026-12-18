@@ -21,7 +21,7 @@ import { Dialog } from "../work-ui";
 import { Apri, Azione, Mono, NomeServizio, Pannello, Scelta, Sezione, giorno, quando } from "./parts";
 import { nomeAmbiente } from "../../environments";
 
-export type SviluppoSearch = { vista?: "aggiornamenti"; app?: string; chi?: "persone" | "robot"; attenzione?: boolean };
+export type SviluppoSearch = { view?: "aggiornamenti"; app?: string; who?: "persone" | "robot"; attention?: boolean };
 
 // i18n-ok: nomi di prodotti.
 const PROVIDER: Record<string, string> = {
@@ -465,7 +465,7 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
   const [regole, setRegole] = useState(false);
   const [mostra, setMostra] = useState(false);
   const app = search.app ?? "";
-  const vista = search.vista ?? "rami";
+  const vista = search.view ?? "rami";
   // L'elenco intero serve anche alla scelta dell'applicazione: il filtro si fa qui, senza richiamare il server.
   const q = useQuery({ queryKey: ["pannelli", "sviluppo"], queryFn: () => pannelliApi.sviluppo() });
   const d = q.data;
@@ -480,11 +480,11 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
       ...s,
       branches: s.branches.filter(
         (b) =>
-          (!search.chi || (search.chi === "robot") === (b.origin === "bot")) && (!search.attenzione || !!b.attention),
+          (!search.who || (search.who === "robot") === (b.origin === "bot")) && (!search.attention || !!b.attention),
       ),
     }))
     .filter((s) => s.branches.length > 0);
-  const filtrato = !!(app || search.chi || search.attenzione);
+  const filtrato = !!(app || search.who || search.attention);
   // Chi non ha lavoro in corso sta dietro un pulsante, ma solo se resta qualcosa da vedere.
   const fermi = filtrato ? [] : services.filter(fermo);
   const raccolti = fermi.length > 1 && fermi.length < services.length;
@@ -499,7 +499,7 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
           <Scelta
             label={tr("panels.vista")}
             value={vista}
-            onChange={(v) => onSearch({ ...search, vista: v === "aggiornamenti" ? v : undefined })}
+            onChange={(v) => onSearch({ ...search, view: v === "aggiornamenti" ? v : undefined })}
             testid="sviluppo-vista"
             options={[
               { key: "rami", label: tr("panels.svi.vista.rami") },
@@ -530,8 +530,8 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
                 {tr("panels.svi.chi")}
                 <Select
                   className="field py-1.5 text-fg"
-                  value={search.chi ?? ""}
-                  onChange={(e) => onSearch({ ...search, chi: (e.target.value || undefined) as SviluppoSearch["chi"] })}
+                  value={search.who ?? ""}
+                  onChange={(e) => onSearch({ ...search, who: (e.target.value || undefined) as SviluppoSearch["who"] })}
                 >
                   <option value="">{tr("panels.svi.chi.tutti")}</option>
                   <option value="persone">{tr("panels.svi.chi.persone")}</option>
@@ -541,8 +541,8 @@ export function SviluppoPage({ search, onSearch }: { search: SviluppoSearch; onS
               <label className="flex items-center gap-2 pb-1.5 text-[13.5px]">
                 <input
                   type="checkbox"
-                  checked={!!search.attenzione}
-                  onChange={(e) => onSearch({ ...search, attenzione: e.target.checked || undefined })}
+                  checked={!!search.attention}
+                  onChange={(e) => onSearch({ ...search, attention: e.target.checked || undefined })}
                 />
                 {tr("panels.svi.solo_attenzione")}
               </label>

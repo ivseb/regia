@@ -62,11 +62,11 @@ test("richiesta approvata: il progetto, la Panoramica e i work package agili", a
   const { key } = await approvedRequestWithImpacts(playwright, baseURL!, "MFA sui canali digitali");
   await login(page, "dm");
   // La Sintesi della richiesta approvata nomina il progetto nato da lei.
-  await page.goto(`/e/${key}?scheda=sintesi`);
+  await page.goto(`/e/${key}?tab=sintesi`);
   const nato = page.getByTestId("progetto-nato");
   await expect(nato).toContainText(/È nato il progetto PRJ-\d+/);
   await expect(nato.getByRole("link", { name: "Apri il progetto" })).toBeVisible();
-  await page.goto(`/e/${key}?scheda=piano`);
+  await page.goto(`/e/${key}?tab=piano`);
   const banner = page.getByTestId("progetto-della-richiesta");
   await expect(banner).toContainText(/Questa richiesta è il progetto PRJ-\d+/);
   await banner.getByRole("link", { name: "Apri il piano del progetto" }).click();
@@ -114,7 +114,7 @@ test("telefono: Panoramica e tabella senza scorrimento orizzontale", async ({ pa
   const { key } = await approvedRequestWithImpacts(playwright, baseURL!, "Firma remota dei contratti");
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "dm");
-  await page.goto(`/e/${key}?scheda=piano`);
+  await page.goto(`/e/${key}?tab=piano`);
   await page.getByRole("link", { name: "Apri il piano del progetto" }).click();
   await page.getByTestId("schede-gruppi").getByRole("button", { name: "Avanzamento", exact: true }).click();
   await page.getByRole("tab", { name: "Panoramica" }).click();
@@ -134,7 +134,7 @@ test("Riconciliazione · due aree, stesso lavoro e totali invariati", async ({ p
   const { key } = await approvedRequestWithImpacts(playwright, baseURL!, "Copertura condivisa");
   await login(page, "admin");
   const { project } = await call(page.request, "GET", "/api/v1/demand/requests/" + key + "/project");
-  await page.goto("/e/" + project.key + "?scheda=panoramica");
+  await page.goto("/e/" + project.key + "?tab=panoramica");
   const trace = page.getByTestId("project-trace");
   await trace.locator("summary").click();
   await expect(trace).toContainText("2 pacchetti");

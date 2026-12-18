@@ -23,7 +23,7 @@ test("Piano · proposta, conferma atomica, ritardo e disattivazione per organizz
   });
   const path = `/api/v1/projects/${project.key}/plan`;
   const read = () => call(api, "GET", path);
-  await page.goto(`/e/${project.key}?scheda=piano`);
+  await page.goto(`/e/${project.key}?tab=piano`);
   const guide = page.getByTestId("ai-guide");
   await page.getByTestId("apri-assistente").first().click();
   await guide.locator("summary").click();

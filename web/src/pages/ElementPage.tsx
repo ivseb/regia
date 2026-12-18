@@ -379,7 +379,7 @@ export function ElementPage({
   const d = detail.data;
   const narrow = useNarrow();
   const me = useMe();
-  // Il vecchio indirizzo ?scheda=agenda porta alle prenotazioni, che ora stanno nelle approvazioni (Avanzamento).
+  // Il vecchio indirizzo ?tab=agenda porta alle prenotazioni, che ora stanno nelle approvazioni (Avanzamento).
   const tab: TabKey | undefined = tabParam === "agenda" ? "approvazioni" : tabParam;
   const nBookings = useNumeroPrenotazioni(refKey);
   // Sulla richiesta le valutazioni ci sono solo se l'organizzazione ha tipi con quell'ambito: altrimenti la scheda è vuota.
@@ -417,7 +417,7 @@ export function ElementPage({
   // Una chiave di prima (alias: l'elemento è stato rinumerato con il prefisso del tipo, es. PRJ-7 → WP-3):
   // l'indirizzo passa alla chiave di oggi, senza una voce in più nella cronologia.
   if (d.element.key && ELEMENT_KEY.test(refKey) && refKey.toUpperCase() !== d.element.key) {
-    return <Navigate to={path} params={{ key: d.element.key }} search={{ scheda: tab }} replace />;
+    return <Navigate to={path} params={{ key: d.element.key }} search={{ tab: tab }} replace />;
   }
   const tabs = tabsFor(
     t,

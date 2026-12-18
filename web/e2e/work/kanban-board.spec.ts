@@ -67,7 +67,7 @@ test("modello Kanban con anteprima, colonna a due fasi, spostamento e WIP supera
   expect(colInCorso.wip).toBe(1);
 
   // La board: niente selettore degli sprint (flusso continuo); la carta va in «In corso», la seconda supera il limite.
-  await page.goto(`/delivery/board?spazio=${space}`);
+  await page.goto(`/delivery/board?space=${space}`);
   await expect(page.getByRole("heading", { name: new RegExp(`Board · ${team}`) })).toBeVisible();
   await expect(page.getByText("Sprint", { exact: true })).toHaveCount(0);
   const todo = page.getByLabel(/^Da fare: \d+ element[io]$/);
@@ -122,7 +122,7 @@ test("un team senza configurazione ha una colonna per fase; a 375 px niente scor
   await editor.getByRole("button", { name: "Annulla" }).click();
 
   // La board sul telefono: una colonna alla volta con il selettore delle colonne.
-  await page.goto(`/delivery/board?spazio=${space}&sprint=tutti`);
+  await page.goto(`/delivery/board?space=${space}&sprint=tutti`);
   await expect(page.getByRole("tablist", { name: "Colonne" })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });

@@ -190,7 +190,7 @@ func (e *avantiEnv) checkGateLinks(panels ...map[string]any) {
 			return
 		}
 		seen[raw] = true
-		tab := u.Query().Get("scheda")
+		tab := u.Query().Get("tab")
 		if tab == "" {
 			return
 		}

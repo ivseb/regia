@@ -25,7 +25,7 @@ test("dal lavoro alla versione e al consolidamento", async ({ page, playwright, 
   await expect(page.getByText(/Consolidato/).first()).toBeVisible();
   await page.goto("/releases");
   await page.getByRole("link", { name: "Pianificazione", exact: true }).click();
-  await expect(page).toHaveURL(/vista=pianificazione/);
+  await expect(page).toHaveURL(/view=pianificazione/);
   await page.getByRole("searchbox", { name: "Cerca versione, nome o applicazione" }).fill(version);
   await expect(page.getByRole("article").filter({ hasText: version })).toContainText("Consolidato");
 });

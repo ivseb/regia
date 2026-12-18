@@ -167,7 +167,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
           <Link
             to="/e/$key"
             params={{ key: project }}
-            search={{ scheda: "piano" }}
+            search={{ tab: "piano" }}
             className="btn btn-primary no-underline"
           >
             {t("projects.contesto.apri", { key: project })}
@@ -317,7 +317,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
                       {viewEA && (
                         <Link
                           to="/architecture/map"
-                          search={{ nodo: i.application_key }}
+                          search={{ node: i.application_key }}
                           className="text-accent underline"
                         >
                           {t("analysis.seeMap")}
@@ -327,7 +327,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
                         <Link
                           to="/e/$key"
                           params={{ key: i.key }}
-                          search={{ scheda: "dettagli" }}
+                          search={{ tab: "dettagli" }}
                           className="font-semibold text-accent underline"
                         >
                           {t("analysis.chooseAction")}
@@ -337,7 +337,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
                         <Link
                           to="/e/$key"
                           params={{ key: i.key }}
-                          search={{ scheda: "requisiti" }}
+                          search={{ tab: "requisiti" }}
                           className="text-accent underline"
                         >
                           {t("analysis.checks")}

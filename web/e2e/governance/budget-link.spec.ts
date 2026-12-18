@@ -121,7 +121,7 @@ test("collega un budget a un nodo in creazione, vede il residuo e l'avviso, scol
   await expect(det).toHaveAttribute("data-linked", "yes");
 
   // Dal lato del nodo: l'elenco dei budget che ne attingono, con link all'elemento e stato.
-  await page.goto(`/budget?periodo=${s.periodId}`);
+  await page.goto(`/budget?period=${s.periodId}`);
   const row = page.locator("[data-node]").filter({ hasText: s.key }).first();
   await row.getByRole("button", { name: /^Storia di / }).click();
   await page.getByRole("tab", { name: "Budget di progetto" }).click();
@@ -160,7 +160,7 @@ test("a 375 px il collegamento si legge senza scorrimento orizzontale", async ({
   await savedOnNode(req, s);
   await expectNoHorizontalScroll(page);
 
-  await page.goto(`/budget?periodo=${s.periodId}`);
+  await page.goto(`/budget?period=${s.periodId}`);
   // A questa larghezza l'albero è a carte: si scende nel plafond per vedere il nodo.
   await page
     .getByRole("button", { name: /^Scendi/ })
@@ -182,7 +182,7 @@ test("dalla scheda della richiesta si sceglie il nodo da cui attinge il budget e
   const s = await setup(req);
   await call(req, "POST", "/api/v1/finance/budgets", { element: s.key, fiscal_year_id: s.fyId, kind: "requested" });
   await login(page, "finanza");
-  await page.goto(`/e/${s.key}?scheda=dettagli`);
+  await page.goto(`/e/${s.key}?tab=dettagli`);
   const box = page.getByRole("region", { name: "Budget e nodo da cui attinge" });
   const src = box.getByRole("region", { name: "Attinge da" });
   await expect(src).toHaveAttribute("data-linked", "no");

@@ -66,7 +66,7 @@ test("coinvolgi un team in quattro passi: anteprima, conferma, regola pubblicata
 
   await expect(page.getByRole("link", { name: "Modifica il questionario" })).toBeVisible();
   await page.getByRole("link", { name: "Vedi la regola" }).click();
-  await expect(page).toHaveURL(new RegExp(`/processes/${key}\\?regola=`));
+  await expect(page).toHaveURL(new RegExp(`/processes/${key}\\?rule=`));
 });
 
 test("coinvolgi un team: dal telefono (375 px) i passi stanno in colonna, e dalle valutazioni si arriva alla procedura", async ({

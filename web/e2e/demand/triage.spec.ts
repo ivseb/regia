@@ -125,7 +125,7 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
   await login(page, "sicurezza");
   await page.goto(`/devsecops/vulnerabilities?q=${cve}`);
   await page.getByRole("button", { name: "Cerca una CVE" }).click();
-  await expect(page).toHaveURL(/vista=cve/);
+  await expect(page).toHaveURL(/view=cve/);
   const riga = page.getByTestId("riga-cve").filter({ hasText: cve });
   await expect(riga).toHaveCount(1);
   await expect(riga).toContainText("Usata in attacchi nel mondo");
@@ -188,7 +188,7 @@ test("triage: vista per CVE, «non ci riguarda» per un'applicazione e barra del
 
   // --- Vulnerabilità: resta da correggere solo quella dell'applicazione B, con la barra delle fasi.
   await page.getByRole("button", { name: "Elenco completo" }).click();
-  await expect(page).toHaveURL(/vista=elenco/);
+  await expect(page).toHaveURL(/view=elenco/);
   const voci = page.locator("li").filter({ has: page.getByRole("button", { name: new RegExp(cve) }) });
   await expect(voci).toHaveCount(1);
   const voce = voci.filter({ hasText: nameB });

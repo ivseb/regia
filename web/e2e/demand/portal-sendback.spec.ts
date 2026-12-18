@@ -99,7 +99,7 @@ test("sponsor: la voce lo fa scegliere al richiedente, che lo cerca per nome", a
   // Il richiedente cerca lo sponsor per nome nel primo passo e lo ritrova nel riepilogo.
   await page.context().clearCookies();
   await login(page, "richiedente");
-  await page.goto(`/portal/new?tipo=${entry.key}`);
+  await page.goto(`/portal/new?kind=${entry.key}`);
   await expect(page.getByRole("heading", { name: label, level: 1 })).toBeVisible();
   const title = uniq("Firma digitale dei verbali");
   await page.getByRole("textbox", { name: /In una riga, cosa ti serve/ }).fill(title);

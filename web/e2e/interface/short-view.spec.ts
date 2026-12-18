@@ -33,12 +33,12 @@ test("chi non pianifica apre la richiesta sulla vista breve e passa a «Mostra t
   await page.getByLabel("Altro: altre azioni").click();
   await page.getByRole("menuitem", { name: "Vista breve" }).click();
   await expect(page.getByTestId("vista-breve")).toBeVisible();
-  await expect(page).not.toHaveURL(/scheda=/);
+  await expect(page).not.toHaveURL(/tab=/);
 });
 
 test("un link a una scheda apre la vista completa anche a chi preferisce quella breve", async ({ page }) => {
   await login(page, "sponsor");
-  await page.goto("/e/DEM-3?scheda=approvazioni");
+  await page.goto("/e/DEM-3?tab=approvazioni");
   await expect(page.getByTestId("vista-breve")).toHaveCount(0);
   await expect(page.getByRole("tab", { name: /Approvazioni/ })).toHaveAttribute("aria-selected", "true");
 });
@@ -76,7 +76,7 @@ test("richiesta appena inviata: Requisiti, Piano e Gate di rilascio non ci sono 
   for (const name of ["Requisiti", "Impatti nel tempo", "Gate di rilascio"])
     await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(0);
   // Chiesta dal link, la scheda c'è.
-  await page.goto(`/e/${key}?scheda=piano`);
+  await page.goto(`/e/${key}?tab=piano`);
   await expect(page.getByRole("tab", { name: "Impatti nel tempo", exact: true })).toHaveAttribute(
     "aria-selected",
     "true",
@@ -110,7 +110,7 @@ test("Progetti: il titolo apre il progetto", async ({ page }) => {
 
 test("l'unità richiedente si cambia nei dati della domanda, non nel budget", async ({ page }) => {
   await login(page, "dm");
-  await page.goto("/e/DEM-4?scheda=dettagli");
+  await page.goto("/e/DEM-4?tab=dettagli");
   await page.locator('[data-rimedio="estimate"]').getByRole("button", { name: "Modifica", exact: true }).click();
   const form = page.getByRole("form", { name: "Modifica i dati" });
   await expect(form.getByLabel("Unità richiedente")).toBeVisible();

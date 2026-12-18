@@ -17,13 +17,13 @@ test("il comando di creazione resta nella testata senza coprire le righe", async
 
 test("in Continuità la scheda è visibile, i filtri si combinano e si azzerano", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/architecture/continuity?tipo=dependency_slower");
+  await page.goto("/architecture/continuity?kind=dependency_slower");
   const nav = page.getByTestId("area-schede");
   await expect(nav.locator("[aria-selected=true]")).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Mostra le schede precedenti" }).click();
   const high = page.getByRole("checkbox", { name: "Solo gravità alta" });
   await high.check();
-  await expect(page).toHaveURL(/tipo=dependency_slower/);
+  await expect(page).toHaveURL(/kind=dependency_slower/);
   await page.getByRole("button", { name: "Togli i filtri" }).click();
   await expect(high).not.toBeChecked();
   await expect(page).toHaveURL(/\/architecture\/continuity$/);

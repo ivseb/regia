@@ -128,7 +128,7 @@ voci.push({
   utenti: ["admin"],
 });
 for (const k of ["DEM-4", "ARC-5"])
-  for (const t of TAB) voci.push({ path: `/e/${k}?scheda=${t}`, etichetta: `/e/${k}?scheda=${t}`, utenti: ["admin"] });
+  for (const t of TAB) voci.push({ path: `/e/${k}?tab=${t}`, etichetta: `/e/${k}?tab=${t}`, utenti: ["admin"] });
 
 /** Pagina pronta: titolo visibile (o un secondo), poi un attimo perché i riquadri finiscano di disegnarsi. */
 async function pronta(page: Page) {

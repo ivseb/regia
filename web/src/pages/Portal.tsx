@@ -246,7 +246,7 @@ function EntryCard({ entry }: { entry: EntryView }) {
       {/* Un solo pulsante: se c'è una bozza di questa voce, «Inizia» chiede se riprenderla (e le bozze stanno in «Bozze da completare»). */}
       <Link
         to="/portal/new"
-        search={{ tipo: entry.key }}
+        search={{ kind: entry.key }}
         aria-label={t("work.catalogo.startNamed", { name: entry.label })}
         className="btn btn-primary self-start no-underline"
       >
@@ -285,7 +285,7 @@ function Drafts({ drafts, requests, entries }: { drafts: PortalDraft[]; requests
                 {t("work.portal.saved", { when: ago(d.updated_at) })}
               </span>
             </span>
-            <Link to="/portal/new" search={{ tipo: d.entry, bozza: d.id }} className="btn no-underline">
+            <Link to="/portal/new" search={{ kind: d.entry, draft: d.id }} className="btn no-underline">
               {t("work.portal.resume")}
             </Link>
             <button
@@ -606,7 +606,7 @@ function ResumeOrNew({ entry, drafts, onNew }: { entry: EntryView; drafts: Porta
               {/* Il titolo è già accanto: sul pulsante basta «Riprendi», che sul telefono non esce dallo schermo. */}
               <Link
                 to="/portal/new"
-                search={{ tipo: d.entry, bozza: d.id }}
+                search={{ kind: d.entry, draft: d.id }}
                 aria-label={t("portal.progress.resumeNamed", { title: d.title || t("work.portal.untitled") })}
                 className="btn no-underline"
               >
@@ -754,7 +754,7 @@ function Wizard({
     },
     onSuccess: (el) => {
       qc.invalidateQueries({ queryKey: ["portal"] });
-      navigate({ to: "/portal/requests/$key", params: { key: el.key }, search: { inviata: true } });
+      navigate({ to: "/portal/requests/$key", params: { key: el.key }, search: { sent: true } });
     },
   });
   const go = (s: number) => {

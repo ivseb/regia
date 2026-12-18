@@ -8,7 +8,7 @@ import { reteFerma } from "../fixtures";
 
 test("piano dei test: cartelle e casi dei dati di esempio", async ({ page }) => {
   await login(page, "admin");
-  await page.goto("/test?spazio=WEB");
+  await page.goto("/test?space=WEB");
   await expect(page.getByRole("heading", { name: "Piano dei test" }).first()).toBeVisible();
   const tree = page.getByRole("complementary", { name: "Cartelle" });
   await tree.getByRole("button", { name: /^Accesso/ }).click();
@@ -23,7 +23,7 @@ test("piano dei test: cartelle e casi dei dati di esempio", async ({ page }) => 
 test("nuovo caso, passi salvati in una versione nuova, copertura sulla story", async ({ page }) => {
   await login(page, "admin");
   const title = uniq("Bonifico verso IBAN estero");
-  await page.goto("/test?spazio=WEB");
+  await page.goto("/test?space=WEB");
   await page.getByRole("button", { name: "Nuovo caso" }).click();
   const dlg = page.getByRole("dialog");
   await dlg.getByLabel("Titolo").fill(title);
@@ -66,7 +66,7 @@ test("nuovo caso, passi salvati in una versione nuova, copertura sulla story", a
 test("a 375 px: piano dei test e pagina del caso senza scorrimento orizzontale", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await login(page, "admin");
-  await page.goto("/test?spazio=WEB");
+  await page.goto("/test?space=WEB");
   await expect(page.getByRole("region", { name: "Casi di test" })).toBeVisible();
   await reteFerma(page);
   await expectNoHorizontalScroll(page);

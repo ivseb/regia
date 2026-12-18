@@ -235,7 +235,7 @@ function CorpoRilascio({
           <Link
             className="touch-44 max-md:inline-flex max-md:items-center"
             to="/devsecops/environments"
-            search={{ tipo: "tutti" }}
+            search={{ kind: "tutti" }}
           >
             {tr("testing.qa.compare")}
           </Link>
@@ -377,9 +377,9 @@ function CorpoRilascio({
                             search={{
                               app: c.application_ref,
                               change: g.change,
-                              versione: c.to,
-                              tipo: "acceptance",
-                              stato: "all",
+                              version: c.to,
+                              kind: "acceptance",
+                              status: "all",
                             }}
                           >
                             {tr("testing.qa.uat", { version: c.to })}
@@ -504,7 +504,7 @@ function CorpoRilascio({
                 <Link
                   key={a.id}
                   to="/releases"
-                  search={{ pianifica: true, modifica: a.id }}
+                  search={{ plan: true, modifica: a.id }}
                   className="btn py-1.5 no-underline"
                   data-testid="modifica-rilascio"
                 >
@@ -576,7 +576,7 @@ export function ReleasesPanel({
             canCreateChange && (
               <Link
                 to="/change/calendar"
-                search={{ nuovo: true }}
+                search={{ create: true }}
                 className="btn touch-44 no-underline"
                 data-testid="nuovo-change"
               >
@@ -591,7 +591,7 @@ export function ReleasesPanel({
           className="btn no-underline aria-[current=page]:bg-sel"
           aria-current={planning ? "page" : undefined}
           to="/releases"
-          search={{ vista: "pianificazione" }}
+          search={{ view: "pianificazione" }}
         >
           {tr("releases.scope.plan")}
         </Link>
@@ -610,7 +610,7 @@ export function ReleasesPanel({
         <Link className="btn no-underline" to="/releases" search={{ elenco: true }}>
           {tr("scale.allReleases")}
         </Link>
-        <Link className="btn no-underline" to="/releases" search={{ elenco: true, stato: "production" }}>
+        <Link className="btn no-underline" to="/releases" search={{ elenco: true, status: "production" }}>
           {tr("releases.scope.history")}
         </Link>
       </div>
@@ -808,7 +808,7 @@ export function ReleasesPanel({
                               <Link
                                 to="/change/$number/certification"
                                 params={{ number: c.change }}
-                                search={{ versione: c.version }}
+                                search={{ version: c.version }}
                                 className="btn py-1.5 no-underline"
                               >
                                 {tr("panels.ril.vedi_prove")}

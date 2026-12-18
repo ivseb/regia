@@ -136,7 +136,7 @@ func (s *Server) configAudit(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}
 	// azioni: restringe l'area a certe azioni (elenco separato da virgole), che devono stare nell'area.
 	prefissi := audit.PrefissiArea(area)
-	if v := strings.TrimSpace(q.Get("azioni")); v != "" {
+	if v := strings.TrimSpace(q.Get("actions")); v != "" {
 		var scelti []string
 		for _, a := range strings.Split(v, ",") {
 			a = strings.TrimSpace(a)

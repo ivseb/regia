@@ -302,7 +302,7 @@ function ProjectReports({ link }: { link: ProjectLink }) {
           <Link
             to="/e/$key"
             params={{ key: link.key }}
-            search={{ scheda: "stato" }}
+            search={{ tab: "stato" }}
             className="btn self-start no-underline"
           >
             {t("projects.passo6.request.open", { count: link.submitted })}
@@ -592,7 +592,7 @@ function DraftEditor({ report, refKey }: { report: StatusReport; refKey: string 
       <Link
         to="/e/$key"
         params={{ key: refKey }}
-        search={{ scheda: "piano" }}
+        search={{ tab: "piano" }}
         className="self-start text-[12px] text-accent underline"
       >
         {t("work.statusreports.openPlan")}

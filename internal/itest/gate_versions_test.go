@@ -86,7 +86,7 @@ func TestGateVersioniEPagineRilascio(t *testing.T) {
 	}
 
 	// Le «Ultime modifiche» del gate: solo le modifiche alla configurazione.
-	items := list(admin.do("GET", "/api/v1/config-audit?area=devsecops&azioni=devsecops.gate_policy,devsecops.gate_policy_delete&limit=20", nil, http.StatusOK)["items"])
+	items := list(admin.do("GET", "/api/v1/config-audit?area=devsecops&actions=devsecops.gate_policy,devsecops.gate_policy_delete&limit=20", nil, http.StatusOK)["items"])
 	if len(items) < 4 {
 		t.Fatalf("modifiche alla configurazione del gate: %d", len(items))
 	}
@@ -95,7 +95,7 @@ func TestGateVersioniEPagineRilascio(t *testing.T) {
 			t.Fatalf("azione fuori dalla configurazione del gate: %s", a)
 		}
 	}
-	admin.do("GET", "/api/v1/config-audit?area=devsecops&azioni=process.publish", nil, http.StatusBadRequest)
+	admin.do("GET", "/api/v1/config-audit?area=devsecops&actions=process.publish", nil, http.StatusBadRequest)
 
 	// Il gate nei rilasci: una versione senza change è bloccata dalla regola, con il suo nome unico.
 	admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice;nome;criticita\nBOT;Bottega;alta\n"}, http.StatusOK)

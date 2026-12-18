@@ -153,7 +153,7 @@ export function ExposureBlock({ application = "", origin = "" }: { application?:
                       {r.cve ? (
                         <Link
                           to="/devsecops/vulnerabilities"
-                          search={{ vista: "cve", cve: r.cve }}
+                          search={{ view: "cve", cve: r.cve }}
                           className="font-bold"
                         >
                           {r.cve}

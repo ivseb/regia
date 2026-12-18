@@ -323,7 +323,7 @@ function DeletePanel({ detail, onClose }: { detail: ElementDetail; onClose: () =
         return;
       }
       void qc.invalidateQueries();
-      void nav({ to: "/delivery/board", search: { spazio: el.space_key ?? key.split("-")[0] } });
+      void nav({ to: "/delivery/board", search: { space: el.space_key ?? key.split("-")[0] } });
     },
   });
   const d = q.data;

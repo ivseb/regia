@@ -35,7 +35,7 @@ test("il change ha la scheda «Gate di rilascio», con le versioni collegate", a
   const tab = page.getByRole("tab", { name: "Gate di rilascio" });
   await expect(tab).toBeVisible();
   await tab.click();
-  await expect(page).toHaveURL(/scheda=gate/);
+  await expect(page).toHaveURL(/tab=gate/);
   await expect(page.getByText("Nessuna versione è ancora collegata a questo change")).toBeVisible();
 
   // Con un rilascio pianificato per quel change: una cella per versione e ambiente, con la frase unica.
@@ -45,7 +45,7 @@ test("il change ha la scheda «Gate di rilascio», con le versioni collegate", a
     change: c.number,
     environment: env,
   });
-  await page.goto(`/e/${c.key}?scheda=gate`);
+  await page.goto(`/e/${c.key}?tab=gate`);
   const frase = page.getByTestId("gate-frase").first();
   await expect(frase).toBeVisible();
   await expect(page.getByText("versione 9.8.7").first()).toBeVisible();
@@ -82,7 +82,7 @@ test("applicazione: «Prova per» versione e istante, con «Chiedi override» e 
   const d = await call<Decisions>(page.request, "GET", "/api/v1/devsecops/gate/decisions?limit=50");
   test.skip(d.items.length === 0, "nessuna decisione del gate nei dati demo");
   const key = d.items[0].application.key;
-  await page.goto(`/e/${key}?scheda=gate`);
+  await page.goto(`/e/${key}?tab=gate`);
   await expect(page.getByTestId("gate-frase").first()).toBeVisible();
   await expect(page.getByRole("button", { name: /Mostra i motivi \(/ })).toHaveCount(0);
   // Se non si sa quale versione valutare, non dice «bloccato»: chiede versione e change.
@@ -108,7 +108,7 @@ test("applicazione: «Prova per» versione e istante, con «Chiedi override» e 
   await page.screenshot({ path: "test-results/gate-prova-1440.png", fullPage: true });
 
   await page.setViewportSize({ width: 375, height: 800 });
-  await page.goto(`/e/${key}?scheda=gate`);
+  await page.goto(`/e/${key}?tab=gate`);
   await expect(page.getByTestId("gate-frase").first()).toBeVisible();
   await page.getByTestId("gate-prova-apri").first().click();
   await expectNoHorizontalScroll(page);
@@ -122,7 +122,7 @@ test("i motivi del gate non rimandano a schede che non esistono", async ({ page 
   test.skip(keys.length === 0, "nessuna decisione del gate nei dati demo");
   const hrefs = new Set<string>();
   for (const key of keys) {
-    await page.goto(`/e/${key}?scheda=gate`);
+    await page.goto(`/e/${key}?tab=gate`);
     await expect(page.getByTestId("gate-frase").first()).toBeVisible();
     const motivi = page.getByRole("button", { name: "Motivi", exact: true });
     while ((await motivi.count()) > 0) await motivi.first().click(); // ogni clic lo trasforma in «Nascondi»
@@ -131,8 +131,8 @@ test("i motivi del gate non rimandano a schede che non esistono", async ({ page 
   }
   for (const h of hrefs) {
     // I progetti non hanno né il gate né i requisiti; il change ha la finestra nella scheda «Change» (che si apre da sola).
-    expect(h, `link del gate: ${h}`).not.toMatch(/\/e\/PRJ-\d+\?scheda=(gate|requisiti)/);
-    expect(h, `link del gate: ${h}`).not.toMatch(/\/e\/CHG-\d+\?scheda=(requisiti|produzione)/);
+    expect(h, `link del gate: ${h}`).not.toMatch(/\/e\/PRJ-\d+\?tab=(gate|requisiti)/);
+    expect(h, `link del gate: ${h}`).not.toMatch(/\/e\/CHG-\d+\?tab=(requisiti|produzione)/);
   }
 });
 

@@ -375,7 +375,7 @@ export function AuditSpace({ incarico }: { incarico?: string }) {
   const [editingEng, setEditingEng] = useState(false);
   const closeEng = useMutation({ mutationFn: (id: string) => auditApi.close(id), onSuccess: refresh });
   const h = q.data;
-  const pick = (id: string) => navigate({ to: "/audit-space", search: { incarico: id } });
+  const pick = (id: string) => navigate({ to: "/audit-space", search: { assignment: id } });
   return (
     <>
       <PageHeader path={crumbs("governance", "auditSpace")} title={tr("governance.auditor.title")} />

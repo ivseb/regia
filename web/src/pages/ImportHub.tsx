@@ -44,7 +44,7 @@ export function ImportHub({ cosa, runId }: { cosa?: ImportWhat; runId?: string }
             <Link
               key={k}
               to="/settings/import"
-              search={{ cosa: k === "lavoro" ? undefined : k }}
+              search={{ what: k === "lavoro" ? undefined : k }}
               aria-current={current === k ? "page" : undefined}
               className={`btn no-underline ${current === k ? "border-accent bg-sel font-semibold" : ""}`}
             >

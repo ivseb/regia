@@ -7,4 +7,4 @@ export const AZIONI: AzioneNome[] = ["domanda", "campo", "indietro", "sla", "nor
 export const isAzione = (s: string): s is AzioneNome => (AZIONI as string[]).includes(s);
 
 /** Ricerca nell'indirizzo di una pagina di azione: l'oggetto già scelto (e la fase, per «tornare indietro»). */
-export type AzioneSearch = { oggetto?: string; fase?: string };
+export type AzioneSearch = { object?: string; stage?: string };

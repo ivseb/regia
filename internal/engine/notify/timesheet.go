@@ -49,7 +49,7 @@ func eventOf(it Item) string {
 
 // TimesheetLink è il percorso dell'interfaccia che apre la settimana (per le email).
 func TimesheetLink(member, week string) string {
-	return "/time?persona=" + url.QueryEscape(member) + "&settimana=" + url.QueryEscape(week)
+	return "/time?person=" + url.QueryEscape(member) + "&week=" + url.QueryEscape(week)
 }
 
 // TimesheetSubmitted avvisa chi approva che la persona ha inviato la settimana. Se un

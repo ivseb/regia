@@ -12,14 +12,14 @@ import { ISSUE_CODES, continuityApi, groupBySeverity, type Summary } from "../..
 import { ContinuityError, ContinuityNav, IssueRow, NotReady, SeverityLabel } from "./ui";
 import { WhoCanDoIt } from "../WhoCanDoIt";
 
-export type ContinuitySearch = { capability?: string; team?: string; tipo?: string };
+export type ContinuitySearch = { capability?: string; team?: string; kind?: string };
 
 export function ContinuityPage({ search }: { search: ContinuitySearch }) {
   const t = useT();
   const nav = useNavigate();
   const ov = useQuery({
-    queryKey: ["continuity", "overview", search.capability ?? "", search.team ?? "", search.tipo ?? ""],
-    queryFn: () => continuityApi.overview({ capability: search.capability, team: search.team, code: search.tipo }),
+    queryKey: ["continuity", "overview", search.capability ?? "", search.team ?? "", search.kind ?? ""],
+    queryFn: () => continuityApi.overview({ capability: search.capability, team: search.team, code: search.kind }),
   });
   const set = (patch: Partial<ContinuitySearch>) =>
     nav({
@@ -37,7 +37,7 @@ export function ContinuityPage({ search }: { search: ContinuitySearch }) {
   const blocked = !!d?.summary?.critical_functions && caps.data?.items?.length === 0;
   const [high, setHigh] = useState(false);
   const issues = (d?.issues ?? []).filter((issue) => !high || issue.severity === "high");
-  const filtered = high || !!(search.capability || search.team || search.tipo);
+  const filtered = high || !!(search.capability || search.team || search.kind);
   return (
     <EaPage active="continuita" title={t("continuity.title")}>
       <ContinuityNav active="panoramica" />
@@ -97,8 +97,8 @@ export function ContinuityPage({ search }: { search: ContinuitySearch }) {
                 <span className="label">{t("continuity.filter.code")}</span>
                 <Select
                   className="field"
-                  value={search.tipo ?? ""}
-                  onChange={(e) => set({ tipo: e.target.value || undefined })}
+                  value={search.kind ?? ""}
+                  onChange={(e) => set({ kind: e.target.value || undefined })}
                 >
                   <option value="">{t("continuity.filter.all")}</option>
                   {ISSUE_CODES.map((c) => (

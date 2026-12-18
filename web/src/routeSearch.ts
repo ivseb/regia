@@ -24,7 +24,7 @@ export const TAB_KEYS = [
 ] as const;
 export type TabKey = (typeof TAB_KEYS)[number];
 
-export type ListSearch = { q?: string; sel?: string; vista?: "lista" | "tabella"; v?: string; g?: string };
+export type ListSearch = { q?: string; sel?: string; view?: "lista" | "tabella"; v?: string; g?: string };
 
 /** Validazione comune dei parametri dell'indirizzo, per le rotte delle liste. */
 export function validateListSearch(s: Record<string, unknown>): ListSearch {
@@ -34,6 +34,6 @@ export function validateListSearch(s: Record<string, unknown>): ListSearch {
     sel: str(s.sel),
     v: str(s.v),
     g: str(s.g),
-    vista: s.vista === "tabella" || s.vista === "lista" ? s.vista : undefined,
+    view: s.view === "tabella" || s.view === "lista" ? s.view : undefined,
   };
 }

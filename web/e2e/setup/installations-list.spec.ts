@@ -45,7 +45,7 @@ test("elenco delle installazioni: dal menu, ricerca, esposizione, dismesse, e la
   await page.goto("/devsecops");
   await page.getByRole("navigation", { name: "DevSecOps" }).getByRole("link", { name: "Ambienti" }).click();
   await page.getByTestId("vai-installazioni").click();
-  await expect(page).toHaveURL(/\/devsecops\/environments\?vista=installazioni$/);
+  await expect(page).toHaveURL(/\/devsecops\/environments\?view=installazioni$/);
   const elenco = page.getByTestId("elenco-installazioni");
   const cerca = elenco.getByRole("searchbox");
   const prod = page.getByTestId(`installazione-${svc}-prod`);
@@ -99,7 +99,7 @@ test("elenco delle installazioni: dal menu, ricerca, esposizione, dismesse, e la
 
   // --- Il nome porta alle installazioni dell'applicazione.
   await prod.getByRole("link", { name: nome }).click();
-  await expect(page).toHaveURL(new RegExp(`/e/${app.key}\\?scheda=produzione`));
+  await expect(page).toHaveURL(new RegExp(`/e/${app.key}\\?tab=produzione`));
   await expect(page.getByTestId("installazioni")).toBeVisible();
   await ci.dispose();
   await req.dispose();

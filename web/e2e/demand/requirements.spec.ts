@@ -69,7 +69,7 @@ test("requisito: deroga chiesta dall'interfaccia e approvata", async ({ page, pl
   await advance(admin.req, reqId, "Accettato");
 
   await login(page, "admin");
-  await page.goto(`/e/${reqKey}?scheda=dettagli`);
+  await page.goto(`/e/${reqKey}?tab=dettagli`);
   const cells = page.getByRole("region", { name: "Applicazioni" });
   await cells.getByRole("button", { name: "Chiedi una deroga" }).click();
   await page.getByLabel("Motivazione").fill("Il blocco arriva con la migrazione al nuovo IdP, prevista a marzo.");

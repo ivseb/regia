@@ -284,7 +284,7 @@ export function Aderenza() {
                         <Link
                           to="/e/$key"
                           params={{ key: a.key }}
-                          search={{ scheda: "produzione" }}
+                          search={{ tab: "produzione" }}
                           className="text-[12.5px]"
                         >
                           {tr("governance.pipelineadherence.scheda")}
@@ -333,7 +333,7 @@ export function Aderenza() {
                       <Link
                         to="/e/$key"
                         params={{ key: a.key }}
-                        search={{ scheda: "produzione" }}
+                        search={{ tab: "produzione" }}
                         className="font-medium no-underline"
                       >
                         {a.name}
@@ -481,7 +481,7 @@ function AppPipelineCard({ a, prs, refKey }: { a: PipelineApp; prs: AdoptionPR[]
         <Link
           to="/e/$key"
           params={{ key: app.key }}
-          search={{ scheda: "produzione" }}
+          search={{ tab: "produzione" }}
           className="font-semibold no-underline"
         >
           {app.name}

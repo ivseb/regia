@@ -34,7 +34,7 @@ export function DeliveryGuide({ plan, change }: { plan?: ReactNode; change?: Rea
             {change}
             <Link
               to="/change/calendar"
-              search={{ vista: "registro" }}
+              search={{ view: "registro" }}
               className="touch-44 max-md:inline-flex max-md:items-center text-sm"
             >
               {t("scale.register")}
@@ -49,7 +49,7 @@ export function DeliveryGuide({ plan, change }: { plan?: ReactNode; change?: Rea
           <Link
             className="btn touch-44 no-underline"
             to="/change/calendar"
-            search={{ vista: "registro", filtro: "decisioni" }}
+            search={{ view: "registro", filter: "decisioni" }}
           >
             {t("scale.inbox")}
           </Link>

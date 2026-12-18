@@ -131,7 +131,7 @@ test("SLA delle vulnerabilità: «Ripristina questi valori» dal riquadro e dal 
     await expect(async () => {
       await scrivi(31);
       await scrivi(32);
-      await page.goto("/settings/vulnerabilities?scheda=storico");
+      await page.goto("/settings/vulnerabilities?tab=storico");
       await expect(riga.getByTestId("ripristina-valori")).toBeVisible({ timeout: 4_000 });
     }).toPass({ timeout: 30_000 });
     await riga.getByTestId("ripristina-valori").click();

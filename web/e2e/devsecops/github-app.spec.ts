@@ -33,7 +33,7 @@ test.describe("GitHub App con un clic", () => {
 
   test("il ritorno con un errore si spiega", async ({ page }) => {
     await login(page, "admin");
-    await page.goto(`${PAGE}?app=errore&motivo=${encodeURIComponent("La richiesta è scaduta: ricomincia.")}`);
+    await page.goto(`${PAGE}?app=errore&reason=${encodeURIComponent("La richiesta è scaduta: ricomincia.")}`);
     await expect(page.getByText("Il collegamento con GitHub non è riuscito")).toBeVisible();
     await expect(page.getByText("La richiesta è scaduta: ricomincia.")).toBeVisible();
     await page.getByRole("button", { name: "Chiudi" }).click();

@@ -43,11 +43,11 @@ const KEY_FROM = (name: string) =>
 
 export function TypesConfig() {
   const t = useT();
-  const { tipo } = typesConfigRoute.useSearch();
+  const { kind: tipo } = typesConfigRoute.useSearch();
   const navigate = useNavigate({ from: typesConfigRoute.fullPath });
   const list = useQuery({ queryKey: ["types-admin"], queryFn: typesApi.list });
   const [archived, setArchived] = useState(false);
-  const go = (t?: string) => navigate({ search: { tipo: t } });
+  const go = (t?: string) => navigate({ search: { kind: t } });
   // Sul telefono la scheda sta sotto l'elenco: scegliendo un tipo la si porta in vista.
   const editor = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -453,7 +453,7 @@ function TypeForm({ t, onClose }: { t: TypeConfig; onClose: () => void }) {
       <section className="flex flex-col gap-2">
         <SectionTitle>{tr("settings.types.collegamenti")}</SectionTitle>
         <div className="flex flex-col gap-1.5">
-          <Link to="/settings/fields" search={{ tipo: t.key }} className="w-fit">
+          <Link to="/settings/fields" search={{ kind: t.key }} className="w-fit">
             {tr("settings.types.fieldsOfType", { count: t.fields })}
           </Link>
           {t.process_key ? (

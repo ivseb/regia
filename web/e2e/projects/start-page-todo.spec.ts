@@ -205,7 +205,7 @@ test("il team lead accetta il work package: la conferma porta all'epic nato, che
   await expect(page.getByLabel("Aggiungi story")).toBeVisible();
 
   // Nel backlog del team l'epic senza story si vede, con il passo successivo.
-  await page.goto(`/delivery/backlog?spazio=${team.space_key}`);
+  await page.goto(`/delivery/backlog?space=${team.space_key}`);
   const vuoti = page.getByTestId("epic-senza-story");
   await expect(vuoti.getByRole("link", { name: epicKey, exact: true })).toBeVisible();
   await expect(vuoti.getByRole("link", { name: `Aggiungi le story a ${epicKey}` })).toBeVisible();

@@ -117,7 +117,7 @@ function TestEditor({
         aside={
           <Link
             to="/architecture/continuity/test"
-            search={{ anno: Number((view.executed_on ?? view.planned_on ?? "").slice(0, 4)) || undefined }}
+            search={{ year: Number((view.executed_on ?? view.planned_on ?? "").slice(0, 4)) || undefined }}
             className="text-[12px] text-accent underline"
           >
             {t("continuity.test.plan")}

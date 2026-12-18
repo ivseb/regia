@@ -83,7 +83,7 @@ test("richiesta: descrizione in cima, graduatoria dopo la valutazione, stima dei
   await expect(page.getByText("sotto la linea di taglio")).toHaveCount(0);
 
   // «Dati, stima e budget»: il modulo prende il posto dell'elenco e ha il titolo «Stima dei costi».
-  await page.goto(`/e/${key}?scheda=dettagli`);
+  await page.goto(`/e/${key}?tab=dettagli`);
   const sezione = page.locator('[data-rimedio="estimate"]');
   await sezione.getByRole("button", { name: "Modifica", exact: true }).click();
   const form = page.getByRole("form", { name: "Modifica i dati" });
@@ -102,7 +102,7 @@ test("scheda: a telefono la barra scorre fino alla scheda attiva", async ({ page
   await rq.req.dispose();
   await page.setViewportSize({ width: 375, height: 800 });
   await login(page, "dm");
-  await page.goto(`/e/${key}?scheda=allegati`);
+  await page.goto(`/e/${key}?tab=allegati`);
   const barra = page.getByRole("tablist", { name: "Schede" }).first();
   const attiva = barra.getByRole("tab", { selected: true });
   await expect(attiva).toBeVisible();

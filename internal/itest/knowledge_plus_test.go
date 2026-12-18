@@ -373,11 +373,11 @@ func TestKnowledgePlus(t *testing.T) {
 	if !strings.Contains(entries[knowledge.ManifestName], "regia-markdown/1") {
 		t.Fatalf("manifest: %s", entries[knowledge.ManifestName])
 	}
-	// Chi non legge lo spazio non esporta; solo la sottopagina con ?pagina=.
+	// Chi non legge lo spazio non esporta; solo la sottopagina con ?page=.
 	if code, _, _ := adminB.get("/api/v1/kb/spaces/DOC/export"); code != http.StatusNotFound {
 		t.Fatalf("export di un altro tenant: %d", code)
 	}
-	_, _, sub := autore.get("/api/v1/kb/spaces/DOC/export?pagina=" + child)
+	_, _, sub := autore.get("/api/v1/kb/spaces/DOC/export?page=" + child)
 	if zs, _ := zip.NewReader(bytes.NewReader(sub), int64(len(sub))); len(zs.File) != 2 { // la pagina e il manifest
 		t.Fatalf("sottoalbero: %d file", len(zs.File))
 	}

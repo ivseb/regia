@@ -12,7 +12,7 @@ test("cambiando l'ambito la pagina resta in piedi: apre il primo soggetto o dice
   const ambito = page.getByRole("combobox", { name: "Ambito", exact: true });
   for (const voce of ["Applicazione", "Team", "Asset", "Servizio"]) {
     await scegli(ambito, voce);
-    await expect(page).toHaveURL(/ambito=/);
+    await expect(page).toHaveURL(/scope=/);
     await expect(page.getByText(/Errore/)).toHaveCount(0);
     // O ci sono le metriche del primo soggetto, o la pagina dice che l'ambito è vuoto.
     await expect(

@@ -39,7 +39,7 @@ test("dati della richiesta: il testo resta cambiando scheda, uscendo dalla pagin
   const { key } = await newRequest(dm.req, uniq("Portale fornitori"));
   await dm.req.dispose();
   await login(page, "dm");
-  await page.goto(`/e/${key}?scheda=dettagli`);
+  await page.goto(`/e/${key}?tab=dettagli`);
   await page.locator('[data-rimedio="estimate"]').getByRole("button", { name: "Modifica", exact: true }).click();
   const form = page.getByRole("form", { name: "Modifica i dati" });
   await form.getByLabel("Minimo k€").fill("12");
@@ -87,7 +87,7 @@ test("nuovo budget: le righe e il totale restano cambiando scheda", async ({ pag
   await call(admin.req, "PATCH", `/api/v1/demand/requests/${r.id}`, { budget_period_id: items[0].id });
 
   await login(page, "finanza");
-  await page.goto(`/e/${r.key}?scheda=dettagli`);
+  await page.goto(`/e/${r.key}?tab=dettagli`);
   await page.getByTestId("prepara-budget").click();
   const form = page.getByTestId("nuovo-budget");
   await expect(form).toBeVisible();
@@ -132,7 +132,7 @@ test("WP a fornitore e Panoramica: contratto, SAL e scadenza restano cambiando s
     end: "2031-05-30",
   });
   await login(page, "admin");
-  await page.goto(`/e/${wp.key}?scheda=dettagli`);
+  await page.goto(`/e/${wp.key}?tab=dettagli`);
   const contratto = page.getByTestId("fornitore-contratto");
   await contratto.getByLabel("Riferimento del contratto").fill("Ordine 77/B");
   const sal = page.getByTestId("sal-form");
@@ -143,7 +143,7 @@ test("WP a fornitore e Panoramica: contratto, SAL e scadenza restano cambiando s
   await expect(sal.getByTestId("sal-percent")).toHaveValue("40");
   await expect(sal.getByLabel("Nota (facoltativa)")).toHaveValue("Primo rilascio");
 
-  await page.goto(`/e/${p.key}?scheda=panoramica`);
+  await page.goto(`/e/${p.key}?tab=panoramica`);
   await apriSezione(page, "Altri dettagli");
   const box = page.getByTestId("panoramica-scadenza");
   await box.getByLabel("Scadenza del progetto").fill("2033-01-15");
@@ -228,7 +228,7 @@ test("foglio ore: «1 ora e mezza» si salva, un testo non valido resta con l'er
   };
 
   await login(page, "dev");
-  await page.goto(`/time?settimana=${week}`);
+  await page.goto(`/time?week=${week}`);
   const cella = (d: number) => page.locator(`[data-cell="${item.id}:${d}"]`);
   await cella(1).fill("1 ora e mezza");
   await cella(1).press("Tab");
@@ -261,7 +261,7 @@ test("correzione delle ore approvate: la data della richiesta si legge", async (
   await call(dev.req, "POST", "/api/v1/work/timesheet/correction", { week, reason: uniq("Mancava mezz'ora") });
 
   await login(page, "dev");
-  await page.goto(`/time?settimana=${week}`);
+  await page.goto(`/time?week=${week}`);
   await expect(page.getByText(/Hai chiesto una correzione (il |l')\d{1,2}\/\d{1,2}\/\d{4}/)).toBeVisible();
   await expect(page.getByText("Hai chiesto una correzione il —")).toHaveCount(0);
   await admin.req.dispose();
@@ -320,7 +320,7 @@ test("registro dei rischi e degli incidenti: i filtri restano con «indietro»",
   await page.getByRole("tab", { name: "Incidenti" }).click();
   await page.getByLabel("solo aperti").uncheck();
   await page.getByLabel("solo gravi o significativi").check();
-  await expect(page).toHaveURL(/gravi=true/);
+  await expect(page).toHaveURL(/severe=true/);
   await page.getByRole("tab", { name: "Cruscotto" }).click();
   await page.goBack();
   await expect(page.getByLabel("solo aperti")).not.toBeChecked();

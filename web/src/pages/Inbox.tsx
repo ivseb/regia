@@ -60,8 +60,8 @@ export function Inbox() {
                       <Link
                         to="/time"
                         search={{
-                          settimana: it.timesheet_week ?? undefined,
-                          persona: it.timesheet_member ?? undefined,
+                          week: it.timesheet_week ?? undefined,
+                          person: it.timesheet_member ?? undefined,
                         }}
                         className="touch-44 inline-flex flex-wrap items-center gap-x-1.5 font-medium text-fg no-underline hover:underline"
                       >
@@ -87,7 +87,7 @@ export function Inbox() {
                           ? ({
                               to: "/e/$key",
                               params: { key: it.element_key },
-                              search: { scheda: "approvazioni" },
+                              search: { tab: "approvazioni" },
                             } as const)
                           : ({ to: "/budget" } as const))}
                         className="touch-44 inline-flex items-center font-medium text-fg no-underline hover:underline"

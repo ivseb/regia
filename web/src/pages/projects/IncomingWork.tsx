@@ -146,7 +146,7 @@ export function IncomingLine({ spaceKey }: { spaceKey: string }) {
       ) : (
         <Link
           to="/delivery/backlog"
-          search={{ spazio: spaceKey }}
+          search={{ space: spaceKey }}
           className="touch-44 inline-flex items-center font-semibold text-accent hover:underline"
         >
           {t("projects.incoming.openAll")}

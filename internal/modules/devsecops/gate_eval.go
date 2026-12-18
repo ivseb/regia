@@ -102,7 +102,7 @@ func (s *Service) link(path string) string {
 func (s *Service) elementLink(key, tab string) string {
 	p := "/e/" + key
 	if tab != "" {
-		p += "?scheda=" + tab
+		p += "?tab=" + tab
 	}
 	return s.link(p)
 }

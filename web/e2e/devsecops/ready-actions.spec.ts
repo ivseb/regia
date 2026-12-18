@@ -67,7 +67,7 @@ test("dalla pagina del processo, dal telefono: rendi obbligatorio un campo con i
   try {
     await page.goto(`/processes/${key}`);
     await page.getByTestId("azione-campo").click();
-    await expect(page).toHaveURL(/\/settings\/actions\/campo\?oggetto=/);
+    await expect(page).toHaveURL(/\/settings\/actions\/campo\?object=/);
     // L'oggetto è già scelto; la pagina sta in colonna.
     await expect.poll(async () => valoreScelto(page.getByLabel("Quale processo"))).toBe(key);
     await expectNoHorizontalScroll(page);

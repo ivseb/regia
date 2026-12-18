@@ -94,7 +94,7 @@ test("rischio: i controlli di trattamento collegati con efficacia ed evidenze", 
   expect(view.controls.map((c) => c.key)).toContain(key);
 
   await login(page, "conformita");
-  await page.goto(`/e/${risk.key}?scheda=dettagli`);
+  await page.goto(`/e/${risk.key}?tab=dettagli`);
   const panel = page.getByRole("region", { name: "Controlli di trattamento" });
   await expect(panel.getByRole("link", { name: new RegExp(key) })).toBeVisible();
   await expect(panel.getByText("Efficacia:")).toBeVisible();

@@ -102,7 +102,7 @@ test("software di terze parti: riunisce le copie dello stesso prodotto, con ante
     ).toBeLessThanOrEqual(0);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/e/${nodi[0].key}?scheda=produzione`);
+  await page.goto(`/e/${nodi[0].key}?tab=produzione`);
   for (const n of nodi) await expect(page.getByTestId(`installazione-${n.svc}-prod`)).toContainText(n.version);
 
   // --- L'applicazione riunita rimanda al prodotto.

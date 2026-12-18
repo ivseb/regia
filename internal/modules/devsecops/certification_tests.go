@@ -182,7 +182,7 @@ func (s *Service) certTestsEvidence(ctx context.Context, tx pgx.Tx, actor engine
 		Title: fmt.Sprintf("Esito dei test del change %s (certificazione v%d)", ch.Number, version), Summary: summary,
 		Controls: controls, OccurredAt: &d.At}
 	if s.PublicURL != "" {
-		in.URL = s.link(certPath(ch.Number) + "?versione=" + fmt.Sprint(version))
+		in.URL = s.link(certPath(ch.Number) + "?version=" + fmt.Sprint(version))
 	}
 	_, err = s.grc.RecordAutomatic(ctx, tx, sysGRC(actor), in)
 	var ve *engine.ValidationError

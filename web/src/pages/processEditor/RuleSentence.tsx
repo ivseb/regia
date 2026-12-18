@@ -575,7 +575,7 @@ function RuleRuns({ processKey, ruleKey }: { processKey: string; ruleKey: string
       )}
       <Link
         to="/settings/automations"
-        search={{ processo: processKey }}
+        search={{ process: processKey }}
         className="inline-flex min-h-11 items-center text-[12.5px] text-accent"
       >
         {t("settings.regole.esecuzioniTutte")}

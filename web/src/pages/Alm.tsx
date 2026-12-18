@@ -83,7 +83,7 @@ const UNIT_KIND: Record<ALMUnitKind, Key> = {
   value: "alm.kind.value",
 };
 
-type Search = { tab?: AlmTab; sel?: string; integrazione?: string };
+type Search = { tab?: AlmTab; sel?: string; integration?: string };
 
 export function AlmPage({ tab, sel, integration }: { tab: AlmTab; sel?: string; integration?: string }) {
   const t = useT();
@@ -123,7 +123,7 @@ export function AlmPage({ tab, sel, integration }: { tab: AlmTab; sel?: string; 
             <Link
               key={k}
               to={PATH}
-              search={{ tab: k, integrazione: integration }}
+              search={{ tab: k, integration: integration }}
               role="tab"
               aria-selected={tab === k}
               className={`shrink-0 pb-2.5 no-underline ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
@@ -152,17 +152,17 @@ export function AlmPage({ tab, sel, integration }: { tab: AlmTab; sel?: string; 
         </p>
       )}
       {tab === "unita" && current && (
-        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integrazione: id })}>
+        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <UnitsTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
       {tab === "testset" && current && (
-        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integrazione: id })}>
+        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <TestSetsTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
       {tab === "sincronizzazioni" && current && (
-        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integrazione: id })}>
+        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <SyncTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
@@ -795,7 +795,7 @@ function Steps({ it, tested }: { it: ALMIntegration; tested: ALMTestResult | nul
                 <span className="font-normal text-muted">
                   —{" "}
                   {s.to ? (
-                    <Link to={PATH} search={{ tab: s.to, integrazione: it.id }}>
+                    <Link to={PATH} search={{ tab: s.to, integration: it.id }}>
                       {s.hint}
                     </Link>
                   ) : (
@@ -946,13 +946,13 @@ function IntegrationPanel({
         <button className="btn btn-primary py-1.5" disabled={test.isPending} onClick={() => test.mutate()}>
           {test.isPending ? t("alm.testing") : t("alm.test")}
         </button>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "unita", integrazione: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "unita", integration: it.id }}>
           {t("alm.tab.unita")}
         </Link>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "testset", integrazione: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "testset", integration: it.id }}>
           {t("alm.tab.testset")}
         </Link>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integrazione: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integration: it.id }}>
           {t("alm.tab.sincronizzazioni")}
         </Link>
       </div>

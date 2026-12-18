@@ -59,10 +59,10 @@ export const COMPLIANCE_TABS: ComplianceTab[] = [
 ];
 export type ComplianceSearch = {
   tab?: ComplianceTab;
-  normativa?: string;
-  perimetro?: string;
-  stato?: string;
-  requisito?: string;
+  regulation?: string;
+  perimeter?: string;
+  status?: string;
+  requirement?: string;
 };
 
 const TAB_LABELS: Record<ComplianceTab, string> = {
@@ -138,7 +138,7 @@ function ComplianceView({ search, admin }: { search: ComplianceSearch; admin: bo
             </button>
             <a
               className="btn btn-primary no-underline"
-              href={grcApi.auditPackUrl(tab === "normative" ? search.normativa : "")}
+              href={grcApi.auditPackUrl(tab === "normative" ? search.regulation : "")}
               download
             >
               {tr("governance.compliance.pacchetto_per_l_audit")}
@@ -172,12 +172,12 @@ function ComplianceView({ search, admin }: { search: ComplianceSearch; admin: bo
         <ErrorNote error={dash.error} />
         {tab === "panoramica" && dash.data && <Overview d={dash.data} />}
         {tab === "normative" && dash.data && (
-          <Frameworks d={dash.data} selected={search.normativa} open={search.requisito} />
+          <Frameworks d={dash.data} selected={search.regulation} open={search.requirement} />
         )}
-        {tab === "applicazioni" && dash.data && <Scopes d={dash.data} selected={search.perimetro} />}
+        {tab === "applicazioni" && dash.data && <Scopes d={dash.data} selected={search.perimeter} />}
         {tab === "controlli" && <Controls />}
         {tab === "mappatura" && <MappingWorkbench />}
-        {tab === "evidenze" && <EvidenceTab status={search.stato} admin={admin} />}
+        {tab === "evidenze" && <EvidenceTab status={search.status} admin={admin} />}
         {tab === "cataloghi" && <Catalogs />}
         {tab === "regole" && <RulesTab />}
       </div>
@@ -286,7 +286,7 @@ function Overview({ d }: { d: Dashboard }) {
                   <td data-l={tr("governance.compliance.normativa")} className="py-2 pr-3">
                     <Link
                       to="/compliance"
-                      search={{ tab: "normative", normativa: f.key }}
+                      search={{ tab: "normative", regulation: f.key }}
                       className="flex flex-col no-underline"
                     >
                       <span className="font-semibold text-fg">{f.name}</span>
@@ -376,7 +376,7 @@ function Overview({ d }: { d: Dashboard }) {
               <li key={r.id} className="border-b border-hair py-1.5">
                 <Link
                   to="/compliance"
-                  search={{ tab: "normative", normativa: r.framework, requisito: r.id }}
+                  search={{ tab: "normative", regulation: r.framework, requirement: r.id }}
                   className="flex items-baseline gap-2 no-underline max-md:py-2"
                 >
                   <FrameworkTag k={r.framework} />
@@ -412,7 +412,7 @@ function Overview({ d }: { d: Dashboard }) {
                   <Link
                     to="/e/$key"
                     params={{ key: c.key }}
-                    search={{ scheda: "dettagli" }}
+                    search={{ tab: "dettagli" }}
                     className="font-mono text-[12px] max-md:py-2"
                   >
                     {c.key}
@@ -521,7 +521,7 @@ function ScopeTable({ d }: { d: Dashboard }) {
                 <td data-l={tr("governance.compliance.perimetro")} className="py-2 pr-3">
                   <Link
                     to="/compliance"
-                    search={{ tab: "applicazioni", perimetro: `${s.kind}:${s.key || s.id}` }}
+                    search={{ tab: "applicazioni", perimeter: `${s.kind}:${s.key || s.id}` }}
                     className="flex flex-col no-underline"
                   >
                     <span className="font-medium text-fg">{s.name}</span>
@@ -566,7 +566,7 @@ function Frameworks({ d, selected, open }: { d: Dashboard; selected?: string; op
         <Select
           className="field"
           value={key}
-          onChange={(e) => navigate({ to: "/compliance", search: { tab: "normative", normativa: e.target.value } })}
+          onChange={(e) => navigate({ to: "/compliance", search: { tab: "normative", regulation: e.target.value } })}
         >
           {d.frameworks.map((f) => (
             <option key={f.key} value={f.key}>
@@ -736,7 +736,7 @@ function PairsTable({ pairs }: { pairs: PairView[] }) {
                         <Link
                           to="/e/$key"
                           params={{ key: c.key }}
-                          search={{ scheda: "dettagli" }}
+                          search={{ tab: "dettagli" }}
                           className="font-mono text-[12px] max-md:py-2"
                         >
                           {c.key}
@@ -820,7 +820,7 @@ function RequirementPanel({ id, summary, pairs }: { id: string; summary: string;
                 <Link
                   to="/e/$key"
                   params={{ key: c.key }}
-                  search={{ scheda: "dettagli" }}
+                  search={{ tab: "dettagli" }}
                   className="font-mono text-[12px] max-md:py-2"
                 >
                   {c.key}
@@ -976,7 +976,7 @@ function ScopeDetail({ kind, target }: { kind: string; target: string }) {
                 <span className="flex flex-wrap items-baseline gap-x-3">
                   <Link
                     to="/compliance"
-                    search={{ tab: "normative", normativa: f.key, requisito: it.id }}
+                    search={{ tab: "normative", regulation: f.key, requirement: it.id }}
                     className="w-24 font-mono text-[12px]"
                   >
                     {it.ref}
@@ -989,7 +989,7 @@ function ScopeDetail({ kind, target }: { kind: string; target: string }) {
                     <Link
                       to="/e/$key"
                       params={{ key: c.key }}
-                      search={{ scheda: "dettagli" }}
+                      search={{ tab: "dettagli" }}
                       className="font-mono text-[12px] max-md:py-2"
                     >
                       {c.key}
@@ -1061,7 +1061,7 @@ function Controls() {
                   <Link
                     to="/e/$key"
                     params={{ key: c.key }}
-                    search={{ scheda: "dettagli" }}
+                    search={{ tab: "dettagli" }}
                     className="flex flex-col no-underline"
                   >
                     <span className="text-fg">
@@ -1220,7 +1220,7 @@ function EvidenceTab({ status, admin }: { status?: string; admin: boolean }) {
           className="field"
           value={status ?? ""}
           onChange={(e) =>
-            navigate({ to: "/compliance", search: { tab: "evidenze", stato: e.target.value || undefined } })
+            navigate({ to: "/compliance", search: { tab: "evidenze", status: e.target.value || undefined } })
           }
         >
           <option value="">{tr("governance.compliance.tutte")}</option>
@@ -1249,7 +1249,7 @@ function EvidenceTab({ status, admin }: { status?: string; admin: boolean }) {
             {items.map((e) => (
               <tr key={e.id} className="border-b border-hair">
                 <td data-l={tr("governance.compliance.evidenza")} className="py-2 pr-3">
-                  <Link to="/e/$key" params={{ key: e.key }} search={{ scheda: "dettagli" }} className="no-underline">
+                  <Link to="/e/$key" params={{ key: e.key }} search={{ tab: "dettagli" }} className="no-underline">
                     <span className="font-mono text-[12px] text-accent">{e.key}</span>{" "}
                     <span className="text-fg">{e.title}</span>
                   </Link>

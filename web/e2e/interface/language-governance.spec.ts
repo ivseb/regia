@@ -130,7 +130,7 @@ test("rischio, requisiti, architettura e politica della pipeline in inglese", as
   const risks = await call<{ items: { key: string }[] }>(req, "GET", "/api/v1/risks");
   expect(risks.items.length).toBeGreaterThan(0);
   await login(page, "admin");
-  await page.goto(`/e/${risks.items[0].key}?scheda=dettagli`);
+  await page.goto(`/e/${risks.items[0].key}?tab=dettagli`);
   await expect(page.getByText("Inherent", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Treatment due date")).toBeVisible();
   // La cornice della pagina (schede, campi) è di un'altra area: si guarda solo la scheda dei dettagli.

@@ -307,7 +307,7 @@ const DEFS: Def[] = [
     id: "scorecard",
     goal: "governance",
     to: "/control-room",
-    search: { vista: "scorecard" },
+    search: { view: "scorecard" },
     perms: ["element.read"],
     editPerms: ["portfolio.admin"],
     keywords: "casa.indice.e.scorecard.k",

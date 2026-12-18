@@ -288,7 +288,7 @@ export function MilestonesTab({ refKey }: { refKey: string }) {
           <Link
             to="/e/$key"
             params={{ key: refKey }}
-            search={{ scheda: "piano" }}
+            search={{ tab: "piano" }}
             className="btn btn-primary touch-44 no-underline"
             data-testid="ms-apri-piano"
           >

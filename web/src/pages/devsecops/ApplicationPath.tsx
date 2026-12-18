@@ -134,7 +134,7 @@ export function PercorsoApplicazionePage({ application }: { application: string 
       title={titolo}
       testid="percorso-applicazione"
       actions={
-        <Link to="/e/$key" params={{ key: application }} search={{ scheda: "produzione" }} className="btn no-underline">
+        <Link to="/e/$key" params={{ key: application }} search={{ tab: "produzione" }} className="btn no-underline">
           {tr("panels.per.scheda")}
         </Link>
       }

@@ -299,7 +299,7 @@ export function ScadenzeBenefici() {
           key={i.key + i.day}
           to="/e/$key"
           params={{ key: i.key }}
-          search={{ scheda: "sintesi" }}
+          search={{ tab: "sintesi" }}
           hash="benefici"
         >
           {i.due} · {i.key} · {t(i.review ? "todo.value.decision" : "todo.value.due")} · {i.metric} (+{i.day})

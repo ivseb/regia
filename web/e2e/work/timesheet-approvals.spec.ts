@@ -56,7 +56,7 @@ test("la settimana inviata è tra le approvazioni e le notifiche di chi approva,
 
   // Le mie approvazioni: la riga porta al timesheet della persona.
   await page.goto("/approvals");
-  const riga = page.locator(`a[href*="settimana=${week}"]`).filter({ hasText: /Timesheet di Anna Moretti/ });
+  const riga = page.locator(`a[href*="week=${week}"]`).filter({ hasText: /Timesheet di Anna Moretti/ });
   await expect(riga).toBeVisible();
   await riga.click();
   await expect(page).toHaveURL(/\/time\?/);

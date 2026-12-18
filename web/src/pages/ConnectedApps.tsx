@@ -36,7 +36,7 @@ const PAGE_ERRORS: Record<string, Key> = {
   richiesta: "oauth.consent.error.request",
 };
 
-// Motivo di una richiesta non valida (errore=richiesta&motivo=…).
+// Motivo di una richiesta non valida (errore=richiesta&reason=…).
 const REQUEST_REASONS: Record<string, Key> = {
   pkce: "oauth.consent.motivo.pkce",
   invalid_scope: "oauth.consent.motivo.scope",
@@ -51,7 +51,7 @@ const REASONS: Record<string, Key> = {
   oauth_off: "oauth.consent.reason.oauthOff",
 };
 
-/** Pagina del consenso: /authorize?richiesta=<id> (oppure ?errore=<codice> se la richiesta non è valida). */
+/** Pagina del consenso: /authorize?request=<id> (oppure ?error=<codice> se la richiesta non è valida). */
 export function ConsentPage({ request, error, reason }: { request?: string; error?: string; reason?: string }) {
   const t = useT();
   const info = useQuery({

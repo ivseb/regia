@@ -37,7 +37,7 @@ test("SAL accettato per errore: si annulla con il motivo, torna respinto e non c
   await call(req, "POST", `/api/v1/plan-items/${wp.id}/claims`, { percent: 40, accept: true });
 
   await login(page, "admin");
-  await page.goto(`/e/${wp.key}?scheda=dettagli`);
+  await page.goto(`/e/${wp.key}?tab=dettagli`);
   const sal = page.getByTestId("sal-1");
   await expect(sal).toHaveAttribute("data-status", "accepted");
   await sal.getByRole("button", { name: "Annulla l'accettazione" }).click();
@@ -63,7 +63,7 @@ test("il PM invita il contatto del fornitore dal pannello: entra con il solo ruo
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const { wp } = await supplierWP(req);
   await login(page, "admin");
-  await page.goto(`/e/${wp.key}?scheda=dettagli`);
+  await page.goto(`/e/${wp.key}?tab=dettagli`);
   const box = page.getByTestId("fornitore-contatto");
   await box.getByRole("button", { name: "Invita il contatto del fornitore" }).click();
   const form = box.getByTestId("invita-contatto");
@@ -98,7 +98,7 @@ test("chi pianifica ma non è PM né PMO non decide sui SAL e il pannello dice c
   });
   await call(req, "POST", `/api/v1/plan-items/${wp.id}/claims`, { percent: 20 });
   await login(page, "arch");
-  await page.goto(`/e/${wp.key}?scheda=dettagli`);
+  await page.goto(`/e/${wp.key}?tab=dettagli`);
   const sal = page.getByTestId("sal-1");
   await expect(sal).toHaveAttribute("data-status", "submitted");
   await expect(sal).toContainText("Accetta o respinge il PM o il PMO del progetto.");
@@ -133,7 +133,7 @@ test("un progetto nato da zero chiede la scadenza; la Panoramica la mostra, la c
     end: "2032-04-30",
   });
   await call(req, "POST", `/api/v1/elements/${wp.id}/transitions`, { to: "In corso" });
-  await page.goto(`/e/${key}?scheda=panoramica`);
+  await page.goto(`/e/${key}?tab=panoramica`);
   await apriSezione(page, "Altri dettagli");
   const box = page.getByTestId("panoramica-scadenza");
   await expect(box).toContainText(/31\/0?3\/2032/);

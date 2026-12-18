@@ -98,7 +98,7 @@ test("budget a tranche: la scelta in configurazione, chi governa il budget sbloc
 
   // --- Scelta spenta: nessun blocco, le quote stanno nel budget approvato come prima ------------------------
   await login(page, "admin", slug);
-  await page.goto(`/e/${p.key}?scheda=wp`);
+  await page.goto(`/e/${p.key}?tab=wp`);
   await expect(page.getByTestId("parti-conti")).toContainText(/su 10\.000\s€ di budget approvato/);
   await expect(page.getByTestId("budget-sbloccato")).toHaveCount(0);
 
@@ -122,13 +122,13 @@ test("budget a tranche: la scelta in configurazione, chi governa il budget sbloc
 
   // --- Chi coordina: vede il blocco, nessuna tranche, nessun modulo; la quota è rifiutata accanto al campo ---
   await login(page, "lead", slug);
-  await page.goto(`/e/${p.key}?scheda=wp`);
+  await page.goto(`/e/${p.key}?tab=wp`);
   const blocco = page.getByTestId("budget-sbloccato");
   await expect(blocco).toContainText(/Sbloccati 0\s€ su 10\.000\s€ di budget approvato/);
   await expect(page.getByTestId("tranche-nessuna")).toBeVisible();
   await expect(page.getByTestId("tranche-modulo")).toHaveCount(0);
   await expect(blocco).toContainText("Le tranche le sblocca chi governa il budget");
-  await page.goto(`/e/${wp.key}?scheda=conti`);
+  await page.goto(`/e/${wp.key}?tab=conti`);
   const conti = page.getByTestId("parte-conti");
   const quota = conti.getByRole("spinbutton", { name: "Quota di budget" });
   await expect(conti).toContainText("dentro il budget sbloccato");
@@ -141,7 +141,7 @@ test("budget a tranche: la scelta in configurazione, chi governa il budget sbloc
 
   // --- Chi governa il budget sblocca una tranche; oltre il budget approvato no -------------------------------
   await login(page, "admin", slug);
-  await page.goto(`/e/${p.key}?scheda=wp`);
+  await page.goto(`/e/${p.key}?tab=wp`);
   const modulo = page.getByTestId("tranche-modulo");
   await modulo.getByLabel(/^Importo/).fill("4000");
   await modulo.getByLabel("Nota").fill("Avvio dei lavori");
@@ -158,7 +158,7 @@ test("budget a tranche: la scelta in configurazione, chi governa il budget sbloc
 
   // --- Dentro lo sbloccato la quota passa; oltre, l'errore dice quanto è sbloccato ---------------------------
   await login(page, "lead", slug);
-  await page.goto(`/e/${wp.key}?scheda=conti`);
+  await page.goto(`/e/${wp.key}?tab=conti`);
   await quota.fill("3000");
   await Promise.all([
     page.waitForResponse((r) => r.url().includes("/plan-items/") && r.request().method() === "PUT" && r.ok()),
@@ -169,7 +169,7 @@ test("budget a tranche: la scelta in configurazione, chi governa il budget sbloc
   await quota.fill("5000");
   await quota.blur();
   await expect(errore).toContainText("sono sbloccati 4.000");
-  await page.goto(`/e/${p.key}?scheda=wp`);
+  await page.goto(`/e/${p.key}?tab=wp`);
   await expect(page.getByTestId("parti-conti")).toContainText(
     /Quote assegnate: 3\.000\s€ su 4\.000\s€ di budget sbloccato \(10\.000\s€ approvati\)/,
   );
@@ -193,7 +193,7 @@ test("budget a tranche: la scelta in configurazione, chi governa il budget sbloc
   await modulo.scrollIntoViewIfNeeded();
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: test.info().outputPath("budget-sbloccato-375.png"), fullPage: false });
-  await page.goto(`/e/${wp.key}?scheda=conti`);
+  await page.goto(`/e/${wp.key}?tab=conti`);
   await expect(conti).toBeVisible();
   await expectNoHorizontalScroll(page);
 

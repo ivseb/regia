@@ -33,23 +33,23 @@ import { ManualNote } from "./PlannedRelease";
 import { BottoneNuovoChange, NewChangeDialog, useCanCreateChange } from "./change/NewChangeDialog";
 
 export type ReleasesSearch = {
-  pagina?: number;
+  page?: number;
   q?: string;
   change?: string;
-  ambiente?: string;
-  stato?: ReleaseStatus;
+  environment?: string;
+  status?: ReleaseStatus;
   /** Apre «Pianifica un rilascio», con i valori che seguono già scritti (dal gate di rilascio). */
-  pianifica?: boolean;
+  plan?: boolean;
   applicazione?: string;
-  versione?: string;
-  /** Con pianifica: l'asset da rilasciare, o il rilascio di un asset da modificare (devsecops/AssetRelease.tsx). */
+  version?: string;
+  /** Con plan: l'asset da rilasciare, o il rilascio di un asset da modificare (devsecops/AssetRelease.tsx). */
   asset?: string;
   modifica?: string;
   /** L'elenco di tutti i rilasci; senza, /releases è il pannello (devsecops/ReleasesPanel.tsx). */
   elenco?: boolean;
   /** Filtro dell'elenco per applicazione (chiave). */
   app?: string;
-  /** Con pianifica: il giorno (AAAA-MM-GG) scelto nel calendario. */
+  /** Con plan: il giorno (AAAA-MM-GG) scelto nel calendario. */
   giorno?: string;
 };
 
@@ -77,19 +77,19 @@ function grantorsText(t: ReturnType<typeof useT>, names: string[] | undefined): 
 
 export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onSearch: (s: ReleasesSearch) => void }) {
   const t = useT();
-  const page = (search.pagina ?? 1) - 1;
+  const page = (search.page ?? 1) - 1;
   const f: ReleaseFilter = {
     limit: 25,
     offset: page * 25,
     q: search.q,
     change: search.change ?? "",
-    environment: search.ambiente ?? "",
-    status: search.stato ?? "",
+    environment: search.environment ?? "",
+    status: search.status ?? "",
     application: search.app ?? "",
   };
   const q = useQuery({ queryKey: ["releases", f], queryFn: () => rilasciApi.list(f), placeholderData: (prev) => prev });
   const d = q.data;
-  const [planning, setPlanning] = useState(!!search.pianifica);
+  const [planning, setPlanning] = useState(!!search.plan);
   const canCreate = useCanCreateChange();
   const [newChange, setNewChange] = useState(false);
   return (
@@ -136,7 +136,7 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
             page={page}
             busy={q.isFetching}
             more={!!d?.truncated}
-            change={(p) => onSearch({ ...search, pagina: p + 1 })}
+            change={(p) => onSearch({ ...search, page: p + 1 })}
           />
           <ErrorNote error={q.error} />
           {q.isPending && <Loading rows={4} />}
@@ -191,8 +191,8 @@ function Filters({
     onSearch({
       q: text.trim() || undefined,
       change: change.trim() || undefined,
-      ambiente: search.ambiente,
-      stato: search.stato,
+      environment: search.environment,
+      status: search.status,
       app: search.app,
       ...patch,
     });
@@ -223,8 +223,8 @@ function Filters({
         <span className="label">{t("releases.manage.filtro.ambiente")}</span>
         <Select
           className="field"
-          value={search.ambiente ?? ""}
-          onChange={(e) => set({ ambiente: e.target.value || undefined })}
+          value={search.environment ?? ""}
+          onChange={(e) => set({ environment: e.target.value || undefined })}
         >
           <option value="">{t("releases.manage.filtro.tutti")}</option>
           {(d?.environments ?? []).map((e) => (
@@ -254,8 +254,8 @@ function Filters({
         <span className="label">{t("releases.manage.filtro.stato")}</span>
         <Select
           className="field"
-          value={search.stato ?? ""}
-          onChange={(e) => set({ stato: (e.target.value || undefined) as ReleaseStatus | undefined })}
+          value={search.status ?? ""}
+          onChange={(e) => set({ status: (e.target.value || undefined) as ReleaseStatus | undefined })}
         >
           <option value="">{t("releases.manage.filtro.tutti_attivi")}</option>
           {RELEASE_STATUSES.map((s) => (
@@ -418,10 +418,10 @@ function PlanForm({ d, search, onClose }: { d: ReleaseList; search: ReleasesSear
   const t = useT();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [version, setVersion] = useState(search.versione ?? "");
+  const [version, setVersion] = useState(search.version ?? "");
   const [app, setApp] = useState(search.applicazione ?? "");
   const [space, setSpace] = useState("");
-  const [env, setEnv] = useState(search.ambiente ?? "");
+  const [env, setEnv] = useState(search.environment ?? "");
   const [change, setChange] = useState("");
   const [request, setRequest] = useState("");
   const [day, setDay] = useState(search.giorno ?? "");

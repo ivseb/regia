@@ -104,8 +104,8 @@ test("processo: scheda «Chi approva» dall'editor, passi per nome, anteprima e 
   await expect(cambia).toHaveCount(0);
   await expect(politica.getByRole("button", { name: "Modifica" })).toBeVisible();
 
-  // Il link dell'editor (?vista=chi-approva&politica=<id>) apre questa scheda.
-  await page.goto("/processes/demand_standard?vista=chi-approva");
+  // Il link dell'editor (?view=chi-approva&policy=<id>) apre questa scheda.
+  await page.goto("/processes/demand_standard?view=chi-approva");
   await expect(page.getByRole("tab", { name: "Chi approva" })).toHaveAttribute("aria-selected", "true");
   await expect(politica).toBeVisible();
 });

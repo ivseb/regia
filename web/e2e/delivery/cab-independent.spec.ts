@@ -76,7 +76,7 @@ test("CAB senza Demand, stesso fascicolo nelle tre viste e piano condivisibile",
   await expect(file).toContainText(plan.version);
   await expect(file).not.toHaveAttribute("data-version", original!);
   await page.screenshot({ path: "test-results/cab-indipendente.png", fullPage: true });
-  await page.goto("/releases?vista=pianificazione");
+  await page.goto("/releases?view=pianificazione");
   const search = page.getByRole("searchbox");
   await search.fill(plan.version);
   await page.getByRole("link", { name: "Contenuto e dipendenze" }).click();

@@ -273,19 +273,19 @@ test("azioni dirette: dove porta ogni tipo", () => {
   assert.deepEqual(actionLink({ kind: "set_rto", target: "APP-1" }), {
     to: "/e/$key",
     params: { key: "APP-1" },
-    search: { scheda: "dettagli" },
+    search: { tab: "dettagli" },
     hash: "modifica-rto",
   });
   assert.deepEqual(actionLink({ kind: "set_rpo", target: "APP-1" }), {
     to: "/e/$key",
     params: { key: "APP-1" },
-    search: { scheda: "dettagli" },
+    search: { tab: "dettagli" },
     hash: "modifica-rpo",
   });
   assert.deepEqual(actionLink({ kind: "set_critical", target: "APP-1" }), {
     to: "/e/$key",
     params: { key: "APP-1" },
-    search: { scheda: "dettagli" },
+    search: { tab: "dettagli" },
     hash: "modifica-funzione-critica",
   });
   assert.deepEqual(actionLink({ kind: "set_provider_rto", target: "FOR-3" }), {
@@ -295,7 +295,7 @@ test("azioni dirette: dove porta ogni tipo", () => {
   assert.deepEqual(actionLink({ kind: "open_test", target: "ARC-9" }), { to: "/e/$key", params: { key: "ARC-9" } });
   assert.deepEqual(actionLink({ kind: "plan_test", target: "APP-1" }, 2026), {
     to: "/architecture/continuity/test",
-    search: { anno: 2026, riga: "APP-1" },
+    search: { year: 2026, row: "APP-1" },
   });
   assert.deepEqual(actionLink({ kind: "start_bia", target: "CAP-2" }), {
     to: "/architecture/continuity/bia",

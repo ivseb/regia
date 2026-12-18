@@ -116,13 +116,13 @@ type AutomazioniEsito = (typeof AUTOMAZIONI_ESITI)[number];
 const automazioniRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/automations",
-  // ?esito=…&processo=…&giorni=… (giorni: 1, 7, 30, 90; 0 = sempre; senza = 30).
-  validateSearch: (s: Record<string, unknown>): { esito?: AutomazioniEsito; processo?: string; giorni?: number } => ({
-    esito: AUTOMAZIONI_ESITI.includes(s.esito as AutomazioniEsito) ? (s.esito as AutomazioniEsito) : undefined,
-    processo: typeof s.processo === "string" && s.processo ? s.processo : undefined,
-    giorni:
-      s.giorni !== undefined && s.giorni !== "" && [0, 1, 7, 90].includes(Number(s.giorni))
-        ? Number(s.giorni)
+  // ?outcome=…&process=…&days=… (giorni: 1, 7, 30, 90; 0 = sempre; senza = 30).
+  validateSearch: (s: Record<string, unknown>): { outcome?: AutomazioniEsito; process?: string; days?: number } => ({
+    outcome: AUTOMAZIONI_ESITI.includes(s.outcome as AutomazioniEsito) ? (s.outcome as AutomazioniEsito) : undefined,
+    process: typeof s.process === "string" && s.process ? s.process : undefined,
+    days:
+      s.days !== undefined && s.days !== "" && [0, 1, 7, 90].includes(Number(s.days))
+        ? Number(s.days)
         : undefined,
   }),
   component: function AutomazioniRoute() {
@@ -132,15 +132,15 @@ const automazioniRoute = createRoute({
 const processRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/processes/$key",
-  // Dalle valutazioni: ?regola=<chiave> apre una regola, ?nuova=open_review:<tipo> ne prepara una nuova.
-  // Dall'editor: ?vista=chi-approva apre la scheda «Chi approva», ?politica=<id> la porta in vista.
+  // Dalle valutazioni: ?rule=<chiave> apre una regola, ?create=open_review:<tipo> ne prepara una nuova.
+  // Dall'editor: ?view=chi-approva apre la scheda «Chi approva», ?policy=<id> la porta in vista.
   validateSearch: (
     s: Record<string, unknown>,
-  ): { regola?: string; nuova?: string; vista?: "chi-approva"; politica?: string } => ({
-    regola: typeof s.regola === "string" && s.regola ? s.regola : undefined,
-    nuova: typeof s.nuova === "string" && s.nuova ? s.nuova : undefined,
-    vista: s.vista === "chi-approva" ? "chi-approva" : undefined,
-    politica: typeof s.politica === "string" && s.politica ? s.politica : undefined,
+  ): { rule?: string; create?: string; view?: "chi-approva"; policy?: string } => ({
+    rule: typeof s.rule === "string" && s.rule ? s.rule : undefined,
+    create: typeof s.create === "string" && s.create ? s.create : undefined,
+    view: s.view === "chi-approva" ? "chi-approva" : undefined,
+    policy: typeof s.policy === "string" && s.policy ? s.policy : undefined,
   }),
   component: function ProcessPage() {
     const { key } = processRoute.useParams();
@@ -202,10 +202,10 @@ const wikiPageRoute = createRoute({
 const rankingRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/ranking",
-  validateSearch: (s: Record<string, unknown>): { vista?: "scorecard"; unita?: string; periodo?: string } => ({
-    vista: s.vista === "scorecard" ? "scorecard" : undefined,
-    unita: typeof s.unita === "string" && s.unita ? s.unita : undefined,
-    periodo: typeof s.periodo === "string" && s.periodo ? s.periodo : undefined,
+  validateSearch: (s: Record<string, unknown>): { view?: "scorecard"; unit?: string; period?: string } => ({
+    view: s.view === "scorecard" ? "scorecard" : undefined,
+    unit: typeof s.unit === "string" && s.unit ? s.unit : undefined,
+    period: typeof s.period === "string" && s.period ? s.period : undefined,
   }),
   beforeLoad: ({ search }) => {
     throw redirect({ to: "/control-room", search });
@@ -225,13 +225,13 @@ const CabinaPage = lazyRouteComponent(() => import("./pages/ControlRoom"), "Cabi
 const cabinaRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/control-room",
-  validateSearch: (s: Record<string, unknown>): { vista?: "scorecard"; unita?: string; periodo?: string } => ({
-    vista: s.vista === "scorecard" ? "scorecard" : undefined,
-    unita: typeof s.unita === "string" && s.unita ? s.unita : undefined,
-    periodo: typeof s.periodo === "string" && s.periodo ? s.periodo : undefined,
+  validateSearch: (s: Record<string, unknown>): { view?: "scorecard"; unit?: string; period?: string } => ({
+    view: s.view === "scorecard" ? "scorecard" : undefined,
+    unit: typeof s.unit === "string" && s.unit ? s.unit : undefined,
+    period: typeof s.period === "string" && s.period ? s.period : undefined,
   }),
   component: function CabinaRoute() {
-    const { vista, unita, periodo } = cabinaRoute.useSearch();
+    const { view: vista, unit: unita, period: periodo } = cabinaRoute.useSearch();
     return <CabinaPage unit={unita} period={periodo} view={vista ?? "portafoglio"} />;
   },
 });
@@ -256,12 +256,12 @@ const FIN_TABS: FinTabKey[] = ["budget", "costi", "import", "tariffe", "ev", "st
 export const financeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/finance",
-  validateSearch: (s: Record<string, unknown>): { tab?: FinTabKey; richiesta?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: FinTabKey; request?: string } => ({
     tab: FIN_TABS.includes(s.tab as FinTabKey) ? (s.tab as FinTabKey) : undefined,
-    richiesta: typeof s.richiesta === "string" && s.richiesta ? s.richiesta : undefined,
+    request: typeof s.request === "string" && s.request ? s.request : undefined,
   }),
   component: function FinanceRoute() {
-    const { tab, richiesta } = financeRoute.useSearch();
+    const { tab, request: richiesta } = financeRoute.useSearch();
     return <Finance tab={tab ?? "budget"} richiesta={richiesta} />;
   },
 });
@@ -271,11 +271,11 @@ const OrgConfig = lazyRouteComponent(() => import("./pages/budget/OrgConfig"), "
 const budgetRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/budget",
-  validateSearch: (s: Record<string, unknown>): { periodo?: string } => ({
-    periodo: typeof s.periodo === "string" && s.periodo ? s.periodo : undefined,
+  validateSearch: (s: Record<string, unknown>): { period?: string } => ({
+    period: typeof s.period === "string" && s.period ? s.period : undefined,
   }),
   component: function BudgetRoute() {
-    const { periodo } = budgetRoute.useSearch();
+    const { period: periodo } = budgetRoute.useSearch();
     return <BudgetTreePage period={periodo} />;
   },
 });
@@ -310,12 +310,12 @@ type ReviewConfigTab = "team" | "tipi" | "modelli";
 const reviewConfigRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/assessments",
-  validateSearch: (s: Record<string, unknown>): { tab?: ReviewConfigTab; modello?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: ReviewConfigTab; model?: string } => ({
     tab: s.tab === "team" || s.tab === "tipi" || s.tab === "modelli" ? s.tab : undefined,
-    modello: typeof s.modello === "string" ? s.modello : undefined,
+    model: typeof s.model === "string" ? s.model : undefined,
   }),
   component: function ReviewConfigRoute() {
-    const { tab, modello } = reviewConfigRoute.useSearch();
+    const { tab, model: modello } = reviewConfigRoute.useSearch();
     return <ReviewConfigPage tab={tab ?? "team"} template={modello} />;
   },
 });
@@ -338,12 +338,12 @@ type RequirementsConfigTab = "cataloghi" | "deroghe";
 const requirementsConfigRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/requirements",
-  validateSearch: (s: Record<string, unknown>): { tab?: RequirementsConfigTab; catalogo?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: RequirementsConfigTab; catalog?: string } => ({
     tab: s.tab === "cataloghi" || s.tab === "deroghe" ? s.tab : undefined,
-    catalogo: typeof s.catalogo === "string" && s.catalogo ? s.catalogo : undefined,
+    catalog: typeof s.catalog === "string" && s.catalog ? s.catalog : undefined,
   }),
   component: function RequirementsConfigRoute() {
-    const { tab, catalogo } = requirementsConfigRoute.useSearch();
+    const { tab, catalog: catalogo } = requirementsConfigRoute.useSearch();
     return <RequirementsConfigPage tab={tab ?? "cataloghi"} catalog={catalogo} />;
   },
 });
@@ -370,9 +370,9 @@ const cruscottoRoute = createRoute({
     area: testo(s.area),
     env: testo(s.env),
     app: testo(s.app),
-    solo: SOLO.find((x) => x === s.solo),
-    per: s.per === "area" || s.per === "asset" || s.per === "app" ? s.per : undefined,
-    giorni: PERIODI.find((x) => x === Number(s.giorni)),
+    only: SOLO.find((x) => x === s.only),
+    by: s.by === "area" || s.by === "asset" || s.by === "app" ? s.by : undefined,
+    days: PERIODI.find((x) => x === Number(s.days)),
   }),
   component: function CruscottoRoute() {
     const search = cruscottoRoute.useSearch();
@@ -385,11 +385,11 @@ const sviluppoRoute = createRoute({
   path: "/devsecops/development",
   validateSearch: (
     s: Record<string, unknown>,
-  ): { vista?: "aggiornamenti"; app?: string; chi?: "persone" | "robot"; attenzione?: boolean } => ({
-    vista: s.vista === "aggiornamenti" ? s.vista : undefined,
+  ): { view?: "aggiornamenti"; app?: string; who?: "persone" | "robot"; attention?: boolean } => ({
+    view: s.view === "aggiornamenti" ? s.view : undefined,
     app: testo(s.app),
-    chi: s.chi === "persone" || s.chi === "robot" ? s.chi : undefined,
-    attenzione: vero(s.attenzione),
+    who: s.who === "persone" || s.who === "robot" ? s.who : undefined,
+    attention: vero(s.attention),
   }),
   component: function SviluppoRoute() {
     const search = sviluppoRoute.useSearch();
@@ -402,10 +402,10 @@ const ambientiRoute = createRoute({
   path: "/devsecops/environments",
   validateSearch: (
     s: Record<string, unknown>,
-  ): { tipo?: "produzione" | "altri" | "tutti"; app?: string; vista?: "installazioni" } => ({
-    tipo: s.tipo === "produzione" || s.tipo === "altri" || s.tipo === "tutti" ? s.tipo : undefined,
+  ): { kind?: "produzione" | "altri" | "tutti"; app?: string; view?: "installazioni" } => ({
+    kind: s.kind === "produzione" || s.kind === "altri" || s.kind === "tutti" ? s.kind : undefined,
     app: testo(s.app),
-    vista: s.vista === "installazioni" ? s.vista : undefined,
+    view: s.view === "installazioni" ? s.view : undefined,
   }),
   component: function AmbientiRoute() {
     const search = ambientiRoute.useSearch();
@@ -470,16 +470,16 @@ const doraRoute = createRoute({
   validateSearch: (
     s: Record<string, unknown>,
   ): {
-    periodo?: "week" | "month" | "quarter";
-    ambito?: "tenant" | "team" | "application" | "asset" | "service";
-    soggetto?: string;
-    confronto?: "team" | "application" | "asset" | "service";
+    period?: "week" | "month" | "quarter";
+    scope?: "tenant" | "team" | "application" | "asset" | "service";
+    subject?: string;
+    compare?: "team" | "application" | "asset" | "service";
   } => ({
-    periodo: DORA_PERIODS.includes(s.periodo as string) ? (s.periodo as "week" | "month" | "quarter") : undefined,
-    ambito: DORA_SCOPES.includes(s.ambito as string) ? (s.ambito as "tenant") : undefined,
-    soggetto: typeof s.soggetto === "string" && s.soggetto ? s.soggetto : undefined,
-    confronto:
-      DORA_SCOPES.includes(s.confronto as string) && s.confronto !== "tenant" ? (s.confronto as "team") : undefined,
+    period: DORA_PERIODS.includes(s.period as string) ? (s.period as "week" | "month" | "quarter") : undefined,
+    scope: DORA_SCOPES.includes(s.scope as string) ? (s.scope as "tenant") : undefined,
+    subject: typeof s.subject === "string" && s.subject ? s.subject : undefined,
+    compare:
+      DORA_SCOPES.includes(s.compare as string) && s.compare !== "tenant" ? (s.compare as "team") : undefined,
   }),
   component: function DoraRoute() {
     const search = doraRoute.useSearch();
@@ -488,7 +488,7 @@ const doraRoute = createRoute({
   },
 });
 // Rilasci: gli elementi di un rilascio con le note, e la certificazione del rilascio per numero di
-// change (indirizzo stabile, da mettere nella change; ?versione=N mostra un'istantanea generata).
+// change (indirizzo stabile, da mettere nella change; ?version=N mostra un'istantanea generata).
 const ReleasePage = lazyRouteComponent(() => import("./pages/Release"), "ReleasePage");
 const CertificationPage = lazyRouteComponent(() => import("./pages/Certification"), "CertificationPage");
 const releaseRoute = createRoute({
@@ -502,17 +502,17 @@ const releaseRoute = createRoute({
 const certificationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/change/$number/certification",
-  validateSearch: (s: Record<string, unknown>): { versione?: number } =>
-    Number.isInteger(Number(s.versione)) && Number(s.versione) > 0 ? { versione: Number(s.versione) } : {},
+  validateSearch: (s: Record<string, unknown>): { version?: number } =>
+    Number.isInteger(Number(s.version)) && Number(s.version) > 0 ? { version: Number(s.version) } : {},
   component: function CertificationRoute() {
     const { number: numero } = certificationRoute.useParams();
-    const { versione } = certificationRoute.useSearch();
+    const { version: versione } = certificationRoute.useSearch();
     const navigate = certificationRoute.useNavigate();
     return (
       <CertificationPage
         number={numero}
         version={versione}
-        onVersion={(v) => navigate({ search: v ? { versione: v } : {} })}
+        onVersion={(v) => navigate({ search: v ? { version: v } : {} })}
       />
     );
   },
@@ -523,10 +523,10 @@ const changeCalendarRoute = createRoute({
   path: "/change/calendar",
   validateSearch: (
     s: Record<string, unknown>,
-  ): { nuovo?: boolean; vista?: "registro"; filtro?: string; q?: string } => ({
-    nuovo: vero(s.nuovo),
-    vista: s.vista === "registro" ? "registro" : undefined,
-    filtro: typeof s.filtro === "string" ? s.filtro : undefined,
+  ): { create?: boolean; view?: "registro"; filter?: string; q?: string } => ({
+    create: vero(s.create),
+    view: s.view === "registro" ? "registro" : undefined,
+    filter: typeof s.filter === "string" ? s.filter : undefined,
     q: typeof s.q === "string" ? s.q.slice(0, 140) : undefined,
   }),
   component: lazyRouteComponent(() => import("./pages/ChangeCalendar"), "ChangeCalendarPage"),
@@ -557,42 +557,42 @@ const releasesRoute = createRoute({
     s: Record<string, unknown>,
   ): {
     change?: string;
-    ambiente?: string;
-    stato?: "planned" | "published" | "released" | "production" | "cancelled";
-    pianifica?: boolean;
+    environment?: string;
+    status?: "planned" | "published" | "released" | "production" | "cancelled";
+    plan?: boolean;
     applicazione?: string;
-    versione?: string;
+    version?: string;
     asset?: string;
     modifica?: string;
     app?: string;
     elenco?: boolean;
-    pagina?: number;
+    page?: number;
     q?: string;
     rilascio?: string;
     giorno?: string;
-    vista?: "pianificazione";
-    filtro?: string;
+    view?: "pianificazione";
+    filter?: string;
     piano?: string;
   } => {
     const str = testo;
     return {
-      vista: s.vista === "pianificazione" ? "pianificazione" : undefined,
-      filtro: str(s.filtro),
+      view: s.view === "pianificazione" ? "pianificazione" : undefined,
+      filter: str(s.filter),
       piano: str(s.piano),
       elenco: vero(s.elenco),
       rilascio: str(s.rilascio),
       q: str(s.q),
-      pagina:
-        Number.isSafeInteger(Number(s.pagina)) && Number(s.pagina) > 0 && Number(s.pagina) < 10000000
-          ? Number(s.pagina)
+      page:
+        Number.isSafeInteger(Number(s.page)) && Number(s.page) > 0 && Number(s.page) < 10000000
+          ? Number(s.page)
           : undefined,
       app: str(s.app),
       change: str(s.change),
-      ambiente: str(s.ambiente),
-      stato: RELEASE_STATI.includes(s.stato as string) ? (s.stato as "planned") : undefined,
-      pianifica: vero(s.pianifica),
+      environment: str(s.environment),
+      status: RELEASE_STATI.includes(s.status as string) ? (s.status as "planned") : undefined,
+      plan: vero(s.plan),
       applicazione: str(s.applicazione),
-      versione: str(s.versione),
+      version: str(s.version),
       asset: str(s.asset),
       modifica: str(s.modifica),
       giorno: typeof s.giorno === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.giorno) ? s.giorno : undefined,
@@ -604,18 +604,18 @@ const releasesRoute = createRoute({
     const elenco =
       search.elenco ||
       search.q ||
-      search.pagina ||
+      search.page ||
       search.change ||
-      search.ambiente ||
-      search.stato ||
+      search.environment ||
+      search.status ||
       search.app ||
-      search.pianifica;
+      search.plan;
     if (!elenco)
       return (
         <ReleasesPanel
           aperto={search.rilascio}
-          planning={search.vista === "pianificazione"}
-          filter={search.filtro}
+          planning={search.view === "pianificazione"}
+          filter={search.filter}
           selected={search.piano}
         />
       );
@@ -669,10 +669,10 @@ const PreparaVulnPage = lazyRouteComponent(() => import("./pages/vulnerabilities
 type VistaVuln = "elenco" | "cve" | "correzioni" | "eccezioni" | "operazioni" | "campagne";
 const VISTE_VULN: VistaVuln[] = ["elenco", "cve", "correzioni", "eccezioni", "operazioni", "campagne"];
 type VulnSearch = {
-  vista?: VistaVuln;
+  view?: VistaVuln;
   q?: string;
   app?: string;
-  tutte?: boolean;
+  all?: boolean;
   cve?: string;
   fx?: string;
   op?: string;
@@ -686,16 +686,16 @@ const vulnerabilityRoutes = [
     // vista: le viste di dettaglio (Vulnerabilities.tsx). q: filtro iniziale dell'elenco; cve: la CVE aperta;
     // fx: la correzione (FX-n); op: l'azione chiesta (OP-n); cmp: la campagna (CMP-n).
     validateSearch: (s: Record<string, unknown>): VulnSearch => {
-      const vista = VISTE_VULN.includes(s.vista as VistaVuln)
-        ? (s.vista as VistaVuln)
+      const vista = VISTE_VULN.includes(s.view as VistaVuln)
+        ? (s.view as VistaVuln)
         : testo(s.q)
           ? "elenco"
           : undefined;
       return {
-        ...(vista ? { vista } : {}),
+        ...(vista ? { view: vista } : {}),
         ...(testo(s.q) ? { q: testo(s.q) } : {}),
         ...(!vista && testo(s.app) ? { app: testo(s.app) } : {}),
-        ...(!vista && vero(s.tutte) ? { tutte: true } : {}),
+        ...(!vista && vero(s.all) ? { all: true } : {}),
         ...(vista === "cve" && testo(s.cve) ? { cve: testo(s.cve) } : {}),
         ...(vista === "correzioni" && testo(s.fx) ? { fx: testo(s.fx) } : {}),
         ...(vista === "operazioni" && testo(s.op) ? { op: testo(s.op) } : {}),
@@ -705,17 +705,17 @@ const vulnerabilityRoutes = [
     // Indirizzi di prima: la vista per ambiente è Ambienti, gli aggiornamenti dei robot sono in Sviluppo.
     beforeLoad: ({ location }) => {
       const prima =
-        (location.search as Record<string, unknown>).vista ?? new URLSearchParams(location.searchStr).get("vista");
+        (location.search as Record<string, unknown>).view ?? new URLSearchParams(location.searchStr).get("view");
       if (prima === "ambienti") throw redirect({ to: "/devsecops/environments" });
       if (prima === "aggiornamenti")
-        throw redirect({ to: "/devsecops/development", search: { vista: "aggiornamenti" } });
+        throw redirect({ to: "/devsecops/development", search: { view: "aggiornamenti" } });
     },
     component: function VulnRoute() {
       const search = useSearch({ strict: false }) as VulnSearch;
       const navigate = useNavigate();
       // Chi non legge le vulnerabilità ha solo l'elenco delle sue (lettura per modulo): la vista «che cosa fare» no.
       const perms = useMe().data?.active_tenant?.permissions ?? [];
-      if (search.vista || !reads(perms, "vuln.read")) return <VulnerabilitiesPage />;
+      if (search.view || !reads(perms, "vuln.read")) return <VulnerabilitiesPage />;
       return (
         <InterventiPage
           search={search}
@@ -728,10 +728,10 @@ const vulnerabilityRoutes = [
     getParentRoute: () => rootRoute,
     path: "/settings/vulnerabilities",
     // scheda: la parte aperta (scadenze se manca): eccezioni, correzioni, azioni, renovate, storico.
-    validateSearch: (s: Record<string, unknown>): { scheda?: SchedaVuln } =>
-      SCHEDE_VULN.includes(s.scheda as SchedaVuln) ? { scheda: s.scheda as SchedaVuln } : {},
+    validateSearch: (s: Record<string, unknown>): { tab?: SchedaVuln } =>
+      SCHEDE_VULN.includes(s.tab as SchedaVuln) ? { tab: s.tab as SchedaVuln } : {},
     component: function VulnerabilityConfigRoute() {
-      const { scheda } = useSearch({ strict: false }) as { scheda?: SchedaVuln };
+      const { tab: scheda } = useSearch({ strict: false }) as { tab?: SchedaVuln };
       return <VulnerabilityConfigPage scheda={scheda} />;
     },
   }),
@@ -749,12 +749,12 @@ const POLICY_TAB_KEYS: PolicyTabKey[] = ["matrice", "versioni", "adozione", "ade
 export const pipelinePolicyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/devsecops/policy",
-  validateSearch: (s: Record<string, unknown>): { tab?: PolicyTabKey; da?: number } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: PolicyTabKey; from?: number } => ({
     tab: POLICY_TAB_KEYS.includes(s.tab as PolicyTabKey) ? (s.tab as PolicyTabKey) : undefined,
-    da: Number.isInteger(Number(s.da)) && Number(s.da) > 0 ? Number(s.da) : undefined,
+    from: Number.isInteger(Number(s.from)) && Number(s.from) > 0 ? Number(s.from) : undefined,
   }),
   component: function PipelinePolicyRoute() {
-    const { tab, da } = pipelinePolicyRoute.useSearch();
+    const { tab, from: da } = pipelinePolicyRoute.useSearch();
     return <PipelinePolicyPage tab={tab ?? "matrice"} from={da} />;
   },
 });
@@ -771,14 +771,14 @@ const pipelineRoutes = [
   pipelinePolicyRoute,
   rimando("/devsecops/adherence", "/settings/devsecops/policy", { tab: "aderenza" }),
   rimando("/devsecops/applications", "/devsecops/environments"),
-  rimando("/devsecops/installations", "/devsecops/environments", { vista: "installazioni" }),
+  rimando("/devsecops/installations", "/devsecops/environments", { view: "installazioni" }),
 ];
 
 // Pagina di dettaglio completa di un elemento (sdlc.md §10): /e/CHIAVE per tutti i tipi,
 // /requests/CHIAVE come alias per le richieste. La scheda aperta sta nella query.
-type ElementSearch = { scheda?: TabKey };
+type ElementSearch = { tab?: TabKey };
 const validateElementSearch = (s: Record<string, unknown>): ElementSearch => ({
-  scheda: TAB_KEYS.includes(s.scheda as TabKey) ? (s.scheda as TabKey) : undefined,
+  tab: TAB_KEYS.includes(s.tab as TabKey) ? (s.tab as TabKey) : undefined,
 });
 export const elementRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -786,7 +786,7 @@ export const elementRoute = createRoute({
   validateSearch: validateElementSearch,
   component: function ElementRoute() {
     const { key } = elementRoute.useParams();
-    const { scheda } = elementRoute.useSearch();
+    const { tab: scheda } = elementRoute.useSearch();
     const navigate = elementRoute.useNavigate();
     return (
       <ElementoOAltrove refKey={key}>
@@ -794,7 +794,7 @@ export const elementRoute = createRoute({
           key={key}
           refKey={key}
           tab={scheda}
-          onTab={(t) => navigate({ search: { scheda: t }, replace: true })}
+          onTab={(t) => navigate({ search: { tab: t }, replace: true })}
         />
       </ElementoOAltrove>
     );
@@ -806,7 +806,7 @@ const requestPageRoute = createRoute({
   validateSearch: validateElementSearch,
   component: function RequestPageRoute() {
     const { key } = requestPageRoute.useParams();
-    const { scheda } = requestPageRoute.useSearch();
+    const { tab: scheda } = requestPageRoute.useSearch();
     const navigate = requestPageRoute.useNavigate();
     return (
       <ElementoOAltrove refKey={key}>
@@ -815,7 +815,7 @@ const requestPageRoute = createRoute({
           refKey={key}
           tab={scheda}
           path="/requests/$key"
-          onTab={(t) => navigate({ search: { scheda: t }, replace: true })}
+          onTab={(t) => navigate({ search: { tab: t }, replace: true })}
         />
       </ElementoOAltrove>
     );
@@ -830,14 +830,14 @@ const coinvolgiRoute = createRoute({
   path: "/settings/involve",
   component: CoinvolgiPage,
 });
-// Azioni pronte: una pagina per tutte (/settings/actions/<nome>?oggetto=<chiave>&fase=<fase>).
+// Azioni pronte: una pagina per tutte (/settings/actions/<nome>?object=<chiave>&stage=<fase>).
 const AzionePageLazy = lazy(() => import("./pages/ReadyActions").then((m) => ({ default: m.AzionePage })));
 const azioneRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/actions/$name",
-  validateSearch: (s: Record<string, unknown>): { oggetto?: string; fase?: string } => ({
-    oggetto: typeof s.oggetto === "string" && s.oggetto ? s.oggetto : undefined,
-    fase: typeof s.fase === "string" && s.fase ? s.fase : undefined,
+  validateSearch: (s: Record<string, unknown>): { object?: string; stage?: string } => ({
+    object: typeof s.object === "string" && s.object ? s.object : undefined,
+    stage: typeof s.stage === "string" && s.stage ? s.stage : undefined,
   }),
   component: function AzioneRoute() {
     const { name: nome } = azioneRoute.useParams();
@@ -860,9 +860,9 @@ const FieldsConfig = lazyRouteComponent(() => import("./pages/FieldsConfig"), "F
 const fieldsConfigRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/fields",
-  validateSearch: (s: Record<string, unknown>): { campo?: string; tipo?: string } => ({
-    campo: typeof s.campo === "string" && s.campo ? s.campo : undefined,
-    tipo: typeof s.tipo === "string" && s.tipo ? s.tipo : undefined,
+  validateSearch: (s: Record<string, unknown>): { field?: string; kind?: string } => ({
+    field: typeof s.field === "string" && s.field ? s.field : undefined,
+    kind: typeof s.kind === "string" && s.kind ? s.kind : undefined,
   }),
   component: FieldsConfig,
 });
@@ -872,8 +872,8 @@ const TypesConfig = lazyRouteComponent(() => import("./pages/TypesConfig"), "Typ
 const typesConfigRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/types",
-  validateSearch: (s: Record<string, unknown>): { tipo?: string } => ({
-    tipo: typeof s.tipo === "string" && s.tipo ? s.tipo : undefined,
+  validateSearch: (s: Record<string, unknown>): { kind?: string } => ({
+    kind: typeof s.kind === "string" && s.kind ? s.kind : undefined,
   }),
   component: TypesConfig,
 });
@@ -887,17 +887,17 @@ const BacklogPage = lazy(() => import("./pages/Backlog").then((m) => ({ default:
 const MyWorkPage = lazy(() => import("./pages/MyWork").then((m) => ({ default: m.MyWork })));
 const workLoading = <Loading className="px-4 py-6 text-muted md:px-7" />;
 const SWIMLANES = ["none", "assignee", "epic", "priority"] as const;
-type DeliverySearch = { spazio?: string; sprint?: string; q?: string; corsie?: (typeof SWIMLANES)[number] };
+type DeliverySearch = { space?: string; sprint?: string; q?: string; swimlanes?: (typeof SWIMLANES)[number] };
 const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 const boardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/delivery/board",
   validateSearch: (s: Record<string, unknown>): DeliverySearch => ({
-    spazio: str(s.spazio),
+    space: str(s.space),
     sprint: str(s.sprint),
     q: str(s.q),
-    corsie: SWIMLANES.includes(s.corsie as (typeof SWIMLANES)[number])
-      ? (s.corsie as (typeof SWIMLANES)[number])
+    swimlanes: SWIMLANES.includes(s.swimlanes as (typeof SWIMLANES)[number])
+      ? (s.swimlanes as (typeof SWIMLANES)[number])
       : undefined,
   }),
   component: function BoardRoute() {
@@ -913,8 +913,8 @@ const boardRoute = createRoute({
 const backlogRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/delivery/backlog",
-  validateSearch: (s: Record<string, unknown>): { spazio?: string; q?: string } => ({
-    spazio: str(s.spazio),
+  validateSearch: (s: Record<string, unknown>): { space?: string; q?: string } => ({
+    space: str(s.space),
     q: str(s.q),
   }),
   component: function BacklogRoute() {
@@ -947,9 +947,9 @@ const TeamsPageC = lazy(() => import("./pages/TeamsPage").then((m) => ({ default
 const tempoRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/time",
-  validateSearch: (s: Record<string, unknown>): { settimana?: string; persona?: string } => ({
-    settimana: validDay(s.settimana),
-    persona: str(s.persona),
+  validateSearch: (s: Record<string, unknown>): { week?: string; person?: string } => ({
+    week: validDay(s.week),
+    person: str(s.person),
   }),
   component: function TempoRoute() {
     const search = tempoRoute.useSearch();
@@ -1010,24 +1010,24 @@ const portalRoute = createRoute({ getParentRoute: () => rootRoute, path: "/porta
 export const portalNewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/portal/new",
-  validateSearch: (s: Record<string, unknown>): { tipo?: string; bozza?: string } => ({
-    tipo: str(s.tipo),
-    bozza: str(s.bozza),
+  validateSearch: (s: Record<string, unknown>): { kind?: string; draft?: string } => ({
+    kind: str(s.kind),
+    draft: str(s.draft),
   }),
   component: function PortalNewRoute() {
-    const { tipo, bozza } = portalNewRoute.useSearch();
+    const { kind: tipo, draft: bozza } = portalNewRoute.useSearch();
     return <PortalNew type={tipo} draftId={bozza} />;
   },
 });
 export const portalRequestRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/portal/requests/$key",
-  validateSearch: (s: Record<string, unknown>): { inviata?: boolean } => ({
-    inviata: s.inviata === true || s.inviata === "true" ? true : undefined,
+  validateSearch: (s: Record<string, unknown>): { sent?: boolean } => ({
+    sent: s.sent === true || s.sent === "true" ? true : undefined,
   }),
   component: function PortalRequestRoute() {
     const { key } = portalRequestRoute.useParams();
-    const { inviata } = portalRequestRoute.useSearch();
+    const { sent: inviata } = portalRequestRoute.useSearch();
     return <PortalRequestPage key={key} refKey={key} justSent={inviata} />;
   },
 });
@@ -1221,18 +1221,18 @@ const inviteRoute = createRoute({
     return <InvitePage token={token} />;
   },
 });
-// Consenso al collegamento di un'app con OAuth (server MCP): /authorize?richiesta=<id> o ?errore=<codice>.
+// Consenso al collegamento di un'app con OAuth (server MCP): /authorize?request=<id> o ?error=<codice>.
 const ConsentPage = lazyRouteComponent(() => import("./pages/ConnectedApps"), "ConsentPage");
 const consentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/authorize",
-  validateSearch: (s: Record<string, unknown>): { richiesta?: string; errore?: string; motivo?: string } => ({
-    richiesta: typeof s.richiesta === "string" && s.richiesta ? s.richiesta : undefined,
-    errore: typeof s.errore === "string" && s.errore ? s.errore : undefined,
-    motivo: typeof s.motivo === "string" && s.motivo ? s.motivo : undefined,
+  validateSearch: (s: Record<string, unknown>): { request?: string; error?: string; reason?: string } => ({
+    request: typeof s.request === "string" && s.request ? s.request : undefined,
+    error: typeof s.error === "string" && s.error ? s.error : undefined,
+    reason: typeof s.reason === "string" && s.reason ? s.reason : undefined,
   }),
   component: function ConsentRoute() {
-    const { richiesta, errore, motivo } = consentRoute.useSearch();
+    const { request: richiesta, error: errore, reason: motivo } = consentRoute.useSearch();
     return <ConsentPage request={richiesta} error={errore} reason={motivo} />;
   },
 });
@@ -1351,17 +1351,17 @@ type RiskTabKey = "cruscotto" | "rischi" | "fornitori" | "entita" | "incidenti" 
 export type RisksSearch = {
   tab?: RiskTabKey;
   q?: string;
-  fase?: string;
-  livello?: string;
-  trattamento?: string;
-  categoria?: string;
-  oltre?: boolean;
-  cerca?: string;
-  tutti?: boolean;
-  gravi?: boolean;
-  segnala?: boolean;
+  stage?: string;
+  level?: string;
+  treatment?: string;
+  category?: string;
+  over?: boolean;
+  search?: string;
+  all?: boolean;
+  severe?: boolean;
+  report?: boolean;
   /** Elemento (progetto o richiesta) a cui il rischio nuovo si collega fin dall'inizio. */
-  per?: string;
+  element?: string;
 };
 const RISK_TAB_KEYS: RiskTabKey[] = ["rischi", "fornitori", "entita", "incidenti", "configurazione"];
 export const risksRoute = createRoute({
@@ -1373,16 +1373,16 @@ export const risksRoute = createRoute({
   validateSearch: (s: Record<string, unknown>): RisksSearch => ({
     tab: RISK_TAB_KEYS.includes(s.tab as RiskTabKey) ? (s.tab as RiskTabKey) : undefined,
     q: str(s.q),
-    fase: str(s.fase),
-    livello: str(s.livello),
-    trattamento: str(s.trattamento),
-    categoria: str(s.categoria),
-    oltre: s.oltre === true || s.oltre === "true" || s.oltre === 1 ? true : undefined,
-    cerca: str(s.cerca),
-    tutti: s.tutti === true || s.tutti === "true" || s.tutti === 1 ? true : undefined,
-    gravi: s.gravi === true || s.gravi === "true" || s.gravi === 1 ? true : undefined,
-    segnala: s.segnala === true || s.segnala === "true" || s.segnala === 1 ? true : undefined,
-    per: str(s.per),
+    stage: str(s.stage),
+    level: str(s.level),
+    treatment: str(s.treatment),
+    category: str(s.category),
+    over: s.over === true || s.over === "true" || s.over === 1 ? true : undefined,
+    search: str(s.search),
+    all: s.all === true || s.all === "true" || s.all === 1 ? true : undefined,
+    severe: s.severe === true || s.severe === "true" || s.severe === 1 ? true : undefined,
+    report: s.report === true || s.report === "true" || s.report === 1 ? true : undefined,
+    element: str(s.element),
   }),
   component: function RisksRoute() {
     const { tab } = risksRoute.useSearch();
@@ -1418,7 +1418,7 @@ const GlobalSearch = lazyRouteComponent(() => import("./pages/GlobalSearch"), "G
 const globalSearchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/search",
-  validateSearch: (s: Record<string, unknown>) => ({ q: testo(s.q), tipo: testo(s.tipo) }),
+  validateSearch: (s: Record<string, unknown>) => ({ q: testo(s.q), kind: testo(s.kind) }),
   component: function SearchRoute() {
     return (
       <Suspense fallback={eaLoading}>
@@ -1469,7 +1469,7 @@ const kbSettingsRoute = createRoute({
     );
   },
 });
-type KbPageSearch = { vista?: "storia" | "modifica"; v?: number; da?: number; a?: number; approvata?: boolean };
+type KbPageSearch = { view?: "storia" | "modifica"; v?: number; from?: number; to?: number; approved?: boolean };
 const num = (v: unknown) => {
   const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
   return Number.isInteger(n) && n > 0 ? n : undefined;
@@ -1478,14 +1478,14 @@ const kbPageRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/documents/$key",
   validateSearch: (s: Record<string, unknown>): KbPageSearch => ({
-    vista: s.vista === "storia" || s.vista === "modifica" ? s.vista : undefined,
+    view: s.view === "storia" || s.view === "modifica" ? s.view : undefined,
     v: num(s.v),
-    da: num(s.da),
-    a: num(s.a),
-    approvata:
-      s.approvata === true || s.approvata === "true"
+    from: num(s.from),
+    to: num(s.to),
+    approved:
+      s.approved === true || s.approved === "true"
         ? true
-        : s.approvata === false || s.approvata === "false"
+        : s.approved === false || s.approved === "false"
           ? false
           : undefined,
   }),
@@ -1526,11 +1526,11 @@ const eaLoading = <Loading className="px-4 py-6 text-muted md:px-7" />;
 const eaMapRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/architecture/map",
-  validateSearch: (s: Record<string, unknown>): { nodo?: string } => ({
-    nodo: typeof s.nodo === "string" && s.nodo ? s.nodo : undefined,
+  validateSearch: (s: Record<string, unknown>): { node?: string } => ({
+    node: typeof s.node === "string" && s.node ? s.node : undefined,
   }),
   component: function EaMapRoute() {
-    const { nodo } = eaMapRoute.useSearch();
+    const { node: nodo } = eaMapRoute.useSearch();
     return (
       <Suspense fallback={eaLoading}>
         <EaMapPage focus={nodo} />
@@ -1589,10 +1589,10 @@ const ContinuityConfigPage = lazy(() =>
 const continuityRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/architecture/continuity",
-  validateSearch: (s: Record<string, unknown>): { capability?: string; team?: string; tipo?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { capability?: string; team?: string; kind?: string } => ({
     capability: str(s.capability),
     team: str(s.team),
-    tipo: str(s.tipo),
+    kind: str(s.kind),
   }),
   component: function ContinuityRoute() {
     const search = continuityRoute.useSearch();
@@ -1619,9 +1619,9 @@ const continuityBiaRoute = createRoute({
 const continuityTestsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/architecture/continuity/test",
-  validateSearch: (s: Record<string, unknown>): { anno?: number; riga?: string } => {
-    const y = num(s.anno);
-    return { anno: y && y >= 2000 && y <= 2100 ? y : undefined, riga: str(s.riga) };
+  validateSearch: (s: Record<string, unknown>): { year?: number; row?: string } => {
+    const y = num(s.year);
+    return { year: y && y >= 2000 && y <= 2100 ? y : undefined, row: str(s.row) };
   },
   component: function ContinuityTestsRoute() {
     const search = continuityTestsRoute.useSearch();
@@ -1654,9 +1654,9 @@ const TestPlanPageTM = lazy(() => import("./pages/test/TestPlanPage").then((m) =
 const testPlanRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/test",
-  validateSearch: (s: Record<string, unknown>): { spazio?: string; cartella?: string; q?: string } => ({
-    spazio: str(s.spazio),
-    cartella: str(s.cartella),
+  validateSearch: (s: Record<string, unknown>): { space?: string; folder?: string; q?: string } => ({
+    space: str(s.space),
+    folder: str(s.folder),
     q: str(s.q),
   }),
   component: function TestPlanRoute() {
@@ -1677,20 +1677,20 @@ const testCyclesRoute = createRoute({
   validateSearch: (
     s: Record<string, unknown>,
   ): {
-    stato?: string;
+    status?: string;
     q?: string;
-    tipo?: string;
+    kind?: string;
     app?: string;
     change?: string;
-    versione?: string;
+    version?: string;
     progetto?: string;
   } => ({
-    stato: str(s.stato),
+    status: str(s.status),
     q: str(s.q),
-    tipo: str(s.tipo),
+    kind: str(s.kind),
     app: str(s.app),
     change: str(s.change),
-    versione: str(s.versione),
+    version: str(s.version),
     progetto: str(s.progetto),
   }),
   component: function TestCyclesRoute() {
@@ -1774,20 +1774,20 @@ export const githubRoute = createRoute({
   path: "/settings/integrations/github",
   validateSearch: (
     s: Record<string, unknown>,
-  ): { tab?: GitHubTabKey; sel?: string; integrazione?: string; app?: string; motivo?: string; tipo?: string } => ({
+  ): { tab?: GitHubTabKey; sel?: string; integration?: string; app?: string; reason?: string; kind?: string } => ({
     tab: GITHUB_TAB_KEYS.includes(s.tab as GitHubTabKey) ? (s.tab as GitHubTabKey) : undefined,
     sel: typeof s.sel === "string" && s.sel ? s.sel : undefined,
-    integrazione: typeof s.integrazione === "string" && s.integrazione ? s.integrazione : undefined,
+    integration: typeof s.integration === "string" && s.integration ? s.integration : undefined,
     // Ritorno da GitHub dopo la creazione o l'installazione di una App (manifest.go).
     app: s.app === "installata" || s.app === "errore" ? s.app : undefined,
-    motivo: typeof s.motivo === "string" && s.motivo ? s.motivo.slice(0, 300) : undefined,
-    tipo: s.tipo === "read" || s.tipo === "actions" ? s.tipo : undefined,
+    reason: typeof s.reason === "string" && s.reason ? s.reason.slice(0, 300) : undefined,
+    kind: s.kind === "read" || s.kind === "actions" ? s.kind : undefined,
   }),
   component: function GitHubRoute() {
-    const { tab, sel, integrazione, app, motivo, tipo } = githubRoute.useSearch();
+    const { tab, sel, integration: integrazione, app, reason: motivo, kind: tipo } = githubRoute.useSearch();
     // Al ritorno da GitHub si apre il pannello dell'integrazione appena collegata.
     const open = sel ?? (app && tab === undefined ? integrazione : undefined);
-    return <GitHubPage tab={tab ?? "integrazioni"} sel={open} integration={integrazione} ret={{ app, motivo, tipo }} />;
+    return <GitHubPage tab={tab ?? "integrazioni"} sel={open} integration={integrazione} ret={{ app, reason: motivo, kind: tipo }} />;
   },
 }); // i18n-ok: codice TypeScript letto come testo
 
@@ -1798,13 +1798,13 @@ const GITLAB_TAB_KEYS: GitLabTabKey[] = ["integrazioni", "progetti", "profili", 
 export const gitlabRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/integrations/gitlab",
-  validateSearch: (s: Record<string, unknown>): { tab?: GitLabTabKey; sel?: string; integrazione?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: GitLabTabKey; sel?: string; integration?: string } => ({
     tab: GITLAB_TAB_KEYS.includes(s.tab as GitLabTabKey) ? (s.tab as GitLabTabKey) : undefined,
     sel: typeof s.sel === "string" && s.sel ? s.sel : undefined,
-    integrazione: typeof s.integrazione === "string" && s.integrazione ? s.integrazione : undefined,
+    integration: typeof s.integration === "string" && s.integration ? s.integration : undefined,
   }),
   component: function GitLabRoute() {
-    const { tab, sel, integrazione } = gitlabRoute.useSearch();
+    const { tab, sel, integration: integrazione } = gitlabRoute.useSearch();
     return <GitLabPage tab={tab ?? "integrazioni"} sel={sel} integration={integrazione} />;
   },
 }); // i18n-ok: codice TypeScript letto come testo
@@ -1816,13 +1816,13 @@ const GITEA_TAB_KEYS: GiteaTabKey[] = ["integrazioni", "repository", "profili", 
 export const giteaRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/integrations/gitea",
-  validateSearch: (s: Record<string, unknown>): { tab?: GiteaTabKey; sel?: string; integrazione?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: GiteaTabKey; sel?: string; integration?: string } => ({
     tab: GITEA_TAB_KEYS.includes(s.tab as GiteaTabKey) ? (s.tab as GiteaTabKey) : undefined,
     sel: typeof s.sel === "string" && s.sel ? s.sel : undefined,
-    integrazione: typeof s.integrazione === "string" && s.integrazione ? s.integrazione : undefined,
+    integration: typeof s.integration === "string" && s.integration ? s.integration : undefined,
   }),
   component: function GiteaRoute() {
-    const { tab, sel, integrazione } = giteaRoute.useSearch();
+    const { tab, sel, integration: integrazione } = giteaRoute.useSearch();
     return <GiteaPage tab={tab ?? "integrazioni"} sel={sel} integration={integrazione} />;
   },
 }); // i18n-ok: codice TypeScript letto come testo
@@ -1834,13 +1834,13 @@ const SERVICENOW_TAB_KEYS: ServiceNowTabKey[] = ["integrazioni", "servizi", "inc
 export const servicenowRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/integrations/servicenow",
-  validateSearch: (s: Record<string, unknown>): { tab?: ServiceNowTabKey; sel?: string; integrazione?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: ServiceNowTabKey; sel?: string; integration?: string } => ({
     tab: SERVICENOW_TAB_KEYS.includes(s.tab as ServiceNowTabKey) ? (s.tab as ServiceNowTabKey) : undefined,
     sel: typeof s.sel === "string" && s.sel ? s.sel : undefined,
-    integrazione: typeof s.integrazione === "string" && s.integrazione ? s.integrazione : undefined,
+    integration: typeof s.integration === "string" && s.integration ? s.integration : undefined,
   }),
   component: function ServiceNowRoute() {
-    const { tab, sel, integrazione } = servicenowRoute.useSearch();
+    const { tab, sel, integration: integrazione } = servicenowRoute.useSearch();
     return <ServiceNowPage tab={tab ?? "integrazioni"} sel={sel} integration={integrazione} />;
   },
 }); // i18n-ok: codice TypeScript letto come testo
@@ -1852,13 +1852,13 @@ const ALM_TAB_KEYS: AlmTabKey[] = ["integrazioni", "unita", "testset", "sincroni
 export const almRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/integrations/alm",
-  validateSearch: (s: Record<string, unknown>): { tab?: AlmTabKey; sel?: string; integrazione?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: AlmTabKey; sel?: string; integration?: string } => ({
     tab: ALM_TAB_KEYS.includes(s.tab as AlmTabKey) ? (s.tab as AlmTabKey) : undefined,
     sel: typeof s.sel === "string" && s.sel ? s.sel : undefined,
-    integrazione: typeof s.integrazione === "string" && s.integrazione ? s.integrazione : undefined,
+    integration: typeof s.integration === "string" && s.integration ? s.integration : undefined,
   }),
   component: function AlmRoute() {
-    const { tab, sel, integrazione } = almRoute.useSearch();
+    const { tab, sel, integration: integrazione } = almRoute.useSearch();
     return <AlmPage tab={tab ?? "integrazioni"} sel={sel} integration={integrazione} />;
   },
 }); // i18n-ok: codice TypeScript letto come testo
@@ -1870,13 +1870,13 @@ const SONAR_TAB_KEYS: SonarTabKey[] = ["integrazioni", "progetti", "sincronizzaz
 export const sonarRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/integrations/sonar",
-  validateSearch: (s: Record<string, unknown>): { tab?: SonarTabKey; sel?: string; integrazione?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: SonarTabKey; sel?: string; integration?: string } => ({
     tab: SONAR_TAB_KEYS.includes(s.tab as SonarTabKey) ? (s.tab as SonarTabKey) : undefined,
     sel: typeof s.sel === "string" && s.sel ? s.sel : undefined,
-    integrazione: typeof s.integrazione === "string" && s.integrazione ? s.integrazione : undefined,
+    integration: typeof s.integration === "string" && s.integration ? s.integration : undefined,
   }),
   component: function SonarRoute() {
-    const { tab, sel, integrazione } = sonarRoute.useSearch();
+    const { tab, sel, integration: integrazione } = sonarRoute.useSearch();
     return <SonarPage tab={tab ?? "integrazioni"} sel={sel} integration={integrazione} />;
   },
 }); // i18n-ok: codice TypeScript letto come testo
@@ -1900,12 +1900,12 @@ export const complianceRoute = createRoute({
   path: "/compliance",
   validateSearch: (
     s: Record<string, unknown>,
-  ): { tab?: ComplianceTabKey; normativa?: string; perimetro?: string; stato?: string; requisito?: string } => ({
+  ): { tab?: ComplianceTabKey; regulation?: string; perimeter?: string; status?: string; requirement?: string } => ({
     tab: COMPLIANCE_TAB_KEYS.includes(s.tab as ComplianceTabKey) ? (s.tab as ComplianceTabKey) : undefined,
-    normativa: str(s.normativa),
-    perimetro: str(s.perimetro),
-    stato: str(s.stato),
-    requisito: str(s.requisito),
+    regulation: str(s.regulation),
+    perimeter: str(s.perimeter),
+    status: str(s.status),
+    requirement: str(s.requirement),
   }),
   component: function ComplianceRoute() {
     const search = complianceRoute.useSearch();
@@ -1921,9 +1921,9 @@ const AuditSpace = lazyRouteComponent(() => import("./pages/AuditSpace"), "Audit
 export const auditSpaceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/audit-space",
-  validateSearch: (s: Record<string, unknown>): { incarico?: string } => ({ incarico: str(s.incarico) }),
+  validateSearch: (s: Record<string, unknown>): { assignment?: string } => ({ assignment: str(s.assignment) }),
   component: function AuditSpaceRoute() {
-    const { incarico } = auditSpaceRoute.useSearch();
+    const { assignment: incarico } = auditSpaceRoute.useSearch();
     return <AuditSpace incarico={incarico} />;
   },
 }); // i18n-ok: codice TypeScript letto come testo
@@ -1935,13 +1935,13 @@ const PRIVACY_TABS = ["trattamenti", "dpia", "violazioni", "flussi"] as const;
 export const privacyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/privacy",
-  validateSearch: (s: Record<string, unknown>): { scheda?: (typeof PRIVACY_TABS)[number] } => ({
-    scheda: PRIVACY_TABS.includes(s.scheda as (typeof PRIVACY_TABS)[number])
-      ? (s.scheda as (typeof PRIVACY_TABS)[number])
+  validateSearch: (s: Record<string, unknown>): { tab?: (typeof PRIVACY_TABS)[number] } => ({
+    tab: PRIVACY_TABS.includes(s.tab as (typeof PRIVACY_TABS)[number])
+      ? (s.tab as (typeof PRIVACY_TABS)[number])
       : undefined,
   }),
   component: function PrivacyRoute() {
-    const { scheda } = privacyRoute.useSearch();
+    const { tab: scheda } = privacyRoute.useSearch();
     return (
       <Suspense fallback={workLoading}>
         <PrivacyPage tab={scheda ?? "panoramica"} />
@@ -1956,12 +1956,12 @@ const IMPORT_WHAT = ["lavoro", "applicazioni", "costi", "organizzazione"] as con
 export const importRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/import",
-  validateSearch: (s: Record<string, unknown>): { run?: string; cosa?: (typeof IMPORT_WHAT)[number] } => ({
+  validateSearch: (s: Record<string, unknown>): { run?: string; what?: (typeof IMPORT_WHAT)[number] } => ({
     run: typeof s.run === "string" && s.run ? s.run : undefined,
-    cosa: IMPORT_WHAT.find((k) => k === s.cosa),
+    what: IMPORT_WHAT.find((k) => k === s.what),
   }),
   component: function ImportRoute() {
-    const { run, cosa } = importRoute.useSearch();
+    const { run, what: cosa } = importRoute.useSearch();
     return <ImportHub runId={run} cosa={cosa} />;
   },
 }); // i18n-ok: codice TypeScript letto come testo

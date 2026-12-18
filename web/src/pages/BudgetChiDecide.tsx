@@ -116,7 +116,7 @@ export function ApriApprovazione({ elementKey }: { elementKey: string }) {
     <Link
       to="/e/$key"
       params={{ key: elementKey }}
-      search={{ scheda: "approvazioni" }}
+      search={{ tab: "approvazioni" }}
       className="block text-[12px] text-accent underline"
     >
       {t("separation.apri")}

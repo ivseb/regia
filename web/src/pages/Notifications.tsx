@@ -727,8 +727,8 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         <Link
           to="/time"
           search={{
-            settimana: str(n.payload.week) || undefined,
-            persona:
+            week: str(n.payload.week) || undefined,
+            person:
               n.payload.event === "submitted" || n.payload.event === "correction"
                 ? str(n.payload.member_id) || undefined
                 : undefined,
@@ -757,7 +757,7 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         <Link
           to="/e/$key"
           params={{ key: n.element_key }}
-          search={{ scheda: "approvazioni" }}
+          search={{ tab: "approvazioni" }}
           className={cls}
           onClick={() => onOpen(n)}
         >
@@ -767,7 +767,7 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         <Link
           to="/e/$key"
           params={{ key: n.element_key }}
-          search={{ scheda: "stato" }}
+          search={{ tab: "stato" }}
           className={cls}
           onClick={() => onOpen(n)}
         >

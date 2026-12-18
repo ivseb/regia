@@ -124,7 +124,7 @@ test("organo senza decisione in linea: «Apri il pacchetto» al posto dei pulsan
     await expect(card.getByText("Questo organo vuole che si apra il pacchetto prima di decidere.")).toBeVisible();
     await expect(card.getByRole("button", { name: "Approva", exact: true })).toHaveCount(0);
     await card.getByRole("link", { name: "Apri il pacchetto" }).click();
-    await expect(page).toHaveURL(new RegExp(`/e/${key}\\?scheda=approvazioni`));
+    await expect(page).toHaveURL(new RegExp(`/e/${key}\\?tab=approvazioni`));
     // Con l'impostazione di nuovo «in linea» i pulsanti tornano.
     await patch(true);
     await page.goto("/todo");
@@ -386,7 +386,7 @@ test("richieste: «Prendi in carico» dalla riga e «Seguo io» in blocco sulla 
   const meId = dm.me.active_tenant!.member_id;
   await login(page, "dm");
   // L'invito e il pulsante di riga sono della vista elenco; la tabella è la vista predefinita.
-  await page.goto("/requests?vista=lista");
+  await page.goto("/requests?view=lista");
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
   // L'invito alla selezione e la colonna del responsabile.
   await expect(page.getByText("Seleziona più richieste per agire su tutte insieme", { exact: false })).toBeVisible();
@@ -499,7 +499,7 @@ test("backlog: creazione rapida in fondo allo sprint e sprint scelto nel dialogo
     goal: "Provare la creazione in linea",
   });
   await login(page, "admin");
-  await page.goto(`/delivery/backlog?spazio=${space}`);
+  await page.goto(`/delivery/backlog?space=${space}`);
   await expect(page.getByRole("heading", { name: "Backlog e sprint" })).toBeVisible();
   // Titolo e Invio in fondo allo sprint: l'elemento nasce già dentro.
   const rapido = page.getByRole("textbox", { name: "Aggiungi un elemento a Sprint rapido" });

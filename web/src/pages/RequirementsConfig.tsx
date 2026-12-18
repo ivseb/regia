@@ -129,7 +129,7 @@ function Catalogs({ cfg, selected }: { cfg: RequirementConfig; selected?: string
           <Link
             key={c.key}
             to="/settings/requirements"
-            search={{ tab: "cataloghi", catalogo: c.key }}
+            search={{ tab: "cataloghi", catalog: c.key }}
             className={`flex flex-col border px-3 py-2 no-underline ${c.key === key ? "border-accent bg-sel text-fg" : "border-hair text-fg hover:border-rule"}`}
           >
             <span className="font-semibold">{c.name}</span>
@@ -148,7 +148,7 @@ function Catalogs({ cfg, selected }: { cfg: RequirementConfig; selected?: string
             className="flex items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              window.location.assign(`/settings/requirements?tab=cataloghi&catalogo=${encodeURIComponent(newKey)}`);
+              window.location.assign(`/settings/requirements?tab=cataloghi&catalog=${encodeURIComponent(newKey)}`);
             }}
           >
             <label className="flex flex-col gap-1">

@@ -492,10 +492,10 @@ function RequestSummaryBody({
                   ) : null;
                 })()}
                 <span className="flex flex-wrap gap-x-5">
-                  <Link to="/control-room" search={{ unita: area.unit_id, periodo: area.period_id }} className={link}>
+                  <Link to="/control-room" search={{ unit: area.unit_id, period: area.period_id }} className={link}>
                     {t("summary.req.openRanking")}
                   </Link>
-                  <Link to="/budget" search={{ periodo: area.period_id }} className={link}>
+                  <Link to="/budget" search={{ period: area.period_id }} className={link}>
                     {t("summary.req.openBudget")}
                   </Link>
                 </span>
@@ -674,7 +674,7 @@ function Application360Body({
       case "vuln_critical":
       case "vuln_kev":
         return (
-          <Link to="/devsecops/vulnerabilities" search={{ vista: "elenco", q: name }} className="btn no-underline">
+          <Link to="/devsecops/vulnerabilities" search={{ view: "elenco", q: name }} className="btn no-underline">
             {t("summary.open")}
           </Link>
         );
@@ -707,7 +707,7 @@ function Application360Body({
         return (
           <Link
             to="/compliance"
-            search={{ tab: "applicazioni", perimetro: `application:${s.key}` }}
+            search={{ tab: "applicazioni", perimeter: `application:${s.key}` }}
             className="btn no-underline"
           >
             {t("summary.open")}
@@ -738,7 +738,7 @@ function Application360Body({
         title={t("summary.app.vulns")}
         attention={vulnAttn}
         aside={
-          <Link to="/devsecops/vulnerabilities" search={{ vista: "elenco", q: name }} className="text-[12.5px]">
+          <Link to="/devsecops/vulnerabilities" search={{ view: "elenco", q: name }} className="text-[12.5px]">
             {t("summary.app.vulnAll")}
           </Link>
         }
@@ -764,7 +764,7 @@ function Application360Body({
               <li key={i.id} className="flex flex-wrap items-baseline gap-x-2 border-b border-hair py-1.5">
                 <Link
                   to="/devsecops/vulnerabilities"
-                  search={{ vista: "elenco", q: i.cve }}
+                  search={{ view: "elenco", q: i.cve }}
                   className={`${keyCls} no-underline`}
                 >
                   {i.cve}
@@ -930,7 +930,7 @@ function Application360Body({
         aside={
           <Link
             to="/compliance"
-            search={{ tab: "applicazioni", perimetro: `application:${s.key}` }}
+            search={{ tab: "applicazioni", perimeter: `application:${s.key}` }}
             className="text-[12.5px]"
           >
             {t("summary.app.complianceAll")}

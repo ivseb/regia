@@ -1557,7 +1557,7 @@ function TransitionPanel({
                     <Link
                       to="/processes/$key"
                       params={{ key: procKey }}
-                      search={{ vista: "chi-approva", politica: policy.id }}
+                      search={{ view: "chi-approva", policy: policy.id }}
                       className="touch-44 inline-flex items-center font-semibold text-accent"
                       data-testid="apri-chi-approva"
                     >
@@ -1852,15 +1852,15 @@ function Rules({
     setOpen(rules.length);
   };
 
-  // Arrivo da un altro punto: «Aggiungi una regola» del tipo di valutazione (?nuova=open_review:<tipo>)
-  // oppure il link a una regola (?regola=<chiave>).
-  const search = useSearch({ strict: false }) as { nuova?: string; regola?: string };
+  // Arrivo da un altro punto: «Aggiungi una regola» del tipo di valutazione (?create=open_review:<tipo>)
+  // oppure il link a una regola (?rule=<chiave>).
+  const search = useSearch({ strict: false }) as { create?: string; rule?: string };
   const navigate = useNavigate();
   const done = useRef("");
   useEffect(() => {
-    if (search.nuova && done.current !== `n:${search.nuova}` && refs.loaded) {
-      done.current = `n:${search.nuova}`;
-      const [kind, ref] = search.nuova.split(":");
+    if (search.create && done.current !== `n:${search.create}` && refs.loaded) {
+      done.current = `n:${search.create}`;
+      const [kind, ref] = search.create.split(":");
       const type = refs.reviewTypes.find((x) => x.key === ref);
       const phase = def.phases.find((p) => /valutaz|assess|review/i.test(p.name))?.name;
       const key = keyFrom(
@@ -1879,16 +1879,16 @@ function Rules({
         ];
       });
       setOpen(rules.length);
-      void navigate({ search: ((s: Record<string, unknown>) => ({ ...s, nuova: undefined })) as never, replace: true });
+      void navigate({ search: ((s: Record<string, unknown>) => ({ ...s, create: undefined })) as never, replace: true });
       setTimeout(() => document.getElementById("editor-rules")?.scrollIntoView({ block: "start" }), 50);
-    } else if (search.regola && done.current !== `r:${search.regola}`) {
-      const i = rules.findIndex((r) => r.key === search.regola);
+    } else if (search.rule && done.current !== `r:${search.rule}`) {
+      const i = rules.findIndex((r) => r.key === search.rule);
       if (i < 0) return;
-      done.current = `r:${search.regola}`;
+      done.current = `r:${search.rule}`;
       setOpen(i);
       setTimeout(() => document.getElementById("editor-rules")?.scrollIntoView({ block: "start" }), 50);
     }
-  }, [search.nuova, search.regola, refs.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [search.create, search.rule, refs.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <section id="editor-rules" className="flex scroll-mt-4 flex-col gap-2">

@@ -74,7 +74,7 @@ export function CabDesk() {
         <Link
           className="btn touch-44 self-start no-underline"
           to="/change/calendar"
-          search={{ vista: "registro", filtro: "decisioni" }}
+          search={{ view: "registro", filter: "decisioni" }}
         >
           {t("scale.inbox")}
         </Link>

@@ -123,19 +123,19 @@ function derogaTarget(
   if (kind === "requirements" && req && !(requestKey && message.includes(`${requestKey}, impatto`)))
     return {
       to: `/e/${req}`,
-      search: { scheda: "dettagli" },
+      search: { tab: "dettagli" },
       label: tr("governance.gatepanel.chiedi_deroga_requisito"),
     };
   if (kind === "requirements" && requestKey)
     return {
       to: `/e/${requestKey}`,
-      search: { scheda: "requisiti" },
+      search: { tab: "requisiti" },
       label: tr("governance.gatepanel.chiedi_deroga_requisito"),
     };
   if (kind === "vulnerabilities")
     return {
       to: "/devsecops/vulnerabilities",
-      search: { vista: "elenco" },
+      search: { view: "elenco" },
       label: tr("governance.gatepanel.chiedi_deroga_vulnerabilita"),
     };
   return null;
@@ -163,10 +163,10 @@ function ChangeFix({ d }: { d: DecisionView }) {
         <Link
           to="/releases"
           search={{
-            pianifica: true,
+            plan: true,
             applicazione: d.application.id,
-            versione: d.version,
-            ambiente: nomeAmbiente(d.environment),
+            version: d.version,
+            environment: nomeAmbiente(d.environment),
           }}
           className="btn min-h-[44px] self-start justify-center py-1 text-[12.5px] no-underline md:min-h-0"
         >
@@ -367,7 +367,7 @@ function ApplicationStatus({ cells, showApp }: { cells: GateCell[]; showApp: boo
       <SectionTitle
         aside={
           showApp ? (
-            <Link to="/e/$key" params={{ key: app.key }} search={{ scheda: "gate" }} className="text-[12px]">
+            <Link to="/e/$key" params={{ key: app.key }} search={{ tab: "gate" }} className="text-[12px]">
               {app.key} · {app.title}
             </Link>
           ) : undefined
@@ -790,7 +790,7 @@ export function DecisionRow({
         <span className="font-semibold">{nomeAmbiente(d.environment)}</span>
         {/* Nome e codice insieme: «Portale clienti · APP-MOB», non solo il codice. */}
         {showApp && (
-          <Link to="/e/$key" params={{ key: d.application.key }} search={{ scheda: "gate" }} className="no-underline">
+          <Link to="/e/$key" params={{ key: d.application.key }} search={{ tab: "gate" }} className="no-underline">
             {d.application.title}
             <span className="font-mono text-[12px] text-muted"> · {d.application.code || d.application.key}</span>
           </Link>
@@ -1013,7 +1013,7 @@ function Overrides({ items, refKey, canRevoke }: { items: OverrideView[]; refKey
               <Link
                 to="/e/$key"
                 params={{ key: o.application.key }}
-                search={{ scheda: "approvazioni" }}
+                search={{ tab: "approvazioni" }}
                 className="self-start text-[12px]"
               >
                 {tr("governance.gatepanel.vedi_l_approvazione")}

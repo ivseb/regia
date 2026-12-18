@@ -94,7 +94,7 @@ export function CabinaPage({
   const navigate = useNavigate();
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   useDropBadSearch(q.error, !!(unit || period), () =>
-    navigate({ to: "/control-room", search: { vista: view === "scorecard" ? "scorecard" : undefined }, replace: true }),
+    navigate({ to: "/control-room", search: { view: view === "scorecard" ? "scorecard" : undefined }, replace: true }),
   );
   return (
     <>
@@ -122,11 +122,11 @@ export function CabinaPage({
                 </Link>
               )}
               {view === "scorecard" ? (
-                <Link to="/control-room" search={{ unita: unit, periodo: period }}>
+                <Link to="/control-room" search={{ unit: unit, period: period }}>
                   {t("controlRoom.view.main")}
                 </Link>
               ) : (
-                <Link to="/control-room" search={{ vista: "scorecard" }}>
+                <Link to="/control-room" search={{ view: "scorecard" }}>
                   {t("budget.rank.tab.scorecard")}
                   {q.data?.ranking.scorecard ? (
                     <span className="ml-1 font-mono text-[11.5px] tabular">v{q.data.ranking.scorecard.version}</span>
@@ -144,7 +144,7 @@ export function CabinaPage({
       {view === "scorecard" ? (
         <>
           <p className="m-0 px-4 pt-3 md:px-7">
-            <Link to="/control-room" search={{ unita: unit, periodo: period }} className="text-accent underline">
+            <Link to="/control-room" search={{ unit: unit, period: period }} className="text-accent underline">
               ‹ {t("controlRoom.view.main")}
             </Link>
           </p>
@@ -320,7 +320,7 @@ function AreaPicker({ unit, period }: { unit?: string; period?: string }) {
   );
   if (!units.data || units.data.items.length === 0) return null;
   const go = (u?: string, p?: string) =>
-    navigate({ to: "/control-room", search: { unita: u || undefined, periodo: u ? p || undefined : undefined } });
+    navigate({ to: "/control-room", search: { unit: u || undefined, period: u ? p || undefined : undefined } });
   return (
     <section aria-label={t("budget.rank.area.title")} className="flex flex-wrap items-end gap-x-3 gap-y-2">
       <Field label={t("budget.rank.area.unit")} className="w-48 max-w-full">
@@ -994,7 +994,7 @@ function RankList(props: {
                               <Link
                                 to="/e/$key"
                                 params={{ key: it.key }}
-                                search={{ scheda: "dettagli" }}
+                                search={{ tab: "dettagli" }}
                                 className="font-semibold text-flag underline"
                               >
                                 {t("work.cabina.row.noSponsor")}
@@ -1008,7 +1008,7 @@ function RankList(props: {
                               key={r}
                               to="/e/$key"
                               params={{ key: it.key }}
-                              search={{ scheda: RISK_TAB[r] ?? "dettagli" }}
+                              search={{ tab: RISK_TAB[r] ?? "dettagli" }}
                               className="pillola pillola-flag no-underline hover:underline max-md:min-h-9"
                             >
                               {t(`work.cabina.risk.${r}`)}

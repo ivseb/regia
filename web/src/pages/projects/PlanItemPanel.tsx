@@ -147,7 +147,7 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
               <Link
                 to="/e/$key"
                 params={{ key: item.project.key }}
-                search={{ scheda: "piano" }}
+                search={{ tab: "piano" }}
                 className="text-accent"
               >
                 {t("projects.cruscotto.change.go")}

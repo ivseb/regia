@@ -424,9 +424,9 @@ export const kb = {
 
   exportUrl: (space: string, o: { page?: string; approved?: boolean; attachments?: boolean }) => {
     const p = new URLSearchParams();
-    if (o.page) p.set("pagina", o.page);
-    if (o.approved) p.set("approvate", "1");
-    if (o.attachments === false) p.set("allegati", "0");
+    if (o.page) p.set("page", o.page);
+    if (o.approved) p.set("approved", "1");
+    if (o.attachments === false) p.set("attachments", "0");
     const qs = p.toString();
     return `/api/v1/kb/spaces/${q(space)}/export${qs ? "?" + qs : ""}`;
   },

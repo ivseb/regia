@@ -205,7 +205,7 @@ export function RationalizationPage() {
                     <AppName a={a} />
                   </span>
                   <span className="text-muted">{a.time ? TIME[a.time] : ""}</span>
-                  <Link to="/architecture/map" search={{ nodo: a.key }} className="text-accent underline">
+                  <Link to="/architecture/map" search={{ node: a.key }} className="text-accent underline">
                     {t("ea.rationalization.dependents", { count: a.dependents })}
                   </Link>
                 </p>

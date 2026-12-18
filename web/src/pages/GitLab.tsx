@@ -57,7 +57,7 @@ const TRIGGER: Record<GLRun["trigger"], Key> = {
   webhook: "gitlab.trigger.webhook",
 };
 
-type Search = { tab?: GitLabTab; sel?: string; integrazione?: string };
+type Search = { tab?: GitLabTab; sel?: string; integration?: string };
 
 export function GitLabPage({ tab, sel, integration }: { tab: GitLabTab; sel?: string; integration?: string }) {
   const t = useT();
@@ -97,7 +97,7 @@ export function GitLabPage({ tab, sel, integration }: { tab: GitLabTab; sel?: st
             <Link
               key={k}
               to={PATH}
-              search={{ tab: k, integrazione: integration }}
+              search={{ tab: k, integration: integration }}
               role="tab"
               aria-selected={tab === k}
               className={`shrink-0 pb-2.5 no-underline ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
@@ -131,12 +131,12 @@ export function GitLabPage({ tab, sel, integration }: { tab: GitLabTab; sel?: st
         </p>
       )}
       {tab === "progetti" && current && (
-        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integrazione: id })}>
+        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <ProjectsTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
       {tab === "sincronizzazioni" && current && (
-        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integrazione: id })}>
+        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <SyncTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
@@ -650,7 +650,7 @@ function Steps({ it, tested }: { it: GLIntegration; tested: GLTestResult | null 
                 <span className="font-normal text-muted">
                   —{" "}
                   {s.to ? (
-                    <Link to={PATH} search={{ tab: s.to.tab, integrazione: it.id }}>
+                    <Link to={PATH} search={{ tab: s.to.tab, integration: it.id }}>
                       {s.hint}
                     </Link>
                   ) : (
@@ -709,10 +709,10 @@ function IntegrationPanel({
         <button className="btn btn-primary py-1.5" disabled={test.isPending} onClick={() => test.mutate()}>
           {test.isPending ? t("gitlab.testing") : t("gitlab.test")}
         </button>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "progetti", integrazione: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "progetti", integration: it.id }}>
           {t("gitlab.tab.progetti")}
         </Link>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integrazione: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integration: it.id }}>
           {t("gitlab.tab.sincronizzazioni")}
         </Link>
       </div>

@@ -202,14 +202,14 @@ function DeliveryBlock({ refKey, detail, open }: { refKey: string; detail: Eleme
               <dd className="m-0 flex gap-3 border-b border-hair py-2">
                 <Link
                   to="/delivery/board"
-                  search={{ spazio: d.space.key }}
+                  search={{ space: d.space.key }}
                   className="text-accent no-underline hover:underline"
                 >
                   {t("work.worksections.board", { key: d.space.key })}
                 </Link>
                 <Link
                   to="/delivery/backlog"
-                  search={{ spazio: d.space.key }}
+                  search={{ space: d.space.key }}
                   className="text-accent no-underline hover:underline"
                 >
                   {t("work.worksections.backlog")}

@@ -48,7 +48,7 @@ export function PrivacyPage({ tab }: { tab: PrivacyTab }) {
               <Link
                 key={k}
                 to="/privacy"
-                search={{ scheda: k === "panoramica" ? undefined : k }}
+                search={{ tab: k === "panoramica" ? undefined : k }}
                 role="tab"
                 aria-selected={tab === k}
                 className={subTabClass(tab === k)}
@@ -97,7 +97,7 @@ function Tile({ n, label, to, hot }: { n: number; label: string; to: PrivacyTab;
   return (
     <Link
       to="/privacy"
-      search={{ scheda: to === "panoramica" ? undefined : to }}
+      search={{ tab: to === "panoramica" ? undefined : to }}
       className={`flex min-h-[44px] min-w-0 flex-col gap-0.5 border-l pl-3 text-fg no-underline hover:[&>span:last-child]:underline ${hot && n > 0 ? "border-flag" : "border-hair"}`}
     >
       <span className={`text-[26px] font-bold leading-none tabular ${hot && n > 0 ? "text-flag" : ""}`}>{n}</span>
@@ -157,7 +157,7 @@ function HomeTab({
               </li>
             ))}
           </ul>
-          <Link to="/privacy" search={{ scheda: "violazioni" }} className="inline-flex min-h-[44px] items-center">
+          <Link to="/privacy" search={{ tab: "violazioni" }} className="inline-flex min-h-[44px] items-center">
             {t("governance.privacy.home.allBreaches")}
           </Link>
         </Block>
@@ -171,7 +171,7 @@ function HomeTab({
               </li>
             ))}
           </ul>
-          <Link to="/privacy" search={{ scheda: "violazioni" }} className="inline-flex min-h-[44px] items-center">
+          <Link to="/privacy" search={{ tab: "violazioni" }} className="inline-flex min-h-[44px] items-center">
             {t("privacy.page.valutaOra")}
           </Link>
         </Block>
@@ -220,7 +220,7 @@ function HomeTab({
         <Block title={t("governance.privacy.home.unlinkedTitle")} count={c.unlinked_apps}>
           <UnlinkedRows apps={h.unlinked} canWrite={canWrite} onNew={onNew} />
           {c.unlinked_apps > h.unlinked.length && (
-            <Link to="/privacy" search={{ scheda: "flussi" }} className="inline-flex min-h-[44px] items-center">
+            <Link to="/privacy" search={{ tab: "flussi" }} className="inline-flex min-h-[44px] items-center">
               {t("governance.privacy.home.allUnlinked", { count: c.unlinked_apps })}
             </Link>
           )}

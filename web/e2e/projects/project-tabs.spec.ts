@@ -49,7 +49,7 @@ test("progetto con un'approvazione in corso: a 1440 px nessuna scheda è tagliat
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page, "admin");
-  await page.goto(`/e/${p.key}?scheda=approvazioni`);
+  await page.goto(`/e/${p.key}?tab=approvazioni`);
   const nav = page.getByTestId("schede-gruppi");
   await expect(nav.getByRole("tab", { name: /^Approvazioni/ })).toHaveAttribute("aria-selected", "true");
   await expect(nav.getByRole("button", { name: "Storia", exact: true })).toBeVisible();
@@ -85,7 +85,7 @@ test("progetto con un'approvazione in corso: a 1440 px nessuna scheda è tagliat
 
   // Sul telefono la riga scorre (la scheda aperta è in vista, l'ultima si raggiunge), la pagina no.
   await page.setViewportSize({ width: 375, height: 800 });
-  await page.goto(`/e/${p.key}?scheda=approvazioni`);
+  await page.goto(`/e/${p.key}?tab=approvazioni`);
   const aperta = nav.getByRole("tab", { name: /^Approvazioni/ });
   await expect(aperta).toHaveAttribute("aria-selected", "true");
   await expect(aperta).toBeInViewport({ ratio: 1 });
@@ -105,7 +105,7 @@ test("progetto con un'approvazione in corso: a 1440 px nessuna scheda è tagliat
     .getByRole("option", { name: /^Attività/ })
     .first()
     .click();
-  await expect(page).toHaveURL(/scheda=attivita/);
+  await expect(page).toHaveURL(/tab=attivita/);
   await expect(nav.getByRole("tab", { name: /^Attività/ })).toHaveAttribute("aria-selected", "true");
   await expectNoHorizontalScroll(page);
 });

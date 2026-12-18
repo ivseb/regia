@@ -28,7 +28,7 @@ test("una voce che porta speso e impegnato oltre il budget approvato lo dice a c
   await expect(avviso).toContainText("oltre il budget approvato");
   await page.screenshot({ path: test.info().outputPath("voce-sforamento.png"), fullPage: true });
 
-  await page.goto(`/e/${r.key}?scheda=dettagli`);
+  await page.goto(`/e/${r.key}?tab=dettagli`);
   await expect(page.getByTestId("richiesta-sforamento")).toContainText(/superano il budget approvato di .*2\.500/);
   await page.setViewportSize({ width: 375, height: 800 });
   await expect(page.getByTestId("richiesta-sforamento")).toBeVisible();

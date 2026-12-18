@@ -56,7 +56,7 @@ export function OpenConditions({ refKey, withRequest = false }: { refKey: string
               <Link
                 to="/e/$key"
                 params={{ key: c.request.key }}
-                search={{ scheda: "approvazioni" }}
+                search={{ tab: "approvazioni" }}
                 className="font-mono text-[12px]"
               >
                 {c.request.key}
@@ -69,7 +69,7 @@ export function OpenConditions({ refKey, withRequest = false }: { refKey: string
         <Link
           to="/e/$key"
           params={{ key: refKey }}
-          search={{ scheda: "approvazioni" }}
+          search={{ tab: "approvazioni" }}
           className="self-start text-[12.5px] text-accent underline"
         >
           {t("committees.openConditions.open")}

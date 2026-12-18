@@ -478,7 +478,7 @@ function Decisions({ items, onDone }: { items: TodoDecision[]; onDone: (m: DoneM
 /** Dove si legge (e si decide) ciò che si approva: la scheda dell'elemento o, per un trasferimento tra due aree, il budget. */
 const doveSiDecide = (d: Pick<TodoDecision, "element_key">) =>
   d.element_key
-    ? ({ to: "/e/$key", params: { key: d.element_key }, search: { scheda: "approvazioni" } } as const)
+    ? ({ to: "/e/$key", params: { key: d.element_key }, search: { tab: "approvazioni" } } as const)
     : ({ to: "/budget" } as const);
 
 function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => void }) {
@@ -586,7 +586,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
             <Link
               to="/e/$key"
               params={{ key: d.element_key }}
-              search={{ scheda: "approvazioni" }}
+              search={{ tab: "approvazioni" }}
               className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline max-md:py-2"
             >
               {d.element_key}
@@ -914,7 +914,7 @@ function Verifications({ items }: { items: TodoVerify[] }) {
                   <Link
                     to="/e/$key"
                     params={{ key: v.requirement_key }}
-                    search={{ scheda: "dettagli" }}
+                    search={{ tab: "dettagli" }}
                     className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline max-md:py-2"
                   >
                     {v.requirement_key}
@@ -922,7 +922,7 @@ function Verifications({ items }: { items: TodoVerify[] }) {
                   <Link
                     to="/e/$key"
                     params={{ key: v.requirement_key }}
-                    search={{ scheda: "dettagli" }}
+                    search={{ tab: "dettagli" }}
                     className="touch-44 inline-flex items-center text-[15px] font-semibold text-fg no-underline hover:underline md:min-h-0"
                   >
                     {v.title}
@@ -946,7 +946,7 @@ function Verifications({ items }: { items: TodoVerify[] }) {
               <Link
                 to="/e/$key"
                 params={{ key: v.requirement_key }}
-                search={{ scheda: "dettagli" }}
+                search={{ tab: "dettagli" }}
                 className="btn touch-44 no-underline"
               >
                 {t("todo.verify.open")}
@@ -1208,7 +1208,7 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
                   <button className="btn btn-primary" disabled={submit.isPending} onClick={() => submit.mutate(w)}>
                     {t("todo.time.sendButton")}
                   </button>
-                  <Link to="/time" search={{ settimana: w.week }} className="btn btn-quiet no-underline">
+                  <Link to="/time" search={{ week: w.week }} className="btn btn-quiet no-underline">
                     {t("todo.time.open")}
                   </Link>
                 </div>
@@ -1229,7 +1229,7 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
                     <Link
                       to="/e/$key"
                       params={{ key: r.key }}
-                      search={{ scheda: "stato" }}
+                      search={{ tab: "stato" }}
                       className="font-mono text-[12.5px] font-medium text-accent no-underline hover:underline max-md:py-2"
                     >
                       {r.key}
@@ -1237,7 +1237,7 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
                     <Link
                       to="/e/$key"
                       params={{ key: r.key }}
-                      search={{ scheda: "stato" }}
+                      search={{ tab: "stato" }}
                       className="touch-44 inline-flex items-center text-[15px] font-semibold text-fg no-underline hover:underline"
                     >
                       {t("todo.report.title", { title: r.title })}
@@ -1258,7 +1258,7 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
               <Link
                 to="/e/$key"
                 params={{ key: r.key }}
-                search={{ scheda: "stato" }}
+                search={{ tab: "stato" }}
                 className="btn self-start no-underline"
               >
                 {r.draft ? t("todo.report.continue") : t("todo.report.write")}
@@ -1340,7 +1340,7 @@ function CorrectWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string
           <button className="btn" onClick={() => setMode("keep")}>
             {t("todo.time.keepClosed")}
           </button>
-          <Link to="/time" search={{ settimana: w.week, persona: w.member_id }} className="btn btn-quiet no-underline">
+          <Link to="/time" search={{ week: w.week, person: w.member_id }} className="btn btn-quiet no-underline">
             {t("todo.ts.open")}
           </Link>
         </div>
@@ -1436,7 +1436,7 @@ function DecideWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string)
             {/* Mentre si scrive il motivo il timesheet resta a portata di mano. */}
             <Link
               to="/time"
-              search={{ settimana: w.week, persona: w.member_id }}
+              search={{ week: w.week, person: w.member_id }}
               className="btn btn-quiet no-underline"
             >
               {t("todo.ts.open")}
@@ -1451,7 +1451,7 @@ function DecideWeek({ week: w, onDone }: { week: TodoWeek; onDone: (msg: string)
           <button className="btn" onClick={() => setRejecting(true)}>
             {t("todo.ts.reject")}
           </button>
-          <Link to="/time" search={{ settimana: w.week, persona: w.member_id }} className="btn btn-quiet no-underline">
+          <Link to="/time" search={{ week: w.week, person: w.member_id }} className="btn btn-quiet no-underline">
             {t("todo.ts.open")}
           </Link>
         </div>

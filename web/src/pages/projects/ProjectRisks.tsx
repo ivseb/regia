@@ -53,7 +53,7 @@ export function RiskAdd({ refKey }: { refKey: string }) {
         {canCreate && (
           <Link
             to="/risks"
-            search={{ tab: "rischi", segnala: true, per: refKey }}
+            search={{ tab: "rischi", report: true, element: refKey }}
             className="btn touch-44 no-underline"
             data-testid="rischi-nuovo"
           >

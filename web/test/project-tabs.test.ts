@@ -1,5 +1,5 @@
 // Le schede del progetto raggruppate per domanda: ogni vecchia scheda sta in un gruppo, così i vecchi indirizzi
-// «?scheda=<scheda>» aprono il gruppo giusto con la scheda giusta.
+// «?tab=<scheda>» aprono il gruppo giusto con la scheda giusta.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GRUPPI_PROGETTO, gruppoDi, raggruppa } from "../src/pages/tabGroups.ts";

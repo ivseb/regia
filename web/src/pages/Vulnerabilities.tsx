@@ -1,5 +1,5 @@
 import { useHistoryPage } from "../components/HistoryPages";
-// Vulnerabilità, viste di dettaglio (/devsecops/vulnerabilities?vista=…): l'elenco completo con le azioni in
+// Vulnerabilità, viste di dettaglio (/devsecops/vulnerabilities?view=…): l'elenco completo con le azioni in
 // blocco, la ricerca per CVE, le correzioni giudicate, le decisioni (eccezioni e dichiarazioni VEX), le campagne
 // e le azioni chieste ai repository. Si parte da devsecops/Interventions.tsx, che dice che cosa fare.
 // I dati vengono dai report delle pipeline: Regia non esegue scansioni.
@@ -208,7 +208,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
               <Link
                 to="/e/$key"
                 params={{ key: x.application_key }}
-                search={{ scheda: "produzione" }}
+                search={{ tab: "produzione" }}
                 className="self-start text-[12.5px]"
               >
                 {tr("governance.vulnerabilities.apri_in_produzione", { application: x.application ?? "" })}
@@ -497,7 +497,7 @@ function Row({
               <Link
                 to="/e/$key"
                 params={{ key: it.application_key }}
-                search={{ scheda: "produzione" }}
+                search={{ tab: "produzione" }}
                 className="font-medium no-underline"
               >
                 {it.application}
@@ -1059,7 +1059,7 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
               <Link
                 to="/e/$key"
                 params={{ key: e.application_key }}
-                search={{ scheda: "approvazioni" }}
+                search={{ tab: "approvazioni" }}
                 className="font-medium"
               >
                 {e.application}
@@ -1236,7 +1236,7 @@ const PAGE = 25;
 
 type Vista = "elenco" | "cve" | "correzioni" | "eccezioni" | "campagne" | "operazioni";
 /** Indirizzo della pagina: q (filtro iniziale), vista, la CVE, la correzione, l'operazione e la campagna aperte. */
-type PageSearch = { q?: string; vista?: Vista; cve?: string; fx?: string; op?: string; cmp?: string };
+type PageSearch = { q?: string; view?: Vista; cve?: string; fx?: string; op?: string; cmp?: string };
 
 /** Le viste di dettaglio: si aprono da «Vulnerabilità» (devsecops/Interventions.tsx), che dice che cosa fare. */
 const SCHEDE: { key: Vista; label: string }[] = [
@@ -1291,11 +1291,11 @@ export function VulnerabilitiesPage() {
   const canRead = reads(tenant?.permissions ?? [], "vuln.read");
   const leadsTeam = !canRead && !!tenant?.leads_team;
   const view: Vista =
-    only && search.vista === "operazioni"
+    only && search.view === "operazioni"
       ? "elenco"
       : canRead
-        ? (search.vista ?? "elenco")
-        : leadsTeam && search.vista === "eccezioni"
+        ? (search.view ?? "elenco")
+        : leadsTeam && search.view === "eccezioni"
           ? "eccezioni"
           : "elenco";
   const openCve = search.cve ?? "";
@@ -1307,7 +1307,7 @@ export function VulnerabilitiesPage() {
       to: "/devsecops/vulnerabilities",
       search: {
         q: search.q,
-        vista: v,
+        view: v,
         cve: v === "cve" && open ? open : undefined,
         fx: v === "correzioni" && open ? open : undefined,
         op: v === "operazioni" && open ? open : undefined,

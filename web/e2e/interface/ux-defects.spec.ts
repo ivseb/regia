@@ -18,7 +18,7 @@ test("404 dentro la shell: pagina con stile e link per ripartire", async ({ page
 test("board su telefono: si apre sulla prima colonna con schede", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "dev");
-  await page.goto("/delivery/board?spazio=WEB");
+  await page.goto("/delivery/board?space=WEB");
   const tabs = page.getByRole("tablist", { name: "Colonne" }).getByRole("tab");
   await expect(tabs.first()).toBeVisible();
   const all = await tabs.allInnerTexts();
@@ -31,7 +31,7 @@ test("sprint: chi ha la sola lettura non vede i pulsanti e il server rifiuta", a
   // Il referente del team Web (ruolo di sola lettura) gestisce gli sprint del suo team e li
   // riempie: vede «Nuovo sprint», «Nuovo elemento» e nessun riquadro di sola lettura.
   await login(page, "lead");
-  await page.goto("/delivery/backlog?spazio=WEB");
+  await page.goto("/delivery/backlog?space=WEB");
   await expect(page.getByRole("heading", { name: "Backlog e sprint" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Nuovo sprint" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Nuovo elemento" })).toBeVisible();
@@ -40,7 +40,7 @@ test("sprint: chi ha la sola lettura non vede i pulsanti e il server rifiuta", a
   // Chi legge e basta, senza guidare il team, non vede i pulsanti e il server rifiuta.
   await page.context().clearCookies();
   await login(page, "sponsor");
-  await page.goto("/delivery/backlog?spazio=WEB");
+  await page.goto("/delivery/backlog?space=WEB");
   await expect(page.getByRole("heading", { name: "Backlog e sprint" })).toBeVisible();
   await expect(page.getByRole("region").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Nuovo sprint" })).toHaveCount(0);

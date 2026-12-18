@@ -14,12 +14,12 @@ test("in fondo allo storico ritrovo la versione, il change e il piano", async ({
   await page.goto("/releases?elenco=true");
   await expect(page.locator("main tbody tr")).toHaveCount(25);
   await page.getByTestId("page-controls").getByRole("button", { name: "Avanti" }).click();
-  await expect(page).toHaveURL(/pagina=2/);
+  await expect(page).toHaveURL(/page=2/);
   const field = page.getByRole("searchbox", { name: "Versione, servizio o applicazione" });
   await field.fill("storico-5000");
   await field.press("Enter");
   await expect(page.locator("main tbody")).toContainText("storico-5000");
-  await expect(page).not.toHaveURL(/pagina=2/);
+  await expect(page).not.toHaveURL(/page=2/);
   await page.getByTestId("filtro-applicazione").click();
   const list = page.getByRole("listbox");
   await expect(list).toBeVisible();
@@ -27,7 +27,7 @@ test("in fondo allo storico ritrovo la versione, il change e il piano", async ({
   await page.keyboard.type("SC-500");
   await expect(list.getByRole("option", { name: /SC-500/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.goto("/change/calendar?vista=registro&filtro=conclusi");
+  await page.goto("/change/calendar?view=registro&filter=conclusi");
   const entries = page.getByTestId("change-register");
   await expect(entries.getByRole("link")).toHaveCount(25);
   await entries.getByRole("button", { name: "Avanti" }).click();
@@ -36,7 +36,7 @@ test("in fondo allo storico ritrovo la versione, il change e il piano", async ({
   await entries.getByRole("searchbox").press("Enter");
   await expect(entries.getByRole("link")).toHaveCount(1);
   await expect(entries.getByRole("link")).toContainText("CHG-130000");
-  await page.goto("/releases?vista=pianificazione&filtro=piano-500");
+  await page.goto("/releases?view=pianificazione&filter=piano-500");
   await expect(page.locator("main article")).toContainText("piano-500");
   const exact = await call(page.request, "GET", "/api/v1/devsecops/releases?change=CHG-10050&exact=1");
   expect(exact.items).toHaveLength(0);
@@ -61,7 +61,7 @@ test("il filtro cerca anche oltre la prima pagina di catalogo, progetti e dipend
 
 for (const path of [
   "/releases",
-  "/releases?vista=pianificazione",
+  "/releases?view=pianificazione",
   "/architecture",
   "/architecture/dependencies",
   "/architecture/rationalization",

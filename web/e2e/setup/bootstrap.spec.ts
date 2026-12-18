@@ -64,7 +64,7 @@ test("accesso da /login mantiene la destinazione interna e la query", async ({ p
   await page.getByLabel("Email").fill("dm@demo.test");
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Accedi", exact: true }).click();
-  await expect(page).toHaveURL(/\/requests\?vista=tabella$/);
+  await expect(page).toHaveURL(/\/requests\?view=tabella$/);
   await expect(page.getByRole("heading", { name: "Richieste", level: 1 })).toBeVisible();
   expect(preferences.length).toBeLessThanOrEqual(1);
 });

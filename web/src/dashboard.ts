@@ -73,7 +73,7 @@ export type Solo = (typeof SOLO)[number];
 export type Gruppo = "area" | "asset" | "app";
 
 /** I filtri della pagina. env assente: la produzione; «tutti»: ogni ambiente; altrimenti il nome. */
-export type FiltriCruscotto = { asset?: string; area?: string; env?: string; app?: string; solo?: Solo };
+export type FiltriCruscotto = { asset?: string; area?: string; env?: string; app?: string; only?: Solo };
 
 export const bloccata = (x: InstallazioneOggi) => x.checks === "failed" || x.checks === "exception";
 export const daAnalizzare = (x: InstallazioneOggi) => !x.today || x.old_scan;
@@ -87,7 +87,7 @@ const PROVA: Record<Solo, (x: InstallazioneOggi) => boolean> = {
 };
 
 /** L'indirizzo della pagina: i filtri, come raggruppare la griglia e il periodo. */
-export type CruscottoSearch = FiltriCruscotto & { per?: Gruppo; giorni?: Periodo };
+export type CruscottoSearch = FiltriCruscotto & { by?: Gruppo; days?: Periodo };
 
 const inAmbiente = (x: InstallazioneOggi, env?: string) =>
   !env ? x.production : env === "tutti" || x.environment === env;
@@ -105,7 +105,7 @@ export function filtra(
       (!vale("asset") || !f.asset || x.assets.includes(f.asset)) &&
       (!vale("area") || !f.area || (x.team_id ?? "nessuna") === f.area) &&
       (!vale("app") || !f.app || (x.application_ref ?? x.service_id) === f.app) &&
-      (!vale("solo") || !f.solo || PROVA[f.solo](x)),
+      (!vale("only") || !f.only || PROVA[f.only](x)),
   );
 }
 

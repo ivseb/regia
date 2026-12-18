@@ -35,11 +35,11 @@ test("Moduli · 25 viste isolate, pagine complementari e ripristino", async ({ p
   await only("knowledge");
   await post("kb/spaces", { key: "ADMOD", name: "Procedure" });
   const doc = (await post("kb/spaces/ADMOD/pages", { title: "Guida rinnovi", body: "Procedura operativa." })).page;
-  const docTab = "/e/" + pj.key + "?scheda=documenti";
+  const docTab = "/e/" + pj.key + "?tab=documenti";
   const workPackage = "/e/" + wp.key;
   const paths: Record<string, string[]> = {
     discovery: ["/discovery"],
-    projects: ["/projects", docTab, "/e/" + pj.key + "?scheda=requisiti", workPackage],
+    projects: ["/projects", docTab, "/e/" + pj.key + "?tab=requisiti", workPackage],
     knowledge: ["/documents", "/documents/" + doc.key],
     work: ["/delivery/board", "/delivery/backlog"],
     demand: ["/requests", "/requests/new", "/governance"],

@@ -45,7 +45,7 @@ test("la visita segue DEM-3 dalla richiesta alla certificazione", async ({ page 
   await expect(dlg).toBeVisible();
   await expect(dlg).toHaveAttribute("aria-modal", "false");
   await expect(dlg).toContainText("DEM-3 «Portale clienti B2B, seconda fase»");
-  await expect(page).toHaveURL(/\/e\/DEM-3\?scheda=sintesi/);
+  await expect(page).toHaveURL(/\/e\/DEM-3\?tab=sintesi/);
   await expect(page.getByRole("heading", { name: /Portale clienti B2B, seconda fase/, level: 1 })).toBeVisible();
   await expect(dlg.getByRole("button", { name: "Indietro" })).toBeDisabled();
   // Il fuoco va sul titolo del fumetto: il lettore di schermo annuncia il passo.
@@ -54,23 +54,23 @@ test("la visita segue DEM-3 dalla richiesta alla certificazione", async ({ page 
   const next = () => tour(page).getByRole("button", { name: "Avanti" }).click();
   await next();
   await expectStep(page, 2, /Le valutazioni/);
-  await expect(page).toHaveURL(/\/e\/DEM-3\?scheda=valutazioni/);
+  await expect(page).toHaveURL(/\/e\/DEM-3\?tab=valutazioni/);
   await expect(page.getByRole("tab", { name: /Valutazioni/ })).toHaveAttribute("aria-selected", "true");
 
   await next();
   await expectStep(page, 3, /Gli impatti/);
-  await expect(page).toHaveURL(/scheda=piano/);
+  await expect(page).toHaveURL(/tab=piano/);
 
   await next();
   await expectStep(page, 4, /L'approvazione/);
-  await expect(page).toHaveURL(/scheda=approvazioni/);
+  await expect(page).toHaveURL(/tab=approvazioni/);
 
   // Il comitato ha approvato DEM-3 (scripts/dev-demo-project.sh): il passo apre il progetto, sui
   // work package delle applicazioni impattate.
   await next();
   await expectStep(page, 5, /Il progetto/);
   await expect(tour(page)).not.toContainText("non è ancora approvata");
-  await expect(page).toHaveURL(/\/e\/PRJ-\d+\?scheda=wp/);
+  await expect(page).toHaveURL(/\/e\/PRJ-\d+\?tab=wp/);
   await expect(page.getByRole("heading", { name: /Portale clienti B2B, seconda fase/, level: 1 })).toBeVisible();
   await expect(page.getByRole("tab", { name: /Work package/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tabpanel")).toContainText("Frontend area riservata");
@@ -127,10 +127,10 @@ test("dal pannello «?» e da tastiera: frecce per i passi, Esc per uscire", asy
 
   await page.keyboard.press("ArrowRight");
   await expectStep(page, 2, /Le valutazioni/);
-  await expect(page).toHaveURL(/scheda=valutazioni/);
+  await expect(page).toHaveURL(/tab=valutazioni/);
   await page.keyboard.press("ArrowLeft");
   await expectStep(page, 1, /Tutto parte da una richiesta/);
-  await expect(page).toHaveURL(/scheda=sintesi/);
+  await expect(page).toHaveURL(/tab=sintesi/);
   await expect(tour(page).getByRole("heading", { level: 2 })).toBeFocused();
   // Con Tab dal titolo si arriva ai pulsanti («Indietro» è spento al primo passo).
   await page.keyboard.press("Tab");

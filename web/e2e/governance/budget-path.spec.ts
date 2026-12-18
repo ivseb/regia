@@ -40,13 +40,13 @@ test("dalla richiesta al budget in approvazione: richiesta ed esercizio già sce
   const { req } = await apiAs(playwright, baseURL!, "finanza");
   const s = await setup(req, (await apiAs(playwright, baseURL!, "admin")).req);
   await login(page, "finanza");
-  await page.goto(`/e/${s.key}?scheda=dettagli`);
+  await page.goto(`/e/${s.key}?tab=dettagli`);
   const go = page.getByTestId("prepara-budget");
   await expect(go).toHaveText("Prepara il budget");
   await go.click();
 
   // In Finanza: l'esercizio del periodo della richiesta, il modulo aperto con la richiesta scelta.
-  await expect(page).toHaveURL(new RegExp(`/finance\\?richiesta=${s.key}`));
+  await expect(page).toHaveURL(new RegExp(`/finance\\?request=${s.key}`));
   await expect(page.getByRole("combobox", { name: "Esercizio", exact: true })).toContainText(s.fyName);
   const form = page.getByTestId("nuovo-budget");
   await expect(form).toBeVisible();
@@ -67,7 +67,7 @@ test("dalla richiesta al budget in approvazione: richiesta ed esercizio già sce
   expect(items[0].total_cents).toBe(150_000);
 
   // Con il budget in approvazione il pulsante non c'è più.
-  await page.goto(`/e/${s.key}?scheda=dettagli`);
+  await page.goto(`/e/${s.key}?tab=dettagli`);
   await expect(page.getByRole("region", { name: "Budget e costi" })).toBeVisible();
   await expect(page.getByTestId("prepara-budget")).toHaveCount(0);
 });
@@ -89,7 +89,7 @@ test("una bozza lasciata a metà si riapre dalla richiesta, pronta da inviare", 
   });
 
   await login(page, "finanza");
-  await page.goto(`/e/${s.key}?scheda=dettagli`);
+  await page.goto(`/e/${s.key}?tab=dettagli`);
   const go = page.getByTestId("prepara-budget");
   await expect(go).toHaveText("Completa il budget");
   await go.click();

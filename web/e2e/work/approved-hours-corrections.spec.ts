@@ -45,7 +45,7 @@ test("ore approvate: la persona chiede la correzione e chi ha approvato riapre l
   // La persona: la settimana è chiusa, ma dice come correggerla.
   const motivo = uniq("Il martedì erano 4 ore");
   await login(page, "dev");
-  await page.goto(`/time?settimana=${week}`);
+  await page.goto(`/time?week=${week}`);
   await expect(page.getByText(/la richiesta arriva a chi l'ha approvata/)).toBeVisible();
   await page.getByRole("button", { name: "Chiedi una correzione" }).click();
   const dialogo = page.getByRole("dialog");
@@ -100,7 +100,7 @@ test("il referente del team in sola lettura gestisce gli sprint e riapre quello 
   await call(lead.req, "POST", `/api/v1/work/sprints/${sprint.key}/close`, { move_to: "backlog" });
 
   await login(page, "lead");
-  await page.goto(`/delivery/backlog?spazio=${space}`);
+  await page.goto(`/delivery/backlog?space=${space}`);
   await expect(page.getByRole("heading", { name: "Backlog e sprint" })).toBeVisible();
   // Il referente riempie anche lo sprint: niente riquadro di sola lettura,
   // può creare le card del suo spazio.
@@ -146,7 +146,7 @@ test("vulnerabilità: chi fa sicurezza riapre una chiusa con il motivo", async (
   });
 
   await login(page, "sicurezza");
-  await page.goto("/devsecops/vulnerabilities?vista=elenco");
+  await page.goto("/devsecops/vulnerabilities?view=elenco");
   await page.getByRole("button", { name: "Chiuse e risolte" }).click();
   await page
     .getByRole("checkbox", { name: new RegExp(scelta.cve) })

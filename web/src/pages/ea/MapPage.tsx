@@ -154,7 +154,7 @@ function GraphExplorer({ graph, focus }: { graph: Graph; focus?: string }) {
     },
   });
 
-  // Prima apertura e cambi di layout: vista adattata; con ?nodo= si parte dal nodo.
+  // Prima apertura e cambi di layout: vista adattata; con ?node= si parte dal nodo.
   const fitted = useRef("");
   useEffect(() => {
     const sig = `${layoutKind}:${relayout}`;

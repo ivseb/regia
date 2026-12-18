@@ -288,22 +288,22 @@ func TestGRCRischi(t *testing.T) {
 	if n := len(reg("")); n != 3 {
 		t.Fatalf("registro: %d rischi", n)
 	}
-	if it := reg("?oltre_soglia=true"); len(it) != 1 || obj(it[0])["key"] != r2Key {
+	if it := reg("?over_threshold=true"); len(it) != 1 || obj(it[0])["key"] != r2Key {
 		t.Fatalf("filtro oltre la soglia: %v", it)
 	}
-	if it := reg("?trattamento=accettare"); len(it) != 2 {
+	if it := reg("?treatment=accettare"); len(it) != 2 {
 		t.Fatalf("filtro trattamento: %d", len(it))
 	}
-	if it := reg("?livello=medio&categoria=Terze%20parti"); len(it) != 1 || obj(it[0])["key"] != r1Key {
+	if it := reg("?level=medio&category=Terze%20parti"); len(it) != 1 || obj(it[0])["key"] != r1Key {
 		t.Fatalf("filtro livello e categoria: %v", it)
 	}
-	if it := reg("?collegato=" + apps["REP"]); len(it) != 1 || obj(it[0])["key"] != r3Key {
+	if it := reg("?linked=" + apps["REP"]); len(it) != 1 || obj(it[0])["key"] != r3Key {
 		t.Fatalf("filtro per applicazione collegata: %v", it)
 	}
-	if it := reg("?fase=In%20trattamento"); len(it) != 1 {
+	if it := reg("?stage=In%20trattamento"); len(it) != 1 {
 		t.Fatalf("filtro per fase: %v", it)
 	}
-	out := revisore.raw("/api/v1/risks.csv?oltre_soglia=true", http.StatusOK)
+	out := revisore.raw("/api/v1/risks.csv?over_threshold=true", http.StatusOK)
 	if lines := strings.Split(strings.TrimSpace(out), "\n"); len(lines) != 2 || !strings.Contains(lines[0], "Punteggio residuo") || !strings.Contains(lines[1], r2Key) {
 		t.Fatalf("export del registro dei rischi: %q", out)
 	}
@@ -351,7 +351,7 @@ func TestGRCRischi(t *testing.T) {
 		p2["critical"] != false {
 		t.Fatalf("criticità calcolata: %v %v / %v", p1["critical"], p1["critical_reason"], p2["critical"])
 	}
-	if crit := list(revisore.do("GET", "/api/v1/ict/providers?critici=true", nil, http.StatusOK)["items"]); len(crit) != 1 || obj(crit[0])["key"] != p1Key {
+	if crit := list(revisore.do("GET", "/api/v1/ict/providers?critical=true", nil, http.StatusOK)["items"]); len(crit) != 1 || obj(crit[0])["key"] != p1Key {
 		t.Fatalf("fornitori critici: %v", crit)
 	}
 	if f := rm1.do("POST", "/api/v1/conditions/check", map[string]any{"condition": "critico: sì funzioni_critiche: 1 paese: IT", "element": p1Key}, http.StatusOK); f["result"] != true {
@@ -396,7 +396,7 @@ func TestGRCRischi(t *testing.T) {
 	if p := revisore.do("GET", "/api/v1/ict/providers/"+p2Key, nil, http.StatusOK); p["critical"] != true || !strings.Contains(p["critical_reason"].(string), "contratto") {
 		t.Fatalf("fornitore critico per contratto: %v %v", p["critical"], p["critical_reason"])
 	}
-	if exp := list(revisore.do("GET", "/api/v1/ict/contracts?in_scadenza=true", nil, http.StatusOK)["items"]); len(exp) != 1 || obj(exp[0])["reference"] != "C-2025-07" {
+	if exp := list(revisore.do("GET", "/api/v1/ict/contracts?expiring=true", nil, http.StatusOK)["items"]); len(exp) != 1 || obj(exp[0])["reference"] != "C-2025-07" {
 		t.Fatalf("contratti in scadenza: %v", exp)
 	}
 	// Il job avvisa una volta sola; il contratto lontano no.

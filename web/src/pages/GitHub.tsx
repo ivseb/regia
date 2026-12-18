@@ -55,10 +55,10 @@ const TRIGGER: Record<Run["trigger"], Key> = {
   webhook: "github.trigger.webhook",
 };
 
-type Search = { tab?: GitHubTab; sel?: string; integrazione?: string; app?: string; motivo?: string; tipo?: string };
+type Search = { tab?: GitHubTab; sel?: string; integration?: string; app?: string; reason?: string; kind?: string };
 
 /** L'esito del ritorno da GitHub dopo la creazione o l'installazione di una App. */
-export type AppReturn = { app?: string; motivo?: string; tipo?: string };
+export type AppReturn = { app?: string; reason?: string; kind?: string };
 
 export function GitHubPage({
   tab,
@@ -108,7 +108,7 @@ export function GitHubPage({
             <Link
               key={k}
               to={PATH}
-              search={{ tab: k, integrazione: integration }}
+              search={{ tab: k, integration: integration }}
               role="tab"
               aria-selected={tab === k}
               className={`shrink-0 pb-2.5 no-underline ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
@@ -125,9 +125,9 @@ export function GitHubPage({
       )}
       <AppReturnNotice
         app={ret?.app}
-        reason={ret?.motivo}
-        kind={ret?.tipo}
-        onClose={() => navigate({ to: PATH, search: { tab, integrazione: integration, sel } })}
+        reason={ret?.reason}
+        kind={ret?.kind}
+        onClose={() => navigate({ to: PATH, search: { tab, integration: integration, sel } })}
       />
       <ErrorNote error={list.error} />
       {tab === "integrazioni" && list.data && (
@@ -148,12 +148,12 @@ export function GitHubPage({
         </p>
       )}
       {tab === "repository" && current && (
-        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integrazione: id })}>
+        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <ReposTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
       {tab === "sincronizzazioni" && current && (
-        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integrazione: id })}>
+        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <SyncTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
@@ -701,10 +701,10 @@ function IntegrationPanel({
         <button className="btn btn-primary py-1.5" disabled={test.isPending} onClick={() => test.mutate()}>
           {test.isPending ? t("github.testing") : t("github.test")}
         </button>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "repository", integrazione: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "repository", integration: it.id }}>
           {t("github.tab.repository")}
         </Link>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integrazione: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integration: it.id }}>
           {t("github.tab.sincronizzazioni")}
         </Link>
       </div>

@@ -129,7 +129,7 @@ export function BoardColumnsEditor({ spaceKey, teamName }: { spaceKey: string; t
           </button>
           <Link
             to="/delivery/board"
-            search={{ spazio: spaceKey }}
+            search={{ space: spaceKey }}
             className="btn inline-flex min-h-[44px] items-center no-underline"
           >
             {t("work.boardTeam.openBoard")}

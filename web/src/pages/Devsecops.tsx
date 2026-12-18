@@ -349,7 +349,7 @@ export function ProductionPanel({ refKey }: { refKey: string }) {
           {puoPianificare && (
             <Link
               to="/releases"
-              search={{ pianifica: true, asset: refKey }}
+              search={{ plan: true, asset: refKey }}
               className="btn no-underline"
               data-testid="vai-pianifica"
             >

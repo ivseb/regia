@@ -195,7 +195,7 @@ export function FirmaTesto({ f }: { f: FixItem }) {
 function Applicazione({ f }: { f: FixItem }) {
   return f.application_key ? (
     <>
-      <Link to="/e/$key" params={{ key: f.application_key }} search={{ scheda: "produzione" }} className="font-medium">
+      <Link to="/e/$key" params={{ key: f.application_key }} search={{ tab: "produzione" }} className="font-medium">
         {f.application}
       </Link>
       <span className="block text-muted">
@@ -504,7 +504,7 @@ export function CorrezioneDellaCVE({ f }: { f: FixItem }) {
       <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
         <Link
           to="/devsecops/vulnerabilities"
-          search={{ vista: "correzioni", fx: f.code }}
+          search={{ view: "correzioni", fx: f.code }}
           className="font-mono font-semibold text-accent underline"
         >
           {f.code}
@@ -581,7 +581,7 @@ function FixPanel({ id, onDone }: { id: string; onDone: (msg: string) => void })
                   <span className="min-w-0">
                     <Link
                       to="/devsecops/vulnerabilities"
-                      search={{ vista: "cve", cve: it.cve }}
+                      search={{ view: "cve", cve: it.cve }}
                       className="mr-2 font-mono font-semibold"
                     >
                       {it.cve}
@@ -867,7 +867,7 @@ function OverrideDaTogliere({ onOpen }: { onOpen: (fx: string) => void }) {
                       <Link
                         to="/e/$key"
                         params={{ key: x.application_key }}
-                        search={{ scheda: "produzione" }}
+                        search={{ tab: "produzione" }}
                         className="block"
                       >
                         {x.application}
@@ -1010,7 +1010,7 @@ export function CorrezioniDellaVulnerabilita({ fixes }: { fixes: FixItem[] }) {
         <span key={f.id} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
           <Link
             to="/devsecops/vulnerabilities"
-            search={{ vista: "correzioni", fx: f.code }}
+            search={{ view: "correzioni", fx: f.code }}
             className="font-mono font-semibold text-accent underline"
           >
             {f.code}

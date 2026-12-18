@@ -299,7 +299,7 @@ function Bersaglio({ t, due }: { t: CampaignTarget; due: string }) {
         )}
         <span className="block text-muted">
           {t.application_key ? (
-            <Link to="/e/$key" params={{ key: t.application_key }} search={{ scheda: "produzione" }}>
+            <Link to="/e/$key" params={{ key: t.application_key }} search={{ tab: "produzione" }}>
               {t.application}
             </Link>
           ) : (
@@ -331,7 +331,7 @@ function Bersaglio({ t, due }: { t: CampaignTarget; due: string }) {
             <span className="flex flex-wrap items-baseline gap-x-2">
               <Link
                 to="/devsecops/vulnerabilities"
-                search={{ vista: "correzioni", fx: t.fix.code }}
+                search={{ view: "correzioni", fx: t.fix.code }}
                 className="font-mono font-semibold"
               >
                 {t.fix.code}
@@ -407,7 +407,7 @@ function CampaignPanel({ id, onDone }: { id: string; onDone: (m: string) => void
               {tr("vulnerabilities.cmp.aperta_da", { who: d.created_by ?? "—", when: ago(d.created_at) })}
             </span>
             {d.cve && (
-              <Link to="/devsecops/vulnerabilities" search={{ vista: "cve", cve: d.cve }} className="font-mono">
+              <Link to="/devsecops/vulnerabilities" search={{ view: "cve", cve: d.cve }} className="font-mono">
                 {d.cve}
               </Link>
             )}
@@ -700,7 +700,7 @@ export function CampagneDellaCVE({ d }: { d: CVEDetail }) {
   const navigate = useNavigate();
   const items = q.data?.items ?? [];
   const toCampaign = (code: string) =>
-    navigate({ to: "/devsecops/vulnerabilities", search: { vista: "campagne", cmp: code } });
+    navigate({ to: "/devsecops/vulnerabilities", search: { view: "campagne", cmp: code } });
   if (!q.data) return null;
   if (!history.params.offset && items.length === 0 && !q.data.can_manage) return null;
   return (
@@ -715,7 +715,7 @@ export function CampagneDellaCVE({ d }: { d: CVEDetail }) {
         <span key={c.id} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px]">
           <Link
             to="/devsecops/vulnerabilities"
-            search={{ vista: "campagne", cmp: c.code }}
+            search={{ view: "campagne", cmp: c.code }}
             className="font-mono font-semibold"
           >
             {c.code}

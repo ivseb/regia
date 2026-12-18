@@ -66,7 +66,7 @@ test("Piano: fissa la baseline, la milestone slitta oltre la tolleranza e nasce 
   }
 
   // Tabella delle milestone: data di baseline e scostamento.
-  await page.goto(`/e/${key}?scheda=milestone`);
+  await page.goto(`/e/${key}?tab=milestone`);
   await expect(page.getByRole("table", { name: /milestone/i }).getByText(/\+\d+ g/)).toBeVisible();
   await req.dispose();
 });

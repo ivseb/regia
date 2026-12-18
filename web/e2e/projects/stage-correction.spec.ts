@@ -15,7 +15,7 @@ test("richiesta ritirata per errore: anteprima in frasi, motivazione obbligatori
 
   await login(page, "admin");
   // Il riquadro sta nel percorso intero, che si legge nella Sintesi.
-  await page.goto(`/e/${key}?scheda=sintesi`);
+  await page.goto(`/e/${key}?tab=sintesi`);
   const box = page.getByRole("region", { name: "Correggi la fase" });
   await expect(box).toContainText("È in «Ritirata» per errore?");
   await box.getByRole("button", { name: "Correggi la fase…" }).click();

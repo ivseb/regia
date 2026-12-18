@@ -250,7 +250,7 @@ func (s *Server) kbExportReading(w http.ResponseWriter, r *http.Request, p *auth
 
 func (s *Server) kbExport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
-	opt := knowledge.ExportOptions{Root: strings.TrimSpace(q.Get("pagina")), Approved: q.Get("approvate") == "1", Attachments: q.Get("allegati") != "0"}
+	opt := knowledge.ExportOptions{Root: strings.TrimSpace(q.Get("page")), Approved: q.Get("approved") == "1", Attachments: q.Get("attachments") != "0"}
 	actor := actorOf(r, p)
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		plan, err := s.kb.PlanExport(r.Context(), tx, actor, r.PathValue("key"), opt)

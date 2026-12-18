@@ -1299,24 +1299,24 @@ function PreviewLine({ r }: { r: PreviewRow }) {
 // ---------------------------------------------------------------------
 // Pagina
 
-export type DoraSearch = { periodo?: Period; ambito?: Scope; soggetto?: string; confronto?: Exclude<Scope, "tenant"> };
+export type DoraSearch = { period?: Period; scope?: Scope; subject?: string; compare?: Exclude<Scope, "tenant"> };
 
 export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (s: DoraSearch) => void }) {
   const qc = useQueryClient();
   const narrow = useNarrow();
-  const period: Period = search.periodo ?? "month";
-  const scope: Scope = search.ambito ?? "tenant";
-  const compare: Exclude<Scope, "tenant"> | "" = scope === "tenant" ? (search.confronto ?? "team") : "";
+  const period: Period = search.period ?? "month";
+  const scope: Scope = search.scope ?? "tenant";
+  const compare: Exclude<Scope, "tenant"> | "" = scope === "tenant" ? (search.compare ?? "team") : "";
   const dash = useQuery({
-    queryKey: ["dora", period, scope, search.soggetto ?? "", compare],
-    queryFn: () => doraApi.dashboard({ period, scope, subject: search.soggetto, compare, explain: true }),
+    queryKey: ["dora", period, scope, search.subject ?? "", compare],
+    queryFn: () => doraApi.dashboard({ period, scope, subject: search.subject, compare, explain: true }),
     placeholderData: (p) => p,
   });
   const [pick, setPick] = useState<{ at: string; metric: MetricKey | null } | null>(null);
-  useEffect(() => setPick(null), [period, scope, search.soggetto]);
+  useEffect(() => setPick(null), [period, scope, search.subject]);
   const drill = useQuery({
-    queryKey: ["dora-drill", period, scope, search.soggetto ?? "", pick?.at],
-    queryFn: () => doraApi.drill(period, scope, search.soggetto ?? dash.data?.subject.id, pick!.at),
+    queryKey: ["dora-drill", period, scope, search.subject ?? "", pick?.at],
+    queryFn: () => doraApi.drill(period, scope, search.subject ?? dash.data?.subject.id, pick!.at),
     enabled: !!pick && !!dash.data,
   });
   const drillRef = useRef<HTMLDivElement>(null);
@@ -1329,7 +1329,7 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
   });
   const d = dash.data;
   const set = (s: Partial<DoraSearch>) =>
-    onSearch({ periodo: period, ambito: scope, soggetto: search.soggetto, confronto: search.confronto, ...s });
+    onSearch({ period: period, scope: scope, subject: search.subject, compare: search.compare, ...s });
   return (
     <>
       <PageHeader
@@ -1344,10 +1344,10 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
         }
       />
       <div className="flex flex-col gap-8 px-4 pb-10 md:px-7">
-        {d && (scope === "tenant" || ((scope === "team" || scope === "application") && search.soggetto)) && (
+        {d && (scope === "tenant" || ((scope === "team" || scope === "application") && search.subject)) && (
           <Delivery
-            application={scope === "application" ? search.soggetto : undefined}
-            team={scope === "team" ? search.soggetto : undefined}
+            application={scope === "application" ? search.subject : undefined}
+            team={scope === "team" ? search.subject : undefined}
           />
         )}
         <p className="m-0 max-w-3xl text-muted">{tr("governance.dora.le_quattro_misure_dora_dai")}</p>
@@ -1358,7 +1358,7 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
                 key={p.key}
                 type="button"
                 aria-pressed={period === p.key}
-                onClick={() => set({ periodo: p.key })}
+                onClick={() => set({ period: p.key })}
                 className={`border border-rule px-3 py-2 font-semibold ${i > 0 ? "-ml-px" : ""} ${period === p.key ? "bg-fg text-bg" : "bg-transparent text-fg"}`}
               >
                 {p.label}
@@ -1370,7 +1370,7 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
             <Select
               className="field"
               value={scope}
-              onChange={(e) => onSearch({ periodo: period, ambito: e.target.value as Scope })}
+              onChange={(e) => onSearch({ period: period, scope: e.target.value as Scope })}
             >
               {SCOPES.map((s) => (
                 <option key={s.key} value={s.key}>
@@ -1384,8 +1384,8 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
               <span className="label">{SCOPES.find((s) => s.key === scope)!.label}</span>
               <Select
                 className="field"
-                value={d?.subject.id ?? search.soggetto ?? ""}
-                onChange={(e) => set({ soggetto: e.target.value })}
+                value={d?.subject.id ?? search.subject ?? ""}
+                onChange={(e) => set({ subject: e.target.value })}
               >
                 {d && !d.subjects.some((s) => s.id === d.subject.id) && (
                   <option value={d.subject.id}>{d.subject.name}</option>
@@ -1404,7 +1404,7 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
               <Select
                 className="field"
                 value={compare}
-                onChange={(e) => set({ confronto: e.target.value as Exclude<Scope, "tenant"> })}
+                onChange={(e) => set({ compare: e.target.value as Exclude<Scope, "tenant"> })}
               >
                 <option value="team">{tr("governance.requirements.team")}</option>
                 <option value="application">{tr("governance.requirements.applicazione")}</option>
@@ -1499,7 +1499,7 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
                   rows={d.compare}
                   scope={compare}
                   narrow={narrow}
-                  onOpen={(id) => onSearch({ periodo: period, ambito: compare as Scope, soggetto: id })}
+                  onOpen={(id) => onSearch({ period: period, scope: compare as Scope, subject: id })}
                 />
               </section>
             )}
@@ -1576,7 +1576,7 @@ export function DoraCard({ scope, subject }: { scope: Scope; subject: string }) 
       {d && hasData && (
         <Link
           to="/devsecops/metrics"
-          search={{ periodo: "month", ambito: scope, soggetto: d.subject.id }}
+          search={{ period: "month", scope: scope, subject: d.subject.id }}
           className="text-[13px]"
         >
           {tr("governance.dora.apri_le_metriche_con_i")}

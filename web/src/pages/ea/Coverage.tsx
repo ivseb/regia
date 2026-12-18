@@ -105,7 +105,7 @@ export function Quality() {
                           </span>
                         ),
                     )}
-                    <Link className="ml-auto text-accent underline" to="/architecture/map" search={{ nodo: n.key }}>
+                    <Link className="ml-auto text-accent underline" to="/architecture/map" search={{ node: n.key }}>
                       {t("analysis.seeMap")}
                     </Link>
                   </div>

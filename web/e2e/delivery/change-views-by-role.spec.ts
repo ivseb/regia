@@ -39,8 +39,8 @@ test("la stessa change vista da chi chiede, chi decide e l’amministratore", as
   const step = data.approvals[0].steps[0];
   await expect(step.approver).toContain("Paolo Riva");
   expect(step.can_decide).toBe(true);
-  const registry = "/change/calendar?vista=registro";
-  await page.goto(registry + "&filtro=miei&q=" + c.key);
+  const registry = "/change/calendar?view=registro";
+  await page.goto(registry + "&filter=miei&q=" + c.key);
   const mine = page.getByTestId("change-register");
   await expect(mine).toContainText("creato da un collega");
   await mine.getByText(title, { exact: true }).click();
@@ -50,7 +50,7 @@ test("la stessa change vista da chi chiede, chi decide e l’amministratore", as
   await expect(guide).toContainText("Paolo Riva");
   await expect(guide).not.toContainText("Vai alla decisione");
   await page.screenshot({ path: test.info().outputPath("richiedente.png") });
-  const pending = registry + "&filtro=decisioni&q=" + c.key;
+  const pending = registry + "&filter=decisioni&q=" + c.key;
   await page.goto(pending);
   await expect(mine).toContainText("Nessun change");
   await reviewer.goto(pending);

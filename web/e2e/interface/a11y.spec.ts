@@ -30,17 +30,17 @@ async function axe(page: Page): Promise<Violation[]> {
 
 const pages: { who: string; path: string; ready: RegExp }[] = [
   { who: "dm", path: "/requests", ready: /^Richieste$/ },
-  { who: "dm", path: "/requests?vista=tabella", ready: /^Richieste$/ },
+  { who: "dm", path: "/requests?view=tabella", ready: /^Richieste$/ },
   { who: "dm", path: "/e/DEM-3", ready: /Portale clienti B2B/ },
-  { who: "dm", path: "/e/DEM-3?scheda=analisi", ready: /Portale clienti B2B/ },
-  { who: "dm", path: "/e/DEM-3?scheda=requisiti", ready: /Portale clienti B2B/ },
+  { who: "dm", path: "/e/DEM-3?tab=analisi", ready: /Portale clienti B2B/ },
+  { who: "dm", path: "/e/DEM-3?tab=requisiti", ready: /Portale clienti B2B/ },
   { who: "dm", path: "/requests/DEM-3/plan", ready: /Portale clienti B2B|Piano/ },
   { who: "sponsor", path: "/approvals", ready: /Le mie approvazioni/ },
   { who: "pmo", path: "/dashboard", ready: /Cruscotto di portafoglio/ },
   { who: "pmo", path: "/control-room", ready: /Portafoglio/ },
   { who: "pmo", path: "/roadmap", ready: /Roadmap/ },
-  { who: "lead", path: "/delivery/board?spazio=WEB", ready: /Board · Web/ },
-  { who: "lead", path: "/delivery/backlog?spazio=WEB", ready: /Backlog/ },
+  { who: "lead", path: "/delivery/board?space=WEB", ready: /Board · Web/ },
+  { who: "lead", path: "/delivery/backlog?space=WEB", ready: /Backlog/ },
   { who: "sicurezza", path: "/assessments", ready: /valutazioni/i },
   { who: "sicurezza", path: "/requirements", ready: /Da verificare/ },
   { who: "admin", path: "/settings/fields", ready: /Campi personalizzati/ },
@@ -50,7 +50,7 @@ const pages: { who: string; path: string; ready: RegExp }[] = [
   { who: "dm", path: "/notifications", ready: /Attività/ },
   { who: "dm", path: "/profile", ready: /Sara Villa/ },
   { who: "richiedente", path: "/portal", ready: /^Ciao / },
-  { who: "richiedente", path: "/portal/new?tipo=business_request", ready: /Nuova richiesta/ },
+  { who: "richiedente", path: "/portal/new?kind=business_request", ready: /Nuova richiesta/ },
 ];
 
 for (const p of pages) {

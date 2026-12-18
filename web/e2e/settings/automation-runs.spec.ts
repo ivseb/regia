@@ -93,12 +93,12 @@ test("esecuzioni con esito e filtri, link all'elemento, impostazioni salvate", a
 
   // Solo quelle da guardare: la regola del commento sparisce.
   await scegli(runs.getByLabel("Esito"), "Da guardare (non applicate ed errori)");
-  await expect(page).toHaveURL(/esito=problems/);
+  await expect(page).toHaveURL(/outcome=problems/);
   await expect(rows.filter({ hasText: "Benvenuto" })).toHaveCount(0);
   await expect(rows.filter({ hasText: "Salto in approvazione" })).toHaveCount(1);
   // Processo e periodo.
   await scegli(runs.getByLabel("Processo"), "Ciclo di vita della domanda");
-  await expect(page).toHaveURL(/processo=demand_standard/);
+  await expect(page).toHaveURL(/process=demand_standard/);
   await scegli(runs.getByLabel("Periodo"), "Sempre");
   await expect(rows).toHaveCount(1);
   await scegli(runs.getByLabel("Esito"), "Errori");

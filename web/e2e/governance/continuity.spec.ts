@@ -14,7 +14,7 @@ test("cosa manca: incoerenze di RTO lungo le dipendenze, con l'azione e il lavor
   // L'area riservata promette 1 ora ma chiama API dei clienti che ripartono in 4 ore.
   await expect(missing.getByText(/ha RTO 1 h ma dipende da .+ con RTO 4 h/).first()).toBeVisible();
   // Filtro per tipo nella query string.
-  await page.goto("/architecture/continuity?tipo=dependency_slower");
+  await page.goto("/architecture/continuity?kind=dependency_slower");
   await expect(missing.getByText(/dipende da/).first()).toBeVisible();
   await expect(missing.getByText(/senza piano di continuità approvato/)).toHaveCount(0);
 });
@@ -53,7 +53,7 @@ test("piano dei test e livello «Continuità» sulla mappa", async ({ page }) =>
     type: "tabletop",
     planned_on: today,
   });
-  await page.goto(`/architecture/continuity/test?anno=${today.slice(0, 4)}`);
+  await page.goto(`/architecture/continuity/test?year=${today.slice(0, 4)}`);
   await expect(page.getByRole("heading", { name: "Piano dei test" }).first()).toBeVisible();
   await expect(page.getByText(tst.key).first()).toBeVisible();
   await page.goto("/architecture/map");

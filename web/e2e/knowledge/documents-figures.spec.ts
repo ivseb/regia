@@ -9,7 +9,7 @@ test("grafico e schizzo restano modificabili dopo il salvataggio e il passaggio 
     title: uniq("Riscontro Agenzie"),
     body: "Controllo dei flussi.",
   });
-  const edit = "/documents/" + doc.key + "?vista=modifica";
+  const edit = "/documents/" + doc.key + "?view=modifica";
   const btn = (name: string) => page.getByRole("button", { name, exact: true });
   const dialog = page.getByRole("dialog", { name: "Grafico o disegno" });
   const insert = btn("Inserisci nel documento");
@@ -91,7 +91,7 @@ test("grafico e schizzo restano modificabili dopo il salvataggio e il passaggio 
   await expect(img).toBeVisible();
   expect(await img.getAttribute("src")).not.toBe(initial);
   await expect(page.getByRole("img", { name: "Passaggi fra uffici" }).first()).toBeVisible();
-  const zip = await page.request.get(space + "/export?pagina=" + doc.key);
+  const zip = await page.request.get(space + "/export?page=" + doc.key);
   expect(zip.ok()).toBe(true);
   const result = await page.request.post(space + "/import", {
     multipart: {
@@ -101,7 +101,7 @@ test("grafico e schizzo restano modificabili dopo il salvataggio e il passaggio 
   expect(result.ok()).toBe(true);
   const report: ImportReport = await result.json();
   expect(report.attachments).toBe(2);
-  await page.goto("/documents/" + report.items[0].key + "?vista=modifica");
+  await page.goto("/documents/" + report.items[0].key + "?view=modifica");
   await expect(btn("Modifica figura")).toHaveCount(2);
   await btn("Modifica figura").first().click();
   await expect(dialog.getByLabel("Valore 1", { exact: true })).toHaveValue("24");

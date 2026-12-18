@@ -64,7 +64,7 @@ const TRIGGER: Record<SNRun["trigger"], Key> = {
   webhook: "servicenow.trigger.webhook",
 };
 
-type Search = { tab?: ServiceNowTab; sel?: string; integrazione?: string };
+type Search = { tab?: ServiceNowTab; sel?: string; integration?: string };
 
 export function ServiceNowPage({ tab, sel, integration }: { tab: ServiceNowTab; sel?: string; integration?: string }) {
   const t = useT();
@@ -104,7 +104,7 @@ export function ServiceNowPage({ tab, sel, integration }: { tab: ServiceNowTab; 
             <Link
               key={k}
               to={PATH}
-              search={{ tab: k, integrazione: integration }}
+              search={{ tab: k, integration: integration }}
               role="tab"
               aria-selected={tab === k}
               className={`shrink-0 pb-2.5 no-underline ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
@@ -133,17 +133,17 @@ export function ServiceNowPage({ tab, sel, integration }: { tab: ServiceNowTab; 
         </p>
       )}
       {tab === "servizi" && current && (
-        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integrazione: id })}>
+        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <ServicesTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
       {tab === "incidenti" && current && (
-        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integrazione: id })}>
+        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <RecordsTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
       {tab === "sincronizzazioni" && current && (
-        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integrazione: id })}>
+        <IntegrationPicker items={items} current={current} onPick={(id) => go({ integration: id })}>
           <SyncTab key={current.id} it={current} />
         </IntegrationPicker>
       )}
@@ -736,7 +736,7 @@ function Steps({ it, tested }: { it: SNIntegration; tested: SNTestResult | null 
                 <span className="font-normal text-muted">
                   —{" "}
                   {s.to ? (
-                    <Link to={PATH} search={{ tab: s.to, integrazione: it.id }}>
+                    <Link to={PATH} search={{ tab: s.to, integration: it.id }}>
                       {s.hint}
                     </Link>
                   ) : (
@@ -870,13 +870,13 @@ function IntegrationPanel({
         <button className="btn btn-primary py-1.5" disabled={test.isPending} onClick={() => test.mutate()}>
           {test.isPending ? t("servicenow.testing") : t("servicenow.test")}
         </button>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "servizi", integrazione: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "servizi", integration: it.id }}>
           {t("servicenow.tab.servizi")}
         </Link>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "incidenti", integrazione: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "incidenti", integration: it.id }}>
           {t("servicenow.tab.incidenti")}
         </Link>
-        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integrazione: it.id }}>
+        <Link className="btn py-1.5 no-underline" to={PATH} search={{ tab: "sincronizzazioni", integration: it.id }}>
           {t("servicenow.tab.sincronizzazioni")}
         </Link>
       </div>

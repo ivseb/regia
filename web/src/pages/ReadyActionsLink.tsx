@@ -19,7 +19,7 @@ export function AzioneLink({
     <Link
       to="/settings/actions/$name"
       params={{ name: nome }}
-      search={{ oggetto, fase }}
+      search={{ object: oggetto, stage: fase }}
       data-testid={`azione-${nome}`}
       className={className ?? "inline-flex min-h-11 items-center text-accent underline md:min-h-0"}
     >

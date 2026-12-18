@@ -535,7 +535,7 @@ function ServiceExposure({ identity }: { identity: EvidenceKey }) {
               {i.fresh < i.reports && <span className="text-flag">{t("proof.stale")}</span>}
               <span>CVE · {i.total}</span>
               {i.cves.map((cve) => (
-                <Link key={cve} to="/devsecops/vulnerabilities" search={{ vista: "cve", cve }}>
+                <Link key={cve} to="/devsecops/vulnerabilities" search={{ view: "cve", cve }}>
                   {cve}
                 </Link>
               ))}

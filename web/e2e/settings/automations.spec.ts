@@ -127,6 +127,6 @@ test("cambia fase: la fase di arrivo dal menu, la motivazione da modello, la fra
   ]);
   await call(page.request, "POST", `/api/v1/processes/${key}/publish`, { notes: "cambia fase" });
   // Le esecuzioni di tutte le regole sono a un clic dalla pagina delle automazioni.
-  await page.goto(`/settings/automations?processo=${key}`);
+  await page.goto(`/settings/automations?process=${key}`);
   await expect(page.getByTestId("automazioni-vuoto")).toBeVisible();
 });

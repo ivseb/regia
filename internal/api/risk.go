@@ -86,8 +86,8 @@ func (s *Server) riskDashboard(w http.ResponseWriter, r *http.Request, p *auth.P
 
 func riskFilter(r *http.Request) risk.RiskFilter {
 	q := r.URL.Query()
-	return risk.RiskFilter{Q: q.Get("q"), Phase: q.Get("fase"), Band: q.Get("livello"), Treatment: q.Get("trattamento"),
-		Category: q.Get("categoria"), Over: q.Get("oltre_soglia") == "true", Owner: q.Get("titolare"), Target: q.Get("collegato")}
+	return risk.RiskFilter{Q: q.Get("q"), Phase: q.Get("stage"), Band: q.Get("level"), Treatment: q.Get("treatment"),
+		Category: q.Get("category"), Over: q.Get("over_threshold") == "true", Owner: q.Get("owner"), Target: q.Get("linked")}
 }
 
 func (s *Server) listRisks(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -200,7 +200,7 @@ func (s *Server) requestAcceptance(w http.ResponseWriter, r *http.Request, p *au
 func (s *Server) listProviders(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		q, limit, ids := searchParams(r)
-		items, err := s.risk.Providers(r.Context(), tx, actorOf(r, p), q, r.URL.Query().Get("critici") == "true")
+		items, err := s.risk.Providers(r.Context(), tx, actorOf(r, p), q, r.URL.Query().Get("critical") == "true")
 		if err != nil {
 			return nil, err
 		}
@@ -288,7 +288,7 @@ func (s *Server) createContract(w http.ResponseWriter, r *http.Request, p *auth.
 
 func (s *Server) listContracts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.risk.Contracts(r.Context(), tx, actorOf(r, p), "", r.URL.Query().Get("in_scadenza") == "true")
+		items, err := s.risk.Contracts(r.Context(), tx, actorOf(r, p), "", r.URL.Query().Get("expiring") == "true")
 		return map[string]any{"items": items}, err
 	})
 }
@@ -325,7 +325,7 @@ func (s *Server) registerCSV(w http.ResponseWriter, r *http.Request, p *auth.Pri
 func (s *Server) listIncidents(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.risk.Incidents(r.Context(), tx, actorOf(r, p), q.Get("q"), q.Get("aperti") == "true", q.Get("gravi") == "true")
+		items, err := s.risk.Incidents(r.Context(), tx, actorOf(r, p), q.Get("q"), q.Get("open") == "true", q.Get("severe") == "true")
 		// partial: senza la lettura degli incidenti l'elenco ha solo quelli in cui la persona è coinvolta.
 		return map[string]any{"items": items, "partial": !engine.CanReadType(actorOf(r, p), risk.IncidentType)}, err
 	})

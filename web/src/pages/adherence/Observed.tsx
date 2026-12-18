@@ -129,7 +129,7 @@ function ServiceName({ s }: { s: ObservedService }) {
         <Link
           to="/e/$key"
           params={{ key: s.application_key }}
-          search={{ scheda: "produzione" }}
+          search={{ tab: "produzione" }}
           className="text-[12px]"
         >
           {s.application}

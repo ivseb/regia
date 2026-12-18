@@ -1102,7 +1102,7 @@ function VersionsTab({ state }: { state: PolicyState }) {
         )}
         {state.can_edit && to > 0 && to !== state.version && (
           <div>
-            <Link to="/settings/devsecops/policy" search={{ tab: "matrice", da: to }} className="btn no-underline">
+            <Link to="/settings/devsecops/policy" search={{ tab: "matrice", from: to }} className="btn no-underline">
               {tr("governance.pipelinepolicy.ripristina_nella_matrice")}
             </Link>
           </div>

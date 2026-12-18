@@ -26,7 +26,7 @@ test("PM: dalla scheda Work package si aggiunge un work package e si arriva alle
   });
 
   await login(page, "admin");
-  await page.goto(`/e/${p.key}?scheda=wp`);
+  await page.goto(`/e/${p.key}?tab=wp`);
   // Il percorso è spiegato e il primo work package si aggiunge da qui.
   await expect(page.getByTestId("wp-come")).toContainText("board del team");
   const form = page.getByRole("form", { name: "Aggiungi un work package" });
@@ -45,7 +45,7 @@ test("PM: dalla scheda Work package si aggiunge un work package e si arriva alle
   const epic = (await call<Item>(req, "GET", `/api/v1/plan-items/${wp.key}`)).epics![0];
 
   // Con l'epic il prossimo passo è il lavoro sulla board, e sull'epic si aggiunge la story.
-  await page.goto(`/e/${p.key}?scheda=wp`);
+  await page.goto(`/e/${p.key}?tab=wp`);
   await riga.getByRole("link", { name: `Lavoro sulla board: ${epic.key}` }).click();
   await expect(page).toHaveURL(new RegExp(`/e/${epic.key}`));
   await page.getByLabel("Aggiungi story").fill("Calendario delle disponibilità");

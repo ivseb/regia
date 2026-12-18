@@ -37,7 +37,7 @@ test("stima bloccata dall'Approvazione: motivo, «Correggi la fase» e sblocco",
   await dm.req.dispose();
 
   await login(page, "dm");
-  await page.goto(`/e/${key}?scheda=dettagli`);
+  await page.goto(`/e/${key}?tab=dettagli`);
   const dati = page.locator('[data-rimedio="estimate"]');
   // La scheda lo dice una volta sola, in testata, e non offre nessun «Modifica».
   await expect(page.getByTestId("in-approvazione-sola-lettura")).toContainText("ritira la richiesta di approvazione");
@@ -53,7 +53,7 @@ test("stima bloccata dall'Approvazione: motivo, «Correggi la fase» e sblocco",
   await expect(page.getByTestId("correggi-fase-fatto")).toContainText("«Prioritizzazione»");
 
   // Sbloccata: la stima si cambia; poi la richiesta ripassa dall'approvazione.
-  await page.goto(`/e/${key}?scheda=dettagli`);
+  await page.goto(`/e/${key}?tab=dettagli`);
   await expect(dati.getByRole("button", { name: "Modifica" })).toBeVisible();
   await expect(dati.getByText(/^Bloccato:/)).toHaveCount(0);
   await dati.getByRole("button", { name: "Modifica" }).click();

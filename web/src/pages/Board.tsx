@@ -58,7 +58,7 @@ import { CreateAssistant } from "./CreateAssistant";
 
 const IncomingLine = lazy(() => import("./projects/IncomingWork").then((m) => ({ default: m.IncomingLine })));
 
-export type BoardSearch = { spazio?: string; sprint?: string; q?: string; corsie?: Swimlane };
+export type BoardSearch = { space?: string; sprint?: string; q?: string; swimlanes?: Swimlane };
 
 const ROW = 96; // altezza di una card (88) più lo spazio tra le card
 // Con le etichette sulle card la riga di chip aggiunge 22 px a ogni card (altezza uniforme per la virtualizzazione).
@@ -83,14 +83,14 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
   const tn = useTypeNames();
   const qc = useQueryClient();
   const narrow = useNarrow();
-  const { spaces, items, current } = useSpaces(search.spazio);
+  const { spaces, items, current } = useSpaces(search.space);
   const [draft, setDraft] = useState(search.q ?? "");
   useEffect(() => setDraft(search.q ?? ""), [search.q]);
   // Lo sprint scelto l'ultima volta per questo team: senza uno nell'indirizzo, la board riparte da lì.
   const last = lastSprint(current);
   const remembered = !search.sprint && last && last !== "attivo" ? last : undefined;
   const sprintSel = search.sprint ?? remembered;
-  const key = ["work", "board", current, sprintSel ?? "", search.q ?? "", search.corsie ?? ""] as const;
+  const key = ["work", "board", current, sprintSel ?? "", search.q ?? "", search.swimlanes ?? ""] as const;
   const depth = useRef<Record<string, number>>({});
   const board = useQuery({
     queryKey: key,
@@ -100,7 +100,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
       workApi.board(current!, {
         q: search.q,
         sprint: sprintSel,
-        swimlane: search.corsie,
+        swimlane: search.swimlanes,
         limit: depth.current[key.join("|")],
       }),
     enabled: !!current,
@@ -113,7 +113,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
   const dropNav = useNavigate();
   // Anche uno sprint scritto a mano nell'indirizzo che non esiste: si toglie e resta la board.
   useDropBadSearch(board.error instanceof ApiError && board.error.span ? null : board.error, !!search.sprint, () =>
-    dropNav({ to: "/delivery/board", search: { ...search, spazio: current, sprint: undefined }, replace: true }),
+    dropNav({ to: "/delivery/board", search: { ...search, space: current, sprint: undefined }, replace: true }),
   );
   const [notice, setNotice] = useState<Notice>(null);
   const [menu, setMenu] = useState<Card | null>(null);
@@ -135,7 +135,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
   }, [notice]);
 
   const b = board.data;
-  const swimlane: Swimlane = (search.corsie ?? b?.settings.swimlane ?? "none") as Swimlane;
+  const swimlane: Swimlane = (search.swimlanes ?? b?.settings.swimlane ?? "none") as Swimlane;
 
   // Celle (swimlane × colonna) nell'ordine manuale delle card.
   const cells = useMemo(() => {
@@ -175,7 +175,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
         const r = await workApi.board(current, {
           q: search.q,
           sprint: sprintSel,
-          swimlane: search.corsie,
+          swimlane: search.swimlanes,
           col,
           after: last?.id,
         });
@@ -202,10 +202,10 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [b, current, loadingCol, search.q, search.corsie, sprintSel, qc, key],
+    [b, current, loadingCol, search.q, search.swimlanes, sprintSel, qc, key],
   );
   const pickTag = useCallback(
-    (name: string) => onSearch({ ...search, spazio: current, q: withLabel(search.q ?? "", name) }),
+    (name: string) => onSearch({ ...search, space: current, q: withLabel(search.q ?? "", name) }),
     [onSearch, search, current],
   );
 
@@ -330,7 +330,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
         <SpacePicker
           value={current}
           items={items}
-          onChange={(k) => onSearch({ spazio: k, sprint: undefined, q: search.q, corsie: search.corsie })}
+          onChange={(k) => onSearch({ space: k, sprint: undefined, q: search.q, swimlanes: search.swimlanes })}
         />
         {!b?.settings.no_sprint && (
           <label className="flex items-center gap-2">
@@ -340,7 +340,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
               value={sprintSel ?? (b?.sprint ? "" : "tutti")}
               onChange={(e) => {
                 rememberSprint(current, e.target.value || "attivo");
-                onSearch({ ...search, spazio: current, sprint: e.target.value || undefined });
+                onSearch({ ...search, space: current, sprint: e.target.value || undefined });
               }}
             >
               <option value="">
@@ -362,7 +362,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
           <Select
             className="field w-auto py-1.5"
             value={swimlane}
-            onChange={(e) => onSearch({ ...search, spazio: current, corsie: e.target.value as Swimlane })}
+            onChange={(e) => onSearch({ ...search, space: current, swimlanes: e.target.value as Swimlane })}
           >
             {SWIMLANES.filter(([v]) => v !== "epic" || b?.settings.types.includes("epic") || swimlane === "epic").map(
               ([v, l]) => (
@@ -375,7 +375,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
         </label>
         <Link
           to="/delivery/backlog"
-          search={{ spazio: current }}
+          search={{ space: current }}
           className="pb-1.5 text-[12.5px] text-accent underline"
         >
           {t("work.board.backlog")}
@@ -399,10 +399,10 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
       <QueryBar
         value={draft}
         onChange={setDraft}
-        onSubmit={(v) => onSearch({ ...search, spazio: current, q: v.trim() || undefined })}
+        onSubmit={(v) => onSearch({ ...search, space: current, q: v.trim() || undefined })}
         submitted={{ query: search.q ?? "", error: board.error }}
         label={t("work.board.filter")}
-        aside={<MineChip bar q={search.q} onChange={(q) => onSearch({ ...search, spazio: current, q })} />}
+        aside={<MineChip bar q={search.q} onChange={(q) => onSearch({ ...search, space: current, q })} />}
       />
       <div className="pb-2" />
       {/* I work package che i progetti hanno proposto al team, da accettare (il modulo dei progetti si carica a parte). */}

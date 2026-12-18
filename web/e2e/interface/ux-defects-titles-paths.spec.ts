@@ -12,7 +12,7 @@ test("titolo della scheda del browser: la pagina, non solo «Regia»", async ({ 
   await expect(page).toHaveURL(/\/control-room$/);
   await expect(page.getByRole("heading", { level: 1, name: /Portafoglio/ })).toBeVisible();
   await expect(page).toHaveTitle("Portafoglio · Regia");
-  await page.goto("/delivery/board?spazio=WEB");
+  await page.goto("/delivery/board?space=WEB");
   await expect(page).toHaveTitle("Board dei team · Regia");
 });
 

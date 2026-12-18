@@ -988,7 +988,7 @@ export function DiagramEditor({
               {selNode.team ? ` · ${selNode.team}` : ""}
             </p>
             <span className="flex flex-wrap gap-2">
-              <Link to="/architecture/map" search={{ nodo: selNode.key }} className="btn no-underline">
+              <Link to="/architecture/map" search={{ node: selNode.key }} className="btn no-underline">
                 {t("ea.diagrams.onMap")}
               </Link>
               {canWrite && (

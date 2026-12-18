@@ -73,7 +73,7 @@ function ProfileView({ profile }: { profile: Profile }) {
       <SectionTitle
         aside={
           <span className="flex gap-3 text-[12px]">
-            <Link to="/architecture/map" search={{ nodo: n.key }} className="text-accent underline">
+            <Link to="/architecture/map" search={{ node: n.key }} className="text-accent underline">
               {t("ea.sections.onMap")}
             </Link>
             <a className="text-accent underline" href={eaApi.impactCsvUrl(n.key, "dependents")} download>

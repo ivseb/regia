@@ -212,7 +212,7 @@ function AppName({ a }: { a: MatrixApp }) {
     <Link
       to="/e/$key"
       params={{ key: a.ref }}
-      search={{ scheda: "produzione" }}
+      search={{ tab: "produzione" }}
       className="font-semibold no-underline"
       title={tr("environments.matrice.apri_scheda")}
     >

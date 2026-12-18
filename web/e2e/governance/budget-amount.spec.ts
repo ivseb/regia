@@ -112,7 +112,7 @@ test("chi chiude la catena approva un importo più basso: albero, avviso degli a
   await expect(src.getByTestId("link-pending-exceeds")).toHaveCount(0);
 
   // L'albero mostra «in approvazione» sotto l'impegnato del reparto.
-  await page.goto(`/budget?periodo=${period.id}`);
+  await page.goto(`/budget?period=${period.id}`);
   const riga = page.locator("tr[data-node]").filter({ hasText: repName });
   await expect(riga.getByTestId("node-pending")).toContainText(/in approvazione: .*40\.?000/);
   const rigaArea = page.locator("tr[data-node]").filter({ hasText: "Area imp" }).first();
@@ -122,7 +122,7 @@ test("chi chiude la catena approva un importo più basso: albero, avviso degli a
   // Lo sponsor vede il riquadro «Importo approvato» nella scheda, sceglie 25.000 € e non può superare il presentato.
   await page.context().clearCookies();
   await login(page, "sponsor");
-  await page.goto(`/e/${a.key}?scheda=approvazioni`);
+  await page.goto(`/e/${a.key}?tab=approvazioni`);
   const panel = page.getByTestId("budget-in-decisione").first();
   await panel.getByRole("button", { name: "Vedi le righe del budget" }).click();
   const box = panel.getByTestId("importo-approvato");
@@ -157,13 +157,13 @@ test("chi chiude la catena approva un importo più basso: albero, avviso degli a
 
   await page.context().clearCookies();
   await login(page, "finanza");
-  await page.goto(`/finance?tab=budget&richiesta=${a.key}`);
+  await page.goto(`/finance?tab=budget&request=${a.key}`);
   await page.getByRole("button", { name: a.key, exact: true }).click();
   await expect(page.getByTestId("budget-ridotto").first()).toContainText(/Presentato .*40\.?000.*approvato .*25\.?000/);
   await foto(page, "budget-ridotto", page.getByTestId("budget-ridotto").first());
 
   // Nell'albero l'impegnato è 25.000 € e la nota «in approvazione» è sparita.
-  await page.goto(`/budget?periodo=${period.id}`);
+  await page.goto(`/budget?period=${period.id}`);
   const dopo = page.locator("tr[data-node]").filter({ hasText: repName });
   await expect(dopo).toContainText(/25\.?000/);
   await expect(dopo.getByTestId("node-pending")).toHaveCount(0);

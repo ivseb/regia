@@ -169,7 +169,7 @@ func TestGitHubAppManifest(t *testing.T) {
 	}
 	instID := fg.InstallApp(appID)
 	resp, _ = get(B + "/app-manifest/setup?installation_id=" + instID + "&setup_action=install&state=" + state)
-	if q := location(resp).Query(); q.Get("app") != "installata" || q.Get("integrazione") != id || q.Get("tipo") != "read" {
+	if q := location(resp).Query(); q.Get("app") != "installata" || q.Get("integration") != id || q.Get("kind") != "read" {
 		t.Fatalf("ritorno dall'installazione: %v", q)
 	}
 	it = admin.do("GET", B+"/integrations/"+id, nil, http.StatusOK)
@@ -224,7 +224,7 @@ func TestGitHubAppManifest(t *testing.T) {
 	}
 	// Installata più tardi da GitHub: il ritorno senza stato si riconosce lo stesso.
 	resp, _ = get(B + "/app-manifest/setup?setup_action=install&installation_id=" + fg.InstallApp(cfg["actions_app_id"].(string)))
-	if q := location(resp).Query(); q.Get("app") != "installata" || q.Get("tipo") != "actions" {
+	if q := location(resp).Query(); q.Get("app") != "installata" || q.Get("kind") != "actions" {
 		t.Fatalf("ritorno dall'installazione delle azioni: %v", q)
 	}
 	if it = admin.do("GET", B+"/integrations/"+id, nil, http.StatusOK); it["actions_app"] != "ready" {

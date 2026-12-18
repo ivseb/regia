@@ -279,7 +279,7 @@ export const adminApi = {
   /** Ultime modifiche di un'area o di un oggetto (403 per chi non può configurarli). */
   configAudit: (area: string, kind?: string, key?: string, limit = 5, azioni?: string[]) => {
     const p = new URLSearchParams({ area, limit: String(limit) });
-    if (azioni?.length) p.set("azioni", azioni.join(","));
+    if (azioni?.length) p.set("actions", azioni.join(","));
     if (kind && key) {
       p.set("kind", kind);
       p.set("key", key);

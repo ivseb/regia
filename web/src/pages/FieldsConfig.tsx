@@ -39,13 +39,13 @@ import { LabelsConfig } from "./LabelsConfig";
 const NEW = "nuovo";
 
 export function FieldsConfig() {
-  const { campo, tipo } = fieldsConfigRoute.useSearch();
+  const { field: campo, kind: tipo } = fieldsConfigRoute.useSearch();
   const navigate = useNavigate({ from: fieldsConfigRoute.fullPath });
   const list = useQuery({ queryKey: ["fields-admin"], queryFn: fieldsApi.list });
   const catalog = useQuery({ queryKey: ["fields-catalog"], queryFn: fieldsApi.catalog, staleTime: 60_000 });
   const [text, setText] = useState("");
   const [archived, setArchived] = useState(false);
-  const go = (s: { campo?: string; tipo?: string }) => navigate({ search: { campo: s.campo, tipo: s.tipo ?? tipo } });
+  const go = (s: { field?: string; kind?: string }) => navigate({ search: { field: s.field, kind: s.kind ?? tipo } });
   // Sul telefono l'editor sta sotto l'elenco: scegliendo un campo lo si porta in vista.
   const editor = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -80,7 +80,7 @@ export function FieldsConfig() {
             <a href={fieldsApi.exportUrl} className="btn no-underline" download>
               {tr("settings.common.esporta")}
             </a>
-            <button className="btn btn-primary" onClick={() => go({ campo: NEW })}>
+            <button className="btn btn-primary" onClick={() => go({ field: NEW })}>
               {tr("settings.fields.nuovoCampo")}
             </button>
           </>
@@ -101,7 +101,7 @@ export function FieldsConfig() {
           <Select
             className="field w-auto"
             value={tipo ?? ""}
-            onChange={(e) => navigate({ search: { campo, tipo: e.target.value || undefined } })}
+            onChange={(e) => navigate({ search: { field: campo, kind: e.target.value || undefined } })}
           >
             <option value="">{tr("settings.fields.tuttiITipi")}</option>
             {(catalog.data?.types ?? []).map((ty) => (
@@ -136,7 +136,7 @@ export function FieldsConfig() {
               <BlocchiTipo typeKey={tipo} />
             </div>
           )}
-          <FieldList items={shown} selected={campo} onSelect={(k) => go({ campo: k })} loading={list.isPending} />
+          <FieldList items={shown} selected={campo} onSelect={(k) => go({ field: k })} loading={list.isPending} />
           {!tipo && !t && <LabelsConfig />}
         </div>
         {campo && catalog.data && (
@@ -149,7 +149,7 @@ export function FieldsConfig() {
               <FieldForm
                 key={NEW}
                 catalog={catalog.data}
-                onSaved={(f) => go({ campo: f.key })}
+                onSaved={(f) => go({ field: f.key })}
                 onClose={() => go({})}
               />
             ) : selected ? (
@@ -157,7 +157,7 @@ export function FieldsConfig() {
                 key={selected.key + selected.updated_at}
                 field={selected}
                 catalog={catalog.data}
-                onSaved={(f) => go({ campo: f.key })}
+                onSaved={(f) => go({ field: f.key })}
                 onClose={() => go({})}
               />
             ) : (

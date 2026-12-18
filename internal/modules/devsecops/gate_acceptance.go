@@ -75,7 +75,7 @@ func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r G
 	if change == "" && len(numbers) > 0 {
 		change = numbers[0]
 	}
-	q := url.Values{"stato": {"all"}, "app": {g.appID}, "versione": {g.in.Version}, "tipo": {p.kinds()[0]}}
+	q := url.Values{"status": {"all"}, "app": {g.appID}, "version": {g.in.Version}, "kind": {p.kinds()[0]}}
 	if change != "" {
 		q.Set("change", change)
 	}

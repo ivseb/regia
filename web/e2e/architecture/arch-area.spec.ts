@@ -238,7 +238,7 @@ test.describe("Area Architettura", () => {
     );
     await expect(page.getByLabel("Etichette sempre")).toBeChecked();
     await foto(page, "mappa-vuota");
-    await page.goto(`/e/${APP_KEY}?scheda=dettagli`);
+    await page.goto(`/e/${APP_KEY}?tab=dettagli`);
     const riga = page.getByTestId("senza-dipendenze");
     await expect(riga).toContainText("Nessuna dipendenza dichiarata");
     await expect(riga).toContainText("restano vuoti");

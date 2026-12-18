@@ -8,7 +8,7 @@ test("dal rilascio al collaudo, varianti e copertura esplicita", async ({ page }
   const version = "9.81.0";
   const change = "CHG-4811";
   await page.goto(
-    `/test/cycles?stato=all&app=` + app.id + `&versione=` + version + `&change=` + change + "&tipo=accettazione",
+    `/test/cycles?status=all&app=` + app.id + `&version=` + version + `&change=` + change + "&kind=accettazione",
   );
   await expect(page.getByTestId("release-test-scope")).toContainText(change);
   await page.getByRole("button", { name: "Nuovo ciclo", exact: true }).click();
@@ -18,7 +18,7 @@ test("dal rilascio al collaudo, varianti e copertura esplicita", async ({ page }
   await expect(dialog.getByText(app.name, { exact: true }).first()).toBeVisible();
 
   await page.goto(
-    "/test/cycles?stato=all&app=" + app.key + "&versione=" + version + "&change=" + change + "&tipo=accettazione",
+    "/test/cycles?status=all&app=" + app.key + "&version=" + version + "&change=" + change + "&kind=accettazione",
   );
   await page.getByRole("button", { name: "Nuovo ciclo", exact: true }).click();
   await expect(dialog.getByText(app.name, { exact: true }).first()).toBeVisible();

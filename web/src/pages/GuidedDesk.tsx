@@ -496,7 +496,7 @@ function Editor({
               <Link
                 className="btn btn-primary self-start"
                 to="/portal/new"
-                search={{ tipo: d.entry, bozza: d.portal }}
+                search={{ kind: d.entry, draft: d.portal }}
                 onClick={close}
               >
                 {t("ideaGuide.portalLink")} →

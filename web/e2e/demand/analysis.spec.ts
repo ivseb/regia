@@ -17,7 +17,7 @@ test("analisi tecnica: cita un asset e apri un impatto", async ({ page, playwrig
   await dm.req.dispose();
 
   await login(page, "dm");
-  await page.goto(`/e/${key}?scheda=analisi`);
+  await page.goto(`/e/${key}?tab=analisi`);
   const panel = page.getByRole("tabpanel", { name: "Analisi" });
   await expect(panel.getByText("nessun asset logico citato")).toBeVisible();
   await panel.getByRole("button", { name: "cita un asset" }).click();
@@ -49,14 +49,14 @@ test("analisi tecnica: cita un asset e apri un impatto", async ({ page, playwrig
   await expect(page.getByRole("link", { name: new RegExp(key) }).first()).toBeVisible();
 
   // Confermando l'intervento cambia il conteggio e resta obbligatoria la stima.
-  await page.goto(`/e/${impactKey}?scheda=dettagli`);
+  await page.goto(`/e/${impactKey}?tab=dettagli`);
   const edit = page.getByRole("button", { name: "Aggiorna l'analisi" });
   await edit.click();
   const kind = page.getByRole("combobox", { name: "Intervento", exact: true });
   await scegli(kind, "modifica");
   await page.locator("form").filter({ has: kind }).getByRole("button", { name: "Salva", exact: true }).click();
   await expect(edit).toBeVisible();
-  await page.goto(`/e/${key}?scheda=analisi`);
+  await page.goto(`/e/${key}?tab=analisi`);
   await expect(panel.getByText(/1 da stimare/)).toBeVisible();
   await expect(panel.getByText(/Da valutare 1/)).toHaveCount(0);
   await expect(next).toBeDisabled();

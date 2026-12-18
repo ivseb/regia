@@ -126,7 +126,7 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
             })}
           </span>
         ))}
-        <Link to="/e/$key" params={{ key }} search={{ scheda: "produzione" }} className="text-[12.5px]">
+        <Link to="/e/$key" params={{ key }} search={{ tab: "produzione" }} className="text-[12.5px]">
           {tr("context.app.vedi_produzione")}
         </Link>
       </span>
@@ -149,7 +149,7 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
             </span>
           </>
         )}
-        <Link to="/devsecops/vulnerabilities" search={{ vista: "elenco", q: app.name }} className="text-[12.5px]">
+        <Link to="/devsecops/vulnerabilities" search={{ view: "elenco", q: app.name }} className="text-[12.5px]">
           {tr("context.app.vuln_vedi")}
         </Link>
       </span>,

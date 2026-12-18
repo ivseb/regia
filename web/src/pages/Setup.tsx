@@ -522,7 +522,7 @@ function Models({ suggested }: { suggested?: ModelKey }) {
                       {k === "persona_sola" && result.items.some((i) => i.kind === "board") && (
                         <Link
                           to={"/delivery/board" as never}
-                          search={{ spazio: result.items.find((i) => i.kind === "board")!.key } as never}
+                          search={{ space: result.items.find((i) => i.kind === "board")!.key } as never}
                           className="btn btn-primary no-underline"
                           data-testid="modello-apri-board"
                         >

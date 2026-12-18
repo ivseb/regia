@@ -130,7 +130,7 @@ export function RemedyButton({
   if (r.kind === "impacts") return <EstimatesAwaited elementKey={elementKey} />;
   const go = () => {
     if (r.kind === "budget") {
-      void navigate({ to: "/finance", search: { tab: "budget", richiesta: elementKey } });
+      void navigate({ to: "/finance", search: { tab: "budget", request: elementKey } });
       return;
     }
     if (r.kind === "link" && r.target?.startsWith("/")) {
@@ -143,7 +143,7 @@ export function RemedyButton({
       void navigate({
         to: "/e/$key",
         params: { key: elementKey },
-        search: { scheda: tab as never },
+        search: { tab: tab as never },
         hash: r.kind === "risk_assessment" ? RISK_FORM_HASH : undefined,
       });
     announceRemedy(r);

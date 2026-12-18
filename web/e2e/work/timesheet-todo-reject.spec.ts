@@ -34,7 +34,7 @@ async function prepara(playwright: Parameters<typeof apiAs>[0], baseURL: string)
 function riga(page: import("@playwright/test").Page, week: string) {
   return page
     .getByRole("listitem")
-    .filter({ has: page.locator(`a[href*="settimana=${week}"]`) })
+    .filter({ has: page.locator(`a[href*="week=${week}"]`) })
     .filter({ hasText: /Anna Moretti/ });
 }
 
@@ -124,5 +124,5 @@ test("chi ha inviato la settimana non vede i pulsanti di decisione sulla propria
   await page.goto("/todo");
   await mostraTutteDaFare(page);
   await expect(page.getByRole("heading", { name: "Da fare" }).first()).toBeVisible();
-  await expect(page.locator(`a[href*="settimana=${week}"]`)).toHaveCount(0);
+  await expect(page.locator(`a[href*="week=${week}"]`)).toHaveCount(0);
 });

@@ -139,7 +139,7 @@ function DashboardTab() {
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const reg = useQuery({
     queryKey: ["risk", "register", { fase: "aperti" }],
-    queryFn: () => riskApi.risks({ fase: "aperti" }),
+    queryFn: () => riskApi.risks({ stage: "aperti" }),
     enabled: reads(perms, "risk.read"),
   });
   const d = dash.data;
@@ -170,7 +170,7 @@ function DashboardTab() {
     <>
       {d.can.report_risk && (
         <div>
-          <Link to="/risks" search={{ tab: "rischi", segnala: true }} className="btn btn-primary no-underline">
+          <Link to="/risks" search={{ tab: "rischi", report: true }} className="btn btn-primary no-underline">
             {tr("risks.page.segnala")}
           </Link>
         </div>
@@ -280,7 +280,7 @@ function DashboardTab() {
           <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.rischi_oltre_la_soglia")}>
             <SectionTitle
               aside={
-                <Link to="/risks" search={{ tab: "rischi", oltre: true }} className="text-[12px] text-accent">
+                <Link to="/risks" search={{ tab: "rischi", over: true }} className="text-[12px] text-accent">
                   {tr("governance.risks.registro")}
                 </Link>
               }
@@ -527,17 +527,17 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
   // Senza «fase» nell'indirizzo valgono i rischi aperti; «tutte» toglie il filtro.
   const f: RiskFilter = {
     q: s.q,
-    fase: s.fase === undefined ? "aperti" : s.fase === "tutte" ? undefined : s.fase,
-    livello: s.livello,
-    trattamento: s.trattamento,
-    categoria: s.categoria,
-    oltre_soglia: s.oltre,
+    stage: s.stage === undefined ? "aperti" : s.stage === "tutte" ? undefined : s.stage,
+    level: s.level,
+    treatment: s.treatment,
+    category: s.category,
+    over_threshold: s.over,
   };
   const reg = useQuery({ queryKey: ["risk", "register", f], queryFn: () => riskApi.risks(f) });
-  const [creating, setCreating] = useState(!!s.segnala);
+  const [creating, setCreating] = useState(!!s.report);
   const set = (k: keyof RiskFilter, v: string | boolean) => {
-    if (k === "fase") setSearch({ fase: v === "" ? "tutte" : v === "aperti" ? undefined : String(v) });
-    else if (k === "oltre_soglia") setSearch({ oltre: v ? true : undefined });
+    if (k === "stage") setSearch({ stage: v === "" ? "tutte" : v === "aperti" ? undefined : String(v) });
+    else if (k === "over_threshold") setSearch({ over: v ? true : undefined });
     else setSearch({ [k]: v || undefined });
   };
   const r = reg.data;
@@ -561,7 +561,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
         </label>
         <label className="flex w-40 flex-col gap-1">
           <span className="label">{tr("governance.risks.fase")}</span>
-          <Select className="field" value={f.fase ?? ""} onChange={(e) => set("fase", e.target.value)}>
+          <Select className="field" value={f.stage ?? ""} onChange={(e) => set("stage", e.target.value)}>
             <option value="">{tr("governance.risks.tutte")}</option>
             <option value="aperti">{tr("governance.risks.aperti")}</option>
             {r?.phases.map((p) => (
@@ -571,7 +571,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
         </label>
         <label className="flex w-36 flex-col gap-1">
           <span className="label">{tr("governance.risks.livello")}</span>
-          <Select className="field" value={f.livello ?? ""} onChange={(e) => set("livello", e.target.value)}>
+          <Select className="field" value={f.level ?? ""} onChange={(e) => set("level", e.target.value)}>
             <option value="">{tr("governance.risks.tutti")}</option>
             {r?.matrix?.bands.map((b) => (
               <option key={b.key} value={b.key}>
@@ -582,7 +582,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
         </label>
         <label className="flex w-36 flex-col gap-1">
           <span className="label">{tr("governance.riskdetail.trattamento")}</span>
-          <Select className="field" value={f.trattamento ?? ""} onChange={(e) => set("trattamento", e.target.value)}>
+          <Select className="field" value={f.treatment ?? ""} onChange={(e) => set("treatment", e.target.value)}>
             <option value="">{tr("governance.risks.tutti")}</option>
             {["mitigare", "accettare", "trasferire", "evitare"].map((t) => (
               <option key={t}>{t}</option>
@@ -591,7 +591,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
         </label>
         <label className="flex w-40 flex-col gap-1">
           <span className="label">{tr("governance.requirements.categoria")}</span>
-          <Select className="field" value={f.categoria ?? ""} onChange={(e) => set("categoria", e.target.value)}>
+          <Select className="field" value={f.category ?? ""} onChange={(e) => set("category", e.target.value)}>
             <option value="">{tr("governance.risks.tutte")}</option>
             {r?.categories.map((c) => (
               <option key={c}>{c}</option>
@@ -599,7 +599,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
           </Select>
         </label>
         <label className="flex items-center gap-2 pb-2 text-[13px]">
-          <input type="checkbox" checked={!!f.oltre_soglia} onChange={(e) => set("oltre_soglia", e.target.checked)} />
+          <input type="checkbox" checked={!!f.over_threshold} onChange={(e) => set("over_threshold", e.target.checked)} />
           {tr("governance.risks.oltre_la_soglia")}
         </label>
         <span className="ml-auto flex gap-2">
@@ -615,7 +615,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
           )}
         </span>
       </div>
-      {creating && <NewRisk admin={admin} forKey={s.per} onDone={() => setCreating(false)} />}
+      {creating && <NewRisk admin={admin} forKey={s.element} onDone={() => setCreating(false)} />}
       <ErrorNote error={reg.error} />
       {r?.partial && (
         <p className="m-0 max-w-3xl text-[13px] text-muted" data-testid="rischi-parziale">
@@ -624,7 +624,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
       )}
       {r &&
         r.items.length === 0 &&
-        (f.q || f.livello || f.trattamento || f.categoria || f.oltre_soglia || (f.fase && f.fase !== "aperti") ? (
+        (f.q || f.level || f.treatment || f.category || f.over_threshold || (f.stage && f.stage !== "aperti") ? (
           <p className="text-muted">{tr("governance.risks.nessun_rischio_con_questi_filtri")}</p>
         ) : (
           <EmptyState
@@ -781,7 +781,7 @@ function NewRisk({ onDone, admin, forKey }: { onDone: () => void; admin: boolean
         return;
       }
       onDone();
-      navigate({ to: "/e/$key", params: { key: r.key }, search: { scheda: "dettagli" } });
+      navigate({ to: "/e/$key", params: { key: r.key }, search: { tab: "dettagli" } });
     },
   });
   if (reported)
@@ -1227,13 +1227,13 @@ function NewProvider({ onDone }: { onDone: () => void }) {
 
 function IncidentsTab({ canReport, manage }: { canReport: boolean; manage: boolean }) {
   const [s, setQuery] = useRisksSearch();
-  const open = !s.tutti;
-  const major = !!s.gravi;
-  const search = s.cerca ?? "";
+  const open = !s.all;
+  const major = !!s.severe;
+  const search = s.search ?? "";
   const [text, setText] = useState(search);
-  const setOpen = (v: boolean) => setQuery({ tutti: v ? undefined : true });
-  const setMajor = (v: boolean) => setQuery({ gravi: v || undefined });
-  const setSearch = (v: string) => setQuery({ cerca: v || undefined });
+  const setOpen = (v: boolean) => setQuery({ all: v ? undefined : true });
+  const setMajor = (v: boolean) => setQuery({ severe: v || undefined });
+  const setSearch = (v: string) => setQuery({ search: v || undefined });
   const list = useQuery({
     queryKey: ["risk", "incidents", open, major, search],
     queryFn: () => riskApi.incidents({ aperti: open, gravi: major, q: search }),

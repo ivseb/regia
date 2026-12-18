@@ -1613,10 +1613,10 @@ function ReportSection({ run, onDone }: { run: Run; onDone: () => void }) {
       <Stats items={reportStats(r, t)} danger={[t("import.rs.errors")]} />
       {run.space_key && run.status === "done" && (
         <div className="flex flex-wrap gap-3">
-          <Link className="btn no-underline" to="/delivery/board" search={{ spazio: run.space_key, sprint: "tutti" }}>
+          <Link className="btn no-underline" to="/delivery/board" search={{ space: run.space_key, sprint: "tutti" }}>
             {t("import.openBoard", { key: run.space_key })}
           </Link>
-          <Link className="btn no-underline" to="/delivery/backlog" search={{ spazio: run.space_key }}>
+          <Link className="btn no-underline" to="/delivery/backlog" search={{ space: run.space_key }}>
             {t("import.backlog")}
           </Link>
         </div>

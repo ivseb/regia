@@ -79,7 +79,7 @@ test("richiesta: Responsabile con «Seguo io», un ruolo aggiunto, cambiato e to
   await expect(page.getByTestId("vista-breve").getByRole("region", { name: "Chi è coinvolto" })).toContainText(
     "Marta Ferri",
   );
-  await page.goto(`/e/${key}?scheda=attivita`);
+  await page.goto(`/e/${key}?tab=attivita`);
   await apriSezione(page, "Persone e ruoli");
   await expect(page.getByTestId("persone-e-ruoli")).toContainText("Marta Ferri");
   await expect(page.getByTestId("persone-e-ruoli").getByRole("button", { name: "Cambia: Sponsor" })).toHaveCount(0);

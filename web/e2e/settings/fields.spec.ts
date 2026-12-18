@@ -119,7 +119,7 @@ test("campo calcolato: la classe si ricava dalla tabella, si forza con il motivo
 
   // Nella configurazione la tabella è una griglia che scorre dentro il suo riquadro, anche a 375 px.
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto(`/settings/fields?campo=${classe}`);
+  await page.goto(`/settings/fields?field=${classe}`);
   const grid = page.getByTestId("formula-griglia");
   await expect(grid).toBeVisible();
   await expect(grid.getByLabel(`Risultato per Nuovo e Alta`)).toBeVisible();

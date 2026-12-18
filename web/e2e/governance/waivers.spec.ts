@@ -68,7 +68,7 @@ test("chiedo un piano di rimedio a tappe e lo ritrovo nel registro delle eccezio
   await expect(dlg).toBeHidden();
 
   // --- Il registro lo mostra come piano, con la tappa.
-  await page.goto("/devsecops/vulnerabilities?vista=eccezioni");
+  await page.goto("/devsecops/vulnerabilities?view=eccezioni");
   const riga = page
     .getByRole("listitem")
     .filter({ has: page.getByRole("list", { name: "Tappe del piano" }) })

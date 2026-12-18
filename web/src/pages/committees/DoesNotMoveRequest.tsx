@@ -28,7 +28,7 @@ export function DoesNotMoveRequest({ it, after }: { it: AgendaItemMore; after?: 
         <Link
           to="/e/$key"
           params={{ key: it.key }}
-          search={{ scheda: "approvazioni" }}
+          search={{ tab: "approvazioni" }}
           className="text-accent underline"
         >
           {t("committees.meetingActions.apriRichiesta", { key: it.key })}

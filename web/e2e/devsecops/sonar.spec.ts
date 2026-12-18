@@ -125,7 +125,7 @@ test("token, prova, progetto confermato, sincronizzazione e qualità del codice 
   });
 
   // Scheda dell'applicazione: riquadro «Qualità del codice».
-  await page.goto(`/e/${appKey}?scheda=produzione`);
+  await page.goto(`/e/${appKey}?tab=produzione`);
   const box = page.getByRole("region", { name: "Qualità del codice" });
   await expect(box).toBeVisible();
   const row = box.getByTestId("qualita-progetto").filter({ hasText: "Catalogo prodotti" });
@@ -142,13 +142,13 @@ test("a 375 px non scorre in orizzontale e passa axe", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");
   for (const search of [`tab=integrazioni&sel=${integration}`, "tab=progetti", "tab=sincronizzazioni"]) {
-    await page.goto(`${PATH}?${search}&integrazione=${integration}`);
+    await page.goto(`${PATH}?${search}&integration=${integration}`);
     await expect(page.getByRole("heading", { name: TITLE, exact: true })).toBeVisible();
     await reteFerma(page);
     await expectNoHorizontalScroll(page);
     expect(await seriousA11y(page)).toEqual([]);
   }
-  await page.goto(`/e/${appKey}?scheda=produzione`);
+  await page.goto(`/e/${appKey}?tab=produzione`);
   await expect(page.getByRole("region", { name: "Qualità del codice" })).toBeVisible();
   await expectNoHorizontalScroll(page);
   expect(await seriousA11y(page)).toEqual([]);

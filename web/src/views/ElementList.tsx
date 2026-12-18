@@ -91,7 +91,7 @@ export function ElementList({
   // --- Vista attiva: quella nell'indirizzo, oppure la predefinita (mia, poi dell'organizzazione).
   const views = useQuery({ queryKey: ["views", page], queryFn: () => viewsApi.list(page), staleTime: 30_000 });
   const saved = views.data?.items ?? [];
-  const pristine = search.q === undefined && search.g === undefined && search.vista === undefined;
+  const pristine = search.q === undefined && search.g === undefined && search.view === undefined;
   const fromUrl = search.v ? saved.find((v) => v.id === search.v) : undefined;
   const fallback =
     !search.v && pristine ? (saved.find((v) => v.default_me) ?? saved.find((v) => v.default_tenant)) : undefined;
@@ -104,7 +104,7 @@ export function ElementList({
   const modes: readonly ("lista" | "tabella")[] = renderList ? config.modes : ["tabella"];
   const kindOf = (k: ViewKind) => (k === "list" && modes.includes("lista") ? "lista" : "tabella");
   const mode: "lista" | "tabella" =
-    search.vista && modes.includes(search.vista) ? search.vista : active ? kindOf(active.kind) : modes[0];
+    search.view && modes.includes(search.view) ? search.view : active ? kindOf(active.kind) : modes[0];
   const group = search.g === NO_GROUP ? undefined : (search.g ?? active?.settings.group ?? undefined);
 
   // --- Colonne e larghezze: della vista, altrimenti l'ultima scelta salvata nel browser.
@@ -209,7 +209,7 @@ export function ElementList({
     u.searchParams.set("q", query);
     if (active) u.searchParams.set("v", active.id);
     if (group) u.searchParams.set("g", group);
-    if (mode !== modes[0]) u.searchParams.set("vista", mode);
+    if (mode !== modes[0]) u.searchParams.set("view", mode);
     try {
       await navigator.clipboard.writeText(u.toString());
       return true;
@@ -338,7 +338,7 @@ export function ElementList({
                 role="tab"
                 aria-selected={on}
                 className={on ? "border-b-2 border-fg pb-2.5 font-semibold" : "pb-2.5 text-muted hover:text-fg"}
-                onClick={() => update({ vista: m, ...(m === "lista" ? { g: NO_GROUP } : {}) })}
+                onClick={() => update({ view: m, ...(m === "lista" ? { g: NO_GROUP } : {}) })}
               >
                 {m === "lista" ? t("views.modeList") : t("views.modeTable")}
               </button>

@@ -122,7 +122,7 @@ test("Sicurezza operativa segnala un rischio dal cruscotto dei rischi", async ({
   await login(page, "sicurezza");
   await page.goto("/risks");
   await page.getByRole("link", { name: "Segnala un rischio" }).click();
-  await expect(page).toHaveURL(/tab=rischi.*segnala=true|segnala=true.*tab=rischi/);
+  await expect(page).toHaveURL(/tab=rischi.*report=true|report=true.*tab=rischi/);
   // Il modulo è già aperto: il campo del rischio si compila subito.
   await expect(page.locator("form").getByText("Rischio", { exact: true }).first()).toBeVisible();
 });

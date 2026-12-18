@@ -405,7 +405,7 @@ function ImportForm({
                 className="my-2 block font-semibold text-accent underline"
                 to="/e/$key"
                 params={{ key: out.key }}
-                search={{ scheda: "documenti" }}
+                search={{ tab: "documenti" }}
               >
                 {t("work.br.p.openP")} · {out.key} · {out.title}
               </Link>

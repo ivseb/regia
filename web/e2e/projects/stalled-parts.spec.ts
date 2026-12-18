@@ -54,7 +54,7 @@ test("parti ferme al cancello: quante, per quale fase, e il passo che le sblocca
   ).toHaveAttribute("href", "/e/" + parte.key);
   await expect(ferme).toContainText("Una è già stata accettata dalla sua area.");
   await ferme.getByRole("button", { name: "Chiedi l’approvazione" }).click();
-  await expect(page).toHaveURL(/scheda=piano/);
+  await expect(page).toHaveURL(/tab=piano/);
   await expect(
     page.getByRole("listitem", { name: phases[0].name, exact: true }).locator("[data-rimedio^=project_gate]").first(),
   ).toBeFocused();
@@ -69,7 +69,7 @@ test("parti ferme al cancello: quante, per quale fase, e il passo che le sblocca
     member_id: await memberId(req, "Marta Ferri"),
   });
   await call(req, "POST", `/api/v1/plan-phases/${phases[0].id}/gate`);
-  await page.goto(`/e/${p.key}?scheda=wp`);
+  await page.goto(`/e/${p.key}?tab=wp`);
   // Non c'è più niente da fare: resta una riga discreta, senza il titolo in evidenza.
   await expect(ferme).toContainText("2 parti aspettano il cancello della fase");
   await expect(ferme).toContainText("già in approvazione");

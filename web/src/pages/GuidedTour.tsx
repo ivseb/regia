@@ -83,7 +83,7 @@ export function targetOf(step: VisitaStep, ex: VisitaExample): Target | null {
     key
       ? {
           path: `/e/${encodeURIComponent(key)}`,
-          ...(scheda ? { search: { scheda } } : {}),
+          ...(scheda ? { search: { tab: scheda } } : {}),
           ...(anchor ? { anchor } : {}),
         }
       : null;

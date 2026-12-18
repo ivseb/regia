@@ -76,7 +76,7 @@ test("entità del gruppo: elenco demo, nuova entità dal modulo e nel contratto 
   );
   const cloud = contracts.items.find((c) => c.reference === "NA-2024-031")!;
   expect(cloud.entities.map((e) => e.lei)).toContain(HOLDER);
-  await page.goto(`/e/${cloud.provider_key}?scheda=dettagli`);
+  await page.goto(`/e/${cloud.provider_key}?tab=dettagli`);
   await expect(page.getByText("Usato da").first()).toBeVisible();
   await expect(page.getByText("Banca Demo S.p.A., Demo Pagamenti S.r.l.").first()).toBeVisible();
 

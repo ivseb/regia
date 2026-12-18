@@ -2,7 +2,7 @@ import type { Certification } from "../releasesApi";
 
 /** La condivisione deve riaprire proprio ciò che si sta leggendo. */
 export function percorsoCertificato(path: string, version?: number) {
-  return version == null ? path : path + "?versione=" + version;
+  return version == null ? path : path + "?version=" + version;
 }
 
 type Sample = Pick<Certification, "releases" | "test_totals" | "approvals">;

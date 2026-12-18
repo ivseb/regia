@@ -349,7 +349,7 @@ func (s *Server) oauthRegister(w http.ResponseWriter, r *http.Request) {
 // (client sconosciuto, redirect_uri non registrato, OAuth spento): niente redirect al client.
 func oauthPage(w http.ResponseWriter, r *http.Request, code string) {
 	w.Header().Set("Cache-Control", "no-store")
-	http.Redirect(w, r, oauthConsentPage+"?errore="+url.QueryEscape(code), http.StatusSeeOther)
+	http.Redirect(w, r, oauthConsentPage+"?error="+url.QueryEscape(code), http.StatusSeeOther)
 }
 
 // oauthRedirectURL aggiunge i parametri della risposta al redirect_uri registrato.
@@ -413,7 +413,7 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 	// La pagina dice il motivo; al client si torna solo dopo una scelta della persona.
 	fail := func(code string) {
 		w.Header().Set("Cache-Control", "no-store")
-		http.Redirect(w, r, oauthConsentPage+"?errore=richiesta&motivo="+url.QueryEscape(code), http.StatusSeeOther)
+		http.Redirect(w, r, oauthConsentPage+"?error=richiesta&reason="+url.QueryEscape(code), http.StatusSeeOther)
 	}
 	switch {
 	case q.Get("response_type") != "code":
@@ -441,7 +441,7 @@ func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	http.Redirect(w, r, oauthConsentPage+"?richiesta="+id, http.StatusFound)
+	http.Redirect(w, r, oauthConsentPage+"?request="+id, http.StatusFound)
 }
 
 // consentCSRF lega il modulo del consenso alla richiesta e alla sessione: solo la pagina che ha

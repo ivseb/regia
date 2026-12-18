@@ -49,7 +49,7 @@ test("cosa si chiede: documento impaginato, modifica sul posto, campo non doppio
     });
 
     await login(page, "admin");
-    await page.goto(`/e/${key}?scheda=sintesi`);
+    await page.goto(`/e/${key}?tab=sintesi`);
     const box = page.getByTestId("cosa-si-chiede");
     await expect(page.getByRole("heading", { name: "Cosa si chiede", level: 3 })).toBeVisible();
     // Sezioni nell'ordine: descrizione, poi i campi; il testo è impaginato (titoli ed elenchi veri, niente «##»).
@@ -95,7 +95,7 @@ test("cosa si chiede: documento impaginato, modifica sul posto, campo non doppio
     await foto(page, "richiesta");
 
     // Nelle altre schede il riquadro non c'è e i campi tornano nel pannello.
-    await page.goto(`/e/${key}?scheda=attivita`);
+    await page.goto(`/e/${key}?tab=attivita`);
     await expect(page.getByTestId("cosa-si-chiede")).toHaveCount(0);
     await expect(page.locator("aside").getByText(obiettivi.name, { exact: true })).toBeVisible();
 

@@ -49,7 +49,7 @@ import { crumbs } from "../crumbs";
 // «In arrivo dai progetti» (progetti.md, passo 5): caricato solo se il modulo dei progetti è acceso.
 const IncomingWork = lazy(() => import("./projects/IncomingWork").then((m) => ({ default: m.IncomingWork })));
 
-export type BacklogSearch = { spazio?: string; q?: string };
+export type BacklogSearch = { space?: string; q?: string };
 
 const ROW = 44;
 // Sul telefono il titolo va su una seconda riga a tutta larghezza: la riga è più alta.
@@ -65,7 +65,7 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
   const qc = useQueryClient();
   const narrow = useNarrow();
   const projectsOn = moduleOn(useMe().data, "projects");
-  const { spaces, items: spaceList, current } = useSpaces(search.spazio);
+  const { spaces, items: spaceList, current } = useSpaces(search.space);
   const [draft, setDraft] = useState(search.q ?? "");
   useEffect(() => setDraft(search.q ?? ""), [search.q]);
   const [limit, setLimit] = useState(BACKLOG_PAGE);
@@ -191,7 +191,7 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
     onSelect: selection.toggle,
     canSelect: !!d?.can_work,
     canDrag: !!d?.can_work && !narrow && !planView.filter,
-    onTag: (name: string) => onSearch({ spazio: current, q: withLabel(search.q ?? "", name) }),
+    onTag: (name: string) => onSearch({ space: current, q: withLabel(search.q ?? "", name) }),
     onStart: (it: BacklogItem, e: DragEvent) => {
       dragged.current = it;
       e.dataTransfer.setData("application/x-regia-key", it.key);
@@ -237,8 +237,8 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
         }
       />
       <div className="flex flex-wrap items-end gap-x-5 gap-y-2 px-4 pb-3 md:px-7">
-        <SpacePicker value={current} items={spaceList} onChange={(k) => onSearch({ spazio: k, q: search.q })} />
-        <Link to="/delivery/board" search={{ spazio: current }} className="pb-1.5 text-[12.5px] text-accent underline">
+        <SpacePicker value={current} items={spaceList} onChange={(k) => onSearch({ space: k, q: search.q })} />
+        <Link to="/delivery/board" search={{ space: current }} className="pb-1.5 text-[12.5px] text-accent underline">
           {t("work.backlog.board")}
         </Link>
         {d && (
@@ -261,10 +261,10 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
       <QueryBar
         value={draft}
         onChange={setDraft}
-        onSubmit={(v) => onSearch({ spazio: current, q: v.trim() || undefined })}
+        onSubmit={(v) => onSearch({ space: current, q: v.trim() || undefined })}
         submitted={{ query: search.q ?? "", error: data.error }}
         label={t("work.backlog.filter")}
-        aside={<MineChip bar q={search.q} onChange={(q) => onSearch({ spazio: current, q })} />}
+        aside={<MineChip bar q={search.q} onChange={(q) => onSearch({ space: current, q })} />}
       />
       {d && !d.can_work && (
         <div className="pt-2">

@@ -63,7 +63,7 @@ test("una versione solo pubblicata non risulta in nessun ambiente; una installat
     await page.screenshot({ path: `test-results/pubblicato-matrice-${width}.png`, fullPage: true });
 
     // --- I rilasci: una riga per versione, con dove gira. Quella che gira in prod è «In produzione».
-    await page.goto("/releases?stato=published");
+    await page.goto("/releases?status=published");
     await expect(page.getByRole("row").filter({ hasText: ferma.svc })).toHaveCount(1);
     await expect(page.getByRole("row").filter({ hasText: gira.svc })).toHaveCount(0);
     await page.goto("/releases?elenco=1");

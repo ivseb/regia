@@ -125,14 +125,14 @@ test("work package: dopo «Coinvolgi il team» il PM vede chi deve accettare, e 
   await expect(attesa).toContainText(`In attesa che Paolo Riva (team ${teamName}) accetti`);
   await expect(attesa).toContainText("Quando lo accetta nasce l'epic sulla board del team.");
   // Il piano della parte dice quando nasce l'epic.
-  await page.goto(`/e/${wp.key}?scheda=piano`);
+  await page.goto(`/e/${wp.key}?tab=piano`);
   await expect(page.getByText("L'epic nasce sulla board del team quando il work package è accettato.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Crea l'epic sulla board del team" })).toHaveCount(0);
 
   // Il team lead apre la board del suo team: in testa c'è il work package da accettare.
   await page.context().clearCookies();
   await login(page, "lead");
-  await page.goto(`/delivery/board?spazio=${team.space_key}`);
+  await page.goto(`/delivery/board?space=${team.space_key}`);
   const riga = page.getByTestId("in-arrivo-board");
   await expect(riga).toContainText("In arrivo: 1 work package da accettare");
   await riga.getByRole("link", { name: `Apri ${wp.key}` }).click();
@@ -223,7 +223,7 @@ test("stato del progetto: il PMO chiede un aggiornamento al PM e il PM riceve l'
   const nota = uniq("Serve per il comitato di giovedì");
 
   await login(page, "pmo");
-  await page.goto(`/e/${p.key}?scheda=stato`);
+  await page.goto(`/e/${p.key}?tab=stato`);
   await expect(page.getByText("Nessuno status report inviato per questo progetto.")).toBeVisible();
   const box = page.getByTestId("chiedi-aggiornamento");
   await box.getByRole("button", { name: "Chiedi un aggiornamento a Anna Moretti" }).click();
@@ -245,7 +245,7 @@ test("stato del progetto: il PMO chiede un aggiornamento al PM e il PM riceve l'
   await expect(voce).toContainText("Ti hanno chiesto un aggiornamento dello status report");
   await expect(voce).toContainText("Chiesto da");
   await voce.getByRole("link", { name: "Scrivi lo status report" }).click();
-  await expect(page).toHaveURL(new RegExp(`/e/${p.key}\\?scheda=stato`));
+  await expect(page).toHaveURL(new RegExp(`/e/${p.key}\\?tab=stato`));
   await expect(page.getByRole("button", { name: "Nuovo status report" })).toBeVisible();
   await expect(page.getByTestId("chiedi-aggiornamento")).toHaveCount(0);
 

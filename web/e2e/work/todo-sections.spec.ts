@@ -83,7 +83,7 @@ test("SAL da accettare: un passo dalla Panoramica del progetto", async ({ page, 
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const { p, wp, claim } = await supplierClaim(req);
   await login(page, "admin");
-  await page.goto(`/e/${p.key}?scheda=panoramica`);
+  await page.goto(`/e/${p.key}?tab=panoramica`);
   const list = page.getByTestId("panoramica-sal");
   const row = list.getByRole("listitem").filter({ hasText: wp.title });
   await expect(row.getByText("SAL da accettare")).toBeVisible();

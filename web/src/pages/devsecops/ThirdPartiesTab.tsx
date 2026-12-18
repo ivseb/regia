@@ -235,7 +235,7 @@ function Prima({ h, withServices }: { h: TPHighlight; withServices: boolean }) {
     <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1">
       <Link
         to="/devsecops/vulnerabilities"
-        search={{ vista: "cve", cve: h.cve }}
+        search={{ view: "cve", cve: h.cve }}
         className="font-mono font-semibold [overflow-wrap:anywhere]"
       >
         {h.cve}

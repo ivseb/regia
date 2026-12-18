@@ -1,6 +1,6 @@
 // Vista breve della richiesta e del progetto: la preferenza e l'interruttore in
 // testata. È il predefinito per chi non può modificare gli elementi; ognuno passa dall'una all'altra e la scelta
-// resta salvata nel browser. Un link a una scheda precisa (?scheda=...) apre sempre la vista completa.
+// resta salvata nel browser. Un link a una scheda precisa (?tab=...) apre sempre la vista completa.
 // Le viste stanno in BriefView.tsx, caricate solo quando servono.
 import { useState } from "react";
 import { useT } from "../i18n/react";
