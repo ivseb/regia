@@ -3,7 +3,18 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, type FactInfo } from "../../api";
 import { ErrorNote } from "../../ui";
-import { OPS, conditionError, defaultOp, humanFact, refOf, refText, type CondRow, type Op } from "./model";
+import {
+  OPS,
+  conditionError,
+  defaultOp,
+  factValueNames,
+  humanFact,
+  refOf,
+  refText,
+  valueName,
+  type CondRow,
+  type Op,
+} from "./model";
 import { Explain } from "./Explain";
 import { completeRows, fromGroups, phrase, toGroups, type CondGroups } from "../../configHub/groups";
 import { homeApi, useTypeFacts, type CondCount } from "../../configHubApi";
@@ -161,6 +172,7 @@ export function ConditionBuilder({
   const factOf = (key: string) => facts.find((f) => f.key === key);
   const error = text ? conditionError(value) : null;
   const names = useMemo(() => Object.fromEntries(facts.map((f) => [f.key, f.name || humanFact(f.key)])), [facts]);
+  const valueNames = useMemo(() => factValueNames(facts), [facts]);
   const newRow = (): CondRow => {
     const f = facts.find((x) => !x.advanced) ?? facts[0];
     return { fact: f?.key ?? "", op: defaultOp(f?.kind), values: [] };
@@ -287,14 +299,14 @@ export function ConditionBuilder({
             {t("settings.conditionBuilder.unknownValue", {
               value: u.value,
               name: names[u.fact] ?? u.fact,
-              values: u.known.join(", "),
+              values: u.known.map((k) => valueName(valueNames, u.fact, k)).join(", "),
             })}
           </p>
         ))}
       {value.trim() ? (
         !error && (
           <p className="m-0 text-[13px]" data-testid="cond-frase">
-            {t("configHub.cond.onlyIf", { condition: phrase(value, names) })}
+            {t("configHub.cond.onlyIf", { condition: phrase(value, names, valueNames) })}
           </p>
         )
       ) : (
@@ -485,7 +497,12 @@ function Row({
         )}
         {need === 1 && compare && <Explain>{t("rules.cond.aiuto")}</Explain>}
         {need === "n" && (
-          <Values values={row.values} suggestions={suggestions} onChange={(values) => onChange({ values })} />
+          <Values
+            values={row.values}
+            suggestions={suggestions}
+            names={fact?.value_names}
+            onChange={(values) => onChange({ values })}
+          />
         )}
       </div>
       {fact?.example && (
@@ -497,21 +514,30 @@ function Row({
   );
 }
 
-/** Valori di "è" / "non è": quelli scelti, più i suggeriti da aggiungere con un clic. */
+/**
+ * Valori di "è" / "non è": quelli scelti, più i suggeriti da aggiungere con un clic. `names` dà il
+ * nome leggibile dei valori che sono codici: si mostra il nome, nella condizione resta il codice.
+ */
 function Values({
   values,
   suggestions,
+  names,
   onChange,
 }: {
   values: string[];
   suggestions: string[];
+  names?: Record<string, string>;
   onChange: (v: string[]) => void;
 }) {
   const t = useT();
   const [draft, setDraft] = useState("");
   const listId = useId();
+  const label = (v: string) => names?.[v] ?? names?.[v.toLowerCase()] ?? v;
+  // Chi scrive il nome («dati personali») ottiene il codice, come se l'avesse scelto dall'elenco.
+  const codeOf = (v: string) =>
+    Object.entries(names ?? {}).find(([, n]) => n.toLowerCase() === v.toLowerCase())?.[0] ?? v;
   const add = (v: string) => {
-    const t = v.trim();
+    const t = codeOf(v.trim());
     if (t && !values.some((x) => x.toLowerCase() === t.toLowerCase())) onChange([...values, t]);
     setDraft("");
   };
@@ -524,11 +550,11 @@ function Values({
             key={v}
             className="inline-flex min-w-0 max-w-full items-center gap-1 border border-rule px-1.5 py-0.5 text-[12.5px]"
           >
-            <span className="min-w-0 [overflow-wrap:anywhere]">{v}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{label(v)}</span>
             <button
               type="button"
               className="touch-44 shrink-0 text-muted hover:text-danger"
-              aria-label={t("settings.common.removeNamed", { name: v })}
+              aria-label={t("settings.common.removeNamed", { name: label(v) })}
               onClick={() => onChange(values.filter((x) => x !== v))}
             >
               ×
@@ -555,7 +581,7 @@ function Values({
         />
         <datalist id={listId}>
           {suggestions.map((s) => (
-            <option key={s} value={s} />
+            <option key={s} value={s} label={label(s) === s ? undefined : label(s)} />
           ))}
         </datalist>
       </div>
@@ -563,7 +589,7 @@ function Values({
         <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[12px]">
           {rest.map((s) => (
             <button key={s} type="button" className="text-accent hover:underline" onClick={() => add(s)}>
-              + {s}
+              + {label(s)}
             </button>
           ))}
         </div>

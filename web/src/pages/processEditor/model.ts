@@ -1029,12 +1029,34 @@ export function humanFact(key: string): string {
   return k.charAt(0).toUpperCase() + k.slice(1);
 }
 
+/** Nomi leggibili dei valori che sono codici: chiave del dato → codice → nome. */
+export type ValueNames = Record<string, Record<string, string>>;
+
+/** I nomi dei valori dei dati descritti dal server (`value_names`), per describeCondition. */
+export function factValueNames(facts: readonly { key: string; value_names?: Record<string, string> }[]): ValueNames {
+  const out: ValueNames = {};
+  for (const f of facts) if (f.value_names && !(f.key in out)) out[f.key] = f.value_names;
+  return out;
+}
+
+/** Il nome leggibile di un valore del dato `key`; un valore senza nome resta com'è. */
+export function valueName(values: ValueNames | undefined, key: string, value: string): string {
+  const known = values?.[key];
+  return known?.[value] ?? known?.[value.toLowerCase()] ?? value;
+}
+
 /**
  * La condizione in parole («Valutazioni obbligatorie aperte maggiore di 0») al posto della
  * sintassi della query. `names` associa le chiavi dei dati ai loro nomi; senza, la chiave
- * si rende leggibile da sé. Se la condizione non si esprime a righe, resta il testo.
+ * si rende leggibile da sé. `values` dà il nome dei valori che sono codici («dati personali»
+ * invece di «personal»): la condizione salvata non cambia. Se la condizione non si esprime a
+ * righe, resta il testo.
  */
-export function describeCondition(src: string | undefined | null, names?: Record<string, string>): string {
+export function describeCondition(
+  src: string | undefined | null,
+  names?: Record<string, string>,
+  values?: ValueNames,
+): string {
   const text = (src ?? "").trim();
   if (!text) return "";
   let alts: Clause[][];
@@ -1047,7 +1069,8 @@ export function describeCondition(src: string | undefined | null, names?: Record
   const clause = (c: Clause) => {
     const name = names?.[c.key] ?? humanFact(c.key);
     // Un valore può essere un altro dato, scritto tra graffe: in parole è il suo nome.
-    const shown = (m: Matcher) => (m.ref ? (names?.[m.ref] ?? humanFact(m.ref)).replace(/ \(.*$/, "") : m.raw);
+    const shown = (m: Matcher) =>
+      m.ref ? (names?.[m.ref] ?? humanFact(m.ref)).replace(/ \(.*$/, "") : valueName(values, c.key, m.raw);
     const [m] = c.values;
     if (c.values.length === 1 && m.op === "present")
       return tr(c.negate ? "settings.processEditor.describe.absent" : "settings.processEditor.describe.present", {

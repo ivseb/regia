@@ -114,7 +114,11 @@ func describe(eng *engine.Service) {
 	eng.DescribeFacts(TypeKey,
 		engine.FactInfo{Key: "authorized", Name: "Il change è autorizzato", Kind: "bool", Values: yn},
 		engine.FactInfo{Key: "via_authorization", Name: "Via dell'autorizzazione", Kind: "text",
-			Values: []string{devsecops.ChangeViaStandard, devsecops.ChangeViaOwner, devsecops.ChangeViaCAB, devsecops.ChangeViaRestrictedCAB, devsecops.ChangeViaExternal}},
+			Values: []string{devsecops.ChangeViaStandard, devsecops.ChangeViaOwner, devsecops.ChangeViaCAB, devsecops.ChangeViaRestrictedCAB, devsecops.ChangeViaExternal},
+			ValueNames: map[string]string{
+				devsecops.ChangeViaStandard: "modello standard", devsecops.ChangeViaOwner: "responsabile dell'applicazione",
+				devsecops.ChangeViaCAB: "CAB in seduta", devsecops.ChangeViaRestrictedCAB: "CAB ristretto", devsecops.ChangeViaExternal: "sistema esterno",
+			}},
 		engine.FactInfo{Key: "standard_model_valid", Name: "Segue un modello standard valido", Kind: "bool", Values: yn},
 		engine.FactInfo{Key: "standard_model_reason", Name: "Perché il modello standard non vale", Kind: "text"},
 		engine.FactInfo{Key: "open_verifications", Name: "Verifiche dopo il rilascio ancora da fare", Kind: "number", Example: "2"},

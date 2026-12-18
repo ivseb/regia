@@ -5,7 +5,7 @@
 // linked:enter:<fase | meaning:<key> | category:<category>> (un elemento collegato entra in una fase).
 import type { ActionSchema, FactInfo, NamedKey, Rule, RuleAction } from "../../api";
 import type { Key, tr } from "../../i18n/core.ts";
-import { CATEGORIES, describeCondition, splitOn } from "./model.ts";
+import { CATEGORIES, describeCondition, splitOn, type ValueNames } from "./model.ts";
 import { MEANING_NAME } from "./meanings.ts";
 
 type T = typeof tr;
@@ -60,6 +60,8 @@ export type Names = {
   roles?: NamedKey[];
   schemas?: ActionSchema[];
   facts?: Record<string, string>;
+  /** Nomi dei valori che sono codici (chiave del dato → codice → nome). */
+  values?: ValueNames;
   fields?: NamedKey[];
   dates?: NamedKey[];
   types?: NamedKey[];
@@ -386,7 +388,7 @@ export function ruleSentence(
         name: facts?.[factOfChangeField(ev.field)] ?? fieldName(t, ev.field, names),
       }),
     };
-  const when = r.when?.trim() ? describeCondition(r.when, facts) : "";
+  const when = r.when?.trim() ? describeCondition(r.when, facts, names.values) : "";
   if (ev.kind === "every") {
     const Event = event.charAt(0).toUpperCase() + event.slice(1);
     return when

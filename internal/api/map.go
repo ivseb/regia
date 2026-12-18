@@ -77,6 +77,8 @@ type mapProcess struct {
 	Links       []mapLink  `json:"links"`
 	// Facts: nomi dei dati usati nelle condizioni (chiave → nome), per scriverle in parole.
 	Facts map[string]string `json:"facts,omitempty"`
+	// ValueNames: nomi dei valori che sono codici, per gli stessi dati (chiave → valore → nome).
+	ValueNames map[string]map[string]string `json:"value_names,omitempty"`
 }
 
 type mapOut struct {
@@ -220,20 +222,23 @@ func (s *Server) mappaProcessi(w http.ResponseWriter, r *http.Request, p *auth.P
 		}
 		// I nomi dei dati delle condizioni («Unità richiedente è presente», non «Unita»): chi non li può leggere
 		// vede la chiave resa leggibile, come prima.
-		ctx, byType := langCtx(r.Context(), tx, p), map[string]map[string]string{}
+		ctx, byType, valuesByType := langCtx(r.Context(), tx, p), map[string]map[string]string{}, map[string]map[string]map[string]string{}
 		for i := range out.Processes {
 			tk := out.Processes[i].TypeKey
 			if _, ok := byType[tk]; !ok {
 				byType[tk] = nil
 				if facts, _, err := s.eng.TypeFacts(ctx, tx, actorOf(r, p), tk); err == nil {
-					m := map[string]string{}
+					m, v := map[string]string{}, map[string]map[string]string{}
 					for _, f := range facts {
 						m[f.Key] = f.Name
+						if len(f.ValueNames) > 0 {
+							v[f.Key] = f.ValueNames
+						}
 					}
-					byType[tk] = m
+					byType[tk], valuesByType[tk] = m, v
 				}
 			}
-			out.Processes[i].Facts = byType[tk]
+			out.Processes[i].Facts, out.Processes[i].ValueNames = byType[tk], valuesByType[tk]
 		}
 		return out, nil
 	})

@@ -613,7 +613,8 @@ func (s *Service) registerPolicyFacts(eng *engine.Service) {
 	eng.Facts(architecture.AppType, s.policyFacts)
 	eng.DescribeFacts(architecture.AppType,
 		engine.FactInfo{Key: "pipeline_adherence", Name: "Aderenza della pipeline alla politica", Kind: "text",
-			Values: []string{StAdherent, StPartial, StOff, StNone}, Example: StAdherent},
+			Values: []string{StAdherent, StPartial, StOff, StNone}, Example: StAdherent,
+			ValueNames: map[string]string{StAdherent: "aderente", StPartial: "parziale", StOff: "fuori politica", StNone: "non in pipeline"}},
 		engine.FactInfo{Key: "missing_controls", Name: "Controlli della politica non rispettati", Kind: "number", Example: "2"},
 		engine.FactInfo{Key: "missing_controls_list", Name: "Controlli della politica non rispettati (chiavi)", Kind: "text", Example: "secrets"},
 	)

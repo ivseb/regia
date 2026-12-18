@@ -6,7 +6,7 @@ import { setLang } from "../src/i18n/core.ts";
 
 await setLang("it", false);
 import { completeRows, fromGroups, phrase, toGroups } from "../src/configHub/groups.ts";
-import { conditionError } from "../src/pages/processEditor/model.ts";
+import { conditionError, factValueNames } from "../src/pages/processEditor/model.ts";
 
 test("ogni condizione a righe semplici torna uguale dopo testo → gruppi → testo", () => {
   for (const src of [
@@ -86,4 +86,24 @@ test("la frase in parole usa i nomi dei dati e «e» / «oppure»", () => {
     "Funzione critica è sì oppure Criticità è alta",
   );
   assert.equal(phrase("", names), "");
+});
+
+test("la frase mostra il nome dei valori che sono codici; un valore senza nome resta com'è", () => {
+  const names = { data_classification: "Classificazione dei dati", criticality: "Criticità", driver: "Motivazione" };
+  const values = factValueNames([
+    { key: "data_classification", value_names: { personal: "dati personali", financial: "dati finanziari" } },
+    { key: "criticality", value_names: { high: "alta" } },
+    { key: "driver" },
+  ]);
+  assert.equal(
+    phrase("data_classification: personal, financial -criticality: high", names, values),
+    "Classificazione dei dati è dati personali, dati finanziari e Criticità non è alta",
+  );
+  // Codice scritto in maiuscolo, valore senza nome, dato senza nomi dei valori.
+  assert.equal(
+    phrase("data_classification: Personal, personali driver: normativo", names, values),
+    "Classificazione dei dati è dati personali, personali e Motivazione è normativo",
+  );
+  // Senza i nomi dei valori la frase resta quella di prima: i codici.
+  assert.equal(phrase("data_classification: personal", names), "Classificazione dei dati è personal");
 });

@@ -985,6 +985,8 @@ export type Evaluation = {
   proposals: Record<string, { value: number; reason: string }>;
   /** Nomi leggibili dei dati citati dai motivi delle proposte (chiave → nome). */
   fact_names?: Record<string, string>;
+  /** Nomi leggibili dei valori che sono codici, per gli stessi dati (chiave → codice → nome). */
+  value_names?: Record<string, Record<string, string>>;
   history: ScoreResult[];
 };
 export type PortfolioSettings = {
@@ -2267,6 +2269,8 @@ export type FactInfo = {
   kind: "text" | "number" | "bool" | "date" | "presence";
   example?: string;
   values?: string[];
+  /** Nome leggibile dei valori che sono codici (codice → nome), nella lingua di chi legge. */
+  value_names?: Record<string, string>;
   source: "base" | "module" | "field" | "role" | "element" | "question";
   /** Fuori contesto (es. un ruolo che nessun elemento del tipo usa): si vede in modalità avanzata. */
   advanced?: boolean;

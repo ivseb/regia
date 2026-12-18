@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -287,5 +288,51 @@ func TestFactAndActionNamesInCallerLanguage(t *testing.T) {
 	pol = admin.do("GET", "/api/v1/devsecops/policy", nil, http.StatusOK)
 	if n := pol["definition"].(map[string]any)["controls"].([]any)[0].(map[string]any)["name"]; n != "Test automatici" {
 		t.Fatalf("controllo della politica in italiano: %v", n)
+	}
+}
+
+// I valori dei fatti che sono codici hanno un nome leggibile nella lingua di chi chiama: la condizione
+// «data_classification: personal» si legge «Classificazione dei dati è dati personali».
+func TestFactValueNamesInCallerLanguage(t *testing.T) {
+	_, _, admin, _ := newLangEnv(t, "it")
+	valueName := func(meta map[string]any, key, value string) string {
+		for _, f := range meta["facts"].([]any) {
+			if m := f.(map[string]any); m["key"] == key {
+				names, _ := m["value_names"].(map[string]any)
+				n, _ := names[value].(string)
+				return n
+			}
+		}
+		return ""
+	}
+	path := "/api/v1/processes/demand_standard/meta"
+	meta := admin.do("GET", path, nil, http.StatusOK)
+	if valueName(meta, "data_classification", "personal") != "dati personali" ||
+		valueName(meta, "max_criticality", "high") != "alta" || valueName(meta, "category", "todo") != "da iniziare" {
+		t.Fatalf("nomi dei valori in italiano: %q %q %q", valueName(meta, "data_classification", "personal"),
+			valueName(meta, "max_criticality", "high"), valueName(meta, "category", "todo"))
+	}
+	admin.do("PUT", "/api/v1/me/language", map[string]any{"locale": "en"}, http.StatusOK)
+	meta = admin.do("GET", path, nil, http.StatusOK)
+	if valueName(meta, "data_classification", "personal") != "personal data" ||
+		valueName(meta, "max_criticality", "high") != "high" || valueName(meta, "category", "todo") != "to do" {
+		t.Fatalf("nomi dei valori in inglese: %q %q %q", valueName(meta, "data_classification", "personal"),
+			valueName(meta, "max_criticality", "high"), valueName(meta, "category", "todo"))
+	}
+	// Ogni nome di valore descritto ha la sua traduzione inglese: nessuno resta in italiano.
+	for _, f := range meta["facts"].([]any) {
+		m := f.(map[string]any)
+		names, _ := m["value_names"].(map[string]any)
+		for code, n := range names {
+			if _, ok := i18n.NameEn(n.(string)); ok {
+				t.Fatalf("valore %q del fatto %q ancora in italiano: %q", code, m["key"], n)
+			}
+		}
+	}
+	// I valori suggeriti restano i codici: le condizioni salvate non cambiano.
+	for _, f := range meta["facts"].([]any) {
+		if m := f.(map[string]any); m["key"] == "data_classification" && !slices.Contains(m["values"].([]any), any("personal")) {
+			t.Fatalf("valori suggeriti di data_classification: %v", m["values"])
+		}
 	}
 }

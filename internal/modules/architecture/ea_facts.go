@@ -183,13 +183,13 @@ func registerEA(s *Service, eng *engine.Service) {
 		engine.FactInfo{Key: "dependents", Name: "Applicazioni che ne dipendono (tutti i livelli)", Kind: "number", Example: "5"},
 		engine.FactInfo{Key: "direct_dependents", Name: "Applicazioni che ne dipendono direttamente", Kind: "number", Example: "2"},
 		engine.FactInfo{Key: "depends_on", Name: "Elementi da cui dipende direttamente", Kind: "text"},
-		engine.FactInfo{Key: "time", Name: "Valutazione TIME", Kind: "text", Values: times},
+		engine.FactInfo{Key: "time", Name: "Valutazione TIME", Kind: "text", Values: times, ValueNames: timeNames},
 		engine.FactInfo{Key: "end_of_support_days", Name: "Giorni alla fine supporto delle tecnologie", Kind: "number", Example: "90"},
 	)
 	eng.DescribeFacts(ImpactType,
 		engine.FactInfo{Key: "dependents", Name: "Applicazioni che dipendono dall'applicazione impattata", Kind: "number", Example: "5"},
 		engine.FactInfo{Key: "capability", Name: "Capability dell'applicazione impattata", Kind: "text"},
-		engine.FactInfo{Key: "time", Name: "Valutazione TIME dell'applicazione", Kind: "text", Values: times},
+		engine.FactInfo{Key: "time", Name: "Valutazione TIME dell'applicazione", Kind: "text", Values: times, ValueNames: timeNames},
 		engine.FactInfo{Key: "end_of_support_days", Name: "Giorni alla fine supporto dell'applicazione", Kind: "number", Example: "90"},
 	)
 	eng.DescribeFacts(RequestType,

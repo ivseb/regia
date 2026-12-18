@@ -165,8 +165,8 @@ func (s *Service) conditionFacts(ctx context.Context, tx pgx.Tx, el *engine.Elem
 func describeModelFacts(eng *engine.Service) {
 	yn := []string{"sì", "no"}
 	eng.DescribeFacts(TypeKey,
-		engine.FactInfo{Key: "application.criticality", Name: "Criticità delle applicazioni toccate", Kind: "text", Values: []string{"low", "medium", "high", "critical"}},
-		engine.FactInfo{Key: "application.exposure", Name: "Esposizione delle applicazioni toccate", Kind: "text", Values: []string{"exposed", "internal"}},
+		engine.FactInfo{Key: "application.criticality", Name: "Criticità delle applicazioni toccate", Kind: "text", Values: []string{"low", "medium", "high", "critical"}, ValueNames: engine.CriticalityValueNames},
+		engine.FactInfo{Key: "application.exposure", Name: "Esposizione delle applicazioni toccate", Kind: "text", Values: []string{"exposed", "internal"}, ValueNames: map[string]string{"exposed": "esposte", "internal": "interne"}},
 		engine.FactInfo{Key: "open_blocking_cves", Name: "Vulnerabilità gravi ancora aperte nelle applicazioni toccate", Kind: "number", Example: "0"},
 		engine.FactInfo{Key: "open_waivers", Name: "Deroghe alle vulnerabilità ancora aperte", Kind: "number", Example: "0"},
 		engine.FactInfo{Key: "green_pipeline_controls", Name: "Gli ultimi controlli della pipeline sono tutti passati", Kind: "bool", Values: yn},

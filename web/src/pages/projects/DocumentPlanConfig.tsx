@@ -22,7 +22,7 @@ import {
   type PlanVersion,
 } from "../../docplanApi";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
-import { humanFact } from "../processEditor/model";
+import { factValueNames, humanFact } from "../processEditor/model";
 import { phrase } from "../../configHub/groups";
 import { useTypeFacts } from "../../configHubApi";
 import { fmtDateTime } from "../../i18n/format";
@@ -150,6 +150,7 @@ function PlanForm() {
       .join(" → ");
   const groupNames = (groups.data?.items ?? []).map((g) => g.name).sort((a, b) => a.localeCompare(b));
   const factNames = Object.fromEntries(facts.facts.map((f) => [f.key, f.name || humanFact(f.key)]));
+  const valueNames = factValueNames(facts.facts);
   const groupSelect = (i: number, field: "author_group" | "approver_group", label: string) => {
     const v = pkg.rows[i][field];
     return (
@@ -223,7 +224,7 @@ function PlanForm() {
     }
     if (file.current) file.current.value = "";
   };
-  const when = (c: string) => (c.trim() ? phrase(c, factNames) : t("docplan.row.always"));
+  const when = (c: string) => (c.trim() ? phrase(c, factNames, valueNames) : t("docplan.row.always"));
   const needle = q.trim().toLowerCase();
   const group = (r: PlanRow) => (r.archived ? "archived" : r.condition.trim() ? "conditional" : "always");
   const scopes = ["all", "always", "conditional", "archived"] as const;

@@ -17,7 +17,7 @@ import type { TabKey } from "./ElementPage";
 import { PathGuides, ResumeOffer, VersionNotice } from "./RequestPathVersions";
 import { FixRequestStage } from "./FixRequestStage";
 import { InProduction } from "./InProduction";
-import { describeCondition } from "./processEditor/model";
+import { describeCondition, type ValueNames } from "./processEditor/model";
 import { announceRemedy } from "./Remedy";
 import { Collapsible } from "./Collapsible";
 
@@ -515,6 +515,7 @@ function Next({ p, nm }: { p: PathData; nm: Name }) {
               n={n}
               nm={nm}
               names={p.fact_names ?? {}}
+              values={p.value_names}
               rules={p.triggers.filter((r) => r.phase.toLowerCase() === n.to.toLowerCase())}
             />
           ))}
@@ -529,7 +530,19 @@ function Next({ p, nm }: { p: PathData; nm: Name }) {
   );
 }
 
-function NextStep({ n, nm, rules, names }: { n: PcNext; nm: Name; rules: PcTrigger[]; names: Record<string, string> }) {
+function NextStep({
+  n,
+  nm,
+  rules,
+  names,
+  values,
+}: {
+  n: PcNext;
+  nm: Name;
+  rules: PcTrigger[];
+  names: Record<string, string>;
+  values?: ValueNames;
+}) {
   const t = useT();
   const waits = n.waiting.map((w) =>
     w.kind === "reviews"
@@ -582,7 +595,7 @@ function NextStep({ n, nm, rules, names }: { n: PcNext; nm: Name; rules: PcTrigg
                 {r.when && (
                   <span className="text-muted">
                     {" "}
-                    ({t("path.richiesta.rule.when", { when: describeCondition(r.when, names) })}
+                    ({t("path.richiesta.rule.when", { when: describeCondition(r.when, names, values) })}
                     {r.when_met != null && (
                       <>, {t(r.when_met ? "path.richiesta.rule.whenYes" : "path.richiesta.rule.whenNo")}</>
                     )}
@@ -592,7 +605,7 @@ function NextStep({ n, nm, rules, names }: { n: PcNext; nm: Name; rules: PcTrigg
                 {r.action_when && (
                   <span className="text-muted">
                     {" "}
-                    ({t("path.richiesta.rule.perImpact", { when: describeCondition(r.action_when, names) })})
+                    ({t("path.richiesta.rule.perImpact", { when: describeCondition(r.action_when, names, values) })})
                   </span>
                 )}
               </li>

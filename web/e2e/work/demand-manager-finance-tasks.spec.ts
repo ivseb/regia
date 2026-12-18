@@ -30,7 +30,7 @@ test("demand manager: le regole di «Cosa succede dopo» e i voti proposti si le
   await regole.locator("summary").first().click();
   // Le condizioni delle regole: i nomi dei dati, non i codici.
   await expect(page.getByText(/Motivazione principale è normativo/).first()).toBeVisible();
-  await expect(page.getByText(/Classificazione dei dati è personal\b/).first()).toBeVisible();
+  await expect(page.getByText(/Classificazione dei dati è dati personali/).first()).toBeVisible();
   await expect(page.getByText(/se driver: normativo/)).toHaveCount(0);
   // I codici restano, chiusi, per chi configura i processi.
   const expert = page.getByTestId("regole-per-esperti").first();

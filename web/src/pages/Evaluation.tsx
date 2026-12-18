@@ -7,7 +7,7 @@ import { useT } from "../i18n/react";
 import { ModuleChip } from "../moduleIcon";
 import { Trans } from "../i18n/Trans";
 import { fmtNumber } from "../i18n/format";
-import { describeCondition, humanFact } from "./processEditor/model";
+import { describeCondition, humanFact, type ValueNames } from "./processEditor/model";
 import { Markdown } from "../markdown";
 
 // Valutazione della richiesta con la scorecard del portafoglio (demand.md §6): un voto e
@@ -69,8 +69,8 @@ export function ScoreBar({
  * Il motivo di un voto proposto in parole: una condizione («importo: <50k») o il nome di un dato
  * («importo», quando il voto viene dal valore del dato). I nomi dei dati arrivano dal server.
  */
-export function reasonText(reason: string, names: Record<string, string>): string {
-  if (reason.includes(":")) return describeCondition(reason, names);
+export function reasonText(reason: string, names: Record<string, string>, values?: ValueNames): string {
+  if (reason.includes(":")) return describeCondition(reason, names, values);
   const k = reason.trim().toLowerCase();
   return names[k] ?? humanFact(k);
 }
@@ -253,7 +253,7 @@ export function Evaluation({ detail, onDone }: { detail: ElementDetail; onDone: 
                     {" "}
                     {t("assessments.proposed.proposed", {
                       value: data.proposals[c.key].value,
-                      reason: reasonText(data.proposals[c.key].reason, data.fact_names ?? {}),
+                      reason: reasonText(data.proposals[c.key].reason, data.fact_names ?? {}, data.value_names),
                     })}
                   </span>
                 )}

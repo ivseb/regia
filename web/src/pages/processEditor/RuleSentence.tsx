@@ -10,7 +10,7 @@ import { reviewsApi } from "../../reviewsApi";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { ConditionBuilder } from "./ConditionBuilder";
-import { CATEGORIES } from "./model";
+import { CATEGORIES, factValueNames } from "./model";
 import { MEANING_NAME } from "./meanings";
 import { Explain } from "./Explain";
 import {
@@ -64,6 +64,7 @@ export function metaNames(meta: ProcessMeta): Names {
     roles: meta.roles,
     schemas: meta.actions,
     facts: Object.fromEntries(meta.facts.map((f) => [f.key, f.name])),
+    values: factValueNames(meta.facts),
     fields: meta.fields,
     dates: meta.dates,
     types: meta.types,

@@ -467,6 +467,8 @@ type Evaluation struct {
 	// FactNames: i nomi leggibili dei fatti citati dai motivi delle proposte (chiave → nome), così
 	// «proposto 2 da importo: <50k» si legge «da Importo per le soglie minore di 50k».
 	FactNames map[string]string `json:"fact_names"`
+	// ValueNames: i nomi leggibili dei valori che sono codici, per gli stessi fatti (fatto → valore → nome).
+	ValueNames map[string]map[string]string `json:"value_names"`
 }
 
 func (s *Service) loadRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, error) {
@@ -503,7 +505,7 @@ func (s *Service) Evaluation(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	out := &Evaluation{Scorecard: v, Proposals: map[string]Proposal{}, History: []Result{}, FactNames: map[string]string{}}
+	out := &Evaluation{Scorecard: v, Proposals: map[string]Proposal{}, History: []Result{}, FactNames: map[string]string{}, ValueNames: map[string]map[string]string{}}
 	if out.CanScore, err = mayScore(ctx, tx, actor, el, v); err != nil {
 		return nil, err
 	}
@@ -556,7 +558,7 @@ func (s *Service) Evaluation(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			}
 		}
 		if len(out.Proposals) > 0 {
-			names, err := s.eng.FactNames(ctx, tx, el.TypeKey)
+			names, values, err := s.eng.FactAndValueNames(ctx, tx, el.TypeKey)
 			if err != nil {
 				return nil, err
 			}
@@ -568,6 +570,9 @@ func (s *Service) Evaluation(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 				for _, k := range keys {
 					if n, ok := names[k]; ok {
 						out.FactNames[k] = n
+					}
+					if v, ok := values[k]; ok {
+						out.ValueNames[k] = v
 					}
 				}
 			}

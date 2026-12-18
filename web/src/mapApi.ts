@@ -28,6 +28,8 @@ export type MapProcess = {
   teams: string[];
   links: MapLink[];
   facts?: Record<string, string>;
+  /** Nomi leggibili dei valori che sono codici, per gli stessi dati (chiave → codice → nome). */
+  value_names?: Record<string, Record<string, string>>;
 };
 export type ProcessMap = { processes: MapProcess[]; unpublished: { key: string; name: string; type_name: string }[] };
 

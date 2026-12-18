@@ -121,7 +121,10 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	eng.DescribeFacts(ProjectType, coverage...)
 	eng.DescribeFacts(WorkPackageType, coverage...)
 	eng.DescribeFacts(TypeKey,
-		engine.FactInfo{Key: "stage", Name: "Stadio del requisito", Kind: "text", Values: stages},
+		engine.FactInfo{Key: "stage", Name: "Stadio del requisito", Kind: "text", Values: stages, ValueNames: map[string]string{
+			StageProposed: "da accettare", StageAccepted: "accettato", StageImplementing: "in realizzazione", StageToVerify: "da verificare",
+			StageVerified: "verificato", StageWaived: "in deroga", StageNotApplicable: "non applicabile",
+		}},
 		engine.FactInfo{Key: "scope", Name: "Ambito", Kind: "text", Values: []string{"progetto", "applicazione"}},
 		engine.FactInfo{Key: "origin", Name: "Origine", Kind: "text", Values: []string{"prescrizione", "catalogo", "manuale", "questionario"}},
 		engine.FactInfo{Key: "category", Name: "Categoria", Kind: "text", Example: "Identità e accessi"},

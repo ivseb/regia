@@ -10,7 +10,7 @@ import { projectsApi } from "../../projectsApi";
 import { plandocApi, type PlanTemplate } from "../../docplanApi";
 import type { Key } from "../../i18n/core";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
-import { humanFact } from "../processEditor/model";
+import { factValueNames, humanFact } from "../processEditor/model";
 import { phrase } from "../../configHub/groups";
 import { useTypeFacts } from "../../configHubApi";
 
@@ -49,7 +49,8 @@ function useWhen(): (when: string) => string {
   const t = useT();
   const facts = useTypeFacts("project");
   const names = Object.fromEntries(facts.facts.map((f) => [f.key, f.name || humanFact(f.key)]));
-  return (when) => (when.trim() ? phrase(when, names) : t("docplan.tpl.always"));
+  const values = factValueNames(facts.facts);
+  return (when) => (when.trim() ? phrase(when, names, values) : t("docplan.tpl.always"));
 }
 
 const blank = (): PlanTemplate => ({

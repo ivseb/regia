@@ -194,7 +194,9 @@ type pathOut struct {
 	// FactNames: i nomi leggibili dei fatti citati dalle condizioni delle regole (chiave → nome), per
 	// mostrarle a parole; i codici restano nelle regole, per chi li vuole leggere.
 	FactNames map[string]string `json:"fact_names"`
-	Todo      []pcTodo          `json:"todo"`
+	// ValueNames: i nomi leggibili dei valori che sono codici, per gli stessi fatti (fatto → valore → nome).
+	ValueNames map[string]map[string]string `json:"value_names"`
+	Todo       []pcTodo                     `json:"todo"`
 	// Guide: i riferimenti allegati al processo (phase null) e alla fase attuale, per chi lavora sulla richiesta.
 	Guides []engine.Guide `json:"guides"`
 	// VersionNotice: la richiesta è su una versione del processo sostituita da una più nuova (null = in vigore).
@@ -346,10 +348,10 @@ func (s *Server) buildPath(ctx context.Context, tx pgx.Tx, p *auth.Principal, ac
 		out.Triggers = triggersFor(def, out.Next, facts)
 		s.nameTriggers(ctx, tx, out.Triggers)
 	}
-	out.FactNames = map[string]string{}
+	out.FactNames, out.ValueNames = map[string]string{}, map[string]map[string]string{}
 	if len(out.Triggers) > 0 {
 		// Le condizioni della regola sono sui fatti della richiesta, quelle delle azioni sui fatti degli impatti.
-		if names, err := s.eng.FactNames(ctx, tx, el.TypeKey, "impact"); err == nil {
+		if names, values, err := s.eng.FactAndValueNames(ctx, tx, el.TypeKey, "impact"); err == nil {
 			for _, tr := range out.Triggers {
 				for _, src := range []string{tr.When, tr.ActionIf} {
 					c, err := engine.ParseCondition(src)
@@ -359,6 +361,9 @@ func (s *Server) buildPath(ctx context.Context, tx pgx.Tx, p *auth.Principal, ac
 					for _, k := range c.Keys() {
 						if n, ok := names[k]; ok {
 							out.FactNames[k] = n
+						}
+						if v, ok := values[k]; ok {
+							out.ValueNames[k] = v
 						}
 					}
 				}

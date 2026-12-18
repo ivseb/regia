@@ -142,6 +142,8 @@ export type DependencyPath = {
   triggers: PcTrigger[];
   /** Nomi leggibili dei dati citati dalle condizioni delle regole (chiave → nome). */
   fact_names?: Record<string, string>;
+  /** Nomi leggibili dei valori che sono codici, per gli stessi dati (chiave → codice → nome). */
+  value_names?: Record<string, Record<string, string>>;
   todo: PcTodo[];
   guides: PcGuide[];
   version_notice: PcVersionNotice | null;

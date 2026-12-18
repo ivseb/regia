@@ -53,6 +53,13 @@ var dataKindNames = map[string]string{
 	DataCredentials: "credenziali", DataCompanyOnly: "aziendali", DataNone: "nessuno",
 }
 
+// dataKindValueNames: il nome leggibile di ogni tipo, per le condizioni scritte a parole
+// («Classificazione dei dati è dati personali»).
+var dataKindValueNames = map[string]string{
+	DataPersonal: "dati personali", DataSpecial: "dati particolari", DataJudicial: "dati giudiziari", DataFinancial: "dati finanziari",
+	DataCredentials: "credenziali", DataCompanyOnly: "solo dati aziendali", DataNone: "solo dati pubblici o tecnici",
+}
+
 var dataSep = regexp.MustCompile(`[,|;/+]`)
 
 // NormDataKinds valida e normalizza un valore in ingresso: "" svuota. Errore se una voce non è

@@ -126,7 +126,8 @@ func describeFacts(eng *engine.Service) {
 	)
 	eng.DescribeFacts(ResTestType,
 		engine.FactInfo{Key: "test_type", Name: "Tipo di test", Kind: "text"},
-		engine.FactInfo{Key: "outcome", Name: "Esito del test", Kind: "text", Values: outcomes},
+		engine.FactInfo{Key: "outcome", Name: "Esito del test", Kind: "text", Values: outcomes,
+			ValueNames: map[string]string{OutcomePassed: "superato", OutcomeFindings: "superato con rilievi", OutcomeFailed: "non superato"}},
 		engine.FactInfo{Key: "measured_rto_minutes", Name: "RTO misurato (minuti)", Kind: "number", Example: "180"},
 		engine.FactInfo{Key: "measured_rpo_minutes", Name: "RPO misurato (minuti)", Kind: "number", Example: "30"},
 	)

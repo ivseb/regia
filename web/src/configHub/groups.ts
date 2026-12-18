@@ -3,7 +3,14 @@
 // tutte vere («e»). È esattamente la forma del linguaggio di condizioni, quindi ogni testo
 // valido e fatto di righe semplici si converte in gruppi e torna uguale, senza perdite.
 // Funzioni pure, provate con `pnpm test` (web/test/conditions.test.ts).
-import { clauseRow, describeCondition, parseClauses, rowText, type CondRow } from "../pages/processEditor/model.ts";
+import {
+  clauseRow,
+  describeCondition,
+  parseClauses,
+  rowText,
+  type CondRow,
+  type ValueNames,
+} from "../pages/processEditor/model.ts";
 
 export type CondGroups = CondRow[][];
 
@@ -53,8 +60,9 @@ export function completeRows(groups: CondGroups): number {
 
 /**
  * La condizione in parole, per l'anteprima («Funzione critica è sì e Criticità è alta o critica»).
- * `names` associa le chiavi ai nomi dei dati; la sintassi non valida resta com'è.
+ * `names` associa le chiavi ai nomi dei dati, `values` i codici dei valori ai loro nomi; la
+ * sintassi non valida resta com'è.
  */
-export function phrase(src: string, names?: Record<string, string>): string {
-  return describeCondition(src, names);
+export function phrase(src: string, names?: Record<string, string>, values?: ValueNames): string {
+  return describeCondition(src, names, values);
 }

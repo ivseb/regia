@@ -133,7 +133,7 @@ function ProcessMapView({ p, canConfig }: { p: MapProcess; canConfig: boolean })
       </div>
       {p.applies_when && (
         <p className="m-0 text-[13px] text-muted">
-          {t("map.applies", { cond: describeCondition(p.applies_when, p.facts) })}
+          {t("map.applies", { cond: describeCondition(p.applies_when, p.facts, p.value_names) })}
         </p>
       )}
       <ol
@@ -244,7 +244,11 @@ function ItemView({ it, p, canConfig }: { it: MapItem; p: MapProcess; canConfig:
         {it.kind === "review" && it.scope && ` · ${t(`map.scope.${it.scope}` as Key)}`}
         {it.kind === "review" && ` · ${it.mandatory ? t("map.obbligatoria") : t("map.facoltativa")}`}
       </span>
-      {it.when && <span className="text-[12px]">{t("map.quando", { cond: describeCondition(it.when, p.facts) })}</span>}
+      {it.when && (
+        <span className="text-[12px]">
+          {t("map.quando", { cond: describeCondition(it.when, p.facts, p.value_names) })}
+        </span>
+      )}
       {it.kind === "review" && it.team && <span className="text-[12px]">{it.team}</span>}
       {it.kind === "approval" &&
         it.steps?.map((who, i) => (

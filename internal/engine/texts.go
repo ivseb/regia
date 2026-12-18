@@ -43,6 +43,14 @@ func localizeFacts(ctx context.Context, facts []FactInfo) []FactInfo {
 		default:
 			f.Name = i18n.Name(lang, f.Name)
 		}
+		if len(f.ValueNames) > 0 {
+			// Una copia: la mappa è quella registrata dal modulo, condivisa fra le richieste.
+			names := make(map[string]string, len(f.ValueNames))
+			for v, n := range f.ValueNames {
+				names[v] = i18n.Name(lang, n)
+			}
+			f.ValueNames = names
+		}
 	}
 	return facts
 }

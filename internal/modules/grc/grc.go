@@ -81,8 +81,8 @@ func Register(eng *engine.Service) *Service {
 	eng.Facts(AppType, s.appFacts)
 	eng.DescribeFacts(ControlType,
 		engine.FactInfo{Key: "owner", Name: "Responsabile del controllo", Kind: "text"},
-		engine.FactInfo{Key: "frequency", Name: "Frequenza di verifica", Kind: "text", Values: []string{"continuous", "monthly", "quarterly", "semiannual", "annual", "biennial"}},
-		engine.FactInfo{Key: "effectiveness", Name: "Efficacia", Kind: "text", Values: []string{"not_assessed", "effective", "partial", "ineffective"}},
+		engine.FactInfo{Key: "frequency", Name: "Frequenza di verifica", Kind: "text", Values: []string{"continuous", "monthly", "quarterly", "semiannual", "annual", "biennial"}, ValueNames: frequencyNames()},
+		engine.FactInfo{Key: "effectiveness", Name: "Efficacia", Kind: "text", Values: []string{"not_assessed", "effective", "partial", "ineffective"}, ValueNames: effectivenessNames},
 		engine.FactInfo{Key: "requirements", Name: "Requisiti normativi coperti", Kind: "number", Example: "4"},
 		engine.FactInfo{Key: "regulations", Name: "Normative coperte", Kind: "text", Example: "dora, iso27001"},
 		engine.FactInfo{Key: "valid_evidence", Name: "Evidenze valide", Kind: "number", Example: "2"},
@@ -196,6 +196,15 @@ var frequencies = map[string]struct {
 	"semiannual": {"semestrale", 183},
 	"annual":     {"annuale", 366},
 	"biennial":   {"biennale", 731},
+}
+
+// frequencyNames: i nomi delle frequenze come nomi dei valori del fatto «frequency».
+func frequencyNames() map[string]string {
+	out := make(map[string]string, len(frequencies))
+	for k, f := range frequencies {
+		out[k] = f.name
+	}
+	return out
 }
 
 var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)

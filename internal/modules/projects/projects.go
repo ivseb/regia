@@ -160,7 +160,8 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 
 func describe(eng *engine.Service) {
 	eng.DescribeFacts(TypeWorkPackage,
-		engine.FactInfo{Key: "delivery_mode", Name: "Modo di consegna", Kind: "text", Values: Modes, Example: ModeAgile},
+		engine.FactInfo{Key: "delivery_mode", Name: "Modo di consegna", Kind: "text", Values: Modes, Example: ModeAgile,
+			ValueNames: map[string]string{ModeAgile: "agile", ModeWaterfall: "a cascata", ModeSupplier: "affidato a un fornitore"}},
 		engine.FactInfo{Key: "owner", Name: "Responsabile del work package (team, persona o fornitore)", Kind: "presence"},
 		engine.FactInfo{Key: "team", Name: "Team responsabile", Kind: "text"},
 		engine.FactInfo{Key: "project", Name: "Progetto", Kind: "text"},
@@ -170,7 +171,8 @@ func describe(eng *engine.Service) {
 	// I campi del progetto padre: «progetto.dimensione», «progetto.metodologia»… (parent_facts.go del motore).
 	eng.DescribeParentFacts(TypeWorkPackage, TypeProject, "project", "Progetto")
 	eng.DescribeFacts(TypeProject,
-		engine.FactInfo{Key: "model", Name: "Modello di progetto", Kind: "text", Values: Templates, Example: "mixed"},
+		engine.FactInfo{Key: "model", Name: "Modello di progetto", Kind: "text", Values: Templates, Example: "mixed",
+			ValueNames: map[string]string{"agile": "agile", "waterfall": "a cascata", "mixed": "misto", "contract": "commessa"}},
 		engine.FactInfo{Key: "progress", Name: "Avanzamento del progetto (%)", Kind: "number", Example: "100"},
 		engine.FactInfo{Key: "work_package", Name: "Work package", Kind: "number"},
 		engine.FactInfo{Key: "open_work_packages", Name: "Work package ancora aperti", Kind: "number", Example: "0"},

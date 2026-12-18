@@ -35,7 +35,7 @@ import { parseSteps, stepsText } from "../riskConfig/model";
 import type { FactInfo } from "../../api";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { useCommonFacts } from "./commonFacts";
-import { humanFact } from "../processEditor/model";
+import { factValueNames, humanFact } from "../processEditor/model";
 import { phrase } from "../../configHub/groups";
 import { useTypeFacts } from "../../configHubApi";
 import {
@@ -380,7 +380,9 @@ function PolicyCard({
     () => Object.fromEntries(allFacts.map((f) => [f.key, f.name || humanFact(f.key)])),
     [allFacts],
   );
-  const ifText = (src: string) => t("whoApproves.approva.condizione.se", { condition: phrase(src, factNames) });
+  const valueNames = useMemo(() => factValueNames(allFacts), [allFacts]);
+  const ifText = (src: string) =>
+    t("whoApproves.approva.condizione.se", { condition: phrase(src, factNames, valueNames) });
   const fmt: Fmt = { say, money, kind, levels, context: draft.rules, ifText, area };
   const names = useMemo(() => {
     const m: Record<string, string> = { ...(p?.names ?? {}) };

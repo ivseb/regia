@@ -98,7 +98,8 @@ func budgetFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Fa
 // budgetFactInfo descrive i fatti nell'editor dei processi.
 var budgetFactInfo = []engine.FactInfo{
 	{Key: "approved_budget", Name: "Budget approvato (euro; >0 = c'è un budget approvato)", Kind: "number", Example: ">0"},
-	{Key: "budget_status", Name: "Stato della proposta di budget", Kind: "text", Values: []string{BudgetDraft, BudgetSubmitted, BudgetApproved}},
+	{Key: "budget_status", Name: "Stato della proposta di budget", Kind: "text", Values: []string{BudgetDraft, BudgetSubmitted, BudgetApproved},
+		ValueNames: map[string]string{BudgetDraft: "in bozza", BudgetSubmitted: "in approvazione", BudgetApproved: "approvata"}},
 }
 
 // registerBudgetFacts collega i fatti del budget alle richieste e ai progetti (l'importo approvato delle

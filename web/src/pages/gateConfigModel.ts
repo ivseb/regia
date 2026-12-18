@@ -4,18 +4,21 @@
 import { lookup, tr } from "../i18n/core";
 import { RULE_NAMES, type GateConfig, type GatePolicy, type GateRule } from "../gateApi";
 import { phrase } from "../configHub/groups";
-import { humanFact } from "./processEditor/model";
+import { factValueNames, humanFact, type ValueNames } from "./processEditor/model";
 import { environmentName } from "../environments";
 import { loc } from "../i18n/format";
 
-// I nomi dei dati (chiave → nome) per scrivere le condizioni a parole. Li registra chi ha letto la
-// configurazione del gate (la pagina e la vista d'insieme) prima di disegnare le righe.
+// I nomi dei dati (chiave → nome) e dei loro valori che sono codici, per scrivere le condizioni a
+// parole. Li registra chi ha letto la configurazione del gate (la pagina e la vista d'insieme) prima
+// di disegnare le righe.
 let dataNames: Record<string, string> = {};
+let valueNames: ValueNames = {};
 export function recordDataNames(facts: GateConfig["facts"] | undefined): void {
   const m: Record<string, string> = {};
-  for (const list of Object.values(facts ?? {}))
-    for (const f of list) if (!(f.key in m)) m[f.key] = f.name || humanFact(f.key);
+  const lists = Object.values(facts ?? {});
+  for (const list of lists) for (const f of list) if (!(f.key in m)) m[f.key] = f.name || humanFact(f.key);
   dataNames = m;
+  valueNames = factValueNames(lists.flat());
 }
 
 export const MODES: { key: GatePolicy["mode"]; name: string; help: string }[] = [
@@ -77,13 +80,13 @@ export function paramsText(params: Record<string, unknown> | undefined): string 
     .sort(([a], [b]) => ordine(a) - ordine(b))
     .map(
       ([k, v]) =>
-        `${lookup(`settings.gate.param.k.${k}`) ?? k.replace(/_/g, " ")}: ${k === "when" && typeof v === "string" && v.trim() ? phrase(v, dataNames) : k === "days" && Array.isArray(v) ? v.map(weekday).join(", ") : value(v)}`,
+        `${lookup(`settings.gate.param.k.${k}`) ?? k.replace(/_/g, " ")}: ${k === "when" && typeof v === "string" && v.trim() ? phrase(v, dataNames, valueNames) : k === "days" && Array.isArray(v) ? v.map(weekday).join(", ") : value(v)}`,
     )
     .join("; ");
 }
 
 /** Una condizione del gate in parole, con i nomi dei dati. */
-export const ruleWhen = (src: string): string => phrase(src, dataNames);
+export const ruleWhen = (src: string): string => phrase(src, dataNames, valueNames);
 
 /** Lo stato di una regola: «blocca», «avvisa» o «spenta». */
 export function ruleState(r: GateRule): string {

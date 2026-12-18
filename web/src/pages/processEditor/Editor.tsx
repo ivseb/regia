@@ -31,6 +31,7 @@ import {
   categoryName,
   clean,
   describeCondition,
+  factValueNames,
   describeDiff,
   humanFact,
   freePhaseName,
@@ -1396,7 +1397,7 @@ function TransitionPanel({
                 {g.name}
                 <span className="block min-w-0 [overflow-wrap:anywhere] text-[11.5px] text-muted" title={g.condition}>
                   {g.condition
-                    ? describeCondition(g.condition, factNames(meta.facts))
+                    ? describeCondition(g.condition, factNames(meta.facts), factValueNames(meta.facts))
                     : g.check
                       ? tr("settings.processEditor.checkNamed", { name: humanFact(g.check) })
                       : ""}
@@ -1653,7 +1654,7 @@ function Gates({
                 <span className="font-medium">{g.name || t("settings.processEditor.noName")}</span>
                 <span className="text-[12px] text-muted" title={g.condition}>
                   {g.condition
-                    ? describeCondition(g.condition, factNames(meta.facts))
+                    ? describeCondition(g.condition, factNames(meta.facts), factValueNames(meta.facts))
                     : g.check
                       ? t("settings.processEditor.checkNamed", { name: humanFact(g.check) })
                       : t("settings.processEditor.toComplete")}

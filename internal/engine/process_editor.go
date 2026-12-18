@@ -29,7 +29,11 @@ type FactInfo struct {
 	Kind    string   `json:"kind"`              // text | number | bool | date | presence
 	Example string   `json:"example,omitempty"` // valore di esempio (da un elemento del tipo, se c'è)
 	Values  []string `json:"values,omitempty"`  // valori suggeriti
-	Source  string   `json:"source"`            // base | modulo | campo | ruolo | elemento
+	// ValueNames: il nome leggibile dei valori che sono codici (valore → nome), scritto in italiano
+	// come Name e portato nella lingua di chi chiama. Le condizioni salvate tengono il codice: il
+	// nome serve solo a mostrarle a parole e a proporre i valori nell'editor.
+	ValueNames map[string]string `json:"value_names,omitempty"`
+	Source     string            `json:"source"` // base | modulo | campo | ruolo | elemento
 	// Advanced: dato fuori contesto (es. un ruolo che nessun elemento del tipo usa). L'editor lo
 	// mostra solo in modalità «avanzato».
 	Advanced bool `json:"advanced,omitempty"`
@@ -224,6 +228,19 @@ type MetaField struct {
 
 var phaseCategoryNames = []NamedKey{{"todo", "da iniziare"}, {"in_progress", "in corso"}, {"done", "conclusa"}, {"cancelled", "annullata"}}
 
+// CriticalityValueNames: i nomi dei livelli di criticità delle applicazioni, comuni ai moduli che li
+// usano come valori dei fatti (ValueNames). La mappa non si modifica: la leggono tutti.
+var CriticalityValueNames = map[string]string{"low": "bassa", "medium": "media", "high": "alta", "critical": "critica"}
+
+// phaseCategoryValueNames: i nomi delle categorie come nomi dei valori del fatto «category».
+func phaseCategoryValueNames() map[string]string {
+	out := make(map[string]string, len(phaseCategoryNames))
+	for _, c := range phaseCategoryNames {
+		out[c.Key] = c.Name
+	}
+	return out
+}
+
 // ProcessMeta restituisce i metadati per l'editor del processo indicato.
 func (s *Service) ProcessMeta(ctx context.Context, tx pgx.Tx, actor Actor, ref string) (*ProcessMeta, error) {
 	if err := requireProcess(ctx, tx, actor, ref); err != nil {
@@ -343,6 +360,9 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 			if len(out[i].Values) == 0 {
 				out[i].Values = f.Values
 			}
+			if len(out[i].ValueNames) == 0 {
+				out[i].ValueNames = f.ValueNames
+			}
 			return
 		}
 		idx[f.Key] = len(out)
@@ -368,7 +388,7 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 	}
 	add(FactInfo{Key: "type", Name: "Tipo di elemento", Kind: "text", Values: []string{t.Name}, Source: "base"})
 	add(FactInfo{Key: "state", Name: "Fase attuale", Kind: "text", Values: phases, Source: "base"})
-	add(FactInfo{Key: "category", Name: "Categoria della fase", Kind: "text", Values: cats, Source: "base"})
+	add(FactInfo{Key: "category", Name: "Categoria della fase", Kind: "text", Values: cats, ValueNames: phaseCategoryValueNames(), Source: "base"})
 	add(FactInfo{Key: "space", Name: "Spazio", Kind: "text", Values: spaces, Source: "base"})
 
 	s.editor.mu.RLock()

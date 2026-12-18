@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { projectConfigApi, type ProjectView } from "../configProjectApi";
 import { configEntries } from "../configHub/configIndex";
 import { phrase } from "../configHub/groups";
+import { factValueNames } from "./processEditor/model";
 import { useTypeFacts } from "../configHubApi";
 import { type Approver, type PolicyDetail } from "../whoApprovesApi";
 import { lookup, type Key } from "../i18n/core";
@@ -31,7 +32,11 @@ export function ConfigProject() {
   const me = useMe();
   const q = useQuery({ queryKey: ["config-progetto"], queryFn: projectConfigApi.progetto });
   const facts = useTypeFacts("project");
-  const factNames = useMemo(() => Object.fromEntries(facts.facts.map((f) => [f.key, f.name])), [facts.facts]);
+  const conditionText = useMemo(() => {
+    const names = Object.fromEntries(facts.facts.map((f) => [f.key, f.name]));
+    const values = factValueNames(facts.facts);
+    return (src: string) => phrase(src, names, values);
+  }, [facts.facts]);
   const entries = useMemo(() => configEntries(me.data), [me.data, t]);
   const v = q.data;
   const NAV: [string, Key][] = [
@@ -66,7 +71,7 @@ export function ConfigProject() {
             </nav>
             <Fasi v={v} entries={entries} />
             <Approva v={v} entries={entries} />
-            <Documenti v={v} entries={entries} factNames={factNames} />
+            <Documenti v={v} entries={entries} conditionText={conditionText} />
             <Valutazioni v={v} entries={entries} />
             <Bodies v={v} entries={entries} />
             <Report v={v} entries={entries} />
@@ -255,6 +260,7 @@ function Iter({ p }: { p: PolicyDetail }) {
   const t = useT();
   const { facts } = useTypeFacts(p.fact_type || undefined);
   const names = Object.fromEntries(facts.map((f) => [f.key, f.name]));
+  const values = factValueNames(facts);
   if (p.area === "project_gate") {
     names.plan_phase = t("projects.governance.phase");
     names.change_authorized = t("projects.governance.authorized");
@@ -264,7 +270,7 @@ function Iter({ p }: { p: PolicyDetail }) {
     money: (c) => moneyExact(c),
     kind: p.thresholds,
     context: p.rules.rules,
-    ifText: (src) => phrase(src, names),
+    ifText: (src) => phrase(src, names, values),
   };
   const nameOf = (a: Approver) => p.names[approverKey(a)] ?? t("whoApproves.approva.notFound");
   return (
@@ -322,7 +328,15 @@ function Iter({ p }: { p: PolicyDetail }) {
 
 // ---------------------------------------------------------------------------------------------
 
-function Documenti({ v, entries, factNames }: { v: ProjectView; entries: Entries; factNames: Record<string, string> }) {
+function Documenti({
+  v,
+  entries,
+  conditionText,
+}: {
+  v: ProjectView;
+  entries: Entries;
+  conditionText: (src: string) => string;
+}) {
   const t = useT();
   const rows = v.documents.rows;
   const roleName = (k: string) => v.roles.find((r) => r.key === k)?.name ?? k;
@@ -358,7 +372,7 @@ function Documenti({ v, entries, factNames }: { v: ProjectView; entries: Entries
                 righe={righe}
                 openedBy={gi < 2}
                 roleName={roleName}
-                factNames={factNames}
+                conditionText={conditionText}
               />
             ))}
           </div>
@@ -374,13 +388,13 @@ function StageGroup({
   righe,
   openedBy,
   roleName,
-  factNames,
+  conditionText,
 }: {
   fase: string;
   righe: ProjectView["documents"]["rows"];
   openedBy: boolean;
   roleName: (k: string) => string;
-  factNames: Record<string, string>;
+  conditionText: (src: string) => string;
 }) {
   const t = useT();
   const [open, setOpen] = useState(
@@ -435,7 +449,7 @@ function StageGroup({
                   <span className="font-semibold">{r.name}</span>
                   {r.condition.trim() && (
                     <span className="block text-[12.5px] text-muted">
-                      {t("config.progetto.documenti.quando", { condition: phrase(r.condition, factNames) })}
+                      {t("config.progetto.documenti.quando", { condition: conditionText(r.condition) })}
                     </span>
                   )}
                 </td>

@@ -93,7 +93,7 @@ export function Preview({
                 />
                 <datalist id={`pf-${k}`}>
                   {suggestions(k).map((s) => (
-                    <option key={s} value={s} />
+                    <option key={s} value={s} label={known.find((f) => f.key === k)?.value_names?.[s]} />
                   ))}
                 </datalist>
               </label>

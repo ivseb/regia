@@ -25,6 +25,7 @@ import { ConditionBuilder } from "./processEditor/ConditionBuilder";
 import { useTypeFacts } from "../configHubApi";
 import type { FactInfo } from "../api";
 import { phrase } from "../configHub/groups";
+import { factValueNames } from "./processEditor/model";
 import { WhoApproves } from "./whoApproves/WhoApproves";
 import { DueAdvanced, DueRows, Timeline } from "./riskConfig/Deadlines";
 import { LatestChanges } from "../configHub/LatestChanges";
@@ -574,6 +575,7 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
   const incidentFacts = useTypeFacts("incident");
   const x = d ?? s;
   const names = Object.fromEntries(incidentFacts.facts.map((f) => [f.key, f.name]));
+  const values = factValueNames(incidentFacts.facts);
   const edit = (fn: (y: Scheme) => void) => {
     const y = structuredClone(x);
     fn(y);
@@ -611,7 +613,7 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
                     {c.primary && <span className="text-[12px] text-muted"> {t("settings.risk.principale")}</span>}
                   </td>
                   <td className="py-1 text-[12.5px] text-muted" title={c.condition}>
-                    {c.condition ? phrase(c.condition, names) : t("configHub.risk.criterionNever")}
+                    {c.condition ? phrase(c.condition, names, values) : t("configHub.risk.criterionNever")}
                   </td>
                 </tr>
               ))}
@@ -621,16 +623,20 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
             <span className="label mr-2">{t("settings.risk.outcomeIf", { name: s.outcome_name })}</span>
             <span className="text-[12.5px]" title={s.when}>
               {s.when
-                ? phrase(s.when, {
-                    ...Object.fromEntries(
-                      s.criteria.map((c) => [
-                        `criterion.${c.key}`,
-                        tr("configHub.risk.criterionMet", { name: c.name }),
-                      ]),
-                    ),
-                    secondary_criteria: tr("configHub.risk.secondaryCount"),
-                    ...names,
-                  })
+                ? phrase(
+                    s.when,
+                    {
+                      ...Object.fromEntries(
+                        s.criteria.map((c) => [
+                          `criterion.${c.key}`,
+                          tr("configHub.risk.criterionMet", { name: c.name }),
+                        ]),
+                      ),
+                      secondary_criteria: tr("configHub.risk.secondaryCount"),
+                      ...names,
+                    },
+                    values,
+                  )
                 : t("configHub.risk.outcomeNever")}
             </span>
           </p>

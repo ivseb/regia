@@ -18,7 +18,7 @@ import { ObjectActions } from "./ReadyActionsLink";
 import { ErrorNote, ROLE_NAMES, SectionTitle, StageGate, ago, date, Loading, useSingleSubmission } from "../ui";
 import { EmptyState } from "../emptyState";
 import { ConditionBuilder } from "./processEditor/ConditionBuilder";
-import { describeCondition, humanFact, keyFrom, priorityTies } from "./processEditor/model";
+import { describeCondition, factValueNames, humanFact, keyFrom, priorityTies } from "./processEditor/model";
 import { Thumbnail } from "./processEditor/Thumbnail";
 import { phrase } from "../configHub/groups";
 import { useTypeFacts } from "../configHubApi";
@@ -300,7 +300,7 @@ function Frase({ p }: { p: ProcessInfo }) {
   const { facts } = useTypeFacts(p.applies_when ? p.type : undefined);
   if (!p.applies_when.trim()) return <span className="text-muted">{t("settings.processes.sempre")}</span>;
   const names = Object.fromEntries(facts.map((f) => [f.key, f.name]));
-  return <>{t("configHub.cond.onlyIf", { condition: phrase(p.applies_when, names) })}</>;
+  return <>{t("configHub.cond.onlyIf", { condition: phrase(p.applies_when, names, factValueNames(facts)) })}</>;
 }
 
 /** Stato di migrazione: quanti elementi sono ancora su una versione precedente della corrente. */
@@ -877,6 +877,7 @@ function Settings({ proc }: { proc: ProcessInfo }) {
     ? priorityTies(all.data?.items ?? [], { key: proc.key, type: proc.type, priority: Number(priority), when })
     : [];
   const names = useMemo(() => Object.fromEntries((meta.data?.facts ?? []).map((f) => [f.key, f.name])), [meta.data]);
+  const values = useMemo(() => factValueNames(meta.data?.facts ?? []), [meta.data]);
   const always = t("settings.processes.processAppliesTo");
   const changes = diffFields([
     { label: t("settings.processes.nome"), before: proc.name, after: name },
@@ -886,7 +887,7 @@ function Settings({ proc }: { proc: ProcessInfo }) {
       label: t("settings.processes.appliesWhen"),
       before: proc.applies_when,
       after: when,
-      format: (v) => (String(v ?? "").trim() ? describeCondition(String(v), names) : always),
+      format: (v) => (String(v ?? "").trim() ? describeCondition(String(v), names, values) : always),
     },
   ]);
   return (
@@ -1175,6 +1176,7 @@ function DefinitionView({ def, title, type }: { def: Definition; title: string; 
   // I nomi dei fatti del tipo: le condizioni si leggono con «Stima massima (euro)», non con la chiave.
   const { facts } = useTypeFacts(def.gates?.length || def.transitions?.some((x) => x.when) ? type : undefined);
   const names = Object.fromEntries(facts.map((f) => [f.key, f.name]));
+  const values = factValueNames(facts);
   const states = def.phases.map((p) => ({ id: p.name, name: p.name, category: p.category, off_path: !!p.off_path }));
   return (
     <section className="flex flex-col gap-5">
@@ -1268,7 +1270,7 @@ function DefinitionView({ def, title, type }: { def: Definition; title: string; 
                     ))}
                     {t.when && (
                       <span className="text-[12px]" title={t.when}>
-                        {tr("settings.processEditor.onlyIf", { condition: describeCondition(t.when, names) })}
+                        {tr("settings.processEditor.onlyIf", { condition: describeCondition(t.when, names, values) })}
                       </span>
                     )}
                     {t.approval && (
@@ -1302,7 +1304,7 @@ function DefinitionView({ def, title, type }: { def: Definition; title: string; 
                   <Cell>{g.name}</Cell>
                   <Cell>
                     {g.condition
-                      ? describeCondition(g.condition, names)
+                      ? describeCondition(g.condition, names, values)
                       : t("settings.processEditor.checkNamed", { name: humanFact(g.check ?? "") })}
                   </Cell>
                   <Cell>{g.message}</Cell>
