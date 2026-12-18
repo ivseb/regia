@@ -77,7 +77,7 @@ call admin PUT /api/v1/devsecops/vuln/config/policy "$(cat $T/politica-vuln)" > 
 # numerazione per tipo, con la chiave dello spazio fra gli alias (WP-2 era PRJ-3). Serve la cartella
 # dati (DATA, come per dev-seed.sh); senza, si salta.
 if [ -n "${DATA:-}" ]; then
-  "${M:-$(cd "$(dirname "$0")/.." && pwd)/bin/regia}" dev chiavi-precedenti --data "$DATA" --slug demo --types work_package,impact \
+  "${M:-$(cd "$(dirname "$0")/.." && pwd)/bin/regia-dev}" dev chiavi-precedenti --data "$DATA" --slug demo --types work_package,impact \
     || echo "ATTENZIONE: chiavi di prima non simulate" >&2
 fi
 bash "$(dirname "$0")/dev-demo-scenarios.sh" "$B"

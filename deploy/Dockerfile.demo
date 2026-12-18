@@ -1,14 +1,40 @@
-# Immagine demo di Regia: l'immagine normale più gli script dei dati di prova. Al primo avvio crea le
-# organizzazioni di prova e carica la demo completa (richieste, progetti, rilasci, test, conformità,
-# AI con il fornitore finto…), poi resta in ascolto; agli avvii successivi trova i dati già pronti.
-# Gira in modalità sviluppo (--dev): fornitore AI finto e connettori finti. SOLO PER PROVARE:
+# Immagine demo di Regia: l'immagine normale, con il binario ricompilato con il tag devtools, più gli
+# script dei dati di prova. Al primo avvio crea le organizzazioni di prova e carica la demo completa
+# (richieste, progetti, rilasci, test, conformità, AI con il fornitore finto…), poi resta in ascolto;
+# agli avvii successivi trova i dati già pronti.
+# Gira in modalità sviluppo (--dev): fornitore AI finto e connettori finti, che l'immagine normale
+# non contiene (internal/devtools): per questo il binario si ricompila qui. SOLO PER PROVARE:
 # le password sono quelle di sviluppo, pubbliche (docs/operativo.md). Non usarla con dati veri.
 #
 #   docker build -f deploy/Dockerfile.demo --build-arg BASE=regia -t regia-demo .
 #   docker run -d --name regia-demo -p 8080:8080 regia-demo
 ARG BASE=ghcr.io/ivseb/regia:latest
+
+FROM node:24-alpine AS web
+WORKDIR /src/web
+RUN corepack enable
+COPY web/package.json web/pnpm-lock.yaml ./
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
+COPY web/ ./
+COPY scripts/check-contrast.mjs scripts/gen-i18n.mjs /src/scripts/
+RUN pnpm build
+
+FROM golang:1.26-alpine AS go
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY cmd ./cmd
+COPY internal ./internal
+COPY migrations ./migrations
+COPY --from=web /src/internal/webui/dist/app ./internal/webui/dist/app
+ARG VERSION=dev
+ARG COMMIT=sconosciuto
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -tags devtools -trimpath -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${COMMIT}" -o /regia ./cmd/regia
+
 FROM ${BASE}
 USER root
+COPY --from=go /regia /usr/local/bin/regia
 RUN apk add --no-cache bash coreutils curl python3
 COPY scripts/ /opt/regia-demo/scripts/
 COPY deploy/demo-setup.sh /usr/local/bin/regia-demo

@@ -1,3 +1,5 @@
+//go:build devtools
+
 // Package bench genera dati sintetici e misura le prestazioni rispetto ai budget
 // di architecture.md §7 (p95 < 100 ms con 1M elementi per tenant, ricerca < 200 ms).
 // È uno strumento di sviluppo: non va usato su database con dati veri.

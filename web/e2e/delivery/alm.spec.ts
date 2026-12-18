@@ -33,7 +33,7 @@ test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async () => {
   if (await listening()) throw new Error(`la porta ${port} è occupata: usa E2E_ALM_PORT`);
-  const bin = resolve(root, process.env.E2E_BIN || "bin/regia");
+  const bin = resolve(root, process.env.E2E_BIN || "bin/regia-dev");
   fake = spawn(bin, ["dev", "fake-alm", "--addr", `127.0.0.1:${port}`], { cwd: root, stdio: "ignore" });
   const until = Date.now() + 15_000;
   while (!(await listening())) {

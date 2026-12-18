@@ -139,6 +139,8 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           build-args: |
+            VERSION=${{ github.ref_name }}
+            COMMIT=${{ github.sha }}
             BASE=ghcr.io/${{ github.repository }}:${{ steps.v.outputs.version }}
           tags: |
             ghcr.io/${{ github.repository }}:demo

@@ -1,3 +1,5 @@
+//go:build devtools
+
 package ghapi_test
 
 import (

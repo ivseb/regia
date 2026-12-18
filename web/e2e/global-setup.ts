@@ -42,8 +42,8 @@ export default async function globalSetup() {
   if (process.env.E2E_URL) return;
   const port = Number(process.env.E2E_PORT || 8140);
   const url = `http://e2e.localhost:${port}`;
-  const bin = resolve(root, process.env.E2E_BIN || "bin/regia");
-  if (!existsSync(bin)) throw new Error(`manca ${bin}: esegui prima "make web build" dalla radice del repository`);
+  const bin = resolve(root, process.env.E2E_BIN || "bin/regia-dev");
+  if (!existsSync(bin)) throw new Error(`manca ${bin}: esegui prima "make web build-dev" dalla radice del repository`);
   if (await portBusy(port))
     throw new Error(`la porta ${port} è occupata: ferma l'altro server o usa E2E_PORT (8140-8149)`);
 

@@ -7,7 +7,7 @@ DATA=${DATA:-./data}
 # Su un'istanza di prova raggiungibile da fuori si passa una password robusta in REGIA_DEV_PASSWORD.
 PW=${REGIA_DEV_PASSWORD:-'prova-locale-2026!'}
 export REGIA_ADMIN_PASSWORD=$PW REGIA_MEMBER_PASSWORD=$PW
-M=${M:-./bin/regia}
+M=${M:-./bin/regia-dev}
 $M tenant create --data "$DATA" --slug demo  --name "Demo S.p.A."   --admin-email admin@demo.test --admin-name "Admin Demo" || true
 $M tenant create --data "$DATA" --slug altro --name "Altro Cliente" --admin-email admin@demo.test || true
 # Tenant vuoto per provare il primo avvio guidato (nessun dato, solo il provisioning di partenza); solo l'account avvio@.

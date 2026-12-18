@@ -116,11 +116,16 @@ jobs:
           mkdir pacchetto
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
             -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o pacchetto/regia ./cmd/regia
+          # Il binario di sviluppo (tag devtools: finti connettori, AI finta, «regia dev») è per la
+          # demo; quello di produzione, senza, è per l'istanza di prova.
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags devtools -trimpath \
+            -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o pacchetto/regia-dev ./cmd/regia
           tar -czf pacchetto/scripts.tgz scripts
           {
             echo "versione=$versione"
             echo "commit=$commit"
             echo "sha256 regia=$(sha256sum pacchetto/regia | cut -d' ' -f1)"
+            echo "sha256 regia-dev=$(sha256sum pacchetto/regia-dev | cut -d' ' -f1)"
             echo "sha256 scripts.tgz=$(sha256sum pacchetto/scripts.tgz | cut -d' ' -f1)"
           } > pacchetto/MANIFEST
           cat pacchetto/MANIFEST

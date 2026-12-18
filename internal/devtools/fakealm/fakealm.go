@@ -1,3 +1,5 @@
+//go:build devtools
+
 // Package fakealm è un finto OpenText ALM/Quality Center in memoria, con dati inventati, per
 // provare il connettore DevSecOps senza un server vero (regia dev fake-alm) e per i test.
 //

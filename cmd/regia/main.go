@@ -46,6 +46,10 @@ func main() {
 	}
 }
 
+// devCommands sono i comandi di sviluppo e misura («dev», «bench»): si registrano da soli solo nel
+// binario compilato con il tag devtools (devtools.go), così il binario di produzione non li contiene.
+var devCommands = map[string]func(ctx context.Context, args []string) error{}
+
 func run(args []string) error {
 	cmd := "serve"
 	if len(args) > 0 && len(args[0]) > 0 && args[0][0] != '-' {
@@ -71,18 +75,16 @@ func run(args []string) error {
 		return cmdMember(ctx, args)
 	case "platform-admin":
 		return cmdPlatformAdmin(ctx, args)
-	case "bench":
-		return cmdBench(ctx, args)
 	case "backup":
 		return cmdBackup(ctx, args)
 	case "restore":
 		return cmdRestore(ctx, args)
 	case "doctor":
 		return cmdDoctor(ctx, args)
-	case "dev":
-		// Strumenti di sviluppo, non documentati nell'uso (dev.go).
-		return cmdDev(ctx, args)
 	default:
+		if h, ok := devCommands[cmd]; ok {
+			return h(ctx, args)
+		}
 		fmt.Fprint(os.Stderr, usage)
 		return fmt.Errorf("comando sconosciuto: %s", cmd)
 	}
