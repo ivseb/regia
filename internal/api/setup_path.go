@@ -3,10 +3,10 @@ package api
 import (
 	"context"
 	"net/http"
-	"regia/internal/modules/setup"
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/setup"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/rbac"
 )

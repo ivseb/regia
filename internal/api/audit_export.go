@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 )
@@ -33,19 +34,7 @@ func (s *Server) auditExport(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		var before *int64
 		const page = 1000
 		for len(items) < auditExportMax {
-			var rows pgx.Rows
-			var err error
-			if f.prefixes != nil {
-				rows, err = tx.Query(r.Context(), "select * from audit_search_area($1, $2, $3, $4, $5, $6, $7, $8, $9, null, null)",
-					before, page, f.action, f.entityType, f.entity, f.actor, f.from, f.to, f.prefixes)
-			} else {
-				rows, err = tx.Query(r.Context(), "select * from audit_search($1, $2, $3, $4, $5, $6, $7, $8)",
-					before, page, f.action, f.entityType, f.entity, f.actor, f.from, f.to)
-			}
-			if err != nil {
-				return err
-			}
-			got, err := pgx.CollectRows(rows, pgx.RowToStructByPos[auditEntry])
+			got, err := audit.Search(r.Context(), tx, before, page, f.filter())
 			if err != nil {
 				return err
 			}
@@ -124,14 +113,5 @@ func auditElements(ctx context.Context, tx pgx.Tx, items []auditEntry) (map[stri
 			valid = append(valid, id)
 		}
 	}
-	rows, err := tx.Query(ctx, "select id::text, coalesce(ref, ''), title from elements where id::text = any($1)", valid)
-	if err != nil {
-		return nil, err
-	}
-	var id, key, title string
-	_, err = pgx.ForEachRow(rows, []any{&id, &key, &title}, func() error {
-		out[id] = [2]string{key, title}
-		return nil
-	})
-	return out, err
+	return audit.ElementLabels(ctx, tx, valid)
 }

@@ -233,27 +233,19 @@ func (s *Server) configRestoreRoutes(mux *http.ServeMux) {
 // auditEventBySeq legge un evento dell'organizzazione attiva (audit_search_area filtra per
 // tenant): un evento di un'altra organizzazione non si trova.
 func auditEventBySeq(ctx context.Context, tx pgx.Tx, seq int64) (*auditEntry, error) {
-	rows, err := tx.Query(ctx, "select * from audit_search_area($1, 1, null, null, null, null, null, null, null, null, null)", seq+1)
+	ev, err := audit.EventBySeq(ctx, tx, seq)
 	if err != nil {
 		return nil, err
 	}
-	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[auditEntry])
-	if err != nil {
-		return nil, err
-	}
-	if len(list) == 0 || list[0].Seq != seq {
+	if ev == nil {
 		return nil, engine.ErrNotFound
 	}
-	return &list[0], nil
+	return ev, nil
 }
 
 // newerEvents: quante modifiche della stessa impostazione sono venute dopo l'evento.
 func newerEvents(ctx context.Context, tx pgx.Tx, ev auditEntry) (int, error) {
-	rows, err := tx.Query(ctx, "select * from audit_search_area(null, 500, $1, null, $2::uuid, null, null, null, null, null, null)", ev.Action, ev.EntityID)
-	if err != nil {
-		return 0, err
-	}
-	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[auditEntry])
+	list, err := audit.EventsOfEntity(ctx, tx, ev.Action, ev.EntityID)
 	if err != nil {
 		return 0, err
 	}

@@ -55,6 +55,7 @@ import (
 	"regia/internal/modules/sendback"
 	"regia/internal/modules/testmgmt"
 	"regia/internal/modules/work"
+	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -893,16 +894,7 @@ func (s *Server) switchTenant(w http.ResponseWriter, r *http.Request, p *auth.Pr
 // Audit
 // ---------------------------------------------------------------------
 
-type auditEntry struct {
-	Seq            int64          `json:"seq"`
-	At             time.Time      `json:"at"`
-	ActorAccountID *string        `json:"actor_account_id"`
-	ActorMemberID  *string        `json:"actor_member_id"`
-	Action         string         `json:"action"`
-	EntityType     string         `json:"entity_type"`
-	EntityID       *string        `json:"entity_id"`
-	Payload        map[string]any `json:"payload"`
-}
+type auditEntry = audit.Entry
 
 func (s *Server) auditPage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var before *int64
@@ -934,20 +926,9 @@ func (s *Server) auditPage(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	var restorable []int64
 	var entities map[string]auditEntity
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		var rows pgx.Rows
 		var err error
-		if f.prefixes != nil {
-			// Filtro per area (audit_search_area): gli stessi filtri più i prefissi delle azioni dell'area.
-			rows, err = tx.Query(r.Context(), "select * from audit_search_area($1, $2, $3, $4, $5, $6, $7, $8, $9, null, null)",
-				before, limit, f.action, f.entityType, f.entity, f.actor, f.from, f.to, f.prefixes)
-		} else {
-			rows, err = tx.Query(r.Context(), "select * from audit_search($1, $2, $3, $4, $5, $6, $7, $8)",
-				before, limit, f.action, f.entityType, f.entity, f.actor, f.from, f.to)
-		}
+		items, err = audit.Search(r.Context(), tx, before, limit, f.filter())
 		if err != nil {
-			return err
-		}
-		if items, err = pgx.CollectRows(rows, pgx.RowToStructByPos[auditEntry]); err != nil {
 			return err
 		}
 		if actors, err = auditActors(r.Context(), tx, items); err != nil {

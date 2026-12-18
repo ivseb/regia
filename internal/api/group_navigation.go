@@ -2,14 +2,16 @@ package api
 
 import (
 	"context"
-	"github.com/jackc/pgx/v5"
 	"net/http"
+	"slices"
+
+	"github.com/jackc/pgx/v5"
+
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/tenant"
-	"slices"
 )
 
 // Group membership already accounts for the organization's inheritance setting.

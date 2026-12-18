@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+
 	"regia/internal/ai"
 	"regia/internal/engine"
 	"regia/internal/modules/demand"
