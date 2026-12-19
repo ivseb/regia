@@ -21,6 +21,8 @@ type Actor struct {
 	Person bool
 	// Units: per ogni permesso dato da incarichi su unità, le unità coperte (sotto-unità comprese).
 	Units map[string][]string
+	// Reach: le stesse unità con le loro antenate, per gli elementi condivisi con un'unità.
+	Reach map[string][]string
 }
 
 // HasOn dice se l'attore ha il permesso sull'organizzazione o sull'unità indicata.

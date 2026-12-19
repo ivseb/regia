@@ -18,6 +18,9 @@ export default {
   "errors.validation.assignment.reason": "Write the reason for the assignment.",
   "errors.validation.assignment.self":
     "You can't give yourself an assignment: someone above you or an administrator does it.",
+  "errors.validation.share.level": "Choose whether the unit can view or collaborate.",
+  "errors.validation.share.reason": "Write the reason.",
+  "errors.validation.share.unit": "Choose an active organisation unit other than the owning one.",
   "errors.validation.access.account_invalid":
     "The account at row {row} has no identifier or has fields that are too long.",
   "errors.validation.access.application": "No such application in the catalog.",

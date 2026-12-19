@@ -161,7 +161,8 @@ func Revoke(ctx context.Context, tx pgx.Tx, a engine.Actor, id, reason string) e
 	if _, err := authority(ctx, tx, a, roleID, unitID); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `update role_assignments set expires_at = greatest(now(), valid_from) where id = $1`, id); err != nil {
+	if _, err := tx.Exec(ctx, `update role_assignments set expires_at = greatest(now(), valid_from), revoked_at = now(),
+		revoked_by = nullif($2, '')::uuid, revoke_reason = nullif($3, '') where id = $1`, id, a.MemberID, strings.TrimSpace(reason)); err != nil {
 		return err
 	}
 	return record(ctx, tx, a, "assignment.revoke", id, map[string]any{"unit_id": unitID, "reason": strings.TrimSpace(reason)})

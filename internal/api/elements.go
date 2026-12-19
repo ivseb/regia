@@ -24,7 +24,7 @@ import (
 )
 
 func actorOf(r *http.Request, p *auth.Principal) engine.Actor {
-	return engine.Actor{AccountID: p.AccountID, MemberID: p.MemberID, Permissions: p.Permissions, Units: p.UnitPermissions, IP: clientIP(r), Person: true}
+	return engine.Actor{AccountID: p.AccountID, MemberID: p.MemberID, Permissions: p.Permissions, Units: p.UnitPermissions, Reach: p.UnitReach, IP: clientIP(r), Person: true}
 }
 
 // inTenant richiede una sessione con un tenant attivo; i permessi fini li verifica il motore.

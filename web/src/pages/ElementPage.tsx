@@ -77,6 +77,7 @@ import { adminApproval, yourApproval } from "./DecideStep";
 import { RequestFinance } from "./RequestFinance";
 import { useNarrow } from "./timeline";
 import { WorkSidebar } from "./WorkSections";
+import { ElementSharing } from "./ElementSharing";
 import { FollowersList, LabelsSide, WorkActionPanel, useWorkActions, type WorkAction } from "./ManageableWork";
 import { roleKeys, rolesApi } from "../rolesApi";
 import { Benefits } from "./Benefits";
@@ -2003,6 +2004,7 @@ function Sidebar({
       {/* Le etichette di una richiesta (quelle del lavoro stanno nella sezione «Lavoro»). */}
       {el.type === "business_request" && <LabelsSide detail={detail} Section={SideSection} />}
       {el.type !== "project" && moduleOn(access, "knowledge") && <LinkedDocuments refKey={key} open={false} />}
+      <ElementSharing refKey={key} Section={SideSection} />
       <Watchers refKey={key} />
       {/* Wiki personale: «aggiungi alla wiki», anche senza AI. */}
       <SideSection title={t("ai.wiki.sideTitle")} open={false}>

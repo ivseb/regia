@@ -5,6 +5,9 @@ import type it from "../it/settings-log-access";
 export default {
   "settings.audit.action.assignment.create": "Assignment on a unit given",
   "settings.audit.action.assignment.revoke": "Assignment on a unit revoked",
+  "settings.audit.action.element.share": "Item shared with a unit",
+  "settings.audit.action.element.unshare": "Sharing with a unit removed",
+  "settings.audit.action.element.unit": "Owning unit of the item changed",
   "settings.audit.action.architecture.asset.kind": "Logical asset type changed",
   "settings.audit.action.devsecops.campaign_update": "Fix campaign edited",
   "settings.audit.action.devsecops.recipe_delete": "Fix recipe removed",

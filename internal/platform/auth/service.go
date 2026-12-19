@@ -88,6 +88,9 @@ type Principal struct {
 	Permissions []string
 	// UnitPermissions: per ogni permesso dato da incarichi su unità, le unità coperte.
 	UnitPermissions map[string][]string
+	// UnitReach: per gli stessi permessi, le unità coperte e le loro antenate. Un elemento condiviso
+	// con un'unità vale per chi ha il permesso su quell'unità o su una sua sotto-unità.
+	UnitReach map[string][]string
 	// AuthMethod è come si è autenticata la richiesta: "password", "oidc" (sessione), "token"
 	// (token API personale) o "oauth" (access token OAuth del server MCP, oauth.go).
 	AuthMethod string
@@ -350,33 +353,35 @@ func loadMemberPermissions(ctx context.Context, tx pgx.Tx, p *Principal, m Membe
 		return err
 	}
 	p.TenantID, p.MemberID, p.MemberType, p.Permissions = m.TenantID, m.MemberID, m.MemberType, p.governance.Permissions(perms)
-	p.UnitPermissions, err = loadUnitPermissions(ctx, tx, m.MemberID)
+	p.UnitPermissions, p.UnitReach, err = loadUnitPermissions(ctx, tx, m.MemberID)
 	return err
 }
 
 // loadUnitPermissions calcola il perimetro degli incarichi su unità: per ogni permesso le unità
-// coperte, sotto-unità comprese. Amministrare e gestire gli accessi non si danno su un'unità.
-func loadUnitPermissions(ctx context.Context, tx pgx.Tx, memberID string) (map[string][]string, error) {
+// coperte, sotto-unità comprese, e quelle raggiunte con le antenate. Amministrare e gestire gli
+// accessi non si danno su un'unità.
+func loadUnitPermissions(ctx context.Context, tx pgx.Tx, memberID string) (units, reach map[string][]string, err error) {
 	rows, err := tx.Query(ctx, `
-			select p, perimeter_units($1, p)::text[] from (
-			  select distinct unnest(g.permissions) as p from unit_grants($1) g
-			) x where unit_scoped_permission(p)`, memberID)
+			select p, u::text[], unit_reach(u)::text[] from (
+			  select p, perimeter_units($1, p) u from (select distinct unnest(g.permissions) as p from unit_grants($1) g) x
+			  where unit_scoped_permission(p)
+			) y`, memberID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
-	out := map[string][]string{}
+	units, reach = map[string][]string{}, map[string][]string{}
 	for rows.Next() {
 		var perm string
-		var units []string
-		if err := rows.Scan(&perm, &units); err != nil {
-			return nil, err
+		var covered, reached []string
+		if err := rows.Scan(&perm, &covered, &reached); err != nil {
+			return nil, nil, err
 		}
-		if len(units) > 0 {
-			out[perm] = units
+		if len(covered) > 0 {
+			units[perm], reach[perm] = covered, reached
 		}
 	}
-	return out, rows.Err()
+	return units, reach, rows.Err()
 }
 
 // ForTenant dà una copia del principal con i permessi che la persona ha in un'altra organizzazione di

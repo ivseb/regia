@@ -318,3 +318,59 @@ func TestExternalsCappedOnUnits(t *testing.T) {
 		t.Fatalf("incarichi su unità della persona esterna: %d (%v)", granted, err)
 	}
 }
+
+// Una parte di lavoro di Pagamenti è condivisa con il reparto Sinistri: chi lavora in un team di Sinistri la
+// vede con quello che contiene, non vede le altre parti; collabora solo se il livello lo dice, e non decide
+// lui le condivisioni. Tolta la condivisione torna invisibile. Spostata l'unità responsabile, il
+// contenuto che la ereditava la segue.
+func TestElementSharedWithUnit(t *testing.T) {
+	e := newTracEnv(t)
+	ctx := context.Background()
+	dept := func(name string) string {
+		return e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": name, "kind": "department"}, http.StatusCreated)["id"].(string)
+	}
+	payments, claims := dept("Reparto pagamenti"), dept("Reparto sinistri")
+	core, part := teamStory(t, e, "Core", payments, "Altra parte")
+	liqSpace, _ := teamStory(t, e, "Liquidazioni", claims, "Perizia online")
+	item := func(typ, title, parent string) string {
+		return e.admin.do("POST", "/api/v1/work/spaces/"+core+"/items", map[string]any{"type": typ, "title": title, "parent": parent}, http.StatusCreated)["key"].(string)
+	}
+	epic := item("epic", "Rimborsi veloci", "")
+	story := item("story", "Calcolo del rimborso", epic)
+	worker := unitMember(t, e, "piera")
+	if _, err := testDB.Owner.Exec(ctx, `insert into unit_members (tenant_id, unit_id, member_id) values ($1, $2, $3)`, e.tenantID, teamOf(t, e, liqSpace), worker.member); err != nil {
+		t.Fatal(err)
+	}
+	worker.do("GET", "/api/v1/elements/"+epic, nil, http.StatusNotFound)
+
+	share := func(u *user, level string, want int) {
+		u.do("PUT", "/api/v1/elements/"+epic+"/shares/"+claims, map[string]any{"level": level, "reason": "Liquidazioni calcola i rimborsi"}, want)
+	}
+	e.admin.do("PUT", "/api/v1/elements/"+epic+"/shares/"+claims, map[string]any{"level": "read"}, http.StatusUnprocessableEntity)
+	e.admin.do("PUT", "/api/v1/elements/"+epic+"/shares/"+teamOf(t, e, core), map[string]any{"level": "read", "reason": "x"}, http.StatusUnprocessableEntity)
+	share(e.admin, "read", http.StatusNoContent)
+	el := worker.do("GET", "/api/v1/elements/"+story, nil, http.StatusOK)["element"].(map[string]any)
+	worker.do("PATCH", "/api/v1/elements/"+el["id"].(string), map[string]any{"version": el["version"], "title": "Calcolo v2"}, http.StatusForbidden)
+	worker.do("GET", "/api/v1/elements/"+part, nil, http.StatusNotFound)
+	if found := worker.doRaw("GET", "/api/v1/elements?q=rimborso", nil).body; !strings.Contains(found, story) {
+		t.Fatalf("la ricerca non mostra la parte condivisa: %s", found)
+	}
+	share(e.admin, "collaborate", http.StatusNoContent)
+	worker.do("PATCH", "/api/v1/elements/"+el["id"].(string), map[string]any{"version": el["version"], "title": "Calcolo v2"}, http.StatusOK)
+	share(worker, "read", http.StatusForbidden)
+	sharing := e.admin.do("GET", "/api/v1/elements/"+story+"/sharing", nil, http.StatusOK)
+	if inh := cList(sharing["inherited"]); len(inh) != 1 || inh[0] != "Reparto sinistri" || len(cList(sharing["shares"])) != 0 {
+		t.Fatalf("condivisione ereditata dalla parte: %v", sharing)
+	}
+
+	e.admin.do("DELETE", "/api/v1/elements/"+epic+"/shares/"+claims, nil, http.StatusNoContent)
+	worker.do("GET", "/api/v1/elements/"+story, nil, http.StatusNotFound)
+
+	e.admin.do("PUT", "/api/v1/elements/"+epic+"/unit", map[string]any{"unit_id": teamOf(t, e, liqSpace), "reason": "Passa a Liquidazioni"}, http.StatusNoContent)
+	worker.do("GET", "/api/v1/elements/"+story, nil, http.StatusOK)
+	worker.do("GET", "/api/v1/elements/"+part, nil, http.StatusNotFound)
+	var logged int
+	if err := testDB.Owner.QueryRow(ctx, `select count(*) from audit_log where tenant_id = $1 and action in ('element.share', 'element.unshare', 'element.unit')`, e.tenantID).Scan(&logged); err != nil || logged != 4 {
+		t.Fatalf("registro delle condivisioni: %d (%v)", logged, err)
+	}
+}

@@ -217,6 +217,7 @@ func (s *Service) AuthenticateToken(ctx context.Context, raw string) (*Principal
 		for perm := range p.UnitPermissions {
 			if !slices.Contains(scopes, perm) {
 				delete(p.UnitPermissions, perm)
+				delete(p.UnitReach, perm)
 			}
 		}
 	}

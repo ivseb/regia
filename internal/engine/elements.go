@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -50,6 +51,8 @@ type Element struct {
 	Confidential bool `json:"confidential,omitempty"`
 	// UnitID: unità responsabile; gli incarichi su quell'unità (o su un'antenata) valgono qui.
 	UnitID *string `json:"unit_id,omitempty"`
+	// SharedWrite: le unità con cui l'elemento (o un suo contenitore) è condiviso a livello «collabora».
+	SharedWrite []string `json:"-"`
 }
 
 // elementColumns ed elementFrom compongono selectElement; la ricerca vi aggiunge la
@@ -58,7 +61,7 @@ const elementColumns = `
 	e.id, coalesce(e.ref, ''), s.id, s.key, t.id, t.key, t.name, e.number,
 	       e.title, e.body_text, e.state_id, coalesce(o.name, ''), coalesce(o.category, ''),
 	       e.assignee_id, e.reporter_id, e.parent_id, e.fields, e.version, e.created_at, e.updated_at, e.resolved_at, e.process_version_id, e.start_at, e.due_at,
-	       e.confidential_root_id is not null, e.unit_id`
+	       e.confidential_root_id is not null, e.unit_id, e.shared_write::text[]`
 
 const elementFrom = `
 	from elements e
@@ -78,7 +81,7 @@ func scanElementWith(row pgx.Row, extra ...any) (*Element, error) {
 	var fields []byte
 	dest := []any{&el.ID, &el.Key, &el.SpaceID, &el.SpaceKey, &el.TypeID, &el.TypeKey, &el.TypeName, &el.Number,
 		&el.Title, &el.BodyText, &el.StateID, &el.State, &el.StateCategory,
-		&el.AssigneeID, &el.ReporterID, &el.ParentID, &fields, &el.Version, &el.CreatedAt, &el.UpdatedAt, &el.ResolvedAt, &el.ProcessVersionID, &el.StartAt, &el.DueAt, &el.Confidential, &el.UnitID}
+		&el.AssigneeID, &el.ReporterID, &el.ParentID, &fields, &el.Version, &el.CreatedAt, &el.UpdatedAt, &el.ResolvedAt, &el.ProcessVersionID, &el.StartAt, &el.DueAt, &el.Confidential, &el.UnitID, &el.SharedWrite}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return nil, err
 	}
@@ -639,6 +642,9 @@ func (s *Service) lockForWrite(ctx context.Context, tx pgx.Tx, actor Actor, elem
 // richiesta finché è in uno stato iniziale (categoria "todo").
 func canWrite(actor Actor, el *Element) bool {
 	if actor.Has("element.write") || (el.UnitID != nil && actor.HasOn("element.write", *el.UnitID)) {
+		return true
+	}
+	if slices.ContainsFunc(el.SharedWrite, func(u string) bool { return slices.Contains(actor.Reach["element.write"], u) }) {
 		return true
 	}
 	return el.ReporterID != nil && *el.ReporterID == actor.MemberID && el.StateCategory == "todo"

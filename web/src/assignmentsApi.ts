@@ -1,5 +1,5 @@
 // Client degli incarichi su un'unità (internal/api/assignments.go, docs/development/access.md): chi ha
-// quale ruolo sull'unità, chi può assegnarne e la revoca.
+// quale ruolo sull'unità, chi può assegnarne e la revoca; unità responsabile e condivisioni di un elemento.
 import { call, q } from "./http";
 
 export type HolderKind = "member" | "group" | "unit";
@@ -36,6 +36,16 @@ export type AssignmentInput = {
   reason: string;
 };
 
+export type ShareLevel = "read" | "collaborate";
+
+export type Sharing = {
+  unit_id: string | null;
+  unit_name: string;
+  shares: { unit_id: string; unit_name: string; level: ShareLevel; reason: string; by: string; at: string }[];
+  inherited: string[];
+  can_manage: boolean;
+};
+
 export const assignmentsApi = {
   ofUnit: (unit: string) =>
     call<{ items: Assignment[]; roles: AssignableRole[] }>("GET", `/org/units/${q(unit)}/assignments`),
@@ -43,4 +53,10 @@ export const assignmentsApi = {
     call<{ id: string }>("POST", `/org/units/${q(unit)}/assignments`, input),
   revoke: (id: string, reason: string) => call<void>("POST", `/assignments/${q(id)}/revoke`, { reason }),
   ofMember: (member: string) => call<{ items: Assignment[] }>("GET", `/members/${q(member)}/assignments`),
+  sharing: (ref: string) => call<Sharing>("GET", `/elements/${q(ref)}/sharing`),
+  share: (ref: string, unit: string, level: ShareLevel, reason: string) =>
+    call<void>("PUT", `/elements/${q(ref)}/shares/${q(unit)}`, { level, reason }),
+  unshare: (ref: string, unit: string) => call<void>("DELETE", `/elements/${q(ref)}/shares/${q(unit)}`),
+  setUnit: (ref: string, unit_id: string, reason: string) =>
+    call<void>("PUT", `/elements/${q(ref)}/unit`, { unit_id, reason }),
 };

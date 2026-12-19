@@ -14,6 +14,10 @@ func (s *Server) assignmentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/org/units/{id}/assignments", inTenant(s.assignOnUnit))
 	mux.HandleFunc("POST /api/v1/assignments/{id}/revoke", inTenant(s.revokeAssignment))
 	mux.HandleFunc("GET /api/v1/members/{id}/assignments", inTenant(s.memberAssignments))
+	mux.HandleFunc("GET /api/v1/elements/{id}/sharing", inTenant(s.elementSharing))
+	mux.HandleFunc("PUT /api/v1/elements/{id}/shares/{unit}", inTenant(s.shareElement))
+	mux.HandleFunc("DELETE /api/v1/elements/{id}/shares/{unit}", inTenant(s.unshareElement))
+	mux.HandleFunc("PUT /api/v1/elements/{id}/unit", inTenant(s.setElementUnit))
 }
 
 type unitAssignmentsOut struct {
@@ -61,5 +65,40 @@ func (s *Server) memberAssignments(w http.ResponseWriter, r *http.Request, p *au
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
 		items, err := assignments.ForMember(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
 		return map[string]any{"items": items}, err
+	})
+}
+
+func (s *Server) elementSharing(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*assignments.Sharing, error) {
+		return assignments.SharingOf(r.Context(), tx, actorOf(r, p), r.PathValue("id"))
+	})
+}
+
+func (s *Server) shareElement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in assignments.ShareInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
+		return nil, assignments.SetShare(r.Context(), tx, actorOf(r, p), r.PathValue("id"), r.PathValue("unit"), in)
+	})
+}
+
+func (s *Server) unshareElement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	tenantJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
+		return nil, assignments.RemoveShare(r.Context(), tx, actorOf(r, p), r.PathValue("id"), r.PathValue("unit"))
+	})
+}
+
+func (s *Server) setElementUnit(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		UnitID string `json:"unit_id"`
+		Reason string `json:"reason"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
+		return nil, assignments.SetUnit(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.UnitID, in.Reason)
 	})
 }

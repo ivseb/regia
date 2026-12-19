@@ -18,6 +18,9 @@ export default {
   "errors.validation.assignment.reason": "Scrivi il motivo dell'incarico.",
   "errors.validation.assignment.self":
     "Non puoi assegnare un incarico a te stesso: lo fa chi è sopra di te o chi amministra.",
+  "errors.validation.share.level": "Scegli se l'unità vede o collabora.",
+  "errors.validation.share.reason": "Scrivi il motivo.",
+  "errors.validation.share.unit": "Scegli un'unità attiva dell'organizzazione, diversa da quella responsabile.",
   "errors.validation.access.account_invalid":
     "Il conto alla riga {row} non ha un identificativo o ha campi troppo lunghi.",
   "errors.validation.access.application": "Applicazione inesistente nel catalogo.",

@@ -1520,6 +1520,7 @@ func visibleWhere(sb *sqlb, a string, actor Actor, sc spaceScope) []string {
 		// Il perimetro degli incarichi su unità; le unità aperte per i soli interni.
 		if units := actor.Units["element.read"]; len(units) > 0 {
 			own += " or " + a + ".unit_id = any(" + sb.arg(units) + "::uuid[])"
+			own += " or " + a + ".shared_read && " + sb.arg(actor.Reach["element.read"]) + "::uuid[]"
 		}
 		own += " or (" + a + ".unit_id in (select id from org_units where visibility = 'open') and member_internal(" + me + "::uuid))"
 		where = append(where, "("+own+")")

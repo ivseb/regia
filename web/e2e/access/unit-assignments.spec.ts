@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { apiAs, call, login, uniq, scegli, expectNoHorizontalScroll } from "../fixtures";
+import { apiAs, call, login, openSection, uniq, scegli, expectNoHorizontalScroll } from "../fixtures";
 
 test("an administrator assigns a role on a unit with a reason and revokes it", async ({ page }) => {
   const me = await login(page, "admin");
@@ -102,4 +102,26 @@ test("a unit manager without administration finds Organization and gives a deleg
   await expect(section.getByRole("listitem").filter({ hasText: helper.display_name })).toContainText(
     "dato dal responsabile",
   );
+});
+
+test("an item is shared with a unit from its page and the share can be removed", async ({ page }) => {
+  await login(page, "admin");
+  const name = uniq("Reparto liquidazioni");
+  const unit = await call<{ id: string }>(page.request, "POST", "/api/v1/org/units", { name, kind: "department" });
+  const { key } = await call<{ key: string }>(page.request, "POST", "/api/v1/work/spaces/WEB/items", {
+    type: "story",
+    title: uniq("Calcolo del rimborso"),
+  });
+  await page.goto(`/e/${key}`);
+  const section = await openSection(page, "Unità e condivisione");
+  await section.getByRole("button", { name: "Condividi con un'unità" }).click();
+  await scegli(section.getByRole("combobox", { name: "Unità" }), { value: unit.id }, { cerca: name });
+  await section.getByLabel("collabora").check();
+  await section.getByLabel("Motivo").fill("Liquidazioni calcola i rimborsi");
+  await section.getByRole("button", { name: "Salva" }).click();
+  const list = section.getByRole("list", { name: "Unità con cui è condiviso" });
+  await expect(list.getByRole("listitem").filter({ hasText: name })).toContainText("collabora");
+  await expectNoHorizontalScroll(page);
+  await list.getByRole("button", { name: `Togli la condivisione con ${name}` }).click();
+  await expect(section.getByRole("list", { name: "Unità con cui è condiviso" })).toHaveCount(0);
 });
