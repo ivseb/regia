@@ -3,10 +3,10 @@ package i18n
 func init() {
 	Register(map[string]Msg{
 		"programs.verify":     {It: "Prima di chiudere il bug, attendi la conferma di tutte le persone incaricate della verifica.", En: "Wait for all assigned reviewers to confirm the fix before closing this bug."},
-		"programs.soon":       {It: "Una riserva di collaudo è in scadenza. Controlla le tue aree.", En: "An acceptance condition is due soon. Check your work areas."},
-		"programs.today":      {It: "Una riserva di collaudo scade oggi. Controlla le tue aree.", En: "An acceptance condition is due today. Check your work areas."},
+		"programs.soon":       {It: "Una riserva di collaudo è in scadenza. Controlla i tuoi programmi.", En: "An acceptance condition is due soon. Check your programmes."},
+		"programs.today":      {It: "Una riserva di collaudo scade oggi. Controlla i tuoi programmi.", En: "An acceptance condition is due today. Check your programmes."},
 		"programs.late":       {It: "Una riserva di collaudo è scaduta. È richiesto un intervento.", En: "An acceptance condition is overdue. Action is needed."},
-		"programs.notice":     {It: "Ci sono aggiornamenti nelle tue aree di lavoro.", En: "There are updates in your work areas."},
+		"programs.notice":     {It: "Ci sono aggiornamenti nei tuoi programmi.", En: "There are updates in your programmes."},
 		"programs.condition":  {It: "Riserve di collaudo", En: "Acceptance conditions"},
 		"programs.gap":        {It: "Verifica le firme obbligatorie, la copertura e le scadenze del piano di collaudo.", En: "Check required signatures, coverage and deadlines in the acceptance plan."},
 		"programs.clear":      {It: "Tutte le firme obbligatorie sono valide.", En: "All required signatures are valid."},
