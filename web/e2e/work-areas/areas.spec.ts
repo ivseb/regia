@@ -25,7 +25,7 @@ test("business tracks a defect and attaches evidence from a phone", async ({ pag
   const team = config.teams.find((t) => t.ready)!;
   const app = config.applications[0];
   const name = uniq("Canali");
-  await call(req, "POST", path, {
+  const { id: areaId } = await call<{ id: string }>(req, "POST", path, {
     name,
     mode: "restricted",
     owner: admin.active_tenant!.member_id,
@@ -38,7 +38,12 @@ test("business tracks a defect and attaches evidence from a phone", async ({ pag
   await page.goto("/portal");
   await page.getByRole("link", { name: "Le mie aree e le anomalie" }).click();
   await page.getByRole("button", { name: "Segnala un’anomalia" }).click();
-  await scegli(page.getByRole("combobox", { name: "Applicazione", exact: true }), { value: app.id });
+  // L'area è implicita solo se la persona può segnalare anomalie in una sola area.
+  const application = page.getByRole("combobox", { name: "Applicazione", exact: true });
+  await expect(application).toBeVisible();
+  const area = page.getByRole("combobox", { name: "Area di lavoro", exact: true });
+  if (await area.isVisible()) await scegli(area, { value: areaId });
+  await scegli(application, { value: app.id });
   await scegli(page.getByRole("combobox", { name: "Dove è successo", exact: true }), { value: "production" });
   const title = uniq("Pagamento");
   for (const [field, value] of [
