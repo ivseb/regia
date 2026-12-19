@@ -1258,7 +1258,7 @@ func groupContacts(ctx context.Context, tx pgx.Tx, groupID string, limit int) ([
 		return c, err
 	}
 	rows, err := tx.Query(ctx, `select m.display_name, coalesce(m.email, '') from group_effective_members($1::uuid) gm(member_id)
-		join members m on m.id = gm.member_id and m.status = 'active' and m.member_type in ('standard', 'guest')
+		join members m on m.id = gm.member_id and m.status = 'active' and m.member_type = 'standard'
 		where not exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 			where ra.space_id is null and r.permissions && array['*', 'tenant.admin'] and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))
 		order by m.display_name limit $2`, groupID, limit)
@@ -1272,7 +1272,7 @@ func groupContacts(ctx context.Context, tx pgx.Tx, groupID string, limit int) ([
 	if len(out) == 0 {
 		// Solo amministratori nel gruppo: meglio loro di nessuno.
 		rows, err := tx.Query(ctx, `select m.display_name, coalesce(m.email, '') from group_effective_members($1::uuid) gm(member_id)
-			join members m on m.id = gm.member_id and m.status = 'active' and m.member_type in ('standard', 'guest')
+			join members m on m.id = gm.member_id and m.status = 'active' and m.member_type = 'standard'
 			order by m.display_name limit $2`, groupID, limit)
 		if err != nil {
 			return nil, err

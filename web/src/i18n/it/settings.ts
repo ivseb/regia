@@ -1333,8 +1333,6 @@ export default {
   "settings.admin.tab.sicurezza": "Sicurezza",
   "settings.admin.memberType.standard": "membro",
   "settings.admin.memberType.requester": "richiedente del portale",
-  "settings.admin.memberType.guest": "ospite",
-  "settings.admin.memberType.auditor": "auditor",
   "settings.admin.memberType.service": "account di servizio",
   "settings.admin.status.invited": "invitato",
   "settings.admin.status.active": "attivo",

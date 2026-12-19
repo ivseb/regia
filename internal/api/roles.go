@@ -103,7 +103,7 @@ func profilesOf(memberType string, roles, objectRoles, teams []string, inBody bo
 	add(has(roles, "risk_manager") || has(objectRoles, "risk_owner", "risk_committee"), profRisk)
 	add(has(roles, "compliance_officer") || has(objectRoles, "grc_reviewer"), profCompliance)
 	add(has(roles, "dpo"), profDPO)
-	add(has(roles, "auditor") || memberType == "auditor", profAuditor)
+	add(has(roles, "auditor"), profAuditor)
 	add(has(roles, "architect"), profArchitect)
 	add(has(roles, "tester", "test_manager"), profTester)
 	add(has(roles, "continuity_manager"), profContinuity)

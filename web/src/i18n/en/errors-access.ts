@@ -182,7 +182,7 @@ export default {
   "errors.validation.delegation.self": "You can't be your own substitute: choose someone else.",
   "errors.validation.delegation.member_inactive": "{name} is not active in Regia: choose someone else.",
   "errors.validation.delegation.not_eligible":
-    "{name} can't be a substitute: they only use the portal, are an auditor or are a service account.",
+    "{name} can't be a substitute: they only use the portal or are a service account.",
   "errors.validation.delegation.dates": "The last day comes before the first: check the dates.",
   "errors.validation.delegation.past": "The period is already over: choose dates from today onwards.",
   "errors.validation.delegation.too_long": "The period is too long: one year at most ({max} days).",

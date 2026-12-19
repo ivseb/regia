@@ -102,7 +102,7 @@ func (s *Service) Reassign(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	var name string
 	if engine.IsUUID(memberID) {
 		err = tx.QueryRow(ctx, `select display_name from members where id = $1 and status = 'active'
-			and member_type not in ('requester', 'service', 'auditor') and (access_until is null or access_until > now())`, memberID).Scan(&name)
+			and member_type not in ('requester', 'service') and (access_until is null or access_until > now())`, memberID).Scan(&name)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}

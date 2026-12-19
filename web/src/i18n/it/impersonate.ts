@@ -38,8 +38,6 @@ export default {
 
   "impersonate.type.standard": "membro",
   "impersonate.type.requester": "richiedente del portale",
-  "impersonate.type.guest": "ospite",
-  "impersonate.type.auditor": "auditor",
   "impersonate.type.service": "account di servizio",
   "impersonate.type.supplier": "persona di un fornitore",
 

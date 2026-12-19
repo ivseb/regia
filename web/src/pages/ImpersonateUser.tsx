@@ -37,7 +37,7 @@ function profileLabel(profile: string): string | null {
 }
 
 function typeLabel(type: string): string {
-  const known = ["standard", "requester", "guest", "auditor", "service", "supplier"];
+  const known = ["standard", "requester", "service", "supplier"];
   return known.includes(type) ? tr(`impersonate.type.${type}` as Key) : type;
 }
 

@@ -233,9 +233,9 @@ func (s *Service) CreateDelegation(ctx context.Context, tx pgx.Tx, actor engine.
 		return out, engine.InvalidParams("validation.delegation.member_inactive", "to_member_id", map[string]any{"name": toName},
 			"%s non è attivo: non può fare da sostituto", toName)
 	}
-	if toKind == "requester" || toKind == "auditor" || toKind == "service" {
+	if toKind == "requester" || toKind == "service" {
 		return out, engine.InvalidParams("validation.delegation.not_eligible", "to_member_id", map[string]any{"name": toName},
-			"%s non può fare da sostituto: usa solo il portale, è un revisore o un servizio", toName)
+			"%s non può fare da sostituto: usa solo il portale o è un servizio", toName)
 	}
 	switch in.Scope {
 	case "":

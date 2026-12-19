@@ -84,12 +84,6 @@ const TYPE_LABELS: Record<string, string> = {
   get requester() {
     return tr("settings.admin.memberType.requester");
   },
-  get guest() {
-    return tr("settings.admin.memberType.guest");
-  },
-  get auditor() {
-    return tr("settings.admin.memberType.auditor");
-  },
   get service() {
     return tr("settings.admin.memberType.service");
   },

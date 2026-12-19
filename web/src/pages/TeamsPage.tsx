@@ -59,7 +59,7 @@ export function TeamSetup({ embedded = false }: { embedded?: boolean }) {
     ),
     onError: setError,
   });
-  const people = (members.data?.items ?? []).filter((m) => m.member_type === "standard" || m.member_type === "guest");
+  const people = (members.data?.items ?? []).filter((m) => m.member_type === "standard");
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const canCreate = perms.includes("*") || perms.includes("architecture.write") || perms.includes("tenant.admin");
   return (

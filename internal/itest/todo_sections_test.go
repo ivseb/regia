@@ -426,7 +426,7 @@ func TestTodoComplianceAndDeadlines(t *testing.T) {
 		"co":     {Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}},
 		"co2":    {Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}},
 		"own":    {Roles: []string{"editor"}},
-		"aud":    {MemberType: "auditor", Roles: []string{"auditor"}},
+		"aud":    {Roles: []string{"auditor"}},
 		"im":     {Roles: []string{"incident_manager"}, Groups: []string{"Incident management"}},
 		"dpo":    {Roles: []string{"dpo"}},
 		"viewer": {Roles: []string{"viewer"}},

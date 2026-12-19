@@ -736,7 +736,7 @@ func (s *Service) BulkContext(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, engine.ErrForbidden
 	}
 	out := &BulkContext{Members: []CtxMember{}, Phases: []string{}, Sprints: []CtxSprint{}, Fields: []CtxField{}, Labels: []string{}}
-	rows, err := tx.Query(ctx, `select id::text, display_name from members where status = 'active' and member_type in ('standard', 'guest') order by display_name`)
+	rows, err := tx.Query(ctx, `select id::text, display_name from members where status = 'active' and member_type = 'standard' order by display_name`)
 	if err != nil {
 		return nil, err
 	}

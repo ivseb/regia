@@ -58,7 +58,7 @@ func TestGRCCompliance(t *testing.T) {
 	add(slug, "co", tenant.MemberInput{Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}})
 	add(slug, "co2", tenant.MemberInput{Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}})
 	add(slug, "owner", tenant.MemberInput{Roles: []string{"editor"}})
-	add(slug, "aud", tenant.MemberInput{MemberType: "auditor", Roles: []string{"auditor"}})
+	add(slug, "aud", tenant.MemberInput{Roles: []string{"auditor"}})
 	add(slug, "ed", tenant.MemberInput{Roles: []string{"editor"}})
 	add(slug, "bot", tenant.MemberInput{Roles: []string{"evidence_collector"}})
 	add(slug, "dm", tenant.MemberInput{Roles: []string{"editor"}, Groups: []string{"Demand management"}})

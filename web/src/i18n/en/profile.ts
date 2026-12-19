@@ -24,8 +24,6 @@ export default {
 
   "profile.memberType.standard": "member",
   "profile.memberType.requester": "requester",
-  "profile.memberType.guest": "guest",
-  "profile.memberType.auditor": "auditor",
   "profile.memberType.service": "service account",
 
   "profile.perm.element.read": "Read items",

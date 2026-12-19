@@ -45,7 +45,7 @@ func TestGRCAuditorSpace(t *testing.T) {
 		case "own":
 			in.Roles, in.Groups = []string{"editor"}, nil
 		case "aud":
-			in.MemberType, in.Roles, in.Groups = "auditor", []string{"auditor"}, nil
+			in.Roles, in.Groups = []string{"auditor"}, nil
 		}
 		if _, err := tenant.AddMember(ctx, d, in); err != nil {
 			t.Fatal(err)

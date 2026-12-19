@@ -254,17 +254,15 @@ func (s *Server) menuProfile(ctx context.Context, p *auth.Principal) string {
 	if p.TenantID == "" || p.Can(rbac.ElementWrite) || slices.Contains(p.Permissions, rbac.All) {
 		return ""
 	}
-	has := p.MemberType == "auditor"
-	if !has {
-		err := s.db.InTenant(ctx, p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-			var err error
-			has, err = tenant.HasAuditorRole(ctx, tx, p.MemberID)
-			return err
-		})
-		if err != nil {
-			s.log.Warn("profilo di menu non disponibile", "error", err, "request_id", requestID(ctx))
-			return ""
-		}
+	var has bool
+	err := s.db.InTenant(ctx, p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		var err error
+		has, err = tenant.HasAuditorRole(ctx, tx, p.MemberID)
+		return err
+	})
+	if err != nil {
+		s.log.Warn("profilo di menu non disponibile", "error", err, "request_id", requestID(ctx))
+		return ""
 	}
 	if has {
 		return "auditor"

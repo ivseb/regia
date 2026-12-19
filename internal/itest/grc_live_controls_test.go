@@ -40,7 +40,7 @@ func TestGRCLiveControls(t *testing.T) {
 	for _, n := range []string{"co", "aud"} {
 		in := tenant.MemberInput{TenantSlug: slug, Email: n + "@" + slug + ".test", Name: n, Password: testPassword, Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}}
 		if n == "aud" {
-			in.MemberType, in.Roles, in.Groups = "auditor", []string{"auditor"}, nil
+			in.Roles, in.Groups = []string{"auditor"}, nil
 		}
 		if _, err := tenant.AddMember(ctx, d, in); err != nil {
 			t.Fatal(err)

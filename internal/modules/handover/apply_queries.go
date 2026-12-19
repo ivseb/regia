@@ -30,7 +30,7 @@ func Reassign(ctx context.Context, tx pgx.Tx, kind, from, to string) (int, error
 func ActiveMemberName(ctx context.Context, tx pgx.Tx, id string) (string, error) {
 	var name string
 	err := tx.QueryRow(ctx, `select display_name from members where id = $1 and status = 'active'
-		and member_type not in ('requester', 'service', 'auditor')`, id).Scan(&name)
+		and member_type not in ('requester', 'service')`, id).Scan(&name)
 	return name, err
 }
 

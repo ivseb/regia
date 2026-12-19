@@ -182,7 +182,7 @@ func (f *FourEyes) approvers(ctx context.Context, tx pgx.Tx, h *Sensitive, key, 
 	perms = append(perms, h.Perms...)
 	rows, err := tx.Query(ctx, `
 		select m.id::text from members m
-		where m.status = 'active' and m.member_type not in ('requester', 'service', 'auditor')
+		where m.status = 'active' and m.member_type not in ('requester', 'service')
 		  and (exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 		               where ra.space_id is null and r.permissions && $1::text[]
 		                 and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))

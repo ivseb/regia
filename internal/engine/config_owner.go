@@ -528,7 +528,7 @@ func AddConfigOwner(ctx context.Context, tx pgx.Tx, actor Actor, in ConfigOwnerI
 			return nil, NotFound("member_id", "member", "persona inesistente")
 		}
 		if err := tx.QueryRow(ctx, `select exists (select 1 from members where id = $1::uuid and status = 'active'
-			and member_type not in ('requester', 'service', 'auditor'))`, in.MemberID).Scan(&ok); err != nil {
+			and member_type not in ('requester', 'service'))`, in.MemberID).Scan(&ok); err != nil {
 			return nil, err
 		}
 		if !ok {
