@@ -6,23 +6,19 @@ Terza ondata della [configurazione delegata](delegated-configuration.md). Una pe
 
 - I permessi d'area restano. `process.admin`, `requirements.admin`, `devsecops.admin`, `portfolio.admin` e `tenant.admin` valgono su tutto, come prima. Un incarico **aggiunge** poteri.
 - Non c'è un ruolo per ogni combinazione area × azione, e nessun referente riceve `process.admin`.
-- La RLS resta l'isolamento tra organizzazioni. Le deleghe sono righe di `config_owners` (con `tenant_isolation` come le altre tabelle), non una politica di riga.
+- La RLS resta l'isolamento tra organizzazioni. Le deleghe sono incarichi (`role_assignments`, con `tenant_isolation` come le altre tabelle), non una politica di riga.
 - I permessi esistenti non si rinominano né si tolgono.
 
-## Dati: `config_owners` (migrazione 0166)
+## Dati: incarichi con un ruolo «Gestore …» (migrazione 0568)
 
-Una riga = un titolare (gruppo **oppure** persona) per un'area **o** per un oggetto.
+Non c'è una tabella a parte: un responsabile è un incarico di `role_assignments`, come gli altri, con titolare persona, gruppo **o** unità, date, origine, motivo e revoca. Il ruolo dice l'area (`roles.config_area`):
 
-| Colonna | Significato |
-|---|---|
-| `area` | `processes`, `reviews`, `requirements`, `devsecops`, `approvals`, `portal`, `governance` |
-| `kind`, `key` | vuoti = tutta l'area. Altrimenti il tipo (`process`, `review_template`, `review_type`, `requirements_catalog`, `approval_policy`, `portal_entry`, `governance_body`) e la sua chiave |
-| `group_id` / `member_id` | uno solo dei due (`check`) |
-| `created_by`, `created_at`, `note` | chi l'ha assegnato e quando |
+- **ruolo d'area** (`config_<area>`, ambito organizzazione): «Gestore processi», «Gestore requisiti»… Per requisiti, DevSecOps, conformità, rischi e continuità porta anche il permesso di modulo (`requirements.admin`, `devsecops.admin`, `grc.admin`, `risk.admin`, `continuity.admin`), così i controlli sincroni e il menu non cambiano;
+- **ruolo d'oggetto** (`config_object_<area>`, ambito `config`, senza permessi): «Gestore di un processo»… L'oggetto sta in `role_assignments.config_kind` e `config_key` (il tipo: `process`, `review_template`, `review_type`, `requirements_catalog`, `approval_policy`, `portal_entry`, `governance_body`; e la sua chiave). Senza permessi, un incarico d'oggetto non allarga mai quelli dell'organizzazione.
 
-Chiavi degli oggetti: la chiave del processo, del modello, del tipo, del catalogo e della voce del portale; l'`id` della politica di approvazione e dell'organo. Un titolare compare una volta per area e oggetto (indici unici parziali).
+I ruoli di sistema sono in `rbac.ConfigManagerRoles` e si creano con ogni organizzazione (`tenant/config_managers.go`). La vista `config_assignments` (area, kind, key, titolari) elenca gli incarichi in corso (non scaduti, non revocati) ed è ciò che leggono tutte le query; `config_holds(persona, area, kind, key)` dice se la persona li tiene, per sé, per gruppo o per unità.
 
-I gruppi sono gerarchici: la ricerca dei titolari usa `member_groups(member_id)`, quindi anche i gruppi antenati se l'opzione dell'organizzazione è attiva.
+Chiavi degli oggetti: la chiave del processo, del modello, del tipo, del catalogo e della voce del portale; l'`id` della politica di approvazione e dell'organo. Un titolare compare una volta per area e oggetto (indice unico parziale sugli incarichi non revocati).
 
 ## Motore: `internal/engine/config_owner.go`
 
@@ -41,9 +37,9 @@ Le approvazioni non hanno un permesso unico: lo decide `approval.AdminPerm` per 
 - `Can(area, kind, key)`, `Owns(...)` (solo incarichi, senza permessi globali), `Global(area)`, `HasAny(area)`;
 - usato dagli elenchi, che così marcano `can_edit` oggetto per oggetto senza una query ciascuno.
 
-Altre funzioni: `RequireConfigure`, `RequireAnyConfigure` (per gli elenchi: basta una delega nell'area), `ConfigOf` (cosa gestisce, per `/me`), `ListConfigOwners`, `ConfigObjects`, `AddConfigOwner`, `RemoveConfigOwner` (solo `tenant.admin`, con audit `config_owner.assign` e `config_owner.revoke`), `ConfigOwnerNames` (nomi dei responsabili, per i testi «chiedi a…»).
+Altre funzioni: `RequireConfigure`, `RequireAnyConfigure` (per gli elenchi: basta una delega nell'area), `ConfigOf` (cosa gestisce, per `/me`), `ListConfigOwners`, `ConfigObjects`, `AddConfigOwner`, `RemoveConfigOwner` (solo `tenant.admin`, con audit `role.assign` e `role.unassign`; la revoca lascia l'incarico nella storia), `ConfigOwnerNames` (nomi dei responsabili, per i testi «chiedi a…»).
 
-Per **requisiti** e **DevSecOps** l'incarico sull'area intera vale anche come permesso: `internal/platform/auth/config_owners.go` lo aggiunge ai permessi del membro in `loadTenant` e `memberPermissions` (e quindi ai token). I circa quaranta controlli sincroni del modulo DevSecOps (`devsecops.CanConfigure`) e il menu non cambiano. Per le altre aree il permesso corrispondente è troppo largo (`process.admin`, `portfolio.admin`): decide solo il motore.
+Il permesso di modulo dell'incarico d'area arriva con il ruolo, nel calcolo dei permessi al login (`orgPermissions`), e quindi anche ai token. Per le aree il cui permesso sarebbe troppo largo (`process.admin`, `portfolio.admin`) il ruolo non lo porta: decide solo il motore.
 
 ## Collegamento alle configurazioni
 

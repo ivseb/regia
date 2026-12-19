@@ -35,7 +35,7 @@ func PrefissiArea(area string) []string
 func AreaValida(area string) bool
 ```
 
-Le aree, nell'ordine del selettore: le sette di `config_owners` (`processes`, `reviews`, `requirements`, `devsecops`, `approvals`, `portal`, `governance`) e `risks`, `grc` (conformità, privacy, incidenti, continuità, accessi ICT), `finance`, `people` (persone, ruoli, gruppi, organigramma, responsabili), `security` (accesso, MFA, OAuth, token, webhook, SCIM, politica di sicurezza), `architecture`, `knowledge`, `projects`, `testing`, `ai`, `organization` (dati dell'organizzazione, campi, tipi, viste, importazioni, ambiente di prova), `contents` (elementi, commenti, ore). `other` esiste solo per un'azione senza regola e non si può chiedere: il test impedisce che ce ne siano.
+Le aree, nell'ordine del selettore: le sette di `config_assignments` (`processes`, `reviews`, `requirements`, `devsecops`, `approvals`, `portal`, `governance`) e `risks`, `grc` (conformità, privacy, incidenti, continuità, accessi ICT), `finance`, `people` (persone, ruoli, gruppi, organigramma, responsabili), `security` (accesso, MFA, OAuth, token, webhook, SCIM, politica di sicurezza), `architecture`, `knowledge`, `projects`, `testing`, `ai`, `organization` (dati dell'organizzazione, campi, tipi, viste, importazioni, ambiente di prova), `contents` (elementi, commenti, ore). `other` esiste solo per un'azione senza regola e non si può chiedere: il test impedisce che ce ne siano.
 
 Una regola è un prefisso: «p» copre `p` e `p.qualcosa`. `AreaOf` prende il prefisso più lungo; se nessuno copre l'azione, ripiega sul tipo di entità (`entitaArea`), solo per mostrare. Il filtro SQL usa **gli stessi prefissi**, e il test verifica che nessuna azione ricada in due aree.
 
@@ -52,7 +52,7 @@ Come prima (`audit.read`), con `area` (400 se sconosciuta). Se c'è, la query pa
 Chi la legge (`configAuditAllowed`), altrimenti 403:
 
 - `tenant.admin`: sempre;
-- le sette aree di `config_owners`: `engine.CanConfigure(area, kind, key)`, cioè permesso d'area o incarico su area o oggetto (anche il responsabile implicito di un team valutatore). Per le **approvazioni**, che non hanno un permesso unico, valgono anche `process.admin`, `finance.write`, `risk.admin`, `devsecops.admin`, `requirements.admin`;
+- le sette aree di `config_assignments`: `engine.CanConfigure(area, kind, key)`, cioè permesso d'area o incarico su area o oggetto (anche il responsabile implicito di un team valutatore). Per le **approvazioni**, che non hanno un permesso unico, valgono anche `process.admin`, `finance.write`, `risk.admin`, `devsecops.admin`, `requirements.admin`;
 - le altre aree: il permesso dell'area (`areaPermissions`: `risk.admin`, `grc.admin`, `finance.write`, `architecture.write`, `portfolio.admin` per progetti, `testing.admin`); le aree senza permesso (persone, sicurezza, IA…) solo l'amministratore.
 
 Un responsabile di un solo oggetto che chiede l'area intera, o un altro oggetto, riceve 403.
@@ -81,4 +81,4 @@ Montato su: processo (`Processes.tsx`, per chiave), «Chi approva» (`WhoApprove
 
 - Non ogni pagina di configurazione ha il riquadro: mancano, per esempio, la mappa dei processi, le automazioni, i campi, i moduli, le integrazioni.
 - Un'azione composta a runtime con un valore non elencato in `azioniDinamiche` non è controllata.
-- Il filtro per oggetto vale per i tipi di `config_owners`; per gli altri si passa dall'area.
+- Il filtro per oggetto vale per i tipi di `config_assignments`; per gli altri si passa dall'area.

@@ -87,7 +87,7 @@ type PolicyProcess struct {
 type Manager struct {
 	Kind string `json:"kind"` // role | group | person
 	Name string `json:"name"`
-	// Owner: è un responsabile vero (config_owners); gli altri vengono dai ruoli che hanno il permesso.
+	// Owner: è un responsabile vero (incarico di gestore); gli altri vengono dai ruoli che hanno il permesso.
 	Owner bool `json:"owner"`
 	// People: quante persone ha il gruppo responsabile.
 	People int `json:"people,omitempty"`
@@ -262,17 +262,21 @@ func (s *Service) classify(p *PolicySummary, procs []procInfo, actor engine.Acto
 }
 
 // managersOf: «Lo gestisce». Prima i responsabili veri dell'iter e dell'area delle approvazioni
-// (config_owners); se non ce ne sono, ripiega sui ruoli che concedono il permesso d'area, come
+// (incarichi di gestore); se non ce ne sono, ripiega sui ruoli che concedono il permesso d'area, come
 // prima. fallback tiene i ruoli già calcolati per permesso, per non rifarli a ogni iter.
 func managersOf(ctx context.Context, tx pgx.Tx, policyID, perm string, fallback map[string][]Manager) ([]Manager, error) {
-	rows, err := tx.Query(ctx, `select case when o.group_id is not null then 'group' else 'person' end,
-			coalesce(g.name, m.display_name),
-			case when o.group_id is not null then (select count(*) from group_effective_members(o.group_id))::int else 1 end
-		from config_owners o
+	rows, err := tx.Query(ctx, `select case when o.group_id is not null or o.holder_unit_id is not null then 'group' else 'person' end,
+			coalesce(g.name, m.display_name, u.name),
+			case when o.group_id is not null then (select count(*) from group_effective_members(o.group_id))::int
+			     when o.holder_unit_id is not null then (select count(*) from unit_members um where um.unit_id = o.holder_unit_id
+			       and (um.valid_to is null or um.valid_to >= current_date))::int
+			     else 1 end
+		from config_assignments o
 		left join groups g on g.tenant_id = o.tenant_id and g.id = o.group_id
 		left join members m on m.tenant_id = o.tenant_id and m.id = o.member_id
+		left join org_units u on u.tenant_id = o.tenant_id and u.id = o.holder_unit_id
 		where o.area = 'approvals' and ((o.kind = '' and o.key = '') or (o.kind = 'approval_policy' and o.key = $1))
-		order by o.kind = '', lower(coalesce(g.name, m.display_name))`, policyID)
+		order by o.kind = '', lower(coalesce(g.name, m.display_name, u.name))`, policyID)
 	if err != nil {
 		return nil, err
 	}

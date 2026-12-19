@@ -70,6 +70,8 @@ export type ConfigOwner = {
   group: string | null;
   member_id: string | null;
   member: string | null;
+  holder_unit_id: string | null;
+  unit: string | null;
   /** Quante persone ha il gruppo (1 per una persona). */
   people: number;
   note: string | null;

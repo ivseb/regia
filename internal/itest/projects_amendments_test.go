@@ -85,8 +85,8 @@ func TestProjectsAmendments(t *testing.T) {
 	admin.do("POST", "/api/v1/admin/roles/"+role["id"].(string)+"/assignments", map[string]any{"member_id": u["ufficio"].member}, http.StatusCreated)
 	// Delega sul processo dei progetti (responsabile della configurazione).
 	if err := run(func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `insert into config_owners (tenant_id, id, area, kind, key, member_id)
-			values (app_tenant(), gen_random_uuid(), 'processes', 'process', 'project_standard', $1)`, u["deleg"].member)
+		_, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, id, role_id, member_id, config_kind, config_key)
+			select app_tenant(), gen_random_uuid(), r.id, $1, 'process', 'project_standard' from roles r where r.key = 'config_object_processes'`, u["deleg"].member)
 		return err
 	}); err != nil {
 		t.Fatal(err)

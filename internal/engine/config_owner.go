@@ -2,22 +2,18 @@ package engine
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-
-	"regia/internal/platform/audit"
-	"regia/internal/platform/db"
 )
 
 // Responsabili della configurazione (docs/development/config-owners.md).
 //
-// Chi non è amministratore può configurare una parte di Regia se è responsabile dell'area o
-// dell'oggetto: la tabella config_owners dice chi (una persona o un gruppo). CanConfigure è
+// Chi non è amministratore può configurare una parte di Regia se ha un incarico di gestore sull'area o
+// sull'oggetto: è un incarico come gli altri (ruoli «Gestore …», role_assignments; la vista
+// config_assignments li elenca) e lo tiene una persona, un gruppo o un'unità. CanConfigure è
 // l'unico punto in cui si decide; i moduli la chiamano al posto dei controlli «ha il permesso X».
 // I permessi d'area (process.admin, requirements.admin...) continuano a valere su tutto.
 
@@ -115,14 +111,14 @@ type ConfigScope struct {
 	leadTeams, leadTypes, leadTemplates map[string]bool
 }
 
-// LoadConfigScope legge le deleghe dell'attore: le sue e quelle dei suoi gruppi.
+// LoadConfigScope legge le deleghe dell'attore: gli incarichi di gestore tenuti di persona, per gruppo o per unità.
 func LoadConfigScope(ctx context.Context, tx pgx.Tx, a Actor) (*ConfigScope, error) {
 	c := &ConfigScope{actor: a, leadTeams: map[string]bool{}, leadTypes: map[string]bool{}, leadTemplates: map[string]bool{}}
 	if !IsUUID(a.MemberID) || a.Has(permTenantAdminKey) {
 		return c, nil
 	}
-	rows, err := tx.Query(ctx, `select area, kind, key from config_owners
-		where member_id = $1::uuid or group_id in (select member_groups($1::uuid))`, a.MemberID)
+	rows, err := tx.Query(ctx, `select area, kind, key from config_assignments
+		where assignment_held(member_id, group_id, holder_unit_id, $1::uuid)`, a.MemberID)
 	if err != nil {
 		return nil, err
 	}
@@ -292,22 +288,25 @@ func RequireAnyConfigureArea(ctx context.Context, tx pgx.Tx, a Actor, area strin
 // ---------------------------------------------------------------------------
 // Assegnazioni
 
-// ConfigOwner è una riga di config_owners con i nomi da mostrare.
+// ConfigOwner è un incarico di gestore della configurazione con i nomi da mostrare.
 type ConfigOwner struct {
-	ID         string    `json:"id"`
-	Area       string    `json:"area"`
-	Kind       string    `json:"kind"`
-	Key        string    `json:"key"`
-	ObjectName string    `json:"object_name"`
-	GroupID    *string   `json:"group_id"`
-	Group      *string   `json:"group"`
-	MemberID   *string   `json:"member_id"`
-	Member     *string   `json:"member"`
-	People     int       `json:"people"`
-	Note       *string   `json:"note"`
-	CreatedAt  time.Time `json:"created_at"`
-	CreatedBy  *string   `json:"created_by"`
-	// Implicit: responsabile di un team valutatore (non è una riga della tabella).
+	ID         string  `json:"id"`
+	Area       string  `json:"area"`
+	Kind       string  `json:"kind"`
+	Key        string  `json:"key"`
+	ObjectName string  `json:"object_name"`
+	GroupID    *string `json:"group_id"`
+	Group      *string `json:"group"`
+	MemberID   *string `json:"member_id"`
+	Member     *string `json:"member"`
+	// HolderUnitID e Unit: il titolare è un'unità (gli altri due titolari sono GroupID e MemberID).
+	HolderUnitID *string   `json:"holder_unit_id"`
+	Unit         *string   `json:"unit"`
+	People       int       `json:"people"`
+	Note         *string   `json:"note"`
+	CreatedAt    time.Time `json:"created_at"`
+	CreatedBy    *string   `json:"created_by"`
+	// Implicit: responsabile di un team valutatore (non è un incarico).
 	Implicit bool `json:"implicit,omitempty"`
 }
 
@@ -316,16 +315,22 @@ type ConfigOwnerFilter struct{ Area, Kind, Key string }
 
 const selectConfigOwner = `
 	select o.id::text, o.area, o.kind, o.key, o.group_id::text, g.name, o.member_id::text, m.display_name,
-	       case when o.group_id is not null then (select count(*) from group_effective_members(o.group_id))::int else 1 end,
+	       o.holder_unit_id::text, u.name,
+	       case when o.group_id is not null then (select count(*) from group_effective_members(o.group_id))::int
+	            when o.holder_unit_id is not null then (select count(*) from unit_members um where um.unit_id = o.holder_unit_id
+	              and (um.valid_to is null or um.valid_to >= current_date))::int
+	            else 1 end,
 	       o.note, o.created_at, cb.display_name
-	from config_owners o
+	from config_assignments o
 	left join groups g on g.tenant_id = o.tenant_id and g.id = o.group_id
 	left join members m on m.tenant_id = o.tenant_id and m.id = o.member_id
+	left join org_units u on u.tenant_id = o.tenant_id and u.id = o.holder_unit_id
 	left join members cb on cb.tenant_id = o.tenant_id and cb.id = o.created_by`
 
 func scanConfigOwner(r pgx.CollectableRow) (ConfigOwner, error) {
 	var o ConfigOwner
-	err := r.Scan(&o.ID, &o.Area, &o.Kind, &o.Key, &o.GroupID, &o.Group, &o.MemberID, &o.Member, &o.People, &o.Note, &o.CreatedAt, &o.CreatedBy)
+	err := r.Scan(&o.ID, &o.Area, &o.Kind, &o.Key, &o.GroupID, &o.Group, &o.MemberID, &o.Member, &o.HolderUnitID, &o.Unit,
+		&o.People, &o.Note, &o.CreatedAt, &o.CreatedBy)
 	return o, err
 }
 
@@ -334,7 +339,7 @@ func scanConfigOwner(r pgx.CollectableRow) (ConfigOwner, error) {
 func ListConfigOwners(ctx context.Context, tx pgx.Tx, f ConfigOwnerFilter) ([]ConfigOwner, error) {
 	rows, err := tx.Query(ctx, selectConfigOwner+`
 		where ($1 = '' or o.area = $1) and ($2 = '' or o.kind = $2) and ($3 = '' or o.key = $3)
-		order by o.area, o.kind, o.key, lower(coalesce(g.name, m.display_name))`, f.Area, f.Kind, f.Key)
+		order by o.area, o.kind, o.key, lower(coalesce(g.name, m.display_name, u.name))`, f.Area, f.Kind, f.Key)
 	if err != nil {
 		return nil, err
 	}
@@ -470,130 +475,6 @@ func ConfigObjects(ctx context.Context, tx pgx.Tx, area string) ([]ConfigObject,
 		}
 	}
 	return out, nil
-}
-
-// ConfigOwnerInput è una nuova assegnazione: gruppo oppure persona.
-type ConfigOwnerInput struct {
-	Area     string `json:"area"`
-	Kind     string `json:"kind"`
-	Key      string `json:"key"`
-	GroupID  string `json:"group_id"`
-	MemberID string `json:"member_id"`
-	Note     string `json:"note"`
-}
-
-// AddConfigOwner assegna un responsabile. Solo chi amministra l'organizzazione.
-func AddConfigOwner(ctx context.Context, tx pgx.Tx, actor Actor, in ConfigOwnerInput) (*ConfigOwner, error) {
-	if !actor.Has(permTenantAdminKey) {
-		return nil, ErrForbidden
-	}
-	kinds, ok := AreaKinds[in.Area]
-	if !ok {
-		return nil, InvalidCode("validation.config_owners.area", "area", "area non valida")
-	}
-	if in.Kind != "" && !slices.Contains(kinds, in.Kind) {
-		return nil, InvalidCode("validation.config_owners.kind", "kind", "questa area non ammette quel tipo di oggetto")
-	}
-	if (in.Kind == "") != (in.Key == "") {
-		return nil, InvalidCode("validation.config_owners.key", "key", "indica il tipo e la chiave dell'oggetto, oppure nessuno dei due per tutta l'area")
-	}
-	if (in.GroupID == "") == (in.MemberID == "") {
-		return nil, InvalidCode("validation.config_owners.owner", "group_id", "scegli un gruppo oppure una persona")
-	}
-	if in.Kind != "" {
-		objs, err := ConfigObjects(ctx, tx, in.Area)
-		if err != nil {
-			return nil, err
-		}
-		if !slices.ContainsFunc(objs, func(o ConfigObject) bool { return o.Kind == in.Kind && o.Key == in.Key }) {
-			return nil, NotFound("key", "", "oggetto inesistente")
-		}
-	}
-	var gid, mid any
-	if in.GroupID != "" {
-		var ok bool
-		if !IsUUID(in.GroupID) {
-			return nil, NotFound("group_id", "group", "gruppo inesistente")
-		}
-		if err := tx.QueryRow(ctx, `select exists (select 1 from groups where id = $1::uuid)`, in.GroupID).Scan(&ok); err != nil {
-			return nil, err
-		}
-		if !ok {
-			return nil, NotFound("group_id", "group", "gruppo inesistente")
-		}
-		gid = in.GroupID
-	} else {
-		var ok bool
-		if !IsUUID(in.MemberID) {
-			return nil, NotFound("member_id", "member", "persona inesistente")
-		}
-		if err := tx.QueryRow(ctx, `select exists (select 1 from members where id = $1::uuid and status = 'active'
-			and member_type not in ('requester', 'service'))`, in.MemberID).Scan(&ok); err != nil {
-			return nil, err
-		}
-		if !ok {
-			return nil, NotFound("member_id", "member", "persona inesistente o non attiva")
-		}
-		mid = in.MemberID
-	}
-	var note any
-	if n := strings.TrimSpace(in.Note); n != "" {
-		if len(n) > 500 {
-			return nil, TooLong("note", 500, "la nota è lunga al massimo 500 caratteri")
-		}
-		note = n
-	}
-	id := db.NewID()
-	var created any
-	if IsUUID(actor.MemberID) {
-		created = actor.MemberID
-	}
-	if _, err := tx.Exec(ctx, `insert into config_owners (tenant_id, id, area, kind, key, group_id, member_id, note, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`, id, in.Area, in.Kind, in.Key, gid, mid, note, created); err != nil {
-		var pe *pgconn.PgError
-		if errors.As(err, &pe) && pe.Code == "23505" {
-			return nil, Duplicate("owner", "è già responsabile di questa area o di questo oggetto")
-		}
-		return nil, err
-	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "config_owner.assign", EntityType: "config_owner", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"area": in.Area, "kind": in.Kind, "key": in.Key, "group_id": in.GroupID, "member_id": in.MemberID}}); err != nil {
-		return nil, err
-	}
-	rows, err := tx.Query(ctx, selectConfigOwner+` where o.id = $1::uuid`, id)
-	if err != nil {
-		return nil, err
-	}
-	o, err := pgx.CollectOneRow(rows, scanConfigOwner)
-	if err != nil {
-		return nil, err
-	}
-	o.ObjectName = ConfigObjectName(ctx, tx, o.Kind, o.Key)
-	return &o, nil
-}
-
-// RemoveConfigOwner toglie un responsabile. Solo chi amministra l'organizzazione.
-func RemoveConfigOwner(ctx context.Context, tx pgx.Tx, actor Actor, id string) error {
-	if !actor.Has(permTenantAdminKey) {
-		return ErrForbidden
-	}
-	if !IsUUID(id) {
-		return ErrNotFound
-	}
-	var area, kind, key string
-	var gid, mid *string
-	err := tx.QueryRow(ctx, `delete from config_owners where id = $1::uuid returning area, kind, key, group_id::text, member_id::text`, id).
-		Scan(&area, &kind, &key, &gid, &mid)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound
-	}
-	if err != nil {
-		return err
-	}
-	return audit.Append(ctx, tx, audit.Event{Action: "config_owner.revoke", EntityType: "config_owner", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"area": area, "kind": kind, "key": key, "group_id": gid, "member_id": mid}})
 }
 
 // ConfigMine è ciò che la persona gestisce: per area, se tutta o solo alcuni oggetti.

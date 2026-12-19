@@ -1,15 +1,18 @@
 // Pezzi di interfaccia dei responsabili della configurazione, usati dalle pagine di configurazione:
 // la riga «Lo gestisce: <gruppo> (n persone)» e la sezione «Le mie aree» di Impostazioni.
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useT } from "../i18n/react";
 import { useMe } from "../shell";
+import { OwnerEditor } from "./OwnersEdit";
 import { myAreas, ownersOf, useConfigOwners, type ConfigArea, type ConfigKind, type ConfigOwner } from "../ownersApi";
 
 type T = ReturnType<typeof useT>;
 
-/** Un responsabile in parole: «Sicurezza (4 persone)» per un gruppo, il nome per una persona. */
-export function ownerText(t: T, o: Pick<ConfigOwner, "group" | "member" | "people">): string {
-  if (o.group) return t("owners.owns.group", { name: o.group, people: t("owners.people", { count: o.people }) });
+/** Un responsabile in parole: «Sicurezza (4 persone)» per un gruppo o un'unità, il nome per una persona. */
+export function ownerText(t: T, o: Pick<ConfigOwner, "group" | "member" | "unit" | "people">): string {
+  const set = o.group ?? o.unit;
+  if (set) return t("owners.owns.group", { name: set, people: t("owners.people", { count: o.people }) });
   return o.member ?? "";
 }
 
@@ -34,19 +37,34 @@ export function OwnerLine({
   className?: string;
 }) {
   const t = useT();
+  const me = useMe();
+  const [editing, setEditing] = useState(false);
   const owners = useConfigOwners(area);
   if (owners.isPending || owners.error) return null;
+  const perms = me.data?.active_tenant?.permissions ?? [];
+  const admin = perms.includes("tenant.admin") || perms.includes("*");
   const mine = ownersOf(owners.data.items, area, kind, objectKey);
-  if (quiet && !mine.length && !readOnly) return null;
+  if (quiet && !mine.length && !readOnly && !admin) return null;
   const who = mine.length ? mine.map((o) => ownerText(t, o)).join(", ") : t("owners.owns.admin");
   return (
-    <p
-      className={`m-0 flex flex-wrap items-baseline gap-x-2 text-[12.5px] text-muted ${className ?? ""}`}
-      data-testid="lo-gestisce"
-    >
-      <span>{t("owners.owns.label", { who })}</span>
-      {readOnly && <span className="font-semibold">{t("owners.owns.readOnly")}</span>}
-    </p>
+    <div className={`flex flex-col gap-2 ${className ?? ""}`}>
+      <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-[12.5px] text-muted" data-testid="lo-gestisce">
+        <span>{t("owners.owns.label", { who })}</span>
+        {readOnly && <span className="font-semibold">{t("owners.owns.readOnly")}</span>}
+        {admin && (
+          <button
+            type="button"
+            className="btn btn-quiet touch-44"
+            aria-expanded={editing}
+            onClick={() => setEditing((v) => !v)}
+            data-testid="lo-gestisce-cambia"
+          >
+            {editing ? t("owners.owns.close") : t("owners.owns.change")}
+          </button>
+        )}
+      </p>
+      {admin && editing && <OwnerEditor area={area} kind={kind} objectKey={objectKey} owners={mine} />}
+    </div>
   );
 }
 
@@ -57,7 +75,7 @@ export function useOwnerNames(area: ConfigArea, kind: ConfigKind, objectKey: str
   const mine = ownersOf(owners.data?.items, area, kind, objectKey);
   return (
     mine
-      .map((o) => o.group ?? o.member ?? "")
+      .map((o) => o.group ?? o.unit ?? o.member ?? "")
       .filter(Boolean)
       .join(", ") || t("owners.owns.admin")
   );

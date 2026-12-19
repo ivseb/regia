@@ -61,21 +61,24 @@ func MoveBodies(ctx context.Context, tx pgx.Tx, from, to string) error {
 	return err
 }
 
-// MoveConfigOwners passa a chi subentra le deleghe della configurazione; se ha già la stessa delega, quella
-// vecchia si toglie e basta. Dice quante deleghe sono state tolte o passate.
-func MoveConfigOwners(ctx context.Context, tx pgx.Tx, from, to string) (int, error) {
-	moved := 0
-	tag, err := tx.Exec(ctx, `delete from config_owners o where o.member_id = $1 and exists (select 1 from config_owners x
-		where x.tenant_id = o.tenant_id and x.member_id = $2 and x.area = o.area and x.kind = o.kind and x.key = o.key)`, from, to)
-	if err != nil {
+// MoveConfigOwners passa a chi subentra gli incarichi di gestore della configurazione (stesso ruolo, area o oggetto
+// e scadenza) e revoca quelli di chi lascia; se chi subentra ha già lo stesso incarico non si raddoppia. Dice quanti
+// ne ha chiusi.
+func MoveConfigOwners(ctx context.Context, tx pgx.Tx, from, to, by, reason string) (int, error) {
+	if _, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, role_id, member_id, config_kind, config_key, expires_at, origin, reason, granted_by)
+		select c.tenant_id, c.role_id, $2, c.config_kind, c.config_key, c.expires_at, 'manual', $4, nullif($3, '')::uuid
+		from role_assignments c join roles r on r.tenant_id = c.tenant_id and r.id = c.role_id and r.config_area is not null
+		where c.member_id = $1 and c.revoked_at is null and assignment_active(c.valid_from, c.expires_at)
+		  and not exists (select from role_assignments x where x.member_id = $2 and x.role_id = c.role_id
+		    and x.config_kind is not distinct from c.config_kind and x.config_key is not distinct from c.config_key
+		    and x.revoked_at is null and assignment_active(x.valid_from, x.expires_at))`, from, to, by, reason); err != nil {
 		return 0, err
 	}
-	moved += int(tag.RowsAffected())
-	tag, err = tx.Exec(ctx, `update config_owners set member_id = $2 where member_id = $1`, from, to)
-	if err != nil {
-		return 0, err
-	}
-	return moved + int(tag.RowsAffected()), nil
+	tag, err := tx.Exec(ctx, `update role_assignments c set expires_at = greatest(now(), c.valid_from), revoked_at = now(),
+		revoked_by = nullif($2, '')::uuid, revoke_reason = $3
+		from roles r where r.tenant_id = c.tenant_id and r.id = c.role_id and r.config_area is not null
+		  and c.member_id = $1 and c.revoked_at is null and assignment_active(c.valid_from, c.expires_at)`, from, by, reason)
+	return int(tag.RowsAffected()), err
 }
 
 // MoveAssignments passa a chi subentra gli incarichi su un'unità (stesso ruolo, unità, sotto-unità e scadenza;

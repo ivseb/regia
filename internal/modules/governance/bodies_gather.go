@@ -103,7 +103,7 @@ func (s *Service) MergeBodies(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err := count(&res.Rules, `select count(*)::int from approval_policies where rules::text like '%' || $1 || '%'`, from); err != nil {
 		return nil, err
 	}
-	if err := count(&res.Owners, `select count(*)::int from config_owners where kind = 'governance_body' and key = $1`, from); err != nil {
+	if err := count(&res.Owners, `select count(*)::int from config_assignments where kind = 'governance_body' and key = $1`, from); err != nil {
 		return nil, err
 	}
 	res.Secretary = b.sec == nil && a.sec != nil
@@ -129,10 +129,10 @@ func (s *Service) MergeBodies(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		`update approval_step_assignees set body_id = $2 where body_id = $1`,
 		`update approval_steps set approver_body_id = $2 where approver_body_id = $1`,
 		// Responsabili della configurazione: quelli già titolari dell'organo scelto non si duplicano.
-		`delete from config_owners o where o.kind = 'governance_body' and o.key = $1::text and exists (select 1 from config_owners x
-			where x.tenant_id = o.tenant_id and x.kind = o.kind and x.key = $2::text
-			and (x.member_id is not distinct from o.member_id and x.group_id is not distinct from o.group_id))`,
-		`update config_owners set key = $2::text where kind = 'governance_body' and key = $1::text`,
+		`delete from role_assignments o where o.config_kind = 'governance_body' and o.config_key = $1::text and exists (select 1 from role_assignments x
+			where x.tenant_id = o.tenant_id and x.role_id = o.role_id and x.config_kind = o.config_kind and x.config_key = $2::text and x.revoked_at is null
+			and x.member_id is not distinct from o.member_id and x.group_id is not distinct from o.group_id and x.holder_unit_id is not distinct from o.holder_unit_id)`,
+		`update role_assignments set config_key = $2::text where config_kind = 'governance_body' and config_key = $1::text`,
 		// Le regole di «Chi approva» (e le loro versioni passate) che nominavano l'organo nominano quello scelto.
 		`update approval_policies set rules = replace(rules::text, $1::text, $2::text)::jsonb where rules::text like '%' || $1::text || '%'`,
 		`update approval_policy_versions set rules = replace(rules::text, $1::text, $2::text)::jsonb where rules::text like '%' || $1::text || '%'`,

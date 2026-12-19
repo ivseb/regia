@@ -7,7 +7,7 @@ import (
 
 // Aree del registro di audit (docs/development/config-log.md).
 //
-// Ogni evento appartiene a un'area: le sette di config_owners (engine.Area*) più quelle del
+// Ogni evento appartiene a un'area: le aree di configurazione (engine.Area*) più quelle del
 // resto della configurazione. L'area serve al filtro del registro (`/api/v1/audit?area=`) e al
 // riquadro «Ultime modifiche qui» (`/api/v1/config-audit`). AreaOf è l'unico punto in cui si
 // decide; il filtro in SQL usa gli stessi prefissi (PrefissiArea), così le due strade non

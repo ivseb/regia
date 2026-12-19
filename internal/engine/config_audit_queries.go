@@ -6,7 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Entità di un oggetto di config_owners: tabella e colonna con cui si ritrovano gli id che
+// Entità di un oggetto di configurazione: tabella e colonna con cui si ritrovano gli id che
 // il registro ha in entity_id (la chiave dell'oggetto sta nel payload, `key` o `entry`).
 var objectIDQueries = map[string]string{
 	KindProcess:        "select id::text from process_definitions where key = $1 or id::text = $1",

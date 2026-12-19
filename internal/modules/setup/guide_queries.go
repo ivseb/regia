@@ -36,8 +36,8 @@ type Assignment struct {
 	Revision int    `json:"revision"`
 }
 
-// Il titolare di una delega è il membro o uno dei suoi gruppi.
-const myTasks = `(o.member_id=$1::uuid or o.group_id in (select member_groups($1::uuid)))`
+// Il titolare di una delega è il membro, uno dei suoi gruppi o una delle sue unità.
+const myTasks = `assignment_held(o.member_id,o.group_id,o.holder_unit_id,$1::uuid)`
 
 // ChangeAssignment applica il cambio di stato di un incarico secondo il ruolo di chi lo chiede e
 // restituisce le righe toccate (1 se la revisione era quella attesa). Un cambio non consentito torna
@@ -49,7 +49,7 @@ func ChangeAssignment(ctx context.Context, tx pgx.Tx, memberID, owner string, re
 	case admin && state == "open" && revision == 0:
 		args = []any{memberID, owner}
 		sql = `insert into setup_assignments(tenant_id,owner_id,changed_by)
- select app_tenant(),id,$1 from config_owners where id=$2
+ select app_tenant(),id,$1 from config_assignments where id=$2
  on conflict do nothing`
 	case admin && state == "cancel":
 		args = []any{owner, revision}
@@ -61,7 +61,7 @@ func ChangeAssignment(ctx context.Context, tx pgx.Tx, memberID, owner string, re
 		// Il titolare manda l'incarico in revisione; chi amministra può farlo per chiunque.
 		args = append(args, admin)
 		sql = `update setup_assignments i set changed_by=$1,state=$4,revision=i.revision+1,changed_at=now()
- from config_owners o where i.owner_id=o.id and i.owner_id=$2 and i.revision=$3 and i.state='open' and ($5::bool or ` + myTasks + `)`
+ from config_assignments o where i.owner_id=o.id and i.owner_id=$2 and i.revision=$3 and i.state='open' and ($5::bool or ` + myTasks + `)`
 	default:
 		return 0, engine.ErrForbidden
 	}
@@ -75,7 +75,7 @@ func ChangeAssignment(ctx context.Context, tx pgx.Tx, memberID, owner string, re
 // Assignments elenca gli incarichi: tutti per chi amministra, altrimenti solo quelli del membro.
 func Assignments(ctx context.Context, tx pgx.Tx, memberID string, admin bool) ([]Assignment, error) {
 	rows, err := tx.Query(ctx, `select o.id::text,o.area,o.kind,o.key,i.state,i.revision from setup_assignments i
- join config_owners o on o.id=i.owner_id where $2::bool or `+myTasks+` order by o.area,o.id`, memberID, admin)
+ join config_assignments o on o.id=i.owner_id where $2::bool or `+myTasks+` order by o.area,o.id`, memberID, admin)
 	if err != nil {
 		return nil, err
 	}

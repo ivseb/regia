@@ -39,7 +39,7 @@ sub, err := fe.SubmitOrApply(ctx, tx, actor, kind, key, payload)
 
 La proposta non è un errore: una transazione che torna con un errore verrebbe annullata e la proposta andrebbe persa. Per questo `Submission.ProposalID` non vuoto, e la rotta risponde **202** `{proposed: true, proposal_id}`.
 
-Chi approva (`canObject` e `approvers`): `tenant.admin`; il permesso globale dell'area (`Perms`, più quelli del motore come `process.admin`); l'incarico d'area o d'oggetto di `config_owners` (`CanConfigure`); per le aree senza `config_owners` (rischi, conformità) un altro con il permesso del modulo. `Can` sostituisce la regola dove la decisione dipende dall'oggetto (gli iter di «Chi approva»). Il proponente non approva (l'amministratore sì).
+Chi approva (`canObject` e `approvers`): `tenant.admin`; il permesso globale dell'area (`Perms`, più quelli del motore come `process.admin`); l'incarico d'area o d'oggetto di `config_assignments` (`CanConfigure`); per le aree senza `config_assignments` (rischi, conformità) un altro con il permesso del modulo. `Can` sostituisce la regola dove la decisione dipende dall'oggetto (gli iter di «Chi approva»). Il proponente non approva (l'amministratore sì).
 
 Decisioni:
 

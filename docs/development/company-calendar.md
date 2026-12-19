@@ -43,7 +43,7 @@ La capacità settimanale di un team è la capacità piena per i giorni lavorativ
 
 ## Chi configura
 
-`engine.CanConfigure(…, "organization", "", "")`: `tenant.admin`, `finance.write`, oppure un incarico sull'area `organization` in `config_owners` (solo area intera, nessun oggetto). L'area è nei cataloghi di Persone → Responsabili (`owners.area.organization`). Leggere l'elenco e l'anteprima è per chiunque sia nell'organizzazione; `can_edit` dice se si può modificare.
+`engine.CanConfigure(…, "organization", "", "")`: `tenant.admin`, `finance.write`, oppure un incarico sull'area `organization` con il ruolo «Gestore organizzazione» (solo area intera, nessun oggetto). L'area è nei cataloghi di Persone → Responsabili (`owners.area.organization`). Leggere l'elenco e l'anteprima è per chiunque sia nell'organizzazione; `can_edit` dice se si può modificare.
 
 ## API
 

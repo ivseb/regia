@@ -188,7 +188,7 @@ export default {
   "errors.validation.config_owners.area": "Scegli un'area valida.",
   "errors.validation.config_owners.kind": "Questa area non ha quel tipo di oggetto.",
   "errors.validation.config_owners.key": "Scegli un oggetto, oppure lascia tutta l'area.",
-  "errors.validation.config_owners.owner": "Scegli un gruppo oppure una persona, non tutti e due.",
+  "errors.validation.config_owners.owner": "Scegli un gruppo, una persona o un'unità, uno solo.",
 
   // Messaggi di validazione della riservatezza (internal/engine/confidentiality.go).
   "errors.validation.confidential_inherited": "La riservatezza viene dalla richiesta madre: si cambia da lì.",

@@ -312,7 +312,7 @@ func (s *Service) CheckDeadlinesTenant(ctx context.Context, tx pgx.Tx) (int, err
 		if err := tx.QueryRow(ctx, `select
 			coalesce(array_agg(distinct o.member_id::text) filter (where o.member_id is not null), '{}'),
 			coalesce(array_agg(distinct o.group_id::text) filter (where o.group_id is not null), '{}')
-			from config_owners o
+			from config_assignments o
 			where o.area = $1 and ((o.kind = '' and o.key = '') or (o.kind = $2 and o.key = $3))`,
 			engine.AreaApprovals, engine.KindApprovalPolicy, l.policyID).Scan(&ownerMembers, &ownerGroups); err != nil {
 			return 0, err

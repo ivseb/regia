@@ -26,7 +26,7 @@ lavoro quotidiano (configurazione, token delle macchine, amministrazione). Nomi 
 
 `internal/api/who_does_what.go`, `loadDutyHolders`: membri attivi, non fornitori, con un ruolo d'organizzazione
 (`space_id is null`) che dà il permesso, di persona o con un gruppo (`member_groups`), più i responsabili di un'area
-intera (`config_owners`, `auth.AreaPermission`). Le implicazioni valgono come al login (`rbac.Expand`). Un ruolo con
+intera (incarichi «Gestore …», `rbac.AreaPermission`). Le implicazioni valgono come al login (`rbac.Expand`). Un ruolo con
 `*` non conta: è l'amministratore. Un'azione è **scoperta** (`Gap`) se il modulo è acceso e nessuno la può fare.
 
 ## Dove si vede

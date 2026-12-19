@@ -802,7 +802,7 @@ type activeTenant struct {
 	MenuProfile       string   `json:"menu_profile"`
 	CVEOnly           bool     `json:"cve_only,omitempty"`
 	CVEFeatures       []string `json:"cve_features"`
-	// Config: aree e oggetti di configurazione di cui la persona è responsabile (config_owners e
+	// Config: aree e oggetti di configurazione di cui la persona è responsabile (incarichi di gestore e
 	// permessi d'area). Vuoto per chi amministra, che vede tutto: serve al menu e all'indice.
 	Config []engine.ConfigMineArea `json:"config"`
 	// Committees: la persona siede in un organo (presidente, segretario o membro): il menu ha «Comitati».

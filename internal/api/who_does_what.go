@@ -21,7 +21,7 @@ import (
 //	GET /api/v1/who-can?perm=…          a chi chiedere un'azione: chi la fa, con quale ruolo, chi concede il ruolo
 //
 // Chi conta: membri attivi (non fornitori) con un ruolo dell'organizzazione che dà il permesso, di
-// persona o con un gruppo, e i responsabili di un'area intera (auth.AreaPermission). Un ruolo con
+// persona o con un gruppo, e i responsabili di un'area intera (rbac.AreaPermission). Un ruolo con
 // «*» non conta: è l'amministratore. Le implicazioni (rbac.Expand) valgono come al login.
 func (s *Server) whoDoesWhatRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/admin/responsibilities", adminOnly(s.responsibilities))

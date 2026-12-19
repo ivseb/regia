@@ -1,4 +1,4 @@
-// Responsabili della configurazione (internal/api/config_owners.go,
+// Responsabili della configurazione, cioè gli incarichi «Gestore …» (internal/api/config_owners.go,
 // docs/development/config-owners.md): chiamate e query. Tipi e regole pure sono in
 // ownersModel.ts (rilette qui sotto).
 import { useQuery } from "@tanstack/react-query";
@@ -16,8 +16,14 @@ export const ownersApi = {
   },
   objects: (area?: string) =>
     call<{ items: ConfigObject[] }>("GET", `/config-owners/objects${area ? `?area=${q(area)}` : ""}`),
-  add: (b: { area: string; kind: string; key: string; group_id?: string; member_id?: string }) =>
-    call<ConfigOwner>("POST", "/config-owners", b),
+  add: (b: {
+    area: string;
+    kind: string;
+    key: string;
+    group_id?: string;
+    member_id?: string;
+    holder_unit_id?: string;
+  }) => call<ConfigOwner>("POST", "/config-owners", b),
   remove: (id: string) => call<void>("DELETE", `/config-owners/${q(id)}`),
 };
 

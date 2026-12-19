@@ -6,7 +6,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"regia/internal/platform/auth"
 	"regia/internal/platform/rbac"
 )
 
@@ -30,8 +29,8 @@ func LoadDutyHolders(ctx context.Context, tx pgx.Tx) ([]DutyHolder, error) {
 		    select unnest(r.permissions) p from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 		    where ra.space_id is null and ra.element_id is null and ra.unit_id is null and not (r.permissions && array['*']) and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)
 		    union all
-		    select 'area:' || co.area from config_owners co
-		    where co.kind = '' and (co.member_id = m.id or co.group_id in (select member_groups(m.id)))) x), '{}'),
+		    select 'area:' || co.area from config_assignments co
+		    where co.kind = '' and assignment_held(co.member_id, co.group_id, co.holder_unit_id, m.id)) x), '{}'),
 		  exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 		    where ra.space_id is null and ra.element_id is null and ra.unit_id is null and r.permissions && array['*', 'tenant.admin'] and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))
 		from members m
@@ -47,7 +46,7 @@ func LoadDutyHolders(ctx context.Context, tx pgx.Tx) ([]DutyHolder, error) {
 		perms := make([]string, 0, len(raw))
 		for _, p := range raw {
 			if area, ok := strings.CutPrefix(p, "area:"); ok {
-				p = auth.AreaPermission(area)
+				p = rbac.AreaPermission(area)
 			}
 			if p != "" {
 				perms = append(perms, p)

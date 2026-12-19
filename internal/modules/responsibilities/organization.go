@@ -75,8 +75,9 @@ select distinct a.id,a.name,ap->>'member' member
  cross join lateral jsonb_array_elements(nullif(st->'approvers','null'::jsonb)) ap
  where a.active and ap ? 'member'
 ), offices as (
-select co.area,co.kind,co.key,array(select distinct m.id from members m where m.status='active' and (m.id=co.member_id or m.id in(select unnest(t.ids) from teams t where t.id=co.group_id))) ids
- from config_owners co
+select co.area,co.kind,co.key,array(select distinct m.id from members m where m.status='active' and (m.id=co.member_id or m.id in(select unnest(t.ids) from teams t where t.id=co.group_id)
+ or m.id in(select um.member_id from unit_members um where um.unit_id=co.holder_unit_id and (um.valid_to is null or um.valid_to>=current_date)))) ids
+ from config_assignments co
 )
 select jsonb_build_object(
  'rules',coalesce((select rules from responsibility_rules),'{}'),

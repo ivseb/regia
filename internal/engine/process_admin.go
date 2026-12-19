@@ -67,7 +67,7 @@ type ProcessInfo struct {
 
 // requireProcess: l'attore configura il processo indicato (chiave o id). Lo può fare chi ha
 // process.admin o è amministratore, e il responsabile di quel processo (persona o gruppo) o di
-// tutti i processi (config_owners). Un processo che non esiste lo dice chi ha poteri su tutto;
+// tutti i processi (incarichi di gestore). Un processo che non esiste lo dice chi ha poteri su tutto;
 // agli altri risponde «non consentito», per non rivelare cosa c'è.
 func requireProcess(ctx context.Context, tx pgx.Tx, a Actor, ref string) error {
 	if a.Has(PermProcessAdmin) || a.Has("tenant.admin") {

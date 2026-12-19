@@ -32,14 +32,15 @@ func CustomFieldNames(ctx context.Context, tx pgx.Tx) ([]FieldKeyName, error) {
 	return out, rows.Err()
 }
 
-// ConfigOwnerLabels dà i nomi dei responsabili di un oggetto o di tutta l'area (config_owners), senza voci vuote.
+// ConfigOwnerLabels dà i nomi dei responsabili di un oggetto o di tutta l'area (incarichi di gestore), senza voci vuote.
 func ConfigOwnerLabels(ctx context.Context, tx pgx.Tx, area, kind, key string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select coalesce(g.name, m.display_name)
-		from config_owners o
+	rows, err := tx.Query(ctx, `select coalesce(g.name, m.display_name, u.name)
+		from config_assignments o
 		left join groups g on g.tenant_id = o.tenant_id and g.id = o.group_id
 		left join members m on m.tenant_id = o.tenant_id and m.id = o.member_id
+		left join org_units u on u.tenant_id = o.tenant_id and u.id = o.holder_unit_id
 		where o.area = $1 and ((o.kind = '' and o.key = '') or (o.kind = $2 and o.key = $3))
-		order by o.kind = '', lower(coalesce(g.name, m.display_name))`, area, kind, key)
+		order by o.kind = '', lower(coalesce(g.name, m.display_name, u.name))`, area, kind, key)
 	if err != nil {
 		return nil, err
 	}

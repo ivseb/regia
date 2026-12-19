@@ -89,7 +89,7 @@ var queries = map[string]string{
 		order by lower(u.name), lower(r.name)`,
 	KindReviewTeam: `select id::text, key, name, '' from review_teams where lead_id = $1 and not archived order by lower(name)`,
 	KindConfig: `select id::text, key, case when kind = '' then '' else kind end, area
-		from config_owners where member_id = $1 order by area, kind, key`,
+		from config_assignments where member_id = $1 order by area, kind, key`,
 	// Sostituzioni in corso o future in cui fa da sostituto: chi la nomina resterebbe scoperto.
 	KindDelegation: `select d.id::text, '', m.display_name, to_char(d.valid_to, 'YYYY-MM-DD')
 		from delegations d join members m on m.tenant_id = d.tenant_id and m.id = d.from_member_id

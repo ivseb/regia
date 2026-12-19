@@ -180,9 +180,7 @@ func (f *FourEyes) approvers(ctx context.Context, tx pgx.Tx, h *Sensitive, key, 
 		               where ra.space_id is null and ra.element_id is null and ra.unit_id is null and r.permissions && $1::text[]
 		                 and assignment_active(ra.valid_from, ra.expires_at)
 		                 and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))
-		    or exists (select 1 from config_owners o where o.area = $2
-		               and (o.member_id = m.id or o.group_id in (select member_groups(m.id)))
-		               and (o.kind = '' or (o.kind = $3 and o.key = $4))))`,
+		    or config_holds(m.id, $2, $3, $4))`,
 		impliedBy(perms...), h.Area, h.ObjectKind, key)
 	if err != nil {
 		return nil, err

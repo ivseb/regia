@@ -343,8 +343,7 @@ func loadMemberPermissions(ctx context.Context, tx pgx.Tx, p *Principal, m Membe
 }
 
 // orgPermissions: ruoli d'organizzazione tenuti di persona, per gruppo o per unità; i ruoli diretti
-// di chi si sostituisce per «tutto», mai quelli che amministrano o gestiscono gli accessi; i
-// permessi dei responsabili di un'area di configurazione; le implicazioni di compatibilità.
+// di chi si sostituisce per «tutto», mai quelli che amministrano o gestiscono gli accessi; le implicazioni di compatibilità.
 func orgPermissions(ctx context.Context, tx pgx.Tx, memberID string) ([]string, rbac.Rules, error) {
 	rows, err := tx.Query(ctx, `
 			select distinct unnest(r.permissions)
@@ -368,15 +367,11 @@ func orgPermissions(ctx context.Context, tx pgx.Tx, memberID string) ([]string, 
 	if err != nil {
 		return nil, rbac.Rules{}, err
 	}
-	extra, err := areaOwnerPermissions(ctx, tx, memberID)
-	if err != nil {
-		return nil, rbac.Rules{}, err
-	}
 	rules, err := rbac.Governance(ctx, tx)
 	if err != nil {
 		return nil, rbac.Rules{}, err
 	}
-	out := rules.Permissions(append(perms, extra...))
+	out := rules.Permissions(perms)
 	// tenant.admin vale "*": chi amministra passa ogni controllo, con motivo e registro dove la regola lo
 	// chiede. Così nessun controllo lo tratta in modo diverso.
 	if slices.Contains(out, rbac.TenantAdmin) && !slices.Contains(out, rbac.All) {

@@ -111,7 +111,7 @@ func TestConfigLogLatestChanges(t *testing.T) {
 		t.Fatalf("altro processo: creato e modificato: %v", actionsOf(altro))
 	}
 
-	// Un'area fuori da config_owners: serve il permesso dell'area.
+	// Un'area senza incarichi di gestore: serve il permesso dell'area.
 	uno.do("GET", "/api/v1/config-audit?area=finance", nil, http.StatusForbidden)
 	adm.do("GET", "/api/v1/config-audit?area=finance", nil, http.StatusOK)
 }
@@ -139,7 +139,7 @@ func TestConfigLogAreaFilter(t *testing.T) {
 	people := byArea("people")
 	found := false
 	for _, a := range people {
-		if a == "config_owner.assign" {
+		if a == "role.assign" {
 			found = true
 		}
 		if strings.HasPrefix(a, "process.") {
@@ -147,7 +147,7 @@ func TestConfigLogAreaFilter(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("area persone: manca config_owner.assign: %v", people)
+		t.Fatalf("area persone: manca role.assign: %v", people)
 	}
 	// Combinato con un altro filtro e senza area: nessuna regressione.
 	if got := actionsOf(adm.do("GET", "/api/v1/audit?area=processes&action=process.update", nil, http.StatusOK)); len(got) != 1 {

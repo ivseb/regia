@@ -25,7 +25,7 @@ func (s *Server) configAuditRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/config-audit", inTenant(s.configAudit))
 }
 
-// Permesso che dà la configurazione dell'area, per le aree fuori da config_owners. Vuoto: solo
+// Permesso che dà la configurazione dell'area, per le aree senza incarichi di gestore. Vuoto: solo
 // tenant.admin.
 var areaPermissions = map[string]string{
 	audit.AreaRisks:          "risk.admin",
@@ -71,8 +71,8 @@ func configAuditAllowed(ctx context.Context, tx pgx.Tx, actor engine.Actor, area
 		}
 		return false, nil
 	}
-	// I calendari aziendali li configura chi ha l'area «Organizzazione» di config_owners
-	// (finance.write o un incarico): stessa decisione della pagina Calendari.
+	// I calendari aziendali li configura chi ha l'area «Organizzazione»
+	// (finance.write o un incarico di gestore): stessa decisione della pagina Calendari.
 	if area == audit.AreaCalendars {
 		return engine.CanConfigure(ctx, tx, actor, engine.AreaOrganization, "", "")
 	}

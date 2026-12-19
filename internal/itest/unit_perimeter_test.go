@@ -457,4 +457,20 @@ func TestHandoverMovesUnitAssignments(t *testing.T) {
 	if err := testDB.Owner.QueryRow(ctx, `select revoke_reason from role_assignments where member_id = $1 and unit_id = $2`, leaving.member, dept).Scan(&reason); err != nil || reason != "Cambio di ruolo" {
 		t.Fatalf("revoca dell'incarico vecchio: %q (%v)", reason, err)
 	}
+
+	// Anche l'incarico di gestore di un'area passa a chi subentra e resta revocato per chi lascia.
+	e.admin.do("POST", "/api/v1/config-owners", map[string]any{"area": "documents", "member_id": leaving.member}, http.StatusCreated)
+	moved = e.admin.do("POST", path, map[string]any{"to": next.member, "kinds": []string{"config"}, "reason": "Cambio di ruolo"}, http.StatusOK)
+	if cObj(moved["moved"])["config"] != float64(1) {
+		t.Fatalf("incarichi di gestore passati: %v", moved)
+	}
+	var now, was int
+	if err := testDB.Owner.QueryRow(ctx, `select count(*) filter (where member_id = $1 and revoked_at is null), count(*) filter (where member_id = $2 and revoked_at is not null)
+		from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id and r.config_area = 'documents'
+		where ra.tenant_id = $3`, next.member, leaving.member, e.tenantID).Scan(&now, &was); err != nil {
+		t.Fatal(err)
+	}
+	if now != 1 || was != 1 {
+		t.Fatalf("passaggio dell'incarico di gestore: subentrante %d, uscente revocato %d", now, was)
+	}
 }

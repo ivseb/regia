@@ -375,7 +375,7 @@ func (s *Server) configContents(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
-// ownersOf: i responsabili di un oggetto o di tutta l'area (config_owners), per nome.
+// ownersOf: i responsabili di un oggetto o di tutta l'area (incarichi di gestore), per nome.
 func ownersOf(ctx context.Context, tx pgx.Tx, area, kind, key string) ([]string, error) {
 	return engine.ConfigOwnerLabels(ctx, tx, area, kind, key)
 }

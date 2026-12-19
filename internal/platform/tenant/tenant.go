@@ -134,6 +134,9 @@ func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
 				return err
 			}
 		}
+		if err := ensureConfigManagerRoles(ctx, tx, lang); err != nil {
+			return err
+		}
 		allMembers := db.NewID()
 		if _, err := tx.Exec(ctx, "insert into groups (tenant_id, id, name, system_kind) values ($1, $2, $3, 'all_members')",
 			out.TenantID, allMembers, i18n.T(lang, "tenant.all_members")); err != nil {

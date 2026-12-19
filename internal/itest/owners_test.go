@@ -215,7 +215,7 @@ func TestProcessOwners(t *testing.T) {
 	e.revoke(oneOwner)
 	uno.do("PATCH", "/api/v1/processes/demand_standard", map[string]any{"description": "dopo la revoca"}, http.StatusForbidden)
 	var audits int
-	if err := testDB.Owner.QueryRow(context.Background(), `select count(*) from audit_log where action in ('config_owner.assign', 'config_owner.revoke')`).Scan(&audits); err != nil || audits < 4 {
+	if err := testDB.Owner.QueryRow(context.Background(), `select count(*) from audit_log where action in ('role.assign', 'role.unassign')`).Scan(&audits); err != nil || audits < 4 {
 		t.Fatalf("audit di assegnazioni e revoche: %d %v", audits, err)
 	}
 
@@ -369,4 +369,85 @@ func TestDevsecopsRequirementOwners(t *testing.T) {
 	dso.do("PUT", "/api/v1/devsecops/dora/settings", settings, http.StatusForbidden)
 	// Un'area non ammette oggetti che non ha.
 	adm.do("POST", "/api/v1/config-owners", map[string]any{"area": "devsecops", "kind": "process", "key": "x", "member_id": e.ids["dso"]}, http.StatusUnprocessableEntity)
+}
+
+// Un responsabile della configurazione è un incarico come gli altri: per sé, per gruppo o per unità; se è
+// scaduto o revocato non vale più (e resta nella storia); chi amministra passa sempre.
+func TestConfigManagerIsAssignment(t *testing.T) {
+	e := newRespEnv(t, viewers("uno", "due", "tre", "quattro", "nessuno"))
+	adm := e.adm
+	proc := adm.do("GET", "/api/v1/processes/demand_standard", nil, http.StatusOK)
+	adm.do("POST", "/api/v1/processes", map[string]any{"key": "altro_processo", "name": "Altro processo", "type": proc["type"], "copy_from": "demand_standard"}, http.StatusCreated)
+	uno, due, tre, quattro, nessuno := e.as("uno"), e.as("due"), e.as("tre"), e.as("quattro"), e.as("nessuno")
+	ctx := context.Background()
+	count := func(q string, args ...any) int {
+		t.Helper()
+		var n int
+		if err := testDB.Owner.QueryRow(ctx, q, args...).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	// Per un oggetto, di persona: è un incarico del ruolo «Gestore di un processo» con l'oggetto indicato.
+	one := e.assign("processes", "process", "demand_standard", map[string]any{"member_id": e.ids["uno"]})
+	if n := count(`select count(*) from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
+		where ra.id = $1 and r.key = 'config_object_processes' and ra.config_kind = 'process' and ra.config_key = 'demand_standard'
+		  and ra.member_id = $2`, one, e.ids["uno"]); n != 1 {
+		t.Fatalf("l'incarico d'oggetto non è un incarico: %d", n)
+	}
+	uno.do("PATCH", "/api/v1/processes/demand_standard", map[string]any{"description": "dal gestore"}, http.StatusOK)
+	uno.do("PATCH", "/api/v1/processes/altro_processo", map[string]any{"description": "no"}, http.StatusForbidden)
+	adm.do("POST", "/api/v1/config-owners", map[string]any{"area": "processes", "kind": "process", "key": "demand_standard", "member_id": e.ids["uno"]}, http.StatusUnprocessableEntity)
+
+	// Per gruppo.
+	g := e.group("Gestori", "due")
+	byGroup := e.assign("processes", "process", "altro_processo", map[string]any{"group_id": g})
+	due.do("PATCH", "/api/v1/processes/altro_processo", map[string]any{"description": "dal gruppo"}, http.StatusOK)
+
+	// Per unità titolare: chi ne fa parte gestisce.
+	unit := adm.do("POST", "/api/v1/org-units", map[string]any{"name": "Ufficio processi", "kind": "division"}, http.StatusCreated)
+	if _, err := testDB.Owner.Exec(ctx, `insert into unit_members (tenant_id, unit_id, member_id)
+		select tenant_id, id, $2 from org_units where id = $1`, unit["id"], e.ids["quattro"]); err != nil {
+		t.Fatal(err)
+	}
+	byUnit := e.assign("processes", "process", "altro_processo", map[string]any{"holder_unit_id": unit["id"]})
+	quattro.do("PATCH", "/api/v1/processes/altro_processo", map[string]any{"description": "dall'unità"}, http.StatusOK)
+	e.revoke(byUnit)
+	quattro.do("PATCH", "/api/v1/processes/altro_processo", map[string]any{"description": "no"}, http.StatusForbidden)
+
+	// Scaduto: non vale più.
+	if _, err := testDB.Owner.Exec(ctx, `update role_assignments set valid_from = now() - interval '2 days',
+		expires_at = now() - interval '1 day' where id = $1`, one); err != nil {
+		t.Fatal(err)
+	}
+	uno.do("PATCH", "/api/v1/processes/demand_standard", map[string]any{"description": "scaduto"}, http.StatusForbidden)
+	if items := asList(adm.do("GET", "/api/v1/config-owners?area=processes&kind=process&key=demand_standard", nil, http.StatusOK)["items"]); len(items) != 0 {
+		t.Fatalf("un incarico scaduto non è un responsabile: %v", items)
+	}
+
+	// Revocato: non vale più e resta nella storia.
+	e.revoke(byGroup)
+	due.do("PATCH", "/api/v1/processes/altro_processo", map[string]any{"description": "no"}, http.StatusForbidden)
+	if n := count(`select count(*) from role_assignments where id = $1 and revoked_at is not null`, byGroup); n != 1 {
+		t.Fatalf("la revoca deve restare nella storia: %d", n)
+	}
+
+	// Per un'area intera: «Gestore organizzazione» (nessun permesso di modulo) e «Gestore requisiti» (con il permesso).
+	nessuno.do("GET", "/api/v1/config-audit?area=calendars", nil, http.StatusForbidden)
+	e.assign("organization", "", "", map[string]any{"member_id": e.ids["nessuno"]})
+	nessuno.do("GET", "/api/v1/config-audit?area=calendars", nil, http.StatusOK)
+	e.assign("requirements", "", "", map[string]any{"member_id": e.ids["tre"]})
+	mine := asList(tre.do("GET", "/api/v1/me/config", nil, http.StatusOK)["areas"])
+	if len(mine) != 1 || asObj(mine[0])["area"] != "requirements" || asObj(mine[0])["all"] != true {
+		t.Fatalf("le mie aree: %v", mine)
+	}
+	if n := count(`select count(*) from roles where key = 'config_requirements' and 'requirements.admin' = any(permissions)`); n == 0 {
+		t.Fatal("il ruolo d'area porta il permesso di modulo")
+	}
+	tre.do("GET", "/api/v1/requirement-config", nil, http.StatusOK)
+
+	// Chi amministra passa sempre.
+	adm.do("PATCH", "/api/v1/processes/altro_processo", map[string]any{"description": "amministratore"}, http.StatusOK)
+	adm.do("GET", "/api/v1/config-audit?area=calendars", nil, http.StatusOK)
 }

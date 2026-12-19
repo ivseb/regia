@@ -177,7 +177,7 @@ export default {
   "errors.validation.config_owners.area": "Choose a valid area.",
   "errors.validation.config_owners.kind": "This area does not have that type of object.",
   "errors.validation.config_owners.key": "Choose an object, or leave the whole area.",
-  "errors.validation.config_owners.owner": "Choose a group or a person, not both.",
+  "errors.validation.config_owners.owner": "Choose a group, a person or a unit, only one.",
 
   "errors.validation.confidential_inherited": "The confidentiality comes from the parent request: change it there.",
   "errors.validation.group_not_found": "The group you chose doesn't exist.",

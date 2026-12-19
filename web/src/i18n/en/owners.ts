@@ -64,7 +64,9 @@ export default {
   "owners.add.who": "Who",
   "owners.add.whoGroup": "A group",
   "owners.add.whoPerson": "A person",
+  "owners.add.whoUnit": "A unit",
   "owners.add.group": "Group",
+  "owners.add.unit": "Unit",
   "owners.add.member": "Person",
   "owners.add.submit": "Add",
   "owners.add.noObjects": "There are no objects of this type yet.",
@@ -84,6 +86,8 @@ export default {
   "owners.owns.label": "Managed by: {who}",
   "owners.owns.admin": "the administrator",
   "owners.owns.readOnly": "You can look at it, but not change it.",
+  "owners.owns.change": "Change",
+  "owners.owns.close": "Close",
   "owners.owns.group": "{name} ({people})",
 
   "owners.open.hint": "Managed by {who}: you cannot open it.",
