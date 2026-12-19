@@ -34,6 +34,7 @@ export default {
   "byAdmin.history.state":
     "moved as administrator from {from} to {to}, past the checks that were not met ({gates}): “{comment}”",
   "byAdmin.azione.confidential.read": "opened the confidential request",
+  "byAdmin.azione.role.separation": "assigned incompatible roles",
   "byAdmin.azione.generic": "acted",
   "byAdmin.azione.review.answer": "filled in the questionnaire",
   "byAdmin.azione.review.decide": "decided the outcome",

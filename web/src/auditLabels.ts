@@ -33,6 +33,19 @@ export function actionLabel(action: string): string {
   return lookup(`settings.audit.action.${currentAction(action)}`) ?? action;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Frase di un intervento d'ufficio da riesaminare. Il server scrive il codice dell'azione e, dopo
+ * « · », i dettagli (la fase, il tipo di configurazione): la frase viene dal codice, prima quella
+ * dell'intervento d'ufficio e poi quella del registro; dei dettagli restano quelli leggibili.
+ */
+export function adminReviewLabel(action: string): string {
+  const [code, ...details] = action.split(" · ");
+  const label = lookup(`byAdmin.azione.${code}`) ?? lookup(`settings.audit.action.${currentAction(code)}`) ?? code;
+  return [label, ...details.filter((d) => d && !UUID.test(d))].join(" · ");
+}
+
 /** Aree del registro, nell'ordine del selettore (le stesse di internal/platform/audit/area.go). */
 export const AUDIT_AREAS = [
   "processes",

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../api";
-import { lookup } from "../i18n/core";
+import { adminReviewLabel } from "../auditLabels";
 import { useT } from "../i18n/react";
 import { useMe } from "../shell";
 import { ErrorNote } from "../ui";
@@ -242,7 +242,7 @@ function Panel({ data: d, cache, groups }: { data: State; cache: (string | undef
               {d.reviews.map((x) => (
                 <details key={x.id} className="border-b border-hair py-2">
                   <summary className="cursor-pointer">
-                    {x.at.slice(0, 10)} · {x.actor} · {lookup(`byAdmin.azione.${x.action}`) ?? x.action} {x.ref}
+                    {x.at.slice(0, 10)} · {x.actor} · {adminReviewLabel(x.action)} {x.ref}
                   </summary>
                   <p>{x.reason || "—"}</p>
                   {x.mine ? (

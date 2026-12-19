@@ -34,6 +34,7 @@ export default {
   "byAdmin.history.state":
     "ha spostato d'ufficio da {from} a {to}, oltre i controlli non superati ({gates}): «{comment}»",
   "byAdmin.azione.confidential.read": "ha aperto la richiesta riservata",
+  "byAdmin.azione.role.separation": "ha assegnato ruoli incompatibili",
   "byAdmin.azione.generic": "ha agito",
   "byAdmin.azione.review.answer": "ha compilato il questionario",
   "byAdmin.azione.review.decide": "ha deciso l'esito",

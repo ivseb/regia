@@ -15,7 +15,7 @@ registerHooks({
 });
 
 await setLang("it", false);
-const { actionLabel, currentAction } = await import("../src/auditLabels.ts");
+const { actionLabel, adminReviewLabel, currentAction } = await import("../src/auditLabels.ts");
 
 test("i codici vecchi del registro diventano quelli nuovi", () => {
   assert.equal(currentAction("process.vigore"), "process.validity");
@@ -31,4 +31,15 @@ test("i codici vecchi del registro diventano quelli nuovi", () => {
 test("una riga vecchia ha la stessa etichetta di una nuova", () => {
   assert.equal(actionLabel("avvio.step.collaudo"), actionLabel("setup.step.trial"));
   assert.notEqual(actionLabel("pianodoc.recalc"), "pianodoc.recalc");
+});
+
+test("gli interventi d'ufficio da riesaminare si leggono con una frase, senza codici né identificativi", () => {
+  assert.equal(adminReviewLabel("confidential.read"), "ha aperto la richiesta riservata");
+  assert.equal(adminReviewLabel("responsibilities.rules"), "Regole delle responsabilità aggiornate");
+  assert.equal(adminReviewLabel("approval.decision · Budget 2027"), "Decisione di approvazione · Budget 2027");
+  assert.equal(
+    adminReviewLabel("config.change.skipped · approval_policy · 9fa25afa-674f-7be2-b962-eb92137859fc"),
+    "Modifica sensibile pubblicata senza seconda approvazione · approval_policy",
+  );
+  assert.equal(adminReviewLabel("role.separation"), "ha assegnato ruoli incompatibili");
 });
