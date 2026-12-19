@@ -52,6 +52,11 @@ func TestScenarioHandoverListsPendingSignatures(t *testing.T) {
 	}
 	admin.do("POST", "/api/v1/admin/members/"+sponsor.member+"/suspend", nil, http.StatusNoContent)
 	if !hasStep(mario, roleStep) {
-		t.Skip("missing: l'elenco delle consegne mostra i passi nominali o di insieme (handover.go queries[KindApproval]) e l'incarico sull'unità, ma non dice quali firme in attesa spettano per ruolo")
+		t.Fatalf("la firma che spetta per ruolo, di cui Mario è l'unico, è tra le sue consegne: %v", items(mario))
+	}
+	// Le consegne la passano ad Anna, che la trova in casella.
+	admin.do("POST", "/api/v1/admin/members/"+mario.member+"/handover", map[string]any{"to": anna.member, "kinds": []string{"approval"}, "reason": "Mario cambia ruolo"}, http.StatusOK)
+	if !s.inInbox(anna, second) || hasStep(mario, roleStep) {
+		t.Fatalf("la firma per ruolo passa ad Anna: anna %v, ancora a Mario %v", s.inInbox(anna, second), hasStep(mario, roleStep))
 	}
 }

@@ -57,7 +57,7 @@ var queries = map[string]string{
 		from ext_control x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		where x.owner_id = $1 and e.deleted_at is null order by sp.key, e.number`,
-	// Passi in attesa di lei: per nome, o in un insieme di cui è rimasta l'unica.
+	// Passi in attesa di lei: per nome, o in un insieme o per ruolo (il Security del reparto) di cui è rimasta l'unica.
 	KindApproval: `select st.id::text, coalesce(e.ref, ''), coalesce(e.title, nullif(rq.title, ''), rq.subject), st.ordinal::text
 		from approval_steps st
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
@@ -66,7 +66,11 @@ var queries = map[string]string{
 		where st.decision = 'pending' and rq.status = 'pending'
 		  and (st.approver_member_id = $1 or (st.approver_pool and not exists (
 		    select 1 from approval_step_members sm where sm.tenant_id = st.tenant_id and sm.step_id = st.id and sm.member_id <> $1)
-		    and exists (select 1 from approval_step_members sm where sm.tenant_id = st.tenant_id and sm.step_id = st.id and sm.member_id = $1)))
+		    and exists (select 1 from approval_step_members sm where sm.tenant_id = st.tenant_id and sm.step_id = st.id and sm.member_id = $1))
+		    or (st.approver_role_key is not null
+		      and exists (select 1 from approval_step_assignees a where a.tenant_id = st.tenant_id and a.step_id = st.id and a.member_id = $1)
+		      and not exists (select 1 from approval_step_assignees a where a.tenant_id = st.tenant_id and a.step_id = st.id
+		        and (a.member_id <> $1 or a.group_id is not null))))
 		order by rq.requested_at, st.ordinal`,
 	// Presidente, segretario e membri degli organi (non archiviati): Key è il ruolo, Detail dice se il membro vota.
 	KindBody: `select b.id::text, x.role, b.name, x.detail from governance_bodies b
