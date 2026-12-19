@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -311,14 +312,36 @@ func MemberPermissions(ctx context.Context, tx pgx.Tx, m Membership) ([]string, 
 	if m.MemberType == "supplier" {
 		return nil, nil
 	}
-	var p Principal
-	if err := loadMemberPermissions(ctx, tx, &p, m); err != nil {
+	perms, _, err := orgPermissions(ctx, tx, m.MemberID)
+	return perms, err
+}
+
+// PermissionsOf: come MemberPermissions, per un membro di cui si conosce solo l'id. È l'unico
+// calcolo dei permessi d'organizzazione: lo usano anche i token OAuth, il controllo «nessuno dà
+// diritti che non ha» e la doppia firma, così una regola nuova vale ovunque.
+func PermissionsOf(ctx context.Context, tx pgx.Tx, memberID string) ([]string, error) {
+	var typ string
+	if err := tx.QueryRow(ctx, `select coalesce((select member_type from members where id = $1::uuid), 'supplier')`, memberID).Scan(&typ); err != nil {
 		return nil, err
 	}
-	return p.Permissions, nil
+	return MemberPermissions(ctx, tx, Membership{MemberID: memberID, MemberType: typ})
 }
 
 func loadMemberPermissions(ctx context.Context, tx pgx.Tx, p *Principal, m Membership) error {
+	perms, rules, err := orgPermissions(ctx, tx, m.MemberID)
+	if err != nil {
+		return err
+	}
+	p.governance = rules
+	p.TenantID, p.MemberID, p.MemberType, p.Permissions = m.TenantID, m.MemberID, m.MemberType, perms
+	p.UnitPermissions, p.UnitReach, err = loadUnitPermissions(ctx, tx, m.MemberID)
+	return err
+}
+
+// orgPermissions: ruoli d'organizzazione tenuti di persona, per gruppo o per unità; i ruoli diretti
+// di chi si sostituisce per «tutto», mai quelli che amministrano o gestiscono gli accessi; i
+// permessi dei responsabili di un'area di configurazione; le implicazioni di compatibilità.
+func orgPermissions(ctx context.Context, tx pgx.Tx, memberID string) ([]string, rbac.Rules, error) {
 	rows, err := tx.Query(ctx, `
 			select distinct unnest(r.permissions)
 			from role_assignments ra
@@ -327,34 +350,35 @@ func loadMemberPermissions(ctx context.Context, tx pgx.Tx, p *Principal, m Membe
 			  and assignment_active(ra.valid_from, ra.expires_at)
 			  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1)
 			union
-			-- Chi sostituisce per «tutto» ha i ruoli diretti del titolare, mai quelli che amministrano o gestiscono gli accessi.
 			select distinct unnest(r.permissions)
 			from role_assignments ra
 			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 			where ra.space_id is null and ra.element_id is null and ra.unit_id is null
 			  and assignment_active(ra.valid_from, ra.expires_at)
 			  and ra.member_id in (select substituted_members($1))
-			  and not r.permissions && array['*', 'tenant.admin', 'access.review', 'access.import']`, m.MemberID)
+			  and not r.permissions && array['*', 'tenant.admin', 'access.review', 'access.import']`, memberID)
 	if err != nil {
-		return err
+		return nil, rbac.Rules{}, err
 	}
 	perms, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
-		return err
+		return nil, rbac.Rules{}, err
 	}
-	extra, err := areaOwnerPermissions(ctx, tx, m.MemberID)
+	extra, err := areaOwnerPermissions(ctx, tx, memberID)
 	if err != nil {
-		return err
+		return nil, rbac.Rules{}, err
 	}
-	perms = append(perms, extra...)
-	// Le implicazioni di compatibilità (process.admin ⇒ requirements.admin…) valgono qui.
-	p.governance, err = rbac.Governance(ctx, tx)
+	rules, err := rbac.Governance(ctx, tx)
 	if err != nil {
-		return err
+		return nil, rbac.Rules{}, err
 	}
-	p.TenantID, p.MemberID, p.MemberType, p.Permissions = m.TenantID, m.MemberID, m.MemberType, p.governance.Permissions(perms)
-	p.UnitPermissions, p.UnitReach, err = loadUnitPermissions(ctx, tx, m.MemberID)
-	return err
+	out := rules.Permissions(append(perms, extra...))
+	// tenant.admin vale "*": chi amministra passa ogni controllo, con motivo e registro dove la regola lo
+	// chiede. Così nessun controllo lo tratta in modo diverso.
+	if slices.Contains(out, rbac.TenantAdmin) && !slices.Contains(out, rbac.All) {
+		out = append(out, rbac.All)
+	}
+	return out, rules, nil
 }
 
 // loadUnitPermissions calcola il perimetro degli incarichi su unità: per ogni permesso le unità

@@ -25,7 +25,7 @@ var permissionInfo = map[string]PermissionInfo{
 	DevsecopsWrite: {Name: "Inviare i dati delle pipeline", Area: "Integrazioni", Description: "Invia a Regia servizi, esiti dei controlli, rilasci, deploy, SBOM e vulnerabilità. Pensato per i token API delle pipeline."},
 	DevsecopsGate:  {Name: "Chiedere il gate di rilascio", Area: "Integrazioni", Description: "Chiede a Regia il permesso di rilascio prima del deploy e ne riceve l'esito (pass, warn o fail) con i motivi. Pensato per i token API delle pipeline."},
 	ReleaseRead:    {Name: "Interrogare il gate di rilascio", Area: "Integrazioni", Description: "Legge l'esito del gate di rilascio (pass, warn o fail) per un servizio e una versione, senza poter inviare dati. Pensato per i token API delle pipeline."},
-	TenantAdmin:    {Name: "Amministrare l'organizzazione", Area: "Amministrazione", Sensitive: true, Description: "Gestisce persone, ruoli, gruppi, sicurezza e integrazioni. Da solo non concede la lettura degli elementi."},
+	TenantAdmin:    {Name: "Amministrare l'organizzazione", Area: "Amministrazione", Sensitive: true, Description: "Gestisce persone, ruoli, gruppi, sicurezza e integrazioni; vede e fa tutto, come l'amministratore del tenant."},
 }
 
 // Catalog elenca i permessi assegnabili ai ruoli personalizzati, con la spiegazione.

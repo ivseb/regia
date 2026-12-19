@@ -492,37 +492,6 @@ func tenantOAuthOpen(ctx context.Context, tx pgx.Tx) (mcpOn, oauthOn bool, err e
 	return
 }
 
-// memberPermissions sono i permessi a livello di tenant del membro (come loadTenant).
-func memberPermissions(ctx context.Context, tx pgx.Tx, memberID string) ([]string, error) {
-	var supplier bool
-	if err := tx.QueryRow(ctx, "select coalesce((select member_type = 'supplier' from members where id = $1::uuid), false)", memberID).Scan(&supplier); err != nil {
-		return nil, err
-	}
-	if supplier {
-		return nil, nil // un fornitore non ha permessi dell'organizzazione (loadTenant)
-	}
-	rows, err := tx.Query(ctx, `
-		select distinct unnest(r.permissions)
-		from role_assignments ra
-		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		where ra.space_id is null and ra.element_id is null and ra.unit_id is null
-		  and assignment_active(ra.valid_from, ra.expires_at)
-		  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1)`, memberID)
-	if err != nil {
-		return nil, err
-	}
-	perms, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return nil, err
-	}
-	extra, err := areaOwnerPermissions(ctx, tx, memberID)
-	if err != nil {
-		return nil, err
-	}
-	rules, err := rbac.Governance(ctx, tx)
-	return rules.Permissions(append(perms, extra...)), err
-}
-
 func hasWrite(perms []string) bool {
 	for _, p := range perms {
 		if !strings.HasSuffix(p, ".read") {
@@ -570,7 +539,7 @@ func (s *Service) OAuthTenantChoices(ctx context.Context, p *Principal) ([]OAuth
 			default:
 				c.Available = true
 			}
-			perms, err := memberPermissions(ctx, tx, m.MemberID)
+			perms, err := PermissionsOf(ctx, tx, m.MemberID)
 			c.CanWrite = hasWrite(perms)
 			return err
 		})

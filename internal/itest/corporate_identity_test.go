@@ -37,13 +37,12 @@ func errCode(t *testing.T, u *user, method, path string, body any, want int) str
 	return c
 }
 
-func TestClosedEscalation(t *testing.T) {
+// Un ruolo con tenant.admin è un amministratore pieno, come quello di sistema: dà anche i ruoli più forti e
+// agisce sugli altri amministratori. La delega limitata passa dai responsabili delle unità
+// (TestUnitManagerAssignsDelegableRoles). Un invito senza ruoli resta senza ruoli.
+func TestTenantAdminRoleIsFullAdmin(t *testing.T) {
 	e := newAdminEnv(t)
 	adminRole := e.roleID("tenant_admin")
-	editor := e.roleID("editor")
-	viewer := e.roleID("viewer")
-
-	// Un ruolo personalizzato con tenant.admin ma senza tutto il resto.
 	delegato := e.admin.do("POST", "/api/v1/admin/roles", map[string]any{"name": "Amministrazione delegata",
 		"permissions": []string{"tenant.admin", "element.read"}}, http.StatusCreated)["id"].(string)
 	d := e.createMember("delegato")
@@ -52,53 +51,18 @@ func TestClosedEscalation(t *testing.T) {
 	}
 	e.admin.do("POST", "/api/v1/admin/roles/"+delegato+"/assignments", map[string]any{"member_id": d.member}, http.StatusCreated)
 
-	// Non si dà «*» né permessi che non si hanno, neanche a sé stessi.
-	if c := errCode(t, d, "POST", "/api/v1/admin/roles/"+adminRole+"/assignments", map[string]any{"member_id": d.member}, http.StatusForbidden); c != "admin.escalation" {
-		t.Fatalf("assegnarsi l'amministratore pieno: %s", c)
-	}
-	altro := e.createMember("altro")
-	errCode(t, d, "POST", "/api/v1/admin/roles/"+editor+"/assignments", map[string]any{"member_id": altro.member}, http.StatusForbidden)
-	d.do("POST", "/api/v1/admin/roles/"+viewer+"/assignments", map[string]any{"member_id": altro.member}, http.StatusCreated)
-
-	// Invito con un ruolo più forte: rifiutato. Senza ruoli: nessun ruolo, nemmeno Lettore.
-	errCode(t, d, "POST", "/api/v1/admin/members", map[string]any{"email": e.email("forte"), "mode": "invite", "role_ids": []string{adminRole}}, http.StatusForbidden)
 	res := d.do("POST", "/api/v1/admin/members", map[string]any{"email": e.email("esterno"), "mode": "invite"}, http.StatusCreated)
 	if m := e.memberDetail(res["member_id"].(string)); len(m["roles"].([]any)) != 0 || m["only_viewer"] != false {
 		t.Fatalf("esterno invitato: %v", m["roles"])
 	}
-
-	// Gruppi con ruoli forti: non ci si entra e non ci si fa entrare nessuno.
-	g := e.admin.do("POST", "/api/v1/admin/groups", map[string]any{"name": "Amministratori " + e.slug}, http.StatusCreated)["id"].(string)
-	e.admin.do("POST", "/api/v1/admin/roles/"+adminRole+"/assignments", map[string]any{"group_id": g}, http.StatusCreated)
-	errCode(t, d, "POST", "/api/v1/admin/groups/"+g+"/members", map[string]any{"member_id": d.member}, http.StatusForbidden)
-	errCode(t, d, "POST", "/api/v1/admin/members", map[string]any{"email": e.email("viagruppo"), "mode": "invite", "group_ids": []string{g}}, http.StatusForbidden)
-
-	// Ruoli personalizzati: niente permessi che non si hanno, né in creazione né in modifica.
-	errCode(t, d, "POST", "/api/v1/admin/roles", map[string]any{"name": "Revisore", "permissions": []string{"audit.read"}}, http.StatusForbidden)
-	errCode(t, d, "PATCH", "/api/v1/admin/roles/"+delegato, map[string]any{"name": "Amministrazione delegata",
-		"permissions": []string{"tenant.admin", "element.read", "finance.read"}}, http.StatusForbidden)
-
-	// Non si toglie ciò che non si darebbe, e non si agisce su chi è più forte.
-	adminID := e.admin.member
-	var asg string
-	for _, r := range e.memberDetail(adminID)["roles"].([]any) {
-		if r.(map[string]any)["id"] == adminRole {
-			asg = r.(map[string]any)["assignment_id"].(string)
-		}
-	}
-	errCode(t, d, "DELETE", "/api/v1/admin/role-assignments/"+asg, nil, http.StatusForbidden)
-	errCode(t, d, "POST", "/api/v1/admin/members/"+adminID+"/suspend", nil, http.StatusForbidden)
-	errCode(t, d, "POST", "/api/v1/admin/members/"+adminID+"/password-link", nil, http.StatusForbidden)
-	errCode(t, d, "POST", "/api/v1/admin/members/"+adminID+"/mfa-reset", nil, http.StatusForbidden)
-	// Su chi ha meno permessi sì.
+	altro := e.createMember("altro")
+	d.do("POST", "/api/v1/admin/roles/"+adminRole+"/assignments", map[string]any{"member_id": altro.member}, http.StatusCreated)
+	d.do("POST", "/api/v1/admin/roles", map[string]any{"name": "Revisore", "permissions": []string{"audit.read"}}, http.StatusCreated)
+	d.do("POST", "/api/v1/admin/members/"+e.admin.member+"/password-link", nil, http.StatusOK)
 	d.do("POST", "/api/v1/admin/members/"+altro.member+"/suspend", nil, http.StatusNoContent)
 	if m := e.memberDetail(altro.member); m["suspended_source"] != "admin" {
 		t.Fatalf("sospensione dall'interfaccia: %v", m["suspended_source"])
 	}
-	d.do("POST", "/api/v1/admin/members/"+altro.member+"/reactivate", nil, http.StatusNoContent)
-
-	// L'amministratore pieno resta libero.
-	e.admin.do("POST", "/api/v1/admin/roles/"+editor+"/assignments", map[string]any{"member_id": altro.member}, http.StatusCreated)
 }
 
 // ---------------------------------------------------------------------

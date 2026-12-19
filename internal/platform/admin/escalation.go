@@ -1,8 +1,8 @@
 package admin
 
 // Nessuno dà diritti che non ha. Chi amministra può concedere (e togliere) solo ruoli i
-// cui permessi stanno tutti nei suoi permessi di tenant effettivi: ruoli diretti e di
-// gruppo, con l'ereditarietà dei gruppi se è accesa. "*" lo concede solo chi ha "*".
+// cui permessi stanno tutti nei suoi permessi di tenant effettivi (auth.PermissionsOf). "*" e
+// tenant.admin, che valgono lo stesso, li concede solo chi li ha.
 //
 // La regola vale per: assegnare e togliere ruoli, invitare con ruoli e gruppi, aggiungere
 // o togliere membri da un gruppo, spostare un gruppo sotto un altro, creare, modificare e
@@ -17,6 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/platform/auth"
 	"regia/internal/platform/rbac"
 )
 
@@ -26,21 +27,12 @@ func escalation(missing []string) error {
 		Msg: "operazione non consentita: servono permessi che non hai (" + strings.Join(missing, ", ") + ")"}
 }
 
-// permsSQL: permessi di tenant effettivi del membro $1 (come al login, auth.loadTenant).
-const permsSQL = `select coalesce(array_agg(distinct p), '{}') from (
-	select unnest(r.permissions) p from role_assignments ra
-	join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-	where ra.space_id is null and ra.element_id is null and ra.unit_id is null
-	  and assignment_active(ra.valid_from, ra.expires_at)
-	  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1)) x`
-
+// memberPerms: permessi d'organizzazione effettivi del membro, con il calcolo del login.
 func memberPerms(ctx context.Context, tx pgx.Tx, memberID string) ([]string, error) {
-	var out []string
 	if memberID == "" {
 		return []string{}, nil
 	}
-	err := tx.QueryRow(ctx, permsSQL, memberID).Scan(&out)
-	return out, err
+	return auth.PermissionsOf(ctx, tx, memberID)
 }
 
 // missing restituisce i permessi di want che have non concede.

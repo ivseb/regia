@@ -16,6 +16,7 @@ import (
 
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 )
@@ -160,18 +161,8 @@ func impliedBy(perms ...string) []string {
 
 // memberActor costruisce l'attore di un membro con i suoi permessi globali, come al login.
 func memberActor(ctx context.Context, tx pgx.Tx, memberID string) (Actor, error) {
-	var perms []string
-	err := tx.QueryRow(ctx, `select coalesce(array_agg(distinct p), '{}') from (
-		select unnest(r.permissions) p from role_assignments ra
-		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		where ra.space_id is null and ra.element_id is null and ra.unit_id is null
-		  and assignment_active(ra.valid_from, ra.expires_at)
-		  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1::uuid)) x`, memberID).Scan(&perms)
-	if err != nil {
-		return Actor{}, err
-	}
-	rules, err := rbac.Governance(ctx, tx)
-	return Actor{MemberID: memberID, Permissions: rules.Permissions(perms)}, err
+	perms, err := auth.PermissionsOf(ctx, tx, memberID)
+	return Actor{MemberID: memberID, Permissions: perms}, err
 }
 
 // approvers elenca i membri che possono approvare la proposta: chi configura lo stesso oggetto,
