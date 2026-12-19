@@ -1,3 +1,4 @@
+import { DiscoveryText } from "./DiscoveryText";
 import { AIUnavailable, CompanyEvidence, SourceLabel, useEvidence } from "./CompanyEvidence";
 import { createPortal } from "react-dom";
 import { Select } from "../../select";
@@ -434,10 +435,10 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
                     <summary>
                       {t("wasVision")} · v{r.version}
                     </summary>
-                    <div className="ds-read">{r.content.body}</div>
+                    <DiscoveryText text={r.content.body} />
                   </details>
                 ))}
-            <div className="ds-read">{answer.summary}</div>
+            <DiscoveryText text={answer.summary} />
             {groups.map((name) => {
               const values = answer[name as "gaps" | "facts" | "questions" | "requirements" | "tasks"];
               return (
@@ -447,7 +448,7 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
                     <ul>
                       {values.map((v, i) => (
                         <li key={i}>
-                          {v}
+                          <DiscoveryText text={v} />
                           {name === "questions" && !result.personal && d.edit && (
                             <button type="button" className="ds-link ds-inline" onClick={() => draft("question", v)}>
                               + {t("add")}
@@ -461,7 +462,7 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
               );
             })}
             {[answer.criteria, answer.impacts, answer.estimate].filter(Boolean).map((x, i) => (
-              <p key={i}>{x}</p>
+              <DiscoveryText key={i} text={x ?? ""} />
             ))}
             <strong>{t("citations")}</strong>
             {answer.citations.map((n, i) => (

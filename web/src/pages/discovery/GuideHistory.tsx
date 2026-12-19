@@ -1,3 +1,4 @@
+import { DiscoveryText } from "./DiscoveryText";
 import { SourceLabel } from "./CompanyEvidence";
 import type { Answer } from "./analysis";
 import { useD, type Kind, type Page } from "./model";
@@ -20,24 +21,25 @@ export function GuideHistory({ turns, canEdit, canPrepare, fill, navigate, save,
   const t = useD();
   return (
     <>
-      {" "}
       {turns.map(({ text: message, answer: a, destination: p }, i) => {
         const kind = p in drafts ? drafts[p as keyof typeof drafts] : undefined;
         return (
           <div key={i} className="ds-stack ds-inset">
             <strong>{message}</strong>
-            <p className="ds-read">{a.result.summary}</p>
-            {!!a.result.gaps?.length && <p>{a.result.gaps.join(" ")}</p>}
-            {a.result.impacts && <small>{a.result.impacts}</small>}
+            <DiscoveryText text={a.result.summary} />
+            {!!a.result.gaps?.length && <DiscoveryText text={a.result.gaps.join("\n\n")} />}
+            {a.result.impacts && <DiscoveryText text={a.result.impacts} />}
             {!!a.result.requirements?.length && (
               <details>
                 <summary>{t("analysis")}</summary>
                 <ul>
                   {a.result.requirements.map((r, j) => (
-                    <li key={j}>{r}</li>
+                    <li key={j}>
+                      <DiscoveryText text={r} />
+                    </li>
                   ))}
                 </ul>
-                {a.result.criteria && <small>{a.result.criteria}</small>}
+                {a.result.criteria && <DiscoveryText text={a.result.criteria} />}
               </details>
             )}
             {a.result.questions?.map((q, j) => (

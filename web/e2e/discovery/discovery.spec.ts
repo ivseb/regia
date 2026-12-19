@@ -300,8 +300,22 @@ test("Discovery · dalla fonte alla Vision, confronto personale e controllo dell
   await chat.locator("summary").filter({ hasText: "Contesto aziendale" }).click();
   await expect(chat.getByRole("button", { name: "Invia", exact: true })).toBeDisabled();
   await chat.getByLabel(/Autorizzo per questa chat/).check();
+  await page.route("**/api/v1/" + target + "/assist", async (route) => {
+    const req = route.request().postDataJSON();
+    if (req.action === "explore" || !req.private) return route.continue();
+    const response = await route.fetch();
+    const json = await response.json();
+    if (json.result)
+      json.result.summary +=
+        "\n\n**Valori osservati**\n- `30 giorni` [1]\n- [Esempio](https://example.test/) e **PRJ-42**\n- <img src=x>";
+    return route.fulfill({ response, json });
+  });
   await chat.getByRole("button", { name: "Invia", exact: true }).click();
   await expect(chat).toContainText("Identificare le applicazioni");
+  const reply = chat.getByRole("log").getByTestId("discovery-text").first();
+  await expect(reply.locator("strong").first()).toHaveText("Valori osservati");
+  await expect(reply.locator("li code")).toHaveText("30 giorni");
+  await expect(reply.locator("a,img")).toHaveCount(0);
   if (evidence) await page.screenshot({ path: evidence + "/chat.png" });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(chat.getByRole("button", { name: /Prepara bozza del gruppo/ })).toBeVisible();

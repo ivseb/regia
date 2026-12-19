@@ -1,3 +1,4 @@
+import { DiscoveryText } from "./DiscoveryText";
 import { AssistantScope } from "../../assistantScope";
 import { Guide } from "./Guide";
 import { createPortal } from "react-dom";
@@ -190,7 +191,7 @@ function Overview({ d, open }: { d: Desk; open: (p: Page) => void }) {
       <section className="ds-focus ds-stack">
         <span className="ds-meta">{t("next")}</span>
         <h2>{t(label)}</h2>
-        <p>{vision?.content.body.slice(0, 420) ?? v.space.goal}</p>
+        {vision ? <DiscoveryText text={vision.content.body.slice(0, 420)} /> : <p>{v.space.goal}</p>}
         <button className="ds-link ds-fit" onClick={() => open(next)}>
           {t(next)} →
         </button>

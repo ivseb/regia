@@ -13,7 +13,7 @@ function escapeRe(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function inline(text: string, mentions: Mention[], k: string): ReactNode[] {
+function inline(text: string, mentions: Mention[], k: string, links: boolean): ReactNode[] {
   const names = [...mentions].sort((a, b) => b.name.length - a.name.length).map((m) => escapeRe(m.name));
   const parts = [
     names.length ? `(@(?:${names.join("|")}))(?![\\p{L}\\p{N}])` : "(\\u0000@never)",
@@ -46,9 +46,12 @@ function inline(text: string, mentions: Mention[], k: string): ReactNode[] {
         </code>,
       );
     } else if (bold) {
-      out.push(<strong key={key}>{inline(bold.slice(2, -2), mentions, key)}</strong>);
+      out.push(<strong key={key}>{inline(bold.slice(2, -2), mentions, key, links)}</strong>);
     } else if (italic) {
-      out.push(<em key={key}>{inline(italic.slice(1, -1), mentions, key)}</em>);
+      out.push(<em key={key}>{inline(italic.slice(1, -1), mentions, key, links)}</em>);
+    } else if (!links && (link || url || elKey)) {
+      // La navigazione delle risposte generate dipende solo dalle fonti verificate dal server.
+      out.push(all);
     } else if (link) {
       const sep = link.indexOf("](");
       const label = link.slice(1, sep);
@@ -89,18 +92,26 @@ function inline(text: string, mentions: Mention[], k: string): ReactNode[] {
   return out;
 }
 
-function withBreaks(lines: string[], mentions: Mention[], k: string): ReactNode[] {
+function withBreaks(lines: string[], mentions: Mention[], k: string, links: boolean): ReactNode[] {
   const out: ReactNode[] = [];
   lines.forEach((l, i) => {
     if (i > 0) out.push(<br key={`${k}-br${i}`} />);
-    out.push(...inline(l, mentions, `${k}-${i}`));
+    out.push(...inline(l, mentions, `${k}-${i}`, links));
   });
   return out;
 }
 
 const LIST = /^\s*([-*+]|\d{1,3}[.)])\s+(.*)$/;
 
-export function Markdown({ text, mentions = [] }: { text: string; mentions?: Mention[] }) {
+export function Markdown({
+  text,
+  mentions = [],
+  links = true,
+}: {
+  text: string;
+  mentions?: Mention[];
+  links?: boolean;
+}) {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;
@@ -134,7 +145,7 @@ export function Markdown({ text, mentions = [] }: { text: string; mentions?: Men
         i++;
       }
       const cls = `m-0 flex flex-col gap-0.5 pl-5 ${ordered ? "list-decimal" : "list-disc"}`;
-      const lis = items.map((it, j) => <li key={j}>{inline(it, mentions, `${k}-${j}`)}</li>);
+      const lis = items.map((it, j) => <li key={j}>{inline(it, mentions, `${k}-${j}`, links)}</li>);
       blocks.push(
         ordered ? (
           <ol key={k} className={cls}>
@@ -153,7 +164,7 @@ export function Markdown({ text, mentions = [] }: { text: string; mentions?: Men
       while (i < lines.length && /^>\s?/.test(lines[i])) quote.push(lines[i++].replace(/^>\s?/, ""));
       blocks.push(
         <blockquote key={k} className="m-0 border-l-2 border-hair pl-3 text-muted">
-          {withBreaks(quote, mentions, k)}
+          {withBreaks(quote, mentions, k, links)}
         </blockquote>,
       );
       continue;
@@ -174,7 +185,7 @@ export function Markdown({ text, mentions = [] }: { text: string; mentions?: Men
     }
     blocks.push(
       <p key={k} className="m-0">
-        {withBreaks(para, mentions, k)}
+        {withBreaks(para, mentions, k, links)}
       </p>,
     );
   }

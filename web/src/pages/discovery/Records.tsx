@@ -1,3 +1,4 @@
+import { DiscoveryText } from "./DiscoveryText";
 import { Select } from "../../select";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -538,12 +539,14 @@ export function RecordBody({ c }: { c: Proposal }) {
   const t = useD();
   return (
     <div className="ds-stack">
-      <div className="ds-read">{c.body}</div>
+      <DiscoveryText text={c.body} />
       {c.answer && <div className="ds-inset ds-read">{c.answer}</div>}
       {!!c.requirements?.length && (
         <ul>
           {c.requirements.map((r, i) => (
-            <li key={i}>{r}</li>
+            <li key={i}>
+              <DiscoveryText text={r} />
+            </li>
           ))}
         </ul>
       )}
@@ -552,8 +555,7 @@ export function RecordBody({ c }: { c: Proposal }) {
           c[k] && (
             <div className="ds-read" key={k}>
               <strong>{t(k)}</strong>
-              <br />
-              {c[k]}
+              <DiscoveryText text={c[k]} />
             </div>
           ),
       )}
