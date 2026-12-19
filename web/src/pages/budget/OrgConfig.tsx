@@ -10,6 +10,7 @@ import { PageHeader, useMe } from "../../shell";
 import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../ui";
 import { OrganizationNav } from "../organization/OrganizationNav";
 import { OrganizationChart } from "../organization/OrganizationChart";
+import { UnitAccessFields, type UnitAccessValue } from "../organization/UnitAccessFields";
 import { Field } from "./budget-ui";
 
 // i18n-ok: intestazione del file CSV, non un testo dell'interfaccia
@@ -352,6 +353,10 @@ function UnitForm({
   const [expires, setExpires] = useState(unit?.expires_on ?? "");
   const [code, setCode] = useState(unit?.code ?? "");
   const [manager, setManager] = useState(unit?.manager_id ?? "");
+  const [access, setAccess] = useState<UnitAccessValue>({
+    visibility: unit?.visibility ?? "summary",
+    member_role_id: unit?.member_role_id ?? "",
+  });
   const save = useSingleSubmission({
     mutationFn: () =>
       unit
@@ -361,6 +366,7 @@ function UnitForm({
             code,
             manager_id: manager,
             expires_on: kind === "program" ? expires : undefined,
+            ...access,
           })
         : orgApi.createUnit({
             name,
@@ -423,6 +429,7 @@ function UnitForm({
       <Field label={t("budget.org.field.manager")}>
         <EntitySelect kind="member" value={manager} onChange={setManager} noneLabel={t("budget.org.noManager")} />
       </Field>
+      {unit && <UnitAccessFields unit={unit} value={access} onChange={setAccess} />}
       <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
         <button className="btn btn-primary" disabled={save.isPending || !name.trim()}>
           {unit ? t("budget.org.save") : t("budget.org.create")}

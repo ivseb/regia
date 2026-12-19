@@ -82,9 +82,17 @@ var UnitRoles = []SystemRole{
 	{"unit_coordinate", "Coordinamento", nil},
 }
 
+// ImplicitUnitRoles sono i ruoli che una persona ha su un'unità per il solo fatto di guidarla
+// (unit_manager) o di farne parte (il ruolo d'appartenenza dell'unità, di partenza contributor per
+// team e programmi). Valgono anche sulle sotto-unità.
+var ImplicitUnitRoles = []SystemRole{
+	{"unit_manager", "Responsabile d'unità", []string{ElementRead, ElementWrite, CommentWrite}},
+	{"contributor", "Collaboratore", []string{ElementRead, ElementWrite, CommentWrite}},
+}
+
 // DelegableRoles sono i ruoli di sistema che il responsabile di un'unità può dare nel suo sottoalbero,
 // oltre ai compiti dell'unità; l'organizzazione cambia la scelta ruolo per ruolo.
-var DelegableRoles = []string{"editor", "viewer"}
+var DelegableRoles = []string{"editor", "viewer", "contributor"}
 
 // Has dice se l'insieme di permessi concede p.
 func Has(perms []string, p string) bool {

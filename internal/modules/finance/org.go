@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -65,6 +66,12 @@ type OrgUnit struct {
 	Members     int     `json:"members"`
 	Children    int     `json:"children"`
 	ExpiresOn   *string `json:"expires_on"` // solo per i programmi
+	// Visibility: chi non ha incarichi sull'unità ne vede nulla (restricted), la sintesi pubblicata
+	// (summary) o tutto in lettura (open).
+	Visibility string `json:"visibility"`
+	// MemberRole: il ruolo che ha chi fa parte dell'unità, anche sulle sotto-unità; nessuno = nil.
+	MemberRoleID   *string `json:"member_role_id"`
+	MemberRoleName *string `json:"member_role_name"`
 }
 
 // OrgUnits elenca le unità ad albero. q cerca nel nome e nel codice (elenco piatto con il
@@ -86,9 +93,10 @@ func (s *Service) OrgUnits(ctx context.Context, tx pgx.Tx, q string, limit int, 
                u.archived, t.depth, t.path,
 		       (select count(*) from (select x.member_id from unit_members x where x.unit_id = u.id union select u.manager_id where u.manager_id is not null) p),
 		       (select count(*) from org_units c where c.parent_id = u.id and ($3 or not c.archived)),
-		       u.expires_on::text
+		       u.expires_on::text, u.visibility, u.member_role_id::text, mr.name
 		from t join org_units u on u.id = t.id
 		left join members m on m.tenant_id = u.tenant_id and m.id = u.manager_id
+		left join roles mr on mr.tenant_id = u.tenant_id and mr.id = u.member_role_id
 		where ($3 or not u.archived)
 		  and ($1 = '' or lower(u.name) like '%' || $1 || '%' or lower(coalesce(u.code, '')) like '%' || $1 || '%')
 		order by t.sort limit $2`, q, limit, includeArchived)
@@ -117,13 +125,15 @@ func (s *Service) orgUnit(ctx context.Context, tx pgx.Tx, id string) (*OrgUnit, 
 
 // OrgUnitInput: i campi assenti restano come sono (nome e tipo si impostano alla creazione).
 type OrgUnitInput struct {
-	Name      *string `json:"name"`
-	ParentID  *string `json:"parent_id"` // alla creazione; per spostare si usa MoveOrgUnit
-	Kind      *string `json:"kind"`
-	Code      *string `json:"code"`       // "" toglie il codice
-	ManagerID *string `json:"manager_id"` // "" toglie il responsabile
-	Archived  *bool   `json:"archived"`
-	ExpiresOn *string `json:"expires_on"` // data (AAAA-MM-GG) di fine di un programma; "" la toglie
+	Name         *string `json:"name"`
+	ParentID     *string `json:"parent_id"` // alla creazione; per spostare si usa MoveOrgUnit
+	Kind         *string `json:"kind"`
+	Code         *string `json:"code"`       // "" toglie il codice
+	ManagerID    *string `json:"manager_id"` // "" toglie il responsabile
+	Archived     *bool   `json:"archived"`
+	ExpiresOn    *string `json:"expires_on"`     // data (AAAA-MM-GG) di fine di un programma; "" la toglie
+	Visibility   *string `json:"visibility"`     // restricted, summary, open
+	MemberRoleID *string `json:"member_role_id"` // "" = nessun ruolo d'appartenenza
 }
 
 func (in *OrgUnitInput) clean() error {
@@ -145,6 +155,9 @@ func (in *OrgUnitInput) clean() error {
 			}
 		}
 		in.ExpiresOn = &v
+	}
+	if in.Visibility != nil && !slices.Contains([]string{"restricted", "summary", "open"}, *in.Visibility) {
+		return engine.InvalidValue("visibility", "visibilità non ammessa (restricted, summary, open)")
 	}
 	if in.Code != nil {
 		v := strings.TrimSpace(*in.Code)
@@ -290,6 +303,9 @@ func (s *Service) UpdateOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 		args = append(args, *in.ExpiresOn)
 		set = append(set, fmt.Sprintf("expires_on = nullif($%d, '')::date", len(args)))
 	}
+	if err := unitAccessFields(ctx, tx, in, add); err != nil {
+		return nil, err
+	}
 	if len(set) > 0 {
 		if _, err := tx.Exec(ctx, "update org_units set "+strings.Join(set, ", ")+" where id::text = $1", args...); err != nil {
 			if isUnique(err) {
@@ -302,6 +318,31 @@ func (s *Service) UpdateOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 		}
 	}
 	return s.orgUnit(ctx, tx, id)
+}
+
+// unitAccessFields aggiunge all'aggiornamento visibilità e ruolo d'appartenenza. Il ruolo
+// d'appartenenza è un ruolo che vale su un'unità, mai d'amministrazione o di gestione degli accessi.
+func unitAccessFields(ctx context.Context, tx pgx.Tx, in OrgUnitInput, add func(string, any)) error {
+	if in.Visibility != nil {
+		add("visibility", *in.Visibility)
+	}
+	if in.MemberRoleID == nil {
+		return nil
+	}
+	if *in.MemberRoleID == "" {
+		add("member_role_id", nil)
+		return nil
+	}
+	var ok bool
+	if err := tx.QueryRow(ctx, `select exists (select from roles where id::text = $1 and 'unit' = any(scopes)
+		and not permissions && array['*', 'tenant.admin', 'access.review', 'access.import'])`, *in.MemberRoleID).Scan(&ok); err != nil {
+		return err
+	}
+	if !ok {
+		return engine.InvalidValue("member_role_id", "questo ruolo non vale su un'unità")
+	}
+	add("member_role_id", *in.MemberRoleID)
+	return nil
 }
 
 // MoveOrgUnit sposta un'unità sotto un altro padre (vuoto = in cima). Lo spostamento sotto

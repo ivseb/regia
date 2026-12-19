@@ -2432,7 +2432,13 @@ export type OrgUnitNode = {
   path: string;
   members: number;
   children: number;
+  /** Chi non ha incarichi sull'unità: niente, la sintesi pubblicata o tutto in lettura. */
+  visibility: UnitVisibility;
+  /** Ruolo di chi fa parte dell'unità (anche sulle sotto-unità); null = nessuno. */
+  member_role_id: string | null;
+  member_role_name: string | null;
 };
+export type UnitVisibility = "restricted" | "summary" | "open";
 export type OrgUnitInput = {
   name?: string;
   parent_id?: string;
@@ -2444,6 +2450,9 @@ export type OrgUnitInput = {
   /** Solo per i programmi; stringa vuota = senza scadenza. */
   expires_on?: string;
   archived?: boolean;
+  visibility?: UnitVisibility;
+  /** Stringa vuota = nessun ruolo d'appartenenza. */
+  member_role_id?: string;
 };
 export type OrgMember = { member_id: string; name: string; email: string; role: OrgRole };
 export type OrgPerson = {

@@ -2,6 +2,8 @@ import type { Source } from "../types";
 
 export default {
   // Registro di audit: comandi per cambiare ciò che si vede (conformità gestibile).
+  "settings.audit.action.assignment.create": "Incarico su un'unità assegnato",
+  "settings.audit.action.assignment.revoke": "Incarico su un'unità revocato",
   "settings.audit.action.architecture.asset.kind": "Tipo di un asset logico cambiato",
   "settings.audit.action.devsecops.campaign_update": "Campagna di correzione modificata",
   "settings.audit.action.devsecops.recipe_delete": "Ricetta di correzione tolta",

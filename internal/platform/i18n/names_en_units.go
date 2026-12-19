@@ -1,13 +1,15 @@
 package i18n
 
-// Nomi dei compiti su un'unità (rbac.UnitRoles).
+// Nomi dei ruoli su un'unità (rbac.UnitRoles, rbac.ImplicitUnitRoles).
 func init() {
 	for it, en := range map[string]string{
-		"Lettura":       "Reading",
-		"Sviluppo":      "Delivery",
-		"Business":      "Business",
-		"Collaudo":      "Acceptance testing",
-		"Coordinamento": "Coordination",
+		"Lettura":              "Reading",
+		"Sviluppo":             "Delivery",
+		"Business":             "Business",
+		"Collaudo":             "Acceptance testing",
+		"Coordinamento":        "Coordination",
+		"Responsabile d'unità": "Unit manager",
+		"Collaboratore":        "Contributor",
 	} {
 		if _, ok := namesEn[it]; !ok {
 			namesEn[it] = en

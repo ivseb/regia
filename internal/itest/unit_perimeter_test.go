@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"regia/internal/platform/tenant"
 )
@@ -19,6 +20,17 @@ func unitMember(t *testing.T, e *tracEnv, name string) *user {
 		t.Fatal(err)
 	}
 	return login(t, e.url, email, testPassword)
+}
+
+// teamOf dà l'unità del team che lavora nello spazio.
+func teamOf(t *testing.T, e *tracEnv, space string) string {
+	t.Helper()
+	var id string
+	if err := testDB.Owner.QueryRow(context.Background(), `select t.id::text from org_units t join spaces s on s.id = t.space_id
+		where s.key = $1 and s.tenant_id = $2`, space, e.tenantID).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
 }
 
 // teamStory crea un team sotto l'unità e una story nel suo spazio; dà la chiave della story.
@@ -134,4 +146,79 @@ func TestUnitManagerAssignsDelegableRoles(t *testing.T) {
 	head.do("POST", "/api/v1/assignments/"+id+"/revoke", map[string]any{"reason": "Rientro del PM"}, http.StatusNoContent)
 	giulia.do("GET", "/api/v1/elements/"+key, nil, http.StatusNotFound)
 	head.do("POST", "/api/v1/assignments/"+id+"/revoke", map[string]any{"reason": "Di nuovo"}, http.StatusNotFound)
+}
+
+// Incarichi impliciti: chi sta in un team lavora sulle sue story (ruolo d'appartenenza
+// «Collaboratore»), il responsabile del reparto su quelle di tutti i suoi team; chi sta solo nel
+// reparto (nessun ruolo d'appartenenza) non le vede. Chi sostituisce per «tutto» il responsabile ha,
+// per il periodo, anche gli incarichi dati di persona sul reparto.
+func TestImplicitUnitRoles(t *testing.T) {
+	e := newTracEnv(t)
+	head, inTeam, inDept, other, sub := unitMember(t, e, "capo"), unitMember(t, e, "dev"), unitMember(t, e, "reparto"), unitMember(t, e, "altro"), unitMember(t, e, "vice")
+	dept := e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Reparto sinistri", "kind": "department", "manager_id": head.member}, http.StatusCreated)["id"].(string)
+	plain := e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Reparto pagamenti", "kind": "department"}, http.StatusCreated)["id"].(string)
+	space, key := teamStory(t, e, "Liquidazioni", dept, "Perizia online")
+	team := teamOf(t, e, space)
+	e.admin.do("PUT", "/api/v1/org/units/"+team+"/members/"+inTeam.member, map[string]any{"role": "member"}, http.StatusOK)
+	e.admin.do("PUT", "/api/v1/org/units/"+dept+"/members/"+inDept.member, map[string]any{"role": "member"}, http.StatusOK)
+
+	edit := func(u *user, title string, want int) {
+		t.Helper()
+		el := e.admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["element"].(map[string]any)
+		u.do("PATCH", "/api/v1/elements/"+el["id"].(string), map[string]any{"version": el["version"], "title": title}, want)
+	}
+	edit(inTeam, "Perizia online (team)", http.StatusOK)
+	edit(head, "Perizia online (responsabile)", http.StatusOK)
+	inDept.do("GET", "/api/v1/elements/"+key, nil, http.StatusNotFound)
+	other.do("GET", "/api/v1/elements/"+key, nil, http.StatusNotFound)
+
+	// Il sostituto «tutto» di chi ha Editor sul reparto pagamenti lavora lì per il periodo; la guida
+	// del reparto sinistri non passa (non è un incarico dato di persona).
+	paySpace, payKey := teamStory(t, e, "Bonifici", plain, "Bonifico istantaneo")
+	if _, err := testDB.Owner.Exec(context.Background(), `insert into role_assignments (tenant_id, role_id, member_id, unit_id)
+		select tenant_id, id, $1, $2 from roles where tenant_id = $3 and key = 'editor'`, head.member, plain, e.tenantID); err != nil {
+		t.Fatal(err)
+	}
+	today := time.Now().Format(time.DateOnly)
+	head.do("POST", "/api/v1/me/delegations", map[string]any{"to_member_id": sub.member, "scope": "all", "from": today, "to": time.Now().AddDate(0, 0, 7).Format(time.DateOnly)}, http.StatusCreated)
+	sub.do("GET", "/api/v1/elements/"+payKey, nil, http.StatusOK)
+	sub.do("GET", "/api/v1/elements/"+key, nil, http.StatusNotFound)
+
+	// Il ruolo d'appartenenza del reparto e la visibilità si cambiano dalla scheda dell'unità.
+	var contributor string
+	if err := testDB.Owner.QueryRow(context.Background(), `select id::text from roles where tenant_id = $1 and key = 'contributor'`, e.tenantID).Scan(&contributor); err != nil {
+		t.Fatal(err)
+	}
+	u := e.admin.do("PATCH", "/api/v1/org/units/"+dept, map[string]any{"member_role_id": contributor}, http.StatusOK)
+	if u["member_role_id"] != contributor || u["visibility"] != "summary" {
+		t.Fatalf("ruolo d'appartenenza o visibilità dell'unità: %v", u)
+	}
+	inDept.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)
+	e.admin.do("PATCH", "/api/v1/org/units/"+dept, map[string]any{"member_role_id": ""}, http.StatusOK)
+	inDept.do("GET", "/api/v1/elements/"+key, nil, http.StatusNotFound)
+	// La visibilità vale per l'unità: aprire il reparto non apre i suoi team.
+	e.admin.do("PATCH", "/api/v1/org/units/"+plain, map[string]any{"visibility": "open"}, http.StatusOK)
+	other.do("GET", "/api/v1/elements/"+payKey, nil, http.StatusNotFound)
+	e.admin.do("PATCH", "/api/v1/org/units/"+teamOf(t, e, paySpace), map[string]any{"visibility": "open"}, http.StatusOK)
+	other.do("GET", "/api/v1/elements/"+payKey, nil, http.StatusOK)
+	email := "fornitore@" + e.slug + ".test"
+	supplierID, err := tenant.AddMember(context.Background(), testDB, tenant.MemberInput{TenantSlug: e.slug, Email: email, Name: "fornitore", Password: testPassword, MemberType: "supplier"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	supID := e.admin.do("POST", "/api/v1/suppliers", map[string]any{"name": "Nordsoft"}, http.StatusCreated)["id"].(string)
+	if _, err := testDB.Owner.Exec(context.Background(), "insert into supplier_members (tenant_id, supplier_id, member_id) values ($1, $2, $3)", e.tenantID, supID, supplierID); err != nil {
+		t.Fatal(err)
+	}
+	supplier := anonClient(t, e.url)
+	supplier.do("POST", "/api/v1/auth/login", map[string]any{"email": email, "password": testPassword}, http.StatusOK)
+	setup := supplier.do("POST", "/api/v1/auth/mfa/setup", nil, http.StatusOK)
+	supplier.do("POST", "/api/v1/auth/mfa/setup/confirm", map[string]any{"code": codeAt(t, strings.ReplaceAll(setup["secret"].(string), " ", ""), time.Now())}, http.StatusOK)
+	supplier.do("GET", "/api/v1/elements/"+payKey, nil, http.StatusNotFound)
+	e.admin.do("PATCH", "/api/v1/org/units/"+plain, map[string]any{"visibility": "ovunque"}, http.StatusUnprocessableEntity)
+	var adminRole string
+	if err := testDB.Owner.QueryRow(context.Background(), `select id::text from roles where tenant_id = $1 and key = 'tenant_admin'`, e.tenantID).Scan(&adminRole); err != nil {
+		t.Fatal(err)
+	}
+	e.admin.do("PATCH", "/api/v1/org/units/"+plain, map[string]any{"member_role_id": adminRole}, http.StatusUnprocessableEntity)
 }

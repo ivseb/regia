@@ -31,5 +31,17 @@ export default {
   "assignments.origin.manager": "dato dal responsabile",
   "assignments.origin.idp": "dall'identità aziendale",
   "assignments.origin.system": "dalla struttura",
+  "assignments.visibility.label": "Chi non ha incarichi vede",
+  "assignments.visibility.restricted": "Niente",
+  "assignments.visibility.summary": "La sintesi pubblicata",
+  "assignments.visibility.open": "Tutto, in lettura",
+  "assignments.visibility.restrictedHint":
+    "Il lavoro dell'unità lo vede solo chi ha un incarico su di essa o su un'unità sopra, e chi vi è coinvolto.",
+  "assignments.visibility.summaryHint":
+    "Gli altri interni vedono la sintesi pubblicata dei progetti dell'unità, non le story né le richieste riservate.",
+  "assignments.visibility.openHint":
+    "Tutti gli interni leggono il lavoro dell'unità; per modificarlo serve un incarico.",
+  "assignments.memberRole": "Ruolo di chi ne fa parte",
+  "assignments.memberRoleNone": "Nessuno",
   "assignments.delegableOnly": "Puoi assegnare i ruoli delegabili, su quest'unità e su quelle sotto, mai a te stesso.",
 } satisfies Source;

@@ -115,6 +115,12 @@ func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
 				return err
 			}
 		}
+		for _, r := range rbac.ImplicitUnitRoles {
+			if _, err := tx.Exec(ctx, "insert into roles (tenant_id, key, name, permissions, scopes, delegable) values ($1, $2, $3, $4, '{unit}', $5)",
+				out.TenantID, r.Key, i18n.Name(lang, r.Name), r.Permissions, slices.Contains(rbac.DelegableRoles, r.Key)); err != nil {
+				return err
+			}
+		}
 		for _, r := range rbac.UnitRoles {
 			if _, err := tx.Exec(ctx, "insert into roles (tenant_id, key, name, scopes, delegable) values ($1, $2, $3, '{unit}', true)",
 				out.TenantID, r.Key, i18n.Name(lang, r.Name)); err != nil {

@@ -359,12 +359,7 @@ func loadMemberPermissions(ctx context.Context, tx pgx.Tx, p *Principal, m Membe
 func loadUnitPermissions(ctx context.Context, tx pgx.Tx, memberID string) (map[string][]string, error) {
 	rows, err := tx.Query(ctx, `
 			select p, perimeter_units($1, p)::text[] from (
-			  select distinct unnest(r.permissions) as p
-			  from role_assignments ra
-			  join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			  where ra.unit_id is not null and assignment_active(ra.valid_from, ra.expires_at)
-			    and (assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1)
-			      or (ra.holder_include_sub and ra.holder_unit_id in (select member_unit_tree_ids($1))))
+			  select distinct unnest(g.permissions) as p from unit_grants($1) g
 			) x where unit_scoped_permission(p)`, memberID)
 	if err != nil {
 		return nil, err

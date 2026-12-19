@@ -43,3 +43,25 @@ test("an administrator assigns a role on a unit with a reason and revokes it", a
   await expect(row).toContainText("concluso");
   await expect(row.getByRole("button", { name: "Revoca" })).toHaveCount(0);
 });
+
+test("the unit form sets who sees its work and the role of its members", async ({ page }) => {
+  await login(page, "admin");
+  const name = uniq("Reparto canali");
+  const unit = await call<{ id: string }>(page.request, "POST", "/api/v1/org/units", { name, kind: "department" });
+  await page.goto("/settings/organization");
+  await page.getByRole("button", { name: `Modifica ${name}` }).click();
+  const form = page.getByRole("form", { name: `Modifica ${name}` });
+  await scegli(form.getByRole("combobox", { name: "Chi non ha incarichi vede" }), "Tutto, in lettura");
+  await expect(form).toContainText("Tutti gli interni leggono il lavoro dell'unità");
+  await scegli(form.getByRole("combobox", { name: "Ruolo di chi ne fa parte" }), "Collaboratore");
+  await form.getByRole("button", { name: "Salva" }).click();
+  await expect(form).toHaveCount(0);
+  const { items } = await call<{ items: { id: string; visibility: string; member_role_name: string | null }[] }>(
+    page.request,
+    "GET",
+    "/api/v1/org/units",
+  );
+  const saved = items.find((u) => u.id === unit.id)!;
+  expect(saved.visibility).toBe("open");
+  expect(saved.member_role_name).toBe("Collaboratore");
+});

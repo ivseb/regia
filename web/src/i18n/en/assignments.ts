@@ -32,5 +32,16 @@ export default {
   "assignments.origin.manager": "given by the unit manager",
   "assignments.origin.idp": "from the corporate identity",
   "assignments.origin.system": "from the structure",
+  "assignments.visibility.label": "People without assignments see",
+  "assignments.visibility.restricted": "Nothing",
+  "assignments.visibility.summary": "The published summary",
+  "assignments.visibility.open": "Everything, read-only",
+  "assignments.visibility.restrictedHint":
+    "Only people with an assignment on this unit or a unit above it, and people involved, see its work.",
+  "assignments.visibility.summaryHint":
+    "Other internal people see the published summary of the unit's projects, not its stories or confidential requests.",
+  "assignments.visibility.openHint": "All internal people read the unit's work; changing it takes an assignment.",
+  "assignments.memberRole": "Role of its members",
+  "assignments.memberRoleNone": "None",
   "assignments.delegableOnly": "You can assign delegable roles, on this unit and the ones below it, never to yourself.",
 } satisfies Translation<typeof it>;
