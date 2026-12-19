@@ -3,6 +3,8 @@
 // gruppi dell'IdP sui gruppi di Regia e token SCIM. Le regole stanno in
 // internal/platform/admin/idp.go; guida in docs/corporate-identity.md.
 import { AdminGroupPreview } from "./AdminGroupPreview";
+import { RulesSection } from "./IdentityRules";
+import { UnplacedSection } from "./IdentityUnplaced";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -61,6 +63,8 @@ export function IdentityTab() {
       )}
       <SettingsSection settings={x.settings} onSaved={refresh} />
       <GroupsSection groups={x.groups} scimActive={x.scim_active} claim={x.settings.groups_claim} onChange={refresh} />
+      <RulesSection groups={x.groups} />
+      <UnplacedSection />
       <ScimSection baseURL={x.scim_base_url} tokens={x.scim_tokens} onChange={refresh} />
     </div>
   );
@@ -71,7 +75,9 @@ function SettingsSection({ settings, onSaved }: { settings: IdPSettings; onSaved
   const [on, setOn] = useState(settings.provisioning);
   const [domains, setDomains] = useState(settings.allowed_domains.join("\n"));
   const [claim, setClaim] = useState(settings.groups_claim);
+  const [department, setDepartment] = useState(settings.department_claim);
   useEffect(() => {
+    setDepartment(settings.department_claim);
     setOn(settings.provisioning);
     setDomains(settings.allowed_domains.join("\n"));
     setClaim(settings.groups_claim);
@@ -81,6 +87,7 @@ function SettingsSection({ settings, onSaved }: { settings: IdPSettings; onSaved
       idpApi.setSettings({
         provisioning: on,
         groups_claim: claim.trim(),
+        department_claim: department.trim(),
         allowed_domains: domains
           .split(/[\s,;]+/)
           .map((d) => d.trim())
@@ -116,6 +123,15 @@ function SettingsSection({ settings, onSaved }: { settings: IdPSettings; onSaved
           onChange={(e) => setClaim(e.target.value)}
         />
         <span className="text-[12px] text-muted">{t("identity.claimHelp")}</span>
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="label">{t("identity.department.claim")}</span>
+        <input
+          className="field max-w-xs font-mono text-[12.5px]"
+          value={department}
+          onChange={(e) => setDepartment(e.target.value)}
+        />
+        <span className="text-[12px] text-muted">{t("identity.department.claimHelp")}</span>
       </label>
       <ErrorNote error={save.error} />
       {save.isSuccess && (

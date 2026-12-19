@@ -18,7 +18,8 @@ import (
 //     aveva impostati); nei gruppi governati dall'IdP la scadenza si ignora e si cancella;
 //  2. avvisa sette giorni prima chi ha impostato una scadenza e la persona;
 //  3. chiude le segnalazioni «da fare nell'IdP» quando l'IdP ha tolto la persona dal gruppo;
-//  4. manda i promemoria ai revisori e avvisa chi ha lanciato una campagna scaduta.
+//  4. manda i promemoria ai revisori e avvisa chi ha lanciato una campagna scaduta;
+//  5. revoca gli incarichi manuali di chi ha cambiato unità che nessuno ha confermato in tempo.
 
 const expiryNoticeDays = 7
 
@@ -75,7 +76,7 @@ func (s *Service) RunOnce(ctx context.Context) (int, error) {
 // RunTenant è il giro per l'organizzazione della transazione.
 func (s *Service) RunTenant(ctx context.Context, tx pgx.Tx) (int, error) {
 	n := 0
-	for _, step := range []func(context.Context, pgx.Tx) (int, error){s.expire, s.expiryNotices, s.resolveIdP, s.reminders} {
+	for _, step := range []func(context.Context, pgx.Tx) (int, error){s.expire, s.expiryNotices, s.resolveIdP, s.reminders, s.lapseAssignments} {
 		k, err := step(ctx, tx)
 		if err != nil {
 			return n, err

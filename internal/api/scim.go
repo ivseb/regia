@@ -19,14 +19,16 @@ import (
 )
 
 const (
-	scimPrefix      = "/scim/v2"
-	scimUserSchema  = "urn:ietf:params:scim:schemas:core:2.0:User"
-	scimGroupSchema = "urn:ietf:params:scim:schemas:core:2.0:Group"
-	scimListSchema  = "urn:ietf:params:scim:api:messages:2.0:ListResponse"
-	scimErrorSchema = "urn:ietf:params:scim:api:messages:2.0:Error"
-	scimPatchSchema = "urn:ietf:params:scim:api:messages:2.0:PatchOp"
-	scimMaxBody     = 2 << 20
-	scimMaxCount    = 200
+	scimPrefix     = "/scim/v2"
+	scimUserSchema = "urn:ietf:params:scim:schemas:core:2.0:User"
+	// scimEnterpriseSchema è l'estensione enterprise in minuscolo, come si confrontano i nomi.
+	scimEnterpriseSchema = "urn:ietf:params:scim:schemas:extension:enterprise:2.0:user"
+	scimGroupSchema      = "urn:ietf:params:scim:schemas:core:2.0:Group"
+	scimListSchema       = "urn:ietf:params:scim:api:messages:2.0:ListResponse"
+	scimErrorSchema      = "urn:ietf:params:scim:api:messages:2.0:Error"
+	scimPatchSchema      = "urn:ietf:params:scim:api:messages:2.0:PatchOp"
+	scimMaxBody          = 2 << 20
+	scimMaxCount         = 200
 )
 
 // scimHandler instrada le richieste SCIM (fuori dal mux principale, senza withPrincipal).
@@ -214,6 +216,10 @@ func (s *Server) scimUserJSON(u *admin.SCIMUser) map[string]any {
 	if u.ExternalID != "" {
 		out["externalId"] = u.ExternalID
 	}
+	if u.Department != "" {
+		out["schemas"] = []string{scimUserSchema, "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"}
+		out["urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"] = map[string]any{"department": u.Department}
+	}
 	return out
 }
 
@@ -275,6 +281,16 @@ func applyUserAttr(u *admin.SCIMUser, path string, v any, remove bool) error {
 			return &admin.SCIMError{Status: 400, SCIMType: "invalidValue", Detail: "active deve essere vero o falso"}
 		}
 		u.Active = b
+	case scimEnterpriseSchema + ":department", "department":
+		u.Department = ""
+		if !remove {
+			u.Department = strings.TrimSpace(str(v))
+		}
+	case scimEnterpriseSchema + ":costcenter", "costcenter":
+		// Il centro di costo vale solo se l'IdP non manda il reparto.
+		if !remove && u.Department == "" {
+			u.Department = strings.TrimSpace(str(v))
+		}
 	case "emails":
 		if list, ok := v.([]any); ok && !remove {
 			var first, primary string
@@ -307,9 +323,34 @@ func applyUserAttr(u *admin.SCIMUser, path string, v any, remove bool) error {
 	return nil
 }
 
+// applyEnterprise legge il reparto dall'estensione enterprise: department, e in mancanza costCenter.
+func applyEnterprise(u *admin.SCIMUser, v any) {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return
+	}
+	var dept, cost string
+	for k, x := range m {
+		switch strings.ToLower(k) {
+		case "department":
+			dept = strings.TrimSpace(str(x))
+		case "costcenter":
+			cost = strings.TrimSpace(str(x))
+		}
+	}
+	if dept == "" {
+		dept = cost
+	}
+	u.Department = dept
+}
+
 func applyUserObject(u *admin.SCIMUser, m map[string]any) error {
 	for k, v := range m {
 		key := strings.ToLower(k)
+		if key == scimEnterpriseSchema {
+			applyEnterprise(u, v)
+			continue
+		}
 		if key == "schemas" || key == "id" || key == "meta" || strings.HasPrefix(key, "urn:") {
 			continue
 		}

@@ -32,6 +32,20 @@ export function AccessDescribe({ p }: { p: Record<string, unknown> }) {
       return <>{t("access.notif.overdue", { title, count })}</>;
     case "revoke_to_apply":
       return <>{t("access.notif.toApply", { title, count })}</>;
+    case "assignment_confirm":
+      return (
+        <>
+          {t("identity.notif.confirm", {
+            member: str(p.member),
+            from: str(p.from_unit),
+            to: str(p.to_unit),
+            count,
+            date: fmtDate(str(p.at)),
+          })}
+        </>
+      );
+    case "assignment_lapsed":
+      return <>{t("identity.notif.lapsed", { member: str(p.member), role: str(p.role), unit: str(p.unit) })}</>;
     case "expiry_soon":
     case "expired": {
       const what = str(p.what);
@@ -73,6 +87,13 @@ export function AccessNotifLink({
         className={className}
         onClick={onClick}
       >
+        {children}
+      </Link>
+    );
+  }
+  if (ev === "assignment_confirm" || ev === "assignment_lapsed") {
+    return (
+      <Link to="/settings/organization" className={className} onClick={onClick}>
         {children}
       </Link>
     );

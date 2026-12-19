@@ -16,10 +16,13 @@ export type Assignment = {
   only_this_unit: boolean;
   from: string;
   until: string | null;
-  origin: "manual" | "idp" | "manager" | "system";
+  origin: "manual" | "idp" | "manager" | "system" | "idp_rule";
   reason: string;
   active: boolean;
   can_revoke: boolean;
+  /** Incarico manuale di chi ha cambiato unità: decade a questa data se nessuno lo conferma. */
+  confirm_by: string | null;
+  can_confirm: boolean;
 };
 
 export type AssignableRole = { id: string; name: string; description: string; delegable: boolean };
@@ -52,6 +55,7 @@ export const assignmentsApi = {
   assign: (unit: string, input: AssignmentInput) =>
     call<{ id: string }>("POST", `/org/units/${q(unit)}/assignments`, input),
   revoke: (id: string, reason: string) => call<void>("POST", `/assignments/${q(id)}/revoke`, { reason }),
+  confirm: (id: string) => call<void>("POST", `/assignments/${q(id)}/confirm`),
   ofMember: (member: string) => call<{ items: Assignment[] }>("GET", `/members/${q(member)}/assignments`),
   sharing: (ref: string) => call<Sharing>("GET", `/elements/${q(ref)}/sharing`),
   share: (ref: string, unit: string, level: ShareLevel, reason: string) =>

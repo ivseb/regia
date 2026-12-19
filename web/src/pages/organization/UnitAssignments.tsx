@@ -17,6 +17,11 @@ export function UnitAssignments({ unit, admin }: { unit: OrgUnitNode; admin: boo
   const data = useQuery({ queryKey: key, queryFn: () => assignmentsApi.ofUnit(unit.id), retry: false });
   const [adding, setAdding] = useState(false);
   const [revoking, setRevoking] = useState<Assignment>();
+  const qc = useQueryClient();
+  const confirm = useMutation({
+    mutationFn: (id: string) => assignmentsApi.confirm(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
+  });
   if (data.error instanceof ApiError && data.error.status === 403) return null;
   const items = data.data?.items ?? [];
   const roles = data.data?.roles ?? [];
@@ -33,7 +38,7 @@ export function UnitAssignments({ unit, admin }: { unit: OrgUnitNode; admin: boo
       </div>
       <p className="m-0 text-sm text-muted">{t("assignments.help")}</p>
       {!admin && roles.length > 0 && <p className="m-0 text-sm text-muted">{t("assignments.delegableOnly")}</p>}
-      <ErrorNote error={data.error} />
+      <ErrorNote error={data.error ?? confirm.error} />
       {data.isPending && <Loading />}
       {data.isSuccess && !items.length && <span className="text-sm text-muted">{t("assignments.none")}</span>}
       <ul className="m-0 grid list-none gap-1 p-0">
@@ -50,10 +55,28 @@ export function UnitAssignments({ unit, admin }: { unit: OrgUnitNode; admin: boo
               <span className="text-xs text-muted">
                 {a.active ? t("assignments.since", { date: dayText(a.from.slice(0, 10)) }) : t("assignments.ended")}
                 {a.active && a.until && " · " + t("assignments.untilDate", { date: dayText(a.until.slice(0, 10)) })}
-                {" · " + t(`assignments.origin.${a.origin}`)}
+                {" · " + (a.origin === "idp_rule" ? t("identity.origin.idpRule") : t(`assignments.origin.${a.origin}`))}
                 {a.reason && " · " + a.reason}
               </span>
+              {a.active && a.confirm_by && (
+                <span className="text-xs font-medium">
+                  {t("identity.assignment.confirmBy", { date: dayText(a.confirm_by) })}
+                  {!a.can_confirm && (
+                    <span className="font-normal text-muted"> · {t("identity.assignment.confirmHelp")}</span>
+                  )}
+                </span>
+              )}
             </span>
+            {a.can_confirm && (
+              <button
+                type="button"
+                className="btn btn-primary min-h-11"
+                disabled={confirm.isPending}
+                onClick={() => confirm.mutate(a.id)}
+              >
+                {t("identity.assignment.confirm")}
+              </button>
+            )}
             {a.can_revoke && (
               <button type="button" className="btn min-h-11" onClick={() => setRevoking(a)}>
                 {t("assignments.revoke")}

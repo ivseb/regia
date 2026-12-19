@@ -49,6 +49,9 @@ type Assignment struct {
 	Reason       string     `json:"reason"`
 	Active       bool       `json:"active"`
 	CanRevoke    bool       `json:"can_revoke"`
+	// ConfirmBy: l'incarico manuale di chi ha cambiato unità decade a questa data se nessuno lo conferma.
+	ConfirmBy  *string `json:"confirm_by"`
+	CanConfirm bool    `json:"can_confirm"`
 }
 
 const adminPermsSQL = `array['*', 'tenant.admin', 'access.review', 'access.import']`
@@ -149,14 +152,17 @@ func Revoke(ctx context.Context, tx pgx.Tx, a engine.Actor, id, reason string) e
 	if !engine.IsUUID(id) {
 		return engine.ErrNotFound
 	}
-	var roleID, unitID string
-	err := tx.QueryRow(ctx, `select role_id::text, unit_id::text from role_assignments where id = $1 and unit_id is not null
-		and (expires_at is null or expires_at > now()) for update`, id).Scan(&roleID, &unitID)
+	var roleID, unitID, origin string
+	err := tx.QueryRow(ctx, `select role_id::text, unit_id::text, origin from role_assignments where id = $1 and unit_id is not null
+		and (expires_at is null or expires_at > now()) for update`, id).Scan(&roleID, &unitID, &origin)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
 	if err != nil {
 		return err
+	}
+	if origin == "idp_rule" {
+		return engine.InvalidCode("validation.assignment.idp_rule", "id", "un incarico dato da una regola dell'IdP non si revoca a mano")
 	}
 	if _, err := authority(ctx, tx, a, roleID, unitID); err != nil {
 		return err

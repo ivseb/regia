@@ -20,6 +20,7 @@ func (s *Server) idpRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/admin/idp/mappings/{id}", adminSession(s.adminDeleteMapping))
 	mux.HandleFunc("POST /api/v1/admin/idp/scim-tokens", adminSession(s.adminCreateSCIMToken))
 	mux.HandleFunc("DELETE /api/v1/admin/idp/scim-tokens/{id}", adminSession(s.adminRevokeSCIMToken))
+	s.idpRuleRoutes(mux)
 }
 
 func (s *Server) adminIdP(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

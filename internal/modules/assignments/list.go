@@ -15,9 +15,14 @@ const listSQL = `select ra.id::text, r.id::text, r.name,
 	coalesce(m.display_name, g.name, hu.name, ''),
 	ra.unit_id::text, coalesce(u.name, ''), not ra.include_sub, ra.valid_from, ra.expires_at, ra.origin, coalesce(ra.reason, ''),
 	assignment_active(ra.valid_from, ra.expires_at),
-	ra.unit_id is not null and assignment_active(ra.valid_from, ra.expires_at)
+	ra.unit_id is not null and assignment_active(ra.valid_from, ra.expires_at) and ra.origin <> 'idp_rule'
 	  and not r.permissions && ` + adminPermsSQL + ` and 'unit' = any(r.scopes)
-	  and ($2 or (r.delegable and ra.unit_id in (select managed_org_units($3::uuid))))
+	  and ($2 or (r.delegable and ra.unit_id in (select managed_org_units($3::uuid)))),
+	to_char(ra.confirm_by, 'YYYY-MM-DD'),
+	ra.confirm_by is not null and assignment_active(ra.valid_from, ra.expires_at)
+	  and ($2 or ra.unit_id in (select managed_org_units($3::uuid))
+	    or exists (select from unit_members um where um.member_id = ra.member_id and um.is_primary
+	      and um.unit_id in (select managed_org_units($3::uuid))))
 	from role_assignments ra
 	join roles r on r.id = ra.role_id
 	left join members m on m.id = ra.member_id
@@ -37,7 +42,7 @@ func list(ctx context.Context, tx pgx.Tx, a engine.Actor, where string, arg stri
 	for rows.Next() {
 		var x Assignment
 		if err := rows.Scan(&x.ID, &x.RoleID, &x.RoleName, &x.HolderKind, &x.HolderID, &x.HolderName, &x.UnitID, &x.UnitName,
-			&x.OnlyThisUnit, &x.From, &x.Until, &x.Origin, &x.Reason, &x.Active, &x.CanRevoke); err != nil {
+			&x.OnlyThisUnit, &x.From, &x.Until, &x.Origin, &x.Reason, &x.Active, &x.CanRevoke, &x.ConfirmBy, &x.CanConfirm); err != nil {
 			return nil, err
 		}
 		out = append(out, x)

@@ -365,6 +365,8 @@ export type IdPSettings = {
   provisioning: boolean;
   allowed_domains: string[];
   groups_claim: string;
+  /** Claim OIDC con il reparto della persona; vuoto = spento. */
+  department_claim: string;
   updated_at?: string | null;
 };
 export type IdPMapping = { id: string; group_id: string; group_name: string };

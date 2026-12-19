@@ -73,6 +73,7 @@ type idpEnv struct {
 	*adminEnv
 	idp *fakeIdP
 	app *ssoApp
+	srv *api.Server
 }
 
 func newIdPEnv(t *testing.T) *idpEnv {
@@ -110,7 +111,7 @@ func newIdPEnv(t *testing.T) *idpEnv {
 	t.Cleanup(srv.Close)
 	e := &adminEnv{t: t, base: hs.URL, slug: slug, ten: ten, auth: svc, eng: eng, box: box}
 	e.admin = login(t, hs.URL, "admin@"+slug+".test", testPassword)
-	return &idpEnv{adminEnv: e, idp: idp, app: &ssoApp{Server: hs, auth: svc}}
+	return &idpEnv{adminEnv: e, idp: idp, app: &ssoApp{Server: hs, auth: svc}, srv: srv}
 }
 
 // oidc entra con l'IdP finto; restituisce la sessione e dove è finito il browser.

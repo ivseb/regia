@@ -62,8 +62,10 @@ type SCIMUser struct {
 	DisplayName string
 	Email       string
 	Active      bool
-	Created     time.Time
-	Modified    time.Time
+	// Department: il reparto dall'estensione enterprise (department, altrimenti costCenter).
+	Department string
+	Created    time.Time
+	Modified   time.Time
 }
 
 // SCIMRef è un membro di un gruppo.
@@ -90,13 +92,13 @@ type SCIMFilter struct {
 
 const scimUserSelect = `select m.id, coalesce(m.scim_external_id, ''),
 	coalesce(m.scim_user_name, nullif(m.email, ''), a.email, ''), m.display_name, coalesce(nullif(m.email, ''), a.email, ''),
-	m.status in ('active', 'invited'), m.created_at, m.updated_at
+	m.status in ('active', 'invited'), coalesce(m.idp_department, ''), m.created_at, m.updated_at
 	from members m left join accounts a on a.id = m.account_id
 	where m.status <> 'anonymized' and m.member_type <> 'service'`
 
 func scanUser(row pgx.Row) (SCIMUser, error) {
 	var u SCIMUser
-	err := row.Scan(&u.ID, &u.ExternalID, &u.UserName, &u.DisplayName, &u.Email, &u.Active, &u.Created, &u.Modified)
+	err := row.Scan(&u.ID, &u.ExternalID, &u.UserName, &u.DisplayName, &u.Email, &u.Active, &u.Department, &u.Created, &u.Modified)
 	return u, err
 }
 
@@ -188,6 +190,7 @@ func cleanSCIMUser(u *SCIMUser) error {
 		return scimInvalid("serve un'email valida (emails o userName)")
 	}
 	u.Email = strings.ToLower(email)
+	u.Department = cleanName(u.Department, 200)
 	u.DisplayName = cleanName(u.DisplayName, 120)
 	if u.DisplayName == "" {
 		u.DisplayName = u.Email[:strings.IndexByte(u.Email, '@')]
@@ -236,9 +239,9 @@ func (s *Service) SCIMCreateUser(ctx context.Context, a SCIMActor, u SCIMUser) (
 			src = &v
 		}
 		if _, err := tx.Exec(ctx, `insert into members (tenant_id, id, account_id, display_name, email, member_type, status, origin,
-			scim_external_id, scim_user_name, suspended_source)
-			values (app_tenant(), $1, $2, $3, $4, 'standard', $5, 'scim', nullif($6, ''), $7, $8)`,
-			memberID, accountID, u.DisplayName, u.Email, status, u.ExternalID, u.UserName, src); err != nil {
+			scim_external_id, scim_user_name, suspended_source, idp_department)
+			values (app_tenant(), $1, $2, $3, $4, 'standard', $5, 'scim', nullif($6, ''), $7, $8, nullif($9, ''))`,
+			memberID, accountID, u.DisplayName, u.Email, status, u.ExternalID, u.UserName, src, u.Department); err != nil {
 			if isUnique(err) {
 				return &SCIMError{Status: 409, SCIMType: "uniqueness", Detail: "l'utente esiste già"}
 			}
@@ -246,6 +249,9 @@ func (s *Service) SCIMCreateUser(ctx context.Context, a SCIMActor, u SCIMUser) (
 		}
 		if _, err := tx.Exec(ctx, `insert into group_members (tenant_id, group_id, member_id)
 			select app_tenant(), id, $1 from groups where system_kind = 'all_members'`, memberID); err != nil {
+			return err
+		}
+		if err := syncMembers(ctx, tx, []string{memberID}); err != nil {
 			return err
 		}
 		return a.audit(ctx, tx, "scim.user.create", "member", memberID, map[string]any{"account": accountID, "new_account": newAccount, "active": u.Active})
@@ -276,13 +282,19 @@ func (s *Service) SCIMReplaceUser(ctx context.Context, a SCIMActor, id string, u
 			return err
 		}
 		if _, err := tx.Exec(ctx, `update members set display_name = $2, scim_user_name = $3, scim_external_id = nullif($4, ''),
-			email = $5, updated_at = now() where id = $1`, id, u.DisplayName, u.UserName, u.ExternalID, u.Email); err != nil {
+			email = $5, idp_department = nullif($6, ''), updated_at = now() where id = $1`, id, u.DisplayName, u.UserName, u.ExternalID, u.Email, u.Department); err != nil {
 			if isUnique(err) {
 				return &SCIMError{Status: 409, SCIMType: "uniqueness", Detail: "userName già usato da un altro utente"}
 			}
 			return err
 		}
 		active := status == "active" || status == "invited"
+		done := func(err error) error {
+			if err != nil {
+				return err
+			}
+			return syncMembers(ctx, tx, []string{id})
+		}
 		switch {
 		case active && !u.Active:
 			payload, err := suspendMember(ctx, tx, id, accountID, "idp")
@@ -293,14 +305,14 @@ func (s *Service) SCIMReplaceUser(ctx context.Context, a SCIMActor, id string, u
 				return err
 			}
 			payload["from"] = status
-			return a.audit(ctx, tx, "scim.user.suspend", "member", id, payload)
+			return done(a.audit(ctx, tx, "scim.user.suspend", "member", id, payload))
 		case !active && u.Active && source != nil && *source == "idp":
 			if _, err := tx.Exec(ctx, "update members set status = 'active', suspended_source = null, updated_at = now() where id = $1", id); err != nil {
 				return err
 			}
-			return a.audit(ctx, tx, "scim.user.reactivate", "member", id, nil)
+			return done(a.audit(ctx, tx, "scim.user.reactivate", "member", id, nil))
 		}
-		return a.audit(ctx, tx, "scim.user.update", "member", id, nil)
+		return done(a.audit(ctx, tx, "scim.user.update", "member", id, nil))
 	})
 	if err != nil {
 		return nil, err

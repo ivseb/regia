@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/engine/webhooks"
+	"regia/internal/modules/identityrules"
 	"regia/internal/platform/admin"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
@@ -38,6 +39,8 @@ func (s *Server) adminInit(o Options) {
 		off = o.Auth.PasswordLoginDisabled
 	}
 	s.adm.admin = admin.New(o.DB, admin.Options{PasswordOff: off})
+	// Reparto e gruppi dell'IdP decidono unità principale e incarichi da regola.
+	admin.SetMemberSync(identityrules.Sync)
 	if o.Auth != nil {
 		// Login OIDC: creazione al primo accesso e gruppi dall'IdP (admin/idp.go).
 		o.Auth.SetOIDCHook(s.adm.admin)

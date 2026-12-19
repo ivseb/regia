@@ -35,10 +35,13 @@ import (
 
 // IdPSettings sono le impostazioni dell'organizzazione.
 type IdPSettings struct {
-	Provisioning   bool       `json:"provisioning"`
-	AllowedDomains []string   `json:"allowed_domains"`
-	GroupsClaim    string     `json:"groups_claim"`
-	UpdatedAt      *time.Time `json:"updated_at"`
+	Provisioning   bool     `json:"provisioning"`
+	AllowedDomains []string `json:"allowed_domains"`
+	GroupsClaim    string   `json:"groups_claim"`
+	// DepartmentClaim: il claim OIDC con il reparto della persona; vuoto = l'unità principale non
+	// arriva dall'IdP al login (con SCIM arriva dall'estensione enterprise).
+	DepartmentClaim string     `json:"department_claim"`
+	UpdatedAt       *time.Time `json:"updated_at"`
 }
 
 // IdPGroup è un gruppo dell'IdP con le sue mappature.
@@ -90,8 +93,8 @@ var (
 
 func readSettings(ctx context.Context, tx pgx.Tx) (IdPSettings, error) {
 	out := IdPSettings{AllowedDomains: []string{}, GroupsClaim: defaultGroupsClaim}
-	err := tx.QueryRow(ctx, "select provisioning, allowed_domains, groups_claim, updated_at from tenant_idp_settings").
-		Scan(&out.Provisioning, &out.AllowedDomains, &out.GroupsClaim, &out.UpdatedAt)
+	err := tx.QueryRow(ctx, "select provisioning, allowed_domains, groups_claim, department_claim, updated_at from tenant_idp_settings").
+		Scan(&out.Provisioning, &out.AllowedDomains, &out.GroupsClaim, &out.DepartmentClaim, &out.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = nil
 	}
@@ -173,6 +176,10 @@ func (s *Service) SetIdPSettings(ctx context.Context, a Actor, in IdPSettings) e
 	if !claimRe.MatchString(claim) {
 		return invalid("groups_claim", "nome del claim non valido: lettere, cifre e _ : . / -")
 	}
+	department := strings.TrimSpace(in.DepartmentClaim)
+	if department != "" && !claimRe.MatchString(department) {
+		return invalid("department_claim", "nome del claim non valido: lettere, cifre e _ : . / -")
+	}
 	domains := []string{}
 	for _, d := range in.AllowedDomains {
 		d = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(d), "@")))
@@ -195,11 +202,11 @@ func (s *Service) SetIdPSettings(ctx context.Context, a Actor, in IdPSettings) e
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into tenant_idp_settings (tenant_id, provisioning, allowed_domains, groups_claim, updated_at, updated_by)
-			values (app_tenant(), $1, $2, $3, now(), $4)
+		if _, err := tx.Exec(ctx, `insert into tenant_idp_settings (tenant_id, provisioning, allowed_domains, groups_claim, department_claim, updated_at, updated_by)
+			values (app_tenant(), $1, $2, $3, $5, now(), $4)
 			on conflict (tenant_id) do update set provisioning = excluded.provisioning, allowed_domains = excluded.allowed_domains,
-			  groups_claim = excluded.groups_claim, updated_at = now(), updated_by = excluded.updated_by`,
-			in.Provisioning, domains, claim, sqlval.NullableTrim(a.MemberID)); err != nil {
+			  groups_claim = excluded.groups_claim, department_claim = excluded.department_claim, updated_at = now(), updated_by = excluded.updated_by`,
+			in.Provisioning, domains, claim, sqlval.NullableTrim(a.MemberID), department); err != nil {
 			return err
 		}
 		return a.audit(ctx, tx, "tenant.idp.update", "tenant", a.TenantID, map[string]any{
@@ -264,7 +271,7 @@ func (s *Service) DeleteIdPGroup(ctx context.Context, a Actor, id string) error 
 func mappingScope(ctx context.Context, tx pgx.Tx, idpGroupID, groupID string) (groups, members []string, err error) {
 	if groupID != "" {
 		groups = []string{groupID}
-	} else if err = tx.QueryRow(ctx, "select coalesce(array_agg(group_id::text), '{}') from idp_group_mappings where idp_group_id = $1",
+	} else if err = tx.QueryRow(ctx, "select coalesce(array_agg(group_id::text), '{}') from idp_group_mappings where idp_group_id = $1 and group_id is not null",
 		idpGroupID).Scan(&groups); err != nil {
 		return nil, nil, err
 	}
@@ -362,9 +369,11 @@ func reconcile(ctx context.Context, tx pgx.Tx, members []string) error {
 		changed = changed || n > 0
 	}
 	if changed {
-		return ensureAdmin(ctx, tx)
+		if err := ensureAdmin(ctx, tx); err != nil {
+			return err
+		}
 	}
-	return nil
+	return syncMembers(ctx, tx, members)
 }
 
 // ---------------------------------------------------------------------
@@ -567,8 +576,8 @@ func (s *Service) provisionMember(ctx context.Context, tenantID, accountID strin
 	})
 }
 
-// syncClaim riallinea i gruppi dell'IdP del membro al claim dei gruppi, se l'organizzazione
-// non usa SCIM e il claim c'è.
+// syncClaim riallinea reparto e gruppi dell'IdP del membro ai claim, se l'organizzazione non
+// usa SCIM; poi ricalcola unità principale e incarichi da regola.
 func (s *Service) syncClaim(ctx context.Context, tenantID, memberID, accountID string, id *auth.Identity, ip netip.Addr) error {
 	return s.db.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		if on, err := scimActive(ctx, tx); err != nil || on {
@@ -578,64 +587,92 @@ func (s *Service) syncClaim(ctx context.Context, tenantID, memberID, accountID s
 		if err != nil {
 			return err
 		}
-		groups, present := id.Groups(set.GroupsClaim)
-		if !present {
-			return nil
+		if err := syncDepartmentClaim(ctx, tx, memberID, set.DepartmentClaim, id); err != nil {
+			return err
 		}
-		// I valori nuovi diventano gruppi «visti dall'IdP», da mappare.
-		if _, err := tx.Exec(ctx, `insert into idp_groups (tenant_id, external_id, display_name, source)
+		if err := syncGroupsClaim(ctx, tx, set, memberID, accountID, id, ip); err != nil {
+			return err
+		}
+		return syncMembers(ctx, tx, []string{memberID})
+	})
+}
+
+// syncDepartmentClaim salva il reparto dal claim configurato. Un claim assente non cambia nulla.
+func syncDepartmentClaim(ctx context.Context, tx pgx.Tx, memberID, claim string, id *auth.Identity) error {
+	if claim == "" || id == nil || id.Claims == nil {
+		return nil
+	}
+	v, ok := id.Claims[claim]
+	if !ok {
+		return nil
+	}
+	dept, _ := v.(string)
+	dept = strings.TrimSpace(dept)
+	if len(dept) > 200 {
+		dept = dept[:200]
+	}
+	_, err := tx.Exec(ctx, "update members set idp_department = nullif($2, '') where id = $1 and idp_department is distinct from nullif($2, '')", memberID, dept)
+	return err
+}
+
+func syncGroupsClaim(ctx context.Context, tx pgx.Tx, set IdPSettings, memberID, accountID string, id *auth.Identity, ip netip.Addr) error {
+	groups, present := id.Groups(set.GroupsClaim)
+	if !present {
+		return nil
+	}
+	// I valori nuovi diventano gruppi «visti dall'IdP», da mappare.
+	if _, err := tx.Exec(ctx, `insert into idp_groups (tenant_id, external_id, display_name, source)
 			select app_tenant(), v, v, 'oidc' from unnest($1::text[]) v
 			on conflict (tenant_id, lower(external_id)) do nothing`, groups); err != nil {
-			return err
-		}
-		lower := make([]string, len(groups))
-		for i, g := range groups {
-			lower[i] = strings.ToLower(g)
-		}
-		removed, err := tx.Exec(ctx, `delete from idp_group_members m using idp_groups g
+		return err
+	}
+	lower := make([]string, len(groups))
+	for i, g := range groups {
+		lower[i] = strings.ToLower(g)
+	}
+	removed, err := tx.Exec(ctx, `delete from idp_group_members m using idp_groups g
 			where m.member_id = $1 and g.tenant_id = m.tenant_id and g.id = m.idp_group_id and not (lower(g.external_id) = any($2::text[]))`,
-			memberID, lower)
-		if err != nil {
-			return err
-		}
-		added, err := tx.Exec(ctx, `insert into idp_group_members (tenant_id, idp_group_id, member_id)
+		memberID, lower)
+	if err != nil {
+		return err
+	}
+	added, err := tx.Exec(ctx, `insert into idp_group_members (tenant_id, idp_group_id, member_id)
 			select app_tenant(), g.id, $1 from idp_groups g where lower(g.external_id) = any($2::text[])
 			on conflict do nothing`, memberID, lower)
-		if err != nil {
+	if err != nil {
+		return err
+	}
+	var changes []struct {
+		GroupID string
+		Added   bool
+	}
+	rows, err := tx.Query(ctx, "select group_id, added from idp_reconcile($1)", memberID)
+	if err != nil {
+		return err
+	}
+	if changes, err = pgx.CollectRows(rows, pgx.RowToStructByPos[struct {
+		GroupID string
+		Added   bool
+	}]); err != nil {
+		return err
+	}
+	if len(changes) > 0 {
+		if err := ensureAdmin(ctx, tx); err != nil {
 			return err
 		}
-		var changes []struct {
-			GroupID string
-			Added   bool
+	}
+	if removed.RowsAffected() == 0 && added.RowsAffected() == 0 && len(changes) == 0 {
+		return nil
+	}
+	in, out := []string{}, []string{}
+	for _, c := range changes {
+		if c.Added {
+			in = append(in, c.GroupID)
+		} else {
+			out = append(out, c.GroupID)
 		}
-		rows, err := tx.Query(ctx, "select group_id, added from idp_reconcile($1)", memberID)
-		if err != nil {
-			return err
-		}
-		if changes, err = pgx.CollectRows(rows, pgx.RowToStructByPos[struct {
-			GroupID string
-			Added   bool
-		}]); err != nil {
-			return err
-		}
-		if len(changes) > 0 {
-			if err := ensureAdmin(ctx, tx); err != nil {
-				return err
-			}
-		}
-		if removed.RowsAffected() == 0 && added.RowsAffected() == 0 && len(changes) == 0 {
-			return nil
-		}
-		in, out := []string{}, []string{}
-		for _, c := range changes {
-			if c.Added {
-				in = append(in, c.GroupID)
-			} else {
-				out = append(out, c.GroupID)
-			}
-		}
-		return audit.Append(ctx, tx, audit.Event{Action: "member.idp_sync", EntityType: "member", EntityID: memberID,
-			ActorAccountID: accountID, ActorMemberID: memberID, IP: ip,
-			Payload: map[string]any{"source": "oidc", "groups_added": in, "groups_removed": out}})
-	})
+	}
+	return audit.Append(ctx, tx, audit.Event{Action: "member.idp_sync", EntityType: "member", EntityID: memberID,
+		ActorAccountID: accountID, ActorMemberID: memberID, IP: ip,
+		Payload: map[string]any{"source": "oidc", "groups_added": in, "groups_removed": out}})
 }
