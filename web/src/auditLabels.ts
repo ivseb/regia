@@ -43,7 +43,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function adminReviewLabel(action: string): string {
   const [code, ...details] = action.split(" · ");
   const label = lookup(`byAdmin.azione.${code}`) ?? lookup(`settings.audit.action.${currentAction(code)}`) ?? code;
-  return [label, ...details.filter((d) => d && !UUID.test(d))].join(" · ");
+  // Il tipo di una configurazione sensibile ha il nome che gli dà il «quattro occhi».
+  const readable = details.filter((d) => d && !UUID.test(d)).map((d) => lookup(`settings.quattroOcchi.kind.${d}`) ?? d);
+  return [label, ...readable].join(" · ");
 }
 
 /** Aree del registro, nell'ordine del selettore (le stesse di internal/platform/audit/area.go). */

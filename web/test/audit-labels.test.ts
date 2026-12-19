@@ -39,7 +39,7 @@ test("gli interventi d'ufficio da riesaminare si leggono con una frase, senza co
   assert.equal(adminReviewLabel("approval.decision · Budget 2027"), "Decisione di approvazione · Budget 2027");
   assert.equal(
     adminReviewLabel("config.change.skipped · approval_policy · 9fa25afa-674f-7be2-b962-eb92137859fc"),
-    "Modifica sensibile pubblicata senza seconda approvazione · approval_policy",
+    "Modifica sensibile pubblicata senza seconda approvazione · Chi approva (un iter)",
   );
   assert.equal(adminReviewLabel("role.separation"), "ha assegnato ruoli incompatibili");
 });
