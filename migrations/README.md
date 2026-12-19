@@ -13,7 +13,7 @@ Il binario incorpora i file SQL di questa cartella. All'avvio il [motore di migr
 `0000_baseline.sql` contiene lo schema prodotto da tutte le migrazioni elencate in `squashed.txt` (versione e SHA-256 del file originale, una per riga). Il motore la usa così:
 
 - **database vuoto:** esegue la base e segna come applicate tutte le versioni accorpate;
-- **database che ha già tutte le versioni accorpate:** segna solo la base, senza eseguirla;
+- **database che ha già tutte le versioni accorpate:** segna solo la base, senza eseguirla; se la base era già segnata e poi è stata accorpata di nuovo, ne aggiorna soltanto il checksum;
 - **database a metà:** si ferma e dice quale versione installare prima. Un'installazione ferma a una versione più vecchia dell'ultima accorpata passa prima da una release che la contiene, poi aggiorna.
 
 I backup restano compatibili: le versioni accorpate contano tra quelle note al binario. Un backup fermo a metà dello storico accorpato si ripristina con una release precedente all'accorpamento.

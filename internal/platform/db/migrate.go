@@ -81,10 +81,13 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS, log *slog.Logg
 	}
 	for _, m := range files {
 		if prev, ok := done[m.version]; ok {
-			if !bytes.Equal(prev, m.sum[:]) {
+			if bytes.Equal(prev, m.sum[:]) {
+				continue
+			}
+			// La base cambia solo quando si accorpa di nuovo: la controlla applyBaseline.
+			if !m.baseline {
 				return applied, fmt.Errorf("la migrazione %s è stata modificata dopo essere stata applicata: crea una nuova migrazione", m.name)
 			}
-			continue
 		}
 		if m.squashed {
 			// La registra la base, che nell'ordine viene prima.
@@ -178,7 +181,8 @@ func readSquashed(fsys fs.FS) ([]migration, error) {
 }
 
 // applyBaseline esegue la base su un database nuovo, o la segna soltanto su uno che
-// ha già tutte le migrazioni accorpate. Dice se l'ha eseguita.
+// ha già tutte le migrazioni accorpate (anche quando la base è stata accorpata di nuovo
+// e ne comprende di più). Dice se l'ha eseguita.
 func applyBaseline(ctx context.Context, conn *pgx.Conn, m migration, files []migration, done map[string][]byte, log *slog.Logger) (bool, error) {
 	var squashed []migration
 	missing := 0
@@ -190,12 +194,18 @@ func applyBaseline(ctx context.Context, conn *pgx.Conn, m migration, files []mig
 			}
 		}
 	}
+	_, marked := done[m.version]
 	switch {
+	case marked && missing == 0:
+		// Accorpata di nuovo: lo schema c'è già, cambia solo il checksum della base.
+		log.Info("aggiorno la base accorpata di nuovo", "version", m.version)
+		_, err := conn.Exec(ctx, "update schema_migrations set checksum = $2 where version = $1", m.version, m.sum[:])
+		return false, err
 	case len(squashed) > 0 && missing == 0:
 		log.Info("segno la base: lo schema c'è già", "version", m.version)
 		_, err := conn.Exec(ctx, "insert into schema_migrations (version, checksum) values ($1, $2)", m.version, m.sum[:])
 		return false, err
-	case missing < len(squashed):
+	case marked || missing < len(squashed):
 		return false, fmt.Errorf("il database ha solo %d delle %d migrazioni accorpate in %s: aggiornalo prima con la versione di Regia che arriva fino a %s",
 			len(squashed)-missing, len(squashed), m.name, squashed[len(squashed)-1].version)
 	}

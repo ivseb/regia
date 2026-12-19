@@ -69,6 +69,38 @@ func TestMigrationsBaseline(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+	// Un secondo accorpamento riscrive la base e vi accorpa anche 0003_c: chi l'aveva già
+	// segnata e ha 0003_c aggiorna solo il checksum; chi è fermo prima di 0003_c si ferma.
+	m3 := "create table c (id int);"
+	again := fstest.MapFS{
+		"0000_baseline.sql": {Data: []byte(db.Baseline + "\n" + m1 + "\n" + m2 + "\n" + m3)},
+		db.SquashedFile:     {Data: []byte(sq("0001_a", m1) + sq("0002_b", m2) + sq("0003_c", m3))},
+		"0004_d.sql":        {Data: []byte("create table d (id int);")},
+	}
+	t.Run("base accorpata di nuovo", func(t *testing.T) {
+		p := scratchPool(t, scratchDB(t, "base_again"))
+		if _, err := db.Migrate(ctx, p, squashed, quietLog); err != nil {
+			t.Fatal(err)
+		}
+		n, err := db.Migrate(ctx, p, again, quietLog)
+		if err != nil || n != 1 {
+			t.Fatalf("dopo il secondo accorpamento: %d %v", n, err)
+		}
+		if v := versions(p); v != all+",0004_d" {
+			t.Fatalf("versioni: %s", v)
+		}
+		if n, err := db.Migrate(ctx, p, again, quietLog); err != nil || n != 0 {
+			t.Fatalf("seconda esecuzione: %d %v", n, err)
+		}
+		behind := scratchPool(t, scratchDB(t, "base_again_behind"))
+		first := fstest.MapFS{"0000_baseline.sql": squashed["0000_baseline.sql"], db.SquashedFile: squashed[db.SquashedFile]}
+		if _, err := db.Migrate(ctx, behind, first, quietLog); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Migrate(ctx, behind, again, quietLog); err == nil || !strings.Contains(err.Error(), "0003_c") {
+			t.Fatalf("serviva un errore che indica la versione da installare prima: %v", err)
+		}
+	})
 	t.Run("database a metà", func(t *testing.T) {
 		p := scratchPool(t, scratchDB(t, "base_half"))
 		if _, err := db.Migrate(ctx, p, fstest.MapFS{"0001_a.sql": {Data: []byte(m1)}}, quietLog); err != nil {

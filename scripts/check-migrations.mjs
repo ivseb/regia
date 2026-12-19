@@ -7,7 +7,8 @@
 // Rispetto a base (di solito il commit prima del push, o origin/main) ogni file
 // migrations/*.sql che c'era deve restare identico; può sparire solo se è elencato in
 // migrations/squashed.txt con lo stesso SHA-256 (accorpato nella base unica da
-// scripts/squash-migrations.sh). Le righe di squashed.txt non si tolgono e non cambiano.
+// scripts/squash-migrations.sh). Le righe di squashed.txt non si tolgono e non cambiano;
+// la base cambia solo con un nuovo accorpamento, che aggiunge righe a squashed.txt.
 // Una migrazione nuova deve avere un numero più alto di tutte quelle di base.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -66,7 +67,9 @@ const errors = [];
 for (const name of before) {
   const old = show(`migrations/${name}`);
   if (now.has(name)) {
-    if (!readFileSync(join(dir, name)).equals(old)) {
+    // La base si riscrive solo accorpando di nuovo: squashed.txt allora cresce.
+    const resquashed = name === "0000_baseline.sql" && squashed.size > squashedBefore.size;
+    if (!resquashed && !readFileSync(join(dir, name)).equals(old)) {
       errors.push(`${name}: modificata dopo la distribuzione; scrivi una nuova migrazione`);
     }
     continue;
