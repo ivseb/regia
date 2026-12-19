@@ -2,15 +2,18 @@ package api
 
 import (
 	"compress/gzip"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/auth"
@@ -28,14 +31,22 @@ const maxPushBody = 32 << 20
 
 func (s *Server) devsecopsRoutes(mux *http.ServeMux) {
 	s.proofRoutes(mux)
+	// Una pipeline scrive con devsecops.write sull'organizzazione o su alcune unità: in quel caso solo per
+	// i servizi delle applicazioni di quelle unità (pushJSON).
 	push := func(h func(http.ResponseWriter, *http.Request, *auth.Principal)) http.HandlerFunc {
-		return can(rbac.DevsecopsWrite, h)
+		return inTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+			if !p.Can(rbac.DevsecopsWrite) && len(p.UnitPermissions[rbac.DevsecopsWrite]) == 0 {
+				writeProblemParams(w, r, http.StatusForbidden, "auth.forbidden", "permesso mancante: "+rbac.DevsecopsWrite, map[string]any{"perm": rbac.DevsecopsWrite})
+				return
+			}
+			h(w, r, p)
+		})
 	}
-	mux.HandleFunc("POST /api/v1/devsecops/pipeline-checks", push(s.pipelineCheck))
+	mux.HandleFunc("POST /api/v1/devsecops/pipeline-checks", can(rbac.DevsecopsWrite, s.pipelineCheck))
 	mux.HandleFunc("GET /api/v1/devsecops/pipeline-checks", can(rbac.ElementRead, s.pipelineChecks))
 	mux.HandleFunc("POST /api/v1/devsecops/services", inTenant(s.dsoPushService))
 	mux.HandleFunc("POST /api/v1/devsecops/check-runs", push(s.dsoPushCheckRun))
-	mux.HandleFunc("POST /api/v1/devsecops/service-inventories", push(s.dsoPushInventory))
+	mux.HandleFunc("POST /api/v1/devsecops/service-inventories", can(rbac.DevsecopsWrite, s.dsoPushInventory))
 	mux.HandleFunc("POST /api/v1/devsecops/releases", push(s.dsoPushRelease))
 	mux.HandleFunc("POST /api/v1/devsecops/deployments", push(s.dsoPushDeployment))
 	mux.HandleFunc("POST /api/v1/devsecops/sboms", push(s.dsoPushSBOM))
@@ -121,6 +132,9 @@ func (s *Server) pushJSON(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		var err error
 		rc, err = fn(tx)
+		if err == nil {
+			err = servicePermitted(r.Context(), tx, p, rc.ServiceID)
+		}
 		if err == nil && rc.ServiceID != "" {
 			receipt, err = recordReceipt(r.Context(), tx, rc)
 		}
@@ -135,6 +149,25 @@ func (s *Server) pushJSON(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		status = http.StatusOK
 	}
 	writeJSON(w, status, map[string]any{"format": contract.Version, "result": rc, "receipt": receipt})
+}
+
+// servicePermitted: chi ha devsecops.write solo su alcune unità scrive per i servizi delle applicazioni di
+// quelle unità; altrimenti la transazione si annulla con un rifiuto.
+func servicePermitted(ctx context.Context, tx pgx.Tx, p *auth.Principal, serviceID string) error {
+	if p.Can(rbac.DevsecopsWrite) {
+		return nil
+	}
+	var unit *string
+	if serviceID != "" {
+		var err error
+		if unit, err = devsecops.ServiceUnit(ctx, tx, serviceID); err != nil {
+			return err
+		}
+	}
+	if unit != nil && slices.Contains(p.UnitPermissions[rbac.DevsecopsWrite], *unit) {
+		return nil
+	}
+	return engine.ErrForbidden
 }
 
 func (s *Server) dsoPushService(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

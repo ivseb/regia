@@ -77,6 +77,12 @@ func (p *Principal) ReadOnly() bool {
 			return false
 		}
 	}
+	// Anche un permesso di scrittura su alcune unità rende il token uno che scrive.
+	for perm, units := range p.UnitPermissions {
+		if len(units) > 0 && !strings.HasSuffix(perm, ".read") {
+			return false
+		}
+	}
 	return true
 }
 
