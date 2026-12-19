@@ -251,8 +251,8 @@ func partRoles(ctx context.Context, tx pgx.Tx, wpID string, roles []string) ([]P
 	rows, err := tx.Query(ctx, `
 		select r.key, r.name, coalesce(array_agg(coalesce(m.display_name, g.name) order by coalesce(m.display_name, g.name))
 		         filter (where sh.element_id is not null), '{}')
-		from stakeholder_roles r
-		left join stakeholders sh on sh.tenant_id = r.tenant_id and sh.role_id = r.id and sh.element_id = $1
+		from roles r
+		left join role_assignments sh on sh.tenant_id = r.tenant_id and sh.role_id = r.id and sh.element_id = $1
 		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
 		where r.key = any($2)

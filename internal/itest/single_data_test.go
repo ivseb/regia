@@ -19,7 +19,7 @@ func TestITContactRole(t *testing.T) {
 	// Il ruolo nasce con il modulo.
 	roles := 0
 	if err := e.d.InTenant(ctx, e.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `select count(*) from stakeholder_roles where key = 'it_contact' and name = 'Referente IT'`).Scan(&roles)
+		return tx.QueryRow(ctx, `select count(*) from roles where key = 'it_contact' and name = 'Referente IT'`).Scan(&roles)
 	}); err != nil || roles != 1 {
 		t.Fatalf("ruolo Referente IT: %d %v", roles, err)
 	}

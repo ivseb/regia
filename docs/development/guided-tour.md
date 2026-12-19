@@ -20,7 +20,7 @@ Undici passi che portano di pagina in pagina seguendo una richiesta vera: richie
 
 ## «Chi sei per Regia» in «Da fare»
 
-`GET /api/v1/me/profile` (`internal/api/roles.go`, rotta in `todoRoutes`): sola lettura con la RLS di chi chiede. Legge i ruoli del tenant (`role_assignments`), i ruoli sugli oggetti (`stakeholders`), entrambi anche tramite i gruppi (`member_groups`), e i team (`unit_members` sulle unità di tipo team). `profilesOf` (funzione pura, `roles_test.go`) li traduce in profili, in quest'ordine: `admin`, `demand_manager`, `decider` (sponsor, referente di business), `project_manager` (anche PMO e `portfolio_manager`), `team` (membro o referente del team), `finance`, `assurance` (valutatori, architetti, compliance, DPO, rischi, incidenti, auditor), `requester`. `editor` e `viewer` da soli non danno un profilo.
+`GET /api/v1/me/profile` (`internal/api/roles.go`, rotta in `todoRoutes`): sola lettura con la RLS di chi chiede. Legge gli incarichi (`role_assignments`): sull'organizzazione e sugli oggetti (`element_id`), anche tramite i gruppi (`member_groups`) e le unità (`member_unit_ids`), e i team (`unit_members` sulle unità di tipo team). `profilesOf` (funzione pura, `roles_test.go`) li traduce in profili, in quest'ordine: `admin`, `demand_manager`, `decider` (sponsor, referente di business), `project_manager` (anche PMO e `portfolio_manager`), `team` (membro o referente del team), `finance`, `assurance` (valutatori, architetti, compliance, DPO, rischi, incidenti, auditor), `requester`. `editor` e `viewer` da soli non danno un profilo.
 
 `web/src/pages/TodoRole.tsx` mostra «Per Regia sei: …» e per ogni profilo il prossimo passo e la pagina da cui partire, solo se il modulo è acceso. Non nasconde moduli. Testi nell'area `dafare-ruolo`.
 

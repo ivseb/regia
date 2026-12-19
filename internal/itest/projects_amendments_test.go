@@ -207,7 +207,7 @@ func TestProjectsAmendments(t *testing.T) {
 	var status string
 	var roles, adminNotices int
 	if err := run(func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `select m.status, (select count(*) from role_assignments ra where ra.member_id = m.id)
+		if err := tx.QueryRow(ctx, `select m.status, (select count(*) from role_assignments ra where ra.member_id = m.id and ra.element_id is null)
 			from members m where m.email = 'giulia@fornitore.test'`).Scan(&status, &roles); err != nil {
 			return err
 		}

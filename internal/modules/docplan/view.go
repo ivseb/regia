@@ -38,7 +38,7 @@ func (s *Service) missingDocs(ctx context.Context, tx pgx.Tx, projectID, phaseID
 		left join groups ag on ag.tenant_id = d.tenant_id and ag.id = d.author_group_id
 		left join plan_phases ph on ph.tenant_id = d.tenant_id and ph.id = d.plan_phase_id
 		left join lateral (select string_agg(coalesce(m.display_name, g.name), ', ' order by coalesce(m.display_name, g.name)) names
-			from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'doc_approver'
+			from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'doc_approver'
 			left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 			left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
 			where sh.element_id = d.kb_page_id) ap on true
@@ -203,7 +203,7 @@ func (s *Service) view(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj 
 			k.approved_version, coalesce(am.display_name, ag.name, ''), coalesce(k.controlled, false), coalesce(r.source, ''), d.decision_note,
 			d.author_member_id::text, d.author_group_id::text,
 			coalesce((select array_agg(coalesce(m.display_name, g.name) order by coalesce(m.display_name, g.name))
-				from stakeholders sh join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
+				from role_assignments sh join roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
 				left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 				left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
 				where sh.element_id = d.kb_page_id), '{}')

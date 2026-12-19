@@ -263,7 +263,7 @@ func TestApprovalAllOrOne(t *testing.T) {
 
 	// --- Il messaggio dell'invio dice dove si rimedia ---------------------------------------
 	inTen(func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `insert into stakeholder_roles (tenant_id, id, key, name) values (app_tenant(), gen_random_uuid(), 'pmo_k9', 'PMO')`)
+		_, err := tx.Exec(ctx, `insert into roles (tenant_id, id, key, name, scopes) values (app_tenant(), gen_random_uuid(), 'pmo_k9', 'PMO K9', '{object}')`)
 		return err
 	})
 	det := admin.do("GET", polURL, nil, http.StatusOK)

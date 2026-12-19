@@ -24,7 +24,7 @@ func (s *Service) TypeFacts(ctx context.Context, tx pgx.Tx, actor Actor, typeKey
 	if err != nil {
 		return nil, "", err
 	}
-	rows, err := tx.Query(ctx, `select key, name from stakeholder_roles order by name`)
+	rows, err := tx.Query(ctx, `select key, name from roles where 'object' = any(scopes) order by name`)
 	if err != nil {
 		return nil, "", err
 	}
@@ -50,7 +50,7 @@ func (s *Service) FactNames(ctx context.Context, tx pgx.Tx, typeKeys ...string) 
 func (s *Service) FactAndValueNames(ctx context.Context, tx pgx.Tx, typeKeys ...string) (map[string]string, map[string]map[string]string, error) {
 	out := map[string]string{}
 	values := map[string]map[string]string{}
-	rows, err := tx.Query(ctx, `select key, name from stakeholder_roles order by name`)
+	rows, err := tx.Query(ctx, `select key, name from roles where 'object' = any(scopes) order by name`)
 	if err != nil {
 		return nil, nil, err
 	}

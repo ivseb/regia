@@ -31,7 +31,6 @@ var localizedColumns = []struct {
 	cols  []string
 }{
 	{"roles", []string{"name"}},
-	{"stakeholder_roles", []string{"name"}},
 	{"spaces", []string{"name"}},
 	{"relation_types", []string{"outward_name", "inward_name"}},
 	{"field_defs", []string{"name", "help"}},

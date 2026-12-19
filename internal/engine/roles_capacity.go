@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Capacità dei ruoli sugli elementi (stakeholder_roles.capabilities).
+// Capacità dei ruoli sugli elementi (roles.capabilities).
 //
 // Il codice non guarda più la chiave fissa di un ruolo («project_manager», «pmo»…): ogni ruolo dichiara
 // che cosa può fare e il codice guarda la capacità. Un'organizzazione che chiama diversamente i suoi ruoli,
@@ -126,7 +126,7 @@ func MarshalRoleCaps(c RoleCaps) []byte {
 
 // RoleCapsOf legge le capacità di tutti i ruoli dell'organizzazione, per chiave: l'unico punto di lettura.
 func RoleCapsOf(ctx context.Context, tx pgx.Tx) (map[string]RoleCaps, error) {
-	rows, err := tx.Query(ctx, `select key, capabilities from stakeholder_roles`)
+	rows, err := tx.Query(ctx, `select key, capabilities from roles where 'object' = any(scopes) and key is not null`)
 	if err != nil {
 		return nil, err
 	}

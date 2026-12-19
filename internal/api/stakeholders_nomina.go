@@ -10,7 +10,7 @@ import (
 	"regia/internal/engine"
 )
 
-// «Chi nomina» un ruolo (stakeholder_roles.capabilities.appointed_by): se il ruolo lo dichiara, assegnarlo
+// «Chi nomina» un ruolo (capabilities.appointed_by del ruolo): se il ruolo lo dichiara, assegnarlo
 // (o toglierlo) su un elemento è permesso solo a chi ha sull'elemento uno dei ruoli elencati, al presidente o
 // a un membro di un organo del tipo «body:<tipo>», al responsabile del team dell'elemento («team_lead») e
 // all'amministratore, che passa sempre. Se l'elenco è vuoto vale la regola di sempre.

@@ -34,10 +34,11 @@ func roleGaps(ctx context.Context, tx pgx.Tx, typeID string, p Policy) ([]Change
 	}
 	rows, err := tx.Query(ctx, `select r.key, coalesce(nullif(r.name, ''), r.key), count(e.id)
 		from unnest($2::text[]) k(key)
-		join stakeholder_roles r on r.key = k.key
+		join roles r on r.key = k.key
 		left join elements e on e.type_id = $1 and e.deleted_at is null
 			and not exists (select 1 from options o where o.tenant_id = e.tenant_id and o.id = e.state_id and o.category in ('done', 'cancelled'))
-			and not exists (select 1 from stakeholders sh where sh.tenant_id = e.tenant_id and sh.element_id = e.id and sh.role_id = r.id)
+			and not exists (select 1 from role_assignments sh where sh.tenant_id = e.tenant_id and sh.element_id = e.id and sh.role_id = r.id
+				and assignment_active(sh.valid_from, sh.expires_at))
 		group by r.key, r.name
 		having count(e.id) > 0
 		order by r.name`, typeID, roles)

@@ -207,8 +207,8 @@ func (s *Service) projectRow(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		pp.Milestones = append(pp.Milestones, RoadmapMilestone{ID: it.ID, Key: it.Key, Title: it.Title, Date: it.End,
 			BaselineDate: it.BaselineEnd, StateCategory: it.StateCategory, Contractual: it.Contractual, DaysLate: late[it.ID], Restricted: it.Restricted})
 	}
-	_ = tx.QueryRow(ctx, `select m.display_name from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
+	_ = tx.QueryRow(ctx, `select m.display_name from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
 		join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 		where sh.element_id = $1 order by sh.created_at limit 1`, el.ID).Scan(&pp.PM)
 	return pp, p, n, nil

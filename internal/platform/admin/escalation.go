@@ -30,7 +30,9 @@ func escalation(missing []string) error {
 const permsSQL = `select coalesce(array_agg(distinct p), '{}') from (
 	select unnest(r.permissions) p from role_assignments ra
 	join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-	where ra.space_id is null and (ra.member_id = $1 or ra.group_id in (select member_groups($1)))) x`
+	where ra.space_id is null and ra.element_id is null and ra.unit_id is null
+	  and assignment_active(ra.valid_from, ra.expires_at)
+	  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1)) x`
 
 func memberPerms(ctx context.Context, tx pgx.Tx, memberID string) ([]string, error) {
 	var out []string
@@ -90,7 +92,7 @@ const groupGrantSQL = `with recursive on_(v) as (select group_inheritance_on()),
 	select coalesce(array_agg(distinct p), '{}') from (
 		select unnest(r.permissions) p from role_assignments ra
 		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		where ra.space_id is null and ra.group_id in (select id from g)) x`
+		where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.group_id in (select id from g)) x`
 
 func groupPerms(ctx context.Context, tx pgx.Tx, groupIDs []string) ([]string, error) {
 	var out []string

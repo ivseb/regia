@@ -228,7 +228,7 @@ func (s *Service) validateRow(ctx context.Context, tx pgx.Tx, r *Row) error {
 		// Un elenco separato da virgola è un ripiego tra ruoli (roleHolders): ognuno deve esistere.
 		for _, role := range splitRoles(list) {
 			var ok bool
-			if err := tx.QueryRow(ctx, `select exists (select 1 from stakeholder_roles where key = $1)`, role).Scan(&ok); err != nil {
+			if err := tx.QueryRow(ctx, `select exists (select 1 from roles where key = $1 and 'object' = any(scopes))`, role).Scan(&ok); err != nil {
 				return err
 			}
 			if !ok {

@@ -345,8 +345,8 @@ func canBook(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Elem
 		return true, nil
 	}
 	var has bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders sh where sh.element_id = $1
-		and (sh.member_id = $2::uuid or sh.group_id in (select member_groups($2::uuid))))`, el.ID, actor.MemberID).Scan(&has)
+	err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments sh where sh.element_id = $1
+		and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $2::uuid))`, el.ID, actor.MemberID).Scan(&has)
 	return has, err
 }
 
@@ -770,7 +770,7 @@ func (s *Service) Promise(ctx context.Context, tx pgx.Tx, actor engine.Actor, me
 func (s *Service) bookingAudience(ctx context.Context, tx pgx.Tx, b *Booking) ([]string, error) {
 	rows, err := tx.Query(ctx, `select distinct x::text from (
 			select booked_by x from meeting_bookings where id = $1
-			union select sh.member_id from stakeholders sh where sh.element_id = $2 and sh.member_id is not null
+			union select sh.member_id from role_assignments sh where sh.element_id = $2 and sh.member_id is not null
 			union select e.reporter_id from elements e where e.id = $2 and e.reporter_id is not null
 			union select w.member_id from watchers w where w.element_id = $2 and not w.muted) s where x is not null`, b.ID, b.ElementID)
 	if err != nil {

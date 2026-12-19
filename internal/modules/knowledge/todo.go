@@ -62,9 +62,9 @@ func (s *Service) ToDoOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 		left join kb_pages k on k.tenant_id = e.tenant_id and k.element_id = e.id
 		left join members m on m.tenant_id = e.tenant_id and m.id = e.updated_by
 		where e.space_id = any($1::uuid[]) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-		  and o.category = 'in_progress' and exists (select 1 from stakeholders sh
-			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key in ('doc_reviewer', 'doc_approver')
-			where sh.element_id = e.id and (sh.member_id = $2 or sh.group_id in (select member_groups($2))))
+		  and o.category = 'in_progress' and exists (select 1 from role_assignments sh
+			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key in ('doc_reviewer', 'doc_approver')
+			where sh.element_id = e.id and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $2))
 		order by e.updated_at limit $3`, ids, actor.MemberID, limit)
 	if err != nil {
 		return nil, err

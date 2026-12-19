@@ -33,8 +33,9 @@ func (s *Service) StalledProjects(ctx context.Context, tx pgx.Tx, memberID strin
 		join elements p on p.tenant_id = e.tenant_id and p.id = coalesce(w.project_id, e.id) and p.deleted_at is null and p.resolved_at is null
 		join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id and t.key = 'project'
 		where q.status = 'pending' and q.requested_by is distinct from $1::uuid
-		  and exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
-			where sh.element_id = p.id and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))
+		  and exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
+			where sh.element_id = p.id and assignment_active(sh.valid_from, sh.expires_at)
+			  and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1))
 		order by q.requested_at limit 50`, memberID)
 	if err != nil {
 		return nil, err

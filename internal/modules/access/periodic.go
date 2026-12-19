@@ -93,11 +93,12 @@ func sysAudit(ctx context.Context, tx pgx.Tx, action, entityType, id string, pay
 // amministratori non si fa (resta, e si riprova al giro dopo).
 func (s *Service) expire(ctx context.Context, tx pgx.Tx) (int, error) {
 	n := 0
-	rows, err := tx.Query(ctx, `select ra.id::text, ra.role_id::text, r.name, ra.member_id::text, ra.group_id::text, coalesce(m.display_name, g.name, ''),
+	rows, err := tx.Query(ctx, `select ra.id::text, ra.role_id::text, r.name, ra.member_id::text, ra.group_id::text, coalesce(m.display_name, g.name, u.name, ''),
 		ra.expiry_set_by::text
 		from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 		left join members m on m.tenant_id = ra.tenant_id and m.id = ra.member_id
 		left join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
+		left join org_units u on u.tenant_id = ra.tenant_id and u.id = ra.holder_unit_id
 		where ra.expires_at is not null and ra.expires_at <= now() for update of ra skip locked`)
 	if err != nil {
 		return 0, err
@@ -197,8 +198,8 @@ func removeIfAdminRemains(ctx context.Context, tx pgx.Tx, sql string, args ...an
 	if err := sp.QueryRow(ctx, `select count(*) from members m
 		where m.status = 'active' and m.account_id is not null and (m.access_until is null or m.access_until > now())
 		  and exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		              where ra.space_id is null and r.permissions && array['*', 'tenant.admin']
-		                and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))`).Scan(&admins); err != nil {
+		              where ra.space_id is null and ra.element_id is null and ra.unit_id is null and r.permissions && array['*', 'tenant.admin']
+		                and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))`).Scan(&admins); err != nil {
 		_ = sp.Rollback(ctx)
 		return false, err
 	}

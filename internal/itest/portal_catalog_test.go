@@ -229,8 +229,8 @@ func TestPortalCatalog(t *testing.T) {
 	}
 	// Instradamento: il ruolo va al referente del team, con priorità ed etichetta.
 	var holder, tags string
-	if err := d.Owner.QueryRow(ctx, `select coalesce(string_agg(m.display_name, ','), '') from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'demand_manager'
+	if err := d.Owner.QueryRow(ctx, `select coalesce(string_agg(m.display_name, ','), '') from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'demand_manager'
 		join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id where sh.element_id = $1`, el["id"]).Scan(&holder); err != nil || holder != "ref" {
 		t.Fatalf("instradamento al team: %q %v", holder, err)
 	}

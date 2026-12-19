@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
-const sponsorSQL = `exists(select 1 from stakeholders sh join stakeholder_roles sr on sr.tenant_id=sh.tenant_id and sr.id=sh.role_id where sh.tenant_id=e.tenant_id and sh.element_id=e.id and sr.key='sponsor' and (sh.member_id=$1 or sh.group_id in (select member_groups($1::uuid))))`
+const sponsorSQL = `exists(select 1 from role_assignments sh join roles sr on sr.tenant_id=sh.tenant_id and sr.id=sh.role_id where sh.tenant_id=e.tenant_id and sh.element_id=e.id and sr.key='sponsor' and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1))`
 
 func CloseValue(ctx context.Context, tx pgx.Tx, a engine.Actor, req, outcome, comment string) error {
 	var id string

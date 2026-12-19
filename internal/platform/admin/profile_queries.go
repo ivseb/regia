@@ -19,12 +19,15 @@ func MemberRoleKeys(ctx context.Context, tx pgx.Tx, memberID string) (roles, obj
 			select
 			  coalesce((select array_agg(distinct ro.key order by ro.key)
 			            from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-			            where ro.key is not null and (ra.member_id = $1 or ra.group_id in (select member_groups($1)))), '{}'),
+			            where ro.key is not null and ra.element_id is null and ra.unit_id is null
+			              and assignment_active(ra.valid_from, ra.expires_at)
+			              and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1)), '{}'),
 			  coalesce((select array_agg(distinct sr.key order by sr.key)
-			            from stakeholders sh
-			            join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id
+			            from role_assignments sh
+			            join roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id
 			            join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			            where sh.member_id = $1 or sh.group_id in (select member_groups($1))), '{}'),
+			            where assignment_active(sh.valid_from, sh.expires_at)
+			              and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1)), '{}'),
 			  coalesce((select array_agg(distinct t.name order by t.name)
 			            from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
 			            where tm.member_id = $1), '{}')`, memberID).
@@ -49,8 +52,9 @@ func GrantorNames(ctx context.Context, tx pgx.Tx, me string) ([]string, error) {
 			select m.display_name from members m
 			where m.status = 'active' and m.member_type = 'standard' and m.id is distinct from nullif($1, '')::uuid and exists (
 			  select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-			  where ra.space_id is null and ro.permissions && array['*', 'tenant.admin']
-			    and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))
+			  where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ro.permissions && array['*', 'tenant.admin']
+			    and assignment_active(ra.valid_from, ra.expires_at)
+			    and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))
 			order by m.display_name limit 3`, me)
 	if err != nil {
 		return nil, err

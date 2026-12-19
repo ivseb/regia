@@ -237,9 +237,9 @@ func (s *Service) actNotify(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 		n.Groups = append(n.Groups, id)
 	}
 	if a.Role != "" {
-		rows, err := tx.Query(ctx, `select sh.member_id::text, sh.group_id::text from stakeholders sh
-			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-			where sh.element_id = $1 and r.key = $2`, el.ID, a.Role)
+		rows, err := tx.Query(ctx, `select sh.member_id::text, sh.group_id::text from role_assignments sh
+			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+			where sh.element_id = $1 and r.key = $2 and assignment_active(sh.valid_from, sh.expires_at)`, el.ID, a.Role)
 		if err != nil {
 			return "", err
 		}

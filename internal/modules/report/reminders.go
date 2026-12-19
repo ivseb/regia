@@ -158,8 +158,8 @@ func (s *Service) CheckRemindersTenant(ctx context.Context, tx pgx.Tx) (int, err
 // projectManagers: i project manager della richiesta; se mancano, i demand manager.
 func projectManagers(ctx context.Context, tx pgx.Tx, elementID string) (members, groups []string, err error) {
 	for _, role := range []string{"project_manager", "demand_manager"} {
-		rows, err := tx.Query(ctx, `select sh.member_id::text, sh.group_id::text from stakeholders sh
-			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		rows, err := tx.Query(ctx, `select sh.member_id::text, sh.group_id::text from role_assignments sh
+			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 			where sh.element_id = $1 and r.key = $2`, elementID, role)
 		if err != nil {
 			return nil, nil, err

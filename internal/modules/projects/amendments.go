@@ -154,8 +154,8 @@ func (s *Service) RevokeDeliverable(ctx context.Context, tx pgx.Tx, actor engine
 
 // notifyContacts avvisa i contatti del fornitore del work package (tranne chi agisce).
 func notifyContacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, wpID, elementID, event string, payload map[string]any) error {
-	rows, err := tx.Query(ctx, `select sh.member_id::text from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
+	rows, err := tx.Query(ctx, `select sh.member_id::text from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
 		where sh.element_id = $1 and sh.member_id is not null`, wpID, RoleSupplierContact)
 	if err != nil {
 		return err

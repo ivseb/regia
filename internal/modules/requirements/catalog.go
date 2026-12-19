@@ -199,7 +199,7 @@ func (d *Definition) checkRefs(ctx context.Context, tx pgx.Tx) ([]engine.Problem
 		}
 		if it.Verification.Role != "" {
 			var ok bool
-			if err := tx.QueryRow(ctx, "select exists (select 1 from stakeholder_roles where key = $1)", it.Verification.Role).Scan(&ok); err != nil {
+			if err := tx.QueryRow(ctx, "select exists (select 1 from roles where key = $1 and 'object' = any(scopes))", it.Verification.Role).Scan(&ok); err != nil {
 				return nil, err
 			}
 			if !ok {

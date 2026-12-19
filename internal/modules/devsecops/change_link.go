@@ -34,11 +34,11 @@ func managesAnyRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor) (bool
 		return false, nil
 	}
 	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+	err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id and e.deleted_at is null
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
-		where r.key = any($2) and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))`,
+		where r.key = any($2) and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1))`,
 		actor.MemberID, changeLinkRoles).Scan(&ok)
 	return ok, err
 }

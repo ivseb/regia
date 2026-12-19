@@ -45,15 +45,15 @@ func ReviewDone(ctx context.Context, tx pgx.Tx, memberID, note, id string) (int6
 // ApplyOperatingModelRoles aggiunge gli incarichi del modello operativo, privi di permessi, senza alterare
 // nomine o denominazioni personalizzate.
 func ApplyOperatingModelRoles(ctx context.Context, tx pgx.Tx) error {
-	if _, err := tx.Exec(ctx, `insert into stakeholder_roles(tenant_id,key,name) values
- (app_tenant(),'ops_hub','OPS HUB · coordinamento di programma'),
- (app_tenant(),'ops_program','Referente OPS · programma'),
- (app_tenant(),'ops_stream','PM OPS · stream'),
- (app_tenant(),'data_owner','Titolare del dato · misurazione')
- on conflict(tenant_id,key) do nothing`); err != nil {
+	if _, err := tx.Exec(ctx, `insert into roles(tenant_id,key,name,scopes) values
+ (app_tenant(),'ops_hub','OPS HUB · coordinamento di programma','{object}'),
+ (app_tenant(),'ops_program','Referente OPS · programma','{object}'),
+ (app_tenant(),'ops_stream','PM OPS · stream','{object}'),
+ (app_tenant(),'data_owner','Titolare del dato · misurazione','{object}')
+ on conflict do nothing`); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `update stakeholder_roles set name=case key when 'grc_reviewer' then 'Compliance · controlli' when 'compliance' then 'Compliance · domanda' else 'Referente rischi · incarico' end
+	_, err := tx.Exec(ctx, `update roles set name=case key when 'grc_reviewer' then 'Compliance · controlli' when 'compliance' then 'Compliance · domanda' else 'Referente rischi · incarico' end
  where (key in ('grc_reviewer','compliance') and name='Compliance') or (key='risk_committee' and name='Comitato rischi')`)
 	return err
 }
@@ -81,12 +81,12 @@ select co.area,co.kind,co.key,array(select distinct m.id from members m where m.
 select jsonb_build_object(
  'rules',coalesce((select rules from responsibility_rules),'{}'),
  'revision',coalesce((select revision from responsibility_rules),0),
- 'tom',(select count(*)=4 from stakeholder_roles where key in ('ops_hub','ops_program','ops_stream','data_owner')),
+ 'tom',(select count(*)=4 from roles where key in ('ops_hub','ops_program','ops_stream','data_owner')),
  'reviews',coalesce((select jsonb_agg(x) from (select r.id,r.action,coalesce(m.display_name,'—') as actor,r.actor=$1 as mine,r.reason, r.created_at as at,e.ref as ref
  from admin_reviews r left join members m on m.id=r.actor left join elements e on e.id=r.element_id
  where r.reviewed_at is null order by (r.actor=$1),r.created_at limit 100)x),'[]'),
  'pending',(select count(*) from admin_reviews where reviewed_at is null),
- 'groups',coalesce((select jsonb_agg(x) from (select t.id,t.name,cardinality(t.ids) as size,(select count(*) from stakeholders s where s.group_id=t.id) as uses from teams t order by cardinality(t.ids),t.name)x),'[]'),
+ 'groups',coalesce((select jsonb_agg(x) from (select t.id,t.name,cardinality(t.ids) as size,(select count(*) from role_assignments s where s.group_id=t.id) as uses from teams t order by cardinality(t.ids),t.name)x),'[]'),
  'bodies',coalesce((select jsonb_agg(x) from (select b.name,cardinality(b.ids) as size,coalesce(b.quorum,cardinality(b.ids)/2+1) as quorum,
  array(select o.name from voters o where o.id<>b.id and o.ids && b.ids order by o.name) as shared
  from voters b order by b.name)x),'[]'),

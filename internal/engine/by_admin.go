@@ -211,11 +211,11 @@ func readBack(actor Actor) Actor {
 // RoleHolders sono le persone attive con uno dei ruoli sull'elemento (anche tramite gruppo), con i nomi:
 // chi avrebbe dovuto agire, per «al posto di …» e per l'avviso.
 func RoleHolders(ctx context.Context, tx pgx.Tx, elementID string, roles []string) (ids, names []string, err error) {
-	rows, err := tx.Query(ctx, `select m.id::text, m.display_name from stakeholders sh
-		join stakeholder_roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
+	rows, err := tx.Query(ctx, `select m.id::text, m.display_name from role_assignments sh
+		join roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
 		join members m on m.tenant_id = sh.tenant_id and m.status = 'active'
-		  and (m.id = sh.member_id or (sh.group_id is not null and m.id in (select gm.member_id from group_effective_members(sh.group_id) gm(member_id))))
-		where sh.element_id = $1 and ro.key = any($2)
+		  and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, m.id)
+		where sh.element_id = $1 and ro.key = any($2) and assignment_active(sh.valid_from, sh.expires_at)
 		group by m.id, m.display_name order by m.display_name`, elementID, roles)
 	if err != nil {
 		return nil, nil, err
@@ -246,7 +246,8 @@ func QueueAdminReview(ctx context.Context, tx pgx.Tx, a Actor, action, elementID
 		return err
 	}
 	rows, err := tx.Query(ctx, `select distinct m.id::text from members m join role_assignments ra on ra.tenant_id=m.tenant_id
- and ra.space_id is null and (ra.member_id=m.id or ra.group_id in (select member_groups(m.id)))
+ and ra.space_id is null and ra.element_id is null and ra.unit_id is null
+ and assignment_active(ra.valid_from, ra.expires_at) and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)
  join roles r on r.tenant_id=ra.tenant_id and r.id=ra.role_id
  where m.status='active' and m.id<>$1 and r.permissions && array['*','tenant.admin']`, a.MemberID)
 	if err != nil {

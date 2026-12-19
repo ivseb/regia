@@ -36,6 +36,7 @@ func grantors(ctx context.Context, tx pgx.Tx) ([]string, error) {
 	rows, err := tx.Query(ctx, `select distinct m.display_name from role_assignments ra
 		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id and r.key = 'tenant_admin'
 		join members m on m.tenant_id = ra.tenant_id and m.id = ra.member_id and m.status = 'active' and m.member_type = 'standard'
+		where ra.space_id is null and ra.element_id is null and ra.unit_id is null
 		order by 1 limit 3`)
 	if err != nil {
 		return nil, err

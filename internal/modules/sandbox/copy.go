@@ -42,7 +42,7 @@ var copyTables = []copySpec{
 	{"type_data_locks", "true"},
 	{"type_lock_settings", "true"},
 	{"relation_types", "true"},
-	{"stakeholder_roles", "true"},
+	{"roles", "scopes = '{object}'"},
 	{"governance_bodies", "true"},
 	{"approval_policies", "true"},
 	{"review_teams", "true"},
@@ -180,12 +180,34 @@ func CopyConfig(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember st
 			return err
 		}
 	}
+	if err := copySharedRoles(ctx, tx, mainID, sbxID); err != nil {
+		return err
+	}
 	if withSample {
 		if err := copySample(ctx, tx, mainID, sbxID, sbxAdminMember, remap); err != nil {
 			return err
 		}
 	}
 	return BindTo(ctx, tx, sbxID)
+}
+
+// copySharedRoles porta nella prova le capacità e l'ambito dei ruoli che valgono sia per l'organizzazione sia
+// per gli elementi (richiedente, architetto, finanza…): nella prova esistono già, con un altro id, perché
+// i ruoli di sistema nascono con il tenant; si abbinano per chiave.
+func copySharedRoles(ctx context.Context, tx pgx.Tx, mainID, sbxID string) error {
+	if err := BindTo(ctx, tx, mainID); err != nil {
+		return err
+	}
+	rows, err := readRows(ctx, tx, "roles", "key is not null and 'object' = any(scopes) and scopes <> '{object}'")
+	if err != nil {
+		return fmt.Errorf("lettura dei ruoli condivisi: %w", err)
+	}
+	if err := BindTo(ctx, tx, sbxID); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `update roles r set capabilities = x.capabilities, scopes = x.scopes
+		from jsonb_to_recordset($1::jsonb) as x(key text, capabilities jsonb, scopes text[]) where r.key = x.key`, rows)
+	return err
 }
 
 // copySample porta nella prova un campione anonimizzato di elementi: solo i tipi senza estensione

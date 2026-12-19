@@ -50,8 +50,8 @@ func (s *Service) onPlanned(ctx context.Context, tx pgx.Tx, changeID string) err
 			return err
 		}
 		var has bool
-		if err := sp.QueryRow(ctx, `select exists (select 1 from stakeholders sh
-			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
+		if err := sp.QueryRow(ctx, `select exists (select 1 from role_assignments sh
+			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
 			where sh.element_id = $1)`, *element, RoleChangeManager).Scan(&has); err != nil || has {
 			return err
 		}

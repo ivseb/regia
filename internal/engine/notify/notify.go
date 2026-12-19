@@ -81,10 +81,20 @@ const followersSQL = `
 		union
 		select e.reporter_id from elements e where e.id = $1 and e.reporter_id is not null
 		union
-		select sh.member_id from stakeholders sh where sh.element_id = $1 and sh.member_id is not null
+		select sh.member_id from role_assignments sh where sh.element_id = $1 and sh.member_id is not null
+			and assignment_active(sh.valid_from, sh.expires_at)
 		union
-		select gm.member_id from stakeholders sh, lateral group_effective_members(sh.group_id) gm(member_id)
-		where sh.element_id = $1
+		select gm.member_id from role_assignments sh, lateral group_effective_members(sh.group_id) gm(member_id)
+		where sh.element_id = $1 and assignment_active(sh.valid_from, sh.expires_at)
+		union
+		select um.member_id from role_assignments sh
+		join unit_members um on um.tenant_id = sh.tenant_id and um.unit_id = sh.holder_unit_id
+			and (um.valid_to is null or um.valid_to >= current_date)
+		where sh.element_id = $1 and assignment_active(sh.valid_from, sh.expires_at)
+		union
+		select u.manager_id from role_assignments sh
+		join org_units u on u.tenant_id = sh.tenant_id and u.id = sh.holder_unit_id and u.manager_id is not null and not u.archived
+		where sh.element_id = $1 and assignment_active(sh.valid_from, sh.expires_at)
 	) x
 	where not exists (select 1 from watchers w where w.element_id = $1 and w.member_id = x.member_id and w.muted)`
 
@@ -96,12 +106,12 @@ const canReadSQL = `(area_notice_allowed($1,m.id) and conf_can_see((select e.con
   and (element_space_read($1, m.id) = 1 or element_space_read($1, m.id) = 0 and (
 	exists (select 1 from role_assignments ra
 		join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-		where ra.space_id is null
-		  and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id)))
+		where ra.space_id is null and ra.element_id is null and ra.unit_id is null
+		  and assignment_active(ra.valid_from, ra.expires_at)
+		  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)
 		  and ro.permissions && array['*', 'element.read'])
 	or exists (select 1 from elements e where e.id = $1 and e.reporter_id = m.id)
-	or exists (select 1 from stakeholders sh where sh.element_id = $1
-		and (sh.member_id = m.id or sh.group_id in (select member_groups(m.id)))))))`
+	or element_assigned($1, m.id))))`
 
 // Emit scrive una riga di notifica per ogni destinatario e, se le email sono attive e la
 // persona non le ha silenziate, un evento nell'outbox. Restituisce i destinatari.

@@ -183,7 +183,13 @@ func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, starter []b
 	}
 
 	for _, r := range roles {
-		if err := exec(`insert into stakeholder_roles (tenant_id, id, key, name, capabilities) values (app_tenant(), $1, $2, $3, $4::jsonb)`, db.NewID(), r.key, r.name, engine.DefaultCapsJSON(r.key)); err != nil {
+		if err := exec(`insert into roles (tenant_id, id, key, name, capabilities, scopes) values (app_tenant(), $1, $2, $3, $4::jsonb, '{object}')
+			on conflict do nothing`, db.NewID(), r.key, r.name, engine.DefaultCapsJSON(r.key)); err != nil {
+			return err
+		}
+		// Le chiavi che sono già ruoli di sistema (richiedente, architetto, finanza) prendono le capacità e l'ambito sugli elementi.
+		if err := exec(`update roles set capabilities = $2::jsonb, scopes = array(select distinct unnest(scopes || '{object}')) where key = $1`,
+			r.key, engine.DefaultCapsJSON(r.key)); err != nil {
 			return err
 		}
 	}

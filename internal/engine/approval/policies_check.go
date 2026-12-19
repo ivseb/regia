@@ -165,7 +165,7 @@ func checkApprover(ctx context.Context, tx pgx.Tx, rule, step int, a Approver) e
 	var err error
 	switch {
 	case a.Role != "":
-		err = tx.QueryRow(ctx, "select exists (select 1 from stakeholder_roles where key = $1)", a.Role).Scan(&ok)
+		err = tx.QueryRow(ctx, "select exists (select 1 from roles where 'object' = any(scopes) and key = $1)", a.Role).Scan(&ok)
 		if err == nil && !ok {
 			return engine.InvalidParams("validation.who_approves.role_unknown", "rules", map[string]any{"rule": rule, "step": step, "role": a.Role},
 				"soglia %d, passo %d: il ruolo %q non esiste", rule, step, a.Role)

@@ -226,9 +226,9 @@ func (s *Service) actionRegisterInPortfolio(ctx context.Context, tx pgx.Tx, acto
 	// Stessa unità e stesso sponsor del progetto, se ci sono.
 	var sponsor, unit *string
 	if err := tx.QueryRow(ctx, `select
-		(select sh.member_id::text from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		(select sh.member_id::text from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		   where sh.element_id = $1 and r.key = 'sponsor' and sh.member_id is not null order by sh.created_at limit 1),
-		(select sh.org_unit_id::text from stakeholders sh where sh.element_id = $1 and sh.org_unit_id is not null order by sh.created_at limit 1)`,
+		(select sh.holder_unit_id::text from role_assignments sh where sh.element_id = $1 and sh.holder_unit_id is not null order by sh.created_at limit 1)`,
 		el.ID).Scan(&sponsor, &unit); err != nil {
 		return "", err
 	}

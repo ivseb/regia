@@ -109,8 +109,8 @@ func nextStep(ctx context.Context, tx pgx.Tx, p *PlanView) (*NextStep, error) {
 		return ns, nil
 	}
 	// Non ancora chiesta: la porta avanti il change manager.
-	rows, err = tx.Query(ctx, `select distinct coalesce(m.display_name, g.name) from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'change_manager'
+	rows, err = tx.Query(ctx, `select distinct coalesce(m.display_name, g.name) from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'change_manager'
 		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
 		where sh.element_id = $1 and coalesce(m.display_name, g.name) is not null order by 1 limit 4`, *ca.ElementID)

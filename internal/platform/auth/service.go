@@ -318,10 +318,9 @@ func loadMemberPermissions(ctx context.Context, tx pgx.Tx, p *Principal, m Membe
 			select distinct unnest(r.permissions)
 			from role_assignments ra
 			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			where ra.space_id is null
-			  and (ra.expires_at is null or ra.expires_at > now())
-			  and (ra.member_id = $1
-			       or ra.group_id in (select member_groups($1)))`, m.MemberID)
+			where ra.space_id is null and ra.element_id is null and ra.unit_id is null
+			  and assignment_active(ra.valid_from, ra.expires_at)
+			  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1)`, m.MemberID)
 	if err != nil {
 		return err
 	}

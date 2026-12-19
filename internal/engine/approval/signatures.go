@@ -25,12 +25,15 @@ import (
 // gruppo (in questo caso firma uno dei suoi membri); è già a posto se una firma viene da lui, e non è atteso
 // se nessuno dei suoi membri può firmare (ha chiesto l'approvazione o ha deciso un altro passo).
 func signersLeft(ctx context.Context, tx pgx.Tx, stepID string) (int, error) {
-	rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, '')
+	rows, err := tx.Query(ctx, `select coalesce(coalesce(sh.member_id, um.member_id)::text, ''), coalesce(sh.group_id::text, '')
 		from approval_steps st
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		join stakeholder_roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
-		join stakeholders sh on sh.tenant_id = st.tenant_id and sh.element_id = rq.element_id and sh.role_id = r.id
-		where st.id = $1`, stepID)
+		join roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
+		join role_assignments sh on sh.tenant_id = st.tenant_id and sh.element_id = rq.element_id and sh.role_id = r.id
+			and assignment_active(sh.valid_from, sh.expires_at)
+		left join unit_members um on um.tenant_id = sh.tenant_id and um.unit_id = sh.holder_unit_id
+			and (um.valid_to is null or um.valid_to >= current_date)
+		where st.id = $1 and (sh.member_id is not null or sh.group_id is not null or um.member_id is not null)`, stepID)
 	if err != nil {
 		return 0, err
 	}

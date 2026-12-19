@@ -66,7 +66,7 @@ func coveredNames(ctx context.Context, tx pgx.Tx, where string, arg any) ([]stri
 		from approval_steps st
 		left join members m on m.tenant_id = st.tenant_id and m.id = st.approver_member_id
 		left join governance_bodies b on b.tenant_id = st.tenant_id and b.id = st.approver_body_id
-		left join stakeholder_roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
+		left join roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
 		where `+where+` order by st.ordinal, st.id`, arg)
 	if err != nil {
 		return nil, err

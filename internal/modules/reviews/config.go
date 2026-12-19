@@ -486,7 +486,7 @@ func (in *TypeInput) check(ctx context.Context, tx pgx.Tx) error {
 	}
 	for i, r := range in.OwnerRoles {
 		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from stakeholder_roles where key = $1)", r).Scan(&ok); err != nil {
+		if err := tx.QueryRow(ctx, "select exists (select 1 from roles where key = $1 and 'object' = any(scopes))", r).Scan(&ok); err != nil {
 			return err
 		}
 		if !ok {

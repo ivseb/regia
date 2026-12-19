@@ -168,8 +168,8 @@ func TestManageableProjects(t *testing.T) {
 	// persona: qui il gruppo si scrive nel database, la regola lo deve rispettare lo stesso).
 	grp := admin.do("POST", "/api/v1/admin/groups", map[string]any{"name": "Ufficio progetti"}, http.StatusCreated)["id"].(string)
 	admin.do("POST", "/api/v1/admin/groups/"+grp+"/members", map[string]any{"member_id": pmg.member}, http.StatusNoContent)
-	if _, err := d.Owner.Exec(ctx, `insert into stakeholders (tenant_id, element_id, role_id, group_id)
-		select e.tenant_id, e.id, r.id, $3::uuid from elements e join stakeholder_roles r on r.tenant_id = e.tenant_id and r.key = 'project_manager'
+	if _, err := d.Owner.Exec(ctx, `insert into role_assignments (tenant_id, element_id, role_id, group_id)
+		select e.tenant_id, e.id, r.id, $3::uuid from elements e join roles r on r.tenant_id = e.tenant_id and r.key = 'project_manager'
 		where e.tenant_id = $1 and e.ref = $2`, ten.TenantID, pk, grp); err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +211,7 @@ func TestManageableProjects(t *testing.T) {
 	}
 	pm2.do("GET", "/api/v1/risks/"+rk, nil, http.StatusOK)
 	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/project_manager", map[string]any{"reason": "ritorno", "member_id": pm.member, "replace": true}, http.StatusOK)
-	if _, err := d.Owner.Exec(ctx, `delete from stakeholders where tenant_id = $1 and group_id = $2`, ten.TenantID, grp); err != nil {
+	if _, err := d.Owner.Exec(ctx, `delete from role_assignments where tenant_id = $1 and group_id = $2`, ten.TenantID, grp); err != nil {
 		t.Fatal(err)
 	}
 	found := pm.do("GET", "/api/v1/risks/linkable?q=prova", nil, http.StatusOK)["items"].([]any)

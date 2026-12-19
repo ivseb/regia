@@ -178,15 +178,15 @@ func TestProvisioningInEnglish(t *testing.T) {
 		return v
 	}
 	for q, want := range map[string]string{
-		`select name from roles where tenant_id = $1 and key = 'viewer'`:                        "Reader",
-		`select name from roles where tenant_id = $1 and key = 'process_admin'`:                 "Process administrator",
-		`select name from groups where tenant_id = $1 and system_kind = 'all_members'`:          "All members",
-		`select name from stakeholder_roles where tenant_id = $1 and key = 'sponsor'`:           "Sponsor",
-		`select name from stakeholder_roles where tenant_id = $1 and key = 'technical_analyst'`: "Technical analyst",
-		`select name from spaces where tenant_id = $1 and key = 'RIS'`:                          "ICT risks",
-		`select outward_name from relation_types where tenant_id = $1 and key = 'uses'`:         "uses",
-		`select name from process_definitions where tenant_id = $1 and key = 'story_standard'`:  "Story lifecycle",
-		`select name from field_defs where tenant_id = $1 and key = 'priorita'`:                 "Priority",
+		`select name from roles where tenant_id = $1 and key = 'viewer'`:                       "Reader",
+		`select name from roles where tenant_id = $1 and key = 'process_admin'`:                "Process administrator",
+		`select name from groups where tenant_id = $1 and system_kind = 'all_members'`:         "All members",
+		`select name from roles where tenant_id = $1 and key = 'sponsor'`:                      "Sponsor",
+		`select name from roles where tenant_id = $1 and key = 'technical_analyst'`:            "Technical analyst",
+		`select name from spaces where tenant_id = $1 and key = 'RIS'`:                         "ICT risks",
+		`select outward_name from relation_types where tenant_id = $1 and key = 'uses'`:        "uses",
+		`select name from process_definitions where tenant_id = $1 and key = 'story_standard'`: "Story lifecycle",
+		`select name from field_defs where tenant_id = $1 and key = 'priorita'`:                "Priority",
 	} {
 		if got := one(q); got != want {
 			t.Errorf("%s: %q, voglio %q", q, got, want)

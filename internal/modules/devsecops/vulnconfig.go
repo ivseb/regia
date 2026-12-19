@@ -63,7 +63,7 @@ func (s *Service) VulnConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	if c.Members, err = list("select id::text, display_name from members where status = 'active' order by display_name,id"); err != nil {
 		return nil, err
 	}
-	if c.Roles, err = list("select key, name from stakeholder_roles order by name"); err != nil {
+	if c.Roles, err = list("select key, name from roles where 'object' = any(scopes) order by name"); err != nil {
 		return nil, err
 	}
 	if c.Bodies, err = list("select distinct on (kind) kind, name from governance_bodies where not archived order by kind, name"); err != nil {

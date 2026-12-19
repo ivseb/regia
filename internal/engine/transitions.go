@@ -466,10 +466,7 @@ func (s *Service) Phases(ctx context.Context, tx pgx.Tx, el *Element) ([]State, 
 // stakeholderOf è la condizione SQL "il membro ha un ruolo stakeholder sull'elemento"
 // (direttamente o tramite un gruppo).
 func stakeholderOf(elementParam, memberParam string) string {
-	return `exists (select 1 from stakeholders sh
-		where sh.element_id = ` + elementParam + `
-		  and (sh.member_id = ` + memberParam + `
-		       or sh.group_id in (select member_groups(` + memberParam + `))))`
+	return `element_assigned(` + elementParam + `, ` + memberParam + `)`
 }
 
 // HasRole dice se il membro ha uno dei ruoli stakeholder indicati sull'elemento.
@@ -479,11 +476,11 @@ func HasRole(ctx context.Context, tx pgx.Tx, elementID, memberID string, roles [
 	}
 	var ok bool
 	err := tx.QueryRow(ctx, `
-		select exists (select 1 from stakeholders sh
-			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		select exists (select 1 from role_assignments sh
+			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 			where sh.element_id = $1 and r.key = any($3)
-			  and (sh.member_id = $2
-			       or sh.group_id in (select member_groups($2))))`,
+			  and assignment_active(sh.valid_from, sh.expires_at)
+			  and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $2))`,
 		elementID, memberID, roles).Scan(&ok)
 	return ok, err
 }
@@ -501,17 +498,17 @@ type Stakeholder struct {
 // se replace = true, utile per ruoli unici come lo sponsor).
 func SetStakeholder(ctx context.Context, tx pgx.Tx, actor Actor, elementID, roleKey, memberID, groupID string, replace bool) error {
 	var roleID, roleName string
-	if err := tx.QueryRow(ctx, "select id, name from stakeholder_roles where key = $1", roleKey).Scan(&roleID, &roleName); err != nil {
+	if err := tx.QueryRow(ctx, "select id, name from roles where 'object' = any(scopes) and key = $1", roleKey).Scan(&roleID, &roleName); err != nil {
 		return invalidCode("validation.role_not_found", roleKey, "ruolo inesistente")
 	}
 	// Chi aveva già il ruolo non riceve di nuovo la notifica (replace cancella e reinserisce).
 	var had bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders where element_id = $1 and role_id = $2
+	if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments where element_id = $1 and role_id = $2
 		and (member_id::text = $3 or group_id::text = $4))`, elementID, roleID, memberID, groupID).Scan(&had); err != nil {
 		return err
 	}
 	if replace {
-		if _, err := tx.Exec(ctx, "delete from stakeholders where element_id = $1 and role_id = $2", elementID, roleID); err != nil {
+		if _, err := tx.Exec(ctx, "delete from role_assignments where element_id = $1 and role_id = $2", elementID, roleID); err != nil {
 			return err
 		}
 	}
@@ -524,8 +521,8 @@ func SetStakeholder(ctx context.Context, tx pgx.Tx, actor Actor, elementID, role
 			return invalidCode("validation.member_not_found", roleKey, "membro inesistente")
 		}
 	}
-	_, err := tx.Exec(ctx, `insert into stakeholders (tenant_id, element_id, role_id, member_id, group_id)
-		values (app_tenant(), $1, $2, $3, $4) on conflict do nothing`, elementID, roleID, sqlval.Nullable(memberID), sqlval.Nullable(groupID))
+	_, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, element_id, role_id, member_id, group_id, granted_by, origin)
+		values (app_tenant(), $1, $2, $3, $4, $5, 'manual') on conflict do nothing`, elementID, roleID, sqlval.Nullable(memberID), sqlval.Nullable(groupID), sqlval.Nullable(actor.MemberID))
 	if err != nil {
 		return err
 	}
@@ -551,10 +548,10 @@ func RemoveStakeholder(ctx context.Context, tx pgx.Tx, actor Actor, elementID, r
 		return invalidCode("validation.stakeholder_holder", "member_id", "indica una persona o un gruppo")
 	}
 	var roleID string
-	if err := tx.QueryRow(ctx, "select id from stakeholder_roles where key = $1", roleKey).Scan(&roleID); err != nil {
+	if err := tx.QueryRow(ctx, "select id from roles where 'object' = any(scopes) and key = $1", roleKey).Scan(&roleID); err != nil {
 		return invalidCode("validation.role_not_found", roleKey, "ruolo inesistente")
 	}
-	tag, err := tx.Exec(ctx, `delete from stakeholders where element_id = $1 and role_id = $2
+	tag, err := tx.Exec(ctx, `delete from role_assignments where element_id = $1 and role_id = $2
 		and (member_id::text = $3 or group_id::text = $4)`, elementID, roleID, memberID, groupID)
 	if err != nil {
 		return err
@@ -568,12 +565,13 @@ func RemoveStakeholder(ctx context.Context, tx pgx.Tx, actor Actor, elementID, r
 // Stakeholders elenca i ruoli dell'elemento con il nome del titolare.
 func Stakeholders(ctx context.Context, tx pgx.Tx, elementID string) ([]Stakeholder, error) {
 	rows, err := tx.Query(ctx, `
-		select r.key, r.name, sh.member_id, sh.group_id, coalesce(m.display_name, g.name, '')
-		from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		select r.key, r.name, sh.member_id, sh.group_id, coalesce(m.display_name, g.name, u.name, '')
+		from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-		where sh.element_id = $1 order by r.key, 5`, elementID)
+		left join org_units u on u.tenant_id = sh.tenant_id and u.id = sh.holder_unit_id
+		where sh.element_id = $1 and assignment_active(sh.valid_from, sh.expires_at) order by r.key, 5`, elementID)
 	if err != nil {
 		return nil, err
 	}

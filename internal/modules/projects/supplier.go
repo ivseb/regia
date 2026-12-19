@@ -332,8 +332,8 @@ func (s *Service) Supplier(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if v.AmountsVisible {
 		v.Contract.AmountCents, v.Contract.OwnAmountCents = amount, ownAmount
 	}
-	rows, err := tx.Query(ctx, `select m.id::text, m.display_name, m.status = 'invited' from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
+	rows, err := tx.Query(ctx, `select m.id::text, m.display_name, m.status = 'invited' from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
 		join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 		where sh.element_id = $1 order by m.display_name`, el.ID, RoleSupplierContact)
 	if err != nil {
@@ -601,7 +601,7 @@ func (s *Service) ContractOptions(ctx context.Context, tx pgx.Tx, actor engine.A
 // setContact sostituisce il contatto del fornitore sul work package e lo porta sui SAL e sui
 // deliverable già presenti, così li legge anche senza permessi sul resto del tenant.
 func (s *Service) setContact(ctx context.Context, tx pgx.Tx, actor engine.Actor, wpID, memberID string) error {
-	if _, err := tx.Exec(ctx, `delete from stakeholders sh using stakeholder_roles r
+	if _, err := tx.Exec(ctx, `delete from role_assignments sh using roles r
 		where r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
 		and (sh.element_id = $1 or sh.element_id in (select element_id from ext_progress_claim where work_package_id = $1
 		  union all select element_id from ext_deliverable where work_package_id = $1))`, wpID, RoleSupplierContact); err != nil {
@@ -620,8 +620,8 @@ func (s *Service) setContact(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return err
 	}
 	if status == "invited" {
-		if _, err := tx.Exec(ctx, `insert into stakeholders (tenant_id, element_id, role_id, member_id)
-			select app_tenant(), $1, r.id, $2 from stakeholder_roles r where r.key = $3 on conflict do nothing`, wpID, memberID, RoleSupplierContact); err != nil {
+		if _, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, element_id, role_id, member_id)
+			select app_tenant(), $1, r.id, $2 from roles r where r.key = $3 on conflict do nothing`, wpID, memberID, RoleSupplierContact); err != nil {
 			return err
 		}
 	} else if err := engine.SetStakeholder(ctx, tx, actor, wpID, RoleSupplierContact, memberID, "", true); err != nil {
@@ -647,9 +647,9 @@ func (s *Service) setContact(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 // shareContacts dà ai contatti del fornitore del work package lo stesso ruolo sull'elemento figlio
 // (SAL o deliverable), senza notifiche: lo vedono perché è del loro work package.
 func shareContacts(ctx context.Context, tx pgx.Tx, wpID, childID string) error {
-	_, err := tx.Exec(ctx, `insert into stakeholders (tenant_id, element_id, role_id, member_id)
-		select sh.tenant_id, $2, sh.role_id, sh.member_id from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $3
+	_, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, element_id, role_id, member_id)
+		select sh.tenant_id, $2, sh.role_id, sh.member_id from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $3
 		where sh.element_id = $1 and sh.member_id is not null on conflict do nothing`, wpID, childID, RoleSupplierContact)
 	return err
 }
@@ -1050,8 +1050,8 @@ func supplierCancelled(ctx context.Context, tx pgx.Tx, el *engine.Element) error
 // un PM l'avviso va al PMO del progetto: altrimenti non lo saprebbe nessuno.
 func (s *Service) notifyPM(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, elementID, event string, payload map[string]any) error {
 	holders := func(role string) (members, groups []string, err error) {
-		rows, err := tx.Query(ctx, `select sh.member_id::text, sh.group_id::text from stakeholders sh
-			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
+		rows, err := tx.Query(ctx, `select sh.member_id::text, sh.group_id::text from role_assignments sh
+			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
 			where sh.element_id = $1`, projectID, role)
 		if err != nil {
 			return nil, nil, err

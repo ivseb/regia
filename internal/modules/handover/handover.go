@@ -108,13 +108,13 @@ func Load(ctx context.Context, tx pgx.Tx, memberID string) (*List, error) {
 	}
 	// Ruoli sugli elementi aperti (non chiusi, non eliminati, non bozze).
 	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, et.name, r.key, r.name,
-		(select count(*) from stakeholders x where x.tenant_id = s.tenant_id and x.element_id = s.element_id and x.role_id = s.role_id
+		(select count(*) from role_assignments x where x.tenant_id = s.tenant_id and x.element_id = s.element_id and x.role_id = s.role_id
 		   and x.member_id is distinct from s.member_id)::int
-		from stakeholders s
+		from role_assignments s
 		join elements e on e.tenant_id = s.tenant_id and e.id = s.element_id
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id
-		join stakeholder_roles r on r.tenant_id = s.tenant_id and r.id = s.role_id
+		join roles r on r.tenant_id = s.tenant_id and r.id = s.role_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where s.member_id = $1 and e.deleted_at is null and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
 		  and not (r.key = 'control_owner' and exists (select 1 from ext_control x where x.element_id = e.id and x.owner_id = $1))

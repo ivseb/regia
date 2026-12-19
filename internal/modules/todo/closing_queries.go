@@ -24,9 +24,9 @@ func ClosureAsks(ctx context.Context, tx pgx.Tx, memberID string, asAdmin bool) 
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join members m on m.tenant_id = c.tenant_id and m.id = c.requested_by
 		where c.answered_at is null
-		  and (exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'demand_manager'
-		               where sh.element_id = e.id and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))
-		       or ($2 and not exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'demand_manager'
+		  and (exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'demand_manager'
+		               where sh.element_id = e.id and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1))
+		       or ($2 and not exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'demand_manager'
 		               where sh.element_id = e.id)))
 		order by c.created_at limit 100`, memberID, asAdmin)
 	if err != nil {

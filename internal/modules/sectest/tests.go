@@ -353,9 +353,9 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 	}
 	if projectID != "" {
 		// Il PM del progetto segue il test.
-		if _, err := tx.Exec(ctx, `insert into stakeholders (tenant_id, element_id, role_id, member_id, group_id)
-			select app_tenant(), $1, sh.role_id, sh.member_id, sh.group_id from stakeholders sh
-			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		if _, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, element_id, role_id, member_id, group_id, holder_unit_id)
+			select app_tenant(), $1, sh.role_id, sh.member_id, sh.group_id, sh.holder_unit_id from role_assignments sh
+			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 			where sh.element_id = $2 and r.key = $3 on conflict do nothing`, el.ID, projectID, RolePM); err != nil {
 			return nil, err
 		}
@@ -543,7 +543,7 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 func (s *Service) setRole(ctx context.Context, tx pgx.Tx, actor engine.Actor, elID, role, member string) error {
 	member = strings.TrimSpace(member)
 	if member == "" {
-		_, err := tx.Exec(ctx, `delete from stakeholders where element_id = $1 and role_id = (select id from stakeholder_roles where key = $2)`, elID, role)
+		_, err := tx.Exec(ctx, `delete from role_assignments where element_id = $1 and role_id = (select id from roles where key = $2)`, elID, role)
 		return err
 	}
 	return engine.SetStakeholder(ctx, tx, actor, elID, role, member, "", true)
@@ -769,8 +769,8 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		}
 	}
 	for role, dst := range map[string]*[]Person{RoleOwner: &v.Owners, RoleTest: &v.Testers} {
-		rows, err := tx.Query(ctx, `select m.id::text, m.display_name from stakeholders sh
-			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		rows, err := tx.Query(ctx, `select m.id::text, m.display_name from role_assignments sh
+			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 			join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id where sh.element_id = $1 and r.key = $2 order by m.display_name`, el.ID, role)
 		if err != nil {
 			return nil, err

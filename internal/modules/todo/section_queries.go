@@ -13,9 +13,7 @@ import (
 const RequestMine = `e.deleted_at is null and e.resolved_at is null and not e.is_draft
 	and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	and e.id in (
-		select element_id from stakeholders where member_id = $1
-		union all
-		select element_id from stakeholders where group_id in (select member_groups($1))
+		select element_id from role_assignments where element_id is not null and assignment_held(member_id, group_id, holder_unit_id, $1)
 	)`
 
 // StepIsMine evita che un passo compaia a tutto un gruppo quando c'è già chi lo segue: la presa in
@@ -30,12 +28,12 @@ func StepIsMine(ctx context.Context, tx pgx.Tx, memberID string, el *engine.Elem
 	}
 	if len(st.Roles) == 0 {
 		var direct bool
-		err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders where element_id = $1 and member_id = $2)`, el.ID, memberID).Scan(&direct)
+		err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments where element_id = $1 and member_id = $2)`, el.ID, memberID).Scan(&direct)
 		return direct, err
 	}
 	var mine, others bool
 	if err := tx.QueryRow(ctx, `select coalesce(bool_or(sh.member_id = $2), false), coalesce(bool_or(sh.member_id is not null and sh.member_id <> $2), false)
-		from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		where sh.element_id = $1 and r.key = any($3)`, el.ID, memberID, st.Roles).Scan(&mine, &others); err != nil {
 		return false, err
 	}
@@ -56,7 +54,7 @@ func StepIsMine(ctx context.Context, tx pgx.Tx, memberID string, el *engine.Elem
 // la scansione delle richieste.
 func MemberHasStakes(ctx context.Context, tx pgx.Tx, memberID string) (bool, error) {
 	var involved bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders where member_id=$1 or group_id in (select member_groups($1)))`, memberID).Scan(&involved)
+	err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments where element_id is not null and assignment_held(member_id, group_id, holder_unit_id, $1))`, memberID).Scan(&involved)
 	return involved, err
 }
 
@@ -126,7 +124,7 @@ func ProposedWorkPackages(ctx context.Context, tx pgx.Tx, memberID string) ([]Pr
 		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category = 'todo'
 		join elements p on p.tenant_id = w.tenant_id and p.id = w.project_id and p.deleted_at is null and p.resolved_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
 		join spaces pp on pp.tenant_id = p.tenant_id and pp.id = p.space_id
-		where exists (select 1 from stakeholders sh where sh.element_id = e.id and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))
+		where exists (select 1 from role_assignments sh where sh.element_id = e.id and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1))
 		order by e.due_at nulls last, e.created_at limit 100`, memberID)
 	if err != nil {
 		return nil, err

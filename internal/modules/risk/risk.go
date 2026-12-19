@@ -384,8 +384,8 @@ func changeOwner(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, 
 	if strings.TrimSpace(memberID) != "" {
 		return setOwner(ctx, tx, actor, elementID, role, memberID)
 	}
-	rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, '') from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id where sh.element_id = $1 and r.key = $2`, elementID, role)
+	rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, '') from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id where sh.element_id = $1 and r.key = $2`, elementID, role)
 	if err != nil {
 		return err
 	}
@@ -411,8 +411,8 @@ func setOwner(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, rol
 }
 
 func holderName(ctx context.Context, tx pgx.Tx, elementID, role string) (id, name *string, err error) {
-	err = tx.QueryRow(ctx, `select sh.member_id::text, coalesce(m.display_name, g.name) from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+	err = tx.QueryRow(ctx, `select sh.member_id::text, coalesce(m.display_name, g.name) from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
 		where sh.element_id = $1 and r.key = $2 order by sh.member_id nulls last limit 1`, elementID, role).Scan(&id, &name)

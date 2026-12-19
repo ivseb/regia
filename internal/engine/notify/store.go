@@ -225,8 +225,7 @@ func Status(ctx context.Context, tx pgx.Tx, elementID, memberID string) (WatchSt
 		with f as (`+followersSQL+`)
 		select exists (select 1 from f where member_id = $2),
 		       exists (select 1 from elements e where e.id = $1 and e.reporter_id = $2)
-		       or exists (select 1 from stakeholders sh where sh.element_id = $1
-		                  and (sh.member_id = $2 or sh.group_id in (select member_groups($2)))),
+		       or element_assigned($1, $2),
 		       (select count(*) from f)`, elementID, memberID).Scan(&st.Following, &st.Auto, &st.Followers)
 	return st, err
 }

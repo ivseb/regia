@@ -184,7 +184,7 @@ func (s *Service) UpdateControl(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	if in.OwnerID != nil && sqlval.Deref(owner) != *in.OwnerID {
-		if _, err := tx.Exec(ctx, `delete from stakeholders where element_id = $1 and role_id = (select id from stakeholder_roles where key = $2)`,
+		if _, err := tx.Exec(ctx, `delete from role_assignments where element_id = $1 and role_id = (select id from roles where key = $2)`,
 			id, RoleOwner); err != nil {
 			return nil, err
 		}

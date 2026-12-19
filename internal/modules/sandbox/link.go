@@ -57,7 +57,7 @@ func PermsIn(ctx context.Context, tx pgx.Tx, tenantID, memberID string) ([]strin
 	}
 	rows, err := tx.Query(ctx, `select distinct unnest(r.permissions) from role_assignments ra
 		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		where ra.space_id is null and (ra.member_id = $1 or ra.group_id in (select member_groups($1)))`, memberID)
+		where ra.space_id is null and ra.element_id is null and ra.unit_id is null and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1)`, memberID)
 	if err != nil {
 		return nil, err
 	}

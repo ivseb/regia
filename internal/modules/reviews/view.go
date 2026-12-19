@@ -654,9 +654,9 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 	// Da compilare: questionari avviati o con una sezione assegnata (l'indice delle code è nella migrazione 0043).
 	out.Compile, more, err = s.inboxQueue(ctx, tx, limit, `x.stage in ('compile','clarification')`+subjectOpen+`
 		  and (exists (select 1 from questionnaire_assignments qa where qa.review_id = x.element_id and qa.member_id = $1)
-		       or exists (select 1 from stakeholders sh join stakeholder_roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
+		       or exists (select 1 from role_assignments sh join roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
 		                  where sh.element_id = x.element_id and ro.key = 'review_owner'
-		                    and (sh.member_id = $1 or sh.group_id in (select member_groups($1)))))`, actor.MemberID)
+		                    and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1)))`, actor.MemberID)
 	if err != nil {
 		return nil, err
 	}

@@ -595,7 +595,7 @@ func (s *Service) GenerateC4(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 // attore generico. Il tenant li modifica dal diagramma.
 func seedActors(ctx context.Context, tx pgx.Tx, id string) ([]C4Actor, error) {
 	rows, err := tx.Query(ctx, `select r.name, coalesce(string_agg(distinct coalesce(m.display_name, g.name), ', '), '')
-		from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
 		where sh.element_id = $1 group by r.id, r.name order by r.name limit 5`, id)

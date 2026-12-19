@@ -95,12 +95,12 @@ func (s *Service) WaitingOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 }
 
 // pmOrPMOSQL: il membro $1 è PM del progetto w.project_id o, se il progetto non ha PM, è del PMO.
-const pmOrPMOSQL = `(exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
-		where sh.element_id = w.project_id and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))
-	or (not exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
+const pmOrPMOSQL = `(exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
+		where sh.element_id = w.project_id and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1))
+	or (not exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
 		where sh.element_id = w.project_id)
-	    and exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'pmo'
-		where sh.element_id = w.project_id and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))))`
+	    and exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'pmo'
+		where sh.element_id = w.project_id and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1))))`
 
 // WaitingFor: SAL e deliverable in attesa nei progetti di cui il membro è PM (o PMO, senza PM).
 func WaitingFor(ctx context.Context, tx pgx.Tx, memberID string, limit int) ([]Waiting, error) {

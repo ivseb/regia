@@ -93,7 +93,7 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if in.RankRoles != nil {
 		for _, r := range *in.RankRoles {
 			var ok bool
-			if err := tx.QueryRow(ctx, "select exists (select 1 from stakeholder_roles where key = $1)", r).Scan(&ok); err != nil {
+			if err := tx.QueryRow(ctx, "select exists (select 1 from roles where key = $1 and 'object' = any(scopes))", r).Scan(&ok); err != nil {
 				return st, err
 			}
 			if !ok {
@@ -506,10 +506,10 @@ func (s *Service) markMovable(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	for i, it := range items {
 		ids[i] = it.ID
 	}
-	rows, err := tx.Query(ctx, `select distinct sh.element_id::text from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+	rows, err := tx.Query(ctx, `select distinct sh.element_id::text from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		where sh.element_id = any($1::uuid[]) and r.key = any($2)
-		  and (sh.member_id = $3 or sh.group_id in (select member_groups($3)))`,
+		  and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $3)`,
 		ids, st.RankRoles, actor.MemberID)
 	if err != nil {
 		return err

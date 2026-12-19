@@ -51,8 +51,8 @@ func approverPool(ctx context.Context, tx pgx.Tx, st TimeSettings, memberID stri
 		        join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
 		        where tm.member_id = $1::uuid and not t.archived and t.manager_id is not null))
 		  or exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-		        where ra.space_id is null and ro.permissions && array['*', 'tenant.admin', 'finance.write']
-		          and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id)))))
+		        where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ro.permissions && array['*', 'tenant.admin', 'finance.write']
+		          and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)))
 		order by m.display_name`, memberID, st.ApproverMode, st.ApproverID)
 	if err != nil {
 		return nil, err

@@ -53,13 +53,14 @@ func (s *Service) ListRoles(ctx context.Context, tenantID string) ([]Role, error
 			select r.id, r.key, r.name, r.description, r.permissions, r.created_at,
 			  coalesce((select jsonb_agg(jsonb_build_object('assignment_id', ra.id, 'id', m.id, 'name', m.display_name, 'status', m.status) order by lower(m.display_name))
 			            from role_assignments ra join members m on m.tenant_id = ra.tenant_id and m.id = ra.member_id
-			            where ra.role_id = r.id and ra.space_id is null and m.status <> 'anonymized'), '[]'),
+			            where ra.role_id = r.id and ra.space_id is null and ra.element_id is null and ra.unit_id is null and m.status <> 'anonymized'), '[]'),
 			  coalesce((select jsonb_agg(jsonb_build_object('assignment_id', ra.id, 'id', g.id, 'name', g.name) order by lower(g.name))
 			            from role_assignments ra join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
-			            where ra.role_id = r.id and ra.space_id is null), '[]'),
+			            where ra.role_id = r.id and ra.space_id is null and ra.element_id is null and ra.unit_id is null), '[]'),
 			  coalesce((select array_agg(n.kind order by n.kind) from role_notices n
 			            where n.tenant_id = r.tenant_id and n.role_id = r.id and n.seen_at is null), '{}')
 			from roles r
+			where r.scopes && array['org', 'unit']
 			order by r.key is null, lower(r.name)`)
 		if err != nil {
 			return err
@@ -252,7 +253,7 @@ func (s *Service) Assign(ctx context.Context, a Actor, roleID, memberID, groupID
 	id := db.NewID()
 	err := s.tx(ctx, a, func(tx pgx.Tx) error {
 		var exists bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments where role_id = $1 and space_id is null
+		if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments where role_id = $1 and space_id is null and element_id is null and unit_id is null
 			and member_id is not distinct from $2::uuid and group_id is not distinct from $3::uuid)`,
 			roleID, sqlval.NullableTrim(memberID), sqlval.NullableTrim(groupID)).Scan(&exists); err != nil {
 			return err

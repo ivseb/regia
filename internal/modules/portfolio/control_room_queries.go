@@ -66,10 +66,10 @@ func RequestUnitSponsors(ctx context.Context, tx pgx.Tx, ids []string) ([]Reques
 	rows, err := tx.Query(ctx, `
 		select d.element_id::text, coalesce(u.name, ''),
 		       coalesce((select string_agg(coalesce(m.display_name, g.name, ou.name), ', ' order by coalesce(m.display_name, g.name, ou.name))
-		                 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'sponsor'
+		                 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'sponsor'
 		                 left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 		                 left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-		                 left join org_units ou on ou.tenant_id = sh.tenant_id and ou.id = sh.org_unit_id
+		                 left join org_units ou on ou.tenant_id = sh.tenant_id and ou.id = sh.holder_unit_id
 		                 where sh.element_id = d.element_id), '')
 		from ext_demand d left join org_units u on u.tenant_id = d.tenant_id and u.id = d.requesting_unit_id
 		where d.element_id = any($1::uuid[])`, ids)

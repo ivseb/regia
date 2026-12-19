@@ -645,8 +645,8 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 	}
 	rows, err := tx.Query(ctx, `select r.key, r.name from project_roles pr
-		join stakeholder_roles r on r.tenant_id = pr.tenant_id and r.id = pr.role_id
-		where pr.required and not exists (select 1 from stakeholders sh where sh.element_id = $1 and sh.role_id = pr.role_id)
+		join roles r on r.tenant_id = pr.tenant_id and r.id = pr.role_id
+		where pr.required and not exists (select 1 from role_assignments sh where sh.element_id = $1 and sh.role_id = pr.role_id)
 		order by pr.ordinal`, p.Project.ID)
 	if err != nil {
 		return nil, err

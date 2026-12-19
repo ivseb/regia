@@ -229,9 +229,9 @@ func DueReports(ctx context.Context, tx pgx.Tx, memberID string) ([]Report, erro
 		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where o.name = any($1) and sc.next_due is not null and coalesce(sc.frequency, $2) <> 'off'
 		  and sc.next_due - $3::int <= $4::date
-		  and exists (select 1 from stakeholders sh join stakeholder_roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
+		  and exists (select 1 from role_assignments sh join roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
 		              where sh.element_id = e.id and ro.key in ('project_manager', 'demand_manager')
-		                and (sh.member_id = $5 or sh.group_id in (select member_groups($5))))
+		                and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $5))
 		order by sc.next_due limit 100`, st.Phases, st.Frequency, st.ReminderDays, today, memberID)
 	if err != nil {
 		return nil, err

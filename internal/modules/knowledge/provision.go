@@ -35,7 +35,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		return err
 	}
 	for _, r := range []struct{ key, name string }{{RoleReviewer, "Revisore del documento"}, {RoleApprover, "Approvatore del documento"}} {
-		if err := exec(`insert into stakeholder_roles (tenant_id, id, key, name) values (app_tenant(), $1, $2, $3)
+		if err := exec(`insert into roles (tenant_id, id, key, name, scopes) values (app_tenant(), $1, $2, $3, '{object}')
 			on conflict do nothing`, db.NewID(), r.key, r.name); err != nil {
 			return err
 		}

@@ -112,7 +112,7 @@ func (s *Service) GateConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	if err := ph.Err(); err != nil {
 		return nil, err
 	}
-	roles, err := tx.Query(ctx, "select key, name from stakeholder_roles order by name")
+	roles, err := tx.Query(ctx, "select key, name from roles where 'object' = any(scopes) order by name")
 	if err != nil {
 		return nil, err
 	}

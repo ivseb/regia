@@ -509,16 +509,16 @@ func (s *Service) typeView(ctx context.Context, tx pgx.Tx, t PortalType) (*Porta
 }
 
 // mineSQL: le richieste di cui il membro $1 è segnalatore o richiedente.
-const mineSQL = `(e.reporter_id = $1 or exists (select 1 from stakeholders sh
-	join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'requester'
+const mineSQL = `(e.reporter_id = $1 or exists (select 1 from role_assignments sh
+	join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'requester'
 	where sh.element_id = e.id and sh.member_id = $1))`
 
 // involvedSQL: le richieste che la persona $1 vede nel portale. Sono le sue (mineSQL) e quelle in cui ha un
 // ruolo di sponsor o di referente di business, anche se non le ha aperte lei: le legge, senza poterle
 // modificare, ritirare o rimandare.
-const involvedSQL = `(` + mineSQL + ` or exists (select 1 from stakeholders sh2
-	join stakeholder_roles r2 on r2.tenant_id = sh2.tenant_id and r2.id = sh2.role_id and r2.key in ('sponsor', 'business_owner')
-	where sh2.element_id = e.id and (sh2.member_id = $1::uuid or sh2.group_id in (select member_groups($1::uuid)))))`
+const involvedSQL = `(` + mineSQL + ` or exists (select 1 from role_assignments sh2
+	join roles r2 on r2.tenant_id = sh2.tenant_id and r2.id = sh2.role_id and r2.key in ('sponsor', 'business_owner')
+	where sh2.element_id = e.id and assignment_held(sh2.member_id, sh2.group_id, sh2.holder_unit_id, $1::uuid)))`
 
 func (s *Service) myRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor, ps *PortalSettings) ([]MyRequest, error) {
 	rows, err := tx.Query(ctx, `
@@ -528,9 +528,9 @@ func (s *Service) myRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		         from activities a where a.element_id = e.id and a.kind = 'state' order by a.created_at desc, a.id desc limit 1), false),
 		       e.created_at, e.updated_at,
 		       exists (select 1 from clarifications cl where cl.element_id = e.id and cl.kind = 'ask' and cl.answered_at is null),
-		       case when `+mineSQL+` then '' else coalesce((select string_agg(distinct r3.name, ', ' order by r3.name) from stakeholders sh3
-		         join stakeholder_roles r3 on r3.tenant_id = sh3.tenant_id and r3.id = sh3.role_id and r3.key in ('sponsor', 'business_owner')
-		         where sh3.element_id = e.id and (sh3.member_id = $1::uuid or sh3.group_id in (select member_groups($1::uuid)))), '') end
+		       case when `+mineSQL+` then '' else coalesce((select string_agg(distinct r3.name, ', ' order by r3.name) from role_assignments sh3
+		         join roles r3 on r3.tenant_id = sh3.tenant_id and r3.id = sh3.role_id and r3.key in ('sponsor', 'business_owner')
+		         where sh3.element_id = e.id and assignment_held(sh3.member_id, sh3.group_id, sh3.holder_unit_id, $1::uuid)), '') end
 		from elements e
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.portal_enabled
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -745,12 +745,12 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	// Sponsor e referente di business: la richiesta la leggono nel portale, di sola lettura come chi decide.
 	if !mine && portale {
-		if err := tx.QueryRow(ctx, `select coalesce(string_agg(distinct r.name, ', ' order by r.name), '') from stakeholders sh
-			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key in ('sponsor', 'business_owner')
+		if err := tx.QueryRow(ctx, `select coalesce(string_agg(distinct r.name, ', ' order by r.name), '') from role_assignments sh
+			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key in ('sponsor', 'business_owner')
 			join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id
 			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.portal_enabled
 			where sh.element_id = $2 and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			  and (sh.member_id = $1::uuid or sh.group_id in (select member_groups($1::uuid)))`, actor.MemberID, el.ID).Scan(&myRole); err != nil {
+			  and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1::uuid)`, actor.MemberID, el.ID).Scan(&myRole); err != nil {
 			return nil, err
 		}
 		if myRole != "" {
@@ -924,7 +924,7 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	// Chi la segue: demand manager, project manager, PMO (persone o gruppi).
 	rows, err := tx.Query(ctx, `select r.name, coalesce(m.display_name, g.name, ''), coalesce(m.email, ''), coalesce(sh.group_id::text, '')
-		from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
 		where sh.element_id = $1 and r.key in ('demand_manager', 'project_manager', 'pmo', 'business_owner', 'sponsor')
@@ -1082,12 +1082,12 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		// Chi indicherà lo sponsor, finché manca: il demand manager che segue la richiesta, se c'è.
 		var hasSponsor bool
 		var dm, dmGroup string
-		if err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 				where sh.element_id = $1 and r.key = 'sponsor'),
-			coalesce((select m.display_name from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+			coalesce((select m.display_name from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 				join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 				where sh.element_id = $1 and r.key = 'demand_manager' order by m.display_name limit 1), ''),
-			coalesce((select g.name from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+			coalesce((select g.name from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 				join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
 				where sh.element_id = $1 and r.key = 'demand_manager' order by g.name limit 1), '')`, el.ID).Scan(&hasSponsor, &dm, &dmGroup); err != nil {
 			return nil, err
@@ -1260,7 +1260,7 @@ func groupContacts(ctx context.Context, tx pgx.Tx, groupID string, limit int) ([
 	rows, err := tx.Query(ctx, `select m.display_name, coalesce(m.email, '') from group_effective_members($1::uuid) gm(member_id)
 		join members m on m.id = gm.member_id and m.status = 'active' and m.member_type = 'standard'
 		where not exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			where ra.space_id is null and r.permissions && array['*', 'tenant.admin'] and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))
+			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and r.permissions && array['*', 'tenant.admin'] and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))
 		order by m.display_name limit $2`, groupID, limit)
 	if err != nil {
 		return nil, err
@@ -1297,8 +1297,8 @@ func requestDocs(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID s
 	}
 	rows, err := tx.Query(ctx, `select de.title, coalesce(pj.ref, ''), coalesce(ph.name, ''), d.status,
 		       coalesce(d.author_member_id = $1::uuid, false) or coalesce(d.author_group_id in (select member_groups($1::uuid)), false),
-		       exists (select 1 from stakeholders sh join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
-		         where sh.element_id = d.kb_page_id and (sh.member_id = $1::uuid or sh.group_id in (select member_groups($1::uuid)))),
+		       exists (select 1 from role_assignments sh join roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
+		         where sh.element_id = d.kb_page_id and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1::uuid)),
 		       coalesce(pe.ref, ''), coalesce(po.name, ''), coalesce(po.category, '')
 		from ext_deliverable d
 		join elements de on de.tenant_id = d.tenant_id and de.id = d.element_id and de.deleted_at is null
@@ -1312,8 +1312,8 @@ func requestDocs(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID s
 		  and not (d.status = 'pending' and pj.resolved_at is not null)
 		  and (d.project_id = $2 or d.project_id in (select pr.project_id from project_requests pr where pr.request_id = $2))
 		  and (d.author_member_id = $1::uuid or d.author_group_id in (select member_groups($1::uuid))
-		       or exists (select 1 from stakeholders sh join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
-		         where sh.element_id = d.kb_page_id and (sh.member_id = $1::uuid or sh.group_id in (select member_groups($1::uuid)))))
+		       or exists (select 1 from role_assignments sh join roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
+		         where sh.element_id = d.kb_page_id and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1::uuid)))
 		order by ph.ordinal nulls last, de.number`, actor.MemberID, requestID)
 	if err != nil {
 		return nil, err
@@ -1543,8 +1543,8 @@ func (s *Service) portalEdit(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	out := &PortalEdit{Entry: entry.Key, Title: el.Title, Data: data, Version: el.Version, Sent: sent}
 	if entry.Form.Sponsor.Mode == "requester" {
 		var id, name string
-		err := tx.QueryRow(ctx, `select m.id::text, m.display_name from stakeholders sh
-			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'sponsor'
+		err := tx.QueryRow(ctx, `select m.id::text, m.display_name from role_assignments sh
+			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'sponsor'
 			join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 			where sh.element_id = $1 order by m.display_name limit 1`, el.ID).Scan(&id, &name)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {

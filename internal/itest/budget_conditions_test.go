@@ -184,8 +184,8 @@ func TestControlsRemediation(t *testing.T) {
 
 	// Un iter che chiede un ruolo che la richiesta non ha: l'errore usa il nome del ruolo.
 	e.tx(func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `insert into stakeholders (tenant_id, element_id, role_id, member_id)
-			select app_tenant(), $1, r.id, $2 from stakeholder_roles r where r.key = 'sponsor'`, id, e.sponsor.member)
+		_, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, element_id, role_id, member_id)
+			select app_tenant(), $1, r.id, $2 from roles r where r.key = 'sponsor'`, id, e.sponsor.member)
 		return err
 	})
 	var policyID string

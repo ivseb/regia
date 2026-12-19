@@ -16,7 +16,7 @@ import (
 )
 
 // ---------------------------------------------------------------------
-// Ruoli sugli oggetti (stakeholder_roles): sponsor, PMO, demand manager... I processi li
+// Ruoli sugli oggetti (ruoli del catalogo con l'ambito «object»): sponsor, PMO, demand manager... I processi li
 // citano per chiave (passaggi, regole, approvazioni): la chiave non cambia, il nome sì.
 // ---------------------------------------------------------------------
 
@@ -45,12 +45,12 @@ func (s *Service) ListStakeholderRoles(ctx context.Context, tenantID string) ([]
 	err := s.read(ctx, tenantID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
 			select r.id, r.key, r.name, r.capabilities,
-			  (select count(distinct sh.element_id) from stakeholders sh where sh.role_id = r.id),
+			  (select count(distinct sh.element_id) from role_assignments sh where sh.role_id = r.id and sh.element_id is not null),
 			  coalesce((select jsonb_agg(distinct p.name) from process_definitions p
 			            join process_versions v on v.tenant_id = p.tenant_id and v.process_id = p.id and v.status in ('published', 'draft')
 			            where not p.archived and exists (select 1 from jsonb_path_query(v.definition, 'lax $.**') x
 			                                             where jsonb_typeof(x) = 'string' and x #>> '{}' = r.key)), '[]')
-			from stakeholder_roles r order by lower(r.name)`)
+			from roles r where 'object' = any(r.scopes) and r.key is not null order by lower(r.name)`)
 		if err != nil {
 			return err
 		}
@@ -91,7 +91,10 @@ func (s *Service) CreateStakeholderRole(ctx context.Context, a Actor, key, name 
 	}
 	id := db.NewID()
 	err := s.tx(ctx, a, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "insert into stakeholder_roles (tenant_id, id, key, name) values (app_tenant(), $1, $2, $3)", id, key, name); err != nil {
+		if err := checkRoleFree(ctx, tx, key, name); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "insert into roles (tenant_id, id, key, name, scopes) values (app_tenant(), $1, $2, $3, '{object}')", id, key, name); err != nil {
 			if isUnique(err) {
 				return invalid("key", "esiste già un ruolo con questa chiave")
 			}
@@ -100,6 +103,23 @@ func (s *Service) CreateStakeholderRole(ctx context.Context, a Actor, key, name 
 		return a.audit(ctx, tx, "stakeholder_role.create", "stakeholder_role", id, map[string]any{"key": key})
 	})
 	return id, err
+}
+
+// checkRoleFree verifica prima dell'inserimento che chiave e nome siano liberi nel catalogo dei ruoli: un
+// errore di unicità a metà transazione la lascerebbe inutilizzabile e non direbbe quale dei due correggere.
+func checkRoleFree(ctx context.Context, tx pgx.Tx, key, name string) error {
+	var keyTaken, nameTaken bool
+	if err := tx.QueryRow(ctx, "select exists (select 1 from roles where key = $1), exists (select 1 from roles where lower(name) = lower($2))",
+		key, name).Scan(&keyTaken, &nameTaken); err != nil {
+		return err
+	}
+	if keyTaken {
+		return invalid("key", "esiste già un ruolo con questa chiave")
+	}
+	if nameTaken {
+		return invalid("name", "esiste già un ruolo con questo nome")
+	}
+	return nil
 }
 
 // RenameStakeholderRole cambia il nome (la chiave resta: i processi la usano).
@@ -112,8 +132,11 @@ func (s *Service) RenameStakeholderRole(ctx context.Context, a Actor, id, name s
 		return invalid("name", "serve un nome")
 	}
 	return s.tx(ctx, a, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, "update stakeholder_roles set name = $2 where id = $1", id, name)
+		tag, err := tx.Exec(ctx, "update roles set name = $2 where id = $1 and 'object' = any(scopes)", id, name)
 		if err != nil {
+			if isUnique(err) {
+				return invalid("name", "esiste già un ruolo con questo nome")
+			}
 			return err
 		}
 		if tag.RowsAffected() == 0 {
@@ -261,7 +284,7 @@ func (s *Service) SetStakeholderRoleCapabilities(ctx context.Context, a Actor, i
 	c.AppointedBy = by
 	return s.tx(ctx, a, func(tx pgx.Tx) error {
 		var key string
-		if err := tx.QueryRow(ctx, "select key from stakeholder_roles where id = $1", id).Scan(&key); err != nil {
+		if err := tx.QueryRow(ctx, "select key from roles where id = $1 and 'object' = any(scopes) and key is not null", id).Scan(&key); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
@@ -272,7 +295,7 @@ func (s *Service) SetStakeholderRoleCapabilities(ctx context.Context, a Actor, i
 				return invalid("appointed_by", "un ruolo non può nominare se stesso")
 			}
 		}
-		if _, err := tx.Exec(ctx, "update stakeholder_roles set capabilities = $2::jsonb where id = $1", id, engine.MarshalRoleCaps(c)); err != nil {
+		if _, err := tx.Exec(ctx, "update roles set capabilities = $2::jsonb where id = $1", id, engine.MarshalRoleCaps(c)); err != nil {
 			return err
 		}
 		return a.audit(ctx, tx, "stakeholder_role.capabilities", "stakeholder_role", id, map[string]any{"key": key, "capabilities": json.RawMessage(engine.MarshalRoleCaps(c))})

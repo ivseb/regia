@@ -18,7 +18,7 @@ func MemberDisplayName(ctx context.Context, tx pgx.Tx, id string) (string, error
 // StakeholderRoleName è il nome del ruolo con quella chiave.
 func StakeholderRoleName(ctx context.Context, tx pgx.Tx, key string) (string, error) {
 	var n string
-	err := tx.QueryRow(ctx, `select name from stakeholder_roles where key = $1`, key).Scan(&n)
+	err := tx.QueryRow(ctx, `select name from roles where 'object' = any(scopes) and key = $1`, key).Scan(&n)
 	return n, err
 }
 

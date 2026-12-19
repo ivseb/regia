@@ -197,8 +197,8 @@ func setRole(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, role
 	if memberID == "" && groupID == "" {
 		return nil
 	}
-	tag, err := tx.Exec(ctx, `insert into stakeholders (tenant_id, element_id, role_id, member_id, group_id)
-		select app_tenant(), $1, r.id, $3, $4 from stakeholder_roles r where r.key = $2 on conflict do nothing`,
+	tag, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, element_id, role_id, member_id, group_id)
+		select app_tenant(), $1, r.id, $3, $4 from roles r where r.key = $2 on conflict do nothing`,
 		elementID, role, sqlval.Nullable(memberID), sqlval.Nullable(groupID))
 	if err != nil || tag.RowsAffected() == 0 {
 		return err
@@ -215,8 +215,8 @@ func holdersOf(ctx context.Context, tx pgx.Tx, roles []string, elements ...strin
 			if id == "" {
 				continue
 			}
-			rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, '') from stakeholders sh
-				join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+			rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, '') from role_assignments sh
+				join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 				where sh.element_id = $1 and r.key = $2`, id, role)
 			if err != nil {
 				return nil, err

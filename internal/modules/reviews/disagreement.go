@@ -60,7 +60,7 @@ func (s *Service) disputeActors(ctx context.Context, tx pgx.Tx, r *reviewRow) (a
 		rows, err := tx.Query(ctx, `select m.id::text from members m
 			where m.status = 'active' and m.member_type = 'standard'
 			  and exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-				where ra.space_id is null and ro.permissions && array['*', 'tenant.admin']
+				where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ro.permissions && array['*', 'tenant.admin']
 				  and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))`)
 		if err != nil {
 			return actors{}, err

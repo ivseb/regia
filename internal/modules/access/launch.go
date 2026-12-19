@@ -53,7 +53,7 @@ func (s *Service) snapshotRegia(ctx context.Context, tx pgx.Tx, c *Campaign) ([]
 			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 			join members m on m.tenant_id = ra.tenant_id and m.id = ra.member_id
 			left join accounts a on a.id = m.account_id
-			where ra.space_id is null and m.status in ('active', 'invited')
+			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and m.status in ('active', 'invited')
 			  and (cardinality($1::uuid[]) = 0 or r.id = any($1::uuid[]))
 			order by lower(m.display_name), lower(r.name)`, sc.Roles)
 		if err != nil {
@@ -78,7 +78,7 @@ func (s *Service) snapshotRegia(ctx context.Context, tx pgx.Tx, c *Campaign) ([]
 			       a.last_login_at, gm.expires_at,
 			       exists (select 1 from idp_group_mappings x where x.group_id = g.id),
 			       coalesce((select array_agg(r.name order by r.name) from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			                 where ra.group_id = g.id and ra.space_id is null), '{}')
+			                 where ra.group_id = g.id and ra.space_id is null and ra.element_id is null and ra.unit_id is null), '{}')
 			from group_members gm
 			join groups g on g.tenant_id = gm.tenant_id and g.id = gm.group_id
 			join members m on m.tenant_id = gm.tenant_id and m.id = gm.member_id
@@ -111,7 +111,7 @@ func (s *Service) snapshotRegia(ctx context.Context, tx pgx.Tx, c *Campaign) ([]
 			from role_assignments ra
 			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 			join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
-			where ra.space_id is null
+			where ra.space_id is null and ra.element_id is null and ra.unit_id is null
 			  and (cardinality($1::uuid[]) = 0 or g.id = any($1::uuid[]))
 			  and (cardinality($2::uuid[]) = 0 or r.id = any($2::uuid[]))
 			order by lower(g.name), lower(r.name)`, sc.Groups, sc.Roles)
@@ -136,12 +136,12 @@ func (s *Service) snapshotRegia(ctx context.Context, tx pgx.Tx, c *Campaign) ([]
 	if hasPart(sc, PartExternals) {
 		rows, err := tx.Query(ctx, `
 			select m.id::text, m.display_name, coalesce(nullif(m.email, ''), a.email, ''), m.member_type, m.origin, m.status, a.last_login_at,
-			       m.access_until, (select count(*) from stakeholders sh where sh.member_id = m.id)
+			       m.access_until, (select count(*) from role_assignments sh where sh.member_id = m.id and sh.element_id is not null)
 			from members m left join accounts a on a.id = m.account_id
 			where m.status in ('active', 'invited')
-			  and not exists (select 1 from role_assignments ra where ra.space_id is null and ra.member_id = m.id)
+			  and not exists (select 1 from role_assignments ra where ra.space_id is null and ra.element_id is null and ra.unit_id is null and assignment_held(ra.member_id, null::uuid, ra.holder_unit_id, m.id))
 			  and not exists (select 1 from role_assignments ra join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
-			                  where ra.space_id is null and g.system_kind is null and ra.group_id in (select member_groups(m.id)))
+			                  where ra.space_id is null and ra.element_id is null and ra.unit_id is null and g.system_kind is null and ra.group_id in (select member_groups(m.id)))
 			order by lower(m.display_name)`)
 		if err != nil {
 			return nil, err

@@ -281,7 +281,7 @@ func (s *Service) validateLinked(ctx context.Context, tx pgx.Tx, w *Workflow, ty
 	if len(refs) == 0 {
 		return ps, nil
 	}
-	rows, err := tx.Query(ctx, `select key, name from stakeholder_roles order by name`)
+	rows, err := tx.Query(ctx, `select key, name from roles where 'object' = any(scopes) order by name`)
 	if err != nil {
 		return nil, err
 	}

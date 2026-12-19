@@ -67,8 +67,9 @@ func HasAuditorRole(ctx context.Context, tx pgx.Tx, memberID string) (bool, erro
 	err := tx.QueryRow(ctx, `select exists (
 				select 1 from role_assignments ra
 				join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-				where ra.space_id is null and r.key = 'auditor'
-				  and (ra.member_id = $1 or ra.group_id in (select member_groups($1))))`, memberID).Scan(&has)
+				where ra.space_id is null and ra.element_id is null and ra.unit_id is null and r.key = 'auditor'
+				  and assignment_active(ra.valid_from, ra.expires_at)
+				  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1))`, memberID).Scan(&has)
 	return has, err
 }
 

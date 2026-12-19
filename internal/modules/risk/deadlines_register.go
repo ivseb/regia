@@ -25,7 +25,7 @@ func registerDeadlines() {
  from ext_risk x join elements e on e.tenant_id=x.tenant_id and e.id=x.element_id
  left join options o on o.tenant_id=e.tenant_id and o.id=e.state_id
  left join lateral (select coalesce(m.display_name,g.name) as name,sh.member_id::text as uid
-  from stakeholders sh join stakeholder_roles sr on sr.tenant_id=sh.tenant_id and sr.id=sh.role_id
+  from role_assignments sh join roles sr on sr.tenant_id=sh.tenant_id and sr.id=sh.role_id
   left join members m on m.tenant_id=sh.tenant_id and m.id=sh.member_id
   left join groups g on g.tenant_id=sh.tenant_id and g.id=sh.group_id
   where sh.tenant_id=e.tenant_id and sh.element_id=e.id and sr.key=$1 order by sh.member_id limit 1) owners on true

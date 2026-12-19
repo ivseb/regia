@@ -32,7 +32,7 @@ type Settings struct {
 	CanEdit        bool      `json:"can_edit"`
 }
 
-// Role è un ruolo del progetto: un ruolo per oggetto (stakeholder_roles) con le sue regole.
+// Role è un ruolo del progetto: un ruolo assegnabile sugli elementi (ambito «object» del catalogo dei ruoli) con le sue regole.
 type Role struct {
 	Key                string `json:"key"`
 	Name               string `json:"name"`
@@ -55,7 +55,7 @@ func GetSettings(ctx context.Context, tx pgx.Tx) (*Settings, error) {
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `select r.key, r.name, pr.required, pr.inherit_from_request from project_roles pr
-		join stakeholder_roles r on r.tenant_id = pr.tenant_id and r.id = pr.role_id order by pr.ordinal, r.name`)
+		join roles r on r.tenant_id = pr.tenant_id and r.id = pr.role_id order by pr.ordinal, r.name`)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +75,7 @@ func (s *Service) SettingsFor(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	st.CanEdit = actor.Has("tenant.admin")
-	rows, err := tx.Query(ctx, `select key, name from stakeholder_roles order by name`)
+	rows, err := tx.Query(ctx, `select key, name from roles where 'object' = any(scopes) and key is not null order by name`)
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +147,7 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		for i, r := range in.Roles {
 			tag, err := tx.Exec(ctx, `insert into project_roles (tenant_id, role_id, required, inherit_from_request, ordinal)
-				select app_tenant(), id, $2, $3, $4 from stakeholder_roles where key = $1 on conflict do nothing`,
+				select app_tenant(), id, $2, $3, $4 from roles where key = $1 on conflict do nothing`,
 				r.Key, r.Required, r.InheritFromRequest, i)
 			if err != nil {
 				return nil, err

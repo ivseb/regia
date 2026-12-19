@@ -72,8 +72,8 @@ func AwaitedImpacts(ctx context.Context, tx pgx.Tx, requestID, nudgeKind, nudgeE
 			and (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id))
 		left join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
 		left join members tl on tl.tenant_id = t.tenant_id and tl.id = t.manager_id and tl.status = 'active'
-		left join lateral (select m.id, m.display_name from stakeholders sh
-			join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'team_lead'
+		left join lateral (select m.id, m.display_name from role_assignments sh
+			join roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'team_lead'
 			join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id and m.status = 'active'
 			where sh.element_id = e.id order by sh.created_at limit 1) ref on true
 		where x.request_id = $1 and x.estimate_effort_days is null and coalesce(o.category, '') not in ('done', 'cancelled')

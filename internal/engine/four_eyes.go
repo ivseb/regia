@@ -164,7 +164,9 @@ func memberActor(ctx context.Context, tx pgx.Tx, memberID string) (Actor, error)
 	err := tx.QueryRow(ctx, `select coalesce(array_agg(distinct p), '{}') from (
 		select unnest(r.permissions) p from role_assignments ra
 		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		where ra.space_id is null and (ra.member_id = $1::uuid or ra.group_id in (select member_groups($1::uuid)))) x`, memberID).Scan(&perms)
+		where ra.space_id is null and ra.element_id is null and ra.unit_id is null
+		  and assignment_active(ra.valid_from, ra.expires_at)
+		  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1::uuid)) x`, memberID).Scan(&perms)
 	if err != nil {
 		return Actor{}, err
 	}
@@ -184,8 +186,9 @@ func (f *FourEyes) approvers(ctx context.Context, tx pgx.Tx, h *Sensitive, key, 
 		select m.id::text from members m
 		where m.status = 'active' and m.member_type not in ('requester', 'service')
 		  and (exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		               where ra.space_id is null and r.permissions && $1::text[]
-		                 and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))
+		               where ra.space_id is null and ra.element_id is null and ra.unit_id is null and r.permissions && $1::text[]
+		                 and assignment_active(ra.valid_from, ra.expires_at)
+		                 and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))
 		    or exists (select 1 from config_owners o where o.area = $2
 		               and (o.member_id = m.id or o.group_id in (select member_groups(m.id)))
 		               and (o.kind = '' or (o.kind = $3 and o.key = $4))))`,

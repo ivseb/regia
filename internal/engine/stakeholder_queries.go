@@ -21,7 +21,7 @@ func ConfidentialHolderOK(ctx context.Context, tx pgx.Tx, elementID, memberID, g
 		err = tx.QueryRow(ctx, `select conf_can_see($1::uuid, $2::uuid)`, *root, memberID).Scan(&ok)
 	} else {
 		err = tx.QueryRow(ctx, `select exists (select 1 from element_visibility where element_id = $1 and group_id::text = $2)
-			or exists (select 1 from stakeholders where element_id = $1 and group_id::text = $2)`, *root, groupID).Scan(&ok)
+			or exists (select 1 from role_assignments where element_id = $1 and group_id::text = $2)`, *root, groupID).Scan(&ok)
 	}
 	if err != nil {
 		return err
@@ -35,9 +35,9 @@ func ConfidentialHolderOK(ctx context.Context, tx pgx.Tx, elementID, memberID, g
 
 // RoleLosers elenca chi ha il ruolo e lo perderebbe sostituendolo con la persona o il gruppo indicati.
 func RoleLosers(ctx context.Context, tx pgx.Tx, elementID, role, memberID, groupID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, sh.group_id::text) from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		where sh.element_id = $1 and r.key = $2
+	rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, sh.group_id::text) from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		where sh.element_id = $1 and r.key = $2 and (sh.member_id is not null or sh.group_id is not null)
 		  and not (sh.member_id is not null and sh.member_id::text = $3)
 		  and not (sh.group_id is not null and sh.group_id::text = $4)`, elementID, role, memberID, groupID)
 	if err != nil {
@@ -87,7 +87,7 @@ type ProjectRoleKey struct {
 // ProjectRoles legge i ruoli delle impostazioni dei progetti, nell'ordine scelto.
 func ProjectRoles(ctx context.Context, tx pgx.Tx) ([]ProjectRoleKey, error) {
 	rows, err := tx.Query(ctx, `select r.key, pr.required from project_roles pr
-		join stakeholder_roles r on r.tenant_id = pr.tenant_id and r.id = pr.role_id order by pr.ordinal, r.key`)
+		join roles r on r.tenant_id = pr.tenant_id and r.id = pr.role_id order by pr.ordinal, r.key`)
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +115,7 @@ func ApprovalPolicyRoles(ctx context.Context, tx pgx.Tx, typeID string) ([]strin
 
 // StakeholderRoleChoices elenca i ruoli dell'organizzazione per nome.
 func StakeholderRoleChoices(ctx context.Context, tx pgx.Tx) ([]StakeholderRoleChoice, error) {
-	rows, err := tx.Query(ctx, `select key, name from stakeholder_roles order by name`)
+	rows, err := tx.Query(ctx, `select key, name from roles where 'object' = any(scopes) order by name`)
 	if err != nil {
 		return nil, err
 	}

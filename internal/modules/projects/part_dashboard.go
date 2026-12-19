@@ -178,9 +178,9 @@ func (s *Service) GetMyParts(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		join elements p on p.tenant_id = w.tenant_id and p.id = w.project_id and p.deleted_at is null
 		left join options po on po.tenant_id = p.tenant_id and po.id = p.state_id
 		where coalesce(o.category, '') not in ('done', 'cancelled') and coalesce(po.category, '') not in ('done', 'cancelled')
-		  and exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		  and exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		    where sh.element_id = w.element_id and r.key = any($2)
-		      and (sh.member_id = $1::uuid or sh.group_id in (select member_groups($1::uuid))))
+		      and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1::uuid))
 		order by p.number, e.number limit 200`, actor.MemberID, roles)
 	if err != nil {
 		return nil, err
@@ -254,9 +254,9 @@ func followsAPart(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID 
 	var ok bool
 	err = tx.QueryRow(ctx, `select exists (select 1 from ext_work_package w
 		join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null
-		join stakeholders sh on sh.tenant_id = w.tenant_id and sh.element_id = w.element_id
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = any($3)
-		where w.project_id = $1::uuid and (sh.member_id = $2::uuid or sh.group_id in (select member_groups($2::uuid))))`,
+		join role_assignments sh on sh.tenant_id = w.tenant_id and sh.element_id = w.element_id
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = any($3)
+		where w.project_id = $1::uuid and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $2::uuid))`,
 		projectID, actor.MemberID, roles).Scan(&ok)
 	return ok, err
 }

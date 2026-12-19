@@ -211,7 +211,7 @@ func TestLinkedRules(t *testing.T) {
 	if rtitle != "Home lab" || rbody != "Il laboratorio di casa" || rstate != "Bozza" {
 		t.Fatalf("richiesta d'origine: %q %q %q", rtitle, rbody, rstate)
 	}
-	if n := count(`select count(*) from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+	if n := count(`select count(*) from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		where sh.element_id::text = $1 and r.key = 'sponsor' and sh.member_id::text = $2`, rid, spo.member); n != 1 {
 		t.Fatalf("la richiesta d'origine ha lo stesso sponsor del progetto: %d", n)
 	}

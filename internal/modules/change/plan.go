@@ -43,8 +43,8 @@ func (s *Service) canEditPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor
 
 // planWho: chi compila il piano, per nome: change manager, poi i responsabili; senza nessuno, vuoto.
 func (s *Service) planWho(ctx context.Context, tx pgx.Tx, elementID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select distinct coalesce(m.display_name, g.name) from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = any($2)
+	rows, err := tx.Query(ctx, `select distinct coalesce(m.display_name, g.name) from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = any($2)
 		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
 		where sh.element_id = $1 and coalesce(m.display_name, g.name) is not null order by 1 limit 6`,

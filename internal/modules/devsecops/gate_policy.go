@@ -553,7 +553,7 @@ func loadApprovers(ctx context.Context, tx pgx.Tx) ([]GateApprover, error) {
 			case a.Member != "":
 				_ = tx.QueryRow(ctx, "select display_name from members where id::text = $1", a.Member).Scan(&g.Name)
 			case a.Role != "":
-				_ = tx.QueryRow(ctx, "select name from stakeholder_roles where key = $1", a.Role).Scan(&g.Name)
+				_ = tx.QueryRow(ctx, "select name from roles where key = $1", a.Role).Scan(&g.Name)
 			}
 			out = append(out, g)
 		}
@@ -579,7 +579,7 @@ func (s *Service) SaveApprovers(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if a.Member != "" {
 			err = tx.QueryRow(ctx, "select exists (select 1 from members where id::text = $1 and status = 'active')", a.Member).Scan(&ok)
 		} else {
-			err = tx.QueryRow(ctx, "select exists (select 1 from stakeholder_roles where key = $1)", a.Role).Scan(&ok)
+			err = tx.QueryRow(ctx, "select exists (select 1 from roles where key = $1 and 'object' = any(scopes))", a.Role).Scan(&ok)
 		}
 		if err != nil {
 			return nil, err

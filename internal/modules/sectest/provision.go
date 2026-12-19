@@ -70,8 +70,12 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		{RoleOwner, "Responsabile del test di sicurezza"},
 		{RoleTest, "Esecutore del test di sicurezza"},
 	} {
-		if err := exec(`insert into stakeholder_roles (tenant_id, id, key, name) values (app_tenant(), $1, $2, $3) on conflict do nothing`,
+		if err := exec(`insert into roles (tenant_id, id, key, name, capabilities, scopes) values (app_tenant(), $1, $2, $3, '{}', '{object}') on conflict do nothing`,
 			db.NewID(), r.key, i18n.Name(lang, r.name)); err != nil {
+			return err
+		}
+		// Se la chiave esiste già come ruolo di sistema, il ruolo diventa assegnabile anche sugli elementi.
+		if err := exec(`update roles set scopes = array(select distinct unnest(scopes || '{object}')) where key = $1`, r.key); err != nil {
 			return err
 		}
 	}

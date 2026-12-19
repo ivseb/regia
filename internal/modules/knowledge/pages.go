@@ -318,8 +318,8 @@ func (s *Service) GetPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	}
 	people := func(role string) ([]Person, error) {
 		rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, sh.group_id::text), coalesce(m.display_name, g.name, '')
-			from stakeholders sh
-			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
+			from role_assignments sh
+			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
 			left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 			left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
 			where sh.element_id = $1 order by 2`, el.ID, role)
@@ -880,9 +880,9 @@ func (s *Service) Home(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Hom
 		return nil, err
 	}
 	if actor.MemberID != "" {
-		if h.ToReviewFor, err = list(`o.category = 'in_progress' and exists (select 1 from stakeholders sh
-			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key in ('doc_reviewer', 'doc_approver')
-			where sh.element_id = e.id and (sh.member_id = $2 or sh.group_id in (select member_groups($2))))`,
+		if h.ToReviewFor, err = list(`o.category = 'in_progress' and exists (select 1 from role_assignments sh
+			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key in ('doc_reviewer', 'doc_approver')
+			where sh.element_id = e.id and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $2))`,
 			"e.updated_at desc", 10, actor.MemberID); err != nil {
 			return nil, err
 		}

@@ -285,7 +285,7 @@ func Validate(w *Workflow) []Problem {
 // politiche di approvazione.
 func (s *Service) validateRefs(ctx context.Context, tx pgx.Tx, w *Workflow, typeID string) ([]Problem, error) {
 	ps := []Problem{}
-	rows, err := tx.Query(ctx, "select key from stakeholder_roles")
+	rows, err := tx.Query(ctx, "select key from roles where 'object' = any(scopes)")
 	if err != nil {
 		return nil, err
 	}

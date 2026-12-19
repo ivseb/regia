@@ -299,8 +299,8 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	_ = tx.QueryRow(ctx, `select coalesce(u.name, '') from ext_demand d left join org_units u on u.tenant_id = d.tenant_id and u.id = d.requesting_unit_id
 		where d.element_id = $1`, req.ID).Scan(&unit)
 	var requesterID string
-	_ = tx.QueryRow(ctx, `select m.id::text, m.display_name from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'requester'
+	_ = tx.QueryRow(ctx, `select m.id::text, m.display_name from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'requester'
 		join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 		where sh.element_id = $1 limit 1`, req.ID).Scan(&requesterID, &requester)
 
@@ -482,8 +482,8 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	const hasImpacts = ` and exists (select 1 from ext_impact x join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) where x.request_id = e.id)`
 	if requesterID != "" {
-		if err := more("stesso richiedente", `select e.id::text from stakeholders sh
-			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'requester'
+		if err := more("stesso richiedente", `select e.id::text from role_assignments sh
+			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'requester'
 			join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 			where sh.member_id = $1 and e.id <> $2`+hasImpacts+` order by e.created_at desc limit 5`, requesterID, req.ID); err != nil {
 			return "", nil, nil, err

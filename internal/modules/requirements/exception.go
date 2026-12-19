@@ -206,7 +206,7 @@ func (s *Service) UpdatePolicy(ctx context.Context, tx pgx.Tx, actor engine.Acto
 				var err error
 				switch {
 				case a.Role != "":
-					err = tx.QueryRow(ctx, "select exists (select 1 from stakeholder_roles where key = $1)", a.Role).Scan(&ok)
+					err = tx.QueryRow(ctx, "select exists (select 1 from roles where key = $1 and 'object' = any(scopes))", a.Role).Scan(&ok)
 				case a.Body != "":
 					err = tx.QueryRow(ctx, "select exists (select 1 from governance_bodies where kind = $1 and not archived)", a.Body).Scan(&ok)
 				default:

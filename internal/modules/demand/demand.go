@@ -35,7 +35,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	})
 	eng.Guard("sponsor", func(ctx context.Context, tx pgx.Tx, el *engine.Element) error {
 		var n int
-		if err := tx.QueryRow(ctx, `select count(*) from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		if err := tx.QueryRow(ctx, `select count(*) from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 			where sh.element_id = $1 and r.key = 'sponsor'`, el.ID).Scan(&n); err != nil {
 			return err
 		}

@@ -66,8 +66,8 @@ func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
         and not(e.space_id=any($1::uuid[])) and ($6::uuid[] is null or e.id=any($6))
         and ($2='' or strpos(lower(concat_ws(' ', e.ref,e.title,o.name)),lower($2))>0 or exists(
-          select 1 from stakeholders sh
-          join stakeholder_roles r on r.tenant_id=sh.tenant_id and r.id=sh.role_id
+          select 1 from role_assignments sh
+          join roles r on r.tenant_id=sh.tenant_id and r.id=sh.role_id
           left join members m on m.tenant_id=sh.tenant_id and m.id=sh.member_id
           left join groups g on g.tenant_id=sh.tenant_id and g.id=sh.group_id
           where sh.element_id=e.id and (r.key='project_manager' or r.key=any($3::text[]))
@@ -134,8 +134,8 @@ func (s *Service) projectSummaries(ctx context.Context, tx pgx.Tx, actor engine.
 		if err := tx.QueryRow(ctx, `select
 			string_agg(coalesce(m.display_name,g.name),', ' order by sh.created_at) filter(where r.key='project_manager'),
 			coalesce(string_agg(r.name || ' · ' || coalesce(m.display_name,g.name),', ' order by sh.created_at) filter(where r.key<>'project_manager'),'')
-			from stakeholders sh
-			join stakeholder_roles r on r.tenant_id=sh.tenant_id and r.id=sh.role_id
+			from role_assignments sh
+			join roles r on r.tenant_id=sh.tenant_id and r.id=sh.role_id
 			left join members m on m.tenant_id=sh.tenant_id and m.id=sh.member_id
 			left join groups g on g.tenant_id=sh.tenant_id and g.id=sh.group_id
 			where sh.element_id=$1 and (r.key='project_manager' or r.key=any($2::text[]))`, el.ID, roles).Scan(&sm.PM, &sm.Coordinators); err != nil {

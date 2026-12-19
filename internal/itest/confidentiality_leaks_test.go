@@ -275,7 +275,7 @@ func TestRiservatezzaChiLaToglie(t *testing.T) {
 	off(e.ed, http.StatusForbidden)
 	// Il responsabile: chi ha un ruolo di responsabilità sull'elemento, o chi ce l'ha assegnato.
 	off(resp, http.StatusForbidden)
-	exec(`insert into stakeholders (tenant_id, element_id, role_id, member_id) select $1, $2, id, $3 from stakeholder_roles where tenant_id = $1 and key = 'demand_manager'`, e.tid, id, resp.member)
+	exec(`insert into role_assignments (tenant_id, element_id, role_id, member_id) select $1, $2, id, $3 from roles where tenant_id = $1 and key = 'demand_manager'`, e.tid, id, resp.member)
 	off(resp, http.StatusOK)
 	on(e.admin)
 	off(incaricato, http.StatusForbidden)

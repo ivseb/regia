@@ -566,7 +566,7 @@ func seedModules(ctx context.Context, d *db.DB, x *ids, r *refs, rnd *rand.Rand,
 		nil, x.admin, nil, nil, nil, nil, fmt.Sprintf(`{"urgenza":%q}`, x.urgency[0]), big.created, now.Add(-time.Hour))
 	g.add("ext_demand", []string{"tenant_id", "element_id", "requesting_unit_id", "driver", "is_mandatory", "estimate_low_cents", "estimate_high_cents", "currency"},
 		x.tenant, big.id, x.units[0], "strategic", false, int64(200_000_000), int64(300_000_000), "EUR")
-	g.add("stakeholders", []string{"tenant_id", "element_id", "role_id", "member_id", "group_id"}, x.tenant, big.id, x.roles["requester"], x.admin, nil)
+	g.add("role_assignments", []string{"tenant_id", "element_id", "role_id", "member_id", "group_id"}, x.tenant, big.id, x.roles["requester"], x.admin, nil)
 	var bigImpacts []string
 	for k := 0; k < 30; k++ {
 		bigImpacts = append(bigImpacts, addImpact(big, r.apps[k], "In realizzazione", big.created))

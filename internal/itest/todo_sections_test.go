@@ -238,7 +238,7 @@ func TestTodoRequestsToAdvance(t *testing.T) {
 	// una sola persona, e il resto del gruppo non ne trova traccia.
 	r3 := newReq("Acquisizione riservata")
 	u["admin"].do("PUT", "/api/v1/elements/"+r3+"/stakeholders/demand_manager", map[string]any{"reason": "prova", "member_id": u["dm1"].member}, http.StatusOK)
-	if _, err := needDB(t).Owner.Exec(context.Background(), `delete from stakeholders where tenant_id = $1 and element_id = $2 and group_id is not null`, e.ten.TenantID, r3); err != nil {
+	if _, err := needDB(t).Owner.Exec(context.Background(), `delete from role_assignments where tenant_id = $1 and element_id = $2 and group_id is not null`, e.ten.TenantID, r3); err != nil {
 		t.Fatal(err)
 	}
 	u["admin"].do("PUT", "/api/v1/elements/"+r3+"/confidential", map[string]any{"on": true, "members": []string{u["dm1"].member}}, http.StatusOK)
@@ -287,8 +287,8 @@ func TestTodoProjectsSALAndProposals(t *testing.T) {
 	}
 
 	// Senza PM la voce e la notifica vanno al PMO.
-	if _, err := needDB(t).Owner.Exec(context.Background(), `delete from stakeholders where tenant_id = $1 and element_id = $2
-		and role_id = (select id from stakeholder_roles where tenant_id = $1 and key = 'project_manager')`, e.ten.TenantID, pid); err != nil {
+	if _, err := needDB(t).Owner.Exec(context.Background(), `delete from role_assignments where tenant_id = $1 and element_id = $2
+		and role_id = (select id from roles where tenant_id = $1 and key = 'project_manager')`, e.ten.TenantID, pid); err != nil {
 		t.Fatal(err)
 	}
 	if e.find("pmo", "projects", claim["key"].(string)) == nil || e.count("pm", "projects") != 0 {

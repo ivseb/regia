@@ -298,7 +298,7 @@ func managersOf(ctx context.Context, tx pgx.Tx, policyID, perm string, fallback 
 // managers: ruoli che concedono il permesso (senza «*», salvo che serva tenant.admin o che
 // nessun altro ruolo lo conceda) e gruppi che hanno uno di quei ruoli.
 func managers(ctx context.Context, tx pgx.Tx, perm string) ([]Manager, error) {
-	rows, err := tx.Query(ctx, `select r.id::text, r.name, r.permissions from roles r order by lower(r.name)`)
+	rows, err := tx.Query(ctx, `select r.id::text, r.name, r.permissions from roles r where r.scopes && array['org', 'unit'] order by lower(r.name)`)
 	if err != nil {
 		return nil, err
 	}
@@ -338,7 +338,7 @@ func managers(ctx context.Context, tx pgx.Tx, perm string) ([]Manager, error) {
 	}
 	grows, err := tx.Query(ctx, `select distinct g.name from role_assignments ra
 		join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
-		where ra.role_id::text = any($1) and ra.space_id is null order by g.name`, ids)
+		where ra.role_id::text = any($1) and ra.space_id is null and ra.element_id is null and ra.unit_id is null order by g.name`, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -557,7 +557,7 @@ func approverNames(ctx context.Context, tx pgx.Tx, rules ...[]Rule) (map[string]
 		_, err = pgx.ForEachRow(rows, []any{&k, &n}, func() error { out[prefix+k] = n; return nil })
 		return err
 	}
-	if err := add("role:", `select key, name from stakeholder_roles where key = any($1)`, roles); err != nil {
+	if err := add("role:", `select key, name from roles where 'object' = any(scopes) and key = any($1)`, roles); err != nil {
 		return nil, err
 	}
 	// Un organo preciso ha il suo nome (anche se archiviato: resta riconoscibile); un tipo, i nomi
@@ -596,7 +596,7 @@ func Approvers(ctx context.Context, tx pgx.Tx, actor engine.Actor) (roles, bodie
 		}
 		return pgx.CollectRows(rows, pgx.RowToStructByPos[Choice])
 	}
-	if roles, err = collect(`select key, name from stakeholder_roles order by lower(name)`); err != nil {
+	if roles, err = collect(`select key, name from roles where 'object' = any(scopes) order by lower(name)`); err != nil {
 		return nil, nil, nil, err
 	}
 	if bodies, err = collect(`select id::text, name from governance_bodies where not archived order by lower(name), id`); err != nil {

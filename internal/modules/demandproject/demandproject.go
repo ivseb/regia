@@ -180,13 +180,14 @@ func applyRoles(ctx context.Context, tx pgx.Tx, lang string, res *Result) error 
 		by = append(by, "body:"+k)
 	}
 	pmoName := pick(lang, "PMO di progetto", "Project PMO")
-	ok, err := exists(ctx, tx, `select exists (select 1 from stakeholder_roles where key = $1)`, roleProjectPMO)
+	ok, err := exists(ctx, tx, `select exists (select 1 from roles where key = $1 and 'object' = any(scopes))`, roleProjectPMO)
 	if err != nil {
 		return err
 	}
 	if !ok {
 		caps := engine.MarshalRoleCaps(engine.RoleCaps{Plans: true, Single: true, ManagesDocuments: true, AppointedBy: by})
-		if _, err := tx.Exec(ctx, `insert into stakeholder_roles (tenant_id, id, key, name, capabilities) values (app_tenant(), $1, $2, $3, $4::jsonb)`,
+		if _, err := tx.Exec(ctx, `insert into roles (tenant_id, id, key, name, capabilities, scopes) values (app_tenant(), $1, $2, $3, $4::jsonb, '{object}')
+			on conflict do nothing`,
 			db.NewID(), roleProjectPMO, pmoName, caps); err != nil {
 			return err
 		}
@@ -194,18 +195,19 @@ func applyRoles(ctx context.Context, tx pgx.Tx, lang string, res *Result) error 
 	res.add("setting", roleProjectPMO, pick(lang, "Ruolo: ", "Role: ")+pmoName, !ok)
 	// È tra i ruoli che l'editor propone sul progetto, dopo quelli che ci sono già.
 	if _, err := tx.Exec(ctx, `insert into project_roles (tenant_id, role_id, required, inherit_from_request, ordinal)
-		select app_tenant(), id, false, false, coalesce((select max(ordinal) + 1 from project_roles), 0) from stakeholder_roles where key = $1
+		select app_tenant(), id, false, false, coalesce((select max(ordinal) + 1 from project_roles), 0) from roles where key = $1
 		on conflict do nothing`, roleProjectPMO); err != nil {
 		return err
 	}
 	// PM d'area: più persone sullo stesso progetto, ciascuna sul suo work package; lo nomina il referente del team.
 	areaName := pick(lang, "PM d'area", "Area PM")
-	ok, err = exists(ctx, tx, `select exists (select 1 from stakeholder_roles where key = $1)`, roleAreaPM)
+	ok, err = exists(ctx, tx, `select exists (select 1 from roles where key = $1 and 'object' = any(scopes))`, roleAreaPM)
 	if err != nil {
 		return err
 	}
 	if !ok {
-		if _, err := tx.Exec(ctx, `insert into stakeholder_roles (tenant_id, id, key, name, capabilities) values (app_tenant(), $1, $2, $3, $4::jsonb)`,
+		if _, err := tx.Exec(ctx, `insert into roles (tenant_id, id, key, name, capabilities, scopes) values (app_tenant(), $1, $2, $3, $4::jsonb, '{object}')
+			on conflict do nothing`,
 			db.NewID(), roleAreaPM, areaName, engine.DefaultCapsJSON(roleAreaPM)); err != nil {
 			return err
 		}

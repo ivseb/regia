@@ -129,10 +129,11 @@ func mayRemindAsProjectManager(ctx context.Context, tx pgx.Tx, memberID, element
 	err := tx.QueryRow(ctx, `select exists (
 		select 1 from relations r
 		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'documents'
-		join stakeholders sh on sh.tenant_id = r.tenant_id and sh.element_id = r.target_id
-		join stakeholder_roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id and ro.key in ('project_manager', 'pmo')
+		join role_assignments sh on sh.tenant_id = r.tenant_id and sh.element_id = r.target_id
+			and assignment_active(sh.valid_from, sh.expires_at)
+		join roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id and ro.key in ('project_manager', 'pmo')
 		where r.source_id = $1
-		  and (sh.member_id = $2 or sh.group_id in (select member_groups($2))))`, elementID, memberID).Scan(&ok)
+		  and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $2))`, elementID, memberID).Scan(&ok)
 	return ok, err
 }
 

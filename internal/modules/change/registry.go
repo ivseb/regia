@@ -140,9 +140,9 @@ func (s *Service) attachApplications(ctx context.Context, tx pgx.Tx, elementID s
 		elementID, apps, RelConcerns); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `insert into stakeholders (tenant_id, element_id, role_id, member_id, group_id)
-		select app_tenant(), $1, sh.role_id, sh.member_id, sh.group_id from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $3
+	_, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, element_id, role_id, member_id, group_id, holder_unit_id)
+		select app_tenant(), $1, sh.role_id, sh.member_id, sh.group_id, sh.holder_unit_id from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $3
 		where sh.element_id::text = any($2) on conflict do nothing`, elementID, apps, RoleApplicationOwn)
 	return err
 }

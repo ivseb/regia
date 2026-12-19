@@ -263,7 +263,7 @@ func (s *Service) ProcessMeta(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 		}
 		return pgx.CollectRows(rows, pgx.RowToStructByPos[NamedKey])
 	}
-	if m.Roles, err = collect(`select key, name from stakeholder_roles order by name`); err != nil {
+	if m.Roles, err = collect(`select key, name from roles where 'object' = any(scopes) order by name`); err != nil {
 		return nil, err
 	}
 	if m.Groups, err = collect(`select id::text, name from groups order by lower(name)`); err != nil {
@@ -427,8 +427,8 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 	}
 	// Nel contesto del tipo stanno i ruoli che qualche suo elemento ha già assegnato. Se nessuno è
 	// in uso (tenant nuovo) non si nasconde nulla: sarebbe un menu vuoto.
-	usedRows, err := tx.Query(ctx, `select distinct r.key from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+	usedRows, err := tx.Query(ctx, `select distinct r.key from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id
 		where e.type_id = $1 and e.deleted_at is null`, t.ID)
 	if err != nil {
@@ -654,7 +654,7 @@ func (s *Service) FactsOfType(ctx context.Context, tx pgx.Tx, actor Actor, typeK
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select key, name from stakeholder_roles order by name`)
+	rows, err := tx.Query(ctx, `select key, name from roles where 'object' = any(scopes) order by name`)
 	if err != nil {
 		return nil, err
 	}

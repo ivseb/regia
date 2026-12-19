@@ -319,7 +319,7 @@ func TestDemandProjectModel(t *testing.T) {
 		t.Fatalf("il cancello deve chiedere chi coordina: %v", r)
 	}
 	membro.do("PUT", base, map[string]any{"member_id": pmo.member}, http.StatusOK)
-	if n := count(`select count(*) from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+	if n := count(`select count(*) from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		where sh.element_id::text = $1 and r.key = 'project_pmo' and sh.member_id::text = $2`, pid, pmo.member); n != 1 {
 		t.Fatalf("il PMO di progetto nominato dal membro dell'organo: %d", n)
 	}

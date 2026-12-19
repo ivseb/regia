@@ -58,15 +58,15 @@ func groupState(ctx context.Context, tx pgx.Tx, m auth.Membership) (GroupState, 
   from role_assignments a join roles r on r.tenant_id=a.tenant_id and r.id=a.role_id
   left join groups g on g.tenant_id=a.tenant_id and g.id=a.group_id
   left join spaces sp on sp.tenant_id=a.tenant_id and sp.id=a.space_id
-  where a.member_id=$1 or a.group_id in (select member_groups($1)) order by 1`)
+  where a.element_id is null and a.unit_id is null and (a.member_id=$1 or a.group_id in (select member_groups($1))) order by 1`)
 	if err != nil {
 		return out, err
 	}
 	out.ObjectRoles, err = list(`select concat_ws(' → ',g.name,r.name)||' ('||count(distinct sh.element_id)||')'
-  from stakeholders sh join stakeholder_roles r on r.tenant_id=sh.tenant_id and r.id=sh.role_id
+  from role_assignments sh join roles r on r.tenant_id=sh.tenant_id and r.id=sh.role_id
   join elements e on e.id=sh.element_id and e.tenant_id=sh.tenant_id and e.deleted_at is null
   left join groups g on g.tenant_id=sh.tenant_id and g.id=sh.group_id
-  where sh.member_id=$1 or sh.group_id in (select member_groups($1))
+  where sh.element_id is not null and (sh.member_id=$1 or sh.group_id in (select member_groups($1)))
   group by g.name,r.name order by 1`)
 	return out, err
 }

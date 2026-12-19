@@ -137,7 +137,7 @@ func TestRolesCapabilities(t *testing.T) {
 
 	// --- Crea il progetto dalla richiesta e modifica la domanda: i ruoli di partenza come prima. ---
 	// La colonna vuota riporta ai predefiniti della chiave nota (ripiego), non agli altri.
-	if _, err := d.Owner.Exec(ctx, `update stakeholder_roles set capabilities = '{}' where tenant_id = $1 and key in ('pmo', 'capo_piano')`, e.ten.TenantID); err != nil {
+	if _, err := d.Owner.Exec(ctx, `update roles set capabilities = '{}' where tenant_id = $1 and key in ('pmo', 'capo_piano')`, e.ten.TenantID); err != nil {
 		t.Fatal(err)
 	}
 	if _, c := roleID("pmo"); c["plans"] != true || c["edits_demand"] != true {

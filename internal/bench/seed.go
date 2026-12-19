@@ -197,7 +197,8 @@ func lookup(ctx context.Context, d *db.DB, slug string) (*ids, error) {
 		join spaces s on s.tenant_id = t.id and s.key = 'DEM'
 		join element_types et on et.tenant_id = t.id and et.key = 'business_request'
 		join roles r on r.tenant_id = t.id and r.key = 'tenant_admin'
-		join role_assignments ra on ra.tenant_id = t.id and ra.role_id = r.id
+		join role_assignments ra on ra.tenant_id = t.id and ra.role_id = r.id and ra.member_id is not null
+			and ra.space_id is null and ra.element_id is null and ra.unit_id is null
 		where t.slug = $1 limit 1`, &x.tenant, &x.space, &x.typ, &x.admin); err != nil {
 		return nil, fmt.Errorf("tenant %s non configurato: %w", slug, err)
 	}
@@ -235,7 +236,7 @@ func lookup(ctx context.Context, d *db.DB, slug string) (*ids, error) {
 	if x.urgency, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
 		return nil, err
 	}
-	rows, err = d.Owner.Query(ctx, "select key, id from stakeholder_roles where tenant_id = $1", t)
+	rows, err = d.Owner.Query(ctx, "select key, id from roles where tenant_id = $1 and key is not null", t)
 	if err != nil {
 		return nil, err
 	}
@@ -358,7 +359,7 @@ func seedBatch(ctx context.Context, d *db.DB, x *ids, r *rand.Rand, from, n int)
 		}{
 			{"elements", []string{"tenant_id", "id", "space_id", "type_id", "number", "title", "body_text", "state_id", "reporter_id", "fields", "created_by", "updated_by", "created_at", "updated_at", "resolved_at"}, elems},
 			{"ext_demand", []string{"tenant_id", "element_id", "requesting_unit_id", "driver", "is_mandatory", "estimate_low_cents", "estimate_high_cents", "currency"}, ext},
-			{"stakeholders", []string{"tenant_id", "element_id", "role_id", "member_id", "group_id"}, sh},
+			{"role_assignments", []string{"tenant_id", "element_id", "role_id", "member_id", "group_id"}, sh},
 			{"element_values", []string{"tenant_id", "element_id", "field_id", "ord", "v_num", "v_ref"}, vals},
 			{"activities", []string{"tenant_id", "element_id", "actor_id", "kind", "field_key", "added", "created_at"}, acts},
 			{"approval_requests", []string{"tenant_id", "id", "element_id", "policy_id", "stage", "subject", "status", "amount_cents", "requested_by", "requested_at", "closed_at"}, reqs},

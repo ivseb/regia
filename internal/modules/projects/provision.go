@@ -92,8 +92,14 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		return err
 	}
 	for _, r := range roles {
-		if err := exec(`insert into stakeholder_roles (tenant_id, id, key, name, capabilities) values (app_tenant(), $1, $2, $3, $4::jsonb) on conflict do nothing`,
+		if err := exec(`insert into roles (tenant_id, id, key, name, capabilities, scopes) values (app_tenant(), $1, $2, $3, $4::jsonb, '{object}') on conflict do nothing`,
 			db.NewID(), r.key, r.name, engine.DefaultCapsJSON(r.key)); err != nil {
+			return err
+		}
+		// Se la chiave è già un ruolo di sistema, lo si rende assegnabile anche sugli elementi senza toccare ciò che l'amministratore ha già configurato.
+		if err := exec(`update roles set scopes = array(select distinct unnest(scopes || '{object}')),
+			capabilities = case when capabilities = '{}'::jsonb then $2::jsonb else capabilities end where key = $1`,
+			r.key, engine.DefaultCapsJSON(r.key)); err != nil {
 			return err
 		}
 	}
@@ -104,7 +110,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if !hasRoles {
 		for i, r := range defaultProjectRoles {
 			if err := exec(`insert into project_roles (tenant_id, role_id, required, inherit_from_request, ordinal)
-				select app_tenant(), id, $2, $3, $4 from stakeholder_roles where key = $1 on conflict do nothing`, r.key, r.required, r.inherit, i); err != nil {
+				select app_tenant(), id, $2, $3, $4 from roles where key = $1 on conflict do nothing`, r.key, r.required, r.inherit, i); err != nil {
 				return err
 			}
 		}

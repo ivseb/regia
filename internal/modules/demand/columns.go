@@ -29,8 +29,8 @@ func (s *Service) Columns(ctx context.Context, tx pgx.Tx, ids []string) (map[str
 	}
 	rows, err := tx.Query(ctx, `
 		select d.element_id::text, u.name,
-		       (select coalesce(m.display_name, g.name) from stakeholders sh
-		          join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'sponsor'
+		       (select coalesce(m.display_name, g.name) from role_assignments sh
+		          join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'sponsor'
 		          left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 		          left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
 		          where sh.element_id = d.element_id order by 1 limit 1),

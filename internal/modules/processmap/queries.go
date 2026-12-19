@@ -107,7 +107,7 @@ func ActivePolicies(ctx context.Context, tx pgx.Tx) ([]PolicyRow, error) {
 // RoleNames legge i nomi dei ruoli dei portatori d'interesse, per chiave.
 func RoleNames(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
 	roleNames := map[string]string{}
-	sr, err := tx.Query(ctx, `select key, name from stakeholder_roles`)
+	sr, err := tx.Query(ctx, `select key, name from roles where 'object' = any(scopes)`)
 	if err != nil {
 		return nil, err
 	}

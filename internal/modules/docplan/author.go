@@ -62,7 +62,7 @@ const authorSelect = `select d.element_id::text, pe.id::text, coalesce(pe.ref, '
 		coalesce(ph.name, ''), d.status, coalesce(po.name, ''), coalesce(po.category, ''), coalesce(k.controlled, false),
 		coalesce(k.version, 0), k.approved_version, pe.updated_at,
 		coalesce((select array_agg(coalesce(m.display_name, g.name) order by coalesce(m.display_name, g.name))
-			from stakeholders sh join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
+			from role_assignments sh join roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
 			left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 			left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
 			where sh.element_id = d.kb_page_id), '{}')

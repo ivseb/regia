@@ -168,8 +168,8 @@ func TestSdlcRegulatedProjects(t *testing.T) {
 		var m string
 		err := d.Owner.QueryRow(ctx, `select sh.member_id::text from ext_requirement r
 			join elements pe on pe.tenant_id = r.tenant_id and pe.id = r.project_id and pe.ref = $2
-			join stakeholders sh on sh.tenant_id = r.tenant_id and sh.element_id = r.element_id
-			join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'requirement_owner'
+			join role_assignments sh on sh.tenant_id = r.tenant_id and sh.element_id = r.element_id
+			join roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'requirement_owner'
 			where r.catalog_item_key = $3 and r.tenant_id = (select id from tenants where slug = $1) limit 1`, slug, prjKey, item).Scan(&m)
 		if err != nil {
 			t.Fatalf("responsabile del requisito %s di %s: %v", item, prjKey, err)

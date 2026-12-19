@@ -470,12 +470,12 @@ func managesAnyProject(ctx context.Context, tx pgx.Tx, actor engine.Actor) (bool
 		return false, err
 	}
 	var ok bool
-	err = tx.QueryRow(ctx, `select exists (select 1 from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+	err = tx.QueryRow(ctx, `select exists (select 1 from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id and e.deleted_at is null
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		where ((t.key = $2 and r.key = any($4)) or (t.key = $3 and r.key = any($5)))
-		  and (sh.member_id = $1::uuid or sh.group_id in (select member_groups($1::uuid))))`,
+		  and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1::uuid))`,
 		actor.MemberID, projectType, workPackageType, plans, part).Scan(&ok)
 	return ok, err
 }
@@ -932,8 +932,8 @@ func (s *Service) notifyRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 }
 
 func roleHolders(ctx context.Context, tx pgx.Tx, elementID string, roles ...string) (members, groups []string, err error) {
-	rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, '') from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id where sh.element_id = $1 and r.key = any($2)`, elementID, roles)
+	rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, '') from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id where sh.element_id = $1 and r.key = any($2)`, elementID, roles)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1085,8 +1085,8 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 	}); err != nil {
 		return nil, err
 	}
-	orows, err := tx.Query(ctx, `select sh.element_id::text, sh.member_id::text, coalesce(m.display_name, g.name) from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $1
+	orows, err := tx.Query(ctx, `select sh.element_id::text, sh.member_id::text, coalesce(m.display_name, g.name) from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $1
 		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id`, RoleRiskOwner)
 	if err != nil {

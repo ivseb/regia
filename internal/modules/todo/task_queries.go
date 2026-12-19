@@ -18,14 +18,14 @@ func Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Item, error) {
 	rows, err := tx.Query(ctx, `
 		with mine as (
 			select sh.element_id, r.key, sh.member_id is not null personal
-			from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-			where r.key in ('risk_owner', 'risk_committee') and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))
+			from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+			where r.key in ('risk_owner', 'risk_committee') and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1))
 		select e.id::text, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''),
 		       x.treatment, x.treatment_due, x.review_due, coalesce(x.acceptance_stage, ''),
 		       coalesce(rm.display_name, ''), e.created_at, e.updated_at,
 		       exists (select 1 from mine where mine.element_id = e.id and mine.key = 'risk_owner'),
 		       exists (select 1 from mine where mine.element_id = e.id and mine.key = 'risk_committee'),
-		       exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		       exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		               where sh.element_id = e.id and r.key = 'risk_owner')
 		from ext_risk x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and e.resolved_at is null and not e.is_draft
@@ -207,7 +207,7 @@ func ProjectToSetUp(ctx context.Context, tx pgx.Tx, requestID string) (*Item, er
 		join spaces s on s.tenant_id = p.tenant_id and s.id = p.space_id
 		join options o on o.tenant_id = p.tenant_id and o.id = p.state_id and o.category = 'todo'
 		where pr.request_id = $1 and (
-		  not exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
+		  not exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
 		              where sh.element_id = p.id)
 		  or not exists (select 1 from ext_work_package w where w.tenant_id = p.tenant_id and w.project_id = p.id
 		                 union all select 1 from ext_plan_activity a where a.tenant_id = p.tenant_id and a.project_id = p.id

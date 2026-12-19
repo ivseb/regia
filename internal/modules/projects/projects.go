@@ -211,8 +211,8 @@ func canPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID strin
 		return false, nil
 	}
 	var has bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders sh where sh.element_id = $1
-		and (sh.member_id = $2::uuid or sh.group_id in (select member_groups($2::uuid))))`, projectID, actor.MemberID).Scan(&has)
+	err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments sh where sh.element_id = $1
+		and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $2::uuid))`, projectID, actor.MemberID).Scan(&has)
 	return has, err
 }
 

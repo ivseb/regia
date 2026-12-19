@@ -117,7 +117,7 @@ func (s *Service) fillContext(ctx context.Context, tx pgx.Tx, m *Meeting) error 
 			join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
 			left join members am on am.tenant_id = st.tenant_id and am.id = st.approver_member_id
 			left join governance_bodies ab on ab.tenant_id = st.tenant_id and ab.id = st.approver_body_id
-			left join stakeholder_roles sr on sr.tenant_id = st.tenant_id and sr.key = st.approver_role_key
+			left join roles sr on sr.tenant_id = st.tenant_id and sr.key = st.approver_role_key
 			left join members db on db.tenant_id = st.tenant_id and db.id = st.decided_by
 			where st.request_id = any($1::uuid[]) and st.decision in ('approved', 'approved_with_conditions', 'rejected', 'deferred')
 			  and st.meeting_id is distinct from $2::uuid
@@ -181,8 +181,8 @@ func (s *Service) fillConflicts(ctx context.Context, tx pgx.Tx, m *Meeting, ids 
 		return nil
 	}
 	rows, err := tx.Query(ctx, `select sh.element_id::text, sh.member_id::text, mb.display_name, r.key, r.name
-		from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = any($3::text[])
+		from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = any($3::text[])
 		join members mb on mb.tenant_id = sh.tenant_id and mb.id = sh.member_id
 		where sh.element_id = any($1::uuid[]) and sh.member_id = any($2::uuid[])
 		order by mb.display_name, r.key`, ids, members, conflictRoles)

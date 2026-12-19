@@ -44,7 +44,7 @@ func (a Actor) unassign(ctx context.Context, tx pgx.Tx, assignmentID string, via
 	var memberID, groupID *string
 	var perms []string
 	if err := tx.QueryRow(ctx, `select ra.role_id, ra.member_id, ra.group_id, r.permissions from role_assignments ra
-		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id where ra.id = $1 for update of ra`, assignmentID).
+		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id where ra.id = $1 and ra.element_id is null for update of ra`, assignmentID).
 		Scan(&roleID, &memberID, &groupID, &perms); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrGone

@@ -78,7 +78,7 @@ func (s *Service) buildChecklist(ctx context.Context, tx pgx.Tx, testID string) 
 		due = &d
 	}
 	var owner *string
-	_ = tx.QueryRow(ctx, `select sh.member_id::text from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+	_ = tx.QueryRow(ctx, `select sh.member_id::text from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		where sh.element_id = $1 and r.key = $2 and sh.member_id is not null order by sh.member_id limit 1`, testID, RoleOwner).Scan(&owner)
 	for i, it := range items {
 		it = strings.TrimSpace(it)

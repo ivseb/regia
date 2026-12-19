@@ -65,7 +65,7 @@ func clarifications(ctx context.Context, tx pgx.Tx, elementID string) ([]Clarifi
 func requesters(ctx context.Context, tx pgx.Tx, elementID string) (ids, names []string, err error) {
 	rows, err := tx.Query(ctx, `select m.id::text, m.display_name from members m
 		where m.id in (select e.reporter_id from elements e where e.id = $1 and e.reporter_id is not null
-		  union select sh.member_id from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		  union select sh.member_id from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		    where sh.element_id = $1 and r.key = 'requester' and sh.member_id is not null)
 		  and m.status = 'active' order by m.display_name`, elementID)
 	if err != nil {

@@ -66,7 +66,7 @@ const usageSQL = `
 	                                           where jsonb_typeof(x) = 'string' and lower(x #>> '{}') = lower(g.name))), '[]'),
 	coalesce((select jsonb_agg(rt.name order by rt.name) from review_teams rt where rt.group_id = g.id and not rt.archived), '[]'),
 	'[]'::jsonb,
-	(select count(distinct sh.element_id) from stakeholders sh where sh.group_id = g.id),
+	(select count(distinct sh.element_id) from role_assignments sh where sh.group_id = g.id and sh.element_id is not null),
 	(select count(*) from approval_step_assignees asg join approval_steps st on st.tenant_id = asg.tenant_id and st.id = asg.step_id
 	 where asg.group_id = g.id and st.decision = 'pending')`
 
@@ -97,7 +97,7 @@ func (s *Service) ListGroups(ctx context.Context, tenantID string) ([]Group, err
 			            where gm.group_id = g.id and m.status <> 'anonymized'), '[]'),
 			  coalesce((select jsonb_agg(jsonb_build_object('assignment_id', ra.id, 'id', r.id, 'name', r.name) order by lower(r.name))
 			            from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			            where ra.group_id = g.id and ra.space_id is null), '[]'),
+			            where ra.group_id = g.id and ra.space_id is null and ra.element_id is null and ra.unit_id is null), '[]'),
 			  `+usageSQL+`
 			from groups g
 			order by g.system_kind is null, lower(g.name)`)

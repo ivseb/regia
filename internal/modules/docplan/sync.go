@@ -211,8 +211,8 @@ func roleHolders(ctx context.Context, tx pgx.Tx, projectID, role string) (holder
 		}
 		return h, nil
 	}
-	rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, '') from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
+	rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, '') from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
 		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 		where sh.element_id = $1 and (sh.group_id is not null or m.status = 'active') order by coalesce(m.display_name, ''), sh.member_id`, projectID, role)
 	if err != nil {
@@ -508,8 +508,8 @@ func (s *Service) fillRoles(ctx context.Context, tx pgx.Tx, act engine.Actor, pr
 		return nil
 	}
 	var hasApprover bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'doc_approver'
+	if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'doc_approver'
 		where sh.element_id = $1)`, d.pageID).Scan(&hasApprover); err != nil {
 		return err
 	}

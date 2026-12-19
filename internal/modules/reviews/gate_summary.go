@@ -92,8 +92,8 @@ func (s *Service) teamActors(ctx context.Context, tx pgx.Tx, r *reviewRow) (acto
 
 // ownerActors: chi avvia il questionario e i compilatori; senza nessuno, il team.
 func (s *Service) ownerActors(ctx context.Context, tx pgx.Tx, r *reviewRow) (actors, error) {
-	rows, err := tx.Query(ctx, `select m.id::text, m.display_name from stakeholders sh
-		join stakeholder_roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
+	rows, err := tx.Query(ctx, `select m.id::text, m.display_name from role_assignments sh
+		join roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
 		join members m on m.tenant_id = sh.tenant_id and m.status = 'active'
 		  and (m.id = sh.member_id or (sh.group_id is not null and m.id in (select gm.member_id from group_effective_members(sh.group_id) gm(member_id))))
 		where sh.element_id = $1 and ro.key = any($2)

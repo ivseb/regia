@@ -150,6 +150,6 @@ const itemsSQL = `with mine as materialized(select area_id from area_duties($1))
  and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
  and not exists(select from spaces s where s.id=e.space_id and s.settings->>'access'='restricted' and not $4)
  where (e.id is not null or (p.published and p.mode='summary' and exists(select from members where id=$1 and member_type='standard')))
- and (not $3 or e.assignee_id=$1 or e.reporter_id=$1 or exists(select from stakeholders sh
- where sh.element_id=e.id and (sh.member_id=$1 or sh.group_id in (select member_groups($1)))))
+ and (not $3 or e.assignee_id=$1 or e.reporter_id=$1 or exists(select from role_assignments sh
+ where sh.element_id=e.id and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1)))
  order by p.milestone nulls last,title limit 300) result`

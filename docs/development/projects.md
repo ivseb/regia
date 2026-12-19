@@ -23,7 +23,7 @@ La richiesta dice perché e quanto, il progetto come, quando e chi, l'epic cosa 
 | `ext_plan_activity` | attività di un work package a cascata, con stima e percentuale corrente |
 | `ext_milestone` | c'era dallo schema di partenza senza uso: aggiunti progetto, fase, work package, flag contrattuale; `actual_date` è il giorno in cui è raggiunta, `baseline_date` è la data nella baseline in vigore |
 | `ext_plan_progress` | avanzamento dichiarato storicizzato (voce, giorno, percentuale, nota, chi) |
-| `project_settings`, `project_roles` | impostazioni del tenant (con le tolleranze `tolerance_days`, `tolerance_budget_pct`) e ruoli del progetto sopra `stakeholder_roles` |
+| `project_settings`, `project_roles` | impostazioni del tenant (con le tolleranze `tolerance_days`, `tolerance_budget_pct`) e ruoli del progetto sopra il catalogo dei ruoli (`roles`) |
 | `plan_baselines`, `plan_baseline_items` | baseline immutabili: numero per progetto, inviluppo, budget aggregato, chi e quando, change request d'origine; voci con chiave, titolo, fase, date e stima |
 | `ext_progress_claim` | SAL (tipo `progress_claim`, figlio del work package): numero, data di riferimento, percentuale complessiva e/o importo del periodo, `status` (`submitted`, `accepted`, `rejected`, `withdrawn`), chi dichiara, chi decide e quando, nota della decisione |
 | `ext_deliverable` | deliverable (tipo `deliverable`, figlio del work package): scadenza in `elements.due_at`, milestone facoltativa, `status` (`pending`, `delivered`, `accepted`, `rejected`, `cancelled`), consegna e decisione |

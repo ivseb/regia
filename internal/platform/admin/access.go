@@ -145,7 +145,7 @@ func (s *Service) ExplainAccess(ctx context.Context, tenantID, memberID string) 
 			from role_assignments ra
 			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 			left join spaces sp on sp.tenant_id = ra.tenant_id and sp.id = ra.space_id
-			where ra.member_id = $1 or ra.group_id is not null
+			where ra.element_id is null and ra.unit_id is null and (ra.member_id = $1 or ra.group_id is not null)
 			order by r.name`, memberID)
 		if err != nil {
 			return err

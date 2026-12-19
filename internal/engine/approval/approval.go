@@ -533,8 +533,8 @@ func matches(w When, f Facts) bool {
 
 func holders(ctx context.Context, tx pgx.Tx, elementID, role string) (int, error) {
 	var n int
-	err := tx.QueryRow(ctx, `select count(*) from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		where sh.element_id = $1 and r.key = $2`, elementID, role).Scan(&n)
+	err := tx.QueryRow(ctx, `select count(*) from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		where sh.element_id = $1 and r.key = $2 and assignment_active(sh.valid_from, sh.expires_at)`, elementID, role).Scan(&n)
 	return n, err
 }
 
@@ -544,15 +544,18 @@ func holders(ctx context.Context, tx pgx.Tx, elementID, role string) (int, error
 const candidatesSQL = `
 	select st.approver_member_id from approval_steps st where st.id = $1 and st.approver_member_id is not null
 	union
-	select coalesce(sh.member_id, gm.member_id)
+	select coalesce(sh.member_id, gm.member_id, um.member_id)
 	from approval_steps st
 	join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-	join stakeholder_roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
-	join stakeholders sh on sh.tenant_id = st.tenant_id and sh.element_id = rq.element_id and sh.role_id = r.id
+	join roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
+	join role_assignments sh on sh.tenant_id = st.tenant_id and sh.element_id = rq.element_id and sh.role_id = r.id
+		and assignment_active(sh.valid_from, sh.expires_at)
 	left join lateral group_effective_members(sh.group_id) gm(member_id) on true
+	left join unit_members um on um.tenant_id = sh.tenant_id and um.unit_id = sh.holder_unit_id
+		and (um.valid_to is null or um.valid_to >= current_date)
 	where st.id = $1
 	  and not exists (select 1 from approval_step_signatures sg where sg.step_id = st.id
-	    and (sg.member_id = sh.member_id or sg.member_id in (select group_effective_members(sh.group_id))))
+	    and (sg.member_id = sh.member_id or sg.member_id = um.member_id or sg.member_id in (select group_effective_members(sh.group_id))))
 	union
 	select bm.member_id from approval_steps st
 	cross join lateral body_effective_members(st.approver_body_id) bm
@@ -1114,7 +1117,7 @@ func (s *Service) views(ctx context.Context, tx pgx.Tx, actor engine.Actor, wher
 			from approval_steps st
 			left join members m on m.tenant_id = st.tenant_id and m.id = st.approver_member_id
 			left join governance_bodies b on b.tenant_id = st.tenant_id and b.id = st.approver_body_id
-			left join stakeholder_roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
+			left join roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
 			left join groups ag0 on ag0.tenant_id = st.tenant_id and ag0.id = st.approver_group_id
 			left join members d on d.tenant_id = st.tenant_id and d.id = st.decided_by
 			where st.request_id = $1 order by st.ordinal, st.id`, reqs[i].ID)

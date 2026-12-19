@@ -59,9 +59,9 @@ func implementer(ctx context.Context, tx pgx.Tx, impactID, memberID string, impl
 			where x.element_id = $1 and (t.manager_id = $2 or exists (select 1 from unit_members tm where tm.tenant_id = t.tenant_id and tm.unit_id = t.id and tm.member_id = $2)))
 		or exists (select 1 from ext_work_package x join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
 			where x.element_id = $1 and (t.manager_id = $2 or exists (select 1 from unit_members tm where tm.tenant_id = t.tenant_id and tm.unit_id = t.id and tm.member_id = $2)))
-		or exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		or exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 			where sh.element_id = $1 and r.key = 'team_lead'
-			  and (sh.member_id = $2 or sh.group_id in (select member_groups($2))))`,
+			  and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $2))`,
 		impactID, memberID).Scan(&ok)
 	return ok, err
 }
@@ -121,7 +121,7 @@ const selectInfo = `
 	       x.catalog_key, (select c.name from requirement_catalogs c where c.key = x.catalog_key and c.version = x.catalog_version),
 	       x.catalog_version, x.catalog_item_key, x.baseline_key,
 	       x.verification_method, x.verification_check, x.verification_criterion,
-	       t.name, t.key, x.verifier_role, (select r.name from stakeholder_roles r where r.key = x.verifier_role),
+	       t.name, t.key, x.verifier_role, (select r.name from roles r where r.key = x.verifier_role),
 	       to_char(x.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
 	       x.project_id::text, pe.ref, pe.title, (select we.ref from elements we where we.id = x.work_package_id)
 	from ext_requirement x
@@ -321,8 +321,8 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 
 // verifierNames: i nomi di chi ha il ruolo di verificatore sull'elemento (persone e gruppi).
 func verifierNames(ctx context.Context, tx pgx.Tx, elementID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select coalesce(m.display_name, g.name, '') from stakeholders sh
-		join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
+	rows, err := tx.Query(ctx, `select coalesce(m.display_name, g.name, '') from role_assignments sh
+		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
 		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
 		where sh.element_id = $1 order by 1`, elementID, RoleVerifier)
@@ -344,9 +344,9 @@ func AlignVerifier(ctx context.Context, tx pgx.Tx, elementID string) error {
 	_, err := tx.Exec(ctx, `update ext_requirement x set verifier_team_id = t.id, verifier_role = null
 		from review_teams t
 		where x.element_id = $1 and t.tenant_id = x.tenant_id
-		  and (select count(*) from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
+		  and (select count(*) from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
 		       where sh.element_id = $1) = 1
-		  and t.group_id = (select sh.group_id from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
+		  and t.group_id = (select sh.group_id from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
 		       where sh.element_id = $1 and sh.group_id is not null limit 1)
 		  and x.verifier_team_id is distinct from t.id`, elementID, RoleVerifier)
 	return err
@@ -419,7 +419,7 @@ func (in *CreateInput) verifier(ctx context.Context, tx pgx.Tx) (string, error) 
 	}
 	if in.VerifierRole != "" {
 		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from stakeholder_roles where key = $1)", in.VerifierRole).Scan(&ok); err != nil {
+		if err := tx.QueryRow(ctx, "select exists (select 1 from roles where key = $1 and 'object' = any(scopes))", in.VerifierRole).Scan(&ok); err != nil {
 			return "", err
 		}
 		if !ok {
@@ -605,7 +605,7 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	}
 	// Chi verifica cambia: si riassegna il ruolo.
 	if in.VerifierTeam != nil || in.VerifierRole != nil {
-		if _, err := tx.Exec(ctx, `delete from stakeholders where element_id = $1 and role_id = (select id from stakeholder_roles where key = $2)`, el.ID, RoleVerifier); err != nil {
+		if _, err := tx.Exec(ctx, `delete from role_assignments where element_id = $1 and role_id = (select id from roles where key = $2)`, el.ID, RoleVerifier); err != nil {
 			return nil, err
 		}
 		if teamID != "" {
@@ -1026,16 +1026,18 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 	// Il ruolo si risolve prima: con il join Postgres leggeva tutte le assegnazioni dell'attore
 	// (243.000 nel benchmark, 50 ms) invece di partire dall'indice (tenant, ruolo, persona).
 	var roleID string
-	if err := tx.QueryRow(ctx, `select id::text from stakeholder_roles where key = $1`, RoleVerifier).Scan(&roleID); err != nil {
+	if err := tx.QueryRow(ctx, `select id::text from roles where key = $1`, RoleVerifier).Scan(&roleID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return []InboxItem{}, false, nil
 		}
 		return nil, false, err
 	}
 	var verifier bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders sh where sh.role_id = $2::uuid and sh.member_id = $1)
-			or exists (select 1 from stakeholders sh where sh.role_id = $2::uuid
-			           and sh.group_id in (select gm.group_id from group_members gm where gm.member_id = $1))`,
+	if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments sh where sh.role_id = $2::uuid and sh.element_id is not null and sh.member_id = $1)
+			or exists (select 1 from role_assignments sh where sh.role_id = $2::uuid and sh.element_id is not null
+			           and sh.group_id in (select gm.group_id from group_members gm where gm.member_id = $1))
+			or exists (select 1 from role_assignments sh where sh.role_id = $2::uuid and sh.element_id is not null
+			           and sh.holder_unit_id in (select member_unit_ids($1)))`,
 		actor.MemberID, roleID).Scan(&verifier); err != nil {
 		return nil, false, err
 	}
@@ -1044,9 +1046,9 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 	}
 	rows, err := tx.Query(ctx, `
 		with mine as (
-			select sh.element_id from stakeholders sh
-			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
-			where sh.member_id = $1 or sh.group_id in (select member_groups($1))
+			select sh.element_id from role_assignments sh
+			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
+			where assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1)
 		)
 		select x.element_id::text, e.ref, e.title, x.category, x.scope, ie.ref, ap.title, coalesce(t.name, ''),
 		       re.ref, re.title, im.display_name, coalesce(c.implemented_at, c.updated_at)
@@ -1069,9 +1071,9 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 		  and c.implemented_by is distinct from $1
 		  and not (t.manager_id is not distinct from $1::uuid)
 		  and not exists (select 1 from unit_members tm where tm.tenant_id = t.tenant_id and tm.unit_id = t.id and tm.member_id = $1)
-		  and not exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'team_lead'
+		  and not exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'team_lead'
 		                  where sh.element_id = c.target_element_id
-		                    and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))
+		                    and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1))
 		order by coalesce(c.implemented_at, c.updated_at), e.number
 		limit `+strconv.Itoa(limit+1), actor.MemberID, RoleVerifier)
 	if err != nil {

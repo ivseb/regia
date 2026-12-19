@@ -896,8 +896,7 @@ func watchCond(ids []string) cond {
 				m := b.arg(id) + "::uuid"
 				ors = append(ors, "((exists (select 1 from watchers w where w.tenant_id = e.tenant_id and w.element_id = e.id and w.member_id = "+m+" and not w.muted offset 0)"+
 					" or e.reporter_id = "+m+
-					" or exists (select 1 from stakeholders sh where sh.tenant_id = e.tenant_id and sh.element_id = e.id and (sh.member_id = "+m+
-					" or sh.group_id in (select member_groups("+m+"))) offset 0))"+
+					" or element_assigned(e.id, "+m+"))"+
 					" and not exists (select 1 from watchers w where w.tenant_id = e.tenant_id and w.element_id = e.id and w.member_id = "+m+" and w.muted offset 0))")
 			}
 			return "(" + strings.Join(ors, " or ") + ")"
@@ -906,8 +905,10 @@ func watchCond(ids []string) cond {
 			m := b.arg(ids) + "::uuid[]"
 			return "select element_id from watchers where member_id = any(" + m + ") and not muted" +
 				" union all select id from elements where reporter_id = any(" + m + ") and deleted_at is null and not is_draft" +
-				" union all select element_id from stakeholders where member_id = any(" + m + ")" +
-				" union all select sh.element_id from stakeholders sh where sh.group_id in (select member_groups(x) from unnest(" + m + ") x)"
+				" union all select sh.element_id from role_assignments sh where sh.element_id is not null and assignment_active(sh.valid_from, sh.expires_at)" +
+				" and (sh.member_id = any(" + m + ")" +
+				" or sh.group_id in (select member_groups(x) from unnest(" + m + ") x)" +
+				" or sh.holder_unit_id in (select member_unit_ids(x) from unnest(" + m + ") x))"
 		},
 	}
 }

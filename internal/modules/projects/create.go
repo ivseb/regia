@@ -320,7 +320,7 @@ func CheckTransferScope(ctx context.Context, tx pgx.Tx, requestID, projectID str
 // hasAnyHolder dice se qualcuno (persona o gruppo) ha il ruolo sull'elemento.
 func hasAnyHolder(ctx context.Context, tx pgx.Tx, elementID, roleKey string) (bool, error) {
 	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+	err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		where sh.element_id = $1 and r.key = $2)`, elementID, roleKey).Scan(&ok)
 	return ok, err
 }
@@ -379,13 +379,13 @@ func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	// Chi riceve un ruolo così lo deve sapere come chi lo riceve dall'editor dei ruoli: per
 	// ogni titolare nuovo parte la notifica di ruolo, come in engine.SetStakeholder.
 	inh, err := tx.Query(ctx, `with ins as (
-			insert into stakeholders (tenant_id, element_id, role_id, member_id, group_id, org_unit_id)
-			select sh.tenant_id, $2, sh.role_id, sh.member_id, sh.group_id, sh.org_unit_id from stakeholders sh
+			insert into role_assignments (tenant_id, element_id, role_id, member_id, group_id, holder_unit_id)
+			select sh.tenant_id, $2, sh.role_id, sh.member_id, sh.group_id, sh.holder_unit_id from role_assignments sh
 			join project_roles pr on pr.tenant_id = sh.tenant_id and pr.role_id = sh.role_id and pr.inherit_from_request
 			where sh.element_id = $1 on conflict do nothing
 			returning role_id, member_id, group_id)
 		select r.key, r.name, coalesce(ins.member_id::text, ''), coalesce(ins.group_id::text, '')
-		from ins join stakeholder_roles r on r.id = ins.role_id`, req.ID, proj.ID)
+		from ins join roles r on r.id = ins.role_id`, req.ID, proj.ID)
 	if err != nil {
 		return nil, false, err
 	}

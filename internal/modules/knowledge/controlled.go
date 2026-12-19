@@ -57,7 +57,7 @@ func (s *Service) SetControl(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if _, err := tx.Exec(ctx, `update elements set process_version_id = null, state_id = null, version = version + 1 where id = $1`, el.ID); err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, `delete from stakeholders sh using stakeholder_roles r
+		if _, err := tx.Exec(ctx, `delete from role_assignments sh using roles r
 			where r.tenant_id = sh.tenant_id and r.id = sh.role_id and sh.element_id = $1 and r.key in ($2, $3)`, el.ID, RoleReviewer, RoleApprover); err != nil {
 			return nil, err
 		}
@@ -125,7 +125,7 @@ func (s *Service) controlAudit(ctx context.Context, tx pgx.Tx, actor engine.Acto
 // setPeople allinea i titolari del ruolo alla lista (i nuovi ricevono la notifica del ruolo).
 func setPeople(ctx context.Context, tx pgx.Tx, actor engine.Actor, pageID, role string, members []string) error {
 	members = slices.Compact(slices.Sorted(slices.Values(members)))
-	if _, err := tx.Exec(ctx, `delete from stakeholders sh using stakeholder_roles r
+	if _, err := tx.Exec(ctx, `delete from role_assignments sh using roles r
 		where r.tenant_id = sh.tenant_id and r.id = sh.role_id and sh.element_id = $1 and r.key = $2
 		  and (sh.member_id is null or not (sh.member_id::text = any($3)))`, pageID, role, members); err != nil {
 		return err
@@ -153,8 +153,8 @@ func memberCanRead(ctx context.Context, tx pgx.Tx, spaceID, memberID string) (bo
 			space_access($1, $2::uuid) && array['*', 'element.read', 'element.write']
 			or (not space_restricted($1) and exists (
 				select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-				where ra.space_id is null and r.permissions && array['*', 'element.read']
-				  and (ra.member_id = $2::uuid or ra.group_id in (select member_groups($2::uuid))))))`,
+				where ra.space_id is null and ra.element_id is null and ra.unit_id is null and r.permissions && array['*', 'element.read']
+				  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $2::uuid))))`,
 		spaceID, memberID).Scan(&ok)
 	return ok, err
 }
@@ -274,8 +274,8 @@ func (s *Service) CheckRemindersTenant(ctx context.Context, tx pgx.Tx) (int, err
 	sent := 0
 	today := time.Now().UTC().Truncate(24 * time.Hour)
 	for _, it := range list {
-		prow, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, '') from stakeholders sh
-			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
+		prow, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, '') from role_assignments sh
+			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
 			where sh.element_id = $1`, it.id, RoleApprover)
 		if err != nil {
 			return sent, err

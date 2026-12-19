@@ -24,13 +24,15 @@ const simulablePeopleSQL = `
 	            from role_assignments ra
 	            join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 	            left join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
-	            where ra.space_id is null and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id)))), '[]'),
+	            where ra.space_id is null and ra.element_id is null and ra.unit_id is null
+	                  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)), '[]'),
 	  coalesce((select jsonb_agg(jsonb_build_object('key', q.key, 'name', q.name, 'elements', q.n) order by q.name)
 	            from (select sr.key, sr.name, count(distinct sh.element_id) n
-	                  from stakeholders sh
-	                  join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id
+	                  from role_assignments sh
+	                  join roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id
 	                  join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id and e.deleted_at is null
-	                  where sh.member_id = m.id or sh.group_id in (select member_groups(m.id))
+	                  where assignment_active(sh.valid_from, sh.expires_at)
+	                    and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, m.id)
 	                  group by sr.key, sr.name) q), '[]'),
 	  coalesce((select jsonb_agg(g.name order by lower(g.name))
 	            from group_members gm join groups g on g.tenant_id = gm.tenant_id and g.id = gm.group_id

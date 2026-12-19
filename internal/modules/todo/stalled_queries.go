@@ -35,7 +35,7 @@ func GroupCycles(ctx context.Context, tx pgx.Tx, actor engine.Actor, mine []stri
 		  and i.assignee_id is distinct from $1::uuid and not (s.id::text = any($2))
 		  and (exists (select 1 from test_set_items x where x.assignee_id = $1)
 		    or exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-		      where ro.key = 'tester' and (ra.member_id = $1 or ra.group_id in (select member_groups($1)))))
+		      where ro.key = 'tester' and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1)))
 		  and (i.assignee_id is null or exists (select 1 from group_members gm where gm.member_id = i.assignee_id and gm.group_id in (select member_groups($1))))
 		group by s.id, s.name, s.starts_on order by s.starts_on nulls last, s.name limit 20`, actor.MemberID, mine)
 	if err != nil {
@@ -72,8 +72,8 @@ func StalledGates(ctx context.Context, tx pgx.Tx, memberID string) ([]StalledGat
 		join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id and t.key = 'project'
 		where ph.gate_enabled and ph.gate_status in ('open', 'rejected')
 		  and ph.ordinal = (select min(x.ordinal) from plan_phases x where x.project_id = p.id and x.gate_enabled and x.gate_status <> 'approved')
-		  and exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
-			where sh.element_id = p.id and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))
+		  and exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
+			where sh.element_id = p.id and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1))
 		  and (ph.gate_status = 'rejected' or exists (select 1 from ext_deliverable dl where dl.plan_phase_id = ph.id and dl.internal and not dl.no_longer_required)
 			or exists (select 1 from ext_work_package w where w.phase_id = ph.id))
 		  and not exists (select 1 from (select element_id, phase_id from ext_work_package union all select element_id, phase_id from ext_milestone) v

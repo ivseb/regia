@@ -90,8 +90,8 @@ func TestSdlcRegulatedFixes(t *testing.T) {
 		t.Helper()
 		var n int
 		if err := d.Owner.QueryRow(ctx, `select count(*) from ext_deliverable dl
-			join stakeholders sh on sh.tenant_id = dl.tenant_id and sh.element_id = dl.kb_page_id
-			join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'doc_approver'
+			join role_assignments sh on sh.tenant_id = dl.tenant_id and sh.element_id = dl.kb_page_id
+			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'doc_approver'
 			where dl.tenant_id = $1 and dl.project_id = $2 and dl.plan_row_key = $3`, tid, prj["id"], row).Scan(&n); err != nil {
 			t.Fatal(err)
 		}

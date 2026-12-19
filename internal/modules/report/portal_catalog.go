@@ -617,7 +617,7 @@ func (s *Service) CatalogConfig(ctx context.Context, tx pgx.Tx, actor engine.Act
 	for _, f := range StandardFields {
 		out.Standard = append(out.Standard, NamedField{Key: f.Key, Name: f.Label})
 	}
-	if out.Roles, err = s.namedList(ctx, tx, `select key, name from stakeholder_roles order by name`); err != nil {
+	if out.Roles, err = s.namedList(ctx, tx, `select key, name from roles where 'object' = any(scopes) and key is not null order by name`); err != nil {
 		return nil, err
 	}
 	if out.Teams, err = s.namedList(ctx, tx, `select id::text, name from org_units where kind = 'team' and not archived order by lower(name)`); err != nil {
@@ -1046,7 +1046,7 @@ func (s *Service) cleanForm(ctx context.Context, tx pgx.Tx, typeKey string, in E
 		}
 		if r.Role != "" {
 			var ok bool
-			if err := tx.QueryRow(ctx, `select exists (select 1 from stakeholder_roles where key = $1)`, r.Role).Scan(&ok); err != nil {
+			if err := tx.QueryRow(ctx, `select exists (select 1 from roles where key = $1 and 'object' = any(scopes))`, r.Role).Scan(&ok); err != nil {
 				return in, err
 			}
 			if !ok {
@@ -1102,7 +1102,7 @@ func (s *Service) Support(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	}
 	if !mine {
 		var role bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from stakeholder_roles where key = 'requester')`).Scan(&role); err != nil {
+		if err := tx.QueryRow(ctx, `select exists (select 1 from roles where key = 'requester' and 'object' = any(scopes))`).Scan(&role); err != nil {
 			return "", err
 		}
 		if role {
@@ -1154,7 +1154,7 @@ func activeMember(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
 // prima (anche quando modifica la richiesta tornata in bozza); le altre regole valgono solo se manca lo sponsor.
 func (s *Service) applySponsor(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, rule SponsorRule, data map[string]any) error {
 	var has bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+	if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		where sh.element_id = $1 and r.key = 'sponsor')`, el.ID).Scan(&has); err != nil {
 		return err
 	}

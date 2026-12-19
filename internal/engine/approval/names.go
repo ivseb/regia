@@ -31,7 +31,7 @@ func bodyKindName(kind string) string {
 // roleDisplayName è il nome del ruolo sulla richiesta («Business owner»), o la chiave se non c'è.
 func roleDisplayName(ctx context.Context, tx pgx.Tx, key string) (string, error) {
 	var name string
-	err := tx.QueryRow(ctx, `select name from stakeholder_roles where key = $1`, key).Scan(&name)
+	err := tx.QueryRow(ctx, `select name from roles where 'object' = any(scopes) and key = $1`, key).Scan(&name)
 	if errors.Is(err, pgx.ErrNoRows) || name == "" {
 		return key, nil
 	}

@@ -188,8 +188,8 @@ func (s *Service) NotifyOrgRules(ctx context.Context, tx pgx.Tx, actor Actor, el
 // roleHolders: persone e gruppi che hanno uno dei ruoli (per chiave) sull'elemento.
 func roleHolders(ctx context.Context, tx pgx.Tx, elementID string, roles []string) (members, groups []string, err error) {
 	rows, err := tx.Query(ctx, `select sh.member_id::text, sh.group_id::text
-		from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		where sh.element_id = $1 and r.key = any($2::text[])`, elementID, roles)
+		from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		where sh.element_id = $1 and r.key = any($2::text[]) and assignment_active(sh.valid_from, sh.expires_at)`, elementID, roles)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -289,7 +289,7 @@ func (s *Service) ListOrgRules(ctx context.Context, tx pgx.Tx, actor Actor, proc
 		dst *[]OrgChoice
 		sql string
 	}{
-		{&out.Roles, `select key, name from stakeholder_roles order by name`},
+		{&out.Roles, `select key, name from roles where 'object' = any(scopes) order by name`},
 		{&out.Bodies, `select id::text, name from governance_bodies where not archived order by name`},
 	} {
 		rs, err := tx.Query(ctx, q.sql)
@@ -350,7 +350,7 @@ func nameOrgRecipients(ctx context.Context, tx pgx.Tx, rules []OrgRule) error {
 		OrgToGroup:  `select id::text, name from groups where id::text = any($1)`,
 		OrgToMember: `select id::text, display_name from members where id::text = any($1)`,
 		OrgToBody:   `select id::text, name from governance_bodies where id::text = any($1)`,
-		OrgToRole:   `select key, name from stakeholder_roles where key = any($1)`,
+		OrgToRole:   `select key, name from roles where 'object' = any(scopes) and key = any($1)`,
 	}
 	names := map[string]map[string]string{}
 	for kind, ids := range need {
@@ -473,7 +473,7 @@ func validateOrgRule(ctx context.Context, tx pgx.Tx, processID string, in *OrgRu
 		case OrgToBody:
 			c.ID, q = strings.ToLower(strings.TrimSpace(r.ID)), `select exists (select 1 from governance_bodies where id = $1::uuid and not archived)`
 		case OrgToRole:
-			c.Key, q = strings.TrimSpace(r.Key), `select exists (select 1 from stakeholder_roles where key = $1)`
+			c.Key, q = strings.TrimSpace(r.Key), `select exists (select 1 from roles where 'object' = any(scopes) and key = $1)`
 		default:
 			return InvalidParams("validation.org_notices.recipient_kind", "recipients", nil, "tipo di destinatario non valido: %q", r.Kind)
 		}

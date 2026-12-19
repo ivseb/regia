@@ -218,8 +218,8 @@ func (s *Service) evaluate(ctx context.Context, tx pgx.Tx, r *reviewRow) (*Evalu
 // setRole assegna un ruolo sulla valutazione senza la notifica generica dei ruoli: il
 // modulo manda le sue (valutazione aperta, sezione assegnata).
 func setRole(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, role, memberID, groupID string) error {
-	tag, err := tx.Exec(ctx, `insert into stakeholders (tenant_id, element_id, role_id, member_id, group_id)
-		select app_tenant(), $1, r.id, $3, $4 from stakeholder_roles r where r.key = $2 on conflict do nothing`,
+	tag, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, element_id, role_id, member_id, group_id)
+		select app_tenant(), $1, r.id, $3, $4 from roles r where r.key = $2 on conflict do nothing`,
 		elementID, role, sqlval.Nullable(memberID), sqlval.Nullable(groupID))
 	if err != nil || tag.RowsAffected() == 0 {
 		return err
@@ -236,8 +236,8 @@ func ownersFor(ctx context.Context, tx pgx.Tx, roles []string, elements ...strin
 			if id == "" {
 				continue
 			}
-			rows, err := tx.Query(ctx, `select sh.member_id, sh.group_id from stakeholders sh
-				join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+			rows, err := tx.Query(ctx, `select sh.member_id, sh.group_id from role_assignments sh
+				join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 				where sh.element_id = $1 and r.key = $2 and (sh.member_id is not null or sh.group_id is not null)`, id, role)
 			if err != nil {
 				return nil, err
@@ -1309,8 +1309,8 @@ func (s *Service) notifyTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 // notifyOwners avvisa chi compila: i titolari del ruolo di owner e i compilatori.
 func (s *Service) notifyOwners(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow, event string, kv ...string) error {
-	rows, err := tx.Query(ctx, `select sh.member_id::text, sh.group_id::text from stakeholders sh
-		join stakeholder_roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
+	rows, err := tx.Query(ctx, `select sh.member_id::text, sh.group_id::text from role_assignments sh
+		join roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
 		where sh.element_id = $1 and ro.key = any($2)`, r.ID, []string{RoleOwner, RoleCompiler})
 	if err != nil {
 		return err

@@ -29,11 +29,13 @@ import (
 const approverLabelSQL = `
 	select coalesce(m.display_name, b.name, 'Gruppo ' || g0.name,
 	       case when st.approver_role_key is not null then coalesce(r.name, st.approver_role_key) || coalesce(' · ' || (
-	         select string_agg(coalesce(hm.display_name, 'gruppo ' || hg.name), ', ' order by coalesce(hm.display_name, hg.name))
-	         from stakeholders sh
+	         select string_agg(coalesce(hm.display_name, 'gruppo ' || hg.name, hu.name), ', ' order by coalesce(hm.display_name, hg.name, hu.name))
+	         from role_assignments sh
 	         left join members hm on hm.tenant_id = sh.tenant_id and hm.id = sh.member_id
 	         left join groups hg on hg.tenant_id = sh.tenant_id and hg.id = sh.group_id
-	         where sh.tenant_id = st.tenant_id and sh.element_id = rq.element_id and sh.role_id = r.id), '') end,
+	         left join org_units hu on hu.tenant_id = sh.tenant_id and hu.id = sh.holder_unit_id
+	         where sh.tenant_id = st.tenant_id and sh.element_id = rq.element_id and sh.role_id = r.id
+	           and assignment_active(sh.valid_from, sh.expires_at)), '') end,
 	       (select string_agg(pm.display_name, ', ' order by pm.display_name)
 	         from approval_step_members sm join members pm on pm.tenant_id = sm.tenant_id and pm.id = sm.member_id
 	         where sm.tenant_id = st.tenant_id and sm.step_id = st.id),
@@ -43,7 +45,7 @@ const approverLabelSQL = `
 	left join members m on m.tenant_id = st.tenant_id and m.id = st.approver_member_id
 	left join governance_bodies b on b.tenant_id = st.tenant_id and b.id = st.approver_body_id
 	left join groups g0 on g0.tenant_id = st.tenant_id and g0.id = st.approver_group_id
-	left join stakeholder_roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
+	left join roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
 	where st.id = $1`
 
 // stepAdmin sono i dati di un passo che servono per dire chi lo amministra.

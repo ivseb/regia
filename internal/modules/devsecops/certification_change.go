@@ -157,7 +157,7 @@ func LoadChangeFile(ctx context.Context, tx pgx.Tx, changeID string) (*ChangeFil
 
 	// Ruoli.
 	rows, err := tx.Query(ctx, `select r.key, string_agg(coalesce(m.display_name, g.name, ''), ', ' order by coalesce(m.display_name, g.name, ''))
-		from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+		from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
 		where sh.element_id = $1 and r.key in ('change_manager', 'application_owner', 'operations_owner') group by r.key`, *elementID)
@@ -216,7 +216,7 @@ func LoadChangeFile(ctx context.Context, tx pgx.Tx, changeID string) (*ChangeFil
 			from approval_steps st
 			left join members m on m.tenant_id = st.tenant_id and m.id = st.approver_member_id
 			left join governance_bodies b on b.tenant_id = st.tenant_id and b.id = st.approver_body_id
-			left join stakeholder_roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
+			left join roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
 			left join members d on d.tenant_id = st.tenant_id and d.id = st.decided_by
 			left join meetings mt on mt.tenant_id = st.tenant_id and mt.id = st.meeting_id
 			where st.request_id = $1 order by st.ordinal, st.id`, x.id)
