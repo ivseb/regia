@@ -1,5 +1,5 @@
 -- regia:baseline
--- Base unica: lo schema prodotto dalle migrazioni fino a 0455_english_fact_keys, accorpate da
+-- Base unica: lo schema prodotto dalle migrazioni fino a 0572_unit_grants_closed_units, accorpate da
 -- scripts/squash-migrations.sh ed elencate in squashed.txt (il loro testo è nella storia di git).
 -- Non si modifica: le modifiche allo schema vanno in nuove migrazioni numerate.
 
@@ -69,6 +69,39 @@ COMMENT ON EXTENSION unaccent IS 'text search dictionary that removes accents';
 
 
 --
+-- Name: acceptance_gaps(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.acceptance_gaps(anchor uuid) RETURNS TABLE(program_id uuid)
+    LANGUAGE sql STABLE
+    AS $$
+ select t.program_id from acceptance_targets t join test_sets a on a.id=t.anchor_id
+ left join test_sets s on s.id=t.cycle_id and s.origin='native' and s.cycle_kind='acceptance'
+    and s.project_element_id=a.project_element_id and s.application_element_id=a.application_element_id
+    and lower(s.release)=lower(a.release) and s.change_number=a.change_number
+ where t.anchor_id=anchor and t.mandatory and
+ (s.acceptance_status is distinct from 'signed' or exists(select from acceptance_conditions c
+ join test_defects d on d.id=c.defect_id where c.cycle_id=s.id and c.closed_at is null
+ and (c.due_on<current_date or d.severity not in ('low','medium'))))
+$$;
+
+
+--
+-- Name: acceptance_uncovered(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.acceptance_uncovered(anchor uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+ select exists(select from acceptance_requirements q where q.anchor_id=anchor and not exists(
+ select from acceptance_targets t join test_set_items i on i.test_set_id=t.cycle_id
+ join relations r on r.source_id=i.test_case_id and r.target_id=q.requirement_id
+ join relation_types rt on rt.id=r.type_id and rt.key='verifies'
+ where t.anchor_id=q.anchor_id and t.mandatory and i.status in ('passed','failed')))
+$$;
+
+
+--
 -- Name: account_memberships(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -106,15 +139,10 @@ CREATE FUNCTION public.account_mfa_required(p_account uuid) RETURNS boolean
       and (ts.mfa_policy = 'all' or (ts.mfa_policy = 'admins' and exists (
         select 1 from role_assignments ra
         join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-        where ra.tenant_id = m.tenant_id and ra.space_id is null
+        where ra.tenant_id = m.tenant_id and ra.space_id is null and ra.element_id is null and ra.unit_id is null
+          and assignment_active(ra.valid_from, ra.expires_at)
           and r.permissions && array['*', 'tenant.admin']
-          and (ra.member_id = m.id or ra.group_id in (
-            with recursive g(id) as (
-              select gm.group_id from group_members gm where gm.tenant_id = m.tenant_id and gm.member_id = m.id
-              union
-              select p.parent_id from groups p join g on p.tenant_id = m.tenant_id and p.id = g.id
-              where p.parent_id is not null and ts.group_inheritance
-            ) select id from g)))))
+          and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))))
   )
 $$;
 
@@ -223,6 +251,20 @@ CREATE FUNCTION public.app_member() RETURNS uuid
 
 
 --
+-- Name: app_suppliers(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_suppliers(p_app uuid) RETURNS TABLE(id uuid, name text, valid_from timestamp with time zone)
+    LANGUAGE sql STABLE
+    AS $$
+  select s.id, s.name, ra.valid_from from role_assignments ra
+  join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id and r.key = 'supplier'
+  join org_units s on s.tenant_id = ra.tenant_id and s.id = ra.holder_unit_id and s.kind = 'supplier' and not s.archived
+  where ra.element_id = p_app and assignment_active(ra.valid_from, ra.expires_at)
+$$;
+
+
+--
 -- Name: app_tenant(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -286,15 +328,17 @@ begin
     where s.tenant_id = t and s.request_id = p_request and s.ordinal = active and s.decision = 'pending'
       and (s.approver_member_id is not null or s.approver_body_id is not null);
   insert into approval_step_assignees (tenant_id, step_id, member_id, group_id)
-    select s.tenant_id, s.id, sh.member_id, sh.group_id
+    select distinct s.tenant_id, s.id, coalesce(ra.member_id, um.member_id), ra.group_id
     from approval_steps s
     join approval_requests rq on rq.tenant_id = s.tenant_id and rq.id = s.request_id
-    join stakeholder_roles r on r.tenant_id = s.tenant_id and r.key = s.approver_role_key
-    join stakeholders sh on sh.tenant_id = s.tenant_id and sh.element_id = rq.element_id and sh.role_id = r.id
+    join roles r on r.tenant_id = s.tenant_id and r.key = s.approver_role_key
+    cross join lateral signer_assignments(rq.element_id, r.id, coalesce(s.approver_level, 'element'), s.approver_level_unit_id) ra
+    left join unit_members um on um.tenant_id = ra.tenant_id and um.unit_id = ra.holder_unit_id
+      and (um.valid_to is null or um.valid_to >= current_date)
     where s.tenant_id = t and s.request_id = p_request and s.ordinal = active and s.decision = 'pending'
-      and (sh.member_id is not null or sh.group_id is not null)
+      and (ra.member_id is not null or ra.group_id is not null or um.member_id is not null)
       and not exists (select 1 from approval_step_signatures g where g.tenant_id = s.tenant_id and g.step_id = s.id
-        and (g.member_id = sh.member_id or g.member_id in (select group_effective_members(sh.group_id))));
+        and (g.member_id = coalesce(ra.member_id, um.member_id) or g.member_id in (select group_effective_members(ra.group_id))));
   insert into approval_step_assignees (tenant_id, step_id, group_id)
     select s.tenant_id, s.id, s.approver_group_id
     from approval_steps s
@@ -305,6 +349,50 @@ begin
     join approval_step_members pm on pm.tenant_id = s.tenant_id and pm.step_id = s.id
     where s.tenant_id = t and s.request_id = p_request and s.ordinal = active and s.decision = 'pending' and s.approver_pool;
 end $$;
+
+
+--
+-- Name: assignment_active(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.assignment_active(p_from timestamp with time zone, p_to timestamp with time zone) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  select p_from <= now() and (p_to is null or p_to > now())
+$$;
+
+
+--
+-- Name: assignment_held(uuid, uuid, uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.assignment_held(p_member uuid, p_group uuid, p_unit uuid, p_person uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  select p_member = p_person
+    or (p_group is not null and p_group in (select member_groups(p_person)))
+    or (p_unit is not null and p_unit in (select member_unit_ids(p_person)))
+$$;
+
+
+--
+-- Name: assignment_scopes_overlap(uuid, boolean, uuid, uuid, boolean, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.assignment_scopes_overlap(ua uuid, sa boolean, ea uuid, ub uuid, sb boolean, eb uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  select case
+    when ua is null and ea is null then true
+    when ub is null and eb is null then true
+    when ea is not null and eb is not null then ea = eb
+    else coalesce((
+      select x.u = y.u or (x.s and org_unit_is_under(y.u, x.u)) or (y.s and org_unit_is_under(x.u, y.u))
+      from (select coalesce(ua, (select unit_id from elements where id = ea)) as u, ea is null and sa as s) x,
+           (select coalesce(ub, (select unit_id from elements where id = eb)) as u, eb is null and sb as s) y
+      where x.u is not null and y.u is not null), false)
+  end
+$$;
 
 
 --
@@ -491,7 +579,8 @@ CREATE FUNCTION public.body_effective_members(p_body uuid) RETURNS TABLE(member_
     select m.member_id, bg.voting, bg.group_id, 1
     from governance_body_groups bg, lateral group_effective_members(bg.group_id) m(member_id)
     where bg.body_id = p_body
-  ) x group by x.member_id
+  ) x join members mb on mb.id = x.member_id and mb.status = 'active'
+  group by x.member_id
 $$;
 
 
@@ -872,13 +961,10 @@ CREATE FUNCTION public.conf_can_see(p_root uuid, p_member uuid) RETURNS boolean
   select p_root is null or p_member is null
     or exists (select 1 from elements r where r.id = p_root
                and (r.reporter_id = p_member or r.created_by = p_member))
-    or exists (select 1 from stakeholders sh where sh.element_id = p_root
-               and (sh.member_id = p_member or sh.group_id in (select member_groups(p_member))))
+    or element_assigned(p_root, p_member)
     or exists (select 1 from element_visibility ev where ev.element_id = p_root
                and (ev.member_id = p_member or ev.group_id in (select member_groups(p_member))))
-    or exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-               where ra.space_id is null and ro.permissions && array['*', 'tenant.admin', 'audit.read']
-                 and (ra.member_id = p_member or ra.group_id in (select member_groups(p_member))))
+    or org_privileged(p_member)
 $$;
 
 
@@ -891,6 +977,18 @@ CREATE FUNCTION public.conf_hidden_roots(p_member uuid) RETURNS SETOF uuid
     AS $$
   select e.id from elements e
   where e.confidential_root_id = e.id and p_member is not null and not conf_can_see(e.id, p_member)
+$$;
+
+
+--
+-- Name: conf_shared_ok(uuid[], uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conf_shared_ok(p_shared uuid[], p_member uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  select p_member is not null and cardinality(p_shared) > 0
+    and p_shared && unit_reach(perimeter_units(p_member, 'element.read'))
 $$;
 
 
@@ -913,6 +1011,19 @@ CREATE FUNCTION public.conf_viewer_ok(p_root uuid) RETURNS boolean
     LANGUAGE sql STABLE COST 200
     AS $$
   select p_root is null or conf_can_see(p_root, conf_viewer())
+$$;
+
+
+--
+-- Name: config_holds(uuid, text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.config_holds(p_person uuid, p_area text, p_kind text, p_key text) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  select exists (select from config_assignments c
+    where c.area = p_area and (c.kind = '' or (c.kind = p_kind and c.key = p_key))
+      and assignment_held(c.member_id, c.group_id, c.holder_unit_id, p_person))
 $$;
 
 
@@ -959,6 +1070,21 @@ end $$;
 
 
 --
+-- Name: default_member_role(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.default_member_role() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+  if new.member_role_id is null and new.kind in ('team', 'program') then
+    select id into new.member_role_id from roles where tenant_id = new.tenant_id and key = 'contributor';
+  end if;
+  return new;
+end $$;
+
+
+--
 -- Name: default_type_plural(text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -989,6 +1115,24 @@ $$;
 
 
 --
+-- Name: discovery_access_of(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.discovery_access_of(p_discovery uuid, p_member uuid) RETURNS text
+    LANGUAGE sql STABLE
+    AS $$
+  select coalesce((
+    select case max(case r.key when 'discovery_publisher' then 3 when 'discovery_editor' then 2 else 1 end)
+             when 3 then 'publish' when 2 then 'edit' when 1 then 'read' end
+    from role_assignments ra
+    join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id and 'discovery' = any(r.scopes)
+    where ra.discovery_id = p_discovery and ra.revoked_at is null
+      and assignment_active(ra.valid_from, ra.expires_at)
+      and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, p_member)), '')
+$$;
+
+
+--
 -- Name: discovery_gate_capture(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1013,9 +1157,57 @@ CREATE FUNCTION public.discovery_visible(d uuid) RETURNS boolean
     LANGUAGE sql STABLE
     AS $$
  select exists (select from discoveries where id=d and owner_id=app_member())
- or exists (select from discovery_members where discovery_id=d and member_id=app_member())
+ or discovery_access_of(d, app_member()) <> ''
  or exists (select from discovery_overrides where discovery_id=d and member_id=app_member()
   and session_hash=current_setting('regia.discovery_override',true) and expires>now())
+$$;
+
+
+--
+-- Name: element_assigned(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.element_assigned(p_element uuid, p_member uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  select exists (select 1 from role_assignments ra where ra.element_id = p_element
+    and assignment_active(ra.valid_from, ra.expires_at)
+    and (assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, p_member)
+      or ra.member_id in (select substituted_members(p_member))))
+$$;
+
+
+--
+-- Name: element_assigned_can(uuid, uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.element_assigned_can(p_element uuid, p_member uuid, p_perm text) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  with recursive up(id, depth) as (
+    select p_element, 0
+    union all
+    select e.parent_id, up.depth + 1 from up join elements e on e.id = up.id where e.parent_id is not null and up.depth < 20
+  )
+  select (select member_internal(p_member)) and exists (
+    select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
+    where ra.element_id in (select id from up) and assignment_active(ra.valid_from, ra.expires_at)
+      and r.permissions && array[p_perm, '*']
+      and (assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, p_member)
+        or ra.member_id in (select substituted_members(p_member))))
+$$;
+
+
+--
+-- Name: element_default_unit(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.element_default_unit(p_parent uuid, p_space uuid) RETURNS uuid
+    LANGUAGE sql STABLE
+    AS $$
+  select coalesce(
+    (select unit_id from elements where id = p_parent),
+    (select id from org_units where kind = 'team' and space_id = p_space and not archived order by created_at limit 1))
 $$;
 
 
@@ -1029,8 +1221,7 @@ CREATE FUNCTION public.element_involved(p_element uuid, p_member uuid) RETURNS b
   select p_member is not null and (
     exists (select 1 from elements e where e.id = p_element
             and (e.reporter_id = p_member or e.created_by = p_member or e.assignee_id = p_member))
-    or exists (select 1 from stakeholders sh where sh.element_id = p_element
-               and (sh.member_id = p_member or sh.group_id in (select member_groups(p_member))))
+    or element_assigned(p_element, p_member)
     or exists (select 1 from notifications n where n.element_id = p_element and n.member_id = p_member)
     or exists (select 1 from approval_requests ar
                join approval_steps st on st.tenant_id = ar.tenant_id and st.request_id = ar.id
@@ -1053,10 +1244,11 @@ CREATE FUNCTION public.element_involved(p_element uuid, p_member uuid) RETURNS b
                                       where pr.tenant_id = k.tenant_id
                                         and pr.request_id = case when rel.source_id = k.id then rel.target_id else rel.source_id end))
                join element_types pt on pt.tenant_id = pj.tenant_id and pt.id = pj.type_id and pt.key = 'project'
-               join stakeholders sh on sh.tenant_id = pj.tenant_id and sh.element_id = pj.id
-               join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'project_manager'
+               join role_assignments ra on ra.tenant_id = pj.tenant_id and ra.element_id = pj.id
+                    and assignment_active(ra.valid_from, ra.expires_at)
+               join roles sr on sr.tenant_id = ra.tenant_id and sr.id = ra.role_id and sr.key = 'project_manager'
                where k.id = p_element
-                 and (sh.member_id = p_member or sh.group_id in (select member_groups(p_member))))
+                 and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, p_member))
   )
 $$;
 
@@ -1074,6 +1266,35 @@ CREATE FUNCTION public.element_ref_id(p_ref text) RETURNS uuid
     select a.element_id, 1 from element_key_aliases a where a.tenant_id = app_tenant() and a.alias = upper(btrim(p_ref))
   ) x order by o limit 1
 $$;
+
+
+--
+-- Name: element_share_units(uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.element_share_units(p_element uuid, p_write boolean) RETURNS uuid[]
+    LANGUAGE sql STABLE
+    AS $$
+  with recursive up(id, parent_id) as (
+    select id, parent_id from elements where id = p_element
+    union
+    select e.id, e.parent_id from elements e join up on e.id = up.parent_id
+  ) select coalesce(array_agg(distinct s.unit_id), '{}') from element_shares s
+    where s.element_id in (select id from up) and (not p_write or s.level = 'collaborate')
+$$;
+
+
+--
+-- Name: element_shares_changed(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.element_shares_changed() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+  perform refresh_element_shares(coalesce(new.element_id, old.element_id));
+  return null;
+end $$;
 
 
 --
@@ -1163,6 +1384,19 @@ begin
     new.plural_name := default_type_plural(new.key);
   end if;
   return new;
+end $$;
+
+
+--
+-- Name: element_unit_changed(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.element_unit_changed() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+  insert into element_unit_history (tenant_id, element_id, unit_id) values (old.tenant_id, old.id, old.unit_id);
+  return null;
 end $$;
 
 
@@ -1522,23 +1756,39 @@ end $$;
 CREATE FUNCTION public.group_effective_members(p_group uuid) RETURNS SETOF uuid
     LANGUAGE sql STABLE
     AS $$
-  with recursive on_(v) as (select group_inheritance_on()),
-  g(id) as (
-    select p_group
-    union
-    select c.id from groups c join g on c.parent_id = g.id where (select v from on_)
-  ) select distinct gm.member_id from group_members gm join g on g.id = gm.group_id
+  select distinct gm.member_id from group_members gm
+  where gm.group_id = p_group and (gm.expires_at is null or gm.expires_at > now())
 $$;
 
 
 --
--- Name: group_inheritance_on(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: hide_shared_defect(); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.group_inheritance_on() RETURNS boolean
+CREATE FUNCTION public.hide_shared_defect() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+ update shared_defects set hidden=true where element_id=new.id or application_id=new.id;
+ return new;
+end $$;
+
+
+--
+-- Name: idp_match_unit(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.idp_match_unit(p_dept text) RETURNS uuid
     LANGUAGE sql STABLE
     AS $$
-  select coalesce((select group_inheritance from tenant_security limit 1), true)
+  select id from (
+    select u.id, 1 as rank from org_units u where not u.archived and u.kind <> 'supplier' and lower(u.code) = lower(btrim(p_dept))
+    union all
+    select u.id, 2 from org_units u where not u.archived and u.kind <> 'supplier'
+      and exists (select from unnest(u.idp_aliases) a where lower(btrim(a)) = lower(btrim(p_dept)))
+    union all
+    select u.id, 3 from org_units u where not u.archived and u.kind <> 'supplier' and lower(u.name) = lower(btrim(p_dept))
+  ) x order by rank, id limit 1
 $$;
 
 
@@ -1571,11 +1821,11 @@ begin
   with desired as (
     select distinct mp.group_id from idp_group_mappings mp
     join idp_group_members igm on igm.tenant_id = mp.tenant_id and igm.idp_group_id = mp.idp_group_id
-    where igm.member_id = p_member
+    where igm.member_id = p_member and mp.group_id is not null
   ), removed as (
     delete from group_members gm
     where gm.member_id = p_member
-      and gm.group_id in (select mp.group_id from idp_group_mappings mp)
+      and gm.group_id in (select mp.group_id from idp_group_mappings mp where mp.group_id is not null)
       and gm.group_id not in (select d.group_id from desired d)
     returning gm.group_id
   ), inserted as (
@@ -1601,6 +1851,55 @@ CREATE FUNCTION public.impact_priority(p uuid) RETURNS integer
   and y.request_id=x.request_id and y.priority_order<=x.priority_order)
  from delivery_impacts x where x.element_id=p and x.priority_order is not null
 $$;
+
+
+--
+-- Name: inherit_element_shares(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.inherit_element_shares() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+  if tg_op = 'INSERT' then
+    select coalesce(p.shared_read, '{}'), coalesce(p.shared_write, '{}') into new.shared_read, new.shared_write
+    from elements p where p.id = new.parent_id;
+    new.shared_read := coalesce(new.shared_read, '{}');
+    new.shared_write := coalesce(new.shared_write, '{}');
+  end if;
+  return new;
+end $$;
+
+
+--
+-- Name: inherit_element_unit(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.inherit_element_unit() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+  if new.unit_id is null and (tg_op = 'INSERT' or new.parent_id is distinct from old.parent_id
+      or new.space_id is distinct from old.space_id) then
+    new.unit_id := element_default_unit(new.parent_id, new.space_id);
+  end if;
+  return new;
+end $$;
+
+
+--
+-- Name: inherit_program_root(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.inherit_program_root() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+ if new.parent_id is not null and new.program_root_id is null then
+   select program_root_id into new.program_root_id from elements where id=new.parent_id;
+ end if;
+ return new;
+end $$;
 
 
 --
@@ -1651,6 +1950,51 @@ begin
 end $$;
 
 
+SET LOCAL default_tablespace = '';
+
+SET LOCAL default_table_access_method = heap;
+
+--
+-- Name: org_units; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.org_units (
+    tenant_id uuid NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    name text NOT NULL,
+    parent_id uuid,
+    kind text DEFAULT 'department'::text NOT NULL,
+    code text,
+    manager_id uuid,
+    archived boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    space_id uuid,
+    expires_on date,
+    visibility text DEFAULT 'summary'::text NOT NULL,
+    triage_id uuid,
+    revision integer DEFAULT 1 NOT NULL,
+    member_role_id uuid,
+    note text DEFAULT ''::text NOT NULL,
+    idp_aliases text[] DEFAULT '{}'::text[] NOT NULL,
+    CONSTRAINT org_units_kind_check CHECK ((kind = ANY (ARRAY['company'::text, 'division'::text, 'department'::text, 'team'::text, 'program'::text, 'supplier'::text]))),
+    CONSTRAINT org_units_note_check CHECK ((length(note) <= 2000)),
+    CONSTRAINT org_units_visibility_check CHECK ((visibility = ANY (ARRAY['restricted'::text, 'summary'::text, 'open'::text])))
+);
+
+ALTER TABLE ONLY public.org_units FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: live_programs(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.live_programs() RETURNS SETOF public.org_units
+    LANGUAGE sql STABLE
+    AS $$
+  select * from org_units where kind = 'program' and not archived and (expires_on is null or expires_on >= current_date)
+$$;
+
+
 --
 -- Name: managed_elements(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
@@ -1660,10 +2004,11 @@ CREATE FUNCTION public.managed_elements(p_member uuid) RETURNS SETOF uuid
     AS $$
   select e.id from elements e where e.assignee_id = p_member and e.deleted_at is null
   union
-  select sh.element_id from stakeholders sh
-  join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-  where r.key in ('project_manager', 'sponsor')
-    and (sh.member_id = p_member or sh.group_id in (select member_groups(p_member))) $$;
+  select ra.element_id from role_assignments ra
+  join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
+  where ra.element_id is not null and r.key in ('project_manager', 'sponsor')
+    and assignment_active(ra.valid_from, ra.expires_at)
+    and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, p_member) $$;
 
 
 --
@@ -1673,12 +2018,8 @@ CREATE FUNCTION public.managed_elements(p_member uuid) RETURNS SETOF uuid
 CREATE FUNCTION public.managed_org_units(p_member uuid) RETURNS SETOF uuid
     LANGUAGE sql STABLE
     AS $$
-  with recursive roots(id) as (
-    select m.org_unit_id from org_unit_members m where m.member_id = p_member and m.role = 'manager'
-    union
+  with recursive t(id) as (
     select u.id from org_units u where u.manager_id = p_member
-  ), t(id) as (
-    select id from roots
     union
     select o.id from org_units o join t on o.parent_id = t.id
   ) select id from t $$;
@@ -1749,13 +2090,8 @@ end $$;
 CREATE FUNCTION public.member_groups(p_member uuid) RETURNS SETOF uuid
     LANGUAGE sql STABLE
     AS $$
-  with recursive on_(v) as (select group_inheritance_on()),
-  g(id) as (
-    select gm.group_id from group_members gm where gm.member_id = p_member
-    union
-    select p.parent_id from groups p join g on p.id = g.id
-    where p.parent_id is not null and (select v from on_)
-  ) select id from g
+  select gm.group_id from group_members gm
+  where gm.member_id = p_member and (gm.expires_at is null or gm.expires_at > now())
 $$;
 
 
@@ -1767,6 +2103,46 @@ CREATE FUNCTION public.member_in_group(p_member uuid, p_group uuid) RETURNS bool
     LANGUAGE sql STABLE
     AS $$
   select p_group in (select member_groups(p_member))
+$$;
+
+
+--
+-- Name: member_internal(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.member_internal(p_person uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  select exists (select from members m where m.id = p_person and m.member_type = 'standard' and m.status = 'active')
+$$;
+
+
+--
+-- Name: member_unit_ids(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.member_unit_ids(p_member uuid) RETURNS SETOF uuid
+    LANGUAGE sql STABLE
+    AS $$
+  select um.unit_id from unit_members um
+  where um.member_id = p_member and (um.valid_to is null or um.valid_to >= current_date)
+  union
+  select u.id from org_units u where u.manager_id = p_member and not u.archived
+$$;
+
+
+--
+-- Name: member_unit_tree_ids(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.member_unit_tree_ids(p_person uuid) RETURNS SETOF uuid
+    LANGUAGE sql STABLE
+    AS $$
+  with recursive up(id) as (
+    select member_unit_ids(p_person)
+    union
+    select u.parent_id from org_units u join up on u.id = up.id where u.parent_id is not null
+  ) select id from up
 $$;
 
 
@@ -1795,13 +2171,70 @@ CREATE FUNCTION public.members_supplier_type() RETURNS trigger
     AS $$
 begin
   if new.member_type = 'supplier' and old.member_type is distinct from 'supplier' then
-    delete from role_assignments where tenant_id = new.tenant_id and member_id = new.id;
+    delete from role_assignments where tenant_id = new.tenant_id and member_id = new.id and element_id is null;
     delete from group_members where tenant_id = new.tenant_id and member_id = new.id;
+    delete from unit_members x using org_units u where x.tenant_id = new.tenant_id and x.member_id = new.id
+      and u.tenant_id = x.tenant_id and u.id = x.unit_id and u.kind <> 'supplier';
   end if;
   if old.member_type = 'supplier' and new.member_type is distinct from 'supplier' then
-    delete from supplier_members where tenant_id = new.tenant_id and member_id = new.id;
+    delete from unit_members x using org_units u where x.tenant_id = new.tenant_id and x.member_id = new.id
+      and u.tenant_id = x.tenant_id and u.id = x.unit_id and u.kind = 'supplier';
   end if;
   return new;
+end $$;
+
+
+--
+-- Name: members_suspension_quorum(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.members_suspension_quorum() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+  insert into notifications (tenant_id, member_id, kind, payload)
+  select b.tenant_id, r.member_id, 'meeting',
+    jsonb_build_object('event', 'quorum_at_risk', 'body_id', b.id, 'body', b.name, 'voting', v.n,
+      'required', coalesce(b.quorum, v.n / 2 + 1), 'member', new.display_name)
+  from governance_bodies b
+  cross join lateral (select count(*) as n from body_effective_members(b.id) e where e.voting) v
+  cross join lateral (select b.chair_id union select b.secretary_id) r(member_id)
+  join members rm on rm.tenant_id = b.tenant_id and rm.id = r.member_id and rm.status = 'active'
+  left join notification_prefs p on p.member_id = rm.id
+  where b.tenant_id = new.tenant_id and not b.archived and r.member_id is not null
+    and v.n < coalesce(b.quorum, v.n / 2 + 1)
+    and not ('meeting' = any (coalesce(p.muted_kinds, '{}')))
+    and (exists (select from governance_body_members bm where bm.body_id = b.id and bm.member_id = new.id)
+      or exists (select from governance_body_groups bg join group_members gm on gm.group_id = bg.group_id
+                 where bg.body_id = b.id and gm.member_id = new.id));
+  return null;
+end $$;
+
+
+--
+-- Name: move_shared_defect(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.move_shared_defect() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+ update shared_defects d set team_id = t.id, ref = new.ref, revision = d.revision + 1, updated_at = now()
+ from org_units t where t.kind = 'team' and t.space_id = new.space_id and not t.archived and d.element_id = new.id;
+ return new;
+end $$;
+
+
+--
+-- Name: moved_element_shares(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.moved_element_shares() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+  perform refresh_element_shares(new.id);
+  return null;
 end $$;
 
 
@@ -1875,6 +2308,38 @@ $$;
 
 
 --
+-- Name: org_holds(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.org_holds(p_person uuid, p_perm text) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  select exists (select from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
+    where ra.space_id is null and ra.element_id is null and ra.unit_id is null
+      and assignment_active(ra.valid_from, ra.expires_at)
+      and (r.permissions && array[p_perm, '*', 'tenant.admin'])
+      and (assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, p_person)
+        or (ra.member_id in (select substituted_members(p_person))
+          and not r.permissions && array['*', 'tenant.admin', 'access.review', 'access.import'])))
+$$;
+
+
+--
+-- Name: org_privileged(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.org_privileged(p_member uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  select exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
+    where ra.space_id is null and ra.element_id is null and ra.unit_id is null
+      and assignment_active(ra.valid_from, ra.expires_at)
+      and ro.permissions && array['*', 'tenant.admin', 'audit.read']
+      and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, p_member))
+$$;
+
+
+--
 -- Name: org_subtree(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1886,6 +2351,53 @@ CREATE FUNCTION public.org_subtree(p_unit uuid) RETURNS SETOF uuid
     union
     select o.id from org_units o join t on o.parent_id = t.id
   ) select id from t $$;
+
+
+--
+-- Name: org_unit_changed(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.org_unit_changed() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+  insert into org_unit_history (tenant_id, unit_id, parent_id, manager_id, member_role_id, visibility, archived)
+  values (old.tenant_id, old.id, old.parent_id, old.manager_id, old.member_role_id, old.visibility, old.archived);
+  return null;
+end $$;
+
+
+--
+-- Name: org_unit_is_under(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.org_unit_is_under(p_child uuid, p_ancestor uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  with recursive up(id, depth) as (
+    select p_child, 0
+    union all
+    select u.parent_id, up.depth + 1 from up join org_units u on u.id = up.id where u.parent_id is not null and up.depth < 50
+  ) select exists (select from up where id = p_ancestor)
+$$;
+
+
+--
+-- Name: org_units_at(timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.org_units_at(p_at timestamp with time zone) RETURNS TABLE(id uuid, parent_id uuid, manager_id uuid, member_role_id uuid, visibility text, archived boolean)
+    LANGUAGE sql STABLE
+    AS $$
+  select u.id, coalesce(h.parent_id, case when h.id is null then u.parent_id end),
+         case when h.id is null then u.manager_id else h.manager_id end,
+         case when h.id is null then u.member_role_id else h.member_role_id end,
+         coalesce(h.visibility, u.visibility), coalesce(h.archived, u.archived)
+  from org_units u
+  left join lateral (select x.* from org_unit_history x where x.unit_id = u.id and x.valid_to > p_at
+                     order by x.valid_to limit 1) h on true
+  where u.created_at <= p_at
+$$;
 
 
 --
@@ -1919,15 +2431,42 @@ end $$;
 CREATE FUNCTION public.perimeter_apps(p_member uuid) RETURNS SETOF uuid
     LANGUAGE sql STABLE
     AS $$
-  select distinct sa.application_element_id
-  from supplier_members sm
-  join members m on m.tenant_id = sm.tenant_id and m.id = sm.member_id
-       and m.member_type = 'supplier' and m.status = 'active'
-       and (m.access_until is null or m.access_until > now())
-  join suppliers s on s.tenant_id = sm.tenant_id and s.id = sm.supplier_id and s.archived_at is null
-  join supplier_assignments sa on sa.tenant_id = sm.tenant_id and sa.supplier_id = sm.supplier_id
-       and sa.revoked_at is null and current_date >= sa.starts_on and current_date < sa.ends_on
-  where sm.member_id = p_member
+  select distinct ra.element_id from unit_members x
+  join members m on m.tenant_id = x.tenant_id and m.id = x.member_id and m.member_type = 'supplier' and m.status = 'active'
+    and (m.access_until is null or m.access_until > now())
+  join org_units s on s.tenant_id = x.tenant_id and s.id = x.unit_id and s.kind = 'supplier' and not s.archived
+  join role_assignments ra on ra.tenant_id = x.tenant_id and ra.holder_unit_id = s.id and ra.element_id is not null
+    and assignment_active(ra.valid_from, ra.expires_at)
+  join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id and r.key = 'supplier'
+  where x.member_id = p_member and (x.valid_to is null or x.valid_to >= current_date)
+$$;
+
+
+--
+-- Name: perimeter_read_all(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.perimeter_read_all() RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  select conf_viewer() is null or org_holds(conf_viewer(), 'element.read')
+    or cardinality(perimeter_units(conf_viewer(), 'element.read')) = 0
+$$;
+
+
+--
+-- Name: perimeter_units(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.perimeter_units(p_person uuid, p_perm text) RETURNS uuid[]
+    LANGUAGE sql STABLE
+    AS $$
+  with recursive t(id, sub) as (
+    select g.unit_id, g.include_sub from unit_grants(p_person) g
+    where p_perm = any(g.permissions) and unit_scoped_permission(p_perm)
+    union
+    select u.id, true from org_units u join t on u.parent_id = t.id where t.sub and not u.archived
+  ) select coalesce(array_agg(distinct id), '{}') from t
 $$;
 
 
@@ -2032,6 +2571,239 @@ end $$;
 
 
 --
+-- Name: program_allows_edit(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.program_allows_edit(item uuid, person uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+ select exists(select from elements e where e.id=item and (e.program_root_id is null or program_privileged(person)
+ or e.assignee_id=person or e.reporter_id=person or element_assigned(e.id, person)
+ or (e.program_root_id is not null and element_assigned(e.program_root_id, person))
+ or exists(select from program_publications p join program_duties(person) d on (d.program_id=p.program_id or exists(
+ select from program_participants x where x.element_id=p.element_id and x.program_id=d.program_id))
+ where p.element_id=e.program_root_id and d.duty in ('coordinate','delivery'))))
+$$;
+
+
+--
+-- Name: program_can_read(uuid, uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.program_can_read(root uuid, item uuid, person uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  select person is null or program_privileged(person)
+  or exists (select from program_publications p join live_programs() a on a.id = p.program_id
+    where p.element_id = root
+      and (a.visibility = 'open' or a.id in (select program_id from program_duties(person))
+        or exists (select from program_participants x join program_duties(person) d on x.program_id = d.program_id where x.element_id = root)))
+  or element_assigned(root, person) or element_assigned(item, person)
+$$;
+
+
+--
+-- Name: program_delivery_allowed(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.program_delivery_allowed(person uuid, data jsonb) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+ select case
+ when data ? '_defect' then exists(
+   select from shared_defects d join org_units t on t.id = d.team_id
+   join elements app on app.id = d.application_id and app.deleted_at is null and app.confidential_root_id is null
+   where d.element_id = (data->>'_defect')::uuid and not d.hidden
+   and ((t.manager_id = person and program_team_access(t.id, person))
+    or ((d.reporter_id = person or exists(select from defect_checks c where c.element_id = d.element_id and c.member_id = person))
+    and exists(select from program_duties(person) a join program_applications x on x.program_id = a.program_id
+       where a.program_id = d.program_id and x.application_id = d.application_id and a.duty in ('coordinate', 'business', 'test')))))
+ when data ? '_test' then exists(
+   select from test_set_items i join test_sets s on i.test_set_id = s.id
+   join acceptance_targets t on t.cycle_id = s.id join program_duties(person) a on a.program_id = t.program_id
+   join elements e on e.id = i.test_case_id and e.deleted_at is null and conf_can_see(e.confidential_root_id, person)
+   where i.test_set_id = (data->>'_test')::uuid and i.assignee_id = person and a.duty in ('coordinate', 'business', 'test')
+   and s.status = 'open' and s.acceptance_status not in ('requested', 'signed') and i.status not in ('passed', 'na'))
+ when data ? '_condition' then exists(
+   select from acceptance_conditions c join test_sets s on s.id = c.cycle_id
+   join elements e on e.id = s.application_element_id and e.deleted_at is null and conf_can_see(e.confidential_root_id, person)
+   where c.id = (data->>'_condition')::uuid and c.closed_at is null and s.acceptance_status = 'signed'
+   and (data->>'condition') = case c.notice_level when 1 then 'soon' when 2 then 'today' when 3 then 'late' end
+   and (person in (c.owner_id, c.verifier_id) or (c.notice_level = 3 and exists(
+     select from acceptance_targets t join org_units w on w.id = t.program_id
+     join program_duties(person) a on a.program_id = w.id and a.duty = 'coordinate'
+     where t.cycle_id = c.cycle_id and w.manager_id = person))))
+ else false end
+$$;
+
+
+--
+-- Name: program_duties(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.program_duties(person uuid) RETURNS TABLE(program_id uuid, duty text)
+    LANGUAGE sql STABLE
+    AS $$
+  with live as (select * from live_programs()),
+  duties as (
+    select id, 'coordinate' from live where manager_id = person
+    union
+    select m.unit_id, 'read' from unit_members m join live on live.id = m.unit_id
+    where m.member_id = person and (m.valid_to is null or m.valid_to >= current_date)
+    union
+    select ra.unit_id, substr(r.key, 6) from role_assignments ra
+    join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id and r.key like 'unit\_%'
+    join live on live.id = ra.unit_id
+    where assignment_active(ra.valid_from, ra.expires_at)
+      and (assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, person)
+        or (ra.holder_include_sub and ra.holder_unit_id in (select member_unit_tree_ids(person))))
+  )
+  select * from duties where exists (select from members m where m.id = person and m.status = 'active'
+    and (m.access_until is null or m.access_until > now()))
+$$;
+
+
+--
+-- Name: program_focus(uuid, uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.program_focus(chosen uuid, person uuid, admin_ok boolean) RETURNS jsonb
+    LANGUAGE sql STABLE
+    AS $$
+with active as materialized (
+ select w.* from live_programs() w where w.id = chosen
+ and (admin_ok or exists(select from program_duties(person) a where a.program_id = w.id))
+), units(id) as (
+ select program_units(chosen) where exists (select from active)
+), roots as materialized (
+ select p.element_id id from program_publications p join live_programs() w on w.id = p.program_id
+ where p.program_id = chosen or exists(select from program_participants x where x.element_id = p.element_id and x.program_id = chosen)
+), apps as materialized (
+ select application_id id from program_applications where program_id = chosen
+), teams_in_program as (
+ select team_id id from program_applications where program_id = chosen
+ union select triage_id from active
+ union select id from org_units where kind = 'team' and id in (select id from units)
+ union select ra.holder_unit_id from role_assignments ra join org_units u on u.id = ra.holder_unit_id and u.kind = 'team'
+ where ra.unit_id = chosen and assignment_active(ra.valid_from, ra.expires_at)
+), spaces_in_program as (
+ select space_id id from org_units where kind = 'team' and not archived and id in (select id from teams_in_program)
+ union select space_id from program_spaces where program_id = chosen
+), cycles as (
+ select s.id from test_sets s where exists(select from acceptance_targets t where t.cycle_id = s.id and t.program_id = chosen)
+ or (not exists(select from acceptance_targets t where t.cycle_id = s.id)
+ and (s.project_element_id in (select id from roots) or s.application_element_id in (select id from apps)))
+), links as (
+ select id from roots union select id from apps
+ union select element_id from ext_test_case where application_id in (select id from apps)
+ union select element_id from ext_security_test where project_element_id in (select id from roots) or application_ids && array(select id from apps)
+ union select element_id from ext_logical_asset where owner_unit_id in (select id from units)
+ union select source_id from relations where target_id in (select id from roots union all select id from apps)
+ union select target_id from relations where source_id in (select id from roots union all select id from apps)
+), identifiers as (
+ select id from links union all select id from spaces_in_program union all select id from cycles
+ union all select id from teams_in_program
+ union all select id from services where application_element_id in (select id from apps)
+ union all select id from changes where request_element_id in (select id from roots)
+ or element_id in (select id from links)
+ union all select discovery_id from discovery_publications where request_id in (select id from roots)
+)
+select case when exists(select from active) then jsonb_build_object(
+ 'scope', chosen,
+ 'ids', coalesce((select jsonb_object_agg(id::text, true) from identifiers where id is not null), '{}'::jsonb),
+ 'roots', coalesce((select jsonb_object_agg(id::text, true) from roots), '{}'::jsonb),
+ 'bugs', coalesce((select jsonb_object_agg(element_id::text, program_id = chosen) from shared_defects), '{}'::jsonb)
+) else '{"ids":{},"roots":{},"bugs":{}}'::jsonb end
+$$;
+
+
+--
+-- Name: program_notice_allowed(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.program_notice_allowed(item uuid, person uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+ select exists(select from elements e where e.id=item
+ and (e.program_root_id is null or program_can_read(e.program_root_id,e.id,person))
+ and (e.type_id not in(select id from element_types where key in ('epic','story','bug','task','sprint'))
+      or program_space_access(e.space_id,person))
+ and not exists(select from shared_defects d where d.element_id=e.id and not program_team_access(d.team_id,person)
+   and not program_privileged(person)))
+$$;
+
+
+--
+-- Name: program_privileged(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.program_privileged(person uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  select org_privileged(person)
+$$;
+
+
+--
+-- Name: program_space_access(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.program_space_access(space uuid, person uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+ select person is null or not exists(select from org_units t join program_applications x on t.id=x.team_id where t.space_id=space)
+ or program_privileged(person)
+ or exists(select from org_units t where t.space_id=space and t.kind='team' and program_team_access(t.id,person))
+$$;
+
+
+--
+-- Name: program_team_access(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.program_team_access(team uuid, person uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+ select exists(select from org_units t where t.id=team and t.kind='team' and not t.archived and
+  (t.manager_id=person or exists(select from unit_members m where m.unit_id=t.id and m.member_id=person)))
+ or exists(select from program_applications x join program_duties(person) d on x.program_id=d.program_id
+  where x.team_id=team and d.duty='delivery')
+$$;
+
+
+--
+-- Name: program_units(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.program_units(program uuid) RETURNS SETOF uuid
+    LANGUAGE sql STABLE
+    AS $$
+  with recursive t(id, sub) as (
+    select ra.holder_unit_id, ra.holder_include_sub from role_assignments ra
+    join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id and r.key = 'unit_read'
+    where ra.unit_id = program and ra.origin = 'system' and assignment_active(ra.valid_from, ra.expires_at)
+    union
+    select program, true
+    union
+    select u.id, true from org_units u join t on u.parent_id = t.id where t.sub and not u.archived
+  ) select distinct id from t
+$$;
+
+
+--
+-- Name: program_unpublish(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.program_unpublish() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+ update program_publications set published=false,headline='',summary='',milestone=null where element_id=new.id;
+ return new;
+end $$;
+
+
+--
 -- Name: proof_target_stamp(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2090,6 +2862,49 @@ begin
   end if;
   return old;
 end $$;
+
+
+--
+-- Name: refresh_approvals_for_assignment(uuid, uuid, uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.refresh_approvals_for_assignment(p_tenant uuid, p_element uuid, p_unit uuid, p_role uuid) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+declare
+  rec record;
+begin
+  if p_element is not null then
+    for rec in select id from approval_requests where tenant_id = p_tenant and element_id = p_element and status = 'pending' loop
+      perform approval_refresh_assignees(rec.id, p_tenant);
+    end loop;
+    return;
+  end if;
+  for rec in select distinct q.id from approval_requests q
+      join approval_steps s on s.tenant_id = q.tenant_id and s.request_id = q.id and s.decision = 'pending'
+      join roles ro on ro.tenant_id = s.tenant_id and ro.key = s.approver_role_key and ro.id = p_role
+      where q.tenant_id = p_tenant and q.status = 'pending'
+        and ((p_unit is null and s.approver_level = 'org')
+          or (p_unit is not null and s.approver_level in ('unit', 'unit_sub') and s.approver_level_unit_id = p_unit)) loop
+    perform approval_refresh_assignees(rec.id, p_tenant);
+  end loop;
+end $$;
+
+
+--
+-- Name: refresh_element_shares(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.refresh_element_shares(p_root uuid) RETURNS void
+    LANGUAGE sql
+    AS $$
+  with recursive sub(id) as (
+    select p_root
+    union
+    select e.id from elements e join sub on e.parent_id = sub.id
+  ) update elements e set shared_read = element_share_units(e.id, false), shared_write = element_share_units(e.id, true)
+    from sub where e.id = sub.id
+$$;
 
 
 --
@@ -2166,6 +2981,81 @@ end $$;
 
 
 --
+-- Name: reset_application_source(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.reset_application_source() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+    if old.application_element_id is distinct from new.application_element_id
+       or old.full_name is distinct from new.full_name or old.integration_id is distinct from new.integration_id
+       or new.mapping_status <> 'confirmed' then
+        delete from application_sources where tenant_id = old.tenant_id and repository_id = old.id;
+    end if;
+    return new;
+end $$;
+
+
+--
+-- Name: role_assignments_refresh_approvals(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.role_assignments_refresh_approvals() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+  if tg_op <> 'INSERT' then
+    perform refresh_approvals_for_assignment(old.tenant_id, old.element_id, old.unit_id, old.role_id);
+  end if;
+  if tg_op <> 'DELETE' then
+    perform refresh_approvals_for_assignment(new.tenant_id, new.element_id, new.unit_id, new.role_id);
+  end if;
+  return null;
+end $$;
+
+
+--
+-- Name: role_signer_level(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.role_signer_level(p_element uuid, p_role_key text) RETURNS TABLE(level text, unit_id uuid)
+    LANGUAGE sql STABLE
+    AS $$
+  with recursive up(id, depth) as (
+    select e.unit_id, 0 from elements e where e.id = p_element and e.unit_id is not null
+    union all
+    select u.parent_id, up.depth + 1 from up join org_units u on u.id = up.id
+    where u.parent_id is not null and up.depth < 50
+  ), role as (select id from roles where key = p_role_key),
+  cand(ord, level, unit_id) as (
+    select -1, 'element', null::uuid
+    union all select up.depth, case when up.depth = 0 then 'unit' else 'unit_sub' end, up.id from up
+    union all select 1000000, 'org', null::uuid
+  )
+  select c.level, c.unit_id from cand c, role
+  where exists (select from signer_holders(p_element, role.id, c.level, c.unit_id))
+  order by c.ord limit 1
+$$;
+
+
+--
+-- Name: roles_free_name(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.roles_free_name() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+  if new.key is not null and exists (select from roles r where r.tenant_id = new.tenant_id
+       and lower(r.name) = lower(new.name) and r.key is distinct from new.key) then
+    new.name := new.name || ' (' || new.key || ')';
+  end if;
+  return new;
+end $$;
+
+
+--
 -- Name: scim_token_use(bytea); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2187,6 +3077,29 @@ begin
     select tk.tenant_id, tk.id from scim_tokens tk join tenants t on t.id = tk.tenant_id
     where tk.token_hash = p_hash and tk.revoked_at is null and t.status = 'active';
 end $$;
+
+
+--
+-- Name: scope_context(uuid, uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.scope_context(chosen uuid, person uuid, admin_ok boolean) RETURNS jsonb
+    LANGUAGE sql STABLE
+    AS $$
+  select case when exists (select from org_units where id = chosen and kind = 'program')
+    then program_focus(chosen, person, admin_ok) else unit_focus(chosen) end
+$$;
+
+
+--
+-- Name: scope_focus(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.scope_focus() RETURNS jsonb
+    LANGUAGE sql STABLE
+    AS $$
+ select nullif(current_setting('app.scope_focus',true),'')::jsonb
+$$;
 
 
 --
@@ -2249,6 +3162,106 @@ begin new.updated_at := now(); return new; end $$;
 
 
 --
+-- Name: role_assignments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.role_assignments (
+    tenant_id uuid NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    role_id uuid NOT NULL,
+    member_id uuid,
+    group_id uuid,
+    space_id uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone,
+    expiry_set_by uuid,
+    expiry_reminded_at timestamp with time zone,
+    holder_unit_id uuid,
+    element_id uuid,
+    unit_id uuid,
+    include_sub boolean DEFAULT true NOT NULL,
+    valid_from timestamp with time zone DEFAULT now() NOT NULL,
+    origin text DEFAULT 'manual'::text NOT NULL,
+    reason text,
+    granted_by uuid,
+    holder_include_sub boolean DEFAULT false NOT NULL,
+    revoked_at timestamp with time zone,
+    revoked_by uuid,
+    revoke_reason text,
+    confirm_by date,
+    config_kind text,
+    config_key text,
+    discovery_id uuid,
+    CONSTRAINT ra_config_object CHECK ((((config_kind IS NULL) = (config_key IS NULL)) AND ((config_kind IS NULL) OR (num_nonnulls(space_id, element_id, unit_id) = 0)))),
+    CONSTRAINT ra_holder CHECK ((num_nonnulls(member_id, group_id, holder_unit_id) = 1)),
+    CONSTRAINT ra_holder_sub CHECK (((NOT holder_include_sub) OR (holder_unit_id IS NOT NULL))),
+    CONSTRAINT ra_scope CHECK (((num_nonnulls(space_id, element_id, unit_id, discovery_id) <= 1) AND ((config_kind IS NULL) OR (discovery_id IS NULL)))),
+    CONSTRAINT role_assignments_config_key_check CHECK (((config_key IS NULL) OR ((length(config_key) >= 1) AND (length(config_key) <= 200)))),
+    CONSTRAINT role_assignments_config_kind_check CHECK (((config_kind IS NULL) OR (config_kind = ANY (ARRAY['process'::text, 'review_template'::text, 'review_type'::text, 'requirements_catalog'::text, 'approval_policy'::text, 'portal_entry'::text, 'governance_body'::text])))),
+    CONSTRAINT role_assignments_origin_check CHECK ((origin = ANY (ARRAY['manual'::text, 'idp'::text, 'manager'::text, 'system'::text, 'idp_rule'::text, 'emergency'::text]))),
+    CONSTRAINT role_assignments_reason_check CHECK (((reason IS NULL) OR (length(reason) <= 500))),
+    CONSTRAINT role_assignments_revoke_reason_check CHECK (((revoke_reason IS NULL) OR (length(revoke_reason) <= 2000)))
+);
+
+ALTER TABLE ONLY public.role_assignments FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: signer_assignments(uuid, uuid, text, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.signer_assignments(p_element uuid, p_role uuid, p_level text, p_unit uuid) RETURNS SETOF public.role_assignments
+    LANGUAGE sql STABLE
+    AS $$
+  select ra.* from role_assignments ra
+  where ra.role_id = p_role and assignment_active(ra.valid_from, ra.expires_at)
+    and case p_level
+      when 'element' then ra.element_id = p_element
+      when 'unit' then ra.element_id is null and ra.unit_id = p_unit
+      when 'unit_sub' then ra.element_id is null and ra.unit_id = p_unit and ra.include_sub
+      when 'org' then ra.element_id is null and ra.space_id is null and ra.unit_id is null
+      else false end
+$$;
+
+
+--
+-- Name: signer_elements(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.signer_elements(p_member uuid) RETURNS uuid[]
+    LANGUAGE sql STABLE
+    AS $$
+  select coalesce(array_agg(distinct rq.element_id), '{}')
+  from approval_steps st
+  join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
+  where st.decision = 'pending' and rq.status = 'pending' and rq.element_id is not null
+    and (st.approver_member_id = p_member
+      or exists (select from approval_step_members sm where sm.tenant_id = st.tenant_id and sm.step_id = st.id and sm.member_id = p_member))
+$$;
+
+
+--
+-- Name: signer_holders(uuid, uuid, text, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.signer_holders(p_element uuid, p_role uuid, p_level text, p_unit uuid) RETURNS TABLE(member_id uuid)
+    LANGUAGE sql STABLE
+    AS $$
+  with a as (select * from signer_assignments(p_element, p_role, p_level, p_unit)),
+  h(member_id) as (
+    select a.member_id from a where a.member_id is not null
+    union
+    select gm from a, group_effective_members(a.group_id) gm where a.group_id is not null
+    union
+    select um.member_id from a join unit_members um on um.tenant_id = a.tenant_id and um.unit_id = a.holder_unit_id
+      and (um.valid_to is null or um.valid_to >= current_date)
+  )
+  select m.id from h join members m on m.id = h.member_id and m.status = 'active'
+    and (p_level = 'element' or m.member_type <> 'supplier')
+$$;
+
+
+--
 -- Name: space_access(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2259,14 +3272,16 @@ CREATE FUNCTION public.space_access(p_space uuid, p_member uuid) RETURNS text[]
     select unnest(r.permissions) as p
     from role_assignments ra
     join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-    where ra.space_id = p_space
-      and (ra.member_id = p_member or ra.group_id in (select member_groups(p_member)))
+    where ra.space_id = p_space and assignment_active(ra.valid_from, ra.expires_at)
+      and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, p_member)
     union all
     select '*'
     from role_assignments ra
     join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-    where ra.space_id is null and '*' = any(r.permissions)
-      and (ra.member_id = p_member or ra.group_id in (select member_groups(p_member)))
+    where ra.space_id is null and ra.element_id is null and ra.unit_id is null
+      and r.permissions && array['*', 'tenant.admin']
+      and assignment_active(ra.valid_from, ra.expires_at)
+      and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, p_member)
   ) x
 $$;
 
@@ -2318,30 +3333,6 @@ $$;
 
 
 --
--- Name: stakeholders_refresh_approvals(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.stakeholders_refresh_approvals() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-declare
-  rec record;
-  el uuid;
-  ten uuid;
-begin
-  if tg_op = 'DELETE' then
-    el := old.element_id; ten := old.tenant_id;
-  else
-    el := new.element_id; ten := new.tenant_id;
-  end if;
-  for rec in select id from approval_requests where tenant_id = ten and element_id = el and status = 'pending' loop
-    perform approval_refresh_assignees(rec.id, ten);
-  end loop;
-  return null;
-end $$;
-
-
---
 -- Name: status_reports_immutable(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2384,18 +3375,15 @@ end $$;
 
 
 --
--- Name: supplier_members_type(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: substituted_members(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.supplier_members_type() RETURNS trigger
-    LANGUAGE plpgsql
+CREATE FUNCTION public.substituted_members(p_person uuid) RETURNS SETOF uuid
+    LANGUAGE sql STABLE
     AS $$
-begin
-  if not exists (select 1 from members m where m.tenant_id = new.tenant_id and m.id = new.member_id and m.member_type = 'supplier') then
-    raise exception 'solo un membro di tipo fornitore appartiene a un fornitore' using errcode = 'P0001', hint = 'supplier.member_type';
-  end if;
-  return new;
-end $$;
+  select d.from_member_id from delegations d
+  where d.to_member_id = p_person and d.scope = 'all' and now() >= d.valid_from and now() < d.valid_to
+$$;
 
 
 --
@@ -2421,11 +3409,27 @@ CREATE FUNCTION public.supplier_no_roles() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 begin
-  if new.member_id is not null and exists (
-       select 1 from members m where m.tenant_id = new.tenant_id and m.id = new.member_id and m.member_type = 'supplier') then
+  if new.member_id is not null and new.element_id is null and exists (
+       select 1 from members m where m.tenant_id = new.tenant_id and m.id = new.member_id and m.member_type = 'supplier')
+     and not (new.space_id is null and new.unit_id is null and new.expires_at is not null and exists (
+       select 1 from roles r where r.tenant_id = new.tenant_id and r.id = new.role_id and r.external_org)) then
     raise exception 'un membro fornitore non riceve ruoli né gruppi' using errcode = 'P0001', hint = 'supplier.no_roles';
   end if;
   return new;
+end $$;
+
+
+--
+-- Name: sync_shared_defect(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.sync_shared_defect() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+ update test_defects set open=new.stage<>'verified',severity=new.severity,updated_at=now()
+ where tenant_id=new.tenant_id and element_id=new.element_id;
+ return new;
 end $$;
 
 
@@ -2516,29 +3520,19 @@ CREATE FUNCTION public.test_defects_follow_element() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 declare
-  st_name text;
-  st_cat text;
-  prio text;
+ st_name text;
+ st_cat text;
 begin
-  if new.state_id is not distinct from old.state_id and new.fields is not distinct from old.fields
-     and new.deleted_at is not distinct from old.deleted_at and new.title is not distinct from old.title then
-    return null;
-  end if;
-  if not exists (select 1 from test_defects where tenant_id = new.tenant_id and element_id = new.id) then
-    return null;
-  end if;
-  select o.name, o.category into st_name, st_cat from options o where o.tenant_id = new.tenant_id and o.id = new.state_id;
-  select o.name into prio from options o where o.tenant_id = new.tenant_id and o.id::text = new.fields->>'priorita';
-  update test_defects set
-    open = new.deleted_at is null and coalesce(st_cat, '') not in ('done', 'cancelled'),
-    status = left(coalesce(st_name, ''), 60),
-    summary = left(new.title, 300),
-    severity = test_defect_severity(prio),
-    raw_severity = left(coalesce(prio, ''), 60),
-    source_updated_at = now(),
-    updated_at = now()
-  where tenant_id = new.tenant_id and element_id = new.id;
-  return null;
+ if new.state_id is not distinct from old.state_id and new.deleted_at is not distinct from old.deleted_at
+    and new.title is not distinct from old.title then return null; end if;
+ if not exists(select from test_defects where tenant_id=new.tenant_id and element_id=new.id) then return null; end if;
+ select o.name,o.category into st_name,st_cat from options o where o.tenant_id=new.tenant_id and o.id=new.state_id;
+ update test_defects set
+  open=coalesce((select d.stage<>'verified' from shared_defects d where d.element_id=new.id),
+       new.deleted_at is null and coalesce(st_cat,'') not in ('done','cancelled')),
+  status=left(coalesce(st_name,''),60),summary=left(new.title,300),source_updated_at=now(),updated_at=now()
+ where tenant_id=new.tenant_id and element_id=new.id;
+ return new;
 end $$;
 
 
@@ -2598,6 +3592,226 @@ end $$;
 
 
 --
+-- Name: unit_chain_at(uuid, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.unit_chain_at(p_unit uuid, p_at timestamp with time zone) RETURNS TABLE(unit_id uuid, depth integer)
+    LANGUAGE sql STABLE
+    AS $$
+  with recursive t as (select * from org_units_at(p_at)),
+  c(id, depth) as (
+    select p_unit, 0
+    union all
+    select t.parent_id, c.depth + 1 from t join c on t.id = c.id where t.parent_id is not null and c.depth < 64
+  ) select id, depth from c
+$$;
+
+
+--
+-- Name: unit_focus(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.unit_focus(chosen uuid) RETURNS jsonb
+    LANGUAGE sql STABLE
+    AS $$
+  with recursive units(id) as (
+    select id from org_units where id = chosen and kind <> 'program' and not archived
+    union
+    select u.id from org_units u join units t on u.parent_id = t.id where not u.archived
+  ), teams as materialized (
+    select id, space_id from org_units where kind = 'team' and id in (select id from units)
+  ), apps as materialized (
+    select element_id id from ext_application where owner_team_id in (select id from units)
+  ), own as materialized (
+    select id from elements where unit_id in (select id from units) and deleted_at is null
+  ), identifiers as (
+    select id from apps
+    union all select id from teams
+    union all select space_id from teams
+    union all select id from services where application_element_id in (select id from apps)
+    union all select id from test_sets
+      where application_element_id in (select id from apps) or project_element_id in (select id from own)
+    union all select id from changes
+      where element_id in (select id from own union all select id from apps) or request_element_id in (select id from own)
+    union all select discovery_id from discovery_publications where request_id in (select id from own)
+  )
+  select jsonb_build_object('scope', chosen,
+    'units', coalesce((select jsonb_object_agg(id::text, true) from units), '{}'::jsonb),
+    'ids', coalesce((select jsonb_object_agg(id::text, true) from identifiers where id is not null), '{}'::jsonb),
+    'roots', '{}'::jsonb, 'bugs', '{}'::jsonb)
+$$;
+
+
+--
+-- Name: unit_grants(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.unit_grants(p_person uuid) RETURNS TABLE(unit_id uuid, include_sub boolean, permissions text[])
+    LANGUAGE sql STABLE
+    AS $$
+  select ra.unit_id, ra.include_sub, r.permissions from role_assignments ra
+  join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
+  join org_units u on u.tenant_id = ra.tenant_id and u.id = ra.unit_id and unit_open(u.archived, u.expires_on)
+  where ra.unit_id is not null and assignment_active(ra.valid_from, ra.expires_at) and (select member_internal(p_person))
+    and (assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, p_person)
+      or (ra.holder_include_sub and ra.holder_unit_id in (select member_unit_tree_ids(p_person)))
+      or ra.member_id in (select substituted_members(p_person)))
+  union all
+  select u.id, true, r.permissions from org_units u
+  join roles r on r.tenant_id = u.tenant_id and r.key = 'unit_manager'
+  where u.manager_id = p_person and unit_open(u.archived, u.expires_on) and (select member_internal(p_person))
+  union all
+  select u.id, true, r.permissions from unit_members x
+  join org_units u on u.tenant_id = x.tenant_id and u.id = x.unit_id and unit_open(u.archived, u.expires_on)
+  join roles r on r.tenant_id = u.tenant_id and r.id = u.member_role_id
+  where x.member_id = p_person and (x.valid_to is null or x.valid_to >= current_date) and (select member_internal(p_person))
+$$;
+
+
+--
+-- Name: unit_has_member(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.unit_has_member(p_unit uuid, p_member uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  select exists (select 1 from unit_members um where um.unit_id = p_unit and um.member_id = p_member
+    and (um.valid_to is null or um.valid_to >= current_date))
+$$;
+
+
+--
+-- Name: unit_manager_chain(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.unit_manager_chain(p_unit uuid) RETURNS uuid[]
+    LANGUAGE sql STABLE
+    AS $$
+  with recursive up(id, parent_id, manager_id, depth) as (
+    select u.id, u.parent_id, u.manager_id, 0 from org_units u where u.id = p_unit
+    union all
+    select p.id, p.parent_id, p.manager_id, up.depth + 1 from org_units p join up on p.id = up.parent_id where up.depth < 64
+  ) select coalesce(array_agg(manager_id order by depth) filter (where manager_id is not null), '{}') from up
+$$;
+
+
+--
+-- Name: unit_members_external(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.unit_members_external() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+declare supplier_unit boolean; supplier_person boolean;
+begin
+  select kind = 'supplier' into supplier_unit from org_units where tenant_id = new.tenant_id and id = new.unit_id;
+  select member_type = 'supplier' into supplier_person from members where tenant_id = new.tenant_id and id = new.member_id;
+  if coalesce(supplier_unit, false) <> coalesce(supplier_person, false) then
+    raise exception 'le persone dei fornitori appartengono solo alla loro unità fornitore' using errcode = 'P0001', hint = 'supplier.member_type';
+  end if;
+  return new;
+end $$;
+
+
+--
+-- Name: unit_open(boolean, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.unit_open(p_archived boolean, p_expires date) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$ select not p_archived and (p_expires is null or p_expires >= current_date) $$;
+
+
+--
+-- Name: unit_reach(uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.unit_reach(p_units uuid[]) RETURNS uuid[]
+    LANGUAGE sql STABLE
+    AS $$
+  with recursive up(id, parent_id) as (
+    select id, parent_id from org_units where id = any(p_units)
+    union
+    select u.id, u.parent_id from org_units u join up on u.id = up.parent_id
+  ) select coalesce(array_agg(id), '{}') from up
+$$;
+
+
+--
+-- Name: unit_readers_at(uuid[], uuid[], timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.unit_readers_at(p_units uuid[], p_sub_units uuid[], p_at timestamp with time zone) RETURNS TABLE(member_id uuid, kind text, unit_id uuid, role_name text)
+    LANGUAGE sql STABLE
+    AS $$
+  with t as (select * from org_units_at(p_at)),
+  holders as (
+    select ra.id, ra.unit_id, r.name, h.member_id from role_assignments ra
+    join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
+    cross join lateral (
+      select ra.member_id where ra.member_id is not null
+      union select g.m from group_effective_members(ra.group_id) g(m) where ra.group_id is not null
+      union select um.member_id from unit_members um
+        where ra.holder_unit_id is not null and um.created_at <= p_at and (um.valid_to is null or um.valid_to >= p_at::date)
+          and (um.unit_id = ra.holder_unit_id or (ra.holder_include_sub and um.unit_id in (select unit_subtree_at(ra.holder_unit_id, p_at))))
+    ) h(member_id)
+    where ra.unit_id is not null and ra.valid_from <= p_at and coalesce(ra.expires_at, 'infinity') > p_at
+      and r.permissions && array['*', 'element.read']
+      and (ra.unit_id = any(p_units) or (ra.include_sub and ra.unit_id = any(p_sub_units)))
+  )
+  select x.member_id, x.kind, x.unit_id, x.role_name from (
+    select h.member_id, 'assignment' as kind, h.unit_id, h.name as role_name from holders h
+    union all
+    select t.manager_id, 'manager', t.id, null from t
+    where t.manager_id is not null and (t.id = any(p_units) or t.id = any(p_sub_units))
+    union all
+    select um.member_id, 'membership', um.unit_id, r.name from unit_members um
+    join t on t.id = um.unit_id
+    join roles r on r.tenant_id = um.tenant_id and r.id = t.member_role_id
+    where (um.unit_id = any(p_units) or um.unit_id = any(p_sub_units)) and um.created_at <= p_at
+      and (um.valid_to is null or um.valid_to >= p_at::date) and r.permissions && array['*', 'element.read']
+  ) x where exists (select from members m where m.id = x.member_id and m.member_type = 'standard')
+$$;
+
+
+--
+-- Name: unit_scoped_permission(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.unit_scoped_permission(p_perm text) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  select p_perm not in ('*', 'tenant.admin', 'access.review', 'access.import')
+$$;
+
+
+--
+-- Name: unit_subtree_at(uuid, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.unit_subtree_at(p_unit uuid, p_at timestamp with time zone) RETURNS SETOF uuid
+    LANGUAGE sql STABLE
+    AS $$
+  with recursive t as (select * from org_units_at(p_at)),
+  s(id) as (select p_unit union select t.id from t join s on t.parent_id = s.id)
+  select id from s
+$$;
+
+
+--
+-- Name: unit_weekly_hours(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.unit_weekly_hours(p_unit uuid) RETURNS numeric
+    LANGUAGE sql STABLE
+    AS $$
+  select coalesce(sum(m.weekly_hours * um.allocation_pct / 100.0), 0)
+  from unit_members um join members m on m.id = um.member_id and m.status = 'active'
+  where um.unit_id = p_unit and (um.valid_to is null or um.valid_to >= current_date)
+$$;
+
+
+--
 -- Name: visible_org_units(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2605,7 +3819,7 @@ CREATE FUNCTION public.visible_org_units(p_member uuid) RETURNS SETOF uuid
     LANGUAGE sql STABLE
     AS $$
   with recursive roots(id) as (
-    select m.org_unit_id from org_unit_members m where m.member_id = p_member and m.role in ('manager','finance_ref')
+    select m.unit_id from unit_members m where m.member_id = p_member and m.finance_ref
     union
     select u.id from org_units u where u.manager_id = p_member
   ), t(id) as (
@@ -2663,9 +3877,95 @@ CREATE FUNCTION public.wiki_reader() RETURNS boolean
     where m.id = (select app_member())), false) $$;
 
 
-SET LOCAL default_tablespace = '';
+--
+-- Name: acceptance_conditions; Type: TABLE; Schema: public; Owner: -
+--
 
-SET LOCAL default_table_access_method = heap;
+CREATE TABLE public.acceptance_conditions (
+    tenant_id uuid NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    cycle_id uuid NOT NULL,
+    defect_id uuid NOT NULL,
+    owner_id uuid NOT NULL,
+    verifier_id uuid NOT NULL,
+    rationale text NOT NULL,
+    workaround text NOT NULL,
+    target_version text NOT NULL,
+    due_on date NOT NULL,
+    closed_at timestamp with time zone,
+    evidence text DEFAULT ''::text NOT NULL,
+    renewed integer DEFAULT 0 NOT NULL,
+    notice_level smallint DEFAULT 0 NOT NULL,
+    CONSTRAINT acceptance_conditions_notice_level_check CHECK (((notice_level >= 0) AND (notice_level <= 3)))
+);
+
+ALTER TABLE ONLY public.acceptance_conditions FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: acceptance_plans; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.acceptance_plans (
+    tenant_id uuid NOT NULL,
+    anchor_id uuid NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    final_member_id uuid,
+    final_body_id uuid,
+    condition_days integer DEFAULT 0 NOT NULL,
+    delegated boolean DEFAULT false NOT NULL,
+    warning_days integer DEFAULT 7 NOT NULL,
+    CONSTRAINT acceptance_plans_check CHECK ((num_nonnulls(final_member_id, final_body_id) <= 1)),
+    CONSTRAINT acceptance_plans_condition_days_check CHECK (((condition_days >= 0) AND (condition_days <= 365))),
+    CONSTRAINT acceptance_plans_warning_days_check CHECK (((warning_days >= 0) AND (warning_days <= 365)))
+);
+
+ALTER TABLE ONLY public.acceptance_plans FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: acceptance_records; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.acceptance_records (
+    tenant_id uuid NOT NULL,
+    request_id uuid NOT NULL,
+    cycle_id uuid NOT NULL,
+    review jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.acceptance_records FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: acceptance_requirements; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.acceptance_requirements (
+    tenant_id uuid NOT NULL,
+    anchor_id uuid NOT NULL,
+    requirement_id uuid NOT NULL
+);
+
+ALTER TABLE ONLY public.acceptance_requirements FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: acceptance_targets; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.acceptance_targets (
+    tenant_id uuid NOT NULL,
+    anchor_id uuid NOT NULL,
+    program_id uuid NOT NULL,
+    cycle_id uuid,
+    signer_id uuid NOT NULL,
+    mandatory boolean NOT NULL
+);
+
+ALTER TABLE ONLY public.acceptance_targets FORCE ROW LEVEL SECURITY;
+
 
 --
 -- Name: access_campaigns; Type: TABLE; Schema: public; Owner: -
@@ -2737,7 +4037,7 @@ CREATE TABLE public.access_review_items (
     outcome_at timestamp with time zone,
     reminded_at timestamp with time zone,
     CONSTRAINT access_review_items_decision_check CHECK ((decision = ANY (ARRAY['pending'::text, 'keep'::text, 'revoke'::text]))),
-    CONSTRAINT access_review_items_kind_check CHECK ((kind = ANY (ARRAY['role'::text, 'group'::text, 'group_role'::text, 'membership'::text, 'app_role'::text]))),
+    CONSTRAINT access_review_items_kind_check CHECK ((kind = ANY (ARRAY['role'::text, 'group'::text, 'group_role'::text, 'membership'::text, 'app_role'::text, 'unit_assignment'::text]))),
     CONSTRAINT access_review_items_outcome_check CHECK ((outcome = ANY (ARRAY['none'::text, 'applied'::text, 'to_apply'::text, 'idp_todo'::text, 'idp_done'::text, 'app_requested'::text, 'app_verified'::text, 'manual_done'::text, 'gone'::text, 'failed'::text])))
 );
 
@@ -3216,6 +4516,251 @@ ALTER TABLE ONLY public.applicability FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: connector_repositories; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.connector_repositories (
+    tenant_id uuid NOT NULL,
+    id uuid NOT NULL,
+    integration_id uuid NOT NULL,
+    external_id text NOT NULL,
+    full_name text NOT NULL,
+    name text NOT NULL,
+    default_branch text DEFAULT 'main'::text NOT NULL,
+    html_url text DEFAULT ''::text NOT NULL,
+    description text DEFAULT ''::text NOT NULL,
+    archived boolean DEFAULT false NOT NULL,
+    private boolean DEFAULT false NOT NULL,
+    missing_since timestamp with time zone,
+    mapping_status text DEFAULT 'none'::text NOT NULL,
+    application_element_id uuid,
+    suggested_element_id uuid,
+    suggestion_score real,
+    suggestion_reason text,
+    service_name text NOT NULL,
+    cursors jsonb DEFAULT '{}'::jsonb NOT NULL,
+    last_synced_at timestamp with time zone,
+    last_error text,
+    confirmed_by uuid,
+    confirmed_at timestamp with time zone,
+    discovered_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    repository_role text DEFAULT 'application'::text NOT NULL,
+    documentation_checks boolean DEFAULT false NOT NULL,
+    CONSTRAINT connector_repositories_mapping_status_check CHECK ((mapping_status = ANY (ARRAY['none'::text, 'suggested'::text, 'confirmed'::text, 'ignored'::text]))),
+    CONSTRAINT connector_repositories_repository_role_check CHECK ((repository_role = ANY (ARRAY['application'::text, 'library'::text, 'pipeline'::text, 'infrastructure'::text, 'documentation'::text]))),
+    CONSTRAINT repository_documentation_checks CHECK (((repository_role = 'documentation'::text) OR (NOT documentation_checks)))
+);
+
+ALTER TABLE ONLY public.connector_repositories FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: services; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.services (
+    tenant_id uuid NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    name text NOT NULL,
+    repository text,
+    provider text,
+    url text,
+    repository_id uuid,
+    application_element_id uuid,
+    declared_application text,
+    mapping_source text,
+    first_seen_at timestamp with time zone,
+    last_seen_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    archived_at timestamp with time zone,
+    archived_note text,
+    inventory_source text,
+    archived_by_inventory boolean DEFAULT false NOT NULL,
+    stages jsonb DEFAULT '[]'::jsonb NOT NULL,
+    intake_owner_id uuid,
+    CONSTRAINT services_mapping_source_check CHECK ((mapping_source = ANY (ARRAY['pipeline'::text, 'manual'::text]))),
+    CONSTRAINT services_name_check CHECK (((length(name) >= 1) AND (length(name) <= 200))),
+    CONSTRAINT services_provider_check CHECK ((provider = ANY (ARRAY['github'::text, 'gitlab'::text, 'gitea'::text, 'azure_devops'::text, 'bitbucket'::text, 'other'::text])))
+);
+
+ALTER TABLE ONLY public.services FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: application_release_services; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.application_release_services WITH (security_invoker='true') AS
+ SELECT tenant_id,
+    id,
+    name,
+    repository,
+    provider,
+    url,
+    repository_id,
+    application_element_id,
+    declared_application,
+    mapping_source,
+    first_seen_at,
+    last_seen_at,
+    created_at,
+    archived_at,
+    archived_note,
+    inventory_source,
+    archived_by_inventory,
+    stages,
+    intake_owner_id
+   FROM public.services s
+  WHERE (NOT (EXISTS ( SELECT
+           FROM public.connector_repositories r
+          WHERE ((r.tenant_id = s.tenant_id) AND (lower(r.service_name) = lower(s.name)) AND (r.mapping_status = 'confirmed'::text) AND (r.repository_role <> 'application'::text)))));
+
+
+--
+-- Name: deployments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.deployments (
+    tenant_id uuid NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    application_element_id uuid,
+    environment_id uuid NOT NULL,
+    version text NOT NULL,
+    status text NOT NULL,
+    started_at timestamp with time zone NOT NULL,
+    finished_at timestamp with time zone,
+    caused_incident_element_id uuid,
+    change_element_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    external_ref text,
+    service_id uuid,
+    digest text,
+    source text,
+    release_id uuid,
+    received_at timestamp with time zone DEFAULT now() NOT NULL,
+    change_id uuid,
+    requested_by text,
+    approved_by text,
+    approved_at timestamp with time zone,
+    rework_for text,
+    CONSTRAINT deployments_source_check CHECK ((source = ANY (ARRAY['gitops'::text, 'pipeline'::text, 'manual'::text, 'release'::text]))),
+    CONSTRAINT deployments_status_check CHECK ((status = ANY (ARRAY['running'::text, 'succeeded'::text, 'failed'::text, 'rolled_back'::text])))
+);
+
+ALTER TABLE ONLY public.deployments FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: installations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.installations (
+    tenant_id uuid NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    service_id uuid NOT NULL,
+    environment_id uuid NOT NULL,
+    url text,
+    exposure text DEFAULT ''::text NOT NULL,
+    note text DEFAULT ''::text NOT NULL,
+    retired_at timestamp with time zone,
+    retired_by uuid,
+    retired_note text DEFAULT ''::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    health text DEFAULT ''::text NOT NULL,
+    signal_at timestamp with time zone,
+    CONSTRAINT installations_exposure_check CHECK ((exposure = ANY (ARRAY[''::text, 'internal'::text, 'internet'::text]))),
+    CONSTRAINT installations_health_check CHECK ((health = ANY (ARRAY[''::text, 'healthy'::text, 'degraded'::text, 'unknown'::text]))),
+    CONSTRAINT installations_note_check CHECK ((length(note) <= 2000)),
+    CONSTRAINT installations_retired_note_check CHECK ((length(retired_note) <= 2000)),
+    CONSTRAINT installations_url_check CHECK ((length(url) <= 2000))
+);
+
+ALTER TABLE ONLY public.installations FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: deployments_live; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.deployments_live WITH (security_invoker='true') AS
+ SELECT tenant_id,
+    id,
+    service_id,
+    application_element_id,
+    environment_id,
+    version,
+    status,
+    started_at,
+    release_id,
+    digest,
+    source,
+    change_id
+   FROM public.deployments d
+  WHERE (NOT (EXISTS ( SELECT 1
+           FROM public.installations i
+          WHERE ((i.tenant_id = d.tenant_id) AND (i.service_id = d.service_id) AND (i.environment_id = d.environment_id) AND (i.retired_at >= d.started_at)))));
+
+
+--
+-- Name: application_deployments_live; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.application_deployments_live WITH (security_invoker='true') AS
+ SELECT tenant_id,
+    id,
+    service_id,
+    application_element_id,
+    environment_id,
+    version,
+    status,
+    started_at,
+    release_id,
+    digest,
+    source,
+    change_id
+   FROM public.deployments_live d
+  WHERE ((service_id IS NULL) OR (EXISTS ( SELECT
+           FROM public.application_release_services s
+          WHERE ((s.tenant_id = d.tenant_id) AND (s.id = d.service_id)))));
+
+
+--
+-- Name: application_source_readers; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.application_source_readers (
+    tenant_id uuid DEFAULT public.app_tenant() NOT NULL,
+    source text NOT NULL,
+    member_id uuid,
+    group_id uuid,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    CONSTRAINT application_source_readers_check CHECK ((num_nonnulls(member_id, group_id) = 1))
+);
+
+ALTER TABLE ONLY public.application_source_readers FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: application_sources; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.application_sources (
+    tenant_id uuid DEFAULT public.app_tenant() NOT NULL,
+    application_id uuid NOT NULL,
+    source text NOT NULL,
+    repository_id uuid,
+    branch text DEFAULT ''::text NOT NULL,
+    enabled boolean DEFAULT false NOT NULL,
+    revision uuid DEFAULT gen_random_uuid() NOT NULL,
+    CONSTRAINT application_sources_check CHECK ((((length(source) >= 3) AND (length(source) <= 220)) AND (length(branch) <= 180))),
+    CONSTRAINT application_sources_check1 CHECK (((repository_id IS NOT NULL) OR (source ~~ 'https://github.com/%'::text)))
+);
+
+ALTER TABLE ONLY public.application_sources FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: application_technologies; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3412,6 +4957,9 @@ CREATE TABLE public.approval_steps (
     mode text,
     approver_group_id uuid,
     review_exclusions uuid[],
+    approver_level text,
+    approver_level_unit_id uuid,
+    CONSTRAINT approval_steps_approver_level_check CHECK ((approver_level = ANY (ARRAY['element'::text, 'unit'::text, 'unit_sub'::text, 'org'::text]))),
     CONSTRAINT approval_steps_decision_check CHECK ((decision = ANY (ARRAY['pending'::text, 'approved'::text, 'approved_with_conditions'::text, 'rejected'::text, 'deferred'::text, 'skipped'::text]))),
     CONSTRAINT approval_steps_mode_check CHECK ((mode = ANY (ARRAY['all'::text, 'any'::text]))),
     CONSTRAINT approval_steps_ratification_outcome_ck CHECK (((ratification_outcome IS NULL) OR (ratification_outcome = ANY (ARRAY['ratified'::text, 'not_ratified'::text])))),
@@ -4299,29 +5847,53 @@ ALTER TABLE ONLY public.components FORCE ROW LEVEL SECURITY;
 
 
 --
--- Name: config_owners; Type: TABLE; Schema: public; Owner: -
+-- Name: roles; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.config_owners (
+CREATE TABLE public.roles (
     tenant_id uuid NOT NULL,
-    id uuid NOT NULL,
-    area text NOT NULL,
-    kind text DEFAULT ''::text NOT NULL,
-    key text DEFAULT ''::text NOT NULL,
-    group_id uuid,
-    member_id uuid,
-    note text,
-    created_by uuid,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    key text,
+    name text NOT NULL,
+    permissions text[] DEFAULT '{}'::text[] NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT config_owners_area_check CHECK ((area = ANY (ARRAY['processes'::text, 'reviews'::text, 'requirements'::text, 'devsecops'::text, 'approvals'::text, 'portal'::text, 'governance'::text, 'organization'::text, 'compliance'::text, 'risks'::text, 'continuity'::text, 'documents'::text]))),
-    CONSTRAINT config_owners_check CHECK (((group_id IS NULL) <> (member_id IS NULL))),
-    CONSTRAINT config_owners_check1 CHECK (((kind = ''::text) = (key = ''::text))),
-    CONSTRAINT config_owners_key_check CHECK ((length(key) <= 200)),
-    CONSTRAINT config_owners_kind_check CHECK ((kind = ANY (ARRAY[''::text, 'process'::text, 'review_template'::text, 'review_type'::text, 'requirements_catalog'::text, 'approval_policy'::text, 'portal_entry'::text, 'governance_body'::text]))),
-    CONSTRAINT config_owners_note_check CHECK (((note IS NULL) OR (length(note) <= 500)))
+    description text DEFAULT ''::text NOT NULL,
+    capabilities jsonb DEFAULT '{}'::jsonb NOT NULL,
+    scopes text[] DEFAULT '{org,unit}'::text[] NOT NULL,
+    delegable boolean DEFAULT false NOT NULL,
+    emergency boolean DEFAULT false NOT NULL,
+    external_org boolean DEFAULT false NOT NULL,
+    expiry_max_days integer,
+    config_area text,
+    CONSTRAINT roles_config_area_check CHECK (((config_area IS NULL) OR (config_area = ANY (ARRAY['processes'::text, 'reviews'::text, 'requirements'::text, 'devsecops'::text, 'approvals'::text, 'portal'::text, 'governance'::text, 'organization'::text, 'compliance'::text, 'risks'::text, 'continuity'::text, 'documents'::text])))),
+    CONSTRAINT roles_discovery_only CHECK (((NOT ('discovery'::text = ANY (scopes))) OR ((scopes = '{discovery}'::text[]) AND (permissions = '{}'::text[])))),
+    CONSTRAINT roles_expiry_max_days_check CHECK (((expiry_max_days IS NULL) OR ((expiry_max_days >= 1) AND (expiry_max_days <= 366)))),
+    CONSTRAINT roles_name_len CHECK (((length(name) >= 1) AND (length(name) <= 80))),
+    CONSTRAINT roles_scopes_check CHECK (((scopes <> '{}'::text[]) AND (scopes <@ ARRAY['org'::text, 'unit'::text, 'object'::text, 'config'::text, 'discovery'::text])))
 );
 
-ALTER TABLE ONLY public.config_owners FORCE ROW LEVEL SECURITY;
+ALTER TABLE ONLY public.roles FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: config_assignments; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.config_assignments WITH (security_invoker='true') AS
+ SELECT ra.tenant_id,
+    ra.id,
+    r.config_area AS area,
+    COALESCE(ra.config_kind, ''::text) AS kind,
+    COALESCE(ra.config_key, ''::text) AS key,
+    ra.member_id,
+    ra.group_id,
+    ra.holder_unit_id,
+    ra.reason AS note,
+    ra.granted_by AS created_by,
+    ra.created_at
+   FROM (public.role_assignments ra
+     JOIN public.roles r ON (((r.tenant_id = ra.tenant_id) AND (r.id = ra.role_id))))
+  WHERE ((r.config_area IS NOT NULL) AND (ra.revoked_at IS NULL) AND public.assignment_active(ra.valid_from, ra.expires_at) AND (ra.space_id IS NULL) AND (ra.element_id IS NULL) AND (ra.unit_id IS NULL) AND ((ra.config_key IS NOT NULL) = (r.scopes @> ARRAY['config'::text])));
 
 
 --
@@ -4370,42 +5942,6 @@ CREATE TABLE public.config_sensitive_settings (
 );
 
 ALTER TABLE ONLY public.config_sensitive_settings FORCE ROW LEVEL SECURITY;
-
-
---
--- Name: connector_repositories; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.connector_repositories (
-    tenant_id uuid NOT NULL,
-    id uuid NOT NULL,
-    integration_id uuid NOT NULL,
-    external_id text NOT NULL,
-    full_name text NOT NULL,
-    name text NOT NULL,
-    default_branch text DEFAULT 'main'::text NOT NULL,
-    html_url text DEFAULT ''::text NOT NULL,
-    description text DEFAULT ''::text NOT NULL,
-    archived boolean DEFAULT false NOT NULL,
-    private boolean DEFAULT false NOT NULL,
-    missing_since timestamp with time zone,
-    mapping_status text DEFAULT 'none'::text NOT NULL,
-    application_element_id uuid,
-    suggested_element_id uuid,
-    suggestion_score real,
-    suggestion_reason text,
-    service_name text NOT NULL,
-    cursors jsonb DEFAULT '{}'::jsonb NOT NULL,
-    last_synced_at timestamp with time zone,
-    last_error text,
-    confirmed_by uuid,
-    confirmed_at timestamp with time zone,
-    discovered_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT connector_repositories_mapping_status_check CHECK ((mapping_status = ANY (ARRAY['none'::text, 'suggested'::text, 'confirmed'::text, 'ignored'::text])))
-);
-
-ALTER TABLE ONLY public.connector_repositories FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -4686,6 +6222,42 @@ ALTER TABLE ONLY public.dashboards FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: defect_checks; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.defect_checks (
+    tenant_id uuid NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    element_id uuid NOT NULL,
+    member_id uuid NOT NULL,
+    item_id uuid,
+    verified_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.defect_checks FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: defect_updates; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.defect_updates (
+    tenant_id uuid NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    element_id uuid NOT NULL,
+    author_id uuid NOT NULL,
+    action text NOT NULL,
+    message text NOT NULL,
+    internal boolean DEFAULT false NOT NULL,
+    file_name text DEFAULT ''::text NOT NULL,
+    file_hash text DEFAULT ''::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.defect_updates FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: delegations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4744,6 +6316,10 @@ CREATE TABLE public.elements (
     process_version_id uuid,
     confidential_root_id uuid,
     ref text,
+    program_root_id uuid,
+    unit_id uuid,
+    shared_read uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    shared_write uuid[] DEFAULT '{}'::uuid[] NOT NULL,
     CONSTRAINT draft_number CHECK ((is_draft = (number IS NULL))),
     CONSTRAINT draft_owner CHECK (((NOT is_draft) OR (draft_owner_id IS NOT NULL))),
     CONSTRAINT no_self_parent CHECK (((parent_id IS NULL) OR (parent_id <> id)))
@@ -5022,91 +6598,6 @@ ALTER TABLE ONLY public.dependency_updates FORCE ROW LEVEL SECURITY;
 
 
 --
--- Name: deployments; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.deployments (
-    tenant_id uuid NOT NULL,
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    application_element_id uuid,
-    environment_id uuid NOT NULL,
-    version text NOT NULL,
-    status text NOT NULL,
-    started_at timestamp with time zone NOT NULL,
-    finished_at timestamp with time zone,
-    caused_incident_element_id uuid,
-    change_element_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
-    external_ref text,
-    service_id uuid,
-    digest text,
-    source text,
-    release_id uuid,
-    received_at timestamp with time zone DEFAULT now() NOT NULL,
-    change_id uuid,
-    requested_by text,
-    approved_by text,
-    approved_at timestamp with time zone,
-    rework_for text,
-    CONSTRAINT deployments_source_check CHECK ((source = ANY (ARRAY['gitops'::text, 'pipeline'::text, 'manual'::text, 'release'::text]))),
-    CONSTRAINT deployments_status_check CHECK ((status = ANY (ARRAY['running'::text, 'succeeded'::text, 'failed'::text, 'rolled_back'::text])))
-);
-
-ALTER TABLE ONLY public.deployments FORCE ROW LEVEL SECURITY;
-
-
---
--- Name: installations; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.installations (
-    tenant_id uuid NOT NULL,
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    service_id uuid NOT NULL,
-    environment_id uuid NOT NULL,
-    url text,
-    exposure text DEFAULT ''::text NOT NULL,
-    note text DEFAULT ''::text NOT NULL,
-    retired_at timestamp with time zone,
-    retired_by uuid,
-    retired_note text DEFAULT ''::text NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    health text DEFAULT ''::text NOT NULL,
-    signal_at timestamp with time zone,
-    CONSTRAINT installations_exposure_check CHECK ((exposure = ANY (ARRAY[''::text, 'internal'::text, 'internet'::text]))),
-    CONSTRAINT installations_health_check CHECK ((health = ANY (ARRAY[''::text, 'healthy'::text, 'degraded'::text, 'unknown'::text]))),
-    CONSTRAINT installations_note_check CHECK ((length(note) <= 2000)),
-    CONSTRAINT installations_retired_note_check CHECK ((length(retired_note) <= 2000)),
-    CONSTRAINT installations_url_check CHECK ((length(url) <= 2000))
-);
-
-ALTER TABLE ONLY public.installations FORCE ROW LEVEL SECURITY;
-
-
---
--- Name: deployments_live; Type: VIEW; Schema: public; Owner: -
---
-
-CREATE VIEW public.deployments_live WITH (security_invoker='true') AS
- SELECT tenant_id,
-    id,
-    service_id,
-    application_element_id,
-    environment_id,
-    version,
-    status,
-    started_at,
-    release_id,
-    digest,
-    source,
-    change_id
-   FROM public.deployments d
-  WHERE (NOT (EXISTS ( SELECT 1
-           FROM public.installations i
-          WHERE ((i.tenant_id = d.tenant_id) AND (i.service_id = d.service_id) AND (i.environment_id = d.environment_id) AND (i.retired_at >= d.started_at)))));
-
-
---
 -- Name: deployments_waiting; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5283,21 +6774,6 @@ CREATE TABLE public.discovery_gates (
 );
 
 ALTER TABLE ONLY public.discovery_gates FORCE ROW LEVEL SECURITY;
-
-
---
--- Name: discovery_members; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.discovery_members (
-    tenant_id uuid DEFAULT public.app_tenant() NOT NULL,
-    discovery_id uuid NOT NULL,
-    member_id uuid NOT NULL,
-    access text NOT NULL,
-    CONSTRAINT discovery_members_access_check CHECK ((access = ANY (ARRAY['read'::text, 'edit'::text, 'publish'::text])))
-);
-
-ALTER TABLE ONLY public.discovery_members FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -5603,6 +7079,25 @@ ALTER TABLE ONLY public.element_ref_counters FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: element_shares; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.element_shares (
+    tenant_id uuid DEFAULT public.app_tenant() NOT NULL,
+    element_id uuid NOT NULL,
+    unit_id uuid NOT NULL,
+    level text NOT NULL,
+    reason text,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT element_shares_level_check CHECK ((level = ANY (ARRAY['read'::text, 'collaborate'::text]))),
+    CONSTRAINT element_shares_reason_check CHECK (((reason IS NULL) OR (length(reason) <= 500)))
+);
+
+ALTER TABLE ONLY public.element_shares FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: element_tags; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5649,6 +7144,21 @@ ALTER TABLE ONLY public.element_types FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: element_unit_history; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.element_unit_history (
+    tenant_id uuid DEFAULT public.app_tenant() NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    element_id uuid NOT NULL,
+    unit_id uuid,
+    valid_to timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.element_unit_history FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: element_values; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5680,6 +7190,41 @@ CREATE TABLE public.element_visibility (
 );
 
 ALTER TABLE ONLY public.element_visibility FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: emergency_accesses; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.emergency_accesses (
+    tenant_id uuid DEFAULT public.app_tenant() NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    member_id uuid NOT NULL,
+    role_id uuid NOT NULL,
+    assignment_id uuid,
+    unit_id uuid,
+    element_id uuid,
+    owner_unit_id uuid,
+    target_label text DEFAULT ''::text NOT NULL,
+    reason text NOT NULL,
+    starts_at timestamp with time zone DEFAULT now() NOT NULL,
+    ends_at timestamp with time zone NOT NULL,
+    review_status text DEFAULT 'open'::text NOT NULL,
+    review_outcome text,
+    review_note text,
+    reviewed_by uuid,
+    reviewed_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    review_due_sent_at timestamp with time zone,
+    CONSTRAINT emergency_accesses_check CHECK ((num_nonnulls(unit_id, element_id) = 1)),
+    CONSTRAINT emergency_accesses_check1 CHECK (((review_status = 'closed'::text) = (review_outcome IS NOT NULL))),
+    CONSTRAINT emergency_accesses_reason_check CHECK (((length(reason) >= 1) AND (length(reason) <= 1000))),
+    CONSTRAINT emergency_accesses_review_note_check CHECK (((review_note IS NULL) OR (length(review_note) <= 2000))),
+    CONSTRAINT emergency_accesses_review_outcome_check CHECK (((review_outcome IS NULL) OR (review_outcome = ANY (ARRAY['justified'::text, 'not_justified'::text])))),
+    CONSTRAINT emergency_accesses_review_status_check CHECK ((review_status = ANY (ARRAY['open'::text, 'closed'::text])))
+);
+
+ALTER TABLE ONLY public.emergency_accesses FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -6298,7 +7843,7 @@ CREATE TABLE public.ext_requirement (
     verification_method text DEFAULT 'manual'::text NOT NULL,
     verification_check text,
     verification_criterion text DEFAULT ''::text NOT NULL,
-    verifier_team_id uuid,
+    verifier_unit_id uuid,
     verifier_role text,
     stage text DEFAULT 'proposed'::text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -6311,7 +7856,7 @@ CREATE TABLE public.ext_requirement (
     CONSTRAINT ext_requirement_stage_check CHECK ((stage = ANY (ARRAY['proposed'::text, 'accepted'::text, 'implementing'::text, 'to_verify'::text, 'verified'::text, 'waived'::text, 'not_applicable'::text]))),
     CONSTRAINT ext_requirement_subject_ck CHECK (((request_id IS NOT NULL) OR (project_id IS NOT NULL))),
     CONSTRAINT ext_requirement_verification_method_check CHECK ((verification_method = ANY (ARRAY['manual'::text, 'evidence'::text, 'pentest'::text, 'audit'::text]))),
-    CONSTRAINT ext_requirement_verifier CHECK (((verifier_team_id IS NOT NULL) OR (verifier_role IS NOT NULL)))
+    CONSTRAINT ext_requirement_verifier CHECK (((verifier_unit_id IS NOT NULL) OR (verifier_role IS NOT NULL)))
 );
 
 ALTER TABLE ONLY public.ext_requirement FORCE ROW LEVEL SECURITY;
@@ -6351,7 +7896,7 @@ CREATE TABLE public.ext_review (
     tenant_id uuid NOT NULL,
     element_id uuid NOT NULL,
     review_type_id uuid NOT NULL,
-    team_id uuid NOT NULL,
+    unit_id uuid NOT NULL,
     template_id uuid NOT NULL,
     request_id uuid,
     impact_id uuid,
@@ -7507,21 +9052,6 @@ ALTER TABLE ONLY public.group_members FORCE ROW LEVEL SECURITY;
 
 
 --
--- Name: group_navigation; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.group_navigation (
-    tenant_id uuid DEFAULT public.app_tenant() NOT NULL,
-    group_id uuid NOT NULL,
-    modules text[] NOT NULL,
-    revision uuid DEFAULT gen_random_uuid() NOT NULL,
-    CONSTRAINT group_navigation_modules_check CHECK ((cardinality(modules) > 0))
-);
-
-ALTER TABLE ONLY public.group_navigation FORCE ROW LEVEL SECURITY;
-
-
---
 -- Name: groups; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -7529,7 +9059,6 @@ CREATE TABLE public.groups (
     tenant_id uuid NOT NULL,
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     name text NOT NULL,
-    parent_id uuid,
     system_kind text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT groups_system_kind_check CHECK ((system_kind = 'all_members'::text))
@@ -7698,9 +9227,13 @@ CREATE TABLE public.idp_group_mappings (
     tenant_id uuid NOT NULL,
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     idp_group_id uuid NOT NULL,
-    group_id uuid NOT NULL,
+    group_id uuid,
     created_by uuid,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    role_id uuid,
+    scope text,
+    CONSTRAINT idp_group_mappings_scope_check CHECK ((scope = ANY (ARRAY['primary_unit'::text, 'org'::text]))),
+    CONSTRAINT idp_mapping_target CHECK ((((group_id IS NULL) <> (role_id IS NULL)) AND ((role_id IS NULL) = (scope IS NULL))))
 );
 
 ALTER TABLE ONLY public.idp_group_mappings FORCE ROW LEVEL SECURITY;
@@ -8532,8 +10065,12 @@ CREATE TABLE public.members (
     suspended_source text,
     access_until_set_by uuid,
     access_until_reminded_at timestamp with time zone,
+    job_profile text,
+    idp_department text,
+    CONSTRAINT members_idp_department_check CHECK (((idp_department IS NULL) OR (length(idp_department) <= 200))),
+    CONSTRAINT members_job_profile_check CHECK (((job_profile IS NULL) OR (length(job_profile) <= 80))),
     CONSTRAINT members_locale_ck CHECK (((locale IS NULL) OR (locale = ANY (ARRAY['it'::text, 'en'::text])))),
-    CONSTRAINT members_member_type_check CHECK ((member_type = ANY (ARRAY['standard'::text, 'requester'::text, 'guest'::text, 'auditor'::text, 'service'::text, 'supplier'::text]))),
+    CONSTRAINT members_member_type_check CHECK ((member_type = ANY (ARRAY['standard'::text, 'requester'::text, 'service'::text, 'supplier'::text]))),
     CONSTRAINT members_origin_check CHECK ((origin = ANY (ARRAY['admin'::text, 'oidc'::text, 'scim'::text]))),
     CONSTRAINT members_status_check CHECK ((status = ANY (ARRAY['invited'::text, 'active'::text, 'suspended'::text, 'anonymized'::text]))),
     CONSTRAINT members_suspended_source_check CHECK ((suspended_source = ANY (ARRAY['admin'::text, 'idp'::text]))),
@@ -8948,39 +10485,60 @@ ALTER TABLE ONLY public.org_notification_rules FORCE ROW LEVEL SECURITY;
 
 
 --
--- Name: org_unit_members; Type: TABLE; Schema: public; Owner: -
+-- Name: org_reorg_moves; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.org_unit_members (
-    tenant_id uuid NOT NULL,
-    org_unit_id uuid NOT NULL,
-    member_id uuid NOT NULL,
-    role text DEFAULT 'member'::text NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT org_unit_members_role_check CHECK ((role = ANY (ARRAY['manager'::text, 'finance_ref'::text, 'member'::text])))
+CREATE TABLE public.org_reorg_moves (
+    tenant_id uuid DEFAULT public.app_tenant() NOT NULL,
+    reorg_id uuid NOT NULL,
+    unit_id uuid NOT NULL,
+    new_parent_id uuid,
+    close boolean DEFAULT false NOT NULL
 );
 
-ALTER TABLE ONLY public.org_unit_members FORCE ROW LEVEL SECURITY;
+ALTER TABLE ONLY public.org_reorg_moves FORCE ROW LEVEL SECURITY;
 
 
 --
--- Name: org_units; Type: TABLE; Schema: public; Owner: -
+-- Name: org_reorgs; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.org_units (
-    tenant_id uuid NOT NULL,
+CREATE TABLE public.org_reorgs (
+    tenant_id uuid DEFAULT public.app_tenant() NOT NULL,
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    name text NOT NULL,
-    parent_id uuid,
-    kind text DEFAULT 'business_unit'::text NOT NULL,
-    code text,
-    manager_id uuid,
-    archived boolean DEFAULT false NOT NULL,
+    title text NOT NULL,
+    note text,
+    effective_on date NOT NULL,
+    status text DEFAULT 'draft'::text NOT NULL,
+    created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT org_units_kind_check CHECK ((kind = ANY (ARRAY['legal_entity'::text, 'business_unit'::text, 'department'::text, 'cost_center'::text])))
+    scheduled_by uuid,
+    applied_at timestamp with time zone,
+    CONSTRAINT org_reorgs_note_check CHECK (((note IS NULL) OR (length(note) <= 2000))),
+    CONSTRAINT org_reorgs_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'scheduled'::text, 'applied'::text, 'cancelled'::text]))),
+    CONSTRAINT org_reorgs_title_check CHECK (((length(title) >= 1) AND (length(title) <= 200)))
 );
 
-ALTER TABLE ONLY public.org_units FORCE ROW LEVEL SECURITY;
+ALTER TABLE ONLY public.org_reorgs FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: org_unit_history; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.org_unit_history (
+    tenant_id uuid DEFAULT public.app_tenant() NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    unit_id uuid NOT NULL,
+    parent_id uuid,
+    manager_id uuid,
+    member_role_id uuid,
+    visibility text,
+    archived boolean NOT NULL,
+    valid_to timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.org_unit_history FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -9717,6 +11275,64 @@ CREATE TABLE public.process_versions (
 );
 
 ALTER TABLE ONLY public.process_versions FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: program_applications; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.program_applications (
+    tenant_id uuid NOT NULL,
+    program_id uuid NOT NULL,
+    application_id uuid NOT NULL,
+    team_id uuid NOT NULL,
+    planner_id uuid
+);
+
+ALTER TABLE ONLY public.program_applications FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: program_participants; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.program_participants (
+    tenant_id uuid NOT NULL,
+    element_id uuid NOT NULL,
+    program_id uuid NOT NULL
+);
+
+ALTER TABLE ONLY public.program_participants FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: program_publications; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.program_publications (
+    tenant_id uuid NOT NULL,
+    element_id uuid NOT NULL,
+    program_id uuid NOT NULL,
+    headline text DEFAULT ''::text NOT NULL,
+    summary text DEFAULT ''::text NOT NULL,
+    milestone date,
+    published boolean DEFAULT false NOT NULL
+);
+
+ALTER TABLE ONLY public.program_publications FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: program_spaces; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.program_spaces (
+    tenant_id uuid NOT NULL,
+    program_id uuid NOT NULL,
+    space_id uuid NOT NULL
+);
+
+ALTER TABLE ONLY public.program_spaces FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -10682,34 +12298,6 @@ ALTER TABLE ONLY public.review_requirement_proposals FORCE ROW LEVEL SECURITY;
 
 
 --
--- Name: review_teams; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.review_teams (
-    tenant_id uuid NOT NULL,
-    id uuid NOT NULL,
-    key text NOT NULL,
-    name text NOT NULL,
-    description text DEFAULT ''::text NOT NULL,
-    group_id uuid NOT NULL,
-    lead_id uuid,
-    sla_days integer DEFAULT 5 NOT NULL,
-    reminder_days integer DEFAULT 1 NOT NULL,
-    escalation_days integer,
-    archived boolean DEFAULT false NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT review_teams_escalation_days_check CHECK (((escalation_days >= 1) AND (escalation_days <= 120))),
-    CONSTRAINT review_teams_key_check CHECK ((key ~ '^[a-z][a-z0-9_]{0,62}$'::text)),
-    CONSTRAINT review_teams_name_check CHECK (((length(name) >= 1) AND (length(name) <= 120))),
-    CONSTRAINT review_teams_reminder_days_check CHECK (((reminder_days >= 0) AND (reminder_days <= 60))),
-    CONSTRAINT review_teams_sla_days_check CHECK (((sla_days >= 1) AND (sla_days <= 250)))
-);
-
-ALTER TABLE ONLY public.review_teams FORCE ROW LEVEL SECURITY;
-
-
---
 -- Name: review_types; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -10719,7 +12307,7 @@ CREATE TABLE public.review_types (
     key text NOT NULL,
     name text NOT NULL,
     description text DEFAULT ''::text NOT NULL,
-    team_id uuid NOT NULL,
+    unit_id uuid NOT NULL,
     scope text NOT NULL,
     template_key text NOT NULL,
     mandatory boolean DEFAULT true NOT NULL,
@@ -10730,10 +12318,16 @@ CREATE TABLE public.review_types (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     output_fields jsonb DEFAULT '[]'::jsonb NOT NULL,
+    sla_days integer DEFAULT 5 NOT NULL,
+    reminder_days integer DEFAULT 1 NOT NULL,
+    escalation_days integer,
     CONSTRAINT review_types_deciders_check CHECK ((deciders = ANY (ARRAY['team'::text, 'lead'::text]))),
+    CONSTRAINT review_types_escalation_days_check CHECK (((escalation_days >= 1) AND (escalation_days <= 120))),
     CONSTRAINT review_types_key_check CHECK ((key ~ '^[a-z][a-z0-9_]{0,62}$'::text)),
     CONSTRAINT review_types_name_check CHECK (((length(name) >= 1) AND (length(name) <= 120))),
-    CONSTRAINT review_types_scope_check CHECK ((scope = ANY (ARRAY['request'::text, 'impact'::text, 'project'::text, 'work_package'::text])))
+    CONSTRAINT review_types_reminder_days_check CHECK (((reminder_days >= 0) AND (reminder_days <= 60))),
+    CONSTRAINT review_types_scope_check CHECK ((scope = ANY (ARRAY['request'::text, 'impact'::text, 'project'::text, 'work_package'::text]))),
+    CONSTRAINT review_types_sla_days_check CHECK (((sla_days >= 1) AND (sla_days <= 250)))
 );
 
 ALTER TABLE ONLY public.review_types FORCE ROW LEVEL SECURITY;
@@ -10785,24 +12379,19 @@ ALTER TABLE ONLY public.risk_settings FORCE ROW LEVEL SECURITY;
 
 
 --
--- Name: role_assignments; Type: TABLE; Schema: public; Owner: -
+-- Name: role_incompatibilities; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.role_assignments (
-    tenant_id uuid NOT NULL,
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    role_id uuid NOT NULL,
-    member_id uuid,
-    group_id uuid,
-    space_id uuid,
+CREATE TABLE public.role_incompatibilities (
+    tenant_id uuid DEFAULT public.app_tenant() NOT NULL,
+    role_a uuid NOT NULL,
+    role_b uuid NOT NULL,
+    created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    expires_at timestamp with time zone,
-    expiry_set_by uuid,
-    expiry_reminded_at timestamp with time zone,
-    CONSTRAINT ra_holder CHECK (((member_id IS NULL) <> (group_id IS NULL)))
+    CONSTRAINT role_incompatibilities_check CHECK ((role_a < role_b))
 );
 
-ALTER TABLE ONLY public.role_assignments FORCE ROW LEVEL SECURITY;
+ALTER TABLE ONLY public.role_incompatibilities FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -10819,24 +12408,6 @@ CREATE TABLE public.role_notices (
 );
 
 ALTER TABLE ONLY public.role_notices FORCE ROW LEVEL SECURITY;
-
-
---
--- Name: roles; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.roles (
-    tenant_id uuid NOT NULL,
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    key text,
-    name text NOT NULL,
-    permissions text[] DEFAULT '{}'::text[] NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    description text DEFAULT ''::text NOT NULL,
-    CONSTRAINT roles_name_len CHECK (((length(name) >= 1) AND (length(name) <= 80)))
-);
-
-ALTER TABLE ONLY public.roles FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -11001,7 +12572,7 @@ CREATE TABLE public.scorecards (
     method text DEFAULT 'weighted'::text NOT NULL,
     criteria jsonb NOT NULL,
     active boolean DEFAULT true NOT NULL,
-    key text DEFAULT 'portafoglio'::text NOT NULL,
+    key text DEFAULT 'portfolio'::text NOT NULL,
     version integer DEFAULT 1 NOT NULL,
     status text DEFAULT 'published'::text NOT NULL,
     description text DEFAULT ''::text NOT NULL,
@@ -11093,6 +12664,21 @@ CREATE TABLE public.security_test_checklist (
 );
 
 ALTER TABLE ONLY public.security_test_checklist FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: separation_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.separation_settings (
+    tenant_id uuid DEFAULT public.app_tenant() NOT NULL,
+    mode text DEFAULT 'warn'::text NOT NULL,
+    updated_by uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT separation_settings_mode_check CHECK ((mode = ANY (ARRAY['warn'::text, 'block'::text])))
+);
+
+ALTER TABLE ONLY public.separation_settings FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -11224,38 +12810,6 @@ ALTER TABLE ONLY public.servicenow_incidents FORCE ROW LEVEL SECURITY;
 
 
 --
--- Name: services; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.services (
-    tenant_id uuid NOT NULL,
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    name text NOT NULL,
-    repository text,
-    provider text,
-    url text,
-    repository_id uuid,
-    application_element_id uuid,
-    declared_application text,
-    mapping_source text,
-    first_seen_at timestamp with time zone,
-    last_seen_at timestamp with time zone,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    archived_at timestamp with time zone,
-    archived_note text,
-    inventory_source text,
-    archived_by_inventory boolean DEFAULT false NOT NULL,
-    stages jsonb DEFAULT '[]'::jsonb NOT NULL,
-    intake_owner_id uuid,
-    CONSTRAINT services_mapping_source_check CHECK ((mapping_source = ANY (ARRAY['pipeline'::text, 'manual'::text]))),
-    CONSTRAINT services_name_check CHECK (((length(name) >= 1) AND (length(name) <= 200))),
-    CONSTRAINT services_provider_check CHECK ((provider = ANY (ARRAY['github'::text, 'gitlab'::text, 'gitea'::text, 'azure_devops'::text, 'bitbucket'::text, 'other'::text])))
-);
-
-ALTER TABLE ONLY public.services FORCE ROW LEVEL SECURITY;
-
-
---
 -- Name: sessions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -11361,6 +12915,41 @@ ALTER TABLE ONLY public.setup_state FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: shared_defects; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.shared_defects (
+    tenant_id uuid NOT NULL,
+    element_id uuid NOT NULL,
+    program_id uuid NOT NULL,
+    application_id uuid NOT NULL,
+    team_id uuid NOT NULL,
+    reporter_id uuid NOT NULL,
+    request_id uuid NOT NULL,
+    ref text NOT NULL,
+    headline text NOT NULL,
+    observed text NOT NULL,
+    expected text NOT NULL,
+    impact text NOT NULL,
+    urgency text NOT NULL,
+    severity text NOT NULL,
+    origin text NOT NULL,
+    available_at timestamp with time zone,
+    stage text DEFAULT 'reported'::text NOT NULL,
+    version text DEFAULT ''::text NOT NULL,
+    environment text DEFAULT ''::text NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    hidden boolean DEFAULT false NOT NULL,
+    CONSTRAINT shared_defects_origin_check CHECK ((origin = ANY (ARRAY['production'::text, 'acceptance'::text, 'exploratory'::text, 'delivery'::text]))),
+    CONSTRAINT shared_defects_severity_check CHECK ((severity = ANY (ARRAY['critical'::text, 'high'::text, 'medium'::text, 'low'::text]))),
+    CONSTRAINT shared_defects_stage_check CHECK ((stage = ANY (ARRAY['reported'::text, 'analysis'::text, 'fixing'::text, 'ready'::text, 'available'::text, 'verified'::text, 'reopened'::text, 'blocked'::text])))
+);
+
+ALTER TABLE ONLY public.shared_defects FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: space_types; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -11387,7 +12976,6 @@ CREATE TABLE public.spaces (
     lead_id uuid,
     archived boolean DEFAULT false NOT NULL,
     next_number bigint DEFAULT 1 NOT NULL,
-    default_visibility_group_id uuid,
     settings jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -11399,42 +12987,6 @@ CREATE TABLE public.spaces (
 );
 
 ALTER TABLE ONLY public.spaces FORCE ROW LEVEL SECURITY;
-
-
---
--- Name: stakeholder_roles; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.stakeholder_roles (
-    tenant_id uuid NOT NULL,
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    key text NOT NULL,
-    name text NOT NULL,
-    permissions text[] DEFAULT '{}'::text[] NOT NULL,
-    raci jsonb DEFAULT '{}'::jsonb NOT NULL,
-    capabilities jsonb DEFAULT '{}'::jsonb NOT NULL,
-    CONSTRAINT stakeholder_roles_key_check CHECK ((key ~ '^[a-z][a-z0-9_]{0,62}$'::text))
-);
-
-ALTER TABLE ONLY public.stakeholder_roles FORCE ROW LEVEL SECURITY;
-
-
---
--- Name: stakeholders; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.stakeholders (
-    tenant_id uuid NOT NULL,
-    element_id uuid NOT NULL,
-    role_id uuid NOT NULL,
-    member_id uuid,
-    group_id uuid,
-    org_unit_id uuid,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT sh_holder CHECK ((num_nonnulls(member_id, group_id, org_unit_id) = 1))
-);
-
-ALTER TABLE ONLY public.stakeholders FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -11533,45 +13085,6 @@ ALTER TABLE ONLY public.story_ai_proposals FORCE ROW LEVEL SECURITY;
 
 
 --
--- Name: supplier_assignments; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.supplier_assignments (
-    tenant_id uuid NOT NULL,
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    supplier_id uuid NOT NULL,
-    application_element_id uuid NOT NULL,
-    starts_on date DEFAULT CURRENT_DATE NOT NULL,
-    ends_on date NOT NULL,
-    note text DEFAULT ''::text NOT NULL,
-    granted_by uuid,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    revoked_at timestamp with time zone,
-    revoked_by uuid,
-    revoke_note text DEFAULT ''::text NOT NULL,
-    CONSTRAINT supplier_assignments_note_check CHECK ((length(note) <= 2000)),
-    CONSTRAINT supplier_assignments_period CHECK (((ends_on > starts_on) AND (ends_on <= (starts_on + 366)))),
-    CONSTRAINT supplier_assignments_revoke_note_check CHECK ((length(revoke_note) <= 2000))
-);
-
-ALTER TABLE ONLY public.supplier_assignments FORCE ROW LEVEL SECURITY;
-
-
---
--- Name: supplier_members; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.supplier_members (
-    tenant_id uuid NOT NULL,
-    supplier_id uuid NOT NULL,
-    member_id uuid NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-ALTER TABLE ONLY public.supplier_members FORCE ROW LEVEL SECURITY;
-
-
---
 -- Name: supplier_security_work; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -11610,25 +13123,6 @@ ALTER TABLE ONLY public.supplier_security_work FORCE ROW LEVEL SECURITY;
 
 
 --
--- Name: suppliers; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.suppliers (
-    tenant_id uuid NOT NULL,
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    name text NOT NULL,
-    note text DEFAULT ''::text NOT NULL,
-    archived_at timestamp with time zone,
-    created_by uuid,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT suppliers_name_check CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 120))),
-    CONSTRAINT suppliers_note_check CHECK ((length(note) <= 2000))
-);
-
-ALTER TABLE ONLY public.suppliers FORCE ROW LEVEL SECURITY;
-
-
---
 -- Name: tags; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -11642,45 +13136,6 @@ CREATE TABLE public.tags (
 );
 
 ALTER TABLE ONLY public.tags FORCE ROW LEVEL SECURITY;
-
-
---
--- Name: team_members; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.team_members (
-    tenant_id uuid NOT NULL,
-    team_id uuid NOT NULL,
-    member_id uuid NOT NULL,
-    role_key text,
-    allocation_pct smallint DEFAULT 100 NOT NULL,
-    valid_from date,
-    valid_to date,
-    weekly_hours numeric,
-    CONSTRAINT team_members_allocation_pct_check CHECK (((allocation_pct >= 0) AND (allocation_pct <= 100))),
-    CONSTRAINT team_members_weekly_hours_check CHECK (((weekly_hours >= (0)::numeric) AND (weekly_hours <= (80)::numeric)))
-);
-
-ALTER TABLE ONLY public.team_members FORCE ROW LEVEL SECURITY;
-
-
---
--- Name: teams; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.teams (
-    tenant_id uuid NOT NULL,
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    name text NOT NULL,
-    org_unit_id uuid,
-    lead_id uuid,
-    delivery_space_id uuid,
-    weekly_capacity_hours numeric,
-    archived boolean DEFAULT false NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-ALTER TABLE ONLY public.teams FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -11726,6 +13181,20 @@ ALTER TABLE ONLY public.tenant_appearance FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: tenant_emergency; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tenant_emergency (
+    tenant_id uuid DEFAULT public.app_tenant() NOT NULL,
+    enabled boolean DEFAULT false NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by uuid
+);
+
+ALTER TABLE ONLY public.tenant_emergency FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: tenant_frameworks; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -11751,6 +13220,8 @@ CREATE TABLE public.tenant_idp_settings (
     groups_claim text DEFAULT 'groups'::text NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_by uuid,
+    department_claim text DEFAULT ''::text NOT NULL,
+    CONSTRAINT tenant_idp_settings_department_claim_check CHECK (((department_claim = ''::text) OR (department_claim ~ '^[A-Za-z0-9_:./-]{1,100}$'::text))),
     CONSTRAINT tenant_idp_settings_groups_claim_check CHECK ((groups_claim ~ '^[A-Za-z0-9_:./-]{1,100}$'::text))
 );
 
@@ -11811,7 +13282,6 @@ CREATE TABLE public.tenant_security (
     mfa_policy text DEFAULT 'off'::text NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_by uuid,
-    group_inheritance boolean DEFAULT true NOT NULL,
     CONSTRAINT tenant_security_mfa_policy_check CHECK ((mfa_policy = ANY (ARRAY['off'::text, 'admins'::text, 'all'::text])))
 );
 
@@ -12288,6 +13758,27 @@ CREATE TABLE public.type_lock_settings (
 );
 
 ALTER TABLE ONLY public.type_lock_settings FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: unit_members; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.unit_members (
+    tenant_id uuid NOT NULL,
+    unit_id uuid NOT NULL,
+    member_id uuid NOT NULL,
+    is_primary boolean DEFAULT false NOT NULL,
+    allocation_pct smallint DEFAULT 100 NOT NULL,
+    valid_to date,
+    finance_ref boolean DEFAULT false NOT NULL,
+    origin text DEFAULT 'manual'::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT unit_members_allocation_pct_check CHECK (((allocation_pct >= 0) AND (allocation_pct <= 100))),
+    CONSTRAINT unit_members_origin_check CHECK ((origin = ANY (ARRAY['manual'::text, 'idp'::text])))
+);
+
+ALTER TABLE ONLY public.unit_members FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -12916,10 +14407,9 @@ CREATE TABLE public.work_calendar_links (
     id uuid NOT NULL,
     calendar_id uuid NOT NULL,
     org_unit_id uuid,
-    team_id uuid,
     member_id uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT work_calendar_links_check CHECK ((num_nonnulls(org_unit_id, team_id, member_id) = 1))
+    CONSTRAINT work_calendar_links_check CHECK ((num_nonnulls(org_unit_id, member_id) = 1))
 );
 
 ALTER TABLE ONLY public.work_calendar_links FORCE ROW LEVEL SECURITY;
@@ -12941,7 +14431,7 @@ CREATE TABLE public.work_calendars (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT work_calendars_country_check CHECK (((country = ''::text) OR (country ~ '^[A-Z]{2}$'::text))),
     CONSTRAINT work_calendars_name_check CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 100))),
-    CONSTRAINT work_calendars_work_weekdays_check CHECK ((((cardinality(work_weekdays) >= 1) AND (cardinality(work_weekdays) <= 7)) AND (work_weekdays <@ ARRAY[(1)::smallint, (2)::smallint, (3)::smallint, (4)::smallint, (5)::smallint, (6)::smallint, (7)::smallint])))
+    CONSTRAINT work_calendars_work_weekdays_check CHECK (((cardinality(work_weekdays) >= 1) AND (cardinality(work_weekdays) <= 7) AND (work_weekdays <@ ARRAY[(1)::smallint, (2)::smallint, (3)::smallint, (4)::smallint, (5)::smallint, (6)::smallint, (7)::smallint])))
 );
 
 ALTER TABLE ONLY public.work_calendars FORCE ROW LEVEL SECURITY;
@@ -13010,6 +14500,36 @@ ALTER TABLE ONLY public.audit_log ATTACH PARTITION public.audit_log_default DEFA
 --
 
 ALTER TABLE ONLY public.metric_points ATTACH PARTITION public.metric_points_default DEFAULT;
+
+
+--
+-- Data for Name: acceptance_conditions; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: acceptance_plans; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: acceptance_records; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: acceptance_requirements; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: acceptance_targets; Type: TABLE DATA; Schema: public; Owner: -
+--
+
 
 
 --
@@ -13122,6 +14642,18 @@ ALTER TABLE ONLY public.metric_points ATTACH PARTITION public.metric_points_defa
 
 --
 -- Data for Name: applicability; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: application_source_readers; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: application_sources; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
@@ -13397,12 +14929,6 @@ ALTER TABLE ONLY public.metric_points ATTACH PARTITION public.metric_points_defa
 
 
 --
--- Data for Name: config_owners; Type: TABLE DATA; Schema: public; Owner: -
---
-
-
-
---
 -- Data for Name: config_proposals; Type: TABLE DATA; Schema: public; Owner: -
 --
 
@@ -13500,6 +15026,18 @@ ALTER TABLE ONLY public.metric_points ATTACH PARTITION public.metric_points_defa
 
 --
 -- Data for Name: dashboards; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: defect_checks; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: defect_updates; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
@@ -13625,12 +15163,6 @@ ALTER TABLE ONLY public.metric_points ATTACH PARTITION public.metric_points_defa
 
 
 --
--- Data for Name: discovery_members; Type: TABLE DATA; Schema: public; Owner: -
---
-
-
-
---
 -- Data for Name: discovery_notes; Type: TABLE DATA; Schema: public; Owner: -
 --
 
@@ -13727,6 +15259,12 @@ ALTER TABLE ONLY public.metric_points ATTACH PARTITION public.metric_points_defa
 
 
 --
+-- Data for Name: element_shares; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
 -- Data for Name: element_tags; Type: TABLE DATA; Schema: public; Owner: -
 --
 
@@ -13734,6 +15272,12 @@ ALTER TABLE ONLY public.metric_points ATTACH PARTITION public.metric_points_defa
 
 --
 -- Data for Name: element_types; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: element_unit_history; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
@@ -13752,6 +15296,12 @@ ALTER TABLE ONLY public.metric_points ATTACH PARTITION public.metric_points_defa
 
 --
 -- Data for Name: elements; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: emergency_accesses; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
@@ -14148,12 +15698,6 @@ ALTER TABLE ONLY public.metric_points ATTACH PARTITION public.metric_points_defa
 
 --
 -- Data for Name: group_members; Type: TABLE DATA; Schema: public; Owner: -
---
-
-
-
---
--- Data for Name: group_navigation; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
@@ -14556,7 +16100,19 @@ INSERT INTO public.oauth_settings VALUES (true, true, true, '2026-12-18 20:03:23
 
 
 --
--- Data for Name: org_unit_members; Type: TABLE DATA; Schema: public; Owner: -
+-- Data for Name: org_reorg_moves; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: org_reorgs; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: org_unit_history; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
@@ -14767,6 +16323,30 @@ INSERT INTO public.oauth_settings VALUES (true, true, true, '2026-12-18 20:03:23
 
 --
 -- Data for Name: process_versions; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: program_applications; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: program_participants; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: program_publications; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: program_spaces; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
@@ -15030,12 +16610,6 @@ INSERT INTO public.oauth_settings VALUES (true, true, true, '2026-12-18 20:03:23
 
 
 --
--- Data for Name: review_teams; Type: TABLE DATA; Schema: public; Owner: -
---
-
-
-
---
 -- Data for Name: review_types; Type: TABLE DATA; Schema: public; Owner: -
 --
 
@@ -15055,6 +16629,12 @@ INSERT INTO public.oauth_settings VALUES (true, true, true, '2026-12-18 20:03:23
 
 --
 -- Data for Name: role_assignments; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: role_incompatibilities; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
@@ -15150,6 +16730,12 @@ INSERT INTO public.oauth_settings VALUES (true, true, true, '2026-12-18 20:03:23
 
 
 --
+-- Data for Name: separation_settings; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
 -- Data for Name: service_commits; Type: TABLE DATA; Schema: public; Owner: -
 --
 
@@ -15222,6 +16808,12 @@ INSERT INTO public.oauth_settings VALUES (true, true, true, '2026-12-18 20:03:23
 
 
 --
+-- Data for Name: shared_defects; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
 -- Data for Name: space_types; Type: TABLE DATA; Schema: public; Owner: -
 --
 
@@ -15229,18 +16821,6 @@ INSERT INTO public.oauth_settings VALUES (true, true, true, '2026-12-18 20:03:23
 
 --
 -- Data for Name: spaces; Type: TABLE DATA; Schema: public; Owner: -
---
-
-
-
---
--- Data for Name: stakeholder_roles; Type: TABLE DATA; Schema: public; Owner: -
---
-
-
-
---
--- Data for Name: stakeholders; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
@@ -15264,43 +16844,13 @@ INSERT INTO public.oauth_settings VALUES (true, true, true, '2026-12-18 20:03:23
 
 
 --
--- Data for Name: supplier_assignments; Type: TABLE DATA; Schema: public; Owner: -
---
-
-
-
---
--- Data for Name: supplier_members; Type: TABLE DATA; Schema: public; Owner: -
---
-
-
-
---
 -- Data for Name: supplier_security_work; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
 
 --
--- Data for Name: suppliers; Type: TABLE DATA; Schema: public; Owner: -
---
-
-
-
---
 -- Data for Name: tags; Type: TABLE DATA; Schema: public; Owner: -
---
-
-
-
---
--- Data for Name: team_members; Type: TABLE DATA; Schema: public; Owner: -
---
-
-
-
---
--- Data for Name: teams; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
@@ -15313,6 +16863,12 @@ INSERT INTO public.oauth_settings VALUES (true, true, true, '2026-12-18 20:03:23
 
 --
 -- Data for Name: tenant_appearance; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: tenant_emergency; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
@@ -15451,6 +17007,12 @@ INSERT INTO public.oauth_settings VALUES (true, true, true, '2026-12-18 20:03:23
 
 --
 -- Data for Name: type_lock_settings; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: unit_members; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
@@ -15671,6 +17233,54 @@ SELECT pg_catalog.setval('public.questionnaire_answers_id_seq', 1, false);
 
 
 --
+-- Name: acceptance_conditions acceptance_conditions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_conditions
+    ADD CONSTRAINT acceptance_conditions_pkey PRIMARY KEY (tenant_id, id);
+
+
+--
+-- Name: acceptance_conditions acceptance_conditions_tenant_id_cycle_id_defect_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_conditions
+    ADD CONSTRAINT acceptance_conditions_tenant_id_cycle_id_defect_id_key UNIQUE (tenant_id, cycle_id, defect_id);
+
+
+--
+-- Name: acceptance_plans acceptance_plans_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_plans
+    ADD CONSTRAINT acceptance_plans_pkey PRIMARY KEY (tenant_id, anchor_id);
+
+
+--
+-- Name: acceptance_records acceptance_records_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_records
+    ADD CONSTRAINT acceptance_records_pkey PRIMARY KEY (tenant_id, request_id);
+
+
+--
+-- Name: acceptance_requirements acceptance_requirements_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_requirements
+    ADD CONSTRAINT acceptance_requirements_pkey PRIMARY KEY (tenant_id, anchor_id, requirement_id);
+
+
+--
+-- Name: acceptance_targets acceptance_targets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_targets
+    ADD CONSTRAINT acceptance_targets_pkey PRIMARY KEY (tenant_id, anchor_id, program_id);
+
+
+--
 -- Name: access_campaigns access_campaigns_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -15860,6 +17470,46 @@ ALTER TABLE ONLY public.app_accounts
 
 ALTER TABLE ONLY public.applicability
     ADD CONSTRAINT applicability_pkey PRIMARY KEY (tenant_id, id);
+
+
+--
+-- Name: application_source_readers application_source_readers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.application_source_readers
+    ADD CONSTRAINT application_source_readers_pkey PRIMARY KEY (tenant_id, id);
+
+
+--
+-- Name: application_source_readers application_source_readers_tenant_id_source_group_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.application_source_readers
+    ADD CONSTRAINT application_source_readers_tenant_id_source_group_id_key UNIQUE (tenant_id, source, group_id);
+
+
+--
+-- Name: application_source_readers application_source_readers_tenant_id_source_member_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.application_source_readers
+    ADD CONSTRAINT application_source_readers_tenant_id_source_member_id_key UNIQUE (tenant_id, source, member_id);
+
+
+--
+-- Name: application_sources application_sources_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.application_sources
+    ADD CONSTRAINT application_sources_pkey PRIMARY KEY (tenant_id, source);
+
+
+--
+-- Name: application_sources application_sources_tenant_id_repository_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.application_sources
+    ADD CONSTRAINT application_sources_tenant_id_repository_id_key UNIQUE (tenant_id, repository_id);
 
 
 --
@@ -16215,14 +17865,6 @@ ALTER TABLE ONLY public.components
 
 
 --
--- Name: config_owners config_owners_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.config_owners
-    ADD CONSTRAINT config_owners_pkey PRIMARY KEY (tenant_id, id);
-
-
---
 -- Name: config_proposals config_proposals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -16364,6 +18006,30 @@ ALTER TABLE ONLY public.cve_receipts
 
 ALTER TABLE ONLY public.dashboards
     ADD CONSTRAINT dashboards_pkey PRIMARY KEY (tenant_id, id);
+
+
+--
+-- Name: defect_checks defect_checks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.defect_checks
+    ADD CONSTRAINT defect_checks_pkey PRIMARY KEY (tenant_id, id);
+
+
+--
+-- Name: defect_checks defect_checks_tenant_id_element_id_member_id_item_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.defect_checks
+    ADD CONSTRAINT defect_checks_tenant_id_element_id_member_id_item_id_key UNIQUE NULLS NOT DISTINCT (tenant_id, element_id, member_id, item_id);
+
+
+--
+-- Name: defect_updates defect_updates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.defect_updates
+    ADD CONSTRAINT defect_updates_pkey PRIMARY KEY (tenant_id, id);
 
 
 --
@@ -16535,14 +18201,6 @@ ALTER TABLE ONLY public.discovery_gates
 
 
 --
--- Name: discovery_members discovery_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.discovery_members
-    ADD CONSTRAINT discovery_members_pkey PRIMARY KEY (tenant_id, discovery_id, member_id);
-
-
---
 -- Name: discovery_notes discovery_notes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -16671,6 +18329,14 @@ ALTER TABLE ONLY public.element_ref_counters
 
 
 --
+-- Name: element_shares element_shares_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.element_shares
+    ADD CONSTRAINT element_shares_pkey PRIMARY KEY (tenant_id, element_id, unit_id);
+
+
+--
 -- Name: element_tags element_tags_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -16687,6 +18353,14 @@ ALTER TABLE ONLY public.element_types
 
 
 --
+-- Name: element_unit_history element_unit_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.element_unit_history
+    ADD CONSTRAINT element_unit_history_pkey PRIMARY KEY (tenant_id, id);
+
+
+--
 -- Name: element_values element_values_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -16700,6 +18374,14 @@ ALTER TABLE ONLY public.element_values
 
 ALTER TABLE ONLY public.elements
     ADD CONSTRAINT elements_pkey PRIMARY KEY (tenant_id, id);
+
+
+--
+-- Name: emergency_accesses emergency_accesses_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.emergency_accesses
+    ADD CONSTRAINT emergency_accesses_pkey PRIMARY KEY (tenant_id, id);
 
 
 --
@@ -17244,14 +18926,6 @@ ALTER TABLE ONLY public.grc_settings
 
 ALTER TABLE ONLY public.group_members
     ADD CONSTRAINT group_members_pkey PRIMARY KEY (tenant_id, group_id, member_id);
-
-
---
--- Name: group_navigation group_navigation_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.group_navigation
-    ADD CONSTRAINT group_navigation_pkey PRIMARY KEY (tenant_id, group_id);
 
 
 --
@@ -17855,11 +19529,27 @@ ALTER TABLE ONLY public.org_notification_rules
 
 
 --
--- Name: org_unit_members org_unit_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: org_reorg_moves org_reorg_moves_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.org_unit_members
-    ADD CONSTRAINT org_unit_members_pkey PRIMARY KEY (tenant_id, org_unit_id, member_id);
+ALTER TABLE ONLY public.org_reorg_moves
+    ADD CONSTRAINT org_reorg_moves_pkey PRIMARY KEY (tenant_id, reorg_id, unit_id);
+
+
+--
+-- Name: org_reorgs org_reorgs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.org_reorgs
+    ADD CONSTRAINT org_reorgs_pkey PRIMARY KEY (tenant_id, id);
+
+
+--
+-- Name: org_unit_history org_unit_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.org_unit_history
+    ADD CONSTRAINT org_unit_history_pkey PRIMARY KEY (tenant_id, id);
 
 
 --
@@ -18164,6 +19854,38 @@ ALTER TABLE ONLY public.process_guides
 
 ALTER TABLE ONLY public.process_versions
     ADD CONSTRAINT process_versions_pkey PRIMARY KEY (tenant_id, id);
+
+
+--
+-- Name: program_applications program_applications_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_applications
+    ADD CONSTRAINT program_applications_pkey PRIMARY KEY (tenant_id, program_id, application_id);
+
+
+--
+-- Name: program_participants program_participants_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_participants
+    ADD CONSTRAINT program_participants_pkey PRIMARY KEY (tenant_id, element_id, program_id);
+
+
+--
+-- Name: program_publications program_publications_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_publications
+    ADD CONSTRAINT program_publications_pkey PRIMARY KEY (tenant_id, element_id);
+
+
+--
+-- Name: program_spaces program_spaces_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_spaces
+    ADD CONSTRAINT program_spaces_pkey PRIMARY KEY (tenant_id, program_id, space_id);
 
 
 --
@@ -18535,14 +20257,6 @@ ALTER TABLE ONLY public.review_requirement_proposals
 
 
 --
--- Name: review_teams review_teams_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.review_teams
-    ADD CONSTRAINT review_teams_pkey PRIMARY KEY (tenant_id, id);
-
-
---
 -- Name: review_types review_types_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -18572,6 +20286,14 @@ ALTER TABLE ONLY public.risk_settings
 
 ALTER TABLE ONLY public.role_assignments
     ADD CONSTRAINT role_assignments_pkey PRIMARY KEY (tenant_id, id);
+
+
+--
+-- Name: role_incompatibilities role_incompatibilities_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.role_incompatibilities
+    ADD CONSTRAINT role_incompatibilities_pkey PRIMARY KEY (tenant_id, role_a, role_b);
 
 
 --
@@ -18703,6 +20425,14 @@ ALTER TABLE ONLY public.security_test_checklist
 
 
 --
+-- Name: separation_settings separation_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.separation_settings
+    ADD CONSTRAINT separation_settings_pkey PRIMARY KEY (tenant_id);
+
+
+--
 -- Name: service_commits service_commits_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -18807,6 +20537,22 @@ ALTER TABLE ONLY public.setup_state
 
 
 --
+-- Name: shared_defects shared_defects_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.shared_defects
+    ADD CONSTRAINT shared_defects_pkey PRIMARY KEY (tenant_id, element_id);
+
+
+--
+-- Name: shared_defects shared_defects_tenant_id_reporter_id_request_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.shared_defects
+    ADD CONSTRAINT shared_defects_tenant_id_reporter_id_request_id_key UNIQUE (tenant_id, reporter_id, request_id);
+
+
+--
 -- Name: space_types space_types_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -18820,14 +20566,6 @@ ALTER TABLE ONLY public.space_types
 
 ALTER TABLE ONLY public.spaces
     ADD CONSTRAINT spaces_pkey PRIMARY KEY (tenant_id, id);
-
-
---
--- Name: stakeholder_roles stakeholder_roles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.stakeholder_roles
-    ADD CONSTRAINT stakeholder_roles_pkey PRIMARY KEY (tenant_id, id);
 
 
 --
@@ -18863,22 +20601,6 @@ ALTER TABLE ONLY public.story_ai_proposals
 
 
 --
--- Name: supplier_assignments supplier_assignments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.supplier_assignments
-    ADD CONSTRAINT supplier_assignments_pkey PRIMARY KEY (tenant_id, id);
-
-
---
--- Name: supplier_members supplier_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.supplier_members
-    ADD CONSTRAINT supplier_members_pkey PRIMARY KEY (tenant_id, member_id);
-
-
---
 -- Name: supplier_security_work supplier_security_work_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -18887,35 +20609,11 @@ ALTER TABLE ONLY public.supplier_security_work
 
 
 --
--- Name: suppliers suppliers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.suppliers
-    ADD CONSTRAINT suppliers_pkey PRIMARY KEY (tenant_id, id);
-
-
---
 -- Name: tags tags_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.tags
     ADD CONSTRAINT tags_pkey PRIMARY KEY (tenant_id, id);
-
-
---
--- Name: team_members team_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.team_members
-    ADD CONSTRAINT team_members_pkey PRIMARY KEY (tenant_id, team_id, member_id);
-
-
---
--- Name: teams teams_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.teams
-    ADD CONSTRAINT teams_pkey PRIMARY KEY (tenant_id, id);
 
 
 --
@@ -18932,6 +20630,14 @@ ALTER TABLE ONLY public.technologies
 
 ALTER TABLE ONLY public.tenant_appearance
     ADD CONSTRAINT tenant_appearance_pkey PRIMARY KEY (tenant_id);
+
+
+--
+-- Name: tenant_emergency tenant_emergency_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tenant_emergency
+    ADD CONSTRAINT tenant_emergency_pkey PRIMARY KEY (tenant_id);
 
 
 --
@@ -19124,6 +20830,14 @@ ALTER TABLE ONLY public.type_fields
 
 ALTER TABLE ONLY public.type_lock_settings
     ADD CONSTRAINT type_lock_settings_pkey PRIMARY KEY (tenant_id, type_id);
+
+
+--
+-- Name: unit_members unit_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.unit_members
+    ADD CONSTRAINT unit_members_pkey PRIMARY KEY (tenant_id, unit_id, member_id);
 
 
 --
@@ -19372,6 +21086,62 @@ ALTER TABLE ONLY public.work_logs
 
 ALTER TABLE ONLY public.workflows
     ADD CONSTRAINT workflows_pkey PRIMARY KEY (tenant_id, id);
+
+
+--
+-- Name: acceptance_conditions_tenant_id_due_on_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX acceptance_conditions_tenant_id_due_on_idx ON public.acceptance_conditions USING btree (tenant_id, due_on) WHERE ((closed_at IS NULL) AND (notice_level < 3));
+
+
+--
+-- Name: acceptance_conditions_tenant_id_owner_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX acceptance_conditions_tenant_id_owner_id_idx ON public.acceptance_conditions USING btree (tenant_id, owner_id);
+
+
+--
+-- Name: acceptance_conditions_tenant_id_verifier_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX acceptance_conditions_tenant_id_verifier_id_idx ON public.acceptance_conditions USING btree (tenant_id, verifier_id);
+
+
+--
+-- Name: acceptance_plans_tenant_id_final_member_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX acceptance_plans_tenant_id_final_member_id_idx ON public.acceptance_plans USING btree (tenant_id, final_member_id);
+
+
+--
+-- Name: acceptance_records_tenant_id_cycle_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX acceptance_records_tenant_id_cycle_id_idx ON public.acceptance_records USING btree (tenant_id, cycle_id);
+
+
+--
+-- Name: acceptance_requirements_tenant_id_requirement_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX acceptance_requirements_tenant_id_requirement_id_idx ON public.acceptance_requirements USING btree (tenant_id, requirement_id);
+
+
+--
+-- Name: acceptance_targets_tenant_id_cycle_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX acceptance_targets_tenant_id_cycle_id_idx ON public.acceptance_targets USING btree (tenant_id, cycle_id);
+
+
+--
+-- Name: acceptance_targets_tenant_id_signer_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX acceptance_targets_tenant_id_signer_id_idx ON public.acceptance_targets USING btree (tenant_id, signer_id);
 
 
 --
@@ -19844,6 +21614,27 @@ CREATE INDEX applicability_to_verify_idx ON public.applicability USING btree (te
 
 
 --
+-- Name: application_source_reader_group; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX application_source_reader_group ON public.application_source_readers USING btree (tenant_id, group_id) WHERE (group_id IS NOT NULL);
+
+
+--
+-- Name: application_source_reader_member; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX application_source_reader_member ON public.application_source_readers USING btree (tenant_id, member_id) WHERE (member_id IS NOT NULL);
+
+
+--
+-- Name: application_sources_app; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX application_sources_app ON public.application_sources USING btree (tenant_id, application_id);
+
+
+--
 -- Name: application_technologies_tenant_id_technology_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -20016,6 +21807,13 @@ CREATE INDEX approval_steps_inbox_idx ON public.approval_steps USING btree (tena
 --
 
 CREATE INDEX approval_steps_tenant_id_approver_body_id_idx ON public.approval_steps USING btree (tenant_id, approver_body_id);
+
+
+--
+-- Name: approval_steps_tenant_id_approver_level_unit_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX approval_steps_tenant_id_approver_level_unit_id_idx ON public.approval_steps USING btree (tenant_id, approver_level_unit_id) WHERE (approver_level_unit_id IS NOT NULL);
 
 
 --
@@ -20782,48 +22580,6 @@ CREATE UNIQUE INDEX components_purl_uq ON public.components USING btree (tenant_
 
 
 --
--- Name: config_owners_created_by_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX config_owners_created_by_idx ON public.config_owners USING btree (tenant_id, created_by) WHERE (created_by IS NOT NULL);
-
-
---
--- Name: config_owners_group_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX config_owners_group_idx ON public.config_owners USING btree (tenant_id, group_id) WHERE (group_id IS NOT NULL);
-
-
---
--- Name: config_owners_group_uq; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX config_owners_group_uq ON public.config_owners USING btree (tenant_id, area, kind, key, group_id) WHERE (group_id IS NOT NULL);
-
-
---
--- Name: config_owners_lookup_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX config_owners_lookup_idx ON public.config_owners USING btree (tenant_id, area, kind, key);
-
-
---
--- Name: config_owners_member_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX config_owners_member_idx ON public.config_owners USING btree (tenant_id, member_id) WHERE (member_id IS NOT NULL);
-
-
---
--- Name: config_owners_member_uq; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX config_owners_member_uq ON public.config_owners USING btree (tenant_id, area, kind, key, member_id) WHERE (member_id IS NOT NULL);
-
-
---
 -- Name: config_proposals_decided_by_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -20891,6 +22647,13 @@ CREATE INDEX connector_repositories_tenant_id_lower_idx ON public.connector_repo
 --
 
 CREATE INDEX connector_repositories_tenant_id_suggested_element_id_idx ON public.connector_repositories USING btree (tenant_id, suggested_element_id);
+
+
+--
+-- Name: connector_support_services; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX connector_support_services ON public.connector_repositories USING btree (tenant_id, lower(service_name)) WHERE ((mapping_status = 'confirmed'::text) AND (repository_role <> 'application'::text));
 
 
 --
@@ -21066,6 +22829,27 @@ CREATE INDEX dashboards_tenant_id_owner_id_idx ON public.dashboards USING btree 
 --
 
 CREATE INDEX dashboards_tenant_id_space_id_idx ON public.dashboards USING btree (tenant_id, space_id);
+
+
+--
+-- Name: defect_checks_tenant_id_member_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX defect_checks_tenant_id_member_id_idx ON public.defect_checks USING btree (tenant_id, member_id);
+
+
+--
+-- Name: defect_updates_tenant_id_author_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX defect_updates_tenant_id_author_id_idx ON public.defect_updates USING btree (tenant_id, author_id);
+
+
+--
+-- Name: defect_updates_tenant_id_element_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX defect_updates_tenant_id_element_id_idx ON public.defect_updates USING btree (tenant_id, element_id);
 
 
 --
@@ -21328,13 +23112,6 @@ CREATE INDEX diagrams_tenant_id_updated_by_idx ON public.diagrams USING btree (t
 
 
 --
--- Name: discovery_by_member; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX discovery_by_member ON public.discovery_members USING btree (tenant_id, member_id, discovery_id);
-
-
---
 -- Name: discovery_digest; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -21440,6 +23217,20 @@ CREATE INDEX element_key_aliases_element_idx ON public.element_key_aliases USING
 
 
 --
+-- Name: element_shares_tenant_id_created_by_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX element_shares_tenant_id_created_by_idx ON public.element_shares USING btree (tenant_id, created_by) WHERE (created_by IS NOT NULL);
+
+
+--
+-- Name: element_shares_tenant_id_unit_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX element_shares_tenant_id_unit_id_idx ON public.element_shares USING btree (tenant_id, unit_id);
+
+
+--
 -- Name: element_tags_tenant_id_tag_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -21472,6 +23263,13 @@ CREATE INDEX element_types_tenant_id_state_set_id_idx ON public.element_types US
 --
 
 CREATE INDEX element_types_tenant_id_workflow_id_idx ON public.element_types USING btree (tenant_id, workflow_id);
+
+
+--
+-- Name: element_unit_history_tenant_id_element_id_valid_to_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX element_unit_history_tenant_id_element_id_valid_to_idx ON public.element_unit_history USING btree (tenant_id, element_id, valid_to);
 
 
 --
@@ -21685,6 +23483,13 @@ CREATE INDEX elements_tenant_id_draft_owner_id_idx ON public.elements USING btre
 
 
 --
+-- Name: elements_tenant_id_program_root_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX elements_tenant_id_program_root_id_idx ON public.elements USING btree (tenant_id, program_root_id) WHERE (program_root_id IS NOT NULL);
+
+
+--
 -- Name: elements_tenant_id_reporter_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -21696,6 +23501,13 @@ CREATE INDEX elements_tenant_id_reporter_id_idx ON public.elements USING btree (
 --
 
 CREATE INDEX elements_tenant_id_resolved_at_idx ON public.elements USING btree (tenant_id, resolved_at);
+
+
+--
+-- Name: elements_tenant_id_unit_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX elements_tenant_id_unit_id_idx ON public.elements USING btree (tenant_id, unit_id) WHERE (unit_id IS NOT NULL);
 
 
 --
@@ -21717,6 +23529,62 @@ CREATE INDEX elements_title_trgm ON public.elements USING gin (title public.gin_
 --
 
 CREATE INDEX elements_type_updated_idx ON public.elements USING btree (tenant_id, type_id, updated_at, id) WHERE ((deleted_at IS NULL) AND (NOT is_draft));
+
+
+--
+-- Name: emergency_accesses_tenant_id_assignment_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX emergency_accesses_tenant_id_assignment_id_idx ON public.emergency_accesses USING btree (tenant_id, assignment_id) WHERE (assignment_id IS NOT NULL);
+
+
+--
+-- Name: emergency_accesses_tenant_id_element_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX emergency_accesses_tenant_id_element_id_idx ON public.emergency_accesses USING btree (tenant_id, element_id) WHERE (element_id IS NOT NULL);
+
+
+--
+-- Name: emergency_accesses_tenant_id_member_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX emergency_accesses_tenant_id_member_id_idx ON public.emergency_accesses USING btree (tenant_id, member_id);
+
+
+--
+-- Name: emergency_accesses_tenant_id_owner_unit_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX emergency_accesses_tenant_id_owner_unit_id_idx ON public.emergency_accesses USING btree (tenant_id, owner_unit_id) WHERE (owner_unit_id IS NOT NULL);
+
+
+--
+-- Name: emergency_accesses_tenant_id_review_status_ends_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX emergency_accesses_tenant_id_review_status_ends_at_idx ON public.emergency_accesses USING btree (tenant_id, review_status, ends_at);
+
+
+--
+-- Name: emergency_accesses_tenant_id_reviewed_by_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX emergency_accesses_tenant_id_reviewed_by_idx ON public.emergency_accesses USING btree (tenant_id, reviewed_by) WHERE (reviewed_by IS NOT NULL);
+
+
+--
+-- Name: emergency_accesses_tenant_id_role_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX emergency_accesses_tenant_id_role_id_idx ON public.emergency_accesses USING btree (tenant_id, role_id);
+
+
+--
+-- Name: emergency_accesses_tenant_id_unit_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX emergency_accesses_tenant_id_unit_id_idx ON public.emergency_accesses USING btree (tenant_id, unit_id) WHERE (unit_id IS NOT NULL);
 
 
 --
@@ -22308,10 +24176,10 @@ CREATE INDEX ext_requirement_tenant_id_review_id_idx ON public.ext_requirement U
 
 
 --
--- Name: ext_requirement_tenant_id_verifier_team_id_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: ext_requirement_tenant_id_verifier_unit_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX ext_requirement_tenant_id_verifier_team_id_idx ON public.ext_requirement USING btree (tenant_id, verifier_team_id);
+CREATE INDEX ext_requirement_tenant_id_verifier_unit_id_idx ON public.ext_requirement USING btree (tenant_id, verifier_unit_id);
 
 
 --
@@ -22360,7 +24228,7 @@ CREATE INDEX ext_review_compile_queue_idx ON public.ext_review USING btree (tena
 -- Name: ext_review_dispute_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX ext_review_dispute_idx ON public.ext_review USING btree (tenant_id, team_id) WHERE ((dispute_at IS NOT NULL) AND (dispute_decided_at IS NULL));
+CREATE INDEX ext_review_dispute_idx ON public.ext_review USING btree (tenant_id, unit_id) WHERE ((dispute_at IS NOT NULL) AND (dispute_decided_at IS NULL));
 
 
 --
@@ -22375,13 +24243,6 @@ CREATE INDEX ext_review_revisit_idx ON public.ext_review USING btree (tenant_id,
 --
 
 CREATE INDEX ext_review_sla_idx ON public.ext_review USING btree (due_on) WHERE (stage = ANY (ARRAY['submitted'::text, 'exam'::text]));
-
-
---
--- Name: ext_review_team_queue_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX ext_review_team_queue_idx ON public.ext_review USING btree (tenant_id, team_id, due_on, element_id) WHERE ((superseded_by IS NULL) AND (stage = ANY (ARRAY['submitted'::text, 'exam'::text, 'clarification'::text])));
 
 
 --
@@ -22448,13 +24309,6 @@ CREATE INDEX ext_review_tenant_id_superseded_by_idx ON public.ext_review USING b
 
 
 --
--- Name: ext_review_tenant_id_team_id_stage_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX ext_review_tenant_id_team_id_stage_idx ON public.ext_review USING btree (tenant_id, team_id, stage);
-
-
---
 -- Name: ext_review_tenant_id_template_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -22462,10 +24316,24 @@ CREATE INDEX ext_review_tenant_id_template_id_idx ON public.ext_review USING btr
 
 
 --
+-- Name: ext_review_tenant_id_unit_id_stage_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ext_review_tenant_id_unit_id_stage_idx ON public.ext_review USING btree (tenant_id, unit_id, stage);
+
+
+--
 -- Name: ext_review_tenant_id_work_package_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX ext_review_tenant_id_work_package_id_idx ON public.ext_review USING btree (tenant_id, work_package_id) WHERE (work_package_id IS NOT NULL);
+
+
+--
+-- Name: ext_review_unit_queue_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ext_review_unit_queue_idx ON public.ext_review USING btree (tenant_id, unit_id, due_on, element_id) WHERE ((superseded_by IS NULL) AND (stage = ANY (ARRAY['submitted'::text, 'exam'::text, 'clarification'::text])));
 
 
 --
@@ -23316,13 +25184,6 @@ CREATE UNIQUE INDEX groups_name_uq ON public.groups USING btree (tenant_id, lowe
 
 
 --
--- Name: groups_tenant_id_parent_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX groups_tenant_id_parent_id_idx ON public.groups USING btree (tenant_id, parent_id);
-
-
---
 -- Name: guided_by_member; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -23411,6 +25272,20 @@ CREATE UNIQUE INDEX ict_entities_lei_uq ON public.ict_entities USING btree (tena
 --
 
 CREATE INDEX ict_entities_tenant_id_created_by_idx ON public.ict_entities USING btree (tenant_id, created_by);
+
+
+--
+-- Name: idp_group_mappings_role_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idp_group_mappings_role_idx ON public.idp_group_mappings USING btree (tenant_id, role_id) WHERE (role_id IS NOT NULL);
+
+
+--
+-- Name: idp_group_mappings_rule_uq; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idp_group_mappings_rule_uq ON public.idp_group_mappings USING btree (tenant_id, idp_group_id, role_id, scope) WHERE (role_id IS NOT NULL);
 
 
 --
@@ -23981,6 +25856,13 @@ CREATE UNIQUE INDEX members_account_uq ON public.members USING btree (tenant_id,
 
 
 --
+-- Name: members_idp_department_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX members_idp_department_idx ON public.members USING btree (tenant_id, lower(idp_department)) WHERE (idp_department IS NOT NULL);
+
+
+--
 -- Name: members_scim_user_uq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -24219,10 +26101,45 @@ CREATE INDEX org_notification_rules_updated_by_idx ON public.org_notification_ru
 
 
 --
--- Name: org_unit_members_tenant_id_member_id_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: org_reorg_moves_tenant_id_new_parent_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX org_unit_members_tenant_id_member_id_idx ON public.org_unit_members USING btree (tenant_id, member_id);
+CREATE INDEX org_reorg_moves_tenant_id_new_parent_id_idx ON public.org_reorg_moves USING btree (tenant_id, new_parent_id) WHERE (new_parent_id IS NOT NULL);
+
+
+--
+-- Name: org_reorg_moves_tenant_id_unit_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX org_reorg_moves_tenant_id_unit_id_idx ON public.org_reorg_moves USING btree (tenant_id, unit_id);
+
+
+--
+-- Name: org_reorgs_tenant_id_created_by_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX org_reorgs_tenant_id_created_by_idx ON public.org_reorgs USING btree (tenant_id, created_by) WHERE (created_by IS NOT NULL);
+
+
+--
+-- Name: org_reorgs_tenant_id_scheduled_by_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX org_reorgs_tenant_id_scheduled_by_idx ON public.org_reorgs USING btree (tenant_id, scheduled_by) WHERE (scheduled_by IS NOT NULL);
+
+
+--
+-- Name: org_reorgs_tenant_id_status_effective_on_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX org_reorgs_tenant_id_status_effective_on_idx ON public.org_reorgs USING btree (tenant_id, status, effective_on);
+
+
+--
+-- Name: org_unit_history_tenant_id_unit_id_valid_to_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX org_unit_history_tenant_id_unit_id_valid_to_idx ON public.org_unit_history USING btree (tenant_id, unit_id, valid_to);
 
 
 --
@@ -24230,6 +26147,20 @@ CREATE INDEX org_unit_members_tenant_id_member_id_idx ON public.org_unit_members
 --
 
 CREATE UNIQUE INDEX org_units_code_uq ON public.org_units USING btree (tenant_id, code) WHERE (code IS NOT NULL);
+
+
+--
+-- Name: org_units_supplier_name_uq; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX org_units_supplier_name_uq ON public.org_units USING btree (tenant_id, lower(btrim(name))) WHERE (kind = 'supplier'::text);
+
+
+--
+-- Name: org_units_team_name_uq; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX org_units_team_name_uq ON public.org_units USING btree (tenant_id, lower(name)) WHERE (kind = 'team'::text);
 
 
 --
@@ -24244,6 +26175,20 @@ CREATE INDEX org_units_tenant_id_manager_id_idx ON public.org_units USING btree 
 --
 
 CREATE INDEX org_units_tenant_id_parent_id_idx ON public.org_units USING btree (tenant_id, parent_id);
+
+
+--
+-- Name: org_units_tenant_id_space_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX org_units_tenant_id_space_id_idx ON public.org_units USING btree (tenant_id, space_id) WHERE (space_id IS NOT NULL);
+
+
+--
+-- Name: org_units_tenant_id_triage_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX org_units_tenant_id_triage_id_idx ON public.org_units USING btree (tenant_id, triage_id) WHERE (triage_id IS NOT NULL);
 
 
 --
@@ -24692,6 +26637,27 @@ CREATE UNIQUE INDEX process_versions_one_published ON public.process_versions US
 --
 
 CREATE UNIQUE INDEX process_versions_one_scheduled ON public.process_versions USING btree (tenant_id, process_id) WHERE (status = 'scheduled'::text);
+
+
+--
+-- Name: program_applications_tenant_id_application_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX program_applications_tenant_id_application_id_idx ON public.program_applications USING btree (tenant_id, application_id);
+
+
+--
+-- Name: program_applications_tenant_id_planner_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX program_applications_tenant_id_planner_id_idx ON public.program_applications USING btree (tenant_id, planner_id) WHERE (planner_id IS NOT NULL);
+
+
+--
+-- Name: program_spaces_tenant_id_space_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX program_spaces_tenant_id_space_id_idx ON public.program_spaces USING btree (tenant_id, space_id);
 
 
 --
@@ -25444,34 +27410,6 @@ CREATE INDEX review_prescriptions_tenant_id_review_id_idx ON public.review_presc
 
 
 --
--- Name: review_teams_key_uq; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX review_teams_key_uq ON public.review_teams USING btree (tenant_id, key);
-
-
---
--- Name: review_teams_name_uq; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX review_teams_name_uq ON public.review_teams USING btree (tenant_id, lower(name));
-
-
---
--- Name: review_teams_tenant_id_group_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX review_teams_tenant_id_group_id_idx ON public.review_teams USING btree (tenant_id, group_id);
-
-
---
--- Name: review_teams_tenant_id_lead_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX review_teams_tenant_id_lead_id_idx ON public.review_teams USING btree (tenant_id, lead_id);
-
-
---
 -- Name: review_types_key_uq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -25479,10 +27417,10 @@ CREATE UNIQUE INDEX review_types_key_uq ON public.review_types USING btree (tena
 
 
 --
--- Name: review_types_tenant_id_team_id_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: review_types_tenant_id_unit_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX review_types_tenant_id_team_id_idx ON public.review_types USING btree (tenant_id, team_id);
+CREATE INDEX review_types_tenant_id_unit_id_idx ON public.review_types USING btree (tenant_id, unit_id);
 
 
 --
@@ -25514,10 +27452,59 @@ CREATE INDEX risk_settings_tenant_id_updated_by_idx ON public.risk_settings USIN
 
 
 --
+-- Name: role_assignments_config_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX role_assignments_config_idx ON public.role_assignments USING btree (tenant_id, config_kind, config_key) WHERE (config_kind IS NOT NULL);
+
+
+--
+-- Name: role_assignments_config_uq; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX role_assignments_config_uq ON public.role_assignments USING btree (tenant_id, role_id, config_kind, config_key, COALESCE(member_id, group_id, holder_unit_id)) WHERE ((config_kind IS NOT NULL) AND (revoked_at IS NULL));
+
+
+--
+-- Name: role_assignments_confirm_by_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX role_assignments_confirm_by_idx ON public.role_assignments USING btree (tenant_id, confirm_by) WHERE (confirm_by IS NOT NULL);
+
+
+--
+-- Name: role_assignments_discovery_uq; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX role_assignments_discovery_uq ON public.role_assignments USING btree (tenant_id, discovery_id, role_id, COALESCE(member_id, group_id, holder_unit_id)) WHERE ((discovery_id IS NOT NULL) AND (revoked_at IS NULL));
+
+
+--
 -- Name: role_assignments_expires_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX role_assignments_expires_idx ON public.role_assignments USING btree (tenant_id, expires_at) WHERE (expires_at IS NOT NULL);
+
+
+--
+-- Name: role_assignments_object_uq; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX role_assignments_object_uq ON public.role_assignments USING btree (tenant_id, element_id, role_id, COALESCE(member_id, group_id, holder_unit_id)) WHERE ((element_id IS NOT NULL) AND (revoked_at IS NULL));
+
+
+--
+-- Name: role_assignments_tenant_id_discovery_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX role_assignments_tenant_id_discovery_id_idx ON public.role_assignments USING btree (tenant_id, discovery_id) WHERE (discovery_id IS NOT NULL);
+
+
+--
+-- Name: role_assignments_tenant_id_element_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX role_assignments_tenant_id_element_id_idx ON public.role_assignments USING btree (tenant_id, element_id) WHERE (element_id IS NOT NULL);
 
 
 --
@@ -25528,6 +27515,13 @@ CREATE INDEX role_assignments_tenant_id_expiry_set_by_idx ON public.role_assignm
 
 
 --
+-- Name: role_assignments_tenant_id_granted_by_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX role_assignments_tenant_id_granted_by_idx ON public.role_assignments USING btree (tenant_id, granted_by) WHERE (granted_by IS NOT NULL);
+
+
+--
 -- Name: role_assignments_tenant_id_group_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -25535,10 +27529,24 @@ CREATE INDEX role_assignments_tenant_id_group_id_idx ON public.role_assignments 
 
 
 --
+-- Name: role_assignments_tenant_id_holder_unit_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX role_assignments_tenant_id_holder_unit_id_idx ON public.role_assignments USING btree (tenant_id, holder_unit_id) WHERE (holder_unit_id IS NOT NULL);
+
+
+--
 -- Name: role_assignments_tenant_id_member_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX role_assignments_tenant_id_member_id_idx ON public.role_assignments USING btree (tenant_id, member_id);
+
+
+--
+-- Name: role_assignments_tenant_id_revoked_by_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX role_assignments_tenant_id_revoked_by_idx ON public.role_assignments USING btree (tenant_id, revoked_by) WHERE (revoked_by IS NOT NULL);
 
 
 --
@@ -25553,6 +27561,34 @@ CREATE INDEX role_assignments_tenant_id_role_id_idx ON public.role_assignments U
 --
 
 CREATE INDEX role_assignments_tenant_id_space_id_idx ON public.role_assignments USING btree (tenant_id, space_id);
+
+
+--
+-- Name: role_assignments_tenant_id_unit_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX role_assignments_tenant_id_unit_id_idx ON public.role_assignments USING btree (tenant_id, unit_id) WHERE (unit_id IS NOT NULL);
+
+
+--
+-- Name: role_incompatibilities_tenant_id_created_by_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX role_incompatibilities_tenant_id_created_by_idx ON public.role_incompatibilities USING btree (tenant_id, created_by) WHERE (created_by IS NOT NULL);
+
+
+--
+-- Name: role_incompatibilities_tenant_id_role_b_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX role_incompatibilities_tenant_id_role_b_idx ON public.role_incompatibilities USING btree (tenant_id, role_b);
+
+
+--
+-- Name: roles_config_area_uq; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX roles_config_area_uq ON public.roles USING btree (tenant_id, config_area, ((scopes @> ARRAY['config'::text]))) WHERE (config_area IS NOT NULL);
 
 
 --
@@ -25728,6 +27764,13 @@ CREATE INDEX security_test_checklist_tenant_id_done_by_idx ON public.security_te
 --
 
 CREATE INDEX security_test_checklist_tenant_id_responsible_id_idx ON public.security_test_checklist USING btree (tenant_id, responsible_id);
+
+
+--
+-- Name: separation_settings_tenant_id_updated_by_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX separation_settings_tenant_id_updated_by_idx ON public.separation_settings USING btree (tenant_id, updated_by) WHERE (updated_by IS NOT NULL);
 
 
 --
@@ -25948,6 +27991,13 @@ CREATE INDEX setup_state_tenant_id_closed_by_idx ON public.setup_state USING btr
 
 
 --
+-- Name: shared_defects_tenant_id_application_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX shared_defects_tenant_id_application_id_idx ON public.shared_defects USING btree (tenant_id, application_id);
+
+
+--
 -- Name: space_types_tenant_id_type_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -25969,73 +28019,10 @@ CREATE INDEX spaces_restricted_idx ON public.spaces USING btree (tenant_id) WHER
 
 
 --
--- Name: spaces_tenant_id_default_visibility_group_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX spaces_tenant_id_default_visibility_group_id_idx ON public.spaces USING btree (tenant_id, default_visibility_group_id);
-
-
---
 -- Name: spaces_tenant_id_lead_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX spaces_tenant_id_lead_id_idx ON public.spaces USING btree (tenant_id, lead_id);
-
-
---
--- Name: stakeholder_roles_key_uq; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX stakeholder_roles_key_uq ON public.stakeholder_roles USING btree (tenant_id, key);
-
-
---
--- Name: stakeholders_role_group_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX stakeholders_role_group_idx ON public.stakeholders USING btree (tenant_id, role_id, group_id) WHERE (group_id IS NOT NULL);
-
-
---
--- Name: stakeholders_role_member_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX stakeholders_role_member_idx ON public.stakeholders USING btree (tenant_id, role_id, member_id) WHERE (member_id IS NOT NULL);
-
-
---
--- Name: stakeholders_tenant_id_group_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX stakeholders_tenant_id_group_id_idx ON public.stakeholders USING btree (tenant_id, group_id);
-
-
---
--- Name: stakeholders_tenant_id_member_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX stakeholders_tenant_id_member_id_idx ON public.stakeholders USING btree (tenant_id, member_id);
-
-
---
--- Name: stakeholders_tenant_id_org_unit_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX stakeholders_tenant_id_org_unit_id_idx ON public.stakeholders USING btree (tenant_id, org_unit_id);
-
-
---
--- Name: stakeholders_tenant_id_role_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX stakeholders_tenant_id_role_id_idx ON public.stakeholders USING btree (tenant_id, role_id);
-
-
---
--- Name: stakeholders_uq; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX stakeholders_uq ON public.stakeholders USING btree (tenant_id, element_id, role_id, COALESCE(member_id, group_id, org_unit_id));
 
 
 --
@@ -26102,27 +28089,6 @@ CREATE INDEX story_ai_proposals_tenant_id_epic_id_created_by_idx ON public.story
 
 
 --
--- Name: supplier_assignments_open_uq; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX supplier_assignments_open_uq ON public.supplier_assignments USING btree (tenant_id, supplier_id, application_element_id) WHERE (revoked_at IS NULL);
-
-
---
--- Name: supplier_assignments_tenant_id_application_element_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX supplier_assignments_tenant_id_application_element_id_idx ON public.supplier_assignments USING btree (tenant_id, application_element_id);
-
-
---
--- Name: supplier_members_tenant_id_supplier_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX supplier_members_tenant_id_supplier_id_idx ON public.supplier_members USING btree (tenant_id, supplier_id);
-
-
---
 -- Name: supplier_security_work_tenant_id_change_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -26144,13 +28110,6 @@ CREATE INDEX supplier_security_work_tenant_id_test_id_idx ON public.supplier_sec
 
 
 --
--- Name: suppliers_name_uq; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX suppliers_name_uq ON public.suppliers USING btree (tenant_id, lower(btrim(name)));
-
-
---
 -- Name: tags_name_uq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -26162,41 +28121,6 @@ CREATE UNIQUE INDEX tags_name_uq ON public.tags USING btree (tenant_id, COALESCE
 --
 
 CREATE INDEX tags_tenant_id_owner_id_idx ON public.tags USING btree (tenant_id, owner_id);
-
-
---
--- Name: team_members_tenant_id_member_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX team_members_tenant_id_member_id_idx ON public.team_members USING btree (tenant_id, member_id);
-
-
---
--- Name: teams_name_uq; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX teams_name_uq ON public.teams USING btree (tenant_id, lower(name));
-
-
---
--- Name: teams_tenant_id_delivery_space_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX teams_tenant_id_delivery_space_id_idx ON public.teams USING btree (tenant_id, delivery_space_id);
-
-
---
--- Name: teams_tenant_id_lead_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX teams_tenant_id_lead_id_idx ON public.teams USING btree (tenant_id, lead_id);
-
-
---
--- Name: teams_tenant_id_org_unit_id_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX teams_tenant_id_org_unit_id_idx ON public.teams USING btree (tenant_id, org_unit_id);
 
 
 --
@@ -26218,6 +28142,13 @@ CREATE INDEX technologies_tenant_id_end_of_support_idx ON public.technologies US
 --
 
 CREATE INDEX tenant_appearance_tenant_id_updated_by_idx ON public.tenant_appearance USING btree (tenant_id, updated_by);
+
+
+--
+-- Name: tenant_emergency_tenant_id_updated_by_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX tenant_emergency_tenant_id_updated_by_idx ON public.tenant_emergency USING btree (tenant_id, updated_by) WHERE (updated_by IS NOT NULL);
 
 
 --
@@ -26624,6 +28555,20 @@ CREATE UNIQUE INDEX type_fields_uq ON public.type_fields USING btree (tenant_id,
 --
 
 CREATE INDEX type_lock_settings_by_idx ON public.type_lock_settings USING btree (tenant_id, decided_by) WHERE (decided_by IS NOT NULL);
+
+
+--
+-- Name: unit_members_one_primary; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX unit_members_one_primary ON public.unit_members USING btree (tenant_id, member_id) WHERE is_primary;
+
+
+--
+-- Name: unit_members_tenant_id_member_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX unit_members_tenant_id_member_id_idx ON public.unit_members USING btree (tenant_id, member_id);
 
 
 --
@@ -27061,13 +29006,6 @@ CREATE UNIQUE INDEX work_calendar_links_org_uq ON public.work_calendar_links USI
 
 
 --
--- Name: work_calendar_links_team_uq; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX work_calendar_links_team_uq ON public.work_calendar_links USING btree (tenant_id, team_id) WHERE (team_id IS NOT NULL);
-
-
---
 -- Name: work_calendars_default_uq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -27348,6 +29286,13 @@ CREATE TRIGGER document_plan_rows_updated BEFORE UPDATE ON public.document_plan_
 
 
 --
+-- Name: element_shares element_shares_changed; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER element_shares_changed AFTER INSERT OR DELETE OR UPDATE ON public.element_shares FOR EACH ROW EXECUTE FUNCTION public.element_shares_changed();
+
+
+--
 -- Name: element_types element_types_label_en_tg; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -27359,6 +29304,13 @@ CREATE TRIGGER element_types_label_en_tg BEFORE INSERT ON public.element_types F
 --
 
 CREATE TRIGGER element_types_plural_tg BEFORE INSERT ON public.element_types FOR EACH ROW EXECUTE FUNCTION public.element_types_plural();
+
+
+--
+-- Name: elements element_unit_changed; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER element_unit_changed AFTER UPDATE OF unit_id ON public.elements FOR EACH ROW WHEN ((old.unit_id IS DISTINCT FROM new.unit_id)) EXECUTE FUNCTION public.element_unit_changed();
 
 
 --
@@ -27429,6 +29381,34 @@ CREATE TRIGGER grc_requirements_draft_only BEFORE INSERT OR DELETE OR UPDATE ON 
 --
 
 CREATE TRIGGER group_members_supplier BEFORE INSERT OR UPDATE OF member_id ON public.group_members FOR EACH ROW EXECUTE FUNCTION public.supplier_no_groups();
+
+
+--
+-- Name: elements hide_shared_defect; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER hide_shared_defect AFTER UPDATE OF confidential_root_id, deleted_at ON public.elements FOR EACH ROW WHEN (((new.confidential_root_id IS NOT NULL) OR (new.deleted_at IS NOT NULL))) EXECUTE FUNCTION public.hide_shared_defect();
+
+
+--
+-- Name: elements inherit_element_shares; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER inherit_element_shares BEFORE INSERT ON public.elements FOR EACH ROW EXECUTE FUNCTION public.inherit_element_shares();
+
+
+--
+-- Name: elements inherit_element_unit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER inherit_element_unit BEFORE INSERT OR UPDATE OF parent_id, space_id ON public.elements FOR EACH ROW EXECUTE FUNCTION public.inherit_element_unit();
+
+
+--
+-- Name: elements inherit_program_root; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER inherit_program_root BEFORE INSERT OR UPDATE OF parent_id ON public.elements FOR EACH ROW EXECUTE FUNCTION public.inherit_program_root();
 
 
 --
@@ -27509,6 +29489,13 @@ CREATE TRIGGER members_supplier_type AFTER UPDATE OF member_type ON public.membe
 
 
 --
+-- Name: members members_suspension_quorum; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER members_suspension_quorum AFTER UPDATE OF status ON public.members FOR EACH ROW WHEN (((new.status = 'suspended'::text) AND (old.status IS DISTINCT FROM 'suspended'::text))) EXECUTE FUNCTION public.members_suspension_quorum();
+
+
+--
 -- Name: members members_wiki_forget; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -27516,10 +29503,38 @@ CREATE TRIGGER members_wiki_forget AFTER UPDATE OF status ON public.members FOR 
 
 
 --
+-- Name: elements move_shared_defect; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER move_shared_defect AFTER UPDATE OF space_id ON public.elements FOR EACH ROW WHEN ((new.space_id IS DISTINCT FROM old.space_id)) EXECUTE FUNCTION public.move_shared_defect();
+
+
+--
+-- Name: elements moved_element_shares; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER moved_element_shares AFTER UPDATE OF parent_id ON public.elements FOR EACH ROW WHEN ((old.parent_id IS DISTINCT FROM new.parent_id)) EXECUTE FUNCTION public.moved_element_shares();
+
+
+--
 -- Name: notifications notifications_supplier; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER notifications_supplier BEFORE INSERT ON public.notifications FOR EACH ROW EXECUTE FUNCTION public.notifications_supplier_filter();
+
+
+--
+-- Name: org_units org_unit_changed; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER org_unit_changed AFTER UPDATE OF parent_id, manager_id, member_role_id, visibility, archived ON public.org_units FOR EACH ROW WHEN (((old.parent_id IS DISTINCT FROM new.parent_id) OR (old.manager_id IS DISTINCT FROM new.manager_id) OR (old.member_role_id IS DISTINCT FROM new.member_role_id) OR (old.visibility IS DISTINCT FROM new.visibility) OR (old.archived IS DISTINCT FROM new.archived))) EXECUTE FUNCTION public.org_unit_changed();
+
+
+--
+-- Name: org_units org_units_default_member_role; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER org_units_default_member_role BEFORE INSERT ON public.org_units FOR EACH ROW EXECUTE FUNCTION public.default_member_role();
 
 
 --
@@ -27569,6 +29584,13 @@ CREATE TRIGGER process_versions_immutable BEFORE UPDATE ON public.process_versio
 --
 
 CREATE TRIGGER process_versions_no_delete BEFORE DELETE ON public.process_versions FOR EACH ROW WHEN ((pg_trigger_depth() = 0)) EXECUTE FUNCTION public.process_versions_no_delete();
+
+
+--
+-- Name: elements program_unpublish; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER program_unpublish AFTER UPDATE OF confidential_root_id, deleted_at ON public.elements FOR EACH ROW WHEN (((new.confidential_root_id IS NOT NULL) OR (new.deleted_at IS NOT NULL))) EXECUTE FUNCTION public.program_unpublish();
 
 
 --
@@ -27628,10 +29650,31 @@ CREATE TRIGGER requirement_verifications_no_update BEFORE UPDATE ON public.requi
 
 
 --
+-- Name: connector_repositories reset_application_source; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER reset_application_source AFTER UPDATE OF application_element_id, mapping_status, full_name, integration_id ON public.connector_repositories FOR EACH ROW EXECUTE FUNCTION public.reset_application_source();
+
+
+--
+-- Name: role_assignments role_assignments_approvals; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER role_assignments_approvals AFTER INSERT OR DELETE OR UPDATE ON public.role_assignments FOR EACH ROW EXECUTE FUNCTION public.role_assignments_refresh_approvals();
+
+
+--
 -- Name: role_assignments role_assignments_supplier; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER role_assignments_supplier BEFORE INSERT OR UPDATE OF member_id ON public.role_assignments FOR EACH ROW EXECUTE FUNCTION public.supplier_no_roles();
+
+
+--
+-- Name: roles roles_free_name; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER roles_free_name BEFORE INSERT ON public.roles FOR EACH ROW EXECUTE FUNCTION public.roles_free_name();
 
 
 --
@@ -27670,13 +29713,6 @@ CREATE TRIGGER spaces_updated BEFORE UPDATE ON public.spaces FOR EACH ROW EXECUT
 
 
 --
--- Name: stakeholders stakeholders_approvals; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER stakeholders_approvals AFTER INSERT OR DELETE OR UPDATE ON public.stakeholders FOR EACH ROW EXECUTE FUNCTION public.stakeholders_refresh_approvals();
-
-
---
 -- Name: status_reports status_reports_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -27691,10 +29727,137 @@ CREATE TRIGGER story_ai_proposals_immutable BEFORE UPDATE ON public.story_ai_pro
 
 
 --
--- Name: supplier_members supplier_members_type; Type: TRIGGER; Schema: public; Owner: -
+-- Name: shared_defects sync_shared_defect; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER supplier_members_type BEFORE INSERT OR UPDATE ON public.supplier_members FOR EACH ROW EXECUTE FUNCTION public.supplier_members_type();
+CREATE TRIGGER sync_shared_defect AFTER INSERT OR UPDATE ON public.shared_defects FOR EACH ROW EXECUTE FUNCTION public.sync_shared_defect();
+
+
+--
+-- Name: unit_members unit_members_external; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER unit_members_external BEFORE INSERT OR UPDATE OF unit_id, member_id ON public.unit_members FOR EACH ROW EXECUTE FUNCTION public.unit_members_external();
+
+
+--
+-- Name: acceptance_conditions acceptance_conditions_tenant_id_cycle_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_conditions
+    ADD CONSTRAINT acceptance_conditions_tenant_id_cycle_id_fkey FOREIGN KEY (tenant_id, cycle_id) REFERENCES public.test_sets(tenant_id, id);
+
+
+--
+-- Name: acceptance_conditions acceptance_conditions_tenant_id_defect_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_conditions
+    ADD CONSTRAINT acceptance_conditions_tenant_id_defect_id_fkey FOREIGN KEY (tenant_id, defect_id) REFERENCES public.test_defects(tenant_id, id);
+
+
+--
+-- Name: acceptance_conditions acceptance_conditions_tenant_id_owner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_conditions
+    ADD CONSTRAINT acceptance_conditions_tenant_id_owner_id_fkey FOREIGN KEY (tenant_id, owner_id) REFERENCES public.members(tenant_id, id);
+
+
+--
+-- Name: acceptance_conditions acceptance_conditions_tenant_id_verifier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_conditions
+    ADD CONSTRAINT acceptance_conditions_tenant_id_verifier_id_fkey FOREIGN KEY (tenant_id, verifier_id) REFERENCES public.members(tenant_id, id);
+
+
+--
+-- Name: acceptance_plans acceptance_plans_tenant_id_anchor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_plans
+    ADD CONSTRAINT acceptance_plans_tenant_id_anchor_id_fkey FOREIGN KEY (tenant_id, anchor_id) REFERENCES public.test_sets(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: acceptance_plans acceptance_plans_tenant_id_final_body_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_plans
+    ADD CONSTRAINT acceptance_plans_tenant_id_final_body_id_fkey FOREIGN KEY (tenant_id, final_body_id) REFERENCES public.governance_bodies(tenant_id, id);
+
+
+--
+-- Name: acceptance_plans acceptance_plans_tenant_id_final_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_plans
+    ADD CONSTRAINT acceptance_plans_tenant_id_final_member_id_fkey FOREIGN KEY (tenant_id, final_member_id) REFERENCES public.members(tenant_id, id);
+
+
+--
+-- Name: acceptance_records acceptance_records_tenant_id_cycle_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_records
+    ADD CONSTRAINT acceptance_records_tenant_id_cycle_id_fkey FOREIGN KEY (tenant_id, cycle_id) REFERENCES public.test_sets(tenant_id, id);
+
+
+--
+-- Name: acceptance_records acceptance_records_tenant_id_request_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_records
+    ADD CONSTRAINT acceptance_records_tenant_id_request_id_fkey FOREIGN KEY (tenant_id, request_id) REFERENCES public.approval_requests(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: acceptance_requirements acceptance_requirements_tenant_id_anchor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_requirements
+    ADD CONSTRAINT acceptance_requirements_tenant_id_anchor_id_fkey FOREIGN KEY (tenant_id, anchor_id) REFERENCES public.acceptance_plans(tenant_id, anchor_id) ON DELETE CASCADE;
+
+
+--
+-- Name: acceptance_requirements acceptance_requirements_tenant_id_requirement_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_requirements
+    ADD CONSTRAINT acceptance_requirements_tenant_id_requirement_id_fkey FOREIGN KEY (tenant_id, requirement_id) REFERENCES public.elements(tenant_id, id);
+
+
+--
+-- Name: acceptance_targets acceptance_targets_tenant_id_anchor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_targets
+    ADD CONSTRAINT acceptance_targets_tenant_id_anchor_id_fkey FOREIGN KEY (tenant_id, anchor_id) REFERENCES public.acceptance_plans(tenant_id, anchor_id) ON DELETE CASCADE;
+
+
+--
+-- Name: acceptance_targets acceptance_targets_tenant_id_cycle_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_targets
+    ADD CONSTRAINT acceptance_targets_tenant_id_cycle_id_fkey FOREIGN KEY (tenant_id, cycle_id) REFERENCES public.test_sets(tenant_id, id);
+
+
+--
+-- Name: acceptance_targets acceptance_targets_tenant_id_program_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_targets
+    ADD CONSTRAINT acceptance_targets_tenant_id_program_id_fkey FOREIGN KEY (tenant_id, program_id) REFERENCES public.org_units(tenant_id, id);
+
+
+--
+-- Name: acceptance_targets acceptance_targets_tenant_id_signer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.acceptance_targets
+    ADD CONSTRAINT acceptance_targets_tenant_id_signer_id_fkey FOREIGN KEY (tenant_id, signer_id) REFERENCES public.members(tenant_id, id);
 
 
 --
@@ -28234,6 +30397,46 @@ ALTER TABLE ONLY public.applicability
 
 
 --
+-- Name: application_source_readers application_source_readers_tenant_id_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.application_source_readers
+    ADD CONSTRAINT application_source_readers_tenant_id_group_id_fkey FOREIGN KEY (tenant_id, group_id) REFERENCES public.groups(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: application_source_readers application_source_readers_tenant_id_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.application_source_readers
+    ADD CONSTRAINT application_source_readers_tenant_id_member_id_fkey FOREIGN KEY (tenant_id, member_id) REFERENCES public.members(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: application_source_readers application_source_readers_tenant_id_source_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.application_source_readers
+    ADD CONSTRAINT application_source_readers_tenant_id_source_fkey FOREIGN KEY (tenant_id, source) REFERENCES public.application_sources(tenant_id, source) ON DELETE CASCADE;
+
+
+--
+-- Name: application_sources application_sources_tenant_id_application_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.application_sources
+    ADD CONSTRAINT application_sources_tenant_id_application_id_fkey FOREIGN KEY (tenant_id, application_id) REFERENCES public.elements(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: application_sources application_sources_tenant_id_repository_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.application_sources
+    ADD CONSTRAINT application_sources_tenant_id_repository_id_fkey FOREIGN KEY (tenant_id, repository_id) REFERENCES public.connector_repositories(tenant_id, id) ON DELETE CASCADE;
+
+
+--
 -- Name: application_technologies application_technologies_tenant_id_application_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -28490,6 +30693,14 @@ ALTER TABLE ONLY public.approval_steps
 
 
 --
+-- Name: approval_steps approval_steps_tenant_id_approver_level_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.approval_steps
+    ADD CONSTRAINT approval_steps_tenant_id_approver_level_unit_id_fkey FOREIGN KEY (tenant_id, approver_level_unit_id) REFERENCES public.org_units(tenant_id, id) ON DELETE SET NULL (approver_level_unit_id);
+
+
+--
 -- Name: approval_steps approval_steps_tenant_id_approver_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -28638,7 +30849,7 @@ ALTER TABLE ONLY public.assignments
 --
 
 ALTER TABLE ONLY public.assignments
-    ADD CONSTRAINT assignments_tenant_id_team_id_fkey FOREIGN KEY (tenant_id, team_id) REFERENCES public.teams(tenant_id, id) ON DELETE RESTRICT;
+    ADD CONSTRAINT assignments_tenant_id_team_id_fkey FOREIGN KEY (tenant_id, team_id) REFERENCES public.org_units(tenant_id, id) ON DELETE RESTRICT;
 
 
 --
@@ -29354,38 +31565,6 @@ ALTER TABLE ONLY public.components
 
 
 --
--- Name: config_owners config_owners_tenant_id_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.config_owners
-    ADD CONSTRAINT config_owners_tenant_id_created_by_fkey FOREIGN KEY (tenant_id, created_by) REFERENCES public.members(tenant_id, id) ON DELETE SET NULL (created_by);
-
-
---
--- Name: config_owners config_owners_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.config_owners
-    ADD CONSTRAINT config_owners_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
-
-
---
--- Name: config_owners config_owners_tenant_id_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.config_owners
-    ADD CONSTRAINT config_owners_tenant_id_group_id_fkey FOREIGN KEY (tenant_id, group_id) REFERENCES public.groups(tenant_id, id) ON DELETE CASCADE;
-
-
---
--- Name: config_owners config_owners_tenant_id_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.config_owners
-    ADD CONSTRAINT config_owners_tenant_id_member_id_fkey FOREIGN KEY (tenant_id, member_id) REFERENCES public.members(tenant_id, id) ON DELETE CASCADE;
-
-
---
 -- Name: config_proposals config_proposals_tenant_id_decided_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -29730,6 +31909,46 @@ ALTER TABLE ONLY public.dashboards
 
 
 --
+-- Name: defect_checks defect_checks_tenant_id_element_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.defect_checks
+    ADD CONSTRAINT defect_checks_tenant_id_element_id_fkey FOREIGN KEY (tenant_id, element_id) REFERENCES public.shared_defects(tenant_id, element_id) ON DELETE CASCADE;
+
+
+--
+-- Name: defect_checks defect_checks_tenant_id_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.defect_checks
+    ADD CONSTRAINT defect_checks_tenant_id_item_id_fkey FOREIGN KEY (tenant_id, item_id) REFERENCES public.test_set_items(tenant_id, id);
+
+
+--
+-- Name: defect_checks defect_checks_tenant_id_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.defect_checks
+    ADD CONSTRAINT defect_checks_tenant_id_member_id_fkey FOREIGN KEY (tenant_id, member_id) REFERENCES public.members(tenant_id, id);
+
+
+--
+-- Name: defect_updates defect_updates_tenant_id_author_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.defect_updates
+    ADD CONSTRAINT defect_updates_tenant_id_author_id_fkey FOREIGN KEY (tenant_id, author_id) REFERENCES public.members(tenant_id, id);
+
+
+--
+-- Name: defect_updates defect_updates_tenant_id_element_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.defect_updates
+    ADD CONSTRAINT defect_updates_tenant_id_element_id_fkey FOREIGN KEY (tenant_id, element_id) REFERENCES public.shared_defects(tenant_id, element_id) ON DELETE CASCADE;
+
+
+--
 -- Name: delegations delegations_created_by_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -29766,7 +31985,7 @@ ALTER TABLE ONLY public.demand_campaign_deadlines
 --
 
 ALTER TABLE ONLY public.demand_campaign_deadlines
-    ADD CONSTRAINT demand_campaign_deadlines_tenant_id_campaign_id_phase_key_fkey FOREIGN KEY (tenant_id, campaign_id, phase_key) REFERENCES public.demand_campaign_phases(tenant_id, campaign_id, key) ON DELETE CASCADE;
+    ADD CONSTRAINT demand_campaign_deadlines_tenant_id_campaign_id_phase_key_fkey FOREIGN KEY (tenant_id, campaign_id, phase_key) REFERENCES public.demand_campaign_phases(tenant_id, campaign_id, key) ON UPDATE CASCADE ON DELETE CASCADE;
 
 
 --
@@ -30162,22 +32381,6 @@ ALTER TABLE ONLY public.discovery_gates
 
 
 --
--- Name: discovery_members discovery_members_tenant_id_discovery_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.discovery_members
-    ADD CONSTRAINT discovery_members_tenant_id_discovery_id_fkey FOREIGN KEY (tenant_id, discovery_id) REFERENCES public.discoveries(tenant_id, id) ON DELETE CASCADE;
-
-
---
--- Name: discovery_members discovery_members_tenant_id_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.discovery_members
-    ADD CONSTRAINT discovery_members_tenant_id_member_id_fkey FOREIGN KEY (tenant_id, member_id) REFERENCES public.members(tenant_id, id);
-
-
---
 -- Name: discovery_notes discovery_notes_tenant_id_author_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -30418,6 +32621,38 @@ ALTER TABLE ONLY public.element_ref_counters
 
 
 --
+-- Name: element_shares element_shares_tenant_id_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.element_shares
+    ADD CONSTRAINT element_shares_tenant_id_created_by_fkey FOREIGN KEY (tenant_id, created_by) REFERENCES public.members(tenant_id, id) ON DELETE SET NULL (created_by);
+
+
+--
+-- Name: element_shares element_shares_tenant_id_element_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.element_shares
+    ADD CONSTRAINT element_shares_tenant_id_element_id_fkey FOREIGN KEY (tenant_id, element_id) REFERENCES public.elements(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: element_shares element_shares_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.element_shares
+    ADD CONSTRAINT element_shares_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: element_shares element_shares_tenant_id_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.element_shares
+    ADD CONSTRAINT element_shares_tenant_id_unit_id_fkey FOREIGN KEY (tenant_id, unit_id) REFERENCES public.org_units(tenant_id, id) ON DELETE CASCADE;
+
+
+--
 -- Name: element_tags element_tags_tenant_id_element_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -30455,6 +32690,22 @@ ALTER TABLE ONLY public.element_types
 
 ALTER TABLE ONLY public.element_types
     ADD CONSTRAINT element_types_tenant_id_workflow_id_fkey FOREIGN KEY (tenant_id, workflow_id) REFERENCES public.workflows(tenant_id, id) ON DELETE SET NULL (workflow_id);
+
+
+--
+-- Name: element_unit_history element_unit_history_tenant_id_element_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.element_unit_history
+    ADD CONSTRAINT element_unit_history_tenant_id_element_id_fkey FOREIGN KEY (tenant_id, element_id) REFERENCES public.elements(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: element_unit_history element_unit_history_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.element_unit_history
+    ADD CONSTRAINT element_unit_history_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
 
 --
@@ -30570,11 +32821,83 @@ ALTER TABLE ONLY public.elements
 
 
 --
+-- Name: elements elements_tenant_id_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.elements
+    ADD CONSTRAINT elements_tenant_id_unit_id_fkey FOREIGN KEY (tenant_id, unit_id) REFERENCES public.org_units(tenant_id, id) ON DELETE SET NULL (unit_id);
+
+
+--
 -- Name: elements elements_tenant_id_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.elements
     ADD CONSTRAINT elements_tenant_id_updated_by_fkey FOREIGN KEY (tenant_id, updated_by) REFERENCES public.members(tenant_id, id) ON DELETE SET NULL (updated_by);
+
+
+--
+-- Name: emergency_accesses emergency_accesses_tenant_id_assignment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.emergency_accesses
+    ADD CONSTRAINT emergency_accesses_tenant_id_assignment_id_fkey FOREIGN KEY (tenant_id, assignment_id) REFERENCES public.role_assignments(tenant_id, id) ON DELETE SET NULL (assignment_id);
+
+
+--
+-- Name: emergency_accesses emergency_accesses_tenant_id_element_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.emergency_accesses
+    ADD CONSTRAINT emergency_accesses_tenant_id_element_id_fkey FOREIGN KEY (tenant_id, element_id) REFERENCES public.elements(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: emergency_accesses emergency_accesses_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.emergency_accesses
+    ADD CONSTRAINT emergency_accesses_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: emergency_accesses emergency_accesses_tenant_id_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.emergency_accesses
+    ADD CONSTRAINT emergency_accesses_tenant_id_member_id_fkey FOREIGN KEY (tenant_id, member_id) REFERENCES public.members(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: emergency_accesses emergency_accesses_tenant_id_owner_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.emergency_accesses
+    ADD CONSTRAINT emergency_accesses_tenant_id_owner_unit_id_fkey FOREIGN KEY (tenant_id, owner_unit_id) REFERENCES public.org_units(tenant_id, id) ON DELETE SET NULL (owner_unit_id);
+
+
+--
+-- Name: emergency_accesses emergency_accesses_tenant_id_reviewed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.emergency_accesses
+    ADD CONSTRAINT emergency_accesses_tenant_id_reviewed_by_fkey FOREIGN KEY (tenant_id, reviewed_by) REFERENCES public.members(tenant_id, id) ON DELETE SET NULL (reviewed_by);
+
+
+--
+-- Name: emergency_accesses emergency_accesses_tenant_id_role_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.emergency_accesses
+    ADD CONSTRAINT emergency_accesses_tenant_id_role_id_fkey FOREIGN KEY (tenant_id, role_id) REFERENCES public.roles(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: emergency_accesses emergency_accesses_tenant_id_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.emergency_accesses
+    ADD CONSTRAINT emergency_accesses_tenant_id_unit_id_fkey FOREIGN KEY (tenant_id, unit_id) REFERENCES public.org_units(tenant_id, id) ON DELETE CASCADE;
 
 
 --
@@ -30610,19 +32933,19 @@ ALTER TABLE ONLY public.ext_application
 
 
 --
--- Name: ext_application ext_application_team_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.ext_application
-    ADD CONSTRAINT ext_application_team_fk FOREIGN KEY (tenant_id, owner_team_id) REFERENCES public.teams(tenant_id, id) ON DELETE SET NULL (owner_team_id);
-
-
---
 -- Name: ext_application ext_application_tenant_id_element_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.ext_application
     ADD CONSTRAINT ext_application_tenant_id_element_id_fkey FOREIGN KEY (tenant_id, element_id) REFERENCES public.elements(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: ext_application ext_application_tenant_id_owner_team_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ext_application
+    ADD CONSTRAINT ext_application_tenant_id_owner_team_id_fkey FOREIGN KEY (tenant_id, owner_team_id) REFERENCES public.org_units(tenant_id, id) ON DELETE SET NULL (owner_team_id);
 
 
 --
@@ -31038,7 +33361,7 @@ ALTER TABLE ONLY public.ext_impact
 --
 
 ALTER TABLE ONLY public.ext_impact
-    ADD CONSTRAINT ext_impact_tenant_id_team_id_fkey FOREIGN KEY (tenant_id, team_id) REFERENCES public.teams(tenant_id, id) ON DELETE SET NULL (team_id);
+    ADD CONSTRAINT ext_impact_tenant_id_team_id_fkey FOREIGN KEY (tenant_id, team_id) REFERENCES public.org_units(tenant_id, id) ON DELETE SET NULL (team_id);
 
 
 --
@@ -31282,11 +33605,11 @@ ALTER TABLE ONLY public.ext_requirement
 
 
 --
--- Name: ext_requirement ext_requirement_tenant_id_verifier_team_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ext_requirement ext_requirement_tenant_id_verifier_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.ext_requirement
-    ADD CONSTRAINT ext_requirement_tenant_id_verifier_team_id_fkey FOREIGN KEY (tenant_id, verifier_team_id) REFERENCES public.review_teams(tenant_id, id) ON DELETE RESTRICT;
+    ADD CONSTRAINT ext_requirement_tenant_id_verifier_unit_id_fkey FOREIGN KEY (tenant_id, verifier_unit_id) REFERENCES public.org_units(tenant_id, id) ON DELETE RESTRICT;
 
 
 --
@@ -31402,19 +33725,19 @@ ALTER TABLE ONLY public.ext_review
 
 
 --
--- Name: ext_review ext_review_tenant_id_team_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.ext_review
-    ADD CONSTRAINT ext_review_tenant_id_team_id_fkey FOREIGN KEY (tenant_id, team_id) REFERENCES public.review_teams(tenant_id, id) ON DELETE RESTRICT;
-
-
---
 -- Name: ext_review ext_review_tenant_id_template_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.ext_review
     ADD CONSTRAINT ext_review_tenant_id_template_id_fkey FOREIGN KEY (tenant_id, template_id) REFERENCES public.questionnaire_templates(tenant_id, id) ON DELETE RESTRICT;
+
+
+--
+-- Name: ext_review ext_review_tenant_id_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ext_review
+    ADD CONSTRAINT ext_review_tenant_id_unit_id_fkey FOREIGN KEY (tenant_id, unit_id) REFERENCES public.org_units(tenant_id, id) ON DELETE RESTRICT;
 
 
 --
@@ -31574,7 +33897,7 @@ ALTER TABLE ONLY public.ext_work_package
 --
 
 ALTER TABLE ONLY public.ext_work_package
-    ADD CONSTRAINT ext_work_package_tenant_id_team_id_fkey FOREIGN KEY (tenant_id, team_id) REFERENCES public.teams(tenant_id, id) ON DELETE SET NULL (team_id);
+    ADD CONSTRAINT ext_work_package_tenant_id_team_id_fkey FOREIGN KEY (tenant_id, team_id) REFERENCES public.org_units(tenant_id, id) ON DELETE SET NULL (team_id);
 
 
 --
@@ -31666,14 +33989,6 @@ ALTER TABLE ONLY public.findings
 
 
 --
--- Name: findings findings_team_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.findings
-    ADD CONSTRAINT findings_team_fk FOREIGN KEY (tenant_id, team_id) REFERENCES public.teams(tenant_id, id) ON DELETE SET NULL (team_id);
-
-
---
 -- Name: findings findings_tenant_id_application_element_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -31687,6 +34002,14 @@ ALTER TABLE ONLY public.findings
 
 ALTER TABLE ONLY public.findings
     ADD CONSTRAINT findings_tenant_id_component_id_fkey FOREIGN KEY (tenant_id, component_id) REFERENCES public.components(tenant_id, id) ON DELETE SET NULL (component_id);
+
+
+--
+-- Name: findings findings_tenant_id_team_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.findings
+    ADD CONSTRAINT findings_tenant_id_team_id_fkey FOREIGN KEY (tenant_id, team_id) REFERENCES public.org_units(tenant_id, id) ON DELETE SET NULL (team_id);
 
 
 --
@@ -32386,27 +34709,11 @@ ALTER TABLE ONLY public.group_members
 
 
 --
--- Name: group_navigation group_navigation_tenant_id_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.group_navigation
-    ADD CONSTRAINT group_navigation_tenant_id_group_id_fkey FOREIGN KEY (tenant_id, group_id) REFERENCES public.groups(tenant_id, id) ON DELETE CASCADE;
-
-
---
 -- Name: groups groups_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.groups
     ADD CONSTRAINT groups_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
-
-
---
--- Name: groups groups_tenant_id_parent_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.groups
-    ADD CONSTRAINT groups_tenant_id_parent_id_fkey FOREIGN KEY (tenant_id, parent_id) REFERENCES public.groups(tenant_id, id) ON DELETE SET NULL (parent_id);
 
 
 --
@@ -32543,6 +34850,14 @@ ALTER TABLE ONLY public.idp_group_mappings
 
 ALTER TABLE ONLY public.idp_group_mappings
     ADD CONSTRAINT idp_group_mappings_tenant_id_idp_group_id_fkey FOREIGN KEY (tenant_id, idp_group_id) REFERENCES public.idp_groups(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: idp_group_mappings idp_group_mappings_tenant_id_role_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.idp_group_mappings
+    ADD CONSTRAINT idp_group_mappings_tenant_id_role_id_fkey FOREIGN KEY (tenant_id, role_id) REFERENCES public.roles(tenant_id, id) ON DELETE CASCADE;
 
 
 --
@@ -33602,27 +35917,83 @@ ALTER TABLE ONLY public.org_notification_rules
 
 
 --
--- Name: org_unit_members org_unit_members_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: org_reorg_moves org_reorg_moves_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.org_unit_members
-    ADD CONSTRAINT org_unit_members_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
-
-
---
--- Name: org_unit_members org_unit_members_tenant_id_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.org_unit_members
-    ADD CONSTRAINT org_unit_members_tenant_id_member_id_fkey FOREIGN KEY (tenant_id, member_id) REFERENCES public.members(tenant_id, id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.org_reorg_moves
+    ADD CONSTRAINT org_reorg_moves_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
 
 --
--- Name: org_unit_members org_unit_members_tenant_id_org_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: org_reorg_moves org_reorg_moves_tenant_id_new_parent_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.org_unit_members
-    ADD CONSTRAINT org_unit_members_tenant_id_org_unit_id_fkey FOREIGN KEY (tenant_id, org_unit_id) REFERENCES public.org_units(tenant_id, id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.org_reorg_moves
+    ADD CONSTRAINT org_reorg_moves_tenant_id_new_parent_id_fkey FOREIGN KEY (tenant_id, new_parent_id) REFERENCES public.org_units(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: org_reorg_moves org_reorg_moves_tenant_id_reorg_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.org_reorg_moves
+    ADD CONSTRAINT org_reorg_moves_tenant_id_reorg_id_fkey FOREIGN KEY (tenant_id, reorg_id) REFERENCES public.org_reorgs(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: org_reorg_moves org_reorg_moves_tenant_id_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.org_reorg_moves
+    ADD CONSTRAINT org_reorg_moves_tenant_id_unit_id_fkey FOREIGN KEY (tenant_id, unit_id) REFERENCES public.org_units(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: org_reorgs org_reorgs_tenant_id_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.org_reorgs
+    ADD CONSTRAINT org_reorgs_tenant_id_created_by_fkey FOREIGN KEY (tenant_id, created_by) REFERENCES public.members(tenant_id, id) ON DELETE SET NULL (created_by);
+
+
+--
+-- Name: org_reorgs org_reorgs_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.org_reorgs
+    ADD CONSTRAINT org_reorgs_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: org_reorgs org_reorgs_tenant_id_scheduled_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.org_reorgs
+    ADD CONSTRAINT org_reorgs_tenant_id_scheduled_by_fkey FOREIGN KEY (tenant_id, scheduled_by) REFERENCES public.members(tenant_id, id) ON DELETE SET NULL (scheduled_by);
+
+
+--
+-- Name: org_unit_history org_unit_history_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.org_unit_history
+    ADD CONSTRAINT org_unit_history_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: org_unit_history org_unit_history_tenant_id_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.org_unit_history
+    ADD CONSTRAINT org_unit_history_tenant_id_unit_id_fkey FOREIGN KEY (tenant_id, unit_id) REFERENCES public.org_units(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: org_units org_units_member_role_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.org_units
+    ADD CONSTRAINT org_units_member_role_fk FOREIGN KEY (tenant_id, member_role_id) REFERENCES public.roles(tenant_id, id) ON DELETE SET NULL;
 
 
 --
@@ -33647,6 +36018,22 @@ ALTER TABLE ONLY public.org_units
 
 ALTER TABLE ONLY public.org_units
     ADD CONSTRAINT org_units_tenant_id_parent_id_fkey FOREIGN KEY (tenant_id, parent_id) REFERENCES public.org_units(tenant_id, id) ON DELETE SET NULL (parent_id);
+
+
+--
+-- Name: org_units org_units_tenant_id_space_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.org_units
+    ADD CONSTRAINT org_units_tenant_id_space_id_fkey FOREIGN KEY (tenant_id, space_id) REFERENCES public.spaces(tenant_id, id) ON DELETE SET NULL (space_id);
+
+
+--
+-- Name: org_units org_units_tenant_id_triage_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.org_units
+    ADD CONSTRAINT org_units_tenant_id_triage_id_fkey FOREIGN KEY (tenant_id, triage_id) REFERENCES public.org_units(tenant_id, id);
 
 
 --
@@ -34306,6 +36693,86 @@ ALTER TABLE ONLY public.process_versions
 
 
 --
+-- Name: program_applications program_applications_tenant_id_application_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_applications
+    ADD CONSTRAINT program_applications_tenant_id_application_id_fkey FOREIGN KEY (tenant_id, application_id) REFERENCES public.elements(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: program_applications program_applications_tenant_id_planner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_applications
+    ADD CONSTRAINT program_applications_tenant_id_planner_id_fkey FOREIGN KEY (tenant_id, planner_id) REFERENCES public.members(tenant_id, id);
+
+
+--
+-- Name: program_applications program_applications_tenant_id_program_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_applications
+    ADD CONSTRAINT program_applications_tenant_id_program_id_fkey FOREIGN KEY (tenant_id, program_id) REFERENCES public.org_units(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: program_applications program_applications_tenant_id_team_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_applications
+    ADD CONSTRAINT program_applications_tenant_id_team_id_fkey FOREIGN KEY (tenant_id, team_id) REFERENCES public.org_units(tenant_id, id);
+
+
+--
+-- Name: program_participants program_participants_tenant_id_element_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_participants
+    ADD CONSTRAINT program_participants_tenant_id_element_id_fkey FOREIGN KEY (tenant_id, element_id) REFERENCES public.program_publications(tenant_id, element_id) ON DELETE CASCADE;
+
+
+--
+-- Name: program_participants program_participants_tenant_id_program_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_participants
+    ADD CONSTRAINT program_participants_tenant_id_program_id_fkey FOREIGN KEY (tenant_id, program_id) REFERENCES public.org_units(tenant_id, id);
+
+
+--
+-- Name: program_publications program_publications_tenant_id_element_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_publications
+    ADD CONSTRAINT program_publications_tenant_id_element_id_fkey FOREIGN KEY (tenant_id, element_id) REFERENCES public.elements(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: program_publications program_publications_tenant_id_program_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_publications
+    ADD CONSTRAINT program_publications_tenant_id_program_id_fkey FOREIGN KEY (tenant_id, program_id) REFERENCES public.org_units(tenant_id, id);
+
+
+--
+-- Name: program_spaces program_spaces_tenant_id_program_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_spaces
+    ADD CONSTRAINT program_spaces_tenant_id_program_id_fkey FOREIGN KEY (tenant_id, program_id) REFERENCES public.org_units(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: program_spaces program_spaces_tenant_id_space_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_spaces
+    ADD CONSTRAINT program_spaces_tenant_id_space_id_fkey FOREIGN KEY (tenant_id, space_id) REFERENCES public.spaces(tenant_id, id) ON DELETE CASCADE;
+
+
+--
 -- Name: project_briefs project_briefs_tenant_id_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -34446,7 +36913,7 @@ ALTER TABLE ONLY public.project_roles
 --
 
 ALTER TABLE ONLY public.project_roles
-    ADD CONSTRAINT project_roles_tenant_id_role_id_fkey FOREIGN KEY (tenant_id, role_id) REFERENCES public.stakeholder_roles(tenant_id, id) ON DELETE CASCADE;
+    ADD CONSTRAINT project_roles_tenant_id_role_id_fkey FOREIGN KEY (tenant_id, role_id) REFERENCES public.roles(tenant_id, id) ON DELETE CASCADE;
 
 
 --
@@ -35246,7 +37713,7 @@ ALTER TABLE ONLY public.resource_requests
 --
 
 ALTER TABLE ONLY public.resource_requests
-    ADD CONSTRAINT resource_requests_tenant_id_team_id_fkey FOREIGN KEY (tenant_id, team_id) REFERENCES public.teams(tenant_id, id) ON DELETE SET NULL (team_id);
+    ADD CONSTRAINT resource_requests_tenant_id_team_id_fkey FOREIGN KEY (tenant_id, team_id) REFERENCES public.org_units(tenant_id, id) ON DELETE SET NULL (team_id);
 
 
 --
@@ -35298,30 +37765,6 @@ ALTER TABLE ONLY public.review_requirement_proposals
 
 
 --
--- Name: review_teams review_teams_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.review_teams
-    ADD CONSTRAINT review_teams_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
-
-
---
--- Name: review_teams review_teams_tenant_id_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.review_teams
-    ADD CONSTRAINT review_teams_tenant_id_group_id_fkey FOREIGN KEY (tenant_id, group_id) REFERENCES public.groups(tenant_id, id) ON DELETE RESTRICT;
-
-
---
--- Name: review_teams review_teams_tenant_id_lead_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.review_teams
-    ADD CONSTRAINT review_teams_tenant_id_lead_id_fkey FOREIGN KEY (tenant_id, lead_id) REFERENCES public.members(tenant_id, id) ON DELETE SET NULL (lead_id);
-
-
---
 -- Name: review_types review_types_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -35330,11 +37773,11 @@ ALTER TABLE ONLY public.review_types
 
 
 --
--- Name: review_types review_types_tenant_id_team_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: review_types review_types_tenant_id_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.review_types
-    ADD CONSTRAINT review_types_tenant_id_team_id_fkey FOREIGN KEY (tenant_id, team_id) REFERENCES public.review_teams(tenant_id, id) ON DELETE RESTRICT;
+    ADD CONSTRAINT review_types_tenant_id_unit_id_fkey FOREIGN KEY (tenant_id, unit_id) REFERENCES public.org_units(tenant_id, id) ON DELETE RESTRICT;
 
 
 --
@@ -35378,11 +37821,51 @@ ALTER TABLE ONLY public.role_assignments
 
 
 --
+-- Name: role_assignments role_assignments_revoked_by_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.role_assignments
+    ADD CONSTRAINT role_assignments_revoked_by_fk FOREIGN KEY (tenant_id, revoked_by) REFERENCES public.members(tenant_id, id) ON DELETE SET NULL (revoked_by);
+
+
+--
+-- Name: role_assignments role_assignments_tenant_id_discovery_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.role_assignments
+    ADD CONSTRAINT role_assignments_tenant_id_discovery_id_fkey FOREIGN KEY (tenant_id, discovery_id) REFERENCES public.discoveries(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: role_assignments role_assignments_tenant_id_element_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.role_assignments
+    ADD CONSTRAINT role_assignments_tenant_id_element_id_fkey FOREIGN KEY (tenant_id, element_id) REFERENCES public.elements(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: role_assignments role_assignments_tenant_id_granted_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.role_assignments
+    ADD CONSTRAINT role_assignments_tenant_id_granted_by_fkey FOREIGN KEY (tenant_id, granted_by) REFERENCES public.members(tenant_id, id) ON DELETE SET NULL (granted_by);
+
+
+--
 -- Name: role_assignments role_assignments_tenant_id_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.role_assignments
     ADD CONSTRAINT role_assignments_tenant_id_group_id_fkey FOREIGN KEY (tenant_id, group_id) REFERENCES public.groups(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: role_assignments role_assignments_tenant_id_holder_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.role_assignments
+    ADD CONSTRAINT role_assignments_tenant_id_holder_unit_id_fkey FOREIGN KEY (tenant_id, holder_unit_id) REFERENCES public.org_units(tenant_id, id) ON DELETE CASCADE;
 
 
 --
@@ -35407,6 +37890,46 @@ ALTER TABLE ONLY public.role_assignments
 
 ALTER TABLE ONLY public.role_assignments
     ADD CONSTRAINT role_assignments_tenant_id_space_id_fkey FOREIGN KEY (tenant_id, space_id) REFERENCES public.spaces(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: role_assignments role_assignments_tenant_id_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.role_assignments
+    ADD CONSTRAINT role_assignments_tenant_id_unit_id_fkey FOREIGN KEY (tenant_id, unit_id) REFERENCES public.org_units(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: role_incompatibilities role_incompatibilities_tenant_id_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.role_incompatibilities
+    ADD CONSTRAINT role_incompatibilities_tenant_id_created_by_fkey FOREIGN KEY (tenant_id, created_by) REFERENCES public.members(tenant_id, id) ON DELETE SET NULL (created_by);
+
+
+--
+-- Name: role_incompatibilities role_incompatibilities_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.role_incompatibilities
+    ADD CONSTRAINT role_incompatibilities_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: role_incompatibilities role_incompatibilities_tenant_id_role_a_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.role_incompatibilities
+    ADD CONSTRAINT role_incompatibilities_tenant_id_role_a_fkey FOREIGN KEY (tenant_id, role_a) REFERENCES public.roles(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: role_incompatibilities role_incompatibilities_tenant_id_role_b_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.role_incompatibilities
+    ADD CONSTRAINT role_incompatibilities_tenant_id_role_b_fkey FOREIGN KEY (tenant_id, role_b) REFERENCES public.roles(tenant_id, id) ON DELETE CASCADE;
 
 
 --
@@ -35658,6 +38181,22 @@ ALTER TABLE ONLY public.security_test_checklist
 
 
 --
+-- Name: separation_settings separation_settings_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.separation_settings
+    ADD CONSTRAINT separation_settings_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: separation_settings separation_settings_tenant_id_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.separation_settings
+    ADD CONSTRAINT separation_settings_tenant_id_updated_by_fkey FOREIGN KEY (tenant_id, updated_by) REFERENCES public.members(tenant_id, id) ON DELETE SET NULL (updated_by);
+
+
+--
 -- Name: service_commits service_commits_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -35874,6 +38413,14 @@ ALTER TABLE ONLY public.setup_applied_models
 
 
 --
+-- Name: setup_assignments setup_assignments_owner_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.setup_assignments
+    ADD CONSTRAINT setup_assignments_owner_fk FOREIGN KEY (tenant_id, owner_id) REFERENCES public.role_assignments(tenant_id, id) ON DELETE CASCADE;
+
+
+--
 -- Name: setup_assignments setup_assignments_tenant_id_changed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -35887,14 +38434,6 @@ ALTER TABLE ONLY public.setup_assignments
 
 ALTER TABLE ONLY public.setup_assignments
     ADD CONSTRAINT setup_assignments_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
-
-
---
--- Name: setup_assignments setup_assignments_tenant_id_owner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.setup_assignments
-    ADD CONSTRAINT setup_assignments_tenant_id_owner_id_fkey FOREIGN KEY (tenant_id, owner_id) REFERENCES public.config_owners(tenant_id, id) ON DELETE CASCADE;
 
 
 --
@@ -35938,6 +38477,46 @@ ALTER TABLE ONLY public.setup_state
 
 
 --
+-- Name: shared_defects shared_defects_tenant_id_application_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.shared_defects
+    ADD CONSTRAINT shared_defects_tenant_id_application_id_fkey FOREIGN KEY (tenant_id, application_id) REFERENCES public.elements(tenant_id, id);
+
+
+--
+-- Name: shared_defects shared_defects_tenant_id_element_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.shared_defects
+    ADD CONSTRAINT shared_defects_tenant_id_element_id_fkey FOREIGN KEY (tenant_id, element_id) REFERENCES public.elements(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: shared_defects shared_defects_tenant_id_program_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.shared_defects
+    ADD CONSTRAINT shared_defects_tenant_id_program_id_fkey FOREIGN KEY (tenant_id, program_id) REFERENCES public.org_units(tenant_id, id);
+
+
+--
+-- Name: shared_defects shared_defects_tenant_id_reporter_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.shared_defects
+    ADD CONSTRAINT shared_defects_tenant_id_reporter_id_fkey FOREIGN KEY (tenant_id, reporter_id) REFERENCES public.members(tenant_id, id);
+
+
+--
+-- Name: shared_defects shared_defects_tenant_id_team_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.shared_defects
+    ADD CONSTRAINT shared_defects_tenant_id_team_id_fkey FOREIGN KEY (tenant_id, team_id) REFERENCES public.org_units(tenant_id, id);
+
+
+--
 -- Name: space_types space_types_tenant_id_space_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -35954,14 +38533,6 @@ ALTER TABLE ONLY public.space_types
 
 
 --
--- Name: spaces spaces_tenant_id_default_visibility_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.spaces
-    ADD CONSTRAINT spaces_tenant_id_default_visibility_group_id_fkey FOREIGN KEY (tenant_id, default_visibility_group_id) REFERENCES public.groups(tenant_id, id) ON DELETE SET NULL (default_visibility_group_id);
-
-
---
 -- Name: spaces spaces_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -35975,54 +38546,6 @@ ALTER TABLE ONLY public.spaces
 
 ALTER TABLE ONLY public.spaces
     ADD CONSTRAINT spaces_tenant_id_lead_id_fkey FOREIGN KEY (tenant_id, lead_id) REFERENCES public.members(tenant_id, id) ON DELETE SET NULL (lead_id);
-
-
---
--- Name: stakeholder_roles stakeholder_roles_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.stakeholder_roles
-    ADD CONSTRAINT stakeholder_roles_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
-
-
---
--- Name: stakeholders stakeholders_tenant_id_element_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.stakeholders
-    ADD CONSTRAINT stakeholders_tenant_id_element_id_fkey FOREIGN KEY (tenant_id, element_id) REFERENCES public.elements(tenant_id, id) ON DELETE CASCADE;
-
-
---
--- Name: stakeholders stakeholders_tenant_id_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.stakeholders
-    ADD CONSTRAINT stakeholders_tenant_id_group_id_fkey FOREIGN KEY (tenant_id, group_id) REFERENCES public.groups(tenant_id, id) ON DELETE CASCADE;
-
-
---
--- Name: stakeholders stakeholders_tenant_id_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.stakeholders
-    ADD CONSTRAINT stakeholders_tenant_id_member_id_fkey FOREIGN KEY (tenant_id, member_id) REFERENCES public.members(tenant_id, id) ON DELETE CASCADE;
-
-
---
--- Name: stakeholders stakeholders_tenant_id_org_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.stakeholders
-    ADD CONSTRAINT stakeholders_tenant_id_org_unit_id_fkey FOREIGN KEY (tenant_id, org_unit_id) REFERENCES public.org_units(tenant_id, id) ON DELETE CASCADE;
-
-
---
--- Name: stakeholders stakeholders_tenant_id_role_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.stakeholders
-    ADD CONSTRAINT stakeholders_tenant_id_role_id_fkey FOREIGN KEY (tenant_id, role_id) REFERENCES public.stakeholder_roles(tenant_id, id) ON DELETE CASCADE;
 
 
 --
@@ -36098,51 +38621,11 @@ ALTER TABLE ONLY public.story_ai_proposals
 
 
 --
--- Name: supplier_assignments supplier_assignments_tenant_id_application_element_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: supplier_security_work supplier_security_work_supplier_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.supplier_assignments
-    ADD CONSTRAINT supplier_assignments_tenant_id_application_element_id_fkey FOREIGN KEY (tenant_id, application_element_id) REFERENCES public.elements(tenant_id, id) ON DELETE CASCADE;
-
-
---
--- Name: supplier_assignments supplier_assignments_tenant_id_granted_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.supplier_assignments
-    ADD CONSTRAINT supplier_assignments_tenant_id_granted_by_fkey FOREIGN KEY (tenant_id, granted_by) REFERENCES public.members(tenant_id, id) ON DELETE SET NULL (granted_by);
-
-
---
--- Name: supplier_assignments supplier_assignments_tenant_id_revoked_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.supplier_assignments
-    ADD CONSTRAINT supplier_assignments_tenant_id_revoked_by_fkey FOREIGN KEY (tenant_id, revoked_by) REFERENCES public.members(tenant_id, id) ON DELETE SET NULL (revoked_by);
-
-
---
--- Name: supplier_assignments supplier_assignments_tenant_id_supplier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.supplier_assignments
-    ADD CONSTRAINT supplier_assignments_tenant_id_supplier_id_fkey FOREIGN KEY (tenant_id, supplier_id) REFERENCES public.suppliers(tenant_id, id) ON DELETE CASCADE;
-
-
---
--- Name: supplier_members supplier_members_tenant_id_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.supplier_members
-    ADD CONSTRAINT supplier_members_tenant_id_member_id_fkey FOREIGN KEY (tenant_id, member_id) REFERENCES public.members(tenant_id, id) ON DELETE CASCADE;
-
-
---
--- Name: supplier_members supplier_members_tenant_id_supplier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.supplier_members
-    ADD CONSTRAINT supplier_members_tenant_id_supplier_id_fkey FOREIGN KEY (tenant_id, supplier_id) REFERENCES public.suppliers(tenant_id, id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.supplier_security_work
+    ADD CONSTRAINT supplier_security_work_supplier_fk FOREIGN KEY (tenant_id, supplier_id) REFERENCES public.org_units(tenant_id, id);
 
 
 --
@@ -36194,35 +38677,11 @@ ALTER TABLE ONLY public.supplier_security_work
 
 
 --
--- Name: supplier_security_work supplier_security_work_tenant_id_supplier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.supplier_security_work
-    ADD CONSTRAINT supplier_security_work_tenant_id_supplier_id_fkey FOREIGN KEY (tenant_id, supplier_id) REFERENCES public.suppliers(tenant_id, id);
-
-
---
 -- Name: supplier_security_work supplier_security_work_tenant_id_test_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.supplier_security_work
     ADD CONSTRAINT supplier_security_work_tenant_id_test_id_fkey FOREIGN KEY (tenant_id, test_id) REFERENCES public.elements(tenant_id, id) ON DELETE CASCADE;
-
-
---
--- Name: suppliers suppliers_tenant_id_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.suppliers
-    ADD CONSTRAINT suppliers_tenant_id_created_by_fkey FOREIGN KEY (tenant_id, created_by) REFERENCES public.members(tenant_id, id) ON DELETE SET NULL (created_by);
-
-
---
--- Name: suppliers suppliers_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.suppliers
-    ADD CONSTRAINT suppliers_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
 
 --
@@ -36239,54 +38698,6 @@ ALTER TABLE ONLY public.tags
 
 ALTER TABLE ONLY public.tags
     ADD CONSTRAINT tags_tenant_id_owner_id_fkey FOREIGN KEY (tenant_id, owner_id) REFERENCES public.members(tenant_id, id) ON DELETE CASCADE;
-
-
---
--- Name: team_members team_members_tenant_id_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.team_members
-    ADD CONSTRAINT team_members_tenant_id_member_id_fkey FOREIGN KEY (tenant_id, member_id) REFERENCES public.members(tenant_id, id) ON DELETE CASCADE;
-
-
---
--- Name: team_members team_members_tenant_id_team_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.team_members
-    ADD CONSTRAINT team_members_tenant_id_team_id_fkey FOREIGN KEY (tenant_id, team_id) REFERENCES public.teams(tenant_id, id) ON DELETE CASCADE;
-
-
---
--- Name: teams teams_tenant_id_delivery_space_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.teams
-    ADD CONSTRAINT teams_tenant_id_delivery_space_id_fkey FOREIGN KEY (tenant_id, delivery_space_id) REFERENCES public.spaces(tenant_id, id) ON DELETE SET NULL (delivery_space_id);
-
-
---
--- Name: teams teams_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.teams
-    ADD CONSTRAINT teams_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
-
-
---
--- Name: teams teams_tenant_id_lead_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.teams
-    ADD CONSTRAINT teams_tenant_id_lead_id_fkey FOREIGN KEY (tenant_id, lead_id) REFERENCES public.members(tenant_id, id) ON DELETE SET NULL (lead_id);
-
-
---
--- Name: teams teams_tenant_id_org_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.teams
-    ADD CONSTRAINT teams_tenant_id_org_unit_id_fkey FOREIGN KEY (tenant_id, org_unit_id) REFERENCES public.org_units(tenant_id, id) ON DELETE SET NULL (org_unit_id);
 
 
 --
@@ -36311,6 +38722,22 @@ ALTER TABLE ONLY public.tenant_appearance
 
 ALTER TABLE ONLY public.tenant_appearance
     ADD CONSTRAINT tenant_appearance_tenant_id_updated_by_fkey FOREIGN KEY (tenant_id, updated_by) REFERENCES public.members(tenant_id, id) ON DELETE SET NULL (updated_by);
+
+
+--
+-- Name: tenant_emergency tenant_emergency_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tenant_emergency
+    ADD CONSTRAINT tenant_emergency_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: tenant_emergency tenant_emergency_tenant_id_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tenant_emergency
+    ADD CONSTRAINT tenant_emergency_tenant_id_updated_by_fkey FOREIGN KEY (tenant_id, updated_by) REFERENCES public.members(tenant_id, id) ON DELETE SET NULL (updated_by);
 
 
 --
@@ -36874,6 +39301,30 @@ ALTER TABLE ONLY public.type_lock_settings
 
 
 --
+-- Name: unit_members unit_members_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.unit_members
+    ADD CONSTRAINT unit_members_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
+
+
+--
+-- Name: unit_members unit_members_tenant_id_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.unit_members
+    ADD CONSTRAINT unit_members_tenant_id_member_id_fkey FOREIGN KEY (tenant_id, member_id) REFERENCES public.members(tenant_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: unit_members unit_members_tenant_id_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.unit_members
+    ADD CONSTRAINT unit_members_tenant_id_unit_id_fkey FOREIGN KEY (tenant_id, unit_id) REFERENCES public.org_units(tenant_id, id) ON DELETE CASCADE;
+
+
+--
 -- Name: value_observations value_decision_request; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -37434,14 +39885,6 @@ ALTER TABLE ONLY public.work_calendar_links
 
 
 --
--- Name: work_calendar_links work_calendar_links_tenant_id_team_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.work_calendar_links
-    ADD CONSTRAINT work_calendar_links_tenant_id_team_id_fkey FOREIGN KEY (tenant_id, team_id) REFERENCES public.teams(tenant_id, id) ON DELETE CASCADE;
-
-
---
 -- Name: work_calendars work_calendars_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -37488,6 +39931,36 @@ ALTER TABLE ONLY public.work_logs
 ALTER TABLE ONLY public.workflows
     ADD CONSTRAINT workflows_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE;
 
+
+--
+-- Name: acceptance_conditions; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.acceptance_conditions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: acceptance_plans; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.acceptance_plans ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: acceptance_records; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.acceptance_records ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: acceptance_requirements; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.acceptance_requirements ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: acceptance_targets; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.acceptance_targets ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: access_campaigns; Type: ROW SECURITY; Schema: public; Owner: -
@@ -37625,6 +40098,18 @@ ALTER TABLE public.app_accounts ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.applicability ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: application_source_readers; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.application_source_readers ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: application_sources; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.application_sources ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: application_technologies; Type: ROW SECURITY; Schema: public; Owner: -
@@ -37891,12 +40376,6 @@ ALTER TABLE public.component_usages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.components ENABLE ROW LEVEL SECURITY;
 
 --
--- Name: config_owners; Type: ROW SECURITY; Schema: public; Owner: -
---
-
-ALTER TABLE public.config_owners ENABLE ROW LEVEL SECURITY;
-
---
 -- Name: config_proposals; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -37997,6 +40476,18 @@ ALTER TABLE public.cve_receipts ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.dashboards ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: defect_checks; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.defect_checks ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: defect_updates; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.defect_updates ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: delegations; Type: ROW SECURITY; Schema: public; Owner: -
@@ -38117,12 +40608,6 @@ ALTER TABLE public.discovery_config ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.discovery_gates ENABLE ROW LEVEL SECURITY;
-
---
--- Name: discovery_members; Type: ROW SECURITY; Schema: public; Owner: -
---
-
-ALTER TABLE public.discovery_members ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: discovery_notes discovery_note_read; Type: POLICY; Schema: public; Owner: -
@@ -38251,6 +40736,12 @@ ALTER TABLE public.element_key_aliases ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.element_ref_counters ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: element_shares; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.element_shares ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: element_tags; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -38261,6 +40752,12 @@ ALTER TABLE public.element_tags ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.element_types ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: element_unit_history; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.element_unit_history ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: element_values; Type: ROW SECURITY; Schema: public; Owner: -
@@ -38279,6 +40776,12 @@ ALTER TABLE public.element_visibility ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.elements ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: emergency_accesses; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.emergency_accesses ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: environments; Type: ROW SECURITY; Schema: public; Owner: -
@@ -38549,6 +41052,61 @@ ALTER TABLE public.fix_overrides ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.fix_policy ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: changes focused_changes; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY focused_changes ON public.changes AS RESTRICTIVE FOR SELECT USING (((( SELECT public.scope_focus() AS scope_focus) IS NULL) OR (( SELECT (public.scope_focus() -> 'ids'::text)) ? (id)::text)));
+
+
+--
+-- Name: test_sets focused_cycles; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY focused_cycles ON public.test_sets AS RESTRICTIVE FOR SELECT USING (((( SELECT public.scope_focus() AS scope_focus) IS NULL) OR (( SELECT (public.scope_focus() -> 'ids'::text)) ? (id)::text)));
+
+
+--
+-- Name: discoveries focused_discoveries; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY focused_discoveries ON public.discoveries AS RESTRICTIVE FOR SELECT USING (((( SELECT public.scope_focus() AS scope_focus) IS NULL) OR (( SELECT (public.scope_focus() -> 'ids'::text)) ? (id)::text)));
+
+
+--
+-- Name: elements focused_elements; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY focused_elements ON public.elements AS RESTRICTIVE FOR SELECT USING (
+CASE
+    WHEN (( SELECT public.scope_focus() AS scope_focus) IS NULL) THEN true
+    WHEN (( SELECT public.scope_focus() AS scope_focus) ? 'units'::text) THEN ((( SELECT (public.scope_focus() -> 'units'::text)) ? (unit_id)::text) OR (( SELECT (public.scope_focus() -> 'ids'::text)) ? (id)::text) OR (( SELECT (public.scope_focus() -> 'ids'::text)) ? (space_id)::text))
+    WHEN (program_root_id IS NOT NULL) THEN (( SELECT (public.scope_focus() -> 'roots'::text)) ? (program_root_id)::text)
+    ELSE COALESCE(((( SELECT (public.scope_focus() -> 'bugs'::text)) ->> (id)::text))::boolean, ((( SELECT (public.scope_focus() -> 'ids'::text)) ? (id)::text) OR (( SELECT (public.scope_focus() -> 'ids'::text)) ? (space_id)::text)))
+END);
+
+
+--
+-- Name: findings focused_findings; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY focused_findings ON public.findings AS RESTRICTIVE FOR SELECT USING (((( SELECT public.scope_focus() AS scope_focus) IS NULL) OR (( SELECT (public.scope_focus() -> 'ids'::text)) ? (application_element_id)::text) OR (( SELECT (public.scope_focus() -> 'ids'::text)) ? (service_id)::text)));
+
+
+--
+-- Name: releases focused_releases; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY focused_releases ON public.releases AS RESTRICTIVE FOR SELECT USING (((( SELECT public.scope_focus() AS scope_focus) IS NULL) OR (( SELECT (public.scope_focus() -> 'ids'::text)) ? (service_id)::text)));
+
+
+--
+-- Name: services focused_services; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY focused_services ON public.services AS RESTRICTIVE FOR SELECT USING (((( SELECT public.scope_focus() AS scope_focus) IS NULL) OR (( SELECT (public.scope_focus() -> 'ids'::text)) ? (id)::text)));
+
+
+--
 -- Name: framework_versions; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -38748,12 +41306,6 @@ ALTER TABLE public.grc_settings ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.group_members ENABLE ROW LEVEL SECURITY;
-
---
--- Name: group_navigation; Type: ROW SECURITY; Schema: public; Owner: -
---
-
-ALTER TABLE public.group_navigation ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: groups; Type: ROW SECURITY; Schema: public; Owner: -
@@ -39139,10 +41691,22 @@ ALTER TABLE public.options ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.org_notification_rules ENABLE ROW LEVEL SECURITY;
 
 --
--- Name: org_unit_members; Type: ROW SECURITY; Schema: public; Owner: -
+-- Name: org_reorg_moves; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
-ALTER TABLE public.org_unit_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.org_reorg_moves ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: org_reorgs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.org_reorgs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: org_unit_history; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.org_unit_history ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: org_units; Type: ROW SECURITY; Schema: public; Owner: -
@@ -39347,6 +41911,56 @@ ALTER TABLE public.process_guides ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.process_versions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: program_applications; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.program_applications ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: elements program_backlog; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY program_backlog ON public.elements AS RESTRICTIVE FOR SELECT USING (
+CASE
+    WHEN ((space_id IN ( SELECT t.space_id
+       FROM (public.org_units t
+         JOIN public.program_applications x ON ((t.id = x.team_id))))) AND (type_id IN ( SELECT element_types.id
+       FROM public.element_types
+      WHERE (element_types.key = ANY (ARRAY['epic'::text, 'story'::text, 'bug'::text, 'task'::text, 'sprint'::text]))))) THEN (public.program_space_access(space_id, public.conf_viewer()) OR (reporter_id = public.conf_viewer()) OR (assignee_id = public.conf_viewer()))
+    ELSE true
+END);
+
+
+--
+-- Name: program_participants; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.program_participants ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: program_publications; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.program_publications ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: program_spaces; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.program_spaces ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: elements program_visibility; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY program_visibility ON public.elements AS RESTRICTIVE FOR SELECT USING (
+CASE
+    WHEN (program_root_id IS NULL) THEN true
+    ELSE public.program_can_read(program_root_id, id, public.conf_viewer())
+END);
+
 
 --
 -- Name: project_briefs; Type: ROW SECURITY; Schema: public; Owner: -
@@ -39616,12 +42230,6 @@ ALTER TABLE public.review_prescriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.review_requirement_proposals ENABLE ROW LEVEL SECURITY;
 
 --
--- Name: review_teams; Type: ROW SECURITY; Schema: public; Owner: -
---
-
-ALTER TABLE public.review_teams ENABLE ROW LEVEL SECURITY;
-
---
 -- Name: review_types; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -39644,6 +42252,12 @@ ALTER TABLE public.risk_settings ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.role_assignments ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: role_incompatibilities; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.role_incompatibilities ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: role_notices; Type: ROW SECURITY; Schema: public; Owner: -
@@ -39736,6 +42350,12 @@ ALTER TABLE public.sectest_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.security_test_checklist ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: separation_settings; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.separation_settings ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: service_commits; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -39802,6 +42422,12 @@ ALTER TABLE public.setup_reviewed_steps ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.setup_state ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: shared_defects; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.shared_defects ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: space_types; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -39812,18 +42438,6 @@ ALTER TABLE public.space_types ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.spaces ENABLE ROW LEVEL SECURITY;
-
---
--- Name: stakeholder_roles; Type: ROW SECURITY; Schema: public; Owner: -
---
-
-ALTER TABLE public.stakeholder_roles ENABLE ROW LEVEL SECURITY;
-
---
--- Name: stakeholders; Type: ROW SECURITY; Schema: public; Owner: -
---
-
-ALTER TABLE public.stakeholders ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: status_report_schedules; Type: ROW SECURITY; Schema: public; Owner: -
@@ -39844,28 +42458,10 @@ ALTER TABLE public.status_reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.story_ai_proposals ENABLE ROW LEVEL SECURITY;
 
 --
--- Name: supplier_assignments; Type: ROW SECURITY; Schema: public; Owner: -
---
-
-ALTER TABLE public.supplier_assignments ENABLE ROW LEVEL SECURITY;
-
---
--- Name: supplier_members; Type: ROW SECURITY; Schema: public; Owner: -
---
-
-ALTER TABLE public.supplier_members ENABLE ROW LEVEL SECURITY;
-
---
 -- Name: supplier_security_work; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
 ALTER TABLE public.supplier_security_work ENABLE ROW LEVEL SECURITY;
-
---
--- Name: suppliers; Type: ROW SECURITY; Schema: public; Owner: -
---
-
-ALTER TABLE public.suppliers ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: tags; Type: ROW SECURITY; Schema: public; Owner: -
@@ -39874,16 +42470,13 @@ ALTER TABLE public.suppliers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tags ENABLE ROW LEVEL SECURITY;
 
 --
--- Name: team_members; Type: ROW SECURITY; Schema: public; Owner: -
+-- Name: elements technical_defect; Type: POLICY; Schema: public; Owner: -
 --
 
-ALTER TABLE public.team_members ENABLE ROW LEVEL SECURITY;
+CREATE POLICY technical_defect ON public.elements AS RESTRICTIVE FOR SELECT USING ((NOT (id IN ( SELECT d.element_id
+   FROM public.shared_defects d
+  WHERE ((public.conf_viewer() IS NOT NULL) AND (NOT public.program_team_access(d.team_id, public.conf_viewer())) AND (NOT public.program_privileged(public.conf_viewer())))))));
 
---
--- Name: teams; Type: ROW SECURITY; Schema: public; Owner: -
---
-
-ALTER TABLE public.teams ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: technologies; Type: ROW SECURITY; Schema: public; Owner: -
@@ -39898,6 +42491,12 @@ ALTER TABLE public.technologies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tenant_appearance ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: tenant_emergency; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.tenant_emergency ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: tenant_frameworks; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -39908,6 +42507,41 @@ ALTER TABLE public.tenant_frameworks ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.tenant_idp_settings ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: acceptance_conditions tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.acceptance_conditions USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: acceptance_plans tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.acceptance_plans USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: acceptance_records tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.acceptance_records USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: acceptance_requirements tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.acceptance_requirements USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: acceptance_targets tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.acceptance_targets USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
 
 --
 -- Name: access_campaigns tenant_isolation; Type: POLICY; Schema: public; Owner: -
@@ -40026,6 +42660,20 @@ CREATE POLICY tenant_isolation ON public.app_accounts USING ((tenant_id = ( SELE
 --
 
 CREATE POLICY tenant_isolation ON public.applicability USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: application_source_readers tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.application_source_readers USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: application_sources tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.application_sources USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
 
 
 --
@@ -40337,13 +42985,6 @@ CREATE POLICY tenant_isolation ON public.components USING ((tenant_id = ( SELECT
 
 
 --
--- Name: config_owners tenant_isolation; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY tenant_isolation ON public.config_owners USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
-
-
---
 -- Name: config_proposals tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -40460,6 +43101,20 @@ CREATE POLICY tenant_isolation ON public.cve_receipts USING ((tenant_id = ( SELE
 --
 
 CREATE POLICY tenant_isolation ON public.dashboards USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: defect_checks tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.defect_checks USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: defect_updates tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.defect_updates USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
 
 
 --
@@ -40603,13 +43258,6 @@ CREATE POLICY tenant_isolation ON public.discovery_gates USING ((tenant_id = ( S
 
 
 --
--- Name: discovery_members tenant_isolation; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY tenant_isolation ON public.discovery_members USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
-
-
---
 -- Name: discovery_notes tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -40722,6 +43370,13 @@ CREATE POLICY tenant_isolation ON public.element_ref_counters USING ((tenant_id 
 
 
 --
+-- Name: element_shares tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.element_shares USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
 -- Name: element_tags tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -40733,6 +43388,13 @@ CREATE POLICY tenant_isolation ON public.element_tags USING ((tenant_id = ( SELE
 --
 
 CREATE POLICY tenant_isolation ON public.element_types USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: element_unit_history tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.element_unit_history USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
 
 
 --
@@ -40754,6 +43416,13 @@ CREATE POLICY tenant_isolation ON public.element_visibility USING ((tenant_id = 
 --
 
 CREATE POLICY tenant_isolation ON public.elements USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: emergency_accesses tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.emergency_accesses USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
 
 
 --
@@ -41205,13 +43874,6 @@ CREATE POLICY tenant_isolation ON public.group_members USING ((tenant_id = ( SEL
 
 
 --
--- Name: group_navigation tenant_isolation; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY tenant_isolation ON public.group_navigation USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
-
-
---
 -- Name: groups tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -41625,10 +44287,24 @@ CREATE POLICY tenant_isolation ON public.org_notification_rules USING ((tenant_i
 
 
 --
--- Name: org_unit_members tenant_isolation; Type: POLICY; Schema: public; Owner: -
+-- Name: org_reorg_moves tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY tenant_isolation ON public.org_unit_members USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+CREATE POLICY tenant_isolation ON public.org_reorg_moves USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: org_reorgs tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.org_reorgs USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: org_unit_history tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.org_unit_history USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
 
 
 --
@@ -41867,6 +44543,34 @@ CREATE POLICY tenant_isolation ON public.process_guides USING ((tenant_id = ( SE
 --
 
 CREATE POLICY tenant_isolation ON public.process_versions USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: program_applications tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.program_applications USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: program_participants tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.program_participants USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: program_publications tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.program_publications USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: program_spaces tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.program_spaces USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
 
 
 --
@@ -42157,13 +44861,6 @@ CREATE POLICY tenant_isolation ON public.review_requirement_proposals USING ((te
 
 
 --
--- Name: review_teams tenant_isolation; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY tenant_isolation ON public.review_teams USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
-
-
---
 -- Name: review_types tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -42189,6 +44886,13 @@ CREATE POLICY tenant_isolation ON public.risk_settings USING ((tenant_id = ( SEL
 --
 
 CREATE POLICY tenant_isolation ON public.role_assignments USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: role_incompatibilities tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.role_incompatibilities USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
 
 
 --
@@ -42297,6 +45001,13 @@ CREATE POLICY tenant_isolation ON public.security_test_checklist USING ((tenant_
 
 
 --
+-- Name: separation_settings tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.separation_settings USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
 -- Name: service_commits tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -42374,6 +45085,13 @@ CREATE POLICY tenant_isolation ON public.setup_state USING ((tenant_id = ( SELEC
 
 
 --
+-- Name: shared_defects tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.shared_defects USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
 -- Name: space_types tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -42385,20 +45103,6 @@ CREATE POLICY tenant_isolation ON public.space_types USING ((tenant_id = ( SELEC
 --
 
 CREATE POLICY tenant_isolation ON public.spaces USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
-
-
---
--- Name: stakeholder_roles tenant_isolation; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY tenant_isolation ON public.stakeholder_roles USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
-
-
---
--- Name: stakeholders tenant_isolation; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY tenant_isolation ON public.stakeholders USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
 
 
 --
@@ -42423,20 +45127,6 @@ CREATE POLICY tenant_isolation ON public.story_ai_proposals USING ((tenant_id = 
 
 
 --
--- Name: supplier_assignments tenant_isolation; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY tenant_isolation ON public.supplier_assignments USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
-
-
---
--- Name: supplier_members tenant_isolation; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY tenant_isolation ON public.supplier_members USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
-
-
---
 -- Name: supplier_security_work tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -42444,31 +45134,10 @@ CREATE POLICY tenant_isolation ON public.supplier_security_work USING ((tenant_i
 
 
 --
--- Name: suppliers tenant_isolation; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY tenant_isolation ON public.suppliers USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
-
-
---
 -- Name: tags tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.tags USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
-
-
---
--- Name: team_members tenant_isolation; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY tenant_isolation ON public.team_members USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
-
-
---
--- Name: teams tenant_isolation; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY tenant_isolation ON public.teams USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
 
 
 --
@@ -42483,6 +45152,13 @@ CREATE POLICY tenant_isolation ON public.technologies USING ((tenant_id = ( SELE
 --
 
 CREATE POLICY tenant_isolation ON public.tenant_appearance USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: tenant_emergency tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.tenant_emergency USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
 
 
 --
@@ -42637,6 +45313,13 @@ CREATE POLICY tenant_isolation ON public.type_fields USING ((tenant_id = ( SELEC
 --
 
 CREATE POLICY tenant_isolation ON public.type_lock_settings USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
+
+
+--
+-- Name: unit_members tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.unit_members USING ((tenant_id = ( SELECT public.app_tenant() AS app_tenant))) WITH CHECK ((tenant_id = ( SELECT public.app_tenant() AS app_tenant)));
 
 
 --
@@ -42968,6 +45651,21 @@ ALTER TABLE public.type_fields ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.type_lock_settings ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: unit_members; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.unit_members ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: elements unit_perimeter; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY unit_perimeter ON public.elements AS RESTRICTIVE FOR SELECT USING ((( SELECT public.perimeter_read_all() AS perimeter_read_all) OR (unit_id = ANY (( SELECT public.perimeter_units(public.conf_viewer(), 'element.read'::text) AS perimeter_units)::uuid[])) OR (shared_read && ( SELECT public.unit_reach(public.perimeter_units(public.conf_viewer(), 'element.read'::text)) AS unit_reach)) OR ((unit_id IN ( SELECT org_units.id
+   FROM public.org_units
+  WHERE (org_units.visibility = 'open'::text))) AND ( SELECT public.member_internal(public.conf_viewer()) AS member_internal)) OR (reporter_id = public.conf_viewer()) OR (assignee_id = public.conf_viewer()) OR public.element_assigned(id, public.conf_viewer()) OR (id = ANY (( SELECT public.signer_elements(public.conf_viewer()) AS signer_elements)::uuid[])) OR ((space_id IS NOT NULL) AND ('element.read'::text = ANY (public.space_access(space_id, public.conf_viewer()))))));
+
 
 --
 -- Name: value_observations; Type: ROW SECURITY; Schema: public; Owner: -
@@ -43375,6 +46073,13 @@ GRANT ALL ON FUNCTION public.invitation_tenant(p_hash bytea) TO mytrack_app;
 
 
 --
+-- Name: TABLE org_units; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.org_units TO mytrack_app;
+
+
+--
 -- Name: FUNCTION oauth_client_usage(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -43407,10 +46112,52 @@ GRANT ALL ON FUNCTION public.scim_token_use(p_hash bytea) TO mytrack_app;
 
 
 --
+-- Name: TABLE role_assignments; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.role_assignments TO mytrack_app;
+
+
+--
 -- Name: FUNCTION wiki_forget_member(); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public.wiki_forget_member() FROM PUBLIC;
+
+
+--
+-- Name: TABLE acceptance_conditions; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.acceptance_conditions TO mytrack_app;
+
+
+--
+-- Name: TABLE acceptance_plans; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.acceptance_plans TO mytrack_app;
+
+
+--
+-- Name: TABLE acceptance_records; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.acceptance_records TO mytrack_app;
+
+
+--
+-- Name: TABLE acceptance_requirements; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.acceptance_requirements TO mytrack_app;
+
+
+--
+-- Name: TABLE acceptance_targets; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.acceptance_targets TO mytrack_app;
 
 
 --
@@ -43558,6 +46305,69 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.app_accounts TO mytrack_app;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.applicability TO mytrack_app;
+
+
+--
+-- Name: TABLE connector_repositories; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.connector_repositories TO mytrack_app;
+
+
+--
+-- Name: TABLE services; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.services TO mytrack_app;
+
+
+--
+-- Name: TABLE application_release_services; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.application_release_services TO mytrack_app;
+
+
+--
+-- Name: TABLE deployments; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.deployments TO mytrack_app;
+
+
+--
+-- Name: TABLE installations; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.installations TO mytrack_app;
+
+
+--
+-- Name: TABLE deployments_live; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.deployments_live TO mytrack_app;
+
+
+--
+-- Name: TABLE application_deployments_live; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.application_deployments_live TO mytrack_app;
+
+
+--
+-- Name: TABLE application_source_readers; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.application_source_readers TO mytrack_app;
+
+
+--
+-- Name: TABLE application_sources; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.application_sources TO mytrack_app;
 
 
 --
@@ -43876,10 +46686,17 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.components TO mytrack_app;
 
 
 --
--- Name: TABLE config_owners; Type: ACL; Schema: public; Owner: -
+-- Name: TABLE roles; Type: ACL; Schema: public; Owner: -
 --
 
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.config_owners TO mytrack_app;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.roles TO mytrack_app;
+
+
+--
+-- Name: TABLE config_assignments; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.config_assignments TO mytrack_app;
 
 
 --
@@ -43894,13 +46711,6 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.config_proposals TO mytrack_ap
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.config_sensitive_settings TO mytrack_app;
-
-
---
--- Name: TABLE connector_repositories; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.connector_repositories TO mytrack_app;
 
 
 --
@@ -44002,6 +46812,20 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.dashboards TO mytrack_app;
 
 
 --
+-- Name: TABLE defect_checks; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.defect_checks TO mytrack_app;
+
+
+--
+-- Name: TABLE defect_updates; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.defect_updates TO mytrack_app;
+
+
+--
 -- Name: TABLE delegations; Type: ACL; Schema: public; Owner: -
 --
 
@@ -44100,27 +46924,6 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.dependency_updates TO mytrack_
 
 
 --
--- Name: TABLE deployments; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.deployments TO mytrack_app;
-
-
---
--- Name: TABLE installations; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.installations TO mytrack_app;
-
-
---
--- Name: TABLE deployments_live; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.deployments_live TO mytrack_app;
-
-
---
 -- Name: TABLE deployments_waiting; Type: ACL; Schema: public; Owner: -
 --
 
@@ -44188,13 +46991,6 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.discovery_config TO mytrack_ap
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.discovery_gates TO mytrack_app;
-
-
---
--- Name: TABLE discovery_members; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.discovery_members TO mytrack_app;
 
 
 --
@@ -44310,6 +47106,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.element_ref_counters TO mytrac
 
 
 --
+-- Name: TABLE element_shares; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.element_shares TO mytrack_app;
+
+
+--
 -- Name: TABLE element_tags; Type: ACL; Schema: public; Owner: -
 --
 
@@ -44324,6 +47127,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.element_types TO mytrack_app;
 
 
 --
+-- Name: TABLE element_unit_history; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.element_unit_history TO mytrack_app;
+
+
+--
 -- Name: TABLE element_values; Type: ACL; Schema: public; Owner: -
 --
 
@@ -44335,6 +47145,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.element_values TO mytrack_app;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.element_visibility TO mytrack_app;
+
+
+--
+-- Name: TABLE emergency_accesses; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.emergency_accesses TO mytrack_app;
 
 
 --
@@ -44814,13 +47631,6 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.group_members TO mytrack_app;
 
 
 --
--- Name: TABLE group_navigation; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.group_navigation TO mytrack_app;
-
-
---
 -- Name: TABLE groups; Type: ACL; Schema: public; Owner: -
 --
 
@@ -45276,17 +48086,24 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.org_notification_rules TO mytr
 
 
 --
--- Name: TABLE org_unit_members; Type: ACL; Schema: public; Owner: -
+-- Name: TABLE org_reorg_moves; Type: ACL; Schema: public; Owner: -
 --
 
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.org_unit_members TO mytrack_app;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.org_reorg_moves TO mytrack_app;
 
 
 --
--- Name: TABLE org_units; Type: ACL; Schema: public; Owner: -
+-- Name: TABLE org_reorgs; Type: ACL; Schema: public; Owner: -
 --
 
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.org_units TO mytrack_app;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.org_reorgs TO mytrack_app;
+
+
+--
+-- Name: TABLE org_unit_history; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.org_unit_history TO mytrack_app;
 
 
 --
@@ -45532,6 +48349,34 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.process_guides TO mytrack_app;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.process_versions TO mytrack_app;
+
+
+--
+-- Name: TABLE program_applications; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.program_applications TO mytrack_app;
+
+
+--
+-- Name: TABLE program_participants; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.program_participants TO mytrack_app;
+
+
+--
+-- Name: TABLE program_publications; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.program_publications TO mytrack_app;
+
+
+--
+-- Name: TABLE program_spaces; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.program_spaces TO mytrack_app;
 
 
 --
@@ -45850,13 +48695,6 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.review_requirement_proposals T
 
 
 --
--- Name: TABLE review_teams; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.review_teams TO mytrack_app;
-
-
---
 -- Name: TABLE review_types; Type: ACL; Schema: public; Owner: -
 --
 
@@ -45878,10 +48716,10 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.risk_settings TO mytrack_app;
 
 
 --
--- Name: TABLE role_assignments; Type: ACL; Schema: public; Owner: -
+-- Name: TABLE role_incompatibilities; Type: ACL; Schema: public; Owner: -
 --
 
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.role_assignments TO mytrack_app;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.role_incompatibilities TO mytrack_app;
 
 
 --
@@ -45889,13 +48727,6 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.role_assignments TO mytrack_ap
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.role_notices TO mytrack_app;
-
-
---
--- Name: TABLE roles; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.roles TO mytrack_app;
 
 
 --
@@ -45990,6 +48821,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.security_test_checklist TO myt
 
 
 --
+-- Name: TABLE separation_settings; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.separation_settings TO mytrack_app;
+
+
+--
 -- Name: TABLE service_commits; Type: ACL; Schema: public; Owner: -
 --
 
@@ -46022,13 +48860,6 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.servicenow_changes TO mytrack_
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.servicenow_incidents TO mytrack_app;
-
-
---
--- Name: TABLE services; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.services TO mytrack_app;
 
 
 --
@@ -46074,6 +48905,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.setup_state TO mytrack_app;
 
 
 --
+-- Name: TABLE shared_defects; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.shared_defects TO mytrack_app;
+
+
+--
 -- Name: TABLE space_types; Type: ACL; Schema: public; Owner: -
 --
 
@@ -46085,20 +48923,6 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.space_types TO mytrack_app;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.spaces TO mytrack_app;
-
-
---
--- Name: TABLE stakeholder_roles; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.stakeholder_roles TO mytrack_app;
-
-
---
--- Name: TABLE stakeholders; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.stakeholders TO mytrack_app;
 
 
 --
@@ -46123,20 +48947,6 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.story_ai_proposals TO mytrack_
 
 
 --
--- Name: TABLE supplier_assignments; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.supplier_assignments TO mytrack_app;
-
-
---
--- Name: TABLE supplier_members; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.supplier_members TO mytrack_app;
-
-
---
 -- Name: TABLE supplier_security_work; Type: ACL; Schema: public; Owner: -
 --
 
@@ -46144,31 +48954,10 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.supplier_security_work TO mytr
 
 
 --
--- Name: TABLE suppliers; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.suppliers TO mytrack_app;
-
-
---
 -- Name: TABLE tags; Type: ACL; Schema: public; Owner: -
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.tags TO mytrack_app;
-
-
---
--- Name: TABLE team_members; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.team_members TO mytrack_app;
-
-
---
--- Name: TABLE teams; Type: ACL; Schema: public; Owner: -
---
-
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.teams TO mytrack_app;
 
 
 --
@@ -46183,6 +48972,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.technologies TO mytrack_app;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.tenant_appearance TO mytrack_app;
+
+
+--
+-- Name: TABLE tenant_emergency; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.tenant_emergency TO mytrack_app;
 
 
 --
@@ -46344,6 +49140,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.type_fields TO mytrack_app;
 --
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.type_lock_settings TO mytrack_app;
+
+
+--
+-- Name: TABLE unit_members; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.unit_members TO mytrack_app;
 
 
 --

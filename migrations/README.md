@@ -5,7 +5,7 @@ Il binario incorpora i file SQL di questa cartella. All'avvio il [motore di migr
 - Per ogni modifica aggiungi una migrazione numerata, con nome in inglese, compatibile con la versione precedente durante il rilascio.
 - Una migrazione distribuita non si modifica più: nome e contenuto restano quelli. Lo controlla `scripts/check-migrations.mjs` (in `make vet` e in CI).
 - Verifica sia un database vuoto sia una copia della versione precedente. Controlla il secondo riavvio, i dati preesistenti e l'isolamento tra organizzazioni. Verifica il backup prima di procedere.
-- Una migrazione nuova ha un numero più alto di tutte le altre. Fa eccezione la correzione che deve girare prima di una migrazione già distribuita, perché quella si ferma su certi dati: si numera prima e porta `-- regia:out-of-order` in testa. Il motore applica le migrazioni mancanti nel loro ordine anche dove le successive ci sono già (esempio: `0482_campaign_deadline_phase_cascade.sql`).
+- Una migrazione nuova ha un numero più alto di tutte le altre. Fa eccezione la correzione che deve girare prima di una migrazione già distribuita, perché quella si ferma su certi dati: si numera prima e porta `-- regia:out-of-order` in testa. Il motore applica le migrazioni mancanti nel loro ordine anche dove le successive ci sono già.
 - Per gli indici concorrenti consulta la direttiva `NoTransaction` nel motore e verifica la ripresa dopo interruzione.
 
 ## La base accorpata
