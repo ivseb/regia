@@ -26,44 +26,51 @@ import (
 type copySpec struct {
 	table string
 	where string // filtro sulle righe da copiare («true» = tutte)
+	// patch: oggetto JSON sovrapposto a ogni riga letta (colonne da azzerare perché puntano a righe non copiate).
+	patch string
+	// clearWhere: filtro della pulizia, se diverso da where (che può dipendere da tabelle già svuotate).
+	clearWhere string
 }
 
 var copyTables = []copySpec{
-	{"option_sets", "true"},
-	{"options", "true"},
-	{"workflows", "true"},
-	{"element_types", "true"},
-	{"field_defs", "true"},
-	{"groups", "system_kind is null"},
-	{"spaces", "true"},
-	{"space_types", "true"},
-	{"type_fields", "true"},
+	{table: "option_sets", where: "true"},
+	{table: "options", where: "true"},
+	{table: "workflows", where: "true"},
+	{table: "element_types", where: "true"},
+	{table: "field_defs", where: "true"},
+	{table: "groups", where: "system_kind is null"},
+	{table: "spaces", where: "true"},
+	{table: "space_types", where: "true"},
+	{table: "type_fields", where: "true"},
 	// Blocchi per fase dei dati dei moduli e modo dei predefiniti (migrazione 0181).
-	{"type_data_locks", "true"},
-	{"type_lock_settings", "true"},
-	{"relation_types", "true"},
+	{table: "type_data_locks", where: "true"},
+	{table: "type_lock_settings", where: "true"},
+	{table: "relation_types", where: "true"},
 	// I ruoli solo per oggetto dell'organizzazione; «Fornitore» nasce già con la prova.
-	{"roles", "scopes = '{object}' and key <> 'supplier'"},
-	{"governance_bodies", "true"},
-	{"approval_policies", "true"},
-	{"review_teams", "true"},
-	{"review_types", "true"},
-	{"questionnaire_templates", "status = 'published'"},
-	{"process_definitions", "true"},
-	{"process_versions", "status = 'published'"},
-	{"gate_policies", "true"},
-	{"tenant_modules", "true"},
-	{"requirement_catalogs", "status = 'published'"},
-	{"scorecards", "true"},
-	{"grc_settings", "true"},
-	{"risk_settings", "true"},
-	{"ea_settings", "true"},
-	{"portfolio_settings", "true"},
-	{"devsecops_settings", "true"},
-	{"time_settings", "true"},
-	{"report_settings", "true"},
-	{"dora_settings", "true"},
-	{"tenant_appearance", "true"},
+	{table: "roles", where: "scopes = '{object}' and key <> 'supplier'"},
+	{table: "governance_bodies", where: "true"},
+	{table: "approval_policies", where: "true"},
+	// Le unità che valutano: le sole che i tipi di valutazione richiedono, senza padre né legami con altre righe.
+	{table: "org_units", where: "id in (select unit_id from review_types)",
+		patch:      `'{"parent_id": null, "space_id": null, "triage_id": null, "member_role_id": null}'::jsonb`,
+		clearWhere: "kind in ('team', 'department') and parent_id is null and code is not null"},
+	{table: "review_types", where: "true"},
+	{table: "questionnaire_templates", where: "status = 'published'"},
+	{table: "process_definitions", where: "true"},
+	{table: "process_versions", where: "status = 'published'"},
+	{table: "gate_policies", where: "true"},
+	{table: "tenant_modules", where: "true"},
+	{table: "requirement_catalogs", where: "status = 'published'"},
+	{table: "scorecards", where: "true"},
+	{table: "grc_settings", where: "true"},
+	{table: "risk_settings", where: "true"},
+	{table: "ea_settings", where: "true"},
+	{table: "portfolio_settings", where: "true"},
+	{table: "devsecops_settings", where: "true"},
+	{table: "time_settings", where: "true"},
+	{table: "report_settings", where: "true"},
+	{table: "dora_settings", where: "true"},
+	{table: "tenant_appearance", where: "true"},
 }
 
 // appendOnlyTables: tabelle di versioni pubblicate immutabili (non si cancellano): la copia aggiunge una
@@ -81,8 +88,17 @@ func BindTo(ctx context.Context, tx pgx.Tx, tenantID string) error {
 
 // readRows legge, nel tenant corrente, le righe della tabella come JSON.
 func readRows(ctx context.Context, tx pgx.Tx, table, where string) (string, error) {
+	return readRowsPatched(ctx, tx, table, where, "")
+}
+
+// readRowsPatched è readRows con un oggetto JSON (espressione SQL) sovrapposto a ogni riga.
+func readRowsPatched(ctx context.Context, tx pgx.Tx, table, where, patch string) (string, error) {
+	row := "to_jsonb(t)"
+	if patch != "" {
+		row += " || " + patch
+	}
 	var raw []byte
-	err := tx.QueryRow(ctx, fmt.Sprintf("select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from %s t where %s", table, where)).Scan(&raw)
+	err := tx.QueryRow(ctx, fmt.Sprintf("select coalesce(jsonb_agg(%s), '[]'::jsonb) from %s t where %s", row, table, where)).Scan(&raw)
 	return string(raw), err
 }
 
@@ -119,7 +135,7 @@ func copyTable(ctx context.Context, tx pgx.Tx, from, to string, spec copySpec, r
 	if err := BindTo(ctx, tx, from); err != nil {
 		return err
 	}
-	rows, err := readRows(ctx, tx, spec.table, spec.where)
+	rows, err := readRowsPatched(ctx, tx, spec.table, spec.where, spec.patch)
 	if err != nil {
 		return fmt.Errorf("lettura di %s: %w", spec.table, err)
 	}
@@ -287,6 +303,9 @@ func ClearConfig(ctx context.Context, tx pgx.Tx, sbxID string) error {
 			continue // le versioni pubblicate non si cancellano: spariscono con il loro processo (cascata)
 		}
 		where := spec.where
+		if spec.clearWhere != "" {
+			where = spec.clearWhere
+		}
 		if appendOnlyTables[spec.table] {
 			where = "status = 'draft'"
 		}

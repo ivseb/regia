@@ -542,7 +542,7 @@ func (s *Service) createException(ctx context.Context, tx pgx.Tx, actor engine.A
 			return nil, err
 		}
 		for _, h := range hs {
-			if err := setRole(ctx, tx, actor, ex.ID, c.role, h.member, h.group); err != nil {
+			if err := h.assign(ctx, tx, actor, ex.ID, c.role); err != nil {
 				return nil, err
 			}
 		}
@@ -903,7 +903,7 @@ func (s *Service) notifyException(ctx context.Context, tx pgx.Tx, actor engine.A
 			return err
 		}
 		for _, h := range hs {
-			members, groups = append(members, h.member), append(groups, h.group)
+			members, groups = append(append(members, h.member), h.people...), append(groups, h.group)
 		}
 	}
 	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindRequirement, ElementID: x.ID, ActorID: actor.MemberID,

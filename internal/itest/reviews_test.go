@@ -54,10 +54,10 @@ func TestReviews(t *testing.T) {
 	add("sponsor", tenant.MemberInput{Roles: []string{"viewer"}})
 	add("lead", tenant.MemberInput{Roles: []string{"viewer"}})
 	add("curioso", tenant.MemberInput{Roles: []string{"viewer"}})
-	add("sec1", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Sicurezza"}})
-	add("sec2", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Sicurezza"}})
-	add("dpo", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Privacy (DPO)"}})
-	add("priv", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Privacy (DPO)"}})
+	add("sec1", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Sicurezza"}, Units: []string{"security"}})
+	add("sec2", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Sicurezza"}, Units: []string{"security"}})
+	add("dpo", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Privacy (DPO)"}, Units: []string{"privacy"}})
+	add("priv", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Privacy (DPO)"}, Units: []string{"privacy"}})
 
 	eng := engine.New()
 	ap := approval.Register(eng)
@@ -85,8 +85,8 @@ func TestReviews(t *testing.T) {
 
 	// --- Pacchetto di partenza: team, tipi, modelli, regole e gate nei processi.
 	cfg := admin.do("GET", "/api/v1/review-config", nil, http.StatusOK)
-	if len(list(cfg["teams"])) != 4 || len(list(cfg["types"])) != 4 || len(list(cfg["templates"])) != 4 {
-		t.Fatalf("configurazione di partenza: %d team, %d tipi, %d modelli", len(list(cfg["teams"])), len(list(cfg["types"])), len(list(cfg["templates"])))
+	if len(list(cfg["types"])) != 4 || len(list(cfg["templates"])) != 4 {
+		t.Fatalf("configurazione di partenza: %d tipi, %d modelli", len(list(cfg["types"])), len(list(cfg["templates"])))
 	}
 	// «Quando si apre»: le regole dei processi che aprono ogni tipo di valutazione.
 	trig := jsonString(cfg["triggers"])
@@ -121,9 +121,9 @@ func TestReviews(t *testing.T) {
 	}
 
 	// Responsabili dei team: sec2 per la Sicurezza, il DPO per la Privacy.
-	admin.do("PATCH", "/api/v1/review-config/teams/security", map[string]any{"lead_id": sec2.member}, http.StatusOK)
-	admin.do("PATCH", "/api/v1/review-config/teams/privacy", map[string]any{"lead_id": dpo.member}, http.StatusOK)
-	man.do("PATCH", "/api/v1/review-config/teams/privacy", map[string]any{"sla_days": 1}, http.StatusForbidden)
+	setReviewLead(t, admin, "security", sec2.member)
+	setReviewLead(t, admin, "privacy", dpo.member)
+	man.do("PATCH", "/api/v1/review-config/types/preliminary_dpia", map[string]any{"sla_days": 1}, http.StatusForbidden)
 
 	// --- Catalogo e richiesta con due impatti.
 	admin.do("POST", "/api/v1/teams", map[string]any{"name": "Web", "lead_id": lead.member}, http.StatusCreated)
@@ -493,8 +493,8 @@ func TestReviews(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if n := len(list(other.do("GET", "/api/v1/review-config", nil, http.StatusOK)["teams"])); n != 4 {
-		t.Fatalf("team dell'altro tenant: %d", n)
+	if n := len(list(other.do("GET", "/api/v1/review-config", nil, http.StatusOK)["types"])); n != 4 {
+		t.Fatalf("tipi dell'altro tenant: %d", n)
 	}
 }
 

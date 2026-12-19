@@ -45,7 +45,7 @@ func TestAdminAssessmentsAndGate(t *testing.T) {
 	for _, m := range []struct{ name, display, group string }{{"sec", "Giulia Sala", "Sicurezza"}, {"arc", "Marco Gallo", "Architetture"}, {"lead", "Paolo Riva", ""}} {
 		in := tenant.MemberInput{TenantSlug: slug, Email: m.name + "@" + slug + ".test", Name: m.display, Password: testPassword, Roles: []string{"editor"}}
 		if m.group != "" {
-			in.Roles, in.Groups = []string{"assessor"}, []string{m.group}
+			in.Roles, in.Groups, in.Units = []string{"assessor"}, []string{m.group}, reviewUnitOfGroup(m.group)
 		}
 		if _, err := tenant.AddMember(ctx, d, in); err != nil {
 			t.Fatal(err)
@@ -57,7 +57,7 @@ func TestAdminAssessmentsAndGate(t *testing.T) {
 		}
 		// Il pacchetto di partenza fa dell'amministratore il responsabile di ogni team valutatore: qui
 		// l'amministratore non ha nessun altro ruolo, i team decidono da soli.
-		_, err := tx.Exec(ctx, `update review_teams set lead_id = null`)
+		_, err := tx.Exec(ctx, `update org_units set manager_id = null where id in (select unit_id from review_types)`)
 		return err
 	}); err != nil {
 		t.Fatal(err)

@@ -235,6 +235,7 @@ type MemberInput struct {
 	MemberType string   // standard (default) | requester | service | supplier (poi membro della sua unità fornitore)
 	Roles      []string // chiavi dei ruoli di tenant, es. editor, finance
 	Groups     []string // nomi dei gruppi, es. "Demand management"
+	Units      []string // codici o nomi delle unità dell'albero di cui è membro, es. il team valutatore "security"
 }
 
 func AddMember(ctx context.Context, d *db.DB, in MemberInput) (memberID string, err error) {
@@ -281,6 +282,13 @@ func AddMember(ctx context.Context, d *db.DB, in MemberInput) (memberID string, 
 		if _, err := tx.Exec(ctx, `insert into group_members (tenant_id, group_id, member_id)
 			select $1, id, $2 from groups where system_kind = 'all_members' or name = any($3)`, tenantID, memberID, in.Groups); err != nil {
 			return err
+		}
+		if len(in.Units) > 0 && in.MemberType != "supplier" {
+			if _, err := tx.Exec(ctx, `insert into unit_members (tenant_id, unit_id, member_id)
+				select $1, id, $2 from org_units where kind <> 'supplier' and (code = any($3) or name = any($3)) on conflict do nothing`,
+				tenantID, memberID, in.Units); err != nil {
+				return err
+			}
 		}
 		for _, r := range in.Roles {
 			tag, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, id, role_id, member_id)

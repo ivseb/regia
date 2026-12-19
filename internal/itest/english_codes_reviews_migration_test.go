@@ -106,10 +106,12 @@ func TestEnglishCodesReviewsMigration(t *testing.T) {
 	outcomes := str(`select outcomes::text from review_types where tenant_id = $1 and key = 'preliminary_dpia'`)
 	exec(`update review_types set key = 'dpia_preliminare', template_key = 'dpia_preliminare', outcomes = $2::jsonb where tenant_id = $1 and key = 'preliminary_dpia'`,
 		back(outcomes, [][2]string{{"favorable", "favorevole"}, {"favorable_with_directives", "favorevole_con_prescrizioni"}, {"unfavorable", "non_favorevole"}}))
-	exec(`update review_teams set key = 'sicurezza' where tenant_id = $1 and key = 'security'`)
-	// Un team dell'organizzazione con la chiave inglese già presa: la voce di partenza resta com'è.
-	exec(`update review_teams set key = 'architetture' where tenant_id = $1 and key = 'architecture'`)
-	exec(`insert into review_teams (tenant_id, id, key, name, group_id) select $1, gen_random_uuid(), 'architecture', 'Architettura nostra', group_id from review_teams where tenant_id = $1 and key = 'architetture'`)
+	// I team valutatori non esistono più come tabella: la migrazione che ne cambia le chiavi si riapplica su una
+	// tabella temporanea con le chiavi di prima, tra cui una inglese già presa («architecture»).
+	if _, err := tx.Exec(ctx, `create temporary table review_teams (tenant_id uuid, key text)`); err != nil {
+		t.Fatal(err)
+	}
+	exec(`insert into review_teams (tenant_id, key) values ($1, 'sicurezza'), ($1, 'architetture'), ($1, 'architecture'), ($1, 'compliance'), ($1, 'privacy')`)
 
 	// Una DPIA aperta su una richiesta, con risposte e storia scritte con le chiavi e i valori di prima.
 	space := str(`select id::text from spaces where tenant_id = $1 order by created_at limit 1`)
@@ -119,8 +121,8 @@ func TestEnglishCodesReviewsMigration(t *testing.T) {
 			  from element_types t where t.tenant_id = $1 and t.key = $3 returning id::text`, space, typeKey)
 	}
 	request, review := newElement("business_request"), newElement("review")
-	exec(`insert into ext_review (tenant_id, element_id, review_type_id, team_id, template_id, request_id, mandatory, stage, outcome, answers, opened_by_rule)
-		select $1, $2, rt.id, rt.team_id, q.id, $3, true, 'concluded', 'non_favorevole',
+	exec(`insert into ext_review (tenant_id, element_id, review_type_id, unit_id, template_id, request_id, mandatory, stage, outcome, answers, opened_by_rule)
+		select $1, $2, rt.id, rt.unit_id, q.id, $3, true, 'concluded', 'non_favorevole',
 		       '{"interessati": {"v": ["clienti", "minori"], "src": "manual"}, "finalita": {"v": "Profilo dei clienti", "src": "manual"}}', 'valutazione_privacy'
 		  from review_types rt join questionnaire_templates q on q.tenant_id = rt.tenant_id and q.key = rt.template_key
 		 where rt.tenant_id = $1 and rt.key = 'dpia_preliminare' limit 1`, review, request)

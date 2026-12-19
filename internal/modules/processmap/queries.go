@@ -56,7 +56,7 @@ func PublishedProcesses(ctx context.Context, tx pgx.Tx) ([]ProcessRow, error) {
 // ReviewTypes legge i tipi di valutazione, indicizzati per chiave.
 func ReviewTypes(ctx context.Context, tx pgx.Tx) (map[string]ReviewType, error) {
 	rr, err := tx.Query(ctx, `select t.key, t.name, rt.name, t.scope, t.mandatory, t.archived
-		from review_types t join review_teams rt on rt.id = t.team_id`)
+		from review_types t join org_units rt on rt.id = t.unit_id`)
 	if err != nil {
 		return nil, err
 	}

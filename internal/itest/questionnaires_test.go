@@ -45,7 +45,7 @@ func TestQuestionnaires(t *testing.T) {
 	add("dm", tenant.MemberInput{Roles: []string{"editor"}, Groups: []string{"Demand management"}})
 	add("sponsor", tenant.MemberInput{Roles: []string{"viewer"}})
 	add("lead", tenant.MemberInput{Roles: []string{"viewer"}})
-	add("arch", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Architetture"}})
+	add("arch", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Architetture"}, Units: []string{"architecture"}})
 
 	eng := engine.New()
 	ap := approval.Register(eng)

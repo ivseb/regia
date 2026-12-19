@@ -157,8 +157,6 @@ func (s *Server) applyHandover(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			if n, err = handover.MoveAssignments(ctx, tx, from, to, actor.MemberID, reason); err == nil && n > 0 {
 				res.Moved[k] += n
 			}
-		case handover.KindReviewTeam:
-			err = exec(k)
 		case handover.KindConfig:
 			var n int
 			if n, err = handover.MoveConfigOwners(ctx, tx, from, to, actor.MemberID, reason); err == nil {

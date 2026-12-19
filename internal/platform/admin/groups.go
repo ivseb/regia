@@ -15,10 +15,11 @@ import (
 // "Tutti i membri" è di sistema: lo popola l'app e non si modifica.
 
 // GroupUsage dice dove il gruppo è usato: le regole dei processi lo citano per nome,
-// i team valutatori lo hanno come gruppo, gli elementi e le approvazioni in corso lo
+// gli elementi e le approvazioni in corso lo
 // hanno come titolare o assegnatario.
 type GroupUsage struct {
-	Processes   []string `json:"processes"`
+	Processes []string `json:"processes"`
+	// ReviewTeams: sempre vuoto (i team che valutano sono unità, non gruppi); il campo resta per l'interfaccia.
 	ReviewTeams []string `json:"review_teams"`
 	Bodies      []string `json:"bodies"`
 	Elements    int      `json:"elements"`
@@ -29,9 +30,6 @@ func (u GroupUsage) blocking() []string {
 	var out []string
 	if len(u.Processes) > 0 {
 		out = append(out, "processi: "+strings.Join(u.Processes, ", "))
-	}
-	if len(u.ReviewTeams) > 0 {
-		out = append(out, "team valutatori: "+strings.Join(u.ReviewTeams, ", "))
 	}
 	if len(u.Bodies) > 0 {
 		out = append(out, "organi: "+strings.Join(u.Bodies, ", "))
@@ -61,7 +59,7 @@ const usageSQL = `
 	          join process_versions v on v.tenant_id = p.tenant_id and v.process_id = p.id and v.status in ('published', 'draft')
 	          where not p.archived and exists (select 1 from jsonb_path_query(v.definition, 'lax $.**.group') x
 	                                           where jsonb_typeof(x) = 'string' and lower(x #>> '{}') = lower(g.name))), '[]'),
-	coalesce((select jsonb_agg(rt.name order by rt.name) from review_teams rt where rt.group_id = g.id and not rt.archived), '[]'),
+	'[]'::jsonb,
 	'[]'::jsonb,
 	(select count(distinct sh.element_id) from role_assignments sh where sh.group_id = g.id and sh.element_id is not null),
 	(select count(*) from approval_step_assignees asg join approval_steps st on st.tenant_id = asg.tenant_id and st.id = asg.step_id

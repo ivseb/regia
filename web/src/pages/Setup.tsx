@@ -52,7 +52,7 @@ const ISSUE_LINK: Record<IssueCode, { to: string; search?: Record<string, string
   team_without_space: { to: "/time/team" },
   process_not_published: { to: "/processes" },
   starter_process: { to: "/processes" },
-  assessment_team_without_members: { to: "/settings/assessments", search: { tab: "team" } },
+  assessment_team_without_members: { to: "/settings/organization" },
   assessment_without_rule: { to: "/settings/assessments", search: { tab: "types" } },
   missing_assessment_rule: { to: "/processes" },
   approval_without_policy: { to: "/processes" },

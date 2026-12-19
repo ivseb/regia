@@ -42,7 +42,7 @@ func TestAssessmentDisagreement(t *testing.T) {
 		}
 	}
 	add("dm", tenant.MemberInput{Roles: []string{"editor"}, Groups: []string{"Demand management"}})
-	add("arch", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Architetture"}})
+	add("arch", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Architetture"}, Units: []string{"architecture"}})
 	add("capo", tenant.MemberInput{Roles: []string{"assessor"}})
 	eng := engine.New()
 	ap := approval.Register(eng)
@@ -61,11 +61,7 @@ func TestAssessmentDisagreement(t *testing.T) {
 	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
 
 	// Il team ha un responsabile: è il livello sopra.
-	for _, tm := range list(admin.do("GET", "/api/v1/review-config", nil, http.StatusOK)["teams"]) {
-		if obj(tm)["name"] == "Architetture" {
-			admin.do("PATCH", "/api/v1/review-config/teams/"+obj(tm)["id"].(string), map[string]any{"lead_id": capo.member}, http.StatusOK)
-		}
-	}
+	setReviewLead(t, admin, "architecture", capo.member)
 	admin.do("PUT", "/api/v1/review-config/templates/quest_dis/draft", map[string]any{"definition": map[string]any{"name": "Parere",
 		"sections": []any{map[string]any{"key": "g", "title": "Generale", "questions": []any{
 			map[string]any{"key": "nuovo", "label": "È un sistema nuovo?", "type": "yes_no", "required": true}}}}}}, http.StatusOK)

@@ -69,7 +69,7 @@ export default {
   "settings.regole.annulla": "Annulla",
   "settings.regole.openRule": "Apri la regola",
   "settings.regole.typesIntro":
-    "Un tipo dice chi valuta (team), cosa (l'intera richiesta o ogni applicazione impattata), con quale questionario e con quali esiti. Le valutazioni si aprono con una regola «Quando… allora…» nei {link} (la trovi in «Quando si apre» di ogni tipo) oppure a mano dal dettaglio della richiesta. Le obbligatorie aperte bloccano il controllo «valutazioni».",
+    "Un tipo dice chi valuta (un'unità dell'organizzazione, con i suoi tempi di esame), cosa (l'intera richiesta o ogni applicazione impattata), con quale questionario e con quali esiti. Le valutazioni si aprono con una regola «Quando… allora…» nei {link} (la trovi in «Quando si apre» di ogni tipo) oppure a mano dal dettaglio della richiesta. Le obbligatorie aperte bloccano il controllo «valutazioni».",
   "settings.regole.noProcess": "Nessun processo adatto: crea prima un processo per le richieste.",
   // Automazioni: eventi sul cambio di un campo, sulle date e periodici; azioni sui dati.
   "settings.regole.evento.change": "cambia il campo «{field}»",

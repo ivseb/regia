@@ -40,7 +40,7 @@ func TestGRCAuditorSpace(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, n := range []string{"co", "co2", "own", "aud"} {
-		in := tenant.MemberInput{TenantSlug: slug, Email: n + "@" + slug + ".test", Name: n, Password: testPassword, Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}}
+		in := tenant.MemberInput{TenantSlug: slug, Email: n + "@" + slug + ".test", Name: n, Password: testPassword, Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}, Units: []string{"compliance"}}
 		switch n {
 		case "own":
 			in.Roles, in.Groups = []string{"editor"}, nil

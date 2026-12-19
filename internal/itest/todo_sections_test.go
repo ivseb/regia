@@ -423,8 +423,8 @@ func TestTodoComplianceAndDeadlines(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, in := range map[string]tenant.MemberInput{
-		"co":     {Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}},
-		"co2":    {Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}},
+		"co":     {Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}, Units: []string{"compliance"}},
+		"co2":    {Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}, Units: []string{"compliance"}},
 		"own":    {Roles: []string{"editor"}},
 		"aud":    {Roles: []string{"auditor"}},
 		"im":     {Roles: []string{"incident_manager"}, Groups: []string{"Incident management"}},

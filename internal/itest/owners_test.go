@@ -241,7 +241,6 @@ func TestProcessOwners(t *testing.T) {
 func TestAssessmentOwners(t *testing.T) {
 	e := newRespEnv(t, viewers("lead1", "lead2", "altro", "pa:process_admin"))
 	adm := e.adm
-	g1, g2 := e.group("Team uno", "lead1"), e.group("Team due", "lead2")
 	tpl := func(name string) map[string]any {
 		return map[string]any{"name": name, "sections": []any{map[string]any{"key": "generale", "title": "Generale", "questions": []any{
 			map[string]any{"key": "mfa", "label": "MFA attiva?", "type": "yes_no", "required": true}}}}}
@@ -250,8 +249,8 @@ func TestAssessmentOwners(t *testing.T) {
 		adm.do("PUT", "/api/v1/review-config/templates/"+k+"/draft", map[string]any{"definition": tpl(k)}, http.StatusOK)
 		adm.do("POST", "/api/v1/review-config/templates/"+k+"/publish", map[string]any{}, http.StatusOK)
 	}
-	adm.do("POST", "/api/v1/review-config/teams", map[string]any{"key": "team_uno", "name": "Team uno", "group_id": g1, "lead_id": e.ids["lead1"]}, http.StatusCreated)
-	adm.do("POST", "/api/v1/review-config/teams", map[string]any{"key": "team_due", "name": "Team due", "group_id": g2, "lead_id": e.ids["lead2"]}, http.StatusCreated)
+	newReviewUnit(t, adm, "team_uno", "Team uno", e.ids["lead1"], e.ids["lead1"])
+	newReviewUnit(t, adm, "team_due", "Team due", e.ids["lead2"], e.ids["lead2"])
 	ty := func(key, team, template string) string {
 		return adm.do("POST", "/api/v1/review-config/types", map[string]any{"key": key, "name": key, "team": team, "scope": "request", "template_key": template}, http.StatusCreated)["id"].(string)
 	}
@@ -269,8 +268,9 @@ func TestAssessmentOwners(t *testing.T) {
 	lead1.do("PATCH", "/api/v1/review-config/types/"+ty2, map[string]any{"description": "no"}, http.StatusForbidden)
 	lead1.do("PATCH", "/api/v1/review-config/types/"+ty1, map[string]any{"team": "team_due"}, http.StatusForbidden)
 	lead1.do("POST", "/api/v1/review-config/types", map[string]any{"key": "tipo_altro", "name": "x", "team": "team_due", "scope": "request", "template_key": "quest_uno"}, http.StatusForbidden)
-	lead1.do("PATCH", "/api/v1/review-config/teams/team_uno", map[string]any{"sla_days": 3}, http.StatusForbidden)
-	lead1.do("POST", "/api/v1/review-config/teams", map[string]any{"key": "t3", "name": "t3", "group_id": g1}, http.StatusForbidden)
+	// I tempi stanno sul tipo: li cambia il responsabile dell'unità che valuta, solo sui suoi tipi.
+	lead1.do("PATCH", "/api/v1/review-config/types/"+ty1, map[string]any{"sla_days": 3}, http.StatusOK)
+	lead1.do("PATCH", "/api/v1/review-config/types/"+ty2, map[string]any{"sla_days": 3}, http.StatusForbidden)
 	lead1.do("POST", "/api/v1/review-config/types", map[string]any{"key": "tipo_nuovo", "name": "Nuovo", "team": "team_uno", "scope": "request", "template_key": "quest_uno"}, http.StatusCreated)
 	lead2.do("PUT", "/api/v1/review-config/templates/quest_uno/draft", map[string]any{"definition": tpl("x")}, http.StatusForbidden)
 

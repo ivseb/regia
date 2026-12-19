@@ -75,5 +75,5 @@ Pagina Configurazione → Calendari (`web/src/pages/Calendars.tsx`, `calendarsAp
 
 - Le festività degli altri paesi: si aggiungono come giorni del calendario (`country` ammette qualsiasi codice, ma oggi solo `IT` ha un elenco).
 - Le pianificazioni dei progetti (`planning/graph.go`, `projects`) e i calcoli di avanzamento e valore guadagnato (`report`, `finance`) usano ancora il calendario predefinito integrato, senza chiusure.
-- Le scadenze delle valutazioni usano il calendario predefinito dell'organizzazione, non quello del team valutatore (i team valutatori non hanno una sede).
+- Le scadenze delle valutazioni usano il calendario predefinito dell'organizzazione, non quello dell'unità che valuta.
 - Non si può scegliere un altro calendario come predefinito.

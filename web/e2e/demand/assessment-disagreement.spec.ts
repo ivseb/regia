@@ -22,22 +22,16 @@ test("disaccordo sull'esito: sale al responsabile del team, che cambia l'esito",
 }) => {
   const { req: admin } = await apiAs(playwright, baseURL!, "admin");
   const { req: dm } = await apiAs(playwright, baseURL!, "dm");
-  const { req: esamina } = await apiAs(playwright, baseURL!, "compliance");
+  const { req: esamina, me: esaminaMe } = await apiAs(playwright, baseURL!, "compliance");
   const { req: capo, me: headMe } = await apiAs(playwright, baseURL!, "lead");
   const sfx = Math.random().toString(36).slice(2, 7);
 
-  // Un team suo, con lo stesso gruppo di chi esamina i pareri di conformità e un responsabile: il livello sopra.
-  const cfg = await call(admin, "GET", "/api/v1/review-config");
-  const base = cfg.teams.find(
-    (x: { name: string }) => x.name === cfg.types.find((y: { key: string }) => y.key === "compliance_opinion").team,
-  );
+  // Un team suo nell'albero, con dentro chi esamina i pareri di conformità e un responsabile: il livello sopra.
   const teamName = `Pareri ${sfx}`;
-  await call(admin, "POST", "/api/v1/review-config/teams", {
-    key: `pareri_${sfx}`,
-    name: teamName,
-    group_id: base.group_id,
-    lead_id: headMe.active_tenant!.member_id,
-  });
+  const unit = await call(admin, "POST", "/api/v1/teams", { name: teamName });
+  await call(admin, "PATCH", `/api/v1/org/units/${unit.id}`, { code: `pareri_${sfx}` });
+  await call(admin, "PUT", `/api/v1/org/units/${unit.id}/members/${esaminaMe.active_tenant!.member_id}`, {});
+  await call(admin, "PATCH", `/api/v1/org/units/${unit.id}`, { manager_id: headMe.active_tenant!.member_id });
   const tpl = `disaccordo_${sfx}`;
   await call(admin, "PUT", `/api/v1/review-config/templates/${tpl}/draft`, {
     definition: {

@@ -355,9 +355,9 @@ func registerQueryFields(eng *engine.Service) {
 		Label:   "Team valutatore di una valutazione (nome o chiave)",
 		Kind:    "ref",
 		Types:   []string{"business_request"},
-		Source:  `select element_id, team_id as v from ext_review`,
-		Lookup:  `select id::text, k from review_teams, unnest(array[key, lower(name)]) k where k = any($1)`,
-		Suggest: `select name, 'team valutatore' from review_teams where name ilike $1 and not archived order by name limit $2`,
+		Source:  `select element_id, unit_id as v from ext_review`,
+		Lookup:  `select id::text, k from org_units, unnest(array[code, lower(name)]) k where k = any($1)`,
+		Suggest: `select name, 'team valutatore' from org_units u where name ilike $1 and not archived and exists (select 1 from review_types y where y.unit_id = u.id) order by name limit $2`,
 	})
 	eng.QueryField(engine.QueryField{
 		Key: "sla_due", Names: []string{"scadenza_sla", "sla"},

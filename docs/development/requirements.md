@@ -29,7 +29,7 @@
   ```
   Ogni chiamata finisce nell'audit (`release_gate.check`).
 - **Configurazione** (scrittura con `requirements.admin`, che chi ha `process.admin` ha per implicazione; lettura con `element.read`):
-  - `GET /api/v1/requirement-config`: cataloghi, impostazioni, politica delle deroghe, team valutatori, ruoli;
+  - `GET /api/v1/requirement-config`: cataloghi, impostazioni, politica delle deroghe, unità che possono verificare, ruoli;
   - `PUT /api/v1/requirement-config/settings` con `{"risk_levels": [{"key", "name", "score"}], "max_exception_days", "expiry_notice_days"}`;
   - `PUT /api/v1/requirement-config/exception-policy` con `{"rules": [{"when": {"risk_lte": 2}, "steps": [{"approvers": [{"role": "requirement_verifier"}]}]}]}`;
   - cataloghi: `GET /api/v1/requirement-config/catalogs/{chiave}`, `PUT` e `DELETE …/draft`, `POST …/publish`, `POST /api/v1/requirement-config/catalogs/validate` con `{"definition"}`;

@@ -49,8 +49,6 @@ export default {
   "settings.coinvolgi.sintesi.intro": "Se confermi, il sistema scrive queste cose:",
   "settings.coinvolgi.sintesi.introFact": "Il sistema ha scritto queste cose:",
   "settings.coinvolgi.sintesi.newTeam": "nuovo team «{team}», con il suo spazio di lavoro",
-  "settings.coinvolgi.sintesi.assessorTeam":
-    "nuovo team valutatore «{team}» (le persone si aggiungono dal gruppo con lo stesso nome)",
   "settings.coinvolgi.sintesi.typeRequired": "nuovo tipo di valutazione «{name}», obbligatorio",
   "settings.coinvolgi.sintesi.typeOptional": "nuovo tipo di valutazione «{name}», facoltativo",
   "settings.coinvolgi.sintesi.questionario": "un questionario di partenza con due domande, che puoi cambiare dopo",
@@ -62,8 +60,8 @@ export default {
   "settings.coinvolgi.sintesi.createImpact": "crea l'impatto per il team «{team}»",
   "settings.coinvolgi.sintesi.e": " e ",
   "settings.coinvolgi.sintesi.versione": "nuova versione {n} del processo «{process}»",
-  "settings.coinvolgi.sintesi.emptyGroup":
-    "Il gruppo «{team}» è nuovo e senza persone: aggiungile da Persone, altrimenti nessuno potrà dare il parere.",
+  "settings.coinvolgi.sintesi.emptyTeam":
+    "Il team «{team}» è senza persone: aggiungile in Organizzazione, altrimenti nessuno potrà dare il parere.",
   "settings.coinvolgi.sintesi.started_f_pl":
     "Le richieste già avviate restano sulla loro versione del processo: la regola vale per quelle nuove.",
 

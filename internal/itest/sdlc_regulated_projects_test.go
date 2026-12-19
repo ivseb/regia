@@ -149,7 +149,7 @@ func TestSdlcRegulatedProjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Owner.Exec(ctx, `update review_teams set lead_id = $2 where key = 'security' and tenant_id = (select id from tenants where slug = $1)`, slug, sec); err != nil {
+	if _, err := d.Owner.Exec(ctx, `update org_units set manager_id = $2 where code = 'security' and tenant_id = (select id from tenants where slug = $1)`, slug, sec); err != nil {
 		t.Fatal(err)
 	}
 	admin.do("POST", "/api/v1/teams", map[string]any{"name": "Web", "lead_id": admin.member}, http.StatusCreated)

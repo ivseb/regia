@@ -234,7 +234,7 @@ func TestUsability5ContactFillsSprint(t *testing.T) {
 // Punto 3: due esclusioni di perimetro di fila restano tutte e due; l'approvatore legge nomi e motivi.
 func TestUsability5ScopesFourEyes(t *testing.T) {
 	e := newU5Env(t, map[string]tenant.MemberInput{
-		"co": {Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}},
+		"co": {Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}, Units: []string{"compliance"}},
 		"ed": {Roles: []string{"editor"}},
 	})
 	u := e.users

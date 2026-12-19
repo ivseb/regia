@@ -68,11 +68,17 @@ func (s *Service) teamActors(ctx context.Context, tx pgx.Tx, r *reviewRow) (acto
 		a.Who, a.Members = "il responsabile del team "+r.Team+": "+lead, []string{*r.LeadID}
 		return a, nil
 	}
-	_, people, err := engine.GroupWho(ctx, tx, r.GroupID)
+	rows, err := tx.Query(ctx, `select m.display_name from unit_members um
+		join members m on m.tenant_id = um.tenant_id and m.id = um.member_id and m.status = 'active'
+		where um.unit_id = $1::uuid and (um.valid_to is null or um.valid_to >= current_date) order by m.display_name`, r.UnitID)
 	if err != nil {
 		return a, err
 	}
-	if a.Members, err = engine.GroupMembers(ctx, tx, r.GroupID); err != nil {
+	people, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return a, err
+	}
+	if a.Members, err = unitMembers(ctx, tx, r.UnitID); err != nil {
 		return a, err
 	}
 	if r.LeadID != nil {

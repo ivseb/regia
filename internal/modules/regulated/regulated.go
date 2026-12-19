@@ -256,7 +256,7 @@ func applyReviews(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, re
 	todo.Teams, todo.Templates, todo.Types = nil, nil, nil
 	// Team, questionari e tipi che ci sono già non si toccano.
 	for _, t := range p.Teams {
-		if ok, err := exists(ctx, tx, `select exists (select 1 from review_teams where key = $1)`, t.Key); err != nil {
+		if ok, err := exists(ctx, tx, `select exists (select 1 from org_units where code = $1)`, t.Key); err != nil {
 			return err
 		} else if !ok {
 			todo.Teams = append(todo.Teams, t)

@@ -55,7 +55,7 @@ func newCondEnv(t *testing.T, prefix string) *condEnv {
 	for _, m := range []struct{ name, role, group string }{{"sponsor", "editor", ""}, {"da", "viewer", ""}, {"sec", "assessor", "Sicurezza"}, {"arc", "assessor", "Architetture"}} {
 		in := tenant.MemberInput{TenantSlug: slug, Email: m.name + "@" + slug + ".test", Name: m.name, Password: testPassword, Roles: []string{m.role}}
 		if m.group != "" {
-			in.Groups = []string{m.group}
+			in.Groups, in.Units = []string{m.group}, reviewUnitOfGroup(m.group)
 		}
 		if _, err := tenant.AddMember(ctx, d, in); err != nil {
 			t.Fatal(err)

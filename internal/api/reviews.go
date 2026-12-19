@@ -11,13 +11,12 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/reviews"
-	"regia/internal/platform/admin"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 )
 
 // Valutazioni con questionari: configurazione per tenant
-// (team, tipi, modelli versionati), valutazioni di una richiesta o di un impatto,
+// (tipi con l'unità che valuta, modelli versionati), valutazioni di una richiesta o di un impatto,
 // compilazione, esame del team con prescrizioni ed esito, inbox.
 
 func (s *Server) reviewsHandlers(mux *http.ServeMux) {
@@ -25,8 +24,6 @@ func (s *Server) reviewsHandlers(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/review-config", inTenant(s.reviewConfig))
 	mux.HandleFunc("GET /api/v1/review-config/export", inTenant(s.exportReviews))
 	mux.HandleFunc("POST /api/v1/review-config/import", inTenant(s.importReviews))
-	mux.HandleFunc("POST /api/v1/review-config/teams", inTenant(s.createReviewTeam))
-	mux.HandleFunc("PATCH /api/v1/review-config/teams/{id}", inTenant(s.updateReviewTeam))
 	mux.HandleFunc("POST /api/v1/review-config/types", inTenant(s.createReviewType))
 	mux.HandleFunc("PATCH /api/v1/review-config/types/{id}", inTenant(s.updateReviewType))
 	mux.HandleFunc("GET /api/v1/review-config/template-facts", inTenant(s.templateFacts))
@@ -95,10 +92,6 @@ func (s *Server) reviewInbox(w http.ResponseWriter, r *http.Request, p *auth.Pri
 func (s *Server) reviewConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	reviewJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ctx, a := r.Context(), actorOf(r, p)
-		teams, err := s.reviews.Teams(ctx, tx, a)
-		if err != nil {
-			return nil, err
-		}
 		types, err := s.reviews.Types(ctx, tx, a)
 		if err != nil {
 			return nil, err
@@ -107,21 +100,17 @@ func (s *Server) reviewConfig(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		if err != nil {
 			return nil, err
 		}
-		groups, err := admin.DirectGroupChoices(ctx, tx)
-		if err != nil {
-			return nil, err
-		}
 		triggers, err := s.reviews.Triggers(ctx, tx, a)
 		if err != nil {
 			return nil, err
 		}
-		// can_edit: configura tutta l'area (nuovi team, importazione, nuovi modelli). Chi è solo
-		// responsabile di un team o di un modello trova can_edit su quel tipo o modello.
+		// can_edit: configura tutta l'area (importazione, nuovi modelli). Chi è solo
+		// responsabile di un'unità che valuta o di un modello trova can_edit su quel tipo o modello.
 		canEdit, err := engine.CanConfigure(ctx, tx, a, engine.AreaReviews, "", "")
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"teams": teams, "types": types, "templates": templates, "groups": groups,
+		return map[string]any{"types": types, "templates": templates,
 			"triggers": triggers, "outcomes_default": reviews.DefaultOutcomes, "can_edit": canEdit}, nil
 	})
 }
@@ -146,26 +135,6 @@ func (s *Server) importReviews(w http.ResponseWriter, r *http.Request, p *auth.P
 	publish := r.URL.Query().Get("publish") == "true"
 	reviewJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*reviews.ImportResult, error) {
 		return s.reviews.Import(r.Context(), tx, actorOf(r, p), pkg, publish)
-	})
-}
-
-func (s *Server) createReviewTeam(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in reviews.TeamInput
-	if !decodeJSON(w, r, &in) {
-		return
-	}
-	reviewJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*reviews.Team, error) {
-		return s.reviews.CreateTeam(r.Context(), tx, actorOf(r, p), in)
-	})
-}
-
-func (s *Server) updateReviewTeam(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in reviews.TeamInput
-	if !decodeJSON(w, r, &in) {
-		return
-	}
-	reviewJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*reviews.Team, error) {
-		return s.reviews.UpdateTeam(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
 	})
 }
 

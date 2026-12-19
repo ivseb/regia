@@ -69,7 +69,7 @@ export default {
   "settings.regole.annulla": "Cancel",
   "settings.regole.openRule": "Open the rule",
   "settings.regole.typesIntro":
-    "A type says who reviews (team), what (the whole request or each impacted application), with which questionnaire and which outcomes. Reviews open with a “When… then…” rule in the {link} (you find it under “When it opens” of each type) or by hand from the request detail. Open mandatory ones block the “reviews” check.",
+    "A type says who reviews (a unit of the organization, with its review times), what (the whole request or each impacted application), with which questionnaire and which outcomes. Reviews open with a “When… then…” rule in the {link} (you find it under “When it opens” of each type) or by hand from the request detail. Open mandatory ones block the “reviews” check.",
   "settings.regole.noProcess": "No suitable process: create a process for requests first.",
   "settings.regole.evento.change": "the field “{field}” changes",
   "settings.regole.evento.atPrima": {

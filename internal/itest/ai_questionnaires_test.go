@@ -45,7 +45,7 @@ func TestAIQuestionnaires(t *testing.T) {
 	for name, in := range map[string]tenant.MemberInput{
 		"req":     {MemberType: "requester", Roles: []string{"requester"}},
 		"dm":      {Roles: []string{"editor"}, Groups: []string{"Demand management"}},
-		"arch":    {Roles: []string{"assessor"}, Groups: []string{"Architetture"}},
+		"arch":    {Roles: []string{"assessor"}, Groups: []string{"Architetture"}, Units: []string{"architecture"}},
 		"curioso": {Roles: []string{"viewer"}},
 	} {
 		in.TenantSlug, in.Email, in.Name, in.Password = slug, name+"@"+slug+".test", name, testPassword

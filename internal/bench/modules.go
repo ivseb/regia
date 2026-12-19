@@ -146,7 +146,7 @@ func loadRefs(ctx context.Context, d *db.DB, x *ids, r *refs) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	rows, err = d.Owner.Query(ctx, `select rt.id, rt.team_id, q.id, rt.name, coalesce(rt.outcomes->0->>'key', ''),
+	rows, err = d.Owner.Query(ctx, `select rt.id, rt.unit_id, q.id, rt.name, coalesce(rt.outcomes->0->>'key', ''),
 		coalesce(rt.outcomes->0->>'label', ''), coalesce(rt.outcomes->0->>'polarity', 'positive')
 		from review_types rt join questionnaire_templates q on q.tenant_id = rt.tenant_id and q.key = rt.template_key and q.status = 'published'
 		where rt.tenant_id = $1 and not rt.archived order by rt.key`, x.tenant)
@@ -166,7 +166,7 @@ func loadRefs(ctx context.Context, d *db.DB, x *ids, r *refs) error {
 	if len(r.reviewType) == 0 {
 		return fmt.Errorf("nessun tipo di valutazione: il tenant non ha il modulo valutazioni")
 	}
-	rows, err = d.Owner.Query(ctx, "select id from review_teams where tenant_id = $1 order by key", x.tenant)
+	rows, err = d.Owner.Query(ctx, `select id from org_units u where tenant_id = $1 and exists (select 1 from review_types y where y.tenant_id = u.tenant_id and y.unit_id = u.id) order by code, id`, x.tenant)
 	if err != nil {
 		return err
 	}
@@ -247,8 +247,8 @@ var (
 	actCols   = []string{"tenant_id", "element_id", "actor_id", "kind", "field_key", "added", "created_at"}
 	valCols   = []string{"tenant_id", "element_id", "field_id", "ord", "v_num", "v_ref"}
 	impCols   = []string{"tenant_id", "element_id", "request_id", "application_id", "team_id", "change_kind", "estimate_effort_days"}
-	revCols   = []string{"tenant_id", "element_id", "review_type_id", "team_id", "template_id", "request_id", "mandatory", "stage", "answers", "required_total", "required_missing", "submitted_at", "due_on", "outcome", "outcome_label", "outcome_polarity", "decided_at", "decided_by"}
-	reqCols   = []string{"tenant_id", "element_id", "request_id", "impact_id", "scope", "origin", "category", "verification_criterion", "verifier_team_id", "stage", "created_at"}
+	revCols   = []string{"tenant_id", "element_id", "review_type_id", "unit_id", "template_id", "request_id", "mandatory", "stage", "answers", "required_total", "required_missing", "submitted_at", "due_on", "outcome", "outcome_label", "outcome_polarity", "decided_at", "decided_by"}
+	reqCols   = []string{"tenant_id", "element_id", "request_id", "impact_id", "scope", "origin", "category", "verification_criterion", "verifier_unit_id", "stage", "created_at"}
 	cellCols  = []string{"tenant_id", "id", "requirement_element_id", "target_element_id", "request_id", "status", "progress", "implemented_by", "implemented_at", "verified_by", "verified_at", "decided_at", "updated_at"}
 	relCols   = []string{"tenant_id", "id", "type_id", "source_id", "target_id", "created_by", "created_at"}
 	comCols   = []string{"tenant_id", "id", "element_id", "author_id", "body", "body_text", "created_at", "updated_at"}
@@ -629,8 +629,9 @@ func seedModules(ctx context.Context, d *db.DB, x *ids, r *refs, rnd *rand.Rand,
 			}
 		}
 	}
-	if _, err := d.Owner.Exec(ctx, `insert into group_members (tenant_id, group_id, member_id)
-		select $1, group_id, $2 from review_teams where tenant_id = $1 on conflict do nothing`, x.tenant, x.admin); err != nil {
+	if _, err := d.Owner.Exec(ctx, `insert into unit_members (tenant_id, unit_id, member_id)
+		select $1, u.id, $2 from org_units u where u.tenant_id = $1
+		  and exists (select 1 from review_types y where y.tenant_id = u.tenant_id and y.unit_id = u.id) on conflict do nothing`, x.tenant, x.admin); err != nil {
 		return err
 	}
 	log.Info("moduli caricati", "conteggi", counts)

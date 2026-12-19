@@ -49,8 +49,6 @@ export default {
   "settings.coinvolgi.sintesi.intro": "If you confirm, the system writes these things:",
   "settings.coinvolgi.sintesi.introFact": "The system has written these things:",
   "settings.coinvolgi.sintesi.newTeam": 'new team "{team}", with its own work space',
-  "settings.coinvolgi.sintesi.assessorTeam":
-    'new reviewing team "{team}" (add its people to the group with the same name)',
   "settings.coinvolgi.sintesi.typeRequired": 'new review type "{name}", mandatory',
   "settings.coinvolgi.sintesi.typeOptional": 'new review type "{name}", optional',
   "settings.coinvolgi.sintesi.questionario":
@@ -63,8 +61,8 @@ export default {
   "settings.coinvolgi.sintesi.createImpact": 'it creates the impact for the "{team}" team',
   "settings.coinvolgi.sintesi.e": " and ",
   "settings.coinvolgi.sintesi.versione": 'new version {n} of the "{process}" process',
-  "settings.coinvolgi.sintesi.emptyGroup":
-    'The "{team}" group is new and has no people: add them from People, otherwise nobody will be able to give the opinion.',
+  "settings.coinvolgi.sintesi.emptyTeam":
+    'The "{team}" team has no people: add them in Organization, otherwise nobody will be able to give the opinion.',
   "settings.coinvolgi.sintesi.started_f_pl":
     "Requests already started stay on their version of the process: the rule applies to new ones.",
 

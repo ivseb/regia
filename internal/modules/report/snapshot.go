@@ -219,7 +219,7 @@ func (s *Service) snapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, e
 		from ext_review x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		join review_teams rt on rt.tenant_id = x.tenant_id and rt.id = x.team_id
+		join org_units rt on rt.tenant_id = x.tenant_id and rt.id = x.unit_id
 		where x.request_id = $1 and x.stage in ('submitted', 'exam') and x.due_on < $2
 		order by x.due_on, e.number`, el.ID, asOf)
 	if err != nil {
@@ -260,12 +260,12 @@ func (s *Service) snapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, e
 		union all
 		select imp.key, imp.app, 'valutazione ' || rt.name || ' in ritardo (scadeva il ' || to_char(x.due_on, 'DD/MM/YYYY') || ')'
 		from imp join ext_review x on x.impact_id = imp.id
-		join review_teams rt on rt.tenant_id = x.tenant_id and rt.id = x.team_id
+		join org_units rt on rt.tenant_id = x.tenant_id and rt.id = x.unit_id
 		where x.mandatory and x.stage in ('submitted', 'exam') and x.due_on < $2
 		union all
 		select imp.key, imp.app, 'esito negativo della valutazione ' || rt.name
 		from imp join ext_review x on x.impact_id = imp.id
-		join review_teams rt on rt.tenant_id = x.tenant_id and rt.id = x.team_id
+		join org_units rt on rt.tenant_id = x.tenant_id and rt.id = x.unit_id
 		where x.stage = 'concluded' and x.outcome_polarity = 'negative' and x.superseded_by is null
 		order by 1, 3`, el.ID, asOf)
 	if err != nil {

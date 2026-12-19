@@ -51,8 +51,8 @@ func TestRequirementsFromQuestionnaires(t *testing.T) {
 	add("dm", tenant.MemberInput{Roles: []string{"editor"}, Groups: []string{"Demand management"}})
 	add("sponsor", tenant.MemberInput{Roles: []string{"viewer"}})
 	add("lead", tenant.MemberInput{Roles: []string{"viewer", "assessor"}})
-	add("arch", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Architetture"}})
-	add("comp", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Compliance"}})
+	add("arch", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Architetture"}, Units: []string{"architecture"}})
+	add("comp", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Compliance"}, Units: []string{"compliance"}})
 
 	eng := engine.New()
 	ap := approval.Register(eng)

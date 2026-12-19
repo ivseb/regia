@@ -17,7 +17,6 @@ export default {
   "handover.page.kind.space": "Spaces they own",
   "handover.page.kind.unit": "Organizational units they manage",
   "handover.page.kind.assignment": "Assignments on units",
-  "handover.page.kind.review_team": "Review teams they lead",
   "handover.page.kind.config": "Configuration delegations",
   "handover.page.kind.delegation": "Substitutions where they are the substitute",
   "handover.page.ruolo": "{role} of “{title}” ({type})",

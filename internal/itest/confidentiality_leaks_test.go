@@ -159,7 +159,7 @@ func TestConfidentialityCrisisAndEvidence(t *testing.T) {
 	}
 	for name, in := range map[string]tenant.MemberInput{
 		"im": {Roles: []string{"incident_manager"}, Groups: []string{"Incident management"}},
-		"co": {Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}},
+		"co": {Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}, Units: []string{"compliance"}},
 	} {
 		in.TenantSlug, in.Email, in.Name, in.Password = slug, name+"@"+slug+".test", name, testPassword
 		if _, err := tenant.AddMember(ctx, d, in); err != nil {

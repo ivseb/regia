@@ -14,7 +14,6 @@ import {
   type ReviewOutcome,
   type ReviewOutputField,
   type ReviewScope,
-  type ReviewTeam,
   type ReviewType,
 } from "../api";
 import { keyFrom } from "./processEditor/model";
@@ -27,17 +26,18 @@ import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
 
-// Configurazione → Valutazioni (piano, passo 4): team valutatori, tipi di valutazione e
-// modelli di questionario. Il modello si modifica con l'editor visuale (passo 7), con
+// Configurazione → Valutazioni (piano, passo 4): tipi di valutazione e modelli di questionario.
+// Chi valuta è un'unità dell'albero (Organizzazione → Struttura): qui si sceglie quale per ogni tipo. Il modello si modifica con l'editor visuale (passo 7), con
 // anteprima dal vivo, bozza e pubblicazione; il JSON resta come vista avanzata.
 
 export type ReviewConfigTab = "team" | "types" | "models";
 
-export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; template?: string }) {
+export function ReviewConfigPage({ tab: requested, template }: { tab: ReviewConfigTab; template?: string }) {
   const t = useT();
+  // La scheda «Team» non c'è più (le unità si gestiscono in Organizzazione): i vecchi collegamenti aprono i tipi.
+  const tab: ReviewConfigTab = requested === "team" ? "types" : requested;
   const cfg = useQuery({ queryKey: ["review-config"], queryFn: reviewsApi.config });
   const tabs: [ReviewConfigTab, string][] = [
-    ["team", t("settings.review.tabTeams")],
     ["types", t("settings.review.tabTypes")],
     ["models", t("settings.review.tabTemplates")],
   ];
@@ -86,7 +86,6 @@ export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; temp
       </TabRail>
       <div className="px-4 py-5 md:px-7">
         <ErrorNote error={cfg.error} />
-        {cfg.data && tab === "team" && <Teams cfg={cfg.data} />}
         {cfg.data && tab === "types" && <Types cfg={cfg.data} />}
         {cfg.data && tab === "models" && <Templates cfg={cfg.data} selected={template} />}
         {cfg.data && <ReviewRecent cfg={cfg.data} tab={tab} template={template} />}
@@ -116,193 +115,6 @@ function ReviewRecent({ cfg, tab, template }: { cfg: Config; tab: ReviewConfigTa
 function useRefresh() {
   const qc = useQueryClient();
   return () => qc.invalidateQueries({ queryKey: ["review-config"] });
-}
-
-// ---------------------------------------------------------------------
-// Team valutatori
-// ---------------------------------------------------------------------
-
-function Teams({ cfg }: { cfg: Config }) {
-  const t = useT();
-  const [editing, setEditing] = useState<string | null>(null);
-  return (
-    <div className="flex flex-col gap-4">
-      <p className="m-0 max-w-3xl text-[13px] text-muted">{t("settings.review.everyTeamIsA")}</p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] border-collapse tabular">
-          <thead>
-            <tr className="label h-9 text-left">
-              <th className="border-b-2 border-rule pr-3">{t("settings.common.team")}</th>
-              <th className="border-b-2 border-rule px-3">{t("settings.common.gruppo")}</th>
-              <th className="border-b-2 border-rule px-3">{t("settings.review.responsabile")}</th>
-              <th className="border-b-2 border-rule px-3 text-right">SLA</th>
-              <th className="border-b-2 border-rule px-3 text-right">{t("settings.review.reminder")}</th>
-              <th className="border-b-2 border-rule px-3 text-right">{t("settings.common.escalation")}</th>
-              <th className="border-b-2 border-rule pl-3" />
-            </tr>
-          </thead>
-          <tbody>
-            {cfg.teams.map((t) =>
-              editing === t.id ? (
-                <tr key={t.id}>
-                  <td colSpan={7} className="border-b border-hair py-3">
-                    <TeamForm cfg={cfg} team={t} onDone={() => setEditing(null)} />
-                  </td>
-                </tr>
-              ) : (
-                <tr key={t.id} className={`border-b border-hair ${t.archived ? "text-muted" : ""}`}>
-                  <td className="py-2 pr-3">
-                    <span className="font-semibold">{t.name}</span>
-                    {t.archived && <span className="text-muted"> {tr("settings.review.archiviato")}</span>}
-                    {t.description && <span className="block text-[12.5px] text-muted">{t.description}</span>}
-                  </td>
-                  <td className="px-3">
-                    {t.group} <span className="text-[12px] text-muted">({t.members})</span>
-                  </td>
-                  <td className="px-3">{t.lead ?? <span className="text-muted">—</span>}</td>
-                  <td className="px-3 text-right">{tr("settings.review.slaDays", { count: t.sla_days })}</td>
-                  <td className="px-3 text-right">{tr("settings.review.reminderDays", { count: t.reminder_days })}</td>
-                  <td className="px-3 text-right">
-                    {t.escalation_days ? tr("settings.review.escalationAfter", { count: t.escalation_days }) : "—"}
-                  </td>
-                  <td className="pl-3 text-right">
-                    {cfg.can_edit && (
-                      <button className="text-[12.5px] text-accent underline" onClick={() => setEditing(t.id)}>
-                        {tr("settings.common.modifica")}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ),
-            )}
-          </tbody>
-        </table>
-      </div>
-      {cfg.can_edit && editing !== "new" && (
-        <button className="btn self-start" onClick={() => setEditing("new")}>
-          {t("settings.review.newAssessorTeam")}
-        </button>
-      )}
-      {editing === "new" && <TeamForm cfg={cfg} onDone={() => setEditing(null)} />}
-    </div>
-  );
-}
-
-function TeamForm({ cfg, team, onDone }: { cfg: Config; team?: ReviewTeam; onDone: () => void }) {
-  const t = useT();
-  const refresh = useRefresh();
-  const [f, setF] = useState({
-    key: team?.key ?? "",
-    name: team?.name ?? "",
-    description: team?.description ?? "",
-    group_id: team?.group_id ?? "",
-    lead_id: team?.lead_id ?? "",
-    sla_days: team?.sla_days ?? 5,
-    reminder_days: team?.reminder_days ?? 1,
-    escalation_days: team?.escalation_days ?? 0,
-    archived: team?.archived ?? false,
-  });
-  const save = useSingleSubmission({
-    mutationFn: () => (team ? reviewsApi.updateTeam(team.id, { ...f, key: undefined }) : reviewsApi.createTeam(f)),
-    onSuccess: () => {
-      refresh();
-      onDone();
-    },
-  });
-  const num = (k: "sla_days" | "reminder_days" | "escalation_days") => (
-    <input
-      type="number"
-      min={0}
-      className="field tabular"
-      value={f[k]}
-      onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })}
-    />
-  );
-  return (
-    <form
-      className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        save.mutate();
-      }}
-    >
-      {!team && (
-        <label className="flex flex-col gap-1">
-          <span className="label">{t("settings.common.chiave")}</span>
-          <input
-            className="field font-mono"
-            value={f.key}
-            onChange={(e) => setF({ ...f, key: e.target.value })}
-            placeholder={t("settings.review.exLegal")}
-            required
-          />
-        </label>
-      )}
-      <label className="flex flex-col gap-1">
-        <span className="label">{t("settings.common.nome")}</span>
-        <input className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required />
-      </label>
-      <label className="flex flex-col gap-1 sm:col-span-2">
-        <span className="label">{t("settings.common.descrizione")}</span>
-        <input className="field" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
-      </label>
-      <label className="flex flex-col gap-1">
-        <span className="label">{t("settings.review.peopleGroup")}</span>
-        <Select
-          className="field"
-          value={f.group_id}
-          onChange={(e) => setF({ ...f, group_id: e.target.value })}
-          required
-        >
-          <option value="">{t("settings.review.choose")}</option>
-          {cfg.groups.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.name} ({g.members})
-            </option>
-          ))}
-        </Select>
-      </label>
-      <label className="flex flex-col gap-1">
-        <span className="label">{t("settings.review.escalationOwner")}</span>
-        <EntitySelect
-          kind="member"
-          noneLabel={t("settings.review.nessuno")}
-          className="field"
-          value={f.lead_id}
-          onChange={(v) => setF({ ...f, lead_id: v })}
-        />
-      </label>
-      <label className="flex flex-col gap-1">
-        <span className="label">{t("settings.review.slaWorkingDays")}</span>
-        {num("sla_days")}
-      </label>
-      <label className="flex flex-col gap-1">
-        <span className="label">{t("settings.review.reminderDaysBefore")}</span>
-        {num("reminder_days")}
-      </label>
-      <label className="flex flex-col gap-1">
-        <span className="label">{t("settings.review.escalationAfterDaysOf")}</span>
-        {num("escalation_days")}
-      </label>
-      {team && (
-        <label className="flex items-center gap-2 self-end pb-2">
-          <input type="checkbox" checked={f.archived} onChange={(e) => setF({ ...f, archived: e.target.checked })} />{" "}
-          {t("settings.review.archivedCap")}
-        </label>
-      )}
-      <div className="flex gap-2 sm:col-span-2">
-        <button className="btn btn-primary" disabled={save.isPending}>
-          {t("settings.common.salva")}
-        </button>
-        <button type="button" className="btn" onClick={onDone}>
-          {t("settings.common.annulla")}
-        </button>
-      </div>
-      <div className="sm:col-span-2">
-        <ErrorNote error={save.error} />
-      </div>
-    </form>
-  );
 }
 
 // ---------------------------------------------------------------------
@@ -358,7 +170,18 @@ function Types({ cfg }: { cfg: Config }) {
                     readOnly={!(t.can_edit ?? cfg.can_edit)}
                   />
                   <span className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
-                    <span>{tr("settings.review.teamNamed", { name: t.team })}</span>
+                    <span>
+                      {tr("settings.review.evaluatedBy", { name: t.unit })}
+                      {t.unit_lead ? ` · ${tr("settings.review.unitLead", { name: t.unit_lead })}` : ""}{" "}
+                      <Link to="/settings/organization">{tr("settings.review.openInStructure")}</Link>
+                    </span>
+                    <span>
+                      {tr("settings.review.timesSummary", {
+                        sla: t.sla_days,
+                        reminder: t.reminder_days,
+                        escalation: t.escalation_days ?? "—",
+                      })}
+                    </span>
                     <span>{scopeLabel(t.scope)}</span>
                     <span>
                       {tr("settings.review.templateLabel")}{" "}
@@ -673,6 +496,12 @@ function RoleRows({ rows, onChange }: { rows: string[]; onChange: (r: string[]) 
   );
 }
 
+const TIME_LABEL = {
+  sla_days: "settings.review.slaWorkingDays",
+  reminder_days: "settings.review.reminderDaysBefore",
+  escalation_days: "settings.review.escalationAfterDaysOf",
+} as const;
+
 function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDone: () => void }) {
   const t = useT();
   const refresh = useRefresh();
@@ -680,7 +509,10 @@ function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDon
     key: type?.key ?? "",
     name: type?.name ?? "",
     description: type?.description ?? "",
-    team_id: type?.team_id ?? "",
+    unit_id: type?.unit_id ?? "",
+    sla_days: type?.sla_days ?? 5,
+    reminder_days: type?.reminder_days ?? 1,
+    escalation_days: type?.escalation_days ?? 0,
     scope: type?.scope ?? "request",
     template_key: type?.template_key ?? "",
     mandatory: type?.mandatory ?? true,
@@ -734,19 +566,33 @@ function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDon
         <span className="label">{t("settings.common.descrizione")}</span>
         <input className="field" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
       </label>
-      <label className="flex flex-col gap-1">
-        <span className="label">{t("settings.common.team")}</span>
-        <Select className="field" value={f.team_id} onChange={(e) => setF({ ...f, team_id: e.target.value })} required>
-          <option value="">{t("settings.review.choose")}</option>
-          {cfg.teams
-            .filter((t) => !t.archived || t.id === f.team_id)
-            .map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-        </Select>
+      <label className="flex flex-col gap-1 sm:col-span-2">
+        <span className="label">{t("settings.review.evaluatingUnit")}</span>
+        <EntitySelect
+          kind="unit"
+          className="field"
+          value={f.unit_id}
+          onChange={(v) => setF({ ...f, unit_id: v })}
+          hints={type ? { [type.unit_id]: type.unit } : undefined}
+          aria-label={t("settings.review.evaluatingUnit")}
+        />
+        <span className="text-[12px] text-muted">
+          {t("settings.review.evaluatingUnitHint")}{" "}
+          <Link to="/settings/organization">{t("settings.review.openInStructure")}</Link>
+        </span>
       </label>
+      {(["sla_days", "reminder_days", "escalation_days"] as const).map((k) => (
+        <label key={k} className="flex flex-col gap-1">
+          <span className="label">{t(TIME_LABEL[k])}</span>
+          <input
+            type="number"
+            min={0}
+            className="field tabular"
+            value={f[k]}
+            onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })}
+          />
+        </label>
+      ))}
       <label className="flex flex-col gap-1">
         <span className="label">{t("settings.review.ambito")}</span>
         <Select

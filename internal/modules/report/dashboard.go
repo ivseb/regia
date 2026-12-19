@@ -365,7 +365,7 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	d.ReviewsLate = []TeamCount{}
 	rows, err = tx.Query(ctx, `select rt.name, count(*) from ext_review x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-		join review_teams rt on rt.tenant_id = x.tenant_id and rt.id = x.team_id
+		join org_units rt on rt.tenant_id = x.tenant_id and rt.id = x.unit_id
 		where x.stage in ('submitted', 'exam') and x.due_on < $1
 		group by rt.name order by 2 desc, 1`, c.today)
 	if err != nil {

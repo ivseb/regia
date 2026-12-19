@@ -21,8 +21,7 @@ export type InvolveResult = {
     type_name: string;
     template_key: string;
     mandatory: boolean;
-    review_team_new: boolean;
-    group_new: boolean;
+    no_members: boolean;
   } | null;
   work: boolean;
   rule: { key: string; name: string; process: string; process_name: string; on: string; phase: string; when: string };

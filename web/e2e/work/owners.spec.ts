@@ -86,11 +86,11 @@ test("il responsabile di un team valutatore vede i suoi questionari modificabili
 }) => {
   const adm = await apiAs(playwright, baseURL!, "admin");
   const cfg = await call<{
-    teams: { key: string; lead_id: string | null; lead: string | null }[];
+    types: { key: string; unit_lead: string | null }[];
     templates: { key: string }[];
   }>(adm.req, "GET", "/api/v1/review-config");
-  const conResp = cfg.teams.find((t) => t.lead_id);
-  test.skip(!conResp, "nessun team valutatore con un responsabile nei dati demo");
+  const conResp = cfg.types.find((t) => t.unit_lead);
+  test.skip(!conResp, "nessuna unità che valuta con un responsabile nei dati demo");
   // Una persona che non guida nessun team non vede la configurazione delle valutazioni nel menu.
   await login(page, "sponsor");
   await page.goto("/settings");

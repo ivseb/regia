@@ -68,12 +68,11 @@ type involveInput struct {
 }
 
 type involveReview struct {
-	TypeKey       string `json:"type_key"`
-	TypeName      string `json:"type_name"`
-	TemplateKey   string `json:"template_key"`
-	Mandatory     bool   `json:"mandatory"`
-	ReviewTeamNew bool   `json:"review_team_new"` // il team valutatore non c'era
-	GroupNew      bool   `json:"group_new"`       // e il gruppo delle sue persone nemmeno: è vuoto
+	TypeKey     string `json:"type_key"`
+	TypeName    string `json:"type_name"`
+	TemplateKey string `json:"template_key"`
+	Mandatory   bool   `json:"mandatory"`
+	NoMembers   bool   `json:"no_members"` // il team non ha persone: nessuno potrà dare il parere
 }
 
 type involveRule struct {
@@ -232,7 +231,6 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 
 	// 2. Il team: uno esistente oppure uno nuovo (con il suo spazio di delivery, come dalla pagina dei team).
 	var teamID, teamName string
-	var leadID *string
 	switch {
 	case strings.TrimSpace(in.TeamID) != "":
 		team, err := architecture.TeamByID(ctx, tx, strings.TrimSpace(in.TeamID))
@@ -242,7 +240,7 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		if err != nil {
 			return nil, err
 		}
-		teamID, teamName, leadID = team.ID, team.Name, team.LeadID
+		teamID, teamName = team.ID, team.Name
 	case strings.TrimSpace(in.NewTeam) != "":
 		if !actor.Has(architecture.PermWrite) && !actor.Has(rbac.TenantAdmin) {
 			return nil, engine.InvalidCode("validation.involve.new_team_forbidden", "new_team", "per creare un team nuovo serve il permesso di modificare l'architettura: scegli un team che c'è già")
@@ -264,14 +262,14 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	// 3. Il parere: team valutatore (stesso nome), questionario minimo e tipo di valutazione.
 	var actions []engine.Action
 	if in.Review {
-		rv, err := s.involveReview(ctx, tx, adm, lang, teamName, slug, leadID, in.Mandatory)
+		rv, err := s.involveReview(ctx, tx, adm, lang, teamID, teamName, slug, in.Mandatory)
 		if err != nil {
 			return nil, err
 		}
 		res.Review = rv
 		actions = append(actions, engine.Action{Kind: reviews.ActionOpen, Ref: rv.TypeKey})
-		if rv.GroupNew {
-			res.Warnings = append(res.Warnings, "group_empty")
+		if rv.NoMembers {
+			res.Warnings = append(res.Warnings, "team_empty")
 		}
 	}
 	if in.Work {
@@ -317,44 +315,18 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	return res, err
 }
 
-// involveReview prepara il parere: il team valutatore col nome del team (si riusa se c'è già,
-// altrimenti si crea con un gruppo omonimo), il modello di questionario minimo e il tipo di valutazione.
-func (s *Server) involveReview(ctx context.Context, tx pgx.Tx, actor engine.Actor, lang, teamName, slug string, leadID *string, mandatory *bool) (*involveReview, error) {
+// involveReview prepara il parere: il team è l'unità scelta o creata, che valuta con i suoi membri; poi il modello
+// di questionario minimo e il tipo di valutazione.
+func (s *Server) involveReview(ctx context.Context, tx pgx.Tx, actor engine.Actor, lang, teamID, teamName, slug string, mandatory *bool) (*involveReview, error) {
 	rv := &involveReview{Mandatory: mandatory == nil || *mandatory}
-	teams, err := s.reviews.Teams(ctx, tx, actor)
-	if err != nil {
-		return nil, err
-	}
-	var teamKey string
-	for _, t := range teams {
-		if !t.Archived && strings.EqualFold(t.Name, teamName) {
-			teamKey = t.Key
-		}
-	}
 	exists := func(table string) func(string) (bool, error) {
 		return func(k string) (bool, error) { return reviews.KeyExists(ctx, tx, table, k) }
 	}
-	if teamKey == "" {
-		rv.ReviewTeamNew = true
-		if teamKey, err = freeKey(slug, exists("review_teams")); err != nil {
-			return nil, err
-		}
-		in := reviews.TeamInput{Key: teamKey, Name: &teamName, Group: &teamName, LeadID: leadID}
-		if _, err = s.reviews.CreateTeam(ctx, tx, actor, in); err != nil {
-			var ve *engine.ValidationError
-			if !errors.As(err, &ve) || ve.Field != "group" {
-				return nil, err
-			}
-			// Il gruppo delle persone del team non esiste: si crea vuoto (lo si riempie da «Persone»).
-			if err = reviews.CreateEmptyGroup(ctx, tx, teamName); err != nil {
-				return nil, err
-			}
-			rv.GroupNew = true
-			if _, err = s.reviews.CreateTeam(ctx, tx, actor, in); err != nil {
-				return nil, err
-			}
-		}
+	members, err := reviews.UnitHasMembers(ctx, tx, teamID)
+	if err != nil {
+		return nil, err
 	}
+	rv.NoMembers = !members
 
 	// Il modello di questionario: una sola schermata, modificabile dopo come ogni altro.
 	if rv.TemplateKey, err = freeKey("parere_"+slug, exists("questionnaire_templates")); err != nil {
@@ -380,7 +352,7 @@ func (s *Server) involveReview(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	rv.TypeName = i18n.T(lang, "involve.review.name", tp)
 	scope := "request"
-	_, err = s.reviews.CreateType(ctx, tx, actor, reviews.TypeInput{Key: rv.TypeKey, Name: &rv.TypeName, Team: &teamKey, Scope: &scope,
+	_, err = s.reviews.CreateType(ctx, tx, actor, reviews.TypeInput{Key: rv.TypeKey, Name: &rv.TypeName, UnitID: &teamID, Scope: &scope,
 		TemplateKey: &rv.TemplateKey, Mandatory: &rv.Mandatory})
 	return rv, err
 }

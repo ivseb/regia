@@ -17,17 +17,7 @@ import type { Key } from "../i18n/core";
 import { ConfirmButton } from "./adminUi";
 
 type Kind =
-  | "role"
-  | "control"
-  | "approval"
-  | "body"
-  | "team"
-  | "space"
-  | "unit"
-  | "assignment"
-  | "review_team"
-  | "config"
-  | "delegation";
+  "role" | "control" | "approval" | "body" | "team" | "space" | "unit" | "assignment" | "config" | "delegation";
 
 export type HandoverItem = {
   kind: Kind;
@@ -57,7 +47,6 @@ const KINDS: Kind[] = [
   "space",
   "unit",
   "assignment",
-  "review_team",
   "config",
   "delegation",
 ];

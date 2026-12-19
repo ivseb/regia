@@ -42,7 +42,7 @@ func TestAssessmentOutputs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	add("arch", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Architetture"}})
+	add("arch", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Architetture"}, Units: []string{"architecture"}})
 
 	eng := engine.New()
 	ap := approval.Register(eng)

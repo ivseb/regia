@@ -90,7 +90,6 @@ func versionsOf(u *user, key string) int {
 func TestReadyActionsDemand(t *testing.T) {
 	e := newActionsEnv(t, viewers("lead1", "lead2", "nessuno"))
 	adm := e.adm
-	g1, g2 := e.group("Team uno", "lead1"), e.group("Team due", "lead2")
 	tpl := func(name string) map[string]any {
 		return map[string]any{"name": name, "sections": []any{map[string]any{"key": "generale", "title": "Generale", "questions": []any{
 			map[string]any{"key": "mfa", "label": "MFA attiva?", "type": "yes_no", "required": true},
@@ -100,8 +99,8 @@ func TestReadyActionsDemand(t *testing.T) {
 		adm.do("PUT", "/api/v1/review-config/templates/"+k+"/draft", map[string]any{"definition": tpl(k)}, http.StatusOK)
 		adm.do("POST", "/api/v1/review-config/templates/"+k+"/publish", map[string]any{}, http.StatusOK)
 	}
-	adm.do("POST", "/api/v1/review-config/teams", map[string]any{"key": "team_uno", "name": "Team uno", "group_id": g1, "lead_id": e.ids["lead1"]}, http.StatusCreated)
-	adm.do("POST", "/api/v1/review-config/teams", map[string]any{"key": "team_due", "name": "Team due", "group_id": g2, "lead_id": e.ids["lead2"]}, http.StatusCreated)
+	newReviewUnit(t, adm, "team_uno", "Team uno", e.ids["lead1"], e.ids["lead1"])
+	newReviewUnit(t, adm, "team_due", "Team due", e.ids["lead2"], e.ids["lead2"])
 	for key, team := range map[string]string{"tipo_uno": "team_uno", "tipo_due": "team_due"} {
 		tp := "quest_uno"
 		if team == "team_due" {

@@ -28,7 +28,7 @@ test("dossier: risposta precompilata con la fonte, da rivedere quando il dato ca
   await call(admin, "PUT", `/api/v1/fields/${campo}/types/project`, {});
 
   const cfg = await call(admin, "GET", "/api/v1/review-config");
-  const team = cfg.types.find((x: { key: string }) => x.key === "compliance_opinion").team as string;
+  const team = cfg.types.find((x: { key: string }) => x.key === "compliance_opinion").unit_key as string;
   const tpl = `dossier_${sfx}`;
   await call(admin, "PUT", `/api/v1/review-config/templates/${tpl}/draft`, {
     definition: {

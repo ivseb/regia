@@ -190,7 +190,7 @@ func (d *Definition) checkRefs(ctx context.Context, tx pgx.Tx) ([]engine.Problem
 		p := fmt.Sprintf("items[%d].verification", i)
 		if it.Verification.Team != "" {
 			var ok bool
-			if err := tx.QueryRow(ctx, "select exists (select 1 from review_teams where key = $1 and not archived)", it.Verification.Team).Scan(&ok); err != nil {
+			if err := tx.QueryRow(ctx, "select exists (select 1 from org_units where (code = $1 or id::text = $1) and kind <> 'supplier' and not archived)", it.Verification.Team).Scan(&ok); err != nil {
 				return nil, err
 			}
 			if !ok {
@@ -711,7 +711,8 @@ func (s *Service) applyCatalog(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			CatalogVersion: version, CatalogItemKey: it.Key, BaselineKey: baseline, Method: it.Verification.Method,
 			Check: it.Verification.Check, Criterion: it.Verification.Criterion, VerifierRole: it.Verification.Role, ReviewID: opt.ReviewID}
 		if it.Verification.Team != "" {
-			err := tx.QueryRow(ctx, "select id::text from review_teams where key = $1", it.Verification.Team).Scan(&in.VerifierTeamID)
+			var err error
+			in.VerifierTeamID, err = verifierUnit(ctx, tx, it.Verification.Team, false)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return in, engine.NotFound("verification", "team", "team valutatore %q inesistente", it.Verification.Team)
 			}

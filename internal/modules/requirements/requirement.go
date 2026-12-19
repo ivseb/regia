@@ -97,7 +97,7 @@ type Info struct {
 	Check         *string `json:"verification_check"`
 	Criterion     string  `json:"verification_criterion"`
 	VerifierTeam  *string `json:"verifier_team"`
-	VerifierTeamK *string `json:"verifier_team_key"`
+	VerifierTeamK *string `json:"verifier_team_key"` // codice dell'unità, o il suo id se non ne ha
 	VerifierRole  *string `json:"verifier_role"`
 	VerifierRoleN *string `json:"verifier_role_name"`
 	CreatedAt     string  `json:"created_at"`
@@ -121,7 +121,7 @@ const selectInfo = `
 	       x.catalog_key, (select c.name from requirement_catalogs c where c.key = x.catalog_key and c.version = x.catalog_version),
 	       x.catalog_version, x.catalog_item_key, x.baseline_key,
 	       x.verification_method, x.verification_check, x.verification_criterion,
-	       t.name, t.key, x.verifier_role, (select r.name from roles r where r.key = x.verifier_role),
+	       t.name, coalesce(t.code, t.id::text), x.verifier_role, (select r.name from roles r where r.key = x.verifier_role),
 	       to_char(x.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
 	       x.project_id::text, pe.ref, pe.title, (select we.ref from elements we where we.id = x.work_package_id)
 	from ext_requirement x
@@ -130,7 +130,7 @@ const selectInfo = `
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 	left join elements re on (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = x.request_id
 	left join elements pe on (pe.confidential_root_id is null or conf_viewer_ok(pe.confidential_root_id)) and pe.tenant_id = x.tenant_id and pe.id = x.project_id
-	left join review_teams t on t.tenant_id = x.tenant_id and t.id = x.verifier_team_id
+	left join org_units t on t.tenant_id = x.tenant_id and t.id = x.verifier_unit_id
 	where x.element_id = $1`
 
 func loadInfo(ctx context.Context, tx pgx.Tx, id string) (*Info, error) {
@@ -337,18 +337,18 @@ func verifierNames(ctx context.Context, tx pgx.Tx, elementID string) ([]string, 
 }
 
 // AlignVerifier riallinea il team verificatore del requisito dopo un cambio del ruolo dalla scheda
-// dei ruoli (rotta degli stakeholder): se ora il ruolo lo ha soltanto il gruppo di un team
-// valutatore, quel team diventa il verificatore del requisito, così modifica e card dicono lo
-// stesso. Negli altri casi (persone scelte a mano) la card legge comunque chi ha il ruolo.
+// dei ruoli (rotta degli stakeholder): se ora il ruolo lo ha soltanto un'unità, quell'unità diventa
+// il verificatore del requisito, così modifica e card dicono lo stesso. Negli altri casi (persone
+// scelte a mano) la card legge comunque chi ha il ruolo.
 func AlignVerifier(ctx context.Context, tx pgx.Tx, elementID string) error {
-	_, err := tx.Exec(ctx, `update ext_requirement x set verifier_team_id = t.id, verifier_role = null
-		from review_teams t
+	_, err := tx.Exec(ctx, `update ext_requirement x set verifier_unit_id = t.id, verifier_role = null
+		from org_units t
 		where x.element_id = $1 and t.tenant_id = x.tenant_id
 		  and (select count(*) from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
 		       where sh.element_id = $1) = 1
-		  and t.group_id = (select sh.group_id from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
-		       where sh.element_id = $1 and sh.group_id is not null limit 1)
-		  and x.verifier_team_id is distinct from t.id`, elementID, RoleVerifier)
+		  and t.id = (select sh.holder_unit_id from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
+		       where sh.element_id = $1 and sh.holder_unit_id is not null limit 1)
+		  and x.verifier_unit_id is distinct from t.id`, elementID, RoleVerifier)
 	return err
 }
 
@@ -402,7 +402,7 @@ type CreateInput struct {
 	Method       string `json:"verification_method"`
 	Check        string `json:"verification_check"`
 	Criterion    string `json:"verification_criterion"`
-	VerifierTeam string `json:"verifier_team"` // chiave o id del team valutatore
+	VerifierTeam string `json:"verifier_team"` // codice o id dell'unità che verifica
 	VerifierRole string `json:"verifier_role"`
 }
 
@@ -427,8 +427,7 @@ func (in *CreateInput) verifier(ctx context.Context, tx pgx.Tx) (string, error) 
 		}
 		return "", nil
 	}
-	var id string
-	err := tx.QueryRow(ctx, "select id::text from review_teams where (key = $1 or id::text = $1) and not archived", in.VerifierTeam).Scan(&id)
+	id, err := verifierUnit(ctx, tx, in.VerifierTeam, true)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", engine.NotFound("verifier_team", "team", "team valutatore inesistente")
 	}
@@ -599,7 +598,7 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	category := info.Category
 	set(&category, in.Category)
 	if _, err := tx.Exec(ctx, `update ext_requirement set category = $2, verification_method = $3, verification_check = $4, verification_criterion = $5,
-		verifier_team_id = $6, verifier_role = $7 where element_id = $1`,
+		verifier_unit_id = $6, verifier_role = $7 where element_id = $1`,
 		el.ID, category, ci.Method, sqlval.Nullable(ci.Check), ci.Criterion, sqlval.Nullable(teamID), sqlval.Nullable(ci.VerifierRole)); err != nil {
 		return nil, err
 	}
@@ -609,11 +608,7 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 			return nil, err
 		}
 		if teamID != "" {
-			var group string
-			if err := tx.QueryRow(ctx, "select group_id::text from review_teams where id = $1", teamID).Scan(&group); err != nil {
-				return nil, err
-			}
-			if err := setRole(ctx, tx, actor, el.ID, RoleVerifier, "", group); err != nil {
+			if err := setUnitRole(ctx, tx, actor, el.ID, RoleVerifier, teamID); err != nil {
 				return nil, err
 			}
 		} else {
@@ -626,7 +621,7 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 				return nil, err
 			}
 			for _, h := range hs {
-				if err := setRole(ctx, tx, actor, el.ID, RoleVerifier, h.member, h.group); err != nil {
+				if err := h.assign(ctx, tx, actor, el.ID, RoleVerifier); err != nil {
 					return nil, err
 				}
 			}
@@ -975,7 +970,7 @@ func (s *Service) notifyRole(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	var groups []string
 	for _, h := range hs {
-		members, groups = append(members, h.member), append(groups, h.group)
+		members, groups = append(append(members, h.member), h.people...), append(groups, h.group)
 	}
 	_, err = notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindRequirement, ElementID: elementID, ActorID: actor.MemberID,
 		Members: members, Groups: groups, Payload: payload})

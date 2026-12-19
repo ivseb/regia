@@ -8,15 +8,14 @@ import (
 
 // updates sono le riassegnazioni dirette: $1 è chi lascia, $2 chi subentra.
 var updates = map[string]string{
-	KindControl:    `update ext_control set owner_id = $2 where owner_id = $1`,
-	KindTeam:       `update org_units set manager_id = $2 where kind = 'team' and manager_id = $1 and not archived`,
-	KindSpace:      `update spaces set lead_id = $2 where lead_id = $1 and not archived`,
-	KindUnit:       `update org_units set manager_id = $2 where kind <> 'team' and manager_id = $1 and not archived`,
-	KindReviewTeam: `update review_teams set lead_id = $2 where lead_id = $1 and not archived`,
+	KindControl: `update ext_control set owner_id = $2 where owner_id = $1`,
+	KindTeam:    `update org_units set manager_id = $2 where kind = 'team' and manager_id = $1 and not archived`,
+	KindSpace:   `update spaces set lead_id = $2 where lead_id = $1 and not archived`,
+	KindUnit:    `update org_units set manager_id = $2 where kind <> 'team' and manager_id = $1 and not archived`,
 }
 
 // Reassign passa a chi subentra ciò che si riassegna con un solo aggiornamento (controlli senza il modulo,
-// team, spazi, unità, team valutatori) e dice quante righe sono passate.
+// team, spazi, unità) e dice quante righe sono passate.
 func Reassign(ctx context.Context, tx pgx.Tx, kind, from, to string) (int, error) {
 	tag, err := tx.Exec(ctx, updates[kind], from, to)
 	if err != nil {

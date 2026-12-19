@@ -47,7 +47,7 @@ func TestAIGRC(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, in := range map[string]tenant.MemberInput{
-		"co":     {Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}},
+		"co":     {Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}, Units: []string{"compliance"}},
 		"owner":  {Roles: []string{"editor"}},
 		"im":     {Roles: []string{"incident_manager", "editor"}, Groups: []string{"Incident management"}},
 		"ed":     {Roles: []string{"editor"}},

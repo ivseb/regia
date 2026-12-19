@@ -10,8 +10,6 @@ import {
   type Problem,
   type QTemplate,
   type ReviewConfig,
-  type ReviewTeam,
-  type ReviewTeamInput,
   type ReviewType,
   type ReviewTypeInput,
   type ReviewView,
@@ -69,8 +67,6 @@ export const reviewsApi = {
 
   config: () => call<ReviewConfig>("GET", rc),
   exportUrl: () => `/api/v1${rc}/export`,
-  createTeam: (t: ReviewTeamInput) => call<ReviewTeam>("POST", `${rc}/teams`, t),
-  updateTeam: (id: string, t: ReviewTeamInput) => call<ReviewTeam>("PATCH", `${rc}/teams/${q(id)}`, t),
   createType: (t: ReviewTypeInput) => call<ReviewType>("POST", `${rc}/types`, t),
   updateType: (id: string, t: ReviewTypeInput) => call<ReviewType>("PATCH", `${rc}/types/${q(id)}`, t),
   template: (key: string) => call<QTemplate>("GET", `${rc}/templates/${q(key)}`),

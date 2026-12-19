@@ -290,7 +290,6 @@ function Summary({ r }: { r: InvolveResult }) {
       </p>
       <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5">
         {r.team_new && <li>{t("settings.coinvolgi.sintesi.newTeam", { team: r.team })}</li>}
-        {r.review?.review_team_new && <li>{t("settings.coinvolgi.sintesi.assessorTeam", { team: r.team })}</li>}
         {r.review && (
           <li>
             {t(
@@ -312,8 +311,8 @@ function Summary({ r }: { r: InvolveResult }) {
         </li>
         <li>{t("settings.coinvolgi.sintesi.versione", { n: r.version, process: r.rule.process_name })}</li>
       </ul>
-      {r.warnings.includes("group_empty") && (
-        <p className="m-0 text-[13px] text-muted">{t("settings.coinvolgi.sintesi.emptyGroup", { team: r.team })}</p>
+      {r.warnings.includes("team_empty") && (
+        <p className="m-0 text-[13px] text-muted">{t("settings.coinvolgi.sintesi.emptyTeam", { team: r.team })}</p>
       )}
       <p className="m-0 text-[13px] text-muted">{t("settings.coinvolgi.sintesi.started_f_pl")}</p>
     </div>

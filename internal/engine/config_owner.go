@@ -128,7 +128,9 @@ func LoadConfigScope(ctx context.Context, tx pgx.Tx, a Actor) (*ConfigScope, err
 	}
 	// Il responsabile di un team valutatore lo è, in modo implicito, dei suoi tipi e dei
 	// modelli che solo i suoi team usano.
-	trows, err := tx.Query(ctx, `select id::text, key from review_teams where lead_id = $1::uuid and not archived`, a.MemberID)
+	trows, err := tx.Query(ctx, `select u.id::text, coalesce(u.code, u.id::text) from org_units u
+		where u.manager_id = $1::uuid and not u.archived
+		  and exists (select 1 from review_types y where y.tenant_id = u.tenant_id and y.unit_id = u.id)`, a.MemberID)
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +151,7 @@ func LoadConfigScope(ctx context.Context, tx pgx.Tx, a Actor) (*ConfigScope, err
 	if len(ids) == 0 {
 		return c, nil
 	}
-	yrows, err := tx.Query(ctx, `select key from review_types where team_id::text = any($1)`, ids)
+	yrows, err := tx.Query(ctx, `select key from review_types where unit_id::text = any($1)`, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +165,7 @@ func LoadConfigScope(ctx context.Context, tx pgx.Tx, a Actor) (*ConfigScope, err
 	// Un modello usato anche da un team di un altro responsabile non è del solo team: serve
 	// essere responsabile di tutti i team che lo usano.
 	mrows, err := tx.Query(ctx, `select template_key from review_types group by template_key
-		having bool_and(team_id::text = any($1))`, ids)
+		having bool_and(unit_id::text = any($1))`, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -376,18 +378,18 @@ func implicitLeads(ctx context.Context, tx pgx.Tx, f ConfigOwnerFilter) ([]Confi
 		return nil, nil
 	}
 	rows, err := tx.Query(ctx, `
-		select 'review_type', y.key, y.name, t.lead_id::text, m.display_name
-		from review_types y join review_teams t on t.tenant_id = y.tenant_id and t.id = y.team_id
-		join members m on m.tenant_id = t.tenant_id and m.id = t.lead_id
-		where t.lead_id is not null and not y.archived
+		select 'review_type', y.key, y.name, t.manager_id::text, m.display_name
+		from review_types y join org_units t on t.tenant_id = y.tenant_id and t.id = y.unit_id
+		join members m on m.tenant_id = t.tenant_id and m.id = t.manager_id
+		where t.manager_id is not null and not y.archived
 		union all
 		select 'review_template', y.template_key, coalesce((select q.name from questionnaire_templates q where q.key = y.template_key order by q.version desc limit 1), y.template_key),
-		       t.lead_id::text, m.display_name
-		from review_types y join review_teams t on t.tenant_id = y.tenant_id and t.id = y.team_id
-		join members m on m.tenant_id = t.tenant_id and m.id = t.lead_id
-		where t.lead_id is not null and not y.archived
-		  and not exists (select 1 from review_types y2 join review_teams t2 on t2.tenant_id = y2.tenant_id and t2.id = y2.team_id
-		                  where y2.template_key = y.template_key and t2.lead_id is distinct from t.lead_id)
+		       t.manager_id::text, m.display_name
+		from review_types y join org_units t on t.tenant_id = y.tenant_id and t.id = y.unit_id
+		join members m on m.tenant_id = t.tenant_id and m.id = t.manager_id
+		where t.manager_id is not null and not y.archived
+		  and not exists (select 1 from review_types y2 join org_units t2 on t2.tenant_id = y2.tenant_id and t2.id = y2.unit_id
+		                  where y2.template_key = y.template_key and t2.manager_id is distinct from t.manager_id)
 		order by 1, 2`)
 	if err != nil {
 		return nil, err

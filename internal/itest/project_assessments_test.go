@@ -42,7 +42,7 @@ func TestProjectAssessments(t *testing.T) {
 	for _, m := range []struct{ name, group string }{{"sec", "Sicurezza"}, {"arc", "Architetture"}, {"lead", ""}} {
 		in := tenant.MemberInput{TenantSlug: slug, Email: m.name + "@" + slug + ".test", Name: m.name, Password: testPassword, Roles: []string{"viewer"}}
 		if m.group != "" {
-			in.Roles, in.Groups = []string{"assessor"}, []string{m.group}
+			in.Roles, in.Groups, in.Units = []string{"assessor"}, []string{m.group}, reviewUnitOfGroup(m.group)
 		}
 		if _, err := tenant.AddMember(ctx, d, in); err != nil {
 			t.Fatal(err)

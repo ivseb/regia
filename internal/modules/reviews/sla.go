@@ -111,9 +111,13 @@ func (s *Service) CheckSLATenant(ctx context.Context, tx pgx.Tx) (SLAReport, err
 		late := cal.Late(due, today)
 		dueStr := due.Format(time.DateOnly)
 		base := map[string]any{"team": r.Team, "due": dueStr}
+		team, err := unitMembers(ctx, tx, r.UnitID)
+		if err != nil {
+			return rep, err
+		}
 		switch {
 		case late == 0 && r.RemindedAt == nil && !cal.AddWorkdays(today, r.ReminderDays).Before(due):
-			if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindSLA, ElementID: r.ID, Groups: []string{r.GroupID},
+			if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindSLA, ElementID: r.ID, Members: team,
 				Payload: with(base, "event", "reminder")}); err != nil {
 				return rep, err
 			}
@@ -123,7 +127,7 @@ func (s *Service) CheckSLATenant(ctx context.Context, tx pgx.Tx) (SLAReport, err
 			rep.Reminders++
 		case late > 0 && r.OverdueNotifiedAt == nil:
 			// Al team e a chi segue la valutazione (chi compila, il responsabile).
-			if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindSLA, ElementID: r.ID, Groups: []string{r.GroupID},
+			if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindSLA, ElementID: r.ID, Members: team,
 				Followers: true, Payload: with(base, "event", "overdue")}); err != nil {
 				return rep, err
 			}

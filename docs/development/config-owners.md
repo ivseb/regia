@@ -28,7 +28,7 @@ Chiavi degli oggetti: la chiave del processo, del modello, del tipo, del catalog
 2. Il permesso globale dell'area: `process.admin` (processi e valutazioni), `requirements.admin`, `devsecops.admin`, `portfolio.admin` (portale e governance).
 3. Un incarico sull'area intera (`kind` e `key` vuoti).
 4. Un incarico sull'oggetto.
-5. Solo per le valutazioni: il responsabile (`lead_id`) di un team valutatore è responsabile implicito dei **tipi** del suo team e dei **modelli** usati solo da tipi dei team che guida.
+5. Solo per le valutazioni: il responsabile dell'unità che valuta (`org_units.manager_id`) è responsabile implicito dei **tipi** di quell'unità e dei **modelli** usati solo da tipi delle unità che dirige.
 
 Le approvazioni non hanno un permesso unico: lo decide `approval.AdminPerm` per l'iter, e `approval.CanAdministerIn` ci aggiunge gli incarichi.
 

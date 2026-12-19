@@ -30,8 +30,8 @@ var roles = []struct{ key, name string }{
 	{RoleLead, "Responsabile del team valutatore"},
 }
 
-// Package è la configurazione delle valutazioni in JSON: gruppi da creare, team, modelli
-// di questionario, tipi e modifiche ai processi (regole e gate). È il formato del
+// Package è la configurazione delle valutazioni in JSON: gruppi da creare, unità che valutano,
+// modelli di questionario, tipi e modifiche ai processi (regole e gate). È il formato del
 // pacchetto di partenza e dell'export.
 type Package struct {
 	Format         string            `json:"format"`
@@ -45,13 +45,15 @@ type Package struct {
 	ProcessPatches []ProcessPatch    `json:"process_patches,omitempty"`
 }
 
+// PackageTeam è un'unità dell'albero che valuta (il codice è la chiave). Group, se c'è, elenca le persone
+// da aggiungere come membri alla creazione; SLA e escalation sono i valori dei tipi che non ne indicano di propri.
 type PackageTeam struct {
 	Key            string `json:"key"`
 	Name           string `json:"name"`
 	Description    string `json:"description,omitempty"`
-	Group          string `json:"group"`
-	SLADays        int    `json:"sla_days"`
-	ReminderDays   int    `json:"reminder_days"`
+	Group          string `json:"group,omitempty"`
+	SLADays        int    `json:"sla_days,omitempty"`
+	ReminderDays   int    `json:"reminder_days,omitempty"`
 	EscalationDays int    `json:"escalation_days,omitempty"`
 }
 
@@ -72,6 +74,10 @@ type PackageType struct {
 	Deciders    string    `json:"deciders,omitempty"`
 	Outcomes    []Outcome `json:"outcomes,omitempty"`
 	OwnerRoles  []string  `json:"owner_roles,omitempty"`
+	// SLA, sollecito ed escalation del tipo, in giorni lavorativi (0 = valore dell'unità nel pacchetto o di default).
+	SLADays        int `json:"sla_days,omitempty"`
+	ReminderDays   int `json:"reminder_days,omitempty"`
+	EscalationDays int `json:"escalation_days,omitempty"`
 	// OutputFields: i campi che la valutazione scrive alla conclusione (exits.go); assenti = invariati.
 	OutputFields []OutputField `json:"output_fields,omitempty"`
 }
@@ -129,22 +135,12 @@ func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *
 			return nil, err
 		}
 	}
+	teamSLA := map[string]PackageTeam{}
 	for _, t := range p.Teams {
-		name, desc, group := t.Name, t.Description, t.Group
-		sla, rem, esc := t.SLADays, t.ReminderDays, t.EscalationDays
-		if sla == 0 {
-			sla = 5
-		}
-		in := TeamInput{Key: t.Key, Name: &name, Description: &desc, Group: &group, SLADays: &sla, ReminderDays: &rem, EscalationDays: &esc}
-		if _, err := s.team(ctx, tx, t.Key); errors.Is(err, engine.ErrNotFound) {
-			if _, err := s.createTeam(ctx, tx, actor, in); err != nil {
-				return nil, fmt.Errorf("team %s: %w", t.Key, err)
-			}
-		} else if err != nil {
-			return nil, err
-		} else if _, err := s.UpdateTeam(ctx, tx, actor, t.Key, in); err != nil {
+		if err := ensureTeamUnit(ctx, tx, t); err != nil {
 			return nil, fmt.Errorf("team %s: %w", t.Key, err)
 		}
+		teamSLA[t.Key] = t
 		res.Teams = append(res.Teams, t.Key)
 	}
 	for _, t := range p.Templates {
@@ -176,6 +172,7 @@ func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *
 		if t.Deciders != "" {
 			in.Deciders = &t.Deciders
 		}
+		in.SLADays, in.ReminderDays, in.EscalationDays = packageTimes(t, teamSLA[t.Team])
 		if _, err := s.reviewType(ctx, tx, t.Key); errors.Is(err, engine.ErrNotFound) {
 			if _, err := s.createType(ctx, tx, actor, in); err != nil {
 				return nil, fmt.Errorf("tipo %s: %w", t.Key, err)
@@ -200,6 +197,68 @@ func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *
 	}
 	return res, auditCfg(ctx, tx, actor, "review_config.import", "review_config", "", map[string]any{
 		"teams": len(res.Teams), "templates": len(res.Templates), "types": len(res.Types), "processes": res.Processes})
+}
+
+func derefInt(p *int) int {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
+// packageTimes: i tempi del tipo, o in mancanza quelli dell'unità nel pacchetto.
+func packageTimes(t PackageType, u PackageTeam) (sla, rem, esc *int) {
+	pick := func(own, fallback int) *int {
+		switch {
+		case own != 0:
+			return &own
+		case fallback != 0:
+			return &fallback
+		}
+		return nil
+	}
+	return pick(t.SLADays, u.SLADays), pick(t.ReminderDays, u.ReminderDays), pick(t.EscalationDays, u.EscalationDays)
+}
+
+// ensureTeamUnit trova l'unità con quel codice o la crea (di tipo department, per non finire negli elenchi dei team di consegna) senza padre; se il pacchetto
+// indica un gruppo, le sue persone diventano membri di un'unità appena creata.
+func ensureTeamUnit(ctx context.Context, tx pgx.Tx, t PackageTeam) error {
+	if !keyRe.MatchString(t.Key) {
+		return engine.InvalidValue("key", "chiave non valida (minuscole, cifre e _)")
+	}
+	if n := strings.TrimSpace(t.Name); n == "" || len(n) > 120 {
+		return engine.TooLong("name", 120, "nome del team obbligatorio (massimo 120 caratteri)")
+	}
+	var id string
+	err := tx.QueryRow(ctx, `select id::text from org_units where code = $1 and kind <> 'supplier'`, t.Key).Scan(&id)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	// Un'unità con lo stesso nome c'è già: prende il codice, senza duplicati.
+	err = tx.QueryRow(ctx, `update org_units set code = $1 where id = (select id from org_units where kind in ('team', 'department')
+		and lower(name) = lower($2) and code is null order by (kind = 'team') desc, archived, created_at limit 1) returning id::text`, t.Key, strings.TrimSpace(t.Name)).Scan(&id)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	id = db.NewID()
+	if _, err := tx.Exec(ctx, `insert into org_units (tenant_id, id, name, kind, code) values (app_tenant(), $1, $2, 'department', $3)`,
+		id, strings.TrimSpace(t.Name), t.Key); err != nil {
+		return dbErr(err)
+	}
+	if t.Group == "" {
+		return nil
+	}
+	_, err = tx.Exec(ctx, `insert into unit_members (tenant_id, unit_id, member_id)
+		select app_tenant(), $1, g.member_id from groups gr, group_effective_members(gr.id) g(member_id)
+		join members m on m.id = g.member_id and m.member_type <> 'supplier'
+		where lower(gr.name) = lower($2) on conflict do nothing`, id, t.Group)
+	return err
 }
 
 // applyPatch aggiunge al processo ciò che manca e pubblica una nuova versione. Non fa nulla
@@ -277,15 +336,7 @@ func (s *Service) Export(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*P
 		if t.Archived {
 			continue
 		}
-		esc := 0
-		if t.EscalationDays != nil {
-			esc = *t.EscalationDays
-		}
-		p.Teams = append(p.Teams, PackageTeam{Key: t.Key, Name: t.Name, Description: t.Description, Group: t.Group,
-			SLADays: t.SLADays, ReminderDays: t.ReminderDays, EscalationDays: esc})
-		if !slices.Contains(p.Groups, t.Group) {
-			p.Groups = append(p.Groups, t.Group)
-		}
+		p.Teams = append(p.Teams, PackageTeam{Key: t.Key, Name: t.Name})
 	}
 	rows, err := tx.Query(ctx, `select key, definition, notes from questionnaire_templates where status = 'published' order by key`)
 	if err != nil {
@@ -309,13 +360,13 @@ func (s *Service) Export(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*P
 		}
 		var teamKey string
 		for _, tm := range teams {
-			if tm.ID == t.TeamID {
+			if tm.ID == t.UnitID {
 				teamKey = tm.Key
 			}
 		}
 		p.Types = append(p.Types, PackageType{Key: t.Key, Name: t.Name, Description: t.Description, Team: teamKey, Scope: t.Scope,
 			TemplateKey: t.TemplateKey, Mandatory: t.Mandatory, Deciders: t.Deciders, Outcomes: t.Outcomes, OwnerRoles: t.OwnerRoles,
-			OutputFields: t.OutputFields})
+			OutputFields: t.OutputFields, SLADays: t.SLADays, ReminderDays: t.ReminderDays, EscalationDays: derefInt(t.EscalationDays)})
 	}
 	return p, nil
 }
@@ -389,5 +440,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if _, err := s.Import(ctx, tx, actor, p, true); err != nil {
 		return fmt.Errorf("pacchetto delle valutazioni: %w", err)
 	}
-	return exec(`update review_teams set lead_id = $1 where lead_id is null`, adminMemberID)
+	// Il responsabile delle unità che valutano è l'amministratore, finché non se ne indica un altro.
+	return exec(`update org_units u set manager_id = $1 where u.manager_id is null and u.kind in ('team', 'department')
+		and exists (select 1 from review_types y where y.tenant_id = u.tenant_id and y.unit_id = u.id)`, adminMemberID)
 }

@@ -174,9 +174,10 @@ func ElementTypes(ctx context.Context, tx pgx.Tx) (int, error) {
 	return count(ctx, tx, `select count(*) from element_types`)
 }
 
-// ActiveReviewTeams conta i team di valutazione non archiviati.
+// ActiveReviewTeams conta le unità non archiviate che valutano per almeno un tipo di valutazione.
 func ActiveReviewTeams(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from review_teams where not archived`)
+	return count(ctx, tx, `select count(*) from org_units u where not u.archived
+		and exists (select 1 from review_types y where y.tenant_id = u.tenant_id and y.unit_id = u.id)`)
 }
 
 // ActiveReviewTypes conta i tipi di valutazione non archiviati.
@@ -189,10 +190,12 @@ func ActivePolicies(ctx context.Context, tx pgx.Tx) (int, error) {
 	return count(ctx, tx, `select count(*) from approval_policies where active and stage not like '@%'`)
 }
 
-// ReviewTeamsWithoutMembers conta i team di valutazione non archiviati senza membri.
+// ReviewTeamsWithoutMembers conta le unità che valutano, non archiviate, senza membri.
 func ReviewTeamsWithoutMembers(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from review_teams t where not archived and not exists
-		(select 1 from group_members g where g.group_id = t.group_id)`)
+	return count(ctx, tx, `select count(*) from org_units u where not u.archived
+		and exists (select 1 from review_types y where y.tenant_id = u.tenant_id and y.unit_id = u.id)
+		and not exists (select 1 from unit_members m where m.tenant_id = u.tenant_id and m.unit_id = u.id
+		  and (m.valid_to is null or m.valid_to >= current_date))`)
 }
 
 // RequestReviewTypeKeys elenca le chiavi dei tipi di valutazione di richiesta o di impatto non archiviati.

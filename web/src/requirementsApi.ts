@@ -271,7 +271,7 @@ export type RequirementConfig = {
   catalogs: CatalogSummary[];
   settings: RequirementSettings;
   policy: { id: string; name: string; rules: PolicyRule[] };
-  teams: { id: string; key: string; name: string; group: string; archived: boolean }[];
+  teams: { id: string; key: string; name: string; members: number; archived: boolean }[];
   roles: { key: string; name: string }[];
   statuses: Record<CellStatus, string>;
   can_edit: boolean;

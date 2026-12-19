@@ -104,9 +104,9 @@ I moduli aggiungono campi con `eng.QueryField(engine.QueryField{...})`: nomi, so
   - i passaggi di fase sono quelli del motore: `POST /api/v1/elements/{id}/transitions`.
 - **Inbox:** `GET /api/v1/reviews/inbox` → `{"compile": [...], "team": [...]}`, per scadenza.
 - **Configurazione** (scrittura con `process.admin`, lettura con `element.read`):
-  - `GET /api/v1/review-config`: team, tipi, modelli, gruppi, esiti di default;
-  - team: `POST /api/v1/review-config/teams`, `PATCH /api/v1/review-config/teams/{id o chiave}` (`group_id` o `group`, `lead_id`, `sla_days`, `reminder_days`, `escalation_days` con 0 = mai, `archived`);
-  - tipi: `POST /api/v1/review-config/types`, `PATCH /api/v1/review-config/types/{id o chiave}` (`team_id` o `team`, `scope`, `template_key`, `mandatory`, `outcomes`, `deciders`, `owner_roles`, `archived`);
+  - `GET /api/v1/review-config`: tipi, modelli, esiti di default;
+  - il team che valuta è un'**unità dell'albero** (di solito di tipo team, `org_units`): il suo responsabile è il responsabile dell'unità, chi valuta sono i suoi membri (`unit_members` in corso di validità). Non c'è più una tabella a parte: membri e responsabile si gestiscono in Organizzazione → Struttura;
+  - tipi: `POST /api/v1/review-config/types`, `PATCH /api/v1/review-config/types/{id o chiave}` (`unit_id` o `team` con codice o nome dell'unità, `scope`, `template_key`, `mandatory`, `outcomes`, `deciders`, `owner_roles`, `sla_days`, `reminder_days`, `escalation_days` con 0 = mai, `archived`): SLA, sollecito ed escalation stanno sul tipo;
   - modelli: `GET /api/v1/review-config/templates/{chiave}`, `GET …/versions/{n}`, `PUT` e `DELETE …/draft`, `POST …/publish`, `POST /api/v1/review-config/templates/validate` con `{"definition"}`;
   - export e import: `GET /api/v1/review-config/export`, `POST /api/v1/review-config/import?publish=true` (formato `regia.reviews/v1`).
 - **Regole di processo:** azioni `open_review` (`ref` = tipo, `when` = condizione sui fatti di ciascun impatto nel perimetro corrente della richiesta), `sync_reviews` (sull'impatto), `review_stage` (`ref` = `compile`, `submitted`, `exam`, `clarification`, `cancelled`).

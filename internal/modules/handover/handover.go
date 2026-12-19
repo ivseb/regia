@@ -22,13 +22,12 @@ const (
 	KindSpace      = "space"
 	KindUnit       = "unit"
 	KindAssignment = "assignment" // incarico su un'unità (ruolo sul suo lavoro)
-	KindReviewTeam = "review_team"
 	KindConfig     = "config"
 	KindDelegation = "delegation"
 )
 
 // Kinds: le voci nell'ordine in cui si mostrano.
-var Kinds = []string{KindRole, KindControl, KindApproval, KindBody, KindTeam, KindSpace, KindUnit, KindAssignment, KindReviewTeam, KindConfig, KindDelegation}
+var Kinds = []string{KindRole, KindControl, KindApproval, KindBody, KindTeam, KindSpace, KindUnit, KindAssignment, KindConfig, KindDelegation}
 
 // Item è una cosa che resta alla persona.
 type Item struct {
@@ -87,7 +86,6 @@ var queries = map[string]string{
 		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 		where ra.member_id = $1 and ra.revoked_at is null and ra.origin <> 'idp' and assignment_active(ra.valid_from, ra.expires_at)
 		order by lower(u.name), lower(r.name)`,
-	KindReviewTeam: `select id::text, key, name, '' from review_teams where lead_id = $1 and not archived order by lower(name)`,
 	KindConfig: `select id::text, key, case when kind = '' then '' else kind end, area
 		from config_assignments where member_id = $1 order by area, kind, key`,
 	// Sostituzioni in corso o future in cui fa da sostituto: chi la nomina resterebbe scoperto.

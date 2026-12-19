@@ -155,7 +155,7 @@ func (s *Server) projectConfig(w http.ResponseWriter, r *http.Request, p *auth.P
 				if t.Template != nil {
 					tpl = *t.Template
 				}
-				out.Reviews = append(out.Reviews, projectReview{Key: t.Key, Name: t.Name, Scope: t.Scope, Mandatory: t.Mandatory, Team: t.Team, Template: tpl, CanEdit: t.CanEdit})
+				out.Reviews = append(out.Reviews, projectReview{Key: t.Key, Name: t.Name, Scope: t.Scope, Mandatory: t.Mandatory, Team: t.Unit, Template: tpl, CanEdit: t.CanEdit})
 			}
 			switch {
 			case slices.Contains(models, "regulated_sdlc") && len(out.Reviews) > 0:

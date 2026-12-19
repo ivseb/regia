@@ -382,7 +382,7 @@ const countsSQL = `
 	                 where p.status = 'accepted' and r2.stage = 'concluded' and r2.superseded_by is null and %s), 0)::int,
 	       coalesce(array_agg(distinct t.name) filter (where t.name is not null), '{}')
 	from ext_review r
-	join review_teams t on t.tenant_id = r.tenant_id and t.id = r.team_id
+	join org_units t on t.tenant_id = r.tenant_id and t.id = r.unit_id
 	where r.stage <> 'cancelled' and r.superseded_by is null and %s`
 
 func (s *Service) counts(ctx context.Context, tx pgx.Tx, col, id string, f engine.Facts) error {

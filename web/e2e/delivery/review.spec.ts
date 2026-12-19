@@ -70,7 +70,7 @@ test("valutazione a punteggio: cosa scrive sull'elemento e forzatura motivata", 
 }) => {
   const { req: admin } = await apiAs(playwright, baseURL!, "admin");
   const cfg = await call(admin, "GET", "/api/v1/review-config");
-  const team = cfg.types.find((x: { key: string }) => x.key === "compliance_opinion").team as string;
+  const team = cfg.types.find((x: { key: string }) => x.key === "compliance_opinion").unit_key as string;
   const fields = await call(admin, "GET", "/api/v1/types/business_request/fields");
   const urgenza = fields.items.find((f: { key: string }) => f.key === "urgenza");
   const options = urgenza.options.map((o: { name: string }) => o.name) as string[];

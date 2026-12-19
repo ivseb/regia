@@ -36,7 +36,7 @@ func TestAssessmentsDossier(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: "arch@" + slug + ".test", Name: "arch",
-		Password: testPassword, Roles: []string{"assessor"}, Groups: []string{"Architetture"}}); err != nil {
+		Password: testPassword, Roles: []string{"assessor"}, Groups: []string{"Architetture"}, Units: []string{"architecture"}}); err != nil {
 		t.Fatal(err)
 	}
 	eng := engine.New()

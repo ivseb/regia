@@ -35,8 +35,7 @@ type reviewRow struct {
 	ID, Key, Title  string
 	TypeID, TypeKey string
 	TypeName, Scope string
-	TeamID, Team    string
-	GroupID         string
+	UnitID, Team    string
 	LeadID          *string
 	SLADays         int
 	Deciders        string
@@ -92,10 +91,10 @@ type AnswerAI struct {
 }
 
 const selectReview = `
-	select e.id, e.ref, e.title, rt.id, rt.key, rt.name, rt.scope, t.id, t.name, t.group_id, t.lead_id,
-	       t.sla_days, rt.deciders, rt.outcomes, x.template_id, coalesce(x.request_id, x.project_id), coalesce(x.impact_id, x.work_package_id), x.mandatory, x.stage, x.answers,
+	select e.id, e.ref, e.title, rt.id, rt.key, rt.name, rt.scope, t.id, t.name, t.manager_id,
+	       rt.sla_days, rt.deciders, rt.outcomes, x.template_id, coalesce(x.request_id, x.project_id), coalesce(x.impact_id, x.work_package_id), x.mandatory, x.stage, x.answers,
 	       x.submitted_at, x.due_on, x.paused_on, x.outcome, x.outcome_label, x.outcome_polarity, x.decision_note, x.decided_at,
-	       x.decided_by, x.superseded_by, x.opened_by_rule, x.required_missing, t.escalation_days, t.reminder_days,
+	       x.decided_by, x.superseded_by, x.opened_by_rule, x.required_missing, rt.escalation_days, rt.reminder_days,
 	       x.reminded_at, x.overdue_notified_at, x.escalated_at, coalesce(o.category, ''), coalesce(o.name, ''), e.created_at,
 	       e.version, e.process_version_id,
 	       (select se.ref from elements se join spaces ss on ss.tenant_id = se.tenant_id and ss.id = se.space_id where (se.confidential_root_id is null or conf_viewer_ok(se.confidential_root_id)) and se.id = x.superseded_by),
@@ -105,13 +104,13 @@ const selectReview = `
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 	join review_types rt on rt.tenant_id = x.tenant_id and rt.id = x.review_type_id
-	join review_teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
+	join org_units t on t.tenant_id = x.tenant_id and t.id = x.unit_id
 	left join members dm on dm.tenant_id = x.tenant_id and dm.id = x.decided_by`
 
 func scanReview(row pgx.Row) (*reviewRow, error) {
 	r := &reviewRow{}
 	var outcomes, answers []byte
-	err := row.Scan(&r.ID, &r.Key, &r.Title, &r.TypeID, &r.TypeKey, &r.TypeName, &r.Scope, &r.TeamID, &r.Team, &r.GroupID, &r.LeadID,
+	err := row.Scan(&r.ID, &r.Key, &r.Title, &r.TypeID, &r.TypeKey, &r.TypeName, &r.Scope, &r.UnitID, &r.Team, &r.LeadID,
 		&r.SLADays, &r.Deciders, &outcomes, &r.TemplateID, &r.RequestID, &r.ImpactID, &r.Mandatory, &r.Stage, &answers,
 		&r.SubmittedAt, &r.DueOn, &r.PausedOn, &r.Outcome, &r.OutcomeLabel, &r.OutcomePolarity, &r.DecisionNote, &r.DecidedAt,
 		&r.DecidedBy, &r.SupersededBy, &r.OpenedByRule, &r.RequiredMissing, &r.EscalationDays, &r.ReminderDays,
@@ -338,14 +337,14 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 	} else {
 		requestID = req.ID
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_review (tenant_id, element_id, review_type_id, team_id, template_id, request_id, impact_id,
+	if _, err := tx.Exec(ctx, `insert into ext_review (tenant_id, element_id, review_type_id, unit_id, template_id, request_id, impact_id,
 		project_id, work_package_id, mandatory, opened_by_rule)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		el.ID, typ.ID, typ.TeamID, *typ.TemplateIDCu, requestID, impID, projectID, wpID, typ.Mandatory, sqlval.Nullable(rule)); err != nil {
+		el.ID, typ.ID, typ.UnitID, *typ.TemplateIDCu, requestID, impID, projectID, wpID, typ.Mandatory, sqlval.Nullable(rule)); err != nil {
 		return nil, err
 	}
-	// Ruoli: il team (gruppo), il suo responsabile, chi compila.
-	if err := setRole(ctx, tx, actor, el.ID, RoleTeam, "", typ.GroupID); err != nil {
+	// Ruoli: il team (l'unità), il suo responsabile, chi compila.
+	if err := setUnitRole(ctx, tx, actor, el.ID, RoleTeam, typ.UnitID); err != nil {
 		return nil, err
 	}
 	if typ.LeadID != nil {
@@ -411,7 +410,7 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 		return nil, err
 	}
 	// Storia della richiesta (e dell'impatto), audit, notifiche.
-	payload := map[string]any{"review": el.Key, "type": typ.Name, "team": typ.Team}
+	payload := map[string]any{"review": el.Key, "type": typ.Name, "team": typ.Unit}
 	if rule != "" {
 		payload["rule"] = rule
 	}
@@ -428,9 +427,13 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 		Payload: map[string]any{"type": typ.Key, "request": req.Key, "rule": rule}}); err != nil {
 		return nil, err
 	}
+	teamMembers, err := unitMembers(ctx, tx, typ.UnitID)
+	if err != nil {
+		return nil, err
+	}
 	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: el.ID, ActorID: actor.MemberID,
-		Groups: append([]string{typ.GroupID}, ownerGroups...), Members: ownerMembers,
-		Payload: map[string]any{"event": "opened", "team": typ.Team, "type": typ.Name}}); err != nil {
+		Groups: ownerGroups, Members: append(teamMembers, ownerMembers...),
+		Payload: map[string]any{"event": "opened", "team": typ.Unit, "type": typ.Name}}); err != nil {
 		return nil, err
 	}
 	return el, nil
@@ -528,16 +531,38 @@ func (s *Service) canOpen(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if typ == nil {
 		return false, nil
 	}
-	return inGroup(ctx, tx, typ.GroupID, actor.MemberID)
+	return inUnit(ctx, tx, typ.UnitID, actor.MemberID)
 }
 
-func inGroup(ctx context.Context, tx pgx.Tx, groupID, memberID string) (bool, error) {
+// inUnit: la persona è membro in corso di validità dell'unità che valuta.
+func inUnit(ctx context.Context, tx pgx.Tx, unitID, memberID string) (bool, error) {
 	if memberID == "" {
 		return false, nil
 	}
 	var ok bool
-	err := tx.QueryRow(ctx, "select member_in_group($2, $1)", groupID, memberID).Scan(&ok)
+	err := tx.QueryRow(ctx, "select unit_has_member($1::uuid, $2::uuid)", unitID, memberID).Scan(&ok)
 	return ok, err
+}
+
+// unitMembers: le persone attive che valutano per conto dell'unità.
+func unitMembers(ctx context.Context, tx pgx.Tx, unitID string) ([]string, error) {
+	rows, err := tx.Query(ctx, `select um.member_id::text from unit_members um
+		join members m on m.tenant_id = um.tenant_id and m.id = um.member_id and m.status = 'active'
+		where um.unit_id = $1::uuid and (um.valid_to is null or um.valid_to >= current_date)`, unitID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+// setUnitRole assegna all'unità un ruolo sulla valutazione.
+func setUnitRole(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, role, unitID string) error {
+	tag, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, element_id, role_id, holder_unit_id)
+		select app_tenant(), $1, r.id, $3 from roles r where r.key = $2 on conflict do nothing`, elementID, role, unitID)
+	if err != nil || tag.RowsAffected() == 0 {
+		return err
+	}
+	return engine.AddActivity(ctx, tx, elementID, actor.MemberID, "stakeholder", role, map[string]any{"unit_id": unitID}, nil)
 }
 
 // ---------------------------------------------------------------------------
@@ -561,7 +586,7 @@ func (s *Service) permsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, r 
 	if p.owner, err = engine.HasRole(ctx, tx, r.ID, actor.MemberID, []string{RoleOwner}); err != nil {
 		return nil, err
 	}
-	if p.team, err = inGroup(ctx, tx, r.GroupID, actor.MemberID); err != nil {
+	if p.team, err = inUnit(ctx, tx, r.UnitID, actor.MemberID); err != nil {
 		return nil, err
 	}
 	rules, e := rbac.Governance(ctx, tx)
@@ -1302,8 +1327,12 @@ func (s *Service) requestActivity(ctx context.Context, tx pgx.Tx, actor engine.A
 }
 
 func (s *Service) notifyTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow, event string) error {
-	_, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: r.ID, ActorID: actor.MemberID,
-		Groups: []string{r.GroupID}, Members: []string{sqlval.Deref(r.LeadID)}, Payload: map[string]any{"event": event, "team": r.Team}})
+	members, err := unitMembers(ctx, tx, r.UnitID)
+	if err != nil {
+		return err
+	}
+	_, err = notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: r.ID, ActorID: actor.MemberID,
+		Members: append(members, sqlval.Deref(r.LeadID)), Payload: map[string]any{"event": event, "team": r.Team}})
 	return err
 }
 

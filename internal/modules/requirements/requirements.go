@@ -44,7 +44,7 @@ const (
 
 	// Ruoli sul requisito e sulla deroga.
 	RoleOwner     = "requirement_owner"    // accetta e realizza (il referente del team o il PM)
-	RoleVerifier  = "requirement_verifier" // verifica (il gruppo del team valutatore o i titolari di un ruolo)
+	RoleVerifier  = "requirement_verifier" // verifica (i membri del team valutatore o i titolari di un ruolo)
 	RoleRequester = "exception_requester"  // chi chiede la deroga (non la può approvare)
 
 	// Azioni delle regole di processo registrate dal modulo.
@@ -206,7 +206,37 @@ func setRole(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, role
 	return engine.AddActivity(ctx, tx, elementID, actor.MemberID, "stakeholder", role, map[string]any{"member_id": memberID, "group_id": groupID}, nil)
 }
 
-type holder struct{ member, group string }
+// holder è un titolare di ruolo: una persona, un gruppo o un'unità (con le sue persone, per gli avvisi).
+type holder struct {
+	member, group, unit string
+	people              []string
+}
+
+// assign dà il ruolo al titolare sull'elemento.
+func (h holder) assign(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, role string) error {
+	if h.unit != "" {
+		return setUnitRole(ctx, tx, actor, elementID, role, h.unit)
+	}
+	return setRole(ctx, tx, actor, elementID, role, h.member, h.group)
+}
+
+// verifierUnit cerca l'unità che verifica per codice o id.
+func verifierUnit(ctx context.Context, tx pgx.Tx, ref string, active bool) (string, error) {
+	var id string
+	err := tx.QueryRow(ctx, `select id::text from org_units where (code = $1 or id::text = $1) and kind <> 'supplier'
+		and (not $2 or not archived)`, ref, active).Scan(&id)
+	return id, err
+}
+
+// setUnitRole assegna un ruolo sull'elemento a un'unità: ne fanno parte i suoi membri.
+func setUnitRole(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, role, unitID string) error {
+	tag, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, element_id, role_id, holder_unit_id)
+		select app_tenant(), $1, r.id, $3 from roles r where r.key = $2 on conflict do nothing`, elementID, role, unitID)
+	if err != nil || tag.RowsAffected() == 0 {
+		return err
+	}
+	return engine.AddActivity(ctx, tx, elementID, actor.MemberID, "stakeholder", role, map[string]any{"unit_id": unitID}, nil)
+}
 
 // holdersOf: i titolari del primo ruolo presente, cercando negli elementi nell'ordine.
 func holdersOf(ctx context.Context, tx pgx.Tx, roles []string, elements ...string) ([]holder, error) {
@@ -215,16 +245,20 @@ func holdersOf(ctx context.Context, tx pgx.Tx, roles []string, elements ...strin
 			if id == "" {
 				continue
 			}
-			rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, '') from role_assignments sh
+			rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, ''), coalesce(sh.holder_unit_id::text, ''),
+					coalesce((select array_agg(um.member_id::text) from unit_members um where um.tenant_id = sh.tenant_id and um.unit_id = sh.holder_unit_id
+					  and (um.valid_to is null or um.valid_to >= current_date)), '{}')
+				from role_assignments sh
 				join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 				where sh.element_id = $1 and r.key = $2`, id, role)
 			if err != nil {
 				return nil, err
 			}
 			var hs []holder
-			var m, g string
-			if _, err := pgx.ForEachRow(rows, []any{&m, &g}, func() error {
-				hs = append(hs, holder{m, g})
+			var m, g, u string
+			var people []string
+			if _, err := pgx.ForEachRow(rows, []any{&m, &g, &u, &people}, func() error {
+				hs = append(hs, holder{member: m, group: g, unit: u, people: people})
 				return nil
 			}); err != nil {
 				return nil, err
@@ -289,7 +323,7 @@ func (s *Service) onReviewConcluded(ctx context.Context, tx pgx.Tx, ev engine.Tr
 	}
 	var polarity, teamID string
 	var requestID, impactID *string
-	err := tx.QueryRow(ctx, `select coalesce(outcome_polarity, ''), request_id::text, impact_id::text, team_id::text
+	err := tx.QueryRow(ctx, `select coalesce(outcome_polarity, ''), request_id::text, impact_id::text, unit_id::text
 		from ext_review where element_id = $1`, ev.Element.ID).Scan(&polarity, &requestID, &impactID, &teamID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -314,7 +348,7 @@ func (s *Service) onReviewConcluded(ctx context.Context, tx pgx.Tx, ev engine.Tr
 func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor, reviewID string) ([]string, error) {
 	var teamID, reviewKey string
 	var requestIDp, impactID, projectID, wpID *string
-	if err := tx.QueryRow(ctx, `select x.request_id::text, x.impact_id::text, x.project_id::text, x.work_package_id::text, x.team_id::text, e.ref
+	if err := tx.QueryRow(ctx, `select x.request_id::text, x.impact_id::text, x.project_id::text, x.work_package_id::text, x.unit_id::text, e.ref
 		from ext_review x join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = x.tenant_id and e.id = x.element_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where x.element_id = $1`, reviewID).
 		Scan(&requestIDp, &impactID, &projectID, &wpID, &teamID, &reviewKey); err != nil {
@@ -572,9 +606,8 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 	if in.Method == "" {
 		in.Method = "manual"
 	}
-	var verifierGroup string
 	if in.VerifierTeamID != "" {
-		if err := tx.QueryRow(ctx, "select group_id::text from review_teams where id = $1", in.VerifierTeamID).Scan(&verifierGroup); err != nil {
+		if _, err := verifierUnit(ctx, tx, in.VerifierTeamID, false); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, engine.NotFound("verifier", "team", "team verificatore inesistente")
 			}
@@ -588,7 +621,7 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 	}
 	if _, err := tx.Exec(ctx, `insert into ext_requirement (tenant_id, element_id, request_id, impact_id, project_id, work_package_id, scope, origin, review_id, prescription_id,
 		catalog_key, catalog_version, catalog_item_key, baseline_key, category, verification_method, verification_check, verification_criterion,
-		verifier_team_id, verifier_role, rule_key)
+		verifier_unit_id, verifier_role, rule_key)
 		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
 		el.ID, reqID, impID, projID, wpID, scope, in.Origin, sqlval.Nullable(in.ReviewID), sqlval.Nullable(in.PrescriptionID),
 		sqlval.Nullable(in.CatalogKey), nullableInt(in.CatalogVersion), sqlval.Nullable(in.CatalogItemKey), sqlval.Nullable(in.BaselineKey),
@@ -635,6 +668,7 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 		ownerRoles = []string{"team_lead", "technical_analyst"}
 	}
 	var owners []holder
+	var ownerUnit string
 	// Con l'impostazione «catalog_team» il responsabile segue il team del catalogo, come il verificatore: il
 	// responsabile di quel team (o, se non ne ha uno, il suo gruppo). Senza team nella voce vale il solito.
 	if in.VerifierTeamID != "" {
@@ -644,35 +678,49 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 		}
 		if st.OwnerFrom == OwnerFromCatalogTeam {
 			var lead *string
-			if err := tx.QueryRow(ctx, "select lead_id::text from review_teams where id = $1", in.VerifierTeamID).Scan(&lead); err != nil {
+			if err := tx.QueryRow(ctx, "select manager_id::text from org_units where id = $1", in.VerifierTeamID).Scan(&lead); err != nil {
 				return nil, err
 			}
-			switch {
-			case lead != nil:
+			if lead != nil {
 				owners = []holder{{member: *lead}}
-			case verifierGroup != "":
-				owners = []holder{{group: verifierGroup}}
+			} else {
+				ownerUnit = in.VerifierTeamID
 			}
 		}
 	}
-	if len(owners) == 0 {
+	if len(owners) == 0 && ownerUnit == "" {
 		var err error
 		if owners, err = holdersOf(ctx, tx, ownerRoles, subRef, mainRef); err != nil {
 			return nil, err
 		}
 	}
-	if len(owners) == 0 && actor.MemberID != "" {
+	if len(owners) == 0 && ownerUnit == "" && actor.MemberID != "" {
 		owners = []holder{{member: actor.MemberID}}
 	}
 	var ownerMembers, ownerGroups []string
 	for _, h := range owners {
-		if err := setRole(ctx, tx, actor, el.ID, RoleOwner, h.member, h.group); err != nil {
+		if err := h.assign(ctx, tx, actor, el.ID, RoleOwner); err != nil {
 			return nil, err
 		}
-		ownerMembers, ownerGroups = append(ownerMembers, h.member), append(ownerGroups, h.group)
+		ownerMembers, ownerGroups = append(append(ownerMembers, h.member), h.people...), append(ownerGroups, h.group)
 	}
-	if verifierGroup != "" {
-		if err := setRole(ctx, tx, actor, el.ID, RoleVerifier, "", verifierGroup); err != nil {
+	if ownerUnit != "" {
+		if err := setUnitRole(ctx, tx, actor, el.ID, RoleOwner, ownerUnit); err != nil {
+			return nil, err
+		}
+		rows, err := tx.Query(ctx, `select member_id::text from unit_members where unit_id = $1
+			and (valid_to is null or valid_to >= current_date)`, ownerUnit)
+		if err != nil {
+			return nil, err
+		}
+		people, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return nil, err
+		}
+		ownerMembers = append(ownerMembers, people...)
+	}
+	if in.VerifierTeamID != "" {
+		if err := setUnitRole(ctx, tx, actor, el.ID, RoleVerifier, in.VerifierTeamID); err != nil {
 			return nil, err
 		}
 	} else if in.VerifierRole != "" {
@@ -681,7 +729,7 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 			return nil, err
 		}
 		for _, h := range vs {
-			if err := setRole(ctx, tx, actor, el.ID, RoleVerifier, h.member, h.group); err != nil {
+			if err := h.assign(ctx, tx, actor, el.ID, RoleVerifier); err != nil {
 				return nil, err
 			}
 		}

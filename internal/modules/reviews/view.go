@@ -201,7 +201,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	}
 	v.Evaluation = Evaluate(def, v.Facts, r.answerValues())
 	info := Info{ID: r.ID, Key: r.Key, Title: r.Title, TypeKey: r.TypeKey, TypeName: r.TypeName, Scope: r.Scope, Mandatory: r.Mandatory,
-		TeamID: r.TeamID, Team: r.Team, Deciders: r.Deciders, Stage: r.Stage, SubmittedAt: r.SubmittedAt, Paused: r.PausedOn != nil,
+		TeamID: r.UnitID, Team: r.Team, Deciders: r.Deciders, Stage: r.Stage, SubmittedAt: r.SubmittedAt, Paused: r.PausedOn != nil,
 		Outcome: r.Outcome, OutcomeLabel: r.OutcomeLabel, OutcomePolarity: r.OutcomePolarity, DecisionNote: r.DecisionNote,
 		DecidedAt: r.DecidedAt, DecidedBy: r.DecidedByName, SupersededBy: r.SupersededByKey, OpenedByRule: r.OpenedByRule,
 		TemplateVersion: version, OnProject: r.OnProject}
@@ -445,7 +445,7 @@ var selectSummary = `
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 	join review_types rt on rt.tenant_id = x.tenant_id and rt.id = x.review_type_id
-	join review_teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
+	join org_units t on t.tenant_id = x.tenant_id and t.id = x.unit_id
 	cross join lateral (select coalesce(x.request_id, x.project_id) as id offset 0) re_key
 	join lateral (select re.id,re.ref,re.title,re.space_id,re.tenant_id from elements re
 		where (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = re_key.id limit 1) re on true
@@ -574,12 +574,12 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		ok := general
 		if !ok {
-			if ok, err = inGroup(ctx, tx, t.GroupID, actor.MemberID); err != nil {
+			if ok, err = inUnit(ctx, tx, t.UnitID, actor.MemberID); err != nil {
 				return nil, err
 			}
 		}
 		if ok {
-			out.Types = append(out.Types, TypeOption{Key: t.Key, Name: t.Name, Scope: t.Scope, Team: t.Team, Mandatory: t.Mandatory})
+			out.Types = append(out.Types, TypeOption{Key: t.Key, Name: t.Name, Scope: t.Scope, Team: t.Unit, Mandatory: t.Mandatory})
 		}
 	}
 	if el.TypeKey == RequestType {
@@ -662,8 +662,9 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 	}
 	out.More = more
 	// Da esaminare: i team di cui l'attore è responsabile o membro del gruppo. Senza team niente query.
-	rows, err := tx.Query(ctx, `select t.id::text from review_teams t
-		where t.lead_id = $1 or t.group_id in (select member_groups($1))`, actor.MemberID)
+	rows, err := tx.Query(ctx, `select u.id::text from org_units u
+		where not u.archived and (u.manager_id = $1 or unit_has_member(u.id, $1))
+		  and exists (select 1 from review_types y where y.tenant_id = u.tenant_id and y.unit_id = u.id)`, actor.MemberID)
 	if err != nil {
 		return nil, err
 	}
@@ -672,12 +673,12 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 		return nil, err
 	}
 	if len(teams) > 0 {
-		out.Team, more, err = s.inboxQueue(ctx, tx, limit, `x.stage in ('submitted','exam','clarification') and x.team_id = any($1::uuid[])`+subjectOpen, teams)
+		out.Team, more, err = s.inboxQueue(ctx, tx, limit, `x.stage in ('submitted','exam','clarification') and x.unit_id = any($1::uuid[])`+subjectOpen, teams)
 		if err != nil {
 			return nil, err
 		}
 		out.More = out.More || more
-		out.Revisit, more, err = s.inboxQueue(ctx, tx, limit, `x.stage = 'concluded' and x.revisit_at is not null and x.team_id = any($1::uuid[])`, teams)
+		out.Revisit, more, err = s.inboxQueue(ctx, tx, limit, `x.stage = 'concluded' and x.revisit_at is not null and x.unit_id = any($1::uuid[])`, teams)
 		if err != nil {
 			return nil, err
 		}
@@ -687,9 +688,9 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 	// amministra l'organizzazione quelli senza un livello sopra (l'esito l'ha dato il responsabile, o il team non ne ha uno).
 	out.Dispute, more, err = s.inboxQueue(ctx, tx, limit, `x.stage = 'concluded' and `+disputeOpenSQL("x")+subjectOpen+`
 		  and ((x.decided_by is distinct from $1
-		        and exists (select 1 from review_teams dt where dt.tenant_id = x.tenant_id and dt.id = x.team_id and dt.lead_id = $1))
-		    or ($2 and not exists (select 1 from review_teams dt where dt.tenant_id = x.tenant_id and dt.id = x.team_id
-		        and dt.lead_id is not null and dt.lead_id is distinct from x.decided_by)))`, actor.MemberID, engine.ActsAsAdmin(actor))
+		        and exists (select 1 from org_units dt where dt.tenant_id = x.tenant_id and dt.id = x.unit_id and dt.manager_id = $1))
+		    or ($2 and not exists (select 1 from org_units dt where dt.tenant_id = x.tenant_id and dt.id = x.unit_id
+		        and dt.manager_id is not null and dt.manager_id is distinct from x.decided_by)))`, actor.MemberID, engine.ActsAsAdmin(actor))
 	if err != nil {
 		return nil, err
 	}

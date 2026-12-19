@@ -53,46 +53,49 @@ func auditCfg(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entity
 }
 
 // ---------------------------------------------------------------------------
-// Team valutatori
+// Team valutatori: unità dell'albero
 
-// Team è un team valutatore: un gruppo esistente con responsabile, SLA ed escalation.
+// Team è un'unità dell'albero che valuta: il responsabile è quello dell'unità, chi valuta sono
+// i suoi membri. Si gestiscono in Organizzazione, non qui.
 type Team struct {
-	ID             string  `json:"id"`
-	Key            string  `json:"key"`
-	Name           string  `json:"name"`
-	Description    string  `json:"description"`
-	GroupID        string  `json:"group_id"`
-	Group          string  `json:"group"`
-	Members        int     `json:"members"`
-	LeadID         *string `json:"lead_id"`
-	Lead           *string `json:"lead"`
-	SLADays        int     `json:"sla_days"`
-	ReminderDays   int     `json:"reminder_days"`
-	EscalationDays *int    `json:"escalation_days"`
-	Archived       bool    `json:"archived"`
+	ID       string  `json:"id"`
+	Key      string  `json:"key"`
+	Name     string  `json:"name"`
+	Members  int     `json:"members"`
+	LeadID   *string `json:"lead_id"`
+	Lead     *string `json:"lead"`
+	Archived bool    `json:"archived"`
 }
 
+// selectTeam: la chiave di un'unità è il suo codice (se manca, l'id).
 const selectTeam = `
-	select t.id, t.key, t.name, t.description, t.group_id, g.name,
-	       (select count(*) from group_members gm where gm.group_id = t.group_id)::int,
-	       t.lead_id, m.display_name, t.sla_days, t.reminder_days, t.escalation_days, t.archived
-	from review_teams t
-	join groups g on g.tenant_id = t.tenant_id and g.id = t.group_id
-	left join members m on m.tenant_id = t.tenant_id and m.id = t.lead_id`
+	select u.id, coalesce(u.code, u.id::text), u.name,
+	       (select count(*) from unit_members um where um.tenant_id = u.tenant_id and um.unit_id = u.id
+	         and (um.valid_to is null or um.valid_to >= current_date))::int,
+	       u.manager_id, m.display_name, u.archived
+	from org_units u
+	left join members m on m.tenant_id = u.tenant_id and m.id = u.manager_id`
 
+// Teams elenca le unità che valutano: quelle di un tipo di valutazione o di un requisito.
 func (s *Service) Teams(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Team, error) {
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, selectTeam+` order by t.archived, t.name`)
+	rows, err := tx.Query(ctx, selectTeam+` where u.kind <> 'supplier' and (
+		exists (select 1 from review_types y where y.tenant_id = u.tenant_id and y.unit_id = u.id)
+		or exists (select 1 from ext_requirement q where q.tenant_id = u.tenant_id and q.verifier_unit_id = u.id))
+		order by u.archived, u.name`)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Team])
 }
 
-func (s *Service) team(ctx context.Context, tx pgx.Tx, id string) (*Team, error) {
-	rows, err := tx.Query(ctx, selectTeam+` where t.id::text = $1 or t.key = $1`, id)
+// teamOf cerca un'unità per id, codice o nome.
+func teamOf(ctx context.Context, tx pgx.Tx, ref string) (*Team, error) {
+	rows, err := tx.Query(ctx, selectTeam+` where u.kind <> 'supplier'
+		and (u.id::text = $1 or u.code = $1 or lower(u.name) = lower($1))
+		order by (u.id::text = $1) desc, (u.code = $1) desc, (u.kind = 'team') desc, u.archived limit 1`, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -106,164 +109,23 @@ func (s *Service) team(ctx context.Context, tx pgx.Tx, id string) (*Team, error)
 	return &list[0], nil
 }
 
-// TeamInput crea o modifica un team valutatore. Group è il nome di un gruppo esistente
-// (in alternativa GroupID). EscalationDays 0 = nessuna escalation.
-type TeamInput struct {
-	Key            string  `json:"key"`
-	Name           *string `json:"name"`
-	Description    *string `json:"description"`
-	GroupID        *string `json:"group_id"`
-	Group          *string `json:"group"`
-	LeadID         *string `json:"lead_id"` // "" = nessuno
-	SLADays        *int    `json:"sla_days"`
-	ReminderDays   *int    `json:"reminder_days"`
-	EscalationDays *int    `json:"escalation_days"`
-	Archived       *bool   `json:"archived"`
-}
-
-func (in *TeamInput) resolveGroup(ctx context.Context, tx pgx.Tx) error {
-	if in.Group == nil || in.GroupID != nil {
-		return nil
-	}
-	var id string
-	err := tx.QueryRow(ctx, "select id from groups where lower(name) = lower($1)", strings.TrimSpace(*in.Group)).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return engine.NotFound("group", "group", "gruppo %q inesistente", *in.Group)
-	}
-	in.GroupID = &id
-	return err
-}
-
-func (in TeamInput) validate() error {
-	if in.Name != nil {
-		if n := strings.TrimSpace(*in.Name); n == "" || len(n) > 120 {
-			return engine.TooLong("name", 120, "nome del team obbligatorio (massimo 120 caratteri)")
-		}
-	}
-	if in.SLADays != nil && (*in.SLADays < 1 || *in.SLADays > 250) {
-		return engine.OutOfRange("sla_days", 1, 250, "lo SLA va da 1 a 250 giorni lavorativi")
-	}
-	if in.ReminderDays != nil && (*in.ReminderDays < 0 || *in.ReminderDays > 60) {
-		return engine.OutOfRange("reminder_days", 0, 60, "il sollecito va da 0 a 60 giorni lavorativi prima della scadenza")
-	}
-	if in.EscalationDays != nil && (*in.EscalationDays < 0 || *in.EscalationDays > 120) {
-		return engine.OutOfRange("escalation_days", 1, 120, "l'escalation va da 1 a 120 giorni lavorativi di ritardo (0 = nessuna)")
-	}
-	return nil
-}
-
 func dbErr(err error) error {
 	if err == nil {
 		return nil
 	}
 	msg := err.Error()
 	switch {
-	case strings.Contains(msg, "review_teams_key_uq"), strings.Contains(msg, "review_types_key_uq"):
+	case strings.Contains(msg, "review_types_key_uq"):
 		return engine.Duplicate("key", "chiave già usata")
-	case strings.Contains(msg, "review_teams_name_uq"):
-		return engine.Duplicate("name", "esiste già un team valutatore con questo nome")
 	case strings.Contains(msg, "foreign key"):
-		return engine.NotFound("", "", "riferimento inesistente (gruppo, membro o team)")
+		return engine.NotFound("", "", "riferimento inesistente (unità o membro)")
 	}
 	return err
 }
 
-func (s *Service) CreateTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, in TeamInput) (*Team, error) {
-	if err := requireAdmin(ctx, tx, actor); err != nil {
-		return nil, err
-	}
-	return s.createTeam(ctx, tx, actor, in)
-}
-
-func (s *Service) createTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, in TeamInput) (*Team, error) {
-	if !keyRe.MatchString(in.Key) {
-		return nil, engine.InvalidValue("key", "chiave non valida (minuscole, cifre e _)")
-	}
-	if in.Name == nil {
-		return nil, engine.Required("name", "nome del team obbligatorio")
-	}
-	if err := in.resolveGroup(ctx, tx); err != nil {
-		return nil, err
-	}
-	if in.GroupID == nil {
-		return nil, engine.Required("group_id", "indica il gruppo delle persone del team")
-	}
-	if err := in.validate(); err != nil {
-		return nil, err
-	}
-	id := db.NewID()
-	sla, rem := 5, 1
-	if in.SLADays != nil {
-		sla = *in.SLADays
-	}
-	if in.ReminderDays != nil {
-		rem = *in.ReminderDays
-	}
-	var esc any
-	if in.EscalationDays != nil && *in.EscalationDays > 0 {
-		esc = *in.EscalationDays
-	}
-	desc := ""
-	if in.Description != nil {
-		desc = *in.Description
-	}
-	lead := ""
-	if in.LeadID != nil {
-		lead = *in.LeadID
-	}
-	if _, err := tx.Exec(ctx, `insert into review_teams (tenant_id, id, key, name, description, group_id, lead_id, sla_days, reminder_days, escalation_days)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		id, in.Key, strings.TrimSpace(*in.Name), desc, *in.GroupID, sqlval.Nullable(lead), sla, rem, esc); err != nil {
-		return nil, dbErr(err)
-	}
-	if err := auditCfg(ctx, tx, actor, "review_team.create", "review_team", id, map[string]any{"key": in.Key}); err != nil {
-		return nil, err
-	}
-	return s.team(ctx, tx, id)
-}
-
-func (s *Service) UpdateTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in TeamInput) (*Team, error) {
-	if err := requireAdmin(ctx, tx, actor); err != nil {
-		return nil, err
-	}
-	t, err := s.team(ctx, tx, ref)
-	if err != nil {
-		return nil, err
-	}
-	if err := in.resolveGroup(ctx, tx); err != nil {
-		return nil, err
-	}
-	if err := in.validate(); err != nil {
-		return nil, err
-	}
-	escSet := in.EscalationDays != nil
-	var esc any
-	if escSet && *in.EscalationDays > 0 {
-		esc = *in.EscalationDays
-	}
-	if _, err := tx.Exec(ctx, `update review_teams set
-		name = coalesce(nullif(trim($2), ''), name),
-		description = coalesce($3, description),
-		group_id = coalesce($4::uuid, group_id),
-		lead_id = case when $5 then $6::uuid else lead_id end,
-		sla_days = coalesce($7, sla_days),
-		reminder_days = coalesce($8, reminder_days),
-		escalation_days = case when $9 then $10::int else escalation_days end,
-		archived = coalesce($11, archived),
-		updated_at = now()
-		where id = $1`, t.ID, in.Name, in.Description, in.GroupID, in.LeadID != nil, sqlval.Nullable(sqlval.Deref(in.LeadID)),
-		in.SLADays, in.ReminderDays, escSet, esc, in.Archived); err != nil {
-		return nil, dbErr(err)
-	}
-	if err := auditCfg(ctx, tx, actor, "review_team.update", "review_team", t.ID, map[string]any{"key": t.Key}); err != nil {
-		return nil, err
-	}
-	return s.team(ctx, tx, t.ID)
-}
-
-// requireTeamOrArea: chi configura tutta l'area, oppure il responsabile del team indicato (id,
-// chiave o nome): così il responsabile crea e sposta tipi solo sul proprio team.
-func requireTeamOrArea(ctx context.Context, tx pgx.Tx, actor engine.Actor, teamID, team *string) error {
+// requireTeamOrArea: chi configura tutta l'area, oppure il responsabile dell'unità indicata (id,
+// codice o nome): così il responsabile crea e sposta tipi solo sulla propria unità.
+func requireTeamOrArea(ctx context.Context, tx pgx.Tx, actor engine.Actor, unitID, team *string) error {
 	c, err := engine.LoadConfigScope(ctx, tx, actor)
 	if err != nil {
 		return err
@@ -273,22 +135,21 @@ func requireTeamOrArea(ctx context.Context, tx pgx.Tx, actor engine.Actor, teamI
 	}
 	var ref string
 	switch {
-	case teamID != nil:
-		ref = *teamID
+	case unitID != nil:
+		ref = *unitID
 	case team != nil:
 		ref = *team
 	default:
 		return engine.ErrForbidden
 	}
-	var id, key string
-	err = tx.QueryRow(ctx, "select id::text, key from review_teams where id::text = $1 or key = $1 or lower(name) = lower($1)", ref).Scan(&id, &key)
-	if errors.Is(err, pgx.ErrNoRows) {
+	t, err := teamOf(ctx, tx, ref)
+	if errors.Is(err, engine.ErrNotFound) {
 		return engine.ErrForbidden
 	}
 	if err != nil {
 		return err
 	}
-	if !c.OwnsTeam(id) {
+	if !c.OwnsTeam(t.ID) {
 		return engine.ErrForbidden
 	}
 	return nil
@@ -318,8 +179,11 @@ type ReviewType struct {
 	Key         string    `json:"key"`
 	Name        string    `json:"name"`
 	Description string    `json:"description"`
-	TeamID      string    `json:"team_id"`
-	Team        string    `json:"team"`
+	UnitID      string    `json:"unit_id"`
+	UnitKey     string    `json:"unit_key"` // codice dell'unità, o il suo id se non ne ha
+	Unit        string    `json:"unit"`
+	UnitLead    *string   `json:"unit_lead"`
+	UnitMembers int       `json:"unit_members"`
 	Scope       string    `json:"scope"` // request | impact | project | work_package
 	TemplateKey string    `json:"template_key"`
 	Template    *string   `json:"template"`         // nome della versione corrente
@@ -328,30 +192,38 @@ type ReviewType struct {
 	Outcomes    []Outcome `json:"outcomes"`
 	Deciders    string    `json:"deciders"` // team | lead
 	OwnerRoles  []string  `json:"owner_roles"`
+	// SLA e sollecito in giorni lavorativi; EscalationDays nil = nessuna escalation.
+	SLADays        int  `json:"sla_days"`
+	ReminderDays   int  `json:"reminder_days"`
+	EscalationDays *int `json:"escalation_days"`
 	// OutputFields: cosa scrive la valutazione sull'elemento quando si conclude (exits.go).
 	OutputFields []OutputField `json:"output_fields"`
 	Archived     bool          `json:"archived"`
-	GroupID      string        `json:"-"`
 	LeadID       *string       `json:"-"`
-	TeamName     string        `json:"-"`
 	TemplateIDCu *string       `json:"-"`
 	// CanEdit: l'attore può modificare questo tipo (process.admin, responsabile dell'area o del team).
 	CanEdit bool `json:"can_edit"`
 }
 
 const selectType = `
-	select rt.id, rt.key, rt.name, rt.description, rt.team_id, t.name, rt.scope, rt.template_key, q.name, q.version,
-	       rt.mandatory, rt.outcomes, rt.deciders, rt.owner_roles, rt.archived, t.group_id, t.lead_id, q.id, rt.output_fields
+	select rt.id, rt.key, rt.name, rt.description, rt.unit_id, coalesce(t.code, t.id::text), t.name, lm.display_name,
+	       (select count(*) from unit_members um where um.tenant_id = t.tenant_id and um.unit_id = t.id
+	         and (um.valid_to is null or um.valid_to >= current_date))::int,
+	       rt.scope, rt.template_key, q.name, q.version,
+	       rt.mandatory, rt.outcomes, rt.deciders, rt.owner_roles, rt.sla_days, rt.reminder_days, rt.escalation_days,
+	       rt.archived, t.manager_id, q.id, rt.output_fields
 	from review_types rt
-	join review_teams t on t.tenant_id = rt.tenant_id and t.id = rt.team_id
+	join org_units t on t.tenant_id = rt.tenant_id and t.id = rt.unit_id
+	left join members lm on lm.tenant_id = t.tenant_id and lm.id = t.manager_id
 	left join questionnaire_templates q on q.tenant_id = rt.tenant_id and q.key = rt.template_key and q.status = 'published'`
 
 func scanTypes(rows pgx.Rows) ([]ReviewType, error) {
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ReviewType, error) {
 		var t ReviewType
 		var outcomes, outs []byte
-		err := r.Scan(&t.ID, &t.Key, &t.Name, &t.Description, &t.TeamID, &t.Team, &t.Scope, &t.TemplateKey, &t.Template, &t.TemplateVer,
-			&t.Mandatory, &outcomes, &t.Deciders, &t.OwnerRoles, &t.Archived, &t.GroupID, &t.LeadID, &t.TemplateIDCu, &outs)
+		err := r.Scan(&t.ID, &t.Key, &t.Name, &t.Description, &t.UnitID, &t.UnitKey, &t.Unit, &t.UnitLead, &t.UnitMembers, &t.Scope, &t.TemplateKey, &t.Template, &t.TemplateVer,
+			&t.Mandatory, &outcomes, &t.Deciders, &t.OwnerRoles, &t.SLADays, &t.ReminderDays, &t.EscalationDays,
+			&t.Archived, &t.LeadID, &t.TemplateIDCu, &outs)
 		if err == nil {
 			err = json.Unmarshal(outcomes, &t.Outcomes)
 		}
@@ -359,7 +231,6 @@ func scanTypes(rows pgx.Rows) ([]ReviewType, error) {
 			t.OutputFields = []OutputField{}
 			err = json.Unmarshal(outs, &t.OutputFields)
 		}
-		t.TeamName = t.Team
 		return t, err
 	})
 }
@@ -398,12 +269,13 @@ func (s *Service) reviewType(ctx context.Context, tx pgx.Tx, ref string) (*Revie
 	return &list[0], nil
 }
 
-// TypeInput crea o modifica un tipo di valutazione. Team è la chiave del team (o TeamID).
+// TypeInput crea o modifica un tipo di valutazione. Team è il codice o il nome dell'unità che valuta (o UnitID).
+// EscalationDays 0 = nessuna escalation.
 type TypeInput struct {
 	Key         string    `json:"key"`
 	Name        *string   `json:"name"`
 	Description *string   `json:"description"`
-	TeamID      *string   `json:"team_id"`
+	UnitID      *string   `json:"unit_id"`
 	Team        *string   `json:"team"`
 	Scope       *string   `json:"scope"`
 	TemplateKey *string   `json:"template_key"`
@@ -412,6 +284,10 @@ type TypeInput struct {
 	Deciders    *string   `json:"deciders"`
 	OwnerRoles  []string  `json:"owner_roles"`
 	Archived    *bool     `json:"archived"`
+	// SLADays, ReminderDays, EscalationDays: tempi di esame dell'unità; assenti = invariati (5, 1, nessuna alla creazione).
+	SLADays        *int `json:"sla_days"`
+	ReminderDays   *int `json:"reminder_days"`
+	EscalationDays *int `json:"escalation_days"`
 	// OutputFields: i campi che la valutazione scrive alla conclusione (exits.go); nil = invariati.
 	OutputFields []OutputField `json:"output_fields"`
 }
@@ -448,16 +324,33 @@ func validateOutcomes(os []Outcome) error {
 }
 
 func (in *TypeInput) check(ctx context.Context, tx pgx.Tx) error {
-	if in.Team != nil && in.TeamID == nil {
-		var id string
-		err := tx.QueryRow(ctx, "select id from review_teams where key = $1 or lower(name) = lower($1)", *in.Team).Scan(&id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return engine.NotFound("team", "team", "team valutatore %q inesistente", *in.Team)
+	if in.Team != nil && in.UnitID == nil {
+		t, err := teamOf(ctx, tx, *in.Team)
+		if errors.Is(err, engine.ErrNotFound) {
+			return engine.NotFound("team", "unit", "unità %q inesistente", *in.Team)
 		}
 		if err != nil {
 			return err
 		}
-		in.TeamID = &id
+		in.UnitID = &t.ID
+	} else if in.UnitID != nil {
+		t, err := teamOf(ctx, tx, *in.UnitID)
+		if errors.Is(err, engine.ErrNotFound) {
+			return engine.NotFound("unit_id", "unit", "unità %q inesistente", *in.UnitID)
+		}
+		if err != nil {
+			return err
+		}
+		in.UnitID = &t.ID
+	}
+	if in.SLADays != nil && (*in.SLADays < 1 || *in.SLADays > 250) {
+		return engine.OutOfRange("sla_days", 1, 250, "lo SLA va da 1 a 250 giorni lavorativi")
+	}
+	if in.ReminderDays != nil && (*in.ReminderDays < 0 || *in.ReminderDays > 60) {
+		return engine.OutOfRange("reminder_days", 0, 60, "il sollecito va da 0 a 60 giorni lavorativi prima della scadenza")
+	}
+	if in.EscalationDays != nil && (*in.EscalationDays < 0 || *in.EscalationDays > 120) {
+		return engine.OutOfRange("escalation_days", 1, 120, "l'escalation va da 1 a 120 giorni lavorativi di ritardo (0 = nessuna)")
 	}
 	if in.Name != nil {
 		if n := strings.TrimSpace(*in.Name); n == "" || len(n) > 120 {
@@ -504,7 +397,7 @@ func defaultOwnerRoles(scope string) []string {
 }
 
 func (s *Service) CreateType(ctx context.Context, tx pgx.Tx, actor engine.Actor, in TypeInput) (*ReviewType, error) {
-	if err := requireTeamOrArea(ctx, tx, actor, in.TeamID, in.Team); err != nil {
+	if err := requireTeamOrArea(ctx, tx, actor, in.UnitID, in.Team); err != nil {
 		return nil, err
 	}
 	return s.createType(ctx, tx, actor, in)
@@ -514,8 +407,8 @@ func (s *Service) createType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !keyRe.MatchString(in.Key) {
 		return nil, engine.InvalidValue("key", "chiave non valida (minuscole, cifre e _)")
 	}
-	if in.Name == nil || in.Scope == nil || in.TemplateKey == nil || (in.TeamID == nil && in.Team == nil) {
-		return nil, engine.Required("", "servono nome, team, ambito e modello di questionario")
+	if in.Name == nil || in.Scope == nil || in.TemplateKey == nil || (in.UnitID == nil && in.Team == nil) {
+		return nil, engine.Required("", "servono nome, unità che valuta, ambito e modello di questionario")
 	}
 	if err := in.check(ctx, tx); err != nil {
 		return nil, err
@@ -533,6 +426,17 @@ func (s *Service) createType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if in.OwnerRoles == nil {
 		in.OwnerRoles = defaultOwnerRoles(*in.Scope)
 	}
+	sla, rem := 5, 1
+	if in.SLADays != nil {
+		sla = *in.SLADays
+	}
+	if in.ReminderDays != nil {
+		rem = *in.ReminderDays
+	}
+	var esc any
+	if in.EscalationDays != nil && *in.EscalationDays > 0 {
+		esc = *in.EscalationDays
+	}
 	mandatory, deciders, desc := true, "team", ""
 	if in.Mandatory != nil {
 		mandatory = *in.Mandatory
@@ -545,9 +449,11 @@ func (s *Service) createType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	outcomes, _ := json.Marshal(in.Outcomes)
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into review_types (tenant_id, id, key, name, description, team_id, scope, template_key, mandatory, outcomes, deciders, owner_roles, output_fields)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-		id, in.Key, strings.TrimSpace(*in.Name), desc, *in.TeamID, *in.Scope, *in.TemplateKey, mandatory, outcomes, deciders, in.OwnerRoles, outputs); err != nil {
+	if _, err := tx.Exec(ctx, `insert into review_types (tenant_id, id, key, name, description, unit_id, scope, template_key, mandatory, outcomes, deciders, owner_roles, output_fields,
+		sla_days, reminder_days, escalation_days)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+		id, in.Key, strings.TrimSpace(*in.Name), desc, *in.UnitID, *in.Scope, *in.TemplateKey, mandatory, outcomes, deciders, in.OwnerRoles, outputs,
+		sla, rem, esc); err != nil {
 		return nil, dbErr(err)
 	}
 	if err := auditCfg(ctx, tx, actor, "review_type.create", "review_type", id, map[string]any{"key": in.Key}); err != nil {
@@ -569,9 +475,9 @@ func (s *Service) UpdateType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := requireType(ctx, tx, actor, t.Key); err != nil {
 		return nil, err
 	}
-	// Spostare il tipo su un altro team vuol dire esserne responsabili anche lì.
-	if in.TeamID != nil || in.Team != nil {
-		if err := requireTeamOrArea(ctx, tx, actor, in.TeamID, in.Team); err != nil {
+	// Spostare il tipo su un'altra unità vuol dire esserne responsabili anche lì.
+	if in.UnitID != nil || in.Team != nil {
+		if err := requireTeamOrArea(ctx, tx, actor, in.UnitID, in.Team); err != nil {
 			return nil, err
 		}
 	}
@@ -602,13 +508,19 @@ func (s *Service) UpdateType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 	}
+	var escUpdate any
+	if in.EscalationDays != nil && *in.EscalationDays > 0 {
+		escUpdate = *in.EscalationDays
+	}
 	if _, err := tx.Exec(ctx, `update review_types set
 		name = coalesce(nullif(trim($2), ''), name), description = coalesce($3, description),
-		team_id = coalesce($4::uuid, team_id), scope = coalesce($5, scope), template_key = coalesce($6, template_key),
+		unit_id = coalesce($4::uuid, unit_id), scope = coalesce($5, scope), template_key = coalesce($6, template_key),
 		mandatory = coalesce($7, mandatory), outcomes = coalesce($8::jsonb, outcomes), deciders = coalesce($9, deciders),
-		owner_roles = coalesce($10, owner_roles), archived = coalesce($11, archived), output_fields = coalesce($12::jsonb, output_fields), updated_at = now()
-		where id = $1`, t.ID, in.Name, in.Description, in.TeamID, in.Scope, in.TemplateKey, in.Mandatory, outcomes, in.Deciders,
-		in.OwnerRoles, in.Archived, outputs); err != nil {
+		owner_roles = coalesce($10, owner_roles), archived = coalesce($11, archived), output_fields = coalesce($12::jsonb, output_fields),
+		sla_days = coalesce($13, sla_days), reminder_days = coalesce($14, reminder_days),
+		escalation_days = case when $15 then $16::int else escalation_days end, updated_at = now()
+		where id = $1`, t.ID, in.Name, in.Description, in.UnitID, in.Scope, in.TemplateKey, in.Mandatory, outcomes, in.Deciders,
+		in.OwnerRoles, in.Archived, outputs, in.SLADays, in.ReminderDays, in.EscalationDays != nil, escUpdate); err != nil {
 		return nil, dbErr(err)
 	}
 	// Le valutazioni già aperte conservano il loro esito e la versione del modello.

@@ -56,11 +56,11 @@ func TestRequirements(t *testing.T) {
 	add("sponsor", tenant.MemberInput{Roles: []string{"viewer"}})
 	// Il referente del team Web è anche nel gruppo Sicurezza: verificatore e realizzatore
 	// insieme, per provare la separazione dei compiti.
-	add("lead", tenant.MemberInput{Roles: []string{"viewer", "assessor"}, Groups: []string{"Sicurezza"}})
+	add("lead", tenant.MemberInput{Roles: []string{"viewer", "assessor"}, Groups: []string{"Sicurezza"}, Units: []string{"security"}})
 	add("lead2", tenant.MemberInput{Roles: []string{"viewer", "assessor"}})
-	add("sec1", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Sicurezza"}})
-	add("sec2", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Sicurezza"}})
-	add("arch1", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Architetture"}})
+	add("sec1", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Sicurezza"}, Units: []string{"security"}})
+	add("sec2", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Sicurezza"}, Units: []string{"security"}})
+	add("arch1", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Architetture"}, Units: []string{"architecture"}})
 
 	eng := engine.New()
 	ap := approval.Register(eng)
@@ -454,6 +454,8 @@ func TestRequirements(t *testing.T) {
 		t.Fatal("il verificatore non può approvare la deroga")
 	}
 	sec2.do("POST", "/api/v1/approvals/steps/"+st["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
+	// Il team verificatore è un'unità: il passo «tutti» chiede la firma di ogni suo membro (chi ha chiesto la deroga è escluso).
+	sec1.do("POST", "/api/v1/approvals/steps/"+st["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
 	exv := lead.do("GET", "/api/v1/exceptions/"+exKey, nil, http.StatusOK)
 	if exv["stage"] != "approved" || obj(exv["element"])["state"] != "In vigore" {
 		t.Fatalf("deroga approvata: %v", exv)
@@ -467,6 +469,7 @@ func TestRequirements(t *testing.T) {
 	ex2 := lead.do("POST", "/api/v1/requirements/"+sca.key+"/exceptions", exBody("alto", "2027-02-01"), http.StatusCreated)
 	ex2Key := ex2["key"].(string)
 	sec1.do("POST", "/api/v1/approvals/steps/"+stepOf(sec1, ex2Key)["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
+	sec2.do("POST", "/api/v1/approvals/steps/"+stepOf(sec2, ex2Key)["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
 	if s2 := stepOf(sponsor, ex2Key); s2["can_decide"] != true {
 		t.Fatalf("secondo passo dello sponsor: %v", s2)
 	} else {
@@ -573,7 +576,7 @@ func TestRequirements(t *testing.T) {
 	}
 	// Una deroga sulle due celle di progetto mancanti, approvata dalla Compliance: si aggiunge
 	// un membro al gruppo e si approva.
-	add("comp", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Compliance"}})
+	add("comp", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Compliance"}, Units: []string{"compliance"}})
 	compUser := u("comp")
 	for _, title := range []string{"Fornitori ICT censiti nel registro", "Continuità della funzione critica provata"} {
 		r := rowsOf(matrix(man, brKey, ""))[title+"/"]
@@ -764,6 +767,7 @@ func TestRequirements(t *testing.T) {
 	}
 	lead.do("POST", renewURL, renewBody("2027-04-30"), http.StatusUnprocessableEntity) // un rinnovo è già in corso
 	sec2.do("POST", "/api/v1/approvals/steps/"+stepOf(sec2, renKey)["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
+	sec1.do("POST", "/api/v1/approvals/steps/"+stepOf(sec1, renKey)["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
 	if old := lead.do("GET", "/api/v1/exceptions/"+exKey, nil, http.StatusOK); old["stage"] != "renewed" || old["renewed_by"] != renKey {
 		t.Fatalf("la deroga rinnovata: %v", old)
 	}

@@ -58,7 +58,7 @@ func TestGateRelease(t *testing.T) {
 	add("lead", tenant.MemberInput{Roles: []string{"viewer", "assessor"}})
 	add("ci", tenant.MemberInput{Roles: []string{"pipeline"}})
 	add("lettore", tenant.MemberInput{Roles: []string{"viewer"}})
-	add("co", tenant.MemberInput{Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}})
+	add("co", tenant.MemberInput{Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}, Units: []string{"compliance"}})
 
 	eng := engine.New()
 	ap := approval.Register(eng)

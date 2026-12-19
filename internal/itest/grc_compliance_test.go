@@ -55,8 +55,8 @@ func TestGRCCompliance(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	add(slug, "co", tenant.MemberInput{Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}})
-	add(slug, "co2", tenant.MemberInput{Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}})
+	add(slug, "co", tenant.MemberInput{Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}, Units: []string{"compliance"}})
+	add(slug, "co2", tenant.MemberInput{Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}, Units: []string{"compliance"}})
 	add(slug, "owner", tenant.MemberInput{Roles: []string{"editor"}})
 	add(slug, "aud", tenant.MemberInput{Roles: []string{"auditor"}})
 	add(slug, "ed", tenant.MemberInput{Roles: []string{"editor"}})
@@ -65,8 +65,8 @@ func TestGRCCompliance(t *testing.T) {
 	add(slug, "req", tenant.MemberInput{MemberType: "requester", Roles: []string{"requester"}})
 	add(slug, "sponsor", tenant.MemberInput{Roles: []string{"viewer"}})
 	add(slug, "lead", tenant.MemberInput{Roles: []string{"viewer", "assessor"}})
-	add(slug, "sec1", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Sicurezza"}})
-	add(slug, "arch1", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Architetture"}})
+	add(slug, "sec1", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Sicurezza"}, Units: []string{"security"}})
+	add(slug, "arch1", tenant.MemberInput{Roles: []string{"assessor"}, Groups: []string{"Architetture"}, Units: []string{"architecture"}})
 
 	eng := engine.New()
 	ap := approval.Register(eng)

@@ -44,7 +44,7 @@ func TestUsabilita4B(t *testing.T) {
 		t.Fatal(err)
 	}
 	people := map[string]tenant.MemberInput{
-		"co":      {Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}},
+		"co":      {Roles: []string{"compliance_officer"}, Groups: []string{"Compliance"}, Units: []string{"compliance"}},
 		"ed":      {Roles: []string{"editor"}},
 		"view":    {Roles: []string{"viewer"}},
 		"uscente": {Roles: []string{"editor"}},

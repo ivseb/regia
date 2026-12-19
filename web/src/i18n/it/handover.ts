@@ -17,7 +17,6 @@ export default {
   "handover.page.kind.space": "Spazi di cui è responsabile",
   "handover.page.kind.unit": "Unità organizzative che dirige",
   "handover.page.kind.assignment": "Incarichi sulle unità",
-  "handover.page.kind.review_team": "Team valutatori che guida",
   "handover.page.kind.config": "Deleghe della configurazione",
   "handover.page.kind.delegation": "Sostituzioni in cui fa da sostituto",
   "handover.page.ruolo": "{role} di «{title}» ({type})",

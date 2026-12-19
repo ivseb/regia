@@ -18,7 +18,8 @@ req_key() { call dm GET "/api/v1/elements?q=$(python3 -c 'import sys,urllib.pars
 
 # Responsabili dei team valutatori (ricevono le escalation; il DPO decide la DPIA).
 for t in security:sicurezza architecture:architetture privacy:dpo compliance:compliance; do
-  call admin PATCH /api/v1/review-config/teams/${t%%:*} "{\"lead_id\":\"$(me ${t##*:})\"}" > /dev/null
+  unit=$(call admin GET /api/v1/org-units | py "next(u['id'] for u in d['items'] if u.get('code')=='${t%%:*}')")
+  call admin PATCH /api/v1/org/units/$unit "{\"manager_id\":\"$(me ${t##*:})\"}" > /dev/null
 done
 
 # Valutazioni di una richiesta (o di un suo impatto) per tipo: chiave e id dell'elemento.

@@ -1878,26 +1878,11 @@ export const financeApi = {
     call<ImportRun>("POST", `/finance/imports/${q(id)}/confirm`, { csv, skip_errors }),
   rollbackImport: (id: string) => call<ImportRun>("POST", `/finance/imports/${q(id)}/rollback`),
 };
-// Valutazioni con questionari (piano, passo 4): team valutatori, tipi, modelli
+// Valutazioni con questionari (piano, passo 4): tipi, modelli
 // versionati, valutazioni di richieste e impatti, compilazione ed esame.
 // ---------------------------------------------------------------------
 
 export type ReviewOutcome = { key: string; label: string; polarity: "positive" | "conditional" | "negative" };
-export type ReviewTeam = {
-  id: string;
-  key: string;
-  name: string;
-  description: string;
-  group_id: string;
-  group: string;
-  members: number;
-  lead_id: string | null;
-  lead: string | null;
-  sla_days: number;
-  reminder_days: number;
-  escalation_days: number | null;
-  archived: boolean;
-};
 /** Ambito di un tipo di valutazione: la richiesta o ogni impatto, il progetto o ogni work package. */
 export type ReviewScope = "request" | "impact" | "project" | "work_package";
 /** Una voce dei campi di uscita: da dove si prende il valore, in quale campo si scrive, come si traduce. */
@@ -1907,8 +1892,13 @@ export type ReviewType = {
   key: string;
   name: string;
   description: string;
-  team_id: string;
-  team: string;
+  /** L'unità dell'albero che valuta (di solito un team). */
+  unit_id: string;
+  /** Codice dell'unità, o il suo id se non ne ha. */
+  unit_key: string;
+  unit: string;
+  unit_lead: string | null;
+  unit_members: number;
   scope: ReviewScope;
   template_key: string;
   template: string | null;
@@ -1917,6 +1907,10 @@ export type ReviewType = {
   outcomes: ReviewOutcome[];
   deciders: "team" | "lead";
   owner_roles: string[];
+  /** Giorni lavorativi per esaminare, per il sollecito e per l'escalation (nessuna se vuoto). */
+  sla_days: number;
+  reminder_days: number;
+  escalation_days: number | null;
   /** Cosa scrive la valutazione sull'elemento quando si conclude (internal/modules/reviews/exits.go). */
   output_fields: ReviewOutputField[];
   archived: boolean;
@@ -1958,11 +1952,9 @@ export type ReviewTrigger = {
   action_when?: string;
 };
 export type ReviewConfig = {
-  teams: ReviewTeam[];
   types: ReviewType[];
   triggers?: ReviewTrigger[];
   templates: QTemplate[];
-  groups: { id: string; name: string; members: number }[];
   outcomes_default: ReviewOutcome[];
   can_edit: boolean;
 };
@@ -2170,25 +2162,17 @@ export type AnswerHistory = {
   by: string | null;
   at: string;
 };
-export type ReviewTeamInput = Partial<{
-  key: string;
-  name: string;
-  description: string;
-  group_id: string;
-  lead_id: string;
-  sla_days: number;
-  reminder_days: number;
-  escalation_days: number;
-  archived: boolean;
-}>;
 export type ReviewTypeInput = Partial<{
   key: string;
   name: string;
   description: string;
-  team_id: string;
+  unit_id: string;
   scope: string;
   template_key: string;
   mandatory: boolean;
+  sla_days: number;
+  reminder_days: number;
+  escalation_days: number;
   outcomes: ReviewOutcome[];
   deciders: string;
   owner_roles: string[];
