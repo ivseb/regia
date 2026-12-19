@@ -161,10 +161,16 @@ type Dashboard struct {
 // indicatorLimit: oltre, il conteggio di un indicatore normativo si ferma (è una query libera).
 const indicatorLimit = 1000
 
-// Portfolio calcola il cruscotto. Serve element.read; il dettaglio finanziario solo con finance.read.
+// Portfolio calcola il cruscotto. Serve element.read, sull'organizzazione o su unità: chi legge solo
+// alcune unità (il direttore della sua direzione) vede le richieste del suo perimetro. Il dettaglio
+// finanziario solo con finance.read.
 func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Filter) (*Dashboard, error) {
-	if !actor.Has(rbac.ElementRead) {
+	if !actor.HasSomewhere(rbac.ElementRead) {
 		return nil, engine.ErrForbidden
+	}
+	var scope []string // nil: tutta l'organizzazione
+	if !actor.Has(rbac.ElementRead) {
+		scope = actor.Units[rbac.ElementRead]
 	}
 	c, err := s.clock(ctx, tx)
 	if err != nil {
@@ -243,7 +249,8 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		  and ($1::text is null or d.requesting_unit_id in (select u.id from org_units u where lower(u.name) = lower($1)))
 		  and ($2::text is null or d.driver = $2)
 		  and ($3::timestamptz is null or e.created_at >= $3)
-		  and ($4::timestamptz is null or e.created_at < $4)`, args...); err != nil {
+		  and ($4::timestamptz is null or e.created_at < $4)
+		  and ($5::uuid[] is null or e.unit_id = any($5::uuid[]))`, append(append([]any{}, args...), scope)...); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `create index on dash_req (id)`); err != nil {
@@ -367,7 +374,8 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		join org_units rt on rt.tenant_id = x.tenant_id and rt.id = x.unit_id
 		where x.stage in ('submitted', 'exam') and x.due_on < $1
-		group by rt.name order by 2 desc, 1`, c.today)
+		  and ($2::uuid[] is null or e.parent_id in (select id from dash_req))
+		group by rt.name order by 2 desc, 1`, c.today, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -383,13 +391,17 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	d.ReviewsLateTotal = Number{lateTotal, "tipo: " + reviewType + " scadenza_sla: <oggi"}
 
 	// --- Carico dei team nelle prossime otto settimane (tutto il portafoglio).
+	// È un dato dell'organizzazione: chi legge solo il suo perimetro non lo riceve.
 	lf, lt := c.today, c.today.AddDate(0, 0, 7*8-1)
+	d.LoadFrom, d.LoadTo = day(lf), day(lt)
+	d.TeamLoad = []TeamLoadStat{}
+	if scope != nil {
+		return d, nil
+	}
 	loads, err := s.plan.Load(ctx, tx, actor, day(lf), day(lt))
 	if err != nil {
 		return nil, err
 	}
-	d.LoadFrom, d.LoadTo = day(lf), day(lt)
-	d.TeamLoad = []TeamLoadStat{}
 	for _, t := range loads {
 		ts := TeamLoadStat{Team: t.Name, Weeks: []float64{}, Query: "tipo: " + impactType + " team: " + quote(t.Name) + " fase: aperta"}
 		for _, w := range t.Weeks {

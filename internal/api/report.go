@@ -290,6 +290,10 @@ func (s *Server) portfolioDashboard(w http.ResponseWriter, r *http.Request, p *a
 	// La risposta dipende dai permessi (dettaglio finanziario) e dal giorno: entrano nella chiave.
 	key := strings.Join([]string{"dash", p.TenantID, fmt.Sprint(finance.CanRead(actor)), fmt.Sprint(actor.Has("element.read")),
 		time.Now().Format(time.DateOnly), f.Key()}, "|")
+	// Chi legge solo alcune unità ha un cruscotto suo: il perimetro entra nella chiave.
+	if !actor.Has("element.read") {
+		key += "|units:" + strings.Join(actor.Units["element.read"], ",")
+	}
 	// Non in sola lettura: il perimetro si materializza in una tabella temporanea. Costi, budget,
 	// report e ogni altra modifica si vedono subito; creazione e passaggi di fase delle richieste
 	// (scritture tollerate, vedi notify) con un ritardo di al più dashboardLag.

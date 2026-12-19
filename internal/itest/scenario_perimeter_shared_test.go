@@ -91,8 +91,8 @@ func TestScenarioDirectorSeesAggregateOfSubtree(t *testing.T) {
 	req := e.admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Pagamenti istantanei", "sponsor_id": e.admin.member}, http.StatusCreated)["id"].(string)
 	e.admin.do("PUT", "/api/v1/elements/"+req+"/unit", map[string]any{"unit_id": payments, "reason": "Richiesta del reparto"}, http.StatusNoContent)
 	raw := director.doRaw("GET", "/api/v1/dashboard/portfolio", nil)
-	if raw.status == http.StatusForbidden {
-		t.Skip("missing: il cruscotto del direttore è rifiutato (403): report.Portfolio (internal/modules/report/dashboard.go:166) richiede actor.Has(element.read) sull'organizzazione e ignora la lettura per unità; ricerca, conteggi e perimetro dell'albero sotto la direzione funzionano")
+	if raw.status != http.StatusOK {
+		t.Fatalf("cruscotto del direttore: %d %s", raw.status, raw.body)
 	}
 	var dash map[string]any
 	if err := json.Unmarshal([]byte(raw.body), &dash); err != nil {
