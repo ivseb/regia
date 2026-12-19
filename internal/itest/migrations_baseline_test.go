@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -82,6 +83,10 @@ func TestMigrationsBaseline(t *testing.T) {
 		if _, err := db.Migrate(ctx, p, squashed, quietLog); err != nil {
 			t.Fatal(err)
 		}
+		// Il controllo prima dell'installazione la vede da aggiornare, non modificata.
+		if st, err := db.Status(ctx, p, again); err != nil || len(st.Modified) != 0 || !slices.Contains(st.Pending, "0000_baseline") {
+			t.Fatalf("stato prima del secondo accorpamento: %+v %v", st, err)
+		}
 		n, err := db.Migrate(ctx, p, again, quietLog)
 		if err != nil || n != 1 {
 			t.Fatalf("dopo il secondo accorpamento: %d %v", n, err)
@@ -96,6 +101,9 @@ func TestMigrationsBaseline(t *testing.T) {
 		first := fstest.MapFS{"0000_baseline.sql": squashed["0000_baseline.sql"], db.SquashedFile: squashed[db.SquashedFile]}
 		if _, err := db.Migrate(ctx, behind, first, quietLog); err != nil {
 			t.Fatal(err)
+		}
+		if st, err := db.Status(ctx, behind, again); err != nil || !slices.Contains(st.Modified, "0000_baseline") {
+			t.Fatalf("stato di chi è indietro: %+v %v", st, err)
 		}
 		if _, err := db.Migrate(ctx, behind, again, quietLog); err == nil || !strings.Contains(err.Error(), "0003_c") {
 			t.Fatalf("serviva un errore che indica la versione da installare prima: %v", err)

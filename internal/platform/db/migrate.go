@@ -443,12 +443,21 @@ func Status(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS) (MigrationStatu
 			return st, err
 		}
 	}
+	// Una base accorpata di nuovo, su un database che ha tutte le accorpate, è solo da risegnare.
+	resquashed := true
+	for _, m := range files {
+		if _, ok := done[m.version]; m.squashed && !ok {
+			resquashed = false
+		}
+	}
 	known := map[string]bool{}
 	for _, m := range files {
 		known[m.version] = true
 		prev, ok := done[m.version]
 		switch {
 		case !ok:
+			st.Pending = append(st.Pending, m.version)
+		case !bytes.Equal(prev, m.sum[:]) && m.baseline && resquashed:
 			st.Pending = append(st.Pending, m.version)
 		case !bytes.Equal(prev, m.sum[:]):
 			st.Modified = append(st.Modified, m.version)
