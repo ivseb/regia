@@ -276,7 +276,7 @@ func (s *Service) loadDraft(ctx context.Context, tx pgx.Tx, spaceID string) (*Bo
 
 // BoardConfigOf legge la configurazione per l'editor.
 func (s *Service) BoardConfigOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey string) (*BoardConfig, error) {
-	if !actor.Has("element.read") {
+	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
 	sp, err := loadSpace(ctx, tx, spaceKey)

@@ -44,6 +44,8 @@ export type Me = {
     member_id: string;
     member_type: string;
     permissions: string[];
+    /** Permessi dati solo da incarichi su unità: valgono nel loro perimetro, lo controlla il server. */
+    unit_permissions?: string[];
     /** Moduli accesi del tenant (chiave → acceso); un modulo assente vale acceso. */
     modules?: Record<string, boolean>;
     /** «auditor»: menu ridotto ai moduli di controllo, in sola lettura. */

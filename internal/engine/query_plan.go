@@ -1506,8 +1506,8 @@ func buildBucket(pl *plan, bk *bucket, actor Actor, ids []string, mode textMode,
 
 // visibleWhere sono le condizioni di visibilità di un elemento con alias a (le stesse di
 // CanRead, in SQL): non cancellato né bozza, spazi riservati esclusi e, per chi non ha
-// element.read (richiedente del portale), solo ciò che ha aperto, ciò in cui ha un ruolo e gli
-// spazi in cui ha un ruolo che concede la lettura.
+// element.read sull'organizzazione, solo ciò che ha aperto, ciò in cui ha un ruolo, gli spazi in
+// cui ha un ruolo che concede la lettura e il perimetro dei suoi incarichi su unità.
 func visibleWhere(sb *sqlb, a string, actor Actor, sc spaceScope) []string {
 	where := []string{a + ".deleted_at is null", "not " + a + ".is_draft"}
 	if !actor.Has("element.read") {
@@ -1515,6 +1515,10 @@ func visibleWhere(sb *sqlb, a string, actor Actor, sc spaceScope) []string {
 		own := a + ".reporter_id = " + me + "::uuid or " + stakeholderOf(a+".id", me+"::uuid")
 		if len(sc.granted) > 0 {
 			own += " or " + a + ".space_id = any(" + sb.arg(sc.granted) + "::uuid[])"
+		}
+		// Chi legge per incarichi su unità vede il suo perimetro e le unità aperte.
+		if units := actor.Units["element.read"]; len(units) > 0 {
+			own += " or " + a + ".unit_id = any(" + sb.arg(units) + "::uuid[]) or " + a + ".unit_id in (select id from org_units where visibility = 'open')"
 		}
 		where = append(where, "("+own+")")
 	}

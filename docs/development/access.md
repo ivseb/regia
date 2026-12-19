@@ -63,6 +63,17 @@ Migrazione `0022_admin.sql`; test in `internal/itest/admin_users_test.go`.
 - Consegna: risposta 2xx = consegnata; altrimenti retry dopo 30 s, 1, 2, 4… minuti fino a 6 ore, 10 tentativi. I redirect non si seguono. Il worker gira ogni 5 secondi dentro `regia serve`.
 - SSRF: solo `https` verso indirizzi pubblici; bloccati loopback, reti private, link-local (metadati del cloud), CGNAT, ULA, NAT64 e nomi locali, controllati sull'indirizzo a cui ci si connette dopo il DNS. `--dev` o `REGIA_WEBHOOK_ALLOW_PRIVATE=true` li consentono.
 
+## Incarichi e perimetro per unità
+
+Un incarico (`role_assignments`) ha un titolare (persona, gruppo o unità; con `holder_include_sub` un'unità vale anche per chi sta nelle sue sotto-unità) e un ambito: organizzazione, spazio, elemento o unità (`unit_id`, con le sotto-unità salvo `include_sub = false`).
+
+- **Unità responsabile degli elementi.** `elements.unit_id`: quella indicata, altrimenti quella del contenitore, altrimenti il team che lavora nello spazio (trigger `inherit_element_unit`).
+- **Permessi su un'unità.** `perimeter_units(persona, permesso)` dà le unità coperte. `auth.Principal.UnitPermissions` e `engine.Actor.Units` portano lo stesso perimetro nel Go: `Actor.HasOn(permesso, unità)` per le scritture, `Actor.HasSomewhere` solo davanti a letture di elementi. Amministrare e gestire gli accessi non si danno mai su un'unità (`unit_scoped_permission`).
+- **Lettura.** Chi legge solo per unità vede gli elementi del suo perimetro, delle unità con visibilità `open` e quelli in cui è coinvolto. Lo garantiscono tre punti: la policy `unit_perimeter` su `elements`, il filtro esplicito della ricerca (`visibleWhere`) e `CanRead` (`readByUnit`). Chi legge per incarichi d'organizzazione non è ristretto qui.
+- **Scrittura.** `canWrite` e i diritti sugli spazi dei team (`Rights`) accettano `element.write` sull'unità dell'elemento o del team. Le scritture proprie dei moduli (report, governance, finanza…) restano legate agli incarichi d'organizzazione.
+- **Interfaccia.** `/me` riporta in `unit_permissions` i permessi dati solo su unità; il web li unisce ai permessi per mostrare sezioni e azioni (`withUnitPermissions`), e decide sempre il server.
+- **Prove:** `TestUnitAssignmentCoversItsSubtreeOnly`, `TestAssignmentScopeAndUnitHolder`, `TestAreaIsProgramUnit`.
+
 ## Permessi dei gruppi, organi con gruppi e diagrammi C4
 - **Gruppi piatti.** Un gruppo è un elenco di persone, da IdP o manuale: un ruolo dato a un gruppo vale per i suoi membri, senza gruppi padre né eredità.
 - **Spiegazione dei permessi:** `GET /api/v1/admin/members/{id}/access` (catena gruppo → ruolo → permesso); in Persone e accessi, per ogni membro, «Da dove arrivano i permessi».

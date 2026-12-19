@@ -42,7 +42,7 @@ func (s *Service) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, inclu
 }
 
 func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, includeClosed bool, filter string, limit, offset int, area string) ([]Summary, error) {
-	if !actor.Has("element.read") {
+	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
 	scope, err := engine.AreaItems(ctx, tx, actor, area)

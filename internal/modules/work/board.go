@@ -375,7 +375,7 @@ type BoardQuery struct {
 
 // GetBoard restituisce la board dello spazio.
 func (s *Service) GetBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey string, bq BoardQuery) (*Board, error) {
-	if !actor.Has("element.read") {
+	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
 	sp, err := loadSpace(ctx, tx, spaceKey)

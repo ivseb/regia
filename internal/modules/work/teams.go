@@ -52,7 +52,7 @@ func canManageTeams(actor engine.Actor) bool {
 
 // Teams elenca i team con le persone, per tutti quelli che leggono.
 func (s *Service) Teams(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]TeamView, error) {
-	if !actor.Has("element.read") {
+	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
 	rows, err := tx.Query(ctx, `select t.id::text, t.name, t.manager_id::text, l.display_name, sp.key

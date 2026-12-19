@@ -44,15 +44,23 @@ func rightsFrom(actor Actor, restricted bool, perms []string) SpaceRights {
 func (s *Service) Rights(ctx context.Context, tx pgx.Tx, actor Actor, spaceID string) (SpaceRights, error) {
 	var restricted bool
 	var perms []string
-	err := tx.QueryRow(ctx, `select coalesce(settings->>'access' = 'restricted', false), space_access(id, $2::uuid)
-		from spaces where id = $1`, spaceID, sqlval.Nullable(actor.MemberID)).Scan(&restricted, &perms)
+	var team *string
+	err := tx.QueryRow(ctx, `select coalesce(settings->>'access' = 'restricted', false), space_access(id, $2::uuid),
+		(select t.id::text from org_units t where t.kind = 'team' and t.space_id = spaces.id and not t.archived order by t.created_at limit 1)
+		from spaces where id = $1`, spaceID, sqlval.Nullable(actor.MemberID)).Scan(&restricted, &perms, &team)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return SpaceRights{}, ErrNotFound
 	}
 	if err != nil {
 		return SpaceRights{}, err
 	}
-	return rightsFrom(actor, restricted, perms), nil
+	r := rightsFrom(actor, restricted, perms)
+	// Lo spazio di un team sta nell'unità del team: chi ha un incarico su quell'unità ci lavora.
+	if team != nil && !restricted {
+		r.Read = r.Read || actor.HasOn("element.read", *team) || actor.HasOn("element.write", *team)
+		r.Write = r.Write || actor.HasOn("element.write", *team)
+	}
+	return r, nil
 }
 
 // spaceScope: spazi da nascondere all'attore (riservati senza un suo ruolo) e spazi che può
@@ -154,7 +162,7 @@ func (s *Service) writeBySpace(ctx context.Context, tx pgx.Tx, actor Actor, el *
 
 // HiddenSpaces restituisce gli spazi esclusi per le letture aggregate di chi ha element.read.
 func (s *Service) HiddenSpaces(ctx context.Context, tx pgx.Tx, actor Actor) ([]string, error) {
-	if !actor.Has("element.read") {
+	if !actor.HasSomewhere("element.read") {
 		return nil, ErrForbidden
 	}
 	sc, err := s.scopeOf(ctx, tx, actor)

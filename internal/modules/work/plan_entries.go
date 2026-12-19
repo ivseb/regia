@@ -82,7 +82,7 @@ func planItemsOf(ctx context.Context, tx pgx.Tx, memberID string) ([]PlanItem, e
 
 // PlanItems sono le voci di piano dei progetti in cui lavora l'attore («Mio lavoro»).
 func (s *Service) PlanItems(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]PlanItem, error) {
-	if !actor.Has("element.read") || actor.MemberID == "" {
+	if !actor.HasSomewhere("element.read") || actor.MemberID == "" {
 		return []PlanItem{}, nil
 	}
 	return planItemsOf(ctx, tx, actor.MemberID)

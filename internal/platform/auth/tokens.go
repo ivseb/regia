@@ -213,6 +213,12 @@ func (s *Service) AuthenticateToken(ctx context.Context, raw string) (*Principal
 		}
 		// Un token limitato a process.admin porta anche requirements.admin, come il membro.
 		p.Permissions = p.governance.Permissions(eff)
+		// Anche sulle unità il token vale solo per i suoi scope.
+		for perm := range p.UnitPermissions {
+			if !slices.Contains(scopes, perm) {
+				delete(p.UnitPermissions, perm)
+			}
+		}
 	}
 	return p, nil
 }

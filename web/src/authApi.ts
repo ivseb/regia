@@ -1,7 +1,17 @@
 import type { Me, OIDCConfig } from "./api";
 import { call } from "./http";
 
-export const readMe = () => call<Me>("GET", "/me");
+/**
+ * L'interfaccia mostra azioni e sezioni a chi ha il permesso sull'organizzazione o su un'unità: su
+ * quale oggetto valga lo decide il server, che filtra elenchi e schede per perimetro.
+ */
+export function withUnitPermissions(me: Me): Me {
+  const t = me.active_tenant;
+  if (!t?.unit_permissions?.length) return me;
+  return { ...me, active_tenant: { ...t, permissions: [...new Set([...t.permissions, ...t.unit_permissions])] } };
+}
+
+export const readMe = () => call<Me>("GET", "/me").then(withUnitPermissions);
 
 export const oidcApi = {
   oidcConfig: () => call<OIDCConfig>("GET", "/auth/oidc/config"),

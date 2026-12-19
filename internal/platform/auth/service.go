@@ -86,6 +86,8 @@ type Principal struct {
 	MemberID    string
 	MemberType  string
 	Permissions []string
+	// UnitPermissions: per ogni permesso dato da incarichi su unità, le unità coperte.
+	UnitPermissions map[string][]string
 	// AuthMethod è come si è autenticata la richiesta: "password", "oidc" (sessione), "token"
 	// (token API personale) o "oauth" (access token OAuth del server MCP, oauth.go).
 	AuthMethod string
@@ -348,7 +350,38 @@ func loadMemberPermissions(ctx context.Context, tx pgx.Tx, p *Principal, m Membe
 		return err
 	}
 	p.TenantID, p.MemberID, p.MemberType, p.Permissions = m.TenantID, m.MemberID, m.MemberType, p.governance.Permissions(perms)
-	return nil
+	p.UnitPermissions, err = loadUnitPermissions(ctx, tx, m.MemberID)
+	return err
+}
+
+// loadUnitPermissions calcola il perimetro degli incarichi su unità: per ogni permesso le unità
+// coperte, sotto-unità comprese. Amministrare e gestire gli accessi non si danno su un'unità.
+func loadUnitPermissions(ctx context.Context, tx pgx.Tx, memberID string) (map[string][]string, error) {
+	rows, err := tx.Query(ctx, `
+			select p, perimeter_units($1, p)::text[] from (
+			  select distinct unnest(r.permissions) as p
+			  from role_assignments ra
+			  join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
+			  where ra.unit_id is not null and assignment_active(ra.valid_from, ra.expires_at)
+			    and (assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1)
+			      or (ra.holder_include_sub and ra.holder_unit_id in (select member_unit_tree_ids($1))))
+			) x where unit_scoped_permission(p)`, memberID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]string{}
+	for rows.Next() {
+		var perm string
+		var units []string
+		if err := rows.Scan(&perm, &units); err != nil {
+			return nil, err
+		}
+		if len(units) > 0 {
+			out[perm] = units
+		}
+	}
+	return out, rows.Err()
 }
 
 // ForTenant dà una copia del principal con i permessi che la persona ha in un'altra organizzazione di

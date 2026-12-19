@@ -6,8 +6,10 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -788,6 +790,8 @@ type activeTenant struct {
 	MemberID    string   `json:"member_id"`
 	MemberType  string   `json:"member_type"`
 	Permissions []string `json:"permissions"`
+	// UnitPermissions: permessi dati solo da incarichi su unità, validi nel loro perimetro.
+	UnitPermissions []string `json:"unit_permissions,omitempty"`
 	// Modules: chiave del modulo → acceso (tutti accesi se il tenant non ha scelto).
 	Modules map[string]bool `json:"modules"`
 	// MenuProfile: «auditor» per il revisore (menu ridotto ai moduli di controllo), vuoto altrimenti.
@@ -815,7 +819,8 @@ func meView(p *auth.Principal) me {
 		out.Tenants = []auth.Membership{}
 	}
 	if p.TenantID != "" {
-		out.Active = &activeTenant{TenantID: p.TenantID, MemberID: p.MemberID, MemberType: p.MemberType, Permissions: p.Permissions}
+		out.Active = &activeTenant{TenantID: p.TenantID, MemberID: p.MemberID, MemberType: p.MemberType, Permissions: p.Permissions,
+			UnitPermissions: slices.Sorted(maps.Keys(p.UnitPermissions))}
 	}
 	if i := p.Impersonator; i != nil {
 		out.ImpersonatedBy = &impersonatorView{MemberID: i.MemberID, DisplayName: i.DisplayName, Email: i.Email, ReadOnly: p.Preview}

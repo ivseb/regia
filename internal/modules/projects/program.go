@@ -261,7 +261,7 @@ func (s *Service) Program(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 
 // Programs elenca i programmi (aperti, o anche i chiusi) con i numeri aggregati.
 func (s *Service) Programs(ctx context.Context, tx pgx.Tx, actor engine.Actor, includeClosed bool) ([]ProgramSummary, error) {
-	if !actor.Has("element.read") {
+	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
 	q := `select e.id::text from elements e

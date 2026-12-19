@@ -534,7 +534,7 @@ func (s *Service) GetBacklog(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 // GetBacklogPage è GetBacklog con la paginazione del backlog.
 func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey, q string, page BacklogPage) (*Backlog, error) {
-	if !actor.Has("element.read") {
+	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
 	sp, err := loadSpace(ctx, tx, spaceKey)

@@ -48,6 +48,8 @@ type Element struct {
 	Tags []Tag `json:"tags,omitempty"`
 	// Confidential: l'elemento è una richiesta riservata o dipende da una (confidentiality.go).
 	Confidential bool `json:"confidential,omitempty"`
+	// UnitID: unità responsabile; gli incarichi su quell'unità (o su un'antenata) valgono qui.
+	UnitID *string `json:"unit_id,omitempty"`
 }
 
 // elementColumns ed elementFrom compongono selectElement; la ricerca vi aggiunge la
@@ -56,7 +58,7 @@ const elementColumns = `
 	e.id, coalesce(e.ref, ''), s.id, s.key, t.id, t.key, t.name, e.number,
 	       e.title, e.body_text, e.state_id, coalesce(o.name, ''), coalesce(o.category, ''),
 	       e.assignee_id, e.reporter_id, e.parent_id, e.fields, e.version, e.created_at, e.updated_at, e.resolved_at, e.process_version_id, e.start_at, e.due_at,
-	       e.confidential_root_id is not null`
+	       e.confidential_root_id is not null, e.unit_id`
 
 const elementFrom = `
 	from elements e
@@ -76,7 +78,7 @@ func scanElementWith(row pgx.Row, extra ...any) (*Element, error) {
 	var fields []byte
 	dest := []any{&el.ID, &el.Key, &el.SpaceID, &el.SpaceKey, &el.TypeID, &el.TypeKey, &el.TypeName, &el.Number,
 		&el.Title, &el.BodyText, &el.StateID, &el.State, &el.StateCategory,
-		&el.AssigneeID, &el.ReporterID, &el.ParentID, &fields, &el.Version, &el.CreatedAt, &el.UpdatedAt, &el.ResolvedAt, &el.ProcessVersionID, &el.StartAt, &el.DueAt, &el.Confidential}
+		&el.AssigneeID, &el.ReporterID, &el.ParentID, &fields, &el.Version, &el.CreatedAt, &el.UpdatedAt, &el.ResolvedAt, &el.ProcessVersionID, &el.StartAt, &el.DueAt, &el.Confidential, &el.UnitID}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return nil, err
 	}
@@ -167,6 +169,9 @@ func (s *Service) CanRead(ctx context.Context, tx pgx.Tx, actor Actor, elementID
 	}
 	if actor.Has("element.read") {
 		return true, nil
+	}
+	if ok, err := s.readByUnit(ctx, tx, actor, elementID); err != nil || ok {
+		return ok, err
 	}
 	var ok bool
 	err := tx.QueryRow(ctx, `select exists (select 1 from elements where id = $1 and reporter_id = $2)
@@ -633,7 +638,7 @@ func (s *Service) lockForWrite(ctx context.Context, tx pgx.Tx, actor Actor, elem
 // canWrite: con element.write si modifica; il segnalatore può correggere la propria
 // richiesta finché è in uno stato iniziale (categoria "todo").
 func canWrite(actor Actor, el *Element) bool {
-	if actor.Has("element.write") {
+	if actor.Has("element.write") || (el.UnitID != nil && actor.HasOn("element.write", *el.UnitID)) {
 		return true
 	}
 	return el.ReporterID != nil && *el.ReporterID == actor.MemberID && el.StateCategory == "todo"

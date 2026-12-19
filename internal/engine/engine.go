@@ -19,6 +19,19 @@ type Actor struct {
 	// Person: l'attore è la persona che ha fatto la richiesta (sessione o token), non un attore che un
 	// modulo si costruisce per i suoi calcoli. Per lei vale la lettura per tipo (type_reads.go).
 	Person bool
+	// Units: per ogni permesso dato da incarichi su unità, le unità coperte (sotto-unità comprese).
+	Units map[string][]string
+}
+
+// HasOn dice se l'attore ha il permesso sull'organizzazione o sull'unità indicata.
+func (a Actor) HasOn(p, unitID string) bool {
+	return a.Has(p) || (unitID != "" && slices.Contains(a.Units[p], unitID))
+}
+
+// HasSomewhere dice se l'attore ha il permesso sull'organizzazione o su almeno un'unità. Va usato
+// solo davanti a letture di elementi, che la RLS restringe al perimetro (policy unit_perimeter).
+func (a Actor) HasSomewhere(p string) bool {
+	return a.Has(p) || len(a.Units[p]) > 0
 }
 
 // Has dice se l'attore ha il permesso ("*" li concede tutti).
