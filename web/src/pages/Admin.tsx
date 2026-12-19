@@ -41,6 +41,7 @@ import { SuspensionWithDeliveries } from "./Handover";
 import { RoleIncompatibility, SeparationRule } from "./RoleSeparation";
 import { SeparationWarnings } from "./SeparationWarnings";
 import type { SeparationWarning } from "../separationApi";
+import { SeparationOverride } from "./SeparationOverride";
 import { isMachineRole, roleDescription } from "./systemRoles";
 
 export type AdminTab = "members" | "roles" | "duties" | "groups" | "objects" | "identity" | "security";
@@ -1288,10 +1289,11 @@ function RolePanel({
   const unassign = useMutation({ mutationFn: adminApi.unassign, onSuccess: () => invalidateAll(qc) });
   const [warnings, setWarnings] = useState<SeparationWarning[]>([]);
   const assign = useMutation({
-    mutationFn: () => {
+    mutationFn: (override?: string) => {
       const [kind, id] = who.split(":");
       const expires_at = until || undefined;
-      return adminApi.assign(role.id, kind === "g" ? { group_id: id, expires_at } : { member_id: id, expires_at });
+      const to = kind === "g" ? { group_id: id, expires_at } : { member_id: id, expires_at };
+      return adminApi.assign(role.id, to, override);
     },
     onSuccess: (r) => {
       setWho("");
@@ -1398,11 +1400,16 @@ function RolePanel({
           )}
         </ul>
         <MutError errors={[unassign.error, assign.error]} />
+        <SeparationOverride
+          error={assign.error}
+          pending={assign.isPending}
+          onOverride={(reason) => assign.mutate(reason)}
+        />
         <form
           className="flex flex-wrap gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (who) assign.mutate();
+            if (who) assign.mutate(undefined);
           }}
         >
           <Select

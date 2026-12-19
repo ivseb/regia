@@ -22,6 +22,7 @@ export default {
   "separation.blocked.cannot":
     "L'organizzazione non consente questa combinazione. Scegli un'altra persona o chiedi a chi amministra.",
   "separation.blocked.override": "Motivo dell'eccezione",
+  "separation.blocked.assignAnyway": "Assegna d'ufficio",
   "separation.blocked.overrideHelp": "Chi amministra può assegnare lo stesso, d'ufficio: il motivo resta nel registro.",
   "separation.recompute.open": "Ricalcola chi firma…",
   "separation.recompute.title": "Ricalcola chi firma",

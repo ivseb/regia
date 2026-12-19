@@ -231,8 +231,9 @@ export const adminApi = {
     call<void>("PATCH", `/admin/roles/${q(id)}`, r),
   deleteRole: (id: string) => call<void>("DELETE", `/admin/roles/${q(id)}`),
   roleNoticeSeen: (id: string, kind: string) => call<void>("POST", `/admin/roles/${q(id)}/notices/${q(kind)}/seen`),
-  assign: (roleID: string, to: { member_id?: string; group_id?: string; expires_at?: string }) =>
-    call<{ id: string; warnings?: SeparationWarning[] }>("POST", `/admin/roles/${q(roleID)}/assignments`, to),
+  /** `override`: motivo d'ufficio di chi amministra per passare dal blocco della separazione dei compiti. */
+  assign: (roleID: string, to: { member_id?: string; group_id?: string; expires_at?: string }, override?: string) =>
+    call<{ id: string; warnings?: SeparationWarning[] }>("POST", `/admin/roles/${q(roleID)}/assignments`, to, override),
   unassign: (assignmentID: string) => call<void>("DELETE", `/admin/role-assignments/${q(assignmentID)}`),
 
   groups: () => call<{ items: AdminGroup[] }>("GET", "/admin/groups"),

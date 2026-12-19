@@ -21,6 +21,7 @@ export default {
   "separation.blocked.cannot":
     "The organization does not allow this combination. Pick someone else or ask an administrator.",
   "separation.blocked.override": "Reason for the exception",
+  "separation.blocked.assignAnyway": "Assign as administrator",
   "separation.blocked.overrideHelp": "Administrators can still assign it, as an override: the reason stays in the log.",
   "separation.recompute.open": "Recalculate signers…",
   "separation.recompute.title": "Recalculate who signs",
