@@ -31,24 +31,26 @@ begin
     perform set_config('app.tenant_id', t::text, true);
 
     insert into roles (tenant_id, key, name, scopes)
-    select t, k, case when exists (select from tenant_language where locale = 'en') then en else it end, '{unit}'
+    select t, k, case when exists (select from tenant_language where tenant_id = t and locale = 'en') then en else it end, '{unit}'
     from (values ('unit_read', 'Lettura', 'Reading'), ('unit_delivery', 'Sviluppo', 'Delivery'),
       ('unit_business', 'Business', 'Business'), ('unit_test', 'Collaudo', 'Acceptance testing'),
       ('unit_coordinate', 'Coordinamento', 'Coordination')) v(k, it, en)
     on conflict do nothing;
 
     insert into org_units (tenant_id, id, name, kind, parent_id, manager_id, visibility, triage_id, expires_on, archived, revision)
-    select tenant_id, id, name, 'program', unit_id, owner_id, mode, triage_id, expires_on, archived, revision from work_areas;
+    select tenant_id, id, name, 'program', unit_id, owner_id, mode, triage_id, expires_on, archived, revision from work_areas
+    where tenant_id = t;
 
     insert into role_assignments (tenant_id, role_id, unit_id, holder_unit_id, holder_include_sub, origin)
     select a.tenant_id, r.id, a.id, a.unit_id, a.descendants, 'system'
-    from work_areas a join roles r on r.key = 'unit_read'
-    where a.unit_id is not null;
+    from work_areas a join roles r on r.tenant_id = a.tenant_id and r.key = 'unit_read'
+    where a.tenant_id = t and a.unit_id is not null;
 
     insert into role_assignments (tenant_id, role_id, unit_id, member_id, group_id, holder_unit_id, expires_at, origin)
     select x.tenant_id, r.id, x.area_id, x.member_id, x.group_id, x.team_id,
            (x.expires_on + 1)::timestamptz, 'manual'
-    from area_assignments x join roles r on r.key = 'unit_' || x.duty;
+    from area_assignments x join roles r on r.tenant_id = x.tenant_id and r.key = 'unit_' || x.duty
+    where x.tenant_id = t;
   end loop;
 end $$;
 
