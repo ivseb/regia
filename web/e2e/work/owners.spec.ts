@@ -1,5 +1,5 @@
-// Responsabili della configurazione (docs/config-owners.md): l'amministratore assegna una
-// persona a un solo processo dalla pagina Persone; la persona (che ha solo il permesso di lettura) trova
+// Responsabili della configurazione (docs/development/config-owners.md): l'amministratore assegna una
+// persona a un solo processo dal riquadro «Lo gestisce» del processo; la persona (che ha solo il permesso di lettura) trova
 // il processo tra le sue aree, lo apre e vede gli altri senza poterli aprire; togliendola, l'accesso sparisce.
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, scegli, uniq } from "../fixtures";
@@ -16,19 +16,16 @@ test("assegno un responsabile a un processo, lo usa, lo tolgo", async ({ page, p
     // Prima della delega chi ha solo element.read non apre i processi.
     expect((await lead.req.get("/api/v1/processes")).status()).toBe(403);
 
-    // L'amministratore assegna dalla pagina Persone → Responsabili.
+    // L'amministratore assegna dal riquadro «Lo gestisce» del processo, nell'elenco dei processi.
     await login(page, "admin");
-    await page.goto("/settings/people?tab=owners");
-    await expect(page.getByRole("heading", { name: "Responsabili della configurazione" })).toBeVisible();
-    await page.getByTestId("responsabili-area-processes").click();
-    const form = page.getByTestId("responsabili-aggiungi");
-    await form.getByRole("radio", { name: "Un solo oggetto" }).check();
-    await scegli(form.getByRole("combobox", { name: "Oggetto" }), nome);
+    await page.goto("/processes");
+    const riga = page.locator("tr").filter({ hasText: key }).first();
+    await riga.getByTestId("lo-gestisce-cambia").click();
+    const form = riga.getByTestId("responsabili-aggiungi");
     await form.getByRole("radio", { name: "Una persona" }).check();
     await scegli(form.getByRole("combobox", { name: "Persona" }), "Paolo Riva", { cerca: "Paolo" });
     await form.getByRole("button", { name: "Aggiungi" }).click();
-    const riga = page.getByTestId("responsabili-oggetto").filter({ hasText: nome });
-    await expect(riga).toContainText("Paolo Riva");
+    await expect(riga.getByTestId("lo-gestisce")).toContainText("Paolo Riva");
     await expectNoHorizontalScroll(page);
 
     // La persona: il suo processo si apre, gli altri compaiono ma restano chiusi.
@@ -62,12 +59,13 @@ test("assegno un responsabile a un processo, lo usa, lo tolgo", async ({ page, p
 
     // L'amministratore toglie il responsabile: l'accesso sparisce.
     await login(page, "admin");
-    await page.goto("/settings/people?tab=owners");
-    await page.getByTestId("responsabili-area-processes").click();
-    const r2 = page.getByTestId("responsabili-oggetto").filter({ hasText: nome });
-    await r2.getByRole("button", { name: "Togli", exact: true }).click();
-    await r2.getByRole("button", { name: "Togli", exact: true }).last().click();
-    await expect(page.getByTestId("responsabili-oggetto").filter({ hasText: nome })).toHaveCount(0);
+    await page.goto("/processes");
+    const r2 = page.locator("tr").filter({ hasText: key }).first();
+    await r2.getByTestId("lo-gestisce-cambia").click();
+    const modifica = r2.getByTestId("lo-gestisce-modifica");
+    await modifica.getByRole("button", { name: "Togli", exact: true }).click();
+    await modifica.getByRole("button", { name: "Togli", exact: true }).last().click();
+    await expect(r2.getByTestId("lo-gestisce")).not.toContainText("Paolo Riva");
     expect((await lead.req.get(`/api/v1/processes/${key}`)).status()).toBe(403);
     expect((await lead.req.get("/api/v1/processes")).status()).toBe(403);
   } finally {
