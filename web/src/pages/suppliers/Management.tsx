@@ -39,7 +39,7 @@ export function FornitoriPage({ selected }: { selected?: string }) {
     );
   }
   const all = list.data?.items ?? [];
-  const items = all.filter((s) => archived || !s.archived_at);
+  const items = all.filter((s) => archived || !s.archived);
   const hidden = all.length - items.length;
   return (
     <>
@@ -120,7 +120,7 @@ function SupplierRow({ s, on, onSelect }: { s: Supplier; on: boolean; onSelect: 
         >
           {s.name}
         </button>
-        {s.archived_at && (
+        {s.archived && (
           <span className="ml-2">
             <Tag>{t("suppliers.gestione.archived")}</Tag>
           </span>
@@ -206,10 +206,8 @@ function SupplierPanel({ id }: { id: string }) {
             </button>
           </h2>
           {s.note && <p className="m-0 break-words text-muted">{s.note}</p>}
-          {s.archived_at && (
-            <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]">
-              {t("suppliers.gestione.archivedNote", { date: dateTime(s.archived_at) })}
-            </p>
+          {s.archived && (
+            <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]">{t("suppliers.gestione.archivedNote")}</p>
           )}
         </div>
       )}
@@ -217,13 +215,13 @@ function SupplierPanel({ id }: { id: string }) {
       <People detail={d.data} />
       <section className="flex flex-col gap-2">
         <SectionTitle>
-          {s.archived_at ? t("suppliers.gestione.reactivate.title") : t("suppliers.gestione.archive.title")}
+          {s.archived ? t("suppliers.gestione.reactivate.title") : t("suppliers.gestione.archive.title")}
         </SectionTitle>
         <p className="m-0 text-[12.5px] text-muted">
-          {s.archived_at ? t("suppliers.gestione.reactivate.help") : t("suppliers.gestione.archive.help")}
+          {s.archived ? t("suppliers.gestione.reactivate.help") : t("suppliers.gestione.archive.help")}
         </p>
         <div>
-          {s.archived_at ? (
+          {s.archived ? (
             <button className="btn py-1.5" disabled={archive.isPending} onClick={() => archive.mutate(false)}>
               {t("suppliers.gestione.reactivate.button")}
             </button>
@@ -290,7 +288,7 @@ function EditSupplier({ s, onDone }: { s: Supplier; onDone: () => void }) {
 function Assignments({ detail }: { detail: SupplierDetail }) {
   const t = useT();
   const [adding, setAdding] = useState(false);
-  const archived = !!detail.supplier.archived_at;
+  const archived = !!detail.supplier.archived;
   const open = detail.assignments.filter((a) => a.state === "active" || a.state === "scheduled");
   const past = detail.assignments.filter((a) => a.state === "expired" || a.state === "revoked");
   return (
@@ -478,7 +476,7 @@ const PERSON_STATUS: Record<string, "ok" | "flag" | "danger" | "muted"> = {
 function People({ detail }: { detail: SupplierDetail }) {
   const t = useT();
   const [adding, setAdding] = useState(false);
-  const archived = !!detail.supplier.archived_at;
+  const archived = !!detail.supplier.archived;
   const status = (s: string) =>
     s === "active"
       ? t("suppliers.gestione.person.active")

@@ -90,6 +90,10 @@ var ImplicitUnitRoles = []SystemRole{
 	{"contributor", "Collaboratore", []string{ElementRead, ElementWrite, CommentWrite}},
 }
 
+// SupplierRole è il ruolo dell'affidamento: un'unità fornitore lo tiene su un'applicazione, con scadenza.
+// Non dà permessi: il perimetro delle persone del fornitore lo calcola perimeter_apps.
+var SupplierRole = SystemRole{"supplier", "Fornitore", nil}
+
 // DelegableRoles sono i ruoli di sistema che il responsabile di un'unità può dare nel suo sottoalbero,
 // oltre ai compiti dell'unità; l'organizzazione cambia la scelta ruolo per ruolo.
 var DelegableRoles = []string{"editor", "viewer", "contributor"}

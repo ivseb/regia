@@ -207,7 +207,7 @@ func TestImplicitUnitRoles(t *testing.T) {
 		t.Fatal(err)
 	}
 	supID := e.admin.do("POST", "/api/v1/suppliers", map[string]any{"name": "Nordsoft"}, http.StatusCreated)["id"].(string)
-	if _, err := testDB.Owner.Exec(context.Background(), "insert into supplier_members (tenant_id, supplier_id, member_id) values ($1, $2, $3)", e.tenantID, supID, supplierID); err != nil {
+	if _, err := testDB.Owner.Exec(context.Background(), "insert into unit_members (tenant_id, unit_id, member_id) values ($1, $2, $3)", e.tenantID, supID, supplierID); err != nil {
 		t.Fatal(err)
 	}
 	supplier := anonClient(t, e.url)
@@ -261,5 +261,60 @@ func TestUnitFocusNarrowsLists(t *testing.T) {
 	}
 	if strings.Join(names, ",") != "Reparto sinistri" {
 		t.Fatalf("unità da scegliere come perimetro: %v", names)
+	}
+}
+
+// Una persona del fornitore non riceve incarichi su un'unità: chi amministra se lo vede rifiutare, e se
+// l'incarico arriva lo stesso (un import, una regola sbagliata) non ha effetto. Non entra nemmeno in un
+// team dell'organizzazione: appartiene solo alla sua unità fornitore.
+func TestExternalsCappedOnUnits(t *testing.T) {
+	e := newTracEnv(t)
+	ctx := context.Background()
+	claims := e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Reparto sinistri", "kind": "department"}, http.StatusCreated)["id"].(string)
+	space, key := teamStory(t, e, "Liquidazioni", claims, "Perizia online")
+	email := "esterno@" + e.slug + ".test"
+	external, err := tenant.AddMember(ctx, testDB, tenant.MemberInput{TenantSlug: e.slug, Email: email, Name: "esterno", Password: testPassword, MemberType: "supplier"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	supID := e.admin.do("POST", "/api/v1/suppliers", map[string]any{"name": "Nordsoft"}, http.StatusCreated)["id"].(string)
+	if _, err := testDB.Owner.Exec(ctx, "insert into unit_members (tenant_id, unit_id, member_id) values ($1, $2, $3)", e.tenantID, supID, external); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := testDB.Owner.Exec(ctx, "insert into unit_members (tenant_id, unit_id, member_id) values ($1, $2, $3)", e.tenantID, teamOf(t, e, space), external); err == nil {
+		t.Fatal("una persona del fornitore entra in un team dell'organizzazione")
+	}
+	var editor string
+	if err := testDB.Owner.QueryRow(ctx, `select id::text from roles where tenant_id = $1 and key = 'editor'`, e.tenantID).Scan(&editor); err != nil {
+		t.Fatal(err)
+	}
+	e.admin.do("POST", "/api/v1/org/units/"+claims+"/assignments", map[string]any{"role_id": editor, "member_id": external, "reason": "Aiuto"}, http.StatusUnprocessableEntity)
+
+	tx, err := testDB.Owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // dopo il commit non fa nulla
+	for _, q := range []string{"set local session_replication_role = replica",
+		"insert into role_assignments (tenant_id, role_id, member_id, unit_id, origin) values ($1, $2, $3, $4, 'idp')"} {
+		args := []any{}
+		if strings.HasPrefix(q, "insert") {
+			args = []any{e.tenantID, editor, external, claims}
+		}
+		if _, err := tx.Exec(ctx, q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	supplier := anonClient(t, e.url)
+	supplier.do("POST", "/api/v1/auth/login", map[string]any{"email": email, "password": testPassword}, http.StatusOK)
+	setup := supplier.do("POST", "/api/v1/auth/mfa/setup", nil, http.StatusOK)
+	supplier.do("POST", "/api/v1/auth/mfa/setup/confirm", map[string]any{"code": codeAt(t, strings.ReplaceAll(setup["secret"].(string), " ", ""), time.Now())}, http.StatusOK)
+	supplier.do("GET", "/api/v1/elements/"+key, nil, http.StatusNotFound)
+	var granted int
+	if err := testDB.Owner.QueryRow(ctx, `select count(*) from unit_grants($1)`, external).Scan(&granted); err != nil || granted != 0 {
+		t.Fatalf("incarichi su unità della persona esterna: %d (%v)", granted, err)
 	}
 }

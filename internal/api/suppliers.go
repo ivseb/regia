@@ -176,7 +176,7 @@ func (s *Server) createSupplier(w http.ResponseWriter, r *http.Request, p *auth.
 			return nil, err
 		}
 		note := clip.TrimmedRunes(sqlval.Deref(in.Note), 2000)
-		id, err := suppliers.Create(ctx, tx, name, note, p.MemberID)
+		id, err := suppliers.Create(ctx, tx, name, note)
 		if err != nil {
 			if isUniqueViolation(err) {
 				return nil, engine.InvalidCode("validation.supplier_exists", "name", "esiste già un fornitore con questo nome")
@@ -372,7 +372,7 @@ func (s *Server) assignToSupplier(w http.ResponseWriter, r *http.Request, p *aut
 		if !en.After(st) || en.After(st.AddDate(1, 0, 1)) {
 			return nil, engine.InvalidCode("validation.supplier_period", "ends_on", "la fine va dopo l'inizio e al massimo un anno dopo")
 		}
-		id, err := suppliers.Assign(ctx, tx, supplierID, appID, st, en, clip.TrimmedRunes(in.Note, 2000), p.MemberID)
+		id, err := suppliers.Assign(ctx, tx, supplierID, appID, st, en, clip.TrimmedRunes(in.Note, 500), p.MemberID)
 		if isUniqueViolation(err) {
 			return nil, engine.InvalidCode("validation.supplier_assigned", "application", "l'applicazione è già affidata a questo fornitore: revoca l'affidamento in corso per cambiarne le date")
 		}

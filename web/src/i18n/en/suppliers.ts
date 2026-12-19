@@ -31,7 +31,7 @@ export default {
   "suppliers.gestione.noteHelp": "For example the contract or the contact person: only administrators read it.",
   "suppliers.gestione.edit": "Edit",
   "suppliers.gestione.save": "Save",
-  "suppliers.gestione.archivedNote": "Archived on {date}: its people no longer see anything.",
+  "suppliers.gestione.archivedNote": "Archived: its people no longer see anything.",
   "suppliers.gestione.archive.title": "Archive",
   "suppliers.gestione.archive.help":
     "The supplier's people lose access to the applications at once; the assignments stay in the history.",

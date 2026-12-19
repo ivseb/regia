@@ -33,7 +33,7 @@ export default {
   "suppliers.gestione.noteHelp": "Per esempio il contratto o il referente: la leggono solo gli amministratori.",
   "suppliers.gestione.edit": "Modifica",
   "suppliers.gestione.save": "Salva",
-  "suppliers.gestione.archivedNote": "Archiviato il {date}: le sue persone non vedono più nulla.",
+  "suppliers.gestione.archivedNote": "Archiviato: le sue persone non vedono più nulla.",
   "suppliers.gestione.archive.title": "Archivia",
   "suppliers.gestione.archive.help":
     "Le persone del fornitore perdono subito l'accesso alle applicazioni; gli affidamenti restano nella storia.",

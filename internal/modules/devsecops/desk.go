@@ -99,8 +99,7 @@ func (s *Service) ExposureDesk(ctx context.Context, tx pgx.Tx, a engine.Actor, f
  ), filt as (select * from risks where $1='' or ($1='accepted' and accepted) or ($1='open' and not accepted) or ($1='kev' and kev) or ($1='overdue' and overdue) or ($1='internet' and exposure='internet')),
  page as (select * from filt order by kev desc nulls last,accepted,(exposure='internet') desc nulls last,critical_function desc nulls last,
  overdue desc,(severity='critical') desc,epss desc nulls last,due_at,id,environment_id limit 25 offset $2),
- partners as (select distinct sp.id,sp.name,f.id service_id from fleet f join supplier_assignments sa on sa.application_element_id=f.app
- join suppliers sp on sp.id=sa.supplier_id where $4 and sa.revoked_at is null and current_date between sa.starts_on and sa.ends_on and sp.archived_at is null),
+ partners as (select distinct sp.id,sp.name,f.id service_id from fleet f cross join lateral app_suppliers(f.app) sp where $4),
  cards as (select p.id,p.name,count(distinct c.service_id) services,count(distinct (c.environment_id,p.service_id)) filter(where c.unknown) unknown,
  count(r.id) issues,count(r.id) filter(where r.accepted) accepted,count(r.id) filter(where r.overdue) overdue,count(r.id) filter(where r.kev) kev
  from partners p join coverage c using(service_id) left join risks r on r.service_id=p.service_id and r.environment_id=c.environment_id group by p.id,p.name)

@@ -118,7 +118,7 @@ func TestProvidersScope(t *testing.T) {
 		t.Fatalf("nome ripulito: %v", sup)
 	}
 	admin.do("POST", "/api/v1/suppliers", map[string]any{"name": "nordsoft"}, http.StatusUnprocessableEntity) // già esiste
-	if _, err := d.Owner.Exec(ctx, "insert into supplier_members (tenant_id, supplier_id, member_id) values ($1, $2, $3)", ten.TenantID, supID, paoloID); err != nil {
+	if _, err := d.Owner.Exec(ctx, "insert into unit_members (tenant_id, unit_id, member_id) values ($1, $2, $3)", ten.TenantID, supID, paoloID); err != nil {
 		t.Fatal(err)
 	}
 	// Invito dall'API: membro di tipo fornitore, legato al fornitore, senza gruppi (nemmeno «tutti»).
@@ -126,7 +126,7 @@ func TestProvidersScope(t *testing.T) {
 	var typ string
 	var groups, linked int
 	if err := d.Owner.QueryRow(ctx, `select m.member_type, (select count(*) from group_members g where g.member_id = m.id),
-		(select count(*) from supplier_members s where s.member_id = m.id and s.supplier_id = $2) from members m where m.id = $1`,
+		(select count(*) from unit_members s where s.member_id = m.id and s.unit_id = $2) from members m where m.id = $1`,
 		inv["member_id"], supID).Scan(&typ, &groups, &linked); err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +313,7 @@ func TestProvidersScope(t *testing.T) {
 	if v := paolo.do("GET", "/api/v1/supplier-portal/vulnerabilities", nil, http.StatusOK); num(v["total"]) != 2 {
 		t.Fatalf("WEB affidata: %v", v)
 	}
-	if _, err := d.Owner.Exec(ctx, "update supplier_assignments set starts_on = current_date - 20, ends_on = current_date where id = $1", web2["id"]); err != nil {
+	if _, err := d.Owner.Exec(ctx, "update role_assignments set valid_from = current_date - 20, expires_at = current_date where id = $1", web2["id"]); err != nil {
 		t.Fatal(err)
 	}
 	if v := paolo.do("GET", "/api/v1/supplier-portal/vulnerabilities", nil, http.StatusOK); num(v["total"]) != 0 {

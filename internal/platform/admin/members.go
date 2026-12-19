@@ -296,12 +296,13 @@ func (s *Service) AddMember(ctx context.Context, a Actor, in NewMember) (*Create
 		}
 		if supplier {
 			// Niente gruppo «tutti i membri»: comunicazioni e visibilità per gruppo non arrivano al fornitore.
-			if _, err := tx.Exec(ctx, `insert into supplier_members (tenant_id, supplier_id, member_id) values (app_tenant(), $1, $2)`,
-				in.SupplierID, out.MemberID); err != nil {
-				if isFK(err) {
-					return invalid("supplier_id", "fornitore inesistente")
-				}
+			tag, err := tx.Exec(ctx, `insert into unit_members (tenant_id, unit_id, member_id)
+				select app_tenant(), id, $2 from org_units where kind = 'supplier' and id::text = $1`, in.SupplierID, out.MemberID)
+			if err != nil {
 				return err
+			}
+			if tag.RowsAffected() == 0 {
+				return invalid("supplier_id", "fornitore inesistente")
 			}
 		} else {
 			tag, err := tx.Exec(ctx, `insert into group_members (tenant_id, group_id, member_id)

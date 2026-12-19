@@ -25,7 +25,7 @@ func TestSupplierSecurityHandoff(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err = e.d.Owner.Exec(ctx, "insert into supplier_members(tenant_id,supplier_id,member_id) values($1,$2,$3)", e.ten.TenantID, sup, id); err != nil {
+		if _, err = e.d.Owner.Exec(ctx, "insert into unit_members(tenant_id,unit_id,member_id) values($1,$2,$3)", e.ten.TenantID, sup, id); err != nil {
 			t.Fatal(err)
 		}
 		u := anonClient(t, e.srv.URL)

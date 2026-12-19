@@ -51,10 +51,10 @@ const simulablePeopleSQL = `
 	            from (select u.name, case when u.manager_id = m.id then 'manager' when bool_or(om.finance_ref) then 'finance_ref' else 'member' end as role
 	                  from org_units u
 	                  left join unit_members om on om.tenant_id = u.tenant_id and om.unit_id = u.id and om.member_id = m.id
-	                  where not u.archived and u.kind <> 'team' and (u.manager_id = m.id or om.member_id is not null)
+	                  where not u.archived and u.kind not in ('team', 'supplier') and (u.manager_id = m.id or om.member_id is not null)
 	                  group by u.id, u.name, u.manager_id) q), '[]'),
-	  coalesce((select sp.name from supplier_members sm join suppliers sp on sp.tenant_id = sm.tenant_id and sp.id = sm.supplier_id
-	            where sm.member_id = m.id), '')
+	  coalesce((select sp.name from unit_members sm join org_units sp on sp.tenant_id = sm.tenant_id and sp.id = sm.unit_id
+	            where sp.kind = 'supplier' and sm.member_id = m.id), '')
 	from members m join accounts a on a.id = m.account_id
 	where m.status = 'active' and (m.access_until is null or m.access_until > now()) and m.id <> $1
 	order by lower(m.display_name) limit 1000`

@@ -38,11 +38,11 @@ type InternalWork struct {
 }
 
 const activePeopleSQL = `
- select sm.tenant_id, sm.member_id, sm.supplier_id, s.name || ' · ' || m.display_name as person
- from supplier_members sm
+ select sm.tenant_id, sm.member_id, sm.unit_id as supplier_id, s.name || ' · ' || m.display_name as person
+ from unit_members sm
  join members m on m.tenant_id=sm.tenant_id and m.id=sm.member_id and m.member_type='supplier'
   and m.status='active' and (m.access_until is null or m.access_until > clock_timestamp())
- join suppliers s on s.tenant_id=sm.tenant_id and s.id=sm.supplier_id and s.archived_at is null`
+ join org_units s on s.tenant_id=sm.tenant_id and s.id=sm.unit_id and s.kind='supplier' and not s.archived`
 
 // Lo stesso vincolo applicativo vale per l'elenco, per il conferimento e per il portale.
 const workLinkSQL = `
@@ -72,7 +72,7 @@ func WorkRecords(ctx context.Context, tx pgx.Tx, id string, atChange bool) ([]In
  join elements c on c.tenant_id=w.tenant_id and c.id=w.change_id and c.deleted_at is null
  join elements t on t.tenant_id=w.tenant_id and t.id=w.test_id and t.deleted_at is null
  join members m on m.tenant_id=w.tenant_id and m.id=w.recipient_id
- join suppliers s on s.tenant_id=w.tenant_id and s.id=w.supplier_id
+ join org_units s on s.tenant_id=w.tenant_id and s.id=w.supplier_id
  left join members am on am.tenant_id=w.tenant_id and am.id=w.approved_by
  where `+filter+` order by w.created_at desc limit 200`, id)
 	if err != nil {

@@ -10,7 +10,7 @@ export type Supplier = {
   id: string;
   name: string;
   note: string;
-  archived_at: string | null;
+  archived: boolean;
   created_at: string;
   people: number;
   active_applications: number;

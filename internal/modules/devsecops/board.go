@@ -239,9 +239,7 @@ func (s *Service) loadServiceBoard(ctx context.Context, tx pgx.Tx, member string
 		scope = "(" + scope + ") and sv.id=any($" + itoa(len(args)) + "::uuid[])"
 	}
 	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, coalesce(sv.provider, ''), coalesce(sv.repository, ''), ae.id::text, ae.ref, ae.title, coalesce(a.origin, 'internal'),
-			t.id::text, t.name, (select sp.name from supplier_assignments sa join suppliers sp on sp.tenant_id = sa.tenant_id and sp.id = sa.supplier_id
-				where sa.tenant_id = ae.tenant_id and sa.application_element_id = ae.id and sa.revoked_at is null and current_date between sa.starts_on and sa.ends_on
-				  and sp.archived_at is null order by sa.starts_on desc limit 1), sv.stages`+envServiceFrom+`
+			t.id::text, t.name, (select sp.name from app_suppliers(ae.id) sp order by sp.valid_from desc limit 1), sv.stages`+envServiceFrom+`
 		where `+scope+` order by lower(ae.title) nulls last, lower(sv.name),sv.id`, args...)
 	if err != nil {
 		return nil, false, err

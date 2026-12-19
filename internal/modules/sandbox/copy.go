@@ -42,7 +42,8 @@ var copyTables = []copySpec{
 	{"type_data_locks", "true"},
 	{"type_lock_settings", "true"},
 	{"relation_types", "true"},
-	{"roles", "scopes = '{object}'"},
+	// I ruoli solo per oggetto dell'organizzazione; «Fornitore» nasce già con la prova.
+	{"roles", "scopes = '{object}' and key <> 'supplier'"},
 	{"governance_bodies", "true"},
 	{"approval_policies", "true"},
 	{"review_teams", "true"},

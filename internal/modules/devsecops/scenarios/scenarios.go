@@ -166,11 +166,13 @@ func (l *loader) catalog(arch *architecture.Service) {
 		if supplier == "" {
 			return
 		}
-		l.exec("insert into suppliers (tenant_id, name) values (app_tenant(), $1) on conflict do nothing", supplier)
-		l.exec(`insert into supplier_assignments (tenant_id, supplier_id, application_element_id, starts_on, ends_on)
-			select app_tenant(), s.id, a.element_id, current_date - 60, current_date + 300 from suppliers s, ext_application a
-			where s.tenant_id = app_tenant() and a.tenant_id = app_tenant() and s.name = $1 and a.code = $2
-			  and not exists (select 1 from supplier_assignments x where x.tenant_id = app_tenant() and x.supplier_id = s.id and x.application_element_id = a.element_id and x.revoked_at is null and x.ends_on > current_date + 30)`, supplier, code)
+		l.exec("insert into org_units (tenant_id, name, kind, visibility) values (app_tenant(), $1, 'supplier', 'restricted') on conflict do nothing", supplier)
+		l.exec(`insert into role_assignments (tenant_id, role_id, holder_unit_id, element_id, valid_from, expires_at, origin)
+			select app_tenant(), r.id, s.id, a.element_id, current_date - 60, current_date + 300, 'system'
+			from org_units s, ext_application a, roles r
+			where s.kind = 'supplier' and s.name = $1 and a.code = $2 and r.key = 'supplier'
+			  and not exists (select 1 from role_assignments x where x.role_id = r.id and x.holder_unit_id = s.id and x.element_id = a.element_id
+			    and x.revoked_at is null and x.expires_at > current_date + 30)`, supplier, code)
 	}
 	for _, a := range apps {
 		assign(a.code, a.supplier)

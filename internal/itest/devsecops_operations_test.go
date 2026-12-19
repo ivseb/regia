@@ -317,7 +317,7 @@ func TestDevsecopsOperations(t *testing.T) {
 
 	// --- Fornitore: solo sulle applicazioni affidate, dalle rotte del portale.
 	sup := admin.do("POST", "/api/v1/suppliers", map[string]any{"name": "Fornitore di prova"}, http.StatusCreated)
-	if _, err := d.Owner.Exec(ctx, "insert into supplier_members (tenant_id, supplier_id, member_id) values ($1, $2, $3)", ten.TenantID, sup["id"], paoloID); err != nil {
+	if _, err := d.Owner.Exec(ctx, "insert into unit_members (tenant_id, unit_id, member_id) values ($1, $2, $3)", ten.TenantID, sup["id"], paoloID); err != nil {
 		t.Fatal(err)
 	}
 	paolo := anonClient(t, srv.URL)

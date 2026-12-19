@@ -121,6 +121,10 @@ func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
 				return err
 			}
 		}
+		if _, err := tx.Exec(ctx, "insert into roles (tenant_id, key, name, scopes) values ($1, $2, $3, '{object}')",
+			out.TenantID, rbac.SupplierRole.Key, i18n.Name(lang, rbac.SupplierRole.Name)); err != nil {
+			return err
+		}
 		for _, r := range rbac.UnitRoles {
 			if _, err := tx.Exec(ctx, "insert into roles (tenant_id, key, name, scopes, delegable) values ($1, $2, $3, '{unit}', true)",
 				out.TenantID, r.Key, i18n.Name(lang, r.Name)); err != nil {
@@ -219,7 +223,7 @@ type MemberInput struct {
 	Email      string
 	Name       string
 	Password   string   // solo se l'account non esiste ancora
-	MemberType string   // standard (default) | requester | guest | auditor | supplier (poi supplier_members)
+	MemberType string   // standard (default) | requester | service | supplier (poi membro della sua unità fornitore)
 	Roles      []string // chiavi dei ruoli di tenant, es. editor, finance
 	Groups     []string // nomi dei gruppi, es. "Demand management"
 }
