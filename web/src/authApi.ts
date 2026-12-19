@@ -7,8 +7,10 @@ import { call } from "./http";
  */
 export function withUnitPermissions(me: Me): Me {
   const t = me.active_tenant;
-  if (!t?.unit_permissions?.length) return me;
-  return { ...me, active_tenant: { ...t, permissions: [...new Set([...t.permissions, ...t.unit_permissions])] } };
+  if (!t) return me;
+  const org = { ...t, org_permissions: t.permissions };
+  if (!t.unit_permissions?.length) return { ...me, active_tenant: org };
+  return { ...me, active_tenant: { ...org, permissions: [...new Set([...t.permissions, ...t.unit_permissions])] } };
 }
 
 export const readMe = () => call<Me>("GET", "/me").then(withUnitPermissions);

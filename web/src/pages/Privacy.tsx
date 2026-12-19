@@ -352,7 +352,9 @@ function BreachClock({ b, compact }: { b: Breach; compact?: boolean }) {
 function ReportBreach({ canWrite, managers }: { canWrite: boolean; managers?: string[] }) {
   const t = useT();
   const qc = useQueryClient();
-  const perms = useMe().data?.active_tenant?.permissions ?? [];
+  // Un incidente non sta in un'unità: il server chiede il permesso sull'organizzazione (risk/incidents.go).
+  const t0 = useMe().data?.active_tenant;
+  const perms = t0?.org_permissions ?? t0?.permissions ?? [];
   const canReport = ["*", "element.write", "incident.manage", "risk.report"].some((x) => perms.includes(x));
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");

@@ -46,6 +46,9 @@ export type Me = {
     permissions: string[];
     /** Permessi dati solo da incarichi su unità: valgono nel loro perimetro, lo controlla il server. */
     unit_permissions?: string[];
+    /** Solo i permessi sull'organizzazione (withUnitPermissions li unisce a quelli delle unità in «permissions»):
+     *  per le azioni che non stanno in un'unità, come segnalare un incidente. */
+    org_permissions?: string[];
     /** Moduli accesi del tenant (chiave → acceso); un modulo assente vale acceso. */
     modules?: Record<string, boolean>;
     /** «auditor»: menu ridotto ai moduli di controllo, in sola lettura. */
