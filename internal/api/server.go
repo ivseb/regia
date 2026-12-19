@@ -812,6 +812,9 @@ type activeTenant struct {
 	// LeadsTeam: la persona è referente di almeno un team. Il menu le lascia «Vulnerabilità» anche se non le
 	// legge tutte: lì trova quelle del suo team.
 	LeadsTeam bool `json:"leads_team"`
+	// ManagesUnits: la persona guida almeno un'unità. Il menu le dà «Organizzazione», dove assegna gli
+	// incarichi delegabili del suo sottoalbero.
+	ManagesUnits bool `json:"manages_units,omitempty"`
 }
 
 func meView(p *auth.Principal) me {

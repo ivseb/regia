@@ -62,6 +62,8 @@ export type Me = {
     own_risks?: boolean;
     /** Referente di almeno un team: il menu gli lascia «Vulnerabilità», dove trova quelle del suo team. */
     leads_team?: boolean;
+    /** Guida almeno un'unità: vede «Organizzazione» per assegnare gli incarichi delegabili. */
+    manages_units?: boolean;
   } | null;
 };
 

@@ -41,6 +41,8 @@ type Def = {
   perms?: string[];
   /** Oppure chi è responsabile (anche di un solo oggetto) di una di queste aree di configurazione. */
   areas?: ConfigArea[];
+  /** Oppure chi guida almeno un'unità (vi assegna gli incarichi delegabili). */
+  unitManagers?: boolean;
   /**
    * Permessi per modificare (basta uno), quando sono diversi da quelli per vedere: chi vede la voce
    * ma non li ha la trova marcata «sola lettura». Sono quelli che l'API chiede per scrivere
@@ -122,7 +124,13 @@ const DEFS: Def[] = [
     title: "areas.title",
     description: "areas.workSettings",
   },
-  { id: "org", goal: "organization", to: "/settings/organization", perms: ["tenant.admin", "finance.write"] },
+  {
+    id: "org",
+    goal: "organization",
+    to: "/settings/organization",
+    perms: ["tenant.admin", "finance.write"],
+    unitManagers: true,
+  },
   {
     id: "calendari",
     goal: "organization",
@@ -510,7 +518,10 @@ export const goalDescription = (g: GoalKey): string => tr(`configHub.indice.goal
  * corrente e nell'ordine dell'indice. È anche l'elenco per la palette ⌘K.
  */
 export function configEntries(me: Me | undefined | null): ConfigEntry[] {
-  const allowed = (d: Def) => hasAnyPerm(me, d.perms) || (d.areas ?? []).some((a) => managesAny(me, a));
+  const allowed = (d: Def) =>
+    hasAnyPerm(me, d.perms) ||
+    (d.areas ?? []).some((a) => managesAny(me, a)) ||
+    (!!d.unitManagers && !!me?.active_tenant?.manages_units);
   return DEFS.filter((d) => allowed(d) && pathVisible(me, d.to)).map((d) => ({
     id: d.id,
     goal: d.goal,

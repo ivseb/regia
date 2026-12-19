@@ -108,3 +108,10 @@ func AssignableRoles(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID stri
 	}
 	return out, rows.Err()
 }
+
+// ManagesUnits dice se la persona guida almeno un'unità non archiviata.
+func ManagesUnits(ctx context.Context, tx pgx.Tx, memberID string) (bool, error) {
+	var ok bool
+	err := tx.QueryRow(ctx, `select exists (select from org_units where manager_id = $1 and not archived)`, memberID).Scan(&ok)
+	return ok, err
+}

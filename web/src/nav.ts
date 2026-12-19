@@ -250,7 +250,9 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     // Campi personalizzati: amministratore dei campi (fields.admin) o del tenant.
     ...(has("fields.admin", "tenant.admin") ? [{ to: "/settings/fields", label: tr("shell.nav.fields") }] : []),
     // Organizzazione: albero delle unità, persone con ruolo, import CSV (la visibilità dei budget lo segue).
-    ...(has("tenant.admin", "finance.write") ? [{ to: "/settings/organization", label: tr("budget.nav.org") }] : []),
+    ...(has("tenant.admin", "finance.write") || me.active_tenant?.manages_units
+      ? [{ to: "/settings/organization", label: tr("budget.nav.org") }]
+      : []),
     // Calendari: giorni lavorativi, chiusure, santo patrono; anche per il responsabile dell'area Organizzazione.
     ...(has("tenant.admin", "finance.write") || managesAny(me, "organization")
       ? [{ to: "/settings/calendars", label: tr("calendars.nav") }]

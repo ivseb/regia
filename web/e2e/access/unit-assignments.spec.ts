@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { call, login, uniq, scegli, expectNoHorizontalScroll } from "../fixtures";
+import { apiAs, call, login, uniq, scegli, expectNoHorizontalScroll } from "../fixtures";
 
 test("an administrator assigns a role on a unit with a reason and revokes it", async ({ page }) => {
   const me = await login(page, "admin");
@@ -64,4 +64,42 @@ test("the unit form sets who sees its work and the role of its members", async (
   const saved = items.find((u) => u.id === unit.id)!;
   expect(saved.visibility).toBe("open");
   expect(saved.member_role_name).toBe("Collaboratore");
+});
+
+test("a unit manager without administration finds Organization and gives a delegable role in their unit", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const { items } = await call<{ items: { id: string; display_name: string }[] }>(admin.req, "GET", "/api/v1/members");
+  const lead = items.find((m) => m.display_name === "Paolo Riva")!;
+  const helper = items.find((m) => m.display_name !== "Paolo Riva" && m.id !== admin.me.active_tenant!.member_id)!;
+  const name = uniq("Reparto liquidazioni");
+  await call(admin.req, "POST", "/api/v1/org/units", { name, kind: "department", manager_id: lead.id });
+
+  await login(page, "lead");
+  await page.goto("/settings");
+  await page.getByText("Organigramma e persone", { exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/organization/);
+  const chart = page.getByRole("region", { name: "Organigramma", exact: true });
+  await chart.getByRole("button", { name: new RegExp(name) }).click();
+  await expect(chart.getByRole("button", { name: "Modifica" })).toHaveCount(0);
+  const section = chart.getByRole("region", { name: "Incarichi" });
+  await expect(section).toContainText("Puoi assegnare i ruoli delegabili");
+  await section.getByRole("button", { name: "Assegna un incarico" }).click();
+  const dialog = page.getByRole("dialog", { name: new RegExp("Assegna un incarico") });
+  await dialog.getByRole("combobox").first().click();
+  await expect(page.getByRole("option", { name: "Finanza" })).toHaveCount(0);
+  await page.getByRole("option", { name: "Editor", exact: true }).click();
+  await scegli(
+    dialog.getByRole("combobox", { name: "Una persona" }),
+    { value: helper.id },
+    { cerca: helper.display_name },
+  );
+  await dialog.getByLabel("Motivo").fill("Aiuta sulle liquidazioni");
+  await dialog.getByRole("button", { name: "Assegna", exact: true }).click();
+  await expect(section.getByRole("listitem").filter({ hasText: helper.display_name })).toContainText(
+    "dato dal responsabile",
+  );
 });

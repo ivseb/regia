@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
+	"regia/internal/modules/assignments"
 	"regia/internal/modules/continuity"
 	"regia/internal/modules/discovery"
 	"regia/internal/modules/risk"
@@ -315,7 +316,12 @@ func (s *Server) decorateMe(ctx context.Context, p *auth.Principal, out *me) {
 		}
 		// Il referente di un team segue le vulnerabilità del team anche senza leggerle tutte.
 		if p.Can(rbac.ElementRead) && !p.Can(rbac.VulnRead) && p.MemberID != "" {
-			out.Active.LeadsTeam, err = architecture.LeadsTeam(ctx, tx, p.MemberID)
+			if out.Active.LeadsTeam, err = architecture.LeadsTeam(ctx, tx, p.MemberID); err != nil {
+				return err
+			}
+		}
+		if p.MemberID != "" && !p.Can(rbac.TenantAdmin) {
+			out.Active.ManagesUnits, err = assignments.ManagesUnits(ctx, tx, p.MemberID)
 		}
 		return err
 	}); err != nil {
