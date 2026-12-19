@@ -26,7 +26,7 @@ export function UnitAssignments({ unit, admin }: { unit: OrgUnitNode; admin: boo
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="m-0 text-base font-semibold">{t("assignments.title")}</h3>
         {roles.length > 0 && (
-          <button type="button" className="btn btn-primary min-h-11" onClick={() => setAdding(true)}>
+          <button type="button" className="btn min-h-11" onClick={() => setAdding(true)}>
             {t("assignments.assign")}
           </button>
         )}
