@@ -114,6 +114,14 @@ const DEFS: Def[] = [
     perms: ["access.review", "audit.read", "grc.read", "grc.admin", "tenant.admin"],
     editPerms: ["access.review"],
   },
+  {
+    id: "workAreas",
+    goal: "organization",
+    to: "/settings/work-areas",
+    perms: ["tenant.admin"],
+    title: "areas.title",
+    description: "areas.workSettings",
+  },
   { id: "org", goal: "organization", to: "/settings/organization", perms: ["tenant.admin", "finance.write"] },
   {
     id: "calendari",

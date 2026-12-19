@@ -30,11 +30,13 @@ export type Config = Option & {
   revision: number;
   applications: { id: string; team: string; planner?: string }[];
   assignments: Assignment[];
+  spaces?: string[];
 };
 export type Settings = {
   areas: Config[];
   members: Option[];
-  teams: (Option & { ready: boolean })[];
+  teams: (Option & { ready: boolean; space: string | null })[];
+  spaces: (Option & { kind: string })[];
   units: Option[];
   groups: Option[];
   applications: (Option & { team: string | null })[];

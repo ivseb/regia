@@ -22,7 +22,7 @@ import {
   type Security,
 } from "../adminApi";
 import { PageHeader } from "../shell";
-import { ErrorNote, SectionTitle, ago } from "../ui";
+import { Loading, ErrorNote, SectionTitle, ago } from "../ui";
 import { RoleCapacity } from "./RolesCapacity";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "./adminUi";
 import { ObjectAccess } from "./AdminObjectAccess";
@@ -111,6 +111,8 @@ const STATUS_LABELS: Record<string, string> = {
 
 function invalidateAll(qc: ReturnType<typeof useQueryClient>) {
   for (const k of [
+    "areas",
+    "org",
     "admin-members",
     "admin-member",
     "admin-roles",
@@ -668,6 +670,16 @@ function RoleCheck({
       </span>
     </div>
   );
+}
+
+export function AccountEditor({ person, group, onClose }: { person?: string; group?: string; onClose: () => void }) {
+  const members = useQuery({ queryKey: ["admin-members", ""], queryFn: () => adminApi.members(), enabled: !!person });
+  const groups = useQuery({ queryKey: ["admin-groups"], queryFn: adminApi.groups, enabled: !!group });
+  const item = groups.data?.items.find((g) => g.id === group);
+  if (person && members.data) return <MemberPanel id={person} me={members.data.me} ssoOnly={!!members.data.sso_only} />;
+  if (item && groups.data) return <GroupPanel group={item} groups={groups.data.items} onDeleted={onClose} />;
+  if (person ? members.isPending : groups.isPending) return <Loading />;
+  return <ErrorNote error={person ? members.error : groups.error} />;
 }
 
 function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: boolean }) {

@@ -1,6 +1,4 @@
 import { moduleOn } from "../../modules";
-import { useT } from "../../i18n/react";
-import { Select } from "../../select";
 import { MyConditions } from "./MyConditions";
 import { AssignedTests } from "./AssignedTests";
 import { useState } from "react";
@@ -8,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { areasApi } from "../../workAreasApi";
 import { ErrorNote, Loading, date } from "../../ui";
-import { useLabels, Field, panel } from "./Fields";
+import { useLabels, panel } from "./Fields";
 import { useMe } from "../../shell";
 import { Preparation } from "./Preparation";
 import { useAreaScope, refreshArea } from "./AreaScope";
@@ -16,12 +14,11 @@ import { Defects } from "./Defects";
 
 export function AreaPage() {
   const l = useLabels();
-  const t = useT();
   const me = useMe().data;
   const testing = moduleOn(me, "testing");
   const member = me?.active_tenant?.member_id ?? "";
   const [mine, setMine] = useState(false);
-  const { data, error, isPending, area, select } = useAreaScope(member, true);
+  const { data, error, isPending, area } = useAreaScope(member, true);
   const q = useQuery({
     ...refreshArea,
     queryKey: ["areas", "items", area, mine],
@@ -42,24 +39,6 @@ export function AreaPage() {
       </div>
       <MyConditions items={data.conditions} />
       {testing && <AssignedTests tasks={data.tasks} />}
-      {(data.areas.length > 1 || data.explore) && (
-        <Field label={t("areas.scope")}>
-          <Select
-            aria-label={t("areas.scope")}
-            className="field min-h-11"
-            value={area}
-            onChange={(e) => select(e.target.value)}
-          >
-            <option value="">{l("myAreas")}</option>
-            {data.areas.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-            {data.explore && <option value="all">{l("explore")}</option>}
-          </Select>
-        </Field>
-      )}
       {data.areas
         .filter((a) => !area || a.id === area)
         .map((a) => (

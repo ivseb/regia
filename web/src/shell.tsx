@@ -393,57 +393,64 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
       <a href="#contenuto" className="skip-link">
         {t("shell.skip")}
       </a>
-      <header className="ux-mobile sticky top-0 z-40 flex items-center gap-2 border-b border-hair bg-bg px-4 py-1 md:hidden">
-        <Logo />
-        <span
-          className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-tight font-bold [overflow-wrap:anywhere]"
-          title={tenantName}
-        >
-          {tenantName}
-        </span>
-        <button
-          className="ux-search"
-          aria-haspopup="dialog"
-          aria-label={t("shell.search")}
-          title={t("shell.search")}
-          onClick={() => openPalette()}
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            aria-hidden="true"
+      <div className="sticky top-0 z-40 bg-bg md:hidden print:hidden">
+        <header className="ux-mobile flex items-center gap-2 border-b border-hair bg-bg px-4 py-1 md:hidden">
+          <Logo />
+          <span
+            className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-tight font-bold [overflow-wrap:anywhere]"
+            title={tenantName}
           >
-            <circle cx="10" cy="10" r="7" />
-            <path d="m15 15 6 6" />
-          </svg>
-        </button>
-        {mobileCreate && !menuOpen && !paletteOpen && !creating && (
+            {tenantName}
+          </span>
           <button
-            type="button"
-            className="ux-create"
-            aria-label={t("keyboard.create.button")}
-            title={t("keyboard.create.button")}
+            className="ux-search"
             aria-haspopup="dialog"
-            onClick={() => openCreate()}
+            aria-label={t("shell.search")}
+            title={t("shell.search")}
+            onClick={() => openPalette()}
           >
-            <span aria-hidden="true">+</span>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <circle cx="10" cy="10" r="7" />
+              <path d="m15 15 6 6" />
+            </svg>
           </button>
+          {mobileCreate && !menuOpen && !paletteOpen && !creating && (
+            <button
+              type="button"
+              className="ux-create"
+              aria-label={t("keyboard.create.button")}
+              title={t("keyboard.create.button")}
+              aria-haspopup="dialog"
+              onClick={() => openCreate()}
+            >
+              <span aria-hidden="true">+</span>
+            </button>
+          )}
+          <Bell enabled={!!me.active_tenant} todo />
+          <button
+            ref={menuButton}
+            className="btn py-1"
+            aria-expanded={menuOpen}
+            aria-controls="menu-principale"
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            {menuOpen ? t("shell.menu.close") : t("shell.menu.open")}
+          </button>
+        </header>
+        {!desktop && member && (
+          <div className="border-b border-hair px-3 py-1">
+            <AreaScope member={member} path={path} />
+          </div>
         )}
-        <Bell enabled={!!me.active_tenant} todo />
-        <button
-          ref={menuButton}
-          className="btn py-1"
-          aria-expanded={menuOpen}
-          aria-controls="menu-principale"
-          onClick={() => setMenuOpen((o) => !o)}
-        >
-          {menuOpen ? t("shell.menu.close") : t("shell.menu.open")}
-        </button>
-      </header>
+      </div>
       <nav
         id="menu-principale"
         aria-label={t("shell.mainNav")}
@@ -479,7 +486,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
                 <Bell enabled={!!me.active_tenant} todo />
               </span>
             </div>
-            {!!member && path !== "/portal/areas" && <AreaScope member={member} path={path} />}
+
             {me.is_platform_admin && (
               <Link
                 to={"/platform/organizations" as never}
@@ -618,11 +625,12 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
         {me.active_tenant && (
-          <div className="hidden border-b border-hair px-6 py-2 md:flex print:hidden">
+          <div className="sticky top-0 z-30 hidden min-w-0 items-center gap-3 border-b border-hair bg-bg px-4 py-2 md:flex print:hidden">
+            {desktop && <AreaScope member={member} path={path} />}
             <button
               type="button"
               aria-haspopup="dialog"
-              className="flex min-h-9 w-full max-w-2xl items-center gap-3 rounded-lg border border-hair px-3 text-sm text-muted hover:border-current hover:text-fg"
+              className="ml-auto flex min-h-9 min-w-0 flex-1 max-w-2xl items-center justify-center lg:justify-start gap-3 rounded-lg border border-hair px-3 text-sm text-muted hover:border-current hover:text-fg"
               onClick={() => openPalette()}
             >
               <svg
@@ -637,9 +645,9 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
                 <circle cx="10" cy="10" r="7" />
                 <path d="m15 15 6 6" />
               </svg>
-              <strong className="text-fg">{t("palette.global")}</strong>
+              <strong className="truncate text-fg max-lg:sr-only">{t("palette.global")}</strong>
               <span className="hidden truncate xl:block">{t("palette.hint")}</span>
-              <kbd className="ml-auto text-xs">{SHORTCUT}</kbd>
+              <kbd className="ml-auto text-xs max-lg:hidden">{SHORTCUT}</kbd>
             </button>
           </div>
         )}
@@ -1736,50 +1744,57 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
     .toUpperCase();
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-hair bg-bg px-4 py-2 md:px-7">
-        {several ? (
-          <>
-            <Link
-              to="/portal"
-              className="flex shrink-0 items-center text-fg no-underline max-md:size-9 max-md:justify-center"
-              aria-label={t("shell.portal.name")}
-            >
+      <div className="sticky top-0 z-40 bg-bg">
+        <header className="flex items-center gap-3 border-b border-hair bg-bg px-4 py-2 md:px-7">
+          {several ? (
+            <>
+              <Link
+                to="/portal"
+                className="flex shrink-0 items-center text-fg no-underline max-md:size-9 max-md:justify-center"
+                aria-label={t("shell.portal.name")}
+              >
+                <Logo />
+              </Link>
+              <OrgSelect me={me} className="sm:max-w-[340px]" onPick={(id) => switchTenant.mutate(id)} />
+            </>
+          ) : (
+            <Link to="/portal" className="flex min-w-0 items-center gap-2.5 text-fg no-underline">
               <Logo />
-            </Link>
-            <OrgSelect me={me} className="sm:max-w-[340px]" onPick={(id) => switchTenant.mutate(id)} />
-          </>
-        ) : (
-          <Link to="/portal" className="flex min-w-0 items-center gap-2.5 text-fg no-underline">
-            <Logo />
-            <span className="truncate text-[15px] font-bold" title={tenantName}>
-              {tenantName}
-            </span>
-            <span className="hidden font-mono text-[11.5px] text-muted sm:inline">{t("shell.portal.name")}</span>
-          </Link>
-        )}
-        <span className="ml-auto flex shrink-0 items-center gap-1.5">
-          {/* Nella home del portale il catalogo ha già «Inizia» per ogni voce: il pulsante della testata sarebbe un doppione. */}
-          {path.replace(/\/+$/, "") !== "/portal" && (
-            <Link to="/portal/new" className="btn btn-primary hidden py-1 no-underline sm:inline-flex">
-              {tn.create("business_request", t("shell.portal.requestFallback"))}
+              <span className="truncate text-[15px] font-bold" title={tenantName}>
+                {tenantName}
+              </span>
+              <span className="hidden font-mono text-[11.5px] text-muted sm:inline">{t("shell.portal.name")}</span>
             </Link>
           )}
-          <Bell enabled={!!me.active_tenant} />
-          <Link
-            to="/profile"
-            title={t("shell.portal.profile")}
-            className="flex size-8 items-center justify-center no-underline"
-          >
-            <span className="sr-only">{t("shell.portal.profileOf")}</span>
-            <span className="flex size-7 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-accent-fg">
-              {initials}
-            </span>
-          </Link>
-          <button className="touch-44 text-[12px] text-muted underline hover:text-fg" onClick={() => logout.mutate()}>
-            {t("shell.logout")}
-          </button>
-        </span>
-      </header>
+          <span className="ml-auto flex shrink-0 items-center gap-1.5">
+            {/* Nella home del portale il catalogo ha già «Inizia» per ogni voce: il pulsante della testata sarebbe un doppione. */}
+            {path.replace(/\/+$/, "") !== "/portal" && (
+              <Link to="/portal/new" className="btn btn-primary hidden py-1 no-underline sm:inline-flex">
+                {tn.create("business_request", t("shell.portal.requestFallback"))}
+              </Link>
+            )}
+            <Bell enabled={!!me.active_tenant} />
+            <Link
+              to="/profile"
+              title={t("shell.portal.profile")}
+              className="flex size-8 items-center justify-center no-underline"
+            >
+              <span className="sr-only">{t("shell.portal.profileOf")}</span>
+              <span className="flex size-7 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-accent-fg">
+                {initials}
+              </span>
+            </Link>
+            <button className="touch-44 text-[12px] text-muted underline hover:text-fg" onClick={() => logout.mutate()}>
+              {t("shell.logout")}
+            </button>
+          </span>
+        </header>
+        {allowed && me.active_tenant && (
+          <div className="border-b border-hair px-3 py-1 md:px-7 print:hidden">
+            <AreaScope member={me.active_tenant.member_id} path={path} />
+          </div>
+        )}
+      </div>
       <main className="flex min-w-0 flex-1 flex-col">
         {allowed && me.active_tenant ? <Fragment key={me.active_tenant.tenant_id}>{children}</Fragment> : null}
       </main>

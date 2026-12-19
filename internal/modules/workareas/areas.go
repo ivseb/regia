@@ -40,6 +40,7 @@ type Area struct {
 	Until        string        `json:"until"`
 	Assignments  []Assignment  `json:"assignments"`
 	Applications []Application `json:"applications"`
+	Spaces       []string      `json:"spaces"`
 	Reason       string        `json:"reason"`
 }
 
@@ -142,7 +143,33 @@ func store(ctx context.Context, tx pgx.Tx, a Area) (string, error) {
 			return "", invalid(ctx)
 		}
 	}
+	if a.Spaces != nil {
+		if err := saveSpaces(ctx, tx, id, a.Spaces); err != nil {
+			return "", err
+		}
+	}
 	return id, nil
+}
+
+func saveSpaces(ctx context.Context, tx pgx.Tx, id string, spaces []string) error {
+	for _, sid := range spaces {
+		if !engine.IsUUID(sid) {
+			return invalid(ctx)
+		}
+	}
+	if _, err := tx.Exec(ctx, "delete from area_spaces where area_id=$1", id); err != nil {
+		return err
+	}
+	tag, err := tx.Exec(ctx, `insert into area_spaces(tenant_id,area_id,space_id)
+ select app_tenant(),$1,s.id from spaces s where s.id=any($2::uuid[]) and not s.archived
+ and (s.kind='knowledge' or exists(select from teams t where t.delivery_space_id=s.id and not t.archived))`, id, spaces)
+	if err != nil {
+		return err
+	}
+	if int(tag.RowsAffected()) != len(spaces) {
+		return invalid(ctx)
+	}
+	return nil
 }
 
 // L'anteprima esegue le stesse regole della pubblicazione in un punto di ripristino.

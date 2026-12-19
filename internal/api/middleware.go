@@ -173,7 +173,7 @@ func (s *Server) withPrincipal(next http.Handler) http.Handler {
 					// Simulazione di un utente (impersonate.go): l'audit dice chi c'era davvero.
 					ctx = audit.WithImpersonator(ctx, p.Impersonator.MemberID)
 				}
-				r = r.WithContext(db.WithViewer(ctx, p.MemberID))
+				r = withAreaFocus(r.WithContext(db.WithViewer(ctx, p.MemberID)), p)
 			} else if err != auth.ErrNoSession {
 				s.log.Error("autenticazione", "error", err, "request_id", requestID(r.Context()))
 				writeProblem(w, r, http.StatusServiceUnavailable, "internal.unavailable", "servizio temporaneamente non disponibile")

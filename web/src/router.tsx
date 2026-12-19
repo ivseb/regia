@@ -1145,6 +1145,10 @@ const progressRoutes = [
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/settings/work-areas",
+    validateSearch: (s: Record<string, unknown>): { unit?: string; id?: string } => ({
+      unit: typeof s.unit === "string" ? s.unit : undefined,
+      id: typeof s.id === "string" ? s.id : undefined,
+    }),
     component: lazyRouteComponent(() => import("./pages/areas/AreaSettings"), "AreaSettings"),
   }),
   portalNewRoute,

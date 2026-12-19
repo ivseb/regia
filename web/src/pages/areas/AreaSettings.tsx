@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { OrganizationNav } from "../organization/OrganizationNav";
+import { AreaSpaces } from "./AreaSpaces";
+import { Link, useSearch } from "@tanstack/react-router";
 import { areasApi, type Config, type Settings, type Audience } from "../../workAreasApi";
 import { ErrorNote, Loading } from "../../ui";
 import { Choice, Field, useLabels, grid, panel } from "./Fields";
@@ -22,14 +24,24 @@ const empty: Config = {
   applications: [],
 };
 export function AreaSettings() {
-  const l = useLabels();
+  const params = useSearch({ strict: false }) as { unit?: string; id?: string };
+  return <SettingsForm key={JSON.stringify([params.id, params.unit])} params={params} />;
+}
+function SettingsForm({ params }: { params: { unit?: string; id?: string } }) {
   const q = useQuery({ queryKey: ["areas", "settings"], queryFn: areasApi.settings });
-  const [id, select] = useState("");
+  const l = useLabels();
+  const [id, setId] = useState(params.id ?? "");
+  const [unit, setUnit] = useState(params.unit);
+  const select = (next: string) => {
+    setUnit(undefined);
+    setId(next);
+  };
   if (q.isPending) return <Loading />;
   if (!q.data) return <ErrorNote error={q.error} />;
   const c = q.data.areas.find((x) => x.id === id) ?? empty;
   return (
     <div className="mx-auto grid max-w-4xl gap-5 px-4 py-6">
+      <OrganizationNav />
       <Link className="text-sm text-accent underline" to="/portal/areas">
         {l("title")}
       </Link>
@@ -45,7 +57,12 @@ export function AreaSettings() {
           items={q.data.areas.map((x) => ({ ...x, name: x.archived ? x.name + " · " + l("archived") : x.name }))}
         />
       )}
-      <Editor key={id + c.revision} c={c} settings={q.data} select={select} />
+      <Editor
+        key={id + c.revision}
+        c={unit && !c.unit && q.data.units.some((u) => u.id === unit) ? { ...c, unit } : c}
+        settings={q.data}
+        select={select}
+      />
       {id && !c.archived && <Publication key={id} area={c} settings={q.data} />}
     </div>
   );
@@ -125,6 +142,7 @@ function Editor({ c, settings, select }: { c: Config; settings: Settings; select
           )}
         </div>
         <Assignments settings={settings} draft={draft} change={change} />
+        <AreaSpaces settings={settings} draft={draft} change={change} />
         {draft.id && (
           <label>
             <input type="checkbox" checked={draft.archived} onChange={(e) => change({ archived: e.target.checked })} />{" "}

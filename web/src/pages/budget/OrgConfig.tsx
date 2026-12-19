@@ -8,6 +8,8 @@ import { useT } from "../../i18n/react";
 import { EntitySelect, OptionSelect } from "../../select";
 import { PageHeader, useMe } from "../../shell";
 import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../ui";
+import { OrganizationNav } from "../organization/OrganizationNav";
+import { OrganizationChart } from "../organization/OrganizationChart";
 import { Field } from "./budget-ui";
 
 // i18n-ok: intestazione del file CSV, non un testo dell'interfaccia
@@ -32,7 +34,8 @@ export function OrgStructure({ embedded = false }: { embedded?: boolean }) {
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
   const units = useQuery({ queryKey: ["org", "units", archived], queryFn: () => orgApi.units({ archived }) });
-  const refresh = () => qc.invalidateQueries({ queryKey: ["org"] });
+  const refresh = () =>
+    qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "org" || q.queryKey[0] === "areas" });
   const move = useMutation({
     mutationFn: (v: { id: string; parent: string }) => orgApi.moveUnit(v.id, v.parent),
     onSuccess: refresh,
@@ -89,6 +92,21 @@ export function OrgStructure({ embedded = false }: { embedded?: boolean }) {
         <PageHeader path={t("budget.org.path")} title={t("budget.org.title")} aiuto={t("budget.org.intro")} />
       )}
       <div className="flex max-w-[1100px] flex-col gap-8 px-4 pb-10 md:px-7">
+        {!embedded && <OrganizationNav />}
+        {!embedded && items.length > 0 && (
+          <OrganizationChart
+            items={items}
+            canEdit={canEdit}
+            admin={perms.includes("*") || perms.includes("tenant.admin")}
+            onAction={(unit, kind) => {
+              setCollapsed(new Set());
+              setPanel({ unit, kind });
+              requestAnimationFrame(() =>
+                document.getElementById("org-edit-" + unit)?.scrollIntoView({ block: "center" }),
+              );
+            }}
+          />
+        )}
         {forbidden ? (
           <p className="text-muted">{t("budget.org.forbidden")}</p>
         ) : (
@@ -261,6 +279,7 @@ export function OrgStructure({ embedded = false }: { embedded?: boolean }) {
                 </div>
                 {panel?.unit === u.id && (
                   <div
+                    id={"org-edit-" + u.id}
                     className="mb-3 border-l-2 border-accent pl-4"
                     style={{ marginLeft: `${Math.min(u.depth, 8) * 20 + 12}px` }}
                   >
@@ -453,7 +472,8 @@ function People({ unit, canEdit, onClose }: { unit: OrgUnitNode; canEdit: boolea
   const list = useQuery({ queryKey: ["org", "members", unit.id], queryFn: () => orgApi.members(unit.id) });
   const [who, setWho] = useState("");
   const [role, setRole] = useState<OrgRole>("member");
-  const refresh = () => qc.invalidateQueries({ queryKey: ["org"] });
+  const refresh = () =>
+    qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "org" || q.queryKey[0] === "areas" });
   const set = useMutation({
     mutationFn: (v: { member: string; role: OrgRole }) => orgApi.setMember(unit.id, v.member, v.role),
     onSuccess: () => {
@@ -586,7 +606,7 @@ export function ImportCsv() {
     mutationFn: () => orgApi.importConfirm(csv, report!.sha256),
     onSuccess: (r) => {
       setReport(r);
-      qc.invalidateQueries({ queryKey: ["org"] });
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "org" || q.queryKey[0] === "areas" });
     },
   });
   const apply = report && !report.applied && report.errors === 0 && report.create + report.update > 0;

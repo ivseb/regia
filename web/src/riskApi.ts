@@ -1,6 +1,7 @@
 // API dei rischi ICT, dei fornitori e del registro delle informazioni, degli incidenti con le
 // notifiche normative (piano, passo 20). Modulo a parte, caricato con le pagine di Governo →
 // Rischi e incidenti, così il bundle iniziale non cresce.
+import { areaHeader } from "./areaContext";
 import { call, type Element, q, queryString } from "./api";
 import { tr } from "./i18n/core";
 
@@ -490,7 +491,7 @@ export type RiskConfig = {
 export const riskApi = {
   dashboard: () => call<Dashboard>("GET", "/risk/dashboard"),
   risks: (f: RiskFilter = {}) => call<RiskRegister>("GET", `/risks${queryString(f)}`),
-  risksCSV: (f: RiskFilter = {}) => `/api/v1/risks.csv${queryString(f)}`,
+  risksCSV: (f: RiskFilter = {}) => `/api/v1/risks.csv${queryString({ ...f, work_area: areaHeader() })}`,
   createRisk: (in_: RiskInput) => call<RiskView>("POST", "/risks", in_),
   risk: (ref: string) => call<RiskView>("GET", `/risks/${q(ref)}`),
   updateRisk: (ref: string, in_: RiskInput) => call<RiskView>("PATCH", `/risks/${q(ref)}`, in_),

@@ -11,7 +11,19 @@ Un’organizzazione resta il confine dei dati. Le aree riuniscono persone, richi
 5. Premere **Controlla gli accessi**. Le due liste mostrano gli incarichi prima e dopo la modifica. I permessi sul singolo oggetto, le eccezioni personali e la riservatezza restano verificati quando si apre la scheda. Pubblicare con una motivazione.
 6. In **Assegna richiesta o progetto** indicare la chiave e le eventuali aree partecipanti. Questa operazione sostituisce le partecipazioni e la sintesi precedenti. Per mostrare una sintesi servono titolo e testo. Una scheda riservata non può avere una sintesi pubblica.
 
-Il selettore **Mostra il lavoro di** conserva la scelta nella scheda del browser per la persona collegata. L’elenco richieste e l’elenco progetti applicano il filtro prima di formare le pagine. Dalle altre schermate la scelta porta alle aree. **Da fare**, le firme in attesa, le prove assegnate e le riserve personali restano trasversali. Cambiare area lascia invariati i permessi.
+## Scegliere dove lavorare
+
+Nella testata, anche con menu compatto, sul telefono e nel portale, **Mostra il lavoro di** conserva la scelta per persona e scheda del browser. Il cambio aggiorna gli elenchi senza lasciare la pagina. Con **Tutte le aree accessibili** si ritrova anche il lavoro senza area. In **Aree**, la vista dell’intera organizzazione comprende anche le sintesi pubblicate.
+
+La scelta restringe le ricerche, le richieste, i progetti, il portafoglio, le board e i backlog, la documentazione, i test, le applicazioni e gli elenchi collegati di rischi, cambiamenti e rilasci. Il filtro usa le pubblicazioni e le partecipazioni dei progetti e delle richieste, i team, gli spazi e le applicazioni dell’area. Un bug condiviso segue la propria area anche se il team lavora per più aree. Le applicazioni non associate e gli spazi senza collegamento restano raggiungibili togliendo il filtro.
+
+**Da fare**, le firme in attesa, le prove assegnate, le notifiche e le riserve personali restano trasversali. La configurazione è dell’organizzazione. L’apertura diretta di una scheda continua a verificare i permessi della persona. Scegliere un’area non assegna il contenuto all’area e non cambia chi può leggerlo.
+
+## Dall’organigramma alle impostazioni
+
+Aprire **Organigramma**, scegliere un ramo o cercare per nome, codice o responsabile. Le unità superiori permettono di risalire. Una persona apre la scheda di ruoli e gruppi. Un gruppo apre la gestione dei membri e delle autorizzazioni. **Gestisci le persone dell’unità** cambia il ruolo nella struttura. Le modifiche a unità o gruppi possono cambiare gli incarichi ereditati.
+
+Le aree collegate riportano anche l’eventuale unità superiore da cui derivano. Per crearne una o collegarne una ancora libera, controllare l’unità proposta e confrontare gli accessi prima di pubblicare. In **Board e documentazione** si aggiungono spazi esistenti. Il collegamento conserva i permessi dello spazio.
 
 ### Incarichi
 

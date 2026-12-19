@@ -1,4 +1,5 @@
 // Client dell'API. Sarà sostituito dal client generato da OpenAPI; i tipi rispecchiano le risposte del backend.
+import { areaHeader } from "./areaContext";
 import { oidcApi, readMe } from "./authApi";
 import { ApiError, call, q } from "./http";
 export { ApiError, call, q, queryString } from "./http";
@@ -1368,7 +1369,7 @@ export const portfolioApi = {
   generateMinutes: (id: string, space?: string) =>
     call<MinutesResult>("POST", `/portfolio/meetings/${q(id)}/minutes`, { space: space ?? "" }),
   rankingCsvUrl: (budgetCents?: number | null, unit?: string, period?: string) =>
-    `/api/v1/portfolio/ranking.csv?${qs({ budget_cents: budgetCents != null ? String(budgetCents) : undefined, unit, period })}`,
+    `/api/v1/portfolio/ranking.csv?${qs({ budget_cents: budgetCents != null ? String(budgetCents) : undefined, unit, period, work_area: areaHeader() })}`,
   move: (ref: string, position: number | null, reason: string) =>
     call<Ranking>("PUT", `/portfolio/ranking/${q(ref)}`, { position, reason }),
   updateSettings: (s: Partial<Omit<PortfolioSettings, "updated_at" | "updated_by">> & { clear_budget?: boolean }) =>

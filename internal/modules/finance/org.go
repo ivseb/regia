@@ -75,7 +75,11 @@ func (s *Service) OrgUnits(ctx context.Context, tx pgx.Tx, q string, limit int, 
 			select c.id, t.depth + 1, t.sort || (lower(c.name) || c.id::text), t.path || ' › ' || c.name
 			from org_units c join t on c.parent_id = t.id
 		)
-		select u.id, u.name, u.parent_id, u.kind, u.code, u.manager_id, m.display_name, u.archived, t.depth, t.path,
+		select u.id, u.name, u.parent_id, u.kind, u.code, u.manager_id,
+               coalesce(m.display_name, (select string_agg(p.display_name, ', ' order by lower(p.display_name))
+                    from org_unit_members x join members p on p.tenant_id=x.tenant_id and p.id=x.member_id
+                    where x.org_unit_id=u.id and x.role='manager' and p.status<>'anonymized')),
+               u.archived, t.depth, t.path,
 		       (select count(*) from org_unit_members x where x.org_unit_id = u.id),
 		       (select count(*) from org_units c where c.parent_id = u.id and ($3 or not c.archived))
 		from t join org_units u on u.id = t.id

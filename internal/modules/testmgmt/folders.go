@@ -32,7 +32,9 @@ func (s *Service) Spaces(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]
 			(select count(*) from elements e join element_types ct on ct.tenant_id = e.tenant_id and ct.id = e.type_id
 			 where e.tenant_id = sp.tenant_id and e.space_id = sp.id and ct.key = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.number is not null)
 		from spaces sp
-		where not sp.archived and exists (select 1 from space_types st join element_types t on t.tenant_id = st.tenant_id and t.id = st.type_id
+		where not sp.archived and ((select area_focus()) is null or (select area_focus()->'ids') ? sp.id::text
+          or exists(select from elements e where e.space_id=sp.id and e.deleted_at is null))
+        and exists (select 1 from space_types st join element_types t on t.tenant_id = st.tenant_id and t.id = st.type_id
 			where st.space_id = sp.id and (t.key = $1 or (t.key = 'story' and sp.kind = 'project')))
 		order by sp.name, sp.key`, CaseType)
 	if err != nil {

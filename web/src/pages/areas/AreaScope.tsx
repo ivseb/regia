@@ -1,28 +1,12 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { areasApi } from "../../workAreasApi";
 import { Select } from "../../select";
 import { useT } from "../../i18n/react";
 import { useLabels } from "./Fields";
 
-// La scheda mantiene la scelta anche cambiando pagina. Una simulazione o un
-// cambio di organizzazione usano una chiave diversa e i dati correnti del server.
-const listeners = new Set<() => void>();
-const subscribe = (fn: () => void) => {
-  listeners.add(fn);
-  return () => {
-    listeners.delete(fn);
-  };
-};
-const local = new Map<string, string>();
-function read(key: string) {
-  try {
-    return sessionStorage.getItem(key) ?? "";
-  } catch {
-    return local.get(key) ?? "";
-  }
-}
+import { observeArea, readArea, selectArea } from "../../areaContext";
 
 // Le modifiche ai gruppi e gli incarichi a termine arrivano anche da altre
 // schermate. Ricontrolliamo il perimetro quando si torna alla scheda.
@@ -34,8 +18,7 @@ export const refreshArea = {
 } as const;
 
 export function useAreaScope(member: string, active = false) {
-  const key = "regia.work-area." + member;
-  const current = useSyncExternalStore(subscribe, () => read(key));
+  const current = useSyncExternalStore(observeArea, () => readArea(member));
   const result = useQuery({
     queryKey: ["areas"],
     queryFn: areasApi.overview,
@@ -51,44 +34,59 @@ export function useAreaScope(member: string, active = false) {
       : data?.shared && !data.areas.length
         ? "all"
         : "";
-  const select = (id: string) => {
-    local.set(key, id);
-    try {
-      sessionStorage.setItem(key, id);
-    } catch {
-      /* La scelta resta in memoria quando lo spazio del browser è disabilitato. */
-    }
-    for (const fn of listeners) fn();
-  };
+  useEffect(() => {
+    if (data && current && current !== selected && current === readArea(member)) selectArea(member, "");
+  }, [data, member, current, selected]);
+  const select = (value: string) => selectArea(member, value);
   return { ...result, area: selected, filter: selected === "all" ? "" : selected, select };
 }
 
 export function AreaScope({ member, path }: { member: string; path: string }) {
-  const { data, area, select } = useAreaScope(member);
+  const { data, area, select, error } = useAreaScope(member);
   const l = useLabels();
   const t = useT();
-  const navigate = useNavigate();
-  if (!data?.areas.length || !data.explore) return null;
+  if (!member) return null;
+  const choices = data?.areas ?? [];
+  const overview = path === "/portal/areas";
+  const personal = path === "/todo" || path.startsWith("/approvals") || path === "/notifications";
   return (
-    <label className="grid min-w-0 gap-1 text-[13px]">
-      {l("area")}
-      <Select
-        className="field w-full min-w-0"
-        aria-label={t("areas.scope")}
-        value={area}
-        onChange={(e) => {
-          select(e.target.value);
-          if (path !== "/projects" && path !== "/requests") void navigate({ to: "/portal/areas" });
-        }}
-      >
-        <option value="">{l("unfiltered")}</option>
-        {data.areas.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.name}
-          </option>
-        ))}
-        {area === "all" && <option value="all">{l("explore")}</option>}
-      </Select>
-    </label>
+    <div className="flex w-full min-w-0 items-center gap-2 md:w-auto md:max-w-[80%] lg:max-w-[68%] 2xl:max-w-[58%]">
+      <label className="flex min-w-0 flex-1 items-center gap-2 md:w-72 xl:w-96">
+        <span className="shrink-0 text-[12px] font-medium text-muted max-lg:sr-only">{l("area")}</span>
+        {data ? (
+          <Select
+            aria-label={t("areas.scope")}
+            className="field min-h-10 min-w-0 flex-1 truncate font-semibold max-md:min-h-11"
+            ellipsis
+            disabled={!choices.length}
+            value={area === "all" && (!overview || !choices.length) ? "" : area}
+            onChange={(e) => select(e.target.value)}
+          >
+            <option value="">{l(!choices.length ? "whole" : overview ? "myAreas" : "unfiltered")}</option>
+            {choices.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+            {overview && data.explore && choices.length > 0 && <option value="all">{l("explore")}</option>}
+          </Select>
+        ) : (
+          <span className="truncate text-sm font-medium">{l(error ? "unavailable" : "area")}</span>
+        )}
+      </label>
+      {area && area !== "all" && personal && (
+        <span className="hidden text-xs text-muted xl:inline">{l("personalHint")}</span>
+      )}
+      {(!!choices.length || data?.shared || data?.admin) && !overview && (
+        <Link className="btn shrink-0 text-sm max-md:min-h-11" to="/portal/areas">
+          {l("openAreas")}
+        </Link>
+      )}
+      {data?.admin && (
+        <Link className="btn shrink-0 text-sm max-md:min-h-11" to="/settings/organization" title={t("areas.orgHome")}>
+          {l("orgChart")}
+        </Link>
+      )}
+    </div>
   );
 }
