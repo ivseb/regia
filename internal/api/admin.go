@@ -385,13 +385,19 @@ func (s *Server) adminRoleNoticeSeen(w http.ResponseWriter, r *http.Request, p *
 
 func (s *Server) adminAssign(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
-		MemberID string `json:"member_id"`
-		GroupID  string `json:"group_id"`
+		MemberID  string  `json:"member_id"`
+		GroupID   string  `json:"group_id"`
+		ExpiresAt *string `json:"expires_at"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	id, warnings, err := s.adm.admin.Assign(r.Context(), adminActor(r, p), r.PathValue("id"), in.MemberID, in.GroupID, engine.ByAdminReasonOf(r.Context()))
+	until, ok := parseExpiry(in.ExpiresAt)
+	if !ok {
+		problemField(w, r, http.StatusUnprocessableEntity, "validation.access.bad_date", "data non valida", "expires_at")
+		return
+	}
+	id, warnings, err := s.adm.admin.AssignUntil(r.Context(), adminActor(r, p), r.PathValue("id"), in.MemberID, in.GroupID, until, engine.ByAdminReasonOf(r.Context()))
 	if err != nil {
 		s.adminError(w, r, err)
 		return

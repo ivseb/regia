@@ -28,6 +28,12 @@ export function AccessDescribe({ p }: { p: Record<string, unknown> }) {
           {due}
         </>
       );
+    case "emergency_access":
+      return (
+        <>
+          {t("access.notif.emergency", { member: str(p.member), target: str(p.target), hours: Number(p.hours) || 0 })}
+        </>
+      );
     case "review_overdue":
       return <>{t("access.notif.overdue", { title, count })}</>;
     case "revoke_to_apply":
@@ -98,7 +104,7 @@ export function AccessNotifLink({
       </Link>
     );
   }
-  if (ev === "review_assigned" || ev === "review_reminder") {
+  if (ev === "review_assigned" || ev === "review_reminder" || ev === "emergency_access") {
     return (
       <Link to="/access-reviews" className={className} onClick={onClick}>
         {children}

@@ -410,7 +410,7 @@ func (s *Service) applyInput(ctx context.Context, tx pgx.Tx, c *Campaign, in Cam
 		if c.Kind == KindRegia {
 			sc.Applications = []string{}
 			for _, p := range sc.Parts {
-				if p != PartRoles && p != PartGroups && p != PartGroupRoles && p != PartExternals {
+				if p != PartRoles && p != PartGroups && p != PartGroupRoles && p != PartExternals && p != PartUnitAssignments {
 					return invalid("validation.access.part", "scope", "parte non valida")
 				}
 			}

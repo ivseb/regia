@@ -61,7 +61,7 @@ var prefissiArea = map[string][]string{
 		"ict_contract", "ict_entity", "ict_provider", "ict_register"},
 	AreaFinance: {"budget", "cost", "rate", "exchange_rate", "funding_source", "finance", "fiscal_year", "cost_category"},
 	AreaPeople:  {"member", "role", "group", "delegation", "stakeholder_role", "config_owner", "org", "org_unit"},
-	AreaSecurity: {"auth", "tenant.security", "tenant.idp", "oauth", "api_token", "webhook", "scim", "idp", "access",
+	AreaSecurity: {"auth", "tenant.security", "tenant.idp", "oauth", "api_token", "webhook", "scim", "idp", "access", "emergency",
 		"admin.by_admin", "tenant.platform_admin_join"},
 	AreaArchitectures: {"application", "capability", "diagram", "technology", "relation", "relation_type", "architecture"},
 	AreaConoscenza:    {"kb", "page", "wiki", "discovery"},

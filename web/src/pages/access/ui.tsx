@@ -181,6 +181,7 @@ export function itemTitle(t: ReturnType<typeof useT>, it: Item): string {
     case "membership":
       return t("access.item.membership");
     case "app_role":
+    case "unit_assignment":
       return it.target;
   }
 }

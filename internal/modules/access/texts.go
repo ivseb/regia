@@ -30,11 +30,12 @@ func init() {
 		"access.csv.outcome_at":   {It: "Eseguita il", En: "Done on"},
 		"access.csv.yes":          {It: "sì", En: "yes"},
 
-		"access.kind.role":       {It: "Ruolo", En: "Role"},
-		"access.kind.group":      {It: "Gruppo", En: "Group"},
-		"access.kind.group_role": {It: "Ruolo del gruppo", En: "Group role"},
-		"access.kind.membership": {It: "Accesso dell'esterno", En: "External access"},
-		"access.kind.app_role":   {It: "Conto dell'applicazione", En: "Application account"},
+		"access.kind.role":            {It: "Ruolo", En: "Role"},
+		"access.kind.group":           {It: "Gruppo", En: "Group"},
+		"access.kind.group_role":      {It: "Ruolo del gruppo", En: "Group role"},
+		"access.kind.unit_assignment": {It: "Incarico su unità o oggetto", En: "Assignment on a unit or object"},
+		"access.kind.membership":      {It: "Accesso dell'esterno", En: "External access"},
+		"access.kind.app_role":        {It: "Conto dell'applicazione", En: "Application account"},
 
 		"access.decision.pending":     {It: "Da decidere", En: "Pending"},
 		"access.decision.keep":        {It: "Confermato", En: "Kept"},

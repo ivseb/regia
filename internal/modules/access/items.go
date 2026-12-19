@@ -289,6 +289,8 @@ func (s *Service) applyRevoke(ctx context.Context, tx pgx.Tx, a engine.Actor, c 
 	switch kind {
 	case "role", "group_role":
 		err = admin.RevokeAssignment(ctx, tx, aa, sqlval.Deref(it.AssignmentID), via)
+	case "unit_assignment":
+		err = revokeUnitAssignment(ctx, tx, a, it.ID, sqlval.Deref(it.AssignmentID))
 	case "group":
 		var managed bool
 		if it.GroupID != nil {

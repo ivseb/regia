@@ -21,6 +21,7 @@ import {
 import { DueText, ReviewsNav, StatusChip, type ReviewsTab } from "./ui";
 import { Tag } from "../adminUi";
 import { WhoCanDoIt } from "../WhoCanDoIt";
+import { EmergencyReviews } from "./EmergencyReviews";
 
 export function ReviewsPage({ tab }: { tab: ReviewsTab }) {
   const t = useT();
@@ -30,6 +31,7 @@ export function ReviewsPage({ tab }: { tab: ReviewsTab }) {
       <ReviewsNav active={tab} />
       <div className="flex max-w-[1100px] flex-col gap-6 px-4 py-4 md:px-7">
         {tab === "campaigns" && <CampaignsTab />}
+        {tab === "campaigns" && <EmergencyReviews />}
         {tab === "applications" && <ApplicationsTab />}
         {tab === "deadlines" && <ExpiringTab />}
       </div>
@@ -109,7 +111,9 @@ function CampaignsTab() {
   );
 }
 
-const PARTS: Part[] = ["roles", "groups", "group_roles", "externals"];
+const PARTS: Part[] = ["roles", "groups", "group_roles", "externals", "unit_assignments"];
+// La revisione per responsabile si sceglie: di partenza le parti sono quelle di chi gestisce gli accessi.
+const DEFAULT_PARTS: Part[] = PARTS.filter((p) => p !== "unit_assignments");
 
 function NewCampaign({ onCancel }: { onCancel: () => void }) {
   const t = useT();
@@ -123,7 +127,7 @@ function NewCampaign({ onCancel }: { onCancel: () => void }) {
   const [reminder, setReminder] = useState(7);
   const [undecided, setUndecided] = useState<"keep" | "revoke">("keep");
   const [reviewer, setReviewer] = useState("");
-  const [parts, setParts] = useState<Part[]>(PARTS);
+  const [parts, setParts] = useState<Part[]>(DEFAULT_PARTS);
   const [selected, setSelected] = useState<string[]>([]);
   const [controls, setControls] = useState("");
   const create = useSingleSubmission({

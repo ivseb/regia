@@ -13,7 +13,6 @@ import (
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/separation"
-	"regia/internal/platform/sqlval"
 )
 
 // Ruoli di tenant. Quelli di sistema (key valorizzata) non si modificano né si
@@ -30,16 +29,21 @@ type Holder struct {
 
 // Role è un ruolo di tenant con i titolari.
 type Role struct {
-	ID          string    `json:"id"`
-	Key         *string   `json:"key"`
-	Name        string    `json:"name"`
-	Description string    `json:"description"`
-	Permissions []string  `json:"permissions"`
-	System      bool      `json:"system"`
-	Admin       bool      `json:"admin"`
-	Members     []Holder  `json:"members"`
-	Groups      []Holder  `json:"groups"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID          string   `json:"id"`
+	Key         *string  `json:"key"`
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Permissions []string `json:"permissions"`
+	System      bool     `json:"system"`
+	Admin       bool     `json:"admin"`
+	// Emergency: chi lo ha può chiedere l'accesso d'emergenza con questo ruolo. ExternalOrg: lo può avere una persona
+	// esterna sull'organizzazione. ExpiryMaxDays: l'incarico deve scadere entro tanti giorni (nullo: nessun obbligo).
+	Emergency     bool      `json:"emergency"`
+	ExternalOrg   bool      `json:"external_org"`
+	ExpiryMaxDays *int      `json:"expiry_max_days"`
+	Members       []Holder  `json:"members"`
+	Groups        []Holder  `json:"groups"`
+	CreatedAt     time.Time `json:"created_at"`
 	// Notices: gli avvisi sul ruolo che l'amministratore non ha ancora visto (role_notices). Oggi uno solo,
 	// module_reads_kept: il ruolo è nato nell'organizzazione e alla separazione delle letture ha tenuto rischi,
 	// incidenti, fornitori e vulnerabilità; l'amministratore decide che cosa stringere.
@@ -51,7 +55,7 @@ func (s *Service) ListRoles(ctx context.Context, tenantID string) ([]Role, error
 	out := []Role{}
 	err := s.read(ctx, tenantID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			select r.id, r.key, r.name, r.description, r.permissions, r.created_at,
+			select r.id, r.key, r.name, r.description, r.permissions, r.created_at, r.emergency, r.external_org, r.expiry_max_days,
 			  coalesce((select jsonb_agg(jsonb_build_object('assignment_id', ra.id, 'id', m.id, 'name', m.display_name, 'status', m.status) order by lower(m.display_name))
 			            from role_assignments ra join members m on m.tenant_id = ra.tenant_id and m.id = ra.member_id
 			            where ra.role_id = r.id and ra.space_id is null and ra.element_id is null and ra.unit_id is null and m.status <> 'anonymized'), '[]'),
@@ -70,7 +74,7 @@ func (s *Service) ListRoles(ctx context.Context, tenantID string) ([]Role, error
 		for rows.Next() {
 			var r Role
 			var members, groups []byte
-			if err := rows.Scan(&r.ID, &r.Key, &r.Name, &r.Description, &r.Permissions, &r.CreatedAt, &members, &groups, &r.Notices); err != nil {
+			if err := rows.Scan(&r.ID, &r.Key, &r.Name, &r.Description, &r.Permissions, &r.CreatedAt, &r.Emergency, &r.ExternalOrg, &r.ExpiryMaxDays, &members, &groups, &r.Notices); err != nil {
 				return err
 			}
 			_ = json.Unmarshal(members, &r.Members)
@@ -240,65 +244,10 @@ func (s *Service) DeleteRole(ctx context.Context, a Actor, id string) error {
 	})
 }
 
-// Assign assegna un ruolo (a livello di tenant) a un membro o a un gruppo. Se il ruolo è incompatibile con
-// un altro che la persona ha già (separazione dei compiti) l'incarico si crea con un avviso, oppure, se
-// l'organizzazione lo chiede, solo con la motivazione d'ufficio in override.
+// Assign assegna un ruolo (a livello di tenant) a un membro o a un gruppo, senza scadenza; override è la
+// motivazione d'ufficio per passare un blocco della separazione dei compiti.
 func (s *Service) Assign(ctx context.Context, a Actor, roleID, memberID, groupID, override string) (string, []separation.Warning, error) {
-	if !ValidID(roleID) {
-		return "", nil, ErrNotFound
-	}
-	if (memberID == "") == (groupID == "") {
-		return "", nil, invalid("member_id", "indica un membro oppure un gruppo")
-	}
-	if (memberID != "" && !ValidID(memberID)) || (groupID != "" && !ValidID(groupID)) {
-		return "", nil, invalid("member_id", "membro o gruppo inesistente")
-	}
-	id := db.NewID()
-	warnings := []separation.Warning{}
-	err := s.tx(ctx, a, func(tx pgx.Tx) error {
-		var exists bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments where role_id = $1 and space_id is null and element_id is null and unit_id is null
-			and member_id is not distinct from $2::uuid and group_id is not distinct from $3::uuid)`,
-			roleID, sqlval.NullableTrim(memberID), sqlval.NullableTrim(groupID)).Scan(&exists); err != nil {
-			return err
-		}
-		if exists {
-			return conflict("role.already_assigned", "il ruolo è già assegnato")
-		}
-		var perms []string
-		if err := tx.QueryRow(ctx, "select permissions from roles where id = $1", roleID).Scan(&perms); err != nil {
-			return invalid("role_id", "ruolo inesistente")
-		}
-		if err := a.canGrant(ctx, tx, perms); err != nil {
-			return err
-		}
-		if memberID != "" {
-			var status, typ string
-			if err := tx.QueryRow(ctx, "select status, member_type from members where id = $1", memberID).Scan(&status, &typ); err != nil {
-				return invalid("member_id", "membro inesistente")
-			}
-			if status == "anonymized" {
-				return invalid("member_id", "membro inesistente")
-			}
-			if typ == "supplier" {
-				return supplierNoRoles()
-			}
-		}
-		payload := map[string]any{"assignment": id, "member": sqlval.NullableTrim(memberID), "group": sqlval.NullableTrim(groupID)}
-		var err error
-		if warnings, err = checkSeparation(ctx, tx, roleID, memberID, groupID, override, payload); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, "insert into role_assignments (tenant_id, id, role_id, member_id, group_id) values (app_tenant(), $1, $2, $3, $4)",
-			id, roleID, sqlval.NullableTrim(memberID), sqlval.NullableTrim(groupID)); err != nil {
-			if isFK(err) {
-				return invalid("role_id", "ruolo, membro o gruppo inesistente")
-			}
-			return err
-		}
-		return a.audit(ctx, tx, "role.assign", "role", roleID, payload)
-	})
-	return id, warnings, err
+	return s.AssignUntil(ctx, a, roleID, memberID, groupID, nil, override)
 }
 
 // Unassign toglie un'assegnazione di ruolo (stesse regole delle revoche della revisione, review.go).

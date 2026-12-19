@@ -75,6 +75,10 @@ export type AdminRole = {
   permissions: string[];
   system: boolean;
   admin: boolean;
+  /** Chi lo ha può chiedere l'accesso d'emergenza; lo può avere una persona esterna sull'organizzazione; scadenza obbligatoria entro tanti giorni. */
+  emergency: boolean;
+  external_org: boolean;
+  expiry_max_days: number | null;
   members: Holder[];
   groups: Holder[];
   created_at: string;
@@ -226,7 +230,7 @@ export const adminApi = {
     call<void>("PATCH", `/admin/roles/${q(id)}`, r),
   deleteRole: (id: string) => call<void>("DELETE", `/admin/roles/${q(id)}`),
   roleNoticeSeen: (id: string, kind: string) => call<void>("POST", `/admin/roles/${q(id)}/notices/${q(kind)}/seen`),
-  assign: (roleID: string, to: { member_id?: string; group_id?: string }) =>
+  assign: (roleID: string, to: { member_id?: string; group_id?: string; expires_at?: string }) =>
     call<{ id: string; warnings?: SeparationWarning[] }>("POST", `/admin/roles/${q(roleID)}/assignments`, to),
   unassign: (assignmentID: string) => call<void>("DELETE", `/admin/role-assignments/${q(assignmentID)}`),
 

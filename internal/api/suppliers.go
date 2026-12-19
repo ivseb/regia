@@ -102,6 +102,12 @@ func supplierAllowed(method, path string) bool {
 	return false
 }
 
+// externalReads: una persona esterna con un ruolo «assegnabile a un esterno» (il revisore esterno) legge dove i suoi
+// permessi lo consentono; le richieste che scrivono restano fuori dal perimetro anche se un permesso le ammetterebbe.
+func externalReads(p *auth.Principal, method string) bool {
+	return len(p.Permissions) > 0 && (method == http.MethodGet || method == http.MethodHead)
+}
+
 // withPerimeter ferma le richieste di un fornitore fuori dal suo elenco. Il controllo usa il
 // tipo di membro dell'organizzazione attiva, che vale anche per token e accessi OAuth.
 func (s *Server) withPerimeter(next http.Handler) http.Handler {
@@ -109,7 +115,12 @@ func (s *Server) withPerimeter(next http.Handler) http.Handler {
 		// Chi amministra e sta simulando una persona del fornitore (impersonate.go) deve poter cambiare
 		// persona e tornare se stesso: quelle chiamate sono sue, non del fornitore.
 		if p := principal(r.Context()); p != nil && p.MemberType == "supplier" && !supplierAllowed(r.Method, r.URL.Path) &&
+			!externalReads(p, r.Method) &&
 			!(p.Impersonator != nil && strings.HasPrefix(r.URL.Path, "/api/v1/admin/impersonation")) {
+			if len(p.Permissions) > 0 {
+				writeProblem(w, r, http.StatusForbidden, "perimeter.read_only", "il tuo accesso è di sola lettura")
+				return
+			}
 			writeProblem(w, r, http.StatusNotFound, "perimeter.outside", "non disponibile per le persone dei fornitori")
 			return
 		}

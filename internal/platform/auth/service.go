@@ -297,9 +297,13 @@ func (s *Service) fallbackTenant(ctx context.Context, p *Principal) error {
 func (s *Service) loadTenant(ctx context.Context, p *Principal, m Membership) error {
 	if m.MemberType == "supplier" {
 		// Un fornitore non ha permessi dell'organizzazione: vede solo il suo perimetro (portale
-		// del fornitore, internal/api/suppliers.go), anche se qualcuno gli avesse dato un ruolo.
-		p.TenantID, p.MemberID, p.MemberType, p.Permissions = m.TenantID, m.MemberID, m.MemberType, nil
-		return nil
+		// del fornitore, internal/api/suppliers.go), anche se qualcuno gli avesse dato un ruolo. Fa eccezione
+		// un ruolo segnato «assegnabile a un esterno» (il revisore esterno), con la sua scadenza.
+		return s.db.InTenant(ctx, m.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+			perms, err := externalPermissions(ctx, tx, m.MemberID)
+			p.TenantID, p.MemberID, p.MemberType, p.Permissions = m.TenantID, m.MemberID, m.MemberType, perms
+			return err
+		})
 	}
 	return s.db.InTenant(ctx, m.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		return loadMemberPermissions(ctx, tx, p, m)
@@ -310,7 +314,7 @@ func (s *Service) loadTenant(ctx context.Context, p *Principal, m Membership) er
 // del tenant, con lo stesso calcolo dell'autenticazione. Non apre né cambia sessioni.
 func MemberPermissions(ctx context.Context, tx pgx.Tx, m Membership) ([]string, error) {
 	if m.MemberType == "supplier" {
-		return nil, nil
+		return externalPermissions(ctx, tx, m.MemberID)
 	}
 	perms, _, err := orgPermissions(ctx, tx, m.MemberID)
 	return perms, err

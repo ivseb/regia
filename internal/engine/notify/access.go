@@ -68,7 +68,7 @@ func AccessLink(payload map[string]any) string {
 			return "/settings/people?tab=members&sel=" + m
 		}
 		return "/settings/people"
-	case "review_assigned", "review_reminder":
+	case "review_assigned", "review_reminder", "emergency_access":
 		return "/access-reviews"
 	case "assignment_confirm", "assignment_lapsed":
 		return "/settings/organization"

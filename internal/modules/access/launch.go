@@ -21,6 +21,7 @@ type newItem struct {
 	appRole, subject, target                string
 	snapshot                                map[string]any
 	reviewerKeys                            []string // chiavi dei revisori scelti, in ordine (group:…, role:…, app:…, externals)
+	chain                                   []string // responsabili dell'unità dell'incarico verso l'alto, dopo le chiavi
 	owner                                   *string  // owner dell'applicazione (responsabile del team), dopo le chiavi
 	reviewer                                *string
 }
@@ -158,6 +159,13 @@ func (s *Service) snapshotRegia(ctx context.Context, tx pgx.Tx, c *Campaign) ([]
 		}); err != nil {
 			return nil, err
 		}
+	}
+	if hasPart(sc, PartUnitAssignments) {
+		more, err := s.snapshotUnitAssignments(ctx, tx, c)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, more...)
 	}
 	return out, nil
 }
@@ -320,7 +328,7 @@ func (s *Service) Launch(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 }
 
 // pickReviewer sceglie il revisore di una voce: i revisori scelti per la voce, poi l'owner
-// dell'applicazione, poi il predefinito, poi chi lancia. Nessuno rivede sé stesso; senza
+// dell'applicazione (per gli incarichi su unità, i responsabili dell'unità verso l'alto), poi il predefinito, poi chi lancia. Nessuno rivede sé stesso; senza
 // candidati la voce resta senza revisore e la riassegna chi gestisce la campagna.
 func pickReviewer(c *Campaign, it *newItem, launcher string, active map[string]bool) *string {
 	cands := []string{}
@@ -329,6 +337,7 @@ func pickReviewer(c *Campaign, it *newItem, launcher string, active map[string]b
 			cands = append(cands, v)
 		}
 	}
+	cands = append(cands, it.chain...)
 	if it.owner != nil {
 		cands = append(cands, *it.owner)
 	}

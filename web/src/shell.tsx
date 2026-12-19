@@ -37,6 +37,7 @@ import {
   type PaletteStart,
 } from "./shortcuts";
 import { FavoriteViews } from "./views/FavoriteViews";
+import { EmergencyMenuLink } from "./pages/access/EmergencyMenuLink";
 import { viewsApi } from "./views/viewsApi";
 import {
   areaForProfiles,
@@ -589,6 +590,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
                 </button>
               )}
               <SimulateEntry me={me} onOpen={() => setMenuOpen(false)} />
+              <EmergencyMenuLink onOpen={() => setMenuOpen(false)} />
               <ThemeSwitch />
               <button
                 type="button"
@@ -1217,6 +1219,7 @@ function MenuIcone(p: MenuIconeProps) {
               </button>
             )}
             <SimulateEntry me={me} />
+            <EmergencyMenuLink />
             {p.mostraTutto && (
               <button
                 type="button"
@@ -1499,6 +1502,7 @@ const EXTRA_TITLES: [string, Key][] = [
   ["/settings/who-approves", "owners.chiApprova.title"],
   ["/settings/involve", "settings.coinvolgi.title"],
   ["/settings/automations", "settings.automazioni.titolo"],
+  ["/access-emergency", "access.emergency.title"],
 ];
 
 /**

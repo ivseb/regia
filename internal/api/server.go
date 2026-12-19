@@ -391,6 +391,7 @@ func (s *Server) Handler() http.Handler {
 	s.changeRoutes(mux)
 	s.sectestRoutes(mux)
 	s.accessRoutes(mux)
+	s.emergencyRoutes(mux)
 	s.moduleRoutes(mux)
 	mux.HandleFunc("POST /api/v1/auth/setup", s.initialSetup)
 	s.setupRoutes(mux)

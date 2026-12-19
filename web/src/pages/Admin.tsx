@@ -27,6 +27,8 @@ import { RoleCapacity } from "./RolesCapacity";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "./adminUi";
 import { ObjectAccess } from "./AdminObjectAccess";
 import { AccessExplainSection } from "./AdminAccess";
+import { RoleMarks } from "./RoleMarks";
+import { EmergencySetting } from "./access/EmergencySetting";
 import { IdentityTab } from "./AdminIdentity";
 import { OwnersTab } from "./OwnersConfig";
 import { WhoDoesWhatTab } from "./WhoDoesWhat";
@@ -1332,6 +1334,8 @@ function RolePanel({
   const members = useQuery({ queryKey: ["admin-members", ""], queryFn: () => adminApi.members("") });
   const groups = useQuery({ queryKey: ["admin-groups"], queryFn: adminApi.groups });
   const [who, setWho] = useState("");
+  // Un ruolo con scadenza obbligatoria si assegna con una data di fine (al più fra expiry_max_days giorni).
+  const [until, setUntil] = useState("");
   const del = useMutation({
     mutationFn: () => adminApi.deleteRole(role.id),
     onSuccess: () => {
@@ -1348,11 +1352,13 @@ function RolePanel({
   const assign = useMutation({
     mutationFn: () => {
       const [kind, id] = who.split(":");
-      return adminApi.assign(role.id, kind === "g" ? { group_id: id } : { member_id: id });
+      const expires_at = until || undefined;
+      return adminApi.assign(role.id, kind === "g" ? { group_id: id, expires_at } : { member_id: id, expires_at });
     },
     onSuccess: (r) => {
       setWho("");
       setWarnings(r.warnings ?? []);
+      setUntil("");
       invalidateAll(qc);
     },
   });
@@ -1365,6 +1371,7 @@ function RolePanel({
           {role.admin && <Tag tone="accent">{t("settings.admin.administration2")}</Tag>}
         </span>
       </div>
+      <RoleMarks role={role} />
       {role.notices?.includes(READS_KEPT) && (
         <div className="flex flex-col items-start gap-2 border-l-2 border-flag pl-3" data-testid="ruolo-letture-tenute">
           <p className="m-0 font-semibold">{t("reads.role.kept.title")}</p>
@@ -1486,7 +1493,21 @@ function RolePanel({
                 ))}
             </optgroup>
           </Select>
-          <button className="btn py-1.5" disabled={!who || assign.isPending}>
+          {role.expiry_max_days != null && (
+            <input
+              type="date"
+              className="field"
+              aria-label={t("access.role.until", { days: role.expiry_max_days })}
+              title={t("access.role.until", { days: role.expiry_max_days })}
+              value={until}
+              required
+              onChange={(e) => setUntil(e.target.value)}
+            />
+          )}
+          <button
+            className="btn py-1.5"
+            disabled={!who || assign.isPending || (role.expiry_max_days != null && !until)}
+          >
             {t("settings.admin.assegna")}
           </button>
         </form>
@@ -2072,6 +2093,7 @@ export function SecurityTab() {
           </button>
         </div>
       </section>
+      <EmergencySetting />
       <section className="flex flex-col gap-2">
         <SectionTitle>{t("settings.admin.registro")}</SectionTitle>
         <p className="m-0">

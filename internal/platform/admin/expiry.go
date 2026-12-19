@@ -107,12 +107,16 @@ func (s *Service) SetAssignmentExpiry(ctx context.Context, a Actor, assignmentID
 		var roleID string
 		var memberID, groupID *string
 		var perms []string
-		if err := tx.QueryRow(ctx, `select ra.role_id, ra.member_id, ra.group_id, r.permissions from role_assignments ra
+		var maxDays *int
+		if err := tx.QueryRow(ctx, `select ra.role_id, ra.member_id, ra.group_id, r.permissions, r.expiry_max_days from role_assignments ra
 			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id where ra.id = $1 and ra.space_id is null and ra.element_id is null for update of ra`, assignmentID).
-			Scan(&roleID, &memberID, &groupID, &perms); err != nil {
+			Scan(&roleID, &memberID, &groupID, &perms, &maxDays); err != nil {
 			return notFound(err)
 		}
 		if err := a.canGrant(ctx, tx, perms); err != nil {
+			return err
+		}
+		if err := roleExpiryRule(maxDays, at); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `update role_assignments set expires_at = $2, expiry_set_by = case when $2::timestamptz is null then null else $3::uuid end,

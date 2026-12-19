@@ -1328,12 +1328,18 @@ const accessAppRoute = createRoute({
     return <AppAccountsPage key={app} app={app} />;
   },
 });
+const EmergencyPage = lazyRouteComponent(() => import("./pages/access/EmergencyPage"), "EmergencyPage");
+const emergencyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/access-emergency",
+  component: EmergencyPage,
+});
 const myReviewsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/access-reviews",
   component: MyReviewsPage,
 });
-const accessReviewRoutes = [accessReviewsRoute, accessCampaignRoute, accessAppRoute, myReviewsRoute];
+const accessReviewRoutes = [accessReviewsRoute, accessCampaignRoute, accessAppRoute, myReviewsRoute, emergencyRoute];
 const accessRoutes = [
   organizationsRoute,
   adminRoute,

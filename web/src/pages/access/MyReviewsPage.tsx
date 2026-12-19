@@ -6,6 +6,7 @@ import { ErrorNote, Loading } from "../../ui";
 import { useT } from "../../i18n/react";
 import { accessApi } from "../../accessApi";
 import { ItemRow } from "./CampaignPage";
+import { EmergencyReviews, useOpenEmergencyReviews } from "./EmergencyReviews";
 
 export function MyReviewsPage() {
   const t = useT();
@@ -16,6 +17,7 @@ export function MyReviewsPage() {
       accessApi.decide(v.n, [v.id], v.d, v.note),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["access"] }),
   });
+  const emergency = useOpenEmergencyReviews();
   const items = mine.data?.items ?? [];
   const pending = items.filter((i) => i.decision === "pending").length;
   return (
@@ -28,7 +30,9 @@ export function MyReviewsPage() {
       <div className="flex max-w-[1000px] flex-col gap-4 px-4 py-4 md:px-7">
         {mine.isPending && <Loading />}
         <ErrorNote error={mine.error ?? decide.error} />
-        {mine.data && items.length === 0 && <p className="m-0">{t("access.mineView.empty")}</p>}
+        {mine.data && items.length === 0 && (emergency.data?.items ?? []).length === 0 && (
+          <p className="m-0">{t("access.mineView.empty")}</p>
+        )}
         {pending > 0 && <p className="m-0 font-semibold">{t("access.mineView.count", { count: pending })}</p>}
         <ul className="m-0 flex list-none flex-col p-0">
           {items.map((it) => (
@@ -41,6 +45,7 @@ export function MyReviewsPage() {
             />
           ))}
         </ul>
+        <EmergencyReviews />
       </div>
     </>
   );

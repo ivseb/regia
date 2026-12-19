@@ -5,7 +5,7 @@ import { ApiError, call, q, queryString } from "./api";
 export type Person = { id: string; name: string };
 export type CampaignKind = "regia" | "applications";
 export type CampaignStatus = "draft" | "open" | "closed";
-export type Part = "roles" | "groups" | "group_roles" | "externals";
+export type Part = "roles" | "groups" | "group_roles" | "externals" | "unit_assignments";
 export type Scope = { parts: Part[]; roles: string[]; groups: string[]; applications: string[]; controls: string[] };
 export type Counts = {
   total: number;
@@ -63,7 +63,7 @@ export type CampaignInput = {
   reviewers?: Record<string, string>;
   scope?: Partial<Scope>;
 };
-export type ItemKind = "role" | "group" | "group_role" | "membership" | "app_role";
+export type ItemKind = "role" | "group" | "group_role" | "membership" | "app_role" | "unit_assignment";
 export type Outcome =
   | "none"
   | "applied"

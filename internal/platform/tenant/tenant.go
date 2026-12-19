@@ -115,6 +115,9 @@ func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
 				return err
 			}
 		}
+		if err := ensureExternalReviewer(ctx, tx, lang); err != nil {
+			return err
+		}
 		for _, r := range rbac.ImplicitUnitRoles {
 			if _, err := tx.Exec(ctx, "insert into roles (tenant_id, key, name, permissions, scopes, delegable) values ($1, $2, $3, $4, '{unit}', $5)",
 				out.TenantID, r.Key, i18n.Name(lang, r.Name), r.Permissions, slices.Contains(rbac.DelegableRoles, r.Key)); err != nil {
@@ -316,6 +319,9 @@ func Provision(ctx context.Context, d *db.DB, slug string, ps []Provisioner) err
 				on conflict (tenant_id, key) where key is not null do nothing`, db.NewID(), r.Key, i18n.Name(lang, r.Name), r.Permissions); err != nil {
 				return err
 			}
+		}
+		if err := ensureExternalReviewer(ctx, tx, lang); err != nil {
+			return err
 		}
 		for _, p := range ps {
 			if err := p(ctx, tx, adminID); err != nil {
