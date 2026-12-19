@@ -83,8 +83,7 @@ func (s *Server) relatedEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 	info := &discoveryEvidence{Topics: topics}
 	c.Company = info
 	if !e.off["architecture"] && e.actor.Has("element.read") {
-		query := guideExclusions.ReplaceAllString(strings.Join(materials, " "), " ")
-		terms := dsc.Topics(in.Mapping["focus"], query)
+		terms := dsc.Topics(applicationQuery(in.Mapping["focus"]), applicationQuery(strings.Join(materials, " ")))
 		search := []rune(strings.Join(terms, " "))
 		if len(search) > 1 {
 			item, err := s.discoveryContext(tx, e, h, discoveryRequest{Kind: "architecture", Text: string(search[:min(4900, len(search))])})

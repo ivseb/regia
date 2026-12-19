@@ -45,3 +45,21 @@ func TestDiscoverySingleRepositoryBelongsToAnotherApplication(t *testing.T) {
 		}
 	}
 }
+
+func TestDiscoveryEnvironmentIsNotAnApplication(t *testing.T) {
+	for _, q := range []string{"Rilascio in collaudo e in produzione", "Regole nell’ambiente di collaudo", "Deployment to staging"} {
+		if slices.ContainsFunc(guideTokens(applicationQuery(q)), func(term string) bool { return term == "collaud" || term == "produzion" || term == "staging" }) {
+			t.Fatal(q)
+		}
+	}
+	if !slices.Contains(guideTokens(applicationQuery("Portale Collaudo Sinistri")), "collaud") {
+		t.Fatal("application name suppressed")
+	}
+	topics := []string{"rilascio", "rilasci", "regia"}
+	if relevantExcerpt("Motore tariffario", "Aggiorna le tariffe senza rilasci", topics) {
+		t.Fatal("incidental release reference")
+	}
+	if !relevantExcerpt("Finestra di rilascio", "", topics) || !relevantExcerpt("Verbale", "Rilascio di Regia", topics) {
+		t.Fatal("lost relevant release evidence")
+	}
+}

@@ -49,6 +49,18 @@ var discoveryAreas = map[string]string{
 var discoveryCVE = regexp.MustCompile(`(?i)\bCVE-[0-9]{4}-[0-9]{4,12}\b`)
 var discoveryExplicitKey = regexp.MustCompile(`\b[A-Z][A-Z0-9_]{0,19}-[1-9][0-9]{0,12}\b`)
 
+// Nell'anteprima automatica "in collaudo" indica un ambiente. La parola
+// rimane disponibile per i gate e per la ricerca esplicita nel catalogo.
+var environmentPhrase = regexp.MustCompile(`(?i)\b(?:in|su|nell['’]ambiente|ambiente|ambiente di|in the|to|on)\s+(?:collaudo|produzione|preproduzione|pre-produzione|sviluppo|test|staging|production|preproduction|sandbox|prod|preprod|uat|dev)\b`)
+
+func applicationQuery(text string) string {
+	return environmentPhrase.ReplaceAllString(guideExclusions.ReplaceAllString(text, " "), " ")
+}
+
+// Un richiamo al processo nel corpo di un testo non ne dimostra da solo
+// la pertinenza. Un titolo esplicito o un secondo indizio restano sufficienti.
+var processWord = regexp.MustCompile(`^(?:rilasci[oi]|collaudo|produzione|release|releases|production|staging|deployment|deployments|approvazione|approvazioni|approval|approvals)$`)
+
 // A single incidental word in the body of a long document is a poor
 // reason to send it to a model. Prefer title matches, short identifiers
 // or multiple different cues in the excerpt the user can actually review.
@@ -65,6 +77,7 @@ func relevantExcerpt(title, body string, topics []string) bool {
 	}
 	heading, excerpt := tokens(title), tokens(body)
 	matches := 0
+	first := ""
 	for _, topic := range topics {
 		stem := topic
 		if len(stem) >= 6 {
@@ -73,9 +86,10 @@ func relevantExcerpt(title, body string, topics []string) bool {
 		if heading[topic] || heading[stem] {
 			return true
 		}
-		if excerpt[topic] || excerpt[stem] {
+		if (excerpt[topic] || excerpt[stem]) && stem != first {
 			matches++
-			if matches >= 2 || len(topic) <= 4 || len(topics) <= 2 || topic == topics[0] {
+			first = stem
+			if matches >= 2 || len(topics) == 1 || !processWord.MatchString(topic) && (len(topic) <= 4 || len(topics) <= 2 || topic == topics[0]) {
 				return true
 			}
 		}

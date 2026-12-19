@@ -237,3 +237,28 @@ func TestDiscoveryEffectiveConfiguration(t *testing.T) {
 		t.Fatal("disabled module")
 	}
 }
+
+func TestDiscoveryUsesEnvironmentForGatesOnly(t *testing.T) {
+	e := newGHEnv(t)
+	a := e.admin
+	a.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]bool{"discovery": true, "architecture": true, "devsecops": true}}, 200)
+	provider := a.do("POST", "/api/v1/ai/providers", map[string]any{"kind": "fake", "name": "Settings"}, 201)
+	a.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": provider["id"], "model": "fake-deep"}}, 200)
+	for _, item := range []map[string]string{{"name": "Regia", "code": "REGIA"}, {"name": "Portale sinistri · Collaudo aree", "code": "DCAUAT"}} {
+		a.do("POST", "/api/v1/architecture/applications", item, 201)
+	}
+	d := map[string]any{"tenant": e.ten.TenantID, "action": "create", "title": "Regia", "text": "Criteri di accettazione"}
+	path := "/api/v1/discovery/" + a.do("POST", "/api/v1/discovery", d, 200)["id"].(string) + "/assist"
+	m := map[string]any{"focus": "Per un rilascio, confronta i gate di Regia in collaudo e in prod."}
+	input := map[string]any{"tenant": e.ten.TenantID, "action": "explore", "rev": 1, "private": true, "kind": "auto", "mapping": m}
+	read := func() map[string]any { return a.do("POST", path, input, 200)["evidence"].(map[string]any) }
+	ev := read()
+	apps := ev["applications"].([]any)
+	if len(apps) != 1 || apps[0].(map[string]any)["code"] != "REGIA" || ev["settings"].(map[string]any)["configured_gates"] == nil {
+		t.Fatal(ev)
+	}
+	m["focus"] = "Quali regole valgono per DCAUAT in collaudo?"
+	if len(read()["applications"].([]any)) != 2 {
+		t.Fatal("explicit application ignored")
+	}
+}
