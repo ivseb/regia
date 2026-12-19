@@ -207,7 +207,7 @@ func TestDiscoveryPipelineSource(t *testing.T) {
 	const file = ".github/workflows/scan.yml"
 	repo := e.repos(i)[name]
 	path := "/api/v1/devsecops/elements/" + repo["application"].(map[string]any)["id"].(string) + "/sources"
-	e.fg.SetFile(name, "main", file, []byte("on: push\njobs:\n  scan:\n    steps:\n      - uses: example/test@main\n      - run: omitted\n"))
+	e.fg.SetFile(name, "main", file, []byte("# ignored\non: push\njobs:\n  scan:\n    steps:\n      - uses: example/test@main\n      - run: omitted\n"))
 	cfg := map[string]any{"repository": repo["id"], "role": "pipeline", "branch": "main", "enabled": true, "reason": "Verifica del contesto applicativo"}
 	a.do("PUT", path, cfg, 200)
 	key := a.do("POST", "/api/v1/discovery", map[string]any{"tenant": e.ten.TenantID, "action": "create", "title": "Orders", "text": "Analizzare ordini e correzioni"}, 200)["id"].(string)
@@ -223,7 +223,7 @@ func TestDiscoveryPipelineSource(t *testing.T) {
 		t.Fatal(got)
 	}
 	body := files[0].(map[string]any)["text"].(string)
-	if !strings.Contains(body, "example/test@main") || strings.Contains(body, "omitted") {
+	if files[0].(map[string]any)["line"] != float64(2) || !strings.Contains(body, "L6  uses: example/test@main") || strings.Contains(body, "omitted") {
 		t.Fatal(body)
 	}
 }

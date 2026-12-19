@@ -2,9 +2,11 @@ package github
 
 import (
 	"bytes"
-	"go.yaml.in/yaml/v3"
 	"regexp"
+	"strconv"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 )
 
 var workflowPath = regexp.MustCompile(`^\.github/workflows/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.ya?ml$`)
@@ -12,7 +14,7 @@ var workflowID = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_-]{0,99}$`)
 var workflowUse = regexp.MustCompile(`^(?:[a-zA-Z0-9_.-]+/[a-zA-Z0-9_./-]+@[a-zA-Z0-9_./-]+|\./[a-zA-Z0-9_./-]+)$`)
 
 // Discovery non legge comandi, valori degli input o variabili dei workflow.
-// La proiezione conserva le righe per i collegamenti al commit originale.
+// Numeriamo le sole voci incluse per poter risalire al commit senza inviare righe vuote.
 func workflowOutline(raw []byte) []byte {
 	if len(raw) > 256*1024 || bytes.Count(raw, []byte("\n")) > 10000 {
 		return nil
@@ -58,5 +60,18 @@ func workflowOutline(raw []byte) []byte {
 			}
 		}
 	}
-	return []byte(strings.TrimRight(strings.Join(lines, "\n"), " \n"))
+	compact := lines[:0]
+	for i, line := range lines {
+		if line != "" {
+			compact = append(compact, "L"+strconv.Itoa(i+1)+"  "+strings.TrimSpace(line))
+		}
+	}
+	return []byte(strings.Join(compact, "\n"))
+}
+
+// La selezione del passaggio usa la posizione nella proiezione, il link GitHub usa la riga del file.
+func workflowLine(text string) int {
+	marker, _, _ := strings.Cut(text, " ")
+	n, _ := strconv.Atoi(strings.TrimPrefix(marker, "L"))
+	return max(n, 1)
 }

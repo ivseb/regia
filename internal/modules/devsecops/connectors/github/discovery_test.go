@@ -155,7 +155,19 @@ jobs:
 			t.Fatalf("missing %s: %q", want, got)
 		}
 	}
-	if strings.Contains(got, "omitted") || strings.Contains(got, "PRIVATE") || !strings.Contains(strings.Split(got, "\n")[6], "checkout") {
+	if strings.Contains(got, "omitted") || strings.Contains(got, "PRIVATE") || !strings.Contains(got, "L7  uses: actions/checkout") {
 		t.Fatal(got)
+	}
+}
+
+func TestDiscoveryCompactWorkflowReferences(t *testing.T) {
+	raw := "# header\non: push\n" + strings.Repeat("# omitted\n", 240) + "jobs:\n  scan:\n    uses: example/pipeline/.github/workflows/test.yml@main\n"
+	got := string(workflowOutline([]byte(raw)))
+	want := "L2  on: push\nL244  job: scan\nL245  uses: example/pipeline/.github/workflows/test.yml@main"
+	if got != want {
+		t.Fatalf("expected compact outline, got %q", got)
+	}
+	if workflowLine(got) != 2 || workflowLine(strings.Split(got, "\n")[1]) != 244 {
+		t.Fatal("wrong workflow line")
 	}
 }

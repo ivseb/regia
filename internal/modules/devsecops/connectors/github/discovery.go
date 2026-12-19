@@ -112,6 +112,9 @@ func (s *Service) DiscoverEvidence(ctx context.Context, tenant string, target So
 	}
 	for i := range files {
 		files[i].Ref = target.Reference()
+		if workflowPath.MatchString(files[i].Path) {
+			files[i].Line = workflowLine(files[i].Text)
+		}
 	}
 	return files, partial, err
 }
