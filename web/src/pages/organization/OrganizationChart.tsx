@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import type { OrgUnitNode } from "../../api";
 import { useT } from "../../i18n/react";
 import { useLabels } from "../programs/Fields";
@@ -88,24 +89,35 @@ export function OrganizationChart({ items, admin, canEdit, onAction }: Props) {
             <div aria-live="polite" className="grid gap-1">
               {describe(unit)}
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button className="btn btn-primary min-h-11" onClick={() => onAction(unit.id, "people")}>
-                {l("unitMembership")}
-              </button>
-              {canEdit && (
-                <>
-                  <button className="btn min-h-11" onClick={() => onAction(unit.id, "edit")}>
-                    {l("adjust")}
-                  </button>
-                  <button className="btn min-h-11" onClick={() => onAction(unit.id, "add")}>
-                    {t("budget.org.addChild")}
-                  </button>
-                  <button className="btn min-h-11" onClick={() => onAction(unit.id, "move")}>
-                    {t("budget.org.move")}
-                  </button>
-                </>
-              )}
-            </div>
+            {unit.kind === "supplier" ? (
+              <Link
+                to="/settings/suppliers"
+                search={{ sel: unit.id }}
+                className="btn btn-primary min-h-11"
+                aria-label={t("budget.org.supplierOpenOf", { name: unit.name })}
+              >
+                {t("budget.org.supplierOpen")}
+              </Link>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                <button className="btn btn-primary min-h-11" onClick={() => onAction(unit.id, "people")}>
+                  {l("unitMembership")}
+                </button>
+                {canEdit && (
+                  <>
+                    <button className="btn min-h-11" onClick={() => onAction(unit.id, "edit")}>
+                      {l("adjust")}
+                    </button>
+                    <button className="btn min-h-11" onClick={() => onAction(unit.id, "add")}>
+                      {t("budget.org.addChild")}
+                    </button>
+                    <button className="btn min-h-11" onClick={() => onAction(unit.id, "move")}>
+                      {t("budget.org.move")}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         )}
         {nodes.length > 0 ? (

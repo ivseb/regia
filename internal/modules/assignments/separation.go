@@ -21,6 +21,7 @@ type Check struct {
 	// CanOverride: chi guarda amministra l'organizzazione e può passare d'ufficio.
 	CanOverride bool   `json:"can_override"`
 	Mode        string `json:"mode"`
+	Impact      Impact `json:"impact"`
 }
 
 func conflictsFor(ctx context.Context, tx pgx.Tx, unitID string, in Input) ([]separation.Conflict, error) {
@@ -29,7 +30,7 @@ func conflictsFor(ctx context.Context, tx pgx.Tx, unitID string, in Input) ([]se
 		separation.Scope{UnitID: unitID, IncludeSub: !in.OnlyThisUnit})
 }
 
-// Preview dice, prima di salvare, se l'incarico creerebbe ruoli incompatibili. Vale l'autorità di Assign.
+// Preview dice, prima di salvare, se l'incarico creerebbe ruoli incompatibili e cosa cambia. Vale l'autorità di Assign.
 func Preview(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID string, in Input) (*Check, error) {
 	if !engine.IsUUID(unitID) || !engine.IsUUID(in.RoleID) {
 		return nil, engine.ErrNotFound
@@ -48,8 +49,12 @@ func Preview(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID string, in I
 	if err != nil {
 		return nil, err
 	}
+	impact, err := impactOf(ctx, tx, unitID, in)
+	if err != nil {
+		return nil, err
+	}
 	return &Check{Warnings: separation.Warnings(cs), Blocked: len(cs) > 0 && mode == separation.ModeBlock,
-		CanOverride: engine.ActsAsAdmin(a), Mode: mode}, nil
+		CanOverride: engine.ActsAsAdmin(a), Mode: mode, Impact: impact}, nil
 }
 
 // enforce applica la regola dell'organizzazione all'incarico che si sta per creare: restituisce gli avvisi

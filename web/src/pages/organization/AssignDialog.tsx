@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { OrgUnitNode } from "../../api";
 import { assignmentsApi, type AssignableRole, type HolderKind } from "../../assignmentsApi";
 import { EntitySelect, OptionSelect } from "../../select";
 import { ErrorNote } from "../../ui";
@@ -8,16 +7,35 @@ import { separationApi } from "../../separationApi";
 import { SeparationWarnings } from "../SeparationWarnings";
 import { useT } from "../../i18n/react";
 import { Dialog } from "../work-ui";
+import { AssignImpact } from "./AssignImpact";
 
-type Props = { unit: OrgUnitNode; roles: AssignableRole[]; admin: boolean; queryKey: string[]; onClose: () => void };
+type Props = {
+  /** L'unità dell'ambito; senza, la si sceglie nella finestra (dalla scheda della persona). */
+  unit?: { id: string; name: string; children?: number };
+  /** I ruoli che chi assegna può dare sull'unità; senza, li chiede al server per l'unità scelta. */
+  roles?: AssignableRole[];
+  /** La persona già scelta come titolare. */
+  member?: string;
+  admin: boolean;
+  queryKey: string[];
+  onClose: () => void;
+};
 
-// Nuovo incarico sull'unità: ruolo, titolare, ambito, periodo e motivo. Il server ricontrolla tutto.
-export function AssignDialog({ unit, roles, admin, queryKey, onClose }: Props) {
+// «Assegna incarico», uguale dalla scheda dell'unità e da quella della persona: ruolo, titolare, ambito, periodo e
+// motivo, con l'anteprima di cosa cambia. Il server ricontrolla tutto.
+export function AssignDialog({ unit, roles, member, admin, queryKey, onClose }: Props) {
   const t = useT();
   const qc = useQueryClient();
-  const [role, setRole] = useState(roles.length === 1 ? roles[0].id : "");
+  const [scope, setScope] = useState(unit?.id ?? "");
+  const offered = useQuery({
+    queryKey: ["assignable-roles", scope],
+    queryFn: () => assignmentsApi.ofUnit(scope),
+    enabled: !roles && !!scope,
+  });
+  const choices = roles ?? offered.data?.roles ?? [];
+  const [role, setRole] = useState(roles?.length === 1 ? roles[0].id : "");
   const [kind, setKind] = useState<HolderKind>("member");
-  const [holder, setHolder] = useState("");
+  const [holder, setHolder] = useState(member ?? "");
   const [holderSub, setHolderSub] = useState(false);
   const [onlyHere, setOnlyHere] = useState(false);
   const [from, setFrom] = useState("");
@@ -37,22 +55,22 @@ export function AssignDialog({ unit, roles, admin, queryKey, onClose }: Props) {
   };
   // Ruoli incompatibili: il server dice prima di salvare se l'incarico ne mette insieme due.
   const check = useQuery({
-    queryKey: ["assignment-check", unit.id, role, kind, holder, holderSub, onlyHere],
-    queryFn: () => separationApi.preview(unit.id, input),
-    enabled: !!role && !!holder,
+    queryKey: ["assignment-check", scope, role, kind, holder, holderSub, onlyHere],
+    queryFn: () => separationApi.preview(scope, input),
+    enabled: !!scope && !!role && !!holder,
   });
   const blocked = check.data?.blocked ?? false;
   const save = useMutation({
-    mutationFn: () => assignmentsApi.assign(unit.id, input, blocked ? override.trim() : undefined),
+    mutationFn: () => assignmentsApi.assign(scope, input, blocked ? override.trim() : undefined),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey });
       onClose();
     },
   });
   const kinds: HolderKind[] = admin ? ["member", "group", "unit"] : ["member", "unit"];
-  const described = roles.find((r) => r.id === role)?.description;
+  const described = choices.find((r) => r.id === role)?.description;
   return (
-    <Dialog wide title={`${t("assignments.assign")} · ${unit.name}`} onClose={onClose}>
+    <Dialog wide title={unit ? `${t("assignments.assign")} · ${unit.name}` : t("assignments.assign")} onClose={onClose}>
       <form
         className="grid gap-3 sm:grid-cols-2"
         onSubmit={(e) => {
@@ -60,9 +78,27 @@ export function AssignDialog({ unit, roles, admin, queryKey, onClose }: Props) {
           save.mutate();
         }}
       >
+        {!unit && (
+          <label className="grid gap-1 text-sm sm:col-span-2">
+            {t("assignments.scopeUnit")}
+            <EntitySelect
+              kind="unit"
+              value={scope}
+              onChange={(v) => {
+                setScope(v);
+                setRole("");
+              }}
+              aria-label={t("assignments.scopeUnit")}
+            />
+          </label>
+        )}
         <label className="grid gap-1 text-sm sm:col-span-2">
           {t("assignments.role")}
-          <OptionSelect options={roles.map((r) => ({ value: r.id, label: r.name }))} value={role} onChange={setRole} />
+          <OptionSelect
+            options={choices.map((r) => ({ value: r.id, label: r.name }))}
+            value={role}
+            onChange={setRole}
+          />
           {described && <span className="text-xs text-muted">{described}</span>}
         </label>
         <fieldset className="grid gap-1 text-sm sm:col-span-2">
@@ -97,7 +133,7 @@ export function AssignDialog({ unit, roles, admin, queryKey, onClose }: Props) {
             {t("assignments.holderIncludeSub")}
           </label>
         )}
-        {unit.children > 0 && (
+        {(unit?.children ?? 1) > 0 && (
           <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2">
             <input type="checkbox" checked={onlyHere} onChange={(e) => setOnlyHere(e.target.checked)} />
             {t("assignments.onlyThisUnit")}
@@ -122,9 +158,12 @@ export function AssignDialog({ unit, roles, admin, queryKey, onClose }: Props) {
           <textarea className="field min-h-20" value={reason} onChange={(e) => setReason(e.target.value)} />
           <span className="text-xs text-muted">{t("assignments.reasonHint")}</span>
         </label>
+        {check.data && (
+          <AssignImpact impact={check.data.impact} unit={unit?.name ?? t("assignments.impact.chosenUnit")} />
+        )}
         {check.data && check.data.warnings.length > 0 && (
           <div className="grid gap-2 sm:col-span-2">
-            <SeparationWarnings warnings={check.data.warnings} role={roles.find((r) => r.id === role)?.name} />
+            <SeparationWarnings warnings={check.data.warnings} role={choices.find((r) => r.id === role)?.name} />
             {!blocked && <p className="m-0 text-xs text-muted">{t("separation.warn.proceed")}</p>}
             {blocked && !check.data.can_override && <p className="m-0 text-sm">{t("separation.blocked.cannot")}</p>}
             {blocked && check.data.can_override && (

@@ -15,6 +15,8 @@ export type AssignmentCheck = {
   blocked: boolean;
   can_override: boolean;
   mode: SeparationMode;
+  /** Cosa cambia: oggetti nell'ambito, quanti in più da leggere o modificare, persone coinvolte. */
+  impact: { elements: number; new_read: number; new_write: number; people: number };
 };
 
 export const separationApi = {

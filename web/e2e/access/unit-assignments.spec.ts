@@ -26,6 +26,8 @@ test("an administrator assigns a role on a unit with a reason and revokes it", a
     { value: person.id },
     { cerca: person.display_name },
   );
+  // Prima di salvare la finestra dice cosa cambia sull'ambito scelto.
+  await expect(dialog.getByTestId("incarico-impatto")).toContainText(`in ${name} e sotto`);
   await dialog.getByLabel("Motivo").fill("Copre le ferie del PM");
   await dialog.getByRole("button", { name: "Assegna", exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -124,4 +126,30 @@ test("an item is shared with a unit from its page and the share can be removed",
   await expectNoHorizontalScroll(page);
   await list.getByRole("button", { name: `Togli la condivisione con ${name}` }).click();
   await expect(section.getByRole("list", { name: "Unità con cui è condiviso" })).toHaveCount(0);
+});
+
+test("an administrator assigns a role from the person's card, choosing the unit", async ({ page }) => {
+  const me = await login(page, "admin");
+  const name = uniq("Reparto incassi");
+  await call(page.request, "POST", "/api/v1/org/units", { name, kind: "department" });
+  const { items } = await call<{ items: { id: string; display_name: string }[] }>(
+    page.request,
+    "GET",
+    "/api/v1/members",
+  );
+  const person = items.find((m) => m.id !== me.active_tenant!.member_id)!;
+
+  await page.goto(`/settings/people?sel=${person.id}`);
+  await page.getByRole("button", { name: "Assegna un incarico" }).click();
+  const dialog = page.getByRole("dialog", { name: "Assegna un incarico" });
+  await scegli(dialog.getByRole("combobox", { name: "Unità dell'incarico" }), name, { cerca: name });
+  await scegli(dialog.getByRole("combobox").nth(1), "Editor");
+  await expect(dialog.getByTestId("incarico-impatto")).toContainText("e sotto");
+  await dialog.getByLabel("Motivo").fill("Segue gli incassi");
+  await dialog.getByRole("button", { name: "Assegna", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const assigned = page.getByRole("listitem").filter({ hasText: name });
+  await expect(assigned).toContainText("Editor");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expectNoHorizontalScroll(page);
 });
