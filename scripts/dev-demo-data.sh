@@ -10,7 +10,14 @@ for u in admin richiedente dm sponsor pmo; do login $u; done
 DEMO=$(py 'next(t["tenant_id"] for t in d["tenants"] if t["slug"]=="demo")' < $T/admin.me)
 call admin POST /api/v1/me/tenant "{\"tenant_id\":\"$DEMO\"}" > /dev/null
 SPONSOR=$(py 'd["active_tenant"]["member_id"]' < $T/sponsor.me)
-unit() { call admin POST /api/v1/org-units "{\"name\":\"$1\"}" | py 'd.get("id","")'; }
+# Un'unità con quel nome c'è già (per esempio il team valutatore «Compliance»): si riusa, senza doppioni.
+unit() {
+  local id
+  id=$(call admin GET "/api/v1/org-units?q=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$1")" |
+    python3 -c 'import json,sys; n=sys.argv[1]; print(next((u["id"] for u in json.load(sys.stdin).get("items",[]) if u["name"]==n and not u.get("archived")), ""))' "$1")
+  [ -n "$id" ] && { echo "$id"; return; }
+  call admin POST /api/v1/org-units "{\"name\":\"$1\"}" | py 'd.get("id","")'
+}
 U_COMP=$(unit Compliance); U_SIC=$(unit Sicurezza); U_COMM=$(unit Commerciale); U_IT=$(unit "IT Operations"); U_AMM=$(unit Amministrazione)
 # titolo | unità | driver | obbligo | scadenza | stima min k€ | max k€ | fase di arrivo
 unit_id() { case "$1" in Compliance) echo "$U_COMP";; Sicurezza) echo "$U_SIC";; Commerciale) echo "$U_COMM";; "IT Operations") echo "$U_IT";; *) echo "$U_AMM";; esac; }

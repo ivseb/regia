@@ -48,16 +48,16 @@ $M member add --data "$DATA" --tenant demo --email finanza@demo.test     --name 
 $M member add --data "$DATA" --tenant demo --email dev@demo.test         --name "Anna Moretti" --roles editor || true
 $M member add --data "$DATA" --tenant demo --email dev2@demo.test        --name "Marco Ricci"  --roles editor || true
 # Team valutatori (piano, passo 4): i gruppi li crea il pacchetto di partenza delle valutazioni.
-$M member add --data "$DATA" --tenant demo --email sicurezza@demo.test    --name "Giulia Sala"    --roles assessor,security_ops --groups Sicurezza || true
-$M member add --data "$DATA" --tenant demo --email architetture@demo.test --name "Marco Gallo"    --roles assessor --groups Architetture || true
-$M member add --data "$DATA" --tenant demo --email dpo@demo.test          --name "Chiara Russo"   --roles assessor,dpo --groups "Privacy (DPO)" || true
-$M member add --data "$DATA" --tenant demo --email compliance@demo.test   --name "Andrea Fontana" --roles assessor --groups Compliance || true
+$M member add --data "$DATA" --tenant demo --email sicurezza@demo.test    --name "Giulia Sala"    --roles assessor,security_ops --groups Sicurezza --units security || true
+$M member add --data "$DATA" --tenant demo --email architetture@demo.test --name "Marco Gallo"    --roles assessor --groups Architetture --units architecture || true
+$M member add --data "$DATA" --tenant demo --email dpo@demo.test          --name "Chiara Russo"   --roles assessor,dpo --groups "Privacy (DPO)" --units privacy || true
+$M member add --data "$DATA" --tenant demo --email compliance@demo.test   --name "Andrea Fontana" --roles assessor --groups Compliance --units compliance || true
 # Rischi e incidenti (piano, passo 20): i gruppi li crea il provisioning del modulo dei rischi.
 $M member add --data "$DATA" --tenant demo --email rischi@demo.test       --name "Federica Gatti" --roles risk_manager --groups "Risk management" || true
 $M member add --data "$DATA" --tenant demo --email rischi2@demo.test      --name "Luigi Marino"   --roles risk_manager --groups "Risk management" || true
 $M member add --data "$DATA" --tenant demo --email incidenti@demo.test    --name "Stefano Longo"  --roles incident_manager --groups "Incident management" || true
 # Conformità (piano, passo 20): compliance officer nel gruppo Compliance e auditor in sola lettura.
-$M member add --data "$DATA" --tenant demo --email conformita@demo.test   --name "Laura Greco"    --roles compliance_officer --groups Compliance || true
+$M member add --data "$DATA" --tenant demo --email conformita@demo.test   --name "Laura Greco"    --roles compliance_officer --groups Compliance --units compliance || true
 $M member add --data "$DATA" --tenant demo --email revisore@demo.test     --name "Franco Bassi"   --roles auditor || true
 # Rilasci: release manager (pianifica i rilasci, collega gli elementi a mano, genera la certificazione).
 $M member add --data "$DATA" --tenant demo --email rilasci@demo.test      --name "Irene Fabbri"   --roles release_manager || true
@@ -76,13 +76,13 @@ $M member add --data "$DATA" --tenant regolato --email sponsor@demo.test        
 $M member add --data "$DATA" --tenant regolato --email pmo@demo.test            --name "Davide Costa"    --roles editor,portfolio_manager --groups PMO || true
 $M member add --data "$DATA" --tenant regolato --email lead@demo.test           --name "Paolo Riva"      --roles editor || true
 $M member add --data "$DATA" --tenant regolato --email dev@demo.test            --name "Anna Moretti"    --roles editor || true
-$M member add --data "$DATA" --tenant regolato --email arch@demo.test           --name "Elena Conti"     --roles architect --groups Architetture || true
-$M member add --data "$DATA" --tenant regolato --email architetture@demo.test   --name "Marco Gallo"     --roles assessor --groups Architetture || true
-$M member add --data "$DATA" --tenant regolato --email sicurezza@demo.test      --name "Giulia Sala"     --roles assessor,security_ops --groups Sicurezza || true
-$M member add --data "$DATA" --tenant regolato --email dpo@demo.test            --name "Chiara Russo"    --roles assessor,dpo --groups "Privacy (DPO)" || true
-$M member add --data "$DATA" --tenant regolato --email compliance@demo.test     --name "Andrea Fontana"  --roles assessor --groups "Compliance,Privacy (DPO)" || true
+$M member add --data "$DATA" --tenant regolato --email arch@demo.test           --name "Elena Conti"     --roles architect --groups Architetture --units architecture || true
+$M member add --data "$DATA" --tenant regolato --email architetture@demo.test   --name "Marco Gallo"     --roles assessor --groups Architetture --units architecture || true
+$M member add --data "$DATA" --tenant regolato --email sicurezza@demo.test      --name "Giulia Sala"     --roles assessor,security_ops --groups Sicurezza --units security || true
+$M member add --data "$DATA" --tenant regolato --email dpo@demo.test            --name "Chiara Russo"    --roles assessor,dpo --groups "Privacy (DPO)" --units privacy || true
+$M member add --data "$DATA" --tenant regolato --email compliance@demo.test     --name "Andrea Fontana"  --roles assessor --groups "Compliance,Privacy (DPO)" --units compliance,privacy || true
 $M member add --data "$DATA" --tenant regolato --email rilasci@demo.test        --name "Irene Fabbri"    --roles release_manager || true
-$M member add --data "$DATA" --tenant regolato --email devsecops@demo.test      --name "Valerio Pace"    --roles devsecops_admin --groups Sicurezza || true
+$M member add --data "$DATA" --tenant regolato --email devsecops@demo.test      --name "Valerio Pace"    --roles devsecops_admin --groups Sicurezza --units security || true
 $M member add --data "$DATA" --tenant regolato --email test@demo.test           --name "Silvia Marchetti" --roles test_manager || true
 $M member add --data "$DATA" --tenant regolato --email rischi@demo.test         --name "Federica Gatti"  --roles risk_manager --groups "Risk management" || true
 echo "Accessi di sviluppo (password in questo file): admin@, richiedente@, dm@, sponsor@, pmo@, lead@, arch@, finanza@, dev@, dev2@, sicurezza@, architetture@, dpo@, compliance@, conformita@, revisore@, rischi@, rischi2@, incidenti@, rilasci@, test@, collaudo@, continuita@, accessi@, devsecops@demo.test"

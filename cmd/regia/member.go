@@ -14,7 +14,7 @@ import (
 
 func cmdMember(ctx context.Context, args []string) error {
 	if len(args) == 0 || args[0] != "add" {
-		return errors.New(`uso: regia member add --tenant acme --email nome@dominio --name "Nome Cognome" [--type requester] [--roles editor,finance] [--groups "PMO,Demand management"]`)
+		return errors.New(`uso: regia member add --tenant acme --email nome@dominio --name "Nome Cognome" [--type requester] [--roles editor,finance] [--groups "PMO,Demand management"] [--units security]`)
 	}
 	fs := flag.NewFlagSet("member add", flag.ContinueOnError)
 	slug := fs.String("tenant", "", "identificativo del tenant")
@@ -23,6 +23,7 @@ func cmdMember(ctx context.Context, args []string) error {
 	typ := fs.String("type", "standard", "standard | requester | service | supplier")
 	roles := fs.String("roles", "viewer", "ruoli di tenant separati da virgola")
 	groups := fs.String("groups", "", "gruppi separati da virgola")
+	units := fs.String("units", "", "unità dell'albero di cui è membro (codici o nomi), separate da virgola")
 	cfg, err := config.Load(fs, args[1:])
 	if err != nil {
 		return err
@@ -33,7 +34,7 @@ func cmdMember(ctx context.Context, args []string) error {
 	}
 	defer rt.close()
 	in := tenant.MemberInput{TenantSlug: *slug, Email: *email, Name: *name, MemberType: *typ,
-		Roles: splitList(*roles), Groups: splitList(*groups), Password: os.Getenv("REGIA_MEMBER_PASSWORD")}
+		Roles: splitList(*roles), Groups: splitList(*groups), Units: splitList(*units), Password: os.Getenv("REGIA_MEMBER_PASSWORD")}
 	id, err := tenant.AddMember(ctx, rt.db, in)
 	if err != nil && in.Password == "" && strings.Contains(err.Error(), "password") {
 		if in.Password, err = askPassword(); err != nil {

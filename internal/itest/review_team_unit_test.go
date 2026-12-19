@@ -76,11 +76,20 @@ func TestReviewTeamIsUnit(t *testing.T) {
 	// Due team nell'albero: i responsabili sono quelli delle unità, chi valuta sono i membri.
 	unitA := newReviewUnit(t, admin, "team_a", "Team A", capo.member, membro.member, uscente.member)
 	newReviewUnit(t, admin, "team_b", "Team B", capo2.member)
+	// Un'unità senza codice il cui nome coincide con il codice («Team_A» e «team_a») non prende il posto di
+	// quella indicata dal codice.
+	admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Team_A", "kind": "department"}, http.StatusCreated)
 	for _, ty := range [][3]string{{"tipo_a", "team_a", "quest_a"}, {"tipo_b", "team_b", "quest_b"}} {
 		admin.do("POST", "/api/v1/review-config/types", map[string]any{"key": ty[0], "name": ty[0], "team": ty[1], "scope": "request", "template_key": ty[2]}, http.StatusCreated)
 	}
-	if got := obj(admin.do("GET", "/api/v1/review-config", nil, http.StatusOK))["teams"]; got != nil {
+	cfg := obj(admin.do("GET", "/api/v1/review-config", nil, http.StatusOK))
+	if got := cfg["teams"]; got != nil {
 		t.Fatalf("la configurazione non ha più un elenco di team: %v", got)
+	}
+	for _, ty := range list(cfg["types"]) {
+		if obj(ty)["key"] == "tipo_a" && obj(ty)["unit_id"] != unitA {
+			t.Fatalf("il tipo va all'unità con il codice team_a: %v", ty)
+		}
 	}
 
 	// Una richiesta in valutazione con una valutazione del team A, inviata al team.

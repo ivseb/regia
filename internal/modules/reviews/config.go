@@ -95,7 +95,7 @@ func (s *Service) Teams(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]T
 func teamOf(ctx context.Context, tx pgx.Tx, ref string) (*Team, error) {
 	rows, err := tx.Query(ctx, selectTeam+` where u.kind <> 'supplier'
 		and (u.id::text = $1 or u.code = $1 or lower(u.name) = lower($1))
-		order by (u.id::text = $1) desc, (u.code = $1) desc, (u.kind = 'team') desc, u.archived limit 1`, ref)
+		order by u.id::text = $1 desc, coalesce(u.code = $1, false) desc, u.kind = 'team' desc, u.archived limit 1`, ref)
 	if err != nil {
 		return nil, err
 	}
