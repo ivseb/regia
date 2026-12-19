@@ -189,6 +189,8 @@ export type Links = {
   relations: LinkedElement[];
   can_add: boolean;
   add_types: AddLinkType[];
+  /** Collegamenti verso oggetti che non si possono vedere: solo il numero, senza chiave né titolo. */
+  hidden: number;
 };
 export type Group = { id: string; name: string };
 

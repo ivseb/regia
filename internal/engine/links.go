@@ -35,6 +35,9 @@ type Links struct {
 	// CanAdd e AddTypes: chi può scrivere l'elemento aggiunge collegamenti, di questi tipi (item_links.go).
 	CanAdd   bool      `json:"can_add"`
 	AddTypes []AddType `json:"add_types"`
+	// Hidden: collegamenti verso oggetti che chi legge non può vedere. Se ne dice solo il numero, senza
+	// chiave né titolo: chi legge sa che c'è qualcosa, non cosa.
+	Hidden int `json:"hidden"`
 }
 
 const linkedColumns = `e.id::text, coalesce(e.ref, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, '')`
@@ -145,9 +148,17 @@ func (s *Service) ElementLinks(ctx context.Context, tx pgx.Tx, actor Actor, el *
 	if out.Relations, err = pgx.CollectRows(rows, scanRelated); err != nil {
 		return nil, err
 	}
+	listed := len(out.Relations)
 	if out.Relations, err = visible(out.Relations); err != nil {
 		return nil, err
 	}
+	// La RLS toglie dalla query sopra i collegati che non si vedono; la tabella dei collegamenti no.
+	if err := tx.QueryRow(ctx, `select count(*) from relations r
+		where (r.source_id = $1 and not exists (select from elements e where e.id = r.target_id))
+		   or (r.target_id = $1 and not exists (select from elements e where e.id = r.source_id))`, el.ID).Scan(&out.Hidden); err != nil {
+		return nil, err
+	}
+	out.Hidden += listed - len(out.Relations)
 	// Chi può scrivere l'elemento aggiunge e toglie collegamenti, anche se l'elemento è chiuso.
 	canWrite, err := s.writeBySpace(ctx, tx, actor, el)
 	if err != nil {

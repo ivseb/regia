@@ -2118,7 +2118,8 @@ function Links({
   const addTypes = (l?.add_types ?? []).filter((x) => x.key !== "documents");
   const canAdd = !!l?.can_add && addTypes.length > 0;
   // Chi non può scrivere e non ha collegamenti non vede la sezione; chi può la trova sempre, per aggiungere il primo.
-  if (l && n === 0 && !canAdd) return null;
+  const hidden = l?.hidden ?? 0;
+  if (l && n === 0 && hidden === 0 && !canAdd) return null;
   return (
     <SideSection
       title={t("work.elementpage.links")}
@@ -2170,6 +2171,9 @@ function Links({
           onTab={onTab}
           refKey={refKey}
         />
+      )}
+      {hidden > 0 && (
+        <p className="m-0 text-[12.5px] text-muted">{t("work.elementpage.linksHidden", { count: hidden })}</p>
       )}
       {/* Dentro la sezione e non nel suo titolo: un pulsante dentro <summary> non si raggiunge con le tecnologie assistive. */}
       {canAdd && !adding && (
