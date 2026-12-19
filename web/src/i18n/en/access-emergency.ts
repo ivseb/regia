@@ -44,6 +44,7 @@ export default {
     "A person with a role marked “can request emergency access” gives themselves, in an emergency, access to a unit or an object for at most {hours} hours, with a reason. The manager and the administrators are told and review it afterwards. It gives no configuration powers.",
   "access.emergency.setting.on": "Emergency access enabled",
   "access.notif.emergency": "{member} requested emergency access to {target} for {hours} hours: it must be reviewed",
+  "access.notif.emergencyEnded": "{member}'s emergency access to {target} has ended: the review is still open",
 
   "access.role.emergency": "Can request emergency access",
   "access.role.emergencyHelp":

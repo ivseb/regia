@@ -6,6 +6,11 @@ import (
 	"context"
 	"net/http"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/emergency"
+	"regia/internal/platform/db"
 )
 
 // Accesso d'emergenza: spento di default; chi ha un ruolo marcato si eleva da sé su un'unità fuori dal suo perimetro
@@ -125,6 +130,35 @@ func TestEmergencyAccess(t *testing.T) {
 	notte.do("GET", "/api/v1/elements/"+story2, nil, http.StatusNotFound)
 	if len(open(capo2)) != 1 {
 		t.Fatal("il riesame non resta aperto dopo la scadenza")
+	}
+	// Finito l'accesso, chi deve riesaminare riceve un avviso, una volta sola; chi l'ha usato no.
+	remind := func() int {
+		var n int
+		if err := testDB.InTenant(ctx, e.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+			var err error
+			n, err = emergency.RemindEndedTenant(ctx, tx)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := remind(); n != 1 {
+		t.Fatalf("avvisi di fine: %d", n)
+	}
+	if n := remind(); n != 0 {
+		t.Fatalf("avviso di fine ripetuto: %d", n)
+	}
+	ended := func(u *user) bool {
+		for _, n := range cList(u.do("GET", "/api/v1/notifications", nil, http.StatusOK)["items"]) {
+			if p, _ := n.(map[string]any)["payload"].(map[string]any); p["event"] == "emergency_review_due" {
+				return true
+			}
+		}
+		return false
+	}
+	if !ended(capo2) || ended(notte) {
+		t.Fatal("avviso di fine al responsabile e non a chi ha usato l'accesso")
 	}
 	review(capo2, "justified", "Incidente confermato dal registro dell'on-call", http.StatusNoContent)
 	if len(open(capo2)) != 0 || len(cList(capo2.do("GET", "/api/v1/emergency-access/reviews?status=closed", nil, http.StatusOK)["items"])) != 1 {

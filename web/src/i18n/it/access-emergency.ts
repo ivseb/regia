@@ -45,6 +45,7 @@ export default {
     "Chi ha un ruolo marcato «può chiedere l'accesso d'emergenza» si dà da solo, in un'urgenza, un accesso su un'unità o su un oggetto per al più {hours} ore, con un motivo. Il responsabile e chi amministra sono avvisati e riesaminano dopo. Non dà poteri di configurazione.",
   "access.emergency.setting.on": "Accesso d'emergenza attivo",
   "access.notif.emergency": "{member} ha chiesto l'accesso d'emergenza su {target} per {hours} ore: va riesaminato",
+  "access.notif.emergencyEnded": "{member} ha finito l'accesso d'emergenza su {target}: il riesame è ancora aperto",
 
   // Segni del ruolo.
   "access.role.emergency": "Può chiedere l'accesso d'emergenza",

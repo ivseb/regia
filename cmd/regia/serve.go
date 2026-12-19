@@ -21,6 +21,7 @@ import (
 	"regia/internal/modules/demand"
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/emergency"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/grc"
 	"regia/internal/modules/importer"
@@ -205,6 +206,7 @@ func cmdServe(ctx context.Context, args []string) error {
 	go apiSrv.Access().Run(ctx, 15*time.Minute, log)
 	// Riorganizzazioni programmate: si applicano nel giorno di efficacia.
 	go reorg.RunDue(ctx, rt.db, 15*time.Minute, log)
+	go emergency.RunEnded(ctx, rt.db, 15*time.Minute, log)
 	go riskSvc.RunDeadlines(ctx, rt.db, 15*time.Minute, log)
 	// Esiti promessi dagli organi (agenda prenotabile): sollecito il giorno prima e il giorno dopo.
 	go apiSrv.Governance().RunBookingReminders(ctx, rt.db, 15*time.Minute, log)
