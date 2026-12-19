@@ -73,9 +73,15 @@ test("categoria, criterio di verifica e chi verifica di un requisito si cambiano
   const form = page.getByRole("form", { name: "Modifica del requisito" });
   await form.getByLabel("Categoria").fill("Identità digitale");
   await form.getByLabel("Come si verifica").fill("Prova di accesso con secondo fattore");
-  if (teams.length > 1) await scegli(form.getByLabel(/Team che verifica/), teams[1].name);
+  // Verifica anche un'unità che finora non valutava nulla: si sceglie dall'albero, non solo tra quelle già in uso.
+  const { req: admin } = await apiAs(playwright, baseURL!, "admin");
+  const nuova = uniq("Verifica identità");
+  await call(admin, "POST", "/api/v1/org/units", { name: nuova, kind: "department" });
+  await admin.dispose();
+  await scegli(form.getByLabel(/Team che verifica/), nuova, { cerca: nuova });
   await form.getByRole("button", { name: "Salva" }).click();
   await expect(form).toHaveCount(0);
+  await expect(page.getByText(nuova).first()).toBeVisible();
   await expect(page.getByText("Identità digitale")).toBeVisible();
   await expect(page.getByText("Prova di accesso con secondo fattore")).toBeVisible();
   await req.dispose();

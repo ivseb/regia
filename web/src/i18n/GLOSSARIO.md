@@ -27,6 +27,7 @@ Per chi traduce i testi (passo 2 di `replica/lingua.md`). L'italiano è la sorge
 | perimetro                                 | scope                            | il programma o l'unità che si sceglie in testata per restringere gli elenchi                                       |
 | incarico                                  | assignment                       | un ruolo dato a una persona, a un gruppo o a un'unità, su organizzazione, unità o oggetto; non «permesso»          |
 | unità principale                          | primary unit                     | l'unità di cui una persona fa parte per prima; può arrivare dal reparto dell'IdP                                   |
+| team valutatore                           | reviewing team                   | l'unità dell'albero che dà le valutazioni di un tipo: valuta chi ne fa parte; non «gruppo»                         |
 | riorganizzazione                          | reorganisation                   | spostamenti e chiusure di unità preparati in bozza e applicati in una data                                         |
 | accesso d'emergenza                       | emergency access                 | incarico temporaneo che una persona si attiva da sé, poi riesaminato                                               |
 | riverifica                                | retest                           | prova della correzione                                                                                             |

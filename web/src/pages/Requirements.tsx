@@ -3,7 +3,7 @@
 // deroghe), dettaglio della deroga, inbox «Da verificare». Il modulo si carica alla prima
 // visita: il bundle iniziale non cresce.
 import { BulkRequirements } from "./security/BulkRequirements";
-import { OptionSelect, Select } from "../select";
+import { EntitySelect, OptionSelect, Select } from "../select";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -395,6 +395,8 @@ function MatrixList({ m }: { m: Matrix }) {
 
 type Verifier = { team: string; role: string };
 
+// Chi verifica: un'unità qualsiasi dell'albero (non solo quelle che già valutano) o un ruolo. L'unità si manda
+// per id; il server accetta anche il codice, che è la chiave delle unità già in uso.
 function VerifierFields({
   v,
   onChange,
@@ -403,20 +405,35 @@ function VerifierFields({
 }: {
   v: Verifier;
   onChange: (v: Verifier) => void;
-  teams: { key: string; name: string }[];
+  teams: { id: string; key: string; name: string }[];
   roles: { key: string; name: string }[];
 }) {
-  const byRole = v.role !== "" || (v.team === "" && teams.length === 0);
+  const [byRole, setByRole] = useState(v.role !== "" || (v.team === "" && teams.length === 0));
+  const unitId = teams.find((t) => t.key === v.team)?.id ?? v.team;
   return (
     <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
       <legend className="label mb-1">{tr("governance.requirements.who_verifies")}</legend>
       <div className="flex gap-4 text-[13px]">
         <label className="flex items-center gap-1.5">
-          <input type="radio" checked={!byRole} onChange={() => onChange({ team: teams[0]?.key ?? "", role: "" })} />{" "}
+          <input
+            type="radio"
+            checked={!byRole}
+            onChange={() => {
+              setByRole(false);
+              onChange({ team: teams[0]?.key ?? "", role: "" });
+            }}
+          />{" "}
           {tr("governance.requirements.an_assessor_team")}
         </label>
         <label className="flex items-center gap-1.5">
-          <input type="radio" checked={byRole} onChange={() => onChange({ team: "", role: roles[0]?.key ?? "" })} />{" "}
+          <input
+            type="radio"
+            checked={byRole}
+            onChange={() => {
+              setByRole(true);
+              onChange({ team: "", role: roles[0]?.key ?? "" });
+            }}
+          />{" "}
           {tr("governance.requirements.a_role")}
         </label>
       </div>
@@ -434,18 +451,14 @@ function VerifierFields({
           ))}
         </Select>
       ) : (
-        <Select
+        <EntitySelect
+          kind="unit"
           className="field"
           aria-label={tr("governance.requirements.verifying_team")}
-          value={v.team}
-          onChange={(e) => onChange({ team: e.target.value, role: "" })}
-        >
-          {teams.map((t) => (
-            <option key={t.key} value={t.key}>
-              {t.name}
-            </option>
-          ))}
-        </Select>
+          value={unitId}
+          onChange={(id) => onChange({ team: id, role: "" })}
+          hints={Object.fromEntries(teams.map((t) => [t.id, t.name]))}
+        />
       )}
     </fieldset>
   );
