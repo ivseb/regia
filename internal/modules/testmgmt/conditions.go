@@ -139,7 +139,7 @@ func conditionDeadlines(ctx context.Context, tx pgx.Tx, a engine.Actor, today ti
  join test_defects d on d.id=c.defect_id where s.acceptance_status='signed' and c.closed_at is null
  and ($2 or c.owner_id=$1 or c.verifier_id=$1 or s.acceptance_signed_by=$1 or (c.due_on<current_date and exists(
  select from acceptance_targets t join area_duties($1) a on a.area_id=t.area_id and a.duty='coordinate'
- join work_areas w on w.id=t.area_id where t.cycle_id=c.cycle_id and w.owner_id=$1)))`, a.MemberID, engine.ActsAsAdmin(a))
+ join org_units w on w.id=t.area_id where t.cycle_id=c.cycle_id and w.manager_id=$1)))`, a.MemberID, engine.ActsAsAdmin(a))
 	if err != nil {
 		return nil, err
 	}

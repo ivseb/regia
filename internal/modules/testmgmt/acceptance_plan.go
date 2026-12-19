@@ -139,7 +139,7 @@ func (s *Service) SavePlan(ctx context.Context, tx pgx.Tx, a engine.Actor, id st
 
 func assignTarget(ctx context.Context, tx pgx.Tx, id string, t Target) error {
 	tag, err := tx.Exec(ctx, `insert into acceptance_targets(tenant_id,anchor_id,area_id,cycle_id,signer_id,mandatory)
- select app_tenant(),a.id,w.id,$3,m.id,$5 from test_sets a join work_areas w on w.id=$2 and not w.archived
+ select app_tenant(),a.id,w.id,$3,m.id,$5 from test_sets a join org_units w on w.id=$2 and w.kind='program' and not w.archived
  join members m on m.id=$4 and m.status='active' where a.id=$1 and ($3::uuid is null or exists(
  select from test_sets s where s.id=$3 and s.project_element_id=a.project_element_id and s.application_element_id=a.application_element_id
  and lower(s.release)=lower(a.release) and s.change_number=a.change_number and s.cycle_kind='acceptance' and s.origin='native'
@@ -168,7 +168,7 @@ func (s *Service) AcceptancePlan(ctx context.Context, tx pgx.Tx, a engine.Actor,
 	err = tx.QueryRow(ctx, `with anchor as (select coalesce((select anchor_id from acceptance_targets where cycle_id=$1 limit 1),$1::uuid) id)
  select json_build_object('anchor',a.id,'revision',coalesce(p.revision,0),'days',coalesce(p.condition_days,0),'warning_days',coalesce(p.warning_days,7),
  'final_member',coalesce(p.final_member_id::text,''),'final_body',coalesce(p.final_body_id::text,''),
- 'areas',array(select json_build_object('id',id,'name',name,'owner',owner_id) from work_areas where not archived order by name),
+ 'areas',array(select json_build_object('id',id,'name',name,'owner',manager_id) from org_units where kind='program' and not archived order by name),
  'members',array(select json_build_object('id',id,'name',display_name) from members where status='active' order by display_name),
  'bodies',array(select json_build_object('id',id,'name',name) from governance_bodies where not archived order by name),
  'cycles',array(select json_build_object('id',s.id,'name',s.name) from test_sets s where s.project_element_id=a.project_element_id

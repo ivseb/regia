@@ -29,8 +29,8 @@ func CheckConditions(ctx context.Context, tx pgx.Tx, today time.Time) (int, erro
  select a.id,a.notice_level,array(select distinct m.id::text from members m where m.status='active'
  and (m.access_until is null or m.access_until>now()) and
  (m.id in (a.owner_id,a.verifier_id) or (a.notice_level=3 and exists(
- select from acceptance_targets t join work_areas w on w.id=t.area_id
- where t.cycle_id=a.cycle_id and w.owner_id=m.id and not w.archived
+ select from acceptance_targets t join org_units w on w.id=t.area_id
+ where t.cycle_id=a.cycle_id and w.manager_id=m.id and not w.archived
  and (w.expires_on is null or w.expires_on>=$1::date)))))
  from advanced a`, today)
 	if err != nil {

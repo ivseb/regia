@@ -15,19 +15,22 @@ func Configuration(ctx context.Context, tx pgx.Tx, a engine.Actor) (json.RawMess
 	}
 	var data json.RawMessage
 	err := tx.QueryRow(ctx, `select json_build_object(
- 'areas',array(select json_build_object('id',w.id,'name',w.name,'revision',w.revision,'mode',w.mode,'unit',coalesce(unit_id::text,''),'owner',owner_id,'triage',coalesce(triage_id::text,''),
- 'descendants',descendants,'archived',archived,'until',coalesce(expires_on::text,''),
- 'assignments',array(select json_build_object('member',coalesce(member_id::text,''),'team',coalesce(team_id::text,''),'group',coalesce(group_id::text,''),
- 'duty',duty,'until',coalesce(x.expires_on::text,'')) from area_assignments x where x.area_id=w.id order by x.id),
+ 'areas',array(select json_build_object('id',w.id,'name',w.name,'revision',w.revision,'mode',w.visibility,'unit',coalesce(rd.holder_unit_id::text,''),'owner',w.manager_id,'triage',coalesce(w.triage_id::text,''),
+ 'descendants',coalesce(rd.holder_include_sub,false),'archived',w.archived,'until',coalesce(w.expires_on::text,''),
+ 'assignments',array(select json_build_object('member',coalesce(x.member_id::text,''),'team',coalesce(x.holder_unit_id::text,''),'group',coalesce(x.group_id::text,''),
+ 'duty',substr(r.key,6),'until',coalesce((x.expires_at-interval '1 day')::date::text,'')) from role_assignments x join roles r on r.id=x.role_id and r.key like 'unit\_%'
+ where x.unit_id=w.id and x.origin='manual' order by x.created_at,x.id),
  'spaces',array(select a.space_id from area_spaces a join spaces s on s.id=a.space_id and not s.archived where a.area_id=w.id order by s.name),
  'applications',array(select json_build_object('id',application_id,'team',team_id,'planner',coalesce(planner_id::text,'')) from area_applications where area_id=w.id order by application_id))
- from work_areas w order by w.name),
+ from org_units w left join lateral (select ra.holder_unit_id,ra.holder_include_sub from role_assignments ra
+ join roles r on r.id=ra.role_id and r.key='unit_read' where ra.unit_id=w.id and ra.origin='system' limit 1) rd on true
+ where w.kind='program' order by w.name),
  'members',array(select json_build_object('id',id,'name',display_name) from members where status='active' order by display_name),
  'groups',array(select json_build_object('id',id,'name',name) from groups order by name),
  'spaces',array(select json_build_object('id',s.id,'name',s.name,'kind',case when s.kind='knowledge' then 'knowledge' else 'delivery' end)
  from spaces s where not s.archived and (s.kind='knowledge' or exists(select from org_units t where t.kind='team' and t.space_id=s.id and not t.archived)) order by s.name),
  'teams',array(select json_build_object('id',id,'name',name,'space',space_id,'ready',exists(select from spaces sp where sp.id=space_id and not sp.archived and coalesce(sp.settings->>'access','')<>'restricted')) from org_units where kind='team' and not archived order by name),
- 'units',array(select json_build_object('id',id,'name',name) from org_units order by name),
+ 'units',array(select json_build_object('id',id,'name',name) from org_units where kind<>'program' order by name),
  'applications',array(select json_build_object('id',e.id,'name',e.title,'team',x.owner_team_id) from ext_application x
  join elements e on e.id=x.element_id where e.deleted_at is null and e.confidential_root_id is null order by e.title))`).Scan(&data)
 	return data, err
@@ -36,29 +39,27 @@ func Configuration(ctx context.Context, tx pgx.Tx, a engine.Actor) (json.RawMess
 func Overview(ctx context.Context, tx pgx.Tx, a engine.Actor) (json.RawMessage, error) {
 	var data json.RawMessage
 	err := tx.QueryRow(ctx, `with mine as materialized(select * from area_duties($1)), accessible as (
- select w.* from work_areas w where not archived and (expires_on is null or expires_on>=current_date)
- and ($2 or id in(select area_id from mine))
+ select w.* from live_programs() w where $2 or id in(select area_id from mine)
  )
  select json_build_object('admin',$2,'explore',$3 and exists(select from members where id=$1 and member_type='standard'),
  'planning',exists(select from area_applications x join mine m on x.area_id=m.area_id
  where x.planner_id=$1 and m.duty in ('test','business','coordinate')),
  'shared',$3 and exists(select from members where id=$1 and member_type='standard') and exists(
- select from area_publications p join work_areas w on w.id=p.area_id
- where not w.archived and (w.expires_on is null or w.expires_on>=current_date)
- and (w.mode='open' or w.mode='summary' and p.published)),
+ select from area_publications p join live_programs() w on w.id=p.area_id
+ where w.visibility='open' or w.visibility='summary' and p.published),
  'conditions',array(select json_build_object('id',c.id,'name',d.external_id,'cycle',c.cycle_id,'app',e.title,'application',e.id,
  'due',c.due_on,'target',c.target_version,'canClose',(c.verifier_id=$1 or $2) and not d.open,'workaround',c.workaround)
  from acceptance_conditions c join test_sets s on s.id=c.cycle_id and s.acceptance_status='signed'
  join test_defects d on d.id=c.defect_id join elements e on e.id=s.application_element_id and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
  where c.closed_at is null and ($2 or c.verifier_id=$1 or c.owner_id=$1 or s.acceptance_signed_by=$1 or (c.due_on<current_date and exists(
  select from acceptance_targets t join area_duties($1) a on a.area_id=t.area_id and a.duty='coordinate'
- join work_areas w on w.id=t.area_id where t.cycle_id=c.cycle_id and w.owner_id=$1))) order by c.due_on),
+ join org_units w on w.id=t.area_id where t.cycle_id=c.cycle_id and w.manager_id=$1))) order by c.due_on),
  'tasks',array(select distinct jsonb_build_object('id',i.id,'name',e.title,'cycle',s.name,'version',s.release)
  from test_set_items i join test_sets s on i.test_set_id=s.id and s.origin='native' and s.status='open'
  join acceptance_targets t on t.cycle_id=s.id join mine m on m.area_id=t.area_id and m.duty in ('test','business','coordinate')
  join elements e on e.id=i.test_case_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
  where i.assignee_id=$1 and s.acceptance_status not in ('signed','requested') and i.status not in ('passed','na')),
- 'areas',array(select json_build_object('name',w.name,'id',w.id,'mode',w.mode,
+ 'areas',array(select json_build_object('name',w.name,'id',w.id,'mode',w.visibility,
  'duties',array(select duty from mine where area_id=w.id),
  'apps',array(select json_build_object('id',e.id,'name',e.title) from area_applications x join elements e on e.id=x.application_id
  where x.area_id=w.id and e.deleted_at is null and e.confidential_root_id is null and ($2 or exists(select from mine where area_id=w.id and duty in ('business','test','coordinate'))) order by e.title)
@@ -138,9 +139,8 @@ func Items(ctx context.Context, tx pgx.Tx, a engine.Actor, area string, mine boo
 // La sintesi non contiene chiave, titolo originale, stato tecnico o collegamenti.
 // Il dettaglio deriva da elements, con i controlli dell'area e della riservatezza.
 const itemsSQL = `with mine as materialized(select area_id from area_duties($1)),
- visible as (select p.*,w.name,w.owner_id,w.mode from area_publications p join work_areas w on w.id=p.area_id
- where not w.archived and (w.expires_on is null or w.expires_on>=current_date)
- and ($2='all' or exists(select from (select p.area_id as area union select x.area_id from area_participants x where x.element_id=p.element_id) ids
+ visible as (select p.*,w.name,w.manager_id as owner_id,w.visibility as mode from area_publications p join live_programs() w on w.id=p.area_id
+ where ($2='all' or exists(select from (select p.area_id as area union select x.area_id from area_participants x where x.element_id=p.element_id) ids
  where ($2='' or ids.area::text=$2) and ($4 or ids.area in(select area_id from mine)))))
  select coalesce(json_agg(result),'[]') from (
  select p.name as area, m.display_name as owner,p.milestone,e.ref,

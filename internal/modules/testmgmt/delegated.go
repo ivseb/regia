@@ -48,9 +48,9 @@ type Mandate struct {
 // condiviso del progetto. Ogni richiesta ripete gli stessi controlli della lista.
 const delegationScope = `with scope as (
  select distinct w.id area,w.name,app.id application,app.title,pr.id project,
- coalesce(nullif(p.headline,''),pr.title) project_name,sp.key space,sp.id space_id,w.owner_id,o.display_name
- from area_applications x join work_areas w on w.id=x.area_id
- join members o on o.id=w.owner_id and o.status='active' and (o.access_until is null or o.access_until>now())
+ coalesce(nullif(p.headline,''),pr.title) project_name,sp.key space,sp.id space_id,w.manager_id as owner_id,o.display_name
+ from area_applications x join org_units w on w.id=x.area_id
+ join members o on o.id=w.manager_id and o.status='active' and (o.access_until is null or o.access_until>now())
  join members actor on actor.id=x.planner_id and actor.member_type<>'supplier'
  join org_units t on t.id=x.team_id and not t.archived
  join spaces sp on sp.id=t.space_id and not sp.archived and coalesce(sp.settings->>'access','')<>'restricted'

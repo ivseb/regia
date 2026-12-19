@@ -72,6 +72,16 @@ var SystemRoles = []SystemRole{
 	{"pipeline", "Pipeline", []string{DevsecopsWrite, DevsecopsGate}},
 }
 
+// UnitRoles sono i compiti su un'unità (un programma): non danno permessi d'organizzazione, valgono
+// solo per il lavoro dell'unità. La chiave è «unit_» seguito dal compito.
+var UnitRoles = []SystemRole{
+	{"unit_read", "Lettura", nil},
+	{"unit_delivery", "Sviluppo", nil},
+	{"unit_business", "Business", nil},
+	{"unit_test", "Collaudo", nil},
+	{"unit_coordinate", "Coordinamento", nil},
+}
+
 // Has dice se l'insieme di permessi concede p.
 func Has(perms []string, p string) bool {
 	return slices.Contains(perms, All) || slices.Contains(perms, p)

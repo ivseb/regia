@@ -153,7 +153,7 @@ func (s *Service) AcceptanceReviewOf(ctx context.Context, tx pgx.Tx, requestID s
 	}
 	err = tx.QueryRow(ctx, `select coalesce(json_agg(row),'[]') from (
  select w.name,t.mandatory,coalesce(s.acceptance_status,'missing') as status,m.display_name as signer
- from acceptance_targets t join work_areas w on w.id=t.area_id join members m on m.id=t.signer_id
+ from acceptance_targets t join org_units w on w.id=t.area_id join members m on m.id=t.signer_id
  left join test_sets s on s.id=t.cycle_id where t.anchor_id in(select anchor_id from acceptance_targets where cycle_id=$1)
  order by w.name) row`, v.ID).Scan(&out.Obligations)
 	if err != nil {

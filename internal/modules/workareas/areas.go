@@ -107,30 +107,24 @@ func store(ctx context.Context, tx pgx.Tx, a Area) (string, error) {
 	if !a.valid() {
 		return "", invalid(ctx)
 	}
-	err := tx.QueryRow(ctx, `insert into work_areas(tenant_id,id,name,mode,owner_id,unit_id,descendants,expires_on,archived,triage_id)
- select app_tenant(),coalesce($1::uuid,gen_random_uuid()),$2,$3,m.id,$5,$6,$7::text::date,$8,$10 from members m
- where m.id=$4 and m.status='active' and (($1 is null and $9=0) or exists(select from work_areas where id=$1 and revision=$9))
- on conflict(tenant_id,id) do update set name=$2,mode=$3,owner_id=$4,unit_id=$5,descendants=$6,
- expires_on=$7::text::date,archived=$8,triage_id=$10,revision=work_areas.revision+1 where work_areas.revision=$9
- returning id::text`, sqlval.Nullable(a.ID), strings.TrimSpace(a.Name), a.Mode, a.Owner, sqlval.Nullable(a.Unit), a.Descendants, sqlval.Nullable(a.Until), a.Archived, a.Revision, sqlval.Nullable(a.Triage)).Scan(&id)
+	err := tx.QueryRow(ctx, `insert into org_units(tenant_id,id,name,kind,manager_id,parent_id,visibility,expires_on,archived,triage_id)
+ select app_tenant(),coalesce($1::uuid,gen_random_uuid()),$2,'program',m.id,$5,$3,$6::text::date,$7,$9 from members m
+ where m.id=$4 and m.status='active' and (($1 is null and $8=0) or exists(select from org_units where id=$1 and kind='program' and revision=$8))
+ on conflict(tenant_id,id) do update set name=$2,visibility=$3,manager_id=$4,parent_id=$5,
+ expires_on=$6::text::date,archived=$7,triage_id=$9,revision=org_units.revision+1
+ where org_units.kind='program' and org_units.revision=$8
+ returning id::text`, sqlval.Nullable(a.ID), strings.TrimSpace(a.Name), a.Mode, a.Owner, sqlval.Nullable(a.Unit), sqlval.Nullable(a.Until), a.Archived, a.Revision, sqlval.Nullable(a.Triage)).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", engine.ErrConflict
 	}
 	if err != nil {
 		return "", invalid(ctx)
 	}
-	if _, err = tx.Exec(ctx, "delete from area_assignments where area_id=$1", id); err != nil {
+	if err := saveAssignments(ctx, tx, id, a); err != nil {
 		return "", err
 	}
 	if _, err = tx.Exec(ctx, "delete from area_applications where area_id=$1", id); err != nil {
 		return "", err
-	}
-	for _, v := range a.Assignments {
-		_, err = tx.Exec(ctx, `insert into area_assignments(tenant_id,area_id,member_id,group_id,team_id,duty,expires_on)
- values(app_tenant(),$1,$2,$3,$4,$5,$6::text::date)`, id, sqlval.Nullable(v.Member), sqlval.Nullable(v.Group), sqlval.Nullable(v.Team), v.Duty, sqlval.Nullable(v.Until))
-		if err != nil {
-			return "", invalid(ctx)
-		}
 	}
 	for _, v := range a.Applications {
 		tag, err := tx.Exec(ctx, `insert into area_applications(tenant_id,area_id,application_id,team_id,planner_id)
@@ -149,6 +143,30 @@ func store(ctx context.Context, tx pgx.Tx, a Area) (string, error) {
 		}
 	}
 	return id, nil
+}
+
+// saveAssignments riscrive gli incarichi del programma: la lettura di sistema per l'unità
+// collegata (con le sotto-unità, se scelto) e un incarico per ogni compito assegnato.
+func saveAssignments(ctx context.Context, tx pgx.Tx, id string, a Area) error {
+	if _, err := tx.Exec(ctx, `delete from role_assignments where unit_id=$1
+ and role_id in (select id from roles where key like 'unit\_%')`, id); err != nil {
+		return err
+	}
+	if a.Unit != "" {
+		if _, err := tx.Exec(ctx, `insert into role_assignments(tenant_id,role_id,unit_id,holder_unit_id,holder_include_sub,origin)
+ select app_tenant(),r.id,$1,$2,$3,'system' from roles r where r.key='unit_read'`, id, a.Unit, a.Descendants); err != nil {
+			return invalid(ctx)
+		}
+	}
+	for _, v := range a.Assignments {
+		tag, err := tx.Exec(ctx, `insert into role_assignments(tenant_id,role_id,unit_id,member_id,group_id,holder_unit_id,expires_at,origin)
+ select app_tenant(),r.id,$1,$2,$3,$4,($6::text::date+1)::timestamptz,'manual' from roles r where r.key='unit_'||$5`,
+			id, sqlval.Nullable(v.Member), sqlval.Nullable(v.Group), sqlval.Nullable(v.Team), v.Duty, sqlval.Nullable(v.Until))
+		if err != nil || tag.RowsAffected() != 1 {
+			return invalid(ctx)
+		}
+	}
+	return nil
 }
 
 func saveSpaces(ctx context.Context, tx pgx.Tx, id string, spaces []string) error {

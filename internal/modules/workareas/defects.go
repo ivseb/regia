@@ -59,7 +59,7 @@ func ReportDefect(ctx context.Context, tx pgx.Tx, eng *engine.Service, a engine.
 	err := tx.QueryRow(ctx, `select t.id,s.key from area_applications x join org_units t on t.id=x.team_id and not t.archived
  join spaces s on s.id=t.space_id and not s.archived and coalesce(s.settings->>'access','')<>'restricted'
  join elements e on e.id=x.application_id and e.deleted_at is null and e.confidential_root_id is null
- join work_areas w on w.id=x.area_id and not w.archived
+ join org_units w on w.id=x.area_id and w.kind='program' and not w.archived
  where x.area_id=$1 and x.application_id=$2 and ($4 or exists(select from area_duties($3) d
  where d.area_id=x.area_id and d.duty in ('coordinate','business','test')))`, r.Area, r.Application, a.MemberID, engine.ActsAsAdmin(a)).Scan(&team, &space)
 	if errors.Is(err, pgx.ErrNoRows) {
