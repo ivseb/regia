@@ -362,7 +362,7 @@ func matchRequest(ctx context.Context, tx pgx.Tx, numbers []string, field string
 	err := tx.QueryRow(ctx, `select e.id::text from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
-		where e.deleted_at is null and e.number is not null and e.id in (select element_ref_id(x) from unnest($1::text[]) x) limit 1`, numbers).Scan(&id)
+		where e.deleted_at is null and e.number is not null and e.id = any (array(select element_ref_id(x) from unnest($1::text[]) x)) limit 1`, numbers).Scan(&id)
 	if err == nil {
 		return id, "key", nil
 	}

@@ -12,7 +12,7 @@ func ConfidentialHiddenFrom(ctx context.Context, tx pgx.Tx, ids, refs, members [
 	out := map[string]bool{}
 	rows, err := tx.Query(ctx, `with roots as (
 				select e.confidential_root_id as id from elements e
-				where e.confidential_root_id is not null and (e.id = any($1::uuid[]) or e.id in (select element_ref_id(x) from unnest($2::text[]) x)))
+				where e.confidential_root_id is not null and (e.id = any($1::uuid[]) or e.id = any (array(select element_ref_id(x) from unnest($2::text[]) x))))
 			select m::text from unnest($3::uuid[]) m where exists (select 1 from roots r where not conf_can_see(r.id, m))`, ids, refs, members)
 	if err != nil {
 		return out, err

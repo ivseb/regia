@@ -591,7 +591,7 @@ func (s *Service) syncRefs(ctx context.Context, tx pgx.Tx, pageID, body string) 
 	_, err := tx.Exec(ctx, `insert into kb_refs (tenant_id, page_id, target_id)
 		select app_tenant(), $1, e.id from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where e.id in (select element_ref_id(x) from unnest($2::text[]) x) and e.id <> $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+		where e.id = any (array(select element_ref_id(x) from unnest($2::text[]) x)) and e.id <> $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		on conflict do nothing`, pageID, keys)
 	return err
 }
