@@ -77,6 +77,11 @@ func List(ctx context.Context, tx pgx.Tx, memberID string, unreadOnly bool, limi
 		}
 		it.Payload = map[string]any{}
 		_ = json.Unmarshal(payload, &it.Payload)
+		if it.Kind == KindWorkArea {
+			delete(it.Payload, "_defect")
+			delete(it.Payload, "_condition")
+			delete(it.Payload, "_test")
+		}
 		out.Items = append(out.Items, it)
 	}
 	if err := rows.Err(); err != nil {
@@ -108,7 +113,8 @@ func List(ctx context.Context, tx pgx.Tx, memberID string, unreadOnly bool, limi
 
 // payloadVisible: un avviso senza elemento collegato può portarne l'identificativo nel contenuto, con il titolo (il
 // budget superato): se l'elemento è diventato riservato per chi lo riceve, l'avviso sparisce come gli altri.
-const payloadVisible = `((n.element_id is null or area_notice_allowed(n.element_id,n.member_id))
+const payloadVisible = `((case when n.kind='work_area' then area_delivery_allowed(n.member_id,n.payload) else true end)
+ and (n.element_id is null or area_notice_allowed(n.element_id,n.member_id))
  and (n.element_id is not null or not (n.payload ? 'element_id') or exists (select 1 from elements pe
  where pe.tenant_id=n.tenant_id and pe.id::text=n.payload->>'element_id' and conf_can_see(pe.confidential_root_id,n.member_id)
  and area_notice_allowed(pe.id,n.member_id))))`

@@ -87,7 +87,17 @@ function Editor({ c, settings, select }: { c: Config; settings: Settings; select
               onChange={(e) => change({ name: e.target.value })}
             />
           </Field>
-          <Choice label="owner" items={settings.members} value={draft.owner} set={(owner) => change({ owner })} />
+          <Choice
+            label="owner"
+            items={settings.members}
+            value={draft.owner}
+            set={(owner) =>
+              change({
+                owner,
+                applications: draft.applications.map((x) => (x.planner === owner ? { ...x, planner: "" } : x)),
+              })
+            }
+          />
           <Choice
             label="mode"
             items={["restricted", "summary", "open"].map((id) => ({ id, name: l(id) }))}
@@ -127,6 +137,22 @@ function Editor({ c, settings, select }: { c: Config; settings: Settings; select
         <div className={grid} role="status">
           <People items={save.data.before} heading={l("before")} />
           <People items={save.data.after} heading={l("after")} />
+          {draft.applications
+            .filter(
+              (x) =>
+                x.planner &&
+                !save.data?.after.some(
+                  (p) =>
+                    p.id === x.planner &&
+                    p.planning.includes(settings.applications.find((a) => a.id === x.id)?.name ?? ""),
+                ),
+            )
+            .map((x) => (
+              <p key={x.id}>
+                {settings.applications.find((a) => a.id === x.id)?.name} ·{" "}
+                {settings.members.find((m) => m.id === x.planner)?.name} · {l("inactivePlanner")}
+              </p>
+            ))}
         </div>
       )}
       <button disabled={save.isPending} className="btn btn-primary min-h-11 justify-self-start">
@@ -146,6 +172,11 @@ function People({ items, heading }: { items: Audience; heading: string }) {
         {items.map((p) => (
           <li key={p.id}>
             {p.name} · {p.duties.map(l).join(", ")}
+            {p.planning.length > 0 && (
+              <div>
+                {l("prepares")} {p.planning.join(", ")}
+              </div>
+            )}
           </li>
         ))}
       </ul>

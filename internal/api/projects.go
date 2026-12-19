@@ -272,7 +272,7 @@ func (s *Server) listProjects(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		if limit == 0 || limit > 200 {
 			limit = 200
 		}
-		items, err := s.proj.ListPage(r.Context(), tx, actorOf(r, p), r.URL.Query().Get("closed") == "true", r.URL.Query().Get("q"), limit+1, offset)
+		items, err := s.proj.ListPage(r.Context(), tx, actorOf(r, p), r.URL.Query().Get("closed") == "true", r.URL.Query().Get("q"), limit+1, offset, r.URL.Query().Get("area"))
 		more := len(items) > limit
 		if more {
 			items = items[:limit]

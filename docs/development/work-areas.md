@@ -11,6 +11,8 @@ Un’organizzazione resta il confine dei dati. Le aree riuniscono persone, richi
 5. Premere **Controlla gli accessi**. Le due liste mostrano gli incarichi prima e dopo la modifica. I permessi sul singolo oggetto, le eccezioni personali e la riservatezza restano verificati quando si apre la scheda. Pubblicare con una motivazione.
 6. In **Assegna richiesta o progetto** indicare la chiave e le eventuali aree partecipanti. Questa operazione sostituisce le partecipazioni e la sintesi precedenti. Per mostrare una sintesi servono titolo e testo. Una scheda riservata non può avere una sintesi pubblica.
 
+Il selettore **Mostra il lavoro di** conserva la scelta nella scheda del browser per la persona collegata. L’elenco richieste e l’elenco progetti applicano il filtro prima di formare le pagine. Dalle altre schermate la scelta porta alle aree. **Da fare**, le firme in attesa, le prove assegnate e le riserve personali restano trasversali. Cambiare area lascia invariati i permessi.
+
 ### Incarichi
 
 | Incarico | Uso |
@@ -28,6 +30,14 @@ Dalla pagina **Da fare** o dal portale aprire **Le mie aree e le anomalie**. Ind
 
 **Pronta** significa che il lavoro tecnico è finito. Per chiedere una verifica, indicare versione e ambiente di distribuzione. Chi verifica può confermare, riaprire o segnalare un impedimento. Se il bug riguarda un caso di test serve una prova positiva sulla versione distribuita. Le verifiche obbligatorie devono essere tutte completate. Una modifica della priorità tecnica lascia invariata la gravità.
 
+Nel dialogo il team può assegnarsi il bug e farlo avanzare con le stesse azioni della scheda tecnica. La conferma funzionale lascia al team la chiusura tecnica. Il passaggio a una fase conclusa richiede tutte le verifiche anche dalla board. Il trasferimento nello spazio di un altro team aggiorna la chiave e conserva la discussione.
+
+## Preparare il collaudo dal portale
+
+Con Gestione dei test attiva, nella configurazione dell’area si può indicare chi prepara le prove di ogni applicazione. Serve anche un incarico attivo di Business, Collaudo o Coordinamento. **Controlla gli accessi** indica la delega effettiva. Chi prepara e chi firma devono essere persone diverse.
+
+La persona delegata trova **Prepara il collaudo** nelle aree. Sceglie la consegna tra i progetti condivisi, indica versione e ambiente, scrive i passi con il risultato atteso e assegna la prova a sé o a un collega abilitato. Può riusare i propri casi per una nuova versione. Dopo il superamento chiede la firma del responsabile dell’area. I piani con più aree, condizioni o più firmatari si configurano nella gestione dei test.
+
 ## Firme e riserve
 
 Sul ciclo nativo di accettazione indicare progetto, applicazione e versione. In **Piano di collaudo** scegliere le aree, i firmatari e i cicli della stessa consegna. Per più firme sullo stesso ciclo scegliere quel ciclo sulle righe interessate. Una riga obbligatoria ancora da pianificare blocca il rilascio. Una firma finale di una persona o di un organo segue le firme obbligatorie. Chi esegue ritrova le prove assegnate sul portale.
@@ -35,6 +45,12 @@ Sul ciclo nativo di accettazione indicare progetto, applicazione e versione. In 
 I requisiti obbligatori richiedono almeno un caso eseguito. Un esito fallito resta tale anche se si accetta il difetto con riserva. Con durata massima zero le riserve sono disattivate. Altrimenti, per un difetto medio o basso, indicare ragione, soluzione temporanea, responsabile, verificatore, scadenza e versione. Una proroga richiede una nuova decisione. Il verbale di ciascuna richiesta conserva la fotografia sottoposta alla firma.
 
 Il rilascio controlla le firme, le scadenze e la copertura di ogni piano applicabile. Una firma più recente non colma un obbligo mancante. Gli altri controlli di rilascio restano indipendenti. Le riserve firmate si ritrovano nelle aree personali, nella scheda di produzione dell’applicazione e in **Scadenze**. Per scioglierle servono risoluzione, prova e conferma del verificatore.
+
+Un parere facoltativo può restare da pianificare oppure avere un ciclo distinto da quello delle firme obbligatorie. In questo modo una firma non viene attribuita a chi non è stato chiamato a decidere.
+
+Il preavviso delle riserve è configurabile in giorni per piano. Il valore iniziale è sette, zero esclude il preavviso. Responsabile e verificatore ricevono un avviso prima della scadenza, uno alla scadenza e uno in caso di ritardo. In caso di ritardo viene coinvolto anche il responsabile dell’area. Il controllo orario conserva il livello raggiunto e riparte da zero se la riserva viene rinnovata.
+
+Gli avvisi su bug, prove assegnate e riserve vengono ricontrollati anche per il conteggio e prima di preparare la posta. I riferimenti interni per questo controllo restano sul server. La pagina delle aree rilegge incarichi e contenuti quando riacquista il fuoco e ogni minuto mentre è visibile. Ogni comando e scaricamento verifica subito i diritti correnti.
 
 ## Punti di integrazione
 

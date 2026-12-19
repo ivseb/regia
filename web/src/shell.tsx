@@ -1,6 +1,7 @@
 import { AssistantScope } from "./assistantScope";
 import { sessionQuery } from "./session";
 import { Select } from "./select";
+import { AreaScope } from "./pages/areas/AreaScope";
 import { OtherOrganization, useTodoElsewhere } from "./otherOrganizations";
 import {
   Fragment,
@@ -478,6 +479,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
                 <Bell enabled={!!me.active_tenant} todo />
               </span>
             </div>
+            {!!member && path !== "/portal/areas" && <AreaScope member={member} path={path} />}
             {me.is_platform_admin && (
               <Link
                 to={"/platform/organizations" as never}

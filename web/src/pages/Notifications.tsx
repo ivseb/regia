@@ -402,6 +402,9 @@ export function Describe({ n }: { n: Notification }) {
       }
       return R("project.plain");
     case "work_area":
+      if (p.condition === "late") return tr("areas.late");
+      if (p.condition === "today") return tr("areas.today");
+      if (p.condition === "soon") return tr("areas.soon");
       return tr("areas.notice");
     case "access":
       return <AccessDescribe p={p} />;

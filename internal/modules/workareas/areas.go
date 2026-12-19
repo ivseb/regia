@@ -23,8 +23,9 @@ type Assignment struct {
 	Until  string `json:"until"`
 }
 type Application struct {
-	ID   string `json:"id"`
-	Team string `json:"team"`
+	Planner string `json:"planner"`
+	ID      string `json:"id"`
+	Team    string `json:"team"`
 }
 type Area struct {
 	Triage       string        `json:"triage"`
@@ -53,7 +54,7 @@ func (a Area) valid() bool {
 	if a.Mode != "open" && a.Mode != "summary" && a.Mode != "restricted" {
 		return false
 	}
-	return (a.Triage == "" || engine.IsUUID(a.Triage)) && validAssignments(a.Assignments) && validApplications(a.Applications, a.Triage)
+	return (a.Triage == "" || engine.IsUUID(a.Triage)) && validAssignments(a.Assignments) && validApplications(a.Applications, a.Triage, a.Owner)
 }
 func validAssignments(entries []Assignment) bool {
 	for _, v := range entries {
@@ -77,9 +78,12 @@ func validAssignments(entries []Assignment) bool {
 	}
 	return true
 }
-func validApplications(apps []Application, triage string) bool {
+func validApplications(apps []Application, triage, owner string) bool {
 	seen := map[string]bool{}
 	for _, v := range apps {
+		if v.Planner != "" && (!engine.IsUUID(v.Planner) || v.Planner == owner) {
+			return false
+		}
 		if !engine.IsUUID(v.ID) || !(engine.IsUUID(v.Team) || v.Team == "" && triage != "") || seen[v.ID] {
 			return false
 		}
@@ -128,11 +132,12 @@ func store(ctx context.Context, tx pgx.Tx, a Area) (string, error) {
 		}
 	}
 	for _, v := range a.Applications {
-		tag, err := tx.Exec(ctx, `insert into area_applications(tenant_id,area_id,application_id,team_id)
- select app_tenant(),$1,x.element_id,t.id from ext_application x join elements e on e.id=x.element_id
+		tag, err := tx.Exec(ctx, `insert into area_applications(tenant_id,area_id,application_id,team_id,planner_id)
+ select app_tenant(),$1,x.element_id,t.id,$5 from ext_application x join elements e on e.id=x.element_id
  join teams t on t.id=coalesce($3::uuid,$4::uuid) and not t.archived
  join spaces sp on sp.id=t.delivery_space_id and not sp.archived and coalesce(sp.settings->>'access','')<>'restricted'
- where x.element_id=$2 and e.deleted_at is null and e.confidential_root_id is null`, id, v.ID, sqlval.Nullable(v.Team), sqlval.Nullable(a.Triage))
+ where x.element_id=$2 and e.deleted_at is null and e.confidential_root_id is null
+ and ($5::uuid is null or exists(select from members m where m.id=$5 and m.status='active' and m.member_type<>'supplier'))`, id, v.ID, sqlval.Nullable(v.Team), sqlval.Nullable(a.Triage), sqlval.Nullable(v.Planner))
 		if err != nil || tag.RowsAffected() != 1 {
 			return "", invalid(ctx)
 		}
@@ -178,7 +183,11 @@ func Save(ctx context.Context, tx pgx.Tx, actor engine.Actor, a Area, preview bo
 func audience(ctx context.Context, tx pgx.Tx, id string) (json.RawMessage, error) {
 	var data json.RawMessage
 	err := tx.QueryRow(ctx, `select coalesce(json_agg(x),'[]') from (
- select m.id,m.display_name as name,array_agg(d.duty order by d.duty) duties from members m
+ select m.id,m.display_name as name,array_agg(d.duty order by d.duty) duties,
+ array(select e.title from area_applications x join elements e on e.id=x.application_id
+ where x.area_id::text=$1 and x.planner_id=m.id and e.deleted_at is null and e.confidential_root_id is null
+ and exists(select from area_duties(m.id) a where a.area_id=x.area_id and a.duty in ('business','test','coordinate'))
+ order by e.title) planning from members m
  cross join lateral area_duties(m.id) d where d.area_id::text=$1 group by m.id,m.display_name order by m.display_name,m.id) x`, id).Scan(&data)
 	return data, err
 }

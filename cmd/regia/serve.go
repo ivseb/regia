@@ -29,6 +29,7 @@ import (
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/reviews"
 	"regia/internal/modules/risk"
+	"regia/internal/modules/testmgmt"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/config"
 	"regia/internal/platform/secretbox"
@@ -188,6 +189,7 @@ func cmdServe(ctx context.Context, args []string) error {
 	go reviewSvc.RunSLA(ctx, rt.db, 15*time.Minute, log)
 	// Approvazioni ferme oltre la scadenza dell'iter: escalation una volta sola (approval/reminders.go).
 	go approvals.RunDeadlines(ctx, rt.db, 15*time.Minute, log)
+	go testmgmt.RunConditionReminders(ctx, rt.db, log)
 	go reportSvc.RunReminders(ctx, rt.db, time.Hour, log)
 	// Campagna di demand: solleciti 7 e 1 giorno prima delle scadenze per gruppo.
 	go apiSrv.Campaigns().RunReminders(ctx, rt.db, time.Hour, log)

@@ -20,6 +20,7 @@ type Target struct {
 	Mandatory bool   `json:"mandatory"`
 }
 type AcceptancePlan struct {
+	WarningDays  *int     `json:"warning_days"`
 	Revision     int      `json:"revision"`
 	Targets      []Target `json:"targets"`
 	Requirements []string `json:"requirements"`
@@ -33,6 +34,9 @@ func planError(ctx context.Context) error {
 	return engine.InvalidCode("validation.areas.conditions", "plan", "%s", i18n.Tc(ctx, "areas.conditions"))
 }
 func (p AcceptancePlan) valid(id string) bool {
+	if p.WarningDays != nil && (*p.WarningDays < 0 || *p.WarningDays > 365) {
+		return false
+	}
 	if !engine.IsUUID(id) || p.Days < 0 || p.Days > 365 || len(p.Targets) > 100 || len(p.Requirements) > 500 {
 		return false
 	}
@@ -46,6 +50,7 @@ func (p AcceptancePlan) valid(id string) bool {
 }
 func (p AcceptancePlan) validTargets(id string) bool {
 	seen := map[string]bool{}
+	cycles := map[string]bool{}
 	anchor := false
 	for _, t := range p.Targets {
 		if seen[t.Area] || !engine.IsUUID(t.Area) || !engine.IsUUID(t.Signer) || t.Cycle != "" && !engine.IsUUID(t.Cycle) {
@@ -53,6 +58,13 @@ func (p AcceptancePlan) validTargets(id string) bool {
 		}
 		if t.Mandatory && t.Signer == p.FinalMember {
 			return false
+		}
+		// Un parere sullo stesso ciclo di una firma obbligatoria ne erediterebbe l’esito.
+		if t.Cycle != "" {
+			if required, ok := cycles[t.Cycle]; ok && required != t.Mandatory {
+				return false
+			}
+			cycles[t.Cycle] = t.Mandatory
 		}
 		seen[t.Area] = true
 		anchor = anchor || t.Mandatory && t.Cycle == id
@@ -91,11 +103,11 @@ func (s *Service) SavePlan(ctx context.Context, tx pgx.Tx, a engine.Actor, id st
 	if handled, err := fillMissingCycles(ctx, tx, id, p); err != nil || handled {
 		return err
 	}
-	tag, err := tx.Exec(ctx, `insert into acceptance_plans(tenant_id,anchor_id,final_member_id,final_body_id,condition_days)
- select app_tenant(),$1,$2,$3,$4 where ($5::int=0 or exists(select from acceptance_plans where anchor_id=$1 and revision=$5))
+	tag, err := tx.Exec(ctx, `insert into acceptance_plans(tenant_id,anchor_id,final_member_id,final_body_id,condition_days,warning_days)
+ select app_tenant(),$1,$2,$3,$4,coalesce($6,7) where ($5::int=0 or exists(select from acceptance_plans where anchor_id=$1 and revision=$5))
  and exists(select from test_sets where id=$1 and acceptance_status in ('none','rejected'))
- on conflict(tenant_id,anchor_id) do update set final_member_id=$2,final_body_id=$3,condition_days=$4,revision=acceptance_plans.revision+1
- where acceptance_plans.revision=$5`, id, sqlval.Nullable(p.FinalMember), sqlval.Nullable(p.FinalBody), p.Days, p.Revision)
+ on conflict(tenant_id,anchor_id) do update set delegated=false,warning_days=excluded.warning_days, final_member_id=$2,final_body_id=$3,condition_days=$4,revision=acceptance_plans.revision+1
+ where acceptance_plans.revision=$5`, id, sqlval.Nullable(p.FinalMember), sqlval.Nullable(p.FinalBody), p.Days, p.Revision, p.WarningDays)
 	if err != nil {
 		return planError(ctx)
 	}
@@ -154,7 +166,7 @@ func (s *Service) AcceptancePlan(ctx context.Context, tx pgx.Tx, a engine.Actor,
 	}
 	var raw json.RawMessage
 	err = tx.QueryRow(ctx, `with anchor as (select coalesce((select anchor_id from acceptance_targets where cycle_id=$1 limit 1),$1::uuid) id)
- select json_build_object('anchor',a.id,'revision',coalesce(p.revision,0),'days',coalesce(p.condition_days,0),
+ select json_build_object('anchor',a.id,'revision',coalesce(p.revision,0),'days',coalesce(p.condition_days,0),'warning_days',coalesce(p.warning_days,7),
  'final_member',coalesce(p.final_member_id::text,''),'final_body',coalesce(p.final_body_id::text,''),
  'areas',array(select json_build_object('id',id,'name',name,'owner',owner_id) from work_areas where not archived order by name),
  'members',array(select json_build_object('id',id,'name',display_name) from members where status='active' order by display_name),
@@ -213,10 +225,10 @@ func fillMissingCycles(ctx context.Context, tx pgx.Tx, id string, p AcceptancePl
 		return false, err
 	}
 	tag, err := tx.Exec(ctx, `update acceptance_plans set revision=revision+1 where anchor_id=$1 and revision=$2
- and final_member_id is not distinct from $3 and final_body_id is not distinct from $4 and condition_days=$5
+ and final_member_id is not distinct from $3 and final_body_id is not distinct from $4 and condition_days=$5 and warning_days=coalesce($8,7)
  and (select count(*) from acceptance_targets where anchor_id=$1)=$6
  and array(select e.ref::text from acceptance_requirements q join elements e on e.id=q.requirement_id where q.anchor_id=$1 order by 1)
- =array(select unnest($7::text[]) order by 1)`, id, p.Revision, sqlval.Nullable(p.FinalMember), sqlval.Nullable(p.FinalBody), p.Days, len(p.Targets), p.Requirements)
+ =array(select unnest($7::text[]) order by 1)`, id, p.Revision, sqlval.Nullable(p.FinalMember), sqlval.Nullable(p.FinalBody), p.Days, len(p.Targets), p.Requirements, p.WarningDays)
 	if err != nil {
 		return false, err
 	}

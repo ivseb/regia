@@ -33,8 +33,16 @@ type cursor struct {
 // Search esegue la query rispettando la visibilità dell'attore. Paginazione a cursore
 // (keyset): costo costante anche nelle pagine lontane.
 func (s *Service) Search(ctx context.Context, tx pgx.Tx, actor Actor, q string, limit int, after string) (Page, error) {
-	pg, err := s.search(ctx, tx, actor, q, limit, after)
-	if err != nil || after != "" {
+	return s.SearchInArea(ctx, tx, actor, q, limit, after, "")
+}
+
+func (s *Service) SearchInArea(ctx context.Context, tx pgx.Tx, actor Actor, q string, limit int, after, area string) (Page, error) {
+	scope, err := AreaItems(ctx, tx, actor, area)
+	if err != nil {
+		return Page{}, err
+	}
+	pg, err := s.search(ctx, tx, actor, q, limit, after, scope)
+	if err != nil || after != "" || scope != nil {
 		return pg, err
 	}
 	// Una sola parola che è il codice di catalogo di un'applicazione o di una capability
@@ -54,7 +62,7 @@ func (s *Service) Search(ctx context.Context, tx pgx.Tx, actor Actor, q string, 
 	return pg, nil
 }
 
-func (s *Service) search(ctx context.Context, tx pgx.Tx, actor Actor, q string, limit int, after string) (Page, error) {
+func (s *Service) search(ctx context.Context, tx pgx.Tx, actor Actor, q string, limit int, after string, scope []string) (Page, error) {
 	pq, err := Parse(q)
 	if err != nil {
 		return Page{}, err
@@ -85,6 +93,12 @@ func (s *Service) search(ctx context.Context, tx pgx.Tx, actor Actor, q string, 
 	}
 	if err != nil {
 		return Page{}, err
+	}
+	if scope != nil {
+		ids = intersect(ids, scope)
+		if len(ids) == 0 {
+			return empty, nil
+		}
 	}
 	mode, err := s.textStrategy(ctx, tx, pl, false)
 	if err != nil {

@@ -11,6 +11,7 @@ import (
 func (s *Server) areaRoutes(m *http.ServeMux) {
 	const base = "/api/v1/work-areas"
 	s.defectRoutes(m)
+	s.preparationRoutes(m)
 	m.HandleFunc("GET "+base, s.areaSession(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 		tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) { return workareas.Overview(r.Context(), tx, actorOf(r, p)) })
 	}))

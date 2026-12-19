@@ -38,12 +38,16 @@ type Summary struct {
 
 // List elenca i progetti aperti (o tutti), i più recenti prima.
 func (s *Service) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, includeClosed bool) ([]Summary, error) {
-	return s.ListPage(ctx, tx, actor, includeClosed, "", 200, 0)
+	return s.ListPage(ctx, tx, actor, includeClosed, "", 200, 0, "")
 }
 
-func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, includeClosed bool, filter string, limit, offset int) ([]Summary, error) {
+func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, includeClosed bool, filter string, limit, offset int, area string) ([]Summary, error) {
 	if !actor.Has("element.read") {
 		return nil, engine.ErrForbidden
+	}
+	scope, err := engine.AreaItems(ctx, tx, actor, area)
+	if err != nil {
+		return nil, err
 	}
 	hidden, err := s.eng.HiddenSpaces(ctx, tx, actor)
 	if err != nil {
@@ -60,7 +64,7 @@ func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'project'
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-        and not(e.space_id=any($1::uuid[]))
+        and not(e.space_id=any($1::uuid[])) and ($6::uuid[] is null or e.id=any($6))
         and ($2='' or strpos(lower(concat_ws(' ', e.ref,e.title,o.name)),lower($2))>0 or exists(
           select 1 from stakeholders sh
           join stakeholder_roles r on r.tenant_id=sh.tenant_id and r.id=sh.role_id
@@ -71,7 +75,7 @@ func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if !includeClosed {
 		q += ` and coalesce(o.category, '') not in ('done', 'cancelled')`
 	}
-	rows, err := tx.Query(ctx, q+` order by e.created_at desc,e.id limit $4 offset $5`, hidden, filter, roles, limit, offset)
+	rows, err := tx.Query(ctx, q+` order by e.created_at desc,e.id limit $4 offset $5`, hidden, filter, roles, limit, offset, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -79,6 +83,10 @@ func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if err != nil {
 		return nil, err
 	}
+	return s.projectSummaries(ctx, tx, actor, ids, roles)
+}
+
+func (s *Service) projectSummaries(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids, roles []string) ([]Summary, error) {
 	out := make([]Summary, 0, len(ids))
 	rd := s.reader(actor)
 	for _, id := range ids {

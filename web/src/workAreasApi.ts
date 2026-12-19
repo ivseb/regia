@@ -13,6 +13,7 @@ export type Overview = {
   })[];
   tasks: (Option & { cycle: string; version: string })[];
   admin: boolean;
+  planning: boolean;
   explore: boolean;
   shared: boolean;
   areas: Area[];
@@ -27,7 +28,7 @@ export type Config = Option & {
   until: string;
   archived: boolean;
   revision: number;
-  applications: { id: string; team: string }[];
+  applications: { id: string; team: string; planner?: string }[];
   assignments: Assignment[];
 };
 export type Settings = {
@@ -38,7 +39,7 @@ export type Settings = {
   groups: Option[];
   applications: (Option & { team: string | null })[];
 };
-export type Audience = (Option & { duties: string[] })[];
+export type Audience = (Option & { duties: string[]; planning: string[] })[];
 export type Defect = {
   id: string;
   ref: string;
@@ -69,6 +70,7 @@ export type Plan = {
   bodies: Option[];
   defects: Option[];
   targets: Target[];
+  warning_days: number;
   days: number;
   final_member: string;
   final_body: string;
@@ -91,10 +93,21 @@ type Item = {
   summary: string;
   milestone: string | null;
 };
+export type Mandate = {
+  area: Option;
+  application: Option;
+  project: Option;
+  signer: Option;
+  testers: Option[];
+  cycles: (Option & { version: string; status: string; ready: boolean })[];
+};
 const path = "/work-areas",
   defects = "/work/defects";
 const planPath = (id: string) => "/testing/cycles/" + id + "/acceptance-plan";
 export const areasApi = {
+  preparation: () => call<Mandate[]>("GET", "/testing/area-preparation"),
+  prepare: (body: object) => call<{ id: string }>("POST", "/testing/area-preparation", body),
+  submit: (id: string) => call<void>("POST", "/testing/area-preparation/" + id + "/submit"),
   overview: () => call<Overview>("GET", path),
   items: (area: string, mine: boolean) => call<Item[]>("GET", path + "/items" + queryString({ area, mine })),
   settings: () => call<Settings>("GET", path + "/configuration"),

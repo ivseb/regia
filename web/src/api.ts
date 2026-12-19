@@ -602,7 +602,7 @@ export const api = {
     query: string,
     cursor?: string,
     limit?: number,
-    opts: { demand?: boolean; documents?: boolean; changes?: boolean } = {},
+    opts: { demand?: boolean; documents?: boolean; changes?: boolean; area?: string } = {},
   ) =>
     call<{
       review?: string[];
@@ -613,7 +613,7 @@ export const api = {
       demand?: Record<string, DemandColumn>;
     }>(
       "GET",
-      `/elements?q=${q(query)}${cursor ? `&cursor=${q(cursor)}` : ""}${limit ? `&limit=${limit}` : ""}${opts.demand ? "&demand=1" : ""}${opts.documents ? "&documents=1" : ""}${opts.changes ? "&changes=1" : ""}`,
+      `/elements?q=${q(query)}${opts.area ? "&area=" + q(opts.area) : ""}${cursor ? `&cursor=${q(cursor)}` : ""}${limit ? `&limit=${limit}` : ""}${opts.demand ? "&demand=1" : ""}${opts.documents ? "&documents=1" : ""}${opts.changes ? "&changes=1" : ""}`,
     ).then((r) => ({
       ...r,
       items: r.demand ? r.items.map((el) => (r.demand![el.id] ? { ...el, demand: r.demand![el.id] } : el)) : r.items,

@@ -1,3 +1,4 @@
+import { refreshArea } from "./AreaScope";
 import { useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { areasApi, type Area } from "../../workAreasApi";
@@ -7,7 +8,7 @@ import { DefectThread } from "./DefectThread";
 
 export function Defects({ areas, area }: { areas: Area[]; area: string }) {
   const l = useLabels();
-  const q = useQuery({ queryKey: ["areas", "defects"], queryFn: areasApi.defects });
+  const q = useQuery({ ...refreshArea, queryKey: ["areas", "defects"], queryFn: areasApi.defects });
   const [open, setOpen] = useState("");
   const [closed, setClosed] = useState(false);
   const targets = areas.filter((a) => a.apps.length && (!area || area === "all" || a.id === area));

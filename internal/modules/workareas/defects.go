@@ -277,8 +277,8 @@ func (u Update) changesStage() bool {
 	return u.Action != "comment" && u.Action != "internal" && u.Action != "attach"
 }
 
-// Il messaggio può rimanere in coda dopo la revoca dell'incarico. Non
-// contiene chiavi, nomi né testo libero. La pagina ricontrolla ogni accesso.
+// Il riferimento interno consente di ricontrollare il destinatario prima
+// della consegna. L'avviso non contiene chiavi, nomi né testo libero.
 func notifyParticipants(ctx context.Context, tx pgx.Tx, actor, id string) error {
 	var ids []string
 	err := tx.QueryRow(ctx, `select array(select distinct person::text from shared_defects d join teams t on t.id=d.team_id
@@ -289,7 +289,7 @@ func notifyParticipants(ctx context.Context, tx pgx.Tx, actor, id string) error 
 	if err != nil {
 		return err
 	}
-	_, err = notify.EmitDirect(ctx, tx, notify.KindWorkArea, ids, nil)
+	_, err = notify.EmitDirect(ctx, tx, notify.KindWorkArea, ids, map[string]any{"_defect": id})
 	return err
 }
 

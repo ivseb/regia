@@ -87,6 +87,7 @@ func Register(eng *engine.Service) *Service {
 	eng.Action(ActionSprintStart, s.actionSprintStart)
 	eng.Action(ActionSprintClose, s.actionSprintClose, checkSprintClose)
 	eng.OnTransition(s.afterTransition)
+	eng.OnTransition(requireDefectVerification)
 	eng.OnTransition(s.takeOnTriage) // «Prendi in carico» assegna anche il Responsabile (take_ownership.go)
 	eng.OnTransition(s.startEpic)    // la prima story che parte avvia l'epic (epic_setup.go)
 	describe(eng)

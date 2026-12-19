@@ -45,6 +45,7 @@ function PlanEditor({ p }: { p: Plan }) {
         targets: draft.targets.map(({ area, signer, cycle, mandatory }) => ({ area, signer, cycle, mandatory })),
         requirements: refs.split(/[,\s]+/).filter(Boolean),
         days: draft.days,
+        warning_days: draft.warning_days,
         final_body: draft.final_body,
         final_member: draft.final_member,
       }),
@@ -75,7 +76,9 @@ function PlanEditor({ p }: { p: Plan }) {
                 label="cycle"
                 optional
                 empty="status.missing"
-                items={p.cycles}
+                items={p.cycles.filter(
+                  (c) => !draft.targets.some((y) => y.cycle === c.id && y.mandatory !== x.mandatory),
+                )}
                 value={x.cycle}
                 set={(cycle) => update(i, { cycle })}
               />
@@ -83,7 +86,12 @@ function PlanEditor({ p }: { p: Plan }) {
                 <input
                   type="checkbox"
                   checked={x.mandatory}
-                  onChange={(e) => update(i, { mandatory: e.target.checked })}
+                  onChange={(e) =>
+                    update(i, {
+                      mandatory: e.target.checked,
+                      cycle: draft.targets.some((y, j) => j !== i && y.cycle === x.cycle) ? "" : x.cycle,
+                    })
+                  }
                 />{" "}
                 {l("mandatory")}
               </label>
@@ -132,6 +140,19 @@ function PlanEditor({ p }: { p: Plan }) {
           <Field label={l("requirements")}>
             <input className="input" value={refs} onChange={(e) => change(e.target.value)} />
           </Field>
+          {draft.days > 0 && (
+            <Field label={l("warningDays")}>
+              <input
+                type="number"
+                min={0}
+                max={365}
+                value={draft.warning_days}
+                onChange={(e) => set({ ...draft, warning_days: Number(e.target.value) })}
+                className="input"
+              />
+              <small>{l("noticeHelp")}</small>
+            </Field>
+          )}
           <Field label={l("days")}>
             <input
               type="number"

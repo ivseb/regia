@@ -1,3 +1,4 @@
+import { moduleOn } from "../../modules";
 import { useT } from "../../i18n/react";
 import { Select } from "../../select";
 import { MyConditions } from "./MyConditions";
@@ -8,22 +9,27 @@ import { Link } from "@tanstack/react-router";
 import { areasApi } from "../../workAreasApi";
 import { ErrorNote, Loading, date } from "../../ui";
 import { useLabels, Field, panel } from "./Fields";
+import { useMe } from "../../shell";
+import { Preparation } from "./Preparation";
+import { useAreaScope, refreshArea } from "./AreaScope";
 import { Defects } from "./Defects";
 
 export function AreaPage() {
   const l = useLabels();
   const t = useT();
-  const [selected, select] = useState("");
+  const me = useMe().data;
+  const testing = moduleOn(me, "testing");
+  const member = me?.active_tenant?.member_id ?? "";
   const [mine, setMine] = useState(false);
-  const { data, error, isPending } = useQuery({ queryKey: ["areas"], queryFn: areasApi.overview });
-  const area = selected === "all" || data?.areas.some((a) => a.id === selected) ? selected : "";
+  const { data, error, isPending, area, select } = useAreaScope(member, true);
   const q = useQuery({
+    ...refreshArea,
     queryKey: ["areas", "items", area, mine],
     queryFn: () => areasApi.items(area, mine),
     enabled: !!data?.explore,
   });
   if (isPending) return <Loading />;
-  if (!data) return <ErrorNote error={error} />;
+  if (error || !data) return <ErrorNote error={error} />;
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-5 px-4 py-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -35,7 +41,7 @@ export function AreaPage() {
         )}
       </div>
       <MyConditions items={data.conditions} />
-      <AssignedTests tasks={data.tasks} />
+      {testing && <AssignedTests tasks={data.tasks} />}
       {(data.areas.length > 1 || data.explore) && (
         <Field label={t("areas.scope")}>
           <Select
@@ -95,6 +101,7 @@ export function AreaPage() {
           ))}
         </section>
       )}
+      {testing && data.planning && <Preparation area={area} />}
       <Defects areas={data.areas} area={area} />
     </div>
   );

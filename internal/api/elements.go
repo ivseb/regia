@@ -110,7 +110,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	}
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		var err error
-		page.Page, err = s.eng.Search(r.Context(), tx, actorOf(r, p), q.Get("q"), limit, q.Get("cursor"))
+		page.Page, err = s.eng.SearchInArea(r.Context(), tx, actorOf(r, p), q.Get("q"), limit, q.Get("cursor"), q.Get("area"))
 		if err != nil {
 			return err
 		}

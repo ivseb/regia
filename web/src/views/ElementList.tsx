@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api, ApiError, queryApi, type Element } from "../api";
 import type { RefLabel } from "../fieldsApi";
+import { useAreaScope } from "../pages/areas/AreaScope";
 import { PageHeader, useMe } from "../shell";
 import { QueryBar } from "../query";
 import { ErrorNote } from "../ui";
@@ -151,12 +152,14 @@ export function ElementList({
       JSON.stringify(layout.cols) !== JSON.stringify(active.settings.cols ?? config.defaultCols) ||
       !sameWidths(layout.widths, active.settings.widths ?? {}));
 
+  const selected = useAreaScope(memberId);
+  const area = config.typeKey === "business_request" ? selected.filter : "";
   // --- Ricerca.
   const list = useInfiniteQuery({
-    queryKey: ["search", query, config.typeKey === "business_request"],
+    queryKey: ["search", query, config.typeKey === "business_request", area],
     // Le richieste portano con sé le colonne della domanda (unità, sponsor, stima, scadenza, punteggio).
     queryFn: ({ pageParam }) =>
-      api.search(query, pageParam, undefined, { demand: config.typeKey === "business_request" }),
+      api.search(query, pageParam, undefined, { demand: config.typeKey === "business_request", area }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next,
     enabled: settled,

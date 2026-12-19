@@ -1,4 +1,9 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "../../api";
+import { workApi } from "../../workApi";
+import { useMe } from "../../shell";
+import { useStateName } from "../../stateLabels";
+import { Transitions } from "../Transitions";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { areasApi, type Defect } from "../../workAreasApi";
@@ -31,6 +36,7 @@ export function DefectThread({ d }: { d: Defect }) {
           </Link>
         )}
       </div>
+      {d.technical && <TechnicalWork d={d} />}
       <div className={grid}>
         {(["observed", "expected", "impact", "urgency", "version", "environment"] as const).map(
           (x) =>
@@ -88,5 +94,33 @@ export function DefectThread({ d }: { d: Defect }) {
         </button>
       </form>
     </div>
+  );
+}
+
+function TechnicalWork({ d }: { d: Defect }) {
+  const l = useLabels();
+  const me = useMe().data?.active_tenant?.member_id;
+  const stateName = useStateName();
+  const qc = useQueryClient();
+  const queryKey = ["element", d.ref];
+  const { data, error } = useQuery({ queryKey, queryFn: () => api.element(d.ref), retry: false });
+  const refresh = () => qc.invalidateQueries({ queryKey });
+  const assign = useMutation({ mutationFn: (id: string) => workApi.assign(d.ref, id), onSuccess: refresh });
+  if (!data || error) return null;
+  const el = data.element;
+  return (
+    <section className="grid gap-2 rounded-lg border border-rule p-3">
+      <strong>
+        {l("technicalWork")} · {stateName(el.state, data.phases?.find((x) => x.name === el.state)?.labels)}
+      </strong>
+      {!el.assignee_id && me && (
+        <button className="btn justify-self-start" disabled={assign.isPending} onClick={() => assign.mutate(me)}>
+          {l("takeBug")}
+        </button>
+      )}
+      <ErrorNote error={assign.error} />
+      {d.stage !== "verified" && <small>{l("waitVerification")}</small>}
+      <Transitions detail={data} onDone={refresh} />
+    </section>
   );
 }

@@ -55,7 +55,7 @@ func (s *Service) SetCondition(ctx context.Context, tx pgx.Tx, a engine.Actor, i
  join acceptance_plans p on p.anchor_id=t.anchor_id where t.cycle_id=s.id and t.mandatory and p.condition_days>0
  and $8::text::date between current_date and current_date+p.condition_days)
  on conflict (tenant_id,cycle_id,defect_id) do update set owner_id=$3,verifier_id=$4,rationale=$5,workaround=$6,
- target_version=$7,due_on=$8::text::date,renewed=acceptance_conditions.renewed+1 where acceptance_conditions.closed_at is null`,
+ target_version=$7,due_on=$8::text::date,notice_level=0,renewed=acceptance_conditions.renewed+1 where acceptance_conditions.closed_at is null`,
 		id, c.Defect, c.Owner, c.Verifier, c.Rationale, c.Workaround, c.Version, c.Due)
 	if err != nil {
 		return err
@@ -137,7 +137,9 @@ func conditionDeadlines(ctx context.Context, tx pgx.Tx, a engine.Actor, today ti
  from acceptance_conditions c join test_sets s on s.id=c.cycle_id join members o on o.id=c.owner_id
  join elements e on e.id=s.project_element_id and conf_viewer_ok(e.confidential_root_id)
  join test_defects d on d.id=c.defect_id where s.acceptance_status='signed' and c.closed_at is null
- and ($2 or c.owner_id=$1 or c.verifier_id=$1 or s.acceptance_signed_by=$1)`, a.MemberID, engine.ActsAsAdmin(a))
+ and ($2 or c.owner_id=$1 or c.verifier_id=$1 or s.acceptance_signed_by=$1 or (c.due_on<current_date and exists(
+ select from acceptance_targets t join area_duties($1) a on a.area_id=t.area_id and a.duty='coordinate'
+ join work_areas w on w.id=t.area_id where t.cycle_id=c.cycle_id and w.owner_id=$1)))`, a.MemberID, engine.ActsAsAdmin(a))
 	if err != nil {
 		return nil, err
 	}

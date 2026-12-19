@@ -805,11 +805,11 @@ func (s *Service) applyKindProject(ctx context.Context, tx pgx.Tx, actor engine.
 		return nil
 	}
 	var kind, proj *string
-	var acc string
-	if err := tx.QueryRow(ctx, `select cycle_kind, acceptance_status, project_element_id::text from test_sets where id = $1`, id).Scan(&kind, &acc, &proj); err != nil {
+	var locked bool
+	if err := tx.QueryRow(ctx, `select cycle_kind, acceptance_status in ('requested','signed') or exists(select from acceptance_targets where cycle_id=$1), project_element_id::text from test_sets where id = $1`, id).Scan(&kind, &locked, &proj); err != nil {
 		return err
 	}
-	locked := acc == AcceptRequested || acc == AcceptSigned
+
 	if in.Kind != nil {
 		k := strings.TrimSpace(*in.Kind)
 		if k != "" && !validKind(k) {

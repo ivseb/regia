@@ -76,9 +76,14 @@ export function Assignments({
       {!!teams.length && (
         <Choice label="triage" optional items={teams} value={draft.triage} set={(triage) => change({ triage })} />
       )}
+      {!!applications.length && <small>{l("planningHelp")}</small>}
       {applications.map((x, i) => {
         const edit = (id: string, team: string) =>
-          change({ applications: applications.map((a, j) => (i === j ? { id, team } : a)) });
+          change({
+            applications: applications.map((a, j) =>
+              i === j ? { id, team, planner: id === x.id ? x.planner : "" } : a,
+            ),
+          });
         return (
           <div key={i} className={grid}>
             <Choice
@@ -97,6 +102,13 @@ export function Assignments({
               value={x.team}
               set={(team) => edit(x.id, team)}
               items={teams}
+            />
+            <Choice
+              label="planner"
+              optional
+              value={x.planner ?? ""}
+              items={settings.members.filter((m) => m.id !== draft.owner)}
+              set={(planner) => change({ applications: applications.map((a, j) => (i === j ? { ...a, planner } : a)) })}
             />
             <button
               className="btn justify-self-start"
