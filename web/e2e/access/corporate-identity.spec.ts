@@ -12,7 +12,9 @@ test("identità aziendale: mappatura, SCIM e gruppo governato", async ({ page })
   });
 
   await page.goto("/settings/people?tab=identity");
-  await expect(page.getByRole("tab", { name: "Identità aziendale" })).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.getByRole("navigation", { name: "Organizzazione" }).getByRole("link", { name: "Identità aziendale" }),
+  ).toHaveAttribute("aria-current", "page");
 
   // Gruppo dell'IdP scritto a mano e mappato su quello di Regia.
   await page.getByLabel("Identificativo nell'IdP (nome o object ID)").fill(`grp-${tag}`);

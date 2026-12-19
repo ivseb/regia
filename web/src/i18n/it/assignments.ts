@@ -31,6 +31,7 @@ export default {
   "assignments.origin.manager": "dato dal responsabile",
   "assignments.origin.idp": "dall'identità aziendale",
   "assignments.origin.system": "dalla struttura",
+  "assignments.origin.emergency": "accesso d'emergenza",
   "assignments.visibility.label": "Chi non ha incarichi vede",
   "assignments.visibility.restricted": "Niente",
   "assignments.visibility.summary": "La sintesi pubblicata",

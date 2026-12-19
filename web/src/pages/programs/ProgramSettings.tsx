@@ -41,7 +41,7 @@ function SettingsForm({ params }: { params: { unit?: string; id?: string } }) {
   const c = q.data.programs.find((x) => x.id === id) ?? empty;
   return (
     <div className="mx-auto grid max-w-4xl gap-5 px-4 py-6">
-      <OrganizationNav />
+      <OrganizationNav current="programs" />
       <Link className="text-sm text-accent underline" to="/portal/programs">
         {l("title")}
       </Link>

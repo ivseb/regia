@@ -48,7 +48,8 @@ export type AdminMember = {
   admin: boolean;
   roles: RoleGrant[];
   groups: Ref[];
-  teams: Ref[];
+  /** Unità di cui fa parte oggi, la principale per prima. */
+  units: { id: string; name: string; kind: string; primary: boolean }[];
   invite_expires_at: string | null;
   created_at: string;
   sessions: number;

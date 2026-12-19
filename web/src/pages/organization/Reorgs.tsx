@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { reorgApi, type Reorg } from "../../reorgApi";
 import { ErrorNote } from "../../ui";
+import { PageHeader } from "../../shell";
 import { useT } from "../../i18n/react";
 import { fmtDate } from "../../i18n/format";
 import { OrganizationNav } from "./OrganizationNav";
@@ -17,41 +18,44 @@ export function Reorgs() {
   const [open, setOpen] = useState<string | null>(null);
   const items = list.data?.items ?? [];
   return (
-    <div className="grid gap-4">
-      <OrganizationNav />
-      <header className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-semibold">{t("reorg.title")}</h1>
-          <p className="text-sm text-muted">{t("reorg.intro")}</p>
-        </div>
-        <button className="btn btn-primary min-h-11" onClick={() => setEditing("new")}>
-          {t("reorg.new")}
-        </button>
-      </header>
-      <ErrorNote error={list.error} />
-      {items.length === 0 && !list.isLoading && <p className="text-sm text-muted">{t("reorg.none")}</p>}
-      <ul className="grid gap-2">
-        {items.map((r) => (
-          <ReorgRow
-            key={r.id}
-            reorg={r}
-            open={open === r.id}
-            onToggle={() => setOpen(open === r.id ? null : r.id)}
-            onEdit={() => setEditing(r)}
+    <>
+      <PageHeader
+        path={t("budget.org.path")}
+        title={t("reorg.title")}
+        aiuto={t("reorg.intro")}
+        actions={
+          <button className="btn btn-primary min-h-11" onClick={() => setEditing("new")}>
+            {t("reorg.new")}
+          </button>
+        }
+      />
+      <div className="flex max-w-[1100px] flex-col gap-4 px-4 pb-10 md:px-7">
+        <OrganizationNav current="reorgs" />
+        <ErrorNote error={list.error} />
+        {items.length === 0 && !list.isLoading && <p className="text-sm text-muted">{t("reorg.none")}</p>}
+        <ul className="grid gap-2">
+          {items.map((r) => (
+            <ReorgRow
+              key={r.id}
+              reorg={r}
+              open={open === r.id}
+              onToggle={() => setOpen(open === r.id ? null : r.id)}
+              onEdit={() => setEditing(r)}
+            />
+          ))}
+        </ul>
+        {editing && (
+          <ReorgEditor
+            reorg={editing === "new" ? undefined : editing}
+            onClose={() => setEditing(null)}
+            onSaved={(id) => {
+              setEditing(null);
+              setOpen(id);
+            }}
           />
-        ))}
-      </ul>
-      {editing && (
-        <ReorgEditor
-          reorg={editing === "new" ? undefined : editing}
-          onClose={() => setEditing(null)}
-          onSaved={(id) => {
-            setEditing(null);
-            setOpen(id);
-          }}
-        />
-      )}
-    </div>
+        )}
+      </div>
+    </>
   );
 }
 

@@ -57,6 +57,14 @@ type RoleGrant struct {
 }
 
 // Member è una riga dell'elenco dei membri.
+// MemberUnit è un'unità di cui la persona fa parte.
+type MemberUnit struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Kind    string `json:"kind"`
+	Primary bool   `json:"primary"`
+}
+
 type Member struct {
 	ID          string      `json:"id"`
 	DisplayName string      `json:"display_name"`
@@ -71,7 +79,8 @@ type Member struct {
 	Admin       bool        `json:"admin"`
 	Roles       []RoleGrant `json:"roles"`
 	Groups      []Ref       `json:"groups"`
-	Teams       []Ref       `json:"teams"`
+	// Units: le unità di cui la persona fa parte oggi, la principale per prima.
+	Units []MemberUnit `json:"units"`
 	// Origin: chi ha creato il membro (admin | oidc | scim).
 	Origin string `json:"origin"`
 	// SuspendedSource: chi ha deciso la sospensione (admin | idp), solo se sospeso.
@@ -105,22 +114,24 @@ const memberSelect = `
 	                   and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)), '[]'),
 	       coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name, 'system', g.system_kind is not null, 'expires_at', gm.expires_at) order by g.system_kind nulls first, lower(g.name))
 	                 from group_members gm join groups g on g.tenant_id = gm.tenant_id and g.id = gm.group_id where gm.member_id = m.id), '[]'),
-	       coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name) order by lower(t.name))
-	                 from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team' where tm.member_id = m.id), '[]'),
+	       coalesce((select jsonb_agg(jsonb_build_object('id', u.id, 'name', u.name, 'kind', u.kind, 'primary', um.is_primary)
+	                   order by um.is_primary desc, lower(u.name))
+	                 from unit_members um join org_units u on u.tenant_id = um.tenant_id and u.id = um.unit_id
+	                 where um.member_id = m.id and not u.archived and (um.valid_to is null or um.valid_to >= current_date)), '[]'),
 	       (select max(i.expires_at) from invitations i where i.member_id = m.id and i.accepted_at is null and i.revoked_at is null and i.expires_at > now()),
 	       m.created_at, m.origin, m.suspended_source, m.access_until
 	from members m left join accounts a on a.id = m.account_id`
 
 func scanMember(row pgx.Row) (Member, error) {
 	var m Member
-	var roles, groups, teams []byte
+	var roles, groups, units []byte
 	if err := row.Scan(&m.ID, &m.DisplayName, &m.Email, &m.Type, &m.Status, &m.HasAccount, &m.LastLoginAt, &m.HasPassword,
-		&m.SSO, &m.MFA, &roles, &groups, &teams, &m.InviteExpiresAt, &m.CreatedAt, &m.Origin, &m.SuspendedSource, &m.AccessUntil); err != nil {
+		&m.SSO, &m.MFA, &roles, &groups, &units, &m.InviteExpiresAt, &m.CreatedAt, &m.Origin, &m.SuspendedSource, &m.AccessUntil); err != nil {
 		return m, err
 	}
 	_ = json.Unmarshal(roles, &m.Roles)
 	_ = json.Unmarshal(groups, &m.Groups)
-	_ = json.Unmarshal(teams, &m.Teams)
+	_ = json.Unmarshal(units, &m.Units)
 	for _, r := range m.Roles {
 		if r.Admin {
 			m.Admin = true

@@ -9,7 +9,9 @@ test("chi fa cosa: copertura per l'amministratore, anche a 375 px", async ({ pag
   await page.goto("/settings/people?tab=duties");
   const pagina = page.getByTestId("chi-fa-cosa");
   await expect(pagina).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Chi fa cosa" })).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.getByRole("navigation", { name: "Ruoli" }).getByRole("link", { name: "Chi fa cosa" }),
+  ).toHaveAttribute("aria-current", "page");
   // Nei dati di esempio chi crea gli elementi c'è, e lo dice con i nomi.
   const scrivere = page.getByTestId("compito-element_write");
   await expect(scrivere).toHaveAttribute("data-gap", "false");

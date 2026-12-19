@@ -17,7 +17,7 @@ export type Assignment = {
   only_this_unit: boolean;
   from: string;
   until: string | null;
-  origin: "manual" | "idp" | "manager" | "system" | "idp_rule";
+  origin: "manual" | "idp" | "manager" | "system" | "idp_rule" | "emergency";
   reason: string;
   active: boolean;
   can_revoke: boolean;

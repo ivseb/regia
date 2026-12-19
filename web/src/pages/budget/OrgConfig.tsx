@@ -94,7 +94,7 @@ export function OrgStructure({ embedded = false }: { embedded?: boolean }) {
         <PageHeader path={t("budget.org.path")} title={t("budget.org.title")} aiuto={t("budget.org.intro")} />
       )}
       <div className="flex max-w-[1100px] flex-col gap-8 px-4 pb-10 md:px-7">
-        {!embedded && <OrganizationNav />}
+        {!embedded && <OrganizationNav current="chart" />}
         {!embedded && items.length > 0 && (
           <OrganizationChart
             items={items}

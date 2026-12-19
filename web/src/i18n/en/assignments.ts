@@ -32,6 +32,7 @@ export default {
   "assignments.origin.manager": "given by the unit manager",
   "assignments.origin.idp": "from the corporate identity",
   "assignments.origin.system": "from the structure",
+  "assignments.origin.emergency": "emergency access",
   "assignments.visibility.label": "People without assignments see",
   "assignments.visibility.restricted": "Nothing",
   "assignments.visibility.summary": "The published summary",

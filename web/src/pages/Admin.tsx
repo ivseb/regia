@@ -1,7 +1,8 @@
 import { GroupNavigation, useNavigationProfiles } from "./people/GroupNavigation";
 import { usePages } from "../components/Pages";
 import { Responsibilities, DerivedAccess } from "./Responsibilities";
-import { TabRail } from "../TabRail";
+import { OrganizationNav } from "./organization/OrganizationNav";
+import { MemberUnits } from "./organization/MemberUnits";
 // Configurazione → Persone e accessi (piano, passo 15): membri, inviti, sospensioni,
 // reimpostazione di password e MFA, ruoli personalizzati, gruppi, ruoli sugli oggetti e
 // politica di sicurezza. Serve tenant.admin. Le regole stanno nel backend
@@ -45,43 +46,6 @@ import type { SeparationWarning } from "../separationApi";
 import { isMachineRole, roleDescription } from "./systemRoles";
 
 export type AdminTab = "members" | "roles" | "duties" | "groups" | "objects" | "owners" | "identity" | "security";
-export const ADMIN_TABS: AdminTab[] = [
-  "members",
-  "roles",
-  "duties",
-  "groups",
-  "objects",
-  "owners",
-  "identity",
-  "security",
-];
-const TAB_LABELS: Record<AdminTab, string> = {
-  get members() {
-    return tr("settings.admin.tab.membri");
-  },
-  get roles() {
-    return tr("settings.admin.tab.ruoli");
-  },
-  get duties() {
-    return tr("whoDoesWhat.tab");
-  },
-  get groups() {
-    return tr("settings.admin.tab.gruppi");
-  },
-  get objects() {
-    return tr("settings.admin.tab.objects");
-  },
-  get owners() {
-    return tr("owners.tab");
-  },
-  get identity() {
-    return tr("identity.tab");
-  },
-  get security() {
-    return tr("settings.admin.tab.sicurezza");
-  },
-};
-
 const TYPE_LABELS: Record<string, string> = {
   get standard() {
     return tr("settings.admin.memberType.standard");
@@ -141,26 +105,9 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
   return (
     <>
       <PageHeader path={t("settings.path.people")} title={t("settings.admin.peopleAndAccess")} />
-      <TabRail>
-        <div
-          role="tablist"
-          aria-label={t("settings.common.sections")}
-          className="flex gap-6 overflow-x-auto border-b border-hair px-4 md:px-7"
-        >
-          {ADMIN_TABS.map((k) => (
-            <Link
-              key={k}
-              to="/settings/people"
-              search={{ tab: k }}
-              role="tab"
-              aria-selected={tab === k}
-              className={`shrink-0 pb-2.5 no-underline max-md:pt-3 ${tab === k ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`}
-            >
-              {TAB_LABELS[k]}
-            </Link>
-          ))}
-        </div>
-      </TabRail>
+      <div className="px-4 md:px-7">
+        <OrganizationNav current={tab} />
+      </div>
       {tab === "members" && !selected && (
         <div className="flex flex-wrap items-baseline gap-x-2 px-4 pt-3 text-[13px] md:px-7">
           <span>{t("whoDoesWhat.question")}</span>
@@ -994,13 +941,7 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
       <AccessExplainSection id={x.id} />
       <ObjectAccess key={x.id} member={x.id} />
 
-      {x.teams.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <SectionTitle>{t("settings.common.team")}</SectionTitle>
-          <p className="m-0">{x.teams.map((t) => t.name).join(", ")}</p>
-          <span className="text-[12px] text-muted">{t("settings.admin.teamsAreManaged")}</span>
-        </section>
-      )}
+      <MemberUnits units={x.units} memberId={x.id} />
 
       {x.member_type !== "requester" && <SubstitutesSection memberId={x.id} memberName={x.display_name} />}
 

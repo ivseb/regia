@@ -212,7 +212,6 @@ export default {
   "settings.common.gruppo": "Group",
   "settings.admin.addToGroup": "Add to a group…",
   "settings.common.team": "Team",
-  "settings.admin.teamsAreManaged": "Teams are managed in Timesheet → Team.",
   "settings.common.reactivate": "Reactivate",
   "settings.admin.cannotSuspendYourself": "You can't suspend yourself.",
   "settings.admin.suspensionClosesThe":
