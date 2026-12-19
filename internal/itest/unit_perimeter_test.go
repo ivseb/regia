@@ -5,6 +5,7 @@ package itest
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -427,3 +428,33 @@ func TestImplicitAssigneeAndSigner(t *testing.T) {
 	signer.do("GET", "/api/v1/elements/"+key, nil, http.StatusNotFound)
 }
 
+// Chi esce passa anche gli incarichi sulle unità: chi subentra lavora sul reparto, chi lascia non più, e
+// l'incarico vecchio resta revocato con il motivo.
+func TestHandoverMovesUnitAssignments(t *testing.T) {
+	e := newTracEnv(t)
+	ctx := context.Background()
+	dept := e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Reparto tesoreria", "kind": "department"}, http.StatusCreated)["id"].(string)
+	_, key := teamStory(t, e, "Tesorieri", dept, "Chiusura di cassa")
+	var editor string
+	if err := testDB.Owner.QueryRow(ctx, `select id::text from roles where key = 'editor' and tenant_id = $1`, e.tenantID).Scan(&editor); err != nil {
+		t.Fatal(err)
+	}
+	leaving, next := unitMember(t, e, "uscente"), unitMember(t, e, "subentrante")
+	e.admin.do("POST", "/api/v1/org/units/"+dept+"/assignments", map[string]any{"role_id": editor, "member_id": leaving.member, "reason": "PM del reparto"}, http.StatusCreated)
+	leaving.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)
+	path := "/api/v1/admin/members/" + leaving.member + "/handover"
+	items := cList(e.admin.do("GET", path, nil, http.StatusOK)["items"])
+	if !slices.ContainsFunc(items, func(v any) bool { return cObj(v)["kind"] == "assignment" && cObj(v)["title"] == "Reparto tesoreria" }) {
+		t.Fatalf("l'incarico sul reparto non è tra le consegne: %v", items)
+	}
+	moved := e.admin.do("POST", path, map[string]any{"to": next.member, "kinds": []string{"assignment"}, "reason": "Cambio di ruolo"}, http.StatusOK)
+	if cObj(moved["moved"])["assignment"] != float64(1) {
+		t.Fatalf("incarichi passati: %v", moved)
+	}
+	next.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)
+	leaving.do("GET", "/api/v1/elements/"+key, nil, http.StatusNotFound)
+	var reason string
+	if err := testDB.Owner.QueryRow(ctx, `select revoke_reason from role_assignments where member_id = $1 and unit_id = $2`, leaving.member, dept).Scan(&reason); err != nil || reason != "Cambio di ruolo" {
+		t.Fatalf("revoca dell'incarico vecchio: %q (%v)", reason, err)
+	}
+}

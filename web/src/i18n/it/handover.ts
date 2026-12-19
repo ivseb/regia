@@ -3,7 +3,8 @@ import type { Source } from "../types";
 
 export default {
   // passaggio di consegne
-  "handover.page.niente": "Non resta niente senza responsabile: nessun ruolo, approvazione, team, spazio o delega.",
+  "handover.page.niente":
+    "Non resta niente senza responsabile: nessun ruolo, incarico, approvazione, team, spazio o delega.",
   "handover.page.titolo": {
     one: "Sospendendo {who} resta senza responsabile {count} cosa:",
     other: "Sospendendo {who} restano senza responsabile {count} cose:",
@@ -15,11 +16,13 @@ export default {
   "handover.page.kind.team": "Team che guida",
   "handover.page.kind.space": "Spazi di cui è responsabile",
   "handover.page.kind.unit": "Unità organizzative che dirige",
+  "handover.page.kind.assignment": "Incarichi sulle unità",
   "handover.page.kind.review_team": "Team valutatori che guida",
   "handover.page.kind.config": "Deleghe della configurazione",
   "handover.page.kind.delegation": "Sostituzioni in cui fa da sostituto",
   "handover.page.ruolo": "{role} di «{title}» ({type})",
   "handover.page.passo": "«{title}», passo {step}",
+  "handover.page.incarico": "{role} su «{unit}»",
   "handover.page.delegateArea": "{area}: tutta l'area",
   "handover.page.delegateSubject": "{area}: {key}",
   "handover.page.sostituto": "sostituisce {who} fino al {until}",

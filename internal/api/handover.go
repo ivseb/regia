@@ -152,6 +152,11 @@ func (s *Server) applyHandover(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			err = exec(k)
 		case handover.KindUnit:
 			err = exec(k)
+		case handover.KindAssignment:
+			var n int
+			if n, err = handover.MoveAssignments(ctx, tx, from, to, actor.MemberID, reason); err == nil && n > 0 {
+				res.Moved[k] += n
+			}
 		case handover.KindReviewTeam:
 			err = exec(k)
 		case handover.KindConfig:

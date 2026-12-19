@@ -77,3 +77,21 @@ func MoveConfigOwners(ctx context.Context, tx pgx.Tx, from, to string) (int, err
 	}
 	return moved + int(tag.RowsAffected()), nil
 }
+
+// MoveAssignments passa a chi subentra gli incarichi su un'unità (stesso ruolo, unità, sotto-unità e scadenza;
+// se ne ha già uno uguale non si raddoppia) e revoca quelli di chi lascia, con il motivo. Dice quanti ne sono passati.
+func MoveAssignments(ctx context.Context, tx pgx.Tx, from, to, by, reason string) (int, error) {
+	if _, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, role_id, member_id, unit_id, include_sub, expires_at, origin, reason, granted_by)
+		select ra.tenant_id, ra.role_id, $2, ra.unit_id, ra.include_sub, ra.expires_at, 'manual', $4, nullif($3, '')::uuid
+		from role_assignments ra
+		where ra.member_id = $1 and ra.unit_id is not null and ra.revoked_at is null and ra.origin <> 'idp'
+		  and assignment_active(ra.valid_from, ra.expires_at)
+		  and not exists (select from role_assignments x where x.member_id = $2 and x.unit_id = ra.unit_id and x.role_id = ra.role_id
+		    and x.revoked_at is null and assignment_active(x.valid_from, x.expires_at))`, from, to, by, reason); err != nil {
+		return 0, err
+	}
+	tag, err := tx.Exec(ctx, `update role_assignments set expires_at = greatest(now(), valid_from), revoked_at = now(),
+		revoked_by = nullif($2, '')::uuid, revoke_reason = $3
+		where member_id = $1 and unit_id is not null and revoked_at is null and origin <> 'idp' and assignment_active(valid_from, expires_at)`, from, by, reason)
+	return int(tag.RowsAffected()), err
+}

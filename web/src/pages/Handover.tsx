@@ -17,7 +17,17 @@ import type { Key } from "../i18n/core";
 import { ConfirmButton } from "./adminUi";
 
 type Kind =
-  "role" | "control" | "approval" | "body" | "team" | "space" | "unit" | "review_team" | "config" | "delegation";
+  | "role"
+  | "control"
+  | "approval"
+  | "body"
+  | "team"
+  | "space"
+  | "unit"
+  | "assignment"
+  | "review_team"
+  | "config"
+  | "delegation";
 
 export type HandoverItem = {
   kind: Kind;
@@ -46,6 +56,7 @@ const KINDS: Kind[] = [
   "team",
   "space",
   "unit",
+  "assignment",
   "review_team",
   "config",
   "delegation",
@@ -102,6 +113,8 @@ function itemText(it: HandoverItem): string {
             });
     case "approval":
       return tr("handover.page.passo", { title: it.title, step: it.detail ?? "" });
+    case "assignment":
+      return tr("handover.page.incarico", { role: it.detail ?? "", unit: it.title });
     case "config":
       return it.title
         ? tr("handover.page.delegateSubject", { area: tr(`owners.area.${it.detail}` as Key), key: it.key })

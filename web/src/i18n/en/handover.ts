@@ -3,7 +3,8 @@ import type { Translation } from "../types";
 import type it from "../it/handover";
 
 export default {
-  "handover.page.niente": "Nothing is left without an owner: no roles, approvals, teams, spaces or delegations.",
+  "handover.page.niente":
+    "Nothing is left without an owner: no roles, assignments, approvals, teams, spaces or delegations.",
   "handover.page.titolo": {
     one: "Suspending {who} leaves {count} thing without an owner:",
     other: "Suspending {who} leaves {count} things without an owner:",
@@ -15,11 +16,13 @@ export default {
   "handover.page.kind.team": "Teams they lead",
   "handover.page.kind.space": "Spaces they own",
   "handover.page.kind.unit": "Organizational units they manage",
+  "handover.page.kind.assignment": "Assignments on units",
   "handover.page.kind.review_team": "Review teams they lead",
   "handover.page.kind.config": "Configuration delegations",
   "handover.page.kind.delegation": "Substitutions where they are the substitute",
   "handover.page.ruolo": "{role} of “{title}” ({type})",
   "handover.page.passo": "“{title}”, step {step}",
+  "handover.page.incarico": "{role} on “{unit}”",
   "handover.page.delegateArea": "{area}: the whole area",
   "handover.page.delegateSubject": "{area}: {key}",
   "handover.page.sostituto": "substitutes {who} until {until}",
