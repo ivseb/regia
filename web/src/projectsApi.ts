@@ -1073,7 +1073,8 @@ export const projectKeys = {
   changeRequests: (ref: string) => ["project-change-requests", ref] as const,
   ofRequest: (ref: string) => ["request-project", ref] as const,
   supplier: (id: string) => ["plan-item-supplier", id] as const,
-  programs: ["programs"] as const,
+  // Non «programs»: quella chiave è del riepilogo del perimetro (programsApi.overview), con un'altra forma.
+  programs: ["project-programs"] as const,
   program: (ref: string) => ["program", ref] as const,
   portfolio: (closed: boolean) => ["projects-portfolio", closed] as const,
   application: (ref: string) => ["application-projects", ref] as const,
