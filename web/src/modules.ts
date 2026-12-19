@@ -217,9 +217,6 @@ export function pathInProfile(me: Me | undefined | null, path: string): boolean 
   const tenant = me?.active_tenant;
   const admin = tenant?.permissions?.some((p) => p === "*" || p === "tenant.admin");
   if (admin) return true;
-  const visible = tenant?.navigation_modules;
-  const key = moduleOfPath(path.split(/[?#]/)[0]);
-  if (key && visible?.length && !cveOnly(me) && !visible.includes(key)) return false;
   if (!isAuditorProfile(me)) return true;
   return AUDITOR_PATHS.some((b) => under(path, b));
 }

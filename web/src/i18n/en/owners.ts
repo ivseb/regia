@@ -3,7 +3,6 @@ import type { Translation } from "../types";
 import type it from "../it/owners";
 
 export default {
-  "owners.tab": "Owners",
   "owners.path": "Configuration · People",
   "owners.title": "Configuration owners",
   "owners.intro":

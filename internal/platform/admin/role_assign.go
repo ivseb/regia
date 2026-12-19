@@ -52,7 +52,7 @@ func (s *Service) AssignUntil(ctx context.Context, a Actor, roleID, memberID, gr
 	warnings := []separation.Warning{}
 	err := s.tx(ctx, a, func(tx pgx.Tx) error {
 		var exists bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments where role_id = $1 and space_id is null and element_id is null and unit_id is null
+		if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments where role_id = $1 and space_id is null and element_id is null and unit_id is null and discovery_id is null and config_kind is null
 			and member_id is not distinct from $2::uuid and group_id is not distinct from $3::uuid)`,
 			roleID, sqlval.NullableTrim(memberID), sqlval.NullableTrim(groupID)).Scan(&exists); err != nil {
 			return err

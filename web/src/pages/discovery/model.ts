@@ -10,7 +10,16 @@ export function useD() {
   return (k: Label) => t(("discovery." + k) as Key);
 }
 export type Access = "owner" | "read" | "edit" | "publish" | "admin";
-export type Person = { id: string; name: string; access: Access };
+export type Person = {
+  id: string;
+  holder_id: string;
+  kind: "member" | "group" | "unit";
+  name: string;
+  access: Access;
+  reason: string;
+  until: string | null;
+};
+export type Creator = { id: string; name: string; access: string };
 export type Head = {
   id: string;
   rev: number;
@@ -26,7 +35,7 @@ export type Index = {
   admin: boolean;
   create: boolean;
   repositories?: string[];
-  creators?: Person[];
+  creators?: Creator[];
 };
 export type Source = {
   id: string;

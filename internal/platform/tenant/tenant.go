@@ -118,6 +118,9 @@ func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
 		if err := ensureExternalReviewer(ctx, tx, lang); err != nil {
 			return err
 		}
+		if err := ensureDiscoveryRoles(ctx, tx, lang); err != nil {
+			return err
+		}
 		for _, r := range rbac.ImplicitUnitRoles {
 			if _, err := tx.Exec(ctx, "insert into roles (tenant_id, key, name, permissions, scopes, delegable) values ($1, $2, $3, $4, '{unit}', $5)",
 				out.TenantID, r.Key, i18n.Name(lang, r.Name), r.Permissions, slices.Contains(rbac.DelegableRoles, r.Key)); err != nil {
@@ -303,7 +306,7 @@ func Provision(ctx context.Context, d *db.DB, slug string, ps []Provisioner) err
 		err := tx.QueryRow(ctx, `select t.id, ra.member_id from tenants t
 			join roles r on r.tenant_id = t.id and r.key = 'tenant_admin'
 			join role_assignments ra on ra.tenant_id = t.id and ra.role_id = r.id and ra.member_id is not null
-				and ra.space_id is null and ra.element_id is null and ra.unit_id is null
+				and ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
 			where t.slug = $1 order by ra.created_at limit 1`, slug).Scan(&tenantID, &adminID)
 		if err != nil {
 			return fmt.Errorf("tenant %q inesistente o senza amministratore", slug)
@@ -324,6 +327,9 @@ func Provision(ctx context.Context, d *db.DB, slug string, ps []Provisioner) err
 			}
 		}
 		if err := ensureExternalReviewer(ctx, tx, lang); err != nil {
+			return err
+		}
+		if err := ensureDiscoveryRoles(ctx, tx, lang); err != nil {
 			return err
 		}
 		for _, p := range ps {

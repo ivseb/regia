@@ -94,7 +94,7 @@ func (s *Service) ListGroups(ctx context.Context, tenantID string) ([]Group, err
 			            where gm.group_id = g.id and m.status <> 'anonymized'), '[]'),
 			  coalesce((select jsonb_agg(jsonb_build_object('assignment_id', ra.id, 'id', r.id, 'name', r.name) order by lower(r.name))
 			            from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			            where ra.group_id = g.id and ra.space_id is null and ra.element_id is null and ra.unit_id is null), '[]'),
+			            where ra.group_id = g.id and ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null), '[]'),
 			  `+usageSQL+`
 			from groups g
 			order by g.system_kind is null, lower(g.name)`)

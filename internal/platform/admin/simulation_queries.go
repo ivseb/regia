@@ -24,7 +24,7 @@ const simulablePeopleSQL = `
 	            from role_assignments ra
 	            join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 	            left join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
-	            where ra.space_id is null and ra.element_id is null and ra.unit_id is null
+	            where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
 	                  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)), '[]'),
 	  coalesce((select jsonb_agg(jsonb_build_object('key', q.key, 'name', q.name, 'elements', q.n) order by q.name)
 	            from (select sr.key, sr.name, count(distinct sh.element_id) n

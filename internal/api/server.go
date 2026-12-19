@@ -798,10 +798,9 @@ type activeTenant struct {
 	// Modules: chiave del modulo → acceso (tutti accesi se il tenant non ha scelto).
 	Modules map[string]bool `json:"modules"`
 	// MenuProfile: «auditor» per il revisore (menu ridotto ai moduli di controllo), vuoto altrimenti.
-	NavigationModules []string `json:"navigation_modules,omitempty"`
-	MenuProfile       string   `json:"menu_profile"`
-	CVEOnly           bool     `json:"cve_only,omitempty"`
-	CVEFeatures       []string `json:"cve_features"`
+	MenuProfile string   `json:"menu_profile"`
+	CVEOnly     bool     `json:"cve_only,omitempty"`
+	CVEFeatures []string `json:"cve_features"`
 	// Config: aree e oggetti di configurazione di cui la persona è responsabile (incarichi di gestore e
 	// permessi d'area). Vuoto per chi amministra, che vede tutto: serve al menu e all'indice.
 	Config []engine.ConfigMineArea `json:"config"`

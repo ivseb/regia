@@ -29,7 +29,7 @@ const listSQL = `select ra.id::text, r.id::text, r.name,
 	left join groups g on g.id = ra.group_id
 	left join org_units hu on hu.id = ra.holder_unit_id
 	left join org_units u on u.id = ra.unit_id
-	where ra.space_id is null and ra.element_id is null `
+	where ra.space_id is null and ra.element_id is null and ra.discovery_id is null and ra.config_kind is null `
 
 func list(ctx context.Context, tx pgx.Tx, a engine.Actor, where string, arg string) ([]Assignment, error) {
 	rows, err := tx.Query(ctx, listSQL+where+` order by assignment_active(ra.valid_from, ra.expires_at) desc, r.name, ra.valid_from desc`,

@@ -154,14 +154,14 @@ func (s *Service) IdP(ctx context.Context, tenantID string) (*IdPOverview, error
 		if err := tx.QueryRow(ctx, `select coalesce(array_agg(r.name order by r.name), '{}') from role_assignments ra
 			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 			join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
-			where g.system_kind = 'all_members' and ra.space_id is null and ra.element_id is null and ra.unit_id is null`).Scan(&out.AllMembersRoles); err != nil {
+			where g.system_kind = 'all_members' and ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null`).Scan(&out.AllMembersRoles); err != nil {
 			return err
 		}
 		return tx.QueryRow(ctx, `select count(*) from members m where m.status in ('active', 'invited')
 			and exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			            where ra.member_id = m.id and ra.space_id is null and ra.element_id is null and ra.unit_id is null and r.key = 'viewer')
+			            where ra.member_id = m.id and ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and r.key = 'viewer')
 			and not exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			                where ra.space_id is null and ra.element_id is null and ra.unit_id is null and coalesce(r.key, '') <> 'viewer'
+			                where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and coalesce(r.key, '') <> 'viewer'
 			                  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))`).Scan(&out.OnlyViewer)
 	})
 	return out, err

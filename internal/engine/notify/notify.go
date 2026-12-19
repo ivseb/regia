@@ -106,7 +106,7 @@ const canReadSQL = `(program_notice_allowed($1,m.id) and conf_can_see((select e.
   and (element_space_read($1, m.id) = 1 or element_space_read($1, m.id) = 0 and (
 	exists (select 1 from role_assignments ra
 		join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-		where ra.space_id is null and ra.element_id is null and ra.unit_id is null
+		where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
 		  and assignment_active(ra.valid_from, ra.expires_at)
 		  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)
 		  and ro.permissions && array['*', 'element.read'])

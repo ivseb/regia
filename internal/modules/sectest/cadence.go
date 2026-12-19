@@ -405,7 +405,7 @@ func (s *Service) recipients(ctx context.Context, tx pgx.Tx, appID string) ([]st
 			where a.element_id = $1 and t.manager_id is not null
 		union
 		select m.id::text from members m where m.status = 'active' and exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and 'devsecops.vuln' = any(r.permissions) and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))`, appID)
+			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and 'devsecops.vuln' = any(r.permissions) and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))`, appID)
 	if err != nil {
 		return nil, err
 	}

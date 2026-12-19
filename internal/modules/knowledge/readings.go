@@ -258,10 +258,10 @@ func resolveAudience(ctx context.Context, tx pgx.Tx, spaceID string, aud []Audie
 			union
 			select e from aud cross join lateral group_effective_members(aud.ref_id) as e where aud.kind = 'group'
 			union
-			select ra.member_id from aud join role_assignments ra on ra.role_id = aud.ref_id and ((ra.space_id is null and ra.element_id is null and ra.unit_id is null) or ra.space_id = $1)
+			select ra.member_id from aud join role_assignments ra on ra.role_id = aud.ref_id and ((ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null) or ra.space_id = $1)
 			 where aud.kind = 'role' and ra.member_id is not null
 			union
-			select e from aud join role_assignments ra on ra.role_id = aud.ref_id and ((ra.space_id is null and ra.element_id is null and ra.unit_id is null) or ra.space_id = $1)
+			select e from aud join role_assignments ra on ra.role_id = aud.ref_id and ((ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null) or ra.space_id = $1)
 			 cross join lateral group_effective_members(ra.group_id) as e where aud.kind = 'role' and ra.group_id is not null
 		)
 		select m.id::text, m.display_name from people p

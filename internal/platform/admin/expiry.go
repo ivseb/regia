@@ -46,7 +46,7 @@ func ensureLastingAdmin(ctx context.Context, tx pgx.Tx) error {
 		  and exists (
 			select 1 from role_assignments ra
 			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.expires_at is null
+			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and ra.expires_at is null
 			  and r.permissions && array['*', 'tenant.admin']
 			  and (ra.member_id = m.id
 			       or ra.group_id in (select member_groups(m.id))
@@ -109,7 +109,7 @@ func (s *Service) SetAssignmentExpiry(ctx context.Context, a Actor, assignmentID
 		var perms []string
 		var maxDays *int
 		if err := tx.QueryRow(ctx, `select ra.role_id, ra.member_id, ra.group_id, r.permissions, r.expiry_max_days from role_assignments ra
-			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id where ra.id = $1 and ra.space_id is null and ra.element_id is null for update of ra`, assignmentID).
+			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id where ra.id = $1 and ra.space_id is null and ra.element_id is null and ra.discovery_id is null and ra.config_kind is null for update of ra`, assignmentID).
 			Scan(&roleID, &memberID, &groupID, &perms, &maxDays); err != nil {
 			return notFound(err)
 		}
@@ -206,7 +206,7 @@ func (s *Service) ListExpiring(ctx context.Context, tenantID string, days int) (
 			left join members m on m.tenant_id = ra.tenant_id and m.id = ra.member_id
 			left join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
 			left join members sb on sb.tenant_id = ra.tenant_id and sb.id = ra.expiry_set_by
-			where ra.element_id is null and ra.expires_at is not null and ra.expires_at < now() + make_interval(days => $1)
+			where ra.element_id is null and ra.discovery_id is null and ra.config_kind is null and ra.expires_at is not null and ra.expires_at < now() + make_interval(days => $1)
 			union all
 			select 'group', m.id, m.display_name, g.id, g.name, null::uuid, '', gm.expires_at, coalesce(sb.display_name, ''), null::uuid
 			from group_members gm join members m on m.tenant_id = gm.tenant_id and m.id = gm.member_id

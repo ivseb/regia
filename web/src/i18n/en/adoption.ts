@@ -2,19 +2,9 @@
 import type { Source } from "../types";
 
 export default {
-  "adoption.navigation": "Navigation profile",
-  "adoption.navFind": "Select a group to customize its menu.",
-  "adoption.navLink": "Customize group menus in People and access",
-  "adoption.navHelp":
-    "Choose areas for navigation and page search. Multiple groups combine their menus. Permissions stay unchanged and administrators retain full navigation.",
-  "adoption.navDefault": "Usual role menu",
-  "adoption.navCustom": "Custom menu",
-  "adoption.navSave": "Save menu",
-  "adoption.navReset": "Reset to usual menu",
   "adoption.reception": "Pipeline delivery and data recovery",
   "adoption.pilot": "CVE operating scope",
-  "adoption.intro":
-    "Restrict CVE pilot workflows, including API access. Customize group menus in People and access. Administrators retain all functions.",
+  "adoption.intro": "Restrict CVE pilot workflows, including API access. Administrators retain all functions.",
   "adoption.chooseFeatures": "Which other features should be available?",
   "adoption.featureExplanation":
     "Clear all choices to focus on CVEs only. CAB requires changes. Disabling changes disables CAB as well.",

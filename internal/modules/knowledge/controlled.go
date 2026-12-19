@@ -153,7 +153,7 @@ func memberCanRead(ctx context.Context, tx pgx.Tx, spaceID, memberID string) (bo
 			space_access($1, $2::uuid) && array['*', 'element.read', 'element.write']
 			or (not space_restricted($1) and exists (
 				select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-				where ra.space_id is null and ra.element_id is null and ra.unit_id is null and r.permissions && array['*', 'element.read']
+				where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and r.permissions && array['*', 'element.read']
 				  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $2::uuid))))`,
 		spaceID, memberID).Scan(&ok)
 	return ok, err

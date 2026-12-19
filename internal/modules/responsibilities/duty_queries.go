@@ -27,12 +27,12 @@ func LoadDutyHolders(ctx context.Context, tx pgx.Tx) ([]DutyHolder, error) {
 		select m.id::text, m.display_name,
 		  coalesce((select array_agg(distinct p) from (
 		    select unnest(r.permissions) p from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		    where ra.space_id is null and ra.element_id is null and ra.unit_id is null and not (r.permissions && array['*']) and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)
+		    where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and not (r.permissions && array['*']) and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)
 		    union all
 		    select 'area:' || co.area from config_assignments co
 		    where co.kind = '' and assignment_held(co.member_id, co.group_id, co.holder_unit_id, m.id)) x), '{}'),
 		  exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		    where ra.space_id is null and ra.element_id is null and ra.unit_id is null and r.permissions && array['*', 'tenant.admin'] and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))
+		    where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and r.permissions && array['*', 'tenant.admin'] and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))
 		from members m
 		where m.status = 'active' and m.member_type <> 'supplier'
 		order by lower(m.display_name)`)

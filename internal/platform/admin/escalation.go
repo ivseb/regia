@@ -78,7 +78,7 @@ func rolePerms(ctx context.Context, tx pgx.Tx, roleIDs []string) ([]string, erro
 const groupGrantSQL = `select coalesce(array_agg(distinct p), '{}') from (
 		select unnest(r.permissions) p from role_assignments ra
 		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.group_id = any($1::uuid[])) x`
+		where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and ra.group_id = any($1::uuid[])) x`
 
 func groupPerms(ctx context.Context, tx pgx.Tx, groupIDs []string) ([]string, error) {
 	var out []string

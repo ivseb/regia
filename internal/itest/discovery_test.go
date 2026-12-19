@@ -55,7 +55,7 @@ func TestDiscoveryIsolationAndPublication(t *testing.T) {
 	url := path + "/" + id
 	stranger.do("GET", url, nil, 404)
 	a.do("GET", url, nil, 404)
-	post(owner, url, 1, "invite", map[string]any{"member": reader.member, "access": "read"}, 200)
+	post(owner, url, 1, "invite", map[string]any{"member": reader.member, "access": "read", "reason": "Prova di accesso"}, 200)
 	post(owner, url, 1, "archive", nil, 409)
 	post(reader, url, 2, "seen", nil, 200)
 	doc := map[string]any{"kind": "interview", "title": "Private 7171", "text": "Nota riservata A-3435", "private": true}
@@ -92,7 +92,7 @@ func TestDiscoveryIsolationAndPublication(t *testing.T) {
 	if strings.Contains(stranger.raw("/api/v1/elements/"+keys[0].(string), 404), "Pilota") {
 		t.Fatal("richiesta esposta")
 	}
-	post(owner, url, 8, "revoke", map[string]any{"member": reader.member}, 200)
+	post(owner, url, 8, "revoke", map[string]any{"member": reader.member, "reason": "Prova di revoca"}, 200)
 	reader.do("GET", url, nil, 404)
 	reader.do("GET", url+"/history/"+pub, nil, 404)
 	post(reader, url+"/assist", 9, "ask", map[string]any{"consent": true, "selected": []string{pub + ":1"}}, 404)
@@ -246,7 +246,7 @@ func TestDiscoveryContextRevocation(t *testing.T) {
 	}
 	one, two := create("Fatturazione"), create("Fatturazione accordi")
 	grant := func(url string) {
-		post(admin, url, 1, "invite", map[string]any{"member": reader.member, "access": "read"}, 200)
+		post(admin, url, 1, "invite", map[string]any{"member": reader.member, "access": "read", "reason": "Prova di accesso"}, 200)
 	}
 	grant(one)
 	preview := func() map[string]any {
@@ -265,7 +265,7 @@ func TestDiscoveryContextRevocation(t *testing.T) {
 	run := map[string]any{"kind": "auto", "private": true, "consent": true, "mapping": map[string]string{"snapshot": snapshot["snapshot"].(string)}}
 	post(reader, one+"/assist", 2, "vision", run, 200)
 	post(reader, one+"/assist", 2, "explore", map[string]any{"kind": "auto", "private": true, "mapping": map[string]string{"repo": "@auto"}}, 403)
-	post(admin, two, 3, "revoke", map[string]any{"member": reader.member}, 200)
+	post(admin, two, 3, "revoke", map[string]any{"member": reader.member, "reason": "Prova di revoca"}, 200)
 	post(reader, one+"/assist", 2, "vision", run, 409)
 	if out := fmt.Sprint(preview()); strings.Contains(out, "accordi") || strings.Contains(out, "CONFERMATO") {
 		t.Fatal(out)
@@ -290,7 +290,7 @@ func TestDiscoveryContextRevocation(t *testing.T) {
 	rev := func(url string) int {
 		return int(admin.do("GET", url, nil, 200)["space"].(map[string]any)["rev"].(float64))
 	}
-	post(admin, two, rev(two), "invite", map[string]any{"member": reader.member, "access": "read"}, 200)
+	post(admin, two, rev(two), "invite", map[string]any{"member": reader.member, "access": "read", "reason": "Prova di accesso"}, 200)
 	look := func() string {
 		return fmt.Sprint(post(reader, one+"/assist", rev(one), "explore", map[string]any{"kind": "auto", "private": true}, 200))
 	}
@@ -298,7 +298,7 @@ func TestDiscoveryContextRevocation(t *testing.T) {
 		t.Fatal("la Vision condivisa da tutti non entra nel contesto")
 	}
 	other := e.member("altro", tenant.MemberInput{Roles: []string{"editor"}})
-	post(admin, one, rev(one), "invite", map[string]any{"member": other.member, "access": "read"}, 200)
+	post(admin, one, rev(one), "invite", map[string]any{"member": other.member, "access": "read", "reason": "Prova di accesso"}, 200)
 	if strings.Contains(look(), "CONFERMATO") {
 		t.Fatal("la Vision di un Discovery che un membro non vede entra nella bozza comune")
 	}

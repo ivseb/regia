@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"regia/internal/engine"
 	dsc "regia/internal/modules/discovery"
+	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"slices"
 	"strings"
@@ -46,31 +47,10 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 		}
 		err = dsc.SetArchived(ctx, tx, id, in.Action == "archive")
 	case "invite", "revoke":
-		if !managesDiscovery(h) || !engine.IsUUID(in.Member) {
+		if !managesDiscovery(h) {
 			return nil, engine.ErrForbidden
 		}
-		meta["member"] = in.Member
-		if in.Action == "revoke" {
-			err = dsc.RemoveMember(ctx, tx, id, in.Member)
-		} else {
-			if !slices.Contains([]string{"read", "edit", "publish"}, in.Access) {
-				return nil, engine.ErrForbidden
-			}
-			if err = e.member(tx, in.Member); err != nil {
-				return nil, err
-			}
-			meta["access"] = in.Access
-			changed, x := dsc.InviteMember(ctx, tx, id, in.Member, in.Access)
-			if x != nil {
-				return nil, x
-			}
-			if changed != 1 {
-				return nil, engine.ErrConflict
-			}
-		}
-		if err == nil {
-			err = dsc.DeleteMemberSummaries(ctx, tx, id, in.Member)
-		}
+		err = s.discoveryAccess(tx, e, h, in, meta)
 	case "source":
 		if !dsc.Valid(in.Title, 240) || !dsc.Valid(in.Text, 300000) || !slices.Contains([]string{"interview", "note", "document", "minutes"}, in.Kind) {
 			return nil, engine.InvalidValue("source", "Verifica titolo e contenuto della fonte.")
@@ -242,4 +222,60 @@ func (s *Server) discoveryContext(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 		return map[string]any{"matches": visible}, nil
 	}
 	return nil, fmt.Errorf("%w", engine.ErrNotFound)
+}
+
+// discoveryAccess dà o toglie un incarico sulla Discovery: chi lo tiene, il livello, il motivo e le date
+// finiscono nel registro come per gli altri incarichi.
+func (s *Server) discoveryAccess(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest, meta map[string]any) error {
+	holder := dsc.Holder{Member: in.Member, Group: in.Group, Unit: in.HolderUnit}
+	payload := map[string]any{"discovery_id": h.ID, "reason": strings.TrimSpace(in.Reason)}
+	if in.Action == "revoke" {
+		if in.ID == "" {
+			// Senza un incarico preciso si chiudono tutti quelli del titolare.
+			if err := dsc.RevokeHolder(e.ctx, tx, e.actor, h.ID, holder, in.Reason); err != nil {
+				return err
+			}
+			if err := e.assignmentRecord(tx, "assignment.revoke", h.ID, holder, payload); err != nil {
+				return err
+			}
+		} else {
+			gone, err := dsc.Revoke(e.ctx, tx, e.actor, h.ID, in.ID, in.Reason)
+			if err != nil {
+				return err
+			}
+			holder = gone.Holder
+			payload["role_id"] = gone.RoleID
+			meta["assignment"] = in.ID
+			if err = e.assignmentRecord(tx, "assignment.revoke", in.ID, holder, payload); err != nil {
+				return err
+			}
+		}
+	} else {
+		if !slices.Contains([]string{"read", "edit", "publish"}, in.Access) {
+			return engine.ErrForbidden
+		}
+		if in.Member != "" {
+			if err := e.member(tx, in.Member); err != nil {
+				return err
+			}
+		}
+		granted, err := dsc.Assign(e.ctx, tx, e.actor, h.ID, dsc.Grant{Holder: holder, Access: in.Access, Reason: in.Reason, Until: in.Until})
+		if err != nil {
+			return err
+		}
+		payload["role_id"], payload["until"], payload["origin"] = granted.RoleID, in.Until, "manual"
+		meta["access"], meta["assignment"] = in.Access, granted.ID
+		if err = e.assignmentRecord(tx, "assignment.create", granted.ID, holder, payload); err != nil {
+			return err
+		}
+	}
+	meta["holder"] = map[string]string{"member": holder.Member, "group": holder.Group, "unit": holder.Unit}
+	meta["reason"] = payload["reason"]
+	return dsc.ForgetSummaries(e.ctx, tx, h.ID, holder)
+}
+
+func (e *discoveryEnv) assignmentRecord(tx pgx.Tx, action, id string, h dsc.Holder, payload map[string]any) error {
+	payload["member_id"], payload["group_id"], payload["holder_unit_id"] = h.Member, h.Group, h.Unit
+	return audit.Append(e.ctx, tx, audit.Event{ActorAccountID: e.actor.AccountID, ActorMemberID: e.actor.MemberID, IP: e.actor.IP,
+		Action: action, EntityType: "role_assignment", EntityID: id, Payload: payload})
 }

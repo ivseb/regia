@@ -1,73 +1,48 @@
 import { Select } from "../../select";
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { call, type Member } from "../../api";
-import { ErrorNote } from "../../ui";
-import { useD, type Desk, type Change, type Access, type Index } from "./model";
+import { useState } from "react";
+import { Invite } from "./Invite";
+import { Picker } from "./Picker";
+import { day, useD, type Desk, type Change, type Access, type Index } from "./model";
 
-function Picker({ select, busy, exclude }: { select: (person: string) => void; busy: boolean; exclude: string[] }) {
-  const t = useD();
-  const [value, set] = useState(""),
-    [query, search] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => search(value.trim()), 230);
-    return () => clearTimeout(timer);
-  }, [value]);
-  const result = useQuery({
-    queryKey: ["discovery-people", query],
-    enabled: query.length >= 2,
-    gcTime: 0,
-    retry: false,
-    queryFn: () => call<{ items: Member[] }>("GET", "/members?limit=30&q=" + encodeURIComponent(query)),
-  });
-  const options = result.data?.items
-    ?.filter((p) => p.member_type === "standard" && !p.service && !exclude.includes(p.id))
-    .slice(0, 10);
-  return (
-    <div className="ds-stack">
-      <label>
-        {t("member")}
-        <input className="field" value={value} onChange={(e) => set(e.target.value)} />
-      </label>
-      {query === value.trim() &&
-        options?.map((p) => (
-          <button
-            type="button"
-            className="btn ds-fit"
-            key={p.id}
-            disabled={busy}
-            onClick={() => {
-              select(p.id);
-              set("");
-            }}
-          >
-            + {p.display_name}
-          </button>
-        ))}
-      {options?.length === 0 && <small>{t("noMatch")}</small>}
-      <ErrorNote error={result.error} />
-    </div>
-  );
-}
 const choices: Access[] = ["read", "edit", "publish"];
 export function People({ d }: { d: Desk }) {
   const t = useD(),
-    [access, set] = useState<Access>("read");
+    [reason, setReason] = useState("");
+  const frozen = d.busy || d.view.space.archived;
+  const change = (ch: Change) => d.save({ ...ch, reason: reason.trim() }, () => setReason(""));
   return (
     <section className="ds-stack">
       <h2>{t("people")}</h2>
       <p>{t("peopleHint")}</p>
+      {d.manage && (
+        <label>
+          {t("reason")}
+          <input className="field" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <small>{t("reasonHint")}</small>
+        </label>
+      )}
       {d.view.people.map((p) => (
-        <div key={p.id} className="ds-line">
+        <div key={p.kind + p.id} className="ds-line">
           <strong>{p.name}</strong>
           {d.manage && p.access !== "owner" ? (
             <div className="ds-flex">
+              {p.until && (
+                <small>
+                  {t("until")} {day(p.until)}
+                </small>
+              )}
               <Select
                 aria-label={t("access") + " · " + p.name}
                 className="field"
-                disabled={d.busy || d.view.space.archived}
+                disabled={frozen || !reason.trim()}
                 value={p.access}
-                onChange={(ev) => d.save({ action: "invite", member: p.id, access: ev.target.value })}
+                onChange={(ev) =>
+                  change({
+                    action: "invite",
+                    [p.kind === "unit" ? "holder_unit" : p.kind]: p.holder_id,
+                    access: ev.target.value,
+                  })
+                }
               >
                 {choices.map((a) => (
                   <option key={a} value={a}>
@@ -75,7 +50,11 @@ export function People({ d }: { d: Desk }) {
                   </option>
                 ))}
               </Select>
-              <button className="ds-link" disabled={d.busy} onClick={() => d.save({ action: "revoke", member: p.id })}>
+              <button
+                className="ds-link"
+                disabled={frozen || !reason.trim()}
+                onClick={() => change({ action: "revoke", id: p.id })}
+              >
                 {t("revoke")}
               </button>
             </div>
@@ -84,26 +63,7 @@ export function People({ d }: { d: Desk }) {
           )}
         </div>
       ))}
-      {d.manage && d.edit && (
-        <div className="ds-card ds-stack">
-          <h3>{t("invite")}</h3>
-          <label>
-            {t("access")}
-            <Select className="field" value={access} onChange={(e) => set(e.target.value as Access)}>
-              {choices.map((a) => (
-                <option key={a} value={a}>
-                  {t(a)}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <Picker
-            busy={d.busy}
-            exclude={d.view.people.map((p) => p.id)}
-            select={(member) => d.save({ action: "invite", member, access })}
-          />
-        </div>
-      )}
+      {d.manage && d.edit && <Invite d={d} reason={reason.trim()} change={change} />}
       <small>
         {t("id")} · {d.view.space.id}
       </small>

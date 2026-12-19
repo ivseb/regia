@@ -110,7 +110,7 @@ func TestSourceReadersByMemberAndGroup(t *testing.T) {
 	e.fg.SetFile(repo, "main", "orders.go", []byte("package orders"))
 	d := map[string]any{"tenant": e.ten.TenantID, "action": "create", "title": "Orders", "text": "Regole sui resi"}
 	path := "/api/v1/discovery/" + a.do("POST", "/api/v1/discovery", d, 200)["id"].(string)
-	change := map[string]any{"tenant": e.ten.TenantID, "action": "invite", "rev": 1, "member": reader.member, "access": "read"}
+	change := map[string]any{"tenant": e.ten.TenantID, "action": "invite", "rev": 1, "member": reader.member, "access": "read", "reason": "Prova di accesso"}
 	a.do("POST", path, change, 200)
 	read := map[string]any{"tenant": e.ten.TenantID, "action": "file", "rev": 2, "private": true, "id": "orders.go", "project": repo}
 	cfg := map[string]any{"repository": r["id"], "enabled": true, "branch": "main", "reason": "Accesso degli analisti per la verifica"}
@@ -174,7 +174,7 @@ func checkSourceProfile(t *testing.T, e *ghEnv, path, gid, repo string) {
 		t.Fatal(err)
 	}
 	op := login(t, e.base, email, testPassword)
-	e.admin.do("POST", path, map[string]any{"tenant": e.ten.TenantID, "action": "invite", "rev": 2, "member": op.member, "access": "read"}, 200)
+	e.admin.do("POST", path, map[string]any{"tenant": e.ten.TenantID, "action": "invite", "rev": 2, "member": op.member, "access": "read", "reason": "Prova di accesso"}, 200)
 	scope := map[string]any{"scope": "group", "group_id": gid, "features": []string{}}
 	e.admin.do("PUT", "/api/v1/tenant/cve-profile", scope, 200)
 	view := op.do("GET", path, nil, 200)

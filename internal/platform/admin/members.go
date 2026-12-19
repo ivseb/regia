@@ -110,7 +110,7 @@ const memberSelect = `
 	                 from role_assignments ra
 	                 join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 	                 left join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
-	                 where ra.space_id is null and ra.element_id is null and ra.unit_id is null
+	                 where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
 	                   and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)), '[]'),
 	       coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name, 'system', g.system_kind is not null, 'expires_at', gm.expires_at) order by g.system_kind nulls first, lower(g.name))
 	                 from group_members gm join groups g on g.tenant_id = gm.tenant_id and g.id = gm.group_id where gm.member_id = m.id), '[]'),
@@ -414,18 +414,18 @@ func (s *Service) UpdateMember(ctx context.Context, a Actor, id string, name *st
 			from, to := "requester", ""
 			if *typ == "requester" {
 				// Si tolgono tutti i ruoli diretti: un richiedente usa solo il portale.
-				if _, err := tx.Exec(ctx, "delete from role_assignments where member_id = $1 and space_id is null and element_id is null and unit_id is null", id); err != nil {
+				if _, err := tx.Exec(ctx, "delete from role_assignments where member_id = $1 and space_id is null and element_id is null and unit_id is null and discovery_id is null and config_kind is null", id); err != nil {
 					return err
 				}
 				to = "requester"
 			} else if _, err := tx.Exec(ctx, `delete from role_assignments ra using roles r
-				where ra.member_id = $1 and ra.space_id is null and ra.element_id is null and ra.unit_id is null and r.tenant_id = ra.tenant_id and r.id = ra.role_id and r.key = $2`, id, from); err != nil {
+				where ra.member_id = $1 and ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and r.tenant_id = ra.tenant_id and r.id = ra.role_id and r.key = $2`, id, from); err != nil {
 				return err
 			}
 			if to != "" {
 				if _, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, id, role_id, member_id)
 					select app_tenant(), $1, r.id, $2 from roles r where r.key = $3
-					  and not exists (select 1 from role_assignments x where x.member_id = $2 and x.role_id = r.id and x.space_id is null and x.element_id is null and x.unit_id is null)`,
+					  and not exists (select 1 from role_assignments x where x.member_id = $2 and x.role_id = r.id and x.space_id is null and x.element_id is null and x.unit_id is null and x.discovery_id is null and x.config_kind is null)`,
 					db.NewID(), id, to); err != nil {
 					return err
 				}

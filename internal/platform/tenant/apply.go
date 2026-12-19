@@ -19,7 +19,7 @@ func Apply(ctx context.Context, d *db.DB, slug string, fn func(tx pgx.Tx, adminI
 		err := tx.QueryRow(ctx, `select t.id, ra.member_id from tenants t
 			join roles r on r.tenant_id = t.id and r.key = 'tenant_admin'
 			join role_assignments ra on ra.tenant_id = t.id and ra.role_id = r.id and ra.member_id is not null
-			and ra.space_id is null and ra.element_id is null and ra.unit_id is null
+			and ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
 			where t.slug = $1 order by ra.created_at limit 1`, slug).Scan(&tenantID, &adminID)
 		if err != nil {
 			return fmt.Errorf("tenant %q inesistente o senza amministratore", slug)

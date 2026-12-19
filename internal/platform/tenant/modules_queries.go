@@ -67,66 +67,10 @@ func HasAuditorRole(ctx context.Context, tx pgx.Tx, memberID string) (bool, erro
 	err := tx.QueryRow(ctx, `select exists (
 				select 1 from role_assignments ra
 				join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-				where ra.space_id is null and ra.element_id is null and ra.unit_id is null and r.key = 'auditor'
+				where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and r.key = 'auditor'
 				  and assignment_active(ra.valid_from, ra.expires_at)
 				  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1))`, memberID).Scan(&has)
 	return has, err
-}
-
-// NavigationModules elenca i moduli del menu scelti per i gruppi del membro.
-func NavigationModules(ctx context.Context, tx pgx.Tx, memberID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select distinct unnest(modules) as k from group_navigation
- where group_id in (select member_groups($1)) order by k`, memberID)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
-}
-
-// NavigationProfile è il profilo di menu di un gruppo; Revision cambia a ogni modifica.
-type NavigationProfile struct {
-	Group    string   `json:"group_id"`
-	Modules  []string `json:"modules"`
-	Revision string   `json:"revision"`
-}
-
-// NavigationProfiles elenca i profili di menu dei gruppi.
-func NavigationProfiles(ctx context.Context, tx pgx.Tx) ([]NavigationProfile, error) {
-	rows, err := tx.Query(ctx, `select group_id::text,modules,revision::text from group_navigation order by group_id`)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[NavigationProfile])
-}
-
-// LockNavigationGroup blocca il gruppo (non di sistema) anche alla prima modifica o al ripristino:
-// un modulo di modifica vecchio non sovrascrive una scelta più recente né ridà vita a un gruppo cancellato.
-func LockNavigationGroup(ctx context.Context, tx pgx.Tx, groupID string) (string, error) {
-	var id string
-	err := tx.QueryRow(ctx, `select id::text from groups where id=$1 and system_kind is null for update`, groupID).Scan(&id)
-	return id, err
-}
-
-// NavigationRevision legge la revisione del profilo del gruppo («» se non ne ha uno).
-func NavigationRevision(ctx context.Context, tx pgx.Tx, groupID string) (string, error) {
-	var rev string
-	err := tx.QueryRow(ctx, `select coalesce((select revision::text from group_navigation where group_id=$1),'')`, groupID).Scan(&rev)
-	return rev, err
-}
-
-// DeleteNavigation toglie il profilo di menu del gruppo.
-func DeleteNavigation(ctx context.Context, tx pgx.Tx, groupID string) error {
-	_, err := tx.Exec(ctx, `delete from group_navigation where group_id=$1`, groupID)
-	return err
-}
-
-// SaveNavigation salva il profilo di menu del gruppo e restituisce la nuova revisione.
-func SaveNavigation(ctx context.Context, tx pgx.Tx, groupID string, modules []string) (string, error) {
-	var rev string
-	err := tx.QueryRow(ctx, `insert into group_navigation(group_id,modules) values($1,$2)
- on conflict (tenant_id,group_id) do update set modules=excluded.modules,revision=excluded.revision
- returning revision::text`, groupID, modules).Scan(&rev)
-	return rev, err
 }
 
 // AdminRoleID legge l'id del ruolo di amministratore del tenant corrente.

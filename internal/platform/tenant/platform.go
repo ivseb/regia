@@ -237,7 +237,7 @@ func JoinAsPlatformAdmin(ctx context.Context, d *db.DB, tenantID, accountID stri
 		}
 		var hasRole bool
 		if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments where member_id = $1 and role_id = $2
-			and space_id is null and element_id is null and unit_id is null and (expires_at is null or expires_at > now()))`, memberID, roleID).Scan(&hasRole); err != nil {
+			and space_id is null and element_id is null and unit_id is null and discovery_id is null and config_kind is null and (expires_at is null or expires_at > now()))`, memberID, roleID).Scan(&hasRole); err != nil {
 			return err
 		}
 		if !hasRole {

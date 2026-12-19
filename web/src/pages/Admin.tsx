@@ -1,4 +1,3 @@
-import { GroupNavigation, useNavigationProfiles } from "./people/GroupNavigation";
 import { usePages } from "../components/Pages";
 import { Responsibilities, DerivedAccess } from "./Responsibilities";
 import { OrganizationNav } from "./organization/OrganizationNav";
@@ -31,7 +30,6 @@ import { AccessExplainSection } from "./AdminAccess";
 import { RoleMarks } from "./RoleMarks";
 import { EmergencySetting } from "./access/EmergencySetting";
 import { IdentityTab } from "./AdminIdentity";
-import { OwnersTab } from "./OwnersConfig";
 import { WhoDoesWhatTab } from "./WhoDoesWhat";
 import { InlineExpiry, MemberExpiry } from "./access/ExpiryControls";
 import { SubstitutesSection } from "./Substitutes";
@@ -45,7 +43,7 @@ import { SeparationWarnings } from "./SeparationWarnings";
 import type { SeparationWarning } from "../separationApi";
 import { isMachineRole, roleDescription } from "./systemRoles";
 
-export type AdminTab = "members" | "roles" | "duties" | "groups" | "objects" | "owners" | "identity" | "security";
+export type AdminTab = "members" | "roles" | "duties" | "groups" | "objects" | "identity" | "security";
 const TYPE_LABELS: Record<string, string> = {
   get standard() {
     return tr("settings.admin.memberType.standard");
@@ -122,7 +120,6 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
       {tab === "duties" && <WhoDoesWhatTab />}
       {tab === "groups" && <GroupsTab selected={selected} onSelect={(sel) => go({ sel })} />}
       {tab === "objects" && <StakeholderTab />}
-      {tab === "owners" && <OwnersTab />}
       {tab === "identity" && <IdentityTab />}
       {tab === "security" && <SecurityTab />}
     </>
@@ -1476,14 +1473,11 @@ export function GroupsTab({ selected, onSelect }: { selected?: string; onSelect:
   const groups = useQuery({ queryKey: ["admin-groups"], queryFn: adminApi.groups });
   const panel = useScrollOnMobile(selected);
   const items = groups.data?.items ?? [];
-  const profiles = useNavigationProfiles();
   const group = items.find((g) => g.id === selected);
   return (
     <>
       <div className="flex flex-wrap items-center gap-3 border-b border-hair px-4 py-3 md:px-7">
-        <p className="m-0 max-w-[620px] flex-1 text-muted">
-          {t("adoption.navFind")} {t("settings.admin.groupsReceive")}
-        </p>
+        <p className="m-0 max-w-[620px] flex-1 text-muted">{t("settings.admin.groupsReceive")}</p>
         <button className="btn btn-primary" onClick={() => onSelect(NEW)}>
           {t("settings.admin.newGroup")}
         </button>
@@ -1502,7 +1496,6 @@ export function GroupsTab({ selected, onSelect }: { selected?: string; onSelect:
                     onClick={() => onSelect(g.id)}
                   >
                     <span className="font-medium hover:underline">{g.name}</span>
-                    {profiles.data?.items.some((p) => p.group_id === g.id) && <Tag>{t("adoption.navCustom")}</Tag>}
                     {g.system && <Tag>{t("settings.common.system")}</Tag>}
                     <span className="ml-auto font-mono text-[11.5px] text-muted tabular">
                       {t("settings.admin.memberCount", { count: g.members.length })}
@@ -1643,7 +1636,6 @@ function GroupPanel({ group, onDeleted }: { group: AdminGroup; onDeleted: () => 
         <h2 className="m-0 text-[22px] font-bold">{group.name}</h2>
         {group.system && <span className="text-muted">{t("settings.admin.systemGroupIncludes")}</span>}
       </div>
-      {!group.system && <GroupNavigation group={group.id} />}
       {!group.system && <GroupForm key={group.name} group={group} onSaved={() => undefined} />}
       {u.processes.length > 0 && (
         <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]">{t("settings.admin.leRegoleDeiProcessi")}</p>

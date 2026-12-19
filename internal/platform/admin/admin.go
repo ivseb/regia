@@ -113,7 +113,7 @@ func (a Actor) audit(ctx context.Context, tx pgx.Tx, action, entityType, entityI
 const adminHolderSQL = `exists (
 	select 1 from role_assignments ra
 	join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-	where ra.space_id is null and ra.element_id is null and ra.unit_id is null and r.permissions && array['*', 'tenant.admin']
+	where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and r.permissions && array['*', 'tenant.admin']
 	  and assignment_active(ra.valid_from, ra.expires_at)
 	  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))`
 

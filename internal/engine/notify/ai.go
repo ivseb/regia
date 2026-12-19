@@ -16,7 +16,7 @@ const KindAI = "ai"
 // AdminsSQL sono i membri attivi del tenant con il permesso di amministrarlo (ruoli a livello
 // di tenant, anche tramite gruppo).
 const AdminsSQL = `select distinct m.id::text from members m
-	join role_assignments ra on ra.space_id is null and ra.element_id is null and ra.unit_id is null
+	join role_assignments ra on ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
 		and assignment_active(ra.valid_from, ra.expires_at) and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)
 	join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
 	where m.status = 'active' and ro.permissions && array['*', 'tenant.admin']`

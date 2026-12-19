@@ -58,7 +58,7 @@ func groupState(ctx context.Context, tx pgx.Tx, m auth.Membership) (GroupState, 
   from role_assignments a join roles r on r.tenant_id=a.tenant_id and r.id=a.role_id
   left join groups g on g.tenant_id=a.tenant_id and g.id=a.group_id
   left join spaces sp on sp.tenant_id=a.tenant_id and sp.id=a.space_id
-  where a.element_id is null and a.unit_id is null and (a.member_id=$1 or a.group_id in (select member_groups($1))) order by 1`)
+  where a.element_id is null and a.unit_id is null and a.discovery_id is null and a.config_kind is null and (a.member_id=$1 or a.group_id in (select member_groups($1))) order by 1`)
 	if err != nil {
 		return out, err
 	}

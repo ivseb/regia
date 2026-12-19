@@ -22,6 +22,10 @@ type discoveryRequest struct {
 	Rev          int               `json:"rev"`
 	Action       string            `json:"action"`
 	Member       string            `json:"member"`
+	Group        string            `json:"group"`
+	HolderUnit   string            `json:"holder_unit"`
+	Reason       string            `json:"reason"`
+	Until        string            `json:"until"`
 	Unit         string            `json:"unit"`
 	Sponsor      string            `json:"sponsor"`
 	Access       string            `json:"access"`

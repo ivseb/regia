@@ -48,7 +48,7 @@ Discovery è lo spazio che precede il demand: interviste, documenti e note racco
 - **Accesso d'emergenza** (`override`): solo l'amministratore, con una motivazione di almeno 10 caratteri (massimo 500); dura 15 minuti, è legato alla sessione e finisce nell'audit. Le Vision di altre Discovery non entrano mai nella bozza con l'accesso d'emergenza.
 - **AI (`assist`):** segue l'impostazione dell'organizzazione, non c'è un interruttore proprio. L'esplorazione (`explore`) non contatta il modello: ricostruisce l'anteprima del materiale e, all'analisi, rifiuta se le evidenze sono cambiate nel frattempo. Il contesto è quello che la persona già vede: elementi di tipi ammessi in una lista fissa, evidenze scelte per rilevanza, repository confermati sull'applicazione e ammessi dalla configurazione, mai URL o strumenti suggeriti dal testo recuperato. Diritti e appartenenza sono ricontrollati prima e dopo la chiamata. Limiti: al massimo 100 parti e circa 105 000 caratteri per chiamata, timeout 55 secondi. Ogni uso è nell'audit con i token.
 - **Repository:** nelle impostazioni si accettano `organizzazione/repository` oppure un URL pubblico GitHub; massimo 100.
-- **Navigazione:** i profili di gruppo (`group_navigation`) riducono le voci del menu, ma non danno né tolgono permessi.
+- **Navigazione:** il menu segue i permessi e gli incarichi della persona; non c'è un elenco di moduli per gruppo.
 
 ## Prove
 - Integrazione: `internal/itest/discovery_test.go` (`TestDiscoveryIsolationAndPublication`, `TestDiscoveryBranches`, `TestDiscoveryContextRevocation`) e `internal/api/discovery_context_test.go`.

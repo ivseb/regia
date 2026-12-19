@@ -44,7 +44,7 @@ func ObjectAccessSources(ctx context.Context, tx pgx.Tx, memberID, spaceID, elem
 		  select r.name as role, g.name as grp
 		    from role_assignments ra join roles r on r.id = ra.role_id
 		    left join groups g on g.id = ra.group_id
-		    where (ra.space_id=$2 or ra.space_id is null and ra.element_id is null and ra.unit_id is null and not $5)
+		    where (ra.space_id=$2 or ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and not $5)
 		    and (ra.member_id=$1 or ra.group_id in (select id from mg))
 		    and r.permissions && array['*','element.read','element.write',$4]
 		  union

@@ -77,9 +77,10 @@ func RelatedVisions(ctx context.Context, tx pgx.Tx, id string, topics []string) 
  cross join lateral (select count(*) score from unnest($2::text[]) term
  where strpos(lower(d.title||' '||d.goal||' '||coalesce(v.content->>'body','')),term)>0) hit
  where d.id<>$1 and not d.archived and hit.score>0 and discovery_visible(d.id)
- and (d.owner_id=app_member() or exists(select from discovery_members m where m.discovery_id=d.id and m.member_id=app_member()))
- and not exists(select from (select owner_id m from discoveries where id=$1 union select member_id from discovery_members where discovery_id=$1) x
-  where x.m<>d.owner_id and not exists(select from discovery_members dm where dm.discovery_id=d.id and dm.member_id=x.m))
+ and (d.owner_id=app_member() or discovery_access_of(d.id, app_member())<>'')
+ and not exists(select from (select owner_id m from discoveries where id=$1
+   union select mm.id from members mm where mm.status='active' and discovery_access_of($1, mm.id)<>'') x
+  where x.m<>d.owner_id and discovery_access_of(d.id, x.m)='')
  order by hit.score desc,d.changed desc,d.id limit 4`, id, topics)
 	if err != nil {
 		return nil, err

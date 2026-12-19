@@ -21,7 +21,6 @@ const SECTION_OF: Record<OrgPage, Section> = {
   roles: "roles",
   duties: "roles",
   objects: "roles",
-  owners: "roles",
   identity: "identity",
   security: "identity",
 };
@@ -128,9 +127,6 @@ export function OrganizationNav({ current }: { current: OrgPage }) {
             </People>
             <People tab="objects" current={current}>
               {t("settings.admin.tab.objects")}
-            </People>
-            <People tab="owners" current={current}>
-              {t("owners.tab")}
             </People>
           </>
         )}

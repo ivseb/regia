@@ -199,7 +199,7 @@ func removeIfAdminRemains(ctx context.Context, tx pgx.Tx, sql string, args ...an
 	if err := sp.QueryRow(ctx, `select count(*) from members m
 		where m.status = 'active' and m.account_id is not null and (m.access_until is null or m.access_until > now())
 		  and exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		              where ra.space_id is null and ra.element_id is null and ra.unit_id is null and r.permissions && array['*', 'tenant.admin']
+		              where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and r.permissions && array['*', 'tenant.admin']
 		                and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))`).Scan(&admins); err != nil {
 		_ = sp.Rollback(ctx)
 		return false, err

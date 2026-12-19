@@ -421,7 +421,7 @@ func IncidentManagers(ctx context.Context, tx pgx.Tx) ([]string, error) {
 func membersWith(ctx context.Context, tx pgx.Tx, perm string) (ids, names []string, err error) {
 	rows, err := tx.Query(ctx, `select m.id::text, m.display_name from members m
 		where m.status = 'active' and exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and $1 = any(r.permissions) and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))
+			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and $1 = any(r.permissions) and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))
 		order by lower(m.display_name)`, perm)
 	if err != nil {
 		return nil, nil, err

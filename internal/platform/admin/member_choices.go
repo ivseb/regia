@@ -36,8 +36,8 @@ type MemberChoiceFilter struct {
 // MemberChoices elenca le persone attive che rispondono al filtro, per nome.
 func MemberChoices(ctx context.Context, tx pgx.Tx, f MemberChoiceFilter) ([]MemberChoice, error) {
 	rows, err := tx.Query(ctx, `select id, display_name, member_type, case when $4 then coalesce(email, '') else '' end,
-		exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id where ra.member_id = members.id and ra.element_id is null and ra.unit_id is null and ro.key = 'pipeline')
-		  and not exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id where ra.member_id = members.id and ra.element_id is null and ra.unit_id is null and ro.key is distinct from 'pipeline')
+		exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id where ra.member_id = members.id and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and ro.key = 'pipeline')
+		  and not exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id where ra.member_id = members.id and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and ro.key is distinct from 'pipeline')
 		from members
 		where status = 'active' and ($1 = '' or display_name ilike '%' || $1 || '%')
 		  and (cardinality($2::text[]) = 0 or id::text = any($2))

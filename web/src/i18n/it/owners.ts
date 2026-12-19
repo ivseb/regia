@@ -3,7 +3,6 @@
 import type { Source } from "../types";
 
 export default {
-  "owners.tab": "Responsabili",
   "owners.path": "Configurazione · Persone",
   "owners.title": "Responsabili della configurazione",
   "owners.intro":

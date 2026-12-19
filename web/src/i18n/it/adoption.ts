@@ -1,19 +1,10 @@
 import type { Source } from "../types";
 
 export default {
-  "adoption.navigation": "Profilo di navigazione",
-  "adoption.navFind": "Scegli un gruppo per personalizzare il suo menu.",
-  "adoption.navLink": "Personalizza il menu per gruppo in Persone e accessi",
-  "adoption.navHelp":
-    "Seleziona le aree da mostrare nel menu e nella ricerca delle pagine. I profili di più gruppi si sommano. I permessi restano invariati e gli amministratori conservano il menu completo.",
-  "adoption.navDefault": "Menu abituale del ruolo",
-  "adoption.navCustom": "Menu personalizzato",
-  "adoption.navSave": "Salva menu",
-  "adoption.navReset": "Ripristina menu abituale",
   "adoption.reception": "Ricezione delle pipeline e recupero dei dati",
   "adoption.pilot": "Perimetro operativo CVE",
   "adoption.intro":
-    "Limita le funzioni operative del pilota CVE, anche via API. Il menu dei gruppi si personalizza in Persone e accessi. Gli amministratori mantengono tutte le funzioni.",
+    "Limita le funzioni operative del pilota CVE, anche via API. Gli amministratori mantengono tutte le funzioni.",
   "adoption.chooseFeatures": "Quali altre funzioni servono al gruppo?",
   "adoption.featureExplanation":
     "Per iniziare dalle sole CVE deseleziona tutte le opzioni. Il CAB richiede i change. Togliendo i change si disattiva anche il CAB.",

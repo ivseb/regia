@@ -342,7 +342,7 @@ func managers(ctx context.Context, tx pgx.Tx, perm string) ([]Manager, error) {
 	}
 	grows, err := tx.Query(ctx, `select distinct g.name from role_assignments ra
 		join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
-		where ra.role_id::text = any($1) and ra.space_id is null and ra.element_id is null and ra.unit_id is null order by g.name`, ids)
+		where ra.role_id::text = any($1) and ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null order by g.name`, ids)
 	if err != nil {
 		return nil, err
 	}

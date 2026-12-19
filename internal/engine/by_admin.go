@@ -247,7 +247,7 @@ func QueueAdminReview(ctx context.Context, tx pgx.Tx, a Actor, action, elementID
 		return err
 	}
 	rows, err := tx.Query(ctx, `select distinct m.id::text from members m join role_assignments ra on ra.tenant_id=m.tenant_id
- and ra.space_id is null and ra.element_id is null and ra.unit_id is null
+ and ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
  and assignment_active(ra.valid_from, ra.expires_at) and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)
  join roles r on r.tenant_id=ra.tenant_id and r.id=ra.role_id
  where m.status='active' and m.id<>$1 and r.permissions && array['*','tenant.admin']`, a.MemberID)

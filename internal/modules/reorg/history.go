@@ -100,7 +100,7 @@ func orgReaders(ctx context.Context, tx pgx.Tx, at time.Time, add addFunc) error
 		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 		cross join lateral (select ra.member_id where ra.member_id is not null
 		  union select g.m from group_effective_members(ra.group_id) g(m) where ra.group_id is not null) h(m)
-		where ra.unit_id is null and ra.element_id is null and ra.space_id is null
+		where ra.unit_id is null and ra.element_id is null and ra.space_id is null and ra.discovery_id is null and ra.config_kind is null
 		  and ra.valid_from <= $1 and coalesce(ra.expires_at, 'infinity') > $1
 		  and r.permissions && array['*', 'tenant.admin', 'element.read']`, at)
 }

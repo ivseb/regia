@@ -19,8 +19,20 @@ type Head struct {
 	Unread   bool      `json:"unread"`
 }
 
-// Person è una persona legata a un'area di lavoro (proprietario, invitato o creatore).
+// Person è chi ha accesso a un'area di lavoro: il proprietario, un titolare di incarico (persona, gruppo o unità)
+// oppure un creatore. Per un incarico ID è quello dell'incarico, che serve a revocarlo.
 type Person struct {
+	ID       string     `json:"id"`
+	HolderID string     `json:"holder_id"`
+	Kind     string     `json:"kind"`
+	Name     string     `json:"name"`
+	Access   string     `json:"access"`
+	Reason   string     `json:"reason"`
+	Until    *time.Time `json:"until"`
+}
+
+// Creator è una persona che può creare aree di lavoro.
+type Creator struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	Access string `json:"access"`
@@ -31,7 +43,7 @@ type Person struct {
 const roleExpr = `case
  when exists(select from discovery_overrides o where o.discovery_id=d.id and o.member_id=app_member() and o.session_hash=current_setting('regia.discovery_override',true) and o.expires>now()) then 'admin'
  when d.owner_id=app_member() then 'owner'
- else coalesce((select access from discovery_members where discovery_id=d.id and member_id=app_member()),'') end`
+ else discovery_access_of(d.id, app_member()) end`
 
 const recordQuery = `select n.id::text,n.kind,n.version,m.display_name,n.added,n.content from discovery_notes n join members m on m.id=n.author_id where n.discovery_id=$1 `
 const sourceQuery = `select s.id::text,s.version,m.display_name,s.title,s.kind,s.private,s.added,s.author_id=app_member(),s.body from discovery_sources s join members m on m.id=s.author_id where s.discovery_id=$1 `
@@ -69,12 +81,12 @@ func ListHeads(ctx context.Context, tx pgx.Tx, q string, offset int) ([]Head, er
 }
 
 // ListCreators elenca chi può creare aree di lavoro.
-func ListCreators(ctx context.Context, tx pgx.Tx) ([]Person, error) {
+func ListCreators(ctx context.Context, tx pgx.Tx) ([]Creator, error) {
 	rows, err := tx.Query(ctx, `select id::text,display_name,'creator' from members where id=any((select creators from discovery_config)::uuid[]) order by display_name`)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[Person])
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[Creator])
 }
 
 // IsActiveStandardMember controlla che la persona indicata sia attiva e di tipo standard.
@@ -148,9 +160,20 @@ func RecordVersions(ctx context.Context, tx pgx.Tx, id, entry string) ([]Record,
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Record])
 }
 
-// ListPeople elenca proprietario e invitati di un'area.
+// ListPeople elenca il proprietario e i titolari di un incarico valido sull'area.
 func ListPeople(ctx context.Context, tx pgx.Tx, id string) ([]Person, error) {
-	rows, err := tx.Query(ctx, `select member_id::text,display_name,access from (select owner_id member_id,'owner' access from discoveries where id=$1 union all select member_id,access from discovery_members where discovery_id=$1) a join members m on m.id=a.member_id order by access='owner' desc,display_name`, id)
+	rows, err := tx.Query(ctx, `select id,holder_id,kind,name,access,reason,until from (
+ select m.id::text id,m.id::text holder_id,'member' kind,m.display_name name,'owner' access,'' reason,null::timestamptz until
+  from discoveries d join members m on m.id=d.owner_id where d.id=$1
+ union all
+ select ra.id::text,coalesce(ra.member_id,ra.group_id,ra.holder_unit_id)::text,case when ra.member_id is not null then 'member' when ra.group_id is not null then 'group' else 'unit' end,
+  coalesce(m.display_name,g.name,u.name,''),
+  case r.key when 'discovery_publisher' then 'publish' when 'discovery_editor' then 'edit' else 'read' end,
+  coalesce(ra.reason,''),ra.expires_at - interval '1 day'
+  from role_assignments ra join roles r on r.id=ra.role_id and 'discovery'=any(r.scopes)
+  left join members m on m.id=ra.member_id left join groups g on g.id=ra.group_id left join org_units u on u.id=ra.holder_unit_id
+  where ra.discovery_id=$1 and ra.revoked_at is null and (ra.expires_at is null or ra.expires_at>now())) a
+ order by access='owner' desc,name`, id)
 	if err != nil {
 		return nil, err
 	}

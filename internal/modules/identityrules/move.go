@@ -15,7 +15,7 @@ import (
 const confirmDays = 30
 
 const activeSQL = `ra.revoked_at is null and (ra.expires_at is null or ra.expires_at > now())
-	and ra.element_id is null and ra.space_id is null`
+	and ra.element_id is null and ra.space_id is null and ra.discovery_id is null and ra.config_kind is null`
 
 // markMoved dà una scadenza di conferma agli incarichi manuali della persona che valgono nel
 // sottoalbero della vecchia unità e non in quello della nuova, e avvisa i due responsabili.

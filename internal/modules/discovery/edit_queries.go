@@ -18,21 +18,6 @@ func SetArchived(ctx context.Context, tx pgx.Tx, id string, archived bool) error
 	return err
 }
 
-// RemoveMember toglie l'invito a una persona.
-func RemoveMember(ctx context.Context, tx pgx.Tx, id, member string) error {
-	_, err := tx.Exec(ctx, `delete from discovery_members where discovery_id=$1 and member_id=$2`, id, member)
-	return err
-}
-
-// InviteMember invita una persona (non il proprietario) o ne cambia l'accesso; restituisce le righe toccate.
-func InviteMember(ctx context.Context, tx pgx.Tx, id, member, access string) (int64, error) {
-	tag, err := tx.Exec(ctx, `insert into discovery_members(discovery_id,member_id,access) select id,$2,$3 from discoveries where id=$1 and owner_id<>$2 on conflict(tenant_id,discovery_id,member_id) do update set access=excluded.access`, id, member, access)
-	if err != nil {
-		return 0, err
-	}
-	return tag.RowsAffected(), nil
-}
-
 // DeleteMemberSummaries scarta le sintesi di una persona quando cambia il suo accesso.
 func DeleteMemberSummaries(ctx context.Context, tx pgx.Tx, id, member string) error {
 	_, err := tx.Exec(ctx, `delete from discovery_summaries where discovery_id=$1 and member_id=$2`, id, member)

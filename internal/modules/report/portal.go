@@ -1260,7 +1260,7 @@ func groupContacts(ctx context.Context, tx pgx.Tx, groupID string, limit int) ([
 	rows, err := tx.Query(ctx, `select m.display_name, coalesce(m.email, '') from group_effective_members($1::uuid) gm(member_id)
 		join members m on m.id = gm.member_id and m.status = 'active' and m.member_type = 'standard'
 		where not exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and r.permissions && array['*', 'tenant.admin'] and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))
+			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and r.permissions && array['*', 'tenant.admin'] and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))
 		order by m.display_name limit $2`, groupID, limit)
 	if err != nil {
 		return nil, err

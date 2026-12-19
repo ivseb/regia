@@ -1171,17 +1171,8 @@ const AuditLog = lazyRouteComponent(() => import("./pages/AuditLog"), "AuditLog"
 const WebhooksPage = lazyRouteComponent(() => withTexts("integrations", import("./pages/Webhooks")), "Webhooks");
 const InvitePage = lazyRouteComponent(() => import("./pages/PublicLinks"), "InvitePage");
 const PasswordPage = lazyRouteComponent(() => import("./pages/PublicLinks"), "PasswordPage");
-type AdminTabKey = "members" | "roles" | "duties" | "groups" | "objects" | "owners" | "identity" | "security";
-const ADMIN_TAB_KEYS: AdminTabKey[] = [
-  "members",
-  "roles",
-  "duties",
-  "groups",
-  "objects",
-  "owners",
-  "identity",
-  "security",
-];
+type AdminTabKey = "members" | "roles" | "duties" | "groups" | "objects" | "identity" | "security";
+const ADMIN_TAB_KEYS: AdminTabKey[] = ["members", "roles", "duties", "groups", "objects", "identity", "security"];
 export const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/people",
