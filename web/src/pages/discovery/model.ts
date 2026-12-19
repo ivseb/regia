@@ -79,7 +79,10 @@ export type View = {
   ai_reason: "organisation" | "budget" | "billing" | "drafts" | "model" | "service";
   configure: boolean;
   repositories?: string[];
-  source_targets?: Record<string, { branch?: string; repository?: string; revision?: string }>;
+  source_targets?: Record<
+    string,
+    { branch?: string; repository?: string; revision?: string; catalog_application?: string }
+  >;
   projects: boolean;
   demand: boolean;
   knowledge: boolean;

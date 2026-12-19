@@ -219,7 +219,18 @@ func (s *Server) exploreCode(ctx context.Context, tenant string, info *discovery
 	}
 }
 
-// Include the exact file snippets and the permission-scoped material in the digest.
+// Il collegamento è quello autorizzato nel catalogo. Una corrispondenza
+// testuale con il nome di un'applicazione non basta per attribuirle un file.
+func codeWithCatalog(repo, body string, targets ...github.SourceTarget) string {
+	for _, target := range targets {
+		if target.Name == repo && target.Ref != "" {
+			return "catalog_application=" + target.Ref + "\n" + body
+		}
+	}
+	return body
+}
+
+// L'impronta comprende gli estratti e il perimetro di lettura autorizzato.
 func (v discoveryEvidence) digest(base string) string {
 	data, _ := json.Marshal(v)
 	return dsc.Hash(base + string(data))

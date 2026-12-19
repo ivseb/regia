@@ -36,7 +36,12 @@ export function SourceVersions({ evidence }: { evidence: Preview["evidence"] }) 
         return (
           <div key={target.name + ":" + ref} className="ds-stack">
             <small className="break-all">
-              {[target.name, target.branch || (!target.commit && "HEAD"), (sha ?? target.commit)?.slice(0, 10)]
+              {[
+                target.catalog_application,
+                target.name,
+                target.branch || (!target.commit && "HEAD"),
+                (sha ?? target.commit)?.slice(0, 10),
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </small>

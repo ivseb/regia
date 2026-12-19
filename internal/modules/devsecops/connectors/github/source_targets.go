@@ -10,7 +10,7 @@ import (
 
 // Il riferimento viene risolto dal server e rientra nell'impronta dell'anteprima.
 type SourceTarget struct {
-	Ref         string `json:"-"`
+	Ref         string `json:"catalog_application,omitempty"`
 	Name        string `json:"name"`
 	Repository  string `json:"repository,omitempty"`
 	Application string `json:"application,omitempty"`

@@ -30,7 +30,7 @@ L'amministratore decide il consenso. Chi gestisce l'architettura e il responsabi
 
 In **Guidami** scrivi la domanda e apri **Contesto aziendale**. Controlla l'anteprima prima di autorizzare il modello. Se il perimetro cambia, verifica di nuovo i riferimenti. La lettura non aggiorna il catalogo o le regole aziendali.
 
-- **Codice**. Ogni estratto riporta il file, la riga e il commit. Se la domanda riguarda un'applicazione diversa, l'unico repository disponibile non viene scelto per il solo fatto di essere l'unico.
+- **Codice**. Ogni estratto riporta il file, la riga e il commit. Se la sorgente proviene dal catalogo autorizzato, l’anteprima e il modello ricevono anche il riferimento alla scheda dell’applicazione. Questo collegamento è indipendente dai dati di rilascio. Se la domanda riguarda un'applicazione diversa, l'unico repository disponibile non viene scelto per il solo fatto di essere l'unico.
 - **Configurazione di Regia**. Per domande sulle scadenze CVE sono disponibili la matrice e i principali parametri effettivi. Le personalizzazioni hanno a fianco i valori iniziali del prodotto. Le domande sui rilasci possono includere un riepilogo di cinque controlli per ambiente al massimo, con il totale. Questi riscontri riguardano Regia nell'organizzazione corrente. Per le regole interne di altri prodotti servono evidenze specifiche.
 - **Produzione**. Il confronto richiede il collegamento al servizio e un unico commit rilevato dalle pipeline. Le situazioni prive di un riferimento certo restano da verificare. Una coincidenza conferma la revisione segnalata dalla pipeline. Non dimostra lo stato del servizio né le opzioni attive nell'ambiente.
 

@@ -22,7 +22,7 @@ export type Preview = {
     }[];
     repositories?: string[];
     missing_ref?: boolean;
-    targets?: { name: string; branch?: string; commit?: string }[];
+    targets?: { name: string; branch?: string; commit?: string; catalog_application?: string }[];
     files?: { repo: string; ref?: string; path: string; commit: string; text: string; line: number; via?: string }[];
     unavailable?: boolean;
     quota?: boolean;

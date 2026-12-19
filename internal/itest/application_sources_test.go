@@ -75,6 +75,10 @@ func TestDiscoveryUsesGitHubIntegration(t *testing.T) {
 	}
 	preview := map[string]any{"tenant": e.ten.TenantID, "action": "explore", "rev": 1, "private": true, "kind": "auto", "mapping": map[string]any{"repo": "@auto", "focus": "ApplyOrders in orders.go"}}
 	evidence := a.do("POST", path, preview, 200)["evidence"].(map[string]any)
+	target := evidence["targets"].([]any)[0].(map[string]any)
+	if ref, _ := target["catalog_application"].(string); ref == "" || target["application"] != app {
+		t.Fatal("missing catalog binding")
+	}
 	files, ok := evidence["files"].([]any)
 	if !ok || len(files) != 1 || files[0].(map[string]any)["commit"] != sha {
 		t.Fatal(evidence)

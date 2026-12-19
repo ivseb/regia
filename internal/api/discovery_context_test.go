@@ -63,3 +63,28 @@ func TestDiscoveryEnvironmentIsNotAnApplication(t *testing.T) {
 		t.Fatal("lost relevant release evidence")
 	}
 }
+
+func TestDiscoveryCodeNamesOnlyItsCatalogApplication(t *testing.T) {
+	const public = "https://github.com/example/core"
+	targets := []github.SourceTarget{
+		{Name: public, Ref: "ARC-1"},
+		{Name: "example/core", Ref: "ARC-2"},
+		{Name: "example/legacy"},
+	}
+	for repo, want := range map[string]string{
+		public:           "catalog_application=ARC-1\nrule",
+		"example/core":   "catalog_application=ARC-2\nrule",
+		"example/legacy": "rule",
+		"other/core":     "rule",
+	} {
+		if got := codeWithCatalog(repo, "rule", targets...); got != want {
+			t.Fatalf("%s: %q", repo, got)
+		}
+	}
+	v := discoveryEvidence{Targets: targets}
+	before := v.digest("preview")
+	v.Targets[0].Ref = "ARC-3"
+	if before == v.digest("preview") {
+		t.Fatal("reassigned application reused preview")
+	}
+}

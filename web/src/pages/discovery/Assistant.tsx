@@ -207,7 +207,7 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
                     {!space && <option value="">—</option>}
                     {v.repositories?.map((x) => (
                       <option key={x} value={x}>
-                        {x}
+                        {[v.source_targets?.[x]?.catalog_application, x].filter(Boolean).join(" · ")}
                       </option>
                     ))}
                   </Select>

@@ -300,8 +300,9 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 			return
 		}
 		for _, f := range info.Files {
-			work = append(work, discoveryPart{text: f.Text, index: len(c.Texts)})
-			c.add(f.Reference(), f.Text)
+			body := codeWithCatalog(f.Repo, f.Text, info.Targets...)
+			work = append(work, discoveryPart{text: body, index: len(c.Texts)})
+			c.add(f.Reference(), body)
 		}
 	}
 	if input.Action == "file" {
@@ -328,7 +329,7 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 	}
 	if commit != "" {
 		label := input.Project + "/" + input.ID + "@" + commit
-		sources = append(sources, label+"\n"+file)
+		sources = append(sources, label+"\n"+codeWithCatalog(input.Project, file, c.Manual))
 		c.Labels = append(c.Labels, label)
 	}
 	if len(sources) == 0 {
