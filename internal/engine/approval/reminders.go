@@ -307,13 +307,16 @@ func (s *Service) CheckDeadlinesTenant(ctx context.Context, tx pgx.Tx) (int, err
 			where st.request_id = $1 and st.decision = 'pending'`, l.id).Scan(&waiting); err != nil {
 			return 0, err
 		}
-		// Chi ha chiesto e i responsabili dell'iter (o dell'intera area delle approvazioni).
+		// Chi ha chiesto e i responsabili dell'iter (o dell'intera area delle approvazioni): persone, gruppi e chi
+		// sta nelle unità a cui l'incarico è dato.
 		var ownerMembers, ownerGroups []string
-		if err := tx.QueryRow(ctx, `select
-			coalesce(array_agg(distinct o.member_id::text) filter (where o.member_id is not null), '{}'),
-			coalesce(array_agg(distinct o.group_id::text) filter (where o.group_id is not null), '{}')
-			from config_assignments o
-			where o.area = $1 and ((o.kind = '' and o.key = '') or (o.kind = $2 and o.key = $3))`,
+		if err := tx.QueryRow(ctx, `with o as (
+			select * from config_assignments
+			where area = $1 and ((kind = '' and key = '') or (kind = $2 and key = $3)))
+			select
+			coalesce((select array_agg(distinct m.id::text) from members m where m.status = 'active'
+			  and exists (select from o where o.group_id is null and assignment_held(o.member_id, null, o.holder_unit_id, m.id))), '{}'),
+			coalesce((select array_agg(distinct o.group_id::text) from o where o.group_id is not null), '{}')`,
 			engine.AreaApprovals, engine.KindApprovalPolicy, l.policyID).Scan(&ownerMembers, &ownerGroups); err != nil {
 			return 0, err
 		}

@@ -305,6 +305,11 @@ func TestApprovalsReminderAndDeadline(t *testing.T) {
 		t.Fatalf("ultimo sollecito: %v", ar)
 	}
 
+	// Chi gestisce l'area delle approvazioni tramite la sua unità riceve l'escalation come chi la gestisce di persona.
+	office := e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Ufficio approvazioni", "kind": "department"}, http.StatusCreated)["id"].(string)
+	e.admin.do("PUT", "/api/v1/org/units/"+office+"/members/"+e.cur.member, map[string]any{"role": "member"}, http.StatusOK)
+	e.admin.do("POST", "/api/v1/config-owners", map[string]any{"area": "approvals", "kind": "", "key": "", "holder_unit_id": office}, http.StatusCreated)
+
 	// Prima della scadenza il job non fa nulla; dopo, un'escalation sola.
 	check := func() int {
 		var n int
@@ -336,5 +341,8 @@ func TestApprovalsReminderAndDeadline(t *testing.T) {
 	}
 	if p := e.notices(e.dm)["approval/escalation"]; p == nil || !strings.Contains(p["waiting"].(string), "Sponsor") && !strings.Contains(p["waiting"].(string), "sponsor") {
 		t.Fatalf("escalation a chi l'ha chiesta: %v", e.notices(e.dm))
+	}
+	if p := e.notices(e.cur)["approval/escalation"]; p == nil {
+		t.Fatalf("escalation a chi gestisce le approvazioni tramite l'unità: %v", e.notices(e.cur))
 	}
 }
