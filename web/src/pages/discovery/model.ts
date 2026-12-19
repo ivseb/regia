@@ -85,6 +85,9 @@ export type View = {
   knowledge: boolean;
   architecture: boolean;
   repository: boolean;
+  vulnerability_scope?: boolean;
+  production_scope?: boolean;
+  release_scope?: boolean;
 };
 export type Change = { action: string; [k: string]: unknown };
 export type Result = { id: string; requests?: string[]; duplicate?: boolean; project?: string };

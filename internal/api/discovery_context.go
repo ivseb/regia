@@ -11,14 +11,18 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops"
 	"regia/internal/modules/devsecops/connectors/github"
 	dsc "regia/internal/modules/discovery"
 	"regia/internal/modules/knowledge"
+	"regia/internal/platform/i18n"
 )
 
 // Exploration does not contact the model. Rebuild the preview under the current
 // identity on analysis and reject changed evidence instead of silently sending it.
 type discoveryEvidence struct {
+	Settings     *devsecops.DiscoverySettings `json:"settings,omitempty"`
+	Production   map[string]string            `json:"production,omitempty"`
 	codeTerms    []string
 	MissingRef   bool                  `json:"missing_ref,omitempty"`
 	Deep         bool                  `json:"deep,omitempty"`
@@ -113,7 +117,20 @@ func (s *Server) relatedEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 	if err != nil {
 		return err
 	}
-	return s.selectCode(tx, e, in, info, materials, allowed, linked, targets)
+	if err = s.selectCode(tx, e, in, info, materials, allowed, linked, targets); err != nil {
+		return err
+	}
+	if err = info.observeProduction(e, tx); err != nil {
+		return err
+	}
+	if len(info.Production) > 0 {
+		raw, x := json.Marshal(info.Production)
+		if x != nil {
+			return x
+		}
+		c.add(i18n.T(i18n.Lang(e.ctx), "discovery.settings.production"), string(raw))
+	}
+	return nil
 }
 
 func (s *Server) selectCode(tx pgx.Tx, e *discoveryEnv, in discoveryRequest, info *discoveryEvidence, materials, allowed, linked []string, targets github.Targets) error {
@@ -122,23 +139,33 @@ func (s *Server) selectCode(tx pgx.Tx, e *discoveryEnv, in discoveryRequest, inf
 	if repo == "" {
 		return nil
 	}
-	if !e.admin || s.gh == nil || e.off["devsecops"] {
+	if s.gh == nil || e.off["devsecops"] || len(allowed) == 0 {
 		return engine.ErrForbidden
 	}
 	info.codeTerms = github.DiscoveryCodeTerms(materials, topics)
 	if repo == "@auto" {
-		info.Repositories, info.MoreRepos = chooseRepositories(allowed, linked, topics)
+		info.Repositories, info.MoreRepos = chooseRepositories(allowed, linked, topics, info.Applications, targets)
 	} else if slices.Contains(allowed, repo) {
 		info.Repositories = []string{repo}
 	} else {
 		return engine.ErrForbidden
 	}
+	if err := s.checkAnalysisScope(e, tx, in.Mapping); err != nil {
+		return err
+	}
 	return info.selectRevisions(e, tx, in.Mapping, targets)
 }
 
-// Prefer mappings confirmed on the application. Do not query arbitrary repositories
-// when no repository matches and the choice would be ambiguous.
-func chooseRepositories(allowed, linked, topics []string) ([]string, bool) {
+// Il collegamento confermato nel catalogo vale anche per gli URL pubblici.
+// L'unica sorgente disponibile può comunque appartenere a un'altra applicazione.
+func chooseRepositories(allowed, linked, topics []string, apps []guideMatch, targets github.Targets) ([]string, bool) {
+	for _, app := range apps {
+		for _, repo := range allowed {
+			if app.Key != "" && targets[repo].Ref == app.Key {
+				linked = append(linked, repo)
+			}
+		}
+	}
 	var found []string
 	for _, mapped := range linked {
 		for _, repo := range allowed {
@@ -149,7 +176,7 @@ func chooseRepositories(allowed, linked, topics []string) ([]string, bool) {
 	}
 	for _, repo := range allowed {
 		_, name, _ := strings.Cut(strings.ToLower(strings.TrimPrefix(repo, "https://github.com/")), "/")
-		if !slices.Contains(found, repo) && (len(allowed) == 1 || slices.ContainsFunc(topics, func(t string) bool { return len(t) >= 3 && strings.Contains(name, t) })) {
+		if !slices.Contains(found, repo) && (len(allowed) == 1 && len(apps) == 0 && len(linked) == 0 || slices.ContainsFunc(topics, func(t string) bool { return len(t) >= 3 && strings.Contains(name, t) })) {
 			found = append(found, repo)
 		}
 	}

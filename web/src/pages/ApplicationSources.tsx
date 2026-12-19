@@ -4,6 +4,7 @@ import { applicationSourcesApi, type SourceBinding } from "../applicationSources
 import { tr } from "../i18n/core";
 import { useDebounced } from "../lib/useDebounced";
 import { Select } from "../select";
+import { SourceReaders } from "./SourceReaders";
 import { ErrorNote } from "../ui";
 
 const empty: SourceBinding = {
@@ -65,7 +66,7 @@ export function ApplicationSources({
   const valid =
     !!draft &&
     !!(draft.repository || /^https:\/\/github\.com\/[a-z\d][a-z\d-]*\/[a-z\d_.-]+$/i.test(draft.name)) &&
-    reason.trim().length >= 10;
+    Array.from(reason.trim()).length >= 10;
   return (
     <div data-testid="application-sources" className="mt-2 grid min-w-0 gap-2">
       {children((name) => {
@@ -89,6 +90,13 @@ export function ApplicationSources({
                 )}
               </span>
             )}
+            {catalog.discovery && catalog.configure && item.enabled && (
+              <small>
+                {catalog.readers?.[item.name]?.length
+                  ? tr("context.source.delegates", { count: catalog.readers[item.name].length })
+                  : tr("context.source.adminOnly")}
+              </small>
+            )}
             {catalog.edit && (
               <button
                 type="button"
@@ -97,7 +105,7 @@ export function ApplicationSources({
                 onClick={() => {
                   save.reset();
                   reset();
-                  setDraft(item);
+                  setDraft({ ...item, readers: catalog.configure ? (catalog.readers?.[item.name] ?? []) : undefined });
                 }}
               >
                 {tr("context.source.edit")}
@@ -219,6 +227,10 @@ export function ApplicationSources({
               )}
             </>
           )}
+          {!remove && catalog.configure && catalog.discovery && draft.enabled && (
+            <SourceReaders readers={draft.readers ?? []} change={(readers) => setDraft({ ...draft, readers })} />
+          )}
+          {!remove && !draft.enabled && !!draft.readers?.length && <small>{tr("context.source.clear")}</small>}
           {!adding && !draft.repository && catalog.configure && (
             <label>
               <input type="checkbox" checked={remove} onChange={(e) => mark(e.target.checked)} />{" "}

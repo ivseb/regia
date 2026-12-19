@@ -452,3 +452,10 @@ func (b *binder) bindRelation(pl *plan, rs *relSpec, c *QClause) (cond, error) {
 	}
 	return cd, nil
 }
+
+// VisibleElementIDs applica in blocco gli stessi vincoli di visibilità della ricerca.
+// Evita interrogazioni separate per ogni applicazione di un catalogo esteso.
+func (s *Service) VisibleElementIDs(ctx context.Context, tx pgx.Tx, actor Actor, ids []string) ([]string, error) {
+	b := &binder{ctx: ctx, tx: tx, actor: actor, svc: s}
+	return b.visibleIDs(ids)
+}

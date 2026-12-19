@@ -24,7 +24,15 @@ Il collegamento ammette più repository per applicazione. Un repository conferma
 
 Le opzioni basate su pipeline richiedono dati del servizio collegato. Se i dati mancano o indicano commit diversi, selezionare un repository e precisare l'ambiente. Il confronto fornisce al modello evidenze delle due revisioni. Per una verifica esaustiva delle differenze occorre consultare il diff nel repository.
 
-L'amministratore decide il consenso. Chi gestisce l'architettura e il responsabile del team proprietario possono cambiare il ramo dei repository collegati che sono autorizzati a vedere. Solo gli amministratori che hanno accesso alla Discovery possono usare il codice nelle analisi personali. La bozza condivisa rielabora le sole fonti comuni. Per l'accesso straordinario a uno spazio privato valgono motivazione e registrazione.
+L'amministratore decide il consenso. Chi gestisce l'architettura e il responsabile del team proprietario possono cambiare il ramo dei repository collegati che sono autorizzati a vedere. Per ogni repository l'amministratore può delegare la lettura a singole persone o gruppi nella scheda dell'applicazione. La ricerca propone al massimo venti risultati alla volta. La delega richiede anche visibilità sull'applicazione e accesso alla Discovery. Le eccezioni fuori catalogo sono riservate agli amministratori. Togliere una persona da un gruppo le revoca la delega ricevuta tramite quel gruppo. Eventuali altre deleghe rimangono valide. Disattivare il consenso rimuove tutte le deleghe della sorgente. La bozza condivisa rielabora le sole fonti comuni. Per l'accesso straordinario a uno spazio privato valgono motivazione e registrazione.
+
+## Verificare una risposta
+
+In **Guidami** scrivi la domanda e apri **Contesto aziendale**. Controlla l'anteprima prima di autorizzare il modello. Se il perimetro cambia, verifica di nuovo i riferimenti. La lettura non aggiorna il catalogo o le regole aziendali.
+
+- **Codice**. Ogni estratto riporta il file, la riga e il commit. Se la domanda riguarda un'applicazione diversa, l'unico repository disponibile non viene scelto per il solo fatto di essere l'unico.
+- **Configurazione di Regia**. Per domande sulle scadenze CVE sono disponibili la matrice e i principali parametri effettivi. Le personalizzazioni hanno a fianco i valori iniziali del prodotto. Le domande sui rilasci possono includere un riepilogo di cinque controlli per ambiente al massimo, con il totale. Questi riscontri riguardano Regia nell'organizzazione corrente. Per le regole interne di altri prodotti servono evidenze specifiche.
+- **Produzione**. Il confronto richiede il collegamento al servizio e un unico commit rilevato dalle pipeline. Le situazioni prive di un riferimento certo restano da verificare. Una coincidenza conferma la revisione segnalata dalla pipeline. Non dimostra lo stato del servizio né le opzioni attive nell'ambiente.
 
 ## Costi e copertura
 
@@ -43,3 +51,9 @@ Per riusare i risultati tra riavvii, Regia conserva sotto `cache/discovery` nell
 - Per lavorare solo in memoria impostare `REGIA_DISCOVERY_INDEX=false` e riavviare. Se si vuole eliminare anche il contenuto preesistente, a servizio fermo rimuovere soltanto i file `symbols-v1-*.bin` e i relativi temporanei da `cache/discovery`.
 
 Una ricerca parziale può omettere implementazioni, codice generato e dipendenze esterne. Per un dubbio su un file specifico si può indicarne il percorso con la ricerca manuale. Un comportamento osservato nel codice non dimostra che l'organizzazione abbia approvato o attivato la regola.
+
+## Controllare la qualità
+
+La prova automatica `TestDiscoveryEvidenceAcrossApplications` verifica quattro regole in linguaggi diversi e un caso senza riscontri, su alberi piccoli e con 5.000 percorsi estranei. Controlla commit, file, riga, contenuto, assenza di falsi riscontri e budget di lettura. Misura il recupero delle fonti. La qualità della risposta generata richiede anche una prova con il modello scelto.
+
+Per ripetere il collaudo con un modello reale, usare dati dimostrativi e registrare versione, domanda, risposta attesa, fonti, costo e latenza. Verificare almeno una soglia inclusiva, un'eccezione che prevale sulla soglia, una configurazione diversa dai valori iniziali e una domanda senza fonti. Ripetere dopo una revoca e dopo un cambio del ramo. Una citazione deve supportare l'affermazione e rimandare alla versione esaminata. Annotare come errore qualunque conferma di un deploy priva di evidenza corrispondente.

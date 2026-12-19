@@ -58,7 +58,9 @@ export function SourceRevision({
   const options = (Object.keys(modes) as Mode[]).filter((key) => {
     if (key === "catalog") return true;
     if (key === "branch" || key === "compare") return repo !== "@auto";
-    return linked && (key !== "project" || view.projects);
+    if (key === "release") return linked && !!view.release_scope;
+    if (key === "production") return linked && !!view.production_scope;
+    return linked && (key !== "project" || view.projects) && (key !== "vulnerability" || !!view.vulnerability_scope);
   });
   const update = (patch: Partial<typeof state>) => {
     change();

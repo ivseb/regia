@@ -1,3 +1,4 @@
+import { EffectiveSettings, type RuntimeSettings, SourceVersions } from "./EffectiveSettings";
 import { SourceRevision, useRevision } from "./SourceRevision";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -5,10 +6,12 @@ import { send, useD, type Desk, type View } from "./model";
 import { ErrorNote } from "../../ui";
 import { Select } from "../../select";
 
-type Preview = {
+export type Preview = {
   snapshot: string;
   evidence: {
     topics: string[];
+    settings?: RuntimeSettings;
+    production?: Record<string, string>;
     applications?: { key: string; code: string; app: string; capability: string; via?: string }[];
     documents?: { key: string; title: string; excerpt: { t: string }[] }[];
     related?: {
@@ -163,7 +166,8 @@ export function CompanyEvidence({ d, evidence, busy, change }: Props) {
           )}
         </div>
       )}
-      {data && count === 0 && <small>{t("noMatch")}</small>}
+      {data?.settings && <EffectiveSettings value={data.settings} />}
+      {data && !data.settings && count === 0 && <small>{t("noMatch")}</small>}
       {data && count > 0 && (
         <details>
           <summary>
@@ -267,11 +271,7 @@ export function CompanyEvidence({ d, evidence, busy, change }: Props) {
           {repo && <SourceRevision repo={repo} config={evidence.revision} busy={busy} change={change} view={d.view} />}
           {repo && <small>{t("codeHelp")}</small>}
           {data?.missing_ref && <small role="alert">{t("missingRevision")}</small>}
-          {data?.targets?.map((r) => (
-            <small className="break-all" key={r.name + ":" + r.branch + ":" + r.commit}>
-              {r.name} · {r.commit?.slice(0, 10) || r.branch || "HEAD"}
-            </small>
-          ))}
+          {data?.targets?.length ? <SourceVersions evidence={data} /> : null}
           {repo && data && !files.length && !data.missing_ref && !data.unavailable && !data.quota && (
             <small>{t("noCode")}</small>
           )}

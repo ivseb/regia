@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { AiMark } from "../../AiMark";
 import { ErrorNote } from "../../ui";
-import { CompanyEvidence, SourceLabel, useEvidence } from "./CompanyEvidence";
-import { runAnalysis, type Answer, type Mode } from "./analysis";
-import { key, pages, send, useD, type Desk, type Page, type Kind } from "./model";
+import { CompanyEvidence, useEvidence } from "./CompanyEvidence";
+import { GuideHistory, type Turn, type DraftKind } from "./GuideHistory";
+import { runAnalysis, destination, task } from "./analysis";
+import { key, pages, useD, type Desk, type Page } from "./model";
 import type { Draft } from "./Records";
 
 type Props = {
@@ -13,35 +14,6 @@ type Props = {
   note: (body: string) => void;
   close: () => void;
 };
-type Turn = { text: string; answer: Answer; destination: Page };
-type DraftKind = Extract<Kind, "vision" | "analysis" | "candidate" | "question">;
-const drafts = { vision: "vision", analysis: "analysis", candidates: "candidate", questions: "question" } as const;
-
-// Only known local views are actionable. Model-provided text is never a route.
-function destination(text: string): Page | undefined {
-  const q = text.toLowerCase();
-  if (/\b(vision|visione)\b/.test(q)) return "vision";
-  if (/\b(intervist\w*|domand\w*|interview\w*|questions?|approfondiment\w*)\b/.test(q)) return "questions";
-  if (/\b(iniziativ\w*|initiativ\w*|br|demand|work package)\b/.test(q)) return "candidates";
-  if (/\b(analisi|analysis|impatt\w*|impact\w*)\b/.test(q)) return "analysis";
-  if (/\b(font[ei]|sources?)\b/.test(q)) return "sources";
-  if (/\b(panoramica|overview)\b/.test(q)) return "home";
-}
-function task(page?: Page): Mode {
-  switch (page) {
-    case "vision":
-      return "synthesis";
-    case "questions":
-      return "interview";
-    case "candidates":
-      return "candidate";
-    case "analysis":
-      return "analysis";
-    default:
-      return "ask";
-  }
-}
-
 export function Guide({ d, go, edit, note, close }: Props) {
   const t = useD();
   const v = d.view;
@@ -49,31 +21,47 @@ export function Guide({ d, go, edit, note, close }: Props) {
     .filter((f) => !f.private)
     .slice(0, 20)
     .map(key);
-  const evidence = useEvidence(d, selected, true);
   const [text, set] = useState("");
   const [turns, show] = useState<Turn[]>([]);
   const [error, fail] = useState<unknown>();
-  const [consent, allow] = useState(false);
+  const target = destination(text);
+  const direct = target && /^(apri|vai |mostrami|portami|open |go to |show me)/i.test(text.trim());
+  const last = turns.at(-1);
+  const focus = direct ? "" : text.trim() || last?.text || "";
+  const evidence = useEvidence(d, selected, true, focus);
+  const [approved, allow] = useState<string>();
+  const consent = !!approved && approved === evidence.snapshot && focus === evidence.mapping.focus;
   const [busy, run] = useState(false);
   const [remaining, tick] = useState<number>();
   const ac = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement | null>(null);
   const box = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => () => ac.current?.abort(), []);
-  const last = turns.at(-1);
   useEffect(() => {
     if (last) end.current?.scrollIntoView({ block: "nearest" });
   }, [last]);
   function reset() {
     ac.current?.abort();
     show([]);
-    allow(false);
+    allow(undefined);
     run(false);
     fail(undefined);
   }
+  // Una nuova domanda aggiorna l’anteprima. Una revoca o la modifica
+  // della stessa fonte invalida anche le risposte già mostrate.
+  const previous = useRef({ focus: "", snapshot: "", revision: v.space.rev });
+  const currentFocus = evidence.mapping.focus;
   useEffect(() => {
-    reset();
-  }, [evidence.snapshot]);
+    const old = previous.current;
+    const snapshot = evidence.snapshot ?? "";
+    if (
+      evidence.query.isError ||
+      old.revision !== v.space.rev ||
+      (snapshot && old.snapshot && old.focus === currentFocus && old.snapshot !== snapshot)
+    )
+      reset();
+    if (snapshot) previous.current = { focus: currentFocus, snapshot, revision: v.space.rev };
+  }, [currentFocus, evidence.snapshot, evidence.query.isError, v.space.rev]);
   const confirmed = v.records.some((r) => r.kind === "vision" && r.content.confirmed);
   const pending = v.records.filter((r) => r.kind === "question" && !r.content.answer).length;
   const suggest = !selected.length
@@ -87,13 +75,11 @@ export function Guide({ d, go, edit, note, close }: Props) {
     close();
     go(page);
   }
-  const target = destination(text);
-  const direct = target && /^(apri|vai |mostrami|portami|open |go to |show me)/i.test(text.trim());
   function fill(value: string) {
     set(value);
     box.current?.focus();
   }
-  // No stored chat history. If the context changes, drop every previous turn.
+  // Nella cronologia della domanda entrano solo i testi scritti dalla persona.
   async function ask(group?: DraftKind) {
     if (busy) return;
     if (!group && direct && target) {
@@ -112,18 +98,8 @@ export function Guide({ d, go, edit, note, close }: Props) {
       .map((row) => row.text.slice(0, 490))
       .join("\n");
     try {
-      // A team draft always starts from scratch. No private chat, retrieved context,
-      // personal note or previous answer enters this call.
-      const mapping = { ...evidence.mapping, focus: question };
-      const focused =
-        !group && question
-          ? await send<{ snapshot: string }>(
-              d,
-              { action: "explore", kind: "auto", private: true, selected, mapping },
-              true,
-              controller.signal,
-            )
-          : undefined;
+      // La bozza condivisa rielabora soltanto fonti comuni. Per l'analisi
+      // personale vale l'impronta mostrata prima del consenso.
       const input = group
         ? { action: group === "question" ? "interview" : group, private: false, consent: true, selected }
         : {
@@ -132,8 +108,7 @@ export function Guide({ d, go, edit, note, close }: Props) {
             consent: true,
             selected,
             text: history ? history + "\n→ " + question : question,
-            kind: "auto",
-            mapping: { ...mapping, snapshot: focused?.snapshot },
+            ...evidence.extra,
           };
       const answer = await runAnalysis(d, input, controller.signal, tick);
       if (controller.signal.aborted) return;
@@ -214,72 +189,18 @@ export function Guide({ d, go, edit, note, close }: Props) {
         <CompanyEvidence d={d} busy={busy} evidence={evidence} change={reset} />
       </details>
       <div role="log" className="ds-stack">
-        {turns.map(({ text: message, answer: a, destination: p }, i) => {
-          const kind = p in drafts ? drafts[p as keyof typeof drafts] : undefined;
-          return (
-            <div key={i} className="ds-stack ds-inset">
-              <strong>{message}</strong>
-              <p className="ds-read">{a.result.summary}</p>
-              {!!a.result.gaps?.length && <p>{a.result.gaps.join(" ")}</p>}
-              {a.result.impacts && <small>{a.result.impacts}</small>}
-              {!!a.result.requirements?.length && (
-                <details>
-                  <summary>{t("analysis")}</summary>
-                  <ul>
-                    {a.result.requirements.map((r, j) => (
-                      <li key={j}>{r}</li>
-                    ))}
-                  </ul>
-                  {a.result.criteria && <small>{a.result.criteria}</small>}
-                </details>
-              )}
-              {a.result.questions?.map((q, j) => (
-                <button key={j} className="ds-link ds-fit" onClick={() => fill(q)}>
-                  {q}
-                </button>
-              ))}
-              <details>
-                <summary>{t("citations")}</summary>
-                {a.result.citations.map((n, j) => (
-                  <small key={j}>
-                    [{n}] <SourceLabel label={a.labels[n - 1]} />
-                  </small>
-                ))}
-                <small>
-                  {a.tokens} · {t("tokens")} · {a.cost.toFixed(5)} USD
-                </small>
-              </details>
-              <div className="ds-flex">
-                <button className="btn" onClick={() => navigate(p)}>
-                  {t("goTo")} {t(p)}
-                </button>
-                {d.edit && (
-                  <button
-                    className="ds-link"
-                    onClick={() => {
-                      close();
-                      note(message);
-                    }}
-                  >
-                    {t("asNote")}
-                  </button>
-                )}
-              </div>
-              {kind && d.edit && i === turns.length - 1 && (
-                <div>
-                  <small>{t("groupExplain")}</small>
-                  <button
-                    className="btn ds-fit"
-                    disabled={!consent || busy || !evidence.ready}
-                    onClick={() => void ask(kind)}
-                  >
-                    {t("prepareGroup")} · {t(kind)}
-                  </button>
-                </div>
-              )}
-            </div>
-          );
-        })}
+        <GuideHistory
+          turns={turns}
+          canEdit={d.edit}
+          canPrepare={consent && !busy && evidence.ready}
+          fill={fill}
+          navigate={navigate}
+          ask={ask}
+          save={(message) => {
+            close();
+            note(message);
+          }}
+        />
         <div ref={end} />
       </div>
       <ErrorNote error={error} />
@@ -308,7 +229,7 @@ export function Guide({ d, go, edit, note, close }: Props) {
             type="checkbox"
             checked={consent}
             disabled={!evidence.ready || busy}
-            onChange={(ev) => allow(ev.target.checked)}
+            onChange={(ev) => allow(ev.target.checked ? evidence.snapshot : undefined)}
           />
           {t("chatConsent")}
         </label>

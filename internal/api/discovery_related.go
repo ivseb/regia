@@ -159,6 +159,9 @@ func (s *Server) operationalEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead
 	if e.off["devsecops"] || s.dso == nil {
 		return nil, nil
 	}
+	if err = c.settingsEvidence(e, tx, materials, visible("releases")); err != nil {
+		return nil, err
+	}
 	var linked []string
 	apps := slices.Clone(c.Company.Applications)
 	known := map[string]bool{}
@@ -214,11 +217,9 @@ func (s *Server) operationalEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead
 		if x != nil {
 			return nil, x
 		}
-		if e.admin {
-			for _, r := range info.Repositories {
-				if r.Provider == "github" && !r.Archived {
-					linked = append(linked, r.FullName)
-				}
+		for _, r := range info.Repositories {
+			if r.Provider == "github" && !r.Archived {
+				linked = append(linked, r.FullName)
 			}
 		}
 		if r := info.LastRelease; r != nil && visible("releases") {

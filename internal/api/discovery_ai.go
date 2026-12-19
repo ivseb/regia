@@ -52,12 +52,12 @@ func (s *Server) discoveryInput(tx pgx.Tx, e *discoveryEnv, id string, in discov
 	if h.Rev != in.Rev || h.Archived {
 		return c, engine.ErrConflict
 	}
-	repos, targets, err := github.AllowedSources(e.ctx, tx, !e.off["architecture"])
+	repos, targets, err := github.AllowedSources(e.ctx, tx, !e.off["architecture"], s.eng, e.actor)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return c, err
 	}
 	if in.Project != "" {
-		if !e.admin || e.off["devsecops"] || !slices.Contains(repos, in.Project) || s.gh == nil {
+		if e.off["devsecops"] || !slices.Contains(repos, in.Project) || s.gh == nil {
 			return c, engine.ErrForbidden
 		}
 		c.Manual = targets[in.Project]

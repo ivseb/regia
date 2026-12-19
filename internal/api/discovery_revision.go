@@ -1,6 +1,7 @@
 package api
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -56,4 +57,42 @@ func (v *discoveryEvidence) selectRevisions(e *discoveryEnv, tx pgx.Tx, mapping 
 		v.Targets = append(v.Targets, target)
 	}
 	return nil
+}
+
+// La facoltà di leggere un repository non estende le visibilità operative.
+func (s *Server) checkAnalysisScope(e *discoveryEnv, tx pgx.Tx, selection map[string]string) error {
+	switch selection["scope"] {
+	case "project":
+		if e.off["projects"] || !e.actor.Has("projects.plan") {
+			return engine.ErrForbidden
+		}
+		el, err := s.eng.Get(e.ctx, tx, e.actor, strings.TrimSpace(selection["value"]))
+		if err != nil {
+			return err
+		}
+		if el.TypeKey != "project" {
+			return engine.ErrNotFound
+		}
+	case "production", "release":
+		live, releases, err := e.analysisVisibility(tx)
+		if err != nil {
+			return err
+		}
+		if selection["scope"] == "production" && !live || selection["scope"] == "release" && !releases {
+			return engine.ErrForbidden
+		}
+	case "vulnerability":
+		if !seesVulns(e.p) {
+			return engine.ErrForbidden
+		}
+	}
+	return nil
+}
+
+func (e *discoveryEnv) analysisVisibility(tx pgx.Tx) (bool, bool, error) {
+	focused, features, err := cveFocus(e.ctx, tx, e.p)
+	if err != nil {
+		return false, false, err
+	}
+	return !focused || slices.Contains(features, "inventory"), !focused || slices.Contains(features, "releases"), nil
 }

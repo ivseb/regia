@@ -22,8 +22,20 @@ export default {
   "context.source.more": "Primi 30 risultati. Restringi la ricerca.",
   "context.source.help":
     "Lascia vuoto per seguire il ramo predefinito. Il ramo di analisi non cambia le pipeline. Se il ramo scelto manca, Regia interrompe la lettura.",
+  "context.source.adminOnly": "Solo amministratori",
+  "context.source.delegates": "Persone o gruppi delegati · {count}",
+  "context.source.clear": "Disattivando la lettura rimuovi anche le deleghe.",
+  "context.source.readerSearch": "Cerca una persona o un gruppo",
+  "context.source.moreReaders": "Primi 20 risultati. Restringi la ricerca.",
+  "context.source.readerHelp":
+    "Gli amministratori hanno già accesso. Chi aggiungi può leggere questo repository nelle proprie analisi solo se vede anche l’applicazione e la Discovery. La delega non condivide lo spazio.",
+  "context.source.member": "Persona",
+  "context.source.group": "Gruppo",
+  "context.source.removeReader": "Rimuovi {name}",
+  "context.source.noReader": "Nessun altro risultato.",
+  "context.source.readerLimit": "Puoi aggiungere fino a 100 deleghe. Usa i gruppi per gestire più persone.",
   "context.source.allow":
-    "Autorizza Discovery a leggere il codice nelle analisi personali degli amministratori. L’invio degli estratti all’AI richiede conferma.",
+    "Autorizza Discovery a leggere il codice nelle analisi personali. L’invio degli estratti all’AI richiede conferma.",
   "context.source.remove": "Scollega il repository pubblico da questa applicazione",
   "context.source.reason": "Motivazione per il registro (almeno 10 caratteri)",
   "context.source.save": "Salva configurazione",

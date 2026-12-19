@@ -214,7 +214,7 @@ test("Discovery · dalla fonte alla Vision, confronto personale e controllo dell
   const tenant = (await login(page, "admin", slug)).active_tenant!.tenant_id;
   const post = (path: string, data: object) => call(api, "POST", "/api/v1/" + path, data);
   await call(api, "PUT", "/api/v1/tenant/modules", {
-    modules: { discovery: true, knowledge: true, architecture: true },
+    modules: { discovery: true, knowledge: true, architecture: true, devsecops: true },
   });
   await post("architecture/applications", { code: "FORN", name: "Portale acquisti" });
   await post("kb/spaces", { key: "ACQ", name: "Acquisti" });
@@ -289,7 +289,15 @@ test("Discovery · dalla fonte alla Vision, confronto personale e controllo dell
   await expect(chat).toHaveCount(0);
   await expect(desk.getByRole("button", { name: "Vision", exact: true })).toHaveAttribute("aria-pressed", "true");
   await guide.click();
+  await chat.getByRole("textbox").fill("Quali scadenze si applicano alle vulnerabilità?");
+  await chat.locator("summary").filter({ hasText: "Contesto aziendale" }).click();
+  const settings = chat.getByTestId("effective-settings");
+  await expect(settings).toContainText("Valori predefiniti di Regia");
+  await settings.getByText("Scadenze CVE in uso").click();
+  await expect(settings).toContainText("DORA 50%");
   await chat.getByRole("textbox").fill("Puoi preparare la Vision per le eccezioni?");
+  await expect(settings).toHaveCount(0);
+  await chat.locator("summary").filter({ hasText: "Contesto aziendale" }).click();
   await expect(chat.getByRole("button", { name: "Invia", exact: true })).toBeDisabled();
   await chat.getByLabel(/Autorizzo per questa chat/).check();
   await chat.getByRole("button", { name: "Invia", exact: true }).click();

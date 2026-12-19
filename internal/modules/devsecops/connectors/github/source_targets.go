@@ -3,12 +3,14 @@ package github
 import (
 	"context"
 	"github.com/jackc/pgx/v5"
+	"regia/internal/engine"
 	"regia/internal/platform/db"
 	"strings"
 )
 
 // Il riferimento viene risolto dal server e rientra nell'impronta dell'anteprima.
 type SourceTarget struct {
+	Ref         string `json:"-"`
 	Name        string `json:"name"`
 	Repository  string `json:"repository,omitempty"`
 	Application string `json:"application,omitempty"`
@@ -21,39 +23,58 @@ type Targets map[string]SourceTarget
 
 // I consensi del catalogo prevalgono sulle eccezioni configurate a mano.
 // Non si ripiega su un indirizzo pubblico se un connettore smette di rispondere.
-func AllowedSources(ctx context.Context, tx pgx.Tx, catalog bool) ([]string, Targets, error) {
+func AllowedSources(ctx context.Context, tx pgx.Tx, catalog bool, eng *engine.Service, actor engine.Actor) ([]string, Targets, error) {
 	rows, err := tx.Query(ctx, `with available as (
  select r.*,count(*) over(partition by lower(r.full_name)) as copies
  from connector_repositories r join integrations i on (i.tenant_id,i.id)=(r.tenant_id,r.integration_id)
  where i.active and i.kind='github' and not r.archived and r.missing_since is null
  ), legacy as (
  select distinct x as name from discovery_config c, unnest(c.repositories) as x
- where not exists(select from application_sources a where lower(a.source)=lower(x))
+ where $2 and not exists(select from application_sources a where lower(a.source)=lower(x))
  )
  select a.source,coalesce(a.repository_id::text,''),a.application_id::text,
- coalesce(nullif(a.branch,''),r.default_branch,''),a.revision::text
+ coalesce(nullif(a.branch,''),r.default_branch,''),a.revision::text,e.ref
  from application_sources a join elements e on (e.tenant_id,e.id)=(a.tenant_id,a.application_id)
  join ext_application x on (x.tenant_id,x.element_id)=(a.tenant_id,a.application_id)
  left join available r on (r.tenant_id,r.id,r.application_element_id)=(a.tenant_id,a.repository_id,a.application_id)
- where $1 and a.enabled and e.deleted_at is null and x.joined_into is null and
+ where $1 and a.enabled and ($2 or exists(
+  select from application_source_readers sr where sr.source=a.source
+  and (sr.member_id=$3 or sr.group_id in (select member_groups($3))))) and e.deleted_at is null and x.joined_into is null and
  (a.repository_id is null or (r.copies=1 and r.mapping_status='confirmed' and r.full_name=a.source))
- union all select l.name,coalesce(r.id::text,''),'',coalesce(r.default_branch,''),''
+ union all select l.name,coalesce(r.id::text,''),'',coalesce(r.default_branch,''),'',''
  from legacy l left join available r on lower(l.name)=lower(r.full_name)
- where starts_with(l.name,'https://github.com/') or r.copies=1 order by 1`, catalog)
+ where starts_with(l.name,'https://github.com/') or r.copies=1 order by 1`, catalog, actor.Has("tenant.admin"), actor.MemberID)
 	if err != nil {
 		return nil, nil, err
 	}
-	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct{ Name, Repository, Application, Branch, Revision string }])
+	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct{ Name, Repository, Application, Branch, Revision, Ref string }])
 	if err != nil {
 		return nil, nil, err
+	}
+	visible := map[string]bool{}
+	if !actor.Has("tenant.admin") {
+		ids := make([]string, 0, len(list))
+		for _, v := range list {
+			ids = append(ids, v.Application)
+		}
+		found, x := eng.VisibleElementIDs(ctx, tx, actor, ids)
+		if x != nil {
+			return nil, nil, x
+		}
+		for _, id := range found {
+			visible[id] = true
+		}
 	}
 	refs := Targets{}
 	var names []string
 	for _, v := range list {
+		if !actor.Has("tenant.admin") && !visible[v.Application] {
+			continue
+		}
 		if _, ok := PublicDiscoveryRepo(v.Name); !ok && v.Repository == "" {
 			continue
 		}
-		refs[v.Name] = SourceTarget{Name: v.Name, Repository: v.Repository, Application: v.Application, Branch: v.Branch, Revision: v.Revision}
+		refs[v.Name] = SourceTarget{Ref: v.Ref, Name: v.Name, Repository: v.Repository, Application: v.Application, Branch: v.Branch, Revision: v.Revision}
 		names = append(names, v.Name)
 	}
 	return names, refs, nil

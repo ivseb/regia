@@ -21,8 +21,20 @@ export default {
   "context.source.more": "First 30 results. Refine your search.",
   "context.source.help":
     "Leave blank to follow the default branch. The analysis branch does not change pipelines. If the branch is missing, Regia stops reading.",
+  "context.source.adminOnly": "Administrators only",
+  "context.source.delegates": "Delegated people or groups · {count}",
+  "context.source.clear": "Disabling access also removes the delegated readers.",
+  "context.source.readerSearch": "Search for a person or group",
+  "context.source.moreReaders": "First 20 results. Refine your search.",
+  "context.source.readerHelp":
+    "Administrators already have access. Delegates can use this repository in personal analyses only if they can view both the application and the Discovery. Delegation does not share the space.",
+  "context.source.member": "Person",
+  "context.source.group": "Group",
+  "context.source.removeReader": "Remove {name}",
+  "context.source.noReader": "No other results.",
+  "context.source.readerLimit": "Up to 100 grants. Use groups to include more people.",
   "context.source.allow":
-    "Allow Discovery to read code for administrators’ personal analyses. Sending excerpts to AI requires confirmation.",
+    "Allow Discovery to read code for personal analyses. Sending excerpts to AI requires confirmation.",
   "context.source.remove": "Unlink this public repository from the application",
   "context.source.reason": "Audit reason (at least 10 characters)",
   "context.source.save": "Save settings",

@@ -284,11 +284,11 @@ func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any
 		return nil, err
 	}
 	slices.SortFunc(notes, func(a, b dsc.Record) int { return b.At.Compare(a.At) })
-	repos, targets, err := github.AllowedSources(e.ctx, tx, !e.off["architecture"])
+	repos, targets, err := github.AllowedSources(e.ctx, tx, !e.off["architecture"], s.eng, e.actor)
 	if err != nil {
 		return nil, err
 	}
-	if !e.admin || s.gh == nil || e.off["devsecops"] {
+	if s.gh == nil || e.off["devsecops"] {
 		repos = nil
 		targets = nil
 	}
@@ -321,8 +321,12 @@ func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"space": h, "people": people, "sources": sources, "records": notes, "links": links, "ai": reason == "", "ai_reason": reason, "configure": e.admin, "repositories": repos, "source_targets": targets,
+	live, releases, err := e.analysisVisibility(tx)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"production_scope": live, "release_scope": releases, "space": h, "people": people, "sources": sources, "records": notes, "links": links, "ai": reason == "", "ai_reason": reason, "configure": e.admin, "repositories": repos, "source_targets": targets,
 		"demand": !e.off["demand"] && e.actor.Has("element.write"), "projects": !e.off["projects"] && e.actor.Has("projects.plan"),
 		"knowledge": !e.off["knowledge"], "architecture": !e.off["architecture"] && e.actor.Has("element.read"),
-		"repository": len(repos) > 0}, nil
+		"repository": len(repos) > 0, "vulnerability_scope": seesVulns(e.p)}, nil
 }

@@ -1,4 +1,4 @@
-import { send, type Desk, type Change } from "./model";
+import { send, type Desk, type Change, type Page } from "./model";
 export type Mode = "synthesis" | "ask" | "interview" | "vision" | "analysis" | "candidate";
 type Output = {
   next?: string;
@@ -41,4 +41,29 @@ export async function runAnalysis(
     tick(a.remaining);
   }
   throw new Error("discovery.analysis.limit");
+}
+
+// Le risposte del modello possono suggerire soltanto pagine interne note.
+export function destination(text: string): Page | undefined {
+  const q = text.toLowerCase();
+  if (/\b(vision|visione)\b/.test(q)) return "vision";
+  if (/\b(intervist\w*|domand\w*|interview\w*|questions?|approfondiment\w*)\b/.test(q)) return "questions";
+  if (/\b(iniziativ\w*|initiativ\w*|br|demand|work package)\b/.test(q)) return "candidates";
+  if (/\b(analisi|analysis|impatt\w*|impact\w*)\b/.test(q)) return "analysis";
+  if (/\b(font[ei]|sources?)\b/.test(q)) return "sources";
+  if (/\b(panoramica|overview)\b/.test(q)) return "home";
+}
+export function task(page?: Page): Mode {
+  switch (page) {
+    case "vision":
+      return "synthesis";
+    case "questions":
+      return "interview";
+    case "candidates":
+      return "candidate";
+    case "analysis":
+      return "analysis";
+    default:
+      return "ask";
+  }
 }

@@ -23,8 +23,16 @@ func sourceModules(r *http.Request, tx pgx.Tx) (bool, error) {
 
 func (s *Server) sourceCandidates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		if _, err := sourceModules(r, tx); err != nil {
+		available, err := sourceModules(r, tx)
+		if err != nil {
 			return nil, err
+		}
+		if r.URL.Query().Get("scope") == "readers" {
+			if !available {
+				return nil, engine.ErrForbidden
+			}
+			people, x := github.ReaderCandidates(r.Context(), tx, r.URL.Query().Get("q"))
+			return map[string]any{"items": people[:min(len(people), 20)], "more": len(people) > 20}, x
 		}
 		rows, err := github.SourceCandidates(r.Context(), tx, r.URL.Query().Get("q"))
 		return map[string]any{"items": rows[:min(len(rows), 30)], "more": len(rows) > 30}, err
@@ -65,6 +73,9 @@ func (s *Server) applicationSources(w http.ResponseWriter, r *http.Request, p *a
 			}
 		}
 		catalog, err := github.ApplicationSources(ctx, tx, actor, app.ID)
-		return map[string]any{"items": catalog.Items, "configure": catalog.Configure, "edit": catalog.Edit, "discovery": available}, err
+		if !available {
+			catalog.Readers = nil
+		}
+		return map[string]any{"items": catalog.Items, "readers": catalog.Readers, "configure": catalog.Configure, "edit": catalog.Edit, "discovery": available}, err
 	})
 }

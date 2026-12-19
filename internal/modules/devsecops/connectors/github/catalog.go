@@ -22,20 +22,22 @@ type CatalogSource struct {
 }
 
 type SourceCatalog struct {
-	Items     []CatalogSource `json:"items"`
-	Configure bool            `json:"configure"`
-	Edit      bool            `json:"edit"`
+	Readers   map[string][]SourceReader `json:"readers,omitempty"`
+	Items     []CatalogSource           `json:"items"`
+	Configure bool                      `json:"configure"`
+	Edit      bool                      `json:"edit"`
 }
 
 type SourceChange struct {
-	Repository string `json:"repository"`
-	PublicURL  string `json:"public_url"`
-	Branch     string `json:"branch"`
-	Enabled    bool   `json:"enabled"`
-	Revision   string `json:"revision"`
-	Reason     string `json:"reason"`
-	Link       bool   `json:"link"`
-	Remove     bool   `json:"remove"`
+	Readers    []SourceReader `json:"readers,omitempty"`
+	Repository string         `json:"repository"`
+	PublicURL  string         `json:"public_url"`
+	Branch     string         `json:"branch"`
+	Enabled    bool           `json:"enabled"`
+	Revision   string         `json:"revision"`
+	Reason     string         `json:"reason"`
+	Link       bool           `json:"link"`
+	Remove     bool           `json:"remove"`
 }
 
 // Il responsabile del team può scegliere il ramo della propria applicazione.
@@ -77,6 +79,10 @@ func ApplicationSources(ctx context.Context, tx pgx.Tx, actor engine.Actor, app 
 		return result, err
 	}
 	result.Items, err = pgx.CollectRows(rows, pgx.RowToStructByPos[CatalogSource])
+	if err == nil && result.Configure {
+		result.Readers = make(map[string][]SourceReader)
+		err = loadReaders(ctx, tx, app, result.Readers)
+	}
 	return result, err
 }
 
@@ -157,7 +163,7 @@ func (s *Service) ChangeSource(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return err
 	}
-	if !rights.Edit || (!rights.Configure && (in.Link || in.Remove)) {
+	if !rights.Edit || (!rights.Configure && (in.Link || in.Remove || in.Readers != nil)) {
 		return engine.ErrForbidden
 	}
 	reason := strings.TrimSpace(in.Reason)
@@ -174,8 +180,13 @@ func (s *Service) ChangeSource(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err = saveSource(ctx, tx, app, name, rights.Configure, in); err != nil {
 		return err
 	}
+	if rights.Configure {
+		if err = saveReaders(ctx, tx, name, in); err != nil {
+			return err
+		}
+	}
 	return audited(ctx, tx, a, "architecture.source.updated", "application", app, map[string]any{
-		"source": name, "branch": in.Branch, "enabled": in.Enabled, "remove": in.Remove, "reason": reason,
+		"source": name, "branch": in.Branch, "enabled": in.Enabled, "remove": in.Remove, "reason": reason, "readers_changed": in.Readers != nil || !in.Enabled, "reader_count": len(in.Readers),
 	})
 }
 
