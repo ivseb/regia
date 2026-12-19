@@ -68,6 +68,25 @@ def run_work(ctx):
             made = api.call("POST", f"/work/spaces/{space}/items", {
                 "type": "bug", "title": spec["bug"][0], "parent": epic["id"], "assignee_id": ctx.person(spec["bug"][1])}, soft=True)
             ctx.remember("bug", spec["bug"][0], made)
+    share_epic(ctx)
+
+
+# epic condivisa con un altro team: (team che ne è responsabile, team con cui si condivide, livello, motivo)
+SHARE = ("Sinistri e Liquidazione", "Canali Digitali", "read",
+         "Il portale sinistri riusa i componenti dei canali digitali: il team li segue da vicino")
+
+
+def share_epic(ctx):
+    """Una parte di lavoro condivisa con un'altra unità: la vede chi lavora lì, con ciò che contiene."""
+    owner, other, level, reason = SHARE
+    epic, unit = (getattr(ctx, "epics", {}) or {}).get(owner), (ctx.teams.get(other) or {}).get("id")
+    if not epic or not epic.get("id") or not unit:
+        return
+    current = ctx.get(f"/elements/{epic['id']}/sharing", soft=True).get("shares") or []
+    if any(s.get("unit_id") == unit for s in current):
+        return
+    ctx.api.call("PUT", f"/elements/{epic['id']}/shares/{unit}", {"level": level, "reason": reason}, soft=True)
+    say(f"  {owner}: epic {epic.get('key')} condivisa con {other}")
 
 
 def sprint_ref(ctx, space, title, goal, start):

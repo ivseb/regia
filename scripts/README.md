@@ -54,7 +54,7 @@ Opzioni:
 | `--enable-dora` | accende la normativa DORA se è spenta, per classificare gli incidenti gravi (altrimenti quel passo si salta con una nota) |
 | `--allow-email` | procede anche se l'istanza può inviare email |
 
-Il gruppo `people` (persone, unità, team, applicazioni) gira sempre, perché gli altri ne hanno bisogno. Il passaggio del progetto richiede la decisione del comitato: se la richiesta non è ancora approvata il progetto nasce alla prossima esecuzione, che puoi ripetere quando vuoi.
+Il gruppo `people` (persone, divisioni e reparti, incarichi sulle unità, team, applicazioni) gira sempre, perché gli altri ne hanno bisogno. Il passaggio del progetto richiede la decisione del comitato: se la richiesta non è ancora approvata il progetto nasce alla prossima esecuzione, che puoi ripetere quando vuoi.
 
 ### Si può rilanciare
 

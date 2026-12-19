@@ -33,23 +33,32 @@ PEOPLE = [
     ("dev4", "Federica Amato", "editor", "standard", []),
 ]
 
+# nome, codice, responsabile, tipo, unità sopra (None = in cima all'albero)
 UNITS = [
-    ("Sinistri", "AP-SIN", "dir_claims"),
-    ("Prodotti Vita e Danni", "AP-PRD", "dir_life"),
-    ("Canali e Agenzie", "AP-CAN", "digital"),
-    ("Information Technology", "AP-ICT", "lead_platform"),
-    ("Finanza e Controllo", "AP-FIN", "finance"),
-    ("Rischio e Conformità", "AP-RIC", "risk"),
+    ("Sinistri", "AP-SIN", "dir_claims", "division", None),
+    ("Prodotti Vita e Danni", "AP-PRD", "dir_life", "division", None),
+    ("Canali e Agenzie", "AP-CAN", "digital", "division", None),
+    ("Information Technology", "AP-ICT", "lead_platform", "division", None),
+    ("Finanza e Controllo", "AP-FIN", "finance", "division", None),
+    ("Rischio e Conformità", "AP-RIC", "risk", "division", None),
+    ("Sviluppo applicativo", "AP-SVA", "pm2", "department", "Information Technology"),
+    ("Infrastruttura e sicurezza", "AP-INF", "ciso", "department", "Information Technology"),
 ]
 
-# nome del team, chiave della bacheca, modello, responsabile, componenti (chiave, ruolo, allocazione %)
+# incarichi sulle unità: unità, ruolo (chiave), persona, motivo. Valgono sull'unità e su quelle sotto.
+UNIT_ASSIGNMENTS = [
+    ("Sviluppo applicativo", "editor", "pm1", "Project manager dei team di sviluppo applicativo"),
+    ("Sinistri", "viewer", "lead_claims", "Il team dei sinistri segue le richieste della divisione"),
+]
+
+# nome del team, chiave della bacheca, modello, responsabile, componenti (chiave, ruolo, allocazione %), reparto
 TEAMS = [
     ("Sinistri e Liquidazione", "APSIN", "scrum", "lead_claims",
-     [("dev1", "Sviluppatore", 100), ("dev2", "Sviluppatrice", 100), ("pm1", "Project manager", 30)]),
+     [("dev1", "Sviluppatore", 100), ("dev2", "Sviluppatrice", 100), ("pm1", "Project manager", 30)], "Sviluppo applicativo"),
     ("Canali Digitali", "APDIG", "scrum", "lead_digital",
-     [("dev3", "Sviluppatore", 100), ("dev4", "Sviluppatrice", 80), ("digital", "Product owner", 40)]),
+     [("dev3", "Sviluppatore", 100), ("dev4", "Sviluppatrice", 80), ("digital", "Product owner", 40)], "Sviluppo applicativo"),
     ("Piattaforma e Infrastruttura", "APPLT", "kanban", "lead_platform",
-     [("dev1", "DevOps", 20), ("ciso", "Sicurezza", 30), ("release", "Release manager", 40)]),
+     [("dev1", "DevOps", 20), ("ciso", "Sicurezza", 30), ("release", "Release manager", 40)], "Infrastruttura e sicurezza"),
 ]
 
 # ruolo nella storia -> (parole che lo riconoscono nel nome o nel codice dell'applicazione, team che la gestisce)
@@ -102,16 +111,34 @@ def run_people(ctx):
 
 def run_units(ctx):
     section("Unità organizzative")
-    for name, code, manager in UNITS:
+    for name, code, manager, kind, parent in UNITS:
         found = next((u for u in ctx.items("/org/units?q=" + quote(name)) if u.get("name") == name), None)
         if found:
             ctx.units[name] = found["id"]
             continue
-        made = ctx.api.call("POST", "/org/units", {"name": name, "kind": "division", "code": code}, soft=True)
+        body = {"name": name, "kind": kind, "code": code, "manager_id": ctx.person(manager),
+                "parent_id": ctx.units.get(parent) if parent else None}
+        made = ctx.api.call("POST", "/org/units", body, soft=True)
         if made:
             ctx.units[name] = made.get("id", "")
-            ctx.api.call("PUT", f"/org/units/{made.get('id')}/members/{ctx.person(manager)}", {"role": "manager"}, soft=True)
             say(f"  creata {name}")
+
+
+def run_unit_assignments(ctx):
+    """Incarichi sulle unità: chi lavora su una parte dell'organizzazione ha il ruolo lì, non su tutto."""
+    section("Incarichi sulle unità")
+    roles = {r.get("key"): r.get("id") for r in ctx.get("/admin/roles").get("items") or []}
+    for unit, role, who, reason in UNIT_ASSIGNMENTS:
+        unit_id, role_id = ctx.units.get(unit), roles.get(role)
+        if not unit_id or not role_id:
+            ctx.api.note(f"incarico {role} su «{unit}» saltato: unità o ruolo assenti")
+            continue
+        held = ctx.items(f"/org/units/{unit_id}/assignments")
+        if any(a.get("holder_id") == ctx.person(who) and a.get("role_id") == role_id and a.get("active") for a in held):
+            continue
+        ctx.api.call("POST", f"/org/units/{unit_id}/assignments",
+                     {"role_id": role_id, "member_id": ctx.person(who), "reason": reason}, soft=True)
+        say(f"  {role} su {unit} a {who}")
 
 
 def run_teams(ctx):
@@ -119,15 +146,15 @@ def run_teams(ctx):
     api = ctx.api
     listed = {t["name"]: t for t in ctx.items("/teams")}
     spaces = {t["id"]: t.get("space_key") for t in ctx.items("/work/teams")}
-    for name, board, model, lead, members in TEAMS:
+    for name, board, model, lead, members, department in TEAMS:
         team = listed.get(name)
         if team:
             team_id = team["id"]
             say(f"  esiste {name}")
         else:
-            # I team di sviluppo stanno sotto la divisione IT dell'organigramma.
+            # Ogni team sta nel suo reparto della divisione IT.
             body = {"name": name, "lead_id": ctx.person(lead), "board_key": board, "board_model": model,
-                    "parent_id": ctx.units.get("Information Technology") or None}
+                    "parent_id": ctx.units.get(department) or ctx.units.get("Information Technology") or None}
             made, err = api.attempt("POST", "/teams", body)
             if err is not None:  # chiave di bacheca già presa o modello assente: riprovo senza
                 api.note(f"{err}: riprovo {name} senza chiave né modello")
