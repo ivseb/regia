@@ -368,20 +368,27 @@ func (s *Service) loadEvidence(ctx context.Context, tx pgx.Tx, m *model) error {
 		  cross join lateral jsonb_array_elements(c.definition -> 'items') it
 		  cross join lateral jsonb_array_elements_text(coalesce(it -> 'regulatory', '[]'::jsonb)) r(v)
 		  where x.origin = 'catalog' and it ->> 'key' = x.catalog_item_key and strpos(r.v, ':') > 0
+		),
+		-- Prima le verifiche con la loro applicazione: unita a elements dopo, l'applicazione calcolata
+		-- con coalesce non fa da chiave di join e su molti elementi il planner li incrocia tutti.
+		verified as materialized (
+		  select c.requirement_element_id as rid, coalesce(imp.application_id, wp.application_id) as app,
+		    v.id, v.verified_at, v.verified_by, v.signature
+		  from applicability c
+		  join requirement_verifications v on v.tenant_id = c.tenant_id and v.id = c.last_verification_id and v.outcome = 'verified'
+		  left join ext_impact imp on imp.tenant_id = c.tenant_id and imp.element_id = c.target_element_id
+		  left join ext_work_package wp on wp.tenant_id = c.tenant_id and wp.element_id = c.target_element_id
+		  where c.status = 'applicable' and c.progress = 'verified' and c.last_verification_id is not null
 		)
-		select links.fk, links.ref, v.id, e.ref, e.title, coalesce(imp.application_id, wp.application_id)::text,
+		select links.fk, links.ref, v.id, e.ref, e.title, v.app::text,
 		  coalesce(ae.ref, ''), coalesce(ae.title, ''), v.verified_at, coalesce(mb.display_name, ''), v.signature
 		from links
+		join verified v on v.rid = links.rid
 		join elements e on e.id = links.rid and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join applicability c on c.tenant_id = e.tenant_id and c.requirement_element_id = links.rid and c.status = 'applicable'
-		  and c.progress = 'verified' and c.last_verification_id is not null
-		join requirement_verifications v on v.tenant_id = c.tenant_id and v.id = c.last_verification_id and v.outcome = 'verified'
-		left join ext_impact imp on imp.tenant_id = c.tenant_id and imp.element_id = c.target_element_id
-		left join ext_work_package wp on wp.tenant_id = c.tenant_id and wp.element_id = c.target_element_id
-		join elements ae on ae.tenant_id = c.tenant_id and ae.id = coalesce(imp.application_id, wp.application_id)
+		join elements ae on ae.tenant_id = e.tenant_id and ae.id = v.app
 		join spaces sa on sa.tenant_id = ae.tenant_id and sa.id = ae.space_id
-		left join members mb on mb.tenant_id = v.tenant_id and mb.id = v.verified_by`)
+		left join members mb on mb.tenant_id = ae.tenant_id and mb.id = v.verified_by`)
 	if err != nil {
 		return err
 	}
