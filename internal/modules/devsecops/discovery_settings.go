@@ -28,6 +28,7 @@ type GateEvidence struct {
 	Environment string   `json:"environment"`
 	Mode        string   `json:"mode"`
 	Enabled     []string `json:"enabled_rules"`
+	WarningOnly []string `json:"warning_only_rules,omitempty"`
 	Override    bool     `json:"override_allowed"`
 }
 type DiscoverySettings struct {
@@ -64,14 +65,30 @@ func ReadDiscoverySettings(ctx context.Context, tx pgx.Tx, a engine.Actor, vulne
 		n := len(ps)
 		out.GateCount = &n
 		for _, p := range ps[:min(5, n)] {
-			g := GateEvidence{Environment: p.Environment, Mode: p.Mode, Override: p.OverrideEnabled, Enabled: []string{}}
-			for _, r := range p.Rules {
-				if r.Enabled {
-					g.Enabled = append(g.Enabled, r.Kind)
-				}
-			}
-			out.Gates = append(out.Gates, g)
+			out.Gates = append(out.Gates, gateEvidence(p))
 		}
 	}
 	return out, nil
+}
+
+// Il livello di una regola può solo ridurre il blocco fissato per l'ambiente.
+func gateEvidence(p GatePolicy) GateEvidence {
+	g := GateEvidence{Environment: p.Environment, Mode: p.Mode, Override: p.OverrideEnabled, Enabled: []string{}}
+	if p.Mode == "off" {
+		return g
+	}
+	for _, r := range p.Rules {
+		if !r.Enabled {
+			continue
+		}
+		if p.Mode == "block" && r.Level == "warn" {
+			g.WarningOnly = append(g.WarningOnly, r.Kind)
+		} else {
+			g.Enabled = append(g.Enabled, r.Kind)
+		}
+	}
+	// Due controlli dello stesso tipo possono avere livelli distinti.
+	// La parte finale dell'elenco contiene quelli di solo avviso.
+	g.Enabled = append(g.Enabled, g.WarningOnly...)
+	return g
 }

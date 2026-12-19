@@ -19,6 +19,7 @@ export type RuntimeSettings = {
     environment: string;
     mode: "off" | "warn" | "block";
     enabled_rules: RuleKind[];
+    warning_only_rules?: RuleKind[];
     override_allowed: boolean;
   }[];
 };
@@ -116,14 +117,23 @@ export function EffectiveSettings({ value }: { value: RuntimeSettings }) {
           {value.release_gates?.map((gate, i) => (
             <div key={i} className="ds-stack">
               <strong className="break-all">
-                {gate.environment || t("anyEnvironment")} · {mode[gate.mode]}
+                {gate.environment && gate.environment !== "*" ? gate.environment : t("anyEnvironment")} ·{" "}
+                {mode[gate.mode]}
               </strong>
               <small>
                 {t("gateOverride")} · {t(gate.override_allowed ? "enabledSetting" : "disabledSetting")}
               </small>
               {!!gate.enabled_rules.length && (
                 <small className="break-all">
-                  {gate.enabled_rules.map((rule) => RULE_NAMES[rule] ?? rule).join(" · ")}
+                  {gate.enabled_rules
+                    .map(
+                      (rule, i) =>
+                        (RULE_NAMES[rule] ?? rule) +
+                        (i >= gate.enabled_rules.length - (gate.warning_only_rules?.length ?? 0)
+                          ? " (" + t("gateWarning") + ")"
+                          : ""),
+                    )
+                    .join(" · ")}
                 </small>
               )}
             </div>

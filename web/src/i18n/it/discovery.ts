@@ -22,7 +22,7 @@ export default {
   "discovery.gateOff": "Disattivato",
   "discovery.gateBlock": "Blocco",
   "discovery.gateOverride": "Deroga consentita",
-  "discovery.anyEnvironment": "Tutti gli ambienti",
+  "discovery.anyEnvironment": "Altri ambienti senza regole specifiche",
   "discovery.noGates": "Nessun controllo di rilascio configurato",
   "discovery.activeGates": "Controlli di rilascio inclusi",
   "discovery.noComparison": "Nessun estratto da confrontare",

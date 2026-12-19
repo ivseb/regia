@@ -24,7 +24,7 @@ export default {
   "discovery.gateOff": "Off",
   "discovery.gateBlock": "Blocking",
   "discovery.gateOverride": "Override allowed",
-  "discovery.anyEnvironment": "All environments",
+  "discovery.anyEnvironment": "Other environments without specific rules",
   "discovery.noGates": "No release gates configured",
   "discovery.activeGates": "Release gates included",
   "discovery.noComparison": "No excerpt to compare",
