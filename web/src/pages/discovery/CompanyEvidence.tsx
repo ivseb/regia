@@ -22,7 +22,14 @@ export type Preview = {
     }[];
     repositories?: string[];
     missing_ref?: boolean;
-    targets?: { name: string; branch?: string; commit?: string; catalog_application?: string }[];
+    targets?: {
+      name: string;
+      branch?: string;
+      commit?: string;
+      catalog_application?: string;
+      role?: import("../../applicationSourcesApi").RepositoryRole;
+      application_version: boolean;
+    }[];
     files?: { repo: string; ref?: string; path: string; commit: string; text: string; line: number; via?: string }[];
     unavailable?: boolean;
     quota?: boolean;

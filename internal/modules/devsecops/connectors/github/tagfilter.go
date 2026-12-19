@@ -43,6 +43,7 @@ type TagCandidate struct {
 func TagCandidates(ctx context.Context, tx pgx.Tx, integrationID string, def *profile.Definition) ([]TagCandidate, error) {
 	rows, err := tx.Query(ctx, `select id, full_name from connector_repositories
 		where integration_id = $1 and missing_since is null and mapping_status <> 'ignored' and not archived
+ and repository_role in ('application','library','infrastructure')
 		order by mapping_status = 'confirmed' desc, lower(full_name)`, integrationID)
 	if err != nil {
 		return nil, err
@@ -230,7 +231,7 @@ func (s *Service) SetTagFilter(ctx context.Context, a Actor, integrationID, repo
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, selectRepo+" and r.integration_id = $1 and r.id = $2", integrationID, repoID)
+		rows, err := tx.Query(ctx, selectRepo+" and r.integration_id = $1 and r.id = $2 for update of r", integrationID, repoID)
 		if err != nil {
 			return err
 		}
@@ -242,6 +243,9 @@ func (s *Service) SetTagFilter(ctx context.Context, a Actor, integrationID, repo
 			return ErrRepoNotFound
 		}
 		r := list[0].Repository
+		if !r.Role.Versions() {
+			return unsupportedVersion(ctx)
+		}
 		out, err = SaveTagFilter(ctx, tx, a, s.o.Ingestor, TagFilterTarget{
 			IntegrationID: it.ID, IntegrationName: it.Name, ProfileID: it.Config.ProfileID, Kind: "github",
 			FullName: r.FullName, Service: r.service(), Confirmed: r.Status == "confirmed",
@@ -273,7 +277,7 @@ func (s *Service) SetBareTags(ctx context.Context, a Actor, integrationID, repoI
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, selectRepo+" and r.integration_id = $1 and r.id = $2", integrationID, repoID)
+		rows, err := tx.Query(ctx, selectRepo+" and r.integration_id = $1 and r.id = $2 for update of r", integrationID, repoID)
 		if err != nil {
 			return err
 		}
@@ -285,6 +289,9 @@ func (s *Service) SetBareTags(ctx context.Context, a Actor, integrationID, repoI
 			return ErrRepoNotFound
 		}
 		r := list[0].Repository
+		if !r.Role.Versions() {
+			return unsupportedVersion(ctx)
+		}
 		def, _, err := definitionFor(ctx, tx, it.Config.ProfileID)
 		if err != nil {
 			return err

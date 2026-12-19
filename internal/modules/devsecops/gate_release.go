@@ -261,9 +261,9 @@ func (s *Service) recordedReleaseDecision(ctx context.Context, tx pgx.Tx, appID,
 	err := tx.QueryRow(ctx, `with matching_changes as (
         select id, number, aliases from changes where number = $4 or $4 = any(aliases)
     ), component as (
-        select id from services where lower(name) = lower($5)
+        select id from application_release_services where lower(name) = lower($5)
     ), deployment as (
-        select max(d.started_at) as installed_at from deployments_live d
+        select max(d.started_at) as installed_at from application_deployments_live d
         join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
         where d.application_element_id::text = $1 and lower(e.name) = lower($2)
           and d.version = $3 and d.status = 'succeeded'

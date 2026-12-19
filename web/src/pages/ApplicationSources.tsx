@@ -4,6 +4,7 @@ import { applicationSourcesApi, type SourceBinding } from "../applicationSources
 import { tr } from "../i18n/core";
 import { useDebounced } from "../lib/useDebounced";
 import { Select } from "../select";
+import { RepositoryRoleField, RoleDetails } from "./RepositoryRoleField";
 import { SourceReaders } from "./SourceReaders";
 import { ErrorNote } from "../ui";
 
@@ -55,7 +56,7 @@ export function ApplicationSources({
     mutationFn: (source: SourceBinding) => applicationSourcesApi.save(app, source, reason, adding, remove),
     onSuccess: (data) => {
       qc.setQueryData(key, data);
-      for (const name of ["app-context", "discovery", "source-candidates", "github"])
+      for (const name of ["app-context", "discovery", "source-candidates", "gh-repos", "gh-integrations"])
         void qc.invalidateQueries({ queryKey: [name] });
       reset();
       notice(true);
@@ -74,43 +75,52 @@ export function ApplicationSources({
         if (matches?.length !== 1) return null;
         const item = matches[0];
         return (
-          <div key={item.repository || item.name} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="break-all">
-              {tr("context.source.branch")} ·{" "}
-              {item.branch || (item.default === "HEAD" ? tr("context.source.default") : item.default)}
-            </span>
-            {catalog.discovery && (
-              <span className="text-muted">
-                {tr(
-                  !item.active
-                    ? "context.source.inactive"
-                    : item.enabled
-                      ? "context.source.allowed"
-                      : "context.source.denied",
-                )}
+          <div key={item.repository || item.name} className="grid min-w-0 gap-1">
+            {item.role && <RoleDetails role={item.role} checks={item.documentation_checks} />}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="break-all">
+                {tr("context.source.branch")} ·{" "}
+                {item.branch || (item.default === "HEAD" ? tr("context.source.default") : item.default)}
               </span>
-            )}
-            {catalog.discovery && catalog.configure && item.enabled && (
-              <small>
-                {catalog.readers?.[item.name]?.length
-                  ? tr("context.source.delegates", { count: catalog.readers[item.name].length })
-                  : tr("context.source.adminOnly")}
-              </small>
-            )}
-            {catalog.edit && (
-              <button
-                type="button"
-                className="btn"
-                disabled={!!draft}
-                onClick={() => {
-                  save.reset();
-                  reset();
-                  setDraft({ ...item, readers: catalog.configure ? (catalog.readers?.[item.name] ?? []) : undefined });
-                }}
-              >
-                {tr("context.source.edit")}
-              </button>
-            )}
+              {catalog.discovery && (
+                <span className="text-muted">
+                  {tr(
+                    !item.active
+                      ? "context.source.inactive"
+                      : item.enabled
+                        ? "context.source.allowed"
+                        : "context.source.denied",
+                  )}
+                </span>
+              )}
+              {catalog.discovery && catalog.configure && item.enabled && (
+                <small>
+                  {catalog.readers?.[item.name]?.length
+                    ? tr("context.source.delegates", { count: catalog.readers[item.name].length })
+                    : tr("context.source.adminOnly")}
+                </small>
+              )}
+              {catalog.edit && (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!!draft}
+                  onClick={() => {
+                    save.reset();
+                    reset();
+                    setDraft({
+                      ...item,
+                      enabled: catalog.discovery && item.enabled,
+                      role: catalog.configure ? item.role : undefined,
+                      readers:
+                        catalog.configure && catalog.discovery ? (catalog.readers?.[item.name] ?? []) : undefined,
+                    });
+                  }}
+                >
+                  {tr("context.source.edit")}
+                </button>
+              )}
+            </div>
           </div>
         );
       })}
@@ -203,6 +213,25 @@ export function ApplicationSources({
           )}
           {!remove && (
             <>
+              {catalog.configure && draft.repository && draft.role && (
+                <>
+                  <RepositoryRoleField
+                    role={draft.role}
+                    change={(role) => setDraft({ ...draft, role, documentation_checks: false })}
+                  />
+                  {draft.role === "documentation" && (
+                    <label className="flex items-start gap-2">
+                      <input
+                        type="checkbox"
+                        checked={!!draft.documentation_checks}
+                        onChange={(e) => setDraft({ ...draft, documentation_checks: e.target.checked })}
+                      />
+                      {tr("context.source.checks")}
+                    </label>
+                  )}
+                  {!adding && <small>{tr("context.source.history")}</small>}
+                </>
+              )}
               <label>
                 {tr("context.source.branch")}
                 <input
@@ -227,6 +256,12 @@ export function ApplicationSources({
               )}
             </>
           )}
+          {!remove &&
+            catalog.discovery &&
+            draft.enabled &&
+            (draft.role === "application" || draft.role === "pipeline") && (
+              <small>{tr("context.source.workflow")}</small>
+            )}
           {!remove && catalog.configure && catalog.discovery && draft.enabled && (
             <SourceReaders readers={draft.readers ?? []} change={(readers) => setDraft({ ...draft, readers })} />
           )}

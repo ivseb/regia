@@ -32,15 +32,15 @@ func (s *Service) CABReleases(ctx context.Context, tx pgx.Tx, a engine.Actor, ch
 	rows, err := tx.Query(ctx, `with versions as (
  select r.id,r.service_id,sv.name,sv.application_element_id,r.version,r.environment_id,coalesce(e.name,'') as env,
  coalesce(r.digest,'') as digest,coalesce(r.commit,'') as sha,r.payload_sha256 as content,false as planned
- from releases r join services sv on sv.tenant_id=r.tenant_id and sv.id=r.service_id
+ from releases r join application_release_services sv on sv.tenant_id=r.tenant_id and sv.id=r.service_id
  left join environments e on e.tenant_id=r.tenant_id and e.id=r.environment_id
  where r.withdrawn_at is null and (r.change_id=$1 or exists(select 1 from release_changes rc where rc.release_id=r.id and rc.change_id=$1))
  union all
  select p.id,p.service_id,coalesce(sv.name,app.title,p.display_name,''),p.application_id,p.version,e.id,coalesce(p.environment,''),'','','',true
- from release_plans p left join services sv on sv.id=p.service_id and sv.tenant_id=p.tenant_id
+ from release_plans p left join application_release_services sv on sv.id=p.service_id and sv.tenant_id=p.tenant_id
  left join elements app on app.id=p.application_id and app.tenant_id=p.tenant_id
  left join environments e on e.tenant_id=p.tenant_id and lower(e.name)=lower(p.environment)
- where p.change_id=$1 and p.status='planned'
+ where p.change_id=$1 and p.status='planned' and (p.service_id is null or sv.id is not null)
  )
  select v.id::text,coalesce(v.service_id::text,''),coalesce(v.application_element_id::text,''),v.name,v.version,v.env,v.digest,v.sha,v.planned,
  coalesce(cur.version,''),coalesce(cur.version<>v.version or (cur.digest<>'' and v.digest<>'' and cur.digest<>v.digest),false)

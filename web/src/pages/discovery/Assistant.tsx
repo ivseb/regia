@@ -1,3 +1,4 @@
+import { roleLabel } from "../RepositoryRoleField";
 import { DiscoveryText } from "./DiscoveryText";
 import { AIUnavailable, CompanyEvidence, SourceLabel, useEvidence } from "./CompanyEvidence";
 import { createPortal } from "react-dom";
@@ -207,7 +208,9 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
                     {!space && <option value="">—</option>}
                     {v.repositories?.map((x) => (
                       <option key={x} value={x}>
-                        {[v.source_targets?.[x]?.catalog_application, x].filter(Boolean).join(" · ")}
+                        {[v.source_targets?.[x]?.catalog_application, x, roleLabel(v.source_targets?.[x]?.role)]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </option>
                     ))}
                   </Select>

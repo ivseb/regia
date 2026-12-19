@@ -42,7 +42,7 @@ func (v *discoveryEvidence) observeProduction(e *discoveryEnv, tx pgx.Tx) error 
 		return nil
 	}
 	for _, t := range v.Targets {
-		if t.Repository == "" || v.Production[t.Name] != "" {
+		if !t.ApplicationVersion || v.Production[t.Name] != "" {
 			continue
 		}
 		sha, err := devsecops.AnalysisRevision(e.ctx, tx, t.Repository, "production", "", "")

@@ -338,7 +338,7 @@ func (s *Service) ProductionPanel(ctx context.Context, tx pgx.Tx, actor engine.A
 	if p.Applications, err = appsOf(ctx, tx, appIDs); err != nil {
 		return nil, err
 	}
-	rows, err := s.serviceRows(ctx, tx, "s.archived_at is null and s.application_element_id = any($1)", st, appIDs)
+	rows, err := s.serviceRows(ctx, tx, "s.archived_at is null and s.application_element_id = any($1) and s.id in (select id from application_release_services)", st, appIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -375,7 +375,7 @@ func (s *Service) PanelChanges(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	const base = `with scoped as (
    select r.id,r.released_at,coalesce(c.id::text,'none') bucket
-   from releases r join services s on s.tenant_id=r.tenant_id and s.id=r.service_id ` + releaseChangeJoin + `
+   from releases r join application_release_services s on s.tenant_id=r.tenant_id and s.id=r.service_id ` + releaseChangeJoin + `
    where s.archived_at is null and s.application_element_id=any($1::uuid[])
  ) `
 	var ids []string

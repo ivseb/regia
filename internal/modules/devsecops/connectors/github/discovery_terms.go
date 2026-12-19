@@ -20,7 +20,7 @@ func DiscoveryCodeTerms(materials, topics []string) []string {
 	}
 	for _, part := range materials {
 		for _, id := range codeIdentifier.FindAllString(part, 8) {
-			if strings.Contains(id, ".") && !safeDiscoveryPath(id) {
+			if strings.Contains(id, ".") && !safeDiscoveryPath(id) && !safeDiscoveryPath(workflowDir+id) {
 				continue
 			}
 			add(strings.ToLower(id))

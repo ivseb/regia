@@ -200,7 +200,7 @@ func loadDora(ctx context.Context, tx pgx.Tx, from, to time.Time, appID string) 
 		       and p.started_at < d.started_at and lower(p.version) <> lower(d.version)), '-infinity'::timestamptz))
 		from deployments d
 		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id and e.is_production
-		join services sv on sv.tenant_id = d.tenant_id and sv.id = d.service_id
+		join application_release_services sv on sv.tenant_id = d.tenant_id and sv.id = d.service_id
 		left join releases r on r.tenant_id = d.tenant_id and r.id = d.release_id
 		left join changes c on c.tenant_id = r.tenant_id and c.id = coalesce(d.change_id, r.change_id)
 		left join elements req on req.tenant_id = c.tenant_id and req.id = c.request_element_id

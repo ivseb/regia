@@ -143,6 +143,11 @@ func (s *Server) selectCode(tx pgx.Tx, e *discoveryEnv, in discoveryRequest, inf
 	}
 	info.codeTerms = github.DiscoveryCodeTerms(materials, topics)
 	if repo == "@auto" {
+		switch in.Mapping["scope"] {
+		case "production", "release", "vulnerability":
+			// Un repository di supporto privo di deploy non rende incompleta la ricerca sulla versione dell'applicazione.
+			allowed = slices.DeleteFunc(slices.Clone(allowed), func(repo string) bool { return !targets[repo].ApplicationVersion })
+		}
 		info.Repositories, info.MoreRepos = chooseRepositories(allowed, linked, topics, info.Applications, targets)
 	} else if slices.Contains(allowed, repo) {
 		info.Repositories = []string{repo}
@@ -179,6 +184,17 @@ func chooseRepositories(allowed, linked, topics []string, apps []guideMatch, tar
 			found = append(found, repo)
 		}
 	}
+	// Nel limite di lettura viene prima il codice applicativo, poi le fonti di supporto.
+	slices.SortStableFunc(found, func(a, b string) int {
+		primary := targets[a].Role.Application()
+		if primary == targets[b].Role.Application() {
+			return 0
+		}
+		if primary {
+			return -1
+		}
+		return 1
+	})
 	return found[:min(3, len(found))], len(found) > 3
 }
 
@@ -224,6 +240,9 @@ func (s *Server) exploreCode(ctx context.Context, tenant string, info *discovery
 func codeWithCatalog(repo, body string, targets ...github.SourceTarget) string {
 	for _, target := range targets {
 		if target.Name == repo && target.Ref != "" {
+			if target.Role != "" {
+				body = "repository_role=" + string(target.Role) + "\n" + body
+			}
 			return "catalog_application=" + target.Ref + "\n" + body
 		}
 	}

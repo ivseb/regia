@@ -1,3 +1,4 @@
+import { roleLabel } from "../RepositoryRoleField";
 import { RULE_NAMES, type RuleKind } from "../../gateApi";
 import { tr } from "../../i18n/core";
 import { useD } from "./model";
@@ -39,21 +40,24 @@ export function SourceVersions({ evidence }: { evidence: Preview["evidence"] }) 
               {[
                 target.catalog_application,
                 target.name,
+                roleLabel(target.role),
                 target.branch || (!target.commit && "HEAD"),
                 (sha ?? target.commit)?.slice(0, 10),
               ]
                 .filter(Boolean)
                 .join(" · ")}
             </small>
-            <small>
-              {!sha
-                ? t("noComparison")
-                : !live
-                  ? t("unknownProduction")
-                  : live === sha
-                    ? t("sameProduction")
-                    : t("otherProduction") + " · " + live.slice(0, 10)}
-            </small>
+            {target.application_version && (
+              <small>
+                {!sha
+                  ? t("noComparison")
+                  : !live
+                    ? t("unknownProduction")
+                    : live === sha
+                      ? t("sameProduction")
+                      : t("otherProduction") + " · " + live.slice(0, 10)}
+              </small>
+            )}
           </div>
         );
       })}

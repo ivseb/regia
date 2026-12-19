@@ -129,10 +129,11 @@ type BranchCell struct {
 
 // MatrixFilter restringe la matrice. Mine: le applicazioni dei team di chi guarda.
 type MatrixFilter struct {
-	Team        string
-	Application string
-	Mine        bool
-	Q           string
+	applicationReleases bool
+	Team                string
+	Application         string
+	Mine                bool
+	Q                   string
 	// Origin: third_party, internal o vuoto (tutte), come in VulnFilter.
 	Origin string
 }

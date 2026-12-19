@@ -3,6 +3,29 @@
 import type { Source } from "../types";
 
 export default {
+  "context.source.role": "Ruolo del repository",
+  "context.source.role.application": "Codice applicativo",
+  "context.source.role.pipeline": "Pipeline CI/CD",
+  "context.source.role.library": "Libreria condivisa",
+  "context.source.role.infrastructure": "Infrastruttura come codice",
+  "context.source.role.documentation": "Documentazione",
+  "context.source.effect.application": "Contribuisce ai rilasci e ai deploy dell’applicazione.",
+  "context.source.effect.pipeline":
+    "Controlli e sicurezza. Tag e Release esclusi dai rilasci e dai deploy applicativi.",
+  "context.source.effect.library":
+    "Versioni proprie della libreria e controlli di sicurezza. Nessun deploy applicativo.",
+  "context.source.effect.infrastructure":
+    "Versioni proprie dell’infrastruttura e controlli di sicurezza. Nessun deploy applicativo.",
+  "context.source.effect.documentation": "Esclusa da rilasci e deploy.",
+  "context.source.checks": "Sincronizza anche i controlli e le attività tecniche della documentazione",
+  "context.source.checksOn": "Controlli attivi",
+  "context.source.checksOff": "Controlli disattivati",
+  "context.source.editRole": "Configura nel catalogo",
+  "context.source.history":
+    "Lo storico del servizio rimane disponibile. Il ruolo determina quali versioni entrano nel piano rilasci e nelle metriche dell’applicazione.",
+  "context.source.workflow": "Dei workflow GitHub si leggono solo eventi, job e azioni richiamate.",
+  "context.source.ownTags": "Conta i tag senza Release tra le versioni di questo componente",
+  "context.source.ownHint": "La versione riguarda solo questo repository.",
   "context.source.default": "Predefinito del repository",
   "context.source.branch": "Ramo di analisi",
   "context.source.allowed": "Discovery autorizzata",
@@ -118,8 +141,8 @@ export default {
   "context.app.archiviato": "archiviato",
   "context.app.private": "privato",
   "context.app.no_repo_description": "Il repository non ha una descrizione.",
-  "context.app.servizi": "Servizi",
-  "context.app.no_services": "Nessun servizio: arrivano dalle pipeline e dai connettori.",
+  "context.app.servizi": "Servizi applicativi",
+  "context.app.no_services": "Nessun servizio applicativo collegato.",
   "context.app.ultimo_rilascio": "Ultimo rilascio",
   "context.app.no_release": "Nessun rilascio osservato.",
   "context.app.release_value": "{servizio} {versione} in {ambiente}, {quando}",

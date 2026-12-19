@@ -231,6 +231,9 @@ func (s *Service) loadBoard(ctx context.Context, tx pgx.Tx, member string, fl Ma
 func (s *Service) loadServiceBoard(ctx context.Context, tx pgx.Tx, member string, fl MatrixFilter, services []string) ([]*boardService, bool, error) {
 	var args []any
 	scope := envServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, member, fl.Q, &args)
+	if fl.applicationReleases {
+		scope += " and sv.id in (select id from application_release_services)"
+	}
 	if services != nil {
 		args = append(args, services)
 		scope = "(" + scope + ") and sv.id=any($" + itoa(len(args)) + "::uuid[])"

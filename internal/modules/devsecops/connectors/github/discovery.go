@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
+	"regia/internal/modules/devsecops/contract"
 )
 
 // DiscoveryFile uses a read at a pinned commit. The caller verifies the dedicated
@@ -37,7 +38,7 @@ func safeContent(b []byte) bool {
 	return len(b) > 0 && len(b) <= 256*1024 && utf8.Valid(b) && !sensitiveContent.Match(b)
 }
 func safeDiscoveryPath(file string) bool {
-	if file == "" || len(file) > 260 || path.IsAbs(file) || path.Clean(file) != file || strings.HasPrefix(file, ".") || strings.Contains(file, "/.") || strings.ContainsAny(file, "\\%?#:\n\r") {
+	if file == "" || len(file) > 260 || path.IsAbs(file) || path.Clean(file) != file || (strings.HasPrefix(file, ".") && !workflowPath.MatchString(file)) || strings.Contains(file, "/.") || strings.ContainsAny(file, "\\%?#:\n\r") {
 		return false
 	}
 	lower := "/" + strings.ToLower(file)
@@ -45,6 +46,9 @@ func safeDiscoveryPath(file string) bool {
 		if strings.Contains(lower, skip) {
 			return false
 		}
+	}
+	if workflowPath.MatchString(file) {
+		return true
 	}
 	switch path.Ext(lower) {
 	case ".md", ".go", ".ts", ".tsx", ".java", ".cs", ".kt", ".py", ".rs", ".js", ".rb", ".php", ".sql", ".txt", ".swift", ".cpp", ".scala", ".vue", ".cbl", ".cob", ".jsx", ".cshtml", ".c", ".h", ".dart", ".html":
@@ -97,6 +101,9 @@ func (s *Service) DiscoverEvidence(ctx context.Context, tenant string, target So
 	src, err := s.discoverySource(ctx, tenant, target)
 	if err != nil {
 		return nil, false, err
+	}
+	if target.Role == contract.Pipeline {
+		terms = append(slices.Clone(terms), "workflows")
 	}
 	s.prepareIndex(src, tenant, target, terms)
 	files, partial, err := walkEvidence(ctx, target.Name, src.sha, src.paths, terms, src.partial, src.read)
@@ -154,8 +161,14 @@ func (s *Service) discoverySource(ctx context.Context, tenant string, target Sou
 		return nil, err
 	}
 	files, partial := tree.Files()
+	if target.Ref == "" || (target.Role != contract.Pipeline && target.Role != contract.ApplicationCode) {
+		files = slices.DeleteFunc(files, workflowPath.MatchString)
+	}
 	return &discoverySource{sha: sha, paths: files, blobs: tree.Blobs(), partial: partial, read: func(file string) ([]byte, error) {
 		b, _, err := cl.File(ctx, repo, file, sha)
+		if workflowPath.MatchString(file) {
+			b = workflowOutline(b)
+		}
 		return b, err
 	}}, nil
 }

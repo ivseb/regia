@@ -139,7 +139,7 @@ func nextStep(ctx context.Context, tx pgx.Tx, p *PlanView) (*NextStep, error) {
 
 // appServices sono i servizi in esercizio dell'applicazione, per nome.
 func appServices(ctx context.Context, tx pgx.Tx, appID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select name from services where application_element_id = $1 and archived_at is null order by lower(name)`, appID)
+	rows, err := tx.Query(ctx, `select name from application_release_services where application_element_id = $1 and archived_at is null order by lower(name)`, appID)
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +168,7 @@ func declareInfo(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *PlanView
 	var seen PipelineSeen
 	err = tx.QueryRow(ctx, `select count(*)::int, coalesce(max(r.released_at), 'epoch'::timestamptz),
 			coalesce((array_agg(sv.name order by r.released_at desc))[1], '')
-		from releases r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
+		from releases r join application_release_services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 		where r.manual_at is null and (sv.id::text = $2 or ($2 = '' and sv.application_element_id = $1))`,
 		*p.ApplicationID, sqlval.Deref(p.serviceID)).Scan(&seen.Releases, &seen.LastAt, &seen.Service)
 	if err != nil {

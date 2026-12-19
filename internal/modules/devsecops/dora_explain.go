@@ -261,7 +261,7 @@ func envDeploys(ctx context.Context, tx pgx.Tx, scope, subject string, start, en
 	rows, err := tx.Query(ctx, `select e.name, e.is_production, count(*)::int, count(distinct d.service_id)::int
 		from deployments d
 		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
-		join services sv on sv.tenant_id = d.tenant_id and sv.id = d.service_id
+		join application_release_services sv on sv.tenant_id = d.tenant_id and sv.id = d.service_id
 		where d.service_id is not null and d.status = 'succeeded' and d.started_at >= $1 and d.started_at < $2 and `+cond+`
 		  and not (coalesce(d.source, '') <> 'release' and d.release_id is null and exists (
 		    select 1 from deployments r where r.tenant_id = d.tenant_id and r.service_id = d.service_id and r.environment_id = d.environment_id

@@ -437,6 +437,9 @@ func (s *Service) execute(ctx context.Context, c *claim) {
 				stop(ctx.Err())
 				return
 			}
+			if !r.syncEnabled() {
+				continue
+			}
 			st.Repositories++
 			objs, cur, warns, err := s.syncRepo(ctx, cl, in, r, sc)
 			for _, w := range warns {
@@ -456,7 +459,9 @@ func (s *Service) execute(ctx context.Context, c *claim) {
 				st.fail(r.FullName + ": archiviazione: " + err.Error())
 				continue
 			}
-			st.Releases += len(objs.releases)
+			if r.Role.Versions() {
+				st.Releases += len(objs.releases)
+			}
 			for _, ro := range objs.releases {
 				if ro.SBOM != nil {
 					st.SBOMs++
@@ -780,7 +785,11 @@ func (s *Service) syncRepo(ctx context.Context, cl *ghapi.Client, in *syncInput,
 	svc := r.service()
 	def := in.def
 
-	if sc.Releases {
+	if !r.syncEnabled() {
+		return objs, cur, nil, nil
+	}
+	// Gli allegati di sicurezza di una Release tecnica restano consultabili anche senza registrare la versione.
+	if sc.Releases && (r.Role.Versions() || len(def.AssetNames()) > 0) {
 		var todo []ghapi.Release
 		seenRun := 0
 		withRelease := map[string]bool{} // tag che hanno una Release, anche in bozza
@@ -813,7 +822,7 @@ func (s *Service) syncRepo(ctx context.Context, cl *ghapi.Client, in *syncInput,
 				next.Releases[strconv.FormatInt(rel.ID, 10)] = releaseFingerprint(rel, def)
 			}
 		}
-		if def.ReadsBareTags(r.FullName) {
+		if r.Role.Versions() && def.ReadsBareTags(r.FullName) {
 			bare, w, err := s.bareTags(ctx, cl, def, svc, r, in.env, sc.Full, withRelease, cur.Releases, next.Releases)
 			if err != nil {
 				return objs, cur, warns, err
@@ -831,7 +840,7 @@ func (s *Service) syncRepo(ctx context.Context, cl *ghapi.Client, in *syncInput,
 		}
 	}
 
-	if sc.Deployments && def.DeploymentsEnabled() {
+	if sc.Deployments && r.Role.Application() && def.DeploymentsEnabled() {
 		deps, err := cl.Deployments(ctx, r.FullName, def.DeploymentsMax())
 		if err != nil {
 			return objs, cur, warns, fmt.Errorf("Deployments: %w", err)
@@ -1034,14 +1043,20 @@ func (s *Service) ingestRepo(ctx context.Context, c *claim, r repoRow, objs repo
 	act := systemActor(c.actor)
 	err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		linked = 0
+		if err := r.lockBinding(ctx, tx); err != nil {
+			return err
+		}
 		if si, ok := ing.(contract.ServiceIngestor); ok {
 			if err := si.IngestService(ctx, tx, act, r.service()); err != nil {
 				return err
 			}
 		}
 		for _, ro := range objs.releases {
-			if err := ing.IngestRelease(ctx, tx, act, ro.Release); err != nil {
-				return err
+			if r.Role.Versions() {
+				r.separateVersion(&ro.Release)
+				if err := ing.IngestRelease(ctx, tx, act, ro.Release); err != nil {
+					return err
+				}
 			}
 			if ro.SBOM != nil {
 				if err := ing.IngestSBOM(ctx, tx, act, *ro.SBOM); err != nil {
@@ -1136,6 +1151,9 @@ type serviceIndex map[string]contract.Service
 func newServiceIndex(repos []repoRow) serviceIndex {
 	idx := serviceIndex{}
 	for _, r := range repos {
+		if !r.Role.Application() {
+			continue
+		}
 		svc := r.service()
 		for _, k := range []string{strings.ToLower(r.Name), strings.ToLower(r.ServiceName)} {
 			if _, ok := idx[k]; !ok || k == strings.ToLower(r.ServiceName) {

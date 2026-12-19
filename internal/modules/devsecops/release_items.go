@@ -446,7 +446,7 @@ func productionOf(ctx context.Context, tx pgx.Tx, ids []string) (map[string]*Ele
 	rows, err := tx.Query(ctx, `select l.element_id::text, sv.name, l.first_at, l.last_at, p.version, p.at, p.release_id
 		from (select element_id, service_id, min(committed_at) as first_at, max(committed_at) as last_at from element_commits
 			where element_id = any($1::uuid[]) group by element_id, service_id) l
-		join services sv on sv.tenant_id = app_tenant() and sv.id = l.service_id
+		join application_release_services sv on sv.tenant_id = app_tenant() and sv.id = l.service_id
 		left join lateral (
 			select x.version, x.at, x.release_id from (
 				select d.version, d.started_at as at, coalesce(d.release_id, (select r.id from releases r where r.service_id = d.service_id

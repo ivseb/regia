@@ -141,7 +141,7 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
       </span>
     ),
   ]);
-  if (c.services.length > 0) {
+  if (c.services.length > 0 || c.vulns.critical > 0 || c.vulns.high > 0) {
     const none = c.vulns.critical === 0 && c.vulns.high === 0;
     rows.push([
       tr("context.app.vulnerabilita"),

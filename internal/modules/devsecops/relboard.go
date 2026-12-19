@@ -667,6 +667,7 @@ func (s *Service) ReleaseBoardOf(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, engine.ErrForbidden
 	}
 	fl.Origin = "internal"
+	fl.applicationReleases = true
 	board, truncated, err := s.loadBoard(ctx, tx, actor.MemberID, fl)
 	if err != nil {
 		return nil, err
@@ -681,7 +682,7 @@ func (s *Service) ReleaseBoardOf(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return len(g.Components) == 0 && !slices.ContainsFunc(g.Expected, func(e RelExpected) bool { return fl.Application != "" && sqlval.Deref(e.AppRef) == fl.Application })
 		})
 	}
-	if out.Plans, err = s.loadPlans(ctx, tx, "p.status = 'planned' order by p.planned_for nulls last, p.created_at limit 100"); err != nil {
+	if out.Plans, err = s.loadPlans(ctx, tx, "p.status = 'planned' and (p.service_id is null or sv.id is not null) order by p.planned_for nulls last, p.created_at limit 100"); err != nil {
 		return nil, err
 	}
 	// Un piano per cui la pipeline ha già mandato qualcosa è già tra i rilasci.
@@ -795,7 +796,7 @@ func (s *Service) CertifyRelease(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	var svcID, service, version string
 	var number *string
 	err := tx.QueryRow(ctx, `select sv.id::text, sv.name, r.version, (select c.number from release_changes rc join changes c on c.id = rc.change_id where rc.release_id = r.id order by (c.kind = 'change') desc, c.created_at desc limit 1)
-		from releases r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id where r.id::text = $1`, releaseID).Scan(&svcID, &service, &version, &number)
+		from releases r join application_release_services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id where r.id::text = $1`, releaseID).Scan(&svcID, &service, &version, &number)
 	if err == pgx.ErrNoRows {
 		return nil, engine.ErrNotFound
 	}

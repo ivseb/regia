@@ -162,6 +162,9 @@ export type Repository = {
   last_synced_at: string | null;
   last_error: string | null;
   confirmed_at: string | null;
+  role: import("./applicationSourcesApi").RepositoryRole;
+  documentation_checks: boolean;
+  versions: boolean;
   bare_tags: boolean;
 };
 
@@ -294,7 +297,13 @@ export const githubApi = {
   mapRepo: (
     id: string,
     repo: string,
-    body: { status: "confirmed" | "ignored" | "none"; application_id?: string; service_name?: string },
+    body: {
+      status: "confirmed" | "ignored" | "none";
+      application_id?: string;
+      service_name?: string;
+      role?: Repository["role"];
+      reason?: string;
+    },
   ) => call<Repository>("PUT", `${G}/integrations/${q(id)}/repositories/${q(repo)}`, body),
   accept: (id: string, ids: string[]) =>
     call<{ confirmed: number }>("POST", `${G}/integrations/${q(id)}/repositories/accept`, { ids }),

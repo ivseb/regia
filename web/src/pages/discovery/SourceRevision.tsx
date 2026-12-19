@@ -55,12 +55,20 @@ export function SourceRevision({
   const prompt = prompts[mode];
   const linked =
     repo === "@auto" ? Object.values(view.source_targets ?? {}).some((x) => x.repository) : !!target?.repository;
+  const appVersion =
+    repo === "@auto"
+      ? Object.values(view.source_targets ?? {}).some((x) => x.application_version)
+      : target?.application_version;
   const options = (Object.keys(modes) as Mode[]).filter((key) => {
     if (key === "catalog") return true;
     if (key === "branch" || key === "compare") return repo !== "@auto";
-    if (key === "release") return linked && !!view.release_scope;
-    if (key === "production") return linked && !!view.production_scope;
-    return linked && (key !== "project" || view.projects) && (key !== "vulnerability" || !!view.vulnerability_scope);
+    if (key === "release") return !!(repo === "@auto" ? appVersion : target?.versions) && !!view.release_scope;
+    if (key === "production") return !!appVersion && !!view.production_scope;
+    return (
+      linked &&
+      (key !== "project" || view.projects) &&
+      (key !== "vulnerability" || (!!appVersion && !!view.vulnerability_scope))
+    );
   });
   const update = (patch: Partial<typeof state>) => {
     change();

@@ -204,7 +204,7 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		coalesce(d.commit, ''), coalesce(d.change_number, ''), d.outcome, d.raw_outcome, d.mode, d.overridden, d.reasons, coalesce(m.display_name, 'Pipeline'), d.created_at,
 		coalesce((select r.release_id::text from release_arrivals r join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
 			where r.service_id = d.service_id and lower(en.name) = lower(d.environment) and lower(r.version) = lower(d.version) limit 1), ''),
-		coalesce(d.created_at > (select max(dl.started_at) + interval '10 minutes' from deployments_live dl
+		coalesce(d.created_at > (select max(dl.started_at) + interval '10 minutes' from application_deployments_live dl
 			join environments en on en.tenant_id = dl.tenant_id and en.id = dl.environment_id
 			where dl.application_element_id = d.application_element_id and lower(en.name) = lower(d.environment)
 			  and lower(dl.version) = lower(d.version) and (d.service_id is null or dl.service_id=d.service_id) and dl.status = 'succeeded'), false), d.override_scope is not null,coalesce(d.artifact_digest,'')
@@ -306,7 +306,7 @@ and (d.request_element_id is null or exists(select 1 from elements a where a.id=
 		k := app + "|" + strings.ToLower(env) + "|" + service
 		v, ok := live[k]
 		if !ok {
-			err := tx.QueryRow(ctx, `select d.version from deployments_live d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
+			err := tx.QueryRow(ctx, `select d.version from application_deployments_live d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
 				where d.application_element_id::text = $1 and lower(e.name) = lower($2) and ($3='' or d.service_id in (select id from services where name=$3)) and d.status = 'succeeded' order by d.started_at desc limit 1`, app, env, service).Scan(&v)
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return false, err

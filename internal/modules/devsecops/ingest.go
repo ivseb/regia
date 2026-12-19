@@ -603,6 +603,10 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
+	application, err := validatePublication(ctx, tx, ref.Name, r, manual)
+	if err != nil {
+		return nil, err
+	}
 	if err := lock(ctx, tx, "dso/rel/"+ref.ID); err != nil {
 		return nil, err
 	}
@@ -663,8 +667,10 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	// È uscita: non è più una candidata. Ciò che la candidata sapeva, e il rilascio non ripete, resta.
-	if err := s.publishCandidate(ctx, tx, ref.ID, &r); err != nil {
-		return nil, err
+	if application {
+		if err := s.publishCandidate(ctx, tx, ref.ID, &r); err != nil {
+			return nil, err
+		}
 	}
 	// Una registrazione annullata a mano (release_void.go) si riapre con un rilascio nuovo: non è «già ricevuto».
 	if existing != "" && !voided && (oldHash == hash || known) {
@@ -791,7 +797,7 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	// Requisiti da evidenza: i controlli in block superati senza eccezioni.
-	if s.req != nil && ref.AppID != "" {
+	if application && s.req != nil && ref.AppID != "" {
 		passed := evidenceKeys(checks, r.CVEsAtRelease)
 		if len(passed) > 0 {
 			note := fmt.Sprintf("Rilascio %s %s %s del %s: controlli in modalità block superati (%s).",
@@ -808,7 +814,7 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 	}
 	// Evidenze automatiche dei controlli GRC mappati (gate_evidence.go).
-	if ref.AppID != "" {
+	if application && ref.AppID != "" {
 		if _, err := s.releaseEvidence(ctx, tx, actor, ref.AppID, existing, ref.Name, version, rc.Environment, prod, checks, r.At, r.ReleaseURL, rc.Change); err != nil {
 			return nil, err
 		}
@@ -900,6 +906,13 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 	ref, err := s.ensureService(ctx, tx, actor, d.Service, "pipeline", true)
 	if err != nil {
 		return nil, err
+	}
+	role, err := serviceRole(ctx, tx, ref.Name)
+	if err != nil {
+		return nil, err
+	}
+	if !role.Application() {
+		return nil, unsupportedVersion(ctx)
 	}
 	if err := lock(ctx, tx, "dso/rel/"+ref.ID); err != nil {
 		return nil, err

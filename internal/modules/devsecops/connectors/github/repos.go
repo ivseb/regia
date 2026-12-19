@@ -33,23 +33,26 @@ type SuggestionView struct {
 
 // Repository è un repository scoperto.
 type Repository struct {
-	ID            string          `json:"id"`
-	ExternalID    string          `json:"external_id"`
-	FullName      string          `json:"full_name"`
-	Name          string          `json:"name"`
-	DefaultBranch string          `json:"default_branch"`
-	HTMLURL       string          `json:"html_url"`
-	Description   string          `json:"description"`
-	Archived      bool            `json:"archived"`
-	Private       bool            `json:"private"`
-	Missing       bool            `json:"missing"`
-	Status        string          `json:"status"` // none | suggested | confirmed | ignored
-	Application   *AppRef         `json:"application"`
-	Suggestion    *SuggestionView `json:"suggestion"`
-	ServiceName   string          `json:"service_name"`
-	LastSyncedAt  *time.Time      `json:"last_synced_at"`
-	LastError     *string         `json:"last_error"`
-	ConfirmedAt   *time.Time      `json:"confirmed_at"`
+	Role                contract.RepositoryRole `json:"role"`
+	DocumentationChecks bool                    `json:"documentation_checks"`
+	Versions            bool                    `json:"versions"`
+	ID                  string                  `json:"id"`
+	ExternalID          string                  `json:"external_id"`
+	FullName            string                  `json:"full_name"`
+	Name                string                  `json:"name"`
+	DefaultBranch       string                  `json:"default_branch"`
+	HTMLURL             string                  `json:"html_url"`
+	Description         string                  `json:"description"`
+	Archived            bool                    `json:"archived"`
+	Private             bool                    `json:"private"`
+	Missing             bool                    `json:"missing"`
+	Status              string                  `json:"status"` // none | suggested | confirmed | ignored
+	Application         *AppRef                 `json:"application"`
+	Suggestion          *SuggestionView         `json:"suggestion"`
+	ServiceName         string                  `json:"service_name"`
+	LastSyncedAt        *time.Time              `json:"last_synced_at"`
+	LastError           *string                 `json:"last_error"`
+	ConfirmedAt         *time.Time              `json:"confirmed_at"`
 	// BareTags: anche i tag senza Release valgono come rilasci (scelta nel profilo).
 	BareTags bool `json:"bare_tags"`
 }
@@ -59,7 +62,7 @@ const selectRepo = `
 	  r.missing_since is not null, r.mapping_status,
 	  a.id, a.ref, a.title, coalesce(xa.code, ''),
 	  g.id, g.ref, g.title, coalesce(xg.code, ''), r.suggestion_score, r.suggestion_reason,
-	  r.service_name, r.last_synced_at, r.last_error, r.confirmed_at, r.cursors
+	  r.service_name, r.last_synced_at, r.last_error, r.confirmed_at, r.cursors, r.repository_role, r.documentation_checks
 	from connector_repositories r
 	left join elements a on a.tenant_id = r.tenant_id and a.id = r.application_element_id and a.deleted_at is null
 	left join spaces sa on sa.tenant_id = a.tenant_id and sa.id = a.space_id
@@ -85,9 +88,10 @@ func scanRepos(rows pgx.Rows) ([]repoRow, error) {
 		var reason *string
 		if err := rows.Scan(&r.ID, &r.ExternalID, &r.FullName, &r.Name, &r.DefaultBranch, &r.HTMLURL, &r.Description, &r.Archived, &r.Private,
 			&r.Missing, &r.Status, &aID, &aKey, &aName, &aCode, &gID, &gKey, &gName, &gCode, &score, &reason,
-			&r.ServiceName, &r.LastSyncedAt, &r.LastError, &r.ConfirmedAt, &r.cursors); err != nil {
+			&r.ServiceName, &r.LastSyncedAt, &r.LastError, &r.ConfirmedAt, &r.cursors, &r.Role, &r.DocumentationChecks); err != nil {
 			return nil, err
 		}
+		r.Versions = r.Role.Versions()
 		if aID != nil {
 			r.Application = &AppRef{ID: *aID, Key: sqlval.Deref(aKey), Name: sqlval.Deref(aName), Code: sqlval.Deref(aCode)}
 		}
@@ -130,7 +134,7 @@ func (s *Service) Repositories(ctx context.Context, tenantID, integrationID stri
 		}
 		list, err := scanRepos(rows)
 		for _, r := range list {
-			r.BareTags = def.ReadsBareTags(r.FullName)
+			r.BareTags = r.Versions && def.ReadsBareTags(r.FullName)
 			out = append(out, r.Repository)
 		}
 		return err
@@ -289,9 +293,11 @@ func (s *Service) suggest(ctx context.Context, tx pgx.Tx, integrationID string) 
 
 // MapInput conferma, ignora o annulla l'associazione di un repository.
 type MapInput struct {
-	Status        string  `json:"status"` // confirmed | ignored | none
-	ApplicationID *string `json:"application_id"`
-	ServiceName   *string `json:"service_name"`
+	Role          contract.RepositoryRole `json:"role,omitempty"`
+	Reason        string                  `json:"reason,omitempty"`
+	Status        string                  `json:"status"` // confirmed | ignored | none
+	ApplicationID *string                 `json:"application_id"`
+	ServiceName   *string                 `json:"service_name"`
 }
 
 // MapRepository applica una decisione sull'associazione.
@@ -324,6 +330,9 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 		return nil, ErrRepoNotFound
 	}
 	cur := list[0]
+	if err := initialRole(ctx, tx, cur, in); err != nil {
+		return nil, err
+	}
 	svcName := cur.ServiceName
 	if in.ServiceName != nil {
 		svcName = strings.ToLower(strings.TrimSpace(*in.ServiceName))
@@ -382,7 +391,7 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 		return nil, invalid("status", "ammessi confirmed, ignored e none")
 	}
 	if err := audited(ctx, tx, a, "devsecops.github.repository_map", "integration", integrationID,
-		map[string]any{"repository": cur.FullName, "status": in.Status, "service": svcName, "application": in.ApplicationID}); err != nil {
+		map[string]any{"repository": cur.FullName, "status": in.Status, "service": svcName, "application": in.ApplicationID, "role": in.Role, "reason": strings.TrimSpace(in.Reason)}); err != nil {
 		return nil, err
 	}
 	rows, err = tx.Query(ctx, selectRepo+" and r.id = $1", repoID)

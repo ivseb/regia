@@ -99,7 +99,7 @@ const selectPlan = `select p.id::text, p.version, p.application_id::text, ap.ref
 	left join elements ap on ap.tenant_id = p.tenant_id and ap.id = p.application_id and ap.deleted_at is null
 	left join spaces aps on aps.tenant_id = ap.tenant_id and aps.id = ap.space_id
 	left join spaces sp on sp.tenant_id = p.tenant_id and sp.id = p.space_id
-	left join services sv on sv.tenant_id = p.tenant_id and sv.id = p.service_id
+	left join application_release_services sv on sv.tenant_id = p.tenant_id and sv.id = p.service_id
 	left join environments en on en.tenant_id = p.tenant_id and lower(en.name) = p.environment
 	left join members cm on cm.tenant_id = p.tenant_id and cm.id = p.created_by
 	left join members xm on xm.tenant_id = p.tenant_id and xm.id = p.cancelled_by
@@ -297,7 +297,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 			left join lateral (select array_agg(run.name order by run.ordinal, run.name) as envs, bool_or(run.is_production) as production
 				from (`+envRunningSQL("d.service_id = r.service_id")+`) run
 				where r.environment_id is null and lower(run.version) = lower(r.version)) pub on true
-			join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
+			join application_release_services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 			left join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
 			left join elements ap on ap.tenant_id = sv.tenant_id and ap.id = sv.application_element_id and ap.deleted_at is null
 			left join spaces aps on aps.tenant_id = ap.tenant_id and aps.id = ap.space_id
@@ -316,7 +316,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 				(select count(*)::int from release_manual_items mi where mi.removed_at is null and mi.plan_id = p.id),
 				coalesce(p.planned_for::timestamptz, p.created_at), false, '{}'::text[], null::timestamptz, null::text, null::text
 			from release_plans p
-			left join services sv on sv.tenant_id = p.tenant_id and sv.id = p.service_id
+			left join application_release_services sv on sv.tenant_id = p.tenant_id and sv.id = p.service_id
 			left join elements ap on ap.tenant_id = p.tenant_id and ap.id = p.application_id and ap.deleted_at is null
 			left join spaces aps on aps.tenant_id = ap.tenant_id and aps.id = ap.space_id
 			left join ext_application xa on xa.tenant_id = ap.tenant_id and xa.element_id = ap.id
@@ -325,7 +325,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 			left join changes c on c.tenant_id = p.tenant_id and c.id = p.change_id
 			left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 			left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
-			where p.release_id is null
+			where p.release_id is null and (p.service_id is null or sv.id is not null)
 		)
 		select kind, id, version, service, application, app_code, app_key, space, environment, production, status, at, planned_for,
 			change_number, request_key, request_title, plan_id, manual_items, is_cur, running_in, manual_at, manual_by, manual_reason
@@ -408,7 +408,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 		from elements ap
 		left join ext_application xa on xa.tenant_id = ap.tenant_id and xa.element_id = ap.id
 		where ap.deleted_at is null and (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id))
-		  and (exists (select 1 from services sv where sv.tenant_id = ap.tenant_id and sv.application_element_id = ap.id
+		  and (exists (select 1 from application_release_services sv where sv.tenant_id = ap.tenant_id and sv.application_element_id = ap.id
 				and exists (select 1 from releases r where r.tenant_id = sv.tenant_id and r.service_id = sv.id))
 		    or exists (select 1 from release_plans p where p.tenant_id = ap.tenant_id and p.application_id = ap.id))
 		order by lower(ap.title), ap.id`)
@@ -500,7 +500,7 @@ func (s *Service) PlanRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	var svcID string
 	if name := strings.TrimSpace(in.Service); name != "" {
 		var svcApp *string
-		err := tx.QueryRow(ctx, "select id::text, application_element_id::text from services where lower(name) = lower($1)", name).Scan(&svcID, &svcApp)
+		err := tx.QueryRow(ctx, "select id::text, application_element_id::text from application_release_services where lower(name) = lower($1)", name).Scan(&svcID, &svcApp)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.InvalidParams("validation.devsecops.service_unknown", "service", map[string]any{"service": name}, "servizio sconosciuto: %s", name)
 		}
@@ -681,7 +681,7 @@ func (s *Service) attachDeclared(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	var relID string
 	err := tx.QueryRow(ctx, `select r.id::text from release_plans p
 		join releases r on r.tenant_id = p.tenant_id and lower(r.version) = lower(p.version)
-		join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
+		join application_release_services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 		left join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
 		where p.id = $1 and p.status = 'planned' and (r.environment_id is null or lower(en.name) = p.environment)
 		  and (r.service_id = p.service_id or (p.service_id is null and sv.application_element_id = p.application_id)
@@ -708,7 +708,7 @@ func (s *Service) matchPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	if planID == "" {
 		err = tx.QueryRow(ctx, `select p.id::text from releases r
-			join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
+			join application_release_services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 			left join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
 			join release_plans p on p.tenant_id = r.tenant_id and p.status = 'planned' and p.release_id is null
 			 and lower(p.version) = lower(r.version) and (p.environment is null or r.environment_id is null or p.environment = lower(en.name))

@@ -34,7 +34,7 @@ func (s *Service) gatePage(ctx context.Context, tx pgx.Tx, p *GatePage, size int
 	}
 	err := tx.QueryRow(ctx, `with live as (
  select d.application_element_id app,d.service_id svc,lower(e.name) env,lower(d.version) ver,max(d.started_at)+interval '10 minutes' as cutoff
- from deployments_live d join environments e on e.id=d.environment_id and e.tenant_id=d.tenant_id where d.status='succeeded' and d.service_id is not null
+ from application_deployments_live d join environments e on e.id=d.environment_id and e.tenant_id=d.tenant_id where d.status='succeeded' and d.service_id is not null
  group by grouping sets ((d.application_element_id,d.service_id,lower(e.name),lower(d.version)),(d.application_element_id,lower(e.name),lower(d.version)))
  ), ranked as (
  select d.id,d.created_at, d.outcome='fail' and not d.overridden blocked,

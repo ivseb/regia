@@ -1,7 +1,11 @@
 import { call, q } from "./http";
 
 export type SourceReader = { kind: "member" | "group"; id: string; name: string };
+export const repositoryRoles = ["application", "pipeline", "library", "infrastructure", "documentation"] as const;
+export type RepositoryRole = (typeof repositoryRoles)[number];
 export type SourceBinding = {
+  role?: RepositoryRole;
+  documentation_checks?: boolean;
   readers?: SourceReader[];
   repository: string;
   name: string;
@@ -31,6 +35,8 @@ export const applicationSourcesApi = {
   save: (app: string, item: SourceBinding, reason: string, link: boolean, remove: boolean) =>
     call<Catalog>("PUT", path(app), {
       repository: item.repository,
+      role: item.repository ? item.role : undefined,
+      documentation_checks: item.role === "documentation" && !!item.documentation_checks,
       public_url: item.repository ? "" : item.name,
       branch: item.branch.trim(),
       enabled: item.enabled && !remove,

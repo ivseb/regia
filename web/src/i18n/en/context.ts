@@ -2,6 +2,27 @@
 import type { Source } from "../types";
 
 export default {
+  "context.source.role": "Repository role",
+  "context.source.role.application": "Application code",
+  "context.source.role.pipeline": "CI/CD pipeline",
+  "context.source.role.library": "Shared library",
+  "context.source.role.infrastructure": "Infrastructure as code",
+  "context.source.role.documentation": "Documentation",
+  "context.source.effect.application": "Contributes to application releases and deployments.",
+  "context.source.effect.pipeline":
+    "Checks and security. Tags and Releases are excluded from application releases and deployments.",
+  "context.source.effect.library": "Library versions and security checks. No application deployments.",
+  "context.source.effect.infrastructure": "Infrastructure versions and security checks. No application deployments.",
+  "context.source.effect.documentation": "Excluded from releases and deployments.",
+  "context.source.checks": "Also sync documentation checks and technical activity",
+  "context.source.checksOn": "Checks enabled",
+  "context.source.checksOff": "Checks disabled",
+  "context.source.editRole": "Configure in catalog",
+  "context.source.history":
+    "Service history is preserved. The role determines which versions count towards the application’s release plan and metrics.",
+  "context.source.workflow": "Only events, jobs and action references are read from GitHub workflows.",
+  "context.source.ownTags": "Count tags without a Release as component versions",
+  "context.source.ownHint": "The version applies only to this repository.",
   "context.source.default": "Repository default",
   "context.source.branch": "Analysis branch",
   "context.source.allowed": "Discovery enabled",
@@ -112,8 +133,8 @@ export default {
   "context.app.archiviato": "archived",
   "context.app.private": "private",
   "context.app.no_repo_description": "The repository has no description.",
-  "context.app.servizi": "Services",
-  "context.app.no_services": "No services: they come from the pipelines and the connectors.",
+  "context.app.servizi": "Application services",
+  "context.app.no_services": "No linked application services.",
   "context.app.ultimo_rilascio": "Latest release",
   "context.app.no_release": "No release seen.",
   "context.app.release_value": "{servizio} {versione} in {ambiente}, {quando}",

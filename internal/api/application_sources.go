@@ -60,9 +60,10 @@ func (s *Server) applicationSources(w http.ResponseWriter, r *http.Request, p *a
 			return nil, err
 		}
 		if !read {
-			if in.Enabled && !available {
+			if (in.Enabled || in.Readers != nil) && !available {
 				return nil, engine.ErrForbidden
 			}
+			in.PreserveAccess = !available && !in.Remove
 			err = s.gh.ChangeSource(ctx, tx, actor, ghActor(r, p), app.ID, in)
 			var ghErr *github.Error
 			if errors.As(err, &ghErr) {

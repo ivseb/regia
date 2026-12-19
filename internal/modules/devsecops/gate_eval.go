@@ -172,7 +172,7 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 	if g.in.Service != "" {
 		var sid string
 		var app *string
-		err := tx.QueryRow(ctx, "select id::text, application_element_id::text from services where lower(name) = lower($1)", g.in.Service).Scan(&sid, &app)
+		err := tx.QueryRow(ctx, "select id::text, application_element_id::text from application_release_services where lower(name) = lower($1)", g.in.Service).Scan(&sid, &app)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.InvalidValue("service", "servizio sconosciuto: %s", g.in.Service)
 		}
@@ -212,7 +212,7 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 	}
 	// Servizi dell'applicazione sulla pipeline, se non indicato.
 	if len(g.svcIDs) == 0 {
-		rows, err := tx.Query(ctx, "select id::text, name from services where archived_at is null and application_element_id = $1 and first_seen_at is not null order by name", g.appID)
+		rows, err := tx.Query(ctx, "select id::text, name from application_release_services where archived_at is null and application_element_id = $1 and first_seen_at is not null order by name", g.appID)
 		if err != nil {
 			return nil, err
 		}

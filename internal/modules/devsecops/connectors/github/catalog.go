@@ -8,17 +8,20 @@ import (
 	"github.com/jackc/pgx/v5"
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
+	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/i18n"
 )
 
 type CatalogSource struct {
-	Repository string `json:"repository"`
-	Name       string `json:"name"`
-	Default    string `json:"default"`
-	Branch     string `json:"branch"`
-	Enabled    bool   `json:"enabled"`
-	Revision   string `json:"revision"`
-	Active     bool   `json:"active"`
+	Repository          string                  `json:"repository"`
+	Name                string                  `json:"name"`
+	Default             string                  `json:"default"`
+	Branch              string                  `json:"branch"`
+	Enabled             bool                    `json:"enabled"`
+	Revision            string                  `json:"revision"`
+	Active              bool                    `json:"active"`
+	Role                contract.RepositoryRole `json:"role"`
+	DocumentationChecks bool                    `json:"documentation_checks"`
 }
 
 type SourceCatalog struct {
@@ -29,15 +32,18 @@ type SourceCatalog struct {
 }
 
 type SourceChange struct {
-	Readers    []SourceReader `json:"readers,omitempty"`
-	Repository string         `json:"repository"`
-	PublicURL  string         `json:"public_url"`
-	Branch     string         `json:"branch"`
-	Enabled    bool           `json:"enabled"`
-	Revision   string         `json:"revision"`
-	Reason     string         `json:"reason"`
-	Link       bool           `json:"link"`
-	Remove     bool           `json:"remove"`
+	PreserveAccess      bool                    `json:"-"`
+	Role                contract.RepositoryRole `json:"role,omitempty"`
+	DocumentationChecks bool                    `json:"documentation_checks,omitempty"`
+	Readers             []SourceReader          `json:"readers,omitempty"`
+	Repository          string                  `json:"repository"`
+	PublicURL           string                  `json:"public_url"`
+	Branch              string                  `json:"branch"`
+	Enabled             bool                    `json:"enabled"`
+	Revision            string                  `json:"revision"`
+	Reason              string                  `json:"reason"`
+	Link                bool                    `json:"link"`
+	Remove              bool                    `json:"remove"`
 }
 
 // Il responsabile del team può scegliere il ramo della propria applicazione.
@@ -69,11 +75,11 @@ func ApplicationSources(ctx context.Context, tx pgx.Tx, actor engine.Actor, app 
 		return result, err
 	}
 	rows, err := tx.Query(ctx, `select r.id::text, r.full_name, r.default_branch,coalesce(a.branch,''),
- coalesce(a.enabled,false),coalesce(a.revision::text,''),i.active and not r.archived and r.missing_since is null
+ coalesce(a.enabled,false),coalesce(a.revision::text,''),i.active and not r.archived and r.missing_since is null,r.repository_role,r.documentation_checks
  from connector_repositories r join integrations i on (i.tenant_id,i.id)=(r.tenant_id,r.integration_id)
  left join application_sources a on (a.tenant_id,a.repository_id,a.application_id)=(r.tenant_id,r.id,r.application_element_id)
  where i.kind='github' and r.mapping_status='confirmed' and r.application_element_id=$1
- union all select '',source,'HEAD',branch,enabled,revision::text,true from application_sources
+ union all select '',source,'HEAD',branch,enabled,revision::text,true,'',false from application_sources
  where application_id=$1 and repository_id is null order by 2`, app)
 	if err != nil {
 		return result, err
@@ -88,7 +94,7 @@ func ApplicationSources(ctx context.Context, tx pgx.Tx, actor engine.Actor, app 
 
 // Selezione limitata ai repository scoperti e ancora disponibili per l'associazione.
 func SourceCandidates(ctx context.Context, tx pgx.Tx, q string) ([]CatalogSource, error) {
-	rows, err := tx.Query(ctx, `select r.id::text,r.full_name,r.default_branch,'',false,'',true
+	rows, err := tx.Query(ctx, `select r.id::text,r.full_name,r.default_branch,'',false,'',true,r.repository_role,r.documentation_checks
  from connector_repositories r join integrations i on (i.tenant_id,i.id)=(r.tenant_id,r.integration_id)
  where i.kind='github' and i.active and r.mapping_status in ('none','suggested') and not r.archived and r.missing_since is null
  and strpos(lower(r.full_name),lower($1))>0 order by lower(r.full_name),r.id limit 31`, strings.TrimSpace(q))
@@ -177,7 +183,16 @@ func (s *Service) ChangeSource(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return err
 	}
+	if in.PreserveAccess {
+		err = tx.QueryRow(ctx, `select exists(select from application_sources where application_id=$1 and source=$2 and enabled)`, app, name).Scan(&in.Enabled)
+		if err != nil {
+			return err
+		}
+	}
 	if err = saveSource(ctx, tx, app, name, rights.Configure, in); err != nil {
+		return err
+	}
+	if err = changeRole(ctx, tx, rights.Configure, in); err != nil {
 		return err
 	}
 	if rights.Configure {
@@ -186,7 +201,7 @@ func (s *Service) ChangeSource(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 	}
 	return audited(ctx, tx, a, "architecture.source.updated", "application", app, map[string]any{
-		"source": name, "branch": in.Branch, "enabled": in.Enabled, "remove": in.Remove, "reason": reason, "readers_changed": in.Readers != nil || !in.Enabled, "reader_count": len(in.Readers),
+		"role": in.Role, "documentation_checks": in.DocumentationChecks, "source": name, "branch": in.Branch, "enabled": in.Enabled, "remove": in.Remove, "reason": reason, "readers_changed": in.Readers != nil || !in.Enabled, "reader_count": len(in.Readers),
 	})
 }
 

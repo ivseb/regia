@@ -88,3 +88,20 @@ func TestDiscoveryCodeNamesOnlyItsCatalogApplication(t *testing.T) {
 		t.Fatal("reassigned application reused preview")
 	}
 }
+
+func TestDiscoveryRepositoryRolePriority(t *testing.T) {
+	list := []string{"team/ci", "team/infra", "team/docs", "team/product"}
+	targets := github.Targets{
+		list[0]: {Name: list[0], Ref: "APP-1", Role: "pipeline"},
+		list[1]: {Name: list[1], Ref: "APP-1", Role: "infrastructure"},
+		list[2]: {Name: list[2], Ref: "APP-1", Role: "documentation"},
+		list[3]: {Name: list[3], Ref: "APP-1", Role: "application"},
+	}
+	got, more := chooseRepositories(list, nil, nil, []guideMatch{{Key: "APP-1"}}, targets)
+	if !more || len(got) != 3 || got[0] != list[3] {
+		t.Fatal(got)
+	}
+	if codeWithCatalog(list[0], "job", targets[list[0]]) != "catalog_application=APP-1\nrepository_role=pipeline\njob" {
+		t.Fatal("missing role")
+	}
+}

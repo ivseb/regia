@@ -42,3 +42,60 @@ test("application sources follow catalog consent", async ({ page }) => {
   await save.click();
   await expect(sources.getByText("Escluso da Discovery")).toBeVisible();
 });
+
+test("repository role and discovery consent are independent on mobile", async ({ page }) => {
+  const slug = "source-" + randomUUID().slice(0, 8);
+  await login(page, "admin");
+  await createTenant(page.request, "Catalogo multirepository", slug);
+  await login(page, "admin", slug);
+  await call(page.request, "PUT", "/api/v1/tenant/modules", {
+    modules: { discovery: true, architecture: true, devsecops: true },
+  });
+  const app = await call(page.request, "POST", "/api/v1/architecture/applications", {
+    name: "Gestione ordini",
+    code: "ORD",
+  });
+  const name = "esempio/pipeline";
+  const item = {
+    repository: randomUUID(),
+    name,
+    branch: "main",
+    default: "main",
+    role: "application",
+    revision: "",
+    enabled: false,
+    active: true,
+  };
+  await page.route("**/api/v1/devsecops/elements/*/context", (route) =>
+    route.fulfill({
+      json: {
+        repositories: [{ full_name: name, description: "", provider: "github", default_branch: "main" }],
+        services: [],
+        production: [],
+        vulns: { critical: 1, high: 0 },
+      },
+    }),
+  );
+  await page.route("**/api/v1/devsecops/elements/*/sources", (route) => {
+    if (route.request().method() === "PUT") Object.assign(item, route.request().postDataJSON());
+    return route.fulfill({ json: { items: [item], edit: true, configure: true, discovery: true } });
+  });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto(`/e/${app.key}?tab=details`);
+  const sources = page.getByTestId("application-sources");
+  await sources.getByRole("button", { name: "Configura", exact: true }).click();
+  const role = sources.getByRole("combobox", { name: "Ruolo del repository" });
+  await scegli(role, "Documentazione");
+  await expect(sources.getByLabel(/^Sincronizza anche/)).toBeVisible();
+  await scegli(role, "Pipeline CI/CD");
+  await expect(sources.getByLabel(/^Sincronizza anche/)).toBeHidden();
+  await expect(sources.getByLabel(/^Autorizza Discovery/)).not.toBeChecked();
+  await sources.getByLabel(/^Autorizza Discovery/).check();
+  await sources.getByLabel(/^Motivazione/).fill("Workflow di verifica degli ordini");
+  await expectNoHorizontalScroll(page);
+  await sources.getByRole("button", { name: "Salva configurazione" }).click();
+  await expect(sources.getByText("Discovery autorizzata")).toBeVisible();
+  await expect(sources.getByText("Pipeline CI/CD", { exact: true })).toBeVisible();
+  expect(item.role).toBe("pipeline");
+  await expectNoHorizontalScroll(page);
+});

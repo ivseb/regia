@@ -1,3 +1,4 @@
+import { RepositoryRoleField, RoleDetails } from "./RepositoryRoleField";
 import { TabRail } from "../TabRail";
 // Configurazione → Integrazioni → GitHub (DevSecOps, fase 1): integrazioni GitHub e GitHub
 // Enterprise Server, prova di connessione, repository con la proposta di associazione alle
@@ -791,6 +792,8 @@ function ReposTab({ it }: { it: Integration }) {
   const [chosen, setChosen] = useState<string[]>([]);
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["gh-repos", it.id] });
+    for (const key of ["app-context", "app-sources", "source-candidates", "discovery"])
+      void qc.invalidateQueries({ queryKey: [key] });
     qc.invalidateQueries({ queryKey: ["gh-integrations"] });
   };
   const discover = useMutation({ mutationFn: () => githubApi.discover(it.id), onSuccess: refresh });
@@ -896,12 +899,16 @@ function RepoRow({
   const t = useT();
   const [app, setApp] = useState(r.application?.id ?? r.suggestion?.application.id ?? "");
   const [svc, setSvc] = useState(r.service_name);
+  const [role, setRole] = useState(r.role);
+  const [reason, explain] = useState("");
   const map = useMutation({
     mutationFn: (status: "confirmed" | "ignored" | "none") =>
       githubApi.mapRepo(
         it.id,
         r.id,
-        status === "confirmed" ? { status, application_id: app, service_name: svc } : { status },
+        status === "confirmed"
+          ? { status, application_id: app, service_name: svc, role, reason: role === r.role ? undefined : reason }
+          : { status },
       ),
     onSuccess: onChanged,
   });
@@ -982,9 +989,16 @@ function RepoRow({
             <span className="label">{t("github.service")}</span>
             <input className="field font-mono" value={svc} onChange={(e) => setSvc(e.target.value)} />
           </label>
+          <RepositoryRoleField role={role} change={setRole} compact />
+          {role !== r.role && (
+            <label className="grid min-w-0 gap-1">
+              <span className="label">{t("context.source.reason")}</span>
+              <input className="field" maxLength={500} value={reason} onChange={(e) => explain(e.target.value)} />
+            </label>
+          )}
           <button
             className="btn btn-primary py-1.5"
-            disabled={!app || map.isPending}
+            disabled={!app || map.isPending || (role !== r.role && Array.from(reason.trim()).length < 10)}
             onClick={() => map.mutate("confirmed")}
           >
             {t("github.link")}
@@ -1001,20 +1015,35 @@ function RepoRow({
         </div>
       ) : (
         <div className="flex flex-col gap-1.5">
-          <label className="flex items-start gap-2 text-[13px]">
-            <input
-              type="checkbox"
-              className="mt-[3px]"
-              data-testid="bare-tags"
-              checked={r.bare_tags}
-              disabled={bare.isPending}
-              onChange={(e) => bare.mutate(e.target.checked)}
-            />
-            <span>
-              {t("github.bareTags")}
-              <span className="block text-[12px] text-muted">{t("github.bareTagsHint")}</span>
-            </span>
-          </label>
+          <RoleDetails role={r.role} checks={r.documentation_checks} />
+          {r.application && (
+            <Link
+              className="ds-link w-fit text-[13px]"
+              to="/e/$key"
+              params={{ key: r.application.key }}
+              search={{ tab: "details" }}
+            >
+              {t("context.source.editRole")}
+            </Link>
+          )}
+          {r.versions && (
+            <label className="flex items-start gap-2 text-[13px]">
+              <input
+                type="checkbox"
+                className="mt-[3px]"
+                data-testid="bare-tags"
+                checked={r.bare_tags}
+                disabled={bare.isPending}
+                onChange={(e) => bare.mutate(e.target.checked)}
+              />
+              <span>
+                {t(r.role === "application" ? "github.bareTags" : "context.source.ownTags")}
+                <span className="block text-[12px] text-muted">
+                  {t(r.role === "application" ? "github.bareTagsHint" : "context.source.ownHint")}
+                </span>
+              </span>
+            </label>
+          )}
           <div>
             <button
               type="button"
@@ -1470,9 +1499,17 @@ function PreviewBox({ integrations, definition }: { integrations: Integration[];
   const [repo, setRepo] = useState("");
   const [tag, setTag] = useState("");
   const run = useMutation({
-    mutationFn: () => githubApi.preview(integ, { repository: repo, definition, tag: tag.trim() || undefined }),
+    mutationFn: () =>
+      githubApi.preview(integ, {
+        repository: repo,
+        definition,
+        tag: selected?.versions ? tag.trim() || undefined : undefined,
+      }),
   });
-  const options = (repos.data?.items ?? []).filter((r) => !r.missing && r.status !== "ignored");
+  const options = (repos.data?.items ?? []).filter(
+    (r) => !r.missing && r.status !== "ignored" && (r.role !== "documentation" || r.documentation_checks),
+  );
+  const selected = options.find((r) => r.full_name === repo);
   useEffect(() => {
     if (!repo && options.length) setRepo((options.find((r) => r.status === "confirmed") ?? options[0]).full_name);
   }, [repo, options]);
@@ -1513,18 +1550,20 @@ function PreviewBox({ integrations, definition }: { integrations: Integration[];
             ))}
           </Select>
         </label>
-        <label className="flex min-w-[110px] flex-1 flex-col gap-1">
-          <span className="label">{t("github.tag")}</span>
-          <input
-            className="field font-mono"
-            placeholder={t("github.tagPh")}
-            value={tag}
-            onChange={(e) => setTag(e.target.value)}
-          />
-        </label>
+        {selected?.versions && (
+          <label className="flex min-w-[110px] flex-1 flex-col gap-1">
+            <span className="label">{t("github.tag")}</span>
+            <input
+              className="field font-mono"
+              placeholder={t("github.tagPh")}
+              value={tag}
+              onChange={(e) => setTag(e.target.value)}
+            />
+          </label>
+        )}
         <button
           className="btn btn-primary py-1.5"
-          disabled={!repo || !definition || run.isPending}
+          disabled={!selected || !definition || run.isPending}
           onClick={() => run.mutate()}
         >
           {run.isPending ? t("github.tryReading") : t("github.try")}

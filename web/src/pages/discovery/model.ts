@@ -81,7 +81,15 @@ export type View = {
   repositories?: string[];
   source_targets?: Record<
     string,
-    { branch?: string; repository?: string; revision?: string; catalog_application?: string }
+    {
+      branch?: string;
+      repository?: string;
+      revision?: string;
+      catalog_application?: string;
+      role?: import("../../applicationSourcesApi").RepositoryRole;
+      versions: boolean;
+      application_version: boolean;
+    }
   >;
   projects: boolean;
   demand: boolean;

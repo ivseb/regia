@@ -106,7 +106,7 @@ func (s *Service) ApplicationContext(ctx context.Context, tx pgx.Tx, actor engin
 		}
 	}
 
-	rows, err = tx.Query(ctx, `select s.id::text, s.name, s.repository from services s where s.archived_at is null and s.application_element_id = $1 order by s.name`, id)
+	rows, err = tx.Query(ctx, `select s.id::text, s.name, s.repository from application_release_services s where s.archived_at is null and s.application_element_id = $1 order by s.name`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +119,7 @@ func (s *Service) ApplicationContext(ctx context.Context, tx pgx.Tx, actor engin
 	if len(out.Services) > 0 {
 		var rel ContextRelease
 		err = tx.QueryRow(ctx, `select r.id::text, sv.name, r.version, coalesce(en.name, ''), coalesce(en.is_production, false), r.released_at
-			from releases r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
+			from releases r join application_release_services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 			left join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
 			where sv.archived_at is null and sv.application_element_id = $1 order by r.released_at desc, r.id limit 1`, id).
 			Scan(&rel.ID, &rel.Service, &rel.Version, &rel.Environment, &rel.Production, &rel.At)
@@ -130,9 +130,9 @@ func (s *Service) ApplicationContext(ctx context.Context, tx pgx.Tx, actor engin
 		case !errors.Is(err, pgx.ErrNoRows):
 			return nil, err
 		}
-		prod, err := tx.Query(ctx, `with run as (`+envRunningSQL("d.service_id in (select id from services where archived_at is null and application_element_id = $1)")+`)
+		prod, err := tx.Query(ctx, `with run as (`+envRunningSQL("d.service_id in (select id from application_release_services where archived_at is null and application_element_id = $1)")+`)
 			select sv.name, run.name, run.version, run.started_at from run
-			join services sv on sv.id = run.service_id where run.is_production
+			join application_release_services sv on sv.id = run.service_id where run.is_production
 			order by run.ordinal, sv.name`, id)
 		if err != nil {
 			return nil, err

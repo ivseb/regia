@@ -11,6 +11,24 @@ Per una dimostrazione con un progetto aperto è disponibile anche l'URL pubblico
 
 Il collegamento ammette più repository per applicazione. Un repository confermato rimane assegnato alla sua applicazione. Per riassegnarlo si usa la configurazione del connettore. La riassegnazione azzera il ramo di analisi e il consenso specifico del catalogo. La configurazione Discovery conserva le eccezioni fuori catalogo. Quando l'amministratore salva l'associazione, Regia rimuove la relativa eccezione con lo stesso nome.
 
+## Scegliere il ruolo in Architettura
+
+Per un repository collegato tramite GitHub, l’amministratore sceglie il ruolo durante l’associazione o dalla scheda dell’applicazione, in **Dettagli → Contesto → Configura**. Il ruolo e l’autorizzazione alla lettura in Discovery sono indipendenti. I collegamenti esistenti conservano il comportamento iniziale di codice applicativo finché non vengono riclassificati.
+
+| Ruolo | Versioni | Deploy applicativi | Controlli del connettore |
+|---|---|---|---|
+| Codice applicativo | Rilasci dell’applicazione | Sì | Attivi |
+| Pipeline CI/CD | Nessuna | No | Attivi |
+| Libreria condivisa | Proprie del componente | No | Attivi |
+| Infrastruttura come codice | Proprie del componente | No | Attivi |
+| Documentazione | Nessuna | No | Facoltativi |
+
+**Esempio.** Per un portale e i suoi workflow riusabili, scegliere *Codice applicativo* per il portale e *Pipeline CI/CD* per i workflow. Un tag dei workflow non pubblica una nuova versione del portale. Se il workflow invia un evento per il portale deve indicare come servizio il portale. In Configurazione → Integrazioni → GitHub → Repository il conteggio dei tag senza Release è disponibile solo per i ruoli con versioni. Il profilo conserva la scelta anche quando il ruolo la rende inattiva. Una versione pubblicata senza ambiente non prova che sia installata.
+
+La nuova classificazione si applica anche alle viste dei rilasci applicativi. Lo storico del servizio rimane consultabile. La sincronizzazione successiva rilegge i dati del repository interessato. I report di sicurezza e le distinte dei componenti allegati alle Release restano acquisibili anche per le pipeline se il profilo li prevede.
+
+Per codice applicativo e pipeline autorizzati tramite il catalogo, Discovery può leggere la struttura dei file YAML in `.github/workflows/`. Conserva i numeri di riga per la verifica sul commit. Al modello possono essere inviati, previa conferma, solo gli eventi, gli identificativi dei job e i riferimenti `uses` di questi file. L’analisi automatica di una versione applicativa privilegia il prodotto. Per una versione di libreria o infrastruttura selezionare esplicitamente il repository.
+
 ## Scegliere la revisione
 
 | Situazione | Riferimento |

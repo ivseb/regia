@@ -117,7 +117,7 @@ func (s *Service) readPublic(ctx context.Context, hc *http.Client, tenant, name,
 	}
 	key := name + "@" + sha
 	src := &discoverySource{sha: sha, read: func(file string) ([]byte, error) {
-		if !safeDiscoveryPath(file) {
+		if workflowPath.MatchString(file) || !safeDiscoveryPath(file) {
 			return nil, ErrRepoNotFound
 		}
 		raw := url.URL{Scheme: "https", Host: "raw.githubusercontent.com", Path: "/" + name + "/" + sha + "/" + file}

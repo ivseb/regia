@@ -143,6 +143,12 @@ func (s *Service) Preview(ctx context.Context, a Actor, integrationID string, in
 	}
 	svc := repo.service()
 	out.Service = svc
+	if !repo.syncEnabled() {
+		return out, nil
+	}
+	if !repo.Role.Versions() && in.Tag != "" {
+		return nil, unsupportedVersion(ctx)
+	}
 	fail := func(what string, err error) error {
 		if _, ok := ghapi.IsRateLimited(err); ok || ctx.Err() != nil {
 			return &Error{Status: 503, Code: "github.unavailable", Msg: err.Error()}
@@ -153,7 +159,9 @@ func (s *Service) Preview(ctx context.Context, a Actor, integrationID string, in
 
 	// Release.
 	var rel *ghapi.Release
-	if in.Tag != "" {
+	if !repo.Role.Versions() && len(def.AssetNames()) == 0 {
+		rel = nil
+	} else if in.Tag != "" {
 		r, err := cl.ReleaseByTag(ctx, repo.FullName, in.Tag)
 		if err != nil {
 			if e := fail("Release "+in.Tag, err); e != nil {
@@ -173,11 +181,13 @@ func (s *Service) Preview(ctx context.Context, a Actor, integrationID string, in
 			return nil, e
 		}
 	}
-	if rel == nil && in.Tag == "" {
+	if rel == nil && in.Tag == "" && repo.Role.Versions() {
 		out.Warnings = append(out.Warnings, "nessuna Release letta dal profilo in questo repository")
 	}
 	if rel != nil {
-		out.ReleaseTag = rel.TagName
+		if repo.Role.Versions() {
+			out.ReleaseTag = rel.TagName
+		}
 		for _, a := range rel.Assets {
 			out.Assets = append(out.Assets, a.Name)
 		}
@@ -188,7 +198,10 @@ func (s *Service) Preview(ctx context.Context, a Actor, integrationID string, in
 			}
 		} else {
 			r := ro.Release
-			out.Release = &r
+			if repo.Role.Versions() {
+				repo.separateVersion(&r)
+				out.Release = &r
+			}
 			out.Warnings = append(out.Warnings, ro.Warnings...)
 			for _, n := range def.AssetNames() {
 				for _, a := range rel.Assets {
@@ -237,6 +250,9 @@ func (s *Service) Preview(ctx context.Context, a Actor, integrationID string, in
 	}
 
 	// Repository GitOps: i deploy di questo servizio.
+	if !repo.Role.Application() {
+		return out, nil
+	}
 	gitRepos := it.Config.GitOpsRepositories
 	if len(gitRepos) == 0 && def != nil && def.GitOps != nil {
 		gitRepos = def.GitOps.Repositories

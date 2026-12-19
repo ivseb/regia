@@ -4,19 +4,23 @@ import (
 	"context"
 	"github.com/jackc/pgx/v5"
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/db"
 	"strings"
 )
 
 // Il riferimento viene risolto dal server e rientra nell'impronta dell'anteprima.
 type SourceTarget struct {
-	Ref         string `json:"catalog_application,omitempty"`
-	Name        string `json:"name"`
-	Repository  string `json:"repository,omitempty"`
-	Application string `json:"application,omitempty"`
-	Branch      string `json:"branch,omitempty"`
-	Revision    string `json:"revision,omitempty"`
-	Commit      string `json:"commit,omitempty"`
+	Role               contract.RepositoryRole `json:"role,omitempty"`
+	ApplicationVersion bool                    `json:"application_version"`
+	Versions           bool                    `json:"versions"`
+	Ref                string                  `json:"catalog_application,omitempty"`
+	Name               string                  `json:"name"`
+	Repository         string                  `json:"repository,omitempty"`
+	Application        string                  `json:"application,omitempty"`
+	Branch             string                  `json:"branch,omitempty"`
+	Revision           string                  `json:"revision,omitempty"`
+	Commit             string                  `json:"commit,omitempty"`
 }
 
 type Targets map[string]SourceTarget
@@ -33,7 +37,7 @@ func AllowedSources(ctx context.Context, tx pgx.Tx, catalog bool, eng *engine.Se
  where $2 and not exists(select from application_sources a where lower(a.source)=lower(x))
  )
  select a.source,coalesce(a.repository_id::text,''),a.application_id::text,
- coalesce(nullif(a.branch,''),r.default_branch,''),a.revision::text,e.ref
+ coalesce(nullif(a.branch,''),r.default_branch,''),a.revision::text,e.ref,coalesce(r.repository_role,'')
  from application_sources a join elements e on (e.tenant_id,e.id)=(a.tenant_id,a.application_id)
  join ext_application x on (x.tenant_id,x.element_id)=(a.tenant_id,a.application_id)
  left join available r on (r.tenant_id,r.id,r.application_element_id)=(a.tenant_id,a.repository_id,a.application_id)
@@ -41,13 +45,16 @@ func AllowedSources(ctx context.Context, tx pgx.Tx, catalog bool, eng *engine.Se
   select from application_source_readers sr where sr.source=a.source
   and (sr.member_id=$3 or sr.group_id in (select member_groups($3))))) and e.deleted_at is null and x.joined_into is null and
  (a.repository_id is null or (r.copies=1 and r.mapping_status='confirmed' and r.full_name=a.source))
- union all select l.name,coalesce(r.id::text,''),'',coalesce(r.default_branch,''),'',''
+ union all select l.name,coalesce(r.id::text,''),'',coalesce(r.default_branch,''),'','',coalesce(r.repository_role,'')
  from legacy l left join available r on lower(l.name)=lower(r.full_name)
  where starts_with(l.name,'https://github.com/') or r.copies=1 order by 1`, catalog, actor.Has("tenant.admin"), actor.MemberID)
 	if err != nil {
 		return nil, nil, err
 	}
-	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct{ Name, Repository, Application, Branch, Revision, Ref string }])
+	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct {
+		Name, Repository, Application, Branch, Revision, Ref string
+		Role                                                 contract.RepositoryRole
+	}])
 	if err != nil {
 		return nil, nil, err
 	}
@@ -74,7 +81,7 @@ func AllowedSources(ctx context.Context, tx pgx.Tx, catalog bool, eng *engine.Se
 		if _, ok := PublicDiscoveryRepo(v.Name); !ok && v.Repository == "" {
 			continue
 		}
-		refs[v.Name] = SourceTarget{Ref: v.Ref, Name: v.Name, Repository: v.Repository, Application: v.Application, Branch: v.Branch, Revision: v.Revision}
+		refs[v.Name] = SourceTarget{Role: v.Role, ApplicationVersion: v.Repository != "" && v.Role.Application(), Versions: v.Repository != "" && v.Role.Versions(), Ref: v.Ref, Name: v.Name, Repository: v.Repository, Application: v.Application, Branch: v.Branch, Revision: v.Revision}
 		names = append(names, v.Name)
 	}
 	return names, refs, nil

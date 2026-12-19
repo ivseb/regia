@@ -105,8 +105,8 @@ func assetRows(ctx context.Context, tx pgx.Tx, assetID string) ([]AssetReleaseRo
 			where r.source_id = $1 group by 1, 2) c
 		join elements e on e.tenant_id = c.tenant_id and e.id = c.target_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		left join services sv on sv.tenant_id = e.tenant_id and sv.application_element_id = e.id
-			and (select count(*) from services s2 where s2.tenant_id = e.tenant_id and s2.application_element_id = e.id) > 1
+		left join application_release_services sv on sv.tenant_id = e.tenant_id and sv.application_element_id = e.id
+			and (select count(*) from application_release_services s2 where s2.tenant_id = e.tenant_id and s2.application_element_id = e.id) > 1
 		order by not c.composed, lower(e.title), e.id, lower(sv.name)`, assetID)
 	if err != nil {
 		return nil, err
@@ -184,7 +184,7 @@ func (s *Service) AssetReleaseFormOf(ctx context.Context, tx pgx.Tx, actor engin
 	if out.Rows == nil {
 		out.Rows = []AssetReleaseRow{}
 	}
-	board, _, err := s.loadBoard(ctx, tx, actor.MemberID, MatrixFilter{})
+	board, _, err := s.loadBoard(ctx, tx, actor.MemberID, MatrixFilter{applicationReleases: true})
 	if err != nil {
 		return nil, err
 	}
@@ -549,7 +549,7 @@ func (s *Service) loadRelPlans(ctx context.Context, tx pgx.Tx) (*relPlans, error
 		ids[i] = p.ID
 	}
 	run, err := tx.Query(ctx, `select p.id::text, run.version from release_plans p
-		join services sv on sv.tenant_id = p.tenant_id and (sv.id = p.service_id or p.service_id is null and sv.application_element_id = p.application_id)
+		join application_release_services sv on sv.tenant_id = p.tenant_id and (sv.id = p.service_id or p.service_id is null and sv.application_element_id = p.application_id)
 		join (`+envRunningSQL("")+`) run on run.service_id = sv.id and lower(run.name) = p.environment
 		where p.id = any($1::uuid[]) order by lower(run.version) = lower(p.version)`, ids)
 	if err != nil {
@@ -565,7 +565,7 @@ func (s *Service) loadRelPlans(ctx context.Context, tx pgx.Tx) (*relPlans, error
 				select a.title as name, a.ref from elements a where a.tenant_id = ar.tenant_id and a.id = any(ar.excluded) and a.deleted_at is null
 					and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
 				union all
-				select sv.name, a.ref from services sv join elements a on a.tenant_id = sv.tenant_id and a.id = sv.application_element_id and a.deleted_at is null
+				select sv.name, a.ref from application_release_services sv join elements a on a.tenant_id = sv.tenant_id and a.id = sv.application_element_id and a.deleted_at is null
 					and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
 				where sv.tenant_id = ar.tenant_id and sv.id = any(ar.excluded)) x), '[]')
 		from asset_releases ar

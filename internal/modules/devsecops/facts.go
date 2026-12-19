@@ -30,7 +30,7 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 		return err
 	}
 	f.Set("ratification_denied", denied)
-	rows, err := tx.Query(ctx, "select id::text, first_seen_at is not null from services where archived_at is null and application_element_id = $1", el.ID)
+	rows, err := tx.Query(ctx, "select id::text, first_seen_at is not null from application_release_services where archived_at is null and application_element_id = $1", el.ID)
 	if err != nil {
 		return err
 	}
@@ -107,7 +107,7 @@ func (s *Service) requestFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 		coalesce(array_agg(distinct sv.name) filter (where sv.name is not null), '{}')
 		from changes c
 		left join release_changes rc on rc.tenant_id = c.tenant_id and rc.change_id = c.id
-		left join releases r on r.tenant_id = rc.tenant_id and r.id = rc.release_id
+		left join releases r on r.tenant_id = rc.tenant_id and r.id = rc.release_id and r.service_id in (select id from application_release_services)
 		left join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 		where c.request_element_id = $1`, el.ID).Scan(&total, &prod, &last, &changes, &services)
 	if err != nil {

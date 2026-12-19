@@ -42,7 +42,7 @@ func deployedChange(ctx context.Context, tx pgx.Tx, appID string, svcIDs []strin
 	var number string
 	err := tx.QueryRow(ctx, `select coalesce(c.number, (select c2.number from release_changes rc
 				join changes c2 on c2.tenant_id = rc.tenant_id and c2.id = rc.change_id where rc.release_id = d.release_id limit 1), '')
-		from deployments_live d
+		from application_deployments_live d
 		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
 		left join changes c on c.tenant_id = d.tenant_id and c.id = d.change_id
 		where lower(d.version) = lower($1) and lower(e.name) = lower($2)
@@ -61,9 +61,9 @@ func appSeed(ctx context.Context, tx pgx.Tx, appID, env string) (cellSeed, error
 	c := cellSeed{appID: appID, env: env, source: CellNone}
 	err := tx.QueryRow(ctx, `select p.version, coalesce(ch.number, ''), coalesce(to_char(p.planned_for, 'YYYY-MM-DD'), '')
 		from release_plans p
-		left join services sv on sv.tenant_id = p.tenant_id and sv.id = p.service_id
+		left join application_release_services sv on sv.tenant_id = p.tenant_id and sv.id = p.service_id
 		left join changes ch on ch.tenant_id = p.tenant_id and ch.id = p.change_id
-		where p.status = 'planned' and (p.application_id::text = $1 or sv.application_element_id::text = $1)
+		where p.status = 'planned' and (p.service_id is null or sv.id is not null) and (p.application_id::text = $1 or sv.application_element_id::text = $1)
 		  and (p.environment is null or lower(p.environment) = lower($2))
 		order by p.planned_for nulls last, p.created_at limit 1`, appID, env).Scan(&c.version, &c.change, &c.plannedFor)
 	if err == nil {
@@ -75,7 +75,7 @@ func appSeed(ctx context.Context, tx pgx.Tx, appID, env string) (cellSeed, error
 	}
 	err = tx.QueryRow(ctx, `select d.version, coalesce(c.number, (select c2.number from release_changes rc
 				join changes c2 on c2.tenant_id = rc.tenant_id and c2.id = rc.change_id where rc.release_id = d.release_id limit 1), '')
-		from deployments_live d
+		from application_deployments_live d
 		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
 		left join changes c on c.tenant_id = d.tenant_id and c.id = d.change_id
 		where d.application_element_id::text = $1 and lower(e.name) = lower($2) and d.status = 'succeeded'
@@ -109,16 +109,16 @@ func changeSeeds(ctx context.Context, tx pgx.Tx, changeID, number string, envs [
 	rows, err := tx.Query(ctx, `select app, env, version, source, planned from (
 			select coalesce(p.application_id, sv.application_element_id)::text as app, coalesce(lower(p.environment), '') as env, p.version as version,
 			       'planned' as source, coalesce(to_char(p.planned_for, 'YYYY-MM-DD'), '') as planned, 1 as ord
-			from release_plans p left join services sv on sv.tenant_id = p.tenant_id and sv.id = p.service_id
-			where p.status = 'planned' and p.change_id::text = $1
+			from release_plans p left join application_release_services sv on sv.tenant_id = p.tenant_id and sv.id = p.service_id
+			where p.status = 'planned' and (p.service_id is null or sv.id is not null) and p.change_id::text = $1
 			union all
 			select d.application_element_id::text, lower(e.name), d.version, 'deployed', '', 2
-			from deployments_live d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
+			from application_deployments_live d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
 			where d.change_id::text = $1
 			union all
 			select sv.application_element_id::text, lower(e.name), r.version, 'deployed', '', 3
 			from release_changes rc join releases r on r.tenant_id = rc.tenant_id and r.id = rc.release_id
-			join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
+			join application_release_services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 			join environments e on e.tenant_id = r.tenant_id and e.id = r.environment_id
 			where rc.change_id::text = $1
 		) x where app is not null order by ord, env, version, app, planned limit 61`, changeID)

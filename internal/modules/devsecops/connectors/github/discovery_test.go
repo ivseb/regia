@@ -127,3 +127,35 @@ func TestDiscoveryEvidenceJoinsSeparatedRules(t *testing.T) {
 		t.Fatal("must keep the first citation and replace the weakest match")
 	}
 }
+
+func TestDiscoveryWorkflowOutline(t *testing.T) {
+	for _, name := range []string{"config.yml", ".github/workflows/credentials.yml", ".github/workflows/../other.yml", ".github/actions/a.yml", "folder/.github/workflows/a.yml", ".github/workflows/hidden/a.yml"} {
+		if safeDiscoveryPath(name) {
+			t.Fatalf("unexpected path %s", name)
+		}
+	}
+	if !safeDiscoveryPath(".github/workflows/scan.yml") {
+		t.Fatal("missing workflow")
+	}
+	got := string(workflowOutline([]byte(`on: [push, pull_request]
+env:
+  PRIVATE: omitted
+jobs:
+  scan:
+    steps:
+      - uses: actions/checkout@v4
+      - run: omitted
+        with:
+          text: omitted
+  publish:
+    uses: example/shared/.github/workflows/upload.yml@main
+`)))
+	for _, want := range []string{"on: push", "on: pull_request", "job: scan", "uses: actions/checkout@v4", "job: publish", "uses: example/shared/.github/workflows/upload.yml@main"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %s: %q", want, got)
+		}
+	}
+	if strings.Contains(got, "omitted") || strings.Contains(got, "PRIVATE") || !strings.Contains(strings.Split(got, "\n")[6], "checkout") {
+		t.Fatal(got)
+	}
+}
