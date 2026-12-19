@@ -1,4 +1,4 @@
-import { AreaEntry } from "./areas/AreaEntry";
+import { ProgramEntry } from "./programs/ProgramEntry";
 import { GuidedEntry } from "./GuidedEntry";
 import { BriefEntry, appendBrief, appendBriefText } from "./BriefEntry";
 // Portale del richiedente (docs/development/demand.md §14).
@@ -158,7 +158,7 @@ export function PortalHome() {
         )}
         {/* Le approvazioni che aspettano la sua decisione (è sponsor): prima di tutto. */}
         <ToDecideHome />
-        <AreaEntry />
+        <ProgramEntry />
         {/* I documenti del piano di cui è autrice (per esempio i requisiti di business): li scrive da qui. */}
         <DocumentsToWrite />
         {/* Le richieste rimandate a chi le ha aperte vengono prima di tutto: aspettano lui. */}

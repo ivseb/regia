@@ -27,7 +27,7 @@ func requireDefectVerification(ctx context.Context, tx pgx.Tx, ev engine.Transit
 		return nil
 	}
 	if pending {
-		return engine.InvalidCode("validation.areas.verify", "stage", "%s", i18n.Tc(ctx, "areas.verify"))
+		return engine.InvalidCode("validation.programs.verify", "stage", "%s", i18n.Tc(ctx, "programs.verify"))
 	}
 	return nil
 }

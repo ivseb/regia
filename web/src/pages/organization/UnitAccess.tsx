@@ -3,10 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { orgApi, type OrgUnitNode } from "../../api";
 import { adminApi } from "../../adminApi";
-import { areasApi } from "../../workAreasApi";
+import { programsApi } from "../../programsApi";
 import { ErrorNote, Loading } from "../../ui";
 import { useT } from "../../i18n/react";
-import { Choice, useLabels } from "../areas/Fields";
+import { Choice, useLabels } from "../programs/Fields";
 import { Dialog } from "../work-ui";
 
 const AccountEditor = lazy(() => import("../Admin").then((m) => ({ default: m.AccountEditor })));
@@ -16,7 +16,7 @@ export function UnitAccess({ unit, parents }: { unit: OrgUnitNode; parents: stri
   const t = useT();
   const people = useQuery({ queryKey: ["org", "members", unit.id], queryFn: () => orgApi.members(unit.id) });
   const groups = useQuery({ queryKey: ["admin-groups"], queryFn: adminApi.groups });
-  const settings = useQuery({ queryKey: ["areas", "settings"], queryFn: areasApi.settings });
+  const settings = useQuery({ queryKey: ["areas", "settings"], queryFn: programsApi.settings });
   const [editing, edit] = useState<{ person?: string; group?: string }>();
   const [area, select] = useState("");
   const assigned = people.data?.items ?? [];
@@ -26,10 +26,10 @@ export function UnitAccess({ unit, parents }: { unit: OrgUnitNode; parents: stri
       : assigned;
   const members = new Set(items.map((m) => m.member_id));
   const linked =
-    settings.data?.areas.filter(
+    settings.data?.programs.filter(
       (a) => !a.archived && (a.unit === unit.id || (a.descendants && parents.includes(a.unit))),
     ) ?? [];
-  const candidates = settings.data?.areas.filter((a) => !a.archived && !a.unit) ?? [];
+  const candidates = settings.data?.programs.filter((a) => !a.archived && !a.unit) ?? [];
   const relevant =
     groups.data?.items.filter(
       (g) =>
@@ -85,7 +85,7 @@ export function UnitAccess({ unit, parents }: { unit: OrgUnitNode; parents: stri
           <Link
             className="rounded-lg border border-hair p-3 text-sm hover:bg-sel"
             key={a.id}
-            to="/settings/work-areas"
+            to="/settings/programs"
             search={{ id: a.id }}
           >
             <strong className="text-accent">{a.name}</strong>
@@ -96,14 +96,14 @@ export function UnitAccess({ unit, parents }: { unit: OrgUnitNode; parents: stri
             )}
           </Link>
         ))}
-        <Link className="btn min-h-11 justify-self-start" to="/settings/work-areas" search={{ unit: unit.id }}>
+        <Link className="btn min-h-11 justify-self-start" to="/settings/programs" search={{ unit: unit.id }}>
           {l("createForUnit")}
         </Link>
         {candidates.length > 0 && <Choice label="linkArea" items={candidates} value={area} set={select} />}
         {candidates.some((a) => a.id === area) && (
           <Link
             className="btn btn-primary min-h-11 justify-self-start"
-            to="/settings/work-areas"
+            to="/settings/programs"
             search={{ unit: unit.id, id: area }}
           >
             {l("reviewLink")}

@@ -617,7 +617,7 @@ func (s *Server) Handler() http.Handler {
 
 	// Work management: spazi dei team, board, backlog e sprint, ore (work.go).
 	s.workRoutes(mux)
-	s.areaRoutes(mux)
+	s.programRoutes(mux)
 	// Tempo e team: timesheet, report del tempo, comandi in blocco, membri dei team (work_tempo.go).
 	s.tempoRoutes(mux)
 	// Architettura enterprise: capability, dipendenze, grafo, diagrammi (architecture_ea.go).

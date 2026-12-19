@@ -83,7 +83,7 @@ func memberArg(actor engine.Actor) any { return sqlval.Nullable(actor.MemberID) 
 
 // Spaces elenca gli spazi di documentazione che l'attore può leggere o amministrare.
 func (s *Service) Spaces(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Space, error) {
-	rows, err := tx.Query(ctx, `select `+spaceColumns+spaceFrom+` where s.kind = 'knowledge' and not s.archived and ((select area_focus()) is null or (select area_focus()->'ids') ? s.id::text) order by lower(s.name)`, memberArg(actor))
+	rows, err := tx.Query(ctx, `select `+spaceColumns+spaceFrom+` where s.kind = 'knowledge' and not s.archived and ((select scope_focus()) is null or (select scope_focus()->'ids') ? s.id::text) order by lower(s.name)`, memberArg(actor))
 	if err != nil {
 		return nil, err
 	}

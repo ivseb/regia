@@ -1,5 +1,5 @@
 // Client dell'API. Sarà sostituito dal client generato da OpenAPI; i tipi rispecchiano le risposte del backend.
-import { areaHeader } from "./areaContext";
+import { scopeHeader } from "./scopeContext";
 import { oidcApi, readMe } from "./authApi";
 import { ApiError, call, q } from "./http";
 export { ApiError, call, q, queryString } from "./http";
@@ -607,7 +607,7 @@ export const api = {
     query: string,
     cursor?: string,
     limit?: number,
-    opts: { demand?: boolean; documents?: boolean; changes?: boolean; area?: string } = {},
+    opts: { demand?: boolean; documents?: boolean; changes?: boolean; program?: string } = {},
   ) =>
     call<{
       review?: string[];
@@ -618,7 +618,7 @@ export const api = {
       demand?: Record<string, DemandColumn>;
     }>(
       "GET",
-      `/elements?q=${q(query)}${opts.area ? "&area=" + q(opts.area) : ""}${cursor ? `&cursor=${q(cursor)}` : ""}${limit ? `&limit=${limit}` : ""}${opts.demand ? "&demand=1" : ""}${opts.documents ? "&documents=1" : ""}${opts.changes ? "&changes=1" : ""}`,
+      `/elements?q=${q(query)}${opts.program ? "&program=" + q(opts.program) : ""}${cursor ? `&cursor=${q(cursor)}` : ""}${limit ? `&limit=${limit}` : ""}${opts.demand ? "&demand=1" : ""}${opts.documents ? "&documents=1" : ""}${opts.changes ? "&changes=1" : ""}`,
     ).then((r) => ({
       ...r,
       items: r.demand ? r.items.map((el) => (r.demand![el.id] ? { ...el, demand: r.demand![el.id] } : el)) : r.items,
@@ -774,7 +774,7 @@ export type Comment = {
 };
 export type WatchStatus = { following: boolean; auto: boolean; followers: number };
 export type NotificationKind =
-  | "work_area"
+  | "program"
   | "mention"
   | "comment"
   | "role"
@@ -1372,7 +1372,7 @@ export const portfolioApi = {
   generateMinutes: (id: string, space?: string) =>
     call<MinutesResult>("POST", `/portfolio/meetings/${q(id)}/minutes`, { space: space ?? "" }),
   rankingCsvUrl: (budgetCents?: number | null, unit?: string, period?: string) =>
-    `/api/v1/portfolio/ranking.csv?${qs({ budget_cents: budgetCents != null ? String(budgetCents) : undefined, unit, period, work_area: areaHeader() })}`,
+    `/api/v1/portfolio/ranking.csv?${qs({ budget_cents: budgetCents != null ? String(budgetCents) : undefined, unit, period, scope_id: scopeHeader() })}`,
   move: (ref: string, position: number | null, reason: string) =>
     call<Ranking>("PUT", `/portfolio/ranking/${q(ref)}`, { position, reason }),
   updateSettings: (s: Partial<Omit<PortfolioSettings, "updated_at" | "updated_by">> & { clear_budget?: boolean }) =>

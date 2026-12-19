@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { OrgUnitNode } from "../../api";
 import { useT } from "../../i18n/react";
-import { useLabels } from "../areas/Fields";
+import { useLabels } from "../programs/Fields";
 import { UnitAccess } from "./UnitAccess";
 import { UnitAssignments } from "./UnitAssignments";
 
@@ -53,17 +53,17 @@ export function OrganizationChart({ items, admin, canEdit, onAction }: Props) {
     </>
   );
   return (
-    <section aria-label={t("areas.orgChart")} className="grid min-w-0 gap-4 rounded-xl border border-hair px-4 py-5">
+    <section aria-label={t("programs.orgChart")} className="grid min-w-0 gap-4 rounded-xl border border-hair px-4 py-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1 basis-64">
           <h2 className="m-0 text-lg font-bold">{l("orgChart")}</h2>
           {admin && <p className="m-0 mt-1 text-sm text-muted">{l("orgIntro")}</p>}
         </div>
         <input
-          aria-label={t("areas.directory")}
+          aria-label={t("programs.directory")}
           className="field min-h-11 w-full sm:max-w-72"
           type="search"
-          placeholder={t("areas.unitSearch")}
+          placeholder={t("programs.unitSearch")}
           value={text}
           onChange={(e) => search(e.target.value)}
         />

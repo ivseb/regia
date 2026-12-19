@@ -267,7 +267,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     ...(isAdmin ? [{ to: "/settings/plan-templates", label: tr("docplan.nav.templates") }] : []),
     // Tipi di elemento: nomi, icone e colori per tenant (tenant.admin).
     ...(isAdmin ? [{ to: "/settings/types", label: tr("shell.nav.types") }] : []),
-    ...(has("tenant.admin") ? [{ to: "/settings/work-areas", label: tr("areas.manage") }] : []),
+    ...(has("tenant.admin") ? [{ to: "/settings/programs", label: tr("programs.manage") }] : []),
     // Status report e portale: governo del portafoglio o amministratore.
     ...(has("portfolio.admin", "tenant.admin") ? [{ to: "/settings/progress", label: tr("shell.nav.progress") }] : []),
     ...(has("portfolio.admin", "tenant.admin") || managesAny(me, "portal")

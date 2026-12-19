@@ -33,11 +33,11 @@ type cursor struct {
 // Search esegue la query rispettando la visibilità dell'attore. Paginazione a cursore
 // (keyset): costo costante anche nelle pagine lontane.
 func (s *Service) Search(ctx context.Context, tx pgx.Tx, actor Actor, q string, limit int, after string) (Page, error) {
-	return s.SearchInArea(ctx, tx, actor, q, limit, after, "")
+	return s.SearchInProgram(ctx, tx, actor, q, limit, after, "")
 }
 
-func (s *Service) SearchInArea(ctx context.Context, tx pgx.Tx, actor Actor, q string, limit int, after, area string) (Page, error) {
-	scope, err := AreaItems(ctx, tx, actor, area)
+func (s *Service) SearchInProgram(ctx context.Context, tx pgx.Tx, actor Actor, q string, limit int, after, area string) (Page, error) {
+	scope, err := ProgramItems(ctx, tx, actor, area)
 	if err != nil {
 		return Page{}, err
 	}

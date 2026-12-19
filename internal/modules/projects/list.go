@@ -45,7 +45,7 @@ func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
-	scope, err := engine.AreaItems(ctx, tx, actor, area)
+	scope, err := engine.ProgramItems(ctx, tx, actor, area)
 	if err != nil {
 		return nil, err
 	}

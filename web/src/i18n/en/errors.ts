@@ -3,9 +3,9 @@ import type { Translation } from "../types";
 import type it from "../it/errors";
 
 export default {
-  "errors.validation.areas.invalid": "Check the details and assignments for this programme.",
-  "errors.validation.areas.verify": "Wait for all assigned reviewers to confirm the fix before closing this bug.",
-  "errors.validation.areas.conditions": "Check the acceptance plan, test results and conditions.",
+  "errors.validation.programs.invalid": "Check the details and assignments for this programme.",
+  "errors.validation.programs.verify": "Wait for all assigned reviewers to confirm the fix before closing this bug.",
+  "errors.validation.programs.conditions": "Check the acceptance plan, test results and conditions.",
   "errors.unknown": "Something went wrong. Try again.",
   "errors.network": "Network error. Try again.",
   "errors.internal": "Internal error. Try again shortly.",

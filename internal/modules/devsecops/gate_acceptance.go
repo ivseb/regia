@@ -151,11 +151,11 @@ func plannedAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRule, l
 	if err != nil || !exists {
 		return nil, err
 	}
-	status, key := "pass", "areas.clear"
+	status, key := "pass", "programs.clear"
 	if !valid {
-		status, key = "fail", "areas.gap"
+		status, key = "fail", "programs.gap"
 	} else if residual {
-		key = "areas.residual"
+		key = "programs.residual"
 	}
 	return []GateReason{g.reason(r, status, i18n.Tc(ctx, key), link)}, nil
 }

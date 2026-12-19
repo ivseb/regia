@@ -127,7 +127,7 @@ func conditionSnapshot(ctx context.Context, tx pgx.Tx, id string) (json.RawMessa
 }
 
 func init() {
-	deadlines.Register(deadlines.Source{Kind: "acceptance_condition", Label: i18n.T(i18n.It, "areas.condition"), Load: conditionDeadlines})
+	deadlines.Register(deadlines.Source{Kind: "acceptance_condition", Label: i18n.T(i18n.It, "programs.condition"), Load: conditionDeadlines})
 }
 func conditionDeadlines(ctx context.Context, tx pgx.Tx, a engine.Actor, today time.Time) ([]deadlines.Item, error) {
 	if a.MemberID == "" {
@@ -138,8 +138,8 @@ func conditionDeadlines(ctx context.Context, tx pgx.Tx, a engine.Actor, today ti
  join elements e on e.id=s.project_element_id and conf_viewer_ok(e.confidential_root_id)
  join test_defects d on d.id=c.defect_id where s.acceptance_status='signed' and c.closed_at is null
  and ($2 or c.owner_id=$1 or c.verifier_id=$1 or s.acceptance_signed_by=$1 or (c.due_on<current_date and exists(
- select from acceptance_targets t join area_duties($1) a on a.area_id=t.area_id and a.duty='coordinate'
- join org_units w on w.id=t.area_id where t.cycle_id=c.cycle_id and w.manager_id=$1)))`, a.MemberID, engine.ActsAsAdmin(a))
+ select from acceptance_targets t join program_duties($1) a on a.program_id=t.program_id and a.duty='coordinate'
+ join org_units w on w.id=t.program_id where t.cycle_id=c.cycle_id and w.manager_id=$1)))`, a.MemberID, engine.ActsAsAdmin(a))
 	if err != nil {
 		return nil, err
 	}
@@ -199,7 +199,7 @@ func (s *Service) verifyDecision(ctx context.Context, tx pgx.Tx, id, request str
 	}
 	var pending bool
 	err = check.QueryRow(ctx, `select exists(select from acceptance_plans p cross join lateral acceptance_gaps(p.anchor_id) g
- join acceptance_targets t on t.area_id=g.area_id and t.anchor_id=$1 where p.anchor_id=$1 and t.cycle_id is distinct from $1
+ join acceptance_targets t on t.program_id=g.program_id and t.anchor_id=$1 where p.anchor_id=$1 and t.cycle_id is distinct from $1
  and num_nonnulls(p.final_body_id,p.final_member_id)>0)`, id).Scan(&pending)
 	if err != nil {
 		return err

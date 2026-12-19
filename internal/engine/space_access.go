@@ -146,7 +146,7 @@ func (s *Service) writeBySpace(ctx context.Context, tx pgx.Tx, actor Actor, el *
 	}
 	if actor.Person && !actor.Has("tenant.admin") && el.ID != "" {
 		var ok bool
-		if err := tx.QueryRow(ctx, "select area_allows_edit($1,$2)", el.ID, actor.MemberID).Scan(&ok); err != nil || !ok {
+		if err := tx.QueryRow(ctx, "select program_allows_edit($1,$2)", el.ID, actor.MemberID).Scan(&ok); err != nil || !ok {
 			return false, err
 		}
 	}

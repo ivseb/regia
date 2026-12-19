@@ -1,4 +1,4 @@
-import { bindAreaMember, observeArea } from "./areaContext";
+import { bindScopeMember, observeScope } from "./scopeContext";
 import { QueryClient } from "@tanstack/react-query";
 import { readMe } from "./authApi";
 import { followServerAppearance } from "./appearance";
@@ -9,7 +9,7 @@ export const queryClient = new QueryClient({
 });
 
 // Il filtro cambia anche gli elenchi condivisi e le ricerche già aperte.
-observeArea(() => {
+observeScope(() => {
   void queryClient.resetQueries({
     predicate: (q) => !["me", "org", "areas", "admin-groups"].includes(String(q.queryKey[0])),
   });
@@ -22,7 +22,7 @@ queryClient.getQueryCache().subscribe((e) => {
   if (e.type !== "updated" || e.action.type !== "success") return;
   const key = e.query.queryKey;
   if (key.length !== 1 || key[0] !== "me") return;
-  bindAreaMember((e.query.state.data as Awaited<ReturnType<typeof readMe>>)?.active_tenant?.member_id ?? "");
+  bindScopeMember((e.query.state.data as Awaited<ReturnType<typeof readMe>>)?.active_tenant?.member_id ?? "");
   followServerAppearance(e.query.state.data);
   followServerLanguage(e.query.state.data);
 });

@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useT } from "../../i18n/react";
 import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
-import { useLabels } from "../areas/Fields";
+import { useLabels } from "../programs/Fields";
 
 const tabClass = "rounded-lg px-3 py-2 hover:bg-sel aria-[current=page]:bg-sel aria-[current=page]:font-semibold";
 
@@ -13,7 +13,7 @@ export function OrganizationNav() {
   const l = useLabels();
   if (!me || !(perms.includes("*") || perms.includes("tenant.admin"))) return null;
   return (
-    <nav aria-label={t("areas.orgHome")} className="flex flex-wrap gap-1 border-b border-hair pb-2 text-sm">
+    <nav aria-label={t("programs.orgHome")} className="flex flex-wrap gap-1 border-b border-hair pb-2 text-sm">
       <Link className={tabClass} to="/settings/organization">
         {l("orgChart")}
       </Link>
@@ -28,7 +28,7 @@ export function OrganizationNav() {
           {l("team")}
         </Link>
       )}
-      <Link className={tabClass} to="/settings/work-areas">
+      <Link className={tabClass} to="/settings/programs">
         {l("title")}
       </Link>
       <Link className={tabClass} to="/settings/people" search={{ tab: "roles" }}>

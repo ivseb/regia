@@ -327,7 +327,7 @@ func loadSpace(ctx context.Context, tx pgx.Tx, key string) (*spaceRow, error) {
 	sp := &spaceRow{}
 	err := tx.QueryRow(ctx, `select s.id, s.key, s.name, t.id, t.name from spaces s
 		left join org_units t on t.tenant_id = s.tenant_id and t.space_id = s.id
-		where s.key = $1 and not s.archived and area_space_access(s.id,conf_viewer()) limit 1`, strings.ToUpper(strings.TrimSpace(key))).
+		where s.key = $1 and not s.archived and program_space_access(s.id,conf_viewer()) limit 1`, strings.ToUpper(strings.TrimSpace(key))).
 		Scan(&sp.ID, &sp.Key, &sp.Name, &sp.TeamID, &sp.Team)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
@@ -354,7 +354,7 @@ func deliveryAccess(ctx context.Context, tx pgx.Tx, a engine.Actor, spaceID stri
 	}
 	var scoped, allowed bool
 	err := tx.QueryRow(ctx, `select count(*)>0,coalesce(bool_or(t.manager_id=$2 or
- (area_team_access(t.id,$2) and $3) or exists(select from area_duties($2) d where d.duty='delivery' and d.area_id=x.area_id)),false)
- from org_units t join area_applications x on t.id=x.team_id where t.space_id=$1`, spaceID, a.MemberID, a.Has("element.write")).Scan(&scoped, &allowed)
+ (program_team_access(t.id,$2) and $3) or exists(select from program_duties($2) d where d.duty='delivery' and d.program_id=x.program_id)),false)
+ from org_units t join program_applications x on t.id=x.team_id where t.space_id=$1`, spaceID, a.MemberID, a.Has("element.write")).Scan(&scoped, &allowed)
 	return scoped, allowed, err
 }

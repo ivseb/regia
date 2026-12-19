@@ -853,11 +853,11 @@ const veilNumbers = (n: Numbers): Numbers => ({
 });
 
 export const projectsApi = {
-  list: (closed = false, search = "", offset = 0, limit = 0, area = "") =>
+  list: (closed = false, search = "", offset = 0, limit = 0, program = "") =>
     call<{ items: ProjectSummary[]; more?: boolean }>(
       "GET",
       limit
-        ? `/projects?closed=${closed}&q=${q(search)}&offset=${offset}&limit=${limit}${area ? "&area=" + q(area) : ""}`
+        ? `/projects?closed=${closed}&q=${q(search)}&offset=${offset}&limit=${limit}${program ? "&program=" + q(program) : ""}`
         : `/projects${closed ? "?closed=true" : ""}`,
     ).then((r) => ({
       more: r.more,

@@ -100,8 +100,8 @@ func (d *DB) InTenant(ctx context.Context, tenantID string, o TenantOpts, fn fun
 			tenantID, finance, o.Member, viewer); err != nil {
 			return err
 		}
-		if scope, ok := ctx.Value(areaKey{}).(areaSelection); ok {
-			if _, err := tx.Exec(ctx, `select set_config('app.area_focus',area_context($1,$2,$3)::text,true)`, scope.ID, viewer, scope.Admin); err != nil {
+		if scope, ok := ctx.Value(scopeKey{}).(scopeSelection); ok {
+			if _, err := tx.Exec(ctx, `select set_config('app.scope_focus',scope_context($1,$2,$3)::text,true)`, scope.ID, viewer, scope.Admin); err != nil {
 				return err
 			}
 		}

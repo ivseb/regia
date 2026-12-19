@@ -58,7 +58,7 @@ func (s *Service) Spaces(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]
 			join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id and et.key = 'sprint'
 			join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category = 'in_progress'
 			where e.space_id = s.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.start_at nulls last limit 1) sp on true
-		where t.kind = 'team' and not t.archived and not s.archived and ((select area_focus()) is null or (select area_focus()->'ids') ? s.id::text) and area_space_access(s.id,conf_viewer())
+		where t.kind = 'team' and not t.archived and not s.archived and ((select scope_focus()) is null or (select scope_focus()->'ids') ? s.id::text) and program_space_access(s.id,conf_viewer())
 		order by t.name`, actor.MemberID)
 	if err != nil {
 		return nil, nil, err
@@ -71,7 +71,7 @@ func (s *Service) Spaces(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]
 	if err != nil {
 		return nil, nil, err
 	}
-	rows, err = tx.Query(ctx, `select id, name from org_units where kind = 'team' and space_id is null and not archived and ((select area_focus()) is null or (select area_focus()->'ids') ? id::text) order by name`)
+	rows, err = tx.Query(ctx, `select id, name from org_units where kind = 'team' and space_id is null and not archived and ((select scope_focus()) is null or (select scope_focus()->'ids') ? id::text) order by name`)
 	if err != nil {
 		return nil, nil, err
 	}

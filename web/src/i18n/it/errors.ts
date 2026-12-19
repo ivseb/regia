@@ -6,9 +6,9 @@
 import type { Source } from "../types";
 
 export default {
-  "errors.validation.areas.invalid": "Controlla i dati e gli incarichi del programma.",
-  "errors.validation.areas.verify": "Prima di chiudere il bug, attendi tutte le conferme della soluzione.",
-  "errors.validation.areas.conditions": "Controlla il piano, le prove e le riserve di collaudo.",
+  "errors.validation.programs.invalid": "Controlla i dati e gli incarichi del programma.",
+  "errors.validation.programs.verify": "Prima di chiudere il bug, attendi tutte le conferme della soluzione.",
+  "errors.validation.programs.conditions": "Controlla il piano, le prove e le riserve di collaudo.",
   "errors.unknown": "Qualcosa è andato storto: riprova.",
   "errors.network": "Errore di rete: riprova.",
   "errors.internal": "Errore interno: riprova tra poco.",

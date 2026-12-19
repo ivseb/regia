@@ -253,7 +253,7 @@ func TestUnitFocusNarrowsLists(t *testing.T) {
 	_, inClaims := teamStory(t, e, "Liquidazioni", claims, "Perizia online")
 	_, inPayments := teamStory(t, e, "Core", payments, "Bonifico istantaneo")
 	search := func(u *user, focus string) string {
-		return u.doRaw("GET", "/api/v1/elements?q=type:story&work_area="+focus, nil).body
+		return u.doRaw("GET", "/api/v1/elements?q=type:story&scope_id="+focus, nil).body
 	}
 	for focus, want := range map[string][2]bool{ops: {true, false}, claims: {true, false}, payments: {false, true}, "": {true, true}} {
 		got := search(e.admin, focus)
@@ -261,7 +261,7 @@ func TestUnitFocusNarrowsLists(t *testing.T) {
 			t.Fatalf("perimetro %q: sinistri %v, pagamenti %v: %s", focus, strings.Contains(got, inClaims), strings.Contains(got, inPayments), got)
 		}
 	}
-	e.admin.do("GET", "/api/v1/elements/"+inPayments+"?work_area="+claims, nil, http.StatusOK)
+	e.admin.do("GET", "/api/v1/elements/"+inPayments+"?scope_id="+claims, nil, http.StatusOK)
 
 	member := unitMember(t, e, "piera")
 	if _, err := testDB.Owner.Exec(context.Background(), `insert into unit_members (tenant_id, unit_id, member_id) values ($1, $2, $3)`,
@@ -269,7 +269,7 @@ func TestUnitFocusNarrowsLists(t *testing.T) {
 		t.Fatal(err)
 	}
 	var names []string
-	for _, u := range cList(member.do("GET", "/api/v1/work-areas", nil, http.StatusOK)["units"]) {
+	for _, u := range cList(member.do("GET", "/api/v1/org/programs", nil, http.StatusOK)["units"]) {
 		names = append(names, cObj(u)["name"].(string))
 	}
 	if strings.Join(names, ",") != "Reparto sinistri" {

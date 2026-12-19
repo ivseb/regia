@@ -1,4 +1,4 @@
-import { areaHeader } from "./areaContext";
+import { scopeHeader } from "./scopeContext";
 import type { ChangeEffects, Problem } from "./api";
 import { askByAdminReason, BY_ADMIN_REASON, REASON_HEADER } from "./byAdmin";
 import { errorText, tr } from "./i18n/core";
@@ -61,7 +61,7 @@ export async function call<T>(
   }
   const form = typeof FormData !== "undefined" && body instanceof FormData;
   const headers: Record<string, string> = body === undefined || form ? {} : { "Content-Type": "application/json" };
-  if (method === "GET" && areaHeader()) headers["X-Regia-Area"] = areaHeader();
+  if (method === "GET" && scopeHeader()) headers["X-Regia-Scope"] = scopeHeader();
   if (reason) headers[REASON_HEADER] = encodeURIComponent(reason);
   const res = await fetch(`/api/v1${path}`, {
     method,

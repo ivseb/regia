@@ -14,7 +14,7 @@ import (
 )
 
 type Target struct {
-	Area      string `json:"area"`
+	Program   string `json:"program"`
 	Cycle     string `json:"cycle"`
 	Signer    string `json:"signer"`
 	Mandatory bool   `json:"mandatory"`
@@ -31,7 +31,7 @@ type AcceptancePlan struct {
 }
 
 func planError(ctx context.Context) error {
-	return engine.InvalidCode("validation.areas.conditions", "plan", "%s", i18n.Tc(ctx, "areas.conditions"))
+	return engine.InvalidCode("validation.programs.conditions", "plan", "%s", i18n.Tc(ctx, "programs.conditions"))
 }
 func (p AcceptancePlan) valid(id string) bool {
 	if p.WarningDays != nil && (*p.WarningDays < 0 || *p.WarningDays > 365) {
@@ -53,7 +53,7 @@ func (p AcceptancePlan) validTargets(id string) bool {
 	cycles := map[string]bool{}
 	anchor := false
 	for _, t := range p.Targets {
-		if seen[t.Area] || !engine.IsUUID(t.Area) || !engine.IsUUID(t.Signer) || t.Cycle != "" && !engine.IsUUID(t.Cycle) {
+		if seen[t.Program] || !engine.IsUUID(t.Program) || !engine.IsUUID(t.Signer) || t.Cycle != "" && !engine.IsUUID(t.Cycle) {
 			return false
 		}
 		if t.Mandatory && t.Signer == p.FinalMember {
@@ -66,7 +66,7 @@ func (p AcceptancePlan) validTargets(id string) bool {
 			}
 			cycles[t.Cycle] = t.Mandatory
 		}
-		seen[t.Area] = true
+		seen[t.Program] = true
 		anchor = anchor || t.Mandatory && t.Cycle == id
 	}
 	return anchor
@@ -138,12 +138,12 @@ func (s *Service) SavePlan(ctx context.Context, tx pgx.Tx, a engine.Actor, id st
 }
 
 func assignTarget(ctx context.Context, tx pgx.Tx, id string, t Target) error {
-	tag, err := tx.Exec(ctx, `insert into acceptance_targets(tenant_id,anchor_id,area_id,cycle_id,signer_id,mandatory)
+	tag, err := tx.Exec(ctx, `insert into acceptance_targets(tenant_id,anchor_id,program_id,cycle_id,signer_id,mandatory)
  select app_tenant(),a.id,w.id,$3,m.id,$5 from test_sets a join org_units w on w.id=$2 and w.kind='program' and not w.archived
  join members m on m.id=$4 and m.status='active' where a.id=$1 and ($3::uuid is null or exists(
  select from test_sets s where s.id=$3 and s.project_element_id=a.project_element_id and s.application_element_id=a.application_element_id
  and lower(s.release)=lower(a.release) and s.change_number=a.change_number and s.cycle_kind='acceptance' and s.origin='native'
- and s.acceptance_status in ('none','rejected') and not exists(select from acceptance_targets where cycle_id=s.id and anchor_id<>a.id)))`, id, t.Area, sqlval.Nullable(t.Cycle), t.Signer, t.Mandatory)
+ and s.acceptance_status in ('none','rejected') and not exists(select from acceptance_targets where cycle_id=s.id and anchor_id<>a.id)))`, id, t.Program, sqlval.Nullable(t.Cycle), t.Signer, t.Mandatory)
 	if err != nil || tag.RowsAffected() != 1 {
 		return planError(ctx)
 	}
@@ -168,14 +168,14 @@ func (s *Service) AcceptancePlan(ctx context.Context, tx pgx.Tx, a engine.Actor,
 	err = tx.QueryRow(ctx, `with anchor as (select coalesce((select anchor_id from acceptance_targets where cycle_id=$1 limit 1),$1::uuid) id)
  select json_build_object('anchor',a.id,'revision',coalesce(p.revision,0),'days',coalesce(p.condition_days,0),'warning_days',coalesce(p.warning_days,7),
  'final_member',coalesce(p.final_member_id::text,''),'final_body',coalesce(p.final_body_id::text,''),
- 'areas',array(select json_build_object('id',id,'name',name,'owner',manager_id) from org_units where kind='program' and not archived order by name),
+ 'programs',array(select json_build_object('id',id,'name',name,'owner',manager_id) from org_units where kind='program' and not archived order by name),
  'members',array(select json_build_object('id',id,'name',display_name) from members where status='active' order by display_name),
  'bodies',array(select json_build_object('id',id,'name',name) from governance_bodies where not archived order by name),
  'cycles',array(select json_build_object('id',s.id,'name',s.name) from test_sets s where s.project_element_id=a.project_element_id
  and s.application_element_id=a.application_element_id and lower(s.release)=lower(a.release) and s.change_number=a.change_number
  and s.cycle_kind='acceptance' and s.origin='native' order by s.name),
- 'targets',array(select json_build_object('area',t.area_id,'signer',t.signer_id,'mandatory',t.mandatory,'cycle',coalesce(t.cycle_id::text,''),
- 'status',coalesce(s.acceptance_status,'missing')) from acceptance_targets t left join test_sets s on s.id=t.cycle_id where t.anchor_id=a.id order by t.area_id),
+ 'targets',array(select json_build_object('program',t.program_id,'signer',t.signer_id,'mandatory',t.mandatory,'cycle',coalesce(t.cycle_id::text,''),
+ 'status',coalesce(s.acceptance_status,'missing')) from acceptance_targets t left join test_sets s on s.id=t.cycle_id where t.anchor_id=a.id order by t.program_id),
  'requirements',array(select e.ref from acceptance_requirements q join elements e on e.id=q.requirement_id where q.anchor_id=a.id),
  'uncovered',acceptance_uncovered(a.id),
  'defects',array(select json_build_object('id',d.id,'name',d.summary) from test_defects d where $1=any(d.test_set_ids) and d.open and severity in ('medium','low')),
@@ -194,7 +194,7 @@ func (s *Service) openAcceptance(ctx context.Context, tx pgx.Tx, a engine.Actor,
 	err := tx.QueryRow(ctx, `select p.anchor_id::text,coalesce(p.final_member_id::text,''),coalesce(p.final_body_id::text,''),
  array(select distinct t.signer_id::text from acceptance_targets t where t.cycle_id=$1 and (t.mandatory or not exists(select from acceptance_targets r where r.cycle_id=$1 and r.mandatory)) order by 1),
  acceptance_uncovered(p.anchor_id) or (p.anchor_id=$1 and (p.final_member_id is not null or p.final_body_id is not null) and
- exists(select from acceptance_gaps(p.anchor_id) g join acceptance_targets t on t.anchor_id=p.anchor_id and t.area_id=g.area_id where t.cycle_id is distinct from $1))
+ exists(select from acceptance_gaps(p.anchor_id) g join acceptance_targets t on t.anchor_id=p.anchor_id and t.program_id=g.program_id where t.cycle_id is distinct from $1))
  from acceptance_plans p join acceptance_targets x on x.anchor_id=p.anchor_id where x.cycle_id=$1 limit 1`, id).Scan(&anchor, &final, &body, &signers, &blocked)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s.ap.OpenSubjectWith(ctx, tx, a, project, SubjectAcceptance, StageAcceptance, label, approval.Facts{})
@@ -238,14 +238,14 @@ func fillMissingCycles(ctx context.Context, tx pgx.Tx, id string, p AcceptancePl
 	added := false
 	for _, t := range p.Targets {
 		var cycle string
-		err := tx.QueryRow(ctx, `select coalesce(cycle_id::text,'') from acceptance_targets where anchor_id=$1 and area_id=$2 and signer_id=$3 and mandatory=$4`, id, t.Area, t.Signer, t.Mandatory).Scan(&cycle)
+		err := tx.QueryRow(ctx, `select coalesce(cycle_id::text,'') from acceptance_targets where anchor_id=$1 and program_id=$2 and signer_id=$3 and mandatory=$4`, id, t.Program, t.Signer, t.Mandatory).Scan(&cycle)
 		if err != nil || cycle != "" && cycle != t.Cycle {
 			return false, engine.ErrConflict
 		}
 		if cycle == t.Cycle {
 			continue
 		}
-		if _, err = tx.Exec(ctx, "delete from acceptance_targets where anchor_id=$1 and area_id=$2", id, t.Area); err != nil {
+		if _, err = tx.Exec(ctx, "delete from acceptance_targets where anchor_id=$1 and program_id=$2", id, t.Program); err != nil {
 			return false, err
 		}
 		if err = assignTarget(ctx, tx, id, t); err != nil {

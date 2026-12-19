@@ -24,7 +24,7 @@ const (
 	// Requisiti e deroghe.
 	KindRequirement = "requirement" // requisito assegnato, da verificare, verificato o respinto; deroga decisa, in scadenza, scaduta
 	// Knowledge.
-	KindWorkArea = "work_area"
+	KindProgram  = "program"
 	KindDocument = "document" // documento controllato da rivedere, approvato o tornato in bozza
 )
 
@@ -36,7 +36,7 @@ var Informational = []string{KindComment, KindRole, KindPhase}
 func IsInformational(kind string) bool { return contains(Informational, kind) }
 
 // Kinds sono tutti i tipi, nell'ordine in cui li mostrano le preferenze.
-var Kinds = []string{KindMention, KindComment, KindRole, KindPhase, KindApproval, KindReferent, KindReview, KindSLA, KindReport, KindRequirement, KindDocument, KindWorkArea}
+var Kinds = []string{KindMention, KindComment, KindRole, KindPhase, KindApproval, KindReferent, KindReview, KindSLA, KindReport, KindRequirement, KindDocument, KindProgram}
 
 // ValidKind dice se k è un tipo di evento conosciuto.
 func ValidKind(k string) bool {
@@ -102,7 +102,7 @@ const followersSQL = `
 // element.read a livello di tenant, oppure segnalatore o stakeholder). Prima decide lo
 // spazio (migrazione 0026): uno spazio riservato senza un ruolo del membro nega, un ruolo
 // sullo spazio concede.
-const canReadSQL = `(area_notice_allowed($1,m.id) and conf_can_see((select e.confidential_root_id from elements e where e.id = $1), m.id)
+const canReadSQL = `(program_notice_allowed($1,m.id) and conf_can_see((select e.confidential_root_id from elements e where e.id = $1), m.id)
   and (element_space_read($1, m.id) = 1 or element_space_read($1, m.id) = 0 and (
 	exists (select 1 from role_assignments ra
 		join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id

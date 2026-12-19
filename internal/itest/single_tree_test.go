@@ -66,9 +66,9 @@ func TestTeamIsUnitOfSingleTree(t *testing.T) {
 	}
 }
 
-// Un'area di lavoro è un programma dell'unico albero: sta sotto l'unità che legge, la guida il suo
+// Un programma è un'unità dell'unico albero: sta sotto l'unità che legge, la guida il suo
 // responsabile, e chi fa parte di quell'unità (anche di una sotto-unità, se scelto) ha la lettura.
-func TestAreaIsProgramUnit(t *testing.T) {
+func TestProgramIsUnitUnderLinkedUnit(t *testing.T) {
 	e := newAdminEnv(t)
 	dept := e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Reparto canali", "kind": "department"}, http.StatusCreated)["id"].(string)
 	team := e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Squadra app", "kind": "department", "parent_id": dept}, http.StatusCreated)["id"].(string)
@@ -76,7 +76,7 @@ func TestAreaIsProgramUnit(t *testing.T) {
 	inTeam := e.createMember("nellasquadra", "viewer")
 	e.admin.do("PUT", "/api/v1/org/units/"+team+"/members/"+inTeam.member, map[string]any{"role": "member"}, http.StatusOK)
 	input := map[string]any{"name": "Programma app", "owner": lead.member, "mode": "restricted", "unit": dept, "descendants": false, "reason": "Avvio"}
-	id := e.admin.do("POST", "/api/v1/work-areas/configuration", input, http.StatusOK)["id"].(string)
+	id := e.admin.do("POST", "/api/v1/org/programs/configuration", input, http.StatusOK)["id"].(string)
 
 	var program map[string]any
 	for _, u := range cList(e.admin.do("GET", "/api/v1/org/units", nil, http.StatusOK)["items"]) {
@@ -85,15 +85,17 @@ func TestAreaIsProgramUnit(t *testing.T) {
 		}
 	}
 	if program == nil || program["kind"] != "program" || program["parent_id"] != dept || program["manager_id"] != lead.member {
-		t.Fatalf("l'area non è un programma sotto l'unità collegata: %v", program)
+		t.Fatalf("il programma non sta sotto l'unità collegata: %v", program)
 	}
-	areas := func(u *user) int { return len(cList(u.do("GET", "/api/v1/work-areas", nil, http.StatusOK)["areas"])) }
-	if areas(inTeam) != 0 {
+	programs := func(u *user) int {
+		return len(cList(u.do("GET", "/api/v1/org/programs", nil, http.StatusOK)["programs"]))
+	}
+	if programs(inTeam) != 0 {
 		t.Fatal("una sotto-unità legge il programma senza «con le sotto-unità»")
 	}
 	input["id"], input["revision"], input["descendants"] = id, 1, true
-	e.admin.do("POST", "/api/v1/work-areas/configuration", input, http.StatusOK)
-	if areas(inTeam) != 1 || areas(lead) != 1 {
+	e.admin.do("POST", "/api/v1/org/programs/configuration", input, http.StatusOK)
+	if programs(inTeam) != 1 || programs(lead) != 1 {
 		t.Fatal("con le sotto-unità chi è nella squadra non legge il programma")
 	}
 }

@@ -1,4 +1,4 @@
-import { useLabels } from "./areas/Fields";
+import { useLabels } from "./programs/Fields";
 // Portale: «Da firmare» (/portal/signature/$step). La persona di business trova qui, con il solo ruolo «Richiedente»,
 // ciò che deve firmare: il riepilogo di un ciclo di accettazione dei test o la versione di un documento controllato.
 // Non apre l'elemento (non ha il ruolo per leggerlo): il server dà il riepilogo dal passo (GET /approvals/steps/{id}/signature).
@@ -113,7 +113,7 @@ export function PortalSignature({ step }: { step: string }) {
                         onClick={() => decide.mutate(confirm)}
                       >
                         {confirm === "approved"
-                          ? t(conditional ? "areas.signConditional" : "test.firma.confirm.yesSign")
+                          ? t(conditional ? "programs.signConditional" : "test.firma.confirm.yesSign")
                           : t("test.firma.confirm.yesReject")}
                       </button>
                       <button type="button" className="btn touch-44" onClick={() => setConfirm(null)}>
@@ -132,10 +132,12 @@ export function PortalSignature({ step }: { step: string }) {
                           disabled={decide.isPending}
                           onClick={() => setConfirm("approved")}
                         >
-                          {t(conditional ? "areas.signConditional" : "test.firma.sign")}
+                          {t(conditional ? "programs.signConditional" : "test.firma.sign")}
                         </button>
                         <span className="text-[12px] text-muted">
-                          {t(conditional ? "areas.signHint" : isAcc ? "test.firma.ifSignAcc" : "test.firma.ifSignDoc")}
+                          {t(
+                            conditional ? "programs.signHint" : isAcc ? "test.firma.ifSignAcc" : "test.firma.ifSignDoc",
+                          )}
                         </span>
                       </span>
                       <span className="flex max-w-xs flex-col gap-1">
@@ -240,20 +242,20 @@ function AcceptanceBody({ r, decided }: { r: AcceptanceReview; decided: boolean 
       )}
       {!!r.conditions?.length && (
         <section className="grid gap-3 rounded-lg border border-rule p-4">
-          <h2 className="m-0 text-lg font-bold">{t("areas.conditional")}</h2>
+          <h2 className="m-0 text-lg font-bold">{t("programs.conditional")}</h2>
           {r.conditions.map((x) => (
             <div className="grid gap-1" key={x.ref}>
               <strong>
                 {x.ref} · {x.rationale}
               </strong>
               <span>
-                {t("areas.workaround")} · {x.workaround}
+                {t("programs.workaround")} · {x.workaround}
               </span>
               <span>
                 {x.owner} · {x.target_version} · {date(x.due_on)}
               </span>
               <span>
-                {t("areas.verifier")} · {x.verifier}
+                {t("programs.verifier")} · {x.verifier}
               </span>
             </div>
           ))}

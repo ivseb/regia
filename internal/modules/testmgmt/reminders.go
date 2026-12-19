@@ -29,7 +29,7 @@ func CheckConditions(ctx context.Context, tx pgx.Tx, today time.Time) (int, erro
  select a.id,a.notice_level,array(select distinct m.id::text from members m where m.status='active'
  and (m.access_until is null or m.access_until>now()) and
  (m.id in (a.owner_id,a.verifier_id) or (a.notice_level=3 and exists(
- select from acceptance_targets t join org_units w on w.id=t.area_id
+ select from acceptance_targets t join org_units w on w.id=t.program_id
  where t.cycle_id=a.cycle_id and w.manager_id=m.id and not w.archived
  and (w.expires_on is null or w.expires_on>=$1::date)))))
  from advanced a`, today)
@@ -50,7 +50,7 @@ func CheckConditions(ctx context.Context, tx pgx.Tx, today time.Time) (int, erro
 		return 0, err
 	}
 	for _, r := range pending {
-		if _, err = notify.EmitDirect(ctx, tx, notify.KindWorkArea, r.people, map[string]any{"_condition": r.id, "condition": []string{"", "soon", "today", "late"}[r.level]}); err != nil {
+		if _, err = notify.EmitDirect(ctx, tx, notify.KindProgram, r.people, map[string]any{"_condition": r.id, "condition": []string{"", "soon", "today", "late"}[r.level]}); err != nil {
 			return 0, err
 		}
 	}

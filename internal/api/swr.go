@@ -145,7 +145,7 @@ func (c *swrCache) serve(s *Server, w http.ResponseWriter, r *http.Request, p *a
 // che il hub non conta come strict): ogni altra modifica invalida subito, come lag = 0.
 func (c *swrCache) serveMode(s *Server, w http.ResponseWriter, r *http.Request, p *auth.Principal, key string, readOnly bool, lag time.Duration, soft bool,
 	compute func(ctx context.Context, tx pgx.Tx) (any, error)) {
-	if db.AreaOf(r.Context()) != "" {
+	if db.ScopeOf(r.Context()) != "" {
 		tenantJSON(s, w, r, p, readOnly, http.StatusOK, func(tx pgx.Tx) (any, error) { return compute(r.Context(), tx) })
 		return
 	}

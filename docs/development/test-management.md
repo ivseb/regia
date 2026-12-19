@@ -82,7 +82,7 @@ Codice:
 
 - Modulo `testing` in `internal/api/modules.go`, prefisso API `testing`, **spento di default**. Accenderlo chiama `testmgmt.Provision`; `POST /testing/setup` fa lo stesso come riserva. Il modello di avvio banca/assicurazione lo accende (`setup_models.go`).
 - Permessi in `internal/platform/rbac/testing.go`: `testing.write`, `testing.execute`, `testing.admin`. Ruoli di sistema `test_manager` (Responsabile dei test) e `tester`. Quest’ultimo esegue le prove e segnala anomalie dal passo senza ottenere `element.write`.
-- [Aree di lavoro e collaudo](work-areas.md) descrive gli incarichi sul portale, le firme per consegna e le riserve. Per eseguire un caso dal portale occorrono sia l’assegnazione puntuale sia un incarico valido nell’area del piano.
+- [Programmi e collaudo](programs.md) descrive gli incarichi sul portale, le firme per consegna e le riserve. Per eseguire un caso dal portale occorrono sia l’assegnazione puntuale sia un incarico valido nell’area del piano.
 - Lettura: `element.read` e i diritti sullo spazio (`engine.Rights`); gli elementi con visibilità limitata passano da `engine.CanRead`.
 - Nomi inglesi in `internal/platform/i18n/names_en_testing.go`.
 

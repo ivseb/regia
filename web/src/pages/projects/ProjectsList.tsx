@@ -1,4 +1,4 @@
-import { useAreaScope } from "../areas/AreaScope";
+import { useHeaderScope } from "../programs/ScopePicker";
 import { Pages } from "../../components/Pages";
 import { AlreadyStarted } from "./AlreadyStarted";
 // Elenco dei progetti (/projects) e «Nuovo progetto» (/projects/new).
@@ -71,13 +71,13 @@ export function ProjectsPage() {
   const tabKeys = withPrograms ? (["projects", "programs", "rag"] as const) : (["projects", "rag"] as const);
   // Si parte dai soli aperti; con «anche i chiusi» l'elenco include i progetti completati o annullati.
   const needle = useDebounced(term.trim(), 240);
-  const { filter: area } = useAreaScope(useMe().data?.active_tenant?.member_id ?? "");
-  const stateKey = JSON.stringify([closed, needle, area]);
+  const { filter: program } = useHeaderScope(useMe().data?.active_tenant?.member_id ?? "");
+  const stateKey = JSON.stringify([closed, needle, program]);
   const [pos, setPos] = useState({ key: "", page: 0 });
   const page = pos.key === stateKey ? pos.page : 0;
   const q = useQuery({
-    queryKey: [...projectKeys.list, closed, needle, page, area],
-    queryFn: () => projectsApi.list(closed, needle, page * 25, 25, area),
+    queryKey: [...projectKeys.list, closed, needle, page, program],
+    queryFn: () => projectsApi.list(closed, needle, page * 25, 25, program),
     enabled: !onPrograms && !onMap,
   });
   const none = t("projects.list.noDates");

@@ -153,7 +153,7 @@ function Row({ it }: { it: DeadlineItem }) {
         <span className="text-[12px] font-semibold text-muted">{t(`waivers.kind.${it.kind}`)}</span>
         {/* Eccezioni e piani di rimedio non sono elementi: si aprono nel registro delle eccezioni. */}
         {it.kind === "acceptance_condition" ? (
-          <Link className="text-accent underline" to="/portal/areas">
+          <Link className="text-accent underline" to="/portal/programs">
             {it.key}
           </Link>
         ) : it.kind === "exception" || it.kind === "remediation_plan" || it.kind === "step" ? (

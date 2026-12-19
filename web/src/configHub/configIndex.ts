@@ -119,10 +119,10 @@ const DEFS: Def[] = [
   {
     id: "workAreas",
     goal: "organization",
-    to: "/settings/work-areas",
+    to: "/settings/programs",
     perms: ["tenant.admin"],
-    title: "areas.title",
-    description: "areas.workSettings",
+    title: "programs.title",
+    description: "programs.workSettings",
   },
   {
     id: "org",

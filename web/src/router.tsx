@@ -1139,17 +1139,17 @@ const progressRoutes = [
   portalRoute,
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/portal/areas",
-    component: lazyRouteComponent(() => import("./pages/areas/AreaPage"), "AreaPage"),
+    path: "/portal/programs",
+    component: lazyRouteComponent(() => import("./pages/programs/ProgramPage"), "ProgramPage"),
   }),
   createRoute({
     getParentRoute: () => rootRoute,
-    path: "/settings/work-areas",
+    path: "/settings/programs",
     validateSearch: (s: Record<string, unknown>): { unit?: string; id?: string } => ({
       unit: typeof s.unit === "string" ? s.unit : undefined,
       id: typeof s.id === "string" ? s.id : undefined,
     }),
-    component: lazyRouteComponent(() => import("./pages/areas/AreaSettings"), "AreaSettings"),
+    component: lazyRouteComponent(() => import("./pages/programs/ProgramSettings"), "ProgramSettings"),
   }),
   portalNewRoute,
   portalRequestRoute,

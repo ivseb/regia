@@ -1,4 +1,4 @@
-import { ApplicationConditions } from "./areas/MyConditions";
+import { ApplicationConditions } from "./programs/MyConditions";
 import { RelatedDiagrams } from "./ea/Proposal";
 import { PlanField } from "./Scope";
 // Pagina di dettaglio completa di un elemento (/e/CHIAVE, alias /requests/CHIAVE), valida

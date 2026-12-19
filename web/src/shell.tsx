@@ -1,7 +1,7 @@
 import { AssistantScope } from "./assistantScope";
 import { sessionQuery } from "./session";
 import { Select } from "./select";
-import { AreaScope } from "./pages/areas/AreaScope";
+import { ScopePicker } from "./pages/programs/ScopePicker";
 import { OtherOrganization, useTodoElsewhere } from "./otherOrganizations";
 import {
   Fragment,
@@ -447,7 +447,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
         </header>
         {!desktop && member && (
           <div className="border-b border-hair px-3 py-1">
-            <AreaScope member={member} path={path} />
+            <ScopePicker member={member} path={path} />
           </div>
         )}
       </div>
@@ -626,7 +626,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         {me.active_tenant && (
           <div className="sticky top-0 z-30 hidden min-w-0 items-center gap-3 border-b border-hair bg-bg px-4 py-2 md:flex print:hidden">
-            {desktop && <AreaScope member={member} path={path} />}
+            {desktop && <ScopePicker member={member} path={path} />}
             <button
               type="button"
               aria-haspopup="dialog"
@@ -1791,7 +1791,7 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
         </header>
         {allowed && me.active_tenant && (
           <div className="border-b border-hair px-3 py-1 md:px-7 print:hidden">
-            <AreaScope member={me.active_tenant.member_id} path={path} />
+            <ScopePicker member={me.active_tenant.member_id} path={path} />
           </div>
         )}
       </div>
