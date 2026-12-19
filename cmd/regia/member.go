@@ -20,7 +20,7 @@ func cmdMember(ctx context.Context, args []string) error {
 	slug := fs.String("tenant", "", "identificativo del tenant")
 	email := fs.String("email", "", "email della persona")
 	name := fs.String("name", "", "nome visualizzato")
-	typ := fs.String("type", "standard", "standard | requester | guest | auditor")
+	typ := fs.String("type", "standard", "standard | requester | service | supplier")
 	roles := fs.String("roles", "viewer", "ruoli di tenant separati da virgola")
 	groups := fs.String("groups", "", "gruppi separati da virgola")
 	cfg, err := config.Load(fs, args[1:])

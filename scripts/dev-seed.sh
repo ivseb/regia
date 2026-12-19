@@ -58,7 +58,7 @@ $M member add --data "$DATA" --tenant demo --email rischi2@demo.test      --name
 $M member add --data "$DATA" --tenant demo --email incidenti@demo.test    --name "Stefano Longo"  --roles incident_manager --groups "Incident management" || true
 # Conformità (piano, passo 20): compliance officer nel gruppo Compliance e auditor in sola lettura.
 $M member add --data "$DATA" --tenant demo --email conformita@demo.test   --name "Laura Greco"    --roles compliance_officer --groups Compliance || true
-$M member add --data "$DATA" --tenant demo --email revisore@demo.test     --name "Franco Bassi"   --type auditor --roles auditor || true
+$M member add --data "$DATA" --tenant demo --email revisore@demo.test     --name "Franco Bassi"   --roles auditor || true
 # Rilasci: release manager (pianifica i rilasci, collega gli elementi a mano, genera la certificazione).
 $M member add --data "$DATA" --tenant demo --email rilasci@demo.test      --name "Irene Fabbri"   --roles release_manager || true
 # Un nome per ogni ruolo operativo («Chi fa cosa», docs/development/who-does-what.md): nessuna azione dei moduli
