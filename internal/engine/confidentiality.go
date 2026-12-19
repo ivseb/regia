@@ -17,6 +17,8 @@ import (
 // richiesta marcata da cui dipende (la mantengono i trigger della migrazione). La vedono sempre:
 // chi l'ha creata o segnalata, i suoi stakeholder, le persone e i gruppi dell'elenco,
 // l'amministratore ("*", tenant.admin) e l'auditor (audit.read).
+// Una parte condivisa con un'unità si apre anche a chi legge nell'unità (conf_shared_ok), con ciò che contiene:
+// la radice e le parti accanto restano riservate.
 //
 // Il filtro sta nel posto più basso possibile:
 //   - SQL: conf_can_see(radice, membro) e conf_viewer_ok(radice), che legge la persona da
@@ -28,7 +30,7 @@ import (
 // persona che guarda» (app.viewer). Per le query dei moduli che restituiscono elementi o
 // conteggi a una persona: senza persona (lavoro di sistema) non esclude nulla.
 func ConfOK(a string) string {
-	return "(" + a + ".confidential_root_id is null or conf_viewer_ok(" + a + ".confidential_root_id))"
+	return "(" + a + ".confidential_root_id is null or conf_viewer_ok(" + a + ".confidential_root_id) or conf_shared_ok(" + a + ".shared_read, conf_viewer()))"
 }
 
 // ConfText è l'espressione SQL che dà expr se l'elemento con alias a si può vedere, altrimenti un testo vuoto.
@@ -58,7 +60,7 @@ func (s *Service) confVisible(ctx context.Context, tx pgx.Tx, actor Actor, eleme
 		return true, nil
 	}
 	var ok bool
-	err := tx.QueryRow(ctx, `select coalesce((select conf_can_see(e.confidential_root_id, $2::uuid)
+	err := tx.QueryRow(ctx, `select coalesce((select conf_can_see(e.confidential_root_id, $2::uuid) or conf_shared_ok(e.shared_read, $2::uuid)
 		from elements e where e.id = $1), true)`, elementID, actor.MemberID).Scan(&ok)
 	return ok, err
 }
@@ -79,7 +81,7 @@ func ConfHidden(ctx context.Context, tx pgx.Tx, actor Actor) ([]string, error) {
 // ConfHiddenSQL: condizione SQL per l'alias a, con le radici nascoste già calcolate; arg è
 // l'argomento già legato (array di uuid).
 func ConfHiddenSQL(a, arg string) string {
-	return "(" + a + ".confidential_root_id is null or " + a + ".confidential_root_id <> all(" + arg + "::uuid[]))"
+	return "(" + a + ".confidential_root_id is null or " + a + ".confidential_root_id <> all(" + arg + "::uuid[]) or conf_shared_ok(" + a + ".shared_read, conf_viewer()))"
 }
 
 // ConfHolder è una persona o un gruppo dell'elenco «chi la vede».

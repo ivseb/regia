@@ -158,3 +158,11 @@ language sql stable as $$
       and (um.valid_to is null or um.valid_to >= p_at::date) and r.permissions && array['*', 'element.read']
   ) x where exists (select from members m where m.id = x.member_id and m.member_type = 'standard')
 $$;
+
+-- Una condivisione con un'unità apre l'oggetto condiviso e ciò che contiene anche dentro una richiesta o un
+-- progetto riservato: la fa solo chi è nel pubblico della riservata e scrive sull'unità responsabile. Non
+-- apre la radice riservata né gli oggetti accanto, perché shared_read si eredita solo verso il basso.
+create function conf_shared_ok(p_shared uuid[], p_member uuid) returns boolean language sql stable as $$
+  select p_member is not null and cardinality(p_shared) > 0
+    and p_shared && unit_reach(perimeter_units(p_member, 'element.read'))
+$$;
