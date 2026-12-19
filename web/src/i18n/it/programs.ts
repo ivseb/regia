@@ -219,4 +219,8 @@ export default {
   "programs.closePanel": "Chiudi gestione",
   "programs.unitMembership": "Gestisci le persone dell’unità",
   "programs.organizationGroups": "Tutti i gruppi",
+  "programs.noSpacesInScope": "Nessuno spazio nel perimetro scelto",
+  "programs.noSpacesInScopeText":
+    "Il perimetro in testata mostra solo il lavoro della sua parte di organizzazione: gli spazi dei team fuori da lì restano nascosti, non mancano.",
+  "programs.showUnfiltered": "Mostra tutto ciò che vedi",
 } satisfies Source;

@@ -6,7 +6,7 @@ import { PlanBar, usePlanFilter } from "./Scope";
 // storia degli stati, in SVG semplice.
 import { useStateName } from "../stateLabels";
 import { Select } from "../select";
-import { EmptyState } from "../emptyState";
+import { SpacesEmptyState } from "./programs/SpacesEmptyState";
 import {
   lazy,
   Suspense,
@@ -172,14 +172,10 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
       <>
         <PageHeader path={crumbs("delivery", "backlog")} title={t("work.backlog.title")} />
         <div className="px-4 md:px-7">
-          <EmptyState
+          <SpacesEmptyState
             title={t("work.backlog.noSpace")}
             text={t("work.backlog.noSpaceText")}
-            action={
-              <Link to="/time/team" className="btn no-underline">
-                {t("work.backlog.goTeams")}
-              </Link>
-            }
+            goTeams={t("work.backlog.goTeams")}
           />
         </div>
       </>

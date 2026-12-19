@@ -217,4 +217,8 @@ export default {
   "programs.closePanel": "Close editor",
   "programs.unitMembership": "Manage unit members",
   "programs.organizationGroups": "All groups",
+  "programs.noSpacesInScope": "No space in the chosen scope",
+  "programs.noSpacesInScopeText":
+    "The scope in the header shows only the work of its part of the organisation: team spaces outside it are hidden, not missing.",
+  "programs.showUnfiltered": "Show everything you can see",
 } satisfies Source;

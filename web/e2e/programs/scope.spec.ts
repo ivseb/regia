@@ -47,10 +47,15 @@ test("a unit can be the scope: lists show its part of the tree", async ({ page }
   );
   await page.reload();
   expect((await list).ok()).toBeTruthy();
-  await scegli(picker, { value: "" });
+  // Il reparto non ha team: la board dice che il perimetro nasconde gli spazi e permette di toglierlo.
+  await page.goto("/delivery/board");
+  await expect(page.getByText("Nessuno spazio nel perimetro scelto")).toBeVisible();
+  await page.getByRole("button", { name: "Mostra tutto ciò che vedi" }).click();
+  await expect(picker).toHaveAttribute("data-value", "");
+  await expect(page.getByText("Nessuno spazio nel perimetro scelto")).toHaveCount(0);
 });
 
-test("chart opens the native person and group editors and prefills an program draft", async ({ page }) => {
+test("chart opens the native person and group editors and prefills a program draft", async ({ page }) => {
   const me = await login(page, "admin");
   const parent = uniq("Direzione"),
     name = uniq("Canale");

@@ -9,6 +9,7 @@ import { PlanBar, usePlanFilter, PlanSelect } from "./Scope";
 // card si spostano dal loro menu.
 import { EntitySelect, Select } from "../select";
 import { EmptyState } from "../emptyState";
+import { SpacesEmptyState } from "./programs/SpacesEmptyState";
 import {
   lazy,
   memo,
@@ -537,14 +538,10 @@ function NoSpaces() {
     <>
       <PageHeader path={crumbs("delivery", "board")} title={t("work.board.teamsTitle")} />
       <div className="px-4 md:px-7">
-        <EmptyState
+        <SpacesEmptyState
           title={t("work.board.noSpace")}
           text={t("work.board.noSpaceText")}
-          action={
-            <Link to="/time/team" className="btn no-underline">
-              {t("work.board.goTeams")}
-            </Link>
-          }
+          goTeams={t("work.board.goTeams")}
         />
       </div>
     </>
