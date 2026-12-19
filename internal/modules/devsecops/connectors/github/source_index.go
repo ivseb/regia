@@ -16,16 +16,19 @@ import (
 // I testi e le domande non restano nella cache del servizio.
 type sourceIndex struct {
 	mu      sync.Mutex
-	symbols map[[32]byte]symbolEntry
+	disk    *sourceCache
+	dirty   [partitionCount]bool
+	symbols [partitionCount]map[[32]byte]symbolEntry
 	plans   map[[32]byte]searchPlan
 }
 type symbolEntry struct {
-	vector map[string]float64
+	vector map[uint64]float32
 	until  time.Time
 }
 type searchPlan struct {
-	paths []string
-	until time.Time
+	hashes []string
+	paths  []string
+	until  time.Time
 }
 
 var symbolWord = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9_]{2,63}`)
@@ -36,16 +39,19 @@ var wordBoundary = regexp.MustCompile(`([a-z0-9])([A-Z])`)
 func symbolVector(lines []string) map[string]float64 {
 	v := map[string]float64{}
 	for _, line := range lines {
-		if len(v) >= 256 {
+		if len(v) >= maxSymbols {
 			break
 		}
 		for _, word := range symbolWord.FindAllString(line, 12) {
+			if len(v) >= maxSymbols {
+				break
+			}
 			lower := strings.ToLower(word)
 			v[lower]++
 			split := strings.ToLower(wordBoundary.ReplaceAllString(word, "$1 $2"))
 			if split != lower || strings.Contains(split, "_") {
 				for _, part := range strings.Fields(strings.ReplaceAll(split, "_", " ")) {
-					if len(part) >= 3 {
+					if len(part) >= 3 && len(v) < maxSymbols {
 						v[part]++
 					}
 				}
@@ -62,18 +68,13 @@ func symbolVector(lines []string) map[string]float64 {
 	return v
 }
 
-func (ix *sourceIndex) remember(key [32]byte, content []byte) {
+func (ix *sourceIndex) remember(scope string, key [32]byte, content []byte) {
+	now := ix.disk.now()
 	ix.mu.Lock()
-	defer ix.mu.Unlock()
-	now := time.Now()
-	if now.Before(ix.symbols[key].until) {
+	valid := now.Before(ix.symbols[partitionOf(key)][key].until)
+	ix.mu.Unlock()
+	if valid {
 		return
-	}
-	if len(ix.symbols) >= 512 {
-		ix.symbols = nil
-	}
-	if ix.symbols == nil {
-		ix.symbols = make(map[[32]byte]symbolEntry)
 	}
 	var lines []string
 	for _, line := range strings.Split(string(content), "\n") {
@@ -84,7 +85,12 @@ func (ix *sourceIndex) remember(key [32]byte, content []byte) {
 			lines = append(lines, line[:min(200, len(line))])
 		}
 	}
-	ix.symbols[key] = symbolEntry{symbolVector(lines), now.Add(time.Hour)}
+	v := ix.numbers(scope, lines)
+	if len(v) > 0 {
+		ix.mu.Lock()
+		ix.set(key, symbolEntry{v, now.Add(indexLifetime)})
+		ix.mu.Unlock()
+	}
 }
 
 func blobKey(scope, file, blob string) [32]byte {
@@ -95,29 +101,78 @@ func blobKey(scope, file, blob string) [32]byte {
 // ordine anche se nel frattempo un'altra ricerca arricchisce l'indice.
 func (ix *sourceIndex) rank(src *discoverySource, scope string, terms []string) []string {
 	plan := blobKey(scope, strings.Join(terms, "\x00"), src.sha)
+	now := ix.disk.now()
+	ix.mu.Lock()
+	cached := ix.plans[plan]
+	ix.mu.Unlock()
+	if now.Before(cached.until) {
+		return validPaths(cached, src)
+	}
+	paths := ix.findMatches(src, scope, terms, now)
 	ix.mu.Lock()
 	defer ix.mu.Unlock()
-	now := time.Now()
 	if cached := ix.plans[plan]; now.Before(cached.until) {
-		return slices.Clone(cached.paths)
+		return validPaths(cached, src)
 	}
-	query := symbolVector(terms)
+	if len(ix.plans) >= 512 {
+		ix.plans = nil
+	}
+	if ix.plans == nil {
+		ix.plans = map[[32]byte]searchPlan{}
+	}
+	hashes := make([]string, len(paths))
+	for i, file := range paths {
+		hashes[i] = src.blobs[file]
+	}
+	ix.plans[plan] = searchPlan{hashes, slices.Clone(paths), now.Add(10 * time.Minute)}
+	return paths
+}
+
+func validPaths(cached searchPlan, src *discoverySource) []string {
+	var valid []string
+	for i, file := range cached.paths {
+		if cached.hashes[i] == src.blobs[file] {
+			valid = append(valid, file)
+		}
+	}
+	return valid
+}
+
+// Il costo del confronto con un albero grande resta fuori dal blocco condiviso
+// tra organizzazioni. Dopo la pubblicazione i vettori sono immutabili.
+func (ix *sourceIndex) findMatches(src *discoverySource, scope string, terms []string, now time.Time) []string {
+	if len(src.blobs) == 0 {
+		return nil
+	}
+	ix.mu.Lock()
+	entries := map[[32]byte]symbolEntry{}
+	for _, bucket := range ix.symbols {
+		for k, e := range bucket {
+			entries[k] = e
+		}
+	}
+	ix.mu.Unlock()
+	if len(entries) == 0 {
+		return nil
+	}
+	query := ix.numbers(scope, terms)
 	type match struct {
 		path   string
 		weight float64
 	}
 	var hits []match
 	for _, file := range src.paths {
-		if src.blobs[file] == "" || len(ix.symbols) == 0 {
+		if src.blobs[file] == "" {
 			continue
 		}
-		entry, ok := ix.symbols[blobKey(scope, file, src.blobs[file])]
+		key := blobKey(scope, file, src.blobs[file])
+		entry, ok := entries[key]
 		if !ok || !now.Before(entry.until) {
 			continue
 		}
 		var score float64
 		for word, n := range query {
-			score += n * entry.vector[word]
+			score += float64(n) * float64(entry.vector[word])
 		}
 		if score > 0.065 {
 			hits = append(hits, match{file, math.Round(score * 10000)})
@@ -133,13 +188,6 @@ func (ix *sourceIndex) rank(src *discoverySource, scope string, terms []string) 
 	for _, h := range hits[:min(len(hits), 4)] {
 		paths = append(paths, h.path)
 	}
-	if len(ix.plans) >= 512 {
-		ix.plans = nil
-	}
-	if ix.plans == nil {
-		ix.plans = map[[32]byte]searchPlan{}
-	}
-	ix.plans[plan] = searchPlan{slices.Clone(paths), now.Add(10 * time.Minute)}
 	return paths
 }
 
@@ -163,7 +211,7 @@ func (s *Service) prepareIndex(src *discoverySource, tenant string, target Sourc
 		}
 		src.visited[file] = b
 		if hash := src.blobs[file]; hash != "" {
-			s.index.remember(blobKey(scope, file, hash), b)
+			s.index.remember(scope, blobKey(scope, file, hash), b)
 		}
 		return b, nil
 	}

@@ -16,3 +16,6 @@ func ConnectorAllowPrivate() bool { return envBool("REGIA_CONNECTOR_ALLOW_PRIVAT
 // HTTPS_PROXY e NO_PROXY non si usano mai. Ogni integrazione decide se passare dal proxy
 // («Usa il proxy»); senza questa variabile l'opzione non si può attivare.
 func ConnectorProxy() string { return os.Getenv("REGIA_CONNECTOR_PROXY") }
+
+// DiscoveryIndex consente di disattivare la persistenza locale delle sole impronte.
+func DiscoveryIndex() bool { return envBool("REGIA_DISCOVERY_INDEX", true) }

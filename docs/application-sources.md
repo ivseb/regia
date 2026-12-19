@@ -32,6 +32,14 @@ Regia risolve il commit prima di leggere i file, controlla i permessi e confront
 
 La ricerca ordinaria segue al massimo due passaggi tra riferimenti e restituisce fino a tre estratti per repository, con un massimo di tre repository. L'approfondimento su un solo repository esamina fino a dodici file e fornisce al massimo sei estratti, entro 13.200 caratteri di codice. Il limite dei caratteri riguarda il codice. Interviste, altri dati aziendali, istruzioni e risposta incidono anch'essi sul costo del modello.
 
-L'indice locale è incrementale e in memoria. Riusa i simboli dei blob invariati già visitati, separati per organizzazione, collegamento e autorizzazione. I simboli vengono confrontati localmente mediante vettori sparsi e similarità del coseno. Non è richiesta una chiamata AI per indicizzare un file. La cache serve per scegliere i file, che vengono riletti sulla revisione autorizzata. Al riavvio l'indice riparte vuoto.
+### Cosa resta dopo l'analisi
+
+Il codice rimane nel repository. La ricerca legge su richiesta alcuni file del commit autorizzato. Gli estratti sono visibili nell'anteprima e, dopo il consenso, entrano nella richiesta al fornitore AI. Per il trattamento esterno si applicano le condizioni del fornitore. Il database conserva la configurazione, le deleghe e gli eventi di accesso. I file e gli estratti letti dal connettore restano fuori dal database. Le fonti caricate manualmente, le loro sintesi e i contenuti che si decide di salvare seguono le normali regole di Discovery.
+
+Per riusare i risultati tra riavvii, Regia conserva sotto `cache/discovery` nella cartella dati solo impronte numeriche cifrate dei simboli già osservati, con pesi e scadenza. La corrispondenza richiede la stessa organizzazione, lo stesso collegamento, la stessa revisione della delega e lo stesso file Git. Il confronto per similarità del coseno è locale e non richiede chiamate AI. I file suggeriti dall'indice sono riletti al commit scelto. Le parole originali, i nomi dei file e le domande sono esclusi dal formato su disco.
+
+- Ogni istanza ha un limite complessivo di 2.048 impronte di file, 256 simboli per file e 8 MiB per i file definitivi. I dati scadono dopo 24 ore. La rimozione avviene al ciclo di pulizia successivo o al riavvio.
+- Usare una cartella dati dedicata all'istanza. La cache è ricostruibile e si può escludere dai backup. Una partizione danneggiata viene ignorata.
+- Per lavorare solo in memoria impostare `REGIA_DISCOVERY_INDEX=false` e riavviare. Se si vuole eliminare anche il contenuto preesistente, a servizio fermo rimuovere soltanto i file `symbols-v1-*.bin` e i relativi temporanei da `cache/discovery`.
 
 Una ricerca parziale può omettere implementazioni, codice generato e dipendenze esterne. Per un dubbio su un file specifico si può indicarne il percorso con la ricerca manuale. Un comportamento osservato nel codice non dimostra che l'organizzazione abbia approvato o attivato la regola.

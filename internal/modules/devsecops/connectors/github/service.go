@@ -79,8 +79,10 @@ type Actor struct {
 
 // Options configura il servizio.
 type Options struct {
-	DB  *db.DB
-	Box *secretbox.Box
+	// Directory locale facoltativa delle impronte numeriche di Discovery.
+	IndexDir string
+	DB       *db.DB
+	Box      *secretbox.Box
 	// Ingestor salva gli oggetti del contratto (modulo devsecops); nil = DiscardIngestor.
 	Ingestor contract.Ingestor
 	// Dev toglie la protezione SSRF (http e indirizzi locali: il finto GitHub di sviluppo).
@@ -130,7 +132,9 @@ func New(o Options) *Service {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	return &Service{o: o, tokens: ghapi.NewTokenCache(), clients: map[string]*http.Client{}, caps: map[string]capEntry{}}
+	s := &Service{o: o, tokens: ghapi.NewTokenCache(), clients: map[string]*http.Client{}, caps: map[string]capEntry{}}
+	s.index.initCache(o)
+	return s
 }
 
 // AllowPrivate dice se l'operatore consente le reti interne.
