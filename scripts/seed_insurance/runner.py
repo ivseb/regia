@@ -5,6 +5,7 @@ import os
 
 from core import Api, Stop, today, verify
 from ctx import Ctx, section
+import access
 import demand
 import devsecops
 import governance
@@ -20,6 +21,7 @@ PASSWORD_VAR = "REGIA_SEED_PASSWORD"
 # nome del gruppo di passi -> funzioni, nell'ordine in cui girano
 STEPS = [
     ("people", [people.run_people, people.run_units, people.run_unit_assignments, people.run_teams, people.run_applications]),
+    ("access", [access.run_access]),
     ("demand", [demand.run_demand, governance.run_committee]),
     ("projects", [projects.run_projects]),
     ("work", [work.run_work, work.run_hours]),
