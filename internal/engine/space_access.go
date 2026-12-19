@@ -157,7 +157,20 @@ func (s *Service) writeBySpace(ctx context.Context, tx pgx.Tx, actor Actor, el *
 	if r.Restricted {
 		return r.Write, nil
 	}
-	return canWrite(actor, el) || r.Write, nil
+	if canWrite(actor, el) || r.Write {
+		return true, nil
+	}
+	return assignedWrite(ctx, tx, actor, el.ID)
+}
+
+// assignedWrite: un incarico sull'elemento o su un suo contenitore con un ruolo che modifica.
+func assignedWrite(ctx context.Context, tx pgx.Tx, actor Actor, elementID string) (bool, error) {
+	if actor.MemberID == "" || elementID == "" {
+		return false, nil
+	}
+	var ok bool
+	err := tx.QueryRow(ctx, `select element_assigned_can($1, $2, 'element.write')`, elementID, actor.MemberID).Scan(&ok)
+	return ok, err
 }
 
 // HiddenSpaces restituisce gli spazi esclusi per le letture aggregate di chi ha element.read.

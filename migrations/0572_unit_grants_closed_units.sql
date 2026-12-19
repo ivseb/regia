@@ -23,3 +23,20 @@ language sql stable as $$
   join roles r on r.tenant_id = u.tenant_id and r.id = u.member_role_id
   where x.member_id = p_person and (x.valid_to is null or x.valid_to >= current_date) and (select member_internal(p_person))
 $$;
+
+-- Un incarico su un oggetto (un'applicazione affidata al team Piattaforma) con un ruolo che modifica vale per
+-- l'oggetto e per ciò che contiene: chi lo tiene, di persona, per gruppo o per unità, ci lavora.
+create or replace function element_assigned_can(p_element uuid, p_member uuid, p_perm text) returns boolean
+language sql stable as $$
+  with recursive up(id, depth) as (
+    select p_element, 0
+    union all
+    select e.parent_id, up.depth + 1 from up join elements e on e.id = up.id where e.parent_id is not null and up.depth < 20
+  )
+  select (select member_internal(p_member)) and exists (
+    select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
+    where ra.element_id in (select id from up) and assignment_active(ra.valid_from, ra.expires_at)
+      and r.permissions && array[p_perm, '*']
+      and (assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, p_member)
+        or ra.member_id in (select substituted_members(p_member))))
+$$;
