@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { useT } from "../../i18n/react";
 import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
-import { TabRail } from "../../TabRail";
 import { useLabels } from "../programs/Fields";
 import type { AdminTab } from "../Admin";
 
@@ -52,42 +51,40 @@ export function OrganizationNav({ current }: { current: OrgPage }) {
   const section = SECTION_OF[current];
   const page = (p: OrgPage) => (current === p ? "page" : undefined);
   return (
-    <div className="flex flex-col gap-2">
-      <TabRail>
-        <nav aria-label={t("organization.nav.label")} className="flex gap-6 overflow-x-auto border-b border-hair">
-          <Link
-            to="/settings/organization"
-            className={mainClass(section === "structure")}
-            aria-current={section === "structure" ? "page" : undefined}
-          >
-            {t("organization.nav.structure")}
-          </Link>
-          <Link
-            to="/settings/people"
-            search={{ tab: "members" }}
-            className={mainClass(section === "people")}
-            aria-current={section === "people" ? "page" : undefined}
-          >
-            {t("organization.nav.people")}
-          </Link>
-          <Link
-            to="/settings/people"
-            search={{ tab: "roles" }}
-            className={mainClass(section === "roles")}
-            aria-current={section === "roles" ? "page" : undefined}
-          >
-            {t("organization.nav.roles")}
-          </Link>
-          <Link
-            to="/settings/people"
-            search={{ tab: "identity" }}
-            className={mainClass(section === "identity")}
-            aria-current={section === "identity" ? "page" : undefined}
-          >
-            {t("organization.nav.identity")}
-          </Link>
-        </nav>
-      </TabRail>
+    <div className="flex min-w-0 flex-col gap-2">
+      <nav aria-label={t("organization.nav.label")} className="flex flex-wrap gap-x-6 border-b border-hair">
+        <Link
+          to="/settings/organization"
+          className={mainClass(section === "structure")}
+          aria-current={section === "structure" ? "page" : undefined}
+        >
+          {t("organization.nav.structure")}
+        </Link>
+        <Link
+          to="/settings/people"
+          search={{ tab: "members" }}
+          className={mainClass(section === "people")}
+          aria-current={section === "people" ? "page" : undefined}
+        >
+          {t("organization.nav.people")}
+        </Link>
+        <Link
+          to="/settings/people"
+          search={{ tab: "roles" }}
+          className={mainClass(section === "roles")}
+          aria-current={section === "roles" ? "page" : undefined}
+        >
+          {t("organization.nav.roles")}
+        </Link>
+        <Link
+          to="/settings/people"
+          search={{ tab: "identity" }}
+          className={mainClass(section === "identity")}
+          aria-current={section === "identity" ? "page" : undefined}
+        >
+          {t("organization.nav.identity")}
+        </Link>
+      </nav>
       <nav aria-label={t(`organization.nav.${section}`)} className="flex flex-wrap gap-1 text-sm">
         {section === "structure" && (
           <>

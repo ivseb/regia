@@ -76,13 +76,15 @@ test("tipi di elemento in inglese", async ({ page }) => {
 
 test("persone e accessi: schede e ruoli in inglese", async ({ page }) => {
   await englishPage(page, "/settings/people", "People and access");
-  await expect(page.getByRole("tab", { name: "Members" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Roles on items" })).toBeVisible();
-  await page.getByRole("tab", { name: "Roles", exact: true }).click();
+  const org = page.getByRole("navigation", { name: "Organization" });
+  await expect(page.getByRole("link", { name: "Members" })).toHaveAttribute("aria-current", "page");
+  await org.getByRole("link", { name: "Roles", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Roles on items" })).toBeVisible();
   await expect(page.getByRole("button", { name: "New role" })).toBeVisible();
   await expect(page.getByText("System roles can't be edited")).toBeVisible();
   await withoutItalian(page);
-  await page.getByRole("tab", { name: "Security" }).click();
+  await org.getByRole("link", { name: "Corporate identity" }).click();
+  await page.getByRole("link", { name: "Security" }).click();
   await expect(page.getByRole("heading", { name: "Two-factor authentication (MFA)" })).toBeVisible();
   await expect(page.getByText("Required for administrators")).toBeVisible();
 });

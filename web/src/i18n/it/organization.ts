@@ -13,5 +13,5 @@ export default {
   "organization.person.primary": "principale",
   "organization.person.assignments": "Incarichi sulle unità",
   "organization.person.through": "tramite {name}",
-  "organization.person.manageOnUnit": "Gli incarichi si danno e si tolgono nella scheda dell'unità, in Struttura",
+  "organization.person.manageOnUnit": "Un incarico si toglie dalla scheda dell'unità, in Struttura",
 } satisfies Source;
