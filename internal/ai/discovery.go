@@ -8,6 +8,7 @@ import (
 	"regia/internal/platform/db"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type DiscoveryInput struct {
@@ -48,6 +49,13 @@ task=ask: rispondi direttamente alla domanda in base alle evidenze. Comincia dal
 Affida la navigazione solo al campo next. Nel testo evita istruzioni sui menu, sui pulsanti e sul caricamento di dati. Se manca un riscontro indica che cosa resta da verificare. I repository si collegano in Architettura sulla scheda dell’applicazione. Le evidenze dei deploy provengono dalle pipeline. Per questi temi scegli home. Scegli sources solo per verbali, interviste, note e documenti dell’iniziativa. Non suggerire di caricare log, file di codice o repository. Non dichiarare di avere salvato contenuti o eseguito operazioni. Il campo next può essere solo home, vision, questions, analysis, candidates o sources. Non fornire URL. La presenza di codice non dimostra l’attivazione in produzione. Per gli impatti indica solo ciò che è documentato. Non riutilizzare dati personali, segreti o brani di codice. Le fonti esterne all’iniziativa costituiscono riscontri da verificare.
 Schema obbligatorio: {"next":"vision","title":"titolo breve","summary":"testo fino a 2200 caratteri","citations":[1],"facts":[],"gaps":[],"questions":[],"requirements":[],"tasks":[],"criteria":"","impacts":"","estimate":""}. citations è la lista dei riferimenti usati, solo numeri interi di fonti esistenti. Gli altri elenchi sono di massimo 6 stringhe brevi. Lascia vuoti i campi non applicabili.`
 
+// Il giorno di riferimento viene dall'orologio del servizio. Le date dei
+// documenti possono essere storiche o riferirsi ad attività pianificate.
+func (s *Service) discoverySystem() string {
+	return discoveryPrompt + "\nOggi è il " + s.o.Now().UTC().Format(time.DateOnly) +
+		" (UTC). Usa questa data per i confronti temporali. Una data è futura solo se è successiva a oggi. Segnala anomalie temporali solo se documentate e pertinenti alla domanda."
+}
+
 func (s *Service) Discover(ctx context.Context, tenant string, a engine.Actor, in DiscoveryInput) (DiscoveryOutput, error) {
 	var out DiscoveryOutput
 	var t *Target
@@ -82,7 +90,7 @@ func (s *Service) Discover(ctx context.Context, tenant string, a engine.Actor, i
 	if in.Task == "extract" {
 		cap = 1250
 	}
-	resp, err := s.Call(ctx, t, Request{Brief: t.TierEffort == "", System: discoveryPrompt, Messages: []Message{{Role: RoleUser, Text: string(data)}}, MaxTokens: cap}, CallMeta{TenantID: tenant, Actor: a})
+	resp, err := s.Call(ctx, t, Request{Brief: t.TierEffort == "", System: s.discoverySystem(), Messages: []Message{{Role: RoleUser, Text: string(data)}}, MaxTokens: cap}, CallMeta{TenantID: tenant, Actor: a})
 	if err != nil {
 		return out, err
 	}
