@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -109,13 +110,13 @@ func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
 		for _, r := range rbac.SystemRoles {
 			id := db.NewID()
 			roleIDs[r.Key] = id
-			if _, err := tx.Exec(ctx, "insert into roles (tenant_id, id, key, name, permissions) values ($1, $2, $3, $4, $5)",
-				out.TenantID, id, r.Key, i18n.Name(lang, r.Name), r.Permissions); err != nil {
+			if _, err := tx.Exec(ctx, "insert into roles (tenant_id, id, key, name, permissions, delegable) values ($1, $2, $3, $4, $5, $6)",
+				out.TenantID, id, r.Key, i18n.Name(lang, r.Name), r.Permissions, slices.Contains(rbac.DelegableRoles, r.Key)); err != nil {
 				return err
 			}
 		}
 		for _, r := range rbac.UnitRoles {
-			if _, err := tx.Exec(ctx, "insert into roles (tenant_id, key, name, scopes) values ($1, $2, $3, '{unit}')",
+			if _, err := tx.Exec(ctx, "insert into roles (tenant_id, key, name, scopes, delegable) values ($1, $2, $3, '{unit}', true)",
 				out.TenantID, r.Key, i18n.Name(lang, r.Name)); err != nil {
 				return err
 			}

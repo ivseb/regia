@@ -82,6 +82,10 @@ var UnitRoles = []SystemRole{
 	{"unit_coordinate", "Coordinamento", nil},
 }
 
+// DelegableRoles sono i ruoli di sistema che il responsabile di un'unità può dare nel suo sottoalbero,
+// oltre ai compiti dell'unità; l'organizzazione cambia la scelta ruolo per ruolo.
+var DelegableRoles = []string{"editor", "viewer"}
+
 // Has dice se l'insieme di permessi concede p.
 func Has(perms []string, p string) bool {
 	return slices.Contains(perms, All) || slices.Contains(perms, p)

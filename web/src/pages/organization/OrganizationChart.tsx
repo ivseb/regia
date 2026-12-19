@@ -3,6 +3,7 @@ import type { OrgUnitNode } from "../../api";
 import { useT } from "../../i18n/react";
 import { useLabels } from "../areas/Fields";
 import { UnitAccess } from "./UnitAccess";
+import { UnitAssignments } from "./UnitAssignments";
 
 type Props = {
   items: OrgUnitNode[];
@@ -141,6 +142,7 @@ export function OrganizationChart({ items, admin, canEdit, onAction }: Props) {
           query && <p role="status">{l("noBranch")}</p>
         )}
       </div>
+      {!query && unit && !unit.archived && <UnitAssignments key={"a" + unit.id} unit={unit} admin={admin} />}
       {!query && unit && admin && !unit.archived && (
         <UnitAccess key={unit.id} unit={unit} parents={parents.map((x) => x.id)} />
       )}

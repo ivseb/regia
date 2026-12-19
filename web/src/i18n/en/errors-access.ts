@@ -11,6 +11,13 @@ export default {
   "errors.access.self_review": "Nobody reviews their own access: the item goes to another reviewer.",
   "errors.access.already_applied": "The revocation has already taken effect: the decision can't change.",
   "errors.access.gone": "The access is already gone.",
+  "errors.validation.assignment.role": "Role not found.",
+  "errors.validation.assignment.unit_scope": "This role can't be assigned on a unit.",
+  "errors.validation.assignment.holder": "Choose an active person, a group or a unit.",
+  "errors.validation.assignment.dates": "Invalid dates: the end can't come before the start.",
+  "errors.validation.assignment.reason": "Write the reason for the assignment.",
+  "errors.validation.assignment.self":
+    "You can't give yourself an assignment: someone above you or an administrator does it.",
   "errors.validation.access.account_invalid":
     "The account at row {row} has no identifier or has fields that are too long.",
   "errors.validation.access.application": "No such application in the catalog.",

@@ -11,6 +11,13 @@ export default {
   "errors.access.self_review": "Nessuno rivede i propri accessi: la voce va a un altro revisore.",
   "errors.access.already_applied": "La revoca ha già avuto effetto: la decisione non si cambia.",
   "errors.access.gone": "L'accesso non c'è più.",
+  "errors.validation.assignment.role": "Ruolo inesistente.",
+  "errors.validation.assignment.unit_scope": "Questo ruolo non si assegna su un'unità.",
+  "errors.validation.assignment.holder": "Indica una persona attiva, un gruppo o un'unità.",
+  "errors.validation.assignment.dates": "Date non valide: la fine non può venire prima dell'inizio.",
+  "errors.validation.assignment.reason": "Scrivi il motivo dell'incarico.",
+  "errors.validation.assignment.self":
+    "Non puoi assegnare un incarico a te stesso: lo fa chi è sopra di te o chi amministra.",
   "errors.validation.access.account_invalid":
     "Il conto alla riga {row} non ha un identificativo o ha campi troppo lunghi.",
   "errors.validation.access.application": "Applicazione inesistente nel catalogo.",

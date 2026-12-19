@@ -599,6 +599,7 @@ func (s *Server) Handler() http.Handler {
 	// Budget e costi: rotte in finance.go.
 	s.financeRoutes(mux)
 	s.budgetRoutes(mux)
+	s.assignmentRoutes(mux)
 	// Valutazioni con questionari: rotte in reviews.go.
 	s.reviewsHandlers(mux)
 	// Campi personalizzati, collegamenti e gruppi per la pagina di dettaglio (fields.go).
