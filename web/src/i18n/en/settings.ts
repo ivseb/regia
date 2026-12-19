@@ -1055,7 +1055,6 @@ export default {
   "settings.admin.persone": "People",
   "settings.admin.groupDetail": "Group details",
   "settings.admin.regoleDeiProcessi": "Process rules",
-  "settings.admin.assessorTeams": "Assessing teams",
   "settings.admin.organi": "Boards",
   "settings.admin.elementRoles": "Roles on items",
   "settings.admin.approvalsInProgress": "Approvals in progress",
@@ -1347,7 +1346,6 @@ export default {
   "settings.admin.copyOf": "Copy of “{name}”",
   "settings.admin.groupsReceive": "Groups receive roles and roles on items.",
   "settings.admin.usageProcesses": { one: "rules of 1 process", other: "rules of {count} processes" },
-  "settings.admin.usageReviewTeams": "assessing team",
   "settings.admin.usageBodies": "boards",
   "settings.admin.usageElements": { one: "roles on {count} item", other: "roles on {count} items" },
   "settings.admin.usageApprovals": {

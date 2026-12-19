@@ -1468,7 +1468,6 @@ function RolePanel({
 function usageText(u: AdminGroup["usage"]): string[] {
   const out: string[] = [];
   if (u.processes.length) out.push(tr("settings.admin.usageProcesses", { count: u.processes.length }));
-  if (u.review_teams.length) out.push(tr("settings.admin.usageReviewTeams"));
   if (u.bodies.length) out.push(tr("settings.admin.usageBodies"));
   if (u.elements) out.push(tr("settings.admin.usageElements", { count: u.elements }));
   if (u.approvals) out.push(tr("settings.admin.usageApprovals", { count: u.approvals }));
@@ -1636,7 +1635,7 @@ function GroupPanel({ group, onDeleted }: { group: AdminGroup; onDeleted: () => 
     },
   });
   const u = group.usage;
-  const inUse = u.processes.length + u.review_teams.length + u.bodies.length + u.elements + u.approvals > 0;
+  const inUse = u.processes.length + u.bodies.length + u.elements + u.approvals > 0;
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
@@ -1652,7 +1651,6 @@ function GroupPanel({ group, onDeleted }: { group: AdminGroup; onDeleted: () => 
         <SectionTitle>{t("settings.admin.whereUsed")}</SectionTitle>
         <dl className="m-0">
           <KV label={t("settings.admin.regoleDeiProcessi")}>{u.processes.length ? u.processes.join(", ") : "—"}</KV>
-          <KV label={t("settings.admin.assessorTeams")}>{u.review_teams.length ? u.review_teams.join(", ") : "—"}</KV>
           <KV label={t("settings.admin.organi")}>{u.bodies.length ? u.bodies.join(", ") : "—"}</KV>
           <KV label={t("settings.admin.elementRoles")}>
             {u.elements ? t("settings.admin.itemCount", { count: u.elements }) : "—"}

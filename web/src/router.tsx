@@ -311,17 +311,17 @@ const reviewRoute = createRoute({
     return <ReviewPage key={key} reviewKey={key} />;
   },
 });
-type ReviewConfigTab = "team" | "types" | "models";
+type ReviewConfigTab = "types" | "models";
 const reviewConfigRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/assessments",
   validateSearch: (s: Record<string, unknown>): { tab?: ReviewConfigTab; model?: string } => ({
-    tab: s.tab === "team" || s.tab === "types" || s.tab === "models" ? s.tab : undefined,
+    tab: s.tab === "types" || s.tab === "models" ? s.tab : undefined,
     model: typeof s.model === "string" ? s.model : undefined,
   }),
   component: function ReviewConfigRoute() {
     const { tab, model: modello } = reviewConfigRoute.useSearch();
-    return <ReviewConfigPage tab={tab ?? "team"} template={modello} />;
+    return <ReviewConfigPage tab={tab ?? "types"} template={modello} />;
   },
 });
 const reviewRoutes = [reviewInboxRoute, reviewRoute, reviewConfigRoute];

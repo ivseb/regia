@@ -30,12 +30,10 @@ import { tr } from "../i18n/core";
 // Chi valuta è un'unità dell'albero (Organizzazione → Struttura): qui si sceglie quale per ogni tipo. Il modello si modifica con l'editor visuale (passo 7), con
 // anteprima dal vivo, bozza e pubblicazione; il JSON resta come vista avanzata.
 
-export type ReviewConfigTab = "team" | "types" | "models";
+export type ReviewConfigTab = "types" | "models";
 
-export function ReviewConfigPage({ tab: requested, template }: { tab: ReviewConfigTab; template?: string }) {
+export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; template?: string }) {
   const t = useT();
-  // La scheda «Team» non c'è più (le unità si gestiscono in Organizzazione): i vecchi collegamenti aprono i tipi.
-  const tab: ReviewConfigTab = requested === "team" ? "types" : requested;
   const cfg = useQuery({ queryKey: ["review-config"], queryFn: reviewsApi.config });
   const tabs: [ReviewConfigTab, string][] = [
     ["types", t("settings.review.tabTypes")],

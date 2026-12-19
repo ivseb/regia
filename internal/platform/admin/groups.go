@@ -19,11 +19,9 @@ import (
 // hanno come titolare o assegnatario.
 type GroupUsage struct {
 	Processes []string `json:"processes"`
-	// ReviewTeams: sempre vuoto (i team che valutano sono unità, non gruppi); il campo resta per l'interfaccia.
-	ReviewTeams []string `json:"review_teams"`
-	Bodies      []string `json:"bodies"`
-	Elements    int      `json:"elements"`
-	Approvals   int      `json:"approvals"`
+	Bodies    []string `json:"bodies"`
+	Elements  int      `json:"elements"`
+	Approvals int      `json:"approvals"`
 }
 
 func (u GroupUsage) blocking() []string {
@@ -60,20 +58,15 @@ const usageSQL = `
 	          where not p.archived and exists (select 1 from jsonb_path_query(v.definition, 'lax $.**.group') x
 	                                           where jsonb_typeof(x) = 'string' and lower(x #>> '{}') = lower(g.name))), '[]'),
 	'[]'::jsonb,
-	'[]'::jsonb,
 	(select count(distinct sh.element_id) from role_assignments sh where sh.group_id = g.id and sh.element_id is not null),
 	(select count(*) from approval_step_assignees asg join approval_steps st on st.tenant_id = asg.tenant_id and st.id = asg.step_id
 	 where asg.group_id = g.id and st.decision = 'pending')`
 
-func scanUsage(procs, teams, bodies []byte, u *GroupUsage) {
+func scanUsage(procs, bodies []byte, u *GroupUsage) {
 	_ = json.Unmarshal(procs, &u.Processes)
-	_ = json.Unmarshal(teams, &u.ReviewTeams)
 	_ = json.Unmarshal(bodies, &u.Bodies)
 	if u.Processes == nil {
 		u.Processes = []string{}
-	}
-	if u.ReviewTeams == nil {
-		u.ReviewTeams = []string{}
 	}
 	if u.Bodies == nil {
 		u.Bodies = []string{}
@@ -102,14 +95,14 @@ func (s *Service) ListGroups(ctx context.Context, tenantID string) ([]Group, err
 		defer rows.Close()
 		for rows.Next() {
 			var g Group
-			var members, roles, procs, teams, bodies []byte
+			var members, roles, procs, bodies []byte
 			if err := rows.Scan(&g.ID, &g.Name, &g.System, &g.Created, &g.IdPManaged, &members, &roles,
-				&procs, &teams, &bodies, &g.Usage.Elements, &g.Usage.Approvals); err != nil {
+				&procs, &bodies, &g.Usage.Elements, &g.Usage.Approvals); err != nil {
 				return err
 			}
 			_ = json.Unmarshal(members, &g.Members)
 			_ = json.Unmarshal(roles, &g.Roles)
-			scanUsage(procs, teams, bodies, &g.Usage)
+			scanUsage(procs, bodies, &g.Usage)
 			out = append(out, g)
 		}
 		return rows.Err()
@@ -118,13 +111,13 @@ func (s *Service) ListGroups(ctx context.Context, tenantID string) ([]Group, err
 }
 
 func groupUsage(ctx context.Context, tx pgx.Tx, id string) (name string, system bool, u GroupUsage, err error) {
-	var procs, teams, bodies []byte
+	var procs, bodies []byte
 	err = tx.QueryRow(ctx, `select g.name, g.system_kind is not null, `+usageSQL+` from groups g where g.id = $1`, id).
-		Scan(&name, &system, &procs, &teams, &bodies, &u.Elements, &u.Approvals)
+		Scan(&name, &system, &procs, &bodies, &u.Elements, &u.Approvals)
 	if err != nil {
 		return "", false, u, notFound(err)
 	}
-	scanUsage(procs, teams, bodies, &u)
+	scanUsage(procs, bodies, &u)
 	return name, system, u, nil
 }
 

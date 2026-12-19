@@ -1056,7 +1056,6 @@ export default {
   "settings.admin.persone": "Persone",
   "settings.admin.groupDetail": "Dettaglio del gruppo",
   "settings.admin.regoleDeiProcessi": "Regole dei processi",
-  "settings.admin.assessorTeams": "Team valutatori",
   "settings.admin.organi": "Organi",
   "settings.admin.elementRoles": "Ruoli sugli elementi",
   "settings.admin.approvalsInProgress": "Approvazioni in corso",
@@ -1350,7 +1349,6 @@ export default {
   "settings.admin.copyOf": "Copia di «{name}»",
   "settings.admin.groupsReceive": "I gruppi ricevono ruoli e ruoli sugli oggetti.",
   "settings.admin.usageProcesses": { one: "regole di un processo", other: "regole di {count} processi" },
-  "settings.admin.usageReviewTeams": "team valutatore",
   "settings.admin.usageBodies": "organi",
   "settings.admin.usageElements": { one: "ruoli su {count} elemento", other: "ruoli su {count} elementi" },
   "settings.admin.usageApprovals": {

@@ -90,7 +90,6 @@ export type Permission = { key: string; name: string; description: string; area:
 
 export type GroupUsage = {
   processes: string[];
-  review_teams: string[];
   bodies: string[];
   elements: number;
   approvals: number;
