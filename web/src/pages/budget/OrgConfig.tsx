@@ -3,6 +3,7 @@
 // ricerca di una persona; import CSV con anteprima e conferma. La visibilità dei budget segue questo albero.
 import { useMemo, useRef, useState, type DragEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { ApiError, orgApi, type OrgImportReport, type OrgKind, type OrgRole, type OrgUnitNode } from "../../api";
 import { useT } from "../../i18n/react";
 import { EntitySelect, OptionSelect } from "../../select";
@@ -226,58 +227,69 @@ export function OrgStructure({ embedded = false }: { embedded?: boolean }) {
                       {t("budget.org.peopleCount", { count: u.members })}
                     </span>
                   </span>
-                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
-                    <button
-                      className="touch-44 text-accent underline"
-                      aria-label={t("budget.org.peopleOf", { name: u.name })}
-                      onClick={() =>
-                        setPanel(
-                          panel?.unit === u.id && panel.kind === "people" ? null : { unit: u.id, kind: "people" },
-                        )
-                      }
+                  {u.kind === "supplier" ? (
+                    <Link
+                      to="/settings/suppliers"
+                      search={{ sel: u.id }}
+                      className="touch-44 text-[12.5px] text-accent underline"
+                      aria-label={t("budget.org.supplierOpenOf", { name: u.name })}
                     >
-                      {t("budget.org.people")}
-                    </button>
-                    {canEdit && !u.archived && (
-                      <>
-                        <button
-                          className="touch-44 text-accent underline"
-                          aria-label={t("budget.org.addChildOf", { name: u.name })}
-                          onClick={() => setPanel({ unit: u.id, kind: "add" })}
-                        >
-                          {t("budget.org.addChild")}
-                        </button>
-                        <button
-                          className="touch-44 text-accent underline"
-                          aria-label={t("budget.org.editOf", { name: u.name })}
-                          onClick={() => setPanel({ unit: u.id, kind: "edit" })}
-                        >
-                          {t("budget.org.edit")}
-                        </button>
-                        <button
-                          className="touch-44 text-accent underline"
-                          aria-label={t("budget.org.moveOf", { name: u.name })}
-                          onClick={() => setPanel({ unit: u.id, kind: "move" })}
-                        >
-                          {t("budget.org.move")}
-                        </button>
-                      </>
-                    )}
-                    {canEdit && (
+                      {t("budget.org.supplierOpen")}
+                    </Link>
+                  ) : (
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
                       <button
-                        className="touch-44 text-muted underline hover:text-fg disabled:no-underline disabled:opacity-50"
-                        aria-label={
-                          u.archived
-                            ? t("budget.org.restoreOf", { name: u.name })
-                            : t("budget.org.archiveOf", { name: u.name })
+                        className="touch-44 text-accent underline"
+                        aria-label={t("budget.org.peopleOf", { name: u.name })}
+                        onClick={() =>
+                          setPanel(
+                            panel?.unit === u.id && panel.kind === "people" ? null : { unit: u.id, kind: "people" },
+                          )
                         }
-                        disabled={archive.isPending}
-                        onClick={() => archive.mutate({ id: u.id, archived: !u.archived })}
                       >
-                        {u.archived ? t("budget.org.restore") : t("budget.org.archive")}
+                        {t("budget.org.people")}
                       </button>
-                    )}
-                  </span>
+                      {canEdit && !u.archived && (
+                        <>
+                          <button
+                            className="touch-44 text-accent underline"
+                            aria-label={t("budget.org.addChildOf", { name: u.name })}
+                            onClick={() => setPanel({ unit: u.id, kind: "add" })}
+                          >
+                            {t("budget.org.addChild")}
+                          </button>
+                          <button
+                            className="touch-44 text-accent underline"
+                            aria-label={t("budget.org.editOf", { name: u.name })}
+                            onClick={() => setPanel({ unit: u.id, kind: "edit" })}
+                          >
+                            {t("budget.org.edit")}
+                          </button>
+                          <button
+                            className="touch-44 text-accent underline"
+                            aria-label={t("budget.org.moveOf", { name: u.name })}
+                            onClick={() => setPanel({ unit: u.id, kind: "move" })}
+                          >
+                            {t("budget.org.move")}
+                          </button>
+                        </>
+                      )}
+                      {canEdit && (
+                        <button
+                          className="touch-44 text-muted underline hover:text-fg disabled:no-underline disabled:opacity-50"
+                          aria-label={
+                            u.archived
+                              ? t("budget.org.restoreOf", { name: u.name })
+                              : t("budget.org.archiveOf", { name: u.name })
+                          }
+                          disabled={archive.isPending}
+                          onClick={() => archive.mutate({ id: u.id, archived: !u.archived })}
+                        >
+                          {u.archived ? t("budget.org.restore") : t("budget.org.archive")}
+                        </button>
+                      )}
+                    </span>
+                  )}
                 </div>
                 {panel?.unit === u.id && (
                   <div

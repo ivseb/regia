@@ -176,6 +176,8 @@ export default {
   "errors.validation.finance.transfer_root": "The root can't be transferred.",
   "errors.validation.finance.unit_archived": "The unit is archived.",
   "errors.validation.finance.unit_has_children": "Archive the units below it first. There are {n}.",
+  "errors.validation.finance.unit_is_supplier":
+    "A supplier is managed on its own page, in Configuration → Suppliers: it can't be edited or moved here.",
   "errors.validation.finance.unit_move_into_self": "A unit can't be moved under itself or under one of its own units.",
   "errors.validation.finance.unit_not_under": "The unit isn't under “{label}” in the organization.",
   "errors.validation.finance.valid_range_inverted": "The end of validity comes before the start.",

@@ -37,7 +37,10 @@ const (
 // nell'albero come unità di tipo «team» e di quel tipo non si cambia.
 var orgKinds = map[string]bool{"company": true, "division": true, "department": true, "program": true}
 
-const kindTeam = "team"
+const (
+	kindTeam     = "team"
+	kindSupplier = "supplier"
+)
 
 func requireOrgAdmin(a engine.Actor) error {
 	if a.Has(rbac.TenantAdmin) || a.Has(rbac.FinanceWrite) {
@@ -180,13 +183,18 @@ func (s *Service) checkMember(ctx context.Context, tx pgx.Tx, id, field string) 
 	return nil
 }
 
+// checkUnit verifica che l'unità esista e non sia un fornitore: un fornitore sta nell'albero ma si gestisce
+// nella sua scheda (persone esterne, affidamenti), quindi qui non si sposta, non si modifica e non fa da padre.
 func (s *Service) checkUnit(ctx context.Context, tx pgx.Tx, id, field string) error {
-	var ok bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from org_units where id::text = $1)", id).Scan(&ok); err != nil {
+	var kind string
+	if err := tx.QueryRow(ctx, "select kind from org_units where id::text = $1", id).Scan(&kind); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return engine.NotFound(field, "unit", "unità inesistente")
+		}
 		return err
 	}
-	if !ok {
-		return engine.NotFound(field, "unit", "unità inesistente")
+	if kind == kindSupplier {
+		return engine.InvalidCode("validation.finance.unit_is_supplier", field, "un fornitore si gestisce nella sua scheda")
 	}
 	return nil
 }
@@ -253,6 +261,9 @@ func (s *Service) UpdateOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 			return nil, engine.ErrNotFound
 		}
 		return nil, err
+	}
+	if curKind == kindSupplier {
+		return nil, engine.InvalidCode("validation.finance.unit_is_supplier", "id", "un fornitore si gestisce nella sua scheda")
 	}
 	if in.Kind != nil && curKind == kindTeam {
 		return nil, engine.InvalidValue("kind", "il tipo di un team non si cambia")
@@ -352,7 +363,7 @@ func (s *Service) MoveOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, id
 		return nil, err
 	}
 	if err := s.checkUnit(ctx, tx, id, "id"); err != nil {
-		return nil, engine.ErrNotFound
+		return nil, err
 	}
 	var parent any
 	if parentID != "" {
@@ -426,7 +437,7 @@ func (s *Service) SetOrgMember(ctx context.Context, tx pgx.Tx, a engine.Actor, u
 		return engine.InvalidValue("role", "ruolo non ammesso (manager, finance_ref, member)")
 	}
 	if err := s.checkUnit(ctx, tx, unitID, "unit"); err != nil {
-		return engine.ErrNotFound
+		return err
 	}
 	if err := s.checkMember(ctx, tx, memberID, "member_id"); err != nil {
 		return err

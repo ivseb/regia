@@ -2419,7 +2419,7 @@ export const processEditorApi = {
 // le pagine arrivano a parte. Gli importi sono centesimi nella valuta base.
 // ---------------------------------------------------------------------
 export type OrgRole = "manager" | "finance_ref" | "member";
-export type OrgKind = "company" | "division" | "department" | "team" | "program";
+export type OrgKind = "company" | "division" | "department" | "team" | "program" | "supplier";
 
 export type OrgUnitNode = {
   id: string;
