@@ -29,6 +29,20 @@ func DiscoveryCodeTerms(materials, topics []string) []string {
 			break
 		}
 	}
+	// Una funzione può essere nominata nella domanda senza il file che la
+	// contiene. I nomi composti restano prioritari rispetto ai singoli termini.
+	if len(materials) > 0 {
+		for _, id := range codeIdentifier.FindAllString(materials[0], 8) {
+			if strings.Contains(id, ".") {
+				continue
+			}
+			for _, word := range strings.Fields(wordBoundary.ReplaceAllString(id, "$1 $2")) {
+				if len(word) >= 5 && len(terms) < 12 {
+					add(strings.ToLower(word))
+				}
+			}
+		}
+	}
 	// Keep domain terms even when a long interview ranks them below the
 	// first twelve keywords. These hints never affect business search.
 	if len(materials) > 0 {
