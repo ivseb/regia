@@ -83,7 +83,7 @@ test("controllo: requisiti per normativa con «parziale», raccolte con le casel
     `/api/v1/grc/evidence/${made!.key}`,
   );
   expect(detail.attachments).toBe(1);
-  expect(detail.scope).toEqual(expect.objectContaining({ kind: "company", name: "Demo S.p.A." }));
+  expect(detail.scope).toEqual(expect.objectContaining({ kind: "legal_entity", name: "Demo S.p.A." }));
 });
 
 test("rischio: l'applicazione esposta si sceglie per nome", async ({ page, playwright, baseURL }) => {

@@ -84,7 +84,7 @@ func (s *Service) OrgUnits(ctx context.Context, tx pgx.Tx, q string, limit int, 
 		select u.id, u.name, u.parent_id, u.kind, u.code, u.manager_id,
                m.display_name,
                u.archived, t.depth, t.path,
-		       (select count(*) from unit_members x where x.unit_id = u.id),
+		       (select count(*) from (select x.member_id from unit_members x where x.unit_id = u.id union select u.manager_id where u.manager_id is not null) p),
 		       (select count(*) from org_units c where c.parent_id = u.id and ($3 or not c.archived)),
 		       u.expires_on::text
 		from t join org_units u on u.id = t.id
