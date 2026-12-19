@@ -25,6 +25,10 @@ Per chi traduce i testi (passo 2 di `replica/lingua.md`). L'italiano è la sorge
 | prescrizione                              | directive                        |                                                                                                                    |
 | programma                                 | programme                        | unità che riunisce il lavoro di più unità attorno a un obiettivo; non «area di lavoro»                             |
 | perimetro                                 | scope                            | il programma o l'unità che si sceglie in testata per restringere gli elenchi                                       |
+| incarico                                  | assignment                       | un ruolo dato a una persona, a un gruppo o a un'unità, su organizzazione, unità o oggetto; non «permesso»          |
+| unità principale                          | primary unit                     | l'unità di cui una persona fa parte per prima; può arrivare dal reparto dell'IdP                                   |
+| riorganizzazione                          | reorganisation                   | spostamenti e chiusure di unità preparati in bozza e applicati in una data                                         |
+| accesso d'emergenza                       | emergency access                 | incarico temporaneo che una persona si attiva da sé, poi riesaminato                                               |
 | riverifica                                | retest                           | prova della correzione                                                                                             |
 | riserva di collaudo                       | acceptance condition             | impegno residuo accettato dal business                                                                             |
 | anomalia                                  | defect                           | segnalazione funzionale collegata al bug del team                                                                  |

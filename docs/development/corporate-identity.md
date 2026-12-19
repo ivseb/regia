@@ -84,9 +84,17 @@ Letture con `tenant.admin`; modifiche con una sessione.
 - `DELETE /api/v1/admin/idp/mappings/{id}`: se il gruppo resta governato si riallinea; altrimenti torna manuale con i membri che ha.
 - `POST /api/v1/admin/idp/scim-tokens` `{"name"}` restituisce `{"token", "item"}` una volta sola. `DELETE /api/v1/admin/idp/scim-tokens/{id}` revoca.
 
+## Unità principale, regole e spostamenti (`internal/modules/identityrules`)
+
+- **Reparto.** SCIM legge l'estensione enterprise (`department`, altrimenti `costCenter`); OIDC il claim scelto in `tenant_idp_settings.department_claim` (vuoto = spento, letto solo senza SCIM). Il valore va su `members.idp_department` e `idp_match_unit` lo abbina a un'unità non archiviata e non fornitore: codice, poi `org_units.idp_aliases`, poi nome, senza maiuscole. La principale con origine `idp` cambia di conseguenza; una principale data a mano viene solo declassata. Esterni, account di servizio e persone non attive non si collocano.
+- **Da collocare.** Chi ha un reparto che non corrisponde a nessuna unità resta senza principale e finisce in coda: `GET /api/v1/admin/idp/unplaced` (per valore, con conteggio), `POST /api/v1/admin/idp/unplaced/locate {value, unit_id}` aggiunge l'alias e colloca tutti insieme.
+- **Regole gruppo → incarico.** `idp_group_mappings` accetta, al posto di un gruppo di Regia, un ruolo con ambito `primary_unit` (l'unità principale, con le sotto-unità) o `org`; `org` chiede una conferma esplicita e i ruoli d'amministrazione sono rifiutati. Gli incarichi nati da una regola hanno origine `idp_rule`, si riconciliano a ogni sincronizzazione e non si revocano a mano. Prima di salvare, `POST /api/v1/admin/idp/rules/preview` dice chi lo riceverebbe.
+- **Spostamento.** Quando la principale passa da A a B, gli incarichi da regola seguono la persona; quelli manuali o del responsabile nel sottoalbero di A e fuori da quello di B ricevono `confirm_by` a 30 giorni e un avviso ai responsabili di A e B. Li conferma chi amministra o uno dei due responsabili (`POST /api/v1/assignments/{id}/confirm`); scaduto il termine, il giro periodico li revoca con motivo `not_confirmed`.
+
 ## Test
 - **Go:**
   - `internal/itest/corporate_identity_test.go`: scalata, OIDC con l'IdP finto e i gruppi, SCIM con un client di prova e l'isolamento fra organizzazioni;
+  - `TestIdPRulePrimaryUnit`, `TestIdPMoveConfirms`, `TestIdPUnplacedQueue`, `TestIdPDepartmentClaim`: reparto, regole, spostamenti e coda;
   - `internal/platform/auth/oidc_groups_test.go`;
   - `internal/platform/admin/escalation_test.go`.
 - **e2e:** `web/e2e/access/corporate-identity.spec.ts` (`pnpm e2e e2e/access/corporate-identity.spec.ts --reporter=dot`).
