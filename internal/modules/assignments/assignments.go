@@ -13,6 +13,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/separation"
 	"regia/internal/platform/sqlval"
 )
 
@@ -108,27 +109,48 @@ func validate(in Input) error {
 	return nil
 }
 
-// Assign crea l'incarico sull'unità e lo registra.
-func Assign(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID string, in Input) (string, error) {
+// Assign crea l'incarico sull'unità e lo registra. Restituisce anche gli avvisi di separazione dei
+// compiti: ruoli incompatibili sulla stessa persona, quando l'organizzazione li consente con un avviso.
+func Assign(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID string, in Input) (string, []separation.Warning, error) {
 	if !engine.IsUUID(unitID) || !engine.IsUUID(in.RoleID) {
-		return "", engine.ErrNotFound
+		return "", nil, engine.ErrNotFound
 	}
 	if err := validate(in); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	origin, err := authority(ctx, tx, a, in.RoleID, unitID)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	reason := strings.TrimSpace(in.Reason)
 	if reason == "" {
-		return "", engine.InvalidCode("validation.assignment.reason", "reason", "scrivi il motivo dell'incarico")
+		return "", nil, engine.InvalidCode("validation.assignment.reason", "reason", "scrivi il motivo dell'incarico")
 	}
 	if origin == "manager" && in.MemberID == a.MemberID {
-		return "", engine.InvalidCode("validation.assignment.self", "member_id", "non puoi assegnare un incarico a te stesso")
+		return "", nil, engine.InvalidCode("validation.assignment.self", "member_id", "non puoi assegnare un incarico a te stesso")
 	}
+	warnings, override, err := enforce(ctx, tx, a, unitID, in)
+	if err != nil {
+		return "", nil, err
+	}
+	id, err := insertAssignment(ctx, tx, a, unitID, in, origin, reason)
+	if err != nil {
+		return "", nil, err
+	}
+	payload := map[string]any{"unit_id": unitID, "role_id": in.RoleID,
+		"member_id": in.MemberID, "group_id": in.GroupID, "holder_unit_id": in.HolderUnitID, "origin": origin, "reason": reason}
+	if len(warnings) > 0 {
+		payload["separation_warnings"] = warnings
+	}
+	if override != "" {
+		payload["separation_override"] = override
+	}
+	return id, warnings, record(ctx, tx, a, "assignment.create", id, payload)
+}
+
+func insertAssignment(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID string, in Input, origin, reason string) (string, error) {
 	var id string
-	err = tx.QueryRow(ctx, `insert into role_assignments (tenant_id, role_id, unit_id, include_sub, member_id, group_id,
+	err := tx.QueryRow(ctx, `insert into role_assignments (tenant_id, role_id, unit_id, include_sub, member_id, group_id,
 		holder_unit_id, holder_include_sub, valid_from, expires_at, origin, reason, granted_by)
 		select app_tenant(), $1, u.id, not $2, $3, $4, $5, $6, coalesce($7::text::date::timestamptz, now()),
 		($8::text::date + 1)::timestamptz, $9, $10, $11
@@ -140,11 +162,7 @@ func Assign(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID string, in In
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", engine.InvalidCode("validation.assignment.holder", "member_id", "unità o titolare non disponibili")
 	}
-	if err != nil {
-		return "", err
-	}
-	return id, record(ctx, tx, a, "assignment.create", id, map[string]any{"unit_id": unitID, "role_id": in.RoleID,
-		"member_id": in.MemberID, "group_id": in.GroupID, "holder_unit_id": in.HolderUnitID, "origin": origin, "reason": reason})
+	return id, err
 }
 
 // Revoke chiude adesso un incarico su un'unità: resta nella storia, non vale più.

@@ -113,16 +113,19 @@ type Body struct {
 	KindName    string `json:"kind_name"`
 	Description string `json:"description"`
 	// CanEdit: l'attore può modificare l'organo (portfolio.admin o responsabile dell'organo).
-	CanEdit            bool    `json:"can_edit"`
-	ChairID            *string `json:"chair_id"`
-	Chair              *string `json:"chair"`
-	ChairAway          *Away   `json:"chair_away,omitempty"`
-	SecretaryID        *string `json:"secretary_id"`
-	Secretary          *string `json:"secretary"`
-	SecretaryAway      *Away   `json:"secretary_away,omitempty"`
-	Quorum             *int    `json:"quorum"`          // votanti presenti richiesti; nil = maggioranza
-	QuorumRequired     int     `json:"quorum_required"` // valore effettivo
-	ApprovalLimitCents *int64  `json:"approval_limit_cents"`
+	CanEdit        bool    `json:"can_edit"`
+	ChairID        *string `json:"chair_id"`
+	Chair          *string `json:"chair"`
+	ChairAway      *Away   `json:"chair_away,omitempty"`
+	SecretaryID    *string `json:"secretary_id"`
+	Secretary      *string `json:"secretary"`
+	SecretaryAway  *Away   `json:"secretary_away,omitempty"`
+	Quorum         *int    `json:"quorum"`          // votanti presenti richiesti; nil = maggioranza
+	QuorumRequired int     `json:"quorum_required"` // valore effettivo
+	// QuorumUnreachable: i votanti attivi sono meno del quorum (per esempio dopo una sospensione).
+	QuorumUnreachable  bool   `json:"quorum_unreachable"`
+	ActiveVoting       int    `json:"active_voting"`
+	ApprovalLimitCents *int64 `json:"approval_limit_cents"`
 	// InlineDecision: i membri possono decidere dall'elenco senza aprire il pacchetto della richiesta.
 	InlineDecision bool `json:"inline_decision"`
 	// AutoAgenda: Regia iscrive da sola alla prossima seduta ciò che attende una decisione dell'organo e,
@@ -237,6 +240,8 @@ func (s *Service) Bodies(ctx context.Context, tx pgx.Tx, actor engine.Actor, arc
 			}
 		}
 		out[i].QuorumRequired = quorumRequired(out[i].Quorum, voting)
+		out[i].ActiveVoting = voting
+		out[i].QuorumUnreachable = !out[i].Archived && voting < out[i].QuorumRequired
 		out[i].CanManage = actor.Has(rbac.PortfolioAdmin) || isOfficer(out[i], actor.MemberID)
 	}
 	if out == nil {

@@ -12,6 +12,7 @@ import (
 func (s *Server) assignmentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/org/units/{id}/assignments", inTenant(s.unitAssignments))
 	mux.HandleFunc("POST /api/v1/org/units/{id}/assignments", inTenant(s.assignOnUnit))
+	mux.HandleFunc("POST /api/v1/org/units/{id}/assignments/preview", inTenant(s.previewAssignment))
 	mux.HandleFunc("POST /api/v1/assignments/{id}/revoke", inTenant(s.revokeAssignment))
 	mux.HandleFunc("GET /api/v1/members/{id}/assignments", inTenant(s.memberAssignments))
 	mux.HandleFunc("GET /api/v1/elements/{id}/sharing", inTenant(s.elementSharing))
@@ -43,9 +44,20 @@ func (s *Server) assignOnUnit(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (map[string]string, error) {
-		id, err := assignments.Assign(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
-		return map[string]string{"id": id}, err
+	tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (map[string]any, error) {
+		id, warnings, err := assignments.Assign(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
+		return map[string]any{"id": id, "warnings": warnings}, err
+	})
+}
+
+// previewAssignment dice, prima del salvataggio, se l'incarico metterebbe insieme ruoli incompatibili.
+func (s *Server) previewAssignment(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in assignments.Input
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*assignments.Check, error) {
+		return assignments.Preview(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in)
 	})
 }
 

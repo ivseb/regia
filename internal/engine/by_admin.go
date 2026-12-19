@@ -208,14 +208,15 @@ func readBack(actor Actor) Actor {
 	return Actor{MemberID: actor.MemberID, Permissions: []string{"element.read"}}
 }
 
-// RoleHolders sono le persone attive con uno dei ruoli sull'elemento (anche tramite gruppo), con i nomi:
+// RoleHolders sono le persone attive con uno dei ruoli per l'elemento (sull'oggetto o, in mancanza, sull'unità
+// responsabile e sopra di essa, poi sull'organizzazione; anche tramite gruppo), con i nomi:
 // chi avrebbe dovuto agire, per «al posto di …» e per l'avviso.
 func RoleHolders(ctx context.Context, tx pgx.Tx, elementID string, roles []string) (ids, names []string, err error) {
-	rows, err := tx.Query(ctx, `select m.id::text, m.display_name from role_assignments sh
-		join roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
-		join members m on m.tenant_id = sh.tenant_id and m.status = 'active'
-		  and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, m.id)
-		where sh.element_id = $1 and ro.key = any($2) and assignment_active(sh.valid_from, sh.expires_at)
+	rows, err := tx.Query(ctx, `select m.id::text, m.display_name from unnest($2::text[]) k(key)
+		join roles ro on ro.key = k.key
+		cross join lateral role_signer_level($1::uuid, ro.key) lv
+		cross join lateral signer_holders($1::uuid, ro.id, lv.level, lv.unit_id) h(member_id)
+		join members m on m.id = h.member_id
 		group by m.id, m.display_name order by m.display_name`, elementID, roles)
 	if err != nil {
 		return nil, nil, err

@@ -715,6 +715,10 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         <Link to="/profile" hash="sostituti" className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>
+      ) : n.kind === "meeting" && str(n.payload.body_id) ? (
+        <Link to="/governance" className={cls} onClick={() => onOpen(n)}>
+          {body}
+        </Link>
       ) : n.kind === "meeting" && str(n.payload.meeting_id) ? (
         <Link
           to="/governance/meetings/$id"

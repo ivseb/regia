@@ -11,6 +11,7 @@ import { Avatar } from "../moduleIcon";
 import { lookup, type Key, type Params } from "../i18n/core";
 import { loc } from "../i18n/format";
 import { ReassignStep, ReassignedNote } from "./ReassignStep";
+import { RecomputeSigners } from "./RecomputeSigners";
 import { RemindApproval, WithdrawApproval } from "./WithdrawApproval";
 import type { ApprovalRequestMore } from "../approvalsApi";
 import { RemedyButton, type Remedy } from "./Remedy";
@@ -332,6 +333,7 @@ function StepRow({
         </div>
       )}
       {!deciding && <ReassignStep step={step} onDone={onDone} />}
+      {!deciding && <RecomputeSigners step={step} onDone={onDone} />}
       {/* Separazione dei passi: perché questo passo non è tuo, e a chi resta. */}
       {!step.can_decide && step.not_you && (
         <p className="m-0 pl-4 text-[12.5px] text-muted md:pl-7" data-testid="passo-non-tuo">

@@ -214,6 +214,14 @@ export function Governance() {
                     <span className="font-mono tabular">{b.quorum_required}</span>
                     {b.quorum == null && <span className="text-muted">{t("work.governance.majority")}</span>}
                   </span>
+                  {b.quorum_unreachable && (
+                    <span className="text-flag" role="status">
+                      {t("separation.quorum.bodyUnreachable", {
+                        voting: b.active_voting ?? 0,
+                        required: b.quorum_required,
+                      })}
+                    </span>
+                  )}
                   <span>
                     <span className="text-muted">{t("work.governance.decision")}</span>{" "}
                     {b.inline_decision ? t("work.governance.decisionInline") : t("work.governance.decisionAfter")}
@@ -962,6 +970,11 @@ function Session({ id, cab }: { id: string; cab: boolean }) {
             )}
             <ErrorNote error={compose.error} />
           </div>
+        )}
+        {(m.status === "planned" || m.status === "convened") && m.quorum.unreachable && (
+          <p className="m-0 text-flag" role="status">
+            {t("separation.quorum.meetingUnreachable", { voting: m.quorum.voting, required: m.quorum.required })}
+          </p>
         )}
         <ErrorNote error={status.error} />
         <MeetingPanel

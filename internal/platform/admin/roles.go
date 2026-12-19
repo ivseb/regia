@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/separation"
 	"regia/internal/platform/sqlval"
 )
 
@@ -239,18 +240,21 @@ func (s *Service) DeleteRole(ctx context.Context, a Actor, id string) error {
 	})
 }
 
-// Assign assegna un ruolo (a livello di tenant) a un membro o a un gruppo.
-func (s *Service) Assign(ctx context.Context, a Actor, roleID, memberID, groupID string) (string, error) {
+// Assign assegna un ruolo (a livello di tenant) a un membro o a un gruppo. Se il ruolo è incompatibile con
+// un altro che la persona ha già (separazione dei compiti) l'incarico si crea con un avviso, oppure, se
+// l'organizzazione lo chiede, solo con la motivazione d'ufficio in override.
+func (s *Service) Assign(ctx context.Context, a Actor, roleID, memberID, groupID, override string) (string, []separation.Warning, error) {
 	if !ValidID(roleID) {
-		return "", ErrNotFound
+		return "", nil, ErrNotFound
 	}
 	if (memberID == "") == (groupID == "") {
-		return "", invalid("member_id", "indica un membro oppure un gruppo")
+		return "", nil, invalid("member_id", "indica un membro oppure un gruppo")
 	}
 	if (memberID != "" && !ValidID(memberID)) || (groupID != "" && !ValidID(groupID)) {
-		return "", invalid("member_id", "membro o gruppo inesistente")
+		return "", nil, invalid("member_id", "membro o gruppo inesistente")
 	}
 	id := db.NewID()
+	warnings := []separation.Warning{}
 	err := s.tx(ctx, a, func(tx pgx.Tx) error {
 		var exists bool
 		if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments where role_id = $1 and space_id is null and element_id is null and unit_id is null
@@ -280,6 +284,11 @@ func (s *Service) Assign(ctx context.Context, a Actor, roleID, memberID, groupID
 				return supplierNoRoles()
 			}
 		}
+		payload := map[string]any{"assignment": id, "member": sqlval.NullableTrim(memberID), "group": sqlval.NullableTrim(groupID)}
+		var err error
+		if warnings, err = checkSeparation(ctx, tx, roleID, memberID, groupID, override, payload); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, "insert into role_assignments (tenant_id, id, role_id, member_id, group_id) values (app_tenant(), $1, $2, $3, $4)",
 			id, roleID, sqlval.NullableTrim(memberID), sqlval.NullableTrim(groupID)); err != nil {
 			if isFK(err) {
@@ -287,9 +296,9 @@ func (s *Service) Assign(ctx context.Context, a Actor, roleID, memberID, groupID
 			}
 			return err
 		}
-		return a.audit(ctx, tx, "role.assign", "role", roleID, map[string]any{"assignment": id, "member": sqlval.NullableTrim(memberID), "group": sqlval.NullableTrim(groupID)})
+		return a.audit(ctx, tx, "role.assign", "role", roleID, payload)
 	})
-	return id, err
+	return id, warnings, err
 }
 
 // Unassign toglie un'assegnazione di ruolo (stesse regole delle revoche della revisione, review.go).

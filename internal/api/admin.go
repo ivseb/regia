@@ -108,6 +108,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/v1/admin/stakeholder-roles/{id}", adminSession(s.adminRenameStakeholderRole))
 	mux.HandleFunc("PUT /api/v1/admin/stakeholder-roles/{id}/capabilities", adminSession(s.adminStakeholderRoleCapabilities))
 
+	s.separationRoutes(mux)
 	s.idpRoutes(mux)
 
 	mux.HandleFunc("GET /api/v1/admin/security", adminOnly(s.adminSecurity))
@@ -130,7 +131,7 @@ func (s *Server) adminError(w http.ResponseWriter, r *http.Request, err error) {
 	var we *webhooks.Error
 	switch {
 	case errors.As(err, &ae):
-		problemField(w, r, ae.Status, ae.Code, ae.Msg, ae.Field)
+		problemFieldParams(w, r, ae.Status, ae.Code, ae.Msg, ae.Field, ae.Params)
 	case errors.As(err, &we):
 		problemField(w, r, we.Status, we.Code, we.Msg, we.Field)
 	default:
@@ -140,10 +141,17 @@ func (s *Server) adminError(w http.ResponseWriter, r *http.Request, err error) {
 
 // problemField è writeProblem con il campo dell'errore (per evidenziarlo nel form).
 func problemField(w http.ResponseWriter, r *http.Request, status int, code, detail, field string) {
+	problemFieldParams(w, r, status, code, detail, field, nil)
+}
+
+func problemFieldParams(w http.ResponseWriter, r *http.Request, status int, code, detail, field string, params map[string]any) {
 	body := map[string]any{"type": "about:blank", "title": http.StatusText(status), "status": status, "detail": detail,
 		"code": code, "request_id": requestID(r.Context())}
 	if field != "" {
 		body["field"] = field
+	}
+	if len(params) > 0 {
+		body["params"] = params
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)
@@ -383,12 +391,12 @@ func (s *Server) adminAssign(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	id, err := s.adm.admin.Assign(r.Context(), adminActor(r, p), r.PathValue("id"), in.MemberID, in.GroupID)
+	id, warnings, err := s.adm.admin.Assign(r.Context(), adminActor(r, p), r.PathValue("id"), in.MemberID, in.GroupID, engine.ByAdminReasonOf(r.Context()))
 	if err != nil {
 		s.adminError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"id": id})
+	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "warnings": warnings})
 }
 
 func (s *Server) adminUnassign(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

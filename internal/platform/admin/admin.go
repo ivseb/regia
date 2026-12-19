@@ -41,6 +41,8 @@ type Error struct {
 	Code   string
 	Field  string
 	Msg    string
+	// Params sono i valori variabili del messaggio, per la traduzione nel client.
+	Params map[string]any
 }
 
 func (e *Error) Error() string { return e.Msg }

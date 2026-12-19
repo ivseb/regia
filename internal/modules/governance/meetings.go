@@ -155,6 +155,9 @@ type Quorum struct {
 	Present  int  `json:"present"`
 	Voting   int  `json:"voting"`
 	Reached  bool `json:"reached"`
+	// Unreachable: i votanti attivi sono meno del quorum richiesto, quindi la seduta non può deliberare
+	// finché non cambia la composizione dell'organo o il quorum.
+	Unreachable bool `json:"unreachable"`
 }
 
 // Meeting è il dettaglio della seduta.
@@ -317,7 +320,8 @@ func (s *Service) fill(ctx context.Context, tx pgx.Tx, m *Meeting) error {
 			return err
 		}
 	}
-	rows, err = tx.Query(ctx, `select a.member_id, mb.display_name, a.voting, a.present from meeting_attendance a
+	// Chi è sospeso non fa numero: non vota, anche se era tra i convocati.
+	rows, err = tx.Query(ctx, `select a.member_id, mb.display_name, a.voting and mb.status = 'active', a.present from meeting_attendance a
 		join members mb on mb.tenant_id = a.tenant_id and mb.id = a.member_id
 		where a.meeting_id = $1 order by mb.display_name`, m.ID)
 	if err != nil {
@@ -339,6 +343,7 @@ func (s *Service) fill(ctx context.Context, tx pgx.Tx, m *Meeting) error {
 	}
 	m.Quorum.Required = quorumRequired(m.quorumSetting, m.Quorum.Voting)
 	m.Quorum.Reached = m.Quorum.Voting > 0 && m.Quorum.Present >= m.Quorum.Required
+	m.Quorum.Unreachable = m.Quorum.Voting < m.Quorum.Required
 	if err := s.fillContext(ctx, tx, m); err != nil {
 		return err
 	}

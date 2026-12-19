@@ -1,6 +1,7 @@
 // API di Persone e accessi, Registro di audit, MFA, link monouso e webhook (piano, passo 15).
 // Rispecchia internal/api/admin.go, mfa.go, webhooks.go.
 import { call, q } from "./api";
+import type { SeparationWarning } from "./separationApi";
 
 type AccessDecision = { allowed: boolean; reason: string; detail?: string };
 type ObjectAccess = {
@@ -226,7 +227,7 @@ export const adminApi = {
   deleteRole: (id: string) => call<void>("DELETE", `/admin/roles/${q(id)}`),
   roleNoticeSeen: (id: string, kind: string) => call<void>("POST", `/admin/roles/${q(id)}/notices/${q(kind)}/seen`),
   assign: (roleID: string, to: { member_id?: string; group_id?: string }) =>
-    call<{ id: string }>("POST", `/admin/roles/${q(roleID)}/assignments`, to),
+    call<{ id: string; warnings?: SeparationWarning[] }>("POST", `/admin/roles/${q(roleID)}/assignments`, to),
   unassign: (assignmentID: string) => call<void>("DELETE", `/admin/role-assignments/${q(assignmentID)}`),
 
   groups: () => call<{ items: AdminGroup[] }>("GET", "/admin/groups"),

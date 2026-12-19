@@ -37,6 +37,9 @@ import { useT } from "../i18n/react";
 import { Trans } from "../i18n/Trans";
 import { tr } from "../i18n/core";
 import { SuspensionWithDeliveries } from "./Handover";
+import { RoleIncompatibility, SeparationRule } from "./RoleSeparation";
+import { SeparationWarnings } from "./SeparationWarnings";
+import type { SeparationWarning } from "../separationApi";
 import { isMachineRole, roleDescription } from "./systemRoles";
 
 export type AdminTab = "members" | "roles" | "duties" | "groups" | "objects" | "owners" | "identity" | "security";
@@ -1066,6 +1069,7 @@ function RolesTab({ selected, onSelect }: { selected?: string; onSelect: (id?: s
           {t("settings.admin.newRole")}
         </button>
       </div>
+      <SeparationRule />
       {kept.length > 0 && (
         <div
           className="mx-4 mt-3 max-w-3xl border-l-2 border-flag pl-3 text-[13px] md:mx-7"
@@ -1142,6 +1146,7 @@ function RolesTab({ selected, onSelect }: { selected?: string; onSelect: (id?: s
                 <RolePanel
                   key={role.id}
                   role={role}
+                  allRoles={roles.data.items}
                   catalog={roles.data.permissions}
                   onDuplicate={() => {
                     setCopyOf(role);
@@ -1311,11 +1316,13 @@ function RoleForm({
 
 function RolePanel({
   role,
+  allRoles,
   catalog,
   onDuplicate,
   onDeleted,
 }: {
   role: AdminRole;
+  allRoles: AdminRole[];
   catalog: Permission[];
   onDuplicate: () => void;
   onDeleted: () => void;
@@ -1337,13 +1344,15 @@ function RolePanel({
     onSuccess: () => invalidateAll(qc),
   });
   const unassign = useMutation({ mutationFn: adminApi.unassign, onSuccess: () => invalidateAll(qc) });
+  const [warnings, setWarnings] = useState<SeparationWarning[]>([]);
   const assign = useMutation({
     mutationFn: () => {
       const [kind, id] = who.split(":");
       return adminApi.assign(role.id, kind === "g" ? { group_id: id } : { member_id: id });
     },
-    onSuccess: () => {
+    onSuccess: (r) => {
       setWho("");
+      setWarnings(r.warnings ?? []);
       invalidateAll(qc);
     },
   });
@@ -1395,6 +1404,8 @@ function RolePanel({
           <ErrorNote error={del.error} />
         </>
       )}
+      <RoleIncompatibility role={role} roles={allRoles} />
+      <SeparationWarnings warnings={warnings} />
       <section className="flex flex-col gap-2">
         <SectionTitle
           aside={

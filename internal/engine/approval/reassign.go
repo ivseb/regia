@@ -30,12 +30,11 @@ const approverLabelSQL = `
 	select coalesce(m.display_name, b.name, 'Gruppo ' || g0.name,
 	       case when st.approver_role_key is not null then coalesce(r.name, st.approver_role_key) || coalesce(' · ' || (
 	         select string_agg(coalesce(hm.display_name, 'gruppo ' || hg.name, hu.name), ', ' order by coalesce(hm.display_name, hg.name, hu.name))
-	         from role_assignments sh
+	         from signer_assignments(rq.element_id, r.id, coalesce(st.approver_level, 'element'), st.approver_level_unit_id) sh
 	         left join members hm on hm.tenant_id = sh.tenant_id and hm.id = sh.member_id
 	         left join groups hg on hg.tenant_id = sh.tenant_id and hg.id = sh.group_id
 	         left join org_units hu on hu.tenant_id = sh.tenant_id and hu.id = sh.holder_unit_id
-	         where sh.tenant_id = st.tenant_id and sh.element_id = rq.element_id and sh.role_id = r.id
-	           and assignment_active(sh.valid_from, sh.expires_at)), '') end,
+	         ), '') end,
 	       (select string_agg(pm.display_name, ', ' order by pm.display_name)
 	         from approval_step_members sm join members pm on pm.tenant_id = sm.tenant_id and pm.id = sm.member_id
 	         where sm.tenant_id = st.tenant_id and sm.step_id = st.id),
@@ -208,7 +207,7 @@ func (s *Service) fillReassign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	rows, err := tx.Query(ctx, `select st.id::text, st.decision = 'pending' and rq.status = 'pending',
 		coalesce(p.stage, ''), rq.subject, coalesce(et.key, ''), coalesce(rq.policy_id::text, ''),
-		st.reassigned_from, rb.display_name, st.reassigned_at, st.reassign_reason
+		st.reassigned_from, rb.display_name, st.reassigned_at, st.reassign_reason, st.approver_role_key is not null
 		from approval_steps st
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
 		left join approval_policies p on p.tenant_id = rq.tenant_id and p.id = rq.policy_id
@@ -220,7 +219,7 @@ func (s *Service) fillReassign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return err
 	}
 	type info struct {
-		open                   bool
+		open, byRole           bool
 		stage, subject, typeOf string
 		policyID               string
 		v                      StepView
@@ -230,7 +229,7 @@ func (s *Service) fillReassign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		var id string
 		var x info
 		if err := rows.Scan(&id, &x.open, &x.stage, &x.subject, &x.typeOf, &x.policyID,
-			&x.v.ReassignedFrom, &x.v.ReassignedBy, &x.v.ReassignedAt, &x.v.ReassignReason); err != nil {
+			&x.v.ReassignedFrom, &x.v.ReassignedBy, &x.v.ReassignedAt, &x.v.ReassignReason, &x.byRole); err != nil {
 			rows.Close()
 			return err
 		}
@@ -248,6 +247,7 @@ func (s *Service) fillReassign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			}
 			st.ReassignedFrom, st.ReassignedBy, st.ReassignedAt, st.ReassignReason = x.v.ReassignedFrom, x.v.ReassignedBy, x.v.ReassignedAt, x.v.ReassignReason
 			st.CanReassign = x.open && CanAdministerIn(scope, actor, x.policyID, x.stage, x.subject, x.typeOf)
+			st.CanRecompute = st.CanReassign && x.byRole
 		}
 	}
 	return nil

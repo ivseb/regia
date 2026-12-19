@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { OrgUnitNode } from "../../api";
 import { assignmentsApi, type AssignableRole, type HolderKind } from "../../assignmentsApi";
 import { EntitySelect, OptionSelect } from "../../select";
 import { ErrorNote } from "../../ui";
+import { separationApi } from "../../separationApi";
+import { SeparationWarnings } from "../SeparationWarnings";
 import { useT } from "../../i18n/react";
 import { Dialog } from "../work-ui";
 
@@ -21,19 +23,27 @@ export function AssignDialog({ unit, roles, admin, queryKey, onClose }: Props) {
   const [from, setFrom] = useState("");
   const [until, setUntil] = useState("");
   const [reason, setReason] = useState("");
+  const [override, setOverride] = useState("");
+  const input = {
+    role_id: role,
+    member_id: kind === "member" ? holder : undefined,
+    group_id: kind === "group" ? holder : undefined,
+    holder_unit_id: kind === "unit" ? holder : undefined,
+    holder_include_sub: kind === "unit" && holderSub,
+    only_this_unit: onlyHere,
+    from: from || undefined,
+    until: until || undefined,
+    reason: reason.trim(),
+  };
+  // Ruoli incompatibili: il server dice prima di salvare se l'incarico ne mette insieme due.
+  const check = useQuery({
+    queryKey: ["assignment-check", unit.id, role, kind, holder, holderSub, onlyHere],
+    queryFn: () => separationApi.preview(unit.id, input),
+    enabled: !!role && !!holder,
+  });
+  const blocked = check.data?.blocked ?? false;
   const save = useMutation({
-    mutationFn: () =>
-      assignmentsApi.assign(unit.id, {
-        role_id: role,
-        member_id: kind === "member" ? holder : undefined,
-        group_id: kind === "group" ? holder : undefined,
-        holder_unit_id: kind === "unit" ? holder : undefined,
-        holder_include_sub: kind === "unit" && holderSub,
-        only_this_unit: onlyHere,
-        from: from || undefined,
-        until: until || undefined,
-        reason: reason.trim(),
-      }),
+    mutationFn: () => assignmentsApi.assign(unit.id, input, blocked ? override.trim() : undefined),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey });
       onClose();
@@ -112,11 +122,34 @@ export function AssignDialog({ unit, roles, admin, queryKey, onClose }: Props) {
           <textarea className="field min-h-20" value={reason} onChange={(e) => setReason(e.target.value)} />
           <span className="text-xs text-muted">{t("assignments.reasonHint")}</span>
         </label>
+        {check.data && check.data.warnings.length > 0 && (
+          <div className="grid gap-2 sm:col-span-2">
+            <SeparationWarnings warnings={check.data.warnings} role={roles.find((r) => r.id === role)?.name} />
+            {!blocked && <p className="m-0 text-xs text-muted">{t("separation.warn.proceed")}</p>}
+            {blocked && !check.data.can_override && <p className="m-0 text-sm">{t("separation.blocked.cannot")}</p>}
+            {blocked && check.data.can_override && (
+              <label className="grid gap-1 text-sm">
+                {t("separation.blocked.override")}
+                <textarea className="field min-h-16" value={override} onChange={(e) => setOverride(e.target.value)} />
+                <span className="text-xs text-muted">{t("separation.blocked.overrideHelp")}</span>
+              </label>
+            )}
+          </div>
+        )}
         <div className="sm:col-span-2">
           <ErrorNote error={save.error} />
         </div>
         <div className="flex gap-2 sm:col-span-2">
-          <button className="btn btn-primary min-h-11" disabled={save.isPending || !role || !holder || !reason.trim()}>
+          <button
+            className="btn btn-primary min-h-11"
+            disabled={
+              save.isPending ||
+              !role ||
+              !holder ||
+              !reason.trim() ||
+              (blocked && (!check.data?.can_override || !override.trim()))
+            }
+          >
             {t("assignments.save")}
           </button>
           <button type="button" className="btn min-h-11" onClick={onClose}>

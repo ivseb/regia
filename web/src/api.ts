@@ -185,6 +185,8 @@ export type Step = {
   inline_decision: boolean;
   // Riassegnazione di un passo fermo (reassignApi.ts): chi guarda amministra l'iter e il passo è aperto.
   can_reassign?: boolean;
+  /** Il passo chiede un ruolo e chi lo amministra può ricalcolare chi firma dopo una riorganizzazione. */
+  can_recompute?: boolean;
   reassigned_from?: string | null;
   reassigned_by?: string | null;
   reassigned_at?: string | null;
@@ -1163,6 +1165,9 @@ export type GovBody = {
   secretary_away?: BodyAway;
   quorum: number | null;
   quorum_required: number;
+  /** I votanti attivi sono meno del quorum (per esempio dopo una sospensione). */
+  quorum_unreachable?: boolean;
+  active_voting?: number;
   /** La persona può modificare l'organo (portfolio.admin o responsabile dell'organo). */
   can_edit?: boolean;
   approval_limit_cents: number | null;
@@ -1321,7 +1326,7 @@ export type MeetingDetail = Omit<MeetingSummary, "items" | "decided"> & {
   /** Quante persone sono state avvisate dall'ultimo punto aggiunto. */
   notified?: number;
   attendance: { member_id: string; name: string; voting: boolean; present: boolean }[];
-  quorum: { required: number; present: number; voting: number; reached: boolean };
+  quorum: { required: number; present: number; voting: number; reached: boolean; unreachable?: boolean };
   minutes: string | null;
   minutes_draft: string;
   minutes_approved_at: string | null;

@@ -379,10 +379,12 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 				}
 				groupID = &a.Group
 			}
+			var level signerLevel
 			if a.Role != "" {
-				if n, err := holders(ctx, tx, el.ID, a.Role); err != nil {
+				var found bool
+				if level, found, err = findSignerLevel(ctx, tx, el.ID, a.Role); err != nil {
 					return "", false, err
-				} else if n == 0 {
+				} else if !found {
 					name, err := roleDisplayName(ctx, tx, a.Role)
 					if err != nil {
 						return "", false, err
@@ -392,8 +394,10 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 				}
 			}
 			if _, err := tx.Exec(ctx, `insert into approval_steps (tenant_id, id, request_id, ordinal, parallel_group,
-				approver_member_id, approver_body_id, approver_role_key, approver_group_id, mode, review_exclusions) values (app_tenant(), $1, $2, $3, $3, $4, $5, $6, $7, $8, $9::text[]::uuid[])`,
-				db.NewID(), reqID, i+1, sqlval.Nullable(a.Member), bodyID, sqlval.Nullable(a.Role), groupID, stepMode(st), st.excluded); err != nil {
+				approver_member_id, approver_body_id, approver_role_key, approver_group_id, mode, review_exclusions,
+				approver_level, approver_level_unit_id) values (app_tenant(), $1, $2, $3, $3, $4, $5, $6, $7, $8, $9::text[]::uuid[], $10, $11)`,
+				db.NewID(), reqID, i+1, sqlval.Nullable(a.Member), bodyID, sqlval.Nullable(a.Role), groupID, stepMode(st), st.excluded,
+				sqlval.Nullable(level.Level), sqlval.Nullable(level.UnitID)); err != nil {
 				return "", false, err
 			}
 		}
@@ -531,31 +535,18 @@ func matches(w When, f Facts) bool {
 	return true
 }
 
-func holders(ctx context.Context, tx pgx.Tx, elementID, role string) (int, error) {
-	var n int
-	err := tx.QueryRow(ctx, `select count(*) from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		where sh.element_id = $1 and r.key = $2 and assignment_active(sh.valid_from, sh.expires_at)`, elementID, role).Scan(&n)
-	return n, err
-}
-
 // candidatesSQL: membri che possono decidere un passo ($1 = id del passo), prima delle deleghe. Con l'ultimo
 // «except» chi ha già firmato un passo «devono firmare tutti» non lo firma due volte e non risulta più
 // tra chi deve decidere.
 const candidatesSQL = `
 	select st.approver_member_id from approval_steps st where st.id = $1 and st.approver_member_id is not null
 	union
-	select coalesce(sh.member_id, gm.member_id, um.member_id)
+	select sh.member_id
 	from approval_steps st
 	join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
 	join roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
-	join role_assignments sh on sh.tenant_id = st.tenant_id and sh.element_id = rq.element_id and sh.role_id = r.id
-		and assignment_active(sh.valid_from, sh.expires_at)
-	left join lateral group_effective_members(sh.group_id) gm(member_id) on true
-	left join unit_members um on um.tenant_id = sh.tenant_id and um.unit_id = sh.holder_unit_id
-		and (um.valid_to is null or um.valid_to >= current_date)
+	cross join lateral signer_holders(rq.element_id, r.id, coalesce(st.approver_level, 'element'), st.approver_level_unit_id) sh(member_id)
 	where st.id = $1
-	  and not exists (select 1 from approval_step_signatures sg where sg.step_id = st.id
-	    and (sg.member_id = sh.member_id or sg.member_id = um.member_id or sg.member_id in (select group_effective_members(sh.group_id))))
 	union
 	select bm.member_id from approval_steps st
 	cross join lateral body_effective_members(st.approver_body_id) bm
@@ -1021,7 +1012,9 @@ type StepView struct {
 	// organo vale l'impostazione dell'organo; negli altri casi è sempre vero.
 	InlineDecision bool `json:"inline_decision"`
 	// CanReassign e Reassigned…: riassegnazione di un passo fermo (reassign.go, fillReassign).
-	CanReassign    bool       `json:"can_reassign"`
+	CanReassign bool `json:"can_reassign"`
+	// CanRecompute: il passo chiede un ruolo e chi lo amministra può ricalcolare chi firma (signer_level.go).
+	CanRecompute   bool       `json:"can_recompute"`
 	ReassignedFrom *string    `json:"reassigned_from"` // chi decideva prima, come lo si leggeva
 	ReassignedBy   *string    `json:"reassigned_by"`   // nome di chi l'ha riassegnato
 	ReassignedAt   *time.Time `json:"reassigned_at"`

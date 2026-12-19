@@ -29,8 +29,7 @@ func signersLeft(ctx context.Context, tx pgx.Tx, stepID string) (int, error) {
 		from approval_steps st
 		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
 		join roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
-		join role_assignments sh on sh.tenant_id = st.tenant_id and sh.element_id = rq.element_id and sh.role_id = r.id
-			and assignment_active(sh.valid_from, sh.expires_at)
+		cross join lateral signer_assignments(rq.element_id, r.id, coalesce(st.approver_level, 'element'), st.approver_level_unit_id) sh
 		left join unit_members um on um.tenant_id = sh.tenant_id and um.unit_id = sh.holder_unit_id
 			and (um.valid_to is null or um.valid_to >= current_date)
 		where st.id = $1 and (sh.member_id is not null or sh.group_id is not null or um.member_id is not null)`, stepID)
