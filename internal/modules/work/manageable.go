@@ -249,7 +249,7 @@ func (s *Service) DeletionOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	} else if !ok {
 		return nil, engine.InvalidParams("validation.work.element_type_only", "element", map[string]any{"types": expandTypes(ctx, tx, []string{anyWork})}, "operazione possibile solo sul lavoro dei team")
 	}
-	out := &DeleteInfo{Allowed: actor.Has("element.write")}
+	out := &DeleteInfo{Allowed: engine.WritesOn(actor, el.UnitID, el.SharedWrite)}
 	if err := tx.QueryRow(ctx, `select (select count(*) from elements where parent_id = $1 and deleted_at is null)::int,
 		coalesce((select sum(minutes) from work_logs where element_id = $1), 0)::int,
 		(select count(*) from relations where (source_id = $1 or target_id = $1) and type_id <> (select id from relation_types where key = 'planned_in'))::int`, el.ID).

@@ -114,7 +114,7 @@ func (s *Service) LogTime(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 // canLog: chi può scrivere gli elementi, l'assegnatario, i membri del team dello spazio e, sulle
 // voci di piano dei progetti, i membri del team su cui sono pianificate.
 func canLog(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (bool, error) {
-	if (el.AssigneeID != nil && *el.AssigneeID == actor.MemberID) || actor.Has("element.write") {
+	if (el.AssigneeID != nil && *el.AssigneeID == actor.MemberID) || engine.WritesOn(actor, el.UnitID, el.SharedWrite) {
 		return true, nil
 	}
 	if ok, err := inTeam(ctx, tx, actor, el.SpaceID); err != nil || ok {

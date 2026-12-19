@@ -223,7 +223,7 @@ func (s *Service) FromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if req.TypeKey != RequestType {
 		return nil, false, engine.ErrNotFound
 	}
-	if !actor.Has("element.write") {
+	if !engine.WritesOn(actor, req.UnitID, req.SharedWrite) {
 		ok, err := engine.HasRoleWith(ctx, tx, req.ID, actor.MemberID, engine.CapCreatesProject)
 		if err != nil || !ok {
 			return nil, false, firstErr(err, engine.ErrForbidden)

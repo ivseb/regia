@@ -96,8 +96,8 @@ type ProgramSummary struct {
 var signalRank = map[string]int{"none": 0, "green": 1, "amber": 2, "red": 3}
 
 func canEditProgram(ctx context.Context, tx pgx.Tx, actor engine.Actor, programID string) (bool, error) {
-	if actor.Has("element.write") {
-		return true, nil
+	if ok, err := engine.WritesElement(ctx, tx, actor, programID); err != nil || ok {
+		return ok, err
 	}
 	return engine.HasRole(ctx, tx, programID, actor.MemberID, []string{RoleProgramManager, "pmo"})
 }

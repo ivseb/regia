@@ -170,10 +170,29 @@ func canManageSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID 
 	if scoped, allowed, err := deliveryAccess(ctx, tx, actor, spaceID); err != nil || scoped {
 		return allowed, err
 	}
-	if actor.Has("tenant.admin") || actor.Has(permArch) || actor.Has("element.write") {
+	if actor.Has("tenant.admin") || actor.Has(permArch) {
 		return true, nil
 	}
+	if ok, err := writesOnSpace(ctx, tx, actor, spaceID); err != nil || ok {
+		return ok, err
+	}
 	return leadsSpace(ctx, tx, actor, spaceID)
+}
+
+// writesOnSpace: element.write sull'organizzazione o sull'unità del team che lavora nello spazio (o su
+// un'unità sopra di lui): il PM di un reparto organizza il lavoro dei team del reparto.
+func writesOnSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
+	if actor.Has("element.write") {
+		return true, nil
+	}
+	units := actor.Units["element.write"]
+	if len(units) == 0 || spaceID == "" {
+		return false, nil
+	}
+	var ok bool
+	err := tx.QueryRow(ctx, `select exists (select from org_units where kind = 'team' and space_id = $1 and not archived
+		and id = any($2::uuid[]))`, spaceID, units).Scan(&ok)
+	return ok, err
 }
 
 // leadsSpace: l'attore è il responsabile dello spazio o il referente di un team che lo usa.
@@ -193,7 +212,11 @@ func canManageSprints(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceI
 	if scoped, allowed, err := deliveryAccess(ctx, tx, actor, spaceID); err != nil || scoped {
 		return allowed, err
 	}
-	if actor.Has("tenant.admin") || actor.Has("element.write") {
+	writes, err := writesOnSpace(ctx, tx, actor, spaceID)
+	if err != nil {
+		return false, err
+	}
+	if actor.Has("tenant.admin") || writes {
 		return canManageSpace(ctx, tx, actor, spaceID)
 	}
 	return leadsSpace(ctx, tx, actor, spaceID)
@@ -242,8 +265,8 @@ func canWork(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string)
 	if scoped, allowed, err := deliveryAccess(ctx, tx, actor, spaceID); err != nil || scoped {
 		return allowed, err
 	}
-	if actor.Has("element.write") {
-		return true, nil
+	if ok, err := writesOnSpace(ctx, tx, actor, spaceID); err != nil || ok {
+		return ok, err
 	}
 	if spaceID == "" {
 		return false, nil

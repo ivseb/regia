@@ -177,8 +177,8 @@ func (s *Service) CanRead(ctx context.Context, tx pgx.Tx, actor Actor, elementID
 		return ok, err
 	}
 	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from elements where id = $1 and reporter_id = $2)
-		or `+stakeholderOf("$1", "$2"), elementID, actor.MemberID).Scan(&ok)
+	err := tx.QueryRow(ctx, `select exists (select 1 from elements where id = $1 and (reporter_id = $2 or assignee_id = $2))
+		or $1 = any(signer_elements($2)) or `+stakeholderOf("$1", "$2"), elementID, actor.MemberID).Scan(&ok)
 	return ok, err
 }
 
@@ -641,13 +641,37 @@ func (s *Service) lockForWrite(ctx context.Context, tx pgx.Tx, actor Actor, elem
 // canWrite: con element.write si modifica; il segnalatore può correggere la propria
 // richiesta finché è in uno stato iniziale (categoria "todo").
 func canWrite(actor Actor, el *Element) bool {
-	if actor.Has("element.write") || (el.UnitID != nil && actor.HasOn("element.write", *el.UnitID)) {
-		return true
-	}
-	if slices.ContainsFunc(el.SharedWrite, func(u string) bool { return slices.Contains(actor.Reach["element.write"], u) }) {
+	if WritesOn(actor, el.UnitID, el.SharedWrite) {
 		return true
 	}
 	return el.ReporterID != nil && *el.ReporterID == actor.MemberID && el.StateCategory == "todo"
+}
+
+// WritesOn: element.write sull'organizzazione, sull'unità responsabile dell'elemento (o una sopra) o su
+// un'unità con cui è condiviso in collaborazione. È il controllo che i moduli usano al posto di
+// actor.Has("element.write") quando agiscono su un elemento preciso.
+func WritesOn(actor Actor, unitID *string, sharedWrite []string) bool {
+	if actor.Has("element.write") || (unitID != nil && actor.HasOn("element.write", *unitID)) {
+		return true
+	}
+	return slices.ContainsFunc(sharedWrite, func(u string) bool { return slices.Contains(actor.Reach["element.write"], u) })
+}
+
+// WritesElement: WritesOn per un elemento di cui si conosce solo l'id.
+func WritesElement(ctx context.Context, tx pgx.Tx, actor Actor, elementID string) (bool, error) {
+	if actor.Has("element.write") {
+		return true, nil
+	}
+	if len(actor.Units["element.write"]) == 0 || !IsUUID(elementID) {
+		return false, nil
+	}
+	var unit *string
+	var shared []string
+	err := tx.QueryRow(ctx, `select unit_id::text, shared_write::text[] from elements where id = $1`, elementID).Scan(&unit, &shared)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil && WritesOn(actor, unit, shared), err
 }
 
 func keys(m map[string]any) []string {

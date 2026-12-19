@@ -1506,14 +1506,15 @@ func buildBucket(pl *plan, bk *bucket, actor Actor, ids []string, mode textMode,
 
 // visibleWhere sono le condizioni di visibilità di un elemento con alias a (le stesse di
 // CanRead, in SQL): non cancellato né bozza, spazi riservati esclusi e, per chi non ha
-// element.read sull'organizzazione, solo ciò che ha aperto, ciò in cui ha un ruolo, gli spazi in
+// element.read sull'organizzazione, solo ciò che ha aperto, a cui è assegnato, che deve firmare, ciò in cui ha un ruolo, gli spazi in
 // cui ha un ruolo che concede la lettura, il perimetro dei suoi incarichi su unità e, se interno, le
 // unità aperte.
 func visibleWhere(sb *sqlb, a string, actor Actor, sc spaceScope) []string {
 	where := []string{a + ".deleted_at is null", "not " + a + ".is_draft"}
 	if !actor.Has("element.read") {
 		me := sb.arg(actor.MemberID)
-		own := a + ".reporter_id = " + me + "::uuid or " + stakeholderOf(a+".id", me+"::uuid")
+		own := a + ".reporter_id = " + me + "::uuid or " + a + ".assignee_id = " + me + "::uuid or " + stakeholderOf(a+".id", me+"::uuid") +
+			" or " + a + ".id = any((select signer_elements(" + me + "::uuid))::uuid[])"
 		if len(sc.granted) > 0 {
 			own += " or " + a + ".space_id = any(" + sb.arg(sc.granted) + "::uuid[])"
 		}

@@ -238,7 +238,7 @@ func (s *Service) CreateEpicFor(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if imp.TypeKey != ImpactType && imp.TypeKey != WorkPackageType {
 		return nil, engine.InvalidCode("validation.work.epic_from_impact", "impact", "l'epic si crea da un impatto")
 	}
-	if !actor.Has("element.write") {
+	if !engine.WritesOn(actor, imp.UnitID, imp.SharedWrite) {
 		ok, err := engine.HasRole(ctx, tx, imp.ID, actor.MemberID, []string{"team_lead", "technical_analyst", "demand_manager", "pmo", "project_manager"})
 		if err != nil || !ok {
 			return nil, firstErr(err, engine.ErrForbidden)
@@ -522,7 +522,7 @@ func (s *Service) DeliveryOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			}
 		}
 		if (el.TypeKey == ImpactType || agileWP) && len(ids) == 0 && (el.StateCategory == "in_progress" || el.StateCategory == "done") {
-			if actor.Has("element.write") {
+			if engine.WritesOn(actor, el.UnitID, el.SharedWrite) {
 				out.CanCreateEpic = true
 			} else if ok, err := engine.HasRole(ctx, tx, el.ID, actor.MemberID, []string{"team_lead", "technical_analyst", "demand_manager", "pmo", "project_manager"}); err != nil {
 				return nil, err

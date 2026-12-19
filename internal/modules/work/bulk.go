@@ -95,11 +95,11 @@ var kindOrder = map[string]int{BulkAssign: 0, BulkField: 1, BulkLabels: 2, BulkS
 
 // Bulk esegue i comandi sugli elementi.
 func (s *Service) Bulk(ctx context.Context, tx pgx.Tx, actor engine.Actor, in BulkInput) (*BulkResult, error) {
-	if !actor.Has("element.write") {
+	if !actor.HasSomewhere("element.write") {
 		// Il referente del team lavora sugli elementi del proprio spazio anche con il ruolo di
 		// lettura (canWork, controllato elemento per elemento da workItem); eliminare resta a chi
 		// può modificare gli elementi.
-		if !actor.Has("element.read") || slices.ContainsFunc(in.Commands, func(c BulkCommand) bool { return c.Kind == BulkDelete }) {
+		if !actor.HasSomewhere("element.read") || slices.ContainsFunc(in.Commands, func(c BulkCommand) bool { return c.Kind == BulkDelete }) {
 			return nil, engine.ErrForbidden
 		}
 	}
@@ -387,6 +387,9 @@ func (s *Service) bulkApply(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return []bulkChange{{Element: el.ID, Kind: BulkSprint, Before: before, After: after}}, desc, nil
 
 	case BulkDelete:
+		if !engine.WritesOn(actor, el.UnitID, el.SharedWrite) {
+			return nil, "", engine.ErrForbidden
+		}
 		if el.TypeKey == RequestType {
 			return nil, "", engine.InvalidCode("validation.work.bulk_delete_requests", "delete", "le richieste non si eliminano in blocco")
 		}

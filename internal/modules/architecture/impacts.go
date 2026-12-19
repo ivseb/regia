@@ -126,7 +126,7 @@ func (s *Service) request(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 
 // canAnalyse: chi può scrivere gli elementi o ha un ruolo di analisi sulla richiesta.
 func (s *Service) canAnalyse(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (bool, error) {
-	if actor.Has("element.write") {
+	if engine.WritesOn(actor, el.UnitID, el.SharedWrite) {
 		return true, nil
 	}
 	return engine.HasRole(ctx, tx, el.ID, actor.MemberID, analystRoles)

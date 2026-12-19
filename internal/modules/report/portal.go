@@ -1462,7 +1462,7 @@ func (s *Service) canEditFromPortal(ctx context.Context, tx pgx.Tx, actor engine
 	if el.StateCategory != "todo" {
 		return false, false, nil
 	}
-	if !actor.Has(rbac.ElementWrite) && (el.ReporterID == nil || *el.ReporterID != actor.MemberID) {
+	if !engine.WritesOn(actor, el.UnitID, el.SharedWrite) && (el.ReporterID == nil || *el.ReporterID != actor.MemberID) {
 		return false, false, nil
 	}
 	phases, _, err := s.eng.Phases(ctx, tx, el)

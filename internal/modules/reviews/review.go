@@ -519,7 +519,7 @@ func (s *Service) OpenManual(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 var analystRoles = []string{"demand_manager", "pmo", "project_manager", "architect", "technical_analyst"}
 
 func (s *Service) canOpen(ctx context.Context, tx pgx.Tx, actor engine.Actor, req *engine.Element, typ *ReviewType) (bool, error) {
-	if actor.Has("element.write") {
+	if engine.WritesOn(actor, req.UnitID, req.SharedWrite) {
 		return true, nil
 	}
 	if ok, err := engine.HasRole(ctx, tx, req.ID, actor.MemberID, analystRoles); err != nil || ok {

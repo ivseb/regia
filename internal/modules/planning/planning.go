@@ -101,8 +101,8 @@ func (s *Service) request(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 }
 
 func (s *Service) canPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID string) (bool, error) {
-	if actor.Has("element.write") {
-		return true, nil
+	if ok, err := engine.WritesElement(ctx, tx, actor, requestID); err != nil || ok {
+		return ok, err
 	}
 	return engine.HasRole(ctx, tx, requestID, actor.MemberID, analystRoles)
 }

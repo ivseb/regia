@@ -313,7 +313,7 @@ func (s *Service) UpdateData(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if el.TypeKey != TypeKey {
 		return engine.ErrNotFound
 	}
-	allowed := actor.Has("element.write")
+	allowed := engine.WritesOn(actor, el.UnitID, el.SharedWrite)
 	if !allowed {
 		if allowed, err = engine.HasRoleWith(ctx, tx, el.ID, actor.MemberID, engine.CapEditsDemand); err != nil {
 			return err

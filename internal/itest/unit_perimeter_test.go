@@ -88,6 +88,18 @@ func TestUnitAssignmentCoversItsSubtreeOnly(t *testing.T) {
 	if board := mario.doRaw("GET", "/api/v1/work/spaces/"+core+"/board", nil).body; !strings.Contains(board, key) {
 		t.Fatalf("la board del proprio team non mostra le sue story: %s", board)
 	}
+	// Il PM del reparto organizza il lavoro dei team del reparto: crea story e sprint; l'altro no.
+	mario.do("POST", "/api/v1/work/spaces/"+core+"/items", map[string]any{"type": "story", "title": "Bonifico ricorrente"}, http.StatusCreated)
+	laura.do("POST", "/api/v1/work/spaces/"+core+"/items", map[string]any{"type": "story", "title": "Intrusione"}, http.StatusForbidden)
+	today := time.Now().Format(time.DateOnly)
+	end := time.Now().AddDate(0, 0, 14).Format(time.DateOnly)
+	mario.do("POST", "/api/v1/work/spaces/"+core+"/sprints", map[string]any{"title": "Sprint 1", "start": today, "end": end}, http.StatusCreated)
+	laura.do("POST", "/api/v1/work/spaces/"+core+"/sprints", map[string]any{"title": "Sprint 2", "start": today, "end": end}, http.StatusForbidden)
+	// Una richiesta di cui il reparto è responsabile la modifica chi scrive sul reparto, non l'altro.
+	req := e.admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Pagamenti istantanei", "sponsor_id": e.admin.member}, http.StatusCreated)["id"].(string)
+	e.admin.do("PUT", "/api/v1/elements/"+req+"/unit", map[string]any{"unit_id": payments, "reason": "Richiesta del reparto"}, http.StatusNoContent)
+	mario.do("PATCH", "/api/v1/demand/requests/"+req, map[string]any{"estimate_low_cents": 1_000_000, "estimate_high_cents": 2_000_000}, http.StatusNoContent)
+	laura.do("PATCH", "/api/v1/demand/requests/"+req, map[string]any{"estimate_low_cents": 1_000_000}, http.StatusNotFound)
 }
 
 // Il responsabile di un reparto dà a un collega un ruolo delegabile sul suo reparto, con motivo e
@@ -374,3 +386,44 @@ func TestElementSharedWithUnit(t *testing.T) {
 		t.Fatalf("registro delle condivisioni: %d (%v)", logged, err)
 	}
 }
+
+// Incarichi impliciti: chi è assegnatario di un compito o designato in un passo di firma aperto vede
+// l'oggetto anche fuori dal suo perimetro, nella scheda e negli elenchi; chiuso il passo non lo vede più.
+func TestImplicitAssigneeAndSigner(t *testing.T) {
+	e := newTracEnv(t)
+	ctx := context.Background()
+	dept := e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Reparto contabilità", "kind": "department"}, http.StatusCreated)["id"].(string)
+	_, key := teamStory(t, e, "Contabili", dept, "Riconciliazione mensile")
+	signer := unitMember(t, e, "firmataria")
+	worker := unitMember(t, e, "esecutore")
+	id := e.admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["element"].(map[string]any)["id"].(string)
+	signer.do("GET", "/api/v1/elements/"+key, nil, http.StatusNotFound)
+	worker.do("GET", "/api/v1/elements/"+key, nil, http.StatusNotFound)
+
+	if _, err := testDB.Owner.Exec(ctx, `update elements set assignee_id = $1 where id = $2`, worker.member, id); err != nil {
+		t.Fatal(err)
+	}
+	worker.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)
+	if found := worker.doRaw("GET", "/api/v1/elements?q=Riconciliazione", nil).body; !strings.Contains(found, key) {
+		t.Fatalf("l'assegnatario non trova il suo compito: %s", found)
+	}
+
+	var req string
+	if err := testDB.Owner.QueryRow(ctx, `insert into approval_requests (tenant_id, element_id, stage, subject, status, requested_by)
+		values ($1, $2, 'Prova', 'phase_gate', 'pending', $3) returning id::text`, e.tenantID, id, e.admin.member).Scan(&req); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := testDB.Owner.Exec(ctx, `insert into approval_steps (tenant_id, request_id, ordinal, approver_member_id, decision)
+		values ($1, $2, 1, $3, 'pending')`, e.tenantID, req, signer.member); err != nil {
+		t.Fatal(err)
+	}
+	signer.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)
+	if found := signer.doRaw("GET", "/api/v1/elements?q=Riconciliazione", nil).body; !strings.Contains(found, key) {
+		t.Fatalf("chi firma non trova l'oggetto da firmare: %s", found)
+	}
+	if _, err := testDB.Owner.Exec(ctx, `update approval_requests set status = 'approved', closed_at = now() where id = $1`, req); err != nil {
+		t.Fatal(err)
+	}
+	signer.do("GET", "/api/v1/elements/"+key, nil, http.StatusNotFound)
+}
+

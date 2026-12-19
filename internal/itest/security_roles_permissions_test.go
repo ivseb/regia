@@ -208,8 +208,11 @@ func TestUsability5ContactFillsSprint(t *testing.T) {
 		t.Fatalf("la card non si è spostata: %v", mv)
 	}
 	lettore.do("POST", "/api/v1/work/spaces/WEB/board/move", map[string]any{"element": s2["id"], "column": col}, http.StatusForbidden)
-	// I comandi in blocco: sì, ma eliminare resta a chi modifica.
-	lead.do("POST", "/api/v1/work/bulk", map[string]any{"ids": []string{u5Str(s2, "id")}, "commands": []any{map[string]any{"kind": "delete"}}}, http.StatusForbidden)
+	// I comandi in blocco, eliminare compreso: il referente scrive sul suo team (ruolo implicito del
+	// responsabile d'unità); chi legge soltanto no.
+	del := map[string]any{"ids": []string{u5Str(s2, "id")}, "commands": []any{map[string]any{"kind": "delete"}}, "dry_run": true}
+	lead.do("POST", "/api/v1/work/bulk", del, http.StatusOK)
+	lettore.do("POST", "/api/v1/work/bulk", del, http.StatusForbidden)
 
 	// Lo sprint avviato per errore si annulla, con il motivo; gli elementi aperti tornano nel backlog.
 	lead.do("POST", "/api/v1/work/sprints/"+sprint+"/start", nil, http.StatusOK)

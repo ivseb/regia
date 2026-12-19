@@ -128,8 +128,8 @@ func (s *Service) request(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 var editorRoles = []string{"project_manager", "demand_manager", "pmo"}
 
 func (s *Service) canEdit(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string) (bool, error) {
-	if actor.Has(rbac.ElementWrite) {
-		return true, nil
+	if ok, err := engine.WritesElement(ctx, tx, actor, elementID); err != nil || ok {
+		return ok, err
 	}
 	return engine.HasRole(ctx, tx, elementID, actor.MemberID, editorRoles)
 }
