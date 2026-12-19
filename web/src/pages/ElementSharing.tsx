@@ -7,6 +7,7 @@ import { assignmentsApi, type ShareLevel } from "../assignmentsApi";
 import { EntitySelect } from "../select";
 import { ErrorNote } from "../ui";
 import { useT } from "../i18n/react";
+import { ViewersAt } from "./ViewersAt";
 
 type SectionProps = { title: string; open?: boolean; aside?: ReactNode; children: ReactNode };
 
@@ -73,6 +74,7 @@ export function ElementSharing({ refKey, Section }: { refKey: string; Section: C
             {t("assignments.sharing.add")}
           </button>
         ))}
+      <ViewersAt refKey={refKey} />
     </Section>
   );
 }

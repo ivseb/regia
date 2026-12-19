@@ -37,6 +37,9 @@ export function OrganizationNav() {
       <Link className={tabClass} to="/settings/people" search={{ tab: "objects" }}>
         {l("verify")}
       </Link>
+      <Link className={tabClass} to="/settings/organization/reorgs">
+        {t("reorg.title")}
+      </Link>
     </nav>
   );
 }

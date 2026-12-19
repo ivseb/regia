@@ -1,0 +1,127 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { reorgApi, type Reorg } from "../../reorgApi";
+import { ErrorNote } from "../../ui";
+import { useT } from "../../i18n/react";
+import { fmtDate } from "../../i18n/format";
+import { OrganizationNav } from "./OrganizationNav";
+import { ReorgEditor } from "./ReorgEditor";
+import { ReorgPreview } from "./ReorgPreview";
+
+// Riorganizzazioni dell'albero: si preparano in bozza, si guarda chi guadagna e chi perde accesso, si
+// programmano per una data. Il giro periodico le applica in quel giorno; con la data di oggi subito.
+export function Reorgs() {
+  const t = useT();
+  const list = useQuery({ queryKey: ["reorgs"], queryFn: reorgApi.list });
+  const [editing, setEditing] = useState<Reorg | "new" | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const items = list.data?.items ?? [];
+  return (
+    <div className="grid gap-4">
+      <OrganizationNav />
+      <header className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-semibold">{t("reorg.title")}</h1>
+          <p className="text-sm text-muted">{t("reorg.intro")}</p>
+        </div>
+        <button className="btn btn-primary min-h-11" onClick={() => setEditing("new")}>
+          {t("reorg.new")}
+        </button>
+      </header>
+      <ErrorNote error={list.error} />
+      {items.length === 0 && !list.isLoading && <p className="text-sm text-muted">{t("reorg.none")}</p>}
+      <ul className="grid gap-2">
+        {items.map((r) => (
+          <ReorgRow
+            key={r.id}
+            reorg={r}
+            open={open === r.id}
+            onToggle={() => setOpen(open === r.id ? null : r.id)}
+            onEdit={() => setEditing(r)}
+          />
+        ))}
+      </ul>
+      {editing && (
+        <ReorgEditor
+          reorg={editing === "new" ? undefined : editing}
+          onClose={() => setEditing(null)}
+          onSaved={(id) => {
+            setEditing(null);
+            setOpen(id);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ReorgRow({
+  reorg,
+  open,
+  onToggle,
+  onEdit,
+}: {
+  reorg: Reorg;
+  open: boolean;
+  onToggle: () => void;
+  onEdit: () => void;
+}) {
+  const t = useT();
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: ["reorgs"] });
+  const schedule = useMutation({ mutationFn: () => reorgApi.schedule(reorg.id), onSuccess: done });
+  const cancel = useMutation({ mutationFn: () => reorgApi.cancel(reorg.id), onSuccess: done });
+  const live = reorg.status === "draft" || reorg.status === "scheduled";
+  return (
+    <li className="rounded-lg border border-hair p-3">
+      <button
+        type="button"
+        className="flex w-full flex-wrap items-baseline justify-between gap-2 text-left"
+        aria-expanded={open}
+        onClick={onToggle}
+      >
+        <span className="font-semibold">{reorg.title}</span>
+        <span className="text-sm text-muted">
+          {t(`reorg.status.${reorg.status}`)} · {fmtDate(reorg.effective_on)}
+        </span>
+      </button>
+      {open && (
+        <div className="mt-3 grid gap-3">
+          {reorg.note && <p className="text-sm">{reorg.note}</p>}
+          <ul className="grid gap-1 text-sm">
+            {reorg.moves.map((m) => (
+              <li key={m.unit_id}>
+                {m.close
+                  ? t("reorg.moveClose", { unit: m.unit_name ?? "" })
+                  : t("reorg.moveTo", { unit: m.unit_name ?? "", parent: m.new_parent_name || t("reorg.top") })}
+              </li>
+            ))}
+          </ul>
+          {reorg.status === "draft" && <ReorgPreview id={reorg.id} />}
+          <ErrorNote error={schedule.error ?? cancel.error} />
+          {live && (
+            <div className="flex flex-wrap gap-2">
+              {reorg.status === "draft" && (
+                <>
+                  <button
+                    className="btn btn-primary min-h-11"
+                    disabled={schedule.isPending}
+                    onClick={() => schedule.mutate()}
+                  >
+                    {t("reorg.schedule")}
+                  </button>
+                  <button className="btn min-h-11" onClick={onEdit}>
+                    {t("reorg.edit")}
+                  </button>
+                </>
+              )}
+              <button className="btn min-h-11" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+                {t("reorg.cancel")}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}

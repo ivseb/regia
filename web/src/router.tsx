@@ -283,6 +283,12 @@ const orgConfigRoute = createRoute({
   path: "/settings/organization",
   component: OrgConfig,
 });
+const Reorgs = lazyRouteComponent(() => import("./pages/organization/Reorgs"), "Reorgs");
+const reorgsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/organization/reorgs",
+  component: Reorgs,
+});
 // Valutazioni con questionari (piano, passo 4): si caricano alla prima visita.
 const ReviewInbox = lazyRouteComponent(() => import("./pages/Reviews"), "ReviewInbox");
 const ReviewPage = lazyRouteComponent(() => import("./pages/Reviews"), "ReviewPage");
@@ -2053,6 +2059,7 @@ export const router = createRouter({
     financeRoute,
     budgetRoute,
     orgConfigRoute,
+    reorgsRoute,
     calendarsRoute,
     criticalityConfigRoute,
     standardModelsRoute,

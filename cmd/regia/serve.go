@@ -25,6 +25,7 @@ import (
 	"regia/internal/modules/grc"
 	"regia/internal/modules/importer"
 	"regia/internal/modules/knowledge"
+	"regia/internal/modules/reorg"
 	"regia/internal/modules/report"
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/reviews"
@@ -202,6 +203,8 @@ func cmdServe(ctx context.Context, args []string) error {
 	go kbSvc.RunReminders(ctx, rt.db, time.Hour, log)
 	// Revisione degli accessi: scadenze, promemoria delle campagne, segnalazioni all'IdP verificate.
 	go apiSrv.Access().Run(ctx, 15*time.Minute, log)
+	// Riorganizzazioni programmate: si applicano nel giorno di efficacia.
+	go reorg.RunDue(ctx, rt.db, 15*time.Minute, log)
 	go riskSvc.RunDeadlines(ctx, rt.db, 15*time.Minute, log)
 	// Esiti promessi dagli organi (agenda prenotabile): sollecito il giorno prima e il giorno dopo.
 	go apiSrv.Governance().RunBookingReminders(ctx, rt.db, 15*time.Minute, log)
