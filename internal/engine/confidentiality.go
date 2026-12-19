@@ -16,7 +16,8 @@ import (
 // Ogni elemento riservato, e ogni suo discendente, porta in elements.confidential_root_id la
 // richiesta marcata da cui dipende (la mantengono i trigger della migrazione). La vedono sempre:
 // chi l'ha creata o segnalata, i suoi stakeholder, le persone e i gruppi dell'elenco,
-// l'amministratore ("*", tenant.admin) e l'auditor (audit.read).
+// l'amministratore ("*", tenant.admin) e l'auditor (audit.read). L'amministratore fuori dal pubblico apre
+// la scheda d'ufficio, con una motivazione (confidential_admin.go).
 // Una parte condivisa con un'unità si apre anche a chi legge nell'unità (conf_shared_ok), con ciò che contiene:
 // la radice e le parti accanto restano riservate.
 //

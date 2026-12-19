@@ -9,15 +9,17 @@ import { Dialog } from "./work-ui";
 export function ByAdminDialog() {
   const t = useT();
   const [who, setWho] = useState<string | null>(null);
+  const [action, setAction] = useState<string | undefined>();
   const [reason, setReason] = useState("");
   const resolver = useRef<((r: string | null) => void) | null>(null);
   useEffect(() => {
     setByAdminAsker(
-      (w) =>
+      (w, a) =>
         new Promise<string | null>((resolve) => {
           resolver.current?.(null);
           resolver.current = resolve;
           setReason("");
+          setAction(a);
           setWho(w);
         }),
     );
@@ -40,7 +42,11 @@ export function ByAdminDialog() {
         }}
       >
         <p className="m-0 border-l-[3px] border-flag pl-3 text-[13.5px]">
-          {who ? t("byAdmin.dialog.inPlaceOf", { who }) : t("byAdmin.dialog.generic")}
+          {action === "confidential.read"
+            ? t("byAdmin.dialog.confidentialRead", { who })
+            : who
+              ? t("byAdmin.dialog.inPlaceOf", { who })
+              : t("byAdmin.dialog.generic")}
         </p>
         <label className="flex flex-col gap-1">
           <span className="label">{t("byAdmin.dialog.reason")}</span>

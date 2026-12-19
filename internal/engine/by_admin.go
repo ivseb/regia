@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"strings"
 
@@ -66,6 +67,17 @@ func ErrByAdminReason(inPlaceOf string) error {
 		"agisci d'ufficio %s: scrivi perché, resta nella storia e lo legge chi avrebbe dovuto agire", instead)
 }
 
+// errByAdminReasonFor è ErrByAdminReason con l'azione, perché il dialogo dica cosa si fa (aprire una riservata non è
+// «agire al posto di qualcuno»).
+func errByAdminReasonFor(action, inPlaceOf string) error {
+	err := ErrByAdminReason(inPlaceOf)
+	var ve *ValidationError
+	if errors.As(err, &ve) {
+		ve.Params["action"] = action
+	}
+	return err
+}
+
 // AlPostoDi è «al posto di …» in italiano (per il dettaglio dell'errore), con la preposizione articolata se chi avrebbe dovuto agire
 // comincia con l'articolo («al posto del team Sicurezza: Giulia Sala», «al posto di chi fa sicurezza»).
 func AlPostoDi(who string) string {
@@ -84,7 +96,7 @@ func RecordByAdmin(ctx context.Context, tx pgx.Tx, actor Actor, b ByAdmin) error
 		reason = ByAdminReasonOf(ctx)
 	}
 	if b.NeedReason && reason == "" {
-		return ErrByAdminReason(b.InPlaceOf)
+		return errByAdminReasonFor(b.Action, b.InPlaceOf)
 	}
 	if b.Once && b.ElementID != "" {
 		var seen bool

@@ -221,6 +221,10 @@ func (s *Server) getType(w http.ResponseWriter, r *http.Request, p *auth.Princip
 func (s *Server) getElement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var out elementDetail
 	actor := actorOf(r, p)
+	if err := s.confAdminOpen(r, p, actor); err != nil {
+		s.engineError(w, r, err)
+		return
+	}
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		ctx := r.Context()
 		el, err := s.eng.Get(ctx, tx, actor, r.PathValue("ref"))
@@ -564,4 +568,27 @@ func (s *Server) setConfidential(w http.ResponseWriter, r *http.Request, p *auth
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// confAdminOpen: chi amministra e apre una richiesta riservata di cui non è nel pubblico lo fa d'ufficio,
+// con una motivazione, la prima volta (engine/confidential_admin.go).
+func (s *Server) confAdminOpen(r *http.Request, p *auth.Principal, actor engine.Actor) error {
+	if !engine.ActsAsAdmin(actor) {
+		return nil
+	}
+	var rootID, rootKey string
+	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		el, err := s.eng.Get(r.Context(), tx, actor, r.PathValue("ref"))
+		if err != nil {
+			return nil // l'errore lo dà la lettura vera
+		}
+		rootID, rootKey, err = engine.ConfAdminPending(r.Context(), tx, actor, el.ID)
+		return err
+	})
+	if err != nil || rootID == "" {
+		return err
+	}
+	return s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		return engine.RecordConfAdminRead(r.Context(), tx, actor, rootID, rootKey)
+	})
 }

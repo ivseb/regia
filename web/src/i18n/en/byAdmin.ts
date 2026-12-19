@@ -8,6 +8,8 @@ export default {
     "You are acting as administrator in place of whoever has to do it — {who}. Write why: it stays in the history and whoever had to act gets a notice.",
   "byAdmin.dialog.generic":
     "You are acting as administrator in place of whoever has to do it. Write why: it stays in the history.",
+  "byAdmin.dialog.confidentialRead":
+    "“{who}” is confidential and you are not among the people who see it: you open it ex officio, as an administrator. Write why: it stays in the history and another administrator reviews it.",
   "byAdmin.dialog.reason": "Why you act as administrator",
   "byAdmin.dialog.go": "Confirm as administrator",
   "byAdmin.dialog.cancel": "Cancel",
@@ -31,6 +33,7 @@ export default {
   "byAdmin.history.reason": "{line}: “{reason}”",
   "byAdmin.history.state":
     "moved as administrator from {from} to {to}, past the checks that were not met ({gates}): “{comment}”",
+  "byAdmin.azione.confidential.read": "opened the confidential request",
   "byAdmin.azione.generic": "acted",
   "byAdmin.azione.review.answer": "filled in the questionnaire",
   "byAdmin.azione.review.decide": "decided the outcome",
