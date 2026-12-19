@@ -62,9 +62,8 @@ Il gancio lo collega `api.New` con `Auth.SetOIDCHook`.
   - `Assign` e `Unassign` (letto prima di togliere);
   - `CreateRole`, `UpdateRole` (prima e dopo), `DeleteRole`;
   - `AddMember`, con i ruoli e i gruppi scelti.
-- `canGrantGroups(gruppi)` usa i ruoli dei gruppi e, con l'ereditarietà, dei loro antenati. Vale per:
+- `canGrantGroups(gruppi)` usa i ruoli dei gruppi. Vale per:
   - `AddGroupMember`, `RemoveGroupMember`, `DeleteGroup`;
-  - il cambio del padre (vecchio e nuovo padre, solo con l'ereditarietà accesa);
   - `CreateMapping`, `DeleteMapping`, `DeleteIdPGroup`.
 - `canActOn(membro)` chiede di avere almeno i permessi del membro su cui si agisce. Vale per `Suspend`, `Reactivate`, `UpdateMember` (tipo), `PasswordLink`, `ResendInvitation` e `ResetMFA`.
 - Errore: 403 `admin.escalation`, con i permessi mancanti nel `detail`.

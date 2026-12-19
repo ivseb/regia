@@ -536,25 +536,15 @@ func (s *Server) adminSecurity(w http.ResponseWriter, r *http.Request, p *auth.P
 
 func (s *Server) adminSetSecurity(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
-		MFAPolicy        string `json:"mfa_policy"`
-		GroupInheritance *bool  `json:"group_inheritance"`
+		MFAPolicy string `json:"mfa_policy"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	var closed int64
-	var err error
-	if in.GroupInheritance != nil {
-		if err = s.adm.admin.SetGroupInheritance(r.Context(), adminActor(r, p), *in.GroupInheritance); err != nil {
-			s.adminError(w, r, err)
-			return
-		}
-	}
-	if in.MFAPolicy != "" || in.GroupInheritance == nil {
-		if closed, err = s.adm.admin.SetSecurity(r.Context(), adminActor(r, p), in.MFAPolicy); err != nil {
-			s.adminError(w, r, err)
-			return
-		}
+	closed, err := s.adm.admin.SetSecurity(r.Context(), adminActor(r, p), in.MFAPolicy)
+	if err != nil {
+		s.adminError(w, r, err)
+		return
 	}
 	sec, err := s.adm.admin.GetSecurity(r.Context(), p.TenantID)
 	if err != nil {

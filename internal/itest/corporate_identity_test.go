@@ -72,10 +72,6 @@ func TestClosedEscalation(t *testing.T) {
 	e.admin.do("POST", "/api/v1/admin/roles/"+adminRole+"/assignments", map[string]any{"group_id": g}, http.StatusCreated)
 	errCode(t, d, "POST", "/api/v1/admin/groups/"+g+"/members", map[string]any{"member_id": d.member}, http.StatusForbidden)
 	errCode(t, d, "POST", "/api/v1/admin/members", map[string]any{"email": e.email("viagruppo"), "mode": "invite", "group_ids": []string{g}}, http.StatusForbidden)
-	// Con l'ereditarietà, spostare un gruppo sotto quello degli amministratori darebbe i suoi ruoli.
-	figlio := d.do("POST", "/api/v1/admin/groups", map[string]any{"name": "Figlio " + e.slug}, http.StatusCreated)["id"].(string)
-	d.do("POST", "/api/v1/admin/groups/"+figlio+"/members", map[string]any{"member_id": d.member}, http.StatusNoContent)
-	errCode(t, d, "PATCH", "/api/v1/admin/groups/"+figlio, map[string]any{"name": "Figlio " + e.slug, "parent_id": g}, http.StatusForbidden)
 
 	// Ruoli personalizzati: niente permessi che non si hanno, né in creazione né in modifica.
 	errCode(t, d, "POST", "/api/v1/admin/roles", map[string]any{"name": "Revisore", "permissions": []string{"audit.read"}}, http.StatusForbidden)

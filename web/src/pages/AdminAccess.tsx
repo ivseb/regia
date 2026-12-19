@@ -1,7 +1,6 @@
-// Persone e accessi: da dove arrivano i permessi di un membro (catena gruppo -> ruolo ->
-// permesso) e l'opzione del tenant che li propaga lungo la gerarchia dei gruppi.
+// Persone e accessi: da dove arrivano i permessi di un membro (gruppo -> ruolo -> permesso).
 import { Fragment } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { adminApi, type AccessGrant } from "../adminApi";
 import { ErrorNote, SectionTitle } from "../ui";
 import { Tag } from "./adminUi";
@@ -15,12 +14,9 @@ const SOURCE: Record<AccessGrant["source"], string> = {
   get group() {
     return tr("settings.adminAccess.source.group");
   },
-  get inherited() {
-    return tr("settings.adminAccess.source.inherited");
-  },
 };
 
-/** Catena "Squadra → Dipartimento → ruolo", leggibile anche a 375 px (va a capo). */
+/** Percorso "Squadra → ruolo", leggibile anche a 375 px (va a capo). */
 function Chain({ g }: { g: AccessGrant }) {
   const t = useT();
   const steps = g.source === "direct" ? [tr("settings.adminAccess.personCap")] : g.chain;
@@ -56,16 +52,13 @@ export function AccessExplainSection({ id }: { id: string }) {
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle>{t("settings.adminAccess.whereDoTheyComeFrom")}</SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">
-        {x.inheritance ? t("settings.adminAccess.rolesOfA") : t("settings.adminAccess.rolesOfA2")}
-      </p>
       <ul className="m-0 flex list-none flex-col p-0">
         {x.grants.map((g, i) => (
           <li key={i} className="flex flex-col gap-0.5 border-b border-hair py-1.5">
             <Chain g={g} />
             <span className="text-[12px] text-muted">
               {SOURCE[g.source]}
-              {g.source !== "direct" && g.chain.length > 0 ? ` ${g.chain[g.chain.length - 1]}` : ""}
+              {g.source !== "direct" && g.chain.length > 0 ? ` ${g.chain[0]}` : ""}
             </span>
           </li>
         ))}
@@ -101,39 +94,6 @@ export function AccessExplainSection({ id }: { id: string }) {
           </ul>
         </details>
       )}
-    </section>
-  );
-}
-
-export function GroupInheritanceSection() {
-  const t = useT();
-  const qc = useQueryClient();
-  const sec = useQuery({ queryKey: ["admin-security"], queryFn: adminApi.security });
-  const set = useMutation({
-    mutationFn: (on: boolean) => adminApi.setGroupInheritance(on),
-    onSuccess: (r) => {
-      qc.setQueryData(["admin-security"], r.security);
-      qc.invalidateQueries({ queryKey: ["admin-member-access"] });
-    },
-  });
-  const on = sec.data?.group_inheritance ?? true;
-  return (
-    <section className="flex flex-col gap-2">
-      <SectionTitle>{t("settings.adminAccess.permissionsAlongGroups")}</SectionTitle>
-      <label className="flex items-start gap-2">
-        <input
-          type="checkbox"
-          className="mt-0.5"
-          checked={on}
-          disabled={!sec.data || set.isPending}
-          onChange={(e) => set.mutate(e.target.checked)}
-        />
-        <span>
-          <span className="font-medium">{t("settings.adminAccess.rolesOfA3")}</span>
-          <span className="block text-[12.5px] text-muted">{t("settings.adminAccess.aRoleGivenTo")}</span>
-        </span>
-      </label>
-      <ErrorNote error={sec.error ?? set.error} />
     </section>
   );
 }

@@ -13,8 +13,8 @@ Parte della configurazione delegata (terza ondata). Una richiesta, e ciò che ne
 ## Chi vede una richiesta riservata
 
 Sempre:
-- chi l'ha creata (`elements.reporter_id`, `created_by`) e i suoi stakeholder (persone, o gruppi con ereditarietà);
-- le persone e i gruppi dell'elenco (`element_visibility`, tabella dalla 0001; i gruppi con ereditarietà via `member_groups`);
+- chi l'ha creata (`elements.reporter_id`, `created_by`) e i suoi incarichi sull'elemento (persone, gruppi o unità);
+- le persone e i gruppi dell'elenco (`element_visibility`; i gruppi via `member_groups`);
 - l'amministratore (`*` o `tenant.admin`) e l'auditor (`audit.read`).
 
 Chi la vede e può modificarla (`element.write`, o il segnalatore finché è in uno stato iniziale), più l'amministratore, la marca e cambia l'elenco (`Service.SetConfidential`). **Smarcare è più stretto** (`confCanRemove`, `can_remove` nel dettaglio): chi l'ha messa (l'attore dell'ultima voce di storia `change = on`), il responsabile dell'elemento (l'assegnatario, o chi ha sull'elemento un ruolo di `correctionRoles`) e l'amministratore. Chi marca resta nell'elenco se altrimenti perderebbe la vista. Ogni cambio scrive l'audit `element.confidential` e la storia (`activities.kind = 'confidential'`, `added.change` = `on`, `list` o `off`).

@@ -154,16 +154,14 @@ func (s *Service) RenameStakeholderRole(ctx context.Context, a Actor, id, name s
 type Security struct {
 	MFAPolicy string     `json:"mfa_policy"` // off | admins | all
 	UpdatedAt *time.Time `json:"updated_at"`
-	// GroupInheritance: i ruoli di un gruppo valgono anche per i membri dei sottogruppi.
-	GroupInheritance bool `json:"group_inheritance"`
 	// Quanti membri attivi con password non hanno ancora l'MFA (tra quelli a cui si applica).
 	PendingMFA int `json:"pending_mfa"`
 }
 
 func (s *Service) GetSecurity(ctx context.Context, tenantID string) (*Security, error) {
-	out := &Security{MFAPolicy: "off", GroupInheritance: true}
+	out := &Security{MFAPolicy: "off"}
 	err := s.read(ctx, tenantID, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, "select mfa_policy, updated_at, group_inheritance from tenant_security").Scan(&out.MFAPolicy, &out.UpdatedAt, &out.GroupInheritance)
+		err := tx.QueryRow(ctx, "select mfa_policy, updated_at from tenant_security").Scan(&out.MFAPolicy, &out.UpdatedAt)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
@@ -208,32 +206,6 @@ func (s *Service) SetSecurity(ctx context.Context, a Actor, policy string) (int6
 		return a.audit(ctx, tx, "tenant.security.update", "tenant", a.TenantID, map[string]any{"mfa_policy": policy, "from": before, "sessions_closed": closed})
 	})
 	return closed, err
-}
-
-// SetGroupInheritance attiva o spegne la propagazione dei ruoli lungo la gerarchia dei gruppi.
-// I permessi si leggono a ogni richiesta, quindi l'effetto è immediato.
-func (s *Service) SetGroupInheritance(ctx context.Context, a Actor, on bool) error {
-	return s.tx(ctx, a, func(tx pgx.Tx) error {
-		before := true
-		if err := tx.QueryRow(ctx, "select group_inheritance from tenant_security for update").Scan(&before); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-		if before == on {
-			return nil
-		}
-		if _, err := tx.Exec(ctx, `insert into tenant_security (tenant_id, group_inheritance, updated_at, updated_by) values (app_tenant(), $1, now(), $2)
-			on conflict (tenant_id) do update set group_inheritance = excluded.group_inheritance, updated_at = now(), updated_by = excluded.updated_by`,
-			on, sqlval.NullableTrim(a.MemberID)); err != nil {
-			return err
-		}
-		if !on {
-			// Spegnendola un amministratore potrebbe restare senza ruolo: ne deve restare uno.
-			if err := ensureAdmin(ctx, tx); err != nil {
-				return err
-			}
-		}
-		return a.audit(ctx, tx, "tenant.security.update", "tenant", a.TenantID, map[string]any{"group_inheritance": on, "from": before})
-	})
 }
 
 // StakeholderRoleBodyKinds elenca i tipi di organo (non archiviato) per la scelta di «Chi lo nomina».

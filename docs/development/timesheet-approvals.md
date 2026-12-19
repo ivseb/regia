@@ -37,7 +37,7 @@ gli amministratori del tempo decidono sempre; se lo sono diventati dopo l'invio,
 entrano nell'insieme.
 
 Le settimane già inviate prima della migrazione ricevono la richiesta nella migrazione stessa (ruoli assegnati
-direttamente o tramite gruppo, senza l'ereditarietà tra gruppi). Se una settimana inviata risultasse senza
+direttamente o tramite gruppo). Se una settimana inviata risultasse senza
 richiesta, `DecideWeek` la apre al momento.
 
 ## Notifiche

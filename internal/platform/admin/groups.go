@@ -9,11 +9,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/db"
-	"regia/internal/platform/sqlval"
 )
 
-// Gruppi: insiemi di membri a cui dare ruoli e ruoli sugli oggetti. La gerarchia
-// (parent_id) organizza l'elenco; i permessi non si ereditano dal gruppo padre.
+// Gruppi: elenchi piatti di membri a cui dare ruoli e ruoli sugli oggetti.
 // "Tutti i membri" è di sistema: lo popola l'app e non si modifica.
 
 // GroupUsage dice dove il gruppo è usato: le regole dei processi lo citano per nome,
@@ -43,10 +41,9 @@ func (u GroupUsage) blocking() []string {
 
 // Group è un gruppo con membri, ruoli e utilizzi.
 type Group struct {
-	ID       string  `json:"id"`
-	Name     string  `json:"name"`
-	ParentID *string `json:"parent_id"`
-	System   bool    `json:"system"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	System bool   `json:"system"`
 	// IdPManaged: destinazione di una mappatura dell'IdP, appartenenza in sola lettura.
 	IdPManaged bool       `json:"idp_managed"`
 	Members    []Holder   `json:"members"`
@@ -90,7 +87,7 @@ func (s *Service) ListGroups(ctx context.Context, tenantID string) ([]Group, err
 	out := []Group{}
 	err := s.read(ctx, tenantID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			select g.id, g.name, g.parent_id, g.system_kind is not null, g.created_at,
+			select g.id, g.name, g.system_kind is not null, g.created_at,
 			  exists (select 1 from idp_group_mappings mp where mp.group_id = g.id),
 			  coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'name', m.display_name, 'status', m.status, 'assignment_id', '') order by lower(m.display_name))
 			            from group_members gm join members m on m.tenant_id = gm.tenant_id and m.id = gm.member_id
@@ -108,7 +105,7 @@ func (s *Service) ListGroups(ctx context.Context, tenantID string) ([]Group, err
 		for rows.Next() {
 			var g Group
 			var members, roles, procs, teams, bodies []byte
-			if err := rows.Scan(&g.ID, &g.Name, &g.ParentID, &g.System, &g.Created, &g.IdPManaged, &members, &roles,
+			if err := rows.Scan(&g.ID, &g.Name, &g.System, &g.Created, &g.IdPManaged, &members, &roles,
 				&procs, &teams, &bodies, &g.Usage.Elements, &g.Usage.Approvals); err != nil {
 				return err
 			}
@@ -135,36 +132,7 @@ func groupUsage(ctx context.Context, tx pgx.Tx, id string) (name string, system 
 
 // GroupInput crea o modifica un gruppo.
 type GroupInput struct {
-	Name     string  `json:"name"`
-	ParentID *string `json:"parent_id"`
-}
-
-func (s *Service) checkParent(ctx context.Context, tx pgx.Tx, id string, parent *string) error {
-	if parent == nil || *parent == "" {
-		return nil
-	}
-	if !ValidID(*parent) {
-		return invalid("parent_id", "gruppo padre inesistente")
-	}
-	if *parent == id {
-		return invalid("parent_id", "un gruppo non può stare sotto sé stesso")
-	}
-	// Niente cicli: risalendo dal padre non si deve incontrare il gruppo.
-	var cycle, found bool
-	if err := tx.QueryRow(ctx, `with recursive up as (
-			select id, parent_id, 1 as depth from groups where id = $1
-			union all
-			select g.id, g.parent_id, up.depth + 1 from groups g join up on g.id = up.parent_id where up.depth < 50)
-		select exists (select 1 from up where id = $2), exists (select 1 from up)`, *parent, sqlval.NullableTrim(id)).Scan(&cycle, &found); err != nil {
-		return err
-	}
-	if !found {
-		return invalid("parent_id", "gruppo padre inesistente")
-	}
-	if cycle {
-		return invalid("parent_id", "il gruppo padre scelto sta già sotto questo gruppo")
-	}
-	return nil
+	Name string `json:"name"`
 }
 
 // CreateGroup crea un gruppo.
@@ -175,25 +143,18 @@ func (s *Service) CreateGroup(ctx context.Context, a Actor, in GroupInput) (stri
 	}
 	id := db.NewID()
 	err := s.tx(ctx, a, func(tx pgx.Tx) error {
-		if err := s.checkParent(ctx, tx, id, in.ParentID); err != nil {
-			return err
-		}
-		parent := in.ParentID
-		if parent != nil && *parent == "" {
-			parent = nil
-		}
-		if _, err := tx.Exec(ctx, "insert into groups (tenant_id, id, name, parent_id) values (app_tenant(), $1, $2, $3)", id, in.Name, parent); err != nil {
+		if _, err := tx.Exec(ctx, "insert into groups (tenant_id, id, name) values (app_tenant(), $1, $2)", id, in.Name); err != nil {
 			if isUnique(err) {
 				return invalid("name", "esiste già un gruppo con questo nome")
 			}
 			return err
 		}
-		return a.audit(ctx, tx, "group.create", "group", id, map[string]any{"parent": parent})
+		return a.audit(ctx, tx, "group.create", "group", id, map[string]any{})
 	})
 	return id, err
 }
 
-// UpdateGroup rinomina o sposta un gruppo. Un gruppo citato per nome dalle regole dei
+// UpdateGroup rinomina un gruppo. Un gruppo citato per nome dalle regole dei
 // processi non si rinomina: le regole smetterebbero di trovarlo.
 func (s *Service) UpdateGroup(ctx context.Context, a Actor, id string, in GroupInput) error {
 	if !ValidID(id) {
@@ -221,37 +182,6 @@ func (s *Service) UpdateGroup(ctx context.Context, a Actor, id string, in GroupI
 				return err
 			}
 			payload["renamed"] = true
-		}
-		if err := s.checkParent(ctx, tx, id, in.ParentID); err != nil {
-			return err
-		}
-		parent := in.ParentID
-		if parent != nil && *parent == "" {
-			parent = nil
-		}
-		// Con l'ereditarietà il padre (vecchio e nuovo) porta i suoi ruoli ai membri del gruppo.
-		var oldParent *string
-		var inherit bool
-		if err := tx.QueryRow(ctx, "select parent_id, group_inheritance_on() from groups where id = $1", id).Scan(&oldParent, &inherit); err != nil {
-			return notFound(err)
-		}
-		if inherit && !samePtr(oldParent, parent) {
-			var chain []string
-			for _, p := range []*string{oldParent, parent} {
-				if p != nil {
-					chain = append(chain, *p)
-				}
-			}
-			if err := a.canGrantGroups(ctx, tx, chain); err != nil {
-				return err
-			}
-		}
-		tag, err := tx.Exec(ctx, "update groups set parent_id = $2 where id = $1 and parent_id is distinct from $2::uuid", id, parent)
-		if err != nil {
-			return err
-		}
-		if tag.RowsAffected() > 0 {
-			payload["parent"] = parent
 		}
 		if len(payload) == 0 {
 			return nil
@@ -375,13 +305,6 @@ func (s *Service) RemoveGroupMember(ctx context.Context, a Actor, groupID, membe
 		}
 		return a.audit(ctx, tx, "group.member_remove", "group", groupID, map[string]any{"member": memberID})
 	})
-}
-
-func samePtr(a, b *string) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
 }
 
 // ErrIdPManaged: l'appartenenza a un gruppo governato dall'IdP la decide solo l'IdP.

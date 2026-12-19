@@ -3,7 +3,7 @@
 // (fase nuova prima di «Fatto», gate nel pannello del passaggio), ruoli ereditati dai gruppi,
 // carico della graduatoria e della roadmap a 375 px, caricamento con scheletro.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, uniq, scegli } from "../fixtures";
+import { call, expectNoHorizontalScroll, login, uniq, scegli } from "../fixtures";
 import { networkStalled } from "../fixtures";
 
 test("titolo della scheda del browser: la pagina, non solo «Regia»", async ({ page }) => {
@@ -103,28 +103,6 @@ test("editor dei processi: la fase nuova va prima di quella finale e il primo pa
   await props.getByLabel("Messaggio quando non è superato").fill("Serve il collaudo firmato");
   await expect(props.getByRole("group", { name: /Controllo «Collaudo firmato»/ })).toBeVisible();
   await expect(props.getByLabel("Messaggio quando non è superato")).toHaveValue("Serve il collaudo firmato");
-});
-
-test("gruppi: il sottogruppo mostra i ruoli ereditati dal gruppo padre", async ({ page, playwright, baseURL }) => {
-  const { req } = await apiAs(playwright, baseURL!, "admin");
-  const roles = await call(req, "GET", "/api/v1/admin/roles");
-  const viewer = roles.items.find((r: { key: string | null }) => r.key === "viewer");
-  expect(viewer).toBeTruthy();
-  const padre = await call(req, "POST", "/api/v1/admin/groups", { name: uniq("Padre"), parent_id: null });
-  const nome = uniq("Figlio");
-  const figlio = await call(req, "POST", "/api/v1/admin/groups", { name: nome, parent_id: padre.id });
-  await call(req, "POST", `/api/v1/admin/roles/${viewer.id}/assignments`, { group_id: padre.id });
-  const sec = await call(req, "GET", "/api/v1/admin/security");
-  await req.dispose();
-  await login(page, "admin");
-  await page.goto(`/settings/people?tab=groups&sel=${figlio.id}`);
-  await expect(page.getByRole("heading", { name: nome, level: 2 })).toBeVisible();
-  if (sec.group_inheritance) {
-    await expect(page.getByText(/ereditato da Padre/)).toBeVisible();
-    await expect(page.getByText("Nessuno assegnato direttamente.")).toBeVisible();
-  } else {
-    await expect(page.getByText(/ereditato da/)).toHaveCount(0);
-  }
 });
 
 test.describe("a 375 px", () => {

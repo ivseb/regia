@@ -81,18 +81,12 @@ func rolePerms(ctx context.Context, tx pgx.Tx, roleIDs []string) ([]string, erro
 	return out, err
 }
 
-// groupGrantSQL: permessi di tenant che porta l'appartenenza ai gruppi $1: ruoli dati ai
-// gruppi e, con l'ereditarietà accesa, ai loro antenati.
-const groupGrantSQL = `with recursive on_(v) as (select group_inheritance_on()),
-	g(id) as (
-		select unnest($1::uuid[])
-		union
-		select p.parent_id from groups p join g on p.id = g.id where p.parent_id is not null and (select v from on_)
-	)
-	select coalesce(array_agg(distinct p), '{}') from (
+// groupGrantSQL: permessi di tenant che porta l'appartenenza ai gruppi $1: i ruoli dati
+// direttamente a quei gruppi.
+const groupGrantSQL = `select coalesce(array_agg(distinct p), '{}') from (
 		select unnest(r.permissions) p from role_assignments ra
 		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.group_id in (select id from g)) x`
+		where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.group_id = any($1::uuid[])) x`
 
 func groupPerms(ctx context.Context, tx pgx.Tx, groupIDs []string) ([]string, error) {
 	var out []string

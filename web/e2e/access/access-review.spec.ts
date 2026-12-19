@@ -19,7 +19,6 @@ test("campagna su Regia: revoca, conferma dalle mie revisioni, chiusura con l'ev
   const me = await call<{ active_tenant: { member_id: string } }>(page.request, "GET", "/api/v1/me");
   const g = await call<{ id: string }>(page.request, "POST", "/api/v1/admin/groups", {
     name: `Consulenti ${tag}`,
-    parent_id: null,
   });
   const a = await newMember(page, tag, "Primo");
   const b = await newMember(page, tag, "Secondo");

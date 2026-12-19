@@ -15,7 +15,11 @@ La tabella `delegations` c'è dalla 0001 (`from_member_id`, `to_member_id`, `sco
 - due indici per periodo: `(tenant_id, to_member_id, valid_to, valid_from)` e `(tenant_id, from_member_id, valid_to)`;
 - la RLS solo se mancasse (non manca: la attiva il ciclo finale della 0001).
 
-`scope`: `approvals` o `all`. Oggi il motore li tratta allo stesso modo (tutti i punti che leggono la tabella accettano tutti e due); `all` è pronto per altri compiti futuri, e l'interfaccia lo dice.
+`scope`: `approvals` o `all`. Tutti e due passano al sostituto i passi di approvazione (ogni punto che legge la tabella accetta tutti e due). Con `all` il sostituto ha in più, per il periodo, gli incarichi dati al titolare di persona:
+- sugli elementi, attraverso `element_assigned` (riservatezza, coinvolgimento, firme);
+- sull'organizzazione, nel calcolo dei permessi (`auth.loadMemberPermissions`), esclusi i ruoli con `*`, `tenant.admin`, `access.review` o `access.import`: chi sostituisce non amministra e non gestisce gli accessi.
+
+`substituted_members(persona)` dà i titolari sostituiti adesso. Non passa ciò che il titolare ha attraverso i suoi gruppi o le sue unità, e non è ricorsiva: il sostituto del sostituto non subentra. La prova è `TestSubstituteHoldsAssignmentsButNotAdmin`.
 
 ## Chi legge la tabella
 

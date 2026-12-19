@@ -324,13 +324,12 @@ func TestAreaGroupRevocation(t *testing.T) {
 	e := newTracEnv(t)
 	const groups = "/api/v1/admin/groups"
 	const areas = "/api/v1/work-areas"
-	parent := e.admin.do("POST", groups, map[string]any{"name": "Dipartimento"}, 201)["id"].(string)
-	child := e.admin.do("POST", groups, map[string]any{"name": "Canali", "parent_id": parent}, 201)["id"].(string)
-	e.admin.do("POST", groups+"/"+child+"/members", map[string]any{"member_id": e.apr.member}, 204)
+	group := e.admin.do("POST", groups, map[string]any{"name": "Canali"}, 201)["id"].(string)
+	e.admin.do("POST", groups+"/"+group+"/members", map[string]any{"member_id": e.apr.member}, 204)
 	create := func(name string, member map[string]any) string {
 		return e.admin.do("POST", areas+"/configuration", map[string]any{"name": name, "owner": e.pm.member, "mode": "restricted", "reason": "Configurazione", "assignments": []any{member}}, 200)["id"].(string)
 	}
-	first := create("Digital", map[string]any{"group": parent, "duty": "read"})
+	first := create("Digital", map[string]any{"group": group, "duty": "read"})
 	other := create("Retail", map[string]any{"member": e.apr.member, "duty": "read"})
 	key := e.admin.do("POST", "/api/v1/projects", map[string]any{"title": "Titolo unico", "template": "mixed"}, 201)["key"].(string)
 	share := func(participants []string) {
@@ -356,7 +355,7 @@ func TestAreaGroupRevocation(t *testing.T) {
 	scoped(first, 1)
 	scoped(other, 1)
 	visible(other, 1)
-	e.admin.do("DELETE", groups+"/"+child+"/members/"+e.apr.member, nil, 204)
+	e.admin.do("DELETE", groups+"/"+group+"/members/"+e.apr.member, nil, 204)
 	visible(first, 0)
 	scoped(first, 0)
 	scoped(other, 1)

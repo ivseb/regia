@@ -320,7 +320,16 @@ func loadMemberPermissions(ctx context.Context, tx pgx.Tx, p *Principal, m Membe
 			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 			where ra.space_id is null and ra.element_id is null and ra.unit_id is null
 			  and assignment_active(ra.valid_from, ra.expires_at)
-			  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1)`, m.MemberID)
+			  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1)
+			union
+			-- Chi sostituisce per «tutto» ha i ruoli diretti del titolare, mai quelli che amministrano o gestiscono gli accessi.
+			select distinct unnest(r.permissions)
+			from role_assignments ra
+			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
+			where ra.space_id is null and ra.element_id is null and ra.unit_id is null
+			  and assignment_active(ra.valid_from, ra.expires_at)
+			  and ra.member_id in (select substituted_members($1))
+			  and not r.permissions && array['*', 'tenant.admin', 'access.review', 'access.import']`, m.MemberID)
 	if err != nil {
 		return err
 	}

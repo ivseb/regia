@@ -3,7 +3,6 @@
 package itest
 
 import (
-	"context"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -12,15 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"regia/internal/api"
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/demand"
 	"regia/internal/platform/auth"
-	"regia/internal/platform/db"
 )
 
 func c4Server(t *testing.T) *httptest.Server {
@@ -38,48 +34,42 @@ func c4Server(t *testing.T) *httptest.Server {
 	return srv
 }
 
-// Permessi lungo la gerarchia dei gruppi: il ruolo del gruppo padre vale per i membri del
-// figlio, l'opzione del tenant lo spegne, la spiegazione mostra la catena; i gruppi negli
-// organi di governance danno membri effettivi, quorum e presenze calcolati alla seduta.
-func TestPermissionsHierarchyGroupsAndGovernance(t *testing.T) {
+// Permessi dei gruppi: il ruolo del gruppo vale per i suoi membri e la spiegazione mostra il
+// gruppo; i gruppi negli organi di governance danno membri effettivi, quorum e presenze
+// calcolati alla seduta.
+func TestPermissionsGroupsAndGovernance(t *testing.T) {
 	srv := c4Server(t)
 	e := newEAEnv(t, srv.URL, "gh")
 	admin, view := e.admin, e.view
 	const base = "/api/v1/architecture"
 	rel := map[string]any{"type": "calls_api", "source": "A", "target": "C"}
 
-	// Gruppi: Dipartimento > Squadra. Il lettore sta solo nella Squadra.
-	parent := admin.do("POST", "/api/v1/admin/groups", map[string]any{"name": "Dipartimento IT"}, http.StatusCreated)["id"].(string)
-	child := admin.do("POST", "/api/v1/admin/groups", map[string]any{"name": "Squadra canali", "parent_id": parent}, http.StatusCreated)["id"].(string)
-	admin.do("POST", "/api/v1/admin/groups/"+child+"/members", map[string]any{"member_id": view.member}, http.StatusNoContent)
+	// Il lettore sta nel gruppo a cui è assegnato il ruolo di architetto.
+	group := admin.do("POST", "/api/v1/admin/groups", map[string]any{"name": "Squadra canali"}, http.StatusCreated)["id"].(string)
+	admin.do("POST", "/api/v1/admin/groups/"+group+"/members", map[string]any{"member_id": view.member}, http.StatusNoContent)
 	var architectRole string
 	for _, it := range admin.do("GET", "/api/v1/admin/roles", nil, http.StatusOK)["items"].([]any) {
 		if m := it.(map[string]any); m["key"] == "architect" {
 			architectRole = m["id"].(string)
 		}
 	}
-	admin.do("POST", "/api/v1/admin/roles/"+architectRole+"/assignments", map[string]any{"group_id": parent}, http.StatusCreated)
-
-	// Opzione attiva per default: il ruolo del padre vale per il membro del figlio.
-	if sec := admin.do("GET", "/api/v1/admin/security", nil, http.StatusOK); sec["group_inheritance"] != true {
-		t.Fatalf("opzione di default: %v", sec)
-	}
+	admin.do("POST", "/api/v1/admin/roles/"+architectRole+"/assignments", map[string]any{"group_id": group}, http.StatusCreated)
 	view.do("POST", base+"/relations", rel, http.StatusCreated)
 
-	// La spiegazione mostra la catena gruppo -> ruolo -> permesso.
+	// La spiegazione mostra il gruppo -> ruolo -> permesso.
 	ex := admin.do("GET", "/api/v1/admin/members/"+view.member+"/access", nil, http.StatusOK)
 	var found bool
 	for _, g := range eaList(ex["grants"]) {
-		if g["source"] == "inherited" && g["role"] == "Architetto" {
+		if g["source"] == "group" && g["role"] == "Architetto" {
 			chain := g["chain"].([]any)
-			if len(chain) != 2 || chain[0] != "Squadra canali" || chain[1] != "Dipartimento IT" {
-				t.Fatalf("catena: %v", chain)
+			if len(chain) != 1 || chain[0] != "Squadra canali" {
+				t.Fatalf("gruppo: %v", chain)
 			}
 			found = true
 		}
 	}
 	if !found {
-		t.Fatalf("spiegazione senza il ruolo ereditato: %v", ex)
+		t.Fatalf("spiegazione senza il ruolo del gruppo: %v", ex)
 	}
 	var hasWrite bool
 	for _, p := range eaList(ex["permissions"]) {
@@ -89,19 +79,10 @@ func TestPermissionsHierarchyGroupsAndGovernance(t *testing.T) {
 		t.Fatalf("permesso mancante nella spiegazione: %v", ex["permissions"])
 	}
 
-	// Spenta, il ruolo del padre non vale più per il figlio; riaccesa, torna.
-	admin.do("PUT", "/api/v1/admin/security", map[string]any{"group_inheritance": false}, http.StatusOK)
-	view.do("DELETE", base+"/relations/"+"00000000-0000-0000-0000-000000000000", nil, http.StatusForbidden)
-	ex = admin.do("GET", "/api/v1/admin/members/"+view.member+"/access", nil, http.StatusOK)
-	if ex["inheritance"] != false || len(eaList(ex["grants"])) != 1 { // resta il ruolo "Lettore"
-		t.Fatalf("senza ereditarietà: %v", ex)
-	}
-	admin.do("PUT", "/api/v1/admin/security", map[string]any{"group_inheritance": true}, http.StatusOK)
-
-	// Governance: l'organo ha il gruppo padre; il membro del figlio siede e conta nel quorum.
+	// Governance: l'organo ha il gruppo; il suo membro siede e conta nel quorum.
 	body := admin.do("POST", "/api/v1/governance/bodies", map[string]any{
 		"name": "Board canali", "kind": "other", "chair_id": admin.member, "quorum": 2,
-		"groups": []map[string]any{{"group_id": parent}},
+		"groups": []map[string]any{{"group_id": group}},
 	}, http.StatusCreated)
 	eff := eaList(body["effective"])
 	if len(eff) != 2 || num(body["quorum_required"]) != 2 {
@@ -113,7 +94,7 @@ func TestPermissionsHierarchyGroupsAndGovernance(t *testing.T) {
 			via = m["via_group"]
 		}
 	}
-	if via != "Dipartimento IT" {
+	if via != "Squadra canali" {
 		t.Fatalf("il lettore deve arrivare dal gruppo: %v", eff)
 	}
 	if len(eaList(body["members"])) != 1 {
@@ -136,7 +117,7 @@ func TestPermissionsHierarchyGroupsAndGovernance(t *testing.T) {
 	}
 	// Un nuovo membro del gruppo prima della convocazione entra tra i presenti.
 	extra := e.dm
-	admin.do("POST", "/api/v1/admin/groups/"+child+"/members", map[string]any{"member_id": extra.member}, http.StatusNoContent)
+	admin.do("POST", "/api/v1/admin/groups/"+group+"/members", map[string]any{"member_id": extra.member}, http.StatusNoContent)
 	c := admin.do("POST", "/api/v1/governance/meetings/"+m["id"].(string)+"/status", map[string]any{"status": "convened"}, http.StatusOK)
 	if len(eaList(c["attendance"])) != 3 || num(c["quorum"].(map[string]any)["voting"]) != 3 {
 		t.Fatalf("presenze alla convocazione: %v", c["attendance"])
@@ -253,77 +234,4 @@ func TestC4Diagrams(t *testing.T) {
 	arch.do("PUT", base+"/diagrams/"+free["id"].(string), map[string]any{"kind": "dependency", "version": free["version"]}, http.StatusOK)
 	// Il C4 generato si salva ancora con il suo tipo.
 	arch.do("PUT", base+"/diagrams/"+ctx1["id"].(string), map[string]any{"kind": "c4_context", "version": hid["version"]}, http.StatusOK)
-}
-
-// Costo del calcolo dei permessi (caricamento del principal a ogni richiesta): la query
-// precedente, sui soli gruppi diretti, contro quella con la gerarchia. Albero di 400 gruppi
-// su 6 livelli, 1000 membri, 150 ruoli assegnati ai gruppi.
-func TestCostCalculationPermissionsHierarchy(t *testing.T) {
-	d := needDB(t)
-	c := newTenant(t, d)
-	ctx := context.Background()
-	const oldQ = `select distinct unnest(r.permissions) from role_assignments ra
-		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		where ra.space_id is null and (ra.member_id = $1 or ra.group_id in (select group_id from group_members where member_id = $1))`
-	const newQ = `select distinct unnest(r.permissions) from role_assignments ra
-		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		where ra.space_id is null and (ra.member_id = $1 or ra.group_id in (select member_groups($1)))`
-	var member string
-	err := d.InTenant(ctx, c.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		// 400 gruppi: 1 radice, poi ogni gruppo ha come padre uno dei livelli precedenti (profondità 6).
-		if _, err := tx.Exec(ctx, `insert into groups (tenant_id, id, name, parent_id)
-			select app_tenant(), ('00000000-0000-4000-8000-' || lpad(i::text, 12, '0'))::uuid, 'G' || i,
-			       case when i = 1 then null else ('00000000-0000-4000-8000-' || lpad(((i - 2) / 3 + 1)::text, 12, '0'))::uuid end
-			from generate_series(1, 400) i`); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `insert into members (tenant_id, id, display_name, member_type)
-			select app_tenant(), ('10000000-0000-4000-8000-' || lpad(i::text, 12, '0'))::uuid, 'M' || i, 'standard' from generate_series(1, 1000) i`); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `insert into group_members (tenant_id, group_id, member_id)
-			select app_tenant(), ('00000000-0000-4000-8000-' || lpad((100 + (i * k) % 300)::text, 12, '0'))::uuid, ('10000000-0000-4000-8000-' || lpad(i::text, 12, '0'))::uuid
-			from generate_series(1, 1000) i, generate_series(1, 3) k on conflict do nothing`); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, id, role_id, group_id)
-			select app_tenant(), gen_random_uuid(), (select id from roles where key = 'viewer'), ('00000000-0000-4000-8000-' || lpad(i::text, 12, '0'))::uuid
-			from generate_series(1, 150) i`); err != nil {
-			return err
-		}
-		member = "10000000-0000-4000-8000-000000000007"
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	measure := func(q string) time.Duration {
-		var total time.Duration
-		const n = 300
-		err := d.InTenant(ctx, c.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-			for i := 0; i < n+20; i++ {
-				start := time.Now()
-				rows, err := tx.Query(ctx, q, member)
-				if err != nil {
-					return err
-				}
-				for rows.Next() {
-				}
-				rows.Close()
-				if i >= 20 {
-					total += time.Since(start)
-				}
-			}
-			return nil
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return total / n
-	}
-	before, after := measure(oldQ), measure(newQ)
-	t.Logf("calcolo dei permessi di un membro: prima %v, dopo (con gerarchia) %v", before, after)
-	if after > 20*time.Millisecond {
-		t.Fatalf("il calcolo con la gerarchia costa troppo: %v", after)
-	}
 }

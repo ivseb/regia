@@ -66,13 +66,6 @@ test("triage: il pulsante principale è il passaggio in avanti", async ({ page, 
   await expect(await handoffToOther(page, /^Rimanda indietro/)).toBeVisible();
 });
 
-test("pagina dei gruppi: il testo segue l'impostazione di ereditarietà", async ({ page }) => {
-  await login(page, "admin");
-  await page.goto("/settings/people?tab=groups");
-  await expect(page.getByText(/ruoli di un gruppo valgono anche per i membri dei suoi sottogruppi/)).toBeVisible();
-  await expect(page.getByText(/non passano dal gruppo padre/)).toHaveCount(0);
-});
-
 test("campo personalizzato: il tipo si sceglie, non c'è un predefinito", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/settings/fields");

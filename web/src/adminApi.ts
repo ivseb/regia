@@ -92,7 +92,6 @@ export type GroupUsage = {
 export type AdminGroup = {
   id: string;
   name: string;
-  parent_id: string | null;
   system: boolean;
   /** Destinazione di una mappatura dell'IdP: l'appartenenza la decide l'IdP. */
   idp_managed: boolean;
@@ -123,7 +122,6 @@ export type StakeholderRole = {
 };
 export type Security = {
   mfa_policy: "off" | "admins" | "all";
-  group_inheritance: boolean;
   updated_at: string | null;
   pending_mfa: number;
 };
@@ -133,12 +131,11 @@ export type AccessGrant = {
   permissions: string[];
   scope: "tenant" | "space";
   space: string | null;
-  source: "direct" | "group" | "inherited";
+  source: "direct" | "group";
   chain: string[];
 };
 export type AccessExplain = {
-  inheritance: boolean;
-  groups: { id: string; name: string; direct: boolean; chain: string[] }[];
+  groups: { id: string; name: string }[];
   grants: AccessGrant[];
   permissions: { permission: string; space: string | null; from: number[] }[];
 };
@@ -233,9 +230,8 @@ export const adminApi = {
   unassign: (assignmentID: string) => call<void>("DELETE", `/admin/role-assignments/${q(assignmentID)}`),
 
   groups: () => call<{ items: AdminGroup[] }>("GET", "/admin/groups"),
-  createGroup: (g: { name: string; parent_id: string | null }) => call<{ id: string }>("POST", "/admin/groups", g),
-  updateGroup: (id: string, g: { name: string; parent_id: string | null }) =>
-    call<void>("PATCH", `/admin/groups/${q(id)}`, g),
+  createGroup: (g: { name: string }) => call<{ id: string }>("POST", "/admin/groups", g),
+  updateGroup: (id: string, g: { name: string }) => call<void>("PATCH", `/admin/groups/${q(id)}`, g),
   deleteGroup: (id: string) => call<void>("DELETE", `/admin/groups/${q(id)}`),
   addToGroup: (id: string, member_id: string) => call<void>("POST", `/admin/groups/${q(id)}/members`, { member_id }),
   removeFromGroup: (id: string, member: string) => call<void>("DELETE", `/admin/groups/${q(id)}/members/${q(member)}`),
@@ -249,8 +245,6 @@ export const adminApi = {
     call<void>("PATCH", `/admin/stakeholder-roles/${q(id)}`, { name }),
 
   security: () => call<Security>("GET", "/admin/security"),
-  setGroupInheritance: (group_inheritance: boolean) =>
-    call<{ security: Security }>("PUT", "/admin/security", { group_inheritance }),
   objectAccess: (ref: string, member: string | undefined, filter: string, offset: number) => {
     const params = new URLSearchParams({ offset: String(offset) });
     if (member) params.set("member_id", member);

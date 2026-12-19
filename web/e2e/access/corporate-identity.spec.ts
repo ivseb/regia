@@ -9,7 +9,6 @@ test("identità aziendale: mappatura, SCIM e gruppo governato", async ({ page })
   const groupName = `Editori IdP ${tag}`;
   const group = await call<{ id: string }>(page.request, "POST", "/api/v1/admin/groups", {
     name: groupName,
-    parent_id: null,
   });
 
   await page.goto("/settings/people?tab=identity");

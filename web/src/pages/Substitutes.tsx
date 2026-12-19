@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EntitySelect } from "../select";
 import { ErrorNote, SectionTitle } from "../ui";
 import { ConfirmButton, Tag } from "./adminUi";
+import { SubstituteScopePicker } from "./SubstituteScopePicker";
 import { useT } from "../i18n/react";
 import { lookup } from "../i18n/core";
 import {
@@ -38,7 +39,7 @@ export function SubstitutesSection({ memberId, memberName }: { memberId?: string
   const [to, setTo] = useState("");
   const [from, setFrom] = useState(today());
   const [until, setUntil] = useState("");
-  const scope: DelegationScope = "approvals";
+  const [scope, setScope] = useState<DelegationScope>("approvals");
   const [note, setNote] = useState("");
   const [missing, setMissing] = useState(false);
   const [done, setDone] = useState<{ d: Delegation; warnings: DelegationWarning[] } | null>(null);
@@ -134,17 +135,7 @@ export function SubstitutesSection({ memberId, memberName }: { memberId?: string
           ) : null}
           {other ? t("work.minori.sostituti.deadlineOther", { name }) : t("work.minori.sostituti.scadenza")}
         </p>
-        {/* Oggi al sostituto passano solo le approvazioni: «Tutto» valeva lo stesso e non si offre più. */}
-        <p className="m-0 flex flex-col gap-1" data-testid="sostituti-ambito">
-          <span className="label">{t("substitutes.form.scope")}</span>
-          <span>
-            <span className="font-semibold">{t("substitutes.scope.approvals.label")}</span>{" "}
-            {/* Nella scheda di un'altra persona la frase parla di lei, non di chi guarda. */}
-            <span className="text-muted">
-              {other ? t("substitutes.scope.scopeOther", { name }) : t("substitutes.scope.approvals.hint")}
-            </span>
-          </span>
-        </p>
+        <SubstituteScopePicker value={scope} onChange={setScope} otherName={other ? name : undefined} />
         <label className="flex flex-col gap-1">
           <span className="label">{t("substitutes.form.note")}</span>
           <input

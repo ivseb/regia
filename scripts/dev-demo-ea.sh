@@ -108,15 +108,14 @@ fi
 if [ -n "$ASSETID" ]; then
   call admin POST /api/v1/architecture/diagrams/c4 "{\"root_id\":\"$ASSETID\",\"level\":\"component\"}" | py '"Diagramma C4 %s: %d riquadri, %d frecce" % (d["name"], len(d["c4"]["nodes"]), len(d["c4"]["edges"]))'
 fi
-# Gerarchia di gruppi per i permessi: il ruolo "Architetto" dato a "Tecnologia" vale anche per
-# chi sta solo in "Squadra canali"; "Board architetturale digitale" ha il gruppo come membro.
+# Il ruolo "Architetto" dato al gruppo "Tecnologia" vale per chi ne fa parte; "Board architetturale
+# digitale" ha il gruppo come membro.
 if [ "$(call admin GET /api/v1/admin/groups | py 'any(g["name"]=="Tecnologia" for g in d["items"])')" = "False" ]; then
   PARENT=$(call admin POST /api/v1/admin/groups '{"name":"Tecnologia"}' | py 'd["id"]')
-  CHILD=$(call admin POST /api/v1/admin/groups "{\"name\":\"Squadra canali\",\"parent_id\":\"$PARENT\"}" | py 'd["id"]')
   ROLE=$(call admin GET /api/v1/admin/roles | py 'next(r["id"] for r in d["items"] if r["key"]=="architect")')
   call admin POST /api/v1/admin/roles/$ROLE/assignments "{\"group_id\":\"$PARENT\"}" > /dev/null
   MEMBER=$(call admin GET /api/v1/admin/members | py 'next(m["id"] for m in d["items"] if m["email"]=="dev@demo.test")')
-  call admin POST /api/v1/admin/groups/$CHILD/members "{\"member_id\":\"$MEMBER\"}" > /dev/null
+  call admin POST /api/v1/admin/groups/$PARENT/members "{\"member_id\":\"$MEMBER\"}" > /dev/null
   CHAIR=$(call admin GET /api/v1/admin/members | py 'next(m["id"] for m in d["items"] if m["email"]=="arch@demo.test")')
   call admin POST /api/v1/governance/bodies "{\"name\":\"Board architetturale digitale\",\"kind\":\"architecture_board\",\"chair_id\":\"$CHAIR\",\"groups\":[{\"group_id\":\"$PARENT\"}]}" | py '"Organo %s: %d membri effettivi" % (d["name"], len(d["effective"]))'
 fi

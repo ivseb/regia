@@ -1,7 +1,7 @@
 package admin
 
 // Spiegazione dei permessi effettivi di un membro: da quale ruolo, assegnato a quale gruppo
-// e attraverso quale catena di gruppi arriva ogni permesso.
+// e attraverso quale gruppo arriva ogni permesso.
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// AccessGrant è un ruolo che arriva al membro, con la catena che lo porta fin lì.
+// AccessGrant è un ruolo che arriva al membro, con il gruppo che lo porta fin lì.
 type AccessGrant struct {
 	RoleID      string   `json:"role_id"`
 	Role        string   `json:"role"`
@@ -19,10 +19,9 @@ type AccessGrant struct {
 	// Scope: "tenant" oppure "space" (Space = nome dello spazio).
 	Scope string  `json:"scope"`
 	Space *string `json:"space"`
-	// Source: "direct" (assegnato alla persona) | "group" (assegnato a un gruppo di cui è membro)
-	// | "inherited" (assegnato a un gruppo antenato di un suo gruppo).
+	// Source: "direct" (assegnato alla persona) | "group" (assegnato a un gruppo di cui è membro).
 	Source string `json:"source"`
-	// Chain: dal gruppo di cui la persona è membro fino al gruppo a cui è assegnato il ruolo.
+	// Chain: il nome del gruppo che porta il ruolo (vuota se il ruolo è assegnato alla persona).
 	Chain []string `json:"chain"`
 }
 
@@ -35,23 +34,15 @@ type AccessPermission struct {
 
 // AccessExplain è la risposta di GET /admin/members/{id}/access.
 type AccessExplain struct {
-	Inheritance bool               `json:"inheritance"`
 	Groups      []AccessGroup      `json:"groups"`
 	Grants      []AccessGrant      `json:"grants"`
 	Permissions []AccessPermission `json:"permissions"`
 }
 
-// AccessGroup è un gruppo che conta per il membro: diretto o ereditato dall'alto.
+// AccessGroup è un gruppo di cui il membro fa parte.
 type AccessGroup struct {
-	ID     string   `json:"id"`
-	Name   string   `json:"name"`
-	Direct bool     `json:"direct"`
-	Chain  []string `json:"chain"`
-}
-
-type grp struct {
-	id, name string
-	parent   *string
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // ExplainAccess calcola i permessi effettivi del membro e la loro provenienza.
@@ -59,7 +50,7 @@ func (s *Service) ExplainAccess(ctx context.Context, tenantID, memberID string) 
 	if !ValidID(memberID) {
 		return nil, ErrNotFound
 	}
-	out := &AccessExplain{Inheritance: true, Groups: []AccessGroup{}, Grants: []AccessGrant{}, Permissions: []AccessPermission{}}
+	out := &AccessExplain{Groups: []AccessGroup{}, Grants: []AccessGrant{}, Permissions: []AccessPermission{}}
 	err := s.read(ctx, tenantID, func(tx pgx.Tx) error {
 		rules, err := rbac.Governance(ctx, tx)
 		if err != nil {
@@ -72,74 +63,25 @@ func (s *Service) ExplainAccess(ctx context.Context, tenantID, memberID string) 
 		if !exists {
 			return ErrNotFound
 		}
-		_ = tx.QueryRow(ctx, "select group_inheritance from tenant_security").Scan(&out.Inheritance)
-		rows, err := tx.Query(ctx, "select id, name, parent_id from groups")
+		rows, err := tx.Query(ctx, `select g.id, g.name from groups g
+			where g.id in (select group_id from group_members where member_id = $1) order by g.name`, memberID)
 		if err != nil {
 			return err
 		}
-		groups := map[string]grp{}
+		names := map[string]string{}
 		for rows.Next() {
-			var g grp
-			if err := rows.Scan(&g.id, &g.name, &g.parent); err != nil {
+			var g AccessGroup
+			if err := rows.Scan(&g.ID, &g.Name); err != nil {
 				rows.Close()
 				return err
 			}
-			groups[g.id] = g
+			names[g.ID] = g.Name
+			out.Groups = append(out.Groups, g)
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		rows, err = tx.Query(ctx, "select group_id from group_members where member_id = $1", memberID)
-		if err != nil {
-			return err
-		}
-		direct, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return err
-		}
-		// chains[g] = catena più corta dal gruppo diretto al gruppo g (nomi).
-		chains := map[string][]string{}
-		var order []string
-		for _, d := range direct {
-			if _, ok := groups[d]; ok {
-				chains[d] = []string{groups[d].name}
-				order = append(order, d)
-			}
-		}
-		if out.Inheritance {
-			for _, d := range direct {
-				chain := []string{groups[d].name}
-				cur := groups[d]
-				for hops := 0; cur.parent != nil && hops < 50; hops++ {
-					p, ok := groups[*cur.parent]
-					if !ok {
-						break
-					}
-					chain = append(append([]string{}, chain...), p.name)
-					if old, seen := chains[p.id]; !seen {
-						chains[p.id] = chain
-						order = append(order, p.id)
-					} else if len(chain) < len(old) {
-						chains[p.id] = chain
-					}
-					cur = p
-				}
-			}
-		}
-		isDirect := map[string]bool{}
-		for _, d := range direct {
-			isDirect[d] = true
-		}
-		for _, id := range order {
-			out.Groups = append(out.Groups, AccessGroup{ID: id, Name: groups[id].name, Direct: isDirect[id], Chain: chains[id]})
-		}
-		sort.SliceStable(out.Groups, func(i, j int) bool {
-			if out.Groups[i].Direct != out.Groups[j].Direct {
-				return out.Groups[i].Direct
-			}
-			return out.Groups[i].Name < out.Groups[j].Name
-		})
 
 		rows, err = tx.Query(ctx, `select r.id, r.name, r.permissions, ra.group_id, ra.member_id is not null, sp.name
 			from role_assignments ra
@@ -168,12 +110,9 @@ func (s *Service) ExplainAccess(ctx context.Context, tenantID, memberID string) 
 			switch {
 			case isMember:
 				g.Source, g.Chain = "direct", []string{}
-			case gid != nil && chains[*gid] != nil:
-				g.Chain = chains[*gid]
+			case gid != nil && names[*gid] != "":
+				g.Chain = []string{names[*gid]}
 				g.Source = "group"
-				if !isDirect[*gid] {
-					g.Source = "inherited"
-				}
 			default:
 				continue // gruppo a cui la persona non appartiene
 			}

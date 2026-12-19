@@ -33,14 +33,13 @@ func TestConfidentiality(t *testing.T) {
 	altro := add("altro", tenant.MemberInput{Roles: []string{"editor"}})
 	elenco := add("elenco", tenant.MemberInput{Roles: []string{"viewer"}})
 	gruppo := add("gruppo", tenant.MemberInput{Roles: []string{"viewer"}})
-	// Gruppo G nell'elenco; la persona è nel sottogruppo H: lo vede per ereditarietà dei gruppi.
+	// Gruppo G nell'elenco; la persona ne è membro.
 	var grp string
 	if err := e.d.InTenant(e.ctx, e.tid, db.TenantOpts{}, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(e.ctx, `insert into groups (tenant_id, name) values (app_tenant(), 'Comitato riservato') returning id::text`).Scan(&grp); err != nil {
 			return err
 		}
-		_, err := tx.Exec(e.ctx, `with h as (insert into groups (tenant_id, name, parent_id) values (app_tenant(), 'Sottogruppo riservato', $1) returning id)
-			insert into group_members (tenant_id, group_id, member_id) select app_tenant(), h.id, $2 from h`, grp, gruppo.member)
+		_, err := tx.Exec(e.ctx, `insert into group_members (tenant_id, group_id, member_id) values (app_tenant(), $1, $2)`, grp, gruppo.member)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -133,16 +132,10 @@ func TestConfidentiality(t *testing.T) {
 	diagnose(altro, false, false, "")
 	altro.upload("/api/v1/elements/"+rKey+"/attachments", "vietato.txt", []byte("prova"), "", http.StatusNotFound)
 	diagnose(gruppo, true, false, "Comitato riservato")
-	var child string
-	if err := e.d.InTenant(e.ctx, e.tid, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return tx.QueryRow(e.ctx, `select id from groups where parent_id=$1`, grp).Scan(&child)
-	}); err != nil {
-		t.Fatal(err)
-	}
-	e.admin.do("DELETE", "/api/v1/admin/groups/"+child+"/members/"+gruppo.member, nil, http.StatusNoContent)
+	e.admin.do("DELETE", "/api/v1/admin/groups/"+grp+"/members/"+gruppo.member, nil, http.StatusNoContent)
 	diagnose(gruppo, false, false, "")
 	gruppo.do("GET", "/api/v1/elements/"+rKey, nil, http.StatusNotFound)
-	e.admin.do("POST", "/api/v1/admin/groups/"+child+"/members", map[string]any{"member_id": gruppo.member}, http.StatusNoContent)
+	e.admin.do("POST", "/api/v1/admin/groups/"+grp+"/members", map[string]any{"member_id": gruppo.member}, http.StatusNoContent)
 	diagnose(gruppo, true, false, "Comitato riservato")
 	diagnose(e.admin, true, true, "")
 	// La figlia eredita; l'elenco si cambia solo sulla radice.

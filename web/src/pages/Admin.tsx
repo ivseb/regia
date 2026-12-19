@@ -26,7 +26,7 @@ import { Loading, ErrorNote, SectionTitle, ago } from "../ui";
 import { RoleCapacity } from "./RolesCapacity";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "./adminUi";
 import { ObjectAccess } from "./AdminObjectAccess";
-import { AccessExplainSection, GroupInheritanceSection } from "./AdminAccess";
+import { AccessExplainSection } from "./AdminAccess";
 import { IdentityTab } from "./AdminIdentity";
 import { OwnersTab } from "./OwnersConfig";
 import { WhoDoesWhatTab } from "./WhoDoesWhat";
@@ -671,7 +671,7 @@ export function AccountEditor({ person, group, onClose }: { person?: string; gro
   const groups = useQuery({ queryKey: ["admin-groups"], queryFn: adminApi.groups, enabled: !!group });
   const item = groups.data?.items.find((g) => g.id === group);
   if (person && members.data) return <MemberPanel id={person} me={members.data.me} ssoOnly={!!members.data.sso_only} />;
-  if (item && groups.data) return <GroupPanel group={item} groups={groups.data.items} onDeleted={onClose} />;
+  if (item && groups.data) return <GroupPanel group={item} onDeleted={onClose} />;
   if (person ? members.isPending : groups.isPending) return <Loading />;
   return <ErrorNote error={person ? members.error : groups.error} />;
 }
@@ -1488,24 +1488,6 @@ function RolePanel({
 // Gruppi
 // ---------------------------------------------------------------------------
 
-function treeOrder(groups: AdminGroup[]): { g: AdminGroup; depth: number }[] {
-  const byParent = new Map<string | null, AdminGroup[]>();
-  const ids = new Set(groups.map((g) => g.id));
-  for (const g of groups) {
-    const p = g.parent_id && ids.has(g.parent_id) ? g.parent_id : null;
-    byParent.set(p, [...(byParent.get(p) ?? []), g]);
-  }
-  const out: { g: AdminGroup; depth: number }[] = [];
-  const walk = (p: string | null, depth: number) => {
-    for (const g of byParent.get(p) ?? []) {
-      out.push({ g, depth });
-      if (depth < 20) walk(g.id, depth + 1);
-    }
-  };
-  walk(null, 0);
-  return out;
-}
-
 function usageText(u: AdminGroup["usage"]): string[] {
   const out: string[] = [];
   if (u.processes.length) out.push(tr("settings.admin.usageProcesses", { count: u.processes.length }));
@@ -1521,22 +1503,13 @@ export function GroupsTab({ selected, onSelect }: { selected?: string; onSelect:
   const groups = useQuery({ queryKey: ["admin-groups"], queryFn: adminApi.groups });
   const panel = useScrollOnMobile(selected);
   const items = groups.data?.items ?? [];
-  const tree = treeOrder(items);
   const profiles = useNavigationProfiles();
   const group = items.find((g) => g.id === selected);
-  const sec = useQuery({ queryKey: ["admin-security"], queryFn: adminApi.security });
-  // Il testo segue l'impostazione reale del tenant (scheda Sicurezza), non una frase fissa.
-  const inherits = sec.data?.group_inheritance;
   return (
     <>
       <div className="flex flex-wrap items-center gap-3 border-b border-hair px-4 py-3 md:px-7">
         <p className="m-0 max-w-[620px] flex-1 text-muted">
-          {t("adoption.navFind")} {t("settings.admin.groupsReceive")}{" "}
-          {inherits === undefined
-            ? t("settings.admin.hierarchyOrders")
-            : inherits
-              ? t("settings.admin.hierarchyCounts")
-              : t("settings.admin.hierarchyOrdersOnly")}
+          {t("adoption.navFind")} {t("settings.admin.groupsReceive")}
         </p>
         <button className="btn btn-primary" onClick={() => onSelect(NEW)}>
           {t("settings.admin.newGroup")}
@@ -1546,24 +1519,15 @@ export function GroupsTab({ selected, onSelect }: { selected?: string; onSelect:
         <div className="min-w-0 flex-[999_1_520px] px-4 md:px-7">
           <ErrorNote error={groups.error} />
           <ul className="m-0 flex list-none flex-col p-0">
-            {tree.map(({ g, depth }) => {
+            {items.map((g) => {
               const used = usageText(g.usage);
               return (
-                <li
-                  key={g.id}
-                  className={`border-b border-hair py-2.5 ${selected === g.id ? "bg-sel" : ""}`}
-                  style={{ paddingLeft: `${Math.min(depth, 6) * 20}px` }}
-                >
+                <li key={g.id} className={`border-b border-hair py-2.5 ${selected === g.id ? "bg-sel" : ""}`}>
                   <button
                     className="flex w-full flex-wrap items-baseline gap-x-2 text-left"
                     aria-current={selected === g.id ? "true" : undefined}
                     onClick={() => onSelect(g.id)}
                   >
-                    {depth > 0 && (
-                      <span className="text-muted" aria-hidden="true">
-                        └
-                      </span>
-                    )}
                     <span className="font-medium hover:underline">{g.name}</span>
                     {profiles.data?.items.some((p) => p.group_id === g.id) && <Tag>{t("adoption.navCustom")}</Tag>}
                     {g.system && <Tag>{t("settings.common.system")}</Tag>}
@@ -1589,9 +1553,9 @@ export function GroupsTab({ selected, onSelect }: { selected?: string; onSelect:
           <div ref={panel} className={`${PANEL_WRAP} flex-[1_1_420px]`}>
             <SidePanel label={t("settings.admin.groupDetail")} onClose={() => onSelect(undefined)}>
               {selected === NEW ? (
-                <GroupForm groups={items} onSaved={(id) => onSelect(id)} onCancel={() => onSelect(undefined)} />
+                <GroupForm onSaved={(id) => onSelect(id)} onCancel={() => onSelect(undefined)} />
               ) : group ? (
-                <GroupPanel key={group.id} group={group} groups={items} onDeleted={() => onSelect(undefined)} />
+                <GroupPanel key={group.id} group={group} onDeleted={() => onSelect(undefined)} />
               ) : (
                 <p className="text-muted">{t("settings.admin.groupNonexistent")}</p>
               )}
@@ -1605,22 +1569,19 @@ export function GroupsTab({ selected, onSelect }: { selected?: string; onSelect:
 
 function GroupForm({
   group,
-  groups,
   onSaved,
   onCancel,
 }: {
   group?: AdminGroup;
-  groups: AdminGroup[];
   onSaved: (id: string) => void;
   onCancel?: () => void;
 }) {
   const t = useT();
   const qc = useQueryClient();
   const [name, setName] = useState(group?.name ?? "");
-  const [parent, setParent] = useState(group?.parent_id ?? "");
   const save = useMutation({
     mutationFn: async () => {
-      const body = { name, parent_id: parent || null };
+      const body = { name };
       if (group) {
         await adminApi.updateGroup(group.id, body);
         return group.id;
@@ -1652,19 +1613,6 @@ function GroupForm({
           onChange={(e) => setName(e.target.value)}
         />
       </label>
-      <label className="flex flex-col gap-1.5">
-        <span className="label">{t("settings.admin.underTheGroup")}</span>
-        <Select className="field" value={parent} disabled={group?.system} onChange={(e) => setParent(e.target.value)}>
-          <option value="">{t("settings.admin.noneFirstLevel")}</option>
-          {groups
-            .filter((g) => g.id !== group?.id && !g.system)
-            .map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-        </Select>
-      </label>
       <ErrorNote error={save.error} />
       {!group?.system && (
         <div className="flex flex-wrap gap-2">
@@ -1682,24 +1630,7 @@ function GroupForm({
   );
 }
 
-/** Ruoli dei gruppi antenati (dal più vicino al più lontano), senza ripetizioni. */
-export function ancestorRoles(group: AdminGroup, groups: AdminGroup[]): { id: string; name: string; from: string }[] {
-  const out: { id: string; name: string; from: string }[] = [];
-  const seen = new Set<string>([group.id]);
-  const own = new Set(group.roles.map((r) => r.id));
-  let cur = groups.find((g) => g.id === group.parent_id);
-  while (cur && !seen.has(cur.id)) {
-    seen.add(cur.id);
-    for (const r of cur.roles) {
-      if (!own.has(r.id) && !out.some((o) => o.id === r.id)) out.push({ id: r.id, name: r.name, from: cur.name });
-    }
-    const pid: string | null = cur.parent_id;
-    cur = groups.find((g) => g.id === pid);
-  }
-  return out;
-}
-
-function GroupPanel({ group, groups, onDeleted }: { group: AdminGroup; groups: AdminGroup[]; onDeleted: () => void }) {
+function GroupPanel({ group, onDeleted }: { group: AdminGroup; onDeleted: () => void }) {
   const t = useT();
   const qc = useQueryClient();
   const roles = useQuery({ queryKey: ["admin-roles"], queryFn: adminApi.roles });
@@ -1733,9 +1664,6 @@ function GroupPanel({ group, groups, onDeleted }: { group: AdminGroup; groups: A
   });
   const u = group.usage;
   const inUse = u.processes.length + u.review_teams.length + u.bodies.length + u.elements + u.approvals > 0;
-  // Con l'ereditarietà attiva il gruppo riceve anche i ruoli dei gruppi sopra di lui.
-  const sec = useQuery({ queryKey: ["admin-security"], queryFn: adminApi.security });
-  const inheritedRoles = sec.data?.group_inheritance ? ancestorRoles(group, groups) : [];
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
@@ -1743,9 +1671,7 @@ function GroupPanel({ group, groups, onDeleted }: { group: AdminGroup; groups: A
         {group.system && <span className="text-muted">{t("settings.admin.systemGroupIncludes")}</span>}
       </div>
       {!group.system && <GroupNavigation group={group.id} />}
-      {!group.system && (
-        <GroupForm key={group.name + group.parent_id} group={group} groups={groups} onSaved={() => undefined} />
-      )}
+      {!group.system && <GroupForm key={group.name} group={group} onSaved={() => undefined} />}
       {u.processes.length > 0 && (
         <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]">{t("settings.admin.leRegoleDeiProcessi")}</p>
       )}
@@ -1778,17 +1704,7 @@ function GroupPanel({ group, groups, onDeleted }: { group: AdminGroup; groups: A
               </button>
             </li>
           ))}
-          {group.roles.length === 0 && (
-            <li className="py-1.5 text-muted">
-              {inheritedRoles.length ? t("settings.admin.noneAssignedDirectly") : t("settings.admin.nessuno")}
-            </li>
-          )}
-          {inheritedRoles.map((r) => (
-            <li key={`${r.from}-${r.id}`} className="flex items-center gap-2 border-b border-hair py-1.5 text-muted">
-              <span className="flex-1">{r.name}</span>
-              <span className="text-[12px]">{t("settings.admin.inheritedFrom", { from: r.from })}</span>
-            </li>
-          ))}
+          {group.roles.length === 0 && <li className="py-1.5 text-muted">{t("settings.admin.nessuno")}</li>}
         </ul>
         <form
           className="flex flex-wrap gap-2"
@@ -2145,7 +2061,6 @@ export function SecurityTab() {
           </button>
         </div>
       </section>
-      <GroupInheritanceSection />
       <section className="flex flex-col gap-2">
         <SectionTitle>{t("settings.admin.registro")}</SectionTitle>
         <p className="m-0">

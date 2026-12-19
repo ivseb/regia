@@ -428,10 +428,7 @@ func TestAdminCustomRoles(t *testing.T) {
 	w.do("GET", "/api/v1/audit", nil, http.StatusForbidden)
 	e.admin.do("DELETE", "/api/v1/admin/roles/"+copyID, nil, http.StatusNoContent)
 
-	// Gruppi: gerarchia senza cicli, sistema intoccabile, uso nei processi.
-	child := e.admin.do("POST", "/api/v1/admin/groups", map[string]any{"name": "Revisori interni", "parent_id": g}, http.StatusCreated)["id"].(string)
-	e.admin.do("PATCH", "/api/v1/admin/groups/"+g, map[string]any{"name": "Revisori", "parent_id": child}, http.StatusUnprocessableEntity)
-	e.admin.do("PATCH", "/api/v1/admin/groups/"+g, map[string]any{"name": "Revisori", "parent_id": g}, http.StatusUnprocessableEntity)
+	// Gruppi: sistema intoccabile, uso nei processi.
 	all := e.groupID("Tutti i membri")
 	e.admin.do("PATCH", "/api/v1/admin/groups/"+all, map[string]any{"name": "Tutti"}, http.StatusConflict)
 	e.admin.do("DELETE", "/api/v1/admin/groups/"+all, nil, http.StatusConflict)
@@ -448,7 +445,6 @@ func TestAdminCustomRoles(t *testing.T) {
 	}
 	e.admin.do("PATCH", "/api/v1/admin/groups/"+pmo, map[string]any{"name": "Ufficio PMO"}, http.StatusConflict)
 	e.admin.do("DELETE", "/api/v1/admin/groups/"+pmo, nil, http.StatusConflict)
-	e.admin.do("DELETE", "/api/v1/admin/groups/"+child, nil, http.StatusNoContent)
 	e.admin.do("DELETE", "/api/v1/admin/groups/"+g+"/members/"+w.member, nil, http.StatusNoContent)
 
 	// Ruoli sugli oggetti: elenco con utilizzi, creazione e rinomina (la chiave resta).
