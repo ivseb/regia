@@ -67,7 +67,7 @@ const installationsSQL = `select i.id::text, sv.id::text, sv.name, ae.ref, ae.ti
 	join services sv on sv.tenant_id = i.tenant_id and sv.id = i.service_id
 	left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id and ae.deleted_at is null
 	left join ext_application a on a.tenant_id = ae.tenant_id and a.element_id = ae.id
-	left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+	left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
 	join environments e on e.tenant_id = i.tenant_id and e.id = i.environment_id
 	join lateral (select * from deployments d where d.service_id = i.service_id and d.environment_id = i.environment_id
 		and d.status in ('succeeded', 'running') order by d.started_at desc limit 1) d on true

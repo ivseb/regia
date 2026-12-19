@@ -25,8 +25,8 @@ func Configuration(ctx context.Context, tx pgx.Tx, a engine.Actor) (json.RawMess
  'members',array(select json_build_object('id',id,'name',display_name) from members where status='active' order by display_name),
  'groups',array(select json_build_object('id',id,'name',name) from groups order by name),
  'spaces',array(select json_build_object('id',s.id,'name',s.name,'kind',case when s.kind='knowledge' then 'knowledge' else 'delivery' end)
- from spaces s where not s.archived and (s.kind='knowledge' or exists(select from teams t where t.delivery_space_id=s.id and not t.archived)) order by s.name),
- 'teams',array(select json_build_object('id',id,'name',name,'space',delivery_space_id,'ready',exists(select from spaces sp where sp.id=delivery_space_id and not sp.archived and coalesce(sp.settings->>'access','')<>'restricted')) from teams where not archived order by name),
+ from spaces s where not s.archived and (s.kind='knowledge' or exists(select from org_units t where t.kind='team' and t.space_id=s.id and not t.archived)) order by s.name),
+ 'teams',array(select json_build_object('id',id,'name',name,'space',space_id,'ready',exists(select from spaces sp where sp.id=space_id and not sp.archived and coalesce(sp.settings->>'access','')<>'restricted')) from org_units where kind='team' and not archived order by name),
  'units',array(select json_build_object('id',id,'name',name) from org_units order by name),
  'applications',array(select json_build_object('id',e.id,'name',e.title,'team',x.owner_team_id) from ext_application x
  join elements e on e.id=x.element_id where e.deleted_at is null and e.confidential_root_id is null order by e.title))`).Scan(&data)

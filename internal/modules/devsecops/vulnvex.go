@@ -190,7 +190,7 @@ func ledApps(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]string, erro
 		return nil, nil
 	}
 	rows, err := tx.Query(ctx, `select a.element_id::text from ext_application a
-		join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id where t.lead_id = $1::uuid`, actor.MemberID)
+		join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id where t.manager_id = $1::uuid`, actor.MemberID)
 	if err != nil {
 		return nil, err
 	}

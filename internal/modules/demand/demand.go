@@ -471,7 +471,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, elementID string) (*View,
 	return v, nil
 }
 
-// OrgUnit è un'unità organizzativa (unità di business, centro di costo...).
+// OrgUnit è un'unità organizzativa dell'albero gestionale (società, divisione, reparto, programma); i team non compaiono qui.
 type OrgUnit struct {
 	ID       string  `json:"id"`
 	Name     string  `json:"name"`
@@ -489,10 +489,10 @@ func CreateOrgUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor, u OrgUnit
 		return u, engine.InvalidCode("validation.name_required", "name", "il nome è obbligatorio")
 	}
 	if u.Kind == "" {
-		u.Kind = "business_unit"
+		u.Kind = "department"
 	}
 	switch u.Kind {
-	case "legal_entity", "business_unit", "department", "cost_center":
+	case "company", "division", "department", "program":
 	default:
 		return u, engine.InvalidValue("kind", "tipo non ammesso")
 	}
@@ -516,7 +516,7 @@ func SearchOrgUnits(ctx context.Context, tx pgx.Tx, q string, limit int, ids []s
 		ids = []string{} // NULL escluderebbe ogni riga
 	}
 	rows, err := tx.Query(ctx, `select id, name, kind, code, parent_id from org_units
-		where not archived and ($1 = '' or name ilike '%' || $1 || '%' or code ilike '%' || $1 || '%')
+		where not archived and kind <> 'team' and ($1 = '' or name ilike '%' || $1 || '%' or code ilike '%' || $1 || '%')
 		  and (cardinality($2::text[]) = 0 or id::text = any($2))
 		order by name, id limit nullif($3, 0)`, q, ids, limit)
 	if err != nil {

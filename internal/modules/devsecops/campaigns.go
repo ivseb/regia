@@ -383,7 +383,7 @@ func (s *Service) computeTargets(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		from services sv
 		left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id
 		left join ext_application a on a.tenant_id = sv.tenant_id and a.element_id = sv.application_element_id
-		left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+		left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
 		where sv.id = any($1::uuid[])`, svcIDs)
 	if err != nil {
 		return nil, nil, err

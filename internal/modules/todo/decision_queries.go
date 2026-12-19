@@ -145,12 +145,12 @@ func PendingChanges(ctx context.Context, tx pgx.Tx, projectIDs []string) (map[st
 // impactRoles seleziona gli impatti di cui il membro $1 è referente (sull'impatto), del team o membro del team.
 // Verificarlo prima evita di pianificare i join sul catalogo e sulle richieste quando il membro non ha impatti.
 const impactRoles = `from delivery_impacts x
-        left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
+        left join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
         where (exists (select 1 from stakeholders sh join stakeholder_roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
 		               where sh.element_id = x.element_id and sh.tenant_id=x.tenant_id and ro.key in ('team_lead', 'technical_analyst')
 		                 and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))
-		       or t.lead_id = $1
-		       or exists (select 1 from team_members tm where tm.tenant_id = t.tenant_id and tm.team_id = t.id and tm.member_id = $1))`
+		       or t.manager_id = $1
+		       or exists (select 1 from unit_members tm where tm.tenant_id = t.tenant_id and tm.unit_id = t.id and tm.member_id = $1))`
 
 // MemberHasImpacts dice se il membro è referente di almeno un impatto, anche tramite gruppi e team.
 func MemberHasImpacts(ctx context.Context, tx pgx.Tx, memberID string) (bool, error) {

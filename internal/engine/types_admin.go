@@ -376,7 +376,7 @@ func (s *Service) CreateType(ctx context.Context, tx pgx.Tx, actor Actor, in Typ
 		// Il tipo del lavoro nasce ammesso negli spazi dei team e arriva sulle board già pubblicate
 		// con un elenco esplicito di tipi (quelle senza elenco usano i tipi correnti).
 		if _, err := tx.Exec(ctx, `insert into space_types (tenant_id, space_id, type_id)
-			select app_tenant(), t.delivery_space_id, $1 from teams t where t.delivery_space_id is not null
+			select app_tenant(), t.space_id, $1 from org_units t where t.kind = 'team' and t.space_id is not null
 			on conflict do nothing`, id); err != nil {
 			return nil, err
 		}

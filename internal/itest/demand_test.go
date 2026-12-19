@@ -119,7 +119,7 @@ func TestDemandVerticalSlice(t *testing.T) {
 
 	// L'amministratore crea l'unità di business; il richiedente non può.
 	req.do("POST", "/api/v1/org-units", map[string]any{"name": "Abusiva"}, http.StatusForbidden)
-	unit := admin.do("POST", "/api/v1/org-units", map[string]any{"name": "Compliance", "kind": "business_unit"}, http.StatusCreated)
+	unit := admin.do("POST", "/api/v1/org-units", map[string]any{"name": "Compliance", "kind": "division"}, http.StatusCreated)
 
 	// Il richiedente apre la business request dal portale (120 k€: due livelli di approvazione).
 	created := req.do("POST", "/api/v1/demand/requests", map[string]any{

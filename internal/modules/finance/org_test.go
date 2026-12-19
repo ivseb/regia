@@ -30,7 +30,7 @@ func TestOrgUnitInputClean(t *testing.T) {
 		}
 	}
 
-	in := OrgUnitInput{Name: str("  Finanza  "), Kind: str("cost_center"), Code: str(" CC-01 ")}
+	in := OrgUnitInput{Name: str("  Finanza  "), Kind: str("program"), Code: str(" CC-01 ")}
 	if err := in.clean(); err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestOrgUnitInputClean(t *testing.T) {
 	if err := none.clean(); err != nil || none.Name != nil || none.Code != nil {
 		t.Errorf("input vuoto: %v", err)
 	}
-	for _, k := range []string{"legal_entity", "business_unit", "department", "cost_center"} {
+	for _, k := range []string{"company", "division", "department", "program"} {
 		if err := (&OrgUnitInput{Kind: str(k)}).clean(); err != nil {
 			t.Errorf("tipo %s ammesso: %v", k, err)
 		}

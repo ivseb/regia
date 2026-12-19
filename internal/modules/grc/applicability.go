@@ -54,7 +54,7 @@ func (s *Service) resolveScope(ctx context.Context, tx pgx.Tx, kind, target stri
 		return tenantScope, nil
 	case "legal_entity":
 		var sc Scope
-		err := tx.QueryRow(ctx, `select id, coalesce(code, ''), name from org_units where kind = 'legal_entity' and not archived
+		err := tx.QueryRow(ctx, `select id, coalesce(code, ''), name from org_units where kind = 'company' and not archived
 			and (id::text = $1 or lower(code) = lower($1))`, target).Scan(&sc.ID, &sc.Key, &sc.Name)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return sc, engine.NotFound("target", "", "entità legale %q inesistente", target)
@@ -106,7 +106,7 @@ func (s *Service) scopesOf(ctx context.Context, tx pgx.Tx, kind string, st *Sett
 	var out []scopedFacts
 	switch kind {
 	case "legal_entity":
-		rows, err := tx.Query(ctx, `select id, coalesce(code, ''), name from org_units where kind = 'legal_entity' and not archived order by name`)
+		rows, err := tx.Query(ctx, `select id, coalesce(code, ''), name from org_units where kind = 'company' and not archived order by name`)
 		if err != nil {
 			return nil, err
 		}

@@ -225,10 +225,10 @@ func TestWave2Crisis(t *testing.T) {
 	// di lavoro lo riceve al momento (come alla creazione).
 	ed.do("POST", P+"/work-items", map[string]any{"kind": "finding", "ref": findingID, "team_id": "00000000-0000-0000-0000-000000000000"}, http.StatusUnprocessableEntity)
 	teamless := admin.do("POST", "/api/v1/teams", map[string]any{"name": "Senza spazio"}, http.StatusCreated)
-	exec("update teams set delivery_space_id = null where id::text = $1", teamless["id"])
+	exec("update org_units set space_id = null where id::text = $1", teamless["id"])
 	other := ed.do("POST", P+"/work-items", map[string]any{"kind": "finding", "ref": findingID, "team_id": teamless["id"], "title": "Altro lavoro"}, http.StatusCreated)
 	var hasSpace bool
-	if err := d.Owner.QueryRow(ctx, "select delivery_space_id is not null from teams where id::text = $1", teamless["id"]).Scan(&hasSpace); err != nil || !hasSpace || other["element"] == "" {
+	if err := d.Owner.QueryRow(ctx, "select space_id is not null from org_units where id::text = $1", teamless["id"]).Scan(&hasSpace); err != nil || !hasSpace || other["element"] == "" {
 		t.Fatalf("spazio del team creato al volo: %v %v %v", hasSpace, err, other)
 	}
 

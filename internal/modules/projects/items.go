@@ -96,7 +96,7 @@ func validTeam(ctx context.Context, tx pgx.Tx, id *string) error {
 		return nil
 	}
 	var ok bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from teams where id::text = $1)", *id).Scan(&ok); err != nil {
+	if err := tx.QueryRow(ctx, "select exists (select 1 from org_units where kind = 'team' and id::text = $1)", *id).Scan(&ok); err != nil {
 		return err
 	}
 	if !ok {
@@ -244,7 +244,7 @@ func setTeamLead(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, 
 		return nil
 	}
 	var lead *string
-	if err := tx.QueryRow(ctx, "select lead_id::text from teams where id::text = $1", teamID).Scan(&lead); err != nil {
+	if err := tx.QueryRow(ctx, "select manager_id::text from org_units where id::text = $1", teamID).Scan(&lead); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}

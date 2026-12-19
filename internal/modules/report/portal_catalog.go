@@ -515,7 +515,7 @@ func (s *Service) route(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *
 			member, group := "", r.GroupID
 			if r.TeamID != "" {
 				var lead *string
-				if err := tx.QueryRow(ctx, `select lead_id::text from teams where id = $1 and not archived`, r.TeamID).Scan(&lead); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				if err := tx.QueryRow(ctx, `select manager_id::text from org_units where id = $1 and not archived`, r.TeamID).Scan(&lead); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 					return err
 				}
 				if lead != nil {
@@ -620,7 +620,7 @@ func (s *Service) CatalogConfig(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if out.Roles, err = s.namedList(ctx, tx, `select key, name from stakeholder_roles order by name`); err != nil {
 		return nil, err
 	}
-	if out.Teams, err = s.namedList(ctx, tx, `select id::text, name from teams where not archived order by lower(name)`); err != nil {
+	if out.Teams, err = s.namedList(ctx, tx, `select id::text, name from org_units where kind = 'team' and not archived order by lower(name)`); err != nil {
 		return nil, err
 	}
 	if out.Groups, err = s.namedList(ctx, tx, `select id::text, name from groups where system_kind is null order by lower(name)`); err != nil {
@@ -1053,13 +1053,13 @@ func (s *Service) cleanForm(ctx context.Context, tx pgx.Tx, typeKey string, in E
 				return in, formLimit("validation.portal.route_role_unknown", map[string]any{"rule": i + 1}, "regola %d: il ruolo non esiste", i+1)
 			}
 		}
-		for _, t := range [][2]string{{"teams", r.TeamID}, {"groups", r.GroupID}} {
+		for _, t := range [][2]string{{"select 1 from org_units where kind = 'team' and", r.TeamID}, {"select 1 from groups where", r.GroupID}} {
 			if t[1] == "" {
 				continue
 			}
 			var ok bool
 			if uuidOK(t[1]) {
-				if err := tx.QueryRow(ctx, `select exists (select 1 from `+t[0]+` where id = $1)`, t[1]).Scan(&ok); err != nil {
+				if err := tx.QueryRow(ctx, `select exists (`+t[0]+` id = $1)`, t[1]).Scan(&ok); err != nil {
 					return in, err
 				}
 			}

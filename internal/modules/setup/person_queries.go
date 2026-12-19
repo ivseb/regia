@@ -124,14 +124,14 @@ type TeamWithSpace struct {
 // FindTeamByName cerca un team non archiviato per nome; se non c'è torna pgx.ErrNoRows.
 func FindTeamByName(ctx context.Context, tx pgx.Tx, name string) (TeamWithSpace, error) {
 	var t TeamWithSpace
-	err := tx.QueryRow(ctx, `select t.id, t.delivery_space_id, s.key from teams t left join spaces s on s.tenant_id = t.tenant_id and s.id = t.delivery_space_id
-		where lower(t.name) = lower($1) and not t.archived`, name).Scan(&t.ID, &t.SpaceID, &t.SpaceKey)
+	err := tx.QueryRow(ctx, `select t.id, t.space_id, s.key from org_units t left join spaces s on s.tenant_id = t.tenant_id and s.id = t.space_id
+		where t.kind = 'team' and lower(t.name) = lower($1) and not t.archived`, name).Scan(&t.ID, &t.SpaceID, &t.SpaceKey)
 	return t, err
 }
 
 // AddTeamMember aggiunge un membro al team, se non c'è già.
 func AddTeamMember(ctx context.Context, tx pgx.Tx, teamID, memberID string) error {
-	_, err := tx.Exec(ctx, `insert into team_members (tenant_id, team_id, member_id) values (app_tenant(), $1, $2) on conflict do nothing`, teamID, memberID)
+	_, err := tx.Exec(ctx, `insert into unit_members (tenant_id, unit_id, member_id) values (app_tenant(), $1, $2) on conflict do nothing`, teamID, memberID)
 	return err
 }
 

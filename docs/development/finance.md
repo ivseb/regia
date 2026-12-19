@@ -31,7 +31,7 @@ Il modulo `finance` tiene tutto ciò che riguarda il denaro: esercizi, categorie
 - **Aggregati visibili a chi vede la richiesta:** `cost_rollups` per mese e categoria, i totali del budget.
 - **Import:** `import_profiles` (mappatura salvata, destinazione `cost_entries` o `work_logs`) e `import_runs` (prova, conferma, annullamento).
 - **Earned value:** `ev_snapshots`, con le impostazioni su `ext_project`.
-- **Budget gerarchico:** `org_units` e `org_unit_members` (ruoli responsabile, referente finanziario, membro), `budget_periods`, `budget_allocations` (nodi), `budget_movements` (registro immutabile), `budget_closures`, `allocation_transfers`.
+- **Budget gerarchico:** `org_units` (un solo responsabile in `manager_id`) e `unit_members` (persone, con il segno di referente finanziario), `budget_periods`, `budget_allocations` (nodi), `budget_movements` (registro immutabile), `budget_closures`, `allocation_transfers`.
 - **Processi di approvazione:** soggetti `budget` e `budget_transfer`, politiche `@budget` e `@budget_transfer`. Di partenza il budget fino a 50 000 va allo sponsor, fino a 250 000 a sponsor e PMO, oltre anche al comitato investimenti; un trasferimento fino a 10 000 non chiede approvazione, oltre la chiede al PMO.
 - **Permessi:** `finance.read` (tariffe, singole voci, pagina Finanza), `finance.write` (budget, tariffe, import, plafond, periodi); `tenant.admin` governa come la finanza (`CanGovern`). Il revisore ha solo la lettura.
 

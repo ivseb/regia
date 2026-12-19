@@ -214,7 +214,6 @@ export type TeamMember = {
   lead: boolean;
   role: string | null;
   allocation_pct: number;
-  weekly_hours: number | null;
   person_hours: number;
   hours: number;
   absent_now: boolean;
@@ -235,8 +234,6 @@ export type TeamMemberInput = {
   lead?: boolean;
   role?: string;
   allocation_pct?: number;
-  weekly_hours?: number;
-  clear_hours?: boolean;
 };
 export type AbsenceInput = {
   member_id?: string;

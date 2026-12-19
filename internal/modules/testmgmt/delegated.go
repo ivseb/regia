@@ -52,8 +52,8 @@ const delegationScope = `with scope as (
  from area_applications x join work_areas w on w.id=x.area_id
  join members o on o.id=w.owner_id and o.status='active' and (o.access_until is null or o.access_until>now())
  join members actor on actor.id=x.planner_id and actor.member_type<>'supplier'
- join teams t on t.id=x.team_id and not t.archived
- join spaces sp on sp.id=t.delivery_space_id and not sp.archived and coalesce(sp.settings->>'access','')<>'restricted'
+ join org_units t on t.id=x.team_id and not t.archived
+ join spaces sp on sp.id=t.space_id and not sp.archived and coalesce(sp.settings->>'access','')<>'restricted'
  join elements app on app.id=x.application_id and app.deleted_at is null and app.confidential_root_id is null
  join area_publications p on p.area_id=w.id or exists(select from area_participants ap where ap.element_id=p.element_id and ap.area_id=w.id)
  join elements pr on pr.id=p.element_id and pr.deleted_at is null and pr.confidential_root_id is null

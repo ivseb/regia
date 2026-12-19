@@ -61,7 +61,7 @@ func TestPortalRequestInEveryStage(t *testing.T) {
 	admin := login(t, srv.URL, "admin@"+slug+".test", testPassword)
 	req := login(t, srv.URL, "req@"+slug+".test", testPassword)
 
-	unit := admin.do("POST", "/api/v1/org-units", map[string]any{"name": "Vendite", "kind": "business_unit"}, http.StatusCreated)
+	unit := admin.do("POST", "/api/v1/org-units", map[string]any{"name": "Vendite", "kind": "division"}, http.StatusCreated)
 	dr := req.do("POST", "/api/v1/portal/drafts", map[string]any{"entry": "business_request", "title": "Cruscotto vendite",
 		"data": map[string]any{"description": "Serve.", "requesting_unit_id": unit["id"]}}, http.StatusCreated)
 	el := req.do("POST", "/api/v1/portal/drafts/"+dr["id"].(string)+"/submit", nil, http.StatusCreated)

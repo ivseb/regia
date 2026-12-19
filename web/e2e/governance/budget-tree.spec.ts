@@ -35,7 +35,7 @@ async function setup(
 ): Promise<Setup> {
   const areaName = uniq("Area");
   const repName = uniq("Reparto");
-  const area = await call<{ id: string }>(req, "POST", "/api/v1/org/units", { name: areaName, kind: "business_unit" });
+  const area = await call<{ id: string }>(req, "POST", "/api/v1/org/units", { name: areaName, kind: "division" });
   const rep = await call<{ id: string }>(req, "POST", "/api/v1/org/units", {
     name: repName,
     kind: "department",

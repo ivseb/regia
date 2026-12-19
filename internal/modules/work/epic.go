@@ -271,14 +271,14 @@ func (s *Service) ensureEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	var effort *float64
 	var cost *int64
 	err := tx.QueryRow(ctx, `
-		select e.title, r.ref, r.title, ap.title, x.technical_note, x.team_id, t.name, t.lead_id,
+		select e.title, r.ref, r.title, ap.title, x.technical_note, x.team_id, t.name, t.manager_id,
 		       x.estimate_effort_days::float8, x.estimate_cost_cents
 		from delivery_impacts x
 		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = x.tenant_id and e.id = x.element_id
 		join elements r on (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id)) and r.tenant_id = x.tenant_id and r.id = x.request_id
 		join spaces rs on rs.tenant_id = r.tenant_id and rs.id = r.space_id
 		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
+		left join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
 		where x.element_id = $1`, impactID).Scan(&title, &reqKey, &reqTitle, &app, &note, &teamID, &team, &lead, &effort, &cost)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, engine.NotFound("impact", "", "impatto inesistente")
@@ -358,14 +358,14 @@ func (s *Service) ensureEpicWP(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	var app, teamID, team, lead, impactID *string
 	var effort *float64
 	err := tx.QueryRow(ctx, `
-		select e.title, p.ref, p.title, x.delivery_mode, ap.title, x.team_id, t.name, t.lead_id,
+		select e.title, p.ref, p.title, x.delivery_mode, ap.title, x.team_id, t.name, t.manager_id,
 		       x.estimate_effort_days::float8, x.impact_id
 		from ext_work_package x
 		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = x.tenant_id and e.id = x.element_id
 		join elements p on (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) and p.tenant_id = x.tenant_id and p.id = x.project_id
 		join spaces ps on ps.tenant_id = p.tenant_id and ps.id = p.space_id
 		left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
+		left join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
 		where x.element_id = $1`, wpID).Scan(&title, &projKey, &projTitle, &mode, &app, &teamID, &team, &lead, &effort, &impactID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, engine.NotFound("work_package", "", "work package inesistente")
@@ -591,7 +591,7 @@ func epicViews(ctx context.Context, tx pgx.Tx, ids []string) ([]EpicView, error)
 		from elements e
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join teams t on t.tenant_id = s.tenant_id and t.delivery_space_id = s.id
+		left join org_units t on t.tenant_id = s.tenant_id and t.space_id = s.id
 		left join elements p on (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) and p.tenant_id = e.tenant_id and p.id = e.parent_id
 		left join spaces ps on ps.tenant_id = p.tenant_id and ps.id = p.space_id
 		left join ext_impact x on x.tenant_id = e.tenant_id and x.element_id = e.parent_id

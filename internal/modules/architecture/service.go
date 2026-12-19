@@ -78,8 +78,9 @@ type Team struct {
 	LeadID *string `json:"lead_id"`
 	Lead   *string `json:"lead"`
 	Apps   int     `json:"applications"`
-	// Capacity: giorni/persona a settimana (null = 5, una persona a tempo pieno).
+	// Capacity: giorni a settimana, calcolati dalle ore e dall'allocazione delle persone del team.
 	Capacity *float64 `json:"capacity_days_week"`
+	ParentID *string  `json:"parent_id"`
 }
 
 func (s *Service) Teams(ctx context.Context, tx pgx.Tx) ([]Team, error) {
@@ -92,11 +93,11 @@ func (s *Service) TeamsSearch(ctx context.Context, tx pgx.Tx, q string, limit in
 	if ids == nil {
 		ids = []string{} // NULL escluderebbe ogni riga
 	}
-	rows, err := tx.Query(ctx, `select t.id, t.name, t.lead_id, m.display_name,
+	rows, err := tx.Query(ctx, `select t.id, t.name, t.manager_id, m.display_name,
 		(select count(*) from ext_application a where a.owner_team_id = t.id),
-		t.weekly_capacity_hours::float8 / 8
-		from teams t left join members m on m.tenant_id = t.tenant_id and m.id = t.lead_id
-		where not t.archived and ($1 = '' or t.name ilike '%' || $1 || '%') and (cardinality($2::text[]) = 0 or t.id::text = any($2))
+		unit_weekly_hours(t.id)::float8 / 8, t.parent_id::text
+		from org_units t left join members m on m.tenant_id = t.tenant_id and m.id = t.manager_id
+		where t.kind = 'team' and not t.archived and ($1 = '' or t.name ilike '%' || $1 || '%') and (cardinality($2::text[]) = 0 or t.id::text = any($2))
 		order by t.name, t.id limit nullif($3, 0)`, q, ids, limit)
 	if err != nil {
 		return nil, err
@@ -104,10 +105,28 @@ func (s *Service) TeamsSearch(ctx context.Context, tx pgx.Tx, q string, limit in
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Team])
 }
 
+// TeamInput: ParentID è l'unità dell'organigramma sotto cui sta il team (assente = invariata,
+// vuota = nessuna).
 type TeamInput struct {
-	Name     string   `json:"name"`
-	LeadID   string   `json:"lead_id"`
-	Capacity *float64 `json:"capacity_days_week"`
+	Name     string  `json:"name"`
+	LeadID   string  `json:"lead_id"`
+	ParentID *string `json:"parent_id"`
+}
+
+// checkTeamParent verifica che l'unità padre esista e non sia a sua volta un team.
+func checkTeamParent(ctx context.Context, tx pgx.Tx, parentID string) error {
+	var kind string
+	err := tx.QueryRow(ctx, "select kind from org_units where id::text = $1", parentID).Scan(&kind)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.NotFound("parent_id", "unit", "unità inesistente")
+	}
+	if err != nil {
+		return err
+	}
+	if kind == "team" {
+		return engine.InvalidValue("parent_id", "un team non può stare sotto un altro team")
+	}
+	return nil
 }
 
 func (s *Service) CreateTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, in TeamInput) (string, error) {
@@ -123,14 +142,22 @@ func createTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, in TeamInput
 		return "", engine.TooLong("name", 120, "nome del team obbligatorio (massimo 120 caratteri)")
 	}
 	var exists bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from teams where lower(name) = lower($1))", name).Scan(&exists); err != nil {
+	if err := tx.QueryRow(ctx, "select exists (select 1 from org_units where kind = 'team' and lower(name) = lower($1))", name).Scan(&exists); err != nil {
 		return "", err
 	}
 	if exists {
 		return "", engine.Duplicate("name", "esiste già un team %q", name)
 	}
+	var parent any
+	if in.ParentID != nil && strings.TrimSpace(*in.ParentID) != "" {
+		if err := checkTeamParent(ctx, tx, strings.TrimSpace(*in.ParentID)); err != nil {
+			return "", err
+		}
+		parent = strings.TrimSpace(*in.ParentID)
+	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into teams (tenant_id, id, name, lead_id) values (app_tenant(), $1, $2, $3)`, id, name, sqlval.NullableTrim(in.LeadID)); err != nil {
+	if _, err := tx.Exec(ctx, `insert into org_units (tenant_id, id, name, kind, manager_id, parent_id) values (app_tenant(), $1, $2, 'team', $3, $4)`,
+		id, name, sqlval.NullableTrim(in.LeadID), parent); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return "", engine.InvalidCode("validation.member_not_found", "lead_id", "membro inesistente")
 		}
@@ -144,17 +171,24 @@ func (s *Service) UpdateTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !actor.Has(PermWrite) && !actor.Has("tenant.admin") {
 		return engine.ErrForbidden
 	}
-	if in.Capacity != nil && (*in.Capacity < 0 || *in.Capacity > 1000) {
-		return engine.OutOfRange("capacity_days_week", 0, 1000, "capacità fuori scala (0-1000 giorni/persona a settimana)")
+	setParent, parent := false, any(nil)
+	if in.ParentID != nil {
+		setParent = true
+		if v := strings.TrimSpace(*in.ParentID); v != "" {
+			if err := checkTeamParent(ctx, tx, v); err != nil {
+				return err
+			}
+			parent = v
+		}
 	}
-	tag, err := tx.Exec(ctx, `update teams set name = coalesce(nullif(trim($2), ''), name), lead_id = $3,
-		weekly_capacity_hours = case when $4::float8 is null then weekly_capacity_hours else $4::float8 * 8 end where id = $1`,
-		id, in.Name, sqlval.NullableTrim(in.LeadID), in.Capacity)
+	tag, err := tx.Exec(ctx, `update org_units set name = coalesce(nullif(trim($2), ''), name), manager_id = $3,
+		parent_id = case when $4 then $5::uuid else parent_id end where kind = 'team' and id = $1`,
+		id, in.Name, sqlval.NullableTrim(in.LeadID), setParent, parent)
 	if err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return engine.InvalidCode("validation.member_not_found", "lead_id", "membro inesistente")
 		}
-		if strings.Contains(err.Error(), "teams_name_uq") {
+		if strings.Contains(err.Error(), "org_units_team_name_uq") {
 			return engine.Duplicate("name", "esiste già un team con questo nome")
 		}
 		return err
@@ -168,7 +202,7 @@ func (s *Service) UpdateTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 func teamByName(ctx context.Context, tx pgx.Tx, name string) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, "select id from teams where lower(name) = lower($1) and not archived", strings.TrimSpace(name)).Scan(&id)
+	err := tx.QueryRow(ctx, "select id from org_units where kind = 'team' and lower(name) = lower($1) and not archived", strings.TrimSpace(name)).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
@@ -219,7 +253,7 @@ const selectApp = `
 	join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-	left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+	left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
 	left join elements je on je.tenant_id = a.tenant_id and je.id = a.joined_into and je.deleted_at is null and (je.confidential_root_id is null or conf_viewer_ok(je.confidential_root_id))
 	where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`
 
@@ -582,7 +616,7 @@ func (s *Service) Assets(ctx context.Context, tx pgx.Tx) ([]Asset, error) {
 		join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+		left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
 		where r.source_id = any($1::uuid[]) order by rt.key, e.title`, ids)
 	if err != nil {
 		return nil, err

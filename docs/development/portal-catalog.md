@@ -33,7 +33,7 @@ quelli obbligatori visibili (`validation.portal.field_required`) e crea l'elemen
 ## Instradamento
 
 Dopo l'invio, ogni regola la cui condizione è vera sull'elemento (fatti del motore: campi, fase, tipo…) assegna un
-**ruolo** (quelli esistenti) al **referente di un team** (`teams.lead_id`) o a un **gruppo**, e può aggiungere una
+**ruolo** (quelli esistenti) al **referente di un team** (`org_units.manager_id` del team) o a un **gruppo**, e può aggiungere una
 **priorità** (bassa, media, alta) e un'**etichetta** iniziale, che sono etichette (`tags`) dell'elemento. Non c'è un
 motore nuovo: la condizione è `engine.ParseCondition`, l'assegnazione è `engine.SetStakeholder`. Ogni regola applicata
 lascia una voce nella storia dell'elemento. Le regole valgono per tutte quelle vere, nell'ordine.

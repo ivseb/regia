@@ -99,10 +99,10 @@ func newBudgetEnv(t *testing.T, prefix string) *budgetEnv {
 		}
 		return e.admin.do("POST", "/api/v1/org/units", body, http.StatusCreated)["id"].(string)
 	}
-	e.it = unit("Direzione IT", "IT", "business_unit", "", e.area.member)
+	e.it = unit("Direzione IT", "IT", "division", "", e.area.member)
 	e.dsv = unit("Sviluppo", "IT-DEV", "department", e.it, e.dev.member)
 	e.dinf = unit("Infrastruttura", "IT-INF", "department", e.it, e.infra.member)
-	e.marketing = unit("Marketing", "MKT", "business_unit", "", e.mk.member)
+	e.marketing = unit("Marketing", "MKT", "division", "", e.mk.member)
 	return e
 }
 
@@ -245,7 +245,8 @@ func TestBudgetOrganization(t *testing.T) {
 	e.admin.do("PUT", "/api/v1/org/units/"+e.dsv+"/members/"+e.team.member, map[string]any{"role": "boss"}, http.StatusUnprocessableEntity)
 	e.admin.do("PUT", "/api/v1/org/units/"+e.dinf+"/members/"+e.team.member, map[string]any{"role": "member"}, http.StatusOK)
 	ms := e.team.do("GET", "/api/v1/org/units/"+e.dsv+"/members", nil, http.StatusOK)["items"].([]any)
-	if len(ms) != 2 || ms[0].(map[string]any)["role"] != "finance_ref" || ms[1].(map[string]any)["role"] != "member" {
+	// Il responsabile dell'unità è in testa all'elenco, poi il referente finanziario e i membri.
+	if len(ms) != 3 || ms[0].(map[string]any)["role"] != "manager" || ms[1].(map[string]any)["role"] != "finance_ref" || ms[2].(map[string]any)["role"] != "member" {
 		t.Fatalf("persone dell'unità: %v", ms)
 	}
 	// Cercare una persona mostra le sue unità (anche quella dove è responsabile indicato).
@@ -290,7 +291,7 @@ func TestBudgetOrganization(t *testing.T) {
 	}
 	e.admin.do("POST", "/api/v1/org/import/confirm", map[string]any{"csv": csvBad, "sha256": pre["sha256"]}, http.StatusUnprocessableEntity)
 	csv := "codice;nome;padre;tipo;responsabile;referente\nIT-QA;Qualità;IT;reparto;dev@" + e.slug + ".test;pm@" + e.slug + ".test\n" +
-		"IT-QA-1;Collaudo;IT-QA;reparto;;\nIT-DEV;Sviluppo software;IT;reparto;;\nCC-1;Centro costi;;centro di costo;;\n"
+		"IT-QA-1;Collaudo;IT-QA;reparto;;\nIT-DEV;Sviluppo software;IT;reparto;;\nCC-1;Progetto Alfa;;programma;;\n"
 	pre = e.admin.do("POST", "/api/v1/org/import/preview", map[string]any{"csv": csv}, http.StatusOK)
 	if num(pre["create"]) != 3 || num(pre["update"]) != 1 || num(pre["errors"]) != 0 || pre["applied"] != false {
 		t.Fatalf("anteprima: %v", pre)

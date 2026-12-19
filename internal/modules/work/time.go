@@ -91,10 +91,9 @@ func (s *Service) LogTime(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if len(text) > 1000 {
 		return "", engine.TooLong("text", 1000, "nota troppo lunga (massimo 1000 caratteri)")
 	}
-	// Ruolo con cui si lavora (per la tariffa di ruolo): quello nel team dello spazio.
+	// Ruolo con cui si lavora (per la tariffa di ruolo): la funzione (job_profile) della persona.
 	var role *string
-	if err := tx.QueryRow(ctx, `select tm.role_key from team_members tm join teams t on t.tenant_id = tm.tenant_id and t.id = tm.team_id
-		where t.delivery_space_id = $1 and tm.member_id = $2 limit 1`, el.SpaceID, actor.MemberID).Scan(&role); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	if err := tx.QueryRow(ctx, `select job_profile from members where id = $1`, actor.MemberID).Scan(&role); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return "", err
 	}
 	id := db.NewID()

@@ -51,8 +51,8 @@ type Incoming struct {
 
 const incomingSQL = `
 	with tm as (
-		select id, name from teams
-		where ($1 <> '' and id::text = $1) or ($2 <> '' and delivery_space_id = (select id from spaces where key = $2))),
+		select id, name from org_units
+		where kind = 'team' and (($1 <> '' and id::text = $1) or ($2 <> '' and space_id = (select id from spaces where key = $2)))),
 	items as (
 		select w.element_id id, 'work_package' kind, w.project_id, w.phase_id, null::uuid wp_id, w.delivery_mode mode,
 		       w.estimate_effort_days eff, tm.name team
@@ -100,8 +100,8 @@ func (s *Service) IncomingWork(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	from := today()
 	to := from.AddDate(0, 0, 7*in.Weeks)
 	out := &Incoming{Teams: []Ref{}, Items: []IncomingItem{}, Weeks: in.Weeks, From: from.Format(time.DateOnly), To: to.Format(time.DateOnly)}
-	rows, err := tx.Query(ctx, `select id::text, '', name from teams
-		where ($1 <> '' and id::text = $1) or ($2 <> '' and delivery_space_id = (select id from spaces where key = $2)) order by name`, in.Team, in.Space)
+	rows, err := tx.Query(ctx, `select id::text, '', name from org_units
+		where kind = 'team' and (($1 <> '' and id::text = $1) or ($2 <> '' and space_id = (select id from spaces where key = $2))) order by name`, in.Team, in.Space)
 	if err != nil {
 		return nil, err
 	}

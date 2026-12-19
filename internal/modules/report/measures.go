@@ -387,8 +387,9 @@ func measureProductionReleases(ctx context.Context, tx pgx.Tx, env MeasureEnv, p
 func measureTeams(ctx context.Context, tx pgx.Tx, _ MeasureEnv, p map[string]any) (MeasureResult, error) {
 	role := pStr(p, "with_role")
 	var n float64
-	err := tx.QueryRow(ctx, `select count(*)::float8 from teams t where not t.archived
-		and ($1 = '' or exists (select 1 from team_members m where m.tenant_id = t.tenant_id and m.team_id = t.id and m.role_key = $1
+	err := tx.QueryRow(ctx, `select count(*)::float8 from org_units t where t.kind = 'team' and not t.archived
+		and ($1 = '' or exists (select 1 from unit_members m join members p on p.tenant_id = m.tenant_id and p.id = m.member_id
+			where m.tenant_id = t.tenant_id and m.unit_id = t.id and p.job_profile = $1
 			and (m.valid_to is null or m.valid_to >= current_date)))`, role).Scan(&n)
 	return MeasureResult{Count: n}, err
 }

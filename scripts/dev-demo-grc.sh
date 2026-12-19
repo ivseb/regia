@@ -25,7 +25,7 @@ in_days() { date -v+${1}d +%F 2>/dev/null || date -d "+$1 days" +%F; }
 for k in dora nis2 iso27001 gdpr agid_acn; do
   call conformita POST /api/v1/grc/starters/$k '{"enable":true}' | py "'$k: ' + (d.get('detail') or ('%s' % ((d.get('framework') or {}).get('current') or {}).get('version', 'bozza')))"
 done
-call admin POST /api/v1/org-units '{"name":"Demo S.p.A.","kind":"legal_entity","code":"DEMO"}' > /dev/null
+call admin POST /api/v1/org-units '{"name":"Demo S.p.A.","kind":"company","code":"DEMO"}' > /dev/null
 call conformita POST /api/v1/grc/recompute | py '"Applicabilità: %d righe dalle regole" % d["rows"]'
 
 # Controlli: ciascuno copre requisiti di più normative.

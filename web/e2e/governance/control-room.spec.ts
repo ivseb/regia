@@ -11,10 +11,14 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   const b = await newRequest(rq, uniq("Cabina seconda richiesta"));
   await rq.dispose();
 
-  // Un team proprio con un solo giorno di capacità a settimana: due richieste da 20 giorni lo sovraccaricano.
+  // Un team proprio con una persona al 20%, circa un giorno a settimana: due richieste da 20 giorni lo sovraccaricano.
   const { req: admin, me } = await apiAs(playwright, baseURL!, "admin");
   const teamName = uniq("Team Cabina");
-  const team = await call<{ id: string }>(admin, "POST", "/api/v1/teams", { name: teamName, capacity_days_week: 1 });
+  const team = await call<{ id: string }>(admin, "POST", "/api/v1/teams", { name: teamName });
+  await call(admin, "PUT", `/api/v1/work/teams/${team.id}/members`, {
+    member_id: me.active_tenant!.member_id,
+    allocation_pct: 20,
+  });
   const { req: dm } = await apiAs(playwright, baseURL!, "dm");
   const app = (await call(dm, "GET", `/api/v1/architecture/applications?q=IAM`)).items[0].id as string;
   const app2 = (await call(dm, "GET", `/api/v1/architecture/applications?q=API-CLI`)).items[0].id as string;

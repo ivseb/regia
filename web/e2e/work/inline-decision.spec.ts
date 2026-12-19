@@ -429,7 +429,7 @@ test("portale: unità precompilata dal profilo, la bozza da riprendere e richies
   const unit = await call(admin.req, "POST", "/api/v1/org/units", {
     name: unitName,
     parent_id: root.id,
-    kind: "business_unit",
+    kind: "division",
   });
   const who = await apiAs(playwright, baseURL!, "dev2");
   const memberId = who.me.active_tenant!.member_id;

@@ -98,7 +98,7 @@ func TestBudgetProposalAncestor(t *testing.T) {
 	e := newBudgetEnv(t, "bpra")
 	_, ids := e.baseTree()
 	cat := e.categories()["CONS"]
-	figlia := e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Qualità", "code": "IT-QA", "kind": "cost_center", "parent_id": e.dsv}, http.StatusCreated)["id"].(string)
+	figlia := e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Qualità", "code": "IT-QA", "kind": "department", "parent_id": e.dsv}, http.StatusCreated)["id"].(string)
 	key, _ := e.requestWithUnit("Portale di unità senza nodo", figlia)
 	b := e.newBudget(key, cat, 1_000_000, nil)
 	if b["allocation_id"] != ids["dev"] || b["allocation_auto"] != true {
@@ -111,7 +111,7 @@ func TestBudgetProposalNoNode(t *testing.T) {
 	e := newBudgetEnv(t, "bprn")
 	e.baseTree()
 	cat := e.categories()["CONS"]
-	legale := e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Legale", "code": "LEG", "kind": "business_unit"}, http.StatusCreated)["id"].(string)
+	legale := e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Legale", "code": "LEG", "kind": "division"}, http.StatusCreated)["id"].(string)
 
 	key, _ := e.requestWithUnit("Richiesta senza nodo", legale)
 	b := e.newBudget(key, cat, 1_000_000, nil)

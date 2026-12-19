@@ -766,7 +766,7 @@ func (s *Service) impactProposals(ctx context.Context, tx pgx.Tx, where string, 
 		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = p.tenant_id and e.id = p.application_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+		left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
 		where `+where+` order by p.created_at, p.position`, args...)
 	if err != nil {
 		return nil, err

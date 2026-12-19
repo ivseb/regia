@@ -603,9 +603,9 @@ func (s *Service) GetBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 func (s *Service) boardLabels(ctx context.Context, tx pgx.Tx, spaceID string, out *Board, members, epics map[string]bool) error {
 	// Persone: chi ha card, più i membri del team (per assegnare e per le swimlane vuote).
 	rows, err := tx.Query(ctx, `select m.id::text, m.display_name from members m
-		where m.id::text = any($1) or m.id in (select tm.member_id from team_members tm join teams t on t.tenant_id = tm.tenant_id and t.id = tm.team_id
-		                                     where t.delivery_space_id = $2)
-		   or m.id in (select lead_id from teams where delivery_space_id = $2)
+		where m.id::text = any($1) or m.id in (select tm.member_id from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
+		                                     where t.space_id = $2)
+		   or m.id in (select manager_id from org_units where kind = 'team' and space_id = $2)
 		order by m.display_name`, keysOf(members), spaceID)
 	if err != nil {
 		return err

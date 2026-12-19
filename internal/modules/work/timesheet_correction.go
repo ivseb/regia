@@ -61,8 +61,8 @@ func reopenAudience(ctx context.Context, tx pgx.Tx, memberID, week string) ([]st
 		select distinct x.id from (
 		  select decided_by::text as id from timesheets where member_id = $1::uuid and week_start = $2::date and decided_by is not null
 		  union all
-		  select t.lead_id::text from team_members tm join teams t on t.tenant_id = tm.tenant_id and t.id = tm.team_id
-		  where $3::text = 'team_lead' and tm.member_id = $1::uuid and not t.archived and t.lead_id is not null
+		  select t.manager_id::text from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
+		  where $3::text = 'team_lead' and tm.member_id = $1::uuid and not t.archived and t.manager_id is not null
 		  union all
 		  select $4::text where $3::text = 'member' and $4::text is not null) x
 		join members m on m.id::text = x.id and m.status = 'active'

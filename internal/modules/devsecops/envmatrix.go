@@ -166,7 +166,7 @@ func envServiceScope(team, application, origin string, mine bool, member, q stri
 		cond = append(cond, "(ae.id::text = "+p+" or ae.id = element_ref_id("+p+"))")
 	}
 	if mine && member != "" {
-		cond = append(cond, "a.owner_team_id in (select tm.team_id from team_members tm where tm.member_id::text = "+arg(member)+")")
+		cond = append(cond, "a.owner_team_id in (select tm.unit_id from unit_members tm where tm.member_id::text = "+arg(member)+")")
 	}
 	if q = strings.TrimSpace(q); q != "" {
 		p := arg("%" + strings.ToLower(q) + "%")
@@ -179,7 +179,7 @@ const envServiceFrom = `
 	from services sv
 	left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id and ae.deleted_at is null
 	left join ext_application a on a.tenant_id = ae.tenant_id and a.element_id = ae.id
-	left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id`
+	left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id`
 
 // EnvMatrix calcola la matrice applicazioni × ambienti per i servizi che hanno almeno un deploy
 // o un'analisi.
@@ -516,7 +516,7 @@ func (s *Service) matrixNoData(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		cond += " and a.owner_team_id::text = " + arg(fl.Team)
 	}
 	if fl.Mine && actor.MemberID != "" {
-		cond += " and a.owner_team_id in (select tm.team_id from team_members tm where tm.member_id::text = " + arg(actor.MemberID) + ")"
+		cond += " and a.owner_team_id in (select tm.unit_id from unit_members tm where tm.member_id::text = " + arg(actor.MemberID) + ")"
 	}
 	if c := originCond(fl.Origin, "a.origin"); c != "" {
 		cond += " and " + c

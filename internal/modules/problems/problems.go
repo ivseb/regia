@@ -329,7 +329,7 @@ func teamRef(ctx context.Context, tx pgx.Tx, id string) (*TeamRef, error) {
 		return nil, nil
 	}
 	var t TeamRef
-	err := tx.QueryRow(ctx, `select id::text, name, delivery_space_id is not null from teams where id::text = $1 and not archived`, id).Scan(&t.ID, &t.Name, &t.HasSpace)
+	err := tx.QueryRow(ctx, `select id::text, name, space_id is not null from org_units where kind = 'team' and id::text = $1 and not archived`, id).Scan(&t.ID, &t.Name, &t.HasSpace)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -399,7 +399,7 @@ func (s *Service) CreateWork(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, engine.Required("team_id", "scegli il team a cui va il lavoro")
 	}
 	var spaceKey *string
-	err = tx.QueryRow(ctx, `select s.key from teams t left join spaces s on s.tenant_id = t.tenant_id and s.id = t.delivery_space_id
+	err = tx.QueryRow(ctx, `select s.key from org_units t left join spaces s on s.tenant_id = t.tenant_id and s.id = t.space_id
 		where t.id::text = $1 and not t.archived`, teamID).Scan(&spaceKey)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
@@ -413,7 +413,7 @@ func (s *Service) CreateWork(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 		var key string
-		if err := tx.QueryRow(ctx, `select s.key from teams t join spaces s on s.tenant_id = t.tenant_id and s.id = t.delivery_space_id where t.id::text = $1`, teamID).Scan(&key); err != nil {
+		if err := tx.QueryRow(ctx, `select s.key from org_units t join spaces s on s.tenant_id = t.tenant_id and s.id = t.space_id where t.id::text = $1`, teamID).Scan(&key); err != nil {
 			return nil, err
 		}
 		spaceKey = &key

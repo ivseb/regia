@@ -156,7 +156,6 @@ func EntityLabels(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Enti
 		union all select id::text, '', display_name from members where id = any($1::uuid[])
 		union all select id::text, '', name from groups where id = any($1::uuid[])
 		union all select id::text, coalesce(key, ''), name from roles where id = any($1::uuid[])
-		union all select id::text, '', name from teams where id = any($1::uuid[])
 		union all select id::text, key, name from process_definitions where id = any($1::uuid[])
 		union all select id::text, key, name from spaces where id = any($1::uuid[])
 		union all select id::text, coalesce(code, ''), name from org_units where id = any($1::uuid[])

@@ -161,8 +161,8 @@ func (s *Service) notifyConflicts(ctx context.Context, tx pgx.Tx, actor engine.A
 			c.ItemID, c.otherID).Scan(&until); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `select lead_id::text from teams where id = $1 and lead_id is not null
-			union select member_id::text from team_members where team_id = $1`, *c.ownerTeam)
+		rows, err := tx.Query(ctx, `select manager_id::text from org_units where id = $1 and manager_id is not null
+			union select member_id::text from unit_members where unit_id = $1`, *c.ownerTeam)
 		if err != nil {
 			return err
 		}

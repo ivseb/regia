@@ -47,8 +47,8 @@ func shareStepBug(ctx context.Context, tx pgx.Tx, a engine.Actor, v *RunView, bu
  select app_tenant(),d.element_id,x.area_id,x.application_id,x.team_id,$3,gen_random_uuid(),b.ref,b.title,$4,$5,'','',
  case when d.severity in ('high','critical','medium','low') then d.severity else 'high' end,'acceptance',s.release,s.environment
  from test_sets s join area_applications x on x.application_id=s.application_element_id
- join teams t on t.id=x.team_id and not t.archived
- join elements b on b.id=$1 and b.space_id=t.delivery_space_id
+ join org_units t on t.id=x.team_id and not t.archived
+ join elements b on b.id=$1 and b.space_id=t.space_id
  join test_defects d on d.element_id=b.id
  join test_set_items i on i.id=$6 and i.test_set_id=s.id
  join elements e on e.id=i.test_case_id and e.confidential_root_id is null

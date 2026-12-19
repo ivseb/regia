@@ -77,7 +77,7 @@ func MembersAndInvitations(ctx context.Context, tx pgx.Tx) (int, error) {
 
 // ActiveTeams conta i team non archiviati.
 func ActiveTeams(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from teams where not archived`)
+	return count(ctx, tx, `select count(*) from org_units where kind = 'team' and not archived`)
 }
 
 // ActiveSpaces conta gli spazi non archiviati.
@@ -88,7 +88,7 @@ func ActiveSpaces(ctx context.Context, tx pgx.Tx) (int, error) {
 // SpacesWithoutLead conta gli spazi di documentazione e quelli di consegna dei team senza responsabile.
 func SpacesWithoutLead(ctx context.Context, tx pgx.Tx) (int, error) {
 	return count(ctx, tx, `select (select count(*) from spaces where not archived and kind = 'knowledge' and lead_id is null)
-		+ (select count(*) from teams where not archived and delivery_space_id is not null and lead_id is null)`)
+		+ (select count(*) from org_units where kind = 'team' and not archived and space_id is not null and manager_id is null)`)
 }
 
 // KnowledgeSpacesWithoutLead conta gli spazi di documentazione senza responsabile.
@@ -98,7 +98,7 @@ func KnowledgeSpacesWithoutLead(ctx context.Context, tx pgx.Tx) (int, error) {
 
 // DeliveryTeamsWithoutLead conta i team con spazio di consegna e senza referente.
 func DeliveryTeamsWithoutLead(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from teams where not archived and delivery_space_id is not null and lead_id is null`)
+	return count(ctx, tx, `select count(*) from org_units where kind = 'team' and not archived and space_id is not null and manager_id is null`)
 }
 
 // AdaptedRequestProcesses conta le versioni pubblicate oltre la prima del processo delle richieste.
@@ -155,13 +155,13 @@ func OrgUnits(ctx context.Context, tx pgx.Tx) (int, error) {
 
 // TeamsWithoutMembers conta i team non archiviati senza membri.
 func TeamsWithoutMembers(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from teams t where not archived and not exists
-		(select 1 from team_members m where m.team_id = t.id)`)
+	return count(ctx, tx, `select count(*) from org_units t where t.kind = 'team' and not t.archived and not exists
+		(select 1 from unit_members m where m.unit_id = t.id)`)
 }
 
 // TeamsWithoutSpace conta i team non archiviati senza spazio di consegna.
 func TeamsWithoutSpace(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from teams where not archived and delivery_space_id is null`)
+	return count(ctx, tx, `select count(*) from org_units where kind = 'team' and not archived and space_id is null`)
 }
 
 // PublishedVersionsAfterFirst conta le versioni pubblicate oltre la prima di qualunque processo.

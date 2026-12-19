@@ -64,7 +64,7 @@ const selectCells = `
 	left join ext_impact xi on xi.tenant_id = c.tenant_id and xi.element_id = c.target_element_id
 	left join ext_work_package xw on xw.tenant_id = c.tenant_id and xw.element_id = c.target_element_id
 	left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = c.tenant_id and ap.id = coalesce(xi.application_id, xw.application_id)
-	left join teams t on t.tenant_id = c.tenant_id and t.id = coalesce(xi.team_id, xw.team_id)
+	left join org_units t on t.tenant_id = c.tenant_id and t.id = coalesce(xi.team_id, xw.team_id)
 	left join elements ee on (ee.confidential_root_id is null or conf_viewer_ok(ee.confidential_root_id)) and ee.tenant_id = c.tenant_id and ee.id = c.exception_id
 	left join spaces es on es.tenant_id = ee.tenant_id and es.id = ee.space_id
 	left join ext_exception ex on ex.tenant_id = c.tenant_id and ex.element_id = c.exception_id
@@ -498,7 +498,7 @@ func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
+		left join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
 		where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`
 	if req.TypeKey == ProjectType {
 		colSQL = `select e.id::text, e.ref, coalesce(ap.title, e.title), coalesce(t.name, ''), coalesce(o.name, '')
@@ -506,7 +506,7 @@ func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
+		left join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
 		where x.project_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`
 	}
 	crows, err := tx.Query(ctx, colSQL, req.ID)

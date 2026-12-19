@@ -184,7 +184,7 @@ func (s *Service) snapshotApps(ctx context.Context, tx pgx.Tx, c *Campaign) ([]n
 			return nil, err
 		}
 		var owner *string
-		if err := tx.QueryRow(ctx, `select t.lead_id::text from ext_application a join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+		if err := tx.QueryRow(ctx, `select t.manager_id::text from ext_application a join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
 			where a.element_id = $1`, app.ID).Scan(&owner); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}

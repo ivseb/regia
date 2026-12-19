@@ -401,8 +401,8 @@ func (s *Service) CheckCadenceTenant(ctx context.Context, tx pgx.Tx) (CadenceRep
 // recipients: il referente del team proprietario dell'applicazione e chi fa sicurezza (devsecops.vuln).
 func (s *Service) recipients(ctx context.Context, tx pgx.Tx, appID string) ([]string, error) {
 	rows, err := tx.Query(ctx, `
-		select t.lead_id::text from ext_application a join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-			where a.element_id = $1 and t.lead_id is not null
+		select t.manager_id::text from ext_application a join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+			where a.element_id = $1 and t.manager_id is not null
 		union
 		select m.id::text from members m where m.status = 'active' and exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
 			where ra.space_id is null and 'devsecops.vuln' = any(r.permissions) and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))`, appID)

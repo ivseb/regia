@@ -50,9 +50,7 @@ func (s *Service) BudgetAlerts(ctx context.Context, tx pgx.Tx, now time.Time) (i
 			}
 			rows, err := tx.Query(ctx, `
 				select m.id::text from members m
-				where m.status = 'active' and (
-				  m.id = (select manager_id from org_units where id = $1)
-				  or m.id in (select member_id from org_unit_members where org_unit_id = $1 and role = 'manager'))
+				where m.status = 'active' and m.id = (select manager_id from org_units where id = $1)
 				  and not exists (select 1 from notifications x where x.member_id = m.id and x.kind = 'budget'
 				                  and x.payload->>'event' = 'period_closing' and x.payload->>'node_id' = $2)`, *n.OrgUnitID, n.ID)
 			if err != nil {

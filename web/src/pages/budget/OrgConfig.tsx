@@ -14,7 +14,8 @@ import { Field } from "./budget-ui";
 
 // i18n-ok: intestazione del file CSV, non un testo dell'interfaccia
 const CSV_HEADER = "nome;codice;padre;tipo;responsabile;referente";
-const KINDS: OrgKind[] = ["legal_entity", "business_unit", "department", "cost_center"];
+// I team si creano da Tempo → Team, perché nascono con il loro spazio di lavoro.
+const KINDS: OrgKind[] = ["company", "division", "department", "program"];
 const ROLES: OrgRole[] = ["manager", "finance_ref", "member"];
 
 type Panel = { unit: string; kind: "add" | "edit" | "move" | "people" };
@@ -346,24 +347,25 @@ function UnitForm({
   const t = useT();
   const [name, setName] = useState(unit?.name ?? "");
   const [kind, setKind] = useState<OrgKind>(
-    unit?.kind ??
-      (parent
-        ? parent.kind === "legal_entity"
-          ? "business_unit"
-          : parent.kind === "business_unit"
-            ? "department"
-            : "cost_center"
-        : "legal_entity"),
+    unit?.kind ?? (parent ? (parent.kind === "company" ? "division" : "department") : "company"),
   );
+  const [expires, setExpires] = useState(unit?.expires_on ?? "");
   const [code, setCode] = useState(unit?.code ?? "");
   const [manager, setManager] = useState(unit?.manager_id ?? "");
   const save = useSingleSubmission({
     mutationFn: () =>
       unit
-        ? orgApi.updateUnit(unit.id, { name, kind, code, manager_id: manager })
+        ? orgApi.updateUnit(unit.id, {
+            name,
+            kind,
+            code,
+            manager_id: manager,
+            expires_on: kind === "program" ? expires : undefined,
+          })
         : orgApi.createUnit({
             name,
             kind,
+            expires_on: kind === "program" && expires ? expires : undefined,
             code: code || undefined,
             manager_id: manager || undefined,
             parent_id: parent?.id,
@@ -388,13 +390,28 @@ function UnitForm({
       <Field label={t("budget.org.field.name")}>
         <input className="field" required autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label={t("budget.org.field.kind")}>
-        <OptionSelect
-          value={kind}
-          onChange={(v) => setKind(v as OrgKind)}
-          options={KINDS.map((k) => ({ value: k, label: t(`budget.org.kind.${k}`) }))}
-        />
-      </Field>
+      {kind === "team" ? (
+        <p className="m-0 text-muted">{t("budget.org.kind.team")}</p>
+      ) : (
+        <Field label={t("budget.org.field.kind")}>
+          <OptionSelect
+            value={kind}
+            onChange={(v) => setKind(v as OrgKind)}
+            options={KINDS.map((k) => ({ value: k, label: t(`budget.org.kind.${k}`) }))}
+          />
+        </Field>
+      )}
+      {kind === "program" && (
+        <Field label={t("budget.org.field.expiresOn")}>
+          <input
+            type="date"
+            className="field"
+            title={t("budget.org.programHint")}
+            value={expires}
+            onChange={(e) => setExpires(e.target.value)}
+          />
+        </Field>
+      )}
       <Field label={t("budget.org.field.code")}>
         <input
           className="field font-mono"

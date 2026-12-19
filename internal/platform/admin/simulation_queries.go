@@ -36,7 +36,7 @@ const simulablePeopleSQL = `
 	            from group_members gm join groups g on g.tenant_id = gm.tenant_id and g.id = gm.group_id
 	            where gm.member_id = m.id and g.system_kind is null), '[]'),
 	  coalesce((select jsonb_agg(t.name order by lower(t.name))
-	            from team_members tm join teams t on t.tenant_id = tm.tenant_id and t.id = tm.team_id where tm.member_id = m.id), '[]'),
+	            from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team' where tm.member_id = m.id), '[]'),
 	  coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name,
 	                     'role', case when b.chair_id = m.id then 'chair' when b.secretary_id = m.id then 'secretary' else 'member' end)
 	                     order by case when b.chair_id = m.id then 0 when b.secretary_id = m.id then 1 else 2 end, b.name)
@@ -45,9 +45,12 @@ const simulablePeopleSQL = `
 	               or exists (select 1 from governance_body_members bm where bm.tenant_id = b.tenant_id and bm.body_id = b.id and bm.member_id = m.id)
 	               or exists (select 1 from governance_body_groups bg where bg.tenant_id = b.tenant_id and bg.body_id = b.id
 	                          and bg.group_id in (select member_groups(m.id))))), '[]'),
-	  coalesce((select jsonb_agg(jsonb_build_object('name', u.name, 'role', om.role) order by lower(u.name))
-	            from org_unit_members om join org_units u on u.tenant_id = om.tenant_id and u.id = om.org_unit_id
-	            where om.member_id = m.id and not u.archived), '[]'),
+	  coalesce((select jsonb_agg(jsonb_build_object('name', q.name, 'role', q.role) order by lower(q.name))
+	            from (select u.name, case when u.manager_id = m.id then 'manager' when bool_or(om.finance_ref) then 'finance_ref' else 'member' end as role
+	                  from org_units u
+	                  left join unit_members om on om.tenant_id = u.tenant_id and om.unit_id = u.id and om.member_id = m.id
+	                  where not u.archived and u.kind <> 'team' and (u.manager_id = m.id or om.member_id is not null)
+	                  group by u.id, u.name, u.manager_id) q), '[]'),
 	  coalesce((select sp.name from supplier_members sm join suppliers sp on sp.tenant_id = sm.tenant_id and sp.id = sm.supplier_id
 	            where sm.member_id = m.id), '')
 	from members m join accounts a on a.id = m.account_id

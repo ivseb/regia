@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -31,7 +32,11 @@ const (
 	RoleMember     = "member"
 )
 
-var orgKinds = map[string]bool{"legal_entity": true, "business_unit": true, "department": true, "cost_center": true}
+// Tipi che si scelgono dall'organigramma. I team si creano dalle API dei team, ma compaiono
+// nell'albero come unità di tipo «team» e di quel tipo non si cambia.
+var orgKinds = map[string]bool{"company": true, "division": true, "department": true, "program": true}
+
+const kindTeam = "team"
 
 func requireOrgAdmin(a engine.Actor) error {
 	if a.Has(rbac.TenantAdmin) || a.Has(rbac.FinanceWrite) {
@@ -59,6 +64,7 @@ type OrgUnit struct {
 	Path        string  `json:"path"` // «Società › Area › Reparto»
 	Members     int     `json:"members"`
 	Children    int     `json:"children"`
+	ExpiresOn   *string `json:"expires_on"` // solo per i programmi
 }
 
 // OrgUnits elenca le unità ad albero. q cerca nel nome e nel codice (elenco piatto con il
@@ -76,12 +82,11 @@ func (s *Service) OrgUnits(ctx context.Context, tx pgx.Tx, q string, limit int, 
 			from org_units c join t on c.parent_id = t.id
 		)
 		select u.id, u.name, u.parent_id, u.kind, u.code, u.manager_id,
-               coalesce(m.display_name, (select string_agg(p.display_name, ', ' order by lower(p.display_name))
-                    from org_unit_members x join members p on p.tenant_id=x.tenant_id and p.id=x.member_id
-                    where x.org_unit_id=u.id and x.role='manager' and p.status<>'anonymized')),
+               m.display_name,
                u.archived, t.depth, t.path,
-		       (select count(*) from org_unit_members x where x.org_unit_id = u.id),
-		       (select count(*) from org_units c where c.parent_id = u.id and ($3 or not c.archived))
+		       (select count(*) from unit_members x where x.unit_id = u.id),
+		       (select count(*) from org_units c where c.parent_id = u.id and ($3 or not c.archived)),
+		       u.expires_on::text
 		from t join org_units u on u.id = t.id
 		left join members m on m.tenant_id = u.tenant_id and m.id = u.manager_id
 		where ($3 or not u.archived)
@@ -118,6 +123,7 @@ type OrgUnitInput struct {
 	Code      *string `json:"code"`       // "" toglie il codice
 	ManagerID *string `json:"manager_id"` // "" toglie il responsabile
 	Archived  *bool   `json:"archived"`
+	ExpiresOn *string `json:"expires_on"` // data (AAAA-MM-GG) di fine di un programma; "" la toglie
 }
 
 func (in *OrgUnitInput) clean() error {
@@ -129,7 +135,16 @@ func (in *OrgUnitInput) clean() error {
 		in.Name = &v
 	}
 	if in.Kind != nil && !orgKinds[*in.Kind] {
-		return engine.InvalidValue("kind", "tipo non ammesso (legal_entity, business_unit, department, cost_center)")
+		return engine.InvalidValue("kind", "tipo non ammesso (company, division, department, program)")
+	}
+	if in.ExpiresOn != nil {
+		v := strings.TrimSpace(*in.ExpiresOn)
+		if v != "" {
+			if _, err := time.Parse("2006-01-02", v); err != nil {
+				return engine.InvalidValue("expires_on", "la scadenza è una data (AAAA-MM-GG)")
+			}
+		}
+		in.ExpiresOn = &v
 	}
 	if in.Code != nil {
 		v := strings.TrimSpace(*in.Code)
@@ -192,9 +207,13 @@ func (s *Service) CreateOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 		}
 		manager = *in.ManagerID
 	}
+	if in.ExpiresOn != nil && *in.ExpiresOn != "" && kind != "program" {
+		return nil, engine.InvalidValue("expires_on", "la scadenza vale solo per i programmi")
+	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into org_units (tenant_id, id, name, parent_id, kind, code, manager_id)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6)`, id, *in.Name, parent, kind, nullablePtr(in.Code), manager); err != nil {
+	if _, err := tx.Exec(ctx, `insert into org_units (tenant_id, id, name, parent_id, kind, code, manager_id, expires_on)
+		values (app_tenant(), $1, $2, $3, $4, $5, $6, nullif($7, '')::date)`, id, *in.Name, parent, kind, nullablePtr(in.Code), manager,
+		sqlval.Deref(in.ExpiresOn)); err != nil {
 		if isUnique(err) {
 			return nil, engine.Duplicate("code", "il codice è già usato da un'altra unità")
 		}
@@ -215,12 +234,22 @@ func (s *Service) UpdateOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 	if err := in.clean(); err != nil {
 		return nil, err
 	}
-	var cur string
-	if err := tx.QueryRow(ctx, "select name from org_units where id::text = $1 for update", id).Scan(&cur); err != nil {
+	var curKind string
+	if err := tx.QueryRow(ctx, "select kind from org_units where id::text = $1 for update", id).Scan(&curKind); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}
 		return nil, err
+	}
+	if in.Kind != nil && curKind == kindTeam {
+		return nil, engine.InvalidValue("kind", "il tipo di un team non si cambia")
+	}
+	finalKind := curKind
+	if in.Kind != nil {
+		finalKind = *in.Kind
+	}
+	if in.ExpiresOn != nil && *in.ExpiresOn != "" && finalKind != "program" {
+		return nil, engine.InvalidValue("expires_on", "la scadenza vale solo per i programmi")
 	}
 	if in.ManagerID != nil && *in.ManagerID != "" {
 		if err := s.checkMember(ctx, tx, *in.ManagerID, "manager_id"); err != nil {
@@ -256,6 +285,10 @@ func (s *Service) UpdateOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 	}
 	if in.Archived != nil {
 		add("archived", *in.Archived)
+	}
+	if in.ExpiresOn != nil {
+		args = append(args, *in.ExpiresOn)
+		set = append(set, fmt.Sprintf("expires_on = nullif($%d, '')::date", len(args)))
 	}
 	if len(set) > 0 {
 		if _, err := tx.Exec(ctx, "update org_units set "+strings.Join(set, ", ")+" where id::text = $1", args...); err != nil {
@@ -315,10 +348,21 @@ type OrgMember struct {
 }
 
 func (s *Service) OrgUnitMembers(ctx context.Context, tx pgx.Tx, unitID string) ([]OrgMember, error) {
-	rows, err := tx.Query(ctx, `select m.id, m.display_name, coalesce(m.email, ''), x.role
-		from org_unit_members x join members m on m.tenant_id = x.tenant_id and m.id = x.member_id
-		where x.org_unit_id::text = $1 and m.status <> 'anonymized'
-		order by case x.role when 'manager' then 0 when 'finance_ref' then 1 else 2 end, lower(m.display_name)`, unitID)
+	rows, err := tx.Query(ctx, `
+		with rel as (
+			select x.member_id, x.finance_ref from unit_members x where x.unit_id::text = $1
+			union all
+			select u.manager_id, false from org_units u where u.id::text = $1 and u.manager_id is not null
+		), r as (
+			select m.id, m.display_name, coalesce(m.email, '') as email,
+			       case when m.id = (select manager_id from org_units where id::text = $1) then 'manager'
+			            when bool_or(rel.finance_ref) then 'finance_ref' else 'member' end as role
+			from rel join members m on m.id = rel.member_id
+			where m.status <> 'anonymized'
+			group by m.id, m.display_name, m.email
+		)
+		select id, display_name, email, role from r
+		order by case role when 'manager' then 0 when 'finance_ref' then 1 else 2 end, lower(display_name)`, unitID)
 	if err != nil {
 		return nil, err
 	}
@@ -346,22 +390,41 @@ func (s *Service) SetOrgMember(ctx context.Context, tx pgx.Tx, a engine.Actor, u
 	if err := s.checkMember(ctx, tx, memberID, "member_id"); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `insert into org_unit_members (tenant_id, org_unit_id, member_id, role) values (app_tenant(), $1, $2, $3)
-		on conflict (tenant_id, org_unit_id, member_id) do update set role = excluded.role`, unitID, memberID, role); err != nil {
+	if err := s.applyOrgRole(ctx, tx, unitID, memberID, role); err != nil {
 		return err
 	}
 	return s.aud(ctx, tx, a, "org.member.set", "org_unit", unitID, map[string]any{"member_id": memberID, "role": role})
+}
+
+// applyOrgRole traduce il ruolo nello schema: il responsabile è uno solo e sta sull'unità
+// (assegnarlo a un'altra persona sostituisce il precedente); il referente finanziario è un
+// segno sulla riga della persona. Cambiare ruolo a chi era responsabile lo toglie dal ruolo.
+func (s *Service) applyOrgRole(ctx context.Context, tx pgx.Tx, unitID, memberID, role string) error {
+	if role == RoleManager {
+		_, err := tx.Exec(ctx, "update org_units set manager_id = $2 where id::text = $1", unitID, memberID)
+		return err
+	}
+	if _, err := tx.Exec(ctx, "update org_units set manager_id = null where id::text = $1 and manager_id::text = $2", unitID, memberID); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `insert into unit_members (tenant_id, unit_id, member_id, finance_ref) values (app_tenant(), $1, $2, $3)
+		on conflict (tenant_id, unit_id, member_id) do update set finance_ref = excluded.finance_ref`, unitID, memberID, role == RoleFinanceRef)
+	return err
 }
 
 func (s *Service) RemoveOrgMember(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID, memberID string) error {
 	if err := requireOrgAdmin(a); err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, "delete from org_unit_members where org_unit_id::text = $1 and member_id::text = $2", unitID, memberID)
+	tag, err := tx.Exec(ctx, "delete from unit_members where unit_id::text = $1 and member_id::text = $2", unitID, memberID)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	cleared, err := tx.Exec(ctx, "update org_units set manager_id = null where id::text = $1 and manager_id::text = $2", unitID, memberID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 && cleared.RowsAffected() == 0 {
 		return engine.ErrNotFound
 	}
 	return s.aud(ctx, tx, a, "org.member.remove", "org_unit", unitID, map[string]any{"member_id": memberID})
@@ -395,8 +458,8 @@ func (s *Service) People(ctx context.Context, tx pgx.Tx, q string, limit int) ([
 			select u.id, u.name::text from org_units u where u.parent_id is null
 			union all
 			select c.id, t.path || ' › ' || c.name from org_units c join t on c.parent_id = t.id
-		), rel as (
-			select x.member_id, x.org_unit_id, x.role from org_unit_members x
+		), rel(member_id, unit_id, role) as (
+			select x.member_id, x.unit_id, case when x.finance_ref then 'finance_ref' else 'member' end from unit_members x
 			union
 			select u.manager_id, u.id, 'manager' from org_units u where u.manager_id is not null
 		)
@@ -404,7 +467,7 @@ func (s *Service) People(ctx context.Context, tx pgx.Tx, q string, limit int) ([
 		       case when bool_or(r.role = 'manager') then 'manager' when bool_or(r.role = 'finance_ref') then 'finance_ref' else 'member' end
 		from members m
 		join rel r on r.member_id = m.id
-		join org_units u on u.id = r.org_unit_id and not u.archived
+		join org_units u on u.id = r.unit_id and not u.archived
 		join t on t.id = u.id
 		where m.status = 'active' and ($1 = '' or lower(m.display_name) like '%' || $1 || '%' or lower(coalesce(m.email, '')) like '%' || $1 || '%')
 		group by m.id, m.display_name, m.email, u.id, u.name, t.path
@@ -560,9 +623,11 @@ func parseOrgCSV(data string, delim string) ([]orgRow, error) {
 	return out, nil
 }
 
-var kindWords = map[string]string{"società": "legal_entity", "societa": "legal_entity", "legal_entity": "legal_entity",
-	"area": "business_unit", "business_unit": "business_unit", "reparto": "department", "department": "department",
-	"ufficio": "department", "centro di costo": "cost_center", "cost_center": "cost_center"}
+// Parole del CSV per i tipi, in italiano o con il codice.
+var kindWords = map[string]string{"società": "company", "societa": "company", "company": "company",
+	"divisione": "division", "area": "division", "division": "division",
+	"reparto": "department", "department": "department", "ufficio": "department",
+	"programma": "program", "program": "program"}
 
 // ImportOrg legge il CSV e, con apply = false, restituisce l'anteprima senza scrivere nulla;
 // con apply = true (e lo stesso file, verificato con l'impronta) applica le righe valide
@@ -804,7 +869,7 @@ func (s *Service) ImportOrg(ctx context.Context, tx pgx.Tx, a engine.Actor, data
 				return nil, err
 			}
 		case "update":
-			if _, err := tx.Exec(ctx, `update org_units set name = $2, kind = case when $3 then $4 else kind end,
+			if _, err := tx.Exec(ctx, `update org_units set name = $2, kind = case when $3 and kind <> 'team' then $4 else kind end,
 				code = case when $5 <> '' then $5 else code end, manager_id = case when $6 <> '' then $6::uuid else manager_id end where id = $1`,
 				p.id, p.row.name, p.row.hasKind && p.row.kind != "", kind, p.row.code, p.mgr); err != nil {
 				return nil, err
@@ -822,8 +887,8 @@ func (s *Service) ImportOrg(ctx context.Context, tx pgx.Tx, a engine.Actor, data
 	}
 	for _, p := range plans {
 		if p.fr != "" {
-			if _, err := tx.Exec(ctx, `insert into org_unit_members (tenant_id, org_unit_id, member_id, role) values (app_tenant(), $1, $2, 'finance_ref')
-				on conflict (tenant_id, org_unit_id, member_id) do update set role = case when org_unit_members.role = 'manager' then 'manager' else 'finance_ref' end`, p.id, p.fr); err != nil {
+			if _, err := tx.Exec(ctx, `insert into unit_members (tenant_id, unit_id, member_id, finance_ref) values (app_tenant(), $1, $2, true)
+				on conflict (tenant_id, unit_id, member_id) do update set finance_ref = true`, p.id, p.fr); err != nil {
 				return nil, err
 			}
 		}

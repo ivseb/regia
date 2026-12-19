@@ -278,8 +278,8 @@ func isApproverOf(ctx context.Context, tx pgx.Tx, approver, memberID string) (bo
 		return false, nil
 	}
 	var ok bool
-	err = tx.QueryRow(ctx, `select exists (select 1 from team_members tm join teams t on t.tenant_id = tm.tenant_id and t.id = tm.team_id
-		where tm.member_id = $2::uuid and t.lead_id = $1::uuid and not t.archived)`, approver, memberID).Scan(&ok)
+	err = tx.QueryRow(ctx, `select exists (select 1 from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
+		where tm.member_id = $2::uuid and t.manager_id = $1::uuid and not t.archived)`, approver, memberID).Scan(&ok)
 	return ok, err
 }
 
@@ -296,10 +296,10 @@ func approverNames(ctx context.Context, tx pgx.Tx, st TimeSettings, memberID str
 	case "admin":
 		return []string{"un amministratore"}, nil
 	default:
-		rows, err = tx.Query(ctx, `select distinct m.display_name from team_members tm
-			join teams t on t.tenant_id = tm.tenant_id and t.id = tm.team_id and not t.archived
-			join members m on m.tenant_id = t.tenant_id and m.id = t.lead_id
-			where tm.member_id = $1 and t.lead_id <> $1 order by 1`, memberID)
+		rows, err = tx.Query(ctx, `select distinct m.display_name from unit_members tm
+			join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team' and not t.archived
+			join members m on m.tenant_id = t.tenant_id and m.id = t.manager_id
+			where tm.member_id = $1 and t.manager_id <> $1 order by 1`, memberID)
 	}
 	if err != nil {
 		return nil, err
@@ -647,8 +647,7 @@ func (s *Service) setCell(ctx context.Context, tx pgx.Tx, actor engine.Actor, el
 		touched = append(touched, logs[0].id)
 	case minutes > old:
 		var role *string
-		if err := tx.QueryRow(ctx, `select tm.role_key from team_members tm join teams t on t.tenant_id = tm.tenant_id and t.id = tm.team_id
-			where t.delivery_space_id = $1 and tm.member_id = $2 limit 1`, el.SpaceID, actor.MemberID).Scan(&role); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if err := tx.QueryRow(ctx, `select job_profile from members where id = $1`, actor.MemberID).Scan(&role); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, false, err
 		}
 		id := db.NewID()

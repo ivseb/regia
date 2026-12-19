@@ -139,7 +139,7 @@ func ProposedWorkPackages(ctx context.Context, tx pgx.Tx, memberID string) ([]Pr
 
 // LedTeamIDs elenca i team guidati dal membro, per nome.
 func LedTeamIDs(ctx context.Context, tx pgx.Tx, memberID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select id::text from teams where lead_id = $1 order by name`, memberID)
+	rows, err := tx.Query(ctx, `select id::text from org_units where kind = 'team' and manager_id = $1 order by name`, memberID)
 	if err != nil {
 		return nil, err
 	}

@@ -430,7 +430,7 @@ type Portal struct {
 	// Entries: le voci del catalogo che la persona può usare, ciascuna con il suo modulo.
 	Entries []EntryView  `json:"entries"`
 	Units   []NamedField `json:"units"`
-	// MyUnit è l'unità di cui la persona fa parte (org_unit_members): il portale la propone già scelta.
+	// MyUnit è l'unità di cui la persona fa parte (unit_members): il portale la propone già scelta.
 	MyUnit   string      `json:"my_unit"`
 	Drafts   []Draft     `json:"drafts"`
 	Requests []MyRequest `json:"requests"`
@@ -2140,12 +2140,12 @@ func (s *Service) Similar(ctx context.Context, tx pgx.Tx, actor engine.Actor, te
 // unitsFor: le unità richiedenti e quella della persona. La radice dell'albero (l'azienda intera) non è un'unità
 // richiedente: si esclude se ha unità sotto.
 func (s *Service) unitsFor(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]NamedField, string, error) {
-	// Nell'elenco non entrano i centri di costo né l'azienda intera (la radice, o una società quando ci sono reparti
+	// Nell'elenco non entrano team e programmi né l'azienda intera (la radice, o una società quando ci sono reparti
 	// veri): chi chiede indica l'unità che ha il bisogno.
 	rows, err := tx.Query(ctx, `select u.id::text, u.name from org_units u
-		where not u.archived and u.kind <> 'cost_center'
+		where not u.archived and u.kind not in ('team', 'program')
 		  and not (u.parent_id is null and exists (select 1 from org_units c where c.parent_id = u.id and not c.archived))
-		  and not (u.kind = 'legal_entity' and exists (select 1 from org_units c where not c.archived and c.kind in ('business_unit', 'department')))
+		  and not (u.kind = 'company' and exists (select 1 from org_units c where not c.archived and c.kind in ('division', 'department')))
 		order by u.name`)
 	if err != nil {
 		return nil, "", err
@@ -2159,11 +2159,11 @@ func (s *Service) unitsFor(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	}
 	mine := ""
 	if actor.MemberID != "" {
-		err = tx.QueryRow(ctx, `select m.org_unit_id::text from org_unit_members m
-			join org_units u on u.tenant_id = m.tenant_id and u.id = m.org_unit_id and not u.archived and u.kind <> 'cost_center'
+		err = tx.QueryRow(ctx, `select m.unit_id::text from unit_members m
+			join org_units u on u.tenant_id = m.tenant_id and u.id = m.unit_id and not u.archived and u.kind not in ('team', 'program')
 			where m.member_id = $1 and not (u.parent_id is null and exists (select 1 from org_units c where c.parent_id = u.id and not c.archived))
-			  and not (u.kind = 'legal_entity' and exists (select 1 from org_units c where not c.archived and c.kind in ('business_unit', 'department')))
-			order by (m.role = 'manager') desc, m.created_at limit 1`, actor.MemberID).Scan(&mine)
+			  and not (u.kind = 'company' and exists (select 1 from org_units c where not c.archived and c.kind in ('division', 'department')))
+			order by (u.manager_id = m.member_id) desc, m.is_primary desc, m.created_at limit 1`, actor.MemberID).Scan(&mine)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, "", err
 		}
@@ -2171,7 +2171,7 @@ func (s *Service) unitsFor(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 		if mine == "" {
 			var n int
 			var id string
-			if err := tx.QueryRow(ctx, `select count(*), coalesce(min(u.id::text), '') from org_units u where u.manager_id = $1 and not u.archived and u.kind <> 'cost_center'`, actor.MemberID).Scan(&n, &id); err != nil {
+			if err := tx.QueryRow(ctx, `select count(*), coalesce(min(u.id::text), '') from org_units u where u.manager_id = $1 and not u.archived and u.kind not in ('team', 'program')`, actor.MemberID).Scan(&n, &id); err != nil {
 				return nil, "", err
 			}
 			if n == 1 && slices.ContainsFunc(units, func(u NamedField) bool { return u.Key == id }) {

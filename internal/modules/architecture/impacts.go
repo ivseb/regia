@@ -63,7 +63,7 @@ const selectImpact = `
 	join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 	join spaces aps on aps.tenant_id = ap.tenant_id and aps.id = ap.space_id
 	left join ext_application a on a.tenant_id = ap.tenant_id and a.element_id = ap.id
-	left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id`
+	left join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id`
 
 func scanImpacts(rows pgx.Rows) ([]Impact, error) {
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Impact, error) {
@@ -171,7 +171,7 @@ func (s *Service) Analysis(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		join elements ap on ap.tenant_id = comp.tenant_id and ap.id = comp.target_id and ap.deleted_at is null and (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id))
 		join spaces s on s.tenant_id = ap.tenant_id and s.id = ap.space_id
 		left join ext_application a on a.tenant_id = ap.tenant_id and a.element_id = ap.id
-		left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+		left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
 		where c.source_id = $1
 		  and not exists (select 1 from ext_impact x where x.request_id = $1 and x.application_id = ap.id)
 		order by ap.id, rt2.key`, el.ID)
@@ -389,7 +389,7 @@ func setTeamLead(ctx context.Context, tx pgx.Tx, actor engine.Actor, impactID st
 		return nil
 	}
 	var lead *string
-	if err := tx.QueryRow(ctx, "select lead_id from teams where id = $1", *teamID).Scan(&lead); err != nil {
+	if err := tx.QueryRow(ctx, "select manager_id from org_units where id = $1", *teamID).Scan(&lead); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
 		}
@@ -634,7 +634,7 @@ func (s *Service) requestFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join ext_application a on a.tenant_id = ap.tenant_id and a.element_id = ap.id
-		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
+		left join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
 		where x.request_id = $1 and x.change_kind <> 'none' and coalesce(o.category, '') <> 'cancelled'`, el.ID).
 		Scan(&apps, &teams, &classes, &crit, &critical, &total, &toEstimate)
 	if err != nil {

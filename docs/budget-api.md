@@ -38,7 +38,7 @@ I campi `can_allocate` e `can_edit` di ogni nodo dicono già cosa può fare chi 
 | metodo e percorso | note |
 | --- | --- |
 | `GET /api/v1/org/units?q=&limit=&archived=1` | albero in ordine di visita (padre prima dei figli) con `depth`, `path`, `members`, `children`. `q` cerca in nome e codice (elenco piatto col percorso); `limit` predefinito 500 |
-| `POST /api/v1/org/units` | `{name, parent_id?, kind?, code?, manager_id?}` → 201. `kind`: `legal_entity`, `business_unit`, `department` (predefinito), `cost_center`. Il codice è unico nel tenant |
+| `POST /api/v1/org/units` | `{name, parent_id?, kind?, code?, manager_id?, expires_on?}` → 201. `kind`: `company`, `division`, `department` (predefinito), `program` (con `expires_on`). I team compaiono nell'albero con `kind = team` ma si creano da `POST /api/v1/teams`. Il codice è unico nel tenant |
 | `PATCH /api/v1/org/units/{id}` | `{name?, kind?, code?, manager_id?, archived?}`; `""` toglie codice o responsabile. Non si archivia un'unità con unità attive sotto |
 | `POST /api/v1/org/units/{id}/move` | `{parent_id}` (`""` = in cima). Rifiuta cicli (anche un trigger del database) |
 | `GET /api/v1/org/units/{id}/members` | persone con ruolo `manager`, `finance_ref` (referente finanziario) o `member` |

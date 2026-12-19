@@ -216,7 +216,7 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		  cr.integration_id::text, coalesce(cr.full_name, ''), coalesce(cr.mapping_status, '')
 		from apps ap
 		join services sv on sv.application_element_id = ap.id and sv.archived_at is null
-		left join teams t on t.id = ap.owner_team_id
+		left join org_units t on t.id = ap.owner_team_id
 		left join lateral (select r.integration_id, r.full_name, r.mapping_status from connector_repositories r
 		  join integrations i on i.tenant_id = r.tenant_id and i.id = r.integration_id and i.active and i.kind in ('github', 'gitea', 'gitlab')
 		  where r.missing_since is null and (lower(r.full_name) = lower(coalesce(sv.repository, '')) or lower(r.service_name) = lower(sv.name))
@@ -515,7 +515,7 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 	}
 	// Voci del filtro: i team attivi.
-	rows, err = tx.Query(ctx, "select id::text, name from teams where not archived order by lower(name)")
+	rows, err = tx.Query(ctx, "select id::text, name from org_units where kind = 'team' and not archived order by lower(name)")
 	if err != nil {
 		return nil, err
 	}

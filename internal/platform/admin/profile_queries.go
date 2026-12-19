@@ -26,7 +26,7 @@ func MemberRoleKeys(ctx context.Context, tx pgx.Tx, memberID string) (roles, obj
 			            join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 			            where sh.member_id = $1 or sh.group_id in (select member_groups($1))), '{}'),
 			  coalesce((select array_agg(distinct t.name order by t.name)
-			            from team_members tm join teams t on t.tenant_id = tm.tenant_id and t.id = tm.team_id
+			            from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
 			            where tm.member_id = $1), '{}')`, memberID).
 		Scan(&roles, &objectRoles, &teams)
 	return roles, objectRoles, teams, err

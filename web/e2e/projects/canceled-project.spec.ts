@@ -39,7 +39,7 @@ test("progetto annullato: la richiesta torna a chi governa la domanda, che la ch
   // --- La richiesta arriva in portafoglio e nasce il progetto ------------------------------------------------
   const unit = await call<{ id: string }>(req, "POST", "/api/v1/org-units", {
     name: uniq("Unità"),
-    kind: "business_unit",
+    kind: "division",
   });
   const titolo = uniq("Apertura del conto online");
   const br = await call<{ id: string; key: string }>(req, "POST", "/api/v1/demand/requests", {

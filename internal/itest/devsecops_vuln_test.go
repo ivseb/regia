@@ -103,7 +103,7 @@ func TestDevsecopsVulnerabilities(t *testing.T) {
 		ten.TenantID, parent, capo.member).Scan(&unit); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Owner.Exec(ctx, "update teams set org_unit_id = $2 where tenant_id = $1 and name = 'Ordini'", ten.TenantID, unit); err != nil {
+	if _, err := d.Owner.Exec(ctx, "update org_units set parent_id = $2 where tenant_id = $1 and kind = 'team' and name = 'Ordini'", ten.TenantID, unit); err != nil {
 		t.Fatal(err)
 	}
 	csv := "codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\n" +

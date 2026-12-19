@@ -244,10 +244,10 @@ func TestDevsecopsPanelActions(t *testing.T) {
 	admin, lead, mate, sic, rel := u("admin"), u("lead"), u("collega"), u("sic"), u("ril")
 	// lead guida il Team Canali, mate ne fa parte.
 	if err := tenant.Apply(ctx, d, slug, func(tx pgx.Tx, _ string) error {
-		if _, err := tx.Exec(ctx, "update teams set lead_id = $1 where tenant_id = app_tenant() and name = 'Team Canali'", lead.member); err != nil {
+		if _, err := tx.Exec(ctx, "update org_units set manager_id = $1 where tenant_id = app_tenant() and kind = 'team' and name = 'Team Canali'", lead.member); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, "insert into team_members (tenant_id, team_id, member_id) select tenant_id, id, $1 from teams where tenant_id = app_tenant() and name = 'Team Canali'", mate.member)
+		_, err := tx.Exec(ctx, "insert into unit_members (tenant_id, unit_id, member_id) select tenant_id, id, $1 from org_units where tenant_id = app_tenant() and kind = 'team' and name = 'Team Canali'", mate.member)
 		return err
 	}); err != nil {
 		t.Fatal(err)

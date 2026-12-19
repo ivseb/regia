@@ -144,13 +144,13 @@ func (s *Service) tasks(ctx context.Context, tx pgx.Tx, requestID string) ([]Tas
 		       coalesce((select array_agg(rel.target_id::text order by rel.target_id) from relations rel
 		                 join relation_types rt on rt.tenant_id = rel.tenant_id and rt.id = rel.type_id and rt.key = 'depends_on'
 		                 where rel.source_id = e.id), '{}'),
-		       coalesce(t.weekly_capacity_hours::float8 / 8, 0)
+		       coalesce(unit_weekly_hours(t.id)::float8 / 8, 0)
 		from delivery_impacts x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
+		left join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
 		where x.request_id = $1
 		order by e.start_at nulls last, e.number`, requestID)
 	if err != nil {
@@ -465,7 +465,7 @@ func (s *Service) Load(ctx context.Context, tx pgx.Tx, actor engine.Actor, fromS
 		return nil, engine.DateInvalid("from", "intervallo non valido (AAAA-MM-GG, al massimo 3 anni)")
 	}
 	from, to = monday(from), monday(to).AddDate(0, 0, 6)
-	rows, err := tx.Query(ctx, `select id, name, coalesce(weekly_capacity_hours::float8 / 8, 0) from teams where not archived order by name`)
+	rows, err := tx.Query(ctx, `select id, name, coalesce(unit_weekly_hours(id)::float8 / 8, 0) from org_units where kind = 'team' and not archived order by name`)
 	if err != nil {
 		return nil, err
 	}

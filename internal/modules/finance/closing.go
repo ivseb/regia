@@ -1088,17 +1088,14 @@ func ancestors(n *Node, byID map[string]*Node) []*Node {
 	return out
 }
 
-// approverOf: il responsabile del primo nodo, dal basso, che ne ha uno (responsabile
-// indicato sull'unità, altrimenti la persona con ruolo «responsabile» nell'unità).
+// approverOf: il responsabile del primo nodo, dal basso, che ne ha uno sull'unità.
 func (s *Service) approverOf(ctx context.Context, tx pgx.Tx, chain []*Node) (string, error) {
 	for _, n := range chain {
 		if n.OrgUnitID == nil {
 			continue
 		}
 		var m *string
-		if err := tx.QueryRow(ctx, `select coalesce(u.manager_id::text, (select x.member_id::text from org_unit_members x
-			where x.org_unit_id = u.id and x.role = 'manager' order by x.created_at, x.member_id limit 1))
-			from org_units u where u.id::text = $1`, *n.OrgUnitID).Scan(&m); err != nil {
+		if err := tx.QueryRow(ctx, `select u.manager_id::text from org_units u where u.id::text = $1`, *n.OrgUnitID).Scan(&m); err != nil {
 			return "", err
 		}
 		if m != nil {

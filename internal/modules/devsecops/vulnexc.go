@@ -235,7 +235,7 @@ func (s *Service) ListTeamExceptions(ctx context.Context, tx pgx.Tx, memberID, s
 	out := []ExceptionView{}
 	var leads bool
 	if memberID != "" {
-		if err := tx.QueryRow(ctx, `select exists (select 1 from teams where lead_id = $1::uuid)`, memberID).Scan(&leads); err != nil {
+		if err := tx.QueryRow(ctx, `select exists (select 1 from org_units where kind = 'team' and manager_id = $1::uuid)`, memberID).Scan(&leads); err != nil {
 			return nil, err
 		}
 	}
@@ -745,8 +745,8 @@ func (s *Service) ExpireExceptions(ctx context.Context, tx pgx.Tx, pol VulnPolic
 }
 
 func teamLeads(ctx context.Context, tx pgx.Tx, appID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select t.lead_id::text from ext_application a join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-		where a.element_id = $1 and t.lead_id is not null`, appID)
+	rows, err := tx.Query(ctx, `select t.manager_id::text from ext_application a join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+		where a.element_id = $1 and t.manager_id is not null`, appID)
 	if err != nil {
 		return nil, err
 	}

@@ -149,7 +149,7 @@ func (s *Service) Crisis(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		}
 		a := CrisisApp{Ref: imp, Risks: []Ref{}, OtherIncidents: []Ref{}, Runbooks: []Ref{}, Dependents: []Ref{}}
 		err := tx.QueryRow(ctx, `select a.criticality, a.rto_minutes, t.name from ext_application a
-			left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id where a.element_id = $1`, imp.ID).Scan(&a.Criticality, &a.RTOMinutes, &a.Team)
+			left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id where a.element_id = $1`, imp.ID).Scan(&a.Criticality, &a.RTOMinutes, &a.Team)
 		if err != nil && err != pgx.ErrNoRows {
 			return nil, err
 		}

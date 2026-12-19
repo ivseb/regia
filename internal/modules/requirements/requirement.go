@@ -55,10 +55,10 @@ func implementer(ctx context.Context, tx pgx.Tx, impactID, memberID string, impl
 		return true, nil
 	}
 	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from scope_impacts x join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
-			where x.element_id = $1 and (t.lead_id = $2 or exists (select 1 from team_members tm where tm.tenant_id = t.tenant_id and tm.team_id = t.id and tm.member_id = $2)))
-		or exists (select 1 from ext_work_package x join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
-			where x.element_id = $1 and (t.lead_id = $2 or exists (select 1 from team_members tm where tm.tenant_id = t.tenant_id and tm.team_id = t.id and tm.member_id = $2)))
+	err := tx.QueryRow(ctx, `select exists (select 1 from scope_impacts x join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
+			where x.element_id = $1 and (t.manager_id = $2 or exists (select 1 from unit_members tm where tm.tenant_id = t.tenant_id and tm.unit_id = t.id and tm.member_id = $2)))
+		or exists (select 1 from ext_work_package x join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
+			where x.element_id = $1 and (t.manager_id = $2 or exists (select 1 from unit_members tm where tm.tenant_id = t.tenant_id and tm.unit_id = t.id and tm.member_id = $2)))
 		or exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 			where sh.element_id = $1 and r.key = 'team_lead'
 			  and (sh.member_id = $2 or sh.group_id in (select member_groups($2))))`,
@@ -1061,14 +1061,14 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 		left join ext_impact xi on xi.tenant_id = c.tenant_id and xi.element_id = c.target_element_id
 		left join ext_work_package xw on xw.tenant_id = c.tenant_id and xw.element_id = c.target_element_id
 		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = c.tenant_id and ap.id = coalesce(xi.application_id, xw.application_id)
-		left join teams t on t.tenant_id = c.tenant_id and t.id = coalesce(xi.team_id, xw.team_id)
+		left join org_units t on t.tenant_id = c.tenant_id and t.id = coalesce(xi.team_id, xw.team_id)
 		join elements re on (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = coalesce(x.request_id, x.project_id)
 		join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 		left join members im on im.tenant_id = c.tenant_id and im.id = c.implemented_by
 		where c.progress = 'to_verify' and c.status = 'applicable' and coalesce(io.category, '') <> 'cancelled'
 		  and c.implemented_by is distinct from $1
-		  and not (t.lead_id is not distinct from $1::uuid)
-		  and not exists (select 1 from team_members tm where tm.tenant_id = t.tenant_id and tm.team_id = t.id and tm.member_id = $1)
+		  and not (t.manager_id is not distinct from $1::uuid)
+		  and not exists (select 1 from unit_members tm where tm.tenant_id = t.tenant_id and tm.unit_id = t.id and tm.member_id = $1)
 		  and not exists (select 1 from stakeholders sh join stakeholder_roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'team_lead'
 		                  where sh.element_id = c.target_element_id
 		                    and (sh.member_id = $1 or sh.group_id in (select member_groups($1))))

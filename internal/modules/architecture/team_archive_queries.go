@@ -14,7 +14,7 @@ type ArchivedTeam struct {
 
 // ArchivedTeams elenca i team archiviati per nome.
 func ArchivedTeams(ctx context.Context, tx pgx.Tx) ([]ArchivedTeam, error) {
-	rows, err := tx.Query(ctx, `select id::text, name from teams where archived order by lower(name)`)
+	rows, err := tx.Query(ctx, `select id::text, name from org_units where kind = 'team' and archived order by lower(name)`)
 	if err != nil {
 		return nil, err
 	}
@@ -23,7 +23,7 @@ func ArchivedTeams(ctx context.Context, tx pgx.Tx) ([]ArchivedTeam, error) {
 
 // LockTeam legge e blocca il team; se non c'è torna pgx.ErrNoRows.
 func LockTeam(ctx context.Context, tx pgx.Tx, id string) (name string, archived bool, err error) {
-	err = tx.QueryRow(ctx, `select name, archived from teams where id = $1 for update`, id).Scan(&name, &archived)
+	err = tx.QueryRow(ctx, `select name, archived from org_units where kind = 'team' and id = $1 for update`, id).Scan(&name, &archived)
 	return name, archived, err
 }
 
@@ -37,6 +37,6 @@ func ApplicationsOwnedByTeam(ctx context.Context, tx pgx.Tx, teamID string) (int
 
 // SetTeamArchived archivia o ripristina il team.
 func SetTeamArchived(ctx context.Context, tx pgx.Tx, id string, archived bool) error {
-	_, err := tx.Exec(ctx, `update teams set archived = $2 where id = $1`, id, archived)
+	_, err := tx.Exec(ctx, `update org_units set archived = $2 where kind = 'team' and id = $1`, id, archived)
 	return err
 }

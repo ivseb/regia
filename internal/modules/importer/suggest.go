@@ -34,7 +34,7 @@ func suggest(ctx context.Context, tx pgx.Tx, a *Analysis) (*Mapping, error) {
 		key, team = "IMP", "Importati"
 	}
 	var spaceID string
-	err := tx.QueryRow(ctx, `select s.id::text from spaces s join teams t on t.tenant_id = s.tenant_id and t.delivery_space_id = s.id where s.key = $1`, key).Scan(&spaceID)
+	err := tx.QueryRow(ctx, `select s.id::text from spaces s join org_units t on t.tenant_id = s.tenant_id and t.space_id = s.id where s.key = $1`, key).Scan(&spaceID)
 	switch {
 	case err == nil:
 		m.Space = SpaceTarget{Mode: "existing", Key: key}
@@ -349,7 +349,7 @@ func (s *Service) GetCatalog(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		Sources: []map[string]string{
 			{"key": SourceJiraCSV, "name": "Jira, file CSV"}, {"key": SourceYouTrackCSV, "name": "YouTrack, file CSV"},
 			{"key": SourceCSV, "name": "CSV generico"}, {"key": SourceJiraAPI, "name": "Jira, API REST"}, {"key": SourceYouTrackAPI, "name": "YouTrack, API REST"}}}
-	rows, err := tx.Query(ctx, `select s.key, s.name, t.name from spaces s join teams t on t.tenant_id = s.tenant_id and t.delivery_space_id = s.id
+	rows, err := tx.Query(ctx, `select s.key, s.name, t.name from spaces s join org_units t on t.tenant_id = s.tenant_id and t.space_id = s.id
 		where not s.archived order by s.key`)
 	if err != nil {
 		return nil, err

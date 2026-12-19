@@ -47,9 +47,9 @@ func approverPool(ctx context.Context, tx pgx.Tx, st TimeSettings, memberID stri
 		select m.id::text from members m
 		where m.status = 'active' and m.id <> $1::uuid and (
 		  ($2::text = 'member' and m.id = $3::uuid)
-		  or ($2::text = 'team_lead' and m.id in (select t.lead_id from team_members tm
-		        join teams t on t.tenant_id = tm.tenant_id and t.id = tm.team_id
-		        where tm.member_id = $1::uuid and not t.archived and t.lead_id is not null))
+		  or ($2::text = 'team_lead' and m.id in (select t.manager_id from unit_members tm
+		        join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
+		        where tm.member_id = $1::uuid and not t.archived and t.manager_id is not null))
 		  or exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
 		        where ra.space_id is null and ro.permissions && array['*', 'tenant.admin', 'finance.write']
 		          and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id)))))

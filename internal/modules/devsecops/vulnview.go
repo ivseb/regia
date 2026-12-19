@@ -227,7 +227,7 @@ const vulnFrom = `
 	left join elements ae on ae.tenant_id = f.tenant_id and ae.id = f.application_element_id
 	left join spaces asp on asp.tenant_id = ae.tenant_id and asp.id = ae.space_id
 	left join ext_application a on a.tenant_id = ae.tenant_id and a.element_id = ae.id
-	left join teams t on t.tenant_id = f.tenant_id and t.id = f.team_id
+	left join org_units t on t.tenant_id = f.tenant_id and t.id = f.team_id
 	left join services sv on sv.tenant_id = f.tenant_id and sv.id = f.service_id
 	left join members am on am.tenant_id = f.tenant_id and am.id = f.assignee_id
 	left join vuln_exceptions x on x.tenant_id = f.tenant_id and x.id = f.exception_id
@@ -506,7 +506,7 @@ type VulnDetail struct {
 // di cui è referente. member è un segnaposto di tipo testo; vuoto non segue nulla.
 func FollowedSQL(f, member string) string {
 	return "(nullif(" + member + ", '') is not null and (" + f + ".assignee_id::text = " + member +
-		" or exists (select 1 from teams lt where lt.tenant_id = " + f + ".tenant_id and lt.id = " + f + ".team_id and lt.lead_id::text = " + member + ")))"
+		" or exists (select 1 from org_units lt where lt.tenant_id = " + f + ".tenant_id and lt.id = " + f + ".team_id and lt.manager_id::text = " + member + ")))"
 }
 
 // Follows dice se il membro segue la vulnerabilità (FollowedSQL): chi non legge le vulnerabilità apre solo queste.
@@ -917,7 +917,7 @@ func (s *Service) vulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 
 	// Voci dei filtri.
-	frows, err := tx.Query(ctx, "select id::text, name from teams where not archived order by name")
+	frows, err := tx.Query(ctx, "select id::text, name from org_units where kind = 'team' and not archived order by name")
 	if err != nil {
 		return nil, err
 	}

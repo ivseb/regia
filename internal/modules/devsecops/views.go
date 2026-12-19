@@ -278,7 +278,7 @@ func appsOf(ctx context.Context, tx pgx.Tx, ids []string) ([]AppRef, error) {
 	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, a.code, a.criticality, a.supports_critical_function, t.name
 		from elements e join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+		left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
 		where e.id = any($1) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.title`, ids)
 	if err != nil {
 		return nil, err

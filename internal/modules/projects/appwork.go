@@ -66,7 +66,7 @@ func (s *Service) ApplicationProjects(ctx context.Context, tx pgx.Tx, actor engi
 		join spaces ps on ps.tenant_id = pe.tenant_id and ps.id = pe.space_id
 		left join options po on po.tenant_id = pe.tenant_id and po.id = pe.state_id
 		left join plan_phases ph on ph.tenant_id = w.tenant_id and ph.id = w.phase_id
-		left join teams t on t.tenant_id = w.tenant_id and t.id = w.team_id
+		left join org_units t on t.tenant_id = w.tenant_id and t.id = w.team_id
 		where w.application_id = $1 and coalesce(wo.category, '') <> 'cancelled' and coalesce(po.category, '') <> 'cancelled'
 		order by we.start_at nulls last, pe.number, we.number limit 500`, app.ID)
 	if err != nil {

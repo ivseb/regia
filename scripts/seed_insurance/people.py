@@ -107,7 +107,7 @@ def run_units(ctx):
         if found:
             ctx.units[name] = found["id"]
             continue
-        made = ctx.api.call("POST", "/org/units", {"name": name, "kind": "business_unit", "code": code}, soft=True)
+        made = ctx.api.call("POST", "/org/units", {"name": name, "kind": "division", "code": code}, soft=True)
         if made:
             ctx.units[name] = made.get("id", "")
             ctx.api.call("PUT", f"/org/units/{made.get('id')}/members/{ctx.person(manager)}", {"role": "manager"}, soft=True)
@@ -125,7 +125,9 @@ def run_teams(ctx):
             team_id = team["id"]
             say(f"  esiste {name}")
         else:
-            body = {"name": name, "lead_id": ctx.person(lead), "capacity_days_week": 5, "board_key": board, "board_model": model}
+            # I team di sviluppo stanno sotto la divisione IT dell'organigramma.
+            body = {"name": name, "lead_id": ctx.person(lead), "board_key": board, "board_model": model,
+                    "parent_id": ctx.units.get("Information Technology") or None}
             made, err = api.attempt("POST", "/teams", body)
             if err is not None:  # chiave di bacheca già presa o modello assente: riprovo senza
                 api.note(f"{err}: riprovo {name} senza chiave né modello")

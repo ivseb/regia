@@ -29,7 +29,7 @@ func (s *Service) checkCreateImpact(ctx context.Context, tx pgx.Tx, a engine.Act
 		return []string{"indica in \"ref\" il nome del team"}, nil
 	}
 	var ok bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from teams where lower(name) = lower($1) and not archived)", strings.TrimSpace(a.Ref)).Scan(&ok); err != nil {
+	if err := tx.QueryRow(ctx, "select exists (select 1 from org_units where kind = 'team' and lower(name) = lower($1) and not archived)", strings.TrimSpace(a.Ref)).Scan(&ok); err != nil {
 		return nil, err
 	}
 	if !ok {
@@ -69,7 +69,7 @@ func (s *Service) actionCreateImpact(ctx context.Context, tx pgx.Tx, actor engin
 		return "create_impact vale solo sulle richieste", nil
 	}
 	var teamID, teamName string
-	err := tx.QueryRow(ctx, "select id::text, name from teams where lower(name) = lower($1) and not archived", strings.TrimSpace(a.Ref)).Scan(&teamID, &teamName)
+	err := tx.QueryRow(ctx, "select id::text, name from org_units where kind = 'team' and lower(name) = lower($1) and not archived", strings.TrimSpace(a.Ref)).Scan(&teamID, &teamName)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "team " + a.Ref + " inesistente: impatto non creato", nil
 	}

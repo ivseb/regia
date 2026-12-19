@@ -58,9 +58,9 @@ func sourceRights(ctx context.Context, tx pgx.Tx, actor engine.Actor, app string
 		return rights, engine.ErrForbidden
 	}
 	var lead bool
-	err := tx.QueryRow(ctx, `select coalesce(t.lead_id=$2 and not t.archived,false)
+	err := tx.QueryRow(ctx, `select coalesce(t.manager_id=$2 and not t.archived,false)
  from ext_application a join elements e on (e.tenant_id,e.id)=(a.tenant_id,a.element_id)
- left join teams t on (t.tenant_id,t.id)=(a.tenant_id,a.owner_team_id)
+ left join org_units t on (t.tenant_id,t.id)=(a.tenant_id,a.owner_team_id)
  where a.element_id=$1 and e.deleted_at is null and a.joined_into is null`, app, actor.MemberID).Scan(&lead)
 	if err == pgx.ErrNoRows {
 		return rights, engine.ErrNotFound

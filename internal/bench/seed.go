@@ -267,7 +267,7 @@ func seedPeople(ctx context.Context, d *db.DB, x *ids, people int) error {
 	for i := 0; i < 40; i++ {
 		id := db.NewID()
 		x.units = append(x.units, id)
-		units = append(units, []any{x.tenant, id, fmt.Sprintf("Unità %02d", i), "business_unit"})
+		units = append(units, []any{x.tenant, id, fmt.Sprintf("Unità %02d", i), "division"})
 	}
 	_, err := d.Owner.CopyFrom(ctx, pgx.Identifier{"org_units"}, []string{"tenant_id", "id", "name", "kind"}, pgx.CopyFromRows(units))
 	return err

@@ -84,7 +84,7 @@ const selectNodes = `
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 	left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 	left join ext_capability c on c.tenant_id = e.tenant_id and c.element_id = e.id
-	left join teams tm on tm.tenant_id = a.tenant_id and tm.id = a.owner_team_id
+	left join org_units tm on tm.tenant_id = a.tenant_id and tm.id = a.owner_team_id
 	where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and t.key = any($1)`
 
 func scanNodes(rows pgx.Rows) ([]Node, error) {
@@ -159,7 +159,7 @@ func loadGraph(ctx context.Context, tx pgx.Tx, ids []string) (*Graph, error) {
 	if g.NodeTypes, err = pgx.CollectRows(nrows, pgx.RowToStructByPos[NamedKey]); err != nil {
 		return nil, err
 	}
-	teams, err := tx.Query(ctx, `select id::text, name from teams where not archived order by name`)
+	teams, err := tx.Query(ctx, `select id::text, name from org_units where kind = 'team' and not archived order by name`)
 	if err != nil {
 		return nil, err
 	}

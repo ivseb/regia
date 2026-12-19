@@ -112,7 +112,7 @@ func capabilities(ctx context.Context, tx pgx.Tx, onlyID string) ([]Capability, 
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		left join teams tm on tm.tenant_id = a.tenant_id and tm.id = a.owner_team_id
+		left join org_units tm on tm.tenant_id = a.tenant_id and tm.id = a.owner_team_id
 		where r.target_id = any($1::uuid[]) order by e.title`, ids)
 	if err != nil {
 		return nil, err

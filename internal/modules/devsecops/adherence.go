@@ -573,7 +573,7 @@ func (s *Service) PolicyImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	if len(review) > 0 {
 		rows, err := tx.Query(ctx, `select e.ref,e.title,coalesce(t.name,''),coalesce(t.id::text,''),count(p.id)
-  from elements e join ext_application a on a.element_id=e.id left join teams t on t.id=a.owner_team_id
+  from elements e join ext_application a on a.element_id=e.id left join org_units t on t.id=a.owner_team_id
   left join release_plans p on p.application_id=e.id and p.status='planned'
   where e.id=any($1::uuid[]) group by e.id,e.ref,e.title,t.name,t.id order by count(p.id) desc,e.title,e.id`, review)
 		if err != nil {

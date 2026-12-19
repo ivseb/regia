@@ -180,8 +180,8 @@ func canSeeApp(ctx context.Context, tx pgx.Tx, a engine.Actor, appID string) (bo
 		return true, nil
 	}
 	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from ext_application x join teams t on t.tenant_id = x.tenant_id and t.id = x.owner_team_id
-		where x.element_id = $1 and t.lead_id = $2::uuid)`, appID, sqlval.Nullable(a.MemberID)).Scan(&ok)
+	err := tx.QueryRow(ctx, `select exists (select 1 from ext_application x join org_units t on t.tenant_id = x.tenant_id and t.id = x.owner_team_id
+		where x.element_id = $1 and t.manager_id = $2::uuid)`, appID, sqlval.Nullable(a.MemberID)).Scan(&ok)
 	return ok, err
 }
 
@@ -454,8 +454,8 @@ func (s *Service) Accounts(ctx context.Context, tx pgx.Tx, a engine.Actor, appRe
 	}
 	v := &AccountsView{App: *app, Accounts: []Account{}, Imports: []Import{}, CanImport: canManage(a) || a.Has(rbac.AccessImport)}
 	var oid, oname *string
-	_ = tx.QueryRow(ctx, `select m.id::text, m.display_name from ext_application x join teams t on t.tenant_id = x.tenant_id and t.id = x.owner_team_id
-		join members m on m.tenant_id = t.tenant_id and m.id = t.lead_id where x.element_id = $1`, app.ID).Scan(&oid, &oname)
+	_ = tx.QueryRow(ctx, `select m.id::text, m.display_name from ext_application x join org_units t on t.tenant_id = x.tenant_id and t.id = x.owner_team_id
+		join members m on m.tenant_id = t.tenant_id and m.id = t.manager_id where x.element_id = $1`, app.ID).Scan(&oid, &oname)
 	v.Owner = person(oid, oname)
 	if status == "" {
 		status = "active"
@@ -573,10 +573,10 @@ func (s *Service) Applications(ctx context.Context, tx pgx.Tx, a engine.Actor) (
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'application'
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join ext_application x on x.tenant_id = e.tenant_id and x.element_id = e.id
-		left join teams tm on tm.tenant_id = x.tenant_id and tm.id = x.owner_team_id
-		left join members lm on lm.tenant_id = tm.tenant_id and lm.id = tm.lead_id
+		left join org_units tm on tm.tenant_id = x.tenant_id and tm.id = x.owner_team_id
+		left join members lm on lm.tenant_id = tm.tenant_id and lm.id = tm.manager_id
 		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-		  and ($1 or tm.lead_id = $2::uuid)
+		  and ($1 or tm.manager_id = $2::uuid)
 		order by lower(e.title) limit 5000`, canAudit(a) || a.Has(rbac.AccessImport), sqlval.Nullable(a.MemberID))
 	if err != nil {
 		return nil, err

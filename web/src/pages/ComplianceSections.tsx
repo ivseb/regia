@@ -625,7 +625,7 @@ export function ScopeTargetSelect({
       />
     );
   const opts = (units.data?.items ?? [])
-    .filter((u) => u.kind === "legal_entity" && !u.archived)
+    .filter((u) => u.kind === "company" && !u.archived)
     .map((u) => ({ value: u.id, label: u.name, detail: u.code ?? undefined }));
   return <OptionSelect options={opts} required value={value} onChange={onChange} data-testid="perimetro-evidenza" />;
 }

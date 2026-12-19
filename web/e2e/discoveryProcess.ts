@@ -4,7 +4,7 @@ import { call } from "./fixtures";
 // Solo nell'organizzazione temporanea di questa prova. Il primo Demand segue la firma
 // congiunta col budget, il secondo passa da una decisione separata e viene sospeso.
 export async function decideDiscovery(api: APIRequestContext, member: string, approved: string, deferred: string) {
-  const area = await call(api, "POST", "/api/v1/org/units", { name: "Sviluppo", kind: "business_unit" });
+  const area = await call(api, "POST", "/api/v1/org/units", { name: "Sviluppo", kind: "division" });
   const overview = await call(api, "GET", "/api/v1/finance/overview");
   let fy = overview.fiscal_years.find((x: { status: string }) => x.status === "open")?.id;
   if (!fy)

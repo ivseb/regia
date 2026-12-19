@@ -16,23 +16,21 @@ import (
 )
 
 // Membri dei team, capacità e assenze.
-// La capacità di un team è la somma, per ogni membro, delle ore a settimana (quelle indicate
-// nel team, altrimenti quelle della persona) per la quota di allocazione. Si riflette in
-// teams.weekly_capacity_hours, che il carico dei team (planning.Load) e la scheda Team in
-// Architettura già leggono; le assenze riducono le singole settimane del carico.
+// La capacità di un team è la somma, per ogni membro, delle ore a settimana della persona per
+// la quota di allocazione: la calcola unit_weekly_hours, che il carico dei team (planning.Load)
+// e la scheda Team in Architettura leggono; le assenze riducono le singole settimane del carico.
 
 // TeamMember è una persona in un team.
 type TeamMember struct {
-	MemberID    string   `json:"member_id"`
-	Name        string   `json:"name"`
-	Email       *string  `json:"email"`
-	Lead        bool     `json:"lead"`
-	Role        *string  `json:"role"` // funzione (backend, analista…), libera
-	Allocation  int      `json:"allocation_pct"`
-	WeeklyHours *float64 `json:"weekly_hours"` // ore nel team; null = quelle della persona
-	PersonHours float64  `json:"person_hours"` // ore a settimana della persona
-	Hours       float64  `json:"hours"`        // ore effettive nel team: ore × allocazione
-	AbsentNow   bool     `json:"absent_now"`
+	MemberID    string  `json:"member_id"`
+	Name        string  `json:"name"`
+	Email       *string `json:"email"`
+	Lead        bool    `json:"lead"`
+	Role        *string `json:"role"` // funzione (backend, analista…), libera
+	Allocation  int     `json:"allocation_pct"`
+	PersonHours float64 `json:"person_hours"` // ore a settimana della persona
+	Hours       float64 `json:"hours"`        // ore effettive nel team: ore × allocazione
+	AbsentNow   bool    `json:"absent_now"`
 }
 
 // TeamView è un team con le sue persone.
@@ -57,10 +55,10 @@ func (s *Service) Teams(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]T
 	if !actor.Has("element.read") {
 		return nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, `select t.id::text, t.name, t.lead_id::text, l.display_name, sp.key
-		from teams t left join members l on l.tenant_id = t.tenant_id and l.id = t.lead_id
-		left join spaces sp on sp.tenant_id = t.tenant_id and sp.id = t.delivery_space_id
-		where not t.archived order by t.name`)
+	rows, err := tx.Query(ctx, `select t.id::text, t.name, t.manager_id::text, l.display_name, sp.key
+		from org_units t left join members l on l.tenant_id = t.tenant_id and l.id = t.manager_id
+		left join spaces sp on sp.tenant_id = t.tenant_id and sp.id = t.space_id
+		where t.kind = 'team' and not t.archived order by t.name`)
 	if err != nil {
 		return nil, err
 	}
@@ -77,27 +75,24 @@ func (s *Service) Teams(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]T
 		idx[teams[i].ID] = i
 		teams[i].CanManage = canManageTeams(actor) || sqlval.Deref(teams[i].LeadID) == actor.MemberID
 	}
-	mrows, err := tx.Query(ctx, `select tm.team_id::text, m.id::text, m.display_name, m.email, tm.role_key, tm.allocation_pct,
-		tm.weekly_hours::float8, m.weekly_hours::float8,
+	mrows, err := tx.Query(ctx, `select tm.unit_id::text, m.id::text, m.display_name, m.email, m.job_profile, tm.allocation_pct,
+		m.weekly_hours::float8,
 		exists (select 1 from member_absences a where a.member_id = m.id and current_date between a.from_date and a.to_date and a.hours_per_day is null)
-		from team_members tm join members m on m.tenant_id = tm.tenant_id and m.id = tm.member_id
+		from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
+		join members m on m.tenant_id = tm.tenant_id and m.id = tm.member_id
 		where m.status <> 'anonymized' order by m.display_name`)
 	if err != nil {
 		return nil, err
 	}
 	var teamID string
 	var tm TeamMember
-	if _, err := pgx.ForEachRow(mrows, []any{&teamID, &tm.MemberID, &tm.Name, &tm.Email, &tm.Role, &tm.Allocation, &tm.WeeklyHours, &tm.PersonHours, &tm.AbsentNow}, func() error {
+	if _, err := pgx.ForEachRow(mrows, []any{&teamID, &tm.MemberID, &tm.Name, &tm.Email, &tm.Role, &tm.Allocation, &tm.PersonHours, &tm.AbsentNow}, func() error {
 		i, ok := idx[teamID]
 		if !ok {
 			return nil
 		}
 		tm.Lead = sqlval.Deref(teams[i].LeadID) == tm.MemberID
-		base := tm.PersonHours
-		if tm.WeeklyHours != nil {
-			base = *tm.WeeklyHours
-		}
-		tm.Hours = base * float64(tm.Allocation) / 100
+		tm.Hours = tm.PersonHours * float64(tm.Allocation) / 100
 		teams[i].Members = append(teams[i].Members, tm)
 		teams[i].Hours += tm.Hours
 		return nil
@@ -126,21 +121,20 @@ func canManageTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, teamID st
 		return true, nil
 	}
 	var ok bool
-	err := tx.QueryRow(ctx, "select exists (select 1 from teams where id::text = $1 and lead_id = $2::uuid)", teamID, actor.MemberID).Scan(&ok)
+	err := tx.QueryRow(ctx, "select exists (select 1 from org_units where kind = 'team' and id::text = $1 and manager_id = $2::uuid)", teamID, actor.MemberID).Scan(&ok)
 	return ok, err
 }
 
 // TeamMemberInput aggiunge o aggiorna una persona nel team.
 type TeamMemberInput struct {
-	MemberID    string   `json:"member_id"`
-	Lead        bool     `json:"lead"`
-	Role        string   `json:"role"`
-	Allocation  *int     `json:"allocation_pct"`
-	WeeklyHours *float64 `json:"weekly_hours"` // null = quelle della persona
-	ClearHours  bool     `json:"clear_hours"`  // torna alle ore della persona
+	MemberID   string `json:"member_id"`
+	Lead       bool   `json:"lead"`
+	Role       string `json:"role"`
+	Allocation *int   `json:"allocation_pct"`
 }
 
-// SaveTeamMember aggiunge la persona al team o ne cambia ruolo, allocazione e ore. Chi è
+// SaveTeamMember aggiunge la persona al team o ne cambia funzione e allocazione; la funzione
+// è un attributo della persona (members.job_profile). Chi è
 // indicato come responsabile diventa il lead del team (uno solo).
 func (s *Service) SaveTeamMember(ctx context.Context, tx pgx.Tx, actor engine.Actor, teamID string, in TeamMemberInput) error {
 	if ok, err := canManageTeam(ctx, tx, actor, teamID); err != nil || !ok {
@@ -148,9 +142,6 @@ func (s *Service) SaveTeamMember(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	if in.Allocation != nil && (*in.Allocation < 0 || *in.Allocation > 100) {
 		return engine.OutOfRange("allocation_pct", 0, 100, "l'allocazione è tra 0 e 100")
-	}
-	if in.WeeklyHours != nil && (*in.WeeklyHours < 0 || *in.WeeklyHours > 80) {
-		return engine.OutOfRange("weekly_hours", 0, 80, "le ore a settimana sono tra 0 e 80")
 	}
 	if len(strings.TrimSpace(in.Role)) > 60 {
 		return engine.TooLong("role", 60, "ruolo troppo lungo (massimo 60 caratteri)")
@@ -162,7 +153,7 @@ func (s *Service) SaveTeamMember(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if !ok {
 		return engine.NotFound("member_id", "member", "persona inesistente o non attiva")
 	}
-	if err := tx.QueryRow(ctx, "select exists (select 1 from teams where id::text = $1 and not archived)", teamID).Scan(&ok); err != nil {
+	if err := tx.QueryRow(ctx, "select exists (select 1 from org_units where kind = 'team' and id::text = $1 and not archived)", teamID).Scan(&ok); err != nil {
 		return err
 	}
 	if !ok {
@@ -172,24 +163,26 @@ func (s *Service) SaveTeamMember(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if in.Allocation != nil {
 		pct = *in.Allocation
 	}
-	if _, err := tx.Exec(ctx, `insert into team_members (tenant_id, team_id, member_id, role_key, allocation_pct, weekly_hours)
-		values (app_tenant(), $1::uuid, $2::uuid, $3, $4, $5)
-		on conflict (tenant_id, team_id, member_id) do update set
-		  role_key = case when $6 then excluded.role_key else team_members.role_key end,
-		  allocation_pct = case when $7 then excluded.allocation_pct else team_members.allocation_pct end,
-		  weekly_hours = case when $9 then null when $8 then excluded.weekly_hours else team_members.weekly_hours end`,
-		teamID, in.MemberID, sqlval.Nullable(strings.TrimSpace(in.Role)), pct, in.WeeklyHours,
-		strings.TrimSpace(in.Role) != "", in.Allocation != nil, in.WeeklyHours != nil, in.ClearHours); err != nil {
+	if _, err := tx.Exec(ctx, `insert into unit_members (tenant_id, unit_id, member_id, allocation_pct)
+		values (app_tenant(), $1::uuid, $2::uuid, $3)
+		on conflict (tenant_id, unit_id, member_id) do update set
+		  allocation_pct = case when $4 then excluded.allocation_pct else unit_members.allocation_pct end`,
+		teamID, in.MemberID, pct, in.Allocation != nil); err != nil {
 		return err
 	}
-	if in.Lead {
-		if _, err := tx.Exec(ctx, "update teams set lead_id = $2::uuid where id::text = $1", teamID, in.MemberID); err != nil {
+	// La funzione decide la tariffa delle ore in tutta l'organizzazione: chi guida un solo team
+	// la indica se manca, la cambia solo chi gestisce tutti i team.
+	if role := strings.TrimSpace(in.Role); role != "" {
+		if _, err := tx.Exec(ctx, "update members set job_profile = $2 where id::text = $1 and (job_profile is null or $3)",
+			in.MemberID, role, canManageTeams(actor)); err != nil {
 			return err
 		}
-	} else if _, err := tx.Exec(ctx, "update teams set lead_id = null where id::text = $1 and lead_id = $2::uuid", teamID, in.MemberID); err != nil {
-		return err
 	}
-	if err := syncTeamCapacity(ctx, tx, teamID); err != nil {
+	if in.Lead {
+		if _, err := tx.Exec(ctx, "update org_units set manager_id = $2::uuid where id::text = $1", teamID, in.MemberID); err != nil {
+			return err
+		}
+	} else if _, err := tx.Exec(ctx, "update org_units set manager_id = null where id::text = $1 and manager_id = $2::uuid", teamID, in.MemberID); err != nil {
 		return err
 	}
 	return audit.Append(ctx, tx, audit.Event{Action: "team.member", EntityType: "team", EntityID: teamID,
@@ -202,31 +195,18 @@ func (s *Service) RemoveTeamMember(ctx context.Context, tx pgx.Tx, actor engine.
 	if ok, err := canManageTeam(ctx, tx, actor, teamID); err != nil || !ok {
 		return firstErr(err, engine.ErrForbidden)
 	}
-	tag, err := tx.Exec(ctx, "delete from team_members where team_id::text = $1 and member_id::text = $2", teamID, memberID)
+	tag, err := tx.Exec(ctx, "delete from unit_members where unit_id::text = $1 and member_id::text = $2", teamID, memberID)
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
 		return engine.ErrNotFound
 	}
-	if _, err := tx.Exec(ctx, "update teams set lead_id = null where id::text = $1 and lead_id::text = $2", teamID, memberID); err != nil {
-		return err
-	}
-	if err := syncTeamCapacity(ctx, tx, teamID); err != nil {
+	if _, err := tx.Exec(ctx, "update org_units set manager_id = null where id::text = $1 and manager_id::text = $2", teamID, memberID); err != nil {
 		return err
 	}
 	return audit.Append(ctx, tx, audit.Event{Action: "team.member.remove", EntityType: "team", EntityID: teamID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"member_id": memberID}})
-}
-
-// syncTeamCapacity allinea la capacità del team alle sue persone. Senza persone resta
-// quella indicata a mano.
-func syncTeamCapacity(ctx context.Context, tx pgx.Tx, teamID string) error {
-	_, err := tx.Exec(ctx, `update teams t set weekly_capacity_hours = x.h from (
-		select coalesce(sum(coalesce(tm.weekly_hours, m.weekly_hours) * tm.allocation_pct / 100.0), 0) as h, count(*) as n
-		from team_members tm join members m on m.tenant_id = tm.tenant_id and m.id = tm.member_id where tm.team_id::text = $1) x
-		where t.id::text = $1 and x.n > 0`, teamID)
-	return err
 }
 
 // ---------------------------------------------------------------------------
@@ -324,8 +304,8 @@ func canEditAbsences(ctx context.Context, tx pgx.Tx, actor engine.Actor, memberI
 		return true, nil
 	}
 	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from team_members tm join teams t on t.tenant_id = tm.tenant_id and t.id = tm.team_id
-		where tm.member_id::text = $1 and t.lead_id = $2::uuid)`, memberID, actor.MemberID).Scan(&ok)
+	err := tx.QueryRow(ctx, `select exists (select 1 from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
+		where tm.member_id::text = $1 and t.manager_id = $2::uuid)`, memberID, actor.MemberID).Scan(&ok)
 	return ok, err
 }
 

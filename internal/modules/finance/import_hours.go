@@ -210,8 +210,9 @@ func (s *Service) analyzeHours(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		rk := el.SpaceID + "|" + p.memberID
 		role, seen := roles[rk]
 		if !seen {
-			if err := tx.QueryRow(ctx, `select tm.role_key from team_members tm join teams t on t.tenant_id = tm.tenant_id and t.id = tm.team_id
-				where t.delivery_space_id = $1 and tm.member_id = $2 limit 1`, el.SpaceID, p.memberID).Scan(&role); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			if err := tx.QueryRow(ctx, `select m.job_profile from unit_members um join org_units t on t.tenant_id = um.tenant_id and t.id = um.unit_id
+				join members m on m.tenant_id = um.tenant_id and m.id = um.member_id
+				where t.kind = 'team' and t.space_id = $1 and um.member_id = $2 limit 1`, el.SpaceID, p.memberID).Scan(&role); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
 			roles[rk] = role

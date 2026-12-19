@@ -77,15 +77,15 @@ func TestTempoETeam(t *testing.T) {
 	dev.do("PUT", "/api/v1/work/teams/"+teamID+"/members", map[string]any{"member_id": dev.member}, http.StatusForbidden)
 	admin.do("PUT", "/api/v1/work/teams/"+teamID+"/members", map[string]any{"member_id": lead.member, "lead": true, "role": "analista"}, http.StatusOK)
 	admin.do("PUT", "/api/v1/work/teams/"+teamID+"/members", map[string]any{"member_id": dev.member, "role": "backend", "allocation_pct": 50}, http.StatusOK)
-	admin.do("PUT", "/api/v1/work/teams/"+teamID+"/members", map[string]any{"member_id": dev2.member, "weekly_hours": 20}, http.StatusOK)
+	admin.do("PUT", "/api/v1/work/teams/"+teamID+"/members", map[string]any{"member_id": dev2.member, "allocation_pct": 50}, http.StatusOK)
 	// Il responsabile gestisce il proprio team.
-	lead.do("PUT", "/api/v1/work/teams/"+teamID+"/members", map[string]any{"member_id": dev2.member, "weekly_hours": 30}, http.StatusOK)
+	lead.do("PUT", "/api/v1/work/teams/"+teamID+"/members", map[string]any{"member_id": dev2.member, "allocation_pct": 75}, http.StatusOK)
 	teams = dev.do("GET", "/api/v1/work/teams", nil, http.StatusOK)["items"].([]any)
 	tv := teams[0].(map[string]any)
 	if len(tv["members"].([]any)) != 3 || tv["lead_id"] != lead.member {
 		t.Fatalf("membri: %v", tv)
 	}
-	// 40 (responsabile, 100%) + 20 (dev, 50% di 40) + 30 (dev2) = 90 ore a settimana.
+	// 40 (responsabile, 100%) + 20 (dev, 50% di 40) + 30 (dev2, 75% di 40) = 90 ore a settimana.
 	if tv["hours"].(float64) != 90 {
 		t.Fatalf("capacità del team: %v", tv["hours"])
 	}

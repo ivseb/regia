@@ -439,8 +439,7 @@ func (s *Service) loadNodes(ctx context.Context, tx pgx.Tx, periodID string) ([]
 		       coalesce((select sum(m.amount_cents) from budget_movements m where m.allocation_id = a.id), 0)
 		from budget_allocations a
 		left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
-		left join members mg on mg.tenant_id = u.tenant_id and mg.id = coalesce(u.manager_id,
-		       (select x.member_id from org_unit_members x where x.org_unit_id = u.id and x.role = 'manager' order by x.created_at, x.member_id limit 1))
+		left join members mg on mg.tenant_id = u.tenant_id and mg.id = u.manager_id
 		left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
 		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 		where a.period_id::text = $1`, periodID)

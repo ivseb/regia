@@ -245,13 +245,12 @@ function TeamSection({
         <div role="table" aria-label={tr("work.teamspage.peopleOf", { team: t.name })} className="flex flex-col">
           <div
             role="row"
-            className="label hidden grid-cols-[minmax(0,1.6fr)_150px_minmax(0,1fr)_96px_110px_80px_44px] gap-3 py-1 text-muted @min-[55rem]/team:grid"
+            className="label hidden grid-cols-[minmax(0,1.6fr)_150px_minmax(0,1fr)_96px_80px_44px] gap-3 py-1 text-muted @min-[55rem]/team:grid"
           >
             <span role="columnheader">{tr("work.teamspage.person")}</span>
             <span role="columnheader">{tr("work.teamspage.role")}</span>
             <span role="columnheader">{tr("work.teamspage.function")}</span>
             <span role="columnheader">{tr("work.teamspage.allocation")}</span>
-            <span role="columnheader">{tr("work.teamspage.weeklyHours")}</span>
             <span role="columnheader" className="text-right">
               {tr("work.teamspage.inTeam")}
             </span>
@@ -329,23 +328,16 @@ function MemberRow({
   m: TeamMember;
   editable: boolean;
   busy: boolean;
-  onSave: (patch: {
-    lead?: boolean;
-    role?: string;
-    allocation_pct?: number;
-    weekly_hours?: number;
-    clear_hours?: boolean;
-  }) => void;
+  onSave: (patch: { lead?: boolean; role?: string; allocation_pct?: number }) => void;
   onRemove: () => void;
 }) {
   const t = useT();
   const [role, setRole] = useState(m.role ?? "");
   const [pct, setPct] = useState(String(m.allocation_pct));
-  const [hours, setHours] = useState(m.weekly_hours != null ? String(m.weekly_hours) : "");
   return (
     <div
       role="row"
-      className="grid grid-cols-2 items-center gap-x-3 gap-y-1.5 border-b border-hair py-2 @min-[55rem]/team:grid-cols-[minmax(0,1.6fr)_150px_minmax(0,1fr)_96px_110px_80px_44px] @min-[55rem]/team:gap-y-0 @min-[55rem]/team:py-1.5"
+      className="grid grid-cols-2 items-center gap-x-3 gap-y-1.5 border-b border-hair py-2 @min-[55rem]/team:grid-cols-[minmax(0,1.6fr)_150px_minmax(0,1fr)_96px_80px_44px] @min-[55rem]/team:gap-y-0 @min-[55rem]/team:py-1.5"
     >
       <span role="cell" className="col-span-2 flex min-w-0 items-center gap-2 @min-[55rem]/team:col-span-1">
         <Person name={m.name} />
@@ -394,26 +386,6 @@ function MemberRow({
             if (Number.isNaN(n)) return setPct(String(m.allocation_pct));
             setPct(String(n));
             if (n !== m.allocation_pct) onSave({ allocation_pct: n });
-          }}
-        />
-      </label>
-      <label role="cell" className="flex flex-col gap-0.5 @min-[55rem]/team:block">
-        <span className="label text-muted @min-[55rem]/team:hidden">{t("work.teamspage.weeklyHours")}</span>
-        <input
-          className="field py-1 text-right font-mono text-[13px]"
-          disabled={!editable}
-          inputMode="decimal"
-          placeholder={String(m.person_hours)}
-          aria-label={t("work.teamspage.hoursOf", { name: m.name, default: m.person_hours })}
-          value={hours}
-          onChange={(e) => setHours(e.target.value)}
-          onBlur={() => {
-            const v = hours.trim();
-            if (v === "") return m.weekly_hours != null ? onSave({ clear_hours: true }) : undefined;
-            const n = Number(v.replace(",", "."));
-            if (Number.isNaN(n) || n < 0 || n > 80)
-              return setHours(m.weekly_hours != null ? String(m.weekly_hours) : "");
-            if (n !== m.weekly_hours) onSave({ weekly_hours: n });
           }}
         />
       </label>

@@ -161,7 +161,7 @@ func TestDemandProjectModel(t *testing.T) {
 	}
 
 	// --- La richiesta in Bozza, con i quattro campi ------------------------------------------------
-	unit := admin.do("POST", "/api/v1/org-units", map[string]any{"name": "Filiali", "kind": "business_unit"}, http.StatusCreated)
+	unit := admin.do("POST", "/api/v1/org-units", map[string]any{"name": "Filiali", "kind": "division"}, http.StatusCreated)
 	const goals = "Ridurre a due giorni il tempo di apertura di un conto"
 	br := admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Apertura conto online", "description": "I clienti aprono il conto solo in filiale.",
 		"sponsor_id": sponsor.member, "requesting_unit_id": unit["id"], "estimate_high_cents": 500_000,

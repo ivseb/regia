@@ -15,9 +15,10 @@ import (
 // della persona per la sua allocazione nel team, una parziale le ore indicate.
 func applyAbsences(ctx context.Context, tx pgx.Tx, teams []TeamLoad, idx map[string]int, from, to time.Time) error {
 	rows, err := tx.Query(ctx, `
-		select tm.team_id::text, coalesce(tm.weekly_hours, m.weekly_hours)::float8, tm.allocation_pct,
+		select tm.unit_id::text, m.weekly_hours::float8, tm.allocation_pct,
 		       a.from_date, a.to_date, a.hours_per_day::float8
-		from team_members tm
+		from unit_members tm
+		join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
 		join members m on m.tenant_id = tm.tenant_id and m.id = tm.member_id
 		join member_absences a on a.tenant_id = tm.tenant_id and a.member_id = tm.member_id
 		where a.to_date >= $1::date and a.from_date <= $2::date`, from.Format(time.DateOnly), to.Format(time.DateOnly))

@@ -44,7 +44,7 @@ test("chi chiude la catena approva un importo più basso: albero, avviso degli a
   // Un reparto con un nodo da 100.000 €.
   const area = await call<{ id: string }>(admin, "POST", "/api/v1/org/units", {
     name: uniq("Area imp"),
-    kind: "business_unit",
+    kind: "division",
   });
   const repName = uniq("Reparto imp");
   const rep = await call<{ id: string }>(admin, "POST", "/api/v1/org/units", {

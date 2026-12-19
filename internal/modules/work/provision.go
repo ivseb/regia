@@ -51,8 +51,8 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	}
 	// Gli spazi dei team esistenti (creati prima di un aggiornamento) ricevono i tipi nuovi.
 	if err := exec(`insert into space_types (tenant_id, space_id, type_id)
-		select app_tenant(), t.delivery_space_id, et.id from teams t cross join element_types et
-		where t.delivery_space_id is not null and et.key = any($1) on conflict do nothing`, typeKeys()); err != nil {
+		select app_tenant(), t.space_id, et.id from org_units t cross join element_types et
+		where t.kind = 'team' and t.space_id is not null and et.key = any($1) on conflict do nothing`, typeKeys()); err != nil {
 		return err
 	}
 	eng := engine.New()

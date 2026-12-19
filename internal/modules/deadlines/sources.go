@@ -24,11 +24,11 @@ func seesVulns(a engine.Actor) bool {
 func TeamExceptionSQL(x, member string) string {
 	return `(exists (select 1 from vuln_exception_findings tl
 	           join findings tf on tf.tenant_id = tl.tenant_id and tf.id = tl.finding_id
-	           join teams tt on tt.tenant_id = tf.tenant_id and tt.id = tf.team_id
-	           where tl.exception_id = ` + x + `.id and tt.lead_id = ` + member + `)
+	           join org_units tt on tt.tenant_id = tf.tenant_id and tt.id = tf.team_id
+	           where tl.exception_id = ` + x + `.id and tt.manager_id = ` + member + `)
 	  or exists (select 1 from ext_application ta
-	           join teams tt on tt.tenant_id = ta.tenant_id and tt.id = ta.owner_team_id
-	           where ta.tenant_id = ` + x + `.tenant_id and ta.element_id = ` + x + `.application_id and tt.lead_id = ` + member + `))`
+	           join org_units tt on tt.tenant_id = ta.tenant_id and tt.id = ta.owner_team_id
+	           where ta.tenant_id = ` + x + `.tenant_id and ta.element_id = ` + x + `.application_id and tt.manager_id = ` + member + `))`
 }
 
 // vulnScope restituisce la condizione da aggiungere alle scadenze delle vulnerabilità per l'attore e il suo

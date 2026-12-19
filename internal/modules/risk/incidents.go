@@ -1298,8 +1298,8 @@ func (s *Service) AddAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	space := IncidentSpace
 	if strings.TrimSpace(in.TeamID) != "" {
 		var sp *string
-		err := tx.QueryRow(ctx, `select s.key from teams t join spaces s on s.tenant_id = t.tenant_id and s.id = t.delivery_space_id
-			where t.id::text = $1`, strings.TrimSpace(in.TeamID)).Scan(&sp)
+		err := tx.QueryRow(ctx, `select s.key from org_units t join spaces s on s.tenant_id = t.tenant_id and s.id = t.space_id
+			where t.kind = 'team' and t.id::text = $1`, strings.TrimSpace(in.TeamID)).Scan(&sp)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
 		}

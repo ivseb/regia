@@ -25,7 +25,7 @@ Un periodo può scavalcare la fine dell'anno (`2026-12-24` → `2027-01-06` con 
 
 ## Come una persona o un team ricade in un calendario
 
-Le sedi sono le unità organizzative (`org_units`, albero con `parent_id`; le persone ci stanno tramite `org_unit_members`, i team con `teams.org_unit_id`). Non c'è un nuovo campo sulle persone.
+Le sedi sono le unità organizzative (`org_units`, albero con `parent_id`; le persone ci stanno tramite `unit_members`, e anche i team sono unità dello stesso albero). Non c'è un nuovo campo sulle persone.
 
 - Persona: calendario scelto per la persona → quello della sua unità (la più vicina; se è in più unità, quella con il nome che viene prima a parità di distanza; si risale alle unità superiori) → predefinito.
 - Team: calendario scelto per il team → quello della sua unità (e superiori) → predefinito.

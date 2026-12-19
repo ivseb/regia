@@ -146,7 +146,7 @@ func TestWorkManagement(t *testing.T) {
 	}
 	err = d.InTenant(ctx, ten.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		var status, team string
-		if err := tx.QueryRow(ctx, `select a.status, t.name from assignments a join teams t on t.id = a.team_id
+		if err := tx.QueryRow(ctx, `select a.status, t.name from assignments a join org_units t on t.id = a.team_id
 			where a.element_id = $1 and a.delivery_element_id = $2`, imp["id"], epicEl["id"]).Scan(&status, &team); err != nil {
 			return err
 		}

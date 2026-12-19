@@ -135,8 +135,8 @@ func store(ctx context.Context, tx pgx.Tx, a Area) (string, error) {
 	for _, v := range a.Applications {
 		tag, err := tx.Exec(ctx, `insert into area_applications(tenant_id,area_id,application_id,team_id,planner_id)
  select app_tenant(),$1,x.element_id,t.id,$5 from ext_application x join elements e on e.id=x.element_id
- join teams t on t.id=coalesce($3::uuid,$4::uuid) and not t.archived
- join spaces sp on sp.id=t.delivery_space_id and not sp.archived and coalesce(sp.settings->>'access','')<>'restricted'
+ join org_units t on t.id=coalesce($3::uuid,$4::uuid) and t.kind='team' and not t.archived
+ join spaces sp on sp.id=t.space_id and not sp.archived and coalesce(sp.settings->>'access','')<>'restricted'
  where x.element_id=$2 and e.deleted_at is null and e.confidential_root_id is null
  and ($5::uuid is null or exists(select from members m where m.id=$5 and m.status='active' and m.member_type<>'supplier'))`, id, v.ID, sqlval.Nullable(v.Team), sqlval.Nullable(a.Triage), sqlval.Nullable(v.Planner))
 		if err != nil || tag.RowsAffected() != 1 {
@@ -162,7 +162,7 @@ func saveSpaces(ctx context.Context, tx pgx.Tx, id string, spaces []string) erro
 	}
 	tag, err := tx.Exec(ctx, `insert into area_spaces(tenant_id,area_id,space_id)
  select app_tenant(),$1,s.id from spaces s where s.id=any($2::uuid[]) and not s.archived
- and (s.kind='knowledge' or exists(select from teams t where t.delivery_space_id=s.id and not t.archived))`, id, spaces)
+ and (s.kind='knowledge' or exists(select from org_units t where t.kind='team' and t.space_id=s.id and not t.archived))`, id, spaces)
 	if err != nil {
 		return err
 	}

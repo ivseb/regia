@@ -101,14 +101,13 @@ func cmpStr(a, b string) int {
 // calendarLinks: i destinatari dei calendari, con il nome.
 func calendarLinks(ctx context.Context, tx pgx.Tx) (map[string][]calendar.Link, error) {
 	rows, err := tx.Query(ctx, `select l.calendar_id::text,
-		case when l.org_unit_id is not null then 'org_unit' when l.team_id is not null then 'team' else 'member' end,
-		coalesce(l.org_unit_id, l.team_id, l.member_id)::text,
-		coalesce(u.name, t.name, m.display_name, '')
+		case when l.org_unit_id is not null then 'org_unit' else 'member' end,
+		coalesce(l.org_unit_id, l.member_id)::text,
+		coalesce(u.name, m.display_name, '')
 		from work_calendar_links l
 		left join org_units u on u.tenant_id = l.tenant_id and u.id = l.org_unit_id
-		left join teams t on t.tenant_id = l.tenant_id and t.id = l.team_id
 		left join members m on m.tenant_id = l.tenant_id and m.id = l.member_id
-		order by 2, lower(coalesce(u.name, t.name, m.display_name, ''))`)
+		order by 2, lower(coalesce(u.name, m.display_name, ''))`)
 	if err != nil {
 		return nil, err
 	}
@@ -192,9 +191,11 @@ func checkLinks(ctx context.Context, tx pgx.Tx, links []calendar.Link) ([]calend
 		return nil, InvalidValue("links", "troppi destinatari")
 	}
 	for _, l := range links {
+		if l.Kind == calendar.LinkTeam {
+			l.Kind = calendar.LinkOrgUnit // un team è un'unità dell'albero
+		}
 		q := map[string]string{
 			calendar.LinkOrgUnit: `select exists (select 1 from org_units where id = $1::uuid)`,
-			calendar.LinkTeam:    `select exists (select 1 from teams where id = $1::uuid)`,
 			calendar.LinkMember:  `select exists (select 1 from members where id = $1::uuid and status <> 'anonymized')`,
 		}[l.Kind]
 		if q == "" {
@@ -212,7 +213,7 @@ func checkLinks(ctx context.Context, tx pgx.Tx, links []calendar.Link) ([]calend
 			return nil, err
 		}
 		if !ok {
-			what := map[string]string{calendar.LinkOrgUnit: "unit", calendar.LinkTeam: "team", calendar.LinkMember: "member"}[l.Kind]
+			what := map[string]string{calendar.LinkOrgUnit: "unit", calendar.LinkMember: "member"}[l.Kind]
 			return nil, NotFound("links", what, "destinatario inesistente")
 		}
 		out = append(out, calendar.Link{Kind: l.Kind, ID: l.ID})
@@ -287,7 +288,7 @@ func SaveCalendar(ctx context.Context, tx pgx.Tx, actor Actor, id string, in Cal
 	}
 	var moved []map[string]any
 	for _, l := range links {
-		col := map[string]string{calendar.LinkOrgUnit: "org_unit_id", calendar.LinkTeam: "team_id", calendar.LinkMember: "member_id"}[l.Kind]
+		col := map[string]string{calendar.LinkOrgUnit: "org_unit_id", calendar.LinkMember: "member_id"}[l.Kind]
 		rows, err := tx.Query(ctx, `delete from work_calendar_links where `+col+` = $1::uuid returning calendar_id::text`, l.ID)
 		if err != nil {
 			return nil, err

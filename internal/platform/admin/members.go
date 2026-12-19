@@ -106,7 +106,7 @@ const memberSelect = `
 	       coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name, 'system', g.system_kind is not null, 'expires_at', gm.expires_at) order by g.system_kind nulls first, lower(g.name))
 	                 from group_members gm join groups g on g.tenant_id = gm.tenant_id and g.id = gm.group_id where gm.member_id = m.id), '[]'),
 	       coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name) order by lower(t.name))
-	                 from team_members tm join teams t on t.tenant_id = tm.tenant_id and t.id = tm.team_id where tm.member_id = m.id), '[]'),
+	                 from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team' where tm.member_id = m.id), '[]'),
 	       (select max(i.expires_at) from invitations i where i.member_id = m.id and i.accepted_at is null and i.revoked_at is null and i.expires_at > now()),
 	       m.created_at, m.origin, m.suspended_source, m.access_until
 	from members m left join accounts a on a.id = m.account_id`

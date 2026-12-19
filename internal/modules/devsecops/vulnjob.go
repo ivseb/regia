@@ -296,15 +296,15 @@ func (s *Service) escalationRecipients(ctx context.Context, tx pgx.Tx, st EscSte
 		case to == "assignee":
 			add(g.assignees)
 		case to == "team" && g.team != "":
-			err = q(`select member_id::text from team_members where team_id = $1 and (valid_to is null or valid_to >= current_date)`, g.team)
+			err = q(`select member_id::text from unit_members where unit_id = $1 and (valid_to is null or valid_to >= current_date)`, g.team)
 		case to == "team_lead" && g.team != "":
-			err = q(`select lead_id::text from teams where id = $1 and lead_id is not null`, g.team)
+			err = q(`select manager_id::text from org_units where id = $1 and manager_id is not null`, g.team)
 		case to == "unit_manager" && g.team != "":
-			err = q(`select ou.manager_id::text from teams t join org_units ou on ou.tenant_id = t.tenant_id and ou.id = t.org_unit_id
+			err = q(`select ou.manager_id::text from org_units t join org_units ou on ou.tenant_id = t.tenant_id and ou.id = t.parent_id
 				where t.id = $1 and ou.manager_id is not null`, g.team)
 		case to == "parent_manager" && g.team != "":
-			err = q(`select pu.manager_id::text from teams t
-				join org_units ou on ou.tenant_id = t.tenant_id and ou.id = t.org_unit_id
+			err = q(`select pu.manager_id::text from org_units t
+				join org_units ou on ou.tenant_id = t.tenant_id and ou.id = t.parent_id
 				join org_units pu on pu.tenant_id = ou.tenant_id and pu.id = ou.parent_id
 				where t.id = $1 and pu.manager_id is not null`, g.team)
 		case strings.HasPrefix(to, "group:"):

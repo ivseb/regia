@@ -57,9 +57,9 @@ func reservedFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []strin
 	rows, err := tx.Query(ctx, `
 		select f.id::text from findings f
 		left join ext_application a on a.tenant_id = f.tenant_id and a.element_id = f.application_element_id
-		left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+		left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
 		where f.id = any($1::uuid[]) and ($2 = 'false_positive' or f.severity = 'critical')
-		  and t.lead_id is distinct from $3::uuid`, ids, action, sqlval.NullableTrim(actor.MemberID))
+		  and t.manager_id is distinct from $3::uuid`, ids, action, sqlval.NullableTrim(actor.MemberID))
 	if err != nil {
 		return nil, err
 	}
@@ -258,7 +258,7 @@ func (s *Service) assign(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids
 	}
 	if team != "" && team != "auto" {
 		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from teams where id::text = $1 and not archived)", team).Scan(&ok); err != nil {
+		if err := tx.QueryRow(ctx, "select exists (select 1 from org_units where id::text = $1 and kind = 'team' and not archived)", team).Scan(&ok); err != nil {
 			return 0, err
 		}
 		if !ok {

@@ -279,7 +279,7 @@ func deleteIfUnused(ctx context.Context, tx pgx.Tx, kind, id string) (bool, erro
 	case "space":
 		sql = `delete from spaces s where s.id = $1 and not exists (select 1 from elements e where e.space_id = s.id)`
 	case "team":
-		sql = `delete from teams t where t.id = $1 and t.delivery_space_id is null
+		sql = `delete from org_units t where t.id = $1 and t.kind = 'team' and t.space_id is null
 			and not exists (select 1 from ext_application a where a.owner_team_id = t.id)`
 	default:
 		return false, errors.New("tipo di oggetto sconosciuto: " + kind)

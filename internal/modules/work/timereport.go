@@ -75,7 +75,7 @@ const baseCTE = `
 		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = app_tenant() and e.id = lg.element_id
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join teams te on te.tenant_id = e.tenant_id and te.delivery_space_id = e.space_id and not te.archived
+		left join org_units te on te.tenant_id = e.tenant_id and te.kind = 'team' and te.space_id = e.space_id and not te.archived
 		left join chain a on a.root = lg.element_id
 		left join elements ep on (ep.confidential_root_id is null or conf_viewer_ok(ep.confidential_root_id)) and ep.id = a.epic_id
 		left join spaces es on es.id = ep.space_id
@@ -89,8 +89,8 @@ func memberScope(ctx context.Context, tx pgx.Tx, actor engine.Actor) (all bool, 
 	if canAdminTime(actor) || actor.Has("finance.read") {
 		return true, nil, nil
 	}
-	rows, err := tx.Query(ctx, `select distinct tm.member_id::text from team_members tm join teams t on t.tenant_id = tm.tenant_id and t.id = tm.team_id
-		where t.lead_id = $1::uuid and not t.archived`, actor.MemberID)
+	rows, err := tx.Query(ctx, `select distinct tm.member_id::text from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
+		where t.manager_id = $1::uuid and not t.archived`, actor.MemberID)
 	if err != nil {
 		return false, nil, err
 	}
@@ -424,8 +424,9 @@ func (s *Service) fillCapacity(ctx context.Context, tx pgx.Tx, r *TimeReport, f 
 			return err
 		}
 	} else {
-		rows, err := tx.Query(ctx, `select tm.team_id::text, tm.member_id::text, coalesce(tm.weekly_hours, m.weekly_hours)::float8 * tm.allocation_pct / 100
-			from team_members tm join members m on m.tenant_id = tm.tenant_id and m.id = tm.member_id where m.status <> 'anonymized'`)
+		rows, err := tx.Query(ctx, `select tm.unit_id::text, tm.member_id::text, m.weekly_hours::float8 * tm.allocation_pct / 100
+			from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
+			join members m on m.tenant_id = tm.tenant_id and m.id = tm.member_id where m.status <> 'anonymized'`)
 		if err != nil {
 			return err
 		}

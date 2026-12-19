@@ -652,8 +652,8 @@ func mayRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope OpsScope, 
 		return "", false, nil
 	}
 	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from ext_application a join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-		where a.element_id = $1::uuid and (t.lead_id = $2::uuid or exists (select 1 from team_members tm where tm.tenant_id = t.tenant_id and tm.team_id = t.id
+	err := tx.QueryRow(ctx, `select exists (select 1 from ext_application a join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+		where a.element_id = $1::uuid and (t.manager_id = $2::uuid or exists (select 1 from unit_members tm where tm.tenant_id = t.tenant_id and tm.unit_id = t.id
 		  and tm.member_id = $2::uuid and (tm.valid_to is null or tm.valid_to >= current_date))))`, *appID, actor.MemberID).Scan(&ok)
 	return "team", ok, err
 }
@@ -792,8 +792,8 @@ func mayMerge(ctx context.Context, tx pgx.Tx, actor engine.Actor, appID *string)
 		return "", false, nil
 	}
 	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from ext_application a join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-		where a.element_id = $1::uuid and t.lead_id = $2::uuid)`, *appID, actor.MemberID).Scan(&ok)
+	err := tx.QueryRow(ctx, `select exists (select 1 from ext_application a join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+		where a.element_id = $1::uuid and t.manager_id = $2::uuid)`, *appID, actor.MemberID).Scan(&ok)
 	return "team", ok, err
 }
 
@@ -868,9 +868,9 @@ func (o *Ops) Ready(ctx context.Context, tx pgx.Tx, actor engine.Actor) (map[str
 		return nil, engine.ErrForbidden
 	}
 	rows, err := tx.Query(ctx, `select sv.id::text, a.kind, a.engine,
-			exists (select 1 from ext_application x join teams t on t.tenant_id = x.tenant_id and t.id = x.owner_team_id
-				where x.element_id = sv.application_element_id and t.lead_id = $1::uuid),
-			exists (select 1 from ext_application x join team_members tm on tm.tenant_id = x.tenant_id and tm.team_id = x.owner_team_id
+			exists (select 1 from ext_application x join org_units t on t.tenant_id = x.tenant_id and t.id = x.owner_team_id
+				where x.element_id = sv.application_element_id and t.manager_id = $1::uuid),
+			exists (select 1 from ext_application x join unit_members tm on tm.tenant_id = x.tenant_id and tm.unit_id = x.owner_team_id
 				where x.element_id = sv.application_element_id and tm.member_id = $1::uuid and (tm.valid_to is null or tm.valid_to >= current_date))
 		from services sv join lateral (
 			select distinct on (a.kind) a.* from ops_actions a where a.enabled and (coalesce(sv.provider, '') in ('', 'other') or a.engine in (sv.provider, 'simulated'))

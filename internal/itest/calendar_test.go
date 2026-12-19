@@ -38,18 +38,17 @@ func TestCompanyCalendar(t *testing.T) {
 		t.Fatalf("calendario predefinito: %v", def)
 	}
 
-	// Due sedi con una persona ciascuna, due team (uno nella sede di Milano, l'altro no).
+	// Due sedi con una persona ciascuna, due team con una persona a tempo pieno (uno nella sede di Milano, l'altro no).
 	unit := func(name string) string {
 		return e.adm.do("POST", "/api/v1/org/units", map[string]any{"name": name}, http.StatusCreated)["id"].(string)
 	}
 	milano, roma := unit("Milano"), unit("Roma")
 	e.adm.do("PUT", "/api/v1/org/units/"+milano+"/members/"+e.ids["mil"], map[string]any{"role": "member"}, http.StatusOK)
 	e.adm.do("PUT", "/api/v1/org/units/"+roma+"/members/"+e.ids["rom"], map[string]any{"role": "member"}, http.StatusOK)
-	e.adm.do("POST", "/api/v1/teams", map[string]any{"name": "Team Milano", "capacity_days_week": 5}, http.StatusCreated)
-	e.adm.do("POST", "/api/v1/teams", map[string]any{"name": "Team Roma", "capacity_days_week": 5}, http.StatusCreated)
-	if _, err := testDB.Owner.Exec(ctx, `update teams set org_unit_id = $1::uuid where name = 'Team Milano'`, milano); err != nil {
-		t.Fatal(err)
-	}
+	teamMi := e.adm.do("POST", "/api/v1/teams", map[string]any{"name": "Team Milano", "parent_id": milano}, http.StatusCreated)["id"].(string)
+	teamRm := e.adm.do("POST", "/api/v1/teams", map[string]any{"name": "Team Roma"}, http.StatusCreated)["id"].(string)
+	e.adm.do("PUT", "/api/v1/work/teams/"+teamMi+"/members", map[string]any{"member_id": e.ids["mil"]}, http.StatusOK)
+	e.adm.do("PUT", "/api/v1/work/teams/"+teamRm+"/members", map[string]any{"member_id": e.ids["rom"]}, http.StatusOK)
 	capacity := func(from, to string) map[string][]float64 {
 		out := map[string][]float64{}
 		for _, it := range items(e.adm.do("GET", "/api/v1/teams/load?from="+from+"&to="+to, nil, http.StatusOK)["items"]) {

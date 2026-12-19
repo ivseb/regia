@@ -63,7 +63,7 @@ func TestSearchSelectors(t *testing.T) {
 		for _, q := range []string{
 			`insert into groups (tenant_id, name) select $1, 'Gruppo ' || $2 || ' ' || lpad(g::text, 2, '0') from generate_series(1, 30) g`,
 			`insert into org_units (tenant_id, name, code) select $1, 'Unità ' || $2 || ' ' || lpad(g::text, 2, '0'), 'U' || g from generate_series(1, 40) g`,
-			`insert into teams (tenant_id, name) select $1, 'Team ' || $2 || ' ' || lpad(g::text, 2, '0') from generate_series(1, 40) g`,
+			`insert into org_units (tenant_id, name, kind) select $1, 'Team ' || $2 || ' ' || lpad(g::text, 2, '0'), 'team' from generate_series(1, 40) g`,
 		} {
 			if _, err := d.Owner.Exec(ctx, q, tid, tag); err != nil {
 				t.Fatal(err)

@@ -12,8 +12,8 @@ func registerQueryFields(eng *engine.Service) {
 		Source: `select element_id, team_id as v from ext_impact
 			union all select element_id, owner_team_id from ext_application
 			union all select request_id, team_id from scope_impacts`,
-		Lookup:  `select id::text, lower(name) from teams where lower(name) = any($1)`,
-		Suggest: `select name, case when archived then 'archiviato' else 'team' end from teams where name ilike $1 order by archived, name limit $2`,
+		Lookup:  `select id::text, lower(name) from org_units where kind = 'team' and lower(name) = any($1)`,
+		Suggest: `select name, case when archived then 'archiviato' else 'team' end from org_units where kind = 'team' and name ilike $1 order by archived, name limit $2`,
 	})
 	eng.QueryField(engine.QueryField{
 		Key: "application", Names: []string{"applicazione", "applicazioni", "application", "app"},

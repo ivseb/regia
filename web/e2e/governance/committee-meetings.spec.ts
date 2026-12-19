@@ -54,7 +54,7 @@ test("seduta: contesto del budget, avviso di conflitto con conferma e verbale co
   const year = 7000 + Math.floor(Math.random() * 900);
   const area = await call<{ id: string }>(admin, "POST", "/api/v1/org/units", {
     name: uniq("Area retail"),
-    kind: "business_unit",
+    kind: "division",
   });
   const rep = await call<{ id: string }>(admin, "POST", "/api/v1/org/units", {
     name: uniq("Reparto casse"),

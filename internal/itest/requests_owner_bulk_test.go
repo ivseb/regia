@@ -84,8 +84,8 @@ func TestPortalUnitsDraftSimilar(t *testing.T) {
 	other := e.member("altra", tenant.MemberInput{Roles: []string{"editor"}})
 
 	// Un albero con la radice e un'area; la persona è nell'area.
-	root := admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Azienda", "kind": "legal_entity"}, http.StatusCreated)
-	area := admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Area sinistri", "kind": "business_unit", "parent_id": root["id"]}, http.StatusCreated)
+	root := admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Azienda", "kind": "company"}, http.StatusCreated)
+	area := admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Area sinistri", "kind": "division", "parent_id": root["id"]}, http.StatusCreated)
 	admin.do("PUT", "/api/v1/org/units/"+area["id"].(string)+"/members/"+dmU.member, map[string]any{"role": "member"}, http.StatusOK)
 
 	p := dmU.do("GET", "/api/v1/portal", nil, http.StatusOK)

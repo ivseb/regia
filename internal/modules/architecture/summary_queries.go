@@ -60,7 +60,7 @@ func IsJoined(ctx context.Context, tx pgx.Tx, applicationID string) (bool, error
 // TeamLeadName legge il nome del referente del team (nil se non ne ha).
 func TeamLeadName(ctx context.Context, tx pgx.Tx, teamID string) (*string, error) {
 	var lead *string
-	err := tx.QueryRow(ctx, `select m.display_name from teams t left join members m on m.tenant_id = t.tenant_id and m.id = t.lead_id where t.id = $1`, teamID).Scan(&lead)
+	err := tx.QueryRow(ctx, `select m.display_name from org_units t left join members m on m.tenant_id = t.tenant_id and m.id = t.manager_id where t.id = $1`, teamID).Scan(&lead)
 	return lead, err
 }
 

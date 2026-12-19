@@ -652,8 +652,7 @@ export const api = {
   /** board_key vuota = proposta dal nome; board_model vuoto = una colonna per fase (scrum, kanban, supporto). */
   createTeam: (name: string, lead_id?: string, board?: { board_key?: string; board_model?: string }) =>
     call<{ id: string }>("POST", "/teams", { name, lead_id, ...board }),
-  updateTeam: (id: string, name: string, lead_id?: string, capacity_days_week?: number) =>
-    call<void>("PATCH", `/teams/${id}`, { name, lead_id, capacity_days_week }),
+  updateTeam: (id: string, name: string, lead_id?: string) => call<void>("PATCH", `/teams/${id}`, { name, lead_id }),
   assets: () => call<{ items: Asset[] }>("GET", "/architecture/assets"),
   createAsset: (a: { name: string; description?: string; kind?: string }) =>
     call<{ id: string }>("POST", "/architecture/assets", a),
@@ -2412,7 +2411,7 @@ export const processEditorApi = {
 // le pagine arrivano a parte. Gli importi sono centesimi nella valuta base.
 // ---------------------------------------------------------------------
 export type OrgRole = "manager" | "finance_ref" | "member";
-export type OrgKind = "legal_entity" | "business_unit" | "department" | "cost_center";
+export type OrgKind = "company" | "division" | "department" | "team" | "program";
 
 export type OrgUnitNode = {
   id: string;
@@ -2425,7 +2424,9 @@ export type OrgUnitNode = {
   archived: boolean;
   /** Profondità nell'albero (0 = in cima); l'elenco è già in ordine di visita. */
   depth: number;
-  /** «Società › Area › Reparto». */
+  /** Solo per i programmi: dopo questa data il programma si chiude. */
+  expires_on: string | null;
+  /** «Società › Divisione › Reparto». */
   path: string;
   members: number;
   children: number;
@@ -2438,6 +2439,8 @@ export type OrgUnitInput = {
   code?: string;
   /** Stringa vuota = toglie il responsabile. */
   manager_id?: string;
+  /** Solo per i programmi; stringa vuota = senza scadenza. */
+  expires_on?: string;
   archived?: boolean;
 };
 export type OrgMember = { member_id: string; name: string; email: string; role: OrgRole };

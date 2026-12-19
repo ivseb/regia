@@ -291,12 +291,12 @@ const itemsSQL = `
 	                   'lag', coalesce((rel.attrs->>'lag')::int, 0)) order by rel.created_at)
 	                 from relations rel join relation_types rt on rt.tenant_id = rel.tenant_id and rt.id = rel.type_id and rt.key = 'depends_on'
 	                 where rel.source_id = i.id), '[]'::jsonb),
-	       coalesce(t.weekly_capacity_hours::float8 / 8, 0)
+	       coalesce(unit_weekly_hours(t.id)::float8 / 8, 0)
 	from items i
 	join elements e on e.tenant_id = app_tenant() and e.id = i.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-	left join teams t on t.tenant_id = e.tenant_id and t.id = i.team_id
+	left join org_units t on t.tenant_id = e.tenant_id and t.id = i.team_id
 	left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = e.tenant_id and ap.id = i.application_id
 	left join elements su on (su.confidential_root_id is null or conf_viewer_ok(su.confidential_root_id)) and su.tenant_id = e.tenant_id and su.id = i.supplier_id
 	left join members mb on mb.tenant_id = e.tenant_id and mb.id = e.assignee_id

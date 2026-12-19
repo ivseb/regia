@@ -77,9 +77,9 @@ var queries = map[string]string{
 		    from governance_body_members m where m.tenant_id = b.tenant_id and m.body_id = b.id and m.member_id = $1
 		) x on true
 		where not b.archived order by lower(b.name), x.ord`,
-	KindTeam:       `select id::text, '', name, '' from teams where lead_id = $1 and not archived order by lower(name)`,
+	KindTeam:       `select id::text, '', name, '' from org_units where kind = 'team' and manager_id = $1 and not archived order by lower(name)`,
 	KindSpace:      `select id::text, key, name, kind from spaces where lead_id = $1 and not archived order by lower(name)`,
-	KindUnit:       `select id::text, coalesce(code, ''), name, kind from org_units where manager_id = $1 and not archived order by lower(name)`,
+	KindUnit:       `select id::text, coalesce(code, ''), name, kind from org_units where kind <> 'team' and manager_id = $1 and not archived order by lower(name)`,
 	KindReviewTeam: `select id::text, key, name, '' from review_teams where lead_id = $1 and not archived order by lower(name)`,
 	KindConfig: `select id::text, key, case when kind = '' then '' else kind end, area
 		from config_owners where member_id = $1 order by area, kind, key`,

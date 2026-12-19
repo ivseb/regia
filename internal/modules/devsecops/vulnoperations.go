@@ -128,7 +128,7 @@ func (s *Service) cveOperations(ctx context.Context, tx pgx.Tx, board []*boardSe
     count(distinct r.environment_id) filter (where l.finding_id is not null)
  from selected f left join rep r on r.service_id=f.service_id
  left join vuln_report_findings l on l.report_id=r.id and l.finding_id=f.id
- left join members m on m.tenant_id=f.tenant_id and m.id=f.assignee_id left join teams t on t.tenant_id=f.tenant_id and t.id=f.team_id
+ left join members m on m.tenant_id=f.tenant_id and m.id=f.assignee_id left join org_units t on t.tenant_id=f.tenant_id and t.id=f.team_id
  left join vuln_exceptions x on x.tenant_id=f.tenant_id and x.id=f.exception_id
  group by f.id,f.service_id,f.cve,f.pkg,f.stage,f.first_seen,f.due_at,f.closed_at,m.display_name,t.name,x.until
  order by (f.stage in ('closed','resolved')),f.first_seen,f.id`, ids, now.Add(-PhaseDays*24*time.Hour), now, now.Add(-scanFreshDays*24*time.Hour))

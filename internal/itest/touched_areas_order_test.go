@@ -34,7 +34,7 @@ func TestTouchedAreasOrder(t *testing.T) {
 	for _, a := range admin.do("GET", "/api/v1/architecture/applications", nil, http.StatusOK)["items"].([]any) {
 		apps[obj(a)["name"].(string)] = obj(a)["id"].(string)
 	}
-	unit := admin.do("POST", "/api/v1/org-units", map[string]any{"name": "Filiali", "kind": "business_unit"}, http.StatusCreated)
+	unit := admin.do("POST", "/api/v1/org-units", map[string]any{"name": "Filiali", "kind": "division"}, http.StatusCreated)
 	br := admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Apertura conto online", "description": "I clienti aprono il conto solo in filiale.",
 		"sponsor_id": sponsor.member, "requesting_unit_id": unit["id"], "estimate_high_cents": 500_000,
 		"fields": map[string]any{"obiettivi": "- Aprire il conto in due giorni", "requisiti_business": "- Identificazione a distanza", "benefici_attesi": "Meno code in filiale",

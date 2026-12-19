@@ -19,10 +19,10 @@ type PilotCheck struct {
 func PilotChecks(scim bool) []PilotCheck {
 	checks := []PilotCheck{
 		{"delegation", "", "not exists(select from setup_assignments where state<>'done')", 4, true},
-		{"teamReady", "work", `exists(select from teams t join spaces s on s.id=t.delivery_space_id and not s.archived
- join members lead on lead.id=t.lead_id and lead.status='active'
- join team_members tm on tm.team_id=t.id join members m on m.id=tm.member_id and m.status='active'
- where not t.archived)`, 2, true},
+		{"teamReady", "work", `exists(select from org_units t join spaces s on s.id=t.space_id and not s.archived
+ join members lead on lead.id=t.manager_id and lead.status='active'
+ join unit_members tm on tm.unit_id=t.id join members m on m.id=tm.member_id and m.status='active'
+ where t.kind='team' and not t.archived)`, 2, true},
 		{"discoveryCreators", "discovery", "exists(select from discovery_config d join members m on m.id=any(d.creators) and m.tenant_id=d.tenant_id where m.status='active' and m.member_type='standard')", 3, false},
 		{"documents", "knowledge", "exists(select from spaces s join members m on m.id=s.lead_id and m.status='active' where not s.archived and s.kind='knowledge')", 3, true},
 		{"apps", "architecture", "exists(select from ext_application)", 3, false},

@@ -309,7 +309,7 @@ func (s *Service) wpFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f 
 	err := tx.QueryRow(ctx, `select x.delivery_mode, p.title, t.name, ph.name, sp.title, p.type_id::text, p.fields
 		from ext_work_package x
 		join elements p on (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) and p.tenant_id = x.tenant_id and p.id = x.project_id
-		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
+		left join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
 		left join plan_phases ph on ph.tenant_id = x.tenant_id and ph.id = x.phase_id
 		left join elements sp on (sp.confidential_root_id is null or conf_viewer_ok(sp.confidential_root_id)) and sp.tenant_id = x.tenant_id and sp.id = x.supplier_id
 		where x.element_id = $1`, el.ID).Scan(&mode, &project, &team, &phase, &supplier, &projectType, &projectFields)

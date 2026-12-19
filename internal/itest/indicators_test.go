@@ -157,9 +157,9 @@ func TestIndicatorsStarterPack(t *testing.T) {
 	for _, a := range e.admin.do("GET", "/api/v1/architecture/applications", nil, http.StatusOK)["items"].([]any) {
 		apps[a.(map[string]any)["code"].(string)] = a.(map[string]any)["id"].(string)
 	}
-	e.sql(`insert into teams (tenant_id, name) values (app_tenant(), 'Alfa'), (app_tenant(), 'Beta')`)
-	e.sql(`insert into team_members (tenant_id, team_id, member_id, role_key)
-		select app_tenant(), t.id, $1::uuid, 'referente_sicurezza' from teams t where t.name = 'Alfa'`, e.ten.AdminMemberID)
+	e.sql(`insert into org_units (tenant_id, name, kind) values (app_tenant(), 'Alfa', 'team'), (app_tenant(), 'Beta', 'team')`)
+	e.sql(`insert into unit_members (tenant_id, unit_id, member_id) select app_tenant(), t.id, $1::uuid from org_units t where t.name = 'Alfa'`, e.ten.AdminMemberID)
+	e.sql(`update members set job_profile = 'referente_sicurezza' where id = $1::uuid`, e.ten.AdminMemberID)
 	e.sql(`insert into findings (tenant_id, fingerprint, source, severity, application_element_id, first_seen) values
 		(app_tenant(), 'c1', 't', 'critical', $1, now() - interval '10 days'),
 		(app_tenant(), 'h1', 't', 'high', $1, now() - interval '40 days'),

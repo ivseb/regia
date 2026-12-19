@@ -15,7 +15,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Spazi dei team: ogni team ha uno spazio di delivery (teams.delivery_space_id) con la sua
+// Spazi dei team: ogni team ha uno spazio di delivery (org_units.space_id) con la sua
 // chiave (WEB, INT...), dove stanno epic, story, task, bug e sprint.
 
 // TeamSpace è uno spazio di delivery con il suo team.
@@ -44,21 +44,21 @@ type TeamWithoutSpace struct {
 // Spaces elenca gli spazi dei team e i team ancora senza spazio (con la chiave proposta).
 func (s *Service) Spaces(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]TeamSpace, []TeamWithoutSpace, error) {
 	rows, err := tx.Query(ctx, `
-		select s.id, s.key, s.name, t.id, t.name, t.lead_id, m.display_name,
+		select s.id, s.key, s.name, t.id, t.name, t.manager_id, m.display_name,
 		       (select count(*) from elements e join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id
 		         where e.space_id = s.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.resolved_at is null and et.module = 'work' and et.key not in ('sprint', 'epic'))::int,
 		       sp.key, sp.title,
-		       exists (select 1 from team_members tm where tm.team_id = t.id and tm.member_id::text = $1)
-		from teams t
-		join spaces s on s.tenant_id = t.tenant_id and s.id = t.delivery_space_id
-		left join members m on m.tenant_id = t.tenant_id and m.id = t.lead_id
+		       exists (select 1 from unit_members tm where tm.unit_id = t.id and tm.member_id::text = $1)
+		from org_units t
+		join spaces s on s.tenant_id = t.tenant_id and s.id = t.space_id
+		left join members m on m.tenant_id = t.tenant_id and m.id = t.manager_id
 		left join lateral (
 			select e.ref as key, e.title from elements e
 			join spaces ss on ss.tenant_id = e.tenant_id and ss.id = e.space_id
 			join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id and et.key = 'sprint'
 			join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category = 'in_progress'
 			where e.space_id = s.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.start_at nulls last limit 1) sp on true
-		where not t.archived and not s.archived and ((select area_focus()) is null or (select area_focus()->'ids') ? s.id::text) and area_space_access(s.id,conf_viewer())
+		where t.kind = 'team' and not t.archived and not s.archived and ((select area_focus()) is null or (select area_focus()->'ids') ? s.id::text) and area_space_access(s.id,conf_viewer())
 		order by t.name`, actor.MemberID)
 	if err != nil {
 		return nil, nil, err
@@ -71,7 +71,7 @@ func (s *Service) Spaces(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]
 	if err != nil {
 		return nil, nil, err
 	}
-	rows, err = tx.Query(ctx, `select id, name from teams where delivery_space_id is null and not archived and ((select area_focus()) is null or (select area_focus()->'ids') ? id::text) order by name`)
+	rows, err = tx.Query(ctx, `select id, name from org_units where kind = 'team' and space_id is null and not archived and ((select area_focus()) is null or (select area_focus()->'ids') ? id::text) order by name`)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -210,7 +210,7 @@ func (s *Service) CreateTeamSpace(ctx context.Context, tx pgx.Tx, actor engine.A
 func EnsureTeamSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, in SpaceInput) (string, error) {
 	var name string
 	var lead, spaceID *string
-	err := tx.QueryRow(ctx, "select name, lead_id, delivery_space_id from teams where id::text = $1 for update", in.TeamID).Scan(&name, &lead, &spaceID)
+	err := tx.QueryRow(ctx, "select name, manager_id, space_id from org_units where kind = 'team' and id::text = $1 for update", in.TeamID).Scan(&name, &lead, &spaceID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
 	}
@@ -251,7 +251,7 @@ func EnsureTeamSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Spac
 		select app_tenant(), $1, id from element_types where key = any($2) on conflict do nothing`, id, typeKeys()); err != nil {
 		return "", err
 	}
-	if _, err := tx.Exec(ctx, "update teams set delivery_space_id = $2 where id::text = $1", in.TeamID, id); err != nil {
+	if _, err := tx.Exec(ctx, "update org_units set space_id = $2 where kind = 'team' and id::text = $1", in.TeamID, id); err != nil {
 		return "", err
 	}
 	return id, audit.Append(ctx, tx, audit.Event{Action: "space.create", EntityType: "space", EntityID: id,

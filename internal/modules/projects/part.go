@@ -165,7 +165,7 @@ func (s *Service) parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj
 		from ext_work_package w
 		join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join teams t on t.tenant_id = w.tenant_id and t.id = w.team_id
+		left join org_units t on t.tenant_id = w.tenant_id and t.id = w.team_id
 		left join ext_impact x on x.tenant_id = w.tenant_id and x.element_id = coalesce(w.impact_id, w.restart_impact_id)
 		where w.project_id = $1 and coalesce(o.category, '') <> 'cancelled' and ($2 = '' or e.id::text = $2)
 		order by e.number`, proj.ID, only, TypeMilestone)

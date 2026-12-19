@@ -180,7 +180,7 @@ func canManageSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID 
 func leadsSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
 	var ok bool
 	err := tx.QueryRow(ctx, `select exists (select 1 from spaces where id = $1 and lead_id = $2)
-		or exists (select 1 from teams where delivery_space_id = $1 and lead_id = $2 and not archived)`, spaceID, sqlval.Nullable(actor.MemberID)).Scan(&ok)
+		or exists (select 1 from org_units where kind = 'team' and space_id = $1 and manager_id = $2 and not archived)`, spaceID, sqlval.Nullable(actor.MemberID)).Scan(&ok)
 	return ok, err
 }
 
@@ -265,8 +265,8 @@ func workActor(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID strin
 func inTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
 	var ok bool
 	err := tx.QueryRow(ctx, `select exists (select 1 from spaces where id = $1 and lead_id = $2)
-		or exists (select 1 from teams t where t.delivery_space_id = $1
-		           and (t.lead_id = $2 or exists (select 1 from team_members tm where tm.team_id = t.id and tm.member_id = $2)))`,
+		or exists (select 1 from org_units t where t.kind = 'team' and t.space_id = $1
+		           and (t.manager_id = $2 or exists (select 1 from unit_members tm where tm.unit_id = t.id and tm.member_id = $2)))`,
 		spaceID, actor.MemberID).Scan(&ok)
 	return ok, err
 }
@@ -303,7 +303,7 @@ type spaceRow struct {
 func loadSpace(ctx context.Context, tx pgx.Tx, key string) (*spaceRow, error) {
 	sp := &spaceRow{}
 	err := tx.QueryRow(ctx, `select s.id, s.key, s.name, t.id, t.name from spaces s
-		left join teams t on t.tenant_id = s.tenant_id and t.delivery_space_id = s.id
+		left join org_units t on t.tenant_id = s.tenant_id and t.space_id = s.id
 		where s.key = $1 and not s.archived and area_space_access(s.id,conf_viewer()) limit 1`, strings.ToUpper(strings.TrimSpace(key))).
 		Scan(&sp.ID, &sp.Key, &sp.Name, &sp.TeamID, &sp.Team)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -330,8 +330,8 @@ func deliveryAccess(ctx context.Context, tx pgx.Tx, a engine.Actor, spaceID stri
 		return false, false, nil
 	}
 	var scoped, allowed bool
-	err := tx.QueryRow(ctx, `select count(*)>0,coalesce(bool_or(t.lead_id=$2 or
+	err := tx.QueryRow(ctx, `select count(*)>0,coalesce(bool_or(t.manager_id=$2 or
  (area_team_access(t.id,$2) and $3) or exists(select from area_duties($2) d where d.duty='delivery' and d.area_id=x.area_id)),false)
- from teams t join area_applications x on t.id=x.team_id where t.delivery_space_id=$1`, spaceID, a.MemberID, a.Has("element.write")).Scan(&scoped, &allowed)
+ from org_units t join area_applications x on t.id=x.team_id where t.space_id=$1`, spaceID, a.MemberID, a.Has("element.write")).Scan(&scoped, &allowed)
 	return scoped, allowed, err
 }

@@ -230,7 +230,7 @@ func subjectName(ctx context.Context, tx pgx.Tx, scope, id string) (string, erro
 	case ScopeTenant:
 		return i18n.Phrase(i18n.Lang(ctx), "Tutta l'organizzazione"), nil
 	case ScopeTeam:
-		q = `select name from teams where id::text = $1`
+		q = `select name from org_units where id::text = $1 and kind = 'team'`
 	case ScopeService:
 		q = `select name from services where id::text = $1`
 	case ScopeApplication, ScopeAsset:
@@ -263,7 +263,7 @@ func subjectsOf(ctx context.Context, tx pgx.Tx, scope, period string, since time
 	switch scope {
 	case ScopeTeam:
 		q = `select m.subject_id::text, t.name from (select distinct subject_id from metric_points where scope = $1 and period = $2 and at >= $3 and metric_key = 'dora.deploy_frequency') m
-			join teams t on t.tenant_id = app_tenant() and t.id = m.subject_id order by t.name`
+			join org_units t on t.tenant_id = app_tenant() and t.id = m.subject_id order by t.name`
 	case ScopeService:
 		q = `select m.subject_id::text, t.name from (select distinct subject_id from metric_points where scope = $1 and period = $2 and at >= $3 and metric_key = 'dora.deploy_frequency') m
 			join services t on t.tenant_id = app_tenant() and t.id = m.subject_id order by t.name`

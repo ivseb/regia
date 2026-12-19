@@ -21,7 +21,7 @@ func TestCancelledProjectRequestReturnsToDemand(t *testing.T) {
 	}
 	inPortfolio := func(title string) (id, key string) {
 		t.Helper()
-		unit := admin.do("POST", "/api/v1/org-units", map[string]any{"name": "Unità " + title, "kind": "business_unit"}, http.StatusCreated)
+		unit := admin.do("POST", "/api/v1/org-units", map[string]any{"name": "Unità " + title, "kind": "division"}, http.StatusCreated)
 		br := admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": title, "description": "Un bisogno del business.",
 			"sponsor_id": sponsor.member, "requesting_unit_id": unit["id"], "estimate_high_cents": 500_000,
 			"fields": map[string]any{"obiettivi": "- Uno", "requisiti_business": "- Uno", "benefici_attesi": "Meno code", "perimetro_vincoli": "Nessuno"}}, http.StatusCreated)

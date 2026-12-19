@@ -13,9 +13,10 @@ import (
 
 // Tipi di destinatario di un calendario.
 const (
-	LinkOrgUnit = "org_unit" // una sede o unità organizzativa (vale anche per le unità sotto)
-	LinkTeam    = "team"
-	LinkMember  = "member"
+	LinkOrgUnit = "org_unit" // una sede o unità organizzativa, team compresi (vale anche per le unità sotto)
+	// LinkTeam è accettato in ingresso come sinonimo di LinkOrgUnit: un team è un'unità dell'albero.
+	LinkTeam   = "team"
+	LinkMember = "member"
 )
 
 // Link dice a chi si applica un calendario.
@@ -31,12 +32,10 @@ type Set struct {
 	def      *Calendar
 	cals     map[string]*Calendar
 	byOrg    map[string]*Calendar // unità organizzativa -> calendario
-	byTeam   map[string]*Calendar
 	byMember map[string]*Calendar
 	// Albero e appartenenze: letti solo se almeno un calendario ha un destinatario.
 	parent   map[string]string   // unità -> unità superiore
 	unitsOf  map[string][]string // persona -> unità
-	teamUnit map[string]string   // team -> unità
 	hasLinks bool
 }
 
@@ -111,21 +110,8 @@ func (s *Set) nearest(units []string) *Calendar {
 	return best
 }
 
-// ForTeam: calendario del team, poi della sua unità organizzativa (e delle superiori), poi il predefinito.
-func (s *Set) ForTeam(teamID string) *Calendar {
-	if s == nil || !s.hasLinks {
-		return s.Default()
-	}
-	if c, ok := s.byTeam[teamID]; ok {
-		return c
-	}
-	if u := s.teamUnit[teamID]; u != "" {
-		if c := s.nearest([]string{u}); c != nil {
-			return c
-		}
-	}
-	return s.Default()
-}
+// ForTeam: calendario del team, che lo eredita risalendo l'albero delle unità; poi il predefinito.
+func (s *Set) ForTeam(teamID string) *Calendar { return s.ForOrgUnit(teamID) }
 
 // ForMember: calendario della persona, poi delle sue unità organizzative (la più vicina; a parità
 // quella dell'unità col nome che viene prima), poi il predefinito.
@@ -147,7 +133,7 @@ func (s *Set) ForMember(memberID string) *Calendar {
 // Load legge i calendari dell'organizzazione della transazione. Una sola lettura per richiesta:
 // il resto sono ricerche in memoria. Senza righe nel database vale il calendario integrato.
 func Load(ctx context.Context, tx pgx.Tx) (*Set, error) {
-	s := &Set{cals: map[string]*Calendar{}, byOrg: map[string]*Calendar{}, byTeam: map[string]*Calendar{}, byMember: map[string]*Calendar{}}
+	s := &Set{cals: map[string]*Calendar{}, byOrg: map[string]*Calendar{}, byMember: map[string]*Calendar{}}
 	rows, err := tx.Query(ctx, `select id::text, name, country, national, work_weekdays::int[], is_default, updated_at from work_calendars order by is_default desc, lower(name)`)
 	if err != nil {
 		return nil, err
@@ -198,14 +184,14 @@ func Load(ctx context.Context, tx pgx.Tx) (*Set, error) {
 			s.def = c
 		}
 	}
-	lrows, err := tx.Query(ctx, `select calendar_id::text, org_unit_id::text, team_id::text, member_id::text from work_calendar_links`)
+	lrows, err := tx.Query(ctx, `select calendar_id::text, org_unit_id::text, member_id::text from work_calendar_links`)
 	if err != nil {
 		return nil, err
 	}
 	for lrows.Next() {
 		var cid string
-		var ou, tm, mb *string
-		if err := lrows.Scan(&cid, &ou, &tm, &mb); err != nil {
+		var ou, mb *string
+		if err := lrows.Scan(&cid, &ou, &mb); err != nil {
 			lrows.Close()
 			return nil, err
 		}
@@ -217,8 +203,6 @@ func Load(ctx context.Context, tx pgx.Tx) (*Set, error) {
 		switch {
 		case ou != nil:
 			s.byOrg[*ou] = c
-		case tm != nil:
-			s.byTeam[*tm] = c
 		case mb != nil:
 			s.byMember[*mb] = c
 		}
@@ -235,10 +219,10 @@ func Load(ctx context.Context, tx pgx.Tx) (*Set, error) {
 	return s, nil
 }
 
-// loadTree legge le unità, l'appartenenza delle persone e quella dei team: servono solo se
-// qualche calendario ha dei destinatari.
+// loadTree legge le unità e l'appartenenza delle persone: servono solo se qualche calendario
+// ha dei destinatari.
 func (s *Set) loadTree(ctx context.Context, tx pgx.Tx) error {
-	s.parent, s.unitsOf, s.teamUnit = map[string]string{}, map[string][]string{}, map[string]string{}
+	s.parent, s.unitsOf = map[string]string{}, map[string][]string{}
 	if len(s.byOrg) > 0 {
 		rows, err := tx.Query(ctx, `select id::text, parent_id::text from org_units where parent_id is not null`)
 		if err != nil {
@@ -258,8 +242,10 @@ func (s *Set) loadTree(ctx context.Context, tx pgx.Tx) error {
 		}
 	}
 	if len(s.byOrg) > 0 {
-		rows, err := tx.Query(ctx, `select x.member_id::text, x.org_unit_id::text from org_unit_members x
-			join org_units u on u.tenant_id = x.tenant_id and u.id = x.org_unit_id order by lower(u.name), u.id`)
+		rows, err := tx.Query(ctx, `select r.member_id::text, r.unit_id::text from (
+				select member_id, unit_id from unit_members
+				union select manager_id, id from org_units where manager_id is not null) r
+			join org_units u on u.id = r.unit_id order by lower(u.name), u.id`)
 		if err != nil {
 			return err
 		}
@@ -275,20 +261,6 @@ func (s *Set) loadTree(ctx context.Context, tx pgx.Tx) error {
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		trows, err := tx.Query(ctx, `select id::text, org_unit_id::text from teams where org_unit_id is not null`)
-		if err != nil {
-			return err
-		}
-		for trows.Next() {
-			var t, u string
-			if err := trows.Scan(&t, &u); err != nil {
-				trows.Close()
-				return err
-			}
-			s.teamUnit[t] = u
-		}
-		trows.Close()
-		return trows.Err()
 	}
 	return nil
 }

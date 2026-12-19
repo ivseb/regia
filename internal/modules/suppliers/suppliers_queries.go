@@ -291,7 +291,7 @@ func PortalApps(ctx context.Context, tx pgx.Tx, memberID string) ([]PortalApp, e
 			       count(f.id) filter (where f.due_at < now())::int, min(f.due_at)
 			from apps join elements e on e.id = apps.id and e.deleted_at is null
 			left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-			left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+			left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
 			left join ends en on en.id = e.id
 			left join findings f on f.tenant_id = e.tenant_id and f.application_element_id = e.id
 			     and f.stage in ('open', 'taken', 'in_progress') and f.severity <> 'info'

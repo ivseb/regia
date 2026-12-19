@@ -54,7 +54,7 @@ func (s *Service) VulnConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		rows.Close()
 		return out, rows.Err()
 	}
-	if c.Teams, err = list("select id::text, name from teams where not archived order by name"); err != nil {
+	if c.Teams, err = list("select id::text, name from org_units where kind = 'team' and not archived order by name"); err != nil {
 		return nil, err
 	}
 	if c.Groups, err = list("select id::text, name from groups order by name"); err != nil {

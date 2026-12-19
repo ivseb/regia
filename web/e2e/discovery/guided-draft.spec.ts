@@ -142,7 +142,7 @@ test("Bozza guidata · un collega del portale riprende la bozza senza il catalog
 test("Bozza guidata · il portale conserva il suo modulo e genera una sola richiesta", async ({ page }) => {
   const tenant = await setup(page);
   const api = page.request;
-  await call(api, "POST", "/api/v1/org-units", { name: "Ufficio rete", kind: "business_unit" });
+  await call(api, "POST", "/api/v1/org-units", { name: "Ufficio rete", kind: "division" });
   await call(api, "PUT", "/api/v1/tenant/guided-drafts", { tenant, enabled: true });
   const base = "/api/v1/demand/guides";
   const draft = await call(api, "POST", base, { tenant, text: "Semplifichiamo la verifica delle quietanze" });

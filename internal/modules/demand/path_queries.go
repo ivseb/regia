@@ -23,7 +23,7 @@ const pathImpactsSelect = `select e.id::text, e.ref, e.title, coalesce(ap.title,
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 	left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-	left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id`
+	left join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id`
 
 // PathImpacts elenca gli impatti per team: per una richiesta tutti quelli non annullati, nell'ordine di priorità
 // delle aree se è stato dato; per un impatto, lui solo. Current segna l'elemento da cui si guarda.
@@ -70,8 +70,8 @@ func AwaitedImpacts(ctx context.Context, tx pgx.Tx, requestID, nudgeKind, nudgeE
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		left join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
 			and (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id))
-		left join teams t on t.tenant_id = x.tenant_id and t.id = x.team_id
-		left join members tl on tl.tenant_id = t.tenant_id and tl.id = t.lead_id and tl.status = 'active'
+		left join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
+		left join members tl on tl.tenant_id = t.tenant_id and tl.id = t.manager_id and tl.status = 'active'
 		left join lateral (select m.id, m.display_name from stakeholders sh
 			join stakeholder_roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'team_lead'
 			join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id and m.status = 'active'

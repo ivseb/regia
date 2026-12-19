@@ -46,14 +46,14 @@ func RoleLosers(ctx context.Context, tx pgx.Tx, elementID, role, memberID, group
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
-// IsTeamLeadOf: l'attore è il responsabile (lead_id) del team dell'elemento: work package o impatto.
+// IsTeamLeadOf: l'attore è il responsabile (manager_id) del team dell'elemento: work package o impatto.
 func IsTeamLeadOf(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) (bool, error) {
 	if !IsUUID(actor.MemberID) {
 		return false, nil
 	}
 	var ok bool
 	err := tx.QueryRow(ctx, `select exists (
-		select 1 from teams t where t.lead_id = $2::uuid and t.id in (
+		select 1 from org_units t where t.kind = 'team' and t.manager_id = $2::uuid and t.id in (
 			select team_id from ext_work_package where element_id = $1
 			union all select team_id from ext_impact where element_id = $1))`, el.ID, actor.MemberID).Scan(&ok)
 	return ok, err

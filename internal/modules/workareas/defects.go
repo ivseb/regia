@@ -56,8 +56,8 @@ func ReportDefect(ctx context.Context, tx pgx.Tx, eng *engine.Service, a engine.
 		return "", err
 	}
 	var team, space, id string
-	err := tx.QueryRow(ctx, `select t.id,s.key from area_applications x join teams t on t.id=x.team_id and not t.archived
- join spaces s on s.id=t.delivery_space_id and not s.archived and coalesce(s.settings->>'access','')<>'restricted'
+	err := tx.QueryRow(ctx, `select t.id,s.key from area_applications x join org_units t on t.id=x.team_id and not t.archived
+ join spaces s on s.id=t.space_id and not s.archived and coalesce(s.settings->>'access','')<>'restricted'
  join elements e on e.id=x.application_id and e.deleted_at is null and e.confidential_root_id is null
  join work_areas w on w.id=x.area_id and not w.archived
  where x.area_id=$1 and x.application_id=$2 and ($4 or exists(select from area_duties($3) d
@@ -102,7 +102,7 @@ const defectScope = `with scope as (
  exists(select from defect_checks c where c.element_id=d.element_id and c.member_id=$1 and c.verified_at is null) as assigned,
  exists(select from area_duties($1) g join area_applications x on x.area_id=g.area_id
  where g.area_id=d.area_id and x.application_id=d.application_id and g.duty in ('coordinate','business','test')) as participant
- from shared_defects d join teams t on t.id=d.team_id join elements e on e.id=d.application_id
+ from shared_defects d join org_units t on t.id=d.team_id join elements e on e.id=d.application_id
  where not d.hidden and e.deleted_at is null and e.confidential_root_id is null
 ), allowed as (select *,assigned and (participant) as verifier from scope
  where technical or participant) `
@@ -281,8 +281,8 @@ func (u Update) changesStage() bool {
 // della consegna. L'avviso non contiene chiavi, nomi né testo libero.
 func notifyParticipants(ctx context.Context, tx pgx.Tx, actor, id string) error {
 	var ids []string
-	err := tx.QueryRow(ctx, `select array(select distinct person::text from shared_defects d join teams t on t.id=d.team_id
- cross join lateral (select t.lead_id person union select member_id from defect_checks where element_id=d.element_id
+	err := tx.QueryRow(ctx, `select array(select distinct person::text from shared_defects d join org_units t on t.id=d.team_id
+ cross join lateral (select t.manager_id person union select member_id from defect_checks where element_id=d.element_id
  union select d.reporter_id) r where d.element_id=$1 and person<>$2
  and (area_team_access(t.id,person) or exists(select from area_duties(person) a
  where a.area_id=d.area_id and duty in ('coordinate','business','test'))))`, id, actor).Scan(&ids)

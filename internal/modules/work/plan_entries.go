@@ -15,9 +15,9 @@ import (
 // senza dipendere dal loro pacchetto (i progetti dipendono dal lavoro, non il contrario).
 
 // planTeamsSQL: i team della persona $1 (membro o referente, non archiviati).
-const planTeamsSQL = `select tm.team_id from team_members tm join teams t on t.tenant_id = tm.tenant_id and t.id = tm.team_id and not t.archived
+const planTeamsSQL = `select tm.unit_id from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team' and not t.archived
 		where tm.member_id = $1::uuid
-		union select id from teams where lead_id = $1::uuid and not archived`
+		union select id from org_units where kind = 'team' and manager_id = $1::uuid and not archived`
 
 // planItemsSQL: le voci di piano della persona $1, con il progetto. Le colonne: id, chiave,
 // titolo, tipo, fase, chiave e titolo del progetto, assegnata alla persona.

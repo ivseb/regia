@@ -116,7 +116,7 @@ func loadModel(ctx context.Context, tx pgx.Tx, now time.Time) (*model, error) {
 		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join teams t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+		left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
 		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
 		order by e.title`, AppType)
 	if err != nil {
