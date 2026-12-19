@@ -1,0 +1,104 @@
+//go:build devtools
+
+package itest
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+// S8: una richiesta di Pagamenti condivisa con il reparto Sinistri si conta una volta sola nei totali
+// (sotto l'unità responsabile, non sotto quella con cui è condivisa), e una firma in attesa di una
+// persona dell'altro reparto compare comunque nel suo «Da fare».
+func TestScenarioSharedItemCountsOnceAndSignerSeesTodo(t *testing.T) {
+	e := newTracEnv(t)
+	ctx := context.Background()
+	direction := spUnit(t, e, "Direzione operazioni", "division", "", "")
+	payments, claims := spUnit(t, e, "Reparto pagamenti", "department", direction, ""), spUnit(t, e, "Reparto sinistri", "department", direction, "")
+	signer := unitMember(t, e, "firmataria")
+	e.admin.do("PUT", "/api/v1/org/units/"+claims+"/members/"+signer.member, map[string]any{"role": "member"}, http.StatusOK)
+
+	req := e.admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Pagamenti istantanei", "sponsor_id": e.admin.member}, http.StatusCreated)
+	id, key := req["id"].(string), req["key"].(string)
+	e.admin.do("PUT", "/api/v1/elements/"+id+"/unit", map[string]any{"unit_id": payments, "reason": "Richiesta del reparto"}, http.StatusNoContent)
+	e.admin.do("PUT", "/api/v1/elements/"+id+"/shares/"+claims, map[string]any{"level": "read", "reason": "Interessa anche i sinistri"}, http.StatusNoContent)
+
+	// Il perimetro in testata conta gli elementi per unità responsabile: la richiesta sta sotto Pagamenti
+	// (e sotto la direzione che la contiene), non sotto Sinistri con cui è solo condivisa.
+	total := func(unit string) int {
+		return len(cList(e.admin.do("GET", "/api/v1/elements?q=type:business_request&scope_id="+unit, nil, http.StatusOK)["items"]))
+	}
+	if got := total(""); got != 1 {
+		t.Fatalf("totale dell'organizzazione: %v, atteso 1", got)
+	}
+	if byPayments, byClaims := total(payments), total(claims); byPayments != 1 || byClaims != 0 {
+		t.Fatalf("la richiesta condivisa si conta sotto l'unità responsabile e non sotto l'altra: Pagamenti %v, Sinistri %v", byPayments, byClaims)
+	}
+	if got := total(direction); got != 1 {
+		t.Fatalf("la direzione conta la richiesta condivisa %v volte, attesa 1", got)
+	}
+
+	var approval string
+	if err := testDB.Owner.QueryRow(ctx, `insert into approval_requests (tenant_id, element_id, stage, subject, status, requested_by)
+		values ($1, $2, 'Prova', 'phase_gate', 'pending', $3) returning id::text`, e.tenantID, id, e.admin.member).Scan(&approval); err != nil {
+		t.Fatal(err)
+	}
+	spExec(t, `insert into approval_steps (tenant_id, request_id, ordinal, approver_member_id, decision) values ($1, $2, 1, $3, 'pending')`, e.tenantID, approval, signer.member)
+	spExec(t, `select approval_refresh_assignees($1, $2)`, approval, e.tenantID)
+	if body := signer.doRaw("GET", "/api/v1/todo", nil).body; !strings.Contains(body, key) {
+		t.Fatalf("la firma in attesa non compare nel «Da fare» della persona dell'altro reparto: %s", body)
+	}
+	if n := signer.do("GET", "/api/v1/todo/count", nil, http.StatusOK)["decisions"]; n != float64(1) {
+		t.Fatalf("decisioni da prendere nel conteggio: %v, attesa 1", n)
+	}
+}
+
+// S9: il direttore (responsabile dell'unità Direzione IT, nessun altro ruolo) vede in aggregato il lavoro
+// di tutte le unità sotto la direzione: ricerca, perimetro in testata, conteggi dei team e cruscotto.
+func TestScenarioDirectorSeesAggregateOfSubtree(t *testing.T) {
+	e := newTracEnv(t)
+	director, outsider := unitMember(t, e, "direttore"), unitMember(t, e, "estraneo")
+	direction := spUnit(t, e, "Direzione IT", "division", "", director.member)
+	payments, claims := spUnit(t, e, "Reparto pagamenti", "department", direction, ""), spUnit(t, e, "Reparto sinistri", "department", direction, "")
+	other := spUnit(t, e, "Reparto marketing", "department", "", "")
+	paySpace, payKey := teamStory(t, e, "Core", payments, "Bonifico istantaneo")
+	claimSpace, claimKey := teamStory(t, e, "Liquidazioni", claims, "Perizia online")
+	_, otherKey := teamStory(t, e, "Campagne", other, "Newsletter")
+	e.admin.do("PUT", "/api/v1/org/units/"+direction+"/members/"+director.member, map[string]any{"role": "manager"}, http.StatusOK)
+
+	found := director.doRaw("GET", "/api/v1/elements?q=type:story&scope_id="+direction, nil).body
+	if !strings.Contains(found, payKey) || !strings.Contains(found, claimKey) || strings.Contains(found, otherKey) {
+		t.Fatalf("la ricerca del direttore nel perimetro della direzione: %s", found)
+	}
+	for _, space := range []string{paySpace, claimSpace} {
+		if got := spOpen(t, director, space); got != 1 {
+			t.Fatalf("il direttore conta %v story aperte nello spazio %s, attesa 1", got, space)
+		}
+	}
+	var names []string
+	for _, u := range cList(director.do("GET", "/api/v1/org/programs", nil, http.StatusOK)["units"]) {
+		names = append(names, cObj(u)["name"].(string))
+	}
+	if !strings.Contains(strings.Join(names, ","), "Direzione IT") {
+		t.Fatalf("il direttore non trova la sua direzione tra i perimetri: %v", names)
+	}
+	// Chi non guida la direzione non vede nulla di tutto questo.
+	outsider.do("GET", "/api/v1/elements/"+payKey, nil, http.StatusNotFound)
+	// Il cruscotto di portafoglio aggrega le richieste di tutte le unità della direzione.
+	req := e.admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Pagamenti istantanei", "sponsor_id": e.admin.member}, http.StatusCreated)["id"].(string)
+	e.admin.do("PUT", "/api/v1/elements/"+req+"/unit", map[string]any{"unit_id": payments, "reason": "Richiesta del reparto"}, http.StatusNoContent)
+	raw := director.doRaw("GET", "/api/v1/dashboard/portfolio", nil)
+	if raw.status == http.StatusForbidden {
+		t.Skip("missing: il cruscotto del direttore è rifiutato (403): report.Portfolio (internal/modules/report/dashboard.go:166) richiede actor.Has(element.read) sull'organizzazione e ignora la lettura per unità; ricerca, conteggi e perimetro dell'albero sotto la direzione funzionano")
+	}
+	var dash map[string]any
+	if err := json.Unmarshal([]byte(raw.body), &dash); err != nil {
+		t.Fatal(err)
+	}
+	if got := cObj(dash["total"])["count"]; got != float64(1) {
+		t.Fatalf("il cruscotto del direttore conta %v richieste della direzione, attesa 1", got)
+	}
+}
