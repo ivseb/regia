@@ -41,7 +41,6 @@ func TestScenarioMatrixMemberKeepsPrimaryManager(t *testing.T) {
 // S5: l'unità Piattaforma tiene un incarico (unità titolare) su due applicazioni di due reparti: i suoi
 // membri lavorano su quelle applicazioni ma non vedono i progetti dei due reparti.
 func TestScenarioSharedTeamWorksOnApplicationsOnly(t *testing.T) {
-	t.Skip("missing: un incarico su un solo elemento (role_assignments.element_id) dà solo la lettura: element_assigned (migrations/0553_flat_groups_substitution.sql:22) ignora i permessi del ruolo e canWrite/WritesOn (internal/engine/elements.go:641-658) guardano solo organizzazione e unità responsabile; la PATCH dell'applicazione dà 403, i progetti dei reparti restano invisibili (404) come atteso")
 	e := newTracEnv(t)
 	payments, claims := spUnit(t, e, "Reparto pagamenti", "department", "", ""), spUnit(t, e, "Reparto sinistri", "department", "", "")
 	platform := spUnit(t, e, "Piattaforma", "department", "", "")
