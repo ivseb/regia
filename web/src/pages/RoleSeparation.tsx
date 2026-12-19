@@ -1,6 +1,6 @@
 // Separazione dei compiti sui ruoli (internal/platform/separation): la regola dell'organizzazione e, per ogni
 // ruolo, con quali altri non dovrebbe stare sulla stessa persona. Si legge e si cambia dove si vedono i ruoli.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AdminRole } from "../adminApi";
 import { separationApi, type SeparationMode } from "../separationApi";
@@ -50,16 +50,20 @@ export function RoleIncompatibility({ role, roles }: { role: AdminRole; roles: A
   const qc = useQueryClient();
   const sep = useQuery({ queryKey: KEY, queryFn: separationApi.get });
   const current = (sep.data?.pairs ?? []).flatMap(([a, b]) => (a === role.id ? [b] : b === role.id ? [a] : []));
-  const [chosen, setChosen] = useState<string[]>(current);
-  const key = current.join(",");
-  useEffect(() => setChosen(current), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Finché non si cambia nulla, o se si passa a un altro ruolo, si mostra l'elenco salvato.
+  const [edited, setEdited] = useState<{ role: string; ids: string[] } | null>(null);
+  const chosen = edited?.role === role.id ? edited.ids : current;
+  const setChosen = (ids: string[] | null) => setEdited(ids && { role: role.id, ids });
   const save = useMutation({
     mutationFn: () => separationApi.setIncompatible(role.id, chosen),
-    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: KEY });
+      setChosen(null);
+    },
   });
   const others = roles.filter((r) => r.id !== role.id && !r.admin);
   if (!sep.data || others.length === 0) return null;
-  const dirty = [...chosen].sort().join(",") !== key;
+  const dirty = [...chosen].sort().join(",") !== [...current].sort().join(",");
   return (
     <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0" data-testid="ruoli-incompatibili">
       <legend className="label mb-1 p-0">{t("separation.role.title")}</legend>

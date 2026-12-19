@@ -11,7 +11,7 @@ export function ViewersAt({ refKey }: { refKey: string }) {
   const t = useT();
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const [open, setOpen] = useState(false);
-  const [day, setDay] = useState(new Date().toISOString().slice(0, 10));
+  const [day, setDay] = useState(() => new Date().toISOString().slice(0, 10));
   const res = useQuery({
     queryKey: ["viewers-at", refKey, day],
     queryFn: () => reorgApi.viewersAt(refKey, day),
