@@ -17,6 +17,8 @@ export type Overview = {
   explore: boolean;
   shared: boolean;
   areas: Area[];
+  /** Unità che si possono scegliere come perimetro, nell'ordine dell'albero. */
+  units: (Option & { kind: string; depth: number })[];
 };
 export type Assignment = { member: string; group: string; team: string; duty: string; until: string };
 export type Config = Option & {

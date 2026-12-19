@@ -29,7 +29,9 @@ export function useAreaScope(member: string, active = false) {
   });
   const data = result.data;
   const selected =
-    (current === "all" && data?.explore) || data?.areas.some((a) => a.id === current)
+    (current === "all" && data?.explore) ||
+    data?.areas.some((a) => a.id === current) ||
+    data?.units?.some((u) => u.id === current)
       ? current
       : data?.shared && !data.areas.length
         ? "all"
@@ -47,31 +49,47 @@ export function AreaScope({ member, path }: { member: string; path: string }) {
   const t = useT();
   if (!member) return null;
   const choices = data?.areas ?? [];
+  const units = data?.units ?? [];
   const overview = path === "/portal/areas";
   const personal = path === "/todo" || path.startsWith("/approvals") || path === "/notifications";
   return (
     <div className="flex w-full min-w-0 items-center gap-2 md:w-auto md:max-w-[80%] lg:max-w-[68%] 2xl:max-w-[58%]">
       <label className="flex min-w-0 flex-1 items-center gap-2 md:w-72 xl:w-96">
-        <span className="shrink-0 text-[12px] font-medium text-muted max-lg:sr-only">{l("area")}</span>
+        <span className="shrink-0 text-[12px] font-medium text-muted max-lg:sr-only">{l("perimeter")}</span>
         {data ? (
           <Select
             aria-label={t("areas.scope")}
             className="field min-h-10 min-w-0 flex-1 truncate font-semibold max-md:min-h-11"
             ellipsis
-            disabled={!choices.length}
+            disabled={!choices.length && !units.length}
             value={area === "all" && (!overview || !choices.length) ? "" : area}
             onChange={(e) => select(e.target.value)}
           >
-            <option value="">{l(!choices.length ? "whole" : overview ? "myAreas" : "unfiltered")}</option>
-            {choices.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
+            <option value="">
+              {l(!choices.length && !units.length ? "whole" : overview ? "myAreas" : "unfiltered")}
+            </option>
+            {choices.length > 0 && (
+              <optgroup label={l("programs")}>
+                {choices.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {units.length > 0 && (
+              <optgroup label={l("units")}>
+                {units.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {"\u2002".repeat(u.depth * 2) + u.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
             {overview && data.explore && choices.length > 0 && <option value="all">{l("explore")}</option>}
           </Select>
         ) : (
-          <span className="truncate text-sm font-medium">{l(error ? "unavailable" : "area")}</span>
+          <span className="truncate text-sm font-medium">{l(error ? "unavailable" : "perimeter")}</span>
         )}
       </label>
       {area && area !== "all" && personal && (

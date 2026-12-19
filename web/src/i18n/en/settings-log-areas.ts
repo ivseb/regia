@@ -1,7 +1,7 @@
 import type { Source } from "../types";
 export default {
-  "settings.audit.action.area.publish": "Work area configuration published",
-  "settings.audit.action.area.share": "Participating areas and summary updated",
+  "settings.audit.action.area.publish": "Programme configuration published",
+  "settings.audit.action.area.share": "Participating programmes and summary updated",
   "settings.audit.action.defect.report": "Defect reported",
   "settings.audit.action.defect.comment": "Shared defect comment added",
   "settings.audit.action.defect.attach": "Defect evidence attached",

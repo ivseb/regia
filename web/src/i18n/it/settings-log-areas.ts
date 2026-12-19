@@ -1,7 +1,7 @@
 import type { Source } from "../types";
 export default {
-  "settings.audit.action.area.publish": "Configurazione dell’area pubblicata",
-  "settings.audit.action.area.share": "Aree partecipanti e sintesi aggiornate",
+  "settings.audit.action.area.publish": "Configurazione del programma pubblicata",
+  "settings.audit.action.area.share": "Programmi partecipanti e sintesi aggiornati",
   "settings.audit.action.defect.report": "Anomalia segnalata",
   "settings.audit.action.defect.comment": "Commento condiviso sull’anomalia",
   "settings.audit.action.defect.attach": "Prova allegata all’anomalia",

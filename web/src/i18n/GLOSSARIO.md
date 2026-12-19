@@ -23,7 +23,8 @@ Per chi traduce i testi (passo 2 di `replica/lingua.md`). L'italiano è la sorge
 | gate di rilascio                          | release gate                     | solo DevSecOps: il via libera della pipeline prima del deploy                                                      |
 | spostare le richieste alla versione nuova | move requests to the new version | non «migrare»                                                                                                      |
 | prescrizione                              | directive                        |                                                                                                                    |
-| area di lavoro                            | work area                        | insieme del lavoro pertinente a un gruppo di persone                                                               |
+| programma                                 | programme                        | unità che riunisce il lavoro di più unità attorno a un obiettivo; non «area di lavoro»                             |
+| perimetro                                 | scope                            | il programma o l'unità che si sceglie in testata per restringere gli elenchi                                       |
 | riverifica                                | retest                           | prova della correzione                                                                                             |
 | riserva di collaudo                       | acceptance condition             | impegno residuo accettato dal business                                                                             |
 | anomalia                                  | defect                           | segnalazione funzionale collegata al bug del team                                                                  |

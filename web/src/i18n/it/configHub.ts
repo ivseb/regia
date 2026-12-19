@@ -85,7 +85,7 @@ export default {
   "configHub.indice.e.audit.t": "Registro di audit",
   "configHub.indice.e.audit.d": "Chi ha cambiato che cosa e quando, con la catena di controllo.",
   "configHub.indice.e.org.t": "Organigramma e persone",
-  "configHub.indice.e.org.d": "Unità, responsabili, persone, gruppi, aree di lavoro e visibilità dei budget.",
+  "configHub.indice.e.org.d": "Unità, responsabili, persone, gruppi, programmi e visibilità dei budget.",
   "configHub.indice.e.modules.t": "Moduli",
   "configHub.indice.e.modules.d": "Quali parti del prodotto sono accese per l'organizzazione.",
   "configHub.indice.e.spaces.t": "Spazi e template dei documenti",

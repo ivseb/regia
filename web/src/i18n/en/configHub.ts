@@ -84,7 +84,7 @@ export default {
   "configHub.indice.e.audit.t": "Audit log",
   "configHub.indice.e.audit.d": "Who changed what and when, with the integrity chain.",
   "configHub.indice.e.org.t": "Organization chart and people",
-  "configHub.indice.e.org.d": "Units, managers, people, groups, work areas and budget visibility.",
+  "configHub.indice.e.org.d": "Units, managers, people, groups, programmes and budget visibility.",
   "configHub.indice.e.modules.t": "Modules",
   "configHub.indice.e.modules.d": "Which parts of the product are turned on for the organization.",
   "configHub.indice.e.spaces.t": "Document spaces and templates",

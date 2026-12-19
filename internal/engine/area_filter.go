@@ -17,6 +17,12 @@ func AreaItems(ctx context.Context, tx pgx.Tx, a Actor, area string) ([]string, 
 	if !IsUUID(area) {
 		return nil, InvalidValue("area", "%s", i18n.Tc(ctx, "areas.invalid"))
 	}
+	// Il perimetro di un'unità lo applicano già le regole di riga del database: qui servono solo le sintesi
+	// pubblicate di un programma.
+	var program bool
+	if err := tx.QueryRow(ctx, `select exists (select from org_units where id = $1 and kind = 'program')`, area).Scan(&program); err != nil || !program {
+		return nil, err
+	}
 	rows, err := tx.Query(ctx, `select p.element_id from area_publications p
  join live_programs() w on w.id=p.area_id
  join live_programs() v on v.id=$1

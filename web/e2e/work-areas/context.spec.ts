@@ -34,6 +34,22 @@ test("area persists across lists and reloads without leaving the current view", 
   await expectNoHorizontalScroll(page);
 });
 
+test("a unit can be the scope: lists show its part of the tree", async ({ page }) => {
+  await login(page, "admin");
+  const name = uniq("Reparto perimetro");
+  const unit = await call<{ id: string }>(page.request, "POST", "/api/v1/org/units", { name, kind: "department" });
+  const picker = page.getByRole("combobox", { name: "Mostra il lavoro di" });
+  await page.goto("/projects");
+  await scegli(picker, { value: unit.id });
+  await expect(picker).toHaveText(new RegExp(name));
+  const list = page.waitForResponse(
+    (r) => r.url().includes("/api/v1/projects") && r.request().headers()["x-regia-area"] === unit.id,
+  );
+  await page.reload();
+  expect((await list).ok()).toBeTruthy();
+  await scegli(picker, { value: "" });
+});
+
 test("chart opens the native person and group editors and prefills an area draft", async ({ page }) => {
   const me = await login(page, "admin");
   const parent = uniq("Direzione"),
@@ -58,7 +74,7 @@ test("chart opens the native person and group editors and prefills an area draft
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 375, height: 812 });
   await expectNoHorizontalScroll(page);
-  await chart.getByRole("link", { name: "Crea un’area per questa unità" }).click();
+  await chart.getByRole("link", { name: "Crea un programma per questa unità" }).click();
   await expect(page.getByRole("combobox", { name: /Unità dell’organigramma/ })).toHaveAttribute("data-value", child.id);
   await expectNoHorizontalScroll(page);
 });

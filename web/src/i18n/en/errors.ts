@@ -3,7 +3,7 @@ import type { Translation } from "../types";
 import type it from "../it/errors";
 
 export default {
-  "errors.validation.areas.invalid": "Check the details and assignments for this work area.",
+  "errors.validation.areas.invalid": "Check the details and assignments for this programme.",
   "errors.validation.areas.verify": "Wait for all assigned reviewers to confirm the fix before closing this bug.",
   "errors.validation.areas.conditions": "Check the acceptance plan, test results and conditions.",
   "errors.unknown": "Something went wrong. Try again.",

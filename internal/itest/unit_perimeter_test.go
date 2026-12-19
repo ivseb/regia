@@ -222,3 +222,44 @@ func TestImplicitUnitRoles(t *testing.T) {
 	}
 	e.admin.do("PATCH", "/api/v1/org/units/"+plain, map[string]any{"member_role_id": adminRole}, http.StatusUnprocessableEntity)
 }
+
+// Il perimetro in testata può essere un'unità: gli elenchi mostrano il lavoro della sua parte di albero,
+// sotto-unità comprese, e non quello delle unità accanto. La scheda aperta dall'indirizzo resta leggibile:
+// il perimetro restringe gli elenchi, non i permessi. La persona trova fra le scelte le unità di cui fa parte.
+func TestUnitFocusNarrowsLists(t *testing.T) {
+	e := newTracEnv(t)
+	unit := func(name, parent string) string {
+		body := map[string]any{"name": name, "kind": "department"}
+		if parent != "" {
+			body["parent_id"] = parent
+		}
+		return e.admin.do("POST", "/api/v1/org/units", body, http.StatusCreated)["id"].(string)
+	}
+	ops := unit("Direzione operazioni", "")
+	claims, payments := unit("Reparto sinistri", ops), unit("Reparto pagamenti", "")
+	_, inClaims := teamStory(t, e, "Liquidazioni", claims, "Perizia online")
+	_, inPayments := teamStory(t, e, "Core", payments, "Bonifico istantaneo")
+	search := func(u *user, focus string) string {
+		return u.doRaw("GET", "/api/v1/elements?q=type:story&work_area="+focus, nil).body
+	}
+	for focus, want := range map[string][2]bool{ops: {true, false}, claims: {true, false}, payments: {false, true}, "": {true, true}} {
+		got := search(e.admin, focus)
+		if strings.Contains(got, inClaims) != want[0] || strings.Contains(got, inPayments) != want[1] {
+			t.Fatalf("perimetro %q: sinistri %v, pagamenti %v: %s", focus, strings.Contains(got, inClaims), strings.Contains(got, inPayments), got)
+		}
+	}
+	e.admin.do("GET", "/api/v1/elements/"+inPayments+"?work_area="+claims, nil, http.StatusOK)
+
+	member := unitMember(t, e, "piera")
+	if _, err := testDB.Owner.Exec(context.Background(), `insert into unit_members (tenant_id, unit_id, member_id) values ($1, $2, $3)`,
+		e.tenantID, claims, member.member); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, u := range cList(member.do("GET", "/api/v1/work-areas", nil, http.StatusOK)["units"]) {
+		names = append(names, cObj(u)["name"].(string))
+	}
+	if strings.Join(names, ",") != "Reparto sinistri" {
+		t.Fatalf("unità da scegliere come perimetro: %v", names)
+	}
+}

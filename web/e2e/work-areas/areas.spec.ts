@@ -6,7 +6,7 @@ test("area configuration previews membership before publishing", async ({ page }
   const me = await login(page, "admin");
   await page.goto("/settings/work-areas");
   const name = uniq("Digital");
-  await page.getByLabel("Nome dell’area").fill(name);
+  await page.getByLabel("Nome del programma").fill(name);
   await scegli(page.getByRole("combobox", { name: "Responsabile", exact: true }), {
     value: me.active_tenant!.member_id,
   });
@@ -36,12 +36,12 @@ test("business tracks a defect and attaches evidence from a phone", async ({ pag
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/portal");
-  await page.getByRole("link", { name: "Le mie aree e le anomalie" }).click();
+  await page.getByRole("link", { name: "I miei programmi e le anomalie" }).click();
   await page.getByRole("button", { name: "Segnala un’anomalia" }).click();
   // L'area è implicita solo se la persona può segnalare anomalie in una sola area.
   const application = page.getByRole("combobox", { name: "Applicazione", exact: true });
   await expect(application).toBeVisible();
-  const area = page.getByRole("combobox", { name: "Area di lavoro", exact: true });
+  const area = page.getByRole("combobox", { name: "Programma", exact: true });
   if (await area.isVisible()) await scegli(area, { value: areaId });
   await scegli(application, { value: app.id });
   await scegli(page.getByRole("combobox", { name: "Dove è successo", exact: true }), { value: "production" });
@@ -123,8 +123,8 @@ test("assigned members open work areas from their daily tasks", async ({ page })
   await expect(page.getByText(unrelated, { exact: false })).toHaveCount(0);
   await expect(page.getByText(title, { exact: false }).first()).toBeVisible();
   await page.goto("/todo");
-  await page.getByRole("link", { name: "Le mie aree e le anomalie" }).click();
-  await expect(page.getByRole("heading", { name: "Aree di lavoro", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "I miei programmi e le anomalie" }).click();
+  await expect(page.getByRole("heading", { name: "Programmi", exact: true })).toBeVisible();
   await expect(page.getByText(title, { exact: false }).first()).toBeVisible();
   await expect(page.getByText(unrelated, { exact: false })).toHaveCount(0);
 });

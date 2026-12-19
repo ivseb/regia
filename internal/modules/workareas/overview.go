@@ -36,6 +36,19 @@ func Configuration(ctx context.Context, tx pgx.Tx, a engine.Actor) (json.RawMess
 	return data, err
 }
 
+// focusUnits: le unità che la persona può scegliere come perimetro, nell'ordine dell'albero. Chi amministra
+// e chi, interno, legge tutta l'organizzazione le ha tutte; gli altri quelle di cui fa parte, che guida o su
+// cui ha un incarico. Scegliere un'unità restringe soltanto gli elenchi, quindi non serve altro controllo.
+const focusUnits = `array(with recursive tree(id, name, kind, depth, path) as (
+ select id, name, kind, 0, array[name::text] from org_units where parent_id is null and kind <> 'program' and not archived
+ union all
+ select u.id, u.name, u.kind, t.depth + 1, t.path || u.name::text from org_units u join tree t on u.parent_id = t.id
+ where u.kind <> 'program' and not u.archived)
+ select json_build_object('id', id, 'name', name, 'kind', kind, 'depth', depth) from tree
+ where $2 or ($3 and member_internal($1)) or id in (select unit_id from unit_grants($1))
+ or id in (select unit_id from unit_members where member_id = $1 and (valid_to is null or valid_to >= current_date))
+ order by path)`
+
 func Overview(ctx context.Context, tx pgx.Tx, a engine.Actor) (json.RawMessage, error) {
 	var data json.RawMessage
 	err := tx.QueryRow(ctx, `with mine as materialized(select * from area_duties($1)), accessible as (
@@ -63,7 +76,8 @@ func Overview(ctx context.Context, tx pgx.Tx, a engine.Actor) (json.RawMessage, 
  'duties',array(select duty from mine where area_id=w.id),
  'apps',array(select json_build_object('id',e.id,'name',e.title) from area_applications x join elements e on e.id=x.application_id
  where x.area_id=w.id and e.deleted_at is null and e.confidential_root_id is null and ($2 or exists(select from mine where area_id=w.id and duty in ('business','test','coordinate'))) order by e.title)
- ) from accessible w order by w.name))`, sqlval.Nullable(a.MemberID), a.Has("tenant.admin"), a.Has("element.read")).Scan(&data)
+ ) from accessible w order by w.name),
+ 'units',`+focusUnits+`)`, sqlval.Nullable(a.MemberID), a.Has("tenant.admin"), a.Has("element.read")).Scan(&data)
 	return data, err
 }
 
