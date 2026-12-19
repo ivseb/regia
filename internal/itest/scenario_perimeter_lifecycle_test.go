@@ -11,7 +11,6 @@ import (
 // S7: un programma con data di chiusura: finita la data o archiviato il programma, gli incarichi dati
 // su di esso non danno più accesso al lavoro del programma.
 func TestScenarioProgramClosingEndsAssignments(t *testing.T) {
-	t.Skip("missing: unit_grants (migrations/0559_suppliers_as_units.sql:97, ramo degli incarichi espliciti, righe 99-104) non guarda org_units.archived né org_units.expires_on: solo i rami del responsabile e dei membri escludono le unità archiviate, e nessuno guarda la scadenza; perimeter_units (0557) e la policy unit_perimeter ne dipendono")
 	e := newTracEnv(t)
 	dept := spUnit(t, e, "Reparto canali", "department", "", "")
 	_, key := teamStory(t, e, "Mobile", dept, "Accesso biometrico")
