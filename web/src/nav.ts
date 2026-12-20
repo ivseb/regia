@@ -108,8 +108,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     ...(has("finance.read") ? [{ to: "/finance", label: tr("shell.nav.finance") }] : []),
     // Budget gerarchico: l'albero dei budget; ciò che si vede lo decide il database.
     ...(has("element.read") ? [{ to: "/budget", label: tr("budget.nav.tree") }] : []),
-    // Indicatori configurabili e monitoraggio per eccezione.
-    ...(has("element.read")
+    // Indicatori configurabili e monitoraggio per eccezione: misurano tutta l'organizzazione.
+    ...(readsAll
       ? [
           { to: "/indicators", label: tr("indicators.nav") },
           { to: "/monitoring", label: tr("monitoring.nav") },
@@ -145,20 +145,26 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     { to: "/delivery/board", label: tr("shell.nav.board") },
     { to: "/delivery/backlog", label: tr("shell.nav.backlog") },
     { to: "/delivery/my-work", label: tr("shell.nav.mywork") },
-    // Una sola voce: Timesheet, Report e Team sono schede dentro «Tempo» (pages/tempo-ui.tsx).
-    {
-      to: has("element.write") ? "/time" : "/time/report",
-      label: tr("shell.nav.time"),
-      count: c.timePending,
-      countLabel: tr("shell.nav.toApprove"),
-      match: "/time",
-      hot: true,
-    },
+    // Una sola voce: Timesheet, Report e Team sono schede dentro «Tempo» (pages/tempo-ui.tsx). Il report
+    // conta le ore di tutti: chi legge solo alcune unità e non registra ore non ha la voce.
+    ...(has("element.write") || readsAll
+      ? [
+          {
+            to: has("element.write") ? "/time" : "/time/report",
+            label: tr("shell.nav.time"),
+            count: c.timePending,
+            countLabel: tr("shell.nav.toApprove"),
+            match: "/time",
+            hot: true,
+          },
+        ]
+      : []),
     // Gestione dei test (modulo «testing», spento di default): piano, cicli ed esecuzione.
-    ...(has("element.read") ? [{ to: "/test", label: tr("testing.nav.menu") }] : []),
+    ...(readsAll ? [{ to: "/test", label: tr("testing.nav.menu") }] : []),
     // Rilasci: la pagina del release manager e di chi li segue sta in Delivery, non solo sotto DevSecOps;
     // il pulsante «Pianifica un rilascio» è visibile a tutti e dice chi lo concede. Con il calendario è una voce sola.
-    ...(has("element.read")
+    // Rilasci e calendario dei change seguono le applicazioni di tutta l'organizzazione, non un'unità.
+    ...(readsAll
       ? [
           { to: "/releases", label: tr("panels.rilasci") },
           { to: "/change/calendar", label: tr("calendar.nav") },
@@ -174,7 +180,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     ...(has("grc.audit") ? [{ to: "/audit-space", label: tr("shell.nav.auditSpace") }] : []),
     // Lettura per modulo: la voce c'è per chi legge almeno uno dei tre registri o può segnalare.
     // Chi non legge i registri ma ha rischi o incidenti suoi (titolare, segnalatore) la tiene: lì trova i suoi.
-    ...(readEl && (seesRiskArea(perms) || me.active_tenant?.own_risks)
+    // I registri sono dell'organizzazione: chi legge solo alcune unità non li apre.
+    ...(readsAll && (seesRiskArea(perms) || me.active_tenant?.own_risks)
       ? [{ to: "/risks", label: tr("shell.nav.risks") }]
       : []),
     // Conformità (piano, passo 20): con grc.read o grc.admin; senza, la voce non compare.
@@ -183,7 +190,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     ...(has("privacy.read", "privacy.write") ? [{ to: "/privacy", label: tr("shell.nav.privacy") }] : []),
     // Scadenze di deroghe, eccezioni, piani di rimedio e test di sicurezza: scheda di Rischi e conformità
     // (la coda la filtra il database per chi guarda).
-    ...(readEl ? [{ to: "/deadlines", label: tr("waivers.nav.scadenze") }] : []),
+    ...(readsAll ? [{ to: "/deadlines", label: tr("waivers.nav.scadenze") }] : []),
     // Revisione degli accessi: il responsabile degli accessi ha la sua voce, non solo ⌘K. Conta il
     // permesso vero e proprio: l'amministratore ("*") la trova già nell'indice della Configurazione.
     ...(perms.includes("access.review")
@@ -203,7 +210,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
       ? [{ to: "/architecture/continuity", label: tr("continuity.tab"), match: "/architecture/continuity" }]
       : []),
   ];
-  const devsecops: NavItem[] = readEl
+  // DevSecOps segue applicazioni, pipeline e ambienti di tutta l'organizzazione, non il lavoro di un'unità.
+  const devsecops: NavItem[] = readsAll
     ? [
         { to: "/devsecops", label: tr("shell.nav.devsecops") },
         { to: "/devsecops/dashboard", label: tr("panels.cruscotto") },

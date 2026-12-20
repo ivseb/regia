@@ -4,6 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { tempoApi } from "../tempoApi";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";
+import { useMe } from "../shell";
+import { readsWholeOrg } from "../orgReach";
 
 const TABS: [string, Key, string][] = [
   ["/time", "work.tempoui.timesheet", "timesheet"],
@@ -11,14 +13,16 @@ const TABS: [string, Key, string][] = [
   ["/time/team", "work.tempoui.team", "team"],
 ];
 
-/** Schede del tempo: unica navigazione tra Timesheet, Report e Team; il contatore dice che cosa conta. */
+/** Schede del tempo: unica navigazione tra Timesheet, Report e Team; il contatore dice che cosa conta.
+ * Report e Team contano ore e assenze di tutti: a chi legge solo alcune unità resta il suo timesheet. */
 export function TempoTabs({ active }: { active: "timesheet" | "report" | "team" }) {
   const t = useT();
+  const wholeOrg = readsWholeOrg(useMe().data);
   const pending = useQuery({ queryKey: ["tempo", "pending"], queryFn: tempoApi.pending, staleTime: 60_000 });
   const toApprove = pending.data?.items.length ?? 0;
   return (
     <nav aria-label={t("work.tempoui.nav")} className="flex gap-5 overflow-x-auto border-b border-hair px-4 md:px-7">
-      {TABS.map(([to, label, key]) => (
+      {TABS.filter(([, , key]) => wholeOrg || key === "timesheet").map(([to, label, key]) => (
         <Link
           key={to}
           to={to}
