@@ -1055,14 +1055,12 @@ function RolesTab({ selected, onSelect }: { selected?: string; onSelect: (id?: s
                   <span className="ml-auto font-mono text-[11.5px] text-muted tabular">
                     {t("settings.admin.peopleCount", { count: r.members.length })} ·{" "}
                     {t("settings.admin.groupCount", { count: r.groups.length })}
+                    {(r.scoped_count ?? 0) > 0 && (
+                      <> · {t("settings.admin.scopedCount", { count: r.scoped_count ?? 0 })}</>
+                    )}
                   </span>
                 </button>
-                <span className="block text-[12px] text-muted">
-                  {r.permissions.includes("*")
-                    ? t("settings.admin.allPermissions")
-                    : t("settings.admin.permissionCount", { count: r.permissions.length })}
-                  {roleDescription(r) && <> · {roleDescription(r)}</>}
-                </span>
+                <span className="block text-[12px] text-muted">{permissionLine(r)}</span>
                 {!r.permissions.includes("*") && r.permissions.length > 0 && (
                   <span className="block text-[12px] text-muted" data-testid="riepilogo-permessi">
                     {permissionSummary(r.permissions, roles.data?.permissions ?? [])}
@@ -1104,6 +1102,16 @@ function RolesTab({ selected, onSelect }: { selected?: string; onSelect: (id?: s
       </div>
     </>
   );
+}
+
+/** La riga sotto il nome del ruolo: quanti permessi e a cosa serve. Un ruolo senza permessi (un gestore
+ * d'area, un compito che vale solo dove è dato) non mostra «0 permessi», che farebbe pensare a un ruolo
+ * inutile, ma solo a cosa serve. */
+function permissionLine(r: AdminRole): string {
+  const desc = roleDescription(r);
+  if (r.permissions.includes("*")) return [tr("settings.admin.allPermissions"), desc].filter(Boolean).join(" · ");
+  if (r.permissions.length === 0 && desc) return desc;
+  return [tr("settings.admin.permissionCount", { count: r.permissions.length }), desc].filter(Boolean).join(" · ");
 }
 
 /** I permessi di un ruolo per nome («Leggere gli elementi, Modificare gli elementi, e altri 3»). */

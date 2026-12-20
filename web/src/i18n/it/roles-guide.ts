@@ -46,6 +46,31 @@ export default {
   "roles.guide.desc.tester": "Esegue i test dei cicli passo per passo e apre i bug dai passi falliti.",
   "roles.guide.desc.release_manager":
     "Pianifica i rilasci, collega gli elementi e genera la certificazione del change.",
+  // Compiti su un'unità: valgono sul lavoro dell'unità e delle sotto-unità.
+  "roles.guide.desc.unit_read": "Su un'unità: legge il lavoro dell'unità e delle sotto-unità.",
+  "roles.guide.desc.unit_business":
+    "Su un'unità: legge e commenta il lavoro; sui programmi segue la parte di business.",
+  "roles.guide.desc.unit_test": "Su un'unità: legge e commenta il lavoro; sui programmi esegue il collaudo.",
+  "roles.guide.desc.unit_delivery":
+    "Su un'unità: legge, modifica, ordina e commenta il lavoro; sui programmi lo sviluppa.",
+  "roles.guide.desc.unit_coordinate": "Su un'unità: legge il lavoro e ordina il backlog dei team.",
+  "roles.guide.desc.unit_rank": "Su un'unità: legge il lavoro e ordina il backlog, senza modificarlo.",
+  "roles.guide.desc.unit_manager":
+    "Chi guida l'unità: legge, modifica e commenta il lavoro dell'unità e delle sotto-unità.",
+  "roles.guide.desc.contributor": "Chi fa parte dell'unità: legge, modifica e commenta il lavoro dell'unità.",
+  // Gestori d'area: il potere viene dall'area che configurano, non da un permesso.
+  "roles.guide.desc.config_processes": "Configura i processi: fasi, cancelli e regole.",
+  "roles.guide.desc.config_reviews": "Configura modelli e tipi di valutazione.",
+  "roles.guide.desc.config_requirements": "Configura i cataloghi dei requisiti.",
+  "roles.guide.desc.config_devsecops": "Configura le regole DevSecOps e il gate di rilascio.",
+  "roles.guide.desc.config_approvals": "Configura gli iter di approvazione.",
+  "roles.guide.desc.config_portal": "Configura le voci del portale delle richieste.",
+  "roles.guide.desc.config_governance": "Configura gli organi di governance.",
+  "roles.guide.desc.config_organization": "Configura il calendario aziendale: giorni lavorativi e festività.",
+  "roles.guide.desc.config_compliance": "Configura cataloghi e controlli della conformità.",
+  "roles.guide.desc.config_risks": "Configura il registro dei rischi.",
+  "roles.guide.desc.config_continuity": "Configura la continuità operativa.",
+  "roles.guide.desc.config_documents": "Configura i modelli di pagina dei documenti di tutti gli spazi.",
   // Ruoli con motivazione (PeopleRoles.tsx, stakeholders.go).
   "roles.peopleChange.changeTitle": "Perché cambi {role}?",
   "roles.peopleChange.removeTitle": "Perché togli {name} dal ruolo {role}?",

@@ -1340,6 +1340,7 @@ export default {
   "settings.admin.fromGroup": "· from group {group}",
   "settings.admin.peopleCount": { one: "{count} person", other: "{count} people" },
   "settings.admin.groupCount": { one: "{count} group", other: "{count} groups" },
+  "settings.admin.scopedCount": { one: "{count} assignment on a unit", other: "{count} assignments on units" },
   "settings.admin.permissionCount": { one: "{count} permission", other: "{count} permissions" },
   "settings.admin.andMore": "{names}, and {count} more",
   "settings.admin.copySuffix": "{name} (copy)",

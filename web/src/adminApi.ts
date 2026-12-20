@@ -85,6 +85,8 @@ export type AdminRole = {
   created_at: string;
   /** Avvisi sul ruolo non ancora visti. module_reads_kept: ha tenuto le quattro letture per modulo, da rivedere. */
   notices?: string[];
+  /** Incarichi dati su un'unità o su un'area, che members e groups non elencano. */
+  scoped_count?: number;
 };
 export type Permission = { key: string; name: string; description: string; area: string; sensitive?: boolean };
 

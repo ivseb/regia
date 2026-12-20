@@ -48,6 +48,9 @@ type Role struct {
 	// module_reads_kept: il ruolo è nato nell'organizzazione e alla separazione delle letture ha tenuto rischi,
 	// incidenti, fornitori e vulnerabilità; l'amministratore decide che cosa stringere.
 	Notices []string `json:"notices"`
+	// ScopedCount: gli incarichi dati su un'unità o su un'area di configurazione, che Members e Groups
+	// non elencano: senza, un compito d'unità o un gestore d'area sembrerebbe non averlo nessuno.
+	ScopedCount int `json:"scoped_count"`
 }
 
 // ListRoles elenca i ruoli, prima quelli di sistema.
@@ -63,7 +66,8 @@ func (s *Service) ListRoles(ctx context.Context, tenantID string) ([]Role, error
 			            from role_assignments ra join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
 			            where ra.role_id = r.id and ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null), '[]'),
 			  coalesce((select array_agg(n.kind order by n.kind) from role_notices n
-			            where n.tenant_id = r.tenant_id and n.role_id = r.id and n.seen_at is null), '{}')
+			            where n.tenant_id = r.tenant_id and n.role_id = r.id and n.seen_at is null), '{}'),
+			  (select count(*) from role_assignments ra where ra.role_id = r.id and (ra.unit_id is not null or ra.config_kind is not null))
 			from roles r
 			where r.scopes && array['org', 'unit']
 			order by r.key is null, lower(r.name)`)
@@ -74,7 +78,7 @@ func (s *Service) ListRoles(ctx context.Context, tenantID string) ([]Role, error
 		for rows.Next() {
 			var r Role
 			var members, groups []byte
-			if err := rows.Scan(&r.ID, &r.Key, &r.Name, &r.Description, &r.Permissions, &r.CreatedAt, &r.Emergency, &r.ExternalOrg, &r.ExpiryMaxDays, &members, &groups, &r.Notices); err != nil {
+			if err := rows.Scan(&r.ID, &r.Key, &r.Name, &r.Description, &r.Permissions, &r.CreatedAt, &r.Emergency, &r.ExternalOrg, &r.ExpiryMaxDays, &members, &groups, &r.Notices, &r.ScopedCount); err != nil {
 				return err
 			}
 			_ = json.Unmarshal(members, &r.Members)

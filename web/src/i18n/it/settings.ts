@@ -1343,6 +1343,7 @@ export default {
   "settings.admin.fromGroup": "· dal gruppo {group}",
   "settings.admin.peopleCount": { one: "{count} persona", other: "{count} persone" },
   "settings.admin.groupCount": { one: "{count} gruppo", other: "{count} gruppi" },
+  "settings.admin.scopedCount": { one: "{count} incarico su un'unità", other: "{count} incarichi su unità" },
   "settings.admin.permissionCount": { one: "{count} permesso", other: "{count} permessi" },
   "settings.admin.andMore": "{names} e altri {count}",
   "settings.admin.copySuffix": "{name} (copia)",
