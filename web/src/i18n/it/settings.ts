@@ -216,7 +216,7 @@ export default {
   "settings.admin.suspensionClosesThe":
     "La sospensione chiude le sue sessioni in questa organizzazione, revoca i suoi token API e annulla gli inviti aperti. I dati restano.",
   "settings.admin.systemRoles":
-    "I ruoli di sistema non si modificano: duplicali e cambia la copia. Un ruolo vale in tutta l'organizzazione, dato a una persona o a un gruppo.",
+    "I ruoli di sistema non si modificano: duplicali e cambia la copia. Un ruolo dato a una persona o a un gruppo vale in tutta l'organizzazione; dato su un'unità, vale solo per il lavoro dell'unità e delle sotto-unità.",
   "settings.admin.newRole": "Nuovo ruolo",
   "settings.admin.custom": "personalizzato",
   "settings.admin.administration2": "amministrazione",

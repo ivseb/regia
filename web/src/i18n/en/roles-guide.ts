@@ -44,6 +44,8 @@ export default {
     "Writes test cases, organizes the plan in folders, plans cycles and configures testing.",
   "roles.guide.desc.tester": "Runs the tests of the cycles step by step and opens bugs from failed steps.",
   "roles.guide.desc.release_manager": "Plans releases, links items and generates the change certification.",
+  "roles.guide.desc.external_reviewer":
+    "Someone outside the organization: reads everything read-only, with an expiry date, and never signs.",
   "roles.guide.desc.unit_read": "On a unit: reads the work of the unit and its sub-units.",
   "roles.guide.desc.unit_business":
     "On a unit: reads and comments on the work; on programmes it follows the business side.",

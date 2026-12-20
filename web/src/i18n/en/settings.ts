@@ -217,7 +217,7 @@ export default {
   "settings.admin.suspensionClosesThe":
     "Suspending closes their sessions in this organization, revokes their API tokens, and cancels open invitations. The data stays.",
   "settings.admin.systemRoles":
-    "System roles can't be edited: duplicate them and change the copy. A role applies across the organization, given to a person or a group.",
+    "System roles can't be edited: duplicate them and change the copy. A role given to a person or a group applies across the organization; given on a unit, it applies only to the work of the unit and its sub-units.",
   "settings.admin.newRole": "New role",
   "settings.admin.custom": "custom",
   "settings.admin.administration2": "administration",

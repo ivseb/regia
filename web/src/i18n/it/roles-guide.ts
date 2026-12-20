@@ -46,6 +46,8 @@ export default {
   "roles.guide.desc.tester": "Esegue i test dei cicli passo per passo e apre i bug dai passi falliti.",
   "roles.guide.desc.release_manager":
     "Pianifica i rilasci, collega gli elementi e genera la certificazione del change.",
+  "roles.guide.desc.external_reviewer":
+    "Persona esterna all'organizzazione: legge tutto in sola lettura, con una scadenza, e non firma.",
   // Compiti su un'unità: valgono sul lavoro dell'unità e delle sotto-unità.
   "roles.guide.desc.unit_read": "Su un'unità: legge il lavoro dell'unità e delle sotto-unità.",
   "roles.guide.desc.unit_business":
