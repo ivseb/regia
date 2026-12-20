@@ -8,6 +8,7 @@ import type { Key } from "./i18n/core";
 import { useTypeNames } from "./typesApi";
 import type { Me } from "./api";
 import { isAuditorProfile, moduleOn, pathVisible } from "./modules";
+import { writesWholeOrg } from "./orgReach";
 
 /** Nome di ogni tipo creabile: quello del tenant (Configurazione → Tipi), con un ripiego. */
 export function useKindLabel(): (k: CreateKind) => string {
@@ -59,14 +60,17 @@ export function createKinds(me: Me | undefined | null, workKinds: CreateKind[] =
   if (!me?.active_tenant || isAuditorProfile(me)) return [];
   const has = (...ps: string[]) => perms.includes("*") || ps.some((p) => perms.includes(p));
   const out: CreateKind[] = [];
-  if (has("element.write") && pathVisible(me, "/requests/new")) out.push("request");
+  // Richieste, segnalazioni e incidenti nascono nell'organizzazione: servono i permessi lì. Il lavoro dei
+  // team basta modificarlo nelle proprie unità (gli spazi senza scrittura li filtra keyboard.tsx).
+  const orgWrite = writesWholeOrg(me);
+  if (orgWrite && pathVisible(me, "/requests/new")) out.push("request");
   if (has("element.write") && moduleOn(me, "work")) out.push(...workKinds);
   if (moduleOn(me, "knowledge")) out.push("document");
   if (moduleOn(me, "grc") && has("risk.admin")) out.push("risk");
   // Chi non governa il registro ma può segnalare (stesso permesso di «Segnala un rischio» in /risks):
   // la segnalazione ha il suo modulo, che «+ Crea» apre.
-  else if (moduleOn(me, "grc") && has("element.write", "risk.report")) out.push("risk_report");
-  if (moduleOn(me, "grc") && has("element.write", "incident.manage")) out.push("incident");
+  else if (moduleOn(me, "grc") && (orgWrite || has("risk.report"))) out.push("risk_report");
+  if (moduleOn(me, "grc") && (orgWrite || has("incident.manage"))) out.push("incident");
   // Le creazioni semplici dei moduli accesi: applicazione per chi gestisce il catalogo, caso di test per chi scrive i test.
   if (moduleOn(me, "architecture") && has("architecture.write")) out.push("application");
   if (moduleOn(me, "testing") && has("testing.write")) out.push("test_case");
