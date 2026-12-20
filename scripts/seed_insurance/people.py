@@ -151,6 +151,7 @@ def run_teams(ctx):
         if team:
             team_id = team["id"]
             say(f"  esiste {name}")
+            place_team(ctx, team_id, name, department)
         else:
             # Ogni team sta nel suo reparto della divisione IT.
             body = {"name": name, "lead_id": ctx.person(lead), "board_key": board, "board_model": model,
@@ -169,6 +170,15 @@ def run_teams(ctx):
         if not space and not team:
             space = next((t.get("space_key") for t in ctx.items("/work/teams") if t["id"] == team_id), None)
         ctx.teams[name] = {"id": team_id, "space": space or board}
+
+
+def place_team(ctx, team_id, name, department):
+    """Un team nato prima che i team fossero unità dell'albero può essere rimasto senza padre: va nel suo reparto."""
+    unit = next((u for u in ctx.items("/org/units?q=" + quote(name)) if u.get("id") == team_id), None)
+    parent = ctx.units.get(department)
+    if unit and parent and not unit.get("parent_id"):
+        ctx.api.call("POST", f"/org/units/{team_id}/move", {"parent_id": parent}, soft=True)
+        say(f"  {name} spostato sotto {department}")
 
 
 def run_applications(ctx):
