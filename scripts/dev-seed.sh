@@ -8,8 +8,8 @@ DATA=${DATA:-./data}
 PW=${REGIA_DEV_PASSWORD:-'prova-locale-2026!'}
 export REGIA_ADMIN_PASSWORD=$PW REGIA_MEMBER_PASSWORD=$PW
 M=${M:-./bin/regia-dev}
-$M tenant create --data "$DATA" --slug demo  --name "Demo S.p.A."   --admin-email admin@demo.test --admin-name "Admin Demo" || true
-$M tenant create --data "$DATA" --slug altro --name "Altro Cliente" --admin-email admin@demo.test || true
+$M tenant create --company=false --data "$DATA" --slug demo  --name "Demo S.p.A."   --admin-email admin@demo.test --admin-name "Admin Demo" || true
+$M tenant create --company=false --data "$DATA" --slug altro --name "Altro Cliente" --admin-email admin@demo.test || true
 # Tenant vuoto per provare il primo avvio guidato (nessun dato, solo il provisioning di partenza); solo l'account avvio@.
 $M tenant create --data "$DATA" --slug avvio --name "Primo Avvio S.r.l." --admin-email avvio@demo.test --admin-name "Admin Avvio" || true
 # Superamministratore dell'istanza (crea le organizzazioni dall'interfaccia): solo l'amministratore del seed.
@@ -19,21 +19,21 @@ $M tenant provision --data "$DATA" --slug altro
 $M tenant provision --data "$DATA" --slug avvio
 # Organizzazione con il modello classico: le valutazioni sulla richiesta (come «demo»), per confrontarla con
 # un'organizzazione portata al modello «Demand snello, valutazioni nel progetto» (regia tenant apply-model).
-$M tenant create --data "$DATA" --slug classica --name "Classica S.p.A." --admin-email admin@demo.test || true
+$M tenant create --company=false --data "$DATA" --slug classica --name "Classica S.p.A." --admin-email admin@demo.test || true
 $M tenant provision --data "$DATA" --slug classica
 # Tenant per provare l'ambiente di prova (la prova «prova-prova» la crea il test e2e); solo l'account prova@.
-$M tenant create --data "$DATA" --slug prova --name "Azienda con prova S.r.l." --admin-email prova@demo.test --admin-name "Admin Prova" || true
+$M tenant create --company=false --data "$DATA" --slug prova --name "Azienda con prova S.r.l." --admin-email prova@demo.test --admin-name "Admin Prova" || true
 $M tenant provision --data "$DATA" --slug prova
 # Organizzazione d'esempio per i pannelli DevSecOps: quattro prodotti inventati con rami, pipeline, rilasci e
 # installazioni che divergono (internal/modules/devsecops/scenarios). Le date si contano da oggi: rifacendo
 # «regia dev scenari» tornano fresche.
-$M tenant create --data "$DATA" --slug esempio --name "Spedizioni d'esempio" --admin-email admin@demo.test || true
+$M tenant create --company=false --data "$DATA" --slug esempio --name "Spedizioni d'esempio" --admin-email admin@demo.test || true
 $M tenant provision --data "$DATA" --slug esempio
 $M dev scenari --data "$DATA" --slug esempio
 # Organizzazione d'esempio del processo regolato (modello «SDLC regolato», regia tenant apply-model): un'azienda
 # di servizi inventata, con il processo regolato acceso e pochi dati che lo mostrano (scripts/dev-demo-regulated.sh).
 # Gli account sono gli stessi delle altre organizzazioni; qui hanno i ruoli e i gruppi del processo regolato.
-$M tenant create --data "$DATA" --slug regolato --name "Esempio regolato" --admin-email admin@demo.test || true
+$M tenant create --company=false --data "$DATA" --slug regolato --name "Esempio regolato" --admin-email admin@demo.test || true
 $M tenant provision --data "$DATA" --slug regolato
 $M tenant apply-model --data "$DATA" --slug regolato --model regulated_sdlc
 $M member add --data "$DATA" --tenant demo --email richiedente@demo.test --name "Luca Neri"   --type requester --roles requester || true

@@ -133,6 +133,9 @@ type newTenantBody struct {
 	Currency string `json:"base_currency"`
 	// AdminEmail è facoltativa: un'altra persona da invitare come amministratore.
 	AdminEmail string `json:"admin_email"`
+	// Company (di serie vero): la società in cima all'albero con chi entra come Collaboratore
+	// (tenant.CreateInput.Company). Falso per un'organizzazione che verrà strutturata subito, come nelle prove.
+	Company *bool `json:"company"`
 }
 
 func (s *Server) platformCreateTenant(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -174,7 +177,7 @@ func (s *Server) platformCreateTenant(w http.ResponseWriter, r *http.Request, p 
 	if name == "" {
 		name = p.Email
 	}
-	out, err := tenant.Create(r.Context(), s.db, tenant.CreateInput{Slug: in.Slug, Name: in.Name, AdminEmail: p.Email, AdminName: name,
+	out, err := tenant.Create(r.Context(), s.db, tenant.CreateInput{Company: in.Company == nil || *in.Company, Slug: in.Slug, Name: in.Name, AdminEmail: p.Email, AdminName: name,
 		BaseCurrency: in.Currency, Language: in.Language, Provision: Provisioners()})
 	if errors.Is(err, tenant.ErrSlugTaken) {
 		problemField(w, r, http.StatusConflict, "validation.organizations.slug_taken", "esiste già un'organizzazione con questo identificativo", "slug")

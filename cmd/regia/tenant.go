@@ -35,6 +35,7 @@ func cmdTenant(ctx context.Context, args []string) error {
 	adminName := fs.String("admin-name", "", "nome visualizzato dell'amministratore")
 	currency := fs.String("currency", "EUR", "valuta base (ISO 4217)")
 	language := fs.String("language", "", "lingua del tenant e dei suoi dati di partenza: it o en (vuoto = italiano)")
+	company := fs.Bool("company", true, "crea la società in cima all'albero: chi entra nell'organizzazione ne fa parte come Collaboratore")
 	platformAdmin := fs.Bool("platform-admin", false, "rende superamministratore dell'istanza anche l'account dell'amministratore")
 	cfg, err := config.Load(fs, args[1:])
 	if err != nil {
@@ -51,7 +52,7 @@ func cmdTenant(ctx context.Context, args []string) error {
 	// variabile d'ambiente per gli script, altrimenti richiesta a terminale.
 	pw := os.Getenv("REGIA_ADMIN_PASSWORD")
 	in := tenant.CreateInput{Slug: *slug, Name: *name, AdminEmail: *email, AdminName: *adminName, BaseCurrency: strings.ToUpper(*currency), Language: *language,
-		Provision: api.Provisioners()}
+		Provision: api.Provisioners(), Company: *company}
 	in.AdminPassword = pw
 	out, err := tenant.Create(ctx, rt.db, in)
 	if err != nil && pw == "" && strings.Contains(err.Error(), "serve una password") {

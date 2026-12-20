@@ -39,6 +39,10 @@ type CreateInput struct {
 	// Provision sono le configurazioni iniziali dei moduli, eseguite nella stessa
 	// transazione (es. spazio e ciclo di vita del demand).
 	Provision []Provisioner
+	// Company crea la società in cima all'albero, con Collaboratore come ruolo d'appartenenza: chi entra
+	// nell'organizzazione ne fa parte (members_join_company) e lavora senza configurare niente. Lo chiedono
+	// i percorsi che aprono un'organizzazione vera; le prove e le organizzazioni d'esempio già strutturate no.
+	Company bool
 }
 
 // Provisioner configura un modulo in un tenant appena creato; tx è già legata al tenant.
@@ -171,6 +175,13 @@ func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
 			return err
 		}
 
+		// La società nasce prima dell'amministratore, così ne fa parte anche lui.
+		if in.Company {
+			if _, err := tx.Exec(ctx, `insert into org_units (tenant_id, name, kind, member_role_id)
+				select $1, $2, 'company', id from roles where tenant_id = $1 and key = 'contributor'`, out.TenantID, in.Name); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.Exec(ctx, "insert into members (tenant_id, id, account_id, display_name, email) values ($1, $2, $3, $4, $5)",
 			out.TenantID, out.AdminMemberID, out.AdminAccountID, in.AdminName, in.AdminEmail); err != nil {
 			return err

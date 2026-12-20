@@ -41,7 +41,9 @@ test.describe("valutazioni nel progetto", () => {
     const me = await login(page, "admin");
     const id = Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
     slug = `snello-${id}`;
-    const created = await page.request.post("/api/v1/platform/tenants", { data: { name: `Snello ${id}`, slug } });
+    const created = await page.request.post("/api/v1/platform/tenants", {
+      data: { name: `Snello ${id}`, slug, company: false },
+    });
     expect(created.ok(), `creazione organizzazione: ${created.status()}`).toBeTruthy();
     await login(page, "admin", slug);
 

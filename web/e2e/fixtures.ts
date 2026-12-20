@@ -38,10 +38,11 @@ export async function call<T = any>(req: APIRequestContext, method: string, path
 
 /**
  * Crea un'organizzazione (superamministratore). Le creazioni contemporanee non si scontrano più
- * sul registro di audit (migrazione 0085): nessun nuovo tentativo.
+ * sul registro di audit (migrazione 0085): nessun nuovo tentativo. Senza la società in cima: le prove
+ * danno a ogni persona i ruoli che servono, senza l'appartenenza di tutti come Collaboratore.
  */
 export async function createTenant(req: APIRequestContext, name: string, slug: string): Promise<void> {
-  const r = await req.post("/api/v1/platform/tenants", { data: { name, slug } });
+  const r = await req.post("/api/v1/platform/tenants", { data: { name, slug, company: false } });
   expect(r.ok(), `POST /api/v1/platform/tenants: ${r.status()} ${(await r.text()).slice(0, 300)}`).toBeTruthy();
 }
 
