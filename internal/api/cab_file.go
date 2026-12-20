@@ -35,7 +35,8 @@ type cabFile struct {
 type cabTask = devsecops.CABTask
 
 func (s *Server) cabTasks(ctx context.Context, tx pgx.Tx, a engine.Actor, ref string) ([]cabTask, error) {
-	if !a.Has(rbac.ElementRead) {
+	// Basta leggere in un'unità: ogni compito passa poi dal controllo di lettura del suo elemento.
+	if !a.HasSomewhere(rbac.ElementRead) {
 		return nil, engine.ErrForbidden
 	}
 	items, err := devsecops.CABTasks(ctx, tx, ref, a.MemberID)

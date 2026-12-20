@@ -116,6 +116,15 @@ func TestScenarioDirectorSeesAggregateOfSubtree(t *testing.T) {
 	if sum := director.do("GET", "/api/v1/indicators/summary", nil, http.StatusOK); sum["total"] != float64(0) {
 		t.Fatalf("riepilogo degli indicatori per il direttore: %v", sum)
 	}
+	// Le altre viste personali e di pianificazione mostrano il suo perimetro invece di rifiutarlo; la
+	// graduatoria, che confronta tutto il portafoglio con il plafond, resta a chi legge tutta l'organizzazione.
+	for _, path := range []string{"/api/v1/devsecops/cab/inbox", "/api/v1/portfolio/checkpoints", "/api/v1/work/timesheet", "/api/v1/projects/portfolio"} {
+		director.do("GET", path, nil, http.StatusOK)
+	}
+	if items := cList(director.do("GET", "/api/v1/demand/roadmap", nil, http.StatusOK)["items"]); len(items) == 0 {
+		t.Fatal("la roadmap del direttore non mostra le richieste della sua direzione")
+	}
+	director.do("GET", "/api/v1/portfolio/control-room", nil, http.StatusForbidden)
 	// Chi amministra lo vede come lo vede il direttore anche simulandolo in sola lettura, dove la transazione
 	// non può creare tabelle. Il filtro vuoto cambia la chiave della cache: la risposta va ricalcolata.
 	e.admin.do("POST", "/api/v1/admin/impersonation", map[string]any{"member_id": director.member, "read_only": true}, http.StatusNoContent)

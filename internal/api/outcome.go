@@ -199,7 +199,8 @@ func (s *Server) myCheckpoints(w http.ResponseWriter, r *http.Request, p *auth.P
 	ctx := r.Context()
 	a := actorOf(r, p)
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		if !a.Has(rbac.ElementRead) {
+		// Le verifiche sono della persona, e le richieste passano dal perimetro di lettura (RLS).
+		if !a.HasSomewhere(rbac.ElementRead) {
 			return nil, engine.ErrForbidden
 		}
 		items, err := portfolio.MyCheckpoints(ctx, tx, a.MemberID)

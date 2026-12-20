@@ -92,7 +92,8 @@ func signalsOf(n *Numbers, p *Plan) Signals {
 
 // Portfolio restituisce i progetti leggibili (aperti, o anche i chiusi) con i semafori per ambito.
 func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, includeClosed bool) (*Portfolio, error) {
-	if !actor.Has("element.read") {
+	// Chi legge solo alcune unità vede i progetti del suo perimetro: li filtra la RLS sugli elementi.
+	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
 	q := `select e.id::text from elements e

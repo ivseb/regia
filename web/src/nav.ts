@@ -1,6 +1,7 @@
 // Voci della barra laterale: dai permessi, dai moduli accesi del tenant e dal profilo di menu
 // (revisore) esce l'elenco delle sezioni. La palette ⌘K usa le stesse regole (modules.ts).
 import type { Me } from "./api";
+import { readsWholeOrg } from "./orgReach";
 import { managesAny } from "./ownersModel";
 import { tr } from "./i18n/core";
 import { pathVisible } from "./modules";
@@ -81,19 +82,28 @@ function worksIn(to: string, perms: string[], team: boolean, c: NavCounts): bool
 function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): NavSection[] {
   const perms = me.active_tenant?.permissions ?? [];
   const has = (...ps: string[]) => perms.includes("*") || ps.some((p) => perms.includes(p));
+  // Graduatoria, campagne e sedute contano tutta l'organizzazione: chi legge solo alcune unità non le apre.
+  const readsAll = readsWholeOrg(me);
+  const committees = !!me?.active_tenant?.committees || has("tenant.admin");
 
   const demand: NavItem[] = [
     { to: "/requests", label: names.plural("business_request", tr("shell.nav.requests")) },
     { to: "/dashboard", label: tr("shell.nav.dashboard") },
     { to: "/roadmap", label: tr("shell.nav.roadmap") },
-    { to: "/control-room", label: tr("shell.menu.portfolio") },
-    { to: "/campaigns", label: tr("campaign.title") },
+    ...(readsAll
+      ? [
+          { to: "/control-room", label: tr("shell.menu.portfolio") },
+          { to: "/campaigns", label: tr("campaign.title") },
+        ]
+      : []),
     // Chi siede in un organo (presidente, segretario o membro) trova le sedute come voce propria,
     // «Comitati», non come terza scheda del Portafoglio.
     // L'amministratore la vede sempre, anche senza sedere in un organo.
-    me?.active_tenant?.committees || has("tenant.admin")
-      ? { to: "/governance", label: tr("shell.navTasks.committees"), solo: true, match: "/governance" }
-      : { to: "/governance", label: tr("shell.nav.governance") },
+    ...(committees
+      ? [{ to: "/governance", label: tr("shell.navTasks.committees"), solo: true, match: "/governance" }]
+      : readsAll
+        ? [{ to: "/governance", label: tr("shell.nav.governance") }]
+        : []),
     // Budget e costi: solo per finanza e PMO.
     ...(has("finance.read") ? [{ to: "/finance", label: tr("shell.nav.finance") }] : []),
     // Budget gerarchico: l'albero dei budget; ciò che si vede lo decide il database.

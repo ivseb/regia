@@ -316,7 +316,8 @@ func approverNames(ctx context.Context, tx pgx.Tx, st TimeSettings, memberID str
 
 // GetTimesheet restituisce la settimana di una persona (memberID vuoto = l'attore).
 func (s *Service) GetTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Actor, weekS, memberID string) (*Timesheet, error) {
-	if !actor.Has("element.read") {
+	// Il proprio foglio lo apre chiunque legga almeno in un'unità; quello degli altri lo decide canSeeMember.
+	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
 	week, err := parseWeek(weekS)

@@ -399,8 +399,9 @@ func (s *Service) save(ctx context.Context, tx pgx.Tx, actor engine.Actor, reque
 }
 
 // Roadmap elenca le richieste aperte (o tutte) con finestra, fasi e scadenze.
+// Chi legge solo alcune unità vede le richieste del suo perimetro: le filtra la RLS sugli elementi.
 func (s *Service) Roadmap(ctx context.Context, tx pgx.Tx, actor engine.Actor, includeClosed bool) ([]RequestWindow, error) {
-	if !actor.Has("element.read") {
+	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
 	q := windowSelect
