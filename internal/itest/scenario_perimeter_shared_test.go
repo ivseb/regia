@@ -90,6 +90,15 @@ func TestScenarioDirectorSeesAggregateOfSubtree(t *testing.T) {
 	// Il cruscotto di portafoglio aggrega le richieste di tutte le unità della direzione.
 	req := e.admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Pagamenti istantanei", "sponsor_id": e.admin.member}, http.StatusCreated)["id"].(string)
 	e.admin.do("PUT", "/api/v1/elements/"+req+"/unit", map[string]any{"unit_id": payments, "reason": "Richiesta del reparto"}, http.StatusNoContent)
+	// Conta anche una richiesta che il direttore legge (ne è sponsor) e che un reparto della direzione ha
+	// chiesto, senza unità responsabile; una che legge ma viene da fuori non è del suo portafoglio.
+	for unit, title := range map[string]string{claims: "Perizie con foto", other: "Campagna estiva"} {
+		id := e.admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": title, "sponsor_id": director.member}, http.StatusCreated)["id"].(string)
+		if _, err := testDB.Owner.Exec(context.Background(), `update ext_demand set requesting_unit_id = $2 where element_id = $1`, id, unit); err != nil {
+			t.Fatal(err)
+		}
+		director.do("GET", "/api/v1/elements/"+id, nil, http.StatusOK)
+	}
 	raw := director.doRaw("GET", "/api/v1/dashboard/portfolio", nil)
 	if raw.status != http.StatusOK {
 		t.Fatalf("cruscotto del direttore: %d %s", raw.status, raw.body)
@@ -98,7 +107,7 @@ func TestScenarioDirectorSeesAggregateOfSubtree(t *testing.T) {
 	if err := json.Unmarshal([]byte(raw.body), &dash); err != nil {
 		t.Fatal(err)
 	}
-	if got := cObj(dash["total"])["count"]; got != float64(1) {
-		t.Fatalf("il cruscotto del direttore conta %v richieste della direzione, attesa 1", got)
+	if got := cObj(dash["total"])["count"]; got != float64(2) {
+		t.Fatalf("il cruscotto del direttore conta %v richieste della direzione, attese 2", got)
 	}
 }

@@ -250,7 +250,7 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		  and ($2::text is null or d.driver = $2)
 		  and ($3::timestamptz is null or e.created_at >= $3)
 		  and ($4::timestamptz is null or e.created_at < $4)
-		  and ($5::uuid[] is null or e.unit_id = any($5::uuid[]))`, append(append([]any{}, args...), scope)...); err != nil {
+		  and ($5::uuid[] is null or e.unit_id = any($5::uuid[]) or d.requesting_unit_id = any($5::uuid[]))`, append(append([]any{}, args...), scope)...); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `create index on dash_req (id)`); err != nil {
