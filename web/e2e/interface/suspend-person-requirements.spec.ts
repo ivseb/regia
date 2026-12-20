@@ -81,7 +81,8 @@ test("categoria, criterio di verifica e chi verifica di un requisito si cambiano
   await scegli(form.getByLabel(/Team che verifica/), nuova, { cerca: nuova });
   await form.getByRole("button", { name: "Salva" }).click();
   await expect(form).toHaveCount(0);
-  await expect(page.getByText(nuova).first()).toBeVisible();
+  // Dentro la scheda: il selettore tiene nel DOM, nascosta, la voce appena scelta.
+  await expect(page.getByRole("region", { name: "Il requisito" })).toContainText(nuova);
   await expect(page.getByText("Identità digitale")).toBeVisible();
   await expect(page.getByText("Prova di accesso con secondo fattore")).toBeVisible();
   await req.dispose();
