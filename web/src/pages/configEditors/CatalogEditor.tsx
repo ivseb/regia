@@ -13,7 +13,7 @@ import {
   type CatalogItem,
   type RequirementConfig,
 } from "../../requirementsApi";
-import { OptionSelect, Select } from "../../select";
+import { EntitySelect, OptionSelect, Select } from "../../select";
 import { ErrorNote, SectionTitle } from "../../ui";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
@@ -410,14 +410,15 @@ function ItemCard({
               onChange={(role) => setV({ role: role || undefined })}
             />
           ) : (
-            <OptionSelect
+            // Verifica qualunque unità dell'albero; i team che già valutano sono proposti per primi.
+            <EntitySelect
+              kind="unit"
+              className="field"
               aria-labelledby={`vv-${i}`}
-              options={cfg.teams
-                .filter((x) => !x.archived || x.key === v.team)
-                .map((x) => ({ value: x.key, label: x.name }))}
-              value={v.team ?? ""}
+              value={cfg.teams.find((x) => x.key === v.team)?.id ?? v.team ?? ""}
               noneLabel={t("settings.catalogEditor.none")}
               onChange={(team) => setV({ team: team || undefined })}
+              hints={Object.fromEntries(cfg.teams.filter((x) => !x.archived).map((x) => [x.id, x.name]))}
             />
           )}
         </div>

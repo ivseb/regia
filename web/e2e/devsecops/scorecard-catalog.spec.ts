@@ -87,6 +87,14 @@ test("catalogo: voce, baseline, importazione CSV e pubblicazione senza JSON", as
   const nuova = voci.nth(1);
   await nuova.getByLabel("Titolo").fill("Cifratura dei dati a riposo");
   await nuova.getByLabel("Categoria").fill("Dati");
+  // Verifica un'unità dell'albero che finora non valutava nulla: si cerca, non solo tra i team che già valutano.
+  const unita = `Custodi dei dati ${Date.now().toString(36)}`;
+  const creata = await call<{ id: string }>(page.request, "POST", "/api/v1/org/units", {
+    name: unita,
+    kind: "department",
+  });
+  await scegli(nuova.getByLabel("Chi verifica"), "Un team");
+  await scegli(nuova.getByLabel("Team", { exact: true }), unita, { cerca: unita });
   await voci.nth(0).getByLabel("Titolo").fill("Accessi con autenticazione forte");
 
   // Importazione CSV: anteprima, poi applica.
@@ -130,9 +138,17 @@ test("catalogo: voce, baseline, importazione CSV e pubblicazione senza JSON", as
     )
     .toBe(3);
   const cat = await call<{
-    current: { definition: { items: { key: string }[]; baselines: { name: string; items: string[] }[] } };
+    current: {
+      definition: {
+        items: { key: string; title: string; verification?: { team?: string } }[];
+        baselines: { name: string; items: string[] }[];
+      };
+    };
   }>(page.request, "GET", `/api/v1/requirement-config/catalogs/${key}`);
   expect(cat.current.definition.items.map((i) => i.key)).toContain("REQ-10");
+  expect(cat.current.definition.items.find((i) => i.title === "Cifratura dei dati a riposo")?.verification?.team).toBe(
+    creata.id,
+  );
   expect(
     cat.current.definition.baselines.some((b) => b.name === "Base di prova" && b.items.includes("REQ-10")),
   ).toBeTruthy();
