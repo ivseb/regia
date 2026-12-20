@@ -6,10 +6,12 @@ from ctx import say, section
 
 DOMAIN = "assicurazioni-prova.test"
 
-# chiave interna, nome inventato, ruolo di sistema, tipo di membro, gruppi (esistono già dall'avvio, se il modulo è acceso)
+# chiave interna, nome inventato, ruolo di sistema, tipo di membro, gruppi (esistono già dall'avvio, se il modulo è acceso).
+# Ruolo None: nessun ruolo sull'organizzazione; i direttori leggono e lavorano solo nella loro divisione,
+# perché ne sono responsabili.
 PEOPLE = [
-    ("dir_claims", "Giulia Marchetti", "viewer", "standard", []),
-    ("dir_life", "Roberto Valli", "viewer", "standard", []),
+    ("dir_claims", "Giulia Marchetti", None, "standard", []),
+    ("dir_life", "Roberto Valli", None, "standard", []),
     ("digital", "Chiara Benedetti", "editor", "standard", []),
     ("agencies", "Davide Conti", "requester", "requester", []),
     ("demand", "Elena Rinaldi", "editor", "standard", ["Demand management"]),
@@ -33,14 +35,17 @@ PEOPLE = [
     ("dev4", "Federica Amato", "editor", "standard", []),
 ]
 
-# nome, codice, responsabile, tipo, unità sopra (None = in cima all'albero)
+# nome, codice, responsabile, tipo, unità sopra (None = in cima all'albero). La società sta in cima, senza
+# ruolo d'appartenenza: l'organizzazione è già strutturata e ognuno lavora nelle sue unità.
+COMPANY = "Assicurazioni Prova"
 UNITS = [
-    ("Sinistri", "AP-SIN", "dir_claims", "division", None),
-    ("Prodotti Vita e Danni", "AP-PRD", "dir_life", "division", None),
-    ("Canali e Agenzie", "AP-CAN", "digital", "division", None),
-    ("Information Technology", "AP-ICT", "lead_platform", "division", None),
-    ("Finanza e Controllo", "AP-FIN", "finance", "division", None),
-    ("Rischio e Conformità", "AP-RIC", "risk", "division", None),
+    (COMPANY, "AP", None, "company", None),
+    ("Sinistri", "AP-SIN", "dir_claims", "division", COMPANY),
+    ("Prodotti Vita e Danni", "AP-PRD", "dir_life", "division", COMPANY),
+    ("Canali e Agenzie", "AP-CAN", "digital", "division", COMPANY),
+    ("Information Technology", "AP-ICT", "lead_platform", "division", COMPANY),
+    ("Finanza e Controllo", "AP-FIN", "finance", "division", COMPANY),
+    ("Rischio e Conformità", "AP-RIC", "risk", "division", COMPANY),
     ("Sviluppo applicativo", "AP-SVA", "pm2", "department", "Information Technology"),
     ("Infrastruttura e sicurezza", "AP-INF", "ciso", "department", "Information Technology"),
 ]
@@ -93,20 +98,31 @@ def run_people(ctx):
         if member:
             ctx.people[key] = member["id"]
             say(f"  esiste {name}")
+            if role is None:
+                drop_org_roles(ctx, member["id"], name)
         else:
-            role_id = roles.get(role) or roles.get("viewer")
-            if role not in roles:
+            role_id = None if role is None else roles.get(role) or roles.get("viewer")
+            if role is not None and role not in roles:
                 api.note(f"ruolo {role} assente: {name} riceve «viewer»")
             made = api.call("POST", "/admin/members", {
                 "email": email, "display_name": name, "member_type": kind, "mode": "create",
                 "role_ids": [role_id] if role_id else [], "group_ids": []})
             ctx.people[key] = made.get("member_id", "")
-            say(f"  creato {name} · {role}")
+            say(f"  creato {name} · {role or 'senza ruolo sull\'organizzazione'}")
         for group in member_groups:
             if group in groups and ctx.people[key]:
                 api.call("POST", f"/admin/groups/{groups[group]}/members", {"member_id": ctx.people[key]}, soft=True)
             elif group not in groups:
                 api.note(f"gruppo «{group}» assente: {name} non vi è inserito")
+
+
+def drop_org_roles(ctx, member_id, name):
+    """Chi non deve avere ruoli sull'organizzazione perde quelli diretti rimasti da un giro precedente."""
+    detail = ctx.get(f"/admin/members/{member_id}")
+    for grant in detail.get("roles") or []:
+        if grant.get("assignment_id") and not grant.get("via_group") and not grant.get("admin"):
+            ctx.api.call("DELETE", f"/admin/role-assignments/{grant['assignment_id']}", soft=True)
+            say(f"  tolto «{grant.get('name')}» sull'organizzazione a {name}")
 
 
 def run_units(ctx):
@@ -115,8 +131,12 @@ def run_units(ctx):
         found = next((u for u in ctx.items("/org/units?q=" + quote(name)) if u.get("name") == name), None)
         if found:
             ctx.units[name] = found["id"]
+            if parent and not found.get("parent_id") and ctx.units.get(parent):
+                # Una divisione nata prima della società sta ancora in cima: va sotto la società.
+                ctx.api.call("POST", f"/org/units/{found['id']}/move", {"parent_id": ctx.units[parent]}, soft=True)
+                say(f"  spostata {name} sotto {parent}")
             continue
-        body = {"name": name, "kind": kind, "code": code, "manager_id": ctx.person(manager),
+        body = {"name": name, "kind": kind, "code": code, "manager_id": ctx.person(manager) if manager else None,
                 "parent_id": ctx.units.get(parent) if parent else None}
         made = ctx.api.call("POST", "/org/units", body, soft=True)
         if made:
