@@ -250,9 +250,13 @@ func DueReports(ctx context.Context, tx pgx.Tx, memberID string) ([]Report, erro
 }
 
 // NextMeeting: la prima seduta in programma degli organi di cui l'attore fa parte; se non è di nessun
-// organo, la prima del tenant.
-func NextMeeting(ctx context.Context, tx pgx.Tx, memberID string) (*Meeting, error) {
+// organo, la prima del tenant, ma solo a chi legge tutta l'organizzazione (orgWide): chi legge alcune
+// unità non apre le sedute degli altri organi.
+func NextMeeting(ctx context.Context, tx pgx.Tx, memberID string, orgWide bool) (*Meeting, error) {
 	for _, mine := range []bool{true, false} {
+		if !mine && !orgWide {
+			break
+		}
 		var m Meeting
 		err := tx.QueryRow(ctx, `select m.scheduled_at, b.name, m.title
 			from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id and not b.archived

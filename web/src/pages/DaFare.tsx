@@ -12,6 +12,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, collab } from "../api";
 import { PageHeader, useMe } from "../shell";
+import { opensGovernance } from "../orgReach";
 import { StalledApprovalsNote, useStalledApprovals } from "./StalledApprovals";
 import { useSetup } from "./SetupStrip";
 import { Gruppo, useLargo } from "../tidy";
@@ -342,6 +343,7 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
 
 function EmptyDone({ data, work }: { data: Todo; work: number }) {
   const t = useT();
+  const governance = opensGovernance(useMe().data);
   const m = data.next_meeting;
   const u = data.unowned_vulns;
   // Con vulnerabilità senza assegnatario «Hai finito» sarebbe falso: niente è tuo, ma c'è da fare.
@@ -373,9 +375,11 @@ function EmptyDone({ data, work }: { data: Todo; work: number }) {
         <Link to="/notifications" className="text-accent underline">
           {t("todo.empty.activity")}
         </Link>
-        <Link to="/governance" className="text-accent underline">
-          {t("todo.empty.governance")}
-        </Link>
+        {governance && (
+          <Link to="/governance" className="text-accent underline">
+            {t("todo.empty.governance")}
+          </Link>
+        )}
       </p>
     </section>
   );

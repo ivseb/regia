@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readsWholeOrg } from "../src/orgReach.ts";
+import { opensGovernance, readsWholeOrg, writesWholeOrg } from "../src/orgReach.ts";
 import type { Me } from "../src/api.ts";
 
 const me = (permissions: string[], org?: string[]): Me =>
@@ -16,4 +16,20 @@ test("chi ha la lettura o tutti i permessi sull'organizzazione la legge", () => 
   assert.equal(readsWholeOrg(me(["element.read"], ["element.read"])), true);
   assert.equal(readsWholeOrg(me(["*"], ["*"])), true);
   assert.equal(readsWholeOrg(me(["element.read"])), true);
+});
+
+test("Organi e sedute: chi siede in un organo, chi amministra, chi legge l'organizzazione; non chi legge alcune unità", () => {
+  const seat = {
+    active_tenant: { permissions: ["element.read"], org_permissions: [], committees: true },
+  } as unknown as Me;
+  assert.equal(opensGovernance(seat), true);
+  assert.equal(opensGovernance(me(["tenant.admin"], ["tenant.admin"])), true);
+  assert.equal(opensGovernance(me(["element.read"], ["element.read"])), true);
+  assert.equal(opensGovernance(me(["element.read", "element.write"], [])), false);
+});
+
+test("crea richieste e progetti chi modifica sull'organizzazione, non chi modifica solo nelle sue unità", () => {
+  assert.equal(writesWholeOrg(me(["element.read", "element.write"], [])), false);
+  assert.equal(writesWholeOrg(me(["element.write"], ["element.write"])), true);
+  assert.equal(writesWholeOrg(me(["*"], ["*"])), true);
 });

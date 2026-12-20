@@ -83,3 +83,22 @@ func TestUnitReaderOpensConfigurationNotOrgData(t *testing.T) {
 		}
 	}
 }
+
+// «Da fare» propone la prossima seduta di un organo di cui non si fa parte solo a chi legge tutta
+// l'organizzazione: chi legge solo il suo reparto non apre le sedute degli altri organi.
+func TestNextMeetingOfOtherBodiesOnlyForOrgReaders(t *testing.T) {
+	e := newTracEnv(t)
+	dept := spUnit(t, e, "Reparto pagamenti", "department", "", "")
+	reader, viewer := unitMember(t, e, "lettrice"), unitMember(t, e, "lettoreorg")
+	spGrant(t, e, reader.member, dept, "unit_read")
+	spExec(t, `insert into role_assignments (tenant_id, role_id, member_id) values ($1, $2, $3)`, e.tenantID, spRole(t, e, "viewer"), viewer.member)
+	body := e.admin.do("POST", "/api/v1/governance/bodies", map[string]any{"name": "Comitato prova", "kind": "steering", "chair_id": e.admin.member}, http.StatusCreated)
+	e.admin.do("POST", "/api/v1/governance/meetings", map[string]any{"body_id": body["id"], "title": "Seduta prova", "scheduled_at": "2031-03-10T10:00:00Z"}, http.StatusCreated)
+
+	if m := viewer.do("GET", "/api/v1/todo", nil, http.StatusOK)["next_meeting"]; m == nil {
+		t.Fatal("chi legge l'organizzazione vede la prossima seduta")
+	}
+	if m := reader.do("GET", "/api/v1/todo", nil, http.StatusOK)["next_meeting"]; m != nil {
+		t.Fatalf("chi legge solo il reparto non riceve la seduta di un altro organo: %v", m)
+	}
+}

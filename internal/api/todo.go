@@ -327,7 +327,7 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 	c.Total = c.Decisions + c.Reviews + c.Verifications + c.Impacts + c.Time + c.Reports + c.Mentions + c.ConfigChanges +
 		c.Requests + c.Projects + c.Tests + c.Security + c.Deadlines + c.Audit + c.Checks + c.Readings + c.Conditions + c.Risks + c.Meetings + c.Agenda
 	if full {
-		if out.NextMeeting, err = todo.NextMeeting(ctx, tx, p.MemberID); err != nil {
+		if out.NextMeeting, err = todo.NextMeeting(ctx, tx, p.MemberID, actor.Has(rbac.ElementRead)); err != nil {
 			return nil, err
 		}
 		if out.Silenced, err = notify.Silenced(ctx, tx, p.MemberID); err != nil {

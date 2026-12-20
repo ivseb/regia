@@ -2,6 +2,8 @@
 // progetti fermi con chi deve decidere, le finestre di seduta ancora quiete in una riga, i rilasci
 // pianificati. Nessuna di queste voci entra nel totale.
 import { Link } from "@tanstack/react-router";
+import { useMe } from "../shell";
+import { opensGovernance } from "../orgReach";
 import { useT } from "../i18n/react";
 import type { Todo } from "../todoApi";
 import { fmtDate } from "../i18n/format";
@@ -94,6 +96,7 @@ export function StalledProjects({ items }: { items: NonNullable<Todo["stalled"]>
 /** Le righe sole: finestre di seduta senza prenotazioni, rilasci pianificati e in ritardo. */
 export function OnlyRows({ data }: { data: Todo }) {
   const t = useT();
+  const governance = opensGovernance(useMe().data);
   const quiet = data.quiet_windows ?? 0;
   const rel = data.releases;
   const dec = data.to_decide;
@@ -103,9 +106,11 @@ export function OnlyRows({ data }: { data: Todo }) {
       {quiet > 0 && (
         <p className="m-0" data-testid="finestre-quiete">
           {t("todo.stuckOnes.quiet", { count: quiet })}{" "}
-          <Link to="/governance" className="text-accent underline">
-            {t("todo.stuckOnes.quietLink")}
-          </Link>
+          {governance && (
+            <Link to="/governance" className="text-accent underline">
+              {t("todo.stuckOnes.quietLink")}
+            </Link>
+          )}
         </p>
       )}
       {dec && (

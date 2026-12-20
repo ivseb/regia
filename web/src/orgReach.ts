@@ -10,3 +10,18 @@ export function readsWholeOrg(me: Me | undefined): boolean {
   const perms = t?.org_permissions ?? t?.permissions ?? [];
   return perms.includes("*") || perms.includes("element.read");
 }
+
+/** Chi apre «Organi e sedute»: chi siede in un organo, chi amministra e chi legge tutta l'organizzazione. */
+export function opensGovernance(me: Me | undefined): boolean {
+  const t = me?.active_tenant;
+  const perms = t?.permissions ?? [];
+  return !!t?.committees || perms.includes("*") || perms.includes("tenant.admin") || readsWholeOrg(me);
+}
+
+/** Chi modifica gli elementi di tutta l'organizzazione: crea richieste, progetti e change. Chi modifica
+ * solo nelle sue unità lavora sugli elementi che ci sono. */
+export function writesWholeOrg(me: Me | undefined): boolean {
+  const t = me?.active_tenant;
+  const perms = t?.org_permissions ?? t?.permissions ?? [];
+  return perms.includes("*") || perms.includes("element.write");
+}
