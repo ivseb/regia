@@ -79,7 +79,7 @@ export function UnitAccess({ unit, parents }: { unit: OrgUnitNode; parents: stri
         )}
       </section>
       <section className="grid min-w-0 content-start gap-3">
-        <h3 className="m-0 text-base font-semibold">{l("unitAreas")}</h3>
+        <h3 className="m-0 text-base font-semibold">{l("unitPrograms")}</h3>
         <ErrorNote error={settings.error} />
         {linked.map((a) => (
           <Link
@@ -99,7 +99,7 @@ export function UnitAccess({ unit, parents }: { unit: OrgUnitNode; parents: stri
         <Link className="btn min-h-11 justify-self-start" to="/settings/programs" search={{ unit: unit.id }}>
           {l("createForUnit")}
         </Link>
-        {candidates.length > 0 && <Choice label="linkArea" items={candidates} value={area} set={select} />}
+        {candidates.length > 0 && <Choice label="linkProgram" items={candidates} value={area} set={select} />}
         {candidates.some((a) => a.id === area) && (
           <Link
             className="btn btn-primary min-h-11 justify-self-start"

@@ -15,7 +15,7 @@ export default {
   "programs.onlySummary": "Summary published by this programme",
   "programs.choose": "Choose…",
   "programs.none": "None",
-  "programs.area": "Programme",
+  "programs.program": "Programme",
   "programs.owner": "Owner",
   "programs.unit": "Organisational unit, optional",
   "programs.name": "Programme name",

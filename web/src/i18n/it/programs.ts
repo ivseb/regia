@@ -15,7 +15,7 @@ export default {
   "programs.onlySummary": "Sintesi pubblicata dal programma",
   "programs.choose": "Scegli…",
   "programs.none": "Nessuno",
-  "programs.area": "Programma",
+  "programs.program": "Programma",
   "programs.owner": "Responsabile",
   "programs.unit": "Unità dell’organigramma, facoltativa",
   "programs.name": "Nome del programma",
