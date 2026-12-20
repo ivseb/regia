@@ -22,6 +22,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 const (
@@ -59,6 +60,13 @@ type Comment struct {
 	CanEdit     bool         `json:"can_edit"`
 	CanDelete   bool         `json:"can_delete"`
 	Attachments []Attachment `json:"attachments"`
+	// unitID: unità responsabile dell'elemento commentato, per il permesso di commento dato sull'unità.
+	unitID *string
+}
+
+// canComment: il permesso di commento sull'organizzazione o sull'unità dell'elemento, come per la modifica.
+func canComment(actor engine.Actor, unitID *string) bool {
+	return actor.HasOn(permCommentWrite, sqlval.Deref(unitID))
 }
 
 type commentBody struct {
@@ -96,7 +104,7 @@ func (s *Service) Comments(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 			c.Mentions = []Mention{}
 		}
 		own := c.AuthorID != nil && *c.AuthorID == actor.MemberID
-		c.CanEdit = (own || engine.ActsAsAdmin(actor)) && actor.Has(permCommentWrite)
+		c.CanEdit = (own || engine.ActsAsAdmin(actor)) && canComment(actor, el.UnitID)
 		c.CanDelete = own || actor.Has("*")
 		c.Attachments = []Attachment{}
 		idx[c.ID] = len(out)
@@ -136,12 +144,12 @@ func cleanBody(body string) (string, error) {
 
 // AddComment aggiunge un commento: storia, audit, notifiche ai menzionati e agli osservatori.
 func (s *Service) AddComment(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, body string) (*Comment, error) {
-	if !actor.Has(permCommentWrite) {
-		return nil, engine.ErrForbidden
-	}
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
+	}
+	if !canComment(actor, el.UnitID) {
+		return nil, engine.ErrForbidden
 	}
 	if body, err = cleanBody(body); err != nil {
 		return nil, err
@@ -179,12 +187,12 @@ func (s *Service) AddComment(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 // EditComment modifica il proprio commento (o, d'ufficio, quello di un altro chi amministra); i nuovi
 // menzionati ricevono la notifica.
 func (s *Service) EditComment(ctx context.Context, tx pgx.Tx, actor engine.Actor, commentID, body string) (*Comment, error) {
-	if !actor.Has(permCommentWrite) {
-		return nil, engine.ErrForbidden
-	}
 	c, err := s.lockComment(ctx, tx, actor, commentID)
 	if err != nil {
 		return nil, err
+	}
+	if !canComment(actor, c.unitID) {
+		return nil, engine.ErrForbidden
 	}
 	own := c.AuthorID != nil && *c.AuthorID == actor.MemberID
 	if !own && !engine.ActsAsAdmin(actor) {
@@ -290,8 +298,9 @@ func (s *Service) comment(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 	var raw []byte
 	err := tx.QueryRow(ctx, `
 		select c.id, c.element_id, c.author_id, coalesce(m.display_name, case when c.author_id is null and c.body->>'rule' is not null then 'Regia (automazione)' else 'Utente rimosso' end), c.body_text, c.body, c.created_at, c.edited_at
+		  , (select e.unit_id from elements e where e.id = c.element_id)
 		from comments c left join members m on m.tenant_id = c.tenant_id and m.id = c.author_id
-		where c.id = $1 and c.deleted_at is null`, id).Scan(&c.ID, &c.ElementID, &c.AuthorID, &c.AuthorName, &c.Body, &raw, &c.CreatedAt, &c.EditedAt)
+		where c.id = $1 and c.deleted_at is null`, id).Scan(&c.ID, &c.ElementID, &c.AuthorID, &c.AuthorName, &c.Body, &raw, &c.CreatedAt, &c.EditedAt, &c.unitID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -305,7 +314,7 @@ func (s *Service) comment(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 		c.Mentions = []Mention{}
 	}
 	own := c.AuthorID != nil && *c.AuthorID == actor.MemberID
-	c.CanEdit = (own || engine.ActsAsAdmin(actor)) && actor.Has(permCommentWrite)
+	c.CanEdit = (own || engine.ActsAsAdmin(actor)) && canComment(actor, c.unitID)
 	c.CanDelete = own || actor.Has("*")
 	c.Attachments = []Attachment{}
 	atts, err := s.listAttachmentsWhere(ctx, tx, actor, "a.comment_id = $1", id)

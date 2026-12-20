@@ -77,15 +77,16 @@ var SystemRoles = []SystemRole{
 	{"pipeline", "Pipeline", []string{DevsecopsWrite, DevsecopsGate}},
 }
 
-// UnitRoles sono i compiti su un'unità (un programma): non danno permessi d'organizzazione, valgono
-// solo per il lavoro dell'unità. La chiave è «unit_» seguito dal compito.
+// UnitRoles sono i compiti su un'unità (un reparto, una divisione, un programma): i permessi valgono
+// solo per il lavoro dell'unità e delle sue sotto-unità. La chiave è «unit_» seguito dal compito, che
+// sui programmi decide anche il lavoro da fare (program_duties).
 var UnitRoles = []SystemRole{
-	{"unit_read", "Lettura", nil},
-	{"unit_delivery", "Sviluppo", nil},
-	{"unit_business", "Business", nil},
-	{"unit_test", "Collaudo", nil},
+	{"unit_read", "Lettura", []string{ElementRead}},
+	{"unit_delivery", "Sviluppo", []string{ElementRead, ElementWrite, BacklogRank, CommentWrite}},
+	{"unit_business", "Business", []string{ElementRead, CommentWrite}},
+	{"unit_test", "Collaudo", []string{ElementRead, CommentWrite}},
 	// Il coordinamento ordina il backlog dei team dell'unità; l'organizzazione può toglierglielo.
-	{"unit_coordinate", "Coordinamento", []string{BacklogRank}},
+	{"unit_coordinate", "Coordinamento", []string{ElementRead, BacklogRank}},
 	// Il solo ordinamento del backlog: legge gli elementi (non si ordina ciò che non si vede) e non scrive.
 	{"unit_rank", "Ordinamento del backlog", []string{ElementRead, BacklogRank}},
 }

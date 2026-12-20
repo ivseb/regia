@@ -81,7 +81,7 @@ func TestScenarioPlanningAndRankingDoNotAdd(t *testing.T) {
 	denied("pianificare Web", plan(web, webSprint))
 	denied("modificare Web", giulia.doRaw("PATCH", "/api/v1/elements/"+webID, map[string]any{"title": "Altro titolo", "version": 1}))
 	// Il Coordinamento senza ordinamento: Mobile non si ordina più, si pianifica ancora.
-	spExec(t, `update roles set permissions = '{}' where tenant_id = $1 and key = 'unit_coordinate'`, e.tenantID)
+	spExec(t, `update roles set permissions = '{element.read}' where tenant_id = $1 and key = 'unit_coordinate'`, e.tenantID)
 	denied("ordinare Mobile senza ordinamento", rank(mobileKey, mobileOther))
 	plan(mobileKey, mobileSprint).expect(t, http.StatusOK)
 }
