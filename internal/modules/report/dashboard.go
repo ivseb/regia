@@ -673,7 +673,7 @@ const layoutName = "portfolio"
 
 // Layout restituisce i pannelli della persona: quelli salvati, poi i nuovi in coda.
 func (s *Service) Layout(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]PanelPref, error) {
-	if !actor.Has(rbac.ElementRead) {
+	if !actor.HasSomewhere(rbac.ElementRead) {
 		return nil, engine.ErrForbidden
 	}
 	var raw []byte
@@ -707,7 +707,7 @@ func (s *Service) Layout(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]
 
 // SaveLayout salva scelta e ordine dei pannelli della persona.
 func (s *Service) SaveLayout(ctx context.Context, tx pgx.Tx, actor engine.Actor, in []PanelPref) ([]PanelPref, error) {
-	if !actor.Has(rbac.ElementRead) || actor.MemberID == "" {
+	if !actor.HasSomewhere(rbac.ElementRead) || actor.MemberID == "" {
 		return nil, engine.ErrForbidden
 	}
 	known := map[string]bool{}

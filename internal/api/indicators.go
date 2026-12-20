@@ -200,11 +200,16 @@ func (s *Server) addIndicatorStarter(w http.ResponseWriter, r *http.Request, p *
 // indicatorSummary: quanti indicatori sono fuori soglia, per la riga del cruscotto.
 func (s *Server) indicatorSummary(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		out := map[string]int{"alert": 0, "warn": 0, "ok": 0, "nodata": 0, "total": 0}
+		// Gli indicatori contano tutta l'organizzazione: chi legge solo alcune unità (il direttore nel suo
+		// cruscotto) non ne riceve, e la riga del cruscotto non compare.
+		if actor := actorOf(r, p); !actor.Has("element.read") {
+			return map[string]any{"alert": 0, "warn": 0, "ok": 0, "nodata": 0, "total": 0, "off_threshold": 0}, nil
+		}
 		items, err := s.report.Indicators(r.Context(), tx, actorOf(r, p))
 		if err != nil {
 			return nil, err
 		}
-		out := map[string]int{"alert": 0, "warn": 0, "ok": 0, "nodata": 0, "total": 0}
 		for _, it := range items {
 			if !it.Enabled {
 				continue

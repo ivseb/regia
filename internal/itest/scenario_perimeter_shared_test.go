@@ -110,6 +110,12 @@ func TestScenarioDirectorSeesAggregateOfSubtree(t *testing.T) {
 	if got := cObj(dash["total"])["count"]; got != float64(2) {
 		t.Fatalf("il cruscotto del direttore conta %v richieste della direzione, attese 2", got)
 	}
+	// Il resto della pagina del cruscotto si apre senza errori: i pannelli sono suoi, gli indicatori
+	// dell'organizzazione non li riceve.
+	director.do("GET", "/api/v1/dashboard/portfolio/layout", nil, http.StatusOK)
+	if sum := director.do("GET", "/api/v1/indicators/summary", nil, http.StatusOK); sum["total"] != float64(0) {
+		t.Fatalf("riepilogo degli indicatori per il direttore: %v", sum)
+	}
 	// Chi amministra lo vede come lo vede il direttore anche simulandolo in sola lettura, dove la transazione
 	// non può creare tabelle. Il filtro vuoto cambia la chiave della cache: la risposta va ricalcolata.
 	e.admin.do("POST", "/api/v1/admin/impersonation", map[string]any{"member_id": director.member, "read_only": true}, http.StatusNoContent)
