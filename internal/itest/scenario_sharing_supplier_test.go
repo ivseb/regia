@@ -72,13 +72,68 @@ func TestScenarioSupplierOnItsApplication(t *testing.T) {
 	}
 
 	t.Run("work", func(t *testing.T) {
-		// Il lavoro sulle story e sui difetti dell'applicazione affidata passa dalle rotte del lavoro, ma il
-		// confine del fornitore ammette solo il portale (api/suppliers.go, supplierExact): nessuna lettura né scrittura.
-		t.Skip("missing: il fornitore non può leggere né modificare story e difetti dell'applicazione affidata, il confine lo ferma con 404 perimeter.outside (api/suppliers.go supplierAllowed)")
-		el := dev.do("GET", "/api/v1/elements/"+story, nil, http.StatusOK)["element"].(map[string]any)
-		dev.do("PATCH", "/api/v1/elements/"+el["id"].(string), map[string]any{"version": el["version"], "title": "Impronta digitale v2"}, http.StatusOK)
-		dev.do("GET", "/api/v1/elements/"+defect, nil, http.StatusOK)
-		dev.do("POST", "/api/v1/work/spaces/"+space+"/items", map[string]any{"type": "bug", "title": "Nuovo difetto", "application": appKey["MOB"]}, http.StatusCreated)
+		// Una story di un'altra applicazione: esiste, ma non è affidata al fornitore.
+		other := e.admin.do("POST", "/api/v1/work/spaces/"+space+"/items", map[string]any{"type": "story", "title": "Home del portale"}, http.StatusCreated)["key"].(string)
+		e.admin.do("POST", "/api/v1/elements/"+other+"/links", map[string]any{"type": "relates", "direction": "out", "target": appKey["WEB"]}, http.StatusCreated)
+
+		const portal = "/api/v1/supplier-portal/work"
+		list := cList(dev.do("GET", portal, nil, http.StatusOK)["items"])
+		if len(list) != 2 {
+			t.Fatalf("lavoro dell'applicazione affidata: %v", list)
+		}
+		for _, it := range list {
+			if cObj(it)["application_key"] != appKey["MOB"] || cObj(it)["key"] == other {
+				t.Errorf("riga fuori perimetro: %v", it)
+			}
+		}
+		el := dev.do("GET", portal+"/"+story, nil, http.StatusOK)
+		if el["title"] != "Impronta digitale" || el["application_key"] != appKey["MOB"] {
+			t.Fatalf("story: %v", el)
+		}
+		up := dev.do("PATCH", portal+"/"+story, map[string]any{"version": el["version"], "title": "Impronta digitale v2", "body_text": "Con il lettore del telefono"}, http.StatusOK)
+		if up["title"] != "Impronta digitale v2" || up["body_text"] != "Con il lettore del telefono" {
+			t.Fatalf("story modificata: %v", up)
+		}
+		if tr := cList(up["transitions"]); len(tr) > 0 {
+			dev.do("POST", portal+"/"+story+"/transition", map[string]any{"to": cObj(tr[0])["to"], "comment": "Preso in carico dal fornitore"}, http.StatusOK)
+		}
+		dev.do("GET", portal+"/"+defect, nil, http.StatusOK)
+		df := dev.do("PATCH", portal+"/"+defect, map[string]any{"version": dev.do("GET", portal+"/"+defect, nil, http.StatusOK)["version"], "title": "Crash all'avvio su Android"}, http.StatusOK)
+		if df["title"] != "Crash all'avvio su Android" {
+			t.Fatalf("difetto modificato: %v", df)
+		}
+		made := dev.do("POST", portal, map[string]any{"application": appKey["MOB"], "title": "Nuovo difetto"}, http.StatusCreated)
+		if made["type"] != "bug" || made["application_key"] != appKey["MOB"] {
+			t.Fatalf("difetto creato: %v", made)
+		}
+		// Quello che non è affidato non si legge, non si modifica e non si crea: 404 come se non esistesse.
+		for _, c := range []struct {
+			method, path string
+			body         map[string]any
+		}{
+			{"GET", portal + "/" + other, nil},
+			{"PATCH", portal + "/" + other, map[string]any{"version": 1, "title": "x"}},
+			{"POST", portal + "/" + other + "/transition", map[string]any{"to": "done"}},
+			{"POST", portal, map[string]any{"application": appKey["WEB"], "title": "Altro difetto"}},
+		} {
+			dev.do(c.method, c.path, c.body, http.StatusNotFound)
+		}
+		// Una story riservata, anche se collegata ad App Mobile, resta fuori dal portale.
+		secret := item("story", "Accordo riservato")
+		secretID := e.admin.do("GET", "/api/v1/elements/"+secret, nil, http.StatusOK)["element"].(map[string]any)["id"].(string)
+		e.admin.do("PUT", "/api/v1/elements/"+secretID+"/confidential", map[string]any{"on": true}, http.StatusOK)
+		dev.do("GET", portal+"/"+secret, nil, http.StatusNotFound)
+		for _, it := range cList(dev.do("GET", portal, nil, http.StatusOK)["items"]) {
+			if cObj(it)["key"] == secret {
+				t.Fatal("la story riservata compare nell'elenco del fornitore")
+			}
+		}
+		// Le rotte generiche del lavoro restano chiuse.
+		for _, p := range []string{"/api/v1/elements/" + story, "/api/v1/elements?q=impronta"} {
+			if status, code := rawCall(t, dev, http.MethodGet, p); status != http.StatusNotFound || code != "perimeter.outside" {
+				t.Errorf("GET %s: %d %s", p, status, code)
+			}
+		}
 	})
 
 	// Scaduto l'affidamento l'accesso finisce dalla richiesta successiva, senza job.
@@ -91,4 +146,10 @@ func TestScenarioSupplierOnItsApplication(t *testing.T) {
 	if v := dev.do("GET", "/api/v1/supplier-portal/vulnerabilities", nil, http.StatusOK); v["total"] != float64(0) {
 		t.Fatalf("vulnerabilità dopo la scadenza: %v", v)
 	}
+	if list := cList(dev.do("GET", "/api/v1/supplier-portal/work", nil, http.StatusOK)["items"]); len(list) != 0 {
+		t.Fatalf("lavoro dopo la scadenza: %v", list)
+	}
+	dev.do("GET", "/api/v1/supplier-portal/work/"+story, nil, http.StatusNotFound)
+	dev.do("PATCH", "/api/v1/supplier-portal/work/"+story, map[string]any{"version": 1, "title": "x"}, http.StatusNotFound)
+	dev.do("POST", "/api/v1/supplier-portal/work", map[string]any{"application": appKey["MOB"], "title": "Tardivo"}, http.StatusNotFound)
 }

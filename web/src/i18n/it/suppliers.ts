@@ -249,4 +249,21 @@ export default {
   "suppliers.work.deliver": "Consegna rapporto",
   "suppliers.work.confirmReturn": "Conferma l’invio definitivo",
   "suppliers.work.take": "Prendi in carico",
+
+  "suppliers.appWork.title": "Story e difetti delle vostre applicazioni",
+  "suppliers.appWork.hint":
+    "Solo il lavoro delle applicazioni affidate alla vostra azienda, fino alla scadenza dell’affidamento. Titolo, descrizione e stato si cambiano qui.",
+  "suppliers.appWork.newDefect": "Segnala un difetto",
+  "suppliers.appWork.application": "Applicazione",
+  "suppliers.appWork.defectTitle": "Titolo del difetto",
+  "suppliers.appWork.create": "Crea il difetto",
+  "suppliers.appWork.assignedTo": "assegnata a {name}",
+  "suppliers.appWork.titleLabel": "Titolo",
+  "suppliers.appWork.bodyLabel": "Descrizione",
+  "suppliers.appWork.save": "Salva",
+  "suppliers.appWork.saved": "Modifiche salvate.",
+  "suppliers.appWork.stateIs": "Stato: {state}",
+  "suppliers.appWork.commentLabel": "Nota per il cambio di stato",
+  "suppliers.appWork.moveGroup": "Cambia stato",
+  "suppliers.appWork.moved": "Fatto: ora è «{state}».",
 } satisfies Source;

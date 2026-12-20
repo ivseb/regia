@@ -241,4 +241,21 @@ export default {
   "suppliers.work.deliver": "Submit report",
   "suppliers.work.confirmReturn": "Confirm final submission",
   "suppliers.work.take": "Accept assignment",
+
+  "suppliers.appWork.title": "Stories and defects of your applications",
+  "suppliers.appWork.hint":
+    "Only the work of the applications entrusted to your company, until the assignment ends. You can change title, description and status here.",
+  "suppliers.appWork.newDefect": "Report a defect",
+  "suppliers.appWork.application": "Application",
+  "suppliers.appWork.defectTitle": "Defect title",
+  "suppliers.appWork.create": "Create the defect",
+  "suppliers.appWork.assignedTo": "assigned to {name}",
+  "suppliers.appWork.titleLabel": "Title",
+  "suppliers.appWork.bodyLabel": "Description",
+  "suppliers.appWork.save": "Save",
+  "suppliers.appWork.saved": "Changes saved.",
+  "suppliers.appWork.stateIs": "Status: {state}",
+  "suppliers.appWork.commentLabel": "Note for the status change",
+  "suppliers.appWork.moveGroup": "Change status",
+  "suppliers.appWork.moved": "Done: it is now “{state}”.",
 } satisfies Translation<typeof it>;

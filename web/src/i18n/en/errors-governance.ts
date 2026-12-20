@@ -87,6 +87,7 @@ export default {
   "errors.validation.supplier_assigned":
     "The application is already assigned to this supplier: revoke the current assignment to change its dates.",
   "errors.validation.supplier_action": "Action not available to suppliers.",
+  "errors.validation.supplier_work.no_space": "The application has no work space yet where defects can be created.",
   "errors.validation.supplier_no_roles":
     "A supplier person gets no roles or groups: they only see the applications assigned to their supplier.",
 

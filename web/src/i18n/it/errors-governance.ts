@@ -91,6 +91,7 @@ export default {
   "errors.validation.supplier_assigned":
     "L'applicazione è già affidata a questo fornitore: revoca l'affidamento in corso per cambiarne le date.",
   "errors.validation.supplier_action": "Azione non disponibile per i fornitori.",
+  "errors.validation.supplier_work.no_space": "L'applicazione non ha ancora uno spazio di lavoro dove creare difetti.",
   "errors.validation.supplier_no_roles":
     "Una persona del fornitore non riceve ruoli né gruppi: vede solo le applicazioni affidate al suo fornitore.",
 
