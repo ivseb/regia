@@ -227,42 +227,11 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	d.Filter, d.BaseQuery = f, base
 	q := func(extra string) string { return base + " " + extra }
 
-	// Il perimetro: le richieste che rispettano i filtri (la stessa logica della query).
-	// Il perimetro si calcola una volta sola in una tabella temporanea della transazione: le
-	// ~15 query del cruscotto la rileggono invece di ripetere il join su tutte le richieste
-	// (con 120.000 richieste: da 1,2 s a meno di 0,4 s, benchmark 2026-11-24).
 	args := []any{unit, driver, from, to}
-	if _, err := tx.Exec(ctx, `create temp table dash_req (
-			id uuid, number bigint, title text, state_id uuid, created_at timestamptz, resolved_at timestamptz,
-			ref text, driver text, requesting_unit_id uuid, desired_date date, regulatory_deadline date, mandatory boolean
-		) on commit drop`); err != nil {
+	reqCTE, err := dashPerimeter(ctx, tx, args, scope)
+	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into dash_req
-		select e.id, e.number, e.title, e.state_id, e.created_at, e.resolved_at, e.ref,
-		       d.driver, d.requesting_unit_id, d.desired_date, d.regulatory_deadline, coalesce(d.is_mandatory, false)
-		from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join ext_demand d on d.tenant_id = e.tenant_id and d.element_id = e.id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-		  and ($1::text is null or d.requesting_unit_id in (select u.id from org_units u where lower(u.name) = lower($1)))
-		  and ($2::text is null or d.driver = $2)
-		  and ($3::timestamptz is null or e.created_at >= $3)
-		  and ($4::timestamptz is null or e.created_at < $4)
-		  and ($5::uuid[] is null or e.unit_id = any($5::uuid[]) or d.requesting_unit_id = any($5::uuid[]))`, append(append([]any{}, args...), scope)...); err != nil {
-		return nil, err
-	}
-	if _, err := tx.Exec(ctx, `create index on dash_req (id)`); err != nil {
-		return nil, err
-	}
-	if _, err := tx.Exec(ctx, `analyze dash_req`); err != nil {
-		return nil, err
-	}
-	// Le query leggono il perimetro dalla tabella; i parametri $1-$4 restano nel testo
-	// (con un'espressione sempre vera) perché ogni query li riceve in blocco.
-	reqCTE := `with req as not materialized (select * from dash_req
-		where ($1::text is null or true) and ($2::text is null or true) and ($3::timestamptz is null or true) and ($4::timestamptz is null or true))`
 	withArgs := func(extra ...any) []any { return append(append([]any{}, args...), extra...) }
 
 	// --- Conteggi semplici.
@@ -370,12 +339,12 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 
 	// --- Valutazioni in ritardo per team valutatore (tutto il portafoglio).
 	d.ReviewsLate = []TeamCount{}
-	rows, err = tx.Query(ctx, `select rt.name, count(*) from ext_review x
+	rows, err = tx.Query(ctx, reqCTE+` select rt.name, count(*) from ext_review x
 		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 		join org_units rt on rt.tenant_id = x.tenant_id and rt.id = x.unit_id
-		where x.stage in ('submitted', 'exam') and x.due_on < $1
-		  and ($2::uuid[] is null or e.parent_id in (select id from dash_req))
-		group by rt.name order by 2 desc, 1`, c.today, scope)
+		where x.stage in ('submitted', 'exam') and x.due_on < $5
+		  and ($6::uuid[] is null or e.parent_id in (select id from req))
+		group by rt.name order by 2 desc, 1`, withArgs(c.today, scope)...)
 	if err != nil {
 		return nil, err
 	}
@@ -764,4 +733,59 @@ func (s *Service) SaveLayout(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	return s.Layout(ctx, tx, actor)
+}
+
+// dashSelect: le richieste del perimetro del cruscotto, con i filtri in $1-$4 (unità richiedente, motivazione,
+// creazione da, a) e il perimetro di chi legge solo alcune unità in app.dash_scope (vuoto = tutto).
+const dashSelect = `select e.id, e.number, e.title, e.state_id, e.created_at, e.resolved_at, e.ref,
+		       d.driver, d.requesting_unit_id, d.desired_date, d.regulatory_deadline, coalesce(d.is_mandatory, false) as mandatory
+		from elements e
+		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
+		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
+		left join ext_demand d on d.tenant_id = e.tenant_id and d.element_id = e.id
+		cross join (select string_to_array(nullif(current_setting('app.dash_scope', true), ''), ',')::uuid[] as units) sc
+		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
+		  and ($1::text is null or d.requesting_unit_id in (select u.id from org_units u where lower(u.name) = lower($1)))
+		  and ($2::text is null or d.driver = $2)
+		  and ($3::timestamptz is null or e.created_at >= $3)
+		  and ($4::timestamptz is null or e.created_at < $4)
+		  and (sc.units is null or e.unit_id = any(sc.units) or d.requesting_unit_id = any(sc.units))`
+
+// dashPerimeter prepara il perimetro delle richieste e restituisce la CTE «req» da cui leggono le query del
+// cruscotto, che ricevono sempre i filtri come $1-$4. Di norma il perimetro si calcola una volta in una
+// tabella temporanea della transazione, invece di ripetere il join su tutte le richieste in ~15 query (con
+// 120.000 richieste: da 1,2 s a meno di 0,4 s, benchmark 2026-11-24). In una transazione di sola lettura
+// (chi amministra vede l'organizzazione come un'altra persona) una tabella non si può creare: il perimetro
+// diventa una CTE materializzata, calcolata in ogni query.
+func dashPerimeter(ctx context.Context, tx pgx.Tx, args []any, scope []string) (string, error) {
+	if scope != nil && len(scope) == 0 {
+		return "", engine.ErrForbidden // un perimetro vuoto non vuol dire «tutto»
+	}
+	var readOnly bool
+	if err := tx.QueryRow(ctx, `select set_config('app.dash_scope', $1, true) is not null, current_setting('transaction_read_only') = 'on'`,
+		strings.Join(scope, ",")).Scan(new(bool), &readOnly); err != nil {
+		return "", err
+	}
+	if readOnly {
+		return `with req as materialized (` + dashSelect + `)`, nil
+	}
+	if _, err := tx.Exec(ctx, `create temp table dash_req (
+			id uuid, number bigint, title text, state_id uuid, created_at timestamptz, resolved_at timestamptz,
+			ref text, driver text, requesting_unit_id uuid, desired_date date, regulatory_deadline date, mandatory boolean
+		) on commit drop`); err != nil {
+		return "", err
+	}
+	// La tabella si riempie con i filtri veri; le query la rileggono con $1-$4 nel testo (sempre veri),
+	// perché ogni query li riceve in blocco.
+	if _, err := tx.Exec(ctx, `insert into dash_req `+dashSelect, args...); err != nil {
+		return "", err
+	}
+	if _, err := tx.Exec(ctx, `create index on dash_req (id)`); err != nil {
+		return "", err
+	}
+	if _, err := tx.Exec(ctx, `analyze dash_req`); err != nil {
+		return "", err
+	}
+	return `with req as not materialized (select * from dash_req
+		where ($1::text is null or true) and ($2::text is null or true) and ($3::timestamptz is null or true) and ($4::timestamptz is null or true))`, nil
 }

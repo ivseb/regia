@@ -110,4 +110,12 @@ func TestScenarioDirectorSeesAggregateOfSubtree(t *testing.T) {
 	if got := cObj(dash["total"])["count"]; got != float64(2) {
 		t.Fatalf("il cruscotto del direttore conta %v richieste della direzione, attese 2", got)
 	}
+	// Chi amministra lo vede come lo vede il direttore anche simulandolo in sola lettura, dove la transazione
+	// non può creare tabelle. Il filtro vuoto cambia la chiave della cache: la risposta va ricalcolata.
+	e.admin.do("POST", "/api/v1/admin/impersonation", map[string]any{"member_id": director.member, "read_only": true}, http.StatusNoContent)
+	seen := e.admin.do("GET", "/api/v1/dashboard/portfolio?driver=", nil, http.StatusOK)
+	e.admin.do("DELETE", "/api/v1/admin/impersonation", nil, http.StatusNoContent)
+	if got := cObj(seen["total"])["count"]; got != float64(2) {
+		t.Fatalf("il cruscotto simulato conta %v richieste, attese 2", got)
+	}
 }
