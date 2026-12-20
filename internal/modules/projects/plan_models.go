@@ -54,7 +54,8 @@ func systemTemplate(key string) PlanTemplate {
 
 // PlanTemplates elenca i modelli di piano: quelli di sistema, poi quelli dell'organizzazione.
 func (s *Service) PlanTemplates(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]PlanTemplate, error) {
-	if !actor.Has("element.read") {
+	// La configurazione non è lavoro di un'unità: la legge chi legge gli elementi anche solo di alcune unità.
+	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
 	return listPlanTemplates(ctx, tx)

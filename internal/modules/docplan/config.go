@@ -91,7 +91,8 @@ func (s *Service) loadSettings(ctx context.Context, tx pgx.Tx) (Settings, error)
 
 // Config restituisce righe (anche archiviate) e impostazioni.
 func (s *Service) Config(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Package, error) {
-	if !actor.Has("element.read") {
+	// La configurazione non è lavoro di un'unità: la legge chi legge gli elementi anche solo di alcune unità.
+	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
 	rows, err := s.loadRows(ctx, tx, true)

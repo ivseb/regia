@@ -110,7 +110,8 @@ func (s *Service) recordVersion(ctx context.Context, tx pgx.Tx, actor engine.Act
 
 // History: la versione in vigore e le precedenti, dalla più recente.
 func (s *Service) History(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Version, error) {
-	if !actor.Has("element.read") {
+	// La configurazione non è lavoro di un'unità: la legge chi legge gli elementi anche solo di alcune unità.
+	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
 	q, err := tx.Query(ctx, `select v.version, v.created_at, m.display_name, v.restored_from, v.rows, v.settings

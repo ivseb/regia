@@ -54,3 +54,26 @@ func TestUnitTasksReadTheirUnitOnly(t *testing.T) {
 		}
 	}
 }
+
+// Chi legge solo il suo reparto apre la configurazione che serve alle pagine di richieste, progetti e
+// lavoro (impostazioni, modelli, valutazioni, contesto delle modifiche in blocco); i dati che contano tutta
+// l'organizzazione (ore di tutti, rilasci, graduatoria) restano a chi legge l'organizzazione.
+func TestUnitReaderOpensConfigurationNotOrgData(t *testing.T) {
+	e := newTracEnv(t)
+	dept := spUnit(t, e, "Reparto pagamenti", "department", "", "")
+	teamStory(t, e, "Core", dept, "Bonifico istantaneo")
+	reader := unitMember(t, e, "lettrice")
+	spGrant(t, e, reader.member, dept, "unit_read")
+
+	for _, path := range []string{"/plan-templates", "/projects/settings", "/projects/document-plan", "/projects/document-plan/history",
+		"/report/settings", "/review-config", "/review-config/dossier-fields", "/work/bulk/context"} {
+		if r := reader.doRaw("GET", "/api/v1"+path, nil); r.status != http.StatusOK {
+			t.Fatalf("%s: %d %s", path, r.status, r.body)
+		}
+	}
+	for _, path := range []string{"/work/time/report", "/devsecops/releases", "/portfolio/ranking"} {
+		if r := reader.doRaw("GET", "/api/v1"+path, nil); r.status != http.StatusForbidden {
+			t.Fatalf("%s resta a chi legge l'organizzazione: %d %s", path, r.status, r.body)
+		}
+	}
+}

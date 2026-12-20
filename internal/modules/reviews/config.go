@@ -40,8 +40,10 @@ func requireTemplate(ctx context.Context, tx pgx.Tx, a engine.Actor, key string)
 	return engine.RequireConfigure(ctx, tx, a, engine.AreaReviews, engine.KindReviewTemplate, key)
 }
 
+// requireRead: team, tipi e modelli di valutazione sono configurazione, non lavoro di un'unità; li legge
+// anche chi legge gli elementi solo di alcune unità (le valutazioni stanno nelle sue richieste).
 func requireRead(a engine.Actor) error {
-	if !a.Has(rbac.ElementRead) {
+	if !a.HasSomewhere(rbac.ElementRead) {
 		return engine.ErrForbidden
 	}
 	return nil

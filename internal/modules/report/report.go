@@ -185,7 +185,8 @@ func canConfigure(a engine.Actor) bool {
 
 // Settings restituisce le impostazioni con il permesso di modificarle.
 func (s *Service) Settings(ctx context.Context, tx pgx.Tx, actor engine.Actor) (Settings, error) {
-	if !actor.Has(rbac.ElementRead) {
+	// La configurazione non è lavoro di un'unità: la legge chi legge gli elementi anche solo di alcune unità.
+	if !actor.HasSomewhere(rbac.ElementRead) {
 		return Settings{}, engine.ErrForbidden
 	}
 	st, err := GetSettings(ctx, tx)

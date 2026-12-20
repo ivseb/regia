@@ -67,7 +67,8 @@ func GetSettings(ctx context.Context, tx pgx.Tx) (*Settings, error) {
 
 // SettingsFor aggiunge i ruoli disponibili e se l'attore può modificarle.
 func (s *Service) SettingsFor(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Settings, error) {
-	if !actor.Has("element.read") {
+	// La configurazione non è lavoro di un'unità: la legge chi legge gli elementi anche solo di alcune unità.
+	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
 	st, err := GetSettings(ctx, tx)

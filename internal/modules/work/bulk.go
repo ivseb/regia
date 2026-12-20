@@ -735,7 +735,8 @@ type CtxField struct {
 // requests = true dà il contesto per le richieste (fasi e campi del tipo richiesta, nessuno sprint): serve alla
 // selezione multipla della lista richieste.
 func (s *Service) BulkContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey string, requests bool) (*BulkContext, error) {
-	if !actor.Has("element.read") {
+	// Persone, fasi, campi e sprint ammessi: configurazione, che serve anche a chi lavora su alcune unità.
+	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
 	out := &BulkContext{Members: []CtxMember{}, Phases: []string{}, Sprints: []CtxSprint{}, Fields: []CtxField{}, Labels: []string{}}
