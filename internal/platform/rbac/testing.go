@@ -14,7 +14,7 @@ const (
 func init() {
 	Known = append(Known, TestingWrite, TestingExecute, TestingAdmin)
 	SystemRoles = append(SystemRoles,
-		SystemRole{"test_manager", "Responsabile dei test", []string{ElementRead, ElementWrite, CommentWrite, TestingWrite, TestingExecute, TestingAdmin}},
+		SystemRole{"test_manager", "Responsabile dei test", []string{ElementRead, ElementWrite, BacklogRank, CommentWrite, TestingWrite, TestingExecute, TestingAdmin}},
 		SystemRole{"tester", "Tester", []string{ElementRead, CommentWrite, TestingExecute}},
 	)
 	permissionInfo[TestingWrite] = PermissionInfo{Name: "Scrivere i casi di test", Area: "Lavoro",

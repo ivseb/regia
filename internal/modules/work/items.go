@@ -89,24 +89,34 @@ func (s *Service) CreateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 // workItem carica un elemento di lavoro (epic, story, task, bug) verificando che l'attore
 // possa lavorarci. Restituisce anche l'attore con cui fare l'operazione (workActor).
 func (s *Service) workItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, types ...string) (*engine.Element, engine.Actor, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.workElement(ctx, tx, actor, ref, types)
 	if err != nil {
 		return nil, actor, err
-	}
-	if len(types) == 0 {
-		types = []string{anyWork}
-	}
-	if ok, err := matchesTypes(ctx, tx, el.TypeID, el.TypeKey, types); err != nil {
-		return nil, actor, err
-	} else if !ok {
-		names := expandTypes(ctx, tx, types)
-		return nil, actor, engine.InvalidParams("validation.work.element_type_only", "element", map[string]any{"types": names}, "operazione possibile solo su %s", names)
 	}
 	wa, err := workActor(ctx, tx, actor, el.SpaceID)
 	if err != nil {
 		return nil, actor, err
 	}
 	return el, wa, nil
+}
+
+// workElement legge l'elemento (con i permessi di lettura dell'attore) e verifica che sia di uno dei
+// tipi ammessi (di partenza, il lavoro dei team); i permessi di scrittura li decide chi lo chiama.
+func (s *Service) workElement(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, types []string) (*engine.Element, error) {
+	el, err := s.eng.Get(ctx, tx, actor, ref)
+	if err != nil {
+		return nil, err
+	}
+	if len(types) == 0 {
+		types = []string{anyWork}
+	}
+	if ok, err := matchesTypes(ctx, tx, el.TypeID, el.TypeKey, types); err != nil {
+		return nil, err
+	} else if !ok {
+		names := expandTypes(ctx, tx, types)
+		return nil, engine.InvalidParams("validation.work.element_type_only", "element", map[string]any{"types": names}, "operazione possibile solo su %s", names)
+	}
+	return el, nil
 }
 
 // assignable: gli elementi a cui si può dare un responsabile persona. Oltre al lavoro dei team, le richieste

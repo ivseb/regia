@@ -162,6 +162,8 @@ export type Backlog = {
   priorities: Option[];
   can_manage: boolean;
   can_work: boolean;
+  /** Ordina il backlog: sposta gli elementi dentro un elenco, anche senza poter pianificare o modificare. */
+  can_rank?: boolean;
   truncated: boolean;
   create_types: CreateType[];
   /** Gli ultimi sprint chiusi, da riaprire (solo per chi gestisce gli sprint). */

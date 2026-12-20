@@ -502,7 +502,9 @@ type Backlog struct {
 	Priorities []Option          `json:"priorities"`
 	CanManage  bool              `json:"can_manage"`
 	CanWork    bool              `json:"can_work"`
-	Truncated  bool              `json:"truncated"`
+	// CanRank: l'attore ordina il backlog (anche senza poter pianificare o modificare).
+	CanRank   bool `json:"can_rank"`
+	Truncated bool `json:"truncated"`
 	// Closed: gli ultimi sprint chiusi, da riaprire (solo per chi gestisce gli sprint).
 	Closed []SprintView `json:"closed"`
 	// Lead: l'attore guida il team o lo spazio (gestisce gli sprint anche in sola lettura).
@@ -547,6 +549,9 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	if out.CanWork, err = canWork(ctx, tx, actor, sp.ID); err != nil {
+		return nil, err
+	}
+	if out.CanRank, err = canRank(ctx, tx, actor, sp.ID); err != nil {
 		return nil, err
 	}
 	out.Closed, out.AccessFrom = []SprintView{}, []string{}

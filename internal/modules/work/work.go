@@ -19,6 +19,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 )
 
@@ -182,10 +183,21 @@ func canManageSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID 
 // writesOnSpace: element.write sull'organizzazione o sull'unità del team che lavora nello spazio (o su
 // un'unità sopra di lui): il PM di un reparto organizza il lavoro dei team del reparto.
 func writesOnSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
-	if actor.Has("element.write") {
+	return holdsOnSpace(ctx, tx, actor, spaceID, "element.write")
+}
+
+// holdsOnSpace: il permesso sull'organizzazione o sull'unità del team che lavora nello spazio (o su
+// un'unità sopra di lui).
+func holdsOnSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID, perm string) (bool, error) {
+	if actor.Has(perm) {
 		return true, nil
 	}
-	units := actor.Units["element.write"]
+	return holdsOnSpaceUnit(ctx, tx, actor, spaceID, perm)
+}
+
+// holdsOnSpaceUnit: come holdsOnSpace, ma solo con un incarico su un'unità, mai sull'organizzazione.
+func holdsOnSpaceUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID, perm string) (bool, error) {
+	units := actor.Units[perm]
 	if len(units) == 0 || spaceID == "" {
 		return false, nil
 	}
@@ -193,6 +205,29 @@ func writesOnSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID s
 	err := tx.QueryRow(ctx, `select exists (select from org_units where kind = 'team' and space_id = $1 and not archived
 		and id = any($2::uuid[]))`, spaceID, units).Scan(&ok)
 	return ok, err
+}
+
+// canRank: ordinare il backlog di uno spazio di team. Lo decide backlog.rank (sull'organizzazione o
+// sull'unità del team), non element.write: chi pianifica non ordina per questo, e chi ordina non pianifica.
+// Il referente del team (o il responsabile dello spazio) ordina il proprio spazio come prima, anche con
+// il solo ruolo di lettura. Negli spazi dei team di un programma resta il perimetro del programma:
+// chi lo ha (responsabile o incarico di sviluppo) ordina, gli altri solo con un incarico sull'unità.
+func canRank(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
+	if scoped, allowed, err := deliveryAccess(ctx, tx, actor, spaceID); err != nil {
+		return false, err
+	} else if scoped {
+		if allowed {
+			return true, nil
+		}
+		return holdsOnSpaceUnit(ctx, tx, actor, spaceID, rbac.BacklogRank)
+	}
+	if ok, err := holdsOnSpace(ctx, tx, actor, spaceID, rbac.BacklogRank); err != nil || ok {
+		return ok, err
+	}
+	if spaceID == "" {
+		return false, nil
+	}
+	return leadsSpace(ctx, tx, actor, spaceID)
 }
 
 // leadsSpace: l'attore è il responsabile dello spazio o il referente di un team che lo usa.

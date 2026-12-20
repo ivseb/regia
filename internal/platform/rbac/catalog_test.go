@@ -1,6 +1,9 @@
 package rbac
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // Ogni permesso assegnabile ha un nome e una descrizione: nel modulo dei ruoli non devono
 // comparire chiavi tecniche nude sotto «Altro».
@@ -53,6 +56,18 @@ func TestDescrizioniComincianoConVerbo(t *testing.T) {
 		r := []rune(p.Description)
 		if len(r) < 2 || r[0] < 'A' || r[0] > 'Z' || r[1] < 'a' || r[1] > 'z' {
 			t.Errorf("descrizione di %q: deve cominciare con un verbo (%q)", p.Key, p.Description)
+		}
+	}
+}
+
+// Chi modifica gli elementi ordina anche il backlog, finché l'organizzazione non lo toglie: un ruolo di
+// sistema nuovo con element.write senza backlog.rank toglierebbe l'ordinamento a chi oggi ce l'ha.
+func TestWritersAlsoRankTheBacklog(t *testing.T) {
+	for _, roles := range [][]SystemRole{SystemRoles, ImplicitUnitRoles, UnitRoles} {
+		for _, r := range roles {
+			if slices.Contains(r.Permissions, ElementWrite) && !slices.Contains(r.Permissions, BacklogRank) {
+				t.Errorf("il ruolo %s modifica gli elementi ma non ordina il backlog", r.Key)
+			}
 		}
 	}
 }

@@ -186,7 +186,7 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
     sel: selection.sel,
     onSelect: selection.toggle,
     canSelect: !!d?.can_work,
-    canDrag: !!d?.can_work && !narrow && !planView.filter,
+    canDrag: !!(d?.can_work || d?.can_rank) && !narrow && !planView.filter,
     onTag: (name: string) => onSearch({ space: current, q: withLabel(search.q ?? "", name) }),
     onStart: (it: BacklogItem, e: DragEvent) => {
       dragged.current = it;
@@ -204,7 +204,8 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
       const it = dragged.current;
       dragged.current = null;
       setDrop(null);
-      if (it) moveTo(it, list, index);
+      // Chi può solo ordinare sposta dentro l'elenco: cambiare sprint è pianificare.
+      if (it && (d?.can_work || (it.sprint || BACKLOG) === list)) moveTo(it, list, index);
     },
   };
   const destinations = [
@@ -265,7 +266,13 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
       {d && !d.can_work && (
         <div className="pt-2">
           <ReadOnlyBanner
-            what={d.can_manage ? t("work.backlog.readOnlyLead") : t("work.backlog.readOnly")}
+            what={
+              d.can_rank
+                ? t("work.backlog.rankOnly")
+                : d.can_manage
+                  ? t("work.backlog.readOnlyLead")
+                  : t("work.backlog.readOnly")
+            }
             from={d.access_from}
             lead={d.can_manage}
           />
@@ -717,7 +724,7 @@ const Row = memo(function Row({
         {it.points != null ? fmtPoints(it.points) : ""}
       </span>
       <Person name={it.assignee ? d.members[it.assignee] : undefined} />
-      {d.can_work && (
+      {(d.can_work || d.can_rank) && (
         <Select
           aria-label={t("work.backlog.move", { key: it.key })}
           className={`field shrink-0 cursor-pointer appearance-none px-2 py-0.5 text-center text-[13px] ${narrow ? "ml-auto h-11 w-[80px]" : "w-[76px]"}`}
@@ -733,7 +740,7 @@ const Row = memo(function Row({
           {position > 0 && <option value="^">{t("work.backlog.top")}</option>}
           {position < count - 1 && <option value="v">{t("work.backlog.bottom")}</option>}
           {destinations
-            .filter((x) => x.id !== list)
+            .filter((x) => d.can_work && x.id !== list)
             .map((x) => (
               <option key={x.id} value={x.id}>
                 {t("work.backlog.moveTo", { label: x.label })}

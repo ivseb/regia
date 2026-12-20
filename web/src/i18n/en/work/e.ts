@@ -17,6 +17,8 @@ export default {
   "work.backlog.tooMany": " · too many: filter",
   "work.backlog.filter": "Filter",
   "work.backlog.readOnly": "You can view the backlog and sprints, but not create or move items.",
+  "work.backlog.rankOnly":
+    "You can change the order of items within each list, but not plan them into sprints or edit them.",
   "work.backlog.readOnlyLead": "You can create, start, close, and reopen your team’s sprints.",
   "work.backlog.closedSprints": "Recently closed sprints",
   "work.backlog.reopenSprint": "Reopen",

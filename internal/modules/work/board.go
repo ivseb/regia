@@ -784,11 +784,15 @@ func (s *Service) Move(ctx context.Context, tx pgx.Tx, actor engine.Actor, space
 	return res, nil
 }
 
-// SetRank mette l'elemento tra after e before (backlog e liste).
+// SetRank mette l'elemento tra after e before (backlog e liste). Serve l'ordinamento del backlog
+// (backlog.rank), non la pianificazione: vedi canRank.
 func (s *Service) SetRank(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, after, before string) (string, error) {
-	el, _, err := s.workItem(ctx, tx, actor, ref)
+	el, err := s.workElement(ctx, tx, actor, ref, nil)
 	if err != nil {
 		return "", err
+	}
+	if ok, err := canRank(ctx, tx, actor, el.SpaceID); err != nil || !ok {
+		return "", firstErr(err, engine.ErrForbidden)
 	}
 	if after == "" && before == "" {
 		return "", engine.Required("after", "indica dopo quale (after) o prima di quale (before) elemento")

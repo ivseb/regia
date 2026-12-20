@@ -11,6 +11,9 @@ var notDuties = map[string]bool{
 	GRCRead: true, PrivacyRead: true, RiskReport: true, ContinuityAdmin: true,
 	// Le letture per modulo (reads.go) sono sola lettura, come grc.read e privacy.read.
 	RiskRead: true, IncidentRead: true, ProviderRead: true, VulnRead: true,
+	// L'ordinamento del backlog lo hanno di partenza tutti i ruoli che modificano gli elementi: il lavoro
+	// non si ferma se nessuno lo ha, e «Creare e modificare elementi» è già un'azione coperta.
+	BacklogRank: true,
 }
 
 func TestDutiesCoverOperationalPermissions(t *testing.T) {

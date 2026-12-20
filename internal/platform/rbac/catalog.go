@@ -13,6 +13,7 @@ type PermissionInfo struct {
 var permissionInfo = map[string]PermissionInfo{
 	ElementRead:    {Name: "Leggere gli elementi", Area: "Lavoro", Description: "Vede richieste, impatti, applicazioni e gli altri elementi dell'organizzazione. Senza, si vedono solo gli elementi in cui si ha un ruolo."},
 	ElementWrite:   {Name: "Creare e modificare elementi", Area: "Lavoro", Description: "Crea elementi, ne modifica i campi e li fa avanzare di fase dove il processo lo consente."},
+	BacklogRank:    {Name: "Ordinare il backlog", Area: "Lavoro", Description: "Cambia l'ordine degli elementi nel backlog dei team, senza pianificarli negli sprint né modificarli."},
 	CommentWrite:   {Name: "Commentare", Area: "Lavoro", Description: "Scrive commenti e allega file sugli elementi che può vedere."},
 	PortalSubmit:   {Name: "Aprire richieste dal portale", Area: "Lavoro", Description: "Apre nuove richieste e segue le proprie."},
 	FinanceRead:    {Name: "Vedere tariffe e costi", Area: "Finanza", Sensitive: true, Description: "Vede le tariffe del personale e le singole voci di costo (dati riservati, protetti anche nel database)."},

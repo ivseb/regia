@@ -3,7 +3,6 @@
 package itest
 
 import (
-	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -34,31 +33,84 @@ func TestScenarioOutsiderStoryHiddenFromCounts(t *testing.T) {
 	}
 }
 
-// S3: Giulia pianifica il team Mobile con un incarico di coordinamento e ordina il backlog solo di Web
-// con un incarico dedicato; ordinare Mobile è rifiutato: i due incarichi non si sommano.
+// Giulia pianifica il team Mobile con un ruolo che modifica gli elementi e ordina il backlog di Mobile
+// con il Coordinamento; ordina il backlog di Web solo con il compito «Ordinamento del backlog», che non
+// le fa pianificare né modificare. Tolto l'ordinamento al Coordinamento, Mobile non lo ordina più ma
+// lo pianifica ancora: i due poteri sono separati, e ogni rifiuto ha il suo motivo.
 func TestScenarioPlanningAndRankingDoNotAdd(t *testing.T) {
 	e := newTracEnv(t)
-	var rankRole string
-	if err := testDB.Owner.QueryRow(context.Background(), `select coalesce((select key from roles where tenant_id = $1 and key ~ 'rank|backlog|order' limit 1), '')`, e.tenantID).Scan(&rankRole); err != nil {
-		t.Fatal(err)
-	}
-	if rankRole == "" {
-		t.Skip("missing: nel catalogo non esiste un ruolo «ordina il backlog» distinto da «pianifica»: work.SetRank (internal/modules/work/board.go:788) e PlanInSprint (items.go:208) passano entrambi da workItem e canWork (work.go:264), quindi chi coordina un team ordina e pianifica allo stesso modo")
-	}
 	dept := spUnit(t, e, "Reparto canali", "department", "", "")
 	mobile, mobileKey := teamStory(t, e, "Mobile", dept, "Accesso biometrico")
-	_, mobileOther := teamStory(t, e, "Mobile due", dept, "Altra story")
-	webSpace := "WEB"
-	web := e.admin.do("POST", "/api/v1/work/spaces/"+webSpace+"/items", map[string]any{"type": "story", "title": "Pagina iniziale"}, http.StatusCreated)["key"].(string)
-	webOther := e.admin.do("POST", "/api/v1/work/spaces/"+webSpace+"/items", map[string]any{"type": "story", "title": "Pagina profilo"}, http.StatusCreated)["key"].(string)
-	sprint := e.admin.do("POST", "/api/v1/work/spaces/"+mobile+"/sprints", map[string]any{"title": "Sprint 1",
-		"start": time.Now().Format(time.DateOnly), "end": time.Now().AddDate(0, 0, 14).Format(time.DateOnly)}, http.StatusCreated)["key"].(string)
+	// item crea una story: dà la chiave e l'identificativo (che l'ordinamento vuole come riferimento).
+	item := func(space, title string) (string, string) {
+		out := e.admin.do("POST", "/api/v1/work/spaces/"+space+"/items", map[string]any{"type": "story", "title": title}, http.StatusCreated)
+		return out["key"].(string), out["id"].(string)
+	}
+	_, mobileOther := item(mobile, "Altra story")
+	const webSpace = "WEB"
+	web, webID := item(webSpace, "Pagina iniziale")
+	_, webOther := item(webSpace, "Pagina profilo")
+	sprintBody := map[string]any{"title": "Sprint 1", "start": time.Now().Format(time.DateOnly), "end": time.Now().AddDate(0, 0, 14).Format(time.DateOnly)}
+	mobileSprint := e.admin.do("POST", "/api/v1/work/spaces/"+mobile+"/sprints", sprintBody, http.StatusCreated)["key"].(string)
+	webSprint := e.admin.do("POST", "/api/v1/work/spaces/"+webSpace+"/sprints", sprintBody, http.StatusCreated)["key"].(string)
+	// Un ruolo d'unità che modifica gli elementi ma non li ordina.
+	spExec(t, `insert into roles (tenant_id, key, name, permissions, scopes) values ($1, 'planner_only', 'Pianificatore', array['element.read','element.write'], '{unit}')`, e.tenantID)
 	giulia := unitMember(t, e, "giulia")
+	spGrant(t, e, giulia.member, teamOf(t, e, mobile), "planner_only")
 	spGrant(t, e, giulia.member, teamOf(t, e, mobile), "unit_coordinate")
-	spGrant(t, e, giulia.member, teamOf(t, e, webSpace), rankRole)
+	spGrant(t, e, giulia.member, teamOf(t, e, webSpace), "unit_rank")
 
-	giulia.do("PUT", "/api/v1/work/elements/"+mobileKey+"/sprint", map[string]any{"sprint": sprint}, http.StatusOK)
-	giulia.do("PUT", "/api/v1/work/elements/"+web+"/rank", map[string]any{"after": webOther}, http.StatusOK)
-	giulia.do("PUT", "/api/v1/work/elements/"+mobileKey+"/rank", map[string]any{"after": mobileOther}, http.StatusForbidden)
-	giulia.do("PUT", "/api/v1/work/elements/"+web+"/sprint", map[string]any{"sprint": sprint}, http.StatusForbidden)
+	rank := func(key, after string) rawResp {
+		return giulia.doRaw("PUT", "/api/v1/work/elements/"+key+"/rank", map[string]any{"after": after})
+	}
+	plan := func(key, sprint string) rawResp {
+		return giulia.doRaw("PUT", "/api/v1/work/elements/"+key+"/sprint", map[string]any{"sprint": sprint})
+	}
+	denied := func(what string, r rawResp) {
+		t.Helper()
+		if r.status != http.StatusForbidden || !strings.Contains(r.body, `"code":"auth.forbidden"`) {
+			t.Fatalf("%s: atteso 403 auth.forbidden, ottenuto %d %s", what, r.status, r.body)
+		}
+	}
+
+	// Mobile: pianifica e ordina.
+	plan(mobileKey, mobileSprint).expect(t, http.StatusOK)
+	rank(mobileKey, mobileOther).expect(t, http.StatusOK)
+	// Web: ordina, ma non pianifica né modifica.
+	rank(web, webOther).expect(t, http.StatusOK)
+	denied("pianificare Web", plan(web, webSprint))
+	denied("modificare Web", giulia.doRaw("PATCH", "/api/v1/elements/"+webID, map[string]any{"title": "Altro titolo", "version": 1}))
+	// Il Coordinamento senza ordinamento: Mobile non si ordina più, si pianifica ancora.
+	spExec(t, `update roles set permissions = '{}' where tenant_id = $1 and key = 'unit_coordinate'`, e.tenantID)
+	denied("ordinare Mobile senza ordinamento", rank(mobileKey, mobileOther))
+	plan(mobileKey, mobileSprint).expect(t, http.StatusOK)
+}
+
+// Chi ordinava prima (editor sullo spazio, referente del team con il solo ruolo di lettura) continua a
+// ordinare; chi ha un ruolo senza ordinamento no, e il lettore nemmeno.
+func TestRankingKeepsWorkingForExistingRoles(t *testing.T) {
+	e := newTracEnv(t)
+	dept := spUnit(t, e, "Reparto canali", "department", "", "")
+	mobile, first := teamStory(t, e, "Mobile", dept, "Accesso biometrico")
+	second := e.admin.do("POST", "/api/v1/work/spaces/"+mobile+"/items", map[string]any{"type": "story", "title": "Seconda"}, http.StatusCreated)["id"].(string)
+	team := teamOf(t, e, mobile)
+	rank := func(u *user) rawResp {
+		return u.doRaw("PUT", "/api/v1/work/elements/"+first+"/rank", map[string]any{"after": second})
+	}
+
+	editor := unitMember(t, e, "edoardo")
+	spGrant(t, e, editor.member, team, "editor")
+	rank(editor).expect(t, http.StatusOK)
+
+	lead := unitMember(t, e, "rita")
+	spExec(t, `update org_units set manager_id = $2 where id = $1`, team, lead.member)
+	rank(lead).expect(t, http.StatusOK)
+
+	reader := unitMember(t, e, "lorenzo")
+	spGrant(t, e, reader.member, team, "unit_rank")
+	rank(reader).expect(t, http.StatusOK)
+	spExec(t, `update roles set permissions = '{element.read}' where tenant_id = $1 and key = 'unit_rank'`, e.tenantID)
+	if r := rank(reader); r.status != http.StatusForbidden {
+		t.Fatalf("senza ordinamento il compito non ordina: %d %s", r.status, r.body)
+	}
 }

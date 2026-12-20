@@ -29,6 +29,11 @@ const (
 	// DevsecopsGate: chiedere il gate di rilascio prima del deploy (POST /api/v1/devsecops/gate).
 	// Non è di sola lettura: ogni chiamata registra una decisione.
 	DevsecopsGate = "devsecops.gate"
+	// BacklogRank: ordinare il backlog di uno spazio di team (la posizione degli elementi nelle liste),
+	// senza pianificarli negli sprint né modificarli. È un permesso a sé: un'organizzazione può dare
+	// l'ordinamento a chi non pianifica, o toglierlo a chi pianifica. Lo hanno di partenza i ruoli che
+	// modificano gli elementi.
+	BacklogRank = "backlog.rank"
 )
 
 // Known sono i permessi esistenti (senza "*"): servono, per esempio, a scegliere
@@ -36,7 +41,7 @@ const (
 var Known = []string{
 	ElementRead, ElementWrite, CommentWrite, AuditRead, FinanceRead, FinanceWrite,
 	PortalSubmit, ProcessAdmin, ArchWrite, TenantAdmin, FieldsAdmin, ReleaseRead,
-	DevsecopsWrite, DevsecopsGate,
+	DevsecopsWrite, DevsecopsGate, BacklogRank,
 }
 
 // SystemRole è un ruolo creato con ogni nuovo tenant.
@@ -50,7 +55,7 @@ type SystemRole struct {
 var SystemRoles = []SystemRole{
 	{"tenant_admin", "Amministratore del tenant", []string{All}},
 	// L'editor corregge incidenti e vulnerabilità: li legge. Registro dei rischi e contratti no (rbac/reads.go).
-	{"editor", "Editor", []string{ElementRead, ElementWrite, CommentWrite, IncidentRead, VulnRead}},
+	{"editor", "Editor", []string{ElementRead, ElementWrite, BacklogRank, CommentWrite, IncidentRead, VulnRead}},
 	{"viewer", "Lettore", []string{ElementRead}},
 	// Il revisore legge anche la finanza (mai scrive): FinanceRead, non FinanceWrite (migrazione 0268 per i tenant esistenti).
 	{"auditor", "Auditor", []string{ElementRead, AuditRead, FinanceRead, RiskRead, IncidentRead, ProviderRead, VulnRead}},
@@ -59,8 +64,8 @@ var SystemRoles = []SystemRole{
 	{"finance", "Finanza", []string{ElementRead, FinanceRead, FinanceWrite, ProviderRead}}, // i contratti: costo e scadenze
 	{"requester", "Richiedente (portale)", []string{PortalSubmit, CommentWrite}},           // commenta solo ciò che vede
 	{"process_admin", "Amministratore di processo", []string{ElementRead, ProcessAdmin}},
-	{"architect", "Architetto", []string{ElementRead, ElementWrite, CommentWrite, ArchWrite, IncidentRead, ProviderRead, VulnRead}},
-	{"portfolio_manager", "Governo del portafoglio", []string{ElementRead, ElementWrite, CommentWrite, PortfolioAdmin, RiskRead}},
+	{"architect", "Architetto", []string{ElementRead, ElementWrite, BacklogRank, CommentWrite, ArchWrite, IncidentRead, ProviderRead, VulnRead}},
+	{"portfolio_manager", "Governo del portafoglio", []string{ElementRead, ElementWrite, BacklogRank, CommentWrite, PortfolioAdmin, RiskRead}},
 	// Membro di un team valutatore: legge, commenta per i chiarimenti, decide
 	// sulle valutazioni del suo team (il permesso di decidere viene dal gruppo del team).
 	{"assessor", "Valutatore", []string{ElementRead, CommentWrite}},
@@ -79,15 +84,18 @@ var UnitRoles = []SystemRole{
 	{"unit_delivery", "Sviluppo", nil},
 	{"unit_business", "Business", nil},
 	{"unit_test", "Collaudo", nil},
-	{"unit_coordinate", "Coordinamento", nil},
+	// Il coordinamento ordina il backlog dei team dell'unità; l'organizzazione può toglierglielo.
+	{"unit_coordinate", "Coordinamento", []string{BacklogRank}},
+	// Il solo ordinamento del backlog: legge gli elementi (non si ordina ciò che non si vede) e non scrive.
+	{"unit_rank", "Ordinamento del backlog", []string{ElementRead, BacklogRank}},
 }
 
 // ImplicitUnitRoles sono i ruoli che una persona ha su un'unità per il solo fatto di guidarla
 // (unit_manager) o di farne parte (il ruolo d'appartenenza dell'unità, di partenza contributor per
 // team e programmi). Valgono anche sulle sotto-unità.
 var ImplicitUnitRoles = []SystemRole{
-	{"unit_manager", "Responsabile d'unità", []string{ElementRead, ElementWrite, CommentWrite}},
-	{"contributor", "Collaboratore", []string{ElementRead, ElementWrite, CommentWrite}},
+	{"unit_manager", "Responsabile d'unità", []string{ElementRead, ElementWrite, BacklogRank, CommentWrite}},
+	{"contributor", "Collaboratore", []string{ElementRead, ElementWrite, BacklogRank, CommentWrite}},
 }
 
 // SupplierRole è il ruolo dell'affidamento: un'unità fornitore lo tiene su un'applicazione, con scadenza.
