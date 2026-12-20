@@ -332,6 +332,8 @@ export default {
   "work.newrequest.tbd": "— da definire —",
   "work.newrequest.owner": "Referente di business",
   "work.newrequest.unit": "Unità richiedente",
+  "work.newrequest.ownerUnit": "Unità responsabile",
+  "work.newrequest.ownerUnitHint": "La richiesta nasce in quest'unità: la vede e la segue chi ci lavora.",
   "work.newrequest.noUnit": "— nessuna —",
   "work.newrequest.driver": "Motivazione principale",
   "work.newrequest.desired": "Data desiderata di go-live",

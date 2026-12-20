@@ -3,6 +3,7 @@
 package itest
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -101,4 +102,36 @@ func TestNextMeetingOfOtherBodiesOnlyForOrgReaders(t *testing.T) {
 	if m := reader.do("GET", "/api/v1/todo", nil, http.StatusOK)["next_meeting"]; m != nil {
 		t.Fatalf("chi legge solo il reparto non riceve la seduta di un altro organo: %v", m)
 	}
+}
+
+// Chi modifica in una divisione apre richieste nella sua divisione: /me gliela propone, la richiesta nasce
+// con quell'unità responsabile (e richiedente) e lui la ritrova. Non senza unità, non in un'altra divisione,
+// non in un team: lì si lavora sugli elementi che ci sono.
+func TestDirectorOpensRequestsInDivision(t *testing.T) {
+	e := newTracEnv(t)
+	retail := spUnit(t, e, "Divisione retail", "division", "", "")
+	corporate := spUnit(t, e, "Divisione corporate", "division", "", "")
+	team := e.admin.do("POST", "/api/v1/teams", map[string]any{"name": "App retail", "parent_id": retail}, http.StatusCreated)["id"].(string)
+	director := unitMember(t, e, "direttrice")
+	spGrant(t, e, director.member, retail, "unit_delivery")
+
+	units := cList(cObj(director.do("GET", "/api/v1/me", nil, http.StatusOK)["active_tenant"])["request_units"])
+	if len(units) != 1 || cObj(units[0])["id"] != retail {
+		t.Fatalf("unità in cui la direttrice apre richieste: %v", units)
+	}
+	director.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Senza unità"}, http.StatusForbidden)
+	director.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Altra divisione", "unit_id": corporate}, http.StatusForbidden)
+	director.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Nel team", "unit_id": team}, http.StatusUnprocessableEntity)
+
+	r := director.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Carta prepagata per i giovani", "unit_id": retail}, http.StatusCreated)
+	el := cObj(director.do("GET", "/api/v1/elements/"+r["key"].(string), nil, http.StatusOK)["element"])
+	if el["unit_id"] != retail {
+		t.Fatalf("unità responsabile della richiesta: %v, attesa la divisione", el["unit_id"])
+	}
+	var requesting string
+	if err := testDB.Owner.QueryRow(context.Background(), `select requesting_unit_id::text from ext_demand where element_id = $1`, el["id"]).Scan(&requesting); err != nil || requesting != retail {
+		t.Fatalf("unità richiedente: %q %v", requesting, err)
+	}
+	// Chi modifica sull'organizzazione continua a crearle senza scegliere l'unità.
+	e.admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Dall'organizzazione"}, http.StatusCreated)
 }

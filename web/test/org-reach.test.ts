@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { opensGovernance, readsWholeOrg, writesWholeOrg } from "../src/orgReach.ts";
+import { createsRequests, opensGovernance, readsWholeOrg, writesWholeOrg } from "../src/orgReach.ts";
 import type { Me } from "../src/api.ts";
 
 const me = (permissions: string[], org?: string[]): Me =>
@@ -32,4 +32,17 @@ test("crea richieste e progetti chi modifica sull'organizzazione, non chi modifi
   assert.equal(writesWholeOrg(me(["element.read", "element.write"], [])), false);
   assert.equal(writesWholeOrg(me(["element.write"], ["element.write"])), true);
   assert.equal(writesWholeOrg(me(["*"], ["*"])), true);
+});
+
+test("apre richieste chi modifica sull'organizzazione o in una sua divisione, non chi modifica solo in un team", () => {
+  const director = {
+    active_tenant: {
+      permissions: ["element.write"],
+      org_permissions: [],
+      request_units: [{ id: "d", name: "Divisione" }],
+    },
+  } as unknown as Me;
+  assert.equal(createsRequests(director), true);
+  assert.equal(createsRequests(me(["element.write"], [])), false);
+  assert.equal(createsRequests(me(["element.write"], ["element.write"])), true);
 });

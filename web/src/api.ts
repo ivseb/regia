@@ -66,6 +66,8 @@ export type Me = {
     leads_team?: boolean;
     /** Guida almeno un'unità: vede «Organizzazione» per assegnare gli incarichi delegabili. */
     manages_units?: boolean;
+    /** Società, divisioni e reparti in cui apre richieste chi modifica solo per incarico su unità. */
+    request_units?: { id: string; name: string }[];
   } | null;
 };
 
@@ -453,6 +455,8 @@ export type NewRequest = {
   sponsor_id?: string;
   business_owner_id?: string;
   requesting_unit_id?: string;
+  /** Unità responsabile: la sceglie chi crea solo nelle sue unità (request_units di /me). */
+  unit_id?: string;
   driver?: string;
   is_mandatory?: boolean;
   regulatory_deadline?: string;

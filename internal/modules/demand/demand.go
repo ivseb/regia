@@ -221,6 +221,9 @@ type NewRequest struct {
 	SponsorID       string         `json:"sponsor_id"`
 	BusinessOwnerID string         `json:"business_owner_id"`
 	Fields          map[string]any `json:"fields"`
+	// UnitID: l'unità responsabile della richiesta. Chi modifica solo per incarico su unità la sceglie tra
+	// quelle che RequestUnits gli dà; chi modifica sull'organizzazione può lasciarla vuota.
+	UnitID string `json:"unit_id"`
 	Data
 }
 
@@ -264,8 +267,8 @@ func (d Data) validate() error {
 // Create apre una business request in bozza. Il richiedente è chi la crea; il demand
 // manager e il PMO sono i gruppi omonimi del tenant.
 func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in NewRequest) (*engine.Element, error) {
-	if !actor.Has("element.write") && !actor.Has("portal.submit") {
-		return nil, engine.ErrForbidden
+	if err := checkCreate(ctx, tx, actor, in.UnitID); err != nil {
+		return nil, err
 	}
 	if err := in.Data.validate(); err != nil {
 		return nil, err
@@ -275,6 +278,16 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 	})
 	if err != nil {
 		return nil, err
+	}
+	if in.UnitID != "" {
+		// Prima dei dati e del processo, così le regole del processo vedono l'unità responsabile.
+		if _, err := tx.Exec(ctx, `update elements set unit_id = $2 where id = $1`, el.ID, in.UnitID); err != nil {
+			return nil, err
+		}
+		el.UnitID = &in.UnitID
+		if in.Data.RequestingUnitID == nil {
+			in.Data.RequestingUnitID = &in.UnitID
+		}
 	}
 	if _, err := tx.Exec(ctx, `insert into ext_demand (tenant_id, element_id) values (app_tenant(), $1)`, el.ID); err != nil {
 		return nil, err

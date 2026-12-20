@@ -335,6 +335,8 @@ export default {
   "work.newrequest.tbd": "— to be defined —",
   "work.newrequest.owner": "Business owner",
   "work.newrequest.unit": "Requesting unit",
+  "work.newrequest.ownerUnit": "Responsible unit",
+  "work.newrequest.ownerUnitHint": "The request starts in this unit: the people who work there see and follow it.",
   "work.newrequest.noUnit": "— none —",
   "work.newrequest.driver": "Main driver",
   "work.newrequest.desired": "Desired go-live date",

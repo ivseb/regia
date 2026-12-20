@@ -14,6 +14,7 @@ import (
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/assignments"
 	"regia/internal/modules/continuity"
+	"regia/internal/modules/demand"
 	"regia/internal/modules/discovery"
 	"regia/internal/modules/risk"
 	"regia/internal/modules/testmgmt"
@@ -318,8 +319,12 @@ func (s *Server) decorateMe(ctx context.Context, p *auth.Principal, out *me) {
 			}
 		}
 		if p.MemberID != "" && !p.Can(rbac.TenantAdmin) {
-			out.Active.ManagesUnits, err = assignments.ManagesUnits(ctx, tx, p.MemberID)
+			if out.Active.ManagesUnits, err = assignments.ManagesUnits(ctx, tx, p.MemberID); err != nil {
+				return err
+			}
 		}
+		a := engine.Actor{MemberID: p.MemberID, Permissions: p.Permissions, Units: p.UnitPermissions}
+		out.Active.RequestUnits, err = demand.RequestUnits(ctx, tx, a)
 		return err
 	}); err != nil {
 		s.log.Warn("organi della persona non disponibili", "error", err, "request_id", requestID(ctx))

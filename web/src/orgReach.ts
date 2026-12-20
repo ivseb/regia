@@ -25,3 +25,9 @@ export function writesWholeOrg(me: Me | undefined): boolean {
   const perms = t?.org_permissions ?? t?.permissions ?? [];
   return perms.includes("*") || perms.includes("element.write");
 }
+
+/** Chi apre richieste: chi modifica sull'organizzazione, o chi modifica in una società, divisione o
+ * reparto (request_units), che sceglie l'unità responsabile. Il portale ha la sua strada. */
+export function createsRequests(me: Me | undefined): boolean {
+  return writesWholeOrg(me) || (me?.active_tenant?.request_units?.length ?? 0) > 0;
+}

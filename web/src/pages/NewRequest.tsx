@@ -6,6 +6,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, collab, type NewRequest as NewRequestBody } from "../api";
 import { PageHeader, useMe } from "../shell";
+import { writesWholeOrg } from "../orgReach";
 import { DRIVERS, ErrorNote, mainPath, useSingleSubmission } from "../ui";
 import { fieldsApi } from "../fieldsApi";
 import { useTypeNames } from "../typesApi";
@@ -39,14 +40,18 @@ export function NewRequest() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const tn = useTypeNames();
-  // Il server crea una richiesta solo con element.write o portal.submit: senza, una pagina che lo dice.
+  // Il server crea una richiesta con la modifica sull'organizzazione, con il portale, o nelle unità di
+  // request_units (chi modifica solo lì sceglie l'unità responsabile): senza, una pagina che lo dice.
   const me = useMe();
   const perms = me.data?.active_tenant?.permissions;
+  const unitChoices = writesWholeOrg(me.data) ? [] : (me.data?.active_tenant?.request_units ?? []);
   const [quick, setQuick] = useState(false);
   const [file, setFile] = useState<File>();
   const [partial, setPartial] = useState<{ key: string; error: unknown }>();
   const canAttach = perms?.some((k) => ["*", "element.write", "comment.write"].includes(k));
-  const canCreate = !perms || perms.includes("*") || perms.includes("element.write") || perms.includes("portal.submit");
+  const canCreate = !perms || writesWholeOrg(me.data) || perms.includes("portal.submit") || unitChoices.length > 0;
+  const [unitId, setUnitId] = useState("");
+  const ownerUnit = unitChoices.some((u) => u.id === unitId) ? unitId : (unitChoices[0]?.id ?? "");
   const [f, setF] = useState({
     title: "",
     description: "",
@@ -87,6 +92,7 @@ export function NewRequest() {
   const create = useSingleSubmission({
     mutationFn: () => {
       const body: NewRequestBody = { title: f.title, description: f.description, is_mandatory: f.is_mandatory };
+      if (ownerUnit) body.unit_id = ownerUnit;
       if (f.sponsor_id) body.sponsor_id = f.sponsor_id;
       if (f.business_owner_id) body.business_owner_id = f.business_owner_id;
       if (f.requesting_unit_id) body.requesting_unit_id = f.requesting_unit_id;
@@ -194,6 +200,17 @@ export function NewRequest() {
         <Field label={t("work.newrequest.need")} hint={t("work.newrequest.needHint")} wide>
           <textarea required={quick} className="field min-h-32" value={f.description} onChange={set("description")} />
         </Field>
+        {unitChoices.length > 0 && (
+          <Field label={t("work.newrequest.ownerUnit")} hint={t("work.newrequest.ownerUnitHint")}>
+            <Select className="field" required value={ownerUnit} onChange={(e) => setUnitId(e.target.value)}>
+              {unitChoices.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         {(!quick || !!f.sponsor_id || links.length > 0) && (
           <>
             <CreateAssistant

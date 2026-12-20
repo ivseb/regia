@@ -73,6 +73,8 @@ export default {
     "Nessuna regola della politica «{policy}» si applica a questo importo.",
   "errors.validation.demand.currency_code": "La valuta va indicata con il codice ISO 4217 di tre lettere maiuscole.",
   "errors.validation.demand.estimate_range": "Il massimo è minore del minimo.",
+  "errors.validation.demand.request_unit":
+    "Scegli una società, una divisione o un reparto attivo in cui puoi modificare.",
   "errors.validation.demand.period_both": "Indica sia il trimestre d'inizio sia quello di fine.",
   "errors.validation.demand.period_format": "Trimestre non valido.",
   "errors.validation.demand.period_range": "Il trimestre di fine viene prima di quello d'inizio.",

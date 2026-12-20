@@ -62,6 +62,7 @@ export default {
   "errors.validation.approval.no_rule_for_amount": "No rule of the policy “{policy}” applies to this amount.",
   "errors.validation.demand.currency_code": "Enter the currency as a three-letter uppercase ISO 4217 code.",
   "errors.validation.demand.estimate_range": "The maximum is lower than the minimum.",
+  "errors.validation.demand.request_unit": "Choose an active company, division or department where you can edit.",
   "errors.validation.demand.period_both": "Enter both the start and the end quarter.",
   "errors.validation.demand.period_format": "Invalid quarter.",
   "errors.validation.demand.period_range": "The end quarter comes before the start quarter.",

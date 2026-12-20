@@ -10,7 +10,7 @@ import { api, collab, orgApi, type Element, type TransitionView } from "./api";
 import { searchEntities } from "./entities";
 import { ErrorNote, titleParts } from "./ui";
 import { moduleOn, pathVisible } from "./modules";
-import { opensGovernance, readsWholeOrg, writesWholeOrg } from "./orgReach";
+import { createsRequests, opensGovernance, readsWholeOrg, writesWholeOrg } from "./orgReach";
 import { navPages } from "./nav";
 import { createKinds, useCurrentKey, useKindLabel, type CreateKind, type PaletteStart } from "./shortcuts";
 import { tr } from "./i18n/core";
@@ -227,8 +227,8 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     const match = (...xs: (string | undefined)[]) => !q || xs.some((x) => x && x.toLowerCase().includes(q));
     const out: Item[] = [];
     const canWrite = perms.includes("*") || perms.includes("element.write");
-    // Creare richieste, progetti e change vuole la modifica sull'organizzazione: chi modifica solo nelle
-    // sue unità lavora sugli elementi che ci sono, e il server rifiuterebbe la creazione.
+    // Creare progetti e change vuole la modifica sull'organizzazione: chi modifica solo nelle sue unità
+    // lavora sugli elementi che ci sono. Le richieste seguono createsRequests (orgReach.ts).
     const orgWrite = writesWholeOrg(me);
     const wholeOrg = readsWholeOrg(me);
     // Azioni: prima quelle sull'elemento aperto.
@@ -293,7 +293,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       }
     }
     if (only === "phase") return out;
-    const canCreate = orgWrite && pathVisible(me, "/requests/new");
+    const canCreate = createsRequests(me) && pathVisible(me, "/requests/new");
     const newReq = tn.create("business_request", "Richiesta");
     if (canCreate && match(newReq.toLowerCase(), t("palette.kw.new"))) {
       out.push({

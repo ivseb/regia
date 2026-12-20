@@ -27,6 +27,7 @@ import {
   type ItemAction,
 } from "./shortcuts";
 import { useWorkTypes } from "./typesApi";
+import { writesWholeOrg } from "./orgReach";
 import { startVisita, VISITA_STEPS } from "./visita";
 import { DOCS_COME_FUNZIONA } from "./help";
 
@@ -221,15 +222,19 @@ export function CreateDialog({
   }, [current]);
 
   const isWork = isWorkKind(current);
-  const spaceList = isWork
-    ? workSpaces.map((s) => ({ key: s.key, name: `${s.key} · ${s.name}` }))
-    : current === "document"
-      ? docSpaces.map((s) => ({ key: s.key, name: s.name }))
-      : current === "test_case"
-        ? testSpaces.map((s) => ({ key: s.key, name: `${s.key} · ${s.name}` }))
-        : [];
+  // Chi crea richieste solo nelle sue unità sceglie l'unità responsabile, come nel modulo completo.
+  const requestUnits = current === "request" && !writesWholeOrg(me) ? (me?.active_tenant?.request_units ?? []) : [];
+  const spaceList = requestUnits.length
+    ? requestUnits.map((u) => ({ key: u.id, name: u.name }))
+    : isWork
+      ? workSpaces.map((s) => ({ key: s.key, name: `${s.key} · ${s.name}` }))
+      : current === "document"
+        ? docSpaces.map((s) => ({ key: s.key, name: s.name }))
+        : current === "test_case"
+          ? testSpaces.map((s) => ({ key: s.key, name: `${s.key} · ${s.name}` }))
+          : [];
   const [plan, setPlan] = useState("");
-  const withSpace = isWork || current === "document" || current === "test_case";
+  const withSpace = isWork || current === "document" || current === "test_case" || requestUnits.length > 0;
   // La segnalazione di un rischio ha il suo modulo (descrizione, categoria, valutazione): si apre quello.
   const report = current === "risk_report";
   const spaceKey = spaceList.some((s) => s.key === space) ? space : (spaceList[0]?.key ?? "");
@@ -243,7 +248,11 @@ export function CreateDialog({
       const text = description.trim();
       switch (current) {
         case "request": {
-          const el = await api.createRequest({ title: name, description: text });
+          const el = await api.createRequest({
+            title: name,
+            description: text,
+            ...(requestUnits.length ? { unit_id: spaceKey } : {}),
+          });
           qc.invalidateQueries({ queryKey: ["ai-status"] });
           return { key: el.key };
         }
@@ -337,9 +346,11 @@ export function CreateDialog({
               <span className="label">
                 {isWork
                   ? t("keyboard.create.space")
-                  : current === "test_case"
-                    ? t("keyboard.createKinds.testSpace")
-                    : t("keyboard.create.docSpace")}
+                  : requestUnits.length
+                    ? t("work.newrequest.ownerUnit")
+                    : current === "test_case"
+                      ? t("keyboard.createKinds.testSpace")
+                      : t("keyboard.create.docSpace")}
               </span>
               <Select value={spaceKey} onChange={(e) => setSpace(e.target.value)}>
                 {spaceList.map((s) => (

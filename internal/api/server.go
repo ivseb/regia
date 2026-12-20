@@ -816,6 +816,8 @@ type activeTenant struct {
 	// ManagesUnits: la persona guida almeno un'unità. Il menu le dà «Organizzazione», dove assegna gli
 	// incarichi delegabili del suo sottoalbero.
 	ManagesUnits bool `json:"manages_units,omitempty"`
+	// RequestUnits: dove apre richieste chi modifica solo per incarico su unità (demand/request_units.go).
+	RequestUnits []demand.RequestUnit `json:"request_units,omitempty"`
 }
 
 func meView(p *auth.Principal) me {

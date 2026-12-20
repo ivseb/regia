@@ -8,7 +8,7 @@ import type { Key } from "./i18n/core";
 import { useTypeNames } from "./typesApi";
 import type { Me } from "./api";
 import { isAuditorProfile, moduleOn, pathVisible } from "./modules";
-import { writesWholeOrg } from "./orgReach";
+import { createsRequests, writesWholeOrg } from "./orgReach";
 
 /** Nome di ogni tipo creabile: quello del tenant (Configurazione → Tipi), con un ripiego. */
 export function useKindLabel(): (k: CreateKind) => string {
@@ -60,10 +60,11 @@ export function createKinds(me: Me | undefined | null, workKinds: CreateKind[] =
   if (!me?.active_tenant || isAuditorProfile(me)) return [];
   const has = (...ps: string[]) => perms.includes("*") || ps.some((p) => perms.includes(p));
   const out: CreateKind[] = [];
-  // Richieste, segnalazioni e incidenti nascono nell'organizzazione: servono i permessi lì. Il lavoro dei
-  // team basta modificarlo nelle proprie unità (gli spazi senza scrittura li filtra keyboard.tsx).
+  // Segnalazioni e incidenti nascono nell'organizzazione: servono i permessi lì. Una richiesta la apre
+  // anche chi modifica in una sua divisione (orgReach.ts); il lavoro dei team basta modificarlo nelle
+  // proprie unità (gli spazi senza scrittura li filtra keyboard.tsx).
   const orgWrite = writesWholeOrg(me);
-  if (orgWrite && pathVisible(me, "/requests/new")) out.push("request");
+  if (createsRequests(me) && pathVisible(me, "/requests/new")) out.push("request");
   if (has("element.write") && moduleOn(me, "work")) out.push(...workKinds);
   if (moduleOn(me, "knowledge")) out.push("document");
   if (moduleOn(me, "grc") && has("risk.admin")) out.push("risk");
