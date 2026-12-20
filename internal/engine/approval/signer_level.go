@@ -26,10 +26,9 @@ import (
 //
 // Il livello trovato si fotografa sul passo all'apertura: una riorganizzazione successiva non cambia
 // chi doveva firmare, finché chi amministra non chiede di ricalcolarlo (RecomputeSigners). Le
-// sostituzioni e la separazione dei compiti si applicano dopo, a ogni livello: se al livello trovato
-// tutte le persone sono escluse (per esempio l'unico Security è chi ha chiesto l'approvazione) il passo
-// resta fermo col motivo di sempre e non si risale oltre, perché saltare un livello vorrebbe dire
-// scegliere chi firma al posto di chi ha il ruolo più vicino.
+// sostituzioni e la separazione dei compiti si applicano dopo: se al livello trovato nessuno può firmare
+// (per esempio l'unico Security è chi ha chiesto l'approvazione) il passo sale al livello sopra
+// (signer_climb.go).
 
 // signerLevel è il livello fotografato sul passo: Level è element, unit, unit_sub o org; UnitID l'unità
 // per unit e unit_sub.
@@ -94,11 +93,15 @@ func (s *Service) RecomputeSigners(ctx context.Context, tx pgx.Tx, actor engine.
 	if !found {
 		return engine.InvalidCode("validation.approval.recompute_nobody", "id", "nessuno ha più il ruolo: assegnalo prima di ricalcolare")
 	}
-	if _, err := tx.Exec(ctx, `update approval_steps set approver_level = $2, approver_level_unit_id = $3 where id = $1`,
+	if _, err := tx.Exec(ctx, `update approval_steps set approver_level = $2, approver_level_unit_id = $3,
+		approver_level_from = null, approver_level_from_unit_id = null where id = $1`,
 		stepID, after.Level, sqlval.Nullable(after.UnitID)); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", st.requestID); err != nil {
+		return err
+	}
+	if err := climbBlockedSteps(ctx, tx, actor, st.requestID); err != nil {
 		return err
 	}
 	return audit.Append(ctx, tx, audit.Event{Action: "approval.step.recompute_signers", EntityType: "approval_step", EntityID: stepID,

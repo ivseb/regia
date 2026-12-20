@@ -138,6 +138,9 @@ func (s *Service) CloseTogether(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", reqID); err != nil {
 			return false, err
 		}
+		if err := climbBlockedSteps(ctx, tx, actor, reqID); err != nil {
+			return false, err
+		}
 		if err := s.recordPartial(ctx, tx, actor, elementID, reqID, stage, note, covered, remaining); err != nil {
 			return false, err
 		}

@@ -422,6 +422,9 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", reqID); err != nil {
 		return "", false, err
 	}
+	if err := climbBlockedSteps(ctx, tx, actor, reqID); err != nil {
+		return "", false, err
+	}
 	if err := notify.ApprovalActive(ctx, tx, actor.MemberID, reqID, 0); err != nil {
 		return "", false, err
 	}
@@ -950,6 +953,9 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 			if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", reqID); err != nil {
 				return err
 			}
+			if err := climbBlockedSteps(ctx, tx, actor, reqID); err != nil {
+				return err
+			}
 			return notify.ApprovalActive(ctx, tx, actor.MemberID, reqID, active)
 		}
 		outcome = "approved"
@@ -1035,6 +1041,10 @@ type StepView struct {
 	Missing   int      `json:"missing,omitempty"`
 	Everyone  bool     `json:"everyone,omitempty"`
 	YouSigned bool     `json:"you_signed,omitempty"`
+	// ClimbedFrom: il passo è salito da questo livello (element, unit, unit_sub) perché lì nessuno poteva
+	// firmare (signer_climb.go); ClimbedFromUnit è il nome dell'unità di quel livello.
+	ClimbedFrom     string  `json:"climbed_from,omitempty"`
+	ClimbedFromUnit *string `json:"climbed_from_unit,omitempty"`
 }
 
 type RequestView struct {
@@ -1106,8 +1116,9 @@ func (s *Service) views(ctx context.Context, tx pgx.Tx, actor engine.Actor, wher
 			         left join groups ag on ag.tenant_id = a.tenant_id and ag.id = a.group_id
 			         where a.tenant_id = st.tenant_id and a.step_id = st.id), '')),
 			       st.decision, st.comment, st.conditions, d.display_name, st.decided_at,
-			       coalesce(b.inline_decision, true)
+			       coalesce(b.inline_decision, true), coalesce(st.approver_level_from, ''), fu.name
 			from approval_steps st
+			left join org_units fu on fu.tenant_id = st.tenant_id and fu.id = st.approver_level_from_unit_id
 			left join members m on m.tenant_id = st.tenant_id and m.id = st.approver_member_id
 			left join governance_bodies b on b.tenant_id = st.tenant_id and b.id = st.approver_body_id
 			left join roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
@@ -1119,7 +1130,8 @@ func (s *Service) views(ctx context.Context, tx pgx.Tx, actor engine.Actor, wher
 		}
 		steps, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (StepView, error) {
 			var v StepView
-			err := r.Scan(&v.ID, &v.Ordinal, &v.Approver, &v.Decision, &v.Comment, &v.Conditions, &v.DecidedBy, &v.DecidedAt, &v.InlineDecision)
+			err := r.Scan(&v.ID, &v.Ordinal, &v.Approver, &v.Decision, &v.Comment, &v.Conditions, &v.DecidedBy, &v.DecidedAt, &v.InlineDecision,
+				&v.ClimbedFrom, &v.ClimbedFromUnit)
 			return v, err
 		})
 		if err != nil {

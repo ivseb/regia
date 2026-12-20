@@ -121,7 +121,6 @@ func TestScenarioSignerClimbsThreeLevels(t *testing.T) {
 // Chi ha preparato l'oggetto ed è l'unico a poter firmare a quel livello non firma (separazione dinamica) e
 // il passo passa al livello sopra: qui il Security del team è chi invia la richiesta, quindi firma quello del reparto.
 func TestScenarioPreparerOnlySignerGoesUp(t *testing.T) {
-	t.Skip("missing: il livello si sceglie senza guardare le esclusioni e il passo resta fermo sul Security escluso, senza salire al reparto")
 	s := newSignerScene(t)
 	secDept := s.e.addPerson("secdept", tenant.MemberInput{Roles: []string{"viewer"}})
 	s.assignSecurity(s.team, s.e.users["dm1"])
@@ -135,7 +134,37 @@ func TestScenarioPreparerOnlySignerGoesUp(t *testing.T) {
 		lv, un := s.level(t, step)
 		t.Fatalf("il Security del reparto non ha il passo in casella (livello fotografato %q %q)", lv, un)
 	}
+	if lv, un := s.level(t, step); lv != "unit_sub" || un != s.dept {
+		t.Fatalf("livello dopo la salita: %q %q, atteso il reparto", lv, un)
+	}
+	shown := s.e.users["admin"].do("GET", "/api/v1/elements/"+id, nil, http.StatusOK)["approvals"].([]any)[0].(map[string]any)["steps"].([]any)[0].(map[string]any)
+	if shown["climbed_from"] != "unit" || shown["climbed_from_unit"] == nil {
+		t.Fatalf("il passo deve dire da dove è salito: %v %v", shown["climbed_from"], shown["climbed_from_unit"])
+	}
+	var audited int
+	if err := testDB.Owner.QueryRow(context.Background(), `select count(*) from audit_log where tenant_id = $1 and action = 'approval.step.climbed' and entity_id = $2`,
+		s.e.ten.TenantID, step).Scan(&audited); err != nil || audited != 1 {
+		t.Fatalf("registro della salita: %d (%v)", audited, err)
+	}
 	secDept.do("POST", "/api/v1/approvals/steps/"+step+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
+}
+
+// Con il controllo di copertura attivo, l'invio non si rifiuta se al livello più vicino firma solo chi invia
+// ma al livello sopra c'è chi può firmare: il passo salirà lì.
+func TestScenarioCoverageSeesClimb(t *testing.T) {
+	s := newSignerScene(t)
+	secDept := s.e.addPerson("secdept", tenant.MemberInput{Roles: []string{"viewer"}})
+	s.assignSecurity(s.team, s.e.users["dm1"])
+	s.assignSecurity(s.dept, secDept)
+	if _, err := testDB.Owner.Exec(context.Background(), `insert into responsibility_rules (tenant_id, rules) values ($1, '{"coverage": true}')
+		on conflict (tenant_id) do update set rules = excluded.rules`, s.e.ten.TenantID); err != nil {
+		t.Fatal(err)
+	}
+	id := s.request(t, "Firma con carta")
+	s.e.move("dm1", id, "Approvazione", "")
+	if !s.inInbox(secDept, id) {
+		t.Fatal("il passo doveva aprirsi e salire al Security del reparto")
+	}
 }
 
 func scenarioDay(n int) string { return time.Now().AddDate(0, 0, n).Format("2006-01-02") }
@@ -180,7 +209,6 @@ func TestScenarioSubstituteWhoPreparedDoesNotSign(t *testing.T) {
 	if s.inInbox(anna, own) {
 		t.Fatal("Anna non deve avere in casella l'oggetto che ha preparato")
 	}
-	t.Skip("missing: il passo resta sul Security del reparto (escluso) e non sale alla direzione; vedi TestScenarioPreparerOnlySignerGoesUp")
 	if !s.inInbox(secDiv, own) {
 		t.Fatal("il passo doveva passare al Security della direzione")
 	}

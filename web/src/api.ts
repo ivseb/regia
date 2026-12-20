@@ -209,6 +209,9 @@ export type Step = {
   signed?: string[];
   missing?: number;
   you_signed?: boolean;
+  /** Il passo è salito da questo livello perché lì nessuno poteva firmare (engine/approval/signer_climb.go). */
+  climbed_from?: "element" | "unit" | "unit_sub";
+  climbed_from_unit?: string | null;
 };
 export type ApprovalRequest = {
   id: string;

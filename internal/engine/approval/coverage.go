@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Route contiene i destinatari nell'ordine stabilito dalla regola applicabile.
@@ -214,10 +215,10 @@ func destination(ctx context.Context, tx pgx.Tx, element, requester string, a Ap
 	case a.Role != "":
 		d.Kind = "role"
 		d.Role = a.Role
-		d.Label, err = roleDisplayName(ctx, tx, a.Role)
-		if err == nil {
-			ids, _, err = engine.RoleHolders(ctx, tx, element, []string{a.Role})
+		if d.Label, err = roleDisplayName(ctx, tx, a.Role); err != nil {
+			return d, err
 		}
+		return roleDestination(ctx, tx, d, element, requester, excluded)
 	case a.Group != "":
 		d.Kind = "group"
 		d.Label, _, err = engine.GroupWho(ctx, tx, a.Group)
@@ -231,13 +232,55 @@ func destination(ctx context.Context, tx pgx.Tx, element, requester string, a Ap
 	if err != nil {
 		return d, err
 	}
+	return d, countDestination(ctx, tx, &d, ids, requester, excluded, a.Body == "")
+}
+
+// roleDestination: chi ha il ruolo al livello più vicino; se lì nessuno può firmare, il primo livello sopra
+// dove qualcuno può, come farà il passo una volta aperto (signer_climb.go).
+func roleDestination(ctx context.Context, tx pgx.Tx, d Destination, element, requester string, excluded []string) (Destination, error) {
+	rows, err := tx.Query(ctx, `select l.ord, h.member_id::text from roles ro
+		cross join lateral role_signer_levels($1::uuid, ro.key) l
+		cross join lateral signer_holders($1::uuid, ro.id, l.level, l.unit_id) h(member_id)
+		where ro.key = $2 order by l.ord, 2`, sqlval.Nullable(element), d.Role)
+	if err != nil {
+		return d, err
+	}
+	var levels [][]string
+	last := -2
+	var ord int
+	var id string
+	if _, err := pgx.ForEachRow(rows, []any{&ord, &id}, func() error {
+		if ord != last || len(levels) == 0 {
+			levels, last = append(levels, nil), ord
+		}
+		levels[len(levels)-1] = append(levels[len(levels)-1], id)
+		return nil
+	}); err != nil {
+		return d, err
+	}
+	if len(levels) == 0 {
+		return d, countDestination(ctx, tx, &d, nil, requester, excluded, true)
+	}
+	base := d
+	for _, ids := range levels {
+		d = base
+		d.Names, d.Substitutes = []string{}, []string{}
+		if err := countDestination(ctx, tx, &d, ids, requester, excluded, true); err != nil || !d.Gap {
+			return d, err
+		}
+	}
+	return d, nil
+}
+
+// countDestination conta chi può firmare tra ids (e i loro sostituti, se withSubstitutes) e chi ne è escluso.
+func countDestination(ctx context.Context, tx pgx.Tx, d *Destination, ids []string, requester string, excluded []string, withSubstitutes bool) error {
 	rows, err := tx.Query(ctx, `with direct as (select id from members where id::text=any($1::text[]) and status='active')
  select m.id::text,m.display_name,m.id in (select id from direct)
  from members m where m.status='active' and (m.id in(select id from direct) or
  ($2 and m.id in(select to_member_id from delegations where from_member_id in(select id from direct)
- and scope in ('all','approvals') and now() between valid_from and valid_to))) order by 2,1`, ids, a.Body == "")
+ and scope in ('all','approvals') and now() between valid_from and valid_to))) order by 2,1`, ids, withSubstitutes)
 	if err != nil {
-		return d, err
+		return err
 	}
 	var id, name string
 	var direct bool
@@ -262,7 +305,7 @@ func destination(ctx context.Context, tx pgx.Tx, element, requester string, a Ap
 		return nil
 	})
 	d.Gap = len(d.eligible) < max(1, d.Quorum)
-	return d, err
+	return err
 }
 
 func checkCoverage(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, rule Rule) error {

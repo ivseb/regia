@@ -17,4 +17,8 @@ export default {
   "reassign.confirm": "Reassign",
   "reassign.cancel": "Cancel",
   "reassign.note": "Reassigned from {from} to {to} on {date} ({by}): “{reason}”",
+  "reassign.climbed.unit":
+    "Moved up from “{unit}”: nobody there with the role could sign, because they prepared the item, requested the approval or decided another step, themselves or through their substitute.",
+  "reassign.climbed.element":
+    "Moved up from the item: whoever holds the role on the item could not sign, because they prepared it, requested the approval or decided another step, themselves or through their substitute.",
 } satisfies Translation<typeof it>;

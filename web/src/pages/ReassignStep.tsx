@@ -1,6 +1,7 @@
 // Riassegnare un passo di approvazione fermo, dalla scheda Approvazioni della richiesta (ElementSections.tsx).
 // Chi amministra l'iter sceglie una persona precisa e scrive perché; il passo resta con la riga
-// «Riassegnato da … a … il …» (internal/engine/approval/reassign.go, reassignApi.ts).
+// «Riassegnato da … a … il …» (internal/engine/approval/reassign.go, reassignApi.ts). Qui anche la riga del
+// passo salito di livello perché nessuno poteva firmare (internal/engine/approval/signer_climb.go).
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { Step } from "../api";
@@ -24,6 +25,21 @@ export function ReassignedNote({ step }: { step: Step }) {
         by: step.reassigned_by ?? "?",
         reason: step.reassign_reason ?? "",
       })}
+    </p>
+  );
+}
+
+/** La riga sotto un passo salito di livello: da dove e perché (separazione dei compiti). */
+export function ClimbedNote({ step }: { step: Step }) {
+  const t = useT();
+  if (!step.climbed_from) return null;
+  const text =
+    step.climbed_from === "element"
+      ? t("reassign.climbed.element")
+      : t("reassign.climbed.unit", { unit: step.climbed_from_unit ?? "?" });
+  return (
+    <p className="m-0 pl-4 md:pl-7 text-[12.5px] text-muted [overflow-wrap:anywhere]" data-testid="passo-salito">
+      {text}
     </p>
   );
 }

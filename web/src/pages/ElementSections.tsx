@@ -10,7 +10,7 @@ import { useT } from "../i18n/react";
 import { Avatar } from "../moduleIcon";
 import { lookup, type Key, type Params } from "../i18n/core";
 import { loc } from "../i18n/format";
-import { ReassignStep, ReassignedNote } from "./ReassignStep";
+import { ClimbedNote, ReassignStep, ReassignedNote } from "./ReassignStep";
 import { RecomputeSigners } from "./RecomputeSigners";
 import { RemindApproval, WithdrawApproval } from "./WithdrawApproval";
 import type { ApprovalRequestMore } from "../approvalsApi";
@@ -325,6 +325,7 @@ function StepRow({
           {step.conditions ? t("work.elementsections.conditionsText", { text: step.conditions }) : step.comment}
         </p>
       )}
+      <ClimbedNote step={step} />
       <ReassignedNote step={step} />
       {/* Il passo aspetta un organo: la prenotazione della sua prossima finestra sta qui. */}
       {!done && !withdrawn && (

@@ -4,6 +4,7 @@ import type it from "../it/settings-separation-audit";
 
 export default {
   "settings.audit.action.approval.step.recompute_signers": "Signers of a step recalculated",
+  "settings.audit.action.approval.step.climbed": "Step moved up a level because nobody there could sign",
   "settings.audit.action.role.separation_mode": "Rule on incompatible roles changed",
   "settings.audit.action.role.incompatibility": "Incompatible roles updated",
 } satisfies Translation<typeof it>;

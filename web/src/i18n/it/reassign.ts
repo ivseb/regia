@@ -16,4 +16,8 @@ export default {
   "reassign.confirm": "Riassegna",
   "reassign.cancel": "Annulla",
   "reassign.note": "Riassegnato da {from} a {to} il {date} ({by}): «{reason}»",
+  "reassign.climbed.unit":
+    "Salito da «{unit}»: lì nessuno con il ruolo poteva firmare, perché ha preparato l'oggetto, ha chiesto l'approvazione o ne ha deciso un altro passo, da sé o tramite il sostituto.",
+  "reassign.climbed.element":
+    "Salito dall'oggetto: chi ha il ruolo sull'oggetto non poteva firmare, perché l'ha preparato, ha chiesto l'approvazione o ne ha deciso un altro passo, da sé o tramite il sostituto.",
 } satisfies Source;
