@@ -63,7 +63,8 @@ func (f kbFiles) Open(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 }
 
 func (f kbFiles) Store(ctx context.Context, tx pgx.Tx, actor engine.Actor, pageID, name string, r io.Reader) (string, error) {
-	if !collab.CanUpload(actor) {
+	// Le pagine dei documenti non hanno un'unità responsabile: vale il permesso sull'organizzazione.
+	if !collab.CanUpload(actor, nil) {
 		return "", engine.ErrForbidden
 	}
 	blob, err := f.s.collab.Files.Put(r, f.s.collab.MaxUpload, name)

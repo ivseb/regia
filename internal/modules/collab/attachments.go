@@ -72,20 +72,23 @@ func (s *Service) listAttachmentsWhere(ctx context.Context, tx pgx.Tx, actor eng
 	return out, rows.Err()
 }
 
-// CanUpload: serve comment.write o element.write, oltre alla lettura dell'elemento.
-func CanUpload(actor engine.Actor) bool {
-	return actor.Has(permCommentWrite) || actor.Has(permElementWrite)
+// CanUpload: serve comment.write o element.write, oltre alla lettura dell'elemento; sull'organizzazione
+// o sull'unità dell'elemento (unitID), come per commentare e modificare. Senza unità vale solo
+// l'organizzazione.
+func CanUpload(actor engine.Actor, unitID *string) bool {
+	u := sqlval.Deref(unitID)
+	return actor.HasOn(permCommentWrite, u) || actor.HasOn(permElementWrite, u)
 }
 
 // PrepareUpload verifica, prima di ricevere il file, che l'attore possa allegare
 // all'elemento; restituisce l'id dell'elemento.
 func (s *Service) PrepareUpload(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (string, error) {
-	if !CanUpload(actor) {
-		return "", engine.ErrForbidden
-	}
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return "", err
+	}
+	if !CanUpload(actor, el.UnitID) {
+		return "", engine.ErrForbidden
 	}
 	return el.ID, nil
 }
@@ -93,12 +96,12 @@ func (s *Service) PrepareUpload(ctx context.Context, tx pgx.Tx, actor engine.Act
 // SaveAttachment registra i metadati di un file già salvato su disco.
 // commentID (facoltativo) lega l'allegato a un proprio commento dello stesso elemento.
 func (s *Service) SaveAttachment(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, commentID, name string, b Blob) (*Attachment, error) {
-	if !CanUpload(actor) {
-		return nil, engine.ErrForbidden
-	}
 	el, err := s.eng.Get(ctx, tx, actor, elementID)
 	if err != nil {
 		return nil, err
+	}
+	if !CanUpload(actor, el.UnitID) {
+		return nil, engine.ErrForbidden
 	}
 	if commentID != "" {
 		var ok bool

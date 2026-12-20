@@ -10,7 +10,7 @@ import (
 
 // Ogni compito d'unità dato su un reparto (non solo su un programma) fa leggere il lavoro del reparto e
 // niente fuori: chi ha solo il compito apre la story del reparto, non quella di un altro reparto. Sviluppo
-// modifica, Business e Collaudo commentano, Lettura legge soltanto.
+// modifica, Business e Collaudo commentano (e allegano), Lettura legge soltanto.
 func TestUnitTasksReadTheirUnitOnly(t *testing.T) {
 	e := newTracEnv(t)
 	payments, marketing := spUnit(t, e, "Reparto pagamenti", "department", "", ""), spUnit(t, e, "Reparto marketing", "department", "", "")
@@ -45,6 +45,12 @@ func TestUnitTasksReadTheirUnitOnly(t *testing.T) {
 		if got := comment.status == http.StatusCreated; got != c.comment {
 			t.Fatalf("%s: commento %d %s", c.task, comment.status, comment.body)
 		}
+		// Allega chi commenta o modifica, con il permesso sull'unità come sull'organizzazione.
+		want := http.StatusForbidden
+		if c.comment || c.write {
+			want = http.StatusCreated
+		}
+		u.upload("/api/v1/elements/"+inside+"/attachments", "nota-"+c.task+".txt", []byte("Nota"), "", want)
 	}
 
 	// La pagina dei ruoli conta gli incarichi dati sulle unità: senza, il compito sembra non averlo nessuno.
