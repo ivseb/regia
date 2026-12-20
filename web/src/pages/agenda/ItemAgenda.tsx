@@ -11,16 +11,19 @@ import { collab } from "../../api";
 import { ErrorNote, SectionTitle, useSingleSubmission } from "../../ui";
 import { Select } from "../../select";
 import { useT } from "../../i18n/react";
+import { opensGovernance } from "../../orgReach";
 import { agendaApi, AGENDA_KEYS, type Booking, type Slot, type SlotsBody } from "../../agendaApi";
 import { Chip } from "../TodoParts";
 import { BookingAttachments, DeadlineOutcome, bytesOf, dayOf, slotWhen } from "./parts";
 
 /** Ci sono organi prenotabili? Serve alla scheda per decidere se mostrarsi. */
 export function useBookableBodies() {
+  const me = useMe().data;
   return useQuery({
     queryKey: ["agenda", "slots", "open"],
     queryFn: () => agendaApi.slots({ open: true }),
-    enabled: moduleOn(useMe().data, "demand"),
+    // Le date libere degli organi le legge chi apre «Organi e sedute» (orgReach.ts), come il server.
+    enabled: moduleOn(me, "demand") && opensGovernance(me),
     staleTime: 60_000,
   });
 }

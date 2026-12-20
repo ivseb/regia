@@ -5,6 +5,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../api";
 import { pathOn, pathVisible } from "../modules";
+import { readsWholeOrg } from "../orgReach";
 import { useMe } from "../shell";
 import { ErrorNote } from "../ui";
 import { tr as t } from "../i18n/core";
@@ -43,10 +44,9 @@ export function useScope() {
   const me = useMe().data;
   const q = useQuery({
     queryKey: ["scope", me?.active_tenant?.member_id],
-    enabled:
-      !!me?.active_tenant &&
-      pathVisible(me, "/releases") &&
-      me.active_tenant.permissions.some((p) => p === "*" || p === "element.read"),
+    // I piani di rilascio seguono le applicazioni di tutta l'organizzazione: come la voce «Rilasci» del
+    // menu, li legge chi legge l'organizzazione.
+    enabled: !!me?.active_tenant && pathVisible(me, "/releases") && readsWholeOrg(me),
     queryFn: () => call<{ plans: Plan[]; manage: boolean }>("GET", "/devsecops/scope"),
     staleTime: 20000,
     retry: false,

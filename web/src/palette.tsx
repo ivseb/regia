@@ -10,6 +10,7 @@ import { api, collab, orgApi, type Element, type TransitionView } from "./api";
 import { searchEntities } from "./entities";
 import { ErrorNote, titleParts } from "./ui";
 import { moduleOn, pathVisible } from "./modules";
+import { opensGovernance, readsWholeOrg, writesWholeOrg } from "./orgReach";
 import { navPages } from "./nav";
 import { createKinds, useCurrentKey, useKindLabel, type CreateKind, type PaletteStart } from "./shortcuts";
 import { tr } from "./i18n/core";
@@ -226,6 +227,10 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     const match = (...xs: (string | undefined)[]) => !q || xs.some((x) => x && x.toLowerCase().includes(q));
     const out: Item[] = [];
     const canWrite = perms.includes("*") || perms.includes("element.write");
+    // Creare richieste, progetti e change vuole la modifica sull'organizzazione: chi modifica solo nelle
+    // sue unità lavora sugli elementi che ci sono, e il server rifiuterebbe la creazione.
+    const orgWrite = writesWholeOrg(me);
+    const wholeOrg = readsWholeOrg(me);
     // Azioni: prima quelle sull'elemento aperto.
     const d = detail.data;
     if (d && current) {
@@ -288,7 +293,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       }
     }
     if (only === "phase") return out;
-    const canCreate = (perms.includes("*") || perms.includes("element.write")) && pathVisible(me, "/requests/new");
+    const canCreate = orgWrite && pathVisible(me, "/requests/new");
     const newReq = tn.create("business_request", "Richiesta");
     if (canCreate && match(newReq.toLowerCase(), t("palette.kw.new"))) {
       out.push({
@@ -300,7 +305,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       });
     }
     // «Nuovo change»: il riquadro si apre nel calendario dei change; lo vede chi può registrarlo (change/create.go).
-    const canNewChange = (canWrite || perms.includes("release.manage")) && pathVisible(me, "/change/calendar");
+    const canNewChange = (orgWrite || perms.includes("release.manage")) && pathVisible(me, "/change/calendar");
     if (canNewChange && match(t("palette.act.newChange").toLowerCase(), t("palette.kw.newChange"))) {
       out.push({
         id: "new-change",
@@ -311,8 +316,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       });
     }
     // «Nuovo progetto»: fuori dal menu, resta qui e nella testata dei progetti.
-    const canNewProject =
-      canWrite && perms.some((p) => p === "*" || p === "element.read") && pathVisible(me, "/projects/new");
+    const canNewProject = (orgWrite || perms.includes("projects.plan")) && pathVisible(me, "/projects/new");
     const newProject = tn.create("project", "Progetto");
     if (canNewProject && match(newProject.toLowerCase(), t("palette.kw.new"))) {
       out.push({
@@ -481,8 +485,9 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       ],
       [t("palette.page.dashboard"), "/dashboard"],
       [t("palette.page.roadmap"), "/roadmap"],
-      [t("shell.menu.portfolio"), "/control-room"],
-      [t("palette.page.governance"), "/governance"],
+      // Le pagine che contano tutta l'organizzazione solo a chi la legge, come nel menu (nav.ts).
+      ...(wholeOrg ? ([[t("shell.menu.portfolio"), "/control-room"]] as typeof pages) : []),
+      ...(opensGovernance(me) ? ([[t("palette.page.governance"), "/governance"]] as typeof pages) : []),
       [t("palette.page.approvals"), "/approvals"],
       [t("palette.page.reviews"), "/assessments"],
       [t("palette.page.verify"), "/requirements"],
@@ -499,7 +504,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       [t("palette.page.deps"), "/architecture/dependencies"],
       [t("palette.page.rationalization"), "/architecture/rationalization"],
       [t("palette.page.diagrams"), "/architecture/diagrams"],
-      ...(seesRiskArea(perms) || me?.active_tenant?.own_risks
+      ...(wholeOrg && (seesRiskArea(perms) || me?.active_tenant?.own_risks)
         ? ([
             [t("palette.page.risks"), "/risks"],
             [t("palette.page.incidents"), "/risks", { tab: "incidents" }],
@@ -508,26 +513,34 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       ...(reads(perms, "provider.read")
         ? ([[t("palette.page.providers"), "/risks", { tab: "providers" }]] as typeof pages)
         : []),
-      [t("palette.page.devsecops"), "/devsecops"],
-      [t("panels.cru.palette"), "/devsecops/dashboard"],
-      [t("panels.sviluppo"), "/devsecops/development"],
-      [t("environments.palette"), "/devsecops/environments"],
-      [t("environments.elenco.palette"), "/devsecops/environments", { view: "installations" }],
-      [t("palette.page.dora"), "/devsecops/metrics"],
-      ...(reads(perms, "vuln.read") || me?.active_tenant?.leads_team
-        ? ([[t("palette.page.vulns"), "/devsecops/vulnerabilities"]] as typeof pages)
+      ...(wholeOrg
+        ? ([
+            [t("palette.page.devsecops"), "/devsecops"],
+            [t("panels.cru.palette"), "/devsecops/dashboard"],
+            [t("panels.sviluppo"), "/devsecops/development"],
+            [t("environments.palette"), "/devsecops/environments"],
+            [t("environments.elenco.palette"), "/devsecops/environments", { view: "installations" }],
+            [t("palette.page.dora"), "/devsecops/metrics"],
+            ...(reads(perms, "vuln.read") || me?.active_tenant?.leads_team
+              ? ([[t("palette.page.vulns"), "/devsecops/vulnerabilities"]] as typeof pages)
+              : []),
+            [t("palette.page.adherence"), "/settings/devsecops/policy", { tab: "adherence" }],
+          ] as typeof pages)
         : []),
-      [t("palette.page.adherence"), "/settings/devsecops/policy", { tab: "adherence" }],
       [t("palette.page.profile"), "/profile"],
       [t("palette.page.timesheet"), "/time"],
-      [t("palette.page.timeReport"), "/time/report"],
-      [t("palette.page.timeTeam"), "/time/team"],
+      ...(wholeOrg
+        ? ([
+            [t("palette.page.timeReport"), "/time/report"],
+            [t("palette.page.timeTeam"), "/time/team"],
+          ] as typeof pages)
+        : []),
     ];
     const has = (...ps: string[]) => perms.includes("*") || ps.some((p) => perms.includes(p));
     if (has("grc.read", "grc.admin")) pages.push([t("palette.page.compliance"), "/compliance"]);
     if (has("finance.read")) pages.push([t("palette.page.finance"), "/finance"]);
     if (has("element.read")) pages.push([tr("budget.nav.treePalette"), "/budget"]);
-    if (has("portal.submit", "element.write")) pages.push([t("palette.page.portal"), "/portal"]);
+    if (has("portal.submit") || orgWrite) pages.push([t("palette.page.portal"), "/portal"]);
     if (hasLists) pages.push([t("shell.menu.lists.title"), "/lists"]);
     for (const [label, to, search] of pages) {
       if (match(label) && pathVisible(me, to))

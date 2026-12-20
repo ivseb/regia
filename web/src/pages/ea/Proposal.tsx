@@ -4,6 +4,8 @@ import { Link } from "@tanstack/react-router";
 import { useT } from "../../i18n/react";
 import { eaApi, type DiagramAction, type DiagramLayout, type DiagramView, type GraphNode } from "../../eaApi";
 import { ErrorNote } from "../../ui";
+import { useMe } from "../../shell";
+import { readsWholeOrg } from "../../orgReach";
 import { Select } from "../../select";
 import type { Pos } from "./graphModel";
 
@@ -118,9 +120,12 @@ export function RecordPanel({
 
 export function RelatedDiagrams({ refKey, via }: { refKey: string; via?: boolean }) {
   const t = useT();
+  // I diagrammi dell'architettura sono dell'organizzazione: li legge chi la legge tutta, come il server.
+  const wholeOrg = readsWholeOrg(useMe().data);
   const q = useQuery({
     queryKey: ["ea", "related", refKey],
     queryFn: () => eaApi.relatedDiagrams(refKey),
+    enabled: wholeOrg,
     staleTime: 60000,
     retry: false,
   });

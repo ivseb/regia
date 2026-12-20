@@ -1,7 +1,7 @@
 // Voci della barra laterale: dai permessi, dai moduli accesi del tenant e dal profilo di menu
 // (revisore) esce l'elenco delle sezioni. La palette ⌘K usa le stesse regole (modules.ts).
 import type { Me } from "./api";
-import { readsWholeOrg } from "./orgReach";
+import { readsWholeOrg, writesWholeOrg } from "./orgReach";
 import { managesAny } from "./ownersModel";
 import { tr } from "./i18n/core";
 import { pathVisible } from "./modules";
@@ -84,6 +84,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
   const has = (...ps: string[]) => perms.includes("*") || ps.some((p) => perms.includes(p));
   // Graduatoria, campagne e sedute contano tutta l'organizzazione: chi legge solo alcune unità non le apre.
   const readsAll = readsWholeOrg(me);
+  // Creare richieste e progetti vuole la modifica sull'organizzazione (il server rifiuta gli altri).
+  const writesAll = writesWholeOrg(me);
   const committees = !!me?.active_tenant?.committees || has("tenant.admin");
 
   const demand: NavItem[] = [
@@ -118,9 +120,9 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     // Le code «Le mie approvazioni», «Le mie valutazioni» e «Da verificare» sono ora in «Da fare»: le pagine
     // restano raggiungibili dall'indirizzo e rimandano lì.
     // Chi non può scrivere (per esempio il revisore) non vede le voci che servono a creare o a registrare.
-    ...(has("element.write") ? [{ to: "/requests/new", label: names.create("business_request", "Richiesta") }] : []),
+    ...(writesAll ? [{ to: "/requests/new", label: names.create("business_request", "Richiesta") }] : []),
     // Portale del richiedente (piano, passo 14): per vedere ciò che vedono i richiedenti.
-    ...(has("portal.submit", "element.write")
+    ...(has("portal.submit") || writesAll
       ? [
           {
             to: "/portal",
@@ -136,7 +138,9 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
   const projects: NavItem[] = has("element.read")
     ? [
         { to: "/projects", label: names.plural("project", tr("shell.nav.projects")) },
-        ...(has("element.write") ? [{ to: "/projects/new", label: names.create("project", "Progetto") }] : []),
+        ...(writesAll || has("projects.plan")
+          ? [{ to: "/projects/new", label: names.create("project", "Progetto") }]
+          : []),
       ]
     : [];
 

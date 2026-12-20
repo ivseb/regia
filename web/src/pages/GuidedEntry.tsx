@@ -5,6 +5,7 @@ import { useMe } from "../shell";
 import { useT } from "../i18n/react";
 import { call } from "../api";
 import { moduleOn } from "../modules";
+import { writesWholeOrg } from "../orgReach";
 import { ErrorNote } from "../ui";
 
 const Desk = lazy(() => import("./GuidedDesk"));
@@ -15,8 +16,10 @@ export type GuideIndex = {
 function useIndex() {
   const { data: me } = useMe();
   const active = me?.active_tenant;
+  // Come per il server (guidedEnabled): portale o modifica sull'organizzazione, non solo su un'unità.
   const enabled =
-    moduleOn(me, "demand") && !!active?.permissions.some((p) => ["*", "portal.submit", "element.write"].includes(p));
+    moduleOn(me, "demand") &&
+    (!!active?.permissions.some((p) => ["*", "portal.submit"].includes(p)) || writesWholeOrg(me));
   return useQuery({
     queryKey: ["guided", active?.tenant_id, active?.member_id],
     enabled,
