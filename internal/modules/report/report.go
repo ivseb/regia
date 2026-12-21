@@ -20,6 +20,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/planning"
+	"regia/internal/modules/report/internal/reportsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
@@ -74,8 +75,8 @@ type clock struct {
 }
 
 func (s *Service) clock(ctx context.Context, tx pgx.Tx) (clock, error) {
-	var tz string
-	if err := tx.QueryRow(ctx, `select coalesce((select default_timezone from tenants where id = app_tenant()), 'Europe/Rome')`).Scan(&tz); err != nil {
+	tz, err := reportsql.New(tx).TenantTimezone(ctx)
+	if err != nil {
 		return clock{}, err
 	}
 	loc, err := time.LoadLocation(tz)
@@ -155,19 +156,16 @@ func defaultSettings(ctx context.Context, tx pgx.Tx) Settings {
 // GetSettings legge le impostazioni del tenant (quelle di default se mancano).
 func GetSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
 	st := defaultSettings(ctx, tx)
-	var reg []byte
-	var at time.Time
-	err := tx.QueryRow(ctx, `select frequency, reminder_days, phases, regulatory, updated_at from report_settings`).
-		Scan(&st.Frequency, &st.ReminderDays, &st.Phases, &reg, &at)
+	row, err := reportsql.New(tx).GetReportSettings(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return st, nil
 	}
 	if err != nil {
 		return st, err
 	}
-	st.UpdatedAt = &at
+	st.Frequency, st.ReminderDays, st.Phases, st.UpdatedAt = row.Frequency, int(row.ReminderDays), row.Phases, &row.UpdatedAt
 	st.Regulatory = nil
-	if err := json.Unmarshal(reg, &st.Regulatory); err != nil {
+	if err := json.Unmarshal(row.Regulatory, &st.Regulatory); err != nil {
 		return st, err
 	}
 	if st.Phases == nil {
@@ -270,16 +268,13 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		st.Regulatory = out
 	}
 	reg, _ := json.Marshal(st.Regulatory)
-	if _, err := tx.Exec(ctx, `insert into report_settings (tenant_id, frequency, reminder_days, phases, regulatory, updated_by, updated_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, now())
-		on conflict (tenant_id) do update set frequency = excluded.frequency, reminder_days = excluded.reminder_days,
-			phases = excluded.phases, regulatory = excluded.regulatory, updated_by = excluded.updated_by, updated_at = now()`,
-		st.Frequency, st.ReminderDays, st.Phases, reg, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := reportsql.New(tx).PutReportSettings(ctx, reportsql.PutReportSettingsParams{Frequency: st.Frequency,
+		ReminderDays: int32(st.ReminderDays), Phases: st.Phases, Regulatory: reg, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return st, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "report.settings.update", EntityType: "report_settings",
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"frequency": st.Frequency, "reminder_days": st.ReminderDays, "phases": len(st.Phases), "regulatory": len(st.Regulatory)}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "report.settings.update", EntityType: "report_settings",
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		settingsAudit{Frequency: st.Frequency, ReminderDays: st.ReminderDays, Phases: len(st.Phases), Regulatory: len(st.Regulatory)}); err != nil {
 		return st, err
 	}
 	return s.Settings(ctx, tx, actor)

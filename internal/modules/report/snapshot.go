@@ -2,7 +2,6 @@ package report
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"math"
 	"sort"
@@ -12,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/report/internal/reportsql"
 	"regia/internal/platform/calendar"
 )
 
@@ -196,86 +196,18 @@ func (s *Service) snapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, e
 		v := round1(*sn.Cost.ConsumptionPct)
 		sn.Cost.ConsumptionPct = &v
 	}
-	var cpi, spi *float64
-	var evAt *time.Time
-	err = tx.QueryRow(ctx, `select s.cpi::float8, s.spi::float8, s.period_end from ext_project p
-		join ev_snapshots s on s.tenant_id = p.tenant_id and s.element_id = p.element_id
-		where p.element_id = $1 and p.ev_enabled and s.period_end <= $2 order by s.period_end desc limit 1`, el.ID, asOf).Scan(&cpi, &spi, &evAt)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	if err := fillEarnedValue(ctx, tx, el.ID, asOf, &sn.Cost); err != nil {
 		return nil, err
 	}
-	if cpi != nil {
-		v := math.Round(*cpi*100) / 100
-		sn.Cost.CPI = &v
-	}
-	if spi != nil {
-		v := math.Round(*spi*100) / 100
-		sn.Cost.SPI = &v
-	}
-	sn.Cost.EVAsOf = dayPtr(evAt)
 
 	// --- Valutazioni in ritardo (della richiesta e dei suoi impatti).
-	rows, err := tx.Query(ctx, `select coalesce(e.ref, ''), e.title, rt.name, x.due_on, x.mandatory
-		from ext_review x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		join org_units rt on rt.tenant_id = x.tenant_id and rt.id = x.unit_id
-		where x.request_id = $1 and x.stage in ('submitted', 'exam') and x.due_on < $2
-		order by x.due_on, e.number`, el.ID, asOf)
-	if err != nil {
-		return nil, err
-	}
-	var lr LateReview
-	var due time.Time
-	if _, err := pgx.ForEachRow(rows, []any{&lr.Key, &lr.Title, &lr.Team, &due, &lr.Mandatory}, func() error {
-		r := lr
-		r.Due = day(due)
-		r.LateDays = calendar.Late(due, asOf)
-		sn.ReviewsLate = append(sn.ReviewsLate, r)
-		return nil
-	}); err != nil {
+	if sn.ReviewsLate, err = lateReviews(ctx, tx, el.ID, asOf); err != nil {
 		return nil, err
 	}
 
 	// --- Impatti bloccati: attendono un impatto in ritardo, hanno una valutazione
 	// obbligatoria in ritardo o un esito negativo.
-	rows, err = tx.Query(ctx, `
-		with imp as (
-			select e.id, coalesce(e.ref, '') as key, ap.title as app
-			from delivery_impacts x
-			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-			join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			where x.request_id = $1 and coalesce(o.category, '') not in ('done', 'cancelled')
-		)
-		select imp.key, imp.app, 'attende ' || coalesce(p.ref, '') || ', in ritardo dal ' || to_char(p.due_at, 'DD/MM/YYYY')
-		from imp
-		join relations rel on rel.source_id = imp.id
-		join relation_types rt on rt.tenant_id = rel.tenant_id and rt.id = rel.type_id and rt.key = 'depends_on'
-		join elements p on p.tenant_id = rel.tenant_id and p.id = rel.target_id and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
-		join spaces ps on ps.tenant_id = p.tenant_id and ps.id = p.space_id
-		left join options po on po.tenant_id = p.tenant_id and po.id = p.state_id
-		where coalesce(po.category, '') not in ('done', 'cancelled') and p.due_at < $2
-		union all
-		select imp.key, imp.app, 'valutazione ' || rt.name || ' in ritardo (scadeva il ' || to_char(x.due_on, 'DD/MM/YYYY') || ')'
-		from imp join ext_review x on x.impact_id = imp.id
-		join org_units rt on rt.tenant_id = x.tenant_id and rt.id = x.unit_id
-		where x.mandatory and x.stage in ('submitted', 'exam') and x.due_on < $2
-		union all
-		select imp.key, imp.app, 'esito negativo della valutazione ' || rt.name
-		from imp join ext_review x on x.impact_id = imp.id
-		join org_units rt on rt.tenant_id = x.tenant_id and rt.id = x.unit_id
-		where x.stage = 'concluded' and x.outcome_polarity = 'negative' and x.superseded_by is null
-		order by 1, 3`, el.ID, asOf)
-	if err != nil {
-		return nil, err
-	}
-	var bi BlockedImpact
-	if _, err := pgx.ForEachRow(rows, []any{&bi.Key, &bi.Application, &bi.Reason}, func() error {
-		sn.ImpactsBlocked = append(sn.ImpactsBlocked, bi)
-		return nil
-	}); err != nil {
+	if sn.ImpactsBlocked, err = blockedImpacts(ctx, tx, el.ID, asOf); err != nil {
 		return nil, err
 	}
 
@@ -439,22 +371,8 @@ func (s *Service) prefillText(ctx context.Context, tx pgx.Tx, el *engine.Element
 
 	// Fatte nel periodo: impatti rilasciati e cambi di fase della richiesta.
 	b.Reset()
-	rows, err := tx.Query(ctx, `
-		select '- ' || coalesce(e.ref, '') || ' ' || ap.title || ': ' || coalesce(o.name, '')
-		from delivery_impacts x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where x.request_id = $1 and o.category = 'done' and e.resolved_at >= $2 and e.resolved_at < $3
-		union all
-		select '- passaggio a «' || (a.added->>'name') || '» il ' || to_char(a.created_at, 'DD/MM/YYYY')
-		from activities a where a.element_id = $1 and a.kind = 'state' and a.created_at >= $2 and a.created_at < $3`,
-		el.ID, from, to.AddDate(0, 0, 1))
-	if err != nil {
-		return sec, err
-	}
-	lines, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	q := reportsql.New(tx)
+	lines, err := q.RequestDoneLines(ctx, reportsql.RequestDoneLinesParams{RequestID: el.ID, FromAt: &from, ToAt: new(to.AddDate(0, 0, 1))})
 	if err != nil {
 		return sec, err
 	}
@@ -462,22 +380,7 @@ func (s *Service) prefillText(ctx context.Context, tx pgx.Tx, el *engine.Element
 
 	// Prossime: impatti aperti che iniziano o finiscono nel prossimo periodo.
 	next := addPeriod(to, freq)
-	rows, err = tx.Query(ctx, `
-		select '- ' || coalesce(e.ref, '') || ' ' || ap.title
-		       || case when e.start_at > $2 then ': inizio il ' || to_char(e.start_at, 'DD/MM/YYYY')
-		               else ': fine prevista il ' || to_char(e.due_at, 'DD/MM/YYYY') end
-		from delivery_impacts x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where x.request_id = $1 and coalesce(o.category, '') not in ('done', 'cancelled')
-		  and ((e.start_at > $2 and e.start_at <= $3) or (e.due_at > $2 and e.due_at <= $3))
-		order by coalesce(e.start_at, e.due_at), e.number`, el.ID, to, next)
-	if err != nil {
-		return sec, err
-	}
-	if lines, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+	if lines, err = q.RequestNextLines(ctx, reportsql.RequestNextLinesParams{RequestID: el.ID, FromAt: &to, ToAt: &next}); err != nil {
 		return sec, err
 	}
 	sec.Next = strings.Join(lines, "\n")

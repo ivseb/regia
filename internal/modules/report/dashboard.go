@@ -13,6 +13,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/finance"
+	"regia/internal/modules/report/internal/reportsql"
 	"regia/internal/platform/rbac"
 )
 
@@ -182,8 +183,7 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	var unit, driver *string
 	var from, to *time.Time
 	if f.Unit = strings.TrimSpace(f.Unit); f.Unit != "" {
-		var name string
-		err := tx.QueryRow(ctx, `select name from org_units where lower(name) = lower($1) or id::text = $1 limit 1`, f.Unit).Scan(&name)
+		name, err := reportsql.New(tx).UnitNameByRef(ctx, f.Unit)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.NotFound("unit", "", "unità «%s» inesistente", f.Unit)
 		}
@@ -320,17 +320,14 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	d.Units = []Slice{}
-	rows, err = tx.Query(ctx, `select id::text, name from org_units where not archived order by name`)
+	units, err := reportsql.New(tx).ActiveUnits(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var id, name string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &name}, func() error {
-		d.Units = append(d.Units, Slice{Key: id, Label: name})
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, u := range units {
+		d.Units = append(d.Units, Slice{Key: u.ID, Label: u.Name})
 	}
+	var name string
 
 	// --- Semafori degli ultimi status report (richieste aperte nel perimetro).
 	if err := s.rag(ctx, tx, d, reqCTE, args, q, c.today); err != nil {
@@ -676,8 +673,7 @@ func (s *Service) Layout(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]
 	if !actor.HasSomewhere(rbac.ElementRead) {
 		return nil, engine.ErrForbidden
 	}
-	var raw []byte
-	err := tx.QueryRow(ctx, `select layout from dashboards where owner_id = $1 and name = $2`, actor.MemberID, layoutName).Scan(&raw)
+	raw, err := reportsql.New(tx).GetDashboardLayout(ctx, reportsql.GetDashboardLayoutParams{OwnerID: actor.MemberID, Name: layoutName})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
@@ -714,7 +710,7 @@ func (s *Service) SaveLayout(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	for _, p := range Panels {
 		known[p.Key] = true
 	}
-	clean := []map[string]any{}
+	clean := []panelChoice{}
 	seen := map[string]bool{}
 	for _, p := range in {
 		if !known[p.Key] {
@@ -724,12 +720,10 @@ func (s *Service) SaveLayout(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			continue
 		}
 		seen[p.Key] = true
-		clean = append(clean, map[string]any{"key": p.Key, "visible": p.Visible})
+		clean = append(clean, panelChoice{Key: p.Key, Visible: p.Visible})
 	}
 	raw, _ := json.Marshal(clean)
-	if _, err := tx.Exec(ctx, `insert into dashboards (tenant_id, name, owner_id, layout) values (app_tenant(), $1, $2, $3)
-		on conflict (tenant_id, owner_id, name) where owner_id is not null do update set layout = excluded.layout, updated_at = now()`,
-		layoutName, actor.MemberID, raw); err != nil {
+	if err := reportsql.New(tx).SaveDashboardLayout(ctx, reportsql.SaveDashboardLayoutParams{Name: layoutName, OwnerID: actor.MemberID, Layout: raw}); err != nil {
 		return nil, err
 	}
 	return s.Layout(ctx, tx, actor)
@@ -757,6 +751,9 @@ const dashSelect = `select e.id, e.number, e.title, e.state_id, e.created_at, e.
 // 120.000 richieste: da 1,2 s a meno di 0,4 s, benchmark 2026-11-24). In una transazione di sola lettura
 // (chi amministra vede l'organizzazione come un'altra persona) una tabella non si può creare: il perimetro
 // diventa una CTE materializzata, calcolata in ogni query.
+//
+// Per questo le query del cruscotto che leggono «req» restano SQL testuale e non passano da sqlc: il prefisso
+// cambia a runtime (tabella temporanea o CTE) e la tabella temporanea non esiste quando le query si verificano.
 func dashPerimeter(ctx context.Context, tx pgx.Tx, args []any, scope []string) (string, error) {
 	if scope != nil && len(scope) == 0 {
 		return "", engine.ErrForbidden // un perimetro vuoto non vuol dire «tutto»

@@ -269,6 +269,8 @@ linters:
             - regia/internal/modules/demand$ # Il portale precompila le richieste e le collega alle campagne aperte.
             - regia/internal/modules/finance$ # I prospetti economici rispettano la valuta e i permessi di lettura finanziaria.
             - regia/internal/modules/planning$ # Le viste del progetto riportano il piano e i carichi di lavoro.
+            - regia/internal/modules/report/internal/reportsql$ # Stato di avanzamento, cruscotto, indicatori, misure e promemoria.
+            - regia/internal/modules/report/internal/portalsql$ # Portale: richieste, bozze, catalogo, chiarimenti, allegati e chiusura.
         requirements:
           list-mode: lax
           files: ["${base-path}/internal/modules/requirements/*.go"]

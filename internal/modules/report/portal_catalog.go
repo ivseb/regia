@@ -14,6 +14,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/demand"
+	"regia/internal/modules/report/internal/portalsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -145,39 +146,40 @@ func (e *Entry) portalType() PortalType {
 }
 
 func (s *Service) storedEntries(ctx context.Context, tx pgx.Tx) ([]Entry, bool, error) {
-	rows, err := tx.Query(ctx, `select id::text, key, label, description, category, icon, type_key, position, active,
-		coalesce(group_id::text, ''), form, draft, published_at,
-		coalesce((select m.display_name from members m where m.tenant_id = portal_entries.tenant_id and m.id = published_by), '') from portal_entries order by position, lower(label), key`)
+	rows, err := portalsql.New(tx).StoredEntries(ctx)
 	if err != nil {
 		return nil, false, err
 	}
-	out := []Entry{}
-	var e Entry
-	var form, draft []byte
-	if _, err := pgx.ForEachRow(rows, []any{&e.ID, &e.Key, &e.Label, &e.Description, &e.Category, &e.Icon, &e.Type, &e.Position, &e.Active,
-		&e.GroupID, &form, &draft, &e.PublishedAt, &e.PublishedBy}, func() error {
-		x := e
-		x.Form, x.Draft = EntryForm{}, nil
-		if len(form) > 0 {
-			if err := json.Unmarshal(form, &x.Form); err != nil {
-				return err
-			}
+	out := make([]Entry, 0, len(rows))
+	for _, r := range rows {
+		e, err := storedEntry(r)
+		if err != nil {
+			return nil, false, err
 		}
-		normalizeForm(&x.Form)
-		if len(draft) > 0 && string(draft) != "null" {
-			d := EntryForm{}
-			if err := json.Unmarshal(draft, &d); err != nil {
-				return err
-			}
-			normalizeForm(&d)
-			x.Draft = &d
-		}
-		out = append(out, x)
-		return nil
-	}); err != nil {
-		return nil, false, err
+		out = append(out, e)
 	}
 	return out, len(out) > 0, nil
+}
+
+// storedEntry legge il modulo pubblicato e la bozza (jsonb) di una voce salvata.
+func storedEntry(r portalsql.StoredEntriesRow) (Entry, error) {
+	e := Entry{ID: r.ID, Key: r.Key, Label: r.Label, Description: r.Description, Category: r.Category, Icon: r.Icon, Type: r.TypeKey,
+		Position: r.Position, Active: r.Active, GroupID: sqlval.Deref(r.GroupID), PublishedAt: r.PublishedAt, PublishedBy: sqlval.Deref(r.PublishedBy)}
+	if len(r.Form) > 0 {
+		if err := json.Unmarshal(r.Form, &e.Form); err != nil {
+			return e, err
+		}
+	}
+	normalizeForm(&e.Form)
+	if len(r.Draft) > 0 && string(r.Draft) != "null" {
+		d := EntryForm{}
+		if err := json.Unmarshal(r.Draft, &d); err != nil {
+			return e, err
+		}
+		normalizeForm(&d)
+		e.Draft = &d
+	}
+	return e, nil
 }
 
 // loadPortal: la configurazione del portale con i tipi delle voci e il catalogo (salvato, o quello di sempre).
@@ -242,9 +244,7 @@ func (s *Service) entryFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, k
 }
 
 func (s *Service) inGroup(ctx context.Context, tx pgx.Tx, actor engine.Actor, groupID string) (bool, error) {
-	var in bool
-	err := tx.QueryRow(ctx, `select $2::uuid in (select member_groups($1))`, actor.MemberID, groupID).Scan(&in)
-	return in, err
+	return portalsql.New(tx).InGroup(ctx, portalsql.InGroupParams{GroupID: groupID, MemberID: actor.MemberID})
 }
 
 // ---------------------------------------------------------------------------
@@ -410,6 +410,8 @@ func emptyValue(v any) bool {
 	return false
 }
 
+// I campi personalizzati sono scelti dall'utente nel catalogo: per questo i loro valori viaggiano in mappe.
+//
 // checkEntryData: i campi della bozza devono essere quelli del modulo; quelli nascosti dalla condizione si scartano
 // e i visibili obbligatori vanno compilati. Restituisce i campi da salvare nell'elemento.
 func (s *Service) checkEntryData(ctx context.Context, tx pgx.Tx, e *Entry, d Draft) (map[string]any, error) {
@@ -505,6 +507,7 @@ func (s *Service) route(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *
 	if err != nil {
 		return err
 	}
+	q := portalsql.New(tx)
 	for _, r := range routes {
 		c, err := engine.ParseCondition(r.When)
 		if err != nil || !c.Eval(facts) {
@@ -514,8 +517,8 @@ func (s *Service) route(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *
 		if r.Role != "" {
 			member, group := "", r.GroupID
 			if r.TeamID != "" {
-				var lead *string
-				if err := tx.QueryRow(ctx, `select manager_id::text from org_units where id = $1 and not archived`, r.TeamID).Scan(&lead); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				lead, err := q.TeamLead(ctx, r.TeamID)
+				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 					return err
 				}
 				if lead != nil {
@@ -533,17 +536,16 @@ func (s *Service) route(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *
 			if name == "" {
 				continue
 			}
-			if _, err := tx.Exec(ctx, `insert into tags (tenant_id, name) values (app_tenant(), $1) on conflict do nothing`, name); err != nil {
+			if err := q.InsertTag(ctx, name); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(ctx, `insert into element_tags (tenant_id, element_id, tag_id)
-				select app_tenant(), $1, id from tags where owner_id is null and lower(name) = lower($2) on conflict do nothing`, el.ID, name); err != nil {
+			if err := q.TagElement(ctx, portalsql.TagElementParams{ElementID: el.ID, Name: name}); err != nil {
 				return err
 			}
 			note = append(note, name)
 		}
 		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "rule", "portal_routing",
-			map[string]any{"rule": "Instradamento del portale", "action": "assign_role", "note": strings.Join(note, ", ")}, nil); err != nil {
+			routingRule{Rule: "Instradamento del portale", Action: "assign_role", Note: strings.Join(note, ", ")}, nil); err != nil {
 			return err
 		}
 	}
@@ -566,18 +568,6 @@ type CatalogConfig struct {
 	CanEdit bool `json:"can_edit"`
 }
 
-func (s *Service) namedList(ctx context.Context, tx pgx.Tx, q string) ([]NamedField, error) {
-	rows, err := tx.Query(ctx, q)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[NamedField])
-	if out == nil {
-		out = []NamedField{}
-	}
-	return out, err
-}
-
 func (s *Service) CatalogConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*CatalogConfig, error) {
 	scope, err := engine.RequireAnyConfigure(ctx, tx, actor, engine.AreaPortal)
 	if err != nil {
@@ -596,37 +586,46 @@ func (s *Service) CatalogConfig(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	whole := scope.Can(engine.AreaPortal, "", "")
 	out := &CatalogConfig{CanEdit: whole, Entries: entries, Stored: stored, Types: []AvailableType{}, Standard: []NamedField{}, Priorities: []string{"low", "medium", "high"}}
-	rows, err := tx.Query(ctx, `select t.key, t.name from element_types t
-		where t.module in ('strategy', 'core', 'grc') and t.archived_at is null and exists (select 1 from space_types st where st.type_id = t.id)
-		order by t.name`)
+	q := portalsql.New(tx)
+	types, err := q.CatalogTypes(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var k, n string
-	var types [][2]string
-	if _, err := pgx.ForEachRow(rows, []any{&k, &n}, func() error { types = append(types, [2]string{k, n}); return nil }); err != nil {
-		return nil, err
-	}
-	for _, kn := range types {
-		fields, err := s.typeFieldKeys(ctx, tx, kn[0])
+	for _, t := range types {
+		fields, err := s.typeFieldKeys(ctx, tx, t.Key)
 		if err != nil {
 			return nil, err
 		}
-		out.Types = append(out.Types, AvailableType{Key: kn[0], Name: kn[1], Fields: fields})
+		out.Types = append(out.Types, AvailableType{Key: t.Key, Name: t.Name, Fields: fields})
 	}
 	for _, f := range StandardFields {
 		out.Standard = append(out.Standard, NamedField{Key: f.Key, Name: f.Label})
 	}
-	if out.Roles, err = s.namedList(ctx, tx, `select key, name from roles where 'object' = any(scopes) and key is not null order by name`); err != nil {
+	roles, err := q.CatalogRoles(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if out.Teams, err = s.namedList(ctx, tx, `select id::text, name from org_units where kind = 'team' and not archived order by lower(name)`); err != nil {
+	out.Roles = namedFields(roles, func(r portalsql.CatalogRolesRow) NamedField { return NamedField(r) })
+	teams, err := q.CatalogTeams(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if out.Groups, err = s.namedList(ctx, tx, `select id::text, name from groups where system_kind is null order by lower(name)`); err != nil {
+	out.Teams = namedFields(teams, func(r portalsql.CatalogTeamsRow) NamedField { return NamedField(r) })
+	groups, err := q.CatalogGroups(ctx)
+	if err != nil {
 		return nil, err
 	}
+	out.Groups = namedFields(groups, func(r portalsql.CatalogGroupsRow) NamedField { return NamedField(r) })
 	return out, nil
+}
+
+// namedFields converte le righe di un elenco chiave-nome; un elenco vuoto resta [] e non null.
+func namedFields[T any](rows []T, conv func(T) NamedField) []NamedField {
+	out := make([]NamedField, len(rows))
+	for i, r := range rows {
+		out[i] = conv(r)
+	}
+	return out
 }
 
 // ensureStored salva il catalogo di sempre alla prima modifica, così le voci non spariscono.
@@ -639,12 +638,12 @@ func (s *Service) ensureStored(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return err
 	}
+	q := portalsql.New(tx)
 	for i, e := range entries {
 		form, _ := json.Marshal(e.Form)
-		if _, err := tx.Exec(ctx, `insert into portal_entries (tenant_id, id, key, label, description, icon, type_key, position, active, form, published_at, updated_by)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, true, $8, now(), $9)
-			on conflict (tenant_id, key) do nothing`, // due prime modifiche insieme: la seconda trova le voci già scritte
-			db.NewID(), e.Key, e.Label, e.Description, e.Icon, e.Type, i, form, sqlval.Nullable(actor.MemberID)); err != nil {
+		// Il conflitto si ignora: con due prime modifiche insieme la seconda trova le voci già scritte.
+		if err := q.EnsureEntry(ctx, portalsql.EnsureEntryParams{ID: db.NewID(), Key: e.Key, Label: e.Label, Description: e.Description, Icon: e.Icon,
+			TypeKey: e.Type, Position: i, Form: form, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return err
 		}
 	}
@@ -705,8 +704,8 @@ func (s *Service) CreateEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	var typeName string
-	if err := tx.QueryRow(ctx, `select name from element_types where key = $1 and archived_at is null`, in.Type).Scan(&typeName); errors.Is(err, pgx.ErrNoRows) {
+	q := portalsql.New(tx)
+	if _, err := q.ActiveTypeName(ctx, in.Type); errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.NotFound("type", "", "tipo «%s» inesistente", in.Type)
 	} else if err != nil {
 		return nil, err
@@ -720,8 +719,8 @@ func (s *Service) CreateEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	base := key
 	for n := 2; ; n++ {
-		var taken bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from portal_entries where key = $1)`, key).Scan(&taken); err != nil {
+		taken, err := q.EntryKeyTaken(ctx, key)
+		if err != nil {
 			return nil, err
 		}
 		if !taken {
@@ -746,12 +745,11 @@ func (s *Service) CreateEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 	}
 	form, _ := json.Marshal(defaultForm(pt))
-	if _, err := tx.Exec(ctx, `insert into portal_entries (tenant_id, id, key, label, description, category, icon, type_key, position, form, published_at, updated_by, published_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, (select coalesce(max(position), -1) + 1 from portal_entries), $8, now(), $9, $9)`,
-		db.NewID(), key, label, desc, cat, icon, in.Type, form, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.CreateEntry(ctx, portalsql.CreateEntryParams{ID: db.NewID(), Key: key, Label: label, Description: desc, Category: cat, Icon: icon,
+		TypeKey: in.Type, Form: form, MemberID: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update element_types set portal_enabled = true, updated_at = now() where key = $1 and not portal_enabled`, in.Type); err != nil {
+	if err := q.EnablePortalForType(ctx, in.Type); err != nil {
 		return nil, err
 	}
 	if err := s.auditEntry(ctx, tx, actor, "portal.entry.create", key); err != nil {
@@ -761,8 +759,8 @@ func (s *Service) CreateEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor
 }
 
 func (s *Service) auditEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, key string) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "portal_entry", ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"entry": key}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "portal_entry", ActorAccountID: actor.AccountID,
+		ActorMemberID: actor.MemberID, IP: actor.IP}, entryAudit{Entry: key})
 }
 
 func (s *Service) oneEntry(ctx context.Context, tx pgx.Tx, key string) (*Entry, error) {
@@ -821,8 +819,8 @@ func (s *Service) UpdateEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			if !uuidOK(group) {
 				return nil, engine.InvalidCode("validation.portal.group_unknown", "group_id", "il gruppo scelto non esiste")
 			}
-			var ok bool
-			if err := tx.QueryRow(ctx, `select exists (select 1 from groups where id = $1)`, group).Scan(&ok); err != nil {
+			ok, err := portalsql.New(tx).GroupExists(ctx, group)
+			if err != nil {
 				return nil, err
 			}
 			if !ok {
@@ -830,18 +828,16 @@ func (s *Service) UpdateEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			}
 		}
 	}
-	var draft any
+	var draft []byte
 	if in.Form != nil {
 		f, err := s.cleanForm(ctx, tx, cur.Type, *in.Form)
 		if err != nil {
 			return nil, err
 		}
-		raw, _ := json.Marshal(f)
-		draft = raw
+		draft, _ = json.Marshal(f)
 	}
-	if _, err := tx.Exec(ctx, `update portal_entries set label = $2, description = $3, category = $4, icon = $5, active = $6,
-		group_id = nullif($7, '')::uuid, draft = coalesce($8::jsonb, draft), updated_by = $9, updated_at = now() where key = $1`,
-		key, label, desc, cat, icon, active, group, draft, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := portalsql.New(tx).UpdateEntry(ctx, portalsql.UpdateEntryParams{Key: key, Label: label, Description: desc, Category: cat, Icon: icon, Active: active,
+		GroupID: group, Draft: draft, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	if err := s.auditEntry(ctx, tx, actor, "portal.entry.update", key); err != nil {
@@ -855,19 +851,18 @@ func (s *Service) PublishEntry(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := requirePortalEntry(ctx, tx, actor, key); err != nil {
 		return nil, err
 	}
-	tag, err := tx.Exec(ctx, `update portal_entries set form = draft, draft = null, published_at = now(), published_by = $2, updated_by = $2, updated_at = now()
-		where key = $1 and draft is not null`, key, sqlval.Nullable(actor.MemberID))
+	q := portalsql.New(tx)
+	n, err := q.PublishEntry(ctx, portalsql.PublishEntryParams{Key: key, MemberID: sqlval.OptionalString(actor.MemberID)})
 	if err != nil {
 		return nil, err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		if _, err := s.oneEntry(ctx, tx, key); err != nil {
 			return nil, err
 		}
 		return nil, engine.InvalidCode("validation.portal.nothing_to_publish", "form", "non ci sono modifiche da pubblicare")
 	}
-	if _, err := tx.Exec(ctx, `update element_types set portal_enabled = true, updated_at = now()
-		where not portal_enabled and key = (select type_key from portal_entries where key = $1)`, key); err != nil {
+	if err := q.EnablePortalForEntryType(ctx, key); err != nil {
 		return nil, err
 	}
 	if err := s.auditEntry(ctx, tx, actor, "portal.entry.publish", key); err != nil {
@@ -881,7 +876,7 @@ func (s *Service) DiscardEntryDraft(ctx context.Context, tx pgx.Tx, actor engine
 	if err := requirePortalEntry(ctx, tx, actor, key); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update portal_entries set draft = null, updated_at = now() where key = $1`, key); err != nil {
+	if err := portalsql.New(tx).DiscardEntryDraft(ctx, key); err != nil {
 		return nil, err
 	}
 	if err := s.auditEntry(ctx, tx, actor, "portal.entry.discard", key); err != nil {
@@ -898,8 +893,7 @@ func (s *Service) ReorderEntries(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := s.ensureStored(ctx, tx, actor); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `update portal_entries e set position = k.ord - 1 from unnest($1::text[]) with ordinality as k(key, ord)
-		where e.key = k.key`, keys); err != nil {
+	if err := portalsql.New(tx).ReorderEntries(ctx, keys); err != nil {
 		return err
 	}
 	return s.auditEntry(ctx, tx, actor, "portal.entry.reorder", "")
@@ -966,6 +960,7 @@ func (s *Service) cleanForm(ctx context.Context, tx pgx.Tx, typeKey string, in E
 	if err != nil {
 		return in, err
 	}
+	q := portalsql.New(tx)
 	known := map[string]bool{}
 	for _, f := range fields {
 		known[f.Key] = true
@@ -1010,21 +1005,8 @@ func (s *Service) cleanForm(ctx context.Context, tx pgx.Tx, typeKey string, in E
 			}
 		}
 	}
-	switch in.Sponsor.Mode {
-	case "", "requester", "unit_manager":
-		in.Sponsor.MemberID = ""
-	case "member":
-		ok := false
-		if uuidOK(in.Sponsor.MemberID) {
-			if err := tx.QueryRow(ctx, `select exists (select 1 from members where id = $1 and status = 'active' and member_type = 'standard')`, in.Sponsor.MemberID).Scan(&ok); err != nil {
-				return in, err
-			}
-		}
-		if !ok {
-			return in, formLimit("validation.portal.sponsor_member", nil, "scegli la persona che fa da sponsor")
-		}
-	default:
-		return in, formLimit("validation.portal.sponsor_mode", nil, "scelta dello sponsor non valida")
+	if err := s.cleanSponsor(ctx, tx, &in); err != nil {
+		return in, err
 	}
 	if len(in.Routes) > maxRoutes {
 		return in, formLimit("validation.portal.route_too_many", map[string]any{"max": maxRoutes}, "al massimo %d regole", maxRoutes)
@@ -1045,21 +1027,24 @@ func (s *Service) cleanForm(ctx context.Context, tx pgx.Tx, typeKey string, in E
 			return in, formLimit("validation.portal.route_target_required", map[string]any{"rule": i + 1}, "regola %d: indica il ruolo e un team oppure un gruppo", i+1)
 		}
 		if r.Role != "" {
-			var ok bool
-			if err := tx.QueryRow(ctx, `select exists (select 1 from roles where key = $1 and 'object' = any(scopes))`, r.Role).Scan(&ok); err != nil {
+			ok, err := q.ObjectRoleExists(ctx, r.Role)
+			if err != nil {
 				return in, err
 			}
 			if !ok {
 				return in, formLimit("validation.portal.route_role_unknown", map[string]any{"rule": i + 1}, "regola %d: il ruolo non esiste", i+1)
 			}
 		}
-		for _, t := range [][2]string{{"select 1 from org_units where kind = 'team' and", r.TeamID}, {"select 1 from groups where", r.GroupID}} {
-			if t[1] == "" {
+		for _, t := range []struct {
+			id     string
+			exists func(context.Context, string) (bool, error)
+		}{{r.TeamID, q.TeamExists}, {r.GroupID, q.GroupExists}} {
+			if t.id == "" {
 				continue
 			}
-			var ok bool
-			if uuidOK(t[1]) {
-				if err := tx.QueryRow(ctx, `select exists (`+t[0]+` id = $1)`, t[1]).Scan(&ok); err != nil {
+			ok := false
+			if uuidOK(t.id) {
+				if ok, err = t.exists(ctx, t.id); err != nil {
 					return in, err
 				}
 			}
@@ -1069,6 +1054,25 @@ func (s *Service) cleanForm(ctx context.Context, tx pgx.Tx, typeKey string, in E
 		}
 	}
 	return in, nil
+}
+
+// cleanSponsor controlla la regola dello sponsor del modulo: la persona fissa deve esistere ed essere attiva.
+func (s *Service) cleanSponsor(ctx context.Context, tx pgx.Tx, in *EntryForm) error {
+	switch in.Sponsor.Mode {
+	case "", "requester", "unit_manager":
+		in.Sponsor.MemberID = ""
+	case "member":
+		ok, err := activeMember(ctx, tx, in.Sponsor.MemberID)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return formLimit("validation.portal.sponsor_member", nil, "scegli la persona che fa da sponsor")
+		}
+	default:
+		return formLimit("validation.portal.sponsor_mode", nil, "scelta dello sponsor non valida")
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------------
@@ -1083,26 +1087,18 @@ func (s *Service) Support(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if text == "" || len(text) > 2000 {
 		return "", engine.InvalidCode("validation.portal.support_text", "comment", "scrivi una riga per dire che hai la stessa esigenza")
 	}
-	var id, key string
-	var mine bool
-	err := tx.QueryRow(ctx, `
-		select e.id::text, e.ref, `+mineSQL+`
-		from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.portal_enabled
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
-		  and e.id = element_ref_id($2) and (`+mineSQL+` or $3::boolean)`,
-		actor.MemberID, ref, actor.Has(rbac.ElementRead)).Scan(&id, &key, &mine)
+	q := portalsql.New(tx)
+	target, err := q.SupportTarget(ctx, portalsql.SupportTargetParams{MemberID: actor.MemberID, Ref: ref, CanRead: actor.Has(rbac.ElementRead)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", engine.ErrNotFound
 	}
 	if err != nil {
 		return "", err
 	}
-	if !mine {
-		var role bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from roles where key = 'requester' and 'object' = any(scopes))`).Scan(&role); err != nil {
+	id, key := target.ID, sqlval.Deref(target.Ref)
+	if !target.Mine {
+		role, err := q.RequesterRoleExists(ctx)
+		if err != nil {
 			return "", err
 		}
 		if role {
@@ -1112,12 +1108,11 @@ func (s *Service) Support(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 		}
 	}
 	cid := db.NewID()
-	body, _ := json.Marshal(map[string]any{"format": "markdown", "mentions": []any{}})
-	if _, err := tx.Exec(ctx, `insert into comments (tenant_id, id, element_id, author_id, body, body_text) values (app_tenant(), $1, $2, $3, $4, $5)`,
-		cid, id, actor.MemberID, body, text); err != nil {
+	body, _ := json.Marshal(commentBody{Format: "markdown", Mentions: []any{}})
+	if err := q.AddComment(ctx, portalsql.AddCommentParams{ID: cid, ElementID: id, AuthorID: &actor.MemberID, Body: body, BodyText: text}); err != nil {
 		return "", err
 	}
-	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "comment", "added", map[string]any{"comment_id": cid}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "comment", "added", commentAdded{CommentID: cid}, nil); err != nil {
 		return "", err
 	}
 	return key, audit.Append(ctx, tx, audit.Event{Action: "portal.support", EntityType: "element", EntityID: id,
@@ -1145,17 +1140,15 @@ func activeMember(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
 	if !uuidOK(id) {
 		return false, nil
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from members where id = $1 and status = 'active' and member_type = 'standard')`, id).Scan(&ok)
-	return ok, err
+	return portalsql.New(tx).ActiveStandardMember(ctx, id)
 }
 
 // applySponsor applica la regola dello sponsor della voce. La scelta del richiedente sostituisce quella di
 // prima (anche quando modifica la richiesta tornata in bozza); le altre regole valgono solo se manca lo sponsor.
 func (s *Service) applySponsor(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, rule SponsorRule, data map[string]any) error {
-	var has bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		where sh.element_id = $1 and r.key = 'sponsor')`, el.ID).Scan(&has); err != nil {
+	q := portalsql.New(tx)
+	has, err := q.SponsorPresent(ctx, el.ID)
+	if err != nil {
 		return err
 	}
 	member, replace := "", false
@@ -1179,16 +1172,17 @@ func (s *Service) applySponsor(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		unit, _ := data["requesting_unit_id"].(string)
 		if !uuidOK(unit) {
-			if err := tx.QueryRow(ctx, `select coalesce(requesting_unit_id::text, '') from ext_demand where element_id = $1`, el.ID).Scan(&unit); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			u, err := q.RequestingUnit(ctx, el.ID)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
+			unit = sqlval.Deref(u)
 		}
 		if !uuidOK(unit) {
 			return nil
 		}
-		var mgr *string
-		if err := tx.QueryRow(ctx, `select u.manager_id::text from org_units u join members m on m.tenant_id = u.tenant_id and m.id = u.manager_id and m.status = 'active'
-			where u.id = $1`, unit).Scan(&mgr); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		mgr, err := q.UnitManager(ctx, unit)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 		if mgr == nil {
@@ -1211,7 +1205,7 @@ func (s *Service) applySponsor(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return err
 	}
 	return engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "rule", "portal_sponsor",
-		map[string]any{"rule": "Sponsor dal portale", "action": "assign_role", "note": rule.Mode}, nil)
+		routingRule{Rule: "Sponsor dal portale", Action: "assign_role", Note: rule.Mode}, nil)
 }
 
 // PortalPeople cerca per nome le persone che possono fare da sponsor (al massimo 20), per il modulo del portale.
@@ -1228,17 +1222,11 @@ func (s *Service) PortalPeople(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		text = text[:100]
 	}
 	like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(text) + "%"
-	rows, err := tx.Query(ctx, `select id::text, display_name from members
-		where status = 'active' and member_type = 'standard' and display_name ilike $1
-		order by display_name limit 20`, like)
+	rows, err := portalsql.New(tx).PortalPeople(ctx, like)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (NamedField, error) {
-		var n NamedField
-		err := r.Scan(&n.Key, &n.Name)
-		return n, err
-	})
+	return namedFields(rows, func(r portalsql.PortalPeopleRow) NamedField { return NamedField(r) }), nil
 }
 
 // entryDescLabel è il nome con cui il modulo chiama la descrizione del bisogno.

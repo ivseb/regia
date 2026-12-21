@@ -15,6 +15,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/modules/demand"
+	"regia/internal/modules/report/internal/portalsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -137,43 +138,37 @@ func (s *Service) typeFieldKeys(ctx context.Context, tx pgx.Tx, typeKey string) 
 // e tutti i loro campi.
 func (s *Service) loadPortalSettings(ctx context.Context, tx pgx.Tx) (*PortalSettings, error) {
 	ps := &PortalSettings{PhaseTexts: map[string]string{}, Types: []PortalType{}}
-	var types, texts []byte
-	var at time.Time
-	err := tx.QueryRow(ctx, `select welcome, types, phase_texts, updated_at from portal_settings`).Scan(&ps.Welcome, &types, &texts, &at)
+	q := portalsql.New(tx)
+	row, err := q.PortalSettings(ctx)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 	case err != nil:
 		return nil, err
 	default:
-		ps.UpdatedAt = &at
-		if err := json.Unmarshal(types, &ps.Types); err != nil {
+		ps.Welcome, ps.UpdatedAt = row.Welcome, &row.UpdatedAt
+		if err := json.Unmarshal(row.Types, &ps.Types); err != nil {
 			return nil, err
 		}
-		if err := json.Unmarshal(texts, &ps.PhaseTexts); err != nil {
+		if err := json.Unmarshal(row.PhaseTexts, &ps.PhaseTexts); err != nil {
 			return nil, err
 		}
 	}
 	if ps.UpdatedAt == nil || len(ps.Types) == 0 {
-		rows, err := tx.Query(ctx, `select key, name from element_types where portal_enabled order by name`)
+		exposed, err := q.ExposedTypes(ctx)
 		if err != nil {
 			return nil, err
 		}
-		var k, n string
-		var keys [][2]string
-		if _, err := pgx.ForEachRow(rows, []any{&k, &n}, func() error { keys = append(keys, [2]string{k, n}); return nil }); err != nil {
-			return nil, err
-		}
 		if ps.UpdatedAt == nil {
-			for _, kn := range keys {
-				fields, err := s.typeFieldKeys(ctx, tx, kn[0])
+			for _, kn := range exposed {
+				fields, err := s.typeFieldKeys(ctx, tx, kn.Key)
 				if err != nil {
 					return nil, err
 				}
-				pt := PortalType{Type: kn[0], Label: kn[1], Fields: []string{}, Standard: []string{}}
+				pt := PortalType{Type: kn.Key, Label: kn.Name, Fields: []string{}, Standard: []string{}}
 				for _, f := range fields {
 					pt.Fields = append(pt.Fields, f.Key)
 				}
-				if kn[0] == requestType {
+				if kn.Key == requestType {
 					pt.Label = "Nuova richiesta"
 					pt.Description = "Un bisogno dell'unità: un nuovo servizio, una modifica, un adeguamento normativo."
 					for _, f := range StandardFields {
@@ -197,24 +192,17 @@ func (s *Service) PortalConfig(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	ps.CanEdit = true
-	rows, err := tx.Query(ctx, `select t.key, t.name from element_types t
-		where t.module in ('strategy', 'core', 'grc') and exists (select 1 from space_types st where st.type_id = t.id)
-		order by t.name`)
+	types, err := portalsql.New(tx).AvailableTypes(ctx)
 	if err != nil {
-		return nil, err
-	}
-	var k, n string
-	var types [][2]string
-	if _, err := pgx.ForEachRow(rows, []any{&k, &n}, func() error { types = append(types, [2]string{k, n}); return nil }); err != nil {
 		return nil, err
 	}
 	ps.Available = []AvailableType{}
 	for _, kn := range types {
-		fields, err := s.typeFieldKeys(ctx, tx, kn[0])
+		fields, err := s.typeFieldKeys(ctx, tx, kn.Key)
 		if err != nil {
 			return nil, err
 		}
-		ps.Available = append(ps.Available, AvailableType{Key: kn[0], Name: kn[1], Fields: fields})
+		ps.Available = append(ps.Available, AvailableType{Key: kn.Key, Name: kn.Name, Fields: fields})
 	}
 	ps.Standard = []NamedField{}
 	for _, f := range StandardFields {
@@ -244,8 +232,7 @@ func phaseDescriptions(ctx context.Context, tx pgx.Tx, t *engine.TypeInfo) (map[
 
 func versionDescriptions(ctx context.Context, tx pgx.Tx, versionID string) (map[string]string, error) {
 	out := map[string]string{}
-	var raw []byte
-	err := tx.QueryRow(ctx, `select definition from process_versions where id = $1`, versionID).Scan(&raw)
+	raw, err := portalsql.New(tx).ProcessDefinition(ctx, versionID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, nil
 	}
@@ -356,21 +343,18 @@ func (s *Service) SavePortalConfig(ctx context.Context, tx pgx.Tx, actor engine.
 				keys = append(keys, e.Type)
 			}
 		}
-		if _, err := tx.Exec(ctx, `update element_types set portal_enabled = (key = any($1)), updated_at = now()
-			where portal_enabled <> (key = any($1))`, keys); err != nil {
+		if err := portalsql.New(tx).SyncPortalTypes(ctx, keys); err != nil {
 			return nil, err
 		}
 	}
 	types, _ := json.Marshal(cur.Types)
 	texts, _ := json.Marshal(cur.PhaseTexts)
-	if _, err := tx.Exec(ctx, `insert into portal_settings (tenant_id, welcome, types, phase_texts, updated_by, updated_at)
-		values (app_tenant(), $1, $2, $3, $4, now())
-		on conflict (tenant_id) do update set welcome = excluded.welcome, types = excluded.types, phase_texts = excluded.phase_texts,
-			updated_by = excluded.updated_by, updated_at = now()`, cur.Welcome, types, texts, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := portalsql.New(tx).SaveSettings(ctx, portalsql.SaveSettingsParams{Welcome: cur.Welcome, Types: types, PhaseTexts: texts,
+		UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "portal.settings.update", EntityType: "portal_settings",
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"types": len(cur.Types)}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "portal.settings.update", EntityType: "portal_settings",
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, portalSettingsAudit{Types: len(cur.Types)}); err != nil {
 		return nil, err
 	}
 	return s.PortalConfig(ctx, tx, actor)
@@ -389,12 +373,13 @@ type PortalTypeView struct {
 }
 
 type Draft struct {
-	ID    string         `json:"id"`
-	Entry string         `json:"entry"` // voce di catalogo (senza catalogo, la chiave del tipo)
-	Type  string         `json:"type"`
-	Title string         `json:"title"`
-	Data  map[string]any `json:"data"`
-	Step  int            `json:"step"`
+	ID    string `json:"id"`
+	Entry string `json:"entry"` // voce di catalogo (senza catalogo, la chiave del tipo)
+	Type  string `json:"type"`
+	Title string `json:"title"`
+	// Data: i dati del modulo. Resta una mappa perché contiene i campi personalizzati scelti dalla voce di catalogo.
+	Data map[string]any `json:"data"`
+	Step int            `json:"step"`
 	// Files: gli allegati già caricati nel modulo (diventano allegati della richiesta all'invio).
 	Files     []DraftFile `json:"files"`
 	CreatedAt time.Time   `json:"created_at"`
@@ -451,8 +436,8 @@ func (s *Service) Portal(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*P
 			continue
 		}
 		if e.GroupID != "" {
-			var in bool
-			if err := tx.QueryRow(ctx, `select $2::uuid in (select member_groups($1))`, actor.MemberID, e.GroupID).Scan(&in); err != nil {
+			in, err := s.inGroup(ctx, tx, actor, e.GroupID)
+			if err != nil {
 				return nil, err
 			}
 			if !in {
@@ -508,48 +493,16 @@ func (s *Service) typeView(ctx context.Context, tx pgx.Tx, t PortalType) (*Porta
 	return v, nil
 }
 
-// mineSQL: le richieste di cui il membro $1 è segnalatore o richiedente.
-const mineSQL = `(e.reporter_id = $1 or exists (select 1 from role_assignments sh
-	join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'requester'
-	where sh.element_id = e.id and sh.member_id = $1))`
-
-// involvedSQL: le richieste che la persona $1 vede nel portale. Sono le sue (mineSQL) e quelle in cui ha un
-// ruolo di sponsor o di referente di business, anche se non le ha aperte lei: le legge, senza poterle
-// modificare, ritirare o rimandare.
-const involvedSQL = `(` + mineSQL + ` or exists (select 1 from role_assignments sh2
-	join roles r2 on r2.tenant_id = sh2.tenant_id and r2.id = sh2.role_id and r2.key in ('sponsor', 'business_owner')
-	where sh2.element_id = e.id and assignment_held(sh2.member_id, sh2.group_id, sh2.holder_unit_id, $1::uuid)))`
-
 func (s *Service) myRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor, ps *PortalSettings) ([]MyRequest, error) {
-	rows, err := tx.Query(ctx, `
-		select e.id, coalesce(e.ref, ''), e.title, t.name, t.key, coalesce(o.name, ''), coalesce(o.category, ''),
-		       (select count(*) from comments c where c.element_id = e.id and c.deleted_at is null),
-		       coalesce(o.category = 'todo' and (select coalesce(a.removed->>'name', '') <> '' and a.added->>'name' = o.name and a.actor_id is distinct from $1
-		         from activities a where a.element_id = e.id and a.kind = 'state' order by a.created_at desc, a.id desc limit 1), false),
-		       e.created_at, e.updated_at,
-		       exists (select 1 from clarifications cl where cl.element_id = e.id and cl.kind = 'ask' and cl.answered_at is null),
-		       case when `+mineSQL+` then '' else coalesce((select string_agg(distinct r3.name, ', ' order by r3.name) from role_assignments sh3
-		         join roles r3 on r3.tenant_id = sh3.tenant_id and r3.id = sh3.role_id and r3.key in ('sponsor', 'business_owner')
-		         where sh3.element_id = e.id and assignment_held(sh3.member_id, sh3.group_id, sh3.holder_unit_id, $1::uuid)), '') end
-		from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.portal_enabled
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and `+involvedSQL+`
-		order by e.updated_at desc limit 200`, actor.MemberID)
+	rows, err := portalsql.New(tx).MyRequests(ctx, actor.MemberID)
 	if err != nil {
 		return nil, err
 	}
-	out := []MyRequest{}
+	out := make([]MyRequest, len(rows))
 	typeKeys := map[string]string{}
-	var r MyRequest
-	var tk string
-	if _, err := pgx.ForEachRow(rows, []any{&r.ID, &r.Key, &r.Title, &r.TypeName, &tk, &r.Phase, &r.Category, &r.Comments, &r.Returned, &r.CreatedAt, &r.UpdatedAt, &r.Asked, &r.Role}, func() error {
-		out = append(out, r)
-		typeKeys[r.ID] = tk
-		return nil
-	}); err != nil {
-		return nil, err
+	for i, r := range rows {
+		out[i] = myRequestOf(r)
+		typeKeys[r.ID] = r.TypeKey
 	}
 	paths := map[string][]string{}
 	for i := range out {
@@ -648,8 +601,9 @@ type ReturnNote struct {
 
 // PortalEdit è la richiesta in bozza nel formato del modulo del portale (come una bozza del wizard).
 type PortalEdit struct {
-	Entry       string         `json:"entry"`
-	Title       string         `json:"title"`
+	Entry string `json:"entry"`
+	Title string `json:"title"`
+	// Data: come la bozza del modulo (mappa perché contiene campi personalizzati).
 	Data        map[string]any `json:"data"`
 	Version     int            `json:"version"`
 	SponsorName string         `json:"sponsor_name,omitempty"`
@@ -737,20 +691,15 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	var mine, onlyDecides bool
 	var myRole string
+	q := portalsql.New(tx)
 	if portale {
-		if err := tx.QueryRow(ctx, `select exists (select 1 from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $2 and t.portal_enabled and `+mineSQL+`)`, actor.MemberID, el.ID).Scan(&mine); err != nil {
+		if mine, err = q.IsMineInPortal(ctx, portalsql.IsMineInPortalParams{ElementID: el.ID, MemberID: actor.MemberID}); err != nil {
 			return nil, err
 		}
 	}
 	// Sponsor e referente di business: la richiesta la leggono nel portale, di sola lettura come chi decide.
 	if !mine && portale {
-		if err := tx.QueryRow(ctx, `select coalesce(string_agg(distinct r.name, ', ' order by r.name), '') from role_assignments sh
-			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key in ('sponsor', 'business_owner')
-			join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id
-			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.portal_enabled
-			where sh.element_id = $2 and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			  and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1::uuid)`, actor.MemberID, el.ID).Scan(&myRole); err != nil {
+		if myRole, err = q.ReadOnlyRole(ctx, portalsql.ReadOnlyRoleParams{ElementID: el.ID, MemberID: actor.MemberID}); err != nil {
 			return nil, err
 		}
 		if myRole != "" {
@@ -762,11 +711,7 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	// dopo la decisione la pagina non sparisce. Non ne guadagna altro: i passaggi di fase e la modifica
 	// restano di chi l'ha aperta.
 	if !mine {
-		if err := tx.QueryRow(ctx, `select exists (select 1 from approval_requests rq
-			join approval_steps st on st.tenant_id = rq.tenant_id and st.request_id = rq.id
-			where rq.element_id = $2
-			  and (st.decided_by = $1::uuid or exists (select 1 from approval_step_assignees a where a.step_id = st.id
-			    and (a.member_id = $1::uuid or a.group_id in (select member_groups($1::uuid))))))`, actor.MemberID, el.ID).Scan(&mine); err != nil {
+		if mine, err = q.DecidesOnRequest(ctx, portalsql.DecidesOnRequestParams{ElementID: el.ID, MemberID: actor.MemberID}); err != nil {
 			return nil, err
 		}
 		if !mine {
@@ -923,36 +868,23 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		out.NextStep = "Ti avviseremo quando la richiesta riprende."
 	}
 	// Chi la segue: demand manager, project manager, PMO (persone o gruppi).
-	rows, err := tx.Query(ctx, `select r.name, coalesce(m.display_name, g.name, ''), coalesce(m.email, ''), coalesce(sh.group_id::text, '')
-		from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-		where sh.element_id = $1 and r.key in ('demand_manager', 'project_manager', 'pmo', 'business_owner', 'sponsor')
-		order by array_position(array['project_manager', 'demand_manager', 'pmo', 'sponsor', 'business_owner'], r.key), 2`, el.ID)
-	if err != nil {
-		return nil, err
-	}
-	type follower struct{ role, name, email, group string }
-	followers, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (follower, error) {
-		var f follower
-		err := r.Scan(&f.role, &f.name, &f.email, &f.group)
-		return f, err
-	})
+	followers, err := q.Followers(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
 	for _, f := range followers {
-		if f.name == "" {
+		if f.Name == "" {
 			continue
 		}
-		p := Person{Role: f.role, Name: f.name, Contacts: []Contact{}, Group: f.group != ""}
-		if f.group != "" {
+		group := sqlval.Deref(f.GroupID)
+		p := Person{Role: f.Role, Name: f.Name, Contacts: []Contact{}, Group: group != ""}
+		if group != "" {
 			// Di un gruppo si indicano alcune persone da cui farsi rispondere («chi chiamo?»).
-			if p.Contacts, err = groupContacts(ctx, tx, f.group, 3); err != nil {
+			if p.Contacts, err = groupContacts(ctx, tx, group, 3); err != nil {
 				return nil, err
 			}
 		} else {
-			p.Contacts = []Contact{{Name: f.name, Email: f.email}}
+			p.Contacts = []Contact{{Name: f.Name, Email: f.Email}}
 		}
 		out.FollowedBy = append(out.FollowedBy, p)
 	}
@@ -991,22 +923,12 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		// E non quelli che ha scritto solo chi lavora la richiesta: se un campo era vuoto e la prima persona a scriverlo
 		// non è chi l'ha aperta (e chi l'ha aperta non lo ha mai toccato), il valore è di chi la segue, non suo.
 		byOthers := map[string]bool{}
-		arows, err := tx.Query(ctx, `select f.field_key from (
-				select distinct on (field_key) field_key, actor_id, removed from activities
-				where element_id = $1 and kind = 'field' and field_key like 'fields.%'
-				order by field_key, created_at, id) f
-			where (f.removed is null or f.removed in ('null'::jsonb, '""'::jsonb)) and f.actor_id is distinct from $2::uuid
-			  and not exists (select 1 from activities a2 where a2.element_id = $1 and a2.kind = 'field' and a2.field_key = f.field_key
-			    and a2.actor_id = $2::uuid)`, el.ID, el.ReporterID)
+		written, err := q.FieldsWrittenByOthers(ctx, portalsql.FieldsWrittenByOthersParams{ElementID: el.ID, ReporterID: el.ReporterID})
 		if err != nil {
 			return nil, err
 		}
-		var fk string
-		if _, err := pgx.ForEachRow(arows, []any{&fk}, func() error {
-			byOthers[strings.TrimPrefix(fk, "fields.")] = true
-			return nil
-		}); err != nil {
-			return nil, err
+		for _, fk := range written {
+			byOthers[strings.TrimPrefix(sqlval.Deref(fk), "fields.")] = true
 		}
 		for _, key := range pt.Fields {
 			if len(entries) > 0 && !offered[key] {
@@ -1080,19 +1002,12 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	out.NextAsk = nextAsk(ps, main, cur, desc, out.Asks, el.StateCategory, draft, onlyDecides)
 	if el.TypeKey == requestType && el.StateCategory != "done" && el.StateCategory != "cancelled" {
 		// Chi indicherà lo sponsor, finché manca: il demand manager che segue la richiesta, se c'è.
-		var hasSponsor bool
-		var dm, dmGroup string
-		if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-				where sh.element_id = $1 and r.key = 'sponsor'),
-			coalesce((select m.display_name from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-				join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-				where sh.element_id = $1 and r.key = 'demand_manager' order by m.display_name limit 1), ''),
-			coalesce((select g.name from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-				join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-				where sh.element_id = $1 and r.key = 'demand_manager' order by g.name limit 1), '')`, el.ID).Scan(&hasSponsor, &dm, &dmGroup); err != nil {
+		sp, err := q.SponsorState(ctx, el.ID)
+		if err != nil {
 			return nil, err
 		}
-		if !hasSponsor {
+		dm, dmGroup := sp.Manager, sp.ManagerGroup
+		if !sp.HasSponsor {
 			switch {
 			case dm != "":
 				out.SponsorNote = "Lo sponsor non è ancora indicato: lo indicherà " + dm + " (demand manager) durante la valutazione."
@@ -1134,55 +1049,39 @@ func internalField(f engine.FieldView) bool {
 
 // lastOutcome: l'ultimo passaggio di fase di una richiesta conclusa, anche senza motivo e anche se l'ha fatto chi guarda.
 func lastOutcome(ctx context.Context, tx pgx.Tx, el *engine.Element) (*Outcome, error) {
-	var o Outcome
-	var to string
-	err := tx.QueryRow(ctx, `select coalesce(a.removed->>'name', ''), coalesce(a.added->>'name', ''), coalesce(a.added->>'comment', ''),
-		coalesce(m.display_name, ''), a.created_at
-		from activities a left join members m on m.tenant_id = a.tenant_id and m.id = a.actor_id
-		where a.element_id = $1 and a.kind = 'state'
-		order by a.created_at desc, (a.added->>'name' = $2) desc, a.id desc limit 1`, el.ID, el.State).
-		Scan(&o.From, &to, &o.Comment, &o.By, &o.At)
+	r, err := portalsql.New(tx).LastOutcome(ctx, portalsql.LastOutcomeParams{ElementID: el.ID, State: el.State})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	if to != el.State {
+	if r.ToState != el.State {
 		return nil, nil
 	}
-	o.Comment = strings.TrimSpace(o.Comment)
-	return &o, nil
+	return &Outcome{From: r.FromState, At: r.CreatedAt, By: r.By, Comment: strings.TrimSpace(r.Comment)}, nil
 }
 
 // deliveredOf: che cosa ha prodotto una richiesta conclusa: il progetto che la realizza, l'ultimo rilascio in produzione
 // dei change che la citano e la sua data.
 func deliveredOf(ctx context.Context, tx pgx.Tx, requestID string) (*Delivered, error) {
 	var d Delivered
-	var key, title string
-	err := tx.QueryRow(ctx, `select coalesce(pj.ref, ''), pj.title from project_requests pr
-		join elements pj on pj.tenant_id = pr.tenant_id and pj.id = pr.project_id and pj.deleted_at is null
-		  and (pj.confidential_root_id is null or conf_viewer_ok(pj.confidential_root_id))
-		where pr.request_id = $1`, requestID).Scan(&key, &title)
+	q := portalsql.New(tx)
+	pj, err := q.DeliveredProject(ctx, requestID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 	case err != nil:
 		return nil, err
-	case key != "":
-		d.Project = &KeyTitle{Key: key, Title: title}
+	case pj.Key != "":
+		d.Project = &KeyTitle{Key: pj.Key, Title: pj.Title}
 	}
-	var version string
-	var at time.Time
-	err = tx.QueryRow(ctx, `select r.version, r.released_at from changes c
-		join releases r on r.tenant_id = c.tenant_id and r.change_id = c.id
-		join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id and en.is_production
-		where c.request_element_id = $1 order by r.released_at desc limit 1`, requestID).Scan(&version, &at)
+	rel, err := q.DeliveredRelease(ctx, requestID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 	case err != nil:
 		return nil, err
 	default:
-		d.Release, d.ReleasedAt = version, &at
+		d.Release, d.ReleasedAt = rel.Version, &rel.ReleasedAt
 	}
 	if d.Project == nil && d.Release == "" {
 		return nil, nil
@@ -1199,12 +1098,8 @@ func continuesIn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.
 	if o != nil {
 		keys = requestKeyRe.FindAllString(o.Comment, 5)
 	}
-	rows, err := tx.Query(ctx, `select c.body_text from comments c where c.element_id = $1 and c.deleted_at is null and not c.visibility_limited
-		and c.body_text ~* '(ripropost|ripres[ao]|riprend|continua in|sostituit)' order by c.created_at desc limit 5`, el.ID)
-	if err != nil {
-		return nil, err
-	}
-	texts, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	q := portalsql.New(tx)
+	texts, err := q.ContinuationComments(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -1215,36 +1110,27 @@ func continuesIn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.
 		if k == el.Key {
 			continue
 		}
-		var out KeyTitle
-		err := tx.QueryRow(ctx, `select e.ref, e.title from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.portal_enabled
-			where e.ref = $2 and e.deleted_at is null and not e.is_draft and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			  and `+involvedSQL, actor.MemberID, k).Scan(&out.Key, &out.Title)
+		t, err := q.ContinuationTarget(ctx, portalsql.ContinuationTargetParams{Ref: k, MemberID: actor.MemberID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			continue
 		}
 		if err != nil {
 			return nil, err
 		}
-		return &out, nil
+		return &KeyTitle{Key: sqlval.Deref(t.Ref), Title: t.Title}, nil
 	}
 	return nil, nil
 }
 
 // phaseEntries: quando la richiesta è entrata per l'ultima volta in ogni fase, dalla storia dei passaggi.
 func phaseEntries(ctx context.Context, tx pgx.Tx, elementID string) (map[string]time.Time, error) {
-	rows, err := tx.Query(ctx, `select a.added->>'name', max(a.created_at) from activities a
-		where a.element_id = $1 and a.kind = 'state' and coalesce(a.added->>'name', '') <> '' group by 1`, elementID)
+	rows, err := portalsql.New(tx).PhaseEntries(ctx, elementID)
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]time.Time{}
-	var name string
-	var at time.Time
-	if _, err := pgx.ForEachRow(rows, []any{&name, &at}, func() error {
-		out[name] = at
-		return nil
-	}); err != nil {
-		return nil, err
+	out := make(map[string]time.Time, len(rows))
+	for _, r := range rows {
+		out[sqlval.Deref(r.Name)] = r.EnteredAt
 	}
 	return out, nil
 }
@@ -1252,37 +1138,24 @@ func phaseEntries(ctx context.Context, tx pgx.Tx, elementID string) (map[string]
 // groupContacts: alcune persone attive del gruppo, con l'indirizzo, da cui farsi rispondere. Chi amministra
 // l'organizzazione non è una persona a cui rivolgersi per una richiesta: compare solo se nel gruppo non c'è nessun altro.
 func groupContacts(ctx context.Context, tx pgx.Tx, groupID string, limit int) ([]Contact, error) {
-	scan := func(r pgx.CollectableRow) (Contact, error) {
-		var c Contact
-		err := r.Scan(&c.Name, &c.Email)
-		return c, err
-	}
-	rows, err := tx.Query(ctx, `select m.display_name, coalesce(m.email, '') from group_effective_members($1::uuid) gm(member_id)
-		join members m on m.id = gm.member_id and m.status = 'active' and m.member_type = 'standard'
-		where not exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and r.permissions && array['*', 'tenant.admin'] and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))
-		order by m.display_name limit $2`, groupID, limit)
+	q := portalsql.New(tx)
+	rows, err := q.GroupContacts(ctx, portalsql.GroupContactsParams{GroupID: groupID, MaxRows: int32(limit)})
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, scan)
-	if err != nil {
-		return nil, err
+	out := make([]Contact, len(rows))
+	for i, r := range rows {
+		out[i] = Contact(r)
 	}
 	if len(out) == 0 {
 		// Solo amministratori nel gruppo: meglio loro di nessuno.
-		rows, err := tx.Query(ctx, `select m.display_name, coalesce(m.email, '') from group_effective_members($1::uuid) gm(member_id)
-			join members m on m.id = gm.member_id and m.status = 'active' and m.member_type = 'standard'
-			order by m.display_name limit $2`, groupID, limit)
+		fallback, err := q.GroupContactsAny(ctx, portalsql.GroupContactsAnyParams{GroupID: groupID, MaxRows: int32(limit)})
 		if err != nil {
 			return nil, err
 		}
-		if out, err = pgx.CollectRows(rows, scan); err != nil {
-			return nil, err
+		for _, r := range fallback {
+			out = append(out, Contact(r))
 		}
-	}
-	if out == nil {
-		out = []Contact{}
 	}
 	return out, nil
 }
@@ -1295,41 +1168,18 @@ func requestDocs(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID s
 	if !engine.IsUUID(actor.MemberID) {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `select de.title, coalesce(pj.ref, ''), coalesce(ph.name, ''), d.status,
-		       coalesce(d.author_member_id = $1::uuid, false) or coalesce(d.author_group_id in (select member_groups($1::uuid)), false),
-		       exists (select 1 from role_assignments sh join roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
-		         where sh.element_id = d.kb_page_id and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1::uuid)),
-		       coalesce(pe.ref, ''), coalesce(po.name, ''), coalesce(po.category, '')
-		from ext_deliverable d
-		join elements de on de.tenant_id = d.tenant_id and de.id = d.element_id and de.deleted_at is null
-		join elements pj on pj.tenant_id = d.tenant_id and pj.id = d.project_id and pj.deleted_at is null
-		  and (pj.confidential_root_id is null or conf_viewer_ok(pj.confidential_root_id))
-		left join elements pe on pe.tenant_id = d.tenant_id and pe.id = d.kb_page_id and pe.deleted_at is null
-		left join options po on po.tenant_id = pe.tenant_id and po.id = pe.state_id
-		left join plan_phases ph on ph.tenant_id = d.tenant_id and ph.id = d.plan_phase_id
-		where d.internal and d.status <> 'cancelled'
-		  -- un progetto chiuso o annullato non chiede più i documenti ancora da scrivere
-		  and not (d.status = 'pending' and pj.resolved_at is not null)
-		  and (d.project_id = $2 or d.project_id in (select pr.project_id from project_requests pr where pr.request_id = $2))
-		  and (d.author_member_id = $1::uuid or d.author_group_id in (select member_groups($1::uuid))
-		       or exists (select 1 from role_assignments sh join roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
-		         where sh.element_id = d.kb_page_id and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1::uuid)))
-		order by ph.ordinal nulls last, de.number`, actor.MemberID, requestID)
+	rows, err := portalsql.New(tx).RequestDocs(ctx, portalsql.RequestDocsParams{MemberID: actor.MemberID, RequestID: requestID})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var d DocAsk
-		if err := rows.Scan(&d.Name, &d.Project, &d.Phase, &d.Status, &d.Author, &d.Approver, &d.PageKey, &d.PageState, &d.PageCategory); err != nil {
-			return nil, err
-		}
+	for _, r := range rows {
+		d := DocAsk(r)
 		if !d.Author {
 			d.PageKey = "" // la pagina si apre dal portale solo a chi la scrive
 		}
 		out = append(out, d)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // defaultAskTexts: che cosa serve dal richiedente nel passo che viene, quando nessun documento lo dice.
@@ -1405,21 +1255,15 @@ func nextAsk(ps *PortalSettings, main []string, cur int, desc map[string]string,
 // lastReturn legge l'ultimo passaggio di fase dalla storia: se ha un commento e non l'ha fatto chi guarda,
 // il portale lo mostra («Perché è tornata da te», la motivazione della respinta).
 func lastReturn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (*ReturnNote, error) {
-	var n ReturnNote
-	var actorID string
-	err := tx.QueryRow(ctx, `select coalesce(a.added->>'comment', ''), coalesce(a.removed->>'name', ''), coalesce(a.added->>'name', ''),
-		coalesce(m.display_name, ''), a.created_at, coalesce(a.actor_id::text, '')
-		from activities a left join members m on m.tenant_id = a.tenant_id and m.id = a.actor_id
-		where a.element_id = $1 and a.kind = 'state' order by a.created_at desc, a.id desc limit 1`, el.ID).
-		Scan(&n.Comment, &n.From, &n.To, &n.By, &n.At, &actorID)
+	r, err := portalsql.New(tx).LastStateChange(ctx, el.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	n.Comment = strings.TrimSpace(n.Comment)
-	if n.Comment == "" || n.To != el.State || (actorID != "" && actorID == actor.MemberID) {
+	n := ReturnNote{Comment: strings.TrimSpace(r.Comment), From: r.FromState, To: r.ToState, By: r.By, At: r.CreatedAt}
+	if n.Comment == "" || n.To != el.State || (r.ActorID != "" && r.ActorID == actor.MemberID) {
 		return nil, nil
 	}
 	n.Kind = "outcome"
@@ -1505,15 +1349,13 @@ func (s *Service) portalEdit(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	pt := entry.portalType()
 	data := map[string]any{"description": el.BodyText}
+	q := portalsql.New(tx)
 	if el.TypeKey == requestType {
-		var unit, driver *string
-		var mandatory bool
-		var deadline, desired *time.Time
-		err := tx.QueryRow(ctx, `select requesting_unit_id::text, driver, is_mandatory, regulatory_deadline, desired_date
-			from ext_demand where element_id = $1`, el.ID).Scan(&unit, &driver, &mandatory, &deadline, &desired)
+		dd, err := q.DemandEditData(ctx, el.ID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
+		unit, driver, mandatory, deadline, desired := dd.RequestingUnitID, dd.Driver, dd.IsMandatory, dd.RegulatoryDeadline, dd.DesiredDate
 		set := func(k string, v any) {
 			if slices.Contains(pt.Standard, k) {
 				data[k] = v
@@ -1542,16 +1384,12 @@ func (s *Service) portalEdit(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	data["fields"] = fields
 	out := &PortalEdit{Entry: entry.Key, Title: el.Title, Data: data, Version: el.Version, Sent: sent}
 	if entry.Form.Sponsor.Mode == "requester" {
-		var id, name string
-		err := tx.QueryRow(ctx, `select m.id::text, m.display_name from role_assignments sh
-			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'sponsor'
-			join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-			where sh.element_id = $1 order by m.display_name limit 1`, el.ID).Scan(&id, &name)
+		sp, err := q.RequestSponsor(ctx, el.ID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
-		if id != "" {
-			data["sponsor_id"], out.SponsorName = id, name
+		if sp.ID != "" {
+			data["sponsor_id"], out.SponsorName = sp.ID, sp.DisplayName
 		}
 	}
 	return out, nil
@@ -1559,7 +1397,8 @@ func (s *Service) portalEdit(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 // PortalEditInput è la richiesta modificata dal modulo del portale.
 type PortalEditInput struct {
-	Title   string         `json:"title"`
+	Title string `json:"title"`
+	// Data: i dati del modulo, con i campi personalizzati della voce (chiavi non note al codice).
 	Data    map[string]any `json:"data"`
 	Version int            `json:"version"`
 }
@@ -1575,8 +1414,8 @@ func (s *Service) UpdatePortalRequest(ctx context.Context, tx pgx.Tx, actor engi
 	if err != nil {
 		return nil, err
 	}
-	var mine bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from elements e where e.id = $2 and `+mineSQL+`)`, actor.MemberID, el.ID).Scan(&mine); err != nil {
+	mine, err := portalsql.New(tx).IsRequester(ctx, portalsql.IsRequesterParams{ElementID: el.ID, MemberID: actor.MemberID})
+	if err != nil {
 		return nil, err
 	}
 	if !mine {
@@ -1636,8 +1475,8 @@ func (s *Service) UpdatePortalRequest(ctx context.Context, tx pgx.Tx, actor engi
 	if err := s.applySponsor(ctx, tx, actor, el, entry.Form.Sponsor, in.Data); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "portal.edit", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"entry": entry.Key}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "portal.edit", EntityType: el.TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, entryAudit{Entry: entry.Key}); err != nil {
 		return nil, err
 	}
 	// Corretta dopo l'invio: chi la segue lo sa subito, senza dover rileggere tutta la richiesta.
@@ -1646,8 +1485,8 @@ func (s *Service) UpdatePortalRequest(ctx context.Context, tx pgx.Tx, actor engi
 		if err != nil {
 			return nil, err
 		}
-		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReferent, ElementID: el.ID, ActorID: actor.MemberID, Members: members, Groups: groups,
-			Payload: map[string]any{"event": "request_corrected"}}); err != nil {
+		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReferent, ElementID: el.ID, ActorID: actor.MemberID, Members: members, Groups: groups},
+			eventNotice{Event: "request_corrected"}); err != nil {
 			return nil, err
 		}
 	}
@@ -1663,15 +1502,16 @@ func writePortalDemand(ctx context.Context, tx pgx.Tx, elementID string, keys []
 		}
 		return nil
 	}
-	day := func(k string) (*string, error) {
+	day := func(k string) (*time.Time, error) {
 		v := str(k)
 		if v == nil {
 			return nil, nil
 		}
-		if _, err := time.Parse(time.DateOnly, *v); err != nil {
+		t, err := time.Parse(time.DateOnly, *v)
+		if err != nil {
 			return nil, engine.InvalidCode("validation.date_invalid", k, "data non valida")
 		}
-		return v, nil
+		return &t, nil
 	}
 	unit := str("requesting_unit_id")
 	if unit != nil && !uuidOK(*unit) {
@@ -1694,15 +1534,9 @@ func writePortalDemand(ctx context.Context, tx pgx.Tx, elementID string, keys []
 		deadline = nil
 	}
 	has := func(k string) bool { return slices.Contains(keys, k) }
-	_, err = tx.Exec(ctx, `update ext_demand set
-		requesting_unit_id  = case when $2 then $3::uuid else requesting_unit_id end,
-		driver              = case when $4 then $5 else driver end,
-		is_mandatory        = case when $6 then $7 else is_mandatory end,
-		regulatory_deadline = case when $8 then $9::date else regulatory_deadline end,
-		desired_date        = case when $10 then $11::date else desired_date end
-		where element_id = $1`, elementID,
-		has("requesting_unit_id"), unit, has("driver"), driver, has("is_mandatory"), mandatory,
-		has("regulatory_deadline") || has("is_mandatory"), deadline, has("desired_date"), desired)
+	err = portalsql.New(tx).UpdatePortalDemand(ctx, portalsql.UpdatePortalDemandParams{ElementID: elementID,
+		SetUnit: has("requesting_unit_id"), Unit: unit, SetDriver: has("driver"), Driver: driver, SetMandatory: has("is_mandatory"), Mandatory: mandatory,
+		SetDeadline: has("regulatory_deadline") || has("is_mandatory"), Deadline: deadline, SetDesired: has("desired_date"), Desired: desired})
 	if err != nil && strings.Contains(err.Error(), "requesting_unit") {
 		return engine.NotFound("requesting_unit_id", "", "unità richiedente inesistente")
 	}
@@ -1721,18 +1555,14 @@ func lowerFirst(s string) string {
 }
 
 func (s *Service) standardValues(ctx context.Context, tx pgx.Tx, elementID string, keys []string, out *[]LabelValue) error {
-	var unit, driver *string
-	var mandatory bool
-	var deadline, desired *time.Time
-	err := tx.QueryRow(ctx, `select u.name, d.driver, d.is_mandatory, d.regulatory_deadline, d.desired_date
-		from ext_demand d left join org_units u on u.tenant_id = d.tenant_id and u.id = d.requesting_unit_id
-		where d.element_id = $1`, elementID).Scan(&unit, &driver, &mandatory, &deadline, &desired)
+	dv, err := portalsql.New(tx).DemandShownValues(ctx, elementID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
+	unit, driver, mandatory, deadline, desired := dv.Name, dv.Driver, dv.IsMandatory, dv.RegulatoryDeadline, dv.DesiredDate
 	for _, f := range StandardFields {
 		if !slices.Contains(keys, f.Key) {
 			continue
@@ -1811,14 +1641,15 @@ func fieldText(f engine.FieldView) string {
 // Bozze del modulo guidato
 
 func (s *Service) drafts(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Draft, error) {
-	rows, err := tx.Query(ctx, `select id, entry_key, type_key, title, data, step, created_at, updated_at from portal_drafts
-		where member_id = $1 order by updated_at desc limit 50`, actor.MemberID)
+	rows, err := portalsql.New(tx).PortalDrafts(ctx, actor.MemberID)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, scanDraft)
-	if err != nil {
-		return nil, err
+	out := make([]Draft, len(rows))
+	for i, r := range rows {
+		if out[i], err = draftOf(r); err != nil {
+			return nil, err
+		}
 	}
 	return s.withDraftFiles(ctx, tx, out)
 }
@@ -1841,23 +1672,13 @@ func (s *Service) withDraftFiles(ctx context.Context, tx pgx.Tx, ds []Draft) ([]
 	return ds, nil
 }
 
-func scanDraft(r pgx.CollectableRow) (Draft, error) {
-	var d Draft
-	var raw []byte
-	err := r.Scan(&d.ID, &d.Entry, &d.Type, &d.Title, &raw, &d.Step, &d.CreatedAt, &d.UpdatedAt)
-	d.Data = map[string]any{}
-	if err == nil && len(raw) > 0 {
-		err = json.Unmarshal(raw, &d.Data)
-	}
-	return d, err
-}
-
 type DraftInput struct {
-	Entry string         `json:"entry"`
-	Type  string         `json:"type"`
-	Title string         `json:"title"`
-	Data  map[string]any `json:"data"`
-	Step  int            `json:"step"`
+	Entry string `json:"entry"`
+	Type  string `json:"type"`
+	Title string `json:"title"`
+	// Data: i dati del modulo, con i campi personalizzati della voce (chiavi non note al codice).
+	Data map[string]any `json:"data"`
+	Step int            `json:"step"`
 }
 
 const maxDraftBytes = 64 << 10
@@ -1893,37 +1714,38 @@ func (s *Service) SaveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	// Senza id nasce una bozza nuova, anche se la persona ne ha già una della stessa voce: il portale
 	// chiede prima se riprenderla (migrazione 0200).
+	q := portalsql.New(tx)
 	if id == "" {
-		var n int
-		if err := tx.QueryRow(ctx, `select count(*) from portal_drafts where member_id = $1`, actor.MemberID).Scan(&n); err != nil {
+		n, err := q.CountDrafts(ctx, actor.MemberID)
+		if err != nil {
 			return nil, err
 		}
 		if n >= 50 {
 			return nil, engine.InvalidCode("validation.report.portal_drafts_limit", "drafts", "hai già 50 bozze: inviane o eliminane qualcuna")
 		}
 		id = db.NewID()
-		if _, err := tx.Exec(ctx, `insert into portal_drafts (tenant_id, id, member_id, entry_key, type_key, title, data, step) values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`,
-			id, actor.MemberID, in.Entry, in.Type, strings.TrimSpace(in.Title), raw, in.Step); err != nil {
+		if err := q.InsertDraft(ctx, portalsql.InsertDraftParams{ID: id, MemberID: actor.MemberID, EntryKey: in.Entry, TypeKey: in.Type,
+			Title: strings.TrimSpace(in.Title), Data: raw, Step: in.Step}); err != nil {
 			return nil, err
 		}
 	} else {
 		if !uuidOK(id) {
 			return nil, engine.ErrNotFound
 		}
-		tag, err := tx.Exec(ctx, `update portal_drafts set entry_key = $3, type_key = $4, title = $5, data = $6, step = $7, updated_at = now()
-			where id = $1 and member_id = $2`, id, actor.MemberID, in.Entry, in.Type, strings.TrimSpace(in.Title), raw, in.Step)
+		n, err := q.UpdateDraft(ctx, portalsql.UpdateDraftParams{ID: id, MemberID: actor.MemberID, EntryKey: in.Entry, TypeKey: in.Type,
+			Title: strings.TrimSpace(in.Title), Data: raw, Step: in.Step})
 		if err != nil {
 			return nil, err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return nil, engine.ErrNotFound
 		}
 	}
-	rows, err := tx.Query(ctx, `select id, entry_key, type_key, title, data, step, created_at, updated_at from portal_drafts where id = $1`, id)
+	row, err := q.DraftByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	d, err := pgx.CollectExactlyOneRow(rows, scanDraft)
+	d, err := draftOf(portalsql.PortalDraftsRow(row))
 	if err != nil {
 		return nil, err
 	}
@@ -1942,11 +1764,11 @@ func (s *Service) DeleteDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !uuidOK(id) {
 		return engine.ErrNotFound
 	}
-	tag, err := tx.Exec(ctx, `delete from portal_drafts where id = $1 and member_id = $2`, id, actor.MemberID)
+	n, err := portalsql.New(tx).DeleteDraft(ctx, portalsql.DeleteDraftParams{ID: id, MemberID: actor.MemberID})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return engine.ErrNotFound
 	}
 	return nil
@@ -1961,15 +1783,15 @@ func (s *Service) SubmitDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !uuidOK(id) {
 		return nil, engine.ErrNotFound
 	}
-	rows, err := tx.Query(ctx, `select id, entry_key, type_key, title, data, step, created_at, updated_at from portal_drafts
-		where id = $1 and member_id = $2 for update`, id, actor.MemberID)
-	if err != nil {
-		return nil, err
-	}
-	d, err := pgx.CollectExactlyOneRow(rows, scanDraft)
+	q := portalsql.New(tx)
+	row, err := q.DraftToSubmit(ctx, portalsql.DraftToSubmitParams{ID: id, MemberID: actor.MemberID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
+	if err != nil {
+		return nil, err
+	}
+	d, err := draftOf(portalsql.PortalDraftsRow(row))
 	if err != nil {
 		return nil, err
 	}
@@ -2036,10 +1858,7 @@ func (s *Service) SubmitDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			return nil, err
 		}
 	} else {
-		var space string
-		err := tx.QueryRow(ctx, `select s.key from spaces s join space_types st on st.tenant_id = s.tenant_id and st.space_id = s.id
-			join element_types t on t.tenant_id = st.tenant_id and t.id = st.type_id
-			where t.key = $1 and not s.archived order by s.created_at limit 1`, d.Type).Scan(&space)
+		space, err := q.SpaceForType(ctx, d.Type)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.InvalidParams("validation.report.portal_type_no_space", "type", map[string]any{"type": d.Type}, "nessuno spazio accoglie il tipo «%s»", d.Type)
 		}
@@ -2077,7 +1896,7 @@ func (s *Service) SubmitDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err := attachDraftFiles(ctx, tx, actor, id, el.ID); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `delete from portal_drafts where id = $1`, id); err != nil {
+	if err := q.DeleteSubmittedDraft(ctx, id); err != nil {
 		return nil, err
 	}
 	if err := s.route(ctx, tx, actor, el, entry.Form.Routes); err != nil {
@@ -2086,8 +1905,8 @@ func (s *Service) SubmitDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err := s.applySponsor(ctx, tx, actor, el, entry.Form.Sponsor, d.Data); err != nil {
 		return nil, err
 	}
-	return el, audit.Append(ctx, tx, audit.Event{Action: "portal.submit", EntityType: d.Type, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"entry": entry.Key}})
+	return el, audit.AppendPayload(ctx, tx, audit.Event{Action: "portal.submit", EntityType: d.Type, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, entryAudit{Entry: entry.Key})
 }
 
 // SimilarRequest è una richiesta già aperta che somiglia a quella che si sta scrivendo.
@@ -2120,21 +1939,16 @@ func (s *Service) Similar(ctx context.Context, tx pgx.Tx, actor engine.Actor, te
 		words = words[:8]
 	}
 	need := min(2, len(words))
-	rows, err := tx.Query(ctx, `
-		select coalesce(e.ref, ''), e.title, coalesce(o.name, ''), `+mineSQL+`
-		from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.portal_enabled
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
-		  and (`+mineSQL+` or $4::boolean)
-		  and (select count(*) from unnest($2::text[]) w where position(w in lower(e.title)) > 0) >= $3
-		order by (select count(*) from unnest($2::text[]) w where position(w in lower(e.title)) > 0) desc, e.updated_at desc
-		limit 5`, actor.MemberID, words, need, actor.Has(rbac.ElementRead))
+	rows, err := portalsql.New(tx).SimilarRequests(ctx, portalsql.SimilarRequestsParams{MemberID: actor.MemberID, CanRead: actor.Has(rbac.ElementRead),
+		Words: words, Need: int32(need)})
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[SimilarRequest])
+	out := make([]SimilarRequest, len(rows))
+	for i, r := range rows {
+		out[i] = SimilarRequest(r)
+	}
+	return out, nil
 }
 
 // unitsFor: le unità richiedenti e quella della persona. La radice dell'albero (l'azienda intera) non è un'unità
@@ -2142,51 +1956,35 @@ func (s *Service) Similar(ctx context.Context, tx pgx.Tx, actor engine.Actor, te
 func (s *Service) unitsFor(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]NamedField, string, error) {
 	// Nell'elenco non entrano team e programmi né l'azienda intera (la radice, o una società quando ci sono reparti
 	// veri): chi chiede indica l'unità che ha il bisogno.
-	rows, err := tx.Query(ctx, `select u.id::text, u.name from org_units u
-		where not u.archived and u.kind not in ('team', 'program')
-		  and not (u.parent_id is null and exists (select 1 from org_units c where c.parent_id = u.id and not c.archived))
-		  and not (u.kind = 'company' and exists (select 1 from org_units c where not c.archived and c.kind in ('division', 'department')))
-		order by u.name`)
+	q := portalsql.New(tx)
+	rows, err := q.RequestingUnits(ctx)
 	if err != nil {
 		return nil, "", err
 	}
-	units, err := pgx.CollectRows(rows, pgx.RowToStructByPos[NamedField])
-	if err != nil {
-		return nil, "", err
-	}
-	if units == nil {
-		units = []NamedField{}
-	}
+	units := namedFields(rows, func(r portalsql.RequestingUnitsRow) NamedField { return NamedField(r) })
 	mine := ""
 	if actor.MemberID != "" {
-		err = tx.QueryRow(ctx, `select m.unit_id::text from unit_members m
-			join org_units u on u.tenant_id = m.tenant_id and u.id = m.unit_id and not u.archived and u.kind not in ('team', 'program')
-			where m.member_id = $1 and not (u.parent_id is null and exists (select 1 from org_units c where c.parent_id = u.id and not c.archived))
-			  and not (u.kind = 'company' and exists (select 1 from org_units c where not c.archived and c.kind in ('division', 'department')))
-			order by (u.manager_id = m.member_id) desc, m.is_primary desc, m.created_at limit 1`, actor.MemberID).Scan(&mine)
+		mine, err = q.MemberUnit(ctx, actor.MemberID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, "", err
 		}
 		// Senza un'appartenenza, l'unità che dirige (se è una sola) è quella giusta.
 		if mine == "" {
-			var n int
-			var id string
-			if err := tx.QueryRow(ctx, `select count(*), coalesce(min(u.id::text), '') from org_units u where u.manager_id = $1 and not u.archived and u.kind not in ('team', 'program')`, actor.MemberID).Scan(&n, &id); err != nil {
+			led, err := q.LedUnits(ctx, actor.MemberID)
+			if err != nil {
 				return nil, "", err
 			}
-			if n == 1 && slices.ContainsFunc(units, func(u NamedField) bool { return u.Key == id }) {
-				mine = id
+			if led.Units == 1 && slices.ContainsFunc(units, func(u NamedField) bool { return u.Key == led.FirstID }) {
+				mine = led.FirstID
 			}
 		}
 		// Altrimenti l'unità della sua ultima richiesta: chi chiede lo fa quasi sempre per la stessa.
 		if mine == "" {
-			var id string
-			err := tx.QueryRow(ctx, `select d.requesting_unit_id::text from ext_demand d join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id
-				where e.reporter_id = $1 and e.deleted_at is null and d.requesting_unit_id is not null order by e.created_at desc limit 1`, actor.MemberID).Scan(&id)
+			last, err := q.LastRequestUnit(ctx, actor.MemberID)
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return nil, "", err
 			}
-			if slices.ContainsFunc(units, func(u NamedField) bool { return u.Key == id }) {
+			if id := sqlval.Deref(last); slices.ContainsFunc(units, func(u NamedField) bool { return u.Key == id }) {
 				mine = id
 			}
 		}

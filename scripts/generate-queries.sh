@@ -14,7 +14,8 @@ if [ "$#" -eq 0 ]; then
         allocsql budgetsql structuresql approvalsql policysql processsql controlsql \
         fieldsql elementsql \
         notifysql webhooksql \
-        timesql boardsql
+        timesql boardsql \
+        reportsql portalsql
 fi
 # Verificare anche i file rimasti dopo la rimozione di una query. In modalità
 # di controllo si confronta il codice senza riscrivere il worktree.
@@ -30,6 +31,7 @@ for name do
         notifysql) dir="internal/engine/notify/internal/$name" ;;
         webhooksql) dir="internal/engine/webhooks/internal/$name" ;;
         timesql|boardsql) dir="internal/modules/work/internal/$name" ;;
+        reportsql|portalsql) dir="internal/modules/report/internal/$name" ;;
         approvalsql|policysql) dir="internal/engine/approval/internal/$name" ;;
         *) echo "$name" >&2; exit 1 ;;
     esac

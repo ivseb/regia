@@ -103,10 +103,10 @@ func (s *Server) portalDocJSON(w http.ResponseWriter, r *http.Request, p *auth.P
 func (s *Server) portalDocs(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		if s.DocumentPlan == nil {
-			return map[string]any{"items": []any{}}, nil
+			return portalDocList{Items: []docplan.AuthorDoc{}}, nil
 		}
 		items, err := s.DocumentPlan.AuthoredDocs(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return portalDocList{Items: items}, err
 	})
 }
 

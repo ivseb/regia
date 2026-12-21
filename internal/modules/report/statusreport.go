@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/report/internal/reportsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -57,55 +58,6 @@ type Report struct {
 	PrevID         *string `json:"prev_id"`
 	CanEdit        bool    `json:"can_edit"`
 	CanAcknowledge bool    `json:"can_acknowledge"`
-}
-
-const selectReport = `
-	select r.id, r.element_id, coalesce(e.ref, ''), e.title, r.period_start, r.period_end, r.status,
-	       r.overall, coalesce(r.schedule, 'green'), coalesce(r.cost, 'green'), coalesce(r.scope, 'green'), coalesce(r.risk, 'green'),
-	       r.summary, r.data, r.author_id, au.display_name, r.submitted_at, r.acknowledged_by, ak.display_name, r.acknowledged_at,
-	       r.version, r.created_at, r.updated_at,
-	       (select p.id from status_reports p where p.element_id = r.element_id and p.status = 'submitted' and p.period_end < r.period_end
-	        order by p.period_end desc limit 1)
-	from status_reports r
-	join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = r.tenant_id and e.id = r.element_id
-	join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-	left join members au on au.tenant_id = r.tenant_id and au.id = r.author_id
-	left join members ak on ak.tenant_id = r.tenant_id and ak.id = r.acknowledged_by`
-
-func scanReport(row pgx.Row) (*Report, error) {
-	r := &Report{}
-	var ps *time.Time
-	var pe time.Time
-	var summary, data []byte
-	if err := row.Scan(&r.ID, &r.ElementID, &r.ElementKey, &r.ElementTitle, &ps, &pe, &r.Status, &r.Overall, &r.Schedule, &r.Cost,
-		&r.Scope, &r.Risk, &summary, &data, &r.AuthorID, &r.Author, &r.SubmittedAt, &r.AcknowledgedBy, &r.Acknowledger, &r.AcknowledgedAt,
-		&r.Version, &r.CreatedAt, &r.UpdatedAt, &r.PrevID); err != nil {
-		return nil, err
-	}
-	r.PeriodStart, r.PeriodEnd = dayPtr(ps), day(pe)
-	if len(summary) > 0 {
-		if err := json.Unmarshal(summary, &r.Sections); err != nil {
-			return nil, err
-		}
-	}
-	if r.Sections.Notes == nil {
-		r.Sections.Notes = map[string]string{}
-	}
-	if len(data) > 0 {
-		if err := json.Unmarshal(data, &r.Data); err != nil {
-			return nil, err
-		}
-	}
-	if r.Data.ReviewsLate == nil {
-		r.Data.ReviewsLate = []LateReview{}
-	}
-	if r.Data.ImpactsBlocked == nil {
-		r.Data.ImpactsBlocked = []BlockedImpact{}
-	}
-	if r.Data.Schedule.Late == nil {
-		r.Data.Schedule.Late = []TaskRef{}
-	}
-	return r, nil
 }
 
 // request: la richiesta (o il progetto) letta dall'attore. Gli status report
@@ -158,16 +110,16 @@ type Schedule struct {
 
 func (s *Service) schedule(ctx context.Context, tx pgx.Tx, el *engine.Element, st Settings, today time.Time) (Schedule, error) {
 	sc := Schedule{TenantFrequency: st.Frequency, EffectiveFreq: st.Frequency, ReminderDays: st.ReminderDays, ExpectedInPhases: st.Phases}
-	var next, last *time.Time
-	err := tx.QueryRow(ctx, `select frequency, next_due, last_overall, last_period_end from status_report_schedules where element_id = $1`, el.ID).
-		Scan(&sc.Frequency, &next, &sc.LastOverall, &last)
+	row, err := reportsql.New(tx).ReportSchedule(ctx, el.ID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return sc, err
 	}
+	next := row.NextDue
+	sc.Frequency, sc.LastOverall = row.Frequency, row.LastOverall
 	if sc.Frequency != nil {
 		sc.EffectiveFreq = *sc.Frequency
 	}
-	sc.NextDue, sc.LastPeriodEnd = dayPtr(next), dayPtr(last)
+	sc.NextDue, sc.LastPeriodEnd = dayPtr(next), dayPtr(row.LastPeriodEnd)
 	for _, p := range st.Phases {
 		if p == el.State {
 			sc.Expected = el.ResolvedAt == nil
@@ -208,10 +160,7 @@ type ProjectLink struct {
 
 // projectOf restituisce il progetto in cui è confluita la richiesta ("" se non c'è).
 func projectOf(ctx context.Context, tx pgx.Tx, requestID string) (string, error) {
-	var id string
-	err := tx.QueryRow(ctx, `select pr.project_id::text from project_requests pr
-		join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
-		where pr.request_id = $1`, requestID).Scan(&id)
+	id, err := reportsql.New(tx).ProjectOfRequest(ctx, requestID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
@@ -228,11 +177,12 @@ func (s *Service) projectLink(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return &ProjectLink{Restricted: true}, nil
 	}
 	l := &ProjectLink{ID: projectID}
-	if err := tx.QueryRow(ctx, `select e.ref, e.title, (select count(*) from status_reports r where r.element_id = e.id and r.status = 'submitted')
-		from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, projectID).Scan(&l.Key, &l.Title, &l.Submitted); err != nil {
+	sum, err := reportsql.New(tx).ProjectSummary(ctx, projectID)
+	if err != nil {
 		return nil, err
 	}
-	r, err := scanReport(tx.QueryRow(ctx, selectReport+` where r.element_id = $1 and r.status = 'submitted' order by r.period_end desc limit 1`, projectID))
+	l.Key, l.Title, l.Submitted = sqlval.Deref(sum.Ref), sum.Title, int(sum.Submitted)
+	r, err := latestSubmittedReport(ctx, tx, projectID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return l, nil
 	}
@@ -256,21 +206,16 @@ func (s *Service) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		return nil, err
 	}
 	// Le bozze le vede solo chi può scriverle.
-	rows, err := tx.Query(ctx, selectReport+` where r.element_id = $1 and (r.status = 'submitted' or $2) order by r.period_end desc`, el.ID, out.CanEdit)
+	rows, err := reportsql.New(tx).ListReports(ctx, reportsql.ListReportsParams{ElementID: el.ID, IncludeDrafts: out.CanEdit})
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		r, err := scanReport(rows)
+	for _, row := range rows {
+		r, err := reportFromRow(reportRow(row))
 		if err != nil {
-			rows.Close()
 			return nil, err
 		}
 		out.Items = append(out.Items, r)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	ack, err := s.canAcknowledge(ctx, tx, actor, el.ID)
 	if err != nil {
@@ -322,10 +267,14 @@ func (s *Service) Get(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 	if !uuidOK(id) {
 		return nil, engine.ErrNotFound
 	}
-	r, err := scanReport(tx.QueryRow(ctx, selectReport+` where r.id = $1`, id))
+	row, err := reportsql.New(tx).ReportByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
+	if err != nil {
+		return nil, err
+	}
+	r, err := reportFromRow(row)
 	if err != nil {
 		return nil, err
 	}
@@ -377,9 +326,8 @@ type Prefill struct {
 
 // period: il periodo del nuovo report, dal giorno dopo l'ultimo inviato.
 func (s *Service) period(ctx context.Context, tx pgx.Tx, el *engine.Element, end time.Time, freq string) (time.Time, error) {
-	var last *time.Time
-	if err := tx.QueryRow(ctx, `select max(period_end) from status_reports where element_id = $1 and status = 'submitted' and period_end < $2`,
-		el.ID, end).Scan(&last); err != nil {
+	last, err := reportsql.New(tx).LastSubmittedPeriodEnd(ctx, reportsql.LastSubmittedPeriodEndParams{ElementID: el.ID, Before: end})
+	if err != nil {
 		return time.Time{}, err
 	}
 	if last != nil {
@@ -407,8 +355,8 @@ func (s *Service) prefill(ctx context.Context, tx pgx.Tx, actor engine.Actor, el
 		}
 	} else {
 		// Se oggi c'è già un report, il nuovo chiude il giorno dopo l'ultimo.
-		var last *time.Time
-		if err := tx.QueryRow(ctx, `select max(period_end) from status_reports where element_id = $1`, el.ID).Scan(&last); err != nil {
+		last, err := reportsql.New(tx).LastPeriodEnd(ctx, el.ID)
+		if err != nil {
 			return nil, err
 		}
 		if last != nil && !last.Before(end) {
@@ -475,8 +423,9 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 			return nil, engine.InvalidCode("validation.report.status_in_project", "element", "la richiesta è confluita in un progetto: lo status report si scrive sul progetto")
 		}
 	}
-	var drafts int
-	if err := tx.QueryRow(ctx, `select count(*) from status_reports where element_id = $1 and status = 'draft'`, el.ID).Scan(&drafts); err != nil {
+	q := reportsql.New(tx)
+	drafts, err := q.CountDraftReports(ctx, el.ID)
+	if err != nil {
 		return nil, err
 	}
 	if drafts > 0 {
@@ -486,8 +435,12 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err != nil {
 		return nil, err
 	}
-	var dup bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from status_reports where element_id = $1 and period_end = $2)`, el.ID, p.PeriodEnd).Scan(&dup); err != nil {
+	periodEnd, err := parseDay("period_end", p.PeriodEnd)
+	if err != nil {
+		return nil, err
+	}
+	dup, err := q.ReportPeriodTaken(ctx, reportsql.ReportPeriodTakenParams{ElementID: el.ID, PeriodEnd: periodEnd})
+	if err != nil {
 		return nil, err
 	}
 	if dup {
@@ -497,14 +450,18 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	sum, _ := json.Marshal(p.Sections)
 	data, _ := json.Marshal(p.Data)
 	g := p.Data.Suggested
-	if _, err := tx.Exec(ctx, `insert into status_reports (tenant_id, id, element_id, period_start, period_end, status, overall, schedule, cost, scope, risk,
-		summary, data, author_id) values (app_tenant(), $1, $2, $3, $4, 'draft', $5, $6, $7, $8, $9, $10, $11, $12)`,
-		id, el.ID, p.PeriodStart, p.PeriodEnd, g.Overall, g.Schedule, g.Cost, g.Scope, g.Risk, sum, data, sqlval.Nullable(actor.MemberID)); err != nil {
+	periodStart, err := parseOptionalDay(&p.PeriodStart)
+	if err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "status_report.create", EntityType: "status_report", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"element": el.ID, "period_end": p.PeriodEnd}}); err != nil {
+	if err := q.CreateReport(ctx, reportsql.CreateReportParams{ID: id, ElementID: el.ID, PeriodStart: periodStart, PeriodEnd: periodEnd,
+		Overall: g.Overall, Schedule: &g.Schedule, Cost: &g.Cost, Scope: &g.Scope, Risk: &g.Risk, Summary: sum, Data: data,
+		AuthorID: sqlval.OptionalString(actor.MemberID)}); err != nil {
+		return nil, err
+	}
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "status_report.create", EntityType: "status_report", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		reportAudit{Element: el.ID, PeriodEnd: &p.PeriodEnd}); err != nil {
 		return nil, err
 	}
 	return s.Get(ctx, tx, actor, id)
@@ -544,7 +501,7 @@ func (s *Service) lockDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		return nil, engine.ErrForbidden
 	}
-	if _, err := tx.Exec(ctx, `select 1 from status_reports where id = $1 for update`, id); err != nil {
+	if err := reportsql.New(tx).LockReport(ctx, id); err != nil {
 		return nil, err
 	}
 	return r, nil
@@ -605,10 +562,17 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		return cur
 	}
 	sum, _ := json.Marshal(sec)
-	_, err = tx.Exec(ctx, `update status_reports set period_start = $2, period_end = $3, overall = $4, schedule = $5, cost = $6, scope = $7, risk = $8,
-		summary = $9, version = version + 1, updated_at = now() where id = $1`,
-		id, start, end, pick(in.Overall, r.Overall), pick(in.Schedule, r.Schedule), pick(in.Cost, r.Cost), pick(in.Scope, r.Scope),
-		pick(in.Risk, r.Risk), sum)
+	startAt, err := parseOptionalDay(start)
+	if err != nil {
+		return nil, err
+	}
+	endAt, err := parseDay("period_end", end)
+	if err != nil {
+		return nil, err
+	}
+	err = reportsql.New(tx).UpdateReport(ctx, reportsql.UpdateReportParams{ID: id, PeriodStart: startAt, PeriodEnd: endAt,
+		Overall: pick(in.Overall, r.Overall), Schedule: new(pick(in.Schedule, r.Schedule)), Cost: new(pick(in.Cost, r.Cost)),
+		Scope: new(pick(in.Scope, r.Scope)), Risk: new(pick(in.Risk, r.Risk)), Summary: sum})
 	if err != nil {
 		if strings.Contains(err.Error(), "status_reports_tenant_id_element_id_period_end_key") || strings.Contains(err.Error(), "duplicate key") {
 			return nil, engine.Duplicate("period_end", "esiste già un report con fine periodo %s", end)
@@ -634,7 +598,7 @@ func (s *Service) Refresh(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 		return nil, err
 	}
 	data, _ := json.Marshal(sn)
-	if _, err := tx.Exec(ctx, `update status_reports set data = $2, version = version + 1, updated_at = now() where id = $1`, id, data); err != nil {
+	if err := reportsql.New(tx).RefreshReportData(ctx, reportsql.RefreshReportDataParams{ID: id, Data: data}); err != nil {
 		return nil, err
 	}
 	return s.Get(ctx, tx, actor, id)
@@ -646,11 +610,11 @@ func (s *Service) Delete(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `delete from status_reports where id = $1 and status = 'draft'`, id); err != nil {
+	if err := reportsql.New(tx).DeleteDraftReport(ctx, id); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "status_report.delete", EntityType: "status_report", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element": r.ElementID}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "status_report.delete", EntityType: "status_report", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, reportAudit{Element: r.ElementID})
 }
 
 // Submit invia il report: da qui è immutabile. Aggiorna la periodicità (prossima
@@ -663,16 +627,16 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	if strings.TrimSpace(r.Sections.Summary) == "" {
 		return nil, engine.Required("sections", "scrivi la sintesi prima di inviare")
 	}
-	if _, err := tx.Exec(ctx, `update status_reports set status = 'submitted', submitted_at = now(), author_id = coalesce(author_id, $2),
-		version = version + 1, updated_at = now() where id = $1`, id, sqlval.Nullable(actor.MemberID)); err != nil {
+	q := reportsql.New(tx)
+	if err := q.SubmitReport(ctx, reportsql.SubmitReportParams{ID: id, AuthorID: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	st, err := GetSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	var freq *string
-	if err := tx.QueryRow(ctx, `select frequency from status_report_schedules where element_id = $1`, r.ElementID).Scan(&freq); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	freq, err := q.ScheduleFrequency(ctx, r.ElementID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
 	eff := st.Frequency
@@ -680,36 +644,26 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		eff = *freq
 	}
 	end, _ := parseDay("period_end", r.PeriodEnd)
-	var next any
+	var next *time.Time
 	if eff != "off" {
-		next = day(addPeriod(end, eff))
+		next = new(addPeriod(end, eff))
 	}
 	// La scadenza avanza solo se il report è il più recente.
-	if _, err := tx.Exec(ctx, `insert into status_report_schedules (tenant_id, element_id, next_due, last_report_id, last_overall, last_period_end, updated_by, updated_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, now())
-		on conflict (tenant_id, element_id) do update set
-			next_due = case when status_report_schedules.last_period_end is null or excluded.last_period_end >= status_report_schedules.last_period_end
-			                then excluded.next_due else status_report_schedules.next_due end,
-			last_report_id = case when status_report_schedules.last_period_end is null or excluded.last_period_end >= status_report_schedules.last_period_end
-			                then excluded.last_report_id else status_report_schedules.last_report_id end,
-			last_overall = case when status_report_schedules.last_period_end is null or excluded.last_period_end >= status_report_schedules.last_period_end
-			                then excluded.last_overall else status_report_schedules.last_overall end,
-			last_period_end = greatest(status_report_schedules.last_period_end, excluded.last_period_end),
-			reminded_for = null, updated_by = excluded.updated_by, updated_at = now()`,
-		r.ElementID, next, id, r.Overall, r.PeriodEnd, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.RecordSubmission(ctx, reportsql.RecordSubmissionParams{ElementID: r.ElementID, NextDue: next, ReportID: id,
+		Overall: &r.Overall, PeriodEnd: &end, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, r.ElementID, actor.MemberID, "report", "submitted",
-		map[string]any{"overall": r.Overall, "period_end": r.PeriodEnd, "report": id}, nil); err != nil {
+		submittedActivity{Overall: r.Overall, PeriodEnd: r.PeriodEnd, Report: id}, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "status_report.submit", EntityType: "status_report", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"element": r.ElementID, "period_end": r.PeriodEnd, "overall": r.Overall}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "status_report.submit", EntityType: "status_report", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		reportAudit{Element: r.ElementID, PeriodEnd: &r.PeriodEnd, Overall: &r.Overall}); err != nil {
 		return nil, err
 	}
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReport, ElementID: r.ElementID, ActorID: actor.MemberID, Followers: true,
-		Payload: map[string]any{"event": "submitted", "overall": r.Overall, "period_end": r.PeriodEnd}}); err != nil {
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReport, ElementID: r.ElementID, ActorID: actor.MemberID, Followers: true},
+		submittedPayload{Event: "submitted", Overall: r.Overall, PeriodEnd: r.PeriodEnd}); err != nil {
 		return nil, err
 	}
 	return s.Get(ctx, tx, actor, id)
@@ -734,11 +688,11 @@ func (s *Service) Acknowledge(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, `update status_reports set acknowledged_by = $2, acknowledged_at = now() where id = $1`, id, actor.MemberID); err != nil {
+	if err := reportsql.New(tx).AcknowledgeReport(ctx, reportsql.AcknowledgeReportParams{ID: id, MemberID: actor.MemberID}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "status_report.acknowledge", EntityType: "status_report", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element": r.ElementID}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "status_report.acknowledge", EntityType: "status_report", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, reportAudit{Element: r.ElementID}); err != nil {
 		return nil, err
 	}
 	return s.Get(ctx, tx, actor, id)
@@ -760,34 +714,32 @@ func (s *Service) SetSchedule(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	} else if !ok {
 		return nil, engine.ErrForbidden
 	}
-	var freq any
+	var freq *string
 	if in.Frequency != nil && *in.Frequency != "" {
 		if _, ok := frequencies[*in.Frequency]; !ok {
 			return nil, engine.InvalidValue("frequency", "periodicità non ammessa (weekly, biweekly, monthly, off)")
 		}
-		freq = *in.Frequency
+		freq = in.Frequency
 	}
-	var next any
+	var next *time.Time
 	if in.NextDue != nil && *in.NextDue != "" {
 		t, err := parseDay("next_due", *in.NextDue)
 		if err != nil {
 			return nil, err
 		}
-		next = day(t)
+		next = &t
 	}
-	if freq == "off" {
+	off := freq != nil && *freq == "off"
+	if off {
 		next = nil
 	}
-	if _, err := tx.Exec(ctx, `insert into status_report_schedules (tenant_id, element_id, frequency, next_due, updated_by, updated_at)
-		values (app_tenant(), $1, $2, $3, $4, now())
-		on conflict (tenant_id, element_id) do update set frequency = excluded.frequency,
-			next_due = case when $5 then excluded.next_due else status_report_schedules.next_due end,
-			reminded_for = null, updated_by = excluded.updated_by, updated_at = now()`,
-		el.ID, freq, next, sqlval.Nullable(actor.MemberID), in.NextDue != nil || freq == "off"); err != nil {
+	if err := reportsql.New(tx).SetReportSchedule(ctx, reportsql.SetReportScheduleParams{ElementID: el.ID, Frequency: freq, NextDue: next,
+		UpdatedBy: sqlval.OptionalString(actor.MemberID), SetNextDue: in.NextDue != nil || off}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "status_report.schedule", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"frequency": freq, "next_due": next}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "status_report.schedule", EntityType: el.TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		scheduleAudit{Frequency: freq, NextDue: dayPtr(next)}); err != nil {
 		return nil, err
 	}
 	return s.List(ctx, tx, actor, el.ID)

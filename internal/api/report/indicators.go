@@ -136,7 +136,7 @@ func (s *Server) listIndicators(w http.ResponseWriter, r *http.Request, p *auth.
 				missing++
 			}
 		}
-		return map[string]any{"items": nonNil(items), "can_configure": report.CanConfigureIndicators(a), "starter_missing": missing}, nil
+		return indicatorListResponse{Items: nonNil(items), CanConfigure: report.CanConfigureIndicators(a), StarterMissing: missing}, nil
 	})
 }
 
@@ -191,18 +191,18 @@ func (s *Server) addIndicatorStarter(w http.ResponseWriter, r *http.Request, p *
 		if added == nil {
 			added = []string{}
 		}
-		return map[string]any{"added": added, "skipped": len(report.StarterKeys()) - len(added)}, err
+		return starterResponse{Added: added, Skipped: len(report.StarterKeys()) - len(added)}, err
 	})
 }
 
 // indicatorSummary: quanti indicatori sono fuori soglia, per la riga del cruscotto.
 func (s *Server) indicatorSummary(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		out := map[string]int{"alert": 0, "warn": 0, "ok": 0, "nodata": 0, "total": 0}
+		var out indicatorSummaryResponse
 		// Gli indicatori contano tutta l'organizzazione: chi legge solo alcune unità (il direttore nel suo
 		// cruscotto) non ne riceve, e la riga del cruscotto non compare.
 		if actor := shared.ActorOf(r, p); !actor.Has("element.read") {
-			return map[string]any{"alert": 0, "warn": 0, "ok": 0, "nodata": 0, "total": 0, "off_threshold": 0}, nil
+			return out, nil
 		}
 		items, err := s.Report.Indicators(r.Context(), tx, shared.ActorOf(r, p))
 		if err != nil {
@@ -216,10 +216,9 @@ func (s *Server) indicatorSummary(w http.ResponseWriter, r *http.Request, p *aut
 			if it.Current != nil {
 				st = it.Current.Status
 			}
-			out[st]++
-			out["total"]++
+			out.count(st)
 		}
-		return map[string]any{"alert": out["alert"], "warn": out["warn"], "ok": out["ok"], "nodata": out["nodata"], "total": out["total"], "off_threshold": out["alert"] + out["warn"]}, nil
+		return out, nil
 	})
 }
 
@@ -230,19 +229,13 @@ func (s *Server) indicatorCatalog(w http.ResponseWriter, r *http.Request, p *aut
 		if !a.Has("element.read") {
 			return nil, engine.ErrForbidden
 		}
-		type measure struct {
-			Name      string                `json:"name"`
-			Params    []report.MeasureParam `json:"params"`
-			Breakdown bool                  `json:"breakdown"`
-			Stock     bool                  `json:"stock"`
-		}
-		var ms []measure
+		var ms []catalogMeasure
 		for _, m := range s.Report.Measures() {
 			params := m.Params
 			if params == nil {
 				params = []report.MeasureParam{}
 			}
-			ms = append(ms, measure{Name: m.Name, Params: params, Breakdown: m.Breakdown, Stock: m.Stock})
+			ms = append(ms, catalogMeasure{Name: m.Name, Params: params, Breakdown: m.Breakdown, Stock: m.Stock})
 		}
 		reviewTypes, err := report.ReviewTypeChoices(r.Context(), tx)
 		if err != nil {
@@ -253,12 +246,10 @@ func (s *Server) indicatorCatalog(w http.ResponseWriter, r *http.Request, p *aut
 			return nil, err
 		}
 		sort.SliceStable(ms, func(i, j int) bool { return ms[i].Name < ms[j].Name })
-		return map[string]any{
-			"measures": ms, "review_types": reviewTypes, "fields": fields,
-			"aggregates": []string{"ratio", "count", "avg", "max"}, "units": []string{"percent", "count", "days"},
-			"periods":    []string{"month", "quarter", "year", "rolling_30", "rolling_90", "now"},
-			"directions": []string{"higher_better", "lower_better"},
-		}, nil
+		return indicatorCatalogResponse{Measures: ms, ReviewTypes: reviewTypes, Fields: fields,
+			Aggregates: []string{"ratio", "count", "avg", "max"}, Units: []string{"percent", "count", "days"},
+			Periods:    []string{"month", "quarter", "year", "rolling_30", "rolling_90", "now"},
+			Directions: []string{"higher_better", "lower_better"}}, nil
 	})
 }
 
@@ -269,7 +260,7 @@ func (s *Server) getQualitySettings(w http.ResponseWriter, r *http.Request, p *a
 			return nil, engine.ErrForbidden
 		}
 		n, err := projects.QualityThreshold(r.Context(), tx)
-		return map[string]any{"quality_blockers_max": n, "can_configure": report.CanConfigureIndicators(a)}, err
+		return qualitySettingsResponse{QualityBlockersMax: n, CanConfigure: report.CanConfigureIndicators(a)}, err
 	})
 }
 
@@ -285,16 +276,10 @@ func (s *Server) putQualitySettings(w http.ResponseWriter, r *http.Request, p *a
 		if err := projects.SetQualityThreshold(r.Context(), tx, a, in.Max); err != nil {
 			return nil, err
 		}
-		err := audit.Append(r.Context(), tx, audit.Event{Action: "report.indicator.quality", EntityType: "project_settings",
-			ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP, Payload: map[string]any{"quality_blockers_max": in.Max}})
-		return map[string]any{"quality_blockers_max": in.Max, "can_configure": true}, err
+		err := audit.AppendPayload(r.Context(), tx, audit.Event{Action: "report.indicator.quality", EntityType: "project_settings",
+			ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP}, qualityAudit{QualityBlockersMax: in.Max})
+		return qualitySettingsResponse{QualityBlockersMax: in.Max, CanConfigure: true}, err
 	})
-}
-
-type monitoringProject struct {
-	projects.PortfolioProject
-	// Out: gli ambiti fuori tolleranza (schedule, budget, scope, quality).
-	Out []string `json:"out"`
 }
 
 // monitoring: in alto gli indicatori fuori soglia; sotto i progetti fuori tolleranza con il motivo; infine speso e
@@ -330,7 +315,7 @@ func (s *Server) monitoring(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			}
 		}
 		sort.SliceStable(pr, func(i, j int) bool { return len(pr[i].Out) > len(pr[j].Out) })
-		return map[string]any{"indicators": out, "projects": pr, "budgets": budgets, "projects_total": len(pf.Projects)}, nil
+		return monitoringResponse{Indicators: out, Projects: pr, Budgets: budgets, ProjectsTotal: len(pf.Projects)}, nil
 	})
 }
 

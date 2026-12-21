@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/report/internal/portalsql"
 	"regia/internal/platform/audit"
 )
 
@@ -34,10 +35,7 @@ type NudgeResult struct {
 }
 
 func lastNudge(ctx context.Context, tx pgx.Tx, elementID, memberID string) (*time.Time, error) {
-	var at *time.Time
-	err := tx.QueryRow(ctx, `select max(created_at) from notifications where element_id = $1 and actor_id = $2::uuid and kind = $3
-		and payload->>'event' = 'follow_nudge'`, elementID, memberID, notify.KindReferent).Scan(&at)
-	return at, err
+	return portalsql.New(tx).LastNudge(ctx, portalsql.LastNudgeParams{ElementID: elementID, ActorID: memberID, Kind: notify.KindReferent})
 }
 
 // nudgeInfo: «Sollecita» per chi apre la richiesta; nil se non c'è nessuno a cui scrivere.
@@ -93,16 +91,12 @@ func (s *Service) Nudge(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref,
 	if last != nil && time.Since(*last) < nudgeEvery {
 		return nil, engine.InvalidCode("validation.report.nudge_recent", "element", "hai già sollecitato nelle ultime 24 ore: riprova domani")
 	}
-	payload := map[string]any{"event": "follow_nudge"}
-	if note != "" {
-		payload["quote"] = note
-	}
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReferent, ElementID: el.ID, ActorID: actor.MemberID, Members: members, Groups: groups,
-		Payload: payload}); err != nil {
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReferent, ElementID: el.ID, ActorID: actor.MemberID, Members: members, Groups: groups},
+		eventNotice{Event: "follow_nudge", Quote: note}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "demand.nudge", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"to": names, "note": note != ""}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "demand.nudge", EntityType: el.TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, nudgeAudit{To: names, Note: note != ""}); err != nil {
 		return nil, err
 	}
 	return &NudgeResult{To: names}, nil

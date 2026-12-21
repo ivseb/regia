@@ -85,6 +85,8 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Webhook, consegne e tentativi | [webhooksql](../internal/engine/webhooks/internal/webhooksql) |
 | Timesheet, team, assenze e capacità | [timesql](../internal/modules/work/internal/timesql) |
 | Board, sprint, ordinamento e modifiche in blocco | [boardsql](../internal/modules/work/internal/boardsql) |
+| Status report, cruscotti e indicatori | [reportsql](../internal/modules/report/internal/reportsql) |
+| Portale delle richieste: bozze, catalogo, chiarimenti e chiusura | [portalsql](../internal/modules/report/internal/portalsql) |
 | Visibilità di un elemento e ruoli | [visibilitysql](../internal/engine/internal/visibilitysql) |
 
 Installa sqlc v1.30.0 nel PATH. Imposta `PILOT_URL` con la connessione a un

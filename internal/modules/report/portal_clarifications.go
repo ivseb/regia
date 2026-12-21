@@ -11,7 +11,9 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/report/internal/portalsql"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Chiarimenti tra chi segue la richiesta e il richiedente.
@@ -45,41 +47,27 @@ type ClarifyView struct {
 }
 
 func clarifications(ctx context.Context, tx pgx.Tx, elementID string) ([]Clarification, error) {
-	rows, err := tx.Query(ctx, `select c.id::text, c.kind, c.question, coalesce(q.display_name, ''), c.asked_at, coalesce(c.answer, ''),
-		       coalesce(a.display_name, ''), c.answered_at
-		from clarifications c
-		left join members q on q.tenant_id = c.tenant_id and q.id = c.asked_by
-		left join members a on a.tenant_id = c.tenant_id and a.id = c.answered_by
-		where c.element_id = $1 order by c.asked_at, c.id`, elementID)
+	rows, err := portalsql.New(tx).Clarifications(ctx, elementID)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Clarification])
-	if out == nil {
-		out = []Clarification{}
+	out := make([]Clarification, len(rows))
+	for i, r := range rows {
+		out[i] = Clarification(r)
 	}
-	return out, err
+	return out, nil
 }
 
 // requesters: chi ha aperto la richiesta (segnalatore e richiedenti), per avvisarli.
 func requesters(ctx context.Context, tx pgx.Tx, elementID string) (ids, names []string, err error) {
-	rows, err := tx.Query(ctx, `select m.id::text, m.display_name from members m
-		where m.id in (select e.reporter_id from elements e where e.id = $1 and e.reporter_id is not null
-		  union select sh.member_id from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		    where sh.element_id = $1 and r.key = 'requester' and sh.member_id is not null)
-		  and m.status = 'active' order by m.display_name`, elementID)
+	rows, err := portalsql.New(tx).Requesters(ctx, elementID)
 	if err != nil {
 		return nil, nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, name string
-		if err := rows.Scan(&id, &name); err != nil {
-			return nil, nil, err
-		}
-		ids, names = append(ids, id), append(names, name)
+	for _, r := range rows {
+		ids, names = append(ids, r.ID), append(names, r.DisplayName)
 	}
-	return ids, names, rows.Err()
+	return ids, names, nil
 }
 
 // canAskClarify: chi segue la richiesta (demand manager, PMO, project manager) o l'amministratore.
@@ -170,17 +158,16 @@ func (s *Service) AskClarification(ctx context.Context, tx pgx.Tx, actor engine.
 	if err != nil {
 		return nil, err
 	}
-	var id string
-	if err := tx.QueryRow(ctx, `insert into clarifications (tenant_id, element_id, kind, question, asked_by) values (app_tenant(), $1, 'ask', $2, $3::uuid) returning id::text`,
-		el.ID, question, nullIfEmpty(actor.MemberID)).Scan(&id); err != nil {
+	id, err := portalsql.New(tx).AskClarification(ctx, portalsql.AskClarificationParams{ElementID: el.ID, Question: question, AskedBy: sqlval.OptionalString(actor.MemberID)})
+	if err != nil {
 		return nil, err
 	}
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReferent, ElementID: el.ID, ActorID: actor.MemberID, Members: to,
-		Payload: map[string]any{"event": "clarify_asked", "quote": question}}); err != nil {
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReferent, ElementID: el.ID, ActorID: actor.MemberID, Members: to},
+		referentNotice{Event: "clarify_asked", Quote: question}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "demand.clarify_ask", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"to": toNames}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "demand.clarify_ask", EntityType: el.TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, recipientsAudit{To: toNames}); err != nil {
 		return nil, err
 	}
 	list, err := clarifications(ctx, tx, el.ID)
@@ -196,12 +183,11 @@ func (s *Service) AnswerClarification(ctx context.Context, tx pgx.Tx, actor engi
 	if !engine.IsUUID(id) {
 		return nil, engine.ErrNotFound
 	}
-	var elementID string
-	var askedBy *string
-	err := tx.QueryRow(ctx, `select element_id::text, asked_by::text from clarifications where id = $1 and kind = 'ask' and answered_at is null for update`, id).Scan(&elementID, &askedBy)
+	q := portalsql.New(tx)
+	open, err := q.OpenAsk(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		var exists bool
-		if e := tx.QueryRow(ctx, `select exists (select 1 from clarifications where id = $1 and kind = 'ask')`, id).Scan(&exists); e != nil {
+		exists, e := q.AskExists(ctx, id)
+		if e != nil {
 			return nil, e
 		}
 		if exists {
@@ -212,7 +198,7 @@ func (s *Service) AnswerClarification(ctx context.Context, tx pgx.Tx, actor engi
 	if err != nil {
 		return nil, err
 	}
-	el, err := s.eng.Get(ctx, tx, actor, elementID)
+	el, err := s.eng.Get(ctx, tx, actor, open.ElementID)
 	if err != nil {
 		return nil, err
 	}
@@ -237,12 +223,12 @@ func (s *Service) AnswerClarification(ctx context.Context, tx pgx.Tx, actor engi
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, `update clarifications set answer = $2, answered_by = $3::uuid, answered_at = now() where id = $1`, id, answer, nullIfEmpty(actor.MemberID)); err != nil {
+	if err := q.AnswerAsk(ctx, portalsql.AnswerAskParams{ID: id, Answer: answer, AnsweredBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if askedBy != nil {
-		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReferent, ElementID: el.ID, ActorID: actor.MemberID, Members: []string{*askedBy},
-			Payload: map[string]any{"event": "clarify_answered", "quote": answer}}); err != nil {
+	if open.AskedBy != nil {
+		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReferent, ElementID: el.ID, ActorID: actor.MemberID, Members: []string{*open.AskedBy}},
+			referentNotice{Event: "clarify_answered", Quote: answer}); err != nil {
 			return nil, err
 		}
 	}
@@ -286,21 +272,19 @@ func (s *Service) AnswerReturn(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if note == nil || note.Kind != "back" {
 		return nil, engine.InvalidCode("validation.report.return_none", "element", "la richiesta non è stata rimandata indietro: non c'è una domanda a cui rispondere")
 	}
-	var asker *string
-	if err := tx.QueryRow(ctx, `select a.actor_id::text from activities a where a.element_id = $1 and a.kind = 'state' order by a.created_at desc, a.id desc limit 1`, el.ID).Scan(&asker); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	q := portalsql.New(tx)
+	asker, err := q.LastStateActor(ctx, el.ID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	var id string
-	err = tx.QueryRow(ctx, `insert into clarifications (tenant_id, element_id, kind, question, asked_by, asked_at, answer, answered_by, answered_at)
-		values (app_tenant(), $1, 'return', $2, $3::uuid, $4, $5, $6::uuid, now())
-		on conflict (tenant_id, element_id, asked_at) where kind = 'return' do update set answer = excluded.answer, answered_by = excluded.answered_by, answered_at = excluded.answered_at
-		returning id::text`, el.ID, note.Comment, asker, note.At, answer, nullIfEmpty(actor.MemberID)).Scan(&id)
+	id, err := q.AnswerReturn(ctx, portalsql.AnswerReturnParams{ElementID: el.ID, Question: note.Comment, AskedBy: asker, AskedAt: note.At,
+		Answer: answer, AnsweredBy: sqlval.OptionalString(actor.MemberID)})
 	if err != nil {
 		return nil, err
 	}
 	if asker != nil && *asker != actor.MemberID {
-		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReferent, ElementID: el.ID, ActorID: actor.MemberID, Members: []string{*asker},
-			Payload: map[string]any{"event": "return_answered", "quote": answer}}); err != nil {
+		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReferent, ElementID: el.ID, ActorID: actor.MemberID, Members: []string{*asker}},
+			referentNotice{Event: "return_answered", Quote: answer}); err != nil {
 			return nil, err
 		}
 	}

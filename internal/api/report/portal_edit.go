@@ -31,6 +31,6 @@ func (s *Server) updatePortalRequest(w http.ResponseWriter, r *http.Request, p *
 func (s *Server) portalPeople(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Report.PortalPeople(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("q"))
-		return map[string]any{"items": items}, err
+		return portalPeopleList{Items: items}, err
 	})
 }

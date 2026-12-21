@@ -124,8 +124,8 @@ func (s *Server) answerRequestClose(w http.ResponseWriter, r *http.Request, p *a
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
-	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (map[string]bool, error) {
-		return map[string]bool{"ok": true}, s.Report.AnswerClose(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in.Answer, in.Note)
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (okResponse, error) {
+		return okResponse{OK: true}, s.Report.AnswerClose(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in.Answer, in.Note)
 	})
 }
 
@@ -311,7 +311,7 @@ func (s *Server) portfolioDashboard(w http.ResponseWriter, r *http.Request, p *a
 func (s *Server) dashboardLayout(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Report.Layout(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"panels": items}, err
+		return panelsResponse{Panels: items}, err
 	})
 }
 
@@ -324,7 +324,7 @@ func (s *Server) saveDashboardLayout(w http.ResponseWriter, r *http.Request, p *
 	}
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Report.SaveLayout(r.Context(), tx, shared.ActorOf(r, p), in.Panels)
-		return map[string]any{"panels": items}, err
+		return panelsResponse{Panels: items}, err
 	})
 }
 
@@ -337,7 +337,7 @@ func (s *Server) portal(w http.ResponseWriter, r *http.Request, p *auth.Principa
 func (s *Server) portalSimilar(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Report.Similar(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("q"))
-		return map[string]any{"items": items}, err
+		return similarResponse{Items: items}, err
 	})
 }
 

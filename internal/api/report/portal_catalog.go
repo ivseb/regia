@@ -89,8 +89,8 @@ func (s *Server) portalSupport(w http.ResponseWriter, r *http.Request, p *auth.P
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
-	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (map[string]string, error) {
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (portalSupportResult, error) {
 		key, err := s.Report.Support(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), in.Comment)
-		return map[string]string{"key": key}, err
+		return portalSupportResult{Key: key}, err
 	})
 }

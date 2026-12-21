@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/report/internal/reportsql"
 )
 
 // Status report del progetto.
@@ -197,23 +198,8 @@ func (s *Service) prefillProjectText(ctx context.Context, tx pgx.Tx, el *engine.
 	sec.Summary = b.String()
 
 	// Fatte nel periodo: work package e milestone chiusi, cambi di fase del progetto.
-	rows, err := tx.Query(ctx, `
-		with v as (
-			select element_id id from ext_work_package where project_id = $1
-			union all select element_id from ext_milestone where project_id = $1)
-		select '- ' || e.ref || ' ' || e.title || ': ' || coalesce(o.name, '')
-		from v join elements e on e.tenant_id = app_tenant() and e.id = v.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where o.category = 'done' and e.resolved_at >= $2 and e.resolved_at < $3
-		union all
-		select '- passaggio a «' || (a.added->>'name') || '» il ' || to_char(a.created_at, 'DD/MM/YYYY')
-		from activities a where a.element_id = $1 and a.kind = 'state' and a.created_at >= $2 and a.created_at < $3`,
-		el.ID, from, to.AddDate(0, 0, 1))
-	if err != nil {
-		return sec, err
-	}
-	lines, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	q := reportsql.New(tx)
+	lines, err := q.ProjectDoneLines(ctx, reportsql.ProjectDoneLinesParams{ProjectID: el.ID, FromAt: &from, ToAt: new(to.AddDate(0, 0, 1))})
 	if err != nil {
 		return sec, err
 	}
@@ -221,23 +207,7 @@ func (s *Service) prefillProjectText(ctx context.Context, tx pgx.Tx, el *engine.
 
 	// Prossime: work package e milestone aperti che iniziano o finiscono nel prossimo periodo.
 	next := addPeriod(to, freq)
-	rows, err = tx.Query(ctx, `
-		with v as (
-			select element_id id from ext_work_package where project_id = $1
-			union all select element_id from ext_milestone where project_id = $1)
-		select '- ' || e.ref || ' ' || e.title
-		       || case when e.start_at > $2 and e.start_at is distinct from e.due_at then ': inizio il ' || to_char(e.start_at, 'DD/MM/YYYY')
-		               else ': fine prevista il ' || to_char(e.due_at, 'DD/MM/YYYY') end
-		from v join elements e on e.tenant_id = app_tenant() and e.id = v.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where coalesce(o.category, '') not in ('done', 'cancelled')
-		  and ((e.start_at > $2 and e.start_at <= $3) or (e.due_at > $2 and e.due_at <= $3))
-		order by coalesce(e.start_at, e.due_at), e.number`, el.ID, to, next)
-	if err != nil {
-		return sec, err
-	}
-	if lines, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+	if lines, err = q.ProjectNextLines(ctx, reportsql.ProjectNextLinesParams{ProjectID: el.ID, FromAt: &to, ToAt: &next}); err != nil {
 		return sec, err
 	}
 	sec.Next = strings.Join(lines, "\n")
