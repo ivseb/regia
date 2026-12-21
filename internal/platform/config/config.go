@@ -15,6 +15,7 @@ import (
 )
 
 type Config struct {
+	Database       Database
 	TrustedProxies []netip.Prefix // reti dei proxy fidati (REGIA_TRUSTED_PROXIES)
 	// HTTPAddr è l'indirizzo di ascolto del server, es. ":8080".
 	HTTPAddr string
@@ -115,6 +116,9 @@ func Load(fs *flag.FlagSet, args []string) (Config, error) {
 			pr = netip.PrefixFrom(a, a.BitLen())
 		}
 		c.TrustedProxies = append(c.TrustedProxies, pr.Masked())
+	}
+	if c.Database, err = loadDatabase(env); err != nil {
+		return c, err
 	}
 	if c.Collab, err = loadCollab(); err != nil {
 		return c, err
