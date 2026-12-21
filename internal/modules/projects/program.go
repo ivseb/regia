@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/projects/internal/suppliersql"
 	"regia/internal/platform/audit"
 )
 
@@ -117,13 +118,7 @@ func (s *Service) program(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 // di tutti i progetti in un solo piano per computeNumbers; il semaforo è il peggiore tra quello
 // aggregato e quelli dei progetti (che vedono anche baseline e budget).
 func (s *Service) programNumbers(ctx context.Context, tx pgx.Tx, actor engine.Actor, programID string, withBudget bool) (Numbers, []ProgramProject, error) {
-	rows, err := tx.Query(ctx, `select x.element_id::text from ext_project x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-		where x.program_id = $1 order by e.start_at nulls last, e.number`, programID)
-	if err != nil {
-		return Numbers{}, nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := suppliersql.New(tx).ProgramProjects(ctx, &programID)
 	if err != nil {
 		return Numbers{}, nil, err
 	}
@@ -207,10 +202,9 @@ func (s *Service) projectRow(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		pp.Milestones = append(pp.Milestones, RoadmapMilestone{ID: it.ID, Key: it.Key, Title: it.Title, Date: it.End,
 			BaselineDate: it.BaselineEnd, StateCategory: it.StateCategory, Contractual: it.Contractual, DaysLate: late[it.ID], Restricted: it.Restricted})
 	}
-	_ = tx.QueryRow(ctx, `select m.display_name from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
-		join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-		where sh.element_id = $1 order by sh.created_at limit 1`, el.ID).Scan(&pp.PM)
+	if name, err := suppliersql.New(tx).ProjectManager(ctx, &el.ID); err == nil {
+		pp.PM = &name
+	}
 	return pp, p, n, nil
 }
 
@@ -264,18 +258,7 @@ func (s *Service) Programs(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
-	q := `select e.id::text from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'program'
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft`
-	if !includeClosed {
-		q += ` and coalesce(o.category, '') not in ('done', 'cancelled')`
-	}
-	rows, err := tx.Query(ctx, q+` order by e.title limit 200`)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := suppliersql.New(tx).Programs(ctx, includeClosed)
 	if err != nil {
 		return nil, err
 	}
@@ -348,21 +331,24 @@ func (s *Service) SetProgram(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !ok {
 		return nil, engine.ErrForbidden
 	}
-	var progID any
+	var progID *string
 	var out *Ref
 	if prog != nil {
-		progID = prog.ID
+		progID = &prog.ID
 		out = &Ref{ID: prog.ID, Key: prog.Key, Title: prog.Title}
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_project (tenant_id, element_id, program_id) values (app_tenant(), $1, $2)
-		on conflict (tenant_id, element_id) do update set program_id = excluded.program_id`, proj.ID, progID); err != nil {
+	if err := suppliersql.New(tx).SetProgram(ctx, suppliersql.SetProgramParams{ElementID: proj.ID, ProgramID: progID}); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, proj.ID, actor.MemberID, "plan", "program", map[string]any{"program": progID}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, proj.ID, actor.MemberID, "plan", "program", struct {
+		Program *string `json:"program"`
+	}{progID}, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "projects.program", EntityType: TypeProject, EntityID: proj.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"program_id": progID}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "projects.program", EntityType: TypeProject, EntityID: proj.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		ProgramID *string `json:"program_id"`
+	}{progID}); err != nil {
 		return nil, err
 	}
 	return out, nil

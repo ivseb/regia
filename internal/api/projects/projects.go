@@ -260,7 +260,7 @@ func (s *Server) listProjects(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		if more {
 			items = items[:limit]
 		}
-		return map[string]any{"items": items, "more": more}, err
+		return projectPage{Items: items, More: more}, err
 	})
 }
 
@@ -307,21 +307,18 @@ func (s *Server) projectOverview(w http.ResponseWriter, r *http.Request, p *auth
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"numbers": n, "project": plan.Project, "phases": plan.Phases, "can_edit": plan.CanEdit, "can_link_risks": canRisks}, nil
+		return overviewOut{Numbers: n, Project: plan.Project, Phases: plan.Phases, CanEdit: plan.CanEdit, CanLinkRisks: canRisks}, nil
 	})
 }
 
 func (s *Server) projectAutoPlan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Replan bool   `json:"replan"`
-		From   string `json:"from"`
-	}
+	var in autoPlanInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ch, err := s.Projects.AutoPlan(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), in.Replan, in.From)
-		return map[string]any{"changes": ch}, err
+		return scheduleOut{Changes: ch}, err
 	})
 }
 
@@ -358,11 +355,7 @@ func (s *Server) deletePlanItem(w http.ResponseWriter, r *http.Request, p *auth.
 }
 
 func (s *Server) schedulePlanItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Start   string `json:"start"`
-		End     string `json:"end"`
-		Cascade *bool  `json:"cascade"`
-	}
+	var in scheduleInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -372,14 +365,12 @@ func (s *Server) schedulePlanItem(w http.ResponseWriter, r *http.Request, p *aut
 		if ch == nil {
 			ch = []planning.Change{}
 		}
-		return map[string]any{"changes": ch}, err
+		return scheduleOut{Changes: ch}, err
 	})
 }
 
 func (s *Server) planItemDeps(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Deps []projects.DepInput `json:"depends_on"`
-	}
+	var in dependenciesInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -391,7 +382,7 @@ func (s *Server) planItemDeps(w http.ResponseWriter, r *http.Request, p *auth.Pr
 func (s *Server) planItemProgress(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Projects.ProgressHistory(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
-		return map[string]any{"items": items}, err
+		return itemList(items), err
 	})
 }
 
@@ -456,9 +447,7 @@ func (s *Server) requestGate(w http.ResponseWriter, r *http.Request, p *auth.Pri
 
 // attachRequest fa confluire un'altra richiesta approvata nel progetto.
 func (s *Server) attachRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Request string `json:"request"`
-	}
+	var in attachInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -472,11 +461,11 @@ func (s *Server) requestProject(w http.ResponseWriter, r *http.Request, p *auth.
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ref, approved, err := s.Projects.ProjectOfRequest(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 		if err != nil || ref == nil {
-			return map[string]any{"project": ref, "approved": approved, "cancelled": false}, err
+			return requestProjectOut{Project: ref, Approved: approved}, err
 		}
 		// Annullato: la richiesta non lo presenta più come il progetto che la porta avanti.
 		_, cat, err := s.Engine.MeaningOfElement(r.Context(), tx, ref.ID)
-		return map[string]any{"project": ref, "approved": approved, "cancelled": cat == "cancelled"}, err
+		return requestProjectOut{Project: ref, Approved: approved, Cancelled: cat == "cancelled"}, err
 	})
 }
 
@@ -491,22 +480,20 @@ func (s *Server) projectFromRequest(w http.ResponseWriter, r *http.Request, p *a
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"project": el, "created": created}, nil
+		return createdOut{Project: el, Created: created}, nil
 	})
 }
 
 func (s *Server) projectBaselines(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Projects.Baselines(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return map[string]any{"items": items}, err
+		return itemList(items), err
 	})
 }
 
 // createBaseline fissa la prima baseline del piano (le altre nascono dalle change request).
 func (s *Server) createBaseline(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Note string `json:"note"`
-	}
+	var in noteInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -524,7 +511,7 @@ func (s *Server) planBaseline(w http.ResponseWriter, r *http.Request, p *auth.Pr
 func (s *Server) projectChangeRequests(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Projects.ChangeRequests(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return map[string]any{"items": items}, err
+		return itemList(items), err
 	})
 }
 
@@ -545,9 +532,7 @@ func (s *Server) changeRequest(w http.ResponseWriter, r *http.Request, p *auth.P
 }
 
 func (s *Server) submitChangeRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Reason string `json:"reason"`
-	}
+	var in submitInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -615,9 +600,7 @@ func (s *Server) createDeliverable(w http.ResponseWriter, r *http.Request, p *au
 }
 
 func (s *Server) deliverDeliverable(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Note string `json:"note"`
-	}
+	var in noteInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -639,7 +622,7 @@ func (s *Server) decideDeliverable(w http.ResponseWriter, r *http.Request, p *au
 func (s *Server) listPrograms(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Projects.Programs(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("closed") == "true")
-		return map[string]any{"items": items}, err
+		return itemList(items), err
 	})
 }
 
@@ -661,15 +644,13 @@ func (s *Server) programView(w http.ResponseWriter, r *http.Request, p *auth.Pri
 
 // setProjectProgram mette il progetto in un programma (program vuoto lo toglie).
 func (s *Server) setProjectProgram(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Program string `json:"program"`
-	}
+	var in programInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ref, err := s.Projects.SetProgram(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), in.Program)
-		return map[string]any{"program": ref}, err
+		return programOut{Program: ref}, err
 	})
 }
 
@@ -708,7 +689,7 @@ func (s *Server) applicationProjects(w http.ResponseWriter, r *http.Request, p *
 func (s *Server) dependencyCandidates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Projects.DepCandidates(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return map[string]any{"items": items}, err
+		return itemList(items), err
 	})
 }
 
@@ -731,7 +712,7 @@ func (s *Server) deleteCrossDep(w http.ResponseWriter, r *http.Request, p *auth.
 func (s *Server) planItemContracts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Projects.ContractOptions(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
-		return map[string]any{"items": items}, err
+		return itemList(items), err
 	})
 }
 

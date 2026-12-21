@@ -1,0 +1,34 @@
+-- name: HoldsRole :one
+select exists (select 1 from role_assignments sh where sh.element_id = @element_id
+    and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, @member_id::uuid));
+
+-- name: ProcessKey :one
+select p.key from elements e
+    join process_versions v on v.tenant_id = e.tenant_id and v.id = e.process_version_id
+    join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
+    where e.id = $1;
+
+-- name: Installed :one
+select exists (select 1 from element_types where key = $1 and archived_at is null);
+
+-- name: WorkPackageFacts :one
+select x.delivery_mode, p.title as project, t.name as team, ph.name as phase, sp.title as supplier, p.type_id, p.fields
+    from ext_work_package x
+    join elements p on (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) and p.tenant_id = x.tenant_id and p.id = x.project_id
+    left join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
+    left join plan_phases ph on ph.tenant_id = x.tenant_id and ph.id = x.phase_id
+    left join elements sp on (sp.confidential_root_id is null or conf_viewer_ok(sp.confidential_root_id)) and sp.tenant_id = x.tenant_id and sp.id = x.supplier_id
+    where x.element_id = $1;
+
+-- name: ProjectTemplate :one
+select template from ext_project where element_id = $1;
+
+-- name: WithdrawDraft :exec
+update ext_change_request set status = 'withdrawn', decided_at = now() where element_id = $1 and status = 'draft';
+
+-- name: MarkMilestone :exec
+update ext_milestone set actual_date = case when @done::bool then coalesce(actual_date, current_date) end
+    where element_id = @element_id;
+
+-- name: HasProject :one
+select exists (select 1 from project_requests where request_id = $1);

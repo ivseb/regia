@@ -17,9 +17,7 @@ import (
 )
 
 func (s *Server) projectDocumentationSheet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Space string `json:"space"`
-	}
+	var in spaceInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}

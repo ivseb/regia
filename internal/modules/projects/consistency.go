@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/projects/internal/projectsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
 )
@@ -220,11 +221,7 @@ func (s *Service) projectMoved(ctx context.Context, tx pgx.Tx, ev engine.Transit
 			return err
 		}
 	}
-	rows, err := tx.Query(ctx, "select request_id::text from project_requests where project_id = $1 order by created_at", el.ID)
-	if err != nil {
-		return err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := projectsql.New(tx).RequestIDs(ctx, el.ID)
 	if err != nil {
 		return err
 	}
@@ -272,7 +269,7 @@ func (s *Service) projectMoved(ctx context.Context, tx pgx.Tx, ev engine.Transit
 		if err := sp.Commit(ctx); err != nil {
 			return err
 		}
-		if err := engine.AddActivity(ctx, tx, req.ID, ev.Actor.MemberID, "project", "aligned", map[string]any{"project": el.Key, "to": target}, nil); err != nil {
+		if err := engine.AddActivity(ctx, tx, req.ID, ev.Actor.MemberID, "project", "aligned", alignmentEvent{Project: el.Key, To: target}, nil); err != nil {
 			return err
 		}
 	}
@@ -296,14 +293,15 @@ func (s *Service) SetDeadline(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		d = &v
 	}
-	if _, err := tx.Exec(ctx, "update ext_project set deadline = $2 where element_id = $1", el.ID, d); err != nil {
+	if err := projectsql.New(tx).SetDeadline(ctx, projectsql.SetDeadlineParams{ElementID: el.ID, Deadline: d}); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "project", "deadline", map[string]any{"deadline": deadline}, nil); err != nil {
+	event := deadlineEvent{Deadline: deadline}
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "project", "deadline", event, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "project.deadline", EntityType: TypeProject, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"deadline": deadline}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "project.deadline", EntityType: TypeProject, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, event); err != nil {
 		return nil, err
 	}
 	return s.GetPlan(ctx, tx, actor, el.ID)
@@ -327,19 +325,7 @@ func (s *Service) RequestCandidates(ctx context.Context, tx pgx.Tx, actor engine
 	if ok, err := canPlan(ctx, tx, actor, el.ID); err != nil || !ok {
 		return nil, firstErr(err, engine.ErrForbidden)
 	}
-	rows, err := tx.Query(ctx, `select e.id::text from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = $1
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		  and coalesce(o.category, '') not in ('done', 'cancelled')
-		  and not exists (select 1 from project_requests pr where pr.request_id = e.id)
-		  and ($2 = '' or e.title ilike '%' || $2 || '%' or (e.ref) ilike $2 || '%')
-		order by e.number desc limit 200`, RequestType, likeEscape(strings.TrimSpace(q)))
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := projectsql.New(tx).RequestCandidates(ctx, projectsql.RequestCandidatesParams{Key: RequestType, FilterText: likeEscape(strings.TrimSpace(q))})
 	if err != nil {
 		return nil, err
 	}
@@ -372,4 +358,13 @@ func (s *Service) RequestCandidates(ctx context.Context, tx pgx.Tx, actor engine
 // likeEscape protegge % e _ nei filtri ilike.
 func likeEscape(s string) string {
 	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(s)
+}
+
+type alignmentEvent struct {
+	Project string `json:"project"`
+	To      string `json:"to"`
+}
+
+type deadlineEvent struct {
+	Deadline string `json:"deadline"`
 }

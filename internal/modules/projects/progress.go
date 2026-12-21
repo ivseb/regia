@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/planning"
+	"regia/internal/modules/projects/internal/projectsql"
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/sqlval"
 )
@@ -644,15 +645,14 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			break
 		}
 	}
-	rows, err := tx.Query(ctx, `select r.key, r.name from project_roles pr
-		join roles r on r.tenant_id = pr.tenant_id and r.id = pr.role_id
-		where pr.required and not exists (select 1 from role_assignments sh where sh.element_id = $1 and sh.role_id = pr.role_id)
-		order by pr.ordinal`, p.Project.ID)
+	queries := projectsql.New(tx)
+	roles, err := queries.MissingRoles(ctx, &p.Project.ID)
 	if err != nil {
 		return nil, err
 	}
-	if n.MissingRoles, err = pgx.CollectRows(rows, pgx.RowToStructByPos[RoleRef]); err != nil {
-		return nil, err
+	n.MissingRoles = make([]RoleRef, 0, len(roles))
+	for _, r := range roles {
+		n.MissingRoles = append(n.MissingRoles, RoleRef{Key: sqlval.Deref(r.Key), Name: r.Name})
 	}
 	if len(n.MissingRoles) > 0 {
 		n.Reasons = append(n.Reasons, "missing_roles")
@@ -660,13 +660,11 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			n.Signal = "amber"
 		}
 	}
-	if err := tx.QueryRow(ctx, `select count(*) from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = $2
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.parent_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and coalesce(o.category, '') not in ('done', 'cancelled')`,
-		p.Project.ID, TypeChangeRequest).Scan(&n.OpenChangeRequests); err != nil {
+	count, err := queries.OpenChanges(ctx, projectsql.OpenChangesParams{ParentID: &p.Project.ID, Key: TypeChangeRequest})
+	if err != nil {
 		return nil, err
 	}
+	n.OpenChangeRequests = int(count)
 	reqIDs := make([]string, len(p.Project.Requests))
 	for i, r := range p.Project.Requests {
 		reqIDs[i] = r.ID
@@ -678,27 +676,13 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			riskScope = append(riskScope, p.Items[i].ID)
 		}
 	}
-	rows, err = tx.Query(ctx, `select distinct on (k.id) k.id::text, k.ref, k.title, coalesce(o.name, ''), v.ref,
-		  (v.id = ($1::uuid[])[1] and coalesce(rel.created_by = $2::uuid, false))
-		from relations rel
-		join elements k on k.tenant_id = rel.tenant_id and k.deleted_at is null and (k.confidential_root_id is null or conf_viewer_ok(k.confidential_root_id))
-		  and k.id = case when rel.source_id = any($1::uuid[]) then rel.target_id else rel.source_id end
-		join elements v on v.tenant_id = rel.tenant_id and v.id = case when rel.source_id = any($1::uuid[]) then rel.source_id else rel.target_id end
-		join element_types t on t.tenant_id = k.tenant_id and t.id = k.type_id and t.key = 'risk'
-		join spaces s on s.tenant_id = k.tenant_id and s.id = k.space_id
-		left join options o on o.tenant_id = k.tenant_id and o.id = k.state_id
-		where (rel.source_id = any($1::uuid[]) or rel.target_id = any($1::uuid[]))
-		  and coalesce(o.category, '') not in ('done', 'cancelled')
-		order by k.id, (v.id = ($1::uuid[])[1]) desc limit 20`, riskScope, sqlval.Nullable(actor.MemberID))
+	risks, err := queries.Risks(ctx, projectsql.RisksParams{Scope: riskScope, MemberID: sqlval.OptionalString(actor.MemberID)})
 	if err != nil {
 		return nil, err
 	}
-	if n.Risks, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (ItemRef, error) {
-		ir := ItemRef{Kind: "risk"}
-		err := r.Scan(&ir.ID, &ir.Key, &ir.Title, &ir.State, &ir.Via, &ir.OwnLink)
-		return ir, err
-	}); err != nil {
-		return nil, err
+	n.Risks = make([]ItemRef, 0, len(risks))
+	for _, r := range risks {
+		n.Risks = append(n.Risks, ItemRef{Kind: "risk", ID: r.KID, Key: sqlval.Deref(r.Ref), Title: r.Title, State: r.State, Via: sqlval.Deref(r.Via), OwnLink: r.OwnLink})
 	}
 	// I rischi del progetto si vedono in breve (chiave, titolo, stato) anche senza leggere il registro.
 	if n.Risks, err = limitRefs(ctx, tx, s.reader(actor.Brief()), n.Risks); err != nil {

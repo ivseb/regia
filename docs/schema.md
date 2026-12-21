@@ -68,6 +68,10 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Dati e stime della richiesta, periodi, unità e impatti | [requestsql](../internal/modules/demand/internal/requestsql) |
 | Campagne, censimento e fotografie | [campaignsql](../internal/modules/demand/internal/campaignsql) |
 | Partecipanti, scadenze e solleciti | [planningsql](../internal/modules/demand/internal/planningsql) |
+| Voci del piano, fasi, cancelli, dipendenze e avanzamento dei progetti | [itemssql](../internal/modules/projects/internal/itemssql) |
+| Fornitori, SAL, deliverable, tranche, parti e conflitti fra progetti | [suppliersql](../internal/modules/projects/internal/suppliersql) |
+| Creazione del progetto, baseline, varianti e impostazioni | [changesql](../internal/modules/projects/internal/changesql) |
+| Brief, panoramica e controlli di avanzamento del progetto | [projectsql](../internal/modules/projects/internal/projectsql) |
 | Visibilità di un elemento e ruoli | [visibilitysql](../internal/engine/internal/visibilitysql) |
 
 Installa sqlc v1.30.0 nel PATH. Imposta `PILOT_URL` con la connessione a un

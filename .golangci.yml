@@ -234,6 +234,10 @@ linters:
           files: ["${base-path}/internal/modules/projects/*.go"]
           deny: *moduleImports
           allow:
+            - regia/internal/modules/projects/internal/projectsql$ # Letture del progetto, riepiloghi e controlli.
+            - regia/internal/modules/projects/internal/itemssql$ # Attività, fasi e dipendenze del piano.
+            - regia/internal/modules/projects/internal/suppliersql$ # Fornitori, parti di progetto e tranche.
+            - regia/internal/modules/projects/internal/changesql$ # Apertura del progetto e revisioni del piano.
             - regia/internal/modules/devsecops$ # Il quadro della qualità riporta le vulnerabilità ancora aperte.
             - regia/internal/modules/finance$ # Costi e tranche usano i permessi finanziari e la valuta dell’organizzazione.
             - regia/internal/modules/planning$ # Il piano e le simulazioni calcolano date e dipendenze fra attività.

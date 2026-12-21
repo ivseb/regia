@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/projects/internal/projectsql"
 )
 
 // Il progetto visto dal portale (giro demand → progetto).
@@ -57,11 +58,7 @@ type PortalProgress struct {
 // PortalProgress restituisce l'avanzamento del progetto in cui è confluita la richiesta; nil se non c'è
 // un progetto (o è riservato a chi guarda).
 func (s *Service) PortalProgress(ctx context.Context, tx pgx.Tx, requestID string) (*PortalProgress, error) {
-	var projectID string
-	err := tx.QueryRow(ctx, `select pr.project_id::text from project_requests pr
-		join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null
-		  and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
-		where pr.request_id = $1 order by pr.created_at limit 1`, requestID).Scan(&projectID)
+	projectID, err := projectsql.New(tx).PortalProject(ctx, requestID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -94,17 +91,12 @@ func (s *Service) PortalProgress(ctx context.Context, tx pgx.Tx, requestID strin
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select r.name, coalesce(m.display_name, g.name, '') from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = any($2::text[])
-		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-		where sh.element_id = $1 and coalesce(m.display_name, g.name, '') <> ''
-		order by array_position($2::text[], r.key), 2`, el.ID, roles)
+	rows, err := projectsql.New(tx).PortalCoordinators(ctx, projectsql.PortalCoordinatorsParams{ElementID: &el.ID, Roles: roles})
 	if err != nil {
 		return nil, err
 	}
-	if out.Coordinators, err = pgx.CollectRows(rows, pgx.RowToStructByPos[PortalCoordinator]); err != nil {
-		return nil, err
+	for _, r := range rows {
+		out.Coordinators = append(out.Coordinators, PortalCoordinator{Role: r.RoleName, Name: r.Holder})
 	}
 	return out, nil
 }

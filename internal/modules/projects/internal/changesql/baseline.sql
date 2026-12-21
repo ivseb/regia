@@ -1,0 +1,69 @@
+-- name: NextNumber :one
+select coalesce(max(number), 0) + 1 as number from plan_baselines where project_id = $1;
+
+-- name: CreateBaseline :one
+insert into plan_baselines (tenant_id, project_id, number, note, change_request_id, start_date, end_date,
+    currency, approved_cents, forecast_cents, created_by)
+    values (app_tenant(), @project_id, @number, @note, sqlc.narg(change_request_id),
+      sqlc.narg(start_date)::text::date, sqlc.narg(end_date)::text::date, sqlc.narg(currency),
+      sqlc.narg(approved_cents), sqlc.narg(forecast_cents), sqlc.narg(created_by)) returning id::text;
+
+-- name: AddBaselineItem :exec
+insert into plan_baseline_items (tenant_id, baseline_id, item_id, kind, key, title, phase_id, phase_name,
+    start_date, end_date, estimate_effort_days)
+    select app_tenant(), @baseline_id::uuid, @item_id::uuid, @kind::text, @key::text, @title::text,
+      sqlc.narg(phase_id)::uuid, sqlc.narg(phase_name)::text,
+      sqlc.narg(start_date)::text::date, sqlc.narg(end_date)::text::date, sqlc.narg(effort_days)::float8
+    where exists (select 1 from elements where id = @item_id::uuid);
+
+-- name: UpdateMilestones :exec
+update ext_milestone m set baseline_date = bi.end_date from plan_baseline_items bi
+    where bi.baseline_id = $1 and bi.item_id = m.element_id and m.project_id = $2;
+
+-- name: CurrentBaseline :one
+select b.id, b.number,
+    coalesce(b.start_date::timestamptz, null) as start_date, coalesce(b.end_date::timestamptz, null) as end_date,
+    to_char(b.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at, m.display_name, b.currency, b.approved_cents, b.forecast_cents
+    from plan_baselines b left join members m on m.tenant_id = b.tenant_id and m.id = b.created_by
+    where b.project_id = $1 order by b.number desc limit 1;
+
+-- name: BaselineDates :many
+select item_id, coalesce(start_date::timestamptz, null) as start_date, coalesce(end_date::timestamptz, null) as end_date, kind, key, title
+    from plan_baseline_items where baseline_id = $1 order by end_date nulls last, key;
+
+-- name: LockProject :exec
+select 1 from elements where id = $1 for update;
+
+-- name: LastNumber :one
+select coalesce(max(number), 0)::int as number from plan_baselines where project_id = $1;
+
+-- name: Baselines :many
+select id::text from plan_baselines where project_id = $1 order by number desc;
+
+-- name: BaselineProject :one
+select project_id::text from plan_baselines where id::text = @baseline_id::text;
+
+-- name: IsCurrent :one
+select not exists (select 1 from plan_baselines where project_id = $1 and number > $2);
+
+-- name: GetBaseline :one
+select b.id, b.number, b.note,
+    coalesce(b.start_date::timestamptz, null) as start_date, coalesce(b.end_date::timestamptz, null) as end_date,
+    to_char(b.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at, m.display_name, b.currency, b.approved_cents, b.forecast_cents,
+    b.change_request_id, c.ref, c.title
+    from plan_baselines b
+    left join members m on m.tenant_id = b.tenant_id and m.id = b.created_by
+    left join elements c on (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and c.tenant_id = b.tenant_id and c.id = b.change_request_id
+    left join spaces cs on cs.tenant_id = c.tenant_id and cs.id = c.space_id
+    where b.id::text = @baseline_id::text and b.project_id = @project_id;
+
+-- name: BaselineItems :many
+select item_id, kind, key, title, phase_id, phase_name,
+    coalesce(start_date::timestamptz, null) as start_date, coalesce(end_date::timestamptz, null) as end_date,
+    estimate_effort_days from plan_baseline_items where baseline_id = $1 order by start_date nulls last, key;
+
+-- name: ProjectProgram :one
+select program_id from ext_project where element_id = $1;
+
+-- name: ProjectRequests :many
+select request_id::text from project_requests where project_id = $1;

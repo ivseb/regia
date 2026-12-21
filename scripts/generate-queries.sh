@@ -10,7 +10,7 @@ if [ "${1:-}" = --check ]; then
     shift
 fi
 if [ "$#" -eq 0 ]; then
-    set -- requestsql campaignsql planningsql visibilitysql
+    set -- requestsql campaignsql planningsql visibilitysql itemssql suppliersql changesql projectsql
 fi
 # Verificare anche i file rimasti dopo la rimozione di una query. In modalità
 # di controllo si confronta il codice senza riscrivere il worktree.
@@ -20,6 +20,7 @@ trap 'rm -rf "$tmp"' EXIT
 for name do
     case "$name" in
         requestsql|campaignsql|planningsql) dir="internal/modules/demand/internal/$name" ;;
+        itemssql|suppliersql|changesql|projectsql) dir="internal/modules/projects/internal/$name" ;;
         visibilitysql) dir="internal/engine/internal/$name" ;;
         *) echo "$name" >&2; exit 1 ;;
     esac
@@ -91,6 +92,58 @@ sql:
             go_type:
               type: "float64"
               pointer: true
+          - column: "ext_work_package.estimate_effort_days"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "ext_work_package.weight"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "ext_plan_activity.estimate_effort_days"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "ext_progress_claim.percent"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "ext_project.tolerance_budget_pct"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "plan_baseline_items.estimate_effort_days"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "ext_change_request.budget_pct"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "delivery_impacts.estimate_effort_days"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "ext_plan_progress.percent"
+            go_type:
+              type: "float64"
+              pointer: false
+          - column: "ext_plan_activity.percent"
+            go_type:
+              type: "float64"
+              pointer: false
+          - column: "ext_project.percent_complete"
+            go_type:
+              type: "float64"
+              pointer: false
+          - column: "ext_change_request.tolerance_budget_pct"
+            go_type:
+              type: "float64"
+              pointer: false
+          - column: "project_settings.tolerance_budget_pct"
+            go_type:
+              type: "float64"
+              pointer: false
 YAML
     sqlc generate -f "$config"
     sqlc vet -f "$config"

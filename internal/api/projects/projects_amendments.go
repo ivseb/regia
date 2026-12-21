@@ -57,10 +57,7 @@ func (s *Server) revokeDeliverable(w http.ResponseWriter, r *http.Request, p *au
 // e il collegamento al work package. Il link non torna mai a chi invita: se la posta manca, lo
 // rimanda l'amministratore, che riceve l'avviso.
 func (s *Server) inviteSupplierContact(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Email string `json:"email"`
-		Name  string `json:"display_name"`
-	}
+	var in inviteInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -87,14 +84,12 @@ func (s *Server) inviteSupplierContact(w http.ResponseWriter, r *http.Request, p
 	}
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		v, err := s.Projects.LinkInvitedContact(r.Context(), tx, shared.ActorOf(r, p), chk.WorkPackageID, memberID, invited)
-		return map[string]any{"supplier": v, "invited": invited, "emailed": emailed}, err
+		return invitationOut{Supplier: v, Invited: invited, Emailed: emailed}, err
 	})
 }
 
 func (s *Server) setProjectDeadline(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Deadline string `json:"deadline"`
-	}
+	var in deadlineInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -106,6 +101,6 @@ func (s *Server) setProjectDeadline(w http.ResponseWriter, r *http.Request, p *a
 func (s *Server) projectRequestCandidates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		list, err := s.Projects.RequestCandidates(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), r.URL.Query().Get("q"))
-		return map[string]any{"items": list}, err
+		return itemList(list), err
 	})
 }

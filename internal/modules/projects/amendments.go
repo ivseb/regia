@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/projects/internal/changesql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
@@ -57,26 +58,25 @@ func (s *Service) RevokeClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if el.TypeKey != TypeProgressClaim {
 		return nil, engine.ErrNotFound
 	}
-	var projectID, wpID string
-	var number int
-	if err := tx.QueryRow(ctx, "select project_id::text, work_package_id::text, number from ext_progress_claim where element_id = $1", el.ID).Scan(&projectID, &wpID, &number); err != nil {
+	q := changesql.New(tx)
+	claim, err := q.Claim(ctx, el.ID)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}
 		return nil, err
 	}
-	if ok, err := canRevoke(ctx, tx, actor, projectID); err != nil || !ok {
+	if ok, err := canRevoke(ctx, tx, actor, claim.ProjectID); err != nil || !ok {
 		return nil, firstErr(err, engine.ErrForbidden)
 	}
 	if note, err = revokeReason(note); err != nil {
 		return nil, err
 	}
-	tag, err := tx.Exec(ctx, `update ext_progress_claim set status = 'rejected', revoked_by = $2, revoked_at = now(), revoke_note = $3
-		where element_id = $1 and status = 'accepted'`, el.ID, sqlval.Nullable(actor.MemberID), note)
+	count, err := q.RevokeClaim(ctx, changesql.RevokeClaimParams{ElementID: el.ID, RevokedBy: sqlval.OptionalString(actor.MemberID), RevokeNote: note})
 	if err != nil {
 		return nil, err
 	}
-	if tag.RowsAffected() == 0 {
+	if count == 0 {
 		return nil, engine.InvalidCode("validation.projects.revoke_status", "status", "si annulla solo l'accettazione di un SAL accettato")
 	}
 	if err := forceState(ctx, tx, el.ID, TypeProgressClaim, "Respinto"); err != nil {
@@ -84,32 +84,33 @@ func (s *Service) RevokeClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	// L'avanzamento dai SAL che restano entra nello storico, come all'accettazione: senza, il work
 	// package mostrerebbe ancora la percentuale del SAL annullato.
-	var rows []claimRow
-	var contract *int64
-	if err := tx.QueryRow(ctx, `select `+contractAmountSQL+`,
-		coalesce((select jsonb_agg(jsonb_build_object('Percent', c.percent::float8, 'Amount', c.amount_cents) order by c.number)
-		  from ext_progress_claim c join elements ce on ce.tenant_id = c.tenant_id and ce.id = c.element_id and ce.deleted_at is null and (ce.confidential_root_id is null or conf_viewer_ok(ce.confidential_root_id))
-		  where c.work_package_id = w.element_id and c.status = 'accepted'), '[]'::jsonb)
-		from ext_work_package w where w.element_id = $1`, wpID).Scan(&contract, &rows); err != nil {
+	wpID, number := claim.WorkPackageID, int(claim.Number)
+	p, err := readClaimProgress(ctx, tx, wpID)
+	if err != nil {
 		return nil, err
 	}
 	v := 0.0
-	if p := claimProgress(rows, contract); p != nil {
+	if p != nil {
 		v = *p
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_plan_progress (tenant_id, element_id, percent, note, member_id)
-		values (app_tenant(), $1, $2, $3, $4)`, wpID, v, "SAL "+strconv.Itoa(number)+" annullato", sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.RecordProgress(ctx, changesql.RecordProgressParams{ElementID: wpID, Percent: v,
+		Note: "SAL " + strconv.Itoa(number) + " annullato", MemberID: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, wpID, actor.MemberID, "supplier", "claim_revoked", map[string]any{"number": number, "note": note}, nil); err != nil {
+	activity := struct {
+		Number int    `json:"number"`
+		Note   string `json:"note"`
+	}{Number: number, Note: note}
+	if err := engine.AddActivity(ctx, tx, wpID, actor.MemberID, "supplier", "claim_revoked", activity, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "plan.claim.revoke", EntityType: TypeProgressClaim, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"work_package_id": wpID, "number": number, "note": note}}); err != nil {
+	payload := revocationAudit{WorkPackageID: wpID, Number: &number, Note: note}
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.claim.revoke", EntityType: TypeProgressClaim, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 		return nil, err
 	}
-	if err := notifyContacts(ctx, tx, actor, wpID, el.ID, "claim_revoked", map[string]any{"number": number, "key": el.Key}); err != nil {
+	notice := revocationNotice{Event: "claim_revoked", Number: &number, Key: el.Key}
+	if err := notifyContacts(ctx, tx, actor, wpID, el.ID, notice); err != nil {
 		return nil, err
 	}
 	return s.Supplier(ctx, tx, actor, wpID)
@@ -127,40 +128,51 @@ func (s *Service) RevokeDeliverable(ctx context.Context, tx pgx.Tx, actor engine
 	if note, err = revokeReason(note); err != nil {
 		return nil, err
 	}
-	tag, err := tx.Exec(ctx, `update ext_deliverable set status = 'rejected', revoked_by = $2, revoked_at = now(), revoke_note = $3
-		where element_id = $1 and status = 'accepted'`, el.ID, sqlval.Nullable(actor.MemberID), note)
+	count, err := changesql.New(tx).RevokeDeliverable(ctx, changesql.RevokeDeliverableParams{
+		ElementID: el.ID, RevokedBy: sqlval.OptionalString(actor.MemberID), RevokeNote: note})
 	if err != nil {
 		return nil, err
 	}
-	if tag.RowsAffected() == 0 {
+	if count == 0 {
 		return nil, engine.InvalidCode("validation.projects.revoke_status", "status", "si annulla solo l'accettazione di un deliverable accettato")
 	}
 	if err := forceState(ctx, tx, el.ID, TypeDeliverable, "Da consegnare"); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, wpID, actor.MemberID, "supplier", "deliverable_revoked", map[string]any{"deliverable": el.Key, "note": note}, nil); err != nil {
+	activity := struct {
+		Deliverable string `json:"deliverable"`
+		Note        string `json:"note"`
+	}{Deliverable: el.Key, Note: note}
+	if err := engine.AddActivity(ctx, tx, wpID, actor.MemberID, "supplier", "deliverable_revoked", activity, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "plan.deliverable.revoke", EntityType: TypeDeliverable, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"work_package_id": wpID, "note": note}}); err != nil {
+	payload := revocationAudit{WorkPackageID: wpID, Note: note}
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.deliverable.revoke", EntityType: TypeDeliverable, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 		return nil, err
 	}
-	if err := notifyContacts(ctx, tx, actor, wpID, el.ID, "deliverable_revoked", map[string]any{"key": el.Key}); err != nil {
+	notice := revocationNotice{Event: "deliverable_revoked", Key: el.Key}
+	if err := notifyContacts(ctx, tx, actor, wpID, el.ID, notice); err != nil {
 		return nil, err
 	}
 	return s.Supplier(ctx, tx, actor, wpID)
 }
 
+type revocationAudit struct {
+	WorkPackageID string `json:"work_package_id"`
+	Number        *int   `json:"number,omitempty"`
+	Note          string `json:"note"`
+}
+
+type revocationNotice struct {
+	Event  string `json:"event"`
+	Number *int   `json:"number,omitempty"`
+	Key    string `json:"key"`
+}
+
 // notifyContacts avvisa i contatti del fornitore del work package (tranne chi agisce).
-func notifyContacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, wpID, elementID, event string, payload map[string]any) error {
-	rows, err := tx.Query(ctx, `select sh.member_id::text from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
-		where sh.element_id = $1 and sh.member_id is not null`, wpID, RoleSupplierContact)
-	if err != nil {
-		return err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+func notifyContacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, wpID, elementID string, payload revocationNotice) error {
+	ids, err := changesql.New(tx).SupplierContacts(ctx, changesql.SupplierContactsParams{ElementID: &wpID, RoleKey: RoleSupplierContact})
 	if err != nil {
 		return err
 	}
@@ -173,7 +185,6 @@ func notifyContacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, wpID, el
 	if len(members) == 0 {
 		return nil
 	}
-	payload["event"] = event
-	_, err = notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindProject, ElementID: elementID, ActorID: actor.MemberID, Members: members, Payload: payload})
+	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindProject, ElementID: elementID, ActorID: actor.MemberID, Members: members}, payload)
 	return err
 }

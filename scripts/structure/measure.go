@@ -257,6 +257,10 @@ func layer(pkg string) int {
 func generatedQueries(pkg string, src []byte) bool {
 	switch pkg {
 	case "internal/engine/internal/visibilitysql",
+		"internal/modules/projects/internal/projectsql",
+		"internal/modules/projects/internal/itemssql",
+		"internal/modules/projects/internal/suppliersql",
+		"internal/modules/projects/internal/changesql",
 		"internal/modules/demand/internal/requestsql",
 		"internal/modules/demand/internal/campaignsql",
 		"internal/modules/demand/internal/planningsql":

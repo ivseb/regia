@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/projects/internal/itemssql"
 )
 
 // Regole tra richiesta e progetto (docs/development/automations.md, «Elementi collegati»).
@@ -60,10 +61,10 @@ type RetroRequestFunc func(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 func (s *Service) RegisterLinkedRules(createRequest RetroRequestFunc) {
 	eng := s.eng
 	eng.LinkedElements(RequestType, func(ctx context.Context, tx pgx.Tx, el *engine.Element) ([]string, error) {
-		return linkedIDs(ctx, tx, "select project_id::text from project_requests where request_id = $1 order by created_at", el.ID)
+		return itemssql.New(tx).LinkedProjects(ctx, el.ID)
 	})
 	eng.LinkedElements(TypeProject, func(ctx context.Context, tx pgx.Tx, el *engine.Element) ([]string, error) {
-		return linkedIDs(ctx, tx, "select request_id::text from project_requests where project_id = $1 order by created_at", el.ID)
+		return itemssql.New(tx).LinkedRequests(ctx, el.ID)
 	})
 
 	eng.DescribeAction(engine.ActionSchema{Kind: ActionCreateProject, Name: "Crea il progetto dalla richiesta",
@@ -98,34 +99,13 @@ func (s *Service) RegisterLinkedRules(createRequest RetroRequestFunc) {
 	})
 }
 
-func linkedIDs(ctx context.Context, tx pgx.Tx, q, id string) ([]string, error) {
-	rows, err := tx.Query(ctx, q, id)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
-}
-
 // plannedCostFact: la somma delle stime di costo degli impatti (non annullati) delle richieste
 // d'origine, in euro. Senza stime il fatto manca: «planned_cost: assente».
 func (s *Service) plannedCostFact(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	var cents *int64
 	// Ogni parte conta con la stima scritta da chi la segue; se manca, con quella dell'area toccata da cui nasce.
 	// Le aree toccate che non sono ancora una parte del progetto contano con la loro stima.
-	if err := tx.QueryRow(ctx, `select case when count(c) = count(*) then sum(c) end from (
-		select coalesce(w.estimate_cost_cents, x.estimate_cost_cents) c from ext_work_package w
-		join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join ext_impact x on x.tenant_id = w.tenant_id and x.element_id = coalesce(w.impact_id, w.restart_impact_id)
-		where w.project_id = $1 and coalesce(o.category, '') <> 'cancelled'
-		union all
-		select x.estimate_cost_cents from delivery_impacts x
-		join project_requests pr on pr.tenant_id = x.tenant_id and pr.request_id = x.request_id and pr.project_id = $1
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where coalesce(o.category, '') <> 'cancelled' and not exists (select 1 from ext_work_package w
-			join elements we on we.tenant_id = w.tenant_id and we.id = w.element_id and we.deleted_at is null
-			where w.project_id = $1 and coalesce(w.impact_id, w.restart_impact_id) = x.element_id)) s`, el.ID).Scan(&cents); err != nil {
+	cents, err := itemssql.New(tx).PlannedCost(ctx, el.ID)
+	if err != nil {
 		return err
 	}
 	if cents != nil {
@@ -137,9 +117,7 @@ func (s *Service) plannedCostFact(ctx context.Context, tx pgx.Tx, el *engine.Ele
 // startedProjectsFact: quanti progetti nati dalla richiesta sono già partiti, e quanti sono ancora aperti. Servono
 // ai cancelli che lasciano andare la richiesta in esecuzione, e poi chiuderla, solo insieme al suo progetto.
 func (s *Service) startedProjectsFact(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	ids, err := linkedIDs(ctx, tx, `select pr.project_id::text from project_requests pr
-		join elements e on e.tenant_id = pr.tenant_id and e.id = pr.project_id and e.deleted_at is null
-		where pr.request_id = $1`, el.ID)
+	ids, err := itemssql.New(tx).ExistingProjects(ctx, el.ID)
 	if err != nil {
 		return err
 	}
@@ -175,12 +153,9 @@ func (s *Service) actionCreateProject(ctx context.Context, tx pgx.Tx, actor engi
 	if ok, err := installed(ctx, tx); err != nil || !ok {
 		return "", firstErr(err, engine.ErrNoEffect)
 	}
-	var has bool
 	// Un progetto annullato non conta: la richiesta che rientra in portafoglio ne fa nascere uno nuovo (fromRequest).
-	if err := tx.QueryRow(ctx, `select exists (select 1 from project_requests pr
-		join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id
-		left join options o on o.tenant_id = p.tenant_id and o.id = p.state_id
-		where pr.request_id = $1 and coalesce(o.category, '') <> 'cancelled')`, el.ID).Scan(&has); err != nil {
+	has, err := itemssql.New(tx).HasActiveProject(ctx, el.ID)
+	if err != nil {
 		return "", err
 	}
 	if has {
@@ -216,28 +191,24 @@ func (s *Service) actionRegisterInPortfolio(ctx context.Context, tx pgx.Tx, acto
 	if el.TypeKey != TypeProject {
 		return "register_in_portfolio vale solo sui progetti", nil
 	}
-	var has bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from project_requests where project_id = $1)", el.ID).Scan(&has); err != nil {
+	has, err := itemssql.New(tx).HasRequest(ctx, el.ID)
+	if err != nil {
 		return "", err
 	}
 	if has {
 		return "", engine.ErrNoEffect
 	}
 	// Stessa unità e stesso sponsor del progetto, se ci sono.
-	var sponsor, unit *string
-	if err := tx.QueryRow(ctx, `select
-		(select sh.member_id::text from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		   where sh.element_id = $1 and r.key = 'sponsor' and sh.member_id is not null order by sh.created_at limit 1),
-		(select sh.holder_unit_id::text from role_assignments sh where sh.element_id = $1 and sh.holder_unit_id is not null order by sh.created_at limit 1)`,
-		el.ID).Scan(&sponsor, &unit); err != nil {
+	roles, err := itemssql.New(tx).SponsorAndUnit(ctx, &el.ID)
+	if err != nil {
 		return "", err
 	}
 	in := RetroRequest{Title: el.Title, Description: el.BodyText}
-	if sponsor != nil {
-		in.SponsorID = *sponsor
+	if roles.SponsorID != nil {
+		in.SponsorID = *roles.SponsorID
 	}
-	if unit != nil {
-		in.UnitID = *unit
+	if roles.UnitID != nil {
+		in.UnitID = *roles.UnitID
 	}
 	sys := sysActor(actor)
 	sp, err := tx.Begin(ctx)
@@ -246,7 +217,7 @@ func (s *Service) actionRegisterInPortfolio(ctx context.Context, tx pgx.Tx, acto
 	}
 	req, err := create(ctx, sp, sys, in)
 	if err == nil {
-		_, err = sp.Exec(ctx, `insert into project_requests (tenant_id, project_id, request_id) values (app_tenant(), $1, $2) on conflict do nothing`, el.ID, req.ID)
+		err = itemssql.New(sp).LinkRequest(ctx, itemssql.LinkRequestParams{ProjectID: el.ID, RequestID: req.ID})
 	}
 	if err != nil {
 		_ = sp.Rollback(ctx)
@@ -259,11 +230,19 @@ func (s *Service) actionRegisterInPortfolio(ctx context.Context, tx pgx.Tx, acto
 	if err := sp.Commit(ctx); err != nil {
 		return "", err
 	}
-	if err := engine.AddActivity(ctx, tx, req.ID, actor.MemberID, "project", "created", map[string]any{"project": el.Key, "retro": true}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, req.ID, actor.MemberID, "project", "created", retroProjectActivity{Project: el.Key, Retro: true}, nil); err != nil {
 		return "", err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "project", "request", map[string]any{"request": req.Key}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "project", "request", retroRequestActivity{Request: req.Key}, nil); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("creata la richiesta d'origine %s", req.Key), nil
+}
+
+type retroProjectActivity struct {
+	Project string `json:"project"`
+	Retro   bool   `json:"retro"`
+}
+type retroRequestActivity struct {
+	Request string `json:"request"`
 }

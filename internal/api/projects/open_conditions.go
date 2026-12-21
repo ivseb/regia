@@ -15,8 +15,8 @@ func (s *Server) openConditionsRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) openConditions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string][]projects.OpenCondition, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[projects.OpenCondition], error) {
 		items, err := s.Projects.OpenConditions(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return map[string][]projects.OpenCondition{"items": items}, err
+		return itemList(items), err
 	})
 }

@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/modules/planning"
+	"regia/internal/modules/projects/internal/itemssql"
 	"regia/internal/modules/work"
 	"regia/internal/platform/sqlval"
 )
@@ -237,11 +238,7 @@ func (s *Service) GetPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 
 // loadPlanByItem carica il piano del progetto di una voce (nil se non è una voce di piano).
 func (s *Service) loadPlanByItem(ctx context.Context, tx pgx.Tx, itemID string) (*Plan, error) {
-	var projectID string
-	err := tx.QueryRow(ctx, `select coalesce(
-		(select project_id from ext_work_package where element_id = $1),
-		(select project_id from ext_plan_activity where element_id = $1),
-		(select project_id from ext_milestone where element_id = $1))::text`, itemID).Scan(&projectID)
+	projectID, err := itemssql.New(tx).PlanByItem(ctx, &itemID)
 	if errors.Is(err, pgx.ErrNoRows) || projectID == "" {
 		return nil, nil
 	}
@@ -257,56 +254,82 @@ func (s *Service) loadPlanByItem(ctx context.Context, tx pgx.Tx, itemID string) 
 
 // itemProject restituisce il progetto della voce e il tipo di voce.
 func itemProject(ctx context.Context, tx pgx.Tx, itemID string) (string, string, error) {
-	var projectID, kind string
-	err := tx.QueryRow(ctx, `
-		select project_id::text, 'work_package' from ext_work_package where element_id = $1
-		union all select project_id::text, 'plan_activity' from ext_plan_activity where element_id = $1
-		union all select project_id::text, 'milestone' from ext_milestone where element_id = $1
-		limit 1`, itemID).Scan(&projectID, &kind)
+	item, err := itemssql.New(tx).ItemProject(ctx, &itemID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", "", engine.ErrNotFound
 	}
-	return projectID, kind, err
+	return item.ProjectID, item.Kind, err
 }
 
-const itemsSQL = `
-	with items as (
-		select x.element_id id, 'work_package' kind, x.phase_id, null::uuid parent_id, x.delivery_mode mode, x.team_id,
-		       x.application_id, x.supplier_id, x.estimate_effort_days eff, x.weight, coalesce(x.impact_id, x.restart_impact_id) impact_id, false contractual, null::numeric pct
-		from ext_work_package x where x.project_id = $1
-		union all
-		select a.element_id, 'plan_activity', w.phase_id, a.work_package_id, null, null, null, null, a.estimate_effort_days, null, null, false, a.percent
-		from ext_plan_activity a left join ext_work_package w on w.tenant_id = a.tenant_id and w.element_id = a.work_package_id
-		where a.project_id = $1
-		union all
-		select m.element_id, 'milestone', m.phase_id, m.work_package_id, null, null, null, null, null, null, null, m.contractual, null
-		from ext_milestone m where m.project_id = $1)
-	select i.id::text, e.ref, e.title, i.kind, i.phase_id::text, i.parent_id::text,
-	       coalesce(o.name, ''), coalesce(o.category, ''), e.start_at, e.due_at, i.mode, i.team_id::text, t.name,
-	       i.application_id::text, ap.title, i.supplier_id::text, su.title, e.assignee_id::text, mb.display_name,
-	       i.eff::float8, i.weight::float8, i.contractual, i.pct::float8,
-	       i.impact_id::text, case when im.id is not null then im.ref end, im.title,
-	       (select pp.percent::float8 from ext_plan_progress pp where pp.element_id = i.id order by pp.created_at desc limit 1),
-	       coalesce((select jsonb_agg(jsonb_build_object('id', rel.target_id::text, 'kind', coalesce(rel.attrs->>'kind', 'fs'),
-	                   'lag', coalesce((rel.attrs->>'lag')::int, 0)) order by rel.created_at)
-	                 from relations rel join relation_types rt on rt.tenant_id = rel.tenant_id and rt.id = rel.type_id and rt.key = 'depends_on'
-	                 where rel.source_id = i.id), '[]'::jsonb),
-	       coalesce(unit_weekly_hours(t.id)::float8 / 8, 0)
-	from items i
-	join elements e on e.tenant_id = app_tenant() and e.id = i.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-	join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-	left join org_units t on t.tenant_id = e.tenant_id and t.id = i.team_id
-	left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = e.tenant_id and ap.id = i.application_id
-	left join elements su on (su.confidential_root_id is null or conf_viewer_ok(su.confidential_root_id)) and su.tenant_id = e.tenant_id and su.id = i.supplier_id
-	left join members mb on mb.tenant_id = e.tenant_id and mb.id = e.assignee_id
-	left join elements im on im.tenant_id = e.tenant_id and im.id = i.impact_id and im.deleted_at is null and (im.confidential_root_id is null or conf_viewer_ok(im.confidential_root_id))
-	left join spaces ims on ims.tenant_id = im.tenant_id and ims.id = im.space_id
-	order by e.start_at nulls last, e.number`
+func loadPlanHead(ctx context.Context, q *itemssql.Queries, p *Plan) error {
+	h := &p.Project
+	details, err := q.ProjectDetails(ctx, h.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		details.Template = "mixed"
+	} else if err != nil {
+		return err
+	}
+	h.Template, h.Deadline = details.Template, dateStr(details.Deadline)
+	if details.ToleranceDays != nil {
+		p.Tolerance.Days = int(*details.ToleranceDays)
+		p.ProjectTolerance.Days = new(p.Tolerance.Days)
+	}
+	if details.ToleranceBudgetPct != nil {
+		p.Tolerance.BudgetPct = *details.ToleranceBudgetPct
+		p.ProjectTolerance.BudgetPct = details.ToleranceBudgetPct
+	}
+	if details.ProgramID != nil && details.ProgramRef != nil {
+		h.Program = &Ref{ID: *details.ProgramID, Key: *details.ProgramRef, Title: sqlval.Deref(details.ProgramTitle)}
+	}
+	requests, err := q.ProjectRequests(ctx, h.ID)
+	if err != nil {
+		return err
+	}
+	h.Requests = make([]RequestRef, len(requests))
+	for i, r := range requests {
+		h.Requests[i] = RequestRef{ID: r.ID, Key: r.Ref, Title: r.Title, State: r.State}
+	}
+	targets, err := q.RequestTargets(ctx, h.ID)
+	if err != nil {
+		return err
+	}
+	switch {
+	case targets.Regulatory != nil:
+		h.RequestTarget, h.RequestTargetKind = dateStr(targets.Regulatory), "regulatory"
+	case targets.Desired != nil:
+		h.RequestTarget, h.RequestTargetKind = dateStr(targets.Desired), "desired"
+	}
+	h.Target, h.TargetKind = h.RequestTarget, h.RequestTargetKind
+	if h.Deadline != nil {
+		h.Target, h.TargetKind = h.Deadline, "project"
+	}
+	return nil
+}
+
+func planItem(r itemssql.ListItemsRow) (Item, error) {
+	it := Item{
+		ID: r.ID, Key: r.Ref, Title: r.Title, Kind: r.Kind, PhaseID: r.PhaseID, ParentID: r.ParentID,
+		State: r.State, StateCategory: r.StateCategory, Start: dateStr(r.StartAt), End: dateStr(r.DueAt),
+		Mode: r.DeliveryMode, TeamID: r.TeamID, Team: r.Team, ApplicationID: r.ApplicationID, Application: r.Application,
+		SupplierID: r.SupplierID, Supplier: r.Supplier, AssigneeID: r.AssigneeID, Assignee: r.Assignee,
+		EffortDays: r.EffortDays, Weight: r.Weight, Contractual: r.Contractual, declared: r.Declared,
+		Capacity: r.Capacity, Epics: []Ref{},
+	}
+	if r.ImpactID != nil && r.ImpactRef != nil {
+		it.Impact = &Ref{ID: *r.ImpactID, Key: *r.ImpactRef, Title: sqlval.Deref(r.ImpactTitle)}
+	}
+	if r.ActivityPercent != nil {
+		it.declared = r.ActivityPercent
+	}
+	if err := json.Unmarshal(r.Deps, &it.Deps); err != nil {
+		return Item{}, err
+	}
+	return it, nil
+}
 
 // loadPlan legge fasi e voci del progetto e calcola l'avanzamento di ogni voce.
 func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (*Plan, error) {
-	p := &Plan{Phases: []Phase{}, Items: []Item{}}
+	p := &Plan{}
 	h := &p.Project
 	h.ID, h.Key, h.Title, h.State, h.StateCategory = el.ID, el.Key, el.Title, el.State, el.StateCategory
 	h.Start, h.End = dateStr(el.StartAt), dateStr(el.DueAt)
@@ -316,136 +339,36 @@ func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 	}
 	p.Method = st.ProgressMethod
 	p.Tolerance = Tolerance{Days: st.ToleranceDays, BudgetPct: st.ToleranceBudgetPct}
-	var programID, programKey, programTitle *string
-	var tolDays *int
-	var tolBudget *float64
-	var deadline *time.Time
-	err = tx.QueryRow(ctx, `select x.template, x.program_id::text, pg.ref, pg.title,
-		x.tolerance_days, x.tolerance_budget_pct::float8, x.deadline::timestamptz from ext_project x
-		left join elements pg on pg.tenant_id = x.tenant_id and pg.id = x.program_id and pg.deleted_at is null and (pg.confidential_root_id is null or conf_viewer_ok(pg.confidential_root_id))
-		left join spaces ps on ps.tenant_id = pg.tenant_id and ps.id = pg.space_id
-		where x.element_id = $1`, el.ID).Scan(&h.Template, &programID, &programKey, &programTitle, &tolDays, &tolBudget, &deadline)
-	h.Deadline = dateStr(deadline)
-	if tolDays != nil {
-		p.Tolerance.Days = *tolDays
-	}
-	if tolBudget != nil {
-		p.Tolerance.BudgetPct = *tolBudget
-	}
-	p.ProjectTolerance = ProjectTolerance{Days: tolDays, BudgetPct: tolBudget}
-	if errors.Is(err, pgx.ErrNoRows) {
-		h.Template = "mixed"
-	} else if err != nil {
+	q := itemssql.New(tx)
+	if err := loadPlanHead(ctx, q, p); err != nil {
 		return nil, err
 	}
-	if programID != nil && programKey != nil {
-		h.Program = &Ref{ID: *programID, Key: *programKey, Title: sqlval.Deref(programTitle)}
-	}
-	rows, err := tx.Query(ctx, `select r.id::text, r.ref, r.title, coalesce(o.name, '')
-		from project_requests pr
-		join elements r on r.tenant_id = pr.tenant_id and r.id = pr.request_id and r.deleted_at is null and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id))
-		join spaces s on s.tenant_id = r.tenant_id and s.id = r.space_id
-		left join options o on o.tenant_id = r.tenant_id and o.id = r.state_id
-		where pr.project_id = $1 order by pr.created_at`, el.ID)
+	phases, err := q.ListPhases(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	if h.Requests, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (RequestRef, error) {
-		var rq RequestRef
-		err := r.Scan(&rq.ID, &rq.Key, &rq.Title, &rq.State)
-		return rq, err
-	}); err != nil {
-		return nil, err
-	}
-	var reg, desired *time.Time
-	if err := tx.QueryRow(ctx, `select min(d.regulatory_deadline)::timestamptz, min(d.desired_date)::timestamptz from project_requests pr
-		join ext_demand d on d.tenant_id = pr.tenant_id and d.element_id = pr.request_id where pr.project_id = $1`, el.ID).Scan(&reg, &desired); err != nil {
-		return nil, err
-	}
-	switch {
-	case reg != nil:
-		h.RequestTarget, h.RequestTargetKind = dateStr(reg), "regulatory"
-	case desired != nil:
-		h.RequestTarget, h.RequestTargetKind = dateStr(desired), "desired"
-	}
-	h.Target, h.TargetKind = h.RequestTarget, h.RequestTargetKind
-	if h.Deadline != nil {
-		h.Target, h.TargetKind = h.Deadline, "project"
-	}
-	rows, err = tx.Query(ctx, `select id::text, name, ordinal, gate_enabled, gate_status, gate_request_id::text, gate_from_model,waiver,coalesce(gate_context,name)
-		from plan_phases where project_id = $1 order by ordinal, created_at`, el.ID)
-	if err != nil {
-		return nil, err
-	}
-	if p.Phases, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Phase, error) {
-		var ph Phase
-		err := r.Scan(&ph.ID, &ph.Name, &ph.Ordinal, &ph.GateEnabled, &ph.GateStatus, &ph.GateRequestID, &ph.GateFromModel, &ph.Waiver, &ph.GateContext)
-		return ph, err
-	}); err != nil {
-		return nil, err
+	p.Phases = make([]Phase, len(phases))
+	for i, r := range phases {
+		p.Phases[i] = Phase{
+			ID: r.ID, Name: r.Name, Ordinal: int(r.Ordinal), GateEnabled: r.GateEnabled, GateStatus: r.GateStatus,
+			GateRequestID: r.GateRequestID, GateFromModel: r.GateFromModel, Waiver: r.Waiver, GateContext: r.GateContext,
+		}
 	}
 	if err := gateDetails(ctx, tx, el.ID, p.Phases); err != nil {
 		return nil, err
 	}
-	rows, err = tx.Query(ctx, itemsSQL, el.ID)
+	rows, err := q.ListItems(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	p.Items, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Item, error) {
-		var it Item
-		var start, end *time.Time
-		var pct *float64
-		var impactID, impactKey, impactTitle *string
-		var deps []byte
-		err := r.Scan(&it.ID, &it.Key, &it.Title, &it.Kind, &it.PhaseID, &it.ParentID, &it.State, &it.StateCategory,
-			&start, &end, &it.Mode, &it.TeamID, &it.Team, &it.ApplicationID, &it.Application, &it.SupplierID, &it.Supplier,
-			&it.AssigneeID, &it.Assignee, &it.EffortDays, &it.Weight, &it.Contractual, &pct,
-			&impactID, &impactKey, &impactTitle, &it.declared, &deps, &it.Capacity)
-		if err != nil {
-			return it, err
+	p.Items = make([]Item, len(rows))
+	for i, r := range rows {
+		if p.Items[i], err = planItem(r); err != nil {
+			return nil, err
 		}
-		it.Start, it.End = dateStr(start), dateStr(end)
-		if impactID != nil && impactKey != nil {
-			it.Impact = &Ref{ID: *impactID, Key: *impactKey, Title: sqlval.Deref(impactTitle)}
-		}
-		if pct != nil {
-			it.declared = pct // attività: la percentuale corrente
-		}
-		it.Epics = []Ref{}
-		if err := json.Unmarshal(deps, &it.Deps); err != nil {
-			return it, err
-		}
-		return it, nil
-	})
-	if err != nil {
-		return nil, err
 	}
-	// Epic dei work package agili.
-	for i := range p.Items {
-		it := &p.Items[i]
-		if it.Kind != TypeWorkPackage || it.Mode == nil || *it.Mode != ModeAgile {
-			continue
-		}
-		ids, err := work.EpicsOfWorkPackage(ctx, tx, it.ID)
-		if err != nil {
-			return nil, err
-		}
-		if len(ids) == 0 {
-			continue
-		}
-		pr, err := work.ProgressOf(ctx, tx, ids)
-		if err != nil {
-			return nil, err
-		}
-		it.epicProgress = &pr
-		rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title from elements e
-			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = any($1::uuid[]) order by s.key, e.number`, ids)
-		if err != nil {
-			return nil, err
-		}
-		if it.Epics, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Ref]); err != nil {
-			return nil, err
-		}
+	if err := loadPlanEpics(ctx, tx, p); err != nil {
+		return nil, err
 	}
 	if err := loadBaseline(ctx, tx, p); err != nil {
 		return nil, err
@@ -463,6 +386,36 @@ func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 	computeItemVariance(p)
 	computePhases(p)
 	return p, nil
+}
+
+func loadPlanEpics(ctx context.Context, tx pgx.Tx, p *Plan) error {
+	for i := range p.Items {
+		it := &p.Items[i]
+		if it.Kind != TypeWorkPackage || it.Mode == nil || *it.Mode != ModeAgile {
+			continue
+		}
+		ids, err := work.EpicsOfWorkPackage(ctx, tx, it.ID)
+		if err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			continue
+		}
+		pr, err := work.ProgressOf(ctx, tx, ids)
+		if err != nil {
+			return err
+		}
+		it.epicProgress = &pr
+		rows, err := itemssql.New(tx).VisibleEpics(ctx, ids)
+		if err != nil {
+			return err
+		}
+		it.Epics = make([]Ref, len(rows))
+		for j, r := range rows {
+			it.Epics[j] = Ref{ID: r.ID, Key: r.Ref, Title: r.Title}
+		}
+	}
+	return nil
 }
 
 // tasks traduce le voci per il motore del Gantt.

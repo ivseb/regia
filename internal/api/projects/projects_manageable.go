@@ -43,9 +43,7 @@ func (s *Server) itemEpicGuard(r *http.Request, tx pgx.Tx, p *auth.Principal) er
 }
 
 func (s *Server) linkItemEpic(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Epic string `json:"epic"`
-	}
+	var in epicInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}

@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/demand/internal/requestsql"
+	"regia/internal/platform/sqlval"
 )
 
 // Stima di massima nel tempo: da quale a quale trimestre ci si aspetta il lavoro.
@@ -133,7 +134,7 @@ func (s *Service) writePeriod(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		payload = periodChange{Start: a.Format(time.DateOnly), End: b.Format(time.DateOnly)}
 	}
 	if err := requestsql.New(tx).WritePeriod(ctx, requestsql.WritePeriodParams{
-		ID: el.ID, StartAt: start, DueAt: end, UpdatedBy: optionalString(actor.MemberID),
+		ID: el.ID, StartAt: start, DueAt: end, UpdatedBy: sqlval.OptionalString(actor.MemberID),
 	}); err != nil {
 		return err
 	}

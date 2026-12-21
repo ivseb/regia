@@ -1,7 +1,9 @@
 package notify
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"sync/atomic"
 
 	"github.com/jackc/pgx/v5"
@@ -123,6 +125,25 @@ func Emit(ctx context.Context, tx pgx.Tx, n Notice) ([]string, error) {
 // L'identità del mittente, le preferenze e la visibilità seguono le regole comuni.
 func EmitReferent(ctx context.Context, tx pgx.Tx, elementID, actorID, memberID string, payload any) ([]string, error) {
 	return emit(ctx, tx, Notice{Kind: KindReferent, ElementID: elementID, ActorID: actorID, Members: []string{memberID}}, payload)
+}
+
+// EmitPayload accetta i dati specifici della notifica. Solo le fasi e le approvazioni
+// autonome devono leggere o arricchire le chiavi del documento prima del salvataggio.
+func EmitPayload(ctx context.Context, tx pgx.Tx, n Notice, payload any) ([]string, error) {
+	if payload != nil && (n.Kind == KindPhase || n.Kind == KindApproval && n.ElementID == "") {
+		b, err := json.Marshal(payload)
+		if err != nil {
+			return nil, err
+		}
+		n.Payload = nil
+		dec := json.NewDecoder(bytes.NewReader(b))
+		dec.UseNumber()
+		if err := dec.Decode(&n.Payload); err != nil {
+			return nil, err
+		}
+		return Emit(ctx, tx, n)
+	}
+	return emit(ctx, tx, n, payload)
 }
 
 func emit(ctx context.Context, tx pgx.Tx, n Notice, data any) ([]string, error) {

@@ -27,3 +27,11 @@ func Deref(p *string) string {
 	}
 	return *p
 }
+
+// OptionalString rappresenta una stringa vuota come NULL nei parametri tipizzati.
+func OptionalString(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}

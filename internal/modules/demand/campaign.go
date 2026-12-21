@@ -14,6 +14,7 @@ import (
 	"regia/internal/modules/governance"
 	"regia/internal/modules/portfolio"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // La campagna di demand è il contenitore del ciclo annuale del demand per un esercizio: le
@@ -282,7 +283,7 @@ func (c *Campaigns) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	}
 	id, err := q.CreateCampaign(ctx, campaignsql.CreateCampaignParams{
 		FiscalYearID: in.FiscalYearID, Title: in.Title, GroupField: in.GroupField, SubgroupField: in.SubgroupField,
-		Note: strings.TrimSpace(in.Note), CreatedBy: optionalString(actor.MemberID),
+		Note: strings.TrimSpace(in.Note), CreatedBy: sqlval.OptionalString(actor.MemberID),
 	})
 	if err != nil {
 		return nil, err
@@ -513,7 +514,7 @@ func (c *Campaigns) Open(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		return nil, engine.InvalidCode("validation.campagna.closed", "status", "la campagna è chiusa: non si riapre, si scrive una nuova baseline")
 	}
 	q := campaignsql.New(tx)
-	if err := q.OpenCampaign(ctx, campaignsql.OpenCampaignParams{ID: id, OpenedBy: optionalString(actor.MemberID)}); err != nil {
+	if err := q.OpenCampaign(ctx, campaignsql.OpenCampaignParams{ID: id, OpenedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	// Chi è già stato invitato in bozza riceve ora l'avviso di apertura.

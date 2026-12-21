@@ -8,6 +8,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 type campaignCreated struct {
@@ -115,7 +116,7 @@ func (x *Campaign) reminder(d Deadline, daysLeft int) campaignNotification {
 	p := x.notification("campaign_reminder")
 	// La scadenza può riferirsi a una fase diversa da quella in corso.
 	p.Phase = &d.PhaseLabel
-	p.Group = optionalString(d.GroupLabel)
+	p.Group = sqlval.OptionalString(d.GroupLabel)
 	p.campaignReminder = &campaignReminder{Due: d.DueOn, DaysLeft: daysLeft, Incomplete: d.Incomplete}
 	return p
 }

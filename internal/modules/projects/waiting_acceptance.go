@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/projects/internal/projectsql"
 )
 
 // In attesa dell'accettazione (PM dopo «Coinvolgi il team»; migrazione: nessuna).
@@ -33,8 +34,8 @@ func (s *Service) awaitingOf(ctx context.Context, tx pgx.Tx, el *engine.Element,
 	if it.Kind != TypeWorkPackage || it.StateCategory != "todo" || el.ProcessVersionID == nil {
 		return nil, nil
 	}
-	var raw []byte
-	if err := tx.QueryRow(ctx, `select definition from process_versions where id = $1`, *el.ProcessVersionID).Scan(&raw); err != nil {
+	raw, err := projectsql.New(tx).Workflow(ctx, *el.ProcessVersionID)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}

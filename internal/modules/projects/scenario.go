@@ -11,8 +11,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+
 	"regia/internal/engine"
 	"regia/internal/modules/planning"
+	"regia/internal/modules/projects/internal/projectsql"
 	"regia/internal/platform/calendar"
 )
 
@@ -241,7 +243,7 @@ func (s *Service) ApplyScenario(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	if _, err = tx.Exec(ctx, "select id from elements where id=$1 for update", project.ID); err != nil {
+	if err = projectsql.New(tx).LockProject(ctx, project.ID); err != nil {
 		return nil, err
 	}
 	p, err := s.GetPlan(ctx, tx, actor, ref)

@@ -2,12 +2,12 @@ package projects
 
 import (
 	"context"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/projects/internal/suppliersql"
 )
 
 // Componenti condivisi: quando
@@ -32,45 +32,19 @@ type Conflict struct {
 	ownerTeam  *string
 }
 
-const conflictsSQL = `
-	select w.element_id::text, ap.id::text, ap.title, o.element_id::text, oe.ref, oe.title,
-	       op.id::text, op.ref, op.title, oe.start_at, oe.due_at, xa.owner_team_id::text
-	from ext_work_package w
-	join elements we on we.tenant_id = w.tenant_id and we.id = w.element_id and we.deleted_at is null and (we.confidential_root_id is null or conf_viewer_ok(we.confidential_root_id))
-	left join options wo on wo.tenant_id = we.tenant_id and wo.id = we.state_id
-	join elements ap on ap.tenant_id = w.tenant_id and ap.id = w.application_id and ap.deleted_at is null and (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id))
-	left join ext_application xa on xa.tenant_id = ap.tenant_id and xa.element_id = ap.id
-	join ext_work_package o on o.tenant_id = w.tenant_id and o.application_id = w.application_id and o.project_id <> w.project_id
-	join elements oe on oe.tenant_id = o.tenant_id and oe.id = o.element_id and oe.deleted_at is null and (oe.confidential_root_id is null or conf_viewer_ok(oe.confidential_root_id))
-	left join options oo on oo.tenant_id = oe.tenant_id and oo.id = oe.state_id
-	join spaces os on os.tenant_id = oe.tenant_id and os.id = oe.space_id
-	join elements op on op.tenant_id = o.tenant_id and op.id = o.project_id and op.deleted_at is null and (op.confidential_root_id is null or conf_viewer_ok(op.confidential_root_id))
-	left join options opo on opo.tenant_id = op.tenant_id and opo.id = op.state_id
-	join spaces ops on ops.tenant_id = op.tenant_id and ops.id = op.space_id
-	where w.project_id = $1
-	  and coalesce(wo.category, '') not in ('done', 'cancelled')
-	  and coalesce(oo.category, '') not in ('done', 'cancelled')
-	  and coalesce(opo.category, '') not in ('done', 'cancelled')
-	  and we.start_at is not null and we.due_at is not null and oe.start_at is not null and oe.due_at is not null
-	  and we.start_at <= oe.due_at and oe.start_at <= we.due_at
-	order by oe.due_at, oe.number`
-
 // conflictsOf restituisce i conflitti dei work package del progetto, senza limiti di visibilità.
 func conflictsOf(ctx context.Context, tx pgx.Tx, projectID string) ([]Conflict, error) {
-	rows, err := tx.Query(ctx, conflictsSQL, projectID)
+	rows, err := suppliersql.New(tx).Conflicts(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Conflict, error) {
-		var c Conflict
-		var wp, pj Ref
-		var start, end *time.Time
-		err := r.Scan(&c.ItemID, &c.ApplicationID, &c.Application, &wp.ID, &wp.Key, &wp.Title, &pj.ID, &pj.Key, &pj.Title, &start, &end, &c.ownerTeam)
-		c.otherID = wp.ID
-		c.WorkPackage, c.Project = &wp, &pj
-		c.Start, c.End = dateStr(start), dateStr(end)
-		return c, err
-	})
+	out := make([]Conflict, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Conflict{ItemID: r.WElementID, ApplicationID: r.ApID, Application: r.Application,
+			WorkPackage: &Ref{ID: r.OElementID, Key: r.Ref, Title: r.Title}, Project: &Ref{ID: r.OpID, Key: r.ProjectRef, Title: r.ProjectTitle},
+			otherID: r.OElementID, ownerTeam: r.OwnerTeamID, Start: dateStr(r.StartAt), End: dateStr(r.DueAt)})
+	}
+	return out, nil
 }
 
 // loadConflicts mette i conflitti sui work package del piano.
@@ -142,66 +116,49 @@ func (s *Service) notifyConflicts(ctx context.Context, tx pgx.Tx, actor engine.A
 			continue
 		}
 		live[pr] = true
-		tag, err := tx.Exec(ctx, `insert into plan_conflicts (tenant_id, work_package_a, work_package_b, application_id)
-			values (app_tenant(), $1, $2, $3) on conflict do nothing`, a, b, c.ApplicationID)
+		tag, err := suppliersql.New(tx).AddConflict(ctx, suppliersql.AddConflictParams{WorkPackageA: a, WorkPackageB: b, ApplicationID: c.ApplicationID})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 || c.ownerTeam == nil {
+		if tag == 0 || c.ownerTeam == nil {
 			continue
 		}
-		var mine string
-		if err := tx.QueryRow(ctx, `select e.ref from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, projectID).Scan(&mine); err != nil {
+		mine, err := suppliersql.New(tx).ProjectKey(ctx, projectID)
+		if err != nil {
 			return err
 		}
 		// Fine del periodo sovrapposto: la prima delle due fini.
-		var until string
-		if err := tx.QueryRow(ctx, `select to_char(least(a.due_at, b.due_at), 'DD/MM/YYYY') from elements a, elements b where (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id)) and a.id = $1 and b.id = $2`,
-			c.ItemID, c.otherID).Scan(&until); err != nil {
-			return err
-		}
-		rows, err := tx.Query(ctx, `select manager_id::text from org_units where id = $1 and manager_id is not null
-			union select member_id::text from unit_members where unit_id = $1`, *c.ownerTeam)
+		until, err := suppliersql.New(tx).ConflictEnd(ctx, suppliersql.ConflictEndParams{FirstID: c.ItemID, SecondID: c.otherID})
 		if err != nil {
 			return err
 		}
-		members, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		members, err := suppliersql.New(tx).ConflictManagers(ctx, *c.ownerTeam)
 		if err != nil {
 			return err
 		}
 		if len(members) == 0 {
 			continue
 		}
-		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindProject, ElementID: c.ApplicationID, ActorID: actor.MemberID, Members: members,
-			Payload: map[string]any{"event": "conflict", "project": mine, "other": c.Project.Key, "application": c.Application, "until": until}}); err != nil {
+		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindProject, ElementID: c.ApplicationID, ActorID: actor.MemberID, Members: members}, struct {
+			Event       string `json:"event"`
+			Project     string `json:"project"`
+			Other       string `json:"other"`
+			Application string `json:"application"`
+			Until       string `json:"until"`
+		}{"conflict", mine, c.Project.Key, c.Application, until}); err != nil {
 			return err
 		}
 	}
 	// Conflitti risolti: le coppie del progetto che non si sovrappongono più.
-	rows, err := tx.Query(ctx, `select work_package_a::text, work_package_b::text from plan_conflicts
-		where work_package_a in (select element_id from ext_work_package where project_id = $1)
-		   or work_package_b in (select element_id from ext_work_package where project_id = $1)`, projectID)
+	rows, err := suppliersql.New(tx).RecordedConflicts(ctx, &projectID)
 	if err != nil {
 		return err
 	}
-	var gone []pair
-	for rows.Next() {
-		var pr pair
-		if err := rows.Scan(&pr.a, &pr.b); err != nil {
-			rows.Close()
-			return err
+	for _, pr := range rows {
+		if live[pair{pr.WorkPackageA, pr.WorkPackageB}] {
+			continue
 		}
-		if !live[pr] {
-			gone = append(gone, pr)
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	for _, pr := range gone {
-		if _, err := tx.Exec(ctx, "delete from plan_conflicts where work_package_a = $1 and work_package_b = $2", pr.a, pr.b); err != nil {
+		if err := suppliersql.New(tx).RemoveConflict(ctx, suppliersql.RemoveConflictParams(pr)); err != nil {
 			return err
 		}
 	}

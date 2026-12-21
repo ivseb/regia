@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/demand/internal/campaignsql"
+	"regia/internal/platform/sqlval"
 )
 
 // Baseline è la fotografia del censimento di una campagna: immutabile. Una nuova fotografia è una testata nuova,
@@ -109,7 +110,7 @@ func (c *Campaigns) Close(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 		}
 	}
 	if err := campaignsql.New(tx).CloseCampaign(ctx, campaignsql.CloseCampaignParams{
-		ID: id, ClosedBy: optionalString(actor.MemberID), BaselineID: b.ID,
+		ID: id, ClosedBy: sqlval.OptionalString(actor.MemberID), BaselineID: b.ID,
 	}); err != nil {
 		return nil, err
 	}
@@ -173,7 +174,7 @@ func (c *Campaigns) writeBaseline(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	q := campaignsql.New(tx)
 	id, err := q.CreateBaseline(ctx, campaignsql.CreateBaselineParams{
-		CampaignID: x.ID, FiscalYearID: x.FiscalYearID, TakenBy: optionalString(actor.MemberID),
+		CampaignID: x.ID, FiscalYearID: x.FiscalYearID, TakenBy: sqlval.OptionalString(actor.MemberID),
 		EnvelopeCents: x.EnvelopeCents, TotalCents: cen.TotalCents, InsideCents: cen.InsideCents, Note: strings.TrimSpace(note),
 	})
 	if err != nil {

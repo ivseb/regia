@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/projects/internal/projectsql"
 	"regia/internal/platform/i18n"
 )
 
@@ -49,33 +50,15 @@ type closedGate struct {
 
 // closedGateOf restituisce il cancello che ferma la voce, o nil se niente la ferma.
 func closedGateOf(ctx context.Context, tx pgx.Tx, elementID string) (*closedGate, error) {
-	var g closedGate
-	var ownerType, ownerKey *string
-	err := tx.QueryRow(ctx, `
-		with mine as (
-			select coalesce(w.phase_id, aw.phase_id, m.phase_id) phase_id
-			from elements e
-			left join ext_work_package w on w.tenant_id = e.tenant_id and w.element_id = e.id
-			left join ext_plan_activity a on a.tenant_id = e.tenant_id and a.element_id = e.id
-			left join ext_work_package aw on aw.tenant_id = a.tenant_id and aw.element_id = a.work_package_id
-			left join ext_milestone m on m.tenant_id = e.tenant_id and m.element_id = e.id
-			where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1)
-		select prev.name, prev.gate_status, pt.key, pe.ref from mine
-		join plan_phases ph on ph.id = mine.phase_id
-		join plan_phases prev on prev.tenant_id = ph.tenant_id and prev.project_id = ph.project_id and prev.ordinal < ph.ordinal
-		-- Il progetto (o la richiesta) del piano serve solo per il rimedio: se chi guarda non lo vede, il
-		-- cancello ferma lo stesso la voce.
-		left join elements pe on pe.tenant_id = ph.tenant_id and pe.id = ph.project_id
-		left join element_types pt on pt.tenant_id = pe.tenant_id and pt.id = pe.type_id
-		left join spaces sp on sp.tenant_id = pe.tenant_id and sp.id = pe.space_id
-		where prev.gate_enabled and prev.gate_status <> 'approved'
-		order by prev.ordinal limit 1`, elementID).Scan(&g.Phase, &g.Status, &ownerType, &ownerKey)
+	row, err := projectsql.New(tx).ClosedGate(ctx, elementID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
+	g := closedGate{Phase: row.Name, Status: row.GateStatus}
+	ownerKey, ownerType := row.Ref, row.Key
 	switch {
 	case ownerKey == nil:
 	case ownerType != nil && *ownerType == RequestType:

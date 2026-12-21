@@ -10,19 +10,12 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/demand/internal/planningsql"
+	"regia/internal/platform/sqlval"
 )
 
 var uuidRE = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 func uuidShaped(s string) bool { return uuidRE.MatchString(s) }
-
-// L’assenza del membro nelle azioni di sistema e i gruppi vuoti si salvano come NULL.
-func optionalString(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
 
 // Invite è una persona invitata al portale per la campagna.
 type Invite struct {
@@ -116,7 +109,7 @@ func (c *Campaigns) Invite(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		return nil, err
 	}
 	if err := q.UpsertInvite(ctx, planningsql.UpsertInviteParams{
-		CampaignID: id, MemberID: in.MemberID, GroupValue: g, InvitedBy: optionalString(actor.MemberID),
+		CampaignID: id, MemberID: in.MemberID, GroupValue: g, InvitedBy: sqlval.OptionalString(actor.MemberID),
 	}); err != nil {
 		return nil, err
 	}

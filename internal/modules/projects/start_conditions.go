@@ -8,7 +8,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/projects/internal/projectsql"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // Condizioni di approvazione all'avvio dell'esecuzione.
@@ -53,30 +55,15 @@ func openConditionsOf(ctx context.Context, tx pgx.Tx, requestIDs []string) ([]Op
 	if len(requestIDs) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `
-		select c.id::text, c.text, o.display_name, to_char(c.due_date, 'YYYY-MM-DD'), coalesce(c.due_date < current_date, false),
-		       e.id::text, e.ref, e.title
-		from approval_conditions c
-		join approval_requests rq on rq.tenant_id = c.tenant_id and rq.id = c.request_id
-		join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join members o on o.tenant_id = c.tenant_id and o.id = c.owner_id
-		where c.status = 'open' and rq.status not in ('cancelled', 'withdrawn')
-		  and e.id = any($1::uuid[]) and e.deleted_at is null
-		  and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		order by rq.requested_at, c.ordinal`, requestIDs)
+	rows, err := projectsql.New(tx).OpenConditions(ctx, requestIDs)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var c OpenCondition
-		if err := rows.Scan(&c.ID, &c.Text, &c.Owner, &c.Due, &c.Late, &c.Request.ID, &c.Request.Key, &c.Request.Title); err != nil {
-			return nil, err
-		}
-		out = append(out, c)
+	for _, r := range rows {
+		out = append(out, OpenCondition{ID: r.CID, Text: r.Text, Owner: r.DisplayName, Due: dateStr(r.DueDate), Late: r.Late,
+			Request: Ref{ID: r.RequestID, Key: sqlval.Deref(r.Ref), Title: r.Title}})
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // requestsOf: le richieste di cui contano le condizioni (la richiesta stessa, o quelle del progetto).
@@ -85,11 +72,7 @@ func requestsOf(ctx context.Context, tx pgx.Tx, el *engine.Element) ([]string, e
 	case RequestType:
 		return []string{el.ID}, nil
 	case TypeProject:
-		rows, err := tx.Query(ctx, "select request_id::text from project_requests where project_id = $1 order by created_at", el.ID)
-		if err != nil {
-			return nil, err
-		}
-		return pgx.CollectRows(rows, pgx.RowTo[string])
+		return projectsql.New(tx).RequestIDs(ctx, el.ID)
 	}
 	return nil, nil
 }

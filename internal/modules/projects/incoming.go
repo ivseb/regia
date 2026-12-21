@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/projects/internal/suppliersql"
 	"regia/internal/modules/work"
 	"regia/internal/platform/sqlval"
 )
@@ -49,36 +50,6 @@ type Incoming struct {
 	Restricted int `json:"restricted"`
 }
 
-const incomingSQL = `
-	with tm as (
-		select id, name from org_units
-		where kind = 'team' and (($1 <> '' and id::text = $1) or ($2 <> '' and space_id = (select id from spaces where key = $2)))),
-	items as (
-		select w.element_id id, 'work_package' kind, w.project_id, w.phase_id, null::uuid wp_id, w.delivery_mode mode,
-		       w.estimate_effort_days eff, tm.name team
-		from ext_work_package w join tm on tm.id = w.team_id
-		union all
-		select a.element_id, 'plan_activity', a.project_id, w.phase_id, a.work_package_id, w.delivery_mode, a.estimate_effort_days, tm.name
-		from ext_plan_activity a
-		join ext_work_package w on w.tenant_id = a.tenant_id and w.element_id = a.work_package_id
-		join tm on tm.id = w.team_id)
-	select i.id::text, e.ref, e.title, i.kind, p.id::text, p.ref, p.title, ph.name,
-	       i.wp_id::text, wp.ref, wp.title, i.mode, i.team,
-	       coalesce(o.name, ''), coalesce(o.category, ''), e.start_at, e.due_at, i.eff::float8
-	from items i
-	join elements e on e.tenant_id = app_tenant() and e.id = i.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-	join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-	join elements p on p.tenant_id = e.tenant_id and p.id = i.project_id and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
-	join spaces pp on pp.tenant_id = p.tenant_id and pp.id = p.space_id
-	left join options po on po.tenant_id = p.tenant_id and po.id = p.state_id
-	left join plan_phases ph on ph.tenant_id = e.tenant_id and ph.id = i.phase_id
-	left join elements wp on (wp.confidential_root_id is null or conf_viewer_ok(wp.confidential_root_id)) and wp.tenant_id = e.tenant_id and wp.id = i.wp_id
-	left join spaces wps on wps.tenant_id = wp.tenant_id and wps.id = wp.space_id
-	where coalesce(o.category, '') not in ('done', 'cancelled') and coalesce(po.category, '') not in ('done', 'cancelled')
-	  and coalesce(e.start_at, e.due_at)::date <= $4::date and coalesce(e.due_at, e.start_at)::date >= $3::date
-	order by coalesce(e.start_at, e.due_at), pp.key, p.number, i.kind = 'plan_activity', e.number`
-
 // IncomingInput sceglie il team (per id o per spazio di consegna) e la finestra in settimane.
 type IncomingInput struct {
 	Team  string
@@ -100,43 +71,24 @@ func (s *Service) IncomingWork(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	from := today()
 	to := from.AddDate(0, 0, 7*in.Weeks)
 	out := &Incoming{Teams: []Ref{}, Items: []IncomingItem{}, Weeks: in.Weeks, From: from.Format(time.DateOnly), To: to.Format(time.DateOnly)}
-	rows, err := tx.Query(ctx, `select id::text, '', name from org_units
-		where kind = 'team' and (($1 <> '' and id::text = $1) or ($2 <> '' and space_id = (select id from spaces where key = $2))) order by name`, in.Team, in.Space)
+	q := suppliersql.New(tx)
+	teams, err := q.Teams(ctx, suppliersql.TeamsParams{Team: &in.Team, Space: &in.Space})
 	if err != nil {
 		return nil, err
 	}
-	if out.Teams, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Ref]); err != nil {
-		return nil, err
+	for _, team := range teams {
+		out.Teams = append(out.Teams, Ref{ID: team.ID, Title: team.Name})
 	}
 	if len(out.Teams) == 0 {
 		return out, nil
 	}
-	rows, err = tx.Query(ctx, incomingSQL, in.Team, in.Space, out.From, out.To)
-	if err != nil {
-		return nil, err
-	}
-	items, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (IncomingItem, error) {
-		var it IncomingItem
-		var start, end *time.Time
-		var wpID, wpKey, wpTitle *string
-		err := r.Scan(&it.ID, &it.Key, &it.Title, &it.Kind, &it.Project.ID, &it.Project.Key, &it.Project.Title, &it.Phase,
-			&wpID, &wpKey, &wpTitle, &it.Mode, &it.Team, &it.State, &it.StateCategory, &start, &end, &it.EffortDays)
-		if err != nil {
-			return it, err
-		}
-		it.Start, it.End = dateStr(start), dateStr(end)
-		if wpID != nil && wpKey != nil {
-			it.WorkPackage = &Ref{ID: *wpID, Key: *wpKey, Title: sqlval.Deref(wpTitle)}
-		}
-		it.Proposed = it.Kind == TypeWorkPackage && it.StateCategory == "todo"
-		it.Epics = []Ref{}
-		return it, nil
-	})
+	rows, err := q.IncomingWork(ctx, suppliersql.IncomingWorkParams{Team: &in.Team, Space: &in.Space, FromDate: from, ToDate: to})
 	if err != nil {
 		return nil, err
 	}
 	rd := s.reader(actor)
-	for _, it := range items {
+	for _, r := range rows {
+		it := incomingItem(r)
 		ok, err := rd.can(ctx, tx, it.ID)
 		if err != nil {
 			return nil, err
@@ -163,20 +115,15 @@ func (s *Service) IncomingWork(ctx context.Context, tx pgx.Tx, actor engine.Acto
 				return nil, err
 			}
 			if len(ids) > 0 {
-				rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title from elements e
-					join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = any($1::uuid[]) order by s.key, e.number`, ids)
-				if err != nil {
-					return nil, err
-				}
-				epics, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Ref])
+				epics, err := q.Epics(ctx, ids)
 				if err != nil {
 					return nil, err
 				}
 				for _, e := range epics {
-					if ok, err := rd.can(ctx, tx, e.ID); err != nil {
+					if ok, err := rd.can(ctx, tx, e.EID); err != nil {
 						return nil, err
 					} else if ok {
-						it.Epics = append(it.Epics, e)
+						it.Epics = append(it.Epics, Ref{ID: e.EID, Key: e.Ref, Title: e.Title})
 					}
 				}
 			}
@@ -184,4 +131,14 @@ func (s *Service) IncomingWork(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		out.Items = append(out.Items, it)
 	}
 	return out, nil
+}
+
+func incomingItem(r suppliersql.IncomingWorkRow) IncomingItem {
+	it := IncomingItem{ID: r.IID, Key: r.Ref, Title: r.Title, Kind: r.Kind, Project: Ref{ID: r.PID, Key: r.ProjectRef, Title: r.ProjectTitle},
+		Phase: r.Phase, Mode: &r.Mode, Team: r.Team, State: r.State, StateCategory: r.Category, Start: dateStr(r.StartAt), End: dateStr(r.DueAt),
+		EffortDays: r.Effort, Proposed: r.Kind == TypeWorkPackage && r.Category == "todo", Epics: []Ref{}}
+	if r.WorkPackageID != nil && r.PackageRef != nil {
+		it.WorkPackage = &Ref{ID: *r.WorkPackageID, Key: *r.PackageRef, Title: sqlval.Deref(r.PackageTitle)}
+	}
+	return it
 }

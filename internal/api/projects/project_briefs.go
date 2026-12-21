@@ -403,7 +403,7 @@ func (s *Server) processBrief(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	err = audit.Append(ctx, tx, audit.Event{ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Action: "project.import_document", EntityType: projects.TypeProject, EntityID: project.ID, Payload: map[string]any{"revision": out.Revision, "kind": d.Kind}})
+	err = audit.AppendPayload(ctx, tx, audit.Event{ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Action: "project.import_document", EntityType: projects.TypeProject, EntityID: project.ID}, briefEvent{Revision: out.Revision, Kind: d.Kind})
 	out.Status, out.Title, out.Key, out.Previous = "saved", project.Title, project.Key, nil
 	return out, err
 }
@@ -486,14 +486,14 @@ func (s *Server) projectBriefHistory(w http.ResponseWriter, r *http.Request, p *
 		if err != nil {
 			return nil, err
 		}
-		var items []map[string]any
+		var items []briefEntry
 		for _, r := range revs {
 			var content ProjectBrief
 			if err := json.Unmarshal(r.Content, &content); err != nil {
 				return nil, err
 			}
-			items = append(items, map[string]any{"revision": r.Revision, "when": r.When, "who": r.Who, "document": content})
+			items = append(items, briefEntry{Revision: r.Revision, When: r.When, Who: r.Who, Document: content})
 		}
-		return map[string]any{"items": items, "edit": can && el.StateCategory != "done" && el.StateCategory != "cancelled"}, nil
+		return briefHistoryOut{Items: items, Edit: can && el.StateCategory != "done" && el.StateCategory != "cancelled"}, nil
 	})
 }

@@ -9,6 +9,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/demand/internal/requestsql"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // La richiesta ferma dopo l'ingresso in portafoglio.
@@ -36,7 +37,7 @@ func FreezeSetting(ctx context.Context, tx pgx.Tx) (on, set bool, err error) {
 
 func writeFreeze(ctx context.Context, tx pgx.Tx, memberID string, on bool) error {
 	return requestsql.New(tx).WriteFreeze(ctx, requestsql.WriteFreezeParams{
-		FreezeAfterPortfolio: &on, UpdatedBy: optionalString(memberID),
+		FreezeAfterPortfolio: &on, UpdatedBy: sqlval.OptionalString(memberID),
 	})
 }
 
