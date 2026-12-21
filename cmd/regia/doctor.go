@@ -10,9 +10,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"regia/internal/platform/config"
+	"regia/internal/platform/db"
 	"regia/internal/platform/doctor"
 	"regia/internal/platform/embeddedpg"
 	"regia/migrations"
@@ -28,10 +27,7 @@ func cmdDoctor(ctx context.Context, args []string) error {
 	}
 	// I messaggi di avvio di Postgres non servono qui: solo gli errori.
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
-	bs, err := config.BackupSettings(cfg.DataDir)
-	if err != nil {
-		return err
-	}
+	bs := cfg.Backup
 	r := &doctor.Report{}
 	fmt.Printf("regia %s (%s): controllo di %s\n\n", version, commit, cfg.DataDir)
 	doctor.DataDir(r, cfg.DataDir)
@@ -42,7 +38,7 @@ func cmdDoctor(ctx context.Context, args []string) error {
 		}
 	}
 
-	ownerURL, binDir := cfg.DatabaseURL, cfg.PGBinDir
+	ownerURL, appURL, binDir := cfg.DatabaseURL, cfg.AppDatabaseURL, cfg.PGBinDir
 	if cfg.Embedded() {
 		pg, err := embeddedpg.New(cfg.DataDir, cfg.PGBinDir, log)
 		if err != nil {
@@ -66,15 +62,18 @@ func cmdDoctor(ctx context.Context, args []string) error {
 			return finish(r)
 		}
 		defer pg.Stop(20 * time.Second) //nolint:errcheck
-		ownerURL = pg.OwnerURL()
+		ownerURL, appURL = pg.OwnerURL(), pg.AppURL()
 	}
-	pool, err := pgxpool.New(ctx, ownerURL)
+	pools, err := db.OpenConfigured(ctx, ownerURL, appURL, cfg.Database)
 	if err != nil {
-		r.Checks = append(r.Checks, doctor.Check{Area: "postgres", Level: doctor.Fail, Msg: "connessione: " + err.Error()})
+		r.Checks = append(r.Checks, doctor.Check{Area: "postgres", Level: doctor.Fail, Msg: "configurazione di connessione non valida"})
 		return finish(r)
 	}
-	defer pool.Close()
-	major := doctor.Database(ctx, r, pool, migrations.FS, cfg.DataDir, cfg.OIDC.Enabled(), embeddedpg.MinMajor, embeddedpg.RecommendedMajor)
+	defer pools.Close()
+	if !cfg.Embedded() {
+		doctor.External(ctx, r, pools)
+	}
+	major := doctor.Database(ctx, r, pools.Owner, migrations.FS, cfg.DataDir, cfg.OIDC.Enabled(), embeddedpg.MinMajor, embeddedpg.RecommendedMajor)
 	doctor.Tools(r, binDir, major)
 	doctor.Backups(r, bs.Dir, time.Now())
 	return finish(r)

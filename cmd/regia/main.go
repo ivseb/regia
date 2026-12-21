@@ -31,6 +31,7 @@ Uso:
   regia backup           backup completo: database, chiavi e allegati (--out file o --dir cartella)
   regia restore          ripristina un backup in una cartella dati nuova (--in file, --check per verificarlo)
   regia doctor           controlla cartella dati, Postgres, migrazioni, chiavi, disco e orologio
+  regia config           check | print
   regia version          mostra la versione
 
 Opzioni comuni: --data, --pg-bin, --http, --dev (anche via REGIA_*; DATABASE_URL per un Postgres esterno).
@@ -79,6 +80,8 @@ func run(args []string) error {
 		return cmdBackup(ctx, args)
 	case "restore":
 		return cmdRestore(ctx, args)
+	case "config":
+		return cmdConfig(args, os.Stdout)
 	case "doctor":
 		return cmdDoctor(ctx, args)
 	default:

@@ -65,7 +65,7 @@ func TestTelemetryDatabaseAndProviders(t *testing.T) {
 	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", endpoint.URL+"/v1/traces")
 	t.Setenv("OTEL_TRACES_SAMPLER", "always_on")
 	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_COMPRESSION", "none")
-	ctx, obs, err := telemetry.Open(t.Context(), "127.0.0.1:0", true)
+	ctx, obs, err := telemetry.Open(t.Context(), "127.0.0.1:0", endpoint.URL+"/v1/traces")
 	if err != nil {
 		t.Fatal(err)
 	}

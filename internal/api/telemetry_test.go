@@ -17,7 +17,7 @@ import (
 func TestRequestTelemetryUsesRoutePattern(t *testing.T) {
 	const secret = "synthetic-private-marker"
 	const route = "/items/{id}"
-	ctx, obs, err := telemetry.Open(t.Context(), "127.0.0.1:0", false)
+	ctx, obs, err := telemetry.Open(t.Context(), "127.0.0.1:0", "")
 	if err != nil {
 		t.Fatal(err)
 	}

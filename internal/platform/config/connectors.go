@@ -1,21 +1,9 @@
 package config
 
-import "os"
-
-// ConnectorAllowPrivate (REGIA_CONNECTOR_ALLOW_PRIVATE, default false) è il consenso
-// dell'operatore alle reti interne per i connettori DevSecOps (GitHub Enterprise Server in
-// una rete privata). Senza, l'opzione «Rete interna» di un'integrazione non si può
-// attivare e le chiamate vanno solo verso indirizzi pubblici; con, ogni integrazione
-// sceglie da sé, e anche così gli indirizzi link-local (metadati del cloud) restano
-// bloccati. In modalità sviluppo (--dev) la protezione è spenta del tutto.
-func ConnectorAllowPrivate() bool { return envBool("REGIA_CONNECTOR_ALLOW_PRIVATE", false) }
-
-// ConnectorProxy (REGIA_CONNECTOR_PROXY, default vuoto) è il proxy HTTP in uscita dei
-// connettori, per esempio http://proxy.azienda.it:3128 (con le credenziali nell'URL, se
-// servono). È una scelta esplicita dell'operatore: le variabili standard HTTP_PROXY,
-// HTTPS_PROXY e NO_PROXY non si usano mai. Ogni integrazione decide se passare dal proxy
-// («Usa il proxy»); senza questa variabile l'opzione non si può attivare.
-func ConnectorProxy() string { return os.Getenv("REGIA_CONNECTOR_PROXY") }
-
-// DiscoveryIndex consente di disattivare la persistenza locale delle sole impronte.
-func DiscoveryIndex() bool { return envBool("REGIA_DISCOVERY_INDEX", true) }
+type Connectors struct {
+	AllowPrivate        bool   `env:"REGIA_CONNECTOR_ALLOW_PRIVATE" area:"Connettori" desc:"Consente di abilitare la rete interna sulle singole integrazioni DevSecOps."`
+	Proxy               string `env:"REGIA_CONNECTOR_PROXY" area:"Connettori" secret:"true" desc:"Proxy HTTP o HTTPS in uscita, eventualmente con credenziali."`
+	DiscoveryIndex      bool   `env:"REGIA_DISCOVERY_INDEX" area:"Connettori" default:"true" desc:"Conserva localmente le impronte della discovery."`
+	WebhookAllowPrivate bool   `env:"REGIA_WEBHOOK_ALLOW_PRIVATE" area:"Connettori" desc:"Consente ai webhook di raggiungere reti interne e indirizzi HTTP. Implicito in sviluppo."`
+	ImportAllowPrivate  bool   `env:"REGIA_IMPORT_ALLOW_PRIVATE" area:"Connettori" desc:"Consente le importazioni da Jira o YouTrack su reti interne."`
+}

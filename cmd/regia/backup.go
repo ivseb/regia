@@ -38,10 +38,7 @@ func cmdBackup(ctx context.Context, args []string) error {
 		return err
 	}
 	log := newLogger(cfg)
-	bs, err := config.BackupSettings(cfg.DataDir)
-	if err != nil {
-		return err
-	}
+	bs := cfg.Backup
 	pass, err := backupPassphrase(*passFile, *encrypt, bs)
 	if err != nil {
 		return err
@@ -116,7 +113,7 @@ func cmdRestore(ctx context.Context, args []string) error {
 	if enc, err := backup.Encrypted(*in); err != nil {
 		return err
 	} else if enc {
-		if pass, err = restorePassphrase(*passFile); err != nil {
+		if pass, err = restorePassphrase(*passFile, cfg.Backup); err != nil {
 			return err
 		}
 	}
@@ -235,14 +232,11 @@ func openBackupSource(ctx context.Context, cfg config.Config, log *slog.Logger) 
 // Senza riuscire a farlo l'avvio si ferma: aggiornare senza un punto di ritorno è peggio
 // che non aggiornare. Si spegne con REGIA_BACKUP_BEFORE_MIGRATE=false.
 func autoBackup(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, ownerURL, binDir string, embedded bool, log *slog.Logger) error {
-	bs, err := config.BackupSettings(cfg.DataDir)
-	if err != nil || !bs.BeforeMigrate {
-		return err
+	bs := cfg.Backup
+	if !bs.BeforeMigrate {
+		return nil
 	}
-	pass, err := bs.Passphrase()
-	if err != nil {
-		return err
-	}
+	pass := bs.Passphrase
 	auto, err := backup.BeforeMigrate(ctx, pool, migrations.FS, backup.Options{
 		DataDir: cfg.DataDir, OwnerURL: ownerURL, BinDir: binDir, Embedded: embedded,
 		Passphrase: pass, Version: version, Commit: commit, Log: log,
@@ -284,20 +278,16 @@ func backupPassphrase(file string, ask bool, bs config.Backup) (string, error) {
 		}
 		return p, nil
 	default:
-		return bs.Passphrase()
+		return bs.Passphrase, nil
 	}
 }
 
-func restorePassphrase(file string) (string, error) {
+func restorePassphrase(file string, bs config.Backup) (string, error) {
 	if file != "" {
 		return config.ReadPassphraseFile(file)
 	}
-	bs, err := config.BackupSettings(".")
-	if err != nil {
-		return "", err
-	}
-	if p, err := bs.Passphrase(); err != nil || p != "" {
-		return p, err
+	if bs.Passphrase != "" {
+		return bs.Passphrase, nil
 	}
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
 		return "", errors.New("il backup è cifrato: indica la passphrase con --passphrase-file o REGIA_BACKUP_PASSPHRASE_FILE")

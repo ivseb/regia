@@ -21,3 +21,15 @@ func TestValidateTelemetry(t *testing.T) {
 		t.Fatal("l'errore non deve contenere credenziali")
 	}
 }
+
+func TestTraceEndpoint(t *testing.T) {
+	path := testFile(t, `OTEL_EXPORTER_OTLP_ENDPOINT = "https://collector.test/base/"`)
+	c, _, err := loadTest(map[string]string{}, "--config", path)
+	if err != nil || c.TraceEndpoint() != "https://collector.test/base/v1/traces" {
+		t.Fatal("destinazione OTLP dal file non riconosciuta")
+	}
+	c, _, err = loadTest(map[string]string{"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "http://127.0.0.1:4318/custom"}, "--config", path)
+	if err != nil || c.TraceEndpoint() != "http://127.0.0.1:4318/custom" {
+		t.Fatal("destinazione specifica delle tracce ignorata")
+	}
+}

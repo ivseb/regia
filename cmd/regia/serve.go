@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
-	"strings"
 	"time"
 
 	"regia/internal/api"
@@ -25,7 +24,6 @@ import (
 	"regia/internal/modules/emergency"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/grc"
-	"regia/internal/modules/importer"
 	"regia/internal/modules/knowledge"
 	"regia/internal/modules/reorg"
 	"regia/internal/modules/report"
@@ -50,12 +48,12 @@ func cmdServe(ctx context.Context, args []string) error {
 	// (architecture.md §7) restituendo prima la memoria al sistema. GOMEMLIMIT lo sovrascrive.
 	// 30 MiB: con 40 il picco sotto carico (8 client, 300.000 elementi) era di 56-59 MB di RSS,
 	// con 30 di 46-49 MB; il costo è qualche GC in più (docs/benchmark.md, «Il budget»).
-	if os.Getenv("GOMEMLIMIT") == "" {
+	if cfg.MemoryLimit == "" {
 		debug.SetMemoryLimit(30 << 20)
 	}
 	go releaseMemory(ctx)
-	startPprof(log)
-	ctx, observer, err := telemetry.Open(ctx, cfg.MetricsAddr, cfg.OTLPEndpoint != "")
+	startPprof(cfg.Pprof, log)
+	ctx, observer, err := telemetry.Open(ctx, cfg.MetricsAddr, cfg.TraceEndpoint())
 	if err != nil {
 		return err
 	}
@@ -110,7 +108,7 @@ func cmdServe(ctx context.Context, args []string) error {
 	}
 	authSvc.SetSecretBox(box)
 	// Webhook in uscita: worker delle consegne con protezione SSRF.
-	allowPrivate := cfg.Dev || config.WebhookAllowPrivate()
+	allowPrivate := cfg.Dev || cfg.Connectors.WebhookAllowPrivate
 	hooks := webhooks.New(webhooks.Options{DB: rt.db, Eng: eng, Box: box, AllowPrivate: allowPrivate, BaseURL: cfg.Collab.BaseURL, Log: log})
 	go hooks.Run(ctx, 5*time.Second)
 	if allowPrivate && !cfg.Dev {
@@ -152,7 +150,7 @@ func cmdServe(ctx context.Context, args []string) error {
 		Password: cfg.Collab.SMTPPassword, From: cfg.Collab.SMTPFrom}); mc.Enabled() {
 		inviteMail = notify.SMTPSender{Cfg: mc}
 	}
-	ocr, err := api.NewOCR(os.Getenv("REGIA_OCR_URL"), os.Getenv("REGIA_OCR_TENANT"), os.Getenv("REGIA_OCR_DIR"))
+	ocr, err := api.NewOCR(cfg.OCRURL, cfg.OCRTenant, cfg.OCRDir)
 	if err != nil {
 		log.Warn("OCR non disponibile, lettura locale invariata", "err", err)
 	}
@@ -163,10 +161,10 @@ func cmdServe(ctx context.Context, args []string) error {
 	if setup != nil {
 		log.Info("istanza vuota: codice di primo avvio in keys/setup.code, valido 60 minuti")
 	}
-	backups, _ := config.BackupSettings(cfg.DataDir)
+	backups := cfg.Backup
 	apiSrv := api.New(api.Options{BackupDir: backups.Dir,
 		Setup:             setup,
-		LocalBriefTenants: strings.FieldsFunc(os.Getenv("REGIA_BRIEF_LOCAL_TENANTS"), func(r rune) bool { return r == ',' || r == ' ' }),
+		LocalBriefTenants: cfg.LocalBriefTenants,
 		OCR:               ocr,
 		DB:                rt.db, Auth: authSvc, Engine: eng, Approvals: approvals, Demand: demandSvc, Arch: archSvc, Log: log, Web: webui.FS(),
 		Version: version, Commit: commit, SourceURL: cfg.SourceURL, Dev: cfg.Dev, SessionTTL: cfg.SessionTTL, TrustedProxies: cfg.TrustedProxies,
@@ -177,7 +175,7 @@ func cmdServe(ctx context.Context, args []string) error {
 		Devsecops: dsoSvc,
 		SecretBox: box, Webhooks: hooks, InviteMail: inviteMail, BaseURL: cfg.Collab.BaseURL,
 		Knowledge: kbSvc,
-		GitHub:    ghSvc, DevSecOpsIngestor: dsoIngestor, ConnectorAllowPrivate: config.ConnectorAllowPrivate(),
+		GitHub:    ghSvc, DevSecOpsIngestor: dsoIngestor, ConnectorAllowPrivate: cfg.Connectors.AllowPrivate,
 		GitLab:     glSvc,
 		Gitea:      gtSvc,
 		ServiceNow: snSvc,
@@ -186,7 +184,7 @@ func cmdServe(ctx context.Context, args []string) error {
 		Risk:       riskSvc,
 		GRC:        grcSvc,
 		// Import di progetti: connettori verso Jira o YouTrack nella rete interna solo se consentito.
-		ImportAllowPrivate: importer.AllowPrivateFromEnv(),
+		ImportAllowPrivate: cfg.Connectors.ImportAllowPrivate,
 	})
 	// AI: conservazione delle conversazioni (retention_days del tenant, 90 di default).
 	go apiSrv.AI().Run(ctx, time.Hour, log)

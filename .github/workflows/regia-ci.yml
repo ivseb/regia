@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - "cmd/regia-ci/**"
+      - "internal/platform/config/env/**"
       - "deploy/Dockerfile.ci"
     tags: ["v*.*.*"]
   workflow_dispatch:

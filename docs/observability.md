@@ -24,7 +24,7 @@ histogram_quantile(0.95, sum by (route, le) (rate(regia_http_request_duration_se
 
 ## Tracce OTLP
 
-Impostare `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` per un collettore locale OTLP su HTTP con Protobuf. Per un collettore remoto usare HTTPS. L'SDK aggiunge `/v1/traces` all'indirizzo di base e rispetta le opzioni standard per HTTP, tra cui `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` (URL completo), `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_EXPORTER_OTLP_TIMEOUT`, `OTEL_EXPORTER_OTLP_COMPRESSION`, `OTEL_SERVICE_NAME`, `OTEL_TRACES_SAMPLER` e `OTEL_TRACES_SAMPLER_ARG`. Custodire le intestazioni di autenticazione come segreti. Non includere dati personali nelle etichette delle risorse.
+Impostare `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` per un collettore locale OTLP su HTTP con Protobuf. Per un collettore remoto usare HTTPS. Regia aggiunge `/v1/traces` all'indirizzo di base. L'SDK rispetta le opzioni standard per HTTP, tra cui `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` (URL completo), `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_EXPORTER_OTLP_TIMEOUT`, `OTEL_EXPORTER_OTLP_COMPRESSION`, `OTEL_SERVICE_NAME`, `OTEL_TRACES_SAMPLER` e `OTEL_TRACES_SAMPLER_ARG`. Custodire le intestazioni di autenticazione come segreti. Non includere dati personali nelle etichette delle risorse.
 
 Ogni richiesta ha uno span con metodo, modello della rotta e stato. Le transazioni del pool pgx e le chiamate ad AI, GitHub, GitLab, ServiceNow e SMTP producono span figli. Le tracce non includono il testo SQL, gli argomenti, l'URL del fornitore, le intestazioni, i destinatari o il contenuto scambiato.
 

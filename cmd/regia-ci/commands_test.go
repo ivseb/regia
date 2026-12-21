@@ -71,7 +71,7 @@ func nuova(t *testing.T, extra map[string]string, risp func(n int, c call) (int,
 	for k, v := range extra {
 		env[k] = v
 	}
-	p.a = &app{out: p.out, err: p.err, env: envDa(env), git: func(...string) (string, error) { return "", errors.New("no") },
+	p.a = &app{out: p.out, err: p.err, lookup: func(k string) (string, bool) { v, ok := env[k]; return v, ok }, git: func(...string) (string, error) { return "", errors.New("no") },
 		http: p.server.Client(), attese: []time.Duration{0, 0}, ora: func() time.Time { return time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC) },
 		esegui: func(string, ...string) error { return nil }, cerca: func(string) (string, error) { return "/bin/x", nil }}
 	return p

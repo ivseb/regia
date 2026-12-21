@@ -33,6 +33,8 @@ e2e: web build-dev
 	cd web && E2E_BIN=bin/regia-dev pnpm e2e
 
 vet:
+	go test -count=1 -run ^TestEnvironmentAccess$$ ./internal/platform/config
+	go test -count=1 -run ^TestConfigurationManual$$ ./internal/platform/config/internal/gendoc
 	go vet ./...
 	go vet -tags devtools ./...
 	cd web && pnpm typecheck

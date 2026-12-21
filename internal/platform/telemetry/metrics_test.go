@@ -14,12 +14,12 @@ import (
 
 func TestMetricsLoopbackOnly(t *testing.T) {
 	for _, address := range []string{"0.0.0.0:0", ":0", "localhost:0", "[::1]:0", "192.0.2.1:0"} {
-		if _, r, err := Open(t.Context(), address, false); err == nil {
+		if _, r, err := Open(t.Context(), address, ""); err == nil {
 			r.Close()
 			t.Fatalf("accettato %q", address)
 		}
 	}
-	_, r, err := Open(t.Context(), "127.0.0.1:0", false)
+	_, r, err := Open(t.Context(), "127.0.0.1:0", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestMetricsLoopbackOnly(t *testing.T) {
 }
 
 func TestMetricsJobsAndQueues(t *testing.T) {
-	ctx, r, err := Open(t.Context(), "127.0.0.1:0", false)
+	ctx, r, err := Open(t.Context(), "127.0.0.1:0", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestMetricsJobsAndQueues(t *testing.T) {
 }
 
 func TestTelemetryOffByDefault(t *testing.T) {
-	ctx, r, err := Open(t.Context(), "", false)
+	ctx, r, err := Open(t.Context(), "", "")
 	if err != nil || r != nil || PoolTracer(ctx, "owner") != nil {
 		t.Fatal("osservabilità attiva senza configurazione")
 	}

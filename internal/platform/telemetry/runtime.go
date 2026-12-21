@@ -36,8 +36,8 @@ func current(ctx context.Context) *Runtime {
 
 // Open riserva la porta prima di aprire il database e avvia l'esportatore
 // OTLP solo se configurato. Le opzioni OTEL_* sono lette direttamente dall'SDK.
-func Open(ctx context.Context, address string, export bool) (context.Context, *Runtime, error) {
-	if address == "" && !export {
+func Open(ctx context.Context, address, endpoint string) (context.Context, *Runtime, error) {
+	if address == "" && endpoint == "" {
 		return ctx, nil, nil
 	}
 	r := &Runtime{}
@@ -52,8 +52,8 @@ func Open(ctx context.Context, address string, export bool) (context.Context, *R
 		}
 		r.metrics = newMetrics()
 	}
-	if export {
-		exporter, err := otlptracehttp.New(ctx)
+	if endpoint != "" {
+		exporter, err := otlptracehttp.New(ctx, otlptracehttp.WithEndpointURL(endpoint))
 		if err != nil {
 			r.Close()
 			return ctx, nil, errors.New("inizializzazione delle tracce OTLP non riuscita")
