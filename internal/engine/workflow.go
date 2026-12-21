@@ -351,8 +351,11 @@ func loadVersion(ctx context.Context, tx pgx.Tx, id string) (*Workflow, error) {
 		return w.(*Workflow), nil
 	}
 	var def []byte
-	var status string
-	if err := tx.QueryRow(ctx, "select definition, status from process_versions where id = $1", id).Scan(&def, &status); err != nil {
+	var cacheable bool
+	// Una proposta simula la pubblicazione e poi annulla le scritture.
+	// Solo una lettura senza scritture può garantire che la pubblicazione sia definitiva.
+	if err := tx.QueryRow(ctx, `select definition, status <> 'draft' and current_setting('transaction_read_only')::boolean
+		from process_versions where id = $1`, id).Scan(&def, &cacheable); err != nil {
 		return nil, err
 	}
 	w := &Workflow{}
@@ -360,7 +363,7 @@ func loadVersion(ctx context.Context, tx pgx.Tx, id string) (*Workflow, error) {
 		return nil, err
 	}
 	w.compile()
-	if status != "draft" {
+	if cacheable {
 		versionCache.Store(id, w)
 	}
 	return w, nil
