@@ -10,7 +10,6 @@ import (
 	"io"
 	"maps"
 	"os"
-	"os/exec"
 	"slices"
 	"strings"
 )
@@ -19,7 +18,7 @@ const listFile = "scripts/structure/limits.json"
 
 func main() {
 	check := flag.Bool("check", false, "verifica i massimi registrati")
-	update := flag.Bool("update", false, "abbassa i massimi registrati")
+	update := flag.Bool("update", false, "aggiorna i massimi per riduzioni e spostamenti")
 	base := flag.String("base", "", "riferimento Git di cui rispettare i massimi")
 	asJSON := flag.Bool("json", false, "mostra tutte le misure in JSON")
 	flag.Parse()
@@ -52,23 +51,22 @@ func run(check, update bool, base string, asJSON bool) error {
 	if err = json.Unmarshal(data, &stored); err != nil {
 		return err
 	}
-	if base != "" {
-		if err = checkBase(base, stored); err != nil {
-			return err
-		}
-	}
-	return verify(r.Limits, stored, update, listFile)
-}
-
-func verify(current, stored limits, update bool, path string) error {
-	if err := current.within(stored); err != nil {
+	moves, err := checkBase(base, stored, r)
+	if err != nil {
 		return err
 	}
-	if stored.within(current) == nil {
+	return verify(r.Limits, stored, update, listFile, moves...)
+}
+
+func verify(current, stored limits, update bool, path string, moves ...transfer) error {
+	if current.within(stored) == nil && stored.within(current) == nil {
 		return nil
 	}
+	if err := current.within(stored.adjusted(current, moves)); err != nil {
+		return err
+	}
 	if !update {
-		return fmt.Errorf("massimi da abbassare con go run ./scripts/structure -update")
+		return fmt.Errorf("massimi da aggiornare con go run ./scripts/structure -update")
 	}
 	var buf bytes.Buffer
 	if err := encode(&buf, current); err != nil {
@@ -77,35 +75,13 @@ func verify(current, stored limits, update bool, path string) error {
 	return os.WriteFile(path, buf.Bytes(), 0644)
 }
 
-// Anche chi modifica manualmente l'elenco deve rispettare i limiti già
-// distribuiti. Solo il primo inserimento del file non ha un predecessore.
-func checkBase(base string, stored limits) error {
-	names, err := exec.Command("git", "ls-tree", "--name-only", base, "--", listFile).Output()
-	if err != nil {
-		return fmt.Errorf("base %q non leggibile: %w", base, err)
-	}
-	if len(names) == 0 {
-		return nil
-	}
-	data, err := exec.Command("git", "show", base+":"+listFile).Output()
-	if err != nil {
-		return err
-	}
-	var previous limits
-	if err = json.Unmarshal(data, &previous); err != nil {
-		return err
-	}
-	if err = stored.within(previous); err != nil {
-		return fmt.Errorf("rispetto a %s: %w", base, err)
-	}
-	return nil
-}
-
 func (l limits) within(allowed limits) error {
 	var errors []string
 	for group, entries := range l {
 		for key, n := range entries {
-			if max := allowed[group][key]; n > max {
+			if n < 0 {
+				errors = append(errors, fmt.Sprintf("%s %s: %d < 0", group, key, n))
+			} else if max := allowed[group][key]; n > max {
 				errors = append(errors, fmt.Sprintf("%s %s: %d > %d", group, key, n, max))
 			}
 		}

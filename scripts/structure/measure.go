@@ -28,6 +28,7 @@ func (l limits) add(group, key string, count int) {
 
 type size struct{ Files, Lines int }
 type report struct {
+	api                                                 inventory
 	Packages                                            map[string]size
 	Limits                                              limits
 	Functions, Over200, PhysicalOver80, PhysicalOver200 int
@@ -91,12 +92,8 @@ func (r *report) inspect(path string, src []byte) error {
 		r.Limits.add("longFiles", path, lines)
 	}
 	r.Limits.add("sql", pkg, sqlCalls(file))
-	ast.Inspect(file, func(n ast.Node) bool {
-		if m, ok := n.(*ast.MapType); ok && isIdent(m.Key, "string") && isIdent(m.Value, "any") {
-			r.Limits.add("maps", pkg, 1)
-		}
-		return true
-	})
+	r.Limits.add("maps", pkg, mapCount(file))
+	r.api.collect(path, file)
 	for _, decl := range file.Decls {
 		switch d := decl.(type) {
 		case *ast.FuncDecl:
@@ -112,6 +109,16 @@ func (r *report) inspect(path string, src []byte) error {
 		}
 	}
 	return nil
+}
+
+func mapCount(node ast.Node) int {
+	count := 0
+	for n := range ast.Preorder(node) {
+		if m, ok := n.(*ast.MapType); ok && isIdent(m.Key, "string") && isIdent(m.Value, "any") {
+			count++
+		}
+	}
+	return count
 }
 
 func isIdent(expr ast.Expr, name string) bool {
