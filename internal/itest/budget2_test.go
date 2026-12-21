@@ -377,7 +377,20 @@ func TestBudgetEndOfPeriodAlerts(t *testing.T) {
 	if _, err := finance.RunBudgetAlerts(ctx, e.d, time.Date(2027, 10, 1, 0, 0, 0, 0, time.UTC)); err != nil || mine() != 0 {
 		t.Fatalf("avvisi in anticipo: %d %v", mine(), err)
 	}
-	now := time.Date(2027, 12, 11, 0, 0, 0, 0, time.UTC)                             // 20 giorni alla fine
+	now := time.Date(2027, 12, 11, 0, 0, 0, 0, time.UTC) // 20 giorni alla fine
+	// Il secondo giro comincia prima del commit del primo, quando ancora
+	// non può vedere le notifiche dei due responsabili.
+	e.asTx(e.fin.member, true, func(tx pgx.Tx) {
+		service := finance.New(nil, nil)
+		if n, err := service.BudgetAlerts(ctx, tx, now); err != nil || n != 2 {
+			t.Fatalf("primo giro: %d, %v", n, err)
+		}
+		e.asTx(e.fin.member, true, func(other pgx.Tx) {
+			if n, err := service.BudgetAlerts(ctx, other, now); err != nil || n != 0 {
+				t.Fatalf("avvisi sovrapposti: %d, %v", n, err)
+			}
+		})
+	})
 	if _, err := finance.RunBudgetAlerts(ctx, e.d, now); err != nil || mine() != 2 { // responsabile dell'area e responsabile di Sviluppo
 		t.Fatalf("avvisi: %d %v", mine(), err)
 	}

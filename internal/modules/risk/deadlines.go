@@ -100,6 +100,9 @@ func (s *Service) CheckDeadlines(ctx context.Context, d *db.DB) (DeadlineReport,
 
 // CheckDeadlinesTenant controlla le scadenze di un tenant.
 func (s *Service) CheckDeadlinesTenant(ctx context.Context, tx pgx.Tx) (DeadlineReport, error) {
+	if ok, err := db.TryTenantJob(ctx, tx, "risk_deadlines"); err != nil || !ok {
+		return DeadlineReport{}, err
+	}
 	var rep DeadlineReport
 	st, err := loadSettings(ctx, tx)
 	if err != nil {

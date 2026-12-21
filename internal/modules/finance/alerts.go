@@ -19,6 +19,9 @@ import (
 // BudgetAlerts scrive gli avvisi del tenant della transazione (aperta con Finance: la lettura
 // dei nodi e dei numeri non dipende da chi la apre). Restituisce le notifiche create.
 func (s *Service) BudgetAlerts(ctx context.Context, tx pgx.Tx, now time.Time) (int, error) {
+	if ok, err := db.TryTenantJob(ctx, tx, "budget_alerts"); err != nil || !ok {
+		return 0, err
+	}
 	st, err := GetBudgetSettings(ctx, tx)
 	if err != nil {
 		return 0, err
