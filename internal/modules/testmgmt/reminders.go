@@ -58,8 +58,8 @@ func CheckConditions(ctx context.Context, tx pgx.Tx, today time.Time) (int, erro
 	return len(pending), nil
 }
 
-func RunConditionReminders(ctx context.Context, d *db.DB, log *slog.Logger) {
-	timer := time.NewTicker(time.Hour)
+func RunConditionReminders(ctx context.Context, d *db.DB, interval time.Duration, log *slog.Logger) {
+	timer := time.NewTicker(interval)
 	defer timer.Stop()
 	for {
 		finish := telemetry.Job(ctx, "condition_reminders")

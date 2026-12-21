@@ -172,7 +172,7 @@ func normalizeBool(name, v string) string {
 	if v == "" {
 		return "false"
 	}
-	if name == "REGIA_IMPORT_ALLOW_PRIVATE" {
+	if name == "REGIA_IMPORT_ALLOW_PRIVATE" || name == "REGIA_WORKERS" {
 		switch strings.ToLower(strings.TrimSpace(v)) {
 		case "yes", "on", "true", "1":
 			return "true"

@@ -71,7 +71,9 @@ func (s *Server) testingInit(o Options) {
 	// Migrazione da ALM con lo storico: usa il connettore in lettura, se c'è.
 	if o.ALM != nil && o.DB != nil {
 		s.tm.UseALM(o.ALM, o.DB, o.Log)
-		go s.tm.ResumeImports(context.Background())
+		if !o.SkipImportRecovery {
+			go s.tm.ResumeImports(context.Background())
+		}
 	}
 }
 

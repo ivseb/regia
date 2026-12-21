@@ -170,7 +170,8 @@ func (p *provider) Test(ctx context.Context, model string) error {
 }
 
 func (p *provider) Chat(ctx context.Context, req ai.Request) (*ai.Response, error) {
-	resp, err := p.msgs.New(ctx, params(req))
+	// Una risposta persa può corrispondere a una generazione già addebitata.
+	resp, err := p.msgs.New(ctx, params(req), option.WithMaxRetries(0))
 	if err != nil {
 		return nil, p.mapError(err)
 	}
@@ -180,7 +181,7 @@ func (p *provider) Chat(ctx context.Context, req ai.Request) (*ai.Response, erro
 // ChatStream chiede la risposta in streaming e passa a onText i pezzi di testo man mano;
 // alla fine il messaggio accumulato è lo stesso di Chat (blocchi nativi compresi).
 func (p *provider) ChatStream(ctx context.Context, req ai.Request, onText func(string)) (*ai.Response, error) {
-	stream := p.msgs.NewStreaming(ctx, params(req))
+	stream := p.msgs.NewStreaming(ctx, params(req), option.WithMaxRetries(0))
 	defer stream.Close()
 	msg := sdk.Message{}
 	for stream.Next() {

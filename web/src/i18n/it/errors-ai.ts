@@ -119,6 +119,7 @@ export default {
   "errors.ai.yield_days_invalid": "Periodo non valido: 30, 90 o 365 giorni.",
   "errors.ai.question_invalid": "Scrivi una domanda (al massimo 4000 caratteri).",
   "errors.ai.proposal_decided": "La proposta è già stata decisa.",
+  "errors.ai.provider_changed": "Le impostazioni del fornitore AI sono cambiate. Ricaricale e ripeti la prova.",
   "errors.ai.provider_billing": "Chiedi all’amministratore di verificare credito e fatturazione del fornitore AI.",
   "errors.ai.provider_error": "Il fornitore del modello ha risposto con un errore ({reason}).",
 } satisfies Source;

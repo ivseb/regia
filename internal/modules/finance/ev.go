@@ -513,8 +513,8 @@ func RefreshSnapshots(ctx context.Context, d *db.DB, now time.Time) (int, error)
 
 // RunDaily è il job giornaliero in-process: aggiorna le fotografie dell'earned value un
 // minuto dopo l'avvio e poi ogni 24 ore, finché ctx non è chiuso.
-func RunDaily(ctx context.Context, d *db.DB, log *slog.Logger) {
-	t := time.NewTimer(time.Minute)
+func RunDaily(ctx context.Context, d *db.DB, interval time.Duration, log *slog.Logger) {
+	t := time.NewTimer(min(time.Minute, interval))
 	defer t.Stop()
 	for {
 		select {
@@ -530,7 +530,7 @@ func RunDaily(ctx context.Context, d *db.DB, log *slog.Logger) {
 				log.Info("earned value aggiornato", "progetti", n)
 			}
 			logAlerts(ctx, d, log)
-			t.Reset(24 * time.Hour)
+			t.Reset(interval)
 		}
 	}
 }

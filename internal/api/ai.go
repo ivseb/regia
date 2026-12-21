@@ -269,13 +269,15 @@ func (s *Server) aiDeleteProvider(w http.ResponseWriter, r *http.Request, p *aut
 }
 
 func (s *Server) aiProviderModels(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	s.aiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		list, err := s.ai.ProviderModels(r.Context(), tx, r.PathValue("id"))
-		if list == nil {
-			list = []ai.ModelInfo{}
-		}
-		return map[string]any{"items": list}, err
-	})
+	list, err := s.ai.ProviderModels(r.Context(), p.TenantID, r.PathValue("id"))
+	if err != nil {
+		s.aiError(w, r, err)
+		return
+	}
+	if list == nil {
+		list = []ai.ModelInfo{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": list})
 }
 
 // aiTestProvider prova la connessione del fornitore (modelli, credenziali, modelli senza strumenti).
@@ -286,9 +288,12 @@ func (s *Server) aiTestProvider(w http.ResponseWriter, r *http.Request, p *auth.
 	if r.ContentLength != 0 && !decodeJSON(w, r, &in) {
 		return
 	}
-	s.aiTx(w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.ai.TestProvider(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Model)
-	})
+	result, err := s.ai.TestProvider(r.Context(), p.TenantID, actorOf(r, p), r.PathValue("id"), in.Model)
+	if err != nil {
+		s.aiError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (s *Server) aiUsage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

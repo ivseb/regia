@@ -44,6 +44,14 @@ func (acquireLimit) TraceAcquireEnd(ctx context.Context, _ *pgxpool.Pool, data p
 	}
 }
 
+// TrackAcquisition non alloca lo stato per richiesta se il limite è spento.
+func (d *DB) TrackAcquisition(ctx context.Context) context.Context {
+	if d != nil && d.limitAcquisitions {
+		return WithAcquireTracking(ctx)
+	}
+	return ctx
+}
+
 // WithAcquireTracking isola le attese di una richiesta, anche se usa più goroutine.
 func WithAcquireTracking(ctx context.Context) context.Context {
 	return context.WithValue(ctx, trackingKey{}, new(atomic.Bool))

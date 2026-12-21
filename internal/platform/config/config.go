@@ -26,6 +26,7 @@ type Config struct {
 	AdminPassword      string         `env:"REGIA_ADMIN_PASSWORD" secret:"true" area:"Sicurezza" desc:"Password iniziale per tenant create o per le misure di sviluppo."`
 	MemberPassword     string         `env:"REGIA_MEMBER_PASSWORD" secret:"true" area:"Sicurezza" desc:"Password iniziale per member add."`
 	Collab             Collab
+	Workers            Workers
 	OIDC               OIDC
 	Connectors         Connectors
 	LocalBriefTenants  []string `env:"REGIA_BRIEF_LOCAL_TENANTS" area:"AI" desc:"Organizzazioni abilitate al riepilogo locale, separate da virgole o spazi."`

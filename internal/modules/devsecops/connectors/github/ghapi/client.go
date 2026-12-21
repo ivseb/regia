@@ -395,7 +395,7 @@ func (c *Client) sendWith(ctx context.Context, hc *http.Client, method, full str
 		resp.Body.Close()
 		wait, limited := c.rateWait(resp, raw)
 		if limited {
-			if wait <= c.o.MaxWait && attempt < 3 {
+			if method == http.MethodGet && wait <= c.o.MaxWait && attempt < 3 {
 				if err := c.wait(ctx, wait); err != nil {
 					return nil, err
 				}

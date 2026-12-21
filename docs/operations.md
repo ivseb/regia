@@ -64,6 +64,38 @@ I valori valgono anche per PostgreSQL incluso. Le durate accettano multipli inte
 
 Per due repliche con 10 connessioni applicative e 4 di piattaforma ciascuna, prevedi 28 connessioni oltre a quelle per manutenzione, backup, distribuzione e altri client. Se imposti il limite di attesa dei blocchi, tienilo inferiore al limite per istruzione.
 
+### Saturazione e sonde
+
+Per limitare l'attesa quando tutte le connessioni sono occupate e fissare un tempo massimo per le istruzioni bloccate, configura per esempio questi tre valori.
+
+```sh
+REGIA_DB_ACQUIRE_TIMEOUT=250ms
+REGIA_DB_LOCK_TIMEOUT=2s
+REGIA_DB_STATEMENT_TIMEOUT=2400ms
+```
+
+Il primo limite vale per ciascuna acquisizione dal pool. [PostgreSQL applica il secondo separatamente a ogni blocco](https://www.postgresql.org/docs/18/runtime-config-client.html#GUC-LOCK-TIMEOUT). Due cancellazioni sulla stessa riga possono attendere più blocchi in successione. Il terzo limite copre l'intera istruzione SQL, incluse tutte le attese. Sceglilo tenendo conto anche delle interrogazioni più lunghe.
+
+Alla scadenza le richieste API che falliscono ricevono HTTP 503 in `application/problem+json`. Regia non ripete la scrittura. Prima di ritentare da un client verifica l'esito delle operazioni già effettuate.
+
+Usa `/readyz` per decidere se inviare traffico alla replica. La sonda verifica entrambi i pool, risponde 503 quando non ottiene una connessione entro il limite e torna a 200 appena entrambi rispondono. Usa `/healthz` per verificare la vitalità del processo. Questa sonda non consulta il database, anche se la richiesta contiene un cookie di sessione.
+
+### Lavori periodici
+
+`REGIA_WORKERS` vale `on` per impostazione predefinita. Con più repliche abilita i lavori su una sola e imposta `REGIA_WORKERS=off` sulle altre. Il servizio HTTP continua a gestire le azioni esplicite, compresi gli inviti via SMTP e gli import avviati dagli utenti. Solo le repliche con i lavori abilitati riprendono gli import ALM interrotti all’avvio. Con SMTP configurato anche le repliche HTTP accodano le email delle notifiche. Se nessuna replica ne cura l'invio, restano in attesa.
+
+Imposta un intervallo a `0` per disattivare il singolo lavoro. Gli altri valori sono durate, per esempio `30s` o `5m`. Per la posta il minimo positivo è `10s`. Per i connettori l'intervallo indica ogni quanto controllare se ci sono sincronizzazioni in scadenza. Le frequenze impostate per ciascuna integrazione restano valide.
+
+L'[elenco degli intervalli e dei valori predefiniti](configuration.md#lavori-periodici) è generato dalla configurazione del server. Per esempio, con queste impostazioni la replica controlla ogni trenta secondi le consegne dei webhook e lascia a un'altra replica la sincronizzazione GitHub.
+
+```sh
+REGIA_WORKERS=on
+REGIA_WEBHOOK_INTERVAL=30s
+REGIA_GITHUB_INTERVAL=0
+```
+
+Le chiamate ai fornitori AI, ai connettori e alla posta avvengono a transazione chiusa. La prova della connessione a un fornitore AI restituisce HTTP 409 se la configurazione cambia durante il contatto. Ripeti la prova dopo aver ricaricato le impostazioni. Le code di posta e webhook mantengono le politiche di riconsegna proprie. Per evitare di applicare due volte lo stesso evento, il destinatario di un webhook deve riconoscere l’identificativo `X-Regia-Event-Id` già elaborato per quella sottoscrizione.
+
 ### File e backup con più repliche
 
 Tutte le repliche devono leggere le stesse `keys/secrets.key` e `keys/oidc-state.key`. Prepara le chiavi una volta, prima dell'avvio concorrente, e distribuiscile con permessi 0600. Monta lo stesso spazio persistente per `files/`, compresa la cartella temporanea sullo stesso filesystem degli allegati. Al termine di un caricamento il file deve essere immediatamente leggibile da ogni replica. Le cartelle di esecuzione restano locali.

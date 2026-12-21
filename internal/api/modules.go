@@ -229,6 +229,9 @@ func (s *Server) withModules(next http.Handler) http.Handler {
 			if p := principal(r.Context()); p != nil && p.TenantID != "" {
 				off, err := s.modulesOff(r.Context(), p.TenantID)
 				switch {
+				case db.AcquireTimedOut(r.Context()):
+					writeProblem(w, r, http.StatusServiceUnavailable, "internal.unavailable", "")
+					return
 				case err != nil:
 					// Non è un controllo di sicurezza (i permessi restano): se la lettura fallisce si lascia passare.
 					s.log.Warn("moduli del tenant non disponibili", "error", err, "request_id", requestID(r.Context()))

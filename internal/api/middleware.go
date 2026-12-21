@@ -102,7 +102,7 @@ func (s *Server) base(mux *http.ServeMux, next http.Handler) http.Handler {
 			_, _ = rand.Read(b)
 			rid = hex.EncodeToString(b)
 		}
-		ctx := context.WithValue(r.Context(), keyRequestID, rid)
+		ctx := context.WithValue(s.db.TrackAcquisition(r.Context()), keyRequestID, rid)
 		actor := &requestActor{}
 		ctx = context.WithValue(ctx, keyRequestActor, actor)
 		method, route := telemetry.Method(r.Method), requestRoute(mux, r)
@@ -181,6 +181,12 @@ func sameOrigin(r *http.Request) bool {
 // withPrincipal risolve il cookie di sessione; non blocca le richieste anonime.
 func (s *Server) withPrincipal(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Le sonde ignorano cookie e token. La vitalità non deve acquisire
+		// connessioni e la disponibilità misura direttamente i due pool.
+		if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if oauthPublic(r) {
 			// I client OAuth si identificano con client_id (anche in Basic): niente sessione né token.
 			next.ServeHTTP(w, r)
