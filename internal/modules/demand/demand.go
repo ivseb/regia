@@ -13,6 +13,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/i18n"
 )
 
 type Service struct {
@@ -229,7 +230,34 @@ type NewRequest struct {
 
 var drivers = map[string]bool{"strategic": true, "regulatory": true, "operational": true, "efficiency": true, "risk": true}
 
-func (d Data) validate() error {
+func (d Data) validateClear() error {
+	for _, name := range d.Clear {
+		if _, ok := clearable[name]; !ok {
+			return engine.InvalidValue("clear", "si svuotano solo le stime (estimate_low_cents, estimate_high_cents, estimate_effort_days)")
+		}
+	}
+	if (d.EstimateLowCents != nil && d.clears("estimate_low_cents")) || (d.EstimateHighCents != nil && d.clears("estimate_high_cents")) ||
+		(d.EstimateEffortDays != nil && d.clears("estimate_effort_days")) {
+		return engine.InvalidValue("clear", "lo stesso dato non si scrive e si svuota insieme")
+	}
+	return nil
+}
+
+func (d Data) validateRange(ctx context.Context, low, high *int64) error {
+	if d.EstimateLowCents != nil || d.clears("estimate_low_cents") {
+		low = d.EstimateLowCents
+	}
+	if d.EstimateHighCents != nil || d.clears("estimate_high_cents") {
+		high = d.EstimateHighCents
+	}
+	if low != nil && high != nil && *high < *low {
+		const code = "validation.demand.estimate_range"
+		return engine.InvalidCode(code, "estimate_high_cents", "%s", i18n.Tc(ctx, code))
+	}
+	return nil
+}
+
+func (d Data) validate(ctx context.Context) error {
 	if d.Driver != nil && *d.Driver != "" && !drivers[*d.Driver] {
 		return engine.InvalidValue("driver", "valore non ammesso (strategic, regulatory, operational, efficiency, risk)")
 	}
@@ -243,20 +271,14 @@ func (d Data) validate() error {
 	if err := d.validatePeriod(); err != nil {
 		return err
 	}
-	for _, name := range d.Clear {
-		if _, ok := clearable[name]; !ok {
-			return engine.InvalidValue("clear", "si svuotano solo le stime (estimate_low_cents, estimate_high_cents, estimate_effort_days)")
-		}
-	}
-	if (d.EstimateLowCents != nil && d.clears("estimate_low_cents")) || (d.EstimateHighCents != nil && d.clears("estimate_high_cents")) ||
-		(d.EstimateEffortDays != nil && d.clears("estimate_effort_days")) {
-		return engine.InvalidValue("clear", "lo stesso dato non si scrive e si svuota insieme")
+	if err := d.validateClear(); err != nil {
+		return err
 	}
 	if d.EstimateLowCents != nil && *d.EstimateLowCents < 0 {
 		return engine.InvalidCode("validation.not_negative", "estimate_low_cents", "non può essere negativa")
 	}
-	if d.EstimateLowCents != nil && d.EstimateHighCents != nil && *d.EstimateHighCents < *d.EstimateLowCents {
-		return engine.InvalidCode("validation.demand.estimate_range", "estimate_high_cents", "il massimo è minore del minimo")
+	if err := d.validateRange(ctx, nil, nil); err != nil {
+		return err
 	}
 	if d.Currency != nil && (len(*d.Currency) != 3 || strings.ToUpper(*d.Currency) != *d.Currency) {
 		return engine.InvalidCode("validation.demand.currency_code", "currency", "codice ISO 4217 di tre lettere maiuscole")
@@ -270,7 +292,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 	if err := checkCreate(ctx, tx, actor, in.UnitID); err != nil {
 		return nil, err
 	}
-	if err := in.Data.validate(); err != nil {
+	if err := in.Data.validate(ctx); err != nil {
 		return nil, err
 	}
 	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{
@@ -335,7 +357,7 @@ func (s *Service) UpdateData(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !allowed {
 		return engine.ErrForbidden
 	}
-	if err := d.validate(); err != nil {
+	if err := d.validate(ctx); err != nil {
 		return err
 	}
 	// Dati bloccati dopo la fase (data_edit.go): per tutti tranne chi amministra, d'ufficio.
