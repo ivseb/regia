@@ -25,11 +25,11 @@ const planItemsSQL = `
 	with my_teams as (` + planTeamsSQL + `),
 	items as (
 		select w.element_id as id, w.project_id from ext_work_package w
-		where w.team_id in (select team_id from my_teams)
+		where w.team_id in (select mt.unit_id from my_teams mt)
 		union
 		select a.element_id, a.project_id from ext_plan_activity a
 		join ext_work_package w on w.tenant_id = a.tenant_id and w.element_id = a.work_package_id
-		where w.team_id in (select team_id from my_teams)
+		where w.team_id in (select mt.unit_id from my_teams mt)
 		union
 		select w.element_id, w.project_id from ext_work_package w join elements x on x.tenant_id = w.tenant_id and x.id = w.element_id
 		where x.assignee_id = $1::uuid
@@ -96,8 +96,8 @@ func onPlanTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID st
 	}
 	var ok bool
 	err := tx.QueryRow(ctx, `with my_teams as (`+planTeamsSQL+`)
-		select exists (select 1 from ext_work_package w where w.element_id = $2::uuid and w.team_id in (select team_id from my_teams))
+		select exists (select 1 from ext_work_package w where w.element_id = $2::uuid and w.team_id in (select mt.unit_id from my_teams mt))
 		    or exists (select 1 from ext_plan_activity a join ext_work_package w on w.tenant_id = a.tenant_id and w.element_id = a.work_package_id
-		               where a.element_id = $2::uuid and w.team_id in (select team_id from my_teams))`, actor.MemberID, elementID).Scan(&ok)
+		               where a.element_id = $2::uuid and w.team_id in (select mt.unit_id from my_teams mt))`, actor.MemberID, elementID).Scan(&ok)
 	return ok, err
 }
