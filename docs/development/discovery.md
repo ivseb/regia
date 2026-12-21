@@ -1,12 +1,12 @@
 # Discovery
 
-Discovery è lo spazio che precede il demand: interviste, documenti e note raccolti da un gruppo ristretto, una Vision, domande, decisioni, analisi e candidati che, quando sono confermati, diventano richieste di demand o un progetto. Serve a chi prepara un'iniziativa prima che esista una richiesta, senza mostrare il materiale grezzo a chi non c'entra. Il modulo Go è piccolo (tipi, controlli, parole chiave): la logica sta nelle rotte `internal/api/discovery*.go` e nella pagina `web/src/pages/discovery/`. Il demand a cui approda è in [demand.md](demand.md); i progetti in [projects.md](projects.md).
+Discovery è lo spazio che precede il demand: interviste, documenti e note raccolti da un gruppo ristretto, una Vision, domande, decisioni, analisi e candidati che, quando sono confermati, diventano richieste di demand o un progetto. Serve a chi prepara un'iniziativa prima che esista una richiesta, senza mostrare il materiale grezzo a chi non c'entra. Il modulo Go è piccolo (tipi, controlli, parole chiave): la logica sta nelle rotte `internal/api/discovery/` e nella pagina `web/src/pages/discovery/`. Il demand a cui approda è in [demand.md](demand.md); i progetti in [projects.md](projects.md).
 
 ## Codice
 - Pacchetto `internal/modules/discovery`:
   - `discovery.go`: tipi `Proposal`, `Task`, `Record`, `Source`; `Valid` (testo non vuoto, UTF-8, senza byte nulli, lunghezza massima); `Proposal.Valid(kind)`; `Proposal.Publication()` (il testo che esce da Discovery); `Hash`;
   - `topics.go`: `Topics`, le parole chiave (massimo 12) estratte in locale dalle fonti, senza chiamare il modello.
-- Rotte in `internal/api/` (tutte sotto `/api/v1/discovery`, un unico gestore `discoveryHTTP` che smista per `action`):
+- Rotte in `internal/api/discovery/` (tutte sotto `/api/v1/discovery`, un unico gestore `discoveryHTTP` che smista per `action`):
   - `discovery.go`: sessione, elenco, creazione, impostazioni, accesso d'emergenza (`override`), storico;
   - `discovery_edit.go`: archivio, inviti, fonti, note, pubblicazione, contesto;
   - `discovery_publish.go`: da candidato a richiesta di demand (`publish`) e da richiesta a progetto (`project`, `transfer`);
@@ -18,7 +18,7 @@ Discovery è lo spazio che precede il demand: interviste, documenti e note racco
 - Web: `web/src/pages/discovery/` (`Discovery.tsx`, `Initiatives.tsx`, `Records.tsx`, `Access.tsx`, `Assistant.tsx`, `CompanyEvidence.tsx`, `Guide.tsx`, `model.ts`, `analysis.ts`), rotta `/discovery`. Testi in `web/src/i18n/{it,en}/discovery.ts` e `settings-discovery.ts`.
 
 ## Modello
-- **Modulo `discovery`:** spento di default (`defaultOff` in `internal/api/modules.go`), con il modulo spento le rotte rispondono 404.
+- **Modulo `discovery`:** spento di default (`defaultOff` in `internal/api/shared/modules.go`), con il modulo spento le rotte rispondono 404.
 - **Tabelle** (tutte con la sicurezza a livello di riga):
   - `discovery_config`: chi può creare (`creators`) e i repository ammessi;
   - `discoveries`: la Discovery (titolo, obiettivo, proprietario, `rev`, archiviata);
@@ -51,5 +51,5 @@ Discovery è lo spazio che precede il demand: interviste, documenti e note racco
 - **Navigazione:** il menu segue i permessi e gli incarichi della persona; non c'è un elenco di moduli per gruppo.
 
 ## Prove
-- Integrazione: `internal/itest/discovery_test.go` (`TestDiscoveryIsolationAndPublication`, `TestDiscoveryBranches`, `TestDiscoveryContextRevocation`) e `internal/api/discovery_context_test.go`.
+- Integrazione: `internal/itest/discovery_test.go` (`TestDiscoveryIsolationAndPublication`, `TestDiscoveryBranches`, `TestDiscoveryContextRevocation`) e `internal/api/discovery/discovery_context_test.go`.
 - Browser (`web/e2e/discovery`): `discovery.spec.ts`, `guided-draft.spec.ts`, `brief.spec.ts`, `brief-generation.spec.ts`, `brief-scan.spec.ts`, `project-brief.spec.ts`.

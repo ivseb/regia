@@ -4,7 +4,7 @@ La guida per l'amministratore è in [docs/corporate-identity.md](../corporate-id
 - **Migrazioni:** `0102_identita_aziendale.sql`, `0103_scim.sql`.
 - **Regole:** `internal/platform/admin/idp.go`, `scim.go`, `escalation.go`.
 - **OIDC:** `internal/platform/auth/oidc.go`.
-- **HTTP:** `internal/api/idp.go`, `scim.go`.
+- **HTTP:** `internal/api/admin/idp.go`, `internal/api/scim/scim.go`.
 - **Interfaccia:** `web/src/pages/AdminIdentity.tsx`.
 
 ## Dati (0102, 0103)

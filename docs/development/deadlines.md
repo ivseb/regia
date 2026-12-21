@@ -8,14 +8,14 @@ Il modulo tiene due cose in comune a deroghe ai requisiti, eccezioni sulle vulne
   - `queue.go`: `Item`, `Filter`, `Source`, `Register`, `Kinds`, `List`, `Count`, `CanRenew`, `DueItem`;
   - `sources.go`: le cinque sorgenti proprie (deroghe, eccezioni, piani, tappe, override del gate);
   - `facts.go`: `RatificaNegata`.
-- Rotte in `internal/api/waivers.go`:
+- Rotte in `internal/api/deadlines/waivers.go`:
   - `GET|POST /api/v1/waiver-classes`, `PATCH /waiver-classes/{id}`;
   - `GET /api/v1/deadlines` (coda);
   - rinnovi e tappe, che stanno nei moduli proprietari: `POST /requirements/exceptions/{ref}/renew`, `POST /devsecops/vuln/exceptions/{id}/renew`, `POST /devsecops/vuln/plan-steps/{id}/done`;
   - `GET /governance/bodies/{id}/to-ratify` (decisioni da ratificare).
 - Migrazione `0335_classi_di_deroga.sql` (`waiver_classes` e i rinnovi contati).
 - Altre sorgenti si registrano da fuori: `internal/modules/grc/deadlines.go` (rinnovo evidenza), `internal/modules/risk/deadlines_register.go` (riesame e trattamento dei rischi), `internal/modules/sectest/deadlines.go` (test di sicurezza).
-- Web: `web/src/pages/Deadlines.tsx`, `web/src/pages/WaiverClasses.tsx`, client `web/src/waiversApi.ts`. La coda alimenta anche «Da fare» (`internal/api/todo_sections.go`).
+- Web: `web/src/pages/Deadlines.tsx`, `web/src/pages/WaiverClasses.tsx`, client `web/src/waiversApi.ts`. La coda alimenta anche «Da fare» (`internal/api/todo/todo_sections.go`).
 - Testi: `web/src/i18n/{it,en}/waivers.ts`, `waivers-plan.ts`, `whoApproves-deadline.ts`.
 
 ## Modello

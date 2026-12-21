@@ -25,7 +25,7 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Esercizio e dati](development/fiscal-year.md): come gira il binario, variabili d'ambiente, regole sui dati, migrazioni, Docker, comandi di amministrazione.
 - [Test e benchmark](development/test.md): suite Go e frontend, e2e Playwright, benchmark.
 - [Demand e richieste](development/demand.md): API del demand, processi, impatti, questionari, campi personalizzati, status report.
-- [Discovery](development/discovery.md): interviste, Vision e candidati prima del demand, accesso per persona, fonti private, pubblicazione come richiesta o progetto, assistente AI; la logica sta in `internal/api/discovery*.go`.
+- [Discovery](development/discovery.md): interviste, Vision e candidati prima del demand, accesso per persona, fonti private, pubblicazione come richiesta o progetto, assistente AI; la logica sta in `internal/api/discovery/`.
 - [Valutazione, budget e governo](development/governance.md): graduatoria, governance, budget e costi, sintesi di scheda.
 - [Organi, sedute e agenda](development/governance-bodies.md): modulo `governance`, organi collegiali, quorum, sedute, decisioni, verbale, correzioni, ratifica fuori seduta, proposte al comitato, agenda prenotabile.
 - [Budget collegato all'albero](development/budget-link.md): «Attinge da» nel budget di un elemento, disponibile del nodo, budget di progetto nella scheda del nodo.

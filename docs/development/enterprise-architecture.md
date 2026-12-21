@@ -10,7 +10,7 @@ La migrazione `0419_diagrammi_proposte.sql` introduce le revisioni in `diagram_r
 
 ## Architettura enterprise (piano, passo 20)
 
-Codice in `internal/modules/architecture` (`ea.go`, `capability.go`, `dependency.go`, `graph.go`, `lifecycle.go`, `diagram.go`, `ea_import.go`, `ea_facts.go`), migrazione `0030_architettura.sql`, API in `internal/api/architecture_ea.go`, pagine in `web/src/pages/ea/`.
+Codice in `internal/modules/architecture` (`ea.go`, `capability.go`, `dependency.go`, `graph.go`, `lifecycle.go`, `diagram.go`, `ea_import.go`, `ea_facts.go`), migrazione `0030_architettura.sql`, API in `internal/api/architecture/architecture_ea.go`, pagine in `web/src/pages/ea/`.
 
 - **API** (tutte sotto `/api/v1/architecture`):
   - capability: `GET/POST /capabilities`, `PATCH /capabilities/{rif}`, collegamenti `POST /capabilities/{rif}/links` con `element_id` e `DELETE /capabilities/{rif}/links/{elemento}`;

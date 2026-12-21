@@ -67,7 +67,7 @@ Il riesame di un intervento da parte di un altro amministratore (`action=review`
 
 ## API
 
-`internal/api/approval_policies.go`:
+`internal/api/approvals/approval_policies.go`:
 
 | Rotta | Risposta |
 |---|---|

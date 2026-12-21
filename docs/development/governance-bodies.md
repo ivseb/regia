@@ -16,7 +16,7 @@ Il modulo `governance` gestisce gli organi collegiali (comitato investimenti, st
   - `proposals.go`: proposte al comitato;
   - `slots.go`, `slots_move.go`, `booking.go`: finestre prenotabili, spostamento di una serie, prenotazioni, esito promesso e consegnato;
   - `notices.go`: avviso ai partecipanti di una seduta spostata, annullata o con altro luogo.
-- Rotte (`internal/api/server.go`, `governance_agenda.go`, `governance_proposals.go`, `committees.go`):
+- Rotte (`internal/api/governance/routes.go`, `internal/api/governance/governance_agenda.go`, `internal/api/governance/governance_proposals.go`, `internal/api/governance/committees.go`):
   - organi: `GET|POST /api/v1/governance/bodies`, `PATCH /bodies/{id}`, `POST /bodies/{id}/merge`, `GET /bodies/{id}/usage`, `GET /bodies/{id}/to-ratify`;
   - sedute: `GET|POST /governance/meetings`, `GET|PATCH /meetings/{id}`, `POST /meetings/{id}/status`, `/items`, `DELETE /items/{element}`, `POST /items/{element}/decision`, `POST /items/{element}/correction`, `PUT /meetings/{id}/attendance`, `PUT /minutes`, `POST /minutes/approve`, `POST /meetings/{id}/compose`;
   - agenda prenotabile: `GET|POST /bodies/{id}/slots`, `GET /governance/slots`, `POST /slots/move`, `POST /meetings/{id}/slot/cancel`, `GET|POST /meetings/{id}/bookings` (e `…/{booking}/cancel`, `/promise`, `/deliver`), `GET /governance/bookings`;

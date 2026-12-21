@@ -13,7 +13,7 @@ Home dedicata di chi ha il profilo auditor (`menu_profile = "auditor"`): `/audit
 - `grc_audit_comments`: commenti in linea sul controllo o su una sua evidenza.
 - `grc_audit_findings`: rilievo (gravità `low|medium|high|critical`), piano d'azione del responsabile (`open → plan_proposed`), chiusura dell'auditor con nota (`closed`).
 
-## API (`internal/api/grc_audit.go`, logica in `internal/modules/grc/audit*.go`)
+## API (`internal/api/grc/grc_audit.go`, logica in `internal/modules/grc/audit*.go`)
 `/api/v1/grc/audit/` `home`, `engagements` (GET, POST), `engagements/{id}` (+ `/close`, `/pack`, `/samples`, `/requests`, `/findings`, `PUT /controls/{ref}/review`), `samples/{id}` (+ `PUT items/{pos}`), `requests/mine`, `requests/{id}/answer|close`, `findings/{id}/plan|close`; `GET /grc/controls/{ref}/audit` e `POST …/audit/comments` per la scheda del controllo.
 
 Il pacchetto dell'incarico (`/engagements/{id}/pack`) è l'auditpack ristretto ai controlli e al periodo dell'incarico, con in più `campioni.csv`, `richieste.csv` e `rilievi.csv`.

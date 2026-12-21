@@ -6,7 +6,7 @@ La guida per chi la usa è in [docs/access-review.md](../access-review.md). Il c
 - **Revoche e scadenze:** `internal/platform/admin/review.go`, `expiry.go`.
 - **Permessi:** `internal/platform/rbac/access.go`; nomi inglesi in `i18n/names_en_access.go`.
 - **Notifiche:** `internal/engine/notify/access.go` (tipo `access`, senza elemento).
-- **HTTP:** `internal/api/access.go`. Il giro periodico parte in `cmd/regia/serve.go` (ogni 15 minuti).
+- **HTTP:** `internal/api/access/access.go`. Il giro periodico parte in `cmd/regia/serve.go` (ogni 15 minuti).
 - **Interfaccia:** `web/src/pages/access/`, `web/src/accessApi.ts`, aree i18n `accessi`, `errors-accessi`, `casa-accessi`.
 
 ## Dati

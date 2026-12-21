@@ -11,7 +11,7 @@ Un modello di change standard dice, una volta per tutte, quando un change si pu√
   - `revoke.go`: proposta di revoca (`ProposeRevocation`, `RevokeProposal`), collegamento da un incidente (`OnIncidentLinked`), decisione del CAB;
   - `compose.go`: punti automatici dell'ordine del giorno del CAB;
   - `starter/change_model_standard.json`: processo di partenza.
-- Rotte in `internal/api/cab.go` (`cabInit`): `GET|POST /api/v1/change-models`, `POST /change-models/preview`, `GET|PATCH /change-models/{ref}`, `POST /change-models/{ref}/revocation`. Passare da una fase all'altra usa le transizioni generiche degli elementi.
+- Rotte in `internal/api/governance/cab.go` (`CabInit`): `GET|POST /api/v1/change-models`, `POST /change-models/preview`, `GET|PATCH /change-models/{ref}`, `POST /change-models/{ref}/revocation`. Passare da una fase all'altra usa le transizioni generiche degli elementi.
 - Collegamenti: `change.Service.ConnectModels` imposta `change.ModelCheck` (fatto `standard_model_valid`); `risk.UseChangeModels` fa arrivare qui i collegamenti tra incidente e change.
 - Migrazioni: `0324_modelli_change_standard.sql` (tabella `ext_change_model`), `0326_approvazione_modello_change.sql`, `0424_cab_revisioni.sql`.
 - Web: `web/src/pages/cab/StandardModels.tsx`, client `web/src/cabApi.ts`; rotta `/settings/change/models`. Testi: `web/src/i18n/{it,en}/cab-models.ts`.

@@ -47,7 +47,7 @@ Come prima (`audit.read`), con `area` (400 se sconosciuta). Se c'è, la query pa
 
 ### `GET /api/v1/config-audit?area=&kind=&key=&limit=5`
 
-`internal/api/config_audit.go`. Le ultime modifiche di un'area o di un oggetto, per il riquadro. `limit` da 1 a 50 (5). `kind` e `key` vanno insieme; il tipo deve essere ammesso dall'area (`engine.AreaKinds`), altrimenti 400.
+`internal/api/configuration/config_audit.go`. Le ultime modifiche di un'area o di un oggetto, per il riquadro. `limit` da 1 a 50 (5). `kind` e `key` vanno insieme; il tipo deve essere ammesso dall'area (`engine.AreaKinds`), altrimenti 400.
 
 Chi la legge (`configAuditAllowed`), altrimenti 403:
 

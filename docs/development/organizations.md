@@ -6,7 +6,7 @@ Prima un tenant si creava solo con `regia tenant create`. Ora il **superamminist
 
 È un account con `accounts.is_platform_admin = true` (`Principal.IsPlatformAdmin`). Non si assegna dall'interfaccia: `regia platform-admin grant|revoke --email ...`, oppure `--platform-admin` in `tenant create`. `GET /api/v1/me` espone `is_platform_admin`. Il seed di sviluppo (`scripts/dev-seed.sh`) lo dà ad `admin@demo.test`.
 
-## API (internal/api/platform.go)
+## API (internal/api/platform/platform.go)
 
 Solo sessione con cookie e superamministratore; altrimenti 403 `platform.admin_required` (il rifiuto va nel log del server).
 
@@ -48,7 +48,7 @@ La sospensione non cancella niente: i dati restano, ma nessuno entra finché non
 
 ## Cosa non c'è (ancora)
 
-- Il **modello di partenza** non si sceglie alla creazione: i modelli si applicano da dentro il tenant (`Inizia da qui` → Modelli, `setup_models.go`), e la pagina lo dice.
+- Il **modello di partenza** non si sceglie alla creazione: i modelli si applicano da dentro il tenant (`Inizia da qui` → Modelli, `internal/api/setup/setup_models.go`), e la pagina lo dice.
 - Niente eliminazione (né stato «in chiusura» dall'interfaccia) di un'organizzazione.
 
 ## Test

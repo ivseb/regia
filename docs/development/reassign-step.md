@@ -48,7 +48,7 @@ guarda amministra l'iter) e `reassigned_from`, `reassigned_by` (nome), `reassign
 ## API
 
 `POST /api/v1/approvals/steps/{id}/reassign` con `{"member_id": "…", "reason": "…"}` → 204
-(`internal/api/approval_reassign.go`). Errori di validazione 422 con i code `validation.approval.reassign_*`
+(`internal/api/approvals/approval_reassign.go`). Errori di validazione 422 con i code `validation.approval.reassign_*`
 (testi in `web/src/i18n/{it,en}/errors-riassegna.ts`).
 
 ## Interfaccia

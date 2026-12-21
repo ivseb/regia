@@ -53,7 +53,7 @@ Il permesso di modulo dell'incarico d'area arriva con il ruolo, nel calcolo dei 
 | Portale | `report/portal.go`: voci per chiave, impostazioni e ordine: area intera | `CatalogConfig` e `Entry.can_edit` |
 | Governance | `governance/bodies.go`: `UpdateBody` per id, `CreateBody`: area intera | `Body.can_edit` |
 
-Le rotte HTTP dei processi non chiedono più `process.admin` a monte (`pa` in `server.go` e `guide.go` è `inTenant`): il controllo sta nel motore, per oggetto. Le altre rotte di configurazione erano già `inTenant`.
+Le rotte HTTP dei processi non chiedono più `process.admin` a monte (`pa` in `internal/api/processes/routes.go` e `internal/api/processes/guide.go` è `shared.InTenant`): il controllo sta nel motore, per oggetto. Le altre rotte di configurazione erano già `shared.InTenant`.
 
 Rimangono come prima, perché non sono configurazione di un oggetto: la procedura «Coinvolgi un team» (serve `process.admin` o `tenant.admin`), la correzione della fase di una richiesta (`mayCorrectPhase`) e i team valutatori in sé (area intera delle valutazioni).
 

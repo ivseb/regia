@@ -10,7 +10,7 @@ amministra: [Chi fa cosa](../who-does-what.md).
 ## Registro delle azioni
 
 `internal/platform/rbac/tasks.go`: `Duties` elenca le azioni del lavoro di tutti i giorni, ognuna con il modulo
-(`internal/api/modules.go`; vuoto = sempre acceso), i permessi (basta uno: `release_manage` vale con `release.manage`
+(`internal/api/shared/modules.go`; vuoto = sempre acceso), i permessi (basta uno: `release_manage` vale con `release.manage`
 o con `devsecops.admin`) e il livello:
 
 - `blocking`: senza nessuno il lavoro del modulo si ferma (test, continuità, vulnerabilità, rischi, incidenti,
@@ -24,7 +24,7 @@ lavoro quotidiano (configurazione, token delle macchine, amministrazione). Nomi 
 
 ## Chi conta
 
-`internal/api/who_does_what.go`, `loadDutyHolders`: membri attivi, non fornitori, con un ruolo d'organizzazione
+`internal/api/responsibilities/who_does_what.go`, `LoadDutyHolders`: membri attivi, non fornitori, con un ruolo d'organizzazione
 (`space_id is null`) che dà il permesso, di persona o con un gruppo (`member_groups`), più i responsabili di un'area
 intera (incarichi «Gestore …», `rbac.AreaPermission`). Le implicazioni valgono come al login (`rbac.Expand`). Un ruolo con
 `*` non conta: è l'amministratore. Un'azione è **scoperta** (`Gap`) se il modulo è acceso e nessuno la può fare.
@@ -39,7 +39,7 @@ intera (incarichi «Gestore …», `rbac.AreaPermission`). Le implicazioni valgo
 - **Inizia da qui**: il passo «Persone» è fatto solo se, oltre a esserci qualcuno, nessuna azione `blocking` dei moduli
   accesi è scoperta (`avvioState.role_gaps`); sotto il passo compare l'incoerenza `ruoli_scoperti`.
 - **Da fare** dell'amministratore: la voce `coverage` («N azioni che nessuno può fare, a parte te»).
-- **Code che andavano solo a chi ha il permesso proprio** (`todo_sections.go`, `todoChecks`): evidenze da validare
+- **Code che andavano solo a chi ha il permesso proprio** (`internal/api/todo/todo_sections.go`, `todoChecks`): evidenze da validare
   (`grc.admin`) e BIA da approvare (`continuity.approve`). Se nessuno ha il permesso di suo, vanno all'amministratore
   con `fallback` = chiave dell'azione; l'interfaccia dice «Arriva a te perché nessuno può …» con il collegamento per
   assegnare il ruolo. Prima, senza nessuno con il ruolo, non le vedeva nessuno.
