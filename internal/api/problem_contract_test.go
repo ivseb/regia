@@ -7,8 +7,10 @@ import (
 	"go/types"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"regia/internal/engine"
 )
@@ -49,7 +51,8 @@ func TestProblemContract(t *testing.T) {
 // I soli formati esterni scritti dai gestori sono OAuth e SCIM. MCP delega al
 // proprio server. Le risposte 2xx possono usare il formato del contenuto.
 func TestHandlerErrorFormats(t *testing.T) {
-	apiFiles(t, func(path string, file *ast.File) {
+	for _, src := range apiFiles(t, os.DirFS(".")) {
+		path, file := src.path, src.file
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok || fn.Body == nil || allowedResponseWriter(path, fn.Name.Name) {
@@ -60,26 +63,29 @@ func TestHandlerErrorFormats(t *testing.T) {
 				if !ok {
 					continue
 				}
-				if unsafeResponse(call) {
+				if src.imports.unsafeResponse(call) {
 					t.Errorf("%s %s: %s", path, fn.Name, types.ExprString(call))
 				}
 			}
 		}
-	})
+	}
 }
 
 func allowedResponseWriter(file, fn string) bool {
 	switch file + "." + fn {
-	case "problem.go.writeProblemBody", "problem.go.writeJSON", "oauth.go.oauthJSON", "scim.go.scimWrite", "events.go.WriteHeader", "middleware.go.WriteHeader":
+	case "problem.go.writeProblemBody", "problem.go.writeJSON", "oauth.go.oauthJSON", "scim.go.scimWrite", "events.go.WriteHeader", "middleware.go.WriteHeader",
+		"shared/problem.go.writeProblemBody", "shared/problem.go.WriteProblemBody", "shared/problem.go.writeJSON", "shared/problem.go.WriteJSON",
+		"shared/events.go.WriteHeader", "shared/middleware.go.WriteHeader",
+		"oauth/oauth.go.oauthJSON", "oauth/oauth.go.OauthJSON", "scim/scim.go.scimWrite", "scim/scim.go.ScimWrite":
 		return true
 	}
 	return false
 }
 
-func unsafeResponse(call *ast.CallExpr) bool {
-	switch types.ExprString(call.Fun) {
-	case "writeJSON":
-		switch types.ExprString(call.Args[1]) {
+func (imports apiImports) unsafeResponse(call *ast.CallExpr) bool {
+	switch imports.name(call.Fun) {
+	case "writeJSON", "WriteJSON", "shared.WriteJSON":
+		switch imports.name(call.Args[1]) {
 		case "200", "http.StatusOK", "http.StatusCreated", "http.StatusAccepted", "status", "res.StatusCode":
 			return false
 		default:
@@ -94,8 +100,8 @@ func unsafeResponse(call *ast.CallExpr) bool {
 	}
 	switch sel.Sel.Name {
 	case "WriteHeader":
-		switch types.ExprString(call.Args[0]) {
-		case "http.StatusOK", "http.StatusAccepted", "http.StatusCreated", "http.StatusNoContent", "204", "statusClientClosedRequest":
+		switch imports.name(call.Args[0]) {
+		case "http.StatusOK", "http.StatusAccepted", "http.StatusCreated", "http.StatusNoContent", "204", "statusClientClosedRequest", "StatusClientClosedRequest", "shared.StatusClientClosedRequest":
 			return false
 		default:
 			return true
@@ -139,24 +145,74 @@ func TestUnstructuredErrorsRejected(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !unsafeResponse(expr.(*ast.CallExpr)) {
+		if !(apiImports{"http": "net/http"}).unsafeResponse(expr.(*ast.CallExpr)) {
 			t.Errorf("accepted: %s", raw)
 		}
 	}
 }
 
 func TestJSONDecoders(t *testing.T) {
-	apiFiles(t, func(path string, file *ast.File) {
+	for _, src := range apiFiles(t, os.DirFS(".")) {
+		path, file := src.path, src.file
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Body == nil || path == "oauth.go" && fn.Name.Name == "oauthRegister" {
+			if !ok || fn.Body == nil || allowsClientMetadata(path, fn.Name.Name) {
 				continue
 			}
 			for n := range ast.Preorder(fn.Body) {
-				if call, ok := n.(*ast.CallExpr); ok && types.ExprString(call.Fun) == "json.NewDecoder" {
+				if call, ok := n.(*ast.CallExpr); ok && src.imports.name(call.Fun) == "json.NewDecoder" {
 					t.Errorf("%s %s: use strictjson", path, fn.Name)
 				}
 			}
 		}
-	})
+	}
+}
+
+func allowsClientMetadata(path, name string) bool {
+	switch path + "." + name {
+	case "oauth.go.oauthRegister", "oauth/oauth.go.oauthRegister", "oauth/oauth.go.OauthRegister":
+		return true
+	}
+	return false
+}
+
+func TestNestedHandlerContracts(t *testing.T) {
+	files := fstest.MapFS{
+		"sample/shared/problem.go": {Data: []byte(`package sample
+			import (
+				api "regia/internal/api/shared"
+				web "net/http"
+				codec "encoding/json"
+			)
+			func WriteJSON() {
+				api.WriteJSON(w,web.StatusBadRequest,err)
+				web.Error(w,"bad",400)
+				api.WriteJSON(w,web.StatusOK,v)
+				codec.NewDecoder(body)
+			}`)},
+	}
+	sources := apiFiles(t, files)
+	if len(sources) != 1 {
+		t.Fatalf("sources: %d", len(sources))
+	}
+	src := sources[0]
+	if allowedResponseWriter(src.path, "WriteJSON") || allowsClientMetadata("sample/oauth/oauth.go", "oauthRegister") {
+		t.Fatal("protocol exception outside its package")
+	}
+	var rejected, decoders int
+	for n := range ast.Preorder(src.file) {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			continue
+		}
+		if src.imports.unsafeResponse(call) {
+			rejected++
+		}
+		if src.imports.name(call.Fun) == "json.NewDecoder" {
+			decoders++
+		}
+	}
+	if rejected != 2 || decoders != 1 {
+		t.Fatalf("rejected %d responses and %d decoders", rejected, decoders)
+	}
 }
