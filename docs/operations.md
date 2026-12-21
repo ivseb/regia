@@ -1,7 +1,7 @@
 # Esercizio: backup, ripristino, aggiornamenti e chiavi
 
 Come si tiene in produzione un'istanza di Regia (piano, passo 17).
-Il binario fa tutto da solo: non servono servizi esterni.
+Le variabili, il file TOML facoltativo e i comandi di verifica sono nella [guida alla configurazione](configuration.md).
 
 > **Avvertenza su `secrets.key`.**
 > La chiave `<data>/keys/secrets.key` cifra i segreti MFA degli utenti, i segreti dei webhook, delle integrazioni e dei provider AI.

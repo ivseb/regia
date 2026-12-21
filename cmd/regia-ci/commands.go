@@ -147,7 +147,7 @@ func (a *app) cmdInfo(args []string) int {
 func (a *app) cmdSBOM(args []string) int {
 	fs := a.newFlagSet("sbom", true)
 	file := fs.String("file", "", "")
-	digest := fs.String("digest", a.env("REGIA_DIGEST"), "")
+	digest := fs.String("digest", a.digest, "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
@@ -179,7 +179,7 @@ func (a *app) cmdVuln(args []string) int {
 	file := fs.String("file", "", "")
 	scanner := fs.String("scanner", "grype", "")
 	ramo := fs.String("branch", "", "")
-	digest := fs.String("digest", a.env("REGIA_DIGEST"), "")
+	digest := fs.String("digest", a.digest, "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
@@ -217,7 +217,7 @@ func (a *app) sendVuln(rep json.RawMessage, scanner, ramo, digest string) int {
 
 func (a *app) cmdScan(args []string) int {
 	fs := a.newFlagSet("scan", true)
-	digest := fs.String("digest", a.env("REGIA_DIGEST"), "")
+	digest := fs.String("digest", a.digest, "")
 	img := fs.String("image", "", "")
 	dir := fs.String("dir", "", "")
 	file := fs.String("file", "", "")
@@ -429,7 +429,7 @@ func (a *app) cmdRelease(args []string) int {
 	note := fs.String("notes-file", "", "")
 	change := fs.String("change", "", "")
 	img := fs.String("image", "", "")
-	digest := fs.String("digest", a.env("REGIA_DIGEST"), "")
+	digest := fs.String("digest", a.digest, "")
 	stato := fs.String("state", "", "")
 	titolo := fs.String("change-title", "", "")
 	provisional := fs.Bool("provisional", false, "")
@@ -507,7 +507,7 @@ func (a *app) cmdRelease(args []string) int {
 func (a *app) cmdDeploy(args []string) int {
 	fs := a.newFlagSet("deploy", true)
 	stato := fs.String("status", "succeeded", "")
-	digest := fs.String("digest", a.env("REGIA_DIGEST"), "")
+	digest := fs.String("digest", a.digest, "")
 	rif := fs.String("ref", "", "")
 	// Dove risponde l'installazione (--url è già l'indirizzo di Regia) e chi ha autorizzato l'arrivo.
 	altri := map[string]*string{"rework_for": fs.String("rework-for", "", ""), "url": fs.String("address", "", ""), "change_number": fs.String("change", "", ""),
@@ -589,7 +589,7 @@ func (a *app) cmdGate(args []string) int {
 	change := fs.String("change", "", "")
 	richiesta := fs.String("request", "", "")
 	strict := fs.Bool("require-block", false, "")
-	fingerprint := fs.String("digest", a.env("REGIA_DIGEST"), "")
+	fingerprint := fs.String("digest", a.digest, "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}

@@ -1,7 +1,7 @@
 // Comando regia-ci: lo strumento che una pipeline di CI usa per parlare con Regia (SBOM,
 // vulnerabilità, controlli, rilasci, deploy, gate, test, commit, stato delle operazioni).
 // Solo libreria standard: ricopia i pochi campi del contratto (docs/devsecops-api.md) invece di
-// importare i pacchetti del repository, così resta minuscolo e si compila da solo.
+// importare i moduli del server. Condivide solo la lettura delle variabili.
 package main
 
 import (
@@ -15,6 +15,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"regia/internal/platform/config/env"
 )
 
 // version si fissa alla compilazione con -ldflags -X.
@@ -34,7 +36,7 @@ type globali struct {
 
 type app struct {
 	out, err io.Writer
-	env      func(string) string
+	lookup   func(string) (string, bool)
 	git      gitFn
 	esegui   func(nome string, args ...string) error // lancia un programma esterno (syft, grype)
 	cerca    func(nome string) (string, error)       // cerca un programma nel PATH
@@ -43,12 +45,13 @@ type app struct {
 	ora      func() time.Time
 	g        globali
 	token    string
+	digest   string
 	amb      Ambiente
 }
 
 func main() {
 	a := &app{
-		out: os.Stdout, err: os.Stderr, env: os.Getenv,
+		out: os.Stdout, err: os.Stderr, lookup: env.Lookup,
 		git:    gitLocale,
 		esegui: eseguiProgramma,
 		cerca:  exec.LookPath,
@@ -75,13 +78,21 @@ func eseguiProgramma(nome string, args ...string) error {
 	return cmd.Run()
 }
 
+func (a *app) env(key string) string {
+	v, _ := a.lookup(key)
+	return v
+}
+
 // run è il comando intero: restituisce il codice di uscita (0 bene, 1 gate bloccato, 2 errore).
 func (a *app) run(args []string) int {
-	a.token = a.env("REGIA_TOKEN")
-	a.g = globali{
-		url: a.env("REGIA_URL"), servizio: a.env("REGIA_SERVICE"), applicazion: a.env("REGIA_APPLICATION"),
-		versione: a.env("REGIA_VERSION"), ambiente: a.env("REGIA_ENVIRONMENT"), operazione: a.env("REGIA_OPERATION"),
+	settings, err := env.LoadCI(a.lookup)
+	if err != nil {
+		a.errore("%v", err)
+		return 2
 	}
+	a.token, a.digest = settings.Token, settings.Digest
+	a.g = globali{url: settings.URL, servizio: settings.Service, applicazion: settings.Application,
+		versione: settings.Version, ambiente: settings.Environment, operazione: settings.Operation}
 	a.amb = riconosci(a.env, a.git)
 
 	fs := a.newFlagSet("regia-ci", true)
