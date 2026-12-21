@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/policysql"
 )
 
 const (
@@ -165,7 +166,7 @@ func checkApprover(ctx context.Context, tx pgx.Tx, rule, step int, a Approver) e
 	var err error
 	switch {
 	case a.Role != "":
-		err = tx.QueryRow(ctx, "select exists (select 1 from roles where 'object' = any(scopes) and key = $1)", a.Role).Scan(&ok)
+		ok, err = policysql.New(tx).ObjectRoleExists(ctx, &a.Role)
 		if err == nil && !ok {
 			return engine.InvalidParams("validation.who_approves.role_unknown", "rules", map[string]any{"rule": rule, "step": step, "role": a.Role},
 				"soglia %d, passo %d: il ruolo %q non esiste", rule, step, a.Role)
@@ -189,14 +190,14 @@ func checkApprover(ctx context.Context, tx pgx.Tx, rule, step int, a Approver) e
 	case a.Group != "":
 		// Un gruppo dell'organizzazione (l'id; un valore che non è un id non può esistere).
 		if engine.IsUUID(a.Group) {
-			err = tx.QueryRow(ctx, "select exists (select 1 from groups where id = $1::uuid)", a.Group).Scan(&ok)
+			ok, err = policysql.New(tx).GroupExists(ctx, a.Group)
 		}
 		if err == nil && !ok {
 			return engine.InvalidParams("validation.who_approves.group_unknown", "rules", map[string]any{"rule": rule, "step": step},
 				"soglia %d, passo %d: il gruppo scelto non esiste", rule, step)
 		}
 	default:
-		err = tx.QueryRow(ctx, "select exists (select 1 from members where id::text = $1 and status = 'active')", a.Member).Scan(&ok)
+		ok, err = policysql.New(tx).ActiveMemberExists(ctx, a.Member)
 		if err == nil && !ok {
 			return engine.InvalidParams("validation.who_approves.member_unknown", "rules", map[string]any{"rule": rule, "step": step},
 				"soglia %d, passo %d: la persona non c'è o non è attiva", rule, step)

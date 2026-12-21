@@ -22,6 +22,8 @@ const sharedIterLimit = 5
 
 // sharedIters elenca le approvazioni in corso in cui fromID e toID decidono passi diversi.
 func sharedIters(ctx context.Context, tx pgx.Tx, fromID, toID string) ([]string, error) {
+	// SQL testuale: incolla il frammento condiviso candidatesSQL per due passi diversi, riscrivendo il
+	// parametro del passo; sqlc non compone frammenti a runtime.
 	cand := func(step string) string { return strings.ReplaceAll(candidatesSQL, "$1", step) }
 	rows, err := tx.Query(ctx, `select distinct coalesce(e.ref, rq.stage)
 		from approval_requests rq

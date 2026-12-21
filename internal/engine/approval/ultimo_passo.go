@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/approvalsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -18,17 +19,16 @@ func (s *Service) DecidingLastStep(ctx context.Context, tx pgx.Tx, actor engine.
 	if !engine.IsUUID(stepID) {
 		return "", "", false, engine.ErrNotFound
 	}
-	var reqStatus, decision string
-	err = tx.QueryRow(ctx, `select st.request_id::text, rq.subject, rq.status, st.decision
-		from approval_steps st join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		where st.id = $1`, stepID).Scan(&requestID, &subject, &reqStatus, &decision)
+	q := approvalsql.New(tx)
+	state, err := q.DecidingStepState(ctx, stepID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", "", false, engine.ErrNotFound
 	}
 	if err != nil {
 		return "", "", false, err
 	}
-	if reqStatus != "pending" || decision != "pending" {
+	requestID, subject = state.RequestID, state.Subject
+	if state.Status != "pending" || state.Decision != "pending" {
 		return requestID, subject, false, ErrNotPending
 	}
 	ok, _, _, err := mayDecideWhy(ctx, tx, stepID, actor.MemberID)
@@ -37,17 +37,16 @@ func (s *Service) DecidingLastStep(ctx context.Context, tx pgx.Tx, actor engine.
 	}
 	if !ok && !AdminDecides(actor) {
 		// Presidente o segretario dell'organo a cui è assegnato il passo: registrano la decisione in seduta.
-		if err := tx.QueryRow(ctx, `select exists (select 1 from approval_steps st
-			join governance_bodies b on b.tenant_id = st.tenant_id and b.id = st.approver_body_id
-			where st.id = $1 and $2::uuid in (b.chair_id, b.secretary_id))`, stepID, sqlval.Nullable(actor.MemberID)).Scan(&ok); err != nil {
+		ok, err = q.IsBodyChairOrSecretary(ctx, approvalsql.IsBodyChairOrSecretaryParams{StepID: stepID, MemberID: sqlval.OptionalString(actor.MemberID)})
+		if err != nil {
 			return "", "", false, err
 		}
 		if !ok {
 			return "", "", false, engine.ErrForbidden
 		}
 	}
-	var pending int
-	if err := tx.QueryRow(ctx, `select count(*) from approval_steps where request_id = $1 and decision = 'pending'`, requestID).Scan(&pending); err != nil {
+	pending, err := q.CountPendingSteps(ctx, requestID)
+	if err != nil {
 		return "", "", false, err
 	}
 	return requestID, subject, pending == 1, nil
@@ -61,11 +60,8 @@ func (s *Service) AwaitedBy(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if actor.MemberID == "" || !engine.IsUUID(requestID) {
 		return false, nil
 	}
-	rows, err := tx.Query(ctx, `select id::text from approval_steps where request_id = $1 and decision = 'pending'`, requestID)
-	if err != nil {
-		return false, err
-	}
-	steps, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	q := approvalsql.New(tx)
+	steps, err := q.PendingStepIDs(ctx, requestID)
 	if err != nil {
 		return false, err
 	}
@@ -73,11 +69,8 @@ func (s *Service) AwaitedBy(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if ok, _, err := mayDecideRaw(ctx, tx, id, actor.MemberID); err != nil || ok {
 			return ok, err
 		}
-		var inBody bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from approval_steps st
-			join governance_bodies b on b.tenant_id = st.tenant_id and b.id = st.approver_body_id
-			where st.id = $1 and ($2::uuid in (b.chair_id, b.secretary_id)
-			   or exists (select 1 from body_effective_members(b.id) bm where bm.member_id = $2::uuid)))`, id, actor.MemberID).Scan(&inBody); err != nil {
+		inBody, err := q.IsInBody(ctx, approvalsql.IsInBodyParams{StepID: id, MemberID: actor.MemberID})
+		if err != nil {
 			return false, err
 		}
 		if inBody {

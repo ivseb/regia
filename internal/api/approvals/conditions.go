@@ -27,7 +27,7 @@ func (s *Server) conditionFacts(w http.ResponseWriter, r *http.Request, p *auth.
 	if facts == nil {
 		facts = []engine.FactInfo{}
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"facts": facts, "sample": sample})
+	shared.WriteJSON(w, http.StatusOK, conditionFactsResponse{facts, sample})
 }
 
 func (s *Server) countCondition(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

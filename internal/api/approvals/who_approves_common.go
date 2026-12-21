@@ -32,5 +32,5 @@ func (s *Server) CommonConditionFacts(w http.ResponseWriter, r *http.Request, p 
 		s.EngineError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"facts": facts})
+	shared.WriteJSON(w, http.StatusOK, commonFactsResponse{Facts: facts})
 }

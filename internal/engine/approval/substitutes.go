@@ -3,13 +3,14 @@ package approval
 import (
 	"context"
 	"errors"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/policysql"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
@@ -70,8 +71,9 @@ type NewDelegation struct {
 // DelegationWarning è un avviso su una sostituzione accettata: il client lo traduce dal code
 // (sostituti.warning.<code>) con i params; Text è il testo italiano.
 type DelegationWarning struct {
-	Code   string         `json:"code"`
-	Text   string         `json:"text"`
+	Code string `json:"code"`
+	Text string `json:"text"`
+	// Params: parametri di traduzione, diversi per ogni code: restano una mappa.
 	Params map[string]any `json:"params"`
 }
 
@@ -87,39 +89,16 @@ func canManageDelegations(actor engine.Actor, memberID string) bool {
 	return (actor.MemberID != "" && actor.MemberID == memberID) || actor.Has(permTenantAdmin)
 }
 
-const delegationCols = `d.id::text, d.from_member_id::text, fm.display_name, d.to_member_id::text, tm.display_name, d.scope,
-	d.valid_from, d.valid_to, to_char(d.valid_from at time zone $TZ, 'YYYY-MM-DD'), to_char(d.valid_to at time zone $TZ, 'YYYY-MM-DD'),
-	d.note, case when d.created_by is distinct from d.from_member_id then cb.display_name end, d.created_at,
-	case when d.valid_to <= now() then 'past' when d.valid_from > now() then 'future' else 'active' end
-	from delegations d
-	join members fm on fm.tenant_id = d.tenant_id and fm.id = d.from_member_id
-	join members tm on tm.tenant_id = d.tenant_id and tm.id = d.to_member_id
-	left join members cb on cb.tenant_id = d.tenant_id and cb.id = d.created_by`
-
 func tenantTZ(ctx context.Context, tx pgx.Tx) string {
 	return engine.TenantLocation(ctx, tx).String()
 }
 
-func scanDelegations(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]Delegation, error) {
-	tz := tenantTZ(ctx, tx)
-	args = append(args, tz)
-	cols := strings.ReplaceAll(delegationCols, "$TZ", "$"+strconv.Itoa(len(args)))
-	rows, err := tx.Query(ctx, "select "+cols+" where "+where, args...)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Delegation, error) {
-		var v Delegation
-		var createdAt time.Time
-		err := r.Scan(&v.ID, &v.FromMemberID, &v.FromName, &v.ToMemberID, &v.ToName, &v.Scope, &v.ValidFrom, &v.ValidTo,
-			&v.FromDate, &v.ToDate, &v.Note, &v.CreatedBy, &createdAt, &v.Status)
-		v.CreatedAt = &createdAt
-		return v, err
-	})
-	if out == nil {
-		out = []Delegation{}
-	}
-	return out, err
+// delegationFromRow converte una riga delle query delle sostituzioni (tutte con le stesse colonne).
+func delegationFromRow(r policysql.AbsenceDelegationsRow) Delegation {
+	createdAt := r.CreatedAt
+	return Delegation{ID: r.ID, FromMemberID: r.FromMemberID, FromName: r.FromName, ToMemberID: r.ToMemberID, ToName: r.ToName,
+		Scope: r.Scope, ValidFrom: r.ValidFrom, ValidTo: r.ValidTo, FromDate: r.FromDate, ToDate: r.ToDate, Note: r.Note,
+		CreatedBy: r.CreatedBy, CreatedAt: &createdAt, Status: r.Status}
 }
 
 // Delegations elenca le sostituzioni della persona (le sue assenze e chi sostituisce).
@@ -131,21 +110,31 @@ func (s *Service) Delegations(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !isUUID(memberID) {
 		return out, engine.ErrNotFound
 	}
-	var exists bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from members where id = $1)`, memberID).Scan(&exists); err != nil || !exists {
+	q := policysql.New(tx)
+	if exists, err := q.MemberExists(ctx, memberID); err != nil || !exists {
 		if err == nil {
 			err = engine.ErrNotFound
 		}
 		return out, err
 	}
-	var err error
-	if out.Absences, err = scanDelegations(ctx, tx, `d.from_member_id = $1 and d.valid_to > now() - interval '90 days'
-		order by d.valid_to <= now(), d.valid_from, d.id`, memberID); err != nil {
+	tz := tenantTZ(ctx, tx)
+	absences, err := q.AbsenceDelegations(ctx, policysql.AbsenceDelegationsParams{Tz: tz, MemberID: memberID})
+	if err != nil {
 		return out, err
 	}
-	out.Substituting, err = scanDelegations(ctx, tx, `d.to_member_id = $1 and d.valid_to > now() - interval '90 days'
-		order by d.valid_to <= now(), d.valid_from, d.id`, memberID)
-	return out, err
+	out.Absences = make([]Delegation, 0, len(absences))
+	for _, r := range absences {
+		out.Absences = append(out.Absences, delegationFromRow(r))
+	}
+	subs, err := q.SubstitutingDelegations(ctx, policysql.SubstitutingDelegationsParams{Tz: tz, MemberID: memberID})
+	if err != nil {
+		return out, err
+	}
+	out.Substituting = make([]Delegation, 0, len(subs))
+	for _, r := range subs {
+		out.Substituting = append(out.Substituting, delegationFromRow(policysql.AbsenceDelegationsRow(r)))
+	}
+	return out, nil
 }
 
 // fmtDay è un giorno nella lingua della richiesta (i18n.Lang), per i messaggi e gli avvisi.
@@ -166,29 +155,37 @@ type conflict struct {
 }
 
 // overlapping cerca la prima sostituzione non finita che si sovrappone al periodo [vf, vt] e
-// soddisfa cond, scritta con i parametri da $4 in poi (args).
-func overlapping(ctx context.Context, tx pgx.Tx, tz string, vf, vt time.Time, cond string, args ...any) (*conflict, error) {
+// ha come titolare fromID; se toID non è vuoto, anche come sostituto toID.
+func overlapping(ctx context.Context, tx pgx.Tx, tz string, vf, vt time.Time, fromID, toID string) (*conflict, error) {
+	q := policysql.New(tx)
+	start, end := pgtype.Timestamptz{Time: vf, Valid: true}, pgtype.Timestamptz{Time: vt, Valid: true}
 	var c conflict
-	err := tx.QueryRow(ctx, `select fm.display_name, tm.display_name,
-		to_char(d.valid_from at time zone $3, 'YYYY-MM-DD'), to_char(d.valid_to at time zone $3, 'YYYY-MM-DD')
-		from delegations d
-		join members fm on fm.tenant_id = d.tenant_id and fm.id = d.from_member_id
-		join members tm on tm.tenant_id = d.tenant_id and tm.id = d.to_member_id
-		where d.valid_from < $2 and d.valid_to > $1 and d.valid_to > now() and `+cond+`
-		order by d.valid_from limit 1`, append([]any{vf, vt, tz}, args...)...).Scan(&c.fromName, &c.toName, &c.fromDate, &c.toDate)
+	if toID == "" {
+		r, err := q.OverlapByFrom(ctx, policysql.OverlapByFromParams{Tz: tz, PeriodStart: start, PeriodEnd: end, FromMemberID: fromID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		c = conflict{r.FromName, r.ToName, r.FromDate, r.ToDate}
+		return &c, nil
+	}
+	r, err := q.OverlapByPair(ctx, policysql.OverlapByPairParams{Tz: tz, PeriodStart: start, PeriodEnd: end, FromMemberID: fromID, ToMemberID: toID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
+	c = conflict{r.FromName, r.ToName, r.FromDate, r.ToDate}
 	return &c, nil
 }
 
 // memberForDelegation legge nome, stato e tipo di un membro del tenant.
 func memberForDelegation(ctx context.Context, tx pgx.Tx, id string) (name, status, kind string, err error) {
-	err = tx.QueryRow(ctx, `select display_name, status, member_type from members where id = $1`, id).Scan(&name, &status, &kind)
-	return
+	r, err := policysql.New(tx).DelegationMember(ctx, id)
+	return r.DisplayName, r.Status, r.MemberType, err
 }
 
 // CreateDelegation nomina il sostituto di fromMemberID. Controlla permessi, persone, date,
@@ -279,26 +276,27 @@ func (s *Service) CreateDelegation(ctx context.Context, tx pgx.Tx, actor engine.
 	}
 
 	// Un controllo alla volta per tenant: due nomine contemporanee non superano insieme i controlli.
-	if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('regia.delegations:' || app_tenant()::text, 0))`); err != nil {
+	q := policysql.New(tx)
+	if err := q.LockDelegations(ctx); err != nil {
 		return out, err
 	}
 	tz := loc.String()
 	// La stessa persona non ha due sostituti nello stesso periodo.
-	if c, err := overlapping(ctx, tx, tz, vf, vt, `d.from_member_id = $4`, fromMemberID); err != nil {
+	if c, err := overlapping(ctx, tx, tz, vf, vt, fromMemberID, ""); err != nil {
 		return out, err
 	} else if c != nil {
 		return out, engine.InvalidParams("validation.delegation.overlap", "from", map[string]any{"name": c.toName, "from": fmtDay(ctx, c.fromDate), "to": fmtDay(ctx, c.toDate)},
 			"%s ha già %s come sostituto dal %s al %s: revoca quella sostituzione o cambia le date", fromName, c.toName, fmtDay(ctx, c.fromDate), fmtDay(ctx, c.toDate))
 	}
 	// Ciclo: il sostituto ha nominato chi si assenta nello stesso periodo.
-	if c, err := overlapping(ctx, tx, tz, vf, vt, `d.from_member_id = $4 and d.to_member_id = $5`, in.ToMemberID, fromMemberID); err != nil {
+	if c, err := overlapping(ctx, tx, tz, vf, vt, in.ToMemberID, fromMemberID); err != nil {
 		return out, err
 	} else if c != nil {
 		return out, engine.InvalidParams("validation.delegation.cycle", "to_member_id", map[string]any{"name": toName, "from": fmtDay(ctx, c.fromDate), "to": fmtDay(ctx, c.toDate)},
 			"%s è assente e ha nominato %s come sostituto dal %s al %s: non possono sostituirsi a vicenda", toName, fromName, fmtDay(ctx, c.fromDate), fmtDay(ctx, c.toDate))
 	}
 	// Catena: il sostituto è a sua volta assente con un sostituto nello stesso periodo.
-	if c, err := overlapping(ctx, tx, tz, vf, vt, `d.from_member_id = $4`, in.ToMemberID); err != nil {
+	if c, err := overlapping(ctx, tx, tz, vf, vt, in.ToMemberID, ""); err != nil {
 		return out, err
 	} else if c != nil {
 		return out, engine.InvalidParams("validation.delegation.chain", "to_member_id",
@@ -306,23 +304,17 @@ func (s *Service) CreateDelegation(ctx context.Context, tx pgx.Tx, actor engine.
 			"%s è assente dal %s al %s (lo sostituisce %s): scegli un'altra persona o cambia le date", toName, fmtDay(ctx, c.fromDate), fmtDay(ctx, c.toDate), c.toName)
 	}
 	// Avviso: chi si assenta sostituisce qualcuno nel periodo; quelle approvazioni restano a lui.
-	rows, err := tx.Query(ctx, `select fm.display_name, to_char(d.valid_from at time zone $4, 'YYYY-MM-DD'), to_char(d.valid_to at time zone $4, 'YYYY-MM-DD')
-		from delegations d join members fm on fm.tenant_id = d.tenant_id and fm.id = d.from_member_id
-		where d.to_member_id = $3 and d.valid_from < $2 and d.valid_to > $1 and d.valid_to > now()
-		order by d.valid_from`, vf, vt, fromMemberID, tz)
+	held, err := q.SubstitutionsHeldBy(ctx, policysql.SubstitutionsHeldByParams{Tz: tz, MemberID: fromMemberID,
+		PeriodStart: pgtype.Timestamptz{Time: vf, Valid: true}, PeriodEnd: pgtype.Timestamptz{Time: vt, Valid: true}})
 	if err != nil {
 		return out, err
 	}
-	out.Warnings, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (DelegationWarning, error) {
-		var name, f, t string
-		err := r.Scan(&name, &f, &t)
+	for _, h := range held {
+		name, f, t := h.DisplayName, h.FromDate, h.ToDate
 		p := map[string]any{"name": name, "from": fmtDay(ctx, f), "to": fmtDay(ctx, t), "substitute": toName}
-		return DelegationWarning{Code: "absent_is_substitute", Params: p,
+		out.Warnings = append(out.Warnings, DelegationWarning{Code: "absent_is_substitute", Params: p,
 			Text: fromName + " sostituisce " + name + " dal " + fmtDay(ctx, f) + " al " + fmtDay(ctx, t) +
-				": in quei giorni le approvazioni di " + name + " restano a " + fromName + " e non passano a " + toName + ". Se serve, nomina un altro sostituto per " + name + "."}, err
-	})
-	if err != nil {
-		return out, err
+				": in quei giorni le approvazioni di " + name + " restano a " + fromName + " e non passano a " + toName + ". Se serve, nomina un altro sostituto per " + name + "."})
 	}
 	if out.Warnings == nil {
 		out.Warnings = []DelegationWarning{}
@@ -334,23 +326,23 @@ func (s *Service) CreateDelegation(ctx context.Context, tx pgx.Tx, actor engine.
 		out.Warnings = append(out.Warnings, *w)
 	}
 
-	var id string
-	if err := tx.QueryRow(ctx, `insert into delegations (tenant_id, from_member_id, to_member_id, scope, valid_from, valid_to, created_by, note)
-		values (app_tenant(), $1, $2, $3, greatest($4::timestamptz, now()), $5, $6, $7) returning id::text`,
-		fromMemberID, in.ToMemberID, in.Scope, day0, vt, sqlval.Nullable(actor.MemberID), sqlval.Nullable(in.Note)).Scan(&id); err != nil {
-		return out, err
-	}
-	list, err := scanDelegations(ctx, tx, `d.id = $1`, id)
+	id, err := q.InsertDelegation(ctx, policysql.InsertDelegationParams{FromMemberID: fromMemberID, ToMemberID: in.ToMemberID, Scope: in.Scope,
+		FirstDay: pgtype.Timestamptz{Time: day0, Valid: true}, ValidTo: vt,
+		CreatedBy: sqlval.OptionalString(actor.MemberID), Note: sqlval.OptionalString(in.Note)})
 	if err != nil {
 		return out, err
 	}
-	out.Delegation = list[0]
+	created, err := q.DelegationByID(ctx, policysql.DelegationByIDParams{Tz: tz, ID: id})
+	if err != nil {
+		return out, err
+	}
+	out.Delegation = delegationFromRow(policysql.AbsenceDelegationsRow(created))
 	// Nel payload solo identificativi e date (regola dell'audit): i nomi li mette l'interfaccia.
-	if err := audit.Append(ctx, tx, audit.Event{Action: "delegation.create", EntityType: "delegation", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"from_member_id": fromMemberID, "to_member_id": in.ToMemberID, "scope": in.Scope,
-			"valid_from": out.Delegation.ValidFrom.UTC().Format(time.RFC3339), "valid_to": vt.UTC().Format(time.RFC3339),
-			"from_date": out.Delegation.FromDate, "to_date": out.Delegation.ToDate}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "delegation.create", EntityType: "delegation", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		delegationAudit{FromMemberID: fromMemberID, ToMemberID: in.ToMemberID, Scope: in.Scope,
+			ValidFrom: out.Delegation.ValidFrom.UTC().Format(time.RFC3339), ValidTo: vt.UTC().Format(time.RFC3339),
+			FromDate: out.Delegation.FromDate, ToDate: out.Delegation.ToDate}); err != nil {
 		return out, err
 	}
 	err = notify.DelegationNamed(ctx, tx, notify.DelegationNotice{ActorID: actor.MemberID, FromID: fromMemberID, FromName: fromName,
@@ -365,19 +357,16 @@ func (s *Service) RevokeDelegation(ctx context.Context, tx pgx.Tx, actor engine.
 	if !isUUID(id) {
 		return engine.ErrNotFound
 	}
-	var from, to, scope, status, fromName, fromDate, toDate string
-	var vf, vt time.Time
-	err := tx.QueryRow(ctx, `select d.from_member_id::text, d.to_member_id::text, d.scope, d.valid_from, d.valid_to,
-		case when d.valid_to <= now() then 'past' when d.valid_from > now() then 'future' else 'active' end, m.display_name,
-		to_char(d.valid_from at time zone $2, 'YYYY-MM-DD'), to_char(d.valid_to at time zone $2, 'YYYY-MM-DD')
-		from delegations d join members m on m.tenant_id = d.tenant_id and m.id = d.from_member_id
-		where d.id = $1 for update of d`, id, tenantTZ(ctx, tx)).Scan(&from, &to, &scope, &vf, &vt, &status, &fromName, &fromDate, &toDate)
-	if errors.Is(err, pgx.ErrNoRows) || err == nil && fromMemberID != "" && from != fromMemberID {
+	q := policysql.New(tx)
+	d, err := q.DelegationForRevoke(ctx, policysql.DelegationForRevokeParams{ID: id, Tz: tenantTZ(ctx, tx)})
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && fromMemberID != "" && d.FromMemberID != fromMemberID {
 		return engine.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
+	from, to, scope, status, fromName, fromDate, toDate := d.FromMemberID, d.ToMemberID, d.Scope, d.Status, d.DisplayName, d.FromDate, d.ToDate
+	vf, vt := d.ValidFrom, d.ValidTo
 	if !canManageDelegations(actor, from) {
 		return engine.ErrForbidden
 	}
@@ -385,19 +374,18 @@ func (s *Service) RevokeDelegation(ctx context.Context, tx pgx.Tx, actor engine.
 	case "past":
 		return engine.InvalidCode("validation.delegation.ended", "id", "la sostituzione è già finita")
 	case "future":
-		if _, err := tx.Exec(ctx, `delete from delegations where id = $1`, id); err != nil {
+		if err := q.DeleteDelegation(ctx, id); err != nil {
 			return err
 		}
 	default:
-		if _, err := tx.Exec(ctx, `update delegations set valid_to = greatest(now(), valid_from + interval '1 microsecond') where id = $1`, id); err != nil {
+		if err := q.EndDelegationNow(ctx, id); err != nil {
 			return err
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "delegation.revoke", EntityType: "delegation", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"from_member_id": from, "to_member_id": to, "scope": scope, "was": status,
-			"valid_from": vf.UTC().Format(time.RFC3339), "valid_to": vt.UTC().Format(time.RFC3339),
-			"from_date": fromDate, "to_date": toDate}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "delegation.revoke", EntityType: "delegation", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		delegationRevokeAudit{delegationAudit: delegationAudit{FromMemberID: from, ToMemberID: to, Scope: scope,
+			ValidFrom: vf.UTC().Format(time.RFC3339), ValidTo: vt.UTC().Format(time.RFC3339), FromDate: fromDate, ToDate: toDate}, Was: status}); err != nil {
 		return err
 	}
 	return notify.DelegationRevoked(ctx, tx, notify.DelegationNotice{ActorID: actor.MemberID, FromID: from, FromName: fromName,
@@ -422,8 +410,8 @@ func delegatorName(ctx context.Context, tx pgx.Tx, from *string) (*string, error
 	if from == nil {
 		return nil, nil
 	}
-	var name string
-	if err := tx.QueryRow(ctx, `select display_name from members where id = $1`, *from).Scan(&name); err != nil {
+	name, err := policysql.New(tx).MemberDisplayName(ctx, *from)
+	if err != nil {
 		return nil, err
 	}
 	return &name, nil
@@ -437,9 +425,7 @@ func markOnBehalf(ctx context.Context, tx pgx.Tx, actor engine.Actor, items []In
 	if len(items) == 0 {
 		return items, nil
 	}
-	var has bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from delegations d where d.to_member_id = $1
-		and d.scope in ('approvals', 'all') and now() between d.valid_from and d.valid_to)`, actor.MemberID).Scan(&has); err != nil || !has {
+	if has, err := policysql.New(tx).HasActiveSubstitution(ctx, actor.MemberID); err != nil || !has {
 		return items, err
 	}
 	names := map[string]*string{}

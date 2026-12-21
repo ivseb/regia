@@ -264,6 +264,8 @@ func generatedQueries(pkg string, src []byte) bool {
 		"internal/modules/finance/internal/structuresql",
 		"internal/modules/finance/internal/allocsql",
 		"internal/modules/finance/internal/budgetsql",
+		"internal/engine/approval/internal/approvalsql",
+		"internal/engine/approval/internal/policysql",
 		"internal/modules/demand/internal/requestsql",
 		"internal/modules/demand/internal/campaignsql",
 		"internal/modules/demand/internal/planningsql":

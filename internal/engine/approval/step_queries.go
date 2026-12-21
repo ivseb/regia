@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/approval/internal/approvalsql"
 )
 
 // StepDecision è la decisione già presa sul passo da firmare.
@@ -27,31 +29,25 @@ type StepAskedBy struct {
 
 // StepAsked legge chi ha chiesto la firma; nil se l'ha chiesta la persona stessa o la richiesta non esiste.
 func StepAsked(ctx context.Context, tx pgx.Tx, requestID, memberID string) (*StepAskedBy, error) {
-	var a StepAskedBy
-	err := tx.QueryRow(ctx, `select m.display_name, coalesce(m.email, ''), rq.requested_at from approval_requests rq
-		join members m on m.tenant_id = rq.tenant_id and m.id = rq.requested_by
-		where rq.id::text = $1 and m.id::text <> $2`, requestID, memberID).Scan(&a.By, &a.Email, &a.At)
+	row, err := approvalsql.New(tx).StepAsked(ctx, approvalsql.StepAskedParams{RequestID: requestID, MemberID: memberID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
-	return &a, err
+	return &StepAskedBy{By: row.DisplayName, Email: row.Email, At: row.RequestedAt}, err
 }
 
 // StepDecided legge la decisione presa sul passo; nil se il passo aspetta ancora.
 func StepDecided(ctx context.Context, tx pgx.Tx, stepID, memberID string) (*StepDecision, error) {
-	var d StepDecision
-	var at *time.Time
-	err := tx.QueryRow(ctx, `select st.decision, coalesce(m.display_name, ''), st.decided_at, coalesce(st.comment, ''), st.decided_by is not null and st.decided_by::text = $2
-		from approval_steps st left join members m on m.tenant_id = st.tenant_id and m.id = st.decided_by
-		where st.id = $1 and st.decision <> 'pending'`, stepID, memberID).Scan(&d.Outcome, &d.By, &at, &d.Note, &d.Mine)
+	row, err := approvalsql.New(tx).StepDecided(ctx, approvalsql.StepDecidedParams{StepID: stepID, MemberID: memberID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	if at != nil {
-		d.At = *at
+	d := &StepDecision{Outcome: row.Decision, By: row.DecidedByName, Note: row.Note, Mine: row.Mine}
+	if row.DecidedAt != nil {
+		d.At = *row.DecidedAt
 	}
-	return &d, nil
+	return d, nil
 }

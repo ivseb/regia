@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/approvalsql"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 )
@@ -39,48 +40,26 @@ func (s *Service) Together(fn TogetherFunc) { s.together = fn }
 // approvato nella richiesta srcID: stesso ruolo, stesso organo, oppure la stessa persona (indicata come
 // approvatore o autrice della decisione). Restituisce chi è stato coperto e chi resta, come nomi leggibili.
 func coverSteps(ctx context.Context, tx pgx.Tx, reqID, srcID, note string) (covered, remaining []string, err error) {
-	rows, err := tx.Query(ctx, `update approval_steps n set decision = 'skipped', comment = $3
-		where n.request_id = $1 and n.decision = 'pending' and exists (
-			select 1 from approval_steps b where b.request_id = $2 and b.decision in ('approved', 'approved_with_conditions')
-			  and ((n.approver_role_key is not null and b.approver_role_key = n.approver_role_key)
-			    or (n.approver_body_id is not null and b.approver_body_id = n.approver_body_id)
-			    or (n.approver_member_id is not null and (b.approver_member_id = n.approver_member_id or b.decided_by = n.approver_member_id))))
-		returning n.id::text`, reqID, srcID, note)
+	q := approvalsql.New(tx)
+	ids, err := q.CoverSteps(ctx, approvalsql.CoverStepsParams{RequestID: reqID, SourceID: srcID, Note: note})
 	if err != nil {
 		return nil, nil, err
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
+	// Nomi leggibili dei passi coperti e di quelli che restano in attesa.
+	if covered, err = q.ApproverNamesOfSteps(ctx, ids); err != nil {
 		return nil, nil, err
 	}
-	if covered, err = coveredNames(ctx, tx, `st.id = any($1::uuid[])`, ids); err != nil {
-		return nil, nil, err
-	}
-	remaining, err = coveredNames(ctx, tx, `st.request_id = $1::uuid and st.decision = 'pending'`, reqID)
+	remaining, err = q.ApproverNamesPending(ctx, reqID)
 	return covered, remaining, err
-}
-
-// coveredNames elenca come nomi leggibili gli approvatori dei passi scelti dal filtro ($1 = ids dei passi o richiesta).
-func coveredNames(ctx context.Context, tx pgx.Tx, where string, arg any) ([]string, error) {
-	rows, err := tx.Query(ctx, `select coalesce(m.display_name, b.name, r.name, st.approver_role_key, '')
-		from approval_steps st
-		left join members m on m.tenant_id = st.tenant_id and m.id = st.approver_member_id
-		left join governance_bodies b on b.tenant_id = st.tenant_id and b.id = st.approver_body_id
-		left join roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
-		where `+where+` order by st.ordinal, st.id`, arg)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 // markTogether scrive una richiesta appena creata come chiusa insieme a un'altra catena: i passi risultano
 // «non necessari» con la nota come commento (si legge nella scheda), la cronologia e il registro dicono perché.
 func (s *Service) markTogether(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, reqID, stage, note string, steps int) error {
-	if _, err := tx.Exec(ctx, `update approval_requests set status = 'approved', closed_at = now() where id = $1`, reqID); err != nil {
+	if err := approvalsql.New(tx).ApproveRequest(ctx, reqID); err != nil {
 		return err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "approval", "requested", map[string]any{"request_id": reqID, "stage": stage, "steps": steps}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "approval", "requested", requestedActivity{RequestID: reqID, Stage: stage, Steps: steps}, nil); err != nil {
 		return err
 	}
 	return s.recordTogether(ctx, tx, actor, el.ID, reqID, stage, note)
@@ -88,23 +67,23 @@ func (s *Service) markTogether(ctx context.Context, tx pgx.Tx, actor engine.Acto
 
 func (s *Service) recordTogether(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, reqID, stage, note string) error {
 	if err := engine.AddActivity(ctx, tx, elementID, actor.MemberID, "approval", "decision",
-		map[string]any{"decision": "approved", "comment": note, "together": true}, nil); err != nil {
+		togetherActivity{Decision: "approved", Comment: note, Together: true}, nil); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "approval.together", EntityType: "approval_request", EntityID: reqID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"element_id": elementID, "stage": stage, "note": note}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "approval.together", EntityType: "approval_request", EntityID: reqID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		togetherPayload{ElementID: elementID, Stage: stage, Note: note})
 }
 
 // recordPartial dice chi è stato coperto dall'approvazione del budget e chi deve ancora decidere.
 func (s *Service) recordPartial(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, reqID, stage, note string, covered, remaining []string) error {
 	if err := engine.AddActivity(ctx, tx, elementID, actor.MemberID, "approval", "together_partial",
-		map[string]any{"request_id": reqID, "comment": note, "covered": covered, "remaining": remaining}, nil); err != nil {
+		partialActivity{RequestID: reqID, Comment: note, Covered: covered, Remaining: remaining}, nil); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "approval.together_partial", EntityType: "approval_request", EntityID: reqID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"element_id": elementID, "stage": stage, "note": note, "covered": covered, "remaining": remaining}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "approval.together_partial", EntityType: "approval_request", EntityID: reqID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		partialPayload{ElementID: elementID, Stage: stage, Note: note, Covered: covered, Remaining: remaining})
 }
 
 // CloseTogether applica l'approvazione del budget (richiesta srcID) alla richiesta di processo ancora in
@@ -113,18 +92,18 @@ func (s *Service) recordPartial(ctx context.Context, tx pgx.Tx, actor engine.Act
 // normale; altrimenti la richiesta resta in attesa degli altri. Restituisce false se non c'era nulla da
 // chiudere.
 func (s *Service) CloseTogether(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, srcID, note string) (bool, error) {
-	var reqID, stage, policyID string
-	err := tx.QueryRow(ctx, `select id::text, stage, coalesce(policy_id::text, '') from approval_requests
-		where element_id = $1 and subject = 'stage_gate' and status = 'pending' order by requested_at desc limit 1 for update`, elementID).
-		Scan(&reqID, &stage, &policyID)
+	q := approvalsql.New(tx)
+	gate, err := q.PendingStageGate(ctx, &elementID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
-	var prev *int
-	if err := tx.QueryRow(ctx, `select min(ordinal) from approval_steps where request_id = $1 and decision = 'pending'`, reqID).Scan(&prev); err != nil {
+	reqID, stage, policyID := gate.ID, gate.Stage, gate.PolicyID
+	// Senza passi in attesa il valore è 0, come l'assenza di un passo attivo.
+	prev, err := q.ActiveOrdinal(ctx, reqID)
+	if err != nil {
 		return false, err
 	}
 	covered, remaining, err := coverSteps(ctx, tx, reqID, srcID, note)
@@ -135,7 +114,7 @@ func (s *Service) CloseTogether(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return false, nil
 	}
 	if len(remaining) > 0 {
-		if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", reqID); err != nil {
+		if err := q.RefreshAssignees(ctx, reqID); err != nil {
 			return false, err
 		}
 		if err := climbBlockedSteps(ctx, tx, actor, reqID); err != nil {
@@ -144,16 +123,13 @@ func (s *Service) CloseTogether(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if err := s.recordPartial(ctx, tx, actor, elementID, reqID, stage, note, covered, remaining); err != nil {
 			return false, err
 		}
-		before := 0 // avvisa i nuovi attivi solo se il passo attivo è cambiato
-		if prev != nil {
-			before = *prev
-		}
-		return true, notify.ApprovalActive(ctx, tx, actor.MemberID, reqID, before)
+		// Avvisa i nuovi attivi solo se il passo attivo è cambiato.
+		return true, notify.ApprovalActive(ctx, tx, actor.MemberID, reqID, int(prev))
 	}
-	if _, err := tx.Exec(ctx, `update approval_requests set status = 'approved', closed_at = now() where id = $1`, reqID); err != nil {
+	if err := q.ApproveRequest(ctx, reqID); err != nil {
 		return false, err
 	}
-	if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", reqID); err != nil {
+	if err := q.RefreshAssignees(ctx, reqID); err != nil {
 		return false, err
 	}
 	if err := s.recordTogether(ctx, tx, actor, elementID, reqID, stage, note); err != nil {

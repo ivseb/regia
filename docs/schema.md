@@ -75,6 +75,8 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Nodi del budget per area, movimenti, costi, tariffe, ore valorizzate ed earned value | [allocsql](../internal/modules/finance/internal/allocsql) |
 | Budget delle richieste, versioni, trasferimenti, chiusura del periodo e restituzioni | [budgetsql](../internal/modules/finance/internal/budgetsql) |
 | Unità organizzative, categorie di costo, esercizi e importazioni della Finanza | [structuresql](../internal/modules/finance/internal/structuresql) |
+| Richieste di approvazione, passi, firme, decisioni e cose in attesa | [approvalsql](../internal/engine/approval/internal/approvalsql) |
+| Regole di approvazione, condizioni, sostituti, riassegnazioni e copertura | [policysql](../internal/engine/approval/internal/policysql) |
 | Visibilità di un elemento e ruoli | [visibilitysql](../internal/engine/internal/visibilitysql) |
 
 Installa sqlc v1.30.0 nel PATH. Imposta `PILOT_URL` con la connessione a un

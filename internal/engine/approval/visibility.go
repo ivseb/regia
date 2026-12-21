@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/approvalsql"
 )
 
 // Chi decide vede ciò che decide. Lo sponsor che approva un budget non ha
@@ -19,17 +20,15 @@ func (s *Service) StepRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !engine.IsUUID(stepID) {
 		return "", "", false, engine.ErrNotFound
 	}
-	var requestedBy, decidedBy string
-	err = tx.QueryRow(ctx, `select st.request_id::text, rq.subject, coalesce(rq.requested_by::text, ''), coalesce(st.decided_by::text, '')
-		from approval_steps st join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		where st.id = $1`, stepID).Scan(&requestID, &subject, &requestedBy, &decidedBy)
+	row, err := approvalsql.New(tx).StepRequest(ctx, stepID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", "", false, engine.ErrNotFound
 	}
 	if err != nil {
 		return "", "", false, err
 	}
-	if actor.MemberID != "" && (actor.MemberID == requestedBy || actor.MemberID == decidedBy) {
+	requestID, subject = row.RequestID, row.Subject
+	if actor.MemberID != "" && (actor.MemberID == row.RequestedBy || actor.MemberID == row.DecidedBy) {
 		return requestID, subject, true, nil
 	}
 	if AdminDecides(actor) { // decide d'ufficio: vede ciò che decide

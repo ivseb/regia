@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/policysql"
 )
 
 // «In attesa di altri»: le firme e le approvazioni che ho chiesto io e che
@@ -40,23 +41,16 @@ func (s *Service) WaitingOn(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	if actor.MemberID == "" {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `select q.id::text, coalesce(e.id::text, ''), coalesce(e.ref, ''), coalesce(e.title, q.title), q.stage, q.subject, q.requested_at, q.due_at, q.reminded_at
-		from approval_requests q
-		left join elements e on e.tenant_id = q.tenant_id and e.id = q.element_id and e.deleted_at is null
-			and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		where q.status = 'pending' and q.requested_by = $1 and (e.id is not null or (q.element_id is null and q.title <> ''))
-		order by q.requested_at limit 100`, actor.MemberID)
+	rows, err := policysql.New(tx).WaitingRequests(ctx, actor.MemberID)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (WaitingItem, error) {
-		var w WaitingItem
-		err := r.Scan(&w.RequestID, &w.ElementID, &w.ElementKey, &w.Title, &w.Stage, &w.Subject, &w.Since, &w.DueAt, &w.RemindedAt)
-		w.Overdue = w.DueAt != nil && w.DueAt.Before(time.Now())
-		return w, err
-	})
-	if err != nil {
-		return nil, err
+	now := time.Now()
+	out := make([]WaitingItem, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, WaitingItem{RequestID: r.RequestID, ElementID: r.ElementID, ElementKey: r.ElementKey, Title: r.Title,
+			Stage: r.Stage, Subject: r.Subject, Since: r.RequestedAt, DueAt: r.DueAt, RemindedAt: r.RemindedAt,
+			Overdue: r.DueAt != nil && r.DueAt.Before(now)})
 	}
 	for i := range out {
 		members, groups, bodies, err := activeAssignees(ctx, tx, out[i].RequestID)
@@ -80,9 +74,7 @@ func (s *Service) WaitingOn(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 
 // aloneInOrg: nell'organizzazione c'è una sola persona attiva, e la separazione dei passi non si applica (excludedWhy).
 func aloneInOrg(ctx context.Context, tx pgx.Tx) (bool, error) {
-	var alone bool
-	err := tx.QueryRow(ctx, `select count(*) <= 1 from members where status = 'active'`).Scan(&alone)
-	return alone, err
+	return policysql.New(tx).OnlyOneActiveMember(ctx)
 }
 
 // actorAmong dice se la persona è tra chi deve decidere: per nome, per un suo gruppo o per un organo in cui vota.
@@ -92,26 +84,13 @@ func actorAmong(ctx context.Context, tx pgx.Tx, memberID string, members, groups
 			return true, nil
 		}
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select
-		exists (select 1 from member_groups($1::uuid) g where g::text = any($2::text[]))
-		or exists (select 1 from governance_body_members bm where bm.voting and bm.member_id = $1::uuid and bm.body_id::text = any($3::text[]))
-		or exists (select 1 from governance_body_groups bg where bg.voting and bg.group_id in (select member_groups($1::uuid)) and bg.body_id::text = any($3::text[]))`,
-		memberID, groups, bodies).Scan(&ok)
-	return ok, err
+	ok, err := policysql.New(tx).ActorAmongDeciders(ctx, policysql.ActorAmongDecidersParams{MemberID: memberID, Groups: groups, Bodies: bodies})
+	return ok != nil && *ok, err
 }
 
 // deciderNames dà i nomi leggibili di persone, gruppi e organi (le persone prima, in ordine alfabetico).
 func deciderNames(ctx context.Context, tx pgx.Tx, members, groups, bodies []string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select n from (
-			select display_name n, 0 k from members where id::text = any($1)
-			union all select name, 1 from groups where id::text = any($2)
-			union all select name, 2 from governance_bodies where id::text = any($3)
-		) x order by k, n`, members, groups, bodies)
-	if err != nil {
-		return nil, err
-	}
-	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	names, err := policysql.New(tx).DeciderNames(ctx, policysql.DeciderNamesParams{Members: members, Groups: groups, Bodies: bodies})
 	if names == nil {
 		names = []string{}
 	}
@@ -125,16 +104,7 @@ func mayRemindAsProjectManager(ctx context.Context, tx pgx.Tx, memberID, element
 	if memberID == "" || elementID == "" {
 		return false, nil
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (
-		select 1 from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'documents'
-		join role_assignments sh on sh.tenant_id = r.tenant_id and sh.element_id = r.target_id
-			and assignment_active(sh.valid_from, sh.expires_at)
-		join roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id and ro.key in ('project_manager', 'pmo')
-		where r.source_id = $1
-		  and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $2))`, elementID, memberID).Scan(&ok)
-	return ok, err
+	return policysql.New(tx).ProjectManagerOfDocumented(ctx, policysql.ProjectManagerOfDocumentedParams{ElementID: elementID, MemberID: memberID})
 }
 
 // Powers dice se l'attore può sollecitare e ritirare la richiesta (per chi non legge l'elemento, come
@@ -164,7 +134,7 @@ func (s *Service) fillWho(ctx context.Context, tx pgx.Tx, reqs []RequestView) er
 			if st.Decision != "pending" || strings.Contains(st.Approver, " · ") {
 				continue
 			}
-			var label string
+			var label string // SQL testuale: approverLabelSQL è un frammento condiviso (reassign.go)
 			if err := tx.QueryRow(ctx, approverLabelSQL, st.ID).Scan(&label); err != nil {
 				return err
 			}

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/policysql"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
@@ -44,11 +45,12 @@ func setDue(ctx context.Context, tx pgx.Tx, requestID, policyID string) error {
 	if policyID == "" {
 		return nil
 	}
-	var days int
-	if err := tx.QueryRow(ctx, `select coalesce((rules->>'due_days')::int, 0) from approval_policies where id = $1`, policyID).Scan(&days); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
+	q := policysql.New(tx)
+	days, err := q.PolicyDueDays(ctx, policyID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
 		return err
 	}
 	if days <= 0 {
@@ -59,9 +61,8 @@ func setDue(ctx context.Context, tx pgx.Tx, requestID, policyID string) error {
 		cal = set.Default()
 	}
 	// Fino alla fine del giorno lavorativo di scadenza.
-	due := cal.AddWorkdays(time.Now(), days).AddDate(0, 0, 1)
-	_, err := tx.Exec(ctx, `update approval_requests set due_at = $2 where id = $1`, requestID, due)
-	return err
+	due := cal.AddWorkdays(time.Now(), int(days)).AddDate(0, 0, 1)
+	return q.SetRequestDue(ctx, policysql.SetRequestDueParams{ID: requestID, DueAt: &due})
 }
 
 // mayRemind: chi può ritirare la richiesta, o chi amministra l'iter.
@@ -87,44 +88,30 @@ func (s *Service) mayRemind(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return ok, err
 		}
 	}
-	var policyID, stage, typeKey string
-	if err := tx.QueryRow(ctx, `select coalesce(rq.policy_id::text, ''), coalesce(p.stage, ''), coalesce(et.key, '')
-		from approval_requests rq
-		left join approval_policies p on p.tenant_id = rq.tenant_id and p.id = rq.policy_id
-		left join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id
-		left join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id
-		where rq.id = $1`, w.id).Scan(&policyID, &stage, &typeKey); err != nil {
+	row, err := policysql.New(tx).RequestAdminScope(ctx, w.id)
+	if err != nil {
 		return false, err
 	}
 	scope, err := engine.LoadConfigScope(ctx, tx, actor)
 	if err != nil {
 		return false, err
 	}
-	return CanAdministerIn(scope, actor, policyID, stage, w.subject, typeKey), nil
+	return CanAdministerIn(scope, actor, row.PolicyID, row.Stage, w.subject, row.TypeKey), nil
 }
 
 // activeAssignees sono chi decide i passi attivi della richiesta: persone, gruppi e organi.
 func activeAssignees(ctx context.Context, tx pgx.Tx, requestID string) (members, groups, bodies []string, err error) {
-	err = tx.QueryRow(ctx, `select
-		coalesce(array_agg(distinct a.member_id::text) filter (where a.member_id is not null), '{}'),
-		coalesce(array_agg(distinct a.group_id::text) filter (where a.group_id is not null), '{}'),
-		coalesce(array_agg(distinct a.body_id::text) filter (where a.body_id is not null), '{}')
-		from approval_step_assignees a
-		join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id
-		where st.request_id = $1 and st.decision = 'pending'
-		  and st.ordinal = (select min(ordinal) from approval_steps where request_id = $1 and decision = 'pending')`,
-		requestID).Scan(&members, &groups, &bodies)
+	row, err := policysql.New(tx).ActiveAssignees(ctx, requestID)
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	members, groups, bodies = row.Members, row.Groups, row.Bodies
 	// I sostituti in servizio di chi decide ricevono l'avviso anche loro: possono decidere al suo posto.
-	rows, err := tx.Query(ctx, `select distinct d.to_member_id::text from delegations d
-		where d.from_member_id = any($1::uuid[]) and d.scope in ('approvals', 'all') and now() between d.valid_from and d.valid_to`, members)
+	subs, err := policysql.New(tx).ActingSubstitutes(ctx, members)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	subs, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	return append(members, subs...), groups, bodies, err
+	return append(members, subs...), groups, bodies, nil
 }
 
 // Remind manda il sollecito a chi deve decidere adesso.
@@ -157,8 +144,9 @@ func (s *Service) RemindWho(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if !ok {
 		return nil, engine.ErrForbidden
 	}
-	var last *time.Time
-	if err := tx.QueryRow(ctx, `select reminded_at from approval_requests where id = $1`, w.id).Scan(&last); err != nil {
+	q := policysql.New(tx)
+	last, err := q.LastReminder(ctx, w.id)
+	if err != nil {
 		return nil, err
 	}
 	if last != nil && time.Since(*last) < remindEvery {
@@ -168,15 +156,15 @@ func (s *Service) RemindWho(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update approval_requests set reminded_at = now() where id = $1`, w.id); err != nil {
+	if err := q.MarkReminded(ctx, w.id); err != nil {
 		return nil, err
 	}
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: w.elementID, ActorID: actor.MemberID,
-		Members: members, Groups: groups, Bodies: bodies, Payload: map[string]any{"event": "reminder", "request_id": w.id, "stage": w.stage}}); err != nil {
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: w.elementID, ActorID: actor.MemberID,
+		Members: members, Groups: groups, Bodies: bodies}, reminderNotice{Event: "reminder", RequestID: w.id, Stage: w.stage}); err != nil {
 		return nil, err
 	}
 	if w.elementID != "" {
-		if err := engine.AddActivity(ctx, tx, w.elementID, actor.MemberID, "approval", "reminded", map[string]any{"request_id": w.id, "stage": w.stage}, nil); err != nil {
+		if err := engine.AddActivity(ctx, tx, w.elementID, actor.MemberID, "approval", "reminded", requestStage{RequestID: w.id, Stage: w.stage}, nil); err != nil {
 			return nil, err
 		}
 	}
@@ -184,8 +172,8 @@ func (s *Service) RemindWho(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "approval.remind", EntityType: "approval_request", EntityID: w.id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": w.elementID, "stage": w.stage}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "approval.remind", EntityType: "approval_request", EntityID: w.id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, remindAudit{ElementID: w.elementID, Stage: w.stage}); err != nil {
 		return nil, err
 	}
 	return names, nil
@@ -242,12 +230,7 @@ func (s *Service) RunDeadlines(ctx context.Context, d *db.DB, interval time.Dura
 // CheckDeadlines manda le escalation delle approvazioni scadute in tutti i tenant.
 func (s *Service) CheckDeadlines(ctx context.Context, d *db.DB) (int, error) {
 	// Solo l'elenco dei tenant passa dal ruolo di piattaforma; il resto gira sotto RLS.
-	rows, err := d.Owner.Query(ctx, `select distinct tenant_id::text from approval_requests
-		where status = 'pending' and due_at is not null and due_at < now() and escalated_at is null`)
-	if err != nil {
-		return 0, err
-	}
-	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	tenants, err := policysql.New(d.Owner).TenantsWithOverdue(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -268,73 +251,48 @@ func (s *Service) CheckDeadlines(ctx context.Context, d *db.DB) (int, error) {
 
 // CheckDeadlinesTenant manda le escalation nel tenant della transazione; restituisce quante.
 func (s *Service) CheckDeadlinesTenant(ctx context.Context, tx pgx.Tx) (int, error) {
-	type late struct {
-		id, elementID, stage, requestedBy, policyID string
-		due                                         time.Time
-	}
-	rows, err := tx.Query(ctx, `select id::text, coalesce(element_id::text, ''), stage, coalesce(requested_by::text, ''), coalesce(policy_id::text, ''), due_at
-		from approval_requests where status = 'pending' and due_at is not null and due_at < now() and escalated_at is null
-		for update skip locked`)
-	if err != nil {
-		return 0, err
-	}
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (late, error) {
-		var l late
-		err := r.Scan(&l.id, &l.elementID, &l.stage, &l.requestedBy, &l.policyID, &l.due)
-		return l, err
-	})
+	q := policysql.New(tx)
+	list, err := q.OverdueForEscalation(ctx)
 	if err != nil {
 		return 0, err
 	}
 	for _, l := range list {
-		if _, err := tx.Exec(ctx, `update approval_requests set escalated_at = now() where id = $1`, l.id); err != nil {
+		if err := q.MarkEscalated(ctx, l.ID); err != nil {
 			return 0, err
 		}
 		// La scadenza era la fine del giorno: si mostra il giorno.
-		due := l.due.AddDate(0, 0, -1).Format("02/01/2006")
-		members, groups, bodies, err := activeAssignees(ctx, tx, l.id)
+		due := l.DueAt.AddDate(0, 0, -1).Format("02/01/2006")
+		members, groups, bodies, err := activeAssignees(ctx, tx, l.ID)
 		if err != nil {
 			return 0, err
 		}
-		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: l.elementID,
-			Members: members, Groups: groups, Bodies: bodies, Payload: map[string]any{"event": "overdue", "request_id": l.id, "stage": l.stage, "due": due}}); err != nil {
+		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: l.ElementID,
+			Members: members, Groups: groups, Bodies: bodies}, overdueNotice{Event: "overdue", RequestID: l.ID, Stage: l.Stage, Due: due}); err != nil {
 			return 0, err
 		}
-		var waiting string
-		if err := tx.QueryRow(ctx, `select coalesce(string_agg(distinct coalesce(m.display_name, g.name, b.name), ', '), '')
-			from approval_step_assignees a
-			join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id
-			left join members m on m.tenant_id = a.tenant_id and m.id = a.member_id
-			left join groups g on g.tenant_id = a.tenant_id and g.id = a.group_id
-			left join governance_bodies b on b.tenant_id = a.tenant_id and b.id = a.body_id
-			where st.request_id = $1 and st.decision = 'pending'`, l.id).Scan(&waiting); err != nil {
+		waiting, err := q.PendingDeciderNames(ctx, l.ID)
+		if err != nil {
 			return 0, err
 		}
 		// Chi ha chiesto e i responsabili dell'iter (o dell'intera area delle approvazioni): persone, gruppi e chi
 		// sta nelle unità a cui l'incarico è dato.
-		var ownerMembers, ownerGroups []string
-		if err := tx.QueryRow(ctx, `with o as (
-			select * from config_assignments
-			where area = $1 and ((kind = '' and key = '') or (kind = $2 and key = $3)))
-			select
-			coalesce((select array_agg(distinct m.id::text) from members m where m.status = 'active'
-			  and exists (select from o where o.group_id is null and assignment_held(o.member_id, null, o.holder_unit_id, m.id))), '{}'),
-			coalesce((select array_agg(distinct o.group_id::text) from o where o.group_id is not null), '{}')`,
-			engine.AreaApprovals, engine.KindApprovalPolicy, l.policyID).Scan(&ownerMembers, &ownerGroups); err != nil {
+		owners, err := q.PolicyOwners(ctx, policysql.PolicyOwnersParams{Area: engine.AreaApprovals, Kind: engine.KindApprovalPolicy, Key: l.PolicyID})
+		if err != nil {
 			return 0, err
 		}
-		if l.requestedBy != "" {
-			ownerMembers = append(ownerMembers, l.requestedBy)
+		ownerMembers := owners.Members
+		if l.RequestedBy != "" {
+			ownerMembers = append(ownerMembers, l.RequestedBy)
 		}
-		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: l.elementID,
-			Members: ownerMembers, Groups: ownerGroups, Exclude: members,
-			Payload: map[string]any{"event": "escalation", "request_id": l.id, "stage": l.stage, "due": due, "waiting": strings.TrimSpace(waiting)}}); err != nil {
+		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: l.ElementID,
+			Members: ownerMembers, Groups: owners.Groups, Exclude: members},
+			escalationNotice{Event: "escalation", RequestID: l.ID, Stage: l.Stage, Due: due, Waiting: strings.TrimSpace(waiting)}); err != nil {
 			return 0, err
 		}
-		if l.elementID == "" {
+		if l.ElementID == "" {
 			continue
 		}
-		if err := engine.AddActivity(ctx, tx, l.elementID, "", "approval", "overdue", map[string]any{"request_id": l.id, "stage": l.stage, "due": due}, nil); err != nil {
+		if err := engine.AddActivity(ctx, tx, l.ElementID, "", "approval", "overdue", overdueActivity{RequestID: l.ID, Stage: l.Stage, Due: due}, nil); err != nil {
 			return 0, err
 		}
 	}

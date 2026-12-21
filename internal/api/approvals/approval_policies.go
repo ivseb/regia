@@ -56,16 +56,16 @@ func policyJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *aut
 func (s *Server) listApprovalPolicies(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	f := approval.PolicyFilter{Process: q.Get("process"), Stage: q.Get("stage"), Area: q.Get("area")}
-	policyJSON(s, w, r, p, true, func(tx pgx.Tx) (any, error) {
+	policyJSON(s, w, r, p, true, func(tx pgx.Tx) (policyListResponse, error) {
 		items, err := s.Approvals.Policies(r.Context(), tx, shared.ActorOf(r, p), f)
-		return map[string]any{"items": items}, err
+		return policyListResponse{items}, err
 	})
 }
 
 func (s *Server) approvalPolicyApprovers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	policyJSON(s, w, r, p, true, func(tx pgx.Tx) (any, error) {
+	policyJSON(s, w, r, p, true, func(tx pgx.Tx) (policyApproversResponse, error) {
 		roles, bodies, groups, err := approval.Approvers(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"roles": roles, "bodies": bodies, "groups": groups}, err
+		return policyApproversResponse{roles, bodies, groups}, err
 	})
 }
 
@@ -76,9 +76,9 @@ func (s *Server) getApprovalPolicy(w http.ResponseWriter, r *http.Request, p *au
 }
 
 func (s *Server) approvalPolicyHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	policyJSON(s, w, r, p, true, func(tx pgx.Tx) (any, error) {
+	policyJSON(s, w, r, p, true, func(tx pgx.Tx) (policyHistoryResponse, error) {
 		items, err := s.Approvals.PolicyHistory(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
-		return map[string]any{"items": items}, err
+		return policyHistoryResponse{items}, err
 	})
 }
 

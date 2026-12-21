@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/approvalsql"
 	"regia/internal/platform/audit"
 )
 
@@ -31,24 +32,21 @@ func (s *Service) ReopenStep(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if reason == "" {
 		return engine.Required("reason", "scrivi perché correggi la decisione: resta nella storia")
 	}
-	var reqID, elementID, reqStatus, decision, subject, stage, policyID string
-	var ordinal int
-	err := tx.QueryRow(ctx, `select st.request_id, coalesce(rq.element_id::text, ''), rq.status, st.decision, st.ordinal, rq.subject, rq.stage,
-		coalesce(rq.policy_id::text, '')
-		from approval_steps st join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		where st.id = $1 for update of st, rq`, stepID).Scan(&reqID, &elementID, &reqStatus, &decision, &ordinal, &subject, &stage, &policyID)
+	q := approvalsql.New(tx)
+	locked, err := q.LockStepForDecision(ctx, stepID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
+	reqID, elementID, reqStatus, decision, subject, stage, policyID := locked.RequestID, locked.ElementID, locked.Status, locked.Decision, locked.Subject, locked.Stage, locked.PolicyID
+	ordinal := locked.Ordinal
 	if decision == "pending" || decision == "skipped" {
 		return engine.InvalidCode("validation.approval.reopen_not_decided", "step", "il passo non è stato deciso: non c'è niente da correggere")
 	}
-	var later bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from approval_steps where request_id = $1 and ordinal > $2
-		and decision not in ('pending', 'skipped'))`, reqID, ordinal).Scan(&later); err != nil {
+	later, err := q.HasLaterDecided(ctx, approvalsql.HasLaterDecidedParams{RequestID: reqID, Ordinal: ordinal})
+	if err != nil {
 		return err
 	}
 	if later {
@@ -84,41 +82,36 @@ func (s *Service) ReopenStep(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 				back = cur
 			}
 		}
-		if _, err := tx.Exec(ctx, `update approval_requests set status = 'pending', closed_at = null where id = $1`, reqID); err != nil {
+		if err := q.ReopenRequest(ctx, reqID); err != nil {
 			return err
 		}
 		if decision == "rejected" || decision == "deferred" {
 			// I passi saltati dal rifiuto o dal rinvio tornano in attesa.
-			if _, err := tx.Exec(ctx, `update approval_steps set decision = 'pending' where request_id = $1 and decision = 'skipped' and ordinal >= $2`,
-				reqID, ordinal); err != nil {
+			if err := q.RestoreSkippedSteps(ctx, approvalsql.RestoreSkippedStepsParams{RequestID: reqID, Ordinal: ordinal}); err != nil {
 				return err
 			}
 		}
 	default:
 		return engine.InvalidCode("validation.approval.reopen_closed", "step", "la richiesta è stata ritirata o annullata: non c'è niente da correggere")
 	}
-	if _, err := tx.Exec(ctx, `update approval_steps set decision = 'pending', comment = null, conditions = null, decided_by = null,
-		decided_at = null, meeting_id = null where id = $1`, stepID); err != nil {
+	if err := q.ClearStepDecision(ctx, stepID); err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, `delete from approval_conditions where step_id = $1`, stepID)
+	removed, err := q.DeleteStepConditions(ctx, stepID)
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", reqID); err != nil {
+	if err := q.RefreshAssignees(ctx, reqID); err != nil {
 		return err
 	}
 	if elementID != "" {
-		added := map[string]any{"request_id": reqID, "stage": stage, "decision": decision, "reason": reason}
-		if back != "" {
-			added["to"] = back
-		}
+		added := reopenedActivity{RequestID: reqID, Stage: stage, Decision: decision, Reason: reason, To: back}
 		if err := engine.AddActivity(ctx, tx, elementID, actor.MemberID, "approval", "reopened", added, nil); err != nil {
 			return err
 		}
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "approval.reopen", EntityType: "approval_step", EntityID: stepID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"request_id": reqID, "element_id": elementID, "decision": decision, "request_status": reqStatus,
-			"reason": reason, "back_to": back, "conditions_removed": tag.RowsAffected()}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "approval.reopen", EntityType: "approval_step", EntityID: stepID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		reopenPayload{RequestID: reqID, ElementID: elementID, Decision: decision, RequestStatus: reqStatus,
+			Reason: reason, BackTo: back, ConditionsRemoved: removed})
 }

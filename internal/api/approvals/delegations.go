@@ -37,9 +37,9 @@ func (s *Server) checkDelegation(w http.ResponseWriter, r *http.Request, p *auth
 	if !ok {
 		return
 	}
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (delegationCheckResponse, error) {
 		ws, err := s.Approvals.CheckDelegation(r.Context(), tx, shared.ActorOf(r, p), member, r.URL.Query().Get("to"))
-		return map[string]any{"warnings": ws}, err
+		return delegationCheckResponse{ws}, err
 	})
 }
 

@@ -37,7 +37,7 @@ func (s *Server) openApprovals(w http.ResponseWriter, r *http.Request, p *auth.P
 		s.EngineError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, openApprovalsResponse{items})
 }
 
 func (s *Server) withdrawApproval(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -71,7 +71,7 @@ func (s *Server) remindApproval(w http.ResponseWriter, r *http.Request, p *auth.
 	if to == nil {
 		to = []string{}
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"to": to})
+	shared.WriteJSON(w, http.StatusOK, remindResponse{to})
 }
 
 func (s *Server) reassignStep(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

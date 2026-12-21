@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/approvalsql"
 )
 
 // Un passo che nessuno può fare.
@@ -58,10 +59,9 @@ func stepGaps(ctx context.Context, tx pgx.Tx, typeID string, p Policy) ([]Change
 	if typeID == "" {
 		return nil, nil
 	}
-	var open int
-	if err := tx.QueryRow(ctx, `select count(*) from elements e
-		where e.type_id = $1 and e.deleted_at is null and e.process_version_id is not null
-		  and not exists (select 1 from options o where o.tenant_id = e.tenant_id and o.id = e.state_id and o.category in ('done', 'cancelled'))`, typeID).Scan(&open); err != nil {
+	q := approvalsql.New(tx)
+	open, err := q.OpenElementsOfType(ctx, typeID)
+	if err != nil {
 		return nil, err
 	}
 	out := []Change{}
@@ -90,7 +90,7 @@ func stepGaps(ctx context.Context, tx pgx.Tx, typeID string, p Policy) ([]Change
 					name = a.Group + a.Body + a.Member
 				}
 				out = append(out, Change{"step_without_people", map[string]any{
-					"rule": ri + 1, "step": si + 1, "name": name, "kind": approverKind(a), "id": a.Group + a.Body + a.Member, "count": open,
+					"rule": ri + 1, "step": si + 1, "name": name, "kind": approverKind(a), "id": a.Group + a.Body + a.Member, "count": int(open),
 				}})
 			}
 		}
@@ -111,21 +111,20 @@ func approverKind(a Approver) string {
 
 // approverEmpty: la persona non è attiva, l'organo non ha membri votanti attivi, il gruppo non ha membri attivi.
 func approverEmpty(ctx context.Context, tx pgx.Tx, a Approver) (bool, error) {
-	var n int
+	q := approvalsql.New(tx)
+	var n int64
 	var err error
 	switch {
 	case a.Group != "":
-		err = tx.QueryRow(ctx, `select count(*) from group_effective_members($1::uuid) gm(member_id)
-			join members m on m.id = gm.member_id and m.status = 'active'`, a.Group).Scan(&n)
+		n, err = q.ActiveGroupMembers(ctx, a.Group)
 	case a.Body != "":
 		id, e := resolveBody(ctx, tx, a.Body)
 		if e != nil || id == "" {
 			return true, e
 		}
-		err = tx.QueryRow(ctx, `select count(*) from body_effective_members($1::uuid) bm
-			join members m on m.id = bm.member_id and m.status = 'active' where bm.voting`, id).Scan(&n)
+		n, err = q.ActiveBodyVoters(ctx, id)
 	default:
-		err = tx.QueryRow(ctx, `select count(*) from members where id::text = $1 and status = 'active'`, a.Member).Scan(&n)
+		n, err = q.IsActiveMember(ctx, a.Member)
 	}
 	return n == 0, err
 }

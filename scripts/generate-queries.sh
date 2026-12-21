@@ -11,7 +11,7 @@ if [ "${1:-}" = --check ]; then
 fi
 if [ "$#" -eq 0 ]; then
     set -- requestsql campaignsql planningsql visibilitysql itemssql suppliersql changesql projectsql \
-        allocsql budgetsql structuresql
+        allocsql budgetsql structuresql approvalsql policysql
 fi
 # Verificare anche i file rimasti dopo la rimozione di una query. In modalità
 # di controllo si confronta il codice senza riscrivere il worktree.
@@ -24,6 +24,7 @@ for name do
         itemssql|suppliersql|changesql|projectsql) dir="internal/modules/projects/internal/$name" ;;
         allocsql|budgetsql|structuresql) dir="internal/modules/finance/internal/$name" ;;
         visibilitysql) dir="internal/engine/internal/$name" ;;
+        approvalsql|policysql) dir="internal/engine/approval/internal/$name" ;;
         *) echo "$name" >&2; exit 1 ;;
     esac
     export_queries=false

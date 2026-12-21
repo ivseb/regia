@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/approvalsql"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
@@ -164,11 +165,7 @@ func (s *Service) onTransition(ctx context.Context, tx pgx.Tx, ev engine.Transit
 
 // policyFor trova la politica attiva per la fase (o la chiave) e il tipo dell'elemento; nil se non c'è.
 func policyFor(ctx context.Context, tx pgx.Tx, stage, typeID string) (string, *Policy, error) {
-	var policyID string
-	var raw []byte
-	err := tx.QueryRow(ctx, `select id, rules from approval_policies
-		where active and stage = $1 and (type_id = $2 or type_id is null)
-		order by type_id nulls last limit 1`, stage, typeID).Scan(&policyID, &raw)
+	row, err := approvalsql.New(tx).PolicyForStage(ctx, approvalsql.PolicyForStageParams{Stage: stage, TypeID: typeID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil, nil
 	}
@@ -176,10 +173,10 @@ func policyFor(ctx context.Context, tx pgx.Tx, stage, typeID string) (string, *P
 		return "", nil, err
 	}
 	var p Policy
-	if err := json.Unmarshal(raw, &p); err != nil {
+	if err := json.Unmarshal(row.Rules, &p); err != nil {
 		return "", nil, err
 	}
-	return policyID, &p, nil
+	return row.ID, &p, nil
 }
 
 func (s *Service) open(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
@@ -298,16 +295,19 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, el 
 // nasce approvata, nessuno viene avvisato e restituisce closed; altrimenti prosegue con i passi rimasti.
 func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, policyID, stage, subject string,
 	amount *int64, rule Rule, tg Together) (reqID string, closed bool, err error) {
-	var version *int
+	q := approvalsql.New(tx)
+	var version *int32
 	if subject == "kb_document" {
-		var strict bool
-		if err := tx.QueryRow(ctx, `select exists(select 1 from responsibility_rules where rules->>'controlled_docs'='true')`).Scan(&strict); err != nil {
+		strict, err := q.HasControlledDocs(ctx)
+		if err != nil {
 			return "", false, err
 		}
 		if strict {
-			if e := tx.QueryRow(ctx, "select version from kb_pages where element_id=$1", el.ID).Scan(&version); e != nil {
+			v, e := q.PageVersion(ctx, el.ID)
+			if e != nil {
 				return "", false, e
 			}
+			version = &v
 			var review, sign bool
 			for _, step := range rule.Steps {
 				for _, a := range step.Approvers {
@@ -333,9 +333,8 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	reqID = db.NewID()
 	// policy_version: la versione in vigore, così alla chiusura valgono le regole di adesso (policies.go).
-	if _, err := tx.Exec(ctx, `insert into approval_requests (tenant_id, id, element_id, policy_id, stage, subject, amount_cents, requested_by, policy_version, title, controlled_version)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, (select version from approval_policies where id = $3), $8,$9)`,
-		reqID, sqlval.Nullable(el.ID), sqlval.Nullable(policyID), stage, subject, amount, sqlval.Nullable(actor.MemberID), looseTitle(el), version); err != nil {
+	if err := q.InsertRequest(ctx, approvalsql.InsertRequestParams{ID: reqID, ElementID: sqlval.OptionalString(el.ID), PolicyID: sqlval.OptionalString(policyID),
+		Stage: stage, Subject: subject, AmountCents: amount, RequestedBy: sqlval.OptionalString(actor.MemberID), Title: looseTitle(el), ControlledVersion: version}); err != nil {
 		return "", false, err
 	}
 	for i, st := range rule.Steps {
@@ -361,11 +360,7 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			var groupID *string
 			if a.Group != "" {
 				// Un gruppo senza membri attivi lascerebbe la richiesta ferma.
-				var name string
-				var n int
-				err := tx.QueryRow(ctx, `select g.name, (select count(*) from group_effective_members(g.id) gm(member_id)
-					join members m on m.tenant_id = g.tenant_id and m.id = gm.member_id and m.status = 'active')
-					from groups g where g.id::text = $1`, a.Group).Scan(&name, &n)
+				grp, err := q.GroupActiveMembers(ctx, a.Group)
 				if errors.Is(err, pgx.ErrNoRows) {
 					return "", false, engine.InvalidCode("validation.approval.group_gone", "approval",
 						"il gruppo che deve decidere non c'è più: cambia chi approva in «Chi approva»")
@@ -373,9 +368,9 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 				if err != nil {
 					return "", false, err
 				}
-				if n == 0 {
-					return "", false, engine.InvalidParams("validation.approval.group_empty", "approval", map[string]any{"group": name},
-						"il gruppo «%s» non ha membri attivi: aggiungili in «Persone e gruppi» o cambia chi approva in «Chi approva»", name)
+				if grp.Active == 0 {
+					return "", false, engine.InvalidParams("validation.approval.group_empty", "approval", map[string]any{"group": grp.Name},
+						"il gruppo «%s» non ha membri attivi: aggiungili in «Persone e gruppi» o cambia chi approva in «Chi approva»", grp.Name)
 				}
 				groupID = &a.Group
 			}
@@ -393,11 +388,10 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 					return "", false, roleMissing(el, a.Role, name)
 				}
 			}
-			if _, err := tx.Exec(ctx, `insert into approval_steps (tenant_id, id, request_id, ordinal, parallel_group,
-				approver_member_id, approver_body_id, approver_role_key, approver_group_id, mode, review_exclusions,
-				approver_level, approver_level_unit_id) values (app_tenant(), $1, $2, $3, $3, $4, $5, $6, $7, $8, $9::text[]::uuid[], $10, $11)`,
-				db.NewID(), reqID, i+1, sqlval.Nullable(a.Member), bodyID, sqlval.Nullable(a.Role), groupID, stepMode(st), st.excluded,
-				sqlval.Nullable(level.Level), sqlval.Nullable(level.UnitID)); err != nil {
+			mode := stepMode(st)
+			if err := q.InsertStep(ctx, approvalsql.InsertStepParams{ID: db.NewID(), RequestID: reqID, Ordinal: int16(i + 1),
+				MemberID: sqlval.OptionalString(a.Member), BodyID: bodyID, RoleKey: sqlval.OptionalString(a.Role), GroupID: groupID, Mode: &mode,
+				Exclusions: st.excluded, Level: sqlval.OptionalString(level.Level), UnitID: sqlval.OptionalString(level.UnitID)}); err != nil {
 				return "", false, err
 			}
 		}
@@ -419,7 +413,7 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := setDue(ctx, tx, reqID, policyID); err != nil {
 		return "", false, err
 	}
-	if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", reqID); err != nil {
+	if err := q.RefreshAssignees(ctx, reqID); err != nil {
 		return "", false, err
 	}
 	if err := climbBlockedSteps(ctx, tx, actor, reqID); err != nil {
@@ -429,11 +423,7 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return "", false, err
 	}
 	if len(s.opened) > 0 && el.ID != "" {
-		rows, err := tx.Query(ctx, `select distinct approver_body_id::text from approval_steps where request_id = $1 and approver_body_id is not null`, reqID)
-		if err != nil {
-			return "", false, err
-		}
-		bodies, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		bodies, err := q.RequestBodies(ctx, reqID)
 		if err != nil {
 			return "", false, err
 		}
@@ -446,16 +436,16 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 	}
 	if el.ID != "" {
-		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "approval", "requested", map[string]any{"request_id": reqID, "stage": stage, "steps": len(rule.Steps)}, nil); err != nil {
+		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "approval", "requested", requestedActivity{RequestID: reqID, Stage: stage, Steps: len(rule.Steps)}, nil); err != nil {
 			return "", false, err
 		}
 	}
-	payload := map[string]any{"element_id": sqlval.Nullable(el.ID), "stage": stage, "amount_cents": amount}
+	payload := openPayload{ElementID: sqlval.OptionalString(el.ID), Stage: stage, AmountCents: amount}
 	if subject != "stage_gate" {
-		payload["subject"] = subject
+		payload.Subject = subject
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "approval.open", EntityType: "approval_request", EntityID: reqID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "approval.open", EntityType: "approval_request", EntityID: reqID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 		return "", false, err
 	}
 	if el.ID == "" {
@@ -645,15 +635,16 @@ func excludedWhy(ctx context.Context, tx pgx.Tx, stepID, memberID string) (strin
 	}
 	// In un'organizzazione con una sola persona attiva (per esempio un laboratorio personale) non c'è
 	// nessun altro a cui lasciare la decisione: la separazione non si applica.
-	var attivi int
-	if err := tx.QueryRow(ctx, `select count(*) from members where status = 'active'`).Scan(&attivi); err != nil {
+	attivi, err := approvalsql.New(tx).CountActiveMembers(ctx)
+	if err != nil {
 		return "", err
 	}
 	if attivi <= 1 {
 		return "", nil
 	}
 	var why string
-	err := tx.QueryRow(ctx, `select x.why from (`+excludedQuery()+`) x(member_id, why) where x.member_id = $2
+	// SQL testuale: il testo si compone a runtime con le query dei preparatori registrati dai moduli (RegisterPreparers).
+	err = tx.QueryRow(ctx, `select x.why from (`+excludedQuery()+`) x(member_id, why) where x.member_id = $2
 		order by x.why = 'decided' desc limit 1`, stepID, memberID).Scan(&why)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
@@ -698,6 +689,7 @@ func mayDecideWhy(ctx context.Context, tx pgx.Tx, stepID, memberID string) (bool
 
 // delegatorsFor: chi, tra quelli che possono decidere il passo, ha delegato oggi le approvazioni al membro.
 func delegatorsFor(ctx context.Context, tx pgx.Tx, stepID, memberID string) ([]string, error) {
+	// SQL testuale: compone candidatesSQL, condiviso con altri file e non esprimibile come query sqlc.
 	rows, err := tx.Query(ctx, `select distinct d.from_member_id::text from delegations d
 		where d.to_member_id = $2 and d.scope in ('approvals', 'all') and now() between d.valid_from and d.valid_to
 		  and d.from_member_id in (`+candidatesSQL+`) order by 1`, stepID, memberID)
@@ -711,6 +703,7 @@ func delegatorsFor(ctx context.Context, tx pgx.Tx, stepID, memberID string) ([]s
 // separazione dei passi (mayDecideWhy): serve anche a dire chi vede la richiesta.
 func mayDecideRaw(ctx context.Context, tx pgx.Tx, stepID, memberID string) (bool, *string, error) {
 	var direct bool
+	// SQL testuale: compone candidatesSQL, condiviso con altri file e non esprimibile come query sqlc.
 	if err := tx.QueryRow(ctx, `select exists (select 1 from (`+candidatesSQL+`) c(member_id) where c.member_id = $2)`, stepID, memberID).Scan(&direct); err != nil {
 		return false, nil, err
 	}
@@ -747,12 +740,7 @@ type DecideInput struct {
 // meetingAuthority: il passo è assegnato all'organo della seduta e l'attore ne è
 // presidente o segretario.
 func meetingAuthority(ctx context.Context, tx pgx.Tx, stepID, meetingID, memberID string) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from approval_steps st
-		join meetings m on m.tenant_id = st.tenant_id and m.id = $2 and m.body_id = st.approver_body_id
-		join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
-		where st.id = $1 and $3::uuid in (b.chair_id, b.secretary_id))`, stepID, meetingID, memberID).Scan(&ok)
-	return ok, err
+	return approvalsql.New(tx).MeetingAuthority(ctx, approvalsql.MeetingAuthorityParams{StepID: stepID, MeetingID: meetingID, MemberID: memberID})
 }
 
 // Yours: il passo tocca a chi guarda. Lo è anche quello che un amministratore decide d'ufficio perché ha chiesto lui
@@ -783,19 +771,17 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 	default:
 		return engine.InvalidValue("decision", "decisione non valida")
 	}
-	var reqID, elementID, reqStatus, stepDecision, policyID, subject, requestedBy, stage, mode string
-	var everyone bool
-	var ordinal int
-	err := tx.QueryRow(ctx, `select st.request_id, coalesce(rq.element_id::text, ''), rq.status, st.decision, st.ordinal, coalesce(rq.policy_id::text, ''), rq.subject,
-		coalesce(rq.requested_by::text, ''), rq.stage, coalesce(st.mode, ''), (st.approver_role_key is not null)
-		from approval_steps st join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		where st.id = $1 for update of st, rq`, stepID).Scan(&reqID, &elementID, &reqStatus, &stepDecision, &ordinal, &policyID, &subject, &requestedBy, &stage, &mode, &everyone)
+	q := approvalsql.New(tx)
+	locked, err := q.LockStepForDecision(ctx, stepID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
+	reqID, elementID, reqStatus, stepDecision, policyID := locked.RequestID, locked.ElementID, locked.Status, locked.Decision, locked.PolicyID
+	subject, requestedBy, stage, mode, everyone := locked.Subject, locked.RequestedBy, locked.Stage, locked.Mode, locked.Everyone
+	ordinal := int(locked.Ordinal)
 	if reqStatus != "pending" || stepDecision != "pending" {
 		return ErrNotPending
 	}
@@ -803,10 +789,11 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 		// Senza un elemento le condizioni non si leggerebbero da nessuna parte.
 		return engine.InvalidCode("validation.approval.no_conditions", "decision", "questa approvazione non si può condizionare: approva, oppure respingi e scrivi perché")
 	}
-	var active int
-	if err := tx.QueryRow(ctx, `select min(ordinal) from approval_steps where request_id = $1 and decision = 'pending'`, reqID).Scan(&active); err != nil {
+	activeOrdinal, err := q.ActiveOrdinal(ctx, reqID)
+	if err != nil {
 		return err
 	}
+	active := int(activeOrdinal)
 	if ordinal != active {
 		return ErrNotYourTurn
 	}
@@ -850,6 +837,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 		if in.Comment == "" {
 			who := ""
 			if why == "" { // se l'attore è tra chi decide, «al posto di …» farebbe il suo nome
+				// SQL testuale: approverLabelSQL è una costante condivisa con il file della riassegnazione.
 				if err := tx.QueryRow(ctx, approverLabelSQL, stepID).Scan(&who); err != nil {
 					return err
 				}
@@ -878,8 +866,8 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 			return err
 		}
 	}
-	if _, err := tx.Exec(ctx, `update approval_steps set decision = $2, comment = $3, conditions = $4, decided_by = $5, decided_at = now(), meeting_id = $6
-		where id = $1`, stepID, in.Decision, sqlval.Nullable(in.Comment), sqlval.Nullable(in.Conditions), actor.MemberID, sqlval.Nullable(in.MeetingID)); err != nil {
+	if err := q.RecordDecision(ctx, approvalsql.RecordDecisionParams{StepID: stepID, Decision: in.Decision, Comment: sqlval.OptionalString(in.Comment),
+		Conditions: sqlval.OptionalString(in.Conditions), DecidedBy: &actor.MemberID, MeetingID: sqlval.OptionalString(in.MeetingID)}); err != nil {
 		return err
 	}
 	if err := writeConditions(ctx, tx, actor, reqID, stepID, requestedBy, conds); err != nil {
@@ -899,30 +887,16 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 			return err
 		}
 	}
-	payload := map[string]any{"request_id": reqID, "step_id": stepID, "decision": in.Decision}
-	if len(conds) > 0 {
-		payload["conditions"] = len(conds)
-	}
-	if onBehalfOf != nil {
-		payload["on_behalf_of"] = *onBehalfOf
-	}
-	if in.MeetingID != "" {
-		payload["meeting_id"] = in.MeetingID
-	}
-	if byAdmin {
-		payload["by_admin"] = true
-	}
+	payload := decisionPayload{RequestID: reqID, StepID: stepID, Decision: in.Decision, Conditions: len(conds), OnBehalfOf: onBehalfOf,
+		MeetingID: in.MeetingID, ByAdmin: byAdmin}
 	if elementID != "" {
-		added := map[string]any{"decision": in.Decision, "comment": in.Comment, "conditions": in.Conditions}
-		if byAdmin {
-			added["by_admin"] = true
-		}
+		added := decisionActivity{Decision: in.Decision, Comment: in.Comment, Conditions: in.Conditions, ByAdmin: byAdmin}
 		if err := engine.AddActivity(ctx, tx, elementID, actor.MemberID, "approval", "decision", added, nil); err != nil {
 			return err
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "approval.decision", EntityType: "approval_step", EntityID: stepID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "approval.decision", EntityType: "approval_step", EntityID: stepID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 		return err
 	}
 
@@ -931,26 +905,24 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 	switch in.Decision {
 	case "rejected", "deferred":
 		outcome = in.Decision
-		if _, err := tx.Exec(ctx, `update approval_steps set decision = 'skipped' where request_id = $1 and decision = 'pending'`, reqID); err != nil {
+		if err := q.SkipPendingSteps(ctx, reqID); err != nil {
 			return err
 		}
 	default:
 		if mode == ModeAny {
 			// «ne basta uno»: la prima firma chiude il passo, gli altri approvatori dello stesso passo non servono più.
-			if _, err := tx.Exec(ctx, `update approval_steps set decision = 'skipped' where request_id = $1 and ordinal = $2 and id <> $3 and decision = 'pending'`, reqID, ordinal, stepID); err != nil {
+			if err := q.SkipOtherAlternatives(ctx, approvalsql.SkipOtherAlternativesParams{RequestID: reqID, Ordinal: int16(ordinal), StepID: stepID}); err != nil {
 				return err
 			}
 		}
-		var pending int
-		var withConditions bool
-		if err := tx.QueryRow(ctx, `select count(*) filter (where decision = 'pending'), bool_or(decision = 'approved_with_conditions')
-			from approval_steps where request_id = $1`, reqID).Scan(&pending, &withConditions); err != nil {
+		tally, err := q.StepTally(ctx, reqID)
+		if err != nil {
 			return err
 		}
-		if pending > 0 {
+		if tally.Pending > 0 {
 			// Se il gruppo di passi corrente è concluso si attiva il successivo, e i suoi
 			// assegnatari ricevono la notifica.
-			if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", reqID); err != nil {
+			if err := q.RefreshAssignees(ctx, reqID); err != nil {
 				return err
 			}
 			if err := climbBlockedSteps(ctx, tx, actor, reqID); err != nil {
@@ -959,17 +931,17 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 			return notify.ApprovalActive(ctx, tx, actor.MemberID, reqID, active)
 		}
 		outcome = "approved"
-		if withConditions {
+		if tally.WithConditions {
 			outcome = "approved_with_conditions"
 		}
 	}
-	if _, err := tx.Exec(ctx, `update approval_requests set status = $2, closed_at = now() where id = $1`, reqID, outcome); err != nil {
+	if err := q.CloseRequest(ctx, approvalsql.CloseRequestParams{ID: reqID, Status: outcome}); err != nil {
 		return err
 	}
 	if err := notify.ResolveApproval(ctx, tx, reqID, ""); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", reqID); err != nil {
+	if err := q.RefreshAssignees(ctx, reqID); err != nil {
 		return err
 	}
 	return s.finish(ctx, tx, actor, reqID, elementID, policyID, subject, outcome, in.Comment)
@@ -1070,131 +1042,56 @@ type RequestView struct {
 
 // ForElement elenca le richieste di approvazione di un elemento, la più recente prima.
 func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string) ([]RequestView, error) {
-	return s.views(ctx, tx, actor, "rq.element_id = $1", elementID, elementID)
+	rows, err := approvalsql.New(tx).RequestsOfElement(ctx, &elementID)
+	if err != nil {
+		return nil, err
+	}
+	return s.views(ctx, tx, actor, rows, elementID)
 }
 
 // ForRequest è la richiesta con i suoi passi, per chi la mostra fuori da un elemento (i trasferimenti tra aree); nil se
 // non c'è o se è legata a un elemento.
 func (s *Service) ForRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID string) (*RequestView, error) {
-	l, err := s.views(ctx, tx, actor, "rq.id = $1 and rq.element_id is null", requestID, "")
+	rows, err := approvalsql.New(tx).LooseRequest(ctx, requestID)
+	if err != nil {
+		return nil, err
+	}
+	reqs := make([]requestRow, len(rows))
+	for i, r := range rows {
+		reqs[i] = requestRow(r)
+	}
+	l, err := s.views(ctx, tx, actor, reqs, "")
 	if err != nil || len(l) == 0 {
 		return nil, err
 	}
 	return &l[0], nil
 }
 
-// views legge le richieste che rispettano la condizione, con chi decide e cosa può fare chi guarda.
-func (s *Service) views(ctx context.Context, tx pgx.Tx, actor engine.Actor, where, arg, elementID string) ([]RequestView, error) {
-	rows, err := tx.Query(ctx, `select rq.id, rq.stage, rq.status, rq.amount_cents, rq.requested_at, rq.closed_at, rq.subject, coalesce(rq.requested_by::text, ''),
-		m.display_name, rq.due_at, rq.reminded_at
-		from approval_requests rq left join members m on m.tenant_id = rq.tenant_id and m.id = rq.requested_by
-		where `+where+` order by rq.requested_at desc`, arg)
-	if err != nil {
-		return nil, err
-	}
+// requestRow è la riga di una richiesta come la leggono ForElement e ForRequest.
+type requestRow = approvalsql.RequestsOfElementRow
+
+// views completa le richieste lette con chi decide e cosa può fare chi guarda.
+func (s *Service) views(ctx context.Context, tx pgx.Tx, actor engine.Actor, rows []requestRow, elementID string) ([]RequestView, error) {
 	selfRequested := map[string]bool{} // separazione dei compiti: chi ha chiesto non decide
 	subjects, requesters := map[string]string{}, map[string]string{}
-	reqs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (RequestView, error) {
-		var v RequestView
-		var by string
-		err := r.Scan(&v.ID, &v.Stage, &v.Status, &v.AmountCents, &v.RequestedAt, &v.ClosedAt, &v.Subject, &by, &v.RequestedBy, &v.DueAt, &v.RemindedAt)
-		selfRequested[v.ID] = s.separate[v.Subject] && by != "" && by == actor.MemberID
-		subjects[v.ID], requesters[v.ID] = v.Subject, by
+	reqs := make([]RequestView, 0, len(rows))
+	for _, r := range rows {
+		v := RequestView{ID: r.ID, Stage: r.Stage, Status: r.Status, AmountCents: r.AmountCents, RequestedAt: r.RequestedAt, ClosedAt: r.ClosedAt,
+			Subject: r.Subject, RequestedBy: r.RequestedBy, DueAt: r.DueAt, RemindedAt: r.RemindedAt}
+		selfRequested[v.ID] = s.separate[v.Subject] && r.RequestedByID != "" && r.RequestedByID == actor.MemberID
+		subjects[v.ID], requesters[v.ID] = v.Subject, r.RequestedByID
 		v.Overdue = v.Status == "pending" && v.DueAt != nil && v.DueAt.Before(time.Now())
-		return v, err
-	})
-	if err != nil {
-		return nil, err
+		reqs = append(reqs, v)
 	}
 	for i := range reqs {
-		rows, err := tx.Query(ctx, `
-			select st.id, st.ordinal,
-			       coalesce(m.display_name, b.name, 'Gruppo ' || ag0.name, coalesce(r.name, st.approver_role_key) || coalesce(' · ' || (
-			         select string_agg(coalesce(am.display_name, 'gruppo ' || ag.name), ', ' order by coalesce(am.display_name, ag.name))
-			         from approval_step_assignees a
-			         left join members am on am.tenant_id = a.tenant_id and am.id = a.member_id
-			         left join groups ag on ag.tenant_id = a.tenant_id and ag.id = a.group_id
-			         where a.tenant_id = st.tenant_id and a.step_id = st.id), '')),
-			       st.decision, st.comment, st.conditions, d.display_name, st.decided_at,
-			       coalesce(b.inline_decision, true), coalesce(st.approver_level_from, ''), fu.name
-			from approval_steps st
-			left join org_units fu on fu.tenant_id = st.tenant_id and fu.id = st.approver_level_from_unit_id
-			left join members m on m.tenant_id = st.tenant_id and m.id = st.approver_member_id
-			left join governance_bodies b on b.tenant_id = st.tenant_id and b.id = st.approver_body_id
-			left join roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
-			left join groups ag0 on ag0.tenant_id = st.tenant_id and ag0.id = st.approver_group_id
-			left join members d on d.tenant_id = st.tenant_id and d.id = st.decided_by
-			where st.request_id = $1 order by st.ordinal, st.id`, reqs[i].ID)
+		steps, err := stepViews(ctx, tx, actor, reqs[i], elementID, selfRequested[reqs[i].ID])
 		if err != nil {
-			return nil, err
-		}
-		steps, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (StepView, error) {
-			var v StepView
-			err := r.Scan(&v.ID, &v.Ordinal, &v.Approver, &v.Decision, &v.Comment, &v.Conditions, &v.DecidedBy, &v.DecidedAt, &v.InlineDecision,
-				&v.ClimbedFrom, &v.ClimbedFromUnit)
-			return v, err
-		})
-		if err != nil {
-			return nil, err
-		}
-		if reqs[i].Status == "pending" {
-			active := 0
-			for _, st := range steps {
-				if st.Decision == "pending" && (active == 0 || st.Ordinal < active) {
-					active = st.Ordinal
-				}
-			}
-			for j := range steps {
-				if steps[j].Decision == "pending" && elementID != "" {
-					steps[j].Eligible, err = pendingSigners(ctx, tx, steps[j].ID)
-					if err != nil {
-						return nil, err
-					}
-				}
-				if steps[j].Decision == "pending" && steps[j].Ordinal == active {
-					ok, from, why, err := mayDecideWhy(ctx, tx, steps[j].ID, actor.MemberID)
-					if err != nil {
-						return nil, err
-					}
-					steps[j].CanDecide = ok && !selfRequested[reqs[i].ID]
-					steps[j].NotYou = why
-					if ok && selfRequested[reqs[i].ID] {
-						steps[j].NotYou = ExcludedRequested
-					}
-					if steps[j].CanDecide {
-						if steps[j].OnBehalfOf, err = delegatorName(ctx, tx, from); err != nil {
-							return nil, err
-						}
-					} else if AdminDecides(actor) {
-						// Decisione d'ufficio (Decide): l'interfaccia lo dice prima di far decidere.
-						steps[j].CanDecide, steps[j].ByAdmin = true, true
-					}
-				}
-			}
-		}
-		if err := fillSignatures(ctx, tx, actor, steps); err != nil {
 			return nil, err
 		}
 		reqs[i].Steps = steps
 	}
-	// Nessun comando di firma per un perimetro non più valido. Il ritiro
-	// resta disponibile a chi ha inviato la richiesta e agli amministratori.
-	if elementID != "" && len(reqs) > 0 {
-		var stale bool
-		if err := tx.QueryRow(ctx, `select exists(select from changes where element_id=$1 and scope_review<>'')`, elementID).Scan(&stale); err != nil {
-			return nil, err
-		}
-		if stale {
-			for i := range reqs {
-				if reqs[i].Status == "pending" && reqs[i].Stage == "In autorizzazione" {
-					for j := range reqs[i].Steps {
-						st := &reqs[i].Steps[j]
-						st.CanDecide = false
-						st.ByAdmin = false
-					}
-				}
-			}
-		}
+	if err := staleScope(ctx, tx, reqs, elementID); err != nil {
+		return nil, err
 	}
 	if err := s.fillWithdraw(ctx, tx, actor, reqs, subjects, requesters, elementID); err != nil {
 		return nil, err
@@ -1247,62 +1144,22 @@ func (s *Service) ChangeInbox(ctx context.Context, tx pgx.Tx, actor engine.Actor
 }
 
 func (s *Service) assignedInbox(ctx context.Context, tx pgx.Tx, actor engine.Actor, changesOnly bool) ([]InboxItem, error) {
-	rows, err := tx.Query(ctx, `
-		with who as (
-			select $1::uuid as member_id
-			union
-			select d.from_member_id from delegations d
-			where d.to_member_id = $1 and d.scope in ('approvals', 'all') and now() between d.valid_from and d.valid_to
-		),
-		mine as (
-			select a.step_id from approval_step_assignees a where a.member_id in (select member_id from who)
-			union
-			select a.step_id from approval_step_assignees a
-			where a.group_id in (select member_groups(w.member_id) from who w)
-			union
-			select a.step_id from approval_step_assignees a
-			where a.body_id in (select bm.body_id from governance_body_members bm where bm.voting and bm.member_id in (select member_id from who)
-				union select bg.body_id from governance_body_groups bg where bg.voting and bg.group_id in (select member_groups(w.member_id) from who w))
-		)
-		select st.id, coalesce(e.id::text, ''), coalesce(e.ref, ''), coalesce(e.title, tm.display_name, rq.title), rq.stage, rq.amount_cents, rq.requested_at,
-		       rq.element_id is null or coalesce((select b.inline_decision from governance_bodies b where b.tenant_id = st.tenant_id and b.id = st.approver_body_id), true),
-		       rq.subject, rq.timesheet_member_id::text, to_char(rq.timesheet_week, 'YYYY-MM-DD'), coalesce(et.key, ''), x.excluded
-		from mine
-		join approval_steps st on st.id = mine.step_id and st.decision = 'pending'
-			and not exists (select 1 from approval_step_signatures sg where sg.step_id = st.id and sg.member_id = $1::uuid)
-		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
-		-- separazione dei passi, salvo che nell'organizzazione ci sia una sola persona attiva; chi amministra
-		-- li riceve lo stesso e li decide d'ufficio (ByAdmin)
-		cross join lateral (select ((select count(*) from members where status = 'active') > 1 and (rq.requested_by is not distinct from $1::uuid
-			or exists (select 1 from approval_steps o where o.tenant_id = st.tenant_id and o.request_id = st.request_id and o.id <> st.id
-				and o.decided_by = $1::uuid and o.meeting_id is null and o.decision not in ('pending', 'skipped')))) as excluded) x
-		left join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id
-		left join members tm on tm.tenant_id = rq.tenant_id and tm.id = rq.timesheet_member_id
-		where (not x.excluded or $2) and ((e.id is not null and conf_can_see(e.confidential_root_id, $1::uuid)) or rq.element_id is null)
-		  -- la variazione di un progetto chiuso o annullato non ha più oggetto: torna se il progetto si riapre
-		  and not (rq.subject = 'change_request' and e.resolved_at is not null)
-          and not (et.key='change' and rq.stage='In autorizzazione'
-           and exists(select from changes ch where ch.element_id=e.id and ch.scope_review<>''))
-          and (not $3::boolean or et.key='change')
-		order by rq.requested_at,st.id
-		limit case when $3 then null else 500 end`, actor.MemberID, AdminDecides(actor) && !changesOnly, changesOnly)
+	rows, err := approvalsql.New(tx).AssignedInbox(ctx, approvalsql.AssignedInboxParams{MemberID: actor.MemberID,
+		IncludeExcluded: AdminDecides(actor) && !changesOnly, ChangesOnly: changesOnly})
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[InboxItem])
-	if err != nil {
-		return nil, err
+	out := make([]InboxItem, len(rows))
+	for i, r := range rows {
+		out[i] = InboxItem{StepID: r.StepID, ElementID: r.ElementID, ElementKey: r.ElementKey, Title: r.Title, Stage: r.Stage, AmountCents: r.AmountCents,
+			RequestedAt: r.RequestedAt, InlineDecision: r.InlineDecision, ApprovalSubject: r.Subject, TimesheetMember: r.TimesheetMember,
+			TimesheetWeek: r.TimesheetWeek, ElementType: r.ElementType, ByAdmin: r.Excluded}
 	}
 	if out, err = withoutPrepared(ctx, tx, actor, out); err != nil {
 		return nil, err
 	}
 	if out, err = markOnBehalf(ctx, tx, actor, out); err != nil {
 		return nil, err
-	}
-	if out == nil {
-		out = []InboxItem{}
 	}
 	return out, nil
 }

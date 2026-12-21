@@ -26,17 +26,11 @@ func (s *Server) inbox(w http.ResponseWriter, r *http.Request, p *auth.Principal
 		s.EngineError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, inboxResponse{Items: items})
 }
 
 func (s *Server) decide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Decision   string `json:"decision"`
-		Comment    string `json:"comment"`
-		Conditions string `json:"conditions"`
-		// Le condizioni una per una, con responsabile e scadenza.
-		ConditionItems []approval.ConditionInput `json:"condition_items"`
-	}
+	var in decideRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}

@@ -66,6 +66,8 @@ func (s *Service) Open(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Op
 	if err != nil {
 		return nil, err
 	}
+	// SQL testuale: la query incolla i frammenti condivisi approverLabelSQL e candidatesSQL, riscrivendo il
+	// parametro del passo (inner), e sqlc non compone frammenti a runtime.
 	rows, err := tx.Query(ctx, `
 		select q.id::text, coalesce(e.id::text, ''), coalesce(e.ref, ''), coalesce(e.title, tm.display_name, q.title), q.stage, q.subject,
 		       q.amount_cents, q.requested_at, rb.display_name, q.due_at, q.reminded_at,
