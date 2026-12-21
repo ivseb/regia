@@ -4,10 +4,305 @@ run:
 linters:
   default: standard # errcheck, govet, ineffassign, staticcheck, unused
   enable:
+    - depguard
     - funlen
     - gocyclo
     - unconvert
   settings:
+    depguard:
+      rules:
+        # Ogni divieto vale anche nelle prove e nei sottopacchetti. Il suffisso $
+        # indica il pacchetto esatto e la barra limita i prefissi ai suoi discendenti.
+        commands:
+          files: ["${base-path}/internal/{api,modules,engine,platform}/**"]
+          deny:
+            - pkg: regia/cmd$
+            - pkg: regia/cmd/
+              desc: I comandi assemblano i servizi e non si importano dagli strati interni.
+        http:
+          files: ["${base-path}/internal/{modules,engine,platform}/**"]
+          deny:
+            - pkg: regia/internal/api$
+            - pkg: regia/internal/api/
+              desc: Il dominio e la piattaforma non dipendono dai gestori HTTP.
+        domain:
+          files: ["${base-path}/internal/{engine,platform}/**"]
+          deny:
+            - pkg: regia/internal/modules$
+            - pkg: regia/internal/modules/
+              desc: Il nucleo e la piattaforma non dipendono dai singoli moduli.
+        engine-children:
+          files: ["${base-path}/internal/platform/**"]
+          deny:
+            - pkg: regia/internal/engine/
+        engine:
+          files:
+            - "${base-path}/internal/platform/**"
+            # La creazione dell’organizzazione prepara le relazioni e i prefissi dei riferimenti.
+            - "!${base-path}/internal/platform/tenant/tenant.go"
+            # Le autorizzazioni dei ruoli usano RoleCaps e la sua serializzazione nel nucleo.
+            - "!${base-path}/internal/platform/admin/security.go"
+          deny:
+            - pkg: regia/internal/engine$
+              desc: La piattaforma non dipende dal nucleo.
+
+        # Ogni pacchetto sorgente con eccezioni ha una regola sotto. Per i restanti,
+        # comprese le nuove cartelle, il divieto si applica senza eccezioni.
+        # In modalità lax un permesso più specifico prevale sul prefisso vietato.
+        other-modules:
+          deny: &moduleImports
+            - pkg: regia/internal/modules/
+              desc: Verifica il confine del modulo e motiva ogni dipendenza necessaria.
+          files:
+            - "${base-path}/internal/modules/**"
+            - "!${base-path}/internal/modules/access/*.go"
+            - "!${base-path}/internal/modules/change/*.go"
+            - "!${base-path}/internal/modules/changemodel/*.go"
+            - "!${base-path}/internal/modules/continuity/*.go"
+            - "!${base-path}/internal/modules/demand/*.go"
+            - "!${base-path}/internal/modules/demandproject/*.go"
+            - "!${base-path}/internal/modules/devsecops/**"
+            - "!${base-path}/internal/modules/docplan/*.go"
+            - "!${base-path}/internal/modules/finance/*.go"
+            - "!${base-path}/internal/modules/grc/*.go"
+            - "!${base-path}/internal/modules/importer/*.go"
+            - "!${base-path}/internal/modules/knowledge/*.go"
+            - "!${base-path}/internal/modules/privacy/*.go"
+            - "!${base-path}/internal/modules/problems/*.go"
+            - "!${base-path}/internal/modules/projects/*.go"
+            - "!${base-path}/internal/modules/regulated/*.go"
+            - "!${base-path}/internal/modules/report/*.go"
+            - "!${base-path}/internal/modules/requirements/*.go"
+            - "!${base-path}/internal/modules/risk/*.go"
+            - "!${base-path}/internal/modules/sectest/*.go"
+            - "!${base-path}/internal/modules/sendback/*.go"
+            - "!${base-path}/internal/modules/testmgmt/*.go"
+            - "!${base-path}/internal/modules/todo/*.go"
+        access:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/access/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/grc$ # Le revisioni degli accessi producono evidenze automatiche per i controlli.
+            - regia/internal/modules/identityrules$ # Il giro periodico revoca gli incarichi non confermati entro la scadenza.
+        change:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/change/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/changemodel$ # Il cambio deve rispettare le condizioni e la finestra del modello.
+            - regia/internal/modules/devsecops$ # Il piano collega rilasci e autorizzazioni al fascicolo del cambio.
+            - regia/internal/modules/governance$ # La chiusura del cambio verifica lo stato del riesame successivo.
+        changemodel:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/changemodel/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/governance$ # Le revoche dei modelli entrano nell’ordine del giorno e ne ricevono la decisione.
+        continuity:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/continuity/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/grc$ # Le prove di continuità alimentano le evidenze automatiche dei controlli.
+            - regia/internal/modules/problems$ # Il registro dei problemi deve riconoscere i rilievi delle prove di continuità.
+        demand:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/demand/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/governance$ # Una richiesta della campagna può entrare nell’ordine del giorno della riunione.
+            - regia/internal/modules/portfolio$ # Il censimento della campagna usa la graduatoria del portafoglio.
+        demandproject:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/demandproject/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/demand$ # Il processo congela i dati della richiesta e ne usa i campi e la fase di approvazione.
+            - regia/internal/modules/docplan$ # Il processo adatta le righe del piano documentale del progetto.
+            - regia/internal/modules/projects$ # La richiesta apre il progetto e ne segue le tranche e l’avanzamento.
+            - regia/internal/modules/regulated$ # Il processo verifica il campo di dimensionamento previsto per le richieste regolamentate.
+            - regia/internal/modules/reviews$ # Le transizioni aprono le revisioni previste dal processo.
+
+        # I connettori e gli scenari usano il proprio modulo. Le dipendenze
+        # esterne del pacchetto radice non si estendono ai sottopacchetti.
+        devsecops:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/devsecops/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/devsecops$
+            - regia/internal/modules/devsecops/
+            - regia/internal/modules/architecture$ # Il catalogo dei rilasci collega le applicazioni ai componenti e ai beni del catalogo.
+            - regia/internal/modules/deadlines$ # Le deroghe sulle vulnerabilità e i piani di rimedio usano le classi di scadenza.
+            - regia/internal/modules/grc$ # Le certificazioni e le decisioni dei controlli di rilascio producono evidenze automatiche.
+            - regia/internal/modules/requirements$ # La pipeline verifica i requisiti e il controllo del rilascio segnala quelli mancanti.
+        devsecops-internal:
+          list-mode: lax
+          files:
+            - "${base-path}/internal/modules/devsecops/**"
+            - "!${base-path}/internal/modules/devsecops/*.go"
+            - "!${base-path}/internal/modules/devsecops/connectors/github/*.go"
+            - "!${base-path}/internal/modules/devsecops/scenarios/*.go"
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/devsecops$
+            - regia/internal/modules/devsecops/
+        devsecops-scenarios:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/devsecops/scenarios/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/devsecops$
+            - regia/internal/modules/devsecops/
+            - regia/internal/modules/architecture$ # Gli scenari di esempio creano i beni a cui fanno capo le applicazioni.
+        github:
+          list-mode: lax
+          files:
+            - "${base-path}/internal/modules/devsecops/connectors/github/*.go"
+            - "!${base-path}/internal/modules/devsecops/connectors/github/discovery_test.go"
+            - "!${base-path}/internal/modules/devsecops/connectors/github/discovery_public_test.go"
+            - "!${base-path}/internal/modules/devsecops/connectors/github/discovery_quality_test.go"
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/devsecops$
+            - regia/internal/modules/devsecops/
+            - regia/internal/modules/architecture$ # La modifica delle sorgenti autorizza anche chi può scrivere nel catalogo.
+        github-discovery-tests:
+          list-mode: lax
+          files:
+            - "${base-path}/internal/modules/devsecops/connectors/github/discovery_test.go"
+            - "${base-path}/internal/modules/devsecops/connectors/github/discovery_public_test.go"
+            - "${base-path}/internal/modules/devsecops/connectors/github/discovery_quality_test.go"
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/devsecops$
+            - regia/internal/modules/devsecops/
+            - regia/internal/modules/discovery$ # Le prove delle ricerche nel codice usano gli argomenti estratti dalle domande.
+
+        docplan:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/docplan/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/knowledge$ # Il piano crea e sincronizza le pagine e ne rispetta versioni e blocchi di modifica.
+            - regia/internal/modules/projects$ # Il piano collega i documenti ai prodotti attesi dal progetto e segnala le mancanze.
+        finance:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/finance/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/work$ # L’importazione delle ore interpreta le durate e verifica che la giornata sia aperta.
+        grc:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/grc/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/deadlines$ # Il calendario comune mostra le scadenze delle evidenze dei controlli.
+        importer:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/importer/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/architecture$ # L’importazione crea i team nel catalogo organizzativo.
+            - regia/internal/modules/collab$ # I file da importare usano l’archivio e le regole sui nomi degli allegati.
+            - regia/internal/modules/finance$ # Al termine dell’importazione le ore registrate vengono valorizzate.
+            - regia/internal/modules/work$ # Le attività importate richiedono spazi di squadra, chiavi e ordinamento.
+        knowledge:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/knowledge/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/collab$ # Le pagine e le discussioni risolvono le menzioni e ne preparano gli estratti.
+        privacy:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/privacy/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/architecture$ # La valutazione individua le applicazioni che trattano dati personali.
+        problems:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/problems/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/work$ # Le azioni correttive hanno bisogno dello spazio di lavoro della squadra.
+        projects:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/projects/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/devsecops$ # Il quadro della qualità riporta le vulnerabilità ancora aperte.
+            - regia/internal/modules/finance$ # Costi e tranche usano i permessi finanziari e la valuta dell’organizzazione.
+            - regia/internal/modules/planning$ # Il piano e le simulazioni calcolano date e dipendenze fra attività.
+            - regia/internal/modules/work$ # Il progetto registra gli spazi e ricava l’avanzamento dai pacchetti di lavoro.
+        regulated:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/regulated/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/changemodel$ # La configurazione predispone i modelli di cambio e le relative finestre.
+            - regia/internal/modules/deadlines$ # La configurazione crea le classi di scadenza per requisiti, vulnerabilità e piani.
+            - regia/internal/modules/devsecops$ # La configurazione imposta i criteri di rilascio e le regole sulle vulnerabilità.
+            - regia/internal/modules/docplan$ # La configurazione applica il pacchetto del piano documentale.
+            - regia/internal/modules/governance$ # La configurazione pubblica le disponibilità delle riunioni.
+            - regia/internal/modules/projects$ # La configurazione definisce le fasi dei progetti e le regole delle modifiche.
+            - regia/internal/modules/requirements$ # La configurazione legge e applica il pacchetto dei requisiti.
+            - regia/internal/modules/reviews$ # La configurazione installa i modelli di revisione del processo.
+            - regia/internal/modules/sectest$ # La configurazione stabilisce la frequenza dei test di sicurezza.
+            - regia/internal/modules/testmgmt$ # La configurazione imposta i criteri di uscita dal collaudo e i limiti sui difetti.
+        report:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/report/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/demand$ # Il portale precompila le richieste e le collega alle campagne aperte.
+            - regia/internal/modules/finance$ # I prospetti economici rispettano la valuta e i permessi di lettura finanziaria.
+            - regia/internal/modules/planning$ # Le viste del progetto riportano il piano e i carichi di lavoro.
+        requirements:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/requirements/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/deadlines$ # Le deroghe sui requisiti usano classi, scadenze e rinnovi.
+            - regia/internal/modules/reviews$ # L’inizializzazione dei requisiti registra le revisioni necessarie al processo.
+        risk:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/risk/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/changemodel$ # Il registro collega gli incidenti al cambio che li ha causati.
+            - regia/internal/modules/deadlines$ # Il calendario comune mostra riesami dei rischi e scadenze dei trattamenti.
+            - regia/internal/modules/privacy$ # Un incidente che coinvolge dati personali richiede l’avviso al responsabile della protezione dei dati.
+        sectest:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/sectest/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/deadlines$ # Il calendario comune mostra i test di sicurezza in scadenza.
+            - regia/internal/modules/devsecops$ # I rilievi manuali dei test entrano nel registro delle vulnerabilità.
+            - regia/internal/modules/requirements$ # La registrazione dei test di sicurezza riceve il servizio dei requisiti.
+        sendback:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/sendback/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/finance$ # Il ritorno al proponente mostra l’anteprima e registra gli effetti sul bilancio.
+            - regia/internal/modules/projects$ # Il ritorno verifica il tipo di progetto e il permesso di pianificazione.
+        testmgmt:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/testmgmt/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/deadlines$ # Le condizioni di collaudo in scadenza entrano nel calendario comune.
+            - regia/internal/modules/devsecops/connectors/alm$ # L’importazione dei collaudi riusa la configurazione e la normalizzazione degli stati ALM.
+            - regia/internal/modules/devsecops/connectors/alm/almapi$ # La lettura delle prove ALM usa il client e le sue interrogazioni per identificativo.
+        todo:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/todo/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/demand$ # Le attività di bilancio distinguono le richieste già presentate.
+            - regia/internal/modules/report$ # Il contesto delle decisioni usa le impostazioni del portale dei report.
     staticcheck:
       # Le correzioni suggerite (QF) e le regole di stile sui messaggi d'errore in inglese non si applicano:
       # i messaggi sono in italiano e spesso finiscono con un punto.

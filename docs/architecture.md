@@ -1,10 +1,10 @@
 # Architettura del codice
 
-Questa pagina serve a chi apre il repository per la prima volta: dove sta cosa, come passa una richiesta, dove si aggiunge una funzione. Le regole di scrittura sono in [AGENTS.md](../AGENTS.md); i dettagli di ogni funzione in [development.md](development.md).
+Per trovare il codice di una funzione, parti dalla [mappa delle aree](#mappa-delle-aree). Per seguire una scrittura dalla rotta alla query puoi leggere [come si crea una richiesta Demand](#creare-una-richiesta-demand) o [come si firma un passo di approvazione](#firmare-un-passo-di-approvazione). Le regole di scrittura sono in [AGENTS.md](../AGENTS.md) e gli approfondimenti in [development.md](development.md).
 
 ## In una frase
 
-Regia è un solo binario Go (`cmd/regia`) che contiene il server HTTP, le migrazioni del database e il frontend React già compilato. I dati stanno in PostgreSQL; ogni organizzazione (tenant) è isolata dalla sicurezza a livello di riga (RLS) del database.
+Regia è un solo binario Go (`cmd/regia`) che contiene il server HTTP, le migrazioni del database e il frontend React già compilato. PostgreSQL isola i dati delle organizzazioni (tenant) con la sicurezza a livello di riga (RLS).
 
 ## Cartelle
 
@@ -12,7 +12,7 @@ Regia è un solo binario Go (`cmd/regia`) che contiene il server HTTP, le migraz
 cmd/regia          avvio del server e comandi di amministrazione (tenant, member, backup, …); con il tag devtools anche «dev» e «bench»
 cmd/regia-ci       comando per le pipeline dei clienti (solo libreria standard)
 internal/api       HTTP: rotte, decodifica, permessi, risposte
-internal/modules   un pacchetto per area funzionale: regole e query
+internal/modules   una cartella per area funzionale con regole e query
 internal/engine    nucleo comune: elementi, tipi, processi, transizioni, campi, query, approvazioni, notifiche
 internal/ai        fornitori dei modelli, budget, strumenti dell'assistente
 internal/platform  infrastruttura: db, auth, rbac, audit, i18n, config, tenant, backup
@@ -30,23 +30,152 @@ scripts            generatori (i18n, contrasto) e dati di prova
 
 ## Strati e dipendenze
 
-```
+```text
 cmd → api → modules → engine → platform
 ```
 
-Le dipendenze vanno solo in questo verso. Un modulo non importa `internal/api`; il nucleo non importa i moduli. Quando il nucleo deve chiamare un modulo (per esempio per sapere chi ha preparato l'oggetto di un'approvazione) il modulo si registra all'avvio con una funzione (`approval.RegisterPreparers`, `Register(eng, ap)`).
+La freccia indica la direzione degli import Go. Un pacchetto può usare direttamente uno strato più in basso. Per esempio, un gestore HTTP apre una transazione con `platform/db` e la passa al modulo.
 
-- **`internal/api`** traduce HTTP in chiamate: legge il corpo, controlla il permesso, apre la transazione dell'organizzazione e restituisce JSON. Il codice nuovo non scrive SQL qui: lo mette nel modulo. Esistono ancora endpoint con SQL nel pacchetto api; si spostano quando li si tocca.
-- **`internal/modules/<area>`** contiene le regole di un'area: validazioni, stati, query. Ogni modulo espone `Register` (servizio) e, se serve, `Provision` (dati iniziali di una nuova organizzazione).
-- **`internal/engine`** è ciò che tutti i moduli usano: elementi con tipo, processo e campi; transizioni; il linguaggio di ricerca; le approvazioni (`engine/approval`) e le notifiche (`engine/notify`).
-- **`internal/platform`** non sa nulla del dominio.
+- L’[avvio del server](../cmd/regia/serve.go) e la [costruzione dell’API](../internal/api/server.go) collegano i servizi. I lavori periodici chiamano i servizi anche senza passare da HTTP.
+- Lo [strato HTTP](../internal/api) raccoglie rotte, decodifica, controlli di accesso e risposte. Le nuove query vanno nel modulo competente. [Le eccezioni SQL](../scripts/api-sql-allowlist.json) indicano quali gestori interrogano ancora il database direttamente.
+- I [moduli](../internal/modules) contengono le regole e le query di ciascuna area. Alcuni pacchetti espongono funzioni, altri costruiscono un servizio con `New` o lo collegano al nucleo con `Register`. Dove presente, `Provision` prepara i dati iniziali dell’organizzazione.
+- Il [nucleo](../internal/engine) gestisce elementi, campi, processi, passaggi di fase e ricerca. Comprende [approvazioni](../internal/engine/approval), [notifiche](../internal/engine/notify) e [webhook](../internal/engine/webhooks). I moduli registrano le proprie regole nel nucleo. Per esempio, [`finance.Register`](../internal/modules/finance/finance.go) usa `approval.Service.OnClose` per applicare le decisioni sul budget. Il nucleo può così richiamare la finanza senza importarla.
+- La [piattaforma](../internal/platform) fornisce database, identità, permessi, registro, configurazione, traduzioni e osservabilità. Due file importano il nucleo in senso inverso. [`admin/security.go`](../internal/platform/admin/security.go) legge e scrive le capacità dei ruoli con `engine.RoleCaps`. [`tenant/tenant.go`](../internal/platform/tenant/tenant.go) prepara le relazioni di base e i prefissi dei riferimenti con `EnsureBaseRelations` e `EnsureRefPrefixes`.
+- L’[assistente](../internal/ai) riceve le chiamate dall’API e usa il nucleo, la piattaforma e i moduli `architecture`, `collab`, `devsecops`, `finance`, `grc`, `knowledge`, `projects`, `reviews`, `risk` e `work`.
+
+## Misurare la struttura
+
+Dalla radice del repository, `go run ./scripts/structure` mostra per ogni pacchetto i file, le righe, le mappe e le chiamate SQL. Con `-json` mostra anche le singole funzioni lunghe, le dipendenze, le esclusioni del linter e i simboli senza commento. Per capire una variazione confronta i risultati sul ramo di partenza e sul ramo di lavoro.
+
+Il [comando di misura](../scripts/structure) analizza la sintassi dei file Go in `cmd`, `internal` e `migrations`, compresi quelli con il tag `devtools`. Le prove contribuiscono solo agli import e alle direttive `nolint`.
+
+| Misura | Criterio e limite |
+|---|---|
+| Dimensione | Righe fisiche e file per pacchetto. I due massimi fra tutti i pacchetti possono solo diminuire. Ogni file oltre 600 righe ha anche un limite proprio. |
+| Funzioni e metodi | Il resoconto conta le dichiarazioni con corpo oltre 80 e 200 righe fisiche, poi applica il criterio di `funlen`. Esclude la prima e l’ultima riga e sottrae i commenti interni, uno per commento anche se è su più righe. Sopra 80 il limite è per singola funzione o metodo. |
+| Mappe | Ogni occorrenza sintattica di `map[string]any` nel pacchetto, anche in un tipo o in un valore letterale. |
+| SQL testuale | Ogni chiamata che passa il testo al driver, anche se la query arriva da una variabile. Per i lotti conta `Queue`, una volta per chiamata. Il [riconoscimento](../scripts/structure/sql.go) usa il nome del metodo, gli argomenti e, per i casi ambigui, le dichiarazioni locali. Può non riconoscere chiamate indirette o tipi dichiarati altrove. Il [controllo specifico HTTP](../scripts/check-api-sql.mjs) copre anche operazioni senza testo SQL. |
+| Dipendenze | Una coppia per area di origine e destinazione, più il numero di import per coppia di pacchetti in aree diverse. Gli import verso uno strato superiore sono vincolati al file. |
+| Esclusioni | Numero di direttive `nolint` per file e per linter. |
+| Documentazione | Ogni funzione, metodo, tipo, variabile o costante esportati senza un commento di documentazione. Conta anche il commento di un gruppo di dichiarazioni. |
+
+Il controllo ordinario di lunghezza e complessità in `make lint` usa le differenze da `LINT_BASE`. Perciò le funzioni preesistenti fuori soglia possono superarlo. Il [registro dei massimi](../scripts/structure/limits.json) copre anche il codice invariato. Se una misura scende, esegui `go run ./scripts/structure -update` e includi il registro nella modifica. Il comando rifiuta gli aumenti. Sia `make check` sia la CI confrontano il registro anche con quello del riferimento Git, così alzare un limite a mano non basta per superare la verifica.
+
+[Depguard](../.golangci.yml) verifica gli strati sull’intero albero e indica il motivo di ogni dipendenza fra moduli ammessa. L’autorizzazione vale per il pacchetto sorgente indicato e per la destinazione precisa. Per creare i primi sottopacchetti comunicanti di un modulo occorre dichiarare nella sua regola il prefisso del modulo stesso. Le nuove cartelle senza regola non possono importare pacchetti di `internal/modules`.
+
+## Mappa delle aree
+
+Ogni riga corrisponde a una cartella di `internal/modules`. Per seguire una funzione parti dalla seconda colonna. Per capire che cosa può cambiare se modifichi un pacchetto, cercane il nome nella terza colonna delle altre righe.
+
+La mappa comprende **45 aree e 61 dipendenze dirette** tra aree. Ogni sottopacchetto conta per la propria area. Per esempio, un import di un connettore da parte di `testmgmt` compare come dipendenza da `devsecops`. Più import fra le stesse due aree contano una volta. Il trattino indica che il codice di produzione non importa altre aree. Restano fuori dal conteggio il nucleo, la piattaforma, le prove e i collegamenti tramite funzioni registrate o tabelle condivise.
+
+Le aree del codice e i moduli attivabili in un’organizzazione hanno scopi diversi. Per sapere quale opzione abilita una rotta consulta il [contratto delle rotte](#contratto-delle-rotte). Per esempio, il contratto assegna le decisioni di approvazione a `core`. Il servizio si trova in `engine/approval`.
+
+### Demand e portafoglio
+
+| Area | Responsabilità | Altre aree importate |
+| --- | --- | --- |
+| [`discovery`](../internal/modules/discovery) | Evidenze, proposte e stime che precedono una richiesta | — |
+| [`guided`](../internal/modules/guided) | Bozze, collaboratori e suggerimenti per la stesura di una richiesta | — |
+| [`demand`](../internal/modules/demand) | Richieste, stime, sponsor e campagne di raccolta | `governance`, `portfolio` |
+| [`reviews`](../internal/modules/reviews) | Valutazioni, team valutatori, questionari e tempi di risposta | — |
+| [`portfolio`](../internal/modules/portfolio) | Schede di valutazione, graduatoria e scenari di portafoglio | — |
+| [`governance`](../internal/modules/governance) | Organi, sedute, decisioni e verbali | — |
+| [`planning`](../internal/modules/planning) | Piano delle richieste, dipendenze, roadmap e carico dei team | — |
+| [`report`](../internal/modules/report) | Rapporti di avanzamento, indicatori e cruscotto di portafoglio | `demand`, `finance`, `planning` |
+| [`todo`](../internal/modules/todo) | Attività personali, richieste ferme e decisioni in attesa | `demand`, `report` |
+
+### Progetti, lavoro e documenti
+
+| Area | Responsabilità | Altre aree importate |
+| --- | --- | --- |
+| [`programs`](../internal/modules/programs) | Programmi, unità coinvolte e incarichi | — |
+| [`projects`](../internal/modules/projects) | Progetti, fasi, piano di lavoro e modifiche al piano approvato | `devsecops`, `finance`, `planning`, `work` |
+| [`docplan`](../internal/modules/docplan) | Documenti richiesti in ogni fase del progetto, autori e approvazioni | `knowledge`, `projects` |
+| [`work`](../internal/modules/work) | Spazi di lavoro, Epic, Story, lavagne e sprint | — |
+| [`testmgmt`](../internal/modules/testmgmt) | Casi e cicli di test, collaudo, riserve e importazione da ALM | `deadlines`, `devsecops` |
+| [`finance`](../internal/modules/finance) | Budget, plafond dell’esercizio, costi e chiusura dei periodi | `work` |
+| [`sendback`](../internal/modules/sendback) | Rinvio del progetto alla richiesta e restituzione del budget residuo | `finance`, `projects` |
+| [`collab`](../internal/modules/collab) | Commenti, menzioni, allegati e osservatori sugli elementi | — |
+| [`knowledge`](../internal/modules/knowledge) | Pagine, versioni, documenti controllati e revisioni periodiche | `collab` |
+| [`views`](../internal/modules/views) | Viste salvate e condivise degli elenchi | — |
+
+### Applicazioni, modifiche e sicurezza
+
+| Area | Responsabilità | Altre aree importate |
+| --- | --- | --- |
+| [`architecture`](../internal/modules/architecture) | Catalogo di applicazioni, dipendenze e analisi d’impatto | — |
+| [`change`](../internal/modules/change) | Change di esercizio, piano, autorizzazione e riesame | `changemodel`, `devsecops`, `governance` |
+| [`changemodel`](../internal/modules/changemodel) | Catalogo e approvazione dei modelli di change standard | `governance` |
+| [`devsecops`](../internal/modules/devsecops) | Connettori, pipeline, vulnerabilità, gate di rilascio e rilasci | `architecture`, `deadlines`, `grc`, `requirements` |
+| [`sectest`](../internal/modules/sectest) | Verifiche di sicurezza, rilievi e riverifiche | `deadlines`, `devsecops`, `requirements` |
+| [`requirements`](../internal/modules/requirements) | Requisiti, prescrizioni, evidenze, verifiche e deroghe | `deadlines`, `reviews` |
+| [`problems`](../internal/modules/problems) | Creazione e collegamento del lavoro di rimedio del team | `work` |
+| [`deadlines`](../internal/modules/deadlines) | Classi e coda comune delle scadenze di deroghe e rimedi | — |
+
+### Rischi e conformità
+
+| Area | Responsabilità | Altre aree importate |
+| --- | --- | --- |
+| [`risk`](../internal/modules/risk) | Rischi, fornitori ICT, contratti, incidenti e notifiche normative | `changemodel`, `deadlines`, `privacy` |
+| [`privacy`](../internal/modules/privacy) | Trattamenti, flussi di dati, valutazioni d’impatto e violazioni | `architecture` |
+| [`grc`](../internal/modules/grc) | Cataloghi normativi, controlli, applicabilità, evidenze e audit | `deadlines` |
+| [`continuity`](../internal/modules/continuity) | Continuità operativa, analisi degli impatti e prove di resilienza | `grc`, `problems` |
+| [`suppliers`](../internal/modules/suppliers) | Fornitori delegati, affidamenti di applicazioni e perimetro di lavoro | — |
+
+### Persone e organizzazione
+
+| Area | Responsabilità | Altre aree importate |
+| --- | --- | --- |
+| [`assignments`](../internal/modules/assignments) | Assegnazione e revoca degli incarichi sulle unità | — |
+| [`access`](../internal/modules/access) | Revisione degli accessi, campagne e scadenze | `grc`, `identityrules` |
+| [`emergency`](../internal/modules/emergency) | Attivazione e riesame degli accessi di emergenza | — |
+| [`identityrules`](../internal/modules/identityrules) | Regole che associano i gruppi del fornitore di identità ai ruoli | — |
+| [`responsibilities`](../internal/modules/responsibilities) | Regole di governo, copertura degli incarichi e riesami | — |
+| [`reorg`](../internal/modules/reorg) | Riorganizzazioni, impatto sugli accessi e applicazione alla data prevista | — |
+| [`handover`](../internal/modules/handover) | Passaggio di consegne prima di sospendere una persona | — |
+
+### Avvio, configurazione e importazione
+
+| Area | Responsabilità | Altre aree importate |
+| --- | --- | --- |
+| [`setup`](../internal/modules/setup) | Guida alla configurazione iniziale e modelli applicati | — |
+| [`processmap`](../internal/modules/processmap) | Mappa dei processi pubblicati, delle valutazioni e delle approvazioni | — |
+| [`demandproject`](../internal/modules/demandproject) | Modello di avvio «Dal demand al progetto» | `demand`, `docplan`, `projects`, `regulated`, `reviews` |
+| [`regulated`](../internal/modules/regulated) | Modello di avvio «SDLC regolato» | `changemodel`, `deadlines`, `devsecops`, `docplan`, `governance`, `projects`, `requirements`, `reviews`, `sectest`, `testmgmt` |
+| [`sandbox`](../internal/modules/sandbox) | Ambiente di prova, confronto e promozione della configurazione | — |
+| [`importer`](../internal/modules/importer) | Analisi, importazione e annullamento di dati da CSV, Jira e YouTrack | `architecture`, `collab`, `finance`, `work` |
 
 ## Una richiesta, dall'inizio alla fine
 
-1. `internal/api/server.go` registra la rotta: `mux.HandleFunc("POST /api/v1/…", can(rbac.X, s.handler))`. `can` verifica sessione o token e permesso.
-2. Il gestore decodifica il corpo (`decodeJSON`) e apre la transazione dell'organizzazione con `tenantJSON(s, w, r, p, readOnly, status, func(tx) …)`, che usa `db.InTenant`: imposta `app.tenant` e `app.member`, così ogni query vede solo le righe dell'organizzazione e chi la esegue.
-3. Il gestore chiama il modulo o il nucleo, che legge e scrive con `tx` e registra le modifiche nel registro (`platform/audit`).
-4. Gli errori tipizzati del nucleo (`engine.ErrForbidden`, `engine.InvalidCode`, …) diventano risposte `application/problem+json` con un codice stabile, tradotto dal frontend con i cataloghi.
+1. [`Server.Handler`](../internal/api/server.go) registra le rotte direttamente o tramite funzioni dell’area. [`withPrincipal`](../internal/api/middleware.go) identifica chi opera. La funzione associata alla rotta, come `inTenant` o `can`, verifica i requisiti di accesso.
+2. Il gestore decodifica il corpo con `decodeJSON` e apre la transazione tramite [`tenantJSON`](../internal/api/architecture.go) o direttamente con [`DB.InTenant`](../internal/platform/db/db.go). Sulla connessione del ruolo applicativo, `app.tenant_id` delimita l’organizzazione. `app.viewer` identifica la persona per la visibilità dei dati riservati. `app.member_id` e `app.finance` seguono le opzioni della transazione.
+3. Il modulo o il nucleo riceve la transazione `tx` e controlla i diritti sull’oggetto. Modifiche e scritture nel registro usano la stessa transazione. Un errore restituito alla funzione che la gestisce annulla le scritture.
+4. Dopo il commit il gestore invia la risposta. In caso di errore di dominio [`engineError`](../internal/api/elements.go) sceglie stato HTTP e codice per il client.
+
+### Creare una richiesta Demand
+
+`POST /api/v1/demand/requests` crea la richiesta e restituisce l’elemento. Per seguire il salvataggio apri questi cinque file.
+
+1. [`api/server.go`](../internal/api/server.go) registra `inTenant(s.createRequest)` in `Server.Handler`.
+2. [`api/elements.go`](../internal/api/elements.go) contiene `inTenant`, che richiede un’organizzazione attiva. `createRequest` decodifica `demand.NewRequest` e chiama `s.demand.Create` dentro `InTenant`.
+3. [`modules/demand/demand.go`](../internal/modules/demand/demand.go) contiene `Service.Create`. Segui `checkCreate`, la validazione di `Data` e la chiamata a `s.eng.Create` con `DeferStart: true`.
+4. [`modules/demand/request_units.go`](../internal/modules/demand/request_units.go) spiega il primo controllo. Con `unit_id`, `checkCreate` verifica `element.write` sull’unità e interroga `org_units` per controllare che sia una società, una divisione o un reparto attivo. Senza unità richiede `element.write` sull’organizzazione oppure `portal.submit`.
+5. [`engine/elements.go`](../internal/engine/elements.go) contiene il secondo `Service.Create`. Cerca `update spaces` per l’assegnazione del numero e `insert into elements` per i campi comuni. La voce nel registro è `element.create`.
+
+Torna a `demand.go`. Il modulo assegna l’eventuale unità responsabile, inserisce la riga in `ext_demand` e completa i dati con `writeData`. Dopo aver assegnato i ruoli chiama `StartProcess`, così le regole iniziali vedono già i dati della richiesta. In `createRequest` la risposta è `201 Created` con `Location` e l’elemento. La prova d’integrazione è `TestDemandVerticalSlice`.
+
+### Firmare un passo di approvazione
+
+`POST /api/v1/approvals/steps/{id}/decision` riceve l’identificativo del **passo**. Per vedere quando la firma lascia aperto il passo, segui la decisione `approved` di un titolare di ruolo in modalità «Devono firmare tutti».
+
+1. [`api/server.go`](../internal/api/server.go) collega la rotta a `inTenant(s.decide)`.
+2. [`api/elements.go`](../internal/api/elements.go) raccoglie in `decide` la decisione, il commento e le condizioni. Passa `r.PathValue("id")` e `approval.DecideInput` a `s.approvals.Decide` dentro `InTenant`.
+3. [`platform/db/db.go`](../internal/platform/db/db.go) apre in `DB.InTenant` la transazione sul pool applicativo. Per le scritture chiama `verifyWrite` prima di eseguire il codice del gestore.
+4. [`engine/approval/approval.go`](../internal/engine/approval/approval.go) contiene `Service.Decide`. La query su `approval_steps` e `approval_requests` blocca entrambe le righe con `for update of st, rq`. Il servizio verifica che richiesta e passo siano ancora in attesa e che sia il turno di quel passo. Per la decisione individuale, `mayDecideWhy` controlla chi può firmare, comprese deleghe ed esclusioni.
+5. [`engine/approval/signatures.go`](../internal/engine/approval/signatures.go) contiene `sign`. Controlla se la persona ha già firmato, anche per delega, registra la firma in `approval_step_signatures` e conta quelle mancanti con `signersLeft`.
+
+Se mancano firme, `Decide` lascia il passo in attesa. Dopo l’ultima firma `Decide` esegue `update approval_steps set decision` in `approval.go`. Il gestore risponde `204 No Content` in entrambi i casi. La prova `TestApprovalAllOrOne` verifica la differenza tra una firma registrata e un passo completato.
 
 ### Contratto delle rotte
 
@@ -90,7 +219,7 @@ I protocolli OAuth, SCIM e MCP mantengono i rispettivi formati interoperabili. I
 
 ## Come si aggiunge…
 
-**Un endpoint.** Rotta in `internal/api/server.go` con il permesso; gestore in un file dell'area in `internal/api`; logica e SQL nel modulo; prova d'integrazione in `internal/itest`; tipo e funzione nel `<area>Api.ts` del web.
+**Un endpoint.** Registra la rotta con il controllo di accesso in `Server.Handler` o nella funzione di registrazione dell’area e aggiorna il contratto delle rotte. Metti il gestore in `internal/api`, la logica e le query nel modulo, la prova d’integrazione in `internal/itest` e il tipo e la chiamata nel file `<area>Api.ts` del web.
 
 **Una tabella o una colonna.** Nuova migrazione `migrations/NNNN_<what>.sql` (numero successivo all'ultimo, nome in inglese) con `tenant_id`, chiave primaria `(tenant_id, id)`, `enable_tenant_rls` e gli indici sulle chiavi esterne.
 

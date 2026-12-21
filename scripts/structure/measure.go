@@ -1,0 +1,239 @@
+package main
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"go/types"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+// La chiave indica il punto in cui intervenire. Un miglioramento in un
+// pacchetto non compensa un nuovo uso di SQL o di mappe in un altro.
+type limits map[string]map[string]int
+
+func (l limits) add(group, key string, count int) {
+	if count <= 0 {
+		return
+	}
+	if l[group] == nil {
+		l[group] = map[string]int{}
+	}
+	l[group][key] += count
+}
+
+type size struct{ Files, Lines int }
+type report struct {
+	Packages                                            map[string]size
+	Limits                                              limits
+	Functions, Over200, PhysicalOver80, PhysicalOver200 int
+}
+
+func measure(root string) (*report, error) {
+	r := &report{Packages: map[string]size{}, Limits: limits{}}
+	for _, dir := range []string{"cmd", "internal", "migrations"} {
+		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() || !strings.HasSuffix(path, ".go") {
+				return nil
+			}
+			name, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			src, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			return r.inspect(filepath.ToSlash(name), src)
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	for _, s := range r.Packages {
+		r.Limits.recordMax("packageSize", "files", s.Files)
+		r.Limits.recordMax("packageSize", "lines", s.Lines)
+	}
+	return r, nil
+}
+
+func (l limits) recordMax(group, key string, n int) {
+	l.add(group, key, n-l[group][key])
+}
+
+func (r *report) inspect(path string, src []byte) error {
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, path, src, parser.ParseComments|parser.SkipObjectResolution)
+	if err != nil {
+		return err
+	}
+	pkg := filepath.ToSlash(filepath.Dir(path))
+	r.Limits.imports(pkg, path, file)
+	r.Limits.suppressions(path, file)
+	// Anche le prove devono rispettare i confini. Non entrano nelle
+	// dimensioni del prodotto né nel controllo di lunghezza di funlen.
+	if strings.HasSuffix(path, "_test.go") {
+		return nil
+	}
+	lines := fset.File(file.Pos()).LineCount()
+	s := r.Packages[pkg]
+	s.Files++
+	s.Lines += lines
+	r.Packages[pkg] = s
+	if lines > 600 {
+		r.Limits.add("longFiles", path, lines)
+	}
+	r.Limits.add("sql", pkg, sqlCalls(file))
+	ast.Inspect(file, func(n ast.Node) bool {
+		if m, ok := n.(*ast.MapType); ok && isIdent(m.Key, "string") && isIdent(m.Value, "any") {
+			r.Limits.add("maps", pkg, 1)
+		}
+		return true
+	})
+	for _, decl := range file.Decls {
+		switch d := decl.(type) {
+		case *ast.FuncDecl:
+			name := functionName(d)
+			if d.Name.IsExported() && d.Doc == nil {
+				r.Limits.add("undocumented", pkg+"."+name, 1)
+			}
+			if d.Body != nil {
+				r.length(fset, file, path, name, d)
+			}
+		case *ast.GenDecl:
+			r.Limits.exports(pkg, d)
+		}
+	}
+	return nil
+}
+
+func isIdent(expr ast.Expr, name string) bool {
+	id, ok := ast.Unparen(expr).(*ast.Ident)
+	return ok && id.Name == name
+}
+
+func functionName(d *ast.FuncDecl) string {
+	if d.Recv == nil {
+		return d.Name.Name
+	}
+	recv := ast.Unparen(d.Recv.List[0].Type)
+	if ptr, ok := recv.(*ast.StarExpr); ok {
+		recv = ast.Unparen(ptr.X)
+	}
+	return strings.Split(types.ExprString(recv), "[")[0] + "." + d.Name.Name
+}
+
+func (l limits) exports(pkg string, d *ast.GenDecl) {
+	if d.Doc != nil {
+		return
+	}
+	for _, spec := range d.Specs {
+		var names []*ast.Ident
+		switch s := spec.(type) {
+		case *ast.TypeSpec:
+			if s.Doc == nil {
+				names = []*ast.Ident{s.Name}
+			}
+		case *ast.ValueSpec:
+			if s.Doc == nil {
+				names = s.Names
+			}
+		}
+		for _, id := range names {
+			if id.IsExported() {
+				l.add("undocumented", pkg+"."+id.Name, 1)
+			}
+		}
+	}
+}
+
+// Come funlen con ignore-comments, si escludono gli estremi e si sottrae
+// una unità per commento nei gruppi interni, anche se il commento è a blocchi.
+func (r *report) length(set *token.FileSet, file *ast.File, path, name string, d *ast.FuncDecl) {
+	start, end := set.Position(d.Pos()).Line, set.Position(d.End()).Line
+	r.Functions++
+	if end-start+1 > 200 {
+		r.PhysicalOver200++
+	}
+	if end-start+1 > 80 {
+		r.PhysicalOver80++
+	}
+	lines := end - start - 1
+	if lines <= 80 {
+		return
+	}
+	for _, g := range file.Comments {
+		if set.Position(g.Pos()).Line > start && set.Position(g.End()).Line < end {
+			lines -= len(g.List)
+		}
+	}
+	if lines > 80 {
+		r.Limits.recordMax("longFunctions", path+":"+name, lines)
+	}
+	if lines > 200 {
+		r.Over200++
+	}
+}
+
+func (l limits) suppressions(path string, file *ast.File) {
+	for _, g := range file.Comments {
+		for _, c := range g.List {
+			tag := strings.TrimSpace(strings.TrimPrefix(c.Text, "//"))
+			if tag == "nolint" || strings.HasPrefix(tag, "nolint ") {
+				l.add("nolint", path+":all", 1)
+			}
+			if names, ok := strings.CutPrefix(tag, "nolint:"); ok && len(strings.Fields(names)) > 0 {
+				for _, name := range strings.Split(strings.Fields(names)[0], ",") {
+					l.add("nolint", path+":"+name, 1)
+				}
+			}
+		}
+	}
+}
+
+func area(pkg string) string {
+	if rest, ok := strings.CutPrefix(pkg, "internal/modules/"); ok {
+		name, _, _ := strings.Cut(rest, "/")
+		return name
+	}
+	return ""
+}
+
+func (l limits) imports(pkg, path string, file *ast.File) {
+	from := area(pkg)
+	for _, imp := range file.Imports {
+		literal, err := strconv.Unquote(imp.Path.Value)
+		if err != nil || !strings.HasPrefix(literal, "regia/") {
+			continue
+		}
+		dest := strings.TrimPrefix(literal, "regia/")
+		to := area(dest)
+		if from != "" && to != "" && from != to {
+			l.add("moduleImports", pkg+" -> "+dest, 1)
+			if !strings.HasSuffix(path, "_test.go") {
+				l.recordMax("areaDependencies", from+" -> "+to, 1)
+			}
+		}
+		if layer(dest) > layer(pkg) && layer(pkg) > 0 {
+			l.add("reverseImports", path+" -> "+dest, 1)
+		}
+	}
+}
+
+// Si controllano anche import con alias o percorsi scritti con escape.
+// Le eccezioni ai confini valgono solo per il file in cui sono state motivate.
+func layer(pkg string) int {
+	for i, prefix := range []string{"internal/platform", "internal/engine", "internal/modules", "internal/api", "cmd"} {
+		if pkg == prefix || strings.HasPrefix(pkg, prefix+"/") {
+			return i + 1
+		}
+	}
+	return 0
+}

@@ -108,6 +108,8 @@ jobs:
         run: node scripts/check-migrations.mjs "$LINT_BASE"
       - name: Formattazione
         run: make fmt-check
+      - name: Prove delle misure di struttura
+        run: go test ./scripts/structure
       - name: Linter
         run: make lint GOLANGCI=$HOME/go/bin/golangci-lint LINT_BASE=$LINT_BASE
 

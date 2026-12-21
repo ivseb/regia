@@ -44,13 +44,14 @@ vet:
 
 # Formattazione: gofmt per Go, Prettier per web/ e scripts/.
 fmt-check:
-	@out=$$(gofmt -l ./cmd ./internal ./migrations); if [ -n "$$out" ]; then echo "Da formattare con gofmt:"; echo "$$out"; exit 1; fi
+	@out=$$(gofmt -l ./cmd ./internal ./migrations ./scripts/structure); if [ -n "$$out" ]; then echo "Da formattare con gofmt:"; echo "$$out"; exit 1; fi
 	cd web && pnpm -s format:check
 
 # Linter: tutto il codice Go per i difetti (golangci-lint), il codice cambiato per lunghezza e complessità
 # delle funzioni, il web con oxlint (gli avvisi hanno una soglia che può solo scendere); niente SQL nuovo
 # in internal/api (scripts/check-api-sql.mjs, con l'elenco dei file lasciati e il loro massimo).
 lint:
+	go run ./scripts/structure -check -base "$(LINT_BASE)"
 	node scripts/check-api-sql.mjs --quiet
 	$(GOLANGCI) run --build-tags devtools --disable funlen,gocyclo ./...
 	$(GOLANGCI) run --build-tags devtools --enable-only funlen,gocyclo --new-from-rev=$(LINT_BASE) ./...
