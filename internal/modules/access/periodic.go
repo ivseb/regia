@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 // Giro periodico della revisione degli accessi, per ogni organizzazione attiva:
@@ -29,7 +30,7 @@ func (s *Service) Run(ctx context.Context, interval time.Duration, log *slog.Log
 		interval = 15 * time.Minute
 	}
 	run := func() {
-		if n, err := s.RunOnce(ctx); err != nil {
+		if n, err := telemetry.Run(ctx, "access", s.RunOnce); err != nil {
 			log.Warn("revisione degli accessi: giro periodico", "error", err)
 		} else if n > 0 {
 			log.Info("revisione degli accessi: giro periodico", "operations", n)

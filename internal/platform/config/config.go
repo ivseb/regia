@@ -15,6 +15,8 @@ import (
 )
 
 type Config struct {
+	MetricsAddr    string         `env:"REGIA_METRICS_ADDR" area:"Osservabilità" desc:"Indirizzo locale per le metriche Prometheus."`
+	OTLPEndpoint   string         `env:"OTEL_EXPORTER_OTLP_ENDPOINT" area:"Osservabilità" desc:"Destinazione delle tracce OTLP."`
 	TrustedProxies []netip.Prefix // reti dei proxy fidati (REGIA_TRUSTED_PROXIES)
 	// HTTPAddr è l'indirizzo di ascolto del server, es. ":8080".
 	HTTPAddr string
@@ -68,6 +70,8 @@ func (c Config) Embedded() bool { return c.DatabaseURL == "" }
 // Load legge le variabili d'ambiente e poi i flag del sottocomando (i flag vincono).
 func Load(fs *flag.FlagSet, args []string) (Config, error) {
 	c := Config{
+		MetricsAddr:    os.Getenv("REGIA_METRICS_ADDR"),
+		OTLPEndpoint:   os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"),
 		HTTPAddr:       env("REGIA_HTTP_ADDR", ":8080"),
 		DataDir:        env("REGIA_DATA_DIR", "./data"),
 		DatabaseURL:    os.Getenv("DATABASE_URL"),
@@ -125,7 +129,23 @@ func Load(fs *flag.FlagSet, args []string) (Config, error) {
 	if c.LogFormat != "text" && c.LogFormat != "json" {
 		return c, fmt.Errorf("REGIA_LOG_FORMAT non valido: %q", c.LogFormat)
 	}
-	return c, nil
+	return c, c.validateTelemetry()
+}
+
+func (c Config) validateTelemetry() error {
+	if c.MetricsAddr != "" {
+		addr, err := netip.ParseAddrPort(c.MetricsAddr)
+		if err != nil || addr.Addr() != netip.MustParseAddr("127.0.0.1") || addr.Port() == 0 {
+			return errors.New("REGIA_METRICS_ADDR richiede 127.0.0.1 e una porta tra 1 e 65535")
+		}
+	}
+	if c.OTLPEndpoint != "" {
+		u, err := url.Parse(c.OTLPEndpoint)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+			return errors.New("OTEL_EXPORTER_OTLP_ENDPOINT richiede un URL HTTP o HTTPS senza credenziali, parametri o frammenti")
+		}
+	}
+	return nil
 }
 
 func env(k, def string) string {

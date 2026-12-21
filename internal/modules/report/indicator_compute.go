@@ -13,6 +13,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 // Calcolo degli indicatori. Idempotente: un valore per indicatore, periodo e valore di scomposizione
@@ -230,7 +231,9 @@ func (s *Service) RunIndicators(ctx context.Context, d *db.DB, interval time.Dur
 		interval = time.Hour
 	}
 	run := func() {
+		finish := telemetry.Job(ctx, "indicators")
 		n, err := s.CheckIndicators(ctx, d)
+		finish(n, err)
 		if err != nil {
 			log.Warn("calcolo degli indicatori", "errore", err)
 		} else if n > 0 {

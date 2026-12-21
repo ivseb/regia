@@ -15,6 +15,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/telemetry"
 )
 
 // Documenti controllati (utili al GRC): la pagina segue il processo «Documento controllato»
@@ -203,7 +204,9 @@ func (s *Service) RunReminders(ctx context.Context, d *db.DB, interval time.Dura
 		interval = time.Hour
 	}
 	run := func() {
+		finish := telemetry.Job(ctx, "knowledge_reminders")
 		n, err := s.CheckReminders(ctx, d)
+		finish(n, err)
 		if err != nil {
 			log.Warn("promemoria delle revisioni dei documenti", "errore", err)
 		} else if n > 0 {

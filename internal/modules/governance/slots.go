@@ -17,6 +17,7 @@ import (
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
+	"regia/internal/platform/telemetry"
 )
 
 // Le finestre dell'agenda prenotabile: una finestra è una seduta pianificata dell'organo con
@@ -359,7 +360,9 @@ func (s *Service) RunBookingReminders(ctx context.Context, d *db.DB, interval ti
 		interval = 15 * time.Minute
 	}
 	run := func() {
+		finish := telemetry.Job(ctx, "booking_reminders")
 		n, err := s.CheckBookingReminders(ctx, d)
+		finish(n, err)
 		if err != nil {
 			log.Warn("solleciti degli esiti degli organi", "error", err)
 		} else if n > 0 {

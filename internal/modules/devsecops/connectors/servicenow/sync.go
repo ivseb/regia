@@ -15,6 +15,7 @@ import (
 	"regia/internal/modules/devsecops/connectors/servicenow/snapi"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 // Sincronizzazione: stesso schema degli altri connettori. Il job in-process (Run) è il
@@ -187,7 +188,7 @@ func (s *Service) Run(ctx context.Context, every time.Duration) {
 			s.WaitIdle()
 			return
 		case <-t.C:
-			if n, err := s.RunDue(ctx); err != nil {
+			if n, err := telemetry.Run(ctx, "servicenow_sync", s.RunDue); err != nil {
 				s.o.Log.Warn("connettore ServiceNow", "error", err)
 			} else if n > 0 {
 				s.o.Log.Debug("connettore ServiceNow: sincronizzazioni eseguite", "count", n)

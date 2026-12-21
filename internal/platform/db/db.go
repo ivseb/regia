@@ -7,6 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"regia/internal/platform/telemetry"
 )
 
 // DB tiene due pool separati:
@@ -18,11 +20,11 @@ type DB struct {
 }
 
 func Open(ctx context.Context, ownerURL, appURL string) (*DB, error) {
-	owner, err := newPool(ctx, ownerURL, 4)
+	owner, err := newPool(ctx, ownerURL, 4, "owner")
 	if err != nil {
 		return nil, fmt.Errorf("pool di piattaforma: %w", err)
 	}
-	app, err := newPool(ctx, appURL, 0)
+	app, err := newPool(ctx, appURL, 0, "app")
 	if err != nil {
 		owner.Close()
 		return nil, fmt.Errorf("pool applicativo: %w", err)
@@ -30,7 +32,7 @@ func Open(ctx context.Context, ownerURL, appURL string) (*DB, error) {
 	return &DB{App: app, Owner: owner}, nil
 }
 
-func newPool(ctx context.Context, url string, maxConns int32) (*pgxpool.Pool, error) {
+func newPool(ctx context.Context, url string, maxConns int32, pool string) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		return nil, err
@@ -41,6 +43,7 @@ func newPool(ctx context.Context, url string, maxConns int32) (*pgxpool.Pool, er
 	// Descrizioni delle istruzioni preparate per connessione: 512 di default, con le query
 	// dinamiche del linguaggio di ricerca e 8 connessioni arrivano a molti MB di heap.
 	cfg.ConnConfig.StatementCacheCapacity = 128
+	cfg.ConnConfig.Tracer = telemetry.PoolTracer(ctx, pool)
 	cfg.AfterConnect = registerUUIDStrings
 	cfg.ConnConfig.RuntimeParams["application_name"] = "regia"
 	// Nessuna query applicativa deve durare più di così (vicini rumorosi).

@@ -87,11 +87,15 @@ func (rt *runtime) close() {
 }
 
 func newLogger(cfg config.Config) *slog.Logger {
+	return configuredLogger(cfg, nil)
+}
+
+func configuredLogger(cfg config.Config, replace func([]string, slog.Attr) slog.Attr) *slog.Logger {
 	level := slog.LevelInfo
 	if cfg.Dev {
 		level = slog.LevelDebug
 	}
-	opts := &slog.HandlerOptions{Level: level}
+	opts := &slog.HandlerOptions{Level: level, ReplaceAttr: replace}
 	if cfg.LogFormat == "json" {
 		return slog.New(slog.NewJSONHandler(os.Stderr, opts))
 	}

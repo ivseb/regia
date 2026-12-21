@@ -20,6 +20,7 @@ import (
 	"regia/internal/platform/db"
 	"regia/internal/platform/secretbox"
 	"regia/internal/platform/sqlval"
+	"regia/internal/platform/telemetry"
 )
 
 // Options configura il servizio.
@@ -86,7 +87,11 @@ func (s *Service) httpClient(p *ProviderRow) (*http.Client, error) {
 	case p.Local && s.o.AllowPrivate:
 		policy = ghapi.Private
 	}
-	return ghapi.NewHTTPClient(policy, "", s.o.Timeout)
+	client, err := ghapi.NewHTTPClient(policy, "", s.o.Timeout)
+	if err == nil {
+		telemetry.Instrument(client, "ai")
+	}
+	return client, err
 }
 
 // Target è il modello scelto per una funzione: fornitore, modello, livello e capacità.

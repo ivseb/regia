@@ -21,6 +21,7 @@ import (
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
+	"regia/internal/platform/telemetry"
 )
 
 // Assistente (primo uso): la persona fa una domanda, l'assistente
@@ -737,13 +738,13 @@ func (s *Service) Run(ctx context.Context, interval time.Duration, log *slog.Log
 		interval = time.Hour
 	}
 	run := func() {
-		if n, err := s.PurgeExpired(ctx); err != nil {
+		if n, err := telemetry.Run(ctx, "ai_retention", s.PurgeExpired); err != nil {
 			log.Warn("conservazione delle conversazioni AI", "error", err)
 		} else if n > 0 {
 			log.Info("conversazioni AI scadute cancellate", "count", n)
 		}
 		// Wiki personali: storia, pagine tolte e fonti usate oltre la conservazione del tenant.
-		if n, err := s.PurgeWiki(ctx); err != nil {
+		if n, err := telemetry.Run(ctx, "wiki_retention", s.PurgeWiki); err != nil {
 			log.Warn("conservazione delle wiki personali", "error", err)
 		} else if n > 0 {
 			log.Info("storia delle wiki personali scaduta cancellata", "rows", n)

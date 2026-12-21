@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine/notify"
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 // La scadenza appartiene alla consegna anche dopo la chiusura del progetto.
@@ -61,7 +62,10 @@ func RunConditionReminders(ctx context.Context, d *db.DB, log *slog.Logger) {
 	timer := time.NewTicker(time.Hour)
 	defer timer.Stop()
 	for {
-		if err := sendConditionReminders(ctx, d); err != nil && ctx.Err() == nil {
+		finish := telemetry.Job(ctx, "condition_reminders")
+		n, err := sendConditionReminders(ctx, d)
+		finish(n, err)
+		if err != nil && ctx.Err() == nil {
 			log.Warn("Sollecito delle riserve di collaudo", "errore", err)
 		}
 		select {
@@ -72,28 +76,32 @@ func RunConditionReminders(ctx context.Context, d *db.DB, log *slog.Logger) {
 	}
 }
 
-func sendConditionReminders(ctx context.Context, d *db.DB) error {
+func sendConditionReminders(ctx context.Context, d *db.DB) (int, error) {
 	rows, err := d.Owner.Query(ctx, "select id::text from tenants where status='active'")
 	if err != nil {
-		return err
+		return 0, err
 	}
 	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
-		return err
+		return 0, err
 	}
 	var problems []error
+	total := 0
 	for _, id := range ids {
+		var n int
 		err = d.InTenant(ctx, id, db.TenantOpts{}, func(tx pgx.Tx) error {
 			var today time.Time
 			if err := tx.QueryRow(ctx, "select current_date").Scan(&today); err != nil {
 				return err
 			}
-			_, err := CheckConditions(ctx, tx, today)
+			n, err = CheckConditions(ctx, tx, today)
 			return err
 		})
 		if err != nil {
 			problems = append(problems, err)
+		} else {
+			total += n
 		}
 	}
-	return errors.Join(problems...)
+	return total, errors.Join(problems...)
 }

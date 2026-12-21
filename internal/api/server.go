@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"maps"
@@ -686,9 +687,10 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.Handle("/", s.spa())
 
-	app := s.base(withReason(withBrowserLang(s.withPrincipal(s.withPerimeter(s.withModules(s.notify(mux)))))))
+	app := s.base(mux, withReason(withBrowserLang(s.withPrincipal(s.withPerimeter(s.withModules(s.notify(mux)))))))
 	// SCIM (scim.go): token dell'organizzazione, niente sessione né withPrincipal.
-	scim := s.base(s.scimHandler())
+	scimMux := s.scimHandler()
+	scim := s.base(scimMux, scimMux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == scimPrefix || strings.HasPrefix(r.URL.Path, scimPrefix+"/") {
 			scim.ServeHTTP(w, r)
@@ -982,11 +984,11 @@ func (s *Server) internal(w http.ResponseWriter, r *http.Request, err error) {
 	// context.Canceled: il driver può restituire, per esempio, «failed to deallocate cached
 	// statement(s): conn closed». Conta il contesto della richiesta, non il testo dell'errore.
 	if requestAbandoned(r, err) {
-		s.log.Debug("richiesta annullata dal client", "error", err, "request_id", requestID(r.Context()), "path", r.URL.Path)
+		s.log.Debug("richiesta annullata dal client", "error_type", fmt.Sprintf("%T", err), "request_id", requestID(r.Context()))
 		w.WriteHeader(statusClientClosedRequest)
 		return
 	}
-	s.log.Error("errore interno", "error", err, "request_id", requestID(r.Context()), "path", r.URL.Path)
+	s.log.Error("errore interno", "error_type", fmt.Sprintf("%T", err), "request_id", requestID(r.Context()))
 	writeProblem(w, r, http.StatusInternalServerError, "internal", "errore interno")
 }
 
