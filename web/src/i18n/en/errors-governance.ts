@@ -120,6 +120,7 @@ export default {
     "This is already a test environment: it is created from the main organization.",
   "errors.validation.sandbox.slug_taken":
     "An organization with the test environment identifier already exists: contact the platform administrator.",
+  "errors.conflict.sandbox_scorecard": "You cannot recreate the sandbox because published scorecards would be lost.",
   "errors.validation.sandbox.nothing_selected": "Choose at least one object to promote.",
   "errors.validation.sandbox.item_unknown":
     "One of the chosen objects is no longer among the differences: reload the page and choose again.",
