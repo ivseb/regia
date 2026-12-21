@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/risk/internal/risksql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -137,82 +137,67 @@ func (in *EntityInput) validate(create bool) error {
 	return nil
 }
 
-const selectEntity = `select id::text, lei, name, country, entity_type, competent_authority, is_register_holder, parent_lei, parent_name,
-	included_on, excluded_on, notes from ict_entities`
-
-func (s *Service) scanEntities(ctx context.Context, tx pgx.Tx, rows pgx.Rows) ([]Entity, error) {
-	out := []Entity{}
-	today := s.today()
-	for rows.Next() {
-		var e Entity
-		var inc, exc *time.Time
-		if err := rows.Scan(&e.ID, &e.LEI, &e.Name, &e.Country, &e.EntityType, &e.CompetentAuthority, &e.RegisterHolder, &e.ParentLEI,
-			&e.ParentName, &inc, &exc, &e.Notes); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		e.IncludedOn, e.ExcludedOn = dateStr(inc), dateStr(exc)
-		e.InScope = (inc == nil || !inc.After(today)) && (exc == nil || exc.After(today))
-		e.Contracts = []EntityContract{}
-		out = append(out, e)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	// Il nome della madre, se è un'entità del registro e non è stato scritto a mano.
-	byLEI := map[string]string{}
-	nr, err := tx.Query(ctx, `select lei, name from ict_entities`)
+// entities legge le entità (tutte, o quella indicata per id o LEI, o chi tiene il registro) con la
+// madre risolta e i contratti collegati.
+func (s *Service) entities(ctx context.Context, tx pgx.Tx, arg risksql.EntitiesParams) ([]Entity, error) {
+	q := risksql.New(tx)
+	rows, err := q.Entities(ctx, arg)
 	if err != nil {
 		return nil, err
 	}
-	for nr.Next() {
-		var lei, name string
-		if err := nr.Scan(&lei, &name); err != nil {
-			nr.Close()
-			return nil, err
-		}
-		byLEI[lei] = name
-	}
-	nr.Close()
-	if err := nr.Err(); err != nil {
-		return nil, err
-	}
-	idx := map[string]int{}
-	for i := range out {
-		idx[out[i].ID] = i
-		if out[i].ParentName == "" && out[i].ParentLEI != nil {
-			out[i].ParentName = byLEI[*out[i].ParentLEI]
-		}
+	out := make([]Entity, 0, len(rows))
+	today := s.today()
+	for _, r := range rows {
+		out = append(out, Entity{ID: r.ID, LEI: r.Lei, Name: r.Name, Country: r.Country, EntityType: r.EntityType,
+			CompetentAuthority: r.CompetentAuthority, RegisterHolder: r.IsRegisterHolder, ParentLEI: r.ParentLei,
+			ParentName: r.ParentName, IncludedOn: dateStr(r.IncludedOn), ExcludedOn: dateStr(r.ExcludedOn), Notes: r.Notes,
+			InScope:   (r.IncludedOn == nil || !r.IncludedOn.After(today)) && (r.ExcludedOn == nil || r.ExcludedOn.After(today)),
+			Contracts: []EntityContract{}})
 	}
 	if len(out) == 0 {
 		return out, nil
 	}
-	ids := make([]string, 0, len(out))
-	for _, e := range out {
-		ids = append(ids, e.ID)
-	}
-	r, err := tx.Query(ctx, `select ce.entity_id::text, c.id::text, c.reference, e.ref, e.title
-		from ict_contract_entities ce
-		join ict_contracts c on c.tenant_id = ce.tenant_id and c.id = ce.contract_id
-		join elements e on e.tenant_id = c.tenant_id and e.id = c.provider_element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where ce.entity_id::text = any($1) order by c.reference`, ids)
-	if err != nil {
+	if err := fillParentNames(ctx, q, out); err != nil {
 		return nil, err
 	}
-	defer r.Close()
-	for r.Next() {
-		var eid string
-		var c EntityContract
-		if err := r.Scan(&eid, &c.ID, &c.Reference, &c.ProviderKey, &c.Provider); err != nil {
-			return nil, err
-		}
-		if i, ok := idx[eid]; ok {
-			out[i].Contracts = append(out[i].Contracts, c)
+	return out, attachEntityContracts(ctx, q, out)
+}
+
+// fillParentNames scrive il nome della madre se è un'entità del registro e non è stato scritto a mano.
+func fillParentNames(ctx context.Context, q *risksql.Queries, out []Entity) error {
+	names, err := q.EntityNames(ctx)
+	if err != nil {
+		return err
+	}
+	byLEI := make(map[string]string, len(names))
+	for _, n := range names {
+		byLEI[n.Lei] = n.Name
+	}
+	for i := range out {
+		if out[i].ParentName == "" && out[i].ParentLEI != nil {
+			out[i].ParentName = byLEI[*out[i].ParentLEI]
 		}
 	}
-	return out, r.Err()
+	return nil
+}
+
+func attachEntityContracts(ctx context.Context, q *risksql.Queries, out []Entity) error {
+	idx := make(map[string]int, len(out))
+	ids := make([]string, 0, len(out))
+	for i := range out {
+		idx[out[i].ID] = i
+		ids = append(ids, out[i].ID)
+	}
+	rows, err := q.EntityContracts(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if i, ok := idx[r.EntityID]; ok {
+			out[i].Contracts = append(out[i].Contracts, EntityContract{ID: r.ID, Reference: r.Reference, ProviderKey: r.ProviderKey, Provider: r.Provider})
+		}
+	}
+	return nil
 }
 
 // Entities elenca le entità del registro (provider.read): prima chi tiene il registro, poi per nome.
@@ -220,19 +205,12 @@ func (s *Service) Entities(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	if err := requireType(actor, ProviderType); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, selectEntity+` order by is_register_holder desc, lower(name), lei`)
-	if err != nil {
-		return nil, err
-	}
-	return s.scanEntities(ctx, tx, rows)
+	return s.entities(ctx, tx, risksql.EntitiesParams{})
 }
 
 func (s *Service) entity(ctx context.Context, tx pgx.Tx, id string) (*Entity, error) {
-	rows, err := tx.Query(ctx, selectEntity+` where id::text = $1 or lei = upper($1)`, strings.TrimSpace(id))
-	if err != nil {
-		return nil, err
-	}
-	list, err := s.scanEntities(ctx, tx, rows)
+	ref := strings.TrimSpace(id)
+	list, err := s.entities(ctx, tx, risksql.EntitiesParams{Ref: &ref})
 	if err != nil {
 		return nil, err
 	}
@@ -244,11 +222,7 @@ func (s *Service) entity(ctx context.Context, tx pgx.Tx, id string) (*Entity, er
 
 // RegisterHolder restituisce l'entità che tiene il registro (nil se non è indicata).
 func (s *Service) RegisterHolder(ctx context.Context, tx pgx.Tx) (*Entity, error) {
-	rows, err := tx.Query(ctx, selectEntity+` where is_register_holder`)
-	if err != nil {
-		return nil, err
-	}
-	list, err := s.scanEntities(ctx, tx, rows)
+	list, err := s.entities(ctx, tx, risksql.EntitiesParams{HolderOnly: true})
 	if err != nil || len(list) == 0 {
 		return nil, err
 	}
@@ -274,8 +248,8 @@ func (s *Service) SaveEntity(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	if id == "" {
 		id = db.NewID()
-		if _, err := tx.Exec(ctx, `insert into ict_entities (tenant_id, id, lei, name, created_by) values (app_tenant(), $1, $2, $3, $4)`,
-			id, *in.LEI, *in.Name, sqlval.NullableTrim(actor.MemberID)); err != nil {
+		if err := risksql.New(tx).InsertEntity(ctx, risksql.InsertEntityParams{ID: id, Lei: *in.LEI, Name: *in.Name,
+			CreatedBy: optionalTrim(actor.MemberID)}); err != nil {
 			if strings.Contains(err.Error(), "ict_entities_lei_uq") {
 				return nil, engine.Duplicate("lei", "c'è già un'entità con questo LEI")
 			}
@@ -289,22 +263,14 @@ func (s *Service) SaveEntity(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		id = cur.ID
 	}
 	if in.RegisterHolder != nil && *in.RegisterHolder {
-		if _, err := tx.Exec(ctx, `update ict_entities set is_register_holder = false, updated_at = now() where is_register_holder and id <> $1`, id); err != nil {
+		if err := risksql.New(tx).ClearRegisterHolder(ctx, id); err != nil {
 			return nil, err
 		}
 	}
-	_, err = tx.Exec(ctx, `update ict_entities set
-		lei = coalesce(nullif($2, ''), lei), name = coalesce(nullif($3, ''), name),
-		country = case when $4::text is null then country else nullif($4, '') end,
-		entity_type = coalesce($5, entity_type), competent_authority = coalesce($6, competent_authority),
-		is_register_holder = coalesce($7, is_register_holder),
-		parent_lei = case when $8::text is null then parent_lei else nullif($8, '') end,
-		parent_name = coalesce($9, parent_name),
-		included_on = case when $13 then $10::date else included_on end,
-		excluded_on = case when $14 then $11::date else excluded_on end,
-		notes = coalesce($12, notes), updated_at = now()
-		where id = $1`, id, sqlval.Deref(in.LEI), sqlval.Deref(in.Name), in.Country, in.EntityType, in.CompetentAuthority, in.RegisterHolder,
-		in.ParentLEI, in.ParentName, inc, exc, in.Notes, in.IncludedOn != nil, in.ExcludedOn != nil)
+	err = risksql.New(tx).UpdateEntity(ctx, risksql.UpdateEntityParams{ID: id, Lei: sqlval.Deref(in.LEI), Name: sqlval.Deref(in.Name),
+		Country: in.Country, EntityType: in.EntityType, CompetentAuthority: in.CompetentAuthority, IsRegisterHolder: in.RegisterHolder,
+		ParentLei: in.ParentLEI, ParentName: in.ParentName, SetIncluded: in.IncludedOn != nil, IncludedOn: inc,
+		SetExcluded: in.ExcludedOn != nil, ExcludedOn: exc, Notes: in.Notes})
 	if err != nil {
 		switch {
 		case strings.Contains(err.Error(), "ict_entities_dates"):
@@ -314,14 +280,15 @@ func (s *Service) SaveEntity(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		return nil, err
 	}
-	var lei, parent string
-	if err := tx.QueryRow(ctx, `select lei, coalesce(parent_lei, '') from ict_entities where id = $1`, id).Scan(&lei, &parent); err != nil {
+	self, err := risksql.New(tx).EntityParent(ctx, id)
+	if err != nil {
 		return nil, err
 	}
-	if lei == parent {
+	lei := self.Lei
+	if lei == self.Parent {
 		return nil, engine.InvalidCode("validation.risk.entity_parent_self", "parent_lei", "un'entità non può essere madre di sé stessa")
 	}
-	if err := audited(ctx, tx, actor, "ict_entity.save", "ict_entity", id, map[string]any{"lei": lei}); err != nil {
+	if err := auditedValue(ctx, tx, actor, "ict_entity.save", "ict_entity", id, entityLEI{LEI: lei}); err != nil {
 		return nil, err
 	}
 	return s.entity(ctx, tx, id)
@@ -333,20 +300,20 @@ func (s *Service) DeleteEntity(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := requireAdmin(actor); err != nil {
 		return err
 	}
-	var eid, lei string
-	err := tx.QueryRow(ctx, `delete from ict_entities where id::text = $1 or lei = upper($1) returning id::text, lei`, strings.TrimSpace(id)).Scan(&eid, &lei)
+	gone, err := risksql.New(tx).DeleteEntity(ctx, strings.TrimSpace(id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	return audited(ctx, tx, actor, "ict_entity.delete", "ict_entity", eid, map[string]any{"lei": lei})
+	return auditedValue(ctx, tx, actor, "ict_entity.delete", "ict_entity", gone.ID, entityLEI{LEI: gone.Lei})
 }
 
 // setContractEntities sostituisce le entità che usano un contratto (per id o per LEI).
 func (s *Service) setContractEntities(ctx context.Context, tx pgx.Tx, contractID string, refs []string) error {
-	if _, err := tx.Exec(ctx, "delete from ict_contract_entities where contract_id = $1", contractID); err != nil {
+	q := risksql.New(tx)
+	if err := q.ClearContractEntities(ctx, contractID); err != nil {
 		return err
 	}
 	for _, ref := range refs {
@@ -361,8 +328,7 @@ func (s *Service) setContractEntities(ctx context.Context, tx pgx.Tx, contractID
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into ict_contract_entities (tenant_id, contract_id, entity_id) values (app_tenant(), $1, $2)
-			on conflict do nothing`, contractID, e.ID); err != nil {
+		if err := q.AddContractEntity(ctx, risksql.AddContractEntityParams{ContractID: contractID, EntityID: e.ID}); err != nil {
 			return err
 		}
 	}
@@ -371,20 +337,10 @@ func (s *Service) setContractEntities(ctx context.Context, tx pgx.Tx, contractID
 
 // contractEntities legge le entità di un contratto.
 func contractEntities(ctx context.Context, tx pgx.Tx, contractID string) ([]EntityRef, error) {
-	rows, err := tx.Query(ctx, `select en.id::text, en.lei, en.name from ict_contract_entities ce
-		join ict_entities en on en.tenant_id = ce.tenant_id and en.id = ce.entity_id
-		where ce.contract_id = $1 order by en.is_register_holder desc, lower(en.name)`, contractID)
-	if err != nil {
-		return nil, err
+	rows, err := risksql.New(tx).ContractEntities(ctx, contractID)
+	out := make([]EntityRef, len(rows))
+	for i, r := range rows {
+		out[i] = EntityRef{ID: r.ID, LEI: r.Lei, Name: r.Name}
 	}
-	defer rows.Close()
-	out := []EntityRef{}
-	for rows.Next() {
-		var e EntityRef
-		if err := rows.Scan(&e.ID, &e.LEI, &e.Name); err != nil {
-			return nil, err
-		}
-		out = append(out, e)
-	}
-	return out, rows.Err()
+	return out, err
 }

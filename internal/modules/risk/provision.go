@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/risk/internal/risksql"
 	"regia/internal/platform/db"
 )
 
@@ -57,56 +58,9 @@ var relationTypes = []struct{ key, out, in string }{
 //   - la prima volta, il pacchetto di configurazione (matrice 5×5, impostazioni, politica di
 //     accettazione, schemi DORA e NIS2).
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	exec := func(sql string, args ...any) error { _, err := tx.Exec(ctx, sql, args...); return err }
-	for _, sp := range spaces {
-		if err := exec(`insert into spaces (tenant_id, id, key, name, kind, lead_id) values (app_tenant(), $1, $2, $3, $4, $5)
-			on conflict (tenant_id, key) do nothing`, db.NewID(), sp.key, sp.name, sp.kind, adminMemberID); err != nil {
-			return err
-		}
-	}
-	for _, t := range types {
-		var typeID string
-		err := tx.QueryRow(ctx, "select id from element_types where key = $1", t.key).Scan(&typeID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			typeID = db.NewID()
-			err = exec(`insert into element_types (tenant_id, id, key, name, module, extension, is_system) values (app_tenant(), $1, $2, $3, 'grc', $4, true)`,
-				typeID, t.key, t.name, t.ext)
-		}
-		if err != nil {
-			return err
-		}
-		if err := exec(`insert into space_types (tenant_id, space_id, type_id)
-			select app_tenant(), s.id, $2 from spaces s where s.key = $1 on conflict do nothing`, t.space, typeID); err != nil {
-			return err
-		}
-	}
-	// Le azioni correttive senza team stanno nello spazio degli incidenti (se il work
-	// management c'è: altrimenti il tipo task arriva con il suo provisioning successivo).
-	if err := exec(`insert into space_types (tenant_id, space_id, type_id)
-		select app_tenant(), s.id, t.id from spaces s, element_types t where s.key = $1 and t.key = $2 on conflict do nothing`,
-		IncidentSpace, TaskType); err != nil {
+	q := risksql.New(tx)
+	if err := provisionStructure(ctx, q, adminMemberID); err != nil {
 		return err
-	}
-	for _, r := range roles {
-		if err := exec(`insert into roles (tenant_id, id, key, name, capabilities, scopes) values (app_tenant(), $1, $2, $3, '{}', '{object}') on conflict do nothing`,
-			db.NewID(), r.key, r.name); err != nil {
-			return err
-		}
-		// Se la chiave esiste già come ruolo di sistema, il ruolo diventa assegnabile anche sugli elementi.
-		if err := exec(`update roles set scopes = array(select distinct unnest(scopes || '{object}')) where key = $1`, r.key); err != nil {
-			return err
-		}
-	}
-	for _, g := range []string{GroupRisk, GroupIncident} {
-		if err := exec(`insert into groups (tenant_id, id, name) values (app_tenant(), $1, $2) on conflict do nothing`, db.NewID(), g); err != nil {
-			return err
-		}
-	}
-	for _, r := range relationTypes {
-		if err := exec(`insert into relation_types (tenant_id, id, key, outward_name, inward_name, is_system)
-			values (app_tenant(), $1, $2, $3, $4, true) on conflict do nothing`, db.NewID(), r.key, r.out, r.in); err != nil {
-			return err
-		}
 	}
 	// Un motore con le azioni di questo modulo (e quelle già pubblicate da altri, come
 	// segnaposto) per validare i processi di partenza.
@@ -123,9 +77,8 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", f, err)
 		}
-		var has bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from process_definitions p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-			where t.key = $1)`, b.Type).Scan(&has); err != nil {
+		has, err := q.HasProcessForType(ctx, b.Type)
+		if err != nil {
 			return err
 		}
 		if has {
@@ -146,8 +99,8 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 			return fmt.Errorf("processo %s: %w %v", f, err, problems)
 		}
 	}
-	var configured bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from risk_matrices) or exists (select 1 from incident_schemes)").Scan(&configured); err != nil {
+	configured, err := q.HasRiskConfiguration(ctx)
+	if err != nil {
 		return err
 	}
 	if configured {
@@ -163,6 +116,54 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	}
 	if _, err := s.Import(ctx, tx, actor, p); err != nil {
 		return fmt.Errorf("pacchetto dei rischi: %w", err)
+	}
+	return nil
+}
+
+// provisionStructure crea spazi, tipi, ruoli, gruppi e relazioni del modulo, uno alla volta e in
+// quest'ordine perché i tipi si collegano agli spazi appena creati.
+func provisionStructure(ctx context.Context, q *risksql.Queries, adminMemberID string) error {
+	for _, sp := range spaces {
+		if err := q.InsertSpace(ctx, risksql.InsertSpaceParams{ID: db.NewID(), Key: sp.key, Name: sp.name, Kind: sp.kind, LeadID: &adminMemberID}); err != nil {
+			return err
+		}
+	}
+	for _, t := range types {
+		typeID, err := q.ElementTypeID(ctx, t.key)
+		if errors.Is(err, pgx.ErrNoRows) {
+			typeID = db.NewID()
+			err = q.InsertElementType(ctx, risksql.InsertElementTypeParams{ID: typeID, Key: t.key, Name: t.name, Extension: &t.ext})
+		}
+		if err != nil {
+			return err
+		}
+		if err := q.LinkSpaceType(ctx, risksql.LinkSpaceTypeParams{TypeID: typeID, SpaceKey: t.space}); err != nil {
+			return err
+		}
+	}
+	// Le azioni correttive senza team stanno nello spazio degli incidenti (se il work
+	// management c'è: altrimenti il tipo task arriva con il suo provisioning successivo).
+	if err := q.LinkSpaceTypeByKey(ctx, risksql.LinkSpaceTypeByKeyParams{SpaceKey: IncidentSpace, TypeKey: TaskType}); err != nil {
+		return err
+	}
+	for _, r := range roles {
+		if err := q.InsertObjectRole(ctx, risksql.InsertObjectRoleParams{ID: db.NewID(), Key: &r.key, Name: r.name}); err != nil {
+			return err
+		}
+		// Se la chiave esiste già come ruolo di sistema, il ruolo diventa assegnabile anche sugli elementi.
+		if err := q.AllowObjectScope(ctx, r.key); err != nil {
+			return err
+		}
+	}
+	for _, g := range []string{GroupRisk, GroupIncident} {
+		if err := q.InsertGroup(ctx, risksql.InsertGroupParams{ID: db.NewID(), Name: g}); err != nil {
+			return err
+		}
+	}
+	for _, r := range relationTypes {
+		if err := q.InsertRelationType(ctx, risksql.InsertRelationTypeParams{ID: db.NewID(), Key: r.key, OutwardName: r.out, InwardName: r.in}); err != nil {
+			return err
+		}
 	}
 	return nil
 }

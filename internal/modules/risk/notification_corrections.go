@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/risk/internal/incidentsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -96,8 +97,8 @@ func (s *Service) CorrectSubmission(ctx context.Context, tx pgx.Tx, actor engine
 	if same {
 		return nil, engine.InvalidCode("validation.risk.fix_nothing", "submitted_at", "non è cambiato niente: modifica la data, il protocollo o il canale")
 	}
-	if _, err := tx.Exec(ctx, `update regulatory_notifications set submitted_at = $2, reference = nullif($3, ''), channel = nullif($4, ''), updated_at = now() where id = $1`,
-		n.ID, at, strings.TrimSpace(sqlval.Deref(ref)), strings.TrimSpace(sqlval.Deref(ch))); err != nil {
+	if err := incidentsql.New(tx).CorrectNotification(ctx, incidentsql.CorrectNotificationParams{ID: n.ID, SubmittedAt: at,
+		Reference: strings.TrimSpace(sqlval.Deref(ref)), Channel: strings.TrimSpace(sqlval.Deref(ch))}); err != nil {
 		return nil, err
 	}
 	text := fmt.Sprintf("%s · %s: invio corretto. Prima: %s, protocollo %s, canale %s. Ora: %s, protocollo %s, canale %s. Motivo: %s",
@@ -105,16 +106,15 @@ func (s *Service) CorrectSubmission(ctx context.Context, tx pgx.Tx, actor engine
 	if err := addEvent(ctx, tx, actor, n.IncidentID, s.now(), "notification", text, true); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, n.IncidentID, actor.MemberID, "notification", "corrected", map[string]any{"scheme": n.SchemeName, "stage": n.StageName}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, n.IncidentID, actor.MemberID, "notification", "corrected", notificationStage{n.SchemeName, n.StageName}, nil); err != nil {
 		return nil, err
 	}
 	// Le scadenze delle tappe successive partono dalla data dell'invio: si ricalcolano.
 	if err := s.recomputeDue(ctx, tx, n.IncidentID); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "regulatory_notification.correct", "regulatory_notification", n.ID, map[string]any{"incident": n.IncidentID,
-		"stage": n.StageKey, "reason": reason, "before": map[string]any{"submitted_at": n.SubmittedAt, "reference": n.Reference, "channel": n.Channel},
-		"after": map[string]any{"submitted_at": at, "reference": ref, "channel": ch}}); err != nil {
+	if err := auditedPayload(ctx, tx, actor, "regulatory_notification.correct", "regulatory_notification", n.ID, correctAudit{
+		notificationAudit{n.IncidentID, n.StageKey}, reason, submissionSnapshot{n.SubmittedAt, n.Reference, n.Channel}, submissionSnapshot{at, ref, ch}}); err != nil {
 		return nil, err
 	}
 	return s.notification(ctx, tx, n.ID, false)
@@ -140,7 +140,7 @@ func (s *Service) ReopenNotRequired(ctx context.Context, tx pgx.Tx, actor engine
 	if strings.TrimSpace(n.Content) != "" {
 		status = "draft"
 	}
-	if _, err := tx.Exec(ctx, `update regulatory_notifications set status = $2, note = null, updated_at = now() where id = $1`, n.ID, status); err != nil {
+	if err := incidentsql.New(tx).ReopenNotification(ctx, incidentsql.ReopenNotificationParams{ID: n.ID, Status: status}); err != nil {
 		return nil, err
 	}
 	text := fmt.Sprintf("%s · %s: la notifica torna da fare (era dichiarata non dovuta: %s). Motivo: %s", n.SchemeName, n.StageName, orDash(n.Note), reason)
@@ -150,8 +150,8 @@ func (s *Service) ReopenNotRequired(ctx context.Context, tx pgx.Tx, actor engine
 	if err := s.recomputeDue(ctx, tx, n.IncidentID); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "regulatory_notification.reopen", "regulatory_notification", n.ID, map[string]any{"incident": n.IncidentID,
-		"stage": n.StageKey, "reason": reason, "was_not_required_note": sqlval.Deref(n.Note)}); err != nil {
+	if err := auditedPayload(ctx, tx, actor, "regulatory_notification.reopen", "regulatory_notification", n.ID,
+		reopenAudit{notificationAudit{n.IncidentID, n.StageKey}, reason, sqlval.Deref(n.Note)}); err != nil {
 		return nil, err
 	}
 	return s.notification(ctx, tx, n.ID, false)

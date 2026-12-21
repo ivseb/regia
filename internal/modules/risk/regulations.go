@@ -6,7 +6,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/risk/internal/incidentsql"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Norme a cui è soggetta l'organizzazione (tabella tenant_regulations). Per ora una scelta sola: DORA,
@@ -21,10 +23,7 @@ type Norme struct {
 
 // DoraApplies dice se all'organizzazione si applica DORA.
 func DoraApplies(ctx context.Context, tx pgx.Tx) (bool, error) {
-	var v bool
-	err := tx.QueryRow(ctx, `select coalesce((select dora_applies from tenant_regulations where tenant_id = app_tenant()),
-		exists (select 1 from incident_schemes where key = 'dora' and active))`).Scan(&v)
-	return v, err
+	return incidentsql.New(tx).DoraApplies(ctx)
 }
 
 // Norme legge la scelta (a chiunque nel tenant).
@@ -46,8 +45,10 @@ func (s *Service) RegulationSet(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := SetDoraApplies(ctx, tx, actor.MemberID, dora); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "risk.norme.update", EntityType: "tenant_regulations",
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"dora": dora}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "risk.norme.update", EntityType: "tenant_regulations",
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		Dora bool `json:"dora"`
+	}{dora}); err != nil {
 		return nil, err
 	}
 	return s.Norme(ctx, tx, actor)
@@ -55,14 +56,9 @@ func (s *Service) RegulationSet(ctx context.Context, tx pgx.Tx, actor engine.Act
 
 // SetDoraApplies scrive la scelta e allinea lo schema DORA degli incidenti. memberID può essere vuoto.
 func SetDoraApplies(ctx context.Context, tx pgx.Tx, memberID string, dora bool) error {
-	var by any
-	if memberID != "" {
-		by = memberID
-	}
-	if _, err := tx.Exec(ctx, `insert into tenant_regulations (tenant_id, dora_applies, updated_by) values (app_tenant(), $1, $2)
-		on conflict (tenant_id) do update set dora_applies = excluded.dora_applies, updated_by = excluded.updated_by, updated_at = now()`, dora, by); err != nil {
+	q := incidentsql.New(tx)
+	if err := q.SetDoraApplies(ctx, incidentsql.SetDoraAppliesParams{Dora: dora, UpdatedBy: sqlval.OptionalString(memberID)}); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `update incident_schemes set active = $1, updated_at = now() where key = 'dora' and active <> $1`, dora)
-	return err
+	return q.SetDoraScheme(ctx, dora)
 }

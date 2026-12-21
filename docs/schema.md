@@ -87,6 +87,8 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Board, sprint, ordinamento e modifiche in blocco | [boardsql](../internal/modules/work/internal/boardsql) |
 | Status report, cruscotti e indicatori | [reportsql](../internal/modules/report/internal/reportsql) |
 | Portale delle richieste: bozze, catalogo, chiarimenti e chiusura | [portalsql](../internal/modules/report/internal/portalsql) |
+| Incidenti, notifiche normative e bozze | [incidentsql](../internal/modules/risk/internal/incidentsql) |
+| Rischi, fornitori, contratti, entità e scadenze | [risksql](../internal/modules/risk/internal/risksql) |
 | Visibilità di un elemento e ruoli | [visibilitysql](../internal/engine/internal/visibilitysql) |
 
 Installa sqlc v1.30.0 nel PATH. Imposta `PILOT_URL` con la connessione a un

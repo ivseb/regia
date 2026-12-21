@@ -28,7 +28,7 @@ func (s *Server) listEntities(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"items": items, "entity_types": risk.EntityTypes, "can_edit": a.Has(risk.PermAdmin)}, nil
+		return entityList{Items: items, EntityTypes: risk.EntityTypes, CanEdit: a.Has(risk.PermAdmin)}, nil
 	})
 }
 
@@ -65,9 +65,7 @@ func (s *Server) notificationTemplate(w http.ResponseWriter, r *http.Request, p 
 }
 
 func (s *Server) createVoluntaryNotification(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Kind string `json:"kind"`
-	}
+	var in voluntaryNotificationRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -84,9 +82,7 @@ func (s *Server) getRegulations(w http.ResponseWriter, r *http.Request, p *auth.
 }
 
 func (s *Server) putRegulations(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Dora bool `json:"dora"`
-	}
+	var in regulationsRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}

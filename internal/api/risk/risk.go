@@ -109,7 +109,7 @@ func (s *Server) linkableRisks(w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		q, limit, ids := shared.SearchParams(r)
 		items, err := s.Risk.LinkableRisks(r.Context(), tx, shared.ActorOf(r, p), q, limit, ids)
-		return map[string]any{"items": items}, err
+		return itemsOf(items), err
 	})
 }
 
@@ -206,7 +206,7 @@ func (s *Server) listProviders(w http.ResponseWriter, r *http.Request, p *auth.P
 		if limit > 0 && len(items) > limit {
 			items = items[:limit]
 		}
-		return map[string]any{"items": items}, nil
+		return itemsOf(items), nil
 	})
 }
 
@@ -278,7 +278,7 @@ func (s *Server) createContract(w http.ResponseWriter, r *http.Request, p *auth.
 func (s *Server) listContracts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Risk.Contracts(r.Context(), tx, shared.ActorOf(r, p), "", r.URL.Query().Get("expiring") == "true")
-		return map[string]any{"items": items}, err
+		return itemsOf(items), err
 	})
 }
 
@@ -313,7 +313,7 @@ func (s *Server) listIncidents(w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Risk.Incidents(r.Context(), tx, shared.ActorOf(r, p), q.Get("q"), q.Get("open") == "true", q.Get("severe") == "true")
 		// partial: senza la lettura degli incidenti l'elenco ha solo quelli in cui la persona è coinvolta.
-		return map[string]any{"items": items, "partial": !engine.CanReadType(shared.ActorOf(r, p), risk.IncidentType)}, err
+		return incidentListResponse{Items: items, Partial: !engine.CanReadType(shared.ActorOf(r, p), risk.IncidentType)}, err
 	})
 }
 
@@ -409,7 +409,7 @@ func (s *Server) addCorrectiveAction(w http.ResponseWriter, r *http.Request, p *
 func (s *Server) openNotifications(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Risk.OpenNotificationsFor(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsOf(items), err
 	})
 }
 
@@ -499,7 +499,7 @@ func (s *Server) previewScheme(w http.ResponseWriter, r *http.Request, p *auth.P
 	}
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		res, err := s.Risk.PreviewScheme(r.Context(), tx, shared.ActorOf(r, p), in.Scheme, in.Incident)
-		return map[string]any{"valid": err == nil, "result": res}, err
+		return schemePreviewResponse{Result: res, Valid: err == nil}, err
 	})
 }
 

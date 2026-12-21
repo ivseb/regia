@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
-	"regia/internal/platform/sqlval"
+	"regia/internal/modules/risk/internal/incidentsql"
 )
 
 // Storia delle bozze delle notifiche normative (migrazione 0088). La bozza
@@ -98,18 +98,17 @@ func (s *Service) addDraftVersion(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	var version int
-	if err := tx.QueryRow(ctx, `insert into regulatory_notification_drafts (tenant_id, notification_id, version, content, fields, source, created_by)
-		values (app_tenant(), $1, coalesce((select max(version) from regulatory_notification_drafts where notification_id = $1), 0) + 1, $2, $3, $4, $5)
-		returning version`, n.ID, n.Content, raw, source, sqlval.NullableTrim(actor.MemberID)).Scan(&version); err != nil {
+	version, err := incidentsql.New(tx).InsertDraftVersion(ctx, incidentsql.InsertDraftVersionParams{NotificationID: n.ID, Content: n.Content,
+		Fields: raw, Source: source, CreatedBy: optionalMember(actor.MemberID)})
+	if err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, n.IncidentID, actor.MemberID, "notification", "draft_version",
-		map[string]any{"scheme": n.SchemeName, "stage": n.StageName, "version": version, "source": source}, nil); err != nil {
+		draftVersionActivity{notificationStage{n.SchemeName, n.StageName}, version, source}, nil); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "regulatory_notification.draft_version", "regulatory_notification", n.ID,
-		map[string]any{"incident": n.IncidentID, "stage": n.StageKey, "version": version, "source": source}); err != nil {
+	if err := auditedPayload(ctx, tx, actor, "regulatory_notification.draft_version", "regulatory_notification", n.ID,
+		draftVersionAudit{notificationAudit{n.IncidentID, n.StageKey}, version, source}); err != nil {
 		return nil, err
 	}
 	vs, err := s.versions(ctx, tx, n.ID, version)
@@ -121,35 +120,25 @@ func (s *Service) addDraftVersion(ctx context.Context, tx pgx.Tx, actor engine.A
 
 // hasDraftVersions dice se la notifica ha già una storia di bozze (iniziata dall'assistente).
 func hasDraftVersions(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from regulatory_notification_drafts where notification_id = $1)`, id).Scan(&ok)
-	return ok, err
+	return incidentsql.New(tx).HasDraftVersions(ctx, id)
 }
 
 func (s *Service) versions(ctx context.Context, tx pgx.Tx, notificationID string, only int) ([]DraftVersion, error) {
-	rows, err := tx.Query(ctx, `select d.version, d.content, d.fields, d.source, coalesce(m.display_name, ''), d.created_at
-		from regulatory_notification_drafts d left join members m on m.tenant_id = d.tenant_id and m.id = d.created_by
-		where d.notification_id = $1 and ($2 = 0 or d.version = $2) order by d.version desc limit 100`, notificationID, only)
+	rows, err := incidentsql.New(tx).DraftVersions(ctx, incidentsql.DraftVersionsParams{NotificationID: notificationID, VersionOnly: int32(only)})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []DraftVersion{}
-	for rows.Next() {
-		var v DraftVersion
-		var raw []byte
-		if err := rows.Scan(&v.Version, &v.Content, &raw, &v.Source, &v.CreatedBy, &v.CreatedAt); err != nil {
-			return nil, err
-		}
-		v.Fields = []NoticeField{}
-		if len(raw) > 0 {
-			if err := json.Unmarshal(raw, &v.Fields); err != nil {
+	out := make([]DraftVersion, 0, len(rows))
+	for _, r := range rows {
+		v := DraftVersion{Version: r.Version, Content: r.Content, Source: r.Source, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, Fields: []NoticeField{}}
+		if len(r.Fields) > 0 {
+			if err := json.Unmarshal(r.Fields, &v.Fields); err != nil {
 				return nil, err
 			}
 		}
 		out = append(out, v)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // DraftVersions elenca le versioni della bozza di una notifica, dalla più recente (incident.manage).

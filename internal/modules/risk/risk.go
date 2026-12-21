@@ -18,7 +18,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -26,10 +25,10 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/risk/internal/risksql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
-	"regia/internal/platform/sqlval"
 )
 
 const (
@@ -234,16 +233,6 @@ func requireType(actor engine.Actor, typeKey string) error {
 	return nil
 }
 
-// ownOnly è la condizione SQL in più per chi non legge il tipo per permesso: solo gli elementi (alias e)
-// in cui è coinvolto. Vuota per chi li legge tutti. args cresce del membro.
-func ownOnly(actor engine.Actor, typeKey string, args *[]any) string {
-	if seesAll(actor, typeKey) {
-		return ""
-	}
-	*args = append(*args, sqlval.NullableTrim(actor.MemberID))
-	return " and " + engine.InvolvedSQL("e.id", "$"+strconv.Itoa(len(*args))+"::uuid")
-}
-
 func requireAdmin(actor engine.Actor) error {
 	if !actor.Has(PermAdmin) {
 		return engine.ErrForbidden
@@ -264,9 +253,7 @@ func audited(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entity,
 }
 
 func typeExists(ctx context.Context, tx pgx.Tx, key string) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, "select exists (select 1 from element_types where key = $1)", key).Scan(&ok)
-	return ok, err
+	return risksql.New(tx).ElementTypeExists(ctx, key)
 }
 
 // resolveTyped trova un elemento per chiave o id e controlla il tipo.
@@ -283,38 +270,35 @@ func (s *Service) resolveTyped(ctx context.Context, tx pgx.Tx, actor engine.Acto
 
 // relate crea una relazione (idempotente) e la registra nella storia di entrambi gli elementi.
 func relate(ctx context.Context, tx pgx.Tx, actor engine.Actor, relKey, sourceID, targetID string) (bool, error) {
-	tag, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
-		select app_tenant(), $1, rt.id, $3, $4, $5 from relation_types rt where rt.key = $2
-		on conflict do nothing`, db.NewID(), relKey, sourceID, targetID, sqlval.NullableTrim(actor.MemberID))
+	n, err := risksql.New(tx).AddRelation(ctx, risksql.AddRelationParams{ID: db.NewID(), RelKey: relKey, SourceID: sourceID, TargetID: targetID,
+		CreatedBy: optionalTrim(actor.MemberID)})
 	if err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return false, engine.ErrNotFound
 		}
 		return false, err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return false, nil
 	}
-	if err := engine.AddActivity(ctx, tx, sourceID, actor.MemberID, "relation", relKey, map[string]any{"target": targetID}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, sourceID, actor.MemberID, "relation", relKey, relationTarget{Target: targetID}, nil); err != nil {
 		return false, err
 	}
-	return true, engine.AddActivity(ctx, tx, targetID, actor.MemberID, "relation", relKey+".inverse", map[string]any{"source": sourceID}, nil)
+	return true, engine.AddActivity(ctx, tx, targetID, actor.MemberID, "relation", relKey+".inverse", relationSource{Source: sourceID}, nil)
 }
 
 func unrelate(ctx context.Context, tx pgx.Tx, actor engine.Actor, relKey, sourceID, targetID string) error {
-	tag, err := tx.Exec(ctx, `delete from relations r using relation_types rt
-		where rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $1 and r.source_id = $2 and r.target_id = $3`,
-		relKey, sourceID, targetID)
+	n, err := risksql.New(tx).RemoveRelation(ctx, risksql.RemoveRelationParams{Key: relKey, SourceID: sourceID, TargetID: targetID})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return engine.ErrNotFound
 	}
-	if err := engine.AddActivity(ctx, tx, sourceID, actor.MemberID, "relation", "removed", nil, map[string]any{"target": targetID}); err != nil {
+	if err := engine.AddActivity(ctx, tx, sourceID, actor.MemberID, "relation", "removed", nil, relationTarget{Target: targetID}); err != nil {
 		return err
 	}
-	return engine.AddActivity(ctx, tx, targetID, actor.MemberID, "relation", "removed", nil, map[string]any{"source": sourceID})
+	return engine.AddActivity(ctx, tx, targetID, actor.MemberID, "relation", "removed", nil, relationSource{Source: sourceID})
 }
 
 // Ref è un elemento collegato, per le viste del modulo.
@@ -330,52 +314,26 @@ type Ref struct {
 	Critical bool `json:"critical,omitempty"`
 }
 
-const refColumns = `e.id::text, coalesce(e.ref, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, ''),
-	coalesce((select a.supports_critical_function from ext_application a where a.tenant_id = e.tenant_id and a.element_id = e.id), false)`
-const refFrom = `
-	from elements e
-	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-	join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id`
-
-func scanRefs(rows pgx.Rows) ([]Ref, error) {
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Ref, error) {
-		var x Ref
-		err := r.Scan(&x.ID, &x.Key, &x.Title, &x.Type, &x.TypeName, &x.State, &x.StateCat, &x.Critical)
-		return x, err
-	})
-	if out == nil {
-		out = []Ref{}
-	}
-	return out, err
-}
-
 // targetsOf: elementi collegati da relKey nel verso indicato (outward: l'elemento è la sorgente), tra quelli che chi
 // guarda può vedere.
 func targetsOf(ctx context.Context, tx pgx.Tx, relKey, elementID string, outward bool) ([]Ref, error) {
-	return linkedBy(ctx, tx, relKey, elementID, outward, " and "+engine.ConfOK("e"))
+	return linkedBy(ctx, tx, relKey, elementID, outward, true)
 }
 
 // allTargetsOf: come targetsOf, anche quelli riservati per chi guarda; per i calcoli che non devono dipendere da chi
 // li fa, mai per mostrarli.
 func allTargetsOf(ctx context.Context, tx pgx.Tx, relKey, elementID string, outward bool) ([]Ref, error) {
-	return linkedBy(ctx, tx, relKey, elementID, outward, "")
+	return linkedBy(ctx, tx, relKey, elementID, outward, false)
 }
 
-func linkedBy(ctx context.Context, tx pgx.Tx, relKey, elementID string, outward bool, where string) ([]Ref, error) {
-	join := "r.target_id = e.id where r.source_id = $2"
-	if !outward {
-		join = "r.source_id = e.id where r.target_id = $2"
+func linkedBy(ctx context.Context, tx pgx.Tx, relKey, elementID string, outward, visibleOnly bool) ([]Ref, error) {
+	q := risksql.New(tx)
+	if outward {
+		rows, err := q.LinkedFrom(ctx, risksql.LinkedFromParams{ElementID: elementID, RelKey: relKey, VisibleOnly: visibleOnly})
+		return refs(rows, err)
 	}
-	rows, err := tx.Query(ctx, `select `+refColumns+refFrom+`
-		join relations r on r.tenant_id = e.tenant_id and `+join+`
-		  and r.type_id = (select id from relation_types where key = $1)
-		  and e.deleted_at is null`+where+`
-		order by t.key, e.title limit 500`, relKey, elementID)
-	if err != nil {
-		return nil, err
-	}
-	return scanRefs(rows)
+	rows, err := q.LinkedTo(ctx, risksql.LinkedToParams{ElementID: elementID, RelKey: relKey, VisibleOnly: visibleOnly})
+	return refs(rows, err)
 }
 
 // changeOwner è setOwner per le modifiche: lì un titolare vuoto («—» scelto nel modulo) toglie chi c'era, come da
@@ -384,18 +342,12 @@ func changeOwner(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, 
 	if strings.TrimSpace(memberID) != "" {
 		return setOwner(ctx, tx, actor, elementID, role, memberID)
 	}
-	rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, '') from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id where sh.element_id = $1 and r.key = $2`, elementID, role)
-	if err != nil {
-		return err
-	}
-	type holder struct{ Member, Group string }
-	holders, err := pgx.CollectRows(rows, pgx.RowToStructByPos[holder])
+	holders, err := risksql.New(tx).RoleHolders(ctx, risksql.RoleHoldersParams{ElementID: elementID, Key: role})
 	if err != nil {
 		return err
 	}
 	for _, h := range holders {
-		if err := engine.RemoveStakeholder(ctx, tx, actor, elementID, role, h.Member, h.Group); err != nil {
+		if err := engine.RemoveStakeholder(ctx, tx, actor, elementID, role, h.MemberID, h.GroupID); err != nil {
 			return err
 		}
 	}
@@ -411,15 +363,11 @@ func setOwner(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, rol
 }
 
 func holderName(ctx context.Context, tx pgx.Tx, elementID, role string) (id, name *string, err error) {
-	err = tx.QueryRow(ctx, `select sh.member_id::text, coalesce(m.display_name, g.name) from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-		where sh.element_id = $1 and r.key = $2 order by sh.member_id nulls last limit 1`, elementID, role).Scan(&id, &name)
+	row, err := risksql.New(tx).HolderName(ctx, risksql.HolderNameParams{ElementID: elementID, Key: role})
 	if err == pgx.ErrNoRows {
 		return nil, nil, nil
 	}
-	return id, name, err
+	return row.MemberID, row.Name, err
 }
 
 func parseDate(field, v string) (*time.Time, error) {

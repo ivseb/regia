@@ -2,7 +2,6 @@ package risk
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -296,15 +295,13 @@ type noticeContext struct {
 
 func (s *Service) loadNoticeContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, iv *IncidentView) (*noticeContext, error) {
 	nc := &noticeContext{}
-	if err := tx.QueryRow(ctx, `select name, base_currency from tenants where id = app_tenant()`).Scan(&nc.tenantName, &nc.currency); err != nil {
+	var err error
+	if nc.tenantName, nc.currency, err = tenantProfile(ctx, tx); err != nil {
 		return nil, err
 	}
-	if iv.LeadID != nil {
-		if err := tx.QueryRow(ctx, `select coalesce(m.email, '') from members m where m.id = $1`, *iv.LeadID).Scan(&nc.leadEmail); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
+	if nc.leadEmail, err = leadEmailOf(ctx, tx, iv.LeadID); err != nil {
+		return nil, err
 	}
-	var err error
 	if nc.entities, err = s.Entities(ctx, tx, actor); err != nil {
 		return nil, err
 	}
@@ -787,15 +784,13 @@ func (s *Service) CreateVoluntary(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	tpl := templateFor(&Notification{SchemeKey: key}, "")
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into regulatory_notifications (tenant_id, id, incident_element_id, scheme_key, scheme_name, stage_key, stage_name,
-		ordinal, payload) values (app_tenant(), $1, $2, $3, $4, $5, 'Notifica volontaria', 1, $6)`,
-		id, iv.Element.ID, key, tpl.Name, VoluntaryStage, map[string]any{"hint": tpl.Note, "reference": opt.Reference, "voluntary": true}); err != nil {
+	if err := insertVoluntary(ctx, tx, id, iv.Element.ID, key, tpl.Name, noticePayload{Hint: tpl.Note, Reference: opt.Reference, Voluntary: true}); err != nil {
 		return nil, err
 	}
 	if err := addEvent(ctx, tx, actor, iv.Element.ID, s.now(), "notification", tpl.Name+": da preparare (volontaria, senza scadenza)", true); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "regulatory_notification.voluntary", "regulatory_notification", id, map[string]any{"incident": iv.Element.ID, "kind": key}); err != nil {
+	if err := auditedPayload(ctx, tx, actor, "regulatory_notification.voluntary", "regulatory_notification", id, voluntaryAudit{Incident: iv.Element.ID, Kind: key}); err != nil {
 		return nil, err
 	}
 	return s.notification(ctx, tx, id, false)

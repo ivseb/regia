@@ -223,14 +223,12 @@ func (s *Service) PrefillDora(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, engine.InvalidCode("validation.risk.notification_not_dora", "notification", "il modello DORA vale solo per le notifiche dello schema DORA")
 	}
 	upTo, submission := doraSections(n.StageKey, n.StageName, n.Ordinal)
-	var tenantName, currency string
-	if err := tx.QueryRow(ctx, `select name, base_currency from tenants where id = app_tenant()`).Scan(&tenantName, &currency); err != nil {
+	tenantName, currency, err := tenantProfile(ctx, tx)
+	if err != nil {
 		return nil, err
 	}
-	var leadEmail string
-	if iv.LeadID != nil {
-		_ = tx.QueryRow(ctx, `select coalesce(m.email, '') from members m where m.id = $1`, *iv.LeadID).Scan(&leadEmail)
-	}
+	// Un contatto che manca non ferma la bozza: il campo resta da compilare.
+	leadEmail, _ := leadEmailOf(ctx, tx, iv.LeadID)
 	var dora *SchemeResult
 	for i := range iv.Classification {
 		if iv.Classification[i].Key == n.SchemeKey {

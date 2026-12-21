@@ -17,6 +17,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/risk/internal/risksql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -132,7 +133,7 @@ func (s *Service) CreateProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if legal == "" {
 		legal = strings.TrimSpace(*in.Name)
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_ict_provider (tenant_id, element_id, legal_name) values (app_tenant(), $1, $2)`, el.ID, legal); err != nil {
+	if err := risksql.New(tx).InsertProviderExt(ctx, risksql.InsertProviderExtParams{ElementID: el.ID, LegalName: legal}); err != nil {
 		return nil, err
 	}
 	in.LegalName = &legal
@@ -157,16 +158,10 @@ func (s *Service) CreateProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 }
 
 func writeProvider(ctx context.Context, tx pgx.Tx, id string, in ProviderInput) error {
-	_, err := tx.Exec(ctx, `update ext_ict_provider set
-		legal_name = coalesce(nullif($2, ''), legal_name),
-		lei = case when $9 then nullif($3, '') else lei end,
-		country = case when $10 then nullif($4, '') else country end,
-		provider_type = case when $11 then nullif($5, '') else provider_type end,
-		is_intragroup = coalesce($6, is_intragroup),
-		substitutability = case when $12 then nullif($7, '') else substitutability end
-		where element_id = $1 and $8`, id, sqlval.Deref(in.LegalName), sqlval.Deref(in.LEI), sqlval.Deref(in.Country), sqlval.Deref(in.ProviderType), in.Intragroup,
-		sqlval.Deref(in.Substitutability), true, in.LEI != nil, in.Country != nil, in.ProviderType != nil, in.Substitutability != nil)
-	return err
+	return risksql.New(tx).UpdateProviderExt(ctx, risksql.UpdateProviderExtParams{ElementID: id, LegalName: sqlval.Deref(in.LegalName),
+		Lei: sqlval.Deref(in.LEI), SetLei: in.LEI != nil, Country: sqlval.Deref(in.Country), SetCountry: in.Country != nil,
+		ProviderType: sqlval.Deref(in.ProviderType), SetProviderType: in.ProviderType != nil, IsIntragroup: in.Intragroup,
+		Substitutability: sqlval.Deref(in.Substitutability), SetSubstitutability: in.Substitutability != nil})
 }
 
 // UpdateProvider modifica il fornitore (risk.admin).
@@ -235,26 +230,14 @@ func (s *Service) UnlinkApplication(ctx context.Context, tx pgx.Tx, actor engine
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `delete from ict_contract_applications ca using ict_contracts c
-		where c.tenant_id = ca.tenant_id and c.id = ca.contract_id and c.provider_element_id = $1 and ca.application_id = $2`, p.ID, app.ID); err != nil {
+	if err := risksql.New(tx).DeleteContractApplications(ctx, risksql.DeleteContractApplicationsParams{ProviderElementID: p.ID, ApplicationID: app.ID}); err != nil {
 		return err
 	}
 	return unrelate(ctx, tx, actor, RelProvidedBy, app.ID, p.ID)
 }
 
-// criticalProvidersSQL: fornitori critici con il motivo (applicazioni con funzione critica
-// servite, o contratti che dichiarano una funzione critica).
-const providerStatsSQL = `
-	select p.element_id::text,
-	  (select count(*) from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'provided_by'
-	     join ext_application a on a.tenant_id = r.tenant_id and a.element_id = r.source_id and a.supports_critical_function
-	     join elements ae on ae.tenant_id = r.tenant_id and ae.id = r.source_id and ae.deleted_at is null and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
-	     where r.target_id = p.element_id) as critical_apps,
-	  exists (select 1 from ict_contracts c where c.provider_element_id = p.element_id and c.supports_critical_function) as critical_contract,
-	  (select count(*) from ict_contracts c where c.provider_element_id = p.element_id) as contracts,
-	  (select min(c.end_date) from ict_contracts c where c.provider_element_id = p.element_id and (c.end_date is null or c.end_date >= current_date)) as next_end
-	from ext_ict_provider p`
-
+// providerStats: fornitori critici con il motivo (applicazioni con funzione critica servite, o contratti
+// che dichiarano una funzione critica).
 type providerStats struct {
 	CriticalApps     int
 	CriticalContract bool
@@ -264,14 +247,19 @@ type providerStats struct {
 
 func (ps providerStats) critical() bool { return ps.CriticalApps > 0 || ps.CriticalContract }
 
+func statsFromRow(r risksql.ProviderStatsRow) providerStats {
+	return providerStats{CriticalApps: int(r.CriticalApps), CriticalContract: r.CriticalContract, Contracts: int(r.Contracts), NextEnd: r.NextEnd}
+}
+
 func statsOf(ctx context.Context, tx pgx.Tx, providerID string) (providerStats, error) {
-	var st providerStats
-	var id string
-	err := tx.QueryRow(ctx, providerStatsSQL+` where p.element_id = $1`, providerID).Scan(&id, &st.CriticalApps, &st.CriticalContract, &st.Contracts, &st.NextEnd)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return st, engine.ErrNotFound
+	rows, err := risksql.New(tx).ProviderStats(ctx, &providerID)
+	if err != nil {
+		return providerStats{}, err
 	}
-	return st, err
+	if len(rows) == 0 {
+		return providerStats{}, engine.ErrNotFound
+	}
+	return statsFromRow(rows[0]), nil
 }
 
 // Provider è un fornitore nell'elenco.
@@ -295,23 +283,14 @@ type Provider struct {
 	Applications     []string `json:"applications"`
 }
 
-const selectProvider = `
-	select e.id::text, e.ref, e.title, coalesce(o.name, ''), p.legal_name, p.lei, p.country, p.provider_type, p.is_intragroup, p.substitutability
-	from ext_ict_provider p
-	join elements e on e.tenant_id = p.tenant_id and e.id = p.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id`
-
-func scanProviders(rows pgx.Rows) ([]Provider, error) {
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Provider, error) {
-		var p Provider
-		err := r.Scan(&p.ID, &p.Key, &p.Name, &p.Phase, &p.LegalName, &p.LEI, &p.Country, &p.ProviderType, &p.Intragroup, &p.Substitutability)
-		if p.Substitutability != nil {
-			p.SubstName = substitutability[*p.Substitutability]
-		}
-		p.Applications = []string{}
-		return p, err
-	})
+// providerFromRow è il fornitore dell'elenco, senza criticità né applicazioni (le aggiunge il chiamante).
+func providerFromRow(r risksql.ProviderRowsRow) Provider {
+	p := Provider{ID: r.ID, Key: r.Key, Name: r.Name, Phase: r.Phase, LegalName: r.LegalName, LEI: r.Lei, Country: r.Country,
+		ProviderType: r.ProviderType, Intragroup: r.Intragroup, Substitutability: r.Substitutability, Applications: []string{}}
+	if p.Substitutability != nil {
+		p.SubstName = substitutability[*p.Substitutability]
+	}
+	return p
 }
 
 func reasonOf(st providerStats) string {
@@ -337,18 +316,14 @@ func (s *Service) providerNames(ctx context.Context, tx pgx.Tx, q string, critic
 	if critical {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title from ext_ict_provider p
-		join elements e on e.tenant_id = p.tenant_id and e.id = p.element_id and e.deleted_at is null
-		where ($1 = '' or e.title ilike '%' || $1 || '%') order by e.title limit 1000`, strings.TrimSpace(q))
+	rows, err := risksql.New(tx).ProviderNames(ctx, strings.TrimSpace(q))
 	if err != nil {
 		return nil, err
 	}
-	var p Provider
-	_, err = pgx.ForEachRow(rows, []any{&p.ID, &p.Key, &p.Name}, func() error {
-		out = append(out, Provider{ID: p.ID, Key: p.Key, Name: p.Name, Applications: []string{}})
-		return nil
-	})
-	return out, err
+	for _, r := range rows {
+		out = append(out, Provider{ID: r.ID, Key: r.Key, Name: r.Name, Applications: []string{}})
+	}
+	return out, nil
 }
 
 // Providers elenca i fornitori con la criticità calcolata (provider.read; senza, solo chiave e nome). critical = solo i critici.
@@ -359,44 +334,30 @@ func (s *Service) Providers(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if !seesAll(actor, ProviderType) {
 		return s.providerNames(ctx, tx, q, critical)
 	}
-	rows, err := tx.Query(ctx, selectProvider+` where ($1 = '' or e.title ilike '%' || $1 || '%' or p.legal_name ilike '%' || $1 || '%' or p.lei = upper($1))
-		order by e.title limit 1000`, strings.TrimSpace(q))
+	qs := risksql.New(tx)
+	rows, err := qs.ProviderRows(ctx, risksql.ProviderRowsParams{Search: strings.TrimSpace(q)})
 	if err != nil {
 		return nil, err
 	}
-	list, err := scanProviders(rows)
+	srows, err := qs.ProviderStats(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
-	stats := map[string]providerStats{}
-	srows, err := tx.Query(ctx, providerStatsSQL)
-	if err != nil {
-		return nil, err
+	stats := make(map[string]providerStats, len(srows))
+	for _, r := range srows {
+		stats[r.ID] = statsFromRow(r)
 	}
-	var id string
-	var st providerStats
-	if _, err := pgx.ForEachRow(srows, []any{&id, &st.CriticalApps, &st.CriticalContract, &st.Contracts, &st.NextEnd}, func() error {
-		stats[id] = st
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-	arows, err := tx.Query(ctx, `select r.target_id::text, e.title from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $1
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.title`, RelProvidedBy)
+	arows, err := qs.ProviderApplicationTitles(ctx, RelProvidedBy)
 	if err != nil {
 		return nil, err
 	}
 	apps := map[string][]string{}
-	var title string
-	if _, err := pgx.ForEachRow(arows, []any{&id, &title}, func() error {
-		apps[id] = append(apps[id], title)
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range arows {
+		apps[r.ProviderID] = append(apps[r.ProviderID], r.Title)
 	}
 	out := []Provider{}
-	for _, p := range list {
+	for _, row := range rows {
+		p := providerFromRow(row)
 		st := stats[p.ID]
 		p.Critical, p.CriticalReason, p.CriticalApps, p.Contracts, p.NextEnd = st.critical(), reasonOf(st), st.CriticalApps, st.Contracts, dateStr(st.NextEnd)
 		if a := apps[p.ID]; a != nil {
@@ -453,6 +414,8 @@ type Subcontractor struct {
 	LEI     string `json:"lei,omitempty"`
 }
 
+// selectContract e scanContracts servono ancora a deadlines.go, che aggiunge il proprio filtro al testo: le
+// righe finiscono nello stesso percorso delle query tipizzate (completeContracts).
 const selectContract = `
 	select c.id::text, c.provider_element_id::text, e.ref, e.title, c.reference, c.service_type, c.services, c.functions,
 	       c.supports_critical_function, c.criticality, c.start_date, c.end_date, c.notice_days, c.annual_cost_cents, c.currency::text,
@@ -463,49 +426,34 @@ const selectContract = `
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id`
 
 func (s *Service) scanContracts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, noticeDays int) ([]Contract, error) {
-	out := []Contract{}
-	for rows.Next() {
-		var c Contract
-		var start, end, tested *time.Time
-		var subs []byte
-		if err := rows.Scan(&c.ID, &c.ProviderID, &c.ProviderKey, &c.Provider, &c.Reference, &c.ServiceType, &c.Services, &c.Functions,
-			&c.CriticalFunction, &c.Criticality, &start, &end, &c.NoticeDays, &c.AnnualCostCents, &c.Currency,
-			&c.DataLocations, &c.ProcessingLocation, &subs, &c.ExitStrategy, &tested, &c.GoverningLaw, &c.AutoRenewal,
-			&c.RTOMinutes, &c.RPOMinutes); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		c.StartDate, c.EndDate, c.ExitTestedOn = dateStr(start), dateStr(end), dateStr(tested)
-		if c.Criticality != nil {
-			c.CriticalityName = critNames[*c.Criticality]
-		}
-		if err := json.Unmarshal(subs, &c.Subcontractors); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		if end != nil {
-			d := int(end.Sub(s.today()).Hours() / 24)
-			c.DaysToEnd = &d
-			window := noticeDays
-			if c.NoticeDays != nil {
-				window += *c.NoticeDays
-			}
-			c.Expired = d < 0
-			c.Expiring = d >= 0 && d <= window
-		}
-		out = append(out, c)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
+	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (risksql.ContractsRow, error) {
+		var c risksql.ContractsRow
+		err := r.Scan(&c.ID, &c.ProviderID, &c.ProviderKey, &c.Provider, &c.Reference, &c.ServiceType, &c.Services, &c.Functions,
+			&c.CriticalFunction, &c.Criticality, &c.StartDate, &c.EndDate, &c.NoticeDays, &c.AnnualCostCents, &c.Currency,
+			&c.DataLocations, &c.ProcessingLocations, &c.Subcontractors, &c.ExitStrategy, &c.ExitTestedOn, &c.GoverningLaw, &c.AutoRenewal,
+			&c.RtoMinutes, &c.RpoMinutes)
+		return c, err
+	})
+	if err != nil {
 		return nil, err
 	}
-	for i := range out {
-		r, err := tx.Query(ctx, `select `+refColumns+refFrom+` join ict_contract_applications ca on ca.tenant_id = e.tenant_id and ca.application_id = e.id
-			where ca.contract_id = $1 and e.deleted_at is null order by e.title`, out[i].ID)
+	return s.completeContracts(ctx, tx, list, noticeDays)
+}
+
+// completeContracts trasforma le righe in contratti con scadenze calcolate, applicazioni ed entità.
+func (s *Service) completeContracts(ctx context.Context, tx pgx.Tx, rows []risksql.ContractsRow, noticeDays int) ([]Contract, error) {
+	out := make([]Contract, 0, len(rows))
+	for _, r := range rows {
+		c, err := s.contractOf(r, noticeDays)
 		if err != nil {
 			return nil, err
 		}
-		if out[i].Applications, err = scanRefs(r); err != nil {
+		out = append(out, c)
+	}
+	q := risksql.New(tx)
+	for i := range out {
+		apps, err := q.ContractApplications(ctx, out[i].ID)
+		if out[i].Applications, err = refs(apps, err); err != nil {
 			return nil, err
 		}
 		if out[i].Entities, err = contractEntities(ctx, tx, out[i].ID); err != nil {
@@ -513,6 +461,32 @@ func (s *Service) scanContracts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, n
 		}
 	}
 	return out, nil
+}
+
+func (s *Service) contractOf(r risksql.ContractsRow, noticeDays int) (Contract, error) {
+	c := Contract{ID: r.ID, ProviderID: r.ProviderID, ProviderKey: r.ProviderKey, Provider: r.Provider, Reference: r.Reference,
+		ServiceType: r.ServiceType, Services: r.Services, Functions: r.Functions, CriticalFunction: r.CriticalFunction, Criticality: r.Criticality,
+		StartDate: dateStr(r.StartDate), EndDate: dateStr(r.EndDate), NoticeDays: convertPtr[int32, int](r.NoticeDays), AnnualCostCents: r.AnnualCostCents,
+		Currency: r.Currency, DataLocations: r.DataLocations, ProcessingLocation: r.ProcessingLocations, ExitStrategy: r.ExitStrategy,
+		ExitTestedOn: dateStr(r.ExitTestedOn), GoverningLaw: r.GoverningLaw, AutoRenewal: r.AutoRenewal,
+		RTOMinutes: convertPtr[int32, int](r.RtoMinutes), RPOMinutes: convertPtr[int32, int](r.RpoMinutes)}
+	if c.Criticality != nil {
+		c.CriticalityName = critNames[*c.Criticality]
+	}
+	if err := json.Unmarshal(r.Subcontractors, &c.Subcontractors); err != nil {
+		return c, err
+	}
+	if r.EndDate != nil {
+		d := int(r.EndDate.Sub(s.today()).Hours() / 24)
+		c.DaysToEnd = &d
+		window := noticeDays
+		if c.NoticeDays != nil {
+			window += *c.NoticeDays
+		}
+		c.Expired = d < 0
+		c.Expiring = d >= 0 && d <= window
+	}
+	return c, nil
 }
 
 // ContractInput crea o modifica un contratto. Nella modifica solo i campi valorizzati cambiano.
@@ -593,15 +567,16 @@ func (s *Service) SaveContract(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, engine.Required("reference", "il riferimento del contratto è obbligatorio")
 		}
 		id = db.NewID()
-		if _, err := tx.Exec(ctx, `insert into ict_contracts (tenant_id, id, provider_element_id, reference, created_by) values (app_tenant(), $1, $2, $3, $4)`,
-			id, providerID, strings.TrimSpace(*in.Reference), sqlval.NullableTrim(actor.MemberID)); err != nil {
+		if err := risksql.New(tx).InsertContract(ctx, risksql.InsertContractParams{ID: id, ProviderElementID: providerID, Reference: strings.TrimSpace(*in.Reference),
+			CreatedBy: optionalTrim(actor.MemberID)}); err != nil {
 			if strings.Contains(err.Error(), "ict_contracts_reference_uq") {
 				return nil, engine.Duplicate("reference", "c'è già un contratto con questo riferimento")
 			}
 			return nil, err
 		}
 	} else {
-		if err := tx.QueryRow(ctx, "select provider_element_id::text from ict_contracts where id::text = $1 for update", id).Scan(&providerID); err != nil {
+		var err error
+		if providerID, err = risksql.New(tx).LockContract(ctx, id); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, engine.ErrNotFound
 			}
@@ -682,32 +657,12 @@ func (s *Service) SaveContract(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, engine.InvalidCode("validation.risk.text_too_long", f, "testo troppo lungo")
 		}
 	}
-	trim := func(p *string) any {
-		if p == nil {
-			return nil
-		}
-		return strings.TrimSpace(*p)
-	}
-	_, err = tx.Exec(ctx, `update ict_contracts set
-		reference = coalesce(nullif($2, ''), reference),
-		service_type = coalesce($3, service_type), services = coalesce($4, services), functions = coalesce($5, functions),
-		supports_critical_function = coalesce($6, supports_critical_function),
-		criticality = case when $7::text is null then criticality else nullif($7, '') end,
-		start_date = case when $20 then $8::date else start_date end,
-		end_date = case when $21 then $9::date else end_date end,
-		notice_days = case when 'notice_days' = any($23::text[]) then null else coalesce($10, notice_days) end,
-		annual_cost_cents = case when 'annual_cost_cents' = any($23::text[]) then null else coalesce($11, annual_cost_cents) end,
-		currency = case when $12::text is null then currency else nullif($12, '') end,
-		data_locations = coalesce($13, data_locations), processing_locations = coalesce($14, processing_locations),
-		subcontractors = coalesce($15::jsonb, subcontractors), exit_strategy = coalesce($16, exit_strategy),
-		exit_tested_on = case when $22 then $17::date else exit_tested_on end,
-		governing_law = case when $18::text is null then governing_law else nullif($18, '') end,
-		auto_renewal = coalesce($19, auto_renewal),
-		expiry_notice_sent_at = case when $21 then null else expiry_notice_sent_at end,
-		updated_at = now()
-		where id = $1`, id, sqlval.Deref(in.Reference), trim(in.ServiceType), trim(in.Services), trim(in.Functions), in.CriticalFunction, in.Criticality,
-		start, end, in.NoticeDays, in.AnnualCostCents, in.Currency, dl, pl, subs, trim(in.ExitStrategy), tested, trim(in.GoverningLaw), in.AutoRenewal,
-		in.StartDate != nil, in.EndDate != nil, in.ExitTestedOn != nil, clear)
+	err = risksql.New(tx).UpdateContract(ctx, risksql.UpdateContractParams{ID: id, Reference: sqlval.Deref(in.Reference),
+		ServiceType: trimPtr(in.ServiceType), Services: trimPtr(in.Services), Functions: trimPtr(in.Functions), CriticalFunction: in.CriticalFunction,
+		Criticality: in.Criticality, SetStart: in.StartDate != nil, StartDate: start, SetEnd: in.EndDate != nil, EndDate: end,
+		NoticeDays: convertPtr[int, int32](in.NoticeDays), AnnualCostCents: in.AnnualCostCents, Currency: in.Currency,
+		DataLocations: dl, ProcessingLocations: pl, Subcontractors: subs, ExitStrategy: trimPtr(in.ExitStrategy),
+		SetExitTested: in.ExitTestedOn != nil, ExitTestedOn: tested, GoverningLaw: trimPtr(in.GoverningLaw), AutoRenewal: in.AutoRenewal, Clear: clear})
 	if err != nil {
 		switch {
 		case strings.Contains(err.Error(), "ict_contracts_dates"):
@@ -717,19 +672,11 @@ func (s *Service) SaveContract(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		return nil, err
 	}
-	for col, o := range map[string]optMinutes{"rto_minutes": in.RTOMinutes, "rpo_minutes": in.RPOMinutes} {
-		if !o.Set {
-			continue
-		}
-		if o.V != nil && (*o.V < 0 || *o.V > 5256000) {
-			return nil, engine.OutOfRange(col, 0, 5256000, "minuti fuori intervallo")
-		}
-		if _, err := tx.Exec(ctx, "update ict_contracts set "+col+" = $2 where id = $1", id, o.V); err != nil {
-			return nil, err
-		}
+	if err := saveRecoveryMinutes(ctx, risksql.New(tx), id, in); err != nil {
+		return nil, err
 	}
 	if in.Applications != nil {
-		if _, err := tx.Exec(ctx, "delete from ict_contract_applications where contract_id = $1", id); err != nil {
+		if err := risksql.New(tx).ClearContractApplications(ctx, id); err != nil {
 			return nil, err
 		}
 		for _, a := range *in.Applications {
@@ -740,8 +687,7 @@ func (s *Service) SaveContract(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			if err != nil {
 				return nil, err
 			}
-			if _, err := tx.Exec(ctx, `insert into ict_contract_applications (tenant_id, contract_id, application_id) values (app_tenant(), $1, $2)
-				on conflict do nothing`, id, app.ID); err != nil {
+			if err := risksql.New(tx).AddContractApplication(ctx, risksql.AddContractApplicationParams{ContractID: id, ApplicationID: app.ID}); err != nil {
 				return nil, err
 			}
 			// L'applicazione del contratto dipende dal fornitore anche nel grafo.
@@ -755,10 +701,10 @@ func (s *Service) SaveContract(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, err
 		}
 	}
-	if err := engine.AddActivity(ctx, tx, providerID, actor.MemberID, "contract", "saved", map[string]any{"contract": id, "reference": sqlval.Deref(in.Reference)}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, providerID, actor.MemberID, "contract", "saved", contractSaved{Contract: id, Reference: sqlval.Deref(in.Reference)}, nil); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "ict_contract.save", "ict_contract", id, map[string]any{"provider": providerID}); err != nil {
+	if err := auditedValue(ctx, tx, actor, "ict_contract.save", "ict_contract", id, contractProvider{Provider: providerID}); err != nil {
 		return nil, err
 	}
 	return s.contract(ctx, tx, id)
@@ -769,11 +715,11 @@ func (s *Service) contract(ctx context.Context, tx pgx.Tx, id string) (*Contract
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, selectContract+` where c.id = $1`, id)
+	rows, err := risksql.New(tx).Contracts(ctx, risksql.ContractsParams{ID: &id})
 	if err != nil {
 		return nil, err
 	}
-	list, err := s.scanContracts(ctx, tx, rows, st.ContractNoticeDays)
+	list, err := s.completeContracts(ctx, tx, rows, st.ContractNoticeDays)
 	if err != nil {
 		return nil, err
 	}
@@ -788,18 +734,17 @@ func (s *Service) DeleteContract(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := requireAdmin(actor); err != nil {
 		return err
 	}
-	var providerID, ref string
-	err := tx.QueryRow(ctx, "delete from ict_contracts where id::text = $1 returning provider_element_id::text, reference", id).Scan(&providerID, &ref)
+	gone, err := risksql.New(tx).DeleteContract(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	if err := engine.AddActivity(ctx, tx, providerID, actor.MemberID, "contract", "deleted", nil, map[string]any{"reference": ref}); err != nil {
+	if err := engine.AddActivity(ctx, tx, gone.ProviderID, actor.MemberID, "contract", "deleted", nil, contractRef{Reference: gone.Reference}); err != nil {
 		return err
 	}
-	return audited(ctx, tx, actor, "ict_contract.delete", "ict_contract", id, map[string]any{"provider": providerID})
+	return auditedValue(ctx, tx, actor, "ict_contract.delete", "ict_contract", id, contractProvider{Provider: gone.ProviderID})
 }
 
 // Contracts elenca i contratti (provider.read); expiring = solo quelli in scadenza o scaduti. Chi non legge i
@@ -820,11 +765,11 @@ func (s *Service) Contracts(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, selectContract+` where ($1 = '' or c.provider_element_id::text = $1) order by c.end_date nulls last, c.reference`, providerID)
+	rows, err := risksql.New(tx).Contracts(ctx, risksql.ContractsParams{ProviderID: providerID})
 	if err != nil {
 		return nil, err
 	}
-	list, err := s.scanContracts(ctx, tx, rows, st.ContractNoticeDays)
+	list, err := s.completeContracts(ctx, tx, rows, st.ContractNoticeDays)
 	if err != nil || !expiring {
 		return list, err
 	}
@@ -855,18 +800,14 @@ func (s *Service) ProviderView(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, selectProvider+` where p.element_id = $1`, el.ID)
+	rows, err := risksql.New(tx).ProviderRows(ctx, risksql.ProviderRowsParams{ElementID: &el.ID})
 	if err != nil {
 		return nil, err
 	}
-	list, err := scanProviders(rows)
-	if err != nil {
-		return nil, err
-	}
-	if len(list) == 0 {
+	if len(rows) == 0 {
 		return nil, engine.ErrNotFound
 	}
-	v := &ProviderView{Provider: list[0], Element: el, Can: map[string]bool{"edit": actor.Has(PermAdmin)}}
+	v := &ProviderView{Provider: providerFromRow(rows[0]), Element: el, Can: map[string]bool{"edit": actor.Has(PermAdmin)}}
 	st, err := statsOf(ctx, tx, el.ID)
 	if err != nil {
 		return nil, err
@@ -898,11 +839,11 @@ func (s *Service) providerFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 	if err != nil {
 		return err
 	}
-	var country, subst *string
-	var intragroup bool
-	if err := tx.QueryRow(ctx, "select country, substitutability, is_intragroup from ext_ict_provider where element_id = $1", el.ID).Scan(&country, &subst, &intragroup); err != nil {
+	row, err := risksql.New(tx).ProviderFactsRow(ctx, el.ID)
+	if err != nil {
 		return err
 	}
+	country, subst, intragroup := row.Country, row.Substitutability, row.IsIntragroup
 	f.Set("critical", st.critical())
 	f.Set("critical_functions", st.CriticalApps)
 	f.Set("contracts", st.Contracts)
@@ -935,17 +876,11 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 		names = append(names, p.Title, p.Key)
 	}
 	f.Set("ict_suppliers", names...)
-	var over int
-	if err := tx.QueryRow(ctx, `select count(*) from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-		join ext_risk x on x.tenant_id = r.tenant_id and x.element_id = r.source_id
-		join risk_matrices m on m.tenant_id = x.tenant_id and m.id = x.matrix_id
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where r.target_id = $1 and x.residual_score > m.appetite_score and coalesce(o.category, '') not in ('done', 'cancelled')`, el.ID, RelRiskOf).Scan(&over); err != nil {
+	over, err := risksql.New(tx).ApplicationRisksOverThreshold(ctx, risksql.ApplicationRisksOverThresholdParams{ElementID: el.ID, RelKey: RelRiskOf})
+	if err != nil {
 		return err
 	}
-	f.Set("risks_over_threshold", over)
+	f.Set("risks_over_threshold", int(over))
 	return nil
 }
 
@@ -1294,7 +1229,7 @@ func (s *Service) RegisterExport(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := cw.Error(); err != nil {
 		return err
 	}
-	return audited(ctx, tx, actor, "ict_register.export", "ict_register", "", map[string]any{"columns": len(cols), "providers": len(providerByID), "entities": len(entities), "grain": grain})
+	return auditedValue(ctx, tx, actor, "ict_register.export", "ict_register", "", registerExported{len(cols), len(providerByID), len(entities), grain})
 }
 
 // notifyContract avvisa il referente del fornitore e il gruppo Risk management.
@@ -1303,13 +1238,13 @@ func (s *Service) notifyContract(ctx context.Context, tx pgx.Tx, c Contract) err
 	if err != nil {
 		return err
 	}
-	var gid string
-	if err := tx.QueryRow(ctx, "select id::text from groups where name = $1", GroupRisk).Scan(&gid); err == nil {
+	gid, err := risksql.New(tx).GroupIDByName(ctx, GroupRisk)
+	if err == nil {
 		groups = append(groups, gid)
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	_, err = notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindRisk, ElementID: c.ProviderID, Members: members, Groups: groups,
-		Payload: map[string]any{"event": "contract_expiring", "contract": c.Reference, "provider": c.Provider, "end_date": sqlval.Deref(c.EndDate)}})
+	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindRisk, ElementID: c.ProviderID, Members: members, Groups: groups},
+		contractExpiring{Event: "contract_expiring", Contract: c.Reference, Provider: c.Provider, EndDate: sqlval.Deref(c.EndDate)})
 	return err
 }

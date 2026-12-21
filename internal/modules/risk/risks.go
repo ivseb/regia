@@ -15,6 +15,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/risk/internal/risksql"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 )
@@ -81,33 +82,27 @@ type riskRow struct {
 	CreatedAt, UpdatedAt          time.Time
 }
 
-const selectRisk = `
-	select x.element_id::text, e.ref, e.title, e.body_text, coalesce(o.name, ''), coalesce(o.category, ''),
-	       x.matrix_id::text, x.inherent_likelihood, x.inherent_impact, x.residual_likelihood, x.residual_impact, x.treatment,
-	       x.category, x.treatment_plan, x.treatment_due, x.review_due, x.acceptance_stage, x.approval_request_id::text,
-	       x.accepted_at, x.accepted_until, x.assessed_at, x.review_notice_sent_at, x.treatment_notice_sent_at, x.created_at, e.updated_at
-	from ext_risk x
-	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id`
-
-func scanRisk(row pgx.Row) (*riskRow, error) {
-	r := &riskRow{}
-	err := row.Scan(&r.ID, &r.Key, &r.Title, &r.Body, &r.Phase, &r.PhaseCat, &r.MatrixID, &r.IL, &r.II, &r.RL, &r.RI, &r.Treatment,
-		&r.Category, &r.Plan, &r.TreatmentDue, &r.ReviewDue, &r.Acceptance, &r.ApprovalID, &r.AcceptedAt, &r.AcceptedUntil, &r.AssessedAt,
-		&r.ReviewNotice, &r.TreatmentNotice, &r.CreatedAt, &r.UpdatedAt)
+func loadRisk(ctx context.Context, tx pgx.Tx, id string, lock bool) (*riskRow, error) {
+	q := risksql.New(tx)
+	var (
+		row risksql.RiskByElementRow
+		err error
+	)
+	if lock {
+		var locked risksql.RiskByElementForUpdateRow
+		locked, err = q.RiskByElementForUpdate(ctx, id)
+		row = risksql.RiskByElementRow(locked)
+	} else {
+		row, err = q.RiskByElement(ctx, id)
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
-	return r, err
-}
-
-func loadRisk(ctx context.Context, tx pgx.Tx, id string, lock bool) (*riskRow, error) {
-	q := selectRisk + " where x.element_id = $1"
-	if lock {
-		q += " for update of x"
+	if err != nil {
+		return nil, err
 	}
-	return scanRisk(tx.QueryRow(ctx, q, id))
+	r := riskRow(row)
+	return &r, nil
 }
 
 // RiskInput crea o modifica un rischio. Nella modifica solo i campi valorizzati cambiano.
@@ -186,7 +181,7 @@ func (s *Service) CreateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_risk (tenant_id, element_id, matrix_id) values (app_tenant(), $1, $2)`, el.ID, m.ID); err != nil {
+	if err := risksql.New(tx).InsertRisk(ctx, risksql.InsertRiskParams{ElementID: el.ID, MatrixID: m.ID}); err != nil {
 		return nil, err
 	}
 	in.Title, in.Description, in.Matrix = nil, nil, nil
@@ -204,7 +199,7 @@ func (s *Service) CreateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if _, err := s.eng.StartProcess(ctx, tx, actor, el); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "risk.create", RiskType, el.ID, map[string]any{"matrix": m.Key, "reported": !admin}); err != nil {
+	if err := auditedValue(ctx, tx, actor, "risk.create", RiskType, el.ID, riskCreated{Matrix: m.Key, Reported: !admin}); err != nil {
 		return nil, err
 	}
 	return s.RiskView(ctx, tx, actor, el.ID)
@@ -216,19 +211,19 @@ func (s *Service) writeRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return err
 	}
-	changes := map[string]any{}
+	var changes riskChanges
 	il, ii, rl, ri := cur.IL, cur.II, cur.RL, cur.RI
 	if in.InherentLikelihood != nil || in.InherentImpact != nil {
 		if il, ii, err = pair("inherent", m, in.InherentLikelihood, in.InherentImpact); err != nil {
 			return err
 		}
-		changes["inherent"] = true
+		changes.Inherent = true
 	}
 	if in.ResidualLikelihood != nil || in.ResidualImpact != nil {
 		if rl, ri, err = pair("residual", m, in.ResidualLikelihood, in.ResidualImpact); err != nil {
 			return err
 		}
-		changes["residual"] = true
+		changes.Residual = true
 	}
 	// Il residuo non supera l'inerente: la valutazione si fa dopo i controlli, non prima.
 	if il != nil && rl != nil && int(*rl)*int(*ri) > int(*il)*int(*ii) {
@@ -245,7 +240,7 @@ func (s *Service) writeRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		} else {
 			treatment = &t
 		}
-		changes["treatment"] = t
+		changes.Treatment = &t
 	}
 	category, plan := cur.Category, cur.Plan
 	if in.Category != nil {
@@ -253,64 +248,55 @@ func (s *Service) writeRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if len(category) > 120 {
 			return engine.TooLong("category", 120, "categoria troppo lunga (massimo 120 caratteri)")
 		}
-		changes["category"] = true
+		changes.Category = true
 	}
 	if in.TreatmentPlan != nil {
 		plan = strings.TrimSpace(*in.TreatmentPlan)
 		if len(plan) > 10000 {
 			return engine.InvalidCode("validation.risk.plan_too_long", "treatment_plan", "piano troppo lungo")
 		}
-		changes["treatment_plan"] = true
+		changes.TreatmentPlan = true
 	}
 	tdue, rdue := cur.TreatmentDue, cur.ReviewDue
 	if in.TreatmentDue != nil {
 		if tdue, err = parseDate("treatment_due", *in.TreatmentDue); err != nil {
 			return err
 		}
-		changes["treatment_due"] = true
+		changes.TreatmentDue = true
 	}
 	if in.ReviewDue != nil {
 		if rdue, err = parseDate("review_due", *in.ReviewDue); err != nil {
 			return err
 		}
-		changes["review_due"] = true
+		changes.ReviewDue = true
 	}
-	score := func(l, i *int16) any {
-		if l == nil || i == nil {
-			return nil
-		}
-		return int(*l) * int(*i)
-	}
-	if _, err := tx.Exec(ctx, `update ext_risk set inherent_likelihood = $2, inherent_impact = $3, residual_likelihood = $4, residual_impact = $5,
-		inherent_score = $6, residual_score = $7, treatment = $8, category = $9, treatment_plan = $10, treatment_due = $11, review_due = $12,
-		assessed_at = case when $13 then now() else assessed_at end,
-		treatment_notice_sent_at = case when $14 then null else treatment_notice_sent_at end,
-		review_notice_sent_at = case when $15 then null else review_notice_sent_at end
-		where element_id = $1`, id, il, ii, rl, ri, score(il, ii), score(rl, ri), treatment, category, plan, tdue, rdue,
-		changes["inherent"] != nil || changes["residual"] != nil, changes["treatment_due"] != nil, changes["review_due"] != nil); err != nil {
+	if err := risksql.New(tx).UpdateRiskAssessment(ctx, risksql.UpdateRiskAssessmentParams{ElementID: id,
+		InherentLikelihood: il, InherentImpact: ii, ResidualLikelihood: rl, ResidualImpact: ri,
+		InherentScore: scoreProduct(il, ii), ResidualScore: scoreProduct(rl, ri), Treatment: treatment,
+		Category: category, TreatmentPlan: plan, TreatmentDue: tdue, ReviewDue: rdue,
+		Assessed: changes.Inherent || changes.Residual, TreatmentDueChanged: changes.TreatmentDue, ReviewDueChanged: changes.ReviewDue}); err != nil {
 		return err
 	}
-	if len(changes) == 0 || created {
+	if changes.none() || created {
 		return nil
 	}
-	payload := map[string]any{}
-	if sc := scoreOf(m, il, ii); sc != nil && changes["inherent"] != nil {
-		payload["inherent"] = fmt.Sprintf("%d × %d = %d (%s)", sc.Likelihood, sc.Impact, sc.Score, sc.BandName)
+	payload := riskAssessment{}
+	if sc := scoreOf(m, il, ii); sc != nil && changes.Inherent {
+		v := fmt.Sprintf("%d × %d = %d (%s)", sc.Likelihood, sc.Impact, sc.Score, sc.BandName)
+		payload.Inherent = &v
 	}
-	if sc := scoreOf(m, rl, ri); sc != nil && changes["residual"] != nil {
-		payload["residual"] = fmt.Sprintf("%d × %d = %d (%s)", sc.Likelihood, sc.Impact, sc.Score, sc.BandName)
+	if sc := scoreOf(m, rl, ri); sc != nil && changes.Residual {
+		v := fmt.Sprintf("%d × %d = %d (%s)", sc.Likelihood, sc.Impact, sc.Score, sc.BandName)
+		payload.Residual = &v
 	}
-	if t, ok := changes["treatment"].(string); ok {
-		payload["treatment"] = treatments[t]
+	if changes.Treatment != nil {
+		v := treatments[*changes.Treatment]
+		payload.Treatment = &v
 	}
 	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "risk", "assessment", payload, nil); err != nil {
 		return err
 	}
-	keys := make([]string, 0, len(changes))
-	for k := range changes {
-		keys = append(keys, k)
-	}
-	return audited(ctx, tx, actor, "risk.update", RiskType, id, map[string]any{"changed": keys})
+	return auditedValue(ctx, tx, actor, "risk.update", RiskType, id, riskUpdated{Changed: changes.fields()})
 }
 
 // UpdateRisk modifica valutazione, trattamento, titolare e testi del rischio. Il titolare può
@@ -350,8 +336,7 @@ func (s *Service) UpdateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		if nm.ID != m.ID {
 			// Cambiando matrice la valutazione va rifatta sui nuovi livelli.
-			if _, err := tx.Exec(ctx, `update ext_risk set matrix_id = $2, inherent_likelihood = null, inherent_impact = null, residual_likelihood = null,
-				residual_impact = null, inherent_score = null, residual_score = null where element_id = $1`, el.ID, nm.ID); err != nil {
+			if err := risksql.New(tx).ResetRiskMatrix(ctx, risksql.ResetRiskMatrixParams{ElementID: el.ID, MatrixID: nm.ID}); err != nil {
 				return nil, err
 			}
 			m = nm
@@ -432,8 +417,7 @@ func managesProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engi
 		if ok, err := engine.HasRoleWith(ctx, tx, el.ID, actor.MemberID, engine.CapPlansPart); err != nil || ok {
 			return ok, err
 		}
-		var projectID string
-		err := tx.QueryRow(ctx, "select project_id::text from ext_work_package where element_id = $1", el.ID).Scan(&projectID)
+		projectID, err := risksql.New(tx).WorkPackageProject(ctx, el.ID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, nil
 		}
@@ -469,15 +453,8 @@ func managesAnyProject(ctx context.Context, tx pgx.Tx, actor engine.Actor) (bool
 	if err != nil {
 		return false, err
 	}
-	var ok bool
-	err = tx.QueryRow(ctx, `select exists (select 1 from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id and e.deleted_at is null
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where ((t.key = $2 and r.key = any($4)) or (t.key = $3 and r.key = any($5)))
-		  and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1::uuid))`,
-		actor.MemberID, projectType, workPackageType, plans, part).Scan(&ok)
-	return ok, err
+	return risksql.New(tx).ManagesAnyProject(ctx, risksql.ManagesAnyProjectParams{Member: actor.MemberID, ProjectType: projectType,
+		WorkPackageType: workPackageType, Plans: plans, Part: part})
 }
 
 // riskForLink trova il rischio da collegare o da scollegare. Chi lo può leggere lo risolve come sempre. Il
@@ -523,24 +500,13 @@ func (s *Service) LinkableRisks(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if limit <= 0 || limit > 50 {
 		limit = 20
 	}
-	rows, err := tx.Query(ctx, `select e.id::text, coalesce(e.ref, ''), e.title from ext_risk x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and not e.is_draft
-		  and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where coalesce(o.category, '') not in ('done', 'cancelled')
-		  and ($1 = '' or e.title ilike '%' || $1 || '%' or e.ref ilike $1 || '%')
-		  and (cardinality($3::text[]) = 0 or e.id::text = any($3))
-		order by e.title limit $2`, strings.TrimSpace(q), limit, ids)
+	rows, err := risksql.New(tx).LinkableRisks(ctx, risksql.LinkableRisksParams{Search: strings.TrimSpace(q), MaxRows: int32(limit), Ids: ids})
 	if err != nil {
 		return nil, err
 	}
-	found := []Ref{}
-	var r Ref
-	if _, err = pgx.ForEachRow(rows, []any{&r.ID, &r.Key, &r.Title}, func() error {
-		found = append(found, Ref{ID: r.ID, Key: r.Key, Title: r.Title})
-		return nil
-	}); err != nil {
-		return nil, err
+	found := make([]Ref, len(rows))
+	for i, r := range rows {
+		found[i] = Ref{ID: r.ID, Key: r.Key, Title: r.Title}
 	}
 	// Gli spazi riservati valgono anche qui: resta fuori ciò che l'attore non vedrebbe nemmeno in breve.
 	out := found[:0]
@@ -583,10 +549,9 @@ func (s *Service) UnlinkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if ok, err := managesProject(ctx, tx, actor, t); err != nil || !ok {
 			return errors.Join(err, engine.ErrForbidden)
 		}
-		var own bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from relations r
-			join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $1
-			where r.source_id = $2 and r.target_id = $3 and r.created_by = $4)`, RelRiskOf, el.ID, t.ID, sqlval.NullableTrim(actor.MemberID)).Scan(&own); err != nil {
+		own, err := risksql.New(tx).OwnRelationExists(ctx, risksql.OwnRelationExistsParams{RelKey: RelRiskOf, SourceID: el.ID, TargetID: t.ID,
+			CreatedBy: optionalTrim(actor.MemberID)})
+		if err != nil {
 			return err
 		}
 		if !own {
@@ -729,15 +694,10 @@ func (s *Service) riskFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 		f.Set("category", r.Category)
 	}
 	f.Set("acceptance", r.Acceptance, acceptanceNames[r.Acceptance])
-	var controls, incidents int
 	var apps, providers []any
-	var critical bool
-	if err := tx.QueryRow(ctx, `select
-		(select count(*) from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2 where r.target_id = $1),
-		(select count(*) from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $3 where r.target_id = $1),
-		coalesce((select bool_or(a.supports_critical_function) from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $4
-			join ext_application a on a.tenant_id = r.tenant_id and a.element_id = r.target_id where r.source_id = $1), false)`,
-		el.ID, RelMitigates, RelMaterializes, RelRiskOf).Scan(&controls, &incidents, &critical); err != nil {
+	counts, err := risksql.New(tx).RiskLinkCounts(ctx, risksql.RiskLinkCountsParams{ElementID: el.ID, MitigatesKey: RelMitigates,
+		MaterializesKey: RelMaterializes, RiskOfKey: RelRiskOf})
+	if err != nil {
 		return err
 	}
 	targets, err := targetsOf(ctx, tx, RelRiskOf, el.ID, true)
@@ -752,9 +712,9 @@ func (s *Service) riskFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 			providers = append(providers, t.Title, t.Key)
 		}
 	}
-	f.Set("controls", controls)
-	f.Set("incidents", incidents)
-	f.Set("critical_function", critical)
+	f.Set("controls", int(counts.Controls))
+	f.Set("incidents", int(counts.Incidents))
+	f.Set("critical_function", counts.Critical)
 	f.Set("applications", apps...)
 	f.Set("suppliers", providers...)
 	return nil
@@ -787,7 +747,7 @@ func (s *Service) RequestAcceptance(ctx context.Context, tx pgx.Tx, actor engine
 	if u.After(s.today().AddDate(3, 0, 0)) {
 		return nil, engine.InvalidCode("validation.risk.acceptance_max_3y", "until", "un'accettazione dura al massimo tre anni")
 	}
-	if _, err := tx.Exec(ctx, "update ext_risk set accepted_until = $2, treatment = 'accept' where element_id = $1", el.ID, u); err != nil {
+	if err := risksql.New(tx).RequestRiskAcceptance(ctx, risksql.RequestRiskAcceptanceParams{ElementID: el.ID, AcceptedUntil: u}); err != nil {
 		return nil, err
 	}
 	phase, err := s.phaseFor(ctx, tx, el, ActionAcceptance, "submitted")
@@ -840,27 +800,26 @@ func (s *Service) actionAcceptance(ctx context.Context, tx pgx.Tx, actor engine.
 		if reqID == "" {
 			return "", engine.InvalidCode("validation.risk.no_acceptance_policy", "approval", "nessuna politica di accettazione attiva: configurala in Rischi e incidenti → Configurazione")
 		}
-		if _, err := tx.Exec(ctx, `update ext_risk set acceptance_stage = 'pending', approval_request_id = $2, accepted_until = $3, treatment = 'accept'
-			where element_id = $1`, el.ID, reqID, r.AcceptedUntil); err != nil {
+		if err := risksql.New(tx).MarkAcceptancePending(ctx, risksql.MarkAcceptancePendingParams{ElementID: el.ID, ApprovalRequestID: &reqID,
+			AcceptedUntil: r.AcceptedUntil}); err != nil {
 			return "", err
 		}
-		if err := audited(ctx, tx, actor, "risk.acceptance_requested", RiskType, el.ID, map[string]any{"score": score, "until": r.AcceptedUntil.Format(time.DateOnly)}); err != nil {
+		if err := auditedValue(ctx, tx, actor, "risk.acceptance_requested", RiskType, el.ID, acceptanceRequested{Score: score, Until: r.AcceptedUntil.Format(time.DateOnly)}); err != nil {
 			return "", err
 		}
 		return fmt.Sprintf("residuo %d (%s), fino al %s", score, res.BandName, r.AcceptedUntil.Format(time.DateOnly)), nil
 	case "accepted":
-		if _, err := tx.Exec(ctx, `update ext_risk set acceptance_stage = 'accepted', accepted_at = now(), review_due = coalesce(review_due, accepted_until)
-			where element_id = $1`, el.ID); err != nil {
+		if err := risksql.New(tx).MarkRiskAccepted(ctx, el.ID); err != nil {
 			return "", err
 		}
 		until := ""
 		if r.AcceptedUntil != nil {
 			until = r.AcceptedUntil.Format(time.DateOnly)
 		}
-		if err := s.notifyRisk(ctx, tx, actor, el.ID, map[string]any{"event": "risk_accepted", "until": until}); err != nil {
+		if err := s.notifyRisk(ctx, tx, actor, el.ID, riskNotice{Event: "risk_accepted", Until: &until}); err != nil {
 			return "", err
 		}
-		if err := audited(ctx, tx, actor, "risk.accepted", RiskType, el.ID, map[string]any{"until": until}); err != nil {
+		if err := auditedValue(ctx, tx, actor, "risk.accepted", RiskType, el.ID, riskAccepted{Until: until}); err != nil {
 			return "", err
 		}
 		return "accettato fino al " + until, nil
@@ -877,11 +836,11 @@ func (s *Service) actionAcceptance(ctx context.Context, tx pgx.Tx, actor engine.
 		default:
 			return "", engine.ErrNoEffect
 		}
-		if _, err := tx.Exec(ctx, "update ext_risk set acceptance_stage = $2, approval_request_id = null where element_id = $1", el.ID, next); err != nil {
+		if err := risksql.New(tx).SetAcceptanceStage(ctx, risksql.SetAcceptanceStageParams{ElementID: el.ID, AcceptanceStage: next}); err != nil {
 			return "", err
 		}
 		if next == "rejected" {
-			if err := s.notifyRisk(ctx, tx, actor, el.ID, map[string]any{"event": "risk_rejected"}); err != nil {
+			if err := s.notifyRisk(ctx, tx, actor, el.ID, riskNotice{Event: "risk_rejected"}); err != nil {
 				return "", err
 			}
 		}
@@ -896,8 +855,8 @@ func (s *Service) actionAcceptance(ctx context.Context, tx pgx.Tx, actor engine.
 // closeAcceptance applica l'esito dell'approvazione con un passaggio di sistema: accettato,
 // oppure (respinta o rinviata) di nuovo da valutare.
 func (s *Service) closeAcceptance(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID, outcome, comment string) error {
-	var id string
-	if err := tx.QueryRow(ctx, "select element_id::text from approval_requests where id = $1", requestID).Scan(&id); err != nil {
+	id, err := risksql.New(tx).ApprovalRequestElement(ctx, requestID)
+	if err != nil {
 		return err
 	}
 	stage := map[string]string{"approved": "accepted", "approved_with_conditions": "accepted", "rejected": "reopened", "deferred": "reopened"}[outcome]
@@ -921,33 +880,30 @@ func (s *Service) closeAcceptance(ctx context.Context, tx pgx.Tx, actor engine.A
 }
 
 // notifyRisk avvisa il titolare e il comitato rischi.
-func (s *Service) notifyRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string, payload map[string]any) error {
+func (s *Service) notifyRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string, payload any) error {
 	members, groups, err := roleHolders(ctx, tx, elementID, RoleRiskOwner, RoleRiskCommittee)
 	if err != nil {
 		return err
 	}
-	_, err = notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindRisk, ElementID: elementID, ActorID: actor.MemberID,
-		Members: members, Groups: groups, Payload: payload})
+	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindRisk, ElementID: elementID, ActorID: actor.MemberID,
+		Members: members, Groups: groups}, payload)
 	return err
 }
 
 func roleHolders(ctx context.Context, tx pgx.Tx, elementID string, roles ...string) (members, groups []string, err error) {
-	rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, '') from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id where sh.element_id = $1 and r.key = any($2)`, elementID, roles)
+	rows, err := risksql.New(tx).ElementRoleHolders(ctx, risksql.ElementRoleHoldersParams{ElementID: elementID, Roles: roles})
 	if err != nil {
 		return nil, nil, err
 	}
-	var m, g string
-	_, err = pgx.ForEachRow(rows, []any{&m, &g}, func() error {
-		if m != "" {
-			members = append(members, m)
+	for _, r := range rows {
+		if r.MemberID != "" {
+			members = append(members, r.MemberID)
 		}
-		if g != "" {
-			groups = append(groups, g)
+		if r.GroupID != "" {
+			groups = append(groups, r.GroupID)
 		}
-		return nil
-	})
-	return members, groups, err
+	}
+	return members, groups, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -1011,27 +967,14 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
-	var args []any
-	own := ""
-	if !f.Linked {
-		own = ownOnly(actor, RiskType, &args)
-	}
-	rows, err := tx.Query(ctx, selectRisk+` where true`+own+` order by coalesce(x.residual_score, x.inherent_score, 0) desc, e.number desc, e.id`, args...)
+	rows, err := risksql.New(tx).RiskRegister(ctx, risksql.RiskRegisterParams{AllVisible: f.Linked || seesAll(actor, RiskType), Member: optionalTrim(actor.MemberID)})
 	if err != nil {
 		return nil, err
 	}
-	var list []*riskRow
-	for rows.Next() {
-		r, err := scanRisk(rows)
-		if err != nil {
-			rows.Close()
-			return nil, err
-		}
-		list = append(list, r)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
+	list := make([]*riskRow, len(rows))
+	for i, row := range rows {
+		r := riskRow(row)
+		list[i] = &r
 	}
 	matrices := map[string]*Matrix{}
 	ms, err := s.Matrices(ctx, tx)
@@ -1041,64 +984,8 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 	for _, m := range ms {
 		matrices[m.ID] = m
 	}
-	// Collegamenti e titolari in una query sola.
-	type extra struct {
-		targets  []string
-		targetID []string
-		controls int
-		owner    *string
-		ownerID  *string
-	}
-	ex := map[string]*extra{}
-	for _, r := range list {
-		ex[r.ID] = &extra{targets: []string{}}
-	}
-	trows, err := tx.Query(ctx, `select r.source_id::text, e.title, e.id::text, coalesce(e.ref, '') from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $1
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join ext_risk x on x.tenant_id = r.tenant_id and x.element_id = r.source_id order by e.title`, RelRiskOf)
+	ex, err := registerExtras(ctx, tx, list)
 	if err != nil {
-		return nil, err
-	}
-	var src, title, tid, tkey string
-	if _, err := pgx.ForEachRow(trows, []any{&src, &title, &tid, &tkey}, func() error {
-		if e := ex[src]; e != nil {
-			e.targets = append(e.targets, title)
-			e.targetID = append(e.targetID, tid, tkey)
-		}
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-	crows, err := tx.Query(ctx, `select r.target_id::text, count(*) from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $1 group by 1`, RelMitigates)
-	if err != nil {
-		return nil, err
-	}
-	var n int
-	if _, err := pgx.ForEachRow(crows, []any{&src, &n}, func() error {
-		if e := ex[src]; e != nil {
-			e.controls = n
-		}
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-	orows, err := tx.Query(ctx, `select sh.element_id::text, sh.member_id::text, coalesce(m.display_name, g.name) from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $1
-		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id`, RoleRiskOwner)
-	if err != nil {
-		return nil, err
-	}
-	var oid, oname *string
-	if _, err := pgx.ForEachRow(orows, []any{&src, &oid, &oname}, func() error {
-		if e := ex[src]; e != nil && e.owner == nil {
-			e.owner, e.ownerID = oname, oid
-		}
-		return nil
-	}); err != nil {
 		return nil, err
 	}
 	reg := &RiskRegister{Items: []RiskItem{}, Phases: []string{}, Categories: []string{}, CanCreate: actor.Has(PermAdmin), Partial: !seesAll(actor, RiskType)}
@@ -1156,6 +1043,53 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 		reg.Items = append(reg.Items, it)
 	}
 	return reg, nil
+}
+
+// registerExtra raccoglie per ogni rischio i collegamenti, i controlli e il titolare mostrati nel registro.
+type registerExtra struct {
+	targets  []string
+	targetID []string
+	controls int
+	owner    *string
+	ownerID  *string
+}
+
+// registerExtras legge collegamenti, controlli e titolari di tutti i rischi con tre query.
+func registerExtras(ctx context.Context, tx pgx.Tx, list []*riskRow) (map[string]*registerExtra, error) {
+	q := risksql.New(tx)
+	ex := make(map[string]*registerExtra, len(list))
+	for _, r := range list {
+		ex[r.ID] = &registerExtra{targets: []string{}}
+	}
+	targets, err := q.RiskTargets(ctx, RelRiskOf)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range targets {
+		if e := ex[t.RiskID]; e != nil {
+			e.targets = append(e.targets, t.Title)
+			e.targetID = append(e.targetID, t.ID, t.Key)
+		}
+	}
+	controls, err := q.ControlCounts(ctx, RelMitigates)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range controls {
+		if e := ex[c.RiskID]; e != nil {
+			e.controls = int(c.Count)
+		}
+	}
+	owners, err := q.RiskOwners(ctx, RoleRiskOwner)
+	if err != nil {
+		return nil, err
+	}
+	for _, o := range owners {
+		if e := ex[o.RiskID]; e != nil && e.owner == nil {
+			e.owner, e.ownerID = o.Name, o.MemberID
+		}
+	}
+	return ex, nil
 }
 
 func containsFold(list []string, v string) bool {
@@ -1240,16 +1174,11 @@ func (s *Service) HeatmapOf(ctx context.Context, tx pgx.Tx, m *Matrix) (*Heatmap
 		return out
 	}
 	h.Inherent, h.Residual = cells(), cells()
-	rows, err := tx.Query(ctx, `select e.ref, x.inherent_likelihood, x.inherent_impact, x.residual_likelihood, x.residual_impact
-		from ext_risk x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where x.matrix_id = $1 and coalesce(o.category, '') not in ('done', 'cancelled') order by e.number`, m.ID)
+	rows, err := risksql.New(tx).HeatmapRisks(ctx, m.ID)
 	if err != nil {
 		return nil, err
 	}
 	var key string
-	var il, ii, rl, ri *int16
 	add := func(list []Cell, l, i *int16) {
 		if l == nil || i == nil {
 			return
@@ -1262,12 +1191,12 @@ func (s *Service) HeatmapOf(ctx context.Context, tx pgx.Tx, m *Matrix) (*Heatmap
 			}
 		}
 	}
-	_, err = pgx.ForEachRow(rows, []any{&key, &il, &ii, &rl, &ri}, func() error {
-		add(h.Inherent, il, ii)
-		add(h.Residual, rl, ri)
-		return nil
-	})
-	return h, err
+	for _, r := range rows {
+		key = r.Key
+		add(h.Inherent, r.IL, r.II)
+		add(h.Residual, r.RL, r.RI)
+	}
+	return h, nil
 }
 
 // phaseFor trova la fase del processo dell'elemento in cui una regola esegue l'azione
@@ -1276,8 +1205,8 @@ func (s *Service) phaseFor(ctx context.Context, tx pgx.Tx, el *engine.Element, k
 	if el.ProcessVersionID == nil {
 		return "", nil
 	}
-	var raw []byte
-	if err := tx.QueryRow(ctx, "select definition from process_versions where id = $1", *el.ProcessVersionID).Scan(&raw); err != nil {
+	raw, err := risksql.New(tx).ProcessDefinition(ctx, *el.ProcessVersionID)
+	if err != nil {
 		return "", err
 	}
 	w, err := engine.DecodeDefinition(raw)

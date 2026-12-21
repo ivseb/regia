@@ -2,6 +2,7 @@ package risk
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/risk/internal/incidentsql"
 )
 
 // Vista di crisi dell'incidente: lo stesso incidente della
@@ -148,28 +150,25 @@ func (s *Service) Crisis(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 			continue
 		}
 		a := CrisisApp{Ref: imp, Risks: []Ref{}, OtherIncidents: []Ref{}, Runbooks: []Ref{}, Dependents: []Ref{}}
-		err := tx.QueryRow(ctx, `select a.criticality, a.rto_minutes, t.name from ext_application a
-			left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id where a.element_id = $1`, imp.ID).Scan(&a.Criticality, &a.RTOMinutes, &a.Team)
-		if err != nil && err != pgx.ErrNoRows {
+		q := incidentsql.New(tx)
+		facts, err := q.ApplicationFacts(ctx, imp.ID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
-		var rel CrisisRelease
-		err = tx.QueryRow(ctx, `select r.version, sv.name, en.name, en.is_production, r.arrived_at
-			from release_arrivals r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
-			join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
-			where sv.application_element_id = $1 and r.arrived_at <= $2
-			order by en.is_production desc, r.arrived_at desc limit 1`, imp.ID, now).Scan(&rel.Version, &rel.Service, &rel.Environment, &rel.Production, &rel.At)
+		a.Criticality, a.RTOMinutes, a.Team = facts.Criticality, facts.RtoMinutes, facts.Team
+		last, err := q.LastRelease(ctx, incidentsql.LastReleaseParams{ApplicationID: &imp.ID, Now: now})
 		if err == nil {
+			rel := CrisisRelease{Version: last.Version, Service: last.Service, Environment: last.Environment, Production: last.Production, At: last.At}
 			rel.Suspect = rel.Production && !rel.At.After(iv.DetectedAt.Add(time.Hour)) && rel.At.After(iv.DetectedAt.Add(-suspectHoursBefore*time.Hour))
 			a.LastRelease = &rel
-		} else if err != pgx.ErrNoRows {
+		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
-		if err := tx.QueryRow(ctx, `select count(*), count(*) filter (where due_at < $2), count(*) filter (where severity = 'critical')
-			from findings where application_element_id = $1 and status = 'open' and stage in ('open', 'taken', 'in_progress')`, imp.ID, now).
-			Scan(&a.Vulns.Open, &a.Vulns.Overdue, &a.Vulns.Critical); err != nil {
+		vulns, err := q.OpenFindingCounts(ctx, incidentsql.OpenFindingCountsParams{ApplicationID: &imp.ID, Now: &now})
+		if err != nil {
 			return nil, err
 		}
+		a.Vulns = CrisisVulns{Open: int(vulns.Open), Overdue: int(vulns.Overdue), Critical: int(vulns.Critical)}
 		risks, err := targetsOf(ctx, tx, RelRiskOf, imp.ID, false)
 		if err != nil {
 			return nil, err
@@ -252,20 +251,13 @@ func lastUpdate(events []Event) *time.Time {
 // documentsOf: i documenti dell'applicazione che chi guarda può leggere (una pagina di uno spazio riservato, o una
 // riservata, non si nomina), al massimo quattro, prima quelli che servono in emergenza.
 func (s *Service) documentsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, appID string) ([]Ref, error) {
-	rows, err := tx.Query(ctx, `select `+refColumns+refFrom+`
-		join relations r on r.tenant_id = e.tenant_id and r.source_id = e.id
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'documents'
-		where r.target_id = $1 and e.deleted_at is null and t.key = 'page'
-		order by (lower(e.title) ~ 'runbook|ripristino|disaster|continuit|recovery') desc, e.title limit 100`, appID)
-	if err != nil {
-		return nil, err
-	}
-	all, err := scanRefs(rows)
+	rows, err := incidentsql.New(tx).ApplicationDocuments(ctx, appID)
 	if err != nil {
 		return nil, err
 	}
 	out := []Ref{}
-	for _, d := range all {
+	for _, row := range rows {
+		d := Ref(row)
 		ok, err := s.eng.CanRead(ctx, tx, actor, d.ID)
 		if err != nil {
 			return nil, err
@@ -282,17 +274,15 @@ func (s *Service) documentsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor
 
 // dependentsOf: applicazioni che dipendono direttamente da questa, secondo il verso dei tipi di dipendenza.
 func dependentsOf(ctx context.Context, tx pgx.Tx, appID string) ([]Ref, error) {
-	rows, err := tx.Query(ctx, `select `+refColumns+refFrom+`
-		join relations r on r.tenant_id = e.tenant_id
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.ea_category = 'dependency' and rt.impact_direction <> 'none' and not rt.archived
-		where e.deleted_at is null and t.key = 'application'
-		  and ((rt.impact_direction = 'forward' and r.target_id = $1 and r.source_id = e.id)
-		    or (rt.impact_direction = 'reverse' and r.source_id = $1 and r.target_id = e.id))
-		order by e.title limit 12`, appID)
+	rows, err := incidentsql.New(tx).ApplicationDependents(ctx, appID)
 	if err != nil {
 		return nil, err
 	}
-	return scanRefs(rows)
+	out := make([]Ref, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Ref(r))
+	}
+	return out, nil
 }
 
 func (s *Service) crisisTimeline(ctx context.Context, tx pgx.Tx, iv *IncidentView, apps []CrisisApp, now time.Time) ([]TimelineItem, error) {
@@ -305,51 +295,20 @@ func (s *Service) crisisTimeline(ctx context.Context, tx pgx.Tx, iv *IncidentVie
 		ids = append(ids, a.Ref.ID)
 	}
 	if len(ids) > 0 {
-		rows, err := tx.Query(ctx, `select r.arrived_at, e.title, coalesce(e.ref, ''), r.version, en.name
-			from release_arrivals r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
-			join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
-			join elements e on e.tenant_id = sv.tenant_id and e.id = sv.application_element_id
-			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			where sv.application_element_id = any($1::uuid[]) and en.is_production
-			  and r.arrived_at between $2 and $3 order by r.arrived_at`, ids, iv.DetectedAt.Add(-72*time.Hour), now)
+		q := incidentsql.New(tx)
+		releases, err := q.ReleaseTimeline(ctx, incidentsql.ReleaseTimelineParams{ApplicationIds: ids, FromAt: iv.DetectedAt.Add(-72 * time.Hour), ToAt: now})
 		if err != nil {
 			return nil, err
 		}
-		for rows.Next() {
-			var it TimelineItem
-			var version, env string
-			if err := rows.Scan(&it.At, &it.Title, &it.Ref, &version, &env); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			it.Kind, it.Detail, it.System = "release", version+" · "+env, true
-			out = append(out, it)
+		for _, r := range releases {
+			out = append(out, TimelineItem{At: r.At, Kind: "release", Title: r.Title, Ref: r.Ref, Detail: r.Version + " · " + r.Environment, System: true})
 		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return nil, err
-		}
-		rows, err = tx.Query(ctx, `select f.first_seen, coalesce(f.cve, f.rule_ref, ''), f.severity, e.title, coalesce(e.ref, '')
-			from findings f join elements e on e.tenant_id = f.tenant_id and e.id = f.application_element_id
-			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			where f.application_element_id = any($1::uuid[]) and f.severity in ('critical', 'high')
-			  and f.first_seen between $2 and $3 order by f.first_seen limit 12`, ids, iv.DetectedAt.Add(-7*24*time.Hour), now)
+		findings, err := q.FindingTimeline(ctx, incidentsql.FindingTimelineParams{ApplicationIds: ids, FromAt: iv.DetectedAt.Add(-7 * 24 * time.Hour), ToAt: now})
 		if err != nil {
 			return nil, err
 		}
-		for rows.Next() {
-			var it TimelineItem
-			var sev, app string
-			if err := rows.Scan(&it.At, &it.Title, &sev, &app, &it.Ref); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			it.Kind, it.Detail, it.System = "cve", sev+" · "+app, true
-			out = append(out, it)
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return nil, err
+		for _, f := range findings {
+			out = append(out, TimelineItem{At: f.At, Kind: "cve", Title: f.Title, Ref: f.Ref, Detail: f.Severity + " · " + f.Application, System: true})
 		}
 	}
 	for _, n := range iv.Notifications {

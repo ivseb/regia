@@ -14,8 +14,8 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/risk/internal/risksql"
 	"regia/internal/platform/db"
-	"regia/internal/platform/sqlval"
 	"regia/internal/platform/strictjson"
 )
 
@@ -141,56 +141,66 @@ func (m *Matrix) Validate() error {
 	return nil
 }
 
-const selectMatrix = `select id::text, coalesce(key, ''), name, description, is_default, appetite_score, likelihood_levels, impact_levels, score_bands from risk_matrices`
-
-func scanMatrix(row pgx.Row) (*Matrix, error) {
-	m := &Matrix{}
-	var l, i, b []byte
-	if err := row.Scan(&m.ID, &m.Key, &m.Name, &m.Description, &m.Default, &m.Appetite, &l, &i, &b); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.ErrNotFound
-		}
-		return nil, err
-	}
-	if err := errors.Join(json.Unmarshal(l, &m.Likelihood), json.Unmarshal(i, &m.Impact), json.Unmarshal(b, &m.Bands)); err != nil {
+func matrixFromRow(r risksql.MatricesRow) (*Matrix, error) {
+	m := &Matrix{ID: r.ID, Key: r.Key, Name: r.Name, Description: r.Description, Default: r.IsDefault, Appetite: convertPtr[int32, int](r.AppetiteScore)}
+	if err := errors.Join(json.Unmarshal(r.LikelihoodLevels, &m.Likelihood), json.Unmarshal(r.ImpactLevels, &m.Impact), json.Unmarshal(r.ScoreBands, &m.Bands)); err != nil {
 		return nil, err
 	}
 	return m, nil
 }
 
-// Matrices elenca le matrici del tenant, la predefinita per prima.
-func (s *Service) Matrices(ctx context.Context, tx pgx.Tx) ([]*Matrix, error) {
-	rows, err := tx.Query(ctx, selectMatrix+` order by is_default desc, name`)
+// loadMatrices legge le matrici che rispondono al filtro, la predefinita per prima. Nessuna riga è
+// ErrNotFound solo quando il filtro indica una matrice precisa (limit 1: la prima).
+func loadMatrices(ctx context.Context, tx pgx.Tx, arg risksql.MatricesParams) ([]*Matrix, error) {
+	rows, err := risksql.New(tx).Matrices(ctx, arg)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []*Matrix{}
-	for rows.Next() {
-		m, err := scanMatrix(rows)
+	out := make([]*Matrix, 0, len(rows))
+	for _, r := range rows {
+		m, err := matrixFromRow(r)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, m)
 	}
-	return out, rows.Err()
+	return out, nil
+}
+
+// loadMatrix legge una matrice sola; senza righe è ErrNotFound.
+func loadMatrix(ctx context.Context, tx pgx.Tx, arg risksql.MatricesParams) (*Matrix, error) {
+	one := int32(1)
+	arg.MaxRows = &one
+	list, err := loadMatrices(ctx, tx, arg)
+	if err != nil {
+		return nil, err
+	}
+	if len(list) == 0 {
+		return nil, engine.ErrNotFound
+	}
+	return list[0], nil
+}
+
+// Matrices elenca le matrici del tenant, la predefinita per prima.
+func (s *Service) Matrices(ctx context.Context, tx pgx.Tx) ([]*Matrix, error) {
+	return loadMatrices(ctx, tx, risksql.MatricesParams{})
 }
 
 func matrixByID(ctx context.Context, tx pgx.Tx, id string) (*Matrix, error) {
-	return scanMatrix(tx.QueryRow(ctx, selectMatrix+` where id = $1`, id))
+	return loadMatrix(ctx, tx, risksql.MatricesParams{ID: &id})
 }
 
 // matrixFor trova la matrice per chiave o id; vuoto = la predefinita.
 func matrixFor(ctx context.Context, tx pgx.Tx, ref string) (*Matrix, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
-		m, err := scanMatrix(tx.QueryRow(ctx, selectMatrix+` order by is_default desc, name limit 1`))
+		m, err := loadMatrix(ctx, tx, risksql.MatricesParams{})
 		if errors.Is(err, engine.ErrNotFound) {
 			return nil, engine.InvalidCode("validation.risk.matrix_missing", "matrix", "nessuna matrice di rischio configurata")
 		}
 		return m, err
 	}
-	m, err := scanMatrix(tx.QueryRow(ctx, selectMatrix+` where key = $1 or id::text = $1`, ref))
+	m, err := loadMatrix(ctx, tx, risksql.MatricesParams{Ref: &ref})
 	if errors.Is(err, engine.ErrNotFound) {
 		return nil, engine.NotFound("matrix", "", "matrice %q inesistente", ref)
 	}
@@ -206,33 +216,31 @@ func (s *Service) SaveMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := m.Validate(); err != nil {
 		return nil, err
 	}
-	var id string
-	err := tx.QueryRow(ctx, "select id::text from risk_matrices where key = $1", m.Key).Scan(&id)
+	q := risksql.New(tx)
+	id, err := q.MatrixIDByKey(ctx, m.Key)
 	if errors.Is(err, pgx.ErrNoRows) {
 		id = ""
 	} else if err != nil {
 		return nil, err
 	}
 	if id != "" {
-		var out int
-		if err := tx.QueryRow(ctx, `select count(*) from ext_risk where matrix_id = $1 and (
-			greatest(coalesce(inherent_likelihood, 0), coalesce(residual_likelihood, 0)) > $2 or
-			greatest(coalesce(inherent_impact, 0), coalesce(residual_impact, 0)) > $3)`, id, len(m.Likelihood), len(m.Impact)).Scan(&out); err != nil {
+		out, err := q.MatrixLevelsInUse(ctx, risksql.MatrixLevelsInUseParams{MatrixID: id, MaxLikelihood: int32(len(m.Likelihood)), MaxImpact: int32(len(m.Impact))})
+		if err != nil {
 			return nil, err
 		}
 		if out > 0 {
 			return nil, engine.InvalidParams("validation.risk.matrix_levels_in_use", "likelihood", map[string]any{"n": out}, "%d rischi usano livelli che la nuova matrice non ha: rivalutali prima", out)
 		}
 	}
-	var hasDefault bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from risk_matrices where is_default and key is distinct from $1)", m.Key).Scan(&hasDefault); err != nil {
+	hasDefault, err := q.HasOtherDefaultMatrix(ctx, m.Key)
+	if err != nil {
 		return nil, err
 	}
 	if !hasDefault {
 		m.Default = true // la prima matrice (o l'unica) è la predefinita
 	}
 	if m.Default {
-		if _, err := tx.Exec(ctx, "update risk_matrices set is_default = false where is_default and key is distinct from $1", m.Key); err != nil {
+		if err := q.ClearDefaultMatrix(ctx, m.Key); err != nil {
 			return nil, err
 		}
 	}
@@ -249,22 +257,17 @@ func (s *Service) SaveMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	b, _ := json.Marshal(m.Bands)
 	if id == "" {
 		id = db.NewID()
-		_, err = tx.Exec(ctx, `insert into risk_matrices (tenant_id, id, key, name, description, is_default, appetite_score, likelihood_levels, impact_levels, score_bands, updated_by)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, id, m.Key, m.Name, m.Description, m.Default, m.Appetite, l, im, b, sqlval.NullableTrim(actor.MemberID))
+		err = q.InsertMatrix(ctx, risksql.InsertMatrixParams{ID: id, Key: &m.Key, Name: m.Name, Description: m.Description, IsDefault: m.Default,
+			AppetiteScore: convertPtr[int, int32](m.Appetite), LikelihoodLevels: l, ImpactLevels: im, ScoreBands: b, UpdatedBy: optionalTrim(actor.MemberID)})
 	} else {
-		_, err = tx.Exec(ctx, `update risk_matrices set name = $2, description = $3, is_default = $4, appetite_score = $5, likelihood_levels = $6,
-			impact_levels = $7, score_bands = $8, updated_by = $9, updated_at = now() where id = $1`,
-			id, m.Name, m.Description, m.Default, m.Appetite, l, im, b, sqlval.NullableTrim(actor.MemberID))
+		err = q.UpdateMatrix(ctx, risksql.UpdateMatrixParams{ID: id, Name: m.Name, Description: m.Description, IsDefault: m.Default,
+			AppetiteScore: convertPtr[int, int32](m.Appetite), LikelihoodLevels: l, ImpactLevels: im, ScoreBands: b, UpdatedBy: optionalTrim(actor.MemberID)})
 	}
 	if err != nil {
 		return nil, err
 	}
-	pl := map[string]any{"key": m.Key,
-		"likelihood": len(m.Likelihood), "impact": len(m.Impact), "bands": len(m.Bands), "appetite": m.Appetite}
-	if before != nil {
-		pl["before"] = before
-	}
-	if err := audited(ctx, tx, actor, "risk_matrix.save", "risk_matrix", id, pl); err != nil {
+	pl := matrixSaved{Key: m.Key, Likelihood: len(m.Likelihood), Impact: len(m.Impact), Bands: len(m.Bands), Appetite: m.Appetite, Before: before}
+	if err := auditedValue(ctx, tx, actor, "risk_matrix.save", "risk_matrix", id, pl); err != nil {
 		return nil, err
 	}
 	return matrixByID(ctx, tx, id)
@@ -289,17 +292,16 @@ type Settings struct {
 
 func loadSettings(ctx context.Context, tx pgx.Tx) (*Settings, error) {
 	st := &Settings{RegisterColumns: defaultColumns(), ContractNoticeDays: 90, ReviewNoticeDays: 14, NotificationWarningHours: 4}
-	var raw []byte
-	err := tx.QueryRow(ctx, `select register_columns, contract_notice_days, review_notice_days, notification_warning_hours from risk_settings`).
-		Scan(&raw, &st.ContractNoticeDays, &st.ReviewNoticeDays, &st.NotificationWarningHours)
+	row, err := risksql.New(tx).Settings(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return st, nil
 	}
 	if err != nil {
 		return nil, err
 	}
+	st.ContractNoticeDays, st.ReviewNoticeDays, st.NotificationWarningHours = int(row.ContractNoticeDays), int(row.ReviewNoticeDays), int(row.NotificationWarningHours)
 	var cols []Column
-	if err := json.Unmarshal(raw, &cols); err != nil {
+	if err := json.Unmarshal(row.RegisterColumns, &cols); err != nil {
 		return nil, err
 	}
 	if len(cols) > 0 {
@@ -331,16 +333,12 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	raw, _ := json.Marshal(cols)
-	if _, err := tx.Exec(ctx, `insert into risk_settings (tenant_id, register_columns, contract_notice_days, review_notice_days, notification_warning_hours, updated_by)
-		values (app_tenant(), $1, $2, $3, $4, $5)
-		on conflict (tenant_id) do update set register_columns = excluded.register_columns, contract_notice_days = excluded.contract_notice_days,
-		  review_notice_days = excluded.review_notice_days, notification_warning_hours = excluded.notification_warning_hours,
-		  updated_by = excluded.updated_by, updated_at = now()`,
-		raw, in.ContractNoticeDays, in.ReviewNoticeDays, in.NotificationWarningHours, sqlval.NullableTrim(actor.MemberID)); err != nil {
+	if err := risksql.New(tx).UpsertSettings(ctx, risksql.UpsertSettingsParams{RegisterColumns: raw, ContractNoticeDays: int32(in.ContractNoticeDays),
+		ReviewNoticeDays: int32(in.ReviewNoticeDays), NotificationWarningHours: int32(in.NotificationWarningHours), UpdatedBy: optionalTrim(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "risk_settings.update", "risk_settings", "", map[string]any{"columns": len(cols),
-		"contract_notice_days": in.ContractNoticeDays, "review_notice_days": in.ReviewNoticeDays, "before": prev}); err != nil {
+	if err := auditedValue(ctx, tx, actor, "risk_settings.update", "risk_settings", "", settingsUpdated{Columns: len(cols),
+		ContractNoticeDays: in.ContractNoticeDays, ReviewNoticeDays: in.ReviewNoticeDays, Before: prev}); err != nil {
 		return nil, err
 	}
 	return loadSettings(ctx, tx)
@@ -389,23 +387,40 @@ type Policy struct {
 // GetPolicy legge la politica di accettazione del rischio.
 func (s *Service) GetPolicy(ctx context.Context, tx pgx.Tx) (*Policy, error) {
 	p := &Policy{Rules: []approval.Rule{}}
-	var raw []byte
-	err := tx.QueryRow(ctx, `select id::text, name, rules from approval_policies where stage = $1 and active order by type_id nulls last limit 1`,
-		PolicyAcceptance).Scan(&p.ID, &p.Name, &raw)
+	row, err := risksql.New(tx).AcceptancePolicy(ctx, PolicyAcceptance)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, nil
 	}
 	if err != nil {
 		return nil, err
 	}
+	p.ID, p.Name = row.ID, row.Name
 	var pol approval.Policy
-	if err := json.Unmarshal(raw, &pol); err != nil {
+	if err := json.Unmarshal(row.Rules, &pol); err != nil {
 		return nil, err
 	}
 	if pol.Rules != nil {
 		p.Rules = pol.Rules
 	}
 	return p, nil
+}
+
+// policyDocument è il contenuto salvato della politica nella colonna delle regole.
+type policyDocument struct {
+	Rules []approval.Rule `json:"rules"`
+}
+
+// approverExists dice se l'approvatore indicato esiste: un ruolo assegnabile sugli elementi, un organo
+// non archiviato o un membro attivo.
+func approverExists(ctx context.Context, q *risksql.Queries, a approval.Approver) (bool, error) {
+	switch {
+	case a.Role != "":
+		return q.ObjectRoleExists(ctx, a.Role)
+	case a.Body != "":
+		return q.GovernanceBodyExists(ctx, a.Body)
+	default:
+		return q.ActiveMemberExists(ctx, a.Member)
+	}
 }
 
 // UpdatePolicy salva le regole della politica (risk.admin): solo soglie sul punteggio
@@ -438,16 +453,7 @@ func (s *Service) UpdatePolicy(ctx context.Context, tx pgx.Tx, actor engine.Acto
 				if n != 1 {
 					return nil, engine.InvalidParams("validation.policy.step_approver_kind", "rules", map[string]any{"rule": i + 1, "step": j + 1}, "regola %d, passo %d: ogni approvatore è un ruolo, un organo o un membro", i+1, j+1)
 				}
-				var ok bool
-				var err error
-				switch {
-				case a.Role != "":
-					err = tx.QueryRow(ctx, "select exists (select 1 from roles where key = $1 and 'object' = any(scopes))", a.Role).Scan(&ok)
-				case a.Body != "":
-					err = tx.QueryRow(ctx, "select exists (select 1 from governance_bodies where kind = $1 and not archived)", a.Body).Scan(&ok)
-				default:
-					err = tx.QueryRow(ctx, "select exists (select 1 from members where id::text = $1 and status = 'active')", a.Member).Scan(&ok)
-				}
+				ok, err := approverExists(ctx, risksql.New(tx), a)
 				if err != nil {
 					return nil, err
 				}
@@ -457,23 +463,22 @@ func (s *Service) UpdatePolicy(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			}
 		}
 	}
-	raw, _ := json.Marshal(map[string]any{"rules": rules})
+	raw, _ := json.Marshal(policyDocument{Rules: rules})
 	// Storico di «Chi approva»: la versione in vigore resta per le richieste già aperte.
 	if err := approval.RecordStageVersion(ctx, tx, actor.MemberID, PolicyAcceptance); err != nil {
 		return nil, err
 	}
-	tag, err := tx.Exec(ctx, `update approval_policies set rules = $2 where stage = $1 and active`, PolicyAcceptance, raw)
+	q := risksql.New(tx)
+	n, err := q.UpdatePolicyRules(ctx, risksql.UpdatePolicyRulesParams{Stage: PolicyAcceptance, Rules: raw})
 	if err != nil {
 		return nil, err
 	}
-	if tag.RowsAffected() == 0 {
-		if _, err := tx.Exec(ctx, `insert into approval_policies (tenant_id, id, name, type_id, stage, rules)
-			values (app_tenant(), $1, 'Accettazione del rischio', (select id from element_types where key = $2), $3, $4)`,
-			db.NewID(), RiskType, PolicyAcceptance, raw); err != nil {
+	if n == 0 {
+		if err := q.InsertPolicy(ctx, risksql.InsertPolicyParams{ID: db.NewID(), TypeKey: RiskType, Stage: PolicyAcceptance, Rules: raw}); err != nil {
 			return nil, err
 		}
 	}
-	if err := audited(ctx, tx, actor, "risk_policy.update", "approval_policy", "", map[string]any{"rules": len(rules)}); err != nil {
+	if err := auditedValue(ctx, tx, actor, "risk_policy.update", "approval_policy", "", policyUpdated{Rules: len(rules)}); err != nil {
 		return nil, err
 	}
 	return s.GetPolicy(ctx, tx)
@@ -604,19 +609,18 @@ func (sc *Scheme) Validate() error {
 	return nil
 }
 
-const selectScheme = `select id::text, key, name, outcome_name, reference, description, active, ordinal, definition from incident_schemes`
-
-func scanSchemes(rows pgx.Rows) ([]Scheme, error) {
-	defer rows.Close()
-	out := []Scheme{}
-	for rows.Next() {
-		var sc Scheme
-		var raw []byte
-		if err := rows.Scan(&sc.ID, &sc.Key, &sc.Name, &sc.OutcomeName, &sc.Reference, &sc.Description, &sc.Active, &sc.Ordinal, &raw); err != nil {
-			return nil, err
-		}
+// Schemes elenca gli schemi del tenant (anche quelli non attivi).
+func (s *Service) Schemes(ctx context.Context, tx pgx.Tx, onlyActive bool) ([]Scheme, error) {
+	rows, err := risksql.New(tx).Schemes(ctx, onlyActive)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Scheme, 0, len(rows))
+	for _, r := range rows {
+		sc := Scheme{ID: r.ID, Key: r.Key, Name: r.Name, OutcomeName: r.OutcomeName, Reference: r.Reference, Description: r.Description,
+			Active: r.Active, Ordinal: int(r.Ordinal)}
 		var d schemeDef
-		if err := json.Unmarshal(raw, &d); err != nil {
+		if err := json.Unmarshal(r.Definition, &d); err != nil {
 			return nil, err
 		}
 		sc.Criteria, sc.When, sc.Stages = d.Criteria, d.When, d.Stages
@@ -625,20 +629,7 @@ func scanSchemes(rows pgx.Rows) ([]Scheme, error) {
 		}
 		out = append(out, sc)
 	}
-	return out, rows.Err()
-}
-
-// Schemes elenca gli schemi del tenant (anche quelli non attivi).
-func (s *Service) Schemes(ctx context.Context, tx pgx.Tx, onlyActive bool) ([]Scheme, error) {
-	q := selectScheme
-	if onlyActive {
-		q += " where active"
-	}
-	rows, err := tx.Query(ctx, q+" order by ordinal, key")
-	if err != nil {
-		return nil, err
-	}
-	return scanSchemes(rows)
+	return out, nil
 }
 
 func canConfigureSchemes(actor engine.Actor) bool {
@@ -656,19 +647,13 @@ func (s *Service) SaveScheme(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	def, _ := json.Marshal(schemeDef{Criteria: sc.Criteria, When: sc.When, Stages: sc.Stages})
-	var id string
-	err := tx.QueryRow(ctx, `insert into incident_schemes (tenant_id, id, key, name, outcome_name, reference, description, active, ordinal, definition, updated_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-		on conflict (tenant_id, key) do update set name = excluded.name, outcome_name = excluded.outcome_name, reference = excluded.reference,
-		  description = excluded.description, active = excluded.active, ordinal = excluded.ordinal, definition = excluded.definition,
-		  updated_by = excluded.updated_by, updated_at = now()
-		returning id::text`, db.NewID(), sc.Key, sc.Name, sc.OutcomeName, sc.Reference, sc.Description, sc.Active, sc.Ordinal, def,
-		sqlval.NullableTrim(actor.MemberID)).Scan(&id)
+	id, err := risksql.New(tx).UpsertScheme(ctx, risksql.UpsertSchemeParams{ID: db.NewID(), Key: sc.Key, Name: sc.Name, OutcomeName: sc.OutcomeName,
+		Reference: sc.Reference, Description: sc.Description, Active: sc.Active, Ordinal: int32(sc.Ordinal), Definition: def, UpdatedBy: optionalTrim(actor.MemberID)})
 	if err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "incident_scheme.save", "incident_scheme", id, map[string]any{"key": sc.Key,
-		"criteria": len(sc.Criteria), "stages": len(sc.Stages), "active": sc.Active}); err != nil {
+	if err := auditedValue(ctx, tx, actor, "incident_scheme.save", "incident_scheme", id, schemeSaved{Key: sc.Key,
+		Criteria: len(sc.Criteria), Stages: len(sc.Stages), Active: sc.Active}); err != nil {
 		return nil, err
 	}
 	sc.ID = id
@@ -741,8 +726,7 @@ func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *
 		}
 		res.Schemes = append(res.Schemes, sc.Key)
 	}
-	return res, audited(ctx, tx, actor, "risk_config.import", "risk_config", "", map[string]any{
-		"matrices": res.Matrices, "schemes": res.Schemes, "settings": res.Settings, "policy": res.Policy})
+	return res, auditedValue(ctx, tx, actor, "risk_config.import", "risk_config", "", *res)
 }
 
 // Export restituisce la configurazione corrente come pacchetto (risk.admin).

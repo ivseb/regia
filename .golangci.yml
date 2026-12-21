@@ -286,6 +286,8 @@ linters:
             - regia/internal/modules/changemodel$ # Il registro collega gli incidenti al cambio che li ha causati.
             - regia/internal/modules/deadlines$ # Il calendario comune mostra riesami dei rischi e scadenze dei trattamenti.
             - regia/internal/modules/privacy$ # Un incidente che coinvolge dati personali richiede l’avviso al responsabile della protezione dei dati.
+            - regia/internal/modules/risk/internal/incidentsql$ # Incidenti, notifiche alle autorità, scadenze, crisi e normative.
+            - regia/internal/modules/risk/internal/risksql$ # Registro dei rischi, fornitori, contratti, entità e configurazione.
         sectest:
           list-mode: lax
           files: ["${base-path}/internal/modules/sectest/*.go"]

@@ -15,6 +15,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/modules/changemodel"
 	"regia/internal/modules/privacy"
+	"regia/internal/modules/risk/internal/incidentsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
@@ -78,52 +79,6 @@ type Postmortem struct {
 	Summary   string `json:"summary"`
 	RootCause string `json:"root_cause"`
 	Lessons   string `json:"lessons"`
-}
-
-const selectIncident = `
-	select x.element_id::text, e.ref, e.title, e.body_text, coalesce(o.name, ''), coalesce(o.category, ''),
-	       x.detected_at, x.classified_at, x.contained_at, x.resolved_at, x.is_major, x.classification,
-	       x.clients_affected, x.clients_affected_pct::float8, x.downtime_minutes, x.data_loss, x.economic_impact_cents, x.member_states,
-	       x.reputational, x.recurring, x.cause, x.postmortem, x.postmortem_at, m.display_name
-	from ext_incident x
-	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-	left join members m on m.tenant_id = x.tenant_id and m.id = x.postmortem_by`
-
-func scanIncident(row pgx.Row) (*incidentRow, error) {
-	r := &incidentRow{}
-	var class, pm []byte
-	err := row.Scan(&r.ID, &r.Key, &r.Title, &r.Body, &r.Phase, &r.PhaseCat, &r.DetectedAt, &r.ClassifiedAt, &r.ContainedAt, &r.ResolvedAt,
-		&r.Major, &class, &r.ClientsAffected, &r.ClientsPct, &r.DowntimeMinutes, &r.DataLoss, &r.EconomicCents, &r.MemberStates,
-		&r.Reputational, &r.Recurring, &r.Cause, &pm, &r.PostmortemAt, &r.PostmortemBy)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, engine.ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	r.Classification = map[string]SchemeResult{}
-	if len(class) > 0 {
-		if err := json.Unmarshal(class, &r.Classification); err != nil {
-			return nil, err
-		}
-	}
-	if len(pm) > 0 && string(pm) != "null" {
-		r.Postmortem = &Postmortem{}
-		if err := json.Unmarshal(pm, r.Postmortem); err != nil {
-			return nil, err
-		}
-	}
-	return r, nil
-}
-
-func loadIncident(ctx context.Context, tx pgx.Tx, id string, lock bool) (*incidentRow, error) {
-	q := selectIncident + " where x.element_id = $1"
-	if lock {
-		q += " for update of x"
-	}
-	return scanIncident(tx.QueryRow(ctx, q, id))
 }
 
 // IncidentInput crea o modifica un incidente. Nella modifica solo i campi valorizzati cambiano.
@@ -243,7 +198,7 @@ func (s *Service) CreateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_incident (tenant_id, element_id, detected_at) values (app_tenant(), $1, $2)`, el.ID, detected); err != nil {
+	if err := incidentsql.New(tx).InsertIncident(ctx, incidentsql.InsertIncidentParams{ID: el.ID, DetectedAt: *detected}); err != nil {
 		return nil, err
 	}
 	in.DetectedAt = nil
@@ -268,7 +223,7 @@ func (s *Service) CreateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if _, err := s.eng.StartProcess(ctx, tx, actor, el); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "incident.create", IncidentType, el.ID, map[string]any{"detected_at": detected.Format(time.RFC3339)}); err != nil {
+	if err := auditedPayload(ctx, tx, actor, "incident.create", IncidentType, el.ID, incidentCreatedAudit{DetectedAt: detected.Format(time.RFC3339)}); err != nil {
 		return nil, err
 	}
 	// Dati personali colpiti: il DPO lo sa subito, con la scadenza del Garante.
@@ -291,45 +246,31 @@ func (s *Service) writeIncident(ctx context.Context, tx pgx.Tx, id string, in In
 	if err != nil {
 		return err
 	}
-	var dl []string
-	if in.DataLoss != nil {
-		dl = in.DataLoss
-	}
 	clear := in.Clear
 	if clear == nil {
 		clear = []string{}
 	}
-	_, err = tx.Exec(ctx, `update ext_incident set
-		detected_at = coalesce($2, detected_at),
-		contained_at = case when $14 then $3::timestamptz else contained_at end,
-		resolved_at = case when $15 then $4::timestamptz else resolved_at end,
-		clients_affected = case when 'clients_affected' = any($17::text[]) then null else coalesce($5, clients_affected) end,
-		clients_affected_pct = case when 'clients_affected_pct' = any($17::text[]) then null else coalesce($6, clients_affected_pct) end,
-		downtime_minutes = case when 'downtime_minutes' = any($17::text[]) then null else coalesce($7, downtime_minutes) end, data_loss = coalesce($8, data_loss),
-		economic_impact_cents = case when 'economic_impact_cents' = any($17::text[]) then null else coalesce($9, economic_impact_cents) end,
-		member_states = case when 'member_states' = any($17::text[]) then null else coalesce($10, member_states) end,
-		reputational = coalesce($11, reputational), recurring = coalesce($12, recurring),
-		cause = case when $16 then nullif($13, '') else cause end
-		where element_id = $1`, id, detected, contained, resolved, in.ClientsAffected, in.ClientsPct, in.DowntimeMinutes, dl,
-		in.EconomicCents, in.MemberStates, in.Reputational, in.Recurring, sqlval.Deref(in.Cause), in.ContainedAt != nil, in.ResolvedAt != nil, in.Cause != nil, clear)
-	return err
+	return incidentsql.New(tx).UpdateIncidentFields(ctx, incidentsql.UpdateIncidentFieldsParams{ID: id, DetectedAt: detected,
+		SetContained: in.ContainedAt != nil, ContainedAt: contained, SetResolved: in.ResolvedAt != nil, ResolvedAt: resolved, Clear: clear,
+		ClientsAffected: in.ClientsAffected, ClientsPct: in.ClientsPct, DowntimeMinutes: in.DowntimeMinutes, DataLoss: in.DataLoss,
+		EconomicCents: in.EconomicCents, MemberStates: in.MemberStates, Reputational: in.Reputational, Recurring: in.Recurring,
+		SetCause: in.Cause != nil, Cause: sqlval.Deref(in.Cause)})
 }
 
 // writeCauseProvider registra il fornitore ICT che ha causato l'incidente. Se la causa non è
 // «fornitore terzo» il fornitore si toglie; se si indica un fornitore senza causa, la causa
 // diventa «fornitore terzo».
 func (s *Service) writeCauseProvider(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in IncidentInput) error {
+	q := incidentsql.New(tx)
 	if in.Cause != nil && *in.Cause != "provider" {
-		_, err := tx.Exec(ctx, "update ext_incident set cause_provider_id = null where element_id = $1", id)
-		return err
+		return q.ClearCauseProvider(ctx, id)
 	}
 	if in.CauseProvider == nil {
 		return nil
 	}
 	ref := strings.TrimSpace(*in.CauseProvider)
 	if ref == "" {
-		_, err := tx.Exec(ctx, "update ext_incident set cause_provider_id = null where element_id = $1", id)
-		return err
+		return q.ClearCauseProvider(ctx, id)
 	}
 	p, err := s.resolveTyped(ctx, tx, actor, ref, ProviderType)
 	if errors.Is(err, engine.ErrNotFound) {
@@ -338,8 +279,7 @@ func (s *Service) writeCauseProvider(ctx context.Context, tx pgx.Tx, actor engin
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, "update ext_incident set cause_provider_id = $2, cause = 'provider' where element_id = $1", id, p.ID)
-	return err
+	return q.SetCauseProvider(ctx, incidentsql.SetCauseProviderParams{ID: id, ProviderID: &p.ID})
 }
 
 // UpdateIncident modifica criteri e momenti dell'incidente (incident.manage). Se è già
@@ -563,9 +503,8 @@ type Event struct {
 }
 
 func addEvent(ctx context.Context, tx pgx.Tx, actor engine.Actor, incidentID string, at time.Time, kind, text string, system bool) error {
-	_, err := tx.Exec(ctx, `insert into incident_events (tenant_id, id, incident_id, at, kind, text, system, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, db.NewID(), incidentID, at, kind, text, system, sqlval.NullableTrim(actor.MemberID))
-	return err
+	return incidentsql.New(tx).InsertEvent(ctx, incidentsql.InsertEventParams{ID: db.NewID(), IncidentID: incidentID, At: at, Kind: kind,
+		Text: text, System: system, CreatedBy: optionalMember(actor.MemberID)})
 }
 
 // AddEvent aggiunge una voce alla timeline (incident.manage).
@@ -602,28 +541,26 @@ func (s *Service) AddEvent(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return nil, err
 	}
 	if kind == "contained" {
-		if _, err := tx.Exec(ctx, "update ext_incident set contained_at = coalesce(contained_at, $2) where element_id = $1", el.ID, t); err != nil {
+		if err := incidentsql.New(tx).MarkContained(ctx, incidentsql.MarkContainedParams{ID: el.ID, At: t}); err != nil {
 			return nil, err
 		}
 	}
-	if err := audited(ctx, tx, actor, "incident.event", IncidentType, el.ID, map[string]any{"kind": kind}); err != nil {
+	if err := auditedPayload(ctx, tx, actor, "incident.event", IncidentType, el.ID, kindAudit{Kind: kind}); err != nil {
 		return nil, err
 	}
 	return s.IncidentView(ctx, tx, actor, el.ID)
 }
 
 func events(ctx context.Context, tx pgx.Tx, incidentID string) ([]Event, error) {
-	rows, err := tx.Query(ctx, `select v.id::text, v.at, v.kind, v.text, v.system, m.display_name from incident_events v
-		left join members m on m.tenant_id = v.tenant_id and m.id = v.created_by
-		where v.incident_id = $1 order by v.at, v.created_at`, incidentID)
+	rows, err := incidentsql.New(tx).IncidentEvents(ctx, incidentID)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Event])
-	if out == nil {
-		out = []Event{}
+	out := make([]Event, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Event(r))
 	}
-	return out, err
+	return out, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -684,23 +621,15 @@ func (s *Service) incidentFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 		apps = append(apps, a.Title, a.Key)
 	}
 	// Anche un asset (servizio) è critico se lo compone un'applicazione con funzione critica.
-	var assetCritical bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-		join relations c on c.tenant_id = r.tenant_id and c.source_id = r.target_id
-		join relation_types ct on ct.tenant_id = c.tenant_id and ct.id = c.type_id and ct.key in ('composed_of', 'uses')
-		join ext_application a on a.tenant_id = c.tenant_id and a.element_id = c.target_id and a.supports_critical_function
-		where r.source_id = $1)`, el.ID, RelImpacts).Scan(&assetCritical); err != nil {
+	q := incidentsql.New(tx)
+	assetCritical, err := q.AssetCritical(ctx, incidentsql.AssetCriticalParams{Impacts: RelImpacts, IncidentID: el.ID})
+	if err != nil {
 		return err
 	}
 	f.Set("critical_function", critical || assetCritical)
 	f.Set("applications", apps...)
-	var maxCrit *string
-	if err := tx.QueryRow(ctx, `select a.criticality from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-		join ext_application a on a.tenant_id = r.tenant_id and a.element_id = r.target_id
-		where r.source_id = $1 and a.criticality is not null
-		order by array_position(array['low','medium','high','critical'], a.criticality) desc limit 1`, el.ID, RelImpacts).Scan(&maxCrit); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	maxCrit, err := q.MaxCriticality(ctx, incidentsql.MaxCriticalityParams{Impacts: RelImpacts, IncidentID: el.ID})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
 	if maxCrit != nil {
@@ -714,20 +643,13 @@ func (s *Service) incidentFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 	}
 	f.Set("major", r.Major)
 	f.Set("classification", positive...)
-	var open, actions, actionsOpen int
-	if err := tx.QueryRow(ctx, `select
-		(select count(*) from regulatory_notifications where incident_element_id = $1 and status in ('pending', 'draft')),
-		(select count(*) from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-		   join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) where r.target_id = $1),
-		(select count(*) from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-		   join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		   left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		   where r.target_id = $1 and coalesce(o.category, '') not in ('done', 'cancelled'))`, el.ID, RelCorrective).Scan(&open, &actions, &actionsOpen); err != nil {
+	counts, err := q.IncidentCounters(ctx, incidentsql.IncidentCountersParams{IncidentID: el.ID, Corrective: RelCorrective})
+	if err != nil {
 		return err
 	}
-	f.Set("open_notifications", open)
-	f.Set("corrective_actions", actions)
-	f.Set("open_actions", actionsOpen)
+	f.Set("open_notifications", int(counts.OpenNotifications))
+	f.Set("corrective_actions", int(counts.Actions))
+	f.Set("open_actions", int(counts.OpenActions))
 	if r.Postmortem != nil && strings.TrimSpace(r.Postmortem.Summary) != "" {
 		f.Set("postmortem", true)
 	}
@@ -855,8 +777,7 @@ func (s *Service) classify(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	}
 	raw, _ := json.Marshal(stored)
 	now := s.now()
-	if _, err := tx.Exec(ctx, `update ext_incident set classification = $2, is_major = $3, classified_at = coalesce(classified_at, $4) where element_id = $1`,
-		id, raw, c.Major, now); err != nil {
+	if err := incidentsql.New(tx).SaveClassification(ctx, incidentsql.SaveClassificationParams{ID: id, Classification: raw, Major: c.Major, At: &now}); err != nil {
 		return nil, err
 	}
 	if prev.ClassifiedAt == nil {
@@ -883,12 +804,11 @@ func (s *Service) classify(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 			}
 			c.Created += n
 			if n > 0 {
-				if err := s.notifyIncident(ctx, tx, actor, id, map[string]any{"event": "incident_classified", "scheme": sc.Name, "outcome": sc.OutcomeName}); err != nil {
+				if err := s.notifyIncident(ctx, tx, actor, id, classifiedNotice{Event: "incident_classified", Scheme: sc.Name, Outcome: sc.OutcomeName}); err != nil {
 					return nil, err
 				}
 			}
-		} else if _, err := tx.Exec(ctx, `update regulatory_notifications set status = 'not_required', note = 'Riclassificato: esito non più positivo', updated_at = now()
-			where incident_element_id = $1 and scheme_key = $2 and status in ('pending', 'draft')`, id, sc.Key); err != nil {
+		} else if err := incidentsql.New(tx).ReleaseNotRequired(ctx, incidentsql.ReleaseNotRequiredParams{IncidentID: id, SchemeKey: &sc.Key}); err != nil {
 			return nil, err
 		}
 	}
@@ -896,11 +816,11 @@ func (s *Service) classify(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		if err := addEvent(ctx, tx, actor, id, now, "classified", strings.Join(summary, " · "), true); err != nil {
 			return nil, err
 		}
-		if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "incident", "classified", map[string]any{"major": c.Major, "summary": strings.Join(summary, " · ")}, nil); err != nil {
+		if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "incident", "classified", classifiedActivity{Major: c.Major, Summary: strings.Join(summary, " · ")}, nil); err != nil {
 			return nil, err
 		}
 	}
-	if err := audited(ctx, tx, actor, "incident.classify", IncidentType, id, map[string]any{"major": c.Major, "notifications": c.Created}); err != nil {
+	if err := auditedPayload(ctx, tx, actor, "incident.classify", IncidentType, id, classifyAudit{Major: c.Major, Notifications: c.Created}); err != nil {
 		return nil, err
 	}
 	return c, nil
@@ -912,16 +832,9 @@ func (s *Service) ensureNotifications(ctx context.Context, tx pgx.Tx, actor engi
 	created := 0
 	for i, st := range sc.Stages {
 		rule, _ := json.Marshal(st)
-		var inserted bool
-		err := tx.QueryRow(ctx, `insert into regulatory_notifications (tenant_id, id, incident_element_id, scheme_key, scheme_name, stage_key, stage_name,
-			ordinal, due_rule, payload) values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)
-			on conflict (tenant_id, incident_element_id, scheme_key, stage_key) where scheme_key is not null do update
-			set status = case when regulatory_notifications.status = 'not_required' and regulatory_notifications.note like 'Riclassificato%' then 'pending'
-			                  else regulatory_notifications.status end,
-			    note = case when regulatory_notifications.status = 'not_required' and regulatory_notifications.note like 'Riclassificato%' then null
-			                else regulatory_notifications.note end
-			returning (xmax = 0)`,
-			db.NewID(), inc.ID, sc.Key, sc.Name, st.Key, st.Name, i+1, rule, map[string]any{"hint": st.Hint, "reference": sc.Reference}).Scan(&inserted)
+		payload, _ := json.Marshal(noticePayload{Hint: st.Hint, Reference: sc.Reference})
+		inserted, err := incidentsql.New(tx).EnsureNotification(ctx, incidentsql.EnsureNotificationParams{ID: db.NewID(), IncidentID: inc.ID,
+			SchemeKey: &sc.Key, SchemeName: &sc.Name, StageKey: &st.Key, StageName: &st.Name, Ordinal: i + 1, DueRule: rule, Payload: payload})
 		if err != nil {
 			return 0, err
 		}
@@ -981,8 +894,7 @@ func (s *Service) recomputeDue(ctx context.Context, tx pgx.Tx, incidentID string
 				due = &t
 			}
 		}
-		if _, err := tx.Exec(ctx, `update regulatory_notifications set due_at = $2, updated_at = now() where id = $1 and due_at is distinct from $2`,
-			n.ID, due); err != nil {
+		if err := incidentsql.New(tx).SetNotificationDueAt(ctx, incidentsql.SetNotificationDueAtParams{ID: n.ID, DueAt: due}); err != nil {
 			return err
 		}
 	}
@@ -1017,65 +929,38 @@ type Notification struct {
 	rule    *Stage
 }
 
-const selectNotification = `
-	select n.id::text, n.incident_element_id::text, e.ref, e.title, coalesce(n.scheme_key, ''), coalesce(n.scheme_name, ''),
-	       coalesce(n.stage_key, ''), coalesce(n.stage_name, ''), n.ordinal, n.status, n.due_at, n.content, coalesce(n.payload->>'hint', ''),
-	       n.reference, n.channel, n.note, n.submitted_at, m.display_name, n.due_rule
-	from regulatory_notifications n
-	join elements e on e.tenant_id = n.tenant_id and e.id = n.incident_element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-	left join members m on m.tenant_id = n.tenant_id and m.id = n.submitted_by`
-
-func scanNotifications(rows pgx.Rows, now time.Time) ([]Notification, error) {
-	defer rows.Close()
-	out := []Notification{}
-	for rows.Next() {
-		var n Notification
-		var rule []byte
-		if err := rows.Scan(&n.ID, &n.IncidentID, &n.IncidentKey, &n.Incident, &n.SchemeKey, &n.SchemeName, &n.StageKey, &n.StageName, &n.Ordinal,
-			&n.Status, &n.DueAt, &n.Content, &n.Hint, &n.Reference, &n.Channel, &n.Note, &n.SubmittedAt, &n.SubmittedBy, &rule); err != nil {
-			return nil, err
-		}
-		if len(rule) > 0 {
-			n.rule = &Stage{}
-			if err := json.Unmarshal(rule, n.rule); err != nil {
-				return nil, err
-			}
-		}
-		if n.DueAt != nil && (n.Status == "pending" || n.Status == "draft") {
-			sec := int64(n.DueAt.Sub(now).Seconds())
-			n.Seconds = &sec
-		}
-		out = append(out, n)
-	}
-	return out, rows.Err()
+func notificationsOf(ctx context.Context, tx pgx.Tx, incidentID string) ([]Notification, error) {
+	return notificationsAt(ctx, tx, incidentID, time.Now())
 }
 
-func notificationsOf(ctx context.Context, tx pgx.Tx, incidentID string) ([]Notification, error) {
-	rows, err := tx.Query(ctx, selectNotification+` where n.incident_element_id = $1 order by n.scheme_key, n.ordinal`, incidentID)
+// notificationsAt legge le notifiche dell'incidente e ne calcola i secondi mancanti rispetto a now.
+func notificationsAt(ctx context.Context, tx pgx.Tx, incidentID string, now time.Time) ([]Notification, error) {
+	rows, err := incidentsql.New(tx).NotificationsOfIncident(ctx, incidentID)
 	if err != nil {
 		return nil, err
 	}
-	return scanNotifications(rows, time.Now())
+	return notificationsFrom(rows, now)
 }
 
 func (s *Service) notification(ctx context.Context, tx pgx.Tx, id string, lock bool) (*Notification, error) {
-	q := selectNotification + ` where n.id::text = $1`
+	q := incidentsql.New(tx)
+	var rec incidentsql.GetNotificationRow
+	var err error
 	if lock {
-		q += " for update of n"
+		var locked incidentsql.LockNotificationRow
+		locked, err = q.LockNotification(ctx, id)
+		rec = incidentsql.GetNotificationRow(locked)
+	} else {
+		rec, err = q.GetNotification(ctx, id)
 	}
-	rows, err := tx.Query(ctx, q, id)
-	if err != nil {
-		return nil, err
-	}
-	list, err := scanNotifications(rows, s.now())
-	if err != nil {
-		return nil, err
-	}
-	if len(list) == 0 {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
-	return &list[0], nil
+	if err != nil {
+		return nil, err
+	}
+	n, err := notificationRecord(rec).notification(s.now())
+	return &n, err
 }
 
 // NotificationInput modifica una notifica: contenuto (bozza), invio registrato, non dovuta.
@@ -1120,10 +1005,10 @@ func (s *Service) saveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if len(content) > 50000 {
 		return nil, engine.InvalidCode("validation.risk.text_too_long", "content", "contenuto troppo lungo")
 	}
-	if _, err := tx.Exec(ctx, `update regulatory_notifications set content = $2, status = 'draft', note = null, updated_at = now() where id = $1`, n.ID, content); err != nil {
+	if err := incidentsql.New(tx).SaveNotificationDraft(ctx, incidentsql.SaveNotificationDraftParams{ID: n.ID, Content: content}); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "regulatory_notification.draft", "regulatory_notification", n.ID, map[string]any{"incident": n.IncidentID, "stage": n.StageKey}); err != nil {
+	if err := auditedPayload(ctx, tx, actor, "regulatory_notification.draft", "regulatory_notification", n.ID, notificationAudit{Incident: n.IncidentID, Stage: n.StageKey}); err != nil {
 		return nil, err
 	}
 	return s.notification(ctx, tx, n.ID, false)
@@ -1164,9 +1049,8 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	if len(ref) > 200 || len(ch) > 200 {
 		return nil, engine.InvalidCode("validation.risk.reference_channel_too_long", "reference", "riferimento o canale troppo lunghi")
 	}
-	if _, err := tx.Exec(ctx, `update regulatory_notifications set status = 'submitted', content = $2, submitted_at = $3, submitted_by = $4,
-		reference = nullif($5, ''), channel = nullif($6, ''), note = nullif($7, ''), updated_at = now() where id = $1`,
-		n.ID, content, at, sqlval.NullableTrim(actor.MemberID), ref, ch, strings.TrimSpace(sqlval.Deref(in.Note))); err != nil {
+	if err := incidentsql.New(tx).SubmitNotification(ctx, incidentsql.SubmitNotificationParams{ID: n.ID, Content: content, SubmittedAt: at,
+		SubmittedBy: optionalMember(actor.MemberID), Reference: ref, Channel: ch, Note: strings.TrimSpace(sqlval.Deref(in.Note))}); err != nil {
 		return nil, err
 	}
 	late := ""
@@ -1180,14 +1064,14 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	if err := addEvent(ctx, tx, actor, n.IncidentID, *at, "notification", text, true); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, n.IncidentID, actor.MemberID, "notification", "submitted", map[string]any{"scheme": n.SchemeName, "stage": n.StageName}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, n.IncidentID, actor.MemberID, "notification", "submitted", notificationStage{Scheme: n.SchemeName, Stage: n.StageName}, nil); err != nil {
 		return nil, err
 	}
 	if err := s.recomputeDue(ctx, tx, n.IncidentID); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "regulatory_notification.submit", "regulatory_notification", n.ID, map[string]any{"incident": n.IncidentID,
-		"stage": n.StageKey, "late": late != ""}); err != nil {
+	if err := auditedPayload(ctx, tx, actor, "regulatory_notification.submit", "regulatory_notification", n.ID,
+		submitAudit{notificationAudit{Incident: n.IncidentID, Stage: n.StageKey}, late != ""}); err != nil {
 		return nil, err
 	}
 	return s.notification(ctx, tx, n.ID, false)
@@ -1209,13 +1093,13 @@ func (s *Service) NotRequired(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if note == "" || len(note) > 2000 {
 		return nil, engine.InvalidCode("validation.risk.waive_reason", "note", "spiega perché la notifica non è dovuta")
 	}
-	if _, err := tx.Exec(ctx, `update regulatory_notifications set status = 'not_required', note = $2, updated_at = now() where id = $1`, n.ID, note); err != nil {
+	if err := incidentsql.New(tx).WaiveNotification(ctx, incidentsql.WaiveNotificationParams{ID: n.ID, Note: &note}); err != nil {
 		return nil, err
 	}
 	if err := addEvent(ctx, tx, actor, n.IncidentID, s.now(), "notification", n.SchemeName+" · "+n.StageName+": non dovuta. "+note, true); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "regulatory_notification.not_required", "regulatory_notification", n.ID, map[string]any{"incident": n.IncidentID, "stage": n.StageKey}); err != nil {
+	if err := auditedPayload(ctx, tx, actor, "regulatory_notification.not_required", "regulatory_notification", n.ID, notificationAudit{Incident: n.IncidentID, Stage: n.StageKey}); err != nil {
 		return nil, err
 	}
 	return s.notification(ctx, tx, n.ID, false)
@@ -1231,11 +1115,11 @@ func (s *Service) OpenNotificationsFor(ctx context.Context, tx pgx.Tx, actor eng
 
 // OpenNotifications elenca le notifiche da inviare di tutti gli incidenti, per scadenza.
 func (s *Service) OpenNotifications(ctx context.Context, tx pgx.Tx) ([]Notification, error) {
-	rows, err := tx.Query(ctx, selectNotification+` where n.status in ('pending', 'draft') order by n.due_at nulls last, n.ordinal limit 200`)
+	rows, err := incidentsql.New(tx).OpenNotifications(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return scanNotifications(rows, s.now())
+	return notificationsFrom(rows, s.now())
 }
 
 // ---------------------------------------------------------------------------
@@ -1258,11 +1142,12 @@ func (s *Service) SavePostmortem(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, engine.InvalidCode("validation.risk.text_too_long", "summary", "postmortem troppo lungo")
 	}
 	raw, _ := json.Marshal(pm)
-	if _, err := tx.Exec(ctx, `update ext_incident set postmortem = $2, postmortem_at = now(), postmortem_by = $3 where element_id = $1`,
-		el.ID, raw, sqlval.NullableTrim(actor.MemberID)); err != nil {
+	if err := incidentsql.New(tx).SavePostmortem(ctx, incidentsql.SavePostmortemParams{ID: el.ID, Postmortem: raw, By: optionalMember(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "incident", "postmortem", map[string]any{"saved": true}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "incident", "postmortem", struct {
+		Saved bool `json:"saved"`
+	}{true}, nil); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "incident.postmortem", IncidentType, el.ID, nil); err != nil {
@@ -1297,19 +1182,17 @@ func (s *Service) AddAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	space := IncidentSpace
 	if strings.TrimSpace(in.TeamID) != "" {
-		var sp *string
-		err := tx.QueryRow(ctx, `select s.key from org_units t join spaces s on s.tenant_id = t.tenant_id and s.id = t.space_id
-			where t.kind = 'team' and t.id::text = $1`, strings.TrimSpace(in.TeamID)).Scan(&sp)
+		sp, err := incidentsql.New(tx).TeamSpace(ctx, strings.TrimSpace(in.TeamID))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
 		}
 		if err != nil {
 			return nil, err
 		}
-		if sp == nil {
+		if sp == "" {
 			return nil, engine.InvalidCode("validation.risk.team_no_workspace", "team_id", "il team non ha uno spazio di lavoro")
 		}
-		space = *sp
+		space = sp
 	}
 	due, err := parseDate("due", in.Due)
 	if err != nil {
@@ -1329,7 +1212,7 @@ func (s *Service) AddAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	if due != nil {
-		if _, err := tx.Exec(ctx, "update elements set due_at = $2 where id = $1", task.ID, due); err != nil {
+		if err := incidentsql.New(tx).SetElementDue(ctx, incidentsql.SetElementDueParams{ID: task.ID, DueAt: due}); err != nil {
 			return nil, err
 		}
 	}
@@ -1339,7 +1222,7 @@ func (s *Service) AddAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := addEvent(ctx, tx, actor, el.ID, s.now(), "action", "Azione correttiva "+task.Key+": "+task.Title, true); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "incident.action", IncidentType, el.ID, map[string]any{"task": task.ID}); err != nil {
+	if err := auditedPayload(ctx, tx, actor, "incident.action", IncidentType, el.ID, taskAudit{Task: task.ID}); err != nil {
 		return nil, err
 	}
 	return s.IncidentView(ctx, tx, actor, el.ID)
@@ -1353,25 +1236,16 @@ type ActionRef struct {
 }
 
 func correctiveActions(ctx context.Context, tx pgx.Tx, incidentID string) ([]ActionRef, error) {
-	rows, err := tx.Query(ctx, `select `+refColumns+`, m.display_name, e.due_at`+refFrom+`
-		join relations r on r.tenant_id = e.tenant_id and r.source_id = e.id
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-		left join members m on m.tenant_id = e.tenant_id and m.id = e.assignee_id
-		where r.target_id = $1 and e.deleted_at is null and `+engine.ConfOK("e")+` order by e.created_at`, incidentID, RelCorrective)
+	rows, err := incidentsql.New(tx).CorrectiveActions(ctx, incidentsql.CorrectiveActionsParams{Corrective: RelCorrective, IncidentID: incidentID})
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ActionRef, error) {
-		var a ActionRef
-		var due *time.Time
-		err := r.Scan(&a.ID, &a.Key, &a.Title, &a.Type, &a.TypeName, &a.State, &a.StateCat, &a.Critical, &a.Assignee, &due)
-		a.Due = dateStr(due)
-		return a, err
-	})
-	if out == nil {
-		out = []ActionRef{}
+	out := make([]ActionRef, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ActionRef{Ref: Ref{ID: r.ID, Key: r.Key, Title: r.Title, Type: r.Type, TypeName: r.TypeName, State: r.State,
+			StateCat: r.StateCat, Critical: r.Critical}, Assignee: r.Assignee, Due: dateStr(r.DueAt)})
 	}
-	return out, err
+	return out, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -1390,11 +1264,11 @@ func (s *Service) actionIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	switch a.Ref {
 	case "detected":
-		var has bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from incident_events where incident_id = $1 and kind = 'detected')", el.ID).Scan(&has); err != nil || has {
-			if err != nil {
-				return "", err
-			}
+		has, err := incidentsql.New(tx).HasDetectedEvent(ctx, el.ID)
+		if err != nil {
+			return "", err
+		}
+		if has {
 			return "", engine.ErrNoEffect
 		}
 		if err := addEvent(ctx, tx, actor, el.ID, r.DetectedAt, "detected", "Incidente rilevato", true); err != nil {
@@ -1417,7 +1291,8 @@ func (s *Service) actionIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 		return fmt.Sprintf("%s: %d notifiche da preparare", strings.Join(pos, ", "), c.Created), nil
 	case "resolved":
-		if _, err := tx.Exec(ctx, "update ext_incident set resolved_at = coalesce(resolved_at, $2) where element_id = $1", el.ID, s.now()); err != nil {
+		now := s.now()
+		if err := incidentsql.New(tx).MarkResolved(ctx, incidentsql.MarkResolvedParams{ID: el.ID, At: &now}); err != nil {
 			return "", err
 		}
 		if r.ResolvedAt == nil {
@@ -1436,12 +1311,12 @@ func (s *Service) actionIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 }
 
 // notifyIncident avvisa il responsabile e la gestione incidenti.
-func (s *Service) notifyIncident(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, payload map[string]any) error {
+func (s *Service) notifyIncident(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, payload any) error {
 	members, groups, err := roleHolders(ctx, tx, id, RoleIncidentLead, RoleIncidentTeam)
 	if err != nil {
 		return err
 	}
-	_, err = notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindRisk, ElementID: id, ActorID: actor.MemberID, Members: members, Groups: groups, Payload: payload})
+	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindRisk, ElementID: id, ActorID: actor.MemberID, Members: members, Groups: groups}, payload)
 	return err
 }
 
@@ -1471,21 +1346,21 @@ type IncidentView struct {
 	CauseName       string          `json:"cause_name"`
 	CauseProvider   *Ref            `json:"cause_provider"`
 	// PhaseMove: cosa è successo alla fase quando si è registrata la risoluzione (solo nella risposta di UpdateIncident).
-	PhaseMove     *PhaseMove                   `json:"phase_move,omitempty"`
-	LeadID        *string                      `json:"lead_id"`
-	Lead          *string                      `json:"lead"`
-	Impacted      []Ref                        `json:"impacted"`
-	Risks         []Ref                        `json:"risks"`
-	Events        []Event                      `json:"events"`
-	Notifications []Notification               `json:"notifications"`
-	Postmortem    *Postmortem                  `json:"postmortem"`
-	PostmortemAt  *time.Time                   `json:"postmortem_at"`
-	PostmortemBy  *string                      `json:"postmortem_by"`
-	Actions       []ActionRef                  `json:"actions"`
-	Options       map[string]map[string]string `json:"options"`
+	PhaseMove     *PhaseMove      `json:"phase_move,omitempty"`
+	LeadID        *string         `json:"lead_id"`
+	Lead          *string         `json:"lead"`
+	Impacted      []Ref           `json:"impacted"`
+	Risks         []Ref           `json:"risks"`
+	Events        []Event         `json:"events"`
+	Notifications []Notification  `json:"notifications"`
+	Postmortem    *Postmortem     `json:"postmortem"`
+	PostmortemAt  *time.Time      `json:"postmortem_at"`
+	PostmortemBy  *string         `json:"postmortem_by"`
+	Actions       []ActionRef     `json:"actions"`
+	Options       IncidentOptions `json:"options"`
 	// Voluntary: le notifiche volontarie che si possono preparare (notice_templates.go).
 	Voluntary []VoluntaryOption `json:"voluntary"`
-	Can       map[string]bool   `json:"can"`
+	Can       IncidentCan       `json:"can"`
 	// Privacy: possibile violazione di dati personali, con la scadenza del Garante; nil se l'incidente non tocca dati personali.
 	Privacy *privacy.IncidentNotice `json:"privacy"`
 }
@@ -1505,7 +1380,7 @@ func (s *Service) IncidentView(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		ClientsAffected: r.ClientsAffected, ClientsPct: r.ClientsPct, DowntimeMinutes: r.DowntimeMinutes, DataLoss: r.DataLoss,
 		EconomicCents: r.EconomicCents, MemberStates: r.MemberStates, Reputational: r.Reputational, Recurring: r.Recurring, Cause: r.Cause,
 		Postmortem: r.Postmortem, PostmortemAt: r.PostmortemAt, PostmortemBy: r.PostmortemBy,
-		Options: map[string]map[string]string{"data_loss": dataLoss, "cause": causes}}
+		Options: IncidentOptions{DataLoss: dataLoss, Cause: causes}}
 	if r.Cause != nil {
 		v.CauseName = causes[*r.Cause]
 	}
@@ -1533,11 +1408,7 @@ func (s *Service) IncidentView(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if v.Events, err = events(ctx, tx, el.ID); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, selectNotification+` where n.incident_element_id = $1 order by n.scheme_key, n.ordinal`, el.ID)
-	if err != nil {
-		return nil, err
-	}
-	if v.Notifications, err = scanNotifications(rows, s.now()); err != nil {
+	if v.Notifications, err = notificationsAt(ctx, tx, el.ID, s.now()); err != nil {
 		return nil, err
 	}
 	if v.Actions, err = correctiveActions(ctx, tx, el.ID); err != nil {
@@ -1550,22 +1421,17 @@ func (s *Service) IncidentView(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	manage := actor.Has(PermIncident)
-	v.Can = map[string]bool{"manage": manage}
+	v.Can = IncidentCan{Manage: manage}
 	return v, nil
 }
 
 func causeProviderRef(ctx context.Context, tx pgx.Tx, incidentID string) (*Ref, error) {
-	rows, err := tx.Query(ctx, `select `+refColumns+refFrom+`
-		join ext_incident x on x.tenant_id = e.tenant_id and x.cause_provider_id = e.id
-		where x.element_id = $1 and e.deleted_at is null`, incidentID)
-	if err != nil {
+	rows, err := incidentsql.New(tx).CauseProvider(ctx, incidentID)
+	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
-	refs, err := scanRefs(rows)
-	if err != nil || len(refs) == 0 {
-		return nil, err
-	}
-	return &refs[0], nil
+	r := Ref(rows[0])
+	return &r, nil
 }
 
 // IncidentItem è una riga dell'elenco degli incidenti.
@@ -1590,26 +1456,18 @@ func (s *Service) Incidents(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
-	args := []any{strings.TrimSpace(q), open, major}
-	rows, err := tx.Query(ctx, selectIncident+`
-		where ($1 = '' or e.title ilike '%' || $1 || '%' or (e.ref) ilike $1)
-		  and (not $2 or coalesce(o.category, '') not in ('done', 'cancelled')) and (not $3 or x.is_major)`+ownOnly(actor, IncidentType, &args)+`
-		order by x.detected_at desc limit 500`, args...)
+	rows, err := incidentsql.New(tx).ListIncidents(ctx, incidentsql.ListIncidentsParams{Q: strings.TrimSpace(q), OpenOnly: open, MajorOnly: major,
+		SeesAll: seesAll(actor, IncidentType), Member: optionalMember(actor.MemberID)})
 	if err != nil {
 		return nil, err
 	}
-	var list []*incidentRow
-	for rows.Next() {
-		r, err := scanIncident(rows)
+	list := make([]*incidentRow, 0, len(rows))
+	for _, rec := range rows {
+		r, err := incidentRecord(rec).row()
 		if err != nil {
-			rows.Close()
 			return nil, err
 		}
 		list = append(list, r)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	notices, err := s.OpenNotifications(ctx, tx)
 	if err != nil {
