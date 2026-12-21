@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
+
+	"regia/internal/platform/config"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -18,11 +21,16 @@ type DB struct {
 }
 
 func Open(ctx context.Context, ownerURL, appURL string) (*DB, error) {
-	owner, err := newPool(ctx, ownerURL, 4)
+	return OpenConfigured(ctx, ownerURL, appURL, config.DatabaseDefaults())
+}
+
+// OpenConfigured mantiene distinti i limiti di piattaforma da quelli delle richieste.
+func OpenConfigured(ctx context.Context, ownerURL, appURL string, options config.Database) (*DB, error) {
+	owner, err := NewOwnerPool(ctx, ownerURL, options)
 	if err != nil {
 		return nil, fmt.Errorf("pool di piattaforma: %w", err)
 	}
-	app, err := newPool(ctx, appURL, 0)
+	app, err := newPool(ctx, appURL, options.PoolSize, options)
 	if err != nil {
 		owner.Close()
 		return nil, fmt.Errorf("pool applicativo: %w", err)
@@ -30,13 +38,21 @@ func Open(ctx context.Context, ownerURL, appURL string) (*DB, error) {
 	return &DB{App: app, Owner: owner}, nil
 }
 
-func newPool(ctx context.Context, url string, maxConns int32) (*pgxpool.Pool, error) {
+// NewOwnerPool serve ai controlli e alle migrazioni che precedono il primo accesso applicativo.
+func NewOwnerPool(ctx context.Context, url string, options config.Database) (*pgxpool.Pool, error) {
+	return newPool(ctx, url, options.OwnerPoolSize, options)
+}
+
+func newPool(ctx context.Context, url string, maxConns int32, options config.Database) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		return nil, err
 	}
 	if maxConns > 0 {
 		cfg.MaxConns = maxConns
+		if cfg.MinConns > maxConns || cfg.MinIdleConns > maxConns {
+			return nil, errors.New("il minimo del pool nell’URL supera il massimo configurato")
+		}
 	}
 	// Descrizioni delle istruzioni preparate per connessione: 512 di default, con le query
 	// dinamiche del linguaggio di ricerca e 8 connessioni arrivano a molti MB di heap.
@@ -44,8 +60,18 @@ func newPool(ctx context.Context, url string, maxConns int32) (*pgxpool.Pool, er
 	cfg.AfterConnect = registerUUIDStrings
 	cfg.ConnConfig.RuntimeParams["application_name"] = "regia"
 	// Nessuna query applicativa deve durare più di così (vicini rumorosi).
-	cfg.ConnConfig.RuntimeParams["statement_timeout"] = "15000"
-	cfg.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = "30000"
+	params := cfg.ConnConfig.RuntimeParams
+	params["statement_timeout"] = strconv.FormatInt(options.StatementTimeout.Milliseconds(), 10)
+	params["idle_in_transaction_session_timeout"] = strconv.FormatInt(options.IdleTransactionTimeout.Milliseconds(), 10)
+	if options.LockTimeout > 0 {
+		params["lock_timeout"] = strconv.FormatInt(options.LockTimeout.Milliseconds(), 10)
+	}
+	if options.ConnectTimeout > 0 {
+		cfg.ConnConfig.ConnectTimeout = options.ConnectTimeout
+	}
+	if options.AcquireTimeout > 0 {
+		limitAcquisition(cfg, options.AcquireTimeout)
+	}
 	return pgxpool.NewWithConfig(ctx, cfg)
 }
 

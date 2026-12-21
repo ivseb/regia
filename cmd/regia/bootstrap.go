@@ -42,7 +42,7 @@ func start(ctx context.Context, cfg config.Config, log *slog.Logger) (*runtime, 
 
 	// Le migrazioni girano col ruolo di piattaforma prima di aprire il pool applicativo:
 	// al primo avvio il ruolo mytrack_app nasce proprio da una migrazione.
-	ownerOnly, err := db.Open(ctx, ownerURL, ownerURL)
+	ownerOnly, err := db.NewOwnerPool(ctx, ownerURL, cfg.Database)
 	if err != nil {
 		rt.close()
 		return nil, err
@@ -52,12 +52,12 @@ func start(ctx context.Context, cfg config.Config, log *slog.Logger) (*runtime, 
 	if rt.pg != nil {
 		binDir = rt.pg.BinDir()
 	}
-	if err := autoBackup(ctx, cfg, ownerOnly.Owner, ownerURL, binDir, rt.pg != nil, log); err != nil {
+	if err := autoBackup(ctx, cfg, ownerOnly, ownerURL, binDir, rt.pg != nil, log); err != nil {
 		ownerOnly.Close()
 		rt.close()
 		return nil, err
 	}
-	n, err := db.Migrate(ctx, ownerOnly.Owner, migrations.FS, log)
+	n, err := db.Migrate(ctx, ownerOnly, migrations.FS, log)
 	ownerOnly.Close()
 	if err != nil {
 		rt.close()
@@ -67,7 +67,7 @@ func start(ctx context.Context, cfg config.Config, log *slog.Logger) (*runtime, 
 		log.Info("migrazioni applicate", "count", n)
 	}
 
-	rt.db, err = db.Open(ctx, ownerURL, appURL)
+	rt.db, err = db.OpenConfigured(ctx, ownerURL, appURL, cfg.Database)
 	if err != nil {
 		rt.close()
 		return nil, err

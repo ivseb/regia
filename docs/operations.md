@@ -25,6 +25,51 @@ Il binario fa tutto da solo: non servono servizi esterni.
 
 Con un Postgres esterno (`DATABASE_URL`) il database non sta in `pg/`, ma chiavi e allegati restano nella cartella dati: il backup li prende da lì.
 
+## PostgreSQL esterno e servizi gestiti
+
+Con `DATABASE_URL` e `REGIA_APP_DATABASE_URL` Regia usa due ruoli sullo stesso database PostgreSQL (almeno 16, consigliato 18). Non avvia il server incluso. Per esempio, con un servizio gestito e la CA fornita dal gestore, configura il servizio con questi URL. Le password provengono dal gestore dei segreti o da un file delle password PostgreSQL accessibile solo all'utente del servizio.
+
+```sh
+DATABASE_URL='postgresql://mytrack_owner@db.example.org:5432/regia?sslmode=verify-full&sslrootcert=/etc/regia/ca.pem'
+REGIA_APP_DATABASE_URL='postgresql://mytrack_app@db.example.org:5432/regia?sslmode=verify-full&sslrootcert=/etc/regia/ca.pem'
+```
+
+Con [`verify-full`](https://www.postgresql.org/docs/18/libpq-ssl.html) il client verifica la catena del certificato e il nome DNS del server. Usa il nome riportato sul certificato. `sslrootcert` indica il file PEM nel sistema in cui gira Regia, disponibile anche ai comandi di backup e ripristino. `require` da solo non garantisce la verifica del nome.
+
+### Preparazione a cura dell'amministratore del database
+
+1. Crea un database dedicato UTF-8. Il ruolo di `DATABASE_URL` deve possedere il database e gli oggetti di Regia o avere i corrispondenti privilegi di proprietà. Servono `CONNECT`, `CREATE` sul database per installare le estensioni, `USAGE` e `CREATE` sullo schema `public`, e `USAGE` sui linguaggi SQL e PL/pgSQL. Mantieni `public` come schema corrente. Solo ruoli fidati possono crearvi oggetti.
+2. Assegna al ruolo di piattaforma `BYPASSRLS`. La sola proprietà delle tabelle è insufficiente con [`FORCE ROW LEVEL SECURITY`](https://www.postgresql.org/docs/18/ddl-rowsecurity.html). La piattaforma opera su più organizzazioni anche dopo l'avvio, per esempio nei lavori periodici e nell'amministrazione. Se il gestore impedisce questo privilegio e non offre un'identità compatibile, l'installazione attuale non è supportata.
+3. Crea in anticipo il ruolo `mytrack_app` con `LOGIN NOSUPERUSER NOBYPASSRLS`, senza appartenenza al ruolo di piattaforma. Per creare un’organizzazione la piattaforma passa temporaneamente a `mytrack_app`. Autorizza questo verso del cambio di ruolo con `GRANT mytrack_app TO mytrack_owner WITH INHERIT FALSE, SET TRUE`. Servono `CONNECT` e `TEMPORARY` sul database (i report usano tabelle temporanee), `USAGE` su `public` e i permessi specifici assegnati dalle migrazioni. Non concedere accesso generale a tutte le tabelle o alle partizioni. Il ruolo di piattaforma può fare a meno di `CREATEROLE` se `mytrack_app` esiste già.
+4. Abilita nel catalogo del gestore [le estensioni](https://www.postgresql.org/docs/18/sql-createextension.html) `pg_trgm` (indici e somiglianza), `unaccent` (ricerca) e `pgcrypto` (funzioni per le impronte). Lascia che la migrazione iniziale le crei in `public`. Se le preinstalli, usa l'identità delle migrazioni perché la base esegue anche `COMMENT ON EXTENSION`. `vector` resta facoltativa.
+5. Le migrazioni creano funzioni, anche `SECURITY DEFINER`, trigger, viste, indici, sequenze, partizioni e politiche RLS. Modificano i privilegi predefiniti e assegnano diritti al ruolo applicativo. Devono poter usare i blocchi consultivi di sessione (`pg_advisory_lock`, `pg_advisory_unlock`). Usa una connessione diretta o un pool con affinità di sessione per la piattaforma. Durante il funzionamento servono anche `pg_advisory_xact_lock`, `set_config`, `gen_random_uuid`, `unaccent`, `similarity` e `digest`. I permessi sulle funzioni di Regia, tra cui `app_tenant`, `conf_viewer_ok` e `account_memberships`, sono definiti dalle migrazioni.
+
+Esegui `regia doctor` prima e dopo `regia migrate`. Il controllo interroga i cataloghi con entrambe le connessioni, verifica i privilegi, la disponibilità o la posizione delle estensioni e, dopo la migrazione, l'esecuzione delle funzioni principali. Le restrizioni aggiuntive imposte dal fornitore possono emergere solo alla creazione effettiva degli oggetti. Verifica gli URL anche nel pannello del gestore, perché due server diversi potrebbero avere un database con lo stesso nome.
+
+`regia migrate` si può eseguire prima della distribuzione. L'avvio continua a controllare e applicare le migrazioni tramite `DATABASE_URL`, sotto blocco e con backup automatico. Il processo mantiene il pool di piattaforma anche dopo le migrazioni.
+
+### Limiti dei pool
+
+I valori valgono anche per PostgreSQL incluso. Le durate accettano multipli interi di 1 ms fino a 2.147.483.647 ms (per esempio `500ms`, `3s`, `1m`).
+
+| Variabile | Predefinito | Significato |
+| --- | --- | --- |
+| `REGIA_DB_POOL_SIZE` | `0` | Connessioni applicative per replica. Zero mantiene il massimo scelto da pgx o dall'URL. |
+| `REGIA_DB_OWNER_POOL_SIZE` | `4` | Connessioni di piattaforma per replica, almeno una. |
+| `REGIA_DB_ACQUIRE_TIMEOUT` | `0s` | Attesa complessiva per ottenere una connessione, inclusa l'eventuale apertura. Zero lascia la scadenza del chiamante. |
+| `REGIA_DB_CONNECT_TIMEOUT` | `0s` | Tempo di connessione. Zero conserva le impostazioni del driver o dell'URL. |
+| `REGIA_DB_LOCK_TIMEOUT` | `0s` | Attesa per ciascun blocco. Zero conserva il valore del server o dell'URL. |
+| `REGIA_DB_STATEMENT_TIMEOUT` | `15s` | Limite per istruzione. Il migratore lo sospende per il corpo delle migrazioni. Zero disattiva il limite. |
+| `REGIA_DB_IDLE_TRANSACTION_TIMEOUT` | `30s` | Inattività in transazione. Zero disattiva il limite. |
+
+Per due repliche con 10 connessioni applicative e 4 di piattaforma ciascuna, prevedi 28 connessioni oltre a quelle per manutenzione, backup, distribuzione e altri client. Se imposti il limite di attesa dei blocchi, tienilo inferiore al limite per istruzione.
+
+### File e backup con più repliche
+
+Tutte le repliche devono leggere le stesse `keys/secrets.key` e `keys/oidc-state.key`. Prepara le chiavi una volta, prima dell'avvio concorrente, e distribuiscile con permessi 0600. Monta lo stesso spazio persistente per `files/`, compresa la cartella temporanea sullo stesso filesystem degli allegati. Al termine di un caricamento il file deve essere immediatamente leggibile da ogni replica. Le cartelle di esecuzione restano locali.
+
+Pianifica un solo backup per l'intera installazione da una replica che accede alle chiavi, agli allegati condivisi e al database con `DATABASE_URL`. Usa il comando e la cifratura descritti di seguito. Il backup del solo database offerto dal gestore esclude chiavi e allegati. In caso di ripristino ferma le scritture su tutte le repliche, ripristina database e file dalla stessa copia e verifica le chiavi prima del riavvio.
+
 ## Backup
 
 ```bash
