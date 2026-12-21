@@ -303,3 +303,27 @@ func TestDiscoveryContextRevocation(t *testing.T) {
 		t.Fatal("la Vision di un Discovery che un membro non vede entra nella bozza comune")
 	}
 }
+
+func TestDiscoveryWithoutCatalogCode(t *testing.T) {
+	e := newTracEnv(t)
+	admin := e.admin
+	admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]bool{"discovery": true, "architecture": true}}, 200)
+	provider := admin.do("POST", "/api/v1/ai/providers", map[string]any{"kind": "fake", "name": "Catalog test"}, 201)
+	admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": provider["id"], "model": "fake-deep"}}, 200)
+	const title = "Fatturazione elettronica"
+	project := admin.do("POST", "/api/v1/projects", map[string]any{"title": title, "template": "mixed", "no_phases": true}, 201)
+	// Riproduciamo anche un progetto storico senza riferimento leggibile.
+	if _, err := testDB.Owner.Exec(t.Context(), "update elements set ref = null where tenant_id=$1 and id=$2", e.tenantID, project["id"]); err != nil {
+		t.Fatal(err)
+	}
+	app := admin.do("POST", "/api/v1/architecture/applications", map[string]any{"name": title}, 201)
+	const path = "/api/v1/discovery"
+	space := admin.do("POST", path, map[string]any{"tenant": e.tenantID, "rev": 0, "action": "create", "title": title, "text": title}, 200)
+	preview := admin.do("POST", path+"/"+space["id"].(string)+"/assist", map[string]any{
+		"tenant": e.tenantID, "rev": 1, "action": "explore", "kind": "auto", "private": true,
+	}, 200)
+	apps := cList(cObj(preview["evidence"])["applications"])
+	if len(apps) != 1 || cObj(apps[0])["code"] != app["key"] || cObj(apps[0])["app"] != title || preview["snapshot"] == nil {
+		t.Fatal("manca il riscontro dal catalogo")
+	}
+}
