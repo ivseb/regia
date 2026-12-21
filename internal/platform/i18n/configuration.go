@@ -33,7 +33,7 @@ func init() {
 		"config.invalid.dsn":          {It: "connessione PostgreSQL non valida", En: "invalid PostgreSQL connection string"},
 		"config.invalid.size":         {It: "usa un valore da 1 a 4096", En: "use a value from 1 to 4096"},
 		"config.invalid.port":         {It: "usa una porta da 1 a 65535", En: "use a port from 1 to 65535"},
-		"config.invalid.interval":     {It: "servono almeno 10 secondi", En: "at least 10 seconds are required"},
+		"config.invalid.interval":     {It: "serve zero oppure una durata di almeno 10 secondi", En: "use zero or a duration of at least 10 seconds"},
 		"config.invalid.user":         {It: "la password richiede un nome utente", En: "a password requires a username"},
 		"config.invalid.issuer":       {It: "serve REGIA_OIDC_ISSUER", En: "REGIA_OIDC_ISSUER is required"},
 		"config.invalid.required":     {It: "valore obbligatorio", En: "a value is required"},

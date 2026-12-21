@@ -17,6 +17,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/i18n"
 	"regia/internal/platform/sqlval"
 )
 
@@ -653,10 +654,24 @@ func (s *Service) instance(p *ProviderRow) (Provider, Kind, error) {
 	return prov, k, err
 }
 
-// ProviderModels elenca i modelli del fornitore: quelli che il servizio dichiara (installati
-// per Ollama e LM Studio, dell'account per Anthropic) uniti a quelli proposti da Regia.
-func (s *Service) ProviderModels(ctx context.Context, tx pgx.Tx, id string) ([]ModelInfo, error) {
-	p, err := s.provider(ctx, tx, id)
+// Anche la costruzione del client può consultare un gestore di credenziali.
+// La lettura della configurazione termina prima di qualsiasi accesso alla rete.
+func (s *Service) probeSettings(ctx context.Context, tenantID, id string, chooseModel bool) (*ProviderRow, string, error) {
+	var p *ProviderRow
+	var model string
+	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		var err error
+		p, err = s.provider(ctx, tx, id)
+		if err == nil && chooseModel {
+			model = s.testModel(ctx, tx, p, s.kinds[p.Kind])
+		}
+		return err
+	})
+	return p, model, err
+}
+
+func (s *Service) ProviderModels(ctx context.Context, tenantID, id string) ([]ModelInfo, error) {
+	p, _, err := s.probeSettings(ctx, tenantID, id, false)
 	if err != nil {
 		return nil, err
 	}
@@ -664,6 +679,11 @@ func (s *Service) ProviderModels(ctx context.Context, tx pgx.Tx, id string) ([]M
 	if err != nil {
 		return nil, err
 	}
+	return providerModels(ctx, prov, k)
+}
+
+// Unisce i modelli dichiarati dal servizio a quelli proposti da Regia.
+func providerModels(ctx context.Context, prov Provider, k Kind) ([]ModelInfo, error) {
 	cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	list, err := prov.Models(cctx)
@@ -697,28 +717,28 @@ type TestResult struct {
 // credenziali, regione e accesso a un modello con il conteggio dei token (gratuito, niente
 // testo generato). I modelli che il servizio dichiara senza strumenti (Ollama) si aggiungono
 // a quelli segnati: fanno solo riassunti e bozze, e l'interfaccia lo dice. Non consuma budget.
-func (s *Service) TestProvider(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, model string) (*TestResult, error) {
-	p, err := s.provider(ctx, tx, id)
-	if err != nil {
-		return nil, err
-	}
+func (s *Service) TestProvider(ctx context.Context, tenantID string, actor engine.Actor, id, model string) (*TestResult, error) {
 	model = strings.TrimSpace(model)
 	if utf8.RuneCountInString(model) > 200 {
 		return nil, invalid("model", "ai.model_required", "modello non valido")
 	}
-	start := s.o.Now()
-	list, err := s.ProviderModels(ctx, tx, id)
+	p, fallback, err := s.probeSettings(ctx, tenantID, id, model == "")
 	if err != nil {
 		return nil, err
 	}
-	out := &TestResult{OK: true, Models: list, NoTools: []string{}}
+	start := s.o.Now()
 	prov, k, err := s.instance(p)
 	if err != nil {
 		return nil, err
 	}
+	list, err := providerModels(ctx, prov, k)
+	if err != nil {
+		return nil, err
+	}
+	out := &TestResult{OK: true, Models: list, NoTools: []string{}}
 	if t, ok := prov.(Tester); ok {
 		if model == "" {
-			model = s.testModel(ctx, tx, p, k)
+			model = fallback
 		}
 		cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
@@ -735,14 +755,30 @@ func (s *Service) TestProvider(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			out.NoTools = append(out.NoTools, m.ID)
 		}
 	}
-	if len(out.NoTools) > 0 {
-		if _, err := tx.Exec(ctx, `update ai_providers set no_tools_models = $2, updated_at = now() where id = $1`, id, marked); err != nil {
-			return nil, err
+	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		// Durante la chiamata un altro amministratore può aver cambiato il
+		// fornitore. Il risultato appartiene solo alla configurazione letta.
+		var updated time.Time
+		err := tx.QueryRow(ctx, "select updated_at from ai_providers where id = $1 for update", id).Scan(&updated)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
 		}
-	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "ai.provider.test", EntityType: "ai_provider", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"models": len(list), "model": out.Model, "no_tools": out.NoTools}}); err != nil {
+		if err != nil {
+			return err
+		}
+		if !p.configuredAt.Equal(updated) {
+			return &Error{Status: 409, Code: "ai.provider_changed", Msg: i18n.Tc(ctx, "ai.provider_changed")}
+		}
+		if len(out.NoTools) > 0 {
+			if _, err := tx.Exec(ctx, `update ai_providers set no_tools_models = $2, updated_at = now() where id = $1`, id, marked); err != nil {
+				return err
+			}
+		}
+		return audit.Append(ctx, tx, audit.Event{Action: "ai.provider.test", EntityType: "ai_provider", EntityID: id,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
+			Payload: map[string]any{"models": len(list), "model": out.Model, "no_tools": out.NoTools}})
+	})
+	if err != nil {
 		return nil, err
 	}
 	return out, nil

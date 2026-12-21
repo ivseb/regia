@@ -106,6 +106,7 @@ export default {
   "errors.ai.yield_days_invalid": "The period isn't valid: 30, 90 or 365 days.",
   "errors.ai.question_invalid": "Write a question (4,000 characters at most).",
   "errors.ai.proposal_decided": "This proposal has already been decided.",
+  "errors.ai.provider_changed": "The AI provider settings changed. Reload them and run the test again.",
   "errors.ai.provider_billing": "Ask your administrator to check the AI provider’s credit and billing.",
   "errors.ai.provider_error": "The model provider returned an error ({reason}).",
 } satisfies Translation<typeof it>;

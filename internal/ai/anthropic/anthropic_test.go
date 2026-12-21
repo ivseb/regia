@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"regia/internal/ai"
@@ -165,5 +166,27 @@ func TestAnthropicStreamAndCache(t *testing.T) {
 	want := (20*4 + 900*4*0.1 + 80*4*1.25 + 30*20) / 1e6
 	if got := ai.CostCached(nil, ModelDeep, resp.InputTokens, resp.CacheReadTokens, resp.CacheWriteTokens, resp.OutputTokens); got < want-1e-12 || got > want+1e-12 {
 		t.Fatalf("costo con la cache: %v, atteso %v", got, want)
+	}
+}
+
+func TestNoGenerationRetry(t *testing.T) {
+	var requests atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = io.WriteString(w, `{"type":"error","error":{"type":"overloaded_error","message":"busy"}}`)
+	}))
+	defer srv.Close()
+	p, err := New(ai.ProviderConfig{APIKey: "test", BaseURL: srv.URL + "/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := ai.Request{Model: ModelFast, Messages: []ai.Message{{Role: ai.RoleUser, Text: "test"}}}
+	if _, err := p.Chat(t.Context(), req); err == nil || requests.Load() != 1 {
+		t.Fatalf("generazioni %d, errore %v", requests.Load(), err)
+	}
+	if _, err := p.(ai.Streamer).ChatStream(t.Context(), req, func(string) {}); err == nil || requests.Load() != 2 {
+		t.Fatalf("generazioni totali con streaming %d, errore %v", requests.Load(), err)
 	}
 }

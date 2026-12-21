@@ -49,7 +49,7 @@ func (c Collab) validate() error {
 	var p problems
 	p.check(c.MaxUploadMB >= 1 && c.MaxUploadMB <= 4096, "REGIA_MAX_UPLOAD_MB", "size")
 	p.check(c.SMTPPort >= 1 && c.SMTPPort <= 65535, "REGIA_SMTP_PORT", "port")
-	p.check(c.MailInterval >= 10*time.Second, "REGIA_MAIL_INTERVAL", "interval")
+	p.check(c.MailInterval == 0 || c.MailInterval >= 10*time.Second, "REGIA_MAIL_INTERVAL", "interval")
 	p.check((c.SMTPHost == "") == (c.SMTPFrom == ""), "REGIA_SMTP_HOST + REGIA_SMTP_FROM", "pair")
 	p.check(c.SMTPPassword == "" || c.SMTPUser != "", "REGIA_SMTP_PASSWORD + REGIA_SMTP_USER", "user")
 	return errors.Join(p...)

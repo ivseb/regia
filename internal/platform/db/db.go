@@ -17,8 +17,9 @@ import (
 //   - App: ruolo applicativo, senza BYPASSRLS; la RLS vale sempre.
 //   - Owner: ruolo di piattaforma (migrazioni, creazione tenant, verifica audit, job).
 type DB struct {
-	App   *pgxpool.Pool
-	Owner *pgxpool.Pool
+	App               *pgxpool.Pool
+	Owner             *pgxpool.Pool
+	limitAcquisitions bool
 }
 
 func Open(ctx context.Context, ownerURL, appURL string) (*DB, error) {
@@ -36,7 +37,7 @@ func OpenConfigured(ctx context.Context, ownerURL, appURL string, options config
 		owner.Close()
 		return nil, fmt.Errorf("pool applicativo: %w", err)
 	}
-	return &DB{App: app, Owner: owner}, nil
+	return &DB{App: app, Owner: owner, limitAcquisitions: options.AcquireTimeout > 0}, nil
 }
 
 // NewOwnerPool serve ai controlli e alle migrazioni che precedono il primo accesso applicativo.
@@ -84,7 +85,10 @@ func (d *DB) Close() {
 
 // Ping verifica entrambi i pool (readiness).
 func (d *DB) Ping(ctx context.Context) error {
-	return errors.Join(d.App.Ping(ctx), d.Owner.Ping(ctx))
+	if err := d.App.Ping(ctx); err != nil {
+		return err
+	}
+	return d.Owner.Ping(ctx)
 }
 
 // TenantOpts sono le impostazioni di sicurezza della transazione.

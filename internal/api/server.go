@@ -226,6 +226,8 @@ type Options struct {
 	// DevSecOps, connettore ALM/Quality Center in sola lettura (devsecops_alm.go).
 	// ALM nil = servizio creato qui, senza job periodico.
 	ALM *almconn.Service
+	// Le repliche solo HTTP gestiscono le richieste esplicite, senza riprendere migrazioni interrotte.
+	SkipImportRecovery bool
 	// DevSecOps, connettore SonarQube in sola lettura (devsecops_sonar.go).
 	// Sonar nil = servizio creato qui, senza job periodico.
 	Sonar *sonarconn.Service
@@ -971,14 +973,6 @@ func (s *Server) auditPage(w http.ResponseWriter, r *http.Request, p *auth.Princ
 }
 
 func (s *Server) internal(w http.ResponseWriter, r *http.Request, err error) {
-	// Un identificativo malformato nel percorso o nel corpo (es. una chiave DEM-4 dove
-	// serve l'id) arriva fin qui come errore di sintassi di Postgres: è un errore del
-	// client, non del server.
-	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "22P02" {
-		writeProblem(w, r, http.StatusBadRequest, "request.invalid_id", "identificativo non valido")
-		return
-	}
 	// Il client ha chiuso la connessione (pagina cambiata, richiesta annullata): niente
 	// da segnalare come errore interno. L'errore che arriva fin qui non è sempre
 	// context.Canceled: il driver può restituire, per esempio, «failed to deallocate cached
@@ -987,6 +981,24 @@ func (s *Server) internal(w http.ResponseWriter, r *http.Request, err error) {
 		s.log.Debug("richiesta annullata dal client", "error_type", fmt.Sprintf("%T", err), "request_id", requestID(r.Context()))
 		w.WriteHeader(statusClientClosedRequest)
 		return
+	}
+	if db.AcquireTimedOut(r.Context()) {
+		writeProblem(w, r, http.StatusServiceUnavailable, "internal.unavailable", "")
+		return
+	}
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		switch pg.Code {
+		case "55P03", "57014":
+			// Una sola istruzione può attendere più blocchi. PostgreSQL può
+			// interromperla per il limite di un blocco o per quello complessivo.
+			writeProblem(w, r, http.StatusServiceUnavailable, "internal.unavailable", "")
+			return
+		case "22P02":
+			// Anche una chiave come DEM-4 al posto di un id arriva come errore di sintassi.
+			writeProblem(w, r, http.StatusBadRequest, "request.invalid_id", "identificativo non valido")
+			return
+		}
 	}
 	s.log.Error("errore interno", "error_type", fmt.Sprintf("%T", err), "request_id", requestID(r.Context()))
 	writeProblem(w, r, http.StatusInternalServerError, "internal", "errore interno")

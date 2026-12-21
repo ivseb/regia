@@ -286,7 +286,7 @@ func (c *Client) do(ctx context.Context, hc *http.Client, method, full, accept s
 			if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s >= 0 {
 				wait = time.Duration(s) * time.Second
 			}
-			if wait <= c.o.MaxWait && attempt < 3 {
+			if method == http.MethodGet && wait <= c.o.MaxWait && attempt < 3 {
 				c.mu.Lock()
 				c.rate.Waited += wait.Seconds()
 				c.mu.Unlock()

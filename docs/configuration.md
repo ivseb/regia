@@ -87,7 +87,38 @@ Non impostare sia il valore sia la variante `_FILE` nella stessa fonte. La varia
 
 | Variabile | Predefinito | Obbligatoria | Segreto | Uso |
 |---|---|---|---|---|
-| `REGIA_MAIL_INTERVAL` | `3m` | no | no | Finestra di raggruppamento delle notifiche email, almeno 10s. |
+| `REGIA_MAIL_INTERVAL` | `3m` | no | no | Finestra di raggruppamento delle notifiche email, almeno 10s. Zero disattiva l’invio periodico. |
+| `REGIA_WORKERS` | `true` | no | no | Avvia i lavori periodici di questa replica. Con off non ne avvia nessuno. |
+| `REGIA_WEBHOOK_INTERVAL` | `5s` | no | no | Consegna dei webhook. Zero disattiva il lavoro. |
+| `REGIA_GITHUB_INTERVAL` | `1m` | no | no | Sincronizzazione GitHub. Zero disattiva il lavoro. |
+| `REGIA_GITLAB_INTERVAL` | `1m` | no | no | Sincronizzazione GitLab. Zero disattiva il lavoro. |
+| `REGIA_GITEA_INTERVAL` | `1m` | no | no | Sincronizzazione Gitea. Zero disattiva il lavoro. |
+| `REGIA_SERVICENOW_INTERVAL` | `1m` | no | no | Sincronizzazione ServiceNow. Zero disattiva il lavoro. |
+| `REGIA_ALM_INTERVAL` | `1m` | no | no | Sincronizzazione ALM. Zero disattiva il lavoro. |
+| `REGIA_SONAR_INTERVAL` | `1m` | no | no | Sincronizzazione SonarQube. Zero disattiva il lavoro. |
+| `REGIA_AI_RETENTION_INTERVAL` | `1h` | no | no | Pulizia delle conversazioni AI. Zero disattiva il lavoro. |
+| `REGIA_WIKI_INTERVAL` | `5m` | no | no | Aggiornamento delle wiki personali. Zero disattiva il lavoro. |
+| `REGIA_GRC_INTERVAL` | `1h` | no | no | Ricalcolo dell’applicabilità dei controlli. Zero disattiva il lavoro. |
+| `REGIA_DORA_INTERVAL` | `1h` | no | no | Ricalcolo delle metriche DORA. Zero disattiva il lavoro. |
+| `REGIA_SECURITY_CADENCE_INTERVAL` | `24h` | no | no | Scadenze dei test di sicurezza. Zero disattiva il lavoro. |
+| `REGIA_REVIEW_SLA_INTERVAL` | `15m` | no | no | Scadenze delle valutazioni. Zero disattiva il lavoro. |
+| `REGIA_APPROVAL_INTERVAL` | `15m` | no | no | Solleciti delle approvazioni. Zero disattiva il lavoro. |
+| `REGIA_TESTING_CONDITION_INTERVAL` | `1h` | no | no | Solleciti delle riserve di collaudo. Zero disattiva il lavoro. |
+| `REGIA_REPORT_INTERVAL` | `1h` | no | no | Promemoria dei report. Zero disattiva il lavoro. |
+| `REGIA_DEMAND_CAMPAIGN_INTERVAL` | `1h` | no | no | Solleciti delle campagne di demand. Zero disattiva il lavoro. |
+| `REGIA_INDICATORS_INTERVAL` | `1h` | no | no | Calcolo degli indicatori. Zero disattiva il lavoro. |
+| `REGIA_PROCESS_INTERVAL` | `1m` | no | no | Attivazione delle versioni dei processi. Zero disattiva il lavoro. |
+| `REGIA_REQUIREMENT_INTERVAL` | `1h` | no | no | Scadenze di requisiti e deroghe. Zero disattiva il lavoro. |
+| `REGIA_KNOWLEDGE_INTERVAL` | `1h` | no | no | Promemoria dei documenti controllati. Zero disattiva il lavoro. |
+| `REGIA_ACCESS_INTERVAL` | `15m` | no | no | Revisione degli accessi. Zero disattiva il lavoro. |
+| `REGIA_REORG_INTERVAL` | `15m` | no | no | Riorganizzazioni programmate. Zero disattiva il lavoro. |
+| `REGIA_EMERGENCY_INTERVAL` | `15m` | no | no | Chiusura delle emergenze. Zero disattiva il lavoro. |
+| `REGIA_RISK_INTERVAL` | `15m` | no | no | Scadenze dei rischi. Zero disattiva il lavoro. |
+| `REGIA_BOOKING_INTERVAL` | `15m` | no | no | Solleciti degli esiti degli organi. Zero disattiva il lavoro. |
+| `REGIA_AUTOMATION_INTERVAL` | `15m` | no | no | Automazioni dei processi. Zero disattiva il lavoro. |
+| `REGIA_VULNERABILITY_INTERVAL` | `15m` | no | no | Scadenze delle vulnerabilità. Zero disattiva il lavoro. |
+| `REGIA_EARNED_VALUE_INTERVAL` | `24h` | no | no | Fotografie dell’earned value. Zero disattiva il lavoro. |
+| `REGIA_SESSION_CLEANUP_INTERVAL` | `1h` | no | no | Pulizia delle sessioni scadute. Zero disattiva il lavoro. |
 
 ## OIDC
 

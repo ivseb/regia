@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
+
+	"regia/internal/platform/db"
 )
 
 // Problem è il formato di errore RFC 9457 (application/problem+json).
@@ -29,6 +31,11 @@ func writeProblem(w http.ResponseWriter, r *http.Request, status int, code, deta
 
 // writeProblemParams è writeProblem con i parametri del messaggio, per la traduzione nel client.
 func writeProblemParams(w http.ResponseWriter, r *http.Request, status int, code, detail string, params map[string]any) {
+	// Alcune API traducono gli errori del modulo in errori di validazione.
+	// L'attesa scaduta nel pool ha la stessa risposta per tutte.
+	if db.AcquireTimedOut(r.Context()) && status != http.StatusServiceUnavailable {
+		status, code, detail, params = http.StatusServiceUnavailable, "internal.unavailable", "", nil
+	}
 	p := Problem{
 		Params:    params,
 		Type:      "about:blank",
