@@ -402,6 +402,13 @@ func (s *Service) AuthenticateOAuth(ctx context.Context, raw string) (*Principal
 	}
 	if readOnly {
 		p.Permissions = readOnlyPermissions(p.Permissions)
+		// Il consenso limita anche le deleghe sulle unità e sulle loro antenate.
+		for perm := range p.UnitPermissions {
+			if !strings.HasSuffix(perm, ".read") {
+				delete(p.UnitPermissions, perm)
+				delete(p.UnitReach, perm)
+			}
+		}
 	}
 	return p, nil
 }

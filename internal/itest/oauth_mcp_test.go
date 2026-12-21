@@ -510,3 +510,46 @@ func TestOAuthMCPWithSDKClient(t *testing.T) {
 		t.Fatal("con il consenso a lettura e proposte manca «conferma»")
 	}
 }
+
+func TestReadOnlyOAuthWithUnitGrant(t *testing.T) {
+	e := newOndata2(t, "unitgrant")
+	base := e.srv.URL
+	e.admin.do("PUT", "/api/v1/ai/settings", map[string]any{"mcp_enabled": true}, 200)
+	unit := e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Canali", "kind": "department"}, 201)["id"]
+	if _, err := e.d.Owner.Exec(e.ctx, `insert into role_assignments(tenant_id,role_id,member_id,unit_id)
+ select tenant_id,id,$2,$3 from roles where tenant_id=$1 and key='editor'`, e.tid, e.ed.member, unit); err != nil {
+		t.Fatal(err)
+	}
+	req := e.admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Nuovo portale"}, 201)
+	status, client := registerClient(t, base, map[string]any{"client_name": "Lettura", "redirect_uris": []string{oauthRedirect}, "token_endpoint_auth_method": "none"})
+	if status != 201 {
+		t.Fatalf("registrazione: %d", status)
+	}
+	id := client["client_id"].(string)
+	verifier := oauth2.GenerateVerifier()
+	q := consent(t, e.ed, authorizeURL(base, id, oauthRedirect, "mcp:read", verifier, "read", nil), e.tid, true, true)
+	status, tokens := exchange(t, base, id, q.Get("code"), verifier)
+	if status != 200 || tokens["scope"] != "mcp:read" {
+		t.Fatalf("consenso: %d", status)
+	}
+	session := e.mcpSession(t, tokens["access_token"].(string))
+	list, err := session.ListTools(e.ctx, nil)
+	if err != nil || len(list.Tools) == 0 {
+		t.Fatalf("catalogo: %v", err)
+	}
+	for _, tool := range list.Tools {
+		if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
+			t.Errorf("strumento di scrittura: %s", tool.Name)
+		}
+	}
+	result, err := session.CallTool(e.ctx, &mcp.CallToolParams{Name: "comment", Arguments: map[string]any{"element": req["key"], "text": "Lettura"}})
+	if err == nil && !result.IsError {
+		t.Error("commento accettato")
+	}
+	if n := e.count(t, "select count(*) from ai_proposals"); n != 0 {
+		t.Errorf("proposte create: %d", n)
+	}
+	if n := e.count(t, "select count(*) from comments"); n != 0 {
+		t.Errorf("commenti creati: %d", n)
+	}
+}
