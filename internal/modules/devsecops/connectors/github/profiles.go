@@ -16,6 +16,7 @@ import (
 	"regia/internal/modules/devsecops/connectors/profile"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
+	"regia/internal/platform/strictjson"
 )
 
 // Profili di pipeline: configurazione versionata per tenant (tabelle pipeline_profiles e
@@ -414,8 +415,6 @@ type ImportResult struct {
 // ImportProfile importa un file di export: un profilo con la stessa chiave riceve una
 // nuova versione (se la definizione è diversa), altrimenti se ne crea uno nuovo.
 func (s *Service) ImportProfile(ctx context.Context, a Actor, raw json.RawMessage) (*ImportResult, error) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	var ex struct {
 		Kind        string          `json:"kind"`
 		Key         string          `json:"key"`
@@ -425,7 +424,7 @@ func (s *Service) ImportProfile(ctx context.Context, a Actor, raw json.RawMessag
 		ExportedAt  *time.Time      `json:"exported_at"`
 		Definition  json.RawMessage `json:"definition"`
 	}
-	if err := dec.Decode(&ex); err != nil {
+	if err := strictjson.Unmarshal(raw, &ex); err != nil {
 		return nil, invalid("document", "file non valido: serve l'export JSON di un profilo di Regia")
 	}
 	if ex.Kind != ExportKind {

@@ -363,27 +363,8 @@ func (s *Service) AuthenticateOAuth(ctx context.Context, raw string) (*Principal
 		readOnly bool
 	)
 	err = s.db.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var usable bool
-		err := tx.QueryRow(ctx, `select g.id, g.client_id, g.resource, g.read_only, g.member_id, m.account_id, m.member_type, t.slug, t.name,
-				g.revoked_at is null and g.expires_at > now() and c.revoked_at is null
-				and m.status = 'active' and m.account_id is not null and (m.access_until is null or m.access_until > now())
-				and t.status = 'active' and (select enabled from oauth_settings)
-				and coalesce((select enabled from mcp_oauth_settings where tenant_id = app_tenant()), true)
-			from oauth_tokens tk
-			join oauth_grants g on g.tenant_id = tk.tenant_id and g.id = tk.grant_id
-			join oauth_clients c on c.id = g.client_id
-			join members m on m.tenant_id = g.tenant_id and m.id = g.member_id
-			join tenants t on t.id = g.tenant_id
-			where tk.token_hash = $1 and tk.kind = 'access' and tk.expires_at > now()`, h).
-			Scan(&p.TokenID, &p.OAuthClientID, &p.OAuthAudience, &readOnly, &m.MemberID, &p.AccountID, &m.MemberType, &m.Slug, &m.Name, &usable)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrTokenInvalid
-		}
-		if err != nil {
+		if err := resolveOAuthGrant(ctx, tx, h, p, &m, &readOnly); err != nil {
 			return err
-		}
-		if !usable {
-			return ErrTokenInvalid
 		}
 		// Ultimo uso al più una volta al minuto, per non scrivere a ogni richiesta.
 		if _, err := tx.Exec(ctx, `update oauth_grants set last_used_at = now() where id = $1
@@ -401,16 +382,46 @@ func (s *Service) AuthenticateOAuth(ctx context.Context, raw string) (*Principal
 		return nil, err
 	}
 	if readOnly {
-		p.Permissions = readOnlyPermissions(p.Permissions)
-		// Il consenso limita anche le deleghe sulle unità e sulle loro antenate.
-		for perm := range p.UnitPermissions {
-			if !strings.HasSuffix(perm, ".read") {
-				delete(p.UnitPermissions, perm)
-				delete(p.UnitReach, perm)
-			}
-		}
+		restrictOAuthReadOnly(p)
 	}
 	return p, nil
+}
+
+func restrictOAuthReadOnly(p *Principal) {
+	p.Permissions = readOnlyPermissions(p.Permissions)
+	// Il consenso limita anche le deleghe sulle unità e sulle loro antenate.
+	for perm := range p.UnitPermissions {
+		if !strings.HasSuffix(perm, ".read") {
+			delete(p.UnitPermissions, perm)
+			delete(p.UnitReach, perm)
+		}
+	}
+}
+
+func resolveOAuthGrant(ctx context.Context, tx pgx.Tx, h []byte, p *Principal, m *Membership, readOnly *bool) error {
+	var usable bool
+	err := tx.QueryRow(ctx, `select g.id, g.client_id, g.resource, g.read_only, g.member_id, m.account_id, m.member_type, t.slug, t.name,
+				g.revoked_at is null and g.expires_at > now() and c.revoked_at is null
+				and m.status = 'active' and m.account_id is not null and (m.access_until is null or m.access_until > now())
+				and t.status = 'active' and (select enabled from oauth_settings)
+				and coalesce((select enabled from mcp_oauth_settings where tenant_id = app_tenant()), true)
+			from oauth_tokens tk
+			join oauth_grants g on g.tenant_id = tk.tenant_id and g.id = tk.grant_id
+			join oauth_clients c on c.id = g.client_id
+			join members m on m.tenant_id = g.tenant_id and m.id = g.member_id
+			join tenants t on t.id = g.tenant_id
+			where tk.token_hash = $1 and tk.kind = 'access' and tk.expires_at > now()`, h).
+		Scan(&p.TokenID, &p.OAuthClientID, &p.OAuthAudience, readOnly, &m.MemberID, &p.AccountID, &m.MemberType, &m.Slug, &m.Name, &usable)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrTokenInvalid
+	}
+	if err != nil {
+		return err
+	}
+	if !usable {
+		return ErrTokenInvalid
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------

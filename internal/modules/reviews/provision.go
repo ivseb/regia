@@ -1,7 +1,6 @@
 package reviews
 
 import (
-	"bytes"
 	"context"
 	"embed"
 	"encoding/json"
@@ -15,6 +14,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/strictjson"
 )
 
 //go:embed starter/*.json
@@ -100,10 +100,8 @@ type TransitionGate struct {
 
 // ParsePackage legge un pacchetto rifiutando i campi sconosciuti.
 func ParsePackage(raw []byte) (*Package, error) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	p := &Package{}
-	if err := dec.Decode(p); err != nil {
+	if err := strictjson.Unmarshal(raw, p); err != nil {
 		return nil, engine.InvalidValue("package", "JSON non valido: %v", err)
 	}
 	if p.Format != PackageFormat {

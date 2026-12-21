@@ -16,6 +16,7 @@ import (
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/strictjson"
 )
 
 // Azioni pronte (docs/development/ready-actions.md): poche domande, poi un'anteprima in frasi e la
@@ -180,9 +181,7 @@ func (s *Server) actionError(w http.ResponseWriter, r *http.Request, err error) 
 // actionInput legge il corpo dell'azione senza campi sconosciuti.
 func actionInput[T any](raw json.RawMessage) (T, error) {
 	var v T
-	dec := json.NewDecoder(strings.NewReader(string(raw)))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&v); err != nil {
+	if err := strictjson.Unmarshal(raw, &v); err != nil {
 		return v, engine.InvalidValue("input", "dati non validi: %v", err)
 	}
 	return v, nil

@@ -53,10 +53,7 @@ func polJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *auth.P
 	if err != nil {
 		var ve *devsecops.ValidationError
 		if errors.As(err, &ve) {
-			w.Header().Set("Content-Type", "application/problem+json")
-			w.WriteHeader(http.StatusUnprocessableEntity)
-			writeJSONBody(w, map[string]any{"type": "about:blank", "title": "Unprocessable Entity", "status": http.StatusUnprocessableEntity,
-				"detail": ve.Error(), "code": "policy.invalid", "problems": ve.Problems, "request_id": requestID(r.Context())})
+			writeProblemDetails(w, r, Problem{Status: http.StatusUnprocessableEntity, Detail: ve.Error(), Code: "policy.invalid", Problems: ve.Problems})
 			return
 		}
 		s.engineError(w, r, err)

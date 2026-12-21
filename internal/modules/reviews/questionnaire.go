@@ -1,8 +1,6 @@
 package reviews
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"math"
 	"regexp"
@@ -11,6 +9,7 @@ import (
 	"time"
 
 	"regia/internal/engine"
+	"regia/internal/platform/strictjson"
 )
 
 // Definition è il contenuto di una versione di un modello di questionario.
@@ -158,10 +157,8 @@ var factRe = regexp.MustCompile(`^[\p{L}0-9_.]{1,80}$`)
 
 // DecodeDefinition legge una definizione JSON rifiutando i campi sconosciuti.
 func DecodeDefinition(raw []byte) (*Definition, error) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	d := &Definition{}
-	if err := dec.Decode(d); err != nil {
+	if err := strictjson.Unmarshal(raw, d); err != nil {
 		return nil, engine.InvalidValue("definition", "JSON non valido: %v", err)
 	}
 	return d, nil

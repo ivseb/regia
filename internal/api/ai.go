@@ -136,17 +136,7 @@ func (s *Server) aiError(w http.ResponseWriter, r *http.Request, err error) {
 	var pe *ai.ProviderError
 	switch {
 	case errors.As(err, &ae):
-		body := map[string]any{"type": "about:blank", "title": http.StatusText(ae.Status), "status": ae.Status, "detail": ae.Msg,
-			"code": ae.Code, "request_id": requestID(r.Context())}
-		if ae.Field != "" {
-			body["field"] = ae.Field
-		}
-		if ae.Params != nil {
-			body["params"] = ae.Params
-		}
-		w.Header().Set("Content-Type", "application/problem+json")
-		w.WriteHeader(ae.Status)
-		writeJSONBody(w, body)
+		problemFieldParams(w, r, ae.Status, ae.Code, ae.Msg, ae.Field, ae.Params)
 	case errors.As(err, &pe):
 		writeProblemParams(w, r, http.StatusBadGateway, "ai.provider_error", pe.Error(), map[string]any{"reason": pe.Code})
 	default:
@@ -166,7 +156,7 @@ func (s *Server) aiTx(w http.ResponseWriter, r *http.Request, p *auth.Principal,
 		return
 	}
 	if status == http.StatusNoContent {
-		w.WriteHeader(status)
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	writeJSON(w, status, out)

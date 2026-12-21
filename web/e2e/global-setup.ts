@@ -8,6 +8,8 @@ import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+import { testEnvironment } from "./testEnvironment.ts";
+
 const root = resolve(import.meta.dirname, "..", "..");
 
 function portBusy(port: number): Promise<boolean> {
@@ -55,7 +57,7 @@ export default async function globalSetup() {
       : mkdtempSync(join(tmpdir(), "regia-e2e-"));
   const data = join(dir, "data");
   const log = join(dir, "server.log");
-  const env = { ...process.env, DATA: data, M: bin, REGIA_LOG_FORMAT: "text", REGIA_PG_TEST_NOFSYNC: "1" };
+  const env = { ...testEnvironment(), DATA: data, M: bin, REGIA_LOG_FORMAT: "text" };
   const t0 = Date.now();
   const seedLog = openSync(join(dir, "seed.log"), "a");
   try {

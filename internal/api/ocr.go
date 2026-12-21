@@ -93,39 +93,39 @@ func (o *OCR) forward(w http.ResponseWriter, r *http.Request, p *auth.Principal)
 	var body io.Reader
 	if r.Method == http.MethodPost {
 		if r.ContentLength > maxOCRBytes {
-			w.WriteHeader(413)
+			writeProblem(w, r, http.StatusRequestEntityTooLarge, "ocr.failed", "")
 			return
 		}
 		select {
 		case o.slots <- struct{}{}:
 			defer func() { <-o.slots }()
 		default:
-			w.WriteHeader(429)
+			writeProblem(w, r, http.StatusTooManyRequests, "ocr.failed", "")
 			return
 		}
 		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxOCRBytes))
 		if err != nil {
-			w.WriteHeader(413)
+			writeProblem(w, r, http.StatusRequestEntityTooLarge, "ocr.failed", "")
 			return
 		}
 		switch http.DetectContentType(b) {
 		case "application/pdf", "image/png", "image/jpeg":
 		default:
-			w.WriteHeader(415)
+			writeProblem(w, r, http.StatusUnsupportedMediaType, "ocr.failed", "")
 			return
 		}
 		body = bytes.NewReader(b)
 	} else {
 		id := r.PathValue("id")
 		if !ocrID.MatchString(id) {
-			w.WriteHeader(404)
+			writeProblem(w, r, http.StatusNotFound, "ocr.failed", "")
 			return
 		}
 		endpoint += "/" + id
 	}
 	req, err := http.NewRequestWithContext(r.Context(), r.Method, endpoint, body)
 	if err != nil {
-		w.WriteHeader(503)
+		writeProblem(w, r, http.StatusServiceUnavailable, "ocr.failed", "")
 		return
 	}
 	owner := sha256.Sum256([]byte(p.TenantID + "/" + p.MemberID + "/" + p.AccountID))
@@ -135,23 +135,23 @@ func (o *OCR) forward(w http.ResponseWriter, r *http.Request, p *auth.Principal)
 	}
 	res, err := o.client.Do(req)
 	if err != nil {
-		w.WriteHeader(503)
+		writeProblem(w, r, http.StatusServiceUnavailable, "ocr.failed", "")
 		return
 	}
 	defer res.Body.Close()
 	switch res.StatusCode {
-	case 204, 404, 413, 415, 422, 429:
-		w.WriteHeader(res.StatusCode)
+	case 204:
+		w.WriteHeader(http.StatusNoContent)
+	case 404, 413, 415, 422, 429:
+		writeProblem(w, r, res.StatusCode, "ocr.failed", "")
 	case 200, 202:
 		b, err := io.ReadAll(io.LimitReader(res.Body, 4<<20))
 		if err != nil || !json.Valid(b) {
-			w.WriteHeader(502)
+			writeProblem(w, r, http.StatusBadGateway, "ocr.failed", "")
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(res.StatusCode)
-		_, _ = w.Write(b)
+		writeJSON(w, res.StatusCode, json.RawMessage(b))
 	default:
-		w.WriteHeader(503)
+		writeProblem(w, r, http.StatusServiceUnavailable, "ocr.failed", "")
 	}
 }

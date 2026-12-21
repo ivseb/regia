@@ -3,6 +3,7 @@ package demand
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -199,7 +200,7 @@ type Data struct {
 	// Driver, scadenza normativa e data desiderata "" si svuotano.
 	Reason *string `json:"reason,omitempty"`
 	// Clear: le stime da svuotare, per nome (estimate_low_cents, estimate_high_cents, estimate_effort_days).
-	// Un numero che manca dalla modifica resta com'è: per toglierlo va detto qui (clear.go).
+	// Un numero assente resta invariato. Il PATCH aggiunge qui le stime ricevute come null.
 	Clear []string `json:"clear,omitempty"`
 }
 
@@ -212,6 +213,9 @@ var clearable = map[string]struct {
 	"estimate_high_cents":  {"estimate_max", "Stima massima", []string{"estimate_max", "amount"}},
 	"estimate_effort_days": {"person_days", "Giornate stimate", []string{"person_days"}},
 }
+
+// Il PATCH traduce null in Clear solo per le stime soggette ai controlli del processo.
+func ClearableEstimates() []string { return slices.Sorted(maps.Keys(clearable)) }
 
 func (d Data) clears(name string) bool { return slices.Contains(d.Clear, name) }
 

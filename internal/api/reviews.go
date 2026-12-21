@@ -54,10 +54,7 @@ func (s *Server) reviewsHandlers(mux *http.ServeMux) {
 func (s *Server) reviewsError(w http.ResponseWriter, r *http.Request, err error) {
 	var inv *reviews.InvalidDefinition
 	if errors.As(err, &inv) {
-		w.Header().Set("Content-Type", "application/problem+json")
-		w.WriteHeader(http.StatusUnprocessableEntity)
-		writeJSONBody(w, map[string]any{"type": "about:blank", "title": "Unprocessable Entity", "status": http.StatusUnprocessableEntity,
-			"detail": inv.Error(), "code": "questionnaire.invalid", "problems": inv.Problems, "request_id": requestID(r.Context())})
+		writeProblemDetails(w, r, Problem{Status: http.StatusUnprocessableEntity, Detail: inv.Error(), Code: "questionnaire.invalid", Problems: inv.Problems})
 		return
 	}
 	s.engineError(w, r, err)
@@ -76,7 +73,7 @@ func reviewJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *aut
 		return
 	}
 	if status == http.StatusNoContent {
-		w.WriteHeader(status)
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	writeJSON(w, status, out)

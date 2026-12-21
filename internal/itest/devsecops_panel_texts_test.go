@@ -60,7 +60,16 @@ func TestDevsecopsTweaks(t *testing.T) {
 	push("branches", map[string]any{"items": []any{map[string]any{"ref": "main", "kind": "branch", "state": "open", "default": true, "commit": c1, "at": at(50)},
 		map[string]any{"ref": "fix/carrello", "kind": "pull_request", "state": "open", "number": 7, "title": "Carrello", "target": "main", "commit": c2, "at": at(3)}}})
 	push("releases", map[string]any{"version": "1.0.0", "commit": c1, "at": at(49)})
-	push("deployments", map[string]any{"environment": "prod", "version": "1.0.0", "commit": c1, "status": "succeeded", "source": "gitops", "external_ref": "p1", "at": at(48)})
+	// Il commit identifica il rilascio. Il deploy lo recupera dalla versione
+	// e rifiuta i campi non previsti dal proprio contratto.
+	bad := bearerDo(t, srv.URL, tok, "POST", "/api/v1/devsecops/deployments", map[string]any{
+		"format": "regia.devsecops/v1", "service": map[string]any{"name": "bottega-api"},
+		"environment": "prod", "version": "1.0.0", "commit": c1, "status": "succeeded", "at": at(48),
+	}, http.StatusBadRequest)
+	if bad["code"] != "request.invalid_json" {
+		t.Fatalf("campo del rilascio nel deploy: %v", bad["code"])
+	}
+	push("deployments", map[string]any{"environment": "prod", "version": "1.0.0", "status": "succeeded", "source": "gitops", "external_ref": "p1", "at": at(48)})
 	push("releases", map[string]any{"version": "1.0.1-rc.1", "commit": c2, "at": at(2)})
 	attention := func() string {
 		t.Helper()
@@ -78,11 +87,11 @@ func TestDevsecopsTweaks(t *testing.T) {
 	if a := attention(); a != "unmerged" {
 		t.Fatalf("pubblicata da un ramo e installata da nessuna parte: %q", a)
 	}
-	push("deployments", map[string]any{"environment": "staging", "version": "1.0.1-rc.1", "commit": c2, "status": "succeeded", "source": "gitops", "external_ref": "s1", "at": at(1)})
+	push("deployments", map[string]any{"environment": "staging", "version": "1.0.1-rc.1", "status": "succeeded", "source": "gitops", "external_ref": "s1", "at": at(1)})
 	if a := attention(); a == "unmerged" || a == "hotfix" {
 		t.Fatalf("in prova in staging non è un'anomalia: %q", a)
 	}
-	push("deployments", map[string]any{"environment": "prod", "version": "1.0.1-rc.1", "commit": c2, "status": "succeeded", "source": "gitops", "external_ref": "p2", "at": at(0.5)})
+	push("deployments", map[string]any{"environment": "prod", "version": "1.0.1-rc.1", "status": "succeeded", "source": "gitops", "external_ref": "p2", "at": at(0.5)})
 	if a := attention(); a != "hotfix" {
 		t.Fatalf("in produzione da un ramo non unito: %q", a)
 	}

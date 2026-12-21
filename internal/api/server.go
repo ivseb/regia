@@ -488,8 +488,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/processes/{ref}/check", pa(s.checkDefinition))
 
 	mux.HandleFunc("GET /api/v1/teams", inTenant(s.listTeams))
-	mux.HandleFunc("POST /api/v1/teams", inTenant(s.createTeam))
-	mux.HandleFunc("PATCH /api/v1/teams/{id}", inTenant(s.updateTeam))
+	mux.HandleFunc("POST /api/v1/teams", s.teamWriter(s.createTeam))
+	mux.HandleFunc("PATCH /api/v1/teams/{id}", s.teamWriter(s.updateTeam))
 	s.criticalityRoutes(mux)
 	s.manageableComplianceRoutes(mux)
 	mux.HandleFunc("GET /api/v1/architecture/assets", inTenant(internalOnly(s.listAssets)))
@@ -984,6 +984,10 @@ func (s *Server) internal(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	if db.AcquireTimedOut(r.Context()) {
 		writeProblem(w, r, http.StatusServiceUnavailable, "internal.unavailable", "")
+		return
+	}
+	if errors.Is(err, auth.ErrTokenInvalid) {
+		writeProblem(w, r, http.StatusUnauthorized, "auth.invalid_token", auth.ErrTokenInvalid.Error())
 		return
 	}
 	var pg *pgconn.PgError

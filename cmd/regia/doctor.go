@@ -70,7 +70,9 @@ func cmdDoctor(ctx context.Context, args []string) error {
 		return finish(r)
 	}
 	defer pools.Close()
-	if !cfg.Embedded() {
+	if cfg.Embedded() {
+		doctor.ApplicationAccess(ctx, r, pools.App)
+	} else {
 		doctor.External(ctx, r, pools)
 	}
 	major := doctor.Database(ctx, r, pools.Owner, migrations.FS, cfg.DataDir, cfg.OIDC.Enabled(), embeddedpg.MinMajor, embeddedpg.RecommendedMajor)

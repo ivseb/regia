@@ -43,6 +43,19 @@ func TestRequestEstimatesAreCleared(t *testing.T) {
 	if n := needed(); len(n) != 0 {
 		t.Fatalf("in Valutazione nessuna stima è necessaria: %v", n)
 	}
+	// Lo zero aggiorna la stima, null la svuota e il campo assente resta invariato.
+	patch(e.dm, map[string]any{"estimate_low_cents": 0, "estimate_effort_days": nil}, http.StatusNoContent)
+	if d := demandOf(); d["estimate_low_cents"] != float64(0) || d["estimate_effort_days"] != nil || d["estimate_high_cents"] != float64(4_000_000) {
+		t.Fatal("patch states")
+	}
+	if out := patch(e.dm, map[string]any{"estimate_low_cents": nil, "clear": []string{"estimate_low_cents"}}, http.StatusUnprocessableEntity); out["field"] != "clear" {
+		t.Fatal("duplicate clear")
+	}
+	patch(e.dm, map[string]any{"estimate_low_cents": nil, "estimate_high_cents": nil}, http.StatusNoContent)
+	if d := demandOf(); d["estimate_low_cents"] != nil || d["estimate_high_cents"] != nil {
+		t.Fatal("null estimates")
+	}
+	patch(e.dm, map[string]any{"estimate_low_cents": 2_000_000, "estimate_high_cents": 4_000_000, "estimate_effort_days": 30}, http.StatusNoContent)
 	patch(e.dm, map[string]any{"clear": []string{"estimate_low_cents", "estimate_effort_days"}}, http.StatusNoContent)
 	if d := demandOf(); d["estimate_low_cents"] != nil || d["estimate_effort_days"] != nil || d["estimate_high_cents"] != float64(4_000_000) {
 		t.Fatalf("stima minima e giornate non svuotate: %v", d)

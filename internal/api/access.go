@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"mime"
@@ -18,6 +17,7 @@ import (
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/strictjson"
 )
 
 // Revisione degli accessi (docs/development/access-review.md): scadenze, campagne su Regia e
@@ -334,10 +334,8 @@ func (s *Server) accImport(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	var csvBody io.Reader
 	switch mt {
 	case "application/json":
-		dec := json.NewDecoder(body)
-		dec.DisallowUnknownFields()
 		var j access.ImportInput
-		if err := dec.Decode(&j); err != nil {
+		if err := strictjson.Decode(body, &j); err != nil {
 			writeProblem(w, r, http.StatusBadRequest, "request.invalid_json", "JSON non valido")
 			return
 		}

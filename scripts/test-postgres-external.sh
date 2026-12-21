@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Solo sul PostgreSQL usa e getta del job, senza ruoli o database preesistenti.
 set -euo pipefail
+# La prova usa le connessioni e la password temporanea definite qui sotto.
+unset REGIA_CONFIG_FILE DATABASE_URL_FILE REGIA_APP_DATABASE_URL_FILE
+unset REGIA_ADMIN_PASSWORD REGIA_ADMIN_PASSWORD_FILE REGIA_BACKUP_PASSPHRASE REGIA_BACKUP_PASSPHRASE_FILE
 umask 077
 : "${PGHOST:?serve il server isolato della prova}" "${PGUSER:?serve il ruolo di preparazione}"
 psql -X -v ON_ERROR_STOP=1 -d postgres <<'SQL'

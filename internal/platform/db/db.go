@@ -132,6 +132,11 @@ func (d *DB) InTenant(ctx context.Context, tenantID string, o TenantOpts, fn fun
 			tenantID, finance, o.Member, viewer); err != nil {
 			return err
 		}
+		if access == pgx.ReadWrite {
+			if err := verifyWrite(ctx, tx, tenantID); err != nil {
+				return err
+			}
+		}
 		if scope, ok := ctx.Value(scopeKey{}).(scopeSelection); ok {
 			if _, err := tx.Exec(ctx, `select set_config('app.scope_focus',scope_context($1,$2,$3)::text,true)`, scope.ID, viewer, scope.Admin); err != nil {
 				return err

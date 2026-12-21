@@ -191,12 +191,7 @@ func (s *Service) AuthenticateToken(ctx context.Context, raw string) (*Principal
 		scopes []string
 	)
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, "select tenant_id, token_id, member_id, account_id, member_type, slug, name, scopes from api_token_use($1)", h[:]).
-			Scan(&m.TenantID, &p.TokenID, &m.MemberID, &p.AccountID, &m.MemberType, &m.Slug, &m.Name, &scopes)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrTokenInvalid
-		}
-		if err != nil {
+		if err := resolveAPIGrant(ctx, tx, h[:], p, &m, &scopes); err != nil {
 			return err
 		}
 		return tx.QueryRow(ctx, "select email, display_name from accounts where id = $1", p.AccountID).Scan(&p.Email, &p.DisplayName)
@@ -210,6 +205,20 @@ func (s *Service) AuthenticateToken(ctx context.Context, raw string) (*Principal
 	if err := s.loadTenant(ctx, p, m); err != nil {
 		return nil, err
 	}
+	restrictTokenScopes(p, scopes)
+	return p, nil
+}
+
+func resolveAPIGrant(ctx context.Context, tx pgx.Tx, hash []byte, p *Principal, m *Membership, scopes *[]string) error {
+	err := tx.QueryRow(ctx, "select tenant_id, token_id, member_id, account_id, member_type, slug, name, scopes from api_token_use($1)", hash).
+		Scan(&m.TenantID, &p.TokenID, &m.MemberID, &p.AccountID, &m.MemberType, &m.Slug, &m.Name, scopes)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrTokenInvalid
+	}
+	return err
+}
+
+func restrictTokenScopes(p *Principal, scopes []string) {
 	if len(scopes) > 0 {
 		eff := []string{}
 		for _, sc := range scopes {
@@ -227,5 +236,4 @@ func (s *Service) AuthenticateToken(ctx context.Context, raw string) (*Principal
 			}
 		}
 	}
-	return p, nil
 }

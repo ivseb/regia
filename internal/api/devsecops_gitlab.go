@@ -230,5 +230,5 @@ func (s *Server) glWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res := s.gl.HandleWebhook(r.Context(), r.PathValue("integration"), r.Header, body, true)
-	writeJSON(w, res.Status, res)
+	writeWebhookResult(w, r, res.Status, res.Message, res)
 }

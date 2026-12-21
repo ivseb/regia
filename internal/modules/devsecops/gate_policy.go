@@ -1,7 +1,6 @@
 package devsecops
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -19,6 +18,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
+	"regia/internal/platform/strictjson"
 )
 
 // Gate di rilascio (docs/development/devsecops.md): le regole si configurano per
@@ -145,9 +145,7 @@ func strictDecode(raw json.RawMessage, dst any) error {
 	if len(raw) == 0 || string(raw) == "null" {
 		raw = []byte("{}")
 	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	return dec.Decode(dst)
+	return strictjson.Unmarshal(raw, dst)
 }
 
 // DefaultGateRules: le regole proposte per un ambiente nuovo (tutte avvisano soltanto, finché

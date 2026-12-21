@@ -192,7 +192,7 @@ func (s *Server) withPrincipal(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if r.Header.Get("Authorization") != "" {
+		if len(r.Header.Values("Authorization")) > 0 {
 			s.withToken(w, r, next) // con un token API il cookie non si guarda
 			return
 		}
@@ -249,7 +249,7 @@ func (s *Server) withToken(w http.ResponseWriter, r *http.Request, next http.Han
 		return `Bearer realm="regia"`
 	}
 	raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok {
+	if !ok || len(r.Header.Values("Authorization")) != 1 {
 		w.Header().Set("WWW-Authenticate", challenge(""))
 		writeProblem(w, r, http.StatusUnauthorized, "auth.invalid_token", "serve Authorization: Bearer myt_…")
 		return
@@ -291,6 +291,7 @@ func (s *Server) withToken(w http.ResponseWriter, r *http.Request, next http.Han
 		}
 	}
 	ctx := db.WithViewer(context.WithValue(r.Context(), keyPrincipal, p), p.MemberID)
+	ctx = auth.WithTokenWriteCheck(ctx, p, raw)
 	if oauth {
 		ctx = audit.WithOAuthGrant(ctx, p.TokenID)
 	} else {

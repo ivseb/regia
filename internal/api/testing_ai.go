@@ -39,12 +39,12 @@ func (s *Server) tmAIPropose(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	var in struct {
 		Element string `json:"element"`
 	}
-	if !decodeJSON(w, r, &in) {
-		return
-	}
 	actor := actorOf(r, p)
 	if !actor.Has(testmgmt.PermWrite) {
 		s.engineError(w, r, engine.ErrForbidden)
+		return
+	}
+	if !decodeJSON(w, r, &in) {
 		return
 	}
 	res, err := s.ai.TestCases(r.Context(), p.TenantID, actor, s.memberLang(r, p), in.Element)
@@ -88,12 +88,12 @@ type tmAIFailed struct {
 // con i passi e la relazione «verifica» verso la story, e scarta gli altri indicati.
 func (s *Server) tmAIDecide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in tmAIDecideInput
-	if !decodeJSON(w, r, &in) {
-		return
-	}
 	actor := actorOf(r, p)
 	if !actor.Has(testmgmt.PermWrite) {
 		s.engineError(w, r, engine.ErrForbidden)
+		return
+	}
+	if !decodeJSON(w, r, &in) {
 		return
 	}
 	if len(in.Accept) == 0 && len(in.Discard) == 0 {

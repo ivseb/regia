@@ -12,6 +12,7 @@ import (
 // External controlla separatamente le due identità. Il catalogo permette di verificare
 // anche un database vuoto senza creare oggetti né provare una migrazione.
 func External(ctx context.Context, r *Report, pools *db.DB) {
+	ApplicationAccess(ctx, r, pools.App)
 	var name string
 	var fresh bool
 	if err := pools.Owner.QueryRow(ctx, `select current_database(),to_regclass('public.elements') is null`).Scan(&name, &fresh); err != nil {
@@ -75,7 +76,6 @@ else not ($1 and has_database_privilege(current_database(),'CREATE') and exists 
 const applicationAccess = `select msg from pg_roles r cross join lateral (values
  ('i due URL devono indicare lo stesso database',current_database()=$1),
  ('REGIA_APP_DATABASE_URL deve usare mytrack_app',current_user='mytrack_app'),
- ('mytrack_app non può essere superutente né avere BYPASSRLS',not r.rolsuper and not r.rolbypassrls),
  ('serve TEMPORARY sul database per i report',has_database_privilege(current_database(),'TEMPORARY')),
  ('serve USAGE sullo schema public',has_schema_privilege('public','USAGE') and current_schema()='public'),
  ('serve EXECUTE sui blocchi di transazione',has_function_privilege('pg_advisory_xact_lock(bigint)','EXECUTE'))

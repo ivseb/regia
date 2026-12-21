@@ -19,6 +19,7 @@ import (
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/strictjson"
 )
 
 // DevSecOps: API di push per le pipeline, con un
@@ -112,7 +113,7 @@ func decodePush(w http.ResponseWriter, r *http.Request, dst any, format *string)
 		writeProblem(w, r, http.StatusRequestEntityTooLarge, "request.too_large", fmt.Sprintf("invio troppo grande (massimo %d MB decompressi)", (2*maxPushBody)>>20))
 		return false
 	}
-	if err := json.Unmarshal(raw, dst); err != nil {
+	if err := strictjson.Unmarshal(raw, dst); err != nil {
 		writeProblem(w, r, http.StatusBadRequest, "request.invalid_json", fmt.Sprintf("JSON non valido: %v", err))
 		return false
 	}

@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, existsSync, rmSync, statSync } from "node:fs
 import { join, resolve } from "node:path";
 import { createServer } from "node:net";
 import { once } from "node:events";
+import { testEnvironment } from "../testEnvironment.ts";
 
 // Il seed ordinario ha già persone e organizzazioni. Qui serve un Postgres realmente vuoto.
 // La prova non utilizza mai il server condiviso, nemmeno quando E2E_URL è impostato.
@@ -23,7 +24,7 @@ test("dal primo avvio al collaudo con ripresa e codice monouso", async ({ page, 
   const bin = resolve("..", process.env.E2E_BIN || "bin/regia-dev");
   const server = spawn(bin, ["serve", "--data", data, "--dev", "--http", "127.0.0.1:" + port], {
     stdio: "ignore",
-    env: { ...process.env, REGIA_PG_TEST_NOFSYNC: "1" },
+    env: testEnvironment(),
   });
   const base = "http://127.0.0.1:" + port;
   const errors: string[] = [];

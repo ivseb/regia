@@ -1,13 +1,8 @@
 package api
 
 import (
-	"encoding/json"
-	"errors"
-	"fmt"
-	"io"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -97,7 +92,7 @@ func financeJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *au
 		return
 	}
 	if status == http.StatusNoContent {
-		w.WriteHeader(status)
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	writeJSON(w, status, out)
@@ -108,26 +103,7 @@ const maxImportBody = 16 << 20
 
 // decodeLargeJSON è decodeJSON con un limite più alto (import CSV).
 func decodeLargeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
-	if ct := r.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
-		writeProblem(w, r, http.StatusUnsupportedMediaType, "request.content_type", "serve Content-Type: application/json")
-		return false
-	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxImportBody))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(dst); err != nil {
-		var tooBig *http.MaxBytesError
-		if errors.As(err, &tooBig) {
-			writeProblem(w, r, http.StatusRequestEntityTooLarge, "request.too_large", "file troppo grande (massimo 16 MB)")
-		} else {
-			writeProblem(w, r, http.StatusBadRequest, "request.invalid_json", fmt.Sprintf("JSON non valido: %v", err))
-		}
-		return false
-	}
-	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		writeProblem(w, r, http.StatusBadRequest, "request.invalid_json", "un solo oggetto JSON per richiesta")
-		return false
-	}
-	return true
+	return decodeJSONLimit(w, r, dst, maxImportBody)
 }
 
 // ---------------------------------------------------------------------

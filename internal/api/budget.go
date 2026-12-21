@@ -34,7 +34,7 @@ func budgetJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *aut
 		return
 	}
 	if status == http.StatusNoContent {
-		w.WriteHeader(status)
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	writeJSON(w, status, out)

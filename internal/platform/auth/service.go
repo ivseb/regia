@@ -329,22 +329,24 @@ func requireSupplierProof(ctx context.Context, tx pgx.Tx, p *Principal, m Member
 // loadTenant carica i permessi del membro nel tenant: ruoli assegnati direttamente
 // o tramite gruppo, a livello di tenant (i ruoli per spazio arrivano con gli spazi).
 func (s *Service) loadTenant(ctx context.Context, p *Principal, m Membership) error {
-	if m.MemberType == "supplier" {
-		// Un fornitore non ha permessi dell'organizzazione: vede solo il suo perimetro (portale
-		// del fornitore, internal/api/suppliers.go), anche se qualcuno gli avesse dato un ruolo. Fa eccezione
-		// un ruolo segnato «assegnabile a un esterno» (il revisore esterno), con la sua scadenza.
-		return s.db.InTenant(ctx, m.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-			if err := requireSupplierProof(ctx, tx, p, m); err != nil {
-				return err
-			}
-			perms, err := externalPermissions(ctx, tx, m.MemberID)
-			p.TenantID, p.MemberID, p.MemberType, p.Permissions = m.TenantID, m.MemberID, m.MemberType, perms
-			return err
-		})
-	}
 	return s.db.InTenant(ctx, m.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		return loadMemberPermissions(ctx, tx, p, m)
+		return loadTenantPermissions(ctx, tx, p, m)
 	})
+}
+
+// Il controllo prima del corpo e quello nella scrittura devono usare le stesse
+// regole anche per le scadenze dei ruoli esterni e il secondo fattore.
+func loadTenantPermissions(ctx context.Context, tx pgx.Tx, p *Principal, m Membership) error {
+	if m.MemberType != "supplier" {
+		return loadMemberPermissions(ctx, tx, p, m)
+	}
+	if err := requireSupplierProof(ctx, tx, p, m); err != nil {
+		return err
+	}
+	// Un fornitore può ricevere solo i ruoli esplicitamente assegnabili agli esterni.
+	perms, err := externalPermissions(ctx, tx, m.MemberID)
+	p.TenantID, p.MemberID, p.MemberType, p.Permissions = m.TenantID, m.MemberID, m.MemberType, perms
+	return err
 }
 
 // MemberPermissions risolve i permessi di un membro attivo già verificato nella transazione

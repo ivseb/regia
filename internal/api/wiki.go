@@ -65,7 +65,7 @@ func (s *Server) wikiTx(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		return
 	}
 	if status == http.StatusNoContent {
-		w.WriteHeader(status)
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	writeJSON(w, status, out)
@@ -74,14 +74,7 @@ func (s *Server) wikiTx(w http.ResponseWriter, r *http.Request, p *auth.Principa
 func (s *Server) wikiError(w http.ResponseWriter, r *http.Request, err error) {
 	var we *wiki.Error
 	if errors.As(err, &we) {
-		w.Header().Set("Content-Type", "application/problem+json")
-		w.WriteHeader(we.Status)
-		body := map[string]any{"type": "about:blank", "title": http.StatusText(we.Status), "status": we.Status, "detail": we.Msg,
-			"code": we.Code, "request_id": requestID(r.Context())}
-		if we.Field != "" {
-			body["field"] = we.Field
-		}
-		writeJSONBody(w, body)
+		problemField(w, r, we.Status, we.Code, we.Msg, we.Field)
 		return
 	}
 	s.aiError(w, r, err)

@@ -80,21 +80,15 @@ func (s *Server) ghError(w http.ResponseWriter, r *http.Request, err error) {
 		s.internal(w, r, err)
 		return
 	}
-	body := map[string]any{"type": "about:blank", "title": http.StatusText(ge.Status), "status": ge.Status, "detail": ge.Msg,
-		"code": ge.Code, "request_id": requestID(r.Context())}
-	if ge.Field != "" {
-		body["field"] = ge.Field
-	}
+	body := Problem{Status: ge.Status, Code: ge.Code, Detail: ge.Msg, Field: ge.Field}
 	if len(ge.Problems) > 0 {
 		ps := make([]map[string]string, 0, len(ge.Problems))
 		for _, pr := range ge.Problems {
 			ps = append(ps, map[string]string{"level": "error", "path": pr.Path, "message": pr.Message})
 		}
-		body["problems"] = ps
+		body.Problems = ps
 	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(ge.Status)
-	writeJSONBody(w, body)
+	writeProblemDetails(w, r, body)
 }
 
 func (s *Server) ghList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -292,7 +286,7 @@ func (s *Server) ghWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res := s.gh.HandleWebhook(r.Context(), r.PathValue("integration"), r.Header, body, true)
-	writeJSON(w, res.Status, res)
+	writeWebhookResult(w, r, res.Status, res.Message, res)
 }
 
 // ---------------------------------------------------------------------

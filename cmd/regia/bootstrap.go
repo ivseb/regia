@@ -72,6 +72,10 @@ func start(ctx context.Context, cfg config.Config, log *slog.Logger) (*runtime, 
 		rt.close()
 		return nil, err
 	}
+	if err := db.CheckApplicationAccess(ctx, rt.db.App); err != nil {
+		rt.close()
+		return nil, err
+	}
 	return rt, nil
 }
 

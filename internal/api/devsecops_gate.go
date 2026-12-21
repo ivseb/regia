@@ -97,14 +97,19 @@ func (s *Server) gateDecide(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		s.engineError(w, r, err)
 		return
 	}
-	status := http.StatusOK
-	if out.Result == "fail" {
-		status = http.StatusConflict
-	}
-	writeJSON(w, status, struct {
+	// Il client di integrazione legge la decisione anche nel conflitto.
+	res := struct {
+		*Problem
 		Format string `json:"format"`
 		*devsecops.GateOutcome
-	}{contract.Version, out})
+	}{nil, contract.Version, out}
+	if out.Result == "fail" {
+		p := completeProblem(r, Problem{Status: http.StatusConflict, Code: "devsecops.gate_failed", Detail: out.Summary})
+		res.Problem = &p
+		writeProblemBody(w, p.Status, res)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 // gatePreview: "cosa succederebbe ora", senza registrare nulla. Con "policy" valuta una bozza.
@@ -113,12 +118,12 @@ func (s *Server) gatePreview(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		gateBody
 		Policy *devsecops.GatePolicy `json:"policy"`
 	}
-	if !decodeJSON(w, r, &in) {
-		return
-	}
 	a := actorOf(r, p)
 	if !a.Has(devsecops.PermRead) {
 		writeProblemParams(w, r, http.StatusForbidden, "auth.forbidden", "permesso mancante: "+devsecops.PermRead, map[string]any{"perm": devsecops.PermRead})
+		return
+	}
+	if !decodeJSON(w, r, &in) {
 		return
 	}
 	tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {

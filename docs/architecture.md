@@ -48,6 +48,34 @@ Le dipendenze vanno solo in questo verso. Un modulo non importa `internal/api`; 
 3. Il gestore chiama il modulo o il nucleo, che legge e scrive con `tx` e registra le modifiche nel registro (`platform/audit`).
 4. Gli errori tipizzati del nucleo (`engine.ErrForbidden`, `engine.InvalidCode`, …) diventano risposte `application/problem+json` con un codice stabile, tradotto dal frontend con i cataloghi.
 
+### Contratto delle rotte
+
+Ogni registrazione in `internal/api` compare in [testdata/routes.tsv](../internal/api/testdata/routes.tsv) con il modello della rotta, il modulo, il controllo d'accesso e il perimetro di lettura. `TestRouteContract` confronta l'elenco con le chiamate a `Handle` e `HandleFunc`, incluse quelle nei cicli. Aggiungi la dichiarazione insieme al gestore. La prova segnala anche le righe obsolete.
+
+- `core` indica le funzioni sempre disponibili. Le altre chiavi corrispondono ai moduli che l'organizzazione può attivare.
+- La terza colonna indica la funzione che protegge la rotta, compreso l'eventuale permesso. Gli alias locali `pa`, `h` e `read` usano `inTenant`, `ad` richiede l'amministrazione dell'organizzazione, `fr` la lettura finanziaria e `push` la scrittura DevSecOps anche su unità.
+- `tenant-actor` limita la lettura all'organizzazione e al perimetro della persona. Il modulo verifica le unità, gli incarichi e la riservatezza dell'oggetto. `tenant-internal` esclude gli utenti limitati al portale. `supplier` copre anche la pagina iniziale del portale dei fornitori. Le rotte di accesso dichiarano separatamente credenziali, codice di prima configurazione, secondo fattore, link monouso e stato OIDC. I due gestori di percorsi sconosciuti non leggono dati (`none`).
+
+Le sonde `/healthz` e `/readyz` ignorano le credenziali. Sulle rotte con autenticazione di Regia, quando la richiesta contiene `Authorization`, il server ignora il cookie e rifiuta credenziali assenti, non valide o ripetute. Prima del corpo risolve il membro, i ruoli e i limiti del token. Le transazioni di scrittura dell'organizzazione verificano nuovamente la credenziale e i permessi sulla stessa connessione della modifica. Un diritto perso interrompe la richiesta, un diritto acquisito sarà disponibile dalla richiesta successiva.
+
+### JSON, modifiche parziali ed errori
+
+`internal/platform/strictjson` accetta un solo valore JSON. Le strutture tipizzate rifiutano i campi sconosciuti, anche negli oggetti annidati. I dizionari con chiavi di dominio, come i campi personalizzati, passano alla validazione del modulo.
+
+Nei PATCH il gestore usa `patchField(r, nome)` per distinguere una chiave assente (`patchAbsent`), un valore nullo (`patchNull`) e un valore esplicito (`patchValue`), inclusi `0`, `false` e `""`. Il decodificatore rifiuta chiavi ripetute al primo livello. Il significato della cancellazione dipende dal campo.
+
+| Modifica | Assente | Nullo | Valore esplicito |
+| --- | --- | --- | --- |
+| `PATCH /api/v1/elements/{id}`, `title` | Mantiene il titolo | Rifiuta con 422 | Valida il titolo, anche se vuoto |
+| Stessa rotta, `body_text` | Mantiene il testo | Svuota il testo | Scrive il testo indicato |
+| `PATCH /api/v1/demand/requests/{id}`, `estimate_low_cents`, `estimate_high_cents`, `estimate_effort_days` | Mantiene la stima | Applica i controlli di cancellazione della singola stima | Scrive anche lo zero |
+
+Per le stime resta disponibile `clear`. Specificare insieme il campo e il suo nome in `clear` restituisce 422. I vincoli di fase valgono anche per `null`. Gli altri campi conservano le convenzioni del proprio modulo.
+
+Gli errori HTTP di Regia usano `application/problem+json`. Oltre a `status`, `title` e `code`, possono includere `field`, `params` e i dettagli di dominio necessari al client. Per esempio, un gate bloccato conserva la decisione nel corpo del 409. `TestHandlerErrorFormats` impedisce risposte d'errore scritte direttamente nei gestori.
+
+I protocolli OAuth, SCIM e MCP mantengono i rispettivi formati interoperabili. In particolare la registrazione dinamica OAuth accetta le estensioni dei client, SCIM usa `application/scim+json` e MCP gestisce i messaggi JSON-RPC. I webhook dei fornitori ricevono il payload originale, sul quale si verifica la firma.
+
 ## Database
 
 - Il motore delle migrazioni (`internal/platform/db/migrate.go`) applica in ordine i file di `migrations/` all'avvio, sotto un lock, e verifica che i file già applicati non siano cambiati (SHA-256).

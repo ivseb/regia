@@ -2,6 +2,9 @@
 # Il migratore corrente legge le migrazioni originali fino a ciascun accorpamento.
 # Non eseguiamo programmi presi dai vecchi tag.
 set -euo pipefail
+# I dati di prova devono restare nel cluster temporaneo anche con segreti montati.
+unset REGIA_CONFIG_FILE DATABASE_URL DATABASE_URL_FILE REGIA_APP_DATABASE_URL REGIA_APP_DATABASE_URL_FILE
+unset REGIA_ADMIN_PASSWORD REGIA_ADMIN_PASSWORD_FILE REGIA_BACKUP_PASSPHRASE REGIA_BACKUP_PASSPHRASE_FILE
 cd "$(dirname "$0")/.."
 release=${1:?indicare il tag di rilascio}
 dir=$(mktemp -d)

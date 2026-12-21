@@ -23,10 +23,7 @@ import (
 func (s *Server) portfolioError(w http.ResponseWriter, r *http.Request, err error) {
 	var inv *portfolio.InvalidDefinition
 	if errors.As(err, &inv) {
-		w.Header().Set("Content-Type", "application/problem+json")
-		w.WriteHeader(http.StatusUnprocessableEntity)
-		writeJSONBody(w, map[string]any{"type": "about:blank", "title": "Unprocessable Entity", "status": http.StatusUnprocessableEntity,
-			"detail": inv.Error(), "code": "scorecard.invalid", "problems": inv.Problems, "request_id": requestID(r.Context())})
+		writeProblemDetails(w, r, Problem{Status: http.StatusUnprocessableEntity, Detail: inv.Error(), Code: "scorecard.invalid", Problems: inv.Problems})
 		return
 	}
 	s.engineError(w, r, err)

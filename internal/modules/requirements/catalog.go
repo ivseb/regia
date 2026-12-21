@@ -1,7 +1,6 @@
 package requirements
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -18,6 +17,7 @@ import (
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
+	"regia/internal/platform/strictjson"
 )
 
 // Cataloghi di requisiti: voci con testo, categoria e criterio di
@@ -90,10 +90,8 @@ func (e *InvalidDefinition) Error() string {
 
 // DecodeDefinition legge una definizione rifiutando i campi sconosciuti.
 func DecodeDefinition(raw []byte) (*Definition, error) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	d := &Definition{}
-	if err := dec.Decode(d); err != nil {
+	if err := strictjson.Unmarshal(raw, d); err != nil {
 		return nil, engine.InvalidValue("definition", "JSON non valido: %v", err)
 	}
 	return d, nil

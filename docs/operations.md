@@ -308,6 +308,22 @@ $ regia doctor --data /var/lib/regia
 - **Codice di uscita:** diverso da zero se un controllo fallisce. Si può usare negli script di deploy, prima di sostituire il binario in uso.
 - **Con il Postgres incluso fermo:** lo avvia per il tempo dei controlli, senza `initdb` e senza migrazioni.
 
+### Privilegi del ruolo applicativo
+
+Con PostgreSQL incluso ed esterno, dopo le migrazioni e prima di servire richieste, Regia apre una connessione con il ruolo dell'applicazione. Anche `regia doctor` controlla quel ruolo. Il controllo fallisce se la connessione non riesce o se il ruolo soddisfa almeno una di queste condizioni.
+
+- È superutente o ha `BYPASSRLS`.
+- Accede in `public` a una tabella con `tenant_id` su cui la sicurezza a livello di riga non è attiva per il ruolo. Conta anche l'esenzione del proprietario.
+- Ha privilegi diretti su una partizione figlia di `public`, anche su una sola colonna. Contano anche i privilegi ereditati e quelli di `PUBLIC`.
+
+Per esempio, se la connessione applicativa usa il proprietario superutente, il controllo segnala l'errore seguente.
+
+```text
+[ERRORE]    postgres     Il ruolo applicativo non può essere superutente o avere BYPASSRLS.
+```
+
+Correggi il ruolo o i privilegi prima di avviare il server. Concedi l'accesso tramite la radice protetta dalla RLS e verifica le politiche sulle tabelle nuove. Il controllo non modifica i privilegi. Per i database precedenti alla revoca sulle partizioni, `doctor` può segnalare l'errore fino all'applicazione delle migrazioni.
+
 ## Rotazione delle chiavi
 
 - **`oidc-state.key`** firma solo il cookie che dura il tempo di un login OIDC. Per cambiarla:

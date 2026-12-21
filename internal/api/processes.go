@@ -143,10 +143,7 @@ func (s *Server) problemsError(w http.ResponseWriter, r *http.Request, err error
 	if ve.Code != "" {
 		code = ve.Code
 	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(http.StatusUnprocessableEntity)
-	writeJSONBody(w, map[string]any{"type": "about:blank", "title": "Unprocessable Entity", "status": http.StatusUnprocessableEntity,
-		"detail": ve.Error(), "code": code, "field": ve.Field, "problems": problems, "request_id": requestID(r.Context())})
+	writeProblemDetails(w, r, Problem{Status: http.StatusUnprocessableEntity, Detail: ve.Error(), Code: code, Field: ve.Field, Problems: problems})
 }
 
 func (s *Server) publishProcess(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

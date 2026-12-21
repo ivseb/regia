@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Archivio, chiavi, binari e cluster durano solo per questa prova.
 set -euo pipefail
+# I dati di prova devono restare nel cluster temporaneo anche con segreti montati.
+unset REGIA_CONFIG_FILE DATABASE_URL DATABASE_URL_FILE REGIA_APP_DATABASE_URL REGIA_APP_DATABASE_URL_FILE
+unset REGIA_ADMIN_PASSWORD REGIA_ADMIN_PASSWORD_FILE REGIA_BACKUP_PASSPHRASE REGIA_BACKUP_PASSPHRASE_FILE
 umask 077
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d /tmp/regia-install.XXXXXXXX)
 trap 'rm -rf "$tmp"' EXIT
-unset DATABASE_URL REGIA_APP_DATABASE_URL REGIA_BACKUP_PASSPHRASE REGIA_BACKUP_PASSPHRASE_FILE
 export REGIA_INSTALL_DIR="$tmp/bin" REGIA_INSTALL_BINARY=regia REGIA_DATA_DIR="$tmp/data"
 export REGIA_BACKUP_DIR="$tmp/backups" REGIA_BACKUP_BEFORE_MIGRATE=false
 mkdir "$tmp/bin" "$tmp/src" "$tmp/package"

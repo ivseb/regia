@@ -264,8 +264,7 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	secret, t, err := s.auth.CreateToken(r.Context(), p, in.Name, in.ExpiresInDays, in.Scopes, clientIP(r))
 	var ie *auth.TokenInputError
 	if errors.As(err, &ie) {
-		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"type": "about:blank", "title": "Unprocessable Entity",
-			"status": http.StatusUnprocessableEntity, "detail": ie.Msg, "code": "validation", "field": ie.Field, "request_id": requestID(r.Context())})
+		problemField(w, r, http.StatusUnprocessableEntity, "validation", ie.Msg, ie.Field)
 		return
 	}
 	if err != nil {
