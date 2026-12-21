@@ -12,6 +12,12 @@ func InvalidParams(code, field string, params map[string]any, format string, arg
 	return &ValidationError{Field: field, Msg: fmt.Sprintf(format, args...), Code: code, Params: params}
 }
 
+// InvalidParam inserisce il valore scalare nel dizionario di traduzione.
+// Il nome del parametro dipende dalla voce del catalogo selezionata.
+func InvalidParam[T ~string | ~int | ~int64](code, field, name string, value T, format string, args ...any) error {
+	return InvalidParams(code, field, map[string]any{name: value}, format, args...)
+}
+
 // Required: un valore obbligatorio manca (validation.required).
 func Required(field, format string, args ...any) error {
 	return InvalidParams("validation.required", field, nil, format, args...)
@@ -19,7 +25,7 @@ func Required(field, format string, args ...any) error {
 
 // TooLong: il testo supera max caratteri (validation.too_long, parametro max).
 func TooLong(field string, max int, format string, args ...any) error {
-	return InvalidParams("validation.too_long", field, map[string]any{"max": max}, format, args...)
+	return InvalidParam("validation.too_long", field, "max", max, format, args...)
 }
 
 // OutOfRange: il valore non sta tra min e max (validation.out_of_range, parametri min e max).

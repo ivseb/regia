@@ -45,9 +45,9 @@ func (s *Server) estimatesAwaitedRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) estimatesAwaited(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[awaitedEstimate], error) {
 		items, err := s.awaitedEstimates(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return map[string]any{"items": items}, err
+		return itemsOut[awaitedEstimate]{Items: items}, err
 	})
 }
 
@@ -93,8 +93,8 @@ func (s *Server) nudgeEstimate(w http.ResponseWriter, r *http.Request, p *auth.P
 			if err != nil {
 				return out, err
 			}
-			sent, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReferent, ElementID: a.id, ActorID: actor.MemberID, Members: []string{a.memberID},
-				Payload: map[string]any{"event": estimateNudgeEvent, "request": req.Key, "request_title": req.Title, "application": a.Application}})
+			sent, err := notify.EmitReferent(ctx, tx, a.id, actor.MemberID, a.memberID,
+				estimateReminder{Event: estimateNudgeEvent, Request: req.Key, RequestTitle: req.Title, Application: a.Application})
 			out.Sent = len(sent)
 			return out, err
 		}

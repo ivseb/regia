@@ -123,11 +123,18 @@ func (s *Service) checkChange(ctx context.Context, tx pgx.Tx, elementID string, 
 				"scrivi perché cambia l'obbligo normativo: sposta la richiesta in graduatoria e resta nella storia")
 		}
 		if c.estimate && c.approved != nil {
-			return c, engine.InvalidParams("validation.demand.reason_after_approval", "reason", map[string]any{"approved_cents": *c.approved},
+			return c, engine.InvalidParam("validation.demand.reason_after_approval", "reason", "approved_cents", *c.approved,
 				"la richiesta è già approvata per %s: scrivi perché cambia la stima", euros(*c.approved))
 		}
 	}
 	return c, nil
+}
+
+type estimateExceeded struct {
+	ApprovedCents int64  `json:"approved_cents"`
+	EstimateCents int64  `json:"estimate_cents"`
+	ExcessCents   int64  `json:"excess_cents"`
+	Reason        string `json:"reason"`
 }
 
 // recordOver scrive nella storia e nel registro che la stima supera l'importo approvato.
@@ -143,12 +150,12 @@ func (s *Service) recordOver(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if d.Reason != nil {
 		reason = *d.Reason
 	}
-	payload := map[string]any{"approved_cents": *c.approved, "estimate_cents": *d.EstimateHighCents, "excess_cents": excess, "reason": reason}
+	payload := estimateExceeded{ApprovedCents: *c.approved, EstimateCents: *d.EstimateHighCents, ExcessCents: excess, Reason: reason}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "field", "estimate_over", payload, nil); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "demand.estimate_over_approved", EntityType: TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "demand.estimate_over_approved", EntityType: TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }
 
 // euros formatta centesimi come importo in euro per i messaggi (120.000 €).

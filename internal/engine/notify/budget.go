@@ -126,11 +126,20 @@ func euro(c int64) string {
 // preferenze di silenziamento) e, se le email sono attive, l'evento nell'outbox. Restituisce i
 // destinatari.
 func EmitDirect(ctx context.Context, tx pgx.Tx, kind string, members []string, payload map[string]any) ([]string, error) {
+	if payload == nil {
+		return EmitDirectPayload(ctx, tx, kind, members, struct{}{})
+	}
+	return EmitDirectPayload(ctx, tx, kind, members, payload)
+}
+
+// EmitDirectPayload consegna i dati tipizzati al driver JSON di PostgreSQL.
+// Mantiene gli stessi controlli sui destinatari di EmitDirect.
+func EmitDirectPayload(ctx context.Context, tx pgx.Tx, kind string, members []string, payload any) ([]string, error) {
 	if !ValidKind(kind) || len(members) == 0 {
 		return nil, nil
 	}
 	if payload == nil {
-		payload = map[string]any{}
+		payload = struct{}{}
 	}
 	rows, err := tx.Query(ctx, `
 		with rcpt as (

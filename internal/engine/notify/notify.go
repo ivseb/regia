@@ -116,6 +116,16 @@ const canReadSQL = `(program_notice_allowed($1,m.id) and conf_can_see((select e.
 // Emit scrive una riga di notifica per ogni destinatario e, se le email sono attive e la
 // persona non le ha silenziate, un evento nell'outbox. Restituisce i destinatari.
 func Emit(ctx context.Context, tx pgx.Tx, n Notice) ([]string, error) {
+	return emit(ctx, tx, n, nil)
+}
+
+// EmitReferent invia al referente di un elemento i dati specifici della richiesta.
+// L'identità del mittente, le preferenze e la visibilità seguono le regole comuni.
+func EmitReferent(ctx context.Context, tx pgx.Tx, elementID, actorID, memberID string, payload any) ([]string, error) {
+	return emit(ctx, tx, Notice{Kind: KindReferent, ElementID: elementID, ActorID: actorID, Members: []string{memberID}}, payload)
+}
+
+func emit(ctx context.Context, tx pgx.Tx, n Notice, data any) ([]string, error) {
 	if n.ElementID == "" && n.Kind == KindApproval {
 		return emitLooseApproval(ctx, tx, n)
 	}
@@ -125,15 +135,18 @@ func Emit(ctx context.Context, tx pgx.Tx, n Notice) ([]string, error) {
 	if len(n.Members) == 0 && len(n.Groups) == 0 && len(n.Bodies) == 0 && !n.Followers {
 		return nil, nil
 	}
-	payload := n.Payload
-	if payload == nil {
-		payload = map[string]any{}
-	}
-	if n.Kind == KindPhase {
-		var err error
-		if payload, err = withPhaseComment(ctx, tx, n.ElementID, payload); err != nil {
-			return nil, err
+	if data == nil {
+		payload := n.Payload
+		if payload == nil {
+			payload = map[string]any{}
 		}
+		if n.Kind == KindPhase {
+			var err error
+			if payload, err = withPhaseComment(ctx, tx, n.ElementID, payload); err != nil {
+				return nil, err
+			}
+		}
+		data = payload
 	}
 	rows, err := tx.Query(ctx, `
 		with cand as (
@@ -170,7 +183,7 @@ func Emit(ctx context.Context, tx pgx.Tx, n Notice) ([]string, error) {
 		)
 		select member_id::text from ins`,
 		n.ElementID, ids(n.Members), ids(n.Groups), ids(n.Bodies), n.Followers, sqlval.Nullable(n.ActorID), ids(n.Exclude),
-		n.Kind, payload, EmailEnabled(), Informational, !n.NoEmail)
+		n.Kind, data, EmailEnabled(), Informational, !n.NoEmail)
 	if err != nil {
 		return nil, err
 	}

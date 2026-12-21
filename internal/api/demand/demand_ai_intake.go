@@ -60,15 +60,13 @@ func (s *Server) intakeAIGet(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}
 	s.AiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		in, err := s.Assistant.SubmitIntake(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return map[string]any{"analysis": in}, err
+		return intakeOut{Analysis: in}, err
 	})
 }
 
 // intakeAIRisk accetta o scarta la categoria di rischio proposta: {"accept": true|false}.
 func (s *Server) intakeAIRisk(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Accept bool `json:"accept"`
-	}
+	var in intakeRiskInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -80,5 +78,5 @@ func (s *Server) intakeAIRisk(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		s.AiError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"analysis": res})
+	shared.WriteJSON(w, http.StatusOK, intakeOut{Analysis: res})
 }

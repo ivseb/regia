@@ -120,11 +120,7 @@ func (c *Campaigns) CheckRemindersTenant(ctx context.Context, tx pgx.Tx, today s
 				}
 				return sent, err
 			}
-			extra := map[string]any{"phase": d.PhaseLabel, "due": d.DueOn, "days_left": left, "incomplete": d.Incomplete}
-			if d.GroupLabel != "" {
-				extra["group"] = d.GroupLabel
-			}
-			if err := c.notify(ctx, tx, who, "campaign_reminder", x, extra); err != nil {
+			if err := x.reminder(d, left).send(ctx, tx, who); err != nil {
 				return sent, err
 			}
 			if err := q.MarkReminded(ctx, planningsql.MarkRemindedParams{CampaignID: x.ID, Members: who}); err != nil {

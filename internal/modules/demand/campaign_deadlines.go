@@ -156,7 +156,7 @@ func (c *Campaigns) SetDeadline(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	if !ok {
-		return nil, engine.InvalidParams("validation.campagna.phase_unknown", "phase_key", map[string]any{"phase": in.PhaseKey}, "la fase «%s» non esiste nella campagna", in.PhaseKey)
+		return nil, engine.InvalidParam("validation.campagna.phase_unknown", "phase_key", "phase", in.PhaseKey, "la fase «%s» non esiste nella campagna", in.PhaseKey)
 	}
 	g, s := blank(in.GroupValue), blank(in.SubgroupValue)
 	if g, err = groupKey(ctx, tx, x.GroupField, g); err != nil {
@@ -178,13 +178,7 @@ func (c *Campaigns) SetDeadline(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	payload := map[string]any{"phase": in.PhaseKey, "due_on": in.DueOn}
-	if g != nil {
-		payload["group"] = *g
-	}
-	if s != nil {
-		payload["subgroup"] = *s
-	}
+	payload := campaignDeadline{Phase: in.PhaseKey, DueOn: in.DueOn, Group: g, Subgroup: s}
 	if err := audited(ctx, tx, actor, "demand.campaign.deadline", id, payload); err != nil {
 		return nil, err
 	}
@@ -246,5 +240,5 @@ func (c *Campaigns) DeleteDeadline(ctx context.Context, tx pgx.Tx, actor engine.
 	if removed == 0 {
 		return engine.ErrNotFound
 	}
-	return audited(ctx, tx, actor, "demand.campaign.deadline", id, map[string]any{"removed": deadlineID})
+	return audited(ctx, tx, actor, "demand.campaign.deadline", id, campaignRemoval{Removed: deadlineID})
 }

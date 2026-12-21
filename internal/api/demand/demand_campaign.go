@@ -44,9 +44,9 @@ func (s *Server) CampagnaInit(mux *http.ServeMux) {
 }
 
 func (s *Server) campList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[*demand.Campaign], error) {
 		items, err := s.DemandCampaigns.List(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsOut[*demand.Campaign]{Items: items}, err
 	})
 }
 
@@ -61,23 +61,23 @@ func (s *Server) campCreate(w http.ResponseWriter, r *http.Request, p *auth.Prin
 }
 
 func (s *Server) campCurrent(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (currentCampaignOut, error) {
 		strip, err := s.DemandCampaigns.Current(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"campaign": strip}, err
+		return currentCampaignOut{Campaign: strip}, err
 	})
 }
 
 func (s *Server) campYears(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[demand.Year], error) {
 		items, err := s.DemandCampaigns.Years(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsOut[demand.Year]{Items: items}, err
 	})
 }
 
 func (s *Server) campFields(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[demand.FieldChoice], error) {
 		items, err := s.DemandCampaigns.Fields(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsOut[demand.FieldChoice]{Items: items}, err
 	})
 }
 
@@ -98,14 +98,14 @@ func (s *Server) campUpdate(w http.ResponseWriter, r *http.Request, p *auth.Prin
 }
 
 func (s *Server) campGroups(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (campaignGroupsOut, error) {
 		a := shared.ActorOf(r, p)
 		g, err := s.DemandCampaigns.GroupChoices(r.Context(), tx, a, r.PathValue("id"), "group")
 		if err != nil {
-			return nil, err
+			return campaignGroupsOut{}, err
 		}
 		sg, err := s.DemandCampaigns.GroupChoices(r.Context(), tx, a, r.PathValue("id"), "subgroup")
-		return map[string]any{"groups": g, "subgroups": sg}, err
+		return campaignGroupsOut{Groups: g, Subgroups: sg}, err
 	})
 }
 
@@ -120,8 +120,8 @@ func (s *Server) campSetDeadline(w http.ResponseWriter, r *http.Request, p *auth
 }
 
 func (s *Server) campDeleteDeadline(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
-		return nil, s.DemandCampaigns.DeleteDeadline(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), r.PathValue("deadline"))
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (struct{}, error) {
+		return struct{}{}, s.DemandCampaigns.DeleteDeadline(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), r.PathValue("deadline"))
 	})
 }
 
@@ -142,35 +142,32 @@ func (s *Server) campInvite(w http.ResponseWriter, r *http.Request, p *auth.Prin
 }
 
 func (s *Server) campUninvite(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
-		return nil, s.DemandCampaigns.Uninvite(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), r.PathValue("member"))
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (struct{}, error) {
+		return struct{}{}, s.DemandCampaigns.Uninvite(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), r.PathValue("member"))
 	})
 }
 
 func (s *Server) campCandidates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[demand.Candidate], error) {
 		items, err := s.DemandCampaigns.Candidates(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
-		return map[string]any{"items": items}, err
+		return itemsOut[demand.Candidate]{Items: items}, err
 	})
 }
 
 func (s *Server) campAddRequests(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Refs []string `json:"refs"`
-		All  bool     `json:"all"`
-	}
+	var in campaignAddRequestsInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
-	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (campaignAddRequestsOut, error) {
 		n, err := s.DemandCampaigns.AddRequests(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in.Refs, in.All)
-		return map[string]any{"added": n}, err
+		return campaignAddRequestsOut{Added: n}, err
 	})
 }
 
 func (s *Server) campRemoveRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
-		return nil, s.DemandCampaigns.RemoveRequest(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), r.PathValue("ref"))
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (struct{}, error) {
+		return struct{}{}, s.DemandCampaigns.RemoveRequest(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), r.PathValue("ref"))
 	})
 }
 
@@ -201,9 +198,7 @@ func (s *Server) campClose(w http.ResponseWriter, r *http.Request, p *auth.Princ
 }
 
 func (s *Server) campBaseline(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Note string `json:"note"`
-	}
+	var in campaignBaselineInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -213,9 +208,9 @@ func (s *Server) campBaseline(w http.ResponseWriter, r *http.Request, p *auth.Pr
 }
 
 func (s *Server) campBaselines(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[demand.Baseline], error) {
 		items, err := s.DemandCampaigns.Baselines(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
-		return map[string]any{"items": items}, err
+		return itemsOut[demand.Baseline]{Items: items}, err
 	})
 }
 

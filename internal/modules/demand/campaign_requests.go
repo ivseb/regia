@@ -10,7 +10,6 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/demand/internal/campaignsql"
 	"regia/internal/modules/governance"
-	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
 
@@ -90,7 +89,7 @@ func (c *Campaigns) AddRequests(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return 0, err
 		}
 		if el.TypeKey != TypeKey {
-			return 0, engine.InvalidParams("validation.campagna.not_a_request", "refs", map[string]any{"key": el.Key}, "%s non è una richiesta", el.Key)
+			return 0, engine.InvalidParam("validation.campagna.not_a_request", "refs", "key", el.Key, "%s non è una richiesta", el.Key)
 		}
 		ids = append(ids, el.ID)
 	}
@@ -100,7 +99,7 @@ func (c *Campaigns) AddRequests(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	n := int(count)
 	if n > 0 {
-		if err := audited(ctx, tx, actor, "demand.campaign.update", id, map[string]any{"requests_added": n}); err != nil {
+		if err := audited(ctx, tx, actor, "demand.campaign.update", id, campaignRequestsAdded{RequestsAdded: n}); err != nil {
 			return 0, err
 		}
 	}
@@ -130,7 +129,7 @@ func (c *Campaigns) RemoveRequest(ctx context.Context, tx pgx.Tx, actor engine.A
 	if count == 0 {
 		return engine.ErrNotFound
 	}
-	return audited(ctx, tx, actor, "demand.campaign.update", id, map[string]any{"request_removed": el.Key})
+	return audited(ctx, tx, actor, "demand.campaign.update", id, campaignRequestRemoved{RequestRemoved: el.Key})
 }
 
 // openCampaignFor: la campagna aperta in cui entra una richiesta nuova del portale, con il campo di raggruppamento.
@@ -144,7 +143,7 @@ func openCampaignFor(ctx context.Context, tx pgx.Tx) (id string, groupField *str
 
 // CampaignPrefill precompila il campo del gruppo di una richiesta che sta nascendo dal portale: se c'è una campagna
 // aperta e la persona è stata invitata per un gruppo, il valore entra nei campi (se la persona non ne ha già scelto uno).
-// fields è la mappa dei campi che il portale sta per scrivere; si chiama prima di creare la richiesta e restituisce la mappa da usare.
+// I campi personalizzati del portale hanno chiavi e tipi definiti da ciascuna organizzazione.
 func CampaignPrefill(ctx context.Context, tx pgx.Tx, memberID string, fields map[string]any) (map[string]any, error) {
 	if memberID == "" {
 		return fields, nil
@@ -243,9 +242,8 @@ func (c *Campaigns) Workshop(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		out.Added = append(out.Added, r.Key)
 	}
 	if len(out.Added) > 0 {
-		if err := audit.Append(ctx, tx, audit.Event{Action: "demand.campaign.update", EntityType: "demand_campaign", EntityID: id,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"workshop_meeting": in.MeetingID, "requests": len(out.Added)}}); err != nil {
+		payload := campaignWorkshop{WorkshopMeeting: in.MeetingID, Requests: len(out.Added)}
+		if err := audited(ctx, tx, actor, "demand.campaign.update", id, payload); err != nil {
 			return nil, err
 		}
 	}

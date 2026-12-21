@@ -121,20 +121,17 @@ func (c *Campaigns) Invite(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		return nil, err
 	}
 	if x.Status == CampaignOpen && !existed {
-		extra := map[string]any{}
+		notice := x.notification("campaign_invite")
 		if g != nil {
 			if l, err := labelsOf(ctx, tx, []string{*g}); err == nil {
-				extra["group"] = l[*g]
+				notice.Group = new(l[*g])
 			}
 		}
-		if err := c.notify(ctx, tx, []string{in.MemberID}, "campaign_invite", x, extra); err != nil {
+		if err := notice.send(ctx, tx, []string{in.MemberID}); err != nil {
 			return nil, err
 		}
 	}
-	payload := map[string]any{"member_id": in.MemberID}
-	if g != nil {
-		payload["group"] = *g
-	}
+	payload := campaignInvite{MemberID: in.MemberID, Group: g}
 	if err := audited(ctx, tx, actor, "demand.campaign.invite", id, payload); err != nil {
 		return nil, err
 	}
@@ -168,7 +165,7 @@ func (c *Campaigns) Uninvite(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if removed == 0 {
 		return engine.ErrNotFound
 	}
-	return audited(ctx, tx, actor, "demand.campaign.invite", id, map[string]any{"removed": memberID})
+	return audited(ctx, tx, actor, "demand.campaign.invite", id, campaignRemoval{Removed: memberID})
 }
 
 // GroupChoice è un valore possibile del campo di raggruppamento.

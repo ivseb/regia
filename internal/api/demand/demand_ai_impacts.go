@@ -95,10 +95,7 @@ type impAIFailed struct {
 // impAIDecide crea gli impatti accettati (anche con un altro tipo di intervento) e scarta gli
 // altri indicati.
 func (s *Server) impAIDecide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Accept  []impAIAccept `json:"accept"`
-		Discard []string      `json:"discard"`
-	}
+	var in impactDecisionInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -125,12 +122,7 @@ func (s *Server) impAIDecide(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	for _, x := range open.Proposals {
 		byID[x.ID] = x
 	}
-	out := struct {
-		Created   []impAICreated      `json:"created"`
-		Failed    []impAIFailed       `json:"failed"`
-		Discarded int                 `json:"discarded"`
-		Proposals []ai.ImpactProposal `json:"proposals"`
-	}{Created: []impAICreated{}, Failed: []impAIFailed{}}
+	out := impactDecisionOut{Created: []impAICreated{}, Failed: []impAIFailed{}}
 	var decided []ai.ImpactDecision
 	done := map[string]bool{}
 	for _, a := range in.Accept {
@@ -178,13 +170,18 @@ func (s *Server) impAIDecide(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		s.AiError(w, r, err)
 		return
 	}
-	out.Proposals = []ai.ImpactProposal{}
-	for _, x := range open.Proposals {
+	out.Proposals = remainingProposals(open.Proposals, done)
+	shared.WriteJSON(w, http.StatusOK, out)
+}
+
+func remainingProposals(proposals []ai.ImpactProposal, done map[string]bool) []ai.ImpactProposal {
+	remaining := []ai.ImpactProposal{}
+	for _, x := range proposals {
 		if !done[x.ID] {
-			out.Proposals = append(out.Proposals, x)
+			remaining = append(remaining, x)
 		}
 	}
-	shared.WriteJSON(w, http.StatusOK, out)
+	return remaining
 }
 
 // impactErrorText è il motivo leggibile per cui un impatto non si è creato (false = errore interno).
@@ -204,9 +201,7 @@ func impactErrorText(err error) (string, bool) {
 // impAIBacktest prova la funzione sulle richieste che hanno già impatti: {"limit": N} (20 se
 // manca, al massimo 100). Risponde con i numeri e il riepilogo testuale.
 func (s *Server) impAIBacktest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Limit int `json:"limit"`
-	}
+	var in impactBacktestInput
 	if r.ContentLength != 0 && !shared.DecodeJSON(w, r, &in) {
 		return
 	}

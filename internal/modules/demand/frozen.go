@@ -48,8 +48,12 @@ func SetFreeze(ctx context.Context, tx pgx.Tx, a engine.Actor, on bool) error {
 	if err := writeFreeze(ctx, tx, a.MemberID, on); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "demand.settings", EntityType: "demand_settings", EntityID: "",
-		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP, Payload: map[string]any{"freeze_after_portfolio": on}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "demand.settings", EntityType: "demand_settings", EntityID: "",
+		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP}, freezeChange{FreezeAfterPortfolio: on})
+}
+
+type freezeChange struct {
+	FreezeAfterPortfolio bool `json:"freeze_after_portfolio"`
 }
 
 // EnsureFreeze accende la scelta se nessuno l'ha mai impostata (un modello di avvio che la porta con sé): chi l'ha
@@ -114,6 +118,6 @@ func (s *Service) contentLock(ctx context.Context, tx pgx.Tx, el *engine.Element
 	if err != nil || !frozen {
 		return err
 	}
-	return engine.InvalidParams(CodeFrozen, "state", map[string]any{"key": el.Key},
+	return engine.InvalidParam(CodeFrozen, "state", "key", el.Key,
 		"la richiesta è in portafoglio: si cambia solo il budget. Per cambiare il perimetro serve una change request del progetto")
 }

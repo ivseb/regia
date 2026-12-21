@@ -43,16 +43,13 @@ func (s *Server) involveRoutes(mux *http.ServeMux) {
 
 // canInvolve lascia passare chi amministra i processi o l'organizzazione.
 func canInvolve(h func(http.ResponseWriter, *http.Request, *auth.Principal)) http.HandlerFunc {
+	checkProcess := shared.Can(rbac.ProcessAdmin, h)
 	return shared.Authed(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-		if p.TenantID == "" {
-			shared.WriteProblem(w, r, http.StatusForbidden, "tenant.required", "nessun tenant attivo")
+		if p.Can(rbac.TenantAdmin) {
+			h(w, r, p)
 			return
 		}
-		if !p.Can(rbac.ProcessAdmin) && !p.Can(rbac.TenantAdmin) {
-			shared.WriteProblemParams(w, r, http.StatusForbidden, "auth.forbidden", "permesso mancante: "+rbac.ProcessAdmin, map[string]any{"perm": rbac.ProcessAdmin})
-			return
-		}
-		h(w, r, p)
+		checkProcess(w, r)
 	})
 }
 
@@ -219,7 +216,7 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	on := "create"
 	if ph := strings.TrimSpace(in.Phase); ph != "" {
 		if !slices.ContainsFunc(pi.Current.Phases, func(x engine.Phase) bool { return x.Name == ph }) {
-			return nil, engine.InvalidParams("validation.involve.phase_unknown", "phase", map[string]any{"phase": ph}, "la fase %q non esiste nel processo", ph)
+			return nil, engine.InvalidParam("validation.involve.phase_unknown", "phase", "phase", ph, "la fase %q non esiste nel processo", ph)
 		}
 		on = "enter:" + ph
 		res.Rule.Phase = ph
@@ -308,12 +305,12 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	}
 	res.Rule.Key, res.Rule.Name, res.Rule.Process, res.Rule.ProcessName, res.Rule.On = ruleKey, rule.Name, pi.Key, pi.Name, on
 
-	payload := map[string]any{"team": teamName, "team_id": teamID, "process": pi.Key, "rule": ruleKey, "version": res.Version, "review": in.Review, "work": in.Work}
+	payload := involvementEvent{Team: teamName, TeamID: teamID, Process: pi.Key, Rule: ruleKey, Version: res.Version, Review: in.Review, Work: in.Work}
 	if res.Review != nil {
-		payload["review_type"] = res.Review.TypeKey
+		payload.ReviewType = &res.Review.TypeKey
 	}
-	err = audit.Append(ctx, tx, audit.Event{Action: "involve.apply", EntityType: "process", EntityID: pi.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
+	err = audit.AppendPayload(ctx, tx, audit.Event{Action: "involve.apply", EntityType: "process", EntityID: pi.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 	return res, err
 }
 

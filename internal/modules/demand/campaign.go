@@ -10,11 +10,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
-	"regia/internal/engine/notify"
 	"regia/internal/modules/demand/internal/campaignsql"
 	"regia/internal/modules/governance"
 	"regia/internal/modules/portfolio"
-	"regia/internal/platform/audit"
 	"regia/internal/platform/rbac"
 )
 
@@ -150,11 +148,6 @@ func parseDay(field, v string) (time.Time, error) {
 	return t, nil
 }
 
-func audited(ctx context.Context, tx pgx.Tx, a engine.Actor, action, id string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "demand_campaign", EntityID: id,
-		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP, Payload: payload})
-}
-
 // checkField: la chiave deve essere quella di un campo definito (o vuota).
 func checkField(ctx context.Context, tx pgx.Tx, field, v string) error {
 	if v == "" {
@@ -165,7 +158,7 @@ func checkField(ctx context.Context, tx pgx.Tx, field, v string) error {
 		return err
 	}
 	if !ok {
-		return engine.InvalidParams("validation.campagna.field_unknown", field, map[string]any{"field": v}, "il campo «%s» non esiste o ha più valori", v)
+		return engine.InvalidParam("validation.campagna.field_unknown", field, "field", v, "il campo «%s» non esiste o ha più valori", v)
 	}
 	return nil
 }
@@ -277,7 +270,7 @@ func (c *Campaigns) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		return nil, err
 	}
 	if taken {
-		return nil, engine.InvalidParams("validation.campagna.year_taken", "fiscal_year_id", map[string]any{"year": fy}, "per l'esercizio %s c'è già una campagna", fy)
+		return nil, engine.InvalidParam("validation.campagna.year_taken", "fiscal_year_id", "year", fy, "per l'esercizio %s c'è già una campagna", fy)
 	}
 	phases := in.Phases
 	if len(phases) == 0 {
@@ -297,7 +290,7 @@ func (c *Campaigns) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if err := c.writePhases(ctx, tx, id, phases); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "demand.campaign.create", id, map[string]any{"title": in.Title, "fiscal_year": fy}); err != nil {
+	if err := audited(ctx, tx, actor, "demand.campaign.create", id, campaignCreated{Title: in.Title, FiscalYear: fy}); err != nil {
 		return nil, err
 	}
 	return c.Get(ctx, tx, actor, id)
@@ -316,7 +309,7 @@ func (c *Campaigns) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		return nil, engine.InvalidCode("validation.campagna.closed", "status", "la campagna è chiusa: non si modifica più")
 	}
 	q := campaignsql.New(tx)
-	changed := map[string]any{}
+	var changed campaignChanges
 	if in.Title != nil {
 		t := strings.TrimSpace(*in.Title)
 		if t == "" {
@@ -328,20 +321,15 @@ func (c *Campaigns) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		if err := q.SetTitle(ctx, campaignsql.SetTitleParams{ID: id, Title: t}); err != nil {
 			return nil, err
 		}
-		changed["title"] = t
+		changed.Title = &t
 	}
-	for _, f := range []struct {
-		name string
-		v    *string
-	}{{"group_field", in.GroupField}, {"subgroup_field", in.SubgroupField}} {
-		if f.v == nil {
-			continue
-		}
-		v := strings.TrimSpace(*f.v)
-		if err := setCampaignGroupField(ctx, tx, id, f.name, v); err != nil {
-			return nil, err
-		}
-		changed[f.name] = v
+	changed.GroupField, err = setCampaignGroupField(ctx, tx, id, "group_field", in.GroupField)
+	if err != nil {
+		return nil, err
+	}
+	changed.SubgroupField, err = setCampaignGroupField(ctx, tx, id, "subgroup_field", in.SubgroupField)
+	if err != nil {
+		return nil, err
 	}
 	if in.Note != nil {
 		if len(*in.Note) > 2000 {
@@ -350,7 +338,7 @@ func (c *Campaigns) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		if err := q.SetNote(ctx, campaignsql.SetNoteParams{ID: id, Note: strings.TrimSpace(*in.Note)}); err != nil {
 			return nil, err
 		}
-		changed["note"] = true
+		changed.Note = true
 	}
 	if in.Phases != nil {
 		ph, err := normPhases(*in.Phases)
@@ -363,9 +351,9 @@ func (c *Campaigns) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		if err := q.TouchCampaign(ctx, id); err != nil {
 			return nil, err
 		}
-		changed["phases"] = len(ph)
+		changed.Phases = new(len(ph))
 	}
-	if len(changed) > 0 {
+	if changed != (campaignChanges{}) {
 		if err := audited(ctx, tx, actor, "demand.campaign.update", id, changed); err != nil {
 			return nil, err
 		}
@@ -373,15 +361,19 @@ func (c *Campaigns) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	return c.Get(ctx, tx, actor, id)
 }
 
-func setCampaignGroupField(ctx context.Context, tx pgx.Tx, id, field, value string) error {
+func setCampaignGroupField(ctx context.Context, tx pgx.Tx, id, field string, input *string) (*string, error) {
+	if input == nil {
+		return nil, nil
+	}
+	value := strings.TrimSpace(*input)
 	if err := checkField(ctx, tx, field, value); err != nil {
-		return err
+		return nil, err
 	}
 	q := campaignsql.New(tx)
 	if field == "group_field" {
-		return q.SetGroupField(ctx, campaignsql.SetGroupFieldParams{ID: id, GroupField: value})
+		return &value, q.SetGroupField(ctx, campaignsql.SetGroupFieldParams{ID: id, GroupField: value})
 	}
-	return q.SetSubgroupField(ctx, campaignsql.SetSubgroupFieldParams{ID: id, SubgroupField: value})
+	return &value, q.SetSubgroupField(ctx, campaignsql.SetSubgroupFieldParams{ID: id, SubgroupField: value})
 }
 
 func campaignFromRow(r campaignsql.GetCampaignRow) *Campaign {
@@ -529,30 +521,11 @@ func (c *Campaigns) Open(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	if err != nil {
 		return nil, err
 	}
-	if err := c.notify(ctx, tx, who, "campaign_open", cur, nil); err != nil {
+	if err := cur.notification("campaign_open").send(ctx, tx, who); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "demand.campaign.open", id, map[string]any{"invited": len(who)}); err != nil {
+	if err := audited(ctx, tx, actor, "demand.campaign.open", id, campaignOpened{Invited: len(who)}); err != nil {
 		return nil, err
 	}
 	return c.Get(ctx, tx, actor, id)
-}
-
-// notify scrive l'avviso a chi indicato, sul canale delle notifiche (KindProject, evento campaign_*).
-func (c *Campaigns) notify(ctx context.Context, tx pgx.Tx, members []string, event string, x *Campaign, extra map[string]any) error {
-	if len(members) == 0 {
-		return nil
-	}
-	p := map[string]any{"event": event, "campaign_id": x.ID, "campaign": x.Title, "year": x.FiscalYear}
-	if x.CurrentPhase != nil {
-		p["phase"] = x.CurrentPhase.Label
-		if x.CurrentPhase.EndsOn != nil {
-			p["until"] = *x.CurrentPhase.EndsOn
-		}
-	}
-	for k, v := range extra {
-		p[k] = v
-	}
-	_, err := notify.EmitDirect(ctx, tx, notify.KindProject, members, p)
-	return err
 }

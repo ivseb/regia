@@ -203,11 +203,12 @@ func (d Data) clears(name string) bool { return slices.Contains(d.Clear, name) }
 
 // NewRequest è una nuova business request.
 type NewRequest struct {
-	Title           string         `json:"title"`
-	Description     string         `json:"description"`
-	SponsorID       string         `json:"sponsor_id"`
-	BusinessOwnerID string         `json:"business_owner_id"`
-	Fields          map[string]any `json:"fields"`
+	Title           string `json:"title"`
+	Description     string `json:"description"`
+	SponsorID       string `json:"sponsor_id"`
+	BusinessOwnerID string `json:"business_owner_id"`
+	// I campi personalizzati e i loro tipi sono definiti dall’organizzazione.
+	Fields map[string]any `json:"fields"`
 	// UnitID: l'unità responsabile della richiesta. Chi modifica solo per incarico su unità la sceglie tra
 	// quelle che RequestUnits gli dà; chi modifica sull'organizzazione può lasciarla vuota.
 	UnitID string `json:"unit_id"`

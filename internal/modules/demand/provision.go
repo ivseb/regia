@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval"
 	"regia/internal/modules/demand/internal/requestsql"
 	"regia/internal/platform/db"
 )
@@ -42,22 +43,22 @@ var roles = []struct{ key, name string }{
 	{"compliance", "Compliance"},
 }
 
-func i64(v int64) *int64 { return &v }
-
-// Soglie di default decise il 2026-11-24 (demand.md §16): fino a 50k lo sponsor,
-// fino a 250k anche il PMO, oltre anche il comitato investimenti. Importi in centesimi.
-func defaultPolicy() map[string]any {
-	sponsor := map[string]any{"approvers": []map[string]string{{"role": "sponsor"}}}
-	pmo := map[string]any{"approvers": []map[string]string{{"role": "pmo"}}}
-	committee := map[string]any{"approvers": []map[string]string{{"body": "investment_committee"}}}
-	return map[string]any{
-		"outcomes": map[string]string{"approve": "Pianificazione", "reject": "Respinta", "defer": "Prioritizzazione"},
-		"rules": []map[string]any{
-			{"when": map[string]any{"amount_lte": i64(5_000_000)}, "steps": []any{sponsor}},
-			{"when": map[string]any{"amount_lte": i64(25_000_000)}, "steps": []any{sponsor, pmo}},
-			{"when": map[string]any{}, "steps": []any{sponsor, pmo, committee}},
-		},
+// Le soglie sono in centesimi. Vince la prima regola applicabile, quindi la
+// regola senza soglia deve rimanere per ultima.
+func defaultPolicy() approval.Policy {
+	sponsor := approval.Step{Approvers: []approval.Approver{{Role: "sponsor"}}}
+	pmo := approval.Step{Approvers: []approval.Approver{{Role: "pmo"}}}
+	committee := approval.Step{Approvers: []approval.Approver{{Body: "investment_committee"}}}
+	var policy approval.Policy
+	policy.Outcomes.Approve = "Pianificazione"
+	policy.Outcomes.Reject = "Respinta"
+	policy.Outcomes.Defer = "Prioritizzazione"
+	policy.Rules = []approval.Rule{
+		{When: approval.When{AmountLTE: new(int64(5_000_000))}, Steps: []approval.Step{sponsor}},
+		{When: approval.When{AmountLTE: new(int64(25_000_000))}, Steps: []approval.Step{sponsor, pmo}},
+		{Steps: []approval.Step{sponsor, pmo, committee}},
 	}
+	return policy
 }
 
 // urgencyHelp è il criterio per scegliere l'urgenza (si vede nel modulo del portale).
@@ -77,53 +78,37 @@ const (
 // adminMemberID entra nei gruppi Demand management e PMO e nel comitato, così il tenant
 // è utilizzabile subito; l'amministratore li ridistribuisce poi alle persone giuste.
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	return provision(ctx, tx, adminMemberID, starterProcess)
+	return provision(ctx, tx, adminMemberID, nil)
 }
 
 // ProvisionNew è Provision per le organizzazioni create da ora: il processo di partenza chiede, per inviare
 // la richiesta, la descrizione del bisogno e l'unità richiedente (due controlli sul passaggio «Invia»).
 // Le organizzazioni esistenti restano come sono: il loro processo non cambia in silenzio.
 func ProvisionNew(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	b, err := newStarter()
-	if err != nil {
-		return err
-	}
-	return provision(ctx, tx, adminMemberID, b)
+	return provision(ctx, tx, adminMemberID, requireSubmissionDetails)
 }
 
-// newStarter è il pacchetto di partenza con i due controlli sull'invio.
-func newStarter() ([]byte, error) {
-	var b map[string]any
-	if err := json.Unmarshal(starterProcess, &b); err != nil {
-		return nil, err
-	}
-	def, _ := b["definition"].(map[string]any)
-	if def == nil {
-		return nil, fmt.Errorf("pacchetto di partenza del demand: manca la definizione")
-	}
-	gates, _ := def["gates"].([]any)
-	def["gates"] = append(gates,
-		map[string]any{"key": "descrizione", "name": "Descrizione del bisogno", "condition": "description: presente",
-			"message": "serve la descrizione del bisogno prima dell'invio"},
-		map[string]any{"key": "unita_richiedente", "name": "Unità richiedente", "condition": "unit: presente",
-			"message": "serve l'unità richiedente prima dell'invio"})
-	trs, _ := def["transitions"].([]any)
-	for _, x := range trs {
-		if t, _ := x.(map[string]any); t != nil && t["label"] == "Invia" {
-			t["gates"] = []any{"descrizione", "unita_richiedente"}
+func requireSubmissionDetails(w *engine.Workflow) {
+	description := engine.Gate{Key: "descrizione", Name: "Descrizione del bisogno", Condition: "description: presente",
+		Message: "serve la descrizione del bisogno prima dell'invio"}
+	unit := engine.Gate{Key: "unita_richiedente", Name: "Unità richiedente", Condition: "unit: presente",
+		Message: "serve l'unità richiedente prima dell'invio"}
+	w.Gates = append(w.Gates, description, unit)
+	for i, transition := range w.Transitions {
+		if transition.Label == "Invia" {
+			w.Transitions[i].Gates = []string{description.Key, unit.Key}
 		}
 	}
-	return json.Marshal(b)
 }
 
-func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, starter []byte) error {
+func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, configure func(*engine.Workflow)) error {
 	q := requestsql.New(tx)
 	exists, err := q.HasType(ctx, TypeKey)
 	if err != nil {
 		return err
 	}
 	if exists {
-		return ensureProcess(ctx, tx, adminMemberID, starter)
+		return ensureProcess(ctx, tx, adminMemberID, configure)
 	}
 	stateSet := db.NewID()
 	if err := q.CreateStateSet(ctx, stateSet); err != nil {
@@ -141,7 +126,7 @@ func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, starter []b
 	if err := createDemandSpace(ctx, q, typeID, adminMemberID); err != nil {
 		return err
 	}
-	return ensureProcess(ctx, tx, adminMemberID, starter)
+	return ensureProcess(ctx, tx, adminMemberID, configure)
 }
 
 func createExampleFields(ctx context.Context, q *requestsql.Queries, typeID string) error {
@@ -234,7 +219,7 @@ func createDemandSpace(ctx context.Context, q *requestsql.Queries, typeID, admin
 // ensureProcess importa e pubblica il pacchetto di partenza se il tipo non ha ancora
 // processi. Per i tenant creati prima del motore di processo (workflow nel codice)
 // porta anche le richieste esistenti sulla versione 1 e stacca il vecchio workflow.
-func ensureProcess(ctx context.Context, tx pgx.Tx, adminMemberID string, starter []byte) error {
+func ensureProcess(ctx context.Context, tx pgx.Tx, adminMemberID string, configure func(*engine.Workflow)) error {
 	q := requestsql.New(tx)
 	t, err := q.TypeProcess(ctx, TypeKey)
 	if err != nil {
@@ -246,9 +231,12 @@ func ensureProcess(ctx context.Context, tx pgx.Tx, adminMemberID string, starter
 	if err := q.EnsureCompliance(ctx, db.NewID()); err != nil {
 		return err
 	}
-	b, err := engine.ParseBundle(starter)
+	b, err := engine.ParseBundle(starterProcess)
 	if err != nil {
 		return err
+	}
+	if configure != nil {
+		configure(b.Definition)
 	}
 	// Il provisioning avviene come amministratore del tenant. Il pacchetto usa solo
 	// condizioni (nessun controllo dei moduli), quindi basta un motore senza registrazioni.

@@ -2,6 +2,8 @@ package audit
 
 import (
 	"context"
+	"encoding/json"
+	"maps"
 	"net/netip"
 
 	"github.com/jackc/pgx/v5"
@@ -22,56 +24,70 @@ type Event struct {
 // o a quella di piattaforma se la transazione non ha tenant.
 // Regola GDPR: nel payload solo identificativi, mai dati personali in chiaro.
 func Append(ctx context.Context, tx pgx.Tx, e Event) error {
+	if e.Payload == nil {
+		return AppendPayload(ctx, tx, e, struct{}{})
+	}
+	return AppendPayload(ctx, tx, e, e.Payload)
+}
+
+// AppendPayload registra i dati tipizzati dell'azione insieme ai metadati
+// dell'evento. Il valore passato separatamente sostituisce Event.Payload.
+func AppendPayload(ctx context.Context, tx pgx.Tx, e Event, value any) error {
+	payload, err := eventPayload(ctx, value)
+	if err != nil {
+		return err
+	}
 	var ip any
 	if e.IP.IsValid() {
 		ip = e.IP.String()
 	}
-	payload := e.Payload
-	if payload == nil {
-		payload = map[string]any{}
-	}
-	if extra := Extra(ctx); len(extra) > 0 {
-		// Ripristino: l'evento dice da quale evento (o versione) è partito.
-		p := make(map[string]any, len(payload)+len(extra))
-		for k, v := range payload {
-			p[k] = v
-		}
-		for k, v := range extra {
-			p[k] = v
-		}
-		payload = p
-	}
-	if id := APIToken(ctx); id != "" {
-		// Richiesta fatta con un token API: l'evento dice quale (copia, la mappa è del chiamante).
-		p := make(map[string]any, len(payload)+1)
-		for k, v := range payload {
-			p[k] = v
-		}
-		p["api_token"] = id
-		payload = p
-	}
-	if id := OAuthGrant(ctx); id != "" {
-		// Richiesta fatta con un access token OAuth (server MCP): l'evento dice di quale consenso.
-		p := make(map[string]any, len(payload)+1)
-		for k, v := range payload {
-			p[k] = v
-		}
-		p["oauth_grant"] = id
-		payload = p
-	}
-	if id := Impersonator(ctx); id != "" {
-		// Richiesta fatta da un amministratore che simula la persona (auth/impersonate.go): l'evento
-		// resta a nome della persona simulata e dice chi c'era davvero (l'id del membro).
-		p := make(map[string]any, len(payload)+1)
-		for k, v := range payload {
-			p[k] = v
-		}
-		p["impersonated_by"] = id
-		payload = p
-	}
-	_, err := tx.Exec(ctx, "select audit_append($1, $2, $3, $4, $5, $6, $7)",
+	_, err = tx.Exec(ctx, "select audit_append($1, $2, $3, $4, $5, $6, $7)",
 		e.Action, e.EntityType, sqlval.Nullable(e.EntityID), payload, sqlval.Nullable(e.ActorAccountID), sqlval.Nullable(e.ActorMemberID), ip)
 	return err
+}
+
+// Le chiavi aggiunte dal contesto dipendono dalla richiesta. Solo in quel
+// caso serve un oggetto modificabile. I dati del chiamante restano intatti.
+func eventPayload(ctx context.Context, value any) (any, error) {
+	extra, token, grant, actor := Extra(ctx), APIToken(ctx), OAuthGrant(ctx), Impersonator(ctx)
+	if value == nil {
+		value = struct{}{}
+	}
+	if len(extra) == 0 && token == "" && grant == "" && actor == "" {
+		return value, nil
+	}
+	var payload map[string]any
+	if data, ok := value.(map[string]any); ok {
+		payload = maps.Clone(data)
+	} else {
+		// Conserva la precisione degli interi oltre i 53 bit durante l'unione.
+		b, err := json.Marshal(value)
+		if err != nil {
+			return nil, err
+		}
+		var fields map[string]json.RawMessage
+		if err = json.Unmarshal(b, &fields); err != nil {
+			return nil, err
+		}
+		payload = make(map[string]any, len(fields)+len(extra))
+		for k, v := range fields {
+			payload[k] = v
+		}
+	}
+	if payload == nil {
+		payload = make(map[string]any)
+	}
+	maps.Copy(payload, extra)
+	if token != "" {
+		payload["api_token"] = token
+	}
+	if grant != "" {
+		payload["oauth_grant"] = grant
+	}
+	if actor != "" {
+		payload["impersonated_by"] = actor
+	}
+	return payload, nil
 }
 
 // LockChain prende il lock della catena di audit del tenant (lo stesso di audit_append), fino alla

@@ -113,10 +113,9 @@ func (c *Campaigns) Close(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 	}); err != nil {
 		return nil, err
 	}
-	payload := map[string]any{"baseline_id": b.ID, "requests": b.Items, "inside": b.InsideItems, "total_cents": b.TotalCents,
-		"moved": len(res.Moved), "skipped": len(res.Skipped)}
-	if early {
-		payload["early"] = true
+	payload := campaignClosed{
+		campaignBaseline: b.auditData(), Inside: b.InsideItems,
+		Moved: len(res.Moved), Skipped: len(res.Skipped), Early: early,
 	}
 	if err := audited(ctx, tx, actor, "demand.campaign.close", id, payload); err != nil {
 		return nil, err
@@ -220,7 +219,7 @@ func (c *Campaigns) TakeBaseline(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return nil, err
 		}
 	}
-	if err := audited(ctx, tx, actor, "demand.campaign.baseline", id, map[string]any{"baseline_id": b.ID, "requests": b.Items, "total_cents": b.TotalCents}); err != nil {
+	if err := audited(ctx, tx, actor, "demand.campaign.baseline", id, b.auditData()); err != nil {
 		return nil, err
 	}
 	return b, nil

@@ -33,9 +33,7 @@ func (s *Server) budgetTabRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) setBudgetCheck(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Mode string `json:"mode"`
-	}
+	var in budgetCheckInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}

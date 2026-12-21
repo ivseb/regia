@@ -105,6 +105,11 @@ func plannedByImpacts(ctx context.Context, tx pgx.Tx, requestID string) (bool, e
 	return requestsql.New(tx).PlannedByImpacts(ctx, requestID)
 }
 
+type periodChange struct {
+	Start string `json:"start"`
+	End   string `json:"end"`
+}
+
 // writePeriod scrive la finestra della richiesta dai due trimestri e lo lascia nella storia.
 func (s *Service) writePeriod(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, d Data) error {
 	if !d.periodChanges(el) {
@@ -119,13 +124,13 @@ func (s *Service) writePeriod(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			"le date della richiesta vengono dal piano degli impatti: si spostano dal piano")
 	}
 	var start, end *time.Time
-	payload := map[string]any{"start": "", "end": ""}
+	var payload periodChange
 	if *d.PeriodFrom != "" {
 		from, _ := parseQuarter(*d.PeriodFrom)
 		to, _ := parseQuarter(*d.PeriodTo)
 		a, b := from.start(), to.end()
 		start, end = &a, &b
-		payload = map[string]any{"start": a.Format(time.DateOnly), "end": b.Format(time.DateOnly)}
+		payload = periodChange{Start: a.Format(time.DateOnly), End: b.Format(time.DateOnly)}
 	}
 	if err := requestsql.New(tx).WritePeriod(ctx, requestsql.WritePeriodParams{
 		ID: el.ID, StartAt: start, DueAt: end, UpdatedBy: optionalString(actor.MemberID),
