@@ -175,15 +175,18 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
-      - name: Postgres 18 per i test di integrazione
+      - name: Postgres 16 per il catalogo e 18 per i test di integrazione
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -yq --no-install-recommends postgresql-18 postgresql-18-pgvector
+          sudo apt-get install -yq --no-install-recommends postgresql-16 postgresql-18 postgresql-18-pgvector
           echo "REGIA_PG_BIN=/usr/lib/postgresql/18/bin" >> "$GITHUB_ENV"
           /usr/lib/postgresql/18/bin/postgres --version
           /usr/lib/postgresql/18/bin/pg_dump --version
+
+      - name: Catalogo aggiornato rispetto alle migrazioni
+        run: make schema-check REGIA_PG_BIN=/usr/lib/postgresql/16/bin
 
       - name: Vet (con e senza gli strumenti di sviluppo)
         run: |
