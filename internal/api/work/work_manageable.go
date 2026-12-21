@@ -65,7 +65,7 @@ func (s *Server) workSetLabels(w http.ResponseWriter, r *http.Request, p *auth.P
 func (s *Server) workLabelList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Work.Labels(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsDTO[work.LabelUse]{Items: items}, err
 	})
 }
 
@@ -114,7 +114,7 @@ func (s *Server) workMoveSpace(w http.ResponseWriter, r *http.Request, p *auth.P
 func (s *Server) workTypeChoices(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Work.TypeChoices(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return map[string]any{"items": items}, err
+		return itemsDTO[work.TypeChoice]{Items: items}, err
 	})
 }
 
@@ -201,9 +201,9 @@ func (s *Server) watchersAdd(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if err := notify.Watch(ctx, tx, el.ID, in.MemberID, true); err != nil {
 			return nil, err
 		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: "element.watcher_add", EntityType: el.TypeKey, EntityID: el.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"key": el.Key, "member_id": in.MemberID}}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "element.watcher_add", EntityType: el.TypeKey, EntityID: el.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+			watcherAddAuditDTO{Key: el.Key, MemberID: in.MemberID}); err != nil {
 			return nil, err
 		}
 		return s.watchersView(r, tx, actor, el)
@@ -235,9 +235,9 @@ func (s *Server) watchersRemove(w http.ResponseWriter, r *http.Request, p *auth.
 		if err := notify.Watch(ctx, tx, el.ID, member, false); err != nil {
 			return nil, err
 		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: "element.watcher_remove", EntityType: el.TypeKey, EntityID: el.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"key": el.Key, "member_id": member, "self": member == p.MemberID}}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "element.watcher_remove", EntityType: el.TypeKey, EntityID: el.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+			watcherRemoveAuditDTO{Key: el.Key, MemberID: member, Self: member == p.MemberID}); err != nil {
 			return nil, err
 		}
 		return s.watchersView(r, tx, actor, el)

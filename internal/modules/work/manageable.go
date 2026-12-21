@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/work/internal/boardsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
@@ -46,23 +47,21 @@ func (s *Service) SetDue(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if same {
 		return el, nil
 	}
-	if _, err := tx.Exec(ctx, `update elements set due_at = $2, version = version + 1, updated_by = $3 where id = $1`,
-		el.ID, at, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := boardsql.New(tx).SetDue(ctx, boardsql.SetDueParams{ID: el.ID, DueAt: at, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	var added, removed any
+	var added, removed any // nil = nessuna data da una parte: la storia registra null
 	if at != nil {
-		added = map[string]any{"date": at.Format("2006-01-02")}
+		added = dateDTO{Date: at.Format("2006-01-02")}
 	}
 	if el.DueAt != nil {
-		removed = map[string]any{"date": el.DueAt.UTC().Format("2006-01-02")}
+		removed = dateDTO{Date: el.DueAt.UTC().Format("2006-01-02")}
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "due", added, removed); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "element.due", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"key": el.Key, "due": due}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "element.due", EntityType: el.TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, dueAuditDTO{Key: el.Key, Due: due}); err != nil {
 		return nil, err
 	}
 	return s.eng.Get(ctx, tx, actor, el.ID)
@@ -91,11 +90,7 @@ func (s *Service) LabelsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if out.Labels == nil {
 		out.Labels = []engine.Tag{}
 	}
-	rows, err := tx.Query(ctx, `select name from tags where owner_id is null order by lower(name) limit 300`)
-	if err != nil {
-		return nil, err
-	}
-	if out.Suggestions, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+	if out.Suggestions, err = boardsql.New(tx).SharedTagNames(ctx); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -115,9 +110,9 @@ func (s *Service) SetLabels(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	if desc != "" {
-		if err := audit.Append(ctx, tx, audit.Event{Action: "element.labels", EntityType: el.TypeKey, EntityID: el.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"key": el.Key, "add": add, "remove": remove}}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "element.labels", EntityType: el.TypeKey, EntityID: el.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+			labelsAuditDTO{Key: el.Key, Add: add, Remove: remove}); err != nil {
 			return nil, err
 		}
 	}
@@ -144,18 +139,15 @@ func (s *Service) Labels(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]
 	if err := requireAdmin(actor); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select t.id::text, t.name, coalesce(t.color, ''),
-		(select count(*) from element_tags et join elements e on e.tenant_id = et.tenant_id and e.id = et.element_id and e.deleted_at is null
-		  where et.tag_id = t.id)::int
-		from tags t where t.owner_id is null order by lower(t.name)`)
+	rows, err := boardsql.New(tx).LabelUses(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[LabelUse])
-	if out == nil {
-		out = []LabelUse{}
+	out := make([]LabelUse, len(rows))
+	for i, r := range rows {
+		out[i] = LabelUse{ID: r.ID, Name: r.Name, Color: r.Color, Uses: int(r.Uses)}
 	}
-	return out, err
+	return out, nil
 }
 
 // RenameLabel cambia il nome di un'etichetta: vale in tutti gli elementi che la portano.
@@ -170,23 +162,23 @@ func (s *Service) RenameLabel(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if len([]rune(name)) > 50 {
 		return nil, engine.TooLong("name", 50, "etichetta troppo lunga (massimo 50 caratteri)")
 	}
-	var old string
-	if err := tx.QueryRow(ctx, `select name from tags where id::text = $1 and owner_id is null`, id).Scan(&old); err != nil {
+	q := boardsql.New(tx)
+	old, err := q.SharedTagName(ctx, id)
+	if err != nil {
 		return nil, engine.NotFound("id", "label", "etichetta inesistente")
 	}
-	var clash bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from tags where owner_id is null and lower(name) = lower($1) and id::text <> $2)`, name, id).Scan(&clash); err != nil {
+	clash, err := q.SharedTagNameTaken(ctx, boardsql.SharedTagNameTakenParams{Name: name, ID: id})
+	if err != nil {
 		return nil, err
 	}
 	if clash {
 		return nil, engine.InvalidParams("validation.work.label_exists", "name", map[string]any{"name": name}, "esiste già un'etichetta «%s»", name)
 	}
-	if _, err := tx.Exec(ctx, `update tags set name = $2 where id::text = $1`, id, name); err != nil {
+	if err := q.RenameTag(ctx, boardsql.RenameTagParams{ID: id, Name: name}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "work.label_rename", EntityType: "tag", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"from": old, "to": name}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "work.label_rename", EntityType: "tag", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, labelRenameAuditDTO{From: old, To: name}); err != nil {
 		return nil, err
 	}
 	list, err := s.Labels(ctx, tx, actor)
@@ -206,20 +198,20 @@ func (s *Service) DeleteLabel(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err := requireAdmin(actor); err != nil {
 		return err
 	}
-	var name string
-	if err := tx.QueryRow(ctx, `select name from tags where id::text = $1 and owner_id is null`, id).Scan(&name); err != nil {
+	q := boardsql.New(tx)
+	name, err := q.SharedTagName(ctx, id)
+	if err != nil {
 		return engine.NotFound("id", "label", "etichetta inesistente")
 	}
-	tag, err := tx.Exec(ctx, `delete from element_tags where tag_id::text = $1`, id)
+	uses, err := q.DeleteElementTags(ctx, id)
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `delete from tags where id::text = $1 and owner_id is null`, id); err != nil {
+	if err := q.DeleteSharedTag(ctx, id); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "work.label_delete", EntityType: "tag", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"name": name, "uses": tag.RowsAffected()}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "work.label_delete", EntityType: "tag", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, labelDeleteAuditDTO{Name: name, Uses: uses})
 }
 
 // ---------------------------------------------------------------------------
@@ -250,16 +242,13 @@ func (s *Service) DeletionOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, engine.InvalidParams("validation.work.element_type_only", "element", map[string]any{"types": expandTypes(ctx, tx, []string{anyWork})}, "operazione possibile solo sul lavoro dei team")
 	}
 	out := &DeleteInfo{Allowed: engine.WritesOn(actor, el.UnitID, el.SharedWrite)}
-	if err := tx.QueryRow(ctx, `select (select count(*) from elements where parent_id = $1 and deleted_at is null)::int,
-		coalesce((select sum(minutes) from work_logs where element_id = $1), 0)::int,
-		(select count(*) from relations where (source_id = $1 or target_id = $1) and type_id <> (select id from relation_types where key = 'planned_in'))::int`, el.ID).
-		Scan(&out.Children, &out.Minutes, &out.Links); err != nil {
+	facts, err := boardsql.New(tx).DeletionFacts(ctx, el.ID)
+	if err != nil {
 		return nil, err
 	}
+	out.Children, out.Minutes, out.Links = int(facts.Children), int(facts.Minutes), int(facts.Links)
 	if sp, err := currentSprint(ctx, tx, el.ID); err == nil && sp != "" {
-		if r, ok := elementRef(ctx, tx, sp).(map[string]any); ok {
-			out.Sprint, _ = r["key"].(string)
-		}
+		out.Sprint = keyOfElement(ctx, tx, sp)
 	}
 	switch {
 	case out.Children > 0:
@@ -292,15 +281,7 @@ type MoveInfo struct {
 
 // descendants: l'elemento e tutti i suoi figli, dal più vicino al più lontano.
 func descendants(ctx context.Context, tx pgx.Tx, id string) ([]string, error) {
-	rows, err := tx.Query(ctx, `with recursive t as (
-			select id, 0 as d from elements where id = $1
-			union all
-			select c.id, t.d + 1 from elements c join t on c.parent_id = t.id where c.deleted_at is null and t.d < 10)
-		select e.id::text from t join elements e on e.id = t.id order by t.d, e.number`, id)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return boardsql.New(tx).Descendants(ctx, id)
 }
 
 // MoveOptions elenca gli spazi dei team in cui la persona può scrivere e che ammettono il tipo
@@ -318,14 +299,10 @@ func (s *Service) MoveOptions(ctx context.Context, tx pgx.Tx, who engine.Actor, 
 	}
 	out := &MoveInfo{Targets: []MoveTarget{}, Children: len(ids) - 1, Space: el.SpaceKey}
 	if el.ParentID != nil {
-		if r, ok := elementRef(ctx, tx, *el.ParentID).(map[string]any); ok {
-			out.Parent, _ = r["key"].(string)
-		}
+		out.Parent = keyOfElement(ctx, tx, *el.ParentID)
 	}
 	if sp, err := currentSprint(ctx, tx, el.ID); err == nil && sp != "" {
-		if r, ok := elementRef(ctx, tx, sp).(map[string]any); ok {
-			out.Sprint, _ = r["key"].(string)
-		}
+		out.Sprint = keyOfElement(ctx, tx, sp)
 	}
 	spaces, _, err := s.Spaces(ctx, tx, actor)
 	if err != nil {
@@ -352,13 +329,7 @@ func (s *Service) MoveOptions(ctx context.Context, tx pgx.Tx, who engine.Actor, 
 
 // typesMissingIn: i tipi degli elementi indicati che lo spazio non ammette.
 func typesMissingIn(ctx context.Context, tx pgx.Tx, spaceID string, ids []string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select distinct t.name from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where e.id::text = any($2) and not exists (select 1 from space_types st where st.space_id = $1 and st.type_id = e.type_id)
-		order by t.name`, spaceID, ids)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return boardsql.New(tx).TypesMissingIn(ctx, boardsql.TypesMissingInParams{SpaceID: spaceID, Ids: ids})
 }
 
 // MoveToSpace sposta l'elemento (con i figli) nello spazio di un altro team.
@@ -415,8 +386,9 @@ func (s *Service) MoveToSpace(ctx context.Context, tx pgx.Tx, who engine.Actor, 
 		return nil, err
 	}
 	// Staccare dall'epica o dalla story di prima, e dagli sprint.
+	q := boardsql.New(tx)
 	if el.ParentID != nil {
-		if _, err := tx.Exec(ctx, `update elements set parent_id = null where id = $1`, el.ID); err != nil {
+		if err := q.DetachParent(ctx, el.ID); err != nil {
 			return nil, err
 		}
 		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "parent", nil, elementRef(ctx, tx, *el.ParentID)); err != nil {
@@ -431,7 +403,7 @@ func (s *Service) MoveToSpace(ctx context.Context, tx pgx.Tx, who engine.Actor, 
 		if cur, err := currentSprint(ctx, tx, b.ID); err != nil {
 			return nil, err
 		} else if cur != "" {
-			if _, err := tx.Exec(ctx, `delete from relations where source_id = $1 and type_id = $2`, b.ID, plannedID); err != nil {
+			if err := q.ClearPlannedIn(ctx, boardsql.ClearPlannedInParams{SourceID: b.ID, TypeID: plannedID}); err != nil {
 				return nil, err
 			}
 			if err := engine.AddActivity(ctx, tx, b.ID, actor.MemberID, "work", "sprint", nil, elementRef(ctx, tx, cur)); err != nil {
@@ -442,8 +414,8 @@ func (s *Service) MoveToSpace(ctx context.Context, tx pgx.Tx, who engine.Actor, 
 	// Numeri nuovi, nello stesso ordine di prima. I tipi con prefisso proprio restano nella loro fascia riservata.
 	var plain, aux int64
 	for _, b := range before {
-		var prefixed bool
-		if err := tx.QueryRow(ctx, `select ref_prefix is not null from element_types where id = $1`, b.TypeID).Scan(&prefixed); err != nil {
+		prefixed, err := q.TypeHasPrefix(ctx, b.TypeID)
+		if err != nil {
 			return nil, err
 		}
 		if prefixed {
@@ -452,15 +424,15 @@ func (s *Service) MoveToSpace(ctx context.Context, tx pgx.Tx, who engine.Actor, 
 			plain++
 		}
 	}
-	var nextPlain, nextAux int64
-	if err := tx.QueryRow(ctx, `update spaces set next_number = next_number + $2, next_aux_number = next_aux_number + $3 where id = $1
-		returning next_number - $2, next_aux_number - $3`, sp.ID, plain, aux).Scan(&nextPlain, &nextAux); err != nil {
+	next, err := q.ReserveNumbers(ctx, boardsql.ReserveNumbersParams{ID: sp.ID, Plain: plain, Aux: aux})
+	if err != nil {
 		return nil, err
 	}
+	nextPlain, nextAux := next.NextPlain, next.NextAux
 	oldKeys := map[string]string{}
 	for _, b := range before {
-		var prefixed bool
-		if err := tx.QueryRow(ctx, `select ref_prefix is not null from element_types where id = $1`, b.TypeID).Scan(&prefixed); err != nil {
+		prefixed, err := q.TypeHasPrefix(ctx, b.TypeID)
+		if err != nil {
 			return nil, err
 		}
 		n := nextPlain
@@ -470,8 +442,7 @@ func (s *Service) MoveToSpace(ctx context.Context, tx pgx.Tx, who engine.Actor, 
 		} else {
 			nextPlain++
 		}
-		if _, err := tx.Exec(ctx, `update elements set space_id = $2, number = $3, rank = null, version = version + 1, updated_by = $4 where id = $1`,
-			b.ID, sp.ID, n, sqlval.Nullable(actor.MemberID)); err != nil {
+		if err := q.MoveElementToSpace(ctx, boardsql.MoveElementToSpaceParams{ID: b.ID, SpaceID: sp.ID, Number: n, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return nil, err
 		}
 		oldKeys[b.ID] = b.Key
@@ -488,7 +459,7 @@ func (s *Service) MoveToSpace(ctx context.Context, tx pgx.Tx, who engine.Actor, 
 			return nil, err
 		}
 		if err := engine.AddActivity(ctx, tx, b.ID, actor.MemberID, "work", "space",
-			map[string]any{"space": sp.Key, "key": after.Key}, map[string]any{"space": b.SpaceKey, "key": oldKeys[b.ID]}); err != nil {
+			spaceKeyDTO{Space: sp.Key, Key: after.Key}, spaceKeyDTO{Space: b.SpaceKey, Key: oldKeys[b.ID]}); err != nil {
 			return nil, err
 		}
 	}
@@ -496,9 +467,9 @@ func (s *Service) MoveToSpace(ctx context.Context, tx pgx.Tx, who engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "element.move_space", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"from_key": el.Key, "to_key": fresh.Key, "from": el.SpaceKey, "to": sp.Key, "moved": len(ids)}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "element.move_space", EntityType: el.TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		moveSpaceAuditDTO{FromKey: el.Key, ToKey: fresh.Key, From: el.SpaceKey, To: sp.Key, Moved: len(ids)}); err != nil {
 		return nil, err
 	}
 	return fresh, nil
@@ -514,7 +485,8 @@ type TypeChoice struct {
 	// LostFields: i campi con un valore che il nuovo tipo non ha; il dato resta, ma non si mostra.
 	LostFields []string `json:"lost_fields"`
 	// Blocker: perché non si può (codice errore) e i suoi parametri.
-	Blocker       string         `json:"blocker,omitempty"`
+	Blocker string `json:"blocker,omitempty"`
+	// BlockerParams: parametri di traduzione del messaggio, diversi per ogni codice.
 	BlockerParams map[string]any `json:"blocker_params,omitempty"`
 	BlockerMsg    string         `json:"blocker_message,omitempty"` // il testo in italiano; le altre lingue lo traducono dal codice
 }
@@ -539,12 +511,8 @@ func (s *Service) TypeChoices(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			return nil, err
 		}
 	}
-	kids, err := tx.Query(ctx, `select distinct t.key from elements c join element_types t on t.tenant_id = c.tenant_id and t.id = c.type_id
-		where c.parent_id = $1 and c.deleted_at is null`, el.ID)
-	if err != nil {
-		return nil, err
-	}
-	childTypes, err := pgx.CollectRows(kids, pgx.RowTo[string])
+	q := boardsql.New(tx)
+	childTypes, err := q.ChildTypeKeys(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -553,15 +521,14 @@ func (s *Service) TypeChoices(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if k == el.TypeKey {
 			continue
 		}
-		var name string
-		var typeID string
-		var archived bool
-		if err := tx.QueryRow(ctx, `select id::text, name, archived_at is not null from element_types where key = $1`, k).Scan(&typeID, &name, &archived); err != nil || archived {
+		info, err := q.TypeByKey(ctx, k)
+		if err != nil || info.Archived {
 			continue
 		}
+		name := info.Name
 		c := TypeChoice{Key: k, Name: name, LostFields: []string{}}
-		var admitted bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from space_types where space_id = $1 and type_id::text = $2)`, el.SpaceID, typeID).Scan(&admitted); err != nil {
+		admitted, err := q.SpaceAdmitsType(ctx, boardsql.SpaceAdmitsTypeParams{SpaceID: el.SpaceID, TypeID: info.ID})
+		if err != nil {
 			return nil, err
 		}
 		if !admitted {
@@ -607,9 +574,7 @@ func (s *Service) TypeChoices(ctx context.Context, tx pgx.Tx, actor engine.Actor
 
 // typePrefix: i due tipi hanno prefissi di chiave diversi (la chiave dipenderebbe dal tipo).
 func (s *Service) typePrefix(ctx context.Context, tx pgx.Tx, a, b string) (bool, error) {
-	var differ bool
-	err := tx.QueryRow(ctx, `select (select coalesce(ref_prefix, '') from element_types where key = $1) <> (select coalesce(ref_prefix, '') from element_types where key = $2)`, a, b).Scan(&differ)
-	return differ, err
+	return boardsql.New(tx).TypePrefixesDiffer(ctx, boardsql.TypePrefixesDifferParams{FirstKey: a, SecondKey: b})
 }
 
 func emptyValue(v any) bool {
@@ -654,11 +619,12 @@ func (s *Service) ChangeType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if c := choices[i]; c.Blocker != "" {
 		return nil, engine.InvalidParams(c.Blocker, "type", c.BlockerParams, "il tipo %s non è possibile per %s", c.Name, el.Key)
 	}
-	var newID string
-	if err := tx.QueryRow(ctx, `select id::text from element_types where key = $1`, typeKey).Scan(&newID); err != nil {
+	q := boardsql.New(tx)
+	newType, err := q.TypeByKey(ctx, typeKey)
+	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update elements set type_id = $2, version = version + 1, updated_by = $3 where id = $1`, el.ID, newID, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.SetElementType(ctx, boardsql.SetElementTypeParams{ID: el.ID, TypeID: newType.ID, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	after, err := s.eng.Get(ctx, tx, actor, el.ID)
@@ -669,12 +635,12 @@ func (s *Service) ChangeType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "type",
-		map[string]any{"type": after.TypeName, "key": after.TypeKey}, map[string]any{"type": el.TypeName, "key": el.TypeKey}); err != nil {
+		typeRefDTO{Type: after.TypeName, Key: after.TypeKey}, typeRefDTO{Type: el.TypeName, Key: el.TypeKey}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "element.change_type", EntityType: after.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"key": after.Key, "from": el.TypeKey, "to": after.TypeKey, "lost_fields": choices[i].LostFields, "phase_from": el.State, "phase_to": after.State}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "element.change_type", EntityType: after.TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		changeTypeAuditDTO{Key: after.Key, From: el.TypeKey, To: after.TypeKey, LostFields: choices[i].LostFields, PhaseFrom: el.State, PhaseTo: after.State}); err != nil {
 		return nil, err
 	}
 	return s.eng.Get(ctx, tx, actor, el.ID)

@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/work/internal/timesql"
 )
 
 // CreateType è un tipo che si può creare in uno spazio: l'interfaccia lo propone nel dialogo
@@ -23,24 +25,17 @@ func createTypesOf(ctx context.Context, tx pgx.Tx, keys []string) ([]CreateType,
 	if len(keys) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `select t.key, t.name, coalesce(t.color, ''),
-		exists (select 1 from type_fields tf join field_defs f on f.tenant_id = tf.tenant_id and f.id = tf.field_id
-		         where tf.type_id = t.id and tf.space_id is null and f.key = $2 and not f.archived)
-		from element_types t where t.key = any($1) and t.archived_at is null`, keys, FieldPoints)
+	rows, err := timesql.New(tx).CreateTypes(ctx, timesql.CreateTypesParams{PointsField: FieldPoints, Keys: keys})
 	if err != nil {
 		return nil, err
 	}
 	byKey := map[string]CreateType{}
-	var c CreateType
-	if _, err := pgx.ForEachRow(rows, []any{&c.Key, &c.Name, &c.Color, &c.Points}, func() error {
-		c.Parents = parentTypesOf(c.Key)
+	for _, r := range rows {
+		c := CreateType{Key: r.Key, Name: r.Name, Color: r.Color, Points: r.Points, Parents: parentTypesOf(r.Key)}
 		if c.Parents == nil {
 			c.Parents = []string{}
 		}
 		byKey[c.Key] = c
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 	for _, k := range keys {
 		if t, ok := byKey[k]; ok {

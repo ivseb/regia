@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/work/internal/boardsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 )
@@ -127,8 +128,7 @@ func boardKey(spaceID string) string { return "board:" + spaceID }
 
 // Settings restituisce la configurazione della board (quella di default se non salvata).
 func (s *Service) Settings(ctx context.Context, tx pgx.Tx, spaceID string) (*BoardSettings, error) {
-	var raw []byte
-	err := tx.QueryRow(ctx, "select settings from views where system_key = $1", boardKey(spaceID)).Scan(&raw)
+	raw, err := boardsql.New(tx).BoardViewSettings(ctx, boardKey(spaceID))
 	st := &BoardSettings{}
 	if err == nil {
 		if err := json.Unmarshal(raw, st); err != nil {
@@ -191,9 +191,9 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := s.storeSettings(ctx, tx, sp.ID, sp.Key, sp.Name, in); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "board.settings", EntityType: "space", EntityID: sp.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"swimlane": in.Swimlane, "columns": len(in.Columns)}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "board.settings", EntityType: "space", EntityID: sp.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		boardSettingsAuditDTO{Swimlane: in.Swimlane, Columns: len(in.Columns)}); err != nil {
 		return nil, err
 	}
 	return s.Settings(ctx, tx, sp.ID)
@@ -255,11 +255,8 @@ func validateSettings(ctx context.Context, tx pgx.Tx, in *BoardSettings, require
 // storeSettings scrive la configurazione pubblicata della board dello spazio.
 func (s *Service) storeSettings(ctx context.Context, tx pgx.Tx, spaceID, spaceKey, spaceName string, in BoardSettings) error {
 	raw, _ := json.Marshal(in)
-	_, err := tx.Exec(ctx, `insert into views (tenant_id, id, name, kind, settings, space_id, shared, system_key)
-		values (app_tenant(), $1, $2, 'board', $3, $4, true, $5)
-		on conflict (tenant_id, system_key) where system_key is not null do update set settings = excluded.settings, updated_at = now()`,
-		db.NewID(), "Board "+spaceKey, raw, spaceID, boardKey(spaceID))
-	return err
+	return boardsql.New(tx).StoreBoardView(ctx, boardsql.StoreBoardViewParams{ID: db.NewID(), Name: "Board " + spaceKey, Settings: raw,
+		SpaceID: spaceID, SystemKey: boardKey(spaceID)})
 }
 
 // Card è una card della board, in forma compatta (migliaia per risposta).
@@ -496,6 +493,8 @@ func (s *Service) GetBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	if bq.Col != nil && (*bq.Col < 0 || *bq.Col >= len(st.Columns)) {
 		return nil, engine.NotFound("column", "", "colonna inesistente")
 	}
+	// SQL testuale: il filtro dell'utente (linguaggio di ricerca) è un predicato con parametri posizionali già numerati
+	// dal motore, e la stessa query serve la board intera, per sprint e per pagina con «from» e «where» diversi.
 	const cardSelect = `
 		select e.id::text, e.ref, e.title, t.key, coalesce(o.name, ''), coalesce(o.category, ''),
 		       coalesce(e.assignee_id::text, ''), coalesce(e.fields->>'` + FieldPriority + `', ''),
@@ -601,59 +600,35 @@ func (s *Service) GetBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 
 // boardLabels completa nomi delle persone, epic, priorità e swimlane.
 func (s *Service) boardLabels(ctx context.Context, tx pgx.Tx, spaceID string, out *Board, members, epics map[string]bool) error {
+	q := boardsql.New(tx)
 	// Persone: chi ha card, più i membri del team (per assegnare e per le swimlane vuote).
-	rows, err := tx.Query(ctx, `select m.id::text, m.display_name from members m
-		where m.id::text = any($1) or m.id in (select tm.member_id from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
-		                                     where t.space_id = $2)
-		   or m.id in (select manager_id from org_units where kind = 'team' and space_id = $2)
-		order by m.display_name`, keysOf(members), spaceID)
+	people, err := q.BoardMembers(ctx, boardsql.BoardMembersParams{CardMembers: keysOf(members), SpaceID: spaceID})
 	if err != nil {
 		return err
 	}
-	var id, name string
-	var order []string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &name}, func() error {
-		out.Members[id] = name
-		order = append(order, id)
-		return nil
-	}); err != nil {
-		return err
+	order := make([]string, 0, len(people))
+	for _, p := range people {
+		out.Members[p.ID] = p.DisplayName
+		order = append(order, p.ID)
 	}
 	// Epic dello spazio ancora aperti (swimlane e scelta del genitore) più quelli delle card.
 	// Gli epic aperti dello spazio si leggono dall'indice (spazio, tipo) delle voci aperte; con
 	// `id::text = any(...)` in OR Postgres scorreva tutta la tabella (700 ms su 300.000 elementi).
-	rows, err = tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(o.name, '') from elements e
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id in (
-			select x.id from elements x where x.space_id = $2 and x.type_id = (select id from element_types where key = 'epic')
-			   and x.resolved_at is null and x.deleted_at is null and (x.confidential_root_id is null or conf_viewer_ok(x.confidential_root_id)) and not x.is_draft
-			union select unnest($1::uuid[]))
-		order by e.rank collate "C" nulls last, e.number`, keysOf(epics), spaceID)
+	epicRows, err := q.BoardEpics(ctx, boardsql.BoardEpicsParams{SpaceID: spaceID, CardEpics: keysOf(epics)})
 	if err != nil {
 		return err
 	}
-	var r Ref
-	var epicOrder []string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &r.Key, &r.Title, &r.State}, func() error {
-		out.Epics[id] = r
-		epicOrder = append(epicOrder, id)
-		return nil
-	}); err != nil {
-		return err
+	epicOrder := make([]string, 0, len(epicRows))
+	for _, e := range epicRows {
+		out.Epics[e.ID] = Ref{Key: e.Key, Title: e.Title, State: e.State}
+		epicOrder = append(epicOrder, e.ID)
 	}
-	rows, err = tx.Query(ctx, `select o.id::text, o.name, coalesce(o.color, '') from field_defs f
-		join options o on o.tenant_id = f.tenant_id and o.option_set_id = f.option_set_id and not o.archived
-		where f.key = $1 order by o.ordinal`, FieldPriority)
+	options, err := q.FieldOptions(ctx, FieldPriority)
 	if err != nil {
 		return err
 	}
-	var o Option
-	if _, err := pgx.ForEachRow(rows, []any{&o.ID, &o.Name, &o.Color}, func() error {
-		out.Priorities = append(out.Priorities, o)
-		return nil
-	}); err != nil {
-		return err
+	for _, o := range options {
+		out.Priorities = append(out.Priorities, Option(o))
 	}
 	switch out.Settings.Swimlane {
 	case "assignee":

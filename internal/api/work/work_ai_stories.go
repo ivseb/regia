@@ -56,38 +56,11 @@ func (s *Server) stAIPropose(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	shared.WriteJSON(w, http.StatusOK, res)
 }
 
-type stAIAccept struct {
-	ID          string   `json:"id"`
-	Title       *string  `json:"title"`
-	Description *string  `json:"description"`
-	Criteria    *string  `json:"criteria"`
-	Points      *float64 `json:"points"`
-	// NoPoints: la persona ha tolto la stima.
-	NoPoints bool `json:"no_points"`
-}
-
-type stAICreated struct {
-	ID       string `json:"id"`
-	StoryID  string `json:"story_id"`
-	StoryKey string `json:"story_key"`
-	Title    string `json:"title"`
-	Edited   bool   `json:"edited"`
-}
-
-type stAIFailed struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-	Error string `json:"error"`
-}
-
 // stAIDecide crea le story accettate (anche cambiate) come figlie dell'epic, nello spazio
 // dell'epic, con i criteri nel campo «criteri_accettazione» e la stima nei punti; scarta le altre
 // indicate.
 func (s *Server) stAIDecide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Accept  []stAIAccept `json:"accept"`
-		Discard []string     `json:"discard"`
-	}
+	var in stAIDecideInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -113,12 +86,7 @@ func (s *Server) stAIDecide(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	for _, x := range open.Proposals {
 		byID[x.ID] = x
 	}
-	out := struct {
-		Created   []stAICreated      `json:"created"`
-		Failed    []stAIFailed       `json:"failed"`
-		Discarded int                `json:"discarded"`
-		Proposals []ai.StoryProposal `json:"proposals"`
-	}{Created: []stAICreated{}, Failed: []stAIFailed{}}
+	out := stAIDecideResult{Created: []stAICreated{}, Failed: []stAIFailed{}}
 	var decided []ai.StoryDecision
 	done := map[string]bool{}
 	for _, a := range in.Accept {
@@ -159,6 +127,7 @@ func (s *Server) stAIDecide(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			if err != nil {
 				return err
 			}
+			// I campi personalizzati dell'elemento sono una mappa dinamica: le chiavi dipendono dalla configurazione del tipo.
 			item := work.ItemInput{Type: work.TypeStory, Title: title, Body: desc, ParentID: open.EpicID, Fields: map[string]any{}}
 			if hasCrit {
 				item.Fields[work.FieldCriteria] = crit

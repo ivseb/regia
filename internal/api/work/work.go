@@ -45,9 +45,9 @@ func (s *Server) workRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) workSpaces(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (spacesResponse, error) {
 		spaces, without, err := s.Work.Spaces(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": spaces, "teams_without_space": without}, err
+		return spacesResponse{Items: spaces, TeamsWithoutSpace: without}, err
 	})
 }
 
@@ -299,9 +299,9 @@ func (s *Server) workLogTime(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}); err != nil {
 		s.Log.Warn("costo delle ore non calcolato", "error", err, "work_log", id, "request_id", shared.RequestID(r.Context()))
 	}
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusCreated, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusCreated, func(tx pgx.Tx) (loggedTimeResponse, error) {
 		sum, err := s.Work.TimeOf(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return map[string]any{"id": id, "costed": costed, "time": sum}, err
+		return loggedTimeResponse{ID: id, Costed: costed, Time: sum}, err
 	})
 }
 
@@ -324,13 +324,13 @@ func (s *Server) workCreateEpic(w http.ResponseWriter, r *http.Request, p *auth.
 }
 
 func (s *Server) workMine(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*myWorkResponse, error) {
 		items, err := s.Work.MyWork(r.Context(), tx, shared.ActorOf(r, p))
 		if err != nil {
 			return nil, err
 		}
 		// Le voci di piano dei progetti in cui lavora; i doppioni con items li toglie l'interfaccia.
 		plan, err := s.Work.PlanItems(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items, "plan": plan}, err
+		return &myWorkResponse{Items: items, Plan: plan}, err
 	})
 }

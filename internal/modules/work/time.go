@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/work/internal/timesql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -92,23 +93,23 @@ func (s *Service) LogTime(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 		return "", engine.TooLong("text", 1000, "nota troppo lunga (massimo 1000 caratteri)")
 	}
 	// Ruolo con cui si lavora (per la tariffa di ruolo): la funzione (job_profile) della persona.
-	var role *string
-	if err := tx.QueryRow(ctx, `select job_profile from members where id = $1`, actor.MemberID).Scan(&role); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	q := timesql.New(tx)
+	role, err := q.MemberJobProfile(ctx, actor.MemberID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return "", err
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into work_logs (tenant_id, id, element_id, member_id, work_date, minutes, role_key, activity_type, text, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, 'work', $7, $3)`,
-		id, el.ID, actor.MemberID, day.Format(time.DateOnly), minutes, role, sqlval.Nullable(text)); err != nil {
+	if err := q.InsertWorkLog(ctx, timesql.InsertWorkLogParams{ID: id, ElementID: el.ID, MemberID: actor.MemberID, WorkDate: day,
+		Minutes: int32(minutes), RoleKey: role, Text: sqlval.OptionalString(text)}); err != nil {
 		return "", err
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "time",
-		map[string]any{"minutes": minutes, "date": day.Format(time.DateOnly)}, nil); err != nil {
+		timeActivity{Minutes: minutes, Date: day.Format(time.DateOnly)}, nil); err != nil {
 		return "", err
 	}
-	return id, audit.Append(ctx, tx, audit.Event{Action: "work_log.create", EntityType: "work_log", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"element_id": el.ID, "member_id": actor.MemberID, "minutes": minutes, "source": "work"}})
+	return id, audit.AppendPayload(ctx, tx, audit.Event{Action: "work_log.create", EntityType: "work_log", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		logAudit{ElementID: el.ID, MemberID: actor.MemberID, Minutes: minutes, Source: "work"})
 }
 
 // canLog: chi può scrivere gli elementi, l'assegnatario, i membri del team dello spazio e, sulle
@@ -138,33 +139,20 @@ func (s *Service) TimeOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `
-		select w.id::text, e.ref, w.member_id::text, m.display_name, to_char(w.work_date, 'YYYY-MM-DD'), w.minutes, w.text
-		from work_logs w
-		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = w.tenant_id and e.id = w.element_id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join members m on m.tenant_id = w.tenant_id and m.id = w.member_id
-		where w.element_id = $1 and ($2::text[] is null or w.member_id::text = any($2))
-		order by w.work_date desc, w.created_at desc limit 200`, el.ID, hours)
+	q := timesql.New(tx)
+	rows, err := q.ElementTimeEntries(ctx, timesql.ElementTimeEntriesParams{ElementID: el.ID, Members: hours})
 	if err != nil {
 		return nil, err
 	}
-	if out.Entries, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (TimeEntry, error) {
-		var t TimeEntry
-		err := r.Scan(&t.ID, &t.ElementKey, &t.MemberID, &t.Member, &t.Date, &t.Minutes, &t.Text)
-		t.Mine = t.MemberID == actor.MemberID
-		return t, err
-	}); err != nil {
+	for _, r := range rows {
+		out.Entries = append(out.Entries, TimeEntry{ID: r.ID, ElementKey: r.ElementKey, MemberID: r.MemberID, Member: r.Member, Date: r.Date,
+			Minutes: int(r.Minutes), Text: r.Text, Mine: r.MemberID == actor.MemberID})
+	}
+	totals, err := q.ElementTimeTotals(ctx, timesql.ElementTimeTotalsParams{ElementID: el.ID, Members: hours})
+	if err != nil {
 		return nil, err
 	}
-	if err := tx.QueryRow(ctx, `
-		with recursive fam(id) as (select $1::uuid union select c.id from elements c join fam f on c.parent_id = f.id where c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)))
-		select coalesce((select sum(minutes) from work_logs where element_id = $1), 0),
-		       coalesce((select sum(minutes) from work_logs where element_id in (select id from fam)), 0),
-		       $2::text[] is not null and exists (select 1 from work_logs where element_id = $1 and not member_id::text = any($2))`, el.ID, hours).
-		Scan(&out.Minutes, &out.TotalMinutes, &out.Partial); err != nil {
-		return nil, err
-	}
+	out.Minutes, out.TotalMinutes, out.Partial = totals.Minutes, totals.TotalMinutes, totals.Partial
 	if v, ok := el.Fields[FieldEstimate].(float64); ok {
 		out.Estimate = &v
 	}
@@ -173,9 +161,9 @@ func (s *Service) TimeOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 
 // DeleteTime cancella una propria registrazione (con le eventuali voci di costo, in cascata).
 func (s *Service) DeleteTime(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
-	var elementID, memberID string
-	var day time.Time
-	err := tx.QueryRow(ctx, "select element_id::text, member_id::text, work_date from work_logs where id::text = $1", id).Scan(&elementID, &memberID, &day)
+	q := timesql.New(tx)
+	log, err := q.WorkLogOf(ctx, id)
+	elementID, memberID, day := log.ElementID, log.MemberID, log.WorkDate
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
@@ -193,12 +181,12 @@ func (s *Service) DeleteTime(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	} else if err := checkOpen(ctx, tx, st, memberID, day); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "delete from work_logs where id::text = $1", id); err != nil {
+	if err := q.DeleteWorkLog(ctx, id); err != nil {
 		return err
 	}
-	if err := engine.AddActivity(ctx, tx, elementID, actor.MemberID, "work", "time.removed", nil, map[string]any{"id": id}); err != nil {
+	if err := engine.AddActivity(ctx, tx, elementID, actor.MemberID, "work", "time.removed", nil, removedLogActivity{ID: id}); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "work_log.delete", EntityType: "work_log", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": elementID}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "work_log.delete", EntityType: "work_log", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, elementAudit{ElementID: elementID})
 }

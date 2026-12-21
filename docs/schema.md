@@ -83,6 +83,8 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Elementi, valori dei campi, versioni, commenti, allegati e storia | [elementsql](../internal/engine/internal/elementsql) |
 | Notifiche, preferenze, canali e invii | [notifysql](../internal/engine/notify/internal/notifysql) |
 | Webhook, consegne e tentativi | [webhooksql](../internal/engine/webhooks/internal/webhooksql) |
+| Timesheet, team, assenze e capacità | [timesql](../internal/modules/work/internal/timesql) |
+| Board, sprint, ordinamento e modifiche in blocco | [boardsql](../internal/modules/work/internal/boardsql) |
 | Visibilità di un elemento e ruoli | [visibilitysql](../internal/engine/internal/visibilitysql) |
 
 Installa sqlc v1.30.0 nel PATH. Imposta `PILOT_URL` con la connessione a un

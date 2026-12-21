@@ -78,6 +78,7 @@ linters:
             - "!${base-path}/internal/modules/sendback/*.go"
             - "!${base-path}/internal/modules/testmgmt/*.go"
             - "!${base-path}/internal/modules/todo/*.go"
+            - "!${base-path}/internal/modules/work/*.go"
         access:
           list-mode: lax
           files: ["${base-path}/internal/modules/access/*.go"]
@@ -313,6 +314,13 @@ linters:
           allow:
             - regia/internal/modules/demand$ # Le attività di bilancio distinguono le richieste già presentate.
             - regia/internal/modules/report$ # Il contesto delle decisioni usa le impostazioni del portale dei report.
+        work:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/work/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/work/internal/timesql$ # Ore, timesheet, team, assenze e spazi dei team.
+            - regia/internal/modules/work/internal/boardsql$ # Board, sprint, epic, backlog e operazioni in blocco.
     staticcheck:
       # Le correzioni suggerite (QF) e le regole di stile sui messaggi d'errore in inglese non si applicano:
       # i messaggi sono in italiano e spesso finiscono con un punto.

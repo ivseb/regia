@@ -36,6 +36,8 @@ func attachCardTags(ctx context.Context, tx pgx.Tx, memberID string, cards []Car
 	return nil
 }
 
+// pagedCards legge le card per pagina. L'SQL resta testuale: «from» e «where» arrivano da GetBoard con il predicato
+// del filtro dell'utente (parametri posizionali del motore di ricerca) e cambiano a ogni chiamata.
 func (s *Service) pagedCards(ctx context.Context, tx pgx.Tx, st *BoardSettings, out *Board, bq BoardQuery, from, where string, args []any,
 	counts []int, cats []string, cardSelect string, scan func(pgx.Rows) error) error {
 	limit := bq.Limit

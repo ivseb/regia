@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/work/internal/boardsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -173,14 +174,14 @@ func (s *Service) Bulk(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Bu
 	rawCmds, _ := json.Marshal(cmds)
 	rawChanges, _ := json.Marshal(changes)
 	summary := bulkSummary(cmds, res.Applied)
-	if _, err := outer.Exec(ctx, `insert into bulk_commands (tenant_id, id, member_id, summary, commands, changes)
-		values (app_tenant(), $1, $2::uuid, $3, $4, $5)`, id, actor.MemberID, summary, rawCmds, rawChanges); err != nil {
+	if err := boardsql.New(outer).InsertBulkCommand(ctx, boardsql.InsertBulkCommandParams{ID: id, MemberID: actor.MemberID, Summary: summary,
+		Commands: rawCmds, Changes: rawChanges}); err != nil {
 		_ = outer.Rollback(ctx)
 		return nil, err
 	}
-	if err := audit.Append(ctx, outer, audit.Event{Action: "work.bulk", EntityType: "bulk_command", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"summary": summary, "text": in.Text, "applied": res.Applied, "blocked": res.Blocked, "unchanged": res.Unchanged}}); err != nil {
+	if err := audit.AppendPayload(ctx, outer, audit.Event{Action: "work.bulk", EntityType: "bulk_command", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		bulkAuditDTO{Summary: summary, Text: in.Text, Applied: res.Applied, Blocked: res.Blocked, Unchanged: res.Unchanged}); err != nil {
 		_ = outer.Rollback(ctx)
 		return nil, err
 	}
@@ -342,6 +343,7 @@ func (s *Service) bulkApply(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	case BulkField:
 		key := strings.TrimSpace(c.Field)
 		before := el.Fields[key]
+		// Il campo è scelto dall'utente: la mappa dei campi personalizzati è dinamica.
 		fresh, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: el.Version, Fields: map[string]any{key: c.Raw}, Manual: true})
 		if err != nil {
 			return nil, "", err
@@ -393,22 +395,22 @@ func (s *Service) bulkApply(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if el.TypeKey == RequestType {
 			return nil, "", engine.InvalidCode("validation.work.bulk_delete_requests", "delete", "le richieste non si eliminano in blocco")
 		}
-		var kids, logs int
-		if err := tx.QueryRow(ctx, `select (select count(*) from elements where parent_id = $1 and deleted_at is null),
-			(select count(*) from work_logs where element_id = $1)`, el.ID).Scan(&kids, &logs); err != nil {
+		q := boardsql.New(tx)
+		facts, err := q.BulkDeleteFacts(ctx, el.ID)
+		if err != nil {
 			return nil, "", err
 		}
-		if kids > 0 {
-			return nil, "", engine.InvalidParams("validation.work.bulk_delete_children", "delete", map[string]any{"count": kids}, "ha %d elementi figli: eliminali o spostali prima", kids)
+		if facts.Children > 0 {
+			return nil, "", engine.InvalidParams("validation.work.bulk_delete_children", "delete", map[string]any{"count": int(facts.Children)}, "ha %d elementi figli: eliminali o spostali prima", facts.Children)
 		}
-		if logs > 0 {
+		if facts.Logs > 0 {
 			return nil, "", engine.InvalidCode("validation.work.bulk_delete_logged", "delete", "ha ore registrate: i costi non si perdono, annullalo invece di eliminarlo")
 		}
-		if _, err := tx.Exec(ctx, "update elements set deleted_at = now(), version = version + 1, updated_by = $2::uuid where id = $1", el.ID, sqlval.Nullable(actor.MemberID)); err != nil {
+		if err := q.SoftDeleteElement(ctx, boardsql.SoftDeleteElementParams{ID: el.ID, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return nil, "", err
 		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: "element.delete", EntityType: el.TypeKey, EntityID: el.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"key": el.Key}}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "element.delete", EntityType: el.TypeKey, EntityID: el.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, keyDTO{Key: el.Key}); err != nil {
 			return nil, "", err
 		}
 		return []bulkChange{{Element: el.ID, Kind: BulkDelete}}, "eliminato", nil
@@ -420,8 +422,7 @@ func nameOrNobody(ctx context.Context, tx pgx.Tx, id string) string {
 	if id == "" {
 		return "nessuno"
 	}
-	var n string
-	_ = tx.QueryRow(ctx, "select display_name from members where id::text = $1", id).Scan(&n)
+	n, _ := boardsql.New(tx).MemberName(ctx, id)
 	return n
 }
 
@@ -447,13 +448,11 @@ func normalizeJSON(v any) any {
 }
 
 func currentSprint(ctx context.Context, tx pgx.Tx, elementID string) (string, error) {
-	var id *string
-	err := tx.QueryRow(ctx, `select r.target_id::text from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-		where r.source_id = $1 limit 1`, elementID, RelPlannedIn).Scan(&id)
+	id, err := boardsql.New(tx).PlannedSprintOf(ctx, boardsql.PlannedSprintOfParams{ElementID: elementID, RelationKey: RelPlannedIn})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return "", err
 	}
-	return sqlval.Deref(id), nil
+	return id, nil
 }
 
 // bulkLabels aggiunge e toglie etichette (tag condivisi del tenant).
@@ -471,11 +470,11 @@ func (s *Service) bulkLabels(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if err != nil {
 			return nil, "", err
 		}
-		tag, err := tx.Exec(ctx, `insert into element_tags (tenant_id, element_id, tag_id) values (app_tenant(), $1, $2::uuid) on conflict do nothing`, el.ID, id)
+		n, err := boardsql.New(tx).AddElementTag(ctx, boardsql.AddElementTagParams{ElementID: el.ID, TagID: id})
 		if err != nil {
 			return nil, "", err
 		}
-		if tag.RowsAffected() > 0 {
+		if n > 0 {
 			added = append(added, name)
 		}
 	}
@@ -488,11 +487,11 @@ func (s *Service) bulkLabels(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if id == "" {
 			continue
 		}
-		tag, err := tx.Exec(ctx, "delete from element_tags where element_id = $1 and tag_id::text = $2", el.ID, id)
+		n, err := boardsql.New(tx).RemoveElementTag(ctx, boardsql.RemoveElementTagParams{ElementID: el.ID, TagID: id})
 		if err != nil {
 			return nil, "", err
 		}
-		if tag.RowsAffected() > 0 {
+		if n > 0 {
 			removed = append(removed, name)
 		}
 	}
@@ -514,8 +513,8 @@ func (s *Service) bulkLabels(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 // tagID cerca (o crea) l'etichetta condivisa con quel nome.
 func tagID(ctx context.Context, tx pgx.Tx, name string, create bool) (string, error) {
-	var id string
-	err := tx.QueryRow(ctx, "select id::text from tags where owner_id is null and lower(name) = lower($1)", name).Scan(&id)
+	q := boardsql.New(tx)
+	id, err := q.SharedTagID(ctx, name)
 	if err == nil {
 		return id, nil
 	}
@@ -526,7 +525,7 @@ func tagID(ctx context.Context, tx pgx.Tx, name string, create bool) (string, er
 		return "", nil
 	}
 	nid := db.NewID()
-	if _, err := tx.Exec(ctx, "insert into tags (tenant_id, id, name) values (app_tenant(), $1, $2)", nid, name); err != nil {
+	if err := q.InsertTag(ctx, boardsql.InsertTagParams{ID: nid, Name: name}); err != nil {
 		return "", err
 	}
 	return nid, nil
@@ -545,26 +544,24 @@ type LastBulk struct {
 
 // LastBulk restituisce l'ultimo comando annullabile (non annullato, di meno di un giorno).
 func (s *Service) LastBulk(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*LastBulk, error) {
-	var l LastBulk
-	var raw []byte
-	var at time.Time
-	err := tx.QueryRow(ctx, `select id::text, summary, created_at, changes from bulk_commands
-		where member_id = $1::uuid order by created_at desc limit 1`, actor.MemberID).Scan(&l.ID, &l.Summary, &at, &raw)
+	q := boardsql.New(tx)
+	last, err := q.LastBulkCommand(ctx, actor.MemberID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	var undone *time.Time
-	if err := tx.QueryRow(ctx, "select undone_at from bulk_commands where id::text = $1", l.ID).Scan(&undone); err != nil {
+	l, at := LastBulk{ID: last.ID, Summary: last.Summary}, last.CreatedAt
+	undone, err := q.BulkCommandUndoneAt(ctx, l.ID)
+	if err != nil {
 		return nil, err
 	}
 	if undone != nil || time.Since(at) > 24*time.Hour {
 		return nil, nil
 	}
 	var ch []bulkChange
-	_ = json.Unmarshal(raw, &ch)
+	_ = json.Unmarshal(last.Changes, &ch)
 	els := map[string]bool{}
 	for _, c := range ch {
 		els[c.Element] = true
@@ -590,8 +587,8 @@ func (s *Service) UndoBulk(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	if last == nil {
 		return nil, engine.InvalidCode("validation.work.undo_nothing", "command", "non c'è un comando da annullare")
 	}
-	var raw []byte
-	if err := tx.QueryRow(ctx, "select changes from bulk_commands where id::text = $1 for update", last.ID).Scan(&raw); err != nil {
+	raw, err := boardsql.New(tx).BulkCommandChanges(ctx, last.ID)
+	if err != nil {
 		return nil, err
 	}
 	var changes []bulkChange
@@ -619,12 +616,12 @@ func (s *Service) UndoBulk(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 		}
 		res.Restored++
 	}
-	if _, err := tx.Exec(ctx, "update bulk_commands set undone_at = now() where id::text = $1", last.ID); err != nil {
+	if err := boardsql.New(tx).MarkBulkUndone(ctx, last.ID); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "work.bulk.undo", EntityType: "bulk_command", EntityID: last.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"restored": res.Restored, "skipped": len(res.Skipped)}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "work.bulk.undo", EntityType: "bulk_command", EntityID: last.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		bulkUndoAuditDTO{Restored: res.Restored, Skipped: len(res.Skipped)}); err != nil {
 		return nil, err
 	}
 	return res, nil
@@ -633,11 +630,11 @@ func (s *Service) UndoBulk(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 // undoOne riporta un valore com'era; un motivo non vuoto = saltato.
 func (s *Service) undoOne(ctx context.Context, tx pgx.Tx, actor engine.Actor, ch bulkChange) (string, error) {
 	if ch.Kind == BulkDelete {
-		tag, err := tx.Exec(ctx, "update elements set deleted_at = null, version = version + 1, updated_by = $2::uuid where id::text = $1 and deleted_at is not null", ch.Element, sqlval.Nullable(actor.MemberID))
+		n, err := boardsql.New(tx).RestoreElement(ctx, boardsql.RestoreElementParams{ID: ch.Element, UpdatedBy: sqlval.OptionalString(actor.MemberID)})
 		if err != nil {
 			return "", err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return "già ripristinato", nil
 		}
 		return "", nil
@@ -740,12 +737,13 @@ func (s *Service) BulkContext(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, engine.ErrForbidden
 	}
 	out := &BulkContext{Members: []CtxMember{}, Phases: []string{}, Sprints: []CtxSprint{}, Fields: []CtxField{}, Labels: []string{}}
-	rows, err := tx.Query(ctx, `select id::text, display_name from members where status = 'active' and member_type = 'standard' order by display_name`)
+	q := boardsql.New(tx)
+	people, err := q.ActiveMembers(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if out.Members, err = pgx.CollectRows(rows, pgx.RowToStructByPos[CtxMember]); err != nil {
-		return nil, err
+	for _, p := range people {
+		out.Members = append(out.Members, CtxMember(p))
 	}
 	seen := map[string]bool{}
 	fieldIdx := map[string]int{}
@@ -782,32 +780,20 @@ func (s *Service) BulkContext(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			out.Fields = append(out.Fields, CtxField{Key: f.Key, Name: f.Name, DataType: f.DataType, Multi: f.Multi, Options: f.Options})
 		}
 	}
-	args := []any{}
-	where := ""
+	var space *string
 	if spaceKey != "" {
-		args = append(args, strings.ToUpper(spaceKey))
-		where = " and sp.key = $1"
+		upper := strings.ToUpper(spaceKey)
+		space = &upper
 	}
-	if requests {
-		where += " and false" // le richieste non stanno negli sprint
-	}
-	srows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(o.name, '')
-		from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'sprint'
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and coalesce(o.category, '') not in ('done', 'cancelled')`+where+`
-		order by coalesce(o.category, '') = 'in_progress' desc, e.start_at nulls last, e.number limit 100`, args...)
+	// Le richieste non stanno negli sprint: con requests la lista resta vuota.
+	choices, err := q.OpenSprintChoices(ctx, boardsql.OpenSprintChoicesParams{SpaceKey: space, Requests: requests})
 	if err != nil {
 		return nil, err
 	}
-	if out.Sprints, err = pgx.CollectRows(srows, pgx.RowToStructByPos[CtxSprint]); err != nil {
-		return nil, err
+	for _, c := range choices {
+		out.Sprints = append(out.Sprints, CtxSprint(c))
 	}
-	lrows, err := tx.Query(ctx, `select name from tags where owner_id is null order by lower(name) limit 300`)
-	if err != nil {
-		return nil, err
-	}
-	if out.Labels, err = pgx.CollectRows(lrows, pgx.RowTo[string]); err != nil {
+	if out.Labels, err = q.SharedTagNames(ctx); err != nil {
 		return nil, err
 	}
 	return out, nil

@@ -69,10 +69,7 @@ func (s *Server) costLogs(r *http.Request, p *auth.Principal, ids []string) {
 }
 
 func (s *Server) tsCells(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Week  string           `json:"week"`
-		Cells []work.CellInput `json:"cells"`
-	}
+	var in timesheetCellsRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -93,9 +90,7 @@ func (s *Server) tsCells(w http.ResponseWriter, r *http.Request, p *auth.Princip
 }
 
 func (s *Server) tsCopy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Week string `json:"week"`
-	}
+	var in timesheetWeekRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -111,16 +106,14 @@ func (s *Server) tsCopy(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		return
 	}
 	s.costLogs(r, p, res.Logs)
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (timesheetCopyResponse, error) {
 		ts, err := s.Work.GetTimesheet(r.Context(), tx, shared.ActorOf(r, p), in.Week, "")
-		return map[string]any{"copied": n, "timesheet": ts}, err
+		return timesheetCopyResponse{Copied: n, Timesheet: ts}, err
 	})
 }
 
 func (s *Server) tsSubmit(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Week string `json:"week"`
-	}
+	var in timesheetWeekRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -130,9 +123,7 @@ func (s *Server) tsSubmit(w http.ResponseWriter, r *http.Request, p *auth.Princi
 }
 
 func (s *Server) tsWithdraw(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Week string `json:"week"`
-	}
+	var in timesheetWeekRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -152,11 +143,7 @@ func (s *Server) tsDecide(w http.ResponseWriter, r *http.Request, p *auth.Princi
 }
 
 func (s *Server) tsReopen(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Member string `json:"member"`
-		Week   string `json:"week"`
-		Reason string `json:"reason"`
-	}
+	var in timesheetMemberWeekRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -167,10 +154,7 @@ func (s *Server) tsReopen(w http.ResponseWriter, r *http.Request, p *auth.Princi
 
 // Correzione delle ore approvate: la persona chiede, chi può riaprire lascia chiusa.
 func (s *Server) tsCorrection(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Week   string `json:"week"`
-		Reason string `json:"reason"`
-	}
+	var in timesheetCorrectionRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -180,11 +164,7 @@ func (s *Server) tsCorrection(w http.ResponseWriter, r *http.Request, p *auth.Pr
 }
 
 func (s *Server) tsDeclineCorrection(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Member string `json:"member"`
-		Week   string `json:"week"`
-		Reason string `json:"reason"`
-	}
+	var in timesheetMemberWeekRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -194,9 +174,9 @@ func (s *Server) tsDeclineCorrection(w http.ResponseWriter, r *http.Request, p *
 }
 
 func (s *Server) tsPending(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (pendingWeeksResponse, error) {
 		items, err := s.Work.PendingWeeks(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return pendingWeeksResponse{Items: items}, err
 	})
 }
 
@@ -383,9 +363,9 @@ func (s *Server) bulkRun(w http.ResponseWriter, r *http.Request, p *auth.Princip
 }
 
 func (s *Server) bulkLast(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (lastBulkResponse, error) {
 		l, err := s.Work.LastBulk(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"last": l}, err
+		return lastBulkResponse{Last: l}, err
 	})
 }
 
@@ -396,9 +376,9 @@ func (s *Server) bulkUndo(w http.ResponseWriter, r *http.Request, p *auth.Princi
 }
 
 func (s *Server) workTeams(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (teamsResponse, error) {
 		items, err := s.Work.Teams(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return teamsResponse{Items: items}, err
 	})
 }
 
@@ -407,30 +387,30 @@ func (s *Server) saveTeamMember(w http.ResponseWriter, r *http.Request, p *auth.
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
-	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*teamsResponse, error) {
 		if err := s.Work.SaveTeamMember(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in); err != nil {
 			return nil, err
 		}
 		items, err := s.Work.Teams(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return &teamsResponse{Items: items}, err
 	})
 }
 
 func (s *Server) removeTeamMember(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*teamsResponse, error) {
 		if err := s.Work.RemoveTeamMember(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), r.PathValue("member")); err != nil {
 			return nil, err
 		}
 		items, err := s.Work.Teams(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return &teamsResponse{Items: items}, err
 	})
 }
 
 func (s *Server) listAbsences(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (absencesResponse, error) {
 		items, err := s.Work.ListAbsences(r.Context(), tx, shared.ActorOf(r, p), q.Get("member"), q.Get("from"), q.Get("to"))
-		return map[string]any{"items": items}, err
+		return absencesResponse{Items: items}, err
 	})
 }
 

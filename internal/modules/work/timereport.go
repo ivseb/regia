@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/work/internal/timesql"
 	"regia/internal/platform/calendar"
 )
 
@@ -49,6 +50,9 @@ var timeDims = map[string][2]string{
 // TimeDims sono le dimensioni ammesse, nell'ordine in cui l'interfaccia le propone.
 var TimeDims = []string{"person", "team", "space", "epic", "request", "element", "week", "month"}
 
+// baseCTE resta SQL testuale: il report raggruppa per dimensioni scelte a runtime (colonne di
+// raggruppamento, filtri e parametri numerati dipendono dalla richiesta) e sqlc non esprime
+// frammenti composti così. Gli argomenti sono sempre parametri, mai concatenati.
 const baseCTE = `
 	with lg as (
 		select w.id, w.member_id, w.element_id, w.work_date, w.minutes, w.text, w.created_at
@@ -89,12 +93,7 @@ func memberScope(ctx context.Context, tx pgx.Tx, actor engine.Actor) (all bool, 
 	if canAdminTime(actor) || actor.Has("finance.read") {
 		return true, nil, nil
 	}
-	rows, err := tx.Query(ctx, `select distinct tm.member_id::text from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
-		where t.manager_id = $1::uuid and not t.archived`, actor.MemberID)
-	if err != nil {
-		return false, nil, err
-	}
-	ids, err = pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err = timesql.New(tx).LedMembers(ctx, actor.MemberID)
 	return false, append(ids, actor.MemberID), err
 }
 
@@ -386,17 +385,14 @@ func (s *Service) fillCapacity(ctx context.Context, tx pgx.Tx, r *TimeReport, f 
 		daysOf[c] = l
 		return l
 	}
-	absRows, err := tx.Query(ctx, `select a.id::text, a.member_id::text, '', to_char(a.from_date, 'YYYY-MM-DD'), to_char(a.to_date, 'YYYY-MM-DD'), a.kind, a.hours_per_day::float8, a.note
-		from member_absences a where a.to_date >= $1::date and a.from_date <= $2::date`, f.From, f.To)
-	if err != nil {
-		return err
-	}
-	allAbs, err := pgx.CollectRows(absRows, pgx.RowToStructByPos[Absence])
+	q := timesql.New(tx)
+	allAbs, err := q.AbsencesInPeriod(ctx, timesql.AbsencesInPeriodParams{FromDate: from, ToDate: to})
 	if err != nil {
 		return err
 	}
 	absOf := map[string][]Absence{}
-	for _, a := range allAbs {
+	for _, r := range allAbs {
+		a := Absence(r)
 		absOf[a.MemberID] = append(absOf[a.MemberID], a)
 	}
 	minutesOf := func(memberID string, weekly float64) int64 {
@@ -409,34 +405,22 @@ func (s *Service) fillCapacity(ctx context.Context, tx pgx.Tx, r *TimeReport, f 
 		return total
 	}
 	if dim == "person" {
-		rows, err := tx.Query(ctx, "select id::text, weekly_hours::float8 from members where status <> 'anonymized'")
+		rows, err := q.AllMemberHours(ctx)
 		if err != nil {
 			return err
 		}
-		var id string
-		var h float64
-		if _, err := pgx.ForEachRow(rows, []any{&id, &h}, func() error {
-			if all || slices.Contains(scope, id) {
-				cap[id] = minutesOf(id, h)
+		for _, r := range rows {
+			if all || slices.Contains(scope, r.ID) {
+				cap[r.ID] = minutesOf(r.ID, r.WeeklyHours)
 			}
-			return nil
-		}); err != nil {
-			return err
 		}
 	} else {
-		rows, err := tx.Query(ctx, `select tm.unit_id::text, tm.member_id::text, m.weekly_hours::float8 * tm.allocation_pct / 100
-			from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
-			join members m on m.tenant_id = tm.tenant_id and m.id = tm.member_id where m.status <> 'anonymized'`)
+		rows, err := q.TeamMemberHours(ctx)
 		if err != nil {
 			return err
 		}
-		var team, id string
-		var h float64
-		if _, err := pgx.ForEachRow(rows, []any{&team, &id, &h}, func() error {
-			cap[team] += minutesOf(id, h)
-			return nil
-		}); err != nil {
-			return err
+		for _, r := range rows {
+			cap[r.TeamID] += minutesOf(r.MemberID, r.Hours)
 		}
 	}
 	for i := range r.Groups {

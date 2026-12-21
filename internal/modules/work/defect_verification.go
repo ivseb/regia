@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/work/internal/timesql"
 	"regia/internal/platform/i18n"
 )
 
@@ -15,8 +16,7 @@ func requireDefectVerification(ctx context.Context, tx pgx.Tx, ev engine.Transit
 	if ev.Element.TypeKey != TypeBug || ev.Element.StateCategory != "done" || ev.Overridden {
 		return nil
 	}
-	var pending bool
-	err := tx.QueryRow(ctx, `select exists(select from shared_defects where element_id=$1 and stage<>'verified')`, ev.Element.ID).Scan(&pending)
+	pending, err := timesql.New(tx).PendingDefects(ctx, ev.Element.ID)
 	if err != nil {
 		return err
 	}

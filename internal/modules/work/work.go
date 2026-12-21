@@ -19,6 +19,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/work/internal/timesql"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 )
@@ -201,10 +202,7 @@ func holdsOnSpaceUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceI
 	if len(units) == 0 || spaceID == "" {
 		return false, nil
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select from org_units where kind = 'team' and space_id = $1 and not archived
-		and id = any($2::uuid[]))`, spaceID, units).Scan(&ok)
-	return ok, err
+	return timesql.New(tx).UnitsOnSpace(ctx, timesql.UnitsOnSpaceParams{SpaceID: spaceID, Units: units})
 }
 
 // canRank: ordinare il backlog di uno spazio di team. Lo decide backlog.rank (sull'organizzazione o
@@ -232,10 +230,7 @@ func canRank(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string)
 
 // leadsSpace: l'attore è il responsabile dello spazio o il referente di un team che lo usa.
 func leadsSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from spaces where id = $1 and lead_id = $2)
-		or exists (select 1 from org_units where kind = 'team' and space_id = $1 and manager_id = $2 and not archived)`, spaceID, sqlval.Nullable(actor.MemberID)).Scan(&ok)
-	return ok, err
+	return timesql.New(tx).LeadsSpace(ctx, timesql.LeadsSpaceParams{SpaceID: spaceID, MemberID: sqlval.OptionalString(actor.MemberID)})
 }
 
 // canManageSprints: creare, modificare, avviare, chiudere e riaprire gli sprint. Chi può
@@ -272,21 +267,7 @@ func sprintActor(actor engine.Actor) engine.Actor {
 // grantersOf: chi concede i permessi nell'organizzazione (amministratori), per dire a chi
 // chiedere quando la pagina è in sola lettura. Al massimo tre nomi.
 func grantersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]string, error) {
-	rows, err := tx.Query(ctx, `
-		select m.display_name from members m
-		where m.status = 'active' and m.member_type = 'standard' and m.id is distinct from $1::uuid and exists (
-		  select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-		  where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and ro.permissions && array['*', 'tenant.admin']
-		    and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))
-		order by m.display_name limit 3`, sqlval.Nullable(actor.MemberID))
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if out == nil {
-		out = []string{}
-	}
-	return out, err
+	return timesql.New(tx).Granters(ctx, sqlval.OptionalString(actor.MemberID))
 }
 
 // canWork: lavorare sugli elementi di uno spazio di team (creare, ordinare, assegnare,
@@ -321,12 +302,7 @@ func workActor(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID strin
 
 // inTeam: l'attore è il responsabile dello spazio, il referente o un membro del team.
 func inTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from spaces where id = $1 and lead_id = $2)
-		or exists (select 1 from org_units t where t.kind = 'team' and t.space_id = $1
-		           and (t.manager_id = $2 or exists (select 1 from unit_members tm where tm.unit_id = t.id and tm.member_id = $2)))`,
-		spaceID, actor.MemberID).Scan(&ok)
-	return ok, err
+	return timesql.New(tx).InSpaceTeam(ctx, timesql.InSpaceTeamParams{SpaceID: spaceID, MemberID: actor.MemberID})
 }
 
 // ---------------------------------------------------------------------------
@@ -341,8 +317,7 @@ func firstErr(err, fallback error) error {
 
 // relationTypeID restituisce l'id del tipo di relazione (creato dal provisioning).
 func relationTypeID(ctx context.Context, tx pgx.Tx, key string) (string, error) {
-	var id string
-	err := tx.QueryRow(ctx, "select id from relation_types where key = $1", key).Scan(&id)
+	id, err := timesql.New(tx).RelationTypeID(ctx, key)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", engine.InvalidCode("validation.work.not_provisioned", "work", "modulo non configurato in questo tenant: esegui «regia tenant provision»")
 	}
@@ -359,27 +334,24 @@ type spaceRow struct {
 }
 
 func loadSpace(ctx context.Context, tx pgx.Tx, key string) (*spaceRow, error) {
-	sp := &spaceRow{}
-	err := tx.QueryRow(ctx, `select s.id, s.key, s.name, t.id, t.name from spaces s
-		left join org_units t on t.tenant_id = s.tenant_id and t.space_id = s.id
-		where s.key = $1 and not s.archived and program_space_access(s.id,conf_viewer()) limit 1`, strings.ToUpper(strings.TrimSpace(key))).
-		Scan(&sp.ID, &sp.Key, &sp.Name, &sp.TeamID, &sp.Team)
+	r, err := timesql.New(tx).SpaceByKey(ctx, strings.ToUpper(strings.TrimSpace(key)))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
-	return sp, err
+	return &spaceRow{ID: r.ID, Key: r.Key, Name: r.Name, TeamID: r.TeamID, Team: r.Team}, err
 }
 
 // typeIDs risolve le chiavi dei tipi in id.
 func typeIDs(ctx context.Context, tx pgx.Tx, keys []string) (map[string]string, error) {
-	rows, err := tx.Query(ctx, "select key, id::text from element_types where key = any($1)", keys)
+	rows, err := timesql.New(tx).TypeIDs(ctx, keys)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]string{}
-	var k, id string
-	_, err = pgx.ForEachRow(rows, []any{&k, &id}, func() error { out[k] = id; return nil })
-	return out, err
+	for _, r := range rows {
+		out[r.Key] = r.ID
+	}
+	return out, nil
 }
 
 // Lo stesso incarico deve coprire lo spazio e l'azione richiesta.
@@ -387,9 +359,6 @@ func deliveryAccess(ctx context.Context, tx pgx.Tx, a engine.Actor, spaceID stri
 	if spaceID == "" || a.MemberID == "" || a.Has("tenant.admin") {
 		return false, false, nil
 	}
-	var scoped, allowed bool
-	err := tx.QueryRow(ctx, `select count(*)>0,coalesce(bool_or(t.manager_id=$2 or
- (program_team_access(t.id,$2) and $3) or exists(select from program_duties($2) d where d.duty='delivery' and d.program_id=x.program_id)),false)
- from org_units t join program_applications x on t.id=x.team_id where t.space_id=$1`, spaceID, a.MemberID, a.Has("element.write")).Scan(&scoped, &allowed)
-	return scoped, allowed, err
+	r, err := timesql.New(tx).DeliveryAccess(ctx, timesql.DeliveryAccessParams{SpaceID: spaceID, MemberID: a.MemberID, CanWrite: a.Has("element.write")})
+	return r.Scoped, r.Allowed, err
 }

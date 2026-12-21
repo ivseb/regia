@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/work/internal/timesql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -55,49 +56,32 @@ func (s *Service) Teams(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]T
 	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, `select t.id::text, t.name, t.manager_id::text, l.display_name, sp.key
-		from org_units t left join members l on l.tenant_id = t.tenant_id and l.id = t.manager_id
-		left join spaces sp on sp.tenant_id = t.tenant_id and sp.id = t.space_id
-		where t.kind = 'team' and not t.archived order by t.name`)
+	q := timesql.New(tx)
+	list, err := q.TeamList(ctx)
 	if err != nil {
 		return nil, err
 	}
-	teams, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (TeamView, error) {
-		var t TeamView
-		t.Members = []TeamMember{}
-		return t, r.Scan(&t.ID, &t.Name, &t.LeadID, &t.Lead, &t.SpaceKey)
-	})
-	if err != nil {
-		return nil, err
-	}
+	teams := make([]TeamView, len(list))
 	idx := map[string]int{}
-	for i := range teams {
-		idx[teams[i].ID] = i
-		teams[i].CanManage = canManageTeams(actor) || sqlval.Deref(teams[i].LeadID) == actor.MemberID
+	for i, t := range list {
+		teams[i] = TeamView{ID: t.ID, Name: t.Name, LeadID: t.LeadID, Lead: t.Lead, SpaceKey: t.SpaceKey, Members: []TeamMember{},
+			CanManage: canManageTeams(actor) || sqlval.Deref(t.LeadID) == actor.MemberID}
+		idx[t.ID] = i
 	}
-	mrows, err := tx.Query(ctx, `select tm.unit_id::text, m.id::text, m.display_name, m.email, m.job_profile, tm.allocation_pct,
-		m.weekly_hours::float8,
-		exists (select 1 from member_absences a where a.member_id = m.id and current_date between a.from_date and a.to_date and a.hours_per_day is null)
-		from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
-		join members m on m.tenant_id = tm.tenant_id and m.id = tm.member_id
-		where m.status <> 'anonymized' order by m.display_name`)
+	people, err := q.TeamPeople(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var teamID string
-	var tm TeamMember
-	if _, err := pgx.ForEachRow(mrows, []any{&teamID, &tm.MemberID, &tm.Name, &tm.Email, &tm.Role, &tm.Allocation, &tm.PersonHours, &tm.AbsentNow}, func() error {
-		i, ok := idx[teamID]
+	for _, p := range people {
+		i, ok := idx[p.TeamID]
 		if !ok {
-			return nil
+			continue
 		}
-		tm.Lead = sqlval.Deref(teams[i].LeadID) == tm.MemberID
+		tm := TeamMember{MemberID: p.MemberID, Name: p.Name, Email: p.Email, Role: p.Role, Allocation: int(p.Allocation), PersonHours: p.PersonHours,
+			AbsentNow: p.AbsentNow, Lead: sqlval.Deref(teams[i].LeadID) == p.MemberID}
 		tm.Hours = tm.PersonHours * float64(tm.Allocation) / 100
 		teams[i].Members = append(teams[i].Members, tm)
 		teams[i].Hours += tm.Hours
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 	for i := range teams {
 		teams[i].Days = teams[i].Hours / 8
@@ -120,9 +104,7 @@ func canManageTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, teamID st
 	if canManageTeams(actor) {
 		return true, nil
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, "select exists (select 1 from org_units where kind = 'team' and id::text = $1 and manager_id = $2::uuid)", teamID, actor.MemberID).Scan(&ok)
-	return ok, err
+	return timesql.New(tx).ManagesTeam(ctx, timesql.ManagesTeamParams{TeamID: teamID, MemberID: actor.MemberID})
 }
 
 // TeamMemberInput aggiunge o aggiorna una persona nel team.
@@ -146,14 +128,15 @@ func (s *Service) SaveTeamMember(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if len(strings.TrimSpace(in.Role)) > 60 {
 		return engine.TooLong("role", 60, "ruolo troppo lungo (massimo 60 caratteri)")
 	}
-	var ok bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from members where id::text = $1 and status in ('active', 'invited') and member_type <> 'service')", in.MemberID).Scan(&ok); err != nil {
+	q := timesql.New(tx)
+	ok, err := q.AssignableMember(ctx, in.MemberID)
+	if err != nil {
 		return err
 	}
 	if !ok {
 		return engine.NotFound("member_id", "member", "persona inesistente o non attiva")
 	}
-	if err := tx.QueryRow(ctx, "select exists (select 1 from org_units where kind = 'team' and id::text = $1 and not archived)", teamID).Scan(&ok); err != nil {
+	if ok, err = q.TeamActive(ctx, teamID); err != nil {
 		return err
 	}
 	if !ok {
@@ -163,31 +146,27 @@ func (s *Service) SaveTeamMember(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if in.Allocation != nil {
 		pct = *in.Allocation
 	}
-	if _, err := tx.Exec(ctx, `insert into unit_members (tenant_id, unit_id, member_id, allocation_pct)
-		values (app_tenant(), $1::uuid, $2::uuid, $3)
-		on conflict (tenant_id, unit_id, member_id) do update set
-		  allocation_pct = case when $4 then excluded.allocation_pct else unit_members.allocation_pct end`,
-		teamID, in.MemberID, pct, in.Allocation != nil); err != nil {
+	if err := q.UpsertTeamMember(ctx, timesql.UpsertTeamMemberParams{TeamID: teamID, MemberID: in.MemberID, Allocation: int16(pct), SetAllocation: in.Allocation != nil}); err != nil {
 		return err
 	}
 	// La funzione decide la tariffa delle ore in tutta l'organizzazione: chi guida un solo team
 	// la indica se manca, la cambia solo chi gestisce tutti i team.
 	if role := strings.TrimSpace(in.Role); role != "" {
-		if _, err := tx.Exec(ctx, "update members set job_profile = $2 where id::text = $1 and (job_profile is null or $3)",
-			in.MemberID, role, canManageTeams(actor)); err != nil {
+		if err := q.SetJobProfile(ctx, timesql.SetJobProfileParams{MemberID: in.MemberID, Role: role, Overwrite: canManageTeams(actor)}); err != nil {
 			return err
 		}
 	}
 	if in.Lead {
-		if _, err := tx.Exec(ctx, "update org_units set manager_id = $2::uuid where id::text = $1", teamID, in.MemberID); err != nil {
-			return err
-		}
-	} else if _, err := tx.Exec(ctx, "update org_units set manager_id = null where id::text = $1 and manager_id = $2::uuid", teamID, in.MemberID); err != nil {
+		err = q.SetTeamLead(ctx, timesql.SetTeamLeadParams{TeamID: teamID, MemberID: in.MemberID})
+	} else {
+		err = q.ClearTeamLead(ctx, timesql.ClearTeamLeadParams{TeamID: teamID, MemberID: in.MemberID})
+	}
+	if err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "team.member", EntityType: "team", EntityID: teamID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"member_id": in.MemberID, "lead": in.Lead, "allocation_pct": pct}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "team.member", EntityType: "team", EntityID: teamID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		teamMemberAudit{MemberID: in.MemberID, Lead: in.Lead, Allocation: pct})
 }
 
 // RemoveTeamMember toglie la persona dal team (e dal ruolo di responsabile).
@@ -195,18 +174,19 @@ func (s *Service) RemoveTeamMember(ctx context.Context, tx pgx.Tx, actor engine.
 	if ok, err := canManageTeam(ctx, tx, actor, teamID); err != nil || !ok {
 		return firstErr(err, engine.ErrForbidden)
 	}
-	tag, err := tx.Exec(ctx, "delete from unit_members where unit_id::text = $1 and member_id::text = $2", teamID, memberID)
+	q := timesql.New(tx)
+	removed, err := q.DeleteTeamMember(ctx, timesql.DeleteTeamMemberParams{TeamID: teamID, MemberID: memberID})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if removed == 0 {
 		return engine.ErrNotFound
 	}
-	if _, err := tx.Exec(ctx, "update org_units set manager_id = null where id::text = $1 and manager_id::text = $2", teamID, memberID); err != nil {
+	if err := q.ClearTeamLeadText(ctx, timesql.ClearTeamLeadTextParams{TeamID: teamID, MemberID: memberID}); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "team.member.remove", EntityType: "team", EntityID: teamID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"member_id": memberID}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "team.member.remove", EntityType: "team", EntityID: teamID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, memberRefAudit{MemberID: memberID})
 }
 
 // ---------------------------------------------------------------------------
@@ -235,19 +215,15 @@ type AbsenceInput struct {
 }
 
 func absencesOf(ctx context.Context, tx pgx.Tx, memberID string, from, to time.Time) ([]Absence, error) {
-	rows, err := tx.Query(ctx, `select a.id::text, a.member_id::text, m.display_name, to_char(a.from_date, 'YYYY-MM-DD'), to_char(a.to_date, 'YYYY-MM-DD'),
-		a.kind, a.hours_per_day::float8, a.note
-		from member_absences a join members m on m.tenant_id = a.tenant_id and m.id = a.member_id
-		where a.member_id::text = $1 and a.to_date >= $2::date and a.from_date <= $3::date order by a.from_date`,
-		memberID, from.Format(time.DateOnly), to.Format(time.DateOnly))
+	rows, err := timesql.New(tx).AbsencesOf(ctx, timesql.AbsencesOfParams{MemberID: memberID, FromDate: from, ToDate: to})
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Absence])
-	if out == nil {
-		out = []Absence{}
+	out := make([]Absence, len(rows))
+	for i, r := range rows {
+		out[i] = Absence(r)
 	}
-	return out, err
+	return out, nil
 }
 
 // absenceMinutes: i minuti di assenza del giorno d (al massimo quelli di una giornata).
@@ -280,22 +256,15 @@ func (s *Service) ListAbsences(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		to = from.AddDate(0, 3, 0)
 	}
-	where, args := "", []any{from.Format(time.DateOnly), to.Format(time.DateOnly)}
-	if memberID != "" {
-		where, args = " and a.member_id::text = $3", append(args, memberID)
-	}
-	rows, err := tx.Query(ctx, `select a.id::text, a.member_id::text, m.display_name, to_char(a.from_date, 'YYYY-MM-DD'), to_char(a.to_date, 'YYYY-MM-DD'),
-		a.kind, a.hours_per_day::float8, a.note
-		from member_absences a join members m on m.tenant_id = a.tenant_id and m.id = a.member_id
-		where a.to_date >= $1::date and a.from_date <= $2::date`+where+` order by a.from_date, m.display_name limit 500`, args...)
+	rows, err := timesql.New(tx).ListAbsences(ctx, timesql.ListAbsencesParams{FromDate: from, ToDate: to, MemberID: sqlval.OptionalString(memberID)})
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Absence])
-	if out == nil {
-		out = []Absence{}
+	out := make([]Absence, len(rows))
+	for i, r := range rows {
+		out[i] = Absence(r)
 	}
-	return out, err
+	return out, nil
 }
 
 // canEditAbsences: la persona stessa, chi gestisce i team, il responsabile di un suo team.
@@ -303,10 +272,7 @@ func canEditAbsences(ctx context.Context, tx pgx.Tx, actor engine.Actor, memberI
 	if memberID == actor.MemberID || canManageTeams(actor) {
 		return true, nil
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
-		where tm.member_id::text = $1 and t.manager_id = $2::uuid)`, memberID, actor.MemberID).Scan(&ok)
-	return ok, err
+	return timesql.New(tx).IsTeamLeadOfMember(ctx, timesql.IsTeamLeadOfMemberParams{MemberID: memberID, LeadID: actor.MemberID})
 }
 
 // CreateAbsence registra un'assenza.
@@ -337,30 +303,28 @@ func (s *Service) CreateAbsence(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, engine.TooLong("note", 300, "nota troppo lunga (massimo 300 caratteri)")
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into member_absences (tenant_id, id, member_id, from_date, to_date, kind, hours_per_day, note, created_by)
-		values (app_tenant(), $1, $2::uuid, $3::date, $4::date, $5, $6, $7, $8::uuid)`,
-		id, in.MemberID, from.Format(time.DateOnly), to.Format(time.DateOnly), kind, in.HoursPerDay, sqlval.Nullable(note), sqlval.Nullable(actor.MemberID)); err != nil {
+	q := timesql.New(tx)
+	if err := q.InsertAbsence(ctx, timesql.InsertAbsenceParams{ID: id, MemberID: in.MemberID, FromDate: from, ToDate: to, Kind: kind,
+		HoursPerDay: in.HoursPerDay, Note: sqlval.OptionalString(note), CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return nil, engine.InvalidCode("validation.member_not_found", "member_id", "persona inesistente")
 		}
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "absence.create", EntityType: "member", EntityID: in.MemberID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"from": from.Format(time.DateOnly), "to": to.Format(time.DateOnly), "kind": kind}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "absence.create", EntityType: "member", EntityID: in.MemberID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		absenceAudit{From: from.Format(time.DateOnly), To: to.Format(time.DateOnly), Kind: kind}); err != nil {
 		return nil, err
 	}
-	var out Absence
-	err := tx.QueryRow(ctx, `select a.id::text, a.member_id::text, m.display_name, to_char(a.from_date, 'YYYY-MM-DD'), to_char(a.to_date, 'YYYY-MM-DD'),
-		a.kind, a.hours_per_day::float8, a.note from member_absences a join members m on m.tenant_id = a.tenant_id and m.id = a.member_id where a.id = $1`, id).
-		Scan(&out.ID, &out.MemberID, &out.Member, &out.From, &out.To, &out.Kind, &out.HoursPerDay, &out.Note)
+	row, err := q.AbsenceByID(ctx, id)
+	out := Absence(row)
 	return &out, err
 }
 
 // DeleteAbsence cancella un'assenza.
 func (s *Service) DeleteAbsence(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
-	var memberID string
-	err := tx.QueryRow(ctx, "select member_id::text from member_absences where id::text = $1", id).Scan(&memberID)
+	q := timesql.New(tx)
+	memberID, err := q.AbsenceMember(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
@@ -370,7 +334,7 @@ func (s *Service) DeleteAbsence(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if ok, err := canEditAbsences(ctx, tx, actor, memberID); err != nil || !ok {
 		return firstErr(err, engine.ErrForbidden)
 	}
-	if _, err := tx.Exec(ctx, "delete from member_absences where id::text = $1", id); err != nil {
+	if err := q.DeleteAbsence(ctx, id); err != nil {
 		return err
 	}
 	return audit.Append(ctx, tx, audit.Event{Action: "absence.delete", EntityType: "member", EntityID: memberID,

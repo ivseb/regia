@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/work/internal/boardsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
@@ -24,33 +25,31 @@ type epicOwner struct{ wpID, wpKey, parentKey, parentType string }
 
 func ownerOfEpic(ctx context.Context, tx pgx.Tx, epicID string) (epicOwner, error) {
 	var o epicOwner
-	var parentID, parentKey, parentType *string
-	err := tx.QueryRow(ctx, `select p.id::text, p.ref, t.key from elements e
-		left join elements p on p.tenant_id = e.tenant_id and p.id = e.parent_id and p.deleted_at is null
-		left join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-		where e.id = $1`, epicID).Scan(&parentID, &parentKey, &parentType)
+	q := boardsql.New(tx)
+	parent, err := q.EpicParent(ctx, epicID)
 	if err != nil {
 		return o, err
 	}
-	if parentID == nil {
+	if parent.ParentID == nil {
 		return o, nil
 	}
-	switch *parentType {
+	parentKey, parentType := sqlval.Deref(parent.ParentRef), sqlval.Deref(parent.ParentType)
+	switch parentType {
 	case WorkPackageType:
-		o.wpID, o.wpKey = *parentID, *parentKey
+		o.wpID, o.wpKey = *parent.ParentID, parentKey
 	case ImpactType:
 		// Il work package nato da questo impatto, se c'è.
-		err := tx.QueryRow(ctx, `select e.id::text, e.ref from ext_work_package x
-			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
-			where x.impact_id = $1 order by e.number limit 1`, *parentID).Scan(&o.wpID, &o.wpKey)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		wp, err := q.WorkPackageOfImpact(ctx, *parent.ParentID)
+		switch {
+		case err == nil:
+			o.wpID, o.wpKey = wp.ID, wp.Ref
+		case errors.Is(err, pgx.ErrNoRows):
+			o.parentKey, o.parentType = parentKey, parentType
+		default:
 			return o, err
 		}
-		if errors.Is(err, pgx.ErrNoRows) {
-			o.parentKey, o.parentType = *parentKey, *parentType
-		}
 	default:
-		o.parentKey, o.parentType = *parentKey, *parentType
+		o.parentKey, o.parentType = parentKey, parentType
 	}
 	return o, nil
 }
@@ -71,16 +70,14 @@ func (s *Service) LinkEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor, w
 	if ep.TypeKey != TypeEpic {
 		return nil, engine.NotFound("epic", "epic", "%s non è un'epic", ep.Key)
 	}
-	var mode string
-	var confidential bool
-	if err := tx.QueryRow(ctx, `select x.delivery_mode, (w.confidential_root_id is not null or e.confidential_root_id is not null)
-		from ext_work_package x join elements w on w.id = x.element_id, elements e where x.element_id = $1 and e.id = $2`, wp.ID, ep.ID).Scan(&mode, &confidential); err != nil {
+	facts, err := boardsql.New(tx).EpicLinkFacts(ctx, boardsql.EpicLinkFactsParams{WorkPackageID: wp.ID, EpicID: ep.ID})
+	if err != nil {
 		return nil, err
 	}
-	if mode != "agile" {
+	if facts.DeliveryMode != "agile" {
 		return nil, engine.InvalidCode("validation.work.epic_agile_only", "delivery_mode", "l'epic serve solo ai work package agili")
 	}
-	if confidential {
+	if facts.Confidential {
 		return nil, engine.InvalidCode("validation.work.epic_confidential", "epic", "un elemento riservato non si collega: chiedi all'amministratore")
 	}
 	o, err := ownerOfEpic(ctx, tx, ep.ID)
@@ -98,17 +95,17 @@ func (s *Service) LinkEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor, w
 		return nil, engine.InvalidParams("validation.work.epic_has_parent", "epic", map[string]any{"epic": ep.Key, "parent": o.parentKey},
 			"l'epic %s dipende già da %s", ep.Key, o.parentKey)
 	}
-	if _, err := tx.Exec(ctx, "update elements set parent_id = $2, version = version + 1, updated_by = $3 where id = $1", ep.ID, wp.ID, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := boardsql.New(tx).SetElementParent(ctx, boardsql.SetElementParentParams{ID: ep.ID, ParentID: &wp.ID, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, wp.ID, actor.MemberID, "work", "epic", map[string]any{"epic": ep.Key}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, wp.ID, actor.MemberID, "work", "epic", epicRefDTO{Epic: ep.Key}, nil); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, ep.ID, actor.MemberID, "work", "parent", map[string]any{"key": wp.Key, "title": wp.Title}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, ep.ID, actor.MemberID, "work", "parent", keyTitleDTO{Key: wp.Key, Title: wp.Title}, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "plan.epic.link", EntityType: TypeEpic, EntityID: ep.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"work_package": wp.Key}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.epic.link", EntityType: TypeEpic, EntityID: ep.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, workPackageKeyDTO{WorkPackage: wp.Key}); err != nil {
 		return nil, err
 	}
 	return ep, nil
@@ -138,20 +135,20 @@ func (s *Service) UnlinkEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		return engine.NotFound("epic", "epic", "l'epic %s non è di questo work package", ep.Key)
 	}
-	if _, err := tx.Exec(ctx, "update elements set parent_id = null, version = version + 1, updated_by = $2 where id = $1", ep.ID, sqlval.Nullable(actor.MemberID)); err != nil {
+	q := boardsql.New(tx)
+	if err := q.SetElementParent(ctx, boardsql.SetElementParentParams{ID: ep.ID, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return err
 	}
 	// L'assegnazione al team che puntava a questa epic non vale più: una nuova epic si potrà creare.
-	if _, err := tx.Exec(ctx, `update assignments set status = 'cancelled', delivery_element_id = null
-		where element_id = $1 and delivery_element_id = $2 and status not in ('rejected', 'cancelled')`, wp.ID, ep.ID); err != nil {
+	if err := q.CancelEpicAssignments(ctx, boardsql.CancelEpicAssignmentsParams{ElementID: wp.ID, EpicID: &ep.ID}); err != nil {
 		return err
 	}
-	if err := engine.AddActivity(ctx, tx, wp.ID, actor.MemberID, "work", "epic_removed", map[string]any{"epic": ep.Key}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, wp.ID, actor.MemberID, "work", "epic_removed", epicRefDTO{Epic: ep.Key}, nil); err != nil {
 		return err
 	}
-	if err := engine.AddActivity(ctx, tx, ep.ID, actor.MemberID, "work", "parent", nil, map[string]any{"key": wp.Key, "title": wp.Title}); err != nil {
+	if err := engine.AddActivity(ctx, tx, ep.ID, actor.MemberID, "work", "parent", nil, keyTitleDTO{Key: wp.Key, Title: wp.Title}); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "plan.epic.unlink", EntityType: TypeEpic, EntityID: ep.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"work_package": wp.Key}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.epic.unlink", EntityType: TypeEpic, EntityID: ep.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, workPackageKeyDTO{WorkPackage: wp.Key})
 }

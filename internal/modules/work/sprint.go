@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/work/internal/boardsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
@@ -22,29 +23,15 @@ import (
 
 // sprintsOf elenca gli sprint dello spazio: pianificati e attivi (e i chiusi con all).
 func sprintsOf(ctx context.Context, tx pgx.Tx, spaceID string, all bool) ([]SprintRef, error) {
-	rows, err := tx.Query(ctx, `
-		select e.id::text, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''),
-		       to_char(e.start_at at time zone 'UTC', 'YYYY-MM-DD'), to_char(e.due_at at time zone 'UTC', 'YYYY-MM-DD')
-		from elements e
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'sprint'
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.space_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and ($2 or coalesce(o.category, '') in ('todo', 'in_progress'))
-		order by case o.category when 'in_progress' then 0 when 'todo' then 1 else 2 end,
-		         case when o.category in ('done', 'cancelled') then null else e.start_at end nulls last,
-		         e.start_at desc nulls last, e.number`, spaceID, all)
+	rows, err := boardsql.New(tx).SprintsOf(ctx, boardsql.SprintsOfParams{SpaceID: spaceID, AllSprints: all})
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (SprintRef, error) {
-		var x SprintRef
-		err := r.Scan(&x.ID, &x.Key, &x.Title, &x.State, &x.Category, &x.Start, &x.End)
-		return x, err
-	})
-	if out == nil {
-		out = []SprintRef{}
+	out := make([]SprintRef, len(rows))
+	for i, r := range rows {
+		out[i] = SprintRef(r)
 	}
-	return out, err
+	return out, nil
 }
 
 // SprintInput crea o modifica uno sprint.
@@ -92,12 +79,11 @@ func (s *Service) CreateSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		title = strings.TrimSpace(*in.Title)
 	}
 	if title == "" {
-		var n int
-		if err := tx.QueryRow(ctx, `select count(*) + 1 from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'sprint'
-			where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.space_id = $1`, sp.ID).Scan(&n); err != nil {
+		n, err := boardsql.New(tx).NextSprintNumber(ctx, sp.ID)
+		if err != nil {
 			return nil, err
 		}
-		title = "Sprint " + itoa(n)
+		title = "Sprint " + itoa(int(n))
 	}
 	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: sp.Key, TypeKey: TypeSprint, Title: title, DeferStart: true})
 	if err != nil {
@@ -107,10 +93,11 @@ func (s *Service) CreateSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if in.Goal != nil {
 		goal = strings.TrimSpace(*in.Goal)
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_sprint (tenant_id, element_id, goal) values (app_tenant(), $1, $2)`, el.ID, goal); err != nil {
+	q := boardsql.New(tx)
+	if err := q.InsertSprintGoal(ctx, boardsql.InsertSprintGoalParams{ElementID: el.ID, Goal: goal}); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update elements set start_at = $2, due_at = $3 where id = $1`, el.ID, start, end); err != nil {
+	if err := q.SetSprintDates(ctx, boardsql.SetSprintDatesParams{ID: el.ID, StartAt: start, DueAt: end}); err != nil {
 		return nil, err
 	}
 	el.StartAt, el.DueAt = start, end
@@ -146,13 +133,12 @@ func (s *Service) UpdateSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if t == "" || len(t) > 200 {
 			return nil, engine.TooLong("title", 200, "titolo obbligatorio, massimo 200 caratteri")
 		}
-		if _, err := tx.Exec(ctx, "update elements set title = $2, version = version + 1, updated_by = $3 where id = $1", el.ID, t, sqlval.Nullable(actor.MemberID)); err != nil {
+		if err := boardsql.New(tx).SetTitle(ctx, boardsql.SetTitleParams{ID: el.ID, Title: t, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return nil, err
 		}
 	}
 	if in.Goal != nil {
-		if _, err := tx.Exec(ctx, `insert into ext_sprint (tenant_id, element_id, goal) values (app_tenant(), $1, $2)
-			on conflict (tenant_id, element_id) do update set goal = excluded.goal`, el.ID, strings.TrimSpace(*in.Goal)); err != nil {
+		if err := boardsql.New(tx).UpsertSprintGoal(ctx, boardsql.UpsertSprintGoalParams{ElementID: el.ID, Goal: strings.TrimSpace(*in.Goal)}); err != nil {
 			return nil, err
 		}
 	}
@@ -171,7 +157,7 @@ func (s *Service) UpdateSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if start != nil && end != nil && end.Before(*start) {
 			return nil, engine.InvalidCode("validation.work.sprint_end_before_start", "end", "la fine viene prima dell'inizio")
 		}
-		if _, err := tx.Exec(ctx, "update elements set start_at = $2, due_at = $3, version = version + 1 where id = $1", el.ID, start, end); err != nil {
+		if err := boardsql.New(tx).UpdateSprintDates(ctx, boardsql.UpdateSprintDatesParams{ID: el.ID, StartAt: start, DueAt: end}); err != nil {
 			return nil, err
 		}
 	}
@@ -283,14 +269,7 @@ func (s *Service) CancelSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select e.id::text from relations r
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where r.target_id = $1 and r.type_id = $2 and coalesce(o.category, '') not in ('done', 'cancelled')`, el.ID, relID)
-	if err != nil {
-		return nil, err
-	}
-	open, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	open, err := boardsql.New(tx).OpenSprintItems(ctx, boardsql.OpenSprintItemsParams{SprintID: el.ID, TypeID: relID})
 	if err != nil {
 		return nil, err
 	}
@@ -339,15 +318,8 @@ func (s *Service) carryOver(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return "", err
 	}
-	rows, err := tx.Query(ctx, `select e.id::text from relations r
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where r.target_id = $1 and r.type_id = $2 and coalesce(o.category, '') not in ('done', 'cancelled')
-		order by e.rank collate "C" nulls last`, el.ID, relID)
-	if err != nil {
-		return "", err
-	}
-	open, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	q := boardsql.New(tx)
+	open, err := q.CarryOverItems(ctx, boardsql.CarryOverItemsParams{SprintID: el.ID, TypeID: relID})
 	if err != nil || len(open) == 0 {
 		return "", err
 	}
@@ -355,17 +327,12 @@ func (s *Service) carryOver(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	switch strings.ToLower(moveTo) {
 	case "backlog":
 	case "next":
-		var id, key *string
-		if err := tx.QueryRow(ctx, `select e.id::text, e.ref from elements e
-			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'sprint'
-			join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category = 'todo'
-			where e.space_id = $1 and e.id <> $2 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			order by e.start_at nulls last, e.number limit 1`, el.SpaceID, el.ID).Scan(&id, &key); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		next, err := q.NextPlannedSprint(ctx, boardsql.NextPlannedSprintParams{SpaceID: el.SpaceID, SprintID: el.ID})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return "", err
 		}
-		if id != nil {
-			target, label = *id, *key
+		if err == nil {
+			target, label = next.ID, next.Key
 		}
 	default:
 		nx, err := s.sprint(ctx, tx, actor, moveTo)
@@ -386,14 +353,11 @@ func (s *Service) carryOver(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return "", err
 		}
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_sprint (tenant_id, element_id, carried_over) values (app_tenant(), $1, $2::uuid[])
-		on conflict (tenant_id, element_id) do update set carried_over = (select array(select distinct unnest(ext_sprint.carried_over || excluded.carried_over)))`,
-		el.ID, open); err != nil {
+	if err := q.RememberCarriedOver(ctx, boardsql.RememberCarriedOverParams{ElementID: el.ID, CarriedOver: open}); err != nil {
 		return "", err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "sprint.carry_over", EntityType: TypeSprint, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"items": len(open), "to": label}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "sprint.carry_over", EntityType: TypeSprint, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, carryOverDTO{Items: len(open), To: label}); err != nil {
 		return "", err
 	}
 	return itoa(len(open)) + " incompiuti spostati in " + label, nil
@@ -406,31 +370,24 @@ func (s *Service) actionSprintStart(ctx context.Context, tx pgx.Tx, _ engine.Act
 	if el.TypeKey != TypeSprint {
 		return "azione sprint_start valida solo sugli sprint", nil
 	}
-	tag, err := tx.Exec(ctx, `update ext_sprint set closed_at = null where element_id = $1 and closed_at is not null and started_at is not null`, el.ID)
+	q := boardsql.New(tx)
+	reopened, err := q.ReopenSprintClock(ctx, el.ID)
 	if err != nil {
 		return "", err
 	}
-	if tag.RowsAffected() > 0 {
+	if reopened > 0 {
 		return "sprint riaperto: resta l'impegno dell'avvio", nil
 	}
-	var points float64
-	var items int
-	if err := tx.QueryRow(ctx, `select coalesce(sum(case when jsonb_typeof(e.fields->'`+FieldPoints+`') = 'number' then (e.fields->>'`+FieldPoints+`')::float8 end), 0),
-		count(*)::int from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where r.target_id = $1 and coalesce(o.category, '') <> 'cancelled'`, el.ID).Scan(&points, &items); err != nil {
+	load, err := q.SprintCommitment(ctx, el.ID)
+	if err != nil {
 		return "", err
 	}
-	unit, committed := "points", points
-	if points == 0 {
+	items := int(load.Items)
+	unit, committed := "points", load.Points
+	if load.Points == 0 {
 		unit, committed = "items", float64(items)
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_sprint (tenant_id, element_id, started_at, committed, committed_unit)
-		values (app_tenant(), $1, now(), $2, $3)
-		on conflict (tenant_id, element_id) do update set started_at = coalesce(ext_sprint.started_at, now()),
-		  committed = excluded.committed, committed_unit = excluded.committed_unit`, el.ID, committed, unit); err != nil {
+	if err := q.StartSprintClock(ctx, boardsql.StartSprintClockParams{ElementID: el.ID, Committed: &committed, CommittedUnit: unit}); err != nil {
 		return "", err
 	}
 	if unit == "points" {
@@ -445,8 +402,7 @@ func (s *Service) actionSprintClose(ctx context.Context, tx pgx.Tx, actor engine
 	if el.TypeKey != TypeSprint {
 		return "azione sprint_close valida solo sugli sprint", nil
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_sprint (tenant_id, element_id, closed_at) values (app_tenant(), $1, now())
-		on conflict (tenant_id, element_id) do update set closed_at = now()`, el.ID); err != nil {
+	if err := boardsql.New(tx).StopSprintClock(ctx, el.ID); err != nil {
 		return "", err
 	}
 	note, err := s.carryOver(ctx, tx, actor, el, a.Ref)
@@ -581,7 +537,7 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	sprintIDs := []string{}
 	for _, x := range sprints {
 		v := SprintView{SprintRef: x}
-		_ = tx.QueryRow(ctx, "select goal from ext_sprint where element_id = $1", x.ID).Scan(&v.Goal)
+		v.Goal, _ = boardsql.New(tx).SprintGoal(ctx, x.ID)
 		out.Sprints = append(out.Sprints, v)
 		sprintIDs = append(sprintIDs, x.ID)
 	}
@@ -622,6 +578,8 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	const lateral = `left join lateral (select r.target_id from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id
 		                   and rt.key = 'planned_in' where r.source_id = e.id limit 1) pl on true`
 	members, epics := map[string]bool{}, map[string]bool{}
+	// SQL testuale: il filtro dell'utente (linguaggio di ricerca) è un predicato con parametri posizionali già numerati
+	// dal motore, e le tre letture (con e senza pagina) condividono la stessa query con frammenti diversi.
 	read := func(idsSQL, where, tail string, args []any) error {
 		rows, err := tx.Query(ctx, `
 		select e.id::text, e.ref, e.title, t.key, coalesce(o.name, ''), coalesce(o.category, ''),
@@ -730,23 +688,13 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	out.Priorities = b.Priorities
-	rows, err := tx.Query(ctx, `select e.ref, e.title, coalesce(o.name, '')
-		from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'epic'
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.space_id = $1 and e.deleted_at is null and e.resolved_at is null and not e.is_draft
-		  and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		  and not exists (select 1 from elements c where c.tenant_id = e.tenant_id and c.parent_id = e.id and c.deleted_at is null)
-		order by e.created_at desc limit 50`, sp.ID)
+	empty, err := boardsql.New(tx).EmptyEpics(ctx, sp.ID)
 	if err != nil {
 		return nil, err
 	}
-	if out.EmptyEpics, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Ref]); err != nil {
-		return nil, err
-	}
-	if out.EmptyEpics == nil {
-		out.EmptyEpics = []Ref{}
+	out.EmptyEpics = make([]Ref, len(empty))
+	for i, e := range empty {
+		out.EmptyEpics[i] = Ref(e)
 	}
 	return out, nil
 }
