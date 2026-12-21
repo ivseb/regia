@@ -3,6 +3,7 @@ package sandbox
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -36,7 +37,7 @@ var copyTables = []copySpec{
 	{table: "option_sets", where: "true"},
 	{table: "options", where: "true"},
 	{table: "workflows", where: "true"},
-	{table: "element_types", where: "true"},
+	{table: "element_types", where: "true", clearWhere: "not exists (select from scorecards s where s.type_id = element_types.id)"},
 	{table: "field_defs", where: "true"},
 	{table: "groups", where: "system_kind is null"},
 	{table: "spaces", where: "true"},
@@ -61,7 +62,7 @@ var copyTables = []copySpec{
 	{table: "gate_policies", where: "true"},
 	{table: "tenant_modules", where: "true"},
 	{table: "requirement_catalogs", where: "status = 'published'"},
-	{table: "scorecards", where: "true"},
+	{table: "scorecards", where: "true", clearWhere: "status = 'draft'"},
 	{table: "grc_settings", where: "true"},
 	{table: "risk_settings", where: "true"},
 	{table: "ea_settings", where: "true"},
@@ -142,6 +143,9 @@ func copyTable(ctx context.Context, tx pgx.Tx, from, to string, spec copySpec, r
 	if err := BindTo(ctx, tx, to); err != nil {
 		return err
 	}
+	if spec.table == "element_types" {
+		return copyTypes(ctx, tx, remap.apply(rows))
+	}
 	if err := writeRows(ctx, tx, spec.table, remap.apply(rows), skipExisting); err != nil {
 		return fmt.Errorf("copia di %s: %w", spec.table, err)
 	}
@@ -191,7 +195,7 @@ func CopyConfig(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember st
 		if appendOnlyTables[spec.table] {
 			err = copyAppendOnly(ctx, tx, mainID, sbxID, spec, remap)
 		} else {
-			err = copyTable(ctx, tx, mainID, sbxID, spec, remap, false)
+			err = copyTable(ctx, tx, mainID, sbxID, spec, remap, spec.table == "scorecards")
 		}
 		if err != nil {
 			return err
@@ -284,9 +288,14 @@ func copySample(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember st
 	return err
 }
 
+var ErrPublishedScorecard = errors.New("la prova contiene schede di valutazione pubblicate")
+
 // ClearConfig svuota la prova dalla configurazione e dagli elementi, per ricopiarla.
-func ClearConfig(ctx context.Context, tx pgx.Tx, sbxID string) error {
+func ClearConfig(ctx context.Context, tx pgx.Tx, mainID, sbxID string) error {
 	if err := BindTo(ctx, tx, sbxID); err != nil {
+		return err
+	}
+	if err := preserveScorecards(ctx, tx, mainID, sbxID); err != nil {
 		return err
 	}
 	// Prima gli elementi (e quel che ne dipende), poi la configurazione in ordine inverso.

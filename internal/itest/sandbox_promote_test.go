@@ -234,3 +234,45 @@ func TestSandboxEnvironmentPromote(t *testing.T) {
 	adm.do("POST", "/api/v1/me/tenant", map[string]any{"tenant_id": cr.TenantID}, http.StatusOK)
 	adm.do("GET", "/api/v1/fields/campo_perso", nil, http.StatusNotFound)
 }
+
+func TestSandboxRecreatePreservesPublishedScorecard(t *testing.T) {
+	e := newSGEnv(t, "immutable")
+	admin := login(t, e.srv.URL, "admin@"+e.slug+".test", testPassword)
+	const sandbox = "/api/v1/sandbox"
+	const cards = "/api/v1/scorecards/portfolio"
+	admin.do("POST", sandbox, map[string]any{"sample": false}, 201)
+	id := cObj(admin.do("GET", sandbox, nil, 200)["linked"])["tenant_id"]
+	switchTenant := func(id any) {
+		admin.do("POST", "/api/v1/me/tenant", map[string]any{"tenant_id": id}, 200)
+	}
+	publish := func(weight int) any {
+		def := cObj(cObj(admin.do("GET", cards, nil, 200)["current"])["definition"])
+		cObj(cList(def["criteria"])[3])["weight"] = weight
+		admin.do("PUT", cards+"/draft", map[string]any{"definition": def}, 200)
+		return cObj(admin.do("POST", cards+"/publish", map[string]any{"notes": "Nuovi pesi"}, 200)["current"])["id"]
+	}
+	original := cObj(admin.do("GET", cards, nil, 200)["current"])["id"]
+	admin.do("POST", sandbox+"/recreate", nil, 200)
+	switchTenant(id)
+	if cObj(admin.do("GET", cards, nil, 200)["current"])["id"] != original {
+		t.Fatal("cambiata l'identità della scheda")
+	}
+	switchTenant(e.tenantID)
+	next := publish(35)
+	admin.do("POST", sandbox+"/recreate", nil, 200)
+	switchTenant(id)
+	if cObj(admin.do("GET", cards, nil, 200)["current"])["id"] != next {
+		t.Fatal("nuova versione non copiata")
+	}
+	published := publish(40)
+	const requests = "/api/v1/demand/requests"
+	req := admin.do("POST", requests, map[string]any{"title": "Da conservare"}, 201)
+	if result := admin.do("POST", sandbox+"/recreate", nil, 409); result["code"] != "conflict.sandbox_scorecard" || result["detail"] == "" {
+		t.Fatalf("conflitto inatteso: %v", result["code"])
+	}
+	after := admin.do("GET", cards, nil, 200)
+	if cObj(after["current"])["id"] != published || len(cList(after["versions"])) != 3 {
+		t.Fatal("schede pubblicate modificate")
+	}
+	admin.do("GET", "/api/v1/elements/"+req["id"].(string), nil, 200)
+}

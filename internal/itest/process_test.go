@@ -277,3 +277,27 @@ func hasError(probs []any, contains string) bool {
 	}
 	return false
 }
+
+func TestProcessDraftAfterProposal(t *testing.T) {
+	e := newTracEnv(t)
+	email := "publisher@" + e.slug + ".test"
+	if _, err := tenant.AddMember(context.Background(), testDB, tenant.MemberInput{TenantSlug: e.slug, Email: email, Name: "Configuratore", Password: testPassword, Roles: []string{"process_admin"}}); err != nil {
+		t.Fatal(err)
+	}
+	editor := login(t, e.url, email, testPassword)
+	const path = "/api/v1/processes/demand_standard"
+	def := cObj(editor.do("GET", path+"/export", nil, 200)["definition"])
+	save := func(label string) map[string]any {
+		cObj(cList(def["transitions"])[0])["label"] = label
+		return editor.do("PUT", path+"/draft", map[string]any{"definition": def}, 200)
+	}
+	save("Prima")
+	proposal := editor.do("POST", path+"/publish", map[string]any{}, 202)
+	response := save("Seconda")
+	for _, view := range []map[string]any{response, editor.do("GET", path, nil, 200)} {
+		if label := cObj(cList(cObj(view["draft"])["transitions"])[0])["label"]; label != "Seconda" {
+			t.Errorf("etichetta della bozza: %v", label)
+		}
+	}
+	e.admin.do("POST", "/api/v1/config-proposals/"+proposal["proposal_id"].(string)+"/approve", nil, 409)
+}

@@ -130,6 +130,8 @@ export default {
     "Questo è già un ambiente di prova: la prova si crea dall'organizzazione principale.",
   "errors.validation.sandbox.slug_taken":
     "Esiste già un'organizzazione con l'identificativo della prova: contatta chi amministra la piattaforma.",
+  "errors.conflict.sandbox_scorecard":
+    "Non puoi ricreare l’ambiente di prova perché perderesti le schede di valutazione pubblicate.",
   "errors.validation.sandbox.nothing_selected": "Scegli almeno un oggetto da promuovere.",
   "errors.validation.sandbox.item_unknown":
     "Uno degli oggetti scelti non è più tra le differenze: ricarica la pagina e scegli di nuovo.",

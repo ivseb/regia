@@ -37,13 +37,16 @@ test("crea la prova, entra, cambia un processo e promuovi: il principale ha la f
   await expect(page.getByTestId("prova-barra")).toHaveCount(0); // nel principale non c'è la barra
   // Cosa si copia e cosa no, detto chiaramente.
   await expect(page.getByText("Non si copia né si promuove:")).toBeVisible();
-  if (await page.getByTestId("prova-crea").isVisible()) {
+  // La descrizione è statica. Lo stato dell'ambiente arriva con una richiesta separata.
+  const create = page.getByTestId("prova-crea");
+  const linked = page.getByTestId("prova-collegata");
+  await expect(create.or(linked)).toBeVisible();
+  if (await create.isVisible()) {
     await page.getByRole("button", { name: "Crea l'ambiente di prova" }).click();
   } else {
     await page.getByRole("button", { name: "Ricrea la prova" }).click();
     await page.getByRole("button", { name: "Sì, ricrea la prova" }).click();
   }
-  const linked = page.getByTestId("prova-collegata");
   await expect(linked).toBeVisible();
   await expect(linked).toContainText("Azienda con prova S.r.l. (prova)");
 

@@ -287,8 +287,9 @@ func (s *Server) portfolioDashboard(w http.ResponseWriter, r *http.Request, p *a
 	q := r.URL.Query()
 	f := report.Filter{Unit: q.Get("unit"), Driver: q.Get("driver"), From: q.Get("from"), To: q.Get("to")}
 	actor := actorOf(r, p)
-	// La risposta dipende dai permessi (dettaglio finanziario) e dal giorno: entrano nella chiave.
-	key := strings.Join([]string{"dash", p.TenantID, fmt.Sprint(finance.CanRead(actor)), fmt.Sprint(actor.Has("element.read")),
+	// La RLS valuta anche gli incarichi personali sui programmi. Due persone con gli
+	// stessi permessi e la stessa classe di riservatezza possono vedere richieste diverse.
+	key := strings.Join([]string{"dash", p.TenantID, actor.MemberID, fmt.Sprint(finance.CanRead(actor)), fmt.Sprint(actor.Has("element.read")),
 		time.Now().Format(time.DateOnly), f.Key()}, "|")
 	// Chi legge solo alcune unità ha un cruscotto suo: il perimetro entra nella chiave.
 	if !actor.Has("element.read") {

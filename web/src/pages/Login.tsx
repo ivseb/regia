@@ -15,6 +15,7 @@ const MfaLoginStep = lazy(() => import("./MfaLogin").then((m) => ({ default: m.M
 
 // Esiti dell'accesso unico: il backend torna a /?sso_error=codice.
 const SSO_ERRORS: Record<string, Key> = {
+  mfa_required: "auth.sso.mfa_required",
   unknown_account: "auth.sso.unknown_account",
   email_unverified: "auth.sso.email_unverified",
   already_linked: "auth.sso.already_linked",

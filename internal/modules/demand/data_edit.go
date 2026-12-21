@@ -108,8 +108,13 @@ func (s *Service) checkChange(ctx context.Context, tx pgx.Tx, elementID string, 
 	var low *int64
 	var days *float64
 	var mandatory bool
-	if err := tx.QueryRow(ctx, `select estimate_low_cents, estimate_high_cents, estimate_effort_days::float8, is_mandatory from ext_demand where element_id = $1`, elementID).
+	// Un altro aggiornamento parziale non deve cambiare il limite che abbiamo
+	// letto fra il controllo dell'intervallo e il salvataggio.
+	if err := tx.QueryRow(ctx, `select estimate_low_cents, estimate_high_cents, estimate_effort_days::float8, is_mandatory from ext_demand where element_id = $1 for update`, elementID).
 		Scan(&low, &c.high, &days, &mandatory); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return c, err
+	}
+	if err := d.validateRange(ctx, low, c.high); err != nil {
 		return c, err
 	}
 	c.had = map[string]bool{"estimate_low_cents": low != nil, "estimate_high_cents": c.high != nil, "estimate_effort_days": days != nil}

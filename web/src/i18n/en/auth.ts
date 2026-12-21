@@ -17,6 +17,7 @@ export default {
   "auth.login.submitting": "Signing in…",
   "auth.login.withPassword": "Sign in with password",
 
+  "auth.sso.mfa_required": "To sign in as a supplier, complete two-step verification with {name}.",
   "auth.sso.unknown_account":
     "Your {name} identity doesn't match any Regia account. Ask an administrator to add you with the same email.",
   "auth.sso.email_unverified": "{name} doesn't confirm that your email is verified, so we can't link it to an account.",

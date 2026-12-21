@@ -132,8 +132,8 @@ func (s *Service) CreateToken(ctx context.Context, p *Principal, name string, da
 		if n >= maxTokens {
 			return &TokenInputError{"name", "hai già 50 token: revocane qualcuno"}
 		}
-		if _, err := tx.Exec(ctx, `insert into api_tokens (tenant_id, id, member_id, name, token_hash, scopes, expires_at, hint)
-			values ($1, $2, $3, $4, $5, $6, $7, $8)`, p.TenantID, t.ID, p.MemberID, t.Name, h[:], t.Scopes, t.ExpiresAt, t.Hint); err != nil {
+		if _, err := tx.Exec(ctx, `insert into api_tokens (tenant_id, id, member_id, name, token_hash, scopes, expires_at, hint, mfa_verified)
+			values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, p.TenantID, t.ID, p.MemberID, t.Name, h[:], t.Scopes, t.ExpiresAt, t.Hint, p.MFA && p.SessionID != "" && p.Impersonator == nil); err != nil {
 			return err
 		}
 		return audit.Append(ctx, tx, audit.Event{Action: "api_token.create", EntityType: "api_token", EntityID: t.ID,

@@ -260,7 +260,7 @@ func (s *Server) sandboxRecreate(w http.ResponseWriter, r *http.Request, p *auth
 		if err != nil {
 			return err
 		}
-		if err := sandbox.ClearConfig(ctx, tx, env.SbxID); err != nil {
+		if err := sandbox.ClearConfig(ctx, tx, env.MainID, env.SbxID); err != nil {
 			return err
 		}
 		if err := sandbox.CopyConfig(ctx, tx, env.MainID, env.SbxID, env.SbxAdminMember, env.WithSample); err != nil {
@@ -289,6 +289,11 @@ func (s *Server) sandboxRecreate(w http.ResponseWriter, r *http.Request, p *auth
 		out = map[string]any{"objects": len(snap)}
 		return sandbox.BindTo(ctx, tx, p.TenantID)
 	})
+	if errors.Is(err, sandbox.ErrPublishedScorecard) {
+		const code = "conflict.sandbox_scorecard"
+		writeProblem(w, r, http.StatusConflict, code, i18n.Tc(ctx, code))
+		return
+	}
 	if err != nil {
 		s.engineError(w, r, err)
 		return

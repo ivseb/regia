@@ -22,6 +22,8 @@ type Match struct {
 // in minuscolo con i delimitatori sostituiti da spazi (e uno spazio ai due capi), request la richiesta
 // approvata da cui partire («» se non c'è).
 func CatalogMatches(ctx context.Context, tx pgx.Tx, terms []string, haystack, request string) ([]Match, error) {
+	// In assenza di codice usiamo la chiave del catalogo anche per i legami:
+	// una dipendenza deve restare riconducibile alla sola applicazione visibile.
 	// Solo titoli di oggetti attivi del catalogo condiviso. I legami diretti
 	// della domanda approvata prevalgono sulla somiglianza del testo.
 	rows, err := tx.Query(ctx, `with active as (
@@ -39,7 +41,7 @@ func CatalogMatches(ctx context.Context, tx pgx.Tx, terms []string, haystack, re
   join spaces s on s.id=e.space_id and s.tenant_id=e.tenant_id and coalesce(s.settings->>'access','')<>'restricted'
   where i.request_id=nullif($3,'')::uuid and i.change_kind<>'none' and e.deleted_at is null and not e.is_draft and e.confidential_root_id is null
  ), scored as (
-  select e.id,a.code,e.ref,e.title,coalesce(c.title,'') as cap, s.application_id is not null as recorded,
+  select e.id,coalesce(nullif(a.code,''),e.ref) as code,e.ref,e.title,coalesce(c.title,'') as cap, s.application_id is not null as recorded,
    (case when s.application_id is not null then 100 else 0 end +
     case when length(a.code)>=3 and position(' '||lower(a.code)||' ' in $2)>0 then 8 else 0 end +
     (select count(*) from unnest($1::text[]) word where lower(e.title) like '%'||word||'%')*2+
@@ -56,7 +58,7 @@ func CatalogMatches(ctx context.Context, tx pgx.Tx, terms []string, haystack, re
   from relations r join relation_types rt on rt.id=r.type_id and rt.tenant_id=r.tenant_id
   where rt.ea_category='dependency' and rt.impact_direction<>'none' and not rt.archived
  ), neighbours as (
-  select distinct on (a.element_id) e.title,a.code,e.ref,coalesce(c.title,'') as cap,d.code as via
+  select distinct on (a.element_id) e.title,coalesce(nullif(a.code,''),e.ref) as code,e.ref,coalesce(c.title,'') as cap,d.code as via
   from affected r join direct d on d.id=r.provider
   join active e on e.id=r.consumer join ext_application a on a.element_id=e.id
   left join edges c on c.source_id=e.id
