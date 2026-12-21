@@ -5,6 +5,7 @@ import (
 	"maps"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -13,13 +14,13 @@ import (
 const apiRoot = "internal/api"
 
 type declaration struct {
-	file, symbol string
-	maps         int
+	file, symbol, forward string
+	maps                  int
 }
 
 type inventory struct {
 	files        map[string]string
-	declarations map[string]declaration
+	declarations map[string][]declaration
 }
 
 func (inv *inventory) collect(file string, src *ast.File) {
@@ -28,7 +29,7 @@ func (inv *inventory) collect(file string, src *ast.File) {
 	}
 	if inv.files == nil {
 		inv.files = map[string]string{}
-		inv.declarations = map[string]declaration{}
+		inv.declarations = map[string][]declaration{}
 	}
 	name := path.Base(file)
 	if _, found := inv.files[name]; found {
@@ -39,16 +40,16 @@ func (inv *inventory) collect(file string, src *ast.File) {
 	for _, decl := range src.Decls {
 		switch d := decl.(type) {
 		case *ast.FuncDecl:
-			inv.record("func", file, functionName(d), d)
+			inv.record("func", file, functionName(d), d, src)
 		case *ast.GenDecl:
 			for _, spec := range d.Specs {
 				switch s := spec.(type) {
 				case *ast.TypeSpec:
-					inv.record("type", file, s.Name.Name, s)
+					inv.record("type", file, s.Name.Name, s, src)
 				case *ast.ValueSpec:
 					// Una dichiarazione multipla non può cedere le stesse mappe più volte.
 					if len(s.Names) == 1 {
-						inv.record(d.Tok.String(), file, s.Names[0].Name, s)
+						inv.record(d.Tok.String(), file, s.Names[0].Name, s, src)
 					}
 				}
 			}
@@ -59,7 +60,7 @@ func (inv *inventory) collect(file string, src *ast.File) {
 // Il nome può acquisire la maiuscola per essere visibile da un altro pacchetto.
 // Un gestore può diventare una funzione libera. Per gli altri metodi il tipo
 // resta parte dell'identità, salvo lo stato del server condiviso.
-func (inv *inventory) record(kind, file, symbol string, node ast.Node) {
+func (inv *inventory) record(kind, file, symbol string, node ast.Node, src *ast.File) {
 	recv, name, method := strings.Cut(symbol, ".")
 	if !method {
 		name, recv = symbol, ""
@@ -69,12 +70,119 @@ func (inv *inventory) record(kind, file, symbol string, node ast.Node) {
 	}
 	first, n := utf8.DecodeRuneInString(name)
 	key := kind + ":" + recv + "." + string(unicode.ToUpper(first)) + name[n:]
-	if _, exists := inv.declarations[key]; exists {
-		// Nessun trasferimento automatico se il nome è ambiguo in una delle due versioni.
-		inv.declarations[key] = declaration{}
-		return
+	d := declaration{file: file, symbol: symbol, maps: mapCount(node)}
+	if path.Dir(file) == apiRoot && d.maps == 0 {
+		d.forward = directTarget(src, node, symbol)
 	}
-	inv.declarations[key] = declaration{file, symbol, mapCount(node)}
+	inv.declarations[key] = append(inv.declarations[key], d)
+}
+
+// Un alias nella facciata non duplica l'implementazione. La destinazione
+// deve coincidere con il percorso importato, anche quando si usa un alias.
+func directTarget(src *ast.File, node ast.Node, symbol string) string {
+	var expr ast.Expr
+	switch d := node.(type) {
+	case *ast.TypeSpec:
+		if !d.Assign.IsValid() || d.TypeParams != nil {
+			return ""
+		}
+		expr = d.Type
+	case *ast.FuncDecl:
+		expr = delegatedCall(d)
+	default:
+		return ""
+	}
+	sel, ok := expr.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != symbol || !sel.Sel.IsExported() {
+		return ""
+	}
+	id, ok := sel.X.(*ast.Ident)
+	if !ok {
+		return ""
+	}
+	if fn, ok := node.(*ast.FuncDecl); ok && shadowsImport(fn, id.Name) {
+		return ""
+	}
+	return importedArea(src, id.Name)
+}
+
+func importedArea(src *ast.File, alias string) string {
+	var target string
+	for _, imp := range src.Imports {
+		literal, err := strconv.Unquote(imp.Path.Value)
+		if err != nil {
+			return ""
+		}
+		name := path.Base(literal)
+		if imp.Name != nil {
+			name = imp.Name.Name
+		}
+		if name != alias {
+			continue
+		}
+		pkg, local := strings.CutPrefix(literal, "regia/")
+		if !local || path.Dir(pkg) != apiRoot || target != "" {
+			return ""
+		}
+		target = pkg
+	}
+	return target
+}
+
+// Anche una chiamata annidata tra gli argomenti aggiungerebbe logica locale.
+func delegatedCall(d *ast.FuncDecl) ast.Expr {
+	if d.Recv != nil || d.Type.TypeParams != nil || d.Body == nil || len(d.Body.List) != 1 {
+		return nil
+	}
+	ret, ok := d.Body.List[0].(*ast.ReturnStmt)
+	if !ok || len(ret.Results) != 1 {
+		return nil
+	}
+	call, ok := ret.Results[0].(*ast.CallExpr)
+	if !ok {
+		return nil
+	}
+	for _, arg := range call.Args {
+		if _, ok := arg.(*ast.Ident); !ok {
+			return nil
+		}
+	}
+	return call.Fun
+}
+
+func shadowsImport(fn *ast.FuncDecl, name string) bool {
+	for _, fields := range []*ast.FieldList{fn.Type.Params, fn.Type.Results} {
+		if fields == nil {
+			continue
+		}
+		for _, field := range fields.List {
+			for _, id := range field.Names {
+				if id.Name == name {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// Si conservano tutti i candidati fino a quando entrambe le versioni sono
+// complete. Un terzo omonimo invalida anche una coppia altrimenti ammessa.
+func (inv inventory) unique(key string) declaration {
+	candidates := inv.declarations[key]
+	switch len(candidates) {
+	case 1:
+		return candidates[0]
+	case 2:
+		alias, impl := candidates[0], candidates[1]
+		if alias.forward == "" {
+			alias, impl = impl, alias
+		}
+		if alias.forward == path.Dir(impl.file) && alias.symbol == impl.symbol {
+			return impl
+		}
+	}
+	return declaration{}
 }
 
 type transfer struct {
@@ -89,8 +197,8 @@ func (old inventory) transfers(next inventory) []transfer {
 	var moves []transfer
 	matched := map[string]bool{}
 	for _, key := range slices.Sorted(maps.Keys(old.declarations)) {
-		src := old.declarations[key]
-		dst := next.declarations[key]
+		src := old.unique(key)
+		dst := next.unique(key)
 		if path.Dir(src.file) != apiRoot || dst.file == "" || path.Dir(dst.file) == apiRoot {
 			continue
 		}

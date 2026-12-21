@@ -164,7 +164,89 @@ func TestReadAPIArchive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(old.files) != 1 || old.declarations["func:.Run"].maps != 1 {
+	if len(old.files) != 1 || old.unique("func:.Run").maps != 1 {
 		t.Fatalf("inventario inatteso: %+v", old)
+	}
+}
+
+func TestTransferBehindFacade(t *testing.T) {
+	const original = "internal/api/original.go"
+	const facade = "internal/api/facade.go"
+	const setup = "internal/api/setup/models.go"
+	const shared = "internal/api/shared/problem.go"
+	const problem = "// Problem contiene i dettagli.\ntype Problem struct{ Params map[string]any }\n"
+	const model = "// ApplyModelFull applica il modello.\nfunc ApplyModelFull(ctx, build any) any { return map[string]any{} }\n"
+	const proxies = `package api
+import (
+  "regia/internal/api/shared"
+  setuphttp "regia/internal/api/setup"
+)
+// Problem contiene i dettagli.
+type Problem = shared.Problem
+
+// ApplyModelFull applica il modello.
+func ApplyModelFull(ctx any) any { return setuphttp.ApplyModelFull(ctx, cliServer) }
+`
+	old := inspectSources(t, map[string]string{original: "package api\n" + problem + model})
+	for _, first := range []bool{false, true} {
+		next := inspectSources(t, nil)
+		add := func(file, contents string) {
+			t.Helper()
+			if err := next.inspect(file, []byte(contents)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if first {
+			add(facade, proxies)
+		}
+		add(shared, "package shared\n"+problem)
+		add(setup, "package setup\n"+model)
+		if !first {
+			add(facade, proxies)
+		}
+		moves := old.api.transfers(next.api)
+		if err := checkTransfers(old.Limits, old.Limits, next.Limits, moves); err != nil {
+			t.Fatal(err)
+		}
+		if next.Limits["maps"][apiRoot+"/shared"] != 1 || next.Limits["maps"][apiRoot+"/setup"] != 1 {
+			t.Fatal(next.Limits)
+		}
+		add("internal/api/other/model.go", "package other\n"+model+problem)
+		if next.api.unique("func:.ApplyModelFull").file != "" || next.api.unique("type:.Problem").file != "" {
+			t.Fatal("terza dichiarazione ignorata")
+		}
+	}
+}
+
+func TestTransferRejectsIndirectFacade(t *testing.T) {
+	const header = "package api\nimport area \"regia/internal/api/setup\"\n"
+	const direct = "func Run() any { return area.Run() }"
+	const alias = "type Run = area.Run"
+	for name, code := range map[string]string{
+		"wrongImport":      strings.Replace(header, "/setup", "/shared", 1) + direct,
+		"externalImport":   strings.Replace(header, "regia/", "external/", 1) + direct,
+		"noImport":         "package api\n" + direct,
+		"otherName":        header + "func Run() any { return area.Other() }",
+		"otherArgument":    header + "func Run() any { return area.Run(other()) }",
+		"extraStatement":   header + "func Run() any { log(); return area.Run() }",
+		"extraMap":         header + "func Run(v map[string]any) any { return area.Run(v) }",
+		"shadow":           header + "func Run(area any) any { return area.Run() }",
+		"newType":          header + "type Run area.Run",
+		"wrongAlias":       header + "type Run = area.Other",
+		"aliasToOtherArea": strings.Replace(header, "/setup", "/shared", 1) + alias,
+	} {
+		t.Run(name, func(t *testing.T) {
+			decl, key := "func Run() any { return map[string]any{} }", "func:.Run"
+			if strings.Contains(code, "type Run") {
+				decl, key = "type Run map[string]any", "type:.Run"
+			}
+			next := inspectSources(t, map[string]string{
+				"internal/api/facade.go":     code,
+				"internal/api/setup/impl.go": "package setup\n" + decl,
+			})
+			if next.api.unique(key).file != "" {
+				t.Fatal("delega ambigua accettata")
+			}
+		})
 	}
 }
