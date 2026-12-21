@@ -58,5 +58,5 @@ func (s *Server) queryFields(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		s.EngineError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, queryFieldsResponse{Items: items})
 }

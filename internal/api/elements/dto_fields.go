@@ -11,6 +11,10 @@ type fieldListResponse struct {
 	Items []engine.FieldConfig `json:"items"`
 }
 
+type queryFieldsResponse struct {
+	Items []engine.FieldInfo `json:"items"`
+}
+
 type typeFieldsResponse struct {
 	Items []engine.FieldView `json:"items"`
 }

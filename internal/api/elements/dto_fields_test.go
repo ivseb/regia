@@ -17,6 +17,7 @@ func TestFieldResponsesJSON(t *testing.T) {
 		want string
 	}{
 		{"campi assenti", fieldListResponse{}, `{"items":null}`},
+		{"campi interrogabili assenti", queryFieldsResponse{}, `{"items":null}`},
 		{"gruppi vuoti", groupListResponse{Items: []admin.GroupRef{}}, `{"items":[]}`},
 		{"tipi", typeListResponse{Items: []engine.TypeConfig{}, CreatableModules: []string{"work"}}, `{"items":[],"creatable_modules":["work"]}`},
 		{"import di prova", importFieldsResponse{DryRun: true}, `{"report":null,"dry_run":true}`},
