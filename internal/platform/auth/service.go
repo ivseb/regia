@@ -101,7 +101,7 @@ type Principal struct {
 	// OAuthClientID e OAuthAudience: client e risorsa dell'access token OAuth (vuoti altrimenti).
 	OAuthClientID string
 	OAuthAudience string
-	// MFA: la sessione è passata dal secondo fattore TOTP.
+	// MFA: la sessione è passata dal secondo fattore locale o attestato dal gestore di identità.
 	MFA bool
 	// Impersonator: chi c'è davvero dietro la sessione, quando un amministratore sta simulando
 	// questa persona (impersonate.go). Nil per una sessione normale e per i token.
@@ -169,11 +169,15 @@ func (s *Service) newSession(ctx context.Context, accountID, method string, mfa 
 		// Tenant attivo iniziale: l'ultimo usato, se l'account ne è ancora membro; altrimenti
 		// il primo disponibile (in ordine di nome).
 		var first *string
-		if err := tx.QueryRow(ctx, `select m.tenant_id from account_memberships($1) m
+		var supplier bool
+		if err := tx.QueryRow(ctx, `select m.tenant_id, bool_or(m.member_type = 'supplier') over () from account_memberships($1) m
 			left join accounts a on a.id = $1 and a.last_tenant_id = m.tenant_id
 			where m.status = 'active'
-			order by (a.id is null), m.name limit 1`, accountID).Scan(&first); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			order by (a.id is null), m.name limit 1`, accountID).Scan(&first, &supplier); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
+		}
+		if supplier && !mfa {
+			return ErrNoSession
 		}
 		if _, err := tx.Exec(ctx,
 			`insert into sessions (id, account_id, token_hash, active_tenant_id, ip, user_agent, expires_at, auth_method, mfa)
@@ -234,6 +238,13 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*Principal, e
 	if err != nil {
 		return nil, err
 	}
+	// Il cambio di profilo vale anche per le sessioni già aperte. Come al login
+	// con password il requisito vale per l'account, prima della scelta del tenant.
+	if !p.MFA && slices.ContainsFunc(p.Tenants, func(m Membership) bool {
+		return m.Active() && m.MemberType == "supplier"
+	}) {
+		return nil, ErrNoSession
+	}
 	if active != nil {
 		for _, m := range p.Tenants {
 			if m.TenantID != *active {
@@ -292,6 +303,29 @@ func (s *Service) fallbackTenant(ctx context.Context, p *Principal) error {
 	return s.loadTenant(ctx, p, *next)
 }
 
+// Il token conserva solo la prova del secondo fattore della sessione di emissione.
+// Un consenso OAuth per MCP non è una credenziale per il portale del fornitore.
+func requireSupplierProof(ctx context.Context, tx pgx.Tx, p *Principal, m Membership) error {
+	if p.TokenID == "" {
+		if p.MFA || p.Impersonator != nil {
+			return nil
+		}
+		return ErrNoSession
+	}
+	if p.AuthMethod != "token" {
+		return ErrTokenInvalid
+	}
+	var verified bool
+	if err := tx.QueryRow(ctx, `select exists(select from api_tokens
+		where id = $1 and member_id = $2 and mfa_verified)`, p.TokenID, m.MemberID).Scan(&verified); err != nil {
+		return err
+	}
+	if !verified {
+		return ErrTokenInvalid
+	}
+	return nil
+}
+
 // loadTenant carica i permessi del membro nel tenant: ruoli assegnati direttamente
 // o tramite gruppo, a livello di tenant (i ruoli per spazio arrivano con gli spazi).
 func (s *Service) loadTenant(ctx context.Context, p *Principal, m Membership) error {
@@ -300,6 +334,9 @@ func (s *Service) loadTenant(ctx context.Context, p *Principal, m Membership) er
 		// del fornitore, internal/api/suppliers.go), anche se qualcuno gli avesse dato un ruolo. Fa eccezione
 		// un ruolo segnato «assegnabile a un esterno» (il revisore esterno), con la sua scadenza.
 		return s.db.InTenant(ctx, m.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+			if err := requireSupplierProof(ctx, tx, p, m); err != nil {
+				return err
+			}
 			perms, err := externalPermissions(ctx, tx, m.MemberID)
 			p.TenantID, p.MemberID, p.MemberType, p.Permissions = m.TenantID, m.MemberID, m.MemberType, perms
 			return err

@@ -17,6 +17,7 @@ export default {
   "auth.login.submitting": "Accesso…",
   "auth.login.withPassword": "Accedi con la password",
 
+  "auth.sso.mfa_required": "Per accedere come fornitore, completa la verifica in due passaggi con {name}.",
   "auth.sso.unknown_account":
     "La tua identità {name} non corrisponde a nessun account Regia. Chiedi a un amministratore di aggiungerti con la stessa email.",
   "auth.sso.email_unverified":

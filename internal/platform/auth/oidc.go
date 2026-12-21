@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -233,8 +234,11 @@ func (s *Service) LoginOIDC(ctx context.Context, id *Identity, ip netip.Addr, us
 			return "", err
 		}
 	}
-	// Niente MFA locale: con l'SSO il secondo fattore lo chiede l'IdP.
-	return s.newSession(ctx, accountID, "oidc", false, ip, userAgent)
+	// Il solo accesso SSO non prova il secondo fattore. Usiamo l'elenco dei
+	// metodi attestati dall'IdP nel token di identità verificato.
+	methods, _ := id.Claims["amr"].([]any)
+	mfa := slices.Contains(methods, any("mfa"))
+	return s.newSession(ctx, accountID, "oidc", mfa, ip, userAgent)
 }
 
 // linkOIDC trova l'account dell'identità e, al primo accesso, salva il collegamento.

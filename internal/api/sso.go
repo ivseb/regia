@@ -162,6 +162,9 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	token, err := s.auth.LoginOIDC(r.Context(), id, clientIP(r), r.UserAgent())
 	switch {
+	case errors.Is(err, auth.ErrNoSession):
+		s.oidcFail(w, r, "mfa_required")
+		return
 	case errors.Is(err, auth.ErrOIDCUnknownAccount):
 		s.oidcFail(w, r, "unknown_account")
 		return
