@@ -175,6 +175,8 @@ regia tenant apply-model --data ./data --slug acme --model lean_demand
 
 ## Aggiornamento
 
+Per i pacchetti firmati seguire [Installazione, ritorno e più istanze](upgrades.md). La procedura seguente riguarda la sostituzione manuale del binario.
+
 1. **Controllo con il binario nuovo**, a servizio ancora avviato:
 
    ```bash

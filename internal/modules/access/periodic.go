@@ -75,6 +75,9 @@ func (s *Service) RunOnce(ctx context.Context) (int, error) {
 
 // RunTenant è il giro per l'organizzazione della transazione.
 func (s *Service) RunTenant(ctx context.Context, tx pgx.Tx) (int, error) {
+	if ok, err := db.TryTenantJob(ctx, tx, "access_review"); err != nil || !ok {
+		return 0, err
+	}
 	n := 0
 	for _, step := range []func(context.Context, pgx.Tx) (int, error){s.expire, s.expiryNotices, s.resolveIdP, s.reminders, s.lapseAssignments} {
 		k, err := step(ctx, tx)

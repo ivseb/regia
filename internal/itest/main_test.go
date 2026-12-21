@@ -32,6 +32,13 @@ func TestMain(m *testing.M) {
 	if rome, err := time.LoadLocation("Europe/Rome"); err == nil {
 		time.Local = rome
 	}
+	if os.Getenv("REGIA_TEST_REPLICA") != "" {
+		if err := runReplica(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	os.Exit(run(m))
 }
 
