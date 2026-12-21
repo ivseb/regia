@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"flag"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -33,6 +34,7 @@ import (
 	"regia/internal/platform/auth"
 	"regia/internal/platform/config"
 	"regia/internal/platform/secretbox"
+	"regia/internal/platform/telemetry"
 	"regia/internal/webui"
 )
 
@@ -41,7 +43,7 @@ func cmdServe(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	log := newLogger(cfg)
+	log := configuredLogger(cfg, telemetry.LogAttribute)
 	// Limite morbido per il garbage collector: tiene il processo nel budget di memoria
 	// (architecture.md §7) restituendo prima la memoria al sistema. GOMEMLIMIT lo sovrascrive.
 	// 30 MiB: con 40 il picco sotto carico (8 client, 300.000 elementi) era di 56-59 MB di RSS,
@@ -51,11 +53,18 @@ func cmdServe(ctx context.Context, args []string) error {
 	}
 	go releaseMemory(ctx)
 	startPprof(cfg.Pprof, log)
-	rt, err := start(ctx, cfg, log)
+	ctx, observer, err := telemetry.Open(ctx, cfg.MetricsAddr, cfg.TraceEndpoint())
 	if err != nil {
 		return err
 	}
+	rt, err := start(ctx, cfg, log)
+	if err != nil {
+		observer.Close()
+		return err
+	}
 	defer rt.close()
+	defer observer.Close()
+	observer.Serve(rt.db.App, rt.db.Owner, log)
 
 	authSvc := auth.NewService(rt.db, cfg.SessionTTL)
 	var oidcClient *auth.OIDC
@@ -220,6 +229,8 @@ func cmdServe(ctx context.Context, args []string) error {
 		log.Info("email delle notifiche attive", "smtp", smtpCfg.Host, "interval", cfg.Collab.MailInterval.String())
 	}
 	srv := &http.Server{
+		// L'arresto ordinato lascia terminare le richieste già accettate.
+		BaseContext:       func(net.Listener) context.Context { return context.WithoutCancel(ctx) },
 		Addr:              cfg.HTTPAddr,
 		Handler:           apiSrv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -245,7 +256,7 @@ func cmdServe(ctx context.Context, args []string) error {
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				if n, err := authSvc.PurgeExpired(ctx); err != nil {
+				if n, err := telemetry.Run(ctx, "session_cleanup", authSvc.PurgeExpired); err != nil {
 					log.Warn("pulizia sessioni", "error", err)
 				} else if n > 0 {
 					log.Info("sessioni scadute rimosse", "count", n)

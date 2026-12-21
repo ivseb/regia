@@ -50,6 +50,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/secretbox"
+	"regia/internal/platform/telemetry"
 )
 
 // Kind è il tipo dell'integrazione nella tabella integrations.
@@ -609,6 +610,7 @@ func (s *Service) httpClient(p ghapi.Policy, ca string, proxy bool) (*http.Clien
 			return nil, err
 		}
 	}
+	telemetry.Instrument(c, "servicenow")
 	s.clients[key] = c
 	return c, nil
 }

@@ -18,6 +18,7 @@ import (
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 // Sincronizzazione: stesso schema del connettore GitHub. Il job in-process (Run) è il
@@ -200,7 +201,7 @@ func (s *Service) Run(ctx context.Context, every time.Duration) {
 			s.WaitIdle()
 			return
 		case <-t.C:
-			if n, err := s.RunDue(ctx); err != nil {
+			if n, err := telemetry.Run(ctx, "gitlab_sync", s.RunDue); err != nil {
 				s.o.Log.Warn("connettore GitLab", "error", err)
 			} else if n > 0 {
 				s.o.Log.Debug("connettore GitLab: sincronizzazioni eseguite", "count", n)

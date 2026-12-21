@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine/notify"
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 // Promemoria degli status report. Per ogni richiesta aperta in una delle fasi in cui il
@@ -26,7 +27,9 @@ func (s *Service) RunReminders(ctx context.Context, d *db.DB, interval time.Dura
 		interval = time.Hour
 	}
 	run := func() {
+		finish := telemetry.Job(ctx, "report_reminders")
 		n, err := s.CheckReminders(ctx, d)
+		finish(n, err)
 		if err != nil {
 			log.Warn("promemoria degli status report", "errore", err)
 		} else if n > 0 {

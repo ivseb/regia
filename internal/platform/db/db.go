@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"regia/internal/platform/config"
+	"regia/internal/platform/telemetry"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -30,7 +31,7 @@ func OpenConfigured(ctx context.Context, ownerURL, appURL string, options config
 	if err != nil {
 		return nil, fmt.Errorf("pool di piattaforma: %w", err)
 	}
-	app, err := newPool(ctx, appURL, options.PoolSize, options)
+	app, err := newPool(ctx, appURL, options.PoolSize, options, "app")
 	if err != nil {
 		owner.Close()
 		return nil, fmt.Errorf("pool applicativo: %w", err)
@@ -40,10 +41,10 @@ func OpenConfigured(ctx context.Context, ownerURL, appURL string, options config
 
 // NewOwnerPool serve ai controlli e alle migrazioni che precedono il primo accesso applicativo.
 func NewOwnerPool(ctx context.Context, url string, options config.Database) (*pgxpool.Pool, error) {
-	return newPool(ctx, url, options.OwnerPoolSize, options)
+	return newPool(ctx, url, options.OwnerPoolSize, options, "owner")
 }
 
-func newPool(ctx context.Context, url string, maxConns int32, options config.Database) (*pgxpool.Pool, error) {
+func newPool(ctx context.Context, url string, maxConns int32, options config.Database, pool string) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		return nil, err
@@ -57,6 +58,7 @@ func newPool(ctx context.Context, url string, maxConns int32, options config.Dat
 	// Descrizioni delle istruzioni preparate per connessione: 512 di default, con le query
 	// dinamiche del linguaggio di ricerca e 8 connessioni arrivano a molti MB di heap.
 	cfg.ConnConfig.StatementCacheCapacity = 128
+	cfg.ConnConfig.Tracer = telemetry.PoolTracer(ctx, pool)
 	cfg.AfterConnect = registerUUIDStrings
 	cfg.ConnConfig.RuntimeParams["application_name"] = "regia"
 	// Nessuna query applicativa deve durare più di così (vicini rumorosi).

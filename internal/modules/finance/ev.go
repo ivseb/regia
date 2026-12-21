@@ -14,6 +14,7 @@ import (
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
+	"regia/internal/platform/telemetry"
 )
 
 // Earned value (docs/development/demand.md): opzionale per progetto (ext_project).
@@ -520,7 +521,10 @@ func RunDaily(ctx context.Context, d *db.DB, log *slog.Logger) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if n, err := RefreshSnapshots(ctx, d, time.Now().UTC()); err != nil {
+			finish := telemetry.Job(ctx, "earned_value")
+			n, err := RefreshSnapshots(ctx, d, time.Now().UTC())
+			finish(n, err)
+			if err != nil {
 				log.Warn("earned value giornaliero", "errore", err)
 			} else if n > 0 {
 				log.Info("earned value aggiornato", "progetti", n)

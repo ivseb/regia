@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine/notify"
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 // Avvisi di fine periodo: a N giorni dalla chiusura (impostazione warn_days,
@@ -100,7 +101,10 @@ func RunBudgetAlerts(ctx context.Context, d *db.DB, now time.Time) (int, error) 
 }
 
 func logAlerts(ctx context.Context, d *db.DB, log *slog.Logger) {
-	if n, err := RunBudgetAlerts(ctx, d, time.Now().UTC()); err != nil {
+	finish := telemetry.Job(ctx, "budget_alerts")
+	n, err := RunBudgetAlerts(ctx, d, time.Now().UTC())
+	finish(n, err)
+	if err != nil {
 		log.Warn("avvisi di fine periodo del budget", "errore", err)
 	} else if n > 0 {
 		log.Info("avvisi di fine periodo del budget", "notifiche", n)

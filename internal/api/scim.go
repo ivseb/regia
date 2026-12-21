@@ -32,7 +32,7 @@ const (
 )
 
 // scimHandler instrada le richieste SCIM (fuori dal mux principale, senza withPrincipal).
-func (s *Server) scimHandler() http.Handler {
+func (s *Server) scimHandler() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+scimPrefix+"/ServiceProviderConfig", s.scimAuth(s.scimConfig))
 	mux.HandleFunc("GET "+scimPrefix+"/ResourceTypes", s.scimAuth(s.scimResourceTypes))
@@ -75,6 +75,7 @@ func (s *Server) scimAuth(h func(http.ResponseWriter, *http.Request, admin.SCIMA
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
+		setRequestActor(r.Context(), tenantID, "")
 		h(w, r, admin.SCIMActor{TenantID: tenantID, TokenID: tokenID})
 	}
 }

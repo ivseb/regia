@@ -11,12 +11,16 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 // RunEnded avvisa a ogni intervallo chi deve riesaminare un accesso d'emergenza finito e ancora aperto.
 func RunEnded(ctx context.Context, d *db.DB, interval time.Duration, log *slog.Logger) {
 	run := func() {
-		if n, err := RemindEnded(ctx, d); err != nil {
+		finish := telemetry.Job(ctx, "emergency_ended")
+		n, err := RemindEnded(ctx, d)
+		finish(n, err)
+		if err != nil {
 			log.Warn("accessi d'emergenza da riesaminare", "error", err)
 		} else if n > 0 {
 			log.Info("accessi d'emergenza da riesaminare", "reminded", n)

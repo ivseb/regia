@@ -9,12 +9,16 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 // RunDue applica a ogni intervallo le riorganizzazioni programmate giunte alla data di efficacia.
 func RunDue(ctx context.Context, d *db.DB, interval time.Duration, log *slog.Logger) {
 	run := func() {
-		if n, err := ApplyDue(ctx, d); err != nil {
+		finish := telemetry.Job(ctx, "reorg")
+		n, err := ApplyDue(ctx, d)
+		finish(n, err)
+		if err != nil {
 			log.Warn("riorganizzazioni programmate", "error", err)
 		} else if n > 0 {
 			log.Info("riorganizzazioni programmate", "applied", n)

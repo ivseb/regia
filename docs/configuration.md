@@ -127,6 +127,9 @@ Le stringhe `REGIA_DISCOVERY_1`, `REGIA_GUIDED_DRAFT_1` e `REGIA_PLAN_V1` identi
 
 | Variabile | Predefinito | Obbligatoria | Segreto | Uso |
 |---|---|---|---|---|
+| `REGIA_METRICS_ADDR` | `—` | no | no | Indirizzo locale per le metriche Prometheus. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `—` | no | no | Destinazione delle tracce OTLP. |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | `—` | no | no | URL completo delle tracce OTLP HTTP. Prevale sull’indirizzo generale. |
 | `REGIA_LOG_FORMAT` | `text` | no | no | Formato dei log, text o json. |
 | `REGIA_PPROF` | `—` | no | no | Indirizzo IP di loopback e porta dei profili Go. Se omesso il servizio resta disattivato. |
 

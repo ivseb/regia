@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 // Job periodico delle vulnerabilità: ricalcola le scadenze (la criticità o l'esposizione di
@@ -52,7 +53,9 @@ func (s *Service) RunVulnerabilities(ctx context.Context, d *db.DB, interval tim
 		interval = 15 * time.Minute
 	}
 	run := func() {
+		finish := telemetry.Job(ctx, "vulnerabilities")
 		rep, err := s.CheckVulnerabilities(ctx, d)
+		finish(rep.total(), err)
 		if err != nil {
 			log.Warn("scadenze e escalation delle vulnerabilità", "error", err)
 		} else if rep.total() > 0 {

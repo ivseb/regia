@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 var types = []struct{ key, name string }{
@@ -99,22 +100,35 @@ func (s *Service) RunRecompute(ctx context.Context, d *db.DB, interval time.Dura
 		interval = time.Hour
 	}
 	run := func() {
+		finish := telemetry.Job(ctx, "grc_applicability")
+		total := 0
+		var failed error
+		defer func() { finish(total, failed) }()
 		rows, err := d.Owner.Query(ctx, `select distinct tenant_id::text from grc_applicability_rules where active`)
 		if err != nil {
+			failed = err
 			log.Warn("applicabilità della conformità", "error", err)
 			return
 		}
 		tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		if err != nil {
+			failed = err
 			log.Warn("applicabilità della conformità", "error", err)
 			return
 		}
 		for _, t := range tenants {
+			count := 0
 			if err := d.InTenant(ctx, t, db.TenantOpts{}, func(tx pgx.Tx) error {
-				_, err := s.Recompute(ctx, tx, engine.Actor{})
+				rep, err := s.Recompute(ctx, tx, engine.Actor{})
+				if err == nil {
+					count = rep.Rows
+				}
 				return err
 			}); err != nil {
+				failed = err
 				log.Warn("applicabilità della conformità", "tenant", t, "error", err)
+			} else {
+				total += count
 			}
 		}
 	}

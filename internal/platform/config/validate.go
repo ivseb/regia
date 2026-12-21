@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strconv"
@@ -41,7 +42,7 @@ func (c Config) validate() error {
 			p.check(err == nil, dsn.name, "dsn")
 		}
 	}
-	return errors.Join(errors.Join(p...), c.Database.validate(), c.Collab.validate(), c.OIDC.validate(), c.validateIntegrations())
+	return errors.Join(errors.Join(p...), c.validateTelemetry(), c.Database.validate(), c.Collab.validate(), c.OIDC.validate(), c.validateIntegrations())
 }
 
 func (c Collab) validate() error {
@@ -106,4 +107,22 @@ func httpURL(raw string) *url.URL {
 		return nil
 	}
 	return u
+}
+
+func (c Config) validateTelemetry() error {
+	var p problems
+	if c.MetricsAddr != "" {
+		addr, err := netip.ParseAddrPort(c.MetricsAddr)
+		p.check(err == nil && addr.Addr() == netip.MustParseAddr("127.0.0.1") && addr.Port() > 0, "REGIA_METRICS_ADDR", "loopback")
+	}
+	for _, endpoint := range []struct{ name, raw string }{
+		{"OTEL_EXPORTER_OTLP_ENDPOINT", c.OTLPEndpoint},
+		{"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", c.OTLPTracesEndpoint},
+	} {
+		if endpoint.raw != "" {
+			u, err := url.Parse(endpoint.raw)
+			p.check(err == nil && validHTTP(u) && u.User == nil && u.RawQuery == "" && u.Fragment == "", endpoint.name, "url")
+		}
+	}
+	return errors.Join(p...)
 }
