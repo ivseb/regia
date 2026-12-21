@@ -29,6 +29,35 @@ const clean = (p: string) =>
     .replace(/\?.*$/, "")
     .replace(/\/$/, "");
 
+// I percorsi comuni possono essere costanti di un pacchetto HTTP importato.
+// Un riferimento ambiguo o non risolto deve interrompere il controllo.
+function importedPath(src: string, ref: string, read: (dir: string) => string[]): string {
+  const [alias, name] = ref.split(".");
+  const imports = [...src.matchAll(/^\s*(?:(\w+)\s+)?"regia\/internal\/api\/([\w/]+)"\s*$/gm)];
+  const dirs = imports.filter(([, local, dir]) => (local ?? dir.split("/").at(-1)) === alias);
+  assert.equal(dirs.length, 1, `import non univoco per ${ref}`);
+  const literal = new RegExp(`^\\s*(?:const\\s+)?${name}\\s*=\\s*"([^"]*)"`, "gm");
+  const values = read(dirs[0][2]).flatMap((source) => [...source.matchAll(literal)].map((m) => m[1]));
+  assert.equal(values.length, 1, `percorso non univoco per ${ref}`);
+  return values[0];
+}
+
+function packageSources(dir: string): string[] {
+  const base = join(root, "internal", "api", dir);
+  return readdirSync(base)
+    .filter((name) => name.endsWith(".go") && !name.endsWith("_test.go"))
+    .map((name) => readFileSync(join(base, name), "utf8"));
+}
+
+test("un percorso importato si risolve nel pacchetto dichiarato anche con alias", () => {
+  const source = 'import (\n paths "regia/internal/api/shared"\n)';
+  const read = (dir: string) => (dir === "shared" ? ['const (\n CreatePath = "/api/v1/example"\n)'] : []);
+  assert.equal(importedPath(source, "paths.CreatePath", read), "/api/v1/example");
+  assert.throws(() => importedPath(source, "other.CreatePath", read));
+  assert.throws(() => importedPath(source, "paths.Missing", read));
+  assert.throws(() => importedPath(source, "paths.CreatePath", (dir) => [...read(dir), ...read(dir)]));
+});
+
 function serverRoutes(): string[] {
   const out = new Set<string>();
   for (const f of files(join(root, "internal", "api"), /\.go$/)) {
@@ -39,7 +68,9 @@ function serverRoutes(): string[] {
       let texts = [""];
       for (const x of m[1].split("+").map((y) => y.trim())) {
         let vs = [x.slice(1, -1)];
-        if (!x.startsWith('"')) {
+        if (/^\w+\.\w+$/.test(x)) {
+          vs = [importedPath(src, x, packageSources)];
+        } else if (!x.startsWith('"')) {
           const before = src.slice(0, m.index);
           // «b, it := "/api/v1/a", "/api/v1/b"»: il valore sta nella stessa posizione del nome.
           const multi = [...before.matchAll(/((?:\w+, )+\w+) :?= ((?:"[^"]*", )+"[^"]*")/g)]
