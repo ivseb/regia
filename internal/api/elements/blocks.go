@@ -17,9 +17,7 @@ func (s *Server) blocksRoutes(mux *http.ServeMux) {
 		})
 	}))
 	mux.HandleFunc("PUT /api/v1/types/{key}/locks/{field}", shared.InTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-		var in struct {
-			Until string `json:"until"`
-		}
+		var in setLockRequest
 		if !shared.DecodeJSON(w, r, &in) {
 			return
 		}
@@ -28,9 +26,7 @@ func (s *Server) blocksRoutes(mux *http.ServeMux) {
 		})
 	}))
 	mux.HandleFunc("POST /api/v1/types/{key}/locks/proposal", shared.InTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-		var in struct {
-			Accept bool `json:"accept"`
-		}
+		var in lockProposalRequest
 		if !shared.DecodeJSON(w, r, &in) {
 			return
 		}
@@ -39,17 +35,13 @@ func (s *Server) blocksRoutes(mux *http.ServeMux) {
 		})
 	}))
 	mux.HandleFunc("GET /api/v1/elements/{ref}/locks", shared.InTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-		type out struct {
-			Locks    map[string]engine.FieldLock `json:"locks"`
-			Proposal []engine.TypeLockItem       `json:"proposal"`
-		}
-		shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*out, error) {
+		shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*elementLocksResponse, error) {
 			actor := shared.ActorOf(r, p)
 			el, err := s.Engine.Get(r.Context(), tx, actor, r.PathValue("ref"))
 			if err != nil {
 				return nil, err
 			}
-			o := &out{Proposal: []engine.TypeLockItem{}}
+			o := &elementLocksResponse{Proposal: []engine.TypeLockItem{}}
 			if o.Locks, err = s.Engine.ElementLocks(r.Context(), tx, el); err != nil {
 				return nil, err
 			}

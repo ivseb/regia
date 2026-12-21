@@ -19,9 +19,9 @@ func (s *Server) typesRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) listTypes(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (typeListResponse, error) {
 		items, err := s.Engine.ListTypeConfigs(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items, "creatable_modules": engine.CreatableModules}, err
+		return typeListResponse{Items: items, CreatableModules: engine.CreatableModules}, err
 	})
 }
 
@@ -46,16 +46,16 @@ func (s *Server) updateType(w http.ResponseWriter, r *http.Request, p *auth.Prin
 }
 
 func (s *Server) typeNames(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (typeNamesResponse, error) {
 		items, err := engine.TypeNames(r.Context(), tx, r.URL.Query().Get("lang"))
-		return map[string]any{"items": items}, err
+		return typeNamesResponse{Items: items}, err
 	})
 }
 
 // stateLabels: i nomi per lingua delle fasi (nome → lingua → etichetta), per mostrare lo stato nelle liste.
 func (s *Server) stateLabels(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (stateLabelsResponse, error) {
 		items, err := engine.StateLabels(r.Context(), tx)
-		return map[string]any{"items": items}, err
+		return stateLabelsResponse{Items: items}, err
 	})
 }

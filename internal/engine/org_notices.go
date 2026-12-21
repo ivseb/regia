@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"regexp"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/elementsql"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
@@ -107,34 +109,19 @@ func (s *Service) NotifyOrgRules(ctx context.Context, tx pgx.Tx, actor Actor, el
 	if el == nil || el.ProcessVersionID == nil {
 		return nil
 	}
-	rows, err := tx.Query(ctx, `
-		select r.id::text, r.when_expr, r.recipients, r.email, r.message, pd.name
-		from process_versions pv
-		join org_notification_rules r on r.tenant_id = pv.tenant_id and r.process_id = pv.process_id
-		join process_definitions pd on pd.tenant_id = r.tenant_id and pd.id = r.process_id
-		where pv.id = $1 and r.enabled and r.event = $2 and (r.stage = '' or r.stage = $3)
-		order by r.email desc, r.created_at, r.id`, *el.ProcessVersionID, event, stage)
-	if err != nil {
-		return err
-	}
-	type due struct {
-		id, when, message, process string
-		recipients                 []OrgRecipient
-		email                      bool
-	}
-	rules, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (due, error) {
-		var d due
-		err := r.Scan(&d.id, &d.when, &d.recipients, &d.email, &d.message, &d.process)
-		return d, err
-	})
+	rules, err := elementsql.New(tx).ListDueOrgRules(ctx, elementsql.ListDueOrgRulesParams{VersionID: *el.ProcessVersionID, Event: event, Stage: stage})
 	if err != nil || len(rules) == 0 {
 		return err
 	}
 	var lf *lazyFacts
 	done := map[string]bool{} // chi ha già l'avviso di questo evento
 	for _, d := range rules {
-		if d.when != "" {
-			c, err := ParseCondition(d.when)
+		recipients, err := decodeRecipients(d.Recipients)
+		if err != nil {
+			return err
+		}
+		if d.WhenExpr != "" {
+			c, err := ParseCondition(d.WhenExpr)
 			if err != nil {
 				continue // la regola si è scritta con una condizione valida: una illeggibile non è mai vera
 			}
@@ -149,10 +136,9 @@ func (s *Service) NotifyOrgRules(ctx context.Context, tx pgx.Tx, actor Actor, el
 				continue
 			}
 		}
-		n := notify.Notice{Kind: notify.KindOrg, ElementID: el.ID, ActorID: actor.MemberID, NoEmail: !d.email,
-			Payload: map[string]any{"event": event, "stage": stage, "process": d.process, "rule_id": d.id, "message": d.message}}
+		n := notify.Notice{Kind: notify.KindOrg, ElementID: el.ID, ActorID: actor.MemberID, NoEmail: !d.Email}
 		var roles []string
-		for _, r := range d.recipients {
+		for _, r := range recipients {
 			switch r.Kind {
 			case OrgToGroup:
 				n.Groups = append(n.Groups, r.ID)
@@ -174,7 +160,7 @@ func (s *Service) NotifyOrgRules(ctx context.Context, tx pgx.Tx, actor Actor, el
 		for id := range done {
 			n.Exclude = append(n.Exclude, id)
 		}
-		got, err := notify.Emit(ctx, tx, n)
+		got, err := notify.EmitPayload(ctx, tx, n, orgNoticePayload{Event: event, Stage: stage, Process: d.Process, RuleID: d.ID, Message: d.Message})
 		if err != nil {
 			return err
 		}
@@ -187,26 +173,19 @@ func (s *Service) NotifyOrgRules(ctx context.Context, tx pgx.Tx, actor Actor, el
 
 // roleHolders: persone e gruppi che hanno uno dei ruoli (per chiave) sull'elemento.
 func roleHolders(ctx context.Context, tx pgx.Tx, elementID string, roles []string) (members, groups []string, err error) {
-	rows, err := tx.Query(ctx, `select sh.member_id::text, sh.group_id::text
-		from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		where sh.element_id = $1 and r.key = any($2::text[]) and assignment_active(sh.valid_from, sh.expires_at)`, elementID, roles)
+	rows, err := elementsql.New(tx).ListRoleHolders(ctx, elementsql.ListRoleHoldersParams{ElementID: elementID, Roles: roles})
 	if err != nil {
 		return nil, nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var m, g *string
-		if err := rows.Scan(&m, &g); err != nil {
-			return nil, nil, err
+	for _, r := range rows {
+		if r.MemberID != nil {
+			members = append(members, *r.MemberID)
 		}
-		if m != nil {
-			members = append(members, *m)
-		}
-		if g != nil {
-			groups = append(groups, *g)
+		if r.GroupID != nil {
+			groups = append(groups, *r.GroupID)
 		}
 	}
-	return members, groups, rows.Err()
+	return members, groups, nil
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -237,19 +216,12 @@ type OrgRuleList struct {
 	EmailAvailable bool               `json:"email_available"`
 }
 
-const orgRuleSelect = `
-	select r.id::text, pd.key, pd.name, r.event, r.stage, r.when_expr, r.recipients, r.email, r.message, r.enabled,
-	       (select m.display_name from members m where m.id = r.created_by), r.created_at, r.updated_at, r.process_id::text
-	from org_notification_rules r join process_definitions pd on pd.tenant_id = r.tenant_id and pd.id = r.process_id`
-
-func scanOrgRule(r pgx.CollectableRow) (OrgRule, error) {
-	var x OrgRule
-	err := r.Scan(&x.ID, &x.ProcessKey, &x.ProcessName, &x.Event, &x.Stage, &x.When, &x.Recipients, &x.Email, &x.Message, &x.Enabled,
-		&x.CreatedByName, &x.CreatedAt, &x.UpdatedAt, &x.processID)
-	if x.Recipients == nil {
-		x.Recipients = []OrgRecipient{}
-	}
-	return x, err
+// orgRuleOf converte la riga letta in regola, con i destinatari decodificati.
+func orgRuleOf(r elementsql.ListOrgRulesRow) (OrgRule, error) {
+	recipients, err := decodeRecipients(r.Recipients)
+	return OrgRule{ID: r.ID, ProcessKey: r.ProcessKey, ProcessName: r.ProcessName, Event: r.Event, Stage: r.Stage, When: r.WhenExpr,
+		Recipients: recipients, Email: r.Email, Message: r.Message, Enabled: r.Enabled, CreatedByName: r.CreatedByName,
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, processID: r.ProcessID}, err
 }
 
 // ListOrgRules elenca le regole. Con un processo, le sue (serve poterlo configurare); senza,
@@ -259,21 +231,23 @@ func (s *Service) ListOrgRules(ctx context.Context, tx pgx.Tx, actor Actor, proc
 	if err != nil {
 		return nil, err
 	}
-	var rows pgx.Rows
 	if process != "" {
 		if err := requireProcess(ctx, tx, actor, process); err != nil {
 			return nil, err
 		}
-		rows, err = tx.Query(ctx, orgRuleSelect+` where pd.id::text = $1 or pd.key = $1 order by pd.name, r.created_at, r.id`, process)
-	} else {
-		rows, err = tx.Query(ctx, orgRuleSelect+` order by pd.name, r.created_at, r.id`)
 	}
+	q := elementsql.New(tx)
+	rows, err := q.ListOrgRules(ctx, sqlval.OptionalString(process))
 	if err != nil {
 		return nil, err
 	}
-	items, err := pgx.CollectRows(rows, scanOrgRule)
-	if err != nil {
-		return nil, err
+	items := make([]OrgRule, 0, len(rows))
+	for _, r := range rows {
+		x, err := orgRuleOf(r)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, x)
 	}
 	for i := range items {
 		items[i].CanEdit = scope.Can(AreaProcesses, KindProcess, items[i].ProcessKey)
@@ -285,23 +259,21 @@ func (s *Service) ListOrgRules(ctx context.Context, tx pgx.Tx, actor Actor, proc
 	if out.Processes, err = orgProcessOptions(ctx, tx, scope, process); err != nil {
 		return nil, err
 	}
-	for _, q := range []struct {
-		dst *[]OrgChoice
-		sql string
-	}{
-		{&out.Roles, `select key, name from roles where 'object' = any(scopes) order by name`},
-		{&out.Bodies, `select id::text, name from governance_bodies where not archived order by name`},
-	} {
-		rs, err := tx.Query(ctx, q.sql)
-		if err != nil {
-			return nil, err
-		}
-		if *q.dst, err = pgx.CollectRows(rs, func(r pgx.CollectableRow) (OrgChoice, error) {
-			var c OrgChoice
-			return c, r.Scan(&c.Key, &c.Name)
-		}); err != nil {
-			return nil, err
-		}
+	roles, err := objectRoles(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	out.Roles = make([]OrgChoice, len(roles))
+	for i, r := range roles {
+		out.Roles[i] = OrgChoice(r)
+	}
+	bodies, err := q.ListActiveBodyChoices(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out.Bodies = make([]OrgChoice, len(bodies))
+	for i, b := range bodies {
+		out.Bodies[i] = OrgChoice(b)
 	}
 	return out, nil
 }
@@ -309,24 +281,13 @@ func (s *Service) ListOrgRules(ctx context.Context, tx pgx.Tx, actor Actor, proc
 // orgProcessOptions: i processi (non archiviati) con le fasi della versione in vigore, o dell'ultima
 // bozza se non ce n'è una pubblicata.
 func orgProcessOptions(ctx context.Context, tx pgx.Tx, scope *ConfigScope, only string) ([]OrgProcessOption, error) {
-	rows, err := tx.Query(ctx, `
-		select pd.key, pd.name, (select et.key from element_types et where et.tenant_id = pd.tenant_id and et.id = pd.type_id), coalesce((
-			select array_agg(ph.value->>'name' order by ph.ord)
-			from (select id from process_versions where process_id = pd.id order by (status = 'published') desc, number desc limit 1) v
-			join process_versions pv on pv.id = v.id,
-			jsonb_array_elements(coalesce(pv.definition->'phases', '[]'::jsonb)) with ordinality as ph(value, ord)
-		), '{}')
-		from process_definitions pd where not pd.archived and ($1 = '' or pd.key = $1 or pd.id::text = $1)
-		order by pd.name`, only)
+	rows, err := elementsql.New(tx).ListOrgProcessOptions(ctx, only)
 	if err != nil {
 		return nil, err
 	}
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (OrgProcessOption, error) {
-		var o OrgProcessOption
-		return o, r.Scan(&o.Key, &o.Name, &o.Type, &o.Phases)
-	})
-	if err != nil {
-		return nil, err
+	list := make([]OrgProcessOption, len(rows))
+	for i, r := range rows {
+		list[i] = OrgProcessOption{Key: r.Key, Name: r.Name, Type: r.TypeKey, Phases: r.Phases}
 	}
 	for i := range list {
 		list[i].CanEdit = scope.Can(AreaProcesses, KindProcess, list[i].Key)
@@ -346,31 +307,13 @@ func nameOrgRecipients(ctx context.Context, tx pgx.Tx, rules []OrgRule) error {
 			need[c.Kind] = append(need[c.Kind], k)
 		}
 	}
-	queries := map[string]string{
-		OrgToGroup:  `select id::text, name from groups where id::text = any($1)`,
-		OrgToMember: `select id::text, display_name from members where id::text = any($1)`,
-		OrgToBody:   `select id::text, name from governance_bodies where id::text = any($1)`,
-		OrgToRole:   `select key, name from roles where 'object' = any(scopes) and key = any($1)`,
-	}
 	names := map[string]map[string]string{}
 	for kind, ids := range need {
-		rows, err := tx.Query(ctx, queries[kind], ids)
+		m, err := orgRecipientNames(ctx, tx, kind, ids)
 		if err != nil {
 			return err
 		}
-		names[kind] = map[string]string{}
-		for rows.Next() {
-			var id, name string
-			if err := rows.Scan(&id, &name); err != nil {
-				rows.Close()
-				return err
-			}
-			names[kind][id] = name
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return err
-		}
+		names[kind] = m
 	}
 	for i := range rules {
 		for j, c := range rules[i].Recipients {
@@ -385,31 +328,22 @@ func nameOrgRecipients(ctx context.Context, tx pgx.Tx, rules []OrgRule) error {
 }
 
 func getOrgRule(ctx context.Context, tx pgx.Tx, id string) (*OrgRule, error) {
-	rows, err := tx.Query(ctx, orgRuleSelect+` where r.id::text = $1`, id)
+	rows, err := elementsql.New(tx).GetOrgRule(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	list, err := pgx.CollectRows(rows, scanOrgRule)
-	if err != nil {
-		return nil, err
-	}
-	if len(list) == 0 {
+	if len(rows) == 0 {
 		return nil, ErrNotFound
 	}
+	r, err := orgRuleOf(elementsql.ListOrgRulesRow(rows[0]))
+	if err != nil {
+		return nil, err
+	}
+	list := []OrgRule{r}
 	if err := nameOrgRecipients(ctx, tx, list); err != nil {
 		return nil, err
 	}
 	return &list[0], nil
-}
-
-// auditView è la regola com'è nel registro: tutti i campi, senza i nomi (nel registro solo identificativi).
-func (r *OrgRule) auditView() map[string]any {
-	rec := make([]OrgRecipient, len(r.Recipients))
-	for i, c := range r.Recipients {
-		rec[i] = OrgRecipient{Kind: c.Kind, ID: c.ID, Key: c.Key}
-	}
-	return map[string]any{"event": r.Event, "stage": r.Stage, "when": r.When, "recipients": rec,
-		"email": r.Email, "message": r.Message, "enabled": r.Enabled}
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -435,10 +369,8 @@ func validateOrgRule(ctx context.Context, tx pgx.Tx, processID string, in *OrgRu
 		}
 	}
 	if in.Stage != "" {
-		var ok bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from process_versions pv,
-			jsonb_array_elements(coalesce(pv.definition->'phases', '[]'::jsonb)) ph
-			where pv.process_id = $1 and ph->>'name' = $2)`, processID, in.Stage).Scan(&ok); err != nil {
+		ok, err := elementsql.New(tx).ProcessHasPhase(ctx, elementsql.ProcessHasPhaseParams{ProcessID: processID, Phase: in.Stage})
+		if err != nil {
 			return err
 		}
 		if !ok {
@@ -462,33 +394,9 @@ func validateOrgRule(ctx context.Context, tx pgx.Tx, processID string, in *OrgRu
 	var clean []OrgRecipient
 	seen := map[string]bool{}
 	for _, r := range in.Recipients {
-		c := OrgRecipient{Kind: r.Kind}
-		var q string
-		var arg string
-		switch r.Kind {
-		case OrgToGroup:
-			c.ID, q = strings.ToLower(strings.TrimSpace(r.ID)), `select exists (select 1 from groups where id = $1::uuid)`
-		case OrgToMember:
-			c.ID, q = strings.ToLower(strings.TrimSpace(r.ID)), `select exists (select 1 from members where id = $1::uuid and status = 'active')`
-		case OrgToBody:
-			c.ID, q = strings.ToLower(strings.TrimSpace(r.ID)), `select exists (select 1 from governance_bodies where id = $1::uuid and not archived)`
-		case OrgToRole:
-			c.Key, q = strings.TrimSpace(r.Key), `select exists (select 1 from roles where 'object' = any(scopes) and key = $1)`
-		default:
-			return InvalidParams("validation.org_notices.recipient_kind", "recipients", nil, "tipo di destinatario non valido: %q", r.Kind)
-		}
-		arg = c.ID
-		if r.Kind == OrgToRole {
-			arg = c.Key
-		} else if !reUUID.MatchString(c.ID) {
-			return InvalidParams("validation.org_notices.recipient_unknown", "recipients", map[string]any{"kind": r.Kind}, "destinatario inesistente")
-		}
-		var ok bool
-		if err := tx.QueryRow(ctx, q, arg).Scan(&ok); err != nil {
+		c, arg, err := checkOrgRecipient(ctx, tx, r)
+		if err != nil {
 			return err
-		}
-		if !ok {
-			return InvalidParams("validation.org_notices.recipient_unknown", "recipients", map[string]any{"kind": r.Kind}, "destinatario inesistente")
 		}
 		if k := c.Kind + "|" + arg; !seen[k] {
 			seen[k] = true
@@ -512,10 +420,13 @@ func (s *Service) CreateOrgRule(ctx context.Context, tx pgx.Tx, actor Actor, in 
 		return nil, err
 	}
 	enabled := in.Enabled == nil || *in.Enabled
-	var id string
-	if err := tx.QueryRow(ctx, `insert into org_notification_rules (tenant_id, process_id, event, stage, when_expr, recipients, email, message, enabled, created_by, updated_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9::uuid, $9::uuid) returning id::text`,
-		pid, in.Event, in.Stage, in.When, in.Recipients, in.Email, in.Message, enabled, sqlval.Nullable(actor.MemberID)).Scan(&id); err != nil {
+	recipients, err := json.Marshal(in.Recipients)
+	if err != nil {
+		return nil, err
+	}
+	id, err := elementsql.New(tx).InsertOrgRule(ctx, elementsql.InsertOrgRuleParams{ProcessID: pid, Event: in.Event, Stage: in.Stage,
+		WhenExpr: in.When, Recipients: recipients, Email: in.Email, Message: in.Message, Enabled: enabled, MemberID: sqlval.OptionalString(actor.MemberID)})
+	if err != nil {
 		return nil, err
 	}
 	r, err := getOrgRule(ctx, tx, id)
@@ -562,9 +473,12 @@ func (s *Service) UpdateOrgRule(ctx context.Context, tx pgx.Tx, actor Actor, id 
 	if in.Enabled != nil {
 		enabled = *in.Enabled
 	}
-	if _, err := tx.Exec(ctx, `update org_notification_rules set event = $2, stage = $3, when_expr = $4, recipients = $5, email = $6,
-		message = $7, enabled = $8, updated_by = $9::uuid, updated_at = now() where id = $1`,
-		id, in.Event, in.Stage, in.When, in.Recipients, in.Email, in.Message, enabled, sqlval.Nullable(actor.MemberID)); err != nil {
+	recipients, err := json.Marshal(in.Recipients)
+	if err != nil {
+		return nil, err
+	}
+	if err := elementsql.New(tx).UpdateOrgRule(ctx, elementsql.UpdateOrgRuleParams{ID: id, Event: in.Event, Stage: in.Stage, WhenExpr: in.When,
+		Recipients: recipients, Email: in.Email, Message: in.Message, Enabled: enabled, MemberID: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	after, err := getOrgRule(ctx, tx, id)
@@ -584,7 +498,7 @@ func (s *Service) DeleteOrgRule(ctx context.Context, tx pgx.Tx, actor Actor, id 
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `delete from org_notification_rules where id = $1`, id); err != nil {
+	if err := elementsql.New(tx).DeleteOrgRule(ctx, id); err != nil {
 		return err
 	}
 	return auditOrg(ctx, tx, actor, auditOrgDelete, before, before.auditView(), nil)
@@ -592,8 +506,8 @@ func (s *Service) DeleteOrgRule(ctx context.Context, tx pgx.Tx, actor Actor, id 
 
 // auditOrg scrive l'evento con prima e dopo; `key` è la chiave del processo, così il riquadro
 // «Ultime modifiche qui» della pagina del processo la trova.
-func auditOrg(ctx context.Context, tx pgx.Tx, actor Actor, action string, r *OrgRule, before, after map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: auditOrgEntity, EntityID: r.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"key": r.ProcessKey, "process_id": r.processID, "before": before, "after": after}})
+func auditOrg(ctx context.Context, tx pgx.Tx, actor Actor, action string, r *OrgRule, before, after *orgRuleView) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: auditOrgEntity, EntityID: r.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		orgRuleAudit{Key: r.ProcessKey, ProcessID: r.processID, Before: before, After: after})
 }

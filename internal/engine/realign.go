@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/elementsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -98,7 +100,8 @@ func (s *Service) RealignProcess(ctx context.Context, tx pgx.Tx, actor Actor, be
 	if sameProcess && sqlval.Deref(before.StateID) == target.ID {
 		return out, nil
 	}
-	if _, err := tx.Exec(ctx, `update elements set process_version_id = $2 where id = $1`, after.ID, versionID); err != nil {
+	q := elementsql.New(tx)
+	if err := q.SetElementProcessVersion(ctx, elementsql.SetElementProcessVersionParams{ElementID: after.ID, VersionID: versionID}); err != nil {
 		return nil, err
 	}
 	if err := writeState(ctx, tx, after.ID, target, actor.MemberID); err != nil {
@@ -106,8 +109,7 @@ func (s *Service) RealignProcess(ctx context.Context, tx pgx.Tx, actor Actor, be
 	}
 	out.Changed = true
 	if versionID != nil {
-		var number int
-		_ = tx.QueryRow(ctx, `select number from process_versions where id = $1`, *versionID).Scan(&number)
+		number, _ := q.ProcessVersionNumber(ctx, *versionID)
 		if err := addActivity(ctx, tx, after.ID, actor.MemberID, "process", "variant",
 			map[string]any{"process": procName, "version": number, "state": target.Name, "by": "realign"},
 			map[string]any{"state": before.State}); err != nil {

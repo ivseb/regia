@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/fieldsql"
 )
 
 // Campi calcolati (docs/fields.md). Il valore non si scrive: si ricava da altri campi dello stesso elemento.
@@ -99,7 +101,8 @@ func (f *Formula) compute(fields map[string]any) (any, bool) {
 	return nil, false
 }
 
-// overridesOf legge le forzature salvate in fields (chiave del campo -> {value, reason, at}).
+// overridesOf legge le forzature salvate in fields (chiave del campo -> {value, reason, at}). Resta una
+// mappa perché vive dentro i valori dei campi, che l'utente definisce (elements.fields).
 func overridesOf(fields map[string]any) map[string]any {
 	m, _ := fields[overridesKey].(map[string]any)
 	return m
@@ -259,16 +262,13 @@ func validateFormula(ctx context.Context, tx pgx.Tx, own string, in *Formula) (*
 		formula  *Formula
 	}
 	load := func(field, key string) (*depRow, error) {
-		var r depRow
-		var settings []byte
-		err := tx.QueryRow(ctx, `select data_type, is_multi, option_set_id::text, settings from field_defs where key = $1`, key).Scan(&r.dataType, &r.multi, &r.setID, &settings)
+		def, err := fieldsql.New(tx).FieldDefByKey(ctx, key)
 		if err != nil {
 			return nil, invalidCode("validation.fields.formula_field", field, "il campo «%s» della formula non esiste", key)
 		}
 		var s FieldSettings
-		_ = json.Unmarshal(settings, &s)
-		r.formula = s.Formula
-		return &r, nil
+		_ = json.Unmarshal(def.Settings, &s)
+		return &depRow{dataType: def.DataType, multi: def.IsMulti, setID: def.OptionSetID, formula: s.Formula}, nil
 	}
 	switch in.Kind {
 	case "matrix":
@@ -302,14 +302,13 @@ func validateFormula(ctx context.Context, tx pgx.Tx, own string, in *Formula) (*
 			if spec.key == own {
 				return nil, invalidCode("validation.fields.formula_cycle", spec.field, "un campo non può dipendere da se stesso")
 			}
-			ids, err := tx.Query(ctx, `select id::text from options where option_set_id::text = $1`, *r.setID)
+			ids, err := fieldsql.New(tx).OptionIDsOfSet(ctx, *r.setID)
 			if err != nil {
 				return nil, err
 			}
 			sets[i] = map[string]bool{}
-			var id string
-			if _, err := pgx.ForEachRow(ids, []any{&id}, func() error { sets[i][id] = true; return nil }); err != nil {
-				return nil, err
+			for _, id := range ids {
+				sets[i][id] = true
 			}
 		}
 		out.Rows, out.Cols = in.Rows, in.Cols
@@ -372,20 +371,15 @@ func validateFormula(ctx context.Context, tx pgx.Tx, own string, in *Formula) (*
 		return nil, invalidCode("validation.fields.formula_kind", "settings.formula.kind", "la formula è una tabella a due entrate (matrix) o una percentuale (percent)")
 	}
 	// Nessun ciclo: da questo campo, seguendo le dipendenze dei campi calcolati, non si deve tornare a lui.
-	rows, err := tx.Query(ctx, `select key, settings from field_defs where data_type = 'computed'`)
+	computed, err := fieldsql.New(tx).ComputedFieldSettings(ctx)
 	if err != nil {
 		return nil, err
 	}
 	graph := map[string][]string{}
-	var key string
-	var raw []byte
-	if _, err := pgx.ForEachRow(rows, []any{&key, &raw}, func() error {
+	for _, c := range computed {
 		var s FieldSettings
-		_ = json.Unmarshal(raw, &s)
-		graph[key] = s.Formula.deps()
-		return nil
-	}); err != nil {
-		return nil, err
+		_ = json.Unmarshal(c.Settings, &s)
+		graph[c.Key] = s.Formula.deps()
 	}
 	graph[own] = out.deps()
 	seen := map[string]bool{}

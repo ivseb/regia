@@ -15,6 +15,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/fieldsql"
 )
 
 // Campi personalizzati.
@@ -79,36 +81,29 @@ type FieldDef struct {
 	Ordinal       int
 }
 
-const fieldDefColumns = `f.id, f.key, f.name, f.data_type, f.is_multi, f.option_set_id, tf.required,
-	f.settings, f.default_value, f.help, f.archived, tf.section, tf.visible_when, tf.required_from, tf.editable_until, tf.ordinal`
-
-func scanFieldDef(row pgx.CollectableRow) (FieldDef, error) {
-	var d FieldDef
-	var settings, def []byte
-	err := row.Scan(&d.ID, &d.Key, &d.Name, &d.DataType, &d.Multi, &d.OptionSetID, &d.Required,
-		&settings, &def, &d.Help, &d.Archived, &d.Section, &d.VisibleWhen, &d.RequiredFrom, &d.EditableUntil, &d.Ordinal)
-	if err != nil {
-		return d, err
+func fieldDefOf(r fieldsql.TypeFieldDefsRow) FieldDef {
+	d := FieldDef{ID: r.ID, Key: r.Key, Name: r.Name, DataType: r.DataType, Multi: r.IsMulti, OptionSetID: r.OptionSetID,
+		Required: r.Required, Help: r.Help, Archived: r.Archived, Section: r.Section, VisibleWhen: r.VisibleWhen,
+		RequiredFrom: r.RequiredFrom, EditableUntil: r.EditableUntil, Ordinal: int(r.Ordinal)}
+	if len(r.Settings) > 0 {
+		_ = json.Unmarshal(r.Settings, &d.Settings)
 	}
-	if len(settings) > 0 {
-		_ = json.Unmarshal(settings, &d.Settings)
+	if len(r.DefaultValue) > 0 {
+		_ = json.Unmarshal(r.DefaultValue, &d.Default)
 	}
-	if len(def) > 0 {
-		_ = json.Unmarshal(def, &d.Default)
-	}
-	return d, nil
+	return d
 }
 
 func loadTypeFields(ctx context.Context, tx pgx.Tx, typeID string) ([]FieldDef, error) {
-	rows, err := tx.Query(ctx, `
-		select `+fieldDefColumns+`
-		from type_fields tf join field_defs f on f.tenant_id = tf.tenant_id and f.id = tf.field_id
-		where tf.type_id = $1 and tf.space_id is null
-		order by tf.ordinal, f.name`, typeID)
+	rows, err := fieldsql.New(tx).TypeFieldDefs(ctx, typeID)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, scanFieldDef)
+	out := make([]FieldDef, len(rows))
+	for i, r := range rows {
+		out[i] = fieldDefOf(r)
+	}
+	return out, nil
 }
 
 // valueRow è una riga dell'indice tipizzato element_values.
@@ -133,6 +128,9 @@ func isEmptyValue(v any) bool {
 	}
 	return false
 }
+
+// I valori dei campi personalizzati sono mappe (chiave del campo → valore) perché i campi li definisce
+// l'utente: la forma di ogni valore cambia con il tipo di dato.
 
 // normalize valida i valori in ingresso e restituisce la forma salvata in fields
 // (opzioni e membri per id) più le righe dell'indice tipizzato.
@@ -342,9 +340,11 @@ func (nc *normCtx) normalizeOne(ctx context.Context, tx pgx.Tx, d FieldDef, v an
 		}
 		if currency == "" {
 			if nc.baseCurrency == "" {
-				if err := tx.QueryRow(ctx, "select base_currency from tenants where id = app_tenant()").Scan(&nc.baseCurrency); err != nil {
+				cur, err := fieldsql.New(tx).TenantBaseCurrency(ctx)
+				if err != nil {
 					return nil, err
 				}
+				nc.baseCurrency = cur
 			}
 			currency = nc.baseCurrency
 		}
@@ -389,9 +389,8 @@ func (nc *normCtx) normalizeOne(ctx context.Context, tx pgx.Tx, d FieldDef, v an
 		if !ok || d.OptionSetID == nil {
 			return nil, Required(d.Key, "serve il nome di un'opzione")
 		}
-		var id string
-		err := tx.QueryRow(ctx, `select id from options where option_set_id = $1 and not archived
-			and (id::text = $2 or lower(name) = lower($2))`, *d.OptionSetID, strings.TrimSpace(s)).Scan(&id)
+		id, err := fieldsql.New(tx).ActiveOptionByNameOrID(ctx, fieldsql.ActiveOptionByNameOrIDParams{
+			OptionSetID: *d.OptionSetID, Ref: strings.TrimSpace(s)})
 		if err != nil {
 			return nil, NotFound(d.Key, "", "opzione %q inesistente", s)
 		}
@@ -401,16 +400,14 @@ func (nc *normCtx) normalizeOne(ctx context.Context, tx pgx.Tx, d FieldDef, v an
 		if !ok {
 			return nil, Required(d.Key, "serve l'id di un membro")
 		}
-		var exists, inGroup bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from members where id::text = $1 and status = 'active'),
-			$2 = '' or exists (select 1 from groups g, lateral group_effective_members(g.id) gm(member_id)
-				where gm.member_id::text = $1 and lower(g.name) = lower($2))`, s, d.Settings.Group).Scan(&exists, &inGroup); err != nil {
+		chk, err := fieldsql.New(tx).MemberRefCheck(ctx, fieldsql.MemberRefCheckParams{Member: s, GroupName: d.Settings.Group})
+		if err != nil {
 			return nil, err
 		}
-		if !exists {
+		if !chk.Found {
 			return nil, invalidCode("validation.member_not_found", d.Key, "membro inesistente")
 		}
-		if !inGroup {
+		if !chk.InGroup {
 			return nil, Required(d.Key, "per «%s» serve un membro del gruppo %s", d.Name, d.Settings.Group)
 		}
 		return s, nil
@@ -419,48 +416,34 @@ func (nc *normCtx) normalizeOne(ctx context.Context, tx pgx.Tx, d FieldDef, v an
 		if !ok {
 			return nil, Required(d.Key, "serve un gruppo")
 		}
-		var id, name string
-		err := tx.QueryRow(ctx, `select id::text, name from groups where id::text = $1 or lower(name) = lower($1)
-			order by (id::text = $1) desc limit 1`, strings.TrimSpace(s)).Scan(&id, &name)
+		grp, err := fieldsql.New(tx).GroupByIDOrName(ctx, strings.TrimSpace(s))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, NotFound(d.Key, "group", "gruppo %q inesistente", s)
 		}
 		if err != nil {
 			return nil, err
 		}
-		if len(d.Settings.Groups) > 0 && !slices.ContainsFunc(d.Settings.Groups, func(g string) bool { return strings.EqualFold(g, name) }) {
+		if len(d.Settings.Groups) > 0 && !slices.ContainsFunc(d.Settings.Groups, func(g string) bool { return strings.EqualFold(g, grp.Name) }) {
 			return nil, invalid(d.Key, "per «%s» sono ammessi solo i gruppi %s", d.Name, strings.Join(d.Settings.Groups, ", "))
 		}
-		return id, nil
+		return grp.ID, nil
 	case "element":
 		s, ok := v.(string)
 		if !ok {
 			return nil, Required(d.Key, "serve la chiave di un elemento, es. DEM-12")
 		}
 		s = strings.TrimSpace(s)
-		var id, typeKey string
-		var err error
-		if keyRe.MatchString(strings.ToUpper(s)) {
-			err = tx.QueryRow(ctx, `select e.id::text, t.key from elements e
-				join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-				where e.id = element_ref_id($1) and e.deleted_at is null and not e.is_draft`, s).Scan(&id, &typeKey)
-		} else if uuidRe.MatchString(strings.ToLower(s)) {
-			err = tx.QueryRow(ctx, `select e.id::text, t.key from elements e
-				join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-				where e.id = $1 and e.deleted_at is null and not e.is_draft`, strings.ToLower(s)).Scan(&id, &typeKey)
-		} else {
-			return nil, invalid(d.Key, "«%s» non è una chiave: scrivi ad esempio DEM-12", s)
-		}
+		ref, err := lookupElementRef(ctx, tx, d.Key, s)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, NotFound(d.Key, "element", "elemento %s inesistente", s)
 		}
 		if err != nil {
 			return nil, err
 		}
-		if len(d.Settings.Types) > 0 && !slices.Contains(d.Settings.Types, typeKey) {
+		if len(d.Settings.Types) > 0 && !slices.Contains(d.Settings.Types, ref.TypeKey) {
 			return nil, invalid(d.Key, "per «%s» sono ammessi solo elementi di tipo %s", d.Name, strings.Join(d.Settings.Types, ", "))
 		}
-		return id, nil
+		return ref.ID, nil
 	default:
 		return nil, invalid(d.Key, "tipo di campo %q non supportato per i valori degli elementi", d.DataType)
 	}
@@ -627,18 +610,19 @@ func syncValues(ctx context.Context, tx pgx.Tx, elementID string, defs []FieldDe
 	for i, d := range defs {
 		ids[i] = d.ID
 	}
-	if _, err := tx.Exec(ctx, "delete from element_values where element_id = $1 and field_id = any($2::uuid[])", elementID, ids); err != nil {
+	q := fieldsql.New(tx)
+	if err := q.DeleteElementValues(ctx, fieldsql.DeleteElementValuesParams{ElementID: elementID, FieldIds: ids}); err != nil {
 		return err
 	}
 	if len(rows) == 0 {
 		return nil
 	}
-	b := &pgx.Batch{}
-	for _, r := range rows {
-		b.Queue(`insert into element_values (tenant_id, element_id, field_id, ord, v_text, v_num, v_ts, v_ref)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, elementID, r.fieldID, r.ord, r.text, r.num, r.ts, r.ref)
+	params := make([]fieldsql.InsertElementValueParams, len(rows))
+	for i, r := range rows {
+		params[i] = fieldsql.InsertElementValueParams{ElementID: elementID, FieldID: r.fieldID, Ord: int16(r.ord),
+			VText: r.text, VNum: r.num, VTs: r.ts, VRef: r.ref}
 	}
-	return tx.SendBatch(ctx, b).Close()
+	return q.InsertElementValue(ctx, params).Close()
 }
 
 // ---------------------------------------------------------------------

@@ -281,11 +281,7 @@ func (s *Service) validateLinked(ctx context.Context, tx pgx.Tx, w *Workflow, ty
 	if len(refs) == 0 {
 		return ps, nil
 	}
-	rows, err := tx.Query(ctx, `select key, name from roles where 'object' = any(scopes) order by name`)
-	if err != nil {
-		return nil, err
-	}
-	roles, err := pgx.CollectRows(rows, pgx.RowToStructByPos[NamedKey])
+	roles, err := objectRoles(ctx, tx)
 	if err != nil {
 		return nil, err
 	}

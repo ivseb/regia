@@ -5,6 +5,8 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/elementsql"
 )
 
 // maxCountElements è quanti elementi si valutano per il conteggio di una condizione: oltre,
@@ -38,14 +40,7 @@ func (s *Service) CountCondition(ctx context.Context, tx pgx.Tx, actor Actor, sr
 		return out, nil
 	}
 	out.OK = true
-	rows, err := tx.Query(ctx, `select e.id::text from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where ($1 = '' or t.key = $1) and e.deleted_at is null and not e.is_draft and e.number is not null
-		order by e.number desc limit $2`, typeKey, maxCountElements+1)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := elementsql.New(tx).ListConditionCandidates(ctx, elementsql.ListConditionCandidatesParams{TypeKey: typeKey, MaxRows: maxCountElements + 1})
 	if err != nil {
 		return nil, err
 	}

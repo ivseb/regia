@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"regia/internal/platform/audit"
+	"regia/internal/engine/internal/fieldsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -52,11 +52,7 @@ func canConfigureLocks(ctx context.Context, tx pgx.Tx, a Actor, typeID string) (
 	if ok, err := CanConfigure(ctx, tx, a, AreaProcesses, "", ""); err != nil || ok {
 		return ok, err
 	}
-	rows, err := tx.Query(ctx, `select key from process_definitions where type_id = $1`, typeID)
-	if err != nil {
-		return false, err
-	}
-	keys, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	keys, err := fieldsql.New(tx).ProcessKeysOfType(ctx, typeID)
 	if err != nil {
 		return false, err
 	}
@@ -145,14 +141,13 @@ func (s *Service) SetTypeLock(ctx context.Context, tx pgx.Tx, actor Actor, typeK
 	}
 	key = strings.TrimSpace(key)
 	kind := "data"
-	var before string
-	var fieldID string
-	err = tx.QueryRow(ctx, `select f.id::text, tf.editable_until from type_fields tf join field_defs f on f.tenant_id = tf.tenant_id and f.id = tf.field_id
-		where tf.type_id = $1 and tf.space_id is null and f.key = $2`, t.ID, key).Scan(&fieldID, &before)
+	q := fieldsql.New(tx)
+	field, err := q.TypeFieldByKey(ctx, fieldsql.TypeFieldByKeyParams{TypeID: t.ID, Key: key})
+	before := field.EditableUntil
 	switch {
 	case err == nil:
 		kind = "field"
-		if _, err := tx.Exec(ctx, `update type_fields set editable_until = $3 where type_id = $1 and field_id = $2 and space_id is null`, t.ID, fieldID, until); err != nil {
+		if err := q.SetTypeFieldLock(ctx, fieldsql.SetTypeFieldLockParams{TypeID: t.ID, FieldID: field.ID, Until: until}); err != nil {
 			return nil, err
 		}
 	case errors.Is(err, pgx.ErrNoRows):
@@ -168,11 +163,10 @@ func (s *Service) SetTypeLock(ctx context.Context, tx pgx.Tx, actor Actor, typeK
 			return nil, err
 		}
 		if until == "" {
-			_, err = tx.Exec(ctx, `delete from type_data_locks where type_id = $1 and data_key = $2`, t.ID, key)
+			err = q.DeleteTypeDataLock(ctx, fieldsql.DeleteTypeDataLockParams{TypeID: t.ID, DataKey: key})
 		} else {
-			_, err = tx.Exec(ctx, `insert into type_data_locks (tenant_id, type_id, data_key, editable_until, updated_by) values (app_tenant(), $1, $2, $3, $4)
-				on conflict (tenant_id, type_id, data_key) do update set editable_until = excluded.editable_until, updated_at = now(), updated_by = excluded.updated_by`,
-				t.ID, key, until, sqlval.Nullable(actor.MemberID))
+			err = q.UpsertTypeDataLock(ctx, fieldsql.UpsertTypeDataLockParams{TypeID: t.ID, DataKey: key, Until: until,
+				UpdatedBy: sqlval.OptionalString(actor.MemberID)})
 		}
 		if err != nil {
 			return nil, err
@@ -180,9 +174,7 @@ func (s *Service) SetTypeLock(ctx context.Context, tx pgx.Tx, actor Actor, typeK
 	default:
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "field.lock", EntityType: "element_type", EntityID: t.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"type": t.Key, "key": key, "kind": kind, "from": before, "until": until}}); err != nil {
+	if err := auditType(ctx, tx, actor, "field.lock", t.ID, lockAudit{Type: t.Key, Key: key, Kind: kind, From: before, Until: until}); err != nil {
 		return nil, err
 	}
 	return s.TypeLocksOf(ctx, tx, actor, t.Key)
@@ -200,15 +192,14 @@ func materializeLocks(ctx context.Context, tx pgx.Tx, actor Actor, t *TypeInfo, 
 		keys = append(keys, k)
 	}
 	slices.Sort(keys)
+	q := fieldsql.New(tx)
 	for _, k := range keys {
-		if _, err := tx.Exec(ctx, `insert into type_data_locks (tenant_id, type_id, data_key, editable_until, updated_by) values (app_tenant(), $1, $2, $3, $4)
-			on conflict do nothing`, t.ID, k, locks[k], sqlval.Nullable(actor.MemberID)); err != nil {
+		if err := q.InsertTypeDataLockIfMissing(ctx, fieldsql.InsertTypeDataLockIfMissingParams{TypeID: t.ID, DataKey: k, Until: locks[k],
+			UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return err
 		}
 	}
-	_, err = tx.Exec(ctx, `insert into type_lock_settings (tenant_id, type_id, mode, decided_at, decided_by) values (app_tenant(), $1, 'configured', now(), $2)
-		on conflict (tenant_id, type_id) do update set mode = 'configured', decided_at = now(), decided_by = excluded.decided_by`, t.ID, sqlval.Nullable(actor.MemberID))
-	return err
+	return q.MarkTypeLocksConfigured(ctx, fieldsql.MarkTypeLocksConfiguredParams{TypeID: t.ID, DecidedBy: sqlval.OptionalString(actor.MemberID)})
 }
 
 // DecideLockProposal accetta (i blocchi consigliati entrano in vigore) o scarta la proposta dei blocchi
@@ -236,13 +227,11 @@ func (s *Service) DecideLockProposal(ctx context.Context, tx pgx.Tx, actor Actor
 		if err := materializeLocks(ctx, tx, actor, t, applied); err != nil {
 			return nil, err
 		}
-	} else if _, err := tx.Exec(ctx, `update type_lock_settings set mode = 'dismissed', decided_at = now(), decided_by = $2 where type_id = $1`,
-		t.ID, sqlval.Nullable(actor.MemberID)); err != nil {
+	} else if err := fieldsql.New(tx).DismissTypeLockProposal(ctx, fieldsql.DismissTypeLockProposalParams{TypeID: t.ID,
+		DecidedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "field.lock_proposal", EntityType: "element_type", EntityID: t.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"type": t.Key, "accepted": accept, "locks": applied}}); err != nil {
+	if err := auditType(ctx, tx, actor, "field.lock_proposal", t.ID, lockProposalAudit{Type: t.Key, Accepted: accept, Locks: applied}); err != nil {
 		return nil, err
 	}
 	return s.TypeLocksOf(ctx, tx, actor, t.Key)

@@ -6,6 +6,8 @@ import (
 	"slices"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/elementsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -42,18 +44,14 @@ func rightsFrom(actor Actor, restricted bool, perms []string) SpaceRights {
 
 // Rights calcola i diritti dell'attore sullo spazio (id).
 func (s *Service) Rights(ctx context.Context, tx pgx.Tx, actor Actor, spaceID string) (SpaceRights, error) {
-	var restricted bool
-	var perms []string
-	var team *string
-	err := tx.QueryRow(ctx, `select coalesce(settings->>'access' = 'restricted', false), space_access(id, $2::uuid),
-		(select t.id::text from org_units t where t.kind = 'team' and t.space_id = spaces.id and not t.archived order by t.created_at limit 1)
-		from spaces where id = $1`, spaceID, sqlval.Nullable(actor.MemberID)).Scan(&restricted, &perms, &team)
+	row, err := elementsql.New(tx).SpaceAccessRow(ctx, elementsql.SpaceAccessRowParams{SpaceID: spaceID, MemberID: sqlval.OptionalString(actor.MemberID)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return SpaceRights{}, ErrNotFound
 	}
 	if err != nil {
 		return SpaceRights{}, err
 	}
+	restricted, perms, team := row.Restricted, row.Perms, row.Team
 	r := rightsFrom(actor, restricted, perms)
 	// Lo spazio di un team sta nell'unità del team: chi ha un incarico su quell'unità ci lavora.
 	if team != nil && !restricted {
@@ -86,28 +84,20 @@ func (s *Service) scopeOf(ctx context.Context, tx pgx.Tx, actor Actor) (spaceSco
 	if actor.Has("*") {
 		return sc, nil
 	}
-	rows, err := tx.Query(ctx, `
-		select s.id::text, coalesce(s.settings->>'access' = 'restricted', false), space_access(s.id, $1::uuid)
-		from spaces s
-		where s.settings->>'access' = 'restricted'
-		   or exists (select 1 from role_assignments ra where ra.tenant_id = s.tenant_id and ra.space_id = s.id)`, sqlval.Nullable(actor.MemberID))
+	rows, err := elementsql.New(tx).ListScopedSpaces(ctx, sqlval.OptionalString(actor.MemberID))
 	if err != nil {
 		return sc, err
 	}
-	var id string
-	var restricted bool
-	var perms []string
-	_, err = pgx.ForEachRow(rows, []any{&id, &restricted, &perms}, func() error {
-		r := rightsFrom(actor, restricted, perms)
+	for _, row := range rows {
+		r := rightsFrom(actor, row.Restricted, row.Perms)
 		switch {
-		case !r.Read && restricted:
-			sc.hidden = append(sc.hidden, id)
+		case !r.Read && row.Restricted:
+			sc.hidden = append(sc.hidden, row.ID)
 		case r.Read && !actor.Has("element.read"):
-			sc.granted = append(sc.granted, id)
+			sc.granted = append(sc.granted, row.ID)
 		}
-		return nil
-	})
-	return sc, err
+	}
+	return sc, nil
 }
 
 // readBySpace applica la regola dello spazio alla lettura: ok = esito deciso dallo spazio
@@ -116,17 +106,15 @@ func (s *Service) readBySpace(ctx context.Context, tx pgx.Tx, actor Actor, eleme
 	if actor.Has("*") {
 		return true, true, nil
 	}
-	var restricted bool
-	var perms []string
-	err = tx.QueryRow(ctx, `select coalesce(sp.settings->>'access' = 'restricted', false), space_access(sp.id, $2::uuid)
-		from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where e.id = $1`,
-		elementID, sqlval.Nullable(actor.MemberID)).Scan(&restricted, &perms)
+	row, err := elementsql.New(tx).ElementSpaceAccess(ctx, elementsql.ElementSpaceAccessParams{
+		ElementID: elementID, MemberID: sqlval.OptionalString(actor.MemberID)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, true, nil
 	}
 	if err != nil {
 		return false, true, err
 	}
+	restricted, perms := row.Restricted, row.Perms
 	r := rightsFrom(actor, restricted, perms)
 	switch {
 	case restricted:
@@ -145,8 +133,8 @@ func (s *Service) writeBySpace(ctx context.Context, tx pgx.Tx, actor Actor, el *
 		return true, nil
 	}
 	if actor.Person && !actor.Has("tenant.admin") && el.ID != "" {
-		var ok bool
-		if err := tx.QueryRow(ctx, "select program_allows_edit($1,$2)", el.ID, actor.MemberID).Scan(&ok); err != nil || !ok {
+		ok, err := elementsql.New(tx).ProgramAllowsEdit(ctx, elementsql.ProgramAllowsEditParams{ElementID: el.ID, MemberID: actor.MemberID})
+		if err != nil || !ok {
 			return false, err
 		}
 	}
@@ -168,9 +156,7 @@ func assignedWrite(ctx context.Context, tx pgx.Tx, actor Actor, elementID string
 	if actor.MemberID == "" || elementID == "" {
 		return false, nil
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select element_assigned_can($1, $2, 'element.write')`, elementID, actor.MemberID).Scan(&ok)
-	return ok, err
+	return elementsql.New(tx).ElementAssignedCan(ctx, elementsql.ElementAssignedCanParams{ElementID: elementID, MemberID: actor.MemberID})
 }
 
 // HiddenSpaces restituisce gli spazi esclusi per le letture aggregate di chi ha element.read.

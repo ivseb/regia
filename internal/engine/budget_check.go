@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/elementsql"
 )
 
 // «Serve il budget approvato». La richiesta si approva
@@ -89,16 +91,12 @@ func (s *Service) BudgetCheckOf(ctx context.Context, tx pgx.Tx, actor Actor, el 
 	if el.ProcessVersionID == nil {
 		return nil, nil
 	}
-	c := &BudgetCheck{}
-	var curID string
-	err := tx.QueryRow(ctx, `select p.key, p.name, coalesce(c.id::text, ''),
-		exists (select 1 from process_versions d where d.process_id = p.id and d.status = 'draft')
-		from process_versions v join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
-		left join process_versions c on c.process_id = p.id and c.status = 'published'
-		where v.id = $1`, *el.ProcessVersionID).Scan(&c.ProcessKey, &c.ProcessName, &curID, &c.Draft)
+	row, err := elementsql.New(tx).BudgetCheckProcess(ctx, *el.ProcessVersionID)
 	if err != nil {
 		return nil, err
 	}
+	c := &BudgetCheck{ProcessKey: row.Key, ProcessName: row.Name, Draft: row.HasDraft}
+	curID := row.CurrentVersionID
 	if curID == "" {
 		return nil, nil
 	}

@@ -5,6 +5,8 @@ import (
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/fieldsql"
 )
 
 // Viste dei campi personalizzati per il dettaglio e per i form, e fatti delle condizioni.
@@ -83,20 +85,15 @@ func optionsOf(ctx context.Context, tx pgx.Tx, setIDs []string) (map[string][]Op
 	if len(setIDs) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `select option_set_id::text, id::text, name, coalesce(color, ''), archived, labels from options
-		where option_set_id = any($1::uuid[]) order by option_set_id, ordinal, lower(name)`, setIDs)
+	rows, err := fieldsql.New(tx).OptionsOfSets(ctx, setIDs)
 	if err != nil {
 		return nil, err
 	}
-	var set string
-	var o OptionView
-	var lb []byte
-	_, err = pgx.ForEachRow(rows, []any{&set, &o.ID, &o.Name, &o.Color, &o.Archived, &lb}, func() error {
-		o.Labels = parseLabels(lb)
-		out[set] = append(out[set], o)
-		return nil
-	})
-	return out, err
+	for _, r := range rows {
+		out[r.OptionSetID] = append(out[r.OptionSetID], OptionView{ID: r.ID, Name: r.Name, Color: r.Color,
+			Archived: r.Archived, Labels: parseLabels(r.Labels)})
+	}
+	return out, nil
 }
 
 func withOptions(ctx context.Context, tx pgx.Tx, defs []FieldDef, views []FieldView) error {
@@ -208,8 +205,7 @@ func (s *Service) FieldViews(ctx context.Context, tx pgx.Tx, el *Element) ([]Fie
 				}
 				if !found {
 					// Un campo che il tipo non porta a livello di organizzazione (di un progetto, di uno spazio): il nome è nella definizione.
-					var name string
-					if err := tx.QueryRow(ctx, `select name from field_defs where key = $1 order by archived limit 1`, k).Scan(&name); err == nil && name != "" {
+					if name, err := fieldsql.New(tx).FieldNameByKey(ctx, k); err == nil && name != "" {
 						ref.Name = name
 					}
 				}
@@ -258,31 +254,9 @@ func refLabels(ctx context.Context, tx pgx.Tx, defs []FieldDef, value func(Field
 			ids[d.DataType] = append(ids[d.DataType], stringsOf(value(d))...)
 		}
 	}
-	found := map[string]RefLabel{}
-	queries := map[string]string{
-		"member": `select id::text, display_name, '', '' from members where id::text = any($1)`,
-		"group":  `select id::text, name, '', '' from groups where id::text = any($1)`,
-		"element": `select e.id::text, e.title, coalesce(e.ref, ''), t.key from elements e
-			join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-			where e.id::text = any($1) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`,
-	}
-	for kind, list := range ids {
-		if len(list) == 0 {
-			continue
-		}
-		rows, err := tx.Query(ctx, queries[kind], list)
-		if err != nil {
-			return nil, err
-		}
-		var id string
-		var l RefLabel
-		if _, err := pgx.ForEachRow(rows, []any{&id, &l.Label, &l.Key, &l.Type}, func() error {
-			found[id] = l
-			return nil
-		}); err != nil {
-			return nil, err
-		}
+	found, err := refLabelsFound(ctx, tx, ids)
+	if err != nil {
+		return nil, err
 	}
 	out := map[string]map[string]RefLabel{}
 	for _, d := range defs {
@@ -317,7 +291,7 @@ func stringsOf(v any) []string {
 	return nil
 }
 
-// fieldFacts aggiunge ai fatti i valori dei campi personalizzati, in forma leggibile:
+// fieldFacts (fields è la mappa dei valori dei campi, di forma libera) aggiunge ai fatti i valori dei campi personalizzati, in forma leggibile:
 // opzioni, persone e gruppi per nome, elementi per chiave e titolo, importi in unità.
 func fieldFacts(ctx context.Context, tx pgx.Tx, defs []FieldDef, fields map[string]any, f Facts) error {
 	var refDefs []FieldDef
@@ -397,17 +371,13 @@ func PageLabels(ctx context.Context, tx pgx.Tx, items []*Element) (map[string]Re
 	if len(items) == 0 {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `select key, data_type from field_defs where data_type in ('element', 'group')`)
+	rows, err := fieldsql.New(tx).ReferenceFieldKinds(ctx)
 	if err != nil {
 		return nil, err
 	}
 	kinds := map[string]string{}
-	var k, dt string
-	if _, err := pgx.ForEachRow(rows, []any{&k, &dt}, func() error {
-		kinds[k] = dt
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range rows {
+		kinds[r.Key] = r.DataType
 	}
 	if len(kinds) == 0 {
 		return nil, nil

@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/fieldsql"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 )
@@ -141,11 +142,8 @@ func (s *Service) typeReadOK(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	if len(hidden) == 0 {
 		return true, nil
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select coalesce((select t.key <> all($2::text[]) or element_involved(e.id, $3::uuid)
-		from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id where e.id = $1), true)`,
-		elementID, hidden, sqlval.Nullable(actor.MemberID)).Scan(&ok)
-	return ok, err
+	return fieldsql.New(tx).ElementReadableForType(ctx, fieldsql.ElementReadableForTypeParams{
+		ElementID: elementID, Hidden: hidden, MemberID: sqlval.OptionalString(actor.MemberID)})
 }
 
 // TypeRestricted dice se l'elemento esiste ma l'attore non lo legge solo per via del tipo: serve a
@@ -161,11 +159,7 @@ func hiddenTypeIDs(ctx context.Context, tx pgx.Tx, actor Actor) ([]string, error
 	if len(hidden) == 0 {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `select id::text from element_types where key = any($1::text[])`, hidden)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return fieldsql.New(tx).ElementTypeIDsByKeys(ctx, hidden)
 }
 
 // ProtectedTypes elenca i tipi con un permesso di lettura proprio (per le prove e la configurazione).

@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/elementsql"
 )
 
 // DeletionBlocker è un motivo per cui l'elemento non si elimina, con quante righe lo trattengono.
@@ -12,28 +14,21 @@ type DeletionBlocker struct {
 	Count int    `json:"count"`
 }
 
-// deletionBlockers: una query per motivo; $1 è l'elemento.
-var deletionBlockers = []struct{ code, sql string }{
-	{"children", `select count(*) from elements where parent_id = $1 and deleted_at is null`},
-	{"comments", `select count(*) from comments where element_id = $1 and deleted_at is null`},
-	{"attachments", `select count(*) from attachments where element_id = $1`},
-	{"approvals", `select count(*) from approval_requests where element_id = $1`},
-	{"work_logs", `select count(*) from work_logs where element_id = $1`},
-	{"evidence", `select count(*) from grc_evidence_controls where control_element_id = $1`},
-	{"deployments", `select count(*) from deployments where application_element_id = $1`},
-}
-
 // ElementHistoryBlockers conta, per motivo, ciò che dà all'elemento una storia (figli, commenti, allegati,
 // approvazioni, ore, evidenze, rilasci); restano solo i motivi con almeno una riga.
 func ElementHistoryBlockers(ctx context.Context, tx pgx.Tx, elementID string) ([]DeletionBlocker, error) {
+	c, err := elementsql.New(tx).CountElementHistory(ctx, elementID)
+	if err != nil {
+		return nil, err
+	}
 	out := []DeletionBlocker{}
-	for _, b := range deletionBlockers {
-		var n int
-		if err := tx.QueryRow(ctx, b.sql, elementID).Scan(&n); err != nil {
-			return nil, err
-		}
-		if n > 0 {
-			out = append(out, DeletionBlocker{Code: b.code, Count: n})
+	for _, b := range []DeletionBlocker{
+		{"children", int(c.Children)}, {"comments", int(c.Comments)}, {"attachments", int(c.Attachments)},
+		{"approvals", int(c.Approvals)}, {"work_logs", int(c.WorkLogs)}, {"evidence", int(c.Evidence)},
+		{"deployments", int(c.Deployments)},
+	} {
+		if b.Count > 0 {
+			out = append(out, b)
 		}
 	}
 	return out, nil
@@ -41,20 +36,16 @@ func ElementHistoryBlockers(ctx context.Context, tx pgx.Tx, elementID string) ([
 
 // CountElementRelations conta i collegamenti dell'elemento, in entrata e in uscita.
 func CountElementRelations(ctx context.Context, tx pgx.Tx, elementID string) (int, error) {
-	var n int
-	err := tx.QueryRow(ctx, `select count(*) from relations where source_id = $1 or target_id = $1`, elementID).Scan(&n)
-	return n, err
+	n, err := elementsql.New(tx).CountElementRelations(ctx, elementID)
+	return int(n), err
 }
 
 // DeleteElementRelations toglie i collegamenti dell'elemento e dice quanti erano.
 func DeleteElementRelations(ctx context.Context, tx pgx.Tx, elementID string) (int64, error) {
-	tag, err := tx.Exec(ctx, `delete from relations where source_id = $1 or target_id = $1`, elementID)
-	return tag.RowsAffected(), err
+	return elementsql.New(tx).DeleteElementRelations(ctx, elementID)
 }
 
 // MarkElementDeleted segna l'elemento come eliminato; memberID è nil per le azioni di sistema.
-func MarkElementDeleted(ctx context.Context, tx pgx.Tx, elementID string, memberID any) error {
-	_, err := tx.Exec(ctx, `update elements set deleted_at = now(), version = version + 1, updated_by = $2::uuid
-			where id = $1 and deleted_at is null`, elementID, memberID)
-	return err
+func MarkElementDeleted(ctx context.Context, tx pgx.Tx, elementID string, memberID *string) error {
+	return elementsql.New(tx).MarkElementDeleted(ctx, elementsql.MarkElementDeletedParams{ElementID: elementID, MemberID: memberID})
 }

@@ -25,14 +25,7 @@ import (
 func (s *Server) search(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
-	type documentVersion = knowledge.PageVersion
-	var page struct {
-		Review    []string                   `json:"review,omitempty"`
-		Documents map[string]documentVersion `json:"documents,omitempty"`
-		engine.Page
-		// Demand: colonne della domanda per le richieste della pagina (solo con demand=1).
-		Demand map[string]demand.Column `json:"demand,omitempty"`
-	}
+	var page searchPage
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		var err error
 		page.Page, err = s.Engine.SearchInProgram(r.Context(), tx, shared.ActorOf(r, p), q.Get("q"), limit, q.Get("cursor"), q.Get("program"))
@@ -252,15 +245,7 @@ func (s *Server) loadElementDemand(ctx context.Context, tx pgx.Tx, actor engine.
 }
 
 func (s *Server) updateElement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Version  int            `json:"version"`
-		Title    *string        `json:"title"`
-		BodyText *string        `json:"body_text"`
-		Fields   map[string]any `json:"fields"`
-		// Ask: se la modifica cambia il processo o la fase, o chiude valutazioni e documenti, non salvarla e dillo
-		// (409 element.confirm_change, con gli effetti). Chi conferma rimanda la stessa modifica senza ask.
-		Ask bool `json:"ask"`
-	}
+	var in updateElementRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -291,12 +276,7 @@ func (s *Server) updateElement(w http.ResponseWriter, r *http.Request, p *auth.P
 }
 
 func (s *Server) transition(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		To      string `json:"to"`
-		Comment string `json:"comment"`
-		// Override: chi amministra scavalca d'ufficio i controlli non superati, con la motivazione in comment.
-		Override bool `json:"override"`
-	}
+	var in transitionRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -335,7 +315,7 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		s.EngineError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, historyResponse{Items: items})
 }
 
 // MemberView riusa la rappresentazione delle persone selezionabili definita dal servizio di amministrazione.
@@ -343,11 +323,7 @@ type MemberView = admin.MemberChoice
 
 // setConfidential marca o smarca la richiesta come riservata e imposta chi la vede.
 func (s *Server) setConfidential(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		On      bool     `json:"on"`
-		Members []string `json:"members"`
-		Groups  []string `json:"groups"`
-	}
+	var in confidentialRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}

@@ -12,6 +12,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/elementsql"
+
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -99,6 +101,9 @@ var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 
 // Get trova un elemento per chiave leggibile (DEM-12) o per id. Le bozze sono
 // visibili solo al proprietario; gli elementi cancellati non si vedono.
+//
+// Le letture dell'elemento restano testuali: selectElement è un frammento condiviso, composto a runtime
+// con filtri diversi da più file (ricerca, liste, blocchi per scrittura), e sqlc non lo esprime.
 func (s *Service) Get(ctx context.Context, tx pgx.Tx, actor Actor, ref string) (*Element, error) {
 	var row pgx.Row
 	if keyRe.MatchString(strings.ToUpper(ref)) {
@@ -143,10 +148,7 @@ func (s *Service) catalogCodeID(ctx context.Context, tx pgx.Tx, code string) str
 	if !catalogCodeRe.MatchString(code) {
 		return ""
 	}
-	var id string
-	err := tx.QueryRow(ctx, `select element_id::text from (
-		select a.element_id, a.code from ext_application a union all select c.element_id, c.code from ext_capability c) x
-		where lower(x.code) = lower($1) limit 1`, code).Scan(&id)
+	id, err := elementsql.New(tx).CatalogCodeElementID(ctx, code)
 	if err != nil {
 		return ""
 	}
@@ -176,10 +178,7 @@ func (s *Service) CanRead(ctx context.Context, tx pgx.Tx, actor Actor, elementID
 	if ok, err := s.readByUnit(ctx, tx, actor, elementID); err != nil || ok {
 		return ok, err
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from elements where id = $1 and (reporter_id = $2 or assignee_id = $2))
-		or $1 = any(signer_elements($2)) or `+stakeholderOf("$1", "$2"), elementID, actor.MemberID).Scan(&ok)
-	return ok, err
+	return elementsql.New(tx).IsElementParticipant(ctx, elementsql.IsElementParticipantParams{ElementID: elementID, MemberID: actor.MemberID})
 }
 
 // CreateInput descrive un nuovo elemento.
@@ -209,8 +208,9 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateI
 	if err != nil {
 		return nil, err
 	}
-	var archived bool
-	if err := tx.QueryRow(ctx, "select archived_at is not null from element_types where id = $1", t.ID).Scan(&archived); err != nil {
+	q := elementsql.New(tx)
+	archived, err := q.IsElementTypeArchived(ctx, t.ID)
+	if err != nil {
 		return nil, err
 	}
 	if archived {
@@ -227,19 +227,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateI
 	if err := ensureTypeRefPrefix(ctx, tx, t); err != nil {
 		return nil, err
 	}
-	var spaceID string
-	var number int64
-	// Un tipo con prefisso proprio (IMP-, WP-...) ha la chiave dal contatore del tipo: non consuma il numero dello
-	// spazio, che altrimenti salterebbe (DEM-12, poi DEM-231). Prende un numero dalla fascia riservata dello spazio.
-	counter, base := "next_number", int64(0)
-	if t.RefPrefix != "" {
-		counter, base = "next_aux_number", AuxNumberBase
-	}
-	err = tx.QueryRow(ctx, `
-		update spaces set `+counter+` = `+counter+` + 1
-		where key = $1 and not archived
-		  and exists (select 1 from space_types st where st.space_id = spaces.id and st.type_id = $2)
-		returning id, $3::bigint + `+counter+` - 1`, in.SpaceKey, t.ID, base).Scan(&spaceID, &number)
+	spaceID, number, err := nextElementNumber(ctx, q, in.SpaceKey, t)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, NotFound("space", "space", "spazio inesistente o tipo non ammesso nello spazio")
 	}
@@ -263,12 +251,13 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateI
 		return nil, err
 	}
 	id := db.NewID()
-	_, err = tx.Exec(ctx, `
-		insert into elements (tenant_id, id, space_id, type_id, number, title, body_text, state_id,
-		                      assignee_id, reporter_id, parent_id, fields, created_by, updated_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $9, $9)`,
-		id, spaceID, t.ID, number, in.Title, in.BodyText, stateID,
-		sqlval.Nullable(in.AssigneeID), sqlval.Nullable(actor.MemberID), sqlval.Nullable(in.ParentID), fields)
+	fieldsJSON, err := jsonObject(fields)
+	if err != nil {
+		return nil, err
+	}
+	err = q.InsertElement(ctx, elementsql.InsertElementParams{ID: id, SpaceID: spaceID, TypeID: t.ID, Number: number, Title: in.Title,
+		BodyText: in.BodyText, StateID: stateID, AssigneeID: sqlval.OptionalString(in.AssigneeID), MemberID: sqlval.OptionalString(actor.MemberID),
+		ParentID: sqlval.OptionalString(in.ParentID), Fields: fieldsJSON})
 	if err != nil {
 		return nil, err
 	}
@@ -343,8 +332,8 @@ func (s *Service) checkOpen(ctx context.Context, tx pgx.Tx, el *Element) error {
 			"%s è chiuso: per modificarlo riaprilo", el.Key)
 	}
 	if el.TypeKey == "business_request" {
-		var n int
-		if err := tx.QueryRow(ctx, `select count(*) from approval_requests where element_id = $1 and status = 'pending'`, el.ID).Scan(&n); err != nil {
+		n, err := elementsql.New(tx).CountPendingApprovals(ctx, el.ID)
+		if err != nil {
 			return err
 		}
 		if n > 0 {
@@ -391,6 +380,7 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 	var el *Element
 	var err error
 	if byRule {
+		// Testuale come in Get: selectElement è il frammento condiviso, con il lock di riga.
 		el, err = scanElement(tx.QueryRow(ctx, selectElement+` where e.id = $1 and e.deleted_at is null for update of e`, elementID))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
@@ -474,8 +464,7 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 	if len(changes) == 0 {
 		return el, nil
 	}
-	if _, err := tx.Exec(ctx, `update elements set title = $2, body_text = $3, fields = $4, version = version + 1, updated_by = $5
-		where id = $1`, el.ID, title, body, fields, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := writeElementContent(ctx, tx, el.ID, actor.MemberID, title, body, fields); err != nil {
 		return nil, err
 	}
 	for k := range changes {
@@ -623,6 +612,7 @@ func (s *Service) checkRequiredKept(ctx context.Context, tx pgx.Tx, el *Element,
 
 // lockForWrite carica e blocca la riga dell'elemento, verificando lettura e scrittura.
 func (s *Service) lockForWrite(ctx context.Context, tx pgx.Tx, actor Actor, elementID string) (*Element, error) {
+	// Testuale come in Get: selectElement è il frammento condiviso, con il lock di riga.
 	el, err := scanElement(tx.QueryRow(ctx, selectElement+` where e.id = $1 and e.deleted_at is null for update of e`, elementID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
@@ -665,13 +655,11 @@ func WritesElement(ctx context.Context, tx pgx.Tx, actor Actor, elementID string
 	if len(actor.Units["element.write"]) == 0 || !IsUUID(elementID) {
 		return false, nil
 	}
-	var unit *string
-	var shared []string
-	err := tx.QueryRow(ctx, `select unit_id::text, shared_write::text[] from elements where id = $1`, elementID).Scan(&unit, &shared)
+	row, err := elementsql.New(tx).ElementUnitAccess(ctx, elementID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
-	return err == nil && WritesOn(actor, unit, shared), err
+	return err == nil && WritesOn(actor, row.UnitID, row.SharedWrite), err
 }
 
 func keys(m map[string]any) []string {

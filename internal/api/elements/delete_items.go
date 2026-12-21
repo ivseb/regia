@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
+	"regia/internal/platform/sqlval"
 )
 
 var deletablePerm = map[string]string{
@@ -111,19 +112,11 @@ func (s *Server) deleteElement(w http.ResponseWriter, r *http.Request, p *auth.P
 		if err != nil {
 			return nil, err
 		}
-		if err := engine.MarkElementDeleted(ctx, tx, el.ID, nullIfEmpty(actor.MemberID)); err != nil {
+		if err := engine.MarkElementDeleted(ctx, tx, el.ID, sqlval.OptionalString(actor.MemberID)); err != nil {
 			return nil, err
 		}
-		return nil, audit.Append(ctx, tx, audit.Event{Action: "element.delete", EntityType: el.TypeKey, EntityID: el.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"key": el.Key, "title": el.Title, "relations_removed": removed}})
+		return nil, audit.AppendPayload(ctx, tx, audit.Event{Action: "element.delete", EntityType: el.TypeKey, EntityID: el.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+			deleteElementAudit{Key: el.Key, Title: el.Title, RelationsRemoved: removed})
 	})
-}
-
-// nullIfEmpty: stringa vuota → null (colonne uuid).
-func nullIfEmpty(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }

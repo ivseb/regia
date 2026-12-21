@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/elementsql"
 )
 
 // Fatti dell'elemento padre: le regole di un work package possono guardare i campi del suo progetto
@@ -36,9 +38,10 @@ func (s *Service) parentFactInfos(ctx context.Context, tx pgx.Tx, typeKey string
 	list := append([]parentFacts(nil), s.editor.parents[typeKey]...)
 	s.editor.mu.RUnlock()
 	var out []FactInfo
+	q := elementsql.New(tx)
 	for _, p := range list {
-		var id string
-		if err := tx.QueryRow(ctx, "select id::text from element_types where key = $1", p.parentKey).Scan(&id); err != nil {
+		id, err := q.TypeIDByKey(ctx, p.parentKey)
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				continue
 			}
@@ -63,11 +66,8 @@ func (s *Service) parentFactInfos(ctx context.Context, tx pgx.Tx, typeKey string
 func fieldFactInfo(ctx context.Context, tx pgx.Tx, d FieldDef, keyPrefix, namePrefix string) (FactInfo, error) {
 	f := FactInfo{Key: keyPrefix + strings.ToLower(d.Key), Name: namePrefix + d.Name, Kind: fieldKind(d.DataType), Source: "field"}
 	if d.DataType == "enum" && d.OptionSetID != nil {
-		rows, err := tx.Query(ctx, `select name from options where option_set_id = $1 and not archived order by ordinal`, *d.OptionSetID)
-		if err != nil {
-			return f, err
-		}
-		if f.Values, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+		var err error
+		if f.Values, err = elementsql.New(tx).ListEnumOptionNames(ctx, *d.OptionSetID); err != nil {
 			return f, err
 		}
 	}

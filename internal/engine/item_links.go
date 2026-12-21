@@ -8,6 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/elementsql"
+
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -39,9 +41,10 @@ var BaseRelations = []struct {
 
 // EnsureBaseRelations crea i tipi base se mancano (idempotente).
 func EnsureBaseRelations(ctx context.Context, tx pgx.Tx) error {
+	q := elementsql.New(tx)
 	for _, r := range BaseRelations {
-		if _, err := tx.Exec(ctx, `insert into relation_types (tenant_id, id, key, outward_name, inward_name, directed, is_system)
-			values (app_tenant(), $1, $2, $3, $4, $5, false) on conflict do nothing`, db.NewID(), r.Key, r.Out, r.In, r.Directed); err != nil {
+		if err := q.InsertRelationType(ctx, elementsql.InsertRelationTypeParams{
+			ID: db.NewID(), Key: r.Key, OutwardName: r.Out, InwardName: r.In, Directed: r.Directed}); err != nil {
 			return err
 		}
 	}
@@ -114,29 +117,19 @@ type addable struct {
 }
 
 func (s *Service) addableTypes(ctx context.Context, tx pgx.Tx, el *Element) ([]addable, error) {
-	q, err := tx.Query(ctx, `select rt.id::text, rt.key, rt.outward_name, rt.inward_name, rt.directed, rt.is_system,
-			coalesce((select array_agg(t.key) from element_types t where t.id = any(rt.source_type_ids)), '{}'),
-			coalesce((select array_agg(t.key) from element_types t where t.id = any(rt.target_type_ids)), '{}'),
-			rt.source_type_ids is null, rt.target_type_ids is null
-		from relation_types rt
-		where not rt.archived and (not rt.is_system or rt.key = $1)
-		order by case rt.key when $2 then 0 when $3 then 1 when $4 then 2 when $1 then 4 else 3 end, lower(rt.outward_name)`,
-		relDocuments, relRelates, relBlocks, relDuplicates)
+	rows, err := elementsql.New(tx).ListAddableRelationTypes(ctx, elementsql.ListAddableRelationTypesParams{
+		DocumentsKey: relDocuments, RelatesKey: relRelates, BlocksKey: relBlocks, DuplicatesKey: relDuplicates})
 	if err != nil {
 		return nil, err
 	}
-	defer q.Close()
 	var out []addable
-	for q.Next() {
-		var r relTypeRow
-		var anySrc, anyDst bool
-		if err := q.Scan(&r.id, &r.key, &r.out, &r.in, &r.directed, &r.system, &r.src, &r.dst, &anySrc, &anyDst); err != nil {
-			return nil, err
-		}
-		if anySrc {
+	for _, row := range rows {
+		r := relTypeRow{id: row.ID, key: row.Key, out: row.OutwardName, in: row.InwardName, directed: row.Directed, system: row.IsSystem,
+			src: row.SourceKeys, dst: row.TargetKeys}
+		if row.AnySource {
 			r.src = nil
 		}
-		if anyDst {
+		if row.AnyTarget {
 			r.dst = nil
 		}
 		okSrc := len(r.src) == 0 || slices.Contains(r.src, el.TypeKey)
@@ -167,7 +160,7 @@ func (s *Service) addableTypes(ctx context.Context, tx pgx.Tx, el *Element) ([]a
 			}
 		}
 	}
-	return out, q.Err()
+	return out, nil
 }
 
 // AddLink collega l'elemento a un altro. Serve poter scrivere l'elemento della scheda e poter
@@ -227,23 +220,23 @@ func (s *Service) AddLink(ctx context.Context, tx pgx.Tx, actor Actor, ref, relK
 	if direction == "in" {
 		src, dst = other.ID, el.ID
 	}
+	q := elementsql.New(tx)
 	// «Collegato a» vale nei due versi: se c'è già l'opposto non si crea il doppione.
 	if a.self {
-		var dup bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from relations where type_id = $1 and source_id = $2 and target_id = $3)`,
-			a.id, dst, src).Scan(&dup); err != nil {
+		dup, err := q.RelationExists(ctx, elementsql.RelationExistsParams{TypeID: a.id, SourceID: dst, TargetID: src})
+		if err != nil {
 			return nil, err
 		}
 		if dup {
 			return s.ElementLinks(ctx, tx, actor, el)
 		}
 	}
-	tag, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5) on conflict do nothing`, db.NewID(), a.id, src, dst, sqlval.Nullable(actor.MemberID))
+	added, err := q.InsertRelation(ctx, elementsql.InsertRelationParams{
+		ID: db.NewID(), TypeID: a.id, SourceID: src, TargetID: dst, CreatedBy: sqlval.OptionalString(actor.MemberID)})
 	if err != nil {
 		return nil, err
 	}
-	if tag.RowsAffected() > 0 {
+	if added > 0 {
 		if err := AddActivity(ctx, tx, src, actor.MemberID, "relation", relKey, map[string]any{"target": dst}, nil); err != nil {
 			return nil, err
 		}
@@ -277,11 +270,9 @@ func (s *Service) RemoveLink(ctx context.Context, tx pgx.Tx, actor Actor, ref, r
 	if !uuidRe.MatchString(strings.ToLower(relationID)) {
 		return nil, ErrNotFound
 	}
-	var key, src, dst string
-	var system bool
-	err = tx.QueryRow(ctx, `select rt.key, rt.is_system, r.source_id::text, r.target_id::text
-		from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id
-		where r.id = $1 and (r.source_id = $2 or r.target_id = $2) for update of r`, strings.ToLower(relationID), el.ID).Scan(&key, &system, &src, &dst)
+	q := elementsql.New(tx)
+	rel, err := q.LockRelationOfElement(ctx, elementsql.LockRelationOfElementParams{RelationID: strings.ToLower(relationID), ElementID: el.ID})
+	key, system, src, dst := rel.Key, rel.IsSystem, rel.SourceID, rel.TargetID
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -300,7 +291,7 @@ func (s *Service) RemoveLink(ctx context.Context, tx pgx.Tx, actor Actor, ref, r
 	if !removableRelation(key, system) {
 		return nil, InvalidCode("validation.links.not_removable", "relation", "questo collegamento non si toglie da qui")
 	}
-	if _, err := tx.Exec(ctx, `delete from relations where id = $1`, strings.ToLower(relationID)); err != nil {
+	if err := q.DeleteRelation(ctx, strings.ToLower(relationID)); err != nil {
 		return nil, err
 	}
 	if err := AddActivity(ctx, tx, src, actor.MemberID, "relation", "removed", nil, map[string]any{"target": dst}); err != nil {

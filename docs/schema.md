@@ -79,6 +79,8 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Regole di approvazione, condizioni, sostituti, riassegnazioni e copertura | [policysql](../internal/engine/approval/internal/policysql) |
 | Definizioni, versioni, tipi e ruoli dei processi | [processsql](../internal/engine/internal/processsql) |
 | Quattro occhi, riservatezza, incarichi di configurazione, interventi d'ufficio e automazioni | [controlsql](../internal/engine/internal/controlsql) |
+| Campi, tipi di elemento, opzioni, relazioni e form | [fieldsql](../internal/engine/internal/fieldsql) |
+| Elementi, valori dei campi, versioni, commenti, allegati e storia | [elementsql](../internal/engine/internal/elementsql) |
 | Visibilità di un elemento e ruoli | [visibilitysql](../internal/engine/internal/visibilitysql) |
 
 Installa sqlc v1.30.0 nel PATH. Imposta `PILOT_URL` con la connessione a un

@@ -11,7 +11,8 @@ if [ "${1:-}" = --check ]; then
 fi
 if [ "$#" -eq 0 ]; then
     set -- requestsql campaignsql planningsql visibilitysql itemssql suppliersql changesql projectsql \
-        allocsql budgetsql structuresql approvalsql policysql processsql controlsql
+        allocsql budgetsql structuresql approvalsql policysql processsql controlsql \
+        fieldsql elementsql
 fi
 # Verificare anche i file rimasti dopo la rimozione di una query. In modalità
 # di controllo si confronta il codice senza riscrivere il worktree.
@@ -23,7 +24,7 @@ for name do
         requestsql|campaignsql|planningsql) dir="internal/modules/demand/internal/$name" ;;
         itemssql|suppliersql|changesql|projectsql) dir="internal/modules/projects/internal/$name" ;;
         allocsql|budgetsql|structuresql) dir="internal/modules/finance/internal/$name" ;;
-        visibilitysql|processsql|controlsql) dir="internal/engine/internal/$name" ;;
+        visibilitysql|processsql|controlsql|fieldsql|elementsql) dir="internal/engine/internal/$name" ;;
         approvalsql|policysql) dir="internal/engine/approval/internal/$name" ;;
         *) echo "$name" >&2; exit 1 ;;
     esac
@@ -83,6 +84,98 @@ sql:
               import: "time"
               type: "Time"
               pointer: true
+          - column: "element_values.v_num"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "member_absences.hours_per_day"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "indicators.target"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "indicators.warn"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "indicators.alert"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "indicator_values.numerator"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "indicator_values.denominator"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "indicator_values.value"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "assignments.estimate_effort_days"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "ext_sprint.committed"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "ext_incident.clients_affected"
+            go_type:
+              type: "int"
+              pointer: true
+          - column: "ext_incident.downtime_minutes"
+            go_type:
+              type: "int"
+              pointer: true
+          - column: "ext_incident.member_states"
+            go_type:
+              type: "int"
+              pointer: true
+          - column: "ext_incident.clients_affected_pct"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "ext_application.rto_minutes"
+            go_type:
+              type: "int"
+              pointer: true
+          - column: "regulatory_notifications.ordinal"
+            go_type:
+              type: "int"
+              pointer: false
+          - column: "regulatory_notification_drafts.version"
+            go_type:
+              type: "int"
+              pointer: false
+          - column: "portal_draft_files.width"
+            go_type:
+              type: "int"
+              pointer: true
+          - column: "portal_draft_files.height"
+            go_type:
+              type: "int"
+              pointer: true
+          - column: "attachments.width"
+            go_type:
+              type: "int"
+              pointer: true
+          - column: "attachments.height"
+            go_type:
+              type: "int"
+              pointer: true
+          - column: "portal_drafts.step"
+            go_type:
+              type: "int"
+              pointer: false
+          - column: "portal_entries.position"
+            go_type:
+              type: "int"
+              pointer: false
           - column: "exchange_rates.rate_to_base"
             go_type:
               type: "float64"

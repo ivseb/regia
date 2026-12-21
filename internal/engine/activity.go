@@ -8,6 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/elementsql"
+
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/sqlval"
 )
@@ -29,10 +31,9 @@ type Activity struct {
 }
 
 func addActivity(ctx context.Context, tx pgx.Tx, elementID, actorID, kind, field string, added, removed any) error {
-	_, err := tx.Exec(ctx, `insert into activities (tenant_id, element_id, actor_id, kind, field_key, added, removed)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6)`,
-		elementID, sqlval.Nullable(actorID), kind, sqlval.Nullable(field), jsonOrNil(added), jsonOrNil(removed))
-	return err
+	return elementsql.New(tx).InsertActivity(ctx, elementsql.InsertActivityParams{
+		ElementID: elementID, ActorID: sqlval.OptionalString(actorID), Kind: kind, FieldKey: sqlval.OptionalString(field),
+		Added: jsonBytes(added), Removed: jsonBytes(removed)})
 }
 
 // AddActivity è la versione per i moduli (es. decisioni di approvazione nella storia).
@@ -40,14 +41,16 @@ func AddActivity(ctx context.Context, tx pgx.Tx, elementID, actorID, kind, field
 	return addActivity(ctx, tx, elementID, actorID, kind, field, added, removed)
 }
 
-// jsonOrNil prepara un valore per le colonne jsonb della storia. I valori semplici (testi,
+// jsonBytes prepara un valore per le colonne jsonb della storia. I valori semplici (testi,
 // numeri, elenchi dei campi personalizzati) si codificano qui: pgx passerebbe un testo Go
 // così com'è, come JSON già scritto.
-func jsonOrNil(v any) any {
+func jsonBytes(v any) []byte {
 	switch x := v.(type) {
 	case nil:
 		return nil
-	case []byte, json.RawMessage:
+	case []byte:
+		return x
+	case json.RawMessage:
 		return x
 	}
 	b, err := json.Marshal(v)
@@ -60,36 +63,27 @@ func jsonOrNil(v any) any {
 // History restituisce la storia dell'elemento, dalla voce più vecchia; after = ultimo id già letto. Le voci delle ore
 // registrate dicono chi ha lavorato e quanto: escono solo quelle delle persone in hoursOf (nil = tutte).
 func History(ctx context.Context, tx pgx.Tx, elementID string, after int64, limit int, hoursOf []string) ([]Activity, error) {
-	rows, err := tx.Query(ctx, `
-		select a.id, a.actor_id, coalesce(m.display_name, ''), a.kind, a.field_key, a.added, a.removed, a.created_at
-		from activities a left join members m on m.tenant_id = a.tenant_id and m.id = a.actor_id
-		where a.element_id = $1 and a.id > $2
-		  and ($4::text[] is null or a.kind <> 'work' or a.field_key is distinct from 'time' or a.actor_id::text = any($4))
-		order by a.id limit $3`, elementID, after, limit, hoursOf)
+	rows, err := elementsql.New(tx).ListActivities(ctx, elementsql.ListActivitiesParams{
+		ElementID: elementID, After: after, MaxRows: int32(limit), HoursOf: hoursOf})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []Activity{}
+	out := make([]Activity, 0, len(rows))
 	system := i18n.Tc(ctx, "engine.system")
-	for rows.Next() {
-		var a Activity
-		var added, removed []byte
-		if err := rows.Scan(&a.ID, &a.ActorID, &a.ActorName, &a.Kind, &a.FieldKey, &added, &removed, &a.CreatedAt); err != nil {
-			return nil, err
-		}
+	for _, r := range rows {
+		a := Activity{ID: r.ID, ActorID: r.ActorID, ActorName: r.ActorName, Kind: r.Kind, FieldKey: r.FieldKey, CreatedAt: r.CreatedAt}
 		if a.ActorName == "" {
 			a.ActorName = system
 		}
-		if len(added) > 0 {
-			_ = json.Unmarshal(added, &a.Added)
+		if len(r.Added) > 0 {
+			_ = json.Unmarshal(r.Added, &a.Added)
 		}
-		if len(removed) > 0 {
-			_ = json.Unmarshal(removed, &a.Removed)
+		if len(r.Removed) > 0 {
+			_ = json.Unmarshal(r.Removed, &a.Removed)
 		}
 		out = append(out, a)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // Describe arricchisce le voci di collegamento con il nome leggibile della relazione e
@@ -100,30 +94,24 @@ func History(ctx context.Context, tx pgx.Tx, elementID string, after int64, limi
 func (s *Service) Describe(ctx context.Context, tx pgx.Tx, actor Actor, elementID string, items []Activity) error {
 	lang := i18n.Lang(ctx)
 	names := map[string][2]string{}
-	rows, err := tx.Query(ctx, "select key, outward_name, inward_name, is_system from relation_types")
+	q := elementsql.New(tx)
+	types, err := q.ListRelationTypeNames(ctx)
 	if err != nil {
 		return err
 	}
-	for rows.Next() {
-		var k, out, in string
-		var system bool
-		if err := rows.Scan(&k, &out, &in, &system); err != nil {
-			rows.Close()
-			return err
-		}
-		if system { // i nomi delle relazioni di sistema hanno la traduzione; quelli del tenant restano suoi
+	for _, t := range types {
+		out, in := t.OutwardName, t.InwardName
+		if t.IsSystem { // i nomi delle relazioni di sistema hanno la traduzione; quelli del tenant restano suoi
 			out, in = i18n.Name(lang, out), i18n.Name(lang, in)
 		}
-		names[k] = [2]string{out, in}
+		names[t.Key] = [2]string{out, in}
 	}
-	rows.Close()
 	refs := map[string]string{}
 	byKey := func(id string) (string, error) {
 		if uuidRe.MatchString(id) {
 			return id, nil
 		}
-		var found *string
-		err := tx.QueryRow(ctx, "select element_ref_id($1)::text", id).Scan(&found)
+		found, err := q.ElementRefID(ctx, id)
 		if err != nil || found == nil {
 			return "", err
 		}
@@ -137,9 +125,7 @@ func (s *Service) Describe(ctx context.Context, tx pgx.Tx, actor Actor, elementI
 		if ok, err := s.CanRead(ctx, tx, actor, id); err != nil || !ok {
 			return "", err
 		}
-		var v string
-		err := tx.QueryRow(ctx, `select coalesce(e.ref, '') || ' ' || e.title from elements e
-			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = $1`, id).Scan(&v)
+		v, err := q.ElementRefLabel(ctx, id)
 		if err == pgx.ErrNoRows {
 			return "", nil
 		}

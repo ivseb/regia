@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/elementsql"
 )
 
 // Chiavi degli elementi (migrazione 0230, docs/how-it-works.md «Chiave»).
@@ -62,21 +64,12 @@ func EnsureRefPrefixes(ctx context.Context, tx pgx.Tx, _ string) error {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	rows, err := tx.Query(ctx, `select id::text, key from element_types where tenant_id = app_tenant() and ref_prefix is null and key = any($1) order by key`, keys)
-	if err != nil {
-		return err
-	}
-	type pending struct{ id, key string }
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (pending, error) {
-		var p pending
-		err := r.Scan(&p.id, &p.key)
-		return p, err
-	})
+	list, err := elementsql.New(tx).ListTypeIDsWithoutRefPrefix(ctx, keys)
 	if err != nil {
 		return err
 	}
 	for _, p := range list {
-		if err := applyRefPrefix(ctx, tx, p.id, RefPrefixes[p.key]); err != nil {
+		if err := applyRefPrefix(ctx, tx, p.ID, RefPrefixes[p.Key]); err != nil {
 			return err
 		}
 	}
@@ -87,8 +80,7 @@ func EnsureRefPrefixes(ctx context.Context, tx pgx.Tx, _ string) error {
 // Uno spazio con la chiave uguale al prefisso viene rinominato (space_release_key, migrazione
 // 0230); dopo la migrazione non ce ne sono, perché quelle chiavi di spazio sono riservate.
 func applyRefPrefix(ctx context.Context, tx pgx.Tx, typeID, prefix string) error {
-	_, err := tx.Exec(ctx, `select element_type_apply_ref_prefix(app_tenant(), $1::uuid, $2)`, typeID, prefix)
-	return err
+	return elementsql.New(tx).ApplyRefPrefix(ctx, elementsql.ApplyRefPrefixParams{TypeID: typeID, Prefix: prefix})
 }
 
 // AuxNumberBase è l'inizio della fascia riservata di elements.number per i tipi con prefisso proprio: il numero
@@ -108,14 +100,12 @@ func ensureTypeRefPrefix(ctx context.Context, tx pgx.Tx, t *TypeInfo) error {
 	if err := applyRefPrefix(ctx, tx, t.ID, p); err != nil {
 		return err
 	}
-	return tx.QueryRow(ctx, `select coalesce(ref_prefix, '') from element_types where id = $1`, t.ID).Scan(&t.RefPrefix)
+	var err error
+	t.RefPrefix, err = elementsql.New(tx).TypeRefPrefix(ctx, t.ID)
+	return err
 }
 
 // PreviousKeys sono le chiavi che l'elemento aveva prima (alias), dalla più vecchia.
 func PreviousKeys(ctx context.Context, tx pgx.Tx, elementID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select alias from element_key_aliases where element_id = $1 order by created_at, alias`, elementID)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return elementsql.New(tx).ListPreviousKeys(ctx, elementID)
 }

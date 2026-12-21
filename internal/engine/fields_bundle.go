@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/fieldsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/strictjson"
 )
@@ -207,8 +208,8 @@ func (s *Service) ImportFields(ctx context.Context, tx pgx.Tx, actor Actor, b *F
 			rep.Updated = append(rep.Updated, bf.Key)
 		}
 		for _, a := range bf.Types {
-			var exists bool
-			if err := tx.QueryRow(ctx, `select exists (select 1 from element_types where key = $1)`, a.Type).Scan(&exists); err != nil {
+			exists, err := fieldsql.New(tx).ElementTypeKeyExists(ctx, a.Type)
+			if err != nil {
 				return nil, err
 			}
 			if !exists {
@@ -227,8 +228,8 @@ func (s *Service) ImportFields(ctx context.Context, tx pgx.Tx, actor Actor, b *F
 			rep.Associations++
 		}
 	}
-	if err := auditField(ctx, tx, actor, "fields.import", "", map[string]any{"created": rep.Created, "updated": rep.Updated,
-		"associations": rep.Associations}); err != nil {
+	if err := auditField(ctx, tx, actor, "fields.import", "", importAudit{Created: rep.Created, Updated: rep.Updated,
+		Associations: rep.Associations}); err != nil {
 		return nil, err
 	}
 	return rep, nil
@@ -237,6 +238,7 @@ func (s *Service) ImportFields(ctx context.Context, tx pgx.Tx, actor Actor, b *F
 // mergeOptions aggiunge le opzioni mancanti (per nome) e aggiorna colore, ordine e
 // archiviazione di quelle esistenti; le opzioni del tenant assenti dal file restano.
 func mergeOptions(ctx context.Context, tx pgx.Tx, setID string, in []BundleOption) error {
+	q := fieldsql.New(tx)
 	for i, o := range in {
 		name := strings.Join(strings.Fields(o.Name), " ")
 		if name == "" {
@@ -250,16 +252,16 @@ func mergeOptions(ctx context.Context, tx pgx.Tx, setID string, in []BundleOptio
 			return err
 		}
 		// Le etichette del file si aggiungono a quelle già presenti (quelle del tenant non si perdono).
-		tag, err := tx.Exec(ctx, `update options set color = nullif($3, ''), ordinal = $4, archived = $5, labels = labels || $6::jsonb
-			where option_set_id = $1 and lower(name) = lower($2)`, setID, name, o.Color, i, o.Archived, string(labelsJSON(lb)))
+		n, err := q.MergeOptionByName(ctx, fieldsql.MergeOptionByNameParams{OptionSetID: setID, Name: name, Color: o.Color,
+			Ordinal: int32(i), Archived: o.Archived, Labels: labelsJSON(lb)})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() > 0 {
+		if n > 0 {
 			continue
 		}
-		if _, err := tx.Exec(ctx, `insert into options (tenant_id, id, option_set_id, name, color, ordinal, archived, labels)
-			values (app_tenant(), $1, $2, $3, nullif($4, ''), $5, $6, $7)`, db.NewID(), setID, name, o.Color, i, o.Archived, string(labelsJSON(lb))); err != nil {
+		if err := q.InsertOption(ctx, fieldsql.InsertOptionParams{ID: db.NewID(), OptionSetID: setID, Name: name, Color: o.Color,
+			Ordinal: int32(i), Archived: o.Archived, Labels: labelsJSON(lb)}); err != nil {
 			return err
 		}
 	}
@@ -314,14 +316,15 @@ func formulaToIDs(ctx context.Context, tx pgx.Tx, f *Formula) (*Formula, error) 
 		return f, nil
 	}
 	ids := func(key string) (map[string]string, error) {
-		rows, err := tx.Query(ctx, `select lower(o.name), o.id::text from options o join field_defs f on f.option_set_id = o.option_set_id where f.key = $1`, key)
+		rows, err := fieldsql.New(tx).OptionIDsByFieldKey(ctx, key)
 		if err != nil {
 			return nil, err
 		}
 		m := map[string]string{}
-		var n, id string
-		_, err = pgx.ForEachRow(rows, []any{&n, &id}, func() error { m[n] = id; return nil })
-		return m, err
+		for _, r := range rows {
+			m[r.Name] = r.ID
+		}
+		return m, nil
 	}
 	rows, err := ids(f.Rows)
 	if err != nil {

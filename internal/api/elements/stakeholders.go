@@ -273,14 +273,7 @@ func (s *Server) elementRoles(w http.ResponseWriter, r *http.Request, p *auth.Pr
 }
 
 func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		MemberID string `json:"member_id"`
-		GroupID  string `json:"group_id"`
-		// Replace: sostituisce chi ha il ruolo (per i ruoli a titolare unico vale sempre).
-		Replace bool `json:"replace"`
-		// Reason: perché si cambia il ruolo; obbligatoria se qualcuno lo perde.
-		Reason string `json:"reason"`
-	}
+	var in setStakeholderRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -330,10 +323,7 @@ func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p
 			}
 		}
 		ctx = engine.WithRoleReason(ctx, reason)
-		payload := map[string]any{"key": el.Key, "role": role, "member_id": in.MemberID, "group_id": in.GroupID, "replace": replace}
-		if reason != "" {
-			payload["reason"] = reason
-		}
+		payload := stakeholderAddAudit{Key: el.Key, Role: role, MemberID: in.MemberID, GroupID: in.GroupID, Replace: replace, Reason: reason}
 		if manager {
 			// Il PM passa dalla stessa funzione dello strumento AI (che scrive projects.manager nel registro);
 			// qui si aggiunge la voce dell'editor quando sostituisce qualcuno, con la motivazione.
@@ -356,8 +346,8 @@ func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p
 				return nil, err
 			}
 		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: "element.stakeholder.set", EntityType: el.TypeKey, EntityID: el.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "element.stakeholder.set", EntityType: el.TypeKey, EntityID: el.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 			return nil, err
 		}
 		return s.elementRolesOf(ctx, tx, actor, el)
@@ -366,9 +356,7 @@ func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p
 
 func (s *Server) removeElementStakeholder(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	// La motivazione arriva nel corpo ({"reason": "…"}) o, per i client semplici, nel parametro reason.
-	var in struct {
-		Reason string `json:"reason"`
-	}
+	var in removeStakeholderRequest
 	if r.ContentLength > 0 {
 		if !shared.DecodeJSON(w, r, &in) {
 			return
@@ -403,9 +391,9 @@ func (s *Server) removeElementStakeholder(w http.ResponseWriter, r *http.Request
 				return nil, err
 			}
 		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: "element.stakeholder.remove", EntityType: el.TypeKey, EntityID: el.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"key": el.Key, "role": role, "member_id": member, "group_id": group, "reason": reason}}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "element.stakeholder.remove", EntityType: el.TypeKey, EntityID: el.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+			stakeholderRemoveAudit{Key: el.Key, Role: role, MemberID: member, GroupID: group, Reason: reason}); err != nil {
 			return nil, err
 		}
 		return s.elementRolesOf(ctx, tx, actor, el)

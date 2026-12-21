@@ -35,9 +35,9 @@ func (s *Server) fieldsRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) listFields(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (fieldListResponse, error) {
 		items, err := s.Engine.ListFields(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return fieldListResponse{Items: items}, err
 	})
 }
 
@@ -80,9 +80,7 @@ func (s *Server) deleteField(w http.ResponseWriter, r *http.Request, p *auth.Pri
 }
 
 func (s *Server) saveFieldOptions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Options []engine.OptionInput `json:"options"`
-	}
+	var in saveOptionsRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -108,9 +106,7 @@ func (s *Server) dissociateField(w http.ResponseWriter, r *http.Request, p *auth
 }
 
 func (s *Server) reorderTypeFields(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Fields []string `json:"fields"`
-	}
+	var in reorderFieldsRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -166,13 +162,13 @@ func (s *Server) importFields(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		s.EngineError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"report": rep, "dry_run": dry})
+	shared.WriteJSON(w, http.StatusOK, importFieldsResponse{Report: rep, DryRun: dry})
 }
 
 func (s *Server) typeFields(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (typeFieldsResponse, error) {
 		items, err := s.Engine.TypeFields(r.Context(), tx, r.PathValue("key"))
-		return map[string]any{"items": items}, err
+		return typeFieldsResponse{Items: items}, err
 	})
 }
 
@@ -188,12 +184,12 @@ func (s *Server) elementLinks(w http.ResponseWriter, r *http.Request, p *auth.Pr
 }
 
 func (s *Server) listGroups(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (groupListResponse, error) {
 		q, limit, ids := shared.SearchParams(r)
 		if restricted, search := shared.PortalNamesOnly(p, q, ids); restricted && !search {
-			return map[string]any{"items": []any{}}, nil
+			return groupListResponse{Items: []admin.GroupRef{}}, nil
 		}
 		items, err := admin.SearchGroups(r.Context(), tx, shared.LikeEscape(q), ids, limit)
-		return map[string]any{"items": items}, err
+		return groupListResponse{Items: items}, err
 	})
 }

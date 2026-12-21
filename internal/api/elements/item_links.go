@@ -18,11 +18,7 @@ func (s *Server) linksRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) addElementLink(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Type      string `json:"type"`
-		Direction string `json:"direction"` // out | in
-		Target    string `json:"target"`    // chiave o id
-	}
+	var in addLinkRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}

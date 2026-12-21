@@ -12,6 +12,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/elementsql"
+	"regia/internal/engine/internal/processsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 	"regia/internal/platform/telemetry"
@@ -289,15 +291,14 @@ func (s *Service) MovesOnPublish(ctx context.Context, tx pgx.Tx, actor Actor, re
 	if err != nil {
 		return out, nil
 	}
-	var curID string
-	err = tx.QueryRow(ctx, "select id from process_versions where process_id = $1 and status = 'published'", id).Scan(&curID)
+	cur, err := processsql.New(tx).PublishedVersionOfProcess(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	prev, err := loadVersion(ctx, tx, curID)
+	prev, err := loadVersion(ctx, tx, cur.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -305,24 +306,13 @@ func (s *Service) MovesOnPublish(ctx context.Context, tx pgx.Tx, actor Actor, re
 	if len(changed) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `
-		select coalesce(o.name, ''), count(*)
-		from elements e
-		join process_versions v on v.tenant_id = e.tenant_id and v.id = e.process_version_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where v.process_id = $1 and v.status in ('published', 'superseded') and e.deleted_at is null
-		group by 1`, id)
+	rows, err := elementsql.New(tx).CountElementsByPhase(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	counts := map[string]int{}
-	var name string
-	var n int
-	if _, err := pgx.ForEachRow(rows, []any{&name, &n}, func() error {
-		counts[strings.ToLower(name)] += n
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range rows {
+		counts[strings.ToLower(r.Phase)] += int(r.Total)
 	}
 	for _, p := range changed {
 		if c := counts[strings.ToLower(p)]; c > 0 {
@@ -333,21 +323,14 @@ func (s *Service) MovesOnPublish(ctx context.Context, tx pgx.Tx, actor Actor, re
 }
 
 func (s *Service) transitionPlan(ctx context.Context, tx pgx.Tx, processID, excludeVersionID string, toNumber int, target *Workflow, rule TransitionRule) (*TransitionPlan, error) {
-	rows, err := tx.Query(ctx, `
-		select v.number, coalesce(o.name, ''), count(*)
-		from elements e
-		join process_versions v on v.tenant_id = e.tenant_id and v.id = e.process_version_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where v.process_id = $1 and v.status in ('published', 'superseded') and ($2::uuid is null or v.id <> $2::uuid)
-		  and e.deleted_at is null
-		group by 1, 2 order by 1, 2`, processID, sqlval.Nullable(excludeVersionID))
+	rows, err := elementsql.New(tx).ListTransitionGroups(ctx, elementsql.ListTransitionGroupsParams{
+		ProcessID: processID, ExcludeVersionID: sqlval.OptionalString(excludeVersionID)})
 	if err != nil {
 		return nil, err
 	}
 	plan := &TransitionPlan{ToVersion: toNumber, Rule: rule, Groups: []TransitionGroup{}}
-	var g TransitionGroup
-	if _, err := pgx.ForEachRow(rows, []any{&g.FromVersion, &g.Phase, &g.Count}, func() error {
-		tg := g
+	for _, r := range rows {
+		tg := TransitionGroup{FromVersion: int(r.Number), Phase: r.Phase, Count: int(r.Total)}
 		tg.Mode = rule.ModeOf(tg.Phase)
 		if tg.Mode == ModeAuto {
 			for _, p := range target.Phases {
@@ -369,9 +352,6 @@ func (s *Service) transitionPlan(ctx context.Context, tx pgx.Tx, processID, excl
 			plan.Stay += tg.Count
 		}
 		plan.Groups = append(plan.Groups, tg)
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 	return plan, nil
 }
@@ -402,8 +382,9 @@ func (s *Service) applyTransition(ctx context.Context, tx pgx.Tx, actor Actor, p
 
 // publishVersion rende la bozza una versione pubblicata: subito, oppure programmata.
 func (s *Service) publishVersion(ctx context.Context, tx pgx.Tx, actor Actor, processID, typeID, vid string, number int, in PublishInput) error {
-	var now time.Time
-	if err := tx.QueryRow(ctx, "select now()").Scan(&now); err != nil {
+	q := elementsql.New(tx)
+	now, err := q.DatabaseNow(ctx)
+	if err != nil {
 		return err
 	}
 	from := now
@@ -422,23 +403,21 @@ func (s *Service) publishVersion(ctx context.Context, tx pgx.Tx, actor Actor, pr
 	}
 	immediate := !from.After(now)
 	// Una nuova pubblicazione sostituisce la versione ancora programmata.
-	if _, err := tx.Exec(ctx, "update process_versions set status = 'superseded' where process_id = $1 and status = 'scheduled'", processID); err != nil {
+	if err := q.SupersedeScheduledVersions(ctx, processID); err != nil {
 		return err
 	}
 	status := "scheduled"
 	if immediate {
 		status = "published"
-		if _, err := tx.Exec(ctx, `update process_versions set status = 'superseded', deprecated_at = $2
-			where process_id = $1 and status = 'published'`, processID, from); err != nil {
+		if err := q.SupersedePublishedVersions(ctx, elementsql.SupersedePublishedVersionsParams{ProcessID: processID, DeprecatedAt: &from}); err != nil {
 			return err
 		}
 	}
-	if _, err := tx.Exec(ctx, `update process_versions set status = $2, published_at = now(), published_by = $3,
-		effective_from = $4, effective_to = $5, transition = $6 where id = $1`,
-		vid, status, sqlval.Nullable(actor.MemberID), from, in.EffectiveTo, rule); err != nil {
+	if err := q.SetVersionPublication(ctx, elementsql.SetVersionPublicationParams{ID: vid, Status: status, MemberID: sqlval.OptionalString(actor.MemberID),
+		EffectiveFrom: &from, EffectiveTo: in.EffectiveTo, Transition: rule}); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "update process_definitions set updated_at = now() where id = $1", processID); err != nil {
+	if err := processsql.New(tx).TouchProcessDefinition(ctx, processID); err != nil {
 		return err
 	}
 	if err := auditProcess(ctx, tx, actor, "process.publish", processID, map[string]any{
@@ -463,10 +442,8 @@ func (s *Service) PreviewPublish(ctx context.Context, tx pgx.Tx, actor Actor, re
 	if err != nil {
 		return nil, err
 	}
-	var vid string
-	var number int
-	var raw []byte
-	err = tx.QueryRow(ctx, "select id, number, definition from process_versions where process_id = $1 and status = 'draft'", id).Scan(&vid, &number, &raw)
+	draft, err := processsql.New(tx).DraftVersion(ctx, id)
+	vid, number, raw := draft.ID, int(draft.Number), draft.Definition
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, invalid("draft", "non c'è nessuna bozza da pubblicare")
 	}
@@ -483,8 +460,9 @@ func (s *Service) PreviewPublish(ctx context.Context, tx pgx.Tx, actor Actor, re
 		return nil, err
 	}
 	out.Problems = append(out.Problems, refs...)
-	var now time.Time
-	if err := tx.QueryRow(ctx, "select now()").Scan(&now); err != nil {
+	q := elementsql.New(tx)
+	now, err := q.DatabaseNow(ctx)
+	if err != nil {
 		return nil, err
 	}
 	out.EffectiveFrom = now
@@ -496,12 +474,14 @@ func (s *Service) PreviewPublish(ctx context.Context, tx pgx.Tx, actor Actor, re
 	if in.EffectiveTo != nil && !in.EffectiveTo.After(out.EffectiveFrom) {
 		return nil, invalid("effective_to", "la data di fine deve essere dopo quella di entrata in vigore")
 	}
-	var curID *string
-	_ = tx.QueryRow(ctx, "select id, number from process_versions where process_id = $1 and status = 'published'", id).Scan(&curID, &out.InForce)
-	_ = tx.QueryRow(ctx, "select number from process_versions where process_id = $1 and status = 'scheduled'", id).Scan(&out.Withdrawn)
+	// Senza una versione in vigore o programmata le righe mancano: i numeri restano 0.
+	cur, curErr := processsql.New(tx).PublishedVersionOfProcess(ctx, id)
+	out.InForce = int(cur.Number)
+	scheduled, _ := q.ScheduledVersionNumber(ctx, id)
+	out.Withdrawn = int(scheduled)
 	var prev *Workflow
-	if curID != nil {
-		if prev, err = loadVersion(ctx, tx, *curID); err != nil {
+	if curErr == nil {
+		if prev, err = loadVersion(ctx, tx, cur.ID); err != nil {
 			return nil, err
 		}
 	}
@@ -530,50 +510,31 @@ func (s *Service) PreviewPublish(ctx context.Context, tx pgx.Tx, actor Actor, re
 // deprecata e le richieste dei gruppi «auto» migrano (con storia e audit). È idempotente: una versione
 // già attivata non è più «programmata». Restituisce quante versioni sono entrate in vigore.
 func (s *Service) ActivateDue(ctx context.Context, tx pgx.Tx) (int, error) {
-	rows, err := tx.Query(ctx, `
-		select v.id, v.process_id, p.type_id, v.number, v.effective_from, v.transition
-		from process_versions v join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
-		where v.status = 'scheduled' and v.effective_from <= now()
-		order by v.effective_from
-		for update of v skip locked`)
-	if err != nil {
-		return 0, err
-	}
-	type due struct {
-		id, processID, typeID string
-		number                int
-		from                  time.Time
-		rule                  []byte
-	}
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (due, error) {
-		var d due
-		err := r.Scan(&d.id, &d.processID, &d.typeID, &d.number, &d.from, &d.rule)
-		return d, err
-	})
+	q := elementsql.New(tx)
+	list, err := q.ListDueVersions(ctx)
 	if err != nil || len(list) == 0 {
 		return 0, err
 	}
 	sys := Actor{Permissions: []string{"*"}}
 	for _, d := range list {
-		if _, err := tx.Exec(ctx, `update process_versions set status = 'superseded', deprecated_at = $2
-			where process_id = $1 and status = 'published'`, d.processID, d.from); err != nil {
+		if err := q.SupersedePublishedVersions(ctx, elementsql.SupersedePublishedVersionsParams{ProcessID: d.ProcessID, DeprecatedAt: d.EffectiveFrom}); err != nil {
 			return 0, err
 		}
-		if _, err := tx.Exec(ctx, "update process_versions set status = 'published' where id = $1", d.id); err != nil {
+		if err := q.PublishVersion(ctx, d.ID); err != nil {
 			return 0, err
 		}
-		if _, err := tx.Exec(ctx, "update process_definitions set updated_at = now() where id = $1", d.processID); err != nil {
+		if err := processsql.New(tx).TouchProcessDefinition(ctx, d.ProcessID); err != nil {
 			return 0, err
 		}
-		if err := auditProcess(ctx, tx, sys, "process.activate", d.processID, map[string]any{"version": d.number, "version_id": d.id}); err != nil {
+		if err := auditProcess(ctx, tx, sys, "process.activate", d.ProcessID, map[string]any{"version": int(d.Number), "version_id": d.ID}); err != nil {
 			return 0, err
 		}
-		if len(d.rule) > 0 {
+		if len(d.Transition) > 0 {
 			var rule TransitionRule
-			if err := json.Unmarshal(d.rule, &rule); err != nil {
+			if err := json.Unmarshal(d.Transition, &rule); err != nil {
 				return 0, err
 			}
-			if _, err := s.applyTransition(ctx, tx, sys, d.processID, d.typeID, d.id, d.number, rule); err != nil {
+			if _, err := s.applyTransition(ctx, tx, sys, d.ProcessID, d.TypeID, d.ID, int(d.Number), rule); err != nil {
 				return 0, err
 			}
 		}
@@ -612,11 +573,7 @@ func (s *Service) RunVersions(ctx context.Context, d *db.DB, interval time.Durat
 // ActivateAllDue controlla i tenant che hanno una versione la cui data è arrivata. Solo l'elenco
 // passa dal ruolo di piattaforma.
 func (s *Service) ActivateAllDue(ctx context.Context, d *db.DB) (int, error) {
-	rows, err := d.Owner.Query(ctx, `select distinct tenant_id::text from process_versions where status = 'scheduled' and effective_from <= now()`)
-	if err != nil {
-		return 0, err
-	}
-	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	tenants, err := elementsql.New(d.Owner).ListTenantsWithDueVersions(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -652,11 +609,13 @@ func (s *Service) InForceSet(ctx context.Context, tx pgx.Tx, actor Actor, ref st
 	if err != nil {
 		return nil, err
 	}
-	var vid, status string
+	q := elementsql.New(tx)
+	ver, err := q.LockVersionByNumber(ctx, elementsql.LockVersionByNumberParams{ProcessID: id, Number: int32(number)})
+	vid, status, to := ver.ID, ver.Status, ver.EffectiveTo
 	var from time.Time
-	var to *time.Time
-	err = tx.QueryRow(ctx, `select id, status, coalesce(effective_from, now()), effective_to from process_versions
-		where process_id = $1 and number = $2 for update`, id, number).Scan(&vid, &status, &from, &to)
+	if ver.EffectiveFrom != nil {
+		from = *ver.EffectiveFrom
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -670,8 +629,8 @@ func (s *Service) InForceSet(ctx context.Context, tx pgx.Tx, actor Actor, ref st
 		if status != "scheduled" {
 			return nil, invalid("effective_from", "l'entrata in vigore si cambia solo prima che arrivi")
 		}
-		var now time.Time
-		if err := tx.QueryRow(ctx, "select now()").Scan(&now); err != nil {
+		now, err := q.DatabaseNow(ctx)
+		if err != nil {
 			return nil, err
 		}
 		if !p.From.After(now) {
@@ -688,7 +647,7 @@ func (s *Service) InForceSet(ctx context.Context, tx pgx.Tx, actor Actor, ref st
 	if to != nil && !to.After(from) {
 		return nil, invalid("effective_to", "la data di fine deve essere dopo quella di entrata in vigore")
 	}
-	if _, err := tx.Exec(ctx, `update process_versions set effective_from = $2, effective_to = $3 where id = $1`, vid, from, to); err != nil {
+	if err := q.SetVersionValidity(ctx, elementsql.SetVersionValidityParams{ID: vid, EffectiveFrom: &from, EffectiveTo: to}); err != nil {
 		return nil, err
 	}
 	if err := auditProcess(ctx, tx, actor, "process.validity", id, map[string]any{"version": number, "effective_from": from, "effective_to": to}); err != nil {
@@ -729,16 +688,15 @@ func (s *Service) Guides(ctx context.Context, tx pgx.Tx, ref string) ([]Guide, e
 }
 
 func guidesOf(ctx context.Context, tx pgx.Tx, processID string) ([]Guide, error) {
-	rows, err := tx.Query(ctx, `select id, phase, kind, title, target, position from process_guides
-		where process_id = $1 order by position, created_at`, processID)
+	rows, err := elementsql.New(tx).ListProcessGuides(ctx, processID)
 	if err != nil {
 		return nil, err
 	}
-	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Guide])
-	if list == nil {
-		list = []Guide{}
+	list := make([]Guide, len(rows))
+	for i, r := range rows {
+		list[i] = Guide{ID: r.ID, Phase: r.Phase, Kind: r.Kind, Title: r.Title, Target: r.Target, Position: int(r.Position)}
 	}
-	return list, err
+	return list, nil
 }
 
 // GuidesFor sono le guide che servono a chi lavora in una fase: quelle della fase e quelle di tutto il processo.
@@ -780,9 +738,8 @@ func (in *GuideInput) check(ctx context.Context, tx pgx.Tx, processID string) er
 			in.Phase = nil
 		} else {
 			in.Phase = &ph
-			var ok bool
-			if err := tx.QueryRow(ctx, `select exists (select 1 from process_versions v, jsonb_array_elements(v.definition->'phases') p
-				where v.process_id = $1 and lower(p->>'name') = lower($2))`, processID, ph).Scan(&ok); err != nil {
+			ok, err := elementsql.New(tx).GuidePhaseExists(ctx, elementsql.GuidePhaseExistsParams{ProcessID: processID, Phase: ph})
+			if err != nil {
 				return err
 			}
 			if !ok {
@@ -805,16 +762,20 @@ func (s *Service) CreateGuide(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 	if err := in.check(ctx, tx, id); err != nil {
 		return nil, err
 	}
+	q := elementsql.New(tx)
 	pos := 0
 	if in.Position != nil {
 		pos = *in.Position
-	} else if err := tx.QueryRow(ctx, "select coalesce(max(position), 0) + 10 from process_guides where process_id = $1", id).Scan(&pos); err != nil {
-		return nil, err
+	} else {
+		next, err := q.NextGuidePosition(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		pos = int(next)
 	}
 	g := &Guide{Phase: in.Phase, Kind: in.Kind, Title: in.Title, Target: in.Target, Position: pos}
-	if err := tx.QueryRow(ctx, `insert into process_guides (tenant_id, process_id, phase, kind, title, target, position, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7) returning id`,
-		id, in.Phase, in.Kind, in.Title, in.Target, pos, sqlval.Nullable(actor.MemberID)).Scan(&g.ID); err != nil {
+	if g.ID, err = q.InsertGuide(ctx, elementsql.InsertGuideParams{ProcessID: id, Phase: in.Phase, Kind: in.Kind, Title: in.Title,
+		Target: in.Target, Position: int32(pos), MemberID: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	return g, auditProcess(ctx, tx, actor, "process.guide.add", id, map[string]any{"guide": g.ID, "kind": g.Kind})
@@ -832,16 +793,15 @@ func (s *Service) UpdateGuide(ctx context.Context, tx pgx.Tx, actor Actor, ref, 
 	if err := in.check(ctx, tx, id); err != nil {
 		return nil, err
 	}
-	g := &Guide{}
-	err = tx.QueryRow(ctx, `update process_guides set phase = $3, kind = $4, title = $5, target = $6, position = coalesce($7, position)
-		where process_id = $1 and id::text = $2 returning id, phase, kind, title, target, position`,
-		id, guideID, in.Phase, in.Kind, in.Title, in.Target, in.Position).Scan(&g.ID, &g.Phase, &g.Kind, &g.Title, &g.Target, &g.Position)
+	row, err := elementsql.New(tx).UpdateGuide(ctx, elementsql.UpdateGuideParams{ProcessID: id, GuideID: guideID, Phase: in.Phase,
+		Kind: in.Kind, Title: in.Title, Target: in.Target, Position: optionalInt32(in.Position)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	g := &Guide{ID: row.ID, Phase: row.Phase, Kind: row.Kind, Title: row.Title, Target: row.Target, Position: int(row.Position)}
 	return g, auditProcess(ctx, tx, actor, "process.guide.update", id, map[string]any{"guide": g.ID})
 }
 
@@ -854,11 +814,11 @@ func (s *Service) DeleteGuide(ctx context.Context, tx pgx.Tx, actor Actor, ref, 
 	if err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, "delete from process_guides where process_id = $1 and id::text = $2", id, guideID)
+	removed, err := elementsql.New(tx).DeleteGuide(ctx, elementsql.DeleteGuideParams{ProcessID: id, GuideID: guideID})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if removed == 0 {
 		return ErrNotFound
 	}
 	return auditProcess(ctx, tx, actor, "process.guide.remove", id, map[string]any{"guide": guideID})
@@ -890,15 +850,12 @@ func (s *Service) VersionNoticeOf(ctx context.Context, tx pgx.Tx, actor Actor, e
 		return nil, nil
 	}
 	n := &VersionNotice{Kind: "deprecated", Owners: []string{}}
-	var processID string
-	var status string
-	var since *time.Time
-	err := tx.QueryRow(ctx, `select p.id, p.key, p.name, v.number, v.status, v.deprecated_at, v.effective_to
-		from process_versions v join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
-		where v.id = $1`, *el.ProcessVersionID).Scan(&processID, &n.ProcessKey, &n.ProcessName, &n.Version, &status, &since, &n.EndsAt)
+	row, err := elementsql.New(tx).VersionNoticeRow(ctx, *el.ProcessVersionID)
 	if err != nil {
 		return nil, err
 	}
+	processID, status, since := row.ID, row.Status, row.DeprecatedAt
+	n.ProcessKey, n.ProcessName, n.Version, n.EndsAt = row.Key, row.Name, int(row.Number), row.EffectiveTo
 	if status != "superseded" || since == nil || since.After(time.Now()) {
 		return nil, nil
 	}
@@ -909,15 +866,15 @@ func (s *Service) VersionNoticeOf(ctx context.Context, tx pgx.Tx, actor Actor, e
 	if n.Owners, err = ConfigOwnerNames(ctx, tx, AreaProcesses, KindProcess, n.ProcessKey); err != nil {
 		return nil, err
 	}
-	var curID string
-	err = tx.QueryRow(ctx, "select id, number from process_versions where process_id = $1 and status = 'published'", processID).Scan(&curID, &n.CurrentVersion)
+	published, err := processsql.New(tx).PublishedVersionOfProcess(ctx, processID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	cur, err := loadVersion(ctx, tx, curID)
+	n.CurrentVersion = int(published.Number)
+	cur, err := loadVersion(ctx, tx, published.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -934,8 +891,7 @@ func (s *Service) GuideProcessOf(ctx context.Context, tx pgx.Tx, el *Element) (s
 	if el.ProcessVersionID == nil {
 		return "", nil
 	}
-	var id string
-	err := tx.QueryRow(ctx, "select process_id from process_versions where id = $1", *el.ProcessVersionID).Scan(&id)
+	id, err := elementsql.New(tx).ProcessIDOfVersion(ctx, *el.ProcessVersionID)
 	if err != nil {
 		return "", fmt.Errorf("processo dell'elemento: %w", err)
 	}

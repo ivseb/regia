@@ -11,11 +11,7 @@ import (
 // libera si scrive con i dati che ogni elemento coinvolto ha, qualunque sia il suo tipo. Il nome e i valori
 // d'esempio sono quelli del primo tipo; senza tipi esistenti l'elenco è vuoto.
 func (s *Service) CommonFacts(ctx context.Context, tx pgx.Tx, actor Actor, typeKeys []string) ([]FactInfo, error) {
-	rows, err := tx.Query(ctx, `select key, name from roles where 'object' = any(scopes) order by name`)
-	if err != nil {
-		return nil, err
-	}
-	roles, err := pgx.CollectRows(rows, pgx.RowToStructByPos[NamedKey])
+	roles, err := objectRoles(ctx, tx)
 	if err != nil {
 		return nil, err
 	}

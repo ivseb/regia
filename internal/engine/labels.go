@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/fieldsql"
 )
 
 // Nomi per lingua di fasi e opzioni dei campi (dati del tenant). Il nome resta canonico: il codice, le
@@ -79,25 +81,18 @@ func labelsJSON(m map[string]string) []byte {
 // all'interfaccia per mostrare lo stato di un elemento nelle liste, dove arriva solo il nome. Se due
 // insiemi di stati usano lo stesso nome con etichette diverse vale la prima trovata.
 func StateLabels(ctx context.Context, tx pgx.Tx) (map[string]map[string]string, error) {
-	rows, err := tx.Query(ctx, `select o.name, o.labels from options o join option_sets s on s.tenant_id = o.tenant_id and s.id = o.option_set_id
-		where s.kind = 'state' and o.labels <> '{}'::jsonb order by o.archived, o.ordinal, o.created_at`)
+	rows, err := fieldsql.New(tx).StateOptionLabels(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := map[string]map[string]string{}
-	for rows.Next() {
-		var name string
-		var lb []byte
-		if err := rows.Scan(&name, &lb); err != nil {
-			return nil, err
-		}
-		if _, dup := out[name]; dup {
+	for _, r := range rows {
+		if _, dup := out[r.Name]; dup {
 			continue
 		}
-		if m := parseLabels(lb); m != nil {
-			out[name] = m
+		if m := parseLabels(r.Labels); m != nil {
+			out[r.Name] = m
 		}
 	}
-	return out, rows.Err()
+	return out, nil
 }
