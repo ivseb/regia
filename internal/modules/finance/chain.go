@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/finance/internal/allocsql"
 )
 
 // Una catena sola per budget e richiesta.
@@ -43,22 +44,14 @@ func (s *Service) togetherNote(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 	if err != nil || st.ApprovalMode != ApprovalTogether {
 		return approval.Together{}, err
 	}
-	var fy, reqID string
-	var version int
-	var at *time.Time
-	err = tx.QueryRow(ctx, `select fy.name, b.version, b.approved_at, b.approval_request_id::text
-		from budgets b join fiscal_years fy on fy.tenant_id = b.tenant_id and fy.id = b.fiscal_year_id
-		where b.element_id = $1 and b.status = 'approved' and b.kind <> 'forecast'
-		  and exists (select 1 from approval_steps st where st.request_id = b.approval_request_id
-		              and st.decision in ('approved', 'approved_with_conditions'))
-		order by b.approved_at desc nulls last limit 1`, el.ID).Scan(&fy, &version, &at, &reqID)
+	b, err := allocsql.New(tx).BudgetApprovedTogether(ctx, el.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return approval.Together{}, nil
 	}
 	if err != nil {
 		return approval.Together{}, err
 	}
-	return approval.Together{Note: togetherText(fy, version, at), RequestID: reqID}, nil
+	return approval.Together{Note: togetherText(b.FiscalYear, int(b.Version), b.ApprovedAt), RequestID: b.ApprovalRequestID}, nil
 }
 
 func togetherText(fy string, version int, at *time.Time) string {
@@ -75,20 +68,13 @@ func (s *Service) closeTogether(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil || st.ApprovalMode != ApprovalTogether {
 		return err
 	}
-	var elementID, fy, srcID string
-	var version int
-	var at *time.Time
-	var human bool
-	if err := tx.QueryRow(ctx, `select b.element_id::text, b.approval_request_id::text, fy.name, b.version, b.approved_at,
-			b.kind <> 'forecast' and (select et.key from elements e join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id where e.id = b.element_id) = $2 and exists (
-			select 1 from approval_steps st where st.request_id = b.approval_request_id and st.decision in ('approved', 'approved_with_conditions'))
-		from budgets b join fiscal_years fy on fy.tenant_id = b.tenant_id and fy.id = b.fiscal_year_id where b.id = $1`, budgetID, requestType).
-		Scan(&elementID, &srcID, &fy, &version, &at, &human); err != nil {
+	b, err := allocsql.New(tx).BudgetTogetherCover(ctx, allocsql.BudgetTogetherCoverParams{RequestType: requestType, BudgetID: budgetID})
+	if err != nil {
 		return err
 	}
-	if !human {
+	if !b.Covers {
 		return nil
 	}
-	_, err = s.ap.CloseTogether(ctx, tx, actor, elementID, srcID, togetherText(fy, version, at))
+	_, err = s.ap.CloseTogether(ctx, tx, actor, b.ElementID, b.ApprovalRequestID, togetherText(b.FiscalYear, int(b.Version), b.ApprovedAt))
 	return err
 }

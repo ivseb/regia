@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -11,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"regia/internal/engine"
-	"regia/internal/platform/audit"
+	"regia/internal/modules/finance/internal/structuresql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -38,10 +39,13 @@ func GetSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
 	if st.BaseCurrency, err = BaseCurrency(ctx, tx); err != nil {
 		return st, err
 	}
-	err = tx.QueryRow(ctx, `select labor_category_id, portfolio_fiscal_year_id, portfolio_basis, alert_thresholds from finance_settings`).
-		Scan(&st.LaborCategoryID, &st.PortfolioFiscalYearID, &st.PortfolioBasis, &st.AlertThresholds)
-	if errors.Is(err, pgx.ErrNoRows) {
+	row, err := structuresql.New(tx).GetSettings(ctx)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
 		err = nil
+	case err == nil:
+		st.LaborCategoryID, st.PortfolioFiscalYearID = row.LaborCategoryID, row.PortfolioFiscalYearID
+		st.PortfolioBasis, st.AlertThresholds = row.PortfolioBasis, intsFromInt32(row.AlertThresholds)
 	}
 	return st, err
 }
@@ -93,16 +97,13 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 		st.AlertThresholds = *in.AlertThresholds
 	}
-	if _, err := tx.Exec(ctx, `insert into finance_settings (tenant_id, labor_category_id, portfolio_fiscal_year_id, portfolio_basis, alert_thresholds, updated_by, updated_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, now())
-		on conflict (tenant_id) do update set labor_category_id = excluded.labor_category_id, portfolio_fiscal_year_id = excluded.portfolio_fiscal_year_id,
-			portfolio_basis = excluded.portfolio_basis, alert_thresholds = excluded.alert_thresholds, updated_by = excluded.updated_by, updated_at = now()`,
-		st.LaborCategoryID, st.PortfolioFiscalYearID, st.PortfolioBasis, st.AlertThresholds, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := structuresql.New(tx).SaveSettings(ctx, structuresql.SaveSettingsParams{LaborCategoryID: st.LaborCategoryID,
+		PortfolioFiscalYearID: st.PortfolioFiscalYearID, PortfolioBasis: st.PortfolioBasis, AlertThresholds: int32sFromInts(st.AlertThresholds),
+		UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return st, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "finance.settings", EntityType: "finance_settings", ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"labor_category_id": st.LaborCategoryID,
-			"portfolio_fiscal_year_id": st.PortfolioFiscalYearID, "portfolio_basis": st.PortfolioBasis, "alert_thresholds": st.AlertThresholds, "before": prev}}); err != nil {
+	if err := s.audTyped(ctx, tx, actor, "finance.settings", "finance_settings", "", settingsAudit{LaborCategoryID: st.LaborCategoryID,
+		PortfolioFiscalYearID: st.PortfolioFiscalYearID, PortfolioBasis: st.PortfolioBasis, AlertThresholds: st.AlertThresholds, Before: prev}); err != nil {
 		return st, err
 	}
 	if st.PortfolioFiscalYearID != nil {
@@ -113,10 +114,19 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return st, nil
 }
 
-// exists verifica che l'id esista nella tabella del tenant (solo tabelle del modulo).
+// exists verifica che l'id esista nella tabella del tenant (solo le tabelle del modulo elencate qui).
 func exists(ctx context.Context, tx pgx.Tx, table, id, field string) error {
 	var ok bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from "+pgx.Identifier{table}.Sanitize()+" where id::text = $1)", id).Scan(&ok); err != nil {
+	var err error
+	switch q := structuresql.New(tx); table {
+	case "cost_categories":
+		ok, err = q.CostCategoryExists(ctx, id)
+	case "fiscal_years":
+		ok, err = q.FiscalYearExists(ctx, id)
+	default:
+		err = fmt.Errorf("tabella %q non prevista", table)
+	}
+	if err != nil {
 		return err
 	}
 	if !ok {
@@ -131,16 +141,14 @@ func (s *Service) autoLinkPortfolio(ctx context.Context, tx pgx.Tx, actor engine
 	if envelope == nil {
 		return nil
 	}
-	var eligible bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from fiscal_years where id = $1 and start_date <= current_date and end_date >= current_date and status <> 'closed')
-		and not exists (select 1 from finance_settings where portfolio_fiscal_year_id is not null)
-		and not exists (select 1 from portfolio_settings where budget_cents is not null)`, fyID).Scan(&eligible); err != nil {
+	eligible, err := structuresql.New(tx).PortfolioEligible(ctx, fyID)
+	if err != nil {
 		return err
 	}
-	if !eligible {
+	if eligible == nil || !*eligible {
 		return nil
 	}
-	_, err := s.UpdateSettings(ctx, tx, actor, SettingsInput{PortfolioFiscalYearID: &fyID})
+	_, err = s.UpdateSettings(ctx, tx, actor, SettingsInput{PortfolioFiscalYearID: &fyID})
 	return err
 }
 
@@ -150,14 +158,12 @@ func (s *Service) syncPortfolio(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil || st.PortfolioFiscalYearID == nil || *st.PortfolioFiscalYearID != fyID {
 		return err
 	}
-	var envelope *int64
-	var allocated int64
-	if err := tx.QueryRow(ctx, `select f.envelope_cents, coalesce((select sum(l.amount_cents) from budgets b
-			join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-			where b.fiscal_year_id = f.id and b.status = 'approved' and b.kind <> 'forecast'), 0)
-		from fiscal_years f where f.id = $1`, fyID).Scan(&envelope, &allocated); err != nil {
+	q := structuresql.New(tx)
+	row, err := q.PortfolioEnvelope(ctx, fyID)
+	if err != nil {
 		return err
 	}
+	envelope, allocated := row.EnvelopeCents, row.Allocated
 	var budget *int64
 	if envelope != nil {
 		v := *envelope
@@ -166,14 +172,10 @@ func (s *Service) syncPortfolio(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		budget = &v
 	}
-	if _, err := tx.Exec(ctx, `insert into portfolio_settings (tenant_id, budget_cents, updated_by, updated_at) values (app_tenant(), $1, $2, now())
-		on conflict (tenant_id) do update set budget_cents = excluded.budget_cents, updated_by = excluded.updated_by, updated_at = now()`,
-		budget, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.SavePortfolioBudget(ctx, structuresql.SavePortfolioBudgetParams{BudgetCents: budget, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "finance.portfolio_sync", EntityType: "fiscal_year", EntityID: fyID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"budget_cents": budget, "basis": st.PortfolioBasis}})
+	return s.audTyped(ctx, tx, actor, "finance.portfolio_sync", "fiscal_year", fyID, portfolioSyncAudit{BudgetCents: budget, Basis: st.PortfolioBasis})
 }
 
 // ---------------------------------------------------------------------
@@ -195,33 +197,21 @@ type FiscalYear struct {
 }
 
 func (s *Service) FiscalYears(ctx context.Context, tx pgx.Tx) ([]FiscalYear, error) {
-	rows, err := tx.Query(ctx, `
-		select f.id, f.name, f.start_date, f.end_date, f.status, f.envelope_cents,
-		       coalesce(sum(l.amount_cents) filter (where b.status = 'approved' and b.kind <> 'forecast'), 0),
-		       coalesce(sum(l.amount_cents) filter (where b.status in ('draft','submitted') and b.kind <> 'forecast'), 0),
-		       count(distinct b.element_id) filter (where b.kind <> 'forecast')
-		from fiscal_years f
-		left join budgets b on b.tenant_id = f.tenant_id and b.fiscal_year_id = f.id
-		left join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-		group by f.tenant_id, f.id order by f.start_date desc`)
+	rows, err := structuresql.New(tx).FiscalYears(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (FiscalYear, error) {
-		var f FiscalYear
-		var a, b time.Time
-		err := r.Scan(&f.ID, &f.Name, &a, &b, &f.Status, &f.EnvelopeCents, &f.AllocatedCents, &f.RequestedCents, &f.Budgets)
-		f.Start, f.End = a.Format(time.DateOnly), b.Format(time.DateOnly)
+	out := make([]FiscalYear, 0, len(rows))
+	for _, r := range rows {
+		f := FiscalYear{ID: r.ID, Name: r.Name, Start: r.StartDate.Format(time.DateOnly), End: r.EndDate.Format(time.DateOnly), Status: r.Status,
+			EnvelopeCents: r.EnvelopeCents, AllocatedCents: r.Allocated, RequestedCents: r.Requested, Budgets: int(r.Budgets)}
 		if f.EnvelopeCents != nil {
 			v := *f.EnvelopeCents - f.AllocatedCents
 			f.ResidualCents = &v
 		}
-		return f, err
-	})
-	if out == nil {
-		out = []FiscalYear{}
+		out = append(out, f)
 	}
-	return out, err
+	return out, nil
 }
 
 type FiscalYearInput struct {
@@ -243,9 +233,10 @@ func (s *Service) SaveFiscalYear(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		start, end   time.Time
 		env          *int64
 	}
+	q := structuresql.New(tx)
 	if id != "" {
-		err := tx.QueryRow(ctx, "select name, start_date, end_date, status, envelope_cents from fiscal_years where id = $1 for update", id).
-			Scan(&cur.name, &cur.start, &cur.end, &cur.status, &cur.env)
+		row, err := q.LockFiscalYear(ctx, id)
+		cur.name, cur.start, cur.end, cur.status, cur.env = row.Name, row.StartDate, row.EndDate, row.Status, row.EnvelopeCents
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}
@@ -295,9 +286,8 @@ func (s *Service) SaveFiscalYear(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if in.ClearEnvelope {
 		cur.env = nil
 	}
-	var overlap bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from fiscal_years where id::text <> $1 and start_date <= $3 and end_date >= $2)`,
-		id, cur.start, cur.end).Scan(&overlap); err != nil {
+	overlap, err := q.FiscalYearOverlaps(ctx, structuresql.FiscalYearOverlapsParams{ID: id, StartDate: cur.start, EndDate: cur.end})
+	if err != nil {
 		return nil, err
 	}
 	if overlap {
@@ -306,12 +296,11 @@ func (s *Service) SaveFiscalYear(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	action := "fiscal_year.update"
 	if id == "" {
 		id, action = db.NewID(), "fiscal_year.create"
-		_, err = tx.Exec(ctx, `insert into fiscal_years (tenant_id, id, name, start_date, end_date, base_currency, status, envelope_cents)
-			values (app_tenant(), $1, $2, $3, $4, (select base_currency from tenants where id = app_tenant()), $5, $6)`,
-			id, cur.name, cur.start, cur.end, cur.status, cur.env)
+		err = q.InsertFiscalYear(ctx, structuresql.InsertFiscalYearParams{ID: id, Name: cur.name, StartDate: cur.start, EndDate: cur.end,
+			Status: cur.status, EnvelopeCents: cur.env})
 	} else {
-		_, err = tx.Exec(ctx, `update fiscal_years set name = $2, start_date = $3, end_date = $4, status = $5, envelope_cents = $6 where id = $1`,
-			id, cur.name, cur.start, cur.end, cur.status, cur.env)
+		err = q.UpdateFiscalYear(ctx, structuresql.UpdateFiscalYearParams{ID: id, Name: cur.name, StartDate: cur.start, EndDate: cur.end,
+			Status: cur.status, EnvelopeCents: cur.env})
 	}
 	if err != nil {
 		if isUnique(err) {
@@ -319,9 +308,8 @@ func (s *Service) SaveFiscalYear(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "fiscal_year", EntityID: id, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"start": cur.start.Format(time.DateOnly),
-			"end": cur.end.Format(time.DateOnly), "status": cur.status, "envelope_cents": cur.env}}); err != nil {
+	if err := s.audTyped(ctx, tx, actor, action, "fiscal_year", id, fiscalYearAudit{Start: cur.start.Format(time.DateOnly),
+		End: cur.end.Format(time.DateOnly), Status: cur.status, EnvelopeCents: cur.env}); err != nil {
 		return nil, err
 	}
 	if cur.env != nil && cur.status != "closed" && (action == "fiscal_year.create" || in.EnvelopeCents != nil) {
@@ -363,15 +351,15 @@ type Category struct {
 }
 
 func (s *Service) Categories(ctx context.Context, tx pgx.Tx) ([]Category, error) {
-	rows, err := tx.Query(ctx, `select id, name, code, parent_id, nature, sourcing, active from cost_categories order by active desc, nature, name`)
+	rows, err := structuresql.New(tx).Categories(ctx)
 	if err != nil {
-		return nil, err
+		return []Category{}, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Category])
-	if out == nil {
-		out = []Category{}
+	out := make([]Category, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Category(r))
 	}
-	return out, err
+	return out, nil
 }
 
 type CategoryInput struct {
@@ -389,8 +377,8 @@ func (s *Service) SaveCategory(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	c := Category{Nature: "opex", Sourcing: "internal", Active: true}
 	if id != "" {
-		err := tx.QueryRow(ctx, `select id, name, code, parent_id, nature, sourcing, active from cost_categories where id = $1`, id).
-			Scan(&c.ID, &c.Name, &c.Code, &c.ParentID, &c.Nature, &c.Sourcing, &c.Active)
+		row, err := structuresql.New(tx).GetCategory(ctx, id)
+		c = Category(row)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}
@@ -438,11 +426,9 @@ func (s *Service) SaveCategory(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	var err error
 	if id == "" {
 		c.ID, action = db.NewID(), "cost_category.create"
-		_, err = tx.Exec(ctx, `insert into cost_categories (tenant_id, id, name, code, parent_id, nature, sourcing, active)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, c.ID, c.Name, c.Code, c.ParentID, c.Nature, c.Sourcing, c.Active)
+		err = structuresql.New(tx).InsertCategory(ctx, structuresql.InsertCategoryParams(c))
 	} else {
-		_, err = tx.Exec(ctx, `update cost_categories set name = $2, code = $3, parent_id = $4, nature = $5, sourcing = $6, active = $7 where id = $1`,
-			c.ID, c.Name, c.Code, c.ParentID, c.Nature, c.Sourcing, c.Active)
+		err = structuresql.New(tx).UpdateCategory(ctx, structuresql.UpdateCategoryParams(c))
 	}
 	if err != nil {
 		if isUnique(err) {
@@ -450,8 +436,7 @@ func (s *Service) SaveCategory(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		return nil, err
 	}
-	return &c, audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "cost_category", EntityID: c.ID, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"nature": c.Nature, "sourcing": c.Sourcing, "active": c.Active}})
+	return &c, s.audTyped(ctx, tx, actor, action, "cost_category", c.ID, categoryAudit{Nature: c.Nature, Sourcing: c.Sourcing, Active: c.Active})
 }
 
 type FundingSource struct {
@@ -462,15 +447,15 @@ type FundingSource struct {
 }
 
 func (s *Service) FundingSources(ctx context.Context, tx pgx.Tx) ([]FundingSource, error) {
-	rows, err := tx.Query(ctx, `select id, name, code, active from funding_sources order by active desc, name`)
+	rows, err := structuresql.New(tx).FundingSources(ctx)
 	if err != nil {
-		return nil, err
+		return []FundingSource{}, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[FundingSource])
-	if out == nil {
-		out = []FundingSource{}
+	out := make([]FundingSource, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, FundingSource(r))
 	}
-	return out, err
+	return out, nil
 }
 
 func (s *Service) CreateFundingSource(ctx context.Context, tx pgx.Tx, actor engine.Actor, name, code string) (*FundingSource, error) {
@@ -484,14 +469,13 @@ func (s *Service) CreateFundingSource(ctx context.Context, tx pgx.Tx, actor engi
 	if c := strings.TrimSpace(code); c != "" {
 		f.Code = &c
 	}
-	if _, err := tx.Exec(ctx, `insert into funding_sources (tenant_id, id, name, code) values (app_tenant(), $1, $2, $3)`, f.ID, f.Name, f.Code); err != nil {
+	if err := structuresql.New(tx).InsertFundingSource(ctx, structuresql.InsertFundingSourceParams{ID: f.ID, Name: f.Name, Code: f.Code}); err != nil {
 		if isUnique(err) {
 			return nil, engine.Duplicate("name", "esiste già una fonte con questo nome")
 		}
 		return nil, err
 	}
-	return &f, audit.Append(ctx, tx, audit.Event{Action: "funding_source.create", EntityType: "funding_source", EntityID: f.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP})
+	return &f, s.audTyped(ctx, tx, actor, "funding_source.create", "funding_source", f.ID, nil)
 }
 
 // FundingSourcePatch: i dati che cambiano di una fonte (nil = resta com'è; code "" lo toglie).
@@ -507,8 +491,8 @@ func (s *Service) UpdateFundingSource(ctx context.Context, tx pgx.Tx, actor engi
 	if err := requireWrite(actor); err != nil {
 		return nil, err
 	}
-	var f FundingSource
-	err := tx.QueryRow(ctx, `select id, name, code, active from funding_sources where id::text = $1`, id).Scan(&f.ID, &f.Name, &f.Code, &f.Active)
+	row, err := structuresql.New(tx).GetFundingSource(ctx, id)
+	f := FundingSource(row)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -530,18 +514,17 @@ func (s *Service) UpdateFundingSource(ctx context.Context, tx pgx.Tx, actor engi
 	if in.Active != nil {
 		f.Active = *in.Active
 	}
-	if _, err := tx.Exec(ctx, `update funding_sources set name = $2, code = $3, active = $4 where id = $1`, f.ID, f.Name, f.Code, f.Active); err != nil {
+	if err := structuresql.New(tx).UpdateFundingSource(ctx, structuresql.UpdateFundingSourceParams{ID: f.ID, Name: f.Name, Code: f.Code, Active: f.Active}); err != nil {
 		if isUnique(err) {
 			return nil, engine.Duplicate("name", "esiste già una fonte con questo nome")
 		}
 		return nil, err
 	}
-	payload := map[string]any{"name": f.Name, "active": f.Active}
+	payload := fundingSourceAudit{Name: f.Name, Active: f.Active}
 	if before.Name != f.Name {
-		payload["previous_name"] = before.Name
+		payload.PreviousName = before.Name
 	}
-	return &f, audit.Append(ctx, tx, audit.Event{Action: "funding_source.update", EntityType: "funding_source", EntityID: f.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
+	return &f, s.audTyped(ctx, tx, actor, "funding_source.update", "funding_source", f.ID, payload)
 }
 
 // ---------------------------------------------------------------------
@@ -555,22 +538,15 @@ type ExchangeRate struct {
 }
 
 func (s *Service) ExchangeRates(ctx context.Context, tx pgx.Tx, currency string) ([]ExchangeRate, error) {
-	rows, err := tx.Query(ctx, `select currency, valid_on, rate_to_base::float8 from exchange_rates
-		where $1 = '' or currency = upper($1) order by currency, valid_on desc limit 500`, currency)
+	rows, err := structuresql.New(tx).ExchangeRates(ctx, currency)
 	if err != nil {
-		return nil, err
+		return []ExchangeRate{}, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ExchangeRate, error) {
-		var x ExchangeRate
-		var d time.Time
-		err := r.Scan(&x.Currency, &d, &x.RateToBase)
-		x.ValidOn = d.Format(time.DateOnly)
-		return x, err
-	})
-	if out == nil {
-		out = []ExchangeRate{}
+	out := make([]ExchangeRate, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ExchangeRate{Currency: r.Currency, ValidOn: r.ValidOn.Format(time.DateOnly), RateToBase: r.RateToBase})
 	}
-	return out, err
+	return out, nil
 }
 
 // SetExchangeRate inserisce o corregge il cambio di una valuta per un giorno. Le voci già
@@ -597,13 +573,11 @@ func (s *Service) SetExchangeRate(ctx context.Context, tx pgx.Tx, actor engine.A
 	if in.RateToBase <= 0 {
 		return nil, engine.InvalidCode("validation.finance.rate_not_positive", "rate_to_base", "il cambio deve essere positivo")
 	}
-	if _, err := tx.Exec(ctx, `insert into exchange_rates (tenant_id, currency, valid_on, rate_to_base) values (app_tenant(), $1, $2, $3)
-		on conflict (tenant_id, currency, valid_on) do update set rate_to_base = excluded.rate_to_base`, cur, d, in.RateToBase); err != nil {
+	if err := structuresql.New(tx).SaveExchangeRate(ctx, structuresql.SaveExchangeRateParams{Currency: cur, ValidOn: d, RateToBase: in.RateToBase}); err != nil {
 		return nil, err
 	}
 	out := ExchangeRate{Currency: cur, ValidOn: d.Format(time.DateOnly), RateToBase: in.RateToBase}
-	return &out, audit.Append(ctx, tx, audit.Event{Action: "exchange_rate.set", EntityType: "exchange_rate", ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"currency": cur, "valid_on": out.ValidOn, "rate_to_base": in.RateToBase}})
+	return &out, s.audTyped(ctx, tx, actor, "exchange_rate.set", "exchange_rate", "", exchangeRateAudit{Currency: cur, ValidOn: out.ValidOn, RateToBase: in.RateToBase})
 }
 
 // ---------------------------------------------------------------------
@@ -630,48 +604,46 @@ var starterCategories = []struct{ code, name, nature, sourcing string }{
 //     investimenti (le stesse della demand, demand.md §16);
 //   - trasferimenti: fino a 10 k€ basta chi ha finance.write; oltre decide il PMO.
 func Provision(ctx context.Context, tx pgx.Tx, _ string) error {
+	q := structuresql.New(tx)
 	for _, c := range starterCategories {
-		if _, err := tx.Exec(ctx, `insert into cost_categories (tenant_id, id, name, code, nature, sourcing)
-			values (app_tenant(), $1, $2, $3, $4, $5) on conflict do nothing`, db.NewID(), c.name, c.code, c.nature, c.sourcing); err != nil {
+		if err := q.ProvisionCategory(ctx, structuresql.ProvisionCategoryParams{ID: db.NewID(), Name: c.name, Code: &c.code,
+			Nature: c.nature, Sourcing: c.sourcing}); err != nil {
 			return err
 		}
 	}
-	if _, err := tx.Exec(ctx, `insert into funding_sources (tenant_id, id, name, code) values (app_tenant(), $1, 'Budget ordinario', 'ORD')
-		on conflict do nothing`, db.NewID()); err != nil {
+	if err := q.ProvisionFundingSource(ctx, db.NewID()); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `insert into finance_settings (tenant_id, labor_category_id)
-		values (app_tenant(), (select id from cost_categories where lower(code) = 'pers')) on conflict do nothing`); err != nil {
+	if err := q.ProvisionSettings(ctx); err != nil {
 		return err
 	}
 	i64 := func(v int64) *int64 { return &v }
-	role := func(r string) map[string]any { return map[string]any{"approvers": []map[string]string{{"role": r}}} }
-	committee := map[string]any{"approvers": []map[string]string{{"body": "investment_committee"}}}
+	role := func(r string) policyStep { return policyStep{Approvers: []policyApprover{{Role: r}}} }
+	committee := policyStep{Approvers: []policyApprover{{Body: "investment_committee"}}}
 	policies := []struct {
 		name, stage string
-		rules       []map[string]any
+		rules       []policyRule
 	}{
-		{"Approvazione del budget", PolicyBudget, []map[string]any{
-			{"when": map[string]any{"amount_lte": i64(5_000_000)}, "steps": []any{role("sponsor")}},
-			{"when": map[string]any{"amount_lte": i64(25_000_000)}, "steps": []any{role("sponsor"), role("pmo")}},
-			{"when": map[string]any{}, "steps": []any{role("sponsor"), role("pmo"), committee}},
+		{"Approvazione del budget", PolicyBudget, []policyRule{
+			{When: policyWhen{AmountLTE: i64(5_000_000)}, Steps: []policyStep{role("sponsor")}},
+			{When: policyWhen{AmountLTE: i64(25_000_000)}, Steps: []policyStep{role("sponsor"), role("pmo")}},
+			{Steps: []policyStep{role("sponsor"), role("pmo"), committee}},
 		}},
-		{"Trasferimenti di budget", PolicyTransfer, []map[string]any{
-			{"when": map[string]any{"amount_lte": i64(1_000_000)}, "steps": []any{}},
-			{"when": map[string]any{}, "steps": []any{role("pmo")}},
+		{"Trasferimenti di budget", PolicyTransfer, []policyRule{
+			{When: policyWhen{AmountLTE: i64(1_000_000)}, Steps: []policyStep{}},
+			{Steps: []policyStep{role("pmo")}},
 		}},
 	}
 	for _, p := range policies {
-		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from approval_policies where stage = $1)", p.stage).Scan(&ok); err != nil {
+		ok, err := q.PolicyExists(ctx, p.stage)
+		if err != nil {
 			return err
 		}
 		if ok {
 			continue
 		}
-		rules, _ := json.Marshal(map[string]any{"rules": p.rules})
-		if _, err := tx.Exec(ctx, `insert into approval_policies (tenant_id, id, name, stage, rules) values (app_tenant(), $1, $2, $3, $4)`,
-			db.NewID(), p.name, p.stage, rules); err != nil {
+		rules, _ := json.Marshal(policyRules{Rules: p.rules})
+		if err := q.InsertPolicy(ctx, structuresql.InsertPolicyParams{ID: db.NewID(), Name: p.name, Stage: p.stage, Rules: rules}); err != nil {
 			return err
 		}
 	}

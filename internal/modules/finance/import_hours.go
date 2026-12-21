@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/finance/internal/structuresql"
 	"regia/internal/modules/work"
 	"regia/internal/platform/sqlval"
 )
@@ -84,22 +85,15 @@ func (s *Service) analyzeHours(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	// Persone del tenant, per email.
-	rows, err := tx.Query(ctx, "select id::text, display_name, lower(email) from members where email is not null and status <> 'anonymized'")
+	q := structuresql.New(tx)
+	memberRows, err := q.MembersByEmail(ctx)
 	if err != nil {
 		return nil, err
 	}
 	type person struct{ id, name string }
 	people := map[string]person{}
-	for rows.Next() {
-		var id, name, email string
-		if err := rows.Scan(&id, &name, &email); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		people[email] = person{id, name}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
+	for _, m := range memberRows {
+		people[m.Email] = person{m.ID, m.DisplayName}
 	}
 	elements := map[string]*engine.Element{}
 	roles := map[string]*string{} // spazio|persona → ruolo nel team
@@ -210,9 +204,8 @@ func (s *Service) analyzeHours(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		rk := el.SpaceID + "|" + p.memberID
 		role, seen := roles[rk]
 		if !seen {
-			if err := tx.QueryRow(ctx, `select m.job_profile from unit_members um join org_units t on t.tenant_id = um.tenant_id and t.id = um.unit_id
-				join members m on m.tenant_id = um.tenant_id and m.id = um.member_id
-				where t.kind = 'team' and t.space_id = $1 and um.member_id = $2 limit 1`, el.SpaceID, p.memberID).Scan(&role); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			var err error
+			if role, err = q.TeamRoleOf(ctx, structuresql.TeamRoleOfParams{SpaceID: &el.SpaceID, MemberID: p.memberID}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
 			roles[rk] = role
@@ -242,17 +235,13 @@ func (s *Service) analyzeHours(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		for r := range refs {
 			all = append(all, r)
 		}
-		rows, err := tx.Query(ctx, "select source_ref from work_logs where source_ref = any($1)", all)
-		if err != nil {
-			return nil, err
-		}
-		found, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		found, err := q.ImportedHourRefs(ctx, all)
 		if err != nil {
 			return nil, err
 		}
 		existing := map[string]bool{}
 		for _, r := range found {
-			existing[r] = true
+			existing[sqlval.Deref(r)] = true
 		}
 		for i := range a.rows {
 			if existing[a.rows[i].SourceRef] {
@@ -284,36 +273,21 @@ func parseDuration(field, v, decimal string) (int, error) {
 // ignorati. Poi calcola il costo delle ore appena scritte, se le impostazioni hanno la
 // categoria dei costi del lavoro.
 func (s *Service) insertHours(ctx context.Context, tx pgx.Tx, actor engine.Actor, runID string, rows []parsedRow) (int64, error) {
-	var (
-		elems, members, refs, acts, texts []string
-		roles                             []*string
-		dates                             []time.Time
-		minutes                           []int32
-		caps                              []bool
-	)
+	p := structuresql.InsertImportedHoursParams{RunID: runID, CreatedBy: sqlval.OptionalString(actor.MemberID)}
 	for _, r := range rows {
 		if r.Duplicate {
 			continue
 		}
-		elems, members, refs, acts = append(elems, r.elementID), append(members, r.memberID), append(refs, r.SourceRef), append(acts, r.ActivityType)
-		texts, roles, dates = append(texts, r.Description), append(roles, r.roleKey), append(dates, r.date)
-		minutes, caps = append(minutes, int32(r.Minutes)), append(caps, r.capitalizable)
+		p.Elements, p.Members, p.Refs, p.Activities = append(p.Elements, r.elementID), append(p.Members, r.memberID), append(p.Refs, r.SourceRef), append(p.Activities, r.ActivityType)
+		p.Texts, p.Dates = append(p.Texts, r.Description), append(p.Dates, r.date)
+		p.Roles, p.RoleNulls = append(p.Roles, sqlval.Deref(r.roleKey)), append(p.RoleNulls, r.roleKey == nil)
+		p.Minutes, p.Caps = append(p.Minutes, int32(r.Minutes)), append(p.Caps, r.capitalizable)
 	}
-	if len(elems) == 0 {
+	if len(p.Elements) == 0 {
 		return 0, nil
 	}
-	rs, err := tx.Query(ctx, `insert into work_logs (tenant_id, id, element_id, member_id, work_date, minutes, role_key, activity_type, capitalizable,
-		text, source_ref, import_run_id, created_by)
-		select app_tenant(), gen_random_uuid(), e, m, d, n, ro, ac, cap, nullif(te, ''), r, $10, $11
-		from unnest($1::uuid[], $2::uuid[], $3::date[], $4::int[], $5::text[], $6::text[], $7::bool[], $8::text[], $9::text[])
-		     as t(e, m, d, n, ro, ac, cap, te, r)
-		on conflict (tenant_id, source_ref) where source_ref is not null do nothing
-		returning id::text`,
-		elems, members, dates, minutes, roles, acts, caps, texts, refs, runID, sqlval.Nullable(actor.MemberID))
-	if err != nil {
-		return 0, err
-	}
-	ids, err := pgx.CollectRows(rs, pgx.RowTo[string])
+	// I ruoli mancanti viaggiano con un array di indicatori: un array di testo tipizzato non ammette elementi nulli.
+	ids, err := structuresql.New(tx).InsertImportedHours(ctx, p)
 	if err != nil {
 		return 0, err
 	}

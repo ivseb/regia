@@ -72,6 +72,9 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Fornitori, SAL, deliverable, tranche, parti e conflitti fra progetti | [suppliersql](../internal/modules/projects/internal/suppliersql) |
 | Creazione del progetto, baseline, varianti e impostazioni | [changesql](../internal/modules/projects/internal/changesql) |
 | Brief, panoramica e controlli di avanzamento del progetto | [projectsql](../internal/modules/projects/internal/projectsql) |
+| Nodi del budget per area, movimenti, costi, tariffe, ore valorizzate ed earned value | [allocsql](../internal/modules/finance/internal/allocsql) |
+| Budget delle richieste, versioni, trasferimenti, chiusura del periodo e restituzioni | [budgetsql](../internal/modules/finance/internal/budgetsql) |
+| Unità organizzative, categorie di costo, esercizi e importazioni della Finanza | [structuresql](../internal/modules/finance/internal/structuresql) |
 | Visibilità di un elemento e ruoli | [visibilitysql](../internal/engine/internal/visibilitysql) |
 
 Installa sqlc v1.30.0 nel PATH. Imposta `PILOT_URL` con la connessione a un

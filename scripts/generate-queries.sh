@@ -10,7 +10,8 @@ if [ "${1:-}" = --check ]; then
     shift
 fi
 if [ "$#" -eq 0 ]; then
-    set -- requestsql campaignsql planningsql visibilitysql itemssql suppliersql changesql projectsql
+    set -- requestsql campaignsql planningsql visibilitysql itemssql suppliersql changesql projectsql \
+        allocsql budgetsql structuresql
 fi
 # Verificare anche i file rimasti dopo la rimozione di una query. In modalità
 # di controllo si confronta il codice senza riscrivere il worktree.
@@ -21,6 +22,7 @@ for name do
     case "$name" in
         requestsql|campaignsql|planningsql) dir="internal/modules/demand/internal/$name" ;;
         itemssql|suppliersql|changesql|projectsql) dir="internal/modules/projects/internal/$name" ;;
+        allocsql|budgetsql|structuresql) dir="internal/modules/finance/internal/$name" ;;
         visibilitysql) dir="internal/engine/internal/$name" ;;
         *) echo "$name" >&2; exit 1 ;;
     esac
@@ -79,6 +81,26 @@ sql:
             go_type:
               import: "time"
               type: "Time"
+              pointer: true
+          - column: "exchange_rates.rate_to_base"
+            go_type:
+              type: "float64"
+              pointer: false
+          - column: "ev_snapshots.percent_complete"
+            go_type:
+              type: "float64"
+              pointer: false
+          - column: "cost_entries.fx_rate"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "ev_snapshots.cpi"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "ev_snapshots.spi"
+            go_type:
+              type: "float64"
               pointer: true
           - column: "ext_demand.score"
             go_type:

@@ -83,9 +83,9 @@ func (s *Server) orgUnits(w http.ResponseWriter, r *http.Request, p *auth.Princi
 			for i, u := range items {
 				names[i] = shared.NameOnly{ID: u.ID, Code: u.Code, Name: u.Name}
 			}
-			return map[string]any{"items": names}, nil
+			return listOf(names), nil
 		}
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -124,7 +124,7 @@ func (s *Server) moveOrgUnit(w http.ResponseWriter, r *http.Request, p *auth.Pri
 func (s *Server) orgUnitMembers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.OrgUnitMembers(r.Context(), tx, r.PathValue("id"))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -140,7 +140,7 @@ func (s *Server) setOrgMember(w http.ResponseWriter, r *http.Request, p *auth.Pr
 			return nil, err
 		}
 		items, err := s.Finance.OrgUnitMembers(r.Context(), tx, r.PathValue("id"))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -155,7 +155,7 @@ func (s *Server) orgPeople(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.People(r.Context(), tx, q.Get("q"), limit)
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -204,7 +204,7 @@ func (s *Server) putBudgetSettings(w http.ResponseWriter, r *http.Request, p *au
 func (s *Server) listPeriods(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.Periods(r.Context(), tx, r.URL.Query().Get("fiscal_year_id"))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -217,7 +217,7 @@ func (s *Server) generatePeriods(w http.ResponseWriter, r *http.Request, p *auth
 	}
 	BudgetJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.EnsurePeriods(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in.Granularity)
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -269,7 +269,7 @@ func (s *Server) undoClose(w http.ResponseWriter, r *http.Request, p *auth.Princ
 func (s *Server) listClosures(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.Closures(r.Context(), tx, r.PathValue("id"))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -282,7 +282,7 @@ func (s *Server) budgetTree(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			return nil, err
 		}
 		if pid == "" {
-			return map[string]any{"periods": per, "items": []any{}}, nil
+			return emptyBudgetTree{Periods: per, Items: []struct{}{}}, nil
 		}
 		items, err := s.Finance.Tree(ctx, tx, shared.ActorOf(r, p), pid)
 		if err != nil {
@@ -292,7 +292,7 @@ func (s *Server) budgetTree(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"periods": per, "period_id": pid, "items": items, "year": year}, nil
+		return budgetTreeResponse{Periods: per, PeriodID: pid, Items: items, Year: year}, nil
 	})
 }
 
@@ -343,14 +343,14 @@ func (s *Server) setAllocationAmount(w http.ResponseWriter, r *http.Request, p *
 				parent = nil // il padre può non essere visibile a chi modifica
 			}
 		}
-		return map[string]any{"node": n, "parent": parent}, nil
+		return amountChange{Node: n, Parent: parent}, nil
 	})
 }
 
 func (s *Server) allocationMovements(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.Movements(shared.LangCtx(r.Context(), tx, p), tx, r.PathValue("id"))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -377,7 +377,7 @@ func (s *Server) distribute(w http.ResponseWriter, r *http.Request, p *auth.Prin
 func (s *Server) listAllocTransfers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.AllocTransfers(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), r.URL.Query().Get("period_id"))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 

@@ -15,6 +15,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/finance/internal/budgetsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -109,8 +110,7 @@ func splitProportional(total int64, w []float64) []int64 {
 }
 
 func (s *Service) previousPeriodID(ctx context.Context, tx pgx.Tx, p *Period) (*string, error) {
-	var id string
-	err := tx.QueryRow(ctx, "select id from budget_periods where end_date < $1 order by end_date desc limit 1", p.start).Scan(&id)
+	id, err := budgetsql.New(tx).PreviousPeriodID(ctx, p.start)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -119,8 +119,9 @@ func (s *Service) previousPeriodID(ctx context.Context, tx pgx.Tx, p *Period) (*
 
 // planDistribution calcola l'anteprima: nessuna scrittura.
 func (s *Service) planDistribution(ctx context.Context, tx pgx.Tx, a engine.Actor, nodeID string, in DistInput) (*DistPreview, *Node, error) {
-	var periodID string
-	if err := tx.QueryRow(ctx, "select period_id from budget_allocations where id::text = $1", nodeID).Scan(&periodID); err != nil {
+	q := budgetsql.New(tx)
+	periodID, err := q.AllocationPeriodID(ctx, nodeID)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil, engine.ErrNotFound
 		}
@@ -174,16 +175,12 @@ func (s *Service) planDistribution(ctx context.Context, tx pgx.Tx, a engine.Acto
 			}
 		}
 		if len(targets) == 0 {
-			var rows pgx.Rows
+			var ids []string
 			if node.Kind == "root" {
-				rows, err = tx.Query(ctx, "select id from org_units where parent_id is null and not archived order by lower(name)")
+				ids, err = q.RootUnitIDs(ctx)
 			} else {
-				rows, err = tx.Query(ctx, "select id from org_units where parent_id = $1 and not archived order by lower(name)", *node.OrgUnitID)
+				ids, err = q.ChildUnitIDs(ctx, node.OrgUnitID)
 			}
-			if err != nil {
-				return nil, nil, err
-			}
-			ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
 			if err != nil {
 				return nil, nil, err
 			}
@@ -244,10 +241,9 @@ func (s *Service) planDistribution(ctx context.Context, tx pgx.Tx, a engine.Acto
 		} else {
 			l.New = true
 			if t.OrgUnitID != nil {
-				_ = tx.QueryRow(ctx, "select name from org_units where id::text = $1", *t.OrgUnitID).Scan(&l.Label)
+				l.Label, _ = q.UnitName(ctx, *t.OrgUnitID)
 			} else {
-				_ = tx.QueryRow(ctx, `select coalesce(e.ref, '') || ' ' || e.title from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-					where e.id::text = $1 and `+engine.ConfOK("e"), *t.ElementID).Scan(&l.Label)
+				l.Label, _ = q.VisibleElementLabel(ctx, *t.ElementID)
 			}
 			if l.Label == "" {
 				return nil, nil, engine.NotFound("targets", "", "destinatario inesistente")
@@ -266,10 +262,7 @@ func (s *Service) planDistribution(ctx context.Context, tx pgx.Tx, a engine.Acto
 			if t.OrgUnitID == nil {
 				return nil, nil, engine.InvalidParams("validation.finance.target_ranking_between_units", "targets", map[string]any{"label": l.Label}, "«%s»: le richieste in graduatoria si ripartiscono tra unità", l.Label)
 			}
-			if err := tx.QueryRow(ctx, `select coalesce(sum(coalesce(d.estimate_high_cents, d.estimate_low_cents, 0)), 0)
-				from ext_demand d join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-				where d.requesting_unit_id in (select org_subtree($1::uuid)) and d.rank is not null and d.merged_into_element_id is null`,
-				*t.OrgUnitID).Scan(&l.WeightCents); err != nil {
+			if l.WeightCents, err = q.RankedRequestsWeight(ctx, *t.OrgUnitID); err != nil {
 				return nil, nil, err
 			}
 			weights[i] = float64(l.WeightCents)
@@ -308,12 +301,8 @@ func (s *Service) planDistribution(ctx context.Context, tx pgx.Tx, a engine.Acto
 	case DistPrevious:
 		for i := range pv.Lines {
 			l := &pv.Lines[i]
-			if err := tx.QueryRow(ctx, `select coalesce(sum(m.amount_cents), 0) from budget_allocations a2
-				join budget_movements m on m.tenant_id = a2.tenant_id and m.allocation_id = a2.id and m.closure_id is null
-				where a2.period_id::text = $1 and a2.kind <> 'root'
-				  and a2.org_unit_id is not distinct from $2::uuid and a2.element_id is not distinct from $3::uuid
-				  and a2.nature is not distinct from $4 and a2.funding_source_id is not distinct from $5::uuid`,
-				*prevID, l.OrgUnitID, l.ElementID, blankNil(l.target.Nature), blankNil(l.target.FundingSourceID)).Scan(&l.ProposedCents); err != nil {
+			if l.ProposedCents, err = q.PreviousPeriodAllocated(ctx, budgetsql.PreviousPeriodAllocatedParams{PeriodID: *prevID, OrgUnitID: l.OrgUnitID,
+				ElementID: l.ElementID, Nature: blankNil(l.target.Nature), FundingSourceID: blankNil(l.target.FundingSourceID)}); err != nil {
 				return nil, nil, err
 			}
 			if l.ProposedCents == 0 {
@@ -389,8 +378,8 @@ func (s *Service) DistributePreview(ctx context.Context, tx pgx.Tx, a engine.Act
 // Distribute applica la ripartizione: stessa logica dell'anteprima, ricalcolata con il periodo
 // bloccato. Rifiuta ciò che l'anteprima segnala come non valido.
 func (s *Service) Distribute(ctx context.Context, tx pgx.Tx, a engine.Actor, nodeID string, in DistInput) (*DistPreview, error) {
-	var periodID string
-	if err := tx.QueryRow(ctx, "select period_id from budget_allocations where id::text = $1", nodeID).Scan(&periodID); err != nil {
+	periodID, err := budgetsql.New(tx).AllocationPeriodID(ctx, nodeID)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}
@@ -451,8 +440,12 @@ func (s *Service) Distribute(ctx context.Context, tx pgx.Tx, a engine.Actor, nod
 	if err := s.verify(ctx, tx, touched...); err != nil {
 		return nil, err
 	}
-	if err := s.aud(ctx, tx, a, "budget.distribute", "budget_allocation", node.ID, map[string]any{"mode": pv.Mode, "lines": len(pv.Lines),
-		"distributed_cents": pv.DistributedAfter, "batch_id": batch}); err != nil {
+	if err := audTyped(ctx, tx, a, "budget.distribute", "budget_allocation", node.ID, struct {
+		Mode             string `json:"mode"`
+		Lines            int    `json:"lines"`
+		DistributedCents int64  `json:"distributed_cents"`
+		BatchID          string `json:"batch_id"`
+	}{pv.Mode, len(pv.Lines), pv.DistributedAfter, batch}); err != nil {
 		return nil, err
 	}
 	return pv, nil
@@ -517,13 +510,9 @@ func (s *Service) planClosure(ctx context.Context, tx pgx.Tx, p *Period, nodes [
 		return nil, err
 	}
 	pv := &ClosurePreview{PeriodID: p.ID, DefaultPolicy: st.EndPolicy, Lines: []ClosureLine{}, Warnings: []string{}}
-	next := ""
-	err = tx.QueryRow(ctx, `select id, name from budget_periods where start_date > $1 order by start_date limit 1`, p.start).Scan(&next, new(string))
+	nx, err := budgetsql.New(tx).NextPeriod(ctx, p.start)
 	if err == nil {
-		pv.NextPeriodID = &next
-		var nm string
-		_ = tx.QueryRow(ctx, "select name from budget_periods where id = $1", next).Scan(&nm)
-		pv.NextPeriod = &nm
+		pv.NextPeriodID, pv.NextPeriod = &nx.ID, &nx.Name
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
@@ -690,7 +679,7 @@ func (s *Service) StartClosing(ctx context.Context, tx pgx.Tx, a engine.Actor, p
 	if p.Status != "open" {
 		return nil, engine.InvalidCode("validation.finance.period_only_open_to_closing", "status", "solo un periodo aperto passa in chiusura")
 	}
-	if _, err := tx.Exec(ctx, "update budget_periods set status = 'closing' where id = $1", periodID); err != nil {
+	if err := budgetsql.New(tx).SetPeriodClosing(ctx, periodID); err != nil {
 		return nil, err
 	}
 	if err := s.aud(ctx, tx, a, "budget.period.closing", "budget_period", periodID, nil); err != nil {
@@ -704,13 +693,14 @@ func (s *Service) mirror(ctx context.Context, tx pgx.Tx, a engine.Actor, next *P
 	if id, ok := cache[src.ID]; ok {
 		return id, nil
 	}
+	q := budgetsql.New(tx)
 	var id string
+	var err error
 	if src.Kind == "root" {
-		err := tx.QueryRow(ctx, "select id from budget_allocations where period_id = $1 and kind = 'root'", next.ID).Scan(&id)
+		id, err = q.RootNodeID(ctx, next.ID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			id = db.NewID()
-			if _, err := tx.Exec(ctx, `insert into budget_allocations (tenant_id, id, period_id, kind, name, created_by) values (app_tenant(), $1, $2, 'root', $3, $4)`,
-				id, next.ID, "Plafond "+next.Name, sqlval.Nullable(a.MemberID)); err != nil {
+			if err := q.InsertRootNode(ctx, budgetsql.InsertRootNodeParams{ID: id, PeriodID: next.ID, Name: "Plafond " + next.Name, CreatedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 				return "", err
 			}
 		} else if err != nil {
@@ -719,10 +709,8 @@ func (s *Service) mirror(ctx context.Context, tx pgx.Tx, a engine.Actor, next *P
 		cache[src.ID] = id
 		return id, nil
 	}
-	err := tx.QueryRow(ctx, `select id from budget_allocations where period_id = $1 and kind = $2
-		and org_unit_id is not distinct from $3::uuid and element_id is not distinct from $4::uuid
-		and nature is not distinct from $5 and funding_source_id is not distinct from $6::uuid`,
-		next.ID, src.Kind, src.OrgUnitID, src.ElementID, src.Nature, src.FundingSourceID).Scan(&id)
+	id, err = q.FindMirrorNode(ctx, budgetsql.FindMirrorNodeParams{PeriodID: next.ID, Kind: src.Kind, OrgUnitID: src.OrgUnitID,
+		ElementID: src.ElementID, Nature: src.Nature, FundingSourceID: src.FundingSourceID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		if src.ParentID == nil || byID[*src.ParentID] == nil {
 			return "", engine.Required("period", "manca il nodo padre da riportare")
@@ -733,9 +721,9 @@ func (s *Service) mirror(ctx context.Context, tx pgx.Tx, a engine.Actor, next *P
 		}
 		id = db.NewID()
 		// La nota si copia dal database: quella letta nel nodo è vuota se l'elemento è riservato per chi chiude.
-		if _, err := tx.Exec(ctx, `insert into budget_allocations (tenant_id, id, period_id, parent_id, kind, org_unit_id, element_id, nature, funding_source_id, cost_category_id, end_policy, note, created_by)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, coalesce((select o.note from budget_allocations o where o.id::text = $11), ''), $12)`,
-			id, next.ID, parent, src.Kind, src.OrgUnitID, src.ElementID, src.Nature, src.FundingSourceID, src.CostCategoryID, src.EndPolicy, src.ID, sqlval.Nullable(a.MemberID)); err != nil {
+		if err := q.InsertMirrorNode(ctx, budgetsql.InsertMirrorNodeParams{ID: id, PeriodID: next.ID, ParentID: &parent, Kind: src.Kind, OrgUnitID: src.OrgUnitID,
+			ElementID: src.ElementID, Nature: src.Nature, FundingSourceID: src.FundingSourceID, CostCategoryID: src.CostCategoryID, EndPolicy: src.EndPolicy,
+			SourceID: src.ID, CreatedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 			return "", err
 		}
 	} else if err != nil {
@@ -807,9 +795,9 @@ func (s *Service) ClosePeriod(ctx context.Context, tx pgx.Tx, a engine.Actor, pe
 		byID[n.ID] = n
 	}
 	closureID := db.NewID()
-	summary, _ := json.Marshal(map[string]any{"return_cents": pv.ReturnCents, "carry_cents": pv.CarryCents, "lapse_cents": pv.LapseCents, "lines": pv.Lines})
-	if _, err := tx.Exec(ctx, `insert into budget_closures (tenant_id, id, period_id, next_period_id, summary, created_by) values (app_tenant(), $1, $2, $3, $4, $5)`,
-		closureID, periodID, pv.NextPeriodID, summary, sqlval.Nullable(a.MemberID)); err != nil {
+	summary, _ := json.Marshal(closureSummary{pv.ReturnCents, pv.CarryCents, pv.LapseCents, pv.Lines})
+	if err := budgetsql.New(tx).InsertClosure(ctx, budgetsql.InsertClosureParams{ID: closureID, PeriodID: periodID, NextPeriodID: pv.NextPeriodID,
+		Summary: summary, CreatedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 		return nil, err
 	}
 	batch := db.NewID()
@@ -843,7 +831,7 @@ func (s *Service) ClosePeriod(ctx context.Context, tx pgx.Tx, a engine.Actor, pe
 	if err := s.verify(ctx, tx, touched...); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, "update budget_periods set status = 'closed', closed_at = now(), closed_by = $2 where id = $1", periodID, sqlval.Nullable(a.MemberID)); err != nil {
+	if err := budgetsql.New(tx).ClosePeriodRow(ctx, budgetsql.ClosePeriodRowParams{ID: periodID, ClosedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 		return nil, err
 	}
 	if err := s.syncEnvelope(ctx, tx, p.FiscalYearID); err != nil {
@@ -854,36 +842,28 @@ func (s *Service) ClosePeriod(ctx context.Context, tx pgx.Tx, a engine.Actor, pe
 			return nil, err
 		}
 	}
-	if err := s.aud(ctx, tx, a, "budget.period.close", "budget_period", periodID, map[string]any{"closure_id": closureID, "return_cents": pv.ReturnCents,
-		"carry_cents": pv.CarryCents, "lapse_cents": pv.LapseCents}); err != nil {
+	if err := audTyped(ctx, tx, a, "budget.period.close", "budget_period", periodID,
+		periodCloseAudit{closureID, pv.ReturnCents, pv.CarryCents, pv.LapseCents}); err != nil {
 		return nil, err
 	}
 	return s.closure(ctx, tx, closureID)
 }
 
 func (s *Service) closure(ctx context.Context, tx pgx.Tx, id string) (*Closure, error) {
-	var c Closure
-	err := tx.QueryRow(ctx, `select id, period_id, next_period_id, status,
-		coalesce((summary->>'return_cents')::bigint, 0), coalesce((summary->>'carry_cents')::bigint, 0), coalesce((summary->>'lapse_cents')::bigint, 0),
-		created_at, undone_at from budget_closures where id::text = $1`, id).
-		Scan(&c.ID, &c.PeriodID, &c.NextPeriodID, &c.Status, &c.ReturnCents, &c.CarryCents, &c.LapseCents, &c.CreatedAt, &c.UndoneAt)
+	row, err := budgetsql.New(tx).ClosureByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
+	c := Closure(row)
 	return &c, err
 }
 
 // Closures elenca le chiusure di un periodo.
 func (s *Service) Closures(ctx context.Context, tx pgx.Tx, periodID string) ([]Closure, error) {
-	rows, err := tx.Query(ctx, `select id, period_id, next_period_id, status,
-		coalesce((summary->>'return_cents')::bigint, 0), coalesce((summary->>'carry_cents')::bigint, 0), coalesce((summary->>'lapse_cents')::bigint, 0),
-		created_at, undone_at from budget_closures where period_id::text = $1 order by created_at`, periodID)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Closure])
-	if out == nil {
-		out = []Closure{}
+	rows, err := budgetsql.New(tx).ClosuresOfPeriod(ctx, periodID)
+	out := make([]Closure, len(rows))
+	for i, r := range rows {
+		out[i] = Closure(r)
 	}
 	return out, err
 }
@@ -901,82 +881,62 @@ func (s *Service) UndoClose(ctx context.Context, tx pgx.Tx, a engine.Actor, peri
 	if p.Status != "closed" {
 		return nil, engine.InvalidCode("validation.finance.period_not_closed", "status", "il periodo non è chiuso")
 	}
-	var cid string
-	var next *string
-	if err := tx.QueryRow(ctx, `select id, next_period_id from budget_closures where period_id = $1 and status = 'confirmed' order by created_at desc limit 1`, periodID).
-		Scan(&cid, &next); err != nil {
+	q := budgetsql.New(tx)
+	last, err := q.LastConfirmedClosure(ctx, periodID)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.InvalidCode("validation.finance.no_closing_to_undo", "status", "nessuna chiusura da annullare")
 		}
 		return nil, err
 	}
+	cid, next := last.ID, last.NextPeriodID
 	if next != nil {
 		if _, err := s.lockPeriod(ctx, tx, *next); err != nil {
 			return nil, err
 		}
-		var n int
-		if err := tx.QueryRow(ctx, `select count(*) from budget_movements where period_id = $1 and kind in ('allocate','transfer','adjust') and closure_id is null`, *next).Scan(&n); err != nil {
+		n, err := q.CountAllocationMovements(ctx, *next)
+		if err != nil {
 			return nil, err
 		}
 		if n > 0 {
 			return nil, engine.InvalidCode("validation.finance.next_period_has_allocations", "status", "il periodo successivo ha già ripartizioni: la chiusura non si annulla più")
 		}
-		var st string
-		if err := tx.QueryRow(ctx, "select status from budget_periods where id = $1", *next).Scan(&st); err != nil {
+		st, err := q.PeriodStatus(ctx, *next)
+		if err != nil {
 			return nil, err
 		}
 		if st == "closed" || st == "closing" {
 			return nil, engine.InvalidCode("validation.finance.next_period_closed", "status", "il periodo successivo è già in chiusura o chiuso")
 		}
 	}
-	rows, err := tx.Query(ctx, `select period_id, allocation_id, kind, amount_cents, counterpart_id from budget_movements where closure_id = $1 order by created_at, id`, cid)
+	ms, err := q.ClosureMovements(ctx, &cid)
 	if err != nil {
-		return nil, err
-	}
-	type mv struct {
-		period, alloc, kind string
-		amount              int64
-		cp                  *string
-	}
-	var ms []mv
-	for rows.Next() {
-		var m mv
-		if err := rows.Scan(&m.period, &m.alloc, &m.kind, &m.amount, &m.cp); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		ms = append(ms, m)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	batch := db.NewID()
 	var touched []string
 	for _, m := range ms {
-		cp := ""
-		if m.cp != nil {
-			cp = *m.cp
-		}
-		if err := s.addMove(ctx, tx, a, m.period, move{alloc: m.alloc, counterpart: cp, kind: m.kind, amount: -m.amount, batch: batch, closure: cid,
-			reason: "Annullamento della chiusura"}); err != nil {
+		if err := s.addMove(ctx, tx, a, m.PeriodID, move{alloc: m.AllocationID, counterpart: sqlval.Deref(m.CounterpartID), kind: m.Kind, amount: -m.AmountCents,
+			batch: batch, closure: cid, reason: "Annullamento della chiusura"}); err != nil {
 			return nil, err
 		}
-		touched = append(touched, m.alloc)
+		touched = append(touched, m.AllocationID)
 	}
 	if err := s.verify(ctx, tx, touched...); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, "update budget_closures set status = 'undone', undone_by = $2, undone_at = now() where id = $1", cid, sqlval.Nullable(a.MemberID)); err != nil {
+	if err := q.MarkClosureUndone(ctx, budgetsql.MarkClosureUndoneParams{ID: cid, UndoneBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, "update budget_periods set status = 'open', closed_at = null, closed_by = null where id = $1", periodID); err != nil {
+	if err := q.ReopenPeriod(ctx, periodID); err != nil {
 		return nil, err
 	}
 	if err := s.syncEnvelope(ctx, tx, p.FiscalYearID); err != nil {
 		return nil, err
 	}
-	if err := s.aud(ctx, tx, a, "budget.period.undo_close", "budget_period", periodID, map[string]any{"closure_id": cid}); err != nil {
+	if err := audTyped(ctx, tx, a, "budget.period.undo_close", "budget_period", periodID, struct {
+		ClosureID string `json:"closure_id"`
+	}{cid}); err != nil {
 		return nil, err
 	}
 	return s.period(ctx, tx, periodID)
@@ -1010,28 +970,6 @@ type AllocTransfer struct {
 	Approval *approval.RequestView `json:"approval,omitempty"`
 }
 
-// transferSelect legge i trasferimenti tra stanziamenti. Se un lato è di una richiesta riservata che chi guarda non vede,
-// il suo nome e i testi liberi del trasferimento non escono.
-func transferSelect(ctx context.Context) string {
-	return `select t.id, t.period_id, t.from_allocation_id, t.to_allocation_id,
-	(select coalesce(u.name, ` + engine.ConfName(ctx, "e", "nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' ')") + `, a.name) from budget_allocations a
-	   left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
-	   left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-	   where a.id = t.from_allocation_id),
-	(select coalesce(u.name, ` + engine.ConfName(ctx, "e", "nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' ')") + `, a.name) from budget_allocations a
-	   left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
-	   left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-	   where a.id = t.to_allocation_id),
-	t.amount_cents, case when not exists (select 1 from budget_allocations a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
-	   where a.id in (t.from_allocation_id, t.to_allocation_id) and not ` + engine.ConfOK("e") + `) then t.reason else '' end, t.status, t.approval_kind, t.approver_member_id, t.approval_request_id,
-	(select ae.ref from approval_requests rq join elements ae on ae.tenant_id = rq.tenant_id and ae.id = rq.element_id and ae.deleted_at is null
-	   and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
-	   where rq.tenant_id = t.tenant_id and rq.id = t.approval_request_id),
-	cm.display_name, t.created_at, t.decided_at, case when not exists (select 1 from budget_allocations a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
-	   where a.id in (t.from_allocation_id, t.to_allocation_id) and not ` + engine.ConfOK("e") + `) then t.decision_note end
-	from allocation_transfers t left join members cm on cm.tenant_id = t.tenant_id and cm.id = t.created_by`
-}
-
 // AllocTransfers elenca i trasferimenti di un periodo (quelli che l'attore vede), con l'approvazione di quelli in attesa.
 func (s *Service) AllocTransfers(ctx context.Context, tx pgx.Tx, a engine.Actor, periodID string) ([]AllocTransfer, error) {
 	out, err := s.allocTransfers(ctx, tx, periodID)
@@ -1050,20 +988,12 @@ func (s *Service) AllocTransfers(ctx context.Context, tx pgx.Tx, a engine.Actor,
 }
 
 func (s *Service) allocTransfers(ctx context.Context, tx pgx.Tx, periodID string) ([]AllocTransfer, error) {
-	rows, err := tx.Query(ctx, transferSelect(ctx)+` where ($1 = '' or t.period_id::text = $1) order by t.created_at desc limit 500`, periodID)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (AllocTransfer, error) {
-		var t AllocTransfer
-		var from, to *string
-		err := r.Scan(&t.ID, &t.PeriodID, &t.FromID, &t.ToID, &from, &to, &t.AmountCents, &t.Reason, &t.Status, &t.ApprovalKind, &t.ApproverID,
-			&t.ApprovalID, &t.ApprovalElement, &t.CreatedBy, &t.CreatedAt, &t.DecidedAt, &t.DecisionNote)
-		t.From, t.To = sqlval.Deref(from), sqlval.Deref(to)
-		return t, err
-	})
-	if out == nil {
-		out = []AllocTransfer{}
+	rows, err := budgetsql.New(tx).ListAllocationTransfers(ctx, budgetsql.ListAllocationTransfersParams{RestrictedLabel: engine.ConfLabel(ctx), PeriodID: periodID})
+	out := make([]AllocTransfer, len(rows))
+	for i, r := range rows {
+		out[i] = AllocTransfer{ID: r.ID, PeriodID: r.PeriodID, FromID: r.FromAllocationID, ToID: r.ToAllocationID, From: sqlval.Deref(r.FromLabel), To: sqlval.Deref(r.ToLabel),
+			AmountCents: r.AmountCents, Reason: r.Reason, Status: r.Status, ApprovalKind: r.ApprovalKind, ApproverID: r.ApproverMemberID, ApprovalID: r.ApprovalRequestID,
+			ApprovalElement: r.ApprovalElement, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, DecidedAt: r.DecidedAt, DecisionNote: r.DecisionNote}
 	}
 	return out, err
 }
@@ -1094,8 +1024,8 @@ func (s *Service) approverOf(ctx context.Context, tx pgx.Tx, chain []*Node) (str
 		if n.OrgUnitID == nil {
 			continue
 		}
-		var m *string
-		if err := tx.QueryRow(ctx, `select u.manager_id::text from org_units u where u.id::text = $1`, *n.OrgUnitID).Scan(&m); err != nil {
+		m, err := budgetsql.New(tx).UnitManager(ctx, *n.OrgUnitID)
+		if err != nil {
 			return "", err
 		}
 		if m != nil {
@@ -1113,17 +1043,31 @@ func (s *Service) anchorElement(ctx context.Context, tx pgx.Tx, from, to *Node) 
 		if n.ElementID == nil {
 			continue
 		}
-		var el engine.Element
-		err := tx.QueryRow(ctx, `select e.id, e.type_id, t.key from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-			where e.id::text = $1`, *n.ElementID).Scan(&el.ID, &el.TypeID, &el.TypeKey)
+		row, err := budgetsql.New(tx).TransferAnchorElement(ctx, *n.ElementID)
 		if err == nil {
-			return &el, nil
+			return &engine.Element{ID: row.ID, TypeID: row.TypeID, TypeKey: row.Key}, nil
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
 	}
 	return &engine.Element{Title: from.Label + " → " + to.Label}, nil
+}
+
+// transferPeriod restituisce il periodo dei due nodi del trasferimento, che deve essere lo stesso.
+func transferPeriod(ctx context.Context, q *budgetsql.Queries, in AllocTransferInput) (string, error) {
+	periodID, err := q.AllocationPeriodID(ctx, in.FromID)
+	if err != nil {
+		return "", engine.NotFound("from_allocation_id", "", "nodo di partenza inesistente")
+	}
+	toPeriod, err := q.AllocationPeriodID(ctx, in.ToID)
+	if err != nil {
+		return "", engine.NotFound("to_allocation_id", "", "nodo di destinazione inesistente")
+	}
+	if periodID != toPeriod {
+		return "", engine.InvalidCode("validation.finance.transfer_nodes_same_period", "to_allocation_id", "i nodi devono essere dello stesso periodo")
+	}
+	return periodID, nil
 }
 
 // CreateAllocTransfer chiede il trasferimento di un importo da un nodo a un altro dello stesso
@@ -1140,15 +1084,10 @@ func (s *Service) CreateAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.A
 	if in.FromID == in.ToID {
 		return nil, engine.InvalidCode("validation.finance.transfer_node_same", "to_allocation_id", "il nodo di destinazione deve essere diverso")
 	}
-	var periodID, toPeriod string
-	if err := tx.QueryRow(ctx, "select period_id from budget_allocations where id::text = $1", in.FromID).Scan(&periodID); err != nil {
-		return nil, engine.NotFound("from_allocation_id", "", "nodo di partenza inesistente")
-	}
-	if err := tx.QueryRow(ctx, "select period_id from budget_allocations where id::text = $1", in.ToID).Scan(&toPeriod); err != nil {
-		return nil, engine.NotFound("to_allocation_id", "", "nodo di destinazione inesistente")
-	}
-	if periodID != toPeriod {
-		return nil, engine.InvalidCode("validation.finance.transfer_nodes_same_period", "to_allocation_id", "i nodi devono essere dello stesso periodo")
+	q := budgetsql.New(tx)
+	periodID, err := transferPeriod(ctx, q, in)
+	if err != nil {
+		return nil, err
 	}
 	p, err := s.writablePeriod(ctx, tx, a, periodID)
 	if err != nil {
@@ -1205,8 +1144,8 @@ func (s *Service) CreateAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.A
 			return nil, engine.ErrForbidden
 		}
 	}
-	var pending int64
-	if err := tx.QueryRow(ctx, "select coalesce(sum(amount_cents), 0) from allocation_transfers where from_allocation_id = $1 and status = 'pending'", from.ID).Scan(&pending); err != nil {
+	pending, err := q.PendingAllocationOutflow(ctx, from.ID)
+	if err != nil {
 		return nil, err
 	}
 	avail := min(from.ReserveCents, from.ResidualCents) - pending
@@ -1246,12 +1185,11 @@ func (s *Service) CreateAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.A
 			rule = &approval.Rule{Steps: []approval.Step{{Approvers: []approval.Approver{{Member: approver}}}}}
 		}
 	}
-	if _, err := tx.Exec(ctx, `insert into allocation_transfers (tenant_id, id, period_id, from_allocation_id, to_allocation_id, amount_cents, reason, approval_kind, approver_member_id, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		id, periodID, from.ID, to.ID, in.AmountCents, in.Reason, kind, sqlval.Nullable(approver), sqlval.Nullable(a.MemberID)); err != nil {
+	if err := q.InsertAllocationTransfer(ctx, budgetsql.InsertAllocationTransferParams{ID: id, PeriodID: periodID, FromAllocationID: from.ID, ToAllocationID: to.ID,
+		AmountCents: in.AmountCents, Reason: in.Reason, ApprovalKind: kind, ApproverMemberID: sqlval.OptionalString(approver), CreatedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 		return nil, err
 	}
-	payload := map[string]any{"from": from.ID, "to": to.ID, "amount_cents": in.AmountCents, "approval_kind": kind}
+	payload := allocTransferPayload{From: from.ID, To: to.ID, AmountCents: in.AmountCents, ApprovalKind: kind}
 	if rule != nil {
 		anchor, err := s.anchorElement(ctx, tx, from, to)
 		if err != nil {
@@ -1261,12 +1199,12 @@ func (s *Service) CreateAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.A
 		if err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, "update allocation_transfers set approval_request_id = $2 where id = $1", id, reqID); err != nil {
+		if err := q.SetAllocationTransferApproval(ctx, budgetsql.SetAllocationTransferApprovalParams{ID: id, ApprovalRequestID: &reqID}); err != nil {
 			return nil, err
 		}
-		payload["approval_request_id"] = reqID
+		payload.ApprovalRequestID = &reqID
 	}
-	if err := s.aud(ctx, tx, a, "budget.alloc_transfer", "allocation_transfer", id, payload); err != nil {
+	if err := audTyped(ctx, tx, a, "budget.alloc_transfer", "allocation_transfer", id, payload); err != nil {
 		return nil, err
 	}
 	if rule == nil {
@@ -1296,17 +1234,23 @@ func (s *Service) notifyTransferDone(ctx context.Context, tx pgx.Tx, a engine.Ac
 		if n.ElementID == nil {
 			continue
 		}
-		var sees bool
-		if err := tx.QueryRow(ctx, `select conf_can_see(e.confidential_root_id, $2::uuid), coalesce(e.ref, '') || ' ' || e.title
-			from elements e where e.id::text = $1`, *n.ElementID, mgr).Scan(&sees, &names[i]); err != nil {
+		seen, err := budgetsql.New(tx).ElementVisibleTo(ctx, budgetsql.ElementVisibleToParams{MemberID: mgr, ElementID: *n.ElementID})
+		if err != nil {
 			return err
 		}
-		if !sees {
+		names[i] = seen.Name
+		if !seen.Sees {
 			names[i], reason = engine.ConfLabel(ctx), "" // anche il motivo può dire di che cosa si tratta
 		}
 	}
-	_, err = notify.EmitDirect(ctx, tx, notify.KindBudget, []string{mgr}, map[string]any{"event": "transfer_done", "from": names[0], "to": names[1],
-		"amount_cents": amount, "reason": reason, "by_member_id": a.MemberID})
+	_, err = notify.EmitDirectPayload(ctx, tx, notify.KindBudget, []string{mgr}, struct {
+		Event       string `json:"event"`
+		From        string `json:"from"`
+		To          string `json:"to"`
+		AmountCents int64  `json:"amount_cents"`
+		Reason      string `json:"reason"`
+		ByMemberID  string `json:"by_member_id"`
+	}{"transfer_done", names[0], names[1], amount, reason, a.MemberID})
 	return err
 }
 
@@ -1332,13 +1276,12 @@ func (s *Service) allocTransfer(ctx context.Context, tx pgx.Tx, id string) (*All
 // un organo o un responsabile che non vede tutti i nodi.
 func (s *Service) applyAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.Actor, id, outcome, note string) error {
 	return withFinance(ctx, tx, func() error {
-		var periodID, fromID, toID, status string
-		var amount int64
-		var reqID *string
-		if err := tx.QueryRow(ctx, "select period_id, from_allocation_id, to_allocation_id, amount_cents, status, approval_request_id from allocation_transfers where id = $1 for update", id).
-			Scan(&periodID, &fromID, &toID, &amount, &status, &reqID); err != nil {
+		q := budgetsql.New(tx)
+		row, err := q.AllocationTransferForUpdate(ctx, id)
+		if err != nil {
 			return err
 		}
+		periodID, fromID, toID, status, amount, reqID := row.PeriodID, row.FromAllocationID, row.ToAllocationID, row.Status, row.AmountCents, row.ApprovalRequestID
 		if status != "pending" {
 			return nil
 		}
@@ -1403,11 +1346,13 @@ func (s *Service) applyAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.Ac
 				return err
 			}
 		}
-		if _, err := tx.Exec(ctx, `update allocation_transfers set status = $2, decided_by = $3, decided_at = now(), decision_note = $4 where id = $1`,
-			id, newStatus, sqlval.Nullable(a.MemberID), sqlval.Nullable(note)); err != nil {
+		if err := q.DecideAllocationTransfer(ctx, budgetsql.DecideAllocationTransferParams{ID: id, Status: newStatus, DecidedBy: sqlval.OptionalString(a.MemberID),
+			DecisionNote: sqlval.OptionalString(note)}); err != nil {
 			return err
 		}
-		return s.aud(ctx, tx, a, "budget.alloc_transfer."+newStatus, "allocation_transfer", id, map[string]any{"outcome": outcome})
+		return audTyped(ctx, tx, a, "budget.alloc_transfer."+newStatus, "allocation_transfer", id, struct {
+			Outcome string `json:"outcome"`
+		}{outcome})
 	})
 }
 
@@ -1417,7 +1362,9 @@ func (s *Service) closeAllocTransfer(ctx context.Context, tx pgx.Tx, actor engin
 	var id string
 	// Chi decide (un organo, un responsabile) può non vedere i nodi: la richiesta si cerca con la visibilità della finanza.
 	err := withFinance(ctx, tx, func() error {
-		return tx.QueryRow(ctx, "select id from allocation_transfers where approval_request_id = $1 and status = 'pending' for update", reqID).Scan(&id)
+		var err error
+		id, err = budgetsql.New(tx).PendingAllocationTransferByRequest(ctx, reqID)
+		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil

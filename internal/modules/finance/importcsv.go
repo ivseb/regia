@@ -17,7 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
-	"regia/internal/platform/audit"
+	"regia/internal/modules/finance/internal/structuresql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -167,36 +167,31 @@ func (s *Service) Profiles(ctx context.Context, tx pgx.Tx, target string) ([]Pro
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, "select id, name, target, mapping, updated_at from import_profiles where target = $1 order by lower(name)", target)
+	rows, err := structuresql.New(tx).Profiles(ctx, target)
 	if err != nil {
-		return nil, err
+		return []Profile{}, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Profile, error) {
-		var p Profile
-		var raw []byte
-		if err := r.Scan(&p.ID, &p.Name, &p.Target, &raw, &p.UpdatedAt); err != nil {
-			return p, err
+	out := make([]Profile, 0, len(rows))
+	for _, r := range rows {
+		p := Profile{ID: r.ID, Name: r.Name, Target: r.Target, UpdatedAt: r.UpdatedAt}
+		if err := json.Unmarshal(r.Mapping, &p.Mapping); err != nil {
+			return out, err
 		}
-		return p, json.Unmarshal(raw, &p.Mapping)
-	})
-	if out == nil {
-		out = []Profile{}
+		out = append(out, p)
 	}
-	return out, err
+	return out, nil
 }
 
 func (s *Service) profile(ctx context.Context, tx pgx.Tx, id string) (*Profile, error) {
-	var p Profile
-	var raw []byte
-	err := tx.QueryRow(ctx, "select id, name, target, mapping, updated_at from import_profiles where id::text = $1 and target in ('cost_entries', 'work_logs')", id).
-		Scan(&p.ID, &p.Name, &p.Target, &raw, &p.UpdatedAt)
+	row, err := structuresql.New(tx).GetProfile(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.NotFound("profile_id", "profile", "profilo inesistente")
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &p, json.Unmarshal(raw, &p.Mapping)
+	p := Profile{ID: row.ID, Name: row.Name, Target: row.Target, UpdatedAt: row.UpdatedAt}
+	return &p, json.Unmarshal(row.Mapping, &p.Mapping)
 }
 
 type ProfileInput struct {
@@ -232,12 +227,12 @@ func (s *Service) SaveProfile(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	action := "import_profile.update"
 	if id == "" {
 		id, action = db.NewID(), "import_profile.create"
-		_, err = tx.Exec(ctx, `insert into import_profiles (tenant_id, id, name, target, mapping, created_by) values (app_tenant(), $1, $2, $3, $4, $5)`,
-			id, in.Name, target, raw, sqlval.Nullable(actor.MemberID))
+		err = structuresql.New(tx).InsertProfile(ctx, structuresql.InsertProfileParams{ID: id, Name: in.Name, Target: target, Mapping: raw,
+			CreatedBy: sqlval.OptionalString(actor.MemberID)})
 	} else {
-		var tag interface{ RowsAffected() int64 }
-		tag, err = tx.Exec(ctx, `update import_profiles set name = $2, mapping = $3, updated_at = now() where id::text = $1`, id, in.Name, raw)
-		if err == nil && tag.RowsAffected() == 0 {
+		var n int64
+		n, err = structuresql.New(tx).UpdateProfile(ctx, structuresql.UpdateProfileParams{ID: id, Name: in.Name, Mapping: raw})
+		if err == nil && n == 0 {
 			return nil, engine.ErrNotFound
 		}
 	}
@@ -247,8 +242,7 @@ func (s *Service) SaveProfile(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "import_profile", EntityID: id, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP}); err != nil {
+	if err := s.audTyped(ctx, tx, actor, action, "import_profile", id, nil); err != nil {
 		return nil, err
 	}
 	return s.profile(ctx, tx, id)
@@ -258,15 +252,14 @@ func (s *Service) DeleteProfile(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := requireWrite(actor); err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, "delete from import_profiles where id::text = $1", id)
+	n, err := structuresql.New(tx).DeleteProfile(ctx, id)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return engine.ErrNotFound
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "import_profile.delete", EntityType: "import_profile", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP})
+	return s.audTyped(ctx, tx, actor, "import_profile.delete", "import_profile", id, nil)
 }
 
 // ---------------------------------------------------------------------
@@ -419,15 +412,8 @@ func (s *Service) analyze(ctx context.Context, tx pgx.Tx, actor engine.Actor, m 
 		return nil, err
 	}
 	// Tabelle di riferimento caricate una volta.
-	type refRow struct {
-		ID, Name string
-		Code     *string
-	}
-	rows, err := tx.Query(ctx, "select id, name, code from cost_categories where active")
-	if err != nil {
-		return nil, err
-	}
-	catRows, err := pgx.CollectRows(rows, pgx.RowToStructByPos[refRow])
+	q := structuresql.New(tx)
+	catRows, err := q.ActiveCategories(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -438,11 +424,7 @@ func (s *Service) analyze(ctx context.Context, tx pgx.Tx, actor engine.Actor, m 
 			cats[strings.ToLower(*c.Code)] = [2]string{c.ID, c.Name}
 		}
 	}
-	rows, err = tx.Query(ctx, "select id, name, null::text from org_units")
-	if err != nil {
-		return nil, err
-	}
-	unitRows, err := pgx.CollectRows(rows, pgx.RowToStructByPos[refRow])
+	unitRows, err := q.OrgUnitNames(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -585,17 +567,13 @@ func (s *Service) analyze(ctx context.Context, tx pgx.Tx, actor engine.Actor, m 
 		for r := range refs {
 			all = append(all, r)
 		}
-		rows, err := tx.Query(ctx, "select source_ref from cost_entries where source = 'import' and source_ref = any($1)", all)
-		if err != nil {
-			return nil, err
-		}
-		found, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		found, err := q.ImportedCostRefs(ctx, all)
 		if err != nil {
 			return nil, err
 		}
 		existing := map[string]bool{}
 		for _, r := range found {
-			existing[r] = true
+			existing[sqlval.Deref(r)] = true
 		}
 		for i := range a.rows {
 			if existing[a.rows[i].SourceRef] {
@@ -687,28 +665,15 @@ type Run struct {
 	FinishedAt *time.Time   `json:"finished_at"`
 }
 
-const runSelect = `select r.id, r.target, r.profile_id, p.name, r.file_name, r.status, coalesce(r.rows_total, 0), coalesce(r.rows_ok, 0),
-	coalesce(r.rows_error, 0), r.rows_duplicate, r.errors, r.preview, r.dry_run, m.display_name, r.created_at, r.finished_at
-	from import_runs r left join import_profiles p on p.tenant_id = r.tenant_id and p.id = r.profile_id
-	left join members m on m.tenant_id = r.tenant_id and m.id = r.created_by`
-
-func scanRuns(rows pgx.Rows) ([]Run, error) {
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Run, error) {
-		var x Run
-		var errs, prev []byte
-		if err := r.Scan(&x.ID, &x.Target, &x.ProfileID, &x.Profile, &x.FileName, &x.Status, &x.RowsTotal, &x.RowsOK, &x.RowsError, &x.RowsDup,
-			&errs, &prev, &x.DryRun, &x.CreatedBy, &x.CreatedAt, &x.FinishedAt); err != nil {
-			return x, err
-		}
-		if err := json.Unmarshal(errs, &x.Errors); err != nil {
-			return x, err
-		}
-		return x, json.Unmarshal(prev, &x.Preview)
-	})
-	if out == nil {
-		out = []Run{}
+// runFromRow compone un'esecuzione dalla riga letta; errori e anteprima sono JSON salvati nella tabella.
+func runFromRow(r structuresql.ListRunsRow) (Run, error) {
+	x := Run{ID: r.ID, Target: r.Target, ProfileID: r.ProfileID, Profile: r.ProfileName, FileName: r.FileName, Status: r.Status,
+		RowsTotal: int(r.RowsTotal), RowsOK: int(r.RowsOk), RowsError: int(r.RowsError), RowsDup: int(r.RowsDuplicate), DryRun: r.DryRun,
+		CreatedBy: r.CreatedByName, CreatedAt: r.CreatedAt, FinishedAt: r.FinishedAt}
+	if err := json.Unmarshal(r.Errors, &x.Errors); err != nil {
+		return x, err
 	}
-	return out, err
+	return x, json.Unmarshal(r.Preview, &x.Preview)
 }
 
 // Runs elenca le ultime esecuzioni del target (costi se vuoto).
@@ -717,15 +682,20 @@ func (s *Service) Runs(ctx context.Context, tx pgx.Tx, target string) ([]Run, er
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, runSelect+` where r.target = $1 order by r.created_at desc limit 50`, target)
+	rows, err := structuresql.New(tx).ListRuns(ctx, target)
 	if err != nil {
 		return nil, err
 	}
-	runs, err := scanRuns(rows)
-	for i := range runs { // l'elenco resta leggero: anteprima ed errori nel dettaglio
-		runs[i].Preview, runs[i].Errors = []PreviewRow{}, []RowError{}
+	runs := make([]Run, 0, len(rows))
+	for _, r := range rows {
+		x, err := runFromRow(r)
+		if err != nil {
+			return runs, err
+		}
+		x.Preview, x.Errors = []PreviewRow{}, []RowError{} // l'elenco resta leggero: anteprima ed errori nel dettaglio
+		runs = append(runs, x)
 	}
-	return runs, err
+	return runs, nil
 }
 
 // RunDetail è un'esecuzione con gli errori e l'anteprima.
@@ -734,18 +704,18 @@ func (s *Service) RunDetail(ctx context.Context, tx pgx.Tx, id string) (*Run, er
 }
 
 func (s *Service) run(ctx context.Context, tx pgx.Tx, id string) (*Run, error) {
-	rows, err := tx.Query(ctx, runSelect+` where r.id::text = $1`, id)
+	rows, err := structuresql.New(tx).GetRun(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	runs, err := scanRuns(rows)
-	if err != nil {
-		return nil, err
-	}
-	if len(runs) == 0 {
+	if len(rows) == 0 {
 		return nil, engine.ErrNotFound
 	}
-	return &runs[0], nil
+	x, err := runFromRow(structuresql.ListRunsRow(rows[0]))
+	if err != nil {
+		return nil, err
+	}
+	return &x, nil
 }
 
 // ImportInput: un file con un profilo salvato, oppure con una mappatura indicata qui
@@ -799,11 +769,10 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 		name = "import.csv"
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into import_runs (tenant_id, id, profile_id, target, file_name, file_sha256, status, rows_total, rows_ok, rows_error,
-		rows_duplicate, errors, preview, dry_run, mapping, created_by)
-		values (app_tenant(), $1, $2, $13, $3, $4, 'preview', $5, $6, $7, $8, $9, $10, true, $11, $12)`,
-		id, sqlval.Nullable(profileID), name, fileSHA(in.CSV), a.total, len(a.rows)-a.duplicates, a.errorRows(), a.duplicates,
-		errsJSON, prevJSON, mapJSON, sqlval.Nullable(actor.MemberID), target); err != nil {
+	if err := structuresql.New(tx).InsertPreviewRun(ctx, structuresql.InsertPreviewRunParams{ID: id, ProfileID: sqlval.OptionalString(profileID),
+		Target: target, FileName: name, FileSha256: fileSHA(in.CSV), RowsTotal: int32(a.total), RowsOk: int32(len(a.rows) - a.duplicates),
+		RowsError: int32(a.errorRows()), RowsDuplicate: int32(a.duplicates), Errors: errsJSON, Preview: prevJSON, Mapping: mapJSON,
+		CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	return s.run(ctx, tx, id)
@@ -852,9 +821,9 @@ func (s *Service) Confirm(ctx context.Context, tx pgx.Tx, actor engine.Actor, ru
 	if err := requireWrite(actor); err != nil {
 		return nil, err
 	}
-	var status, target string
-	var sha, mapRaw []byte
-	err := tx.QueryRow(ctx, "select status, target, file_sha256, mapping from import_runs where id::text = $1 and target in ('cost_entries', 'work_logs') for update", runID).Scan(&status, &target, &sha, &mapRaw)
+	q := structuresql.New(tx)
+	locked, err := q.LockRunToConfirm(ctx, runID)
+	status, target, sha, mapRaw := locked.Status, locked.Target, locked.FileSha256, locked.Mapping
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -901,51 +870,37 @@ func (s *Service) Confirm(ctx context.Context, tx pgx.Tx, actor engine.Actor, ru
 	if a.errors == nil {
 		errsJSON = []byte("[]")
 	}
-	if _, err := tx.Exec(ctx, `update import_runs set status = 'done', dry_run = false, rows_total = $2, rows_ok = $3, rows_error = $4,
-		rows_duplicate = $5, errors = $6, finished_at = now() where id = $1`, runID, a.total, inserted, a.errorRows(), dups, errsJSON); err != nil {
+	if err := q.FinishRun(ctx, structuresql.FinishRunParams{ID: runID, RowsTotal: int32(a.total), RowsOk: int32(inserted), RowsError: int32(a.errorRows()),
+		RowsDuplicate: int32(dups), Errors: errsJSON}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "import.confirm", EntityType: "import_run", EntityID: runID, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"rows_total": a.total, "rows_ok": inserted,
-			"rows_duplicate": dups, "rows_error": a.errorRows(), "file_sha256": hex.EncodeToString(sha)}}); err != nil {
+	if err := s.audTyped(ctx, tx, actor, "import.confirm", "import_run", runID, importConfirmAudit{RowsTotal: a.total, RowsOK: inserted,
+		RowsDuplicate: dups, RowsError: a.errorRows(), FileSHA256: hex.EncodeToString(sha)}); err != nil {
 		return nil, err
 	}
 	return s.run(ctx, tx, runID)
 }
 
 // insertCosts scrive in un solo insert le righe nuove (un array per colonna); i riferimenti
-// già presenti sono ignorati.
+// già presenti sono ignorati. Unità e fornitori mancanti viaggiano con un array di indicatori,
+// perché un array di testo tipizzato non ammette elementi nulli.
 func insertCosts(ctx context.Context, tx pgx.Tx, actor engine.Actor, runID string, rows []parsedRow) (int64, error) {
-	var (
-		elems, cats, refs, curs, descs, kinds, rates []string
-		units, sups                                  []*string
-		dates                                        []time.Time
-		amounts, bases                               []int64
-		caps                                         []bool
-	)
+	p := structuresql.InsertImportedCostsParams{RunID: runID, CreatedBy: sqlval.OptionalString(actor.MemberID)}
 	for _, r := range rows {
 		if r.Duplicate {
 			continue
 		}
-		elems, cats, refs, curs = append(elems, r.elementID), append(cats, r.categoryID), append(refs, r.SourceRef), append(curs, r.Currency)
-		descs, kinds, rates = append(descs, r.Description), append(kinds, r.Kind), append(rates, r.fxRate)
-		units, sups, dates = append(units, r.orgUnitID), append(sups, r.supplier), append(dates, r.date)
-		amounts, bases, caps = append(amounts, r.AmountCents), append(bases, r.AmountBaseCents), append(caps, r.capitalizable)
+		p.Elements, p.Categories, p.Refs, p.Currencies = append(p.Elements, r.elementID), append(p.Categories, r.categoryID), append(p.Refs, r.SourceRef), append(p.Currencies, r.Currency)
+		p.Descriptions, p.Kinds, p.Rates = append(p.Descriptions, r.Description), append(p.Kinds, r.Kind), append(p.Rates, r.fxRate)
+		p.Units, p.UnitNulls = append(p.Units, sqlval.Deref(r.orgUnitID)), append(p.UnitNulls, r.orgUnitID == nil)
+		p.Suppliers, p.SupplierNulls = append(p.Suppliers, sqlval.Deref(r.supplier)), append(p.SupplierNulls, r.supplier == nil)
+		p.Dates = append(p.Dates, r.date)
+		p.Amounts, p.Bases, p.Caps = append(p.Amounts, r.AmountCents), append(p.Bases, r.AmountBaseCents), append(p.Caps, r.capitalizable)
 	}
-	if len(elems) == 0 {
+	if len(p.Elements) == 0 {
 		return 0, nil
 	}
-	tag, err := tx.Exec(ctx, `insert into cost_entries (tenant_id, id, element_id, cost_category_id, org_unit_id, source, source_ref, entry_date, kind,
-		amount_cents, currency, amount_base_cents, fx_rate, capitalizable, description, supplier, import_run_id, created_by)
-		select app_tenant(), gen_random_uuid(), e, c, u, 'import', r, d, k, a, cur, b, x::numeric, cap, de, su, $14, $15
-		from unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::text[], $5::date[], $6::text[], $7::bigint[], $8::text[], $9::bigint[],
-		            $10::text[], $11::bool[], $12::text[], $13::text[]) as t(e, c, u, r, d, k, a, cur, b, x, cap, de, su)
-		on conflict (tenant_id, source, source_ref) where source_ref is not null and source <> 'work_log' do nothing`,
-		elems, cats, units, refs, dates, kinds, amounts, curs, bases, rates, caps, descs, sups, runID, sqlval.Nullable(actor.MemberID))
-	if err != nil {
-		return 0, err
-	}
-	return tag.RowsAffected(), nil
+	return structuresql.New(tx).InsertImportedCosts(ctx, p)
 }
 
 // Rollback annulla un import: le sue voci o le sue ore si eliminano (gli aggregati si aggiornano).
@@ -953,8 +908,9 @@ func (s *Service) Rollback(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err := requireWrite(actor); err != nil {
 		return nil, err
 	}
-	var status, target string
-	err := tx.QueryRow(ctx, "select status, target from import_runs where id::text = $1 and target in ('cost_entries', 'work_logs') for update", runID).Scan(&status, &target)
+	q := structuresql.New(tx)
+	locked, err := q.LockRunToRollback(ctx, runID)
+	status, target := locked.Status, locked.Target
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -964,19 +920,20 @@ func (s *Service) Rollback(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if status != "done" {
 		return nil, engine.InvalidCode("validation.finance.import_undo_only_completed", "status", "si annullano solo gli import completati")
 	}
-	table := "cost_entries"
+	var deleted int64
 	if target == TargetHours {
-		table = "work_logs" // i costi calcolati dalle ore se ne vanno con loro (on delete cascade)
+		// i costi calcolati dalle ore se ne vanno con loro (on delete cascade)
+		deleted, err = q.DeleteRunHours(ctx, &runID)
+	} else {
+		deleted, err = q.DeleteRunCosts(ctx, &runID)
 	}
-	tag, err := tx.Exec(ctx, "delete from "+table+" where import_run_id = $1", runID)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, "update import_runs set status = 'rolled_back', finished_at = now() where id = $1", runID); err != nil {
+	if err := q.MarkRunRolledBack(ctx, runID); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "import.rollback", EntityType: "import_run", EntityID: runID, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"deleted": tag.RowsAffected()}}); err != nil {
+	if err := s.audTyped(ctx, tx, actor, "import.rollback", "import_run", runID, importRollbackAudit{Deleted: deleted}); err != nil {
 		return nil, err
 	}
 	return s.run(ctx, tx, runID)

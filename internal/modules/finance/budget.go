@@ -13,7 +13,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
-	"regia/internal/platform/audit"
+	"regia/internal/modules/finance/internal/budgetsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -76,57 +76,14 @@ type Line struct {
 	Note            *string `json:"note"`
 }
 
-// budgetColumns sono le colonne di scanBudgets. masked nasconde di chi è un budget di una richiesta riservata che
-// chi guarda non vede (gli importi restano, altrimenti i totali non tornerebbero).
-func budgetColumns(masked bool) string {
-	ok := "true"
-	txt := func(s string) string { return s }
-	if masked {
-		ok = engine.ConfOK("e")
-		txt = func(s string) string { return engine.ConfText("e", s) }
-	}
-	return `
-	select b.id, ` + txt("b.element_id::text") + `, ` + txt("coalesce(e.ref, '')") + `, ` + txt("e.title") + `, not ` + ok + `, b.fiscal_year_id, f.name, b.kind, b.version, b.status,
-	       ` + txt("b.note") + `, ` + "case when " + ok + " then b.decision_note end" + `, b.based_on_id,` + budgetRest
-}
-
-const budgetRest = `
-	       coalesce((select sum(l.amount_cents) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0),
-	       coalesce((select sum(l.amount_cents) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0)
-	         + coalesce((select sum(t.amount_cents) from budget_transfers t join budget_lines l on l.tenant_id = t.tenant_id and l.id = t.to_line_id
-	                     where l.budget_id = b.id and t.status = 'approved'), 0)
-	         - coalesce((select sum(t.amount_cents) from budget_transfers t join budget_lines l on l.tenant_id = t.tenant_id and l.id = t.from_line_id
-	                     where l.budget_id = b.id and t.status = 'approved'), 0),
-	       b.approval_request_id, ar.status,
-	       coalesce((select gb.name from approval_steps st join governance_bodies gb on gb.tenant_id = st.tenant_id and gb.id = st.approver_body_id
-	                 where st.tenant_id = b.tenant_id and st.request_id = b.approval_request_id and st.decision in ('approved', 'approved_with_conditions')
-	                   and st.decided_at = (select max(x.decided_at) from approval_steps x where x.tenant_id = st.tenant_id and x.request_id = st.request_id
-	                                          and x.decision in ('approved', 'approved_with_conditions'))
-	                 limit 1), m.display_name), b.approved_at, b.submitted_at, b.created_at,
-	       exists (select 1 from budget_transfers t join budget_lines l on l.tenant_id = t.tenant_id and (l.id = t.from_line_id or l.id = t.to_line_id)
-	               where l.budget_id = b.id and t.status = 'pending'),
-	       b.allocation_id, b.allocation_auto,
-	       case when b.status = 'draft' then case ar.status when 'rejected' then 'rejected' when 'deferred' then 'deferred' when 'cancelled' then 'withdrawn' end end,
-	       b.presented_cents, case when b.status = 'submitted' then b.approved_target_cents end
-	from budgets b
-	join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
-	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-	join fiscal_years f on f.tenant_id = b.tenant_id and f.id = b.fiscal_year_id
-	left join approval_requests ar on ar.tenant_id = b.tenant_id and ar.id = b.approval_request_id
-	left join members m on m.tenant_id = b.tenant_id and m.id = b.approved_by`
-
-func scanBudgets(rows pgx.Rows) ([]Budget, error) {
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Budget, error) {
-		var b Budget
-		err := r.Scan(&b.ID, &b.ElementID, &b.ElementKey, &b.ElementTitle, &b.Restricted, &b.FiscalYearID, &b.FiscalYear, &b.Kind, &b.Version, &b.Status,
-			&b.Note, &b.DecisionNote, &b.BasedOnID, &b.TotalCents, &b.EffectiveCents, &b.ApprovalID, &b.ApprovalStatus, &b.ApprovedBy,
-			&b.ApprovedAt, &b.SubmittedAt, &b.CreatedAt, &b.PendingTransfer, &b.AllocationID, &b.AllocationAuto, &b.LastOutcome, &b.PresentedCents, &b.ApprovedTargetCents)
-		return b, err
-	})
-	if out == nil {
-		out = []Budget{}
-	}
-	return out, err
+// budgetFromRow porta in Budget una riga della query ListBudgets o GetBudget (hanno le stesse colonne).
+func budgetFromRow(r budgetsql.GetBudgetRow) Budget {
+	return Budget{ID: r.ID, ElementID: r.ElementID, ElementKey: r.ElementKey, ElementTitle: r.ElementTitle, Restricted: r.Restricted,
+		FiscalYearID: r.FiscalYearID, FiscalYear: r.FiscalYear, Kind: r.Kind, Version: int(r.Version), Status: r.Status, Note: r.Note,
+		DecisionNote: r.DecisionNote, BasedOnID: r.BasedOnID, TotalCents: r.TotalCents, EffectiveCents: r.EffectiveCents,
+		ApprovalID: r.ApprovalRequestID, ApprovalStatus: r.ApprovalStatus, ApprovedBy: r.ApprovedBy, ApprovedAt: r.ApprovedAt,
+		SubmittedAt: r.SubmittedAt, CreatedAt: r.CreatedAt, PendingTransfer: r.PendingTransfer, AllocationID: r.AllocationID,
+		AllocationAuto: r.AllocationAuto, LastOutcome: r.LastOutcome, PresentedCents: r.PresentedCents, ApprovedTargetCents: r.ApprovedTargetCents}
 }
 
 // BudgetFilter: esercizio, elemento (chiave o id), solo le versioni correnti.
@@ -139,30 +96,25 @@ type BudgetFilter struct {
 // Budgets elenca le versioni del budget (le più recenti prima). Non contiene dati
 // riservati, ma è una vista di dettaglio: l'API la espone a chi ha finance.read.
 func (s *Service) Budgets(ctx context.Context, tx pgx.Tx, f BudgetFilter) ([]Budget, error) {
-	q := budgetColumns(true) + ` where e.deleted_at is null and ($1 = '' or b.fiscal_year_id::text = $1) and ($2 = '' or b.element_id::text = $2)
-		and (not $3 or b.status <> 'superseded')
-		order by f.start_date desc, e.number, b.version desc limit 1000`
-	rows, err := tx.Query(ctx, q, f.FiscalYearID, f.ElementID, f.CurrentOnly)
-	if err != nil {
-		return nil, err
+	rows, err := budgetsql.New(tx).ListBudgets(ctx, budgetsql.ListBudgetsParams{Masked: true, FiscalYearID: f.FiscalYearID, ElementID: f.ElementID, CurrentOnly: f.CurrentOnly})
+	out := make([]Budget, len(rows))
+	for i, r := range rows {
+		out[i] = budgetFromRow(budgetsql.GetBudgetRow(r))
 	}
-	return scanBudgets(rows)
+	return out, err
 }
 
 // Budget restituisce una versione con le sue righe.
 func (s *Service) Budget(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*Budget, error) {
-	rows, err := tx.Query(ctx, budgetColumns(false)+` where b.id = $1`, id)
-	if err != nil {
-		return nil, err
-	}
-	bs, err := scanBudgets(rows)
-	if err != nil {
-		return nil, err
-	}
-	if len(bs) == 0 {
+	row, err := budgetsql.New(tx).GetBudget(ctx, budgetsql.GetBudgetParams{Masked: false, BudgetID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
-	b := &bs[0]
+	if err != nil {
+		return nil, err
+	}
+	b := new(Budget)
+	*b = budgetFromRow(row)
 	if ok, err := s.eng.CanRead(ctx, tx, actor, b.ElementID); err != nil || !ok {
 		return nil, firstErr(err, engine.ErrNotFound)
 	}
@@ -181,31 +133,12 @@ func firstErr(err, fallback error) error {
 }
 
 func lines(ctx context.Context, tx pgx.Tx, budgetID string) ([]Line, error) {
-	rows, err := tx.Query(ctx, `
-		select l.id, l.cost_category_id, c.name, c.nature, l.org_unit_id, u.name, l.funding_source_id, fs.name, l.period, l.amount_cents,
-		       l.amount_cents + coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-		                      - coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0),
-		       coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'pending'), 0),
-		       l.note
-		from budget_lines l
-		join cost_categories c on c.tenant_id = l.tenant_id and c.id = l.cost_category_id
-		left join org_units u on u.tenant_id = l.tenant_id and u.id = l.org_unit_id
-		left join funding_sources fs on fs.tenant_id = l.tenant_id and fs.id = l.funding_source_id
-		where l.budget_id = $1
-		order by c.nature, c.name, l.period nulls first, l.id`, budgetID)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Line, error) {
-		var l Line
-		var period *time.Time
-		err := r.Scan(&l.ID, &l.CategoryID, &l.Category, &l.Nature, &l.OrgUnitID, &l.OrgUnit, &l.FundingSourceID, &l.FundingSource,
-			&period, &l.AmountCents, &l.EffectiveCents, &l.PendingOutCents, &l.Note)
-		l.Period = dateStr(period)
-		return l, err
-	})
-	if out == nil {
-		out = []Line{}
+	rows, err := budgetsql.New(tx).BudgetLines(ctx, budgetID)
+	out := make([]Line, len(rows))
+	for i, r := range rows {
+		out[i] = Line{ID: r.ID, CategoryID: r.CostCategoryID, Category: r.Category, Nature: r.Nature, OrgUnitID: r.OrgUnitID, OrgUnit: r.OrgUnit,
+			FundingSourceID: r.FundingSourceID, FundingSource: r.FundingSource, Period: dateStr(r.Period), AmountCents: r.AmountCents,
+			EffectiveCents: r.EffectiveCents, PendingOutCents: r.PendingOutCents, Note: r.Note}
 	}
 	return out, err
 }
@@ -245,31 +178,29 @@ func (s *Service) CreateBudget(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
-	var fyStatus string
-	var fyStart, fyEnd time.Time
-	if err := tx.QueryRow(ctx, "select status, start_date, end_date from fiscal_years where id::text = $1", in.FiscalYearID).Scan(&fyStatus, &fyStart, &fyEnd); err != nil {
+	q := budgetsql.New(tx)
+	fy, err := q.FiscalYearBasics(ctx, in.FiscalYearID)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.NotFound("fiscal_year_id", "fiscal_year", "esercizio inesistente")
 		}
 		return nil, err
 	}
-	if fyStatus == "closed" {
+	fyStart, fyEnd := fy.StartDate, fy.EndDate
+	if fy.Status == "closed" {
 		return nil, engine.InvalidCode("validation.finance.fiscal_year_closed", "fiscal_year_id", "l'esercizio è chiuso")
 	}
 	if in.Kind == "" {
 		in.Kind = "requested"
 	}
 	forecast := in.Kind == "forecast"
-	var approvedID, forecastID *string
-	if err := tx.QueryRow(ctx, `select
-		(select id::text from budgets where element_id = $1 and fiscal_year_id = $2 and status = 'approved' and kind <> 'forecast'),
-		(select id::text from budgets where element_id = $1 and fiscal_year_id = $2 and status = 'approved' and kind = 'forecast')`,
-		el.ID, in.FiscalYearID).Scan(&approvedID, &forecastID); err != nil {
+	current, err := q.CurrentBudgetIDs(ctx, budgetsql.CurrentBudgetIDsParams{ElementID: el.ID, FiscalYearID: in.FiscalYearID})
+	if err != nil {
 		return nil, err
 	}
-	var open bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from budgets where element_id = $1 and fiscal_year_id = $2 and status in ('draft','submitted')
-		and (kind = 'forecast') = $3)`, el.ID, in.FiscalYearID, forecast).Scan(&open); err != nil {
+	approvedID, forecastID := current.ApprovedID, current.ForecastID
+	open, err := q.OpenVersionExists(ctx, budgetsql.OpenVersionExistsParams{ElementID: el.ID, FiscalYearID: in.FiscalYearID, Forecast: forecast})
+	if err != nil {
 		return nil, err
 	}
 	if open {
@@ -294,50 +225,41 @@ func (s *Service) CreateBudget(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	default:
 		return nil, engine.InvalidValue("kind", "tipo non ammesso (requested, revised, forecast)")
 	}
-	var version int
-	if err := tx.QueryRow(ctx, "select coalesce(max(version), 0) + 1 from budgets where element_id = $1 and fiscal_year_id = $2",
-		el.ID, in.FiscalYearID).Scan(&version); err != nil {
+	version, err := q.NextBudgetVersion(ctx, budgetsql.NextBudgetVersionParams{ElementID: el.ID, FiscalYearID: in.FiscalYearID})
+	if err != nil {
 		return nil, err
 	}
 	id := db.NewID()
-	var allocID any
+	var allocID *string
 	auto := false
 	if in.AllocationID != nil && *in.AllocationID != "" {
 		if err := s.checkAllocationLink(ctx, tx, *in.AllocationID, el.ID, in.FiscalYearID); err != nil {
 			return nil, err
 		}
-		allocID = *in.AllocationID
+		allocID = in.AllocationID
 	} else if basedOn != nil {
-		var inherited *string
-		if err := tx.QueryRow(ctx, "select allocation_id from budgets where id = $1", *basedOn).Scan(&inherited); err != nil {
+		inherited, err := q.BudgetAllocationID(ctx, *basedOn)
+		if err != nil {
 			return nil, err
 		}
-		if inherited != nil {
-			allocID = *inherited
-		}
+		allocID = inherited
 	}
 	if allocID == nil && in.Kind == "requested" && approvedID == nil && in.AllocationID == nil {
 		// Un solo budget: senza scelta a mano il nodo si propone dall'unità richiedente (se ce n'è uno adatto).
 		if p, err := s.proposeAllocation(ctx, tx, el.ID, in.FiscalYearID); err != nil {
 			return nil, err
 		} else if p.AllocationID != "" {
-			allocID, auto = p.AllocationID, true
+			proposed := p.AllocationID
+			allocID, auto = &proposed, true
 		}
 	}
-	if _, err := tx.Exec(ctx, `insert into budgets (tenant_id, id, element_id, fiscal_year_id, kind, version, status, note, based_on_id, created_by, allocation_id, allocation_auto)
-		values (app_tenant(), $1, $2, $3, $4, $5, 'draft', $6, $7, $8, $9, $10)`,
-		id, el.ID, in.FiscalYearID, in.Kind, version, strings.TrimSpace(in.Note), basedOn, sqlval.Nullable(actor.MemberID), allocID, auto); err != nil {
+	if err := q.InsertBudgetDraft(ctx, budgetsql.InsertBudgetDraftParams{ID: id, ElementID: el.ID, FiscalYearID: in.FiscalYearID, Kind: in.Kind,
+		Version: version, Note: strings.TrimSpace(in.Note), BasedOnID: basedOn, CreatedBy: sqlval.OptionalString(actor.MemberID), AllocationID: allocID, AllocationAuto: auto}); err != nil {
 		return nil, err
 	}
 	if len(in.Lines) == 0 && basedOn != nil {
 		// Copia con i trasferimenti approvati già applicati.
-		if _, err := tx.Exec(ctx, `insert into budget_lines (tenant_id, id, budget_id, cost_category_id, org_unit_id, funding_source_id, period, amount_cents, currency, note)
-			select l.tenant_id, gen_random_uuid(), $2, l.cost_category_id, l.org_unit_id, l.funding_source_id, l.period,
-			       greatest(l.amount_cents
-			         + coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-			         - coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0), 0),
-			       l.currency, l.note
-			from budget_lines l where l.budget_id = $1`, *basedOn, id); err != nil {
+		if err := q.CopyBudgetLines(ctx, budgetsql.CopyBudgetLinesParams{NewBudgetID: id, SourceBudgetID: *basedOn}); err != nil {
 			return nil, err
 		}
 	} else if err := s.writeLines(ctx, tx, id, fyStart, fyEnd, in.Lines); err != nil {
@@ -347,9 +269,14 @@ func (s *Service) CreateBudget(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
-	return b, audit.Append(ctx, tx, audit.Event{Action: "budget.create", EntityType: "budget", EntityID: id, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": el.ID, "fiscal_year_id": in.FiscalYearID,
-			"kind": in.Kind, "version": version, "based_on": basedOn, "total_cents": b.TotalCents}})
+	return b, audTyped(ctx, tx, actor, "budget.create", "budget", id, struct {
+		ElementID    string  `json:"element_id"`
+		FiscalYearID string  `json:"fiscal_year_id"`
+		Kind         string  `json:"kind"`
+		Version      int32   `json:"version"`
+		BasedOn      *string `json:"based_on"`
+		TotalCents   int64   `json:"total_cents"`
+	}{el.ID, in.FiscalYearID, in.Kind, version, basedOn, b.TotalCents})
 }
 
 func (s *Service) writeLines(ctx context.Context, tx pgx.Tx, budgetID string, fyStart, fyEnd time.Time, in []LineInput) error {
@@ -360,13 +287,14 @@ func (s *Service) writeLines(ctx context.Context, tx pgx.Tx, budgetID string, fy
 	if err != nil {
 		return err
 	}
+	q := budgetsql.New(tx)
 	for i, l := range in {
 		field := fmt.Sprintf("lines[%d]", i)
 		if l.AmountCents < 0 {
 			return engine.InvalidCode("validation.not_negative", field, "l'importo non può essere negativo")
 		}
-		var active bool
-		if err := tx.QueryRow(ctx, "select active from cost_categories where id::text = $1", l.CategoryID).Scan(&active); err != nil {
+		active, err := q.CostCategoryActive(ctx, l.CategoryID)
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return engine.NotFound(field, "", "categoria di costo inesistente")
 			}
@@ -391,9 +319,8 @@ func (s *Service) writeLines(ctx context.Context, tx pgx.Tx, budgetID string, fy
 			}
 			period = &p
 		}
-		if _, err := tx.Exec(ctx, `insert into budget_lines (tenant_id, id, budget_id, cost_category_id, org_unit_id, funding_source_id, period, amount_cents, currency, note)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-			db.NewID(), budgetID, l.CategoryID, nullablePtr(l.OrgUnitID), nullablePtr(l.FundingSourceID), period, l.AmountCents, base, nullablePtr(l.Note)); err != nil {
+		if err := q.InsertBudgetLine(ctx, budgetsql.InsertBudgetLineParams{ID: db.NewID(), BudgetID: budgetID, CostCategoryID: l.CategoryID, OrgUnitID: blankNil(l.OrgUnitID),
+			FundingSourceID: blankNil(l.FundingSourceID), Period: period, AmountCents: l.AmountCents, Currency: base, Note: blankNil(l.Note)}); err != nil {
 			if strings.Contains(err.Error(), "23503") {
 				return engine.NotFound(field, "", "centro di costo o fonte di finanziamento inesistente")
 			}
@@ -408,10 +335,8 @@ func (s *Service) draft(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 	if err := requireWrite(actor); err != nil {
 		return nil, time.Time{}, time.Time{}, err
 	}
-	var status string
-	var fyStart, fyEnd time.Time
-	err := tx.QueryRow(ctx, `select b.status, f.start_date, f.end_date from budgets b join fiscal_years f on f.tenant_id = b.tenant_id and f.id = b.fiscal_year_id
-		where b.id::text = $1 for update of b`, id).Scan(&status, &fyStart, &fyEnd)
+	locked, err := budgetsql.New(tx).DraftForUpdate(ctx, id)
+	status, fyStart, fyEnd := locked.Status, locked.StartDate, locked.EndDate
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, fyStart, fyEnd, engine.ErrNotFound
 	}
@@ -434,14 +359,15 @@ func (s *Service) SaveLines(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, "delete from budget_lines where budget_id = $1", b.ID); err != nil {
+	q := budgetsql.New(tx)
+	if err := q.DeleteBudgetLines(ctx, b.ID); err != nil {
 		return nil, err
 	}
 	if err := s.writeLines(ctx, tx, b.ID, fyStart, fyEnd, in); err != nil {
 		return nil, err
 	}
 	if note != nil {
-		if _, err := tx.Exec(ctx, "update budgets set note = $2 where id = $1", b.ID, strings.TrimSpace(*note)); err != nil {
+		if err := q.SetBudgetNote(ctx, budgetsql.SetBudgetNoteParams{ID: b.ID, Note: strings.TrimSpace(*note)}); err != nil {
 			return nil, err
 		}
 	}
@@ -449,8 +375,10 @@ func (s *Service) SaveLines(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	return out, audit.Append(ctx, tx, audit.Event{Action: "budget.lines", EntityType: "budget", EntityID: b.ID, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"lines": len(in), "total_cents": out.TotalCents}})
+	return out, audTyped(ctx, tx, actor, "budget.lines", "budget", b.ID, struct {
+		Lines      int   `json:"lines"`
+		TotalCents int64 `json:"total_cents"`
+	}{len(in), out.TotalCents})
 }
 
 // DeleteDraft elimina una versione in bozza.
@@ -459,11 +387,13 @@ func (s *Service) DeleteDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "delete from budgets where id = $1", b.ID); err != nil {
+	if err := budgetsql.New(tx).DeleteBudget(ctx, b.ID); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "budget.delete", EntityType: "budget", EntityID: b.ID, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": b.ElementID, "version": b.Version}})
+	return audTyped(ctx, tx, actor, "budget.delete", "budget", b.ID, struct {
+		ElementID string `json:"element_id"`
+		Version   int    `json:"version"`
+	}{b.ElementID, b.Version})
 }
 
 // Submit manda in approvazione una versione in bozza con il motore di approvazione
@@ -479,17 +409,17 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		return nil, engine.InvalidCode("validation.finance.budget_no_lines", "lines", "la versione non ha righe")
 	}
 	if b.Kind == "revised" && b.BasedOnID != nil {
-		var pending bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from budget_transfers t join budget_lines l on l.tenant_id = t.tenant_id
-			and (l.id = t.from_line_id or l.id = t.to_line_id) where l.budget_id = $1 and t.status = 'pending')`, *b.BasedOnID).Scan(&pending); err != nil {
+		pending, err := budgetsql.New(tx).BudgetBasePendingTransfers(ctx, *b.BasedOnID)
+		if err != nil {
 			return nil, err
 		}
 		if pending {
 			return nil, engine.InvalidCode("validation.finance.budget_pending_transfers", "status", "la versione approvata ha trasferimenti in attesa: decidili prima della revisione")
 		}
 	}
-	var declined bool
-	if err := tx.QueryRow(ctx, "select allocation_declined from budgets where id = $1", b.ID).Scan(&declined); err != nil {
+	q := budgetsql.New(tx)
+	declined, err := q.AllocationDeclined(ctx, b.ID)
+	if err != nil {
 		return nil, err
 	}
 	if b.AllocationID == nil && b.Kind != "forecast" {
@@ -505,7 +435,7 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 				return nil, engine.InvalidParams("validation.finance.budget_needs_allocation", "allocation_id", map[string]any{"label": p.Label},
 					"il budget non attinge da nessun nodo, ma «%s» ha uno stanziamento in questo esercizio: scegli il nodo prima di inviare", p.Label)
 			}
-			if _, err := tx.Exec(ctx, "update budgets set allocation_id = $2, allocation_auto = true where id = $1", b.ID, p.AllocationID); err != nil {
+			if err := q.AutoLinkAllocation(ctx, budgetsql.AutoLinkAllocationParams{ID: b.ID, AllocationID: &p.AllocationID}); err != nil {
 				return nil, err
 			}
 			b.AllocationID = &p.AllocationID
@@ -527,7 +457,7 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, "update budgets set submitted_at = now(), decision_note = null, approved_target_cents = null where id = $1", b.ID); err != nil {
+	if err := q.MarkBudgetSubmitting(ctx, b.ID); err != nil {
 		return nil, err
 	}
 	if b.Kind != "forecast" {
@@ -541,11 +471,13 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 			return nil, err
 		}
 		if reqID != "" {
-			if _, err := tx.Exec(ctx, "update budgets set status = 'submitted', approval_request_id = $2 where id = $1", b.ID, reqID); err != nil {
+			if err := q.MarkBudgetSubmitted(ctx, budgetsql.MarkBudgetSubmittedParams{ID: b.ID, ApprovalRequestID: &reqID}); err != nil {
 				return nil, err
 			}
-			if err := audit.Append(ctx, tx, audit.Event{Action: "budget.submit", EntityType: "budget", EntityID: b.ID, ActorAccountID: actor.AccountID,
-				ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"approval_request_id": reqID, "total_cents": b.TotalCents}}); err != nil {
+			if err := audTyped(ctx, tx, actor, "budget.submit", "budget", b.ID, struct {
+				ApprovalRequestID string `json:"approval_request_id"`
+				TotalCents        int64  `json:"total_cents"`
+			}{reqID, b.TotalCents}); err != nil {
 				return nil, err
 			}
 			return s.Budget(ctx, tx, actor, b.ID)
@@ -560,19 +492,18 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 // approve rende corrente la versione: la precedente approvata (dello stesso genere)
 // diventa superseded. Poi aggiorna la graduatoria se l'esercizio la alimenta.
 func (s *Service) approve(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
-	var elementID, fyID, kind string
-	var total int64
-	if err := tx.QueryRow(ctx, `select element_id, fiscal_year_id, kind, coalesce((select sum(amount_cents) from budget_lines where budget_id = b.id), 0)
-		from budgets b where id = $1`, id).Scan(&elementID, &fyID, &kind, &total); err != nil {
+	q := budgetsql.New(tx)
+	subject, err := q.ApprovalSubject(ctx, id)
+	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `update budgets set status = 'superseded' where element_id = $1 and fiscal_year_id = $2 and status = 'approved'
-		and (kind = 'forecast') = ($3 = 'forecast') and id <> $4`, elementID, fyID, kind, id); err != nil {
+	elementID, fyID, kind, total := subject.ElementID, subject.FiscalYearID, subject.Kind, subject.TotalCents
+	if err := q.SupersedeBudgets(ctx, budgetsql.SupersedeBudgetsParams{ElementID: elementID, FiscalYearID: fyID, Kind: kind, ID: id}); err != nil {
 		return err
 	}
 	// L'approvazione impegna lo stanziamento da cui il budget attinge.
-	var allocID *string
-	if err := tx.QueryRow(ctx, "select allocation_id from budgets where id = $1", id).Scan(&allocID); err != nil {
+	allocID, err := q.BudgetAllocationID(ctx, id)
+	if err != nil {
 		return err
 	}
 	if allocID != nil && kind != "forecast" {
@@ -585,11 +516,14 @@ func (s *Service) approve(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 			return err
 		}
 	}
-	if _, err := tx.Exec(ctx, `update budgets set status = 'approved', approved_by = $2, approved_at = now() where id = $1`, id, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.MarkBudgetApproved(ctx, budgetsql.MarkBudgetApprovedParams{ID: id, ApprovedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "budget.approve", EntityType: "budget", EntityID: id, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": elementID, "kind": kind, "total_cents": total}}); err != nil {
+	if err := audTyped(ctx, tx, actor, "budget.approve", "budget", id, struct {
+		ElementID  string `json:"element_id"`
+		Kind       string `json:"kind"`
+		TotalCents int64  `json:"total_cents"`
+	}{elementID, kind, total}); err != nil {
 		return err
 	}
 	if kind != "forecast" {
@@ -603,8 +537,8 @@ func (s *Service) approve(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 // closeBudget applica l'esito dell'approvazione: approvata → versione corrente;
 // respinta o rinviata → torna in bozza con la motivazione.
 func (s *Service) closeBudget(ctx context.Context, tx pgx.Tx, actor engine.Actor, reqID, outcome, comment string) error {
-	var id string
-	err := tx.QueryRow(ctx, "select id from budgets where approval_request_id = $1 and status = 'submitted' for update", reqID).Scan(&id)
+	q := budgetsql.New(tx)
+	id, err := q.SubmittedBudgetByRequest(ctx, reqID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil // la versione è stata eliminata o già decisa
 	}
@@ -621,15 +555,19 @@ func (s *Service) closeBudget(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		return s.closeTogether(ctx, tx, actor, id) // una catena sola (chain.go)
 	}
-	if _, err := tx.Exec(ctx, "update budgets set status = 'draft', decision_note = $2, approved_target_cents = null where id = $1", id, sqlval.Nullable(comment)); err != nil {
+	if err := q.ReturnBudgetToDraft(ctx, budgetsql.ReturnBudgetToDraftParams{ID: id, DecisionNote: sqlval.OptionalString(comment)}); err != nil {
 		return err
 	}
 	if outcome == "cancelled" { // ritirata da chi l'aveva inviata (approval.Service.Withdraw)
-		return audit.Append(ctx, tx, audit.Event{Action: "budget.withdrawn", EntityType: "budget", EntityID: id, ActorAccountID: actor.AccountID,
-			ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"reason": comment, "approval_request_id": reqID}})
+		return audTyped(ctx, tx, actor, "budget.withdrawn", "budget", id, struct {
+			Reason            string `json:"reason"`
+			ApprovalRequestID string `json:"approval_request_id"`
+		}{comment, reqID})
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "budget.returned", EntityType: "budget", EntityID: id, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"outcome": outcome, "approval_request_id": reqID}})
+	return audTyped(ctx, tx, actor, "budget.returned", "budget", id, struct {
+		Outcome           string `json:"outcome"`
+		ApprovalRequestID string `json:"approval_request_id"`
+	}{outcome, reqID})
 }
 
 // BudgetReview è un budget portato in decisione, con la versione precedente per il confronto:
@@ -653,8 +591,9 @@ type BudgetChange struct {
 // BudgetForApproval restituisce il budget della richiesta di approvazione indicata e la versione
 // precedente. Chi chiama ha già verificato che l'attore possa vedere la richiesta (approval.StepRequest).
 func (s *Service) BudgetForApproval(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID string) (*BudgetReview, error) {
-	var id string
-	if err := tx.QueryRow(ctx, `select id::text from budgets where approval_request_id = $1`, requestID).Scan(&id); err != nil {
+	q := budgetsql.New(tx)
+	id, err := q.BudgetByRequest(ctx, requestID)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}
@@ -668,9 +607,8 @@ func (s *Service) BudgetForApproval(ctx context.Context, tx pgx.Tx, actor engine
 	prevID := ""
 	if b.BasedOnID != nil {
 		prevID = *b.BasedOnID
-	} else if err := tx.QueryRow(ctx, `select id::text from budgets where element_id = $1 and fiscal_year_id = $2 and id <> $3
-		and status in ('approved', 'superseded') and (kind = 'forecast') = ($4 = 'forecast') and version < $5
-		order by version desc limit 1`, b.ElementID, b.FiscalYearID, b.ID, b.Kind, b.Version).Scan(&prevID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	} else if prevID, err = q.PreviousBudgetID(ctx, budgetsql.PreviousBudgetIDParams{ElementID: b.ElementID, FiscalYearID: b.FiscalYearID, BudgetID: b.ID,
+		Kind: b.Kind, Version: int32(b.Version)}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
 	before := map[string]int64{}
@@ -732,33 +670,13 @@ type Transfer struct {
 }
 
 func (s *Service) Transfers(ctx context.Context, tx pgx.Tx, fyID string) ([]Transfer, error) {
-	rows, err := tx.Query(ctx, `
-		select t.id, t.from_line_id, t.to_line_id, `+engine.ConfText("fe", "coalesce(fe.ref, '')")+`, `+engine.ConfText("te", "coalesce(te.ref, '')")+`,
-		       not `+engine.ConfOK("fe")+`, not `+engine.ConfOK("te")+`,
-		       fc.name, tc.name, fy.name, t.amount_cents, case when `+engine.ConfOK("fe")+` and `+engine.ConfOK("te")+` then t.reason else '' end, t.status, t.approval_request_id, cm.display_name, t.created_at,
-		       dm.display_name, t.decided_at, case when `+engine.ConfOK("fe")+` and `+engine.ConfOK("te")+` then t.decision_note end
-		from budget_transfers t
-		join budget_lines fl on fl.tenant_id = t.tenant_id and fl.id = t.from_line_id
-		join budget_lines tl on tl.tenant_id = t.tenant_id and tl.id = t.to_line_id
-		join budgets fb on fb.tenant_id = t.tenant_id and fb.id = fl.budget_id
-		join budgets tb on tb.tenant_id = t.tenant_id and tb.id = tl.budget_id
-		join elements fe on fe.tenant_id = t.tenant_id and fe.id = fb.element_id
-		join spaces fs on fs.tenant_id = t.tenant_id and fs.id = fe.space_id
-		join elements te on te.tenant_id = t.tenant_id and te.id = tb.element_id
-		join spaces ts on ts.tenant_id = t.tenant_id and ts.id = te.space_id
-		join cost_categories fc on fc.tenant_id = t.tenant_id and fc.id = fl.cost_category_id
-		join cost_categories tc on tc.tenant_id = t.tenant_id and tc.id = tl.cost_category_id
-		join fiscal_years fy on fy.tenant_id = t.tenant_id and fy.id = fb.fiscal_year_id
-		left join members cm on cm.tenant_id = t.tenant_id and cm.id = t.created_by
-		left join members dm on dm.tenant_id = t.tenant_id and dm.id = t.decided_by
-		where $1 = '' or fb.fiscal_year_id::text = $1
-		order by t.created_at desc limit 500`, fyID)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Transfer])
-	if out == nil {
-		out = []Transfer{}
+	rows, err := budgetsql.New(tx).ListBudgetTransfers(ctx, fyID)
+	out := make([]Transfer, len(rows))
+	for i, r := range rows {
+		out[i] = Transfer{ID: r.ID, FromLineID: r.FromLineID, ToLineID: r.ToLineID, FromElement: r.FromElement, ToElement: r.ToElement,
+			FromRestricted: r.FromRestricted, ToRestricted: r.ToRestricted, FromCategory: r.FromCategory, ToCategory: r.ToCategory,
+			FiscalYear: r.FiscalYear, AmountCents: r.AmountCents, Reason: r.Reason, Status: r.Status, ApprovalID: r.ApprovalRequestID,
+			CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, DecidedBy: r.DecidedBy, DecidedAt: r.DecidedAt, DecisionNote: r.DecisionNote}
 	}
 	return out, err
 }
@@ -777,17 +695,11 @@ type lineInfo struct {
 }
 
 func lineOf(ctx context.Context, tx pgx.Tx, id string) (*lineInfo, error) {
-	var li lineInfo
-	err := tx.QueryRow(ctx, `select b.element_id, b.fiscal_year_id, b.status, b.kind,
-		l.amount_cents
-		  + coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-		  - coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status in ('approved','pending')), 0)
-		from budget_lines l join budgets b on b.tenant_id = l.tenant_id and b.id = l.budget_id where l.id::text = $1 for update of l`, id).
-		Scan(&li.elementID, &li.fyID, &li.status, &li.kind, &li.available)
+	row, err := budgetsql.New(tx).LockTransferLine(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
-	return &li, err
+	return &lineInfo{elementID: row.ElementID, fyID: row.FiscalYearID, status: row.Status, kind: row.Kind, available: row.Available}, err
 }
 
 // CreateTransfer sposta budget da una riga a un'altra (anche di un altro progetto) dello
@@ -835,8 +747,9 @@ func (s *Service) CreateTransfer(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into budget_transfers (tenant_id, id, from_line_id, to_line_id, amount_cents, reason, status, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, 'pending', $6)`, id, in.FromLineID, in.ToLineID, in.AmountCents, in.Reason, sqlval.Nullable(actor.MemberID)); err != nil {
+	q := budgetsql.New(tx)
+	if err := q.InsertBudgetTransfer(ctx, budgetsql.InsertBudgetTransferParams{ID: id, FromLineID: in.FromLineID, ToLineID: in.ToLineID,
+		AmountCents: in.AmountCents, Reason: in.Reason, CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	reqID, err := s.ap.OpenSubject(ctx, tx, actor, el, subjectTrans, PolicyTransfer, "Trasferimento di budget", in.AmountCents)
@@ -844,16 +757,15 @@ func (s *Service) CreateTransfer(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	sum := sha256.Sum256([]byte(in.Reason))
-	payload := map[string]any{"from_line_id": in.FromLineID, "to_line_id": in.ToLineID, "amount_cents": in.AmountCents,
-		"from_element_id": from.elementID, "to_element_id": to.elementID, "reason_sha256": hex.EncodeToString(sum[:])}
+	payload := budgetTransferPayload{FromLineID: in.FromLineID, ToLineID: in.ToLineID, AmountCents: in.AmountCents,
+		FromElementID: from.elementID, ToElementID: to.elementID, ReasonSHA256: hex.EncodeToString(sum[:])}
 	if reqID != "" {
-		payload["approval_request_id"] = reqID
-		if _, err := tx.Exec(ctx, "update budget_transfers set approval_request_id = $2 where id = $1", id, reqID); err != nil {
+		payload.ApprovalRequestID = &reqID
+		if err := q.SetBudgetTransferApproval(ctx, budgetsql.SetBudgetTransferApprovalParams{ID: id, ApprovalRequestID: &reqID}); err != nil {
 			return nil, err
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "budget.transfer", EntityType: "budget_transfer", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
+	if err := audTyped(ctx, tx, actor, "budget.transfer", "budget_transfer", id, payload); err != nil {
 		return nil, err
 	}
 	if reqID == "" {
@@ -882,15 +794,13 @@ func (s *Service) decideTransfer(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if outcome == "approved" || outcome == "approved_with_conditions" {
 		status = "approved"
 	}
-	if _, err := tx.Exec(ctx, `update budget_transfers set status = $2, decided_by = $3, decided_at = now(), decision_note = $4 where id = $1`,
-		id, status, sqlval.Nullable(actor.MemberID), sqlval.Nullable(note)); err != nil {
+	q := budgetsql.New(tx)
+	if err := q.DecideBudgetTransfer(ctx, budgetsql.DecideBudgetTransferParams{ID: id, Status: status, DecidedBy: sqlval.OptionalString(actor.MemberID),
+		DecisionNote: sqlval.OptionalString(note)}); err != nil {
 		return err
 	}
 	if status == "approved" {
-		var elementID string
-		if err := tx.QueryRow(ctx, `select b.element_id::text from budget_transfers t
-			join budget_lines l on l.tenant_id = t.tenant_id and l.id = coalesce(t.to_line_id, t.from_line_id)
-			join budgets b on b.tenant_id = l.tenant_id and b.id = l.budget_id where t.id = $1`, id).Scan(&elementID); err == nil {
+		if elementID, err := q.BudgetTransferElement(ctx, id); err == nil {
 			if err := s.changed(ctx, tx, actor, elementID); err != nil {
 				return err
 			}
@@ -898,16 +808,16 @@ func (s *Service) decideTransfer(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return err
 		}
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "budget.transfer." + status, EntityType: "budget_transfer", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"outcome": outcome}})
+	return audTyped(ctx, tx, actor, "budget.transfer."+status, "budget_transfer", id, struct {
+		Outcome string `json:"outcome"`
+	}{outcome})
 }
 
 func (s *Service) closeTransfer(ctx context.Context, tx pgx.Tx, actor engine.Actor, reqID, outcome, comment string) error {
 	if outcome == "cancelled" {
 		return s.withdrawTransfer(ctx, tx, actor, reqID, comment)
 	}
-	var id string
-	err := tx.QueryRow(ctx, "select id from budget_transfers where approval_request_id = $1 and status = 'pending' for update", reqID).Scan(&id)
+	id, err := budgetsql.New(tx).PendingBudgetTransferByRequest(ctx, reqID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Non è un trasferimento tra righe di budget: può esserlo tra stanziamenti.
 		_, err := s.closeAllocTransfer(ctx, tx, actor, reqID, outcome, comment)
@@ -924,20 +834,14 @@ func (s *Service) closeTransfer(ctx context.Context, tx pgx.Tx, actor engine.Act
 func (s *Service) withdrawTransfer(ctx context.Context, tx pgx.Tx, actor engine.Actor, reqID, reason string) error {
 	var ids []string
 	err := withFinance(ctx, tx, func() error {
-		rows, err := tx.Query(ctx, `update budget_transfers set status = 'cancelled', decided_by = $2, decided_at = now(), decision_note = $3
-			where approval_request_id = $1 and status = 'pending' returning id::text`, reqID, sqlval.Nullable(actor.MemberID), sqlval.Nullable(reason))
-		if err != nil {
+		q := budgetsql.New(tx)
+		var err error
+		if ids, err = q.CancelBudgetTransfers(ctx, budgetsql.CancelBudgetTransfersParams{ApprovalRequestID: &reqID,
+			DecidedBy: sqlval.OptionalString(actor.MemberID), DecisionNote: sqlval.OptionalString(reason)}); err != nil {
 			return err
 		}
-		if ids, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
-			return err
-		}
-		rows, err = tx.Query(ctx, `update allocation_transfers set status = 'cancelled', decided_by = $2, decided_at = now(), decision_note = $3
-			where approval_request_id = $1 and status = 'pending' returning id::text`, reqID, sqlval.Nullable(actor.MemberID), sqlval.Nullable(reason))
-		if err != nil {
-			return err
-		}
-		more, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		more, err := q.CancelAllocationTransfers(ctx, budgetsql.CancelAllocationTransfersParams{ApprovalRequestID: &reqID,
+			DecidedBy: sqlval.OptionalString(actor.MemberID), DecisionNote: sqlval.OptionalString(reason)})
 		ids = append(ids, more...)
 		return err
 	})
@@ -945,8 +849,10 @@ func (s *Service) withdrawTransfer(ctx context.Context, tx pgx.Tx, actor engine.
 		return err
 	}
 	for _, id := range ids {
-		if err := audit.Append(ctx, tx, audit.Event{Action: "budget.transfer.cancelled", EntityType: "budget_transfer", EntityID: id,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"reason": reason, "approval_request_id": reqID}}); err != nil {
+		if err := audTyped(ctx, tx, actor, "budget.transfer.cancelled", "budget_transfer", id, struct {
+			Reason            string `json:"reason"`
+			ApprovalRequestID string `json:"approval_request_id"`
+		}{reason, reqID}); err != nil {
 			return err
 		}
 	}
@@ -992,8 +898,8 @@ func (s *Service) PreviewTransfer(ctx context.Context, tx pgx.Tx, a engine.Actor
 	if in.AmountCents <= 0 || s.ap == nil {
 		return nil, engine.Invalid("amount", "Importo non valido")
 	}
-	var id string
-	if err := tx.QueryRow(ctx, `select b.element_id from budget_lines l join budgets b on b.tenant_id=l.tenant_id and b.id=l.budget_id where l.id::text=$1`, in.FromLineID).Scan(&id); err != nil {
+	id, err := budgetsql.New(tx).TransferLineElement(ctx, in.FromLineID)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}

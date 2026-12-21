@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/finance/internal/allocsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -50,12 +51,16 @@ type BudgetSettings struct {
 
 func GetBudgetSettings(ctx context.Context, tx pgx.Tx) (BudgetSettings, error) {
 	st := BudgetSettings{PeriodGranularity: "year", EndPolicy: "return", TransferBodyKind: "investment_committee", FreeAllocation: true, WarnDays: 30, ApprovalMode: ApprovalTogether}
-	err := tx.QueryRow(ctx, `select period_granularity, end_policy, transfer_threshold_cents, transfer_body_kind, free_allocation, warn_days, approval_mode
-		from finance_settings`).Scan(&st.PeriodGranularity, &st.EndPolicy, &st.TransferThresholdCents, &st.TransferBodyKind, &st.FreeAllocation, &st.WarnDays, &st.ApprovalMode)
+	row, err := allocsql.New(tx).BudgetSettings(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
+		return st, nil
 	}
-	return st, err
+	if err != nil {
+		return st, err
+	}
+	st.PeriodGranularity, st.EndPolicy, st.TransferThresholdCents, st.TransferBodyKind = row.PeriodGranularity, row.EndPolicy, row.TransferThresholdCents, row.TransferBodyKind
+	st.FreeAllocation, st.WarnDays, st.ApprovalMode = row.FreeAllocation, int(row.WarnDays), row.ApprovalMode
+	return st, nil
 }
 
 type BudgetSettingsInput struct {
@@ -125,18 +130,12 @@ func (s *Service) UpdateBudgetSettings(ctx context.Context, tx pgx.Tx, a engine.
 		}
 		st.ApprovalMode = *in.ApprovalMode
 	}
-	if _, err := tx.Exec(ctx, `insert into finance_settings (tenant_id, period_granularity, end_policy, transfer_threshold_cents, transfer_body_kind, free_allocation, warn_days, approval_mode, updated_by, updated_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $8, $7, now())
-		on conflict (tenant_id) do update set period_granularity = excluded.period_granularity, end_policy = excluded.end_policy,
-			transfer_threshold_cents = excluded.transfer_threshold_cents, transfer_body_kind = excluded.transfer_body_kind,
-			free_allocation = excluded.free_allocation, warn_days = excluded.warn_days, approval_mode = excluded.approval_mode,
-			updated_by = excluded.updated_by, updated_at = now()`,
-		st.PeriodGranularity, st.EndPolicy, st.TransferThresholdCents, st.TransferBodyKind, st.FreeAllocation, st.WarnDays, sqlval.Nullable(a.MemberID), st.ApprovalMode); err != nil {
+	if err := allocsql.New(tx).SaveBudgetSettings(ctx, allocsql.SaveBudgetSettingsParams{PeriodGranularity: st.PeriodGranularity, EndPolicy: st.EndPolicy,
+		TransferThresholdCents: st.TransferThresholdCents, TransferBodyKind: st.TransferBodyKind, FreeAllocation: st.FreeAllocation,
+		WarnDays: int32(st.WarnDays), ApprovalMode: st.ApprovalMode, UpdatedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 		return st, err
 	}
-	return st, s.aud(ctx, tx, a, "budget.settings", "finance_settings", "", map[string]any{"period_granularity": st.PeriodGranularity,
-		"end_policy": st.EndPolicy, "transfer_threshold_cents": st.TransferThresholdCents, "transfer_body_kind": st.TransferBodyKind,
-		"free_allocation": st.FreeAllocation, "warn_days": st.WarnDays, "approval_mode": st.ApprovalMode})
+	return st, allocAudit(ctx, tx, a, "budget.settings", "finance_settings", "", st)
 }
 
 // ---------------------------------------------------------------------
@@ -158,25 +157,16 @@ type Period struct {
 	start, end   time.Time
 }
 
-const periodSelect = `select p.id, p.fiscal_year_id, f.name, p.name, p.ordinal, p.start_date, p.end_date, p.status, p.closed_at,
-	(select a.id from budget_allocations a where a.period_id = p.id and a.kind = 'root')
-	from budget_periods p join fiscal_years f on f.tenant_id = p.tenant_id and f.id = p.fiscal_year_id`
-
-func scanPeriods(rows pgx.Rows, today time.Time) ([]Period, error) {
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Period, error) {
-		var p Period
-		err := r.Scan(&p.ID, &p.FiscalYearID, &p.FiscalYear, &p.Name, &p.Ordinal, &p.start, &p.end, &p.Status, &p.ClosedAt, &p.RootID)
-		p.Start, p.End = p.start.Format(time.DateOnly), p.end.Format(time.DateOnly)
-		if p.Status != "closed" && !p.end.Before(today) {
-			d := int(p.end.Sub(today).Hours() / 24)
-			p.DaysToClose = &d
-		}
-		return p, err
-	})
-	if out == nil {
-		out = []Period{}
+// periodOf completa un periodo letto dal database con i campi derivati dalla data di oggi.
+func periodOf(r allocsql.PeriodByIDRow, today time.Time) Period {
+	p := Period{ID: r.ID, FiscalYearID: r.FiscalYearID, FiscalYear: r.FiscalYear, Name: r.Name, Ordinal: int(r.Ordinal), Status: r.Status,
+		ClosedAt: r.ClosedAt, RootID: r.RootID, start: r.StartDate, end: r.EndDate}
+	p.Start, p.End = p.start.Format(time.DateOnly), p.end.Format(time.DateOnly)
+	if p.Status != "closed" && !p.end.Before(today) {
+		d := int(p.end.Sub(today).Hours() / 24)
+		p.DaysToClose = &d
 	}
-	return out, err
+	return p
 }
 
 func today() time.Time {
@@ -186,26 +176,27 @@ func today() time.Time {
 
 // Periods elenca i periodi di un esercizio (o di tutti), in ordine di data.
 func (s *Service) Periods(ctx context.Context, tx pgx.Tx, fyID string) ([]Period, error) {
-	rows, err := tx.Query(ctx, periodSelect+` where ($1 = '' or p.fiscal_year_id::text = $1) order by p.start_date`, fyID)
+	rows, err := allocsql.New(tx).ListPeriods(ctx, fyID)
 	if err != nil {
 		return nil, err
 	}
-	return scanPeriods(rows, today())
+	out := make([]Period, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, periodOf(allocsql.PeriodByIDRow(r), today()))
+	}
+	return out, nil
 }
 
 func (s *Service) period(ctx context.Context, tx pgx.Tx, id string) (*Period, error) {
-	rows, err := tx.Query(ctx, periodSelect+` where p.id::text = $1`, id)
-	if err != nil {
-		return nil, err
-	}
-	ps, err := scanPeriods(rows, today())
-	if err != nil {
-		return nil, err
-	}
-	if len(ps) == 0 {
+	row, err := allocsql.New(tx).PeriodByID(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
-	return &ps[0], nil
+	if err != nil {
+		return nil, err
+	}
+	p := periodOf(row, today())
+	return &p, nil
 }
 
 var monthNames = []string{"gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"}
@@ -256,14 +247,15 @@ func (s *Service) ensurePeriods(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 	if !granularities[granShort] {
 		return nil, engine.InvalidValue("granularity", "valore non ammesso (year, semester, quarter, month)")
 	}
-	var name, status string
-	var start, end time.Time
-	if err := tx.QueryRow(ctx, "select name, start_date, end_date, status from fiscal_years where id::text = $1 for update", fyID).Scan(&name, &start, &end, &status); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.NotFound("fiscal_year_id", "fiscal_year", "esercizio inesistente")
-		}
+	q := allocsql.New(tx)
+	fy, err := q.LockFiscalYear(ctx, fyID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, engine.NotFound("fiscal_year_id", "fiscal_year", "esercizio inesistente")
+	}
+	if err != nil {
 		return nil, err
 	}
+	name, start, end, status := fy.Name, fy.StartDate, fy.EndDate, fy.Status
 	want := splitFiscalYear(name, start, end, granShort)
 	have, err := s.Periods(ctx, tx, fyID)
 	if err != nil {
@@ -277,26 +269,24 @@ func (s *Service) ensurePeriods(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 		return have, nil
 	}
 	if len(have) > 0 {
-		var used bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
-			where p.fiscal_year_id::text = $1 and (a.kind <> 'root' or exists (select 1 from budget_movements m where m.allocation_id = a.id)))`, fyID).Scan(&used); err != nil {
+		used, err := q.FiscalYearHasAllocations(ctx, fyID)
+		if err != nil {
 			return nil, err
 		}
 		if used {
 			return nil, engine.InvalidCode("validation.finance.granularity_has_allocations", "granularity", "l'esercizio ha già stanziamenti: la suddivisione in periodi non si cambia")
 		}
-		var hasRootMoves bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from budget_movements m join budget_periods p on p.tenant_id = m.tenant_id and p.id = m.period_id
-			where p.fiscal_year_id::text = $1)`, fyID).Scan(&hasRootMoves); err != nil {
+		hasRootMoves, err := q.FiscalYearHasMovements(ctx, fyID)
+		if err != nil {
 			return nil, err
 		}
 		if hasRootMoves {
 			return nil, engine.InvalidCode("validation.finance.granularity_ceiling_set", "granularity", "il plafond è già stato registrato: la suddivisione in periodi non si cambia")
 		}
-		if _, err := tx.Exec(ctx, `delete from budget_allocations where period_id in (select id from budget_periods where fiscal_year_id::text = $1)`, fyID); err != nil {
+		if err := q.DeleteFiscalYearAllocations(ctx, fyID); err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, "delete from budget_periods where fiscal_year_id::text = $1", fyID); err != nil {
+		if err := q.DeleteFiscalYearPeriods(ctx, fyID); err != nil {
 			return nil, err
 		}
 	}
@@ -309,12 +299,12 @@ func (s *Service) ensurePeriods(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 		case status == "open" && !p.start.After(now):
 			st = "open"
 		}
-		if _, err := tx.Exec(ctx, `insert into budget_periods (tenant_id, id, fiscal_year_id, name, ordinal, start_date, end_date, status)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, db.NewID(), fyID, p.Name, p.Ordinal, p.start, p.end, st); err != nil {
+		if err := q.AddBudgetPeriod(ctx, allocsql.AddBudgetPeriodParams{ID: db.NewID(), FiscalYearID: fyID, Name: p.Name, Ordinal: int32(p.Ordinal),
+			StartDate: p.start, EndDate: p.end, Status: st}); err != nil {
 			return nil, err
 		}
 	}
-	if err := s.aud(ctx, tx, a, "budget.periods", "fiscal_year", fyID, map[string]any{"granularity": granShort, "periods": len(want)}); err != nil {
+	if err := allocAudit(ctx, tx, a, "budget.periods", "fiscal_year", fyID, periodsAudit{Granularity: granShort, Periods: len(want)}); err != nil {
 		return nil, err
 	}
 	return s.Periods(ctx, tx, fyID)
@@ -332,10 +322,10 @@ func (s *Service) OpenPeriod(ctx context.Context, tx pgx.Tx, a engine.Actor, id 
 	if p.Status != "planning" {
 		return nil, engine.InvalidCode("validation.finance.period_not_planning", "status", "il periodo non è in pianificazione")
 	}
-	if _, err := tx.Exec(ctx, "update budget_periods set status = 'open' where id = $1", id); err != nil {
+	if err := allocsql.New(tx).OpenBudgetPeriod(ctx, id); err != nil {
 		return nil, err
 	}
-	if err := s.aud(ctx, tx, a, "budget.period.open", "budget_period", id, nil); err != nil {
+	if err := allocAudit(ctx, tx, a, "budget.period.open", "budget_period", id, nil); err != nil {
 		return nil, err
 	}
 	return s.period(ctx, tx, id)
@@ -343,8 +333,7 @@ func (s *Service) OpenPeriod(ctx context.Context, tx pgx.Tx, a engine.Actor, id 
 
 // lockPeriod blocca il periodo (serializza chi scrive sullo stesso albero) e lo restituisce.
 func (s *Service) lockPeriod(ctx context.Context, tx pgx.Tx, id string) (*Period, error) {
-	var ok bool
-	if err := tx.QueryRow(ctx, "select true from budget_periods where id::text = $1 for update", id).Scan(&ok); err != nil {
+	if _, err := allocsql.New(tx).LockBudgetPeriod(ctx, id); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}
@@ -426,35 +415,24 @@ type NodeBudget struct {
 	Restricted bool `json:"restricted,omitempty"`
 }
 
-const effLine = `(l.amount_cents
-	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))`
-
 // loadNodes legge i nodi di un periodo visibili all'attore (la RLS filtra), con lo stanziato.
 func (s *Service) loadNodes(ctx context.Context, tx pgx.Tx, periodID string) ([]*Node, error) {
-	rows, err := tx.Query(ctx, `
-		select a.id, a.period_id, a.parent_id, a.kind, a.org_unit_id, a.element_id,
-		       coalesce(u.name, `+engine.ConfName(ctx, "e", "nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' ')")+`, a.name, ''), not `+engine.ConfOK("e")+`,
-		       u.code, mg.display_name, a.nature, a.funding_source_id, a.cost_category_id, a.end_policy, `+engine.ConfText("e", "a.note")+`, a.archived,
-		       coalesce((select sum(m.amount_cents) from budget_movements m where m.allocation_id = a.id), 0)
-		from budget_allocations a
-		left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
-		left join members mg on mg.tenant_id = u.tenant_id and mg.id = u.manager_id
-		left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
-		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		where a.period_id::text = $1`, periodID)
+	rows, err := allocsql.New(tx).LoadNodes(ctx, allocsql.LoadNodesParams{PeriodID: periodID, HiddenLabel: engine.ConfLabel(ctx)})
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (*Node, error) {
-		n := &Node{}
-		err := r.Scan(&n.ID, &n.PeriodID, &n.ParentID, &n.Kind, &n.OrgUnitID, &n.ElementID, &n.Label, &n.Restricted, &n.UnitCode, &n.ManagerName,
-			&n.Nature, &n.FundingSourceID, &n.CostCategoryID, &n.EndPolicy, &n.Note, &n.Archived, &n.AllocatedCents)
+	out := make([]*Node, 0, len(rows))
+	for _, r := range rows {
+		n := &Node{ID: r.ID, PeriodID: r.PeriodID, ParentID: r.ParentID, Kind: r.Kind, OrgUnitID: r.OrgUnitID, ElementID: r.ElementID, Label: r.Label,
+			Restricted: r.Restricted, UnitCode: r.UnitCode, ManagerName: r.ManagerName, Nature: r.Nature, FundingSourceID: r.FundingSourceID,
+			CostCategoryID: r.CostCategoryID, EndPolicy: r.EndPolicy, Note: r.Note, Archived: r.Archived}
+		n.AllocatedCents = r.AllocatedCents
 		if n.Label == "" && n.Kind == "root" {
 			n.Label = "Plafond"
 		}
-		return n, err
-	})
+		out = append(out, n)
+	}
+	return out, nil
 }
 
 // forest ordina i nodi in visita (padre prima dei figli, figli per etichetta) e ne imposta
@@ -508,83 +486,36 @@ func (s *Service) computeNumbers(ctx context.Context, tx pgx.Tx, p *Period, node
 	for _, n := range nodes {
 		byID[n.ID] = n
 	}
+	q := allocsql.New(tx)
 	// Budget di progetto collegati: approvati correnti e previsioni, nei mesi del periodo.
-	rows, err := tx.Query(ctx, `
-		select b.allocation_id,
-		       coalesce(sum(`+effLine+`) filter (where b.kind <> 'forecast'), 0),
-		       coalesce(sum(`+effLine+`) filter (where b.kind = 'forecast'), 0)
-		from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-		where b.allocation_id in (select id from budget_allocations where period_id = $1) and b.status = 'approved'
-		  and (l.period is null or (l.period >= date_trunc('month', $2::date)::date and l.period <= $3))
-		group by b.allocation_id`, p.ID, p.start, p.end)
+	linked, err := q.NodeLinkedBudgets(ctx, allocsql.NodeLinkedBudgetsParams{PeriodID: p.ID, PeriodStart: p.start, PeriodEnd: p.end})
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var id string
-		var bud, fc int64
-		if err := rows.Scan(&id, &bud, &fc); err != nil {
-			rows.Close()
-			return nil, err
+	for _, r := range linked {
+		if n := byID[sqlval.Deref(r.AllocationID)]; n != nil {
+			n.ownBudget, n.ownForecast = r.ApprovedCents, r.ForecastCents
 		}
-		if n := byID[id]; n != nil {
-			n.ownBudget, n.ownForecast = bud, fc
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	// Budget inviati e non ancora decisi: il dato «in approvazione» del nodo.
-	rows, err = tx.Query(ctx, `
-		select b.allocation_id, coalesce(sum(l.amount_cents), 0)
-		from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-		where b.allocation_id in (select id from budget_allocations where period_id = $1) and b.status = 'submitted' and b.kind <> 'forecast'
-		  and (l.period is null or (l.period >= date_trunc('month', $2::date)::date and l.period <= $3))
-		group by b.allocation_id`, p.ID, p.start, p.end)
+	pending, err := q.NodePendingBudgets(ctx, allocsql.NodePendingBudgetsParams{PeriodID: p.ID, PeriodStart: p.start, PeriodEnd: p.end})
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var id string
-		var pend int64
-		if err := rows.Scan(&id, &pend); err != nil {
-			rows.Close()
-			return nil, err
+	for _, r := range pending {
+		if n := byID[sqlval.Deref(r.AllocationID)]; n != nil {
+			n.ownPending = r.PendingCents
 		}
-		if n := byID[id]; n != nil {
-			n.ownPending = pend
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	// Consuntivo e ordini: aggregati per mese, mai le singole voci.
-	rows, err = tx.Query(ctx, `
-		select a.id, coalesce(sum(r.amount_base_cents) filter (where r.kind = 'actual'), 0),
-		       coalesce(sum(r.amount_base_cents) filter (where r.kind = 'committed'), 0)
-		from budget_allocations a
-		join lateral finance_family(a.element_id) f(id) on true
-		join cost_rollups r on r.element_id = f.id and r.period >= date_trunc('month', $2::date)::date and r.period <= $3
-		where a.period_id = $1 and a.kind = 'element' group by a.id`, p.ID, p.start, p.end)
+	spent, err := q.NodeSpent(ctx, allocsql.NodeSpentParams{PeriodID: p.ID, PeriodStart: p.start, PeriodEnd: p.end})
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var id string
-		var act, ord int64
-		if err := rows.Scan(&id, &act, &ord); err != nil {
-			rows.Close()
-			return nil, err
+	for _, r := range spent {
+		if n := byID[r.ID]; n != nil {
+			n.ownSpent, n.ownOrders = r.SpentCents, r.OrdersCents
 		}
-		if n := byID[id]; n != nil {
-			n.ownSpent, n.ownOrders = act, ord
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	now := today()
 	total := p.end.Sub(p.start).Hours()/24 + 1
@@ -645,11 +576,7 @@ func (s *Service) scope(ctx context.Context, tx pgx.Tx, a engine.Actor) (*actorS
 	if a.MemberID == "" {
 		return sc, nil
 	}
-	rows, err := tx.Query(ctx, "select managed_org_units($1::uuid)", a.MemberID)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := allocsql.New(tx).ManagedOrgUnits(ctx, a.MemberID)
 	if err != nil {
 		return nil, err
 	}
@@ -735,45 +662,33 @@ func (s *Service) Tree(ctx context.Context, tx pgx.Tx, a engine.Actor, periodID 
 }
 
 func (s *Service) attachBudgets(ctx context.Context, tx pgx.Tx, p *Period, nodes []*Node) error {
-	rows, err := tx.Query(ctx, `select b.allocation_id, b.id, b.kind, b.version, b.status,
-		coalesce((select sum(`+effLine+`) from budget_lines l where l.budget_id = b.id
-		          and (l.period is null or (l.period >= date_trunc('month', $2::date)::date and l.period <= $3))), 0),
-		`+engine.ConfText("e", "coalesce(e.ref, '')")+`, `+engine.ConfText("e", "coalesce(e.title, '')")+`, not `+engine.ConfOK("e")+`
-		from budgets b
-		left join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
-		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		where b.allocation_id in (select id from budget_allocations where period_id = $1) and b.status <> 'superseded'
-		order by b.version`, p.ID, p.start, p.end)
+	rows, err := allocsql.New(tx).NodeBudgets(ctx, allocsql.NodeBudgetsParams{PeriodID: p.ID, PeriodStart: p.start, PeriodEnd: p.end})
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
 	byID := map[string]*Node{}
 	for _, n := range nodes {
 		byID[n.ID] = n
 	}
-	for rows.Next() {
-		var id string
-		var nb NodeBudget
-		if err := rows.Scan(&id, &nb.ID, &nb.Kind, &nb.Version, &nb.Status, &nb.TotalCents, &nb.ElementKey, &nb.ElementTitle, &nb.Restricted); err != nil {
-			return err
-		}
+	for _, r := range rows {
+		nb := NodeBudget{ID: r.ID, Kind: r.Kind, Version: int(r.Version), Status: r.Status, TotalCents: r.TotalCents, ElementKey: r.ElementKey,
+			ElementTitle: r.ElementTitle, Restricted: r.Restricted}
 		if nb.Status == "approved" && nb.Kind != "forecast" {
 			nb.CommittedCents = nb.TotalCents
 		}
-		if n := byID[id]; n != nil {
+		if n := byID[sqlval.Deref(r.AllocationID)]; n != nil {
 			n.Budgets = append(n.Budgets, nb)
 		}
 	}
-	return rows.Err()
+	return nil
 }
 
 func (s *Service) node(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) (*Node, error) {
-	var periodID string
-	if err := tx.QueryRow(ctx, "select period_id from budget_allocations where id::text = $1", id).Scan(&periodID); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.ErrNotFound
-		}
+	periodID, err := allocsql.New(tx).AllocationPeriodID(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, engine.ErrNotFound
+	}
+	if err != nil {
 		return nil, err
 	}
 	tree, err := s.Tree(ctx, tx, a, periodID)
@@ -816,35 +731,25 @@ type Movement struct {
 
 // Movements è la storia di un nodo, dal più vecchio, con il saldo progressivo.
 func (s *Service) Movements(ctx context.Context, tx pgx.Tx, id string) ([]Movement, error) {
-	var ok bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from budget_allocations where id::text = $1)", id).Scan(&ok); err != nil {
+	q := allocsql.New(tx)
+	ok, err := q.AllocationExists(ctx, id)
+	if err != nil {
 		return nil, err
 	}
 	if !ok {
 		return nil, engine.ErrNotFound
 	}
-	rows, err := tx.Query(ctx, `
-		select m.id, m.kind, m.amount_cents, m.counterpart_id,
-		       (select coalesce(u.name, `+engine.ConfName(ctx, "e", "nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' ')")+`, c.name)
-		        from budget_allocations c
-		        left join org_units u on u.tenant_id = c.tenant_id and u.id = c.org_unit_id
-		        left join elements e on e.tenant_id = c.tenant_id and e.id = c.element_id
-		        left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		        where c.id = m.counterpart_id),
-		       m.batch_id, m.closure_id, m.transfer_id, m.approval_request_id,
-		       case when exists (select 1 from budget_allocations c join elements e on e.tenant_id = c.tenant_id and e.id = c.element_id
-		                         where c.id in (m.allocation_id, m.counterpart_id) and not `+engine.ConfOK("e")+`) then '' else m.reason end, mm.display_name, m.created_at,
-		       (sum(m.amount_cents) over (order by m.created_at, m.id))::bigint
-		from budget_movements m left join members mm on mm.tenant_id = m.tenant_id and mm.id = m.created_by
-		where m.allocation_id::text = $1 order by m.created_at, m.id`, id)
+	rows, err := q.MovementList(ctx, allocsql.MovementListParams{AllocationID: id, HiddenLabel: engine.ConfLabel(ctx)})
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Movement])
-	if out == nil {
-		out = []Movement{}
+	out := make([]Movement, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Movement{ID: r.ID, Kind: r.Kind, AmountCents: r.AmountCents, CounterpartI: r.CounterpartID, Counterpart: r.Counterpart,
+			BatchID: r.BatchID, ClosureID: r.ClosureID, TransferID: r.TransferID, ApprovalID: r.ApprovalRequestID, Reason: r.Reason,
+			By: r.CreatedBy, CreatedAt: r.CreatedAt, BalanceCents: r.BalanceCents})
 	}
-	return out, err
+	return out, nil
 }
 
 type move struct {
@@ -858,12 +763,10 @@ func (s *Service) addMove(ctx context.Context, tx pgx.Tx, a engine.Actor, period
 	if m.amount == 0 {
 		return nil
 	}
-	_, err := tx.Exec(ctx, `insert into budget_movements (tenant_id, id, period_id, allocation_id, kind, amount_cents, counterpart_id, batch_id,
-		closure_id, transfer_id, approval_request_id, reason, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-		db.NewID(), periodID, m.alloc, m.kind, m.amount, sqlval.Nullable(m.counterpart), m.batch, sqlval.Nullable(m.closure), sqlval.Nullable(m.transfer),
-		sqlval.Nullable(m.approval), strings.TrimSpace(m.reason), sqlval.Nullable(a.MemberID))
-	return err
+	return allocsql.New(tx).AddMovement(ctx, allocsql.AddMovementParams{ID: db.NewID(), PeriodID: periodID, AllocationID: m.alloc, Kind: m.kind,
+		AmountCents: m.amount, CounterpartID: sqlval.OptionalString(m.counterpart), BatchID: m.batch, ClosureID: sqlval.OptionalString(m.closure),
+		TransferID: sqlval.OptionalString(m.transfer), ApprovalRequestID: sqlval.OptionalString(m.approval), Reason: strings.TrimSpace(m.reason),
+		CreatedBy: sqlval.OptionalString(a.MemberID)})
 }
 
 // verify controlla la regola dell'albero sui nodi toccati: importo non negativo, figli entro
@@ -875,49 +778,32 @@ func (s *Service) verify(ctx context.Context, tx pgx.Tx, ids ...string) error {
 }
 
 func (s *Service) verifyAll(ctx context.Context, tx pgx.Tx, ids ...string) error {
+	// I parametri dei messaggi tradotti restano mappe: ogni messaggio ha chiavi sue.
 	seen := map[string]bool{}
+	q := allocsql.New(tx)
+	hidden := engine.ConfLabel(ctx)
 	for _, id := range ids {
 		if seen[id] {
 			continue
 		}
 		seen[id] = true
-		var label string
-		var amount, kids int64
-		var parent *string
-		var parentLabel string
-		var parentAmount, parentKids int64
-		err := tx.QueryRow(ctx, `
-			select coalesce(u.name, `+engine.ConfName(ctx, "e", "nullif(coalesce(e.ref, ''), '')")+`, a.name, 'Plafond'), a.parent_id,
-			       coalesce((select sum(m.amount_cents) from budget_movements m where m.allocation_id = a.id), 0),
-			       coalesce((select sum(m.amount_cents) from budget_movements m join budget_allocations c on c.tenant_id = m.tenant_id and c.id = m.allocation_id
-			                 where c.parent_id = a.id), 0)
-			from budget_allocations a
-			left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
-			left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
-			left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-			where a.id = $1`, id).Scan(&label, &parent, &amount, &kids)
+		node, err := q.VerifyNode(ctx, allocsql.VerifyNodeParams{ID: id, HiddenLabel: hidden})
 		if err != nil {
 			return err
 		}
+		label, amount, kids := node.Label, node.AmountCents, node.ChildrenCents
 		if amount < 0 {
 			return engine.InvalidParams("validation.finance.allocation_negative", "amount_cents", map[string]any{"label": label}, "lo stanziamento di «%s» non può diventare negativo", label)
 		}
 		if kids > amount {
 			return engine.InvalidParams("validation.finance.children_exceed", "amount_cents", map[string]any{"label": label, "children": money(kids), "amount": money(amount)}, "«%s»: i figli (%s) supererebbero lo stanziamento (%s)", label, money(kids), money(amount))
 		}
-		if parent != nil {
-			if err := tx.QueryRow(ctx, `
-				select coalesce(u.name, `+engine.ConfName(ctx, "e", "nullif(coalesce(e.ref, ''), '')")+`, a.name, 'Plafond'),
-				       coalesce((select sum(m.amount_cents) from budget_movements m where m.allocation_id = a.id), 0),
-				       coalesce((select sum(m.amount_cents) from budget_movements m join budget_allocations c on c.tenant_id = m.tenant_id and c.id = m.allocation_id
-				                 where c.parent_id = a.id), 0)
-				from budget_allocations a
-				left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
-				left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
-				left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-				where a.id = $1`, *parent).Scan(&parentLabel, &parentAmount, &parentKids); err != nil {
+		if node.ParentID != nil {
+			parent, err := q.VerifyParent(ctx, allocsql.VerifyParentParams{ID: *node.ParentID, HiddenLabel: hidden})
+			if err != nil {
 				return err
 			}
+			parentLabel, parentAmount, parentKids := parent.Label, parent.AmountCents, parent.ChildrenCents
 			if parentKids > parentAmount {
 				return engine.InvalidParams("validation.finance.reserve_exceeded", "amount_cents", map[string]any{"excess": money(parentKids - parentAmount), "label": parentLabel, "allocated": money(parentAmount), "split": money(parentKids)}, "supera di %s la riserva di «%s» (stanziato %s, già ripartito %s)",
 					money(parentKids-parentAmount), parentLabel, money(parentAmount), money(parentKids))
@@ -969,15 +855,14 @@ func (s *Service) EnsureRoot(ctx context.Context, tx pgx.Tx, a engine.Actor, in 
 	if err != nil {
 		return nil, err
 	}
-	var id string
-	err = tx.QueryRow(ctx, "select id from budget_allocations where period_id = $1 and kind = 'root'", p.ID).Scan(&id)
+	q := allocsql.New(tx)
+	id, err := q.RootAllocation(ctx, p.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		id = db.NewID()
-		if _, err := tx.Exec(ctx, `insert into budget_allocations (tenant_id, id, period_id, kind, name, created_by)
-			values (app_tenant(), $1, $2, 'root', $3, $4)`, id, p.ID, "Plafond "+p.Name, sqlval.Nullable(a.MemberID)); err != nil {
+		if err := q.AddRootAllocation(ctx, allocsql.AddRootAllocationParams{ID: id, PeriodID: p.ID, Name: "Plafond " + p.Name, CreatedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 			return nil, err
 		}
-		if err := s.aud(ctx, tx, a, "budget.root.create", "budget_allocation", id, map[string]any{"period_id": p.ID}); err != nil {
+		if err := allocAudit(ctx, tx, a, "budget.root.create", "budget_allocation", id, periodIDAudit{PeriodID: p.ID}); err != nil {
 			return nil, err
 		}
 	} else if err != nil {
@@ -1006,9 +891,7 @@ type NodeInput struct {
 }
 
 func (s *Service) allocated(ctx context.Context, tx pgx.Tx, id string) (int64, error) {
-	var v int64
-	err := tx.QueryRow(ctx, "select coalesce(sum(amount_cents), 0) from budget_movements where allocation_id::text = $1", id).Scan(&v)
-	return v, err
+	return allocsql.New(tx).AllocatedSum(ctx, id)
 }
 
 // parentFor carica il padre e verifica che l'attore possa ripartire sotto di lui.
@@ -1067,8 +950,8 @@ func (s *Service) CreateNode(ctx context.Context, tx pgx.Tx, a engine.Actor, in 
 	if err := s.verify(ctx, tx, id, parent.ID); err != nil {
 		return nil, err
 	}
-	if err := s.aud(ctx, tx, a, "budget.node.create", "budget_allocation", id, map[string]any{"period_id": in.PeriodID, "parent_id": parent.ID,
-		"org_unit_id": in.OrgUnitID, "element_id": in.ElementID, "amount_cents": in.AmountCents}); err != nil {
+	if err := allocAudit(ctx, tx, a, "budget.node.create", "budget_allocation", id, nodeCreateAudit{PeriodID: in.PeriodID, ParentID: parent.ID,
+		OrgUnitID: in.OrgUnitID, ElementID: in.ElementID, AmountCents: in.AmountCents}); err != nil {
 		return nil, err
 	}
 	return s.node(ctx, tx, a, id)
@@ -1078,21 +961,22 @@ func (s *Service) CreateNode(ctx context.Context, tx pgx.Tx, a engine.Actor, in 
 // con l'organizzazione: un'unità si ripartisce sotto la radice o sotto una sua unità superiore.
 func (s *Service) insertNode(ctx context.Context, tx pgx.Tx, a engine.Actor, parent *Node, in NodeInput) (string, error) {
 	kind := "unit"
-	var unit, el any
+	var unit, el *string
+	q := allocsql.New(tx)
 	if in.ElementID != nil && *in.ElementID != "" {
 		kind = "element"
-		el = *in.ElementID
-		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from elements e where e.id::text = $1 and e.deleted_at is null and not e.is_draft and "+engine.ConfOK("e")+")", *in.ElementID).Scan(&ok); err != nil {
+		el = in.ElementID
+		ok, err := q.ElementAllocatable(ctx, *in.ElementID)
+		if err != nil {
 			return "", err
 		}
 		if !ok {
 			return "", engine.NotFound("element_id", "element", "elemento inesistente")
 		}
 	} else {
-		unit = *in.OrgUnitID
-		var archived bool
-		if err := tx.QueryRow(ctx, "select archived from org_units where id::text = $1", *in.OrgUnitID).Scan(&archived); err != nil {
+		unit = in.OrgUnitID
+		archived, err := q.OrgUnitArchived(ctx, *in.OrgUnitID)
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return "", engine.NotFound("org_unit_id", "unit", "unità inesistente")
 			}
@@ -1102,8 +986,8 @@ func (s *Service) insertNode(ctx context.Context, tx pgx.Tx, a engine.Actor, par
 			return "", engine.InvalidCode("validation.finance.unit_archived", "org_unit_id", "l'unità è archiviata")
 		}
 		if parent.Kind == "unit" {
-			var below bool
-			if err := tx.QueryRow(ctx, `select $2::uuid in (select org_subtree($1::uuid)) and $1::uuid <> $2::uuid`, *parent.OrgUnitID, *in.OrgUnitID).Scan(&below); err != nil {
+			below, err := q.OrgUnitBelow(ctx, allocsql.OrgUnitBelowParams{ParentUnit: *parent.OrgUnitID, Unit: *in.OrgUnitID})
+			if err != nil {
 				return "", err
 			}
 			if !below {
@@ -1112,10 +996,9 @@ func (s *Service) insertNode(ctx context.Context, tx pgx.Tx, a engine.Actor, par
 		}
 	}
 	id := db.NewID()
-	_, err := tx.Exec(ctx, `insert into budget_allocations (tenant_id, id, period_id, parent_id, kind, org_unit_id, element_id, nature, funding_source_id, cost_category_id, note, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		id, in.PeriodID, parent.ID, kind, unit, el, nullablePtr(in.Nature), nullablePtr(in.FundingSourceID), nullablePtr(in.CostCategoryID),
-		strings.TrimSpace(in.Note), sqlval.Nullable(a.MemberID))
+	err := q.AddAllocation(ctx, allocsql.AddAllocationParams{ID: id, PeriodID: in.PeriodID, ParentID: &parent.ID, Kind: kind, OrgUnitID: unit, ElementID: el,
+		Nature: presentOrNil(in.Nature), FundingSourceID: presentOrNil(in.FundingSourceID), CostCategoryID: presentOrNil(in.CostCategoryID),
+		Note: strings.TrimSpace(in.Note), CreatedBy: sqlval.OptionalString(a.MemberID)})
 	if err != nil {
 		if isUnique(err) {
 			return "", engine.Duplicate("org_unit_id", "esiste già un nodo per questo destinatario, natura e fonte nel periodo")
@@ -1141,14 +1024,14 @@ func (s *Service) setAmount(ctx context.Context, tx pgx.Tx, a engine.Actor, id s
 	if amount < 0 {
 		return 0, engine.InvalidCode("validation.not_negative", "amount_cents", "l'importo non può essere negativo")
 	}
-	var periodID, kind string
-	var parentID *string
-	if err := tx.QueryRow(ctx, "select period_id, kind, parent_id from budget_allocations where id::text = $1", id).Scan(&periodID, &kind, &parentID); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return 0, engine.ErrNotFound
-		}
+	head, err := allocsql.New(tx).AllocationHead(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, engine.ErrNotFound
+	}
+	if err != nil {
 		return 0, err
 	}
+	periodID, kind, parentID := head.PeriodID, head.Kind, head.ParentID
 	p, err := s.writablePeriod(ctx, tx, a, periodID)
 	if err != nil {
 		return 0, err
@@ -1192,8 +1075,8 @@ func (s *Service) setAmount(ctx context.Context, tx pgx.Tx, a engine.Actor, id s
 	}
 	mk, cp := MoveAdjust, ""
 	if kind == "root" {
-		var n int
-		if err := tx.QueryRow(ctx, "select count(*) from budget_movements where allocation_id::text = $1", id).Scan(&n); err != nil {
+		n, err := allocsql.New(tx).AllocationMovementCount(ctx, id)
+		if err != nil {
 			return 0, err
 		}
 		if n == 0 {
@@ -1220,19 +1103,13 @@ func (s *Service) setAmount(ctx context.Context, tx pgx.Tx, a engine.Actor, id s
 			return 0, err
 		}
 	}
-	return delta, s.aud(ctx, tx, a, "budget.node.amount", "budget_allocation", id, map[string]any{"from_cents": cur, "to_cents": amount, "kind": mk})
+	return delta, allocAudit(ctx, tx, a, "budget.node.amount", "budget_allocation", id, nodeAmountAudit{FromCents: cur, ToCents: amount, Kind: mk})
 }
 
 // syncEnvelope tiene il vecchio plafond dell'esercizio (envelope_cents, usato dalla
 // graduatoria) uguale alla somma delle radici dei suoi periodi.
 func (s *Service) syncEnvelope(ctx context.Context, tx pgx.Tx, fyID string) error {
-	_, err := tx.Exec(ctx, `update fiscal_years set envelope_cents = (
-		select coalesce(sum(m.amount_cents), 0) from budget_movements m join budget_allocations a on a.tenant_id = m.tenant_id and a.id = m.allocation_id
-		join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
-		where a.kind = 'root' and p.fiscal_year_id = fiscal_years.id)
-		where id = $1 and exists (select 1 from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
-		                          where a.kind = 'root' and p.fiscal_year_id = fiscal_years.id)`, fyID)
-	return err
+	return allocsql.New(tx).SyncEnvelope(ctx, fyID)
 }
 
 // NodePatch cambia i dati di un nodo che non sono importi.
@@ -1244,14 +1121,15 @@ type NodePatch struct {
 }
 
 func (s *Service) PatchNode(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, in NodePatch) (*Node, error) {
-	var periodID string
-	var parentID *string
-	if err := tx.QueryRow(ctx, "select period_id, parent_id from budget_allocations where id::text = $1", id).Scan(&periodID, &parentID); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.ErrNotFound
-		}
+	q := allocsql.New(tx)
+	parent, err := q.AllocationParent(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, engine.ErrNotFound
+	}
+	if err != nil {
 		return nil, err
 	}
+	periodID, parentID := parent.PeriodID, parent.ParentID
 	if _, err := s.writablePeriod(ctx, tx, a, periodID); err != nil {
 		return nil, err
 	}
@@ -1278,11 +1156,11 @@ func (s *Service) PatchNode(ctx context.Context, tx pgx.Tx, a engine.Actor, id s
 		if err != nil {
 			return nil, err
 		}
-		var kids, budgets int
-		if err := tx.QueryRow(ctx, `select (select count(*) from budget_allocations where parent_id = $1 and not archived),
-			(select count(*) from budgets where allocation_id = $1 and status <> 'superseded')`, id).Scan(&kids, &budgets); err != nil {
+		usage, err := q.AllocationUsage(ctx, id)
+		if err != nil {
 			return nil, err
 		}
+		kids, budgets := usage.Children, usage.Budgets
 		switch {
 		case n.Kind == "root":
 			return nil, engine.InvalidCode("validation.finance.root_not_archivable", "archived", "la radice non si archivia")
@@ -1294,32 +1172,32 @@ func (s *Service) PatchNode(ctx context.Context, tx pgx.Tx, a engine.Actor, id s
 			return nil, engine.InvalidCode("validation.finance.node_has_budgets", "archived", "ci sono budget di progetto che attingono dal nodo")
 		}
 	}
-	set := []string{}
-	args := []any{id}
-	add := func(col string, v any) {
-		args = append(args, v)
-		set = append(set, fmt.Sprintf("%s = $%d", col, len(args)))
-	}
+	patch := allocsql.PatchAllocationParams{ID: id}
+	fields := 0
 	if in.EndPolicy != nil {
-		add("end_policy", nullablePtr(in.EndPolicy))
+		patch.SetEndPolicy, patch.EndPolicy = true, presentOrNil(in.EndPolicy)
+		fields++
 	}
 	if in.Note != nil {
-		add("note", strings.TrimSpace(*in.Note))
+		patch.SetNote, patch.Note = true, strings.TrimSpace(*in.Note)
+		fields++
 	}
 	if in.Archived != nil {
-		add("archived", *in.Archived)
+		patch.SetArchived, patch.Archived = true, *in.Archived
+		fields++
 	}
 	if in.CostCategoryID != nil {
-		add("cost_category_id", nullablePtr(in.CostCategoryID))
+		patch.SetCostCategory, patch.CostCategoryID = true, presentOrNil(in.CostCategoryID)
+		fields++
 	}
-	if len(set) > 0 {
-		if _, err := tx.Exec(ctx, "update budget_allocations set "+strings.Join(set, ", ")+" where id::text = $1", args...); err != nil {
+	if fields > 0 {
+		if err := q.PatchAllocation(ctx, patch); err != nil {
 			if strings.Contains(err.Error(), "23503") {
 				return nil, engine.NotFound("cost_category_id", "", "categoria inesistente")
 			}
 			return nil, err
 		}
-		if err := s.aud(ctx, tx, a, "budget.node.update", "budget_allocation", id, map[string]any{"fields": len(set)}); err != nil {
+		if err := allocAudit(ctx, tx, a, "budget.node.update", "budget_allocation", id, nodeFieldsAudit{Fields: fields}); err != nil {
 			return nil, err
 		}
 	}
@@ -1334,15 +1212,16 @@ func (s *Service) PatchNode(ctx context.Context, tx pgx.Tx, a engine.Actor, id s
 // (sponsor, organo) e non vede gli stanziamenti ma deve poterli impegnare o spostare.
 // L'azione è già autorizzata dall'approvazione; il valore precedente viene ripristinato.
 func withFinance(ctx context.Context, tx pgx.Tx, fn func() error) error {
-	var prev string
-	if err := tx.QueryRow(ctx, "select coalesce(current_setting('app.finance', true), '')").Scan(&prev); err != nil {
+	q := allocsql.New(tx)
+	prev, err := q.FinanceVisibility(ctx)
+	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "select set_config('app.finance', 'on', true)"); err != nil {
+	if err := q.SetFinanceVisibility(ctx, "on"); err != nil {
 		return err
 	}
-	err := fn()
-	if _, e2 := tx.Exec(ctx, "select set_config('app.finance', $1, true)", prev); e2 != nil && err == nil {
+	err = fn()
+	if e2 := q.SetFinanceVisibility(ctx, prev); e2 != nil && err == nil {
 		err = e2
 	}
 	return err
@@ -1353,17 +1232,12 @@ func withFinance(ctx context.Context, tx pgx.Tx, fn func() error) error {
 // all'approvazione, con il periodo bloccato.
 func (s *Service) commitCheck(ctx context.Context, tx pgx.Tx, budgetID, allocID string) error {
 	return withFinance(ctx, tx, func() error {
-		var periodID string
-		var ps, pe time.Time
-		var label string
-		if err := tx.QueryRow(ctx, `select p.id, p.start_date, p.end_date, coalesce(u.name, `+engine.ConfName(ctx, "e", "nullif(coalesce(e.ref, ''), '')")+`, nullif(a.name, ''), 'Plafond')
-			from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
-			left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
-			left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
-			left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-			where a.id = $1`, allocID).Scan(&periodID, &ps, &pe, &label); err != nil {
+		q := allocsql.New(tx)
+		head, err := q.AllocationForCommit(ctx, allocsql.AllocationForCommitParams{AllocationID: allocID, HiddenLabel: engine.ConfLabel(ctx)})
+		if err != nil {
 			return engine.NotFound("allocation_id", "", "stanziamento inesistente")
 		}
+		periodID, ps, pe, label := head.ID, head.StartDate, head.EndDate, head.Label
 		if _, err := s.lockPeriod(ctx, tx, periodID); err != nil {
 			return err
 		}
@@ -1377,19 +1251,13 @@ func (s *Service) commitCheck(ctx context.Context, tx pgx.Tx, budgetID, allocID 
 			return err
 		}
 		allocated -= distributed
-		var others, mine int64
-		if err := tx.QueryRow(ctx, `select
-			coalesce((select sum(`+effLine+`) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-			          where b.allocation_id = $1 and b.status = 'approved' and b.kind <> 'forecast' and b.id <> $2
-			            and not exists (select 1 from budgets me where me.id = $2 and me.element_id = b.element_id and me.fiscal_year_id = b.fiscal_year_id)
-			            and (l.period is null or (l.period >= date_trunc('month', $3::date)::date and l.period <= $4))), 0),
-			coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = $2
-			          and (l.period is null or (l.period >= date_trunc('month', $3::date)::date and l.period <= $4))), 0)`,
-			allocID, budgetID, ps, pe).Scan(&others, &mine); err != nil {
+		sums, err := q.CommitTotals(ctx, allocsql.CommitTotalsParams{AllocationID: &allocID, BudgetID: budgetID, PeriodStart: ps, PeriodEnd: pe})
+		if err != nil {
 			return err
 		}
-		var forecast bool
-		if err := tx.QueryRow(ctx, "select kind = 'forecast' from budgets where id = $1", budgetID).Scan(&forecast); err != nil {
+		others, mine := sums.Others, sums.Mine
+		forecast, err := q.BudgetIsForecast(ctx, budgetID)
+		if err != nil {
 			return err
 		}
 		if forecast {
@@ -1405,10 +1273,7 @@ func (s *Service) commitCheck(ctx context.Context, tx pgx.Tx, budgetID, allocID 
 
 // distributed: quanto del nodo è già ripartito ai suoi figli.
 func (s *Service) distributed(ctx context.Context, tx pgx.Tx, id string) (int64, error) {
-	var v int64
-	err := tx.QueryRow(ctx, `select coalesce(sum(m.amount_cents), 0) from budget_movements m
-		join budget_allocations c on c.tenant_id = m.tenant_id and c.id = m.allocation_id where c.parent_id::text = $1`, id).Scan(&v)
-	return v, err
+	return allocsql.New(tx).DistributedSum(ctx, id)
 }
 
 // allocationProposal: il nodo che un budget nuovo propone, o il perché non ce n'è.
@@ -1424,26 +1289,21 @@ type allocationProposal struct {
 func (s *Service) proposeAllocation(ctx context.Context, tx pgx.Tx, elementID, fyID string) (*allocationProposal, error) {
 	p := &allocationProposal{}
 	err := withFinance(ctx, tx, func() error {
-		var unit *string
-		if err := tx.QueryRow(ctx, "select requesting_unit_id::text from ext_demand where element_id::text = $1", elementID).Scan(&unit); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		q := allocsql.New(tx)
+		unit, err := q.RequestingUnit(ctx, elementID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 		if unit == nil {
 			p.Reason = "no_unit"
 			return nil
 		}
-		err := tx.QueryRow(ctx, `with recursive chain(id, parent_id, depth) as (
-				select o.id, o.parent_id, 0 from org_units o where o.id::text = $1
-				union all select o.id, o.parent_id, c.depth + 1 from org_units o join chain c on o.id = c.parent_id)
-			select a.id::text, u.name
-			from chain c join org_units u on u.id = c.id
-			join budget_allocations a on a.org_unit_id = c.id and a.kind = 'unit' and not a.archived
-			join budget_periods bp on bp.tenant_id = a.tenant_id and bp.id = a.period_id and bp.fiscal_year_id::text = $2 and bp.status <> 'closed'
-			order by c.depth, bp.start_date limit 1`, *unit, fyID).Scan(&p.AllocationID, &p.Label)
+		node, err := q.ProposedAllocation(ctx, allocsql.ProposedAllocationParams{Unit: *unit, FiscalYear: fyID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			p.Reason = "no_node"
 			return nil
 		}
+		p.AllocationID, p.Label = node.ID, node.Name
 		return err
 	})
 	return p, err
@@ -1454,21 +1314,23 @@ func (s *Service) SetBudgetAllocation(ctx context.Context, tx pgx.Tx, a engine.A
 	if err := requireWrite(a); err != nil {
 		return err
 	}
-	var elementID, fyID, status string
-	if err := tx.QueryRow(ctx, "select element_id, fiscal_year_id, status from budgets where id::text = $1 for update", budgetID).Scan(&elementID, &fyID, &status); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return engine.ErrNotFound
-		}
+	q := allocsql.New(tx)
+	link, err := q.BudgetForLink(ctx, budgetID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.ErrNotFound
+	}
+	if err != nil {
 		return err
 	}
+	elementID, fyID, status := link.ElementID, link.FiscalYearID, link.Status
 	if status == "superseded" {
 		return engine.InvalidCode("validation.finance.version_superseded", "status", "la versione è stata sostituita")
 	}
 	if allocID == nil || *allocID == "" {
-		if _, err := tx.Exec(ctx, "update budgets set allocation_id = null, allocation_auto = false, allocation_declined = true where id::text = $1", budgetID); err != nil {
+		if err := q.UnlinkBudgetAllocation(ctx, budgetID); err != nil {
 			return err
 		}
-		return s.aud(ctx, tx, a, "budget.allocation.unlink", "budget", budgetID, nil)
+		return allocAudit(ctx, tx, a, "budget.allocation.unlink", "budget", budgetID, nil)
 	}
 	if err := s.checkAllocationLink(ctx, tx, *allocID, elementID, fyID); err != nil {
 		return err
@@ -1478,18 +1340,16 @@ func (s *Service) SetBudgetAllocation(ctx context.Context, tx pgx.Tx, a engine.A
 			return err
 		}
 	}
-	if _, err := tx.Exec(ctx, "update budgets set allocation_id = $2, allocation_auto = false where id::text = $1", budgetID, *allocID); err != nil {
+	if err := q.LinkBudgetAllocation(ctx, allocsql.LinkBudgetAllocationParams{AllocationID: allocID, BudgetID: budgetID}); err != nil {
 		return err
 	}
-	return s.aud(ctx, tx, a, "budget.allocation.link", "budget", budgetID, map[string]any{"allocation_id": *allocID})
+	return allocAudit(ctx, tx, a, "budget.allocation.link", "budget", budgetID, allocationLinkAudit{AllocationID: *allocID})
 }
 
 // checkAllocationLink: il nodo è dell'elemento del budget e di un periodo dello stesso esercizio.
 func (s *Service) checkAllocationLink(ctx context.Context, tx pgx.Tx, allocID, elementID, fyID string) error {
-	var ok bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
-		where a.id::text = $1 and p.fiscal_year_id::text = $3
-		  and ((a.kind = 'element' and a.element_id::text = $2) or (a.kind = 'unit' and not a.archived)))`, allocID, elementID, fyID).Scan(&ok); err != nil {
+	ok, err := allocsql.New(tx).AllocationLinkAllowed(ctx, allocsql.AllocationLinkAllowedParams{AllocationID: allocID, FiscalYearID: fyID, ElementID: elementID})
+	if err != nil {
 		return err
 	}
 	if !ok {
@@ -1553,69 +1413,41 @@ type ElementAllocationQuery struct {
 // non chiusi (salvo quello già collegato), con percorso, disponibile e quanto ne userebbe il budget.
 func (s *Service) ElementAllocations(ctx context.Context, tx pgx.Tx, q ElementAllocationQuery) (*ElementAllocationsResult, error) {
 	var elementID string
+	sq := allocsql.New(tx)
 	if q.Element != "" {
-		err := tx.QueryRow(ctx, `select e.id::text from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-			where (e.id::text = $1 or e.id = element_ref_id($1)) and `+engine.ConfOK("e"), q.Element).Scan(&elementID)
+		id, err := sq.ElementByRef(ctx, q.Element)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
+		elementID = id
 	}
 	res := &ElementAllocationsResult{Items: []ElementAllocation{}}
 	var linked *string
 	if q.BudgetID != "" {
-		if err := tx.QueryRow(ctx, `select b.allocation_id::text, b.element_id::text, b.fiscal_year_id::text
-			from budgets b join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
-			where b.id::text = $1 and `+engine.ConfOK("e"), q.BudgetID).Scan(&linked, &elementID, &q.FiscalYear); err != nil {
+		link, err := sq.BudgetAllocationLink(ctx, q.BudgetID)
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, engine.ErrNotFound
 			}
 			return nil, err
 		}
+		linked, elementID, q.FiscalYear = link.AllocationID, link.ElementID, link.FiscalYearID
 		res.LinkedID = linked
 	}
 	if elementID == "" {
 		return res, nil
 	}
-	rows, err := tx.Query(ctx, `with recursive chain(id, parent_id, depth) as (
-			select o.id, o.parent_id, 0 from org_units o
-			 where o.id = (select d.requesting_unit_id from ext_demand d where d.element_id::text = $1)
-			union all select o.id, o.parent_id, c.depth + 1 from org_units o join chain c on o.id = c.parent_id)
-		select a.id::text, p.id::text, p.name, coalesce((select sum(m.amount_cents) from budget_movements m where m.allocation_id = a.id), 0),
-			f.name, f.id::text, p.status, p.start_date, p.end_date,
-			coalesce((select sum(`+effLine+`) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-			          where b.allocation_id = a.id and b.status = 'approved' and b.kind <> 'forecast' and b.id::text <> $3
-			            and not exists (select 1 from budgets me where me.id::text = $3 and me.element_id = b.element_id and me.fiscal_year_id = b.fiscal_year_id)
-			            and (l.period is null or (l.period >= date_trunc('month', p.start_date)::date and l.period <= p.end_date))), 0),
-			coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id::text = $3
-			          and (l.period is null or (l.period >= date_trunc('month', p.start_date)::date and l.period <= p.end_date))), 0),
-			a.id::text = $4, a.kind, coalesce(u.name, ''),
-			coalesce((select sum(m.amount_cents) from budget_movements m join budget_allocations c on c.tenant_id = m.tenant_id and c.id = m.allocation_id
-			          where c.parent_id = a.id), 0),
-			coalesce((select c.depth from chain c where c.id = a.org_unit_id), -1),
-			coalesce((select sum(`+effLine+`) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-			          where b.allocation_id = a.id and b.status = 'submitted' and b.kind <> 'forecast' and b.id::text <> $3
-			            and not exists (select 1 from budgets me where me.id::text = $3 and me.element_id = b.element_id and me.fiscal_year_id = b.fiscal_year_id)
-			            and (l.period is null or (l.period >= date_trunc('month', p.start_date)::date and l.period <= p.end_date))), 0)
-		from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
-		join fiscal_years f on f.tenant_id = p.tenant_id and f.id = p.fiscal_year_id
-		left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
-		where (a.element_id::text = $1 or (a.kind = 'unit' and a.org_unit_id in (select id from chain)))
-		  and ($2 = '' or f.id::text = $2) and (a.id::text = $4 or (not a.archived and p.status <> 'closed'))
-		order by (a.kind = 'unit'), coalesce((select c.depth from chain c where c.id = a.org_unit_id), 0), p.start_date`, elementID, q.FiscalYear, q.BudgetID, sqlval.Deref(linked))
+	rows, err := sq.ElementAllocationOptions(ctx, allocsql.ElementAllocationOptionsParams{ElementID: elementID, FiscalYear: q.FiscalYear,
+		BudgetID: q.BudgetID, LinkedID: sqlval.Deref(linked)})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	bestDepth := -1
-	for rows.Next() {
-		var o ElementAllocation
-		var ps, pe time.Time
-		var depth int
-		if err := rows.Scan(&o.ID, &o.PeriodID, &o.Period, &o.Allocated, &o.FiscalYear, &o.FiscalYearI, &o.PeriodStatus, &ps, &pe, &o.Others, &o.Mine, &o.Linked,
-			&o.Kind, &o.Label, &o.Distributed, &depth, &o.Pending); err != nil {
-			return nil, err
-		}
-		o.StartDate, o.EndDate = ps.Format("2006-01-02"), pe.Format("2006-01-02")
+	for _, r := range rows {
+		o := ElementAllocation{ID: r.ID, PeriodID: r.PeriodID, Period: r.Period, Allocated: r.AllocatedCents, FiscalYear: r.FiscalYear,
+			FiscalYearI: r.FiscalYearID, PeriodStatus: r.PeriodStatus, StartDate: r.StartDate.Format(time.DateOnly), EndDate: r.EndDate.Format(time.DateOnly),
+			Others: r.OthersCents, Pending: r.PendingCents, Mine: r.MineCents, Linked: r.Linked, Kind: r.Kind, Label: r.Label, Distributed: r.DistributedCents}
+		depth := int(r.Depth)
 		o.Available = o.Allocated - o.Distributed - o.Others
 		// Il nodo proposto: quello dell'unità più vicina alla richiesta (a parità, il primo periodo non chiuso).
 		if o.Kind == "unit" && o.PeriodStatus != "closed" && (bestDepth < 0 || depth < bestDepth) {
@@ -1627,10 +1459,6 @@ func (s *Service) ElementAllocations(ctx context.Context, tx pgx.Tx, q ElementAl
 		}
 		res.Items = append(res.Items, o)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	rows.Close()
 	for i := range res.Items {
 		path, err := s.nodePath(ctx, tx, res.Items[i].ID)
 		if err != nil {
@@ -1646,8 +1474,8 @@ func (s *Service) ElementAllocations(ctx context.Context, tx pgx.Tx, q ElementAl
 				proposed = &res.Items[i]
 			}
 		}
-		var unit *string
-		if err := tx.QueryRow(ctx, "select requesting_unit_id::text from ext_demand where element_id::text = $1", elementID).Scan(&unit); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		unit, err := sq.RequestingUnit(ctx, elementID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
 		switch {
@@ -1660,9 +1488,11 @@ func (s *Service) ElementAllocations(ctx context.Context, tx pgx.Tx, q ElementAl
 		}
 	}
 	if q.BudgetID != "" {
-		if err := tx.QueryRow(ctx, "select allocation_auto from budgets where id::text = $1", q.BudgetID).Scan(&res.Auto); err != nil {
+		auto, err := sq.BudgetAllocationAuto(ctx, q.BudgetID)
+		if err != nil {
 			return nil, err
 		}
+		res.Auto = auto
 	}
 	if linked != nil {
 		res.LinkedHidden = true
@@ -1677,24 +1507,11 @@ func (s *Service) ElementAllocations(ctx context.Context, tx pgx.Tx, q ElementAl
 
 // nodePath: i nomi degli antenati del nodo, dalla radice; ci si ferma al primo che la RLS nasconde.
 func (s *Service) nodePath(ctx context.Context, tx pgx.Tx, id string) ([]string, error) {
-	rows, err := tx.Query(ctx, `with recursive up as (
-			select a.id, a.parent_id, 0 as lvl from budget_allocations a where a.id::text = $1
-			union all select p.id, p.parent_id, up.lvl + 1 from up join budget_allocations p on p.id = up.parent_id
-		)
-		select case when a.kind = 'root' then 'Plafond' else coalesce(u.name, `+engine.ConfName(ctx, "e", "nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' ')")+`, a.name, '') end
-		from up join budget_allocations a on a.id = up.id
-		left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
-		left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
-		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		where up.lvl > 0 order by up.lvl desc`, id)
+	out, err := allocsql.New(tx).NodePath(ctx, allocsql.NodePathParams{ID: id, HiddenLabel: engine.ConfLabel(ctx)})
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if out == nil {
-		out = []string{}
-	}
-	return out, err
+	return out, nil
 }
 
 // YearOfPeriod: i numeri del plafond dell'esercizio del periodo e i budget approvati senza area; per chi scrive o legge la finanza.

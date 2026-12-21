@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/finance/internal/structuresql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -84,33 +85,22 @@ func (s *Service) OrgUnits(ctx context.Context, tx pgx.Tx, q string, limit int, 
 		limit = 500
 	}
 	q = strings.ToLower(strings.TrimSpace(q))
-	rows, err := tx.Query(ctx, `
-		with recursive t(id, depth, sort, path) as (
-			select u.id, 0, array[lower(u.name) || u.id::text], u.name::text from org_units u where u.parent_id is null
-			union all
-			select c.id, t.depth + 1, t.sort || (lower(c.name) || c.id::text), t.path || ' › ' || c.name
-			from org_units c join t on c.parent_id = t.id
-		)
-		select u.id, u.name, u.parent_id, u.kind, u.code, u.manager_id,
-               m.display_name,
-               u.archived, t.depth, t.path,
-		       (select count(*) from (select x.member_id from unit_members x where x.unit_id = u.id union select u.manager_id where u.manager_id is not null) p),
-		       (select count(*) from org_units c where c.parent_id = u.id and ($3 or not c.archived)),
-		       u.expires_on::text, u.visibility, u.member_role_id::text, mr.name
-		from t join org_units u on u.id = t.id
-		left join members m on m.tenant_id = u.tenant_id and m.id = u.manager_id
-		left join roles mr on mr.tenant_id = u.tenant_id and mr.id = u.member_role_id
-		where ($3 or not u.archived)
-		  and ($1 = '' or lower(u.name) like '%' || $1 || '%' or lower(coalesce(u.code, '')) like '%' || $1 || '%')
-		order by t.sort limit $2`, q, limit, includeArchived)
+	rows, err := structuresql.New(tx).OrgUnits(ctx, structuresql.OrgUnitsParams{IncludeArchived: includeArchived, Q: q, MaxRows: int32(limit)})
 	if err != nil {
-		return nil, err
+		return []OrgUnit{}, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[OrgUnit])
-	if out == nil {
-		out = []OrgUnit{}
+	out := make([]OrgUnit, 0, len(rows))
+	for _, r := range rows {
+		u := OrgUnit{ID: r.ID, Name: r.Name, ParentID: r.ParentID, Kind: r.Kind, Code: r.Code, ManagerID: r.ManagerID, ManagerName: r.ManagerName,
+			Archived: r.Archived, Depth: int(r.Depth), Path: r.Path, Members: int(r.Members), Children: int(r.Children), Visibility: r.Visibility,
+			MemberRoleID: r.MemberRoleID, MemberRoleName: r.MemberRoleName}
+		if r.ExpiresOn != nil {
+			v := r.ExpiresOn.Format(time.DateOnly)
+			u.ExpiresOn = &v
+		}
+		out = append(out, u)
 	}
-	return out, err
+	return out, nil
 }
 
 func (s *Service) orgUnit(ctx context.Context, tx pgx.Tx, id string) (*OrgUnit, error) {
@@ -173,8 +163,8 @@ func (in *OrgUnitInput) clean() error {
 }
 
 func (s *Service) checkMember(ctx context.Context, tx pgx.Tx, id, field string) error {
-	var ok bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from members where id::text = $1 and status = 'active')", id).Scan(&ok); err != nil {
+	ok, err := structuresql.New(tx).ActiveMemberExists(ctx, id)
+	if err != nil {
 		return err
 	}
 	if !ok {
@@ -186,8 +176,8 @@ func (s *Service) checkMember(ctx context.Context, tx pgx.Tx, id, field string) 
 // checkUnit verifica che l'unità esista e non sia un fornitore: un fornitore sta nell'albero ma si gestisce
 // nella sua scheda (persone esterne, affidamenti), quindi qui non si sposta, non si modifica e non fa da padre.
 func (s *Service) checkUnit(ctx context.Context, tx pgx.Tx, id, field string) error {
-	var kind string
-	if err := tx.QueryRow(ctx, "select kind from org_units where id::text = $1", id).Scan(&kind); err != nil {
+	kind, err := structuresql.New(tx).UnitKind(ctx, id)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return engine.NotFound(field, "unit", "unità inesistente")
 		}
@@ -214,33 +204,31 @@ func (s *Service) CreateOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 	if in.Kind != nil {
 		kind = *in.Kind
 	}
-	var parent any
+	var parent, manager *string
 	if in.ParentID != nil && *in.ParentID != "" {
 		if err := s.checkUnit(ctx, tx, *in.ParentID, "parent_id"); err != nil {
 			return nil, err
 		}
-		parent = *in.ParentID
+		parent = in.ParentID
 	}
-	var manager any
 	if in.ManagerID != nil && *in.ManagerID != "" {
 		if err := s.checkMember(ctx, tx, *in.ManagerID, "manager_id"); err != nil {
 			return nil, err
 		}
-		manager = *in.ManagerID
+		manager = in.ManagerID
 	}
 	if in.ExpiresOn != nil && *in.ExpiresOn != "" && kind != "program" {
 		return nil, engine.InvalidValue("expires_on", "la scadenza vale solo per i programmi")
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into org_units (tenant_id, id, name, parent_id, kind, code, manager_id, expires_on)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, nullif($7, '')::date)`, id, *in.Name, parent, kind, nullablePtr(in.Code), manager,
-		sqlval.Deref(in.ExpiresOn)); err != nil {
+	if err := structuresql.New(tx).InsertOrgUnit(ctx, structuresql.InsertOrgUnitParams{ID: id, Name: *in.Name, ParentID: parent, Kind: kind,
+		Code: emptyToNil(in.Code), ManagerID: manager, ExpiresOn: sqlval.Deref(in.ExpiresOn)}); err != nil {
 		if isUnique(err) {
 			return nil, engine.Duplicate("code", "il codice è già usato da un'altra unità")
 		}
 		return nil, err
 	}
-	if err := s.aud(ctx, tx, a, "org.unit.create", "org_unit", id, map[string]any{"parent_id": parent, "kind": kind}); err != nil {
+	if err := s.audTyped(ctx, tx, a, "org.unit.create", "org_unit", id, orgUnitCreateAudit{ParentID: parent, Kind: kind}); err != nil {
 		return nil, err
 	}
 	return s.orgUnit(ctx, tx, id)
@@ -255,8 +243,9 @@ func (s *Service) UpdateOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 	if err := in.clean(); err != nil {
 		return nil, err
 	}
-	var curKind string
-	if err := tx.QueryRow(ctx, "select kind from org_units where id::text = $1 for update", id).Scan(&curKind); err != nil {
+	q := structuresql.New(tx)
+	curKind, err := q.LockUnitKind(ctx, id)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}
@@ -281,50 +270,44 @@ func (s *Service) UpdateOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 		}
 	}
 	if in.Archived != nil && *in.Archived {
-		var kids int
-		if err := tx.QueryRow(ctx, "select count(*) from org_units where parent_id::text = $1 and not archived", id).Scan(&kids); err != nil {
+		kids, err := q.CountActiveChildren(ctx, &id)
+		if err != nil {
 			return nil, err
 		}
 		if kids > 0 {
-			return nil, engine.InvalidParams("validation.finance.unit_has_children", "archived", map[string]any{"n": kids}, "archivia prima le unità che stanno sotto (%d)", kids)
+			return nil, engine.InvalidParams("validation.finance.unit_has_children", "archived", map[string]any{"n": int(kids)}, "archivia prima le unità che stanno sotto (%d)", kids)
 		}
 	}
-	set := []string{}
-	args := []any{id}
-	add := func(col string, v any) {
-		args = append(args, v)
-		set = append(set, fmt.Sprintf("%s = $%d", col, len(args)))
-	}
+	patch := structuresql.PatchOrgUnitParams{ID: id}
 	if in.Name != nil {
-		add("name", *in.Name)
+		patch.SetName, patch.NewName = true, *in.Name
 	}
 	if in.Kind != nil {
-		add("kind", *in.Kind)
+		patch.SetKind, patch.NewKind = true, *in.Kind
 	}
 	if in.Code != nil {
-		add("code", nullablePtr(in.Code))
+		patch.SetCode, patch.NewCode = true, emptyToNil(in.Code)
 	}
 	if in.ManagerID != nil {
-		add("manager_id", nullablePtr(in.ManagerID))
+		patch.SetManager, patch.NewManagerID = true, emptyToNil(in.ManagerID)
 	}
 	if in.Archived != nil {
-		add("archived", *in.Archived)
+		patch.SetArchived, patch.NewArchived = true, *in.Archived
 	}
 	if in.ExpiresOn != nil {
-		args = append(args, *in.ExpiresOn)
-		set = append(set, fmt.Sprintf("expires_on = nullif($%d, '')::date", len(args)))
+		patch.SetExpires, patch.NewExpiresOn = true, *in.ExpiresOn
 	}
-	if err := unitAccessFields(ctx, tx, in, add); err != nil {
+	if err := unitAccessFields(ctx, tx, in, &patch); err != nil {
 		return nil, err
 	}
-	if len(set) > 0 {
-		if _, err := tx.Exec(ctx, "update org_units set "+strings.Join(set, ", ")+" where id::text = $1", args...); err != nil {
+	if n := patchedFields(patch); n > 0 {
+		if err := q.PatchOrgUnit(ctx, patch); err != nil {
 			if isUnique(err) {
 				return nil, engine.Duplicate("code", "il codice è già usato da un'altra unità")
 			}
 			return nil, err
 		}
-		if err := s.aud(ctx, tx, a, "org.unit.update", "org_unit", id, map[string]any{"fields": len(set)}); err != nil {
+		if err := s.audTyped(ctx, tx, a, "org.unit.update", "org_unit", id, orgUnitUpdateAudit{Fields: n}); err != nil {
 			return nil, err
 		}
 	}
@@ -333,26 +316,26 @@ func (s *Service) UpdateOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 
 // unitAccessFields aggiunge all'aggiornamento visibilità e ruolo d'appartenenza. Il ruolo
 // d'appartenenza è un ruolo che vale su un'unità, mai d'amministrazione o di gestione degli accessi.
-func unitAccessFields(ctx context.Context, tx pgx.Tx, in OrgUnitInput, add func(string, any)) error {
+func unitAccessFields(ctx context.Context, tx pgx.Tx, in OrgUnitInput, patch *structuresql.PatchOrgUnitParams) error {
 	if in.Visibility != nil {
-		add("visibility", *in.Visibility)
+		patch.SetVisibility, patch.NewVisibility = true, *in.Visibility
 	}
 	if in.MemberRoleID == nil {
 		return nil
 	}
+	patch.SetMemberRole = true
 	if *in.MemberRoleID == "" {
-		add("member_role_id", nil)
+		patch.NewMemberRoleID = nil
 		return nil
 	}
-	var ok bool
-	if err := tx.QueryRow(ctx, `select exists (select from roles where id::text = $1 and 'unit' = any(scopes)
-		and not permissions && array['*', 'tenant.admin', 'access.review', 'access.import'])`, *in.MemberRoleID).Scan(&ok); err != nil {
+	ok, err := structuresql.New(tx).UnitRoleAllowed(ctx, *in.MemberRoleID)
+	if err != nil {
 		return err
 	}
 	if !ok {
 		return engine.InvalidValue("member_role_id", "questo ruolo non vale su un'unità")
 	}
-	add("member_role_id", *in.MemberRoleID)
+	patch.NewMemberRoleID = in.MemberRoleID
 	return nil
 }
 
@@ -365,24 +348,25 @@ func (s *Service) MoveOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, id
 	if err := s.checkUnit(ctx, tx, id, "id"); err != nil {
 		return nil, err
 	}
-	var parent any
+	q := structuresql.New(tx)
+	var parent *string
 	if parentID != "" {
 		if err := s.checkUnit(ctx, tx, parentID, "parent_id"); err != nil {
 			return nil, err
 		}
-		var cycle bool
-		if err := tx.QueryRow(ctx, "select $2::uuid in (select org_subtree($1::uuid))", id, parentID).Scan(&cycle); err != nil {
+		cycle, err := q.UnitInSubtree(ctx, structuresql.UnitInSubtreeParams{Candidate: parentID, Root: id})
+		if err != nil {
 			return nil, err
 		}
-		if cycle {
+		if cycle != nil && *cycle {
 			return nil, engine.InvalidCode("validation.finance.unit_move_into_self", "parent_id", "non si può spostare un'unità sotto sé stessa o sotto una delle sue unità")
 		}
-		parent = parentID
+		parent = &parentID
 	}
-	if _, err := tx.Exec(ctx, "update org_units set parent_id = $2 where id::text = $1", id, parent); err != nil {
+	if err := q.MoveOrgUnit(ctx, structuresql.MoveOrgUnitParams{ID: id, ParentID: parent}); err != nil {
 		return nil, err
 	}
-	if err := s.aud(ctx, tx, a, "org.unit.move", "org_unit", id, map[string]any{"parent_id": parent}); err != nil {
+	if err := s.audTyped(ctx, tx, a, "org.unit.move", "org_unit", id, orgUnitMoveAudit{ParentID: parent}); err != nil {
 		return nil, err
 	}
 	return s.orgUnit(ctx, tx, id)
@@ -400,29 +384,15 @@ type OrgMember struct {
 }
 
 func (s *Service) OrgUnitMembers(ctx context.Context, tx pgx.Tx, unitID string) ([]OrgMember, error) {
-	rows, err := tx.Query(ctx, `
-		with rel as (
-			select x.member_id, x.finance_ref from unit_members x where x.unit_id::text = $1
-			union all
-			select u.manager_id, false from org_units u where u.id::text = $1 and u.manager_id is not null
-		), r as (
-			select m.id, m.display_name, coalesce(m.email, '') as email,
-			       case when m.id = (select manager_id from org_units where id::text = $1) then 'manager'
-			            when bool_or(rel.finance_ref) then 'finance_ref' else 'member' end as role
-			from rel join members m on m.id = rel.member_id
-			where m.status <> 'anonymized'
-			group by m.id, m.display_name, m.email
-		)
-		select id, display_name, email, role from r
-		order by case role when 'manager' then 0 when 'finance_ref' then 1 else 2 end, lower(display_name)`, unitID)
+	rows, err := structuresql.New(tx).OrgUnitMembers(ctx, unitID)
 	if err != nil {
-		return nil, err
+		return []OrgMember{}, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[OrgMember])
-	if out == nil {
-		out = []OrgMember{}
+	out := make([]OrgMember, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, OrgMember{MemberID: r.ID, Name: r.DisplayName, Email: r.Email, Role: r.Role})
 	}
-	return out, err
+	return out, nil
 }
 
 // SetOrgMember aggiunge una persona a un'unità o ne cambia il ruolo.
@@ -445,41 +415,40 @@ func (s *Service) SetOrgMember(ctx context.Context, tx pgx.Tx, a engine.Actor, u
 	if err := s.applyOrgRole(ctx, tx, unitID, memberID, role); err != nil {
 		return err
 	}
-	return s.aud(ctx, tx, a, "org.member.set", "org_unit", unitID, map[string]any{"member_id": memberID, "role": role})
+	return s.audTyped(ctx, tx, a, "org.member.set", "org_unit", unitID, orgMemberSetAudit{MemberID: memberID, Role: role})
 }
 
 // applyOrgRole traduce il ruolo nello schema: il responsabile è uno solo e sta sull'unità
 // (assegnarlo a un'altra persona sostituisce il precedente); il referente finanziario è un
 // segno sulla riga della persona. Cambiare ruolo a chi era responsabile lo toglie dal ruolo.
 func (s *Service) applyOrgRole(ctx context.Context, tx pgx.Tx, unitID, memberID, role string) error {
+	q := structuresql.New(tx)
 	if role == RoleManager {
-		_, err := tx.Exec(ctx, "update org_units set manager_id = $2 where id::text = $1", unitID, memberID)
+		return q.SetUnitManager(ctx, structuresql.SetUnitManagerParams{ID: unitID, ManagerID: &memberID})
+	}
+	if _, err := q.ClearUnitManager(ctx, structuresql.ClearUnitManagerParams{ID: unitID, ManagerID: &memberID}); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "update org_units set manager_id = null where id::text = $1 and manager_id::text = $2", unitID, memberID); err != nil {
-		return err
-	}
-	_, err := tx.Exec(ctx, `insert into unit_members (tenant_id, unit_id, member_id, finance_ref) values (app_tenant(), $1, $2, $3)
-		on conflict (tenant_id, unit_id, member_id) do update set finance_ref = excluded.finance_ref`, unitID, memberID, role == RoleFinanceRef)
-	return err
+	return q.SetFinanceRef(ctx, structuresql.SetFinanceRefParams{UnitID: unitID, MemberID: memberID, FinanceRef: role == RoleFinanceRef})
 }
 
 func (s *Service) RemoveOrgMember(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID, memberID string) error {
 	if err := requireOrgAdmin(a); err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, "delete from unit_members where unit_id::text = $1 and member_id::text = $2", unitID, memberID)
+	q := structuresql.New(tx)
+	removed, err := q.RemoveUnitMember(ctx, structuresql.RemoveUnitMemberParams{UnitID: unitID, MemberID: memberID})
 	if err != nil {
 		return err
 	}
-	cleared, err := tx.Exec(ctx, "update org_units set manager_id = null where id::text = $1 and manager_id::text = $2", unitID, memberID)
+	cleared, err := q.ClearUnitManager(ctx, structuresql.ClearUnitManagerParams{ID: unitID, ManagerID: &memberID})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 && cleared.RowsAffected() == 0 {
+	if removed == 0 && cleared == 0 {
 		return engine.ErrNotFound
 	}
-	return s.aud(ctx, tx, a, "org.member.remove", "org_unit", unitID, map[string]any{"member_id": memberID})
+	return s.audTyped(ctx, tx, a, "org.member.remove", "org_unit", unitID, orgMemberRemoveAudit{MemberID: memberID})
 }
 
 // PersonUnits: le unità di una persona, con il ruolo.
@@ -505,53 +474,25 @@ func (s *Service) People(ctx context.Context, tx pgx.Tx, q string, limit int) ([
 		limit = 50
 	}
 	q = strings.ToLower(strings.TrimSpace(q))
-	rows, err := tx.Query(ctx, `
-		with recursive t(id, path) as (
-			select u.id, u.name::text from org_units u where u.parent_id is null
-			union all
-			select c.id, t.path || ' › ' || c.name from org_units c join t on c.parent_id = t.id
-		), rel(member_id, unit_id, role) as (
-			select x.member_id, x.unit_id, case when x.finance_ref then 'finance_ref' else 'member' end from unit_members x
-			union
-			select u.manager_id, u.id, 'manager' from org_units u where u.manager_id is not null
-		)
-		select m.id, m.display_name, coalesce(m.email, ''), u.id, u.name, t.path,
-		       case when bool_or(r.role = 'manager') then 'manager' when bool_or(r.role = 'finance_ref') then 'finance_ref' else 'member' end
-		from members m
-		join rel r on r.member_id = m.id
-		join org_units u on u.id = r.unit_id and not u.archived
-		join t on t.id = u.id
-		where m.status = 'active' and ($1 = '' or lower(m.display_name) like '%' || $1 || '%' or lower(coalesce(m.email, '')) like '%' || $1 || '%')
-		group by m.id, m.display_name, m.email, u.id, u.name, t.path
-		order by lower(m.display_name), t.path`, q)
+	rows, err := structuresql.New(tx).People(ctx, q)
 	if err != nil {
-		return nil, err
+		return []Person{}, err
 	}
-	defer rows.Close()
-	var out []Person
+	out := []Person{}
 	idx := map[string]int{}
-	for rows.Next() {
-		var p Person
-		var pu PersonUnit
-		if err := rows.Scan(&p.MemberID, &p.Name, &p.Email, &pu.UnitID, &pu.Name, &pu.Path, &pu.Role); err != nil {
-			return nil, err
-		}
-		i, ok := idx[p.MemberID]
+	for _, r := range rows {
+		i, ok := idx[r.MemberID]
 		if !ok {
 			if len(out) >= limit {
 				continue
 			}
-			p.Units = []PersonUnit{}
-			out = append(out, p)
+			out = append(out, Person{MemberID: r.MemberID, Name: r.DisplayName, Email: r.Email, Units: []PersonUnit{}})
 			i = len(out) - 1
-			idx[p.MemberID] = i
+			idx[r.MemberID] = i
 		}
-		out[i].Units = append(out[i].Units, pu)
+		out[i].Units = append(out[i].Units, PersonUnit{UnitID: r.UnitID, Name: r.UnitName, Path: r.Path, Role: r.Role})
 	}
-	if out == nil {
-		out = []Person{}
-	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // ---------------------------------------------------------------------
@@ -705,29 +646,21 @@ func (s *Service) ImportOrg(ctx context.Context, tx pgx.Tx, a engine.Actor, data
 		manager        *string
 	}
 	// Stato attuale: per codice e per nome.
-	cur, err := tx.Query(ctx, `select id, name, kind, code, parent_id::text, manager_id::text from org_units where not archived`)
+	q := structuresql.New(tx)
+	curRows, err := q.ActiveUnitsForImport(ctx)
 	if err != nil {
 		return nil, err
 	}
 	byCode, byName := map[string]*exist{}, map[string]*exist{}
-	for cur.Next() {
-		e := &exist{}
-		if err := cur.Scan(&e.id, &e.name, &e.kind, &e.code, &e.parent, &e.manager); err != nil {
-			cur.Close()
-			return nil, err
-		}
+	for _, r := range curRows {
+		e := &exist{id: r.ID, name: r.Name, kind: r.Kind, code: r.Code, parent: r.ParentID, manager: r.ManagerID}
 		if e.code != nil {
 			byCode[strings.ToLower(*e.code)] = e
 		}
 		byName[strings.ToLower(e.name)] = e
 	}
-	cur.Close()
-	if err := cur.Err(); err != nil {
-		return nil, err
-	}
 	memberByEmail := func(email string) (string, bool) {
-		var id string
-		err := tx.QueryRow(ctx, "select id from members where lower(email) = $1 and status = 'active'", email).Scan(&id)
+		id, err := q.ActiveMemberByEmail(ctx, &email)
 		return id, err == nil
 	}
 
@@ -913,17 +846,16 @@ func (s *Service) ImportOrg(ctx context.Context, tx pgx.Tx, a engine.Actor, data
 		}
 		switch p.action {
 		case "create":
-			if _, err := tx.Exec(ctx, `insert into org_units (tenant_id, id, name, kind, code, manager_id) values (app_tenant(), $1, $2, $3, $4, $5)`,
-				p.id, p.row.name, kind, sqlval.Nullable(p.row.code), sqlval.Nullable(p.mgr)); err != nil {
+			if err := q.ImportCreateUnit(ctx, structuresql.ImportCreateUnitParams{ID: p.id, Name: p.row.name, Kind: kind,
+				Code: emptyToNil(&p.row.code), ManagerID: emptyToNil(&p.mgr)}); err != nil {
 				if isUnique(err) {
 					return nil, engine.Duplicate("csv", "riga %d: il codice è già usato", p.row.line)
 				}
 				return nil, err
 			}
 		case "update":
-			if _, err := tx.Exec(ctx, `update org_units set name = $2, kind = case when $3 and kind <> 'team' then $4 else kind end,
-				code = case when $5 <> '' then $5 else code end, manager_id = case when $6 <> '' then $6::uuid else manager_id end where id = $1`,
-				p.id, p.row.name, p.row.hasKind && p.row.kind != "", kind, p.row.code, p.mgr); err != nil {
+			if err := q.ImportUpdateUnit(ctx, structuresql.ImportUpdateUnitParams{ID: p.id, Name: p.row.name,
+				SetKind: p.row.hasKind && p.row.kind != "", NewKind: kind, NewCode: p.row.code, NewManager: p.mgr}); err != nil {
 				return nil, err
 			}
 		}
@@ -932,19 +864,18 @@ func (s *Service) ImportOrg(ctx context.Context, tx pgx.Tx, a engine.Actor, data
 	// su uno stato intermedio (il risultato finale è già verificato aciclico).
 	for _, p := range plans {
 		if pid, ok := parents[p]; ok && (p.action == "create" || p.action == "update") {
-			if _, err := tx.Exec(ctx, "update org_units set parent_id = $2 where id = $1", p.id, sqlval.Nullable(pid)); err != nil {
+			if err := q.ImportSetParent(ctx, structuresql.ImportSetParentParams{ID: p.id, ParentID: emptyToNil(&pid)}); err != nil {
 				return nil, engine.InvalidParams("validation.finance.csv_row_error", "csv", map[string]any{"row": p.row.line, "detail": err.Error()}, "riga %d: %v", p.row.line, err)
 			}
 		}
 	}
 	for _, p := range plans {
 		if p.fr != "" {
-			if _, err := tx.Exec(ctx, `insert into unit_members (tenant_id, unit_id, member_id, finance_ref) values (app_tenant(), $1, $2, true)
-				on conflict (tenant_id, unit_id, member_id) do update set finance_ref = true`, p.id, p.fr); err != nil {
+			if err := q.ImportMarkFinanceRef(ctx, structuresql.ImportMarkFinanceRefParams{UnitID: p.id, MemberID: p.fr}); err != nil {
 				return nil, err
 			}
 		}
 	}
 	rep.Applied = true
-	return rep, s.aud(ctx, tx, a, "org.import", "org_unit", "", map[string]any{"sha256": rep.SHA256, "create": rep.Create, "update": rep.Update})
+	return rep, s.audTyped(ctx, tx, a, "org.import", "org_unit", "", orgImportAudit{SHA256: rep.SHA256, Create: rep.Create, Update: rep.Update})
 }

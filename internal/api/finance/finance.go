@@ -71,6 +71,7 @@ func (s *Server) financeRoutes(mux *http.ServeMux) {
 // financeJSON è tenantJSON con app.finance attivo: si usa solo dietro fr (finance.read).
 func financeJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *auth.Principal, readOnly bool, status int, fn func(tx pgx.Tx) (T, error)) {
 	if !p.Can(rbac.FinanceRead) { // difesa in profondità: le rotte sono già dietro fr
+		// Parametro di traduzione dell'errore: chiavi e valori dipendono dal messaggio, quindi una mappa.
 		shared.WriteProblemParams(w, r, http.StatusForbidden, "auth.forbidden", "permesso mancante: "+rbac.FinanceRead, map[string]any{"perm": rbac.FinanceRead})
 		return
 	}
@@ -233,7 +234,7 @@ func (s *Server) updateFundingSource(w http.ResponseWriter, r *http.Request, p *
 func (s *Server) listExchangeRates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.ExchangeRates(r.Context(), tx, r.URL.Query().Get("currency"))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -259,7 +260,7 @@ func (s *Server) listBudgets(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			f.ElementID = el.ID
 		}
 		items, err := s.Finance.Budgets(r.Context(), tx, f)
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -307,7 +308,7 @@ func (s *Server) deleteBudget(w http.ResponseWriter, r *http.Request, p *auth.Pr
 func (s *Server) listTransfers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.Transfers(r.Context(), tx, r.URL.Query().Get("fiscal_year"))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -352,7 +353,7 @@ func (s *Server) listWorkLogs(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	f := finance.WorkLogFilter{Element: q.Get("element"), MemberID: q.Get("member"), From: q.Get("from"), To: q.Get("to")}
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.WorkLogs(r.Context(), tx, shared.ActorOf(r, p), f)
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -381,7 +382,7 @@ func (s *Server) recomputeWorkLogs(w http.ResponseWriter, r *http.Request, p *au
 func (s *Server) listRates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.Rates(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -412,7 +413,7 @@ func (s *Server) listImportProfiles(w http.ResponseWriter, r *http.Request, p *a
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"items": items, "fields": finance.ImportFieldsFor(target)}, nil
+		return profileList{Items: items, Fields: finance.ImportFieldsFor(target)}, nil
 	})
 }
 
@@ -439,7 +440,7 @@ func (s *Server) deleteImportProfile(w http.ResponseWriter, r *http.Request, p *
 func (s *Server) listImports(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.Runs(r.Context(), tx, r.URL.Query().Get("target"))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -478,7 +479,7 @@ func (s *Server) rollbackImport(w http.ResponseWriter, r *http.Request, p *auth.
 func (s *Server) listEVProjects(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.Projects(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 

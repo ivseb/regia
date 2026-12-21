@@ -195,6 +195,9 @@ linters:
           files: ["${base-path}/internal/modules/finance/*.go"]
           deny: *moduleImports
           allow:
+            - regia/internal/modules/finance/internal/allocsql$ # Stanziamenti, costi, tariffe e valore guadagnato.
+            - regia/internal/modules/finance/internal/budgetsql$ # Budget, trasferimenti, chiusure e restituzioni.
+            - regia/internal/modules/finance/internal/structuresql$ # Impostazioni, esercizi, categorie, unità e importazioni.
             - regia/internal/modules/work$ # L’importazione delle ore interpreta le durate e verifica che la giornata sia aperta.
         grc:
           list-mode: lax

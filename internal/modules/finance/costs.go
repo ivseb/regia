@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/finance/internal/allocsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -120,58 +121,38 @@ func (s *Service) Costs(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Co
 		}
 		curDate, curID = &d, &parts[1]
 	}
-	where := `($1::uuid is null or c.element_id in (select id from finance_family($1::uuid)))
-		and ($2 = '' or c.cost_category_id::text = $2) and ($3 = '' or c.kind = $3) and ($4 = '' or c.source = $4)
-		and ($5::date is null or c.entry_date >= $5) and ($6::date is null or c.entry_date <= $6)
-		and ($7 = '' or (c.description ilike '%' || $7 || '%' and exists (select 1 from elements ce where ce.tenant_id = c.tenant_id and ce.id = c.element_id and ` + engine.ConfOK("ce") + `))
-			or c.supplier ilike '%' || $7 || '%' or c.source_ref ilike '%' || $7 || '%')
-		and ($8 = '' or c.id::text = $8)`
-	args := []any{sqlval.Nullable(elementID), f.CategoryID, f.Kind, f.Source, from, to, f.Text, f.id}
+	q := allocsql.New(tx)
+	filter := allocsql.CostTotalsParams{ElementID: sqlval.OptionalString(elementID), CategoryID: f.CategoryID, Kind: f.Kind, Source: f.Source,
+		FromDate: from, ToDate: to, Search: f.Text, EntryID: f.id}
 	page := &CostPage{}
-	if err := tx.QueryRow(ctx, `select count(*), coalesce(sum(amount_base_cents), 0),
-		coalesce(sum(amount_base_cents) filter (where kind = 'actual'), 0), coalesce(sum(amount_base_cents) filter (where kind = 'committed'), 0)
-		from cost_entries c where `+where, args...).Scan(&page.Count, &page.TotalBase, &page.Actual, &page.Committed); err != nil {
-		return nil, err
-	}
-	args = append(args, curDate, curID, f.Limit+1)
-	rows, err := tx.Query(ctx, `
-		select c.id, `+engine.ConfText("e", "c.element_id::text")+`, `+engine.ConfText("e", "coalesce(e.ref, '')")+`, `+engine.ConfText("e", "e.title")+`,
-		       not `+engine.ConfOK("e")+`, c.cost_category_id, cc.name, cc.nature, u.name,
-		       c.source, c.source_ref, c.entry_date, c.kind, c.amount_cents, c.currency, c.amount_base_cents, c.fx_rate::float8,
-		       c.capitalizable, `+engine.ConfText("e", "c.description")+`, c.supplier, m.display_name, round(w.minutes / 60.0, 2)::float8, r.hourly_cents,
-		       c.import_run_id, c.created_at
-		from cost_entries c
-		join elements e on e.tenant_id = c.tenant_id and e.id = c.element_id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join cost_categories cc on cc.tenant_id = c.tenant_id and cc.id = c.cost_category_id
-		left join org_units u on u.tenant_id = c.tenant_id and u.id = c.org_unit_id
-		left join work_logs w on w.tenant_id = c.tenant_id and w.id = c.work_log_id
-		left join members m on m.tenant_id = w.tenant_id and m.id = w.member_id
-		left join rates r on r.tenant_id = c.tenant_id and r.id = c.rate_id
-		where `+where+` and ($9::date is null or (c.entry_date, c.id) < ($9, $10::uuid))
-		order by c.entry_date desc, c.id desc limit $11`, args...)
+	totals, err := q.CostTotals(ctx, filter)
 	if err != nil {
 		return nil, err
 	}
-	page.Items, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (CostEntry, error) {
-		var c CostEntry
-		var d time.Time
-		err := r.Scan(&c.ID, &c.ElementID, &c.ElementKey, &c.ElementTitle, &c.Restricted, &c.CategoryID, &c.Category, &c.Nature, &c.OrgUnit,
-			&c.Source, &c.SourceRef, &d, &c.Kind, &c.AmountCents, &c.Currency, &c.AmountBaseCents, &c.FxRate,
-			&c.Capitalizable, &c.Description, &c.Supplier, &c.Member, &c.Hours, &c.HourlyCents, &c.ImportRunID, &c.CreatedAt)
-		c.EntryDate = d.Format(time.DateOnly)
-		return c, err
-	})
+	page.Count, page.TotalBase, page.Actual, page.Committed = totals.Total, totals.TotalBase, totals.Actual, totals.Committed
+	rows, err := q.CostList(ctx, allocsql.CostListParams{ElementID: filter.ElementID, CategoryID: filter.CategoryID, Kind: filter.Kind,
+		Source: filter.Source, FromDate: from, ToDate: to, Search: filter.Search, EntryID: filter.EntryID, CursorDate: curDate, CursorID: curID,
+		RowLimit: int64(f.Limit + 1)})
 	if err != nil {
 		return nil, err
+	}
+	page.Items = make([]CostEntry, 0, len(rows))
+	for _, r := range rows {
+		c := CostEntry{ID: r.ID, ElementID: r.ElementID, ElementKey: r.ElementKey, ElementTitle: r.ElementTitle, Restricted: r.Restricted,
+			CategoryID: r.CostCategoryID, Category: r.Category, Nature: r.Nature, OrgUnit: r.OrgUnit, Source: r.Source, SourceRef: r.SourceRef,
+			EntryDate: r.EntryDate.Format(time.DateOnly), Kind: r.Kind, AmountCents: r.AmountCents, Currency: r.Currency,
+			AmountBaseCents: r.AmountBaseCents, FxRate: r.FxRate, Capitalizable: r.Capitalizable, Description: r.Description,
+			Supplier: r.Supplier, Member: r.Member, HourlyCents: r.HourlyCents, ImportRunID: r.ImportRunID, CreatedAt: r.CreatedAt}
+		if r.Minutes != nil {
+			h := hoursOfMinutes(*r.Minutes)
+			c.Hours = &h
+		}
+		page.Items = append(page.Items, c)
 	}
 	if len(page.Items) > f.Limit {
 		last := page.Items[f.Limit-1]
 		page.Items = page.Items[:f.Limit]
 		page.Next = base64.RawURLEncoding.EncodeToString([]byte(last.EntryDate + "|" + last.ID))
-	}
-	if page.Items == nil {
-		page.Items = []CostEntry{}
 	}
 	return page, nil
 }
@@ -248,21 +229,19 @@ func (s *Service) CreateCost(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	ref := nullablePtr(in.SourceRef)
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into cost_entries (tenant_id, id, element_id, cost_category_id, org_unit_id, source, source_ref, entry_date, kind,
-		amount_cents, currency, amount_base_cents, fx_rate, capitalizable, description, supplier, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::numeric, $13, $14, $15, $16)`,
-		id, el.ID, in.CategoryID, nullablePtr(in.OrgUnitID), in.Source, ref, d, in.Kind, in.AmountCents, cur, amountBase, rate,
-		in.Capitalizable, strings.TrimSpace(in.Description), nullablePtr(in.Supplier), sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := allocsql.New(tx).AddCostEntry(ctx, allocsql.AddCostEntryParams{ID: id, ElementID: el.ID, CostCategoryID: in.CategoryID,
+		OrgUnitID: presentOrNil(in.OrgUnitID), Source: in.Source, SourceRef: presentOrNil(in.SourceRef), EntryDate: d, Kind: in.Kind,
+		AmountCents: in.AmountCents, Currency: cur, AmountBaseCents: amountBase, FxRate: rate, Capitalizable: in.Capitalizable,
+		Description: strings.TrimSpace(in.Description), Supplier: presentOrNil(in.Supplier), CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		if isUnique(err) {
 			return nil, engine.Duplicate("source_ref", "esiste già una voce con questo riferimento")
 		}
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "cost.create", EntityType: "cost_entry", EntityID: id, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": el.ID, "source": in.Source, "kind": in.Kind,
-			"amount_cents": in.AmountCents, "currency": cur, "amount_base_cents": amountBase}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "cost.create", EntityType: "cost_entry", EntityID: id, ActorAccountID: actor.AccountID,
+		ActorMemberID: actor.MemberID, IP: actor.IP}, costAudit{ElementID: el.ID, Source: in.Source, Kind: in.Kind,
+		AmountCents: in.AmountCents, Currency: cur, AmountBaseCents: amountBase}); err != nil {
 		return nil, err
 	}
 	c, err := s.cost(ctx, tx, actor, id)
@@ -292,18 +271,15 @@ func (s *Service) DeleteCost(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := requireWrite(actor); err != nil {
 		return err
 	}
-	var source, elementID string
-	var amount int64
-	err := tx.QueryRow(ctx, "delete from cost_entries where id::text = $1 and source <> 'work_log' returning source, element_id, amount_base_cents", id).
-		Scan(&source, &elementID, &amount)
+	del, err := allocsql.New(tx).DeleteManualCost(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "cost.delete", EntityType: "cost_entry", EntityID: id, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": elementID, "source": source, "amount_base_cents": amount}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "cost.delete", EntityType: "cost_entry", EntityID: id, ActorAccountID: actor.AccountID,
+		ActorMemberID: actor.MemberID, IP: actor.IP}, costDeleteAudit{ElementID: del.ElementID, Source: del.Source, AmountBaseCents: del.AmountBaseCents})
 }
 
 // ---------------------------------------------------------------------
@@ -327,26 +303,16 @@ func (s *Service) Rates(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]R
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select r.id, r.member_id, m.display_name, r.role_key, r.hourly_cents, r.currency, r.valid_from, r.valid_to, r.note,
-		(select count(*) from cost_entries c where c.rate_id = r.id)
-		from rates r left join members m on m.tenant_id = r.tenant_id and m.id = r.member_id
-		where r.provider_element_id is null
-		order by r.member_id is not null, coalesce(r.role_key, m.display_name), r.valid_from desc`)
+	rows, err := allocsql.New(tx).ListRates(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Rate, error) {
-		var x Rate
-		var from time.Time
-		var to *time.Time
-		err := r.Scan(&x.ID, &x.MemberID, &x.Member, &x.RoleKey, &x.HourlyCents, &x.Currency, &from, &to, &x.Note, &x.Uses)
-		x.ValidFrom, x.ValidTo = from.Format(time.DateOnly), dateStr(to)
-		return x, err
-	})
-	if out == nil {
-		out = []Rate{}
+	out := make([]Rate, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Rate{ID: r.ID, MemberID: r.MemberID, Member: r.Member, RoleKey: r.RoleKey, HourlyCents: r.HourlyCents,
+			Currency: r.Currency, ValidFrom: r.ValidFrom.Format(time.DateOnly), ValidTo: dateStr(r.ValidTo), Note: r.Note, Uses: r.Uses})
 	}
-	return out, err
+	return out, nil
 }
 
 type RateInput struct {
@@ -414,19 +380,17 @@ func (s *Service) SaveRate(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		to = &t
 	}
 	if in.MemberID != nil {
-		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from members where id::text = $1)", *in.MemberID).Scan(&ok); err != nil {
+		ok, err := allocsql.New(tx).MemberExists(ctx, *in.MemberID)
+		if err != nil {
 			return nil, err
 		}
 		if !ok {
 			return nil, engine.NotFound("member_id", "member", "persona inesistente")
 		}
 	}
-	var overlap bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from rates where id::text <> $1
-		and member_id is not distinct from $2::uuid and role_key is not distinct from $3 and provider_element_id is null
-		and valid_from <= coalesce($5::date, 'infinity') and coalesce(valid_to, 'infinity') >= $4)`,
-		id, in.MemberID, in.RoleKey, from, to).Scan(&overlap); err != nil {
+	q := allocsql.New(tx)
+	overlap, err := q.RateOverlaps(ctx, allocsql.RateOverlapsParams{ID: id, MemberID: in.MemberID, RoleKey: in.RoleKey, ValidTo: to, ValidFrom: from})
+	if err != nil {
 		return nil, err
 	}
 	if overlap {
@@ -434,26 +398,27 @@ func (s *Service) SaveRate(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	}
 	action := "rate.update"
 	var prevMember, prevRole *string
+	note := strings.TrimSpace(in.Note)
 	if id == "" {
 		id, action = db.NewID(), "rate.create"
-		_, err = tx.Exec(ctx, `insert into rates (tenant_id, id, member_id, role_key, hourly_cents, currency, valid_from, valid_to, note, created_by)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-			id, in.MemberID, in.RoleKey, in.HourlyCents, cur, from, to, strings.TrimSpace(in.Note), sqlval.Nullable(actor.MemberID))
+		err = q.AddRate(ctx, allocsql.AddRateParams{ID: id, MemberID: in.MemberID, RoleKey: in.RoleKey, HourlyCents: in.HourlyCents, Currency: cur,
+			ValidFrom: from, ValidTo: to, Note: note, CreatedBy: sqlval.OptionalString(actor.MemberID)})
 	} else {
-		err = tx.QueryRow(ctx, `update rates r set member_id = $2, role_key = $3, hourly_cents = $4, currency = $5, valid_from = $6, valid_to = $7, note = $8
-			from rates old where r.id = $1 and old.tenant_id = r.tenant_id and old.id = r.id returning old.member_id::text, old.role_key`,
-			id, in.MemberID, in.RoleKey, in.HourlyCents, cur, from, to, strings.TrimSpace(in.Note)).Scan(&prevMember, &prevRole)
+		var prev allocsql.UpdateRateRow
+		prev, err = q.UpdateRate(ctx, allocsql.UpdateRateParams{ID: id, MemberID: in.MemberID, RoleKey: in.RoleKey, HourlyCents: in.HourlyCents,
+			Currency: cur, ValidFrom: from, ValidTo: to, Note: note})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}
+		prevMember, prevRole = prev.MemberID, prev.RoleKey
 	}
 	if err != nil {
 		return nil, err
 	}
 	// Nell'audit niente importi delle tariffe per persona: solo identificativi e validità.
-	if err := audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "rate", EntityID: id, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"member_id": in.MemberID, "role_key": in.RoleKey,
-			"valid_from": from.Format(time.DateOnly), "valid_to": dateStr(to)}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "rate", EntityID: id, ActorAccountID: actor.AccountID,
+		ActorMemberID: actor.MemberID, IP: actor.IP}, rateAudit{MemberID: in.MemberID, RoleKey: in.RoleKey,
+		ValidFrom: from.Format(time.DateOnly), ValidTo: dateStr(to)}); err != nil {
 		return nil, err
 	}
 	if _, err := s.recompute(ctx, tx, actor, workLogScope{memberIDs: compact(in.MemberID, prevMember), roles: compact(in.RoleKey, prevRole)}); err != nil {
@@ -487,25 +452,26 @@ func (s *Service) DeleteRate(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := requireWrite(actor); err != nil {
 		return err
 	}
-	var member, role *string
-	err := tx.QueryRow(ctx, "select member_id::text, role_key from rates where id::text = $1", id).Scan(&member, &role)
+	q := allocsql.New(tx)
+	holder, err := q.RateHolder(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "delete from cost_entries where rate_id = $1 and source = 'work_log'", id); err != nil {
+	member, role := holder.MemberID, holder.RoleKey
+	if err := q.DeleteRateCosts(ctx, &id); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "delete from rates where id = $1", id); err != nil {
+	if err := q.DeleteRate(ctx, id); err != nil {
 		if strings.Contains(err.Error(), "23503") {
 			return engine.InvalidCode("validation.finance.rate_in_use", "id", "la tariffa è usata da voci non calcolate dalle ore")
 		}
 		return err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "rate.delete", EntityType: "rate", EntityID: id, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"member_id": member, "role_key": role}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "rate.delete", EntityType: "rate", EntityID: id, ActorAccountID: actor.AccountID,
+		ActorMemberID: actor.MemberID, IP: actor.IP}, rateDeleteAudit{MemberID: member, RoleKey: role}); err != nil {
 		return err
 	}
 	_, err = s.recompute(ctx, tx, actor, workLogScope{memberIDs: compact(member), roles: compact(role)})
@@ -569,34 +535,19 @@ func (s *Service) WorkLogs(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 		}
 		to = &d
 	}
-	rows, err := tx.Query(ctx, `
-		select w.id, `+engine.ConfText("e", "w.element_id::text")+`, `+engine.ConfText("e", "coalesce(e.ref, '')")+`, not `+engine.ConfOK("e")+`, w.member_id, m.display_name, w.work_date,
-		       round(w.minutes / 60.0, 2)::float8, w.role_key, w.capitalizable, case when `+engine.ConfOK("e")+` then w.text end, c.amount_base_cents,
-		       case when r.member_id is not null then 'member' when r.id is not null then 'role' end, r.hourly_cents, r.currency, c.fx_rate::float8
-		from work_logs w
-		join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join members m on m.tenant_id = w.tenant_id and m.id = w.member_id
-		left join cost_entries c on c.tenant_id = w.tenant_id and c.work_log_id = w.id
-		left join rates r on r.tenant_id = c.tenant_id and r.id = c.rate_id
-		where ($1::uuid is null or w.element_id in (select id from finance_family($1::uuid))) and ($2 = '' or w.member_id::text = $2)
-		  and ($3::date is null or w.work_date >= $3) and ($4::date is null or w.work_date <= $4)
-		order by w.work_date desc, w.created_at desc limit 500`, sqlval.Nullable(elementID), f.MemberID, from, to)
+	rows, err := allocsql.New(tx).ListWorkLogs(ctx, allocsql.ListWorkLogsParams{ElementID: sqlval.OptionalString(elementID), MemberID: f.MemberID,
+		FromDate: from, ToDate: to})
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (WorkLog, error) {
-		var w WorkLog
-		var d time.Time
-		err := r.Scan(&w.ID, &w.ElementID, &w.ElementKey, &w.Restricted, &w.MemberID, &w.Member, &d, &w.Hours, &w.RoleKey, &w.Capitalizable, &w.Text,
-			&w.CostCents, &w.RateKind, &w.HourlyCents, &w.RateCurrency, &w.FxRate)
-		w.WorkDate = d.Format(time.DateOnly)
-		return w, err
-	})
-	if out == nil {
-		out = []WorkLog{}
+	out := make([]WorkLog, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, WorkLog{ID: r.ID, ElementID: r.ElementID, ElementKey: r.ElementKey, Restricted: r.Restricted, MemberID: r.MemberID,
+			Member: r.Member, WorkDate: r.WorkDate.Format(time.DateOnly), Hours: hoursOfMinutes(r.Minutes), RoleKey: r.RoleKey,
+			Capitalizable: r.Capitalizable, Text: r.Text, CostCents: r.AmountBaseCents, RateKind: r.RateKind, HourlyCents: r.HourlyCents,
+			RateCurrency: r.Currency, FxRate: r.FxRate})
 	}
-	return out, err
+	return out, nil
 }
 
 // WorkLogInput: ore inserite a mano (il time tracking arriverà con il work management).
@@ -632,21 +583,21 @@ func (s *Service) CreateWorkLog(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if in.MemberID == "" {
 		in.MemberID = actor.MemberID
 	}
-	var ok bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from members where id::text = $1)", in.MemberID).Scan(&ok); err != nil {
+	q := allocsql.New(tx)
+	ok, err := q.MemberExists(ctx, in.MemberID)
+	if err != nil {
 		return nil, err
 	}
 	if !ok {
 		return nil, engine.NotFound("member_id", "member", "persona inesistente")
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into work_logs (tenant_id, id, element_id, member_id, work_date, minutes, role_key, capitalizable, text, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		id, el.ID, in.MemberID, d, minutes, normRole(in.RoleKey), in.Capitalizable, nullablePtr(in.Text), sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.AddWorkLog(ctx, allocsql.AddWorkLogParams{ID: id, ElementID: el.ID, MemberID: in.MemberID, WorkDate: d, Minutes: int32(minutes),
+		RoleKey: normRole(in.RoleKey), Capitalizable: in.Capitalizable, Text: presentOrNil(in.Text), CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "work_log.create", EntityType: "work_log", EntityID: id, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": el.ID, "member_id": in.MemberID, "minutes": minutes}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "work_log.create", EntityType: "work_log", EntityID: id, ActorAccountID: actor.AccountID,
+		ActorMemberID: actor.MemberID, IP: actor.IP}, workLogAudit{ElementID: el.ID, MemberID: in.MemberID, Minutes: minutes}); err != nil {
 		return nil, err
 	}
 	if _, err := s.recompute(ctx, tx, actor, workLogScope{ids: []string{id}}); err != nil {
@@ -668,16 +619,15 @@ func (s *Service) DeleteWorkLog(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := requireWrite(actor); err != nil {
 		return err
 	}
-	var elementID string
-	err := tx.QueryRow(ctx, "delete from work_logs where id::text = $1 returning element_id", id).Scan(&elementID)
+	elementID, err := allocsql.New(tx).DeleteWorkLog(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "work_log.delete", EntityType: "work_log", EntityID: id, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": elementID}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "work_log.delete", EntityType: "work_log", EntityID: id, ActorAccountID: actor.AccountID,
+		ActorMemberID: actor.MemberID, IP: actor.IP}, workLogDeleteAudit{ElementID: elementID})
 }
 
 // workLogScope seleziona le ore da ricalcolare; vuoto = tutte.
@@ -697,8 +647,8 @@ func (s *Service) Recompute(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	if err != nil {
 		return res, err
 	}
-	return res, audit.Append(ctx, tx, audit.Event{Action: "work_log.recompute", EntityType: "work_log", ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"costed": res.Costed, "without_rate": res.WithoutRate}})
+	return res, audit.AppendPayload(ctx, tx, audit.Event{Action: "work_log.recompute", EntityType: "work_log", ActorAccountID: actor.AccountID,
+		ActorMemberID: actor.MemberID, IP: actor.IP}, recomputeAudit(res))
 }
 
 type RecomputeResult struct {
@@ -722,63 +672,22 @@ func (s *Service) recompute(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if st.LaborCategoryID == nil {
 		return res, engine.Required("labor_category_id", "manca la categoria dei costi delle ore nelle impostazioni")
 	}
-	scope := `(w.id::text = any($1) or w.member_id::text = any($2) or w.role_key = any($3) or $4)`
-	args := []any{sc.ids, sc.memberIDs, sc.roles, sc.all, st.BaseCurrency, *st.LaborCategoryID, sqlval.Nullable(actor.MemberID)}
-	calc := `
-		with wl as (select w.* from work_logs w where ` + scope + `),
-		pick as (
-			select wl.id as work_log_id, wl.tenant_id, wl.element_id, wl.work_date, wl.minutes, wl.capitalizable,
-			       coalesce(pr.id, rr.id) as rate_id, coalesce(pr.hourly_cents, rr.hourly_cents) as hourly, coalesce(pr.currency, rr.currency) as currency
-			from wl
-			left join lateral (select id, hourly_cents, currency from rates r where r.member_id = wl.member_id and r.provider_element_id is null
-			                   and r.valid_from <= wl.work_date and (r.valid_to is null or r.valid_to >= wl.work_date)
-			                   order by r.valid_from desc limit 1) pr on true
-			left join lateral (select id, hourly_cents, currency from rates r where r.member_id is null and r.role_key = wl.role_key
-			                   and r.provider_element_id is null and r.valid_from <= wl.work_date and (r.valid_to is null or r.valid_to >= wl.work_date)
-			                   order by r.valid_from desc limit 1) rr on pr.id is null
-		),
-		calc as (
-			select p.*, round(p.minutes * p.hourly / 60.0)::bigint as amount,
-			       case when p.currency = $5 then 1::numeric else fx.rate_to_base end as fx
-			from pick p
-			left join lateral (select rate_to_base from exchange_rates x where x.currency = p.currency and x.valid_on <= p.work_date
-			                   order by x.valid_on desc limit 1) fx on p.currency <> $5
-			where p.rate_id is not null
-		)`
-	rows, err := tx.Query(ctx, calc+`
-		insert into cost_entries (tenant_id, id, element_id, cost_category_id, source, source_ref, work_log_id, entry_date, kind,
-			amount_cents, currency, amount_base_cents, fx_rate, capitalizable, rate_id, description, created_by)
-		select c.tenant_id, gen_random_uuid(), c.element_id, $6::uuid, 'work_log', c.work_log_id::text, c.work_log_id, c.work_date, 'actual',
-		       c.amount, c.currency, round(c.amount * c.fx)::bigint, c.fx, c.capitalizable, c.rate_id, 'Ore registrate', $7::uuid
-		from calc c where c.fx is not null
-		on conflict (tenant_id, work_log_id) where work_log_id is not null do update set
-			element_id = excluded.element_id, cost_category_id = excluded.cost_category_id, entry_date = excluded.entry_date,
-			amount_cents = excluded.amount_cents, currency = excluded.currency, amount_base_cents = excluded.amount_base_cents,
-			fx_rate = excluded.fx_rate, capitalizable = excluded.capitalizable, rate_id = excluded.rate_id, updated_at = now()
-		where (cost_entries.element_id, cost_entries.cost_category_id, cost_entries.entry_date, cost_entries.amount_cents, cost_entries.currency,
-		       cost_entries.amount_base_cents, cost_entries.capitalizable, cost_entries.rate_id)
-		      is distinct from (excluded.element_id, excluded.cost_category_id, excluded.entry_date, excluded.amount_cents, excluded.currency,
-		       excluded.amount_base_cents, excluded.capitalizable, excluded.rate_id)
-		returning element_id::text`, args...)
-	if err != nil {
-		return res, fmt.Errorf("calcolo dei costi delle ore: %w", err)
-	}
-	touched, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	q := allocsql.New(tx)
+	touched, err := q.UpsertWorkLogCosts(ctx, allocsql.UpsertWorkLogCostsParams{Ids: sc.ids, MemberIds: sc.memberIDs, Roles: sc.roles, AllLogs: sc.all,
+		BaseCurrency: st.BaseCurrency, LaborCategoryID: *st.LaborCategoryID, ActorID: sqlval.OptionalString(actor.MemberID)})
 	if err != nil {
 		return res, fmt.Errorf("calcolo dei costi delle ore: %w", err)
 	}
 	// Ore che non hanno più una tariffa (o un cambio): la voce si toglie.
-	if _, err := tx.Exec(ctx, calc+`
-		delete from cost_entries ce using wl
-		where ce.work_log_id = wl.id and not exists (select 1 from calc c where c.work_log_id = wl.id and c.fx is not null)`, args[:5]...); err != nil {
+	if err := q.DeleteUncostedWorkLogs(ctx, allocsql.DeleteUncostedWorkLogsParams{Ids: sc.ids, MemberIds: sc.memberIDs, Roles: sc.roles,
+		AllLogs: sc.all, BaseCurrency: st.BaseCurrency}); err != nil {
 		return res, err
 	}
-	err = tx.QueryRow(ctx, `select count(c.id), count(*) - count(c.id) from work_logs w
-		left join cost_entries c on c.tenant_id = w.tenant_id and c.work_log_id = w.id where `+scope, sc.ids, sc.memberIDs, sc.roles, sc.all).
-		Scan(&res.Costed, &res.WithoutRate)
+	counts, err := q.WorkLogCostCounts(ctx, allocsql.WorkLogCostCountsParams{Ids: sc.ids, MemberIds: sc.memberIDs, Roles: sc.roles, AllLogs: sc.all})
 	if err != nil {
 		return res, err
 	}
+	res.Costed, res.WithoutRate = counts.Costed, counts.WithoutRate
 	// Le ore diventano costo: lo sforamento del budget si segnala, una volta per elemento toccato.
 	done := map[string]bool{}
 	for _, id := range touched {
@@ -795,9 +704,7 @@ func (s *Service) recompute(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 
 // closedPeriodOn: il nome del periodo di budget chiuso in cui cade la data, o "" se non ce n'è.
 func closedPeriodOn(ctx context.Context, tx pgx.Tx, d time.Time) (string, error) {
-	var name string
-	err := tx.QueryRow(ctx, `select name from budget_periods where status = 'closed' and start_date <= $1 and end_date >= $1
-		order by start_date limit 1`, d).Scan(&name)
+	name, err := allocsql.New(tx).ClosedPeriodOn(ctx, d)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
