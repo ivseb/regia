@@ -139,25 +139,6 @@ func (s *Server) adminError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 }
 
-// problemField è writeProblem con il campo dell'errore (per evidenziarlo nel form).
-func problemField(w http.ResponseWriter, r *http.Request, status int, code, detail, field string) {
-	problemFieldParams(w, r, status, code, detail, field, nil)
-}
-
-func problemFieldParams(w http.ResponseWriter, r *http.Request, status int, code, detail, field string, params map[string]any) {
-	body := map[string]any{"type": "about:blank", "title": http.StatusText(status), "status": status, "detail": detail,
-		"code": code, "request_id": requestID(r.Context())}
-	if field != "" {
-		body["field"] = field
-	}
-	if len(params) > 0 {
-		body["params"] = params
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(status)
-	writeJSONBody(w, body)
-}
-
 // linkView è un link monouso da consegnare: percorso dell'interfaccia e, con
 // REGIA_BASE_URL, l'indirizzo completo. Non è mai salvato in chiaro.
 func (s *Server) linkView(l *admin.Link) map[string]any {

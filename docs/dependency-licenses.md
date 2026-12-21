@@ -3,13 +3,13 @@
 Generato da `make licenses-report` (go-licenses e `pnpm licenses list --prod`): non modificare a mano.
 Il controllo `make licenses` blocca le licenze non permissive; vedi `docs/license.md`.
 
-## Go (incluse nel binario): 63 moduli
+## Go (incluse nel binario): 85 moduli
 
-Licenze: Apache-2.0 (27), BSD-3-Clause (18), MIT (18).
+Licenze: Apache-2.0 (38), BSD-3-Clause (27), MIT (20).
 
 | modulo | versione | licenza |
 | --- | --- | --- |
-| [cloud.google.com/go/compute/metadata](https://github.com/googleapis/google-cloud-go/blob/compute/metadata/v0.5.0/compute/metadata/LICENSE) | compute | Apache-2.0 |
+| [cloud.google.com/go/compute/metadata](https://github.com/googleapis/google-cloud-go/blob/compute/metadata/v0.9.0/compute/metadata/LICENSE) | compute | Apache-2.0 |
 | [filippo.io/age](https://github.com/FiloSottile/age/blob/v1.3.1/LICENSE) | v1.3.1 | BSD-3-Clause |
 | [filippo.io/hpke](https://github.com/FiloSottile/hpke/blob/v0.4.0/LICENSE) | v0.4.0 | BSD-3-Clause |
 | [github.com/anthropics/anthropic-sdk-go/v2](https://github.com/anthropics/anthropic-sdk-go/blob/v2.15.0/LICENSE) | v2.15.0 | Apache-2.0 |
@@ -30,7 +30,9 @@ Licenze: Apache-2.0 (27), BSD-3-Clause (18), MIT (18).
 | [github.com/aws/smithy-go](https://github.com/aws/smithy-go/blob/v1.28.11/LICENSE) | v1.28.11 | Apache-2.0 |
 | [github.com/aws/smithy-go/internal/sync/singleflight](https://github.com/aws/smithy-go/blob/v1.28.11/internal/sync/singleflight/LICENSE) | v1.28.11 | BSD-3-Clause |
 | [github.com/bahlo/generic-list-go](https://github.com/bahlo/generic-list-go/blob/v0.2.0/LICENSE) | v0.2.0 | BSD-3-Clause |
+| [github.com/beorn7/perks/quantile](https://github.com/beorn7/perks/blob/v1.0.1/LICENSE) | v1.0.1 | MIT |
 | [github.com/buger/jsonparser](https://github.com/buger/jsonparser/blob/v1.1.2/LICENSE) | v1.1.2 | MIT |
+| [github.com/cenkalti/backoff/v7](https://github.com/cenkalti/backoff/blob/v7.0.3/LICENSE) | v7.0.3 | MIT |
 | [github.com/cespare/xxhash/v2](https://github.com/cespare/xxhash/blob/v2.3.0/LICENSE.txt) | v2.3.0 | MIT |
 | [github.com/coreos/go-oidc/v3](https://github.com/coreos/go-oidc/blob/v3.21.0/LICENSE) | v3.21.0 | Apache-2.0 |
 | [github.com/go-jose/go-jose/v4](https://github.com/go-jose/go-jose/blob/v4.1.6/LICENSE) | v4.1.6 | Apache-2.0 |
@@ -38,6 +40,8 @@ Licenze: Apache-2.0 (27), BSD-3-Clause (18), MIT (18).
 | [github.com/go-logr/logr](https://github.com/go-logr/logr/blob/v1.4.4/LICENSE) | v1.4.4 | Apache-2.0 |
 | [github.com/go-logr/stdr](https://github.com/go-logr/stdr/blob/v1.2.2/LICENSE) | v1.2.2 | Apache-2.0 |
 | [github.com/google/jsonschema-go/jsonschema](https://github.com/google/jsonschema-go/blob/v0.4.3/LICENSE) | v0.4.3 | MIT |
+| [github.com/google/uuid](https://github.com/google/uuid/blob/v1.6.0/LICENSE) | v1.6.0 | BSD-3-Clause |
+| [github.com/grpc-ecosystem/grpc-gateway/v2](https://github.com/grpc-ecosystem/grpc-gateway/blob/v2.34.0/LICENSE) | v2.34.0 | BSD-3-Clause |
 | [github.com/invopop/jsonschema](https://github.com/invopop/jsonschema/blob/v0.14.0/COPYING) | v0.14.0 | MIT |
 | [github.com/jackc/pgpassfile](https://github.com/jackc/pgpassfile/blob/v1.0.0/LICENSE) | v1.0.0 | MIT |
 | [github.com/jackc/pgservicefile](https://github.com/jackc/pgservicefile/blob/5a60cdf6a761/LICENSE) | 5a60cdf6a761 | MIT |
@@ -45,7 +49,13 @@ Licenze: Apache-2.0 (27), BSD-3-Clause (18), MIT (18).
 | [github.com/jackc/puddle/v2](https://github.com/jackc/puddle/blob/v2.2.3/LICENSE) | v2.2.3 | MIT |
 | [github.com/modelcontextprotocol/go-sdk](https://github.com/modelcontextprotocol/go-sdk/blob/v1.8.0/LICENSE) | v1.8.0 | Apache-2.0 |
 | [github.com/modelcontextprotocol/go-sdk](https://github.com/modelcontextprotocol/go-sdk/blob/v1.8.0/LICENSE) | v1.8.0 | MIT |
+| [github.com/munnerz/goautoneg](https://github.com/munnerz/goautoneg/blob/a7dc8b61c822/LICENSE) | a7dc8b61c822 | BSD-3-Clause |
 | [github.com/pb33f/ordered-map/v2](https://github.com/pb33f/ordered-map/blob/v2.3.1/LICENSE) | v2.3.1 | Apache-2.0 |
+| [github.com/pelletier/go-toml/v2](https://github.com/pelletier/go-toml/blob/v2.4.3/LICENSE) | v2.4.3 | MIT |
+| [github.com/prometheus/client_golang/internal/github.com/golang/gddo/httputil](https://github.com/prometheus/client_golang/blob/v1.25.0/internal/github.com/golang/gddo/LICENSE) | v1.25.0 | BSD-3-Clause |
+| [github.com/prometheus/client_golang/prometheus](https://github.com/prometheus/client_golang/blob/v1.25.0/LICENSE) | v1.25.0 | Apache-2.0 |
+| [github.com/prometheus/client_model/go](https://github.com/prometheus/client_model/blob/v0.6.3/LICENSE) | v0.6.3 | Apache-2.0 |
+| [github.com/prometheus/common](https://github.com/prometheus/common/blob/v0.72.0/LICENSE) | v0.72.0 | Apache-2.0 |
 | [github.com/segmentio/asm](https://github.com/segmentio/asm/blob/v1.1.3/LICENSE) | v1.1.3 | MIT |
 | [github.com/segmentio/encoding](https://github.com/segmentio/encoding/blob/v0.5.4/LICENSE) | v0.5.4 | MIT |
 | [github.com/standard-webhooks/standard-webhooks/libraries/go](https://github.com/standard-webhooks/standard-webhooks/blob/libraries/v0.0.1/libraries/LICENSE) | libraries | MIT |
@@ -57,25 +67,37 @@ Licenze: Apache-2.0 (27), BSD-3-Clause (18), MIT (18).
 | [go.opentelemetry.io/auto/sdk](https://github.com/open-telemetry/opentelemetry-go-instrumentation/blob/sdk/v1.2.2/sdk/LICENSE) | sdk | Apache-2.0 |
 | [go.opentelemetry.io/otel](https://github.com/open-telemetry/opentelemetry-go/blob/v1.48.0/LICENSE) | v1.48.0 | Apache-2.0 |
 | [go.opentelemetry.io/otel](https://github.com/open-telemetry/opentelemetry-go/blob/v1.48.0/LICENSE) | v1.48.0 | BSD-3-Clause |
+| [go.opentelemetry.io/otel/exporters/otlp/otlptrace](https://github.com/open-telemetry/opentelemetry-go/blob/exporters/otlp/otlptrace/v1.48.0/exporters/otlp/otlptrace/LICENSE) | exporters | Apache-2.0 |
+| [go.opentelemetry.io/otel/exporters/otlp/otlptrace](https://github.com/open-telemetry/opentelemetry-go/blob/exporters/otlp/otlptrace/v1.48.0/exporters/otlp/otlptrace/LICENSE) | exporters | BSD-3-Clause |
+| [go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp](https://github.com/open-telemetry/opentelemetry-go/blob/exporters/otlp/otlptrace/otlptracehttp/v1.48.0/exporters/otlp/otlptrace/otlptracehttp/LICENSE) | exporters | Apache-2.0 |
+| [go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp](https://github.com/open-telemetry/opentelemetry-go/blob/exporters/otlp/otlptrace/otlptracehttp/v1.48.0/exporters/otlp/otlptrace/otlptracehttp/LICENSE) | exporters | BSD-3-Clause |
 | [go.opentelemetry.io/otel/log](https://github.com/open-telemetry/opentelemetry-go/blob/log/v1.48.0/log/LICENSE) | log | Apache-2.0 |
 | [go.opentelemetry.io/otel/log](https://github.com/open-telemetry/opentelemetry-go/blob/log/v1.48.0/log/LICENSE) | log | BSD-3-Clause |
 | [go.opentelemetry.io/otel/metric](https://github.com/open-telemetry/opentelemetry-go/blob/metric/v1.48.0/metric/LICENSE) | metric | Apache-2.0 |
 | [go.opentelemetry.io/otel/metric](https://github.com/open-telemetry/opentelemetry-go/blob/metric/v1.48.0/metric/LICENSE) | metric | BSD-3-Clause |
+| [go.opentelemetry.io/otel/sdk](https://github.com/open-telemetry/opentelemetry-go/blob/sdk/v1.48.0/sdk/LICENSE) | sdk | Apache-2.0 |
+| [go.opentelemetry.io/otel/sdk](https://github.com/open-telemetry/opentelemetry-go/blob/sdk/v1.48.0/sdk/LICENSE) | sdk | BSD-3-Clause |
 | [go.opentelemetry.io/otel/trace](https://github.com/open-telemetry/opentelemetry-go/blob/trace/v1.48.0/trace/LICENSE) | trace | Apache-2.0 |
 | [go.opentelemetry.io/otel/trace](https://github.com/open-telemetry/opentelemetry-go/blob/trace/v1.48.0/trace/LICENSE) | trace | BSD-3-Clause |
+| [go.opentelemetry.io/proto/otlp](https://github.com/open-telemetry/opentelemetry-proto-go/blob/otlp/v1.11.0/otlp/LICENSE) | otlp | Apache-2.0 |
 | [go.yaml.in/yaml/v3](https://github.com/yaml/go-yaml/blob/v3.0.6/LICENSE) | v3.0.6 | MIT |
-| [go.yaml.in/yaml/v4](https://github.com/yaml/go-yaml/blob/v4.0.0-rc.2/LICENSE) | v4.0.0-rc.2 | MIT |
+| [go.yaml.in/yaml/v4](https://github.com/yaml/go-yaml/blob/v4.0.0/LICENSE) | v4.0.0 | Apache-2.0 |
 | [golang.org/x/crypto](https://cs.opensource.google/go/x/crypto/+/v0.59.0:LICENSE) | v0.59.0 | BSD-3-Clause |
+| [golang.org/x/net](https://cs.opensource.google/go/x/net/+/v0.63.0:LICENSE) | v0.63.0 | BSD-3-Clause |
 | [golang.org/x/oauth2](https://cs.opensource.google/go/x/oauth2/+/v0.38.0:LICENSE) | v0.38.0 | BSD-3-Clause |
 | [golang.org/x/sync](https://cs.opensource.google/go/x/sync/+/v0.25.0:LICENSE) | v0.25.0 | BSD-3-Clause |
 | [golang.org/x/sys](https://cs.opensource.google/go/x/sys/+/v0.50.0:LICENSE) | v0.50.0 | BSD-3-Clause |
 | [golang.org/x/term](https://cs.opensource.google/go/x/term/+/v0.48.0:LICENSE) | v0.48.0 | BSD-3-Clause |
 | [golang.org/x/text](https://cs.opensource.google/go/x/text/+/v0.44.0:LICENSE) | v0.44.0 | BSD-3-Clause |
 | [golang.org/x/time/rate](https://cs.opensource.google/go/x/time/+/v0.15.0:LICENSE) | v0.15.0 | BSD-3-Clause |
+| [google.golang.org/genproto/googleapis/api/httpbody](https://github.com/googleapis/go-genproto/blob/22e8acf14972/googleapis/api/LICENSE) | 22e8acf14972 | Apache-2.0 |
+| [google.golang.org/genproto/googleapis/rpc/status](https://github.com/googleapis/go-genproto/blob/22e8acf14972/googleapis/rpc/LICENSE) | 22e8acf14972 | Apache-2.0 |
+| [google.golang.org/grpc](https://github.com/grpc/grpc-go/blob/v1.85.0/LICENSE) | v1.85.0 | Apache-2.0 |
+| [google.golang.org/protobuf](https://github.com/protocolbuffers/protobuf-go/blob/v1.36.12/LICENSE) | v1.36.12 | BSD-3-Clause |
 
-## Frontend (incluso nel binario): 23 pacchetti npm di produzione
+## Frontend (incluso nel binario): 43 pacchetti npm di produzione
 
-Licenze: MIT (14), OFL-1.1 (8), Unlicense (1).
+Licenze: MIT (33), OFL-1.1 (8), Unlicense (1), BlueOak-1.0.0 (1).
 
 | pacchetto | versione | licenza |
 | --- | --- | --- |
@@ -87,6 +109,9 @@ Licenze: MIT (14), OFL-1.1 (8), Unlicense (1).
 | @fontsource-variable/source-code-pro | 5.3.1 | OFL-1.1 |
 | @fontsource-variable/source-sans-3 | 5.3.1 | OFL-1.1 |
 | @fontsource/ibm-plex-mono | 5.3.0 | OFL-1.1 |
+| @noble/ciphers | 2.5.0 | MIT |
+| @noble/hashes | 2.5.0 | MIT |
+| @pdfmake/svg-to-pdfkit | 0.2.0 | MIT |
 | @tanstack/history | 1.162.5 | MIT |
 | @tanstack/query-core | 5.108.3 | MIT |
 | @tanstack/react-query | 5.108.3 | MIT |
@@ -94,11 +119,28 @@ Licenze: MIT (14), OFL-1.1 (8), Unlicense (1).
 | @tanstack/react-store | 0.11.4 | MIT |
 | @tanstack/router-core | 1.171.39 | MIT |
 | @tanstack/store | 0.11.3 | MIT |
+| @types/node | 26.6.12 | MIT |
+| brotli | 2.2.0 | MIT |
 | cookie-es | 3.1.1 | MIT |
+| dfa | 2.0.0 | MIT |
+| docx | 9.16.2 | MIT |
+| fflate | 0.8.4 | MIT |
+| fontkit | 3.0.0 | MIT |
 | isbot | 5.2.3 | Unlicense |
+| linebreak | 2.2.0 | MIT |
+| nanoid | 6.0.2 | MIT |
+| pdfkit | 0.21.0 | MIT |
+| pdfmake | 0.3.16 | MIT |
+| png-js | 3.0.0 | MIT |
 | react | 19.3.1 | MIT |
 | react-dom | 19.3.1 | MIT |
+| restructure | 3.0.2 | MIT |
+| sax | 1.6.1 | BlueOak-1.0.0 |
 | scheduler | 0.28.0 | MIT |
 | seroval | 1.8.2 | MIT |
 | seroval-plugins | 1.8.0 | MIT |
+| undici-types | 8.9.0 | MIT |
+| unicode-properties | 2.0.2 | MIT |
+| unicode-trie | 3.0.0 | MIT |
 | use-sync-external-store | 1.7.0 | MIT |
+| xmldoc | 2.0.3 | MIT |

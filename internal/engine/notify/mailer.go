@@ -23,6 +23,7 @@ import (
 
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/telemetry"
 )
 
 // Email delle notifiche (facoltative). Le notifiche finiscono in outbox_events nella
@@ -80,7 +81,7 @@ func (m *Mailer) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if n, err := m.RunOnce(ctx); err != nil {
+			if n, err := telemetry.Run(ctx, "mail", m.RunOnce); err != nil {
 				m.log.Warn("invio email delle notifiche", "error", err)
 			} else if n > 0 {
 				m.log.Info("email delle notifiche inviate", "messages", n)
@@ -222,8 +223,11 @@ func (m *Mailer) tenant(ctx context.Context, tenantID string) (int, error) {
 			continue
 		}
 		subject, body := m.compose(r.lang, items)
-		if err := m.send.Send(ctx, r.email, subject, body); err != nil {
-			errs = append(errs, m.retry(ctx, tenantID, all, attempts, err))
+		finish := telemetry.Delivery(ctx, "email")
+		sendErr := m.send.Send(ctx, r.email, subject, body)
+		finish(sendErr != nil)
+		if sendErr != nil {
+			errs = append(errs, m.retry(ctx, tenantID, all, attempts, sendErr))
 			continue
 		}
 		sent++
@@ -327,7 +331,9 @@ type SMTPSender struct {
 	Cfg SMTPConfig
 }
 
-func (s SMTPSender) Send(ctx context.Context, to, subject, body string) error {
+func (s SMTPSender) Send(ctx context.Context, to, subject, body string) (err error) {
+	ctx, done := telemetry.Provider(ctx, "smtp")
+	defer func() { done(err != nil) }()
 	from, err := mail.ParseAddress(s.Cfg.From)
 	if err != nil {
 		return fmt.Errorf("REGIA_SMTP_FROM non valido: %w", err)

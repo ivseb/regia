@@ -111,6 +111,43 @@ jobs:
       - name: Linter
         run: make lint GOLANGCI=$HOME/go/bin/golangci-lint LINT_BASE=$LINT_BASE
 
+  postgres-external:
+    name: PostgreSQL esterno ${{ matrix.major }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        major: [16, 18]
+    # Gli strumenti client hanno la stessa versione del server. La rete del job
+    # non pubblica porte sull'host e viene distrutta al termine della prova.
+    container: postgres:${{ matrix.major }}
+    services:
+      db:
+        image: postgres:${{ matrix.major }}
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 12
+    steps:
+      - name: Dipendenze della prova HTTP
+        run: apt-get update -qq && apt-get install -yq --no-install-recommends git curl jq ca-certificates openssl
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Migrazione, avvio e prova di lettura e scrittura
+        env:
+          PGHOST: db
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGSSLMODE: disable
+        run: |
+          CGO_ENABLED=0 go build -buildvcs=false -o bin/regia ./cmd/regia
+          bash scripts/test-postgres-external.sh
+
   go:
     name: Backend
     needs: web
@@ -121,6 +158,9 @@ jobs:
       REGIA_ITEST_REQUIRE_PG: "18"
     steps:
       - uses: actions/checkout@v4
+        with:
+          # La prova di aggiornamento legge tag e migrazioni prima degli accorpamenti.
+          fetch-depth: 0
 
       # Il binario include il frontend (go:embed): serve quello appena compilato.
       - uses: actions/download-artifact@v4
@@ -160,6 +200,20 @@ jobs:
           fi
       - name: Build di sviluppo
         run: make build-dev
+
+      - name: Ultima versione rilasciata
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Aggiornamento dello schema e secondo avvio
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: scripts/test-upgrade.sh "$RELEASE_TAG"
+      - name: Pacchetto firmato e ritorno al binario precedente
+        run: scripts/test-install-signed.sh
 
       - name: Cache di go-licenses
         uses: actions/cache@v4

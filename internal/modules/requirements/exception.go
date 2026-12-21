@@ -19,6 +19,7 @@ import (
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
+	"regia/internal/platform/telemetry"
 )
 
 // Deroghe: un requisito che non si realizza per tempo si
@@ -1077,7 +1078,9 @@ func (s *Service) RunExpiry(ctx context.Context, d *db.DB, interval time.Duratio
 		interval = time.Hour
 	}
 	run := func() {
+		finish := telemetry.Job(ctx, "requirement_expiry")
 		rep, err := s.CheckExpiry(ctx, d)
+		finish(rep.Notices+rep.Expired, err)
 		if err != nil {
 			log.Warn("scadenze delle deroghe", "errore", err)
 		} else if rep.Notices+rep.Expired > 0 {

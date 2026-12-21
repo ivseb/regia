@@ -14,6 +14,8 @@
 # la versione che contiene la base (il motore lo ferma con un messaggio).
 # Servono initdb, pg_ctl, pg_dump e psql nel PATH (o in PG_BIN).
 set -euo pipefail
+# Il migratore lavora soltanto sui database temporanei specificati qui sotto.
+unset REGIA_CONFIG_FILE DATABASE_URL_FILE REGIA_APP_DATABASE_URL_FILE
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 mig="$root/migrations"

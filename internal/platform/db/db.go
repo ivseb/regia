@@ -4,6 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
+
+	"regia/internal/platform/config"
+	"regia/internal/platform/telemetry"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -13,39 +17,64 @@ import (
 //   - App: ruolo applicativo, senza BYPASSRLS; la RLS vale sempre.
 //   - Owner: ruolo di piattaforma (migrazioni, creazione tenant, verifica audit, job).
 type DB struct {
-	App   *pgxpool.Pool
-	Owner *pgxpool.Pool
+	App               *pgxpool.Pool
+	Owner             *pgxpool.Pool
+	limitAcquisitions bool
 }
 
 func Open(ctx context.Context, ownerURL, appURL string) (*DB, error) {
-	owner, err := newPool(ctx, ownerURL, 4)
+	return OpenConfigured(ctx, ownerURL, appURL, config.DatabaseDefaults())
+}
+
+// OpenConfigured mantiene distinti i limiti di piattaforma da quelli delle richieste.
+func OpenConfigured(ctx context.Context, ownerURL, appURL string, options config.Database) (*DB, error) {
+	owner, err := NewOwnerPool(ctx, ownerURL, options)
 	if err != nil {
 		return nil, fmt.Errorf("pool di piattaforma: %w", err)
 	}
-	app, err := newPool(ctx, appURL, 0)
+	app, err := newPool(ctx, appURL, options.PoolSize, options, "app")
 	if err != nil {
 		owner.Close()
 		return nil, fmt.Errorf("pool applicativo: %w", err)
 	}
-	return &DB{App: app, Owner: owner}, nil
+	return &DB{App: app, Owner: owner, limitAcquisitions: options.AcquireTimeout > 0}, nil
 }
 
-func newPool(ctx context.Context, url string, maxConns int32) (*pgxpool.Pool, error) {
+// NewOwnerPool serve ai controlli e alle migrazioni che precedono il primo accesso applicativo.
+func NewOwnerPool(ctx context.Context, url string, options config.Database) (*pgxpool.Pool, error) {
+	return newPool(ctx, url, options.OwnerPoolSize, options, "owner")
+}
+
+func newPool(ctx context.Context, url string, maxConns int32, options config.Database, pool string) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		return nil, err
 	}
 	if maxConns > 0 {
 		cfg.MaxConns = maxConns
+		if cfg.MinConns > maxConns || cfg.MinIdleConns > maxConns {
+			return nil, errors.New("il minimo del pool nell’URL supera il massimo configurato")
+		}
 	}
 	// Descrizioni delle istruzioni preparate per connessione: 512 di default, con le query
 	// dinamiche del linguaggio di ricerca e 8 connessioni arrivano a molti MB di heap.
 	cfg.ConnConfig.StatementCacheCapacity = 128
+	cfg.ConnConfig.Tracer = telemetry.PoolTracer(ctx, pool)
 	cfg.AfterConnect = registerUUIDStrings
 	cfg.ConnConfig.RuntimeParams["application_name"] = "regia"
 	// Nessuna query applicativa deve durare più di così (vicini rumorosi).
-	cfg.ConnConfig.RuntimeParams["statement_timeout"] = "15000"
-	cfg.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = "30000"
+	params := cfg.ConnConfig.RuntimeParams
+	params["statement_timeout"] = strconv.FormatInt(options.StatementTimeout.Milliseconds(), 10)
+	params["idle_in_transaction_session_timeout"] = strconv.FormatInt(options.IdleTransactionTimeout.Milliseconds(), 10)
+	if options.LockTimeout > 0 {
+		params["lock_timeout"] = strconv.FormatInt(options.LockTimeout.Milliseconds(), 10)
+	}
+	if options.ConnectTimeout > 0 {
+		cfg.ConnConfig.ConnectTimeout = options.ConnectTimeout
+	}
+	if options.AcquireTimeout > 0 {
+		limitAcquisition(cfg, options.AcquireTimeout)
+	}
 	return pgxpool.NewWithConfig(ctx, cfg)
 }
 
@@ -56,7 +85,10 @@ func (d *DB) Close() {
 
 // Ping verifica entrambi i pool (readiness).
 func (d *DB) Ping(ctx context.Context) error {
-	return errors.Join(d.App.Ping(ctx), d.Owner.Ping(ctx))
+	if err := d.App.Ping(ctx); err != nil {
+		return err
+	}
+	return d.Owner.Ping(ctx)
 }
 
 // TenantOpts sono le impostazioni di sicurezza della transazione.
@@ -99,6 +131,11 @@ func (d *DB) InTenant(ctx context.Context, tenantID string, o TenantOpts, fn fun
 			"select set_config('app.tenant_id', $1, true), set_config('app.finance', $2, true), set_config('app.member_id', $3, true), set_config('app.viewer', $4, true)",
 			tenantID, finance, o.Member, viewer); err != nil {
 			return err
+		}
+		if access == pgx.ReadWrite {
+			if err := verifyWrite(ctx, tx, tenantID); err != nil {
+				return err
+			}
 		}
 		if scope, ok := ctx.Value(scopeKey{}).(scopeSelection); ok {
 			if _, err := tx.Exec(ctx, `select set_config('app.scope_focus',scope_context($1,$2,$3)::text,true)`, scope.ID, viewer, scope.Admin); err != nil {

@@ -1,9 +1,7 @@
 package grc
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"time"
@@ -11,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/strictjson"
 )
 
 // StarterKeys sono i cataloghi dei pacchetti di partenza, nell'ordine in cui si offrono.
@@ -46,10 +45,8 @@ type Package struct {
 
 // ParsePackage legge un pacchetto rifiutando i campi sconosciuti.
 func ParsePackage(raw []byte) (*Package, error) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	p := &Package{}
-	if err := dec.Decode(p); err != nil {
+	if err := strictjson.Unmarshal(raw, p); err != nil {
 		return nil, engine.InvalidValue("package", "JSON non valido: %v", err)
 	}
 	if p.Format != PackageFormat {

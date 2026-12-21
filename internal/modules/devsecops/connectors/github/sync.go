@@ -21,6 +21,7 @@ import (
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 // Sincronizzazione: il job in-process (Run) è il meccanismo principale, perché nelle reti
@@ -243,13 +244,13 @@ func (s *Service) Run(ctx context.Context, every time.Duration) {
 			return
 		case <-t.C:
 			s.index.flush()
-			if n, err := s.RunDue(ctx); err != nil {
+			if n, err := telemetry.Run(ctx, "github_sync", s.RunDue); err != nil {
 				s.o.Log.Warn("connettore GitHub", "error", err)
 			} else if n > 0 {
 				s.o.Log.Debug("connettore GitHub: sincronizzazioni eseguite", "count", n)
 			}
 			// Stato delle pull request di adozione aperte da Regia (adopt.go).
-			if _, err := s.SyncAdoptionsDue(ctx); err != nil {
+			if _, err := telemetry.Run(ctx, "github_adoptions", s.SyncAdoptionsDue); err != nil {
 				s.o.Log.Warn("connettore GitHub: pull request di adozione", "error", err)
 			}
 		}

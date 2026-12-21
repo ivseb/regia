@@ -6,6 +6,9 @@
 import type { Source } from "../types";
 
 export default {
+  "errors.devsecops.gate_failed": "Il controllo ha bloccato il rilascio.",
+  "errors.ocr.failed": "Non è stato possibile elaborare il documento.",
+  "errors.webhook.failed": "Non è stato possibile elaborare il webhook.",
   "errors.validation.programs.invalid": "Controlla i dati e gli incarichi del programma.",
   "errors.validation.programs.verify": "Prima di chiudere il bug, attendi tutte le conferme della soluzione.",
   "errors.validation.programs.conditions": "Controlla il piano, le prove e le riserve di collaudo.",

@@ -225,14 +225,14 @@ func (s *Server) tmRegressionDecide(w http.ResponseWriter, r *http.Request, p *a
 		Discard  []string `json:"discard"`
 		Assignee string   `json:"assignee"`
 	}
-	if !decodeJSON(w, r, &in) {
-		return
-	}
 	ctx := r.Context()
 	actor := actorOf(r, p)
 	id := r.PathValue("id")
 	if !actor.Has(testmgmt.PermWrite) {
 		s.engineError(w, r, engine.ErrForbidden)
+		return
+	}
+	if !decodeJSON(w, r, &in) {
 		return
 	}
 	if len(in.Accept) == 0 && len(in.Discard) == 0 {

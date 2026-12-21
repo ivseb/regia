@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 // Lo SLA di una valutazione corre in giorni lavorativi dall'invio al team, è sospeso
@@ -34,7 +35,9 @@ func (s *Service) RunSLA(ctx context.Context, d *db.DB, interval time.Duration, 
 		interval = 15 * time.Minute
 	}
 	run := func() {
+		finish := telemetry.Job(ctx, "review_sla")
 		rep, err := s.CheckSLA(ctx, d)
+		finish(rep.Reminders+rep.Overdue+rep.Escalations, err)
 		if err != nil {
 			log.Warn("controllo degli SLA delle valutazioni", "errore", err)
 		} else if rep.Reminders+rep.Overdue+rep.Escalations > 0 {

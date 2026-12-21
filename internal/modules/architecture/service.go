@@ -129,8 +129,13 @@ func checkTeamParent(ctx context.Context, tx pgx.Tx, parentID string) error {
 	return nil
 }
 
+// Anche un token limitato a tenant.admin conserva l'amministrazione dei team.
+func CanManageTeams(actor engine.Actor) bool {
+	return actor.Has(PermWrite) || actor.Has("tenant.admin")
+}
+
 func (s *Service) CreateTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, in TeamInput) (string, error) {
-	if !actor.Has(PermWrite) && !actor.Has("tenant.admin") {
+	if !CanManageTeams(actor) {
 		return "", engine.ErrForbidden
 	}
 	return createTeam(ctx, tx, actor, in)
@@ -168,7 +173,7 @@ func createTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, in TeamInput
 }
 
 func (s *Service) UpdateTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in TeamInput) error {
-	if !actor.Has(PermWrite) && !actor.Has("tenant.admin") {
+	if !CanManageTeams(actor) {
 		return engine.ErrForbidden
 	}
 	setParent, parent := false, any(nil)

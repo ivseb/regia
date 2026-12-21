@@ -201,7 +201,9 @@ func oauthJSON(w http.ResponseWriter, status int, v any) {
 	corsOpen(w)
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
-	writeJSON(w, status, v)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
 }
 
 // oauthFail scrive un errore del protocollo (RFC 6749 §5.2).
@@ -220,7 +222,7 @@ func (s *Server) oauthError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, auth.ErrOAuthOff):
 		oauthFail(w, http.StatusForbidden, "access_denied", err.Error())
 	default:
-		s.log.Error("oauth", "error", err, "request_id", requestID(r.Context()), "path", r.URL.Path)
+		s.log.Error("oauth", "request_id", requestID(r.Context()))
 		oauthFail(w, http.StatusInternalServerError, "server_error", "errore interno")
 	}
 }

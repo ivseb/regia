@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/telemetry"
 )
 
 // RecomputeReport dice quanto è stato calcolato.
@@ -115,27 +116,38 @@ func (s *Service) RunDora(ctx context.Context, d *db.DB, interval time.Duration,
 	}
 	lastFull := time.Time{}
 	run := func() {
+		finish := telemetry.Job(ctx, "dora")
+		total := 0
+		var failed error
+		defer func() { finish(total, failed) }()
 		full := s.now().Sub(lastFull) >= 23*time.Hour
 		rows, err := d.Owner.Query(ctx, `select distinct tenant_id::text from services`)
 		if err != nil {
+			failed = err
 			log.Warn("metriche DORA: elenco dei tenant", "error", err)
 			return
 		}
 		tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		if err != nil {
+			failed = err
 			log.Warn("metriche DORA: elenco dei tenant", "error", err)
 			return
 		}
 		for _, t := range tenants {
+			count := 0
 			err := d.InTenant(ctx, t, db.TenantOpts{}, func(tx pgx.Tx) error {
 				rep, err := s.recompute(ctx, tx, full)
 				if err == nil {
+					count = rep.Points
 					log.Debug("metriche DORA ricalcolate", "tenant", t, "points", rep.Points, "full", full)
 				}
 				return err
 			})
 			if err != nil {
+				failed = err
 				log.Warn("metriche DORA: ricalcolo", "tenant", t, "error", err)
+			} else {
+				total += count
 			}
 		}
 		if full {

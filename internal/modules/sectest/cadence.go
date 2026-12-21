@@ -17,6 +17,7 @@ import (
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
+	"regia/internal/platform/telemetry"
 )
 
 // Ripetizione periodica: per ogni tipo di test e criticità dell'applicazione c'è un numero di mesi (0 = non si
@@ -310,7 +311,9 @@ func (s *Service) RunCadence(ctx context.Context, d *db.DB, interval time.Durati
 		interval = 24 * time.Hour
 	}
 	run := func() {
+		finish := telemetry.Job(ctx, "security_cadence")
 		rep, err := s.CheckCadence(ctx, d)
+		finish(rep.Notices, err)
 		if err != nil {
 			log.Warn("scadenze dei test di sicurezza", "error", err)
 		} else if rep.Notices > 0 {

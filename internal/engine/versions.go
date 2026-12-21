@@ -14,6 +14,7 @@ import (
 
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
+	"regia/internal/platform/telemetry"
 )
 
 // «Tutto ciò che si configura evolve nel tempo» (migrazione 0069), applicato ai processi.
@@ -586,7 +587,9 @@ func (s *Service) RunVersions(ctx context.Context, d *db.DB, interval time.Durat
 		interval = time.Minute
 	}
 	run := func() {
+		finish := telemetry.Job(ctx, "versions")
 		n, err := s.ActivateAllDue(ctx, d)
+		finish(n, err)
 		if err != nil {
 			log.Warn("entrata in vigore delle versioni dei processi", "error", err)
 		} else if n > 0 {

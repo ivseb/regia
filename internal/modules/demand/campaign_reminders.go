@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 // Solleciti delle scadenze della campagna, sul modello di report.RunReminders: a intervalli si elencano i tenant e
@@ -23,7 +24,9 @@ func (c *Campaigns) RunReminders(ctx context.Context, d *db.DB, interval time.Du
 		interval = time.Hour
 	}
 	run := func() {
+		finish := telemetry.Job(ctx, "campaign_reminders")
 		n, err := c.CheckReminders(ctx, d)
+		finish(n, err)
 		if err != nil {
 			log.Warn("solleciti delle campagne di demand", "errore", err)
 		} else if n > 0 {

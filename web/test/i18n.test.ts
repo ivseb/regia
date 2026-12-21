@@ -96,7 +96,7 @@ test("ogni code degli errori scritti nel backend ha la sua voce in errors", () =
         // writeProblem(w, r, status, "code", …), problemField(…, "code", …), "code": "x", Code: "x"
         // e InvalidCode("validation.x", …) / InvalidParams("validation.x", …) del motore
         const re =
-          /(?:InvalidCode|InvalidParams)\(\s*"([a-z_0-9.]+)"|(?:writeProblem(?:Params)?|problemField)\([^,]+,[^,]+,[^,]+,\s*"([a-z_0-9.]+)"|"code":\s*"([a-z_0-9]+\.[a-z_0-9.]+|validation)"|\bCode:\s*"([a-z_0-9]+\.[a-z_0-9.]+|validation)"/g;
+          /(?:InvalidCode|InvalidParams)\(\s*"([a-z_0-9.]+)"|(?:writeProblem|problemField)(?:Params)?\([^,]+,[^,]+,[^,]+,\s*"([a-z_0-9.]+)"|"code":\s*"([a-z_0-9]+\.[a-z_0-9.]+|validation)"|\bCode:\s*"([a-z_0-9]+\.[a-z_0-9.]+|validation)"/g;
         for (const m of src.matchAll(re)) codes.add(m[1] ?? m[2] ?? m[3] ?? m[4]);
       }
     }

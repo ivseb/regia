@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -10,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/platform/strictjson"
 )
 
 // Problem è un errore o un avviso nella definizione di un processo. Path indica il
@@ -37,10 +38,8 @@ var categories = map[string]bool{"todo": true, "in_progress": true, "done": true
 // DecodeDefinition legge una definizione JSON rifiutando i campi sconosciuti
 // (un errore di battitura in un campo non deve sparire in silenzio).
 func DecodeDefinition(raw []byte) (*Workflow, error) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	w := &Workflow{}
-	if err := dec.Decode(w); err != nil {
+	if err := strictjson.Unmarshal(raw, w); err != nil {
 		return nil, InvalidValue("definition", "JSON non valido: %v", err)
 	}
 	return w, nil

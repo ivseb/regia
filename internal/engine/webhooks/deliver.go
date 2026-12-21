@@ -19,6 +19,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 // Formato del payload, versione 1 (documentato in docs/development/access.md, "Webhook"). L'ordine
@@ -110,7 +111,7 @@ func (s *Service) Run(ctx context.Context, every time.Duration) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if _, err := s.RunOnce(ctx); err != nil {
+			if _, err := telemetry.Run(ctx, "webhook", s.RunOnce); err != nil {
 				s.o.Log.Warn("webhook", "error", err)
 			}
 		}
@@ -372,7 +373,9 @@ func (s *Service) deliverTenant(ctx context.Context, tenantID string) (int, erro
 	}
 	var errs []error
 	for _, d := range list {
+		finish := telemetry.Delivery(ctx, "webhook")
 		res := s.send(ctx, d)
+		finish(res.err != "")
 		errs = append(errs, s.record(ctx, tenantID, d, res))
 	}
 	return len(list), errors.Join(errs...)

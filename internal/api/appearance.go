@@ -75,8 +75,7 @@ func (a *appearance) normalize() (field string, ok bool) {
 }
 
 func validationProblem(w http.ResponseWriter, r *http.Request, field, msg string) {
-	writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"type": "about:blank", "title": "Unprocessable Entity",
-		"status": http.StatusUnprocessableEntity, "detail": msg, "code": "validation", "field": field, "request_id": requestID(r.Context())})
+	problemField(w, r, http.StatusUnprocessableEntity, "validation", msg, field)
 }
 
 // userAppearance legge la scelta personale dalle preferenze dell'account.

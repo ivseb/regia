@@ -11,7 +11,6 @@
 package regulated
 
 import (
-	"bytes"
 	"context"
 	"embed"
 	"encoding/json"
@@ -30,6 +29,7 @@ import (
 	"regia/internal/modules/reviews"
 	"regia/internal/modules/sectest"
 	"regia/internal/modules/testmgmt"
+	"regia/internal/platform/strictjson"
 )
 
 //go:embed starter/*.json
@@ -371,9 +371,7 @@ func applyDocumentPlan(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Acto
 		return err
 	}
 	var file docplan.Package
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&file); err != nil {
+	if err := strictjson.Unmarshal(raw, &file); err != nil {
 		return fmt.Errorf("document_plan.json: %w", err)
 	}
 	// Si aggiungono solo le righe che mancano. Save archivia le righe che non sono nell'elenco, quindi si

@@ -369,5 +369,5 @@ func (s *Server) snWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res := s.sn.HandleWebhook(r.Context(), r.PathValue("integration"), r.Header, body, true)
-	writeJSON(w, res.Status, res)
+	writeWebhookResult(w, r, res.Status, res.Message, res)
 }

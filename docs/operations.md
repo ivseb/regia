@@ -1,7 +1,7 @@
 # Esercizio: backup, ripristino, aggiornamenti e chiavi
 
 Come si tiene in produzione un'istanza di Regia (piano, passo 17).
-Il binario fa tutto da solo: non servono servizi esterni.
+Le variabili, il file TOML facoltativo e i comandi di verifica sono nella [guida alla configurazione](configuration.md).
 
 > **Avvertenza su `secrets.key`.**
 > La chiave `<data>/keys/secrets.key` cifra i segreti MFA degli utenti, i segreti dei webhook, delle integrazioni e dei provider AI.
@@ -24,6 +24,83 @@ Il binario fa tutto da solo: non servono servizi esterni.
 | `backups/` | backup, se `REGIA_BACKUP_DIR` non indica altro | no |
 
 Con un Postgres esterno (`DATABASE_URL`) il database non sta in `pg/`, ma chiavi e allegati restano nella cartella dati: il backup li prende da lì.
+
+## PostgreSQL esterno e servizi gestiti
+
+Con `DATABASE_URL` e `REGIA_APP_DATABASE_URL` Regia usa due ruoli sullo stesso database PostgreSQL (almeno 16, consigliato 18). Non avvia il server incluso. Per esempio, con un servizio gestito e la CA fornita dal gestore, configura il servizio con questi URL. Le password provengono dal gestore dei segreti o da un file delle password PostgreSQL accessibile solo all'utente del servizio.
+
+```sh
+DATABASE_URL='postgresql://mytrack_owner@db.example.org:5432/regia?sslmode=verify-full&sslrootcert=/etc/regia/ca.pem'
+REGIA_APP_DATABASE_URL='postgresql://mytrack_app@db.example.org:5432/regia?sslmode=verify-full&sslrootcert=/etc/regia/ca.pem'
+```
+
+Con [`verify-full`](https://www.postgresql.org/docs/18/libpq-ssl.html) il client verifica la catena del certificato e il nome DNS del server. Usa il nome riportato sul certificato. `sslrootcert` indica il file PEM nel sistema in cui gira Regia, disponibile anche ai comandi di backup e ripristino. `require` da solo non garantisce la verifica del nome.
+
+### Preparazione a cura dell'amministratore del database
+
+1. Crea un database dedicato UTF-8. Il ruolo di `DATABASE_URL` deve possedere il database e gli oggetti di Regia o avere i corrispondenti privilegi di proprietà. Servono `CONNECT`, `CREATE` sul database per installare le estensioni, `USAGE` e `CREATE` sullo schema `public`, e `USAGE` sui linguaggi SQL e PL/pgSQL. Mantieni `public` come schema corrente. Solo ruoli fidati possono crearvi oggetti.
+2. Assegna al ruolo di piattaforma `BYPASSRLS`. La sola proprietà delle tabelle è insufficiente con [`FORCE ROW LEVEL SECURITY`](https://www.postgresql.org/docs/18/ddl-rowsecurity.html). La piattaforma opera su più organizzazioni anche dopo l'avvio, per esempio nei lavori periodici e nell'amministrazione. Se il gestore impedisce questo privilegio e non offre un'identità compatibile, l'installazione attuale non è supportata.
+3. Crea in anticipo il ruolo `mytrack_app` con `LOGIN NOSUPERUSER NOBYPASSRLS`, senza appartenenza al ruolo di piattaforma. Per creare un’organizzazione la piattaforma passa temporaneamente a `mytrack_app`. Autorizza questo verso del cambio di ruolo con `GRANT mytrack_app TO mytrack_owner WITH INHERIT FALSE, SET TRUE`. Servono `CONNECT` e `TEMPORARY` sul database (i report usano tabelle temporanee), `USAGE` su `public` e i permessi specifici assegnati dalle migrazioni. Non concedere accesso generale a tutte le tabelle o alle partizioni. Il ruolo di piattaforma può fare a meno di `CREATEROLE` se `mytrack_app` esiste già.
+4. Abilita nel catalogo del gestore [le estensioni](https://www.postgresql.org/docs/18/sql-createextension.html) `pg_trgm` (indici e somiglianza), `unaccent` (ricerca) e `pgcrypto` (funzioni per le impronte). Lascia che la migrazione iniziale le crei in `public`. Se le preinstalli, usa l'identità delle migrazioni perché la base esegue anche `COMMENT ON EXTENSION`. `vector` resta facoltativa.
+5. Le migrazioni creano funzioni, anche `SECURITY DEFINER`, trigger, viste, indici, sequenze, partizioni e politiche RLS. Modificano i privilegi predefiniti e assegnano diritti al ruolo applicativo. Devono poter usare i blocchi consultivi di sessione (`pg_advisory_lock`, `pg_advisory_unlock`). Usa una connessione diretta o un pool con affinità di sessione per la piattaforma. Durante il funzionamento servono anche `pg_advisory_xact_lock`, `set_config`, `gen_random_uuid`, `unaccent`, `similarity` e `digest`. I permessi sulle funzioni di Regia, tra cui `app_tenant`, `conf_viewer_ok` e `account_memberships`, sono definiti dalle migrazioni.
+
+Esegui `regia doctor` prima e dopo `regia migrate`. Il controllo interroga i cataloghi con entrambe le connessioni, verifica i privilegi, la disponibilità o la posizione delle estensioni e, dopo la migrazione, l'esecuzione delle funzioni principali. Le restrizioni aggiuntive imposte dal fornitore possono emergere solo alla creazione effettiva degli oggetti. Verifica gli URL anche nel pannello del gestore, perché due server diversi potrebbero avere un database con lo stesso nome.
+
+`regia migrate` si può eseguire prima della distribuzione. L'avvio continua a controllare e applicare le migrazioni tramite `DATABASE_URL`, sotto blocco e con backup automatico. Il processo mantiene il pool di piattaforma anche dopo le migrazioni.
+
+### Limiti dei pool
+
+I valori valgono anche per PostgreSQL incluso. Le durate accettano multipli interi di 1 ms fino a 2.147.483.647 ms (per esempio `500ms`, `3s`, `1m`).
+
+| Variabile | Predefinito | Significato |
+| --- | --- | --- |
+| `REGIA_DB_POOL_SIZE` | `0` | Connessioni applicative per replica. Zero mantiene il massimo scelto da pgx o dall'URL. |
+| `REGIA_DB_OWNER_POOL_SIZE` | `4` | Connessioni di piattaforma per replica, almeno una. |
+| `REGIA_DB_ACQUIRE_TIMEOUT` | `0s` | Attesa complessiva per ottenere una connessione, inclusa l'eventuale apertura. Zero lascia la scadenza del chiamante. |
+| `REGIA_DB_CONNECT_TIMEOUT` | `0s` | Tempo di connessione. Zero conserva le impostazioni del driver o dell'URL. |
+| `REGIA_DB_LOCK_TIMEOUT` | `0s` | Attesa per ciascun blocco. Zero conserva il valore del server o dell'URL. |
+| `REGIA_DB_STATEMENT_TIMEOUT` | `15s` | Limite per istruzione. Il migratore lo sospende per il corpo delle migrazioni. Zero disattiva il limite. |
+| `REGIA_DB_IDLE_TRANSACTION_TIMEOUT` | `30s` | Inattività in transazione. Zero disattiva il limite. |
+
+Per due repliche con 10 connessioni applicative e 4 di piattaforma ciascuna, prevedi 28 connessioni oltre a quelle per manutenzione, backup, distribuzione e altri client. Se imposti il limite di attesa dei blocchi, tienilo inferiore al limite per istruzione.
+
+### Saturazione e sonde
+
+Per limitare l'attesa quando tutte le connessioni sono occupate e fissare un tempo massimo per le istruzioni bloccate, configura per esempio questi tre valori.
+
+```sh
+REGIA_DB_ACQUIRE_TIMEOUT=250ms
+REGIA_DB_LOCK_TIMEOUT=2s
+REGIA_DB_STATEMENT_TIMEOUT=2400ms
+```
+
+Il primo limite vale per ciascuna acquisizione dal pool. [PostgreSQL applica il secondo separatamente a ogni blocco](https://www.postgresql.org/docs/18/runtime-config-client.html#GUC-LOCK-TIMEOUT). Due cancellazioni sulla stessa riga possono attendere più blocchi in successione. Il terzo limite copre l'intera istruzione SQL, incluse tutte le attese. Sceglilo tenendo conto anche delle interrogazioni più lunghe.
+
+Alla scadenza le richieste API che falliscono ricevono HTTP 503 in `application/problem+json`. Regia non ripete la scrittura. Prima di ritentare da un client verifica l'esito delle operazioni già effettuate.
+
+Usa `/readyz` per decidere se inviare traffico alla replica. La sonda verifica entrambi i pool, risponde 503 quando non ottiene una connessione entro il limite e torna a 200 appena entrambi rispondono. Usa `/healthz` per verificare la vitalità del processo. Questa sonda non consulta il database, anche se la richiesta contiene un cookie di sessione.
+
+### Lavori periodici
+
+`REGIA_WORKERS` vale `on` per impostazione predefinita. Con più repliche abilita i lavori su una sola e imposta `REGIA_WORKERS=off` sulle altre. Il servizio HTTP continua a gestire le azioni esplicite, compresi gli inviti via SMTP e gli import avviati dagli utenti. Solo le repliche con i lavori abilitati riprendono gli import ALM interrotti all’avvio. Con SMTP configurato anche le repliche HTTP accodano le email delle notifiche. Se nessuna replica ne cura l'invio, restano in attesa.
+
+Imposta un intervallo a `0` per disattivare il singolo lavoro. Gli altri valori sono durate, per esempio `30s` o `5m`. Per la posta il minimo positivo è `10s`. Per i connettori l'intervallo indica ogni quanto controllare se ci sono sincronizzazioni in scadenza. Le frequenze impostate per ciascuna integrazione restano valide.
+
+L'[elenco degli intervalli e dei valori predefiniti](configuration.md#lavori-periodici) è generato dalla configurazione del server. Per esempio, con queste impostazioni la replica controlla ogni trenta secondi le consegne dei webhook e lascia a un'altra replica la sincronizzazione GitHub.
+
+```sh
+REGIA_WORKERS=on
+REGIA_WEBHOOK_INTERVAL=30s
+REGIA_GITHUB_INTERVAL=0
+```
+
+Le chiamate ai fornitori AI, ai connettori e alla posta avvengono a transazione chiusa. La prova della connessione a un fornitore AI restituisce HTTP 409 se la configurazione cambia durante il contatto. Ripeti la prova dopo aver ricaricato le impostazioni. Le code di posta e webhook mantengono le politiche di riconsegna proprie. Per evitare di applicare due volte lo stesso evento, il destinatario di un webhook deve riconoscere l’identificativo `X-Regia-Event-Id` già elaborato per quella sottoscrizione.
+
+### File e backup con più repliche
+
+Tutte le repliche devono leggere le stesse `keys/secrets.key` e `keys/oidc-state.key`. Prepara le chiavi una volta, prima dell'avvio concorrente, e distribuiscile con permessi 0600. Monta lo stesso spazio persistente per `files/`, compresa la cartella temporanea sullo stesso filesystem degli allegati. Al termine di un caricamento il file deve essere immediatamente leggibile da ogni replica. Le cartelle di esecuzione restano locali.
+
+Pianifica un solo backup per l'intera installazione da una replica che accede alle chiavi, agli allegati condivisi e al database con `DATABASE_URL`. Usa il comando e la cifratura descritti di seguito. Il backup del solo database offerto dal gestore esclude chiavi e allegati. In caso di ripristino ferma le scritture su tutte le repliche, ripristina database e file dalla stessa copia e verifica le chiavi prima del riavvio.
 
 ## Backup
 
@@ -175,6 +252,8 @@ regia tenant apply-model --data ./data --slug acme --model lean_demand
 
 ## Aggiornamento
 
+Per i pacchetti firmati seguire [Installazione, ritorno e più istanze](upgrades.md). La procedura seguente riguarda la sostituzione manuale del binario.
+
 1. **Controllo con il binario nuovo**, a servizio ancora avviato:
 
    ```bash
@@ -228,6 +307,22 @@ $ regia doctor --data /var/lib/regia
 
 - **Codice di uscita:** diverso da zero se un controllo fallisce. Si può usare negli script di deploy, prima di sostituire il binario in uso.
 - **Con il Postgres incluso fermo:** lo avvia per il tempo dei controlli, senza `initdb` e senza migrazioni.
+
+### Privilegi del ruolo applicativo
+
+Con PostgreSQL incluso ed esterno, dopo le migrazioni e prima di servire richieste, Regia apre una connessione con il ruolo dell'applicazione. Anche `regia doctor` controlla quel ruolo. Il controllo fallisce se la connessione non riesce o se il ruolo soddisfa almeno una di queste condizioni.
+
+- È superutente o ha `BYPASSRLS`.
+- Accede in `public` a una tabella con `tenant_id` su cui la sicurezza a livello di riga non è attiva per il ruolo. Conta anche l'esenzione del proprietario.
+- Ha privilegi diretti su una partizione figlia di `public`, anche su una sola colonna. Contano anche i privilegi ereditati e quelli di `PUBLIC`.
+
+Per esempio, se la connessione applicativa usa il proprietario superutente, il controllo segnala l'errore seguente.
+
+```text
+[ERRORE]    postgres     Il ruolo applicativo non può essere superutente o avere BYPASSRLS.
+```
+
+Correggi il ruolo o i privilegi prima di avviare il server. Concedi l'accesso tramite la radice protetta dalla RLS e verifica le politiche sulle tabelle nuove. Il controllo non modifica i privilegi. Per i database precedenti alla revoca sulle partizioni, `doctor` può segnalare l'errore fino all'applicazione delle migrazioni.
 
 ## Rotazione delle chiavi
 

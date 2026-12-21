@@ -22,21 +22,21 @@ func (s *Server) boardRoutes(mux *http.ServeMux) {
 			tenantJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) { return f(tx, r, actorOf(r, p), boardFilter(r)) })
 		}
 	}
-	read := func(path string, f board) { mux.HandleFunc("GET /api/v1/devsecops/"+path, inTenant(serve(f))) }
-	read("delivery-summary", func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	read := func(f board) http.HandlerFunc { return inTenant(serve(f)) }
+	mux.HandleFunc("GET /api/v1/devsecops/delivery-summary", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		return s.dso.DeliveryDesk(r.Context(), tx, a, fl)
-	})
-	read("pipelines", func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	}))
+	mux.HandleFunc("GET /api/v1/devsecops/pipelines", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		q := r.URL.Query()
 		offset, _ := strconv.Atoi(q.Get("offset"))
 		return s.dso.PipelineDesk(r.Context(), tx, a, fl, q.Get("status"), q.Get("service"), offset)
-	})
+	}))
 	mux.HandleFunc("GET /api/v1/devsecops/vuln/exposure", reads(rbac.VulnRead, serve(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		q := r.URL.Query()
 		offset, _ := strconv.Atoi(q.Get("offset"))
 		return s.dso.ExposureDesk(r.Context(), tx, a, fl, q.Get("status"), offset)
 	})))
-	read("dashboard", func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	mux.HandleFunc("GET /api/v1/devsecops/dashboard", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		days := 0
 		if v := r.URL.Query().Get("days"); v != "" {
 			var err error
@@ -45,31 +45,31 @@ func (s *Server) boardRoutes(mux *http.ServeMux) {
 			}
 		}
 		return s.dso.ServiceDashboardOf(r.Context(), tx, a, fl, days)
-	})
-	read("decisions", func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	}))
+	mux.HandleFunc("GET /api/v1/devsecops/decisions", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		return s.dso.DecisionsOf(r.Context(), tx, a, fl)
-	})
-	read("development", func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	}))
+	mux.HandleFunc("GET /api/v1/devsecops/development", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		return s.dso.DevelopmentOf(r.Context(), tx, a, fl)
-	})
-	read("development/updates", func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	}))
+	mux.HandleFunc("GET /api/v1/devsecops/development/updates", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		return s.dso.UpdatesOf(r.Context(), tx, a, fl)
-	})
-	read("release-board", func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	}))
+	mux.HandleFunc("GET /api/v1/devsecops/release-board", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		return s.dso.ReleaseBoardOf(r.Context(), tx, a, fl)
-	})
+	}))
 	// Gli interventi sono le vulnerabilità viste per rimedio (pacchetto, CVE, scadenza): di chi le legge.
 	mux.HandleFunc("GET /api/v1/devsecops/interventions", reads(rbac.VulnRead, serve(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		return s.dso.InterventionsOf(r.Context(), tx, a, devsecops.InterventionFilter{MatrixFilter: fl, Severity: r.URL.Query().Get("severity")})
 	})))
-	read("journeys", func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	mux.HandleFunc("GET /api/v1/devsecops/journeys", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		items, err := s.dso.JourneysOf(r.Context(), tx, a, fl.Application)
 		return map[string]any{"items": items}, err
-	})
-	read("signals", func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	}))
+	mux.HandleFunc("GET /api/v1/devsecops/signals", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		items, err := s.dso.SignalsOf(r.Context(), tx, a, fl)
 		return map[string]any{"items": items}, err
-	})
+	}))
 	mux.HandleFunc("POST /api/v1/devsecops/releases/{id}/certify", inTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 		tenantJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
 			return s.dso.CertifyRelease(r.Context(), tx, actorOf(r, p), r.PathValue("id"))

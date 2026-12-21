@@ -17,6 +17,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 // Wiki personale con l'AI. L'archivio delle pagine
@@ -569,7 +570,7 @@ func (s *Service) RunWiki(ctx context.Context, interval time.Duration, log *slog
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if n, err := s.RunWikiOnce(ctx); err != nil {
+			if n, err := telemetry.Run(ctx, "wiki_refresh", s.RunWikiOnce); err != nil {
 				log.Warn("aggiornamento delle wiki personali", "error", err)
 			} else if n > 0 {
 				log.Info("wiki personali aggiornate", "count", n)

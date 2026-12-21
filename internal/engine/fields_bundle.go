@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/db"
+	"regia/internal/platform/strictjson"
 )
 
 // Export e import della configurazione dei campi in JSON, sul modello dei pacchetti dei
@@ -112,10 +113,8 @@ func ParseFieldsBundle(raw []byte) (*FieldsBundle, error) {
 	if head.Format != FieldsBundleFormat {
 		return nil, InvalidValue("format", "formato %q non riconosciuto (atteso %s)", head.Format, FieldsBundleFormat)
 	}
-	dec := json.NewDecoder(strings.NewReader(string(raw)))
-	dec.DisallowUnknownFields()
 	b := &FieldsBundle{}
-	if err := dec.Decode(b); err != nil {
+	if err := strictjson.Unmarshal(raw, b); err != nil {
 		return nil, InvalidValue("bundle", "JSON non valido: %v", err)
 	}
 	if len(b.Fields) > 2000 {

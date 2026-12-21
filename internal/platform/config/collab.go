@@ -1,55 +1,15 @@
 package config
 
-import (
-	"fmt"
-	"os"
-	"strconv"
-	"time"
-)
+import "time"
 
-// Collab è la configurazione di allegati ed email delle notifiche.
+// Collab riguarda allegati ed email delle notifiche.
 type Collab struct {
-	// MaxUploadMB è il limite di un allegato in MB (REGIA_MAX_UPLOAD_MB, default 25).
-	MaxUploadMB int
-	// SMTP: con host e mittente impostati il worker invia le notifiche per email.
-	SMTPHost     string
-	SMTPPort     int
-	SMTPUser     string
-	SMTPPassword string
-	SMTPFrom     string
-	// MailInterval è la finestra di raggruppamento delle email (REGIA_MAIL_INTERVAL, default 3m).
-	MailInterval time.Duration
-	// BaseURL è l'indirizzo pubblico dell'app, per i link nelle email (REGIA_BASE_URL).
-	BaseURL string
-}
-
-func loadCollab() (Collab, error) {
-	c := Collab{
-		MaxUploadMB:  25,
-		SMTPHost:     os.Getenv("REGIA_SMTP_HOST"),
-		SMTPPort:     587,
-		SMTPUser:     os.Getenv("REGIA_SMTP_USER"),
-		SMTPPassword: os.Getenv("REGIA_SMTP_PASSWORD"),
-		SMTPFrom:     os.Getenv("REGIA_SMTP_FROM"),
-		MailInterval: envDuration("REGIA_MAIL_INTERVAL", 3*time.Minute),
-		BaseURL:      os.Getenv("REGIA_BASE_URL"),
-	}
-	if v := os.Getenv("REGIA_MAX_UPLOAD_MB"); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil || n < 1 || n > 4096 {
-			return c, fmt.Errorf("REGIA_MAX_UPLOAD_MB non valido: %q (da 1 a 4096)", v)
-		}
-		c.MaxUploadMB = n
-	}
-	if v := os.Getenv("REGIA_SMTP_PORT"); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil || n < 1 || n > 65535 {
-			return c, fmt.Errorf("REGIA_SMTP_PORT non valido: %q", v)
-		}
-		c.SMTPPort = n
-	}
-	if c.MailInterval < 10*time.Second {
-		return c, fmt.Errorf("REGIA_MAIL_INTERVAL troppo breve: %s (minimo 10s)", c.MailInterval)
-	}
-	return c, nil
+	MaxUploadMB  int           `env:"REGIA_MAX_UPLOAD_MB" area:"Avvio" default:"25" desc:"Dimensione massima di un allegato, da 1 a 4096 MiB."`
+	SMTPHost     string        `env:"REGIA_SMTP_HOST" area:"Posta" required:"con SMTP" desc:"Nome del server SMTP, senza porta."`
+	SMTPPort     int           `env:"REGIA_SMTP_PORT" area:"Posta" default:"587" desc:"Porta SMTP. La porta 465 usa TLS implicito."`
+	SMTPUser     string        `env:"REGIA_SMTP_USER" area:"Posta" desc:"Nome utente per l’autenticazione SMTP."`
+	SMTPPassword string        `env:"REGIA_SMTP_PASSWORD" area:"Posta" secret:"true" desc:"Password SMTP, trasmessa solo su connessione cifrata."`
+	SMTPFrom     string        `env:"REGIA_SMTP_FROM" area:"Posta" required:"con SMTP" desc:"Mittente delle notifiche e degli inviti."`
+	MailInterval time.Duration `env:"REGIA_MAIL_INTERVAL" area:"Lavori periodici" default:"3m" desc:"Finestra di raggruppamento delle notifiche email, almeno 10s. Zero disattiva l’invio periodico."`
+	BaseURL      string        `env:"REGIA_BASE_URL" area:"Avvio" desc:"URL pubblico per i collegamenti nelle email e nei webhook."`
 }

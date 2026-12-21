@@ -31,7 +31,7 @@ func tenantJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *aut
 		return
 	}
 	if status == http.StatusNoContent {
-		w.WriteHeader(status)
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	writeJSON(w, status, out)
@@ -52,6 +52,16 @@ func (s *Server) listTeams(w http.ResponseWriter, r *http.Request, p *auth.Princ
 			return map[string]any{"items": names}, nil
 		}
 		return map[string]any{"items": items}, err
+	})
+}
+
+func (s *Server) teamWriter(h func(http.ResponseWriter, *http.Request, *auth.Principal)) http.HandlerFunc {
+	return inTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+		if !architecture.CanManageTeams(actorOf(r, p)) {
+			s.engineError(w, r, engine.ErrForbidden)
+			return
+		}
+		h(w, r, p)
 	})
 }
 

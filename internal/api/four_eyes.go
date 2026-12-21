@@ -61,7 +61,7 @@ func (s *Server) submitReply(w http.ResponseWriter, r *http.Request, sub *engine
 	case sub.ProposalID != "":
 		writeJSON(w, http.StatusAccepted, map[string]any{"proposed": true, "proposal_id": sub.ProposalID})
 	case status == http.StatusNoContent:
-		w.WriteHeader(status)
+		w.WriteHeader(http.StatusNoContent)
 	default:
 		writeJSON(w, status, sub.Value)
 	}

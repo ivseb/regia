@@ -22,6 +22,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
+	"regia/internal/platform/strictjson"
 	"regia/internal/platform/tenant"
 )
 
@@ -96,9 +97,7 @@ func setupParamsOf(w http.ResponseWriter, r *http.Request) (setupParams, bool) {
 	if len(strings.TrimSpace(string(b))) == 0 {
 		return par, true
 	}
-	dec := json.NewDecoder(strings.NewReader(string(b)))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&par); err != nil {
+	if err := strictjson.Unmarshal(b, &par); err != nil {
 		writeProblem(w, r, http.StatusBadRequest, "request.invalid_json", fmt.Sprintf("JSON non valido: %v", err))
 		return par, false
 	}

@@ -10,7 +10,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"time"
 
@@ -398,13 +397,6 @@ func (s *Service) Reconnect(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	return &c, nil
-}
-
-// AllowPrivateFromEnv legge REGIA_IMPORT_ALLOW_PRIVATE: i connettori possono raggiungere
-// indirizzi interni (Jira Data Center o YouTrack nella rete aziendale).
-func AllowPrivateFromEnv() bool {
-	v := strings.ToLower(strings.TrimSpace(os.Getenv("REGIA_IMPORT_ALLOW_PRIVATE")))
-	return v == "1" || v == "true" || v == "yes" || v == "on"
 }
 
 func hexDecode(s string) ([]byte, error) {

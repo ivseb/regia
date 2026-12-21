@@ -14,6 +14,7 @@ import (
 
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 // Lavoratore delle automazioni: esegue le regole a tempo («at:») e periodiche («every:»).
@@ -173,7 +174,9 @@ func (s *Service) RunAutomations(ctx context.Context, d *db.DB, interval time.Du
 		interval = 15 * time.Minute
 	}
 	run := func() {
+		finish := telemetry.Job(ctx, "automations")
 		n, err := s.CheckAutomations(ctx, d, time.Now())
+		finish(n, err)
 		if err != nil {
 			log.Warn("automazioni a tempo", "error", err)
 		} else if n > 0 {

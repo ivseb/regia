@@ -4,13 +4,14 @@
 #
 #   docker build -f deploy/Dockerfile.ci --build-arg VERSION=1.4.0 -t ghcr.io/ivseb/regia-ci .
 #
-# Il comando usa solo la libreria standard: servono soltanto go.mod e la sua cartella.
+# Il comando usa solo la libreria standard: servono soltanto go.mod e i due pacchetti locali.
 
 FROM golang:1.26-alpine AS build
 ARG VERSION=dev
 WORKDIR /src
 COPY go.mod ./
 COPY cmd/regia-ci ./cmd/regia-ci
+COPY internal/platform/config/env ./internal/platform/config/env
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/regia-ci ./cmd/regia-ci
 
 FROM alpine:3.24

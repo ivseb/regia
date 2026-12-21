@@ -1,7 +1,6 @@
 package grc
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,6 +15,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
+	"regia/internal/platform/strictjson"
 )
 
 // Cataloghi normativi del tenant. Un catalogo (framework) ha versioni: al massimo una bozza
@@ -79,10 +79,8 @@ func groupingKind(k string) bool { return k == "chapter" || k == "annex" }
 
 // DecodeCatalog legge un catalogo JSON rifiutando i campi sconosciuti.
 func DecodeCatalog(raw []byte) (*CatalogFile, error) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	c := &CatalogFile{}
-	if err := dec.Decode(c); err != nil {
+	if err := strictjson.Unmarshal(raw, c); err != nil {
 		return nil, engine.InvalidValue("catalog", "JSON non valido: %v", err)
 	}
 	if c.Format != CatalogFormat {

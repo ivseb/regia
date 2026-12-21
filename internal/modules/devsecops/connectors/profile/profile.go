@@ -21,6 +21,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"regia/internal/platform/strictjson"
 )
 
 // Format identifica il formato del profilo (export e import).
@@ -191,10 +193,8 @@ func (p Problem) String() string { return p.Path + ": " + p.Message }
 
 // Parse legge una definizione JSON rifiutando i campi sconosciuti.
 func Parse(raw []byte) (*Definition, error) {
-	dec := json.NewDecoder(strings.NewReader(string(raw)))
-	dec.DisallowUnknownFields()
 	var d Definition
-	if err := dec.Decode(&d); err != nil {
+	if err := strictjson.Unmarshal(raw, &d); err != nil {
 		return nil, fmt.Errorf("profilo non valido: %v", err)
 	}
 	return &d, nil

@@ -21,6 +21,7 @@ import (
 	"regia/internal/platform/admin"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
+	"regia/internal/platform/i18n"
 )
 
 func actorOf(r *http.Request, p *auth.Principal) engine.Actor {
@@ -60,26 +61,11 @@ func (s *Server) engineError(w http.ResponseWriter, r *http.Request, err error) 
 		}
 	case errors.As(err, &qe):
 		// Errore della query con la posizione (unità UTF-16), per sottolinearlo nella barra.
-		w.Header().Set("Content-Type", "application/problem+json")
-		w.WriteHeader(http.StatusUnprocessableEntity)
-		writeJSONBody(w, map[string]any{"type": "about:blank", "title": "Unprocessable Entity", "status": http.StatusUnprocessableEntity,
-			"detail": qe.Msg, "code": "query.invalid", "field": "q", "pos": qe.Pos, "end": qe.End, "request_id": requestID(r.Context())})
+		writeProblemDetails(w, r, Problem{Status: http.StatusUnprocessableEntity, Detail: qe.Msg, Code: "query.invalid", Field: "q", Pos: &qe.Pos, End: &qe.End})
 	case errors.As(err, &ve):
-		pr := Problem{Type: "about:blank", Title: "Unprocessable Entity", Status: http.StatusUnprocessableEntity,
-			Detail: ve.Error(), Code: cmp.Or(ve.Code, "validation"), RequestID: requestID(r.Context())}
-		w.Header().Set("Content-Type", "application/problem+json")
-		w.WriteHeader(pr.Status)
-		body := map[string]any{"type": pr.Type, "title": pr.Title, "status": pr.Status, "detail": pr.Detail,
-			"code": pr.Code, "field": ve.Field, "request_id": pr.RequestID}
-		if len(ve.Params) > 0 {
-			body["params"] = ve.Params
-		}
-		writeJSONBody(w, body)
+		problemFieldParams(w, r, http.StatusUnprocessableEntity, cmp.Or(ve.Code, "validation"), ve.Error(), ve.Field, ve.Params)
 	case errors.As(err, &cc):
-		w.Header().Set("Content-Type", "application/problem+json")
-		w.WriteHeader(http.StatusConflict)
-		writeJSONBody(w, map[string]any{"type": "about:blank", "title": "Conflict", "status": http.StatusConflict,
-			"detail": cc.Error(), "code": "element.confirm_change", "effects": cc.Effects, "request_id": requestID(r.Context())})
+		writeProblemDetails(w, r, Problem{Status: http.StatusConflict, Detail: cc.Error(), Code: "element.confirm_change", Effects: cc.Effects})
 	case errors.Is(err, engine.ErrNotFound):
 		writeProblem(w, r, http.StatusNotFound, "element.not_found", err.Error())
 	case errors.Is(err, engine.ErrForbidden):
@@ -328,6 +314,13 @@ func (s *Server) updateElement(w http.ResponseWriter, r *http.Request, p *auth.P
 	if !decodeJSON(w, r, &in) {
 		return
 	}
+	if patchField(r, "title") == patchNull {
+		problemField(w, r, http.StatusUnprocessableEntity, "validation", i18n.T(i18n.Lang(r.Context()), "request.patch.title"), "title")
+		return
+	}
+	if patchField(r, "body_text") == patchNull {
+		in.BodyText = new(string)
+	}
 	var el *engine.Element
 	err := s.db.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		actor := actorOf(r, p)
@@ -426,6 +419,16 @@ func (s *Server) updateRequest(w http.ResponseWriter, r *http.Request, p *auth.P
 		return
 	}
 	ctx := r.Context()
+	for _, field := range demand.ClearableEstimates() {
+		if patchField(r, field) != patchNull {
+			continue
+		}
+		if slices.Contains(in.Clear, field) {
+			problemField(w, r, http.StatusUnprocessableEntity, "validation", i18n.Tc(ctx, "request.patch.duplicate"), "clear")
+			return
+		}
+		in.Clear = append(in.Clear, field)
+	}
 	if in.OnlyBudget() {
 		// In portafoglio il contenuto è fermo, ma il budget si cambia ancora (demand/frozen.go).
 		ctx = demand.BudgetOnly(ctx)

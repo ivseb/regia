@@ -61,17 +61,14 @@ func reqJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *auth.P
 	if err != nil {
 		var inv *requirements.InvalidDefinition
 		if errors.As(err, &inv) {
-			w.Header().Set("Content-Type", "application/problem+json")
-			w.WriteHeader(http.StatusUnprocessableEntity)
-			writeJSONBody(w, map[string]any{"type": "about:blank", "title": "Unprocessable Entity", "status": http.StatusUnprocessableEntity,
-				"detail": inv.Error(), "code": "catalog.invalid", "problems": inv.Problems, "request_id": requestID(r.Context())})
+			writeProblemDetails(w, r, Problem{Status: http.StatusUnprocessableEntity, Detail: inv.Error(), Code: "catalog.invalid", Problems: inv.Problems})
 			return
 		}
 		s.engineError(w, r, err)
 		return
 	}
 	if status == http.StatusNoContent {
-		w.WriteHeader(status)
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	writeJSON(w, status, out)

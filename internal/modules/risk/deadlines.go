@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/telemetry"
 )
 
 // Scadenze del modulo, controllate da un job: contratti ICT in scadenza (preavviso del
@@ -47,7 +48,9 @@ func (s *Service) RunDeadlines(ctx context.Context, d *db.DB, interval time.Dura
 		interval = 15 * time.Minute
 	}
 	run := func() {
+		finish := telemetry.Job(ctx, "risk_deadlines")
 		rep, err := s.CheckDeadlines(ctx, d)
+		finish(rep.total(), err)
 		if err != nil {
 			log.Warn("scadenze di rischi, contratti e notifiche", "error", err)
 		} else if rep.total() > 0 {
@@ -97,6 +100,9 @@ func (s *Service) CheckDeadlines(ctx context.Context, d *db.DB) (DeadlineReport,
 
 // CheckDeadlinesTenant controlla le scadenze di un tenant.
 func (s *Service) CheckDeadlinesTenant(ctx context.Context, tx pgx.Tx) (DeadlineReport, error) {
+	if ok, err := db.TryTenantJob(ctx, tx, "risk_deadlines"); err != nil || !ok {
+		return DeadlineReport{}, err
+	}
 	var rep DeadlineReport
 	st, err := loadSettings(ctx, tx)
 	if err != nil {

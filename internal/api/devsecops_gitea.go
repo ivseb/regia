@@ -248,5 +248,5 @@ func (s *Server) gtWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res := s.gt.HandleWebhook(r.Context(), r.PathValue("integration"), r.Header, body, true)
-	writeJSON(w, res.Status, res)
+	writeWebhookResult(w, r, res.Status, res.Message, res)
 }

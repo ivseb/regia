@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
-	"runtime/debug"
+	"regexp"
 	"strings"
 	"time"
 
@@ -18,6 +18,7 @@ import (
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/telemetry"
 )
 
 type ctxKey int
@@ -25,6 +26,7 @@ type ctxKey int
 const (
 	keyRequestID ctxKey = iota
 	keyPrincipal
+	keyRequestActor
 )
 
 func requestID(ctx context.Context) string {
@@ -62,18 +64,49 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 
 func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
+type requestActor struct{ tenant, member string }
+
+func setRequestActor(ctx context.Context, tenant, member string) {
+	if a, ok := ctx.Value(keyRequestActor).(*requestActor); ok {
+		a.tenant, a.member = tenant, member
+	}
+}
+
+// Il mux scrive Pattern sulla copia della richiesta ricevuta dai middleware.
+// Risolviamo la stessa rotta prima dell'autenticazione per coprire anche i rifiuti.
+// I redirect CONNECT possono restituire un percorso reale al posto del modello.
+func requestRoute(mux *http.ServeMux, r *http.Request) string {
+	if r.Method == http.MethodConnect {
+		return "unmatched"
+	}
+	_, pattern := mux.Handler(r)
+	if pattern == "" {
+		return "unmatched"
+	}
+	if _, route, ok := strings.Cut(pattern, " "); ok {
+		return route
+	}
+	return pattern
+}
+
+var validRequestID = regexp.MustCompile("^(?:[0-9a-fA-F]{16}|[0-9a-fA-F]{32})$")
+
 // base applica, nell'ordine: request id, recupero dai panic, log, header di sicurezza,
 // controllo dell'origine sulle richieste che modificano dati.
-func (s *Server) base(next http.Handler) http.Handler {
+func (s *Server) base(mux *http.ServeMux, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		rid := r.Header.Get("X-Request-Id")
-		if rid == "" || len(rid) > 64 {
+		if !validRequestID.MatchString(rid) {
 			b := make([]byte, 8)
 			_, _ = rand.Read(b)
 			rid = hex.EncodeToString(b)
 		}
-		ctx := context.WithValue(r.Context(), keyRequestID, rid)
+		ctx := context.WithValue(s.db.TrackAcquisition(r.Context()), keyRequestID, rid)
+		actor := &requestActor{}
+		ctx = context.WithValue(ctx, keyRequestActor, actor)
+		method, route := telemetry.Method(r.Method), requestRoute(mux, r)
+		ctx, finish := telemetry.Request(ctx, method, route)
 		r = r.WithContext(ctx)
 		sw := &statusWriter{ResponseWriter: w}
 		sw.Header().Set("X-Request-Id", rid)
@@ -81,18 +114,23 @@ func (s *Server) base(next http.Handler) http.Handler {
 
 		defer func() {
 			if v := recover(); v != nil {
-				s.log.Error("panic nella richiesta", "error", v, "request_id", rid, "stack", string(debug.Stack()))
+				s.log.Error("panic nella richiesta", "request_id", rid, "route", route)
 				if sw.status == 0 {
 					writeProblem(sw, r, http.StatusInternalServerError, "internal", "errore interno")
 				}
 			}
+			if sw.status == 0 {
+				sw.status = http.StatusOK
+			}
+			duration := time.Since(start)
+			finish(sw.status, duration)
 			level := slog.LevelInfo
 			if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" {
 				level = slog.LevelDebug
 			}
 			s.log.Log(ctx, level, "richiesta",
-				"method", r.Method, "path", r.URL.Path, "status", sw.status,
-				"duration_ms", float64(time.Since(start).Microseconds())/1000, "byte", sw.bytes, "request_id", rid)
+				"method", method, "route", route, "status", sw.status, "tenant_id", actor.tenant, "member_id", actor.member,
+				"duration_ms", float64(duration.Microseconds())/1000, "byte", sw.bytes, "request_id", rid)
 		}()
 
 		if !sameOrigin(r) {
@@ -143,12 +181,18 @@ func sameOrigin(r *http.Request) bool {
 // withPrincipal risolve il cookie di sessione; non blocca le richieste anonime.
 func (s *Server) withPrincipal(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Le sonde ignorano cookie e token. La vitalità non deve acquisire
+		// connessioni e la disponibilità misura direttamente i due pool.
+		if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if oauthPublic(r) {
 			// I client OAuth si identificano con client_id (anche in Basic): niente sessione né token.
 			next.ServeHTTP(w, r)
 			return
 		}
-		if r.Header.Get("Authorization") != "" {
+		if len(r.Header.Values("Authorization")) > 0 {
 			s.withToken(w, r, next) // con un token API il cookie non si guarda
 			return
 		}
@@ -156,6 +200,7 @@ func (s *Server) withPrincipal(next http.Handler) http.Handler {
 		if err == nil && c.Value != "" {
 			p, err := s.auth.Authenticate(r.Context(), c.Value)
 			if err == nil {
+				setRequestActor(r.Context(), p.TenantID, p.MemberID)
 				ctx := context.WithValue(r.Context(), keyPrincipal, p)
 				if p.Preview {
 					switch {
@@ -204,7 +249,7 @@ func (s *Server) withToken(w http.ResponseWriter, r *http.Request, next http.Han
 		return `Bearer realm="regia"`
 	}
 	raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok {
+	if !ok || len(r.Header.Values("Authorization")) != 1 {
 		w.Header().Set("WWW-Authenticate", challenge(""))
 		writeProblem(w, r, http.StatusUnauthorized, "auth.invalid_token", "serve Authorization: Bearer myt_…")
 		return
@@ -234,6 +279,7 @@ func (s *Server) withToken(w http.ResponseWriter, r *http.Request, next http.Han
 		writeProblem(w, r, http.StatusServiceUnavailable, "internal.unavailable", "servizio temporaneamente non disponibile")
 		return
 	}
+	setRequestActor(r.Context(), p.TenantID, p.MemberID)
 	switch r.Method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
 	default:
@@ -245,6 +291,7 @@ func (s *Server) withToken(w http.ResponseWriter, r *http.Request, next http.Han
 		}
 	}
 	ctx := db.WithViewer(context.WithValue(r.Context(), keyPrincipal, p), p.MemberID)
+	ctx = auth.WithTokenWriteCheck(ctx, p, raw)
 	if oauth {
 		ctx = audit.WithOAuthGrant(ctx, p.TokenID)
 	} else {

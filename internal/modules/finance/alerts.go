@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine/notify"
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 // Avvisi di fine periodo: a N giorni dalla chiusura (impostazione warn_days,
@@ -18,6 +19,9 @@ import (
 // BudgetAlerts scrive gli avvisi del tenant della transazione (aperta con Finance: la lettura
 // dei nodi e dei numeri non dipende da chi la apre). Restituisce le notifiche create.
 func (s *Service) BudgetAlerts(ctx context.Context, tx pgx.Tx, now time.Time) (int, error) {
+	if ok, err := db.TryTenantJob(ctx, tx, "budget_alerts"); err != nil || !ok {
+		return 0, err
+	}
 	st, err := GetBudgetSettings(ctx, tx)
 	if err != nil {
 		return 0, err
@@ -100,7 +104,10 @@ func RunBudgetAlerts(ctx context.Context, d *db.DB, now time.Time) (int, error) 
 }
 
 func logAlerts(ctx context.Context, d *db.DB, log *slog.Logger) {
-	if n, err := RunBudgetAlerts(ctx, d, time.Now().UTC()); err != nil {
+	finish := telemetry.Job(ctx, "budget_alerts")
+	n, err := RunBudgetAlerts(ctx, d, time.Now().UTC())
+	finish(n, err)
+	if err != nil {
 		log.Warn("avvisi di fine periodo del budget", "errore", err)
 	} else if n > 0 {
 		log.Info("avvisi di fine periodo del budget", "notifiche", n)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"maps"
@@ -225,6 +226,8 @@ type Options struct {
 	// DevSecOps, connettore ALM/Quality Center in sola lettura (devsecops_alm.go).
 	// ALM nil = servizio creato qui, senza job periodico.
 	ALM *almconn.Service
+	// Le repliche solo HTTP gestiscono le richieste esplicite, senza riprendere migrazioni interrotte.
+	SkipImportRecovery bool
 	// DevSecOps, connettore SonarQube in sola lettura (devsecops_sonar.go).
 	// Sonar nil = servizio creato qui, senza job periodico.
 	Sonar *sonarconn.Service
@@ -485,8 +488,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/processes/{ref}/check", pa(s.checkDefinition))
 
 	mux.HandleFunc("GET /api/v1/teams", inTenant(s.listTeams))
-	mux.HandleFunc("POST /api/v1/teams", inTenant(s.createTeam))
-	mux.HandleFunc("PATCH /api/v1/teams/{id}", inTenant(s.updateTeam))
+	mux.HandleFunc("POST /api/v1/teams", s.teamWriter(s.createTeam))
+	mux.HandleFunc("PATCH /api/v1/teams/{id}", s.teamWriter(s.updateTeam))
 	s.criticalityRoutes(mux)
 	s.manageableComplianceRoutes(mux)
 	mux.HandleFunc("GET /api/v1/architecture/assets", inTenant(internalOnly(s.listAssets)))
@@ -686,9 +689,10 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.Handle("/", s.spa())
 
-	app := s.base(withReason(withBrowserLang(s.withPrincipal(s.withPerimeter(s.withModules(s.notify(mux)))))))
+	app := s.base(mux, withReason(withBrowserLang(s.withPrincipal(s.withPerimeter(s.withModules(s.notify(mux)))))))
 	// SCIM (scim.go): token dell'organizzazione, niente sessione né withPrincipal.
-	scim := s.base(s.scimHandler())
+	scimMux := s.scimHandler()
+	scim := s.base(scimMux, scimMux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == scimPrefix || strings.HasPrefix(r.URL.Path, scimPrefix+"/") {
 			scim.ServeHTTP(w, r)
@@ -969,24 +973,38 @@ func (s *Server) auditPage(w http.ResponseWriter, r *http.Request, p *auth.Princ
 }
 
 func (s *Server) internal(w http.ResponseWriter, r *http.Request, err error) {
-	// Un identificativo malformato nel percorso o nel corpo (es. una chiave DEM-4 dove
-	// serve l'id) arriva fin qui come errore di sintassi di Postgres: è un errore del
-	// client, non del server.
-	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "22P02" {
-		writeProblem(w, r, http.StatusBadRequest, "request.invalid_id", "identificativo non valido")
-		return
-	}
 	// Il client ha chiuso la connessione (pagina cambiata, richiesta annullata): niente
 	// da segnalare come errore interno. L'errore che arriva fin qui non è sempre
 	// context.Canceled: il driver può restituire, per esempio, «failed to deallocate cached
 	// statement(s): conn closed». Conta il contesto della richiesta, non il testo dell'errore.
 	if requestAbandoned(r, err) {
-		s.log.Debug("richiesta annullata dal client", "error", err, "request_id", requestID(r.Context()), "path", r.URL.Path)
+		s.log.Debug("richiesta annullata dal client", "error_type", fmt.Sprintf("%T", err), "request_id", requestID(r.Context()))
 		w.WriteHeader(statusClientClosedRequest)
 		return
 	}
-	s.log.Error("errore interno", "error", err, "request_id", requestID(r.Context()), "path", r.URL.Path)
+	if db.AcquireTimedOut(r.Context()) {
+		writeProblem(w, r, http.StatusServiceUnavailable, "internal.unavailable", "")
+		return
+	}
+	if errors.Is(err, auth.ErrTokenInvalid) {
+		writeProblem(w, r, http.StatusUnauthorized, "auth.invalid_token", auth.ErrTokenInvalid.Error())
+		return
+	}
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		switch pg.Code {
+		case "55P03", "57014":
+			// Una sola istruzione può attendere più blocchi. PostgreSQL può
+			// interromperla per il limite di un blocco o per quello complessivo.
+			writeProblem(w, r, http.StatusServiceUnavailable, "internal.unavailable", "")
+			return
+		case "22P02":
+			// Anche una chiave come DEM-4 al posto di un id arriva come errore di sintassi.
+			writeProblem(w, r, http.StatusBadRequest, "request.invalid_id", "identificativo non valido")
+			return
+		}
+	}
+	s.log.Error("errore interno", "error_type", fmt.Sprintf("%T", err), "request_id", requestID(r.Context()))
 	writeProblem(w, r, http.StatusInternalServerError, "internal", "errore interno")
 }
 

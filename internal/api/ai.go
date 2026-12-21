@@ -136,17 +136,7 @@ func (s *Server) aiError(w http.ResponseWriter, r *http.Request, err error) {
 	var pe *ai.ProviderError
 	switch {
 	case errors.As(err, &ae):
-		body := map[string]any{"type": "about:blank", "title": http.StatusText(ae.Status), "status": ae.Status, "detail": ae.Msg,
-			"code": ae.Code, "request_id": requestID(r.Context())}
-		if ae.Field != "" {
-			body["field"] = ae.Field
-		}
-		if ae.Params != nil {
-			body["params"] = ae.Params
-		}
-		w.Header().Set("Content-Type", "application/problem+json")
-		w.WriteHeader(ae.Status)
-		writeJSONBody(w, body)
+		problemFieldParams(w, r, ae.Status, ae.Code, ae.Msg, ae.Field, ae.Params)
 	case errors.As(err, &pe):
 		writeProblemParams(w, r, http.StatusBadGateway, "ai.provider_error", pe.Error(), map[string]any{"reason": pe.Code})
 	default:
@@ -166,7 +156,7 @@ func (s *Server) aiTx(w http.ResponseWriter, r *http.Request, p *auth.Principal,
 		return
 	}
 	if status == http.StatusNoContent {
-		w.WriteHeader(status)
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	writeJSON(w, status, out)
@@ -269,13 +259,15 @@ func (s *Server) aiDeleteProvider(w http.ResponseWriter, r *http.Request, p *aut
 }
 
 func (s *Server) aiProviderModels(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	s.aiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		list, err := s.ai.ProviderModels(r.Context(), tx, r.PathValue("id"))
-		if list == nil {
-			list = []ai.ModelInfo{}
-		}
-		return map[string]any{"items": list}, err
-	})
+	list, err := s.ai.ProviderModels(r.Context(), p.TenantID, r.PathValue("id"))
+	if err != nil {
+		s.aiError(w, r, err)
+		return
+	}
+	if list == nil {
+		list = []ai.ModelInfo{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": list})
 }
 
 // aiTestProvider prova la connessione del fornitore (modelli, credenziali, modelli senza strumenti).
@@ -286,9 +278,12 @@ func (s *Server) aiTestProvider(w http.ResponseWriter, r *http.Request, p *auth.
 	if r.ContentLength != 0 && !decodeJSON(w, r, &in) {
 		return
 	}
-	s.aiTx(w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.ai.TestProvider(r.Context(), tx, actorOf(r, p), r.PathValue("id"), in.Model)
-	})
+	result, err := s.ai.TestProvider(r.Context(), p.TenantID, actorOf(r, p), r.PathValue("id"), in.Model)
+	if err != nil {
+		s.aiError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (s *Server) aiUsage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

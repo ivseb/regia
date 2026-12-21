@@ -3,6 +3,9 @@ import type { Translation } from "../types";
 import type it from "../it/errors";
 
 export default {
+  "errors.devsecops.gate_failed": "The gate blocked the release.",
+  "errors.ocr.failed": "The document could not be processed.",
+  "errors.webhook.failed": "The webhook could not be processed.",
   "errors.validation.programs.invalid": "Check the details and assignments for this programme.",
   "errors.validation.programs.verify": "Wait for all assigned reviewers to confirm the fix before closing this bug.",
   "errors.validation.programs.conditions": "Check the acceptance plan, test results and conditions.",

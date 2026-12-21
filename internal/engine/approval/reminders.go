@@ -14,6 +14,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/db"
+	"regia/internal/platform/telemetry"
 )
 
 // Approvazioni ferme: sollecito e scadenza.
@@ -216,7 +217,9 @@ func (s *Service) RunDeadlines(ctx context.Context, d *db.DB, interval time.Dura
 		interval = 15 * time.Minute
 	}
 	run := func() {
+		finish := telemetry.Job(ctx, "approval_deadlines")
 		n, err := s.CheckDeadlines(ctx, d)
+		finish(n, err)
 		if err != nil {
 			log.Warn("controllo delle scadenze delle approvazioni", "error", err)
 		} else if n > 0 {

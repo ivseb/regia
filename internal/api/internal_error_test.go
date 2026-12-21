@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Una richiesta abbandonata dal browser (cambio pagina) non è un errore interno: niente 500
@@ -54,5 +56,25 @@ func TestInternalRealError(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "level=ERROR") {
 		t.Fatalf("manca la riga ERROR: %s", buf.String())
+	}
+}
+
+// Il server può avere annullato l'istruzione per il limite di tempo o per
+// la disconnessione del client. Lo stato della richiesta distingue i due casi.
+func TestInternalQueryCanceled(t *testing.T) {
+	s := &Server{log: slog.Default()}
+	err := &pgconn.PgError{Code: "57014"}
+	r := httptest.NewRequest(http.MethodGet, "/api/v1/test", nil)
+	w := httptest.NewRecorder()
+	s.internal(w, r, err)
+	if w.Code != http.StatusServiceUnavailable || w.Header().Get("Content-Type") != "application/problem+json" {
+		t.Fatalf("interruzione del database: %d %v", w.Code, w.Header())
+	}
+	ctx, cancel := context.WithCancel(r.Context())
+	cancel()
+	w = httptest.NewRecorder()
+	s.internal(w, r.WithContext(ctx), err)
+	if w.Code != statusClientClosedRequest {
+		t.Fatalf("richiesta annullata: %d", w.Code)
 	}
 }

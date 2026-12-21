@@ -73,10 +73,7 @@ func kbJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *auth.Pr
 	var le *knowledge.LockedError
 	switch {
 	case errors.As(err, &le):
-		w.Header().Set("Content-Type", "application/problem+json")
-		w.WriteHeader(http.StatusConflict)
-		writeJSONBody(w, map[string]any{"type": "about:blank", "title": "Conflict", "status": http.StatusConflict,
-			"detail": le.Error(), "code": "page.locked", "lock": le.Lock, "request_id": requestID(r.Context())})
+		writeProblemDetails(w, r, Problem{Status: http.StatusConflict, Detail: le.Error(), Code: "page.locked", Lock: le.Lock})
 		return
 	case errors.Is(err, knowledge.ErrStale):
 		writeProblem(w, r, http.StatusConflict, "page.stale", err.Error())
@@ -86,7 +83,7 @@ func kbJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *auth.Pr
 		return
 	}
 	if status == http.StatusNoContent {
-		w.WriteHeader(status)
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	writeJSON(w, status, out)

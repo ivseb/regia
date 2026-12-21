@@ -89,6 +89,12 @@ func TestOCRTransport(t *testing.T) {
 		if w.Code != code || w.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("%s: %d want %d", method, w.Code, code)
 		}
+		if code >= 400 && w.Header().Get("Content-Type") != "application/problem+json" {
+			t.Fatalf("%s: unexpected error content type", method)
+		}
+		if (code == 415 || code == 404) && !strings.Contains(w.Body.String(), `"code":"ocr.failed"`) {
+			t.Fatalf("%s: missing OCR error code", method)
+		}
 	}
 	run("POST", "wrong", "", "%PDF-1.6", 403)
 	run("POST", "tenant", "", "bad", 415)

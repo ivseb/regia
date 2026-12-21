@@ -12,6 +12,7 @@ import (
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/sectest"
 	"regia/internal/platform/auth"
+	"regia/internal/platform/strictjson"
 )
 
 // Test di sicurezza pianificati (docs/security-testing.md): pentest, DAST, revisione del codice, audit; lista di
@@ -227,16 +228,14 @@ func (s *Server) secAddFindings(w http.ResponseWriter, r *http.Request, p *auth.
 		return
 	}
 	var list []sectest.FindingInput
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	var err error
 	if t := bytes.TrimSpace(raw); len(t) > 0 && t[0] == '[' {
-		err = dec.Decode(&list)
+		err = strictjson.Unmarshal(raw, &list)
 	} else {
 		var wrap struct {
 			Findings []sectest.FindingInput `json:"findings"`
 		}
-		if err = dec.Decode(&wrap); err == nil {
+		if err = strictjson.Unmarshal(raw, &wrap); err == nil {
 			list = wrap.Findings
 		}
 	}
