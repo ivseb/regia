@@ -9,7 +9,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/demand/internal/campaignsql"
 	"regia/internal/modules/portfolio"
+	"regia/internal/platform/sqlval"
 )
 
 // Origine dell'importo di una richiesta nel censimento.
@@ -34,46 +36,23 @@ type campRequest struct {
 	AmountSource string
 }
 
-// groupExpr: il valore testuale di un campo della richiesta ($n è la chiave; un campo con più valori dà il primo).
-func groupExpr(n string) string {
-	return `nullif(case when jsonb_typeof(e.fields -> ` + n + `) = 'array' then e.fields -> ` + n + ` ->> 0 else e.fields ->> ` + n + ` end, '')`
-}
-
 // requestsOf: le richieste vive della campagna (non unite, non chiuse né annullate, non cancellate), con
 // l'importo del censimento: il budget approvato dell'esercizio se c'è, altrimenti la stima massima.
 func (c *Campaigns) requestsOf(ctx context.Context, tx pgx.Tx, x *Campaign) ([]campRequest, error) {
-	gf, sf := "", ""
-	if x.GroupField != nil {
-		gf = *x.GroupField
-	}
-	if x.SubgroupField != nil {
-		sf = *x.SubgroupField
-	}
-	rows, err := tx.Query(ctx, `
-		select e.id::text, coalesce(e.ref, ''), e.title, coalesce(o.name, ''), d.is_mandatory, d.score::float8, d.estimate_high_cents,
-		       (select sum(l.amount_cents) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-		         where b.element_id = e.id and b.fiscal_year_id = $2 and b.status = 'approved' and b.kind <> 'forecast'),
-		       `+groupExpr("$3::text")+`, `+groupExpr("$4::text")+`
-		from ext_demand d
-		join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null and not e.is_draft
-		  and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where d.campaign_id = $1 and d.merged_into_element_id is null and coalesce(o.category, 'todo') in ('todo', 'in_progress')
-		order by e.created_at, e.id`, x.ID, x.FiscalYearID, gf, sf)
+	rows, err := campaignsql.New(tx).ListCampaignRequests(ctx, campaignsql.ListCampaignRequestsParams{
+		CampaignID: x.ID, FiscalYearID: x.FiscalYearID, GroupField: sqlval.Deref(x.GroupField), SubgroupField: sqlval.Deref(x.SubgroupField),
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out []campRequest
-	for rows.Next() {
-		var r campRequest
-		var approved *int64
-		if err := rows.Scan(&r.ID, &r.Key, &r.Title, &r.State, &r.Mandatory, &r.Score, &r.EstimateHigh, &approved, &r.Group, &r.Subgroup); err != nil {
-			return nil, err
+	for _, row := range rows {
+		r := campRequest{ID: row.ID, Key: row.Ref, Title: row.Title, State: row.State, Mandatory: row.IsMandatory,
+			Score: row.Score, EstimateHigh: row.EstimateHighCents, Group: row.GroupValue, Subgroup: row.SubgroupValue,
 		}
 		switch {
-		case approved != nil && *approved > 0:
-			r.AmountCents, r.AmountSource = *approved, SourceApproved
+		case row.Approved > 0:
+			r.AmountCents, r.AmountSource = row.Approved, SourceApproved
 		case r.EstimateHigh != nil:
 			r.AmountCents, r.AmountSource = *r.EstimateHigh, SourceEstimate
 		default:
@@ -81,7 +60,7 @@ func (c *Campaigns) requestsOf(ctx context.Context, tx pgx.Tx, x *Campaign) ([]c
 		}
 		out = append(out, r)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // labelsOf traduce i valori dei campi di raggruppamento (opzione, elemento o testo) nel nome da mostrare.
@@ -90,21 +69,14 @@ func labelsOf(ctx context.Context, tx pgx.Tx, values []string) (map[string]strin
 	if len(values) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `select v, coalesce((select name from options where id::text = v),
-			(select title from elements where id::text = v and deleted_at is null), v)
-		from unnest($1::text[]) v`, values)
+	rows, err := campaignsql.New(tx).GroupLabels(ctx, values)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var v, l string
-		if err := rows.Scan(&v, &l); err != nil {
-			return nil, err
-		}
-		out[v] = l
+	for _, r := range rows {
+		out[r.Value] = r.Label
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // CensusItem è una riga del censimento, nell'ordine della graduatoria.
@@ -286,9 +258,7 @@ func groupKey(ctx context.Context, tx pgx.Tx, field *string, v *string) (*string
 	if field == nil || v == nil {
 		return v, nil
 	}
-	var id string
-	err := tx.QueryRow(ctx, `select o.id::text from field_defs f join options o on o.tenant_id = f.tenant_id and o.option_set_id = f.option_set_id
-		where f.key = $1 and (o.id::text = $2 or lower(o.name) = lower($2)) order by (o.id::text = $2) desc, o.archived limit 1`, *field, *v).Scan(&id)
+	id, err := campaignsql.New(tx).GroupOption(ctx, campaignsql.GroupOptionParams{FieldKey: *field, Value: *v})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return v, nil // campo libero o valore non tra le opzioni: resta com'è
 	}

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/demand/internal/campaignsql"
 )
 
 // Baseline è la fotografia del censimento di una campagna: immutabile. Una nuova fotografia è una testata nuova,
@@ -107,8 +108,9 @@ func (c *Campaigns) Close(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 			}
 		}
 	}
-	if _, err := tx.Exec(ctx, `update demand_campaigns set status = 'closed', closed_at = now(), closed_by = $2::uuid, baseline_id = $3, updated_at = now() where id = $1`,
-		id, nullableID(actor.MemberID), b.ID); err != nil {
+	if err := campaignsql.New(tx).CloseCampaign(ctx, campaignsql.CloseCampaignParams{
+		ID: id, ClosedBy: optionalString(actor.MemberID), BaselineID: b.ID,
+	}); err != nil {
 		return nil, err
 	}
 	payload := map[string]any{"baseline_id": b.ID, "requests": b.Items, "inside": b.InsideItems, "total_cents": b.TotalCents,
@@ -170,20 +172,23 @@ func (c *Campaigns) writeBaseline(ctx context.Context, tx pgx.Tx, actor engine.A
 	if len(note) > 2000 {
 		return nil, engine.InvalidCode("validation.too_long", "note", "la nota è troppo lunga")
 	}
-	var id string
-	if err := tx.QueryRow(ctx, `insert into portfolio_baselines (tenant_id, campaign_id, fiscal_year_id, taken_by, envelope_cents, total_cents, inside_cents, note)
-		values (app_tenant(), $1, $2, $3::uuid, $4, $5, $6, $7) returning id::text`,
-		x.ID, x.FiscalYearID, nullableID(actor.MemberID), x.EnvelopeCents, cen.TotalCents, cen.InsideCents, strings.TrimSpace(note)).Scan(&id); err != nil {
+	q := campaignsql.New(tx)
+	id, err := q.CreateBaseline(ctx, campaignsql.CreateBaselineParams{
+		CampaignID: x.ID, FiscalYearID: x.FiscalYearID, TakenBy: optionalString(actor.MemberID),
+		EnvelopeCents: x.EnvelopeCents, TotalCents: cen.TotalCents, InsideCents: cen.InsideCents, Note: strings.TrimSpace(note),
+	})
+	if err != nil {
 		return nil, err
 	}
 	for _, it := range cen.Items {
 		if !it.Ranked {
 			continue
 		}
-		if _, err := tx.Exec(ctx, `insert into portfolio_baseline_items (tenant_id, baseline_id, element_id, rank, ref, title, group_value, subgroup_value, score,
-				amount_cents, amount_source, inside, state)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-			id, it.ID, it.Position, it.Key, it.Title, it.Group, it.Subgroup, it.Score, it.AmountCents, it.AmountSource, it.Inside, it.State); err != nil {
+		if err := q.AddBaselineItem(ctx, campaignsql.AddBaselineItemParams{
+			BaselineID: id, ElementID: it.ID, Rank: int32(it.Position), Ref: it.Key, Title: it.Title,
+			GroupValue: it.Group, SubgroupValue: it.Subgroup, Score: it.Score, AmountCents: it.AmountCents,
+			AmountSource: it.AmountSource, Inside: it.Inside, State: it.State,
+		}); err != nil {
 			return nil, err
 		}
 	}
@@ -211,7 +216,7 @@ func (c *Campaigns) TakeBaseline(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	if x.Status == CampaignClosed {
-		if _, err := tx.Exec(ctx, `update demand_campaigns set baseline_id = $2, updated_at = now() where id = $1`, id, b.ID); err != nil {
+		if err := campaignsql.New(tx).SetBaseline(ctx, campaignsql.SetBaselineParams{ID: id, BaselineID: b.ID}); err != nil {
 			return nil, err
 		}
 	}
@@ -221,40 +226,37 @@ func (c *Campaigns) TakeBaseline(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return b, nil
 }
 
-const baselineSelect = `select b.id::text, b.campaign_id::text, b.fiscal_year_id::text, b.taken_at, coalesce(m.display_name, ''), b.envelope_cents,
-	b.total_cents, b.inside_cents, b.note,
-	(select count(*) from portfolio_baseline_items i where i.baseline_id = b.id),
-	(select count(*) from portfolio_baseline_items i where i.baseline_id = b.id and i.inside)
-	from portfolio_baselines b left join members m on m.tenant_id = b.tenant_id and m.id = b.taken_by`
+func baselineFromRow(r campaignsql.GetBaselineRow) Baseline {
+	return Baseline{
+		ID: r.ID, CampaignID: r.CampaignID, FiscalYearID: r.FiscalYearID, TakenAt: r.TakenAt, TakenBy: r.TakenBy,
+		EnvelopeCents: r.EnvelopeCents, TotalCents: r.TotalCents, InsideCents: r.InsideCents, Note: r.Note,
+		Items: int(r.Items), InsideItems: int(r.InsideItems),
+	}
+}
 
 func (c *Campaigns) baseline(ctx context.Context, tx pgx.Tx, id string, rows bool) (*Baseline, error) {
-	var b Baseline
-	err := tx.QueryRow(ctx, baselineSelect+` where b.id = $1`, id).Scan(&b.ID, &b.CampaignID, &b.FiscalYearID, &b.TakenAt, &b.TakenBy, &b.EnvelopeCents,
-		&b.TotalCents, &b.InsideCents, &b.Note, &b.Items, &b.InsideItems)
+	q := campaignsql.New(tx)
+	row, err := q.GetBaseline(ctx, id)
 	if err != nil {
 		return nil, err
 	}
+	b := baselineFromRow(row)
 	if !rows {
 		return &b, nil
 	}
-	rs, err := tx.Query(ctx, `select i.element_id::text, not coalesce(`+engine.ConfOK("e")+`, true), i.rank,
-			case when `+engine.ConfOK("e")+` is false then '' else i.ref end, case when `+engine.ConfOK("e")+` is false then '' else i.title end, i.group_value, i.subgroup_value, i.score::float8, i.amount_cents, i.amount_source, i.inside, i.state,
-			coalesce((select name from options where id::text = i.group_value), (select title from elements where id::text = i.group_value), i.group_value, ''),
-			coalesce((select name from options where id::text = i.subgroup_value), (select title from elements where id::text = i.subgroup_value), i.subgroup_value, '')
-		from portfolio_baseline_items i left join elements e on e.tenant_id = i.tenant_id and e.id = i.element_id
-		where i.baseline_id = $1 order by i.rank`, id)
+	items, err := q.ListBaselineItems(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	b.Rows, err = pgx.CollectRows(rs, func(r pgx.CollectableRow) (BaselineRow, error) {
-		var x BaselineRow
-		err := r.Scan(&x.ElementID, &x.Restricted, &x.Rank, &x.Key, &x.Title, &x.Group, &x.Subgroup, &x.Score, &x.AmountCents, &x.AmountSource, &x.Inside, &x.State, &x.GroupLabel, &x.SubgroupLabel)
-		return x, err
-	})
-	if b.Rows == nil {
-		b.Rows = []BaselineRow{}
+	b.Rows = make([]BaselineRow, len(items))
+	for i, r := range items {
+		b.Rows[i] = BaselineRow{
+			ElementID: r.ElementID, Restricted: r.Restricted, Rank: int(r.Rank), Key: r.Ref, Title: r.Title,
+			Group: r.GroupValue, Subgroup: r.SubgroupValue, Score: r.Score, AmountCents: r.AmountCents,
+			AmountSource: r.AmountSource, Inside: r.Inside, State: r.State, GroupLabel: r.GroupLabel, SubgroupLabel: r.SubgroupLabel,
+		}
 	}
-	return &b, err
+	return &b, nil
 }
 
 // Baselines elenca le fotografie della campagna, dalla più recente.
@@ -262,19 +264,15 @@ func (c *Campaigns) Baselines(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if _, err := c.Get(ctx, tx, actor, id); err != nil {
 		return nil, err
 	}
-	rs, err := tx.Query(ctx, baselineSelect+` where b.campaign_id = $1 order by b.taken_at desc, b.id`, id)
+	rows, err := campaignsql.New(tx).ListBaselines(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rs, func(r pgx.CollectableRow) (Baseline, error) {
-		var b Baseline
-		err := r.Scan(&b.ID, &b.CampaignID, &b.FiscalYearID, &b.TakenAt, &b.TakenBy, &b.EnvelopeCents, &b.TotalCents, &b.InsideCents, &b.Note, &b.Items, &b.InsideItems)
-		return b, err
-	})
-	if out == nil {
-		out = []Baseline{}
+	out := make([]Baseline, len(rows))
+	for i, r := range rows {
+		out[i] = baselineFromRow(campaignsql.GetBaselineRow(r))
 	}
-	return out, err
+	return out, nil
 }
 
 // BaselineDetail è una fotografia con le sue righe, in sola lettura.
@@ -285,8 +283,8 @@ func (c *Campaigns) BaselineDetail(ctx context.Context, tx pgx.Tx, actor engine.
 	if !uuidShaped(baselineID) {
 		return nil, engine.ErrNotFound
 	}
-	var ok bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from portfolio_baselines where id = $1 and campaign_id = $2)`, baselineID, id).Scan(&ok); err != nil {
+	ok, err := campaignsql.New(tx).HasBaseline(ctx, campaignsql.HasBaselineParams{ID: baselineID, CampaignID: id})
+	if err != nil {
 		return nil, err
 	}
 	if !ok {

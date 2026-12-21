@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/demand/internal/requestsql"
 )
 
 // Il budget nelle condizioni dei processi. Regola: «la
@@ -46,36 +47,15 @@ type BudgetState struct {
 // BudgetStateOf legge lo stato del budget dell'elemento (e, per un progetto, delle sue richieste).
 func BudgetStateOf(ctx context.Context, tx pgx.Tx, elementID string) (BudgetState, error) {
 	out := BudgetState{State: BudgetNone}
-	var approved bool
-	var status, key string
-	err := tx.QueryRow(ctx, `with els as (
-			select $1::uuid as id
-			union
-			select pr.request_id from project_requests pr where pr.project_id = $1
-		),
-		fy as (
-			select bp.fiscal_year_id from ext_demand d join budget_periods bp on bp.tenant_id = d.tenant_id and bp.id = d.budget_period_id
-			where d.element_id = $1
-		),
-		scope as (
-			select b.status, b.version, b.created_at, b.element_id from budgets b
-			where b.element_id in (select id from els) and b.kind <> 'forecast' and b.status <> 'superseded'
-			  and (not exists (select 1 from fy) or b.fiscal_year_id in (select fiscal_year_id from fy))
-		)
-		select exists (select 1 from scope where status = 'approved'),
-		       coalesce((select sum(l.amount_cents) from budget_lines l join budgets b on b.tenant_id = l.tenant_id and b.id = l.budget_id
-		                 where b.element_id in (select id from els) and b.status = 'approved' and b.kind <> 'forecast'), 0),
-		       coalesce((select status from scope order by (element_id = $1) desc, version desc, created_at desc limit 1), ''),
-		       coalesce((select e.ref from scope x join elements e on e.id = x.element_id join spaces s on s.id = e.space_id
-		                 order by (x.element_id = $1) desc, x.version desc limit 1), '')`, elementID).Scan(&approved, &out.ApprovedCents, &status, &key)
+	row, err := requestsql.New(tx).BudgetState(ctx, &elementID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, nil
 	}
 	if err != nil {
 		return out, err
 	}
-	out.Approved, out.Element = approved, key
-	if s, ok := budgetStates[status]; ok {
+	out.Approved, out.Element, out.ApprovedCents = row.Approved, row.ElementKey, row.ApprovedCents
+	if s, ok := budgetStates[row.Status]; ok {
 		out.State = s
 	}
 	return out, nil

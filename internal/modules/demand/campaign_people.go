@@ -9,18 +9,19 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/demand/internal/planningsql"
 )
 
 var uuidRE = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 func uuidShaped(s string) bool { return uuidRE.MatchString(s) }
 
-// nullableID: il membro vuoto (un'azione di sistema) diventa null.
-func nullableID(s string) any {
+// L’assenza del membro nelle azioni di sistema e i gruppi vuoti si salvano come NULL.
+func optionalString(s string) *string {
 	if s == "" {
 		return nil
 	}
-	return s
+	return &s
 }
 
 // Invite è una persona invitata al portale per la campagna.
@@ -68,23 +69,18 @@ func (c *Campaigns) Detail(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 }
 
 func (c *Campaigns) invites(ctx context.Context, tx pgx.Tx, id string) ([]Invite, error) {
-	rows, err := tx.Query(ctx, `select i.member_id::text, m.display_name, i.group_value,
-		coalesce((select name from options where id::text = i.group_value), (select title from elements where id::text = i.group_value), i.group_value, ''),
-		i.invited_at, i.reminded_at
-		from demand_campaign_invites i join members m on m.tenant_id = i.tenant_id and m.id = i.member_id
-		where i.campaign_id = $1 order by m.display_name`, id)
+	rows, err := planningsql.New(tx).ListInvites(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Invite, error) {
-		var v Invite
-		err := r.Scan(&v.MemberID, &v.Name, &v.Group, &v.GroupLabel, &v.InvitedAt, &v.RemindedAt)
-		return v, err
-	})
-	if out == nil {
-		out = []Invite{}
+	out := make([]Invite, len(rows))
+	for i, row := range rows {
+		out[i] = Invite{
+			MemberID: row.MemberID, Name: row.DisplayName, Group: row.GroupValue, GroupLabel: row.GroupLabel,
+			InvitedAt: row.InvitedAt, RemindedAt: row.RemindedAt,
+		}
 	}
-	return out, err
+	return out, nil
 }
 
 // Invite invita una persona al portale per la campagna. Se la campagna è aperta l'avviso parte subito, altrimenti
@@ -103,8 +99,9 @@ func (c *Campaigns) Invite(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if !uuidShaped(in.MemberID) {
 		return nil, engine.InvalidCode("validation.member_not_found", "member_id", "la persona non esiste")
 	}
-	var ok bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from members where id = $1 and status = 'active')`, in.MemberID).Scan(&ok); err != nil {
+	q := planningsql.New(tx)
+	ok, err := q.IsActiveMember(ctx, in.MemberID)
+	if err != nil {
 		return nil, err
 	}
 	if !ok {
@@ -114,13 +111,13 @@ func (c *Campaigns) Invite(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if err != nil {
 		return nil, err
 	}
-	var existed bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from demand_campaign_invites where campaign_id = $1 and member_id = $2)`, id, in.MemberID).Scan(&existed); err != nil {
+	existed, err := q.HasInvite(ctx, planningsql.HasInviteParams{CampaignID: id, MemberID: in.MemberID})
+	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into demand_campaign_invites (tenant_id, campaign_id, member_id, group_value, invited_by)
-		values (app_tenant(), $1, $2, $3, $4::uuid)
-		on conflict (tenant_id, campaign_id, member_id) do update set group_value = excluded.group_value`, id, in.MemberID, g, nullableID(actor.MemberID)); err != nil {
+	if err := q.UpsertInvite(ctx, planningsql.UpsertInviteParams{
+		CampaignID: id, MemberID: in.MemberID, GroupValue: g, InvitedBy: optionalString(actor.MemberID),
+	}); err != nil {
 		return nil, err
 	}
 	if x.Status == CampaignOpen && !existed {
@@ -164,11 +161,11 @@ func (c *Campaigns) Uninvite(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !uuidShaped(memberID) {
 		return engine.ErrNotFound
 	}
-	tag, err := tx.Exec(ctx, `delete from demand_campaign_invites where campaign_id = $1 and member_id = $2`, id, memberID)
+	removed, err := planningsql.New(tx).DeleteInvite(ctx, planningsql.DeleteInviteParams{CampaignID: id, MemberID: memberID})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if removed == 0 {
 		return engine.ErrNotFound
 	}
 	return audited(ctx, tx, actor, "demand.campaign.invite", id, map[string]any{"removed": memberID})
@@ -196,18 +193,12 @@ func (c *Campaigns) GroupChoices(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if f == nil {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `select o.id::text, o.name from field_defs f join options o on o.tenant_id = f.tenant_id and o.option_set_id = f.option_set_id
-		where f.key = $1 and not o.archived order by o.ordinal, o.name`, *f)
+	choices, err := planningsql.New(tx).ListGroupChoices(ctx, *f)
 	if err != nil {
 		return nil, err
 	}
-	out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (GroupChoice, error) {
-		var g GroupChoice
-		err := r.Scan(&g.Value, &g.Label)
-		return g, err
-	})
-	if err != nil {
-		return nil, err
+	for _, choice := range choices {
+		out = append(out, GroupChoice(choice))
 	}
 	if len(out) > 0 {
 		return out, nil
@@ -232,7 +223,6 @@ func (c *Campaigns) GroupChoices(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	out = []GroupChoice{}
 	for _, v := range vals {
 		out = append(out, GroupChoice{Value: v, Label: lab[v]})
 	}
@@ -265,25 +255,16 @@ func (c *Campaigns) Current(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	if actor.MemberID == "" {
 		return nil, nil
 	}
-	var s Strip
-	err := tx.QueryRow(ctx, `select c.id::text, c.title, f.name, c.group_field from demand_campaigns c
-		join fiscal_years f on f.tenant_id = c.tenant_id and f.id = c.fiscal_year_id
-		where c.status = 'open' order by f.start_date desc limit 1`).Scan(&s.ID, &s.Title, &s.FiscalYear, &s.GroupField)
+	q := planningsql.New(tx)
+	campaign, err := q.CurrentCampaign(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select key, ordinal, label, starts_on::text, ends_on::text from demand_campaign_phases where campaign_id = $1 order by ordinal`, s.ID)
-	if err != nil {
-		return nil, err
-	}
-	phases, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Phase, error) {
-		var p Phase
-		err := r.Scan(&p.Key, &p.Ordinal, &p.Label, &p.StartsOn, &p.EndsOn)
-		return p, err
-	})
+	s := Strip{ID: campaign.ID, Title: campaign.Title, FiscalYear: campaign.FiscalYear, GroupField: campaign.GroupField}
+	phases, err := campaignPhases(ctx, tx, s.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -292,7 +273,8 @@ func (c *Campaigns) Current(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	if s.Phase != nil {
 		s.Phase.Current = true
 	}
-	if err := tx.QueryRow(ctx, `select group_value from demand_campaign_invites where campaign_id = $1 and member_id = $2`, s.ID, actor.MemberID).Scan(&s.GroupValue); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	s.GroupValue, err = q.InviteGroup(ctx, planningsql.InviteGroupParams{CampaignID: s.ID, MemberID: actor.MemberID})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
 	if s.GroupValue != nil {
@@ -301,14 +283,9 @@ func (c *Campaigns) Current(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 		}
 	}
 	// La prossima scadenza: prima quella del gruppo della persona, poi quella generale.
-	var d StripDeadline
-	err = tx.QueryRow(ctx, `select p.label, d.due_on::text, d.group_value, d.note from demand_campaign_deadlines d
-		join demand_campaign_phases p on p.tenant_id = d.tenant_id and p.campaign_id = d.campaign_id and p.key = d.phase_key
-		where d.campaign_id = $1 and d.due_on >= $2::date and d.subgroup_value is null
-		  and (d.group_value is null or d.group_value = $3::text)
-		order by (d.group_value is null), d.due_on limit 1`, s.ID, today, s.GroupValue).Scan(&d.PhaseLabel, &d.DueOn, &d.Group, &d.Note)
+	d, err := q.NextDeadline(ctx, planningsql.NextDeadlineParams{CampaignID: s.ID, Today: today, GroupValue: s.GroupValue})
 	if err == nil {
-		s.Deadline = &d
+		s.Deadline = &StripDeadline{PhaseLabel: d.PhaseLabel, DueOn: d.DueOn, Group: d.GroupValue, Note: d.Note}
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
@@ -337,21 +314,15 @@ func (c *Campaigns) Years(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([
 	if err := c.requireRead(actor); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select f.id::text, f.name, f.start_date::text, f.end_date::text, f.envelope_cents, c.id::text
-		from fiscal_years f left join demand_campaigns c on c.tenant_id = f.tenant_id and c.fiscal_year_id = f.id
-		order by f.start_date desc`)
+	rows, err := planningsql.New(tx).ListYears(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Year, error) {
-		var y Year
-		err := r.Scan(&y.ID, &y.Name, &y.StartDate, &y.EndDate, &y.EnvelopeCents, &y.CampaignID)
-		return y, err
-	})
-	if out == nil {
-		out = []Year{}
+	out := make([]Year, len(rows))
+	for i, row := range rows {
+		out[i] = Year(row)
 	}
-	return out, err
+	return out, nil
 }
 
 // Fields elenca i campi a valore singolo della richiesta con cui si può raggruppare la campagna.
@@ -359,21 +330,13 @@ func (c *Campaigns) Fields(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	if err := c.requireRead(actor); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select distinct f.key, f.name, f.data_type from type_fields tf
-		join field_defs f on f.tenant_id = tf.tenant_id and f.id = tf.field_id
-		join element_types t on t.tenant_id = tf.tenant_id and t.id = tf.type_id
-		where t.key = $1 and not f.is_multi and f.data_type in ('enum', 'string', 'element', 'member', 'group')
-		order by f.name`, TypeKey)
+	rows, err := planningsql.New(tx).ListGroupFields(ctx, TypeKey)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (FieldChoice, error) {
-		var f FieldChoice
-		err := r.Scan(&f.Key, &f.Name, &f.DataType)
-		return f, err
-	})
-	if out == nil {
-		out = []FieldChoice{}
+	out := make([]FieldChoice, len(rows))
+	for i, row := range rows {
+		out[i] = FieldChoice(row)
 	}
-	return out, err
+	return out, nil
 }

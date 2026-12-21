@@ -111,6 +111,9 @@ linters:
           files: ["${base-path}/internal/modules/demand/*.go"]
           deny: *moduleImports
           allow:
+            - regia/internal/modules/demand/internal/requestsql$ # Query delle richieste e delle unità.
+            - regia/internal/modules/demand/internal/campaignsql$ # Query delle campagne e del censimento.
+            - regia/internal/modules/demand/internal/planningsql$ # Query di partecipanti e scadenze.
             - regia/internal/modules/governance$ # Una richiesta della campagna può entrare nell’ordine del giorno della riunione.
             - regia/internal/modules/portfolio$ # Il censimento della campagna usa la graduatoria del portafoglio.
         demandproject:

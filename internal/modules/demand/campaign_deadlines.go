@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/demand/internal/planningsql"
 )
 
 // Stato di una scadenza.
@@ -74,20 +75,16 @@ func blank(v *string) *string {
 
 // deadlines legge le scadenze della campagna con lo stato calcolato a oggi.
 func (c *Campaigns) deadlines(ctx context.Context, tx pgx.Tx, x *Campaign, reqs []campRequest, lab map[string]string, today string) ([]Deadline, error) {
-	rows, err := tx.Query(ctx, `select d.id::text, d.phase_key, p.label, d.group_value, d.subgroup_value, d.due_on::text, d.note
-		from demand_campaign_deadlines d
-		join demand_campaign_phases p on p.tenant_id = d.tenant_id and p.campaign_id = d.campaign_id and p.key = d.phase_key
-		where d.campaign_id = $1 order by d.due_on, p.ordinal, coalesce(d.group_value, ''), coalesce(d.subgroup_value, '')`, x.ID)
+	rows, err := planningsql.New(tx).ListDeadlines(ctx, x.ID)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Deadline, error) {
-		var d Deadline
-		err := r.Scan(&d.ID, &d.PhaseKey, &d.PhaseLabel, &d.Group, &d.Subgroup, &d.DueOn, &d.Note)
-		return d, err
-	})
-	if err != nil {
-		return nil, err
+	out := make([]Deadline, len(rows))
+	for i, row := range rows {
+		out[i] = Deadline{
+			ID: row.ID, PhaseKey: row.PhaseKey, PhaseLabel: row.PhaseLabel, Group: row.GroupValue,
+			Subgroup: row.SubgroupValue, DueOn: row.DueOn, Note: row.Note,
+		}
 	}
 	var missing []string
 	for _, d := range out {
@@ -135,9 +132,6 @@ func (c *Campaigns) deadlines(ctx context.Context, tx pgx.Tx, x *Campaign, reqs 
 			d.Status = DeadlineMet
 		}
 	}
-	if out == nil {
-		out = []Deadline{}
-	}
 	return out, nil
 }
 
@@ -156,8 +150,9 @@ func (c *Campaigns) SetDeadline(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if _, err := parseDay("due_on", in.DueOn); err != nil {
 		return nil, err
 	}
-	var ok bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from demand_campaign_phases where campaign_id = $1 and key = $2)`, id, in.PhaseKey).Scan(&ok); err != nil {
+	q := planningsql.New(tx)
+	ok, err := q.HasPhase(ctx, planningsql.HasPhaseParams{CampaignID: id, Key: in.PhaseKey})
+	if err != nil {
 		return nil, err
 	}
 	if !ok {
@@ -176,23 +171,10 @@ func (c *Campaigns) SetDeadline(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if len(in.Note) > 500 {
 		return nil, engine.InvalidCode("validation.too_long", "note", "la nota è troppo lunga")
 	}
-	var did string
-	err = tx.QueryRow(ctx, `select id::text from demand_campaign_deadlines where campaign_id = $1 and phase_key = $2
-		and coalesce(group_value, '') = coalesce($3::text, '') and coalesce(subgroup_value, '') = coalesce($4::text, '')`, id, in.PhaseKey, g, s).Scan(&did)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		err = tx.QueryRow(ctx, `insert into demand_campaign_deadlines (tenant_id, campaign_id, phase_key, group_value, subgroup_value, due_on, note)
-			values (app_tenant(), $1, $2, $3, $4, $5::date, $6) returning id::text`, id, in.PhaseKey, g, s, in.DueOn, strings.TrimSpace(in.Note)).Scan(&did)
-	case err == nil:
-		// Spostata la data, i solleciti si riarmano: quelli già inviati valevano per la data precedente.
-		var old string
-		if err = tx.QueryRow(ctx, `select due_on::text from demand_campaign_deadlines where id = $1`, did).Scan(&old); err != nil {
-			break
-		}
-		if _, err = tx.Exec(ctx, `update demand_campaign_deadlines set due_on = $2::date, note = $3 where id = $1`, did, in.DueOn, strings.TrimSpace(in.Note)); err == nil && old != in.DueOn {
-			_, err = tx.Exec(ctx, `delete from demand_campaign_reminders where deadline_id = $1`, did)
-		}
-	}
+	did, err := saveDeadline(ctx, q, planningsql.InsertDeadlineParams{
+		CampaignID: id, PhaseKey: in.PhaseKey, GroupValue: g, SubgroupValue: s,
+		DueOn: in.DueOn, Note: strings.TrimSpace(in.Note),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -218,6 +200,30 @@ func (c *Campaigns) SetDeadline(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return nil, engine.ErrNotFound
 }
 
+func saveDeadline(ctx context.Context, q *planningsql.Queries, in planningsql.InsertDeadlineParams) (string, error) {
+	id, err := q.FindDeadline(ctx, planningsql.FindDeadlineParams{
+		CampaignID: in.CampaignID, PhaseKey: in.PhaseKey, GroupValue: in.GroupValue, SubgroupValue: in.SubgroupValue,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return q.InsertDeadline(ctx, in)
+	}
+	if err != nil {
+		return "", err
+	}
+	old, err := q.DeadlineDate(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if err := q.UpdateDeadline(ctx, planningsql.UpdateDeadlineParams{ID: id, DueOn: in.DueOn, Note: in.Note}); err != nil {
+		return "", err
+	}
+	// Spostata la data, i solleciti si riarmano: quelli già inviati valevano per la data precedente.
+	if old != in.DueOn {
+		err = q.DeleteReminders(ctx, id)
+	}
+	return id, err
+}
+
 // DeleteDeadline toglie una scadenza.
 func (c *Campaigns) DeleteDeadline(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, deadlineID string) error {
 	if err := c.requireManage(actor); err != nil {
@@ -233,11 +239,11 @@ func (c *Campaigns) DeleteDeadline(ctx context.Context, tx pgx.Tx, actor engine.
 	if x.Status == CampaignClosed {
 		return engine.InvalidCode("validation.campagna.closed", "status", "la campagna è chiusa: non si modifica più")
 	}
-	tag, err := tx.Exec(ctx, `delete from demand_campaign_deadlines where id = $1 and campaign_id = $2`, deadlineID, id)
+	removed, err := planningsql.New(tx).DeleteDeadline(ctx, planningsql.DeleteDeadlineParams{ID: deadlineID, CampaignID: id})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if removed == 0 {
 		return engine.ErrNotFound
 	}
 	return audited(ctx, tx, actor, "demand.campaign.deadline", id, map[string]any{"removed": deadlineID})

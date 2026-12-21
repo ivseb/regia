@@ -1,10 +1,10 @@
 # Confronto delle query Demand
 
-Questo modulo Go separato confronta tre letture su PostgreSQL 16. Il binario di Regia non importa il modulo e continua a usare le query esistenti. Il campione comprende due letture di Demand e una del nucleo. Il conteggio strutturale individua 91 chiamate SQL testuali nel pacchetto Demand e 422 nella radice di engine. Restano fuori dal confronto le scritture e i piani dinamici di ricerca.
+Questo modulo Go separato confronta tre letture su PostgreSQL 16. Il binario di Regia non importa questo modulo. Il servizio usa i pacchetti sqlc di produzione. Le prove conservano le letture di riferimento in pgx e confrontano anche la ricerca e la visibilità del servizio. Il campione comprende due letture di Demand e una del nucleo. Il punto di partenza del confronto era di 91 chiamate SQL testuali nel pacchetto Demand e 422 nella radice di engine. Restano fuori dal confronto le scritture e i piani dinamici di ricerca.
 
 ## Riprodurre il confronto
 
-Dalla radice del progetto, con `REGIA_PG_BIN` impostata sulla cartella dei binari di PostgreSQL 16, esegui come utente ordinario
+Dalla radice del progetto, con sqlc v1.30.0 nel PATH e `REGIA_PG_BIN` impostata sulla cartella dei binari di PostgreSQL 16, esegui come utente ordinario
 
 ```sh
 make build-dev
@@ -24,7 +24,7 @@ go test -count=1 -v .
 go test -run '^$' -bench '^BenchmarkQueries$' -benchtime=3000x .
 ```
 
-Senza `PILOT_URL` le prove dirette su database vengono saltate. Il [catalogo completo](../../docs/schema.md) ha un controllo di coerenza indipendente. La CI rigenera il catalogo e prova gli adattatori salvati nel repository. La generazione delle due varianti rimane un passaggio locale durante il confronto.
+Senza `PILOT_URL` le prove dirette su database vengono saltate. Il [catalogo completo](../../docs/schema.md) ha un controllo di coerenza indipendente. La CI rigenera il catalogo, verifica i file di produzione con sqlc e prova gli adattatori del confronto. La generazione delle due varianti rimane un passaggio locale durante il confronto.
 
 ## Lettura
 

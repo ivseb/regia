@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/demand/internal/requestsql"
 )
 
 const permWrite = "element.write"
@@ -28,13 +29,15 @@ func RequestUnits(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Request
 	if actor.Has(permWrite) || len(ids) == 0 {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `select id::text, name from org_units
-		where id = any($1::uuid[]) and kind = any($2::text[]) and not archived
-		order by name`, ids, requestUnitKinds)
+	rows, err := requestsql.New(tx).ListRequestUnits(ctx, requestsql.ListRequestUnitsParams{Ids: ids, Kinds: requestUnitKinds})
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[RequestUnit])
+	units := make([]RequestUnit, len(rows))
+	for i, row := range rows {
+		units[i] = RequestUnit(row)
+	}
+	return units, nil
 }
 
 // checkCreate decide chi apre una richiesta. Senza unità: chi modifica sull'organizzazione o chi usa il
@@ -50,9 +53,7 @@ func checkCreate(ctx context.Context, tx pgx.Tx, actor engine.Actor, unitID stri
 	if !actor.HasOn(permWrite, unitID) {
 		return engine.ErrForbidden
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select from org_units
-		where id::text = $1 and kind = any($2::text[]) and not archived)`, unitID, requestUnitKinds).Scan(&ok)
+	ok, err := requestsql.New(tx).IsRequestUnit(ctx, requestsql.IsRequestUnitParams{ID: unitID, Kinds: requestUnitKinds})
 	if err == nil && !ok {
 		err = engine.InvalidCode("validation.demand.request_unit", "unit_id", "scegli una società, una divisione o un reparto attivo")
 	}

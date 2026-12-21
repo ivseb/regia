@@ -1,12 +1,21 @@
 package main
 
-import "go/ast"
+import (
+	"fmt"
+	"go/ast"
+	"slices"
+	"strings"
+)
 
 // La misura conta i punti in cui si passa il testo al driver, anche se arriva
 // da una costante, da un parametro o da una funzione. Una chiamata vale sempre
 // uno, anche con più istruzioni nella stringa o più chiamate sulla stessa riga.
 // Per i lotti conta Queue. SendBatch e la lettura dei risultati non aggiungono SQL.
 func sqlCalls(file *ast.File) int {
+	return countCalls(file, nil)
+}
+
+func countCalls(file *ast.File, record func(string, ast.Expr)) int {
 	count := 0
 	for node := range ast.Preorder(file) {
 		call, ok := node.(*ast.CallExpr)
@@ -16,6 +25,13 @@ func sqlCalls(file *ast.File) int {
 		method, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
 		if ok && takesSQL(file, method, len(call.Args)) {
 			count++
+			if record != nil {
+				i := 1
+				if method.Sel.Name == "Queue" {
+					i = 0
+				}
+				record(method.Sel.Name, call.Args[i])
+			}
 		}
 	}
 	return count
@@ -118,4 +134,34 @@ func sqlType(expr ast.Expr, kind string) bool {
 		return x.Sel.Name == kind
 	}
 	return false
+}
+
+// Il massimo per pacchetto da solo consentirebbe di sostituire una query con
+// un'altra. Il confronto con Git conserva anche l'espressione passata al driver.
+// Per una variabile vede il nome e non il testo calcolato a tempo di esecuzione.
+type sqlUse struct{ pkg, method, expression string }
+type sqlInventory map[sqlUse][]string
+
+func (r *report) handwrittenSQL(file *ast.File, path, pkg string, src []byte) int {
+	if r.sql == nil {
+		r.sql = sqlInventory{}
+	}
+	return countCalls(file, func(method string, expr ast.Expr) {
+		key := sqlUse{pkg, method, string(src[expr.Pos()-file.FileStart : expr.End()-file.FileStart])}
+		r.sql[key] = append(r.sql[key], path)
+	})
+}
+
+func (current sqlInventory) within(previous sqlInventory) error {
+	var added []string
+	for k, files := range current {
+		if extra := len(files) - len(previous[k]); extra > 0 {
+			added = append(added, fmt.Sprintf("%s: %s (+%d)", strings.Join(slices.Compact(files), ", "), k.method, extra))
+		}
+	}
+	if len(added) == 0 {
+		return nil
+	}
+	slices.Sort(added)
+	return fmt.Errorf("nuove chiamate SQL testuali, usare sqlc:\n%s", strings.Join(added, "\n"))
 }

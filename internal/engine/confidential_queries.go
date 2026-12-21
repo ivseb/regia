@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/visibilitysql"
 )
 
 // ConfidentialHiddenFrom dice quali tra i membri indicati non possono vedere almeno uno degli elementi
@@ -24,9 +26,5 @@ func ConfidentialHiddenFrom(ctx context.Context, tx pgx.Tx, ids, refs, members [
 
 // ElementRefVisible dice se esiste un elemento attivo, non bozza, con quella chiave e visibile a chi guarda.
 func ElementRefVisible(ctx context.Context, tx pgx.Tx, ref string) (bool, error) {
-	var found bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from elements e
-				where e.ref in ($1, upper($1)) and e.deleted_at is null and not e.is_draft
-				  and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))`, ref).Scan(&found)
-	return found, err
+	return visibilitysql.New(tx).ElementRefVisible(ctx, &ref)
 }

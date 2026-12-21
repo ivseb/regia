@@ -1,0 +1,110 @@
+#!/bin/sh
+# Una configurazione sola evita che il tipo di uno stesso parametro cambi fra pacchetti.
+set -eu
+cd "$(dirname "$0")/.."
+: "${PILOT_URL:?}"
+test "$(sqlc version)" = v1.30.0 || { echo 'sqlc v1.30.0' >&2; exit 1; }
+check=false
+if [ "${1:-}" = --check ]; then
+    check=true
+    shift
+fi
+if [ "$#" -eq 0 ]; then
+    set -- requestsql campaignsql planningsql visibilitysql
+fi
+# Verificare anche i file rimasti dopo la rimozione di una query. In modalità
+# di controllo si confronta il codice senza riscrivere il worktree.
+tmp=$(mktemp -d ./.queries.XXXXXXXX)
+config="$tmp/sqlc.yaml"
+trap 'rm -rf "$tmp"' EXIT
+for name do
+    case "$name" in
+        requestsql|campaignsql|planningsql) dir="internal/modules/demand/internal/$name" ;;
+        visibilitysql) dir="internal/engine/internal/$name" ;;
+        *) echo "$name" >&2; exit 1 ;;
+    esac
+    export_queries=false
+    if [ "$name" = requestsql ]; then
+        # Il nucleo inserisce le viste sulle date in un piano SQL più ampio.
+        export_queries=true
+    fi
+    cat > "$config" <<YAML
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema: "../migrations"
+    queries: "../$dir"
+    database:
+      uri: "\${PILOT_URL}"
+    rules:
+      - sqlc/db-prepare
+    gen:
+      go:
+        package: "$name"
+        out: "$name"
+        sql_package: "pgx/v5"
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        emit_exported_queries: $export_queries
+        omit_unused_structs: true
+        overrides:
+          - db_type: "uuid"
+            go_type: "string"
+          - db_type: "uuid"
+            nullable: true
+            go_type:
+              type: "string"
+              pointer: true
+          - db_type: "pg_catalog.timestamptz"
+            nullable: false
+            go_type:
+              import: "time"
+              type: "Time"
+              pointer: false
+          - db_type: "pg_catalog.timestamptz"
+            nullable: true
+            go_type:
+              import: "time"
+              type: "Time"
+              pointer: true
+          - db_type: "date"
+            nullable: false
+            go_type:
+              import: "time"
+              type: "Time"
+              pointer: false
+          - db_type: "date"
+            nullable: true
+            go_type:
+              import: "time"
+              type: "Time"
+              pointer: true
+          - column: "ext_demand.score"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "ext_demand.estimate_effort_days"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "portfolio_baseline_items.score"
+            go_type:
+              type: "float64"
+              pointer: true
+YAML
+    sqlc generate -f "$config"
+    sqlc vet -f "$config"
+    if "$check"; then
+        for file in "$tmp/$name/"*.go; do
+            diff -u "$dir/${file##*/}" "$file"
+        done
+    else
+        cp "$tmp/$name/"*.go "$dir/"
+    fi
+    for file in "$dir/"*.go; do
+        if [ ! -f "$tmp/$name/${file##*/}" ]; then
+            echo "File estraneo alla generazione: $file" >&2
+            exit 1
+        fi
+    done
+done

@@ -6,6 +6,8 @@ import (
 	"sort"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/visibilitysql"
 )
 
 // Capacità dei ruoli sugli elementi (roles.capabilities).
@@ -126,25 +128,21 @@ func MarshalRoleCaps(c RoleCaps) []byte {
 
 // RoleCapsOf legge le capacità di tutti i ruoli dell'organizzazione, per chiave: l'unico punto di lettura.
 func RoleCapsOf(ctx context.Context, tx pgx.Tx) (map[string]RoleCaps, error) {
-	rows, err := tx.Query(ctx, `select key, capabilities from roles where 'object' = any(scopes) and key is not null`)
+	rows, err := visibilitysql.New(tx).RoleCapabilities(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := map[string]RoleCaps{}
-	for rows.Next() {
-		var key string
-		var raw []byte
-		if err := rows.Scan(&key, &raw); err != nil {
-			return nil, err
-		}
-		c, declared := ParseRoleCaps(raw)
+	out := make(map[string]RoleCaps, len(rows))
+	for _, row := range rows {
+		// La query esclude le chiavi nulle ma la colonna è facoltativa.
+		key := *row.Key
+		c, declared := ParseRoleCaps(row.Capabilities)
 		if !declared {
 			c, _ = DefaultCapsOf(key)
 		}
 		out[key] = c
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // RolesWith elenca le chiavi dei ruoli che hanno la capacità, in ordine alfabetico.

@@ -54,7 +54,7 @@ Il [comando di misura](../scripts/structure) analizza la sintassi dei file Go in
 | Dimensione | Righe fisiche e file per pacchetto. I due massimi fra tutti i pacchetti possono solo diminuire. Ogni file oltre 600 righe ha anche un limite proprio. |
 | Funzioni e metodi | Il resoconto conta le dichiarazioni con corpo oltre 80 e 200 righe fisiche, poi applica il criterio di `funlen`. Esclude la prima e l’ultima riga e sottrae i commenti interni, uno per commento anche se è su più righe. Sopra 80 il limite è per singola funzione o metodo. |
 | Mappe | Ogni occorrenza sintattica di `map[string]any` nel pacchetto, anche in un tipo o in un valore letterale. |
-| SQL testuale | Ogni chiamata che passa il testo al driver, anche se la query arriva da una variabile. Per i lotti conta `Queue`, una volta per chiamata. Il [riconoscimento](../scripts/structure/sql.go) usa il nome del metodo, gli argomenti e, per i casi ambigui, le dichiarazioni locali. Può non riconoscere chiamate indirette o tipi dichiarati altrove. Il [controllo specifico HTTP](../scripts/check-api-sql.mjs) copre anche operazioni senza testo SQL. |
+| SQL testuale | Ogni chiamata che passa il testo al driver, anche se la query arriva da una variabile. Per i lotti conta `Queue`, una volta per chiamata. Il [riconoscimento](../scripts/structure/sql.go) usa il nome del metodo, gli argomenti e, per i casi ambigui, le dichiarazioni locali. Può non riconoscere chiamate indirette o tipi dichiarati altrove. I pacchetti [generati da sqlc](schema.md#query-tipizzate) sono verificati in CI e contati separatamente. Per il codice manuale il confronto con Git rileva anche una sostituzione a totale invariato, confrontando nel pacchetto il metodo e l’espressione passata al driver. Se si passa una variabile vede il nome e non il testo calcolato. Il [controllo specifico HTTP](../scripts/check-api-sql.mjs) copre anche operazioni senza testo SQL. |
 | Dipendenze | Una coppia per area di origine e destinazione, più il numero di import per coppia di pacchetti in aree diverse. Gli import verso uno strato superiore sono vincolati al file. |
 | Esclusioni | Numero di direttive `nolint` per file e per linter. |
 | Documentazione | Ogni funzione, metodo, tipo, variabile o costante esportati senza un commento di documentazione. Conta anche il commento di un gruppo di dichiarazioni. |
@@ -166,13 +166,13 @@ Se conosci il metodo e il percorso, cerca la registrazione in `internal/api/<are
 
 ### Creare una richiesta Demand
 
-`POST /api/v1/demand/requests` crea la richiesta e restituisce l’elemento. Per seguire il salvataggio apri questi cinque file.
+`POST /api/v1/demand/requests` crea la richiesta e restituisce l’elemento. Per seguire il salvataggio dei dati della domanda apri questi cinque file.
 
 1. [`api/demand/routes.go`](../internal/api/demand/routes.go) registra `shared.InTenant(s.createRequest)`. Il controllo richiede un’identità autenticata con un’organizzazione attiva.
 2. [`api/demand/requests.go`](../internal/api/demand/requests.go) contiene `createRequest`. Il gestore decodifica `demand.NewRequest`, apre la transazione con `s.DB.InTenant` e passa a `s.Demand.Create` i dati della richiesta insieme all’identità e ai permessi ricavati con `shared.ActorOf`.
 3. [`modules/demand/demand.go`](../internal/modules/demand/demand.go) contiene `Service.Create`. Segui `checkCreate`, la validazione di `Data` e la chiamata a `s.eng.Create` con `DeferStart: true`.
 4. [`modules/demand/request_units.go`](../internal/modules/demand/request_units.go) spiega il primo controllo. Con `unit_id`, `checkCreate` verifica `element.write` sull’unità e interroga `org_units` per controllare che sia una società, una divisione o un reparto attivo. Senza unità richiede `element.write` sull’organizzazione oppure `portal.submit`.
-5. [`engine/elements.go`](../internal/engine/elements.go) contiene il secondo `Service.Create`. Cerca `update spaces` per l’assegnazione del numero e `insert into elements` per i campi comuni. La voce nel registro è `element.create`.
+5. [`modules/demand/internal/requestsql/requests.sql`](../internal/modules/demand/internal/requestsql/requests.sql) contiene `AssignUnit`, `CreateData` e `UpdateData`. Sono le tre query chiamate dopo che il nucleo ha assegnato il numero e salvato i campi comuni. Le funzioni Go corrispondenti sono generate da sqlc.
 
 Torna a `demand.go`. Il modulo assegna l’eventuale unità responsabile, inserisce la riga in `ext_demand` e completa i dati con `writeData`. Dopo aver assegnato i ruoli chiama `StartProcess`, così le regole iniziali vedono già i dati della richiesta. In `createRequest` la risposta è `201 Created` con `Location` e l’elemento. La prova d’integrazione è `TestDemandVerticalSlice`.
 

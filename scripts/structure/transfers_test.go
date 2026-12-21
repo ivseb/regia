@@ -160,11 +160,11 @@ func TestReadAPIArchive(t *testing.T) {
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
-	old, err := readAPIArchive(&buf)
+	old, err := readSourceArchive(&buf)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(old.files) != 1 || old.unique("func:.Run").maps != 1 {
+	if len(old.api.files) != 1 || old.api.unique("func:.Run").maps != 1 {
 		t.Fatalf("inventario inatteso: %+v", old)
 	}
 }

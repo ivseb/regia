@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/visibilitysql"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
@@ -474,15 +475,9 @@ func HasRole(ctx context.Context, tx pgx.Tx, elementID, memberID string, roles [
 	if memberID == "" {
 		return false, nil
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `
-		select exists (select 1 from role_assignments sh
-			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-			where sh.element_id = $1 and r.key = any($3)
-			  and assignment_active(sh.valid_from, sh.expires_at)
-			  and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $2))`,
-		elementID, memberID, roles).Scan(&ok)
-	return ok, err
+	return visibilitysql.New(tx).HasRole(ctx, visibilitysql.HasRoleParams{
+		ElementID: elementID, MemberID: memberID, Roles: roles,
+	})
 }
 
 // Stakeholder è un ruolo su un elemento.

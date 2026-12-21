@@ -44,14 +44,17 @@ func checkBase(base string, stored limits, current *report) ([]transfer, error) 
 	if err = json.Unmarshal(data, &previous); err != nil {
 		return nil, err
 	}
-	if stored.within(previous) == nil && current.Limits.within(previous) == nil {
-		return nil, nil
-	}
-	old, err := apiAt(ref)
+	old, err := sourceAt(ref)
 	if err != nil {
 		return nil, err
 	}
-	moves := old.transfers(current.api)
+	if err = current.sql.within(old.sql); err != nil {
+		return nil, err
+	}
+	if stored.within(previous) == nil && current.Limits.within(previous) == nil {
+		return nil, nil
+	}
+	moves := old.api.transfers(current.api)
 	if err = checkTransfers(previous, stored, current.Limits, moves); err != nil {
 		return nil, fmt.Errorf("rispetto a %s: %w", ref, err)
 	}
@@ -70,34 +73,34 @@ func checkTransfers(previous, stored, current limits, moves []transfer) error {
 
 // I nomi e le mappe di partenza provengono dai sorgenti della stessa revisione
 // Git del registro, senza affidarsi alle euristiche di somiglianza dei diff.
-func apiAt(ref string) (inventory, error) {
-	data, err := exec.Command("git", "archive", "--format=tar", ref, "--", apiRoot).Output()
+func sourceAt(ref string) (*report, error) {
+	data, err := exec.Command("git", "archive", "--format=tar", ref, "--", ":(glob)cmd/**/*.go", ":(glob)internal/**/*.go", ":(glob)migrations/**/*.go").Output()
 	if err != nil {
-		return inventory{}, fmt.Errorf("lettura dei sorgenti di %s: %w", ref, err)
+		return nil, fmt.Errorf("lettura dei sorgenti di %s: %w", ref, err)
 	}
-	return readAPIArchive(bytes.NewReader(data))
+	return readSourceArchive(bytes.NewReader(data))
 }
 
-func readAPIArchive(reader io.Reader) (inventory, error) {
+func readSourceArchive(reader io.Reader) (*report, error) {
 	tr := tar.NewReader(reader)
 	r := report{Packages: map[string]size{}, Limits: limits{}}
 	for {
 		hdr, err := tr.Next()
 		if err == io.EOF {
-			return r.api, nil
+			return &r, nil
 		}
 		if err != nil {
-			return inventory{}, err
+			return nil, err
 		}
 		if hdr.Typeflag != tar.TypeReg || !strings.HasSuffix(hdr.Name, ".go") || strings.HasSuffix(hdr.Name, "_test.go") {
 			continue
 		}
 		src, err := io.ReadAll(tr)
 		if err != nil {
-			return inventory{}, err
+			return nil, err
 		}
 		if err := r.inspect(hdr.Name, src); err != nil {
-			return inventory{}, err
+			return nil, err
 		}
 	}
 }

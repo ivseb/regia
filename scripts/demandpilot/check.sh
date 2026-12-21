@@ -30,4 +30,5 @@ export REGIA_ADMIN_PASSWORD
     exit 1
 }
 unset REGIA_ADMIN_PASSWORD DATABASE_URL REGIA_APP_DATABASE_URL
+../generate-queries.sh --check
 go test -mod=readonly -count=1 -v .

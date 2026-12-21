@@ -25,7 +25,7 @@ type variant struct {
 }
 
 var methods = []variant{
-	{"Original", readEstimate, searchUnits, engine.ElementRefVisible},
+	{"Original", readEstimate, originalSearch, originalVisible},
 	{"Sqlc", sqlc.Estimate, sqlc.Search, sqlc.Visible},
 	{"Jet", jet.Estimate, jet.Search, jet.Visible},
 }
@@ -38,7 +38,7 @@ func readEstimate(ctx context.Context, tx pgx.Tx, id string) (contract.Estimate,
 	return v, err
 }
 
-func searchUnits(ctx context.Context, tx pgx.Tx, q string, n int, ids []string) ([]contract.Unit, error) {
+func serviceSearch(ctx context.Context, tx pgx.Tx, q string, n int, ids []string) ([]contract.Unit, error) {
 	rows, err := demand.SearchOrgUnits(ctx, tx, q, n, ids)
 	if err != nil {
 		return nil, err
@@ -107,16 +107,22 @@ func setTenant(t testing.TB, tx pgx.Tx, id string) {
 	}
 }
 
+// Il confronto resta indipendente dal codice generato anche dopo che il servizio
+// lo adotta. La stima viene controllata nel flusso di approvazione in integrazione.
+var implementations = append([]variant{{"Service", nil, serviceSearch, engine.ElementRefVisible}}, methods[1:]...)
+
 func TestParity(t *testing.T) {
 	f := prepare(t, pgx.ReadOnly)
 	ctx := t.Context()
-	for _, m := range methods[1:] {
+	for _, m := range implementations {
 		t.Run(m.name, func(t *testing.T) {
-			for _, id := range []string{f.id, f.empty, f.unit} {
-				want, err := readEstimate(ctx, f.tx, id)
-				got, e := m.estimate(ctx, f.tx, id)
-				if !errors.Is(e, err) || !reflect.DeepEqual(got, want) {
-					t.Fatalf("Estimate %v, %v", err, e)
+			if m.estimate != nil {
+				for _, id := range []string{f.id, f.empty, f.unit} {
+					want, err := readEstimate(ctx, f.tx, id)
+					got, e := m.estimate(ctx, f.tx, id)
+					if !errors.Is(e, err) || !reflect.DeepEqual(got, want) {
+						t.Fatalf("Estimate %v, %v", err, e)
+					}
 				}
 			}
 			for _, p := range []struct {
@@ -126,7 +132,7 @@ func TestParity(t *testing.T) {
 			}{
 				{"", 0, nil}, {"a", 2, []string{}}, {"", 0, []string{f.unit}}, {"missing-unit", 1, []string{f.unit}}, {"A", 0, nil},
 			} {
-				want, err := searchUnits(ctx, f.tx, p.q, p.limit, p.ids)
+				want, err := originalSearch(ctx, f.tx, p.q, p.limit, p.ids)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -136,7 +142,7 @@ func TestParity(t *testing.T) {
 				}
 			}
 			for _, ref := range []string{f.ref, strings.ToLower(f.ref), "missing-ref"} {
-				want, err := engine.ElementRefVisible(ctx, f.tx, ref)
+				want, err := originalVisible(ctx, f.tx, ref)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -152,9 +158,11 @@ func TestParity(t *testing.T) {
 func TestIsolation(t *testing.T) {
 	f := prepare(t, pgx.ReadOnly)
 	setTenant(t, f.tx, "00000000-0000-0000-0000-000000000000")
-	for _, m := range methods {
-		if _, err := m.estimate(t.Context(), f.tx, f.id); !errors.Is(err, pgx.ErrNoRows) {
-			t.Fatalf("%s Estimate %v", m.name, err)
+	for _, m := range implementations {
+		if m.estimate != nil {
+			if _, err := m.estimate(t.Context(), f.tx, f.id); !errors.Is(err, pgx.ErrNoRows) {
+				t.Fatalf("%s Estimate %v", m.name, err)
+			}
 		}
 		if rows, err := m.search(t.Context(), f.tx, "", 0, nil); err != nil || len(rows) != 0 {
 			t.Fatalf("%s Search %v", m.name, err)
@@ -176,9 +184,24 @@ func TestConfidentiality(t *testing.T) {
 	if _, err := f.tx.Exec(ctx, "select set_config('app.viewer','00000000-0000-0000-0000-000000000000',true)"); err != nil {
 		t.Fatal(err)
 	}
-	for _, m := range methods {
+	for _, m := range implementations {
 		if ok, err := m.visible(ctx, f.tx, f.ref); err != nil || ok {
 			t.Fatalf("%s Visible %v", m.name, err)
+		}
+	}
+}
+
+func TestNullableDriverAndLargeEstimate(t *testing.T) {
+	f := prepare(t, pgx.ReadWrite)
+	const high int64 = 1 << 40
+	tag, err := f.tx.Exec(t.Context(), "update ext_demand set estimate_low_cents=null,estimate_high_cents=$1,driver=null where element_id=$2", high, f.id)
+	if err != nil || tag.RowsAffected() != 1 {
+		t.Fatalf("fixture %v", err)
+	}
+	for _, m := range methods {
+		v, err := m.estimate(t.Context(), f.tx, f.id)
+		if err != nil || v.Driver != nil || v.High == nil || *v.High != high {
+			t.Fatalf("%s Estimate %v", m.name, err)
 		}
 	}
 }

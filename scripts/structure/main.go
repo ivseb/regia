@@ -124,5 +124,5 @@ func (r *report) print(details bool) {
 	}
 	fmt.Printf("Struttura Go: %d pacchetti, %d file, %d righe, %d file oltre 600.\n", len(r.Packages), files, lines, len(l["longFiles"]))
 	fmt.Printf("Funzioni: %d. Oltre 80/200 righe: %d/%d fisiche, %d/%d con funlen.\n", r.Functions, r.PhysicalOver80, r.PhysicalOver200, len(l["longFunctions"]), r.Over200)
-	fmt.Printf("Mappe: %d. SQL: %d. Dipendenze fra aree: %d (%d coppie di pacchetti incluse le prove). nolint: %d. Simboli senza commento: %d.\n", l.count("maps"), l.count("sql"), len(l["areaDependencies"]), len(l["moduleImports"]), l.count("nolint"), l.count("undocumented"))
+	fmt.Printf("Mappe: %d. SQL: %d. Chiamate generate: %d. Dipendenze fra aree: %d (%d coppie di pacchetti incluse le prove). nolint: %d. Simboli senza commento: %d.\n", l.count("maps"), l.count("sql"), r.GeneratedQueries, len(l["areaDependencies"]), len(l["moduleImports"]), l.count("nolint"), l.count("undocumented"))
 }

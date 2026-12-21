@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/demand/internal/requestsql"
 	"regia/internal/platform/audit"
 )
 
@@ -23,8 +24,8 @@ const CodeFrozen = "validation.demand.frozen"
 
 // FreezeSetting legge la scelta dell'organizzazione: on = accesa; set = qualcuno l'ha già impostata.
 func FreezeSetting(ctx context.Context, tx pgx.Tx) (on, set bool, err error) {
-	var v *bool
-	if err := tx.QueryRow(ctx, "select freeze_after_portfolio from demand_settings").Scan(&v); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	v, err := requestsql.New(tx).FreezeSetting(ctx)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return false, false, err
 	}
 	if v == nil {
@@ -34,13 +35,9 @@ func FreezeSetting(ctx context.Context, tx pgx.Tx) (on, set bool, err error) {
 }
 
 func writeFreeze(ctx context.Context, tx pgx.Tx, memberID string, on bool) error {
-	var by *string
-	if memberID != "" {
-		by = &memberID
-	}
-	_, err := tx.Exec(ctx, `insert into demand_settings (tenant_id, freeze_after_portfolio, updated_by, updated_at) values (app_tenant(), $1, $2, now())
-		on conflict (tenant_id) do update set freeze_after_portfolio = excluded.freeze_after_portfolio, updated_by = excluded.updated_by, updated_at = now()`, on, by)
-	return err
+	return requestsql.New(tx).WriteFreeze(ctx, requestsql.WriteFreezeParams{
+		FreezeAfterPortfolio: &on, UpdatedBy: optionalString(memberID),
+	})
 }
 
 // SetFreeze accende o spegne la scelta. Chi configura i processi.

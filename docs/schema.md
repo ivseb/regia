@@ -53,3 +53,59 @@ connessione all'istanza di Regia. Il [codice di generazione](../scripts/schema/r
 rifiuta nomi ambigui in Go. La CI ripete la procedura con `make schema-check`
 e segnala i file diversi, mancanti o superflui senza scrivere nel repository.
 Per le prove del generatore basta `go test ./scripts/schema` senza PostgreSQL.
+
+## Query tipizzate
+
+Le query nuove si scrivono in SQL nei pacchetti dell'area e si eseguono nella
+transazione pgx del chiamante. Il servizio continua a decidere permessi e
+visibilità. Per esempio, `requestsql.New(tx).SearchOrgUnits` esegue la ricerca
+descritta in [units.sql](../internal/modules/demand/internal/requestsql/units.sql).
+I parametri con nome sono espressioni `sqlc.arg`. Quando un parametro può
+rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
+
+| Responsabilità | Sorgenti |
+|---|---|
+| Dati e stime della richiesta, periodi, unità e impatti | [requestsql](../internal/modules/demand/internal/requestsql) |
+| Campagne, censimento e fotografie | [campaignsql](../internal/modules/demand/internal/campaignsql) |
+| Partecipanti, scadenze e solleciti | [planningsql](../internal/modules/demand/internal/planningsql) |
+| Visibilità di un elemento e ruoli | [visibilitysql](../internal/engine/internal/visibilitysql) |
+
+Installa sqlc v1.30.0 nel PATH. Imposta `PILOT_URL` con la connessione a un
+database di sviluppo sul quale hai applicato tutte le migrazioni. Usa dati
+sintetici. Il generatore legge le migrazioni e interroga anche PostgreSQL
+per determinare i tipi di parametri ed espressioni.
+
+```sh
+scripts/generate-queries.sh requestsql
+scripts/generate-queries.sh --check
+```
+
+Senza nome del pacchetto il [comando](../scripts/generate-queries.sh) elabora
+tutte le aree registrate. Salva insieme i sorgenti SQL e i file Go prodotti.
+Se elimini un file SQL, rimuovi anche il corrispondente file generato obsoleto.
+Con `--check` la generazione avviene in una cartella temporanea. Una query
+invalida, un file diverso, mancante o estraneo fanno fallire la verifica.
+La CI esegue il controllo su un database temporaneo con tutte le migrazioni.
+
+Una build Go da sola usa i file sul disco, anche se sono obsoleti. Dopo una
+modifica allo schema esegui sia `make schema-check` sia il controllo delle query.
+Il [confronto su Demand](../scripts/demandpilot/README.md) include una prova di
+rinomina e le misure di generazione e lettura.
+
+Il registro in [limits.json](../scripts/structure/limits.json) limita il numero
+di chiamate manuali per pacchetto. Il confronto con la base Git blocca anche
+nuove espressioni passate al driver che sostituiscono chiamate rimosse.
+Nei pacchetti convertiti usa sqlc anche per le scritture. Per le operazioni
+PostgreSQL non rappresentabili, documenta il vincolo nel punto d'uso e usa
+i nomi di tabella e colonna del catalogo. Non aumentare il limite del pacchetto.
+
+## Verificare una modifica di colonna
+
+Su un ramo e un database temporanei, una migrazione aggiuntiva ha rinominato
+`ext_demand.estimate_high_cents` in `forecast_high_cents`. Con i vecchi file
+Go il modulo compilava ancora. La generazione ha segnalato tutte e nove le
+query interessate, otto in `requests.sql` e una in `census.sql`. Dopo aver
+aggiornato le nove query e rigenerato i file Go, il compilatore ha segnalato
+dieci riferimenti ai vecchi campi Go. Uno stesso campo può essere letto
+più volte. Una funzione che restituisce un singolo valore può invece
+conservare la stessa firma anche dopo la rinomina.

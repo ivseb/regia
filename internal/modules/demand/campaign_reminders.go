@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/demand/internal/planningsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/telemetry"
 )
@@ -48,11 +49,7 @@ func (c *Campaigns) RunReminders(ctx context.Context, d *db.DB, interval time.Du
 
 // CheckReminders controlla tutti i tenant. Solo l'elenco passa dal ruolo di piattaforma.
 func (c *Campaigns) CheckReminders(ctx context.Context, d *db.DB) (int, error) {
-	rows, err := d.Owner.Query(ctx, `select id::text from tenants`)
-	if err != nil {
-		return 0, err
-	}
-	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	tenants, err := planningsql.New(d.Owner).ListTenants(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -74,23 +71,11 @@ func (c *Campaigns) CheckReminders(ctx context.Context, d *db.DB) (int, error) {
 // CheckRemindersTenant fa il controllo nel tenant della transazione, con «oggi» indicato (le prove lo spostano);
 // restituisce quanti solleciti sono partiti (uno per scadenza e anticipo).
 func (c *Campaigns) CheckRemindersTenant(ctx context.Context, tx pgx.Tx, today string) (int, error) {
-	rows, err := tx.Query(ctx, campaignSelect+` where c.status = 'open'`)
+	open, err := openCampaigns(ctx, tx)
 	if err != nil {
 		return 0, err
 	}
-	var open []*Campaign
-	for rows.Next() {
-		x, err := c.scan(rows)
-		if err != nil {
-			rows.Close()
-			return 0, err
-		}
-		open = append(open, x)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return 0, err
-	}
+	q := planningsql.New(tx)
 	td, err := time.Parse("2006-01-02", today)
 	if err != nil {
 		return 0, err
@@ -111,7 +96,7 @@ func (c *Campaigns) CheckRemindersTenant(ctx context.Context, tx pgx.Tx, today s
 			}
 			due, _ := time.Parse("2006-01-02", d.DueOn)
 			left := int(due.Sub(td).Hours() / 24)
-			k := 0
+			var k int32
 			switch {
 			case left <= 1:
 				k = 1
@@ -127,9 +112,9 @@ func (c *Campaigns) CheckRemindersTenant(ctx context.Context, tx pgx.Tx, today s
 			if len(who) == 0 {
 				continue
 			}
-			var inserted bool
-			if err := tx.QueryRow(ctx, `insert into demand_campaign_reminders (tenant_id, deadline_id, days_before, recipients)
-				values (app_tenant(), $1, $2, $3) on conflict do nothing returning true`, d.ID, k, len(who)).Scan(&inserted); err != nil {
+			if _, err := q.InsertReminder(ctx, planningsql.InsertReminderParams{
+				DeadlineID: d.ID, DaysBefore: k, Recipients: int32(len(who)),
+			}); err != nil {
 				if errors.Is(err, pgx.ErrNoRows) {
 					continue // già inviato
 				}
@@ -142,7 +127,7 @@ func (c *Campaigns) CheckRemindersTenant(ctx context.Context, tx pgx.Tx, today s
 			if err := c.notify(ctx, tx, who, "campaign_reminder", x, extra); err != nil {
 				return sent, err
 			}
-			if _, err := tx.Exec(ctx, `update demand_campaign_invites set reminded_at = now() where campaign_id = $1 and member_id = any($2::uuid[])`, x.ID, who); err != nil {
+			if err := q.MarkReminded(ctx, planningsql.MarkRemindedParams{CampaignID: x.ID, Members: who}); err != nil {
 				return sent, err
 			}
 			sent++
@@ -154,15 +139,7 @@ func (c *Campaigns) CheckRemindersTenant(ctx context.Context, tx pgx.Tx, today s
 // reminderRecipients: gli invitati per il gruppo della scadenza (tutti, se la scadenza è per tutti), il demand
 // management e chi ha creato la campagna.
 func (c *Campaigns) reminderRecipients(ctx context.Context, tx pgx.Tx, x *Campaign, d Deadline) ([]string, error) {
-	rows, err := tx.Query(ctx, `
-		select member_id::text from demand_campaign_invites
-		 where campaign_id = $1 and ($2::text is null or group_value = $2::text)
-		union
-		select gm.member_id::text from groups g, lateral group_effective_members(g.id) gm(member_id) where g.name = $3
-		union
-		select created_by::text from demand_campaigns where id = $1 and created_by is not null`, x.ID, d.Group, demandGroupName)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return planningsql.New(tx).ReminderRecipients(ctx, planningsql.ReminderRecipientsParams{
+		CampaignID: x.ID, GroupValue: d.Group, GroupName: demandGroupName,
+	})
 }
