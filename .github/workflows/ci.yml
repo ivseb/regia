@@ -145,7 +145,7 @@ jobs:
           PGUSER: postgres
           PGSSLMODE: disable
         run: |
-          CGO_ENABLED=0 go build -o bin/regia ./cmd/regia
+          CGO_ENABLED=0 go build -buildvcs=false -o bin/regia ./cmd/regia
           bash scripts/test-postgres-external.sh
 
   go:
