@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -21,6 +20,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/notify/internal/notifysql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/telemetry"
@@ -94,12 +94,7 @@ func (m *Mailer) Run(ctx context.Context) {
 func (m *Mailer) RunOnce(ctx context.Context) (int, error) {
 	// Solo l'elenco dei tenant con lavoro passa dal ruolo di piattaforma; il resto gira
 	// nella transazione del tenant, sotto RLS.
-	rows, err := m.db.Owner.Query(ctx, `select distinct tenant_id::text from outbox_events
-		where dispatched_at is null and kind = $1 and coalesce(next_attempt_at, created_at) <= now()`, outboxKind)
-	if err != nil {
-		return 0, err
-	}
-	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	tenants, err := notifysql.New(m.db.Owner).TenantsWithEmail(ctx, outboxKind)
 	if err != nil {
 		return 0, err
 	}
@@ -133,67 +128,24 @@ func (m *Mailer) tenant(ctx context.Context, tenantID string) (int, error) {
 	err := m.db.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		// Presa in carico: le righe restano "in volo" per claimLease, così un altro worker
 		// (o un riavvio) non le manda due volte mentre si parla con il server SMTP.
-		rows, err := tx.Query(ctx, `
-			update outbox_events o set attempts = o.attempts + 1, next_attempt_at = now() + $2::float8 * interval '1 second'
-			where o.id in (select id from outbox_events where dispatched_at is null and kind = $1
-				and coalesce(next_attempt_at, created_at) <= now() order by id limit 500 for update skip locked)
-			returning o.id, o.attempts, o.payload->>'notification_id'`, outboxKind, claimLease.Seconds())
+		q := notifysql.New(tx)
+		claims, err := q.ClaimEmailEvents(ctx, notifysql.ClaimEmailEventsParams{LeaseSeconds: claimLease.Seconds(), Kind: outboxKind})
 		if err != nil {
 			return err
 		}
-		type claim struct {
-			id       int64
-			attempts int
-			nid      *string
-		}
-		var claims []claim
-		for rows.Next() {
-			var c claim
-			if err := rows.Scan(&c.id, &c.attempts, &c.nid); err != nil {
-				rows.Close()
-				return err
-			}
-			claims = append(claims, c)
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return err
-		}
 		for _, c := range claims {
-			if c.nid == nil {
+			if c.NotificationID == nil {
 				continue
 			}
-			var p pending
-			var payload []byte
-			var memberID, email, name, lang string
-			err := tx.QueryRow(ctx, `
-				select n.id, n.kind, n.payload, n.element_id, coalesce(e.ref, ''), coalesce(e.title, ''),
-				       coalesce(t.key, ''), coalesce(a.display_name, ''), n.read_at, n.created_at,
-				       n.member_id, coalesce(nullif(mb.email, ''), ac.email, ''), mb.display_name,
-				       coalesce(mb.locale, (select tl.locale from tenant_language tl), 'it')
-				from notifications n
-				join members mb on mb.tenant_id = n.tenant_id and mb.id = n.member_id and mb.status = 'active'
-				left join accounts ac on ac.id = mb.account_id
-				left join elements e on e.tenant_id = n.tenant_id and e.id = n.element_id
-				left join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-				left join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-				left join members a on a.tenant_id = n.tenant_id and a.id = n.actor_id
-				where n.id::text = $1 and conf_can_see(e.confidential_root_id, n.member_id) and `+payloadVisible, *c.nid).Scan(&p.item.ID, &p.item.Kind, &payload, &p.item.ElementID, &p.item.ElementKey,
-				&p.item.Title, &p.item.Type, &p.item.ActorName, &p.item.ReadAt, &p.item.CreatedAt, &memberID, &email, &name, &lang)
-			p.eventID, p.attempts = c.id, c.attempts
-			if errors.Is(err, pgx.ErrNoRows) {
-				memberID = "" // notifica o persona non più presenti: si chiude l'evento
-			} else if err != nil {
+			p, to, err := loadPending(ctx, q, c)
+			if err != nil {
 				return err
 			}
-			p.item.Payload = map[string]any{}
-			_ = json.Unmarshal(payload, &p.item.Payload)
-			p.read = p.item.ReadAt != nil || memberID == "" || email == ""
-			r := byMember[memberID]
+			r := byMember[to.memberID]
 			if r == nil {
-				r = &recipient{email: email, name: name, lang: i18n.Norm(lang)}
-				byMember[memberID] = r
-				order = append(order, memberID)
+				r = &recipient{email: to.email, name: to.name, lang: i18n.Norm(to.lang)}
+				byMember[to.memberID] = r
+				order = append(order, to.memberID)
 			}
 			r.events = append(r.events, p)
 		}
@@ -246,13 +198,12 @@ func (m *Mailer) close(ctx context.Context, tenantID string, events []int64, not
 		return nil
 	}
 	return m.db.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `update outbox_events set dispatched_at = now(), last_error = nullif($2, '') where id = any($1)`,
-			events, lastError); err != nil {
+		q := notifysql.New(tx)
+		if err := q.CloseEmailEvents(ctx, notifysql.CloseEmailEventsParams{Ids: events, LastError: lastError}); err != nil {
 			return err
 		}
 		if len(notifications) > 0 {
-			_, err := tx.Exec(ctx, `update notifications set emailed_at = now() where id::text = any($1)`, notifications)
-			return err
+			return q.MarkEmailed(ctx, notifications)
 		}
 		return nil
 	})
@@ -273,9 +224,7 @@ func (m *Mailer) retry(ctx context.Context, tenantID string, events []int64, att
 		wait = 6 * time.Hour
 	}
 	return m.db.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `update outbox_events set next_attempt_at = now() + $2::float8 * interval '1 second', last_error = $3 where id = any($1)`,
-			events, wait.Seconds(), msg)
-		return err
+		return notifysql.New(tx).RetryEmailEvents(ctx, notifysql.RetryEmailEventsParams{Ids: events, WaitSeconds: wait.Seconds(), LastError: msg})
 	})
 }
 

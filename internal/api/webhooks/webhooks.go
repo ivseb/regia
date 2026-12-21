@@ -30,8 +30,7 @@ func (s *Server) listWebhooks(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		s.AdminError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "events": webhooks.Events, "version": webhooks.Version,
-		"allow_private": s.Administration.Hooks.AllowPrivate()})
+	shared.WriteJSON(w, http.StatusOK, listResponse{AllowPrivate: s.Administration.Hooks.AllowPrivate(), Events: webhooks.Events, Items: items, Version: webhooks.Version})
 }
 
 func (s *Server) createWebhook(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -45,7 +44,7 @@ func (s *Server) createWebhook(w http.ResponseWriter, r *http.Request, p *auth.P
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"id": id, "secret": secret})
+	shared.WriteJSON(w, http.StatusCreated, createdResponse{ID: id, Secret: secret})
 }
 
 func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -75,7 +74,7 @@ func (s *Server) rotateWebhookSecret(w http.ResponseWriter, r *http.Request, p *
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"secret": secret})
+	shared.WriteJSON(w, http.StatusOK, secretResponse{Secret: secret})
 }
 
 func (s *Server) pingWebhook(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -84,7 +83,7 @@ func (s *Server) pingWebhook(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		s.AdminError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusAccepted, map[string]any{"delivery_id": id})
+	shared.WriteJSON(w, http.StatusAccepted, deliveryIDResponse{DeliveryID: id})
 }
 
 func (s *Server) webhookDeliveries(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -93,7 +92,7 @@ func (s *Server) webhookDeliveries(w http.ResponseWriter, r *http.Request, p *au
 		s.AdminError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, deliveriesResponse{Items: items})
 }
 
 func (s *Server) redeliverWebhook(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -102,5 +101,5 @@ func (s *Server) redeliverWebhook(w http.ResponseWriter, r *http.Request, p *aut
 		s.AdminError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusAccepted, map[string]any{"delivery_id": id})
+	shared.WriteJSON(w, http.StatusAccepted, deliveryIDResponse{DeliveryID: id})
 }

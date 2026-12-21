@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/webhooks/internal/webhooksql"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/telemetry"
@@ -25,14 +26,14 @@ import (
 // Formato del payload, versione 1 (documentato in docs/development/access.md, "Webhook"). L'ordine
 // dei campi è fisso: il corpo salvato è esattamente quello firmato e inviato.
 type envelope struct {
-	Version    int            `json:"version"`
-	ID         string         `json:"id"`
-	Type       string         `json:"type"`
-	OccurredAt time.Time      `json:"occurred_at"`
-	Tenant     tenantRef      `json:"tenant"`
-	Actor      *actorRef      `json:"actor"`
-	Element    *elementRef    `json:"element"`
-	Data       map[string]any `json:"data"`
+	Version    int         `json:"version"`
+	ID         string      `json:"id"`
+	Type       string      `json:"type"`
+	OccurredAt time.Time   `json:"occurred_at"`
+	Tenant     tenantRef   `json:"tenant"`
+	Actor      *actorRef   `json:"actor"`
+	Element    *elementRef `json:"element"`
+	Data       any         `json:"data"` // struct dell'evento o, per gli eventi della storia, i dati grezzi
 }
 
 type tenantRef struct {
@@ -62,16 +63,18 @@ func (e envelope) marshal() (string, error) {
 	return string(b), err
 }
 
-func (s *Service) envelope(ctx context.Context, tx pgx.Tx, event string, at time.Time, actorID *string, el *engine.Element, data map[string]any) envelope {
+func (s *Service) envelope(ctx context.Context, tx pgx.Tx, event string, at time.Time, actorID *string, el *engine.Element, data any) envelope {
 	ev := envelope{Version: Version, ID: db.NewID(), Type: event, OccurredAt: at.UTC().Truncate(time.Millisecond), Data: data}
 	if ev.Data == nil {
 		ev.Data = map[string]any{}
 	}
-	_ = tx.QueryRow(ctx, "select id::text, slug, name from tenants where id = app_tenant()").Scan(&ev.Tenant.ID, &ev.Tenant.Slug, &ev.Tenant.Name)
+	q := webhooksql.New(tx)
+	if t, err := q.TenantRef(ctx); err == nil {
+		ev.Tenant = tenantRef(t)
+	}
 	if actorID != nil && *actorID != "" {
-		a := &actorRef{MemberID: *actorID}
-		if tx.QueryRow(ctx, "select display_name from members where id = $1", *actorID).Scan(&a.Name) == nil {
-			ev.Actor = a
+		if name, err := q.MemberName(ctx, *actorID); err == nil {
+			ev.Actor = &actorRef{MemberID: *actorID, Name: name}
 		}
 	}
 	if el != nil {
@@ -126,15 +129,6 @@ func (s *Service) RunOnce(ctx context.Context) (int, error) {
 	return n, errors.Join(errDispatch, errDeliver)
 }
 
-// tenantsWith elenca i tenant con lavoro (solo questo passa dal ruolo di piattaforma).
-func (s *Service) tenantsWith(ctx context.Context, q string) ([]string, error) {
-	rows, err := s.o.DB.Owner.Query(ctx, q)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
-}
-
 type outboxEvent struct {
 	Event      string          `json:"event"`
 	ElementID  string          `json:"element_id"`
@@ -149,7 +143,8 @@ type outboxEvent struct {
 }
 
 func (s *Service) dispatch(ctx context.Context) error {
-	tenants, err := s.tenantsWith(ctx, `select distinct tenant_id::text from outbox_events where kind = 'webhook' and dispatched_at is null`)
+	// Solo l'elenco dei tenant con lavoro passa dal ruolo di piattaforma.
+	tenants, err := webhooksql.New(s.o.DB.Owner).TenantsWithOutbox(ctx)
 	if err != nil {
 		return err
 	}
@@ -160,6 +155,12 @@ func (s *Service) dispatch(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
+// outboxItem è un evento dell'outbox già letto, con l'id della riga.
+type outboxItem struct {
+	id int64
+	ev outboxEvent
+}
+
 type hook struct {
 	id     string
 	events []string
@@ -168,50 +169,29 @@ type hook struct {
 
 func (s *Service) dispatchTenant(ctx context.Context, tenantID string) error {
 	return s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `update outbox_events o set dispatched_at = now()
-			where o.id in (select id from outbox_events where kind = 'webhook' and dispatched_at is null
-			               order by id limit 200 for update skip locked)
-			returning o.id, o.payload`)
+		q := webhooksql.New(tx)
+		claimed, err := q.ClaimOutbox(ctx)
 		if err != nil {
 			return err
 		}
-		type item struct {
-			id int64
-			ev outboxEvent
-		}
-		var items []item
-		for rows.Next() {
-			var it item
-			var raw []byte
-			if err := rows.Scan(&it.id, &raw); err != nil {
-				rows.Close()
-				return err
-			}
-			if json.Unmarshal(raw, &it.ev) == nil {
+		var items []outboxItem
+		for _, c := range claimed {
+			it := outboxItem{id: c.ID}
+			if json.Unmarshal(c.Payload, &it.ev) == nil {
 				items = append(items, it)
 			}
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return err
 		}
 		if len(items) == 0 {
 			return nil
 		}
-		hrows, err := tx.Query(ctx, "select id, events, filter from webhooks where active")
+		active, err := q.ActiveHooks(ctx)
 		if err != nil {
 			return err
 		}
-		var hooks []hook
-		for hrows.Next() {
-			var h hook
-			if err := hrows.Scan(&h.id, &h.events, &h.filter); err != nil {
-				hrows.Close()
-				return err
-			}
-			hooks = append(hooks, h)
+		hooks := make([]hook, 0, len(active))
+		for _, h := range active {
+			hooks = append(hooks, hook{id: h.ID, events: h.Events, filter: h.Filter})
 		}
-		hrows.Close()
 		// Il worker legge come sistema: vede ogni elemento del tenant (non le bozze, che
 		// hanno un proprietario: l'id nullo non lo è di nessuna).
 		system := engine.Actor{MemberID: "00000000-0000-0000-0000-000000000000", Permissions: []string{"*"}}
@@ -267,8 +247,8 @@ func (s *Service) dispatchTenant(ctx context.Context, tenantID string) error {
 					}
 					eventID = ev.ID
 				}
-				if _, err := tx.Exec(ctx, `insert into webhook_deliveries (tenant_id, id, webhook_id, event_id, event, body)
-					values (app_tenant(), $1, $2, $3, $4, $5)`, db.NewID(), h.id, eventID, it.ev.Event, body); err != nil {
+				if err := q.InsertDelivery(ctx, webhooksql.InsertDeliveryParams{ID: db.NewID(), WebhookID: h.id, EventID: eventID,
+					Event: it.ev.Event, Body: body}); err != nil {
 					return err
 				}
 			}
@@ -278,45 +258,53 @@ func (s *Service) dispatchTenant(ctx context.Context, tenantID string) error {
 }
 
 // eventData costruisce la parte "data" dell'evento dalla voce della storia.
-func (s *Service) eventData(ctx context.Context, tx pgx.Tx, ev outboxEvent) map[string]any {
+func (s *Service) eventData(ctx context.Context, tx pgx.Tx, ev outboxEvent) any {
+	// Added e Removed sono JSON della storia, di forma libera: restano mappe.
 	added := map[string]any{}
 	removed := map[string]any{}
 	_ = json.Unmarshal(ev.Added, &added)
 	_ = json.Unmarshal(ev.Removed, &removed)
-	str := func(m map[string]any, k string) any {
-		if v, ok := m[k]; ok {
-			return v
-		}
-		return nil
-	}
 	switch ev.Event {
 	case "element.created":
-		return map[string]any{"phase": str(added, "state")}
+		return createdData{Phase: added["state"]}
 	case "element.phase_changed":
-		return map[string]any{"from": str(removed, "name"), "to": str(added, "name"), "comment": str(added, "comment")}
+		return phaseChangedData{From: removed["name"], To: added["name"], Comment: added["comment"]}
 	case "comment.created":
-		out := map[string]any{"comment_id": str(added, "comment_id")}
-		var text string
-		var limited bool
-		if id, ok := added["comment_id"].(string); ok &&
-			tx.QueryRow(ctx, "select body_text, visibility_limited from comments where id = $1 and deleted_at is null", id).Scan(&text, &limited) == nil {
-			// I commenti a visibilità ristretta non escono dal sistema: solo l'id.
-			if limited {
-				out["restricted"] = true
-			} else {
-				if r := []rune(text); len(r) > 4000 {
-					text = string(r[:4000])
-				}
-				out["text"] = text
-			}
-		}
-		return out
+		return s.commentEventData(ctx, tx, added)
 	case "approval.decided":
-		return map[string]any{"decision": str(added, "decision"), "comment": str(added, "comment"), "conditions": str(added, "conditions")}
+		return approvalDecidedData{Decision: added["decision"], Comment: added["comment"], Conditions: added["conditions"]}
 	case "review.completed":
-		return map[string]any{"review": str(added, "review"), "review_type": str(added, "type"), "team": str(added, "team"), "outcome": str(added, "outcome")}
+		return reviewCompletedData{Review: added["review"], ReviewType: added["type"], Team: added["team"], Outcome: added["outcome"]}
+	}
+	if added == nil {
+		// Un «added» nullo nella storia azzera la mappa: nel corpo firmato i dati restano «{}», non «null».
+		return map[string]any{}
 	}
 	return added
+}
+
+// commentEventData aggiunge il testo del commento, tranne che per quelli a visibilità ristretta.
+func (s *Service) commentEventData(ctx context.Context, tx pgx.Tx, added map[string]any) commentData {
+	out := commentData{CommentID: added["comment_id"]}
+	id, ok := added["comment_id"].(string)
+	if !ok {
+		return out
+	}
+	c, err := webhooksql.New(tx).CommentForEvent(ctx, id)
+	if err != nil {
+		return out
+	}
+	// I commenti a visibilità ristretta non escono dal sistema: solo l'id.
+	if c.VisibilityLimited {
+		out.Restricted = true
+		return out
+	}
+	text := c.BodyText
+	if r := []rune(text); len(r) > 4000 {
+		text = string(r[:4000])
+	}
+	out.Text = &text
+	return out
 }
 
 type due struct {
@@ -327,7 +315,7 @@ type due struct {
 }
 
 func (s *Service) deliverDue(ctx context.Context) (int, error) {
-	tenants, err := s.tenantsWith(ctx, `select distinct tenant_id::text from webhook_deliveries where status = 'pending' and next_attempt_at <= now()`)
+	tenants, err := webhooksql.New(s.o.DB.Owner).TenantsWithDueDeliveries(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -346,27 +334,15 @@ func (s *Service) deliverTenant(ctx context.Context, tenantID string) (int, erro
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		// Presa in carico: la consegna resta "in volo" per claimLease, così un altro worker
 		// (o un riavvio) non la manda due volte mentre si aspetta la risposta.
-		rows, err := tx.Query(ctx, `
-			update webhook_deliveries d set attempts = d.attempts + 1, last_attempt_at = now(),
-			  next_attempt_at = now() + $1::float8 * interval '1 second'
-			from webhooks w
-			where w.tenant_id = d.tenant_id and w.id = d.webhook_id
-			  and d.id in (select id from webhook_deliveries where status = 'pending' and next_attempt_at <= now()
-			               order by next_attempt_at limit $2 for update skip locked)
-			returning d.id, d.webhook_id, d.event_id, d.event, d.body, d.attempts, w.url, w.secret_enc, w.active`,
-			claimLease.Seconds(), batch)
+		rows, err := webhooksql.New(tx).ClaimDueDeliveries(ctx, webhooksql.ClaimDueDeliveriesParams{LeaseSeconds: claimLease.Seconds(), BatchSize: batch})
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var d due
-			if err := rows.Scan(&d.id, &d.webhookID, &d.eventID, &d.event, &d.body, &d.attempts, &d.url, &d.secret, &d.active); err != nil {
-				return err
-			}
-			list = append(list, d)
+		for _, r := range rows {
+			list = append(list, due{id: r.ID, webhookID: r.WebhookID, eventID: r.EventID, event: r.Event, body: r.Body,
+				attempts: int(r.Attempts), url: r.Url, secret: r.SecretEnc, active: r.Active})
 		}
-		return rows.Err()
+		return nil
 	})
 	if err != nil {
 		return 0, err
@@ -442,23 +418,20 @@ func (s *Service) send(ctx context.Context, d due) result {
 
 func (s *Service) record(ctx context.Context, tenantID string, d due, r result) error {
 	return s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var status *int
+		var status *int32
 		if r.status != 0 {
-			status = &r.status
+			st := int32(r.status)
+			status = &st
 		}
-		ms := int(r.duration.Milliseconds())
+		ms := int32(r.duration.Milliseconds())
+		q := webhooksql.New(tx)
 		if r.err == "" {
-			_, err := tx.Exec(ctx, `update webhook_deliveries set status = 'delivered', response_status = $2, last_error = null,
-				duration_ms = $3 where id = $1`, d.id, status, ms)
-			return err
+			return q.MarkDelivered(ctx, webhooksql.MarkDeliveredParams{ID: d.id, ResponseStatus: status, DurationMs: &ms})
 		}
 		if r.final || d.attempts >= maxAttempts {
-			_, err := tx.Exec(ctx, `update webhook_deliveries set status = 'failed', response_status = $2, last_error = $3,
-				duration_ms = $4 where id = $1`, d.id, status, r.err, ms)
-			return err
+			return q.MarkFailed(ctx, webhooksql.MarkFailedParams{ID: d.id, ResponseStatus: status, LastError: &r.err, DurationMs: &ms})
 		}
-		_, err := tx.Exec(ctx, `update webhook_deliveries set response_status = $2, last_error = $3, duration_ms = $4,
-			next_attempt_at = now() + $5::float8 * interval '1 second' where id = $1`, d.id, status, r.err, ms, Backoff(d.attempts).Seconds())
-		return err
+		return q.ScheduleRetry(ctx, webhooksql.ScheduleRetryParams{ID: d.id, ResponseStatus: status, LastError: &r.err,
+			DurationMs: &ms, WaitSeconds: Backoff(d.attempts).Seconds()})
 	})
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/notify/internal/notifysql"
 	"regia/internal/platform/i18n"
 )
 
@@ -61,14 +62,13 @@ func emitDelegation(ctx context.Context, tx pgx.Tx, event string, n DelegationNo
 	if n.ToID == "" || n.ToID == n.ActorID {
 		return nil
 	}
-	p := map[string]any{"event": event, "member_id": n.FromID, "member": n.FromName, "scope": n.Scope, "from": n.From, "to": n.To}
+	p := delegationPayload{Event: event, MemberID: n.FromID, Member: n.FromName, Scope: n.Scope, From: n.From, To: n.To}
 	if event == "named_by" {
-		var name string
-		if err := tx.QueryRow(ctx, "select display_name from members where id = $1", n.ActorID).Scan(&name); err == nil {
-			p["actor"] = name
+		if name, err := notifysql.New(tx).MemberName(ctx, n.ActorID); err == nil {
+			p.Actor = &name
 		}
 	}
-	_, err := EmitDirect(ctx, tx, KindDelegation, []string{n.ToID}, p)
+	_, err := EmitDirectPayload(ctx, tx, KindDelegation, []string{n.ToID}, p)
 	return err
 }
 

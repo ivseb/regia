@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/notify/internal/notifysql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -76,45 +78,6 @@ type Notice struct {
 	Payload map[string]any
 }
 
-// followersSQL: osservatori dell'elemento $1, tolti quelli che hanno scelto di non seguirlo.
-const followersSQL = `
-	select x.member_id from (
-		select w.member_id from watchers w where w.element_id = $1 and not w.muted
-		union
-		select e.reporter_id from elements e where e.id = $1 and e.reporter_id is not null
-		union
-		select sh.member_id from role_assignments sh where sh.element_id = $1 and sh.member_id is not null
-			and assignment_active(sh.valid_from, sh.expires_at)
-		union
-		select gm.member_id from role_assignments sh, lateral group_effective_members(sh.group_id) gm(member_id)
-		where sh.element_id = $1 and assignment_active(sh.valid_from, sh.expires_at)
-		union
-		select um.member_id from role_assignments sh
-		join unit_members um on um.tenant_id = sh.tenant_id and um.unit_id = sh.holder_unit_id
-			and (um.valid_to is null or um.valid_to >= current_date)
-		where sh.element_id = $1 and assignment_active(sh.valid_from, sh.expires_at)
-		union
-		select u.manager_id from role_assignments sh
-		join org_units u on u.tenant_id = sh.tenant_id and u.id = sh.holder_unit_id and u.manager_id is not null and not u.archived
-		where sh.element_id = $1 and assignment_active(sh.valid_from, sh.expires_at)
-	) x
-	where not exists (select 1 from watchers w where w.element_id = $1 and w.member_id = x.member_id and w.muted)`
-
-// canReadSQL: il membro m può leggere l'elemento $1 (stessa regola di engine.CanRead:
-// element.read a livello di tenant, oppure segnalatore o stakeholder). Prima decide lo
-// spazio (migrazione 0026): uno spazio riservato senza un ruolo del membro nega, un ruolo
-// sullo spazio concede.
-const canReadSQL = `(program_notice_allowed($1,m.id) and conf_can_see((select e.confidential_root_id from elements e where e.id = $1), m.id)
-  and (element_space_read($1, m.id) = 1 or element_space_read($1, m.id) = 0 and (
-	exists (select 1 from role_assignments ra
-		join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-		where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
-		  and assignment_active(ra.valid_from, ra.expires_at)
-		  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)
-		  and ro.permissions && array['*', 'element.read'])
-	or exists (select 1 from elements e where e.id = $1 and e.reporter_id = m.id)
-	or element_assigned($1, m.id))))`
-
 // Emit scrive una riga di notifica per ogni destinatario e, se le email sono attive e la
 // persona non le ha silenziate, un evento nell'outbox. Restituisce i destinatari.
 func Emit(ctx context.Context, tx pgx.Tx, n Notice) ([]string, error) {
@@ -169,89 +132,34 @@ func emit(ctx context.Context, tx pgx.Tx, n Notice, data any) ([]string, error) 
 		}
 		data = payload
 	}
-	rows, err := tx.Query(ctx, `
-		with cand as (
-			select unnest($2::uuid[]) as member_id
-			union
-			select gm.member_id from unnest($3::uuid[]) g(id), lateral group_effective_members(g.id) gm(member_id)
-			union
-			select bm.member_id from unnest($4::uuid[]) b(id), lateral body_effective_members(b.id) bm where bm.voting
-			union
-			select f.member_id from (`+followersSQL+`) f where $5
-		),
-		rcpt as (
-			select distinct m.id as member_id
-			from cand c
-			join members m on m.id = c.member_id and m.status = 'active'
-			left join notification_prefs p on p.member_id = m.id
-			where m.id is distinct from $6::uuid
-			  and not (m.id = any($7::uuid[]))
-			  and ($8 = '`+KindOrg+`' or not ($8 = any(coalesce(p.muted_kinds, '{}'))))
-			  and not ($8 = any($11::text[]) and exists (select 1 from notification_silences z where z.member_id = m.id and z.element_id = $1))
-			  and `+canReadSQL+`
-		),
-		ins as (
-			insert into notifications (tenant_id, member_id, element_id, actor_id, kind, payload)
-			select app_tenant(), member_id, $1, $6::uuid, $8, $9 from rcpt
-			returning id, member_id
-		),
-		mail as (
-			insert into outbox_events (tenant_id, kind, payload)
-			select app_tenant(), 'notification.email', jsonb_build_object('notification_id', ins.id, 'member_id', ins.member_id)
-			from ins left join notification_prefs p on p.member_id = ins.member_id
-			where $10 and $12 and not ($8 = any(coalesce(p.email_muted_kinds, '{}')))
-			returning 1
-		)
-		select member_id::text from ins`,
-		n.ElementID, ids(n.Members), ids(n.Groups), ids(n.Bodies), n.Followers, sqlval.Nullable(n.ActorID), ids(n.Exclude),
-		n.Kind, data, EmailEnabled(), Informational, !n.NoEmail)
+	payload, err := json.Marshal(data)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return notifysql.New(tx).EmitToRecipients(ctx, notifysql.EmitToRecipientsParams{ElementID: n.ElementID,
+		Members: ids(n.Members), Groups: ids(n.Groups), Bodies: ids(n.Bodies), Followers: n.Followers,
+		ActorID: sqlval.OptionalString(n.ActorID), Exclude: ids(n.Exclude), Kind: n.Kind, Payload: payload,
+		EmailEnabled: EmailEnabled(), Informational: Informational, WithEmail: !n.NoEmail})
 }
 
 // ApprovalActive notifica gli assegnatari dei passi diventati attivi in una richiesta di
 // approvazione (membri, gruppi, organi e i loro delegati). prevOrdinal è l'ordinale attivo
 // prima dell'operazione: se non è cambiato, nessuno riceve una seconda notifica.
 func ApprovalActive(ctx context.Context, tx pgx.Tx, actorID, requestID string, prevOrdinal int) error {
-	var active *int
-	var elementID, stage string
-	err := tx.QueryRow(ctx, `select (select min(ordinal) from approval_steps where request_id = rq.id and decision = 'pending'),
-		coalesce(rq.element_id::text, ''), rq.stage from approval_requests rq where rq.id = $1 and rq.status = 'pending'`, requestID).Scan(&active, &elementID, &stage)
-	if err == pgx.ErrNoRows || (err == nil && (active == nil || *active <= prevOrdinal)) {
+	q := notifysql.New(tx)
+	head, err := q.ActiveApprovalStep(ctx, requestID)
+	if err == pgx.ErrNoRows || (err == nil && (head.Active == nil || int(*head.Active) <= prevOrdinal)) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, `
-		with a as (
-			select a.member_id, a.group_id, a.body_id from approval_step_assignees a
-			join approval_steps s on s.tenant_id = a.tenant_id and s.id = a.step_id
-			where s.request_id = $1 and s.ordinal = $2 and s.decision = 'pending'
-		),
-		who as (
-			select member_id from a where member_id is not null
-			union
-			select gm.member_id from a, lateral group_effective_members(a.group_id) gm(member_id)
-			union
-			select bm.member_id from a, lateral body_effective_members(a.body_id) bm where bm.voting
-		)
-		select member_id::text from who
-		union
-		select d.to_member_id::text from delegations d
-		where d.from_member_id in (select member_id from who) and d.scope in ('approvals', 'all')
-		  and now() between d.valid_from and d.valid_to`, requestID, *active)
+	members, err := q.ActiveStepRecipients(ctx, notifysql.ActiveStepRecipientsParams{RequestID: requestID, Ordinal: *head.Active})
 	if err != nil {
 		return err
 	}
-	members, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return err
-	}
-	_, err = Emit(ctx, tx, Notice{Kind: KindApproval, ElementID: elementID, ActorID: actorID, Members: members,
-		Payload: map[string]any{"request_id": requestID, "stage": stage}})
+	_, err = EmitPayload(ctx, tx, Notice{Kind: KindApproval, ElementID: head.ElementID, ActorID: actorID, Members: members},
+		approvalActivePayload{RequestID: requestID, Stage: head.Stage})
 	return err
 }
 

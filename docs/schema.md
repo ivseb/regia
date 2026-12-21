@@ -81,6 +81,8 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Quattro occhi, riservatezza, incarichi di configurazione, interventi d'ufficio e automazioni | [controlsql](../internal/engine/internal/controlsql) |
 | Campi, tipi di elemento, opzioni, relazioni e form | [fieldsql](../internal/engine/internal/fieldsql) |
 | Elementi, valori dei campi, versioni, commenti, allegati e storia | [elementsql](../internal/engine/internal/elementsql) |
+| Notifiche, preferenze, canali e invii | [notifysql](../internal/engine/notify/internal/notifysql) |
+| Webhook, consegne e tentativi | [webhooksql](../internal/engine/webhooks/internal/webhooksql) |
 | Visibilità di un elemento e ruoli | [visibilitysql](../internal/engine/internal/visibilitysql) |
 
 Installa sqlc v1.30.0 nel PATH. Imposta `PILOT_URL` con la connessione a un

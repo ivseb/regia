@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/notify/internal/notifysql"
 	"regia/internal/platform/i18n"
 )
 
@@ -66,20 +67,8 @@ func TimesheetSubmitted(ctx context.Context, tx pgx.Tx, memberID, memberName, we
 	if len(to) == 0 {
 		return nil
 	}
-	rows, err := tx.Query(ctx, `
-		update notifications n set created_at = now(),
-		  payload = n.payload || jsonb_build_object('weeks', x.arr, 'count', jsonb_array_length(x.arr), 'week', $4::text)
-		from (select o.id, (select coalesce(jsonb_agg(distinct v), '[]'::jsonb)
-		                    from jsonb_array_elements_text(coalesce(o.payload->'weeks', '[]'::jsonb) || to_jsonb($4::text)) v) as arr
-		      from notifications o
-		      where o.kind = $1 and o.read_at is null and o.member_id = any($2::uuid[])
-		        and o.payload->>'event' = 'submitted' and o.payload->>'member_id' = $3) x
-		where n.id = x.id
-		returning n.member_id::text`, KindTimesheet, to, memberID, week)
-	if err != nil {
-		return err
-	}
-	merged, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	merged, err := notifysql.New(tx).MergeTimesheetSubmitted(ctx, notifysql.MergeTimesheetSubmittedParams{Kind: KindTimesheet,
+		Approvers: to, MemberID: memberID, Week: week})
 	if err != nil {
 		return err
 	}
@@ -93,8 +82,8 @@ func TimesheetSubmitted(ctx context.Context, tx pgx.Tx, memberID, memberName, we
 			fresh = append(fresh, a)
 		}
 	}
-	_, err = EmitDirect(ctx, tx, KindTimesheet, fresh, map[string]any{"event": "submitted", "member_id": memberID, "member": memberName,
-		"week": week, "weeks": []string{week}, "count": 1, "request_id": requestID})
+	_, err = EmitDirectPayload(ctx, tx, KindTimesheet, fresh, timesheetSubmittedPayload{Event: "submitted", MemberID: memberID, Member: memberName,
+		Week: week, Weeks: []string{week}, Count: 1, RequestID: requestID})
 	return err
 }
 
@@ -104,16 +93,12 @@ func TimesheetOutcome(ctx context.Context, tx pgx.Tx, actorID, memberID, event, 
 	if actorID == memberID {
 		return nil
 	}
-	p := map[string]any{"event": event, "member_id": memberID, "week": week}
-	if comment != "" {
-		p["comment"] = comment
-	}
+	p := timesheetOutcomePayload{Event: event, MemberID: memberID, Week: week, Comment: comment}
 	if actorID != "" {
-		var name string
-		if err := tx.QueryRow(ctx, "select display_name from members where id = $1", actorID).Scan(&name); err == nil {
-			p["actor"] = name
+		if name, err := notifysql.New(tx).MemberName(ctx, actorID); err == nil {
+			p.Actor = &name
 		}
 	}
-	_, err := EmitDirect(ctx, tx, KindTimesheet, []string{memberID}, p)
+	_, err := EmitDirectPayload(ctx, tx, KindTimesheet, []string{memberID}, p)
 	return err
 }
