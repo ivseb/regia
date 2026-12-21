@@ -5,6 +5,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/controlsql"
 	"regia/internal/engine/internal/visibilitysql"
 )
 
@@ -12,15 +13,10 @@ import (
 // (per id o per chiave) che stanno sotto una radice riservata.
 func ConfidentialHiddenFrom(ctx context.Context, tx pgx.Tx, ids, refs, members []string) (map[string]bool, error) {
 	out := map[string]bool{}
-	rows, err := tx.Query(ctx, `with roots as (
-				select e.confidential_root_id as id from elements e
-				where e.confidential_root_id is not null and (e.id = any($1::uuid[]) or e.id = any (array(select element_ref_id(x) from unnest($2::text[]) x))))
-			select m::text from unnest($3::uuid[]) m where exists (select 1 from roots r where not conf_can_see(r.id, m))`, ids, refs, members)
-	if err != nil {
-		return out, err
+	hidden, err := controlsql.New(tx).ConfidentialHiddenFrom(ctx, controlsql.ConfidentialHiddenFromParams{Ids: ids, Refs: refs, Members: members})
+	for _, m := range hidden {
+		out[m] = true
 	}
-	var m string
-	_, err = pgx.ForEachRow(rows, []any{&m}, func() error { out[m] = true; return nil })
 	return out, err
 }
 

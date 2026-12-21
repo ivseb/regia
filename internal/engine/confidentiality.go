@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/controlsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
 )
@@ -60,10 +61,7 @@ func (s *Service) confVisible(ctx context.Context, tx pgx.Tx, actor Actor, eleme
 	if confBypass(actor) {
 		return true, nil
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select coalesce((select conf_can_see(e.confidential_root_id, $2::uuid) or conf_shared_ok(e.shared_read, $2::uuid)
-		from elements e where e.id = $1), true)`, elementID, actor.MemberID).Scan(&ok)
-	return ok, err
+	return controlsql.New(tx).ConfVisible(ctx, controlsql.ConfVisibleParams{ElementID: elementID, MemberID: actor.MemberID})
 }
 
 // ConfHidden restituisce le radici riservate che l'attore non vede (nil per chi vede tutto).
@@ -72,11 +70,7 @@ func ConfHidden(ctx context.Context, tx pgx.Tx, actor Actor) ([]string, error) {
 	if confBypass(actor) {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `select conf_hidden_roots($1::uuid)::text`, actor.MemberID)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return controlsql.New(tx).ConfHiddenRoots(ctx, actor.MemberID)
 }
 
 // ConfHiddenSQL: condizione SQL per l'alias a, con le radici nascoste già calcolate; arg è
@@ -111,34 +105,24 @@ type Confidentiality struct {
 // ConfidentialityOf legge lo stato di riservatezza dell'elemento per l'attore.
 func (s *Service) ConfidentialityOf(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) (*Confidentiality, error) {
 	out := &Confidentiality{Members: []ConfHolder{}, Groups: []ConfHolder{}}
-	var root *string
-	var key string
-	err := tx.QueryRow(ctx, `select e.confidential_root_id::text, coalesce(r.ref, '')
-		from elements e left join elements r on r.id = e.confidential_root_id
-		left join spaces sp on sp.id = r.space_id where e.id = $1`, el.ID).Scan(&root, &key)
+	q := controlsql.New(tx)
+	rootRow, err := q.ConfRootOf(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	if root != nil {
-		out.On, out.RootID, out.RootKey = true, *root, key
+	if root := rootRow.RootID; root != nil {
+		out.On, out.RootID, out.RootKey = true, *root, rootRow.RootKey
 		out.Inherited = *root != el.ID
-		rows, err := tx.Query(ctx, `select ev.member_id::text, ev.group_id::text, coalesce(m.display_name, g.name, '')
-			from element_visibility ev left join members m on m.id = ev.member_id left join groups g on g.id = ev.group_id
-			where ev.element_id = $1 order by 3`, *root)
+		holders, err := q.ConfHolders(ctx, *root)
 		if err != nil {
 			return nil, err
 		}
-		var mid, gid *string
-		var name string
-		if _, err = pgx.ForEachRow(rows, []any{&mid, &gid, &name}, func() error {
-			if mid != nil {
-				out.Members = append(out.Members, ConfHolder{ID: *mid, Name: name})
-			} else if gid != nil {
-				out.Groups = append(out.Groups, ConfHolder{ID: *gid, Name: name})
+		for _, h := range holders {
+			if h.MemberID != nil {
+				out.Members = append(out.Members, ConfHolder{ID: *h.MemberID, Name: h.Name})
+			} else if h.GroupID != nil {
+				out.Groups = append(out.Groups, ConfHolder{ID: *h.GroupID, Name: h.Name})
 			}
-			return nil
-		}); err != nil {
-			return nil, err
 		}
 	}
 	out.CanEdit = confCanEdit(actor, el) && (!out.On || !out.Inherited)
@@ -169,10 +153,8 @@ func confCanRemove(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) (bo
 	if actor.Has("*") || actor.Has("tenant.admin") || (el.AssigneeID != nil && *el.AssigneeID == actor.MemberID) {
 		return true, nil
 	}
-	var mine bool
-	if err := tx.QueryRow(ctx, `select coalesce((select a.actor_id = $2::uuid from activities a
-		where a.element_id = $1 and a.kind = 'confidential' and a.added->>'change' = 'on' order by a.id desc limit 1), false)`,
-		el.ID, actor.MemberID).Scan(&mine); err != nil || mine {
+	mine, err := controlsql.New(tx).ConfMarkedByActor(ctx, controlsql.ConfMarkedByActorParams{ElementID: el.ID, MemberID: actor.MemberID})
+	if err != nil || mine {
 		return mine, err
 	}
 	return HasRole(ctx, tx, el.ID, actor.MemberID, correctionRoles[el.TypeKey])
@@ -198,8 +180,9 @@ func (s *Service) SetConfidential(ctx context.Context, tx pgx.Tx, actor Actor, e
 	if !allowed {
 		return nil, ErrForbidden
 	}
-	var root *string
-	if err := tx.QueryRow(ctx, `select confidential_root_id::text from elements where id = $1`, el.ID).Scan(&root); err != nil {
+	q := controlsql.New(tx)
+	root, err := q.ConfRootID(ctx, el.ID)
+	if err != nil {
 		return nil, err
 	}
 	if root != nil && *root != el.ID {
@@ -214,14 +197,10 @@ func (s *Service) SetConfidential(ctx context.Context, tx pgx.Tx, actor Actor, e
 		if root == nil {
 			return s.ConfidentialityOf(ctx, tx, actor, el)
 		}
-		if _, err := tx.Exec(ctx, `delete from element_visibility where element_id = $1`, el.ID); err != nil {
+		if err := q.ConfClearVisibility(ctx, el.ID); err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, `with recursive d(id) as (
-				select c.id from elements c where c.parent_id = $1 and c.confidential_root_id is distinct from c.id
-				union select c.id from elements c join d on c.parent_id = d.id where c.confidential_root_id is distinct from c.id)
-			update elements e set confidential_root_id = null
-			from (select $1::uuid as id union all select id from d) x where e.id = x.id`, el.ID); err != nil {
+		if err := q.ConfUnmarkTree(ctx, el.ID); err != nil {
 			return nil, err
 		}
 		if err := confRecord(ctx, tx, actor, el, "off", nil, nil, oldM, oldG); err != nil {
@@ -233,35 +212,30 @@ func (s *Service) SetConfidential(ctx context.Context, tx pgx.Tx, actor Actor, e
 	if err := confCheckHolders(ctx, tx, members, groups); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `delete from element_visibility where element_id = $1`, el.ID); err != nil {
+	if err := q.ConfClearVisibility(ctx, el.ID); err != nil {
 		return nil, err
 	}
 	for _, m := range members {
-		if _, err := tx.Exec(ctx, `insert into element_visibility (tenant_id, element_id, member_id) values (app_tenant(), $1, $2)`, el.ID, m); err != nil {
+		if err := q.ConfAddMember(ctx, controlsql.ConfAddMemberParams{ElementID: el.ID, MemberID: m}); err != nil {
 			return nil, err
 		}
 	}
 	for _, g := range groups {
-		if _, err := tx.Exec(ctx, `insert into element_visibility (tenant_id, element_id, group_id) values (app_tenant(), $1, $2)`, el.ID, g); err != nil {
+		if err := q.ConfAddGroup(ctx, controlsql.ConfAddGroupParams{ElementID: el.ID, GroupID: g}); err != nil {
 			return nil, err
 		}
 	}
 	// La richiesta e i suoi discendenti prendono la radice.
-	if _, err := tx.Exec(ctx, `with recursive d(id) as (
-			select c.id from elements c where c.parent_id = $1 and c.confidential_root_id is distinct from c.id
-			union select c.id from elements c join d on c.parent_id = d.id where c.confidential_root_id is distinct from c.id)
-		update elements e set confidential_root_id = $1
-		from (select $1::uuid as id union all select id from d) x where e.id = x.id`, el.ID); err != nil {
+	if err := q.ConfMarkTree(ctx, el.ID); err != nil {
 		return nil, err
 	}
 	// Chi marca non deve perdere la vista della propria richiesta.
-	var sees bool
-	if err := tx.QueryRow(ctx, `select conf_can_see($1::uuid, $2::uuid)`, el.ID, actor.MemberID).Scan(&sees); err != nil {
+	sees, err := q.ConfCanSee(ctx, controlsql.ConfCanSeeParams{ElementID: el.ID, MemberID: actor.MemberID})
+	if err != nil {
 		return nil, err
 	}
 	if !sees {
-		if _, err := tx.Exec(ctx, `insert into element_visibility (tenant_id, element_id, member_id) values (app_tenant(), $1, $2)
-			on conflict do nothing`, el.ID, actor.MemberID); err != nil {
+		if err := q.ConfAddMemberIfMissing(ctx, controlsql.ConfAddMemberIfMissingParams{ElementID: el.ID, MemberID: actor.MemberID}); err != nil {
 			return nil, err
 		}
 		members = append(members, actor.MemberID)
@@ -277,33 +251,30 @@ func (s *Service) SetConfidential(ctx context.Context, tx pgx.Tx, actor Actor, e
 }
 
 func confList(ctx context.Context, tx pgx.Tx, id string) (members, groups []string, err error) {
-	rows, err := tx.Query(ctx, `select coalesce(member_id::text, ''), coalesce(group_id::text, '') from element_visibility where element_id = $1`, id)
+	rows, err := controlsql.New(tx).ConfList(ctx, id)
 	if err != nil {
 		return nil, nil, err
 	}
-	var m, g string
-	_, err = pgx.ForEachRow(rows, []any{&m, &g}, func() error {
-		if m != "" {
-			members = append(members, m)
+	for _, r := range rows {
+		if r.MemberID != "" {
+			members = append(members, r.MemberID)
 		}
-		if g != "" {
-			groups = append(groups, g)
+		if r.GroupID != "" {
+			groups = append(groups, r.GroupID)
 		}
-		return nil
-	})
-	return members, groups, err
+	}
+	return members, groups, nil
 }
 
 func confCheckHolders(ctx context.Context, tx pgx.Tx, members, groups []string) error {
+	q := controlsql.New(tx)
 	for _, m := range members {
-		var ok bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from members where id::text = $1 and status = 'active')`, m).Scan(&ok); err != nil || !ok {
+		if ok, err := q.ConfMemberActive(ctx, m); err != nil || !ok {
 			return invalidCode("validation.member_not_found", "members", "persona inesistente")
 		}
 	}
 	for _, g := range groups {
-		var ok bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from groups where id::text = $1)`, g).Scan(&ok); err != nil || !ok {
+		if ok, err := q.ConfGroupExists(ctx, g); err != nil || !ok {
 			return invalidCode("validation.group_not_found", "groups", "gruppo inesistente")
 		}
 	}
@@ -322,14 +293,13 @@ func dedupe(in []string) []string {
 
 // confRecord scrive la storia dell'elemento e l'audit del cambio.
 func confRecord(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, kind string, members, groups, oldM, oldG []string) error {
-	added := map[string]any{"change": kind, "members": members, "groups": groups}
-	removed := map[string]any{"members": oldM, "groups": oldG}
+	added := confidentialAdded{Change: kind, Members: members, Groups: groups}
+	removed := confidentialRemoved{Members: oldM, Groups: oldG}
 	if err := addActivity(ctx, tx, el.ID, actor.MemberID, "confidential", "", added, removed); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{
+	return audit.AppendPayload(ctx, tx, audit.Event{
 		Action: "element.confidential", EntityType: el.TypeKey, EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"change": kind, "key": el.Key, "members": len(members), "groups": len(groups)},
-	})
+	}, confidentialAudit{Change: kind, Key: el.Key, Members: len(members), Groups: len(groups)})
 }

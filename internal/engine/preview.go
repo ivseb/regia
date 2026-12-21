@@ -30,6 +30,7 @@ func (s *Service) PreviewElements(ctx context.Context, tx pgx.Tx, a Actor, typ s
 	sb := &sqlb{}
 	where := visibleWhere(sb, "e", a, sc)
 	where = append(where, "t.key="+sb.arg(typ), "e.number is not null", "coalesce(o.category,'') not in ('done','cancelled')", "(e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))")
+	// Filtri di visibilità composti a runtime (sqlb) sul frammento condiviso selectElement: restano testuali.
 	rows, err := tx.Query(ctx, selectElement+" where "+strings.Join(where, " and ")+" order by e.number desc,e.id limit 200", sb.args...)
 	if err != nil {
 		return nil, nil, err

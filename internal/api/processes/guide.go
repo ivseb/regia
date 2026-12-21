@@ -47,10 +47,7 @@ func (s *Server) setInForce(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		shared.WriteProblem(w, r, http.StatusBadRequest, "request.invalid", "numero di versione non valido")
 		return
 	}
-	var body struct {
-		EffectiveFrom *string `json:"effective_from"`
-		EffectiveTo   *string `json:"effective_to"` // "" = toglie la data di fine
-	}
+	var body inForceInput
 	if !shared.DecodeJSON(w, r, &body) {
 		return
 	}
@@ -74,9 +71,9 @@ func (s *Server) setInForce(w http.ResponseWriter, r *http.Request, p *auth.Prin
 }
 
 func (s *Server) listGuides(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (guideListResponse, error) {
 		list, err := s.Engine.Guides(r.Context(), tx, r.PathValue("ref"))
-		return map[string]any{"items": list}, err
+		return guideListResponse{Items: list}, err
 	})
 }
 

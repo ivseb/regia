@@ -14,11 +14,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/controlsql"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // «Quattro occhi» sulle modifiche sensibili alla configurazione (docs/development/four-eyes.md).
@@ -173,19 +175,8 @@ func (f *FourEyes) approvers(ctx context.Context, tx pgx.Tx, h *Sensitive, key, 
 		perms = append(perms, p)
 	}
 	perms = append(perms, h.Perms...)
-	rows, err := tx.Query(ctx, `
-		select m.id::text from members m
-		where m.status = 'active' and m.member_type not in ('requester', 'service')
-		  and (exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		               where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and r.permissions && $1::text[]
-		                 and assignment_active(ra.valid_from, ra.expires_at)
-		                 and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))
-		    or config_holds(m.id, $2, $3, $4))`,
-		impliedBy(perms...), h.Area, h.ObjectKind, key)
-	if err != nil {
-		return nil, err
-	}
-	cands, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	cands, err := controlsql.New(tx).ConfigApprovers(ctx, controlsql.ConfigApproversParams{
+		Perms: impliedBy(perms...), Area: h.Area, ObjectKind: h.ObjectKind, Key: key})
 	if err != nil {
 		return nil, err
 	}
@@ -225,8 +216,7 @@ type SensitiveSettings struct {
 }
 
 func (f *FourEyes) enabled(ctx context.Context, tx pgx.Tx) (map[string]bool, bool, error) {
-	var kinds []string
-	err := tx.QueryRow(ctx, `select kinds from config_sensitive_settings`).Scan(&kinds)
+	kinds, err := controlsql.New(tx).SensitiveKinds(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		out := map[string]bool{}
 		f.mu.RLock()
@@ -273,17 +263,12 @@ func (f *FourEyes) SaveSettings(ctx context.Context, tx pgx.Tx, actor Actor, kin
 			clean = append(clean, k)
 		}
 	}
-	var by any
-	if IsUUID(actor.MemberID) {
-		by = actor.MemberID
-	}
-	if _, err := tx.Exec(ctx, `insert into config_sensitive_settings (tenant_id, kinds, updated_by, updated_at) values (app_tenant(), $1, $2, now())
-		on conflict (tenant_id) do update set kinds = excluded.kinds, updated_by = excluded.updated_by, updated_at = now()`, clean, by); err != nil {
+	if err := controlsql.New(tx).SaveSensitiveKinds(ctx, controlsql.SaveSensitiveKindsParams{Kinds: clean, UpdatedBy: uuidOrNil(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "config.sensitive.update", EntityType: "config_sensitive",
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"kinds": clean}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "config.sensitive.update", EntityType: "config_sensitive",
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		sensitiveKindsAudit{Kinds: clean}); err != nil {
 		return nil, err
 	}
 	return f.Settings(ctx, tx)
@@ -370,18 +355,16 @@ func (f *FourEyes) SubmitOrApply(ctx context.Context, tx pgx.Tx, actor Actor, ki
 		if err != nil {
 			return nil, err
 		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: "config.change.skipped", EntityType: "config_change",
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"sensitive_kind": kind, "area": h.Area, "kind": h.ObjectKind, "key": key, "four_eyes": "skipped", "reason": ByAdminReasonOf(ctx)}}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "config.change.skipped", EntityType: "config_change",
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+			fourEyesSkippedAudit{SensitiveKind: kind, Area: h.Area, Kind: h.ObjectKind, Key: key, FourEyes: "skipped", Reason: ByAdminReasonOf(ctx)}); err != nil {
 			return nil, err
 		}
 		return &Submission{Applied: true, Value: v}, nil
 	}
 	// Una proposta in attesa sullo stesso oggetto: la nuova riparte dal suo contenuto.
 	if h.Rebase != nil {
-		var pending json.RawMessage
-		err := tx.QueryRow(ctx, `select payload from config_proposals where sensitive_kind = $1 and key = $2 and status = 'pending'
-			order by proposed_at desc limit 1`, kind, key).Scan(&pending)
+		pending, err := controlsql.New(tx).PendingProposalPayload(ctx, controlsql.PendingProposalPayloadParams{SensitiveKind: kind, Key: key})
 		switch {
 		case err == nil:
 			if raw, err = h.Rebase(ctx, tx, key, pending, raw); err != nil {
@@ -433,36 +416,28 @@ func (f *FourEyes) SubmitOrApply(ctx context.Context, tx pgx.Tx, actor Actor, ki
 	}
 	// Una proposta nuova prende il posto di quella ancora in attesa sullo stesso oggetto (con Rebase
 	// ne porta con sé il contenuto).
-	var old []string
-	rows, err := tx.Query(ctx, `update config_proposals set status = 'superseded', decided_at = now(), decision_note = 'Sostituita da una proposta più recente'
-		where sensitive_kind = $1 and key = $2 and status = 'pending' returning id::text`, kind, key)
+	q := controlsql.New(tx)
+	old, err := q.SupersedePendingProposals(ctx, controlsql.SupersedePendingProposalsParams{SensitiveKind: kind, Key: key})
 	if err != nil {
 		return nil, err
 	}
-	if old, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
-		return nil, err
-	}
-	var by any
-	if IsUUID(actor.MemberID) {
-		by = actor.MemberID
-	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into config_proposals (tenant_id, id, sensitive_kind, area, kind, key, title, payload, base, before, changes, proposed_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		id, kind, h.Area, h.ObjectKind, key, title, raw, base, before, chRaw, by); err != nil {
+	if err := q.InsertProposal(ctx, controlsql.InsertProposalParams{
+		ID: id, SensitiveKind: kind, Area: h.Area, Kind: h.ObjectKind, Key: key, Title: title,
+		Payload: raw, Base: base, Before: before, Changes: chRaw, ProposedBy: uuidOrNil(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "config.proposal.create", EntityType: "config_proposal", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"sensitive_kind": kind, "area": h.Area, "kind": h.ObjectKind, "key": key, "title": title, "superseded": old}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "config.proposal.create", EntityType: "config_proposal", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		proposalCreatedAudit{SensitiveKind: kind, Area: h.Area, Kind: h.ObjectKind, Key: key, Title: title, Superseded: old}); err != nil {
 		return nil, err
 	}
 	to, err := f.approvers(ctx, tx, h, key, actor.MemberID)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := notify.EmitDirect(ctx, tx, notify.KindConfigChange, to, map[string]any{
-		"event": "proposed", "proposal_id": id, "sensitive_kind": kind, "title": title, "by": nameOf(ctx, tx, actor.MemberID)}); err != nil {
+	if _, err := notify.EmitDirectPayload(ctx, tx, notify.KindConfigChange, to, proposalProposedNotice{
+		Event: "proposed", ProposalID: id, SensitiveKind: kind, Title: title, By: nameOf(ctx, tx, actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	return &Submission{ProposalID: id}, nil
@@ -482,8 +457,7 @@ func nameOf(ctx context.Context, tx pgx.Tx, memberID string) string {
 	if !IsUUID(memberID) {
 		return ""
 	}
-	var n string
-	_ = tx.QueryRow(ctx, `select display_name from members where id = $1::uuid`, memberID).Scan(&n)
+	n, _ := controlsql.New(tx).MemberNameByID(ctx, memberID)
 	return n
 }
 
@@ -515,23 +489,10 @@ type Proposal struct {
 	Stale bool `json:"stale,omitempty"`
 }
 
-const selectProposal = `select p.id::text, p.sensitive_kind, p.area, p.kind, p.key, p.title, p.status, pm.display_name, p.proposed_by::text,
-	p.proposed_at, dm.display_name, p.decided_at, p.decision_note, p.changes, p.before, p.payload, p.base
-	from config_proposals p
-	left join members pm on pm.tenant_id = p.tenant_id and pm.id = p.proposed_by
-	left join members dm on dm.tenant_id = p.tenant_id and dm.id = p.decided_by`
-
 type proposalRow struct {
 	Proposal
 	payload json.RawMessage
 	base    string
-}
-
-func scanProposal(r pgx.CollectableRow) (proposalRow, error) {
-	var x proposalRow
-	err := r.Scan(&x.ID, &x.SensitiveKind, &x.Area, &x.Kind, &x.Key, &x.Title, &x.Status, &x.ProposedBy, &x.ProposedByID,
-		&x.ProposedAt, &x.DecidedBy, &x.DecidedAt, &x.DecisionNote, &x.Changes, &x.Before, &x.payload, &x.base)
-	return x, err
 }
 
 // decorate calcola i permessi di chi legge. Una proposta di una voce non più registrata si vede
@@ -567,15 +528,13 @@ func (f *FourEyes) Proposals(ctx context.Context, tx pgx.Tx, actor Actor, flt Pr
 	if status == "" {
 		status = "pending"
 	}
-	rows, err := tx.Query(ctx, selectProposal+`
-		where ($1 = 'all' or p.status = $1) and ($2 = '' or p.sensitive_kind = $2) and ($3 = '' or p.key = $3)
-		order by p.proposed_at desc limit 500`, status, flt.Kind, flt.Key)
+	rows, err := controlsql.New(tx).ListProposals(ctx, controlsql.ListProposalsParams{Status: status, Kind: flt.Kind, Key: flt.Key})
 	if err != nil {
 		return nil, err
 	}
-	all, err := pgx.CollectRows(rows, scanProposal)
-	if err != nil {
-		return nil, err
+	all := make([]proposalRow, len(rows))
+	for i, r := range rows {
+		all[i] = proposalFromRow(controlsql.ProposalByIDRow(r))
 	}
 	out := []Proposal{}
 	for i := range all {
@@ -627,15 +586,17 @@ func (f *FourEyes) load(ctx context.Context, tx pgx.Tx, id string, lock bool) (*
 	if !IsUUID(id) {
 		return nil, ErrNotFound
 	}
-	q := selectProposal + ` where p.id = $1::uuid`
+	q := controlsql.New(tx)
+	var row controlsql.ProposalByIDRow
+	var err error
 	if lock {
-		q += ` for update of p`
+		var locked controlsql.ProposalByIDForUpdateRow
+		locked, err = q.ProposalByIDForUpdate(ctx, id)
+		row = controlsql.ProposalByIDRow(locked)
+	} else {
+		row, err = q.ProposalByID(ctx, id)
 	}
-	rows, err := tx.Query(ctx, q, id)
-	if err != nil {
-		return nil, err
-	}
-	x, err := pgx.CollectOneRow(rows, scanProposal)
+	x := proposalFromRow(row)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -665,21 +626,14 @@ func (f *FourEyes) decideAudit(ctx context.Context, tx pgx.Tx, actor Actor, x *p
 }
 
 func (f *FourEyes) finish(ctx context.Context, tx pgx.Tx, actor Actor, x *proposalRow, status, note, event string) error {
-	var by any
-	if IsUUID(actor.MemberID) {
-		by = actor.MemberID
-	}
-	var n any
-	if note != "" {
-		n = note
-	}
-	if _, err := tx.Exec(ctx, `update config_proposals set status = $2, decided_by = $3, decided_at = now(), decision_note = $4 where id = $1::uuid`, x.ID, status, by, n); err != nil {
+	if err := controlsql.New(tx).DecideProposal(ctx, controlsql.DecideProposalParams{
+		ID: x.ID, Status: status, DecidedBy: uuidOrNil(actor.MemberID), Note: sqlval.OptionalString(note)}); err != nil {
 		return err
 	}
 	// Avviso a chi ha proposto (se non è lui a decidere, come il ritiro).
 	if x.ProposedByID != nil && *x.ProposedByID != actor.MemberID {
-		if _, err := notify.EmitDirect(ctx, tx, notify.KindConfigChange, []string{*x.ProposedByID}, map[string]any{
-			"event": event, "proposal_id": x.ID, "sensitive_kind": x.SensitiveKind, "title": x.Title, "by": nameOf(ctx, tx, actor.MemberID), "note": note}); err != nil {
+		if _, err := notify.EmitDirectPayload(ctx, tx, notify.KindConfigChange, []string{*x.ProposedByID}, proposalDecidedNotice{
+			Event: event, ProposalID: x.ID, SensitiveKind: x.SensitiveKind, Title: x.Title, By: nameOf(ctx, tx, actor.MemberID), Note: note}); err != nil {
 			return err
 		}
 	}

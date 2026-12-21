@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/controlsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/telemetry"
@@ -48,11 +49,14 @@ type AutomationSettings struct {
 // GetAutomationSettings legge le impostazioni (i predefiniti se il tenant non le ha cambiate).
 func GetAutomationSettings(ctx context.Context, tx pgx.Tx) (AutomationSettings, error) {
 	st := AutomationSettings{Enabled: true, RunHour: 8, MaxPerRun: 200}
-	err := tx.QueryRow(ctx, "select enabled, run_hour, max_per_run from automation_settings").Scan(&st.Enabled, &st.RunHour, &st.MaxPerRun)
+	row, err := controlsql.New(tx).AutomationSettings(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
-		err = nil
+		return st, nil
 	}
-	return st, err
+	if err != nil {
+		return st, err
+	}
+	return AutomationSettings{Enabled: row.Enabled, RunHour: int(row.RunHour), MaxPerRun: int(row.MaxPerRun)}, nil
 }
 
 // SetAutomationSettings salva le impostazioni (process.admin).
@@ -66,14 +70,12 @@ func SetAutomationSettings(ctx context.Context, tx pgx.Tx, actor Actor, st Autom
 	if st.MaxPerRun < 1 || st.MaxPerRun > 5000 {
 		return st, invalidCode("validation.out_of_range", "max_per_run", "tetto non valido (1-5000)")
 	}
-	if _, err := tx.Exec(ctx, `insert into automation_settings (tenant_id, enabled, run_hour, max_per_run)
-		values (app_tenant(), $1, $2, $3)
-		on conflict (tenant_id) do update set enabled = excluded.enabled, run_hour = excluded.run_hour,
-			max_per_run = excluded.max_per_run, updated_at = now()`, st.Enabled, st.RunHour, st.MaxPerRun); err != nil {
+	if err := controlsql.New(tx).SaveAutomationSettings(ctx, controlsql.SaveAutomationSettingsParams{
+		Enabled: st.Enabled, RunHour: int32(st.RunHour), MaxPerRun: int32(st.MaxPerRun)}); err != nil {
 		return st, err
 	}
-	err := audit.Append(ctx, tx, audit.Event{Action: "automation.settings", EntityType: "automation", ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"enabled": st.Enabled, "run_hour": st.RunHour, "max_per_run": st.MaxPerRun}})
+	err := audit.AppendPayload(ctx, tx, audit.Event{Action: "automation.settings", EntityType: "automation", ActorAccountID: actor.AccountID,
+		ActorMemberID: actor.MemberID, IP: actor.IP}, automationSettingsAudit{Enabled: st.Enabled, RunHour: st.RunHour, MaxPerRun: st.MaxPerRun})
 	return st, err
 }
 
@@ -107,24 +109,22 @@ func (s *Service) DateSources(ctx context.Context, tx pgx.Tx, typeID string) ([]
 		{Key: "due", Name: "Scadenza", Source: "base", sql: "select id as element_id, due_at as at from elements where due_at is not null"},
 		{Key: "start", Name: "Inizio", Source: "base", sql: "select id as element_id, start_at as at from elements where start_at is not null"},
 	}
-	rows, err := tx.Query(ctx, `select f.id::text, f.key, f.name, t.key from type_fields tf
-		join field_defs f on f.tenant_id = tf.tenant_id and f.id = tf.field_id
-		join element_types t on t.tenant_id = tf.tenant_id and t.id = tf.type_id
-		where tf.type_id = $1 and tf.space_id is null and f.data_type in ('date', 'datetime') and not f.archived
-		order by tf.ordinal, f.name`, typeID)
+	q := controlsql.New(tx)
+	fields, err := q.DateFieldsOfType(ctx, typeID)
 	if err != nil {
 		return nil, err
 	}
-	var id, key, name, typeKey string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &key, &name, &typeKey}, func() error {
-		out = append(out, DateSource{Key: "field." + key, Name: name, Source: "field",
-			sql: fmt.Sprintf("select element_id, min(v_ts) as at from element_values where field_id = '%s' and v_ts is not null group by element_id", id)})
-		return nil
-	}); err != nil {
-		return nil, err
+	typeKey := ""
+	for _, f := range fields {
+		typeKey = f.TypeKey
+		// La data di un campo è una sorgente testuale perché DateSource.sql è una query composta a runtime
+		// (le date dei moduli ne portano una propria): l'id viene dal database, mai dall'utente.
+		out = append(out, DateSource{Key: "field." + f.Key, Name: f.Name, Source: "field",
+			sql: fmt.Sprintf("select element_id, min(v_ts) as at from element_values where field_id = '%s' and v_ts is not null group by element_id", f.ID)})
 	}
 	if typeKey == "" {
-		if err := tx.QueryRow(ctx, "select key from element_types where id = $1", typeID).Scan(&typeKey); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		var err error
+		if typeKey, err = q.ElementTypeKey(ctx, typeID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
 	}
@@ -199,11 +199,7 @@ func (s *Service) RunAutomations(ctx context.Context, d *db.DB, interval time.Du
 // CheckAutomations fa un giro su tutti i tenant (solo l'elenco passa dal ruolo di piattaforma).
 // Restituisce le esecuzioni andate a buon fine.
 func (s *Service) CheckAutomations(ctx context.Context, d *db.DB, now time.Time) (int, error) {
-	rows, err := d.Owner.Query(ctx, `select id::text from tenants`)
-	if err != nil {
-		return 0, err
-	}
-	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	tenants, err := controlsql.New(d.Owner).TenantIDs(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -248,10 +244,11 @@ func (s *Service) CheckAutomationsTenant(ctx context.Context, d *db.DB, tenantID
 		if err != nil || !st.Enabled {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `delete from rule_runs where status = 'skipped' and fired_at < $1`, now.AddDate(0, 0, -skippedKeepDays)); err != nil {
+		q := controlsql.New(tx)
+		if err := q.DeleteSkippedRuleRuns(ctx, now.AddDate(0, 0, -skippedKeepDays)); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `delete from automation_log where at < $1`, now.AddDate(0, 0, -logKeepDays)); err != nil {
+		if err := q.DeleteOldAutomationLog(ctx, now.AddDate(0, 0, -logKeepDays)); err != nil {
 			return err
 		}
 		loc = TenantLocation(ctx, tx)
@@ -295,34 +292,14 @@ func (s *Service) CheckAutomationsTenant(ctx context.Context, d *db.DB, tenantID
 
 // timedRules elenca le regole a tempo e periodiche delle versioni su cui c'è almeno un elemento.
 func (s *Service) timedRules(ctx context.Context, tx pgx.Tx, loc *time.Location) ([]timedRule, error) {
-	rows, err := tx.Query(ctx, `select v.id::text, v.process_id::text, v.number, v.definition, coalesce(v.published_at, v.created_at), p.type_id::text
-		from process_versions v
-		join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
-		where v.status <> 'draft'
-		  and v.definition @? '$.rules[*] ? (@.on starts with "at:" || @.on starts with "every:")'
-		  and exists (select 1 from elements e where e.process_version_id = v.id and e.deleted_at is null)
-		order by p.key, v.number`)
-	if err != nil {
-		return nil, err
-	}
-	type ver struct {
-		id, process, typeID string
-		number              int
-		def                 []byte
-		published           time.Time
-	}
-	vers, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ver, error) {
-		var v ver
-		err := r.Scan(&v.id, &v.process, &v.number, &v.def, &v.published, &v.typeID)
-		return v, err
-	})
+	vers, err := controlsql.New(tx).TimedRuleVersions(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var out []timedRule
 	for _, v := range vers {
 		var w Workflow
-		if json.Unmarshal(v.def, &w) != nil {
+		if json.Unmarshal(v.Definition, &w) != nil {
 			continue
 		}
 		w.compile()
@@ -332,13 +309,16 @@ func (s *Service) timedRules(ctx context.Context, tx pgx.Tx, loc *time.Location)
 			if err != nil || !ev.Timed() {
 				continue
 			}
-			out = append(out, timedRule{rule: r, ev: ev, w: wp, processID: v.process, versionID: v.id, version: v.number,
-				typeID: v.typeID, published: tenantDay(v.published, loc)})
+			out = append(out, timedRule{rule: r, ev: ev, w: wp, processID: v.ProcessID, versionID: v.ID, version: int(v.Number),
+				typeID: v.TypeID, published: tenantDay(v.Published, loc)})
 		}
 	}
 	return out, nil
 }
 
+// openElements è il filtro degli elementi su cui una regola può agire. Resta testuale perché si
+// compone con le date che i moduli descrivono con DescribeDate (query a runtime); le letture
+// senza sorgente di date lo ripetono nei file .sql di controlsql.
 const openElements = `e.deleted_at is null and not e.is_draft and e.number is not null
 	and not exists (select 1 from options o where o.tenant_id = e.tenant_id and o.id = e.state_id and o.category in ('done', 'cancelled'))`
 
@@ -367,14 +347,8 @@ func (s *Service) occurrences(ctx context.Context, tx pgx.Tx, r *timedRule, loc 
 			return nil, nil
 		}
 		occ := day.Format(time.DateOnly)
-		rows, err := tx.Query(ctx, `select e.id::text from elements e
-			where e.process_version_id = $1 and `+openElements+`
-			  and not exists (select 1 from rule_runs rr where rr.process_id = $2 and rr.rule_key = $3 and rr.element_id = e.id and rr.occurrence = $4)
-			order by e.number limit $5`, r.versionID, r.processID, r.rule.Key, occ, limit)
-		if err != nil {
-			return nil, err
-		}
-		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		ids, err := controlsql.New(tx).OpenElementsDueEvery(ctx, controlsql.OpenElementsDueEveryParams{
+			VersionID: r.versionID, ProcessID: r.processID, RuleKey: r.rule.Key, Occurrence: occ, MaxRows: int32(limit)})
 		if err != nil {
 			return nil, err
 		}
@@ -395,6 +369,7 @@ func (s *Service) occurrences(ctx context.Context, tx pgx.Tx, r *timedRule, loc 
 	// di margine per il fuso; il controllo esatto è sotto).
 	from := low.AddDate(0, 0, -r.ev.Offset-1)
 	to := today.AddDate(0, 0, -r.ev.Offset+2)
+	// SQL testuale: la sorgente della data (src.sql) è una query dei moduli composta a runtime.
 	rows, err := tx.Query(ctx, `with d as (`+src.sql+`)
 		select e.id::text, d.at from elements e join d on d.element_id = e.id
 		where e.process_version_id = $1 and `+openElements+` and d.at >= $2 and d.at < $3
@@ -418,12 +393,8 @@ func (s *Service) occurrences(ctx context.Context, tx pgx.Tx, r *timedRule, loc 
 		return nil, nil
 	}
 	done := map[string]bool{}
-	drows, err := tx.Query(ctx, `select element_id::text || '|' || occurrence from rule_runs
-		where process_id = $1 and rule_key = $2 and fired_at > now() - make_interval(days => $3)`, r.processID, r.rule.Key, recoveryDays+skippedKeepDays)
-	if err != nil {
-		return nil, err
-	}
-	keys, err := pgx.CollectRows(drows, pgx.RowTo[string])
+	keys, err := controlsql.New(tx).RuleRunKeys(ctx, controlsql.RuleRunKeysParams{
+		ProcessID: r.processID, RuleKey: r.rule.Key, Days: recoveryDays + skippedKeepDays})
 	if err != nil {
 		return nil, err
 	}
@@ -451,11 +422,9 @@ func (s *Service) occurrences(ctx context.Context, tx pgx.Tx, r *timedRule, loc 
 func (s *Service) execute(ctx context.Context, d *db.DB, tenantID string, c candidate, today time.Time) (bool, error) {
 	ok := false
 	err := d.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var runID string
-		err := tx.QueryRow(ctx, `insert into rule_runs (tenant_id, process_id, version_id, rule_key, element_id, occurrence, event)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6)
-			on conflict (tenant_id, process_id, rule_key, element_id, occurrence) do nothing
-			returning id::text`, c.r.processID, c.r.versionID, c.r.rule.Key, c.elementID, c.occurrence, c.r.rule.On).Scan(&runID)
+		q := controlsql.New(tx)
+		runID, err := q.InsertRuleRun(ctx, controlsql.InsertRuleRunParams{ProcessID: c.r.processID, VersionID: c.r.versionID,
+			RuleKey: c.r.rule.Key, ElementID: c.elementID, Occurrence: c.occurrence, Event: c.r.rule.On})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil // l'ha già presa un altro giro
 		}
@@ -463,8 +432,7 @@ func (s *Service) execute(ctx context.Context, d *db.DB, tenantID string, c cand
 			return err
 		}
 		finish := func(status, note string) error {
-			_, err := tx.Exec(ctx, "update rule_runs set status = $2, note = left($3, 1000) where id = $1", runID, status, note)
-			return err
+			return q.FinishRuleRun(ctx, controlsql.FinishRuleRunParams{ID: runID, Status: status, Note: note})
 		}
 		el, err := s.Get(ctx, tx, SystemReader, c.elementID)
 		if errors.Is(err, ErrNotFound) {
@@ -501,9 +469,7 @@ func (s *Service) execute(ctx context.Context, d *db.DB, tenantID string, c cand
 				failed = a.Kind + ": " + err.Error()
 				break
 			}
-			p := run.payload()
-			p["action"], p["note"] = a.Kind, note
-			if err := addActivity(ctx, sp, el.ID, "", "rule", c.r.rule.Key, p, nil); err != nil {
+			if err := addActivity(ctx, sp, el.ID, "", "rule", c.r.rule.Key, ruleActionRecord{ruleRunRecord: run.record(), Action: a.Kind, Note: note}, nil); err != nil {
 				failed = err.Error()
 				break
 			}
@@ -521,12 +487,8 @@ func (s *Service) execute(ctx context.Context, d *db.DB, tenantID string, c cand
 		if failed != "" {
 			status, note = "error", failed
 		}
-		p := run.payload()
-		p["status"] = status
-		if note != "" {
-			p["note"] = note
-		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: "automation.run", EntityType: el.TypeKey, EntityID: el.ID, Payload: p}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "automation.run", EntityType: el.TypeKey, EntityID: el.ID},
+			ruleRunAudit{ruleRunRecord: run.record(), Status: status, Note: note}); err != nil {
 			return err
 		}
 		// Il registro delle esecuzioni (automation_log.go): gli errori e le esecuzioni che hanno fatto qualcosa.
@@ -567,22 +529,16 @@ func (s *Service) RuleRuns(ctx context.Context, tx pgx.Tx, actor Actor, processK
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
-	rows, err := tx.Query(ctx, `select coalesce(e.ref, ''), e.title, rr.occurrence, coalesce(v.number, 0), rr.status, rr.note, rr.fired_at
-		from rule_runs rr
-		join process_definitions p on p.tenant_id = rr.tenant_id and p.id = rr.process_id
-		join elements e on e.tenant_id = rr.tenant_id and e.id = rr.element_id and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join process_versions v on v.tenant_id = rr.tenant_id and v.id = rr.version_id
-		where (p.key = $1 or p.id::text = $1) and rr.rule_key = $2 and rr.status <> 'skipped'
-		order by rr.fired_at desc limit $3`, processKey, ruleKey, limit)
+	rows, err := controlsql.New(tx).RuleRunsOfRule(ctx, controlsql.RuleRunsOfRuleParams{Process: processKey, RuleKey: ruleKey, MaxRows: int32(limit)})
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (RuleRunItem, error) {
-		var it RuleRunItem
-		err := r.Scan(&it.ElementKey, &it.ElementTitle, &it.Occurrence, &it.Version, &it.Status, &it.Note, &it.FiredAt)
-		return it, err
-	})
+	out := make([]RuleRunItem, len(rows))
+	for i, r := range rows {
+		out[i] = RuleRunItem{ElementKey: r.ElementKey, ElementTitle: r.ElementTitle, Occurrence: r.Occurrence,
+			Version: int(r.Version), Status: r.Status, Note: r.Note, FiredAt: r.FiredAt}
+	}
+	return out, nil
 }
 
 // --- Anteprima ---
@@ -652,6 +608,7 @@ func (s *Service) PreviewRule(ctx context.Context, tx pgx.Tx, actor Actor, typeK
 			out.OK, out.Error = false, fmt.Sprintf("data %q non disponibile per il tipo", ev.Date)
 			return out, nil
 		}
+		// SQL testuale: come in occurrences, la sorgente della data arriva dai moduli.
 		rows, err := tx.Query(ctx, `with d as (`+src.sql+`) select d.element_id::text, d.at from d
 			join elements e on e.id = d.element_id where e.type_id = $1`, t.ID)
 		if err != nil {
@@ -663,12 +620,7 @@ func (s *Service) PreviewRule(ctx context.Context, tx pgx.Tx, actor Actor, typeK
 			return nil, err
 		}
 	}
-	rows, err := tx.Query(ctx, `select e.id::text from elements e where e.type_id = $1 and `+openElements+`
-		order by e.number desc limit $2`, t.ID, maxCountElements+1)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := controlsql.New(tx).OpenElementIDsOfType(ctx, controlsql.OpenElementIDsOfTypeParams{TypeID: t.ID, MaxRows: maxCountElements + 1})
 	if err != nil {
 		return nil, err
 	}

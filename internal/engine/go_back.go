@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/processsql"
 )
 
 // Tornare indietro e passaggi importanti.
@@ -62,10 +64,7 @@ func confirmOf(w *Workflow, states []State, tr Transition) string {
 
 // previousPhase è la fase da cui l'elemento è entrato in quella attuale, dalla storia (vuoto se non si sa).
 func previousPhase(ctx context.Context, tx pgx.Tx, elementID, current string) (string, error) {
-	var prev string
-	err := tx.QueryRow(ctx, `select coalesce(removed->>'name', '') from activities
-		where element_id = $1 and kind = 'state' and lower(added->>'name') = lower($2)
-		order by created_at desc, id desc limit 1`, elementID, current).Scan(&prev)
+	prev, err := processsql.New(tx).PreviousPhaseName(ctx, processsql.PreviousPhaseNameParams{ElementID: elementID, Current: current})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}

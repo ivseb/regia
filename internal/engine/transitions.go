@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/processsql"
 	"regia/internal/engine/internal/visibilitysql"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
@@ -37,6 +38,7 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	var el *Element
 	var err error
 	if o.Rule {
+		// La lettura riusa il frammento condiviso selectElement e il blocco per aggiornare l'elemento: non è esprimibile come query tipizzata.
 		el, err = scanElement(tx.QueryRow(ctx, selectElement+` where e.id = $1 and e.deleted_at is null for update of e`, elementID))
 		if errors.Is(err, pgx.ErrNoRows) {
 			err = ErrNotFound
@@ -263,10 +265,8 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 // (se non c'è già) e si azzera uscendone. È l'unica scrittura dello stato, per i passaggi e per le correzioni.
 func writeState(ctx context.Context, tx pgx.Tx, elementID string, target State, memberID string) error {
 	resolved := target.Category == "done" || target.Category == "cancelled"
-	_, err := tx.Exec(ctx, `update elements set state_id = $2, version = version + 1, updated_by = $3,
-		resolved_at = case when $4 then coalesce(resolved_at, now()) else null end
-		where id = $1`, elementID, target.ID, sqlval.Nullable(memberID), resolved)
-	return err
+	return processsql.New(tx).WriteElementState(ctx, processsql.WriteElementStateParams{
+		ID: elementID, StateID: target.ID, UpdatedBy: sqlval.OptionalString(memberID), Resolved: resolved})
 }
 
 // mayRun dice se l'attore può eseguire la transizione. Con ruoli indicati serve uno
@@ -458,9 +458,8 @@ func (s *Service) Phases(ctx context.Context, tx pgx.Tx, el *Element) ([]State, 
 		return fl.states, nil, nil
 	}
 	ref := &ProcessRef{VersionID: *el.ProcessVersionID}
-	err = tx.QueryRow(ctx, `select p.id, p.key, p.name, v.number from process_versions v
-		join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id where v.id = $1`,
-		*el.ProcessVersionID).Scan(&ref.ID, &ref.Key, &ref.Name, &ref.Version)
+	row, err := processsql.New(tx).ProcessRefOfVersion(ctx, *el.ProcessVersionID)
+	ref.ID, ref.Key, ref.Name, ref.Version = row.ID, row.Key, row.Name, int(row.Number)
 	return fl.states, ref, err
 }
 
@@ -492,32 +491,34 @@ type Stakeholder struct {
 // SetStakeholder assegna un ruolo a un membro o a un gruppo (sostituisce i titolari del ruolo
 // se replace = true, utile per ruoli unici come lo sponsor).
 func SetStakeholder(ctx context.Context, tx pgx.Tx, actor Actor, elementID, roleKey, memberID, groupID string, replace bool) error {
-	var roleID, roleName string
-	if err := tx.QueryRow(ctx, "select id, name from roles where 'object' = any(scopes) and key = $1", roleKey).Scan(&roleID, &roleName); err != nil {
+	q := processsql.New(tx)
+	role, err := q.ObjectRoleByKey(ctx, roleKey)
+	if err != nil {
 		return invalidCode("validation.role_not_found", roleKey, "ruolo inesistente")
 	}
+	roleID, roleName := role.ID, role.Name
 	// Chi aveva già il ruolo non riceve di nuovo la notifica (replace cancella e reinserisce).
-	var had bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments where element_id = $1 and role_id = $2
-		and (member_id::text = $3 or group_id::text = $4))`, elementID, roleID, memberID, groupID).Scan(&had); err != nil {
+	had, err := q.HasRoleAssignment(ctx, processsql.HasRoleAssignmentParams{
+		ElementID: elementID, RoleID: roleID, MemberID: memberID, GroupID: groupID})
+	if err != nil {
 		return err
 	}
 	if replace {
-		if _, err := tx.Exec(ctx, "delete from role_assignments where element_id = $1 and role_id = $2", elementID, roleID); err != nil {
+		if err := q.DeleteRoleAssignments(ctx, processsql.DeleteRoleAssignmentsParams{ElementID: elementID, RoleID: roleID}); err != nil {
 			return err
 		}
 	}
 	if memberID != "" {
-		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from members where id::text = $1 and status = 'active')", memberID).Scan(&ok); err != nil {
+		ok, err := q.ActiveMemberExists(ctx, memberID)
+		if err != nil {
 			return err
 		}
 		if !ok {
 			return invalidCode("validation.member_not_found", roleKey, "membro inesistente")
 		}
 	}
-	_, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, element_id, role_id, member_id, group_id, granted_by, origin)
-		values (app_tenant(), $1, $2, $3, $4, $5, 'manual') on conflict do nothing`, elementID, roleID, sqlval.Nullable(memberID), sqlval.Nullable(groupID), sqlval.Nullable(actor.MemberID))
+	err = q.InsertManualRoleAssignment(ctx, processsql.InsertManualRoleAssignmentParams{ElementID: elementID, RoleID: roleID,
+		MemberID: sqlval.OptionalString(memberID), GroupID: sqlval.OptionalString(groupID), GrantedBy: sqlval.OptionalString(actor.MemberID)})
 	if err != nil {
 		return err
 	}
@@ -542,16 +543,17 @@ func RemoveStakeholder(ctx context.Context, tx pgx.Tx, actor Actor, elementID, r
 	if (memberID == "") == (groupID == "") {
 		return invalidCode("validation.stakeholder_holder", "member_id", "indica una persona o un gruppo")
 	}
-	var roleID string
-	if err := tx.QueryRow(ctx, "select id from roles where 'object' = any(scopes) and key = $1", roleKey).Scan(&roleID); err != nil {
+	q := processsql.New(tx)
+	roleID, err := q.ObjectRoleIDByKey(ctx, roleKey)
+	if err != nil {
 		return invalidCode("validation.role_not_found", roleKey, "ruolo inesistente")
 	}
-	tag, err := tx.Exec(ctx, `delete from role_assignments where element_id = $1 and role_id = $2
-		and (member_id::text = $3 or group_id::text = $4)`, elementID, roleID, memberID, groupID)
+	removed, err := q.DeleteRoleHolder(ctx, processsql.DeleteRoleHolderParams{
+		ElementID: elementID, RoleID: roleID, MemberID: memberID, GroupID: groupID})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if removed == 0 {
 		return ErrNotFound
 	}
 	return addActivity(ctx, tx, elementID, actor.MemberID, "stakeholder_removed", roleKey, withReason(ctx, nil), map[string]any{"member_id": memberID, "group_id": groupID})
@@ -559,18 +561,15 @@ func RemoveStakeholder(ctx context.Context, tx pgx.Tx, actor Actor, elementID, r
 
 // Stakeholders elenca i ruoli dell'elemento con il nome del titolare.
 func Stakeholders(ctx context.Context, tx pgx.Tx, elementID string) ([]Stakeholder, error) {
-	rows, err := tx.Query(ctx, `
-		select r.key, r.name, sh.member_id, sh.group_id, coalesce(m.display_name, g.name, u.name, '')
-		from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-		left join org_units u on u.tenant_id = sh.tenant_id and u.id = sh.holder_unit_id
-		where sh.element_id = $1 and assignment_active(sh.valid_from, sh.expires_at) order by r.key, 5`, elementID)
+	rows, err := processsql.New(tx).ListElementStakeholders(ctx, elementID)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[Stakeholder])
+	out := make([]Stakeholder, len(rows))
+	for i, r := range rows {
+		out[i] = Stakeholder{Role: sqlval.Deref(r.Key), RoleName: r.Name, MemberID: r.MemberID, GroupID: r.GroupID, Name: r.Holder}
+	}
+	return out, nil
 }
 
 // approvalExitMissing: chi chiede un'approvazione deve aver già compilato i campi

@@ -1,7 +1,6 @@
 package processes
 
 import (
-	"encoding/json"
 	"net/http"
 
 	pgx "github.com/jackc/pgx/v5"
@@ -41,9 +40,7 @@ func (s *Server) processCatalog(w http.ResponseWriter, r *http.Request, p *auth.
 }
 
 func (s *Server) checkDefinition(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Definition json.RawMessage `json:"definition"`
-	}
+	var in checkDefinitionInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -65,5 +62,5 @@ func (s *Server) checkDefinition(w http.ResponseWriter, r *http.Request, p *auth
 		s.EngineError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"problems": out, "moving": moving})
+	shared.WriteJSON(w, http.StatusOK, checkDefinitionResponse{Problems: out, Moving: moving})
 }

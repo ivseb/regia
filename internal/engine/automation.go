@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/controlsql"
 )
 
 // Automazioni (docs/development/automations.md): le regole dei processi reagiscono, oltre che alla
@@ -193,7 +195,8 @@ func RunOf(ctx context.Context) (*RuleRun, bool) {
 	return r, ok
 }
 
-// payload è la parte comune delle voci della storia e dell'audit di un'esecuzione.
+// payload è la parte comune delle voci della storia e dell'audit di un'esecuzione, in forma di mappa
+// per i chiamanti che vi aggiungono chiavi proprie (record è la versione tipizzata).
 func (r *RuleRun) payload() map[string]any {
 	p := map[string]any{"rule": r.Rule.Name, "key": r.Rule.Key, "event": r.Event, "version": r.Version}
 	if r.ProcessID != "" {
@@ -213,11 +216,11 @@ func versionRef(ctx context.Context, tx pgx.Tx, versionID string) (processID str
 	if versionID == "" {
 		return "", 0, nil
 	}
-	err = tx.QueryRow(ctx, "select process_id::text, number from process_versions where id = $1", versionID).Scan(&processID, &number)
+	row, err := controlsql.New(tx).ProcessVersionRef(ctx, versionID)
 	if err == pgx.ErrNoRows {
 		return "", 0, nil
 	}
-	return processID, number, err
+	return row.ProcessID, int(row.Number), err
 }
 
 // --- Modelli di testo ---

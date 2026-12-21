@@ -22,6 +22,7 @@ var ErrMovedOn = errors.New("l'elemento non è più nella fase dell'esito")
 // RevertOutcome riporta l'elemento dalla fase from (l'esito) alla fase to (quella dell'approvazione).
 // Restituisce ErrMovedOn, con la fase attuale, se l'elemento non è più in from.
 func (s *Service) RevertOutcome(ctx context.Context, tx pgx.Tx, actor Actor, elementID, from, to, reason string) (string, error) {
+	// selectElement è il frammento di lettura condiviso con il resto del nucleo: resta testuale qui.
 	el, err := scanElement(tx.QueryRow(ctx, selectElement+` where e.id = $1 and e.deleted_at is null for update of e`, elementID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrNotFound
@@ -50,11 +51,11 @@ func (s *Service) RevertOutcome(ctx context.Context, tx pgx.Tx, actor Actor, ele
 		return "", err
 	}
 	if err := addActivity(ctx, tx, el.ID, actor.MemberID, "state", "state",
-		map[string]any{"name": target.Name, "comment": reason, "corrected": true}, map[string]any{"name": el.State}); err != nil {
+		phaseCorrectedAdded{Name: target.Name, Comment: reason, Corrected: true}, phaseCorrectedRemoved{Name: el.State}); err != nil {
 		return "", err
 	}
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindPhase, ElementID: el.ID, ActorID: actor.MemberID,
-		Followers: true, Payload: map[string]any{"from": el.State, "to": target.Name, "corrected": true}}); err != nil {
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindPhase, ElementID: el.ID, ActorID: actor.MemberID,
+		Followers: true}, phaseCorrectedNotice{From: el.State, To: target.Name, Corrected: true}); err != nil {
 		return "", err
 	}
 	return target.Name, nil

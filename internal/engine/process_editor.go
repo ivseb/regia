@@ -12,7 +12,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/processsql"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // Editor visuale dei processi.
@@ -256,55 +258,45 @@ func (s *Service) ProcessMeta(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 	}
 	m := &ProcessMeta{Type: NamedKey{t.Key, t.Name}, Module: t.Module, Checks: s.GuardNames(), Actions: localizeActions(ctx, s.ActionSchemas())}
 	m.Meanings = MeaningsFor(t.Key)
-	collect := func(q string, args ...any) ([]NamedKey, error) {
-		rows, err := tx.Query(ctx, q, args...)
-		if err != nil {
-			return nil, err
-		}
-		return pgx.CollectRows(rows, pgx.RowToStructByPos[NamedKey])
-	}
-	if m.Roles, err = collect(`select key, name from roles where 'object' = any(scopes) order by name`); err != nil {
+	q := processsql.New(tx)
+	roleRows, err := q.ListObjectRolesByName(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if m.Groups, err = collect(`select id::text, name from groups order by lower(name)`); err != nil {
+	m.Roles = namedKeys(roleRows, func(r processsql.ListObjectRolesByNameRow) string { return sqlval.Deref(r.Key) },
+		func(r processsql.ListObjectRolesByNameRow) string { return r.Name })
+	groupRows, err := q.ListGroupsForEditor(ctx)
+	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `
-		select p.id::text, p.name, p.stage, coalesce(t.key, ''), p.rules
-		from approval_policies p left join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-		where p.active and (p.type_id = $1 or p.type_id is null)
-		order by lower(p.stage), p.type_id nulls last, p.name`, typeID)
+	m.Groups = namedKeys(groupRows, func(r processsql.ListGroupsForEditorRow) string { return r.Key },
+		func(r processsql.ListGroupsForEditorRow) string { return r.Name })
+	policies, err := q.ListApprovalPoliciesForType(ctx, typeID)
 	if err != nil {
 		return nil, err
 	}
 	m.Policies = []PolicyInfo{}
-	var pi PolicyInfo
-	var raw []byte
-	if _, err := pgx.ForEachRow(rows, []any{&pi.ID, &pi.Name, &pi.Stage, &pi.Type, &raw}, func() error {
+	for _, row := range policies {
 		var body struct {
 			Outcomes map[string]string `json:"outcomes"`
 		}
-		_ = json.Unmarshal(raw, &body) // politica illeggibile: si mostra senza esiti
-		p := pi
-		p.Outcomes = body.Outcomes
+		_ = json.Unmarshal(row.Rules, &body) // politica illeggibile: si mostra senza esiti
+		p := PolicyInfo{ID: row.ID, Name: row.Name, Stage: row.Stage, Type: row.TypeKey, Outcomes: body.Outcomes}
 		if p.Outcomes == nil {
 			p.Outcomes = map[string]string{}
 		}
 		m.Policies = append(m.Policies, p)
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 	if m.Facts, m.Sample, err = s.availableFacts(ctx, tx, actor, t, m.Roles); err != nil {
 		return nil, err
 	}
-	if err := s.automationMeta(ctx, tx, typeID, m, collect); err != nil {
+	if err := s.automationMeta(ctx, tx, typeID, m); err != nil {
 		return nil, err
 	}
 	return m, nil
 }
 
-func (s *Service) automationMeta(ctx context.Context, tx pgx.Tx, typeID string, m *ProcessMeta, collect func(q string, args ...any) ([]NamedKey, error)) error {
+func (s *Service) automationMeta(ctx context.Context, tx pgx.Tx, typeID string, m *ProcessMeta) error {
 	defs, err := loadTypeFields(ctx, tx, typeID)
 	if err != nil {
 		return err
@@ -318,20 +310,26 @@ func (s *Service) automationMeta(ctx context.Context, tx pgx.Tx, typeID string, 
 	if m.Dates, err = s.DateSources(ctx, tx, typeID); err != nil {
 		return err
 	}
-	if m.Types, err = collect(`select key, name from element_types where archived_at is null and extension is null order by lower(name)`); err != nil {
-		return err
-	}
-	if m.Relations, err = collect(`select key, outward_name from relation_types order by lower(outward_name)`); err != nil {
-		return err
-	}
-	if m.Spaces, err = collect(`select key, name from spaces where not archived order by lower(name)`); err != nil {
-		return err
-	}
-	rows, err := tx.Query(ctx, `select name from webhooks where name <> '' order by lower(name)`)
+	q := processsql.New(tx)
+	types, err := q.ListLinkableTypes(ctx)
 	if err != nil {
 		return err
 	}
-	if m.Webhooks, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+	m.Types = namedKeys(types, func(r processsql.ListLinkableTypesRow) string { return r.Key },
+		func(r processsql.ListLinkableTypesRow) string { return r.Name })
+	relations, err := q.ListRelationTypes(ctx)
+	if err != nil {
+		return err
+	}
+	m.Relations = namedKeys(relations, func(r processsql.ListRelationTypesRow) string { return r.Key },
+		func(r processsql.ListRelationTypesRow) string { return r.Name })
+	spaces, err := q.ListActiveSpaces(ctx)
+	if err != nil {
+		return err
+	}
+	m.Spaces = namedKeys(spaces, func(r processsql.ListActiveSpacesRow) string { return r.Key },
+		func(r processsql.ListActiveSpacesRow) string { return r.Name })
+	if m.Webhooks, err = q.ListWebhookNames(ctx); err != nil {
 		return err
 	}
 	m.Templates = TemplateNames
@@ -377,12 +375,8 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 	for _, c := range phaseCategoryNames {
 		cats = append(cats, c.Key)
 	}
-	rows, err := tx.Query(ctx, `select s.key from space_types st join spaces s on s.tenant_id = st.tenant_id and s.id = st.space_id
-		where st.type_id = $1 order by s.key`, t.ID)
-	if err != nil {
-		return nil, "", err
-	}
-	spaces, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	q := processsql.New(tx)
+	spaces, err := q.ListSpaceKeysOfType(ctx, t.ID)
 	if err != nil {
 		return nil, "", err
 	}
@@ -427,20 +421,13 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 	}
 	// Nel contesto del tipo stanno i ruoli che qualche suo elemento ha già assegnato. Se nessuno è
 	// in uso (tenant nuovo) non si nasconde nulla: sarebbe un menu vuoto.
-	usedRows, err := tx.Query(ctx, `select distinct r.key from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id
-		where e.type_id = $1 and e.deleted_at is null`, t.ID)
-	if err != nil {
-		return nil, "", err
-	}
-	usedKeys, err := pgx.CollectRows(usedRows, pgx.RowTo[string])
+	usedKeys, err := q.ListUsedRoleKeysOfType(ctx, t.ID)
 	if err != nil {
 		return nil, "", err
 	}
 	used := map[string]bool{}
 	for _, k := range usedKeys {
-		used[k] = true
+		used[sqlval.Deref(k)] = true
 	}
 	for _, r := range roles {
 		name := "Ruolo " + r.Name
@@ -451,9 +438,7 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 	}
 
 	// Esempi da un elemento del tipo: il più recente che chi configura può leggere.
-	var sampleID string
-	err = tx.QueryRow(ctx, `select id from elements where type_id = $1 and deleted_at is null and not is_draft
-		order by updated_at desc limit 1`, t.ID).Scan(&sampleID)
+	sampleID, err := q.LatestSampleElementOfType(ctx, t.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, "", nil
 	}
@@ -591,15 +576,13 @@ func (s *Service) Catalog(ctx context.Context, tx pgx.Tx, actor Actor) (*Process
 	if err := requireProcessAny(ctx, tx, actor); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `
-		select t.key, t.name, t.module, (select count(*) from process_definitions p where p.type_id = t.id and not p.archived)
-		from element_types t order by t.name`)
+	types, err := processsql.New(tx).ListElementTypeCatalog(ctx)
 	if err != nil {
 		return nil, err
 	}
-	c := &ProcessCatalog{}
-	if c.Types, err = pgx.CollectRows(rows, pgx.RowToStructByPos[CatalogType]); err != nil {
-		return nil, err
+	c := &ProcessCatalog{Types: make([]CatalogType, len(types))}
+	for i, r := range types {
+		c.Types[i] = CatalogType{Key: r.Key, Name: r.Name, Module: r.Module, Processes: int(r.Processes)}
 	}
 	s.editor.mu.RLock()
 	c.Starters = slices.Clone(s.editor.starters)
@@ -654,14 +637,12 @@ func (s *Service) FactsOfType(ctx context.Context, tx pgx.Tx, actor Actor, typeK
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select key, name from roles where 'object' = any(scopes) order by name`)
+	roleRows, err := processsql.New(tx).ListObjectRolesByName(ctx)
 	if err != nil {
 		return nil, err
 	}
-	roles, err := pgx.CollectRows(rows, pgx.RowToStructByPos[NamedKey])
-	if err != nil {
-		return nil, err
-	}
+	roles := namedKeys(roleRows, func(r processsql.ListObjectRolesByNameRow) string { return sqlval.Deref(r.Key) },
+		func(r processsql.ListObjectRolesByNameRow) string { return r.Name })
 	out, _, err := s.availableFacts(ctx, tx, actor, t, roles)
 	return out, err
 }

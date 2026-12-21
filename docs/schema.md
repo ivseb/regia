@@ -77,6 +77,8 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Unità organizzative, categorie di costo, esercizi e importazioni della Finanza | [structuresql](../internal/modules/finance/internal/structuresql) |
 | Richieste di approvazione, passi, firme, decisioni e cose in attesa | [approvalsql](../internal/engine/approval/internal/approvalsql) |
 | Regole di approvazione, condizioni, sostituti, riassegnazioni e copertura | [policysql](../internal/engine/approval/internal/policysql) |
+| Definizioni, versioni, tipi e ruoli dei processi | [processsql](../internal/engine/internal/processsql) |
+| Quattro occhi, riservatezza, incarichi di configurazione, interventi d'ufficio e automazioni | [controlsql](../internal/engine/internal/controlsql) |
 | Visibilità di un elemento e ruoli | [visibilitysql](../internal/engine/internal/visibilitysql) |
 
 Installa sqlc v1.30.0 nel PATH. Imposta `PILOT_URL` con la connessione a un

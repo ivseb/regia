@@ -21,9 +21,7 @@ func (s *Server) restoreProcessVersion(w http.ResponseWriter, r *http.Request, p
 		shared.WriteProblem(w, r, http.StatusBadRequest, "request.invalid", "numero di versione non valido")
 		return
 	}
-	var in struct {
-		Replace bool `json:"replace"`
-	}
+	var in restoreVersionInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}

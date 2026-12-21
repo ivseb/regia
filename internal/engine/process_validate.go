@@ -10,6 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/processsql"
+	"regia/internal/platform/sqlval"
 	"regia/internal/platform/strictjson"
 )
 
@@ -284,13 +286,14 @@ func Validate(w *Workflow) []Problem {
 // politiche di approvazione.
 func (s *Service) validateRefs(ctx context.Context, tx pgx.Tx, w *Workflow, typeID string) ([]Problem, error) {
 	ps := []Problem{}
-	rows, err := tx.Query(ctx, "select key from roles where 'object' = any(scopes)")
+	q := processsql.New(tx)
+	keys, err := q.ObjectRoleKeys(ctx)
 	if err != nil {
 		return nil, err
 	}
-	roleKeys, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return nil, err
+	roleKeys := make([]string, len(keys))
+	for i, k := range keys {
+		roleKeys[i] = sqlval.Deref(k)
 	}
 	for i, t := range w.Transitions {
 		for _, r := range t.Roles {
@@ -299,9 +302,8 @@ func (s *Service) validateRefs(ctx context.Context, tx pgx.Tx, w *Workflow, type
 			}
 		}
 		if t.Approval != "" {
-			var ok bool
-			if err := tx.QueryRow(ctx, `select exists (select 1 from approval_policies where active and lower(stage) = lower($1)
-				and (type_id = $2 or type_id is null))`, t.To, typeID).Scan(&ok); err != nil {
+			ok, err := q.ApprovalPolicyExists(ctx, processsql.ApprovalPolicyExistsParams{Stage: t.To, TypeID: typeID})
+			if err != nil {
 				return nil, err
 			}
 			if !ok {
@@ -330,17 +332,16 @@ func (s *Service) validateRefs(ctx context.Context, tx pgx.Tx, w *Workflow, type
 		ev, _ := ParseRuleEvent(r.On)
 		switch {
 		case ev.Kind == "change" && ev.Field != "titolo" && typeID != "":
-			var ok bool
-			if err := tx.QueryRow(ctx, `select exists (select 1 from type_fields tf join field_defs f on f.tenant_id = tf.tenant_id and f.id = tf.field_id
-				where tf.type_id = $1 and tf.space_id is null and f.key = $2)`, typeID, ev.Field).Scan(&ok); err != nil {
+			ok, err := q.TypeFieldExists(ctx, processsql.TypeFieldExistsParams{TypeID: typeID, Key: ev.Field})
+			if err != nil {
 				return nil, err
 			}
 			if !ok {
 				ps = append(ps, Problem{"error", fmt.Sprintf("rules[%d].on", i), fmt.Sprintf("il campo %q non è del tipo", ev.Field), "validation.rule.field_unknown"})
 			}
 		case ev.Kind == "review" && ev.Review != "*":
-			var ok bool
-			if err := tx.QueryRow(ctx, `select exists (select 1 from review_types where key = $1)`, ev.Review).Scan(&ok); err != nil {
+			ok, err := q.ReviewTypeExists(ctx, ev.Review)
+			if err != nil {
 				return nil, err
 			}
 			if !ok {
@@ -363,15 +364,14 @@ func (s *Service) validateRefs(ctx context.Context, tx pgx.Tx, w *Workflow, type
 				ps = append(ps, Problem{"error", ap + ".role", fmt.Sprintf("ruolo %q inesistente", a.Role), "validation.rule.role_unknown"})
 			}
 			if a.Group != "" {
-				var ok bool
-				if err := tx.QueryRow(ctx, "select exists (select 1 from groups where lower(name) = lower($1))", a.Group).Scan(&ok); err != nil {
+				ok, err := q.GroupExists(ctx, a.Group)
+				if err != nil {
 					return nil, err
 				}
 				if !ok {
 					ps = append(ps, Problem{"error", ap + ".group", fmt.Sprintf("gruppo %q inesistente", a.Group), "validation.rule.group_unknown"})
 				} else if a.Kind == "assign_role" {
-					var covered bool
-					err := tx.QueryRow(ctx, `select exists(select 1 from groups g cross join lateral group_effective_members(g.id) gm(member_id) join members m on m.id=gm.member_id and m.status='active' where lower(g.name)=lower($1))`, a.Group).Scan(&covered)
+					covered, err := q.GroupHasActiveMembers(ctx, a.Group)
 					if err != nil {
 						return nil, err
 					}
@@ -417,8 +417,8 @@ func (s *Service) validateRefs(ctx context.Context, tx pgx.Tx, w *Workflow, type
 				}
 			}
 			if a.Member != "" {
-				var ok bool
-				if err := tx.QueryRow(ctx, "select exists (select 1 from members where id::text = $1 and status = 'active')", a.Member).Scan(&ok); err != nil {
+				ok, err := q.ActiveMemberExists(ctx, a.Member)
+				if err != nil {
 					return nil, err
 				}
 				if !ok {
@@ -451,13 +451,7 @@ func publishedRefs(ctx context.Context, tx pgx.Tx, typeID string) (map[string]bo
 	if typeID == "" {
 		return actions, guards, nil
 	}
-	rows, err := tx.Query(ctx, `select v.definition from process_versions v
-		join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
-		where p.type_id = $1 and v.status = 'published'`, typeID)
-	if err != nil {
-		return nil, nil, err
-	}
-	defs, err := pgx.CollectRows(rows, pgx.RowTo[[]byte])
+	defs, err := processsql.New(tx).PublishedDefinitionsOfType(ctx, typeID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -537,7 +531,7 @@ type ruleTypeKey struct{}
 func withRuleType(ctx context.Context, tx pgx.Tx, typeID string) context.Context {
 	var key string
 	if typeID != "" {
-		_ = tx.QueryRow(ctx, "select key from element_types where id::text = $1", typeID).Scan(&key)
+		key, _ = processsql.New(tx).ElementTypeKeyByIDText(ctx, typeID)
 	}
 	return context.WithValue(ctx, ruleTypeKey{}, key)
 }

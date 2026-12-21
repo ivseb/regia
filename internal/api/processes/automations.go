@@ -13,12 +13,7 @@ import (
 )
 
 func (s *Server) previewRule(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Type      string `json:"type"`
-		On        string `json:"on"`
-		Condition string `json:"condition"`
-		Days      int    `json:"days"`
-	}
+	var in previewRuleRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -50,7 +45,7 @@ func (s *Server) ruleRuns(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	if out == nil {
 		out = []engine.RuleRunItem{}
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": out})
+	shared.WriteJSON(w, http.StatusOK, ruleRunsResponse{Items: out})
 }
 
 func (s *Server) automationSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -110,5 +105,5 @@ func (s *Server) automationRuns(w http.ResponseWriter, r *http.Request, p *auth.
 	if items == nil {
 		items = []engine.AutomationRun{}
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "more": more})
+	shared.WriteJSON(w, http.StatusOK, automationRunsResponse{Items: items, More: more})
 }

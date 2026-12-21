@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/processsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -83,8 +84,7 @@ func requireProcess(ctx context.Context, tx pgx.Tx, a Actor, ref string) error {
 	if !c.HasAny(AreaProcesses) {
 		return ErrForbidden
 	}
-	var key string
-	err = tx.QueryRow(ctx, `select key from process_definitions where id::text = $1 or key = $1`, ref).Scan(&key)
+	key, err := processsql.New(tx).ProcessKeyByRef(ctx, ref)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrForbidden
 	}
@@ -116,20 +116,14 @@ func (s *Service) ListProcesses(ctx context.Context, tx pgx.Tx, actor Actor) ([]
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `
-		select p.id, p.key, p.name, p.description, t.key, t.name, p.priority, p.applies_when, p.archived, p.updated_at
-		from process_definitions p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-		order by t.name, p.priority, p.name`)
+	rows, err := processsql.New(tx).ListProcessDefinitions(ctx)
 	if err != nil {
 		return nil, err
 	}
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ProcessInfo, error) {
-		var p ProcessInfo
-		err := r.Scan(&p.ID, &p.Key, &p.Name, &p.Description, &p.TypeKey, &p.TypeName, &p.Priority, &p.AppliesWhen, &p.Archived, &p.UpdatedAt)
-		return p, err
-	})
-	if err != nil {
-		return nil, err
+	list := make([]ProcessInfo, len(rows))
+	for i, r := range rows {
+		list[i] = ProcessInfo{ID: r.ID, Key: r.Key, Name: r.Name, Description: r.Description, TypeKey: r.TypeKey, TypeName: r.TypeName,
+			Priority: int(r.Priority), AppliesWhen: r.AppliesWhen, Archived: r.Archived, UpdatedAt: r.UpdatedAt}
 	}
 	for i := range list {
 		list[i].CanEdit = scope.Can(AreaProcesses, KindProcess, list[i].Key)
@@ -141,36 +135,29 @@ func (s *Service) ListProcesses(ctx context.Context, tx pgx.Tx, actor Actor) ([]
 }
 
 func versions(ctx context.Context, tx pgx.Tx, processID string) ([]VersionInfo, error) {
-	rows, err := tx.Query(ctx, `
-		select v.id, v.number, v.status, v.notes, v.created_at, cm.display_name, v.published_at, pm.display_name,
-		       (select count(*) from elements e where e.process_version_id = v.id and e.deleted_at is null),
-		       v.effective_from, v.effective_to, v.deprecated_at, v.transition
-		from process_versions v
-		left join members cm on cm.tenant_id = v.tenant_id and cm.id = v.created_by
-		left join members pm on pm.tenant_id = v.tenant_id and pm.id = v.published_by
-		where v.process_id = $1 order by v.number desc`, processID)
+	rows, err := processsql.New(tx).ListProcessVersions(ctx, processID)
 	if err != nil {
 		return nil, err
 	}
 	now := time.Now()
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (VersionInfo, error) {
-		var v VersionInfo
-		var tr []byte
-		err := r.Scan(&v.ID, &v.Number, &v.Status, &v.Notes, &v.CreatedAt, &v.CreatedBy, &v.PublishedAt, &v.PublishedBy,
-			&v.Elements, &v.EffectiveFrom, &v.EffectiveTo, &v.DeprecatedAt, &tr)
-		v.Transition = tr
+	out := make([]VersionInfo, len(rows))
+	for i, r := range rows {
+		v := VersionInfo{ID: r.ID, Number: int(r.Number), Status: r.Status, Notes: r.Notes, CreatedAt: r.CreatedAt, CreatedBy: r.CreatedBy,
+			PublishedAt: r.PublishedAt, PublishedBy: r.PublishedBy, Elements: int(r.Elements),
+			EffectiveFrom: r.EffectiveFrom, EffectiveTo: r.EffectiveTo, DeprecatedAt: r.DeprecatedAt, Transition: r.Transition}
 		v.Lifecycle = Lifecycle(v.Status, v.EffectiveFrom, v.EffectiveTo, v.DeprecatedAt, now)
-		return v, err
-	})
+		out[i] = v
+	}
+	return out, nil
 }
 
 // resolveProcess accetta l'id o la chiave del processo.
 func resolveProcess(ctx context.Context, tx pgx.Tx, ref string) (id, typeID string, err error) {
-	err = tx.QueryRow(ctx, `select id, type_id from process_definitions where id::text = $1 or key = $1`, ref).Scan(&id, &typeID)
+	row, err := processsql.New(tx).ResolveProcess(ctx, ref)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", "", ErrNotFound
 	}
-	return id, typeID, err
+	return row.ID, row.TypeID, err
 }
 
 // GetProcess restituisce il processo con la definizione corrente e la bozza.
@@ -182,14 +169,12 @@ func (s *Service) GetProcess(ctx context.Context, tx pgx.Tx, actor Actor, ref st
 	if err != nil {
 		return nil, err
 	}
-	p := &ProcessInfo{}
-	if err := tx.QueryRow(ctx, `
-		select p.id, p.key, p.name, p.description, t.key, t.name, p.priority, p.applies_when, p.archived, p.updated_at
-		from process_definitions p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-		where p.id = $1`, id).Scan(&p.ID, &p.Key, &p.Name, &p.Description, &p.TypeKey, &p.TypeName, &p.Priority,
-		&p.AppliesWhen, &p.Archived, &p.UpdatedAt); err != nil {
+	row, err := processsql.New(tx).GetProcessDefinition(ctx, id)
+	if err != nil {
 		return nil, err
 	}
+	p := &ProcessInfo{ID: row.ID, Key: row.Key, Name: row.Name, Description: row.Description, TypeKey: row.TypeKey, TypeName: row.TypeName,
+		Priority: int(row.Priority), AppliesWhen: row.AppliesWhen, Archived: row.Archived, UpdatedAt: row.UpdatedAt}
 	p.CanEdit = true // l'accesso al dettaglio è già il permesso di modificarlo
 	if p.Versions, err = versions(ctx, tx, id); err != nil {
 		return nil, err
@@ -229,8 +214,8 @@ func (s *Service) VersionDefinition(ctx context.Context, tx pgx.Tx, actor Actor,
 	if err != nil {
 		return nil, err
 	}
-	var vid string
-	if err := tx.QueryRow(ctx, "select id from process_versions where process_id = $1 and number = $2", id, number).Scan(&vid); err != nil {
+	vid, err := processsql.New(tx).ProcessVersionIDByNumber(ctx, processsql.ProcessVersionIDByNumberParams{ProcessID: id, Number: int32(number)})
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -271,8 +256,8 @@ func (s *Service) CreateProcess(ctx context.Context, tx pgx.Tx, actor Actor, in 
 	if err != nil {
 		return nil, err
 	}
-	var exists bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from process_definitions where key = $1)", in.Key).Scan(&exists); err != nil {
+	exists, err := processsql.New(tx).ProcessKeyExists(ctx, in.Key)
+	if err != nil {
 		return nil, err
 	}
 	if exists {
@@ -288,11 +273,11 @@ func (s *Service) CreateProcess(ctx context.Context, tx pgx.Tx, actor Actor, in 
 		if err != nil {
 			return nil, NotFound("copy_from", "process", "processo %q inesistente", in.CopyFrom)
 		}
-		var vid string
-		if err := tx.QueryRow(ctx, "select id from process_versions where process_id = $1 and status = 'published'", src).Scan(&vid); err != nil {
+		published, err := processsql.New(tx).PublishedVersionOfProcess(ctx, src)
+		if err != nil {
 			return nil, invalid("copy_from", "il processo %q non ha una versione pubblicata", in.CopyFrom)
 		}
-		if def, err = loadVersion(ctx, tx, vid); err != nil {
+		if def, err = loadVersion(ctx, tx, published.ID); err != nil {
 			return nil, err
 		}
 	}
@@ -313,8 +298,8 @@ func (s *Service) CreateProcess(ctx context.Context, tx pgx.Tx, actor Actor, in 
 	} else if priority, err = defaultPriority(ctx, tx, t.ID, when); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into process_definitions (tenant_id, id, key, name, description, type_id, priority, applies_when, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`, id, in.Key, name, desc, t.ID, priority, when, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := processsql.New(tx).InsertProcessDefinition(ctx, processsql.InsertProcessDefinitionParams{ID: id, Key: in.Key, Name: name,
+		Description: desc, TypeID: t.ID, Priority: int32(priority), AppliesWhen: when, CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	if err := saveDraft(ctx, tx, actor, id, def, "Prima bozza"); err != nil {
@@ -372,10 +357,13 @@ func (s *Service) UpdateProcess(ctx context.Context, tx pgx.Tx, actor Actor, ref
 	if in.Priority != nil && *in.Priority < 0 {
 		return nil, invalidCode("validation.process.priority_negative", "priority", "la priorità è un numero intero, zero o positivo")
 	}
-	if _, err := tx.Exec(ctx, `update process_definitions set
-		name = coalesce($2, name), description = coalesce($3, description), priority = coalesce($4, priority),
-		applies_when = coalesce($5, applies_when), archived = coalesce($6, archived), updated_at = now()
-		where id = $1`, id, in.Name, in.Description, in.Priority, in.AppliesWhen, in.Archived); err != nil {
+	var priority *int32
+	if in.Priority != nil {
+		v := int32(*in.Priority)
+		priority = &v
+	}
+	if err := processsql.New(tx).UpdateProcessDefinition(ctx, processsql.UpdateProcessDefinitionParams{ID: id, Name: in.Name,
+		Description: in.Description, Priority: priority, AppliesWhen: in.AppliesWhen, Archived: in.Archived}); err != nil {
 		return nil, err
 	}
 	if err := auditProcess(ctx, tx, actor, "process.update", id, map[string]any{"input": in}); err != nil {
@@ -412,18 +400,18 @@ func saveDraft(ctx context.Context, tx pgx.Tx, actor Actor, processID string, w 
 	if err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, `update process_versions set definition = $2, notes = $3, created_by = $4, created_at = now()
-		where process_id = $1 and status = 'draft'`, processID, def, notes, sqlval.Nullable(actor.MemberID))
+	q := processsql.New(tx)
+	updated, err := q.UpdateDraftDefinition(ctx, processsql.UpdateDraftDefinitionParams{ProcessID: processID, Definition: def,
+		Notes: notes, CreatedBy: sqlval.OptionalString(actor.MemberID)})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
-		_, err = tx.Exec(ctx, `insert into process_versions (tenant_id, id, process_id, number, status, definition, notes, created_by)
-			values (app_tenant(), $1, $2, (select coalesce(max(number), 0) + 1 from process_versions where process_id = $2), 'draft', $3, $4, $5)`,
-			db.NewID(), processID, def, notes, sqlval.Nullable(actor.MemberID))
+	if updated == 0 {
+		err = q.InsertDraftVersion(ctx, processsql.InsertDraftVersionParams{ID: db.NewID(), ProcessID: processID, Definition: def,
+			Notes: notes, CreatedBy: sqlval.OptionalString(actor.MemberID)})
 	}
 	if err == nil {
-		_, err = tx.Exec(ctx, "update process_definitions set updated_at = now() where id = $1", processID)
+		err = q.TouchProcessDefinition(ctx, processID)
 	}
 	return err
 }
@@ -437,11 +425,11 @@ func (s *Service) DiscardDraft(ctx context.Context, tx pgx.Tx, actor Actor, ref 
 	if err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, "delete from process_versions where process_id = $1 and status = 'draft'", id)
+	deleted, err := processsql.New(tx).DeleteDraftVersion(ctx, id)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if deleted == 0 {
 		return invalid("draft", "non c'è nessuna bozza")
 	}
 	return auditProcess(ctx, tx, actor, "process.draft.discard", id, nil)
@@ -465,13 +453,12 @@ func (s *Service) PublishWith(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 		return nil, nil, err
 	}
 	// Una pubblicazione alla volta per processo.
-	if _, err := tx.Exec(ctx, "select 1 from process_definitions where id = $1 for update", id); err != nil {
+	q := processsql.New(tx)
+	if err := q.LockProcessDefinition(ctx, id); err != nil {
 		return nil, nil, err
 	}
-	var vid string
-	var number int
-	var raw []byte
-	err = tx.QueryRow(ctx, "select id, number, definition from process_versions where process_id = $1 and status = 'draft'", id).Scan(&vid, &number, &raw)
+	draft, err := q.DraftVersion(ctx, id)
+	vid, number, raw := draft.ID, int(draft.Number), draft.Definition
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil, invalid("draft", "non c'è nessuna bozza da pubblicare")
 	}
@@ -498,11 +485,9 @@ func (s *Service) PublishWith(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 		return nil, nil, err
 	}
 	if notes == "" {
-		var cur string
-		_ = tx.QueryRow(ctx, "select notes from process_versions where id = $1", vid).Scan(&cur)
-		notes = cur
+		notes, _ = q.VersionNotes(ctx, vid)
 	}
-	if _, err := tx.Exec(ctx, `update process_versions set notes = $2 where id = $1`, vid, notes); err != nil {
+	if err := q.SetVersionNotes(ctx, processsql.SetVersionNotesParams{ID: vid, Notes: notes}); err != nil {
 		return nil, nil, err
 	}
 	if err := s.publishVersion(ctx, tx, actor, id, typeID, vid, number, in); err != nil {
@@ -516,31 +501,32 @@ func (s *Service) PublishWith(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 // di quelle esistenti secondo la versione pubblicata. Le opzioni non più usate restano
 // (servono alle versioni precedenti e alla storia).
 func ensurePhaseOptions(ctx context.Context, tx pgx.Tx, typeID string, w *Workflow) error {
-	var setID *string
-	if err := tx.QueryRow(ctx, "select state_set_id from element_types where id = $1", typeID).Scan(&setID); err != nil {
+	q := processsql.New(tx)
+	setID, err := q.ElementTypeStateSet(ctx, typeID)
+	if err != nil {
 		return err
 	}
 	if setID == nil {
 		id := db.NewID()
-		if _, err := tx.Exec(ctx, `insert into option_sets (tenant_id, id, name, kind) values (app_tenant(), $1, 'Fasi', 'state')`, id); err != nil {
+		if err := q.InsertStateOptionSet(ctx, id); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "update element_types set state_set_id = $2 where id = $1", typeID, id); err != nil {
+		if err := q.SetElementTypeStateSet(ctx, processsql.SetElementTypeStateSetParams{ID: typeID, StateSetID: id}); err != nil {
 			return err
 		}
 		setID = &id
 	}
 	for i, p := range w.Phases {
-		color := sqlval.Nullable(p.Color)
-		lb := labelsJSON(p.Labels)
-		tag, err := tx.Exec(ctx, `update options set ordinal = $3, category = $4, color = coalesce($5, color), archived = false, labels = $6::jsonb
-			where option_set_id = $1 and lower(name) = lower($2)`, *setID, p.Name, i, p.Category, color, string(lb))
+		color := sqlval.OptionalString(p.Color)
+		lb := string(labelsJSON(p.Labels))
+		updated, err := q.UpdateStateOption(ctx, processsql.UpdateStateOptionParams{OptionSetID: *setID, Name: p.Name,
+			Ordinal: int32(i), Category: p.Category, Color: color, Labels: []byte(lb)})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
-			if _, err := tx.Exec(ctx, `insert into options (tenant_id, id, option_set_id, name, color, ordinal, category, labels)
-				values (app_tenant(), $1, $2, $3, $4, $5, $6, $7::jsonb)`, db.NewID(), *setID, p.Name, color, i, p.Category, string(lb)); err != nil {
+		if updated == 0 {
+			if err := q.InsertStateOption(ctx, processsql.InsertStateOptionParams{ID: db.NewID(), OptionSetID: *setID, Name: p.Name,
+				Color: color, Ordinal: int32(i), Category: p.Category, Labels: []byte(lb)}); err != nil {
 				return err
 			}
 		}
@@ -686,39 +672,38 @@ type MigrationInput struct {
 }
 
 func (s *Service) migrationPlan(ctx context.Context, tx pgx.Tx, processID string, in MigrationInput) (*MigrationPlan, string, *Workflow, error) {
-	var toID string
-	var toNum int
-	q := "select id, number from process_versions where process_id = $1 and status = 'published'"
-	args := []any{processID}
+	q := processsql.New(tx)
+	var to processsql.PublishedVersionOfProcessRow
+	var err error
 	if in.ToVersion != 0 {
-		q = "select id, number from process_versions where process_id = $1 and number = $2 and status <> 'draft'"
-		args = append(args, in.ToVersion)
+		var byNumber processsql.ProcessVersionByNumberNotDraftRow
+		byNumber, err = q.ProcessVersionByNumberNotDraft(ctx, processsql.ProcessVersionByNumberNotDraftParams{ProcessID: processID, Number: int32(in.ToVersion)})
+		to = processsql.PublishedVersionOfProcessRow(byNumber)
+	} else {
+		to, err = q.PublishedVersionOfProcess(ctx, processID)
 	}
-	if err := tx.QueryRow(ctx, q, args...).Scan(&toID, &toNum); err != nil {
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, "", nil, NotFound("to_version", "", "versione di arrivo inesistente o non pubblicata")
 		}
 		return nil, "", nil, err
 	}
+	toID, toNum := to.ID, int(to.Number)
 	target, err := loadVersion(ctx, tx, toID)
 	if err != nil {
 		return nil, "", nil, err
 	}
-	rows, err := tx.Query(ctx, `
-		select v.number, coalesce(o.name, ''), count(*)
-		from elements e
-		join process_versions v on v.tenant_id = e.tenant_id and v.id = e.process_version_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where v.process_id = $1 and v.id <> $2 and e.deleted_at is null
-		  and (coalesce(cardinality($3::int[]), 0) = 0 or v.number = any($3))
-		group by 1, 2 order by 1, 2`, processID, toID, in.FromVersions)
+	from := make([]int32, len(in.FromVersions))
+	for i, v := range in.FromVersions {
+		from[i] = int32(v)
+	}
+	rows, err := q.MigrationGroups(ctx, processsql.MigrationGroupsParams{ProcessID: processID, ToID: toID, FromVersions: from})
 	if err != nil {
 		return nil, "", nil, err
 	}
 	plan := &MigrationPlan{ToVersion: toNum, Groups: []MigrationGroup{}}
-	var g MigrationGroup
-	if _, err := pgx.ForEachRow(rows, []any{&g.FromVersion, &g.Phase, &g.Count}, func() error {
-		mg := g
+	for _, r := range rows {
+		mg := MigrationGroup{FromVersion: int(r.Number), Phase: r.Phase, Count: int(r.Total)}
 		name := mg.Phase
 		if m, ok := in.PhaseMap[name]; ok && m != "" {
 			name = m
@@ -733,9 +718,6 @@ func (s *Service) migrationPlan(ctx context.Context, tx pgx.Tx, processID string
 			plan.Blocked += mg.Count
 		}
 		plan.Groups = append(plan.Groups, mg)
-		return nil
-	}); err != nil {
-		return nil, "", nil, err
 	}
 	return plan, toID, target, nil
 }
@@ -821,17 +803,17 @@ func (s *Service) CheckCondition(ctx context.Context, tx pgx.Tx, actor Actor, sr
 // particolare; senza condizione vale per tutto e va dopo, così non prende gli elementi che hanno
 // già un processo più specifico. Il primo processo di un tipo ha 100.
 func defaultPriority(ctx context.Context, tx pgx.Tx, typeID, when string) (int, error) {
-	var lo, hi *int
-	if err := tx.QueryRow(ctx, "select min(priority), max(priority) from process_definitions where type_id = $1 and not archived", typeID).Scan(&lo, &hi); err != nil {
+	r, err := processsql.New(tx).ProcessPriorityRange(ctx, typeID)
+	if err != nil {
 		return 0, err
 	}
 	switch {
-	case lo == nil:
+	case r.Total == 0:
 		return 100, nil
 	case when != "":
-		return max(*lo-10, 1), nil
+		return max(int(r.Lowest)-10, 1), nil
 	default:
-		return *hi + 10, nil
+		return int(r.Highest) + 10, nil
 	}
 }
 
@@ -839,18 +821,14 @@ func defaultPriority(ctx context.Context, tx pgx.Tx, typeID, when string) (int, 
 // valgono entrambi per un elemento, decide l'ordine alfabetico delle chiavi, che non è una scelta
 // di nessuno («bug_critico» prenderebbe tutti i bug prima del processo standard).
 func priorityWarnings(ctx context.Context, tx pgx.Tx, typeID, selfID string, priority int, when string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select name, applies_when from process_definitions
-		where type_id = $1 and id <> $2 and not archived and priority = $3 order by name`, typeID, selfID, priority)
+	rows, err := processsql.New(tx).ProcessPriorityPeers(ctx, processsql.ProcessPriorityPeersParams{TypeID: typeID, SelfID: selfID, Priority: int32(priority)})
 	if err != nil {
 		return nil, err
 	}
 	type other struct{ name, when string }
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (other, error) {
-		var o other
-		return o, r.Scan(&o.name, &o.when)
-	})
-	if err != nil {
-		return nil, err
+	list := make([]other, len(rows))
+	for i, r := range rows {
+		list[i] = other{r.Name, r.AppliesWhen}
 	}
 	var out []string
 	for _, o := range list {
@@ -878,26 +856,18 @@ func (s *Service) moveGroups(ctx context.Context, tx pgx.Tx, actor Actor, proces
 		if !ok {
 			return fmt.Errorf("fase %q senza opzione di stato", g.TargetPhase)
 		}
-		var fromID string
-		if err := tx.QueryRow(ctx, "select id from process_versions where process_id = $1 and number = $2", processID, g.FromVersion).Scan(&fromID); err != nil {
+		q := processsql.New(tx)
+		fromID, err := q.ProcessVersionIDByNumber(ctx, processsql.ProcessVersionIDByNumberParams{ProcessID: processID, Number: int32(g.FromVersion)})
+		if err != nil {
 			return err
 		}
 		// Storia per ogni elemento, poi lo spostamento, in due istruzioni sullo stesso insieme.
-		if _, err := tx.Exec(ctx, `
-			insert into activities (tenant_id, element_id, actor_id, kind, field_key, added, removed)
-			select e.tenant_id, e.id, $4, 'process', 'migration',
-			       jsonb_build_object('version', $5::int, 'state', $3::text),
-			       jsonb_build_object('version', $6::int, 'state', $2::text)
-			from elements e left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			where e.process_version_id = $1 and e.deleted_at is null and coalesce(o.name, '') = $2`,
-			fromID, g.Phase, st.Name, sqlval.Nullable(actor.MemberID), toNumber, g.FromVersion); err != nil {
+		if err := q.RecordMigrationActivity(ctx, processsql.RecordMigrationActivityParams{ActorID: sqlval.OptionalString(actor.MemberID),
+			ToVersion: int32(toNumber), ToState: st.Name, FromVersion: int32(g.FromVersion), FromPhase: g.Phase, FromID: fromID}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `
-			update elements e set process_version_id = $2, state_id = $4, version = e.version + 1
-			from options o
-			where e.process_version_id = $1 and e.deleted_at is null and o.tenant_id = e.tenant_id and o.id = e.state_id and o.name = $3`,
-			fromID, toID, g.Phase, st.ID); err != nil {
+		if err := q.MoveElementsToVersion(ctx, processsql.MoveElementsToVersionParams{ToID: toID, StateID: st.ID,
+			FromID: fromID, FromPhase: g.Phase}); err != nil {
 			return err
 		}
 	}
@@ -918,8 +888,9 @@ func (s *Service) RestoreVersionToDraft(ctx context.Context, tx pgx.Tx, actor Ac
 	if err != nil {
 		return nil, err
 	}
-	var status string
-	if err := tx.QueryRow(ctx, "select status from process_versions where process_id = $1 and number = $2", id, number).Scan(&status); err != nil {
+	q := processsql.New(tx)
+	status, err := q.ProcessVersionStatus(ctx, processsql.ProcessVersionStatusParams{ProcessID: id, Number: int32(number)})
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -928,9 +899,9 @@ func (s *Service) RestoreVersionToDraft(ctx context.Context, tx pgx.Tx, actor Ac
 	if status == "draft" {
 		return nil, invalid("number", "la versione %d è già la bozza", number)
 	}
-	var draftNumber int
+	draftNumber, err := q.DraftVersionNumber(ctx, id)
 	hasDraft := true
-	if err := tx.QueryRow(ctx, "select number from process_versions where process_id = $1 and status = 'draft'", id).Scan(&draftNumber); err != nil {
+	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}

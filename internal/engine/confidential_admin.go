@@ -5,6 +5,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/controlsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -22,18 +23,8 @@ func ConfAdminPending(ctx context.Context, tx pgx.Tx, actor Actor, elementID str
 	if !ActsAsAdmin(actor) {
 		return "", "", nil
 	}
-	err = tx.QueryRow(ctx, `select r.id::text, coalesce(r.ref, '')
-		from elements e join elements r on r.id = e.confidential_root_id
-		where e.id = $1
-		  -- il pubblico di conf_can_see senza org_privileged, che fa passare chi amministra
-		  and r.reporter_id is distinct from $2::uuid and r.created_by is distinct from $2::uuid
-		  and not element_assigned(r.id, $2::uuid)
-		  and not exists (select 1 from element_visibility ev where ev.element_id = r.id
-		    and (ev.member_id = $2::uuid or ev.group_id in (select member_groups($2::uuid))))
-		  and not conf_shared_ok(e.shared_read, $2::uuid)
-		  and not exists (select 1 from activities a where a.element_id = r.id and a.kind = 'by_admin'
-		    and a.field_key = $3 and a.actor_id = $2::uuid)`,
-		elementID, actor.MemberID, confAdminRead).Scan(&rootID, &rootKey)
+	row, err := controlsql.New(tx).ConfAdminPending(ctx, controlsql.ConfAdminPendingParams{ElementID: elementID, MemberID: actor.MemberID, Action: confAdminRead})
+	rootID, rootKey = row.RootID, row.RootKey
 	if err == pgx.ErrNoRows {
 		return "", "", nil
 	}
@@ -54,11 +45,8 @@ func RecordConfAdminRead(ctx context.Context, tx pgx.Tx, actor Actor, rootID, ro
 
 // confAudienceLabel descrive chi vede la richiesta riservata, per il dialogo e la storia.
 func confAudienceLabel(ctx context.Context, tx pgx.Tx, rootID, rootKey string) string {
-	var names []string
-	if err := tx.QueryRow(ctx, `select coalesce(array_agg(n order by n), '{}') from (
-		select m.display_name n from element_visibility v join members m on m.id = v.member_id where v.element_id = $1
-		union select g.name from element_visibility v join groups g on g.id = v.group_id where v.element_id = $1) x`,
-		sqlval.Nullable(rootID)).Scan(&names); err != nil || len(names) == 0 {
+	names, err := controlsql.New(tx).ConfAudienceNames(ctx, sqlval.OptionalString(rootID))
+	if err != nil || len(names) == 0 {
 		return rootKey
 	}
 	return rootKey + ": " + NamesShort(names)

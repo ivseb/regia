@@ -26,7 +26,7 @@ func (s *Server) listProcesses(w http.ResponseWriter, r *http.Request, p *auth.P
 		s.EngineError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": out, "checks": s.Engine.GuardNames(), "actions": s.Engine.ActionKinds()})
+	shared.WriteJSON(w, http.StatusOK, processListResponse{Items: out, Checks: s.Engine.GuardNames(), Actions: s.Engine.ActionKinds()})
 }
 
 func (s *Server) getProcess(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -99,10 +99,7 @@ func (s *Server) updateProcess(w http.ResponseWriter, r *http.Request, p *auth.P
 }
 
 func (s *Server) saveDraft(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Definition json.RawMessage `json:"definition"`
-		Notes      string          `json:"notes"`
-	}
+	var in saveDraftInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -186,7 +183,7 @@ func (s *Server) importProcess(w http.ResponseWriter, r *http.Request, p *auth.P
 		(&configurationhttp.Server{State: s.State}).ProblemsError(w, r, err, problems)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"process": out, "problems": problems})
+	shared.WriteJSON(w, http.StatusOK, importProcessResponse{Process: out, Problems: problems})
 }
 
 func (s *Server) previewMigration(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -226,10 +223,7 @@ func (s *Server) migrateProcess(w http.ResponseWriter, r *http.Request, p *auth.
 }
 
 func (s *Server) checkCondition(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Condition string `json:"condition"`
-		Element   string `json:"element"`
-	}
+	var in checkConditionInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}

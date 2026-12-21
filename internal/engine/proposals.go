@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/processsql"
 )
 
 // Proposte di aggiornamento dei processi di partenza.
@@ -256,11 +258,8 @@ func (s *Service) patchApply(w *Workflow, p processPatch) Transition {
 
 // processOfVersion: id, chiave, nome del processo della versione e id della versione in vigore.
 func processOfVersion(ctx context.Context, tx pgx.Tx, versionID string) (id, key, name, curID string, err error) {
-	err = tx.QueryRow(ctx, `select p.id, p.key, p.name, coalesce(c.id::text, '')
-		from process_versions v join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
-		left join process_versions c on c.process_id = p.id and c.status = 'published'
-		where v.id = $1`, versionID).Scan(&id, &key, &name, &curID)
-	return
+	row, err := processsql.New(tx).ProcessOfVersion(ctx, versionID)
+	return row.ID, row.Key, row.Name, row.CurrentVersionID, err
 }
 
 // ProposalsOf elenca le proposte che servono all'elemento nella fase in cui si trova (vuoto se nessuna).
@@ -395,24 +394,24 @@ func (s *Service) ApplyProposal(ctx context.Context, tx pgx.Tx, actor Actor, ref
 			}
 		}
 	} else {
-		var curID string
-		if err := tx.QueryRow(ctx, "select id, number from process_versions where process_id = $1 and status = 'published'", pi.ID).Scan(&curID, &res.Version); err != nil {
+		published, err := processsql.New(tx).PublishedVersionOfProcess(ctx, pi.ID)
+		if err != nil {
 			return nil, err
 		}
+		res.Version = int(published.Number)
 		_, typeID, err := resolveProcess(ctx, tx, pi.ID)
 		if err != nil {
 			return nil, err
 		}
-		if _, err := s.applyTransition(ctx, tx, actor, pi.ID, typeID, curID, res.Version, rule); err != nil {
+		if _, err := s.applyTransition(ctx, tx, actor, pi.ID, typeID, published.ID, res.Version, rule); err != nil {
 			return nil, err
 		}
 	}
-	if err := tx.QueryRow(ctx, `select count(*) from elements e join process_versions v on v.id = e.process_version_id
-		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where v.process_id = $1 and v.status = 'published' and lower(o.name) = any($2)`,
-		pi.ID, lowerNames(patch.phases)).Scan(&res.Moved); err != nil {
+	moved, err := processsql.New(tx).CountPublishedElementsInPhases(ctx, processsql.CountPublishedElementsInPhasesParams{ProcessID: pi.ID, Phases: lowerNames(patch.phases)})
+	if err != nil {
 		return nil, err
 	}
+	res.Moved = int(moved)
 	err = auditProcess(ctx, tx, actor, "process.proposal.apply", pi.ID, map[string]any{
 		"proposal": key, "phase": o.Phase, "label": o.Label, "to": o.To, "version": res.Version, "element": el.Key})
 	return res, err

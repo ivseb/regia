@@ -8,7 +8,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/processsql"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // FactsFunc aggiunge ai fatti di un elemento quelli del modulo (es. stima e driver della domanda).
@@ -47,31 +49,20 @@ func (s *Service) ElementFacts(ctx context.Context, tx pgx.Tx, el *Element) (Fac
 			return nil, err
 		}
 	}
-	rows, err := tx.Query(ctx, `
-		select r.key, coalesce(m.display_name, g.name, '')
-		from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-		where sh.element_id = $1 and assignment_active(sh.valid_from, sh.expires_at)`, el.ID)
+	holders, err := processsql.New(tx).ElementRoleHolders(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
 	roles := map[string][]any{}
-	var rk, name string
-	if _, err := pgx.ForEachRow(rows, []any{&rk, &name}, func() error {
-		roles[rk] = append(roles[rk], name)
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, h := range holders {
+		roles[sqlval.Deref(h.Key)] = append(roles[sqlval.Deref(h.Key)], h.Holder)
 	}
 	for k, v := range roles {
 		f.Set("role."+k, v...)
 	}
 	fns := s.hooks.Facts[el.TypeKey]
 	if len(fns) == 0 && len(s.hooks.ModuleFacts) > 0 {
-		var module string
-		if err := tx.QueryRow(ctx, "select module from element_types where id = $1", el.TypeID).Scan(&module); err == nil {
+		if module, err := processsql.New(tx).ElementTypeModule(ctx, el.TypeID); err == nil {
 			fns = s.hooks.ModuleFacts[module]
 		}
 	}
@@ -122,32 +113,19 @@ func (s *Service) StartProcess(ctx context.Context, tx pgx.Tx, actor Actor, el *
 	if _, err := s.ActivateDue(ctx, tx); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `
-		select p.id, p.name, p.applies_when, v.id, v.number
-		from process_definitions p
-		join process_versions v on v.tenant_id = p.tenant_id and v.process_id = p.id and v.status = 'published'
-		where p.type_id = $1 and not p.archived
-		order by p.priority, p.key`, el.TypeID)
+	rows, err := processsql.New(tx).PublishedProcessCandidates(ctx, el.TypeID)
 	if err != nil {
 		return nil, err
 	}
-	type cand struct {
-		id, name, when, versionID string
-		number                    int
-	}
-	cands, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (cand, error) {
-		var c cand
-		err := r.Scan(&c.id, &c.name, &c.when, &c.versionID, &c.number)
-		return c, err
-	})
-	if err != nil {
-		return nil, err
+	cands := make([]variantCand, len(rows))
+	for i, r := range rows {
+		cands[i] = newProcessCandidate(r)
 	}
 	if len(cands) == 0 {
 		return el, nil
 	}
 	lf := &lazyFacts{s: s, el: el}
-	var chosen *cand
+	var chosen *variantCand
 	for i, c := range cands {
 		if c.when == "" {
 			chosen = &cands[i]
@@ -181,8 +159,8 @@ func (s *Service) StartProcess(ctx context.Context, tx pgx.Tx, actor Actor, el *
 	if !ok {
 		return nil, invalid("process", "il processo %q non ha una fase iniziale valida", chosen.name)
 	}
-	if _, err := tx.Exec(ctx, `update elements set process_version_id = $2, state_id = $3 where id = $1`,
-		el.ID, chosen.versionID, initial.ID); err != nil {
+	if err := processsql.New(tx).SetElementProcess(ctx, processsql.SetElementProcessParams{
+		ID: el.ID, VersionID: chosen.versionID, StateID: initial.ID}); err != nil {
 		return nil, err
 	}
 	el.ProcessVersionID, el.StateID, el.State, el.StateCategory = &chosen.versionID, &initial.ID, initial.Name, initial.Category
@@ -454,7 +432,8 @@ func (s *Service) runAction(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 	case "assign_role":
 		groupID := ""
 		if a.Group != "" {
-			err := tx.QueryRow(ctx, "select id from groups where lower(name) = lower($1)", a.Group).Scan(&groupID)
+			var err error
+			groupID, err = processsql.New(tx).GroupIDByName(ctx, a.Group)
 			if errors.Is(err, pgx.ErrNoRows) {
 				// Il gruppo è stato rinominato o archiviato dopo la pubblicazione: si segnala nella storia.
 				return "gruppo " + a.Group + " non trovato", nil
