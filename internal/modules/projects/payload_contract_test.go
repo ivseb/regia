@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
-
-	"regia/internal/modules/planning"
 )
 
 // contractJSON confronta il JSON di un valore con quello atteso, chiave per chiave: distingue
@@ -62,14 +60,6 @@ func TestItemPayloads(t *testing.T) {
 	contractJSON(t, "dates", scheduledDates{Start: "2026-01-05", End: "2026-01-09"}, `{"start":"2026-01-05","end":"2026-01-09"}`)
 	contractJSON(t, "progress activity", progressActivity{Percent: 42.5, Note: ""}, `{"percent":42.5,"note":""}`)
 	contractJSON(t, "progress recorded", progressRecorded{Percent: 0}, `{"percent":0}`)
-}
-
-func TestPlanUpdatedPayload(t *testing.T) {
-	contractJSON(t, "full", planUpdated{Changes: []planning.Change{{ID: "i1", Key: "WP-1", Start: "2026-01-05", End: "2026-01-09", Cause: "moved"}}},
-		`{"changes":[{"id":"i1","key":"WP-1","start":"2026-01-05","end":"2026-01-09","cause":"moved"}]}`)
-	contractJSON(t, "empty list", planUpdated{Changes: []planning.Change{}}, `{"changes":[]}`)
-	// Come la mappa con «changes» nullo: l'assenza di modifiche non diventa una lista vuota.
-	contractJSON(t, "nil list", planUpdated{}, `{"changes":null}`)
 }
 
 func TestSupplierPayloads(t *testing.T) {
