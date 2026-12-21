@@ -79,6 +79,8 @@ REGIA_LOG_FORMAT = "json"
 REGIA_SESSION_TTL = "30m"
 REGIA_DEV = true
 REGIA_SMTP_PORT = 465
+REGIA_DB_LOCK_TIMEOUT = "3s"
+REGIA_DB_POOL_SIZE = 8
 REGIA_TRUSTED_PROXIES = ["127.0.0.1","::1"]
 REGIA_MEMBER_PASSWORD_FILE = "missing"
 `)
@@ -86,6 +88,9 @@ REGIA_MEMBER_PASSWORD_FILE = "missing"
 	c, src, err := loadTest(vars, "--config", path, "--http", ":8300", "--dev=false")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if c.Database.LockTimeout != 3*time.Second || c.Database.PoolSize != 8 {
+		t.Fatal("parametri del pool non letti dal file")
 	}
 	if c.Dev || c.HTTPAddr != ":8300" || c.LogFormat != "text" || c.SessionTTL != 30*time.Minute || c.Collab.SMTPPort != 465 || len(c.TrustedProxies) != 2 ||
 		c.MemberPassword != "synthetic" || !strings.HasSuffix(c.Backup.Dir, "fromfile/backups") {

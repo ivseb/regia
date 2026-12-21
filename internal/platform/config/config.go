@@ -17,6 +17,7 @@ type Config struct {
 	DatabaseURL       string `env:"DATABASE_URL" area:"Database" secret:"true" required:"con PostgreSQL esterno" desc:"Connessione del proprietario per migrazioni e backup. Se omessa, usa PostgreSQL incluso."`
 	AppDatabaseURL    string `env:"REGIA_APP_DATABASE_URL" area:"Database" secret:"true" required:"con DATABASE_URL" desc:"Connessione applicativa senza BYPASSRLS."`
 	PGBinDir          string `env:"REGIA_PG_BIN" area:"Database" flag:"pg-bin" desc:"Cartella dei binari PostgreSQL. Se omessa, cerca nel pacchetto e nel PATH."`
+	Database          Database
 	PGTest            PGTest
 	Backup            Backup
 	TrustedProxies    []netip.Prefix `env:"REGIA_TRUSTED_PROXIES" area:"Sicurezza" desc:"IP o reti CIDR fidati per X-Forwarded-For, separati da spazi o virgole."`

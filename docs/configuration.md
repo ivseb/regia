@@ -51,6 +51,13 @@ Non impostare sia il valore sia la variante `_FILE` nella stessa fonte. La varia
 | `DATABASE_URL` | `—` | con PostgreSQL esterno | sì, `DATABASE_URL_FILE` | Connessione del proprietario per migrazioni e backup. Se omessa, usa PostgreSQL incluso. |
 | `REGIA_APP_DATABASE_URL` | `—` | con DATABASE_URL | sì, `REGIA_APP_DATABASE_URL_FILE` | Connessione applicativa senza BYPASSRLS. |
 | `REGIA_PG_BIN` (`--pg-bin`) | `—` | no | no | Cartella dei binari PostgreSQL. Se omessa, cerca nel pacchetto e nel PATH. |
+| `REGIA_DB_POOL_SIZE` | `0` | no | no | Massimo di connessioni applicative per replica. Zero conserva il valore di pgx o dell’URL. |
+| `REGIA_DB_OWNER_POOL_SIZE` | `4` | no | no | Massimo di connessioni di piattaforma per replica. |
+| `REGIA_DB_ACQUIRE_TIMEOUT` | `0s` | no | no | Tempo massimo per ottenere una connessione dal pool. Zero usa la scadenza del chiamante. |
+| `REGIA_DB_CONNECT_TIMEOUT` | `0s` | no | no | Tempo massimo di connessione. Zero conserva il valore del driver o dell’URL. |
+| `REGIA_DB_LOCK_TIMEOUT` | `0s` | no | no | Attesa massima per ciascun blocco. Zero conserva il valore del server o dell’URL. |
+| `REGIA_DB_STATEMENT_TIMEOUT` | `15s` | no | no | Tempo massimo per istruzione, escluso il corpo delle migrazioni. Zero disattiva il limite. |
+| `REGIA_DB_IDLE_TRANSACTION_TIMEOUT` | `30s` | no | no | Inattività massima in transazione. Zero disattiva il limite. |
 | `REGIA_PG_TEST_NOFSYNC` | `0` | no | no | Solo ambiente di prova. Con 1 disabilita fsync nel database incluso. Pericoloso con dati reali. |
 | `REGIA_BACKUP_DIR` | `<data>/backups` | no | no | Cartella dei backup automatici e periodici. |
 | `REGIA_BACKUP_BEFORE_MIGRATE` | `true` | no | no | Salva un backup prima di migrare un database già popolato. |

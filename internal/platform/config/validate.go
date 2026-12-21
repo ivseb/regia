@@ -41,7 +41,7 @@ func (c Config) validate() error {
 			p.check(err == nil, dsn.name, "dsn")
 		}
 	}
-	return errors.Join(errors.Join(p...), c.Collab.validate(), c.OIDC.validate(), c.validateIntegrations())
+	return errors.Join(errors.Join(p...), c.Database.validate(), c.Collab.validate(), c.OIDC.validate(), c.validateIntegrations())
 }
 
 func (c Collab) validate() error {
