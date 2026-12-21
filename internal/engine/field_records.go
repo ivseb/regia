@@ -132,7 +132,7 @@ type fieldReorderAudit struct {
 // assocWrite raccoglie ciò che serve a salvare l'associazione di un campo a un tipo.
 type assocWrite struct {
 	id, typeID, fieldID string
-	ordinal             int
+	ordinal             int32
 	until, section      string
 }
 
@@ -142,10 +142,10 @@ func (w assocWrite) save(ctx context.Context, q *fieldsql.Queries, in AssocInput
 	case isNew:
 		return q.InsertTypeField(ctx, fieldsql.InsertTypeFieldParams{ID: db.NewID(), TypeID: w.typeID, FieldID: w.fieldID,
 			Required: in.Required, RequiredFrom: in.RequiredFrom, VisibleWhen: in.VisibleWhen, Section: w.section,
-			Ordinal: int32(w.ordinal), EditableUntil: w.until})
+			Ordinal: w.ordinal, EditableUntil: w.until})
 	case in.Ordinal != nil:
 		return q.UpdateTypeFieldWithOrdinal(ctx, fieldsql.UpdateTypeFieldWithOrdinalParams{ID: w.id, Required: in.Required,
-			RequiredFrom: in.RequiredFrom, VisibleWhen: in.VisibleWhen, Section: w.section, Ordinal: int32(w.ordinal), EditableUntil: w.until})
+			RequiredFrom: in.RequiredFrom, VisibleWhen: in.VisibleWhen, Section: w.section, Ordinal: w.ordinal, EditableUntil: w.until})
 	}
 	return q.UpdateTypeFieldRules(ctx, fieldsql.UpdateTypeFieldRulesParams{ID: w.id, Required: in.Required,
 		RequiredFrom: in.RequiredFrom, VisibleWhen: in.VisibleWhen, Section: w.section, EditableUntil: w.until})

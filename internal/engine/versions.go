@@ -610,7 +610,7 @@ func (s *Service) InForceSet(ctx context.Context, tx pgx.Tx, actor Actor, ref st
 		return nil, err
 	}
 	q := elementsql.New(tx)
-	ver, err := q.LockVersionByNumber(ctx, elementsql.LockVersionByNumberParams{ProcessID: id, Number: int32(number)})
+	ver, err := lockVersionByNumber(ctx, q, id, number)
 	vid, status, to := ver.ID, ver.Status, ver.EffectiveTo
 	var from time.Time
 	if ver.EffectiveFrom != nil {
@@ -763,19 +763,13 @@ func (s *Service) CreateGuide(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 		return nil, err
 	}
 	q := elementsql.New(tx)
-	pos := 0
-	if in.Position != nil {
-		pos = *in.Position
-	} else {
-		next, err := q.NextGuidePosition(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		pos = int(next)
+	pos, err := guidePosition(ctx, q, id, in.Position)
+	if err != nil {
+		return nil, err
 	}
-	g := &Guide{Phase: in.Phase, Kind: in.Kind, Title: in.Title, Target: in.Target, Position: pos}
+	g := &Guide{Phase: in.Phase, Kind: in.Kind, Title: in.Title, Target: in.Target, Position: int(pos)}
 	if g.ID, err = q.InsertGuide(ctx, elementsql.InsertGuideParams{ProcessID: id, Phase: in.Phase, Kind: in.Kind, Title: in.Title,
-		Target: in.Target, Position: int32(pos), MemberID: sqlval.OptionalString(actor.MemberID)}); err != nil {
+		Target: in.Target, Position: pos, MemberID: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	return g, auditProcess(ctx, tx, actor, "process.guide.add", id, map[string]any{"guide": g.ID, "kind": g.Kind})
@@ -793,8 +787,12 @@ func (s *Service) UpdateGuide(ctx context.Context, tx pgx.Tx, actor Actor, ref, 
 	if err := in.check(ctx, tx, id); err != nil {
 		return nil, err
 	}
+	position, err := optionalInt32(in.Position)
+	if err != nil {
+		return nil, err
+	}
 	row, err := elementsql.New(tx).UpdateGuide(ctx, elementsql.UpdateGuideParams{ProcessID: id, GuideID: guideID, Phase: in.Phase,
-		Kind: in.Kind, Title: in.Title, Target: in.Target, Position: optionalInt32(in.Position)})
+		Kind: in.Kind, Title: in.Title, Target: in.Target, Position: position})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}

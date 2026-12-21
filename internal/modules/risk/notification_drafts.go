@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/risk/internal/incidentsql"
+	"regia/internal/platform/sqlval"
 )
 
 // Storia delle bozze delle notifiche normative (migrazione 0088). La bozza
@@ -124,7 +125,11 @@ func hasDraftVersions(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
 }
 
 func (s *Service) versions(ctx context.Context, tx pgx.Tx, notificationID string, only int) ([]DraftVersion, error) {
-	rows, err := incidentsql.New(tx).DraftVersions(ctx, incidentsql.DraftVersionsParams{NotificationID: notificationID, VersionOnly: int32(only)})
+	versionOnly, err := sqlval.Int32(only)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := incidentsql.New(tx).DraftVersions(ctx, incidentsql.DraftVersionsParams{NotificationID: notificationID, VersionOnly: versionOnly})
 	if err != nil {
 		return nil, err
 	}

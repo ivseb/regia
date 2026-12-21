@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine/internal/elementsql"
+	"regia/internal/engine/internal/fieldsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -53,11 +54,29 @@ func writeElementContent(ctx context.Context, tx pgx.Tx, id, memberID, title, bo
 		ID: id, Title: title, BodyText: body, Fields: raw, MemberID: sqlval.OptionalString(memberID)})
 }
 
-// optionalInt32 passa un intero facoltativo alle query: assente resta NULL.
-func optionalInt32(p *int) *int32 {
+// optionalInt32 passa un intero facoltativo alle query: assente resta NULL, fuori intervallo è un errore.
+func optionalInt32(p *int) (*int32, error) {
 	if p == nil {
-		return nil
+		return nil, nil
 	}
-	v := int32(*p)
-	return &v
+	v, err := sqlval.Int32(*p)
+	if err != nil {
+		return nil, err
+	}
+	return &v, nil
+}
+
+// valueParams prepara le righe dell'indice dei valori; una lista con più di 32767 valori non entra
+// nella colonna smallint dell'ordine.
+func valueParams(elementID string, rows []valueRow) ([]fieldsql.InsertElementValueParams, error) {
+	params := make([]fieldsql.InsertElementValueParams, len(rows))
+	for i, r := range rows {
+		ord, err := sqlval.Int16(r.ord)
+		if err != nil {
+			return nil, err
+		}
+		params[i] = fieldsql.InsertElementValueParams{ElementID: elementID, FieldID: r.fieldID, Ord: ord,
+			VText: r.text, VNum: r.num, VTs: r.ts, VRef: r.ref}
+	}
+	return params, nil
 }

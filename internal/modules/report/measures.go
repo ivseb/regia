@@ -142,6 +142,15 @@ func pNum(p map[string]any, k string, def float64) float64 {
 	return def
 }
 
+// pDays legge il parametro «days» (almeno 1) e rifiuta i valori che non entrano in un intero a 32 bit.
+func pDays(raw float64) (int32, error) {
+	d := math.Max(1, raw)
+	if !(d <= math.MaxInt32) {
+		return 0, fmt.Errorf("days: %v fuori dall'intervallo ammesso", d)
+	}
+	return int32(d), nil
+}
+
 // PList legge un elenco di valori: un array o un testo separato da virgole.
 func PList(p map[string]any, k string) []string {
 	var out []string
@@ -345,9 +354,13 @@ func measureRequirementCells(ctx context.Context, tx pgx.Tx, env MeasureEnv, p m
 
 func measureProductionReleases(ctx context.Context, tx pgx.Tx, env MeasureEnv, p map[string]any) (MeasureResult, error) {
 	from, to := env.periodBounds()
+	days, err := pDays(pNum(p, "days", 30))
+	if err != nil {
+		return MeasureResult{}, err
+	}
 	// Con «incidente» il rilascio conta solo se l'incidente è collegato o nato, causato dal change, entro i giorni indicati.
 	n, err := reportsql.New(tx).CountProductionReleases(ctx, reportsql.CountProductionReleasesParams{FromAt: from, ToAt: to,
-		WithIncident: pBool(p, "with_incident"), Days: int32(math.Max(1, pNum(p, "days", 30)))})
+		WithIncident: pBool(p, "with_incident"), Days: days})
 	return MeasureResult{Count: n}, err
 }
 
@@ -369,7 +382,10 @@ func measureApplications(ctx context.Context, tx pgx.Tx, _ MeasureEnv, p map[str
 	if pBool(p, "with_review") {
 		review = pStr(p, "review_type")
 	}
-	n, err := reportsql.New(tx).CountApplications(ctx, reportsql.CountApplicationsParams{Criticality: crit, ReviewType: review,
-		Days: int32(math.Max(1, pNum(p, "days", 365)))})
+	days, err := pDays(pNum(p, "days", 365))
+	if err != nil {
+		return MeasureResult{}, err
+	}
+	n, err := reportsql.New(tx).CountApplications(ctx, reportsql.CountApplicationsParams{Criticality: crit, ReviewType: review, Days: days})
 	return MeasureResult{Count: n}, err
 }

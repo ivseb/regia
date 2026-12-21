@@ -647,8 +647,7 @@ func (s *Service) SaveScheme(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	def, _ := json.Marshal(schemeDef{Criteria: sc.Criteria, When: sc.When, Stages: sc.Stages})
-	id, err := risksql.New(tx).UpsertScheme(ctx, risksql.UpsertSchemeParams{ID: db.NewID(), Key: sc.Key, Name: sc.Name, OutcomeName: sc.OutcomeName,
-		Reference: sc.Reference, Description: sc.Description, Active: sc.Active, Ordinal: int32(sc.Ordinal), Definition: def, UpdatedBy: optionalTrim(actor.MemberID)})
+	id, err := upsertScheme(ctx, tx, actor, sc, def)
 	if err != nil {
 		return nil, err
 	}

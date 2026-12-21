@@ -214,7 +214,7 @@ func (s *Service) VersionDefinition(ctx context.Context, tx pgx.Tx, actor Actor,
 	if err != nil {
 		return nil, err
 	}
-	vid, err := processsql.New(tx).ProcessVersionIDByNumber(ctx, processsql.ProcessVersionIDByNumberParams{ProcessID: id, Number: int32(number)})
+	vid, err := versionIDByNumber(ctx, processsql.New(tx), id, number)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
@@ -292,14 +292,12 @@ func (s *Service) CreateProcess(ctx context.Context, tx pgx.Tx, actor Actor, in 
 	if in.AppliesWhen != nil {
 		when = strings.TrimSpace(*in.AppliesWhen)
 	}
-	var priority int
-	if in.Priority != nil {
-		priority = *in.Priority
-	} else if priority, err = defaultPriority(ctx, tx, t.ID, when); err != nil {
+	priority, err := s.newProcessPriority(ctx, tx, t.ID, when, in.Priority)
+	if err != nil {
 		return nil, err
 	}
 	if err := processsql.New(tx).InsertProcessDefinition(ctx, processsql.InsertProcessDefinitionParams{ID: id, Key: in.Key, Name: name,
-		Description: desc, TypeID: t.ID, Priority: int32(priority), AppliesWhen: when, CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
+		Description: desc, TypeID: t.ID, Priority: priority, AppliesWhen: when, CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	if err := saveDraft(ctx, tx, actor, id, def, "Prima bozza"); err != nil {
@@ -357,10 +355,9 @@ func (s *Service) UpdateProcess(ctx context.Context, tx pgx.Tx, actor Actor, ref
 	if in.Priority != nil && *in.Priority < 0 {
 		return nil, invalidCode("validation.process.priority_negative", "priority", "la priorità è un numero intero, zero o positivo")
 	}
-	var priority *int32
-	if in.Priority != nil {
-		v := int32(*in.Priority)
-		priority = &v
+	priority, err := optionalInt32(in.Priority)
+	if err != nil {
+		return nil, err
 	}
 	if err := processsql.New(tx).UpdateProcessDefinition(ctx, processsql.UpdateProcessDefinitionParams{ID: id, Name: in.Name,
 		Description: in.Description, Priority: priority, AppliesWhen: in.AppliesWhen, Archived: in.Archived}); err != nil {
@@ -677,7 +674,7 @@ func (s *Service) migrationPlan(ctx context.Context, tx pgx.Tx, processID string
 	var err error
 	if in.ToVersion != 0 {
 		var byNumber processsql.ProcessVersionByNumberNotDraftRow
-		byNumber, err = q.ProcessVersionByNumberNotDraft(ctx, processsql.ProcessVersionByNumberNotDraftParams{ProcessID: processID, Number: int32(in.ToVersion)})
+		byNumber, err = versionNotDraftByNumber(ctx, q, processID, in.ToVersion)
 		to = processsql.PublishedVersionOfProcessRow(byNumber)
 	} else {
 		to, err = q.PublishedVersionOfProcess(ctx, processID)
@@ -693,9 +690,9 @@ func (s *Service) migrationPlan(ctx context.Context, tx pgx.Tx, processID string
 	if err != nil {
 		return nil, "", nil, err
 	}
-	from := make([]int32, len(in.FromVersions))
-	for i, v := range in.FromVersions {
-		from[i] = int32(v)
+	from, err := int32List(in.FromVersions)
+	if err != nil {
+		return nil, "", nil, err
 	}
 	rows, err := q.MigrationGroups(ctx, processsql.MigrationGroupsParams{ProcessID: processID, ToID: toID, FromVersions: from})
 	if err != nil {
@@ -889,7 +886,7 @@ func (s *Service) RestoreVersionToDraft(ctx context.Context, tx pgx.Tx, actor Ac
 		return nil, err
 	}
 	q := processsql.New(tx)
-	status, err := q.ProcessVersionStatus(ctx, processsql.ProcessVersionStatusParams{ProcessID: id, Number: int32(number)})
+	status, err := versionStatusByNumber(ctx, q, id, number)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound

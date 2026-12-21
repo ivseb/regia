@@ -617,10 +617,9 @@ func syncValues(ctx context.Context, tx pgx.Tx, elementID string, defs []FieldDe
 	if len(rows) == 0 {
 		return nil
 	}
-	params := make([]fieldsql.InsertElementValueParams, len(rows))
-	for i, r := range rows {
-		params[i] = fieldsql.InsertElementValueParams{ElementID: elementID, FieldID: r.fieldID, Ord: int16(r.ord),
-			VText: r.text, VNum: r.num, VTs: r.ts, VRef: r.ref}
+	params, err := valueParams(elementID, rows)
+	if err != nil {
+		return err
 	}
 	return q.InsertElementValue(ctx, params).Close()
 }

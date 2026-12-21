@@ -16,6 +16,7 @@ import (
 	"regia/internal/engine/internal/fieldsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Amministrazione dei campi personalizzati (Configurazione → Campi): definizioni, insiemi
@@ -912,15 +913,14 @@ func (s *Service) AssociateField(ctx context.Context, tx pgx.Tx, actor Actor, re
 			return nil, err
 		}
 	}
-	ordinal := 0
+	var ordinal int32
 	if in.Ordinal != nil {
-		ordinal = *in.Ordinal
+		ordinal, err = sqlval.Int32(*in.Ordinal)
 	} else if isNew {
-		next, err := q.NextTypeFieldOrdinal(ctx, t.ID)
-		if err != nil {
-			return nil, err
-		}
-		ordinal = int(next)
+		ordinal, err = q.NextTypeFieldOrdinal(ctx, t.ID)
+	}
+	if err != nil {
+		return nil, err
 	}
 	rules := assocWrite{id: assoc.ID, typeID: t.ID, fieldID: f.id, ordinal: ordinal, until: until, section: section}
 	if err := rules.save(ctx, q, in, isNew); err != nil {
