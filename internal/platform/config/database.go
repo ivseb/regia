@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"reflect"
-	"strconv"
 	"time"
 )
 
@@ -22,38 +21,11 @@ type Database struct {
 
 // DatabaseDefaults serve a chi apre i pool senza leggere l'ambiente, per esempio nelle prove.
 func DatabaseDefaults() Database {
-	defaults, err := loadDatabase(func(_ string, def string) string { return def })
-	if err != nil {
+	var defaults Database
+	if _, err := readFields(&defaults, func(string) (string, bool) { return "", false }, nil, nil); err != nil {
 		panic(err)
 	}
 	return defaults
-}
-
-func loadDatabase(read func(string, string) string) (Database, error) {
-	var d Database
-	var errs []error
-	v := reflect.ValueOf(&d).Elem()
-	for i := range v.NumField() {
-		field := v.Type().Field(i)
-		key := field.Tag.Get("env")
-		value := read(key, field.Tag.Get("default"))
-		if field.Type.Kind() == reflect.Int32 {
-			n, err := strconv.ParseInt(value, 10, 32)
-			if err != nil {
-				errs = append(errs, fmt.Errorf("%s richiede un numero intero", key))
-				continue
-			}
-			v.Field(i).SetInt(n)
-			continue
-		}
-		duration, err := time.ParseDuration(value)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("%s richiede una durata", key))
-			continue
-		}
-		v.Field(i).SetInt(int64(duration))
-	}
-	return d, errors.Join(append(errs, d.validate())...)
 }
 
 func (d Database) validate() error {

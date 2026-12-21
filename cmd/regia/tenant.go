@@ -50,7 +50,7 @@ func cmdTenant(ctx context.Context, args []string) error {
 
 	// La password non passa mai dalla riga di comando (finirebbe nella history):
 	// variabile d'ambiente per gli script, altrimenti richiesta a terminale.
-	pw := os.Getenv("REGIA_ADMIN_PASSWORD")
+	pw := cfg.AdminPassword
 	in := tenant.CreateInput{Slug: *slug, Name: *name, AdminEmail: *email, AdminName: *adminName, BaseCurrency: strings.ToUpper(*currency), Language: *language,
 		Provision: api.Provisioners(), Company: *company}
 	in.AdminPassword = pw

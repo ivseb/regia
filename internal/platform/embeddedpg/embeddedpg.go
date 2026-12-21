@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/platform/config"
 )
 
 const (
@@ -150,7 +152,7 @@ func (s *Server) Start(ctx context.Context) error {
 	}
 	// Solo per i test e l'e2e: senza scritture sincrone su disco le prove vanno circa il 25% più
 	// veloci, ma un arresto improvviso può corrompere i dati. Mai in produzione.
-	if os.Getenv(EnvNoFsync) == "1" {
+	if config.TestNoFsync() {
 		s.log.Warn("Postgres incluso senza fsync: solo per i test, i dati non sono al sicuro", "variable", EnvNoFsync)
 		args = append(args, "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off")
 	}

@@ -20,10 +20,6 @@ func cmdBench(ctx context.Context, args []string) error {
 	if len(args) == 0 {
 		return usage
 	}
-	pw := os.Getenv("REGIA_ADMIN_PASSWORD")
-	if pw == "" {
-		return errors.New("imposta REGIA_ADMIN_PASSWORD (password dell'amministratore del tenant di prova)")
-	}
 	switch args[0] {
 	case "seed":
 		fs := flag.NewFlagSet("bench seed", flag.ContinueOnError)
@@ -37,6 +33,9 @@ func cmdBench(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
+		if cfg.AdminPassword == "" {
+			return errors.New("imposta REGIA_ADMIN_PASSWORD per il tenant di prova")
+		}
 		log := newLogger(cfg)
 		rt, err := start(ctx, cfg, log)
 		if err != nil {
@@ -44,7 +43,7 @@ func cmdBench(ctx context.Context, args []string) error {
 		}
 		defer rt.close()
 		t0 := time.Now()
-		if err := bench.Seed(ctx, rt.db, bench.SeedOptions{Profiles: *profiles, Slug: *slug, Elements: *n, Members: *members, Password: pw, Batch: *batch, OnlyRequests: *onlyReq}, log); err != nil {
+		if err := bench.Seed(ctx, rt.db, bench.SeedOptions{Profiles: *profiles, Slug: *slug, Elements: *n, Members: *members, Password: cfg.AdminPassword, Batch: *batch, OnlyRequests: *onlyReq}, log); err != nil {
 			return err
 		}
 		fmt.Printf("Caricati %d elementi in %s\n", *n, time.Since(t0).Round(time.Second))
@@ -61,10 +60,14 @@ func cmdBench(ctx context.Context, args []string) error {
 		pid := fs.Int("pid", 0, "pid del server, per misurarne la memoria")
 		onlyReq := fs.Bool("only-requests", false, "tenant con sole business request (niente scenari dei moduli)")
 		only := fs.String("only", "", "solo gli scenari che contengono queste parole, separate da virgola")
-		if err := fs.Parse(args[1:]); err != nil {
+		cfg, err := config.Load(fs, args[1:])
+		if err != nil {
 			return err
 		}
-		rep, err := bench.Load(ctx, bench.LoadOptions{Profiles: *profiles, Pause: *pause, BaseURL: *base, Email: "admin@" + *slug + ".test", Password: pw,
+		if cfg.AdminPassword == "" {
+			return errors.New("imposta REGIA_ADMIN_PASSWORD per il tenant di prova")
+		}
+		rep, err := bench.Load(ctx, bench.LoadOptions{Profiles: *profiles, Pause: *pause, BaseURL: *base, Email: "admin@" + *slug + ".test", Password: cfg.AdminPassword,
 			Duration: *dur, Concurrency: *conc, Elements: *n, PID: *pid, OnlyRequests: *onlyReq, Only: splitList(*only)})
 		if err != nil {
 			return err

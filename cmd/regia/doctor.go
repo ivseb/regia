@@ -27,10 +27,7 @@ func cmdDoctor(ctx context.Context, args []string) error {
 	}
 	// I messaggi di avvio di Postgres non servono qui: solo gli errori.
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
-	bs, err := config.BackupSettings(cfg.DataDir)
-	if err != nil {
-		return err
-	}
+	bs := cfg.Backup
 	r := &doctor.Report{}
 	fmt.Printf("regia %s (%s): controllo di %s\n\n", version, commit, cfg.DataDir)
 	doctor.DataDir(r, cfg.DataDir)

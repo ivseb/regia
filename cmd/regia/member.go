@@ -5,7 +5,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"os"
 	"strings"
 
 	"regia/internal/platform/config"
@@ -34,7 +33,7 @@ func cmdMember(ctx context.Context, args []string) error {
 	}
 	defer rt.close()
 	in := tenant.MemberInput{TenantSlug: *slug, Email: *email, Name: *name, MemberType: *typ,
-		Roles: splitList(*roles), Groups: splitList(*groups), Units: splitList(*units), Password: os.Getenv("REGIA_MEMBER_PASSWORD")}
+		Roles: splitList(*roles), Groups: splitList(*groups), Units: splitList(*units), Password: cfg.MemberPassword}
 	id, err := tenant.AddMember(ctx, rt.db, in)
 	if err != nil && in.Password == "" && strings.Contains(err.Error(), "password") {
 		if in.Password, err = askPassword(); err != nil {
