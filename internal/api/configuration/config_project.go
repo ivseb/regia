@@ -1,0 +1,369 @@
+package configuration
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	pgx "github.com/jackc/pgx/v5"
+
+	setuphttp "regia/internal/api/setup"
+	"regia/internal/api/shared"
+	"regia/internal/engine"
+	"regia/internal/engine/approval"
+	"regia/internal/modules/devsecops"
+	"regia/internal/modules/docplan"
+	"regia/internal/modules/governance"
+	"regia/internal/modules/projects"
+	"regia/internal/modules/report"
+	"regia/internal/modules/setup"
+	"regia/internal/platform/auth"
+)
+
+func (s *Server) projectConfigRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/settings/project", shared.InTenant(s.projectConfig))
+	mux.HandleFunc("GET /api/v1/settings/contents", shared.InTenant(s.configContents))
+}
+
+type projectReview struct {
+	Key       string `json:"key"`
+	Name      string `json:"name"`
+	Scope     string `json:"scope"` // project | work_package
+	Mandatory bool   `json:"mandatory"`
+	Team      string `json:"team"`
+	Template  string `json:"template"`
+	CanEdit   bool   `json:"can_edit"`
+}
+
+type projectBody struct {
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
+	KindName string   `json:"kind_name"`
+	Where    []string `json:"where"` // gate | change_request
+	ByKind   bool     `json:"by_kind"`
+	Bookable bool     `json:"bookable"`
+	// FromModel: il modello d'avvio che ha portato l'organo (vuoto = creato a mano o prima del registro).
+	FromModel string `json:"from_model"`
+}
+
+type projectDocs struct {
+	Rows      []docplan.Row `json:"rows"`
+	GateMode  string        `json:"gate_mode"`
+	FromModel string        `json:"from_model"`
+}
+
+type projectView struct {
+	DefaultTemplate string                   `json:"default_template"`
+	AutoFromRequest bool                     `json:"auto_from_request"`
+	ToleranceDays   int                      `json:"tolerance_days"`
+	TolerancePct    float64                  `json:"tolerance_budget_pct"`
+	Templates       []projects.PlanTemplate  `json:"templates"`
+	Roles           []projects.RoleRef       `json:"roles"` // ruoli del progetto: chiave → nome, per autori e approvatori dei documenti
+	Gate            []*approval.PolicyDetail `json:"gate"`  // «Cancello di fase» e «Change request» del progetto
+	Documents       projectDocs              `json:"documents"`
+	Reviews         []projectReview          `json:"reviews"`
+	ReviewsFrom     string                   `json:"reviews_from_model"`
+	Bodies          []projectBody            `json:"bodies"`
+	Report          report.Settings          `json:"report"`
+	Models          []string                 `json:"models"` // modelli d'avvio applicati
+}
+
+func (s *Server) projectConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*projectView, error) {
+		ctx, a := r.Context(), shared.ActorOf(r, p)
+		if !a.Has("element.read") {
+			return nil, engine.ErrForbidden
+		}
+		out := &projectView{Templates: []projects.PlanTemplate{}, Roles: []projects.RoleRef{}, Gate: []*approval.PolicyDetail{}, Reviews: []projectReview{},
+			Bodies: []projectBody{}, Documents: projectDocs{Rows: []docplan.Row{}}, Models: []string{}}
+		if s.Projects != nil {
+			st, err := s.Projects.SettingsFor(ctx, tx, a)
+			if err != nil {
+				return nil, err
+			}
+			out.Roles = st.AvailableRoles
+			out.DefaultTemplate, out.AutoFromRequest, out.ToleranceDays, out.TolerancePct = st.DefaultTemplate, st.AutoFromRequest, st.ToleranceDays, st.ToleranceBudgetPct
+			tpls, err := s.Projects.PlanTemplates(ctx, tx, a)
+			if err != nil {
+				return nil, err
+			}
+			for _, t := range tpls {
+				if !t.Archived {
+					out.Templates = append(out.Templates, t)
+				}
+			}
+		}
+		models, err := appliedModels(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		out.Models = models
+		if s.Approvals != nil {
+			for _, area := range []string{approval.AreaProjectGate, approval.AreaChangeRequest} {
+				list, err := s.Approvals.Policies(ctx, tx, a, approval.PolicyFilter{Area: area})
+				if err != nil {
+					return nil, err
+				}
+				for _, sum := range list {
+					if sum.Area != area {
+						continue
+					}
+					d, err := s.Approvals.PolicyByID(ctx, tx, a, sum.ID)
+					if err != nil {
+						return nil, err
+					}
+					out.Gate = append(out.Gate, d)
+				}
+			}
+		}
+		if s.DocumentPlan != nil {
+			pk, err := s.DocumentPlan.Config(ctx, tx, a)
+			if err != nil {
+				return nil, err
+			}
+			for _, row := range pk.Rows {
+				if !row.Archived {
+					out.Documents.Rows = append(out.Documents.Rows, row)
+				}
+			}
+			if pk.Settings != nil {
+				out.Documents.GateMode = pk.Settings.GateMode
+			}
+			if slices.Contains(models, "regulated_sdlc") && len(out.Documents.Rows) > 0 {
+				out.Documents.FromModel = "regulated_sdlc"
+			}
+		}
+		if s.Reviews != nil {
+			types, err := s.Reviews.Types(ctx, tx, a)
+			if err != nil {
+				return nil, err
+			}
+			for _, t := range types {
+				if t.Archived || (t.Scope != "project" && t.Scope != "work_package") {
+					continue
+				}
+				tpl := ""
+				if t.Template != nil {
+					tpl = *t.Template
+				}
+				out.Reviews = append(out.Reviews, projectReview{Key: t.Key, Name: t.Name, Scope: t.Scope, Mandatory: t.Mandatory, Team: t.Unit, Template: tpl, CanEdit: t.CanEdit})
+			}
+			switch {
+			case slices.Contains(models, "regulated_sdlc") && len(out.Reviews) > 0:
+				out.ReviewsFrom = "regulated_sdlc"
+			case slices.Contains(models, "lean_demand") && len(out.Reviews) > 0:
+				out.ReviewsFrom = "lean_demand"
+			}
+		}
+		if s.Report != nil {
+			if out.Report, err = s.Report.Settings(ctx, tx, a); err != nil {
+				return nil, err
+			}
+		}
+		if s.GovernanceService != nil {
+			if out.Bodies, err = s.projectBodies(ctx, tx, a, out.Gate); err != nil {
+				return nil, err
+			}
+		}
+		return out, nil
+	})
+}
+
+// appliedModels: le chiavi dei modelli d'avvio applicati, in ordine di applicazione.
+func appliedModels(ctx context.Context, tx pgx.Tx) ([]string, error) {
+	keys, err := setup.AppliedModelKeysByDate(ctx, tx)
+	if keys == nil {
+		keys = []string{}
+	}
+	return keys, err
+}
+
+// projectBodies: gli organi che le regole del cancello e delle change request nominano, per id o per tipo.
+func (s *Server) projectBodies(ctx context.Context, tx pgx.Tx, a engine.Actor, gate []*approval.PolicyDetail) ([]projectBody, error) {
+	bodies, err := s.GovernanceService.Bodies(ctx, tx, a, false)
+	if err != nil {
+		return nil, err
+	}
+	origin, err := bodyOrigins(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	out := []projectBody{}
+	idx := map[string]int{}
+	add := func(b governance.Body, where string, byKind bool) {
+		i, ok := idx[b.ID]
+		if !ok {
+			i = len(out)
+			idx[b.ID] = i
+			out = append(out, projectBody{ID: b.ID, Name: b.Name, KindName: b.KindName, Where: []string{}, ByKind: byKind, Bookable: b.Bookable, FromModel: origin[b.Name]})
+		}
+		if !slices.Contains(out[i].Where, where) {
+			out[i].Where = append(out[i].Where, where)
+		}
+	}
+	for _, d := range gate {
+		where := "gate"
+		if d.Area == approval.AreaChangeRequest {
+			where = "change_request"
+		}
+		for _, rule := range d.Rules.Rules {
+			for _, st := range rule.Steps {
+				for _, ap := range st.Approvers {
+					if ap.Body == "" {
+						continue
+					}
+					for _, b := range bodies {
+						if b.ID == ap.Body {
+							add(b, where, false)
+							break
+						}
+					}
+					if !engine.IsUUID(ap.Body) {
+						// Per tipo: decide il primo organo non archiviato di quel tipo.
+						for _, b := range bodies {
+							if b.Kind == ap.Body {
+								add(b, where, true)
+								break
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+// bodyOrigins: nome dell'organo → modello d'avvio che lo ha portato (dal registro delle applicazioni).
+func bodyOrigins(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
+	byKey, err := setup.BodyModels(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, m := range setuphttp.SetupCatalogItem {
+		for _, b := range m.Bodies {
+			if model, ok := byKey[b.Key]; ok {
+				out[b.It], out[b.En] = model, model
+			}
+		}
+	}
+	return out, nil
+}
+
+// contenuto è una voce dell'indice: cosa è, dove sta e chi lo gestisce. Il filtro per parole lo fa l'interfaccia,
+// che conosce anche le etichette tradotte («cancello» trova la regola dei cancelli di fase).
+type contenuto struct {
+	Kind    string `json:"kind"` // policy | phase | field | body | review | document | gate
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Context string `json:"context"` // il resto della frase: modello di piano, tipo, ambiente…
+	// Area: l'area della politica (chi.approva.area.*), per scriverne il nome.
+	Area string `json:"area,omitempty"`
+	// Hash: ancora nella pagina di arrivo, quando c'è.
+	Hash    string   `json:"hash,omitempty"`
+	CanEdit bool     `json:"can_edit"`
+	Owners  []string `json:"owners"`
+}
+
+func (s *Server) configContents(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+		ctx, a := r.Context(), shared.ActorOf(r, p)
+		if !a.Has("element.read") {
+			return nil, engine.ErrForbidden
+		}
+		items := []contenuto{}
+		admin := a.Has("tenant.admin")
+		if s.Approvals != nil {
+			list, err := s.Approvals.Policies(ctx, tx, a, approval.PolicyFilter{})
+			if err != nil {
+				return nil, err
+			}
+			for _, pol := range list {
+				owners := []string{}
+				for _, m := range pol.ManagedBy {
+					owners = append(owners, m.Name)
+				}
+				items = append(items, contenuto{Kind: "policy", ID: pol.ID, Name: pol.Name, Area: pol.Area, Context: pol.Stage, Hash: "chi-approva-" + pol.ID, CanEdit: pol.CanEdit, Owners: owners})
+			}
+		}
+		if s.Projects != nil {
+			tpls, err := s.Projects.PlanTemplates(ctx, tx, a)
+			if err != nil {
+				return nil, err
+			}
+			for _, t := range tpls {
+				if t.Archived {
+					continue
+				}
+				for _, ph := range t.Phases {
+					items = append(items, contenuto{Kind: "phase", ID: t.Key + "/" + ph.Name, Name: ph.Name, Context: t.Name, CanEdit: admin && !t.System, Owners: []string{}})
+				}
+			}
+		}
+		if s.DocumentPlan != nil {
+			pk, err := s.DocumentPlan.Config(ctx, tx, a)
+			if err != nil {
+				return nil, err
+			}
+			for _, row := range pk.Rows {
+				if !row.Archived {
+					items = append(items, contenuto{Kind: "document", ID: row.Key, Name: row.Name, Context: row.Phase, CanEdit: admin, Owners: []string{}})
+				}
+			}
+		}
+		fields, err := engine.CustomFieldNames(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		canFields := admin || a.Has("fields.admin")
+		for _, f := range fields {
+			items = append(items, contenuto{Kind: "field", ID: f.Key, Name: f.Name, CanEdit: canFields, Owners: []string{}})
+		}
+		if s.GovernanceService != nil {
+			bodies, err := s.GovernanceService.Bodies(ctx, tx, a, false)
+			if err != nil {
+				return nil, err
+			}
+			for _, b := range bodies {
+				owners, err := ownersOf(ctx, tx, "governance", "governance_body", b.ID)
+				if err != nil {
+					return nil, err
+				}
+				items = append(items, contenuto{Kind: "body", ID: b.ID, Name: b.Name, Context: b.KindName, CanEdit: b.CanEdit, Owners: owners})
+			}
+		}
+		if s.Reviews != nil {
+			types, err := s.Reviews.Types(ctx, tx, a)
+			if err != nil {
+				return nil, err
+			}
+			for _, t := range types {
+				if t.Archived {
+					continue
+				}
+				owners, err := ownersOf(ctx, tx, "reviews", "review_type", t.Key)
+				if err != nil {
+					return nil, err
+				}
+				items = append(items, contenuto{Kind: "review", ID: t.Key, Name: t.Name, Context: t.Scope, CanEdit: t.CanEdit, Owners: owners})
+			}
+		}
+		// Gate di rilascio per ambiente: la pagina è di chi amministra DevSecOps.
+		if admin || a.Has("devsecops.admin") {
+			gates, err := devsecops.GateEnvironments(ctx, tx)
+			if err != nil {
+				return nil, err
+			}
+			for _, g := range gates {
+				items = append(items, contenuto{Kind: "gate", ID: g.ID, Name: g.Environment, CanEdit: true, Owners: []string{}})
+			}
+		}
+		return map[string]any{"items": items}, nil
+	})
+}
+
+// ownersOf: i responsabili di un oggetto o di tutta l'area (incarichi di gestore), per nome.
+func ownersOf(ctx context.Context, tx pgx.Tx, area, kind, key string) ([]string, error) {
+	return engine.ConfigOwnerLabels(ctx, tx, area, kind, key)
+}

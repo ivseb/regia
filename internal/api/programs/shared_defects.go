@@ -1,0 +1,105 @@
+package programs
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"time"
+
+	pgx "github.com/jackc/pgx/v5"
+
+	collabhttp "regia/internal/api/collab"
+	"regia/internal/api/shared"
+	"regia/internal/engine"
+	"regia/internal/modules/collab"
+	"regia/internal/modules/programs"
+	"regia/internal/platform/auth"
+	"regia/internal/platform/db"
+)
+
+func (s *Server) defectRoutes(m *http.ServeMux) {
+	const base = "/api/v1/work/defects"
+	m.HandleFunc("GET "+base, s.SessionOnly(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+		shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) {
+			return programs.Defects(r.Context(), tx, shared.ActorOf(r, p))
+		})
+	}))
+	m.HandleFunc("POST "+base, s.SessionOnly(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+		var in programs.Report
+		if !shared.DecodeJSON(w, r, &in) {
+			return
+		}
+		shared.TenantJSON(s.State, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (map[string]string, error) {
+			id, err := programs.ReportDefect(r.Context(), tx, s.Engine, shared.ActorOf(r, p), in)
+			return map[string]string{"id": id}, err
+		})
+	}))
+	m.HandleFunc("POST "+base+"/{id}/updates", s.SessionOnly(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+		var in programs.Update
+		if !shared.DecodeJSON(w, r, &in) {
+			return
+		}
+		shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
+			return nil, programs.ChangeDefect(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
+		})
+	}))
+	m.HandleFunc("POST "+base+"/{id}/evidence", s.SessionOnly(s.uploadEvidence))
+	m.HandleFunc("GET "+base+"/evidence/{id}", s.SessionOnly(s.getEvidence))
+}
+
+func (s *Server) uploadEvidence(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	id := r.PathValue("id")
+	ctx := r.Context()
+	a := shared.ActorOf(r, p)
+	if s.Collab.Files == nil {
+		s.EngineError(w, r, engine.ErrNotFound)
+		return
+	}
+	err := s.DB.InTenant(ctx, p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error { return programs.MayAttach(ctx, tx, a, id) })
+	if err != nil {
+		s.EngineError(w, r, err)
+		return
+	}
+	limit := s.Collab.MaxUpload
+	r.Body = http.MaxBytesReader(w, r.Body, limit+(1<<20))
+	file, h, err := r.FormFile("file")
+	if err != nil {
+		(&collabhttp.Server{State: s.State}).UploadError(w, r, err, limit)
+		return
+	}
+	defer file.Close()
+	b, err := s.Collab.Files.Put(file, limit, h.Filename)
+	if err != nil {
+		(&collabhttp.Server{State: s.State}).UploadError(w, r, err, limit)
+		return
+	}
+	in := programs.Update{Action: "attach", File: collab.CleanName(h.Filename), Hash: b.SHA256, Reason: r.FormValue("reason")}
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) { return nil, programs.ChangeDefect(ctx, tx, a, id, in) })
+}
+
+func (s *Server) getEvidence(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	if s.Collab.Files == nil {
+		s.EngineError(w, r, engine.ErrNotFound)
+		return
+	}
+	var name, hash string
+	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		var e error
+		name, hash, e = programs.Evidence(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
+		return e
+	})
+	if err != nil {
+		s.EngineError(w, r, err)
+		return
+	}
+	f, err := s.Collab.Files.Open(hash)
+	if err != nil {
+		s.EngineError(w, r, engine.ErrNotFound)
+		return
+	}
+	defer f.Close()
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(name))
+	w.Header().Set("Cache-Control", "private, no-store")
+	http.ServeContent(w, r, name, time.Time{}, f)
+}

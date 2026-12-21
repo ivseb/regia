@@ -14,6 +14,9 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	scimhttp "regia/internal/api/scim"
+	"regia/internal/api/shared"
 )
 
 type routePolicy struct{ module, guard, perimeter string }
@@ -223,13 +226,13 @@ func registeredRoutes(t *testing.T, root fs.FS) map[string]routePolicy {
 						switch pattern {
 						case "GET /healthz":
 							guard = "public"
-						case "/api/", scimPrefix + "/":
+						case "/api/", scimhttp.ScimPrefix + "/":
 							guard = "not-found"
 						default:
 							t.Fatalf("%s: declare an explicit access guard for %s", path, pattern)
 						}
 					}
-					module := cmp.Or(moduleForRequest(verb, uri), "core")
+					module := cmp.Or(shared.ModuleForRequest(verb, uri), "core")
 					routes[pattern] = routePolicy{module, guard, routePerimeter(uri, guard)}
 				}
 			}
@@ -298,6 +301,19 @@ func (v routeValues) expand(expr ast.Expr) []string {
 
 func (src apiSource) guardName(expr ast.Expr) string {
 	name := src.imports.name(expr)
+	switch name {
+	case "s.SessionOnly":
+		return "s.sessionOnly"
+	case "s.PlatformAdmin":
+		return "s.platformAdmin"
+	}
+	if sel, ok := expr.(*ast.SelectorExpr); ok && sel.Sel.Name == "Spa" {
+		if p, ok := ast.Unparen(sel.X).(*ast.UnaryExpr); ok && p.Op == token.AND {
+			if lit, ok := p.X.(*ast.CompositeLit); ok && src.imports.name(lit.Type) == apiRoot+"/spa.Server" {
+				return "s.spa"
+			}
+		}
+	}
 	local, shared := strings.CutPrefix(name, "shared.")
 	if shared || path.Dir(src.path) == "shared" {
 		switch local {
@@ -336,9 +352,9 @@ func routePerimeter(path, guard string) string {
 		return "none"
 	case strings.HasSuffix(guard, "+internalOnly"):
 		return "tenant-internal"
-	case group(scimPrefix):
+	case group(scimhttp.ScimPrefix):
 		return "scim"
-	case path == MCPPath:
+	case path == shared.MCPPath:
 		return "mcp"
 	case group("/api/v1/supplier-portal"):
 		return "supplier"

@@ -1,0 +1,223 @@
+package portfolio
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	pgx "github.com/jackc/pgx/v5"
+
+	"regia/internal/api/shared"
+	"regia/internal/engine"
+	"regia/internal/engine/approval"
+	"regia/internal/modules/portfolio"
+	"regia/internal/platform/audit"
+	"regia/internal/platform/auth"
+	"regia/internal/platform/rbac"
+)
+
+// CloseValue chiude la verifica del beneficio quando l'approvazione si conclude (registrata in server.go).
+var CloseValue = portfolio.CloseValue
+
+type outcomeInput struct {
+	Action     string   `json:"action"`
+	Metric     string   `json:"metric"`
+	Unit       string   `json:"unit"`
+	Owner      string   `json:"owner"`
+	Source     string   `json:"source"`
+	Baseline   *float64 `json:"baseline"`
+	Target     *float64 `json:"target"`
+	Start      string   `json:"start"`
+	Revision   int      `json:"revision"`
+	Checkpoint int      `json:"checkpoint"`
+	Actual     *float64 `json:"actual"`
+	Evidence   string   `json:"evidence"`
+	Decision   string   `json:"decision"`
+}
+
+func (s *Server) outcome(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	ctx := r.Context()
+	a := shared.ActorOf(r, p)
+	write := r.Method == http.MethodPost
+	var in outcomeInput
+	if write && !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	shared.TenantJSON(s.State, w, r, p, !write, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if !a.Has(rbac.ElementRead) {
+			return nil, engine.ErrForbidden
+		}
+		el, err := s.Engine.Get(ctx, tx, a, r.PathValue("ref"))
+		if err != nil {
+			return nil, err
+		}
+		if el.TypeKey != "business_request" || el.Key == "" {
+			return nil, engine.ErrNotFound
+		}
+		if write {
+			if err = portfolio.LockRequest(ctx, tx, el.ID); err != nil {
+				return nil, err
+			}
+		}
+		sponsor, production, err := portfolio.SponsorAndProduction(ctx, tx, a.MemberID, el.ID)
+		if err != nil {
+			return nil, err
+		}
+		admin := a.Has(rbac.PortfolioAdmin) || engine.ActsAsAdmin(a)
+		rules, e := rbac.Governance(ctx, tx)
+		if e != nil {
+			return nil, e
+		}
+		if write {
+			if err = s.saveOutcome(ctx, tx, a, el, in, admin, sponsor, production, rules.Benefits); err != nil {
+				return nil, err
+			}
+		}
+		plan, err := portfolio.ValuePlanJSON(ctx, tx, el.ID, production, a.MemberID)
+		if err != nil {
+			return nil, err
+		}
+		var obj any
+		if len(plan) > 0 {
+			if err = json.Unmarshal(plan, &obj); err != nil {
+				return nil, err
+			}
+		}
+		return map[string]any{"plan": obj, "production": production, "created": el.CreatedAt, "can_plan": admin || sponsor, "formal": rules.Benefits, "office": engine.ActsAsAdmin(a), "can_decide": sponsor || engine.ActsAsAdmin(a), "admin": admin}, nil
+	})
+}
+
+func (s *Server) saveOutcome(ctx context.Context, tx pgx.Tx, a engine.Actor, el *engine.Element, in outcomeInput, admin, sponsor bool, prod *string, formal bool) error {
+	id := el.ID
+	for _, v := range []string{in.Metric, in.Unit, in.Source, in.Evidence, in.Decision} {
+		if len([]rune(v)) > 500 {
+			return engine.Invalid("value", "massimo 500 caratteri per campo")
+		}
+	}
+	if a.MemberID == "" {
+		return engine.ErrForbidden
+	}
+	switch in.Action {
+	case "plan":
+		if !admin && !sponsor {
+			return engine.ErrForbidden
+		}
+		if strings.TrimSpace(in.Metric) == "" || strings.TrimSpace(in.Unit) == "" || strings.TrimSpace(in.Source) == "" || !engine.IsUUID(in.Owner) || in.Baseline == nil || in.Target == nil || *in.Target == *in.Baseline {
+			return engine.Invalid("value", "specifica indicatore, fonte, responsabile e obiettivo diverso dal valore iniziale")
+		}
+		start := prod
+		origin := "production"
+		if in.Start != "" && (prod == nil || *prod != in.Start) {
+			day, err := time.Parse(time.DateOnly, in.Start)
+			if err != nil || day.After(time.Now()) {
+				return engine.Invalid("start", "indica una data di esercizio effettiva")
+			}
+			start = &in.Start
+			origin = "manual"
+		}
+		changed, err := portfolio.SaveValuePlan(ctx, tx, id, portfolio.ValuePlan{Metric: in.Metric, Unit: in.Unit, Source: in.Source,
+			Baseline: in.Baseline, Target: in.Target, Owner: in.Owner, Start: start, Origin: origin, Revision: in.Revision})
+		if err != nil {
+			return err
+		}
+		if changed != 1 {
+			return engine.Invalid("revision", "piano aggiornato o già misurato, verifica anche il responsabile")
+		}
+	case "measure":
+		if in.Checkpoint != 30 && in.Checkpoint != 60 && in.Checkpoint != 90 || in.Actual == nil || strings.TrimSpace(in.Evidence) == "" {
+			return engine.Invalid("actual", "indica risultato e riscontro")
+		}
+		recorded, err := portfolio.RecordObservation(ctx, tx, id, in.Checkpoint, in.Actual, in.Evidence, a.MemberID, admin, in.Revision, prod)
+		if err != nil {
+			return err
+		}
+		if recorded != 1 {
+			return engine.Invalid("actual", "verifica non disponibile per questo responsabile, data o revisione")
+		}
+		if err = portfolio.StartValuePlanAt(ctx, tx, id, prod); err != nil {
+			return err
+		}
+		if formal {
+			if s.Approvals == nil {
+				return engine.Invalid("approval", "Motore di approvazione non disponibile")
+			}
+			ids, _, err := engine.RoleHolders(ctx, tx, id, []string{"sponsor"})
+			if err != nil {
+				return err
+			}
+			if len(ids) > 0 {
+				rule := approval.Rule{Steps: []approval.Step{{Mode: approval.ModeAny, Approvers: []approval.Approver{{Role: "sponsor"}}}}}
+				req, e := s.Approvals.OpenSubjectRule(ctx, tx, a, el, "value_review", fmt.Sprintf("Verifica del beneficio · %d giorni", in.Checkpoint), 0, rule)
+				if e != nil {
+					return e
+				}
+				if e = portfolio.LinkObservationApproval(ctx, tx, id, in.Checkpoint, req); e != nil {
+					return e
+				}
+			} else if !engine.ActsAsAdmin(a) {
+				return engine.Invalid("sponsor", "Serve uno sponsor attivo per la verifica del beneficio")
+			}
+		}
+	case "decide":
+		if !sponsor && !engine.ActsAsAdmin(a) {
+			return engine.ErrForbidden
+		}
+		if strings.TrimSpace(in.Decision) == "" {
+			return engine.Required("decision", "indica la decisione")
+		}
+		personal, managed, err := portfolio.ObservationState(ctx, tx, id, in.Checkpoint, a.MemberID)
+		if err != nil {
+			return err
+		}
+		if managed {
+			return engine.Invalid("approval", "Completa la verifica in Approvazioni")
+		}
+		if personal || !sponsor {
+			if !engine.ActsAsAdmin(a) {
+				return engine.ErrForbidden
+			}
+			if e := engine.RecordByAdmin(ctx, tx, a, engine.ByAdmin{Action: "portfolio.value.decide", ElementID: id, NeedReason: true, Reason: in.Decision}); e != nil {
+				return e
+			}
+		}
+		decided, err := portfolio.DecideObservation(ctx, tx, id, in.Checkpoint, in.Decision, a.MemberID)
+		if err != nil {
+			return err
+		}
+		if decided != 1 {
+			return engine.Invalid("decision", "misurazione non trovata o già valutata")
+		}
+	default:
+		return engine.Invalid("action", "azione non prevista")
+	}
+	return audit.Append(ctx, tx, audit.Event{Action: "portfolio.value." + in.Action, EntityType: "element", EntityID: id, ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP, Payload: map[string]any{"checkpoint": in.Checkpoint, "revision": in.Revision, "metric": in.Metric, "start": in.Start, "baseline": in.Baseline, "target": in.Target, "owner": in.Owner}})
+}
+
+func (s *Server) myCheckpoints(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	ctx := r.Context()
+	a := shared.ActorOf(r, p)
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		// Le verifiche sono della persona, e le richieste passano dal perimetro di lettura (RLS).
+		if !a.HasSomewhere(rbac.ElementRead) {
+			return nil, engine.ErrForbidden
+		}
+		items, err := portfolio.MyCheckpoints(ctx, tx, a.MemberID)
+		if err != nil {
+			return nil, err
+		}
+		out := []portfolio.CheckpointReminder{}
+		for _, it := range items {
+			ok, err := s.Engine.CanRead(ctx, tx, a, it.ID)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				out = append(out, it)
+			}
+		}
+		return map[string]any{"items": out}, nil
+	})
+}

@@ -12,28 +12,29 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"regia/internal/api/shared"
 	"regia/internal/engine"
 )
 
 func TestProblemContract(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/test", nil)
-	s := &Server{}
+	s := &Server{State: &shared.State{}}
 	for _, test := range []struct {
 		name        string
 		send        func(http.ResponseWriter)
 		status      int
 		code, field string
 	}{
-		{"validation", func(w http.ResponseWriter) { s.engineError(w, r, engine.TooLong("title", 500, "title")) }, 422, "validation.too_long", "title"},
-		{"field", func(w http.ResponseWriter) { validationProblem(w, r, "theme", "theme") }, 422, "validation", "theme"},
-		{"position", func(w http.ResponseWriter) { s.engineError(w, r, &engine.QueryError{Pos: 0, End: 4}) }, 422, "query.invalid", "q"},
-		{"webhook", func(w http.ResponseWriter) { writeWebhookResult(w, r, 401, "", nil) }, 401, "webhook.failed", ""},
-		{"dynamic", func(w http.ResponseWriter) { writeJSON(w, 409, map[string]string{"value": "unexpected"}) }, 409, "internal", ""},
+		{"validation", func(w http.ResponseWriter) { s.EngineError(w, r, engine.TooLong("title", 500, "title")) }, 422, "validation.too_long", "title"},
+		{"field", func(w http.ResponseWriter) { shared.ValidationProblem(w, r, "theme", "theme") }, 422, "validation", "theme"},
+		{"position", func(w http.ResponseWriter) { s.EngineError(w, r, &engine.QueryError{Pos: 0, End: 4}) }, 422, "query.invalid", "q"},
+		{"webhook", func(w http.ResponseWriter) { shared.WriteWebhookResult(w, r, 401, "", nil) }, 401, "webhook.failed", ""},
+		{"dynamic", func(w http.ResponseWriter) { shared.WriteJSON(w, 409, map[string]string{"value": "unexpected"}) }, 409, "internal", ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			w := httptest.NewRecorder()
 			test.send(w)
-			var p Problem
+			var p shared.Problem
 			err := json.Unmarshal(w.Body.Bytes(), &p)
 			if err != nil || w.Code != test.status || w.Header().Get("Content-Type") != "application/problem+json" || p.Code != test.code || p.Field != test.field || p.Status != test.status || p.Type != "about:blank" || p.Title == "" {
 				t.Fatalf("invalid problem response: %s", w.Body)
@@ -115,13 +116,13 @@ func (imports apiImports) unsafeResponse(call *ast.CallExpr) bool {
 func TestPatchFieldStates(t *testing.T) {
 	for _, test := range []struct {
 		body  string
-		state patchState
+		state shared.PatchState
 		ok    bool
 	}{
-		{`{}`, patchAbsent, true}, {`{"value":null}`, patchNull, true}, {`{"value":false}`, patchValue, true},
-		{`{"value":true}`, patchValue, true}, {`{"extra":1}`, patchAbsent, false},
-		{`{"nested":{"extra":0}}`, patchAbsent, false}, {`null`, patchAbsent, false}, {`{}{}`, patchAbsent, false},
-		{`{"value":false,"VALUE":true}`, patchAbsent, false}, {`{"value":true,"value":null}`, patchAbsent, false},
+		{`{}`, shared.PatchAbsent, true}, {`{"value":null}`, shared.PatchNull, true}, {`{"value":false}`, shared.PatchValue, true},
+		{`{"value":true}`, shared.PatchValue, true}, {`{"extra":1}`, shared.PatchAbsent, false},
+		{`{"nested":{"extra":0}}`, shared.PatchAbsent, false}, {`null`, shared.PatchAbsent, false}, {`{}{}`, shared.PatchAbsent, false},
+		{`{"value":false,"VALUE":true}`, shared.PatchAbsent, false}, {`{"value":true,"value":null}`, shared.PatchAbsent, false},
 	} {
 		r := httptest.NewRequest(http.MethodPatch, "/api/v1/elements/id", strings.NewReader(test.body))
 		r.Header.Set("Content-Type", "application/json")
@@ -130,7 +131,7 @@ func TestPatchFieldStates(t *testing.T) {
 			Value  bool     `json:"value"`
 			Nested struct{} `json:"nested"`
 		}
-		if ok := decodeJSON(w, r, &in); ok != test.ok || patchField(r, "value") != test.state {
+		if ok := shared.DecodeJSON(w, r, &in); ok != test.ok || shared.PatchField(r, "value") != test.state {
 			t.Errorf("patch: %s", test.body)
 		}
 		if !test.ok && (w.Code != 400 || w.Header().Get("Content-Type") != "application/problem+json") {
