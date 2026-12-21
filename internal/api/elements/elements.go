@@ -245,7 +245,17 @@ func (s *Server) loadElementDemand(ctx context.Context, tx pgx.Tx, actor engine.
 }
 
 func (s *Server) updateElement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in updateElementRequest
+	// Il corpo resta dichiarato qui: i campi personalizzati dipendono dal tipo (li definisce l'organizzazione),
+	// quindi chiavi e tipi non sono noti.
+	var in struct {
+		Version  int            `json:"version"`
+		Title    *string        `json:"title"`
+		BodyText *string        `json:"body_text"`
+		Fields   map[string]any `json:"fields"`
+		// Ask: se la modifica cambia il processo o la fase, o chiude valutazioni e documenti, non salvarla e dillo
+		// (409 element.confirm_change, con gli effetti). Chi conferma rimanda la stessa modifica senza ask.
+		Ask bool `json:"ask"`
+	}
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}

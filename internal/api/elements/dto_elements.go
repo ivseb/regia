@@ -15,18 +15,6 @@ type searchPage struct {
 	Demand map[string]demand.Column `json:"demand,omitempty"`
 }
 
-// updateElementRequest è il corpo della modifica di un elemento.
-type updateElementRequest struct {
-	Version  int     `json:"version"`
-	Title    *string `json:"title"`
-	BodyText *string `json:"body_text"`
-	// Fields: i campi personalizzati dipendono dal tipo (definiti dall'organizzazione): chiavi e tipi non sono noti.
-	Fields map[string]any `json:"fields"`
-	// Ask: se la modifica cambia il processo o la fase, o chiude valutazioni e documenti, non salvarla e dillo
-	// (409 element.confirm_change, con gli effetti). Chi conferma rimanda la stessa modifica senza ask.
-	Ask bool `json:"ask"`
-}
-
 // transitionRequest è il corpo del cambio di fase.
 type transitionRequest struct {
 	To      string `json:"to"`
