@@ -189,6 +189,8 @@ type discoveryPart struct {
 	index        int
 }
 
+// discoveryAssist chiede all'assistente di lavorare su una Discovery a partire dalle fonti scelte: visione, intervista, analisi, candidato, domanda o sintesi (campo action), oppure esplora il codice dell'organizzazione (explore) o restituisce un file di un repository (file).
+// Per le azioni dell'assistente serve il consenso esplicito (consent); la lettura di un repository è registrata nel registro di audit.
 func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.Quiet(r)
 	w.Header().Set("Cache-Control", "private, no-store")
