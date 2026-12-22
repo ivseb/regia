@@ -15,6 +15,7 @@ export default {
   "discovery.document.source.note": "a note",
   "discovery.document.source.minutes": "meeting minutes",
   "discovery.document.source.document": "a document",
+  "discovery.document.source.code": "the product’s code",
   "discovery.document.cites.pick": {
     zero: "Where it comes from: choose the sources",
     one: "Where it comes from: one source",

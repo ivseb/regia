@@ -59,7 +59,7 @@ export type AIKind = {
 };
 /** Esito della prova di connessione. */
 export type ProviderTest = { ok: boolean; models: AIModel[]; model?: string; no_tools: string[]; latency_ms: number };
-export type AIFeature = { key: string; tier: TierKey; needs_tools: boolean; active: boolean };
+export type AIFeature = { key: string; tier: TierKey; needs_tools: boolean; active: boolean; can_switch_off: boolean };
 
 export type AIBudget = {
   month: string;

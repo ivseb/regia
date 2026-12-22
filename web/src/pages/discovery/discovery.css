@@ -523,3 +523,27 @@
     align-self: start;
   }
 }
+
+/* Citazioni alla lettera e frasi in evidenza nel testo originale. */
+.ds .dn-quote {
+  margin: 0;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--hair);
+  color: var(--muted);
+}
+.ds mark {
+  background: var(--sel);
+  color: var(--fg);
+  border-radius: 3px;
+  padding: 1px 2px;
+}
+.ds mark[data-focus] {
+  outline: 2px solid var(--accent);
+}
+.ds ul.dn-found {
+  list-style: none;
+  padding: 0;
+}
+.dn-line > .ds-end {
+  align-self: end;
+}

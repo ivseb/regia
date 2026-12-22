@@ -1,7 +1,8 @@
 import type it from "../../i18n/it/discovery";
 import { useT } from "../../i18n/react";
 import { call } from "../../api";
-import type { Decision, Lead, Material, Need, Topic } from "../../api/discoveryNotebookApi";
+import type { AssistantState, Lookup, Reading } from "../../api/discoveryAssistantApi";
+import type { Decision, Lead, Material, Need, SourceKind, Topic } from "../../api/discoveryNotebookApi";
 
 type Key = keyof typeof it;
 type Suffix<T> = T extends `discovery.${infer K}` ? K : never;
@@ -40,7 +41,7 @@ export type Index = {
 };
 export type Source = {
   id: string;
-  kind: "interview" | "minutes" | "note" | "document";
+  kind: SourceKind;
   title: string;
   version: number;
   private: boolean;
@@ -97,26 +98,16 @@ export type View = {
   ai_reason: "organisation" | "budget" | "billing" | "drafts" | "model" | "service";
   configure: boolean;
   repositories?: string[];
-  source_targets?: Record<
-    string,
-    {
-      branch?: string;
-      repository?: string;
-      revision?: string;
-      catalog_application?: string;
-      role?: import("../../api/applicationSourcesApi").RepositoryRole;
-      versions: boolean;
-      application_version: boolean;
-    }
-  >;
   projects: boolean;
   demand: boolean;
   knowledge: boolean;
   architecture: boolean;
   repository: boolean;
-  vulnerability_scope?: boolean;
-  production_scope?: boolean;
-  release_scope?: boolean;
+  /** Se si può guardare il codice che è in produzione, oltre a quello di adesso. */
+  production: boolean;
+  readings: Reading[];
+  assistant: AssistantState;
+  lookups: Lookup[];
 };
 export type Change = { action: string; [k: string]: unknown };
 export type Result = { id: string; requests?: string[]; duplicate?: boolean; project?: string };
@@ -143,7 +134,7 @@ export const send = <T>(d: Desk, ch: Change, assist = false, signal?: AbortSigna
   call<T>(
     "POST",
     url + "/" + d.view.space.id + (assist ? "/assist" : ""),
-    { ...ch, tenant: d.tenant, rev: d.view.space.rev },
+    { ...ch, tenant: d.tenant, ...(!assist && { rev: d.view.space.rev }) },
     undefined,
     signal,
   );

@@ -2,11 +2,15 @@ import { useState } from "react";
 import { ErrorNote, Loading } from "../../components/ui";
 import { discoveryNotebookApi, type SourceText } from "../../api/discoveryNotebookApi";
 import { fmtDateTime } from "../../i18n/format";
+import { lookupOf, useA } from "./assistant";
 import { AreaField } from "./AreaField";
+import { Findings, hasFindings } from "./Findings";
+import { LookupPage } from "./LookupPage";
 import type { Desk, Source } from "./model";
 import { MeetingDetails, MeetingPage } from "./MeetingPage";
 import { canWrite, materialChange, materialOf, ownsSource, useN, useSaveEntry, useSourceText } from "./notebook";
 import { SaveError } from "./SaveError";
+import { SourceBody } from "./SourceBody";
 import { SourceEditor } from "./SourceEditor";
 import { SourceFooter } from "./SourceFooter";
 import { useSourceTitle } from "./SourceLine";
@@ -34,7 +38,9 @@ function TextPage({ d, source, text }: { d: Desk; source: Source; text: SourceTe
         </div>
       )}
       <SaveError error={save.error} />
-      {edit && (note || correcting) ? (
+      {note && !edit ? (
+        <div className="ds-read dn-text">{text.body}</div>
+      ) : edit && (note || correcting) ? (
         <SourceEditor
           d={d}
           text={text}
@@ -44,16 +50,31 @@ function TextPage({ d, source, text }: { d: Desk; source: Source; text: SourceTe
           close={note ? undefined : () => correct(false)}
         />
       ) : (
-        <>
-          <div className="ds-read dn-text">{text.body}</div>
-          {edit && (
-            <button type="button" className="btn ds-fit" onClick={() => correct(true)}>
-              {t("text.edit")}
-            </button>
-          )}
-        </>
+        <SourceBody
+          d={d}
+          source={source}
+          text={text}
+          tools={
+            edit && (
+              <button type="button" className="btn ds-fit" onClick={() => correct(true)}>
+                {t("text.edit")}
+              </button>
+            )
+          }
+        />
       )}
     </>
+  );
+}
+
+/** Note e appunti di un incontro si riscrivono sopra: ciò che ne è uscito sta sotto il testo. */
+function WrittenFindings({ d, source }: { d: Desk; source: Source }) {
+  const t = useA();
+  return (
+    <section className="ds-stack">
+      <h3>{t("tab.findings")}</h3>
+      <Findings d={d} source={source} />
+    </section>
   );
 }
 
@@ -65,6 +86,8 @@ export function SourcePage({ d, source }: { d: Desk; source: Source }) {
   const meeting = d.view.sources.find((s) => s.id === material.meeting_id);
   const topic = d.view.topics.find((x) => x.id === material.topic_id);
   const current = text.data?.sources[0];
+  const lookup = lookupOf(d, source.id);
+  const written = source.kind === "note" || source.kind === "interview";
   return (
     <div className="ds-stack dn-page">
       <button
@@ -106,11 +129,14 @@ export function SourcePage({ d, source }: { d: Desk; source: Source }) {
       <ErrorNote error={text.error} />
       {!current && text.isPending && <Loading />}
       {current &&
-        (source.kind === "interview" ? (
+        (lookup ? (
+          <LookupPage d={d} source={source} lookup={lookup} />
+        ) : source.kind === "interview" ? (
           <MeetingPage d={d} source={source} text={current} />
         ) : (
           <TextPage d={d} source={source} text={current} />
         ))}
+      {current && written && hasFindings(d, source, current.body ?? "") && <WrittenFindings d={d} source={source} />}
       {current && (ownsSource(d, source) || text.data!.sources.length > 1) && (
         <SourceFooter d={d} source={source} versions={text.data!.sources} />
       )}

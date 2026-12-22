@@ -141,6 +141,7 @@ export default {
   "discovery.notebook.kind.note": "Note",
   "discovery.notebook.kind.document": "Document",
   "discovery.notebook.kind.minutes": "Transcript or minutes",
+  "discovery.notebook.kind.code": "Answer from the code",
   "discovery.notebook.text.title": "Title",
   "discovery.notebook.text.body": "Text",
   "discovery.notebook.text.edit": "Correct the text",

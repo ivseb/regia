@@ -1,206 +1,115 @@
 import { test, expect } from "@playwright/test";
-import { call, createTenant, login } from "../fixtures";
 import { randomUUID } from "node:crypto";
+import { call, createTenant, login } from "../fixtures";
 
-const evidence = process.env.DISCOVERY_EVIDENCE;
-test("Discovery · consenso, memoria personale e analisi incrementale @readability", async ({ page }) => {
-  const api = page.request,
-    slug = "ds-input-" + randomUUID().slice(0, 8);
+const deepModel = (id: string) => ({ provider_id: id, model: "fake-deep" });
+
+test("Discovery · consenso, note personali e funzioni AI spente @readability", async ({ page }) => {
+  const api = page.request;
+  const slug = "ds-input-" + randomUUID().slice(0, 8);
   await login(page, "admin");
   await createTenant(api, "Laboratorio fonti", slug);
   const tenant = (await login(page, "admin", slug)).active_tenant!.tenant_id;
   await call(api, "PUT", "/api/v1/tenant/modules", { modules: { discovery: true } });
   const provider = await call(api, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Redazione di prova" });
-  await call(api, "PUT", "/api/v1/ai/settings", {
-    enabled: true,
-    deep: { provider_id: provider.id, model: "fake-deep" },
-  });
+  const deep = deepModel(provider.id);
+  await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep });
   const path = "/api/v1/discovery";
-  const { id } = await call(api, "POST", path, {
-    action: "create",
-    tenant,
-    title: "Segnalazioni",
-    text: "Individuare chi verifica le versioni distribuite.",
-  });
+  const text = "Individuare chi verifica le versioni distribuite.";
+  const { id } = await call(api, "POST", path, { action: "create", tenant, title: "Segnalazioni", text });
   const target = path + "/" + id;
-  const source = await call(api, "POST", target, {
-    action: "source",
-    rev: 1,
-    tenant,
-    kind: "interview",
-    title: "Trascrizione riservata",
-    text: Array.from({ length: 1100 }, (_, i) => "Riga " + i + " delle note del gruppo.").join("\n"),
-    private: true,
+  const status = async (url: string, data: object) => (await api.post(url, { data: { tenant, ...data } })).status();
+  const own = await call(api, "POST", target, {
+    ...{ action: "source", rev: 1, tenant, kind: "note", title: "Riservata", private: true },
+    text: "Il controllo delle versioni lo fa Sergio, ma non lo dice a nessuno.",
   });
-  const data = { action: "analysis", tenant, rev: 1, selected: [source.id + ":1"], consent: true, private: true };
-  const reject = async (obj: object) => {
-    const result = await api.post(target + "/assist", { data: obj });
-    expect([403, 404]).toContain(result.status());
-  };
-  expect((await call(api, "GET", target)).ai).toBe(true);
+  const view = () => call(api, "GET", target);
+  // Una nota personale non si fa leggere all'AI per tutti; senza consenso non parte niente.
+  expect(await status(target, { action: "read", id: own.id, consent: true, rev: 1 })).toBe(422);
+  const question = { action: "ask", text: "Chi controlla le versioni?", consent: true };
+  expect(await status(target + "/assist", { ...question, consent: false })).toBe(403);
+  // Con sole note personali, se non le si aggiunge non c’è niente da leggere.
+  expect(await status(target + "/assist", question)).toBe(422);
+  const mine = await call(api, "POST", target + "/assist", { tenant, ...question, own_notes: true });
+  expect(JSON.stringify(mine)).toContain("Sergio");
+
+  // Spegnere una funzione toglie i comandi che la usano, e il server la rifiuta.
+  const shared = await call(api, "POST", target, {
+    ...{ action: "source", rev: 1, tenant, kind: "document", title: "Regole", consent: true },
+    text: "Le versioni si controllano ogni venerdì, prima della pubblicazione.",
+  });
+  const hidden = await call(api, "POST", target + "/assist", { tenant, ...question });
+  expect(JSON.stringify(hidden)).not.toContain("Sergio");
+  const routes = (...off: string[]) => Object.fromEntries(off.map((k) => [k, { disabled: true }]));
+  await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep, routes: routes("discovery_read") });
+  expect(await view()).toMatchObject({ ai: true, assistant: { can_read: false } });
+  const desk = page.getByTestId("discovery");
+  await page.goto("/discovery?view=sources&id=" + id + "&item=" + shared.id);
+  await expect(desk).toContainText("Le versioni si controllano ogni venerdì");
+  await expect(desk.getByRole("button", { name: "Che cosa ne è uscito" })).toHaveCount(0);
+  await expect(desk.getByTestId("discovery-guide")).toBeVisible();
+  await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep, routes: routes("discovery") });
+  expect(await view()).toMatchObject({ ai: false, ai_reason: "drafts" });
+  await page.reload();
+  await expect(desk).toContainText("Le versioni si controllano ogni venerdì");
+  await expect(desk.getByTestId("discovery-guide")).toHaveCount(0);
+  expect(await status(target + "/assist", question)).toBe(409);
   await call(api, "PUT", "/api/v1/ai/settings", { enabled: false });
-  expect((await call(api, "GET", target)).ai_reason).toBe("organisation");
-  expect((await api.post(target + "/assist", { data })).status()).toBe(409);
-  await call(api, "PUT", "/api/v1/ai/settings", {
-    enabled: true,
-    deep: { provider_id: provider.id, model: "fake-deep" },
-  });
-  await reject({ ...data, consent: false });
-  await reject({ ...data, private: false });
-  const assist = () => call(api, "POST", target + "/assist", data);
-  let result = await assist();
-  expect(result.partial).toBe(true);
-  for (let i = 0; i < 6 && result.partial; i++) result = await assist();
-  expect(result.personal).toBe(true);
-  expect(result.result.citations).toContain(1);
-  const repeat = await assist();
-  expect(repeat.partial).toBeFalsy();
-  expect(repeat.result.summary).toEqual(result.result.summary);
-  await call(api, "POST", target, {
-    action: "source",
-    kind: "interview",
-    id: source.id,
-    version: 1,
-    private: true,
-    title: "Intervista aggiornata",
-    text: "L'interlocutore ha rettificato le priorità.",
-    rev: 1,
-    tenant,
-  });
-  await reject(data);
+  expect((await view()).ai_reason).toBe("organisation");
+  expect(await status(target + "/assist", question)).toBe(409);
+  await page.goto("/discovery?view=sources&id=" + id);
+  await expect(desk.getByTestId("discovery-ai")).toContainText("Apri le impostazioni");
   await call(api, "PUT", "/api/v1/tenant/modules", { modules: { discovery: false } });
-  await reject(data);
+  expect([403, 404]).toContain(await status(target + "/assist", question));
 });
 
-test("Discovery · chat con i riscontri aziendali, note personali e controllo delle versioni @readability", async ({
-  page,
-}) => {
-  const api = page.request,
-    slug = "discovery-auto-" + randomUUID().slice(0, 8);
+test("Discovery · la chat usa anche ciò che Regia sa dell’azienda @readability", async ({ page }) => {
+  const api = page.request;
+  const slug = "discovery-auto-" + randomUUID().slice(0, 8);
   await login(page, "admin");
   await createTenant(api, "Portale acquisti", slug);
   const tenant = (await login(page, "admin", slug)).active_tenant!.tenant_id;
   const post = (path: string, data: object) => call(api, "POST", "/api/v1/" + path, data);
   await call(api, "PUT", "/api/v1/tenant/modules", {
-    modules: { discovery: true, knowledge: true, architecture: true, devsecops: true },
+    modules: { discovery: true, knowledge: true, architecture: true },
   });
   await post("architecture/applications", { code: "FORN", name: "Portale acquisti" });
   await post("kb/spaces", { key: "ACQ", name: "Acquisti" });
   await post("kb/spaces/ACQ/pages", {
     title: "Limiti di acquisto",
-    body: "Gli acquisti sopra la soglia devono essere confermati.",
+    body: "Gli acquisti sopra la soglia devono essere confermati dal direttore.",
   });
   const provider = await post("ai/providers", { kind: "fake", name: "Assistente di collaudo" });
-  await call(api, "PUT", "/api/v1/ai/settings", {
-    enabled: true,
-    deep: { provider_id: provider.id, model: "fake-deep" },
-  });
-  const { id } = await post("discovery", {
-    action: "create",
-    tenant,
-    title: "Portale acquisti",
-    text: "Semplificare gli acquisti e le approvazioni dei fornitori.",
-  });
-  const target = "discovery/" + id;
-  const other = await post("discovery", {
-    action: "create",
-    tenant,
-    title: "Portale acquisti · storico",
-    text: "Revisioni dei criteri per gli acquisti.",
-  });
-  await post("discovery/" + other.id, {
-    action: "source",
-    tenant,
-    rev: 1,
-    kind: "note",
-    private: true,
-    title: "Riservato",
-    text: "Nota segreta sui fornitori 8901.",
-  });
+  await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep: deepModel(provider.id) });
+  const title = "Portale acquisti";
+  const { id } = await post("discovery", { action: "create", tenant, title, text: "Semplificare gli acquisti." });
   // I segnalibri della forma precedente portano al documento.
   await page.goto("/discovery?view=vision&id=" + id);
   const desk = page.getByTestId("discovery");
   await expect(desk.getByRole("button", { name: "Documento", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await post(target, {
-    action: "source",
-    tenant,
-    rev: 1,
-    kind: "interview",
-    consent: true,
-    title: "Intervista al magazzino",
-    text: "Gli acquisti da FORN richiedono approvazione. Sugli acquisti urgenti il responsabile chiede un’eccezione.",
-  });
-  await page.reload();
-  const guide = desk.getByTestId("discovery-guide");
-  await guide.click();
+  await desk.getByTestId("discovery-guide").click();
   const chat = page.getByTestId("discovery-chat");
-  await chat.locator("summary").filter({ hasText: "Contesto aziendale" }).click();
-  const panel = chat.getByTestId("company-evidence");
-  await expect(panel).toContainText("Portale acquisti · storico");
-  await expect(panel).not.toContainText("8901");
-  await panel.getByText(/Mostra le fonti e gli estratti/).click();
-  await expect(panel).toContainText("FORN");
-  await expect(panel).toContainText("Limiti di acquisto");
-  await chat.getByRole("textbox").fill("Quali scadenze si applicano alle vulnerabilità?");
-  const settings = chat.getByTestId("effective-settings");
-  await expect(settings).toContainText("Valori predefiniti di Regia");
-  await settings.getByText("Scadenze CVE in uso").click();
-  await expect(settings).toContainText("DORA 50%");
-  await chat.getByRole("textbox").fill("Puoi preparare la Vision per le eccezioni?");
-  await expect(settings).toHaveCount(0);
-  await expect(chat.getByRole("button", { name: "Invia", exact: true })).toBeDisabled();
-  await chat.getByLabel(/Autorizzo per questa chat/).check();
-  await page.route("**/api/v1/" + target + "/assist", async (route) => {
-    const req = route.request().postDataJSON();
-    if (req.action === "explore" || !req.private) return route.continue();
+  const question = chat.getByLabel("La tua domanda");
+  await question.fill("Chi conferma i limiti di acquisto sopra la soglia?");
+  await chat.getByLabel(/possono andare al servizio AI/).check();
+  const ask = chat.getByRole("button", { name: "Chiedi", exact: true });
+  await ask.click();
+  await expect(chat).toContainText("Non c’è ancora niente da leggere");
+  await chat.getByLabel(/Usa anche quello che Regia sa/).check();
+  await question.fill("Chi conferma i limiti di acquisto sopra la soglia?");
+  await page.route("**/api/v1/discovery/" + id + "/assist", async (route) => {
     const response = await route.fetch();
     const json = await response.json();
-    if (json.result)
-      json.result.summary +=
-        "\n\n**Valori osservati**\n- `30 giorni` [1]\n- [Esempio](https://example.test/) e **PRJ-42**\n- <img src=x>";
+    json.exchange.answer.text += "\n\n**In breve**\n- `30 giorni`\n- [Esempio](https://example.test/)\n- <img src=x>";
     return route.fulfill({ response, json });
   });
-  await chat.getByRole("button", { name: "Invia", exact: true }).click();
-  await expect(chat).toContainText("Identificare le applicazioni");
-  const reply = chat.getByRole("log").getByTestId("discovery-text").first();
-  await expect(reply.locator("strong").first()).toHaveText("Valori osservati");
-  await expect(reply.locator("li code")).toHaveText("30 giorni");
+  await ask.click();
+  await expect(chat).toContainText("Limiti di acquisto");
+  await expect(chat).toContainText("confermati dal direttore");
+  // La risposta è testo: niente collegamenti o immagini scelti dal modello.
+  const reply = chat.getByTestId("discovery-text").last();
+  await expect(reply.locator("strong")).toHaveText("In breve");
   await expect(reply.locator("a,img")).toHaveCount(0);
-  if (evidence) await page.screenshot({ path: evidence + "/chat.png" });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await chat.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThan(2);
-  if (evidence) await page.screenshot({ path: evidence + "/mobile.png" });
-  await page.setViewportSize({ width: 1400, height: 900 });
-  await chat.getByRole("textbox").fill("Verificare il limite con il magazzino");
-  await chat
-    .getByRole("button", { name: /Usa il mio messaggio/ })
-    .last()
-    .click();
-  const note = desk.getByLabel("Testo della nota");
-  await expect(note).toHaveValue("Verificare il limite con il magazzino");
-  await expect(desk.getByLabel("La vedo solo io")).toBeChecked();
-  await note.fill("");
-  const state = await call(api, "GET", "/api/v1/" + target);
-  const data = { tenant, rev: state.space.rev, kind: "auto", private: true, selected: [state.sources[0].id + ":1"] };
-  const { snapshot } = await post(target + "/assist", { ...data, action: "explore" });
-  const run = { ...data, action: "synthesis", consent: true, mapping: { snapshot } };
-  const status = async (body: object) => (await api.post("/api/v1/" + target + "/assist", { data: body })).status();
-  expect(await status({ ...run, private: false })).toBe(403);
-  expect(await status({ ...run, mapping: { repo: "not/allowed" } })).toBe(403);
-  await call(api, "PUT", "/api/v1/tenant/modules", { modules: { knowledge: false } });
-  expect(await status(run)).toBe(409);
-  expect((await post(target + "/assist", { ...data, action: "explore" })).evidence.documents).toBeFalsy();
-  expect(state.records).toHaveLength(0);
-
-  const deep = { provider_id: provider.id, model: "fake-deep" };
-  await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep, routes: { drafts: { disabled: true } } });
-  await page.reload();
-  await expect(desk.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(guide).toHaveCount(0);
-  expect(await status(run)).toBe(409);
-  await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep });
-  expect((await call(api, "GET", "/api/v1/" + target)).ai).toBe(true);
-  await call(api, "PUT", "/api/v1/ai/settings", { enabled: false });
-  expect((await call(api, "GET", "/api/v1/" + target)).ai_reason).toBe("organisation");
-  expect(await status(run)).toBe(409);
 });

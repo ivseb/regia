@@ -4,12 +4,14 @@ import type { Desk } from "./model";
 import { ConfirmButton } from "./ConfirmButton";
 import { useDoc } from "./documentText";
 import { Known, KnownVersions } from "./Known";
+import { TopicLookups } from "./Lookups";
 import { LeadForm } from "./LeadForm";
 import { LeadItem } from "./LeadItem";
 import { NoteForm } from "./NoteForm";
 import { materialOf, topicChange, useN, useSaveEntry } from "./notebook";
 import { SaveError } from "./SaveError";
 import { SourceLine } from "./SourceLine";
+import { TidyPanel } from "./TidyPanel";
 import { childLeads } from "./today";
 
 export function TopicPage({ d, topic }: { d: Desk; topic: Topic }) {
@@ -17,7 +19,7 @@ export function TopicPage({ d, topic }: { d: Desk; topic: Topic }) {
   const tr = useDoc();
   const save = useSaveEntry(d);
   const leads = d.view.leads.filter((l) => l.topic_id === topic.id);
-  const linked = d.view.sources.filter((s) => materialOf(d, s.id).topic_id === topic.id);
+  const linked = d.view.sources.filter((s) => s.kind !== "code" && materialOf(d, s.id).topic_id === topic.id);
   const states: TopicState[] = ["open", "undecided", "clear"];
   return (
     <div className="ds-stack dn-page">
@@ -53,8 +55,10 @@ export function TopicPage({ d, topic }: { d: Desk; topic: Topic }) {
           </button>
         </div>
         <Known d={d} topic={topic} />
+        {d.edit && d.view.ai && !!topic.known && <TidyPanel d={d} topic={topic} />}
         {topic.rev > 1 && <KnownVersions d={d} topic={topic} />}
       </section>
+      <TopicLookups d={d} topic={topic.id} />
       {(!!leads.length || d.edit) && (
         <section className="ds-stack">
           <h3>{t("leads")}</h3>

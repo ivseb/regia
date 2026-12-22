@@ -606,7 +606,7 @@ function RouteRow({
             else onChange(keep({ tier: v as TierKey }));
           }}
         >
-          {(f.key === "plan" || f.key === "drafts") && <option value="off">{t("ai.plan.off")}</option>}
+          {f.can_switch_off && <option value="off">{t("ai.plan.off")}</option>}
           <option value="">{t("ai.cfg.routeDefault", { tier: tierName(f.tier) })}</option>
           <option value="fast">{tierName("fast")}</option>
           <option value="deep">{tierName("deep")}</option>

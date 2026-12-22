@@ -1,0 +1,102 @@
+import { call, q } from "../http";
+import type { LeadKind } from "./discoveryNotebookApi";
+
+type WorkState = "asked" | "running" | "done" | "failed";
+/** A che punto è la lettura di una fonte e quante proposte aspettano una persona. */
+export type Reading = {
+  source_id: string;
+  version: number;
+  state: WorkState;
+  error?: string;
+  pending: number;
+  total: number;
+};
+export type SuggestionKind = "fact" | "opinion" | "idea" | "lead" | "question";
+export type Suggestion = {
+  id: string;
+  source_id: string;
+  version: number;
+  kind: SuggestionKind;
+  lead_kind: "" | LeadKind;
+  topic_id: string;
+  /** Il titolo proposto quando nessuna cosa da capire c'entra. */
+  new_topic: string;
+  text: string;
+  why: string;
+  quote: string;
+  moment: string;
+  state: "new" | "accepted" | "discarded";
+  lead_id: string;
+  rev: number;
+  /** Chi ha deciso. */
+  name: string;
+};
+export type Verdict = {
+  id: string;
+  rev: number;
+  state: Suggestion["state"];
+  text?: string;
+  topic_id?: string;
+  new_topic?: string;
+};
+/** L'uso dell'AI in una Discovery: spesa e tetto del mese, in dollari. */
+export type AssistantState = { reading: boolean; reader: string; spent: number; limit: number; can_read: boolean };
+export type Proof = { repo: string; file: string; line: number; shows: string; url: string };
+/** Una domanda al codice del prodotto. La risposta, quando c'è, è una fonte comune. */
+export type Lookup = {
+  id: string;
+  question: string;
+  topic_id: string;
+  repository: string;
+  production: boolean;
+  state: WorkState;
+  looking?: string;
+  error?: string;
+  targets: { name: string; commit: string; partial?: boolean }[];
+  outcome: "" | "yes" | "partial" | "no";
+  result: { answer: string; evidence: Proof[]; unsure: string[] };
+  source_id: string;
+  cost: number;
+  name: string;
+  asked: string;
+  finished: string | null;
+};
+export type Chat = { id: string; title: string; own_notes: boolean; company: boolean; at: string };
+export type ChatCite = {
+  number: number;
+  source_id?: string;
+  version?: number;
+  label: string;
+  kind: string;
+  ref?: string;
+  quote?: string;
+};
+export type ChatAnswer = {
+  text: string;
+  found: boolean;
+  cites: ChatCite[];
+  read: { source_id?: string; label: string; whole: boolean }[];
+  skipped: number;
+  next: string[];
+  cost: number;
+};
+export type Exchange = { seq: number; question: string; answer: ChatAnswer; at: string };
+export type Tidy = {
+  known: string;
+  conflicts: { question: string; sides: { text: string; who: string; cites: string[] }[] }[];
+  missing: string[];
+  rev: number;
+};
+export type Prepared = { questions: { text: string; why: string }[] };
+
+const base = (id: string) => "/discovery/" + q(id);
+const get = <T>(path: string, signal?: AbortSignal) => call<T>("GET", path, undefined, undefined, signal);
+
+export const discoveryAssistantApi = {
+  suggestions: (id: string, source: string, signal?: AbortSignal) =>
+    get<{ items: Suggestion[] }>(base(id) + "/suggestions?source=" + q(source), signal),
+  chats: (id: string, signal?: AbortSignal) => get<{ items: Chat[] }>(base(id) + "/chats", signal),
+  chat: (id: string, chat: string, signal?: AbortSignal) =>
+    get<{ chat: Chat; exchanges: Exchange[] }>(base(id) + "/chats/" + q(chat), signal),
+  deleteChat: (id: string, chat: string) => call<void>("DELETE", base(id) + "/chats/" + q(chat)),
+};

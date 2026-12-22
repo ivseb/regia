@@ -2,6 +2,7 @@ import { useState } from "react";
 import { fmtRelative, fmtTime } from "../../i18n/format";
 import type { Topic } from "../../api/discoveryNotebookApi";
 import type { Desk } from "./model";
+import { useA } from "./assistant";
 import { LeadForm } from "./LeadForm";
 import { NoteForm } from "./NoteForm";
 import { topicChange, useN, useSaveEntry } from "./notebook";
@@ -12,7 +13,10 @@ import { TopicSort } from "./TopicSort";
 
 function Today({ d }: { d: Desk }) {
   const t = useN();
-  const items = todayItems(d.view, d.now);
+  const tr = useA();
+  const title = useSourceTitle(d);
+  // Chi legge soltanto non ha niente da confermare.
+  const items = todayItems(d.edit ? d.view : { ...d.view, readings: [] }, d.now);
   if (!items.length) return null;
   const say = (x: TodayItem): [string, string, () => void] => {
     if (x.kind === "waiting")
@@ -20,6 +24,12 @@ function Today({ d }: { d: Desk }) {
         t("today.waiting", { title: x.lead.title, count: x.days }),
         t("today.waitingHint"),
         () => d.go("home", x.lead.topic_id),
+      ];
+    if (x.kind === "findings")
+      return [
+        tr("today.findings", { title: title(d.view.sources.find((s) => s.id === x.id)!) }),
+        tr("pending", { count: x.pending }),
+        () => d.go("sources", x.id),
       ];
     if (x.kind === "undecided")
       return [t("today.undecided", { title: x.topic.title }), t("today.undecidedHint"), () => d.go("document", x.id)];
@@ -40,14 +50,14 @@ function Today({ d }: { d: Desk }) {
       <h2>{t("today")}</h2>
       <div>
         {items.map((x) => {
-          const [title, hint, open] = say(x);
+          const [text, hint, open] = say(x);
           return (
             <div className="dn-do" key={x.kind + x.id}>
               <div>
-                <strong>{title}</strong>
+                <strong>{text}</strong>
                 <small>{hint}</small>
               </div>
-              <button type="button" className="btn" aria-label={t("open") + ": " + title} onClick={open}>
+              <button type="button" className="btn" aria-label={t("open") + ": " + text} onClick={open}>
                 {t("open")}
               </button>
             </div>

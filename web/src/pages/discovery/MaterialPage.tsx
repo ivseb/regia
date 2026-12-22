@@ -5,12 +5,14 @@ import { ErrorNote } from "../../components/ui";
 import { discoveryNotebookApi, type SourceKind } from "../../api/discoveryNotebookApi";
 import { fmtDate } from "../../i18n/format";
 import { useDebounced } from "../../lib/useDebounced";
+import { AssistantSettings } from "./AssistantSettings";
+import { LookupLine } from "./Lookups";
 import type { Desk, Source } from "./model";
 import { materialOf, useN } from "./notebook";
 import { SourceLine, sourceDate } from "./SourceLine";
 
 const PAGE = 40;
-const kinds: SourceKind[] = ["interview", "note", "document", "minutes"];
+const kinds: SourceKind[] = ["interview", "note", "document", "minutes", "code"];
 
 /** Tutto il materiale in un'unica linea del tempo, con la ricerca dentro i testi. */
 export function MaterialPage({ d }: { d: Desk }) {
@@ -29,7 +31,23 @@ export function MaterialPage({ d }: { d: Desk }) {
     retry: false,
   });
   const { sources } = d.view;
-  if (!sources.length) return <p>{t("list.empty")}</p>;
+  // Le risposte già trovate nel codice stanno nella linea del tempo; qui restano quelle in corso o non riuscite.
+  const lookups = d.view.lookups.filter((l) => l.state !== "done");
+  const looking = !!lookups.length && (
+    <section>
+      {lookups.map((l) => (
+        <LookupLine key={l.id} d={d} lookup={l} />
+      ))}
+    </section>
+  );
+  if (!sources.length)
+    return (
+      <div className="ds-stack dn-page">
+        <p>{t("list.empty")}</p>
+        {looking}
+        <AssistantSettings d={d} />
+      </div>
+    );
   const people = [...new Set(sources.flatMap((s) => [materialOf(d, s.id).people, s.name]).filter(Boolean))].sort(
     (a, b) => a.localeCompare(b),
   );
@@ -63,11 +81,13 @@ export function MaterialPage({ d }: { d: Desk }) {
       <div className="ds-flex dn-filters">
         <Select className="field" aria-label={t("list.kind")} value={kind} onChange={(ev) => setKind(ev.target.value)}>
           <option value="">{t("list.all")}</option>
-          {kinds.map((k) => (
-            <option key={k} value={k}>
-              {t(`kind.${k}`)}
-            </option>
-          ))}
+          {kinds
+            .filter((k) => k !== "code" || sources.some((s) => s.kind === k))
+            .map((k) => (
+              <option key={k} value={k}>
+                {t(`kind.${k}`)}
+              </option>
+            ))}
         </Select>
         <Select
           className="field"
@@ -84,6 +104,7 @@ export function MaterialPage({ d }: { d: Desk }) {
         </Select>
       </div>
       <ErrorNote error={hits.error} />
+      {looking}
       {!!planned.length && (
         <section>
           <h2>{t("list.planned")}</h2>
@@ -102,6 +123,7 @@ export function MaterialPage({ d }: { d: Desk }) {
           {t("list.more")}
         </button>
       )}
+      <AssistantSettings d={d} />
     </div>
   );
 }

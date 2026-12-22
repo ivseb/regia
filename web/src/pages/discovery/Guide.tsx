@@ -1,202 +1,199 @@
 import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { discoveryAssistantApi, type Chat, type Exchange } from "../../api/discoveryAssistantApi";
 import { AiMark } from "../../components/AiMark";
-import { ErrorNote } from "../../components/ui";
-import { CompanyEvidence, useEvidence } from "./CompanyEvidence";
-import { GuideHistory, type Turn } from "./GuideHistory";
-import { runAnalysis } from "./analysis";
-import { key, useD, type Desk } from "./model";
+import { ErrorNote, Loading, useSingleSubmission } from "../../components/ui";
+import { readDraft, writeDraft } from "../../lib/formDraft";
+import { canLookInCode, useA } from "./assistant";
+import { ConfirmButton } from "./ConfirmButton";
+import { GuideAnswer } from "./GuideAnswer";
+import { GuideStart, type Scope } from "./GuideStart";
+import { LookupForm } from "./LookupForm";
+import { send, type Desk } from "./model";
 
-type Props = {
+type Asked = { chat: Chat; exchange: Exchange };
+type Talk = { chat: Chat; exchanges: Exchange[] };
+
+/** La conversazione aperta resta nella sessione del browser, così si ritrova cambiando pagina. */
+function useTalk(d: Desk) {
+  const cache = useQueryClient();
+  const root = ["discovery", d.tenant, d.member, d.view.space.id];
+  const draft = ["discovery", d.member, d.view.space.id, "chat"].join(":");
+  const [id, setId] = useState(() => readDraft<string>(draft) ?? "");
+  const open = (chat: string) => {
+    writeDraft(draft, chat || null);
+    setId(chat);
+  };
+  const key = (chat: string) => [...root, "chat", chat];
+  const talk = useQuery({
+    queryKey: key(id),
+    enabled: !!id,
+    queryFn: ({ signal }) => discoveryAssistantApi.chat(d.view.space.id, id, signal),
+    retry: false,
+  });
+  const keep = (r: Asked) => {
+    cache.setQueryData<Talk>(key(r.chat.id), (old) => ({
+      chat: r.chat,
+      exchanges: [...(old?.exchanges ?? []), r.exchange],
+    }));
+    open(r.chat.id);
+    void cache.invalidateQueries({ queryKey: [...root, "chats"] });
+  };
+  const remove = useSingleSubmission({
+    mutationFn: () => discoveryAssistantApi.deleteChat(d.view.space.id, id),
+    onSuccess: () => {
+      open("");
+      void cache.invalidateQueries({ queryKey: [...root, "chats"] });
+    },
+  });
+  return { id, open, talk, keep, remove };
+}
+
+/** La chat di una Discovery: risponde con il materiale raccolto e fa vedere dove l'ha letto. */
+export function Guide({
+  d,
+  item,
+  note,
+  close,
+}: {
   d: Desk;
-  note: (body: string) => void;
+  item?: string;
+  note: (text: string) => void;
   close: () => void;
-};
-export function Guide({ d, note, close }: Props) {
-  const t = useD();
-  const v = d.view;
-  const selected = v.sources
-    .filter((f) => !f.private)
-    .slice(0, 20)
-    .map(key);
-  const [text, set] = useState("");
-  const [turns, show] = useState<Turn[]>([]);
-  const [error, fail] = useState<unknown>();
-  const last = turns.at(-1);
-  const focus = text.trim() || last?.text || "";
-  const evidence = useEvidence(d, selected, true, focus);
-  const [approved, allow] = useState<string>();
-  const consent = !!approved && approved === evidence.snapshot && focus === evidence.mapping.focus;
-  const [busy, run] = useState(false);
-  const [remaining, tick] = useState<number>();
-  const ac = useRef<AbortController | null>(null);
-  const end = useRef<HTMLDivElement | null>(null);
+}) {
+  const t = useA();
+  const { id, open, talk, keep, remove } = useTalk(d);
+  const [text, write] = useState("");
+  const [scope, setScope] = useState<Scope>({ own_notes: false, company: false });
+  const [consent, allow] = useState(false);
+  const [looking, look] = useState("");
   const box = useRef<HTMLTextAreaElement | null>(null);
-  useEffect(() => () => ac.current?.abort(), []);
+  const end = useRef<HTMLDivElement | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  const ask = useSingleSubmission({
+    mutationFn: (question: string) => {
+      abort.current = new AbortController();
+      const start = id ? { chat: id } : { ...scope, consent };
+      return send<Asked>(d, { action: "ask", text: question, item, ...start }, true, abort.current.signal);
+    },
+    onSuccess: (r: Asked) => {
+      keep(r);
+      write("");
+    },
+  });
+  const exchanges = (id && talk.data?.exchanges) || [];
+  const last = exchanges.at(-1);
+  useEffect(() => () => abort.current?.abort(), []);
   useEffect(() => {
-    if (last) end.current?.scrollIntoView({ block: "nearest" });
-  }, [last]);
-  function reset() {
-    ac.current?.abort();
-    show([]);
-    allow(undefined);
-    run(false);
-    fail(undefined);
-  }
-  // Una nuova domanda aggiorna l’anteprima. Una revoca o la modifica
-  // della stessa fonte invalida anche le risposte già mostrate.
-  const previous = useRef({ focus: "", snapshot: "", revision: v.space.rev });
-  const currentFocus = evidence.mapping.focus;
-  useEffect(() => {
-    const old = previous.current;
-    const snapshot = evidence.snapshot ?? "";
-    if (
-      evidence.query.isError ||
-      old.revision !== v.space.rev ||
-      (snapshot && old.snapshot && old.focus === currentFocus && old.snapshot !== snapshot)
-    )
-      reset();
-    if (snapshot) previous.current = { focus: currentFocus, snapshot, revision: v.space.rev };
-  }, [currentFocus, evidence.snapshot, evidence.query.isError, v.space.rev]);
-  function fill(value: string) {
-    set(value);
+    if (last || ask.isPending) end.current?.scrollIntoView({ block: "nearest" });
+  }, [last, ask.isPending]);
+  const fill = (value: string) => {
+    write(value);
     box.current?.focus();
-  }
-  // Nella cronologia della domanda entrano solo i testi scritti dalla persona.
-  async function ask() {
-    if (busy || !consent || !evidence.ready || !text.trim()) return;
-    const controller = new AbortController();
-    ac.current = controller;
-    fail(undefined);
-    run(true);
-    tick(undefined);
-    const question = text.trim();
-    const history = turns
-      .slice(-2)
-      .map((row) => row.text.slice(0, 490))
-      .join("\n");
-    try {
-      const answer = await runAnalysis(
-        d,
-        {
-          action: "ask",
-          private: true,
-          consent: true,
-          selected,
-          text: history ? history + "\n→ " + question : question,
-          ...evidence.extra,
-        },
-        controller.signal,
-        tick,
-      );
-      if (controller.signal.aborted) return;
-      show((current) => [...current.slice(-5), { text: question, answer }]);
-      set("");
-    } catch (err) {
-      if (!controller.signal.aborted) fail(err);
-    } finally {
-      if (!controller.signal.aborted) run(false);
-    }
-  }
+  };
+  const save = (value: string) => {
+    close();
+    note(value);
+  };
+  const stopped = ask.error instanceof DOMException && ask.error.name === "AbortError";
   return (
     <div className="ds ds-guide" data-testid="discovery-chat">
-      <div>
-        <h3>{v.space.title}</h3>
-        <small>{t("chatPrivacy")}</small>
+      <div className="ds-line">
+        <h3>{(id && talk.data?.chat.title) || d.view.space.title}</h3>
+        {id && (
+          <button type="button" className="ds-link" onClick={() => open("")}>
+            {t("chat.new")}
+          </button>
+        )}
       </div>
-      <details>
-        <summary>
-          {t("context")} · {t("sources")} {selected.length}
-        </summary>
-        <small>{t("sharedScope")}</small>
-        {v.sources
-          .filter((f) => selected.includes(key(f)))
-          .map((f) => (
-            <small key={f.id}>
-              {f.title} · v{f.version}
-            </small>
-          ))}
-        <CompanyEvidence d={d} busy={busy} evidence={evidence} change={reset} />
-      </details>
+      {!id && (
+        <GuideStart d={d} scope={scope} change={setScope} consent={consent} allow={allow} fill={fill} open={open} />
+      )}
+      {id && talk.isPending && <Loading />}
+      {id && <ErrorNote error={talk.error} />}
       <div role="log" className="ds-stack">
-        <GuideHistory
-          turns={turns}
-          canEdit={d.edit}
-          fill={fill}
-          save={(message) => {
-            close();
-            note(message);
-          }}
-        />
+        {exchanges.map((x) => (
+          <GuideAnswer key={x.seq} d={d} x={x} note={save} close={close} />
+        ))}
+        {ask.isPending && (
+          <>
+            <strong>{ask.variables}</strong>
+            <div className="ds-flex">
+              <span role="status">
+                <AiMark busy /> {t("chat.busy")}
+              </span>
+              <button type="button" className="btn" onClick={() => abort.current?.abort()}>
+                {t("chat.stop")}
+              </button>
+            </div>
+          </>
+        )}
         <div ref={end} />
       </div>
-      <ErrorNote error={error} />
+      {!ask.isPending && !!last?.answer.next.length && (
+        <div className="ds-stack dn-tight">
+          {last.answer.next.map((x) => (
+            <button key={x} type="button" className="ds-link ds-fit" onClick={() => fill(x)}>
+              {x}
+            </button>
+          ))}
+        </div>
+      )}
+      {!stopped && <ErrorNote error={ask.error} />}
       <form
         className="ds-stack"
         onSubmit={(ev) => {
           ev.preventDefault();
-          void ask();
+          if (text.trim() && (id || consent)) ask.mutate(text.trim());
         }}
       >
         <label>
-          {t("chatPrompt")}
+          {t("chat.question")}
           <textarea
             className="field"
             rows={3}
             ref={box}
             value={text}
-            placeholder={t("chatExample")}
-            maxLength={700}
-            disabled={busy}
-            onChange={(ev) => set(ev.target.value)}
+            maxLength={2000}
+            disabled={ask.isPending}
+            onChange={(ev) => write(ev.target.value)}
           />
         </label>
-        <label className="ds-check">
-          <input
-            type="checkbox"
-            checked={consent}
-            disabled={!evidence.ready || busy}
-            onChange={(ev) => allow(ev.target.checked ? evidence.snapshot : undefined)}
-          />
-          {t("chatConsent")}
-        </label>
-        {evidence.query.isFetching && <small role="status">{t("relatedBusy")}</small>}
-        {evidence.query.isError && <ErrorNote error={evidence.query.error} />}
-        <div className="ds-flex">
-          {busy ? (
-            <>
-              <span role="status">
-                <AiMark busy /> {t("busy")} {remaining}
-              </span>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  ac.current?.abort();
-                  run(false);
-                }}
-              >
-                {t("stop")}
-              </button>
-            </>
-          ) : (
-            <button className="btn btn-primary" type="submit" disabled={!text.trim() || !consent || !evidence.ready}>
-              {t("sendChat")}
-            </button>
-          )}
-          {d.edit && !!text.trim() && !busy && (
-            <button
-              type="button"
-              className="ds-link"
-              onClick={() => {
-                close();
-                note(text.trim());
-              }}
-            >
-              {t("asNote")}
-            </button>
-          )}
-        </div>
+        <button
+          className="btn btn-primary ds-fit"
+          disabled={ask.isPending || !text.trim() || (!id && !consent) || (!!id && !talk.data)}
+        >
+          {t("chat.send")}
+        </button>
       </form>
+      {canLookInCode(d) &&
+        (looking ? (
+          <LookupForm
+            d={d}
+            question={looking.trim()}
+            close={(sent) => {
+              look("");
+              if (sent) {
+                d.go("sources");
+                close();
+              }
+            }}
+          />
+        ) : (
+          <button type="button" className="ds-link ds-fit" onClick={() => look(text.trim() || last?.question || " ")}>
+            {t("chat.code")}
+          </button>
+        ))}
+      {id && !ask.isPending && (
+        <ConfirmButton
+          label={t("chat.delete")}
+          question={t("chat.deleteSure")}
+          busy={remove.isPending}
+          confirm={() => remove.mutate(undefined)}
+        />
+      )}
+      <ErrorNote error={remove.error} />
+      <small>{t("chat.private")}</small>
     </div>
   );
 }

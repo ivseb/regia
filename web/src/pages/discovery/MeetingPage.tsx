@@ -5,6 +5,7 @@ import { useDoc } from "./documentText";
 import type { Desk, Source } from "./model";
 import { FileUpload } from "./FileUpload";
 import { canWrite, materialChange, materialOf, useN, useSaveEntry } from "./notebook";
+import { ProposedQuestions } from "./ProposedQuestions";
 import { SaveError } from "./SaveError";
 import { SourceEditor } from "./SourceEditor";
 import { SourceLine } from "./SourceLine";
@@ -144,6 +145,14 @@ function Questions({ d, source, material }: { d: Desk; source: Source; material:
             {t("add")}
           </button>
         </form>
+      )}
+      {edit && d.view.ai && list.length < 40 && (
+        <ProposedQuestions
+          d={d}
+          source={source.id}
+          busy={save.busy}
+          add={(x, done) => store([...list, { text: x.slice(0, 400), done: false }], done)}
+        />
       )}
       <SaveError error={save.error} />
     </section>

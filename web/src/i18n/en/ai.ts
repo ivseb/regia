@@ -28,6 +28,15 @@ export default {
   "ai.feature.drafts": "Drafts",
   "ai.feature.drafts.d":
     "Descriptions, comments, replies, briefs, guided requests, Discovery proposals and release text. Disabling drafts suspends generation for all these features across the organisation.",
+  "ai.feature.discovery": "Discovery: questions and tidying",
+  "ai.feature.discovery.d":
+    "Answers from a Discovery’s material, tidies texts and prepares the questions for a meeting.",
+  "ai.feature.discovery_read": "Discovery: reading material",
+  "ai.feature.discovery_read.d":
+    "Draws facts, leads and questions from notes, documents and transcripts. A low-cost model is enough: it reads a lot of text.",
+  "ai.feature.discovery_code": "Discovery: searching the code",
+  "ai.feature.discovery_code.d":
+    "Searches authorised repositories to see whether the product already does something. It needs a model that can use tools.",
   "ai.feature.wiki": "Personal wiki",
   "ai.feature.wiki.d": "The pages AI keeps up to date for each person.",
   "ai.feature.grc": "Assisted GRC",

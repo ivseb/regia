@@ -47,6 +47,9 @@ export default {
   "errors.ai.budget_insufficient":
     "Il budget mensile dell'AI non basta per questa richiesta: prova con meno testo o aspetta il mese prossimo. Tutto il resto funziona come sempre.",
   "errors.ai.card_action_invalid": "Azione dell'assistente sconosciuta.",
+  "errors.ai.discovery_budget":
+    "Questa Discovery ha raggiunto la spesa massima del mese. Si continua a mano, oppure chi la gestisce alza il limite in «Incontri e materiale».",
+  "errors.ai.discovery_answer": "La risposta dell’AI non era utilizzabile. Riprova.",
   "errors.ai.draft_invalid": "Tipo di bozza sconosciuto: commento, risposta o descrizione.",
   "errors.ai.draft_empty": "La bozza è vuota.",
   "errors.ai.hint_invalid": "Indicazioni troppo lunghe: al massimo 500 caratteri.",

@@ -41,3 +41,15 @@ export async function openAs(browser: Browser, who: string, slug: string, path: 
   await page.goto(path);
   return page;
 }
+
+/** Accende il fornitore AI simulato per l'organizzazione e torna alla sessione di `dm`. */
+export async function turnOnAi(page: Page, slug: string) {
+  const api = page.request;
+  await login(page, "admin", slug);
+  const provider = await call(api, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Modello di prova" });
+  await call(api, "PUT", "/api/v1/ai/settings", {
+    enabled: true,
+    deep: { provider_id: provider.id, model: "fake-deep" },
+  });
+  await login(page, "dm", slug);
+}

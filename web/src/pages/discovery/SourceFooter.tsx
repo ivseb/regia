@@ -25,7 +25,7 @@ export function SourceFooter({ d, source, versions }: { d: Desk; source: Source;
       )}
       {ownsSource(d, source) && (
         <div className="ds-flex">
-          {source.private ? (
+          {source.kind === "code" ? null : source.private ? (
             <ConfirmButton
               label={t("source.share")}
               question={t("source.shareHint")}

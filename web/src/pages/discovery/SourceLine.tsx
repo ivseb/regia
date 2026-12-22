@@ -1,6 +1,7 @@
 import { fmtDate } from "../../i18n/format";
 import type { Desk, Source } from "./model";
 import { materialOf, useN } from "./notebook";
+import { readingOf, useA } from "./assistant";
 import { noteRest } from "./today";
 
 /** Il nome con cui si riconosce una fonte: un incontro si chiama con le persone incontrate. */
@@ -15,16 +16,24 @@ export const sourceDate = (d: Desk, s: Source) => materialOf(d, s.id).held_at ??
 
 export function SourceLine({ d, source, passage }: { d: Desk; source: Source; passage?: string }) {
   const t = useN();
+  const tr = useA();
+  const pending = d.edit ? (readingOf(d, source.id)?.pending ?? 0) : 0;
   const title = useSourceTitle(d);
+  const undated = source.kind === "interview" && !materialOf(d, source.id).held_at;
   const text = passage || noteRest(source.excerpt ?? "", source.title);
   return (
     <button type="button" className="ds-trigger dn-row" onClick={() => d.go("sources", source.id)}>
       <span>
         <strong>{title(source)}</strong>
         {text && <small className="dn-clip">{text}</small>}
+        {!!pending && <small className="ds-warn">{tr("pending", { count: pending })}</small>}
       </span>
       <small>
-        {[t(`kind.${source.kind}`), fmtDate(sourceDate(d, source)), source.private && t("private")]
+        {[
+          t(`kind.${source.kind}`),
+          undated ? t("meeting.noDate") : fmtDate(sourceDate(d, source)),
+          source.private && t("private"),
+        ]
           .filter(Boolean)
           .join(" · ")}
       </small>

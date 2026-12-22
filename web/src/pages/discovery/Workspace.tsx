@@ -8,13 +8,13 @@ import { AiMark } from "../../components/AiMark";
 import { ErrorNote, Loading } from "../../components/ui";
 import { People } from "./Access";
 import { AddPanel } from "./AddPanel";
+import { isWorking } from "./assistant";
 import { DocumentPage } from "./DocumentPage";
 import { useDoc } from "./documentText";
 import { Guide } from "./Guide";
 import { MaterialPage } from "./MaterialPage";
 import {
   isPublish,
-  key as keyOf,
   useD,
   type Adding,
   type Change,
@@ -120,7 +120,8 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
     queryFn: ({ signal }) => call<View>("GET", "/discovery/" + id, undefined, undefined, signal),
     retry: false,
     gcTime: 0,
-    refetchInterval: 10000,
+    refetchInterval: (q) =>
+      [...(q.state.data?.readings ?? []), ...(q.state.data?.lookups ?? [])].some(isWorking) ? 3000 : 10000,
     refetchOnWindowFocus: "always",
   });
   const mutation = useMutation({
@@ -237,15 +238,7 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
         </div>
       </div>
       {panel?.host &&
-        createPortal(
-          <Guide
-            key={[scope, h.rev, h.access, v.sources.map(keyOf).join(","), v.repositories?.join(",")].join(":")}
-            d={d}
-            note={writeNote}
-            close={panel.close}
-          />,
-          panel.host,
-        )}
+        createPortal(<Guide key={scope} d={d} item={item} note={writeNote} close={panel.close} />, panel.host)}
       <Tabs page={page} d={d} label={t("name")} />
       {msg && (
         <span className="ds-ok ds-fit" role="status">

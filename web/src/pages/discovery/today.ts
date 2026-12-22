@@ -9,6 +9,7 @@ export type TodayItem =
   | { kind: "meeting"; id: string; meeting: Meeting; when: "today" | "tomorrow" }
   | { kind: "notes"; id: string; meeting: Meeting }
   | { kind: "waiting"; id: string; lead: Lead; days: number }
+  | { kind: "findings"; id: string; title: string; pending: number }
   | { kind: "undecided"; id: string; topic: Topic };
 
 const dayOf = (t: number) => {
@@ -22,6 +23,7 @@ type Book = {
   leads: Lead[];
   materials: Material[];
   sources: { id: string; kind: string; title: string; excerpt?: string }[];
+  readings?: { source_id: string; pending: number }[];
 };
 
 export function meetings(book: Book): Meeting[] {
@@ -48,6 +50,10 @@ export function todayItems(book: Book, now: number): TodayItem[] {
       out.push({ kind: "meeting", id: meeting.id, meeting, when: "today" });
     else if (days === 1) out.push({ kind: "meeting", id: meeting.id, meeting, when: "tomorrow" });
     else if (days < 0 && days >= -14 && !written.has(meeting.id)) out.push({ kind: "notes", id: meeting.id, meeting });
+  }
+  for (const r of book.readings ?? []) {
+    const source = book.sources.find((s) => s.id === r.source_id);
+    if (source && r.pending) out.push({ kind: "findings", id: source.id, title: source.title, pending: r.pending });
   }
   for (const lead of book.leads) {
     if (lead.state !== "waiting" || !lead.waiting_since) continue;

@@ -29,6 +29,15 @@ export default {
   "ai.feature.drafts": "Bozze",
   "ai.feature.drafts.d":
     "Descrizioni, commenti, risposte, BR, richieste guidate, proposte di Discovery e testi di rilascio. Disattivando le bozze sospendi queste generazioni per tutta l’organizzazione.",
+  "ai.feature.discovery": "Discovery: domande e riordino",
+  "ai.feature.discovery.d":
+    "Risponde sul materiale di una Discovery, riordina i testi e prepara le domande di un incontro.",
+  "ai.feature.discovery_read": "Discovery: lettura del materiale",
+  "ai.feature.discovery_read.d":
+    "Ricava fatti, piste e domande da note, documenti e trascrizioni. Basta un modello economico: legge molto testo.",
+  "ai.feature.discovery_code": "Discovery: ricerca nel codice",
+  "ai.feature.discovery_code.d":
+    "Cerca nei repository autorizzati se il prodotto fa già una cosa. Serve un modello che sappia usare strumenti.",
   "ai.feature.wiki": "Wiki personale",
   "ai.feature.wiki.d": "Le pagine che l'AI tiene aggiornate per ogni persona.",
   "ai.feature.grc": "GRC assistito",

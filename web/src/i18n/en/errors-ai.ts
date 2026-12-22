@@ -41,6 +41,9 @@ export default {
   "errors.ai.budget_insufficient":
     "The monthly AI budget is not enough for this request: try with less text or wait for next month. Everything else works as usual.",
   "errors.ai.card_action_invalid": "Unknown assistant action.",
+  "errors.ai.discovery_budget":
+    "This Discovery has reached its maximum spend for the month. Carry on by hand, or whoever manages it can raise the limit in “Meetings and material”.",
+  "errors.ai.discovery_answer": "The AI’s answer could not be used. Try again.",
   "errors.ai.draft_invalid": "Unknown draft type: comment, reply or description.",
   "errors.ai.draft_empty": "The draft is empty.",
   "errors.ai.hint_invalid": "Instructions too long: 500 characters at most.",

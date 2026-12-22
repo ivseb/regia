@@ -61,7 +61,8 @@ export type Decision = {
 export type Need = { id: string; topic_id: string; text: string; note: string; rev: number; name: string; at: string };
 export type TopicVersion = { version: number; title: string; known: string; name: string; at: string };
 export type SourceHit = { id: string; passage: string };
-export type SourceKind = "interview" | "minutes" | "note" | "document";
+/** `code` è una risposta trovata nel codice del prodotto: nasce da una domanda, non si carica. */
+export type SourceKind = "interview" | "minutes" | "note" | "document" | "code";
 export type SourceText = {
   id: string;
   version: number;

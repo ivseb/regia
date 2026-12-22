@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Lead, Material, Need, Topic } from "../src/api/discoveryNotebookApi.ts";
+import { markQuotes } from "../src/pages/discovery/quotes.ts";
 import {
   byState,
   childLeads,
@@ -165,4 +166,26 @@ test("a request draft takes the text and sources of the chosen topics only", () 
   });
   assert.equal(draftFrom([topic("a", "open", 1)], [need("1", "a")], "Obiettivo").body, "Obiettivo");
   assert.equal(draftFrom(topics, [{ ...need("1", "a"), text: "x".repeat(400) }], "").title.length, 160);
+});
+
+test("frasi citate: si ritrovano nel testo anche con a capo diversi, senza sovrapporsi", () => {
+  const body = "00:12 Marta: se la riscrive\n  qualcun altro non la riconosco (mai).\nPoi basta.";
+  const pieces = markQuotes(body, ["riscrive qualcun altro non", "altro non la riconosco (mai).", "non c'è", ""]);
+  assert.equal(pieces.map((p) => p.text).join(""), body);
+  assert.deepEqual(
+    pieces.filter((p) => p.quote).map((p) => p.text),
+    ["riscrive\n  qualcun altro non"],
+  );
+  assert.deepEqual(markQuotes("", ["x"]), []);
+});
+
+test("per te oggi: le proposte da controllare portano alla fonte", () => {
+  const sources = [{ id: "s1", kind: "minutes", title: "Call" }];
+  const readings = [
+    { source_id: "s1", pending: 2 },
+    { source_id: "sparita", pending: 1 },
+  ];
+  assert.deepEqual(todayItems({ topics: [], leads: [], materials: [], sources, readings }, now), [
+    { kind: "findings", id: "s1", title: "Call", pending: 2 },
+  ]);
 });
