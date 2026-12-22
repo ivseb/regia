@@ -389,7 +389,9 @@ GET /api/v1/devsecops/vuln/risks	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/vuln/statements	devsecops	reads(rbac.VulnRead)	tenant-actor
 GET /api/v1/discovery	discovery	inTenant	tenant-actor
 GET /api/v1/discovery/{id}	discovery	inTenant	tenant-actor
+GET /api/v1/discovery/{id}/files/{source}	discovery	inTenant	tenant-actor
 GET /api/v1/discovery/{id}/history/{entry}	discovery	inTenant	tenant-actor
+GET /api/v1/discovery/{id}/search	discovery	inTenant	tenant-actor
 GET /api/v1/elements	core	inTenant	tenant-actor
 GET /api/v1/elements/{id}/activity	core	inTenant	tenant-actor
 GET /api/v1/elements/{id}/attachments	core	inTenant	tenant-actor
@@ -1134,6 +1136,7 @@ POST /api/v1/devsecops/vuln/statements/{id}/revoke	devsecops	inTenant	tenant-act
 POST /api/v1/discovery	discovery	inTenant	tenant-actor
 POST /api/v1/discovery/{id}	discovery	inTenant	tenant-actor
 POST /api/v1/discovery/{id}/assist	discovery	inTenant	tenant-actor
+POST /api/v1/discovery/{id}/files	discovery	inTenant	tenant-actor
 POST /api/v1/elements/{id}/attachments	core	inTenant	tenant-actor
 POST /api/v1/elements/{id}/comments	core	inTenant	tenant-actor
 POST /api/v1/elements/{id}/transitions	core	inTenant	tenant-actor
