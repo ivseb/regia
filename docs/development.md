@@ -93,6 +93,10 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 
 Una funzione nuova si documenta in un file nuovo sotto `docs/development/`; l'indice qui sopra lo aggiorna chi unisce.
 
+## Documentazione dei pacchetti Go
+
+`make docs` genera in `bin/docs/` la documentazione navigabile del codice: apri `bin/docs/index.html` in un browser. L'indice elenca i pacchetti di `cmd`, `internal` e `scripts` raggruppati per strato (comandi, HTTP, moduli, nucleo, piattaforma, strumenti) con la prima frase del commento di pacchetto; ogni pacchetto ha la sua pagina con costanti, variabili, funzioni e tipi (firma, commento e `file:riga`) e gli esempi `Example…` con il risultato atteso. I pacchetti generati da sqlc compaiono solo nell'indice. Lo produce `scripts/godocs` leggendo i sorgenti, senza compilare; in fondo stampa quanti simboli esportati e quanti pacchetti non hanno commento. Il sito la pubblica in `reference/go/`.
+
 ## Descrizione OpenAPI (prova sull'area Demand)
 
 La descrizione OpenAPI 3.1 dell'area Demand sta in [`docs/openapi/demand.json`](openapi/demand.json). Non si scrive a mano: la genera `scripts/openapi` leggendo il codice dei gestori di `internal/api/demand` (rotte registrate sul mux, tipo del corpo letto con `DecodeJSON`, tipi scritti con `WriteJSON` e `TenantJSON`, parametri di percorso e di query). Il riassunto di ogni operazione è la prima frase del commento di documentazione del gestore, quindi ogni gestore dell'area ne ha uno.

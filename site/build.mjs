@@ -918,7 +918,7 @@ function docsIndexPage(L) {
       <p class="muted">${esc(D.guidesText)}</p>
       ${toc(GUIDE_SECTIONS, guide, "doc-toc-guides")}
       <h2 id="sviluppatori" class="h-plain">${esc(D.dev)}</h2>
-      <p class="muted">${esc(D.devText)} <a href="${docUrl("development")}">${esc(D.devIndex)}</a></p>
+      <p class="muted">${esc(D.devText)} <a href="${docUrl("development")}">${esc(D.devIndex)}</a> <a href="${url("reference/go/")}">${esc(D.devGo)}</a></p>
       ${toc(DEV_SECTIONS.map((g) => ({ ...g, docs: g.docs.filter((d) => d.key !== "development") })).filter((g) => g.docs.length), dev, "doc-toc-dev")}
     </div></div>`;
   emit(P[L.lang].docs + "index.html", layout({ L, kind: "doc", path: P[L.lang].docs, title: D.title, description: D.description, body }));
