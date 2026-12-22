@@ -75,6 +75,7 @@ const (
 )
 
 var acceptanceRefs = []string{"submitted", "accepted", "reopened"}
+
 var incidentRefs = []string{"detected", "classified", "resolved", "closed"}
 
 // Service è il modulo. Now si può sostituire nei test per scadenze e conti alla rovescia.

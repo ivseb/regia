@@ -2,22 +2,25 @@ package risk
 
 import (
 	"context"
-	"encoding/csv"
 	"errors"
 	"fmt"
-	"io"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/risk/internal/risksql"
+	"regia/internal/platform/sqlval"
+)
+
+import (
+	"encoding/csv"
+	"io"
 	"regia/internal/engine/approval"
 	"regia/internal/engine/notify"
-	"regia/internal/modules/risk/internal/risksql"
 	"regia/internal/platform/rbac"
-	"regia/internal/platform/sqlval"
+	"strconv"
 )
 
 // Trattamenti: chiave interna e nome italiano.
@@ -159,8 +162,7 @@ func (s *Service) CreateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !canReportRisk(actor) {
 		return nil, engine.ErrForbidden
 	}
-	if !admin && (sqlval.Deref(in.OwnerID) != "" || in.ResidualLikelihood != nil || in.ResidualImpact != nil || in.Treatment != nil ||
-		in.TreatmentPlan != nil || in.TreatmentDue != nil || in.ReviewDue != nil) {
+	if !admin && setsManagerFields(in) {
 		return nil, engine.InvalidCode("validation.risk.report_fields", "owner_id",
 			"chi segnala un rischio indica titolo, descrizione, categoria, valutazione inerente e cosa è esposto: titolare, residuo e trattamento li decide il risk manager")
 	}
@@ -212,63 +214,21 @@ func (s *Service) writeRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return err
 	}
 	var changes riskChanges
-	il, ii, rl, ri := cur.IL, cur.II, cur.RL, cur.RI
-	if in.InherentLikelihood != nil || in.InherentImpact != nil {
-		if il, ii, err = pair("inherent", m, in.InherentLikelihood, in.InherentImpact); err != nil {
-			return err
-		}
-		changes.Inherent = true
+	il, ii, rl, ri, err := scoresToWrite(m, cur, in, &changes)
+	if err != nil {
+		return err
 	}
-	if in.ResidualLikelihood != nil || in.ResidualImpact != nil {
-		if rl, ri, err = pair("residual", m, in.ResidualLikelihood, in.ResidualImpact); err != nil {
-			return err
-		}
-		changes.Residual = true
+	treatment, err := treatmentToWrite(cur, in, &changes)
+	if err != nil {
+		return err
 	}
-	// Il residuo non supera l'inerente: la valutazione si fa dopo i controlli, non prima.
-	if il != nil && rl != nil && int(*rl)*int(*ri) > int(*il)*int(*ii) {
-		return engine.InvalidCode("validation.risk.residual_over_inherent", "residual", "il rischio residuo non può superare quello inerente")
+	category, plan, err := textsToWrite(cur, in, &changes)
+	if err != nil {
+		return err
 	}
-	treatment := cur.Treatment
-	if in.Treatment != nil {
-		t, ok := normTreatment(*in.Treatment)
-		if !ok {
-			return engine.InvalidValue("treatment", "trattamento non ammesso (mitigare, accettare, trasferire, evitare)")
-		}
-		if t == "" {
-			treatment = nil
-		} else {
-			treatment = &t
-		}
-		changes.Treatment = &t
-	}
-	category, plan := cur.Category, cur.Plan
-	if in.Category != nil {
-		category = strings.TrimSpace(*in.Category)
-		if len(category) > 120 {
-			return engine.TooLong("category", 120, "categoria troppo lunga (massimo 120 caratteri)")
-		}
-		changes.Category = true
-	}
-	if in.TreatmentPlan != nil {
-		plan = strings.TrimSpace(*in.TreatmentPlan)
-		if len(plan) > 10000 {
-			return engine.InvalidCode("validation.risk.plan_too_long", "treatment_plan", "piano troppo lungo")
-		}
-		changes.TreatmentPlan = true
-	}
-	tdue, rdue := cur.TreatmentDue, cur.ReviewDue
-	if in.TreatmentDue != nil {
-		if tdue, err = parseDate("treatment_due", *in.TreatmentDue); err != nil {
-			return err
-		}
-		changes.TreatmentDue = true
-	}
-	if in.ReviewDue != nil {
-		if rdue, err = parseDate("review_due", *in.ReviewDue); err != nil {
-			return err
-		}
-		changes.ReviewDue = true
+	tdue, rdue, err := duesToWrite(cur, in, &changes)
+	if err != nil {
+		return err
 	}
 	if err := risksql.New(tx).UpdateRiskAssessment(ctx, risksql.UpdateRiskAssessmentParams{ElementID: id,
 		InherentLikelihood: il, InherentImpact: ii, ResidualLikelihood: rl, ResidualImpact: ri,
@@ -314,8 +274,7 @@ func (s *Service) UpdateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, engine.ErrForbidden
 	}
 	admin := actor.Has(PermAdmin)
-	if !admin && (in.Title != nil || in.Description != nil || in.Category != nil || in.Matrix != nil || in.OwnerID != nil ||
-		in.InherentImpact != nil || in.InherentLikelihood != nil) {
+	if !admin && touchesAdminFields(in) {
 		return nil, engine.ErrForbidden
 	}
 	cur, err := loadRisk(ctx, tx, el.ID, true)
@@ -329,18 +288,8 @@ func (s *Service) UpdateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	if in.Matrix != nil {
-		nm, err := matrixFor(ctx, tx, *in.Matrix)
-		if err != nil {
-			return nil, err
-		}
-		if nm.ID != m.ID {
-			// Cambiando matrice la valutazione va rifatta sui nuovi livelli.
-			if err := risksql.New(tx).ResetRiskMatrix(ctx, risksql.ResetRiskMatrixParams{ElementID: el.ID, MatrixID: nm.ID}); err != nil {
-				return nil, err
-			}
-			m = nm
-		}
+	if m, err = switchRiskMatrix(ctx, tx, el.ID, m, in); err != nil {
+		return nil, err
 	}
 	if in.Title != nil || in.Description != nil {
 		if _, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: el.Version, Title: in.Title, BodyText: in.Description}); err != nil {
@@ -780,74 +729,11 @@ func (s *Service) actionAcceptance(ctx context.Context, tx pgx.Tx, actor engine.
 	}
 	switch a.Ref {
 	case "submitted":
-		res := scoreOf(m, r.RL, r.RI)
-		if res == nil {
-			return "", engine.InvalidCode("validation.risk.residual_first", "residual", "valuta il rischio residuo prima di chiederne l'accettazione")
-		}
-		if r.AcceptedUntil == nil || !r.AcceptedUntil.After(s.today()) {
-			// Passaggio fatto dal processo senza la data: un anno, poi si rivaluta.
-			d := s.today().AddDate(1, 0, 0)
-			r.AcceptedUntil = &d
-		}
-		if s.ap == nil {
-			return "", engine.InvalidCode("validation.approval.engine_unavailable", "approval", "motore delle approvazioni non disponibile")
-		}
-		score := res.Score
-		reqID, err := s.ap.OpenSubjectWith(ctx, tx, actor, el, SubjectAcceptance, PolicyAcceptance, "Accettazione del rischio", approval.Facts{Risk: &score})
-		if err != nil {
-			return "", err
-		}
-		if reqID == "" {
-			return "", engine.InvalidCode("validation.risk.no_acceptance_policy", "approval", "nessuna politica di accettazione attiva: configurala in Rischi e incidenti → Configurazione")
-		}
-		if err := risksql.New(tx).MarkAcceptancePending(ctx, risksql.MarkAcceptancePendingParams{ElementID: el.ID, ApprovalRequestID: &reqID,
-			AcceptedUntil: r.AcceptedUntil}); err != nil {
-			return "", err
-		}
-		if err := auditedValue(ctx, tx, actor, "risk.acceptance_requested", RiskType, el.ID, acceptanceRequested{Score: score, Until: r.AcceptedUntil.Format(time.DateOnly)}); err != nil {
-			return "", err
-		}
-		return fmt.Sprintf("residuo %d (%s), fino al %s", score, res.BandName, r.AcceptedUntil.Format(time.DateOnly)), nil
+		return s.acceptanceSubmitted(ctx, tx, actor, el, m, r)
 	case "accepted":
-		if err := risksql.New(tx).MarkRiskAccepted(ctx, el.ID); err != nil {
-			return "", err
-		}
-		until := ""
-		if r.AcceptedUntil != nil {
-			until = r.AcceptedUntil.Format(time.DateOnly)
-		}
-		if err := s.notifyRisk(ctx, tx, actor, el.ID, riskNotice{Event: "risk_accepted", Until: &until}); err != nil {
-			return "", err
-		}
-		if err := auditedValue(ctx, tx, actor, "risk.accepted", RiskType, el.ID, riskAccepted{Until: until}); err != nil {
-			return "", err
-		}
-		return "accettato fino al " + until, nil
+		return s.acceptanceAccepted(ctx, tx, actor, el, r)
 	case "reopened":
-		next := ""
-		switch r.Acceptance {
-		case "pending":
-			next = "rejected"
-		case "accepted":
-			next = "none"
-			if r.AcceptedUntil != nil && !r.AcceptedUntil.After(s.today()) {
-				next = "expired"
-			}
-		default:
-			return "", engine.ErrNoEffect
-		}
-		if err := risksql.New(tx).SetAcceptanceStage(ctx, risksql.SetAcceptanceStageParams{ElementID: el.ID, AcceptanceStage: next}); err != nil {
-			return "", err
-		}
-		if next == "rejected" {
-			if err := s.notifyRisk(ctx, tx, actor, el.ID, riskNotice{Event: "risk_rejected"}); err != nil {
-				return "", err
-			}
-		}
-		if err := audited(ctx, tx, actor, "risk.acceptance_"+next, RiskType, el.ID, nil); err != nil {
-			return "", err
-		}
-		return "accettazione: " + acceptanceNames[next], nil
+		return s.acceptanceReopened(ctx, tx, actor, el, r)
 	}
 	return "stadio " + a.Ref + " non ammesso", nil
 }
@@ -1009,35 +895,8 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 			reg.Categories = append(reg.Categories, r.Category)
 		}
 		e := ex[r.ID]
-		it := RiskItem{MatrixID: r.MatrixID, ID: r.ID, Key: r.Key, Title: r.Title, Phase: r.Phase, PhaseCategory: r.PhaseCat, Category: r.Category,
-			Inherent: scoreOf(m, r.IL, r.II), Residual: scoreOf(m, r.RL, r.RI), TreatmentDue: dateStr(r.TreatmentDue), ReviewDue: dateStr(r.ReviewDue),
-			Acceptance: r.Acceptance, AcceptanceNm: acceptanceNames[r.Acceptance], Owner: e.owner, Targets: e.targets, Controls: e.controls}
-		if r.Treatment != nil {
-			it.Treatment, it.TreatmentName = *r.Treatment, treatments[*r.Treatment]
-		}
-		open := r.PhaseCat != "done" && r.PhaseCat != "cancelled"
-		it.Overdue = open && ((r.TreatmentDue != nil && r.TreatmentDue.Before(today) && r.PhaseCat == "in_progress" && strings.EqualFold(r.Phase, "In trattamento")) ||
-			(r.ReviewDue != nil && r.ReviewDue.Before(today)))
-		// Filtri.
-		current, _ := it.currentScore()
-		switch {
-		case f.Phase == PhaseOpen && !open:
-			continue
-		case f.Phase != "" && f.Phase != PhaseOpen && !strings.EqualFold(f.Phase, r.Phase):
-			continue
-		case f.Band != "" && (current == nil || current.Band != f.Band):
-			continue
-		case f.Treatment != "" && (r.Treatment == nil || (*r.Treatment != f.Treatment && treatments[*r.Treatment] != f.Treatment)):
-			continue
-		case f.Category != "" && !strings.EqualFold(f.Category, r.Category):
-			continue
-		case f.Over && (current == nil || !current.Over || !open):
-			continue
-		case f.Owner != "" && (e.ownerID == nil || *e.ownerID != f.Owner):
-			continue
-		case f.Target != "" && !containsFold(e.targetID, f.Target):
-			continue
-		case q != "" && !strings.Contains(strings.ToLower(r.Title+" "+r.Key+" "+r.Category+" "+strings.Join(e.targets, " ")), q):
+		it, open := registerItem(r, m, e, today)
+		if riskFiltered(f, q, r, it, e, open) {
 			continue
 		}
 		reg.Items = append(reg.Items, it)
@@ -1237,4 +1096,242 @@ func (it RiskItem) currentScore() (*Score, string) {
 		return it.Inherent, "inerente"
 	}
 	return nil, "da valutare"
+}
+
+// setsManagerFields dice se l'input compila campi riservati al risk manager (titolare, residuo, trattamento).
+func setsManagerFields(in RiskInput) bool {
+	return sqlval.Deref(in.OwnerID) != "" || in.ResidualLikelihood != nil || in.ResidualImpact != nil || in.Treatment != nil ||
+		in.TreatmentPlan != nil || in.TreatmentDue != nil || in.ReviewDue != nil
+}
+
+// scoresToWrite applica le valutazioni indicate sopra quelle correnti e rifiuta un residuo oltre l'inerente.
+func scoresToWrite(m *Matrix, cur *riskRow, in RiskInput, changes *riskChanges) (il, ii, rl, ri *int16, err error) {
+	il, ii, rl, ri = cur.IL, cur.II, cur.RL, cur.RI
+	if in.InherentLikelihood != nil || in.InherentImpact != nil {
+		if il, ii, err = pair("inherent", m, in.InherentLikelihood, in.InherentImpact); err != nil {
+			return nil, nil, nil, nil, err
+		}
+		changes.Inherent = true
+	}
+	if in.ResidualLikelihood != nil || in.ResidualImpact != nil {
+		if rl, ri, err = pair("residual", m, in.ResidualLikelihood, in.ResidualImpact); err != nil {
+			return nil, nil, nil, nil, err
+		}
+		changes.Residual = true
+	}
+	// Il residuo non supera l'inerente: la valutazione si fa dopo i controlli, non prima.
+	if il != nil && rl != nil && int(*rl)*int(*ri) > int(*il)*int(*ii) {
+		return nil, nil, nil, nil, engine.InvalidCode("validation.risk.residual_over_inherent", "residual", "il rischio residuo non può superare quello inerente")
+	}
+	return il, ii, rl, ri, nil
+}
+
+// treatmentToWrite ricava il trattamento da scrivere, validando quello indicato.
+func treatmentToWrite(cur *riskRow, in RiskInput, changes *riskChanges) (*string, error) {
+	treatment := cur.Treatment
+	if in.Treatment != nil {
+		t, ok := normTreatment(*in.Treatment)
+		if !ok {
+			return nil, engine.InvalidValue("treatment", "trattamento non ammesso (mitigare, accettare, trasferire, evitare)")
+		}
+		if t == "" {
+			treatment = nil
+		} else {
+			treatment = &t
+		}
+		changes.Treatment = &t
+	}
+	return treatment, nil
+}
+
+// textsToWrite ricava categoria e piano di trattamento da scrivere, con i limiti di lunghezza.
+func textsToWrite(cur *riskRow, in RiskInput, changes *riskChanges) (string, string, error) {
+	category, plan := cur.Category, cur.Plan
+	if in.Category != nil {
+		category = strings.TrimSpace(*in.Category)
+		if len(category) > 120 {
+			return "", "", engine.TooLong("category", 120, "categoria troppo lunga (massimo 120 caratteri)")
+		}
+		changes.Category = true
+	}
+	if in.TreatmentPlan != nil {
+		plan = strings.TrimSpace(*in.TreatmentPlan)
+		if len(plan) > 10000 {
+			return "", "", engine.InvalidCode("validation.risk.plan_too_long", "treatment_plan", "piano troppo lungo")
+		}
+		changes.TreatmentPlan = true
+	}
+	return category, plan, nil
+}
+
+// duesToWrite ricava le scadenze di trattamento e di revisione da scrivere.
+func duesToWrite(cur *riskRow, in RiskInput, changes *riskChanges) (tdue, rdue *time.Time, err error) {
+	tdue, rdue = cur.TreatmentDue, cur.ReviewDue
+	if in.TreatmentDue != nil {
+		if tdue, err = parseDate("treatment_due", *in.TreatmentDue); err != nil {
+			return nil, nil, err
+		}
+		changes.TreatmentDue = true
+	}
+	if in.ReviewDue != nil {
+		if rdue, err = parseDate("review_due", *in.ReviewDue); err != nil {
+			return nil, nil, err
+		}
+		changes.ReviewDue = true
+	}
+	return tdue, rdue, nil
+}
+
+// touchesAdminFields dice se l'input cambia campi che solo risk.admin può modificare.
+func touchesAdminFields(in RiskInput) bool {
+	return in.Title != nil || in.Description != nil || in.Category != nil || in.Matrix != nil || in.OwnerID != nil ||
+		in.InherentImpact != nil || in.InherentLikelihood != nil
+}
+
+// switchRiskMatrix passa il rischio alla matrice indicata (azzerando la valutazione) e restituisce quella in uso.
+func switchRiskMatrix(ctx context.Context, tx pgx.Tx, id string, m *Matrix, in RiskInput) (*Matrix, error) {
+	if in.Matrix != nil {
+		nm, err := matrixFor(ctx, tx, *in.Matrix)
+		if err != nil {
+			return nil, err
+		}
+		if nm.ID != m.ID {
+			// Cambiando matrice la valutazione va rifatta sui nuovi livelli.
+			if err := risksql.New(tx).ResetRiskMatrix(ctx, risksql.ResetRiskMatrixParams{ElementID: id, MatrixID: nm.ID}); err != nil {
+				return nil, err
+			}
+			m = nm
+		}
+	}
+	return m, nil
+}
+
+// acceptanceSubmitted apre la richiesta di approvazione dell'accettazione e segna il rischio in attesa.
+func (s *Service) acceptanceSubmitted(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, m *Matrix, r *riskRow) (string, error) {
+	res := scoreOf(m, r.RL, r.RI)
+	if res == nil {
+		return "", engine.InvalidCode("validation.risk.residual_first", "residual", "valuta il rischio residuo prima di chiederne l'accettazione")
+	}
+	if r.AcceptedUntil == nil || !r.AcceptedUntil.After(s.today()) {
+		// Passaggio fatto dal processo senza la data: un anno, poi si rivaluta.
+		d := s.today().AddDate(1, 0, 0)
+		r.AcceptedUntil = &d
+	}
+	if s.ap == nil {
+		return "", engine.InvalidCode("validation.approval.engine_unavailable", "approval", "motore delle approvazioni non disponibile")
+	}
+	score := res.Score
+	reqID, err := s.ap.OpenSubjectWith(ctx, tx, actor, el, SubjectAcceptance, PolicyAcceptance, "Accettazione del rischio", approval.Facts{Risk: &score})
+	if err != nil {
+		return "", err
+	}
+	if reqID == "" {
+		return "", engine.InvalidCode("validation.risk.no_acceptance_policy", "approval", "nessuna politica di accettazione attiva: configurala in Rischi e incidenti → Configurazione")
+	}
+	if err := risksql.New(tx).MarkAcceptancePending(ctx, risksql.MarkAcceptancePendingParams{ElementID: el.ID, ApprovalRequestID: &reqID,
+		AcceptedUntil: r.AcceptedUntil}); err != nil {
+		return "", err
+	}
+	if err := auditedValue(ctx, tx, actor, "risk.acceptance_requested", RiskType, el.ID, acceptanceRequested{Score: score, Until: r.AcceptedUntil.Format(time.DateOnly)}); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("residuo %d (%s), fino al %s", score, res.BandName, r.AcceptedUntil.Format(time.DateOnly)), nil
+}
+
+// acceptanceAccepted registra l'accettazione approvata e avvisa chi segue il rischio.
+func (s *Service) acceptanceAccepted(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, r *riskRow) (string, error) {
+	if err := risksql.New(tx).MarkRiskAccepted(ctx, el.ID); err != nil {
+		return "", err
+	}
+	until := ""
+	if r.AcceptedUntil != nil {
+		until = r.AcceptedUntil.Format(time.DateOnly)
+	}
+	if err := s.notifyRisk(ctx, tx, actor, el.ID, riskNotice{Event: "risk_accepted", Until: &until}); err != nil {
+		return "", err
+	}
+	if err := auditedValue(ctx, tx, actor, "risk.accepted", RiskType, el.ID, riskAccepted{Until: until}); err != nil {
+		return "", err
+	}
+	return "accettato fino al " + until, nil
+}
+
+// acceptanceReopened riporta l'accettazione allo stadio che le spetta (respinta, scaduta o nessuna).
+func (s *Service) acceptanceReopened(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, r *riskRow) (string, error) {
+	next := ""
+	switch r.Acceptance {
+	case "pending":
+		next = "rejected"
+	case "accepted":
+		next = "none"
+		if r.AcceptedUntil != nil && !r.AcceptedUntil.After(s.today()) {
+			next = "expired"
+		}
+	default:
+		return "", engine.ErrNoEffect
+	}
+	if err := risksql.New(tx).SetAcceptanceStage(ctx, risksql.SetAcceptanceStageParams{ElementID: el.ID, AcceptanceStage: next}); err != nil {
+		return "", err
+	}
+	if next == "rejected" {
+		if err := s.notifyRisk(ctx, tx, actor, el.ID, riskNotice{Event: "risk_rejected"}); err != nil {
+			return "", err
+		}
+	}
+	if err := audited(ctx, tx, actor, "risk.acceptance_"+next, RiskType, el.ID, nil); err != nil {
+		return "", err
+	}
+	return "accettazione: " + acceptanceNames[next], nil
+}
+
+// registerItem compone la riga del registro di un rischio e dice se è ancora aperto.
+func registerItem(r *riskRow, m *Matrix, e *registerExtra, today time.Time) (RiskItem, bool) {
+	it := RiskItem{MatrixID: r.MatrixID, ID: r.ID, Key: r.Key, Title: r.Title, Phase: r.Phase, PhaseCategory: r.PhaseCat, Category: r.Category,
+		Inherent: scoreOf(m, r.IL, r.II), Residual: scoreOf(m, r.RL, r.RI), TreatmentDue: dateStr(r.TreatmentDue), ReviewDue: dateStr(r.ReviewDue),
+		Acceptance: r.Acceptance, AcceptanceNm: acceptanceNames[r.Acceptance], Owner: e.owner, Targets: e.targets, Controls: e.controls}
+	if r.Treatment != nil {
+		it.Treatment, it.TreatmentName = *r.Treatment, treatments[*r.Treatment]
+	}
+	open := r.PhaseCat != "done" && r.PhaseCat != "cancelled"
+	it.Overdue = open && ((r.TreatmentDue != nil && r.TreatmentDue.Before(today) && r.PhaseCat == "in_progress" && strings.EqualFold(r.Phase, "In trattamento")) ||
+		(r.ReviewDue != nil && r.ReviewDue.Before(today)))
+	return it, open
+}
+
+// riskFiltered applica i filtri del registro: true se la riga va esclusa.
+func riskFiltered(f RiskFilter, q string, r *riskRow, it RiskItem, e *registerExtra, open bool) bool {
+	return riskFilteredByState(f, r, it, open) || riskFilteredByLink(f, q, r, e)
+}
+
+// riskFilteredByState applica i filtri su fase, fascia, trattamento, categoria e soglia.
+func riskFilteredByState(f RiskFilter, r *riskRow, it RiskItem, open bool) bool {
+	current, _ := it.currentScore()
+	switch {
+	case f.Phase == PhaseOpen && !open:
+		return true
+	case f.Phase != "" && f.Phase != PhaseOpen && !strings.EqualFold(f.Phase, r.Phase):
+		return true
+	case f.Band != "" && (current == nil || current.Band != f.Band):
+		return true
+	case f.Treatment != "" && (r.Treatment == nil || (*r.Treatment != f.Treatment && treatments[*r.Treatment] != f.Treatment)):
+		return true
+	case f.Category != "" && !strings.EqualFold(f.Category, r.Category):
+		return true
+	case f.Over && (current == nil || !current.Over || !open):
+		return true
+	}
+	return false
+}
+
+// riskFilteredByLink applica i filtri su titolare, collegamenti e testo libero.
+func riskFilteredByLink(f RiskFilter, q string, r *riskRow, e *registerExtra) bool {
+	switch {
+	case f.Owner != "" && (e.ownerID == nil || *e.ownerID != f.Owner):
+		return true
+	case f.Target != "" && !containsFold(e.targetID, f.Target):
+		return true
+	case q != "" && !strings.Contains(strings.ToLower(r.Title+" "+r.Key+" "+r.Category+" "+strings.Join(e.targets, " ")), q):
+		return true
+	}
+	return false
 }

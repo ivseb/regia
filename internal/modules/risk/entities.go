@@ -113,28 +113,7 @@ func (in *EntityInput) validate(create bool) error {
 	if (create && (in.Name == nil || *in.Name == "")) || (in.Name != nil && *in.Name == "") {
 		return engine.Required("name", "il nome dell'entità è obbligatorio")
 	}
-	if in.Country != nil {
-		v := strings.ToUpper(strings.TrimSpace(*in.Country))
-		if v != "" && !countryRe.MatchString(v) {
-			return engine.InvalidCode("validation.risk.country_code", "country", "paese: codice ISO di due lettere (es. IT)")
-		}
-		in.Country = &v
-	}
-	for f, p := range map[string]*string{"name": in.Name, "entity_type": in.EntityType, "competent_authority": in.CompetentAuthority, "parent_name": in.ParentName} {
-		if p != nil {
-			*p = strings.TrimSpace(*p)
-			if len(*p) > 300 {
-				return engine.TooLong(f, 300, "testo troppo lungo (massimo 300 caratteri)")
-			}
-		}
-	}
-	if in.Notes != nil {
-		*in.Notes = strings.TrimSpace(*in.Notes)
-		if len(*in.Notes) > 5000 {
-			return engine.TooLong("notes", 5000, "testo troppo lungo (massimo 5000 caratteri)")
-		}
-	}
-	return nil
+	return in.validateTexts()
 }
 
 // entities legge le entità (tutte, o quella indicata per id o LEI, o chi tiene il registro) con la
@@ -343,4 +322,30 @@ func contractEntities(ctx context.Context, tx pgx.Tx, contractID string) ([]Enti
 		out[i] = EntityRef{ID: r.ID, LEI: r.Lei, Name: r.Name}
 	}
 	return out, err
+}
+
+// validateTexts normalizza e limita paese, campi di testo e note.
+func (in *EntityInput) validateTexts() error {
+	if in.Country != nil {
+		v := strings.ToUpper(strings.TrimSpace(*in.Country))
+		if v != "" && !countryRe.MatchString(v) {
+			return engine.InvalidCode("validation.risk.country_code", "country", "paese: codice ISO di due lettere (es. IT)")
+		}
+		in.Country = &v
+	}
+	for f, p := range map[string]*string{"name": in.Name, "entity_type": in.EntityType, "competent_authority": in.CompetentAuthority, "parent_name": in.ParentName} {
+		if p != nil {
+			*p = strings.TrimSpace(*p)
+			if len(*p) > 300 {
+				return engine.TooLong(f, 300, "testo troppo lungo (massimo 300 caratteri)")
+			}
+		}
+	}
+	if in.Notes != nil {
+		*in.Notes = strings.TrimSpace(*in.Notes)
+		if len(*in.Notes) > 5000 {
+			return engine.TooLong("notes", 5000, "testo troppo lungo (massimo 5000 caratteri)")
+		}
+	}
+	return nil
 }

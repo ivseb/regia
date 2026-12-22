@@ -229,37 +229,92 @@ func (s *Service) PrefillDora(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	// Un contatto che manca non ferma la bozza: il campo resta da compilare.
 	leadEmail, _ := leadEmailOf(ctx, tx, iv.LeadID)
-	var dora *SchemeResult
-	for i := range iv.Classification {
-		if iv.Classification[i].Key == n.SchemeKey {
-			dora = &iv.Classification[i]
-		}
-	}
-	met := func(key string) bool {
-		if dora == nil {
-			return false
-		}
-		return slices.ContainsFunc(dora.Criteria, func(c CriterionResult) bool { return c.Key == key && c.Met })
-	}
-	values := map[string][2]string{}  // num → valore, fonte (compilato)
-	guesses := map[string][2]string{} // num → valore, fonte (da verificare)
-	set := func(num, value, source string) {
-		if strings.TrimSpace(value) != "" {
-			values[num] = [2]string{value, source}
-		}
-	}
-	guess := func(num, value, source string) {
-		if strings.TrimSpace(value) != "" {
-			guesses[num] = [2]string{value, source}
-		}
-	}
-	set("1.1", submission, "tappa della notifica: "+n.StageName)
-	guess("1.2", tenantName, "nome dell'organizzazione in Regia")
+	fill := newDoraFill(n, iv, currency)
 	// Chi invia e la capogruppo dal registro delle entità (entities.go), se è indicata chi lo tiene.
 	entities, err := s.Entities(ctx, tx, actor)
 	if err != nil {
 		return nil, err
 	}
+	fill.fillSender(submission, tenantName, leadEmail, entities)
+	fill.fillClassification()
+	fill.fillImpact()
+	fill.fillClosing()
+	return fill.prefill(reference, upTo), nil
+}
+
+// DoraMarkdown scrive la bozza come documento Markdown da esportare (o da salvare come contenuto).
+func DoraMarkdown(n *Notification, fields []NoticeField, version int, source string, at time.Time) string {
+	return noticeMarkdown(&doraTemplate, n, fields, version, source, at)
+}
+
+// doraFill accumula i valori certi (values) e quelli da verificare (guesses) del modello DORA.
+type doraFill struct {
+	n        *Notification
+	iv       *IncidentView
+	dora     *SchemeResult
+	currency string
+	// values e guesses: numero del campo → valore, fonte.
+	values  map[string][2]string
+	guesses map[string][2]string
+}
+
+// newDoraFill individua la classificazione dello schema della notifica e prepara i contenitori.
+func newDoraFill(n *Notification, iv *IncidentView, currency string) *doraFill {
+	f := &doraFill{n: n, iv: iv, currency: currency, values: map[string][2]string{}, guesses: map[string][2]string{}}
+	for i := range iv.Classification {
+		if iv.Classification[i].Key == n.SchemeKey {
+			f.dora = &iv.Classification[i]
+		}
+	}
+	return f
+}
+
+// set registra un valore compilato; i valori vuoti restano mancanti.
+func (f *doraFill) set(num, value, source string) {
+	if strings.TrimSpace(value) != "" {
+		f.values[num] = [2]string{value, source}
+	}
+}
+
+// guess registra un valore da verificare; i valori vuoti restano mancanti.
+func (f *doraFill) guess(num, value, source string) {
+	if strings.TrimSpace(value) != "" {
+		f.guesses[num] = [2]string{value, source}
+	}
+}
+
+// met dice se il criterio indicato è soddisfatto nella classificazione dello schema.
+func (f *doraFill) met(key string) bool {
+	if f.dora == nil {
+		return false
+	}
+	return slices.ContainsFunc(f.dora.Criteria, func(c CriterionResult) bool { return c.Key == key && c.Met })
+}
+
+// prefill compone i campi del modello fino alla sezione richiesta.
+func (f *doraFill) prefill(reference string, upTo int) *DoraPrefill {
+	out := &DoraPrefill{Notification: f.n, Incident: f.iv, Reference: reference, Fields: []PrefilledField{}, Sources: DoraSources}
+	for _, fd := range DoraFields {
+		if fd.Section > upTo {
+			continue
+		}
+		pf := PrefilledField{DoraField: fd, Status: "mancante"}
+		if v, ok := f.values[fd.Num]; ok {
+			pf.Value, pf.Source, pf.Status = v[0], v[1], "compilato"
+		} else if v, ok := f.guesses[fd.Num]; ok {
+			pf.Value, pf.Source, pf.Status = v[0], v[1], "da_verificare"
+		}
+		out.Fields = append(out.Fields, pf)
+	}
+	return out
+}
+
+// fillSender compila i campi dell'entità che notifica, della capogruppo e del responsabile.
+func (f *doraFill) fillSender(submission, tenantName, leadEmail string, entities []Entity) {
+	iv, n, currency, set, guess := f.iv, f.n, f.currency, f.set, f.guess
+	set("1.1", submission, "tappa della notifica: "+n.StageName)
+	guess("1.2", tenantName, "nome dell'organizzazione in Regia")
+	// Chi invia e la capogruppo dal registro delle entità (entities.go), se è indicata chi lo tiene.
 	for i := range entities {
 		if h := &entities[i]; h.RegisterHolder {
 			guess("1.2", h.Name, "entità che tiene il registro delle informazioni")
@@ -275,6 +330,11 @@ func (s *Service) PrefillDora(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		guess("1.8", leadEmail, "email del responsabile dell'incidente")
 	}
 	set("1.15", currency, "valuta base dell'organizzazione")
+}
+
+// fillClassification compila i campi che vengono dalla classificazione e dalle notifiche già inviate.
+func (f *doraFill) fillClassification() {
+	iv, n, dora, set, guess := f.iv, f.n, f.dora, f.set, f.guess
 	set("2.1", iv.Key, "chiave dell'incidente in Regia")
 	set("2.2", iv.DetectedAt.UTC().Format("2006-01-02T15:04:05Z"), "rilevazione registrata nell'incidente")
 	set("2.3", fmtUTC(iv.ClassifiedAt), "classificazione registrata nell'incidente")
@@ -310,6 +370,11 @@ func (s *Service) PrefillDora(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	} else if iv.ContainedAt != nil {
 		guess("3.3", fmtUTC(iv.ContainedAt), "contenimento registrato nell'incidente")
 	}
+}
+
+// fillImpact compila i campi sui criteri d'impatto dell'incidente.
+func (f *doraFill) fillImpact() {
+	iv, n, set, guess, met := f.iv, f.n, f.set, f.guess, f.met
 	if iv.ClientsAffected != nil {
 		set("3.4", fmt.Sprint(*iv.ClientsAffected), "criteri d'impatto: clienti coinvolti")
 	}
@@ -365,6 +430,11 @@ func (s *Service) PrefillDora(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if len(others) > 0 {
 		set("3.31", strings.Join(others, "; "), "altre notifiche dell'incidente registrate come inviate")
 	}
+}
+
+// fillClosing compila i campi di chiusura: postmortem, risoluzione, ricorrenza.
+func (f *doraFill) fillClosing() {
+	iv, dora, currency, set, guess, met := f.iv, f.dora, f.currency, f.set, f.guess, f.met
 	if iv.Postmortem != nil {
 		set("4.5", strings.TrimSpace(iv.Postmortem.RootCause), "postmortem: causa radice")
 		set("4.6", strings.TrimSpace(iv.Postmortem.Summary), "postmortem: sintesi")
@@ -385,24 +455,4 @@ func (s *Service) PrefillDora(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	} else {
 		guess("4.15", "no", "incidente non segnato come ricorrente")
 	}
-
-	out := &DoraPrefill{Notification: n, Incident: iv, Reference: reference, Fields: []PrefilledField{}, Sources: DoraSources}
-	for _, f := range DoraFields {
-		if f.Section > upTo {
-			continue
-		}
-		pf := PrefilledField{DoraField: f, Status: "mancante"}
-		if v, ok := values[f.Num]; ok {
-			pf.Value, pf.Source, pf.Status = v[0], v[1], "compilato"
-		} else if v, ok := guesses[f.Num]; ok {
-			pf.Value, pf.Source, pf.Status = v[0], v[1], "da_verificare"
-		}
-		out.Fields = append(out.Fields, pf)
-	}
-	return out, nil
-}
-
-// DoraMarkdown scrive la bozza come documento Markdown da esportare (o da salvare come contenuto).
-func DoraMarkdown(n *Notification, fields []NoticeField, version int, source string, at time.Time) string {
-	return noticeMarkdown(&doraTemplate, n, fields, version, source, at)
 }

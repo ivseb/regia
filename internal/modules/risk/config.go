@@ -4,11 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -16,7 +14,12 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/modules/risk/internal/risksql"
 	"regia/internal/platform/db"
+)
+
+import (
+	"fmt"
 	"regia/internal/platform/strictjson"
+	"time"
 )
 
 // Configurazione del modulo: matrici di rischio, impostazioni (preavvisi e colonne del
@@ -432,36 +435,8 @@ func (s *Service) UpdatePolicy(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if len(rules) == 0 || len(rules) > 20 {
 		return nil, engine.Required("rules", "servono da 1 a 20 regole")
 	}
-	for i, r := range rules {
-		if r.When.AmountGT != nil || r.When.AmountLTE != nil || r.When.Driver != "" {
-			return nil, engine.InvalidParams("validation.risk.acceptance_rule_thresholds", "rules", map[string]any{"rule": i + 1}, "regola %d: per l'accettazione valgono solo le soglie risk_lte e risk_gt", i+1)
-		}
-		if len(r.Steps) == 0 {
-			return nil, engine.InvalidParams("validation.policy.rule_no_step", "rules", map[string]any{"rule": i + 1}, "regola %d: serve almeno un passo di approvazione", i+1)
-		}
-		for j, st := range r.Steps {
-			if len(st.Approvers) == 0 {
-				return nil, engine.InvalidParams("validation.policy.step_no_approvers", "rules", map[string]any{"rule": i + 1, "step": j + 1}, "regola %d, passo %d: senza approvatori", i+1, j+1)
-			}
-			for _, a := range st.Approvers {
-				n := 0
-				for _, v := range []string{a.Role, a.Body, a.Member} {
-					if v != "" {
-						n++
-					}
-				}
-				if n != 1 {
-					return nil, engine.InvalidParams("validation.policy.step_approver_kind", "rules", map[string]any{"rule": i + 1, "step": j + 1}, "regola %d, passo %d: ogni approvatore è un ruolo, un organo o un membro", i+1, j+1)
-				}
-				ok, err := approverExists(ctx, risksql.New(tx), a)
-				if err != nil {
-					return nil, err
-				}
-				if !ok {
-					return nil, engine.NotFound("rules", "", "regola %d, passo %d: approvatore %s%s%s inesistente", i+1, j+1, a.Role, a.Body, a.Member)
-				}
-			}
-		}
+	if err := validatePolicyRules(ctx, tx, rules); err != nil {
+		return nil, err
 	}
 	raw, _ := json.Marshal(policyDocument{Rules: rules})
 	// Storico di «Chi approva»: la versione in vigore resta per le richieste già aperte.
@@ -554,20 +529,8 @@ func (sc *Scheme) Validate() error {
 	if len(sc.Criteria) == 0 || len(sc.Criteria) > 30 {
 		return engine.Required("criteria", "servono da 1 a 30 criteri")
 	}
-	seen := map[string]bool{}
-	for i := range sc.Criteria {
-		c := &sc.Criteria[i]
-		c.Name, c.Condition, c.Help = strings.TrimSpace(c.Name), strings.TrimSpace(c.Condition), strings.TrimSpace(c.Help)
-		if !keyRe.MatchString(c.Key) || seen[c.Key] {
-			return engine.InvalidValue("criteria", "chiave del criterio %q non valida o ripetuta", c.Key)
-		}
-		seen[c.Key] = true
-		if c.Name == "" || c.Condition == "" {
-			return engine.InvalidParams("validation.risk.criterion_incomplete", "criteria", map[string]any{"key": c.Key}, "il criterio %s vuole un nome e una condizione", c.Key)
-		}
-		if _, err := engine.ParseCondition(c.Condition); err != nil {
-			return engine.InvalidParams("validation.risk.criterion_error", "criteria", map[string]any{"key": c.Key, "detail": err.Error()}, "criterio %s: %v", c.Key, err)
-		}
+	if err := sc.validateCriteria(); err != nil {
+		return err
 	}
 	sc.When = strings.TrimSpace(sc.When)
 	if sc.When == "" {
@@ -579,34 +542,7 @@ func (sc *Scheme) Validate() error {
 	if len(sc.Stages) > 10 {
 		return engine.InvalidCode("validation.risk.stages_too_many", "stages", "al massimo 10 tappe di notifica")
 	}
-	stageSeen := map[string]bool{}
-	for i := range sc.Stages {
-		st := &sc.Stages[i]
-		st.Name, st.Hint = strings.TrimSpace(st.Name), strings.TrimSpace(st.Hint)
-		if !keyRe.MatchString(st.Key) || stageSeen[st.Key] {
-			return engine.InvalidValue("stages", "chiave della tappa %q non valida o ripetuta", st.Key)
-		}
-		if st.Name == "" || len(st.Name) > 120 || len(st.Hint) > 2000 {
-			return engine.TooLong("stages", 120, "la tappa %s vuole un nome (massimo 120 caratteri)", st.Key)
-		}
-		if len(st.Due) == 0 || len(st.Due) > 4 {
-			return engine.InvalidParams("validation.risk.stage_terms_count", "stages", map[string]any{"key": st.Key}, "la tappa %s vuole da 1 a 4 termini", st.Key)
-		}
-		for _, d := range st.Due {
-			ref, isStage := strings.CutPrefix(d.From, "stage:")
-			switch {
-			case d.From == "detected" || d.From == "classified":
-			case isStage && stageSeen[ref]:
-			default:
-				return engine.InvalidParams("validation.risk.stage_term_from", "stages", map[string]any{"key": st.Key, "from": d.From}, "tappa %s: il termine parte da detected, classified o stage:<tappa precedente> (non %q)", st.Key, d.From)
-			}
-			if d.Hours < 0 || d.Days < 0 || d.duration() <= 0 || d.duration() > 400*24*time.Hour {
-				return engine.InvalidParams("validation.risk.stage_term_duration", "stages", map[string]any{"key": st.Key}, "tappa %s: termine in ore o giorni, positivo e al massimo 400 giorni", st.Key)
-			}
-		}
-		stageSeen[st.Key] = true
-	}
-	return nil
+	return sc.validateStages()
 }
 
 // Schemes elenca gli schemi del tenant (anche quelli non attivi).
@@ -802,4 +738,92 @@ func (s *Service) GetConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 // CurrentSettings: le impostazioni in vigore, per il ripristino dal registro (config_restore.go).
 func (s *Service) CurrentSettings(ctx context.Context, tx pgx.Tx) (*Settings, error) {
 	return loadSettings(ctx, tx)
+}
+
+// validatePolicyRules controlla soglie, passi e approvatori di ogni regola, nell'ordine delle regole.
+func validatePolicyRules(ctx context.Context, tx pgx.Tx, rules []approval.Rule) error {
+	for i, r := range rules {
+		if r.When.AmountGT != nil || r.When.AmountLTE != nil || r.When.Driver != "" {
+			return engine.InvalidParams("validation.risk.acceptance_rule_thresholds", "rules", map[string]any{"rule": i + 1}, "regola %d: per l'accettazione valgono solo le soglie risk_lte e risk_gt", i+1)
+		}
+		if len(r.Steps) == 0 {
+			return engine.InvalidParams("validation.policy.rule_no_step", "rules", map[string]any{"rule": i + 1}, "regola %d: serve almeno un passo di approvazione", i+1)
+		}
+		for j, st := range r.Steps {
+			if len(st.Approvers) == 0 {
+				return engine.InvalidParams("validation.policy.step_no_approvers", "rules", map[string]any{"rule": i + 1, "step": j + 1}, "regola %d, passo %d: senza approvatori", i+1, j+1)
+			}
+			for _, a := range st.Approvers {
+				n := 0
+				for _, v := range []string{a.Role, a.Body, a.Member} {
+					if v != "" {
+						n++
+					}
+				}
+				if n != 1 {
+					return engine.InvalidParams("validation.policy.step_approver_kind", "rules", map[string]any{"rule": i + 1, "step": j + 1}, "regola %d, passo %d: ogni approvatore è un ruolo, un organo o un membro", i+1, j+1)
+				}
+				ok, err := approverExists(ctx, risksql.New(tx), a)
+				if err != nil {
+					return err
+				}
+				if !ok {
+					return engine.NotFound("rules", "", "regola %d, passo %d: approvatore %s%s%s inesistente", i+1, j+1, a.Role, a.Body, a.Member)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// validateCriteria normalizza e controlla i criteri: chiavi uniche, nome e condizione analizzabile.
+func (sc *Scheme) validateCriteria() error {
+	seen := map[string]bool{}
+	for i := range sc.Criteria {
+		c := &sc.Criteria[i]
+		c.Name, c.Condition, c.Help = strings.TrimSpace(c.Name), strings.TrimSpace(c.Condition), strings.TrimSpace(c.Help)
+		if !keyRe.MatchString(c.Key) || seen[c.Key] {
+			return engine.InvalidValue("criteria", "chiave del criterio %q non valida o ripetuta", c.Key)
+		}
+		seen[c.Key] = true
+		if c.Name == "" || c.Condition == "" {
+			return engine.InvalidParams("validation.risk.criterion_incomplete", "criteria", map[string]any{"key": c.Key}, "il criterio %s vuole un nome e una condizione", c.Key)
+		}
+		if _, err := engine.ParseCondition(c.Condition); err != nil {
+			return engine.InvalidParams("validation.risk.criterion_error", "criteria", map[string]any{"key": c.Key, "detail": err.Error()}, "criterio %s: %v", c.Key, err)
+		}
+	}
+	return nil
+}
+
+// validateStages controlla le tappe di notifica e i termini che rimandano a momenti o a tappe precedenti.
+func (sc *Scheme) validateStages() error {
+	stageSeen := map[string]bool{}
+	for i := range sc.Stages {
+		st := &sc.Stages[i]
+		st.Name, st.Hint = strings.TrimSpace(st.Name), strings.TrimSpace(st.Hint)
+		if !keyRe.MatchString(st.Key) || stageSeen[st.Key] {
+			return engine.InvalidValue("stages", "chiave della tappa %q non valida o ripetuta", st.Key)
+		}
+		if st.Name == "" || len(st.Name) > 120 || len(st.Hint) > 2000 {
+			return engine.TooLong("stages", 120, "la tappa %s vuole un nome (massimo 120 caratteri)", st.Key)
+		}
+		if len(st.Due) == 0 || len(st.Due) > 4 {
+			return engine.InvalidParams("validation.risk.stage_terms_count", "stages", map[string]any{"key": st.Key}, "la tappa %s vuole da 1 a 4 termini", st.Key)
+		}
+		for _, d := range st.Due {
+			ref, isStage := strings.CutPrefix(d.From, "stage:")
+			switch {
+			case d.From == "detected" || d.From == "classified":
+			case isStage && stageSeen[ref]:
+			default:
+				return engine.InvalidParams("validation.risk.stage_term_from", "stages", map[string]any{"key": st.Key, "from": d.From}, "tappa %s: il termine parte da detected, classified o stage:<tappa precedente> (non %q)", st.Key, d.From)
+			}
+			if d.Hours < 0 || d.Days < 0 || d.duration() <= 0 || d.duration() > 400*24*time.Hour {
+				return engine.InvalidParams("validation.risk.stage_term_duration", "stages", map[string]any{"key": st.Key}, "tappa %s: termine in ore o giorni, positivo e al massimo 400 giorni", st.Key)
+			}
+		}
+		stageSeen[st.Key] = true
+	}
+	return nil
 }

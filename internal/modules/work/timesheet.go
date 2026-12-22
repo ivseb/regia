@@ -3,7 +3,6 @@ package work
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -11,13 +10,17 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
-	"regia/internal/engine/approval"
-	"regia/internal/engine/notify"
 	"regia/internal/modules/work/internal/timesql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
-	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
+)
+
+import (
+	"fmt"
+	"regia/internal/engine/approval"
+	"regia/internal/engine/notify"
+	"regia/internal/platform/db"
 )
 
 // Timesheet settimanale: una griglia
@@ -350,59 +353,11 @@ func (s *Service) GetTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if st.LockedUntil != nil {
 		lock, _ = time.Parse(time.DateOnly, *st.LockedUntil)
 	}
-	limit := calendar.Day(time.Now()).AddDate(0, 0, 1)
-	// Il calendario della persona (sua sede o predefinito): giorni lavorativi, festività, chiusure.
-	cals, err := calendar.Load(ctx, tx)
-	if err != nil {
+	if err := fillTimesheetDays(ctx, tx, out, week, memberID, lock); err != nil {
 		return nil, err
 	}
-	cal := cals.ForMember(memberID)
-	perDay := out.WeeklyHrs * 60 / float64(cal.Nominal())
-	for i := range out.Days {
-		d := week.AddDate(0, 0, i)
-		why, _ := cal.Why(d)
-		day := TSDay{Date: d.Format(time.DateOnly), Workday: cal.WeekDay(d) || why == calendar.KindWorking,
-			Holiday: cal.Holiday(d)}
-		day.Locked = !lock.IsZero() && !d.After(lock)
-		day.Future = d.After(limit)
-		if cal.Workday(d) {
-			day.Absence = absenceMinutes(absences, d, int(perDay))
-			day.Capacity = max(int(perDay)-day.Absence, 0)
-		}
-		out.Days[i] = day
-		out.Capacity += day.Capacity
-	}
-	// Stato della settimana.
-	header, err := q.WeekHeader(ctx, timesql.WeekHeaderParams{MemberID: memberID, Week: week})
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	if err := s.fillWeekStatus(ctx, tx, actor, q, out, st, week, memberID, lock); err != nil {
 		return nil, err
-	}
-	if err == nil {
-		out.Status, out.Comment, out.DecidedBy = header.Status, header.Comment, header.DecidedBy
-	}
-	out.Editable = out.Mine && (out.Status == "draft" || out.Status == "rejected")
-	if out.Mine && st.RequireApproval {
-		if out.SubmitTo, err = approverNames(ctx, tx, st, memberID); err != nil {
-			return nil, err
-		}
-	}
-	if out.Status == "submitted" { // la propria: solo a chi amministra, d'ufficio (mayDecideWeek)
-		if out.CanDecide, err = mayDecideWeek(ctx, tx, actor, memberID, out.Week); err != nil {
-			return nil, err
-		}
-	}
-	if out.Status == "approved" {
-		if out.Correction, err = correctionOf(ctx, tx, memberID, out.Week); err != nil {
-			return nil, err
-		}
-		if out.CanReopen, err = mayReopen(ctx, tx, actor, memberID, out.Week); err != nil {
-			return nil, err
-		}
-	}
-	if !lock.IsZero() && !week.After(lock) {
-		if out.LockContacts, err = lockContacts(ctx, tx); err != nil {
-			return nil, err
-		}
 	}
 	idx, err := loadWeekRows(ctx, q, out, week)
 	if err != nil {
@@ -512,40 +467,9 @@ func (s *Service) SetCells(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 	limit := calendar.Day(time.Now()).AddDate(0, 0, 1)
 	dates := map[string]time.Time{}
 	for _, c := range cells {
-		day, err := time.Parse(time.DateOnly, strings.TrimSpace(c.Date))
-		if err != nil {
-			return nil, engine.InvalidCode("validation.date_invalid", "date", "data non valida (AAAA-MM-GG)")
-		}
-		if day.After(limit) {
-			return nil, engine.InvalidCode("validation.work.hours_in_future", "date", "non si registrano ore nel futuro")
-		}
-		if err := checkOpen(ctx, tx, st, actor.MemberID, day); err != nil {
-			return nil, err
-		}
-		minutes, err := ParseMinutes(c.Duration)
-		if err != nil {
-			return nil, engine.InvalidParams("validation.work.duration_invalid", "duration", map[string]any{"detail": err.Error()}, "%s", err.Error())
-		}
-		if minutes > 24*60 {
-			return nil, engine.InvalidCode("validation.work.day_24h", "duration", "al massimo 24 ore in un giorno")
-		}
-		el := elCache[c.Element]
-		if el == nil {
-			if el, err = s.eng.Get(ctx, tx, actor, c.Element); err != nil {
-				return nil, err
-			}
-			if ok, err := canLog(ctx, tx, actor, el); err != nil || !ok {
-				return nil, firstErr(err, engine.ErrForbidden)
-			}
-			elCache[c.Element] = el
-		}
-		ids, changed, err := s.setCell(ctx, tx, actor, el, day, minutes)
+		day, err := s.setOneCell(ctx, tx, actor, st, c, limit, elCache, res)
 		if err != nil {
 			return nil, err
-		}
-		res.Logs = append(res.Logs, ids...)
-		if changed {
-			res.Changed++
 		}
 		dates[day.Format(time.DateOnly)] = day
 	}
@@ -793,29 +717,9 @@ func (s *Service) DecideWeek(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	w := week.Format(time.DateOnly)
 	q := timesql.New(tx)
-	submitted, err := q.WeekIsSubmitted(ctx, timesql.WeekIsSubmittedParams{MemberID: in.Member, Week: w})
+	reqID, stepID, err := s.decidePending(ctx, tx, actor, in.Member, w)
 	if err != nil {
 		return nil, err
-	}
-	if !submitted {
-		// Niente da decidere: se l'attore non può nemmeno vedere la persona, vale il divieto.
-		if ok, err := canSeeMember(ctx, tx, actor, in.Member); err != nil || !ok {
-			return nil, firstErr(err, engine.ErrForbidden)
-		}
-		return nil, engine.InvalidCode("validation.work.week_not_pending", "week", "la settimana non è in attesa di approvazione")
-	}
-	reqID, stepID, err := pendingStep(ctx, tx, in.Member, w)
-	if err != nil {
-		return nil, err
-	}
-	if reqID == "" {
-		// Settimana inviata senza richiesta (non dovrebbe succedere dopo la migrazione 0074): si apre ora.
-		if _, err := s.openRequest(ctx, tx, in.Member, w, false); err != nil {
-			return nil, err
-		}
-		if reqID, stepID, err = pendingStep(ctx, tx, in.Member, w); err != nil {
-			return nil, err
-		}
 	}
 	ok, err := mayDecideWeek(ctx, tx, actor, in.Member, w)
 	if err != nil {
@@ -831,15 +735,9 @@ func (s *Service) DecideWeek(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	// Chi amministra l'organizzazione decide d'ufficio anche la propria settimana, con la motivazione
 	// (engine/by_admin.go); la stessa motivazione passa al motore delle approvazioni.
 	if own {
-		reason := comment
-		if reason == "" {
-			reason = engine.ByAdminReasonOf(ctx)
-		}
-		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "timesheet.decide_own", InPlaceOf: "chi approva i timesheet",
-			Reason: reason, NeedReason: true, Extra: map[string]any{"week": w, "approve": in.Approve}}); err != nil {
+		if ctx, err = recordOwnDecision(ctx, tx, actor, in, w, comment); err != nil {
 			return nil, err
 		}
-		ctx = engine.WithByAdminReason(ctx, reason)
 	}
 	status := "approved"
 	if !in.Approve {
@@ -854,23 +752,7 @@ func (s *Service) DecideWeek(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		return s.GetTimesheet(ctx, tx, actor, w, in.Member)
 	}
-	if canAdminTime(actor) {
-		// Gli amministratori del tempo decidono sempre, anche se sono diventati tali dopo l'invio.
-		if err := q.AddStepApprover(ctx, timesql.AddStepApproverParams{StepID: stepID, MemberID: actor.MemberID}); err != nil {
-			return nil, err
-		}
-		if err := q.RefreshAssignees(ctx, reqID); err != nil {
-			return nil, err
-		}
-	}
-	decision := "approved"
-	if !in.Approve {
-		decision = "rejected"
-	}
-	if err := s.ap.Decide(ctx, tx, actor, stepID, approval.DecideInput{Decision: decision, Comment: comment}); err != nil {
-		if errors.Is(err, approval.ErrNotPending) {
-			return nil, engine.InvalidCode("validation.work.week_not_pending", "week", "la settimana non è in attesa di approvazione")
-		}
+	if err := s.decideViaApprovals(ctx, tx, actor, q, in, reqID, stepID, comment); err != nil {
 		return nil, err
 	}
 	return s.GetTimesheet(ctx, tx, actor, w, in.Member)
@@ -952,4 +834,177 @@ func (s *Service) PendingWeeks(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 	}
 	return out, nil
+}
+
+// fillTimesheetDays compila i sette giorni della settimana con capacità, festività, blocchi e assenze.
+func fillTimesheetDays(ctx context.Context, tx pgx.Tx, out *Timesheet, week time.Time, memberID string, lock time.Time) error {
+	limit := calendar.Day(time.Now()).AddDate(0, 0, 1)
+	// Il calendario della persona (sua sede o predefinito): giorni lavorativi, festività, chiusure.
+	cals, err := calendar.Load(ctx, tx)
+	if err != nil {
+		return err
+	}
+	cal := cals.ForMember(memberID)
+	perDay := out.WeeklyHrs * 60 / float64(cal.Nominal())
+	for i := range out.Days {
+		d := week.AddDate(0, 0, i)
+		why, _ := cal.Why(d)
+		day := TSDay{Date: d.Format(time.DateOnly), Workday: cal.WeekDay(d) || why == calendar.KindWorking,
+			Holiday: cal.Holiday(d)}
+		day.Locked = !lock.IsZero() && !d.After(lock)
+		day.Future = d.After(limit)
+		if cal.Workday(d) {
+			day.Absence = absenceMinutes(out.Absences, d, int(perDay))
+			day.Capacity = max(int(perDay)-day.Absence, 0)
+		}
+		out.Days[i] = day
+		out.Capacity += day.Capacity
+	}
+	return nil
+}
+
+// fillWeekStatus compila stato, destinatari dell'invio, possibilità di decidere o riaprire e contatti del blocco.
+func (s *Service) fillWeekStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, q *timesql.Queries, out *Timesheet, st TimeSettings, week time.Time, memberID string, lock time.Time) error {
+	var err error
+	// Stato della settimana.
+	header, err := q.WeekHeader(ctx, timesql.WeekHeaderParams{MemberID: memberID, Week: week})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if err == nil {
+		out.Status, out.Comment, out.DecidedBy = header.Status, header.Comment, header.DecidedBy
+	}
+	out.Editable = out.Mine && (out.Status == "draft" || out.Status == "rejected")
+	if out.Mine && st.RequireApproval {
+		if out.SubmitTo, err = approverNames(ctx, tx, st, memberID); err != nil {
+			return err
+		}
+	}
+	if out.Status == "submitted" { // la propria: solo a chi amministra, d'ufficio (mayDecideWeek)
+		if out.CanDecide, err = mayDecideWeek(ctx, tx, actor, memberID, out.Week); err != nil {
+			return err
+		}
+	}
+	if out.Status == "approved" {
+		if out.Correction, err = correctionOf(ctx, tx, memberID, out.Week); err != nil {
+			return err
+		}
+		if out.CanReopen, err = mayReopen(ctx, tx, actor, memberID, out.Week); err != nil {
+			return err
+		}
+	}
+	if !lock.IsZero() && !week.After(lock) {
+		if out.LockContacts, err = lockContacts(ctx, tx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// setOneCell controlla e applica una cella (data, durata, permesso sull'elemento) e restituisce il giorno toccato.
+func (s *Service) setOneCell(ctx context.Context, tx pgx.Tx, actor engine.Actor, st TimeSettings, c CellInput, limit time.Time, elCache map[string]*engine.Element, res *CellsResult) (time.Time, error) {
+	day, err := time.Parse(time.DateOnly, strings.TrimSpace(c.Date))
+	if err != nil {
+		return time.Time{}, engine.InvalidCode("validation.date_invalid", "date", "data non valida (AAAA-MM-GG)")
+	}
+	if day.After(limit) {
+		return time.Time{}, engine.InvalidCode("validation.work.hours_in_future", "date", "non si registrano ore nel futuro")
+	}
+	if err := checkOpen(ctx, tx, st, actor.MemberID, day); err != nil {
+		return time.Time{}, err
+	}
+	minutes, err := ParseMinutes(c.Duration)
+	if err != nil {
+		return time.Time{}, engine.InvalidParams("validation.work.duration_invalid", "duration", map[string]any{"detail": err.Error()}, "%s", err.Error())
+	}
+	if minutes > 24*60 {
+		return time.Time{}, engine.InvalidCode("validation.work.day_24h", "duration", "al massimo 24 ore in un giorno")
+	}
+	el := elCache[c.Element]
+	if el == nil {
+		if el, err = s.eng.Get(ctx, tx, actor, c.Element); err != nil {
+			return time.Time{}, err
+		}
+		if ok, err := canLog(ctx, tx, actor, el); err != nil || !ok {
+			return time.Time{}, firstErr(err, engine.ErrForbidden)
+		}
+		elCache[c.Element] = el
+	}
+	ids, changed, err := s.setCell(ctx, tx, actor, el, day, minutes)
+	if err != nil {
+		return time.Time{}, err
+	}
+	res.Logs = append(res.Logs, ids...)
+	if changed {
+		res.Changed++
+	}
+	return day, nil
+}
+
+// decidePending verifica che la settimana sia inviata e restituisce la richiesta e il passo in attesa (aprendola se manca).
+func (s *Service) decidePending(ctx context.Context, tx pgx.Tx, actor engine.Actor, member, w string) (string, string, error) {
+	q := timesql.New(tx)
+	submitted, err := q.WeekIsSubmitted(ctx, timesql.WeekIsSubmittedParams{MemberID: member, Week: w})
+	if err != nil {
+		return "", "", err
+	}
+	if !submitted {
+		// Niente da decidere: se l'attore non può nemmeno vedere la persona, vale il divieto.
+		if ok, err := canSeeMember(ctx, tx, actor, member); err != nil || !ok {
+			return "", "", firstErr(err, engine.ErrForbidden)
+		}
+		return "", "", engine.InvalidCode("validation.work.week_not_pending", "week", "la settimana non è in attesa di approvazione")
+	}
+	reqID, stepID, err := pendingStep(ctx, tx, member, w)
+	if err != nil {
+		return "", "", err
+	}
+	if reqID == "" {
+		// Settimana inviata senza richiesta (non dovrebbe succedere dopo la migrazione 0074): si apre ora.
+		if _, err := s.openRequest(ctx, tx, member, w, false); err != nil {
+			return "", "", err
+		}
+		if reqID, stepID, err = pendingStep(ctx, tx, member, w); err != nil {
+			return "", "", err
+		}
+	}
+	return reqID, stepID, nil
+}
+
+// recordOwnDecision: chi amministra l'organizzazione decide d'ufficio anche la propria settimana, con la motivazione
+// (engine/by_admin.go); la stessa motivazione passa al motore delle approvazioni tramite il contesto restituito.
+func recordOwnDecision(ctx context.Context, tx pgx.Tx, actor engine.Actor, in DecideInput, w, comment string) (context.Context, error) {
+	reason := comment
+	if reason == "" {
+		reason = engine.ByAdminReasonOf(ctx)
+	}
+	if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "timesheet.decide_own", InPlaceOf: "chi approva i timesheet",
+		Reason: reason, NeedReason: true, Extra: map[string]any{"week": w, "approve": in.Approve}}); err != nil {
+		return ctx, err
+	}
+	return engine.WithByAdminReason(ctx, reason), nil
+}
+
+// decideViaApprovals passa la decisione al motore delle approvazioni, aggiungendo chi amministra il tempo tra gli approvatori.
+func (s *Service) decideViaApprovals(ctx context.Context, tx pgx.Tx, actor engine.Actor, q *timesql.Queries, in DecideInput, reqID, stepID, comment string) error {
+	if canAdminTime(actor) {
+		// Gli amministratori del tempo decidono sempre, anche se sono diventati tali dopo l'invio.
+		if err := q.AddStepApprover(ctx, timesql.AddStepApproverParams{StepID: stepID, MemberID: actor.MemberID}); err != nil {
+			return err
+		}
+		if err := q.RefreshAssignees(ctx, reqID); err != nil {
+			return err
+		}
+	}
+	decision := "approved"
+	if !in.Approve {
+		decision = "rejected"
+	}
+	if err := s.ap.Decide(ctx, tx, actor, stepID, approval.DecideInput{Decision: decision, Comment: comment}); err != nil {
+		if errors.Is(err, approval.ErrNotPending) {
+			return engine.InvalidCode("validation.work.week_not_pending", "week", "la settimana non è in attesa di approvazione")
+		}
+		return err
+	}
+	return nil
 }

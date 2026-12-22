@@ -2,14 +2,9 @@ package risk
 
 import (
 	"context"
-	"encoding/csv"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"regexp"
-	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -18,8 +13,16 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/modules/risk/internal/risksql"
-	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
+)
+
+import (
+	"encoding/csv"
+	"encoding/json"
+	"io"
+	"regia/internal/platform/db"
+	"slices"
+	"strconv"
 )
 
 // Fornitori ICT e registro delle informazioni (DORA, art. 28): anagrafica del fornitore,
@@ -29,6 +32,7 @@ import (
 // se un suo contratto lo dichiara: è un fatto calcolato, non un dato inserito.
 
 var leiRe = regexp.MustCompile(`^[A-Z0-9]{18}[0-9]{2}$`)
+
 var countryRe = regexp.MustCompile(`^[A-Z]{2}$`)
 
 var substitutability = map[string]string{"easy": "facile", "medium": "media", "hard": "difficile", "none": "impossibile"}
@@ -556,113 +560,21 @@ func (s *Service) SaveContract(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := requireAdmin(actor); err != nil {
 		return nil, err
 	}
-	var providerID string
-	if id == "" {
-		p, err := s.resolveTyped(ctx, tx, actor, providerRef, ProviderType)
-		if err != nil {
-			return nil, err
-		}
-		providerID = p.ID
-		if in.Reference == nil || strings.TrimSpace(*in.Reference) == "" {
-			return nil, engine.Required("reference", "il riferimento del contratto è obbligatorio")
-		}
-		id = db.NewID()
-		if err := risksql.New(tx).InsertContract(ctx, risksql.InsertContractParams{ID: id, ProviderElementID: providerID, Reference: strings.TrimSpace(*in.Reference),
-			CreatedBy: optionalTrim(actor.MemberID)}); err != nil {
-			if strings.Contains(err.Error(), "ict_contracts_reference_uq") {
-				return nil, engine.Duplicate("reference", "c'è già un contratto con questo riferimento")
-			}
-			return nil, err
-		}
-	} else {
-		var err error
-		if providerID, err = risksql.New(tx).LockContract(ctx, id); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return nil, engine.ErrNotFound
-			}
-			return nil, err
-		}
+	id, providerID, err := s.openContract(ctx, tx, actor, providerRef, id, in)
+	if err != nil {
+		return nil, err
 	}
 	// Validazioni.
-	if in.Criticality != nil {
-		c, ok := normCriticality(*in.Criticality)
-		if !ok {
-			return nil, engine.InvalidValue("criticality", "criticità non ammessa (bassa, media, alta, critica)")
-		}
-		in.Criticality = &c
-	}
-	start, err := parseDate("start_date", sqlval.Deref(in.StartDate))
+	w, err := prepareContractWrite(&in)
 	if err != nil {
 		return nil, err
-	}
-	end, err := parseDate("end_date", sqlval.Deref(in.EndDate))
-	if err != nil {
-		return nil, err
-	}
-	tested, err := parseDate("exit_tested_on", sqlval.Deref(in.ExitTestedOn))
-	if err != nil {
-		return nil, err
-	}
-	clear := []string{}
-	for _, name := range in.Clear {
-		if (name != "notice_days" && name != "annual_cost_cents") || (name == "notice_days" && in.NoticeDays != nil) || (name == "annual_cost_cents" && in.AnnualCostCents != nil) {
-			return nil, engine.InvalidValue("clear", "si svuotano solo preavviso e costo annuo (notice_days, annual_cost_cents), e non insieme a un valore nuovo")
-		}
-		clear = append(clear, name)
-	}
-	if in.NoticeDays != nil && (*in.NoticeDays < 0 || *in.NoticeDays > 1095) {
-		return nil, engine.OutOfRange("notice_days", 0, 1095, "preavviso di disdetta tra 0 e 1095 giorni")
-	}
-	if in.AnnualCostCents != nil && *in.AnnualCostCents < 0 {
-		return nil, engine.InvalidCode("validation.not_negative", "annual_cost_cents", "il costo non può essere negativo")
-	}
-	if in.Currency != nil {
-		c := strings.ToUpper(strings.TrimSpace(*in.Currency))
-		if c != "" && !regexp.MustCompile(`^[A-Z]{3}$`).MatchString(c) {
-			return nil, engine.InvalidCode("validation.risk.currency_code", "currency", "valuta: codice ISO di tre lettere (es. EUR)")
-		}
-		in.Currency = &c
-	}
-	dl, err := countries("data_locations", in.DataLocations)
-	if err != nil {
-		return nil, err
-	}
-	pl, err := countries("processing_locations", in.ProcessingLocations)
-	if err != nil {
-		return nil, err
-	}
-	var subs []byte
-	if in.Subcontractors != nil {
-		list := []Subcontractor{}
-		for _, sc := range *in.Subcontractors {
-			sc.Name, sc.Country, sc.Service, sc.LEI = strings.TrimSpace(sc.Name), strings.ToUpper(strings.TrimSpace(sc.Country)), strings.TrimSpace(sc.Service), strings.ToUpper(strings.TrimSpace(sc.LEI))
-			if sc.Name == "" {
-				continue
-			}
-			if sc.Country != "" && !countryRe.MatchString(sc.Country) {
-				return nil, engine.InvalidValue("subcontractors", "subappaltatore %s: paese non valido", sc.Name)
-			}
-			if sc.LEI != "" && !leiRe.MatchString(sc.LEI) {
-				return nil, engine.InvalidValue("subcontractors", "subappaltatore %s: LEI non valido", sc.Name)
-			}
-			list = append(list, sc)
-		}
-		if len(list) > 50 {
-			return nil, engine.InvalidCode("validation.risk.subcontractors_too_many", "subcontractors", "al massimo 50 subappaltatori")
-		}
-		subs, _ = json.Marshal(list)
-	}
-	for f, v := range map[string]*string{"service_type": in.ServiceType, "services": in.Services, "functions": in.Functions, "exit_strategy": in.ExitStrategy} {
-		if v != nil && len(*v) > 10000 {
-			return nil, engine.InvalidCode("validation.risk.text_too_long", f, "testo troppo lungo")
-		}
 	}
 	err = risksql.New(tx).UpdateContract(ctx, risksql.UpdateContractParams{ID: id, Reference: sqlval.Deref(in.Reference),
 		ServiceType: trimPtr(in.ServiceType), Services: trimPtr(in.Services), Functions: trimPtr(in.Functions), CriticalFunction: in.CriticalFunction,
-		Criticality: in.Criticality, SetStart: in.StartDate != nil, StartDate: start, SetEnd: in.EndDate != nil, EndDate: end,
+		Criticality: in.Criticality, SetStart: in.StartDate != nil, StartDate: w.start, SetEnd: in.EndDate != nil, EndDate: w.end,
 		NoticeDays: convertPtr[int, int32](in.NoticeDays), AnnualCostCents: in.AnnualCostCents, Currency: in.Currency,
-		DataLocations: dl, ProcessingLocations: pl, Subcontractors: subs, ExitStrategy: trimPtr(in.ExitStrategy),
-		SetExitTested: in.ExitTestedOn != nil, ExitTestedOn: tested, GoverningLaw: trimPtr(in.GoverningLaw), AutoRenewal: in.AutoRenewal, Clear: clear})
+		DataLocations: w.dl, ProcessingLocations: w.pl, Subcontractors: w.subs, ExitStrategy: trimPtr(in.ExitStrategy),
+		SetExitTested: in.ExitTestedOn != nil, ExitTestedOn: w.tested, GoverningLaw: trimPtr(in.GoverningLaw), AutoRenewal: in.AutoRenewal, Clear: w.clear})
 	if err != nil {
 		switch {
 		case strings.Contains(err.Error(), "ict_contracts_dates"):
@@ -675,31 +587,8 @@ func (s *Service) SaveContract(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := saveRecoveryMinutes(ctx, risksql.New(tx), id, in); err != nil {
 		return nil, err
 	}
-	if in.Applications != nil {
-		if err := risksql.New(tx).ClearContractApplications(ctx, id); err != nil {
-			return nil, err
-		}
-		for _, a := range *in.Applications {
-			app, err := s.resolveTyped(ctx, tx, actor, a, AppType)
-			if errors.Is(err, engine.ErrNotFound) {
-				return nil, engine.NotFound("applications", "application", "applicazione %q inesistente", a)
-			}
-			if err != nil {
-				return nil, err
-			}
-			if err := risksql.New(tx).AddContractApplication(ctx, risksql.AddContractApplicationParams{ContractID: id, ApplicationID: app.ID}); err != nil {
-				return nil, err
-			}
-			// L'applicazione del contratto dipende dal fornitore anche nel grafo.
-			if _, err := relate(ctx, tx, actor, RelProvidedBy, app.ID, providerID); err != nil {
-				return nil, err
-			}
-		}
-	}
-	if in.Entities != nil {
-		if err := s.setContractEntities(ctx, tx, id, *in.Entities); err != nil {
-			return nil, err
-		}
+	if err := s.saveContractLinks(ctx, tx, actor, id, providerID, in); err != nil {
+		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, providerID, actor.MemberID, "contract", "saved", contractSaved{Contract: id, Reference: sqlval.Deref(in.Reference)}, nil); err != nil {
 		return nil, err
@@ -1138,35 +1027,9 @@ func (s *Service) RegisterExport(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if grain != "" && !slices.Contains(registerGrains, grain) {
 		return engine.InvalidCode("validation.risk.grain", "grain", "righe per contratto (contract), fornitore (provider), entità (entity) o entità e contratto (entity_contract)")
 	}
-	providers, err := s.Providers(ctx, tx, actor, "", false)
+	d, err := s.loadRegisterData(ctx, tx, actor)
 	if err != nil {
 		return err
-	}
-	contracts, err := s.Contracts(ctx, tx, actor, "", false)
-	if err != nil {
-		return err
-	}
-	byProvider := map[string][]*Contract{}
-	contractByID := map[string]*Contract{}
-	for i := range contracts {
-		byProvider[contracts[i].ProviderID] = append(byProvider[contracts[i].ProviderID], &contracts[i])
-		contractByID[contracts[i].ID] = &contracts[i]
-	}
-	providerByID := map[string]Provider{}
-	for _, p := range providers {
-		providerByID[p.ID] = p
-	}
-	entities, err := s.Entities(ctx, tx, actor)
-	if err != nil {
-		return err
-	}
-	byID := map[string]*Entity{}
-	var holder *Entity
-	for i := range entities {
-		byID[entities[i].ID] = &entities[i]
-		if entities[i].RegisterHolder {
-			holder = &entities[i]
-		}
 	}
 	if _, err := io.WriteString(w, "\ufeff"); err != nil {
 		return err
@@ -1181,7 +1044,7 @@ func (s *Service) RegisterExport(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return err
 	}
 	write := func(r registerRow) error {
-		r.holder, r.byID = holder, byID
+		r.holder, r.byID = d.holder, d.byID
 		rec := make([]string, len(cols))
 		for i, c := range cols {
 			rec[i] = columnCatalog[c.Key].value(r)
@@ -1189,47 +1052,19 @@ func (s *Service) RegisterExport(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return cw.Write(rec)
 	}
 	if grain == "entity" || grain == "entity_contract" {
-		for i := range entities {
-			e := &entities[i]
-			if grain == "entity" || len(e.Contracts) == 0 {
-				if err := write(registerRow{e: e}); err != nil {
-					return err
-				}
-				continue
-			}
-			for _, ec := range e.Contracts {
-				if c := contractByID[ec.ID]; c != nil {
-					if err := write(registerRow{p: providerByID[c.ProviderID], c: c, e: e}); err != nil {
-						return err
-					}
-				}
-			}
+		if err := d.writeEntityRows(write, grain); err != nil {
+			return err
 		}
-		providers = nil
+		d.providers = nil
 	}
-	for _, p := range providers {
-		cs := byProvider[p.ID]
-		if grain == "provider" || len(cs) == 0 {
-			var c *Contract
-			if len(cs) > 0 {
-				c = cs[0] // per fornitore: il primo contratto (per scadenza)
-			}
-			if err := write(registerRow{p: p, c: c}); err != nil {
-				return err
-			}
-			continue
-		}
-		for _, c := range cs {
-			if err := write(registerRow{p: p, c: c}); err != nil {
-				return err
-			}
-		}
+	if err := d.writeProviderRows(write, grain); err != nil {
+		return err
 	}
 	cw.Flush()
 	if err := cw.Error(); err != nil {
 		return err
 	}
-	return auditedValue(ctx, tx, actor, "ict_register.export", "ict_register", "", registerExported{len(cols), len(providerByID), len(entities), grain})
+	return auditedValue(ctx, tx, actor, "ict_register.export", "ict_register", "", registerExported{len(cols), len(d.providerByID), len(d.entities), grain})
 }
 
 // notifyContract avvisa il referente del fornitore e il gruppo Risk management.
@@ -1247,4 +1082,262 @@ func (s *Service) notifyContract(ctx context.Context, tx pgx.Tx, c Contract) err
 	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindRisk, ElementID: c.ProviderID, Members: members, Groups: groups},
 		contractExpiring{Event: "contract_expiring", Contract: c.Reference, Provider: c.Provider, EndDate: sqlval.Deref(c.EndDate)})
 	return err
+}
+
+// contractWrite raccoglie i valori già controllati che UpdateContract scrive.
+type contractWrite struct {
+	start, end, tested *time.Time
+	clear              []string
+	dl, pl             []string
+	subs               []byte
+}
+
+// contractClear elenca i campi da svuotare e controlla preavviso, costo e valuta indicati.
+func contractClear(in *ContractInput) ([]string, error) {
+	clear := []string{}
+	for _, name := range in.Clear {
+		if (name != "notice_days" && name != "annual_cost_cents") || (name == "notice_days" && in.NoticeDays != nil) || (name == "annual_cost_cents" && in.AnnualCostCents != nil) {
+			return nil, engine.InvalidValue("clear", "si svuotano solo preavviso e costo annuo (notice_days, annual_cost_cents), e non insieme a un valore nuovo")
+		}
+		clear = append(clear, name)
+	}
+	if in.NoticeDays != nil && (*in.NoticeDays < 0 || *in.NoticeDays > 1095) {
+		return nil, engine.OutOfRange("notice_days", 0, 1095, "preavviso di disdetta tra 0 e 1095 giorni")
+	}
+	if in.AnnualCostCents != nil && *in.AnnualCostCents < 0 {
+		return nil, engine.InvalidCode("validation.not_negative", "annual_cost_cents", "il costo non può essere negativo")
+	}
+	if in.Currency != nil {
+		c := strings.ToUpper(strings.TrimSpace(*in.Currency))
+		if c != "" && !regexp.MustCompile(`^[A-Z]{3}$`).MatchString(c) {
+			return nil, engine.InvalidCode("validation.risk.currency_code", "currency", "valuta: codice ISO di tre lettere (es. EUR)")
+		}
+		in.Currency = &c
+	}
+	return clear, nil
+}
+
+// prepareContractWrite normalizza e valida l'input del contratto, nell'ordine dei campi.
+func prepareContractWrite(in *ContractInput) (*contractWrite, error) {
+	if in.Criticality != nil {
+		c, ok := normCriticality(*in.Criticality)
+		if !ok {
+			return nil, engine.InvalidValue("criticality", "criticità non ammessa (bassa, media, alta, critica)")
+		}
+		in.Criticality = &c
+	}
+	start, err := parseDate("start_date", sqlval.Deref(in.StartDate))
+	if err != nil {
+		return nil, err
+	}
+	end, err := parseDate("end_date", sqlval.Deref(in.EndDate))
+	if err != nil {
+		return nil, err
+	}
+	tested, err := parseDate("exit_tested_on", sqlval.Deref(in.ExitTestedOn))
+	if err != nil {
+		return nil, err
+	}
+	clear, err := contractClear(in)
+	if err != nil {
+		return nil, err
+	}
+	dl, err := countries("data_locations", in.DataLocations)
+	if err != nil {
+		return nil, err
+	}
+	pl, err := countries("processing_locations", in.ProcessingLocations)
+	if err != nil {
+		return nil, err
+	}
+	subs, err := normalizeSubcontractors(in.Subcontractors)
+	if err != nil {
+		return nil, err
+	}
+	for f, v := range map[string]*string{"service_type": in.ServiceType, "services": in.Services, "functions": in.Functions, "exit_strategy": in.ExitStrategy} {
+		if v != nil && len(*v) > 10000 {
+			return nil, engine.InvalidCode("validation.risk.text_too_long", f, "testo troppo lungo")
+		}
+	}
+	return &contractWrite{start: start, end: end, tested: tested, clear: clear, dl: dl, pl: pl, subs: subs}, nil
+}
+
+// normalizeSubcontractors ripulisce l'elenco dei subappaltatori e lo serializza (nil se non indicato).
+func normalizeSubcontractors(input *[]Subcontractor) ([]byte, error) {
+	var subs []byte
+	if input != nil {
+		list := []Subcontractor{}
+		for _, sc := range *input {
+			sc.Name, sc.Country, sc.Service, sc.LEI = strings.TrimSpace(sc.Name), strings.ToUpper(strings.TrimSpace(sc.Country)), strings.TrimSpace(sc.Service), strings.ToUpper(strings.TrimSpace(sc.LEI))
+			if sc.Name == "" {
+				continue
+			}
+			if sc.Country != "" && !countryRe.MatchString(sc.Country) {
+				return nil, engine.InvalidValue("subcontractors", "subappaltatore %s: paese non valido", sc.Name)
+			}
+			if sc.LEI != "" && !leiRe.MatchString(sc.LEI) {
+				return nil, engine.InvalidValue("subcontractors", "subappaltatore %s: LEI non valido", sc.Name)
+			}
+			list = append(list, sc)
+		}
+		if len(list) > 50 {
+			return nil, engine.InvalidCode("validation.risk.subcontractors_too_many", "subcontractors", "al massimo 50 subappaltatori")
+		}
+		subs, _ = json.Marshal(list)
+	}
+	return subs, nil
+}
+
+// openContract crea il contratto (id vuoto) o lo blocca per modificarlo; restituisce id e fornitore.
+func (s *Service) openContract(ctx context.Context, tx pgx.Tx, actor engine.Actor, providerRef, id string, in ContractInput) (string, string, error) {
+	var providerID string
+	if id == "" {
+		p, err := s.resolveTyped(ctx, tx, actor, providerRef, ProviderType)
+		if err != nil {
+			return "", "", err
+		}
+		providerID = p.ID
+		if in.Reference == nil || strings.TrimSpace(*in.Reference) == "" {
+			return "", "", engine.Required("reference", "il riferimento del contratto è obbligatorio")
+		}
+		id = db.NewID()
+		if err := risksql.New(tx).InsertContract(ctx, risksql.InsertContractParams{ID: id, ProviderElementID: providerID, Reference: strings.TrimSpace(*in.Reference),
+			CreatedBy: optionalTrim(actor.MemberID)}); err != nil {
+			if strings.Contains(err.Error(), "ict_contracts_reference_uq") {
+				return "", "", engine.Duplicate("reference", "c'è già un contratto con questo riferimento")
+			}
+			return "", "", err
+		}
+	} else {
+		var err error
+		if providerID, err = risksql.New(tx).LockContract(ctx, id); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return "", "", engine.ErrNotFound
+			}
+			return "", "", err
+		}
+	}
+	return id, providerID, nil
+}
+
+// saveContractLinks riscrive le applicazioni coperte e le entità del contratto, se indicate.
+func (s *Service) saveContractLinks(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, providerID string, in ContractInput) error {
+	if in.Applications != nil {
+		if err := risksql.New(tx).ClearContractApplications(ctx, id); err != nil {
+			return err
+		}
+		for _, a := range *in.Applications {
+			app, err := s.resolveTyped(ctx, tx, actor, a, AppType)
+			if errors.Is(err, engine.ErrNotFound) {
+				return engine.NotFound("applications", "application", "applicazione %q inesistente", a)
+			}
+			if err != nil {
+				return err
+			}
+			if err := risksql.New(tx).AddContractApplication(ctx, risksql.AddContractApplicationParams{ContractID: id, ApplicationID: app.ID}); err != nil {
+				return err
+			}
+			// L'applicazione del contratto dipende dal fornitore anche nel grafo.
+			if _, err := relate(ctx, tx, actor, RelProvidedBy, app.ID, providerID); err != nil {
+				return err
+			}
+		}
+	}
+	if in.Entities != nil {
+		if err := s.setContractEntities(ctx, tx, id, *in.Entities); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// registerData raccoglie ciò che serve a scrivere il registro: fornitori, contratti ed entità con i loro indici.
+type registerData struct {
+	providers    []Provider
+	entities     []Entity
+	byProvider   map[string][]*Contract
+	contractByID map[string]*Contract
+	providerByID map[string]Provider
+	byID         map[string]*Entity
+	holder       *Entity
+}
+
+// loadRegisterData legge fornitori, contratti ed entità visibili all'attore, in questo ordine.
+func (s *Service) loadRegisterData(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*registerData, error) {
+	providers, err := s.Providers(ctx, tx, actor, "", false)
+	if err != nil {
+		return nil, err
+	}
+	contracts, err := s.Contracts(ctx, tx, actor, "", false)
+	if err != nil {
+		return nil, err
+	}
+	byProvider := map[string][]*Contract{}
+	contractByID := map[string]*Contract{}
+	for i := range contracts {
+		byProvider[contracts[i].ProviderID] = append(byProvider[contracts[i].ProviderID], &contracts[i])
+		contractByID[contracts[i].ID] = &contracts[i]
+	}
+	providerByID := map[string]Provider{}
+	for _, p := range providers {
+		providerByID[p.ID] = p
+	}
+	entities, err := s.Entities(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	byID := map[string]*Entity{}
+	var holder *Entity
+	for i := range entities {
+		byID[entities[i].ID] = &entities[i]
+		if entities[i].RegisterHolder {
+			holder = &entities[i]
+		}
+	}
+	return &registerData{providers: providers, entities: entities, byProvider: byProvider, contractByID: contractByID,
+		providerByID: providerByID, byID: byID, holder: holder}, nil
+}
+
+// writeEntityRows scrive una riga per entità, o per entità e contratto.
+func (d *registerData) writeEntityRows(write func(registerRow) error, grain string) error {
+	for i := range d.entities {
+		e := &d.entities[i]
+		if grain == "entity" || len(e.Contracts) == 0 {
+			if err := write(registerRow{e: e}); err != nil {
+				return err
+			}
+			continue
+		}
+		for _, ec := range e.Contracts {
+			if c := d.contractByID[ec.ID]; c != nil {
+				if err := write(registerRow{p: d.providerByID[c.ProviderID], c: c, e: e}); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// writeProviderRows scrive le righe per fornitore o per contratto.
+func (d *registerData) writeProviderRows(write func(registerRow) error, grain string) error {
+	for _, p := range d.providers {
+		cs := d.byProvider[p.ID]
+		if grain == "provider" || len(cs) == 0 {
+			var c *Contract
+			if len(cs) > 0 {
+				c = cs[0] // per fornitore: il primo contratto (per scadenza)
+			}
+			if err := write(registerRow{p: p, c: c}); err != nil {
+				return err
+			}
+			continue
+		}
+		for _, c := range cs {
+			if err := write(registerRow{p: p, c: c}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

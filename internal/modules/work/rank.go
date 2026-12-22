@@ -184,11 +184,9 @@ func placeBetween(ctx context.Context, tx pgx.Tx, spaceID, elementID, after, bef
 	switch {
 	case after != "" && before == "":
 		// In fondo alla lista vista: subito dopo "after" nello spazio (prima del successivo).
-		next, err := q.RankAfter(ctx, boardsql.RankAfterParams{SpaceID: spaceID, AfterRank: a, ElementID: elementID})
-		if err != nil {
+		if b, err = rankNext(ctx, q, spaceID, a, elementID); err != nil {
 			return "", err
 		}
-		b = sqlval.Deref(next)
 	case after == "" && before != "":
 		prev, err := q.RankBefore(ctx, boardsql.RankBeforeParams{SpaceID: spaceID, BeforeRank: b, ElementID: elementID})
 		if err != nil {
@@ -196,22 +194,13 @@ func placeBetween(ctx context.Context, tx pgx.Tx, spaceID, elementID, after, bef
 		}
 		a = sqlval.Deref(prev)
 	case after == "" && before == "":
-		r, err := lastRank(ctx, tx, spaceID)
-		if err != nil {
-			return "", err
-		}
-		if err := q.SetRank(ctx, boardsql.SetRankParams{ID: elementID, Rank: r}); err != nil {
-			return "", err
-		}
-		return r, nil
+		return placeLast(ctx, tx, q, spaceID, elementID)
 	}
 	if b != "" && a >= b {
 		// Vicini incoerenti (filtri diversi): dopo "after".
-		next, err := q.RankAfter(ctx, boardsql.RankAfterParams{SpaceID: spaceID, AfterRank: a, ElementID: elementID})
-		if err != nil {
+		if b, err = rankNext(ctx, q, spaceID, a, elementID); err != nil {
 			return "", err
 		}
-		b = sqlval.Deref(next)
 	}
 	r := rankBetween(a, b)
 	if len(r) > maxRankLen {
@@ -228,4 +217,25 @@ func placeBetween(ctx context.Context, tx pgx.Tx, spaceID, elementID, after, bef
 		return "", fmt.Errorf("elemento %s non nello spazio", elementID)
 	}
 	return r, nil
+}
+
+// placeLast mette l'elemento in fondo all'ordine dello spazio.
+func placeLast(ctx context.Context, tx pgx.Tx, q *boardsql.Queries, spaceID, elementID string) (string, error) {
+	r, err := lastRank(ctx, tx, spaceID)
+	if err != nil {
+		return "", err
+	}
+	if err := q.SetRank(ctx, boardsql.SetRankParams{ID: elementID, Rank: r}); err != nil {
+		return "", err
+	}
+	return r, nil
+}
+
+// rankNext è la chiave del primo elemento dello spazio che segue a (escluso elementID), vuota se non c'è.
+func rankNext(ctx context.Context, q *boardsql.Queries, spaceID, a, elementID string) (string, error) {
+	next, err := q.RankAfter(ctx, boardsql.RankAfterParams{SpaceID: spaceID, AfterRank: a, ElementID: elementID})
+	if err != nil {
+		return "", err
+	}
+	return sqlval.Deref(next), nil
 }

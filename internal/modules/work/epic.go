@@ -436,69 +436,17 @@ func (s *Service) DeliveryOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	switch el.TypeKey {
 	case RequestType, ImpactType, WorkPackageType:
 		out.Kind = map[string]string{RequestType: "request", ImpactType: "impact", WorkPackageType: "work_package"}[el.TypeKey]
-		ids, err := epicsOf(ctx, tx, el)
-		if err != nil {
-			return nil, err
-		}
-		if out.Epics, err = epicViews(ctx, tx, ids); err != nil {
-			return nil, err
-		}
-		if len(ids) > 0 {
-			p, err := progressOf(ctx, tx, ids)
-			if err != nil {
-				return nil, err
-			}
-			out.Progress = &p
-		}
-		agileWP := false
-		if el.TypeKey == WorkPackageType {
-			if agileWP, err = boardsql.New(tx).IsAgileTeamWorkPackage(ctx, el.ID); err != nil {
-				return nil, err
-			}
-		}
-		if (el.TypeKey == ImpactType || agileWP) && len(ids) == 0 && (el.StateCategory == "in_progress" || el.StateCategory == "done") {
-			if engine.WritesOn(actor, el.UnitID, el.SharedWrite) {
-				out.CanCreateEpic = true
-			} else if ok, err := engine.HasRole(ctx, tx, el.ID, actor.MemberID, []string{"team_lead", "technical_analyst", "demand_manager", "pmo", "project_manager"}); err != nil {
-				return nil, err
-			} else {
-				out.CanCreateEpic = ok
-			}
-		}
+		err = s.deliveryDemand(ctx, tx, actor, el, out)
 	case TypeEpic:
 		out.Kind = "epic"
-		if out.Epics, err = epicViews(ctx, tx, []string{el.ID}); err != nil {
-			return nil, err
-		}
-		p, err := progressOf(ctx, tx, []string{el.ID})
-		if err != nil {
-			return nil, err
-		}
-		out.Progress = &p
+		err = deliveryEpic(ctx, tx, el, out)
 	case TypeSprint:
 		out.Kind = "sprint"
 	default:
-		if ok, err := matchesTypes(ctx, tx, el.TypeID, el.TypeKey, []string{anyItem}); err != nil {
-			return nil, err
-		} else if !ok {
-			break
-		}
-		out.Kind = "item"
-		out.ParentTypes = parentTypesOf(el.TypeKey)
-		if el.ParentID != nil {
-			pr, err := q.ItemParentRef(ctx, *el.ParentID)
-			if err == nil {
-				out.Parent = &Ref{Key: pr.Ref, Title: pr.Title, State: pr.State}
-			} else if !errors.Is(err, pgx.ErrNoRows) {
-				return nil, err
-			}
-		}
-		sp, err := q.ItemSprintRef(ctx, el.ID)
-		if err == nil {
-			out.Sprint = &Ref{Key: sp.Ref, Title: sp.Title, State: sp.State}
-		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
+		err = deliveryItem(ctx, tx, q, el, out)
+	}
+	if err != nil {
+		return nil, err
 	}
 	if out.Kind != "none" && out.Kind != "request" && out.Kind != "impact" && out.Kind != "work_package" {
 		out.Space = &Ref{Key: el.SpaceKey}
@@ -526,4 +474,78 @@ func epicViews(ctx context.Context, tx pgx.Tx, ids []string) ([]EpicView, error)
 		}
 	}
 	return out, nil
+}
+
+// deliveryDemand compila epic, avanzamento e possibilità di creare l'epic per richiesta, impatto e work package.
+func (s *Service) deliveryDemand(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, out *Delivery) error {
+	ids, err := epicsOf(ctx, tx, el)
+	if err != nil {
+		return err
+	}
+	if out.Epics, err = epicViews(ctx, tx, ids); err != nil {
+		return err
+	}
+	if len(ids) > 0 {
+		p, err := progressOf(ctx, tx, ids)
+		if err != nil {
+			return err
+		}
+		out.Progress = &p
+	}
+	agileWP := false
+	if el.TypeKey == WorkPackageType {
+		if agileWP, err = boardsql.New(tx).IsAgileTeamWorkPackage(ctx, el.ID); err != nil {
+			return err
+		}
+	}
+	if (el.TypeKey == ImpactType || agileWP) && len(ids) == 0 && (el.StateCategory == "in_progress" || el.StateCategory == "done") {
+		if engine.WritesOn(actor, el.UnitID, el.SharedWrite) {
+			out.CanCreateEpic = true
+		} else if ok, err := engine.HasRole(ctx, tx, el.ID, actor.MemberID, []string{"team_lead", "technical_analyst", "demand_manager", "pmo", "project_manager"}); err != nil {
+			return err
+		} else {
+			out.CanCreateEpic = ok
+		}
+	}
+	return nil
+}
+
+// deliveryEpic compila la vista e l'avanzamento dell'epic stessa.
+func deliveryEpic(ctx context.Context, tx pgx.Tx, el *engine.Element, out *Delivery) error {
+	var err error
+	if out.Epics, err = epicViews(ctx, tx, []string{el.ID}); err != nil {
+		return err
+	}
+	p, err := progressOf(ctx, tx, []string{el.ID})
+	if err != nil {
+		return err
+	}
+	out.Progress = &p
+	return nil
+}
+
+// deliveryItem compila genitore e sprint di un elemento di lavoro; gli altri tipi restano «none».
+func deliveryItem(ctx context.Context, tx pgx.Tx, q *boardsql.Queries, el *engine.Element, out *Delivery) error {
+	if ok, err := matchesTypes(ctx, tx, el.TypeID, el.TypeKey, []string{anyItem}); err != nil {
+		return err
+	} else if !ok {
+		return nil
+	}
+	out.Kind = "item"
+	out.ParentTypes = parentTypesOf(el.TypeKey)
+	if el.ParentID != nil {
+		pr, err := q.ItemParentRef(ctx, *el.ParentID)
+		if err == nil {
+			out.Parent = &Ref{Key: pr.Ref, Title: pr.Title, State: pr.State}
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+	}
+	sp, err := q.ItemSprintRef(ctx, el.ID)
+	if err == nil {
+		out.Sprint = &Ref{Key: sp.Ref, Title: sp.Title, State: sp.State}
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	return nil
 }

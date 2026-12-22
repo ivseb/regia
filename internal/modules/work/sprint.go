@@ -3,7 +3,6 @@ package work
 import (
 	"context"
 	"errors"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -14,6 +13,10 @@ import (
 	"regia/internal/modules/work/internal/boardsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
+)
+
+import (
+	"slices"
 )
 
 // Sprint come elementi (architecture.md §12, punto 2): tipo "sprint" nello spazio del team,
@@ -143,21 +146,7 @@ func (s *Service) UpdateSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 	}
 	if in.Start != nil || in.End != nil {
-		start, end := el.StartAt, el.DueAt
-		if in.Start != nil {
-			if start, err = parseDay("start", in.Start); err != nil {
-				return nil, err
-			}
-		}
-		if in.End != nil {
-			if end, err = parseDay("end", in.End); err != nil {
-				return nil, err
-			}
-		}
-		if start != nil && end != nil && end.Before(*start) {
-			return nil, engine.InvalidCode("validation.work.sprint_end_before_start", "end", "la fine viene prima dell'inizio")
-		}
-		if err := boardsql.New(tx).UpdateSprintDates(ctx, boardsql.UpdateSprintDatesParams{ID: el.ID, StartAt: start, DueAt: end}); err != nil {
+		if err := updateSprintDates(ctx, tx, el, in); err != nil {
 			return nil, err
 		}
 	}
@@ -501,45 +490,12 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	out := &Backlog{Space: Ref{Key: sp.Key, Title: sp.Name}, Items: []BacklogItem{}, Members: map[string]string{},
 		Epics: map[string]Ref{}, Priorities: []Option{}, Sprints: []SprintView{}}
-	if out.CanManage, err = canManageSprints(ctx, tx, actor, sp.ID); err != nil {
+	if err := backlogAccess(ctx, tx, actor, sp.ID, out); err != nil {
 		return nil, err
 	}
-	if out.CanWork, err = canWork(ctx, tx, actor, sp.ID); err != nil {
-		return nil, err
-	}
-	if out.CanRank, err = canRank(ctx, tx, actor, sp.ID); err != nil {
-		return nil, err
-	}
-	out.Closed, out.AccessFrom = []SprintView{}, []string{}
-	if out.Lead, err = leadsSpace(ctx, tx, actor, sp.ID); err != nil {
-		return nil, err
-	}
-	if !out.CanWork {
-		if out.AccessFrom, err = grantersOf(ctx, tx, actor); err != nil {
-			return nil, err
-		}
-	}
-	if out.CanManage {
-		all, err := sprintsOf(ctx, tx, sp.ID, true)
-		if err != nil {
-			return nil, err
-		}
-		for _, x := range all {
-			if x.Category == "done" && len(out.Closed) < 3 {
-				out.Closed = append(out.Closed, SprintView{SprintRef: x})
-			}
-		}
-	}
-	sprints, err := sprintsOf(ctx, tx, sp.ID, false)
+	sprintIDs, err := backlogSprints(ctx, tx, sp.ID, out)
 	if err != nil {
 		return nil, err
-	}
-	sprintIDs := []string{}
-	for _, x := range sprints {
-		v := SprintView{SprintRef: x}
-		v.Goal, _ = boardsql.New(tx).SprintGoal(ctx, x.ID)
-		out.Sprints = append(out.Sprints, v)
-		sprintIDs = append(sprintIDs, x.ID)
 	}
 	itemKeys, err := workItemTypes(ctx, tx, false)
 	if err != nil {
@@ -562,9 +518,6 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	// Backlog: elementi aperti; negli sprint anche quelli chiusi (per i totali e la lista).
 	// Con la paginazione due letture: tutti gli elementi degli sprint e una pagina del resto.
-	const planned = `select r.source_id as id from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
-		      where r.target_id = any($3)`
-	const openIDs = `select x.id from elements x where x.space_id = $1 and x.type_id = any($2::uuid[]) and x.deleted_at is null and (x.confidential_root_id is null or conf_viewer_ok(x.confidential_root_id)) and not x.is_draft and x.resolved_at is null`
 	args := []any{sp.ID, ids, sprintIDs}
 	base := `e.space_id = $1 and e.type_id = any($2::uuid[]) and e.deleted_at is null and not e.is_draft`
 	if strings.TrimSpace(q) != "" {
@@ -575,85 +528,193 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		base += " and " + pred
 		args = a
 	}
-	const lateral = `left join lateral (select r.target_id from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id
-		                   and rt.key = 'planned_in' where r.source_id = e.id limit 1) pl on true`
-	members, epics := map[string]bool{}, map[string]bool{}
-	// SQL testuale: il filtro dell'utente (linguaggio di ricerca) è un predicato con parametri posizionali già numerati
-	// dal motore, e le tre letture (con e senza pagina) condividono la stessa query con frammenti diversi.
-	read := func(idsSQL, where, tail string, args []any) error {
-		rows, err := tx.Query(ctx, `
-		select e.id::text, e.ref, e.title, t.key, coalesce(o.name, ''), coalesce(o.category, ''),
-		       coalesce(e.assignee_id::text, ''), coalesce(e.fields->>'`+FieldPriority+`', ''),
-		       case when jsonb_typeof(e.fields->'`+FieldPoints+`') = 'number' then (e.fields->>'`+FieldPoints+`')::float8 end,
-		       coalesce(case when pt.key = 'epic' then p.id::text end, case when gt.key = 'epic' then gp.id::text end, ''),
-		       coalesce(pl.target_id::text, '')
-		from (`+idsSQL+`) ids
-		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = ids.id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join elements p on (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) and p.tenant_id = e.tenant_id and p.id = e.parent_id
-		left join element_types pt on pt.tenant_id = p.tenant_id and pt.id = p.type_id
-		left join elements gp on (gp.confidential_root_id is null or conf_viewer_ok(gp.confidential_root_id)) and gp.tenant_id = p.tenant_id and gp.id = p.parent_id
-		left join element_types gt on gt.tenant_id = gp.tenant_id and gt.id = gp.type_id
-		`+lateral+`
-		where `+where+`
-		order by e.rank collate "C" nulls last, e.number `+tail, args...)
+	rd := &backlogReader{tx: tx, out: out, sprintIDs: sprintIDs, members: map[string]bool{}, epics: map[string]bool{}}
+	if err := rd.readPage(ctx, page, args, base); err != nil {
+		return nil, err
+	}
+	backlogSprintTotals(out)
+	if err := s.backlogFinish(ctx, tx, actor, sp.ID, out, rd); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// updateSprintDates cambia inizio e fine dello sprint, controllando che la fine non preceda l'inizio.
+func updateSprintDates(ctx context.Context, tx pgx.Tx, el *engine.Element, in SprintInput) error {
+	var err error
+	start, end := el.StartAt, el.DueAt
+	if in.Start != nil {
+		if start, err = parseDay("start", in.Start); err != nil {
+			return err
+		}
+	}
+	if in.End != nil {
+		if end, err = parseDay("end", in.End); err != nil {
+			return err
+		}
+	}
+	if start != nil && end != nil && end.Before(*start) {
+		return engine.InvalidCode("validation.work.sprint_end_before_start", "end", "la fine viene prima dell'inizio")
+	}
+	if err := boardsql.New(tx).UpdateSprintDates(ctx, boardsql.UpdateSprintDatesParams{ID: el.ID, StartAt: start, DueAt: end}); err != nil {
+		return err
+	}
+	return nil
+}
+
+// backlogAccess compila in out i permessi di chi guarda e gli ultimi sprint chiusi.
+func backlogAccess(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string, out *Backlog) error {
+	var err error
+	if out.CanManage, err = canManageSprints(ctx, tx, actor, spaceID); err != nil {
+		return err
+	}
+	if out.CanWork, err = canWork(ctx, tx, actor, spaceID); err != nil {
+		return err
+	}
+	if out.CanRank, err = canRank(ctx, tx, actor, spaceID); err != nil {
+		return err
+	}
+	out.Closed, out.AccessFrom = []SprintView{}, []string{}
+	if out.Lead, err = leadsSpace(ctx, tx, actor, spaceID); err != nil {
+		return err
+	}
+	if !out.CanWork {
+		if out.AccessFrom, err = grantersOf(ctx, tx, actor); err != nil {
+			return err
+		}
+	}
+	if out.CanManage {
+		all, err := sprintsOf(ctx, tx, spaceID, true)
 		if err != nil {
 			return err
 		}
-		var it BacklogItem
-		_, err = pgx.ForEachRow(rows, []any{&it.ID, &it.Key, &it.Title, &it.Type, &it.State, &it.Category, &it.Assignee, &it.Priority, &it.Points, &it.Epic, &it.Sprint},
-			func() error {
-				// Un elemento pianificato in uno sprint chiuso (dati vecchi) torna nel backlog.
-				if it.Sprint != "" && !slices.Contains(sprintIDs, it.Sprint) {
-					it.Sprint = ""
-				}
-				if it.Assignee != "" {
-					members[it.Assignee] = true
-				}
-				if it.Epic != "" {
-					epics[it.Epic] = true
-				}
-				out.Items = append(out.Items, it)
-				it = BacklogItem{}
-				return nil
-			})
+		for _, x := range all {
+			if x.Category == "done" && len(out.Closed) < 3 {
+				out.Closed = append(out.Closed, SprintView{SprintRef: x})
+			}
+		}
+	}
+	return nil
+}
+
+// backlogSprints carica gli sprint aperti in out e ne restituisce gli id.
+func backlogSprints(ctx context.Context, tx pgx.Tx, spaceID string, out *Backlog) ([]string, error) {
+	sprints, err := sprintsOf(ctx, tx, spaceID, false)
+	if err != nil {
+		return nil, err
+	}
+	sprintIDs := []string{}
+	for _, x := range sprints {
+		v := SprintView{SprintRef: x}
+		v.Goal, _ = boardsql.New(tx).SprintGoal(ctx, x.ID)
+		out.Sprints = append(out.Sprints, v)
+		sprintIDs = append(sprintIDs, x.ID)
+	}
+	return sprintIDs, nil
+}
+
+const backlogPlanned = `select r.source_id as id from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
+	      where r.target_id = any($3)`
+
+const backlogOpenIDs = `select x.id from elements x where x.space_id = $1 and x.type_id = any($2::uuid[]) and x.deleted_at is null and (x.confidential_root_id is null or conf_viewer_ok(x.confidential_root_id)) and not x.is_draft and x.resolved_at is null`
+
+const backlogLateral = `left join lateral (select r.target_id from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id
+	                   and rt.key = 'planned_in' where r.source_id = e.id limit 1) pl on true`
+
+// backlogReader raccoglie le voci lette dal backlog e gli id di persone ed epic da etichettare.
+type backlogReader struct {
+	tx        pgx.Tx
+	out       *Backlog
+	sprintIDs []string
+	members   map[string]bool
+	epics     map[string]bool
+}
+
+// read esegue la query delle voci. SQL testuale: il filtro dell'utente (linguaggio di ricerca) è un predicato con parametri
+// posizionali già numerati dal motore, e le tre letture (con e senza pagina) condividono la stessa query con frammenti diversi.
+func (b *backlogReader) read(ctx context.Context, idsSQL, where, tail string, args []any) error {
+	rows, err := b.tx.Query(ctx, `
+	select e.id::text, e.ref, e.title, t.key, coalesce(o.name, ''), coalesce(o.category, ''),
+	       coalesce(e.assignee_id::text, ''), coalesce(e.fields->>'`+FieldPriority+`', ''),
+	       case when jsonb_typeof(e.fields->'`+FieldPoints+`') = 'number' then (e.fields->>'`+FieldPoints+`')::float8 end,
+	       coalesce(case when pt.key = 'epic' then p.id::text end, case when gt.key = 'epic' then gp.id::text end, ''),
+	       coalesce(pl.target_id::text, '')
+	from (`+idsSQL+`) ids
+	join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = ids.id
+	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
+	join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
+	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+	left join elements p on (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) and p.tenant_id = e.tenant_id and p.id = e.parent_id
+	left join element_types pt on pt.tenant_id = p.tenant_id and pt.id = p.type_id
+	left join elements gp on (gp.confidential_root_id is null or conf_viewer_ok(gp.confidential_root_id)) and gp.tenant_id = p.tenant_id and gp.id = p.parent_id
+	left join element_types gt on gt.tenant_id = gp.tenant_id and gt.id = gp.type_id
+	`+backlogLateral+`
+	where `+where+`
+	order by e.rank collate "C" nulls last, e.number `+tail, args...)
+	if err != nil {
 		return err
 	}
+	var it BacklogItem
+	_, err = pgx.ForEachRow(rows, []any{&it.ID, &it.Key, &it.Title, &it.Type, &it.State, &it.Category, &it.Assignee, &it.Priority, &it.Points, &it.Epic, &it.Sprint},
+		func() error {
+			// Un elemento pianificato in uno sprint chiuso (dati vecchi) torna nel backlog.
+			if it.Sprint != "" && !slices.Contains(b.sprintIDs, it.Sprint) {
+				it.Sprint = ""
+			}
+			if it.Assignee != "" {
+				b.members[it.Assignee] = true
+			}
+			if it.Epic != "" {
+				b.epics[it.Epic] = true
+			}
+			b.out.Items = append(b.out.Items, it)
+			it = BacklogItem{}
+			return nil
+		})
+	return err
+}
+
+// readPage legge le voci del backlog: tutte con un tetto, oppure gli sprint e una pagina del resto.
+func (rd *backlogReader) readPage(ctx context.Context, page BacklogPage, args []any, base string) error {
+	var err error
 	if page.Limit <= 0 {
 		a := append(append([]any{}, args...), BoardLimit+1)
-		err = read(openIDs+` union `+planned, base+` and (e.resolved_at is null or pl.target_id = any($3::uuid[]))`, `limit $`+itoa(len(a)), a)
+		err = rd.read(ctx, backlogOpenIDs+` union `+backlogPlanned, base+` and (e.resolved_at is null or pl.target_id = any($3::uuid[]))`, `limit $`+itoa(len(a)), a)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		if len(out.Items) > BoardLimit {
-			out.Items, out.Truncated = out.Items[:BoardLimit], true
+		if len(rd.out.Items) > BoardLimit {
+			rd.out.Items, rd.out.Truncated = rd.out.Items[:BoardLimit], true
 		}
 	} else {
 		page.Limit = min(page.Limit, BacklogMaxPage)
 		a := append(append([]any{}, args...), BoardLimit)
-		if err = read(planned, base+` and pl.target_id = any($3::uuid[])`, `limit $`+itoa(len(a)), a); err != nil {
-			return nil, err
+		if err = rd.read(ctx, backlogPlanned, base+` and pl.target_id = any($3::uuid[])`, `limit $`+itoa(len(a)), a); err != nil {
+			return err
 		}
-		nSprint := len(out.Items)
+		nSprint := len(rd.out.Items)
 		backlogWhere := base + ` and e.resolved_at is null and (pl.target_id is null or pl.target_id <> all($3::uuid[]))`
 		a = append(append([]any{}, args...), page.Limit+1, max(page.Offset, 0))
-		if err = read(openIDs, backlogWhere, `limit $`+itoa(len(a)-1)+` offset $`+itoa(len(a)), a); err != nil {
-			return nil, err
+		if err = rd.read(ctx, backlogOpenIDs, backlogWhere, `limit $`+itoa(len(a)-1)+` offset $`+itoa(len(a)), a); err != nil {
+			return err
 		}
-		if len(out.Items)-nSprint > page.Limit {
-			out.Items, out.More = out.Items[:nSprint+page.Limit], true
+		if len(rd.out.Items)-nSprint > page.Limit {
+			rd.out.Items, rd.out.More = rd.out.Items[:nSprint+page.Limit], true
 		}
-		if page.Offset <= 0 && !out.More {
-			out.BacklogTotal = len(out.Items) - nSprint // tutto il backlog è nella pagina: niente conteggio
+		if page.Offset <= 0 && !rd.out.More {
+			rd.out.BacklogTotal = len(rd.out.Items) - nSprint // tutto il backlog è nella pagina: niente conteggio
 		} else if page.Offset <= 0 {
-			err = tx.QueryRow(ctx, `select count(*) from (`+openIDs+`) ids join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = ids.id `+lateral+` where `+backlogWhere, args...).Scan(&out.BacklogTotal)
+			err = rd.tx.QueryRow(ctx, `select count(*) from (`+backlogOpenIDs+`) ids join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = ids.id `+backlogLateral+` where `+backlogWhere, args...).Scan(&rd.out.BacklogTotal)
 			if err != nil {
-				return nil, err
+				return err
 			}
 		}
 	}
+	return nil
+}
+
+// backlogSprintTotals somma voci e punti di ogni sprint.
+func backlogSprintTotals(out *Backlog) {
 	for i := range out.Sprints {
 		v := &out.Sprints[i]
 		for _, it := range out.Items {
@@ -672,29 +733,33 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			}
 		}
 	}
+}
+
+// backlogFinish aggiunge etichette, priorità ed epic vuote alle voci lette.
+func (s *Service) backlogFinish(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string, out *Backlog, rd *backlogReader) error {
 	ids2 := make([]string, len(out.Items))
 	for i, it := range out.Items {
 		ids2[i] = it.ID
 	}
 	tags, err := engine.TagsOf(ctx, tx, actor.MemberID, ids2)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for i := range out.Items {
 		out.Items[i].Tags = tags[out.Items[i].ID]
 	}
 	b := &Board{Members: out.Members, Epics: out.Epics, Priorities: out.Priorities, Settings: &BoardSettings{Swimlane: "none"}}
-	if err := s.boardLabels(ctx, tx, sp.ID, b, members, epics); err != nil {
-		return nil, err
+	if err := s.boardLabels(ctx, tx, spaceID, b, rd.members, rd.epics); err != nil {
+		return err
 	}
 	out.Priorities = b.Priorities
-	empty, err := boardsql.New(tx).EmptyEpics(ctx, sp.ID)
+	empty, err := boardsql.New(tx).EmptyEpics(ctx, spaceID)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	out.EmptyEpics = make([]Ref, len(empty))
 	for i, e := range empty {
 		out.EmptyEpics[i] = Ref(e)
 	}
-	return out, nil
+	return nil
 }

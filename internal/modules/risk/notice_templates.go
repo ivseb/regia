@@ -3,7 +3,6 @@ package risk
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -11,6 +10,10 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+)
+
+import (
+	"slices"
 )
 
 // Modelli delle notifiche normative oltre a DORA (dora_template.go): NIS2 (preallarme, notifica

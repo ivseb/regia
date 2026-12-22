@@ -340,112 +340,24 @@ func typesMissingIn(ctx context.Context, tx pgx.Tx, spaceID string, ids []string
 // dello spazio di partenza e lo sprint si tolgono; la posizione va in fondo all'ordine del nuovo spazio. Il processo
 // si riallinea (RealignProcess): la fase si porta per nome, poi per categoria.
 func (s *Service) MoveToSpace(ctx context.Context, tx pgx.Tx, who engine.Actor, ref, spaceKey string) (*engine.Element, error) {
-	el, actor, err := s.workItem(ctx, tx, who, ref, anyWork)
+	el, actor, sp, ids, err := s.moveToSpaceChecks(ctx, tx, who, ref, spaceKey)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.eng.CheckEditableByID(ctx, tx, actor, el.ID); err != nil {
-		return nil, err
-	}
-	sp, err := loadSpace(ctx, tx, spaceKey)
-	if err != nil {
-		return nil, engine.NotFound("space", "space", "spazio inesistente")
-	}
-	if sp.ID == el.SpaceID {
-		return nil, engine.InvalidParams("validation.work.move_same_space", "space", map[string]any{"space": sp.Key}, "%s è già nello spazio %s", el.Key, sp.Key)
-	}
-	if sp.TeamID == nil {
-		return nil, engine.InvalidCode("validation.work.move_not_team_space", "space", "lo spazio di arrivo non è quello di un team")
-	}
-	// Scrivere nello spazio di arrivo: lo chiede alla persona vera (who), non all'attore di lavoro.
-	if ok, err := canWork(ctx, tx, who, sp.ID); err != nil {
-		return nil, err
-	} else if !ok {
-		return nil, engine.ErrForbidden
-	}
-	ids, err := descendants(ctx, tx, el.ID)
+	before, err := s.moveLoadBefore(ctx, tx, actor, ids)
 	if err != nil {
 		return nil, err
-	}
-	if missing, err := typesMissingIn(ctx, tx, sp.ID, ids); err != nil {
-		return nil, err
-	} else if len(missing) > 0 {
-		return nil, engine.InvalidParams("validation.work.move_type_not_admitted", "space", map[string]any{"space": sp.Key, "types": strings.Join(missing, ", ")},
-			"lo spazio %s non ammette: %s", sp.Key, strings.Join(missing, ", "))
-	}
-	// Com'erano, per riallineare il processo e per la storia.
-	before := make([]*engine.Element, 0, len(ids))
-	for _, id := range ids {
-		b, err := s.eng.Get(ctx, tx, actor, id)
-		if err != nil {
-			return nil, err
-		}
-		before = append(before, b)
 	}
 	if err := audit.LockChain(ctx, tx); err != nil {
 		return nil, err
 	}
-	// Staccare dall'epica o dalla story di prima, e dagli sprint.
 	q := boardsql.New(tx)
-	if el.ParentID != nil {
-		if err := q.DetachParent(ctx, el.ID); err != nil {
-			return nil, err
-		}
-		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "parent", nil, elementRef(ctx, tx, *el.ParentID)); err != nil {
-			return nil, err
-		}
-	}
-	plannedID, err := relationTypeID(ctx, tx, RelPlannedIn)
-	if err != nil {
+	if err := s.moveDetach(ctx, tx, q, actor, el, before); err != nil {
 		return nil, err
 	}
-	for _, b := range before {
-		if cur, err := currentSprint(ctx, tx, b.ID); err != nil {
-			return nil, err
-		} else if cur != "" {
-			if err := q.ClearPlannedIn(ctx, boardsql.ClearPlannedInParams{SourceID: b.ID, TypeID: plannedID}); err != nil {
-				return nil, err
-			}
-			if err := engine.AddActivity(ctx, tx, b.ID, actor.MemberID, "work", "sprint", nil, elementRef(ctx, tx, cur)); err != nil {
-				return nil, err
-			}
-		}
-	}
-	// Numeri nuovi, nello stesso ordine di prima. I tipi con prefisso proprio restano nella loro fascia riservata.
-	var plain, aux int64
-	for _, b := range before {
-		prefixed, err := q.TypeHasPrefix(ctx, b.TypeID)
-		if err != nil {
-			return nil, err
-		}
-		if prefixed {
-			aux++
-		} else {
-			plain++
-		}
-	}
-	next, err := q.ReserveNumbers(ctx, boardsql.ReserveNumbersParams{ID: sp.ID, Plain: plain, Aux: aux})
+	oldKeys, err := moveRenumber(ctx, q, actor, sp.ID, before)
 	if err != nil {
 		return nil, err
-	}
-	nextPlain, nextAux := next.NextPlain, next.NextAux
-	oldKeys := map[string]string{}
-	for _, b := range before {
-		prefixed, err := q.TypeHasPrefix(ctx, b.TypeID)
-		if err != nil {
-			return nil, err
-		}
-		n := nextPlain
-		if prefixed {
-			n = engine.AuxNumberBase + nextAux
-			nextAux++
-		} else {
-			nextPlain++
-		}
-		if err := q.MoveElementToSpace(ctx, boardsql.MoveElementToSpaceParams{ID: b.ID, SpaceID: sp.ID, Number: n, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
-			return nil, err
-		}
-		oldKeys[b.ID] = b.Key
 	}
 	if err := fillRanks(ctx, tx, sp.ID); err != nil {
 		return nil, err
@@ -521,53 +433,13 @@ func (s *Service) TypeChoices(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if k == el.TypeKey {
 			continue
 		}
-		info, err := q.TypeByKey(ctx, k)
-		if err != nil || info.Archived {
-			continue
-		}
-		name := info.Name
-		c := TypeChoice{Key: k, Name: name, LostFields: []string{}}
-		admitted, err := q.SpaceAdmitsType(ctx, boardsql.SpaceAdmitsTypeParams{SpaceID: el.SpaceID, TypeID: info.ID})
+		c, err := s.typeChoiceFor(ctx, tx, q, typeChoiceCtx{el: el, parent: parent, childTypes: childTypes, oldFields: oldFields}, k)
 		if err != nil {
 			return nil, err
 		}
-		if !admitted {
-			continue // il team non lavora con quel tipo: non lo si propone
+		if c != nil {
+			out = append(out, *c)
 		}
-		newFields, err := s.eng.TypeFields(ctx, tx, k)
-		if err != nil {
-			return nil, err
-		}
-		for _, f := range oldFields {
-			if f.Archived || emptyValue(el.Fields[f.Key]) {
-				continue
-			}
-			if !slices.ContainsFunc(newFields, func(n engine.FieldView) bool { return n.Key == f.Key && !n.Archived }) {
-				c.LostFields = append(c.LostFields, f.Name)
-			}
-		}
-		switch {
-		case parent != nil && !slices.Contains(parentTypesOf(k), parent.TypeKey):
-			c.Blocker, c.BlockerParams = "validation.work.change_type_parent", map[string]any{"type": name, "parent": parent.Key}
-			c.BlockerMsg = fmt.Sprintf("come %s non può stare sotto %s: staccalo prima o scegli un altro tipo", name, parent.Key)
-		default:
-			for _, ct := range childTypes {
-				if !slices.Contains(parentTypesOf(ct), k) {
-					c.Blocker, c.BlockerParams = "validation.work.change_type_children", map[string]any{"type": name}
-					c.BlockerMsg = fmt.Sprintf("come %s non può avere i figli che ha: spostali o eliminali prima", name)
-					break
-				}
-			}
-		}
-		if c.Blocker == "" {
-			if p, err := s.typePrefix(ctx, tx, k, el.TypeKey); err != nil {
-				return nil, err
-			} else if p {
-				c.Blocker, c.BlockerParams = "validation.work.change_type_key", map[string]any{"type": name}
-				c.BlockerMsg = fmt.Sprintf("la chiave di un %s è diversa: il tipo non si cambia da qui", name)
-			}
-		}
-		out = append(out, c)
 	}
 	return out, nil
 }
@@ -649,4 +521,185 @@ func (s *Service) ChangeType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 // CanWorkIn dice se la persona può lavorare nello spazio (element.write o referente del team).
 func (s *Service) CanWorkIn(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
 	return canWork(ctx, tx, actor, spaceID)
+}
+
+// typeChoiceCtx raccoglie ciò che serve a valutare ogni tipo candidato: l'elemento, il genitore, i tipi dei figli e i campi attuali.
+type typeChoiceCtx struct {
+	el         *engine.Element
+	parent     *engine.Element
+	childTypes []string
+	oldFields  []engine.FieldView
+}
+
+// typeChoiceFor valuta un tipo candidato; nil se il team non lo ammette o è archiviato.
+func (s *Service) typeChoiceFor(ctx context.Context, tx pgx.Tx, q *boardsql.Queries, tc typeChoiceCtx, k string) (*TypeChoice, error) {
+	el, parent, childTypes, oldFields := tc.el, tc.parent, tc.childTypes, tc.oldFields
+	info, err := q.TypeByKey(ctx, k)
+	if err != nil || info.Archived {
+		return nil, nil
+	}
+	name := info.Name
+	c := TypeChoice{Key: k, Name: name, LostFields: []string{}}
+	admitted, err := q.SpaceAdmitsType(ctx, boardsql.SpaceAdmitsTypeParams{SpaceID: el.SpaceID, TypeID: info.ID})
+	if err != nil {
+		return nil, err
+	}
+	if !admitted {
+		return nil, nil // il team non lavora con quel tipo: non lo si propone
+	}
+	newFields, err := s.eng.TypeFields(ctx, tx, k)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range oldFields {
+		if f.Archived || emptyValue(el.Fields[f.Key]) {
+			continue
+		}
+		if !slices.ContainsFunc(newFields, func(n engine.FieldView) bool { return n.Key == f.Key && !n.Archived }) {
+			c.LostFields = append(c.LostFields, f.Name)
+		}
+	}
+	switch {
+	case parent != nil && !slices.Contains(parentTypesOf(k), parent.TypeKey):
+		c.Blocker, c.BlockerParams = "validation.work.change_type_parent", map[string]any{"type": name, "parent": parent.Key}
+		c.BlockerMsg = fmt.Sprintf("come %s non può stare sotto %s: staccalo prima o scegli un altro tipo", name, parent.Key)
+	default:
+		for _, ct := range childTypes {
+			if !slices.Contains(parentTypesOf(ct), k) {
+				c.Blocker, c.BlockerParams = "validation.work.change_type_children", map[string]any{"type": name}
+				c.BlockerMsg = fmt.Sprintf("come %s non può avere i figli che ha: spostali o eliminali prima", name)
+				break
+			}
+		}
+	}
+	if c.Blocker == "" {
+		if p, err := s.typePrefix(ctx, tx, k, el.TypeKey); err != nil {
+			return nil, err
+		} else if p {
+			c.Blocker, c.BlockerParams = "validation.work.change_type_key", map[string]any{"type": name}
+			c.BlockerMsg = fmt.Sprintf("la chiave di un %s è diversa: il tipo non si cambia da qui", name)
+		}
+	}
+	return &c, nil
+}
+
+// moveToSpaceChecks fa i controlli di MoveToSpace (permessi, spazio di arrivo, tipi ammessi) e restituisce l'elemento con i suoi discendenti.
+func (s *Service) moveToSpaceChecks(ctx context.Context, tx pgx.Tx, who engine.Actor, ref, spaceKey string) (*engine.Element, engine.Actor, *spaceRow, []string, error) {
+	el, actor, err := s.workItem(ctx, tx, who, ref, anyWork)
+	if err != nil {
+		return nil, engine.Actor{}, nil, nil, err
+	}
+	if err := s.eng.CheckEditableByID(ctx, tx, actor, el.ID); err != nil {
+		return nil, engine.Actor{}, nil, nil, err
+	}
+	sp, err := loadSpace(ctx, tx, spaceKey)
+	if err != nil {
+		return nil, engine.Actor{}, nil, nil, engine.NotFound("space", "space", "spazio inesistente")
+	}
+	if sp.ID == el.SpaceID {
+		return nil, engine.Actor{}, nil, nil, engine.InvalidParams("validation.work.move_same_space", "space", map[string]any{"space": sp.Key}, "%s è già nello spazio %s", el.Key, sp.Key)
+	}
+	if sp.TeamID == nil {
+		return nil, engine.Actor{}, nil, nil, engine.InvalidCode("validation.work.move_not_team_space", "space", "lo spazio di arrivo non è quello di un team")
+	}
+	// Scrivere nello spazio di arrivo: lo chiede alla persona vera (who), non all'attore di lavoro.
+	if ok, err := canWork(ctx, tx, who, sp.ID); err != nil {
+		return nil, engine.Actor{}, nil, nil, err
+	} else if !ok {
+		return nil, engine.Actor{}, nil, nil, engine.ErrForbidden
+	}
+	ids, err := descendants(ctx, tx, el.ID)
+	if err != nil {
+		return nil, engine.Actor{}, nil, nil, err
+	}
+	if missing, err := typesMissingIn(ctx, tx, sp.ID, ids); err != nil {
+		return nil, engine.Actor{}, nil, nil, err
+	} else if len(missing) > 0 {
+		return nil, engine.Actor{}, nil, nil, engine.InvalidParams("validation.work.move_type_not_admitted", "space", map[string]any{"space": sp.Key, "types": strings.Join(missing, ", ")},
+			"lo spazio %s non ammette: %s", sp.Key, strings.Join(missing, ", "))
+	}
+	return el, actor, sp, ids, nil
+}
+
+// moveLoadBefore legge gli elementi com'erano, per riallineare il processo e per la storia.
+func (s *Service) moveLoadBefore(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []string) ([]*engine.Element, error) {
+	before := make([]*engine.Element, 0, len(ids))
+	for _, id := range ids {
+		b, err := s.eng.Get(ctx, tx, actor, id)
+		if err != nil {
+			return nil, err
+		}
+		before = append(before, b)
+	}
+	return before, nil
+}
+
+// moveDetach stacca l'elemento dall'epica o dalla story di prima e tutti dagli sprint.
+func (s *Service) moveDetach(ctx context.Context, tx pgx.Tx, q *boardsql.Queries, actor engine.Actor, el *engine.Element, before []*engine.Element) error {
+	if el.ParentID != nil {
+		if err := q.DetachParent(ctx, el.ID); err != nil {
+			return err
+		}
+		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "parent", nil, elementRef(ctx, tx, *el.ParentID)); err != nil {
+			return err
+		}
+	}
+	plannedID, err := relationTypeID(ctx, tx, RelPlannedIn)
+	if err != nil {
+		return err
+	}
+	for _, b := range before {
+		if cur, err := currentSprint(ctx, tx, b.ID); err != nil {
+			return err
+		} else if cur != "" {
+			if err := q.ClearPlannedIn(ctx, boardsql.ClearPlannedInParams{SourceID: b.ID, TypeID: plannedID}); err != nil {
+				return err
+			}
+			if err := engine.AddActivity(ctx, tx, b.ID, actor.MemberID, "work", "sprint", nil, elementRef(ctx, tx, cur)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// moveRenumber assegna i numeri nuovi dello spazio di arrivo, nello stesso ordine di prima, e restituisce le vecchie chiavi.
+func moveRenumber(ctx context.Context, q *boardsql.Queries, actor engine.Actor, spaceID string, before []*engine.Element) (map[string]string, error) {
+	// Numeri nuovi, nello stesso ordine di prima. I tipi con prefisso proprio restano nella loro fascia riservata.
+	var plain, aux int64
+	for _, b := range before {
+		prefixed, err := q.TypeHasPrefix(ctx, b.TypeID)
+		if err != nil {
+			return nil, err
+		}
+		if prefixed {
+			aux++
+		} else {
+			plain++
+		}
+	}
+	next, err := q.ReserveNumbers(ctx, boardsql.ReserveNumbersParams{ID: spaceID, Plain: plain, Aux: aux})
+	if err != nil {
+		return nil, err
+	}
+	nextPlain, nextAux := next.NextPlain, next.NextAux
+	oldKeys := map[string]string{}
+	for _, b := range before {
+		prefixed, err := q.TypeHasPrefix(ctx, b.TypeID)
+		if err != nil {
+			return nil, err
+		}
+		n := nextPlain
+		if prefixed {
+			n = engine.AuxNumberBase + nextAux
+			nextAux++
+		} else {
+			nextPlain++
+		}
+		if err := q.MoveElementToSpace(ctx, boardsql.MoveElementToSpaceParams{ID: b.ID, SpaceID: spaceID, Number: n, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
+			return nil, err
+		}
+		oldKeys[b.ID] = b.Key
+	}
+	return oldKeys, nil
 }

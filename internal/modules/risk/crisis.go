@@ -128,89 +128,22 @@ func (s *Service) Crisis(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	}
 	now := s.now()
 	v := &CrisisView{Incident: iv, Applications: []CrisisApp{}, Providers: []CrisisProvider{}, Timeline: []TimelineItem{}, Decisions: []Event{}, Communications: []Event{}}
-	providers := map[string]*CrisisProvider{}
-	var order []string
-	addProvider := func(p Ref, cause bool, app string) {
-		cp, ok := providers[p.ID]
-		if !ok {
-			cp = &CrisisProvider{Ref: p, Applications: []string{}}
-			providers[p.ID] = cp
-			order = append(order, p.ID)
-		}
-		cp.Cause = cp.Cause || cause
-		if app != "" && !slices.Contains(cp.Applications, app) {
-			cp.Applications = append(cp.Applications, app)
-		}
-	}
+	pv := &crisisProviders{byID: map[string]*CrisisProvider{}}
 	if iv.CauseProvider != nil {
-		addProvider(*iv.CauseProvider, true, "")
+		pv.add(*iv.CauseProvider, true, "")
 	}
 	for _, imp := range iv.Impacted {
 		if imp.Type != AppType {
 			continue
 		}
-		a := CrisisApp{Ref: imp, Risks: []Ref{}, OtherIncidents: []Ref{}, Runbooks: []Ref{}, Dependents: []Ref{}}
-		q := incidentsql.New(tx)
-		facts, err := q.ApplicationFacts(ctx, imp.ID)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
-		a.Criticality, a.RTOMinutes, a.Team = facts.Criticality, facts.RtoMinutes, facts.Team
-		last, err := q.LastRelease(ctx, incidentsql.LastReleaseParams{ApplicationID: &imp.ID, Now: now})
-		if err == nil {
-			rel := CrisisRelease{Version: last.Version, Service: last.Service, Environment: last.Environment, Production: last.Production, At: last.At}
-			rel.Suspect = rel.Production && !rel.At.After(iv.DetectedAt.Add(time.Hour)) && rel.At.After(iv.DetectedAt.Add(-suspectHoursBefore*time.Hour))
-			a.LastRelease = &rel
-		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
-		vulns, err := q.OpenFindingCounts(ctx, incidentsql.OpenFindingCountsParams{ApplicationID: &imp.ID, Now: &now})
+		a, err := s.crisisApp(ctx, tx, actor, iv, imp, now, pv)
 		if err != nil {
 			return nil, err
-		}
-		a.Vulns = CrisisVulns{Open: int(vulns.Open), Overdue: int(vulns.Overdue), Critical: int(vulns.Critical)}
-		risks, err := targetsOf(ctx, tx, RelRiskOf, imp.ID, false)
-		if err != nil {
-			return nil, err
-		}
-		for _, r := range risks {
-			if r.Type == RiskType && !isClosed(r.StateCat) {
-				a.Risks = append(a.Risks, r)
-			}
-		}
-		others, err := targetsOf(ctx, tx, RelImpacts, imp.ID, false)
-		if err != nil {
-			return nil, err
-		}
-		for _, o := range others {
-			if o.ID != iv.Element.ID && !isClosed(o.StateCat) {
-				a.OtherIncidents = append(a.OtherIncidents, o)
-			}
-		}
-		if a.Runbooks, err = s.documentsOf(ctx, tx, actor, imp.ID); err != nil {
-			return nil, err
-		}
-		if a.Dependents, err = dependentsOf(ctx, tx, imp.ID); err != nil {
-			return nil, err
-		}
-		provs, err := targetsOf(ctx, tx, RelProvidedBy, imp.ID, true)
-		if err != nil {
-			return nil, err
-		}
-		for _, p := range provs {
-			addProvider(p, iv.CauseProvider != nil && iv.CauseProvider.ID == p.ID, imp.Key)
 		}
 		v.Applications = append(v.Applications, a)
 	}
-	for _, id := range order {
-		cp := providers[id]
-		st, err := statsOf(ctx, tx, cp.Ref.ID)
-		if err != nil && err != engine.ErrNotFound {
-			return nil, err
-		}
-		cp.Critical = st.critical()
-		cp.NextEnd = dateStr(st.NextEnd)
-		v.Providers = append(v.Providers, *cp)
+	if v.Providers, err = pv.collect(ctx, tx, v.Providers); err != nil {
+		return nil, err
 	}
 
 	for _, e := range iv.Events {
@@ -424,4 +357,109 @@ func buildDraft(iv *IncidentView, apps []CrisisApp, next NextAction) CrisisDraft
 	}
 	add("lead", "text", lead, true)
 	return d
+}
+
+// crisisProviders raccoglie i fornitori coinvolti, una sola volta e nell'ordine in cui compaiono.
+type crisisProviders struct {
+	byID  map[string]*CrisisProvider
+	order []string
+}
+
+// add registra un fornitore (causa o servito a un'applicazione) senza duplicarlo.
+func (p *crisisProviders) add(r Ref, cause bool, app string) {
+	cp, ok := p.byID[r.ID]
+	if !ok {
+		cp = &CrisisProvider{Ref: r, Applications: []string{}}
+		p.byID[r.ID] = cp
+		p.order = append(p.order, r.ID)
+	}
+	cp.Cause = cp.Cause || cause
+	if app != "" && !slices.Contains(cp.Applications, app) {
+		cp.Applications = append(cp.Applications, app)
+	}
+}
+
+// collect aggiunge a out i fornitori con le statistiche di contratto.
+func (p *crisisProviders) collect(ctx context.Context, tx pgx.Tx, out []CrisisProvider) ([]CrisisProvider, error) {
+	for _, id := range p.order {
+		cp := p.byID[id]
+		st, err := statsOf(ctx, tx, cp.Ref.ID)
+		if err != nil && err != engine.ErrNotFound {
+			return out, err
+		}
+		cp.Critical = st.critical()
+		cp.NextEnd = dateStr(st.NextEnd)
+		out = append(out, *cp)
+	}
+	return out, nil
+}
+
+// openRisks tiene i rischi non ancora chiusi.
+func openRisks(risks []Ref) []Ref {
+	var out []Ref
+	for _, r := range risks {
+		if r.Type == RiskType && !isClosed(r.StateCat) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// openOthers tiene gli altri incidenti non chiusi che toccano la stessa applicazione.
+func openOthers(others []Ref, selfID string) []Ref {
+	var out []Ref
+	for _, o := range others {
+		if o.ID != selfID && !isClosed(o.StateCat) {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// crisisApp compone la scheda di un'applicazione colpita e registra i suoi fornitori.
+func (s *Service) crisisApp(ctx context.Context, tx pgx.Tx, actor engine.Actor, iv *IncidentView, imp Ref, now time.Time, pv *crisisProviders) (CrisisApp, error) {
+	a := CrisisApp{Ref: imp, Risks: []Ref{}, OtherIncidents: []Ref{}, Runbooks: []Ref{}, Dependents: []Ref{}}
+	q := incidentsql.New(tx)
+	facts, err := q.ApplicationFacts(ctx, imp.ID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return a, err
+	}
+	a.Criticality, a.RTOMinutes, a.Team = facts.Criticality, facts.RtoMinutes, facts.Team
+	last, err := q.LastRelease(ctx, incidentsql.LastReleaseParams{ApplicationID: &imp.ID, Now: now})
+	if err == nil {
+		rel := CrisisRelease{Version: last.Version, Service: last.Service, Environment: last.Environment, Production: last.Production, At: last.At}
+		rel.Suspect = rel.Production && !rel.At.After(iv.DetectedAt.Add(time.Hour)) && rel.At.After(iv.DetectedAt.Add(-suspectHoursBefore*time.Hour))
+		a.LastRelease = &rel
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return a, err
+	}
+	vulns, err := q.OpenFindingCounts(ctx, incidentsql.OpenFindingCountsParams{ApplicationID: &imp.ID, Now: &now})
+	if err != nil {
+		return a, err
+	}
+	a.Vulns = CrisisVulns{Open: int(vulns.Open), Overdue: int(vulns.Overdue), Critical: int(vulns.Critical)}
+	risks, err := targetsOf(ctx, tx, RelRiskOf, imp.ID, false)
+	if err != nil {
+		return a, err
+	}
+	a.Risks = append(a.Risks, openRisks(risks)...)
+	others, err := targetsOf(ctx, tx, RelImpacts, imp.ID, false)
+	if err != nil {
+		return a, err
+	}
+	a.OtherIncidents = append(a.OtherIncidents, openOthers(others, iv.Element.ID)...)
+	if a.Runbooks, err = s.documentsOf(ctx, tx, actor, imp.ID); err != nil {
+		return a, err
+	}
+	if a.Dependents, err = dependentsOf(ctx, tx, imp.ID); err != nil {
+		return a, err
+	}
+	provs, err := targetsOf(ctx, tx, RelProvidedBy, imp.ID, true)
+	if err != nil {
+		return a, err
+	}
+	for _, p := range provs {
+		pv.add(p, iv.CauseProvider != nil && iv.CauseProvider.ID == p.ID, imp.Key)
+	}
+	return a, nil
 }

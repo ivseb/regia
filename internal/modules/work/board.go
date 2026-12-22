@@ -4,11 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -16,6 +14,11 @@ import (
 	"regia/internal/modules/work/internal/boardsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+)
+
+import (
+	"fmt"
+	"time"
 )
 
 // Board del team: colonne = fasi del processo (più fasi per colonna se serve), limite WIP
@@ -223,33 +226,7 @@ func validateSettings(ctx context.Context, tx pgx.Tx, in *BoardSettings, require
 	if len(in.Columns) > 20 {
 		return engine.InvalidCode("validation.work.columns_too_many", "columns", "al massimo 20 colonne")
 	}
-	names := map[string]bool{}
-	for i, c := range in.Columns {
-		c.Name = strings.TrimSpace(c.Name)
-		if c.Name == "" || len(c.Name) > 60 {
-			return engine.TooLong("columns", 60, "colonna %d: nome obbligatorio (massimo 60 caratteri)", i+1)
-		}
-		if names[strings.ToLower(c.Name)] {
-			return engine.InvalidParams("validation.work.column_duplicate", "columns", map[string]any{"name": c.Name}, "due colonne con il nome %q", c.Name)
-		}
-		names[strings.ToLower(c.Name)] = true
-		if c.WIP < 0 || c.WIP > 999 {
-			return engine.InvalidParams("validation.work.column_wip", "columns", map[string]any{"name": c.Name}, "colonna %q: limite WIP tra 0 (nessuno) e 999", c.Name)
-		}
-		if requirePhases && in.Custom && len(c.Phases) == 0 {
-			return engine.InvalidParams("validation.work.column_no_phase", "columns", map[string]any{"name": c.Name}, "colonna %q: indica almeno una fase", c.Name)
-		}
-		in.Columns[i].Name = c.Name
-		if len(c.Color) > 20 {
-			return engine.TooLong("columns", 20, "colonna %d: colore troppo lungo", i+1)
-		}
-		for tk := range c.TypePhases {
-			if !slices.Contains(in.Types, tk) {
-				return engine.InvalidParams("validation.board.type_unknown", "columns", map[string]any{"name": c.Name, "type": tk}, "colonna %q: il tipo %q non è sulla board", c.Name, tk)
-			}
-		}
-	}
-	return nil
+	return validateColumns(in, requirePhases)
 }
 
 // storeSettings scrive la configurazione pubblicata della board dello spazio.
@@ -383,216 +360,48 @@ func (s *Service) GetBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	if err != nil {
 		return nil, err
 	}
-	if bq.Swimlane != "" && slices.Contains(swimlanes, bq.Swimlane) && (bq.Swimlane != "epic" || !typeArchived(ctx, tx, TypeEpic)) {
-		st.Swimlane = bq.Swimlane
-	}
+	pickSwimlane(ctx, tx, st, bq)
 	createTypes, err := createTypesOf(ctx, tx, st.Types)
 	if err != nil {
 		return nil, err
 	}
-	typeStates := map[string][]string{}
-	for _, tk := range st.Types {
-		t, err := engine.LoadType(ctx, tx, tk)
-		if errors.Is(err, engine.ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		names := []string{}
-		for _, state := range t.States {
-			if state.Category != "cancelled" {
-				names = append(names, state.Name)
-			}
-		}
-		typeStates[tk] = names
-	}
-	out := &Board{CreateTypes: createTypes, TypeStates: typeStates, Space: Ref{Key: sp.Key, Title: sp.Name}, Team: sp.Team, Settings: st, Lanes: []Lane{}, Cards: []Card{},
-		Members: map[string]string{}, Epics: map[string]Ref{}, Priorities: []Option{}}
-	if out.CanManage, err = canManageSpace(ctx, tx, actor, sp.ID); err != nil {
-		return nil, err
-	}
-	if out.CanWork, err = canWork(ctx, tx, actor, sp.ID); err != nil {
-		return nil, err
-	}
-	out.AccessFrom = []string{}
-	if out.Lead, err = leadsSpace(ctx, tx, actor, sp.ID); err != nil {
-		return nil, err
-	}
-	if !out.CanWork {
-		if out.AccessFrom, err = grantersOf(ctx, tx, actor); err != nil {
-			return nil, err
-		}
-	}
-	if out.Sprints, err = sprintsOf(ctx, tx, sp.ID, false); err != nil {
-		return nil, err
-	}
-	switch strings.ToLower(strings.TrimSpace(bq.Sprint)) {
-	case "all":
-	case "":
-		for i := range out.Sprints {
-			if st.NoSprint { // flusso continuo: la board è tutto lo spazio
-				break
-			}
-			if out.Sprints[i].Category == "in_progress" {
-				out.Sprint = &out.Sprints[i]
-				break
-			}
-		}
-	default:
-		for i := range out.Sprints {
-			if strings.EqualFold(out.Sprints[i].Key, bq.Sprint) {
-				out.Sprint = &out.Sprints[i]
-			}
-		}
-		if out.Sprint == nil {
-			return nil, engine.NotFound("sprint", "sprint", "sprint %s inesistente nello spazio %s", bq.Sprint, sp.Key)
-		}
-	}
-	tids, err := typeIDs(ctx, tx, st.Types)
+	typeStates, err := boardTypeStates(ctx, tx, st.Types)
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]string, 0, len(tids))
-	for _, id := range tids {
-		ids = append(ids, id)
+	out := &Board{CreateTypes: createTypes, TypeStates: typeStates, Space: Ref{Key: sp.Key, Title: sp.Name}, Team: sp.Team, Settings: st, Lanes: []Lane{}, Cards: []Card{},
+		Members: map[string]string{}, Epics: map[string]Ref{}, Priorities: []Option{}}
+	if err := boardAccess(ctx, tx, actor, sp.ID, out); err != nil {
+		return nil, err
 	}
-	colCache := map[string]int{}
-	args := []any{sp.ID, ids}
-	where := `e.space_id = $1 and e.type_id = any($2::uuid[]) and e.deleted_at is null and not e.is_draft`
-	// Con uno sprint le card si cercano partendo dai suoi elementi (le relazioni «pianificato in») e
-	// non da tutti gli elementi dello spazio, che con 300.000 elementi sono migliaia e il piano li
-	// leggeva tutti (26 ms per 209 card, ora 11). Senza sprint («tutti») la lettura dello spazio resta
-	// la più veloce: provato a partire dagli aperti e dai chiusi da poco, costava di più (36 contro 29 ms).
-	from := `elements e`
-	if out.Sprint != nil {
-		args = append(args, out.Sprint.ID)
-		from = `(select r.source_id as id from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
-			where r.target_id = $3) ids
-		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = ids.id`
-	} else {
-		args = append(args, time.Now().AddDate(0, 0, -st.DoneDays))
-		where += ` and (e.resolved_at is null or e.resolved_at >= $3)`
+	if err := pickBoardSprint(out, st, bq, sp.Key); err != nil {
+		return nil, err
 	}
-	if strings.TrimSpace(bq.Q) != "" {
-		pred, a, err := s.eng.QueryPredicate(ctx, tx, actor, bq.Q, args)
-		if err != nil {
-			return nil, err
-		}
-		where += " and " + pred
-		args = a
+	from, where, args, err := s.boardFilter(ctx, tx, actor, sp.ID, st, out, bq)
+	if err != nil {
+		return nil, err
 	}
-	members := map[string]bool{}
-	epics := map[string]bool{}
-	cats := make([]string, len(st.Columns))
-	counts := make([]int, len(st.Columns))
+	bs := &boardScan{st: st, out: out, colCache: map[string]int{}, members: map[string]bool{}, epics: map[string]bool{},
+		cats: make([]string, len(st.Columns)), counts: make([]int, len(st.Columns))}
 	out.Paged = out.Sprint == nil
-	if bq.Col != nil && !out.Paged {
-		return nil, engine.InvalidCode("validation.board.page_needs_all", "col", "le pagine per colonna valgono solo senza sprint (tutto lo spazio)")
+	if err := checkBoardColumn(bq, out, st); err != nil {
+		return nil, err
 	}
-	if bq.Col != nil && (*bq.Col < 0 || *bq.Col >= len(st.Columns)) {
-		return nil, engine.NotFound("column", "", "colonna inesistente")
-	}
-	// SQL testuale: il filtro dell'utente (linguaggio di ricerca) è un predicato con parametri posizionali già numerati
-	// dal motore, e la stessa query serve la board intera, per sprint e per pagina con «from» e «where» diversi.
-	const cardSelect = `
-		select e.id::text, e.ref, e.title, t.key, coalesce(o.name, ''), coalesce(o.category, ''),
-		       coalesce(e.assignee_id::text, ''), coalesce(e.fields->>'` + FieldPriority + `', ''),
-		       case when jsonb_typeof(e.fields->'` + FieldPoints + `') = 'number' then (e.fields->>'` + FieldPoints + `')::float8 end,
-		       case when jsonb_typeof(e.fields->'` + FieldEstimate + `') = 'number' then (e.fields->>'` + FieldEstimate + `')::float8::bigint end,
-		       coalesce(e.parent_id::text, ''),
-		       coalesce(case when pt.key = 'epic' then p.id::text end, case when gt.key = 'epic' then gp.id::text end, ''),
-		       coalesce(ch.total, 0), coalesce(ch.done, 0), e.version, e.resolved_at is not null
-		from %s
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join elements p on (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) and p.tenant_id = e.tenant_id and p.id = e.parent_id
-		left join element_types pt on pt.tenant_id = p.tenant_id and pt.id = p.type_id
-		left join elements gp on (gp.confidential_root_id is null or conf_viewer_ok(gp.confidential_root_id)) and gp.tenant_id = p.tenant_id and gp.id = p.parent_id
-		left join element_types gt on gt.tenant_id = gp.tenant_id and gt.id = gp.type_id
-		left join lateral (
-			select count(*)::int as total, count(*) filter (where co.category = 'done')::int as done
-			from elements c left join options co on co.tenant_id = c.tenant_id and co.id = c.state_id
-			where c.parent_id = e.id and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and coalesce(co.category, '') <> 'cancelled') ch on true
-		where %s
-		order by %s
-		limit $%d`
-	// scan legge le card dalle righe; in modalità paginata conteggi e card nascoste vengono dai gruppi.
-	scan := func(rows pgx.Rows) error {
-		var c Card
-		var cat string
-		_, err := pgx.ForEachRow(rows, []any{&c.ID, &c.Key, &c.Title, &c.Type, &c.State, &cat, &c.Assignee, &c.Priority, &c.Points, &c.Estimate,
-			&c.Parent, &c.Epic, &c.Children, &c.Done, &c.Version, &c.Resolved}, func() error {
-			ck := c.Type + "\x00" + strings.ToLower(c.State)
-			col, ok := colCache[ck]
-			if !ok {
-				col = st.columnOf(c.Type, c.State)
-				colCache[ck] = col
-			}
-			if col < 0 {
-				if !out.Paged {
-					out.Hidden++
-				}
-				return nil
-			}
-			c.Col = col
-			if !out.Paged {
-				counts[col]++
-				if cats[col] == "" {
-					cats[col] = cat
-				}
-			}
-			if c.Assignee != "" {
-				members[c.Assignee] = true
-			}
-			if c.Epic != "" {
-				epics[c.Epic] = true
-			}
-			switch st.Swimlane {
-			case "assignee":
-				c.Lane = c.Assignee
-			case "epic":
-				c.Lane = c.Epic
-			case "priority":
-				c.Lane = c.Priority
-			}
-			out.Cards = append(out.Cards, c)
-			c = Card{}
-			return nil
-		})
-		return err
-	}
-	if out.Paged {
-		if err := s.pagedCards(ctx, tx, st, out, bq, from, where, args, counts, cats, cardSelect, scan); err != nil {
-			return nil, err
-		}
-	} else {
-		args = append(args, BoardLimit+1)
-		rows, err := tx.Query(ctx, fmt.Sprintf(cardSelect, from, where, boardOrder(st), len(args)), args...)
-		if err != nil {
-			return nil, err
-		}
-		if err := scan(rows); err != nil {
-			return nil, err
-		}
-		if len(out.Cards) > BoardLimit {
-			out.Cards = out.Cards[:BoardLimit]
-			out.Truncated = true
-		}
+	if err := s.boardReadCards(ctx, tx, bs, bq, from, where, args); err != nil {
+		return nil, err
 	}
 	if err := attachCardTags(ctx, tx, actor.MemberID, out.Cards); err != nil {
 		return nil, err
 	}
 	for i, col := range st.Columns {
-		cv := ColumnView{BoardColumn: col, Count: counts[i], Category: cats[i]}
-		cv.Over = col.WIP > 0 && counts[i] > col.WIP
+		cv := ColumnView{BoardColumn: col, Count: bs.counts[i], Category: bs.cats[i]}
+		cv.Over = col.WIP > 0 && bs.counts[i] > col.WIP
 		if cv.Phases == nil {
 			cv.Phases = []string{}
 		}
 		out.Columns = append(out.Columns, cv)
 	}
-	if err := s.boardLabels(ctx, tx, sp.ID, out, members, epics); err != nil {
+	if err := s.boardLabels(ctx, tx, sp.ID, out, bs.members, bs.epics); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -696,56 +505,13 @@ func (s *Service) Move(ctx context.Context, tx pgx.Tx, actor engine.Actor, space
 	}
 	res := &MoveResult{Phase: el.State}
 	if in.Column != nil {
-		st, err := s.Settings(ctx, tx, sp.ID)
-		if err != nil {
+		if el, err = s.moveToColumn(ctx, tx, actor, sp.ID, el, in, res); err != nil {
 			return nil, err
-		}
-		if *in.Column < 0 || *in.Column >= len(st.Columns) {
-			return nil, engine.NotFound("column", "", "colonna inesistente")
-		}
-		col := st.Columns[*in.Column]
-		if !hasPhase(col.phasesFor(el.TypeKey), el.State) {
-			to, err := s.targetPhase(ctx, tx, actor, el, col)
-			if err != nil {
-				return nil, err
-			}
-			if el, err = s.eng.Transition(ctx, tx, actor, el.ID, to, in.Comment, engine.TransitionOpts{}); err != nil {
-				return nil, err
-			}
-			res.Phase = el.State
 		}
 	}
 	if in.Lane != nil {
-		switch in.Swim {
-		case "assignee":
-			if err := s.setAssignee(ctx, tx, actor, el, *in.Lane, 0); err != nil {
-				return nil, err
-			}
-		case "epic":
-			if el.TypeKey == TypeTask {
-				return nil, engine.InvalidCode("validation.work.task_follows_story", "lane", "un task segue l'epic della sua story: sposta la story")
-			}
-			if err := s.setParent(ctx, tx, actor, el, *in.Lane); err != nil {
-				return nil, err
-			}
-		case "priority":
-			cur, _ := el.Fields[FieldPriority].(string)
-			if cur != *in.Lane {
-				var v any = *in.Lane
-				if *in.Lane == "" {
-					v = nil
-				}
-				fresh, err := s.eng.Get(ctx, tx, actor, el.ID)
-				if err != nil {
-					return nil, err
-				}
-				if _, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: fresh.Version, Fields: map[string]any{FieldPriority: v}, Manual: true}); err != nil {
-					return nil, err
-				}
-			}
-		case "", "none":
-		default:
-			return nil, engine.InvalidValue("swimlane", "swimlane sconosciuta")
+		if err := s.moveToLane(ctx, tx, actor, el, in); err != nil {
+			return nil, err
 		}
 	}
 	if in.After != "" || in.Before != "" {
@@ -773,4 +539,326 @@ func (s *Service) SetRank(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 		return "", engine.Required("after", "indica dopo quale (after) o prima di quale (before) elemento")
 	}
 	return placeBetween(ctx, tx, el.SpaceID, el.ID, after, before)
+}
+
+// validateColumns controlla nome, WIP, fasi e colore di ogni colonna e normalizza i nomi.
+func validateColumns(in *BoardSettings, requirePhases bool) error {
+	names := map[string]bool{}
+	for i, c := range in.Columns {
+		c.Name = strings.TrimSpace(c.Name)
+		if c.Name == "" || len(c.Name) > 60 {
+			return engine.TooLong("columns", 60, "colonna %d: nome obbligatorio (massimo 60 caratteri)", i+1)
+		}
+		if names[strings.ToLower(c.Name)] {
+			return engine.InvalidParams("validation.work.column_duplicate", "columns", map[string]any{"name": c.Name}, "due colonne con il nome %q", c.Name)
+		}
+		names[strings.ToLower(c.Name)] = true
+		if c.WIP < 0 || c.WIP > 999 {
+			return engine.InvalidParams("validation.work.column_wip", "columns", map[string]any{"name": c.Name}, "colonna %q: limite WIP tra 0 (nessuno) e 999", c.Name)
+		}
+		if requirePhases && in.Custom && len(c.Phases) == 0 {
+			return engine.InvalidParams("validation.work.column_no_phase", "columns", map[string]any{"name": c.Name}, "colonna %q: indica almeno una fase", c.Name)
+		}
+		in.Columns[i].Name = c.Name
+		if len(c.Color) > 20 {
+			return engine.TooLong("columns", 20, "colonna %d: colore troppo lungo", i+1)
+		}
+		for tk := range c.TypePhases {
+			if !slices.Contains(in.Types, tk) {
+				return engine.InvalidParams("validation.board.type_unknown", "columns", map[string]any{"name": c.Name, "type": tk}, "colonna %q: il tipo %q non è sulla board", c.Name, tk)
+			}
+		}
+	}
+	return nil
+}
+
+// moveToColumn porta l'elemento nella colonna indicata, con la transizione verso la fase di arrivo se serve.
+func (s *Service) moveToColumn(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string, el *engine.Element, in MoveInput, res *MoveResult) (*engine.Element, error) {
+	st, err := s.Settings(ctx, tx, spaceID)
+	if err != nil {
+		return nil, err
+	}
+	if *in.Column < 0 || *in.Column >= len(st.Columns) {
+		return nil, engine.NotFound("column", "", "colonna inesistente")
+	}
+	col := st.Columns[*in.Column]
+	if !hasPhase(col.phasesFor(el.TypeKey), el.State) {
+		to, err := s.targetPhase(ctx, tx, actor, el, col)
+		if err != nil {
+			return nil, err
+		}
+		if el, err = s.eng.Transition(ctx, tx, actor, el.ID, to, in.Comment, engine.TransitionOpts{}); err != nil {
+			return nil, err
+		}
+		res.Phase = el.State
+	}
+	return el, nil
+}
+
+// moveToLane applica lo spostamento di corsia secondo la swimlane della board.
+func (s *Service) moveToLane(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, in MoveInput) error {
+	switch in.Swim {
+	case "assignee":
+		if err := s.setAssignee(ctx, tx, actor, el, *in.Lane, 0); err != nil {
+			return err
+		}
+	case "epic":
+		if el.TypeKey == TypeTask {
+			return engine.InvalidCode("validation.work.task_follows_story", "lane", "un task segue l'epic della sua story: sposta la story")
+		}
+		if err := s.setParent(ctx, tx, actor, el, *in.Lane); err != nil {
+			return err
+		}
+	case "priority":
+		cur, _ := el.Fields[FieldPriority].(string)
+		if cur != *in.Lane {
+			var v any = *in.Lane
+			if *in.Lane == "" {
+				v = nil
+			}
+			fresh, err := s.eng.Get(ctx, tx, actor, el.ID)
+			if err != nil {
+				return err
+			}
+			if _, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: fresh.Version, Fields: map[string]any{FieldPriority: v}, Manual: true}); err != nil {
+				return err
+			}
+		}
+	case "", "none":
+	default:
+		return engine.InvalidValue("swimlane", "swimlane sconosciuta")
+	}
+	return nil
+}
+
+// pickSwimlane usa la swimlane richiesta se è ammessa (l'epic solo se il tipo non è archiviato).
+func pickSwimlane(ctx context.Context, tx pgx.Tx, st *BoardSettings, bq BoardQuery) {
+	if bq.Swimlane != "" && slices.Contains(swimlanes, bq.Swimlane) && (bq.Swimlane != "epic" || !typeArchived(ctx, tx, TypeEpic)) {
+		st.Swimlane = bq.Swimlane
+	}
+}
+
+// checkBoardColumn controlla che la pagina per colonna sia richiesta senza sprint e su una colonna esistente.
+func checkBoardColumn(bq BoardQuery, out *Board, st *BoardSettings) error {
+	if bq.Col != nil && !out.Paged {
+		return engine.InvalidCode("validation.board.page_needs_all", "col", "le pagine per colonna valgono solo senza sprint (tutto lo spazio)")
+	}
+	if bq.Col != nil && (*bq.Col < 0 || *bq.Col >= len(st.Columns)) {
+		return engine.NotFound("column", "", "colonna inesistente")
+	}
+	return nil
+}
+
+// boardTypeStates elenca per ogni tipo della board le fasi non annullate.
+func boardTypeStates(ctx context.Context, tx pgx.Tx, types []string) (map[string][]string, error) {
+	typeStates := map[string][]string{}
+	for _, tk := range types {
+		t, err := engine.LoadType(ctx, tx, tk)
+		if errors.Is(err, engine.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		names := []string{}
+		for _, state := range t.States {
+			if state.Category != "cancelled" {
+				names = append(names, state.Name)
+			}
+		}
+		typeStates[tk] = names
+	}
+	return typeStates, nil
+}
+
+// boardAccess compila in out i permessi di chi guarda e gli sprint dello spazio.
+func boardAccess(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string, out *Board) error {
+	var err error
+	if out.CanManage, err = canManageSpace(ctx, tx, actor, spaceID); err != nil {
+		return err
+	}
+	if out.CanWork, err = canWork(ctx, tx, actor, spaceID); err != nil {
+		return err
+	}
+	out.AccessFrom = []string{}
+	if out.Lead, err = leadsSpace(ctx, tx, actor, spaceID); err != nil {
+		return err
+	}
+	if !out.CanWork {
+		if out.AccessFrom, err = grantersOf(ctx, tx, actor); err != nil {
+			return err
+		}
+	}
+	if out.Sprints, err = sprintsOf(ctx, tx, spaceID, false); err != nil {
+		return err
+	}
+	return nil
+}
+
+// pickBoardSprint sceglie lo sprint mostrato: quello richiesto, o quello in corso se non si chiede «all».
+func pickBoardSprint(out *Board, st *BoardSettings, bq BoardQuery, spaceKey string) error {
+	switch strings.ToLower(strings.TrimSpace(bq.Sprint)) {
+	case "all":
+	case "":
+		for i := range out.Sprints {
+			if st.NoSprint { // flusso continuo: la board è tutto lo spazio
+				break
+			}
+			if out.Sprints[i].Category == "in_progress" {
+				out.Sprint = &out.Sprints[i]
+				break
+			}
+		}
+	default:
+		for i := range out.Sprints {
+			if strings.EqualFold(out.Sprints[i].Key, bq.Sprint) {
+				out.Sprint = &out.Sprints[i]
+			}
+		}
+		if out.Sprint == nil {
+			return engine.NotFound("sprint", "sprint", "sprint %s inesistente nello spazio %s", bq.Sprint, spaceKey)
+		}
+	}
+	return nil
+}
+
+// boardFilter costruisce «from», «where» e parametri delle card della board (sprint o spazio, più il filtro dell'utente).
+func (s *Service) boardFilter(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string, st *BoardSettings, out *Board, bq BoardQuery) (string, string, []any, error) {
+	tids, err := typeIDs(ctx, tx, st.Types)
+	if err != nil {
+		return "", "", nil, err
+	}
+	ids := make([]string, 0, len(tids))
+	for _, id := range tids {
+		ids = append(ids, id)
+	}
+	args := []any{spaceID, ids}
+	where := `e.space_id = $1 and e.type_id = any($2::uuid[]) and e.deleted_at is null and not e.is_draft`
+	// Con uno sprint le card si cercano partendo dai suoi elementi (le relazioni «pianificato in») e
+	// non da tutti gli elementi dello spazio, che con 300.000 elementi sono migliaia e il piano li
+	// leggeva tutti (26 ms per 209 card, ora 11). Senza sprint («tutti») la lettura dello spazio resta
+	// la più veloce: provato a partire dagli aperti e dai chiusi da poco, costava di più (36 contro 29 ms).
+	from := `elements e`
+	if out.Sprint != nil {
+		args = append(args, out.Sprint.ID)
+		from = `(select r.source_id as id from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
+			where r.target_id = $3) ids
+		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = ids.id`
+	} else {
+		args = append(args, time.Now().AddDate(0, 0, -st.DoneDays))
+		where += ` and (e.resolved_at is null or e.resolved_at >= $3)`
+	}
+	if strings.TrimSpace(bq.Q) != "" {
+		pred, a, err := s.eng.QueryPredicate(ctx, tx, actor, bq.Q, args)
+		if err != nil {
+			return "", "", nil, err
+		}
+		where += " and " + pred
+		args = a
+	}
+	return from, where, args, nil
+}
+
+// SQL testuale: il filtro dell'utente (linguaggio di ricerca) è un predicato con parametri posizionali già numerati
+// dal motore, e la stessa query serve la board intera, per sprint e per pagina con «from» e «where» diversi.
+const boardCardSelect = `
+	select e.id::text, e.ref, e.title, t.key, coalesce(o.name, ''), coalesce(o.category, ''),
+	       coalesce(e.assignee_id::text, ''), coalesce(e.fields->>'` + FieldPriority + `', ''),
+	       case when jsonb_typeof(e.fields->'` + FieldPoints + `') = 'number' then (e.fields->>'` + FieldPoints + `')::float8 end,
+	       case when jsonb_typeof(e.fields->'` + FieldEstimate + `') = 'number' then (e.fields->>'` + FieldEstimate + `')::float8::bigint end,
+	       coalesce(e.parent_id::text, ''),
+	       coalesce(case when pt.key = 'epic' then p.id::text end, case when gt.key = 'epic' then gp.id::text end, ''),
+	       coalesce(ch.total, 0), coalesce(ch.done, 0), e.version, e.resolved_at is not null
+	from %s
+	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
+	join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
+	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+	left join elements p on (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) and p.tenant_id = e.tenant_id and p.id = e.parent_id
+	left join element_types pt on pt.tenant_id = p.tenant_id and pt.id = p.type_id
+	left join elements gp on (gp.confidential_root_id is null or conf_viewer_ok(gp.confidential_root_id)) and gp.tenant_id = p.tenant_id and gp.id = p.parent_id
+	left join element_types gt on gt.tenant_id = gp.tenant_id and gt.id = gp.type_id
+	left join lateral (
+		select count(*)::int as total, count(*) filter (where co.category = 'done')::int as done
+		from elements c left join options co on co.tenant_id = c.tenant_id and co.id = c.state_id
+		where c.parent_id = e.id and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and coalesce(co.category, '') <> 'cancelled') ch on true
+	where %s
+	order by %s
+	limit $%d`
+
+// boardScan raccoglie le card lette dalle righe e i conteggi per colonna; in modalità paginata conteggi e card nascoste vengono dai gruppi.
+type boardScan struct {
+	st       *BoardSettings
+	out      *Board
+	colCache map[string]int
+	members  map[string]bool
+	epics    map[string]bool
+	cats     []string
+	counts   []int
+}
+
+// scan legge le card dalle righe e le assegna alle colonne.
+func (b *boardScan) scan(rows pgx.Rows) error {
+	var c Card
+	var cat string
+	_, err := pgx.ForEachRow(rows, []any{&c.ID, &c.Key, &c.Title, &c.Type, &c.State, &cat, &c.Assignee, &c.Priority, &c.Points, &c.Estimate,
+		&c.Parent, &c.Epic, &c.Children, &c.Done, &c.Version, &c.Resolved}, func() error {
+		ck := c.Type + "\x00" + strings.ToLower(c.State)
+		col, ok := b.colCache[ck]
+		if !ok {
+			col = b.st.columnOf(c.Type, c.State)
+			b.colCache[ck] = col
+		}
+		if col < 0 {
+			if !b.out.Paged {
+				b.out.Hidden++
+			}
+			return nil
+		}
+		c.Col = col
+		if !b.out.Paged {
+			b.counts[col]++
+			if b.cats[col] == "" {
+				b.cats[col] = cat
+			}
+		}
+		if c.Assignee != "" {
+			b.members[c.Assignee] = true
+		}
+		if c.Epic != "" {
+			b.epics[c.Epic] = true
+		}
+		switch b.st.Swimlane {
+		case "assignee":
+			c.Lane = c.Assignee
+		case "epic":
+			c.Lane = c.Epic
+		case "priority":
+			c.Lane = c.Priority
+		}
+		b.out.Cards = append(b.out.Cards, c)
+		c = Card{}
+		return nil
+	})
+	return err
+}
+
+// boardReadCards legge le card: a pagine per colonna senza sprint, in un'unica query con tetto altrimenti.
+func (s *Service) boardReadCards(ctx context.Context, tx pgx.Tx, bs *boardScan, bq BoardQuery, from, where string, args []any) error {
+	out, st := bs.out, bs.st
+	if out.Paged {
+		return s.pagedCards(ctx, tx, st, out, bq, from, where, args, bs.counts, bs.cats, boardCardSelect, bs.scan)
+	}
+	args = append(args, BoardLimit+1)
+	rows, err := tx.Query(ctx, fmt.Sprintf(boardCardSelect, from, where, boardOrder(st), len(args)), args...)
+	if err != nil {
+		return err
+	}
+	if err := bs.scan(rows); err != nil {
+		return err
+	}
+	if len(out.Cards) > BoardLimit {
+		out.Cards = out.Cards[:BoardLimit]
+		out.Truncated = true
+	}
+	return nil
 }

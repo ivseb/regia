@@ -2,7 +2,6 @@ package risk
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -12,20 +11,26 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
-	"regia/internal/engine/notify"
 	"regia/internal/modules/changemodel"
 	"regia/internal/modules/privacy"
 	"regia/internal/modules/risk/internal/incidentsql"
-	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
+)
+
+import (
+	"encoding/json"
+	"regia/internal/engine/notify"
+	"regia/internal/platform/db"
 )
 
 // Incidenti: criteri di impatto, timeline, applicazioni impattate, classificazione con gli
 // schemi del tenant, notifiche normative con scadenze, postmortem e azioni correttive.
 
 var dataLoss = map[string]string{"availability": "disponibilità", "integrity": "integrità", "confidentiality": "riservatezza", "authenticity": "autenticità"}
+
 var causes = map[string]string{"cyber": "attacco informatico", "process": "errore di processo", "system": "guasto di sistema", "external": "evento esterno", "human": "errore umano", "provider": "fornitore terzo"}
+
 var eventKinds = []string{"detected", "classified", "contained", "resolved", "update", "communication", "decision", "notification", "action", "closed"}
 
 // causeCodes sono i valori proposti per il fatto «cause»; il fatto porta anche il nome italiano,
@@ -182,16 +187,9 @@ func (s *Service) CreateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := in.validate(); err != nil {
 		return nil, err
 	}
-	detected, err := parseTime("detected_at", sqlval.Deref(in.DetectedAt))
+	detected, err := s.detectionTime(in)
 	if err != nil {
 		return nil, err
-	}
-	if detected == nil {
-		n := s.now()
-		detected = &n
-	}
-	if detected.After(s.now().Add(5 * time.Minute)) {
-		return nil, engine.InvalidCode("validation.risk.detected_future", "detected_at", "la rilevazione non può essere nel futuro")
 	}
 	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: IncidentSpace, TypeKey: IncidentType, Title: *in.Title,
 		BodyText: sqlval.Deref(in.Description), DeferStart: true})
@@ -315,17 +313,8 @@ func (s *Service) UpdateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return nil, err
 		}
 	}
-	for _, t := range []struct {
-		v    *string
-		prev *time.Time
-		kind string
-		text string
-	}{{in.ContainedAt, cur.ContainedAt, "contained", "Incidente contenuto"}, {in.ResolvedAt, cur.ResolvedAt, "resolved", "Servizio ripristinato"}} {
-		if at, _ := parseTime("", sqlval.Deref(t.v)); at != nil && (t.prev == nil || !t.prev.Equal(*at)) {
-			if err := addEvent(ctx, tx, actor, el.ID, *at, t.kind, t.text, true); err != nil {
-				return nil, err
-			}
-		}
+	if err := recordMilestoneEvents(ctx, tx, actor, el.ID, in, cur); err != nil {
+		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "incident.update", IncidentType, el.ID, nil); err != nil {
 		return nil, err
@@ -586,30 +575,7 @@ func (s *Service) incidentFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 	if err != nil {
 		return err
 	}
-	if r.ClientsAffected != nil {
-		f.Set("affected_customers", *r.ClientsAffected)
-	}
-	f.Set("affected_customers_pct", r.ClientsPct)
-	f.Set("duration_hours", r.durationHours(s.now()))
-	if r.DowntimeMinutes != nil {
-		f.Set("downtime_minutes", *r.DowntimeMinutes)
-	}
-	var loss []any
-	for _, d := range r.DataLoss {
-		loss = append(loss, dataLoss[d], d)
-	}
-	f.Set("data_loss", loss...)
-	if r.EconomicCents != nil {
-		f.Set("financial_impact", float64(*r.EconomicCents)/100)
-	}
-	if r.MemberStates != nil {
-		f.Set("member_states", *r.MemberStates)
-	}
-	f.Set("reputational_impact", r.Reputational)
-	f.Set("recurring", r.Recurring)
-	if r.Cause != nil {
-		f.Set("cause", causes[*r.Cause], *r.Cause)
-	}
+	setIncidentRowFacts(f, r, s.now())
 	impacted, err := allTargetsOf(ctx, tx, RelImpacts, el.ID, true)
 	if err != nil {
 		return err
@@ -783,34 +749,10 @@ func (s *Service) classify(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if prev.ClassifiedAt == nil {
 		prev.ClassifiedAt = &now
 	}
-	changed := !again || prev.Major != c.Major
-	for _, r := range c.Results {
-		if p, ok := prev.Classification[r.Key]; !ok || p.Positive != r.Positive {
-			changed = true
-		}
-	}
-	schemes, err := s.Schemes(ctx, tx, true)
+	changed := classificationChanged(prev, c, again)
+	summary, err := s.classifySchemes(ctx, tx, actor, id, prev, c, stored)
 	if err != nil {
 		return nil, err
-	}
-	var summary []string
-	for _, sc := range schemes {
-		res := stored[sc.Key]
-		summary = append(summary, sc.Name+": "+res.Outcome)
-		if res.Positive {
-			n, err := s.ensureNotifications(ctx, tx, actor, prev, sc)
-			if err != nil {
-				return nil, err
-			}
-			c.Created += n
-			if n > 0 {
-				if err := s.notifyIncident(ctx, tx, actor, id, classifiedNotice{Event: "incident_classified", Scheme: sc.Name, Outcome: sc.OutcomeName}); err != nil {
-					return nil, err
-				}
-			}
-		} else if err := incidentsql.New(tx).ReleaseNotRequired(ctx, incidentsql.ReleaseNotRequiredParams{IncidentID: id, SchemeKey: &sc.Key}); err != nil {
-			return nil, err
-		}
 	}
 	if changed {
 		if err := addEvent(ctx, tx, actor, id, now, "classified", strings.Join(summary, " · "), true); err != nil {
@@ -1527,4 +1469,104 @@ func (s *Service) PreviewScheme(ctx context.Context, tx pgx.Tx, actor engine.Act
 	res := evalScheme(sc, facts)
 	res.At = s.now()
 	return &res, nil
+}
+
+// detectionTime ricava il momento di rilevazione (adesso se manca) e rifiuta quello nel futuro.
+func (s *Service) detectionTime(in IncidentInput) (*time.Time, error) {
+	detected, err := parseTime("detected_at", sqlval.Deref(in.DetectedAt))
+	if err != nil {
+		return nil, err
+	}
+	if detected == nil {
+		n := s.now()
+		detected = &n
+	}
+	if detected.After(s.now().Add(5 * time.Minute)) {
+		return nil, engine.InvalidCode("validation.risk.detected_future", "detected_at", "la rilevazione non può essere nel futuro")
+	}
+	return detected, nil
+}
+
+// recordMilestoneEvents scrive in cronologia contenimento e ripristino se il momento è nuovo o cambiato.
+func recordMilestoneEvents(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in IncidentInput, cur *incidentRow) error {
+	for _, t := range []struct {
+		v    *string
+		prev *time.Time
+		kind string
+		text string
+	}{{in.ContainedAt, cur.ContainedAt, "contained", "Incidente contenuto"}, {in.ResolvedAt, cur.ResolvedAt, "resolved", "Servizio ripristinato"}} {
+		if at, _ := parseTime("", sqlval.Deref(t.v)); at != nil && (t.prev == nil || !t.prev.Equal(*at)) {
+			if err := addEvent(ctx, tx, actor, id, *at, t.kind, t.text, true); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// classificationChanged dice se l'esito è cambiato rispetto alla classificazione precedente.
+func classificationChanged(prev *incidentRow, c *Classification, again bool) bool {
+	changed := !again || prev.Major != c.Major
+	for _, r := range c.Results {
+		if p, ok := prev.Classification[r.Key]; !ok || p.Positive != r.Positive {
+			changed = true
+		}
+	}
+	return changed
+}
+
+// classifySchemes crea le notifiche degli schemi positivi, libera quelle degli altri e restituisce il riepilogo per schema.
+func (s *Service) classifySchemes(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, prev *incidentRow, c *Classification, stored map[string]SchemeResult) ([]string, error) {
+	schemes, err := s.Schemes(ctx, tx, true)
+	if err != nil {
+		return nil, err
+	}
+	var summary []string
+	for _, sc := range schemes {
+		res := stored[sc.Key]
+		summary = append(summary, sc.Name+": "+res.Outcome)
+		if res.Positive {
+			n, err := s.ensureNotifications(ctx, tx, actor, prev, sc)
+			if err != nil {
+				return nil, err
+			}
+			c.Created += n
+			if n > 0 {
+				if err := s.notifyIncident(ctx, tx, actor, id, classifiedNotice{Event: "incident_classified", Scheme: sc.Name, Outcome: sc.OutcomeName}); err != nil {
+					return nil, err
+				}
+			}
+		} else if err := incidentsql.New(tx).ReleaseNotRequired(ctx, incidentsql.ReleaseNotRequiredParams{IncidentID: id, SchemeKey: &sc.Key}); err != nil {
+			return nil, err
+		}
+	}
+	return summary, nil
+}
+
+// setIncidentRowFacts traduce in fatti i criteri d'impatto registrati sull'incidente.
+func setIncidentRowFacts(f engine.Facts, r *incidentRow, now time.Time) {
+	if r.ClientsAffected != nil {
+		f.Set("affected_customers", *r.ClientsAffected)
+	}
+	f.Set("affected_customers_pct", r.ClientsPct)
+	f.Set("duration_hours", r.durationHours(now))
+	if r.DowntimeMinutes != nil {
+		f.Set("downtime_minutes", *r.DowntimeMinutes)
+	}
+	var loss []any
+	for _, d := range r.DataLoss {
+		loss = append(loss, dataLoss[d], d)
+	}
+	f.Set("data_loss", loss...)
+	if r.EconomicCents != nil {
+		f.Set("financial_impact", float64(*r.EconomicCents)/100)
+	}
+	if r.MemberStates != nil {
+		f.Set("member_states", *r.MemberStates)
+	}
+	f.Set("reputational_impact", r.Reputational)
+	f.Set("recurring", r.Recurring)
+	if r.Cause != nil {
+		f.Set("cause", causes[*r.Cause], *r.Cause)
+	}
 }
