@@ -180,18 +180,18 @@ type ScopeBoardOut struct {
 	Manage bool        `json:"manage"`
 }
 
-// ScopeBoard elenca i piani aperti escludendo gli spazi nascosti a chi legge; restituisce ScopeBoardOut.
-func (s *Service) ScopeBoard(ctx context.Context, tx pgx.Tx, a engine.Actor) (any, error) {
+// ScopeBoard elenca i piani aperti escludendo gli spazi nascosti a chi legge.
+func (s *Service) ScopeBoard(ctx context.Context, tx pgx.Tx, a engine.Actor) (ScopeBoardOut, error) {
 	if !a.Has(core.PermRead) {
-		return nil, engine.ErrForbidden
+		return ScopeBoardOut{}, engine.ErrForbidden
 	}
 	plans, err := s.LoadPlans(ctx, tx, "p.status='planned' order by p.planned_for nulls last,p.created_at desc")
 	if err != nil {
-		return nil, err
+		return ScopeBoardOut{}, err
 	}
 	hidden, err := s.Eng.HiddenSpaces(ctx, tx, a)
 	if err != nil {
-		return nil, err
+		return ScopeBoardOut{}, err
 	}
 	blocked := map[string]bool{}
 	for _, id := range hidden {
@@ -206,7 +206,7 @@ func (s *Service) ScopeBoard(ctx context.Context, tx pgx.Tx, a engine.Actor) (an
 		if p.ApplicationID != nil {
 			ok, err := s.Eng.CanRead(ctx, tx, a, *p.ApplicationID)
 			if err != nil {
-				return nil, err
+				return ScopeBoardOut{}, err
 			}
 			if !ok {
 				continue
@@ -239,7 +239,7 @@ func (s *Service) ScopeBoard(ctx context.Context, tx pgx.Tx, a engine.Actor) (an
 	// Testuale: il filtro sui tipi leggibili (engine.TypeReadSQL) è un frammento composto a runtime che dipende dall'attore.
 	rows, err := tx.Query(ctx, q+" order by i.added_at", args...)
 	if err != nil {
-		return nil, err
+		return ScopeBoardOut{}, err
 	}
 	type item struct{ p, k, st string }
 	items, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (item, error) {
@@ -248,7 +248,7 @@ func (s *Service) ScopeBoard(ctx context.Context, tx pgx.Tx, a engine.Actor) (an
 		return i, err
 	})
 	if err != nil {
-		return nil, err
+		return ScopeBoardOut{}, err
 	}
 	for _, it := range items {
 		n, found := idx[it.p]
