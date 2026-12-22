@@ -285,76 +285,17 @@ func (s *Service) AskStream(ctx context.Context, tenantID string, actor engine.A
 	if actor.MemberID == "" {
 		return nil, ErrForbidden
 	}
-	var (
-		target  *Target
-		conv    *Conversation
-		history []ChatMessage
-		names   []string
-		wctx    string
-		catalog string
-	)
-	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
-		var err error
-		if target, _, err = s.Resolve(ctx, tx, FeatureAssistant); err != nil {
-			return err
-		}
-		// Le pagine pertinenti della wiki personale entrano come dato con la domanda.
-		if wctx, err = wikiContext(ctx, tx, actor.MemberID, in.Question, wiki.Cited(in.Question)); err != nil {
-			return err
-		}
-		if in.ConversationID != "" {
-			if !uuidRe.MatchString(in.ConversationID) {
-				return ErrNotFound
-			}
-			if conv, err = convOwned(ctx, tx, actor.MemberID, in.ConversationID); err != nil {
-				return err
-			}
-			if history, err = loadMessages(ctx, tx, conv.ID, 0); err != nil {
-				return err
-			}
-		}
-		if target.Tools && s.o.Tools != nil {
-			if catalog, err = assistantCatalog(ctx, tx); err != nil {
-				return err
-			}
-		}
-		if target.Mask {
-			names, err = memberNames(ctx, tx)
-		}
-		return err
-	})
+	ac, err := s.loadAskContext(ctx, tenantID, actor, in)
 	if err != nil {
 		return nil, err
 	}
+	target, conv := ac.target, ac.conv
 	var masker *Masker
 	if target.Mask {
-		masker = NewMasker(names)
+		masker = NewMasker(ac.names)
 	}
-	// Istruzioni, linguaggio di query e catalogo prima, identici fra le domande dello stesso
-	// tenant: restano nella cache del prompt del fornitore.
-	system := fmt.Sprintf(systemPrompt, langName(lang))
-	var specs []ToolSpec
-	if target.Tools && s.o.Tools != nil {
-		for _, t := range s.o.Tools.List() {
-			specs = append(specs, ToolSpec{Name: t.Name, Description: t.Description, Schema: t.Schema})
-		}
-		system += "\n\n" + queryLanguage + "\n\n" + tools.Data("catalog", masker.Mask(catalog))
-	} else {
-		system += noToolsPrompt
-	}
-	var summary string
-	if conv != nil {
-		summary, history = s.conversationSummary(ctx, tenantID, actor, lang, conv.ID, history)
-	}
-	msgs := withSummary(historyMessages(history), summary)
-	for i := range msgs {
-		msgs[i].Text = masker.Mask(msgs[i].Text)
-	}
-	q := in.Question
-	if wctx != "" {
-		q = wctx + "\n\n" + q
-	}
-	msgs = append(msgs, Message{Role: RoleUser, Text: masker.Mask(q)})
+	system, specs := s.askSystemPrompt(target, masker, ac.catalog, lang)
+	msgs := s.askMessages(ctx, tenantID, actor, lang, ac, masker, in.Question)
 
 	// Conversazione nuova: si crea prima della prima chiamata, così il registro la cita. Se la
 	// domanda non arriva a una risposta, la conversazione nuova e vuota si toglie.
@@ -369,102 +310,237 @@ func (s *Service) AskStream(ctx context.Context, tenantID string, actor engine.A
 	if conv == nil {
 		fresh = true
 		conv = &Conversation{ID: db.NewID(), Title: clipTitle(in.Question)}
-		if err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-			r, err := aisql.New(tx).CreateConversation(ctx, aisql.CreateConversationParams{ID: conv.ID, MemberID: actor.MemberID, Title: conv.Title})
-			conv.CreatedAt, conv.UpdatedAt = r.CreatedAt, r.UpdatedAt
-			return err
-		}); err != nil {
+		if err := s.createAskConversation(ctx, tenantID, actor, conv); err != nil {
 			return nil, err
 		}
 	}
 
-	env := tools.Env{TenantID: tenantID, Actor: actor}
-	var (
-		refs      []tools.Ref
-		proposals []string
-		used      []string
-		elemIDs   []string
-		answer    string
-	)
-	addRefs := func(rs []tools.Ref) {
-		for _, r := range rs {
-			if r.Key != "" && !slices.ContainsFunc(refs, func(x tools.Ref) bool { return x.ID == r.ID }) {
-				refs = append(refs, r)
-				elemIDs = append(elemIDs, r.ID)
-			}
-		}
-	}
+	turn := &askTurn{tenantID: tenantID, actor: actor, lang: lang, target: target, system: system, specs: specs,
+		masker: masker, convID: conv.ID, emit: emit, env: tools.Env{TenantID: tenantID, Actor: actor}, msgs: msgs}
+	var answer string
 	for step := 0; ; step++ {
-		req := Request{System: system, Messages: msgs, Tools: specs, MaxTokens: 16000}
-		if step == maxSteps-1 {
-			// Ultimo giro: niente più strumenti, si risponde con ciò che si è letto.
-			req.Tools = nil
-		}
-		var onText func(string)
-		if emit != nil {
-			if step > 0 {
-				emit(AskEvent{Type: "step"})
-			}
-			onText = (&textSink{masker: masker, emit: emit}).add
-		}
-		resp, err := s.CallStream(ctx, target, req, CallMeta{TenantID: tenantID, Actor: actor, ConversationID: conv.ID, ElementIDs: elemIDs}, onText)
+		a, done, err := s.runAskStep(ctx, turn, step)
 		if err != nil {
 			return nil, err
 		}
-		msgs = append(msgs, resp.Message)
-		if resp.Stop == StopRefusal && strings.TrimSpace(resp.Message.Text) == "" {
-			answer = refusalText(lang)
+		if done {
+			answer = a
 			break
 		}
-		if len(resp.Message.ToolCalls) == 0 || req.Tools == nil {
-			answer = masker.Unmask(resp.Message.Text)
-			break
-		}
-		results := make([]ToolResult, 0, len(resp.Message.ToolCalls))
-		for _, call := range resp.Message.ToolCalls {
-			used = appendOnce(used, call.Name)
-			if emit != nil {
-				emit(AskEvent{Type: "tool", Tool: call.Name})
-			}
-			input := json.RawMessage(masker.Unmask(string(call.Input)))
-			res, err := s.o.Tools.Prepare(ctx, env, call.Name, input)
-			if err != nil {
-				results = append(results, ToolResult{CallID: call.ID, Content: masker.Mask(toolError(err)), IsError: true})
-				var ie *tools.InputError
-				if !errors.As(err, &ie) && !errors.Is(err, engine.ErrNotFound) && !errors.Is(err, engine.ErrForbidden) {
-					s.o.Log.Warn("strumento dell'assistente", "tool", call.Name, "error", err)
-				}
-				continue
-			}
-			addRefs(res.Refs)
-			text := res.Text
-			if t, _ := s.o.Tools.Get(call.Name); t.Write {
-				id, err := s.saveProposal(ctx, tenantID, actor, conv.ID, call.Name, res)
-				if err != nil {
-					return nil, err
-				}
-				proposals = append(proposals, id)
-				text = "Proposta preparata, NON ancora applicata: " + res.Summary + ". La persona la vede nel pannello e può confermarla o rifiutarla."
-			}
-			results = append(results, ToolResult{CallID: call.ID, Content: masker.Mask(text)})
-		}
-		msgs = append(msgs, Message{Role: RoleUser, ToolResults: results})
 	}
 	if strings.TrimSpace(answer) == "" {
 		answer = emptyText(lang)
 	}
 	// Restano solo i link agli elementi che la risposta cita (o tutti, se non ne cita).
-	cited := citedRefs(answer, refs)
+	cited := citedRefs(answer, turn.refs)
 
 	var out AskResult
-	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+	if err := s.storeAskExchange(ctx, tenantID, conv, in.Question, answer, cited, turn, &out); err != nil {
+		return nil, err
+	}
+	fresh = false
+	out.Conversation = *conv
+	return &out, nil
+}
+
+// askContext è ciò che la lettura iniziale, con i permessi di chi chiede, mette insieme prima
+// di chiamare il modello.
+type askContext struct {
+	target  *Target
+	conv    *Conversation
+	history []ChatMessage
+	names   []string
+	wctx    string
+	catalog string
+}
+
+// loadAskContext legge in sola lettura fornitore, wiki personale, conversazione, catalogo e nomi da mascherare.
+func (s *Service) loadAskContext(ctx context.Context, tenantID string, actor engine.Actor, in AskInput) (*askContext, error) {
+	ac := &askContext{}
+	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
+		var err error
+		if ac.target, _, err = s.Resolve(ctx, tx, FeatureAssistant); err != nil {
+			return err
+		}
+		// Le pagine pertinenti della wiki personale entrano come dato con la domanda.
+		if ac.wctx, err = wikiContext(ctx, tx, actor.MemberID, in.Question, wiki.Cited(in.Question)); err != nil {
+			return err
+		}
+		if in.ConversationID != "" {
+			if !uuidRe.MatchString(in.ConversationID) {
+				return ErrNotFound
+			}
+			if ac.conv, err = convOwned(ctx, tx, actor.MemberID, in.ConversationID); err != nil {
+				return err
+			}
+			if ac.history, err = loadMessages(ctx, tx, ac.conv.ID, 0); err != nil {
+				return err
+			}
+		}
+		if ac.target.Tools && s.o.Tools != nil {
+			if ac.catalog, err = assistantCatalog(ctx, tx); err != nil {
+				return err
+			}
+		}
+		if ac.target.Mask {
+			ac.names, err = memberNames(ctx, tx)
+		}
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return ac, nil
+}
+
+// askSystemPrompt mette istruzioni, linguaggio di query e catalogo prima, identici fra le
+// domande dello stesso tenant: restano nella cache del prompt del fornitore.
+func (s *Service) askSystemPrompt(target *Target, masker *Masker, catalog, lang string) (string, []ToolSpec) {
+	system := fmt.Sprintf(systemPrompt, langName(lang))
+	var specs []ToolSpec
+	if target.Tools && s.o.Tools != nil {
+		for _, t := range s.o.Tools.List() {
+			specs = append(specs, ToolSpec{Name: t.Name, Description: t.Description, Schema: t.Schema})
+		}
+		system += "\n\n" + queryLanguage + "\n\n" + tools.Data("catalog", masker.Mask(catalog))
+	} else {
+		system += noToolsPrompt
+	}
+	return system, specs
+}
+
+// askMessages costruisce i messaggi mascherati: storia (con il riassunto), poi la domanda con la wiki.
+func (s *Service) askMessages(ctx context.Context, tenantID string, actor engine.Actor, lang string, ac *askContext, masker *Masker, question string) []Message {
+	history := ac.history
+	var summary string
+	if ac.conv != nil {
+		summary, history = s.conversationSummary(ctx, tenantID, actor, lang, ac.conv.ID, history)
+	}
+	msgs := withSummary(historyMessages(history), summary)
+	for i := range msgs {
+		msgs[i].Text = masker.Mask(msgs[i].Text)
+	}
+	q := question
+	if ac.wctx != "" {
+		q = ac.wctx + "\n\n" + q
+	}
+	return append(msgs, Message{Role: RoleUser, Text: masker.Mask(q)})
+}
+
+// createAskConversation salva la conversazione nuova e ne riporta le date nell'oggetto.
+func (s *Service) createAskConversation(ctx context.Context, tenantID string, actor engine.Actor, conv *Conversation) error {
+	return s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		r, err := aisql.New(tx).CreateConversation(ctx, aisql.CreateConversationParams{ID: conv.ID, MemberID: actor.MemberID, Title: conv.Title})
+		conv.CreatedAt, conv.UpdatedAt = r.CreatedAt, r.UpdatedAt
+		return err
+	})
+}
+
+// askTurn è lo stato di una domanda fra un giro e l'altro con il modello.
+type askTurn struct {
+	tenantID  string
+	actor     engine.Actor
+	lang      string
+	target    *Target
+	system    string
+	specs     []ToolSpec
+	masker    *Masker
+	convID    string
+	emit      func(AskEvent)
+	env       tools.Env
+	msgs      []Message
+	refs      []tools.Ref
+	proposals []string
+	used      []string
+	elemIDs   []string
+}
+
+// addRefs aggiunge gli elementi citati dagli strumenti, senza doppioni.
+func (t *askTurn) addRefs(rs []tools.Ref) {
+	for _, r := range rs {
+		if r.Key != "" && !slices.ContainsFunc(t.refs, func(x tools.Ref) bool { return x.ID == r.ID }) {
+			t.refs = append(t.refs, r)
+			t.elemIDs = append(t.elemIDs, r.ID)
+		}
+	}
+}
+
+// runAskStep fa un giro con il modello; done indica che la risposta è completa.
+func (s *Service) runAskStep(ctx context.Context, t *askTurn, step int) (answer string, done bool, err error) {
+	req := Request{System: t.system, Messages: t.msgs, Tools: t.specs, MaxTokens: 16000}
+	if step == maxSteps-1 {
+		// Ultimo giro: niente più strumenti, si risponde con ciò che si è letto.
+		req.Tools = nil
+	}
+	var onText func(string)
+	if t.emit != nil {
+		if step > 0 {
+			t.emit(AskEvent{Type: "step"})
+		}
+		onText = (&textSink{masker: t.masker, emit: t.emit}).add
+	}
+	resp, err := s.CallStream(ctx, t.target, req, CallMeta{TenantID: t.tenantID, Actor: t.actor, ConversationID: t.convID, ElementIDs: t.elemIDs}, onText)
+	if err != nil {
+		return "", false, err
+	}
+	t.msgs = append(t.msgs, resp.Message)
+	if resp.Stop == StopRefusal && strings.TrimSpace(resp.Message.Text) == "" {
+		return refusalText(t.lang), true, nil
+	}
+	if len(resp.Message.ToolCalls) == 0 || req.Tools == nil {
+		return t.masker.Unmask(resp.Message.Text), true, nil
+	}
+	results, err := s.runAskTools(ctx, t, resp.Message.ToolCalls)
+	if err != nil {
+		return "", false, err
+	}
+	t.msgs = append(t.msgs, Message{Role: RoleUser, ToolResults: results})
+	return "", false, nil
+}
+
+// runAskTools esegue le chiamate agli strumenti con i permessi della persona; le scritture diventano proposte.
+func (s *Service) runAskTools(ctx context.Context, t *askTurn, calls []ToolCall) ([]ToolResult, error) {
+	results := make([]ToolResult, 0, len(calls))
+	for _, call := range calls {
+		t.used = appendOnce(t.used, call.Name)
+		if t.emit != nil {
+			t.emit(AskEvent{Type: "tool", Tool: call.Name})
+		}
+		input := json.RawMessage(t.masker.Unmask(string(call.Input)))
+		res, err := s.o.Tools.Prepare(ctx, t.env, call.Name, input)
+		if err != nil {
+			results = append(results, ToolResult{CallID: call.ID, Content: t.masker.Mask(toolError(err)), IsError: true})
+			var ie *tools.InputError
+			if !errors.As(err, &ie) && !errors.Is(err, engine.ErrNotFound) && !errors.Is(err, engine.ErrForbidden) {
+				s.o.Log.Warn("strumento dell'assistente", "tool", call.Name, "error", err)
+			}
+			continue
+		}
+		t.addRefs(res.Refs)
+		text := res.Text
+		if tl, _ := s.o.Tools.Get(call.Name); tl.Write {
+			id, err := s.saveProposal(ctx, t.tenantID, t.actor, t.convID, call.Name, res)
+			if err != nil {
+				return nil, err
+			}
+			t.proposals = append(t.proposals, id)
+			text = "Proposta preparata, NON ancora applicata: " + res.Summary + ". La persona la vede nel pannello e può confermarla o rifiutarla."
+		}
+		results = append(results, ToolResult{CallID: call.ID, Content: t.masker.Mask(text)})
+	}
+	return results, nil
+}
+
+// storeAskExchange salva domanda e risposta nella conversazione e riempie il risultato.
+func (s *Service) storeAskExchange(ctx context.Context, tenantID string, conv *Conversation, question, answer string, cited []tools.Ref, t *askTurn, out *AskResult) error {
+	return s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		q := aisql.New(tx)
 		seq, err := q.LastMessageSeq(ctx, conv.ID)
 		if err != nil {
 			return err
 		}
-		uq, _ := json.Marshal(storedContent{Text: in.Question})
-		ua, _ := json.Marshal(storedContent{Text: answer, Refs: cited, Proposals: proposals, Tools: used})
+		uq, _ := json.Marshal(storedContent{Text: question})
+		ua, _ := json.Marshal(storedContent{Text: answer, Refs: cited, Proposals: t.proposals, Tools: t.used})
 		if err := q.AddExchange(ctx, aisql.AddExchangeParams{ConversationID: conv.ID, Seq: seq + 1, Question: uq, Answer: ua}); err != nil {
 			return err
 		}
@@ -477,12 +553,6 @@ func (s *Service) AskStream(ctx context.Context, tenantID string, actor engine.A
 		out.Status, err = s.StatusFor(ctx, tx)
 		return err
 	})
-	if err != nil {
-		return nil, err
-	}
-	fresh = false
-	out.Conversation = *conv
-	return &out, nil
 }
 
 func appendOnce(list []string, s string) []string {

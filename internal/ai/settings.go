@@ -240,72 +240,15 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	has := func(id string) bool {
 		return slices.ContainsFunc(provs, func(p ProviderRow) bool { return p.ID == id })
 	}
-	checkTier := func(field string, c *TierChoice) error {
-		c.ProviderID, c.Model, c.Reasoning = strings.TrimSpace(c.ProviderID), strings.TrimSpace(c.Model), strings.TrimSpace(c.Reasoning)
-		if !ValidEffort(c.Reasoning) {
-			return invalid(field, "ai.reasoning_invalid", "ragionamento sconosciuto: automatico, basso, medio o alto")
-		}
-		switch {
-		case c.ProviderID == "" && c.Model == "":
-			return nil
-		case c.ProviderID == "" || !has(c.ProviderID):
-			return invalid(field, "ai.provider_unknown", "scegli un fornitore tra quelli configurati")
-		case c.Model == "" || utf8.RuneCountInString(c.Model) > 200:
-			return invalid(field, "ai.model_required", "scegli il modello del livello")
-		}
-		return nil
-	}
-	if err := checkTier("deep", &in.Deep); err != nil {
+	if err := checkSettingsTiers(&in, has); err != nil {
 		return Settings{}, err
 	}
-	if err := checkTier("fast", &in.Fast); err != nil {
+	if err := checkSettingsLimits(&in); err != nil {
 		return Settings{}, err
 	}
-	if in.Enabled && in.Deep.ProviderID == "" && in.Fast.ProviderID == "" {
-		return Settings{}, invalid("deep", "ai.enable_needs_model", "per accendere l'AI serve almeno il modello di un livello")
-	}
-	if in.RetentionDays == 0 {
-		in.RetentionDays = 90
-	}
-	if in.RetentionDays < 1 || in.RetentionDays > 3650 {
-		return Settings{}, invalid("retention_days", "ai.retention_range", "la conservazione va da 1 a 3650 giorni")
-	}
-	if in.MonthlyBudgetUSD != nil && (*in.MonthlyBudgetUSD <= 0 || *in.MonthlyBudgetUSD > 1e9) {
-		return Settings{}, invalid("monthly_budget_usd", "ai.budget_range", "il budget va lasciato vuoto o maggiore di zero")
-	}
-	if in.MonthlyTokenBudget != nil && *in.MonthlyTokenBudget <= 0 {
-		return Settings{}, invalid("monthly_token_budget", "ai.budget_range", "il budget va lasciato vuoto o maggiore di zero")
-	}
-	routes := map[string]Route{}
-	for key, r := range in.Routes {
-		if _, ok := featureByKey(key); !ok {
-			return Settings{}, invalid("routes", "ai.feature_unknown", "funzione sconosciuta: "+key)
-		}
-		r.Tier, r.ProviderID, r.Model, r.Reasoning = strings.TrimSpace(r.Tier), strings.TrimSpace(r.ProviderID), strings.TrimSpace(r.Model), strings.TrimSpace(r.Reasoning)
-		if !ValidEffort(r.Reasoning) {
-			return Settings{}, invalid("routes", "ai.reasoning_invalid", "ragionamento sconosciuto per la funzione "+key)
-		}
-		switch {
-		case (key == FeaturePlan || key == FeatureDrafts) && r.Disabled:
-			routes[key] = Route{Disabled: true}
-		case r.ProviderID != "":
-			if !has(r.ProviderID) || r.Model == "" || utf8.RuneCountInString(r.Model) > 200 {
-				return Settings{}, invalid("routes", "ai.route_invalid", "per la funzione "+key+" scegli fornitore e modello")
-			}
-			routes[key] = Route{ProviderID: r.ProviderID, Model: r.Model, Reasoning: r.Reasoning}
-		case r.Tier == TierFast || r.Tier == TierDeep:
-			if f, _ := featureByKey(key); f.Tier != r.Tier {
-				routes[key] = Route{Tier: r.Tier, Reasoning: r.Reasoning}
-			} else if r.Reasoning != "" {
-				routes[key] = Route{Reasoning: r.Reasoning}
-			}
-		case r.Tier == "":
-			if r.Reasoning != "" {
-				routes[key] = Route{Reasoning: r.Reasoning}
-			}
-		default:
-			return Settings{}, invalid("routes", "ai.route_invalid", "livello sconosciuto per la funzione "+key)
-		}
+	routes, err := cleanRoutes(in.Routes, has)
+	if err != nil {
+		return Settings{}, err
 	}
 	rj, _ := json.Marshal(routes)
 	if err := aisql.New(tx).SaveAISettings(ctx, aisql.SaveAISettingsParams{
@@ -324,6 +267,88 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return Settings{}, err
 	}
 	return LoadSettings(ctx, tx)
+}
+
+// checkSettingsTiers pulisce e verifica i due livelli (approfondito e rapido) e che l'AI accesa abbia un modello.
+func checkSettingsTiers(in *SettingsInput, has func(string) bool) error {
+	checkTier := func(field string, c *TierChoice) error {
+		c.ProviderID, c.Model, c.Reasoning = strings.TrimSpace(c.ProviderID), strings.TrimSpace(c.Model), strings.TrimSpace(c.Reasoning)
+		if !ValidEffort(c.Reasoning) {
+			return invalid(field, "ai.reasoning_invalid", "ragionamento sconosciuto: automatico, basso, medio o alto")
+		}
+		switch {
+		case c.ProviderID == "" && c.Model == "":
+			return nil
+		case c.ProviderID == "" || !has(c.ProviderID):
+			return invalid(field, "ai.provider_unknown", "scegli un fornitore tra quelli configurati")
+		case c.Model == "" || utf8.RuneCountInString(c.Model) > 200:
+			return invalid(field, "ai.model_required", "scegli il modello del livello")
+		}
+		return nil
+	}
+	if err := checkTier("deep", &in.Deep); err != nil {
+		return err
+	}
+	if err := checkTier("fast", &in.Fast); err != nil {
+		return err
+	}
+	if in.Enabled && in.Deep.ProviderID == "" && in.Fast.ProviderID == "" {
+		return invalid("deep", "ai.enable_needs_model", "per accendere l'AI serve almeno il modello di un livello")
+	}
+	return nil
+}
+
+// checkSettingsLimits verifica conservazione e budget (zero giorni vale il valore di default, 90).
+func checkSettingsLimits(in *SettingsInput) error {
+	if in.RetentionDays == 0 {
+		in.RetentionDays = 90
+	}
+	if in.RetentionDays < 1 || in.RetentionDays > 3650 {
+		return invalid("retention_days", "ai.retention_range", "la conservazione va da 1 a 3650 giorni")
+	}
+	if in.MonthlyBudgetUSD != nil && (*in.MonthlyBudgetUSD <= 0 || *in.MonthlyBudgetUSD > 1e9) {
+		return invalid("monthly_budget_usd", "ai.budget_range", "il budget va lasciato vuoto o maggiore di zero")
+	}
+	if in.MonthlyTokenBudget != nil && *in.MonthlyTokenBudget <= 0 {
+		return invalid("monthly_token_budget", "ai.budget_range", "il budget va lasciato vuoto o maggiore di zero")
+	}
+	return nil
+}
+
+// cleanRoutes verifica le deroghe per funzione e tiene solo quelle che cambiano qualcosa.
+func cleanRoutes(in map[string]Route, has func(string) bool) (map[string]Route, error) {
+	routes := map[string]Route{}
+	for key, r := range in {
+		if _, ok := featureByKey(key); !ok {
+			return nil, invalid("routes", "ai.feature_unknown", "funzione sconosciuta: "+key)
+		}
+		r.Tier, r.ProviderID, r.Model, r.Reasoning = strings.TrimSpace(r.Tier), strings.TrimSpace(r.ProviderID), strings.TrimSpace(r.Model), strings.TrimSpace(r.Reasoning)
+		if !ValidEffort(r.Reasoning) {
+			return nil, invalid("routes", "ai.reasoning_invalid", "ragionamento sconosciuto per la funzione "+key)
+		}
+		switch {
+		case (key == FeaturePlan || key == FeatureDrafts) && r.Disabled:
+			routes[key] = Route{Disabled: true}
+		case r.ProviderID != "":
+			if !has(r.ProviderID) || r.Model == "" || utf8.RuneCountInString(r.Model) > 200 {
+				return nil, invalid("routes", "ai.route_invalid", "per la funzione "+key+" scegli fornitore e modello")
+			}
+			routes[key] = Route{ProviderID: r.ProviderID, Model: r.Model, Reasoning: r.Reasoning}
+		case r.Tier == TierFast || r.Tier == TierDeep:
+			if f, _ := featureByKey(key); f.Tier != r.Tier {
+				routes[key] = Route{Tier: r.Tier, Reasoning: r.Reasoning}
+			} else if r.Reasoning != "" {
+				routes[key] = Route{Reasoning: r.Reasoning}
+			}
+		case r.Tier == "":
+			if r.Reasoning != "" {
+				routes[key] = Route{Reasoning: r.Reasoning}
+			}
+		default:
+			return nil, invalid("routes", "ai.route_invalid", "livello sconosciuto per la funzione "+key)
+		}
+	}
+	return routes, nil
 }
 
 // ---------------------------------------------------------------------
@@ -456,16 +481,37 @@ func (s *Service) cleanProvider(in *ProviderInput, prev *ProviderRow) (Kind, err
 		return k, err
 	}
 	if k.Cloud == "" {
-		in.Region, in.ProjectID = "", ""
-		in.APIKey = strings.TrimSpace(in.APIKey)
-		if len(in.APIKey) > 4000 || strings.ContainsAny(in.APIKey, " \n\r\t") {
-			return k, invalid("api_key", "ai.key_invalid", "chiave non valida")
+		if err := cleanProviderKey(k, in, prev); err != nil {
+			return k, err
 		}
-		if k.NeedsKey && in.APIKey == "" && (prev == nil || !prev.HasKey || in.RemoveKey) {
-			return k, invalid("api_key", "ai.key_required", "serve la chiave del fornitore")
-		}
-		in.secret = in.APIKey
 	}
+	if err := cleanNoToolsModels(in); err != nil {
+		return k, err
+	}
+	for _, p := range []*float64{in.PriceInput, in.PriceOutput} {
+		if p != nil && (*p < 0 || *p > 10000) {
+			return k, invalid("price_input_usd", "ai.price_range", "prezzo per milione di token tra 0 e 10000 dollari")
+		}
+	}
+	return k, nil
+}
+
+// cleanProviderKey verifica la chiave del fornitore che non sta in un cloud e la tiene in secret.
+func cleanProviderKey(k Kind, in *ProviderInput, prev *ProviderRow) error {
+	in.Region, in.ProjectID = "", ""
+	in.APIKey = strings.TrimSpace(in.APIKey)
+	if len(in.APIKey) > 4000 || strings.ContainsAny(in.APIKey, " \n\r\t") {
+		return invalid("api_key", "ai.key_invalid", "chiave non valida")
+	}
+	if k.NeedsKey && in.APIKey == "" && (prev == nil || !prev.HasKey || in.RemoveKey) {
+		return invalid("api_key", "ai.key_required", "serve la chiave del fornitore")
+	}
+	in.secret = in.APIKey
+	return nil
+}
+
+// cleanNoToolsModels toglie vuoti, troppo lunghi e doppioni dall'elenco dei modelli senza strumenti.
+func cleanNoToolsModels(in *ProviderInput) error {
 	var models []string
 	for _, m := range in.NoToolsModels {
 		m = strings.TrimSpace(m)
@@ -474,18 +520,13 @@ func (s *Service) cleanProvider(in *ProviderInput, prev *ProviderRow) (Kind, err
 		}
 	}
 	if len(models) > 100 {
-		return k, invalid("no_tools_models", "ai.too_many_models", "al massimo 100 modelli")
+		return invalid("no_tools_models", "ai.too_many_models", "al massimo 100 modelli")
 	}
 	if models == nil {
 		models = []string{}
 	}
 	in.NoToolsModels = models
-	for _, p := range []*float64{in.PriceInput, in.PriceOutput} {
-		if p != nil && (*p < 0 || *p > 10000) {
-			return k, invalid("price_input_usd", "ai.price_range", "prezzo per milione di token tra 0 e 10000 dollari")
-		}
-	}
-	return k, nil
+	return nil
 }
 
 // normalizeURL controlla l'indirizzo base con la politica di rete dei connettori; a un
@@ -502,24 +543,32 @@ func (s *Service) normalizeURL(raw, suffix string) (string, error) {
 	if u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return "", errors.New("l'indirizzo non può contenere credenziali, parametri o frammenti")
 	}
-	local := LocalHost(u.Hostname())
-	if local && !s.o.AllowPrivate && !s.o.Dev {
-		return "", errors.New("l'operatore non ha consentito gli indirizzi interni (REGIA_CONNECTOR_ALLOW_PRIVATE)")
-	}
-	if !local && u.Scheme != "https" && !s.o.Dev {
-		return "", errors.New("verso un servizio esterno serve https://")
-	}
-	if ip, err := netip.ParseAddr(u.Hostname()); err == nil && (ip.IsLinkLocalUnicast() || ip.IsUnspecified() || ip.IsMulticast()) {
-		return "", errors.New("indirizzo non consentito")
-	}
-	if net.ParseIP(u.Hostname()) == nil && len(u.Hostname()) > 253 {
-		return "", errors.New("nome dell'host troppo lungo")
+	if err := s.checkURLHost(u); err != nil {
+		return "", err
 	}
 	u.Path = strings.TrimRight(u.Path, "/")
 	if u.Path == "" {
 		u.Path = suffix
 	}
 	return u.String(), nil
+}
+
+// checkURLHost verifica l'host dell'indirizzo: interno solo se l'operatore lo consente, esterno solo in https.
+func (s *Service) checkURLHost(u *url.URL) error {
+	local := LocalHost(u.Hostname())
+	if local && !s.o.AllowPrivate && !s.o.Dev {
+		return errors.New("l'operatore non ha consentito gli indirizzi interni (REGIA_CONNECTOR_ALLOW_PRIVATE)")
+	}
+	if !local && u.Scheme != "https" && !s.o.Dev {
+		return errors.New("verso un servizio esterno serve https://")
+	}
+	if ip, err := netip.ParseAddr(u.Hostname()); err == nil && (ip.IsLinkLocalUnicast() || ip.IsUnspecified() || ip.IsMulticast()) {
+		return errors.New("indirizzo non consentito")
+	}
+	if net.ParseIP(u.Hostname()) == nil && len(u.Hostname()) > 253 {
+		return errors.New("nome dell'host troppo lungo")
+	}
+	return nil
 }
 
 // CreateProvider aggiunge un fornitore; la chiave si cifra con la chiave applicativa legata all'id.

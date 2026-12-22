@@ -161,22 +161,9 @@ func (s *Service) TestCases(ctx context.Context, tenantID string, actor engine.A
 	if lb.Len() == 0 {
 		lb.WriteString("nessun requisito o bug collegato\n")
 	}
-	var eb strings.Builder
-	if len(existing) == 0 {
-		eb.WriteString("nessun caso esistente\n")
-	}
-	for _, c := range existing {
-		fmt.Fprintf(&eb, "- %s «%s»\n", c.key, c.title)
-		for i, st := range c.steps {
-			if i >= 10 {
-				eb.WriteString("  …\n")
-				break
-			}
-			fmt.Fprintf(&eb, "  %d. %s → %s\n", i+1, clip.Runes(st.Action, 200), clip.Runes(st.Expected, 200))
-		}
-	}
+	eb := existingCasesText(existing)
 	user := tools.Data("story", masker.Mask(sb.String())) + "\n\n" + tools.Data("linked", masker.Mask(lb.String())) + "\n\n" +
-		tools.Data("existing_cases", masker.Mask(eb.String()))
+		tools.Data("existing_cases", masker.Mask(eb))
 	system := fmt.Sprintf(testCasesSystem, langName(lang)) + "\n\n" + testCasesTask
 	resp, err := s.Call(ctx, target, Request{System: system, Messages: []Message{{Role: RoleUser, Text: user}}, MaxTokens: 6000},
 		CallMeta{TenantID: tenantID, Actor: actor, ElementIDs: ids})
@@ -197,15 +184,40 @@ func (s *Service) TestCases(ctx context.Context, tenantID string, actor engine.A
 	var skipped []Skipped
 	out.Proposals, skipped = checkTestCases(parsed.Cases, seen, masker, tcMaxProposals)
 	out.Skipped = len(skipped)
-	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+	err = s.saveTestCaseProposals(ctx, tenantID, actor, story.ID, out)
+	return out, err
+}
+
+// existingCasesText elenca i casi di test già esistenti con i primi passi, per non proporre doppioni.
+func existingCasesText(existing []tcExistingCase) string {
+	var eb strings.Builder
+	if len(existing) == 0 {
+		eb.WriteString("nessun caso esistente\n")
+	}
+	for _, c := range existing {
+		fmt.Fprintf(&eb, "- %s «%s»\n", c.key, c.title)
+		for i, st := range c.steps {
+			if i >= 10 {
+				eb.WriteString("  …\n")
+				break
+			}
+			fmt.Fprintf(&eb, "  %d. %s → %s\n", i+1, clip.Runes(st.Action, 200), clip.Runes(st.Expected, 200))
+		}
+	}
+	return eb.String()
+}
+
+// saveTestCaseProposals sostituisce le proposte ancora aperte della persona per la story con le nuove e legge lo stato.
+func (s *Service) saveTestCaseProposals(ctx context.Context, tenantID string, actor engine.Actor, storyID string, out *TestCasesResult) error {
+	return s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		// La nuova richiesta supera le proposte ancora aperte della persona per la story.
-		if err := aisql.New(tx).SupersedeTestCaseProposals(ctx, aisql.SupersedeTestCaseProposalsParams{StoryID: story.ID, CreatedBy: actor.MemberID}); err != nil {
+		if err := aisql.New(tx).SupersedeTestCaseProposals(ctx, aisql.SupersedeTestCaseProposalsParams{StoryID: storyID, CreatedBy: actor.MemberID}); err != nil {
 			return err
 		}
 		for i := range out.Proposals {
 			p := &out.Proposals[i]
 			p.Origin = OriginRegia
-			if err := insertTestCaseProposal(ctx, tx, story.ID, i, p, actor.MemberID); err != nil {
+			if err := insertTestCaseProposal(ctx, tx, storyID, i, p, actor.MemberID); err != nil {
 				return err
 			}
 		}
@@ -213,7 +225,6 @@ func (s *Service) TestCases(ctx context.Context, tenantID string, actor engine.A
 		out.Status, err = s.StatusFor(ctx, tx)
 		return err
 	})
-	return out, err
 }
 
 // storyLinks legge, con i permessi della persona, gli elementi collegati alla story: i requisiti e

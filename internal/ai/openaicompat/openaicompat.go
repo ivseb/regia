@@ -331,27 +331,71 @@ func (p *provider) ChatStream(ctx context.Context, req ai.Request, onText func(s
 	}
 	defer resp.Body.Close()
 	if !strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/event-stream") {
-		var w wireResponse
-		data, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
-		if err != nil {
-			return nil, &ai.ProviderError{Code: "network", Msg: "risposta interrotta"}
-		}
-		if err := json.Unmarshal(data, &w); err != nil {
-			return nil, &ai.ProviderError{Code: "bad_response", Msg: "risposta non riconosciuta: il servizio è compatibile OpenAI?"}
-		}
-		out, err := fromWire(req, w)
-		if err == nil && onText != nil && out.Message.Text != "" {
-			onText(out.Message.Text)
-		}
-		return out, err
+		return readPlainResponse(resp.Body, req, onText)
 	}
-	var (
-		w      wireResponse
-		text   strings.Builder
-		calls  []wireToolCall
-		finish string
-	)
-	sc := bufio.NewScanner(resp.Body)
+	return readChatStream(ctx, resp.Body, req, onText)
+}
+
+// readPlainResponse legge la risposta intera di un servizio che non fa streaming e la passa in blocco a onText.
+func readPlainResponse(body io.Reader, req ai.Request, onText func(string)) (*ai.Response, error) {
+	var w wireResponse
+	data, err := io.ReadAll(io.LimitReader(body, 8<<20))
+	if err != nil {
+		return nil, &ai.ProviderError{Code: "network", Msg: "risposta interrotta"}
+	}
+	if err := json.Unmarshal(data, &w); err != nil {
+		return nil, &ai.ProviderError{Code: "bad_response", Msg: "risposta non riconosciuta: il servizio è compatibile OpenAI?"}
+	}
+	out, err := fromWire(req, w)
+	if err == nil && onText != nil && out.Message.Text != "" {
+		onText(out.Message.Text)
+	}
+	return out, err
+}
+
+// streamAcc accumula i pezzi dello streaming: testo, chiamate agli strumenti, motivo di chiusura.
+type streamAcc struct {
+	w      wireResponse
+	text   strings.Builder
+	calls  []wireToolCall
+	finish string
+}
+
+// add somma un pezzo dello streaming e passa il testo nuovo a onText.
+func (a *streamAcc) add(ch streamChunk, onText func(string)) {
+	if ch.Model != "" {
+		a.w.Model = ch.Model
+	}
+	if ch.Usage != nil {
+		a.w.Usage.PromptTokens, a.w.Usage.CompletionTokens = ch.Usage.PromptTokens, ch.Usage.CompletionTokens
+	}
+	for _, c := range ch.Choices {
+		if c.Delta.Content != nil && *c.Delta.Content != "" {
+			a.text.WriteString(*c.Delta.Content)
+			if onText != nil {
+				onText(*c.Delta.Content)
+			}
+		}
+		for _, tc := range c.Delta.ToolCalls {
+			for len(a.calls) <= tc.Index {
+				a.calls = append(a.calls, wireToolCall{Type: "function"})
+			}
+			if tc.ID != "" {
+				a.calls[tc.Index].ID = tc.ID
+			}
+			a.calls[tc.Index].Function.Name += tc.Function.Name
+			a.calls[tc.Index].Function.Arguments += tc.Function.Arguments
+		}
+		if c.FinishReason != nil {
+			a.finish = *c.FinishReason
+		}
+	}
+}
+
+// readChatStream legge gli eventi dello streaming fino a «[DONE]» e ricompone la risposta intera.
+func readChatStream(ctx context.Context, body io.Reader, req ai.Request, onText func(string)) (*ai.Response, error) {
+	acc := &streamAcc{}
+	sc := bufio.NewScanner(body)
 	sc.Buffer(make([]byte, 64<<10), 8<<20)
 	done := false
 	for !done && sc.Scan() {
@@ -368,33 +412,7 @@ func (p *provider) ChatStream(ctx context.Context, req ai.Request, onText func(s
 		if err := json.Unmarshal([]byte(data), &ch); err != nil {
 			return nil, &ai.ProviderError{Code: "bad_response", Msg: "pezzo dello streaming non riconosciuto"}
 		}
-		if ch.Model != "" {
-			w.Model = ch.Model
-		}
-		if ch.Usage != nil {
-			w.Usage.PromptTokens, w.Usage.CompletionTokens = ch.Usage.PromptTokens, ch.Usage.CompletionTokens
-		}
-		for _, c := range ch.Choices {
-			if c.Delta.Content != nil && *c.Delta.Content != "" {
-				text.WriteString(*c.Delta.Content)
-				if onText != nil {
-					onText(*c.Delta.Content)
-				}
-			}
-			for _, tc := range c.Delta.ToolCalls {
-				for len(calls) <= tc.Index {
-					calls = append(calls, wireToolCall{Type: "function"})
-				}
-				if tc.ID != "" {
-					calls[tc.Index].ID = tc.ID
-				}
-				calls[tc.Index].Function.Name += tc.Function.Name
-				calls[tc.Index].Function.Arguments += tc.Function.Arguments
-			}
-			if c.FinishReason != nil {
-				finish = *c.FinishReason
-			}
-		}
+		acc.add(ch, onText)
 	}
 	if err := sc.Err(); err != nil {
 		if ctx.Err() != nil {
@@ -402,15 +420,15 @@ func (p *provider) ChatStream(ctx context.Context, req ai.Request, onText func(s
 		}
 		return nil, &ai.ProviderError{Code: "network", Msg: "risposta interrotta"}
 	}
-	if !done && finish == "" {
+	if !done && acc.finish == "" {
 		return nil, &ai.ProviderError{Code: "network", Msg: "streaming interrotto prima della fine"}
 	}
-	content := text.String()
-	w.Choices = append(w.Choices, struct {
+	content := acc.text.String()
+	acc.w.Choices = append(acc.w.Choices, struct {
 		Message      wireMessage `json:"message"`
 		FinishReason string      `json:"finish_reason"`
-	}{Message: wireMessage{Role: "assistant", Content: &content, ToolCalls: calls}, FinishReason: finish})
-	return fromWire(req, w)
+	}{Message: wireMessage{Role: "assistant", Content: &content, ToolCalls: acc.calls}, FinishReason: acc.finish})
+	return fromWire(req, acc.w)
 }
 
 // Models elenca i modelli del servizio (con Ollama e LM Studio: quelli installati).

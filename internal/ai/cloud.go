@@ -69,72 +69,84 @@ func cleanCloud(k Kind, in *ProviderInput, prev *ProviderRow) error {
 	}
 	switch k.Cloud {
 	case "aws":
-		in.ProjectID, in.RemoveKey = "", false
-		if !awsRegionRe.MatchString(in.Region) {
-			return invalid("region", "ai.region_invalid", "regione AWS non valida (es. eu-central-1)")
-		}
-		key := strings.TrimSpace(in.APIKey)
-		id, sec, tok := strings.TrimSpace(in.AWSAccessKeyID), strings.TrimSpace(in.AWSSecretAccessKey), strings.TrimSpace(in.AWSSessionToken)
-		var c AWSCredentials
-		switch {
-		case key != "":
-			if !noSpace(key, 4000) {
-				return invalid("api_key", "ai.key_invalid", "chiave non valida")
-			}
-			c.APIKey = key
-		case id != "" || sec != "":
-			if !awsAccessKeyRe.MatchString(id) {
-				return invalid("aws_access_key_id", "ai.key_invalid", "ID della chiave d'accesso non valido")
-			}
-			if !noSpace(sec, 512) {
-				return invalid("aws_secret_access_key", "ai.key_invalid", "chiave d'accesso segreta non valida")
-			}
-			if tok != "" && !noSpace(tok, 4000) {
-				return invalid("aws_session_token", "ai.key_invalid", "token di sessione non valido")
-			}
-			c = AWSCredentials{AccessKeyID: id, SecretAccessKey: sec, SessionToken: tok}
-		case prev != nil && prev.HasKey:
-			return nil
-		default:
-			return invalid("api_key", "ai.key_required", "servono la chiave API di Bedrock o le chiavi d'accesso AWS")
-		}
-		b, _ := json.Marshal(c)
-		in.secret = string(b)
+		return cleanAWS(in, prev)
 	case "gcp":
-		in.RemoveKey = false
-		if !ValidVertexRegion(in.Region) {
-			return invalid("region", "ai.region_invalid", "regione Google Cloud non valida (es. europe-west8, eu o global)")
+		return cleanGCP(in, prev)
+	}
+	return nil
+}
+
+// cleanAWS verifica regione e credenziali di Bedrock (chiave API oppure chiavi d'accesso) e le compone in secret.
+func cleanAWS(in *ProviderInput, prev *ProviderRow) error {
+	in.ProjectID, in.RemoveKey = "", false
+	if !awsRegionRe.MatchString(in.Region) {
+		return invalid("region", "ai.region_invalid", "regione AWS non valida (es. eu-central-1)")
+	}
+	key := strings.TrimSpace(in.APIKey)
+	id, sec, tok := strings.TrimSpace(in.AWSAccessKeyID), strings.TrimSpace(in.AWSSecretAccessKey), strings.TrimSpace(in.AWSSessionToken)
+	var c AWSCredentials
+	switch {
+	case key != "":
+		if !noSpace(key, 4000) {
+			return invalid("api_key", "ai.key_invalid", "chiave non valida")
 		}
-		raw := strings.TrimSpace(in.ServiceAccountJSON)
-		if raw != "" {
-			if len(raw) > 16000 {
-				return invalid("service_account_json", "ai.key_invalid", "chiave del service account troppo lunga")
-			}
-			var sa ServiceAccount
-			if err := json.Unmarshal([]byte(raw), &sa); err != nil || sa.Type != "service_account" || sa.ClientEmail == "" ||
-				!strings.Contains(sa.PrivateKey, "PRIVATE KEY") {
-				return invalid("service_account_json", "ai.key_invalid", "serve la chiave JSON di un service account (type: service_account)")
-			}
-			if sa.TokenURI != "" && sa.TokenURI != GoogleTokenURI {
-				return invalid("service_account_json", "ai.key_invalid", "la chiave indica un indirizzo dei token diverso da quello di Google")
-			}
-			if in.ProjectID == "" {
-				in.ProjectID = sa.ProjectID
-			}
-			// Le credenziali del cloud sono un JSON di forma libera del fornitore: si compatta e basta.
-			var compact map[string]any
-			_ = json.Unmarshal([]byte(raw), &compact)
-			b, _ := json.Marshal(compact)
-			in.secret = string(b)
-		} else if prev == nil || !prev.HasKey {
-			return invalid("service_account_json", "ai.key_required", "serve la chiave JSON del service account")
+		c.APIKey = key
+	case id != "" || sec != "":
+		if !awsAccessKeyRe.MatchString(id) {
+			return invalid("aws_access_key_id", "ai.key_invalid", "ID della chiave d'accesso non valido")
 		}
-		if in.ProjectID == "" && prev != nil {
-			in.ProjectID = prev.ProjectID
+		if !noSpace(sec, 512) {
+			return invalid("aws_secret_access_key", "ai.key_invalid", "chiave d'accesso segreta non valida")
 		}
-		if !gcpProjectRe.MatchString(in.ProjectID) {
-			return invalid("project_id", "ai.project_invalid", "ID del progetto Google Cloud non valido")
+		if tok != "" && !noSpace(tok, 4000) {
+			return invalid("aws_session_token", "ai.key_invalid", "token di sessione non valido")
 		}
+		c = AWSCredentials{AccessKeyID: id, SecretAccessKey: sec, SessionToken: tok}
+	case prev != nil && prev.HasKey:
+		return nil
+	default:
+		return invalid("api_key", "ai.key_required", "servono la chiave API di Bedrock o le chiavi d'accesso AWS")
+	}
+	b, _ := json.Marshal(c)
+	in.secret = string(b)
+	return nil
+}
+
+// cleanGCP verifica regione, progetto e chiave del service account di Vertex e la compatta in secret.
+func cleanGCP(in *ProviderInput, prev *ProviderRow) error {
+	in.RemoveKey = false
+	if !ValidVertexRegion(in.Region) {
+		return invalid("region", "ai.region_invalid", "regione Google Cloud non valida (es. europe-west8, eu o global)")
+	}
+	raw := strings.TrimSpace(in.ServiceAccountJSON)
+	if raw != "" {
+		if len(raw) > 16000 {
+			return invalid("service_account_json", "ai.key_invalid", "chiave del service account troppo lunga")
+		}
+		var sa ServiceAccount
+		if err := json.Unmarshal([]byte(raw), &sa); err != nil || sa.Type != "service_account" || sa.ClientEmail == "" ||
+			!strings.Contains(sa.PrivateKey, "PRIVATE KEY") {
+			return invalid("service_account_json", "ai.key_invalid", "serve la chiave JSON di un service account (type: service_account)")
+		}
+		if sa.TokenURI != "" && sa.TokenURI != GoogleTokenURI {
+			return invalid("service_account_json", "ai.key_invalid", "la chiave indica un indirizzo dei token diverso da quello di Google")
+		}
+		if in.ProjectID == "" {
+			in.ProjectID = sa.ProjectID
+		}
+		// Le credenziali del cloud sono un JSON di forma libera del fornitore: si compatta e basta.
+		var compact map[string]any
+		_ = json.Unmarshal([]byte(raw), &compact)
+		b, _ := json.Marshal(compact)
+		in.secret = string(b)
+	} else if prev == nil || !prev.HasKey {
+		return invalid("service_account_json", "ai.key_required", "serve la chiave JSON del service account")
+	}
+	if in.ProjectID == "" && prev != nil {
+		in.ProjectID = prev.ProjectID
+	}
+	if !gcpProjectRe.MatchString(in.ProjectID) {
+		return invalid("project_id", "ai.project_invalid", "ID del progetto Google Cloud non valido")
 	}
 	return nil
 }

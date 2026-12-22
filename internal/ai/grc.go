@@ -226,195 +226,11 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 	if (in.Evidence == "") == (in.Control == "") {
 		return nil, invalid("evidence", "ai.grc_map_subject", "indica un'evidenza oppure un controllo")
 	}
-	var (
-		target  *Target
-		masker  *Masker
-		out     = &GRCMapResult{Proposals: []GRCProposal{}, Missing: []GRCMissing{}}
-		cands   []*mapCandidate
-		subject string
-		ids     []string
-		keys    []string
-		ctrlID  string
-		wctx    string
-	)
-	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
-		var err error
-		if target, masker, err = s.cardTarget(ctx, tx, FeatureGRC); err != nil {
-			return err
-		}
-		g := s.o.GRC.GRC
-		if in.Evidence != "" {
-			out.Mode = GRCModeEvidence
-			ev, err := g.Evidence(ctx, tx, actor, in.Evidence)
-			if err != nil {
-				return grcErr(err)
-			}
-			out.Subject = tools.Ref{ID: ev.ID, Key: ev.Key, Title: ev.Title, Type: grc.EvidenceType}
-			ids, keys = append(ids, ev.ID), append(keys, ev.Key)
-			var b strings.Builder
-			fmt.Fprintf(&b, "chiave: %s\ntitolo: %s\ntipo: %s\nstato: %s\n", ev.Key, ev.Title, grc.KindNamesEvidence[ev.Kind], ev.Status)
-			if ev.ValidUntil != nil {
-				fmt.Fprintf(&b, "valida fino al: %s\n", ev.ValidUntil.Format(time.DateOnly))
-			}
-			if ev.URL != "" {
-				fmt.Fprintf(&b, "link: %s\n", ev.URL)
-			}
-			if ev.Attachments > 0 {
-				read, txt, err := s.attachmentTexts(ctx, tx, actor, ev.Key)
-				if err != nil {
-					return err
-				}
-				fmt.Fprintf(&b, "allegati: %d, di cui letti %d (gli altri non hanno testo leggibile: immagini, scansioni, formati non supportati)\n", ev.Attachments, read)
-				b.WriteString(txt)
-			}
-			if strings.TrimSpace(ev.Note) != "" {
-				fmt.Fprintf(&b, "nota:\n%s\n", clip.Runes(strings.TrimSpace(ev.Note), 4000))
-			}
-			if ev.Page != nil {
-				// La pagina Knowledge dell'evidenza, se la persona la legge.
-				if pg, err := s.o.Tools.Engine.Get(ctx, tx, actor, ev.Page.Key); err == nil {
-					fmt.Fprintf(&b, "pagina Knowledge %s «%s»:\n%s\n", pg.Key, pg.Title, clip.Runes(strings.TrimSpace(pg.BodyText), 6000))
-				} else if !errors.Is(err, engine.ErrNotFound) && !errors.Is(err, engine.ErrForbidden) {
-					return err
-				}
-			}
-			if len(ev.Linked) > 0 {
-				var l []string
-				for _, c := range ev.Linked {
-					l = append(l, c.Key+" "+c.Title)
-				}
-				fmt.Fprintf(&b, "già collegata a: %s\n", strings.Join(l, "; "))
-			}
-			subject = b.String()
-			list, err := g.Controls(ctx, tx, actor)
-			if err != nil {
-				return grcErr(err)
-			}
-			var cids []string
-			for _, c := range list {
-				if !slices.ContainsFunc(ev.Linked, func(l grc.LinkedControl) bool { return l.ID == c.ID }) {
-					cids = append(cids, c.ID)
-				}
-			}
-			reqs, titles, err := controlReqs(ctx, tx, cids)
-			if err != nil {
-				return err
-			}
-			texts, err := bodies(ctx, tx, cids)
-			if err != nil {
-				return err
-			}
-			sw := grcWords(subject)
-			for _, c := range list {
-				if !slices.Contains(cids, c.ID) {
-					continue
-				}
-				mc := &mapCandidate{ref: tools.Ref{ID: c.ID, Key: c.Key, Title: c.Title, Type: grc.ControlType}, text: texts[c.ID], reqs: reqs[c.ID], requirementsTitles: titles[c.ID]}
-				if mc.reqs == nil {
-					mc.reqs = []string{}
-				}
-				mc.score = overlap(sw, grcWords(c.Title+" "+mc.text+" "+strings.Join(titles[c.ID], " ")))
-				if mc.canAccept, err = g.CanLink(ctx, tx, actor, c.ID); err != nil {
-					return err
-				}
-				cands = append(cands, mc)
-			}
-		} else {
-			out.Mode = GRCModeControl
-			cv, err := g.Control(ctx, tx, actor, in.Control)
-			if err != nil {
-				return grcErr(err)
-			}
-			ctrlID = cv.ID
-			out.Subject = tools.Ref{ID: cv.ID, Key: cv.Key, Title: cv.Title, Type: grc.ControlType}
-			ids, keys = append(ids, cv.ID), append(keys, cv.Key)
-			canLink, err := g.CanLink(ctx, tx, actor, cv.ID)
-			if err != nil {
-				return err
-			}
-			var b strings.Builder
-			fmt.Fprintf(&b, "chiave: %s\ntitolo: %s\nfrequenza: %s\ntipo: %s\nautomazione: %s\n", cv.Key, cv.Title, cv.Frequency, cv.Kind, cv.Automation)
-			if strings.TrimSpace(cv.Text) != "" {
-				fmt.Fprintf(&b, "descrizione:\n%s\n", clip.Runes(strings.TrimSpace(cv.Text), 4000))
-			}
-			b.WriteString("requisiti coperti:\n")
-			for _, r := range cv.Mapped {
-				fmt.Fprintf(&b, "- %s · %s (%s)\n", r.Ref, clip.Runes(r.Title, 200), r.Coverage)
-			}
-			if len(cv.Mapped) == 0 {
-				b.WriteString("- nessuno\n")
-			}
-			b.WriteString("evidenze già collegate:\n")
-			for _, e := range cv.Evidence {
-				fmt.Fprintf(&b, "- %s · %s · %s\n", e.Key, clip.Runes(e.Title, 200), e.Status)
-			}
-			if len(cv.Evidence) == 0 {
-				b.WriteString("- nessuna\n")
-			}
-			b.WriteString("perimetri in cui serve un'evidenza valida e manca o scade:\n")
-			gaps := 0
-			for _, n := range cv.Needs {
-				if n.Status == "ok" {
-					continue
-				}
-				gaps++
-				name := n.Scope.Name
-				if name == "" {
-					name = "tutta l'organizzazione"
-				}
-				text := fmt.Sprintf("Nel perimetro «%s» manca un'evidenza valida (%s).", name, strings.Join(n.Requirements, ", "))
-				if n.Status == "expiring" {
-					text = fmt.Sprintf("Nel perimetro «%s» l'evidenza scade presto (%s).", name, strings.Join(n.Requirements, ", "))
-				}
-				out.Missing = append(out.Missing, GRCMissing{Text: text, Scope: name, Source: "regia"})
-				fmt.Fprintf(&b, "- %s\n", text)
-			}
-			if gaps == 0 && !slices.ContainsFunc(cv.Evidence, func(e grc.EvidenceRef) bool { return e.Status == "valid" || e.Status == "expiring" }) {
-				gaps++
-				text := "Il controllo non ha ancora un'evidenza valida: quelle collegate sono in bozza, scadute o mancano."
-				out.Missing = append(out.Missing, GRCMissing{Text: text, Source: "regia"})
-				fmt.Fprintf(&b, "- %s\n", text)
-			}
-			if gaps == 0 {
-				b.WriteString("- nessuno\n")
-			}
-			subject = b.String()
-			list, err := g.EvidenceList(ctx, tx, actor, "")
-			if err != nil {
-				return grcErr(err)
-			}
-			var eids []string
-			for _, e := range list {
-				if e.Derived || e.Kind == grc.CollectorVerification || e.Status == "rejected" || e.Status == "revoked" ||
-					slices.ContainsFunc(cv.Evidence, func(x grc.EvidenceRef) bool { return x.ID == e.ID }) || slices.Contains(eids, e.ID) {
-					continue
-				}
-				eids = append(eids, e.ID)
-			}
-			texts, err := bodies(ctx, tx, eids)
-			if err != nil {
-				return err
-			}
-			sw := grcWords(subject)
-			for _, e := range list {
-				if !slices.Contains(eids, e.ID) || slices.ContainsFunc(cands, func(c *mapCandidate) bool { return c.ref.ID == e.ID }) {
-					continue
-				}
-				mc := &mapCandidate{ref: tools.Ref{ID: e.ID, Key: e.Key, Title: e.Title, Type: grc.EvidenceType}, text: texts[e.ID], kind: e.Kind, status: e.Status, canAccept: canLink, reqs: []string{}}
-				mc.score = overlap(sw, grcWords(e.Title+" "+mc.text))
-				cands = append(cands, mc)
-			}
-		}
-		wkeys := keys
-		for _, c := range cands {
-			wkeys = append(wkeys, c.ref.Key)
-		}
-		wctx, err = wikiContext(ctx, tx, actor.MemberID, out.Subject.Title, wkeys[:min(len(wkeys), 20)])
-		return err
-	})
-	if err != nil {
+	st := &grcMapState{out: &GRCMapResult{Proposals: []GRCProposal{}, Missing: []GRCMissing{}}}
+	if err := s.loadGRCMap(ctx, tenantID, actor, in, st); err != nil {
 		return nil, err
 	}
+	out, masker, cands := st.out, st.masker, st.cands
 	// I candidati più vicini per parole, al massimo 40 (controlli) o 30 (evidenze).
 	sort.SliceStable(cands, func(i, j int) bool { return cands[i].score > cands[j].score })
 	limit := 40
@@ -428,9 +244,268 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 	if len(cands) == 0 && out.Mode == GRCModeEvidence {
 		return s.grcMapDone(ctx, tenantID, out)
 	}
+	cb := grcCandidateList(cands, out.Mode)
+	task, subjName, candName := grcMapEvidenceTask, "evidence", "candidate_controls"
+	if out.Mode == GRCModeControl {
+		task, subjName, candName = grcMapControlTask, "control", "candidate_evidence"
+	}
+	user := tools.Data(subjName, masker.Mask(st.subject)) + "\n\n" + tools.Data(candName, masker.Mask(cb))
+	if st.wctx != "" {
+		user += "\n\n" + masker.Mask(st.wctx)
+	}
+	ids := st.ids
+	for _, c := range cands {
+		ids = append(ids, c.ref.ID)
+	}
+	resp, err := s.Call(ctx, st.target, Request{System: fmt.Sprintf(grcSystem, langName(lang)) + "\n\n" + task,
+		Messages: []Message{{Role: RoleUser, Text: user}}, MaxTokens: 2500}, CallMeta{TenantID: tenantID, Actor: actor, ElementIDs: ids[:min(len(ids), 50)]})
+	if err != nil {
+		return nil, err
+	}
+	text := masker.Unmask(resp.Message.Text)
+	if resp.Stop == StopRefusal {
+		out.Text = refusalText(lang)
+		return s.grcMapDone(ctx, tenantID, out)
+	}
+	var parsed grcMapParsed
+	if parseJSONObject(text, &parsed) != nil {
+		out.Text = clip.Runes(strings.TrimSpace(text), 1000)
+		return s.grcMapDone(ctx, tenantID, out)
+	}
+	applyGRCMapProposals(out, parsed, cands)
+	if out.Mode == GRCModeControl {
+		s.applyGRCMapMissing(ctx, tenantID, actor, st.ctrlID, parsed, out)
+	}
+	return s.grcMapDone(ctx, tenantID, out)
+}
+
+// grcMapState è ciò che la lettura iniziale della mappa GRC mette insieme prima di chiamare il modello.
+type grcMapState struct {
+	target  *Target
+	masker  *Masker
+	out     *GRCMapResult
+	cands   []*mapCandidate
+	subject string
+	ids     []string
+	keys    []string
+	ctrlID  string
+	wctx    string
+}
+
+// loadGRCMap legge in sola lettura soggetto, candidati e wiki personale, con i permessi della persona.
+func (s *Service) loadGRCMap(ctx context.Context, tenantID string, actor engine.Actor, in GRCMapInput, st *grcMapState) error {
+	return s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
+		var err error
+		if st.target, st.masker, err = s.cardTarget(ctx, tx, FeatureGRC); err != nil {
+			return err
+		}
+		if in.Evidence != "" {
+			err = s.grcMapEvidenceSubject(ctx, tx, actor, in.Evidence, st)
+		} else {
+			err = s.grcMapControlSubject(ctx, tx, actor, in.Control, st)
+		}
+		if err != nil {
+			return err
+		}
+		wkeys := st.keys
+		for _, c := range st.cands {
+			wkeys = append(wkeys, c.ref.Key)
+		}
+		st.wctx, err = wikiContext(ctx, tx, actor.MemberID, st.out.Subject.Title, wkeys[:min(len(wkeys), 20)])
+		return err
+	})
+}
+
+// grcMapEvidenceSubject legge l'evidenza e i controlli ancora non collegati come candidati.
+func (s *Service) grcMapEvidenceSubject(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, st *grcMapState) error {
+	out := st.out
+	g := s.o.GRC.GRC
+	out.Mode = GRCModeEvidence
+	ev, err := g.Evidence(ctx, tx, actor, ref)
+	if err != nil {
+		return grcErr(err)
+	}
+	out.Subject = tools.Ref{ID: ev.ID, Key: ev.Key, Title: ev.Title, Type: grc.EvidenceType}
+	st.ids, st.keys = append(st.ids, ev.ID), append(st.keys, ev.Key)
+	if st.subject, err = s.evidenceSubjectText(ctx, tx, actor, ev); err != nil {
+		return err
+	}
+	list, err := g.Controls(ctx, tx, actor)
+	if err != nil {
+		return grcErr(err)
+	}
+	var cids []string
+	for _, c := range list {
+		if !slices.ContainsFunc(ev.Linked, func(l grc.LinkedControl) bool { return l.ID == c.ID }) {
+			cids = append(cids, c.ID)
+		}
+	}
+	reqs, titles, err := controlReqs(ctx, tx, cids)
+	if err != nil {
+		return err
+	}
+	texts, err := bodies(ctx, tx, cids)
+	if err != nil {
+		return err
+	}
+	sw := grcWords(st.subject)
+	for _, c := range list {
+		if !slices.Contains(cids, c.ID) {
+			continue
+		}
+		mc := &mapCandidate{ref: tools.Ref{ID: c.ID, Key: c.Key, Title: c.Title, Type: grc.ControlType}, text: texts[c.ID], reqs: reqs[c.ID], requirementsTitles: titles[c.ID]}
+		if mc.reqs == nil {
+			mc.reqs = []string{}
+		}
+		mc.score = overlap(sw, grcWords(c.Title+" "+mc.text+" "+strings.Join(titles[c.ID], " ")))
+		if mc.canAccept, err = g.CanLink(ctx, tx, actor, c.ID); err != nil {
+			return err
+		}
+		st.cands = append(st.cands, mc)
+	}
+	return nil
+}
+
+// evidenceSubjectText descrive l'evidenza al modello: dati, allegati letti, nota, pagina Knowledge, controlli già collegati.
+func (s *Service) evidenceSubjectText(ctx context.Context, tx pgx.Tx, actor engine.Actor, ev *grc.EvidenceView) (string, error) {
+	var b strings.Builder
+	fmt.Fprintf(&b, "chiave: %s\ntitolo: %s\ntipo: %s\nstato: %s\n", ev.Key, ev.Title, grc.KindNamesEvidence[ev.Kind], ev.Status)
+	if ev.ValidUntil != nil {
+		fmt.Fprintf(&b, "valida fino al: %s\n", ev.ValidUntil.Format(time.DateOnly))
+	}
+	if ev.URL != "" {
+		fmt.Fprintf(&b, "link: %s\n", ev.URL)
+	}
+	if ev.Attachments > 0 {
+		read, txt, err := s.attachmentTexts(ctx, tx, actor, ev.Key)
+		if err != nil {
+			return "", err
+		}
+		fmt.Fprintf(&b, "allegati: %d, di cui letti %d (gli altri non hanno testo leggibile: immagini, scansioni, formati non supportati)\n", ev.Attachments, read)
+		b.WriteString(txt)
+	}
+	if strings.TrimSpace(ev.Note) != "" {
+		fmt.Fprintf(&b, "nota:\n%s\n", clip.Runes(strings.TrimSpace(ev.Note), 4000))
+	}
+	if ev.Page != nil {
+		// La pagina Knowledge dell'evidenza, se la persona la legge.
+		if pg, err := s.o.Tools.Engine.Get(ctx, tx, actor, ev.Page.Key); err == nil {
+			fmt.Fprintf(&b, "pagina Knowledge %s «%s»:\n%s\n", pg.Key, pg.Title, clip.Runes(strings.TrimSpace(pg.BodyText), 6000))
+		} else if !errors.Is(err, engine.ErrNotFound) && !errors.Is(err, engine.ErrForbidden) {
+			return "", err
+		}
+	}
+	if len(ev.Linked) > 0 {
+		var l []string
+		for _, c := range ev.Linked {
+			l = append(l, c.Key+" "+c.Title)
+		}
+		fmt.Fprintf(&b, "già collegata a: %s\n", strings.Join(l, "; "))
+	}
+	return b.String(), nil
+}
+
+// grcMapControlSubject legge il controllo e le evidenze ancora non collegate come candidati.
+func (s *Service) grcMapControlSubject(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, st *grcMapState) error {
+	out := st.out
+	g := s.o.GRC.GRC
+	out.Mode = GRCModeControl
+	cv, err := g.Control(ctx, tx, actor, ref)
+	if err != nil {
+		return grcErr(err)
+	}
+	st.ctrlID = cv.ID
+	out.Subject = tools.Ref{ID: cv.ID, Key: cv.Key, Title: cv.Title, Type: grc.ControlType}
+	st.ids, st.keys = append(st.ids, cv.ID), append(st.keys, cv.Key)
+	canLink, err := g.CanLink(ctx, tx, actor, cv.ID)
+	if err != nil {
+		return err
+	}
+	st.subject = controlSubjectText(cv, out)
+	list, err := g.EvidenceList(ctx, tx, actor, "")
+	if err != nil {
+		return grcErr(err)
+	}
+	var eids []string
+	for _, e := range list {
+		if e.Derived || e.Kind == grc.CollectorVerification || e.Status == "rejected" || e.Status == "revoked" ||
+			slices.ContainsFunc(cv.Evidence, func(x grc.EvidenceRef) bool { return x.ID == e.ID }) || slices.Contains(eids, e.ID) {
+			continue
+		}
+		eids = append(eids, e.ID)
+	}
+	texts, err := bodies(ctx, tx, eids)
+	if err != nil {
+		return err
+	}
+	sw := grcWords(st.subject)
+	for _, e := range list {
+		if !slices.Contains(eids, e.ID) || slices.ContainsFunc(st.cands, func(c *mapCandidate) bool { return c.ref.ID == e.ID }) {
+			continue
+		}
+		mc := &mapCandidate{ref: tools.Ref{ID: e.ID, Key: e.Key, Title: e.Title, Type: grc.EvidenceType}, text: texts[e.ID], kind: e.Kind, status: e.Status, canAccept: canLink, reqs: []string{}}
+		mc.score = overlap(sw, grcWords(e.Title+" "+mc.text))
+		st.cands = append(st.cands, mc)
+	}
+	return nil
+}
+
+// controlSubjectText descrive il controllo al modello e registra in out le mancanze che Regia trova da sé.
+func controlSubjectText(cv *grc.ControlView, out *GRCMapResult) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "chiave: %s\ntitolo: %s\nfrequenza: %s\ntipo: %s\nautomazione: %s\n", cv.Key, cv.Title, cv.Frequency, cv.Kind, cv.Automation)
+	if strings.TrimSpace(cv.Text) != "" {
+		fmt.Fprintf(&b, "descrizione:\n%s\n", clip.Runes(strings.TrimSpace(cv.Text), 4000))
+	}
+	b.WriteString("requisiti coperti:\n")
+	for _, r := range cv.Mapped {
+		fmt.Fprintf(&b, "- %s · %s (%s)\n", r.Ref, clip.Runes(r.Title, 200), r.Coverage)
+	}
+	if len(cv.Mapped) == 0 {
+		b.WriteString("- nessuno\n")
+	}
+	b.WriteString("evidenze già collegate:\n")
+	for _, e := range cv.Evidence {
+		fmt.Fprintf(&b, "- %s · %s · %s\n", e.Key, clip.Runes(e.Title, 200), e.Status)
+	}
+	if len(cv.Evidence) == 0 {
+		b.WriteString("- nessuna\n")
+	}
+	b.WriteString("perimetri in cui serve un'evidenza valida e manca o scade:\n")
+	gaps := 0
+	for _, n := range cv.Needs {
+		if n.Status == "ok" {
+			continue
+		}
+		gaps++
+		name := n.Scope.Name
+		if name == "" {
+			name = "tutta l'organizzazione"
+		}
+		text := fmt.Sprintf("Nel perimetro «%s» manca un'evidenza valida (%s).", name, strings.Join(n.Requirements, ", "))
+		if n.Status == "expiring" {
+			text = fmt.Sprintf("Nel perimetro «%s» l'evidenza scade presto (%s).", name, strings.Join(n.Requirements, ", "))
+		}
+		out.Missing = append(out.Missing, GRCMissing{Text: text, Scope: name, Source: "regia"})
+		fmt.Fprintf(&b, "- %s\n", text)
+	}
+	if gaps == 0 && !slices.ContainsFunc(cv.Evidence, func(e grc.EvidenceRef) bool { return e.Status == "valid" || e.Status == "expiring" }) {
+		gaps++
+		text := "Il controllo non ha ancora un'evidenza valida: quelle collegate sono in bozza, scadute o mancano."
+		out.Missing = append(out.Missing, GRCMissing{Text: text, Source: "regia"})
+		fmt.Fprintf(&b, "- %s\n", text)
+	}
+	if gaps == 0 {
+		b.WriteString("- nessuno\n")
+	}
+	return b.String()
+}
+
+// grcCandidateList elenca i candidati (già ordinati e ridotti) come testo per il modello.
+func grcCandidateList(cands []*mapCandidate, mode string) string {
 	var cb strings.Builder
 	for _, c := range cands {
-		if out.Mode == GRCModeEvidence {
+		if mode == GRCModeEvidence {
 			fmt.Fprintf(&cb, "- %s · %s · requisiti: %s\n", c.ref.Key, clip.Runes(c.ref.Title, 200), strings.Join(c.requirementsTitles, "; "))
 			if t := strings.TrimSpace(c.text); t != "" {
 				fmt.Fprintf(&cb, "  %s\n", clip.Runes(strings.ReplaceAll(t, "\n", " "), 300))
@@ -445,47 +520,29 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 	if cb.Len() == 0 {
 		cb.WriteString("nessuna\n")
 	}
-	task, subjName, candName := grcMapEvidenceTask, "evidence", "candidate_controls"
-	if out.Mode == GRCModeControl {
-		task, subjName, candName = grcMapControlTask, "control", "candidate_evidence"
-	}
-	user := tools.Data(subjName, masker.Mask(subject)) + "\n\n" + tools.Data(candName, masker.Mask(cb.String()))
-	if wctx != "" {
-		user += "\n\n" + masker.Mask(wctx)
-	}
-	for _, c := range cands {
-		ids = append(ids, c.ref.ID)
-	}
-	resp, err := s.Call(ctx, target, Request{System: fmt.Sprintf(grcSystem, langName(lang)) + "\n\n" + task,
-		Messages: []Message{{Role: RoleUser, Text: user}}, MaxTokens: 2500}, CallMeta{TenantID: tenantID, Actor: actor, ElementIDs: ids[:min(len(ids), 50)]})
-	if err != nil {
-		return nil, err
-	}
-	text := masker.Unmask(resp.Message.Text)
-	if resp.Stop == StopRefusal {
-		out.Text = refusalText(lang)
-		return s.grcMapDone(ctx, tenantID, out)
-	}
-	var parsed struct {
-		Controls []struct {
-			Key      string `json:"control"`
-			Coverage string `json:"coverage"`
-			Reason   string `json:"reason"`
-		} `json:"controls"`
-		Evidence []struct {
-			Key      string `json:"evidence"`
-			Coverage string `json:"coverage"`
-			Reason   string `json:"reason"`
-		} `json:"evidence"`
-		Missing []struct {
-			Text        string `json:"text"`
-			Requirement string `json:"requirement"`
-		} `json:"missing"`
-	}
-	if parseJSONObject(text, &parsed) != nil {
-		out.Text = clip.Runes(strings.TrimSpace(text), 1000)
-		return s.grcMapDone(ctx, tenantID, out)
-	}
+	return cb.String()
+}
+
+// grcMapParsed è la risposta JSON del modello alla mappa GRC.
+type grcMapParsed struct {
+	Controls []struct {
+		Key      string `json:"control"`
+		Coverage string `json:"coverage"`
+		Reason   string `json:"reason"`
+	} `json:"controls"`
+	Evidence []struct {
+		Key      string `json:"evidence"`
+		Coverage string `json:"coverage"`
+		Reason   string `json:"reason"`
+	} `json:"evidence"`
+	Missing []struct {
+		Text        string `json:"text"`
+		Requirement string `json:"requirement"`
+	} `json:"missing"`
+}
+
+// applyGRCMapProposals tiene solo le proposte che citano candidati veri, senza doppioni e al massimo 8.
+func applyGRCMapProposals(out *GRCMapResult, parsed grcMapParsed, cands []*mapCandidate) {
 	find := func(key string) *mapCandidate {
 		for _, c := range cands {
 			if strings.EqualFold(c.ref.Key, strings.TrimSpace(key)) {
@@ -520,29 +577,30 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 			add(e.Key, e.Coverage, e.Reason)
 		}
 	}
-	if out.Mode == GRCModeControl {
-		var reqs []string
-		_ = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
-			r, _, err := controlReqs(ctx, tx, []string{ctrlID})
-			reqs = r[ctrlID]
-			return err
-		})
-		for i, m := range parsed.Missing {
-			if i >= 5 || strings.TrimSpace(m.Text) == "" {
-				continue
-			}
-			g := GRCMissing{Text: clip.Runes(strings.TrimSpace(m.Text), 400), Source: "model"}
-			if r := strings.TrimSpace(m.Requirement); r != "" {
-				if j := slices.IndexFunc(reqs, func(x string) bool { return strings.EqualFold(x, r) }); j >= 0 {
-					g.Requirement = reqs[j]
-				} else {
-					out.Unverified++
-				}
-			}
-			out.Missing = append(out.Missing, g)
+}
+
+// applyGRCMapMissing aggiunge le voci «manca» del modello, legando il requisito solo se il controllo lo copre.
+func (s *Service) applyGRCMapMissing(ctx context.Context, tenantID string, actor engine.Actor, ctrlID string, parsed grcMapParsed, out *GRCMapResult) {
+	var reqs []string
+	_ = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
+		r, _, err := controlReqs(ctx, tx, []string{ctrlID})
+		reqs = r[ctrlID]
+		return err
+	})
+	for i, m := range parsed.Missing {
+		if i >= 5 || strings.TrimSpace(m.Text) == "" {
+			continue
 		}
+		g := GRCMissing{Text: clip.Runes(strings.TrimSpace(m.Text), 400), Source: "model"}
+		if r := strings.TrimSpace(m.Requirement); r != "" {
+			if j := slices.IndexFunc(reqs, func(x string) bool { return strings.EqualFold(x, r) }); j >= 0 {
+				g.Requirement = reqs[j]
+			} else {
+				out.Unverified++
+			}
+		}
+		out.Missing = append(out.Missing, g)
 	}
-	return s.grcMapDone(ctx, tenantID, out)
 }
 
 func (s *Service) grcMapDone(ctx context.Context, tenantID string, out *GRCMapResult) (*GRCMapResult, error) {
@@ -679,28 +737,11 @@ const grcDraftSteps = 6
 // grcSource legge la fonte della bozza con i permessi della persona.
 func (s *Service) grcSource(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*GRCSource, string, []string, error) {
 	ref = strings.TrimSpace(ref)
+	if id, ok := strings.CutPrefix(ref, "req:"); ok {
+		return s.grcRequirementSource(ctx, tx, actor, id)
+	}
 	var b strings.Builder
 	var keys []string
-	if id, ok := strings.CutPrefix(ref, "req:"); ok {
-		r, err := s.o.GRC.GRC.Requirement(ctx, tx, actor, strings.TrimSpace(id))
-		if err != nil {
-			return nil, "", nil, grcErr(err)
-		}
-		src := &GRCSource{Kind: "requirement", ID: r.ID, Key: r.Framework.Key + ":" + r.Ref, Title: r.Title}
-		fmt.Fprintf(&b, "requisito normativo: %s:%s\nnormativa: %s %s\ntitolo: %s\n", r.Framework.Key, r.Ref, r.Framework.Name, r.Framework.Version, r.Title)
-		if strings.TrimSpace(r.Summary) != "" {
-			fmt.Fprintf(&b, "testo o sintesi:\n%s\n", clip.Runes(strings.TrimSpace(r.Summary), 4000))
-		}
-		b.WriteString("controlli che lo coprono:\n")
-		for _, c := range r.Controls {
-			fmt.Fprintf(&b, "- %s · %s · copertura %s · responsabile: %s\n", c.Key, clip.Runes(c.Title, 200), c.Coverage, c.Owner)
-			keys = append(keys, c.Key)
-		}
-		if len(r.Controls) == 0 {
-			b.WriteString("- nessuno\n")
-		}
-		return src, b.String(), keys, nil
-	}
 	el, err := s.o.Tools.Engine.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, "", nil, grcErr(err)
@@ -714,24 +755,7 @@ func (s *Service) grcSource(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if err != nil {
 			return nil, "", nil, grcErr(err)
 		}
-		owner := cv.Owner
-		if owner == "" {
-			owner = "da definire"
-		}
-		fmt.Fprintf(&b, "controllo: %s\ntitolo: %s\nresponsabile: %s\nfrequenza di verifica: %s\ntipo: %s\nautomazione: %s\nefficacia: %s\n",
-			cv.Key, cv.Title, owner, cv.Frequency, cv.Kind, cv.Automation, cv.Effectiveness)
-		if strings.TrimSpace(cv.Text) != "" {
-			fmt.Fprintf(&b, "descrizione:\n%s\n", clip.Runes(strings.TrimSpace(cv.Text), 4000))
-		}
-		b.WriteString("requisiti coperti:\n")
-		for _, r := range cv.Mapped {
-			fmt.Fprintf(&b, "- %s · %s\n", r.Ref, clip.Runes(r.Title, 200))
-		}
-		b.WriteString("evidenze:\n")
-		for _, e := range cv.Evidence {
-			fmt.Fprintf(&b, "- %s · %s · %s\n", e.Key, clip.Runes(e.Title, 200), e.Status)
-			keys = append(keys, e.Key)
-		}
+		keys = grcControlSourceText(&b, cv, keys)
 	case "risk":
 		src.Kind = "risk"
 		if s.o.GRC.Risk == nil {
@@ -741,37 +765,90 @@ func (s *Service) grcSource(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if err != nil {
 			return nil, "", nil, grcErr(err)
 		}
-		owner := "da definire"
-		if rv.Owner != nil {
-			owner = *rv.Owner
-		}
-		fmt.Fprintf(&b, "rischio: %s\ntitolo: %s\ncategoria: %s\ntitolare: %s\ntrattamento: %s\n", rv.Key, el.Title, rv.Category, owner, rv.TreatmentName)
-		if rv.Inherent != nil {
-			fmt.Fprintf(&b, "rischio inerente: %s × %s\n", rv.Inherent.LikelihoodName, rv.Inherent.ImpactName)
-		}
-		if rv.Residual != nil {
-			fmt.Fprintf(&b, "rischio residuo: %s × %s\n", rv.Residual.LikelihoodName, rv.Residual.ImpactName)
-		}
-		if strings.TrimSpace(rv.TreatmentPlan) != "" {
-			fmt.Fprintf(&b, "piano di trattamento:\n%s\n", clip.Runes(strings.TrimSpace(rv.TreatmentPlan), 3000))
-		}
-		if strings.TrimSpace(el.BodyText) != "" {
-			fmt.Fprintf(&b, "descrizione:\n%s\n", clip.Runes(strings.TrimSpace(el.BodyText), 4000))
-		}
-		for name, list := range map[string][]risk.Ref{"riguarda": rv.Targets, "controlli che lo mitigano": rv.Controls, "incidenti in cui si è concretizzato": rv.Incidents} {
-			if len(list) == 0 {
-				continue
-			}
-			fmt.Fprintf(&b, "%s:\n", name)
-			for _, r := range list {
-				fmt.Fprintf(&b, "- %s · %s\n", r.Key, clip.Runes(r.Title, 200))
-				keys = append(keys, r.Key)
-			}
-		}
+		keys = grcRiskSourceText(&b, rv, el, keys)
 	default:
 		return nil, "", nil, invalid("source", "ai.grc_source_invalid", "la bozza nasce da un controllo, da un rischio o da un requisito normativo")
 	}
 	return src, b.String(), keys, nil
+}
+
+// grcRequirementSource legge un requisito normativo con i controlli che lo coprono.
+func (s *Service) grcRequirementSource(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*GRCSource, string, []string, error) {
+	var b strings.Builder
+	var keys []string
+	r, err := s.o.GRC.GRC.Requirement(ctx, tx, actor, strings.TrimSpace(id))
+	if err != nil {
+		return nil, "", nil, grcErr(err)
+	}
+	src := &GRCSource{Kind: "requirement", ID: r.ID, Key: r.Framework.Key + ":" + r.Ref, Title: r.Title}
+	fmt.Fprintf(&b, "requisito normativo: %s:%s\nnormativa: %s %s\ntitolo: %s\n", r.Framework.Key, r.Ref, r.Framework.Name, r.Framework.Version, r.Title)
+	if strings.TrimSpace(r.Summary) != "" {
+		fmt.Fprintf(&b, "testo o sintesi:\n%s\n", clip.Runes(strings.TrimSpace(r.Summary), 4000))
+	}
+	b.WriteString("controlli che lo coprono:\n")
+	for _, c := range r.Controls {
+		fmt.Fprintf(&b, "- %s · %s · copertura %s · responsabile: %s\n", c.Key, clip.Runes(c.Title, 200), c.Coverage, c.Owner)
+		keys = append(keys, c.Key)
+	}
+	if len(r.Controls) == 0 {
+		b.WriteString("- nessuno\n")
+	}
+	return src, b.String(), keys, nil
+}
+
+// grcControlSourceText descrive il controllo come fonte della bozza e aggiunge le chiavi delle evidenze.
+func grcControlSourceText(b *strings.Builder, cv *grc.ControlView, keys []string) []string {
+	owner := cv.Owner
+	if owner == "" {
+		owner = "da definire"
+	}
+	fmt.Fprintf(b, "controllo: %s\ntitolo: %s\nresponsabile: %s\nfrequenza di verifica: %s\ntipo: %s\nautomazione: %s\nefficacia: %s\n",
+		cv.Key, cv.Title, owner, cv.Frequency, cv.Kind, cv.Automation, cv.Effectiveness)
+	if strings.TrimSpace(cv.Text) != "" {
+		fmt.Fprintf(b, "descrizione:\n%s\n", clip.Runes(strings.TrimSpace(cv.Text), 4000))
+	}
+	b.WriteString("requisiti coperti:\n")
+	for _, r := range cv.Mapped {
+		fmt.Fprintf(b, "- %s · %s\n", r.Ref, clip.Runes(r.Title, 200))
+	}
+	b.WriteString("evidenze:\n")
+	for _, e := range cv.Evidence {
+		fmt.Fprintf(b, "- %s · %s · %s\n", e.Key, clip.Runes(e.Title, 200), e.Status)
+		keys = append(keys, e.Key)
+	}
+	return keys
+}
+
+// grcRiskSourceText descrive il rischio come fonte della bozza e aggiunge le chiavi degli elementi collegati.
+func grcRiskSourceText(b *strings.Builder, rv *risk.RiskView, el *engine.Element, keys []string) []string {
+	owner := "da definire"
+	if rv.Owner != nil {
+		owner = *rv.Owner
+	}
+	fmt.Fprintf(b, "rischio: %s\ntitolo: %s\ncategoria: %s\ntitolare: %s\ntrattamento: %s\n", rv.Key, el.Title, rv.Category, owner, rv.TreatmentName)
+	if rv.Inherent != nil {
+		fmt.Fprintf(b, "rischio inerente: %s × %s\n", rv.Inherent.LikelihoodName, rv.Inherent.ImpactName)
+	}
+	if rv.Residual != nil {
+		fmt.Fprintf(b, "rischio residuo: %s × %s\n", rv.Residual.LikelihoodName, rv.Residual.ImpactName)
+	}
+	if strings.TrimSpace(rv.TreatmentPlan) != "" {
+		fmt.Fprintf(b, "piano di trattamento:\n%s\n", clip.Runes(strings.TrimSpace(rv.TreatmentPlan), 3000))
+	}
+	if strings.TrimSpace(el.BodyText) != "" {
+		fmt.Fprintf(b, "descrizione:\n%s\n", clip.Runes(strings.TrimSpace(el.BodyText), 4000))
+	}
+	for name, list := range map[string][]risk.Ref{"riguarda": rv.Targets, "controlli che lo mitigano": rv.Controls, "incidenti in cui si è concretizzato": rv.Incidents} {
+		if len(list) == 0 {
+			continue
+		}
+		fmt.Fprintf(b, "%s:\n", name)
+		for _, r := range list {
+			fmt.Fprintf(b, "- %s · %s\n", r.Key, clip.Runes(r.Title, 200))
+			keys = append(keys, r.Key)
+		}
+	}
+	return keys
 }
 
 // GRCDraft scrive la bozza di una policy o di un runbook (funzione «grc»). La persona la rivede e
@@ -829,51 +906,73 @@ func (s *Service) GRCDraft(ctx context.Context, tenantID string, actor engine.Ac
 	}
 	out := &GRCDraftResult{Kind: in.Kind, Source: *src, Refs: []tools.Ref{}, Tools: []string{}}
 	out.Title = map[string]string{DocPolicy: "Policy: ", DocRunbook: "Runbook: "}[in.Kind] + clip.Runes(src.Title, 180)
-	msgs := []Message{{Role: RoleUser, Text: user}}
-	env := tools.Env{TenantID: tenantID, Actor: actor}
 	meta := CallMeta{TenantID: tenantID, Actor: actor}
 	if src.Kind != "requirement" {
 		meta.ElementIDs = []string{src.ID}
 	}
-	var final string
+	loop := &grcDraftLoop{target: target, masker: masker, system: system, specs: specs, meta: meta, lang: lang,
+		env: tools.Env{TenantID: tenantID, Actor: actor}, msgs: []Message{{Role: RoleUser, Text: user}}}
+	final, err := s.runGRCDraftLoop(ctx, loop, out)
+	if err != nil {
+		return nil, err
+	}
+	out.Text = clip.Runes(final, 40000)
+	err = s.grcDraftRefs(ctx, tenantID, actor, out)
+	return out, err
+}
+
+// grcDraftLoop è lo stato dei giri con il modello per la bozza GRC.
+type grcDraftLoop struct {
+	target *Target
+	masker *Masker
+	system string
+	specs  []ToolSpec
+	meta   CallMeta
+	lang   string
+	env    tools.Env
+	msgs   []Message
+}
+
+// runGRCDraftLoop alterna modello e letture finché c'è il testo della bozza; registra in out gli strumenti usati.
+func (s *Service) runGRCDraftLoop(ctx context.Context, l *grcDraftLoop, out *GRCDraftResult) (string, error) {
 	for step := 0; ; step++ {
-		req := Request{System: system, Messages: msgs, Tools: specs, MaxTokens: 6000}
+		req := Request{System: l.system, Messages: l.msgs, Tools: l.specs, MaxTokens: 6000}
 		if step == grcDraftSteps-1 {
 			req.Tools = nil
 		}
-		resp, err := s.Call(ctx, target, req, meta)
+		resp, err := s.Call(ctx, l.target, req, l.meta)
 		if err != nil {
-			return nil, err
+			return "", err
 		}
 		if resp.Stop == StopRefusal {
-			final = refusalText(lang)
-			break
+			return refusalText(l.lang), nil
 		}
-		msgs = append(msgs, resp.Message)
+		l.msgs = append(l.msgs, resp.Message)
 		if len(resp.Message.ToolCalls) == 0 || req.Tools == nil {
-			final = masker.Unmask(strings.TrimSpace(resp.Message.Text))
-			break
+			return l.masker.Unmask(strings.TrimSpace(resp.Message.Text)), nil
 		}
 		results := make([]ToolResult, 0, len(resp.Message.ToolCalls))
 		for _, call := range resp.Message.ToolCalls {
-			input := json.RawMessage(masker.Unmask(string(call.Input)))
+			input := json.RawMessage(l.masker.Unmask(string(call.Input)))
 			var content string
 			var isErr bool
 			if t, ok := s.o.Tools.Get(call.Name); !ok || t.Write {
 				content, isErr = "strumento non disponibile per le bozze: si leggono solo i dati", true
-			} else if res, err := s.o.Tools.Prepare(ctx, env, call.Name, input); err != nil {
+			} else if res, err := s.o.Tools.Prepare(ctx, l.env, call.Name, input); err != nil {
 				content, isErr = toolError(err), true
 			} else {
 				content = res.Text
 				out.Tools = appendOnce(out.Tools, call.Name)
 			}
-			results = append(results, ToolResult{CallID: call.ID, Content: masker.Mask(content), IsError: isErr})
+			results = append(results, ToolResult{CallID: call.ID, Content: l.masker.Mask(content), IsError: isErr})
 		}
-		msgs = append(msgs, Message{Role: RoleUser, ToolResults: results})
+		l.msgs = append(l.msgs, Message{Role: RoleUser, ToolResults: results})
 	}
-	out.Text = clip.Runes(final, 40000)
-	// Le chiavi citate diventano link solo se esistono e la persona le vede.
-	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
+}
+
+// grcDraftRefs trasforma in link le chiavi citate nella bozza, solo se esistono e la persona le vede.
+func (s *Service) grcDraftRefs(ctx context.Context, tenantID string, actor engine.Actor, out *GRCDraftResult) error {
+	return s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
 		seen := map[string]bool{}
 		for _, k := range grcKeyRe.FindAllString(out.Text, -1) {
 			if seen[k] || len(seen) >= 60 {
@@ -894,7 +993,6 @@ func (s *Service) GRCDraft(ctx context.Context, tenantID string, actor engine.Ac
 		out.Status, err = s.StatusFor(ctx, tx)
 		return err
 	})
-	return out, err
 }
 
 // GRCDraftSave salva la bozza rivista come documento controllato di Knowledge in fase «Bozza»,
@@ -1067,7 +1165,42 @@ func (s *Service) GRCNotice(ctx context.Context, tenantID string, actor engine.A
 	out.Notification = pre.Notification
 	out.Fields = noticeFields(pre)
 	iv := pre.Incident
-	// Il contesto dell'incidente per il modello: niente dati di contatto.
+	incident := noticeIncidentText(iv)
+	done, todo, writable := noticeFieldLists(out.Fields)
+	if len(writable) > 0 {
+		user := tools.Data("incident", masker.Mask(incident)) + "\n\n" + tools.Data("campi già compilati", masker.Mask(done)) + "\n\n" +
+			tools.Data("campi da scrivere", todo)
+		if wctx != "" {
+			user += "\n\n" + masker.Mask(wctx)
+		}
+		resp, err := s.Call(ctx, target, Request{System: fmt.Sprintf(grcSystem, langName(lang)) + "\n\n" + grcNoticeTask,
+			Messages: []Message{{Role: RoleUser, Text: user}}, MaxTokens: 4000}, CallMeta{TenantID: tenantID, Actor: actor, ElementIDs: []string{iv.Element.ID}})
+		if err != nil {
+			return nil, err
+		}
+		var parsed grcNoticeParsed
+		if resp.Stop != StopRefusal && parseJSONObject(masker.Unmask(resp.Message.Text), &parsed) == nil {
+			applyNoticeWrites(out, parsed, writable)
+		}
+	}
+	nf := make([]risk.NoticeField, 0, len(out.Fields))
+	for _, f := range out.Fields {
+		if f.Status == "mancante" {
+			out.Missing++
+		}
+		nf = append(nf, risk.NoticeField{Num: f.Num, Name: f.Name, Value: f.Value, Status: f.Status, Source: f.Source, Hint: f.Hint})
+	}
+	out.Markdown = risk.DoraMarkdown(pre.Notification, nf, 0, risk.DraftByAssistant, s.o.Now())
+	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		var err error
+		out.Status, err = s.StatusFor(ctx, tx)
+		return err
+	})
+	return out, err
+}
+
+// noticeIncidentText è il contesto dell'incidente per il modello: niente dati di contatto.
+func noticeIncidentText(iv *risk.IncidentView) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "chiave: %s\ntitolo: %s\nfase: %s\nrilevato: %s\n", iv.Key, iv.Element.Title, iv.Element.State, iv.DetectedAt.UTC().Format(time.RFC3339))
 	if iv.ClassifiedAt != nil {
@@ -1112,78 +1245,62 @@ func (s *Service) GRCNotice(ctx context.Context, tenantID string, actor engine.A
 		fmt.Fprintf(&b, "postmortem:\nsintesi: %s\ncausa radice: %s\nlezioni: %s\n", clip.Runes(iv.Postmortem.Summary, 2000),
 			clip.Runes(iv.Postmortem.RootCause, 2000), clip.Runes(iv.Postmortem.Lessons, 2000))
 	}
-	var done, todo strings.Builder
-	writable := map[string]bool{}
-	for _, f := range out.Fields {
+	return b.String()
+}
+
+// noticeFieldLists separa i campi già compilati da quelli narrativi che il modello può scrivere.
+func noticeFieldLists(fields []GRCNoticeField) (done, todo string, writable map[string]bool) {
+	var d, t strings.Builder
+	writable = map[string]bool{}
+	for _, f := range fields {
 		if slices.Contains(contactFields, f.Num) {
 			continue
 		}
 		if f.Status == "compilato" {
-			fmt.Fprintf(&done, "- %s · %s: %s\n", f.Num, f.Name, clip.Runes(strings.ReplaceAll(f.Value, "\n", " "), 300))
+			fmt.Fprintf(&d, "- %s · %s: %s\n", f.Num, f.Name, clip.Runes(strings.ReplaceAll(f.Value, "\n", " "), 300))
 		} else if f.Narrative {
 			writable[f.Num] = true
 			when := ""
 			if f.When != "" {
 				when = " (solo " + f.When + ")"
 			}
-			fmt.Fprintf(&todo, "- %s · %s / %s%s\n", f.Num, f.Name, f.NameEN, when)
+			fmt.Fprintf(&t, "- %s · %s / %s%s\n", f.Num, f.Name, f.NameEN, when)
 		}
 	}
-	if len(writable) > 0 {
-		user := tools.Data("incident", masker.Mask(b.String())) + "\n\n" + tools.Data("campi già compilati", masker.Mask(done.String())) + "\n\n" +
-			tools.Data("campi da scrivere", todo.String())
-		if wctx != "" {
-			user += "\n\n" + masker.Mask(wctx)
+	return d.String(), t.String(), writable
+}
+
+// grcNoticeParsed è la risposta JSON del modello alla bozza della notifica.
+type grcNoticeParsed struct {
+	Fields []struct {
+		Num   string `json:"num"`
+		Value any    `json:"value"`
+	} `json:"fields"`
+}
+
+// applyNoticeWrites mette nei campi i testi del modello, ma solo per i campi che poteva scrivere.
+func applyNoticeWrites(out *GRCNoticeResult, parsed grcNoticeParsed, writable map[string]bool) {
+	for _, pf := range parsed.Fields {
+		num := strings.TrimSpace(pf.Num)
+		val := strings.TrimSpace(fmt.Sprint(pf.Value))
+		if pf.Value == nil {
+			val = ""
 		}
-		resp, err := s.Call(ctx, target, Request{System: fmt.Sprintf(grcSystem, langName(lang)) + "\n\n" + grcNoticeTask,
-			Messages: []Message{{Role: RoleUser, Text: user}}, MaxTokens: 4000}, CallMeta{TenantID: tenantID, Actor: actor, ElementIDs: []string{iv.Element.ID}})
-		if err != nil {
-			return nil, err
+		if !writable[num] || val == "" {
+			out.Unverified++
+			continue
 		}
-		var parsed struct {
-			Fields []struct {
-				Num   string `json:"num"`
-				Value any    `json:"value"`
-			} `json:"fields"`
-		}
-		if resp.Stop != StopRefusal && parseJSONObject(masker.Unmask(resp.Message.Text), &parsed) == nil {
-			for _, pf := range parsed.Fields {
-				num := strings.TrimSpace(pf.Num)
-				val := strings.TrimSpace(fmt.Sprint(pf.Value))
-				if pf.Value == nil {
-					val = ""
-				}
-				if !writable[num] || val == "" {
-					out.Unverified++
-					continue
-				}
-				for i := range out.Fields {
-					if out.Fields[i].Num == num {
-						out.Fields[i].Value = clip.Runes(val, 5000)
-						out.Fields[i].Status = "da_verificare"
-						out.Fields[i].Source = "scritto dall'assistente dai dati dell'incidente"
-						out.Fields[i].ByAssistant = true
-						out.Written++
-					}
-				}
-				delete(writable, num)
+		for i := range out.Fields {
+			if out.Fields[i].Num == num {
+				out.Fields[i].Value = clip.Runes(val, 5000)
+				out.Fields[i].Status = "da_verificare"
+				out.Fields[i].Source = "scritto dall'assistente dai dati dell'incidente"
+				out.Fields[i].ByAssistant = true
+				out.Written++
 			}
 		}
+		delete(writable, num)
 	}
-	nf := make([]risk.NoticeField, 0, len(out.Fields))
-	for _, f := range out.Fields {
-		if f.Status == "mancante" {
-			out.Missing++
-		}
-		nf = append(nf, risk.NoticeField{Num: f.Num, Name: f.Name, Value: f.Value, Status: f.Status, Source: f.Source, Hint: f.Hint})
-	}
-	out.Markdown = risk.DoraMarkdown(pre.Notification, nf, 0, risk.DraftByAssistant, s.o.Now())
-	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		var err error
-		out.Status, err = s.StatusFor(ctx, tx)
-		return err
-	})
-	return out, err
 }
 
 // GRCNoticeSave è la bozza rivista dalla persona, da salvare nell'incidente.

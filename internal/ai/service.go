@@ -132,22 +132,7 @@ func (s *Service) Resolve(ctx context.Context, tx pgx.Tx, feature string) (*Targ
 		return nil, st, ErrDisabled
 	}
 	t.RouteEffort = r.Reasoning
-	var choice, other TierChoice
-	switch {
-	case r.ProviderID != "":
-		choice, t.Tier = TierChoice{ProviderID: r.ProviderID, Model: r.Model}, ""
-	default:
-		if r.Tier != "" {
-			t.Tier = r.Tier
-		}
-		choice, other = st.Deep, st.Fast
-		if t.Tier == TierFast {
-			choice, other = st.Fast, st.Deep
-		}
-		if choice.ProviderID == "" {
-			choice, other = other, TierChoice{}
-		}
-	}
+	choice, other := pickChoice(st, r, t)
 	if choice.ProviderID == "" || choice.Model == "" {
 		return nil, st, ErrNotConfigured
 	}
@@ -176,6 +161,27 @@ func (s *Service) Resolve(ctx context.Context, tx pgx.Tx, feature string) (*Targ
 	t.Tools = toolsFor(p, choice.Model)
 	t.Mask = st.MaskPersonalData && !p.Local
 	return t, st, nil
+}
+
+// pickChoice sceglie il modello della funzione (deroga, livello proprio o l'altro livello se manca) e l'alternativa.
+// Segna in t il livello usato.
+func pickChoice(st Settings, r Route, t *Target) (choice, other TierChoice) {
+	switch {
+	case r.ProviderID != "":
+		choice, t.Tier = TierChoice{ProviderID: r.ProviderID, Model: r.Model}, ""
+	default:
+		if r.Tier != "" {
+			t.Tier = r.Tier
+		}
+		choice, other = st.Deep, st.Fast
+		if t.Tier == TierFast {
+			choice, other = st.Fast, st.Deep
+		}
+		if choice.ProviderID == "" {
+			choice, other = other, TierChoice{}
+		}
+	}
+	return choice, other
 }
 
 // CallMeta descrive la chiamata per il registro.

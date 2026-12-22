@@ -268,45 +268,9 @@ func prepareRead(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json.R
 	r := ref(el)
 	res := &Result{Refs: []Ref{r}}
 	var b strings.Builder
-	fmt.Fprintf(&b, "chiave: %s\ntipo: %s\nstato: %s\ntitolo: %s\n", r.Key, el.TypeName, el.State, el.Title)
-	if n := memberName(ctx, tx, sqlval.Deref(el.AssigneeID)); n != "" {
-		fmt.Fprintf(&b, "assegnatario: %s\n", n)
-	}
-	if role := managerRole(s, el); role != "" {
-		if n := currentManager(ctx, tx, el.ID, role); n != "" {
-			fmt.Fprintf(&b, "responsabile: %s\n", n)
-		}
-	}
-	if el.DueAt != nil {
-		fmt.Fprintf(&b, "scadenza: %s\n", el.DueAt.Format("2006-01-02"))
-	}
-	if len(el.Fields) > 0 {
-		fj, _ := json.Marshal(el.Fields)
-		fmt.Fprintf(&b, "campi: %s\n", clip.Ellipsis(string(fj), 2000))
-	}
-	if strings.TrimSpace(el.BodyText) != "" {
-		fmt.Fprintf(&b, "descrizione:\n%s\n", clip.Ellipsis(el.BodyText, 6000))
-	}
+	writeReadHeader(ctx, s, tx, &b, el, r)
 	if links, err := s.Engine.ElementLinks(ctx, tx, env.Actor, el); err == nil {
-		if links.Parent != nil {
-			fmt.Fprintf(&b, "genitore: %s %s\n", links.Parent.Key, clip.Ellipsis(links.Parent.Title, 200))
-			res.Refs = append(res.Refs, Ref{ID: links.Parent.ID, Key: links.Parent.Key, Title: links.Parent.Title, Type: links.Parent.Type})
-		}
-		for i, c := range links.Children {
-			if i >= 20 {
-				fmt.Fprintf(&b, "(altri %d figli)\n", len(links.Children)-20)
-				break
-			}
-			fmt.Fprintf(&b, "figlio: %s %s (%s)\n", c.Key, clip.Ellipsis(c.Title, 200), c.State)
-			res.Refs = append(res.Refs, Ref{ID: c.ID, Key: c.Key, Title: c.Title, Type: c.Type})
-		}
-		for i, c := range links.Relations {
-			if i >= 20 {
-				break
-			}
-			fmt.Fprintf(&b, "relazione: %s %s %s\n", c.Relation, c.Key, clip.Ellipsis(c.Title, 200))
-			res.Refs = append(res.Refs, Ref{ID: c.ID, Key: c.Key, Title: c.Title, Type: c.Type})
-		}
+		writeReadLinks(&b, res, links)
 	} else if !errors.Is(err, engine.ErrForbidden) {
 		return nil, err
 	}
@@ -324,6 +288,52 @@ func prepareRead(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json.R
 	}
 	res.Text = Data(r.Key, strings.TrimSpace(b.String()))
 	return res, nil
+}
+
+// writeReadHeader scrive i dati dell'elemento: chiave, persone, scadenza, campi e descrizione.
+func writeReadHeader(ctx context.Context, s *Services, tx pgx.Tx, b *strings.Builder, el *engine.Element, r Ref) {
+	fmt.Fprintf(b, "chiave: %s\ntipo: %s\nstato: %s\ntitolo: %s\n", r.Key, el.TypeName, el.State, el.Title)
+	if n := memberName(ctx, tx, sqlval.Deref(el.AssigneeID)); n != "" {
+		fmt.Fprintf(b, "assegnatario: %s\n", n)
+	}
+	if role := managerRole(s, el); role != "" {
+		if n := currentManager(ctx, tx, el.ID, role); n != "" {
+			fmt.Fprintf(b, "responsabile: %s\n", n)
+		}
+	}
+	if el.DueAt != nil {
+		fmt.Fprintf(b, "scadenza: %s\n", el.DueAt.Format("2006-01-02"))
+	}
+	if len(el.Fields) > 0 {
+		fj, _ := json.Marshal(el.Fields)
+		fmt.Fprintf(b, "campi: %s\n", clip.Ellipsis(string(fj), 2000))
+	}
+	if strings.TrimSpace(el.BodyText) != "" {
+		fmt.Fprintf(b, "descrizione:\n%s\n", clip.Ellipsis(el.BodyText, 6000))
+	}
+}
+
+// writeReadLinks scrive genitore, figli e relazioni (con un tetto) e li aggiunge ai riferimenti del risultato.
+func writeReadLinks(b *strings.Builder, res *Result, links *engine.Links) {
+	if links.Parent != nil {
+		fmt.Fprintf(b, "genitore: %s %s\n", links.Parent.Key, clip.Ellipsis(links.Parent.Title, 200))
+		res.Refs = append(res.Refs, Ref{ID: links.Parent.ID, Key: links.Parent.Key, Title: links.Parent.Title, Type: links.Parent.Type})
+	}
+	for i, c := range links.Children {
+		if i >= 20 {
+			fmt.Fprintf(b, "(altri %d figli)\n", len(links.Children)-20)
+			break
+		}
+		fmt.Fprintf(b, "figlio: %s %s (%s)\n", c.Key, clip.Ellipsis(c.Title, 200), c.State)
+		res.Refs = append(res.Refs, Ref{ID: c.ID, Key: c.Key, Title: c.Title, Type: c.Type})
+	}
+	for i, c := range links.Relations {
+		if i >= 20 {
+			break
+		}
+		fmt.Fprintf(b, "relazione: %s %s %s\n", c.Relation, c.Key, clip.Ellipsis(c.Title, 200))
+		res.Refs = append(res.Refs, Ref{ID: c.ID, Key: c.Key, Title: c.Title, Type: c.Type})
+	}
 }
 
 // ---------------------------------------------------------------------

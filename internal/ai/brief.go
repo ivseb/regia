@@ -54,15 +54,23 @@ func (in BriefInput) valid() bool {
 	}
 	keys := map[string]bool{}
 	for _, a := range in.Apps {
-		if a.Key == "" || keys[a.Key] || len(a.Key) > 64 || len(a.Code) > 128 || len(a.Via) > 64 || len(a.Match) > 10 || utf8.RuneCountInString(a.Name) > 500 || utf8.RuneCountInString(a.About) > 180 || len(a.Refs) < 1 || len(a.Refs) > 6 {
+		if !a.valid(ids, keys) {
 			return false
 		}
-		for _, id := range a.Refs {
-			if !ids[id] {
-				return false
-			}
-		}
 		keys[a.Key] = true
+	}
+	return true
+}
+
+// valid verifica i limiti dell'applicazione, che non ripeta una chiave già vista e che citi solo estratti esistenti.
+func (a BriefApp) valid(ids map[int]bool, keys map[string]bool) bool {
+	if a.Key == "" || keys[a.Key] || len(a.Key) > 64 || len(a.Code) > 128 || len(a.Via) > 64 || len(a.Match) > 10 || utf8.RuneCountInString(a.Name) > 500 || utf8.RuneCountInString(a.About) > 180 || len(a.Refs) < 1 || len(a.Refs) > 6 {
+		return false
+	}
+	for _, id := range a.Refs {
+		if !ids[id] {
+			return false
+		}
 	}
 	return true
 }
@@ -73,10 +81,7 @@ func (s *Service) Brief(ctx context.Context, tenant string, actor engine.Actor, 
 
 // BriefProgress emits only lifecycle events, never partial or unvalidated model output.
 func (s *Service) BriefProgress(ctx context.Context, tenant string, actor engine.Actor, in BriefInput, progress func(string)) (any, error) {
-	if actor.MemberID == "" || tenant != in.Tenant || !(actor.Has("portal.submit") || actor.Has("element.write")) {
-		return nil, ErrForbidden
-	}
-	if len(in.Apps) > 0 && !(actor.Has("element.read") && actor.Has("element.write")) {
+	if !canBrief(actor, tenant, in) {
 		return nil, ErrForbidden
 	}
 	if !in.valid() {
@@ -132,6 +137,17 @@ func (s *Service) BriefProgress(ctx context.Context, tenant string, actor engine
 	}
 	return briefResult{Answer: answer, Usage: briefUsage{Input: resp.InputTokens, Ms: time.Since(start).Milliseconds(), Output: resp.OutputTokens,
 		USD: CostCached(target.Provider, target.Model, resp.InputTokens, resp.CacheReadTokens, resp.CacheWriteTokens, resp.OutputTokens)}}, nil
+}
+
+// canBrief dice se la persona può chiedere la proposta: serve poter inviare, e per le applicazioni anche leggere e scrivere.
+func canBrief(actor engine.Actor, tenant string, in BriefInput) bool {
+	if actor.MemberID == "" || tenant != in.Tenant || !(actor.Has("portal.submit") || actor.Has("element.write")) {
+		return false
+	}
+	if len(in.Apps) > 0 && !(actor.Has("element.read") && actor.Has("element.write")) {
+		return false
+	}
+	return true
 }
 
 // briefRequest è il testo mandato al modello. I campi stanno in ordine alfabetico delle chiavi,

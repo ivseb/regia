@@ -108,6 +108,15 @@ func StatusError(who string, status int, body []byte) error {
 		pe.Code, pe.Msg = "model_not_found", "modello inesistente o non installato"
 	case status == http.StatusNotFound:
 		pe.Code, pe.Msg = "not_found", "indirizzo non trovato: controlla l'indirizzo base"
+	default:
+		statusErrorRest(pe, who, status, body, low)
+	}
+	return pe
+}
+
+// statusErrorRest classifica gli errori che non sono di autenticazione o di indirizzo (limiti, richiesta rifiutata, servizio giù).
+func statusErrorRest(pe *ai.ProviderError, who string, status int, body []byte, low string) {
+	switch {
 	case status == http.StatusTooManyRequests && (strings.Contains(low, "quota") || strings.Contains(low, "billing")):
 		pe.Code, pe.Msg = "quota", "quota o credito di "+who+" esauriti"
 	case status == http.StatusTooManyRequests:
@@ -130,7 +139,6 @@ func StatusError(who string, status int, body []byte) error {
 	default:
 		pe.Code, pe.Msg = "error", "risposta inattesa di "+who
 	}
-	return pe
 }
 
 var secretRe = regexp.MustCompile(`(AIza[0-9A-Za-z_\-]{20,}|sk-[0-9A-Za-z_\-]{10,}|[0-9A-Za-z_\-]{40,})`)

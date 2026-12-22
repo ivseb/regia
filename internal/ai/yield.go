@@ -85,28 +85,53 @@ func (s *Service) Yield(ctx context.Context, tx pgx.Tx, days int) (*Yield, error
 		return nil, err
 	}
 	out.Since = since
-	rows := map[string]*YieldRow{}
-	get := func(f, origin string) *YieldRow {
-		if origin == OriginRegia {
-			origin = ""
-		}
-		k := f + "\x00" + origin
-		r, ok := rows[k]
-		if !ok {
-			r = &YieldRow{Feature: f, Origin: origin, Proposes: slices.Contains(proposingFeatures, f)}
-			rows[k] = r
-		}
-		return r
-	}
+	yb := &yieldBuilder{rows: map[string]*YieldRow{}}
 	// Proposte conservate, per fonte. Ogni query dà funzione, create, accettate, modificate (-1 =
 	// non noto), scartate, in attesa (-1 = non noto), non riuscite.
 	sources, err := yieldSources(ctx, q, out.Since)
 	if err != nil {
 		return nil, err
 	}
+	yb.addSources(sources)
+	// Costo per funzione: le chiamate al modello (le decisioni costano zero e non contano).
+	costs, err := q.YieldCosts(ctx, out.Since)
+	if err != nil {
+		return nil, err
+	}
+	yb.addCosts(costs)
+	// Le funzioni che propongono compaiono anche senza dati, nell'ordine di Features.
+	for _, f := range proposingFeatures {
+		yb.get(f, "")
+	}
+	yb.totals(out)
+	sortYieldRows(out.Features)
+	return out, nil
+}
+
+// yieldBuilder accumula le righe del rendimento per funzione e origine.
+type yieldBuilder struct {
+	rows map[string]*YieldRow
+}
+
+// get dà la riga della funzione e dell'origine (le proposte di Regia hanno origine vuota), creandola se manca.
+func (b *yieldBuilder) get(f, origin string) *YieldRow {
+	if origin == OriginRegia {
+		origin = ""
+	}
+	k := f + "\x00" + origin
+	r, ok := b.rows[k]
+	if !ok {
+		r = &YieldRow{Feature: f, Origin: origin, Proposes: slices.Contains(proposingFeatures, f)}
+		b.rows[k] = r
+	}
+	return r
+}
+
+// addSources somma le proposte conservate; modificate e in attesa restano ignote se nessuna fonte le conosce.
+func (b *yieldBuilder) addSources(sources [][]aisql.YieldAssistantRow) {
 	for _, list := range sources {
 		for _, r := range list {
-			a := get(r.Feature, r.Origin)
+			a := b.get(r.Feature, r.Origin)
 			a.Proposes = true
 			a.Created += r.Created
 			a.Accepted += r.Accepted
@@ -120,34 +145,25 @@ func (s *Service) Yield(ctx context.Context, tx pgx.Tx, days int) (*Yield, error
 			}
 		}
 	}
-	// Costo per funzione: le chiamate al modello (le decisioni costano zero e non contano).
-	costs, err := q.YieldCosts(ctx, out.Since)
-	if err != nil {
-		return nil, err
-	}
+}
+
+// addCosts assegna chiamate e costo alla riga di Regia di ogni funzione, saltando quelle senza niente.
+func (b *yieldBuilder) addCosts(costs []aisql.YieldCostsRow) {
 	for _, c := range costs {
-		if c.Calls == 0 && c.CostUsd == 0 && rows[c.Feature+"\x00"] == nil {
+		if c.Calls == 0 && c.CostUsd == 0 && b.rows[c.Feature+"\x00"] == nil {
 			continue
 		}
-		r := get(c.Feature, "")
+		r := b.get(c.Feature, "")
 		r.Calls, r.CostUSD = c.Calls, c.CostUsd
 	}
-	// Le funzioni che propongono compaiono anche senza dati, nell'ordine di Features.
-	for _, f := range proposingFeatures {
-		get(f, "")
-	}
-	order := func(k string) int {
-		for i, f := range Features {
-			if f.Key == k {
-				return i
-			}
-		}
-		return len(Features)
-	}
+}
+
+// totals chiude le righe, le porta in out.Features e calcola il totale.
+func (b *yieldBuilder) totals(out *Yield) {
 	t := &out.Total
 	t.Feature, t.Proposes = "", true
 	var tEdited, tPending int64
-	for _, r := range rows {
+	for _, r := range b.rows {
 		finish(r)
 		out.Features = append(out.Features, *r)
 		t.Created += r.Created
@@ -161,7 +177,19 @@ func (s *Service) Yield(ctx context.Context, tx pgx.Tx, days int) (*Yield, error
 	}
 	t.Edited, t.Pending = i64(tEdited), i64(tPending)
 	finish(t)
-	slices.SortFunc(out.Features, func(a, b YieldRow) int {
+}
+
+// sortYieldRows ordina: prima le funzioni che propongono, poi come in Features, poi per origine.
+func sortYieldRows(rows []YieldRow) {
+	order := func(k string) int {
+		for i, f := range Features {
+			if f.Key == k {
+				return i
+			}
+		}
+		return len(Features)
+	}
+	slices.SortFunc(rows, func(a, b YieldRow) int {
 		if a.Proposes != b.Proposes {
 			if a.Proposes {
 				return -1
@@ -183,7 +211,6 @@ func (s *Service) Yield(ctx context.Context, tx pgx.Tx, days int) (*Yield, error
 		}
 		return 1
 	})
-	return out, nil
 }
 
 // yieldSources legge le proposte conservate, una query per fonte. Hanno tutte le stesse colonne:

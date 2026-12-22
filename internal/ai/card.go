@@ -230,11 +230,22 @@ func (s *Service) loadCard(ctx context.Context, tx pgx.Tx, actor engine.Actor, k
 		r.Key = el.ID
 	}
 	c.refs = append(c.refs, r)
-	if c.fields, err = s.o.Tools.Engine.FieldViews(ctx, tx, el); err != nil {
+	if err := s.loadCardRelated(ctx, tx, actor, c); err != nil {
 		return nil, err
 	}
+	c.text = clip.Runes(cardText(c), maxCardText)
+	return c, nil
+}
+
+// loadCardRelated legge campi, collegamenti, commenti e chi ha aperto l'elemento, con i permessi della persona.
+func (s *Service) loadCardRelated(ctx context.Context, tx pgx.Tx, actor engine.Actor, c *cardCtx) error {
+	el := c.el
+	var err error
+	if c.fields, err = s.o.Tools.Engine.FieldViews(ctx, tx, el); err != nil {
+		return err
+	}
 	if c.links, err = s.o.Tools.Engine.ElementLinks(ctx, tx, actor, el); err != nil && !errors.Is(err, engine.ErrForbidden) {
-		return nil, err
+		return err
 	}
 	if c.links == nil {
 		c.links = &engine.Links{}
@@ -242,7 +253,7 @@ func (s *Service) loadCard(ctx context.Context, tx pgx.Tx, actor engine.Actor, k
 	if s.o.Tools.Collab != nil {
 		cs, err := s.o.Tools.Collab.Comments(ctx, tx, actor, el.ID)
 		if err != nil && !errors.Is(err, engine.ErrForbidden) {
-			return nil, err
+			return err
 		}
 		if len(cs) > maxCardComments {
 			cs = cs[len(cs)-maxCardComments:]
@@ -254,9 +265,14 @@ func (s *Service) loadCard(ctx context.Context, tx pgx.Tx, actor engine.Actor, k
 	if el.ReporterID != nil {
 		c.reporter, _ = aisql.New(tx).MemberDisplayName(ctx, *el.ReporterID)
 	}
+	return nil
+}
 
+// cardText compone il testo dell'elemento che va al modello (e aggiunge ai riferimenti i collegati).
+func cardText(c *cardCtx) string {
+	el := c.el
 	var b strings.Builder
-	fmt.Fprintf(&b, "chiave: %s\ntipo: %s (%s)\nfase: %s\ntitolo: %s\n", r.Key, el.TypeName, el.TypeKey, el.State, el.Title)
+	fmt.Fprintf(&b, "chiave: %s\ntipo: %s (%s)\nfase: %s\ntitolo: %s\n", c.refs[0].Key, el.TypeName, el.TypeKey, el.State, el.Title)
 	fmt.Fprintf(&b, "creata: %s, aggiornata: %s\n", el.CreatedAt.Format(time.DateOnly), el.UpdatedAt.Format(time.DateOnly))
 	if c.reporter != "" {
 		fmt.Fprintf(&b, "aperta da: %s\n", c.reporter)
@@ -286,17 +302,31 @@ func (s *Service) loadCard(ctx context.Context, tx pgx.Tx, actor engine.Actor, k
 	} else {
 		fmt.Fprintf(&b, "descrizione:\n%s\n", clip.Runes(body, 6000))
 	}
+	writeCardLinks(&b, c)
+	if len(c.comments) == 0 {
+		b.WriteString("commenti: nessuno\n")
+	} else {
+		b.WriteString("commenti (dal più vecchio, con l'alias fra parentesi quadre):\n")
+		for _, cm := range c.comments {
+			fmt.Fprintf(&b, "[%s] %s, %s: %s\n", cm.alias, cm.author, cm.at.Format(time.DateOnly), clip.Runes(strings.TrimSpace(cm.body), 800))
+		}
+	}
+	return b.String()
+}
+
+// writeCardLinks scrive i collegamenti e li aggiunge ai riferimenti del contesto.
+func writeCardLinks(b *strings.Builder, c *cardCtx) {
 	b.WriteString("collegamenti:\n")
 	add := func(l engine.LinkedElement, kind string) {
 		c.refs = append(c.refs, tools.Ref{ID: l.ID, Key: l.Key, Title: l.Title, Type: l.Type})
-		fmt.Fprintf(&b, "- %s: %s %s (%s, %s)\n", kind, l.Key, clip.Runes(l.Title, 200), l.TypeName, l.State)
+		fmt.Fprintf(b, "- %s: %s %s (%s, %s)\n", kind, l.Key, clip.Runes(l.Title, 200), l.TypeName, l.State)
 	}
 	if c.links.Parent != nil {
 		add(*c.links.Parent, "genitore")
 	}
 	for i, l := range c.links.Children {
 		if i >= 30 {
-			fmt.Fprintf(&b, "- (altri %d figli)\n", len(c.links.Children)-30)
+			fmt.Fprintf(b, "- (altri %d figli)\n", len(c.links.Children)-30)
 			break
 		}
 		add(l, "figlio")
@@ -310,16 +340,6 @@ func (s *Service) loadCard(ctx context.Context, tx pgx.Tx, actor engine.Actor, k
 	if c.links.Parent == nil && len(c.links.Children)+len(c.links.Relations) == 0 {
 		b.WriteString("- nessuno\n")
 	}
-	if len(c.comments) == 0 {
-		b.WriteString("commenti: nessuno\n")
-	} else {
-		b.WriteString("commenti (dal più vecchio, con l'alias fra parentesi quadre):\n")
-		for _, cm := range c.comments {
-			fmt.Fprintf(&b, "[%s] %s, %s: %s\n", cm.alias, cm.author, cm.at.Format(time.DateOnly), clip.Runes(strings.TrimSpace(cm.body), 800))
-		}
-	}
-	c.text = clip.Runes(b.String(), maxCardText)
-	return c, nil
 }
 
 // regiaGaps sono le mancanze che Regia trova da sé, senza il modello: campi obbligatori adesso
@@ -408,29 +428,16 @@ func (s *Service) Card(ctx context.Context, tenantID string, actor engine.Actor,
 		return nil, ErrForbidden
 	}
 	in.Hint = strings.TrimSpace(in.Hint)
-	feature, task := "", ""
-	switch in.Action {
-	case CardSummary:
-		feature, task = FeatureSummary, summaryTask
-	case CardGaps:
-		feature, task = FeatureGaps, gapsTask
-	case CardDraft:
-		if !validDraft(in.Draft) {
-			return nil, invalid("draft", "ai.draft_invalid", "tipo di bozza sconosciuto: description, comment o reply")
-		}
-		if utf8.RuneCountInString(in.Hint) > maxHint {
-			return nil, invalid("hint", "ai.hint_invalid", "indicazioni troppo lunghe (al massimo 500 caratteri)")
-		}
-		feature, task = FeatureDrafts, draftTasks[in.Draft]
-	default:
-		return nil, invalid("action", "ai.card_action_invalid", "azione sconosciuta: summary, gaps o draft")
+	feature, task, err := cardFeatureTask(in)
+	if err != nil {
+		return nil, err
 	}
 	var (
 		target *Target
 		masker *Masker
 		c      *cardCtx
 	)
-	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
+	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
 		var err error
 		if target, masker, err = s.cardTarget(ctx, tx, feature); err != nil {
 			return err
@@ -449,6 +456,72 @@ func (s *Service) Card(ctx context.Context, tenantID string, actor engine.Actor,
 		return nil, err
 	}
 	out := &CardResult{Action: in.Action, Draft: in.Draft, Refs: []tools.Ref{c.refs[0]}}
+	user, found := cardUserPrompt(c, in, masker)
+	// Istruzioni fisse prima (cache del prompt), il compito e i dati dopo.
+	system := fmt.Sprintf(cardSystem, langName(lang)) + "\n\n" + task
+	max := 1500
+	if in.Action == CardDraft {
+		max = 3000
+	}
+	// Il riassunto è breve: poco ragionamento anche se la funzione sta sul livello approfondito.
+	resp, err := s.Call(ctx, target, Request{System: system, Messages: []Message{{Role: RoleUser, Text: user}}, MaxTokens: max,
+		Brief: in.Action == CardSummary}, CallMeta{TenantID: tenantID, Actor: actor, ElementIDs: []string{c.el.ID}})
+	if err != nil {
+		return nil, err
+	}
+	text := masker.Unmask(strings.TrimSpace(resp.Message.Text))
+	if resp.Stop == StopRefusal {
+		text = refusalText(lang)
+	}
+	switch in.Action {
+	case CardGaps:
+		out.Gaps = found
+		if resp.Stop == StopRefusal {
+			out.Text = text
+		} else {
+			applyModelGaps(c, text, out)
+		}
+		if out.Gaps == nil {
+			out.Gaps = []CardGap{}
+		}
+	case CardDraft:
+		if in.Draft == DraftReply && c.reporter != "" && !strings.HasPrefix(text, "@") && resp.Stop != StopRefusal {
+			text = "@" + c.reporter + " " + text
+		}
+		out.Text = text
+	default:
+		out.Text = text
+	}
+	out.Refs = append(out.Refs, citedCardRefs(out.Text, c.refs[1:])...)
+	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		var err error
+		out.Status, err = s.StatusFor(ctx, tx)
+		return err
+	})
+	return out, err
+}
+
+// cardFeatureTask sceglie la funzione e il compito dell'azione, o dice perché la richiesta non va.
+func cardFeatureTask(in CardInput) (feature, task string, err error) {
+	switch in.Action {
+	case CardSummary:
+		return FeatureSummary, summaryTask, nil
+	case CardGaps:
+		return FeatureGaps, gapsTask, nil
+	case CardDraft:
+		if !validDraft(in.Draft) {
+			return "", "", invalid("draft", "ai.draft_invalid", "tipo di bozza sconosciuto: description, comment o reply")
+		}
+		if utf8.RuneCountInString(in.Hint) > maxHint {
+			return "", "", invalid("hint", "ai.hint_invalid", "indicazioni troppo lunghe (al massimo 500 caratteri)")
+		}
+		return FeatureDrafts, draftTasks[in.Draft], nil
+	}
+	return "", "", invalid("action", "ai.card_action_invalid", "azione sconosciuta: summary, gaps o draft")
+}
+
+// cardUserPrompt compone i dati mascherati da mandare al modello e restituisce le mancanze già trovate da Regia.
+func cardUserPrompt(c *cardCtx, in CardInput, masker *Masker) (string, []CardGap) {
 	var found []CardGap
 	user := tools.Data(c.refs[0].Key, masker.Mask(c.text))
 	if in.Action == CardGaps {
@@ -469,93 +542,60 @@ func (s *Service) Card(ctx context.Context, tenantID string, actor engine.Actor,
 		// Le pagine della wiki personale che citano l'elemento o i suoi collegamenti.
 		user += "\n\n" + masker.Mask(c.wiki)
 	}
-	// Istruzioni fisse prima (cache del prompt), il compito e i dati dopo.
-	system := fmt.Sprintf(cardSystem, langName(lang)) + "\n\n" + task
-	max := 1500
-	if in.Action == CardDraft {
-		max = 3000
+	return user, found
+}
+
+// applyModelGaps aggiunge a out le mancanze del modello che citano cose esistenti; se il testo non è JSON non aggiunge niente.
+func applyModelGaps(c *cardCtx, text string, out *CardResult) {
+	var parsed struct {
+		Gaps []struct {
+			Kind    string `json:"kind"`
+			Text    string `json:"text"`
+			Field   string `json:"field"`
+			Comment string `json:"comment"`
+			Element string `json:"element"`
+		} `json:"gaps"`
 	}
-	// Il riassunto è breve: poco ragionamento anche se la funzione sta sul livello approfondito.
-	resp, err := s.Call(ctx, target, Request{System: system, Messages: []Message{{Role: RoleUser, Text: user}}, MaxTokens: max,
-		Brief: in.Action == CardSummary}, CallMeta{TenantID: tenantID, Actor: actor, ElementIDs: []string{c.el.ID}})
-	if err != nil {
-		return nil, err
+	if parseJSONObject(text, &parsed) != nil {
+		return
 	}
-	text := masker.Unmask(strings.TrimSpace(resp.Message.Text))
-	if resp.Stop == StopRefusal {
-		text = refusalText(lang)
-	}
-	switch in.Action {
-	case CardGaps:
-		out.Gaps = found
-		var parsed struct {
-			Gaps []struct {
-				Kind    string `json:"kind"`
-				Text    string `json:"text"`
-				Field   string `json:"field"`
-				Comment string `json:"comment"`
-				Element string `json:"element"`
-			} `json:"gaps"`
+	for i, g := range parsed.Gaps {
+		if i >= 8 {
+			break
 		}
-		if resp.Stop != StopRefusal && parseJSONObject(text, &parsed) == nil {
-			for i, g := range parsed.Gaps {
-				if i >= 8 {
-					break
-				}
-				gap := CardGap{Kind: g.Kind, Text: clip.Runes(strings.TrimSpace(g.Text), 400), Source: "model"}
-				if !slices.Contains([]string{GapField, GapRelation, GapQuestion, GapInconsistency, GapDescription}, gap.Kind) {
-					gap.Kind = GapInconsistency
-				}
-				if gap.Text == "" {
-					continue
-				}
-				// Ciò che il modello cita deve esistere: altrimenti la voce resta senza link.
-				if g.Field != "" {
-					if f := c.field(g.Field); f != nil {
-						gap.Field, gap.FieldName = f.Key, f.Name
-					} else if strings.EqualFold(g.Field, gapFieldDescription) {
-						gap.Field = gapFieldDescription
-					} else {
-						out.Unverified++
-					}
-				}
-				if g.Comment != "" {
-					if cm := c.comment(g.Comment); cm != nil {
-						gap.CommentID, gap.CommentBy = cm.id, cm.author
-					} else {
-						out.Unverified++
-					}
-				}
-				if g.Element != "" {
-					if r := c.refByKey(g.Element); r != nil {
-						gap.Ref = r
-					} else {
-						out.Unverified++
-					}
-				}
-				out.Gaps = append(out.Gaps, gap)
+		gap := CardGap{Kind: g.Kind, Text: clip.Runes(strings.TrimSpace(g.Text), 400), Source: "model"}
+		if !slices.Contains([]string{GapField, GapRelation, GapQuestion, GapInconsistency, GapDescription}, gap.Kind) {
+			gap.Kind = GapInconsistency
+		}
+		if gap.Text == "" {
+			continue
+		}
+		// Ciò che il modello cita deve esistere: altrimenti la voce resta senza link.
+		if g.Field != "" {
+			if f := c.field(g.Field); f != nil {
+				gap.Field, gap.FieldName = f.Key, f.Name
+			} else if strings.EqualFold(g.Field, gapFieldDescription) {
+				gap.Field = gapFieldDescription
+			} else {
+				out.Unverified++
 			}
-		} else if resp.Stop == StopRefusal {
-			out.Text = text
 		}
-		if out.Gaps == nil {
-			out.Gaps = []CardGap{}
+		if g.Comment != "" {
+			if cm := c.comment(g.Comment); cm != nil {
+				gap.CommentID, gap.CommentBy = cm.id, cm.author
+			} else {
+				out.Unverified++
+			}
 		}
-	case CardDraft:
-		if in.Draft == DraftReply && c.reporter != "" && !strings.HasPrefix(text, "@") && resp.Stop != StopRefusal {
-			text = "@" + c.reporter + " " + text
+		if g.Element != "" {
+			if r := c.refByKey(g.Element); r != nil {
+				gap.Ref = r
+			} else {
+				out.Unverified++
+			}
 		}
-		out.Text = text
-	default:
-		out.Text = text
+		out.Gaps = append(out.Gaps, gap)
 	}
-	out.Refs = append(out.Refs, citedCardRefs(out.Text, c.refs[1:])...)
-	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		var err error
-		out.Status, err = s.StatusFor(ctx, tx)
-		return err
-	})
-	return out, err
 }
 
 // citedCardRefs: gli elementi del contesto citati nel testo (per i link).
@@ -876,28 +916,61 @@ func (s *Service) Triage(ctx context.Context, tenantID string, actor engine.Acto
 		return nil, invalid("title", "ai.title_invalid", "scrivi un titolo di almeno 3 caratteri")
 	}
 	in.Description = clip.Runes(in.Description, 8000)
-	var (
-		target  *Target
-		masker  *Masker
-		dups    []*engine.Element
-		links   []*engine.Element
-		fields  []triageField
-		typName string
-	)
+	td, err := s.loadTriage(ctx, tenantID, actor, in)
+	if err != nil {
+		return nil, err
+	}
+	masker := td.masker
+	out := &TriageResult{Duplicates: []TriageDuplicate{}, Fields: []TriageField{}, Links: []TriageLink{}, Candidates: len(td.dups)}
+	user := triageUserPrompt(td, in)
+	system := fmt.Sprintf(cardSystem, langName(lang)) + "\n\n" + triageTask
+	// Duplicati e classificazione: risposta breve e strutturata, poco ragionamento.
+	resp, err := s.Call(ctx, td.target, Request{System: system, Messages: []Message{{Role: RoleUser, Text: user}}, MaxTokens: 1500,
+		Brief: true}, CallMeta{TenantID: tenantID, Actor: actor})
+	if err != nil {
+		return nil, err
+	}
+	var parsed triageParsed
+	if resp.Stop != StopRefusal && parseJSONObject(masker.Unmask(resp.Message.Text), &parsed) == nil {
+		applyTriageDuplicates(out, parsed, td.dups)
+		applyTriageFields(out, parsed, td.fields)
+		applyTriageLinks(out, parsed, td.links)
+	}
+	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		var err error
+		out.Status, err = s.StatusFor(ctx, tx)
+		return err
+	})
+	return out, err
+}
+
+// triageData è ciò che la lettura con i permessi della persona trova per la classificazione.
+type triageData struct {
+	target  *Target
+	masker  *Masker
+	dups    []*engine.Element
+	links   []*engine.Element
+	fields  []triageField
+	typName string
+}
+
+// loadTriage cerca i simili e i campi ammessi del tipo, in sola lettura.
+func (s *Service) loadTriage(ctx context.Context, tenantID string, actor engine.Actor, in TriageInput) (*triageData, error) {
+	td := &triageData{}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
 		var err error
-		if target, masker, err = s.cardTarget(ctx, tx, FeatureTriage); err != nil {
+		if td.target, td.masker, err = s.cardTarget(ctx, tx, FeatureTriage); err != nil {
 			return err
 		}
-		if typName, err = aisql.New(tx).ElementTypeName(ctx, in.Type); errors.Is(err, pgx.ErrNoRows) {
+		if td.typName, err = aisql.New(tx).ElementTypeName(ctx, in.Type); errors.Is(err, pgx.ErrNoRows) {
 			return invalid("type", "ai.type_invalid", "tipo di elemento sconosciuto")
 		} else if err != nil {
 			return err
 		}
-		if dups, err = s.similar(ctx, tx, actor, []string{in.Type}, in.Title, in.Description, 8); err != nil {
+		if td.dups, err = s.similar(ctx, tx, actor, []string{in.Type}, in.Title, in.Description, 8); err != nil {
 			return err
 		}
-		if links, err = s.similar(ctx, tx, actor, []string{"logical_asset"}, in.Title, in.Description, 8); err != nil {
+		if td.links, err = s.similar(ctx, tx, actor, []string{"logical_asset"}, in.Title, in.Description, 8); err != nil {
 			return err
 		}
 		tf, err := s.o.Tools.Engine.TypeFields(ctx, tx, in.Type)
@@ -905,30 +978,31 @@ func (s *Service) Triage(ctx context.Context, tenantID string, actor engine.Acto
 			return err
 		}
 		if in.Type == "business_request" {
-			fields = append(fields, triageField{key: "driver", name: "Motivazione principale (driver)", options: driverOptions})
+			td.fields = append(td.fields, triageField{key: "driver", name: "Motivazione principale (driver)", options: driverOptions})
 		}
 		for _, f := range tf {
 			if f.Archived || (f.DataType != "enum") || len(f.Options) == 0 {
 				continue
 			}
 			opts := slices.DeleteFunc(slices.Clone(f.Options), func(o engine.OptionView) bool { return o.Archived })
-			fields = append(fields, triageField{key: f.Key, name: f.Name, multi: f.Multi, options: opts})
+			td.fields = append(td.fields, triageField{key: f.Key, name: f.Name, multi: f.Multi, options: opts})
 		}
-		fields, err = formFields(in.Fields, fields)
+		td.fields, err = formFields(in.Fields, td.fields)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	out := &TriageResult{Duplicates: []TriageDuplicate{}, Fields: []TriageField{}, Links: []TriageLink{}, Candidates: len(dups)}
-	refOf := func(el *engine.Element) tools.Ref {
-		return tools.Ref{ID: el.ID, Key: el.Key, Title: el.Title, Type: el.TypeKey}
-	}
+	return td, nil
+}
+
+// triageUserPrompt compone i dati mascherati (nuovo elemento, simili, campi, collegamenti possibili).
+func triageUserPrompt(td *triageData, in TriageInput) string {
 	var sim, fl, ln strings.Builder
-	for _, el := range dups {
+	for _, el := range td.dups {
 		fmt.Fprintf(&sim, "- %s · %s · %s\n  %s\n", el.Key, el.State, clip.Runes(el.Title, 200), clip.Runes(strings.ReplaceAll(strings.TrimSpace(el.BodyText), "\n", " "), 300))
 	}
-	for _, f := range fields {
+	for _, f := range td.fields {
 		names := make([]string, 0, len(f.options))
 		for _, o := range f.options {
 			names = append(names, o.Name)
@@ -939,7 +1013,7 @@ func (s *Service) Triage(ctx context.Context, tenantID string, actor engine.Acto
 		}
 		fmt.Fprintf(&fl, "- %s · %s%s: %s\n", f.key, f.name, multi, strings.Join(names, ", "))
 	}
-	for _, el := range links {
+	for _, el := range td.links {
 		fmt.Fprintf(&ln, "- %s · %s · %s\n", el.Key, el.TypeName, clip.Runes(el.Title, 200))
 	}
 	or := func(b *strings.Builder) string {
@@ -948,96 +1022,103 @@ func (s *Service) Triage(ctx context.Context, tenantID string, actor engine.Acto
 		}
 		return b.String()
 	}
-	user := tools.Data("nuovo elemento", masker.Mask(fmt.Sprintf("tipo: %s (%s)\ntitolo: %s\ndescrizione:\n%s", typName, in.Type, in.Title, in.Description))) + "\n\n" +
+	masker := td.masker
+	return tools.Data("nuovo elemento", masker.Mask(fmt.Sprintf("tipo: %s (%s)\ntitolo: %s\ndescrizione:\n%s", td.typName, in.Type, in.Title, in.Description))) + "\n\n" +
 		tools.Data("similar", masker.Mask(or(&sim))) + "\n\n" + tools.Data("fields", masker.Mask(or(&fl))) + "\n\n" +
 		tools.Data("collegamenti possibili", masker.Mask(or(&ln)))
-	system := fmt.Sprintf(cardSystem, langName(lang)) + "\n\n" + triageTask
-	// Duplicati e classificazione: risposta breve e strutturata, poco ragionamento.
-	resp, err := s.Call(ctx, target, Request{System: system, Messages: []Message{{Role: RoleUser, Text: user}}, MaxTokens: 1500,
-		Brief: true}, CallMeta{TenantID: tenantID, Actor: actor})
-	if err != nil {
-		return nil, err
-	}
-	var parsed struct {
-		Dups []struct {
-			Element string `json:"element"`
-			Reason  string `json:"reason"`
-		} `json:"duplicates"`
-		Fields []struct {
-			Field  string `json:"field"`
-			Value  any    `json:"value"`
-			Reason string `json:"reason"`
-		} `json:"fields"`
-		Links []struct {
-			Element string `json:"element"`
-			Reason  string `json:"reason"`
-		} `json:"links"`
-	}
-	if resp.Stop != StopRefusal && parseJSONObject(masker.Unmask(resp.Message.Text), &parsed) == nil {
-		find := func(list []*engine.Element, key string) *engine.Element {
-			for _, el := range list {
-				if strings.EqualFold(el.Key, strings.TrimSpace(key)) {
-					return el
-				}
-			}
-			return nil
-		}
-		for _, d := range parsed.Dups {
-			el := find(dups, d.Element)
-			if el == nil || slices.ContainsFunc(out.Duplicates, func(x TriageDuplicate) bool { return x.ID == el.ID }) {
-				out.Unverified++
-				continue
-			}
-			out.Duplicates = append(out.Duplicates, TriageDuplicate{Ref: refOf(el), State: el.State, Reason: clip.Runes(strings.TrimSpace(d.Reason), 300)})
-		}
-		for _, pf := range parsed.Fields {
-			i := slices.IndexFunc(fields, func(f triageField) bool { return strings.EqualFold(f.key, strings.TrimSpace(pf.Field)) })
-			if i < 0 || slices.ContainsFunc(out.Fields, func(x TriageField) bool { return x.Key == fields[i].key }) {
-				out.Unverified++
-				continue
-			}
-			f := fields[i]
-			var vals []string
-			switch v := pf.Value.(type) {
-			case string:
-				vals = []string{v}
-			case []any:
-				for _, x := range v {
-					vals = append(vals, fmt.Sprint(x))
-				}
-			}
-			var ids, names []string
-			for _, v := range vals {
-				j := slices.IndexFunc(f.options, func(o engine.OptionView) bool {
-					return strings.EqualFold(o.Name, strings.TrimSpace(v)) || strings.EqualFold(o.ID, strings.TrimSpace(v))
-				})
-				if j >= 0 && !slices.Contains(ids, f.options[j].ID) {
-					ids, names = append(ids, f.options[j].ID), append(names, f.options[j].Name)
-				}
-			}
-			if len(ids) == 0 {
-				out.Unverified++
-				continue
-			}
-			tfv := TriageField{Key: f.key, Name: f.name, Display: strings.Join(names, ", "), Reason: clip.Runes(strings.TrimSpace(pf.Reason), 300), Value: ids[0]}
-			if f.multi {
-				tfv.Value = ids
-			}
-			out.Fields = append(out.Fields, tfv)
-		}
-		for _, l := range parsed.Links {
-			el := find(links, l.Element)
-			if el == nil || slices.ContainsFunc(out.Links, func(x TriageLink) bool { return x.ID == el.ID }) {
-				out.Unverified++
-				continue
-			}
-			out.Links = append(out.Links, TriageLink{Ref: refOf(el), Reason: clip.Runes(strings.TrimSpace(l.Reason), 300)})
+}
+
+// triageParsed è la risposta JSON del modello alla classificazione.
+type triageParsed struct {
+	Dups []struct {
+		Element string `json:"element"`
+		Reason  string `json:"reason"`
+	} `json:"duplicates"`
+	Fields []struct {
+		Field  string `json:"field"`
+		Value  any    `json:"value"`
+		Reason string `json:"reason"`
+	} `json:"fields"`
+	Links []struct {
+		Element string `json:"element"`
+		Reason  string `json:"reason"`
+	} `json:"links"`
+}
+
+// triageRefOf è il riferimento a un elemento, per i link dell'interfaccia.
+func triageRefOf(el *engine.Element) tools.Ref {
+	return tools.Ref{ID: el.ID, Key: el.Key, Title: el.Title, Type: el.TypeKey}
+}
+
+// findTriageElement cerca per chiave (senza badare alle maiuscole) fra gli elementi letti.
+func findTriageElement(list []*engine.Element, key string) *engine.Element {
+	for _, el := range list {
+		if strings.EqualFold(el.Key, strings.TrimSpace(key)) {
+			return el
 		}
 	}
-	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		var err error
-		out.Status, err = s.StatusFor(ctx, tx)
-		return err
-	})
-	return out, err
+	return nil
+}
+
+// applyTriageDuplicates tiene solo i duplicati che il modello cita fra quelli che Regia ha trovato.
+func applyTriageDuplicates(out *TriageResult, parsed triageParsed, dups []*engine.Element) {
+	for _, d := range parsed.Dups {
+		el := findTriageElement(dups, d.Element)
+		if el == nil || slices.ContainsFunc(out.Duplicates, func(x TriageDuplicate) bool { return x.ID == el.ID }) {
+			out.Unverified++
+			continue
+		}
+		out.Duplicates = append(out.Duplicates, TriageDuplicate{Ref: triageRefOf(el), State: el.State, Reason: clip.Runes(strings.TrimSpace(d.Reason), 300)})
+	}
+}
+
+// applyTriageFields tiene solo i valori proposti che sono fra le opzioni ammesse del campo.
+func applyTriageFields(out *TriageResult, parsed triageParsed, fields []triageField) {
+	for _, pf := range parsed.Fields {
+		i := slices.IndexFunc(fields, func(f triageField) bool { return strings.EqualFold(f.key, strings.TrimSpace(pf.Field)) })
+		if i < 0 || slices.ContainsFunc(out.Fields, func(x TriageField) bool { return x.Key == fields[i].key }) {
+			out.Unverified++
+			continue
+		}
+		f := fields[i]
+		var vals []string
+		switch v := pf.Value.(type) {
+		case string:
+			vals = []string{v}
+		case []any:
+			for _, x := range v {
+				vals = append(vals, fmt.Sprint(x))
+			}
+		}
+		var ids, names []string
+		for _, v := range vals {
+			j := slices.IndexFunc(f.options, func(o engine.OptionView) bool {
+				return strings.EqualFold(o.Name, strings.TrimSpace(v)) || strings.EqualFold(o.ID, strings.TrimSpace(v))
+			})
+			if j >= 0 && !slices.Contains(ids, f.options[j].ID) {
+				ids, names = append(ids, f.options[j].ID), append(names, f.options[j].Name)
+			}
+		}
+		if len(ids) == 0 {
+			out.Unverified++
+			continue
+		}
+		tfv := TriageField{Key: f.key, Name: f.name, Display: strings.Join(names, ", "), Reason: clip.Runes(strings.TrimSpace(pf.Reason), 300), Value: ids[0]}
+		if f.multi {
+			tfv.Value = ids
+		}
+		out.Fields = append(out.Fields, tfv)
+	}
+}
+
+// applyTriageLinks tiene solo gli asset che il modello cita fra quelli che Regia ha trovato.
+func applyTriageLinks(out *TriageResult, parsed triageParsed, links []*engine.Element) {
+	for _, l := range parsed.Links {
+		el := findTriageElement(links, l.Element)
+		if el == nil || slices.ContainsFunc(out.Links, func(x TriageLink) bool { return x.ID == el.ID }) {
+			out.Unverified++
+			continue
+		}
+		out.Links = append(out.Links, TriageLink{Ref: triageRefOf(el), Reason: clip.Runes(strings.TrimSpace(l.Reason), 300)})
+	}
 }

@@ -160,94 +160,137 @@ func (s *Service) Questionnaire(ctx context.Context, tenantID string, actor engi
 		masker *Masker
 		srcs   []*qSource
 	)
-	add := func(x *qSource) {
-		x.alias = fmt.Sprintf("f%d", len(srcs)+1)
-		srcs = append(srcs, x)
-	}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
 		var err error
 		if target, masker, err = s.cardTarget(ctx, tx, FeatureQuestionnaire); err != nil {
 			return err
 		}
-		labels := map[string]string{}
-		for _, q := range qc.Questions {
-			labels[q.Key] = q.Label
-		}
-		// Risposte confermate.
-		for _, p := range qc.Past {
-			kind, where := "answer", "stessa applicazione "+p.AppKey
-			if p.Similar != "" {
-				kind, where = "similar", fmt.Sprintf("applicazione simile %s «%s» (%s)", p.AppKey, clip.Runes(p.AppTitle, 120), p.Similar)
-			}
-			out := ""
-			if p.Outcome != "" {
-				out = fmt.Sprintf(" con esito «%s»", p.Outcome)
-			}
-			add(&qSource{src: reviews.AISource{Kind: kind, Key: p.ReviewKey, Title: p.ReviewTitle, Question: p.SourceQuestion, Detail: p.AppKey},
-				question: p.Question, value: p.Value,
-				text: fmt.Sprintf("risposta confermata · %s · valutazione %s «%s» conclusa il %s%s · per la domanda %s · valore: %s",
-					where, p.ReviewKey, clip.Runes(p.ReviewTitle, 160), p.DecidedAt.Format(time.DateOnly), out, p.Question, clip.Runes(jsonText(p.Value), 1500))})
-		}
-		// Fatti del grafo.
-		for _, f := range qc.Facts {
-			vals := make([]string, 0, len(f.Values))
-			for _, v := range f.Values {
-				vals = append(vals, fmt.Sprint(v))
-			}
-			v := clip.Runes(strings.Join(vals, ", "), 400)
-			add(&qSource{src: reviews.AISource{Kind: "fact", Key: f.RefKey, Title: f.RefTitle, Detail: f.Name + ": " + v}, factKey: f.Key,
-				text: fmt.Sprintf("fatto del grafo · %s «%s» · %s (%s): %s", f.RefKey, clip.Runes(f.RefTitle, 120), f.Name, f.Key, v)})
-		}
-		// Pagine Knowledge collegate all'applicazione e alla richiesta.
-		if s.o.GRC.KB != nil {
-			seen := map[string]bool{}
-			refs := []string{qc.Request.Key}
-			if qc.App != nil {
-				refs = append([]string{qc.App.Key}, refs...)
-			}
-			for _, ref := range refs {
-				docs, err := s.o.GRC.KB.Documents(ctx, tx, actor, ref)
-				if err != nil {
-					continue // l'elemento non si legge: niente pagine
-				}
-				for _, d := range docs {
-					if seen[d.Key] || len(seen) >= qMaxPages {
-						continue
-					}
-					seen[d.Key] = true
-					body := ""
-					if el, err := s.o.Tools.Engine.Get(ctx, tx, actor, d.Key); err == nil {
-						body = clip.Runes(strings.TrimSpace(el.BodyText), qPageRunes)
-						qc.ElementIDs = append(qc.ElementIDs, el.ID)
-					}
-					add(&qSource{src: reviews.AISource{Kind: "page", Key: d.Key, Title: d.Title},
-						text: fmt.Sprintf("pagina Knowledge %s «%s»:\n  %s", d.Key, clip.Runes(d.Title, 160), strings.ReplaceAll(body, "\n", "\n  "))})
-				}
-			}
-		}
-		// Allegati della richiesta e della valutazione.
-		left := qAttachFiles
-		for _, ref := range []string{qc.Request.Key, qc.ReviewKey} {
-			if left <= 0 {
-				break
-			}
-			files, err := s.attachmentFiles(ctx, tx, actor, ref, left, qAttachTotal)
-			if err != nil {
-				return err
-			}
-			left -= len(files)
-			for _, f := range files {
-				add(&qSource{src: reviews.AISource{Kind: "attachment", Key: ref, Detail: f.Name},
-					text: fmt.Sprintf("allegato «%s» di %s:\n  %s", clip.Runes(f.Name, 120), ref, strings.ReplaceAll(f.Text, "\n", "\n  "))})
-			}
-		}
-		return nil
+		srcs, err = s.questionnaireSources(ctx, tx, actor, qc)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	out.Sources = len(srcs)
 
+	user := questionnaireUserPrompt(qc, srcs, masker)
+	system := fmt.Sprintf(questionnaireSystem, langName(lang)) + "\n\n" + questionnaireTask
+	ids := qc.ElementIDs
+	if len(ids) > 50 {
+		ids = ids[:50]
+	}
+	resp, err := s.Call(ctx, target, Request{System: system, Messages: []Message{{Role: RoleUser, Text: user}}, MaxTokens: 6000},
+		CallMeta{TenantID: tenantID, Actor: actor, ElementIDs: ids})
+	if err != nil {
+		return nil, err
+	}
+	var parsed questionnaireParsed
+	if resp.Stop != StopRefusal {
+		_ = parseJSONObject(resp.Message.Text, &parsed)
+	}
+	applyQuestionnaireAnswers(qc, parsed, srcs, masker, out)
+	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		var err error
+		out.Status, err = s.StatusFor(ctx, tx)
+		return err
+	})
+	return out, err
+}
+
+// questionnaireSources raccoglie, con i permessi della persona, le fonti numerate (f1, f2…): risposte
+// confermate, fatti del grafo, pagine Knowledge e allegati.
+func (s *Service) questionnaireSources(ctx context.Context, tx pgx.Tx, actor engine.Actor, qc *reviews.AIContext) ([]*qSource, error) {
+	var srcs []*qSource
+	add := func(x *qSource) {
+		x.alias = fmt.Sprintf("f%d", len(srcs)+1)
+		srcs = append(srcs, x)
+	}
+	pastSources(qc, add)
+	factSources(qc, add)
+	s.pageSources(ctx, tx, actor, qc, add)
+	// Allegati della richiesta e della valutazione.
+	left := qAttachFiles
+	for _, ref := range []string{qc.Request.Key, qc.ReviewKey} {
+		if left <= 0 {
+			break
+		}
+		files, err := s.attachmentFiles(ctx, tx, actor, ref, left, qAttachTotal)
+		if err != nil {
+			return nil, err
+		}
+		left -= len(files)
+		for _, f := range files {
+			add(&qSource{src: reviews.AISource{Kind: "attachment", Key: ref, Detail: f.Name},
+				text: fmt.Sprintf("allegato «%s» di %s:\n  %s", clip.Runes(f.Name, 120), ref, strings.ReplaceAll(f.Text, "\n", "\n  "))})
+		}
+	}
+	return srcs, nil
+}
+
+// pastSources aggiunge le risposte confermate di valutazioni concluse.
+func pastSources(qc *reviews.AIContext, add func(*qSource)) {
+	for _, p := range qc.Past {
+		kind, where := "answer", "stessa applicazione "+p.AppKey
+		if p.Similar != "" {
+			kind, where = "similar", fmt.Sprintf("applicazione simile %s «%s» (%s)", p.AppKey, clip.Runes(p.AppTitle, 120), p.Similar)
+		}
+		out := ""
+		if p.Outcome != "" {
+			out = fmt.Sprintf(" con esito «%s»", p.Outcome)
+		}
+		add(&qSource{src: reviews.AISource{Kind: kind, Key: p.ReviewKey, Title: p.ReviewTitle, Question: p.SourceQuestion, Detail: p.AppKey},
+			question: p.Question, value: p.Value,
+			text: fmt.Sprintf("risposta confermata · %s · valutazione %s «%s» conclusa il %s%s · per la domanda %s · valore: %s",
+				where, p.ReviewKey, clip.Runes(p.ReviewTitle, 160), p.DecidedAt.Format(time.DateOnly), out, p.Question, clip.Runes(jsonText(p.Value), 1500))})
+	}
+}
+
+// factSources aggiunge i fatti del grafo.
+func factSources(qc *reviews.AIContext, add func(*qSource)) {
+	for _, f := range qc.Facts {
+		vals := make([]string, 0, len(f.Values))
+		for _, v := range f.Values {
+			vals = append(vals, fmt.Sprint(v))
+		}
+		v := clip.Runes(strings.Join(vals, ", "), 400)
+		add(&qSource{src: reviews.AISource{Kind: "fact", Key: f.RefKey, Title: f.RefTitle, Detail: f.Name + ": " + v}, factKey: f.Key,
+			text: fmt.Sprintf("fatto del grafo · %s «%s» · %s (%s): %s", f.RefKey, clip.Runes(f.RefTitle, 120), f.Name, f.Key, v)})
+	}
+}
+
+// pageSources aggiunge le pagine Knowledge collegate all'applicazione e alla richiesta, e ne segna gli elementi in qc.
+func (s *Service) pageSources(ctx context.Context, tx pgx.Tx, actor engine.Actor, qc *reviews.AIContext, add func(*qSource)) {
+	if s.o.GRC.KB == nil {
+		return
+	}
+	seen := map[string]bool{}
+	refs := []string{qc.Request.Key}
+	if qc.App != nil {
+		refs = append([]string{qc.App.Key}, refs...)
+	}
+	for _, ref := range refs {
+		docs, err := s.o.GRC.KB.Documents(ctx, tx, actor, ref)
+		if err != nil {
+			continue // l'elemento non si legge: niente pagine
+		}
+		for _, d := range docs {
+			if seen[d.Key] || len(seen) >= qMaxPages {
+				continue
+			}
+			seen[d.Key] = true
+			body := ""
+			if el, err := s.o.Tools.Engine.Get(ctx, tx, actor, d.Key); err == nil {
+				body = clip.Runes(strings.TrimSpace(el.BodyText), qPageRunes)
+				qc.ElementIDs = append(qc.ElementIDs, el.ID)
+			}
+			add(&qSource{src: reviews.AISource{Kind: "page", Key: d.Key, Title: d.Title},
+				text: fmt.Sprintf("pagina Knowledge %s «%s»:\n  %s", d.Key, clip.Runes(d.Title, 160), strings.ReplaceAll(body, "\n", "\n  "))})
+		}
+	}
+}
+
+// questionnaireUserPrompt compone il questionario e le fonti, mascherati, nei limiti di lunghezza.
+func questionnaireUserPrompt(qc *reviews.AIContext, srcs []*qSource, masker *Masker) string {
 	var qb strings.Builder
 	fmt.Fprintf(&qb, "valutazione: %s · %s · modello «%s»\n", qc.ReviewKey, qc.TypeName, qc.TemplateName)
 	fmt.Fprintf(&qb, "richiesta: %s «%s»\n", qc.Request.Key, qc.Request.Title)
@@ -270,29 +313,22 @@ func (s *Service) Questionnaire(ctx context.Context, tenantID string, actor engi
 		}
 		sb.WriteString(line)
 	}
-	user := tools.Data("questionnaire", masker.Mask(qb.String())) + "\n\n" + tools.Data("sources", masker.Mask(sb.String()))
-	system := fmt.Sprintf(questionnaireSystem, langName(lang)) + "\n\n" + questionnaireTask
-	ids := qc.ElementIDs
-	if len(ids) > 50 {
-		ids = ids[:50]
-	}
-	resp, err := s.Call(ctx, target, Request{System: system, Messages: []Message{{Role: RoleUser, Text: user}}, MaxTokens: 6000},
-		CallMeta{TenantID: tenantID, Actor: actor, ElementIDs: ids})
-	if err != nil {
-		return nil, err
-	}
-	var parsed struct {
-		Answers []struct {
-			Question   string   `json:"question"`
-			Value      any      `json:"value"`
-			Sources    []string `json:"sources"`
-			Confidence string   `json:"confidence"`
-			Reason     string   `json:"reason"`
-		} `json:"answers"`
-	}
-	if resp.Stop != StopRefusal {
-		_ = parseJSONObject(resp.Message.Text, &parsed)
-	}
+	return tools.Data("questionnaire", masker.Mask(qb.String())) + "\n\n" + tools.Data("sources", masker.Mask(sb.String()))
+}
+
+// questionnaireParsed è la risposta JSON del modello al questionario.
+type questionnaireParsed struct {
+	Answers []struct {
+		Question   string   `json:"question"`
+		Value      any      `json:"value"`
+		Sources    []string `json:"sources"`
+		Confidence string   `json:"confidence"`
+		Reason     string   `json:"reason"`
+	} `json:"answers"`
+}
+
+// applyQuestionnaireAnswers tiene una proposta per domanda solo se ha un valore valido e fonti vere; le altre restano senza fonte.
+func applyQuestionnaireAnswers(qc *reviews.AIContext, parsed questionnaireParsed, srcs []*qSource, masker *Masker, out *QuestionnaireResult) {
 	byAlias := map[string]*qSource{}
 	for _, x := range srcs {
 		byAlias[x.alias] = x
@@ -338,12 +374,6 @@ func (s *Service) Questionnaire(ctx context.Context, tenantID string, actor engi
 		}
 		out.Items = append(out.Items, item)
 	}
-	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		var err error
-		out.Status, err = s.StatusFor(ctx, tx)
-		return err
-	})
-	return out, err
 }
 
 // unmaskValue toglie i segnaposto dai testi del valore proposto.

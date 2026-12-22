@@ -99,117 +99,29 @@ func prepareUpdate(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json
 	}
 	key := ref(el).Key
 	x.Phase, x.Comment = strings.TrimSpace(x.Phase), strings.TrimSpace(x.Comment)
-	if x.Title == nil && x.Body == nil && x.Assignee == nil && x.Manager == nil && len(x.Fields) == 0 && x.Phase == "" {
-		return nil, bad("indica che cosa cambiare: title, text, assignee, manager, fields o phase")
+	if err := checkUpdateInput(&x); err != nil {
+		return nil, err
 	}
-	if x.Title != nil && (strings.TrimSpace(*x.Title) == "" || utf8.RuneCountInString(*x.Title) > 500) {
-		return nil, bad("titolo vuoto o troppo lungo")
-	}
-	if x.Body != nil && utf8.RuneCountInString(*x.Body) > 20000 {
-		return nil, bad("testo troppo lungo")
-	}
-	if utf8.RuneCountInString(x.Comment) > 10000 {
-		return nil, bad("commento troppo lungo")
-	}
-	var defs []engine.FieldDef
-	loaded := false
-	loadDefs := func() ([]engine.FieldDef, error) {
-		if !loaded {
-			d, err := engine.TypeFieldDefs(ctx, tx, el.TypeID)
-			if err != nil {
-				return nil, err
-			}
-			defs, loaded = d, true
-		}
-		return defs, nil
-	}
+	p := &updatePrep{s: s, tx: tx, env: env, el: el, x: &x, key: key}
 
-	var what []string
 	if x.Title != nil {
-		what = append(what, fmt.Sprintf("titolo «%s»", clip.Ellipsis(*x.Title, 120)))
+		p.what = append(p.what, fmt.Sprintf("titolo «%s»", clip.Ellipsis(*x.Title, 120)))
 	}
 	if x.Body != nil {
-		what = append(what, "nuovo testo")
+		p.what = append(p.what, "nuovo testo")
 	}
 
 	// Persone: sul lavoro dei team e sulle richieste il responsabile è l'assegnatario; su
 	// progetti e programmi è il project (program) manager.
-	kind, err := assignKind(ctx, s, tx, el)
-	if err != nil {
+	if p.kind, err = assignKind(ctx, s, tx, el); err != nil {
 		return nil, err
 	}
-	role := managerRole(s, el)
-	if x.Manager != nil && role == "" && kind != "" {
-		if x.Assignee != nil && !strings.EqualFold(strings.TrimSpace(*x.Assignee), strings.TrimSpace(*x.Manager)) {
-			return nil, bad("su %s responsabile e assegnatario sono la stessa persona: indicane una sola", key)
-		}
-		x.Assignee, x.Manager = x.Manager, nil
-	}
-	if x.Assignee != nil {
-		if kind == "" {
-			if role != "" {
-				return nil, bad("%s è un %s: la persona che lo guida è il responsabile, usa «manager»", key, el.TypeName)
-			}
-			d, err := loadDefs()
-			if err != nil {
-				return nil, err
-			}
-			return nil, bad("%s (%s) non ha un assegnatario%s", key, el.TypeName, memberFieldsHint(d))
-		}
-		id, name := "", "nessuno"
-		if strings.TrimSpace(*x.Assignee) != "" {
-			if id, name, err = resolveMember(ctx, tx, env, *x.Assignee); err != nil {
-				return nil, err
-			}
-		}
-		if kind == assignPlanItem {
-			if ok, err := s.Projects.CanAssignItem(ctx, tx, env.Actor, el.ID); err != nil {
-				return nil, err
-			} else if !ok {
-				return nil, bad("non hai il permesso di cambiare l'assegnatario di %s", key)
-			}
-		}
-		x.Assignee = &id
-		what = append(what, "assegnatario: "+name+before(memberName(ctx, tx, sqlval.Deref(el.AssigneeID)), name))
-	}
-	if x.Manager != nil {
-		if role == "" {
-			d, err := loadDefs()
-			if err != nil {
-				return nil, err
-			}
-			return nil, bad("%s (%s) non ha un responsabile da cambiare%s", key, el.TypeName, memberFieldsHint(d))
-		}
-		if strings.TrimSpace(*x.Manager) == "" {
-			return nil, bad("il responsabile di %s è obbligatorio: indica una persona", key)
-		}
-		if ok, err := s.Projects.CanSetManager(ctx, tx, env.Actor, el); err != nil {
-			return nil, err
-		} else if !ok {
-			return nil, bad("non hai il permesso di cambiare il responsabile di %s", key)
-		}
-		id, name, err := resolveMember(ctx, tx, env, *x.Manager)
-		if err != nil {
-			return nil, err
-		}
-		x.Manager = &id
-		what = append(what, "responsabile: "+name+before(currentManager(ctx, tx, el.ID, role), name))
-	}
-
-	if len(x.Fields) > 0 {
-		d, err := loadDefs()
-		if err != nil {
-			return nil, err
-		}
-		fields, labels, err := resolveFields(ctx, tx, env, el, d, x.Fields)
-		if err != nil {
-			return nil, err
-		}
-		x.Fields = fields
-		what = append(what, labels...)
+	p.role = managerRole(s, el)
+	if err := p.preparePeopleAndFields(ctx); err != nil {
+		return nil, err
 	}
 	// Il motore controlla senza scrivere permesso, valori e obbligatori, come farà alla conferma.
-	if x.Title != nil || x.Body != nil || len(x.Fields) > 0 || (x.Assignee != nil && kind == assignWork) {
+	if x.Title != nil || x.Body != nil || len(x.Fields) > 0 || (x.Assignee != nil && p.kind == assignWork) {
 		if err := s.Engine.CheckUpdate(ctx, tx, env.Actor, el, engine.UpdateInput{Version: el.Version, Fields: x.Fields}); err != nil {
 			return nil, engineInputError(err, key)
 		}
@@ -220,7 +132,7 @@ func prepareUpdate(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json
 		if err != nil {
 			return nil, err
 		}
-		what = append(what, label)
+		p.what = append(p.what, label)
 	} else if x.Comment != "" {
 		return nil, bad("il commento accompagna un passaggio di fase: per un commento e basta usa comment")
 	}
@@ -228,7 +140,158 @@ func prepareUpdate(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json
 	// La versione letta adesso: se l'elemento cambia prima della conferma, la proposta non si applica.
 	x.Element, x.Version = el.ID, el.Version
 	return &Result{Refs: []Ref{ref(el)}, Input: normalized(x),
-		Summary: fmt.Sprintf("Aggiornare %s: %s", key, strings.Join(what, "; "))}, nil
+		Summary: fmt.Sprintf("Aggiornare %s: %s", key, strings.Join(p.what, "; "))}, nil
+}
+
+// checkUpdateInput verifica che la proposta cambi qualcosa e che titolo, testo e commento siano di misura.
+func checkUpdateInput(x *updateIn) error {
+	if x.Title == nil && x.Body == nil && x.Assignee == nil && x.Manager == nil && len(x.Fields) == 0 && x.Phase == "" {
+		return bad("indica che cosa cambiare: title, text, assignee, manager, fields o phase")
+	}
+	if x.Title != nil && (strings.TrimSpace(*x.Title) == "" || utf8.RuneCountInString(*x.Title) > 500) {
+		return bad("titolo vuoto o troppo lungo")
+	}
+	if x.Body != nil && utf8.RuneCountInString(*x.Body) > 20000 {
+		return bad("testo troppo lungo")
+	}
+	if utf8.RuneCountInString(x.Comment) > 10000 {
+		return bad("commento troppo lungo")
+	}
+	return nil
+}
+
+// preparePeopleAndFields prepara assegnatario, responsabile e campi, nell'ordine in cui compaiono nel riepilogo.
+func (p *updatePrep) preparePeopleAndFields(ctx context.Context) error {
+	if err := p.mergeManagerIntoAssignee(); err != nil {
+		return err
+	}
+	if p.x.Assignee != nil {
+		if err := p.prepareAssignee(ctx); err != nil {
+			return err
+		}
+	}
+	if p.x.Manager != nil {
+		if err := p.prepareManager(ctx); err != nil {
+			return err
+		}
+	}
+	if len(p.x.Fields) > 0 {
+		return p.prepareFields(ctx)
+	}
+	return nil
+}
+
+// mergeManagerIntoAssignee: dove non c'è un responsabile ma un assegnatario, chi chiede «manager» intende l'assegnatario.
+func (p *updatePrep) mergeManagerIntoAssignee() error {
+	x := p.x
+	if x.Manager != nil && p.role == "" && p.kind != "" {
+		if x.Assignee != nil && !strings.EqualFold(strings.TrimSpace(*x.Assignee), strings.TrimSpace(*x.Manager)) {
+			return bad("su %s responsabile e assegnatario sono la stessa persona: indicane una sola", p.key)
+		}
+		x.Assignee, x.Manager = x.Manager, nil
+	}
+	return nil
+}
+
+// prepareFields risolve i campi indicati (valori e opzioni) e ne aggiunge le etichette al riepilogo.
+func (p *updatePrep) prepareFields(ctx context.Context) error {
+	d, err := p.loadDefs(ctx)
+	if err != nil {
+		return err
+	}
+	fields, labels, err := resolveFields(ctx, p.tx, p.env, p.el, d, p.x.Fields)
+	if err != nil {
+		return err
+	}
+	p.x.Fields = fields
+	p.what = append(p.what, labels...)
+	return nil
+}
+
+// updatePrep è lo stato della preparazione di una modifica: l'elemento, che cosa cambia e come si assegna.
+type updatePrep struct {
+	s      *Services
+	tx     pgx.Tx
+	env    Env
+	el     *engine.Element
+	x      *updateIn
+	key    string
+	kind   string
+	role   string
+	what   []string
+	defs   []engine.FieldDef
+	loaded bool
+}
+
+// loadDefs legge i campi del tipo una volta sola, solo se servono.
+func (p *updatePrep) loadDefs(ctx context.Context) ([]engine.FieldDef, error) {
+	if !p.loaded {
+		d, err := engine.TypeFieldDefs(ctx, p.tx, p.el.TypeID)
+		if err != nil {
+			return nil, err
+		}
+		p.defs, p.loaded = d, true
+	}
+	return p.defs, nil
+}
+
+// prepareAssignee risolve la persona indicata come assegnatario e controlla il permesso di cambiarlo.
+func (p *updatePrep) prepareAssignee(ctx context.Context) error {
+	x, el, key := p.x, p.el, p.key
+	if p.kind == "" {
+		if p.role != "" {
+			return bad("%s è un %s: la persona che lo guida è il responsabile, usa «manager»", key, el.TypeName)
+		}
+		d, err := p.loadDefs(ctx)
+		if err != nil {
+			return err
+		}
+		return bad("%s (%s) non ha un assegnatario%s", key, el.TypeName, memberFieldsHint(d))
+	}
+	id, name := "", "nessuno"
+	if strings.TrimSpace(*x.Assignee) != "" {
+		var err error
+		if id, name, err = resolveMember(ctx, p.tx, p.env, *x.Assignee); err != nil {
+			return err
+		}
+	}
+	if p.kind == assignPlanItem {
+		if ok, err := p.s.Projects.CanAssignItem(ctx, p.tx, p.env.Actor, el.ID); err != nil {
+			return err
+		} else if !ok {
+			return bad("non hai il permesso di cambiare l'assegnatario di %s", key)
+		}
+	}
+	x.Assignee = &id
+	p.what = append(p.what, "assegnatario: "+name+before(memberName(ctx, p.tx, sqlval.Deref(el.AssigneeID)), name))
+	return nil
+}
+
+// prepareManager risolve la persona indicata come responsabile e controlla il permesso di cambiarlo.
+func (p *updatePrep) prepareManager(ctx context.Context) error {
+	x, el, key := p.x, p.el, p.key
+	if p.role == "" {
+		d, err := p.loadDefs(ctx)
+		if err != nil {
+			return err
+		}
+		return bad("%s (%s) non ha un responsabile da cambiare%s", key, el.TypeName, memberFieldsHint(d))
+	}
+	if strings.TrimSpace(*x.Manager) == "" {
+		return bad("il responsabile di %s è obbligatorio: indica una persona", key)
+	}
+	if ok, err := p.s.Projects.CanSetManager(ctx, p.tx, p.env.Actor, el); err != nil {
+		return err
+	} else if !ok {
+		return bad("non hai il permesso di cambiare il responsabile di %s", key)
+	}
+	id, name, err := resolveMember(ctx, p.tx, p.env, *x.Manager)
+	if err != nil {
+		return err
+	}
+	x.Manager = &id
+	p.what = append(p.what, "responsabile: "+name+before(currentManager(ctx, p.tx, el.ID, p.role), name))
+	return nil
 }
 
 // checkPhase trova il passaggio verso la fase indicata fra quelli che la persona può avviare.
@@ -298,24 +361,8 @@ func applyUpdate(ctx context.Context, s *Services, env Env, in json.RawMessage) 
 			}
 		}
 		if x.Assignee != nil {
-			kind, err := assignKind(ctx, s, tx, el)
-			if err != nil {
+			if err := applyAssignee(ctx, s, tx, env, el, *x.Assignee); err != nil {
 				return err
-			}
-			switch kind {
-			case assignPlanItem:
-				if _, err := s.Projects.UpdateItem(ctx, tx, env.Actor, el.ID, projects.ItemPatch{AssigneeID: x.Assignee}); err != nil {
-					return err
-				}
-			case assignWork:
-				if err := s.Engine.CheckUpdate(ctx, tx, env.Actor, el, engine.UpdateInput{}); err != nil {
-					return err
-				}
-				if _, err := s.Work.SetAssignee(ctx, tx, env.Actor, el.ID, *x.Assignee, 0); err != nil {
-					return err
-				}
-			default:
-				return bad("%s non ha un assegnatario", ref(el).Key)
 			}
 		}
 		if x.Manager != nil {
@@ -339,6 +386,30 @@ func applyUpdate(ctx context.Context, s *Services, env Env, in json.RawMessage) 
 	}
 	r := ref(el)
 	return &Result{Refs: []Ref{r}, Data: r, Summary: "Aggiornato " + r.Key}, nil
+}
+
+// applyAssignee cambia l'assegnatario nel modo che l'elemento prevede (voce di piano o lavoro dei team), con i permessi della persona.
+func applyAssignee(ctx context.Context, s *Services, tx pgx.Tx, env Env, el *engine.Element, assignee string) error {
+	kind, err := assignKind(ctx, s, tx, el)
+	if err != nil {
+		return err
+	}
+	switch kind {
+	case assignPlanItem:
+		if _, err := s.Projects.UpdateItem(ctx, tx, env.Actor, el.ID, projects.ItemPatch{AssigneeID: &assignee}); err != nil {
+			return err
+		}
+	case assignWork:
+		if err := s.Engine.CheckUpdate(ctx, tx, env.Actor, el, engine.UpdateInput{}); err != nil {
+			return err
+		}
+		if _, err := s.Work.SetAssignee(ctx, tx, env.Actor, el.ID, assignee, 0); err != nil {
+			return err
+		}
+	default:
+		return bad("%s non ha un assegnatario", ref(el).Key)
+	}
+	return nil
 }
 
 // engineInputError rende un rifiuto del motore leggibile dal modello, che può correggersi.

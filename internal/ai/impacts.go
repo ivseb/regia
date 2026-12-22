@@ -15,6 +15,7 @@ import (
 	"regia/internal/ai/internal/aisql"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
+	"regia/internal/modules/architecture"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -269,70 +270,124 @@ func (s *Service) proposeImpacts(ctx context.Context, tenantID string, actor eng
 // impactsContext legge le fonti con i permessi della persona e scrive il messaggio per il modello.
 func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, o *impOutcome, backtest bool, masker *Masker) (string, *impFacts, []string, error) {
 	req := o.request
-	f := &impFacts{apps: map[string]*impApp{}, byRef: map[string]*impApp{}, impacted: map[string]bool{}, asset: map[string][]string{}, similar: map[string][]string{}}
-	ids := []string{req.ID}
+	r := &impactsReader{s: s, tx: tx, actor: actor, o: o, backtest: backtest, q: aisql.New(tx), req: req,
+		f:   &impFacts{apps: map[string]*impApp{}, byRef: map[string]*impApp{}, impacted: map[string]bool{}, asset: map[string][]string{}, similar: map[string][]string{}},
+		ids: []string{req.ID}}
 	o.keys = map[string]string{}
 
 	// Impatti della richiesta: esclusi (o, nella prova, la verità del confronto).
-	q := aisql.New(tx)
-	impacted, err := q.RequestImpactApplications(ctx, req.ID)
-	if err != nil {
+	if err := r.readImpacted(ctx); err != nil {
 		return "", nil, nil, err
-	}
-	for _, r := range impacted {
-		if !backtest {
-			f.impacted[r.ApplicationID] = true
-		} else if !r.Cancelled && !slices.Contains(o.truth, r.ApplicationID) {
-			o.truth = append(o.truth, r.ApplicationID)
-		}
 	}
 
 	// Unità e richiedente.
-	unit, _ := q.RequestingUnitName(ctx, req.ID)
-	rq, _ := q.RequestRequester(ctx, req.ID)
-	requesterID := rq.ID
+	unit, _ := r.q.RequestingUnitName(ctx, req.ID)
+	rq, _ := r.q.RequestRequester(ctx, req.ID)
 
 	// Catalogo: applicazioni non dismesse che la persona può leggere.
-	all, err := s.o.Tools.Arch.Applications(ctx, tx, "")
+	catalog, all, err := r.readCatalog(ctx)
 	if err != nil {
 		return "", nil, nil, err
+	}
+	if err := r.readCatalogLinks(ctx, catalog); err != nil {
+		return "", nil, nil, err
+	}
+	ab, err := r.citedAssets(ctx)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	sb, err := r.similarRequests(ctx, unit, rq.ID)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	catalog = r.rankCatalog(catalog)
+	o.read.Catalog = len(catalog)
+	cb := r.catalogText(catalog)
+	ib := r.impactedText(all)
+	rb := impRequestText(req, unit, rq.DisplayName)
+
+	user := tools.Data("request", masker.Mask(rb)) + "\n\n" + tools.Data("cited_assets", masker.Mask(ab)) + "\n\n" +
+		tools.Data("already_impacted", masker.Mask(ib)) + "\n\n" + tools.Data("catalog", masker.Mask(cb)) + "\n\n" +
+		tools.Data("similar_requests", masker.Mask(sb))
+	return user, r.f, r.ids, nil
+}
+
+// impactsReader raccoglie le letture, con i permessi della persona, che servono al messaggio sugli impatti.
+type impactsReader struct {
+	s        *Service
+	tx       pgx.Tx
+	actor    engine.Actor
+	o        *impOutcome
+	backtest bool
+	q        *aisql.Queries
+	req      *engine.Element
+	f        *impFacts
+	ids      []string
+}
+
+// readImpacted legge gli impatti della richiesta: esclusi dal catalogo o, nella prova, la verità del confronto.
+func (r *impactsReader) readImpacted(ctx context.Context) error {
+	impacted, err := r.q.RequestImpactApplications(ctx, r.req.ID)
+	if err != nil {
+		return err
+	}
+	for _, x := range impacted {
+		if !r.backtest {
+			r.f.impacted[x.ApplicationID] = true
+		} else if !x.Cancelled && !slices.Contains(r.o.truth, x.ApplicationID) {
+			r.o.truth = append(r.o.truth, x.ApplicationID)
+		}
+	}
+	return nil
+}
+
+// readCatalog legge le applicazioni non dismesse che la persona può leggere; restituisce anche l'elenco intero.
+func (r *impactsReader) readCatalog(ctx context.Context) ([]*impApp, []architecture.Application, error) {
+	all, err := r.s.o.Tools.Arch.Applications(ctx, r.tx, "")
+	if err != nil {
+		return nil, nil, err
 	}
 	var catalog []*impApp
 	for _, a := range all {
 		if a.StateCategory == "done" || a.StateCategory == "cancelled" {
 			continue
 		}
-		if ok, err := s.o.Tools.Engine.CanRead(ctx, tx, actor, a.ID); err != nil {
-			return "", nil, nil, err
+		if ok, err := r.s.o.Tools.Engine.CanRead(ctx, r.tx, r.actor, a.ID); err != nil {
+			return nil, nil, err
 		} else if !ok {
 			continue
 		}
 		x := &impApp{id: a.ID, key: a.Key, name: a.Name, desc: strings.TrimSpace(a.Description), code: a.Code, team: a.Team, crit: a.Criticality}
-		f.apps[a.ID] = x
-		f.byRef[strings.ToLower(a.Key)] = x
+		r.f.apps[a.ID] = x
+		r.f.byRef[strings.ToLower(a.Key)] = x
 		if a.Code != nil && *a.Code != "" {
-			f.byRef[strings.ToLower(*a.Code)] = x
+			r.f.byRef[strings.ToLower(*a.Code)] = x
 		}
-		o.keys[a.ID] = a.Key
+		r.o.keys[a.ID] = a.Key
 		catalog = append(catalog, x)
 	}
+	return catalog, all, nil
+}
+
+// readCatalogLinks legge capability e dipendenze fra le applicazioni del catalogo.
+func (r *impactsReader) readCatalogLinks(ctx context.Context, catalog []*impApp) error {
+	f := r.f
 	appIDs := make([]string, 0, len(catalog))
 	for _, x := range catalog {
 		appIDs = append(appIDs, x.id)
 	}
-	// Capability e dipendenze fra le applicazioni del catalogo.
-	caps, err := q.ApplicationCapabilities(ctx, appIDs)
+	caps, err := r.q.ApplicationCapabilities(ctx, appIDs)
 	if err != nil {
-		return "", nil, nil, err
+		return err
 	}
 	for _, c := range caps {
 		if a := f.apps[c.SourceID]; a != nil && len(a.caps) < 8 {
 			a.caps = append(a.caps, c.Title)
 		}
 	}
-	deps, err := q.ApplicationDependencies(ctx, appIDs)
+	deps, err := r.q.ApplicationDependencies(ctx, appIDs)
 	if err != nil {
-		return "", nil, nil, err
+		return err
 	}
 	for _, d := range deps {
 		a, b := f.apps[d.SourceID], f.apps[d.TargetID]
@@ -341,24 +396,28 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			b.users = append(b.users, d.SourceID)
 		}
 	}
+	return nil
+}
 
-	// Asset citati e applicazioni che li compongono o li usano.
+// citedAssets elenca gli asset citati dalla richiesta e le applicazioni che li compongono o li usano.
+func (r *impactsReader) citedAssets(ctx context.Context) (string, error) {
+	f := r.f
 	var ab strings.Builder
-	assets, err := q.RequestAssets(ctx, req.ID)
+	assets, err := r.q.RequestAssets(ctx, r.req.ID)
 	if err != nil {
-		return "", nil, nil, err
+		return "", err
 	}
 	for _, as := range assets {
-		if ok, err := s.o.Tools.Engine.CanRead(ctx, tx, actor, as.ID); err != nil {
-			return "", nil, nil, err
+		if ok, err := r.s.o.Tools.Engine.CanRead(ctx, r.tx, r.actor, as.ID); err != nil {
+			return "", err
 		} else if !ok {
 			continue
 		}
-		o.read.Assets++
-		ids = append(ids, as.ID)
-		comps, err := q.AssetComponents(ctx, as.ID)
+		r.o.read.Assets++
+		r.ids = append(r.ids, as.ID)
+		comps, err := r.q.AssetComponents(ctx, as.ID)
 		if err != nil {
-			return "", nil, nil, err
+			return "", err
 		}
 		var parts []string
 		for _, c := range comps {
@@ -382,35 +441,41 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if ab.Len() == 0 {
 		ab.WriteString("nessun asset citato\n")
 	}
+	return ab.String(), nil
+}
 
-	// Richieste simili del passato con impatti: per testo, stesso richiedente, stessa unità.
-	type simReq struct {
-		el  *engine.Element
-		why []string
-	}
+// simReq è una richiesta simile del passato con i motivi per cui lo è.
+type simReq struct {
+	el  *engine.Element
+	why []string
+}
+
+// collectSimilar trova le richieste simili con impatti: per testo, stesso richiedente, stessa unità.
+func (r *impactsReader) collectSimilar(ctx context.Context, unit, requesterID string) ([]*simReq, error) {
+	req := r.req
 	var sims []*simReq
 	byID := map[string]*simReq{}
 	addSim := func(el *engine.Element, why string) {
 		if el.ID == req.ID {
 			return
 		}
-		if r := byID[el.ID]; r != nil {
-			if !slices.Contains(r.why, why) {
-				r.why = append(r.why, why)
+		if x := byID[el.ID]; x != nil {
+			if !slices.Contains(x.why, why) {
+				x.why = append(x.why, why)
 			}
 			return
 		}
-		r := &simReq{el: el, why: []string{why}}
-		byID[el.ID] = r
-		sims = append(sims, r)
+		x := &simReq{el: el, why: []string{why}}
+		byID[el.ID] = x
+		sims = append(sims, x)
 	}
 	withImpacts := func(id string) bool {
-		ok, _ := q.RequestHasImpacts(ctx, id)
+		ok, _ := r.q.RequestHasImpacts(ctx, id)
 		return ok
 	}
-	texty, err := s.similar(ctx, tx, actor, []string{"business_request"}, req.Title, clip.Runes(req.BodyText, 2000), impSimilar+4)
+	texty, err := r.s.similar(ctx, r.tx, r.actor, []string{"business_request"}, req.Title, clip.Runes(req.BodyText, 2000), impSimilar+4)
 	if err != nil {
-		return "", nil, nil, err
+		return nil, err
 	}
 	for _, el := range texty {
 		if el.ID != req.ID && withImpacts(el.ID) {
@@ -419,7 +484,7 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	more := func(why string, found []string) error {
 		for _, id := range found {
-			el, err := s.o.Tools.Engine.Get(ctx, tx, actor, id)
+			el, err := r.s.o.Tools.Engine.Get(ctx, r.tx, r.actor, id)
 			if errors.Is(err, engine.ErrNotFound) || errors.Is(err, engine.ErrForbidden) {
 				continue
 			}
@@ -431,55 +496,69 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil
 	}
 	if requesterID != "" {
-		found, err := q.SimilarRequestsOfRequester(ctx, aisql.SimilarRequestsOfRequesterParams{MemberID: requesterID, RequestID: req.ID})
+		found, err := r.q.SimilarRequestsOfRequester(ctx, aisql.SimilarRequestsOfRequesterParams{MemberID: requesterID, RequestID: req.ID})
 		if err == nil {
 			err = more("stesso richiedente", found)
 		}
 		if err != nil {
-			return "", nil, nil, err
+			return nil, err
 		}
 	}
 	if unit != "" {
-		found, err := q.SimilarRequestsOfUnit(ctx, req.ID)
+		found, err := r.q.SimilarRequestsOfUnit(ctx, req.ID)
 		if err == nil {
 			err = more("stessa unità", found)
 		}
 		if err != nil {
-			return "", nil, nil, err
+			return nil, err
 		}
+	}
+	return sims, nil
+}
+
+// similarRequests descrive le richieste simili con i loro impatti e segna sulle applicazioni da quali provengono.
+func (r *impactsReader) similarRequests(ctx context.Context, unit, requesterID string) (string, error) {
+	f := r.f
+	sims, err := r.collectSimilar(ctx, unit, requesterID)
+	if err != nil {
+		return "", err
 	}
 	if len(sims) > impSimilar {
 		sims = sims[:impSimilar]
 	}
 	var sb strings.Builder
-	for _, r := range sims {
-		apps, err := q.SimilarRequestImpactApplications(ctx, r.el.ID)
+	for _, x := range sims {
+		apps, err := r.q.SimilarRequestImpactApplications(ctx, x.el.ID)
 		if err != nil {
-			return "", nil, nil, err
+			return "", err
 		}
 		var names []string
 		for _, id := range apps {
 			if a := f.apps[id]; a != nil {
 				names = append(names, a.key+" "+a.name)
-				if !slices.Contains(f.similar[id], r.el.Key) {
-					f.similar[id] = append(f.similar[id], r.el.Key)
+				if !slices.Contains(f.similar[id], x.el.Key) {
+					f.similar[id] = append(f.similar[id], x.el.Key)
 				}
 			}
 		}
 		if len(names) == 0 {
 			continue
 		}
-		o.read.Similar++
-		ids = append(ids, r.el.ID)
-		fmt.Fprintf(&sb, "- %s «%s» (%s) · fase: %s\n  %s\n  impatti: %s\n", r.el.Key, r.el.Title, strings.Join(r.why, ", "), r.el.State,
-			indent(clip.Runes(strings.TrimSpace(r.el.BodyText), impSimilarRunes)), strings.Join(names, "; "))
+		r.o.read.Similar++
+		r.ids = append(r.ids, x.el.ID)
+		fmt.Fprintf(&sb, "- %s «%s» (%s) · fase: %s\n  %s\n  impatti: %s\n", x.el.Key, x.el.Title, strings.Join(x.why, ", "), x.el.State,
+			indent(clip.Runes(strings.TrimSpace(x.el.BodyText), impSimilarRunes)), strings.Join(names, "; "))
 	}
 	if sb.Len() == 0 {
 		sb.WriteString("nessuna richiesta simile con impatti\n")
 	}
+	return sb.String(), nil
+}
 
-	// Catalogo: prima le applicazioni legate da asset, richieste simili e impatti, poi quelle con
-	// più parole in comune con la richiesta; al massimo impCatalog.
+// rankCatalog mette prima le applicazioni legate da asset, richieste simili e impatti, poi quelle con
+// più parole in comune con la richiesta; al massimo impCatalog, poi in ordine di nome.
+func (r *impactsReader) rankCatalog(catalog []*impApp) []*impApp {
+	f, req := r.f, r.req
 	words := strings.Fields(strings.ToLower(searchWords(req.Title+" "+req.BodyText, 20)))
 	for _, a := range catalog {
 		switch {
@@ -500,7 +579,12 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		catalog = catalog[:impCatalog]
 	}
 	sort.SliceStable(catalog, func(i, j int) bool { return catalog[i].name < catalog[j].name })
-	o.read.Catalog = len(catalog)
+	return catalog
+}
+
+// catalogText descrive le applicazioni del catalogo ridotto, con team, criticità, capability e dipendenze.
+func (r *impactsReader) catalogText(catalog []*impApp) string {
+	f := r.f
 	var cb strings.Builder
 	keysOf := func(list []string) string {
 		var out []string
@@ -539,31 +623,36 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if cb.Len() == 0 {
 		cb.WriteString("nessuna applicazione nel catalogo\n")
 	}
+	return cb.String()
+}
+
+// impactedText elenca le applicazioni già impattate dalla richiesta (e le conta).
+func (r *impactsReader) impactedText(all []architecture.Application) string {
 	var ib strings.Builder
 	for _, a := range all {
-		if x := f.apps[a.ID]; x != nil && f.impacted[a.ID] {
+		if x := r.f.apps[a.ID]; x != nil && r.f.impacted[a.ID] {
 			fmt.Fprintf(&ib, "- %s «%s»\n", x.key, x.name)
-			o.read.Impacted++
+			r.o.read.Impacted++
 		}
 	}
 	if ib.Len() == 0 {
 		ib.WriteString("nessuna\n")
 	}
+	return ib.String()
+}
 
+// impRequestText descrive la richiesta: chiave, fase, unità richiedente, richiedente e descrizione.
+func impRequestText(req *engine.Element, unit, requester string) string {
 	var rb strings.Builder
 	fmt.Fprintf(&rb, "richiesta: %s «%s» · fase: %s\n", req.Key, req.Title, req.State)
 	if unit != "" {
 		fmt.Fprintf(&rb, "unità richiedente: %s\n", unit)
 	}
-	if rq.DisplayName != "" {
-		fmt.Fprintf(&rb, "richiedente: %s\n", rq.DisplayName)
+	if requester != "" {
+		fmt.Fprintf(&rb, "richiedente: %s\n", requester)
 	}
 	fmt.Fprintf(&rb, "descrizione:\n  %s\n", indent(clip.Runes(strings.TrimSpace(req.BodyText), impBodyRunes)))
-
-	user := tools.Data("request", masker.Mask(rb.String())) + "\n\n" + tools.Data("cited_assets", masker.Mask(ab.String())) + "\n\n" +
-		tools.Data("already_impacted", masker.Mask(ib.String())) + "\n\n" + tools.Data("catalog", masker.Mask(cb.String())) + "\n\n" +
-		tools.Data("similar_requests", masker.Mask(sb.String()))
-	return user, f, ids, nil
+	return rb.String()
 }
 
 // checkImpacts tiene solo le applicazioni del catalogo, non già impattate, non già in una proposta
@@ -571,54 +660,7 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 // o una richiesta simile che la indicano. Un'applicazione con le sole dipendenze come fonte si
 // scarta; al massimo max. Restituisce anche le voci scartate con il motivo.
 func checkImpacts(raw []impRaw, f *impFacts, m *Masker, max int) ([]ImpactProposal, []Skipped) {
-	type cand struct {
-		n       int
-		app     *impApp
-		r       impRaw
-		sources []ImpactSource
-		deps    bool
-	}
-	var cands []*cand
-	var skipped []Skipped
-	seen := map[string]bool{}
-	for n, r := range raw {
-		name := strings.TrimSpace(m.Unmask(r.Application))
-		a := f.byRef[strings.ToLower(name)]
-		reason := ""
-		switch {
-		case a == nil:
-			reason = SkipUnknownApp
-		case f.impacted[a.id]:
-			reason = SkipImpacted
-		case f.proposed[a.id] || seen[a.id]:
-			reason = SkipDuplicate
-		}
-		if reason != "" {
-			skipped = append(skipped, Skipped{Item: n + 1, Title: clip.Runes(name, 200), Reason: reason})
-			continue
-		}
-		seen[a.id] = true
-		c := &cand{n: n, app: a, r: r}
-		want := map[string]bool{}
-		for _, k := range r.Sources {
-			want[strings.ToLower(strings.TrimSpace(k))] = true
-		}
-		if want[ImpactSourceText] {
-			c.sources = append(c.sources, ImpactSource{Kind: ImpactSourceText})
-		}
-		// Asset e richieste simili si aggiungono quando Regia li trova, anche se il modello non li cita.
-		if v := f.asset[a.id]; len(v) > 0 {
-			c.sources = append(c.sources, ImpactSource{Kind: ImpactSourceAsset, Detail: strings.Join(v, ", ")})
-		}
-		if v := f.similar[a.id]; len(v) > 0 {
-			c.sources = append(c.sources, ImpactSource{Kind: ImpactSourceSimilar, Detail: strings.Join(v, ", ")})
-		}
-		if want[ImpactSourceCatalog] {
-			c.sources = append(c.sources, ImpactSource{Kind: ImpactSourceCatalog})
-		}
-		c.deps = want[ImpactSourceDeps]
-		cands = append(cands, c)
-	}
+	cands, skipped := screenImpacts(raw, f, m)
 	// Le dipendenze valgono solo verso un'applicazione impattata o proposta con un'altra fonte.
 	anchor := map[string]bool{}
 	for id := range f.impacted {
@@ -632,17 +674,7 @@ func checkImpacts(raw []impRaw, f *impFacts, m *Masker, max int) ([]ImpactPropos
 	out := []ImpactProposal{}
 	for _, c := range cands {
 		if c.deps {
-			var near []string
-			for _, id := range append(slices.Clone(c.app.deps), c.app.users...) {
-				if anchor[id] && id != c.app.id {
-					if a := f.apps[id]; a != nil && !slices.Contains(near, a.key) {
-						near = append(near, a.key)
-					}
-				}
-			}
-			if len(near) > 0 {
-				c.sources = append(c.sources, ImpactSource{Kind: ImpactSourceDeps, Detail: strings.Join(near, ", ")})
-			}
+			addDepsSource(c, f, anchor)
 		}
 		onlyDeps := c.deps && (len(c.sources) == 0 || (len(c.sources) == 1 && c.sources[0].Kind == ImpactSourceDeps))
 		if onlyDeps || len(out) >= max {
@@ -670,6 +702,76 @@ func checkImpacts(raw []impRaw, f *impFacts, m *Masker, max int) ([]ImpactPropos
 			ChangeKind: kind, Reason: clip.Runes(strings.TrimSpace(m.Unmask(c.r.Reason)), 1000), Confidence: conf, Sources: c.sources})
 	}
 	return out, skipped
+}
+
+// impCand è un'applicazione proposta dal modello che ha superato i primi controlli.
+type impCand struct {
+	n       int
+	app     *impApp
+	r       impRaw
+	sources []ImpactSource
+	deps    bool
+}
+
+// screenImpacts scarta le voci inesistenti, già impattate o ripetute e raccoglie le fonti verificabili delle altre.
+func screenImpacts(raw []impRaw, f *impFacts, m *Masker) ([]*impCand, []Skipped) {
+	var cands []*impCand
+	var skipped []Skipped
+	seen := map[string]bool{}
+	for n, r := range raw {
+		name := strings.TrimSpace(m.Unmask(r.Application))
+		a := f.byRef[strings.ToLower(name)]
+		reason := ""
+		switch {
+		case a == nil:
+			reason = SkipUnknownApp
+		case f.impacted[a.id]:
+			reason = SkipImpacted
+		case f.proposed[a.id] || seen[a.id]:
+			reason = SkipDuplicate
+		}
+		if reason != "" {
+			skipped = append(skipped, Skipped{Item: n + 1, Title: clip.Runes(name, 200), Reason: reason})
+			continue
+		}
+		seen[a.id] = true
+		c := &impCand{n: n, app: a, r: r}
+		want := map[string]bool{}
+		for _, k := range r.Sources {
+			want[strings.ToLower(strings.TrimSpace(k))] = true
+		}
+		if want[ImpactSourceText] {
+			c.sources = append(c.sources, ImpactSource{Kind: ImpactSourceText})
+		}
+		// Asset e richieste simili si aggiungono quando Regia li trova, anche se il modello non li cita.
+		if v := f.asset[a.id]; len(v) > 0 {
+			c.sources = append(c.sources, ImpactSource{Kind: ImpactSourceAsset, Detail: strings.Join(v, ", ")})
+		}
+		if v := f.similar[a.id]; len(v) > 0 {
+			c.sources = append(c.sources, ImpactSource{Kind: ImpactSourceSimilar, Detail: strings.Join(v, ", ")})
+		}
+		if want[ImpactSourceCatalog] {
+			c.sources = append(c.sources, ImpactSource{Kind: ImpactSourceCatalog})
+		}
+		c.deps = want[ImpactSourceDeps]
+		cands = append(cands, c)
+	}
+	return cands, skipped
+}
+
+// addDepsSource aggiunge la fonte «dipendenze» se l'applicazione è vicina a una impattata o proposta.
+func addDepsSource(c *impCand, f *impFacts, anchor map[string]bool) {
+	var near []string
+	for _, id := range append(slices.Clone(c.app.deps), c.app.users...) {
+		if anchor[id] && id != c.app.id {
+			if a := f.apps[id]; a != nil && !slices.Contains(near, a.key) {
+				near = append(near, a.key)
+			}
+		}
+	}
+	if len(near) > 0 {
+		c.sources = append(c.sources, ImpactSource{Kind: ImpactSourceDeps, Detail: strings.Join(near, ", ")})
+	}
 }
 
 // OpenImpacts sono le proposte ancora aperte della persona per una richiesta (riaprendo la scheda
@@ -827,6 +929,39 @@ func (s *Service) BacktestImpacts(ctx context.Context, tenantID string, actor en
 	if limit > impBacktestMax {
 		return nil, invalid("limit", "ai.backtest_limit", "al massimo 100 richieste per prova")
 	}
+	keys, err := s.backtestRequestIDs(ctx, tenantID, actor, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := &ImpactsBacktest{Rows: []ImpactsBacktestRow{}}
+	for _, id := range keys {
+		if ctx.Err() != nil {
+			out.Stopped = "cancelled"
+			break
+		}
+		o, err := s.proposeImpacts(ctx, tenantID, actor, lang, id, true)
+		if err != nil {
+			if s.addBacktestFailure(ctx, tenantID, id, err, out) {
+				break
+			}
+			continue
+		}
+		addBacktestResult(out, o)
+	}
+	if out.Truth > 0 {
+		v := float64(out.Found) / float64(out.Truth)
+		out.Recall = &v
+	}
+	if out.Proposed > 0 {
+		v := float64(out.Found) / float64(out.Proposed)
+		out.Precision = &v
+	}
+	out.Text = out.text()
+	return out, nil
+}
+
+// backtestRequestIDs sceglie le richieste con impatti che la persona legge, al massimo limit.
+func (s *Service) backtestRequestIDs(ctx context.Context, tenantID string, actor engine.Actor, limit int) ([]string, error) {
 	var keys []string
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
 		// Prima la funzione: senza modello la prova non parte.
@@ -849,74 +984,63 @@ func (s *Service) BacktestImpacts(ctx context.Context, tenantID string, actor en
 	if err != nil {
 		return nil, err
 	}
-	out := &ImpactsBacktest{Rows: []ImpactsBacktestRow{}}
-	for _, id := range keys {
-		if ctx.Err() != nil {
-			out.Stopped = "cancelled"
-			break
+	return keys, nil
+}
+
+// addBacktestFailure registra la riga di una richiesta fallita; true se la prova va fermata (budget o modello non disponibile).
+func (s *Service) addBacktestFailure(ctx context.Context, tenantID, id string, err error, out *ImpactsBacktest) bool {
+	row := ImpactsBacktestRow{Request: id, Error: errCode(err)}
+	_ = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		r, err := aisql.New(tx).ElementRefAndTitle(ctx, id)
+		// Se la richiesta non si legge, o non ha ancora un riferimento, la riga resta identificata dall'id.
+		if err == nil && r.Ref != nil {
+			row.Request, row.Title = *r.Ref, r.Title
 		}
-		o, err := s.proposeImpacts(ctx, tenantID, actor, lang, id, true)
-		if err != nil {
-			row := ImpactsBacktestRow{Request: id, Error: errCode(err)}
-			_ = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-				r, err := aisql.New(tx).ElementRefAndTitle(ctx, id)
-				// Se la richiesta non si legge, o non ha ancora un riferimento, la riga resta identificata dall'id.
-				if err == nil && r.Ref != nil {
-					row.Request, row.Title = *r.Ref, r.Title
-				}
-				return err
-			})
-			out.Rows = append(out.Rows, row)
-			out.WithErrors++
-			var ae *Error
-			if errors.As(err, &ae) && (ae.Code == ErrBudget.Code || ae.Code == ErrBudgetCall.Code || ae.Code == ErrDisabled.Code || ae.Code == ErrNotConfigured.Code) {
-				out.Stopped = ae.Code
-				break
-			}
-			continue
-		}
-		out.Model = o.model
-		row := ImpactsBacktestRow{Request: o.request.Key, Title: o.request.Title, CostUSD: o.cost,
-			Truth: []string{}, Proposed: []string{}, Found: []string{}, Missed: []string{}, Extra: []string{}}
-		proposed := map[string]bool{}
-		for _, p := range o.proposals {
-			proposed[p.ApplicationID] = true
-			row.Proposed = append(row.Proposed, p.ApplicationKey)
-			if slices.Contains(o.truth, p.ApplicationID) {
-				row.Found = append(row.Found, p.ApplicationKey)
-			} else {
-				row.Extra = append(row.Extra, p.ApplicationKey)
-			}
-		}
-		for _, id := range o.truth {
-			k := o.keys[id]
-			if k == "" {
-				k = "?" // applicazione che la persona non vede o dismessa
-			}
-			row.Truth = append(row.Truth, k)
-			if !proposed[id] {
-				row.Missed = append(row.Missed, k)
-			}
-		}
-		out.Requests++
-		out.Truth += len(row.Truth)
-		out.Proposed += len(row.Proposed)
-		out.Found += len(row.Found)
-		out.CostUSD += o.cost
-		out.InputTokens += o.in
-		out.OutputTokens += o.out
-		out.Rows = append(out.Rows, row)
+		return err
+	})
+	out.Rows = append(out.Rows, row)
+	out.WithErrors++
+	var ae *Error
+	if errors.As(err, &ae) && (ae.Code == ErrBudget.Code || ae.Code == ErrBudgetCall.Code || ae.Code == ErrDisabled.Code || ae.Code == ErrNotConfigured.Code) {
+		out.Stopped = ae.Code
+		return true
 	}
-	if out.Truth > 0 {
-		v := float64(out.Found) / float64(out.Truth)
-		out.Recall = &v
+	return false
+}
+
+// addBacktestResult confronta le proposte con gli impatti veri e somma i conteggi e il consumo.
+func addBacktestResult(out *ImpactsBacktest, o *impOutcome) {
+	out.Model = o.model
+	row := ImpactsBacktestRow{Request: o.request.Key, Title: o.request.Title, CostUSD: o.cost,
+		Truth: []string{}, Proposed: []string{}, Found: []string{}, Missed: []string{}, Extra: []string{}}
+	proposed := map[string]bool{}
+	for _, p := range o.proposals {
+		proposed[p.ApplicationID] = true
+		row.Proposed = append(row.Proposed, p.ApplicationKey)
+		if slices.Contains(o.truth, p.ApplicationID) {
+			row.Found = append(row.Found, p.ApplicationKey)
+		} else {
+			row.Extra = append(row.Extra, p.ApplicationKey)
+		}
 	}
-	if out.Proposed > 0 {
-		v := float64(out.Found) / float64(out.Proposed)
-		out.Precision = &v
+	for _, id := range o.truth {
+		k := o.keys[id]
+		if k == "" {
+			k = "?" // applicazione che la persona non vede o dismessa
+		}
+		row.Truth = append(row.Truth, k)
+		if !proposed[id] {
+			row.Missed = append(row.Missed, k)
+		}
 	}
-	out.Text = out.text()
-	return out, nil
+	out.Requests++
+	out.Truth += len(row.Truth)
+	out.Proposed += len(row.Proposed)
+	out.Found += len(row.Found)
+	out.CostUSD += o.cost
+	out.InputTokens += o.in
+	out.OutputTokens += o.out
+	out.Rows = append(out.Rows, row)
 }
 
 func errCode(err error) string {

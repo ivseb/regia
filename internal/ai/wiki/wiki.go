@@ -539,34 +539,13 @@ func AddShares(ctx context.Context, tx pgx.Tx, member, id string, members, group
 		return invalid("members", "wiki.share_empty", "scegli almeno una persona o un gruppo")
 	}
 	for _, m := range members {
-		if !uuidRe.MatchString(m) {
-			return invalid("members", "wiki.share_member_invalid", "persona inesistente o non attiva")
-		}
-		if m == member {
-			return invalid("members", "wiki.share_self", "la pagina è già tua: scegli altre persone")
-		}
-		who, err := q.MemberKindAndStatus(ctx, m)
-		kind, status := who.MemberType, who.Status
-		if errors.Is(err, pgx.ErrNoRows) || err == nil && status != "active" {
-			return invalid("members", "wiki.share_member_invalid", "persona inesistente o non attiva")
-		}
-		if err != nil {
+		if err := checkShareMember(ctx, q, member, m); err != nil {
 			return err
-		}
-		if kind == "requester" {
-			return invalid("members", "wiki.share_requester", "i richiedenti del portale non leggono la wiki: scegli chi lavora nell'organizzazione")
 		}
 	}
 	for _, g := range groups {
-		var ok bool
-		if uuidRe.MatchString(g) {
-			var err error
-			if ok, err = q.GroupExists(ctx, g); err != nil {
-				return err
-			}
-		}
-		if !ok {
-			return invalid("groups", "wiki.share_group_invalid", "gruppo inesistente")
+		if err := checkShareGroup(ctx, q, g); err != nil {
+			return err
 		}
 	}
 	for _, m := range members {
@@ -585,6 +564,43 @@ func AddShares(ctx context.Context, tx pgx.Tx, member, id string, members, group
 	}
 	if n > MaxShares {
 		return invalid("members", "wiki.share_too_many", "al massimo 100 persone e gruppi per pagina: usa un gruppo")
+	}
+	return nil
+}
+
+// checkShareMember verifica che la persona con cui si condivide esista, sia attiva, non sia chi condivide e non sia un richiedente del portale.
+func checkShareMember(ctx context.Context, q *wikisql.Queries, owner, m string) error {
+	if !uuidRe.MatchString(m) {
+		return invalid("members", "wiki.share_member_invalid", "persona inesistente o non attiva")
+	}
+	if m == owner {
+		return invalid("members", "wiki.share_self", "la pagina è già tua: scegli altre persone")
+	}
+	who, err := q.MemberKindAndStatus(ctx, m)
+	kind, status := who.MemberType, who.Status
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && status != "active" {
+		return invalid("members", "wiki.share_member_invalid", "persona inesistente o non attiva")
+	}
+	if err != nil {
+		return err
+	}
+	if kind == "requester" {
+		return invalid("members", "wiki.share_requester", "i richiedenti del portale non leggono la wiki: scegli chi lavora nell'organizzazione")
+	}
+	return nil
+}
+
+// checkShareGroup verifica che il gruppo con cui si condivide esista.
+func checkShareGroup(ctx context.Context, q *wikisql.Queries, g string) error {
+	var ok bool
+	if uuidRe.MatchString(g) {
+		var err error
+		if ok, err = q.GroupExists(ctx, g); err != nil {
+			return err
+		}
+	}
+	if !ok {
+		return invalid("groups", "wiki.share_group_invalid", "gruppo inesistente")
 	}
 	return nil
 }
