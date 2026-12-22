@@ -84,21 +84,8 @@ func (s *Service) SaveConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	if in.ChecklistTemplate != nil {
-		tpl = map[string][]string{}
-		for k, items := range *in.ChecklistTemplate {
-			if !slices.Contains(Kinds, k) {
-				return nil, engine.InvalidCode("validation.sectest.kind", "checklist_template", "il tipo di test è pentest, dast, code_review o audit")
-			}
-			clean := []string{}
-			for _, it := range items {
-				if it = strings.TrimSpace(it); it != "" {
-					clean = append(clean, clip.Runes(it, 500))
-				}
-			}
-			if len(clean) > 50 {
-				return nil, engine.TooLong("checklist_template", 50, "al massimo 50 voci per tipo")
-			}
-			tpl[k] = clean
+		if tpl, err = cleanChecklistTemplate(*in.ChecklistTemplate); err != nil {
+			return nil, err
 		}
 	}
 	if in.DueDaysBefore != nil {
@@ -119,21 +106,8 @@ func (s *Service) SaveConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	if in.Cadence != nil {
-		for _, r := range *in.Cadence {
-			if !slices.Contains(Kinds, r.Kind) || !slices.Contains(criticalities, r.Criticality) {
-				return nil, engine.InvalidCode("validation.sectest.cadence", "cadence", "tipo di test o criticità non validi")
-			}
-			if r.Months < 0 || r.Months > 120 {
-				return nil, engine.OutOfRange("cadence", 0, 120, "i mesi vanno da 0 a 120")
-			}
-		}
-		if err := q.ClearCadence(ctx); err != nil {
+		if err := saveCadence(ctx, q, *in.Cadence); err != nil {
 			return nil, err
-		}
-		for _, r := range *in.Cadence {
-			if err := q.SaveCadence(ctx, sectestsql.SaveCadenceParams{Kind: r.Kind, Criticality: r.Criticality, Months: int32(r.Months)}); err != nil {
-				return nil, err
-			}
 		}
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "sectest.config", EntityType: "sectest_settings",
@@ -141,6 +115,48 @@ func (s *Service) SaveConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	return s.Config(ctx, tx, actor)
+}
+
+// cleanChecklistTemplate ripulisce le voci per tipo di test e rifiuta tipi sconosciuti o troppe voci.
+func cleanChecklistTemplate(in map[string][]string) (map[string][]string, error) {
+	tpl := map[string][]string{}
+	for k, items := range in {
+		if !slices.Contains(Kinds, k) {
+			return nil, engine.InvalidCode("validation.sectest.kind", "checklist_template", "il tipo di test è pentest, dast, code_review o audit")
+		}
+		clean := []string{}
+		for _, it := range items {
+			if it = strings.TrimSpace(it); it != "" {
+				clean = append(clean, clip.Runes(it, 500))
+			}
+		}
+		if len(clean) > 50 {
+			return nil, engine.TooLong("checklist_template", 50, "al massimo 50 voci per tipo")
+		}
+		tpl[k] = clean
+	}
+	return tpl, nil
+}
+
+// saveCadence valida tutte le righe prima di sostituire la cadenza, così un errore non lascia la tabella a metà.
+func saveCadence(ctx context.Context, q *sectestsql.Queries, rows []CadenceRow) error {
+	for _, r := range rows {
+		if !slices.Contains(Kinds, r.Kind) || !slices.Contains(criticalities, r.Criticality) {
+			return engine.InvalidCode("validation.sectest.cadence", "cadence", "tipo di test o criticità non validi")
+		}
+		if r.Months < 0 || r.Months > 120 {
+			return engine.OutOfRange("cadence", 0, 120, "i mesi vanno da 0 a 120")
+		}
+	}
+	if err := q.ClearCadence(ctx); err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if err := q.SaveCadence(ctx, sectestsql.SaveCadenceParams{Kind: r.Kind, Criticality: r.Criticality, Months: int32(r.Months)}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // DueItem è la scadenza di un tipo di test su un'applicazione.

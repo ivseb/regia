@@ -123,55 +123,17 @@ func (s *Server) elementRolesOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	keys := []string{}
-	required := map[string]bool{}
-	add := func(k ...string) {
-		for _, x := range k {
-			if x != "" && !slices.Contains(keys, x) {
-				keys = append(keys, x)
-			}
-		}
-	}
-	// Progetto: i ruoli delle impostazioni dei progetti, con gli obbligatori.
-	if el.TypeKey == projects.TypeProject {
-		projectRoles, err := engine.ProjectRoles(ctx, tx)
-		if err != nil {
-			return nil, err
-		}
-		for _, pr := range projectRoles {
-			add(pr.Key)
-			required[pr.Key] = pr.Required
-		}
-	}
-	if el.TypeKey == projects.TypeProgram {
-		required[projects.RoleProgramManager] = true
-	}
-	add(typeRoles[el.TypeKey]...)
-	// I ruoli che il processo cita: passaggi, regole che assegnano un ruolo, iter di approvazione.
-	if t, err := engine.LoadType(ctx, tx, el.TypeKey); err == nil && t.Workflow != nil {
-		for _, tr := range t.Workflow.Transitions {
-			add(tr.Roles...)
-		}
-		for _, r := range t.Workflow.Rules {
-			for _, a := range r.Actions {
-				if a.Kind == "assign_role" {
-					add(a.Role)
-				}
-			}
-		}
-	}
-	policyRoles, err := engine.ApprovalPolicyRoles(ctx, tx, el.TypeID)
+	keys, required, err := declaredRoleKeys(ctx, tx, el)
 	if err != nil {
 		return nil, err
 	}
-	add(policyRoles...)
 	declared := len(keys) > 0 // il tipo prevede dei ruoli, al di là di chi ne ha già uno
 	holders, err := engine.Stakeholders(ctx, tx, el.ID)
 	if err != nil {
 		return nil, err
 	}
 	for _, h := range holders {
-		add(h.Role)
+		keys = addRoleKeys(keys, h.Role)
 	}
 	// Nomi dei ruoli; quelli che l'organizzazione non ha si tralasciano.
 	all, err := engine.StakeholderRoleChoices(ctx, tx)
@@ -182,8 +144,75 @@ func (s *Server) elementRolesOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 	for _, r := range all {
 		names[r.Key] = r.Name
 	}
-	manager := projects.ManagerRole(el.TypeKey)
 	out := &ElementRoles{Roles: []RoleSlot{}, Others: []RoleChoice{}}
+	slots := buildRoleSlots(keys, required, names, holders, perm, projects.ManagerRole(el.TypeKey))
+	for _, slot := range dedupeRoleNames(slots) {
+		out.CanEdit = out.CanEdit || slot.CanEdit
+		out.Roles = append(out.Roles, slot)
+	}
+	if !declared {
+		if err = addOtherRoles(ctx, tx, el, perm, all, out); err != nil {
+			return nil, err
+		}
+	}
+	if out.Confidential, err = engine.IsConfidential(ctx, tx, el.ID); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// addRoleKeys accoda le chiavi non vuote che non ci sono ancora, mantenendo l'ordine.
+func addRoleKeys(keys []string, k ...string) []string {
+	for _, x := range k {
+		if x != "" && !slices.Contains(keys, x) {
+			keys = append(keys, x)
+		}
+	}
+	return keys
+}
+
+// declaredRoleKeys elenca i ruoli che il tipo e il suo processo prevedono, con quelli obbligatori.
+func declaredRoleKeys(ctx context.Context, tx pgx.Tx, el *engine.Element) ([]string, map[string]bool, error) {
+	keys := []string{}
+	required := map[string]bool{}
+	// Progetto: i ruoli delle impostazioni dei progetti, con gli obbligatori.
+	if el.TypeKey == projects.TypeProject {
+		projectRoles, err := engine.ProjectRoles(ctx, tx)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, pr := range projectRoles {
+			keys = addRoleKeys(keys, pr.Key)
+			required[pr.Key] = pr.Required
+		}
+	}
+	if el.TypeKey == projects.TypeProgram {
+		required[projects.RoleProgramManager] = true
+	}
+	keys = addRoleKeys(keys, typeRoles[el.TypeKey]...)
+	// I ruoli che il processo cita: passaggi, regole che assegnano un ruolo, iter di approvazione.
+	if t, err := engine.LoadType(ctx, tx, el.TypeKey); err == nil && t.Workflow != nil {
+		for _, tr := range t.Workflow.Transitions {
+			keys = addRoleKeys(keys, tr.Roles...)
+		}
+		for _, r := range t.Workflow.Rules {
+			for _, a := range r.Actions {
+				if a.Kind == "assign_role" {
+					keys = addRoleKeys(keys, a.Role)
+				}
+			}
+		}
+	}
+	policyRoles, err := engine.ApprovalPolicyRoles(ctx, tx, el.TypeID)
+	if err != nil {
+		return nil, nil, err
+	}
+	keys = addRoleKeys(keys, policyRoles...)
+	return keys, required, nil
+}
+
+// buildRoleSlots compone una casella per ogni ruolo noto all'organizzazione, con i suoi titolari e ciò che l'attore può fare.
+func buildRoleSlots(keys []string, required map[string]bool, names map[string]string, holders []engine.Stakeholder, perm rolePerm, manager string) []RoleSlot {
 	slots := []RoleSlot{}
 	for _, k := range keys {
 		name, ok := names[k]
@@ -199,36 +228,31 @@ func (s *Server) elementRolesOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		slots = append(slots, slot)
 	}
-	for _, slot := range dedupeRoleNames(slots) {
-		out.CanEdit = out.CanEdit || slot.CanEdit
-		out.Roles = append(out.Roles, slot)
+	return slots
+}
+
+// addOtherRoles aggiunge gli altri ruoli dell'organizzazione solo per un tipo creato dall'organizzazione che non ne prevede nessuno
+// (senza processo che li citi): altrimenti il menu offrirebbe i ruoli dei rischi, degli incidenti e delle
+// deroghe anche su una richiesta o su una story. Non dipende da out.CanEdit: senza
+// ruoli previsti quello resterebbe falso e il menu non si aprirebbe mai. Un nome compare una volta sola.
+func addOtherRoles(ctx context.Context, tx pgx.Tx, el *engine.Element, perm rolePerm, all []RoleChoice, out *ElementRoles) error {
+	custom, err := engine.IsCustomType(ctx, tx, el.TypeID)
+	if err != nil {
+		return err
 	}
-	// Gli altri ruoli dell'organizzazione solo per un tipo creato dall'organizzazione che non ne prevede nessuno
-	// (senza processo che li citi): altrimenti il menu offrirebbe i ruoli dei rischi, degli incidenti e delle
-	// deroghe anche su una richiesta o su una story. Non dipende da out.CanEdit: senza
-	// ruoli previsti quello resterebbe falso e il menu non si aprirebbe mai. Un nome compare una volta sola.
-	if !declared {
-		custom, err := engine.IsCustomType(ctx, tx, el.TypeID)
-		if err != nil {
-			return nil, err
-		}
-		seen := map[string]bool{}
-		for _, slot := range out.Roles {
-			seen[strings.ToLower(strings.TrimSpace(slot.Name))] = true
-		}
-		for _, r := range all {
-			n := strings.ToLower(strings.TrimSpace(r.Name))
-			if custom && perm.can(r.Key) && !seen[n] {
-				seen[n] = true
-				out.Others = append(out.Others, r)
-				out.CanEdit = true
-			}
+	seen := map[string]bool{}
+	for _, slot := range out.Roles {
+		seen[strings.ToLower(strings.TrimSpace(slot.Name))] = true
+	}
+	for _, r := range all {
+		n := strings.ToLower(strings.TrimSpace(r.Name))
+		if custom && perm.can(r.Key) && !seen[n] {
+			seen[n] = true
+			out.Others = append(out.Others, r)
+			out.CanEdit = true
 		}
 	}
-	if out.Confidential, err = engine.IsConfidential(ctx, tx, el.ID); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return nil
 }
 
 // dedupeRoleNames toglie i doppioni di nome (due moduli che chiamano «Compliance» due ruoli diversi):
@@ -283,17 +307,8 @@ func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p
 		if err != nil {
 			return nil, err
 		}
-		if (in.MemberID == "") == (in.GroupID == "") {
-			return nil, engine.InvalidCode("validation.stakeholder_holder", "member_id", "indica una persona o un gruppo")
-		}
-		if in.GroupID != "" {
-			ok, err := engine.GroupExists(ctx, tx, in.GroupID)
-			if err != nil {
-				return nil, err
-			}
-			if !ok {
-				return nil, engine.InvalidCode("validation.group_not_found", "group_id", "gruppo inesistente")
-			}
+		if err = checkStakeholderHolder(ctx, tx, in); err != nil {
+			return nil, err
 		}
 		perm, err := s.rolePermOf(ctx, tx, actor, el)
 		if err != nil {
@@ -313,33 +328,16 @@ func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p
 		replace := manager || in.Replace || perm.caps[role].Single
 		reason := ""
 		if replace {
-			// Chi perde il ruolo: i titolari che non sono quello nuovo.
-			lost, err := engine.RoleLosers(ctx, tx, el.ID, role, in.MemberID, in.GroupID)
-			if err != nil {
-				return nil, err
-			}
-			if reason, err = roleReasonOf(in.Reason, len(lost) > 0); err != nil {
+			if reason, err = stakeholderLossReason(ctx, tx, el, role, in); err != nil {
 				return nil, err
 			}
 		}
 		ctx = engine.WithRoleReason(ctx, reason)
 		payload := stakeholderAddAudit{Key: el.Key, Role: role, MemberID: in.MemberID, GroupID: in.GroupID, Replace: replace, Reason: reason}
-		if manager {
-			// Il PM passa dalla stessa funzione dello strumento AI (che scrive projects.manager nel registro);
-			// qui si aggiunge la voce dell'editor quando sostituisce qualcuno, con la motivazione.
-			if _, err := s.Projects.SetManager(ctx, tx, actor, el.ID, in.MemberID, 0); err != nil {
-				return nil, err
-			}
-			if err := s.docRolesChanged(ctx, tx, actor, el); err != nil {
-				return nil, err
-			}
-			if reason == "" {
-				return s.elementRolesOf(ctx, tx, actor, el)
-			}
-		} else if err := engine.SetStakeholder(ctx, tx, actor, el.ID, role, in.MemberID, in.GroupID, replace); err != nil {
+		if early, err := s.applyStakeholder(ctx, tx, actor, el, role, in, manager, replace, reason); err != nil {
 			return nil, err
-		} else if err := s.docRolesChanged(ctx, tx, actor, el); err != nil {
-			return nil, err
+		} else if early {
+			return s.elementRolesOf(ctx, tx, actor, el)
 		}
 		if el.TypeKey == requirements.TypeKey && role == requirements.RoleVerifier {
 			if err := requirements.AlignVerifier(ctx, tx, el.ID); err != nil {
@@ -352,6 +350,52 @@ func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p
 		}
 		return s.elementRolesOf(ctx, tx, actor, el)
 	})
+}
+
+// checkStakeholderHolder verifica che si indichi una persona oppure un gruppo esistente, non entrambi.
+func checkStakeholderHolder(ctx context.Context, tx pgx.Tx, in setStakeholderRequest) error {
+	if (in.MemberID == "") == (in.GroupID == "") {
+		return engine.InvalidCode("validation.stakeholder_holder", "member_id", "indica una persona o un gruppo")
+	}
+	if in.GroupID != "" {
+		ok, err := engine.GroupExists(ctx, tx, in.GroupID)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return engine.InvalidCode("validation.group_not_found", "group_id", "gruppo inesistente")
+		}
+	}
+	return nil
+}
+
+// stakeholderLossReason chiede la motivazione quando la sostituzione toglie il ruolo a qualcuno.
+func stakeholderLossReason(ctx context.Context, tx pgx.Tx, el *engine.Element, role string, in setStakeholderRequest) (string, error) {
+	// Chi perde il ruolo: i titolari che non sono quello nuovo.
+	lost, err := engine.RoleLosers(ctx, tx, el.ID, role, in.MemberID, in.GroupID)
+	if err != nil {
+		return "", err
+	}
+	return roleReasonOf(in.Reason, len(lost) > 0)
+}
+
+// applyStakeholder assegna il ruolo; early è vero quando il responsabile cambia senza sostituire nessuno e non c'è altro da registrare.
+func (s *Server) applyStakeholder(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, role string, in setStakeholderRequest, manager, replace bool, reason string) (early bool, err error) {
+	if manager {
+		// Il PM passa dalla stessa funzione dello strumento AI (che scrive projects.manager nel registro);
+		// qui si aggiunge la voce dell'editor quando sostituisce qualcuno, con la motivazione.
+		if _, err := s.Projects.SetManager(ctx, tx, actor, el.ID, in.MemberID, 0); err != nil {
+			return false, err
+		}
+		if err := s.docRolesChanged(ctx, tx, actor, el); err != nil {
+			return false, err
+		}
+		return reason == "", nil
+	}
+	if err := engine.SetStakeholder(ctx, tx, actor, el.ID, role, in.MemberID, in.GroupID, replace); err != nil {
+		return false, err
+	}
+	return false, s.docRolesChanged(ctx, tx, actor, el)
 }
 
 func (s *Server) removeElementStakeholder(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

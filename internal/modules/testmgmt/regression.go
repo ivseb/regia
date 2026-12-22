@@ -125,106 +125,148 @@ func (s *Service) RegressionCandidates(ctx context.Context, tx pgx.Tx, actor eng
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden
 	}
-	q := testsql.New(tx)
-	cands := map[string]*RegressionCandidate{}
-	get := func(id string) *RegressionCandidate {
-		c := cands[id]
-		if c == nil {
-			c = &RegressionCandidate{CaseID: id, Reasons: []RiskReason{}}
-			cands[id] = c
-		}
-		return c
+	g := &regressionGather{s: s, ctx: ctx, tx: tx, actor: actor, q: testsql.New(tx), cands: map[string]*RegressionCandidate{}, readable: map[string]bool{}}
+	if err := g.addChanged(in); err != nil {
+		return nil, err
 	}
-	readable := map[string]bool{}
-	canRead := func(id string) (bool, error) {
-		ok, seen := readable[id]
-		if seen {
-			return ok, nil
-		}
-		ok, err := s.eng.CanRead(ctx, tx, actor, id)
-		readable[id] = ok
-		return ok, err
+	if err := g.addTouchedFiles(in); err != nil {
+		return nil, err
 	}
+	if err := g.addApplicationCases(cycle, in); err != nil {
+		return nil, err
+	}
+	if len(g.cands) == 0 {
+		return []RegressionCandidate{}, nil
+	}
+	pool, err := g.livePool(cycle)
+	if err != nil {
+		return nil, err
+	}
+	if err := g.addRecentFailures(pool); err != nil {
+		return nil, err
+	}
+	if err := g.addOpenBugs(pool); err != nil {
+		return nil, err
+	}
+	return g.rank(pool), nil
+}
 
-	// 1. Elementi cambiati (e i loro genitori): i casi che li verificano.
-	changed := map[string]bool{}
-	for _, id := range in.Changed {
-		changed[id] = true
-	}
-	if len(in.Changed) > 0 {
-		hits, err := verifiers(ctx, tx, in.Changed, true)
-		if err != nil {
-			return nil, err
-		}
-		for caseID, els := range hits {
-			r := RiskReason{Kind: ReasonChanged, Points: riskChanged}
-			for _, el := range els {
-				if ok, err := canRead(el.id); err != nil {
-					return nil, err
-				} else if !ok {
-					continue
-				}
-				if r.Ref == "" {
-					r.Ref, r.Title = el.key, el.title
-				} else {
-					r.More++
-				}
-			}
-			if r.Ref != "" {
-				c := get(caseID)
-				c.Reasons = append(c.Reasons, r)
-			}
-		}
-	}
+// regressionGather raccoglie i candidati e i motivi che li portano, con la cache dei permessi di lettura.
+type regressionGather struct {
+	s        *Service
+	ctx      context.Context
+	tx       pgx.Tx
+	actor    engine.Actor
+	q        *testsql.Queries
+	cands    map[string]*RegressionCandidate
+	readable map[string]bool
+}
 
-	// 2. File cambiati adesso toccati in passato dai commit di altri elementi.
-	if len(in.Files) > 0 {
-		paths := make([]string, 0, len(in.Files))
-		for p := range in.Files {
-			paths = append(paths, p)
-		}
-		files, err := q.CommitFilesOfOthers(ctx, testsql.CommitFilesOfOthersParams{Paths: paths, Changed: nonNil(in.Changed), RowLimit: maxRegressionIDs})
-		if err != nil {
-			return nil, err
-		}
-		byElement := map[string][]string{}
-		for _, f := range files {
-			byElement[f.ElementID] = append(byElement[f.ElementID], f.Path)
-		}
-		ids := make([]string, 0, len(byElement))
-		for id := range byElement {
-			ids = append(ids, id)
-		}
-		hits, err := verifiers(ctx, tx, ids, false)
-		if err != nil {
-			return nil, err
-		}
-		for caseID, els := range hits {
-			files := map[string]bool{}
-			for _, el := range els {
-				for _, p := range byElement[el.id] {
-					files[p] = true
-				}
+// get dà il candidato del caso, creandolo al primo motivo.
+func (g *regressionGather) get(id string) *RegressionCandidate {
+	c := g.cands[id]
+	if c == nil {
+		c = &RegressionCandidate{CaseID: id, Reasons: []RiskReason{}}
+		g.cands[id] = c
+	}
+	return c
+}
+
+// canRead dice se l'attore legge l'elemento, ricordando la risposta.
+func (g *regressionGather) canRead(id string) (bool, error) {
+	ok, seen := g.readable[id]
+	if seen {
+		return ok, nil
+	}
+	ok, err := g.s.eng.CanRead(g.ctx, g.tx, g.actor, id)
+	g.readable[id] = ok
+	return ok, err
+}
+
+// addChanged: 1. elementi cambiati (e i loro genitori): i casi che li verificano.
+func (g *regressionGather) addChanged(in RegressionInput) error {
+	if len(in.Changed) == 0 {
+		return nil
+	}
+	hits, err := verifiers(g.ctx, g.tx, in.Changed, true)
+	if err != nil {
+		return err
+	}
+	for caseID, els := range hits {
+		r := RiskReason{Kind: ReasonChanged, Points: riskChanged}
+		for _, el := range els {
+			if ok, err := g.canRead(el.id); err != nil {
+				return err
+			} else if !ok {
+				continue
 			}
-			list := make([]string, 0, len(files))
-			for p := range files {
-				list = append(list, p)
+			if r.Ref == "" {
+				r.Ref, r.Title = el.key, el.title
+			} else {
+				r.More++
 			}
-			// Prima il file cambiato da più commit adesso.
-			sort.Slice(list, func(a, b int) bool {
-				if in.Files[list[a]] != in.Files[list[b]] {
-					return in.Files[list[a]] > in.Files[list[b]]
-				}
-				return list[a] < list[b]
-			})
-			if len(list) > 0 {
-				c := get(caseID)
-				c.Reasons = append(c.Reasons, RiskReason{Kind: ReasonFiles, Points: riskFiles, Path: list[0], More: len(list) - 1})
-			}
+		}
+		if r.Ref != "" {
+			c := g.get(caseID)
+			c.Reasons = append(c.Reasons, r)
 		}
 	}
+	return nil
+}
 
-	// 3. Casi dell'applicazione e delle dipendenti.
+// addTouchedFiles: 2. file cambiati adesso toccati in passato dai commit di altri elementi.
+func (g *regressionGather) addTouchedFiles(in RegressionInput) error {
+	if len(in.Files) == 0 {
+		return nil
+	}
+	paths := make([]string, 0, len(in.Files))
+	for p := range in.Files {
+		paths = append(paths, p)
+	}
+	files, err := g.q.CommitFilesOfOthers(g.ctx, testsql.CommitFilesOfOthersParams{Paths: paths, Changed: nonNil(in.Changed), RowLimit: maxRegressionIDs})
+	if err != nil {
+		return err
+	}
+	byElement := map[string][]string{}
+	for _, f := range files {
+		byElement[f.ElementID] = append(byElement[f.ElementID], f.Path)
+	}
+	ids := make([]string, 0, len(byElement))
+	for id := range byElement {
+		ids = append(ids, id)
+	}
+	hits, err := verifiers(g.ctx, g.tx, ids, false)
+	if err != nil {
+		return err
+	}
+	for caseID, els := range hits {
+		files := map[string]bool{}
+		for _, el := range els {
+			for _, p := range byElement[el.id] {
+				files[p] = true
+			}
+		}
+		list := make([]string, 0, len(files))
+		for p := range files {
+			list = append(list, p)
+		}
+		// Prima il file cambiato da più commit adesso.
+		sort.Slice(list, func(a, b int) bool {
+			if in.Files[list[a]] != in.Files[list[b]] {
+				return in.Files[list[a]] > in.Files[list[b]]
+			}
+			return list[a] < list[b]
+		})
+		if len(list) > 0 {
+			c := g.get(caseID)
+			c.Reasons = append(c.Reasons, RiskReason{Kind: ReasonFiles, Points: riskFiles, Path: list[0], More: len(list) - 1})
+		}
+	}
+	return nil
+}
+
+// addApplicationCases: 3. casi dell'applicazione del ciclo e delle dipendenti.
+func (g *regressionGather) addApplicationCases(cycle *CycleView, in RegressionInput) error {
 	apps := []string{}
 	dep := map[string]DependentApp{}
 	if cycle.Application != nil {
@@ -234,38 +276,39 @@ func (s *Service) RegressionCandidates(ctx context.Context, tx pgx.Tx, actor eng
 		apps = append(apps, d.ID)
 		dep[d.ID] = d
 	}
-	if len(apps) > 0 {
-		cases, err := q.CasesOfApplications(ctx, testsql.CasesOfApplicationsParams{Apps: apps, RowLimit: maxRegressionIDs})
-		if err != nil {
-			return nil, err
-		}
-		for _, row := range cases {
-			caseID, app := row.CaseID, row.ApplicationID
-			if d, ok := dep[app]; ok {
-				pts := riskDependent
-				if d.Level > 1 {
-					pts = riskDependentFr
-				}
-				c := get(caseID)
-				c.Reasons = append(c.Reasons, RiskReason{Kind: ReasonDependent, Points: pts, Ref: d.Key, Title: d.Name, Via: d.Via, Level: d.Level})
-			} else {
-				// Il caso dell'applicazione del ciclo entra fra i candidati, ma da solo questo
-				// segnale non basta: resta se ha anche un fallimento, un bug o un altro segnale.
-				c := get(caseID)
-				c.Reasons = append(c.Reasons, RiskReason{Kind: ReasonApplication, Points: riskApplication, Ref: cycle.Application.Key, Title: cycle.Application.Title})
+	if len(apps) == 0 {
+		return nil
+	}
+	cases, err := g.q.CasesOfApplications(g.ctx, testsql.CasesOfApplicationsParams{Apps: apps, RowLimit: maxRegressionIDs})
+	if err != nil {
+		return err
+	}
+	for _, row := range cases {
+		caseID, app := row.CaseID, row.ApplicationID
+		if d, ok := dep[app]; ok {
+			pts := riskDependent
+			if d.Level > 1 {
+				pts = riskDependentFr
 			}
+			c := g.get(caseID)
+			c.Reasons = append(c.Reasons, RiskReason{Kind: ReasonDependent, Points: pts, Ref: d.Key, Title: d.Name, Via: d.Via, Level: d.Level})
+		} else {
+			// Il caso dell'applicazione del ciclo entra fra i candidati, ma da solo questo
+			// segnale non basta: resta se ha anche un fallimento, un bug o un altro segnale.
+			c := g.get(caseID)
+			c.Reasons = append(c.Reasons, RiskReason{Kind: ReasonApplication, Points: riskApplication, Ref: cycle.Application.Key, Title: cycle.Application.Title})
 		}
 	}
-	if len(cands) == 0 {
-		return []RegressionCandidate{}, nil
-	}
+	return nil
+}
 
-	// Solo casi vivi, non obsoleti, non già nel ciclo e leggibili.
-	ids := make([]string, 0, len(cands))
-	for id := range cands {
+// livePool tiene solo i casi vivi, non obsoleti, non già nel ciclo e leggibili, e ne completa chiave e titolo.
+func (g *regressionGather) livePool(cycle *CycleView) ([]string, error) {
+	ids := make([]string, 0, len(g.cands))
+	for id := range g.cands {
 		ids = append(ids, id)
 	}
-	liveRows, err := q.LiveRegressionCases(ctx, testsql.LiveRegressionCasesParams{Ids: ids, CycleID: cycle.ID, CaseType: CaseType})
+	liveRows, err := g.q.LiveRegressionCases(g.ctx, testsql.LiveRegressionCasesParams{Ids: ids, CycleID: cycle.ID, CaseType: CaseType})
 	if err != nil {
 		return nil, err
 	}
@@ -275,37 +318,43 @@ func (s *Service) RegressionCandidates(ctx context.Context, tx pgx.Tx, actor eng
 	}
 	var pool []string
 	for _, b := range live {
-		if ok, err := canRead(b.id); err != nil {
+		if ok, err := g.canRead(b.id); err != nil {
 			return nil, err
 		} else if ok {
-			c := cands[b.id]
+			c := g.cands[b.id]
 			c.CaseKey, c.Title = b.key, b.title
 			pool = append(pool, b.id)
 		}
 	}
+	return pool, nil
+}
 
-	// 4. Ultimo esito concluso, se fallito o bloccato di recente.
-	since := s.now().Add(-failedLookback)
-	frows, err := q.LastConcludedRuns(ctx, pool)
+// addRecentFailures: 4. ultimo esito concluso, se fallito o bloccato di recente.
+func (g *regressionGather) addRecentFailures(pool []string) error {
+	since := g.s.now().Add(-failedLookback)
+	frows, err := g.q.LastConcludedRuns(g.ctx, pool)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, r := range frows {
 		if at := r.At; (r.Status == "failed" || r.Status == "blocked") && at != nil && at.After(since) {
 			t := at.UTC()
-			cands[r.TestCaseID].Reasons = append(cands[r.TestCaseID].Reasons, RiskReason{Kind: ReasonFailed, Points: riskFailed, At: &t})
+			g.cands[r.TestCaseID].Reasons = append(g.cands[r.TestCaseID].Reasons, RiskReason{Kind: ReasonFailed, Points: riskFailed, At: &t})
 		}
 	}
+	return nil
+}
 
-	// 5. Bug aperti verificati dal caso.
-	bugs, err := q.OpenBugsOfCases(ctx, testsql.OpenBugsOfCasesParams{Ids: pool, Relation: RelVerifies})
+// addOpenBugs: 5. bug aperti verificati dal caso.
+func (g *regressionGather) addOpenBugs(pool []string) error {
+	bugs, err := g.q.OpenBugsOfCases(g.ctx, testsql.OpenBugsOfCasesParams{Ids: pool, Relation: RelVerifies})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	bugReason := map[string]*RiskReason{}
 	for _, h := range bugs {
-		if ok, err := canRead(h.ID); err != nil {
-			return nil, err
+		if ok, err := g.canRead(h.ID); err != nil {
+			return err
 		} else if !ok {
 			continue
 		}
@@ -319,12 +368,16 @@ func (s *Service) RegressionCandidates(ctx context.Context, tx pgx.Tx, actor eng
 		r.Points = min(riskBugMax, r.Points+1)
 	}
 	for id, r := range bugReason {
-		cands[id].Reasons = append(cands[id].Reasons, *r)
+		g.cands[id].Reasons = append(g.cands[id].Reasons, *r)
 	}
+	return nil
+}
 
+// rank somma i punti, scarta chi ha solo il segnale dell'applicazione e ordina dal punteggio più alto.
+func (g *regressionGather) rank(pool []string) []RegressionCandidate {
 	out := []RegressionCandidate{}
 	for _, id := range pool {
-		c := cands[id]
+		c := g.cands[id]
 		strong := false
 		for _, r := range c.Reasons {
 			c.Score += r.Points
@@ -345,7 +398,7 @@ func (s *Service) RegressionCandidates(ctx context.Context, tx pgx.Tx, actor eng
 	if len(out) > MaxRegression {
 		out = out[:MaxRegression]
 	}
-	return out, nil
+	return out
 }
 
 func (s *Service) now() time.Time {

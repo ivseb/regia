@@ -436,6 +436,19 @@ func (in *BodyInput) normalize() error {
 	if in.ApprovalLimitCents != nil && *in.ApprovalLimitCents < 0 {
 		return engine.InvalidCode("validation.not_negative", "approval_limit_cents", "non può essere negativo")
 	}
+	voting := in.normalizeMembers()
+	if err := in.checkRanges(); err != nil {
+		return err
+	}
+	// Con i gruppi i votanti dipendono dai loro membri: il limite si controlla dopo la scrittura.
+	if in.Quorum != nil && in.Groups != nil && len(*in.Groups) == 0 && *in.Quorum > voting {
+		return engine.OutOfRange("quorum", 1, voting, "il quorum va da 1 al numero dei membri votanti (%d)", voting)
+	}
+	return nil
+}
+
+// normalizeMembers toglie i doppioni, aggiunge il presidente come membro votante e restituisce quanti votano.
+func (in *BodyInput) normalizeMembers() int {
 	seen := map[string]bool{}
 	var members []MemberInput
 	for _, m := range in.Members {
@@ -460,6 +473,11 @@ func (in *BodyInput) normalize() error {
 		}
 	}
 	in.Members = members
+	return voting
+}
+
+// checkRanges controlla i limiti numerici facoltativi dell'organo.
+func (in *BodyInput) checkRanges() error {
 	if in.SampleSize != nil && (*in.SampleSize < 0 || *in.SampleSize > 50) {
 		return engine.OutOfRange("sample_size", 0, 50, "il campione va da 0 a 50 elementi")
 	}
@@ -471,10 +489,6 @@ func (in *BodyInput) normalize() error {
 	}
 	if in.Quorum != nil && *in.Quorum < 1 {
 		return engine.InvalidCode("validation.governance.quorum_min", "quorum", "il quorum è almeno 1")
-	}
-	// Con i gruppi i votanti dipendono dai loro membri: il limite si controlla dopo la scrittura.
-	if in.Quorum != nil && in.Groups != nil && len(*in.Groups) == 0 && *in.Quorum > voting {
-		return engine.OutOfRange("quorum", 1, voting, "il quorum va da 1 al numero dei membri votanti (%d)", voting)
 	}
 	return nil
 }

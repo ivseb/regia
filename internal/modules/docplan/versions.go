@@ -142,27 +142,10 @@ func (s *Service) History(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([
 	return out, nil
 }
 
-// Preview confronta il piano indicato con quello in vigore. Non scrive niente.
-func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Package) (*Preview, error) {
-	if !actor.Has("tenant.admin") {
-		return nil, engine.ErrForbidden
-	}
-	cur, err := s.state(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
-	ver, err := s.currentVersion(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
-	out := &Preview{Changes: []Change{}, Version: ver}
-	byKey := map[string]Row{}
-	for _, r := range cur.Rows {
-		byKey[r.Key] = r
-	}
-	next := map[string]Row{}
-	var touched, order []string
-	for _, r := range in.Rows {
+// previewRows confronta le righe proposte con quelle in vigore: aggiunte e modifiche vanno in out; restituisce le righe nuove per chiave, quelle toccate e l'ordine proposto.
+func previewRows(out *Preview, byKey map[string]Row, rows []Row) (next map[string]Row, touched, order []string) {
+	next = map[string]Row{}
+	for _, r := range rows {
 		r.Key = strings.TrimSpace(strings.ToLower(r.Key))
 		if r.Key == "" {
 			out.Changes = append(out.Changes, Change{Code: "row_added", Params: map[string]any{"name": r.Name}})
@@ -182,9 +165,12 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 			touched = append(touched, r.Key)
 		}
 	}
-	// Le righe che mancano si archiviano (i documenti già nati restano).
-	var oldOrder []string
-	for _, r := range cur.Rows {
+	return next, touched, order
+}
+
+// previewRemoved elenca le righe in vigore che il pacchetto non ha più (si archiviano: i documenti già nati restano) e l'ordine di quelle attive.
+func previewRemoved(out *Preview, current []Row, next map[string]Row, touched []string) (newTouched, oldOrder []string) {
+	for _, r := range current {
 		if r.Archived {
 			continue
 		}
@@ -194,33 +180,63 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 			touched = append(touched, r.Key)
 		}
 	}
-	// L'ordine si confronta solo tra le righe che c'erano e restano.
-	keep := func(keys []string, a, b map[string]Row) []string {
-		var o []string
-		for _, k := range keys {
-			_, inA := a[k]
-			_, inB := b[k]
-			if inA && inB {
-				o = append(o, k)
-			}
+	return touched, oldOrder
+}
+
+// keepKeys tiene, nell'ordine dato, solo le chiavi presenti in entrambe le mappe.
+func keepKeys(keys []string, a, b map[string]Row) []string {
+	var o []string
+	for _, k := range keys {
+		_, inA := a[k]
+		_, inB := b[k]
+		if inA && inB {
+			o = append(o, k)
 		}
-		return o
 	}
-	if a, b := keep(oldOrder, byKey, next), keep(order, byKey, next); len(a) > 1 && !slices.Equal(a, b) {
+	return o
+}
+
+// previewSettings aggiunge le differenze tra le impostazioni in vigore e quelle proposte.
+func previewSettings(out *Preview, cur Settings, in *Settings) {
+	space := strings.ToUpper(strings.TrimSpace(in.SpaceKey))
+	if space != cur.SpaceKey {
+		out.Changes = append(out.Changes, Change{Code: "settings_changed", Params: map[string]any{"field": "space", "before": cur.SpaceKey, "after": space}})
+	}
+	gm := in.GateMode
+	if gm == "" {
+		gm = GateBlock
+	}
+	if gm != cur.GateMode {
+		out.Changes = append(out.Changes, Change{Code: "settings_changed", Params: map[string]any{"field": "gate", "before": cur.GateMode, "after": gm}})
+	}
+}
+
+// Preview confronta il piano indicato con quello in vigore. Non scrive niente.
+func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Package) (*Preview, error) {
+	if !actor.Has("tenant.admin") {
+		return nil, engine.ErrForbidden
+	}
+	cur, err := s.state(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	ver, err := s.currentVersion(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	out := &Preview{Changes: []Change{}, Version: ver}
+	byKey := map[string]Row{}
+	for _, r := range cur.Rows {
+		byKey[r.Key] = r
+	}
+	next, touched, order := previewRows(out, byKey, in.Rows)
+	touched, oldOrder := previewRemoved(out, cur.Rows, next, touched)
+	// L'ordine si confronta solo tra le righe che c'erano e restano.
+	if a, b := keepKeys(oldOrder, byKey, next), keepKeys(order, byKey, next); len(a) > 1 && !slices.Equal(a, b) {
 		out.Changes = append(out.Changes, Change{Code: "order_changed"})
 	}
 	if in.Settings != nil {
-		space := strings.ToUpper(strings.TrimSpace(in.Settings.SpaceKey))
-		if space != cur.Settings.SpaceKey {
-			out.Changes = append(out.Changes, Change{Code: "settings_changed", Params: map[string]any{"field": "space", "before": cur.Settings.SpaceKey, "after": space}})
-		}
-		gm := in.Settings.GateMode
-		if gm == "" {
-			gm = GateBlock
-		}
-		if gm != cur.Settings.GateMode {
-			out.Changes = append(out.Changes, Change{Code: "settings_changed", Params: map[string]any{"field": "gate", "before": cur.Settings.GateMode, "after": gm}})
-		}
+		previewSettings(out, cur.Settings, in.Settings)
 	}
 	if len(touched) > 0 {
 		n, err := docplansql.New(tx).CountExistingDocs(ctx, touched)

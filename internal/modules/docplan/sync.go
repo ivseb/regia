@@ -87,98 +87,151 @@ func (s *Service) Sync(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj 
 	if len(rows) == 0 && len(cur) == 0 {
 		return res, nil
 	}
-	act := sysActor(actor)
-	var facts engine.Facts
+	st := &syncState{ctx: ctx, tx: tx, act: sysActor(actor), proj: proj, res: res, cur: cur}
 	byKey := map[string]Row{}
 	for _, r := range rows {
 		byKey[r.Key] = r
 	}
-	space := ""
 	for _, r := range rows {
-		required := true
-		if r.Condition != "" {
-			cond, err := engine.ParseCondition(r.Condition)
-			if err != nil {
-				continue // una condizione rotta non toglie né aggiunge documenti
-			}
-			if facts == nil {
-				if facts, err = s.eng.ElementFacts(ctx, tx, proj); err != nil {
-					return nil, err
-				}
-			}
-			required = cond.Eval(facts)
-		}
-		d, has := cur[r.Key]
-		switch {
-		case required && !has:
-			if space == "" {
-				if space, err = s.spaceKey(ctx, tx); err != nil {
-					return nil, err
-				}
-			}
-			if space == "" {
-				res.NoSpace = true
-				continue
-			}
-			if facts == nil {
-				if facts, err = s.eng.ElementFacts(ctx, tx, proj); err != nil {
-					return nil, err
-				}
-			}
-			if err := s.createDoc(ctx, tx, act, proj, r, facts, space); err != nil {
-				return nil, err
-			}
-			res.Created++
-		case required && has && d.status == "cancelled" && d.noLonger:
-			if err := s.reactivate(ctx, tx, act, proj, r, d); err != nil {
-				return nil, err
-			}
-			res.Reactivated++
-		case required && has && d.status != "cancelled":
-			// Un documento nato quando il progetto non aveva ancora i ruoli riceve autore e approvatori appena ci sono.
-			if d.status != "accepted" {
-				if err := s.fillRoles(ctx, tx, act, proj, r, d); err != nil {
-					return nil, err
-				}
-			}
-			// Una fase aggiunta dopo: il documento prende la sua fase.
-			if err := docplansql.New(tx).SetDocPhase(ctx, docplansql.SetDocPhaseParams{ElementID: d.id, ProjectID: proj.ID, Phase: r.Phase}); err != nil {
-				return nil, err
-			}
+		if err := s.syncRow(st, r); err != nil {
+			return nil, err
 		}
 	}
-	// Righe cadute (condizione falsa, riga archiviata o tolta): il non approvato non è più richiesto.
-	for key, d := range cur {
+	if err := s.cancelDropped(st, byKey); err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// syncState raccoglie ciò che i passi di Sync condividono: i fatti del progetto e lo spazio si leggono una volta sola e solo se servono.
+type syncState struct {
+	ctx   context.Context
+	tx    pgx.Tx
+	act   engine.Actor
+	proj  *engine.Element
+	res   *SyncResult
+	cur   map[string]existing
+	facts engine.Facts
+	space string
+}
+
+// loadFacts legge i fatti del progetto la prima volta che servono.
+func (s *Service) loadFacts(st *syncState) error {
+	if st.facts != nil {
+		return nil
+	}
+	f, err := s.eng.ElementFacts(st.ctx, st.tx, st.proj)
+	if err != nil {
+		return err
+	}
+	st.facts = f
+	return nil
+}
+
+// syncRow applica a una riga del piano la sua condizione: crea, riattiva o riallinea il documento.
+func (s *Service) syncRow(st *syncState, r Row) error {
+	required := true
+	if r.Condition != "" {
+		cond, err := engine.ParseCondition(r.Condition)
+		if err != nil {
+			return nil // una condizione rotta non toglie né aggiunge documenti
+		}
+		if err := s.loadFacts(st); err != nil {
+			return err
+		}
+		required = cond.Eval(st.facts)
+	}
+	d, has := st.cur[r.Key]
+	switch {
+	case required && !has:
+		return s.syncCreate(st, r)
+	case required && has && d.status == "cancelled" && d.noLonger:
+		if err := s.reactivate(st.ctx, st.tx, st.act, st.proj, r, d); err != nil {
+			return err
+		}
+		st.res.Reactivated++
+	case required && has && d.status != "cancelled":
+		return s.syncRealign(st, r, d)
+	}
+	return nil
+}
+
+// syncCreate crea il documento di una riga richiesta; senza spazio per le pagine lo segnala e non crea nulla.
+func (s *Service) syncCreate(st *syncState, r Row) error {
+	if st.space == "" {
+		sp, err := s.spaceKey(st.ctx, st.tx)
+		if err != nil {
+			return err
+		}
+		st.space = sp
+	}
+	if st.space == "" {
+		st.res.NoSpace = true
+		return nil
+	}
+	if err := s.loadFacts(st); err != nil {
+		return err
+	}
+	if err := s.createDoc(st.ctx, st.tx, st.act, st.proj, r, st.facts, st.space); err != nil {
+		return err
+	}
+	st.res.Created++
+	return nil
+}
+
+// syncRealign dà al documento già esistente ruoli e fase che il piano gli assegna adesso.
+func (s *Service) syncRealign(st *syncState, r Row, d existing) error {
+	// Un documento nato quando il progetto non aveva ancora i ruoli riceve autore e approvatori appena ci sono.
+	if d.status != "accepted" {
+		if err := s.fillRoles(st.ctx, st.tx, st.act, st.proj, r, d); err != nil {
+			return err
+		}
+	}
+	// Una fase aggiunta dopo: il documento prende la sua fase.
+	return docplansql.New(st.tx).SetDocPhase(st.ctx, docplansql.SetDocPhaseParams{ElementID: d.id, ProjectID: st.proj.ID, Phase: r.Phase})
+}
+
+// stillRequired dice se una riga caduta o con condizione falsa va ancora considerata richiesta.
+func (s *Service) stillRequired(st *syncState, r Row, ok bool) (bool, error) {
+	if !ok {
+		return false, nil
+	}
+	if r.Condition == "" {
+		return true, nil
+	}
+	cond, err := engine.ParseCondition(r.Condition)
+	if err != nil {
+		return true, nil
+	}
+	if err := s.loadFacts(st); err != nil {
+		return false, err
+	}
+	return cond.Eval(st.facts), nil
+}
+
+// cancelDropped annulla i documenti non approvati le cui righe sono cadute (condizione falsa, riga archiviata o tolta).
+func (s *Service) cancelDropped(st *syncState, byKey map[string]Row) error {
+	for key, d := range st.cur {
 		if d.status == "cancelled" || d.status == "accepted" {
 			continue
 		}
 		r, ok := byKey[key]
-		still := false
-		if ok {
-			still = true
-			if r.Condition != "" {
-				if cond, err := engine.ParseCondition(r.Condition); err == nil {
-					if facts == nil {
-						if facts, err = s.eng.ElementFacts(ctx, tx, proj); err != nil {
-							return nil, err
-						}
-					}
-					still = cond.Eval(facts)
-				}
-			}
+		still, err := s.stillRequired(st, r, ok)
+		if err != nil {
+			return err
 		}
 		if still {
 			continue
 		}
-		if err := s.setStatus(ctx, tx, act, d.id, "cancelled", "non più richiesto dal piano documentale", true); err != nil {
-			return nil, err
+		if err := s.setStatus(st.ctx, st.tx, st.act, d.id, "cancelled", "non più richiesto dal piano documentale", true); err != nil {
+			return err
 		}
-		if err := engine.AddActivity(ctx, tx, proj.ID, act.MemberID, "docplan", "not_required", notRequiredActivity{Row: key, Deliverable: d.id}, nil); err != nil {
-			return nil, err
+		if err := engine.AddActivity(st.ctx, st.tx, st.proj.ID, st.act.MemberID, "docplan", "not_required", notRequiredActivity{Row: key, Deliverable: d.id}, nil); err != nil {
+			return err
 		}
-		res.Cancelled++
+		st.res.Cancelled++
 	}
-	return res, nil
+	return nil
 }
 
 func (s *Service) existingDocs(ctx context.Context, tx pgx.Tx, projectID string) (map[string]existing, error) {
@@ -282,23 +335,23 @@ func addUnique(list []string, v string) []string {
 
 var fieldKeyRe = regexp.MustCompile(`^[a-z0-9_]+$`)
 
-// createDoc fa nascere il documento: pagina dal modello, controllata se c'è un approvatore, e il deliverable interno.
-func (s *Service) createDoc(ctx context.Context, tx pgx.Tx, act engine.Actor, proj *engine.Element, r Row, facts engine.Facts, space string) error {
-	q := docplansql.New(tx)
-	var phaseID *string
-	if r.Phase != "" {
-		id, err := q.PhaseByName(ctx, docplansql.PhaseByNameParams{ProjectID: proj.ID, Name: r.Phase})
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-		if err == nil {
-			phaseID = &id
-		}
+// phaseIDByName cerca la fase del progetto con quel nome; senza nome o senza fase corrispondente non c'è fase.
+func phaseIDByName(ctx context.Context, q *docplansql.Queries, projectID, name string) (*string, error) {
+	if name == "" {
+		return nil, nil
 	}
-	author, approvers, reviewers, err := docRoles(ctx, tx, proj.ID, r)
+	id, err := q.PhaseByName(ctx, docplansql.PhaseByNameParams{ProjectID: projectID, Name: name})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
 	if err != nil {
-		return err
+		return nil, nil
 	}
+	return &id, nil
+}
+
+// docVars raccoglie le variabili che il modello della pagina può usare: titolo, chiave, dati del progetto e della richiesta.
+func (s *Service) docVars(ctx context.Context, tx pgx.Tx, proj *engine.Element, facts engine.Facts) (map[string]string, error) {
 	vars := map[string]string{"progetto.titolo": proj.Title, "progetto.chiave": proj.Key}
 	for k, v := range facts {
 		if !fieldKeyRe.MatchString(k) || len(v) == 0 {
@@ -311,6 +364,52 @@ func (s *Service) createDoc(ctx context.Context, tx pgx.Tx, act engine.Actor, pr
 		vars["progetto."+k] = strings.Join(parts, ", ")
 	}
 	if err := s.requestVars(ctx, tx, proj.ID, vars); err != nil {
+		return nil, err
+	}
+	return vars, nil
+}
+
+// applyPageControl mette la pagina sotto controllo se c'è un approvatore, altrimenti toglie il controllo che il modello portava.
+func (s *Service) applyPageControl(ctx context.Context, tx pgx.Tx, act engine.Actor, page knowledge.Page, hasApprover bool, reviewers, approvers holders) error {
+	switch {
+	case hasApprover:
+		if err := s.kb.ControlWith(ctx, tx, act, page.ID); err != nil {
+			return err
+		}
+		return setDocStakeholders(ctx, tx, act, page.ID, reviewers, approvers)
+	case page.Controlled:
+		return s.kb.RelaxControl(ctx, tx, act, page.ID)
+	}
+	return nil
+}
+
+// assignAuthor assegna la pagina al primo autore persona e restituisce autore persona e gruppo da registrare sul deliverable.
+func assignAuthor(ctx context.Context, q *docplansql.Queries, pageID string, author holders) (member, group *string, err error) {
+	if len(author.members) > 0 {
+		member = &author.members[0]
+		if err := q.AssignPage(ctx, docplansql.AssignPageParams{ID: pageID, MemberID: member}); err != nil {
+			return nil, nil, err
+		}
+	}
+	if len(author.groups) > 0 {
+		group = &author.groups[0]
+	}
+	return member, group, nil
+}
+
+// createDoc fa nascere il documento: pagina dal modello, controllata se c'è un approvatore, e il deliverable interno.
+func (s *Service) createDoc(ctx context.Context, tx pgx.Tx, act engine.Actor, proj *engine.Element, r Row, facts engine.Facts, space string) error {
+	q := docplansql.New(tx)
+	phaseID, err := phaseIDByName(ctx, q, proj.ID, r.Phase)
+	if err != nil {
+		return err
+	}
+	author, approvers, reviewers, err := docRoles(ctx, tx, proj.ID, r)
+	if err != nil {
+		return err
+	}
+	vars, err := s.docVars(ctx, tx, proj, facts)
+	if err != nil {
 		return err
 	}
 	pv, err := s.kb.CreatePlanPage(ctx, tx, act, knowledgeInput(space, fmt.Sprintf("%s · %s: %s", proj.Key, proj.Title, r.Name), r.Template, vars, proj.ID))
@@ -319,28 +418,12 @@ func (s *Service) createDoc(ctx context.Context, tx pgx.Tx, act engine.Actor, pr
 	}
 	pageID := pv.Page.ID
 	hasApprover := !approvers.empty()
-	switch {
-	case hasApprover:
-		if err := s.kb.ControlWith(ctx, tx, act, pageID); err != nil {
-			return err
-		}
-		if err := setDocStakeholders(ctx, tx, act, pageID, reviewers, approvers); err != nil {
-			return err
-		}
-	case pv.Page.Controlled:
-		if err := s.kb.RelaxControl(ctx, tx, act, pageID); err != nil {
-			return err
-		}
+	if err := s.applyPageControl(ctx, tx, act, pv.Page, hasApprover, reviewers, approvers); err != nil {
+		return err
 	}
-	var authorMember, authorGroup *string
-	if len(author.members) > 0 {
-		authorMember = &author.members[0]
-		if err := q.AssignPage(ctx, docplansql.AssignPageParams{ID: pageID, MemberID: authorMember}); err != nil {
-			return err
-		}
-	}
-	if len(author.groups) > 0 {
-		authorGroup = &author.groups[0]
+	authorMember, authorGroup, err := assignAuthor(ctx, q, pageID, author)
+	if err != nil {
+		return err
 	}
 	d, err := s.eng.Create(ctx, tx, act, engine.CreateInput{SpaceKey: projects.SpaceKey, TypeKey: projects.TypeDeliverable, Title: r.Name,
 		ParentID: proj.ID, DeferStart: true})

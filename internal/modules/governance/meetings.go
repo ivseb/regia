@@ -574,14 +574,9 @@ func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if !slices.Contains(transitions[m.Status], to) {
 		return nil, engine.InvalidValue("status", "passaggio non ammesso: da %s a %s", StatusNames[m.Status], or(StatusNames[to], to))
 	}
-	reason = strings.TrimSpace(reason)
-	if to == Cancelled {
-		if reason == "" {
-			return nil, engine.Required("reason", "scrivi perché annulli la seduta: lo leggono i partecipanti")
-		}
-		if len([]rune(reason)) > 2000 {
-			return nil, engine.TooLong("reason", 2000, "motivazione troppo lunga")
-		}
+	reason, err = cancelReason(to, reason)
+	if err != nil {
+		return nil, err
 	}
 	if m.Status == Planned && (to == Convened || to == Held) {
 		// I membri effettivi si ricalcolano alla convocazione: i gruppi possono essere cambiati
@@ -611,10 +606,7 @@ func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	if to == Cancelled {
-		if err := s.agendaCancelled(ctx, tx, actor, m, reason); err != nil {
-			return nil, err
-		}
-		if err := s.notifyParticipants(ctx, tx, actor, m, "cancelled", m.ScheduledAt, m.ScheduledAt, m.Title, m.Location, m.Link, reason); err != nil {
+		if err := s.cancelledFollowUp(ctx, tx, actor, m, reason); err != nil {
 			return nil, err
 		}
 	}
@@ -627,6 +619,28 @@ func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	return s.Meeting(ctx, tx, actor, id)
+}
+
+// cancelReason ripulisce la motivazione e la esige, entro il limite, solo per l'annullamento.
+func cancelReason(to, reason string) (string, error) {
+	reason = strings.TrimSpace(reason)
+	if to == Cancelled {
+		if reason == "" {
+			return reason, engine.Required("reason", "scrivi perché annulli la seduta: lo leggono i partecipanti")
+		}
+		if len([]rune(reason)) > 2000 {
+			return reason, engine.TooLong("reason", 2000, "motivazione troppo lunga")
+		}
+	}
+	return reason, nil
+}
+
+// cancelledFollowUp avvisa le richieste all'ordine del giorno e i partecipanti di una seduta annullata.
+func (s *Service) cancelledFollowUp(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *Meeting, reason string) error {
+	if err := s.agendaCancelled(ctx, tx, actor, m, reason); err != nil {
+		return err
+	}
+	return s.notifyParticipants(ctx, tx, actor, m, "cancelled", m.ScheduledAt, m.ScheduledAt, m.Title, m.Location, m.Link, reason)
 }
 
 // refreshAttendance riallinea l'elenco dei presenti ai membri effettivi dell'organo: aggiunge
@@ -849,17 +863,9 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 	if err != nil {
 		return nil, err
 	}
-	// D'ufficio: la motivazione (la nota o quella della richiesta) vale anche per il passo dell'organo.
-	if m.ByAdmin {
-		reason := strings.TrimSpace(in.Note)
-		if reason == "" {
-			reason = engine.ByAdminReasonOf(ctx)
-		}
-		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "meeting.decide", ElementID: el.ID, InPlaceOf: m.Officers,
-			Members: m.officers(), Reason: reason, NeedReason: true, Extra: map[string]any{"meeting_id": id, "body": m.Body, "decision": in.Decision}}); err != nil {
-			return nil, err
-		}
-		ctx = engine.WithByAdminReason(ctx, reason)
+	ctx, err = s.recordDecisionByAdmin(ctx, tx, actor, m, el, id, in)
+	if err != nil {
+		return nil, err
 	}
 	q := govsql.New(tx)
 	item, err := q.LockItem(ctx, govsql.LockItemParams{MeetingID: id, ElementID: el.ID})
@@ -877,26 +883,9 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 	if err := checkOutcome(purpose, in.Decision); err != nil {
 		return nil, err
 	}
-	// Il passo dell'organo sulla richiesta (il primo ancora da decidere): solo per i punti di decisione.
-	var stepID *string
-	if purpose == PurposeDecision {
-		step, err := q.OpenBodyStep(ctx, govsql.OpenBodyStepParams{ElementID: &el.ID, BodyID: &m.BodyID})
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
-		if err == nil {
-			stepID = &step
-		}
-	}
-	if stepID != nil && in.Decision != "informational" {
-		if err := s.approvals.Decide(ctx, tx, actor, *stepID, approval.DecideInput{
-			Decision: in.Decision, Comment: in.Note, Conditions: in.Conditions, ConditionItems: in.ConditionItems, MeetingID: id,
-		}); err != nil {
-			return nil, err
-		}
-	}
-	if in.Decision == "informational" {
-		stepID = nil
+	stepID, err := s.decideBodyStep(ctx, tx, q, actor, m, el, id, purpose, in)
+	if err != nil {
+		return nil, err
 	}
 	if err := q.SetItemDecision(ctx, govsql.SetItemDecisionParams{MeetingID: id, ElementID: el.ID, Outcome: &in.Decision, Note: sqlval.OptionalString(in.Note),
 		Conditions: sqlval.OptionalString(in.Conditions), DecidedBy: actor.MemberID, StepID: stepID}); err != nil {
@@ -917,6 +906,48 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 		return nil, err
 	}
 	return s.Meeting(ctx, tx, actor, id)
+}
+
+// recordDecisionByAdmin registra l'atto d'ufficio: la motivazione (la nota o quella della richiesta) vale anche per il passo dell'organo.
+func (s *Service) recordDecisionByAdmin(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *Meeting, el *engine.Element, id string, in DecisionInput) (context.Context, error) {
+	if !m.ByAdmin {
+		return ctx, nil
+	}
+	reason := strings.TrimSpace(in.Note)
+	if reason == "" {
+		reason = engine.ByAdminReasonOf(ctx)
+	}
+	if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "meeting.decide", ElementID: el.ID, InPlaceOf: m.Officers,
+		Members: m.officers(), Reason: reason, NeedReason: true, Extra: map[string]any{"meeting_id": id, "body": m.Body, "decision": in.Decision}}); err != nil {
+		return ctx, err
+	}
+	return engine.WithByAdminReason(ctx, reason), nil
+}
+
+// decideBodyStep chiude il passo dell'organo sulla richiesta (il primo ancora da decidere), solo per i punti di decisione.
+// Restituisce il passo da collegare al punto: nessuno per la presa d'atto.
+func (s *Service) decideBodyStep(ctx context.Context, tx pgx.Tx, q *govsql.Queries, actor engine.Actor, m *Meeting, el *engine.Element, id, purpose string, in DecisionInput) (*string, error) {
+	var stepID *string
+	if purpose == PurposeDecision {
+		step, err := q.OpenBodyStep(ctx, govsql.OpenBodyStepParams{ElementID: &el.ID, BodyID: &m.BodyID})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		if err == nil {
+			stepID = &step
+		}
+	}
+	if stepID != nil && in.Decision != "informational" {
+		if err := s.approvals.Decide(ctx, tx, actor, *stepID, approval.DecideInput{
+			Decision: in.Decision, Comment: in.Note, Conditions: in.Conditions, ConditionItems: in.ConditionItems, MeetingID: id,
+		}); err != nil {
+			return nil, err
+		}
+	}
+	if in.Decision == "informational" {
+		stepID = nil
+	}
+	return stepID, nil
 }
 
 // SaveMinutes salva la bozza del verbale (a seduta svolta, prima dell'approvazione).

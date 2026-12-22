@@ -21,44 +21,39 @@ import (
 // Mappatura proposta: quello che si può dedurre da nomi ed email, sui dati del tenant.
 // L'utente la corregge nella procedura guidata.
 
-func suggest(ctx context.Context, tx pgx.Tx, a *Analysis) (*Mapping, error) {
-	m := &Mapping{Columns: a.Columns, DateFormat: a.DateFormat, Types: map[string]string{}, States: map[string]map[string]string{},
-		Users: map[string]UserTarget{}, Fields: map[string]FieldTarget{}, Sprints: map[string]SprintTarget{}, Links: map[string]string{},
-		Include: Include{Comments: true, Worklogs: true, Attachments: a.Format == "api", Links: true, Sprints: true}}
-	q := importsql.New(tx)
-	tz, err := q.GetTenantTimezone(ctx)
-	if err != nil {
-		return nil, err
-	}
-	m.Timezone = tz
-	// Spazio: quello con la chiave del progetto, se è di un team; altrimenti uno nuovo.
+// suggestSpace propone lo spazio: quello con la chiave del progetto, se è di un team; altrimenti uno nuovo.
+func suggestSpace(ctx context.Context, q *importsql.Queries, a *Analysis, m *Mapping) error {
 	key := a.KeyPrefix
 	team := key
 	if key == "" {
 		key, team = "IMP", "Importati"
 	}
-	_, err = q.GetTeamSpaceByKey(ctx, key)
+	_, err := q.GetTeamSpaceByKey(ctx, key)
 	switch {
 	case err == nil:
 		m.Space = SpaceTarget{Mode: "existing", Key: key}
 	case errors.Is(err, pgx.ErrNoRows):
 		used, err := q.SpaceKeyUsed(ctx, key)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if used {
 			key = work.ProposeKey(team) + "I"
 		}
 		m.Space = SpaceTarget{Mode: "new", Key: key, TeamName: team, KeepNumbers: a.KeyPrefix != "" && !used}
 	default:
-		return nil, err
+		return err
 	}
-	// Tipi e fasi.
+	return nil
+}
+
+// suggestTypesAndStates propone i tipi di destinazione e la fase di ogni stato per tipo.
+func suggestTypesAndStates(ctx context.Context, tx pgx.Tx, a *Analysis, m *Mapping) error {
 	types := map[string]*engine.TypeInfo{}
 	for _, t := range WorkTypes {
 		ti, err := engine.LoadType(ctx, tx, t)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		types[t] = ti
 	}
@@ -79,10 +74,14 @@ func suggest(ctx context.Context, tx pgx.Tx, a *Analysis) (*Mapping, error) {
 			}
 		}
 	}
-	// Persone: per email, poi per nome, poi per nome utente uguale alla parte locale dell'email.
+	return nil
+}
+
+// suggestUsers propone le persone: per email, poi per nome, poi per nome utente uguale alla parte locale dell'email.
+func suggestUsers(ctx context.Context, q *importsql.Queries, a *Analysis, m *Mapping) error {
 	members, err := q.ListMappableMembers(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, u := range a.Users {
 		t := UserTarget{Mode: "placeholder"}
@@ -98,11 +97,41 @@ func suggest(ctx context.Context, tx pgx.Tx, a *Analysis) (*Mapping, error) {
 		}
 		m.Users[u.Ref] = t
 	}
-	// Campi: per nome, chiave o alias; i più comuni hanno già un posto (Punti).
-	defs, err := q.ListActiveFieldDefs(ctx)
-	if err != nil {
-		return nil, err
+	return nil
+}
+
+// fieldTypeCompatible dice se un campo esistente può accogliere i valori del tipo letto dall'origine.
+func fieldTypeCompatible(dt, want string) bool {
+	switch dt {
+	case "money", "group", "element", "version", "state":
+		return false
 	}
+	return dt == want || dt == "string" || dt == "text" || (dt == "decimal" && want == "integer") || (dt == "enum" && want == "string")
+}
+
+// findFieldMatch cerca tra i campi attivi quello che corrisponde per nome, chiave o alias (i punti hanno un posto già pronto).
+func findFieldMatch(defs []importsql.ListActiveFieldDefsRow, fi FieldInfo) *importsql.ListActiveFieldDefsRow {
+	low := strings.ToLower(fi.Name)
+	var match *importsql.ListActiveFieldDefsRow
+	for i := range defs {
+		d := &defs[i]
+		if strings.EqualFold(d.Name, fi.Name) || strings.EqualFold(d.Key, fi.Name) || containsFold(d.Aliases, low) {
+			match = d
+			break
+		}
+	}
+	if match == nil && (low == "story points" || low == "story point estimate" || low == "punti") {
+		for i := range defs {
+			if defs[i].Key == "punti" {
+				match = &defs[i]
+			}
+		}
+	}
+	return match
+}
+
+// suggestFields propone un campo esistente compatibile o uno nuovo con chiave libera.
+func suggestFields(a *Analysis, m *Mapping, defs []importsql.ListActiveFieldDefsRow) {
 	taken := map[string]bool{}
 	for _, d := range defs {
 		taken[d.Key] = true
@@ -111,31 +140,9 @@ func suggest(ctx context.Context, tx pgx.Tx, a *Analysis) (*Mapping, error) {
 	if prefix == "" {
 		prefix = "csv_"
 	}
-	compatible := func(dt, want string) bool {
-		switch dt {
-		case "money", "group", "element", "version", "state":
-			return false
-		}
-		return dt == want || dt == "string" || dt == "text" || (dt == "decimal" && want == "integer") || (dt == "enum" && want == "string")
-	}
 	for _, fi := range a.Fields {
-		low := strings.ToLower(fi.Name)
-		var match *importsql.ListActiveFieldDefsRow
-		for i := range defs {
-			d := &defs[i]
-			if strings.EqualFold(d.Name, fi.Name) || strings.EqualFold(d.Key, fi.Name) || containsFold(d.Aliases, low) {
-				match = d
-				break
-			}
-		}
-		if match == nil && (low == "story points" || low == "story point estimate" || low == "punti") {
-			for i := range defs {
-				if defs[i].Key == "punti" {
-					match = &defs[i]
-				}
-			}
-		}
-		if match != nil && compatible(match.DataType, fi.DataType) {
+		match := findFieldMatch(defs, fi)
+		if match != nil && fieldTypeCompatible(match.DataType, fi.DataType) {
 			m.Fields[fi.Name] = FieldTarget{Mode: "existing", Key: match.Key}
 			continue
 		}
@@ -147,7 +154,10 @@ func suggest(ctx context.Context, tx pgx.Tx, a *Analysis) (*Mapping, error) {
 		multi := fi.Multi && (fi.DataType == "enum" || fi.DataType == "string" || fi.DataType == "url")
 		m.Fields[fi.Name] = FieldTarget{Mode: "new", Key: k, Name: fi.Name, DataType: fi.DataType, Multi: multi}
 	}
-	// Priorità e etichette.
+}
+
+// suggestPriority sceglie il campo priorità e abbina i valori letti alle sue opzioni.
+func suggestPriority(ctx context.Context, tx pgx.Tx, a *Analysis, m *Mapping, defs []importsql.ListActiveFieldDefsRow) error {
 	for _, d := range defs {
 		if d.Key == "priorita" && d.DataType == "enum" {
 			m.Priority.Field = d.Key
@@ -160,33 +170,43 @@ func suggest(ctx context.Context, tx pgx.Tx, a *Analysis) (*Mapping, error) {
 			}
 		}
 	}
-	if m.Priority.Field != "" {
-		opts, err := optionNames(ctx, tx, m.Priority.Field)
-		if err != nil {
-			return nil, err
-		}
-		m.Priority.Values = map[string]string{}
-		for _, pr := range a.Priorities {
-			m.Priority.Values[pr.Name] = defaultPriority(&fieldMeta{optionNames: opts}, pr.Name)
-		}
+	if m.Priority.Field == "" {
+		return nil
 	}
+	opts, err := optionNames(ctx, tx, m.Priority.Field)
+	if err != nil {
+		return err
+	}
+	m.Priority.Values = map[string]string{}
+	for _, pr := range a.Priorities {
+		m.Priority.Values[pr.Name] = defaultPriority(&fieldMeta{optionNames: opts}, pr.Name)
+	}
+	return nil
+}
+
+// suggestLabels propone dove mettere le etichette: un campo esistente adatto, altrimenti uno nuovo.
+func suggestLabels(a *Analysis, m *Mapping, defs []importsql.ListActiveFieldDefsRow) {
 	m.Labels = FieldTarget{Mode: "ignore"}
-	if a.LabelsTotal > 0 {
-		m.Labels = FieldTarget{Mode: "new", Key: "etichette", Name: "Etichette", DataType: "enum", Multi: true}
-		for _, d := range defs {
-			if d.Key == "etichette" || strings.EqualFold(d.Name, "etichette") || strings.EqualFold(d.Name, "labels") {
-				if d.DataType == "enum" || d.DataType == "string" {
-					m.Labels = FieldTarget{Mode: "existing", Key: d.Key}
-				} else {
-					m.Labels.Key = "etichette_import"
-				}
+	if a.LabelsTotal == 0 {
+		return
+	}
+	m.Labels = FieldTarget{Mode: "new", Key: "etichette", Name: "Etichette", DataType: "enum", Multi: true}
+	for _, d := range defs {
+		if d.Key == "etichette" || strings.EqualFold(d.Name, "etichette") || strings.EqualFold(d.Name, "labels") {
+			if d.DataType == "enum" || d.DataType == "string" {
+				m.Labels = FieldTarget{Mode: "existing", Key: d.Key}
+			} else {
+				m.Labels.Key = "etichette_import"
 			}
 		}
-		if m.Labels.Mode == "new" && a.LabelsTotal > 500 {
-			m.Labels.DataType = "string"
-		}
 	}
-	// Sprint: chiusi se non hanno elementi aperti; l'ultimo con elementi aperti è attivo.
+	if m.Labels.Mode == "new" && a.LabelsTotal > 500 {
+		m.Labels.DataType = "string"
+	}
+}
+
+// suggestSprints propone lo stato delle sprint: chiuse se non hanno elementi aperti; l'ultima con elementi aperti è attiva.
+func suggestSprints(a *Analysis, m *Mapping) {
 	lastOpen := ""
 	for _, sp := range a.Sprints {
 		if sp.State == "" && sp.Open > 0 {
@@ -208,6 +228,38 @@ func suggest(ctx context.Context, tx pgx.Tx, a *Analysis) (*Mapping, error) {
 		t.Start, t.End = isoDay(sp.Start, m), isoDay(sp.End, m)
 		m.Sprints[sp.Name] = t
 	}
+}
+
+// suggest propone una mappatura deducendola da nomi ed email dell'origine e dai dati del tenant.
+func suggest(ctx context.Context, tx pgx.Tx, a *Analysis) (*Mapping, error) {
+	m := &Mapping{Columns: a.Columns, DateFormat: a.DateFormat, Types: map[string]string{}, States: map[string]map[string]string{},
+		Users: map[string]UserTarget{}, Fields: map[string]FieldTarget{}, Sprints: map[string]SprintTarget{}, Links: map[string]string{},
+		Include: Include{Comments: true, Worklogs: true, Attachments: a.Format == "api", Links: true, Sprints: true}}
+	q := importsql.New(tx)
+	tz, err := q.GetTenantTimezone(ctx)
+	if err != nil {
+		return nil, err
+	}
+	m.Timezone = tz
+	if err := suggestSpace(ctx, q, a, m); err != nil {
+		return nil, err
+	}
+	if err := suggestTypesAndStates(ctx, tx, a, m); err != nil {
+		return nil, err
+	}
+	if err := suggestUsers(ctx, q, a, m); err != nil {
+		return nil, err
+	}
+	defs, err := q.ListActiveFieldDefs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	suggestFields(a, m, defs)
+	if err := suggestPriority(ctx, tx, a, m, defs); err != nil {
+		return nil, err
+	}
+	suggestLabels(a, m, defs)
+	suggestSprints(a, m)
 	for _, l := range a.LinkTypes {
 		m.Links[l.Name] = defaultRelation(l.Name)
 	}
@@ -545,8 +597,16 @@ func (s *Service) ApplyProfile(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
-	pm := prof.Mapping
-	if len(pm.Columns) == len(r.Analysis.Header) && len(pm.Columns) > 0 {
+	overlayProfile(base, prof.Mapping, len(r.Analysis.Header))
+	if err := importsql.New(tx).SetRunProfile(ctx, importsql.SetRunProfileParams{ID: r.ID, ProfileID: prof.ID}); err != nil {
+		return nil, err
+	}
+	return s.SaveMapping(ctx, tx, actor, r.ID, *base)
+}
+
+// overlayProfile sovrappone le voci del profilo alla mappatura proposta, solo dove esiste già una voce da sostituire.
+func overlayProfile(base *Mapping, pm Mapping, headerLen int) {
+	if len(pm.Columns) == headerLen && len(pm.Columns) > 0 {
 		base.Columns = pm.Columns
 	}
 	if pm.DateFormat != "" {
@@ -594,8 +654,4 @@ func (s *Service) ApplyProfile(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		base.Links[k] = v
 	}
 	base.Include = pm.Include
-	if err := importsql.New(tx).SetRunProfile(ctx, importsql.SetRunProfileParams{ID: r.ID, ProfileID: prof.ID}); err != nil {
-		return nil, err
-	}
-	return s.SaveMapping(ctx, tx, actor, r.ID, *base)
 }

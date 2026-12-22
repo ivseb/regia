@@ -43,6 +43,24 @@ func (u *ytUser) ref() *UserRef {
 	return &UserRef{Ref: r, Name: name, Email: strings.ToLower(u.Email)}
 }
 
+// ytCustomField è un campo personalizzato di una issue YouTrack, con il valore ancora da interpretare.
+type ytCustomField struct {
+	Name  string          `json:"name"`
+	Type  string          `json:"$type"`
+	Value json.RawMessage `json:"value"`
+}
+
+// ytLink è un gruppo di legami di uno stesso tipo e direzione.
+type ytLink struct {
+	Direction string `json:"direction"`
+	LinkType  struct {
+		Name string `json:"name"`
+	} `json:"linkType"`
+	Issues []struct {
+		IDReadable string `json:"idReadable"`
+	} `json:"issues"`
+}
+
 type ytIssue struct {
 	IDReadable  string `json:"idReadable"`
 	Summary     string `json:"summary"`
@@ -57,21 +75,9 @@ type ytIssue struct {
 	Tags     []struct {
 		Name string `json:"name"`
 	} `json:"tags"`
-	CustomFields []struct {
-		Name  string          `json:"name"`
-		Type  string          `json:"$type"`
-		Value json.RawMessage `json:"value"`
-	} `json:"customFields"`
-	Links []struct {
-		Direction string `json:"direction"`
-		LinkType  struct {
-			Name string `json:"name"`
-		} `json:"linkType"`
-		Issues []struct {
-			IDReadable string `json:"idReadable"`
-		} `json:"issues"`
-	} `json:"links"`
-	Comments []struct {
+	CustomFields []ytCustomField `json:"customFields"`
+	Links        []ytLink        `json:"links"`
+	Comments     []struct {
 		ID      string  `json:"id"`
 		Text    string  `json:"text"`
 		Created int64   `json:"created"`
@@ -94,16 +100,8 @@ func ms(v int64) string {
 	return time.UnixMilli(v).UTC().Format(time.RFC3339)
 }
 
-func fetchYouTrack(ctx context.Context, a *api, progress func(int)) (*Dataset, error) {
-	query := strings.TrimSpace(a.c.Query)
-	if a.c.Project != "" {
-		query = strings.TrimSpace("project: {" + strings.ReplaceAll(a.c.Project, "}", "") + "} " + query)
-	}
-	ds := &Dataset{System: "youtrack", Format: "api", Instance: a.base.Host, Users: map[string]UserRef{}}
-	limit := a.c.Limit
-	if limit <= 0 || limit > maxAPIIssues {
-		limit = maxAPIIssues
-	}
+// fetchYouTrackIssues scarica le issue a pagine (al più limit) e restituisce l'indice chiave → posizione.
+func fetchYouTrackIssues(ctx context.Context, a *api, ds *Dataset, query string, limit int, progress func(int)) (map[string]int, error) {
 	index := map[string]int{}
 	for skip := 0; len(ds.Issues) < limit; {
 		var page []ytIssue
@@ -125,7 +123,11 @@ func fetchYouTrack(ctx context.Context, a *api, progress func(int)) (*Dataset, e
 		}
 		skip += len(page)
 	}
-	// Ore registrate del progetto.
+	return index, nil
+}
+
+// fetchYouTrackWorkItems aggiunge alle issue scaricate le ore registrate del progetto.
+func fetchYouTrackWorkItems(ctx context.Context, a *api, ds *Dataset, query string, index map[string]int) error {
 	for skip := 0; ; {
 		var page []struct {
 			ID       string  `json:"id"`
@@ -141,7 +143,7 @@ func fetchYouTrack(ctx context.Context, a *api, progress func(int)) (*Dataset, e
 		}
 		if err := a.get(ctx, "/api/workItems", url.Values{"query": {query}, "fields": {"id,date,text,author(login,fullName,email),duration(minutes),issue(idReadable)"},
 			"$top": {"500"}, "$skip": {strconv.Itoa(skip)}}, &page); err != nil {
-			return nil, err
+			return err
 		}
 		for _, w := range page {
 			i, ok := index[strings.ToUpper(w.Issue.IDReadable)]
@@ -159,7 +161,11 @@ func fetchYouTrack(ctx context.Context, a *api, progress func(int)) (*Dataset, e
 		}
 		skip += len(page)
 	}
-	// Sprint delle board agili che contengono il progetto.
+	return nil
+}
+
+// fetchYouTrackSprints legge le sprint delle board agili che contengono il progetto; se la lettura fallisce non aggiunge nulla.
+func fetchYouTrackSprints(ctx context.Context, a *api, ds *Dataset, index map[string]int) {
 	var agiles []struct {
 		Name     string `json:"name"`
 		Projects []struct {
@@ -176,100 +182,118 @@ func fetchYouTrack(ctx context.Context, a *api, progress func(int)) (*Dataset, e
 			} `json:"issues"`
 		} `json:"sprints"`
 	}
-	if err := a.get(ctx, "/api/agiles", url.Values{"fields": {"name,projects(shortName),sprints(name,start,finish,archived,goal,issues(idReadable))"}, "$top": {"200"}}, &agiles); err == nil {
-		now := time.Now().UnixMilli()
-		for _, ag := range agiles {
-			mine := a.c.Project == ""
-			for _, p := range ag.Projects {
-				mine = mine || strings.EqualFold(p.ShortName, a.c.Project)
+	if err := a.get(ctx, "/api/agiles", url.Values{"fields": {"name,projects(shortName),sprints(name,start,finish,archived,goal,issues(idReadable))"}, "$top": {"200"}}, &agiles); err != nil {
+		return
+	}
+	now := time.Now().UnixMilli()
+	for _, ag := range agiles {
+		mine := a.c.Project == ""
+		for _, p := range ag.Projects {
+			mine = mine || strings.EqualFold(p.ShortName, a.c.Project)
+		}
+		if !mine {
+			continue
+		}
+		for _, sp := range ag.Sprints {
+			used := false
+			for _, x := range sp.Issues {
+				if i, ok := index[strings.ToUpper(x.IDReadable)]; ok {
+					ds.Issues[i].Sprints = appendUnique(ds.Issues[i].Sprints, sp.Name)
+					used = true
+				}
 			}
-			if !mine {
+			if !used {
 				continue
 			}
-			for _, sp := range ag.Sprints {
-				used := false
-				for _, x := range sp.Issues {
-					if i, ok := index[strings.ToUpper(x.IDReadable)]; ok {
-						ds.Issues[i].Sprints = appendUnique(ds.Issues[i].Sprints, sp.Name)
-						used = true
-					}
-				}
-				if !used {
-					continue
-				}
-				state := "future"
-				switch {
-				case sp.Archived || (sp.Finish > 0 && sp.Finish < now):
-					state = "closed"
-				case sp.Start > 0 && sp.Start <= now:
-					state = "active"
-				}
-				ds.Sprints = append(ds.Sprints, SprintInfo{Name: sp.Name, State: state, Start: ms(sp.Start), End: ms(sp.Finish), Goal: sp.Goal})
+			state := "future"
+			switch {
+			case sp.Archived || (sp.Finish > 0 && sp.Finish < now):
+				state = "closed"
+			case sp.Start > 0 && sp.Start <= now:
+				state = "active"
 			}
+			ds.Sprints = append(ds.Sprints, SprintInfo{Name: sp.Name, State: state, Start: ms(sp.Start), End: ms(sp.Finish), Goal: sp.Goal})
 		}
 	}
+}
+
+// fetchYouTrack scarica issue, ore registrate e sprint di un progetto YouTrack.
+func fetchYouTrack(ctx context.Context, a *api, progress func(int)) (*Dataset, error) {
+	query := strings.TrimSpace(a.c.Query)
+	if a.c.Project != "" {
+		query = strings.TrimSpace("project: {" + strings.ReplaceAll(a.c.Project, "}", "") + "} " + query)
+	}
+	ds := &Dataset{System: "youtrack", Format: "api", Instance: a.base.Host, Users: map[string]UserRef{}}
+	limit := a.c.Limit
+	if limit <= 0 || limit > maxAPIIssues {
+		limit = maxAPIIssues
+	}
+	index, err := fetchYouTrackIssues(ctx, a, ds, query, limit, progress)
+	if err != nil {
+		return nil, err
+	}
+	if err := fetchYouTrackWorkItems(ctx, a, ds, query, index); err != nil {
+		return nil, err
+	}
+	fetchYouTrackSprints(ctx, a, ds, index)
 	return ds, nil
 }
 
-func ytToIssue(yi ytIssue, a *api, users map[string]UserRef) Issue {
-	is := Issue{Key: yi.IDReadable, Summary: yi.Summary, Description: yi.Description, Project: yi.Project.ShortName,
-		Created: ms(yi.Created), Updated: ms(yi.Updated), Custom: map[string][]string{}}
-	if yi.Resolved != nil {
-		is.Resolved = ms(*yi.Resolved)
+// ytRegisterUser registra la persona nell'elenco utenti dell'origine e la restituisce.
+func ytRegisterUser(users map[string]UserRef, u *ytUser) *UserRef {
+	r := u.ref()
+	if r != nil {
+		users[r.Ref] = *r
 	}
-	addUser := func(u *ytUser) *UserRef {
-		r := u.ref()
-		if r != nil {
-			users[r.Ref] = *r
+	return r
+}
+
+// ytKnownField applica i campi YouTrack che hanno un posto fisso nella issue; dice se il campo era uno di questi.
+func ytKnownField(is *Issue, cf ytCustomField, users map[string]UserRef) bool {
+	switch strings.ToLower(cf.Name) {
+	case "type":
+		is.Type = ytName(cf.Value)
+	case "state":
+		is.Status = ytName(cf.Value)
+	case "priority":
+		is.Priority = ytName(cf.Value)
+	case "assignee":
+		var u ytUser
+		if json.Unmarshal(cf.Value, &u) == nil {
+			is.Assignee = ytRegisterUser(users, &u)
 		}
-		return r
+	case "estimation", "stima", "original estimation":
+		var p struct {
+			Minutes float64 `json:"minutes"`
+		}
+		if json.Unmarshal(cf.Value, &p) == nil && p.Minutes > 0 {
+			m := p.Minutes
+			is.Estimate = &m
+		}
+	case "spent time":
+	case "due date", "scadenza":
+		var n int64
+		if json.Unmarshal(cf.Value, &n) == nil {
+			is.Due = ms(n)
+		}
+	case "start date":
+		var n int64
+		if json.Unmarshal(cf.Value, &n) == nil {
+			is.Start = ms(n)
+		}
+	default:
+		return false
 	}
-	is.Reporter = addUser(yi.Reporter)
-	for _, t := range yi.Tags {
-		is.Labels = appendUnique(is.Labels, t.Name)
-	}
-	for _, cf := range yi.CustomFields {
+	return true
+}
+
+// ytCustomFields copia i campi della issue: quelli noti al loro posto, gli altri tra i personalizzati.
+func ytCustomFields(is *Issue, fields []ytCustomField, users map[string]UserRef) {
+	for _, cf := range fields {
 		if string(cf.Value) == "null" || len(cf.Value) == 0 {
 			continue
 		}
-		switch strings.ToLower(cf.Name) {
-		case "type":
-			is.Type = ytName(cf.Value)
-			continue
-		case "state":
-			is.Status = ytName(cf.Value)
-			continue
-		case "priority":
-			is.Priority = ytName(cf.Value)
-			continue
-		case "assignee":
-			var u ytUser
-			if json.Unmarshal(cf.Value, &u) == nil {
-				is.Assignee = addUser(&u)
-			}
-			continue
-		case "estimation", "stima", "original estimation":
-			var p struct {
-				Minutes float64 `json:"minutes"`
-			}
-			if json.Unmarshal(cf.Value, &p) == nil && p.Minutes > 0 {
-				m := p.Minutes
-				is.Estimate = &m
-			}
-			continue
-		case "spent time":
-			continue
-		case "due date", "scadenza":
-			var n int64
-			if json.Unmarshal(cf.Value, &n) == nil {
-				is.Due = ms(n)
-			}
-			continue
-		case "start date":
-			var n int64
-			if json.Unmarshal(cf.Value, &n) == nil {
-				is.Start = ms(n)
-			}
+		if ytKnownField(is, cf, users) {
 			continue
 		}
 		var vals []string
@@ -285,7 +309,11 @@ func ytToIssue(yi ytIssue, a *api, users map[string]UserRef) Issue {
 			is.Custom[cf.Name] = appendUnique(is.Custom[cf.Name], vals...)
 		}
 	}
-	for _, l := range yi.Links {
+}
+
+// ytLinks copia i legami; «subtask of» diventa il padre, «parent for» si ignora.
+func ytLinks(is *Issue, links []ytLink) {
+	for _, l := range links {
 		for _, t := range l.Issues {
 			switch {
 			case strings.EqualFold(l.LinkType.Name, "Subtask") && l.Direction == "INWARD":
@@ -297,15 +325,30 @@ func ytToIssue(yi ytIssue, a *api, users map[string]UserRef) Issue {
 			}
 		}
 	}
+}
+
+// ytToIssue converte una issue dell'API YouTrack registrando le persone incontrate.
+func ytToIssue(yi ytIssue, a *api, users map[string]UserRef) Issue {
+	is := Issue{Key: yi.IDReadable, Summary: yi.Summary, Description: yi.Description, Project: yi.Project.ShortName,
+		Created: ms(yi.Created), Updated: ms(yi.Updated), Custom: map[string][]string{}}
+	if yi.Resolved != nil {
+		is.Resolved = ms(*yi.Resolved)
+	}
+	is.Reporter = ytRegisterUser(users, yi.Reporter)
+	for _, t := range yi.Tags {
+		is.Labels = appendUnique(is.Labels, t.Name)
+	}
+	ytCustomFields(&is, yi.CustomFields, users)
+	ytLinks(&is, yi.Links)
 	for _, c := range yi.Comments {
-		is.Comments = append(is.Comments, Comment{ID: c.ID, Author: addUser(c.Author), Created: ms(c.Created), Body: c.Text})
+		is.Comments = append(is.Comments, Comment{ID: c.ID, Author: ytRegisterUser(users, c.Author), Created: ms(c.Created), Body: c.Text})
 	}
 	for _, x := range yi.Attachments {
 		u := x.URL
 		if ref, err := url.Parse(u); err == nil && !ref.IsAbs() {
 			u = a.base.ResolveReference(ref).String()
 		}
-		is.Attachments = append(is.Attachments, Attachment{ID: x.ID, Name: x.Name, URL: u, Created: ms(x.Created), Size: x.Size, Author: addUser(x.Author)})
+		is.Attachments = append(is.Attachments, Attachment{ID: x.ID, Name: x.Name, URL: u, Created: ms(x.Created), Size: x.Size, Author: ytRegisterUser(users, x.Author)})
 	}
 	if len(is.Custom) == 0 {
 		is.Custom = nil

@@ -216,6 +216,47 @@ func (s *Service) Schedule(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	return changes, nil
 }
 
+// autoPlanBase è il primo giorno in cui l'autopianificazione può far cominciare un lavoro: quello indicato, altrimenti l'inizio della richiesta se è nel futuro, altrimenti domani.
+func autoPlanBase(el *engine.Element, from string) (time.Time, error) {
+	base := calendar.NextWorkday(time.Now())
+	if el.StartAt != nil && el.StartAt.After(base) {
+		base = calendar.NextWorkday(*el.StartAt)
+	}
+	if from != "" {
+		t, err := calendar.Parse(from)
+		if err != nil {
+			return base, engine.DateInvalid("from", "data non valida, formato AAAA-MM-GG")
+		}
+		base = calendar.NextWorkday(t)
+	}
+	return base, nil
+}
+
+// taskStart è il giorno di inizio di un impatto: dopo la fine di tutte le sue dipendenze non annullate, mai prima di base.
+func taskStart(g *graph, n *node, base time.Time) time.Time {
+	start := base
+	for _, p := range n.t.DependsOn {
+		if pn, ok := g.nodes[p]; ok && pn.end != nil && pn.t.StateCategory != "cancelled" {
+			if a := calendar.AfterEnd(*pn.end); a.After(start) {
+				start = a
+			}
+		}
+	}
+	return start
+}
+
+// taskDays è la durata in giorni lavorativi: la stima divisa per la capacità giornaliera del team.
+func taskDays(n *node) int {
+	days := defaultDurationDays
+	if n.t.EffortDays != nil && *n.t.EffortDays == 0 {
+		// Una stima esplicita di zero non è una stima mancante.
+		days = 1
+	} else if n.t.EffortDays != nil {
+		days = int(math.Ceil(*n.t.EffortDays / (n.t.Capacity / 5)))
+	}
+	return days
+}
+
 // AutoPlan dà le date agli impatti senza date (o a tutti con replan) rispettando le
 // dipendenze. La durata è la stima divisa per la capacità giornaliera del team.
 func (s *Service) AutoPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, replan bool, from string) ([]Change, error) {
@@ -226,16 +267,9 @@ func (s *Service) AutoPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if ok, err := s.canPlan(ctx, tx, actor, el.ID); err != nil || !ok {
 		return nil, firstErr(err, engine.ErrForbidden)
 	}
-	base := calendar.NextWorkday(time.Now())
-	if el.StartAt != nil && el.StartAt.After(base) {
-		base = calendar.NextWorkday(*el.StartAt)
-	}
-	if from != "" {
-		t, err := calendar.Parse(from)
-		if err != nil {
-			return nil, engine.DateInvalid("from", "data non valida, formato AAAA-MM-GG")
-		}
-		base = calendar.NextWorkday(t)
+	base, err := autoPlanBase(el, from)
+	if err != nil {
+		return nil, err
 	}
 	tasks, err := s.tasks(ctx, tx, el.ID)
 	if err != nil {
@@ -252,21 +286,8 @@ func (s *Service) AutoPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		if n.t.StateCategory == "cancelled" || (n.start != nil && !replan) {
 			continue
 		}
-		start := base
-		for _, p := range n.t.DependsOn {
-			if pn, ok := g.nodes[p]; ok && pn.end != nil && pn.t.StateCategory != "cancelled" {
-				if a := calendar.AfterEnd(*pn.end); a.After(start) {
-					start = a
-				}
-			}
-		}
-		days := defaultDurationDays
-		if n.t.EffortDays != nil && *n.t.EffortDays == 0 {
-			// Una stima esplicita di zero non è una stima mancante.
-			days = 1
-		} else if n.t.EffortDays != nil {
-			days = int(math.Ceil(*n.t.EffortDays / (n.t.Capacity / 5)))
-		}
+		start := taskStart(g, n, base)
+		days := taskDays(n)
 		g.set(id, start, calendar.EndAfter(start, days))
 		changes = append(changes, g.change(id, "auto"))
 	}
@@ -427,6 +448,28 @@ func (s *Service) Load(ctx context.Context, tx pgx.Tx, actor engine.Actor, fromS
 	if err != nil {
 		return nil, err
 	}
+	teams, idx, err := s.teamWeeks(ctx, tx, teamRows, from, to)
+	if err != nil {
+		return nil, err
+	}
+	if err := applyAbsences(ctx, tx, teams, idx, from, to); err != nil {
+		return nil, err
+	}
+	efforts, err := planboardsql.New(tx).TeamEfforts(ctx, planboardsql.TeamEffortsParams{FromAt: from, ToAt: to})
+	if err != nil {
+		return nil, err
+	}
+	addEfforts(teams, idx, efforts, from, to)
+	for i := range teams {
+		for j := range teams[i].Weeks {
+			teams[i].Weeks[j].Load = math.Round(teams[i].Weeks[j].Load*10) / 10
+		}
+	}
+	return teams, nil
+}
+
+// teamWeeks prepara i team con il loro calendario e, per ogni settimana tra from e to, la capacità (festività escluse).
+func (s *Service) teamWeeks(ctx context.Context, tx pgx.Tx, teamRows []planboardsql.TeamsForLoadRow, from, to time.Time) ([]TeamLoad, map[string]int, error) {
 	teams := make([]TeamLoad, len(teamRows))
 	for i, r := range teamRows {
 		teams[i] = TeamLoad{ID: r.ID, Name: r.Name, Capacity: r.Capacity}
@@ -437,7 +480,7 @@ func (s *Service) Load(ctx context.Context, tx pgx.Tx, actor engine.Actor, fromS
 	// I calendari si leggono una volta sola: ogni team ha il suo (team, sede o predefinito).
 	cals, err := calendar.Load(ctx, tx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	idx := map[string]int{}
 	weeks := []time.Time{}
@@ -456,13 +499,11 @@ func (s *Service) Load(ctx context.Context, tx pgx.Tx, actor engine.Actor, fromS
 				Capacity: math.Round(teams[i].Capacity*float64(teams[i].cal.Workdays(w, w.AddDate(0, 0, 6)))/nominal*10) / 10}
 		}
 	}
-	if err := applyAbsences(ctx, tx, teams, idx, from, to); err != nil {
-		return nil, err
-	}
-	efforts, err := planboardsql.New(tx).TeamEfforts(ctx, planboardsql.TeamEffortsParams{FromAt: from, ToAt: to})
-	if err != nil {
-		return nil, err
-	}
+	return teams, idx, nil
+}
+
+// addEfforts distribuisce lo sforzo di ogni impatto sui giorni lavorativi del team, sommandolo al carico della settimana.
+func addEfforts(teams []TeamLoad, idx map[string]int, efforts []planboardsql.TeamEffortsRow, from, to time.Time) {
 	for _, e := range efforts {
 		i, ok := idx[e.TeamID]
 		if !ok {
@@ -483,12 +524,6 @@ func (s *Service) Load(ctx context.Context, tx pgx.Tx, actor engine.Actor, fromS
 			teams[i].Weeks[j].Load += per
 		}
 	}
-	for i := range teams {
-		for j := range teams[i].Weeks {
-			teams[i].Weeks[j].Load = math.Round(teams[i].Weeks[j].Load*10) / 10
-		}
-	}
-	return teams, nil
 }
 
 func firstErr(err, fallback error) error {

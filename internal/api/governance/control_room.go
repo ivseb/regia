@@ -1,6 +1,7 @@
 package governance
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
@@ -49,100 +50,119 @@ func (s *Server) getCab(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		return
 	}
 	financehttp.BudgetJSON(&financehttp.Server{State: s.State}, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*controlRoomOut, error) {
-		ctx, actor := r.Context(), shared.ActorOf(r, p)
-		pl, err := portfolio.PlafondOf(ctx, tx)
-		if err != nil {
-			return nil, err
-		}
-		rk, err := (&portfoliohttp.Server{State: s.State}).RankingScoped(r, p, tx, budget)
-		if err != nil {
-			return nil, err
-		}
-		out := &controlRoomOut{Plafond: pl, Rows: map[string]*controlRoomRow{}, Windows: map[string]planning.RequestWindow{}}
-		switch {
-		case budget != nil:
-			out.BudgetOrigin = "simulation"
-		case rk.BudgetSource.Kind == "allocation":
-			out.BudgetOrigin = "allocation"
-		case rk.BudgetSource.Kind == "fiscal_year":
-			out.BudgetOrigin = "fiscal_year"
-		case rk.BudgetSource.Kind == "manual":
-			out.BudgetOrigin = "manual"
-		case pl != nil:
-			// Nessun collegamento e nessun valore a mano: il plafond dell'esercizio in corso è la base, senza
-			// aspettare che qualcuno lo attivi. Il collegamento resta una scelta (pulsante nella pagina).
-			base := max(pl.ResidualCents, 0) // la linea di taglio non ha un budget negativo
-			if rk, err = (&portfoliohttp.Server{State: s.State}).RankingScopedIn(r, p, tx, &base, pl.ID); err != nil {
-				return nil, err
-			}
-			out.BudgetOrigin = "ceiling"
-		default:
-			out.BudgetOrigin = "none"
-		}
-		out.Ranking = rk
-		ids := make([]string, len(rk.Items))
-		for i, it := range rk.Items {
-			ids[i] = it.ID
-		}
-		wins, err := s.Planning.Roadmap(ctx, tx, actor, false)
-		if err != nil {
-			return nil, err
-		}
-		for _, w := range wins {
-			out.Windows[w.ID] = w
-		}
-		load, err := s.Planning.PortfolioLoad(ctx, tx, actor, ids)
-		if err != nil {
-			return nil, err
-		}
-		out.Weeks, out.Teams = load.Weeks, load.Teams
-		ex, err := portfolio.RequestUnitSponsors(ctx, tx, ids)
-		if err != nil {
-			return nil, err
-		}
-		for _, e := range ex {
-			out.Rows[e.ID] = &controlRoomRow{Unit: e.Unit, Sponsor: e.Sponsor, Risk: []string{}, Efforts: []planning.TeamEffort{}}
-		}
-		for _, it := range rk.Items {
-			row := out.Rows[it.ID]
-			if row == nil {
-				row = &controlRoomRow{Risk: []string{}}
-				out.Rows[it.ID] = row
-			}
-			if ef := load.Requests[it.ID]; ef != nil {
-				row.Efforts = ef
-			} else if row.Efforts == nil {
-				row.Efforts = []planning.TeamEffort{}
-			}
-			win, planned := out.Windows[it.ID]
-			planned = planned && win.Start != nil && win.End != nil
-			if !planned {
-				row.Risk = append(row.Risk, "unplanned")
-			} else if win.RegulatoryDeadline != nil && *win.End > *win.RegulatoryDeadline {
-				row.Risk = append(row.Risk, "late")
-			}
-			if it.EstimateCents == nil {
-				row.Risk = append(row.Risk, "no_estimate")
-			}
-			if it.Score == nil {
-				row.Risk = append(row.Risk, "no_score")
-			}
-		}
-		// Il perimetro è lo stesso insieme di richieste leggibili restituito dalla graduatoria.
-		if out.Dependencies, err = portfolio.RequestDependencies(ctx, tx, ids); err != nil {
-			return nil, err
-		}
-		if out.ReleaseDates, err = portfolio.PlannedReleaseDates(ctx, tx, ids); err != nil {
-			return nil, err
-		}
-		if out.Actual, err = portfolio.FirstProductionDays(ctx, tx, ids); err != nil {
-			return nil, err
-		}
-		if out.Scenarios, err = s.Portfolio.Scenarios(ctx, tx); err != nil {
-			return nil, err
-		}
-		return out, nil
+		return s.controlRoom(r, p, tx, budget)
 	})
+}
+
+// controlRoom compone la cabina: graduatoria, finestre di pianificazione, carico dei team e rischi per riga.
+func (s *Server) controlRoom(r *http.Request, p *auth.Principal, tx pgx.Tx, budget *int64) (*controlRoomOut, error) {
+	ctx, actor := r.Context(), shared.ActorOf(r, p)
+	pl, err := portfolio.PlafondOf(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	rk, err := (&portfoliohttp.Server{State: s.State}).RankingScoped(r, p, tx, budget)
+	if err != nil {
+		return nil, err
+	}
+	out := &controlRoomOut{Plafond: pl, Rows: map[string]*controlRoomRow{}, Windows: map[string]planning.RequestWindow{}}
+	if rk, err = s.chooseBudgetOrigin(r, p, tx, budget, pl, rk, out); err != nil {
+		return nil, err
+	}
+	out.Ranking = rk
+	ids := make([]string, len(rk.Items))
+	for i, it := range rk.Items {
+		ids[i] = it.ID
+	}
+	wins, err := s.Planning.Roadmap(ctx, tx, actor, false)
+	if err != nil {
+		return nil, err
+	}
+	for _, w := range wins {
+		out.Windows[w.ID] = w
+	}
+	load, err := s.Planning.PortfolioLoad(ctx, tx, actor, ids)
+	if err != nil {
+		return nil, err
+	}
+	out.Weeks, out.Teams = load.Weeks, load.Teams
+	ex, err := portfolio.RequestUnitSponsors(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range ex {
+		out.Rows[e.ID] = &controlRoomRow{Unit: e.Unit, Sponsor: e.Sponsor, Risk: []string{}, Efforts: []planning.TeamEffort{}}
+	}
+	fillControlRoomRows(out, rk, load)
+	// Il perimetro è lo stesso insieme di richieste leggibili restituito dalla graduatoria.
+	if out.Dependencies, err = portfolio.RequestDependencies(ctx, tx, ids); err != nil {
+		return nil, err
+	}
+	if out.ReleaseDates, err = portfolio.PlannedReleaseDates(ctx, tx, ids); err != nil {
+		return nil, err
+	}
+	if out.Actual, err = portfolio.FirstProductionDays(ctx, tx, ids); err != nil {
+		return nil, err
+	}
+	if out.Scenarios, err = s.Portfolio.Scenarios(ctx, tx); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// chooseBudgetOrigin decide da dove viene il budget della graduatoria; senza collegamenti usa il plafond e ricalcola la graduatoria.
+func (s *Server) chooseBudgetOrigin(r *http.Request, p *auth.Principal, tx pgx.Tx, budget *int64, pl *controlRoomCeiling, rk *portfolio.Ranking, out *controlRoomOut) (*portfolio.Ranking, error) {
+	switch {
+	case budget != nil:
+		out.BudgetOrigin = "simulation"
+	case rk.BudgetSource.Kind == "allocation":
+		out.BudgetOrigin = "allocation"
+	case rk.BudgetSource.Kind == "fiscal_year":
+		out.BudgetOrigin = "fiscal_year"
+	case rk.BudgetSource.Kind == "manual":
+		out.BudgetOrigin = "manual"
+	case pl != nil:
+		// Nessun collegamento e nessun valore a mano: il plafond dell'esercizio in corso è la base, senza
+		// aspettare che qualcuno lo attivi. Il collegamento resta una scelta (pulsante nella pagina).
+		base := max(pl.ResidualCents, 0) // la linea di taglio non ha un budget negativo
+		var err error
+		if rk, err = (&portfoliohttp.Server{State: s.State}).RankingScopedIn(r, p, tx, &base, pl.ID); err != nil {
+			return nil, err
+		}
+		out.BudgetOrigin = "ceiling"
+	default:
+		out.BudgetOrigin = "none"
+	}
+	return rk, nil
+}
+
+// fillControlRoomRows completa ogni riga con lo sforzo per team e i rischi di esecuzione (non pianificata, in ritardo, senza stima o punteggio).
+func fillControlRoomRows(out *controlRoomOut, rk *portfolio.Ranking, load *planning.PortfolioLoad) {
+	for _, it := range rk.Items {
+		row := out.Rows[it.ID]
+		if row == nil {
+			row = &controlRoomRow{Risk: []string{}}
+			out.Rows[it.ID] = row
+		}
+		if ef := load.Requests[it.ID]; ef != nil {
+			row.Efforts = ef
+		} else if row.Efforts == nil {
+			row.Efforts = []planning.TeamEffort{}
+		}
+		win, planned := out.Windows[it.ID]
+		planned = planned && win.Start != nil && win.End != nil
+		if !planned {
+			row.Risk = append(row.Risk, "unplanned")
+		} else if win.RegulatoryDeadline != nil && *win.End > *win.RegulatoryDeadline {
+			row.Risk = append(row.Risk, "late")
+		}
+		if it.EstimateCents == nil {
+			row.Risk = append(row.Risk, "no_estimate")
+		}
+		if it.Score == nil {
+			row.Risk = append(row.Risk, "no_score")
+		}
+	}
 }
 
 func (s *Server) saveScenario(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -266,26 +286,7 @@ func minutesBody(m *governance.Meeting, pk *sessionPackage) string {
 		fmt.Fprintf(&b, " · %s", m.Location)
 	}
 	b.WriteString("\n\n## Presenze\n\n")
-	var present, absent []string
-	for _, a := range m.Attendance {
-		if a.Present {
-			present = append(present, a.Name)
-		} else {
-			absent = append(absent, a.Name)
-		}
-	}
-	none := func(xs []string) string {
-		if len(xs) == 0 {
-			return "nessuno"
-		}
-		return strings.Join(xs, ", ")
-	}
-	fmt.Fprintf(&b, "- Presenti: %s\n- Assenti: %s\n", none(present), none(absent))
-	verdict := "raggiunto"
-	if !m.Quorum.Reached {
-		verdict = "non raggiunto"
-	}
-	fmt.Fprintf(&b, "- Quorum: %d votanti presenti su %d, richiesti %d: %s\n", m.Quorum.Present, m.Quorum.Voting, m.Quorum.Required, verdict)
+	writeMinutesAttendance(&b, m)
 	b.WriteString("\n## Ordine del giorno e decisioni\n\n| # | Richiesta | Importo | Punteggio | Posizione | Decisione |\n|---|---|---|---|---|---|\n")
 	for i, it := range pk.Items {
 		amount, score, pos, outcome := "—", "—", "—", "non discussa"
@@ -307,24 +308,7 @@ func minutesBody(m *governance.Meeting, pk *sessionPackage) string {
 		if it.Outcome == nil {
 			continue
 		}
-		fmt.Fprintf(&b, "\n### %s %s\n\nDecisione: %s.\n", it.Key, it.Title, governance.Outcomes[*it.Outcome])
-		for _, rv := range it.Reviews {
-			label := "in corso"
-			if rv.Outcome != nil {
-				label = *rv.Outcome
-			}
-			fmt.Fprintf(&b, "\n- Valutazione %s: %s", rv.Type, label)
-		}
-		if it.Requirements.Total > 0 {
-			fmt.Fprintf(&b, "\n- Requisiti: %d verificati su %d", it.Requirements.Verified, it.Requirements.Total)
-		}
-		if it.Conditions != nil && *it.Conditions != "" {
-			fmt.Fprintf(&b, "\n\nCondizioni: %s", *it.Conditions)
-		}
-		if it.Note != nil && *it.Note != "" {
-			fmt.Fprintf(&b, "\n\nMotivazione e note: %s", *it.Note)
-		}
-		b.WriteString("\n")
+		writeMinutesDecision(&b, it)
 	}
 	b.WriteString("\n")
 	if m.Chair != nil {
@@ -334,6 +318,52 @@ func minutesBody(m *governance.Meeting, pk *sessionPackage) string {
 		fmt.Fprintf(&b, "Il segretario: %s\n", *m.Secretary)
 	}
 	return b.String()
+}
+
+// writeMinutesAttendance scrive presenti, assenti e quorum.
+func writeMinutesAttendance(b *strings.Builder, m *governance.Meeting) {
+	var present, absent []string
+	for _, a := range m.Attendance {
+		if a.Present {
+			present = append(present, a.Name)
+		} else {
+			absent = append(absent, a.Name)
+		}
+	}
+	none := func(xs []string) string {
+		if len(xs) == 0 {
+			return "nessuno"
+		}
+		return strings.Join(xs, ", ")
+	}
+	fmt.Fprintf(b, "- Presenti: %s\n- Assenti: %s\n", none(present), none(absent))
+	verdict := "raggiunto"
+	if !m.Quorum.Reached {
+		verdict = "non raggiunto"
+	}
+	fmt.Fprintf(b, "- Quorum: %d votanti presenti su %d, richiesti %d: %s\n", m.Quorum.Present, m.Quorum.Voting, m.Quorum.Required, verdict)
+}
+
+// writeMinutesDecision scrive la sezione di un punto deciso: valutazioni, requisiti, condizioni e motivazione.
+func writeMinutesDecision(b *strings.Builder, it sessionItem) {
+	fmt.Fprintf(b, "\n### %s %s\n\nDecisione: %s.\n", it.Key, it.Title, governance.Outcomes[*it.Outcome])
+	for _, rv := range it.Reviews {
+		label := "in corso"
+		if rv.Outcome != nil {
+			label = *rv.Outcome
+		}
+		fmt.Fprintf(b, "\n- Valutazione %s: %s", rv.Type, label)
+	}
+	if it.Requirements.Total > 0 {
+		fmt.Fprintf(b, "\n- Requisiti: %d verificati su %d", it.Requirements.Verified, it.Requirements.Total)
+	}
+	if it.Conditions != nil && *it.Conditions != "" {
+		fmt.Fprintf(b, "\n\nCondizioni: %s", *it.Conditions)
+	}
+	if it.Note != nil && *it.Note != "" {
+		fmt.Fprintf(b, "\n\nMotivazione e note: %s", *it.Note)
+	}
+	b.WriteString("\n")
 }
 
 type minutesIn struct {
@@ -373,19 +403,9 @@ func (s *Server) generateMinutes(w http.ResponseWriter, r *http.Request, p *auth
 		if decided == 0 {
 			return nil, engine.InvalidCode("validation.portfolio.minutes_no_decisions", "id", "nessun punto ha una decisione: il verbale si genera dopo le decisioni")
 		}
-		spaces, err := s.Knowledge.Spaces(ctx, tx, actor)
+		space, err := s.minutesSpace(ctx, tx, actor, in.Space)
 		if err != nil {
 			return nil, err
-		}
-		var space *knowledge.Space
-		for i := range spaces {
-			if spaces[i].Rights.Write && (in.Space == "" || spaces[i].Key == in.Space) {
-				space = &spaces[i]
-				break
-			}
-		}
-		if space == nil {
-			return nil, engine.InvalidCode("validation.portfolio.minutes_no_space", "space", "nessuno spazio di Knowledge in cui puoi scrivere")
 		}
 		title := fmt.Sprintf("Verbale — %s — %s", m.Title, m.ScheduledAt.Format("02/01/2006"))
 		out := &minutesOut{Title: title, Space: space.Key}
@@ -394,13 +414,7 @@ func (s *Server) generateMinutes(w http.ResponseWriter, r *http.Request, p *auth
 			return nil, err
 		}
 		if err == pgx.ErrNoRows {
-			pv, err := s.Knowledge.CreatePage(ctx, tx, actor, space.Key, knowledge.CreateInput{Title: title, Body: minutesBody(m, pk), Note: "Generato dalla cabina di portafoglio"})
-			if err != nil {
-				return nil, err
-			}
-			out.Key, out.Created = pv.Page.Key, true
-			if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "portfolio.minutes.generate", EntityType: "meeting", EntityID: m.ID,
-				ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, minutesAudit{Page: pv.Page.Key, Decisions: decided}); err != nil {
+			if err := s.createMinutesPage(ctx, tx, actor, m, pk, out, decided); err != nil {
 				return nil, err
 			}
 		}
@@ -416,4 +430,34 @@ func (s *Server) generateMinutes(w http.ResponseWriter, r *http.Request, p *auth
 		}
 		return out, nil
 	})
+}
+
+// minutesSpace sceglie lo spazio di Knowledge in cui l'attore può scrivere (quello indicato, o il primo).
+func (s *Server) minutesSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, want string) (*knowledge.Space, error) {
+	spaces, err := s.Knowledge.Spaces(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	var space *knowledge.Space
+	for i := range spaces {
+		if spaces[i].Rights.Write && (want == "" || spaces[i].Key == want) {
+			space = &spaces[i]
+			break
+		}
+	}
+	if space == nil {
+		return nil, engine.InvalidCode("validation.portfolio.minutes_no_space", "space", "nessuno spazio di Knowledge in cui puoi scrivere")
+	}
+	return space, nil
+}
+
+// createMinutesPage crea la pagina del verbale in Knowledge e ne scrive la traccia nel registro.
+func (s *Server) createMinutesPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *governance.Meeting, pk *sessionPackage, out *minutesOut, decided int) error {
+	pv, err := s.Knowledge.CreatePage(ctx, tx, actor, out.Space, knowledge.CreateInput{Title: out.Title, Body: minutesBody(m, pk), Note: "Generato dalla cabina di portafoglio"})
+	if err != nil {
+		return err
+	}
+	out.Key, out.Created = pv.Page.Key, true
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "portfolio.minutes.generate", EntityType: "meeting", EntityID: m.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, minutesAudit{Page: pv.Page.Key, Decisions: decided})
 }

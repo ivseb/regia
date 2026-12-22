@@ -61,6 +61,32 @@ func (s *Server) applyHandover(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
+	plan, err := planHandover(ctx, tx, h, from, in)
+	if err != nil {
+		return nil, err
+	}
+	res := &HandoverResult{Moved: map[string]int{}}
+	for _, k := range plan.kinds {
+		if err := s.moveHandoverKind(ctx, tx, actor, h, plan, k, res); err != nil {
+			return nil, err
+		}
+	}
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "member.handover", EntityType: "member", EntityID: from,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		handoverAudit{To: plan.to, ToName: plan.toName, Moved: res.Moved, Reason: plan.reason}); err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// handoverPlan raccoglie i dati validati del passaggio, pronti per essere eseguiti.
+type handoverPlan struct {
+	from, to, toName, reason string
+	kinds                    []string
+}
+
+// planHandover valida tipi, destinatario e motivazione nello stesso ordine in cui escono gli errori.
+func planHandover(ctx context.Context, tx pgx.Tx, h *handover.List, from string, in HandoverInput) (*handoverPlan, error) {
 	kinds := in.Kinds
 	if len(kinds) == 0 {
 		kinds = handover.Kinds[1:]
@@ -93,7 +119,12 @@ func (s *Server) applyHandover(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if len(reason) > 500 {
 		return nil, engine.TooLong("reason", 500, "motivazione troppo lunga")
 	}
-	res := &HandoverResult{Moved: map[string]int{}}
+	return &handoverPlan{from: from, to: to, toName: toName, reason: reason, kinds: kinds}, nil
+}
+
+// moveHandoverKind esegue il passaggio di un solo tipo di voce e ne somma il conteggio.
+func (s *Server) moveHandoverKind(ctx context.Context, tx pgx.Tx, actor engine.Actor, h *handover.List, plan *handoverPlan, k string, res *HandoverResult) error {
+	from, to, reason := plan.from, plan.to, plan.reason
 	exec := func(kind string) error {
 		n, err := handover.Reassign(ctx, tx, kind, from, to)
 		if err != nil {
@@ -104,80 +135,75 @@ func (s *Server) applyHandover(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		return nil
 	}
-	for _, k := range kinds {
-		switch k {
-		case handover.KindControl:
-			// Dal modulo: responsabile del controllo e ruolo «control_owner» restano allineati.
-			for _, it := range h.Items {
-				if it.Kind != handover.KindControl {
-					continue
-				}
-				if s.GRC == nil {
-					err = exec(k)
-					break
-				}
-				if _, err = s.GRC.UpdateControl(ctx, tx, actor, it.ID, grc.ControlUpdate{OwnerID: &to}); err != nil {
-					break
-				}
+	var err error
+	switch k {
+	case handover.KindControl:
+		err = s.moveControls(ctx, tx, actor, h, to, res, exec)
+	case handover.KindBody:
+		// Presidente e segretario passano alla persona nuova; il membro passa con lo stesso diritto di voto
+		// (se la persona nuova già siede nell'organo il voto resta quello più ampio). Il presidente è sempre
+		// membro votante dell'organo.
+		err = handover.MoveBodies(ctx, tx, from, to)
+		for _, it := range h.Items {
+			if it.Kind == handover.KindBody {
 				res.Moved[k]++
 			}
-		case handover.KindBody:
-			// Presidente e segretario passano alla persona nuova; il membro passa con lo stesso diritto di voto
-			// (se la persona nuova già siede nell'organo il voto resta quello più ampio). Il presidente è sempre
-			// membro votante dell'organo.
-			err = handover.MoveBodies(ctx, tx, from, to)
-			for _, it := range h.Items {
-				if it.Kind == handover.KindBody {
-					res.Moved[k]++
-				}
-			}
-		case handover.KindTeam:
-			err = exec(k)
-		case handover.KindSpace:
-			err = exec(k)
-		case handover.KindUnit:
-			err = exec(k)
-		case handover.KindAssignment:
-			var n int
-			if n, err = handover.MoveAssignments(ctx, tx, from, to, actor.MemberID, reason); err == nil && n > 0 {
-				res.Moved[k] += n
-			}
-		case handover.KindConfig:
-			var n int
-			if n, err = handover.MoveConfigOwners(ctx, tx, from, to, actor.MemberID, reason); err == nil {
-				res.Moved[k] += n
-			}
-		case handover.KindApproval:
-			for _, it := range h.Items {
-				if it.Kind != handover.KindApproval {
-					continue
-				}
-				if err = s.Approvals.Reassign(ctx, tx, actor, it.ID, to, reason); err != nil {
-					break
-				}
-				res.Moved[k]++
-			}
-		case handover.KindDelegation:
-			for _, it := range h.Items {
-				if it.Kind != handover.KindDelegation {
-					continue
-				}
-				if err = s.Approvals.RevokeDelegation(ctx, tx, actor, "", it.ID); err != nil {
-					break
-				}
-				res.Moved[k]++
-			}
+		}
+	case handover.KindTeam, handover.KindSpace, handover.KindUnit:
+		err = exec(k)
+	case handover.KindAssignment:
+		var n int
+		if n, err = handover.MoveAssignments(ctx, tx, from, to, actor.MemberID, reason); err == nil && n > 0 {
+			res.Moved[k] += n
+		}
+	case handover.KindConfig:
+		var n int
+		if n, err = handover.MoveConfigOwners(ctx, tx, from, to, actor.MemberID, reason); err == nil {
+			res.Moved[k] += n
+		}
+	case handover.KindApproval, handover.KindDelegation:
+		err = s.moveApprovals(ctx, tx, actor, h, plan, k, res)
+	}
+	return err
+}
+
+// moveApprovals passa le approvazioni alla persona nuova, o revoca le deleghe, una voce alla volta.
+func (s *Server) moveApprovals(ctx context.Context, tx pgx.Tx, actor engine.Actor, h *handover.List, plan *handoverPlan, k string, res *HandoverResult) error {
+	for _, it := range h.Items {
+		if it.Kind != k {
+			continue
+		}
+		var err error
+		if k == handover.KindApproval {
+			err = s.Approvals.Reassign(ctx, tx, actor, it.ID, plan.to, plan.reason)
+		} else {
+			err = s.Approvals.RevokeDelegation(ctx, tx, actor, "", it.ID)
 		}
 		if err != nil {
-			return nil, err
+			return err
 		}
+		res.Moved[k]++
 	}
-	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "member.handover", EntityType: "member", EntityID: from,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		handoverAudit{To: to, ToName: toName, Moved: res.Moved, Reason: reason}); err != nil {
-		return nil, err
+	return nil
+}
+
+// moveControls passa i controlli dal modulo, così responsabile e ruolo «control_owner» restano allineati.
+func (s *Server) moveControls(ctx context.Context, tx pgx.Tx, actor engine.Actor, h *handover.List, to string, res *HandoverResult, exec func(string) error) error {
+	var err error
+	for _, it := range h.Items {
+		if it.Kind != handover.KindControl {
+			continue
+		}
+		if s.GRC == nil {
+			err = exec(handover.KindControl)
+			break
+		}
+		if _, err = s.GRC.UpdateControl(ctx, tx, actor, it.ID, grc.ControlUpdate{OwnerID: &to}); err != nil {
+			break
+		}
+		res.Moved[handover.KindControl]++
 	}
-	return res, nil
+	return err
 }
 
 // handoverAudit è il contenuto del registro per il passaggio di consegne.

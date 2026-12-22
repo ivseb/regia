@@ -212,71 +212,104 @@ func (in *DiagramInput) validate() error {
 		return engine.TooLong("description", 4000, "descrizione troppo lunga (massimo 4000 caratteri)")
 	}
 	if l := in.Layout; l != nil {
-		if len(l.Nodes) > maxDiagramNodes {
-			return engine.InvalidParams("validation.architecture.diagram_nodes_max", "layout", map[string]any{"max": maxDiagramNodes}, "al massimo %d nodi per diagramma", maxDiagramNodes)
-		}
-		if len(l.Notes) > maxDiagramNotes {
-			return engine.InvalidParams("validation.architecture.diagram_notes_max", "layout", map[string]any{"max": maxDiagramNotes}, "al massimo %d annotazioni per diagramma", maxDiagramNotes)
-		}
-		seen := map[string]bool{}
-		nodes := l.Nodes[:0]
-		for _, n := range l.Nodes {
-			n.ID = strings.ToLower(n.ID)
-			n.Title = strings.TrimSpace(n.Title)
-			if len(n.Group) > 80 {
-				return engine.InvalidValue("group", "gruppo troppo lungo")
-			}
-			if strings.HasPrefix(n.ID, "p-") {
-				if !uuidRe.MatchString(n.ID[2:]) || n.Title == "" || len(n.Title) > 180 || (n.Shape != "application" && n.Shape != "database" && n.Shape != "service" && n.Shape != "actor" && n.Shape != "process") {
-					return engine.InvalidValue("layout", "controlla la forma proposta")
-				}
-			} else if !uuidRe.MatchString(n.ID) || n.Shape != "" || n.Title != "" {
-				return engine.InvalidValue("layout", "nodo %q non valido", n.ID)
-			}
-			if seen[n.ID] {
-				continue
-			}
-			seen[n.ID] = true
-			if !finite(n.X) || !finite(n.Y) {
-				return engine.InvalidCode("validation.architecture.diagram_node_position", "layout", "posizione del nodo fuori scala")
-			}
-			nodes = append(nodes, n)
-		}
-		l.Nodes = nodes
-		if err := l.validateProposals(seen); err != nil {
+		if err := l.validate(); err != nil {
 			return err
 		}
-		for i := range l.Notes {
-			nt := &l.Notes[i]
-			nt.Text = strings.TrimSpace(nt.Text)
-			if len(nt.Text) > 2000 {
-				return engine.TooLong("layout", 2000, "annotazione troppo lunga (massimo 2000 caratteri)")
-			}
-			if !finite(nt.X) || !finite(nt.Y) || nt.W < 0 || nt.W > 2000 {
-				return engine.InvalidCode("validation.architecture.diagram_note_position", "layout", "posizione dell'annotazione fuori scala")
-			}
-			if nt.ID == "" || len(nt.ID) > 40 {
-				nt.ID = db.NewID()
-			}
+	}
+	return nil
+}
+
+// validate controlla il layout e ne normalizza nodi, annotazioni e posizioni.
+func (l *DiagramLayout) validate() error {
+	if len(l.Nodes) > maxDiagramNodes {
+		return engine.InvalidParams("validation.architecture.diagram_nodes_max", "layout", map[string]any{"max": maxDiagramNodes}, "al massimo %d nodi per diagramma", maxDiagramNodes)
+	}
+	if len(l.Notes) > maxDiagramNotes {
+		return engine.InvalidParams("validation.architecture.diagram_notes_max", "layout", map[string]any{"max": maxDiagramNotes}, "al massimo %d annotazioni per diagramma", maxDiagramNotes)
+	}
+	seen, err := l.normalizeNodes()
+	if err != nil {
+		return err
+	}
+	if err := l.validateProposals(seen); err != nil {
+		return err
+	}
+	if err := l.normalizeNotes(); err != nil {
+		return err
+	}
+	if l.C4 != nil {
+		if err := validateC4(l.C4); err != nil {
+			return err
 		}
-		if l.C4 != nil {
-			if err := validateC4(l.C4); err != nil {
-				return err
-			}
+	}
+	if len(l.Pos) > maxDiagramNodes {
+		return engine.InvalidCode("validation.architecture.diagram_positions_too_many", "layout", "troppe posizioni")
+	}
+	for k, p := range l.Pos {
+		if len(k) > 80 || !finite(p.X) || !finite(p.Y) {
+			return engine.InvalidCode("validation.architecture.diagram_box_position", "layout", "posizione del riquadro fuori scala")
 		}
-		if len(l.Pos) > maxDiagramNodes {
-			return engine.InvalidCode("validation.architecture.diagram_positions_too_many", "layout", "troppe posizioni")
+	}
+	if len(l.EdgeTypes) > 50 {
+		return engine.InvalidCode("validation.architecture.diagram_relation_types_too_many", "layout", "troppi tipi di relazione")
+	}
+	if l.Notes == nil {
+		l.Notes = []DiagramNote{}
+	}
+	return nil
+}
+
+// validNode controlla un nodo del layout: un elemento del catalogo o una forma proposta.
+func validNode(n DiagramNode) error {
+	if len(n.Group) > 80 {
+		return engine.InvalidValue("group", "gruppo troppo lungo")
+	}
+	if strings.HasPrefix(n.ID, "p-") {
+		if !uuidRe.MatchString(n.ID[2:]) || n.Title == "" || len(n.Title) > 180 || (n.Shape != "application" && n.Shape != "database" && n.Shape != "service" && n.Shape != "actor" && n.Shape != "process") {
+			return engine.InvalidValue("layout", "controlla la forma proposta")
 		}
-		for k, p := range l.Pos {
-			if len(k) > 80 || !finite(p.X) || !finite(p.Y) {
-				return engine.InvalidCode("validation.architecture.diagram_box_position", "layout", "posizione del riquadro fuori scala")
-			}
+	} else if !uuidRe.MatchString(n.ID) || n.Shape != "" || n.Title != "" {
+		return engine.InvalidValue("layout", "nodo %q non valido", n.ID)
+	}
+	return nil
+}
+
+// normalizeNodes pulisce i nodi, toglie i doppioni e restituisce gli id visti.
+func (l *DiagramLayout) normalizeNodes() (map[string]bool, error) {
+	seen := map[string]bool{}
+	nodes := l.Nodes[:0]
+	for _, n := range l.Nodes {
+		n.ID = strings.ToLower(n.ID)
+		n.Title = strings.TrimSpace(n.Title)
+		if err := validNode(n); err != nil {
+			return nil, err
 		}
-		if len(l.EdgeTypes) > 50 {
-			return engine.InvalidCode("validation.architecture.diagram_relation_types_too_many", "layout", "troppi tipi di relazione")
+		if seen[n.ID] {
+			continue
 		}
-		if l.Notes == nil {
-			l.Notes = []DiagramNote{}
+		seen[n.ID] = true
+		if !finite(n.X) || !finite(n.Y) {
+			return nil, engine.InvalidCode("validation.architecture.diagram_node_position", "layout", "posizione del nodo fuori scala")
+		}
+		nodes = append(nodes, n)
+	}
+	l.Nodes = nodes
+	return seen, nil
+}
+
+// normalizeNotes pulisce le annotazioni e assegna un id a quelle che ne sono prive.
+func (l *DiagramLayout) normalizeNotes() error {
+	for i := range l.Notes {
+		nt := &l.Notes[i]
+		nt.Text = strings.TrimSpace(nt.Text)
+		if len(nt.Text) > 2000 {
+			return engine.TooLong("layout", 2000, "annotazione troppo lunga (massimo 2000 caratteri)")
+		}
+		if !finite(nt.X) || !finite(nt.Y) || nt.W < 0 || nt.W > 2000 {
+			return engine.InvalidCode("validation.architecture.diagram_note_position", "layout", "posizione dell'annotazione fuori scala")
+		}
+		if nt.ID == "" || len(nt.ID) > 40 {
+			nt.ID = db.NewID()
 		}
 	}
 	return nil

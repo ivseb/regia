@@ -203,32 +203,9 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	}
 	res := &Result{Outcomes: map[string]int{}}
 	for _, it := range rows {
-		if it.MemberID != nil && *it.MemberID == a.MemberID {
-			if !engine.ActsAsAdmin(a) {
-				return nil, invalid("access.self_review", "ids", "non puoi rivedere i tuoi accessi")
-			}
-			// Chi amministra l'organizzazione rivede d'ufficio anche i propri accessi, con la motivazione
-			// (engine/by_admin.go): l'audit lo segna per chi controlla la campagna. Extra è la mappa libera dell'API del nucleo.
-			if err := engine.RecordByAdmin(ctx, tx, a, engine.ByAdmin{Action: "access.self_review", InPlaceOf: "un altro revisore",
-				Reason: note, NeedReason: true, Extra: map[string]any{"campaign": c.ID, "item": it.ID, "decision": in.Decision}}); err != nil {
-				return nil, err
-			}
-		}
-		if !canManage(a) && (it.ReviewerID == nil || *it.ReviewerID != a.MemberID) {
-			return nil, engine.ErrForbidden
-		}
-		if !decisionOpen(it.Outcome) {
-			return nil, invalid("access.already_applied", "ids", "la revoca ha già avuto effetto: la decisione non si cambia")
-		}
-		if err := accesssql.New(tx).SetItemDecision(ctx, accesssql.SetItemDecisionParams{ID: it.ID, Decision: in.Decision, Note: note,
-			DecidedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
+		outcome, err := s.decideItem(ctx, tx, a, c, it, in.Decision, note)
+		if err != nil {
 			return nil, err
-		}
-		outcome := "none"
-		if in.Decision == "revoke" {
-			if outcome, err = s.applyRevoke(ctx, tx, a, c, it); err != nil {
-				return nil, err
-			}
 		}
 		res.Updated++
 		res.Outcomes[outcome]++
@@ -244,18 +221,39 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	return res, nil
 }
 
-// applyRevoke applica la revoca di una voce, con i permessi di a, e ne registra l'esito.
-func (s *Service) applyRevoke(ctx context.Context, tx pgx.Tx, a engine.Actor, c *Campaign, it itemRow) (string, error) {
-	// L'API di amministrazione riceve il contesto della revoca come mappa e lo scrive nel proprio registro.
-	via := map[string]any{"via": "access_review", "campaign": c.ID, "item": it.ID}
-	aa := adminActor(a)
-	outcome, code := "applied", ""
-	var err error
-	kind := it.Kind
-	if it.MemberID != nil && *it.MemberID == a.MemberID && it.Kind != "app_role" && !engine.ActsAsAdmin(a) {
-		// Nessuno toglie a sé stesso un accesso dentro una revisione: lo applica un altro gestore.
-		outcome, code, kind = "to_apply", "access.self_review", ""
+// decideItem registra la decisione su una voce, con i controlli sul revisore, e per una revoca la applica; restituisce l'esito.
+func (s *Service) decideItem(ctx context.Context, tx pgx.Tx, a engine.Actor, c *Campaign, it itemRow, decision, note string) (string, error) {
+	if it.MemberID != nil && *it.MemberID == a.MemberID {
+		if !engine.ActsAsAdmin(a) {
+			return "", invalid("access.self_review", "ids", "non puoi rivedere i tuoi accessi")
+		}
+		// Chi amministra l'organizzazione rivede d'ufficio anche i propri accessi, con la motivazione
+		// (engine/by_admin.go): l'audit lo segna per chi controlla la campagna. Extra è la mappa libera dell'API del nucleo.
+		if err := engine.RecordByAdmin(ctx, tx, a, engine.ByAdmin{Action: "access.self_review", InPlaceOf: "un altro revisore",
+			Reason: note, NeedReason: true, Extra: map[string]any{"campaign": c.ID, "item": it.ID, "decision": decision}}); err != nil {
+			return "", err
+		}
 	}
+	if !canManage(a) && (it.ReviewerID == nil || *it.ReviewerID != a.MemberID) {
+		return "", engine.ErrForbidden
+	}
+	if !decisionOpen(it.Outcome) {
+		return "", invalid("access.already_applied", "ids", "la revoca ha già avuto effetto: la decisione non si cambia")
+	}
+	if err := accesssql.New(tx).SetItemDecision(ctx, accesssql.SetItemDecisionParams{ID: it.ID, Decision: decision, Note: note,
+		DecidedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
+		return "", err
+	}
+	if decision == "revoke" {
+		return s.applyRevoke(ctx, tx, a, c, it)
+	}
+	return "none", nil
+}
+
+// revokeByKind esegue la revoca secondo il tipo di voce. Restituisce l'esito previsto e l'errore dell'operazione, che
+// revokeFailure traduce in esito; l'ultimo errore è quello che interrompe la revoca senza registrarne l'esito.
+func (s *Service) revokeByKind(ctx context.Context, tx pgx.Tx, a engine.Actor, aa admin.Actor, it itemRow, kind, outcome string, via map[string]any) (string, error, error) {
+	var err error
 	switch kind {
 	case "role", "group_role":
 		err = admin.RevokeAssignment(ctx, tx, aa, sqlval.Deref(it.AssignmentID), via)
@@ -265,7 +263,7 @@ func (s *Service) applyRevoke(ctx context.Context, tx pgx.Tx, a engine.Actor, c 
 		var managed bool
 		if it.GroupID != nil {
 			if managed, err = admin.GroupIdPManaged(ctx, tx, *it.GroupID); err != nil {
-				return "", err
+				return "", nil, err
 			}
 		}
 		if managed {
@@ -282,26 +280,50 @@ func (s *Service) applyRevoke(ctx context.Context, tx pgx.Tx, a engine.Actor, c 
 			key, _ := accesssql.New(tx).AppAccountKey(ctx, it.AccountID)
 			if err := insertAccountEvents(ctx, tx, []accesssql.InsertAccountEventParams{{ApplicationID: *it.ApplicationID, AccountID: it.AccountID,
 				AccountKey: key, ItemID: &it.ID, Event: "revoke_requested", Roles: rolesOf(it.AppRole), ActorMemberID: sqlval.OptionalString(a.MemberID)}}); err != nil {
-				return "", err
+				return "", nil, err
 			}
 		}
 	}
+	return outcome, err, nil
+}
+
+// revokeFailure traduce l'errore di amministrazione di una revoca nell'esito e nel codice da registrare.
+func revokeFailure(ae *admin.Error) (string, string) {
+	code, outcome := ae.Code, ""
+	switch ae.Code {
+	case admin.ErrGone.Code:
+		outcome = "gone"
+	case "admin.escalation", "admin.self":
+		outcome = "to_apply"
+	case "group.idp_managed":
+		outcome, code = "idp_todo", ""
+	default:
+		outcome = "failed"
+	}
+	return outcome, code
+}
+
+// applyRevoke applica la revoca di una voce, con i permessi di a, e ne registra l'esito.
+func (s *Service) applyRevoke(ctx context.Context, tx pgx.Tx, a engine.Actor, c *Campaign, it itemRow) (string, error) {
+	// L'API di amministrazione riceve il contesto della revoca come mappa e lo scrive nel proprio registro.
+	via := map[string]any{"via": "access_review", "campaign": c.ID, "item": it.ID}
+	aa := adminActor(a)
+	outcome, code := "applied", ""
+	kind := it.Kind
+	if it.MemberID != nil && *it.MemberID == a.MemberID && it.Kind != "app_role" && !engine.ActsAsAdmin(a) {
+		// Nessuno toglie a sé stesso un accesso dentro una revisione: lo applica un altro gestore.
+		outcome, code, kind = "to_apply", "access.self_review", ""
+	}
+	outcome, opErr, err := s.revokeByKind(ctx, tx, a, aa, it, kind, outcome, via)
 	if err != nil {
-		ae, ok := admin.IsAdminError(err)
+		return "", err
+	}
+	if opErr != nil {
+		ae, ok := admin.IsAdminError(opErr)
 		if !ok {
-			return "", err
+			return "", opErr
 		}
-		code = ae.Code
-		switch ae.Code {
-		case admin.ErrGone.Code:
-			outcome = "gone"
-		case "admin.escalation", "admin.self":
-			outcome = "to_apply"
-		case "group.idp_managed":
-			outcome, code = "idp_todo", ""
-		default:
-			outcome = "failed"
-		}
+		outcome, code = revokeFailure(ae)
 	}
 	byActor := outcome == "applied" || outcome == "gone"
 	if err := accesssql.New(tx).SetItemOutcome(ctx, accesssql.SetItemOutcomeParams{ID: it.ID, Outcome: outcome, OutcomeCode: code,

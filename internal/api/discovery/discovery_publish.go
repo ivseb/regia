@@ -42,51 +42,71 @@ func (s *Server) discoveryLinks(tx pgx.Tx, e *discoveryEnv, id string) ([]discov
 		return nil, err
 	}
 	for _, item := range items {
-		link := discoveryLink{ID: item.ID, Version: item.Version, Locked: true}
-		req, err := s.Engine.Get(e.ctx, tx, e.actor, item.Request)
-		if errors.Is(err, engine.ErrForbidden) || errors.Is(err, engine.ErrNotFound) {
+		link, visible, err := s.publicationLink(tx, e, item)
+		if err != nil {
+			return nil, err
+		}
+		if !visible {
 			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		link.Demand = req.Key
-		link.Confidential = req.Confidential
-		link.State = req.State
-		link.Changed = item.Fingerprint != dsc.Hash(req.Title+"\n"+req.BodyText)
-		link.Decisions, err = dsc.RequestDecisions(e.ctx, tx, req.ID)
-		if err != nil {
-			return nil, err
-		}
-		if len(link.Decisions) > 0 {
-			link.Decision = link.Decisions[0].Decision
-		}
-		pid, err := dsc.ProjectIDOfRequest(e.ctx, tx, req.ID)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
-		if pid == "" {
-			if !e.off["projects"] && e.actor.Has("projects.plan") && link.Decision == "" {
-				_, link.CanProject, err = s.Projects.ProjectOfRequest(e.ctx, tx, e.actor, req.ID)
-				if err != nil {
-					return nil, err
-				}
-			}
-			link.Locked = req.StateCategory == "cancelled" || req.StateCategory == "done" || link.Changed || !slices.Contains([]string{"", "deferred", "cancelled"}, link.Decision) || s.Engine.CheckEditable(e.ctx, tx, req) != nil
-		} else if !e.off["projects"] {
-			p, x := s.Engine.Get(e.ctx, tx, e.actor, pid)
-			if x == nil {
-				link.Project = p.Key
-				if link.Transferred, err = dsc.TransferExists(e.ctx, tx, req.ID, pid); err != nil {
-					return nil, err
-				}
-			} else if !errors.Is(x, engine.ErrForbidden) && !errors.Is(x, engine.ErrNotFound) {
-				return nil, x
-			}
 		}
 		out = append(out, link)
 	}
 	return out, nil
+}
+
+// publicationLink descrive la richiesta pubblicata da un elemento; visible è falso se chi legge non può vederla.
+func (s *Server) publicationLink(tx pgx.Tx, e *discoveryEnv, item dsc.Publication) (link discoveryLink, visible bool, err error) {
+	link = discoveryLink{ID: item.ID, Version: item.Version, Locked: true}
+	req, err := s.Engine.Get(e.ctx, tx, e.actor, item.Request)
+	if errors.Is(err, engine.ErrForbidden) || errors.Is(err, engine.ErrNotFound) {
+		return link, false, nil
+	}
+	if err != nil {
+		return link, false, err
+	}
+	link.Demand = req.Key
+	link.Confidential = req.Confidential
+	link.State = req.State
+	link.Changed = item.Fingerprint != dsc.Hash(req.Title+"\n"+req.BodyText)
+	link.Decisions, err = dsc.RequestDecisions(e.ctx, tx, req.ID)
+	if err != nil {
+		return link, false, err
+	}
+	if len(link.Decisions) > 0 {
+		link.Decision = link.Decisions[0].Decision
+	}
+	pid, err := dsc.ProjectIDOfRequest(e.ctx, tx, req.ID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return link, false, err
+	}
+	if err = s.linkProjectState(tx, e, req, pid, &link); err != nil {
+		return link, false, err
+	}
+	return link, true, nil
+}
+
+// linkProjectState completa il collegamento con il progetto nato dalla richiesta, o con la possibilità di crearlo.
+func (s *Server) linkProjectState(tx pgx.Tx, e *discoveryEnv, req *engine.Element, pid string, link *discoveryLink) (err error) {
+	if pid == "" {
+		if !e.off["projects"] && e.actor.Has("projects.plan") && link.Decision == "" {
+			_, link.CanProject, err = s.Projects.ProjectOfRequest(e.ctx, tx, e.actor, req.ID)
+			if err != nil {
+				return err
+			}
+		}
+		link.Locked = req.StateCategory == "cancelled" || req.StateCategory == "done" || link.Changed || !slices.Contains([]string{"", "deferred", "cancelled"}, link.Decision) || s.Engine.CheckEditable(e.ctx, tx, req) != nil
+	} else if !e.off["projects"] {
+		p, x := s.Engine.Get(e.ctx, tx, e.actor, pid)
+		if x == nil {
+			link.Project = p.Key
+			if link.Transferred, err = dsc.TransferExists(e.ctx, tx, req.ID, pid); err != nil {
+				return err
+			}
+		} else if !errors.Is(x, engine.ErrForbidden) && !errors.Is(x, engine.ErrNotFound) {
+			return x
+		}
+	}
+	return nil
 }
 
 func candidate(tx pgx.Tx, e *discoveryEnv, h discoveryHead, id string, version int) (dsc.Record, error) {
@@ -100,80 +120,109 @@ func (s *Server) publishDiscovery(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 	if !e.actor.Has("element.write") || len(in.Selected) == 0 || len(in.Selected) > 20 {
 		return nil, engine.ErrForbidden
 	}
-	ctx := e.ctx
 	ids := slices.Clone(in.Selected)
 	slices.Sort(ids)
 	ids = slices.Compact(ids)
 	keys := []string{}
 	for _, id := range ids {
-		item, err := candidate(tx, e, h, id, 0)
+		key, err := s.publishCandidate(tx, e, h, in, id)
 		if err != nil {
 			return nil, err
 		}
-		if !item.Content.Confirmed {
-			return nil, engine.ErrConflict
-		}
-		title, text := strings.TrimSpace(item.Content.Title), item.Content.Publication()
-		if !dsc.Valid(text, 18000) {
-			return nil, engine.InvalidValue("text", "Riduci il testo della proposta.")
-		}
-		prev, err := dsc.LastPublication(ctx, tx, h.ID, id)
-		var req *engine.Element
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			draft := demand.NewRequest{Title: title, Description: text, SponsorID: in.Sponsor}
-			if in.Unit != "" {
-				if !engine.IsUUID(in.Unit) {
-					return nil, engine.ErrNotFound
-				}
-				draft.RequestingUnitID = &in.Unit
-			}
-			if in.Sponsor != "" {
-				if err = e.member(tx, in.Sponsor); err != nil {
-					return nil, err
-				}
-			}
-			req, err = s.Demand.Create(ctx, tx, e.actor, draft)
-			if err != nil {
-				return nil, err
-			}
-			if in.Private {
-				if _, err = s.Engine.SetConfidential(ctx, tx, e.actor, req.ID, true, nil, nil); err != nil {
-					return nil, err
-				}
-			}
-		case err != nil:
-			return nil, err
-		default:
-			if err = dsc.LockElement(ctx, tx, prev.Request); err != nil {
-				return nil, err
-			}
-			req, err = s.Engine.Get(ctx, tx, e.actor, prev.Request)
-			if err != nil {
-				return nil, err
-			}
-			if item.Version == prev.Version {
-				keys = append(keys, req.Key)
-				continue
-			}
-			blocked, err := dsc.RequestBlocked(ctx, tx, req.ID)
-			if err != nil {
-				return nil, err
-			}
-			if blocked || req.StateCategory == "cancelled" || req.StateCategory == "done" || prev.Fingerprint != dsc.Hash(req.Title+"\n"+req.BodyText) {
-				return nil, engine.ErrConflict
-			}
-			req, err = s.Engine.Update(ctx, tx, e.actor, req.ID, engine.UpdateInput{Version: req.Version, Title: &title, BodyText: &text, Manual: true})
-			if err != nil {
-				return nil, err
-			}
-		}
-		if err = dsc.InsertPublication(ctx, tx, h.ID, id, item.Version, req.ID, req.Version, dsc.Hash(req.Title+"\n"+req.BodyText)); err != nil {
-			return nil, err
-		}
-		keys = append(keys, req.Key)
+		keys = append(keys, key)
 	}
 	return keys, nil
+}
+
+// publishCandidate pubblica una proposta confermata come richiesta nuova o come aggiornamento di quella già pubblicata e ne restituisce la chiave.
+func (s *Server) publishCandidate(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest, id string) (string, error) {
+	ctx := e.ctx
+	item, err := candidate(tx, e, h, id, 0)
+	if err != nil {
+		return "", err
+	}
+	if !item.Content.Confirmed {
+		return "", engine.ErrConflict
+	}
+	title, text := strings.TrimSpace(item.Content.Title), item.Content.Publication()
+	if !dsc.Valid(text, 18000) {
+		return "", engine.InvalidValue("text", "Riduci il testo della proposta.")
+	}
+	prev, err := dsc.LastPublication(ctx, tx, h.ID, id)
+	var req *engine.Element
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		req, err = s.createPublishedRequest(tx, e, in, title, text)
+		if err != nil {
+			return "", err
+		}
+	case err != nil:
+		return "", err
+	default:
+		var unchanged bool
+		req, unchanged, err = s.updatePublishedRequest(tx, e, prev, item.Version, title, text)
+		if err != nil {
+			return "", err
+		}
+		if unchanged {
+			return req.Key, nil
+		}
+	}
+	if err = dsc.InsertPublication(ctx, tx, h.ID, id, item.Version, req.ID, req.Version, dsc.Hash(req.Title+"\n"+req.BodyText)); err != nil {
+		return "", err
+	}
+	return req.Key, nil
+}
+
+// createPublishedRequest crea la richiesta di una proposta mai pubblicata, riservata se la ricerca è personale.
+func (s *Server) createPublishedRequest(tx pgx.Tx, e *discoveryEnv, in discoveryRequest, title, text string) (*engine.Element, error) {
+	ctx := e.ctx
+	draft := demand.NewRequest{Title: title, Description: text, SponsorID: in.Sponsor}
+	if in.Unit != "" {
+		if !engine.IsUUID(in.Unit) {
+			return nil, engine.ErrNotFound
+		}
+		draft.RequestingUnitID = &in.Unit
+	}
+	if in.Sponsor != "" {
+		if err := e.member(tx, in.Sponsor); err != nil {
+			return nil, err
+		}
+	}
+	req, err := s.Demand.Create(ctx, tx, e.actor, draft)
+	if err != nil {
+		return nil, err
+	}
+	if in.Private {
+		if _, err = s.Engine.SetConfidential(ctx, tx, e.actor, req.ID, true, nil, nil); err != nil {
+			return nil, err
+		}
+	}
+	return req, nil
+}
+
+// updatePublishedRequest aggiorna la richiesta già pubblicata, se nessuno l'ha cambiata a mano; unchanged dice che la versione era già quella.
+func (s *Server) updatePublishedRequest(tx pgx.Tx, e *discoveryEnv, prev dsc.Publication, version int, title, text string) (req *engine.Element, unchanged bool, err error) {
+	ctx := e.ctx
+	if err = dsc.LockElement(ctx, tx, prev.Request); err != nil {
+		return nil, false, err
+	}
+	req, err = s.Engine.Get(ctx, tx, e.actor, prev.Request)
+	if err != nil {
+		return nil, false, err
+	}
+	if version == prev.Version {
+		return req, true, nil
+	}
+	blocked, err := dsc.RequestBlocked(ctx, tx, req.ID)
+	if err != nil {
+		return nil, false, err
+	}
+	if blocked || req.StateCategory == "cancelled" || req.StateCategory == "done" || prev.Fingerprint != dsc.Hash(req.Title+"\n"+req.BodyText) {
+		return nil, false, engine.ErrConflict
+	}
+	req, err = s.Engine.Update(ctx, tx, e.actor, req.ID, engine.UpdateInput{Version: req.Version, Title: &title, BodyText: &text, Manual: true})
+	return req, false, err
 }
 
 func (s *Server) discoveryDestination(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest) (*engine.Element, dsc.Proposal, discoveryLink, error) {
@@ -289,17 +338,7 @@ func (s *Server) transferDiscovery(tx pgx.Tx, e *discoveryEnv, h discoveryHead, 
 		return "", err
 	}
 	if in.Action == "project" {
-		if link.Project != "" {
-			return link.Project, nil
-		}
-		p, _, x := s.Projects.FromRequest(ctx, tx, e.actor, req.ID, strings.TrimSpace(in.Project))
-		if x != nil {
-			return "", x
-		}
-		if _, x = s.Engine.Get(ctx, tx, e.actor, p.ID); x != nil {
-			return "", x
-		}
-		return p.Key, nil
+		return s.projectFromDiscovery(tx, e, in, req, link)
 	}
 	if link.Project == "" || in.Project != link.Project {
 		return "", engine.ErrConflict
@@ -321,8 +360,37 @@ func (s *Server) transferDiscovery(tx pgx.Tx, e *discoveryEnv, h discoveryHead, 
 	if plan.Check != in.Text {
 		return "", engine.ErrConflict
 	}
-	c := plan.Content
-	for _, task := range c.Tasks {
+	if err = s.createTransferWorkPackages(tx, e, in, p, plan); err != nil {
+		return "", err
+	}
+	brief := transferBrief(plan.Content, req)
+	if err = s.storeTransferBrief(tx, e, p, plan.Revision, &brief); err != nil {
+		return "", err
+	}
+	err = dsc.InsertTransfer(ctx, tx, req.ID, p.ID, link.Version, in.Mapping)
+	return p.Key, err
+}
+
+// projectFromDiscovery crea il progetto dalla richiesta, oppure restituisce quello che esiste già.
+func (s *Server) projectFromDiscovery(tx pgx.Tx, e *discoveryEnv, in discoveryRequest, req *engine.Element, link discoveryLink) (string, error) {
+	ctx := e.ctx
+	if link.Project != "" {
+		return link.Project, nil
+	}
+	p, _, x := s.Projects.FromRequest(ctx, tx, e.actor, req.ID, strings.TrimSpace(in.Project))
+	if x != nil {
+		return "", x
+	}
+	if _, x = s.Engine.Get(ctx, tx, e.actor, p.ID); x != nil {
+		return "", x
+	}
+	return p.Key, nil
+}
+
+// createTransferWorkPackages crea i pacchetti di lavoro scelti come «nuovi» e controlla che gli altri esistano già; scrive le chiavi create nella mappa delle scelte.
+func (s *Server) createTransferWorkPackages(tx pgx.Tx, e *discoveryEnv, in discoveryRequest, p *engine.Element, plan transferPlan) error {
+	ctx := e.ctx
+	for _, task := range plan.Content.Tasks {
 		choice := in.Mapping[task.Title]
 		if choice == "skip" {
 			continue
@@ -330,27 +398,27 @@ func (s *Server) transferDiscovery(tx pgx.Tx, e *discoveryEnv, h discoveryHead, 
 		var app *string
 		if task.App != "" {
 			if e.off["architecture"] {
-				return "", engine.ErrForbidden
+				return engine.ErrForbidden
 			}
 			a, x := s.Engine.Get(ctx, tx, e.actor, task.App)
 			if x != nil {
-				return "", x
+				return x
 			}
 			if a.TypeKey != "application" {
-				return "", engine.ErrNotFound
+				return engine.ErrNotFound
 			}
 			app = &a.ID
 		}
 		if choice != "create" {
 			if !slices.ContainsFunc(plan.Existing, func(v transferWP) bool { return v.Key == choice && (task.App == "" || task.App == v.Application) }) {
-				return "", engine.ErrConflict
+				return engine.ErrConflict
 			}
 			continue
 		}
 		if slices.ContainsFunc(plan.Existing, func(v transferWP) bool {
 			return strings.EqualFold(strings.TrimSpace(task.Title), strings.TrimSpace(v.Title)) || task.App != "" && task.App == v.Application
 		}) {
-			return "", engine.ErrConflict
+			return engine.ErrConflict
 		}
 		w := projects.ItemInput{Kind: projects.TypeWorkPackage, Title: task.Title, ApplicationID: app, Start: task.Start, End: task.End}
 		if task.Days > 0 {
@@ -358,16 +426,27 @@ func (s *Server) transferDiscovery(tx pgx.Tx, e *discoveryEnv, h discoveryHead, 
 		}
 		created, x := s.Projects.CreateItem(ctx, tx, e.actor, p.ID, w)
 		if x != nil {
-			return "", x
+			return x
 		}
 		in.Mapping[task.Title] = created.Key
 	}
+	return nil
+}
+
+// transferBrief costruisce la scheda del progetto con i requisiti della proposta trasferita.
+func transferBrief(c dsc.Proposal, req *engine.Element) projectshttp.ProjectBrief {
 	brief := projectshttp.ProjectBrief{Title: c.Title, Summary: c.Body, Kind: "br", Origin: req.Key, Verifier: "role:business_owner", Sources: []projectshttp.BriefSource{{ID: 1, Text: c.Publication()}}, Requirements: []projectshttp.BriefRow{}, Systems: []projectshttp.BriefRow{}, Questions: []projectshttp.BriefRow{}}
 	for _, text := range c.Requirements {
 		brief.Requirements = append(brief.Requirements, projectshttp.BriefRow{Ref: 1, Text: text, Test: c.Criteria, Create: true})
 	}
-	if err = (&projectshttp.Server{State: s.State}).ApplyBriefRows(ctx, tx, e.actor, p, &brief); err != nil {
-		return "", err
+	return brief
+}
+
+// storeTransferBrief applica le righe della scheda al progetto e la registra, a meno che appartenga già a un altro progetto.
+func (s *Server) storeTransferBrief(tx pgx.Tx, e *discoveryEnv, p *engine.Element, revision int, brief *projectshttp.ProjectBrief) error {
+	ctx := e.ctx
+	if err := (&projectshttp.Server{State: s.State}).ApplyBriefRows(ctx, tx, e.actor, p, brief); err != nil {
+		return err
 	}
 	ident := projectshttp.FingerprintBrief(brief.Sources, "")
 	if ident.Signature == nil {
@@ -375,18 +454,14 @@ func (s *Server) transferDiscovery(tx pgx.Tx, e *discoveryEnv, h discoveryHead, 
 	}
 	known, err := dsc.BriefOwner(ctx, tx, ident.Digest, ident.Extract)
 	if err == nil && known != p.ID {
-		return "", engine.ErrConflict
+		return engine.ErrConflict
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
-		data, x := json.Marshal(brief)
+		data, x := json.Marshal(*brief)
 		if x != nil {
-			return "", x
+			return x
 		}
-		err = dsc.InsertBrief(ctx, tx, p.ID, plan.Revision+1, ident.Digest, ident.Extract, ident.Signature, data)
+		err = dsc.InsertBrief(ctx, tx, p.ID, revision+1, ident.Digest, ident.Extract, ident.Signature, data)
 	}
-	if err != nil {
-		return "", err
-	}
-	err = dsc.InsertTransfer(ctx, tx, req.ID, p.ID, link.Version, in.Mapping)
-	return p.Key, err
+	return err
 }

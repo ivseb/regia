@@ -211,43 +211,8 @@ func (s *Service) Cycle(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 	if err != nil {
 		return nil, err
 	}
-	type withFolder struct {
-		it     CycleItem
-		folder *string
-		vis    bool
-	}
-	all := make([]withFolder, len(rows))
-	for i, r := range rows {
-		all[i] = withFolder{it: CycleItem{ID: r.ID, CaseID: r.CaseID, CaseKey: r.CaseKey, CaseTitle: r.CaseTitle, Kind: r.Kind, Steps: int(r.Steps),
-			Status: r.Status, AssigneeID: r.AssigneeID, Assignee: r.Assignee, OpenRunID: r.OpenRunID, LastRunID: r.LastRunID, Defects: int(r.Defects),
-			Variant: r.Variant, CaseState: r.CaseState, Revision: int(r.Revision), TestedRevision: int(r.TestedRevision)}, folder: r.FolderID, vis: !r.Limited}
-		if r.LastRunAt != nil {
-			x := r.LastRunAt.Format(time.RFC3339)
-			all[i].it.LastRunAt = &x
-		}
-	}
-	paths := map[string]string{}
-	for _, w := range all {
-		if !w.vis && w.it.CaseID != nil {
-			ok, err := s.eng.CanRead(ctx, tx, actor, *w.it.CaseID)
-			if err != nil {
-				return nil, err
-			}
-			if !ok {
-				continue
-			}
-		}
-		if w.folder != nil {
-			p, ok := paths[*w.folder]
-			if !ok {
-				if p, err = folderPath(ctx, tx, *w.folder); err != nil {
-					return nil, err
-				}
-				paths[*w.folder] = p
-			}
-			w.it.FolderPath = p
-		}
-		v.Items = append(v.Items, w.it)
+	if v.Items, err = s.visibleCycleItems(ctx, tx, actor, rows); err != nil {
+		return nil, err
 	}
 	drows, err := q.ListCycleDefects(ctx, v.ID)
 	if err != nil {
@@ -271,6 +236,53 @@ func (s *Service) Cycle(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 		}
 	}
 	return v, nil
+}
+
+// withFolder è un caso pianificato con la cartella e la visibilità decisa dalla query.
+type withFolder struct {
+	it     CycleItem
+	folder *string
+	vis    bool
+}
+
+// visibleCycleItems tiene i casi che l'attore può leggere e completa il percorso della cartella.
+func (s *Service) visibleCycleItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, rows []testsql.ListCycleItemsRow) ([]CycleItem, error) {
+	all := make([]withFolder, len(rows))
+	for i, r := range rows {
+		all[i] = withFolder{it: CycleItem{ID: r.ID, CaseID: r.CaseID, CaseKey: r.CaseKey, CaseTitle: r.CaseTitle, Kind: r.Kind, Steps: int(r.Steps),
+			Status: r.Status, AssigneeID: r.AssigneeID, Assignee: r.Assignee, OpenRunID: r.OpenRunID, LastRunID: r.LastRunID, Defects: int(r.Defects),
+			Variant: r.Variant, CaseState: r.CaseState, Revision: int(r.Revision), TestedRevision: int(r.TestedRevision)}, folder: r.FolderID, vis: !r.Limited}
+		if r.LastRunAt != nil {
+			x := r.LastRunAt.Format(time.RFC3339)
+			all[i].it.LastRunAt = &x
+		}
+	}
+	items := []CycleItem{}
+	paths := map[string]string{}
+	for _, w := range all {
+		if !w.vis && w.it.CaseID != nil {
+			ok, err := s.eng.CanRead(ctx, tx, actor, *w.it.CaseID)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				continue
+			}
+		}
+		if w.folder != nil {
+			p, ok := paths[*w.folder]
+			if !ok {
+				var err error
+				if p, err = folderPath(ctx, tx, *w.folder); err != nil {
+					return nil, err
+				}
+				paths[*w.folder] = p
+			}
+			w.it.FolderPath = p
+		}
+		items = append(items, w.it)
+	}
+	return items, nil
 }
 
 // grantersOf: chi può concedere i ruoli dei test (amministratori dell'organizzazione attivi,
@@ -734,35 +746,12 @@ func (s *Service) applyKindProject(ctx context.Context, tx pgx.Tx, actor engine.
 	kind, proj, locked := scope.CycleKind, scope.ProjectElementID, scope.Locked
 
 	if in.Kind != nil {
-		k := strings.TrimSpace(*in.Kind)
-		if k != "" && !validKind(k) {
-			return engine.InvalidCode("validation.testing.cycle_kind", "kind", "tipo di ciclo non valido")
-		}
-		if locked && k != sqlval.Deref(kind) {
-			return engine.InvalidCode("validation.testing.acceptance_locked", "kind", "l'accettazione è già stata chiesta o firmata: il tipo e il progetto del ciclo non si cambiano")
-		}
-		if err := q.SetCycleKind(ctx, testsql.SetCycleKindParams{ID: id, Kind: sqlval.OptionalString(k)}); err != nil {
+		if err := setCycleKind(ctx, q, id, *in.Kind, kind, locked); err != nil {
 			return err
 		}
 	}
 	if in.Project != nil {
-		var pid *string
-		if ref := strings.TrimSpace(*in.Project); ref != "" {
-			el, err := s.eng.Get(ctx, tx, actor, ref)
-			if err != nil {
-				return engine.NotFound("project", "", "progetto inesistente")
-			}
-			if el.TypeKey != "project" {
-				return engine.InvalidCode("validation.testing.project_type", "project", "l'elemento indicato non è un progetto")
-			}
-			pid = &el.ID
-			if locked && el.ID != sqlval.Deref(proj) {
-				return engine.InvalidCode("validation.testing.acceptance_locked", "project", "l'accettazione è già stata chiesta o firmata: il tipo e il progetto del ciclo non si cambiano")
-			}
-		} else if locked {
-			return engine.InvalidCode("validation.testing.acceptance_locked", "project", "l'accettazione è già stata chiesta o firmata: il tipo e il progetto del ciclo non si cambiano")
-		}
-		if err := q.SetCycleProject(ctx, testsql.SetCycleProjectParams{ID: id, ProjectID: pid}); err != nil {
+		if err := s.setCycleProject(ctx, tx, q, actor, id, *in.Project, proj, locked); err != nil {
 			return err
 		}
 	}
@@ -779,4 +768,37 @@ func (s *Service) applyKindProject(ctx context.Context, tx pgx.Tx, actor engine.
 		}
 	}
 	return nil
+}
+
+// setCycleKind imposta il tipo del ciclo, che con l'accettazione già chiesta o firmata non cambia.
+func setCycleKind(ctx context.Context, q *testsql.Queries, id, raw string, current *string, locked bool) error {
+	k := strings.TrimSpace(raw)
+	if k != "" && !validKind(k) {
+		return engine.InvalidCode("validation.testing.cycle_kind", "kind", "tipo di ciclo non valido")
+	}
+	if locked && k != sqlval.Deref(current) {
+		return engine.InvalidCode("validation.testing.acceptance_locked", "kind", "l'accettazione è già stata chiesta o firmata: il tipo e il progetto del ciclo non si cambiano")
+	}
+	return q.SetCycleKind(ctx, testsql.SetCycleKindParams{ID: id, Kind: sqlval.OptionalString(k)})
+}
+
+// setCycleProject imposta il progetto del ciclo («» lo toglie), che con l'accettazione già chiesta o firmata non cambia.
+func (s *Service) setCycleProject(ctx context.Context, tx pgx.Tx, q *testsql.Queries, actor engine.Actor, id, raw string, current *string, locked bool) error {
+	var pid *string
+	if ref := strings.TrimSpace(raw); ref != "" {
+		el, err := s.eng.Get(ctx, tx, actor, ref)
+		if err != nil {
+			return engine.NotFound("project", "", "progetto inesistente")
+		}
+		if el.TypeKey != "project" {
+			return engine.InvalidCode("validation.testing.project_type", "project", "l'elemento indicato non è un progetto")
+		}
+		pid = &el.ID
+		if locked && el.ID != sqlval.Deref(current) {
+			return engine.InvalidCode("validation.testing.acceptance_locked", "project", "l'accettazione è già stata chiesta o firmata: il tipo e il progetto del ciclo non si cambiano")
+		}
+	} else if locked {
+		return engine.InvalidCode("validation.testing.acceptance_locked", "project", "l'accettazione è già stata chiesta o firmata: il tipo e il progetto del ciclo non si cambiano")
+	}
+	return q.SetCycleProject(ctx, testsql.SetCycleProjectParams{ID: id, ProjectID: pid})
 }

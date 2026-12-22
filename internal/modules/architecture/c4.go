@@ -173,6 +173,342 @@ func techText(l []string) string {
 	return strings.Join(l, ", ")
 }
 
+// c4Builder tiene lo stato che i passi di c4Model si passano: nodi e archi
+// accumulati in ordine di inserimento e i dati letti dal grafo.
+type c4Builder struct {
+	ctx          context.Context
+	tx           pgx.Tx
+	spec         *C4Spec
+	m            *C4Model
+	root         Node
+	isAsset      bool
+	rootKey      string
+	hidden       map[string]bool
+	nodes        map[string]*C4Node
+	order        []string
+	edgeSeen     map[string]*C4Edge
+	edgeOrder    []string
+	modules      []string
+	inner        []string
+	isInner      map[string]bool
+	rels         []c4Rel
+	neighbourIDs map[string]bool
+	assetIDs     []string
+	isAssetID    map[string]bool
+	byID         map[string]Node
+	techs        map[string][]string
+	dbs          map[string][][3]string
+}
+
+// add inserisce un nodo salvo quelli nascosti o già presenti (restituisce l'esistente).
+func (b *c4Builder) add(n C4Node) *C4Node {
+	if b.hidden[n.ID] {
+		return nil
+	}
+	if old, ok := b.nodes[n.ID]; ok {
+		return old
+	}
+	b.nodes[n.ID] = &n
+	b.order = append(b.order, n.ID)
+	return b.nodes[n.ID]
+}
+
+// addEdge inserisce un arco tra nodi presenti, fondendo quelli uguali.
+func (b *c4Builder) addEdge(id, src, tgt, label, protocol, data string) {
+	if b.nodes[src] == nil || b.nodes[tgt] == nil || src == tgt {
+		return
+	}
+	// Archi uguali (stessi estremi ed etichetta) si fondono: protocolli e dati si sommano.
+	k := src + ">" + tgt + "|" + label
+	if e := b.edgeSeen[k]; e != nil {
+		e.Protocol = joinUniq(e.Protocol, protocol)
+		e.Data = joinUniq(e.Data, data)
+		return
+	}
+	e := &C4Edge{ID: id, Source: src, Target: tgt, Label: label, Protocol: protocol, Data: data}
+	b.edgeSeen[k] = e
+	b.edgeOrder = append(b.edgeOrder, k)
+}
+
+// element costruisce il nodo di un elemento EA con le sue tecnologie.
+func (b *c4Builder) element(n Node, kind string, inside bool) C4Node {
+	id := n.ID
+	key := n.Key
+	return C4Node{ID: "e:" + id, Kind: kind, Name: n.Name, TypeLabel: n.TypeName, Tech: techText(b.techs[id]),
+		ElementID: &id, Key: &key, Criticality: critPtr(n), Inside: inside}
+}
+
+// loadModules legge i moduli (applicazioni) che compongono l'asset logico di partenza.
+func (b *c4Builder) loadModules() error {
+	if !b.isAsset {
+		return nil
+	}
+	rels, err := c4Relations(b.ctx, b.tx, []string{b.root.ID}, catComposition)
+	if err != nil {
+		return err
+	}
+	for _, r := range rels {
+		if r.src == b.root.ID {
+			b.modules = append(b.modules, r.tgt)
+		}
+	}
+	return nil
+}
+
+// loadDependencies legge le dipendenze del sistema e ne ricava i vicini esterni.
+func (b *c4Builder) loadDependencies() error {
+	b.inner = append([]string{b.root.ID}, b.modules...)
+	rels, err := c4Relations(b.ctx, b.tx, b.inner, catDependency)
+	if err != nil {
+		return err
+	}
+	b.rels = rels
+	b.m.Sources.Dependencies = len(rels)
+	b.m.Sources.Modules = len(b.modules)
+	b.isInner = map[string]bool{}
+	for _, id := range b.inner {
+		b.isInner[id] = true
+	}
+	// Vicini: gli altri estremi delle dipendenze, fuori dal sistema.
+	b.neighbourIDs = map[string]bool{}
+	for _, r := range rels {
+		for _, id := range []string{r.src, r.tgt} {
+			if !b.isInner[id] {
+				b.neighbourIDs[id] = true
+			}
+		}
+	}
+	return nil
+}
+
+// loadParentAssets, per i container, trova gli asset che compongono l'applicazione.
+func (b *c4Builder) loadParentAssets() error {
+	if b.spec.Level != "container" || b.isAsset {
+		return nil
+	}
+	comp, err := c4Relations(b.ctx, b.tx, []string{b.root.ID}, catComposition)
+	if err != nil {
+		return err
+	}
+	for _, r := range comp {
+		if r.tgt == b.root.ID {
+			b.assetIDs = append(b.assetIDs, r.src)
+			b.neighbourIDs[r.src] = true
+		}
+	}
+	return nil
+}
+
+// loadNodeData carica i nodi del sistema e dei vicini, con tecnologie e database.
+func (b *c4Builder) loadNodeData() error {
+	load := append([]string{}, b.inner...)
+	for id := range b.neighbourIDs {
+		load = append(load, id)
+	}
+	sort.Strings(load[len(b.inner):])
+	g, err := loadGraph(b.ctx, b.tx, load)
+	if err != nil {
+		return err
+	}
+	b.byID = map[string]Node{}
+	for _, n := range g.Nodes {
+		b.byID[n.ID] = n
+	}
+	b.techs, b.dbs, err = appTech(b.ctx, b.tx, load)
+	if err != nil {
+		return err
+	}
+	b.isAssetID = map[string]bool{}
+	for _, id := range b.assetIDs {
+		b.isAssetID[id] = true
+	}
+	b.m.Sources.Assets = len(b.assetIDs)
+	// Tecnologie e database: quelli dell'applicazione, o dei moduli quando si parte da un asset.
+	for _, id := range b.inner {
+		b.m.Sources.Technologies += len(b.techs[id])
+		b.m.Sources.Databases += len(b.dbs[id])
+	}
+	return nil
+}
+
+// addLevelNodes aggiunge i nodi propri del livello richiesto (sistema, container, componenti).
+func (b *c4Builder) addLevelNodes() error {
+	switch b.spec.Level {
+	case "context":
+		b.add(b.element(b.root, "system", false))
+	case "container":
+		if b.isAsset {
+			return engine.InvalidCode("validation.architecture.c4_container_from_app", "level", "il diagramma di container si genera da un'applicazione")
+		}
+		b.m.Boundary = b.root.Name
+		n := b.element(b.root, "container", true)
+		n.TypeLabel = "Container · " + b.root.TypeName
+		b.add(n)
+	case "component":
+		if !b.isAsset {
+			return engine.InvalidCode("validation.architecture.c4_component_from_asset", "level", "il diagramma di componenti si genera da un asset logico")
+		}
+		b.m.Boundary = b.root.Name
+		for _, id := range b.modules {
+			if n, ok := b.byID[id]; ok {
+				c := b.element(n, "component", true)
+				c.TypeLabel = "Componente · " + n.TypeName
+				b.add(c)
+			}
+		}
+	}
+	return nil
+}
+
+// addNeighbours aggiunge i vicini esterni in ordine di nome.
+func (b *c4Builder) addNeighbours() {
+	var ids []string
+	for id := range b.neighbourIDs {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return b.byID[ids[i]].Name < b.byID[ids[j]].Name })
+	for _, id := range ids {
+		n, ok := b.byID[id]
+		if !ok {
+			continue
+		}
+		if b.isAssetID[id] {
+			c := b.element(n, "asset", false)
+			b.add(c)
+			continue
+		}
+		b.add(b.element(n, "external", false))
+	}
+}
+
+// addDependencyEdges traduce le dipendenze in archi.
+func (b *c4Builder) addDependencyEdges() {
+	// target di una relazione: nel contesto di un asset e nei container la radice assorbe i moduli.
+	target := func(id string) string {
+		if b.spec.Level == "component" {
+			return "e:" + id
+		}
+		if b.isInner[id] {
+			return b.rootKey
+		}
+		return "e:" + id
+	}
+	for _, r := range b.rels {
+		src, tgt := target(r.src), target(r.tgt)
+		b.addEdge("r:"+r.id, src, tgt, r.typeName, attrStr(r.attrs, "protocol"), attrStr(r.attrs, "data"))
+	}
+}
+
+// addContainerExtras aggiunge, nel livello container, asset, servizi e database dell'applicazione.
+func (b *c4Builder) addContainerExtras() error {
+	root := b.root
+	comp, err := c4Relations(b.ctx, b.tx, []string{root.ID}, catComposition)
+	if err != nil {
+		return err
+	}
+	for _, r := range comp {
+		if r.tgt == root.ID && b.isAssetID[r.src] {
+			b.addEdge("r:"+r.id, "e:"+r.src, b.rootKey, r.typeName, "", "")
+		}
+	}
+	// Servizi DevSecOps dell'applicazione.
+	list, err := archsql.New(b.tx).ServicesOfApplication(b.ctx, root.ID)
+	if err != nil {
+		return err
+	}
+	b.m.Sources.Services = len(list)
+	for _, v := range list {
+		tech := v.Provider
+		if v.Repository != "" {
+			tech = strings.TrimSpace(v.Provider + " " + v.Repository)
+		}
+		if b.add(C4Node{ID: "s:" + v.ID, Kind: "container", Name: v.Name, TypeLabel: "Servizio", Tech: tech, Inside: true}) != nil {
+			b.addEdge("s:"+v.ID, b.rootKey, "s:"+v.ID, "include", "", "")
+		}
+	}
+	for _, d := range b.dbs[root.ID] {
+		if b.add(C4Node{ID: "t:" + d[0], Kind: "database", Name: d[1], TypeLabel: "Database", Tech: d[2], Inside: true}) != nil {
+			b.addEdge("d:"+d[0], b.rootKey, "t:"+d[0], "legge e scrive", "", "")
+		}
+	}
+	if n := b.nodes[b.rootKey]; n != nil {
+		n.Tech = techText(b.techs[root.ID])
+	}
+	return nil
+}
+
+// addComponentDatabases collega ai componenti i loro database.
+func (b *c4Builder) addComponentDatabases() {
+	for _, id := range b.modules {
+		for _, d := range b.dbs[id] {
+			if b.nodes["e:"+id] == nil {
+				continue
+			}
+			if b.add(C4Node{ID: "t:" + d[0], Kind: "database", Name: d[1], TypeLabel: "Database", Tech: d[2], Inside: true}) != nil {
+				b.addEdge("d:"+id+":"+d[0], "e:"+id, "t:"+d[0], "legge e scrive", "", "")
+			}
+		}
+	}
+}
+
+// actorTargets sceglie i nodi verso cui puntano gli attori: la radice, o i componenti senza archi in ingresso.
+func (b *c4Builder) actorTargets() []string {
+	if b.spec.Level != "component" {
+		return []string{b.rootKey}
+	}
+	var targets []string
+	hasIn := map[string]bool{}
+	for _, k := range b.edgeOrder {
+		e := b.edgeSeen[k]
+		if strings.HasPrefix(e.Source, "e:") && b.nodes[e.Source] != nil && b.nodes[e.Source].Kind == "component" {
+			hasIn[e.Target] = true
+		}
+	}
+	for _, id := range b.order {
+		if b.nodes[id].Kind == "component" && !hasIn[id] {
+			targets = append(targets, id)
+		}
+	}
+	if len(targets) == 0 {
+		for _, id := range b.order {
+			if b.nodes[id].Kind == "component" {
+				targets = append(targets, id)
+				break
+			}
+		}
+	}
+	return targets
+}
+
+// addActors aggiunge gli attori (persone e ruoli configurati) con i loro archi.
+func (b *c4Builder) addActors() {
+	actorTargets := b.actorTargets()
+	for _, a := range b.spec.Actors {
+		name, desc := a.Name, a.Description
+		if a.MemberID != nil {
+			if dn, err := archsql.New(b.tx).MemberDisplayName(b.ctx, *a.MemberID); err == nil {
+				name = dn
+			}
+		}
+		kind := "person"
+		tl := "Persona"
+		if a.Kind == "role" {
+			tl = "Ruolo"
+		}
+		n := C4Node{ID: "a:" + a.ID, Kind: kind, Name: name, TypeLabel: tl, Description: desc}
+		if b.add(n) == nil {
+			continue
+		}
+		label := a.Label
+		if label == "" {
+			label = "Usa"
+		}
+		for _, t := range actorTargets {
+			b.addEdge("a:"+a.ID+">"+t, "a:"+a.ID, t, label, "", "")
+		}
+	}
+}
+
 // c4Model calcola il diagramma dalla specifica.
 func (s *Service) c4Model(ctx context.Context, tx pgx.Tx, spec *C4Spec) (*C4Model, error) {
 	m := &C4Model{Level: spec.Level, RootID: spec.RootID, Nodes: []C4Node{}, Edges: []C4Edge{}}
@@ -186,286 +522,33 @@ func (s *Service) c4Model(ctx context.Context, tx pgx.Tx, spec *C4Spec) (*C4Mode
 	}
 	root := g.Nodes[0]
 	m.RootName = root.Name
-	isAsset := root.Type == AssetType
-	rootKey := "e:" + root.ID
-	hidden := map[string]bool{}
+	b := &c4Builder{ctx: ctx, tx: tx, spec: spec, m: m, root: root, isAsset: root.Type == AssetType,
+		rootKey: "e:" + root.ID, hidden: map[string]bool{}, nodes: map[string]*C4Node{},
+		edgeSeen: map[string]*C4Edge{}}
 	for _, h := range spec.Hidden {
-		hidden[h] = true
+		b.hidden[h] = true
 	}
-	nodes := map[string]*C4Node{}
-	var order []string
-	add := func(n C4Node) *C4Node {
-		if hidden[n.ID] {
-			return nil
-		}
-		if old, ok := nodes[n.ID]; ok {
-			return old
-		}
-		nodes[n.ID] = &n
-		order = append(order, n.ID)
-		return nodes[n.ID]
-	}
-	edgeSeen := map[string]*C4Edge{}
-	var edgeOrder []string
-	addEdge := func(id, src, tgt, label, protocol, data string) {
-		if nodes[src] == nil || nodes[tgt] == nil || src == tgt {
-			return
-		}
-		// Archi uguali (stessi estremi ed etichetta) si fondono: protocolli e dati si sommano.
-		k := src + ">" + tgt + "|" + label
-		if e := edgeSeen[k]; e != nil {
-			e.Protocol = joinUniq(e.Protocol, protocol)
-			e.Data = joinUniq(e.Data, data)
-			return
-		}
-		e := &C4Edge{ID: id, Source: src, Target: tgt, Label: label, Protocol: protocol, Data: data}
-		edgeSeen[k] = e
-		edgeOrder = append(edgeOrder, k)
-	}
-
-	// Moduli (asset logico): le applicazioni che lo compongono.
-	var modules []string
-	if isAsset {
-		rels, err := c4Relations(ctx, tx, []string{root.ID}, catComposition)
-		if err != nil {
+	for _, step := range []func() error{b.loadModules, b.loadDependencies, b.loadParentAssets, b.loadNodeData, b.addLevelNodes} {
+		if err := step(); err != nil {
 			return nil, err
 		}
-		for _, r := range rels {
-			if r.src == root.ID {
-				modules = append(modules, r.tgt)
-			}
-		}
 	}
-	inner := append([]string{root.ID}, modules...)
-	rels, err := c4Relations(ctx, tx, inner, catDependency)
-	if err != nil {
-		return nil, err
-	}
-	m.Sources.Dependencies = len(rels)
-	m.Sources.Modules = len(modules)
-	isInner := map[string]bool{}
-	for _, id := range inner {
-		isInner[id] = true
-	}
-	// Vicini: gli altri estremi delle dipendenze, fuori dal sistema.
-	neighbourIDs := map[string]bool{}
-	for _, r := range rels {
-		for _, id := range []string{r.src, r.tgt} {
-			if !isInner[id] {
-				neighbourIDs[id] = true
-			}
-		}
-	}
-	// Per i container le dipendenze interessano solo se toccano la radice.
-	var assetIDs []string
-	if spec.Level == "container" && !isAsset {
-		comp, err := c4Relations(ctx, tx, []string{root.ID}, catComposition)
-		if err != nil {
-			return nil, err
-		}
-		for _, r := range comp {
-			if r.tgt == root.ID {
-				assetIDs = append(assetIDs, r.src)
-				neighbourIDs[r.src] = true
-			}
-		}
-	}
-	load := append([]string{}, inner...)
-	for id := range neighbourIDs {
-		load = append(load, id)
-	}
-	sort.Strings(load[len(inner):])
-	g, err = loadGraph(ctx, tx, load)
-	if err != nil {
-		return nil, err
-	}
-	byID := map[string]Node{}
-	for _, n := range g.Nodes {
-		byID[n.ID] = n
-	}
-	techs, dbs, err := appTech(ctx, tx, load)
-	if err != nil {
-		return nil, err
-	}
-	isAssetID := map[string]bool{}
-	for _, id := range assetIDs {
-		isAssetID[id] = true
-	}
-	m.Sources.Assets = len(assetIDs)
-	// Tecnologie e database: quelli dell'applicazione, o dei moduli quando si parte da un asset.
-	for _, id := range inner {
-		m.Sources.Technologies += len(techs[id])
-		m.Sources.Databases += len(dbs[id])
-	}
-
-	element := func(n Node, kind string, inside bool) C4Node {
-		id := n.ID
-		key := n.Key
-		c := C4Node{ID: "e:" + id, Kind: kind, Name: n.Name, TypeLabel: n.TypeName, Tech: techText(techs[id]),
-			ElementID: &id, Key: &key, Criticality: critPtr(n), Inside: inside}
-		return c
-	}
-
-	switch spec.Level {
-	case "context":
-		add(element(root, "system", false))
-	case "container":
-		if isAsset {
-			return nil, engine.InvalidCode("validation.architecture.c4_container_from_app", "level", "il diagramma di container si genera da un'applicazione")
-		}
-		m.Boundary = root.Name
-		n := element(root, "container", true)
-		n.TypeLabel = "Container · " + root.TypeName
-		add(n)
-	case "component":
-		if !isAsset {
-			return nil, engine.InvalidCode("validation.architecture.c4_component_from_asset", "level", "il diagramma di componenti si genera da un asset logico")
-		}
-		m.Boundary = root.Name
-		for _, id := range modules {
-			if n, ok := byID[id]; ok {
-				c := element(n, "component", true)
-				c.TypeLabel = "Componente · " + n.TypeName
-				add(c)
-			}
-		}
-	}
-
-	// Vicini esterni.
-	var ids []string
-	for id := range neighbourIDs {
-		ids = append(ids, id)
-	}
-	sort.Slice(ids, func(i, j int) bool { return byID[ids[i]].Name < byID[ids[j]].Name })
-	for _, id := range ids {
-		n, ok := byID[id]
-		if !ok {
-			continue
-		}
-		if isAssetID[id] {
-			c := element(n, "asset", false)
-			add(c)
-			continue
-		}
-		add(element(n, "external", false))
-	}
-
-	// target di una relazione: nel contesto di un asset e nei container la radice assorbe i moduli.
-	target := func(id string) string {
-		if spec.Level == "component" {
-			return "e:" + id
-		}
-		if isInner[id] {
-			return rootKey
-		}
-		return "e:" + id
-	}
-	for _, r := range rels {
-		src, tgt := target(r.src), target(r.tgt)
-		addEdge("r:"+r.id, src, tgt, r.typeName, attrStr(r.attrs, "protocol"), attrStr(r.attrs, "data"))
-	}
+	b.addNeighbours()
+	b.addDependencyEdges()
 	if spec.Level == "container" {
-		comp, err := c4Relations(ctx, tx, []string{root.ID}, catComposition)
-		if err != nil {
+		if err := b.addContainerExtras(); err != nil {
 			return nil, err
-		}
-		for _, r := range comp {
-			if r.tgt == root.ID && isAssetID[r.src] {
-				addEdge("r:"+r.id, "e:"+r.src, rootKey, r.typeName, "", "")
-			}
-		}
-		// Servizi DevSecOps dell'applicazione.
-		list, err := archsql.New(tx).ServicesOfApplication(ctx, root.ID)
-		if err != nil {
-			return nil, err
-		}
-		m.Sources.Services = len(list)
-		for _, v := range list {
-			tech := v.Provider
-			if v.Repository != "" {
-				tech = strings.TrimSpace(v.Provider + " " + v.Repository)
-			}
-			if add(C4Node{ID: "s:" + v.ID, Kind: "container", Name: v.Name, TypeLabel: "Servizio", Tech: tech, Inside: true}) != nil {
-				addEdge("s:"+v.ID, rootKey, "s:"+v.ID, "include", "", "")
-			}
-		}
-		for _, d := range dbs[root.ID] {
-			if add(C4Node{ID: "t:" + d[0], Kind: "database", Name: d[1], TypeLabel: "Database", Tech: d[2], Inside: true}) != nil {
-				addEdge("d:"+d[0], rootKey, "t:"+d[0], "legge e scrive", "", "")
-			}
-		}
-		if n := nodes[rootKey]; n != nil {
-			n.Tech = techText(techs[root.ID])
 		}
 	}
 	if spec.Level == "component" {
-		for _, id := range modules {
-			for _, d := range dbs[id] {
-				if nodes["e:"+id] == nil {
-					continue
-				}
-				if add(C4Node{ID: "t:" + d[0], Kind: "database", Name: d[1], TypeLabel: "Database", Tech: d[2], Inside: true}) != nil {
-					addEdge("d:"+id+":"+d[0], "e:"+id, "t:"+d[0], "legge e scrive", "", "")
-				}
-			}
-		}
+		b.addComponentDatabases()
 	}
-
-	// Attori: persone e ruoli configurati.
-	actorTargets := []string{rootKey}
-	if spec.Level == "component" {
-		actorTargets = nil
-		hasIn := map[string]bool{}
-		for _, k := range edgeOrder {
-			e := edgeSeen[k]
-			if strings.HasPrefix(e.Source, "e:") && nodes[e.Source] != nil && nodes[e.Source].Kind == "component" {
-				hasIn[e.Target] = true
-			}
-		}
-		for _, id := range order {
-			if nodes[id].Kind == "component" && !hasIn[id] {
-				actorTargets = append(actorTargets, id)
-			}
-		}
-		if len(actorTargets) == 0 {
-			for _, id := range order {
-				if nodes[id].Kind == "component" {
-					actorTargets = append(actorTargets, id)
-					break
-				}
-			}
-		}
+	b.addActors()
+	for _, id := range b.order {
+		m.Nodes = append(m.Nodes, *b.nodes[id])
 	}
-	for _, a := range spec.Actors {
-		name, desc := a.Name, a.Description
-		if a.MemberID != nil {
-			if dn, err := archsql.New(tx).MemberDisplayName(ctx, *a.MemberID); err == nil {
-				name = dn
-			}
-		}
-		kind := "person"
-		tl := "Persona"
-		if a.Kind == "role" {
-			tl = "Ruolo"
-		}
-		n := C4Node{ID: "a:" + a.ID, Kind: kind, Name: name, TypeLabel: tl, Description: desc}
-		if add(n) == nil {
-			continue
-		}
-		label := a.Label
-		if label == "" {
-			label = "Usa"
-		}
-		for _, t := range actorTargets {
-			addEdge("a:"+a.ID+">"+t, "a:"+a.ID, t, label, "", "")
-		}
-	}
-
-	for _, id := range order {
-		m.Nodes = append(m.Nodes, *nodes[id])
-	}
-	for _, k := range edgeOrder {
-		m.Edges = append(m.Edges, *edgeSeen[k])
+	for _, k := range b.edgeOrder {
+		m.Edges = append(m.Edges, *b.edgeSeen[k])
 	}
 	return m, nil
 }

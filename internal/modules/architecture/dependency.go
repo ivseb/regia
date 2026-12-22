@@ -522,69 +522,92 @@ func cleanAttrs(schema *AttrSchema, in map[string]any) (map[string]any, error) {
 		if v == nil {
 			continue
 		}
-		switch f.Kind {
-		case "number":
-			switch x := v.(type) {
-			case float64:
-				out[k] = x
-			case string:
-				if strings.TrimSpace(x) == "" {
-					continue
-				}
-				n, err := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(x), ",", "."), 64)
-				if err != nil {
-					return nil, engine.InvalidParams("validation.architecture.attr_not_number", "attrs", map[string]any{"name": f.Name, "value": x}, "%s: %q non è un numero", f.Name, x)
-				}
-				out[k] = n
-			default:
-				return nil, engine.Required("attrs", "%s: serve un numero", f.Name)
-			}
-		case "bool":
-			switch x := v.(type) {
-			case bool:
-				out[k] = x
-			case string:
-				b, ok := parseBool(x)
-				if !ok {
-					return nil, engine.InvalidParams("validation.architecture.attr_not_yesno", "attrs", map[string]any{"name": f.Name, "value": x}, "%s: %q non è sì o no", f.Name, x)
-				}
-				out[k] = b
-			default:
-				return nil, engine.InvalidParams("validation.architecture.attr_yesno_required", "attrs", map[string]any{"name": f.Name}, "%s: serve sì o no", f.Name)
-			}
-		default:
-			str, ok := v.(string)
-			if !ok {
-				str = fmt.Sprint(v)
-			}
-			str = strings.TrimSpace(str)
-			if str == "" {
-				continue
-			}
-			if len(str) > 500 {
-				return nil, engine.TooLong("attrs", 500, "%s: massimo 500 caratteri", f.Name)
-			}
-			if f.Kind == "enum" {
-				if k == "criticality" {
-					if c, ok := normCriticality(str); ok && c != "" {
-						str = c
-					}
-				}
-				found := ""
-				for _, val := range f.Values {
-					if strings.EqualFold(val, str) {
-						found = val
-					}
-				}
-				if found == "" {
-					return nil, engine.InvalidValue("attrs", "%s: valore %q non ammesso (%s)", f.Name, str, strings.Join(f.Values, ", "))
-				}
-				str = found
-			}
-			out[k] = str
+		val, keep, err := cleanAttrValue(f, k, v)
+		if err != nil {
+			return nil, err
+		}
+		if keep {
+			out[k] = val
 		}
 	}
 	return out, nil
+}
+
+// cleanAttrValue valida un solo attributo secondo il suo tipo; keep false se il valore è vuoto e va tolto.
+func cleanAttrValue(f AttrField, k string, v any) (val any, keep bool, err error) {
+	switch f.Kind {
+	case "number":
+		return cleanNumberAttr(f, v)
+	case "bool":
+		return cleanBoolAttr(f, v)
+	}
+	return cleanTextAttr(f, k, v)
+}
+
+// cleanNumberAttr accetta numeri e stringhe numeriche (anche con la virgola).
+func cleanNumberAttr(f AttrField, v any) (any, bool, error) {
+	switch x := v.(type) {
+	case float64:
+		return x, true, nil
+	case string:
+		if strings.TrimSpace(x) == "" {
+			return nil, false, nil
+		}
+		n, err := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(x), ",", "."), 64)
+		if err != nil {
+			return nil, false, engine.InvalidParams("validation.architecture.attr_not_number", "attrs", map[string]any{"name": f.Name, "value": x}, "%s: %q non è un numero", f.Name, x)
+		}
+		return n, true, nil
+	}
+	return nil, false, engine.Required("attrs", "%s: serve un numero", f.Name)
+}
+
+// cleanBoolAttr accetta booleani e stringhe sì/no.
+func cleanBoolAttr(f AttrField, v any) (any, bool, error) {
+	switch x := v.(type) {
+	case bool:
+		return x, true, nil
+	case string:
+		b, ok := parseBool(x)
+		if !ok {
+			return nil, false, engine.InvalidParams("validation.architecture.attr_not_yesno", "attrs", map[string]any{"name": f.Name, "value": x}, "%s: %q non è sì o no", f.Name, x)
+		}
+		return b, true, nil
+	}
+	return nil, false, engine.InvalidParams("validation.architecture.attr_yesno_required", "attrs", map[string]any{"name": f.Name}, "%s: serve sì o no", f.Name)
+}
+
+// cleanTextAttr normalizza i testi e controlla i valori degli elenchi.
+func cleanTextAttr(f AttrField, k string, v any) (any, bool, error) {
+	str, ok := v.(string)
+	if !ok {
+		str = fmt.Sprint(v)
+	}
+	str = strings.TrimSpace(str)
+	if str == "" {
+		return nil, false, nil
+	}
+	if len(str) > 500 {
+		return nil, false, engine.TooLong("attrs", 500, "%s: massimo 500 caratteri", f.Name)
+	}
+	if f.Kind == "enum" {
+		if k == "criticality" {
+			if c, ok := normCriticality(str); ok && c != "" {
+				str = c
+			}
+		}
+		found := ""
+		for _, val := range f.Values {
+			if strings.EqualFold(val, str) {
+				found = val
+			}
+		}
+		if found == "" {
+			return nil, false, engine.InvalidValue("attrs", "%s: valore %q non ammesso (%s)", f.Name, str, strings.Join(f.Values, ", "))
+		}
+		str = found
+	}
+	return str, true, nil
 }
 
 func parseBool(s string) (bool, bool) {

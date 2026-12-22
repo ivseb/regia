@@ -247,17 +247,7 @@ func (s *Server) tmRegressionDecide(w http.ResponseWriter, r *http.Request, p *a
 	for _, x := range open {
 		byID[x.ID] = x
 	}
-	type failed struct {
-		ID      string `json:"id"`
-		CaseKey string `json:"case_key"`
-		Error   string `json:"error"`
-	}
-	out := struct {
-		Added     []string                      `json:"added"`
-		Failed    []failed                      `json:"failed"`
-		Discarded int                           `json:"discarded"`
-		Proposals []testmgmt.RegressionProposal `json:"proposals"`
-	}{Added: []string{}, Failed: []failed{}, Proposals: []testmgmt.RegressionProposal{}}
+	out := regressionDecideOut{Added: []string{}, Failed: []regressionFailed{}, Proposals: []testmgmt.RegressionProposal{}}
 	var decided []testmgmt.RegressionDecision
 	var aiStatus, aiCases []string
 	done := map[string]bool{}
@@ -273,22 +263,7 @@ func (s *Server) tmRegressionDecide(w http.ResponseWriter, r *http.Request, p *a
 			continue // già decisa, di un'altra persona o inesistente
 		}
 		done[pid] = true
-		// Un caso alla volta: un caso diventato obsoleto non ferma gli altri.
-		err := s.DB.InTenant(ctx, p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-			_, err := s.TestManagement.AddItems(shared.LangCtx(ctx, tx, p), tx, actor, id, testmgmt.PlanInput{Cases: []string{x.CaseID}, Assignee: in.Assignee})
-			return err
-		})
-		if err != nil {
-			msg, ok := caseErrorText(err)
-			if !ok {
-				s.Log.Warn("regressione: caso non aggiunto al ciclo", "error", err, "request_id", shared.RequestID(ctx))
-			}
-			out.Failed = append(out.Failed, failed{ID: pid, CaseKey: x.CaseKey, Error: msg})
-			note(x, testmgmt.RegressionDecision{ID: pid, Status: "failed", Error: msg})
-			continue
-		}
-		out.Added = append(out.Added, x.CaseKey)
-		note(x, testmgmt.RegressionDecision{ID: pid, Status: "accepted"})
+		note(x, s.addRegressionCase(ctx, p, actor, id, in.Assignee, pid, x, &out))
 	}
 	for _, pid := range in.Discard {
 		x, ok := byID[pid]
@@ -314,4 +289,37 @@ func (s *Server) tmRegressionDecide(w http.ResponseWriter, r *http.Request, p *a
 		}
 	}
 	shared.WriteJSON(w, http.StatusOK, out)
+}
+
+// regressionFailed è un caso che non si è potuto aggiungere al ciclo.
+type regressionFailed struct {
+	ID      string `json:"id"`
+	CaseKey string `json:"case_key"`
+	Error   string `json:"error"`
+}
+
+// regressionDecideOut è la risposta della decisione sulle proposte di regressione.
+type regressionDecideOut struct {
+	Added     []string                      `json:"added"`
+	Failed    []regressionFailed            `json:"failed"`
+	Discarded int                           `json:"discarded"`
+	Proposals []testmgmt.RegressionProposal `json:"proposals"`
+}
+
+// addRegressionCase aggiunge al ciclo il caso di una proposta, uno alla volta: un caso diventato obsoleto non ferma gli altri.
+func (s *Server) addRegressionCase(ctx context.Context, p *auth.Principal, actor engine.Actor, cycleID, assignee, pid string, x testmgmt.RegressionProposal, out *regressionDecideOut) testmgmt.RegressionDecision {
+	err := s.DB.InTenant(ctx, p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		_, err := s.TestManagement.AddItems(shared.LangCtx(ctx, tx, p), tx, actor, cycleID, testmgmt.PlanInput{Cases: []string{x.CaseID}, Assignee: assignee})
+		return err
+	})
+	if err != nil {
+		msg, ok := caseErrorText(err)
+		if !ok {
+			s.Log.Warn("regressione: caso non aggiunto al ciclo", "error", err, "request_id", shared.RequestID(ctx))
+		}
+		out.Failed = append(out.Failed, regressionFailed{ID: pid, CaseKey: x.CaseKey, Error: msg})
+		return testmgmt.RegressionDecision{ID: pid, Status: "failed", Error: msg}
+	}
+	out.Added = append(out.Added, x.CaseKey)
+	return testmgmt.RegressionDecision{ID: pid, Status: "accepted"}
 }

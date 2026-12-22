@@ -319,6 +319,56 @@ func validateReadingKnobs(in ReadingInput) error {
 	return nil
 }
 
+// checkNewReading valida i parametri della campagna e restituisce versione, scadenza e nome da usare.
+func checkNewReading(in ReadingInput, el *engine.Element, k *kbRow) (int, *time.Time, string, error) {
+	if err := validateReadingKnobs(in); err != nil {
+		return 0, nil, "", err
+	}
+	version := in.Version
+	if version == 0 {
+		if k.approvedVersion == nil {
+			return 0, nil, "", engine.Required("version", "scegli la versione da leggere (nessuna è ancora approvata)")
+		}
+		version = *k.approvedVersion
+	}
+	if version < 1 || version > k.version {
+		return 0, nil, "", engine.NotFound("version", "", "la versione %d non esiste", version)
+	}
+	due, _, err := parseDue(in.DueDate)
+	if err != nil {
+		return 0, nil, "", err
+	}
+	if due != nil && due.Format(time.DateOnly) < time.Now().Format(time.DateOnly) {
+		return 0, nil, "", engine.InvalidCode("validation.knowledge.reading_due_past", "due_date", "la scadenza è già passata")
+	}
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		name = fmt.Sprintf("Lettura di %s v%d", el.Title, version)
+	}
+	if utf8.RuneCountInString(name) > 200 {
+		return 0, nil, "", engine.TooLong("name", 200, "nome troppo lungo (massimo 200 caratteri)")
+	}
+	if len(in.Audience) == 0 {
+		return 0, nil, "", engine.Required("audience", "indica chi deve leggere: persone, gruppi o ruoli")
+	}
+	return version, due, name, nil
+}
+
+// readingDefaults applica i valori di serie ai parametri non indicati: riapertura all'approvazione, rinnovo e promemoria.
+func readingDefaults(in ReadingInput) (bool, int, int) {
+	reopen, renew, remind := true, 14, 3
+	if in.ReopenOnApproval != nil {
+		reopen = *in.ReopenOnApproval
+	}
+	if in.RenewDays != nil {
+		renew = *in.RenewDays
+	}
+	if in.RemindDays != nil {
+		remind = *in.RemindDays
+	}
+	return reopen, renew, remind
+}
+
 // CreateReading apre una campagna di lettura su un documento controllato.
 func (s *Service) CreateReading(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in ReadingInput) (*Readings, error) {
 	el, sp, k, err := s.loadPage(ctx, tx, actor, ref, true)
@@ -333,35 +383,9 @@ func (s *Service) CreateReading(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !k.controlled {
 		return nil, engine.InvalidCode("validation.knowledge.reading_not_controlled", "page", "la conferma di lettura è per i documenti controllati")
 	}
-	if err := validateReadingKnobs(in); err != nil {
-		return nil, err
-	}
-	version := in.Version
-	if version == 0 {
-		if k.approvedVersion == nil {
-			return nil, engine.Required("version", "scegli la versione da leggere (nessuna è ancora approvata)")
-		}
-		version = *k.approvedVersion
-	}
-	if version < 1 || version > k.version {
-		return nil, engine.NotFound("version", "", "la versione %d non esiste", version)
-	}
-	due, _, err := parseDue(in.DueDate)
+	version, due, name, err := checkNewReading(in, el, k)
 	if err != nil {
 		return nil, err
-	}
-	if due != nil && due.Format(time.DateOnly) < time.Now().Format(time.DateOnly) {
-		return nil, engine.InvalidCode("validation.knowledge.reading_due_past", "due_date", "la scadenza è già passata")
-	}
-	name := strings.TrimSpace(in.Name)
-	if name == "" {
-		name = fmt.Sprintf("Lettura di %s v%d", el.Title, version)
-	}
-	if utf8.RuneCountInString(name) > 200 {
-		return nil, engine.TooLong("name", 200, "nome troppo lungo (massimo 200 caratteri)")
-	}
-	if len(in.Audience) == 0 {
-		return nil, engine.Required("audience", "indica chi deve leggere: persone, gruppi o ruoli")
 	}
 	q := knowledgesql.New(tx)
 	n, err := q.CountCampaigns(ctx, el.ID)
@@ -378,16 +402,7 @@ func (s *Service) CreateReading(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if len(res.People) == 0 {
 		return nil, engine.InvalidCode("validation.knowledge.audience_cannot_read", "audience", "il pubblico scelto non contiene persone che possano leggere lo spazio")
 	}
-	reopen, renew, remind := true, 14, 3
-	if in.ReopenOnApproval != nil {
-		reopen = *in.ReopenOnApproval
-	}
-	if in.RenewDays != nil {
-		renew = *in.RenewDays
-	}
-	if in.RemindDays != nil {
-		remind = *in.RemindDays
-	}
+	reopen, renew, remind := readingDefaults(in)
 	id := db.NewID()
 	if err := q.InsertCampaign(ctx, knowledgesql.InsertCampaignParams{ID: id, PageID: el.ID, Name: name, Version: int32(version), DueDate: due,
 		ReopenOnApproval: reopen, RenewDays: int32(renew), RemindDays: int32(remind), CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {

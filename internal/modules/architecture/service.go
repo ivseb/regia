@@ -492,18 +492,13 @@ func (s *Service) UpdateApplication(ctx context.Context, tx pgx.Tx, actor engine
 		return nil, engine.ErrNotFound
 	}
 	if in.Name != nil || in.Description != nil {
-		el, err := s.eng.Get(ctx, tx, actor, id)
-		if err != nil {
-			return nil, err
-		}
-		if _, err := s.eng.Update(ctx, tx, actor, id, engine.UpdateInput{Version: el.Version, Title: in.Name, BodyText: in.Description}); err != nil {
+		if err := s.updateApplicationTitle(ctx, tx, actor, id, in); err != nil {
 			return nil, err
 		}
 	}
 	// I dati che le valutazioni leggono dal dossier (criticità, classificazione dei dati, hosting,
 	// funzione critica): se cambiano, le valutazioni concluse che li usavano si segnano «da rivedere».
-	watch := in.Criticality != nil || in.clears("criticality") || in.CriticalFunction != nil ||
-		in.DataClassification != nil || in.clears("data_classification") || in.Hosting != nil || in.clears("hosting")
+	watch := in.touchesDossierFacts()
 	var beforeFacts engine.Facts
 	var appEl *engine.Element
 	if watch {
@@ -518,24 +513,13 @@ func (s *Service) UpdateApplication(ctx context.Context, tx pgx.Tx, actor engine
 		return nil, err
 	}
 	if watch {
-		afterFacts, err := s.eng.ElementFacts(ctx, tx, appEl)
-		if err != nil {
-			return nil, err
-		}
-		var changed []string
-		for _, k := range []string{"criticality", "data_classification", "hosting", "critical_function"} {
-			if fmt.Sprint(beforeFacts[k]) != fmt.Sprint(afterFacts[k]) {
-				changed = append(changed, k)
-			}
-		}
-		if err := s.eng.ApplicationChanged(ctx, tx, engine.ApplicationChangedEvent{ApplicationID: id, ApplicationKey: appEl.Key,
-			Before: beforeFacts, After: afterFacts, Changed: changed, Actor: actor}); err != nil {
+		if err := s.notifyApplicationChanged(ctx, tx, actor, id, appEl, beforeFacts); err != nil {
 			return nil, err
 		}
 	}
 	// Criticità, funzione critica e team decidono le scadenze delle vulnerabilità: chi se ne
 	// occupa (DevSecOps) le ricalcola subito, nella stessa transazione.
-	if in.Criticality != nil || in.CriticalFunction != nil || in.TeamID != nil || in.clears("criticality") {
+	if in.touchesSLA() {
 		if err := s.eng.Emit(ctx, tx, EventAppSLAChange, id); err != nil {
 			return nil, err
 		}
@@ -548,6 +532,43 @@ func (s *Service) UpdateApplication(ctx context.Context, tx pgx.Tx, actor engine
 		return nil, err
 	}
 	return s.Application(ctx, tx, id)
+}
+
+// touchesDossierFacts dice se la modifica tocca dati che le valutazioni leggono dal dossier.
+func (in ApplicationInput) touchesDossierFacts() bool {
+	return in.Criticality != nil || in.clears("criticality") || in.CriticalFunction != nil ||
+		in.DataClassification != nil || in.clears("data_classification") || in.Hosting != nil || in.clears("hosting")
+}
+
+// touchesSLA dice se la modifica tocca dati che decidono le scadenze delle vulnerabilità.
+func (in ApplicationInput) touchesSLA() bool {
+	return in.Criticality != nil || in.CriticalFunction != nil || in.TeamID != nil || in.clears("criticality")
+}
+
+// updateApplicationTitle aggiorna titolo e descrizione dell'elemento nel nucleo, con il controllo di versione.
+func (s *Service) updateApplicationTitle(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in ApplicationInput) error {
+	el, err := s.eng.Get(ctx, tx, actor, id)
+	if err != nil {
+		return err
+	}
+	_, err = s.eng.Update(ctx, tx, actor, id, engine.UpdateInput{Version: el.Version, Title: in.Name, BodyText: in.Description})
+	return err
+}
+
+// notifyApplicationChanged confronta i dati prima e dopo la scrittura e avvisa il nucleo di quelli cambiati.
+func (s *Service) notifyApplicationChanged(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, appEl *engine.Element, beforeFacts engine.Facts) error {
+	afterFacts, err := s.eng.ElementFacts(ctx, tx, appEl)
+	if err != nil {
+		return err
+	}
+	var changed []string
+	for _, k := range []string{"criticality", "data_classification", "hosting", "critical_function"} {
+		if fmt.Sprint(beforeFacts[k]) != fmt.Sprint(afterFacts[k]) {
+			changed = append(changed, k)
+		}
+	}
+	return s.eng.ApplicationChanged(ctx, tx, engine.ApplicationChangedEvent{ApplicationID: id, ApplicationKey: appEl.Key,
+		Before: beforeFacts, After: afterFacts, Changed: changed, Actor: actor})
 }
 
 // ---------------------------------------------------------------------------

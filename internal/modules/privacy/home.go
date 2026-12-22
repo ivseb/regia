@@ -47,6 +47,32 @@ func (s *Service) Home(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Hom
 	if err != nil {
 		return nil, err
 	}
+	h.addTreatments(ts)
+	ds, err := s.DPIAs(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	h.addDPIAs(ds)
+	bs, err := s.Breaches(ctx, tx, actor, false)
+	if err != nil {
+		return nil, err
+	}
+	h.addBreaches(bs)
+	apps, linked, err := catalog(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	un := unlinkedOf(apps, linked)
+	h.Counts.UnlinkedApps = len(un)
+	if len(un) > 10 {
+		un = un[:10]
+	}
+	h.Unlinked = un
+	return h, nil
+}
+
+// addTreatments conta i trattamenti e raccoglie quelli senza base giuridica o senza DPIA richiesta.
+func (h *Home) addTreatments(ts []Treatment) {
 	h.Counts.Treatments = len(ts)
 	for _, t := range ts {
 		if t.LegalBasis == "" {
@@ -64,10 +90,10 @@ func (s *Service) Home(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Hom
 			h.Counts.TransfersNoEU++
 		}
 	}
-	ds, err := s.DPIAs(ctx, tx, actor)
-	if err != nil {
-		return nil, err
-	}
+}
+
+// addDPIAs conta le valutazioni d'impatto approvate e raccoglie quelle in revisione.
+func (h *Home) addDPIAs(ds []DPIAItem) {
 	for _, d := range ds {
 		switch d.Status {
 		case "in_review":
@@ -77,10 +103,10 @@ func (s *Service) Home(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Hom
 			h.Counts.DPIAApproved++
 		}
 	}
-	bs, err := s.Breaches(ctx, tx, actor, false)
-	if err != nil {
-		return nil, err
-	}
+}
+
+// addBreaches conta le violazioni da valutare e quelle aperte, e ne mostra al più dieci per elenco.
+func (h *Home) addBreaches(bs []Breach) {
 	for _, b := range bs {
 		if b.Status == "to_assess" {
 			h.Counts.ToAssess++
@@ -100,15 +126,4 @@ func (s *Service) Home(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Hom
 			h.Breaches = append(h.Breaches, b)
 		}
 	}
-	apps, linked, err := catalog(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
-	un := unlinkedOf(apps, linked)
-	h.Counts.UnlinkedApps = len(un)
-	if len(un) > 10 {
-		un = un[:10]
-	}
-	h.Unlinked = un
-	return h, nil
 }

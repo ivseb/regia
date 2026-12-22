@@ -52,6 +52,16 @@ func myers(a, b []string) []edit {
 	if limit > maxDiffEdits {
 		limit = maxDiffEdits
 	}
+	trace, found := myersForward(a, b, limit)
+	if !found {
+		return replaceAll(a, b)
+	}
+	return myersBacktrack(trace, n, m)
+}
+
+// myersForward avanza per distanze crescenti salvando la finestra di v di ogni passo; found dice se ha raggiunto la fine.
+func myersForward(a, b []string, limit int) ([][]int32, bool) {
+	n, m := len(a), len(b)
 	off := limit + 1
 	v := make([]int, 2*limit+3)
 	// trace[d] è la finestra [-(d+1), d+1] di v prima del passo d (memoria O(D²) in int32).
@@ -82,17 +92,23 @@ func myers(a, b []string) []edit {
 			}
 		}
 	}
-	if !found {
-		out := make([]edit, 0, n+m)
-		for i := range a {
-			out = append(out, edit{op: '-', a: i})
-		}
-		for j := range b {
-			out = append(out, edit{op: '+', b: j})
-		}
-		return out
+	return trace, found
+}
+
+// replaceAll è il diff di ripiego: tutto il vecchio tolto, tutto il nuovo aggiunto.
+func replaceAll(a, b []string) []edit {
+	out := make([]edit, 0, len(a)+len(b))
+	for i := range a {
+		out = append(out, edit{op: '-', a: i})
 	}
-	// Ricostruzione all'indietro.
+	for j := range b {
+		out = append(out, edit{op: '+', b: j})
+	}
+	return out
+}
+
+// myersBacktrack ricostruisce all'indietro lo script dalle finestre salvate e lo restituisce in ordine di lettura.
+func myersBacktrack(trace [][]int32, n, m int) []edit {
 	var out []edit
 	x, y := n, m
 	for d := len(trace) - 1; d >= 0; d-- {

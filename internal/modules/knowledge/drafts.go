@@ -111,42 +111,9 @@ func (s *Service) WriteDraft(ctx context.Context, tx pgx.Tx, a engine.Actor, id 
 	}
 	var pageID *string
 	if id == "" {
-		if in.Page != "" {
-			el, _, k, err := s.loadPage(ctx, tx, a, in.Page, false)
-			if err != nil {
-				return Draft{}, err
-			}
-			if el.SpaceID != sp.ID {
-				return Draft{}, engine.ErrForbidden
-			}
-			if k.version != in.BaseVersion {
-				return Draft{}, ErrStale
-			}
-			pageID = &el.ID
-			in.Parent, in.Template = "", ""
-		} else {
-			in.BaseVersion = 0
-			if in.Parent != "" {
-				el, _, _, err := s.loadPage(ctx, tx, a, in.Parent, false)
-				if err != nil {
-					return Draft{}, err
-				}
-				if el.SpaceID != sp.ID {
-					return Draft{}, engine.ErrNotFound
-				}
-				in.Parent = el.Key
-			}
-			if in.Template != "" && in.Body == "" {
-				tpl, err := templateFor(ctx, tx, sp.ID, in.Template)
-				if err != nil {
-					return Draft{}, err
-				}
-				name, err := knowledgesql.New(tx).MemberNameByID(ctx, a.MemberID)
-				if err != nil {
-					return Draft{}, err
-				}
-				in.Body = fill(tpl.Body, strings.TrimSpace(in.Title), name, time.Now())
-			}
+		pageID, err = s.prepareNewDraft(ctx, tx, a, sp, &in)
+		if err != nil {
+			return Draft{}, err
 		}
 	}
 	if _, ok := cleanBody(in.Body); !ok || utf8.RuneCountInString(in.Title) > 500 || utf8.RuneCountInString(in.Note) > 4000 {
@@ -166,6 +133,47 @@ func (s *Service) WriteDraft(ctx context.Context, tx pgx.Tx, a engine.Actor, id 
 		return Draft{}, err
 	}
 	return s.Draft(ctx, tx, a, id, false)
+}
+
+// prepareNewDraft controlla pagina base, genitore e modello di una bozza nuova e li normalizza in in; restituisce la pagina modificata, se c'è.
+func (s *Service) prepareNewDraft(ctx context.Context, tx pgx.Tx, a engine.Actor, sp *Space, in *Draft) (*string, error) {
+	if in.Page != "" {
+		el, _, k, err := s.loadPage(ctx, tx, a, in.Page, false)
+		if err != nil {
+			return nil, err
+		}
+		if el.SpaceID != sp.ID {
+			return nil, engine.ErrForbidden
+		}
+		if k.version != in.BaseVersion {
+			return nil, ErrStale
+		}
+		in.Parent, in.Template = "", ""
+		return &el.ID, nil
+	}
+	in.BaseVersion = 0
+	if in.Parent != "" {
+		el, _, _, err := s.loadPage(ctx, tx, a, in.Parent, false)
+		if err != nil {
+			return nil, err
+		}
+		if el.SpaceID != sp.ID {
+			return nil, engine.ErrNotFound
+		}
+		in.Parent = el.Key
+	}
+	if in.Template != "" && in.Body == "" {
+		tpl, err := templateFor(ctx, tx, sp.ID, in.Template)
+		if err != nil {
+			return nil, err
+		}
+		name, err := knowledgesql.New(tx).MemberNameByID(ctx, a.MemberID)
+		if err != nil {
+			return nil, err
+		}
+		in.Body = fill(tpl.Body, strings.TrimSpace(in.Title), name, time.Now())
+	}
+	return nil, nil
 }
 
 func (s *Service) DiscardDraft(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, revision int) error {

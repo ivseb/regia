@@ -374,6 +374,24 @@ func (s *Service) Rationalization(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
+	byID := out.addApplications(rows, appDeps)
+	caps, err := capabilities(ctx, tx, "")
+	if err != nil {
+		return nil, err
+	}
+	out.addDuplicates(caps, byID, st.DuplicateMin)
+	ends, err := q.TechnologiesNearEndOfSupport(ctx, int32(st.EOLWarningDays))
+	if err != nil {
+		return nil, err
+	}
+	out.addEndOfSupport(ends, byID)
+	sort.SliceStable(out.EndOfSupport, func(i, j int) bool { return out.EndOfSupport[i].DaysLeft < out.EndOfSupport[j].DaysLeft })
+	return out, nil
+}
+
+// addApplications riempie l'elenco delle applicazioni in esercizio, i conteggi TIME, gli orfani e le
+// dismissioni con dipendenti; restituisce le applicazioni per id.
+func (out *Rationalization) addApplications(rows []archsql.RationalizationApplicationsRow, appDeps func(string) int) map[string]RatApp {
 	byID := map[string]RatApp{}
 	for _, r := range rows {
 		if r.Retired {
@@ -395,10 +413,11 @@ func (s *Service) Rationalization(ctx context.Context, tx pgx.Tx, actor engine.A
 			out.Orphans = append(out.Orphans, a)
 		}
 	}
-	caps, err := capabilities(ctx, tx, "")
-	if err != nil {
-		return nil, err
-	}
+	return byID
+}
+
+// addDuplicates elenca le capability coperte da almeno duplicateMin applicazioni.
+func (out *Rationalization) addDuplicates(caps []Capability, byID map[string]RatApp, duplicateMin int) {
 	for _, c := range caps {
 		var apps []RatApp
 		for _, ca := range c.Apps {
@@ -406,14 +425,14 @@ func (s *Service) Rationalization(ctx context.Context, tx pgx.Tx, actor engine.A
 				apps = append(apps, ra)
 			}
 		}
-		if len(apps) >= st.DuplicateMin {
+		if len(apps) >= duplicateMin {
 			out.Duplicates = append(out.Duplicates, Duplicate{CapabilityID: c.ID, CapabilityKey: c.Key, CapabilityName: c.Name, Path: c.Path, Apps: apps})
 		}
 	}
-	ends, err := q.TechnologiesNearEndOfSupport(ctx, int32(st.EOLWarningDays))
-	if err != nil {
-		return nil, err
-	}
+}
+
+// addEndOfSupport elenca le tecnologie vicine a fine supporto delle applicazioni in esercizio.
+func (out *Rationalization) addEndOfSupport(ends []archsql.TechnologiesNearEndOfSupportRow, byID map[string]RatApp) {
 	for _, r := range ends {
 		ra, ok := byID[r.ApplicationID]
 		if !ok {
@@ -425,8 +444,6 @@ func (s *Service) Rationalization(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 		out.EndOfSupport = append(out.EndOfSupport, e)
 	}
-	sort.SliceStable(out.EndOfSupport, func(i, j int) bool { return out.EndOfSupport[i].DaysLeft < out.EndOfSupport[j].DaysLeft })
-	return out, nil
 }
 
 func nodeIndex(g *Graph) map[string]*Node {
@@ -504,6 +521,30 @@ func (s *Service) Profile(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 		return nil, err
 	}
 	p := &Profile{Relations: []Relation{}, Capabilities: []ProfileCap{}, Technologies: []ProfileTech{}}
+	if err := p.fillFromGraph(g, n); err != nil {
+		return nil, err
+	}
+	if p.Relations, err = s.Relations(ctx, tx, actor, "", n.ID); err != nil {
+		return nil, err
+	}
+	if p.RelationTypes, err = s.RelationTypes(ctx, tx, actor); err != nil {
+		return nil, err
+	}
+	if n.TypeKey == AppType || n.TypeKey == AssetType {
+		if err := p.fillCapabilities(ctx, tx, n); err != nil {
+			return nil, err
+		}
+	}
+	if n.TypeKey == AppType {
+		if err := p.fillApplication(ctx, tx, n); err != nil {
+			return nil, err
+		}
+	}
+	return p, nil
+}
+
+// fillFromGraph trova il nodo nel grafo e conta dipendenti e dipendenze.
+func (p *Profile) fillFromGraph(g *Graph, n *nodeRef) error {
 	found := false
 	byID := map[string]*Node{}
 	for i := range g.Nodes {
@@ -513,7 +554,7 @@ func (s *Service) Profile(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 		}
 	}
 	if !found {
-		return nil, engine.InvalidCode("validation.architecture.graph_node_required", "ref", "l'elemento non è un nodo del grafo dell'architettura")
+		return engine.InvalidCode("validation.architecture.graph_node_required", "ref", "l'elemento non è un nodo del grafo dell'architettura")
 	}
 	dependents, dependencies := dependencyMaps(g)
 	isApp := func(x *Node) bool { return x.Type == AppType }
@@ -524,50 +565,50 @@ func (s *Service) Profile(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 			p.DirectDepends++
 		}
 	}
-	if p.Relations, err = s.Relations(ctx, tx, actor, "", n.ID); err != nil {
-		return nil, err
+	return nil
+}
+
+// fillCapabilities elenca le capability che l'elemento supporta.
+func (p *Profile) fillCapabilities(ctx context.Context, tx pgx.Tx, n *nodeRef) error {
+	caps, err := capabilities(ctx, tx, "")
+	if err != nil {
+		return err
 	}
-	if p.RelationTypes, err = s.RelationTypes(ctx, tx, actor); err != nil {
-		return nil, err
-	}
-	if n.TypeKey == AppType || n.TypeKey == AssetType {
-		caps, err := capabilities(ctx, tx, "")
-		if err != nil {
-			return nil, err
+	for _, c := range caps {
+		linked := false
+		for _, a := range c.Apps {
+			linked = linked || a.ID == n.ID
 		}
-		for _, c := range caps {
-			linked := false
-			for _, a := range c.Apps {
-				linked = linked || a.ID == n.ID
-			}
-			for _, a := range c.Assets {
-				linked = linked || a.ID == n.ID
-			}
-			if linked {
-				p.Capabilities = append(p.Capabilities, ProfileCap{ID: c.ID, Key: c.Key, Name: c.Name, Path: c.Path})
-			}
+		for _, a := range c.Assets {
+			linked = linked || a.ID == n.ID
+		}
+		if linked {
+			p.Capabilities = append(p.Capabilities, ProfileCap{ID: c.ID, Key: c.Key, Name: c.Name, Path: c.Path})
 		}
 	}
-	if n.TypeKey == AppType {
-		q := archsql.New(tx)
-		note, err := q.ApplicationTimeNote(ctx, n.ID)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
-		p.TimeNote = note
-		techs, err := q.ApplicationTechnologies(ctx, n.ID)
-		if err != nil {
-			return nil, err
-		}
-		for _, r := range techs {
-			t := ProfileTech{ID: r.ID, Name: r.Name, Version: r.Version, EndOfSupport: dayOf(r.EndOfSupport), EndOfLife: dayOf(r.EndOfLife)}
-			t.DaysLeft = daysLeft(t.EndOfSupport, t.EndOfLife)
-			p.Technologies = append(p.Technologies, t)
-			if t.DaysLeft != nil && (p.EOSDays == nil || *t.DaysLeft < *p.EOSDays) {
-				v := *t.DaysLeft
-				p.EOSDays = &v
-			}
+	return nil
+}
+
+// fillApplication aggiunge la nota TIME, le tecnologie e i giorni al fine supporto più vicino.
+func (p *Profile) fillApplication(ctx context.Context, tx pgx.Tx, n *nodeRef) error {
+	q := archsql.New(tx)
+	note, err := q.ApplicationTimeNote(ctx, n.ID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	p.TimeNote = note
+	techs, err := q.ApplicationTechnologies(ctx, n.ID)
+	if err != nil {
+		return err
+	}
+	for _, r := range techs {
+		t := ProfileTech{ID: r.ID, Name: r.Name, Version: r.Version, EndOfSupport: dayOf(r.EndOfSupport), EndOfLife: dayOf(r.EndOfLife)}
+		t.DaysLeft = daysLeft(t.EndOfSupport, t.EndOfLife)
+		p.Technologies = append(p.Technologies, t)
+		if t.DaysLeft != nil && (p.EOSDays == nil || *t.DaysLeft < *p.EOSDays) {
+			v := *t.DaysLeft
+			p.EOSDays = &v
 		}
 	}
-	return p, nil
+	return nil
 }

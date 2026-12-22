@@ -114,12 +114,7 @@ func (s *Server) tmAIDecide(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	if space == "" {
 		space = open.SpaceKey
 	}
-	out := struct {
-		Created   []tmAICreated         `json:"created"`
-		Failed    []tmAIFailed          `json:"failed"`
-		Discarded int                   `json:"discarded"`
-		Proposals []ai.TestCaseProposal `json:"proposals"`
-	}{Created: []tmAICreated{}, Failed: []tmAIFailed{}}
+	out := tmAIDecideOut{Created: []tmAICreated{}, Failed: []tmAIFailed{}}
 	var decided []ai.TestCaseDecision
 	done := map[string]bool{}
 	for _, a := range in.Accept {
@@ -128,53 +123,7 @@ func (s *Server) tmAIDecide(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			continue // già decisa, di un'altra persona o inesistente
 		}
 		done[a.ID] = true
-		ci := testmgmt.CaseInput{Space: space, FolderID: in.FolderID, Title: prop.Title, Preconditions: prop.Preconditions, Verifies: []string{open.Story}}
-		for _, st := range prop.Steps {
-			ci.Steps = append(ci.Steps, testmgmt.Step{Action: st.Action, Expected: st.Expected, Data: st.Data})
-		}
-		orig := ci
-		if a.Title != nil {
-			ci.Title = strings.TrimSpace(*a.Title)
-		}
-		if a.Preconditions != nil {
-			ci.Preconditions = strings.TrimSpace(*a.Preconditions)
-		}
-		if a.Steps != nil {
-			// I passi lasciati vuoti nell'elenco modificato non contano.
-			ci.Steps = nil
-			for _, st := range *a.Steps {
-				st = testmgmt.Step{Action: strings.TrimSpace(st.Action), Expected: strings.TrimSpace(st.Expected), Data: strings.TrimSpace(st.Data)}
-				if st != (testmgmt.Step{}) {
-					ci.Steps = append(ci.Steps, st)
-				}
-			}
-		}
-		edited := ci.Title != orig.Title || ci.Preconditions != orig.Preconditions || !slices.Equal(ci.Steps, orig.Steps)
-		var cv *testmgmt.CaseView
-		err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-			if strings.TrimSpace(ci.Title) == "" {
-				return engine.InvalidCode("validation.testing.ai_title", "title", "il titolo del caso è vuoto")
-			}
-			var err error
-			cv, err = s.TestManagement.CreateCase(shared.LangCtx(r.Context(), tx, p), tx, actor, ci)
-			return err
-		})
-		d := ai.TestCaseDecision{ID: a.ID, StoryID: open.StoryID, Status: "accepted"}
-		if edited {
-			d.Status = "edited"
-		}
-		if err != nil {
-			msg, ok := caseErrorText(err)
-			if !ok {
-				s.Log.Warn("caso di test dalla proposta dell'AI", "error", err, "request_id", shared.RequestID(r.Context()))
-			}
-			d.Status, d.Error = "failed", msg
-			out.Failed = append(out.Failed, tmAIFailed{ID: a.ID, Title: ci.Title, Error: msg})
-		} else {
-			d.CaseID = cv.ID
-			out.Created = append(out.Created, tmAICreated{ID: a.ID, CaseID: cv.ID, CaseKey: cv.Key, Title: cv.Title, Edited: edited})
-		}
-		decided = append(decided, d)
+		decided = append(decided, s.acceptAIProposal(r, p, actor, in, a, prop, open, space, &out))
 	}
 	for _, id := range in.Discard {
 		if _, ok := byID[id]; !ok || done[id] {
@@ -195,6 +144,70 @@ func (s *Server) tmAIDecide(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		}
 	}
 	shared.WriteJSON(w, http.StatusOK, out)
+}
+
+// tmAIDecideOut è la risposta della decisione sulle proposte dell'AI.
+type tmAIDecideOut struct {
+	Created   []tmAICreated         `json:"created"`
+	Failed    []tmAIFailed          `json:"failed"`
+	Discarded int                   `json:"discarded"`
+	Proposals []ai.TestCaseProposal `json:"proposals"`
+}
+
+// aiCaseInput costruisce il caso da creare dalla proposta e dalle modifiche di chi decide; dice anche se è stato cambiato.
+func aiCaseInput(a tmAIAccept, prop ai.TestCaseProposal, open *ai.TestCasesResult, in tmAIDecideInput, space string) (testmgmt.CaseInput, bool) {
+	ci := testmgmt.CaseInput{Space: space, FolderID: in.FolderID, Title: prop.Title, Preconditions: prop.Preconditions, Verifies: []string{open.Story}}
+	for _, st := range prop.Steps {
+		ci.Steps = append(ci.Steps, testmgmt.Step{Action: st.Action, Expected: st.Expected, Data: st.Data})
+	}
+	orig := ci
+	if a.Title != nil {
+		ci.Title = strings.TrimSpace(*a.Title)
+	}
+	if a.Preconditions != nil {
+		ci.Preconditions = strings.TrimSpace(*a.Preconditions)
+	}
+	if a.Steps != nil {
+		// I passi lasciati vuoti nell'elenco modificato non contano.
+		ci.Steps = nil
+		for _, st := range *a.Steps {
+			st = testmgmt.Step{Action: strings.TrimSpace(st.Action), Expected: strings.TrimSpace(st.Expected), Data: strings.TrimSpace(st.Data)}
+			if st != (testmgmt.Step{}) {
+				ci.Steps = append(ci.Steps, st)
+			}
+		}
+	}
+	return ci, ci.Title != orig.Title || ci.Preconditions != orig.Preconditions || !slices.Equal(ci.Steps, orig.Steps)
+}
+
+// acceptAIProposal crea il caso di una proposta accettata e aggiorna creati o falliti della risposta.
+func (s *Server) acceptAIProposal(r *http.Request, p *auth.Principal, actor engine.Actor, in tmAIDecideInput, a tmAIAccept, prop ai.TestCaseProposal, open *ai.TestCasesResult, space string, out *tmAIDecideOut) ai.TestCaseDecision {
+	ci, edited := aiCaseInput(a, prop, open, in, space)
+	var cv *testmgmt.CaseView
+	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		if strings.TrimSpace(ci.Title) == "" {
+			return engine.InvalidCode("validation.testing.ai_title", "title", "il titolo del caso è vuoto")
+		}
+		var err error
+		cv, err = s.TestManagement.CreateCase(shared.LangCtx(r.Context(), tx, p), tx, actor, ci)
+		return err
+	})
+	d := ai.TestCaseDecision{ID: a.ID, StoryID: open.StoryID, Status: "accepted"}
+	if edited {
+		d.Status = "edited"
+	}
+	if err != nil {
+		msg, ok := caseErrorText(err)
+		if !ok {
+			s.Log.Warn("caso di test dalla proposta dell'AI", "error", err, "request_id", shared.RequestID(r.Context()))
+		}
+		d.Status, d.Error = "failed", msg
+		out.Failed = append(out.Failed, tmAIFailed{ID: a.ID, Title: ci.Title, Error: msg})
+	} else {
+		d.CaseID = cv.ID
+		out.Created = append(out.Created, tmAICreated{ID: a.ID, CaseID: cv.ID, CaseKey: cv.Key, Title: cv.Title, Edited: edited})
+	}
+	return d
 }
 
 // caseErrorText è il motivo leggibile per cui un caso non si è creato (false = errore interno).

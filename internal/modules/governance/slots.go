@@ -101,48 +101,13 @@ type SlotsBody struct {
 
 // PublishSlots crea le finestre dell'organo (presidente, segretario o governo del portafoglio).
 func (s *Service) PublishSlots(ctx context.Context, tx pgx.Tx, actor engine.Actor, bodyID string, in SlotsInput) (*SlotsResult, error) {
-	b, err := s.body(ctx, tx, actor, bodyID)
+	b, err := s.publishableBody(ctx, tx, actor, bodyID)
 	if err != nil {
-		if errors.Is(err, engine.ErrNotFound) {
-			return nil, engine.NotFound("body_id", "body", "organo inesistente")
-		}
 		return nil, err
 	}
-	if !b.CanManage {
-		return nil, engine.ErrForbidden
-	}
-	if b.Archived {
-		return nil, engine.InvalidCode("validation.governance.body_archived", "body_id", "l'organo è archiviato")
-	}
-	if !b.Bookable {
-		return nil, engine.InvalidCode("validation.agenda.not_bookable", "body_id", "l'organo non è prenotabile: attiva «Prenotabile» nelle sue impostazioni")
-	}
-	from, err := time.Parse(time.DateOnly, strings.TrimSpace(in.From))
+	from, clock, err := checkSlotsInput(&in)
 	if err != nil {
-		return nil, engine.DateInvalid("from", "data non valida, formato AAAA-MM-GG")
-	}
-	if in.Weeks < 1 || in.Weeks > 52 {
-		return nil, engine.OutOfRange("weeks", 1, 52, "le settimane vanno da 1 a 52")
-	}
-	if in.Weekday < 1 || in.Weekday > 7 {
-		return nil, engine.OutOfRange("weekday", 1, 7, "il giorno va da 1 (lunedì) a 7 (domenica)")
-	}
-	if in.Duration < 5 || in.Duration > 720 {
-		return nil, engine.OutOfRange("duration", 5, 720, "la durata va da 5 a 720 minuti")
-	}
-	if in.Capacity < 1 || in.Capacity > 50 {
-		return nil, engine.OutOfRange("capacity", 1, 50, "i posti vanno da 1 a 50")
-	}
-	clock, err := time.Parse("15:04", strings.TrimSpace(in.Time))
-	if err != nil {
-		return nil, engine.InvalidCode("validation.agenda.time_invalid", "time", "ora non valida, formato HH:MM")
-	}
-	in.Location, in.Link = strings.TrimSpace(in.Location), strings.TrimSpace(in.Link)
-	if in.Link != "" && !strings.HasPrefix(in.Link, "https://") && !strings.HasPrefix(in.Link, "http://") {
-		return nil, engine.InvalidCode("validation.governance.link_https", "link", "il collegamento deve iniziare con https://")
-	}
-	if len(in.Location) > 200 || len(in.Link) > 500 {
-		return nil, engine.InvalidCode("validation.governance.text_too_long", "location", "testo troppo lungo")
+		return nil, err
 	}
 	// Il primo giorno, da `from` in poi, che cade nel giorno della settimana scelto.
 	first := from
@@ -151,52 +116,9 @@ func (s *Service) PublishSlots(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	hhmm := clock.Format("15:04")
 	res := &SlotsResult{Created: []Slot{}, Holidays: []Holiday{}}
-	var cal *calendar.Calendar
-	if set, err := calendar.Load(ctx, tx); err == nil {
-		cal = set.Default()
-	}
-	q := govsql.New(tx)
-	var ids []string
-	for w := 0; w < in.Weeks; w++ {
-		dayT := first.AddDate(0, 0, 7*w)
-		day := dayT.Format(time.DateOnly)
-		at, err := q.WindowAt(ctx, govsql.WindowAtParams{Day: day, Hhmm: hhmm})
-		if err != nil {
-			return nil, err
-		}
-		if at.Before(time.Now()) {
-			return nil, engine.InvalidCode("validation.agenda.window_past", "from", "una finestra non può stare nel passato: scegli una data futura")
-		}
-		if cal != nil && cal.Holiday(dayT) {
-			_, name := cal.Why(dayT)
-			res.Holidays = append(res.Holidays, Holiday{Date: day, Name: name})
-			if in.SkipHolidays {
-				res.Skipped++
-				continue
-			}
-		}
-		if in.Preview {
-			res.Dates = append(res.Dates, day)
-			continue
-		}
-		dup, err := q.WindowExists(ctx, govsql.WindowExistsParams{BodyID: b.ID, At: at})
-		if err != nil {
-			return nil, err
-		}
-		if dup {
-			res.Existing++
-			continue
-		}
-		capacity, duration := int32(in.Capacity), int32(in.Duration)
-		id, err := q.CreateWindow(ctx, govsql.CreateWindowParams{BodyID: b.ID, At: at, Title: "Finestra di " + b.Name, Location: in.Location,
-			Link: in.Link, CreatedBy: sqlval.OptionalString(actor.MemberID), Capacity: &capacity, DurationMinutes: &duration})
-		if err != nil {
-			return nil, err
-		}
-		if err := q.SeedAttendance(ctx, govsql.SeedAttendanceParams{MeetingID: id, BodyID: b.ID}); err != nil {
-			return nil, err
-		}
-		ids = append(ids, id)
+	ids, err := s.publishWeeks(ctx, tx, actor, b, in, first, hhmm, res)
+	if err != nil {
+		return nil, err
 	}
 	if in.Preview {
 		return res, nil
@@ -214,6 +136,121 @@ func (s *Service) PublishSlots(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	return res, nil
+}
+
+// publishableBody carica l'organo e verifica che l'attore lo gestisca e che sia prenotabile e non archiviato.
+func (s *Service) publishableBody(ctx context.Context, tx pgx.Tx, actor engine.Actor, bodyID string) (*Body, error) {
+	b, err := s.body(ctx, tx, actor, bodyID)
+	if err != nil {
+		if errors.Is(err, engine.ErrNotFound) {
+			return nil, engine.NotFound("body_id", "body", "organo inesistente")
+		}
+		return nil, err
+	}
+	if !b.CanManage {
+		return nil, engine.ErrForbidden
+	}
+	if b.Archived {
+		return nil, engine.InvalidCode("validation.governance.body_archived", "body_id", "l'organo è archiviato")
+	}
+	if !b.Bookable {
+		return nil, engine.InvalidCode("validation.agenda.not_bookable", "body_id", "l'organo non è prenotabile: attiva «Prenotabile» nelle sue impostazioni")
+	}
+	return b, nil
+}
+
+// checkSlotsInput valida i parametri di pubblicazione (normalizzando luogo e collegamento) e restituisce data iniziale e ora.
+func checkSlotsInput(in *SlotsInput) (time.Time, time.Time, error) {
+	from, err := time.Parse(time.DateOnly, strings.TrimSpace(in.From))
+	if err != nil {
+		return time.Time{}, time.Time{}, engine.DateInvalid("from", "data non valida, formato AAAA-MM-GG")
+	}
+	if in.Weeks < 1 || in.Weeks > 52 {
+		return time.Time{}, time.Time{}, engine.OutOfRange("weeks", 1, 52, "le settimane vanno da 1 a 52")
+	}
+	if in.Weekday < 1 || in.Weekday > 7 {
+		return time.Time{}, time.Time{}, engine.OutOfRange("weekday", 1, 7, "il giorno va da 1 (lunedì) a 7 (domenica)")
+	}
+	if in.Duration < 5 || in.Duration > 720 {
+		return time.Time{}, time.Time{}, engine.OutOfRange("duration", 5, 720, "la durata va da 5 a 720 minuti")
+	}
+	if in.Capacity < 1 || in.Capacity > 50 {
+		return time.Time{}, time.Time{}, engine.OutOfRange("capacity", 1, 50, "i posti vanno da 1 a 50")
+	}
+	clock, err := time.Parse("15:04", strings.TrimSpace(in.Time))
+	if err != nil {
+		return time.Time{}, time.Time{}, engine.InvalidCode("validation.agenda.time_invalid", "time", "ora non valida, formato HH:MM")
+	}
+	in.Location, in.Link = strings.TrimSpace(in.Location), strings.TrimSpace(in.Link)
+	if in.Link != "" && !strings.HasPrefix(in.Link, "https://") && !strings.HasPrefix(in.Link, "http://") {
+		return time.Time{}, time.Time{}, engine.InvalidCode("validation.governance.link_https", "link", "il collegamento deve iniziare con https://")
+	}
+	if len(in.Location) > 200 || len(in.Link) > 500 {
+		return time.Time{}, time.Time{}, engine.InvalidCode("validation.governance.text_too_long", "location", "testo troppo lungo")
+	}
+	return from, clock, nil
+}
+
+// publishWeeks crea una finestra per settimana, saltando feste, doppioni e (in anteprima) le scritture; restituisce gli id creati.
+func (s *Service) publishWeeks(ctx context.Context, tx pgx.Tx, actor engine.Actor, b *Body, in SlotsInput, first time.Time, hhmm string, res *SlotsResult) ([]string, error) {
+	var cal *calendar.Calendar
+	if set, err := calendar.Load(ctx, tx); err == nil {
+		cal = set.Default()
+	}
+	q := govsql.New(tx)
+	var ids []string
+	for w := 0; w < in.Weeks; w++ {
+		id, err := s.publishWeek(ctx, q, actor, b, in, cal, first.AddDate(0, 0, 7*w), hhmm, res)
+		if err != nil {
+			return nil, err
+		}
+		if id != "" {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
+}
+
+// publishWeek tratta un giorno: restituisce l'id della finestra creata, vuoto se è saltato, già presente o solo in anteprima.
+func (s *Service) publishWeek(ctx context.Context, q *govsql.Queries, actor engine.Actor, b *Body, in SlotsInput, cal *calendar.Calendar, dayT time.Time, hhmm string, res *SlotsResult) (string, error) {
+	day := dayT.Format(time.DateOnly)
+	at, err := q.WindowAt(ctx, govsql.WindowAtParams{Day: day, Hhmm: hhmm})
+	if err != nil {
+		return "", err
+	}
+	if at.Before(time.Now()) {
+		return "", engine.InvalidCode("validation.agenda.window_past", "from", "una finestra non può stare nel passato: scegli una data futura")
+	}
+	if cal != nil && cal.Holiday(dayT) {
+		_, name := cal.Why(dayT)
+		res.Holidays = append(res.Holidays, Holiday{Date: day, Name: name})
+		if in.SkipHolidays {
+			res.Skipped++
+			return "", nil
+		}
+	}
+	if in.Preview {
+		res.Dates = append(res.Dates, day)
+		return "", nil
+	}
+	dup, err := q.WindowExists(ctx, govsql.WindowExistsParams{BodyID: b.ID, At: at})
+	if err != nil {
+		return "", err
+	}
+	if dup {
+		res.Existing++
+		return "", nil
+	}
+	capacity, duration := int32(in.Capacity), int32(in.Duration)
+	id, err := q.CreateWindow(ctx, govsql.CreateWindowParams{BodyID: b.ID, At: at, Title: "Finestra di " + b.Name, Location: in.Location,
+		Link: in.Link, CreatedBy: sqlval.OptionalString(actor.MemberID), Capacity: &capacity, DurationMinutes: &duration})
+	if err != nil {
+		return "", err
+	}
+	if err := q.SeedAttendance(ctx, govsql.SeedAttendanceParams{MeetingID: id, BodyID: b.ID}); err != nil {
+		return "", err
+	}
+	return id, nil
 }
 
 // publishAudit è ciò che il registro conserva della pubblicazione di finestre.
@@ -254,15 +291,23 @@ func (s *Service) Slots(ctx context.Context, tx pgx.Tx, actor engine.Actor, body
 	for i, r := range rows {
 		list[i] = newSlot(r.ID, r.BodyID, r.Name, r.ScheduledAt, r.DurationMinutes, r.Capacity, r.Booked, r.SlotMinutes, r.Location, r.Link, r.Status)
 	}
-	manage := map[string]bool{}
-	for _, bd := range out.Bodies {
-		manage[bd.ID] = bd.CanManage
-	}
 	for _, sl := range list {
 		if onlyOpen && !sl.Open {
 			continue
 		}
 		out.Items = append(out.Items, sl)
+	}
+	if err := attachBookers(ctx, tx, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// attachBookers aggiunge a ogni finestra chi ha prenotato, ma solo per gli organi che l'attore gestisce.
+func attachBookers(ctx context.Context, tx pgx.Tx, out *SlotList) error {
+	manage := map[string]bool{}
+	for _, bd := range out.Bodies {
+		manage[bd.ID] = bd.CanManage
 	}
 	// Chi gestisce l'organo vede anche chi ha prenotato: sa chi tocca un annullamento o uno spostamento.
 	var ids []string
@@ -274,7 +319,7 @@ func (s *Service) Slots(ctx context.Context, tx pgx.Tx, actor engine.Actor, body
 	if len(ids) > 0 {
 		bookers, err := govsql.New(tx).SlotBookers(ctx, ids)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		by := map[string][]SlotBooker{}
 		for _, r := range bookers {
@@ -284,7 +329,7 @@ func (s *Service) Slots(ctx context.Context, tx pgx.Tx, actor engine.Actor, body
 			out.Items[i].Bookers = by[out.Items[i].MeetingID]
 		}
 	}
-	return out, nil
+	return nil
 }
 
 // newSlot compone la finestra dalle colonne della query e dice se è ancora prenotabile.

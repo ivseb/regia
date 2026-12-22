@@ -182,33 +182,59 @@ func (s *Server) operationalEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead
 	if err = c.settingsEvidence(e, tx, materials, visible("releases")); err != nil {
 		return nil, err
 	}
+	ev := &appEvidence{s: s, tx: tx, e: e, c: c, visible: visible, apps: slices.Clone(c.Company.Applications), known: map[string]bool{}, seen: map[string]bool{}}
+	for _, app := range ev.apps {
+		ev.known[app.Key] = true
+	}
+	if err = ev.addCitedCVEApplications(materials); err != nil {
+		return nil, err
+	}
 	var linked []string
-	apps := slices.Clone(c.Company.Applications)
-	known := map[string]bool{}
-	for _, app := range apps {
-		known[app.Key] = true
+	for _, m := range ev.apps[:min(4, len(ev.apps))] {
+		repos, err := ev.addApplicationContext(m)
+		if err != nil {
+			return nil, err
+		}
+		linked = append(linked, repos...)
 	}
-	seen := map[string]bool{}
-	finding := func(v devsecops.VulnItem, key, title string) {
-		if v.CVE == "" || seen[v.ID] {
-			return
-		}
-		seen[v.ID] = true
-		detail := v.CVE + " · " + v.Severity + " · " + v.Stage
-		if v.Package != nil {
-			detail += " · " + *v.Package
-		}
-		if v.Version != nil {
-			detail += " " + *v.Version
-		}
-		c.related("vulnerability", key, title, detail)
+	return linked, nil
+}
+
+// appEvidence tiene lo stato della raccolta di evidenze operative: applicazioni note, vulnerabilità già citate e che cosa può vedere chi legge.
+type appEvidence struct {
+	s       *Server
+	tx      pgx.Tx
+	e       *discoveryEnv
+	c       *discoveryContext
+	visible func(feature string) bool
+	apps    []guidedhttp.GuideMatch
+	known   map[string]bool
+	seen    map[string]bool
+}
+
+// finding aggiunge una vulnerabilità al contesto una sola volta.
+func (ev *appEvidence) finding(v devsecops.VulnItem, key, title string) {
+	if v.CVE == "" || ev.seen[v.ID] {
+		return
 	}
-	// An explicitly cited CVE can identify an application even if nobody
-	// mentioned the application name in the interview.
+	ev.seen[v.ID] = true
+	detail := v.CVE + " · " + v.Severity + " · " + v.Stage
+	if v.Package != nil {
+		detail += " · " + *v.Package
+	}
+	if v.Version != nil {
+		detail += " " + *v.Version
+	}
+	ev.c.related("vulnerability", key, title, detail)
+}
+
+// addCitedCVEApplications aggiunge le applicazioni riconosciute da una CVE citata, anche se nessuno ne ha detto il nome.
+func (ev *appEvidence) addCitedCVEApplications(materials []string) error {
+	e, tx, s := ev.e, ev.tx, ev.s
 	for _, id := range discoveryCVE.FindAllString(strings.Join(materials, " "), 2) {
 		list, x := s.DevSecOps.ListVulns(e.ctx, tx, e.actor, devsecops.VulnFilter{CVE: id, Stage: "open", Limit: 3, Followed: !devsecopshttp.SeesVulns(e.p)})
 		if x != nil {
-			return nil, x
+			return x
 		}
 		for _, v := range list.Items {
 			if v.AppID == nil {
@@ -219,44 +245,49 @@ func (s *Server) operationalEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead
 				continue
 			}
 			if x != nil {
-				return nil, x
+				return x
 			}
 			if app.TypeKey != "application" || app.Key == "" {
 				continue
 			}
-			finding(v, app.Key, app.Title)
-			if !known[app.Key] {
-				known[app.Key] = true
-				apps = append(apps, guidedhttp.GuideMatch{Key: app.Key, App: app.Title})
+			ev.finding(v, app.Key, app.Title)
+			if !ev.known[app.Key] {
+				ev.known[app.Key] = true
+				ev.apps = append(ev.apps, guidedhttp.GuideMatch{Key: app.Key, App: app.Title})
 			}
 		}
 	}
-	for _, m := range apps[:min(4, len(apps))] {
-		// Catalog was filtered with eng.Get before resolving each reference.
-		info, x := s.DevSecOps.ApplicationContext(e.ctx, tx, e.actor, m.Key)
-		if x != nil {
-			return nil, x
+	return nil
+}
+
+// addApplicationContext aggiunge rilascio, produzione e vulnerabilità aperte di un'applicazione e restituisce i suoi repository GitHub attivi.
+func (ev *appEvidence) addApplicationContext(m guidedhttp.GuideMatch) ([]string, error) {
+	e, tx := ev.e, ev.tx
+	var linked []string
+	// Catalog was filtered with eng.Get before resolving each reference.
+	info, x := ev.s.DevSecOps.ApplicationContext(e.ctx, tx, e.actor, m.Key)
+	if x != nil {
+		return nil, x
+	}
+	for _, r := range info.Repositories {
+		if r.Provider == "github" && !r.Archived {
+			linked = append(linked, r.FullName)
 		}
-		for _, r := range info.Repositories {
-			if r.Provider == "github" && !r.Archived {
-				linked = append(linked, r.FullName)
-			}
+	}
+	if r := info.LastRelease; r != nil && ev.visible("releases") {
+		ev.c.related("release", m.Key, m.App, fmt.Sprintf("%s · %s · %s · %s", r.Service, r.Version, r.Environment, r.At.UTC().Format("2006-01-02")))
+	}
+	if ev.visible("inventory") {
+		for _, p := range info.Production[:min(2, len(info.Production))] {
+			ev.c.related("production", m.Key, m.App, p.Service+" · "+p.Version+" · "+p.Environment)
 		}
-		if r := info.LastRelease; r != nil && visible("releases") {
-			c.related("release", m.Key, m.App, fmt.Sprintf("%s · %s · %s · %s", r.Service, r.Version, r.Environment, r.At.UTC().Format("2006-01-02")))
-		}
-		if visible("inventory") {
-			for _, p := range info.Production[:min(2, len(info.Production))] {
-				c.related("production", m.Key, m.App, p.Service+" · "+p.Version+" · "+p.Environment)
-			}
-		}
-		list, x := s.DevSecOps.ListVulns(e.ctx, tx, e.actor, devsecops.VulnFilter{Application: m.Key, Stage: "open", Limit: 3, Followed: !devsecopshttp.SeesVulns(e.p)})
-		if x != nil {
-			return nil, x
-		}
-		for _, v := range list.Items {
-			finding(v, m.Key, m.App)
-		}
+	}
+	list, x := ev.s.DevSecOps.ListVulns(e.ctx, tx, e.actor, devsecops.VulnFilter{Application: m.Key, Stage: "open", Limit: 3, Followed: !devsecopshttp.SeesVulns(e.p)})
+	if x != nil {
+		return nil, x
+	}
+	for _, v := range list.Items {
+		ev.finding(v, m.Key, m.App)
 	}
 	return linked, nil
 }

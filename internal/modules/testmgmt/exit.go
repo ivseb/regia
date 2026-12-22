@@ -177,87 +177,119 @@ func (s *Service) CycleExit(ctx context.Context, tx pgx.Tx, cycleID string) (*Ex
 		return nil, err
 	}
 	res := &ExitResult{Kind: k, Criteria: crit, Lines: []ExitLine{}, Met: true}
-	add := func(l ExitLine) {
-		if l.Items == nil {
-			l.Items = []string{}
-		}
-		l.Text = exitText(ctx, l)
-		res.Lines = append(res.Lines, l)
-		if !l.Ok {
-			res.Met = false
-		}
-	}
 	// Casi del ciclo per stato, con le chiavi di quelli che non vanno.
 	items, err := q.ExitCycleItems(ctx, cycleID)
 	if err != nil {
 		return nil, err
 	}
-	var planned, na, passed, failed, blocked, executed int
-	var failedKeys, blockedKeys, missingKeys []string
-	for _, it := range items {
-		key := it.Key
-		planned++
-		switch it.Status {
-		case "na":
-			na++
-		case "passed":
-			passed++
-			executed++
-		case "failed":
-			failed++
-			executed++
-			failedKeys = append(failedKeys, key)
-		case "blocked":
-			blocked++
-			missingKeys = append(missingKeys, key)
-			blockedKeys = append(blockedKeys, key)
-		default:
-			missingKeys = append(missingKeys, key)
-		}
-	}
-	base := planned - na
-	if crit.MinExecutedPct != nil {
-		need := (*crit.MinExecutedPct*base + 99) / 100
-		ok := base > 0 && executed >= need
-		add(ExitLine{Key: "executed", Want: *crit.MinExecutedPct, Got: executed, Total: base, Ok: ok, Items: first(missingKeys, 6)})
-	}
-	if crit.MaxFailed != nil {
-		add(ExitLine{Key: "failed", Want: *crit.MaxFailed, Got: failed, Total: base, Ok: failed <= *crit.MaxFailed, Items: first(failedKeys, 6)})
-	}
-	if crit.MaxBlocked != nil {
-		add(ExitLine{Key: "blocked", Want: *crit.MaxBlocked, Got: blocked, Total: base, Ok: blocked <= *crit.MaxBlocked, Items: first(blockedKeys, 6)})
-	}
+	res.addItemLines(ctx, crit, tallyExitItems(items))
 	if d := crit.MaxOpenDefects; d != nil {
-		for _, x := range []struct {
-			sev  string
-			want *int
-		}{{"critical", d.Critical}, {"high", d.High}, {"medium", d.Medium}} {
-			if x.want == nil {
-				continue
-			}
-			keys, err := q.ExitOpenDefectKeys(ctx, testsql.ExitOpenDefectKeysParams{Severity: x.sev, CycleID: cycleID})
-			if err != nil {
-				return nil, err
-			}
-			add(ExitLine{Key: "defects_" + x.sev, Want: *x.want, Got: len(keys), Ok: len(keys) <= *x.want, Items: first(keys, 6)})
+		if err := res.addDefectLines(ctx, q, cycleID, d); err != nil {
+			return nil, err
 		}
 	}
 	if crit.RequirementsCovered != nil && *crit.RequirementsCovered {
-		// Ogni elemento verificato dai casi del ciclo ha almeno un caso eseguito con esito.
-		proofs, err := q.ExitRequirementProof(ctx, testsql.ExitRequirementProofParams{Relation: RelVerifies, CycleID: cycleID})
-		if err != nil {
+		if err := res.addRequirementLine(ctx, q, cycleID); err != nil {
 			return nil, err
 		}
-		total := len(proofs)
-		var missing []string
-		for _, p := range proofs {
-			if !p.Proved {
-				missing = append(missing, p.Ref)
-			}
-		}
-		add(ExitLine{Key: "requirements", Want: 1, Got: total - len(missing), Total: total, Ok: total > 0 && len(missing) == 0, Items: first(missing, 6)})
 	}
 	return res, nil
+}
+
+// add aggiunge una riga con la sua frase e abbassa l'esito complessivo se la riga non è soddisfatta.
+func (res *ExitResult) add(ctx context.Context, l ExitLine) {
+	if l.Items == nil {
+		l.Items = []string{}
+	}
+	l.Text = exitText(ctx, l)
+	res.Lines = append(res.Lines, l)
+	if !l.Ok {
+		res.Met = false
+	}
+}
+
+// exitTally sono i conteggi dei casi del ciclo per stato, con le chiavi dei casi che non vanno.
+type exitTally struct {
+	planned, na, passed, failed, blocked, executed int
+	failedKeys, blockedKeys, missingKeys           []string
+}
+
+// tallyExitItems conta i casi del ciclo per stato.
+func tallyExitItems(items []testsql.ExitCycleItemsRow) exitTally {
+	var t exitTally
+	for _, it := range items {
+		key := it.Key
+		t.planned++
+		switch it.Status {
+		case "na":
+			t.na++
+		case "passed":
+			t.passed++
+			t.executed++
+		case "failed":
+			t.failed++
+			t.executed++
+			t.failedKeys = append(t.failedKeys, key)
+		case "blocked":
+			t.blocked++
+			t.missingKeys = append(t.missingKeys, key)
+			t.blockedKeys = append(t.blockedKeys, key)
+		default:
+			t.missingKeys = append(t.missingKeys, key)
+		}
+	}
+	return t
+}
+
+// addItemLines aggiunge le righe sui casi eseguiti, falliti e bloccati, se il criterio è impostato.
+func (res *ExitResult) addItemLines(ctx context.Context, crit ExitCriteria, t exitTally) {
+	base := t.planned - t.na
+	if crit.MinExecutedPct != nil {
+		need := (*crit.MinExecutedPct*base + 99) / 100
+		ok := base > 0 && t.executed >= need
+		res.add(ctx, ExitLine{Key: "executed", Want: *crit.MinExecutedPct, Got: t.executed, Total: base, Ok: ok, Items: first(t.missingKeys, 6)})
+	}
+	if crit.MaxFailed != nil {
+		res.add(ctx, ExitLine{Key: "failed", Want: *crit.MaxFailed, Got: t.failed, Total: base, Ok: t.failed <= *crit.MaxFailed, Items: first(t.failedKeys, 6)})
+	}
+	if crit.MaxBlocked != nil {
+		res.add(ctx, ExitLine{Key: "blocked", Want: *crit.MaxBlocked, Got: t.blocked, Total: base, Ok: t.blocked <= *crit.MaxBlocked, Items: first(t.blockedKeys, 6)})
+	}
+}
+
+// addDefectLines aggiunge una riga per ogni gravità con un limite di difetti aperti.
+func (res *ExitResult) addDefectLines(ctx context.Context, q *testsql.Queries, cycleID string, d *DefectLimits) error {
+	for _, x := range []struct {
+		sev  string
+		want *int
+	}{{"critical", d.Critical}, {"high", d.High}, {"medium", d.Medium}} {
+		if x.want == nil {
+			continue
+		}
+		keys, err := q.ExitOpenDefectKeys(ctx, testsql.ExitOpenDefectKeysParams{Severity: x.sev, CycleID: cycleID})
+		if err != nil {
+			return err
+		}
+		res.add(ctx, ExitLine{Key: "defects_" + x.sev, Want: *x.want, Got: len(keys), Ok: len(keys) <= *x.want, Items: first(keys, 6)})
+	}
+	return nil
+}
+
+// addRequirementLine verifica che ogni elemento verificato dai casi del ciclo abbia almeno un caso eseguito con esito.
+func (res *ExitResult) addRequirementLine(ctx context.Context, q *testsql.Queries, cycleID string) error {
+	proofs, err := q.ExitRequirementProof(ctx, testsql.ExitRequirementProofParams{Relation: RelVerifies, CycleID: cycleID})
+	if err != nil {
+		return err
+	}
+	total := len(proofs)
+	var missing []string
+	for _, p := range proofs {
+		if !p.Proved {
+			missing = append(missing, p.Ref)
+		}
+	}
+	res.add(ctx, ExitLine{Key: "requirements", Want: 1, Got: total - len(missing), Total: total, Ok: total > 0 && len(missing) == 0, Items: first(missing, 6)})
+	return nil
 }
 
 func first(l []string, n int) []string {

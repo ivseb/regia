@@ -385,42 +385,19 @@ type setupPreview struct {
 
 func (s *Server) buildItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, m setupModel, lang string, before, after *setupSnap) ([]setupItem, error) {
 	var items []setupItem
-	state := func(was bool) string {
-		if was {
-			return "present"
-		}
-		return "new"
-	}
 	for _, mod := range m.ModulesOn {
 		def, ok := shared.ModuleByKey(mod)
 		if !ok {
 			continue
 		}
-		items = append(items, setupItem{Kind: "module", Key: mod, Name: def.Name, State: state(!before.modules[mod])})
+		items = append(items, setupItem{Kind: "module", Key: mod, Name: def.Name, State: snapState(!before.modules[mod])})
 	}
-	lib, err := s.GRC.Library(ctx, tx, actor)
+	catItems, err := s.catalogItems(ctx, tx, actor, m, before)
 	if err != nil {
 		return nil, err
 	}
-	for _, key := range m.Catalogs {
-		it := setupItem{Kind: "catalog", Key: key, Name: key, State: state(before.fws[key]), Unverified: true}
-		for _, st := range lib.Starters {
-			if st.Key == key {
-				it.Name, it.Detail = st.Name, st.Items
-			}
-		}
-		items = append(items, it)
-	}
-	for _, b := range m.Bodies {
-		it := setupItem{Kind: "body", Key: b.Key, Name: b.name(lang), State: state(before.bodies[b.It] || before.bodies[b.En])}
-		// Un organo dello stesso tipo c'è già: il modello lo usa invece di crearne un secondo.
-		if it.State == "new" && b.Kind != "other" {
-			if n := before.bodyKinds[b.Kind]; n != "" {
-				it.State, it.Using = "present", n
-			}
-		}
-		items = append(items, it)
-	}
+	items = append(items, catItems...)
+	items = append(items, bodyItems(m, lang, before)...)
 	cat, err := s.Engine.Catalog(ctx, tx, actor)
 	if err != nil {
 		return nil, err
@@ -432,7 +409,7 @@ func (s *Server) buildItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			name = n
 		}
 		_, was := before.procs[st.Key]
-		items = append(items, setupItem{Kind: "process", Key: st.Key, Name: name, State: state(was)})
+		items = append(items, setupItem{Kind: "process", Key: st.Key, Name: name, State: snapState(was)})
 		typeKeys[st.Type] = true
 	}
 	for k := range after.types {
@@ -443,9 +420,57 @@ func (s *Server) buildItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	for k := range typeKeys {
 		if name, ok := after.types[k]; ok {
 			_, was := before.types[k]
-			items = append(items, setupItem{Kind: "type", Key: k, Name: name, State: state(was)})
+			items = append(items, setupItem{Kind: "type", Key: k, Name: name, State: snapState(was)})
 		}
 	}
+	sortPreviewItems(items)
+	return items, nil
+}
+
+// catalogItems elenca i cataloghi di partenza del modello con nome e contenuto, se la libreria li conosce.
+func (s *Server) catalogItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, m setupModel, before *setupSnap) ([]setupItem, error) {
+	lib, err := s.GRC.Library(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	var items []setupItem
+	for _, key := range m.Catalogs {
+		it := setupItem{Kind: "catalog", Key: key, Name: key, State: snapState(before.fws[key]), Unverified: true}
+		for _, st := range lib.Starters {
+			if st.Key == key {
+				it.Name, it.Detail = st.Name, st.Items
+			}
+		}
+		items = append(items, it)
+	}
+	return items, nil
+}
+
+// bodyItems elenca gli organi del modello, riconoscendo quelli già presenti anche con un altro nome.
+func bodyItems(m setupModel, lang string, before *setupSnap) []setupItem {
+	var items []setupItem
+	for _, b := range m.Bodies {
+		it := setupItem{Kind: "body", Key: b.Key, Name: b.name(lang), State: snapState(before.bodies[b.It] || before.bodies[b.En])}
+		// Un organo dello stesso tipo c'è già: il modello lo usa invece di crearne un secondo.
+		if it.State == "new" && b.Kind != "other" {
+			if n := before.bodyKinds[b.Kind]; n != "" {
+				it.State, it.Using = "present", n
+			}
+		}
+		items = append(items, it)
+	}
+	return items
+}
+
+func snapState(was bool) string {
+	if was {
+		return "present"
+	}
+	return "new"
+}
+
+// sortPreviewItems ordina gli elementi dell'anteprima per genere e poi per nome.
+func sortPreviewItems(items []setupItem) {
 	order := map[string]int{"module": 0, "type": 1, "field": 2, "process": 3, "body": 4, "catalog": 5, "review_type": 6, "setting": 7, "plan_template": 8,
 		"document_plan": 9, "approval_policy": 10, "gate_rule": 11, "waiver_class": 12, "change_model": 13, "agenda": 14}
 	slices.SortStableFunc(items, func(a, b setupItem) int {
@@ -454,7 +479,6 @@ func (s *Server) buildItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 	})
-	return items, nil
 }
 
 func countItems(items []setupItem) (n, present int) {

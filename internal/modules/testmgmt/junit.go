@@ -206,8 +206,51 @@ func (s *Service) ImportJUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	// Chi spinge i risultati crea i casi automatici anche senza poter scrivere elementi: sono
-	// dati della pipeline, non scelte di una persona.
+	t, err := s.prepareJUnit(ctx, tx, actor, in)
+	if err != nil {
+		return nil, err
+	}
+	sum := sha256.Sum256(raw)
+	fileKey := hex.EncodeToString(sum[:16])
+
+	q := testsql.New(tx)
+	setID, err := findOrCreateJUnitCycle(ctx, q, t, actor)
+	if err != nil {
+		return nil, err
+	}
+	rep := &JUnitReport{Cycle: CycleRef{ID: setID, Name: t.name, Version: t.version, Environment: t.env, ChangeNumber: t.change, Application: t.app.Title}, Tests: len(results)}
+	if err := s.recordJUnitResults(ctx, tx, q, t, actor, setID, fileKey, results, rep); err != nil {
+		return nil, err
+	}
+	if rep.Duplicate {
+		// Un file già ricevuto non cambia nulla; la risposta lo dice.
+		return rep, nil
+	}
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "testing.junit", EntityType: "test_cycle", EntityID: setID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		struct {
+			Created int    `json:"created"`
+			Failed  int    `json:"failed"`
+			File    string `json:"file"`
+			Tests   int    `json:"tests"`
+		}{rep.CasesCreated, rep.Failed, fileKey, rep.Tests}); err != nil {
+		return nil, err
+	}
+	return rep, nil
+}
+
+// junitTarget è la destinazione già validata dei risultati: applicazione, spazio e nomi del ciclo.
+type junitTarget struct {
+	sys                        engine.Actor
+	app                        *engine.Element
+	space                      SpaceInfo
+	version, env, change, name string
+	lang                       string
+}
+
+// prepareJUnit controlla applicazione, nomi e spazio. Chi spinge i risultati crea i casi automatici anche
+// senza poter scrivere elementi: sono dati della pipeline, non scelte di una persona.
+func (s *Service) prepareJUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor, in JUnitInput) (*junitTarget, error) {
 	sys := engine.Actor{AccountID: actor.AccountID, MemberID: actor.MemberID, IP: actor.IP,
 		Permissions: []string{rbac.ElementRead, rbac.ElementWrite, PermWrite, PermExecute}}
 	if strings.TrimSpace(in.Application) == "" {
@@ -242,111 +285,113 @@ func (s *Service) ImportJUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	sum := sha256.Sum256(raw)
-	fileKey := hex.EncodeToString(sum[:16])
+	return &junitTarget{sys: sys, app: app, space: space, version: version, env: env, change: change, name: name, lang: lang}, nil
+}
 
-	// Ciclo automatico: chiave stabile per applicazione, versione, ambiente, change e nome.
-	setKey := truncate("junit:"+app.ID+":"+version+":"+env+":"+change+":"+name, 300)
-	q := testsql.New(tx)
+// findOrCreateJUnitCycle trova il ciclo automatico, con chiave stabile per applicazione, versione, ambiente, change e nome, o lo crea.
+func findOrCreateJUnitCycle(ctx context.Context, q *testsql.Queries, t *junitTarget, actor engine.Actor) (string, error) {
+	setKey := truncate("junit:"+t.app.ID+":"+t.version+":"+t.env+":"+t.change+":"+t.name, 300)
 	setID, err := q.FindAutomaticCycle(ctx, setKey)
 	if errors.Is(err, pgx.ErrNoRows) {
-		setID, err = q.InsertAutomaticCycle(ctx, testsql.InsertAutomaticCycleParams{SourceKey: setKey, Name: truncate(name, 300), Release: version,
-			Environment: env, ChangeNumber: change, ApplicationID: app.ID, CreatedBy: sqlval.OptionalString(actor.MemberID)})
+		setID, err = q.InsertAutomaticCycle(ctx, testsql.InsertAutomaticCycleParams{SourceKey: setKey, Name: truncate(t.name, 300), Release: t.version,
+			Environment: t.env, ChangeNumber: t.change, ApplicationID: t.app.ID, CreatedBy: sqlval.OptionalString(actor.MemberID)})
 		if err == nil {
 			err = q.SetCycleURL(ctx, setID)
 		}
 	}
-	if err != nil {
-		return nil, err
-	}
-	rep := &JUnitReport{Cycle: CycleRef{ID: setID, Name: name, Version: version, Environment: env, ChangeNumber: change, Application: app.Title}, Tests: len(results)}
+	return setID, err
+}
 
+// junitCaseRef è il caso di test a cui si lega un risultato.
+type junitCaseRef struct{ id, key, title string }
+
+// recordJUnitResults registra ogni risultato nel ciclo, creando i casi automatici che mancano nell'applicazione.
+func (s *Service) recordJUnitResults(ctx context.Context, tx pgx.Tx, q *testsql.Queries, t *junitTarget, actor engine.Actor, setID, fileKey string, results []JUnitResult, rep *JUnitReport) error {
 	// Casi esistenti per identificativo, nell'applicazione.
 	keys := make([]string, 0, len(results))
 	for _, r := range results {
 		keys = append(keys, r.Key)
 	}
-	found, err := q.KnownAutomationCases(ctx, testsql.KnownAutomationCasesParams{ApplicationID: app.ID, Keys: keys})
+	found, err := q.KnownAutomationCases(ctx, testsql.KnownAutomationCasesParams{ApplicationID: t.app.ID, Keys: keys})
 	if err != nil {
-		return nil, err
+		return err
 	}
-	type caseRef struct{ id, key, title string }
-	known := map[string]caseRef{}
+	known := map[string]junitCaseRef{}
 	for _, f := range found {
-		known[f.AutomationKey] = caseRef{id: f.ID, key: sqlval.Deref(f.Ref), title: f.Title}
+		known[f.AutomationKey] = junitCaseRef{id: f.ID, key: sqlval.Deref(f.Ref), title: f.Title}
 	}
 	folders := map[string]string{}
 	for i, r := range results {
 		cr, ok := known[r.Key]
 		if !ok {
-			folder, err := s.junitFolder(ctx, tx, space, i18n.T(lang, "testing.junit.folder", nil), r.Suite, folders)
-			if err != nil {
-				return nil, err
+			if cr, err = s.createAutomatedCase(ctx, tx, q, t, r, folders); err != nil {
+				return err
 			}
-			el, err := s.eng.Create(ctx, tx, sys, engine.CreateInput{SpaceKey: space.Key, TypeKey: CaseType, Title: r.Name, DeferStart: true})
-			if err != nil {
-				return nil, err
-			}
-			if err := q.InsertAutomatedCase(ctx, testsql.InsertAutomatedCaseParams{ElementID: el.ID, FolderID: folder, ApplicationID: app.ID, AutomationKey: r.Key}); err != nil {
-				return nil, err
-			}
-			if err := saveVersion(ctx, tx, el.ID, 1, "", []byte("[]"), ""); err != nil {
-				return nil, err
-			}
-			if _, err := s.eng.StartProcess(ctx, tx, sys, el); err != nil {
-				return nil, err
-			}
-			cr = caseRef{id: el.ID, key: el.Key, title: el.Title}
 			known[r.Key] = cr
 			rep.CasesCreated++
 		}
-		at := time.Now()
-		if r.At != nil {
-			at = *r.At
-		}
-		// Caso pianificato nel ciclo: l'esito è quello dell'esecuzione più recente.
-		itemID, err := q.UpsertJunitItem(ctx, testsql.UpsertJunitItemParams{CycleID: setID, CaseID: cr.id, TestKey: cr.key, TestName: cr.title,
-			Status: r.Status, At: at, Position: int32(i + 1)})
-		if err != nil {
-			return nil, err
-		}
-		dur, err := junitDuration(r.Duration)
-		if err != nil {
-			return nil, err
-		}
-		inserted, err := q.InsertJunitRun(ctx, testsql.InsertJunitRunParams{SourceKey: fmt.Sprintf("junit:%s:%d", fileKey, i), CycleID: setID, ItemID: itemID,
-			CaseID: cr.id, TestKey: cr.key, TestName: cr.title, Status: r.Status, At: at, Duration: dur, Environment: env,
-			MemberID: sqlval.OptionalString(actor.MemberID), Notes: r.Message})
-		if err != nil {
-			return nil, err
-		}
-		if inserted == 0 {
-			rep.Duplicate = true
-		}
-		switch r.Status {
-		case "passed":
-			rep.Passed++
-		case "failed":
-			rep.Failed++
-		default:
-			rep.Skipped++
+		if err := recordJUnitRun(ctx, q, t, actor, setID, fileKey, i, r, cr, rep); err != nil {
+			return err
 		}
 	}
-	if rep.Duplicate {
-		// Un file già ricevuto non cambia nulla; la risposta lo dice.
-		return rep, nil
+	return nil
+}
+
+// createAutomatedCase crea il caso automatico di un risultato sconosciuto, nella cartella della sua suite.
+func (s *Service) createAutomatedCase(ctx context.Context, tx pgx.Tx, q *testsql.Queries, t *junitTarget, r JUnitResult, folders map[string]string) (junitCaseRef, error) {
+	folder, err := s.junitFolder(ctx, tx, t.space, i18n.T(t.lang, "testing.junit.folder", nil), r.Suite, folders)
+	if err != nil {
+		return junitCaseRef{}, err
 	}
-	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "testing.junit", EntityType: "test_cycle", EntityID: setID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		struct {
-			Created int    `json:"created"`
-			Failed  int    `json:"failed"`
-			File    string `json:"file"`
-			Tests   int    `json:"tests"`
-		}{rep.CasesCreated, rep.Failed, fileKey, rep.Tests}); err != nil {
-		return nil, err
+	el, err := s.eng.Create(ctx, tx, t.sys, engine.CreateInput{SpaceKey: t.space.Key, TypeKey: CaseType, Title: r.Name, DeferStart: true})
+	if err != nil {
+		return junitCaseRef{}, err
 	}
-	return rep, nil
+	if err := q.InsertAutomatedCase(ctx, testsql.InsertAutomatedCaseParams{ElementID: el.ID, FolderID: folder, ApplicationID: t.app.ID, AutomationKey: r.Key}); err != nil {
+		return junitCaseRef{}, err
+	}
+	if err := saveVersion(ctx, tx, el.ID, 1, "", []byte("[]"), ""); err != nil {
+		return junitCaseRef{}, err
+	}
+	if _, err := s.eng.StartProcess(ctx, tx, t.sys, el); err != nil {
+		return junitCaseRef{}, err
+	}
+	return junitCaseRef{id: el.ID, key: el.Key, title: el.Title}, nil
+}
+
+// recordJUnitRun pianifica il caso nel ciclo, dove l'esito è quello dell'esecuzione più recente, e ne registra l'esecuzione.
+func recordJUnitRun(ctx context.Context, q *testsql.Queries, t *junitTarget, actor engine.Actor, setID, fileKey string, i int, r JUnitResult, cr junitCaseRef, rep *JUnitReport) error {
+	at := time.Now()
+	if r.At != nil {
+		at = *r.At
+	}
+	itemID, err := q.UpsertJunitItem(ctx, testsql.UpsertJunitItemParams{CycleID: setID, CaseID: cr.id, TestKey: cr.key, TestName: cr.title,
+		Status: r.Status, At: at, Position: int32(i + 1)})
+	if err != nil {
+		return err
+	}
+	dur, err := junitDuration(r.Duration)
+	if err != nil {
+		return err
+	}
+	inserted, err := q.InsertJunitRun(ctx, testsql.InsertJunitRunParams{SourceKey: fmt.Sprintf("junit:%s:%d", fileKey, i), CycleID: setID, ItemID: itemID,
+		CaseID: cr.id, TestKey: cr.key, TestName: cr.title, Status: r.Status, At: at, Duration: dur, Environment: t.env,
+		MemberID: sqlval.OptionalString(actor.MemberID), Notes: r.Message})
+	if err != nil {
+		return err
+	}
+	if inserted == 0 {
+		rep.Duplicate = true
+	}
+	switch r.Status {
+	case "passed":
+		rep.Passed++
+	case "failed":
+		rep.Failed++
+	default:
+		rep.Skipped++
+	}
+	return nil
 }
 
 // junitSpace sceglie lo spazio dei casi nuovi: quello indicato, poi quello delle impostazioni,

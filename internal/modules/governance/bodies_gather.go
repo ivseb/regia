@@ -46,19 +46,9 @@ func (s *Service) MergeBodies(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, engine.InvalidCode("validation.governance.merge_same", "into", "scegli un altro organo in cui riunire questo")
 	}
 	q := govsql.New(tx)
-	a, err := mergeHead(ctx, q, from)
+	a, b, err := mergeLoadHeads(ctx, q, from, into)
 	if err != nil {
 		return nil, err
-	}
-	b, err := mergeHead(ctx, q, into)
-	if err != nil {
-		return nil, err
-	}
-	if a.Archived || b.Archived {
-		return nil, engine.InvalidCode("validation.governance.merge_archived", "into", "uno dei due organi è archiviato")
-	}
-	if a.Kind != b.Kind {
-		return nil, engine.InvalidCode("validation.governance.merge_kind", "into", "si riuniscono solo organi dello stesso tipo")
 	}
 	res := &MergeResult{From: a.Name, Into: b.Name}
 	if err := mergeCounts(ctx, q, res, from, into); err != nil {
@@ -71,29 +61,56 @@ func (s *Service) MergeBodies(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if preview {
 		return res, nil
 	}
-	if err := mergeMove(ctx, q, from, into); err != nil {
+	if err := mergeApply(ctx, tx, q, actor, res, a, b, from, into); err != nil {
 		return nil, err
+	}
+	res.Applied = true
+	return res, nil
+}
+
+// mergeLoadHeads legge i due organi e verifica che si possano riunire: non archiviati e dello stesso tipo.
+func mergeLoadHeads(ctx context.Context, q *govsql.Queries, from, into string) (govsql.MergeHeadRow, govsql.MergeHeadRow, error) {
+	a, err := mergeHead(ctx, q, from)
+	if err != nil {
+		return a, a, err
+	}
+	b, err := mergeHead(ctx, q, into)
+	if err != nil {
+		return a, b, err
+	}
+	if a.Archived || b.Archived {
+		return a, b, engine.InvalidCode("validation.governance.merge_archived", "into", "uno dei due organi è archiviato")
+	}
+	if a.Kind != b.Kind {
+		return a, b, engine.InvalidCode("validation.governance.merge_kind", "into", "si riuniscono solo organi dello stesso tipo")
+	}
+	return a, b, nil
+}
+
+// mergeApply esegue lo spostamento e le scritture di registro; resta nella stessa transazione della riunione.
+func mergeApply(ctx context.Context, tx pgx.Tx, q *govsql.Queries, actor engine.Actor, res *MergeResult, a, b govsql.MergeHeadRow, from, into string) error {
+	if err := mergeMove(ctx, q, from, into); err != nil {
+		return err
 	}
 	if res.Secretary {
 		if err := q.MergeSecretary(ctx, govsql.MergeSecretaryParams{ID: into, SecretaryID: a.SecretaryID}); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if err := q.MergeArchive(ctx, govsql.MergeArchiveParams{ID: from, Note: "Riunito in «" + b.Name + "»."}); err != nil {
-		return nil, err
+		return err
 	}
 	// Il presidente dell'organo scelto è sempre membro votante (come alla creazione).
 	if err := q.MergeChairVoting(ctx, into); err != nil {
-		return nil, err
+		return err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.body.merge", EntityType: "governance_body", EntityID: into,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, mergeAudit{From: from, FromName: a.Name, IntoName: b.Name,
 		Members: res.Members, Groups: res.Groups, Meetings: res.Meetings, Bookings: res.Bookings, Proposals: res.Proposals,
 		OpenSteps: res.OpenSteps, Rules: res.Rules}); err != nil {
-		return nil, err
+		return err
 	}
-	res.Applied = true
-	return res, nil
+	return nil
 }
 
 // mergeAudit è ciò che il registro conserva di una riunione di organi.

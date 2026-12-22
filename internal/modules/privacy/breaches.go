@@ -104,6 +104,28 @@ func (s *Service) breaches(ctx context.Context, tx pgx.Tx, all bool, only string
 	if len(list) == 0 {
 		return []Breach{}, nil
 	}
+	if err := attachBreachLinks(ctx, q, list); err != nil {
+		return nil, err
+	}
+	now := s.now()
+	out := []Breach{}
+	for i := range list {
+		b := list[i]
+		classifyBreach(&b, marks[i])
+		if !b.Personal && !b.ToAssess && !all && only == "" {
+			continue
+		}
+		b.DeadlineAt = b.DetectedAt.Add(BreachHours * time.Hour)
+		b.HoursLeft = b.DeadlineAt.Sub(now).Hours()
+		b.Status = breachStatus(b)
+		out = append(out, b)
+	}
+	sortBreaches(out)
+	return out, nil
+}
+
+// attachBreachLinks aggiunge a ogni violazione le applicazioni e i trattamenti collegati all'incidente.
+func attachBreachLinks(ctx context.Context, q *privacysql.Queries, list []Breach) error {
 	idx := map[string]int{}
 	ids := make([]string, len(list))
 	for i, b := range list {
@@ -111,7 +133,7 @@ func (s *Service) breaches(ctx context.Context, tx pgx.Tx, all bool, only string
 	}
 	apps, err := q.IncidentApplications(ctx, ids)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, r := range apps {
 		a := AppRef{ID: r.ID, Key: r.Ref, Name: r.Title, Classification: r.Classification}
@@ -120,49 +142,50 @@ func (s *Service) breaches(ctx context.Context, tx pgx.Tx, all bool, only string
 	}
 	treatments, err := q.IncidentTreatments(ctx, ids)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, r := range treatments {
 		list[idx[r.IncidentID]].Treatments = append(list[idx[r.IncidentID]].Treatments, TreatmentRef{ID: r.ID, Name: r.Name})
 	}
-	now := s.now()
-	out := []Breach{}
-	for i := range list {
-		b := list[i]
-		appPersonal := slices.ContainsFunc(b.Application, func(a AppRef) bool { return a.Personal })
-		switch {
-		case marks[i] != nil:
-			b.Personal, b.Source = *marks[i], "manual"
-		case len(b.Treatments) > 0:
-			b.ToAssess, b.Source = true, "treatment"
-		case appPersonal:
-			b.ToAssess, b.Source = true, "application"
-		default:
-			b.Source = "none"
-		}
-		if !b.Personal && !b.ToAssess && !all && only == "" {
-			continue
-		}
-		b.DeadlineAt = b.DetectedAt.Add(BreachHours * time.Hour)
-		b.HoursLeft = b.DeadlineAt.Sub(now).Hours()
-		switch {
-		case b.ToAssess:
-			b.Status = "to_assess"
-		case !b.Personal:
-			b.Status = "none"
-		case b.NotRequired:
-			b.Status = "not_required"
-		case b.NotifiedAt != nil && b.NotifiedAt.After(b.DeadlineAt):
-			b.Status = "notified_late"
-		case b.NotifiedAt != nil:
-			b.Status = "notified"
-		case b.HoursLeft < 0:
-			b.Status = "overdue"
-		default:
-			b.Status = "open"
-		}
-		out = append(out, b)
+	return nil
+}
+
+// classifyBreach decide se l'incidente riguarda dati personali: la scelta manuale vince, poi i trattamenti, poi le applicazioni.
+func classifyBreach(b *Breach, mark *bool) {
+	appPersonal := slices.ContainsFunc(b.Application, func(a AppRef) bool { return a.Personal })
+	switch {
+	case mark != nil:
+		b.Personal, b.Source = *mark, "manual"
+	case len(b.Treatments) > 0:
+		b.ToAssess, b.Source = true, "treatment"
+	case appPersonal:
+		b.ToAssess, b.Source = true, "application"
+	default:
+		b.Source = "none"
 	}
+}
+
+// breachStatus è lo stato della notifica al Garante, dalla scadenza (già calcolata in b) e dall'esito.
+func breachStatus(b Breach) string {
+	switch {
+	case b.ToAssess:
+		return "to_assess"
+	case !b.Personal:
+		return "none"
+	case b.NotRequired:
+		return "not_required"
+	case b.NotifiedAt != nil && b.NotifiedAt.After(b.DeadlineAt):
+		return "notified_late"
+	case b.NotifiedAt != nil:
+		return "notified"
+	case b.HoursLeft < 0:
+		return "overdue"
+	}
+	return "open"
+}
+
+// sortBreaches mette prima le violazioni personali, poi per stato, poi per scadenza o per data di rilevazione.
+func sortBreaches(out []Breach) {
 	rank := map[string]int{"overdue": 0, "open": 1, "notified_late": 2, "notified": 3, "not_required": 4, "to_assess": 5, "none": 6}
 	slices.SortStableFunc(out, func(a, b Breach) int {
 		if a.Personal != b.Personal {
@@ -179,7 +202,6 @@ func (s *Service) breaches(ctx context.Context, tx pgx.Tx, all bool, only string
 		}
 		return b.DetectedAt.Compare(a.DetectedAt)
 	})
-	return out, nil
 }
 
 // Breach legge una violazione (privacy.read), anche se non è ancora segnata come personale.

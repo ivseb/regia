@@ -21,22 +21,8 @@ func publishesDiscovery(h discoveryHead) bool { return managesDiscovery(h) || h.
 
 func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest) (any, error) {
 	ctx, id := e.ctx, h.ID
-	if in.Action == "seen" {
-		err := dsc.MarkRead(ctx, tx, id, h.Rev)
-		return map[string]bool{"ok": err == nil}, err
-	}
-	if in.Action == "context" {
-		return s.discoveryContext(tx, e, h, in)
-	}
-	if in.Action == "preview" {
-		return s.discoveryPreview(tx, e, h, in)
-	}
-	if in.Action == "end_override" && e.admin {
-		err := dsc.EndOverride(ctx, tx, id, e.session)
-		if err != nil {
-			return nil, err
-		}
-		return map[string]bool{"ok": true}, e.auditDiscovery(tx, id, in.Action, nil)
+	if res, handled, err := s.discoveryReadOnlyAction(tx, e, h, in); handled {
+		return res, err
 	}
 	if h.Access == "read" || (h.Archived && in.Action != "restore" && in.Action != "revoke") {
 		return nil, engine.ErrForbidden
@@ -57,100 +43,13 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 		}
 		err = s.discoveryAccess(tx, e, h, in, &meta)
 	case "source":
-		if !dsc.Valid(in.Title, 240) || !dsc.Valid(in.Text, 300000) || !slices.Contains([]string{"interview", "note", "document", "minutes"}, in.Kind) {
-			return nil, engine.InvalidValue("source", "Verifica titolo e contenuto della fonte.")
+		var dupe *duplicateResult
+		dupe, touched, err = editSource(tx, e, h, &in, &result)
+		if dupe != nil {
+			return *dupe, nil
 		}
-		if !in.Private && !in.Consent {
-			return nil, engine.ErrForbidden
-		}
-		if in.ID == "" {
-			in.ID = db.NewID()
-			if in.Version != 0 {
-				return nil, engine.ErrConflict
-			}
-		} else {
-			if !engine.IsUUID(in.ID) {
-				return nil, engine.ErrNotFound
-			}
-			ok, err := dsc.SourceIsCurrent(ctx, tx, id, in.ID, in.Version, in.Private, h.Access == "admin")
-			if err != nil {
-				return nil, err
-			}
-			if !ok {
-				return nil, engine.ErrConflict
-			}
-		}
-		hash := dsc.Hash(strings.Join(strings.Fields(in.Text), " "))
-		var dupe string
-		dupe, err = dsc.DuplicateSource(ctx, tx, id, hash, in.Private)
-		if err == nil {
-			return duplicateResult{ID: dupe, Duplicate: true}, nil
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
-		err = dsc.InsertSource(ctx, tx, id, in.ID, in.Version+1, in.Title, in.Kind, in.Text, hash, in.Private)
-		touched = !in.Private
-		result.ID = in.ID
 	case "note":
-		if !in.Content.Valid(in.Kind) {
-			return nil, engine.InvalidValue("content", "Verifica testo, date, requisiti e titoli delle attività.")
-		}
-		if in.Content.Confirmed && !publishesDiscovery(h) {
-			return nil, engine.ErrForbidden
-		}
-		if in.ID == "" {
-			if in.Version != 0 {
-				return nil, engine.ErrConflict
-			}
-			if in.Kind == "vision" {
-				exists, err := dsc.HasVision(ctx, tx, id)
-				if err != nil {
-					return nil, err
-				}
-				if exists {
-					return nil, engine.ErrConflict
-				}
-			}
-			in.ID = db.NewID()
-		} else {
-			if !engine.IsUUID(in.ID) {
-				return nil, engine.ErrNotFound
-			}
-			v, confirmed, err := dsc.LatestNoteState(ctx, tx, id, in.ID, in.Kind)
-			if err != nil {
-				return nil, err
-			}
-			if v != in.Version {
-				return nil, engine.ErrConflict
-			}
-			if confirmed && !publishesDiscovery(h) {
-				return nil, engine.ErrForbidden
-			}
-		}
-		for _, task := range in.Content.Tasks {
-			if task.App == "" {
-				continue
-			}
-			if e.off["architecture"] || !e.actor.Has("element.read") {
-				return nil, engine.ErrForbidden
-			}
-			app, x := s.Engine.Get(ctx, tx, e.actor, task.App)
-			if x != nil || app.TypeKey != "application" || app.Key != task.App || app.StateCategory == "cancelled" {
-				return nil, engine.ErrNotFound
-			}
-		}
-		for _, ref := range in.Content.Evidence {
-			ok, err := dsc.PublicSourceExists(ctx, tx, id, ref)
-			if err != nil {
-				return nil, err
-			}
-			if !ok {
-				return nil, engine.ErrForbidden
-			}
-		}
-		err = dsc.InsertNote(ctx, tx, id, in.ID, in.Version+1, in.Kind, in.Content)
-		result.ID = in.ID
+		err = s.editNote(tx, e, h, &in, &result)
 	case "publish", "transfer", "project":
 		if !publishesDiscovery(h) || !in.Consent || e.off["demand"] {
 			return nil, engine.ErrForbidden
@@ -162,16 +61,168 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 	if err != nil {
 		return nil, err
 	}
+	return result, s.finishDiscoveryEdit(tx, e, h, in, touched, &meta)
+}
+
+// finishDiscoveryEdit aggiorna la data di modifica, completa i dati del registro e scrive la traccia dopo l'azione.
+func (s *Server) finishDiscoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest, touched bool, meta *editAudit) error {
+	ctx, id := e.ctx, h.ID
 	if touched {
-		if err = dsc.Touch(ctx, tx, id); err != nil {
-			return nil, err
+		if err := dsc.Touch(ctx, tx, id); err != nil {
+			return err
 		}
 	}
 	if in.Action == "source" || in.Action == "note" {
 		meta.Entry = in.ID
 		meta.Version = in.Version + 1
 	}
-	return result, e.auditDiscovery(tx, id, in.Action, meta)
+	return e.auditDiscovery(tx, id, in.Action, *meta)
+}
+
+// discoveryReadOnlyAction risponde alle azioni che non richiedono diritti di scrittura; handled dice se l'azione era una di queste.
+func (s *Server) discoveryReadOnlyAction(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest) (res any, handled bool, err error) {
+	ctx, id := e.ctx, h.ID
+	if in.Action == "seen" {
+		err := dsc.MarkRead(ctx, tx, id, h.Rev)
+		return map[string]bool{"ok": err == nil}, true, err
+	}
+	if in.Action == "context" {
+		res, err = s.discoveryContext(tx, e, h, in)
+		return res, true, err
+	}
+	if in.Action == "preview" {
+		res, err = s.discoveryPreview(tx, e, h, in)
+		return res, true, err
+	}
+	if in.Action == "end_override" && e.admin {
+		err := dsc.EndOverride(ctx, tx, id, e.session)
+		if err != nil {
+			return nil, true, err
+		}
+		return map[string]bool{"ok": true}, true, e.auditDiscovery(tx, id, in.Action, nil)
+	}
+	return nil, false, nil
+}
+
+// editSource salva una nuova versione di una fonte; dupe è valorizzato se lo stesso testo esiste già e non si scrive nulla.
+func editSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest, result *editResult) (dupe *duplicateResult, touched bool, err error) {
+	ctx, id := e.ctx, h.ID
+	if !dsc.Valid(in.Title, 240) || !dsc.Valid(in.Text, 300000) || !slices.Contains([]string{"interview", "note", "document", "minutes"}, in.Kind) {
+		return nil, true, engine.InvalidValue("source", "Verifica titolo e contenuto della fonte.")
+	}
+	if !in.Private && !in.Consent {
+		return nil, true, engine.ErrForbidden
+	}
+	if in.ID == "" {
+		in.ID = db.NewID()
+		if in.Version != 0 {
+			return nil, true, engine.ErrConflict
+		}
+	} else {
+		if !engine.IsUUID(in.ID) {
+			return nil, true, engine.ErrNotFound
+		}
+		ok, err := dsc.SourceIsCurrent(ctx, tx, id, in.ID, in.Version, in.Private, h.Access == "admin")
+		if err != nil {
+			return nil, true, err
+		}
+		if !ok {
+			return nil, true, engine.ErrConflict
+		}
+	}
+	hash := dsc.Hash(strings.Join(strings.Fields(in.Text), " "))
+	dupID, err := dsc.DuplicateSource(ctx, tx, id, hash, in.Private)
+	if err == nil {
+		return &duplicateResult{ID: dupID, Duplicate: true}, true, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, true, err
+	}
+	err = dsc.InsertSource(ctx, tx, id, in.ID, in.Version+1, in.Title, in.Kind, in.Text, hash, in.Private)
+	result.ID = in.ID
+	return nil, !in.Private, err
+}
+
+// editNote salva una nuova versione di un appunto dopo aver verificato identità, versione, applicazioni ed evidenze citate.
+func (s *Server) editNote(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest, result *editResult) error {
+	ctx, id := e.ctx, h.ID
+	if !in.Content.Valid(in.Kind) {
+		return engine.InvalidValue("content", "Verifica testo, date, requisiti e titoli delle attività.")
+	}
+	if in.Content.Confirmed && !publishesDiscovery(h) {
+		return engine.ErrForbidden
+	}
+	if err := checkNoteIdentity(tx, e, h, in); err != nil {
+		return err
+	}
+	if err := s.checkNoteReferences(tx, e, id, in); err != nil {
+		return err
+	}
+	err := dsc.InsertNote(ctx, tx, id, in.ID, in.Version+1, in.Kind, in.Content)
+	result.ID = in.ID
+	return err
+}
+
+// checkNoteIdentity assegna l'identificativo di un appunto nuovo o controlla versione e conferma di uno esistente.
+func checkNoteIdentity(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest) error {
+	ctx, id := e.ctx, h.ID
+	if in.ID == "" {
+		if in.Version != 0 {
+			return engine.ErrConflict
+		}
+		if in.Kind == "vision" {
+			exists, err := dsc.HasVision(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			if exists {
+				return engine.ErrConflict
+			}
+		}
+		in.ID = db.NewID()
+		return nil
+	}
+	if !engine.IsUUID(in.ID) {
+		return engine.ErrNotFound
+	}
+	v, confirmed, err := dsc.LatestNoteState(ctx, tx, id, in.ID, in.Kind)
+	if err != nil {
+		return err
+	}
+	if v != in.Version {
+		return engine.ErrConflict
+	}
+	if confirmed && !publishesDiscovery(h) {
+		return engine.ErrForbidden
+	}
+	return nil
+}
+
+// checkNoteReferences verifica che le applicazioni e le fonti citate dall'appunto esistano e siano visibili a chi scrive.
+func (s *Server) checkNoteReferences(tx pgx.Tx, e *discoveryEnv, id string, in *discoveryRequest) error {
+	ctx := e.ctx
+	for _, task := range in.Content.Tasks {
+		if task.App == "" {
+			continue
+		}
+		if e.off["architecture"] || !e.actor.Has("element.read") {
+			return engine.ErrForbidden
+		}
+		app, x := s.Engine.Get(ctx, tx, e.actor, task.App)
+		if x != nil || app.TypeKey != "application" || app.Key != task.App || app.StateCategory == "cancelled" {
+			return engine.ErrNotFound
+		}
+	}
+	for _, ref := range in.Content.Evidence {
+		ok, err := dsc.PublicSourceExists(ctx, tx, id, ref)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return engine.ErrForbidden
+		}
+	}
+	return nil
 }
 
 // discoveryHandOver pubblica le proposte come richieste oppure trasferisce il contenuto in un progetto, e lo scrive nell'esito.

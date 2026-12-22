@@ -314,6 +314,29 @@ func (s *Service) Recalc(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	return s.view(ctx, tx, actor, proj, res)
 }
 
+// checkCompletable controlla che chi chiede sia l'autore (o chi pianifica) e che il documento sia completabile.
+func checkCompletable(ctx context.Context, q *docplansql.Queries, actor engine.Actor, planner bool, d docplansql.DeliverableForCompleteRow) error {
+	authorMember, authorGroup := d.AuthorMemberID, d.AuthorGroupID
+	mine := authorMember != nil && *authorMember == actor.MemberID
+	if !mine && authorGroup != nil && engine.IsUUID(actor.MemberID) {
+		// Se il controllo del gruppo fallisce la persona non risulta autrice (come prima: l'errore non si propaga).
+		mine, _ = q.MemberInGroup(ctx, docplansql.MemberInGroupParams{GroupID: *authorGroup, MemberID: actor.MemberID})
+	}
+	if !mine && !planner {
+		return engine.ErrForbidden
+	}
+	if d.Controlled {
+		return engine.InvalidCode("validation.docplan.complete_controlled", "ref", "il documento ha approvatori: si completa con l'approvazione della pagina")
+	}
+	if d.Status != "pending" && d.Status != "delivered" {
+		return engine.InvalidCode("validation.docplan.complete_status", "ref", "si completa solo un documento ancora da scrivere")
+	}
+	if int(d.Version) < 2 {
+		return engine.InvalidCode("validation.docplan.complete_no_version", "ref", "scrivi e salva almeno una versione del testo prima di segnarlo completato")
+	}
+	return nil
+}
+
 // Complete: l'autore di un documento senza approvatore lo segna completato (la pagina ha almeno una versione scritta
 // dopo quella del modello): il deliverable passa a «accettato».
 func (s *Service) Complete(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*View, error) {
@@ -332,27 +355,13 @@ func (s *Service) Complete(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err != nil {
 		return nil, err
 	}
-	projectID, status, authorMember, authorGroup, controlled, version := d.ProjectID, d.Status, d.AuthorMemberID, d.AuthorGroupID, d.Controlled, int(d.Version)
+	projectID, version := d.ProjectID, int(d.Version)
 	planner, err := s.canPlan(ctx, tx, actor, projectID)
 	if err != nil {
 		return nil, err
 	}
-	mine := authorMember != nil && *authorMember == actor.MemberID
-	if !mine && authorGroup != nil && engine.IsUUID(actor.MemberID) {
-		// Se il controllo del gruppo fallisce la persona non risulta autrice (come prima: l'errore non si propaga).
-		mine, _ = q.MemberInGroup(ctx, docplansql.MemberInGroupParams{GroupID: *authorGroup, MemberID: actor.MemberID})
-	}
-	if !mine && !planner {
-		return nil, engine.ErrForbidden
-	}
-	if controlled {
-		return nil, engine.InvalidCode("validation.docplan.complete_controlled", "ref", "il documento ha approvatori: si completa con l'approvazione della pagina")
-	}
-	if status != "pending" && status != "delivered" {
-		return nil, engine.InvalidCode("validation.docplan.complete_status", "ref", "si completa solo un documento ancora da scrivere")
-	}
-	if version < 2 {
-		return nil, engine.InvalidCode("validation.docplan.complete_no_version", "ref", "scrivi e salva almeno una versione del testo prima di segnarlo completato")
+	if err := checkCompletable(ctx, q, actor, planner, d); err != nil {
+		return nil, err
 	}
 	act := sysActor(actor)
 	act.MemberID = actor.MemberID
@@ -467,6 +476,60 @@ func (s *Service) PagePrint(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	return d, nil
 }
 
+// docVersion sceglie la versione del testo che vale per il fascicolo; 0 se nessuna (testo non approvato).
+func (s *Service) docVersion(ctx context.Context, q *docplansql.Queries, it Item, pageID string) (int, error) {
+	version := 0
+	switch {
+	case it.HasApprover && it.ApprovedVersion != nil:
+		version = *it.ApprovedVersion
+	case !it.HasApprover && it.Status == "accepted":
+		// Per pagina e non per elemento: alla stampa di una pagina sola l'elemento del piano non si sa (it.ID vuoto).
+		cv, err := q.CompletedVersionOfPage(ctx, pageID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return 0, err
+		}
+		switch {
+		case cv != nil:
+			version = int(*cv)
+		default:
+			version = it.PageVersion
+		}
+	case !it.HasApprover && it.ID == "":
+		// Pagina fuori dal piano, non controllata: vale l'ultima versione.
+		version = it.PageVersion
+	}
+	return version, nil
+}
+
+// approvalOf riempie in chi ha approvato il testo: gli approvatori della pagina o, senza approvatori, chi ha completato il documento.
+func approvalOf(ctx context.Context, q *docplansql.Queries, it Item, pageID string, byName *string, d *Doc) error {
+	if it.HasApprover {
+		names, err := q.ApprovedByNames(ctx, pageID)
+		if err != nil {
+			return err
+		}
+		for _, n := range names {
+			if strings.TrimSpace(n) != "" {
+				d.ApprovedBy = append(d.ApprovedBy, n)
+			}
+		}
+		if len(d.ApprovedBy) == 0 && byName != nil {
+			d.ApprovedBy = append(d.ApprovedBy, *byName)
+		}
+	} else if it.ID != "" {
+		// Se la lettura fallisce il documento resta senza chi l'ha deciso, come prima.
+		dec, _ := q.DecidedBy(ctx, it.ID)
+		if dec.DisplayName != nil {
+			d.ApprovedBy = append(d.ApprovedBy, *dec.DisplayName)
+		}
+		if dec.DecidedAt != nil {
+			s := dec.DecidedAt.UTC().Format(time.RFC3339)
+			d.ApprovedAt = &s
+		}
+	}
+	return nil
+}
+
 // docOf aggiunge all'elemento il testo che vale: la versione approvata se il documento ha approvatori, altrimenti
 // quella con cui l'autore l'ha completato (se completato). Il testo non approvato non esce nel fascicolo.
 func (s *Service) docOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, it Item) (*Doc, error) {
@@ -487,25 +550,9 @@ func (s *Service) docOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, it I
 	if err != nil {
 		return nil, err
 	}
-	version := 0
-	switch {
-	case it.HasApprover && it.ApprovedVersion != nil:
-		version = *it.ApprovedVersion
-	case !it.HasApprover && it.Status == "accepted":
-		// Per pagina e non per elemento: alla stampa di una pagina sola l'elemento del piano non si sa (it.ID vuoto).
-		cv, err := q.CompletedVersionOfPage(ctx, pg.ID)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
-		switch {
-		case cv != nil:
-			version = int(*cv)
-		default:
-			version = it.PageVersion
-		}
-	case !it.HasApprover && it.ID == "":
-		// Pagina fuori dal piano, non controllata: vale l'ultima versione.
-		version = it.PageVersion
+	version, err := s.docVersion(ctx, q, it, pg.ID)
+	if err != nil {
+		return nil, err
 	}
 	if version == 0 {
 		return d, nil
@@ -523,29 +570,8 @@ func (s *Service) docOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, it I
 		s := at.UTC().Format(time.RFC3339)
 		d.ApprovedAt = &s
 	}
-	if it.HasApprover {
-		names, err := q.ApprovedByNames(ctx, pg.ID)
-		if err != nil {
-			return nil, err
-		}
-		for _, n := range names {
-			if strings.TrimSpace(n) != "" {
-				d.ApprovedBy = append(d.ApprovedBy, n)
-			}
-		}
-		if len(d.ApprovedBy) == 0 && byName != nil {
-			d.ApprovedBy = append(d.ApprovedBy, *byName)
-		}
-	} else if it.ID != "" {
-		// Se la lettura fallisce il documento resta senza chi l'ha deciso, come prima.
-		dec, _ := q.DecidedBy(ctx, it.ID)
-		if dec.DisplayName != nil {
-			d.ApprovedBy = append(d.ApprovedBy, *dec.DisplayName)
-		}
-		if dec.DecidedAt != nil {
-			s := dec.DecidedAt.UTC().Format(time.RFC3339)
-			d.ApprovedAt = &s
-		}
+	if err := approvalOf(ctx, q, it, pg.ID, byName, d); err != nil {
+		return nil, err
 	}
 	return d, nil
 }

@@ -324,44 +324,9 @@ func (s *Service) StartImport(ctx context.Context, tx pgx.Tx, tenantID string, a
 	if err := requireReady(ctx, tx); err != nil {
 		return nil, err
 	}
-	dom, proj, err := splitProject(in.Project)
+	dom, proj, sp, app, err := s.validateImportTarget(ctx, tx, actor, in)
 	if err != nil {
 		return nil, err
-	}
-	if err := checkProject(ctx, tx, in.Integration, dom, proj); err != nil {
-		return nil, err
-	}
-	sp, r, err := s.spaceOf(ctx, tx, actor, in.Space)
-	if err != nil {
-		return nil, err
-	}
-	if !r.Write {
-		return nil, engine.ErrForbidden
-	}
-	if err := ensureCaseType(ctx, tx, sp.ID); err != nil {
-		return nil, err
-	}
-	var app *string
-	if strings.TrimSpace(in.Application) != "" {
-		a, err := s.appOf(ctx, tx, actor, in.Application)
-		if err != nil {
-			return nil, err
-		}
-		app = &a.ID
-	}
-	if in.Options.HistoryFrom != "" {
-		if _, err := time.Parse(time.DateOnly, in.Options.HistoryFrom); err != nil {
-			return nil, engine.DateInvalid("history_from", "data non valida (AAAA-MM-GG)")
-		}
-	}
-	for login, m := range in.Options.Users {
-		if m == "" {
-			delete(in.Options.Users, login)
-			continue
-		}
-		if err := checkMember(ctx, tx, m); err != nil {
-			return nil, err
-		}
 	}
 	q := testsql.New(tx)
 	busy, err := q.ImportBusy(ctx, testsql.ImportBusyParams{Integration: in.Integration, Domain: dom, Project: proj})
@@ -393,6 +358,49 @@ func (s *Service) StartImport(ctx context.Context, tx pgx.Tx, tenantID string, a
 	}
 	s.launch(tenantID, id, actor.MemberID)
 	return v, nil
+}
+
+// validateImportTarget controlla progetto, spazio, applicazione e opzioni della migrazione, nell'ordine in cui escono gli errori.
+func (s *Service) validateImportTarget(ctx context.Context, tx pgx.Tx, actor engine.Actor, in ImportInput) (dom, proj string, sp SpaceInfo, app *string, err error) {
+	dom, proj, err = splitProject(in.Project)
+	if err != nil {
+		return "", "", sp, nil, err
+	}
+	if err := checkProject(ctx, tx, in.Integration, dom, proj); err != nil {
+		return "", "", sp, nil, err
+	}
+	sp, r, err := s.spaceOf(ctx, tx, actor, in.Space)
+	if err != nil {
+		return "", "", sp, nil, err
+	}
+	if !r.Write {
+		return "", "", sp, nil, engine.ErrForbidden
+	}
+	if err := ensureCaseType(ctx, tx, sp.ID); err != nil {
+		return "", "", sp, nil, err
+	}
+	if strings.TrimSpace(in.Application) != "" {
+		a, err := s.appOf(ctx, tx, actor, in.Application)
+		if err != nil {
+			return "", "", sp, nil, err
+		}
+		app = &a.ID
+	}
+	if in.Options.HistoryFrom != "" {
+		if _, err := time.Parse(time.DateOnly, in.Options.HistoryFrom); err != nil {
+			return "", "", sp, nil, engine.DateInvalid("history_from", "data non valida (AAAA-MM-GG)")
+		}
+	}
+	for login, m := range in.Options.Users {
+		if m == "" {
+			delete(in.Options.Users, login)
+			continue
+		}
+		if err := checkMember(ctx, tx, m); err != nil {
+			return "", "", sp, nil, err
+		}
+	}
+	return dom, proj, sp, app, nil
 }
 
 // launch avvia il lavoro dopo il commit della transazione che l'ha registrato (aspetta che la
@@ -1141,29 +1149,8 @@ func stepStatusOf(s string) string {
 var priorityOf = map[string]string{"critical": "Bloccante", "high": "Alta", "medium": "Normale", "low": "Bassa"}
 
 func (j *job) importDefects(ctx context.Context) error {
-	links := map[string][]string{} // difetto → test set di Regia
-	_ = j.read(ctx, "defect-links", "", []string{"id", "first-endpoint-id", "second-endpoint-id", "second-endpoint-type"}, func(e almapi.Entity) error {
-		var set string
-		switch e["second-endpoint-type"] {
-		case "run":
-			set = j.runSet[e["second-endpoint-id"]]
-		case "test-set", "cycle":
-			set = j.sets[e["second-endpoint-id"]].id
-		case "test-instance", "testcycl":
-			set = j.itemSet[e["second-endpoint-id"]] // l'istanza porta al suo test set
-		}
-		if set != "" {
-			links[e["first-endpoint-id"]] = append(links[e["first-endpoint-id"]], set)
-		}
-		return nil
-	})
-	closed := map[string]bool{}
-	for _, c := range j.cfg.DefectClosed {
-		closed[strings.ToLower(strings.TrimSpace(c))] = true
-	}
-	if len(closed) == 0 {
-		closed["closed"], closed["rejected"] = true, true
-	}
+	links := j.defectLinks(ctx)
+	closed := closedDefectStatuses(j.cfg.DefectClosed)
 	list, err := j.all(ctx, "defects", "", []string{"id", "name", "status", "severity", "description"})
 	if err != nil {
 		return err
@@ -1179,66 +1166,112 @@ func (j *job) importDefects(ctx context.Context) error {
 		return err
 	}
 	return j.batches(ctx, "defects", list, func(tx pgx.Tx, e almapi.Entity) error {
-		sets := links[e["id"]]
-		changes := []string{}
-		for _, sid := range sets {
-			for _, s := range j.sets {
-				if s.id == sid && s.change != "" && !containsS(changes, s.change) {
-					changes = append(changes, s.change)
-				}
-			}
+		return j.importDefect(ctx, tx, e, links, closed, priorities)
+	})
+}
+
+// defectLinks legge i legami dei difetti e li porta ai test set di Regia (difetto → test set).
+func (j *job) defectLinks(ctx context.Context) map[string][]string {
+	links := map[string][]string{}
+	_ = j.read(ctx, "defect-links", "", []string{"id", "first-endpoint-id", "second-endpoint-id", "second-endpoint-type"}, func(e almapi.Entity) error {
+		var set string
+		switch e["second-endpoint-type"] {
+		case "run":
+			set = j.runSet[e["second-endpoint-id"]]
+		case "test-set", "cycle":
+			set = j.sets[e["second-endpoint-id"]].id
+		case "test-instance", "testcycl":
+			set = j.itemSet[e["second-endpoint-id"]] // l'istanza porta al suo test set
 		}
-		open := !closed[strings.ToLower(strings.TrimSpace(e["status"]))]
-		sev := alm.NormSeverity(e["severity"])
-		key := j.key("defects", e["id"])
-		q := testsql.New(tx)
-		var elementID *string
-		// Senza riga già importata (o senza errore leggibile) il difetto si tratta come nuovo.
-		existing, _ := q.ImportedDefectElement(ctx, key)
-		if open && existing == nil {
-			// Un difetto ancora aperto continua in Regia come bug.
-			fields := map[string]any{}
-			if p := priorityOf[sev]; priorities[p] {
-				fields["priorita"] = p
-			}
-			title := truncate(strings.TrimSpace(e["name"]), 500)
-			if title == "" {
-				title = "ALM " + e["id"]
-			}
-			body := htmlText(e["description"])
-			if body != "" {
-				body += "\n\n"
-			}
-			body += "ALM: " + j.dom + "/" + j.proj + " #" + e["id"]
-			bug, err := j.s.eng.Create(ctx, tx, j.actor, engine.CreateInput{SpaceKey: j.space.Key, TypeKey: "bug", Title: title, BodyText: body, Fields: fields})
-			if err != nil {
-				var ve *engine.ValidationError
-				if !errors.As(err, &ve) {
-					return err
-				}
-				j.counts["bugs_skipped"]++
-			} else {
-				elementID = &bug.ID
-				j.counts["bugs"]++
-			}
-		} else if existing != nil {
-			elementID = existing
+		if set != "" {
+			links[e["first-endpoint-id"]] = append(links[e["first-endpoint-id"]], set)
 		}
-		if err := q.UpsertImportedDefect(ctx, testsql.UpsertImportedDefectParams{SourceKey: key, ExternalID: e["id"], Project: j.dom + "/" + j.proj, Summary: e["name"],
-			Status: e["status"], Open: open, Severity: sev, RawSeverity: e["severity"], TestSetIds: uuids(sets), ChangeNumbers: changes, ElementID: elementID,
-			Url: j.link("DefectsModule-000000003649890581", "defect", e["id"])}); err != nil {
-			return err
-		}
-		if elementID != nil && len(sets) > 0 {
-			// Il bug è verificato dai casi delle esecuzioni che l'hanno trovato.
-			if err := q.LinkDefectToFailedCases(ctx, testsql.LinkDefectToFailedCasesParams{Relation: RelVerifies, BugID: *elementID,
-				MemberID: sqlval.OptionalString(j.member), TestSetIds: uuids(sets)}); err != nil {
-				return err
-			}
-		}
-		j.counts["defects"]++
 		return nil
 	})
+	return links
+}
+
+// closedDefectStatuses elenca gli stati che chiudono un difetto; senza configurazione sono «closed» e «rejected».
+func closedDefectStatuses(cfg []string) map[string]bool {
+	closed := map[string]bool{}
+	for _, c := range cfg {
+		closed[strings.ToLower(strings.TrimSpace(c))] = true
+	}
+	if len(closed) == 0 {
+		closed["closed"], closed["rejected"] = true, true
+	}
+	return closed
+}
+
+// importDefect registra un difetto di ALM: se è ancora aperto e nuovo continua in Regia come bug.
+func (j *job) importDefect(ctx context.Context, tx pgx.Tx, e almapi.Entity, links map[string][]string, closed, priorities map[string]bool) error {
+	sets := links[e["id"]]
+	changes := []string{}
+	for _, sid := range sets {
+		for _, s := range j.sets {
+			if s.id == sid && s.change != "" && !containsS(changes, s.change) {
+				changes = append(changes, s.change)
+			}
+		}
+	}
+	open := !closed[strings.ToLower(strings.TrimSpace(e["status"]))]
+	sev := alm.NormSeverity(e["severity"])
+	key := j.key("defects", e["id"])
+	q := testsql.New(tx)
+	var elementID *string
+	// Senza riga già importata (o senza errore leggibile) il difetto si tratta come nuovo.
+	existing, _ := q.ImportedDefectElement(ctx, key)
+	if open && existing == nil {
+		bugID, err := j.createDefectBug(ctx, tx, e, sev, priorities)
+		if err != nil {
+			return err
+		}
+		elementID = bugID
+	} else if existing != nil {
+		elementID = existing
+	}
+	if err := q.UpsertImportedDefect(ctx, testsql.UpsertImportedDefectParams{SourceKey: key, ExternalID: e["id"], Project: j.dom + "/" + j.proj, Summary: e["name"],
+		Status: e["status"], Open: open, Severity: sev, RawSeverity: e["severity"], TestSetIds: uuids(sets), ChangeNumbers: changes, ElementID: elementID,
+		Url: j.link("DefectsModule-000000003649890581", "defect", e["id"])}); err != nil {
+		return err
+	}
+	if elementID != nil && len(sets) > 0 {
+		// Il bug è verificato dai casi delle esecuzioni che l'hanno trovato.
+		if err := q.LinkDefectToFailedCases(ctx, testsql.LinkDefectToFailedCasesParams{Relation: RelVerifies, BugID: *elementID,
+			MemberID: sqlval.OptionalString(j.member), TestSetIds: uuids(sets)}); err != nil {
+			return err
+		}
+	}
+	j.counts["defects"]++
+	return nil
+}
+
+// createDefectBug apre il bug di un difetto ancora aperto; se la validazione lo rifiuta lo salta e lo conta, e restituisce nil.
+func (j *job) createDefectBug(ctx context.Context, tx pgx.Tx, e almapi.Entity, sev string, priorities map[string]bool) (*string, error) {
+	fields := map[string]any{}
+	if p := priorityOf[sev]; priorities[p] {
+		fields["priorita"] = p
+	}
+	title := truncate(strings.TrimSpace(e["name"]), 500)
+	if title == "" {
+		title = "ALM " + e["id"]
+	}
+	body := htmlText(e["description"])
+	if body != "" {
+		body += "\n\n"
+	}
+	body += "ALM: " + j.dom + "/" + j.proj + " #" + e["id"]
+	bug, err := j.s.eng.Create(ctx, tx, j.actor, engine.CreateInput{SpaceKey: j.space.Key, TypeKey: "bug", Title: title, BodyText: body, Fields: fields})
+	if err != nil {
+		var ve *engine.ValidationError
+		if !errors.As(err, &ve) {
+			return nil, err
+		}
+		j.counts["bugs_skipped"]++
+		return nil, nil
+	}
+	j.counts["bugs"]++
+	return &bug.ID, nil
 }
 
 func containsS(l []string, s string) bool {

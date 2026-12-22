@@ -96,6 +96,30 @@ func (s *Server) checkPilot(ctx context.Context, tx pgx.Tx, plan launchPlan, in 
 	for _, m := range shared.ModuleDefs {
 		scope[m.Key] = !slices.Contains(plan.Modules, m.Key) || off[m.Key]
 	}
+	s.addEnvironmentChecks(plan, off, out)
+	checks := setup.PilotChecks(plan.Access == "scim")
+	for _, check := range checks {
+		if scope[check.Module] {
+			continue
+		}
+		ok, err := check.Run(ctx, tx)
+		if err != nil {
+			return err
+		}
+		out.add(check.Key, ok, check.Required, check.Step, "")
+	}
+	people, active, err := pilotColleagues(ctx, tx, scope, out)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(plan.Modules, "demand") || off["demand"] {
+		return nil
+	}
+	return s.checkDemandTrial(ctx, tx, in, out, people, active)
+}
+
+// addEnvironmentChecks aggiunge le verifiche dell'ambiente (moduli, accesso, posta, HTTPS, copie di sicurezza) che non toccano il database.
+func (s *Server) addEnvironmentChecks(plan launchPlan, off map[string]bool, out *launchReport) {
 	for _, k := range plan.Modules {
 		out.add("module", !off[k], true, 1, k)
 	}
@@ -113,24 +137,17 @@ func (s *Server) checkPilot(ctx context.Context, tx pgx.Tx, plan launchPlan, in 
 		doctor.Backups(&backups, s.BackupDir, time.Now())
 	}
 	out.add("backups", backups.Count(doctor.OK) > 0, false, -1, "")
-	checks := setup.PilotChecks(access == "scim")
-	for _, check := range checks {
-		if scope[check.Module] {
-			continue
-		}
-		ok, err := check.Run(ctx, tx)
-		if err != nil {
-			return err
-		}
-		out.add(check.Key, ok, check.Required, check.Step, "")
-	}
+}
+
+// pilotColleagues verifica i colleghi attivi non amministratori e le azioni scoperte; restituisce chi può fare la prova e l'insieme dei suoi identificativi.
+func pilotColleagues(ctx context.Context, tx pgx.Tx, scope map[string]bool, out *launchReport) ([]responsibilitieshttp.DutyHolder, map[string]bool, error) {
 	people, err := responsibilitieshttp.LoadDutyHolders(ctx, tx)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	ids, err := setup.ActiveStaffIDs(ctx, tx)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	active := map[string]bool{}
 	for _, id := range ids {
@@ -144,16 +161,18 @@ func (s *Server) checkPilot(ctx context.Context, tx pgx.Tx, plan launchPlan, in 
 	out.add("colleagues", len(people) > 0, true, 2, "")
 	duties, err := responsibilitieshttp.DutiesCoverageOf(ctx, tx, scope, people)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	for _, d := range duties {
 		if d.Enabled && d.Gap() {
 			out.add("duty", false, d.Level == rbac.DutyBlocking, 2, d.Key)
 		}
 	}
-	if !slices.Contains(plan.Modules, "demand") || off["demand"] {
-		return nil
-	}
+	return people, active, nil
+}
+
+// checkDemandTrial sceglie richiedente, sponsor e unità della richiesta di prova e, se ci sono tutti, la simula.
+func (s *Server) checkDemandTrial(ctx context.Context, tx pgx.Tx, in pilotInput, out *launchReport, people []responsibilitieshttp.DutyHolder, active map[string]bool) error {
 	// Le persone di prova sono membri effettivi. Nessun permesso viene aggiunto.
 	var who, sponsor responsibilitieshttp.DutyHolder
 	for _, h := range people {

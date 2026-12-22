@@ -127,7 +127,56 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 	adm.Permissions = append(slices.Clone(actor.Permissions), engine.PermProcessAdmin, "tenant.admin")
 	var items []setupItem
 
-	// Moduli.
+	items, err = personaModules(ctx, tx, p, before, items)
+	if err != nil {
+		return nil, err
+	}
+	items, err = s.personaTypes(ctx, tx, actor, adm, items)
+	if err != nil {
+		return nil, err
+	}
+
+	// Campi: solo la priorità.
+	removed, err := setup.RemoveTypeFields(ctx, tx, personaTypes, []string{work.FieldPoints, work.FieldEstimate})
+	if err != nil {
+		return nil, err
+	}
+	prio, err := setup.FieldName(ctx, tx, work.FieldPriority)
+	if err != nil {
+		return nil, err
+	}
+	items = append(items, setupItem{Kind: "field", Key: work.FieldPriority, Name: prio, State: personaState(removed == 0)})
+
+	// Flusso: nuova versione del processo di ciascun tipo, se non è già quello.
+	for _, tk := range personaTypes {
+		it, err := s.personaFlow(ctx, tx, adm, tk)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, it)
+	}
+
+	items, err = personaRetireTypes(ctx, tx, actor, items)
+	if err != nil {
+		return nil, err
+	}
+
+	// Team e board.
+	bi, err := s.personaBoard(ctx, tx, p, adm, par)
+	if err != nil {
+		return nil, err
+	}
+	items = append(items, bi...)
+
+	if err := tenant.Localize(ctx, tx, lang); err != nil {
+		return nil, err
+	}
+	sortSetupItems(items)
+	return items, nil
+}
+
+// personaModules elenca i moduli del modello e li accende o spegne.
+func personaModules(ctx context.Context, tx pgx.Tx, p *auth.Principal, before *setupSnap, items []setupItem) ([]setupItem, error) {
 	for _, mod := range personaOn {
 		if def, ok := shared.ModuleByKey(mod); ok {
 			items = append(items, setupItem{Kind: "module", Key: mod, Name: def.Name, State: personaState(!before.modules[mod])})
@@ -143,7 +192,11 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 			return nil, err
 		}
 	}
+	return items, nil
+}
 
+// personaTypes sistema i tipi «Attività», «Bug» e «Idea» del modello.
+func (s *Server) personaTypes(ctx context.Context, tx pgx.Tx, actor, adm engine.Actor, items []setupItem) ([]setupItem, error) {
 	// Tipi: Task diventa «Attività» (l'inglese resta «Task»).
 	renamed, err := setup.RenameTaskType(ctx, tx)
 	if err != nil {
@@ -180,28 +233,11 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 		return nil, err
 	}
 	items = append(items, setupItem{Kind: "type", Key: "idea", Name: "Idea", State: personaState(!ideaNew)})
+	return items, nil
+}
 
-	// Campi: solo la priorità.
-	removed, err := setup.RemoveTypeFields(ctx, tx, personaTypes, []string{work.FieldPoints, work.FieldEstimate})
-	if err != nil {
-		return nil, err
-	}
-	prio, err := setup.FieldName(ctx, tx, work.FieldPriority)
-	if err != nil {
-		return nil, err
-	}
-	items = append(items, setupItem{Kind: "field", Key: work.FieldPriority, Name: prio, State: personaState(removed == 0)})
-
-	// Flusso: nuova versione del processo di ciascun tipo, se non è già quello.
-	for _, tk := range personaTypes {
-		it, err := s.personaFlow(ctx, tx, adm, tk)
-		if err != nil {
-			return nil, err
-		}
-		items = append(items, it)
-	}
-
-	// Tipi di partenza che non servono: si archiviano solo se non hanno elementi.
+// personaRetireTypes archivia i tipi di partenza che non servono, ma solo se non hanno elementi.
+func personaRetireTypes(ctx context.Context, tx pgx.Tx, actor engine.Actor, items []setupItem) ([]setupItem, error) {
 	list, err := setup.RetiredTypes(ctx, tx, personaRetired)
 	if err != nil {
 		return nil, err
@@ -220,17 +256,11 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 			items = append(items, setupItem{Kind: "type", Key: x.Key, Name: x.Name, State: "new", Off: true})
 		}
 	}
+	return items, nil
+}
 
-	// Team e board.
-	bi, err := s.personaBoard(ctx, tx, p, adm, par)
-	if err != nil {
-		return nil, err
-	}
-	items = append(items, bi...)
-
-	if err := tenant.Localize(ctx, tx, lang); err != nil {
-		return nil, err
-	}
+// sortSetupItems ordina l'elenco per genere, poi accesi prima di spenti, poi per nome.
+func sortSetupItems(items []setupItem) {
 	order := map[string]int{"module": 0, "type": 1, "field": 2, "process": 3, "team": 4, "board": 5}
 	slices.SortStableFunc(items, func(a, b setupItem) int {
 		if a.Kind != b.Kind {
@@ -244,7 +274,6 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 		}
 		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 	})
-	return items, nil
 }
 
 // personaFlow pubblica sul processo del tipo la versione col flusso del modello, se la corrente è diversa.

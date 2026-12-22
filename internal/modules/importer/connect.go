@@ -271,68 +271,22 @@ func (s *Service) downloadAttachments(ctx context.Context, tenantID, runID strin
 	if err != nil {
 		return 0, err
 	}
-	type job struct {
-		pi *pIssue
-		at Attachment
-	}
-	var jobs []job
+	var jobs []attachmentJob
 	for _, pi := range p.issues {
 		for _, at := range pi.atts {
-			jobs = append(jobs, job{pi, at})
+			jobs = append(jobs, attachmentJob{pi, at})
 		}
 	}
 	saved := 0
 	for i := 0; i < len(jobs); i += 20 {
 		chunk := jobs[i:min(i+20, len(jobs))]
-		type got struct {
-			pi   *pIssue
-			at   Attachment
-			blob collab.Blob
-		}
-		var ok []got
-		for _, j := range chunk {
-			u, same := a.sameHost(j.at.URL)
-			if !same {
-				p.warnings = append(p.warnings, fmt.Sprintf("%s: allegato %s su un altro host, non scaricato", j.pi.src.Key, j.at.Name))
-				continue
-			}
-			b, err := s.fetchFile(ctx, a, u.String(), j.at.Name)
-			if err != nil {
-				if ctx.Err() != nil {
-					return saved, ctx.Err()
-				}
-				p.warnings = append(p.warnings, fmt.Sprintf("%s: allegato %s non scaricato (%v)", j.pi.src.Key, j.at.Name, err))
-				continue
-			}
-			ok = append(ok, got{j.pi, j.at, b})
+		ok, err := s.fetchAttachmentChunk(ctx, a, p, chunk)
+		if err != nil {
+			return saved, err
 		}
 		if err := s.db.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-			q := importsql.New(tx)
-			for _, g := range ok {
-				exists, err := q.AttachmentExists(ctx, importsql.AttachmentExistsParams{ElementID: g.pi.id, Name: collab.CleanName(g.at.Name), SizeBytes: g.blob.Size})
-				if err != nil {
-					return err
-				}
-				if exists {
-					continue
-				}
-				sum, _ := hexDecode(g.blob.SHA256)
-				id := db.NewID()
-				created := g.pi.created
-				if t, err := parseDate(g.at.Created, "auto", p.loc); err == nil {
-					created = t
-				}
-				var author *string
-				if g.at.Author != nil {
-					author = p.memberOnly(g.at.Author)
-				}
-				if err := q.InsertAttachment(ctx, importsql.InsertAttachmentParams{ID: id, ElementID: g.pi.id, AuthorID: author, Name: collab.CleanName(g.at.Name),
-					MimeType: g.blob.Mime, SizeBytes: g.blob.Size, Sha256: sum, StorageKey: "sha256/" + g.blob.SHA256,
-					Width: g.blob.Width, Height: g.blob.Height, CreatedAt: created}); err != nil {
-					return err
-				}
-				rec.add("attachment", id)
-				saved++
+			if err := saveAttachments(ctx, tx, p, rec, ok, &saved); err != nil {
+				return err
 			}
 			if err := rec.flush(ctx, tx, runID); err != nil {
 				return err
@@ -343,6 +297,73 @@ func (s *Service) downloadAttachments(ctx context.Context, tenantID, runID strin
 		}
 	}
 	return saved, nil
+}
+
+// attachmentJob è un allegato da scaricare con l'elemento a cui appartiene.
+type attachmentJob struct {
+	pi *pIssue
+	at Attachment
+}
+
+// fetchedAttachment è un allegato scaricato, pronto da salvare.
+type fetchedAttachment struct {
+	pi   *pIssue
+	at   Attachment
+	blob collab.Blob
+}
+
+// fetchAttachmentChunk scarica un lotto di allegati; salta con un avviso quelli su altri host o non raggiungibili.
+func (s *Service) fetchAttachmentChunk(ctx context.Context, a *api, p *plan, chunk []attachmentJob) ([]fetchedAttachment, error) {
+	var ok []fetchedAttachment
+	for _, j := range chunk {
+		u, same := a.sameHost(j.at.URL)
+		if !same {
+			p.warnings = append(p.warnings, fmt.Sprintf("%s: allegato %s su un altro host, non scaricato", j.pi.src.Key, j.at.Name))
+			continue
+		}
+		b, err := s.fetchFile(ctx, a, u.String(), j.at.Name)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			p.warnings = append(p.warnings, fmt.Sprintf("%s: allegato %s non scaricato (%v)", j.pi.src.Key, j.at.Name, err))
+			continue
+		}
+		ok = append(ok, fetchedAttachment{j.pi, j.at, b})
+	}
+	return ok, nil
+}
+
+// saveAttachments registra nel database gli allegati scaricati che non ci sono già.
+func saveAttachments(ctx context.Context, tx pgx.Tx, p *plan, rec *recorder, ok []fetchedAttachment, saved *int) error {
+	q := importsql.New(tx)
+	for _, g := range ok {
+		exists, err := q.AttachmentExists(ctx, importsql.AttachmentExistsParams{ElementID: g.pi.id, Name: collab.CleanName(g.at.Name), SizeBytes: g.blob.Size})
+		if err != nil {
+			return err
+		}
+		if exists {
+			continue
+		}
+		sum, _ := hexDecode(g.blob.SHA256)
+		id := db.NewID()
+		created := g.pi.created
+		if t, err := parseDate(g.at.Created, "auto", p.loc); err == nil {
+			created = t
+		}
+		var author *string
+		if g.at.Author != nil {
+			author = p.memberOnly(g.at.Author)
+		}
+		if err := q.InsertAttachment(ctx, importsql.InsertAttachmentParams{ID: id, ElementID: g.pi.id, AuthorID: author, Name: collab.CleanName(g.at.Name),
+			MimeType: g.blob.Mime, SizeBytes: g.blob.Size, Sha256: sum, StorageKey: "sha256/" + g.blob.SHA256,
+			Width: g.blob.Width, Height: g.blob.Height, CreatedAt: created}); err != nil {
+			return err
+		}
+		rec.add("attachment", id)
+		*saved++
+	}
+	return nil
 }
 
 func (s *Service) fetchFile(ctx context.Context, a *api, raw, name string) (collab.Blob, error) {

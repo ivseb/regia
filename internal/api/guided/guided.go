@@ -192,42 +192,16 @@ func (s *Server) guideStart(ctx context.Context, tx pgx.Tx, a engine.Actor, in g
 		if !projects {
 			return "", engine.ErrNotFound
 		}
-		el, err := s.Engine.Get(ctx, tx, a, strings.TrimSpace(in.Request))
+		el, err := s.guideSourceRequest(ctx, tx, a, in)
 		if err != nil {
 			return "", err
-		}
-		if el.TypeKey != demand.TypeKey || el.StateCategory == "cancelled" {
-			return "", engine.ErrConflict
-		}
-		_, ok, err := s.Projects.ProjectOfRequest(ctx, tx, a, el.ID)
-		if err != nil {
-			return "", err
-		}
-		if !ok {
-			return "", engine.ErrConflict
 		}
 		source = el.ID
 		stage = "demand"
 		values["title"] = el.Title
 		values["idea"] = el.BodyText
-		// Una richiesta approvata può essere letta da persone che non hanno mai
-		// partecipato alla stesura. Trasferiamo solo risposte effettivamente pubblicate.
-		previous, prior := guided.PreviousAnswers(ctx, tx, el.ID)
-		if prior != nil && !errors.Is(prior, pgx.ErrNoRows) {
-			return "", prior
-		}
-		if previous != nil {
-			for _, k := range initialFields[1:] {
-				if v := previous[k]; v != "" && strings.Contains(el.BodyText, v) {
-					values[k] = v
-				}
-			}
-			for _, k := range []string{"summary", "idea"} {
-				if v := previous[k]; v != "" && strings.HasPrefix(el.BodyText, v) {
-					values["idea"] = v
-					break
-				}
-			}
+		if err = carryPublishedAnswers(ctx, tx, el, values); err != nil {
+			return "", err
 		}
 		if values["idea"] == "" {
 			values["idea"] = el.Title
@@ -254,19 +228,70 @@ func (s *Server) guideStart(ctx context.Context, tx pgx.Tx, a engine.Actor, in g
 	return id, guidedAudit(ctx, tx, a, id, "start", 1)
 }
 
-func (s *Server) guideEdit(ctx context.Context, tx pgx.Tx, a engine.Actor, d *guidedDraft, in guidedInput) (*engine.Element, error) {
-	var created *engine.Element
-	if d.Revision != in.Revision || ((d.Published != "" || d.PortalID != "") && in.Field != "revoke" && in.Field != "delete") {
+// guideSourceRequest legge la richiesta da cui parte la bozza e controlla che sia una richiesta attiva già diventata progetto.
+func (s *Server) guideSourceRequest(ctx context.Context, tx pgx.Tx, a engine.Actor, in guidedInput) (*engine.Element, error) {
+	el, err := s.Engine.Get(ctx, tx, a, strings.TrimSpace(in.Request))
+	if err != nil {
+		return nil, err
+	}
+	if el.TypeKey != demand.TypeKey || el.StateCategory == "cancelled" {
 		return nil, engine.ErrConflict
 	}
-	owner := d.Owner == a.MemberID || a.Has("*")
-	field := in.Field
-	text := strings.TrimSpace(in.Text)
-	if field == "publish" || field == "invite" || field == "revoke" || field == "delete" {
-		if !owner {
-			return nil, engine.ErrForbidden
+	_, ok, err := s.Projects.ProjectOfRequest(ctx, tx, a, el.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, engine.ErrConflict
+	}
+	return el, nil
+}
+
+// carryPublishedAnswers riporta nella bozza le risposte precedenti, ma solo quelle effettivamente pubblicate nel testo della richiesta.
+func carryPublishedAnswers(ctx context.Context, tx pgx.Tx, el *engine.Element, values map[string]string) error {
+	// Una richiesta approvata può essere letta da persone che non hanno mai
+	// partecipato alla stesura. Trasferiamo solo risposte effettivamente pubblicate.
+	previous, prior := guided.PreviousAnswers(ctx, tx, el.ID)
+	if prior != nil && !errors.Is(prior, pgx.ErrNoRows) {
+		return prior
+	}
+	if previous != nil {
+		for _, k := range initialFields[1:] {
+			if v := previous[k]; v != "" && strings.Contains(el.BodyText, v) {
+				values[k] = v
+			}
+		}
+		for _, k := range []string{"summary", "idea"} {
+			if v := previous[k]; v != "" && strings.HasPrefix(el.BodyText, v) {
+				values["idea"] = v
+				break
+			}
 		}
 	}
+	return nil
+}
+
+// checkGuideEditAccess controlla revisione, stato di pubblicazione e proprietà prima di ogni modifica della bozza, nello stesso ordine di sempre.
+func checkGuideEditAccess(a engine.Actor, d *guidedDraft, in guidedInput) error {
+	if d.Revision != in.Revision || ((d.Published != "" || d.PortalID != "") && in.Field != "revoke" && in.Field != "delete") {
+		return engine.ErrConflict
+	}
+	owner := d.Owner == a.MemberID || a.Has("*")
+	if in.Field == "publish" || in.Field == "invite" || in.Field == "revoke" || in.Field == "delete" {
+		if !owner {
+			return engine.ErrForbidden
+		}
+	}
+	return nil
+}
+
+func (s *Server) guideEdit(ctx context.Context, tx pgx.Tx, a engine.Actor, d *guidedDraft, in guidedInput) (*engine.Element, error) {
+	var created *engine.Element
+	if err := checkGuideEditAccess(a, d, in); err != nil {
+		return nil, err
+	}
+	field := in.Field
+	text := strings.TrimSpace(in.Text)
 	switch field {
 	case "delete":
 		err := guided.DeleteDraft(ctx, tx, d.ID)
@@ -275,75 +300,20 @@ func (s *Server) guideEdit(ctx context.Context, tx pgx.Tx, a engine.Actor, d *gu
 		}
 		return nil, guidedAudit(ctx, tx, a, d.ID, field, d.Revision)
 	case "invite", "revoke":
-		if !engine.IsUUID(text) || text == d.Owner {
-			return nil, engine.ErrNotFound
-		}
-		n, err := guided.ChangeCollaborator(ctx, tx, d.ID, text, field == "invite")
-		if err != nil {
+		if err := changeGuideCollaborator(ctx, tx, d, field, text); err != nil {
 			return nil, err
-		}
-		if n != 1 {
-			return nil, engine.ErrConflict
 		}
 		text = ""
 	case "publish":
-		if d.Stage != "idea" || guideAnalyze(d, nil, false).Next != "ready" {
-			return nil, engine.ErrConflict
-		}
-		title := strings.TrimSpace(in.Title)
-		if title == "" || utf8.RuneCountInString(title) > 180 || text == "" || utf8.RuneCountInString(text) > 18000 {
-			return nil, engine.InvalidValue("title", "Verifica il titolo e il testo della richiesta.")
-		}
-		// Il canale del portale conserva il modulo configurato, i controlli di invio,
-		// le campagne e gli allegati. Non esiste un secondo invio dalla guida.
-		if in.Entry != "" {
-			if a.MemberID != d.Owner {
-				return nil, engine.ErrForbidden
-			}
-			// Data è il contenuto libero del modulo del portale: le chiavi dipendono dal canale configurato.
-			draft, err := s.Report.SaveDraft(ctx, tx, a, "", report.DraftInput{
-				Entry: in.Entry, Type: demand.TypeKey, Title: title, Data: map[string]any{"description": text},
-			})
-			if err != nil {
-				return nil, err
-			}
-			if err = guided.SetPortalDraft(ctx, tx, d.ID, draft.ID); err != nil {
-				return nil, err
-			}
-			d.Answers["title"] = title
-			field = "portal"
-			break
-		}
-		if !a.Has("element.write") {
-			return nil, engine.ErrForbidden
-		}
 		var err error
-		created, err = s.Demand.Create(ctx, tx, a, demand.NewRequest{Title: title, Description: text})
+		created, field, err = s.guidePublish(ctx, tx, a, d, in, text)
 		if err != nil {
 			return nil, err
 		}
-		err = guided.SetPublished(ctx, tx, d.ID, created.ID)
-		if err != nil {
-			return nil, err
-		}
-		d.Answers["title"] = title
 	default:
-		if !slices.Contains(guideFields(d.Stage), field) && field != "title" && field != "summary" {
-			return nil, engine.ErrNotFound
+		if err := setGuideAnswer(d, field, text); err != nil {
+			return nil, err
 		}
-		max := 1800
-		switch field {
-		case "title":
-			max = 180
-		case "idea":
-			max = 8000
-		case "summary":
-			max = 4000
-		}
-		if utf8.RuneCountInString(text) > max || text == "" {
-			return nil, engine.InvalidValue("text", "Verifica la lunghezza della risposta.")
-		}
-		d.Answers[field] = text
 	}
 	d.Revision++
 	if err := guided.SaveRevision(ctx, tx, d.ID, d.Revision, d.Answers); err != nil {
@@ -355,26 +325,92 @@ func (s *Server) guideEdit(ctx context.Context, tx pgx.Tx, a engine.Actor, d *gu
 	return created, guidedAudit(ctx, tx, a, d.ID, field, d.Revision)
 }
 
+// changeGuideCollaborator invita o revoca un collaboratore della bozza; il proprietario non si può toccare.
+func changeGuideCollaborator(ctx context.Context, tx pgx.Tx, d *guidedDraft, field, text string) error {
+	if !engine.IsUUID(text) || text == d.Owner {
+		return engine.ErrNotFound
+	}
+	n, err := guided.ChangeCollaborator(ctx, tx, d.ID, text, field == "invite")
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return engine.ErrConflict
+	}
+	return nil
+}
+
+// guidePublish pubblica la bozza come richiesta, oppure come bozza del portale se è indicato un canale; restituisce la richiesta creata e il campo da registrare.
+func (s *Server) guidePublish(ctx context.Context, tx pgx.Tx, a engine.Actor, d *guidedDraft, in guidedInput, text string) (created *engine.Element, field string, err error) {
+	if d.Stage != "idea" || guideAnalyze(d, nil, false).Next != "ready" {
+		return nil, "publish", engine.ErrConflict
+	}
+	title := strings.TrimSpace(in.Title)
+	if title == "" || utf8.RuneCountInString(title) > 180 || text == "" || utf8.RuneCountInString(text) > 18000 {
+		return nil, "publish", engine.InvalidValue("title", "Verifica il titolo e il testo della richiesta.")
+	}
+	// Il canale del portale conserva il modulo configurato, i controlli di invio,
+	// le campagne e gli allegati. Non esiste un secondo invio dalla guida.
+	if in.Entry != "" {
+		if a.MemberID != d.Owner {
+			return nil, "publish", engine.ErrForbidden
+		}
+		// Data è il contenuto libero del modulo del portale: le chiavi dipendono dal canale configurato.
+		draft, err := s.Report.SaveDraft(ctx, tx, a, "", report.DraftInput{
+			Entry: in.Entry, Type: demand.TypeKey, Title: title, Data: map[string]any{"description": text},
+		})
+		if err != nil {
+			return nil, "publish", err
+		}
+		if err = guided.SetPortalDraft(ctx, tx, d.ID, draft.ID); err != nil {
+			return nil, "publish", err
+		}
+		d.Answers["title"] = title
+		return nil, "portal", nil
+	}
+	if !a.Has("element.write") {
+		return nil, "publish", engine.ErrForbidden
+	}
+	created, err = s.Demand.Create(ctx, tx, a, demand.NewRequest{Title: title, Description: text})
+	if err != nil {
+		return nil, "publish", err
+	}
+	err = guided.SetPublished(ctx, tx, d.ID, created.ID)
+	if err != nil {
+		return nil, "publish", err
+	}
+	d.Answers["title"] = title
+	return created, "publish", nil
+}
+
+// setGuideAnswer controlla campo e lunghezza di una risposta e la scrive nelle risposte della bozza.
+func setGuideAnswer(d *guidedDraft, field, text string) error {
+	if !slices.Contains(guideFields(d.Stage), field) && field != "title" && field != "summary" {
+		return engine.ErrNotFound
+	}
+	max := 1800
+	switch field {
+	case "title":
+		max = 180
+	case "idea":
+		max = 8000
+	case "summary":
+		max = 4000
+	}
+	if utf8.RuneCountInString(text) > max || text == "" {
+		return engine.InvalidValue("text", "Verifica la lunghezza della risposta.")
+	}
+	d.Answers[field] = text
+	return nil
+}
+
 func (s *Server) guidedWrite(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in guidedInput
 	ctx := r.Context()
 	read := r.Method == "GET"
+	var in guidedInput
 	if !read {
-		if !shared.DecodeJSON(w, r, &in) {
-			return
-		}
-		if in.Tenant == "" {
-			s.EngineError(w, r, engine.InvalidValue("tenant", "Indica l’organizzazione della bozza."))
-			return
-		}
-		if in.Tenant != p.TenantID || (r.Method == "POST" && in.Field != "") {
-			s.EngineError(w, r, engine.ErrForbidden)
-			return
-		}
-		if r.Method == "DELETE" {
-			in.Field = "delete"
-		} else if in.Field == "delete" {
-			s.EngineError(w, r, engine.ErrForbidden)
+		var ok bool
+		if in, ok = s.guidedWriteInput(w, r, p); !ok {
 			return
 		}
 	}
@@ -387,42 +423,9 @@ func (s *Server) guidedWrite(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	var created *engine.Element
 	var out *guidedDraft
 	err = s.DB.InTenant(ctx, p.TenantID, db.TenantOpts{ReadOnly: read, Member: p.MemberID}, func(tx pgx.Tx) error {
-		enabled, err := guidedEnabled(ctx, tx, p)
-		if err != nil {
-			return err
-		}
-		if !enabled {
-			return engine.ErrNotFound
-		}
-		id := r.PathValue("id")
-		if r.Method == "POST" {
-			id, err = s.guideStart(ctx, tx, a, in, !off["projects"])
-			if err != nil {
-				return err
-			}
-		} else if !read {
-			d, err := s.guideRead(ctx, tx, a, id, true)
-			if err != nil {
-				return err
-			}
-			created, err = s.guideEdit(ctx, tx, a, d, in)
-			if err != nil || in.Field == "delete" {
-				return err
-			}
-		}
-		out, err = s.guideRead(ctx, tx, a, id, false)
-		if err != nil {
-			return err
-		}
-		out.People, err = guided.People(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		out.Recent, err = guided.RecentEdits(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		return s.guidedContext(ctx, tx, a, out, !off["architecture"])
+		var x error
+		created, out, x = s.guidedWriteTx(ctx, tx, r, p, a, in, off)
+		return x
 	})
 	if err != nil {
 		s.EngineError(w, r, err)
@@ -436,6 +439,70 @@ func (s *Server) guidedWrite(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		return
 	}
 	shared.WriteJSON(w, 200, out)
+}
+
+// guidedWriteInput legge e controlla il corpo di una richiesta di scrittura; false se ha già risposto con un errore.
+func (s *Server) guidedWriteInput(w http.ResponseWriter, r *http.Request, p *auth.Principal) (guidedInput, bool) {
+	var in guidedInput
+	if !shared.DecodeJSON(w, r, &in) {
+		return in, false
+	}
+	if in.Tenant == "" {
+		s.EngineError(w, r, engine.InvalidValue("tenant", "Indica l’organizzazione della bozza."))
+		return in, false
+	}
+	if in.Tenant != p.TenantID || (r.Method == "POST" && in.Field != "") {
+		s.EngineError(w, r, engine.ErrForbidden)
+		return in, false
+	}
+	if r.Method == "DELETE" {
+		in.Field = "delete"
+	} else if in.Field == "delete" {
+		s.EngineError(w, r, engine.ErrForbidden)
+		return in, false
+	}
+	return in, true
+}
+
+// guidedWriteTx esegue, in transazione, l'avvio o la modifica della bozza e rilegge la bozza completa da restituire.
+func (s *Server) guidedWriteTx(ctx context.Context, tx pgx.Tx, r *http.Request, p *auth.Principal, a engine.Actor, in guidedInput, off map[string]bool) (created *engine.Element, out *guidedDraft, err error) {
+	read := r.Method == "GET"
+	enabled, err := guidedEnabled(ctx, tx, p)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !enabled {
+		return nil, nil, engine.ErrNotFound
+	}
+	id := r.PathValue("id")
+	if r.Method == "POST" {
+		id, err = s.guideStart(ctx, tx, a, in, !off["projects"])
+		if err != nil {
+			return nil, nil, err
+		}
+	} else if !read {
+		d, err := s.guideRead(ctx, tx, a, id, true)
+		if err != nil {
+			return nil, nil, err
+		}
+		created, err = s.guideEdit(ctx, tx, a, d, in)
+		if err != nil || in.Field == "delete" {
+			return created, nil, err
+		}
+	}
+	out, err = s.guideRead(ctx, tx, a, id, false)
+	if err != nil {
+		return created, nil, err
+	}
+	out.People, err = guided.People(ctx, tx, id)
+	if err != nil {
+		return created, nil, err
+	}
+	out.Recent, err = guided.RecentEdits(ctx, tx, id)
+	if err != nil {
+		return created, nil, err
+	}
+	return created, out, s.guidedContext(ctx, tx, a, out, !off["architecture"])
 }
 
 func (s *Server) guidedSuggest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

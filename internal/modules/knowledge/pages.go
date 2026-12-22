@@ -318,6 +318,39 @@ type CreateInput struct {
 	Before   string `json:"before"`
 }
 
+// resolveParentID verifica che la pagina genitore esista nello spazio e ne restituisce l'id (vuoto se non c'è genitore).
+func (s *Service) resolveParentID(ctx context.Context, tx pgx.Tx, actor engine.Actor, sp *Space, ref string) (string, error) {
+	if ref == "" {
+		return "", nil
+	}
+	parent, err := s.eng.Get(ctx, tx, actor, ref)
+	if err != nil || parent.TypeKey != TypePage || parent.SpaceID != sp.ID {
+		return "", engine.NotFound("parent", "page", "la pagina genitore non esiste in questo spazio")
+	}
+	return parent.ID, nil
+}
+
+// templatedBody sceglie il template (se c'è) e restituisce il testo pulito della nuova pagina, compilato dal template quando vuoto.
+func (s *Service) templatedBody(ctx context.Context, tx pgx.Tx, actor engine.Actor, sp *Space, in CreateInput) (*Template, string, error) {
+	body := in.Body
+	var tpl *Template
+	if in.Template != "" {
+		var err error
+		if tpl, err = templateFor(ctx, tx, sp.ID, in.Template); err != nil {
+			return nil, "", err
+		}
+		if !in.prepared && strings.TrimSpace(body) == "" {
+			author, _ := knowledgesql.New(tx).MemberName(ctx, actor.MemberID)
+			body = fill(tpl.Body, strings.TrimSpace(in.Title), author, time.Now())
+		}
+	}
+	body, ok := cleanBody(body)
+	if !ok {
+		return nil, "", engine.InvalidValue("body", "testo non valido o troppo lungo")
+	}
+	return tpl, body, nil
+}
+
 // CreatePage crea una pagina nello spazio: versione 1, eventualmente da un template (che può
 // renderla subito documento controllato).
 func (s *Service) CreatePage(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey string, in CreateInput) (*PageView, error) {
@@ -328,28 +361,13 @@ func (s *Service) CreatePage(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !sp.Rights.Write {
 		return nil, engine.ErrForbidden
 	}
-	var parentID string
-	if in.Parent != "" {
-		parent, err := s.eng.Get(ctx, tx, actor, in.Parent)
-		if err != nil || parent.TypeKey != TypePage || parent.SpaceID != sp.ID {
-			return nil, engine.NotFound("parent", "page", "la pagina genitore non esiste in questo spazio")
-		}
-		parentID = parent.ID
+	parentID, err := s.resolveParentID(ctx, tx, actor, sp, in.Parent)
+	if err != nil {
+		return nil, err
 	}
-	body := in.Body
-	var tpl *Template
-	if in.Template != "" {
-		if tpl, err = templateFor(ctx, tx, sp.ID, in.Template); err != nil {
-			return nil, err
-		}
-		if !in.prepared && strings.TrimSpace(body) == "" {
-			author, _ := knowledgesql.New(tx).MemberName(ctx, actor.MemberID)
-			body = fill(tpl.Body, strings.TrimSpace(in.Title), author, time.Now())
-		}
-	}
-	body, ok := cleanBody(body)
-	if !ok {
-		return nil, engine.InvalidValue("body", "testo non valido o troppo lungo")
+	tpl, body, err := s.templatedBody(ctx, tx, actor, sp, in)
+	if err != nil {
+		return nil, err
 	}
 	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: sp.Key, TypeKey: TypePage, Title: in.Title,
 		BodyText: PlainText(body), ParentID: parentID, DeferStart: true})
@@ -431,30 +449,9 @@ func (s *Service) SavePage(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 }
 
 func (s *Service) save(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, k *kbRow, in SaveInput, kind string) error {
-	if l, err := activeLock(ctx, tx, el.ID, actor.MemberID); err != nil {
+	body, title, err := s.checkSavable(ctx, tx, actor, el, k, in)
+	if err != nil {
 		return err
-	} else if l != nil && !l.Mine {
-		return &LockedError{Lock: l}
-	}
-	if in.BaseVersion != k.version {
-		return ErrStale
-	}
-	if k.controlled && el.StateCategory == "in_progress" {
-		return engine.InvalidCode("validation.knowledge.page_in_review", "body", "il documento è in revisione: si modifica dopo l'esito (o ritirandolo dalla revisione)")
-	}
-	if k.controlled && el.StateCategory == "cancelled" {
-		return engine.InvalidCode("validation.knowledge.page_obsolete", "body", "il documento è obsoleto e non si modifica più")
-	}
-	body, ok := cleanBody(in.Body)
-	if !ok {
-		return engine.InvalidValue("body", "testo non valido o troppo lungo")
-	}
-	title := el.Title
-	if in.Title != nil {
-		title = strings.TrimSpace(*in.Title)
-		if title == "" || len(title) > 500 {
-			return engine.TooLong("title", 500, "titolo obbligatorio, massimo 500 caratteri")
-		}
 	}
 	q := knowledgesql.New(tx)
 	prevRaw, err := q.PageBody(ctx, el.ID)
@@ -487,16 +484,7 @@ func (s *Service) save(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *e
 	if err := notifyMentions(ctx, tx, actor, el.ID, prev.Mentions, mentions, body); err != nil {
 		return err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "page", kind, struct {
-		Version int    `json:"version"`
-		Note    string `json:"note"`
-	}{n, note}, nil); err != nil {
-		return err
-	}
-	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "page." + strings.TrimSuffix(kind, "d"), EntityType: TypePage, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
-		Version int `json:"version"`
-	}{n}); err != nil {
+	if err := recordSave(ctx, tx, actor, el.ID, kind, n, note); err != nil {
 		return err
 	}
 	k.version = n
@@ -506,6 +494,53 @@ func (s *Service) save(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *e
 		if _, err := s.eng.Transition(ctx, tx, actor, el.ID, initialPhase, "Nuova versione in lavorazione", engine.TransitionOpts{}); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// checkSavable verifica blocco, versione di partenza, stato del documento e validità di testo e titolo; restituisce testo pulito e titolo da salvare.
+func (s *Service) checkSavable(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, k *kbRow, in SaveInput) (string, string, error) {
+	if l, err := activeLock(ctx, tx, el.ID, actor.MemberID); err != nil {
+		return "", "", err
+	} else if l != nil && !l.Mine {
+		return "", "", &LockedError{Lock: l}
+	}
+	if in.BaseVersion != k.version {
+		return "", "", ErrStale
+	}
+	if k.controlled && el.StateCategory == "in_progress" {
+		return "", "", engine.InvalidCode("validation.knowledge.page_in_review", "body", "il documento è in revisione: si modifica dopo l'esito (o ritirandolo dalla revisione)")
+	}
+	if k.controlled && el.StateCategory == "cancelled" {
+		return "", "", engine.InvalidCode("validation.knowledge.page_obsolete", "body", "il documento è obsoleto e non si modifica più")
+	}
+	body, ok := cleanBody(in.Body)
+	if !ok {
+		return "", "", engine.InvalidValue("body", "testo non valido o troppo lungo")
+	}
+	title := el.Title
+	if in.Title != nil {
+		title = strings.TrimSpace(*in.Title)
+		if title == "" || len(title) > 500 {
+			return "", "", engine.TooLong("title", 500, "titolo obbligatorio, massimo 500 caratteri")
+		}
+	}
+	return body, title, nil
+}
+
+// recordSave scrive attività e registro di una nuova versione salvata.
+func recordSave(ctx context.Context, tx pgx.Tx, actor engine.Actor, pageID, kind string, n int, note string) error {
+	if err := engine.AddActivity(ctx, tx, pageID, actor.MemberID, "page", kind, struct {
+		Version int    `json:"version"`
+		Note    string `json:"note"`
+	}{n, note}, nil); err != nil {
+		return err
+	}
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "page." + strings.TrimSuffix(kind, "d"), EntityType: TypePage, EntityID: pageID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		Version int `json:"version"`
+	}{n}); err != nil {
+		return err
 	}
 	return nil
 }

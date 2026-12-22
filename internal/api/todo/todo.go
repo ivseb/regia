@@ -207,101 +207,13 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 	actor := shared.ActorOf(r, p)
 	out := &todoResponse{Decisions: []todoDecision{}, Reviews: []todoReview{}, Verifications: []todoVerify{}, Impacts: []todoImpact{},
 		Time: []todoWeek{}, Reports: []todoReport{}, Mentions: []notify.Item{}, Silenced: []string{}, ConfigProposals: []engine.Proposal{}}
-	more := false
 
-	// Decisioni: i passi che l'attore può decidere.
-	items, err := s.Approvals.Inbox(ctx, tx, actor)
+	more, err := s.collectInbox(r, p, tx, actor, out, full)
 	if err != nil {
 		return nil, err
 	}
-	// Le settimane di timesheet hanno la loro sezione («Tempo»): non si contano anche tra le decisioni.
-	items = slices.DeleteFunc(items, func(it approval.InboxItem) bool { return it.ApprovalSubject == "timesheet" })
-	out.Counts.Decisions = len(items)
-	if len(items) > todoLimit {
-		items, more = items[:todoLimit], true
-	}
-	if full {
-		if out.Decisions, err = s.decisionContext(r, p, tx, items); err != nil {
-			return nil, err
-		}
-	}
-
-	// Valutazioni da compilare o da esaminare.
-	rin, err := s.Reviews.InboxN(ctx, tx, actor, todoLimit)
-	if err != nil {
+	if err := s.collectPersonal(ctx, tx, p, actor, out, full); err != nil {
 		return nil, err
-	}
-	out.Counts.Reviews = len(rin.Compile) + len(rin.Team) + len(rin.Dispute)
-	more = more || rin.More
-	if full {
-		for _, group := range [][]reviews.Summary{rin.Dispute, rin.Compile, rin.Team} {
-			for _, x := range group {
-				out.Reviews = append(out.Reviews, todoReview{ID: x.ID, Key: x.Key, Title: x.Title, Role: x.Role, TypeName: x.TypeName, Team: x.Team,
-					RequestKey: x.RequestKey, RequestTitle: x.RequestTitle, Application: x.Application, Stage: x.Stage, Mandatory: x.Mandatory,
-					Due: x.Due, LateDays: x.LateDays, RequiredTotal: x.RequiredTotal, RequiredMissing: x.RequiredMissing})
-			}
-		}
-	}
-
-	// Verifiche: celle da verificare.
-	ver, vmore, err := s.Requirements.InboxN(ctx, tx, actor, todoLimit)
-	if err != nil {
-		return nil, err
-	}
-	out.Counts.Verifications = len(ver)
-	more = more || vmore
-	if full {
-		for _, v := range ver {
-			out.Verifications = append(out.Verifications, todoVerify{RequirementKey: v.RequirementKey, RequirementID: v.RequirementID, Title: v.Title, Category: v.Category,
-				ImpactKey: v.ImpactKey, Application: v.Application, Team: v.Team, RequestKey: v.RequestKey, RequestTitle: v.RequestTitle,
-				ImplementedBy: v.ImplementedBy, Since: v.Since})
-		}
-	}
-
-	// Impatti del team dell'attore.
-	imp, err := s.teamImpacts(ctx, tx, actor, full)
-	if err != nil {
-		return nil, err
-	}
-	out.Counts.Impacts = len(imp)
-	if full {
-		out.Impacts = imp
-	}
-
-	// Timesheet da inviare o da approvare, status report da scrivere.
-	weeks, err := s.timeWeeks(ctx, tx, actor)
-	if err != nil {
-		return nil, err
-	}
-	out.Counts.Time = len(weeks)
-	reps, err := todo.DueReports(ctx, tx, p.MemberID)
-	if err != nil {
-		return nil, err
-	}
-	out.Counts.Reports = len(reps)
-	if full {
-		out.Time, out.Reports = weeks, reps
-		out.CanTime = actor.Has("element.write")
-	}
-
-	// Menzioni non lette (le sole notifiche che chiedono una risposta).
-	men, err := unreadMentions(ctx, tx, p.MemberID)
-	if err != nil {
-		return nil, err
-	}
-	out.Counts.Mentions = len(men)
-	if full {
-		out.Mentions = men
-	}
-
-	// Modifiche alla configurazione da approvare (quattro occhi): quelle che l'attore può decidere.
-	props, err := s.FourEyes.Proposals(ctx, tx, actor, engine.ProposalFilter{ToDo: true, Limit: todoLimit})
-	if err != nil {
-		return nil, err
-	}
-	out.Counts.ConfigChanges = len(props)
-	if full {
-		out.ConfigProposals = props
 	}
 
 	// Le altre sezioni: richieste, progetti, test, sicurezza, scadenze,
@@ -324,35 +236,150 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 	c.Total = c.Decisions + c.Reviews + c.Verifications + c.Impacts + c.Time + c.Reports + c.Mentions + c.ConfigChanges +
 		c.Requests + c.Projects + c.Tests + c.Security + c.Deadlines + c.Audit + c.Checks + c.Readings + c.Conditions + c.Risks + c.Meetings + c.Agenda
 	if full {
-		if out.NextMeeting, err = todo.NextMeeting(ctx, tx, p.MemberID, actor.Has(rbac.ElementRead)); err != nil {
+		if err := s.collectFullExtras(ctx, tx, p, actor, out); err != nil {
 			return nil, err
-		}
-		if out.Silenced, err = notify.Silenced(ctx, tx, p.MemberID); err != nil {
-			return nil, err
-		}
-		if out.Stalled, err = s.todoStalled(ctx, tx, actor); err != nil {
-			return nil, err
-		}
-		if out.Stalled == nil {
-			out.Stalled = []todoItem{}
-		}
-		if off, err := s.ModulesOff(ctx, p.TenantID); err != nil {
-			return nil, err
-		} else if !off["devsecops"] {
-			if out.Releases, err = s.todoReleaseSummary(ctx, tx, actor); err != nil {
-				return nil, err
-			}
-			if out.ToDecide, err = s.todoToDecide(ctx, tx, actor); err != nil {
-				return nil, err
-			}
-		}
-		if s.DevSecOps != nil {
-			if out.UnownedVulns, err = s.DevSecOps.Unowned(ctx, tx, actor); err != nil {
-				return nil, err
-			}
 		}
 	}
 	return out, nil
+}
+
+// collectInbox conta (e, se full, elenca) decisioni, valutazioni e verifiche; restituisce se ce ne sono altre oltre il limite.
+func (s *Server) collectInbox(r *http.Request, p *auth.Principal, tx pgx.Tx, actor engine.Actor, out *todoResponse, full bool) (bool, error) {
+	ctx := r.Context()
+	more := false
+	// Decisioni: i passi che l'attore può decidere.
+	items, err := s.Approvals.Inbox(ctx, tx, actor)
+	if err != nil {
+		return false, err
+	}
+	// Le settimane di timesheet hanno la loro sezione («Tempo»): non si contano anche tra le decisioni.
+	items = slices.DeleteFunc(items, func(it approval.InboxItem) bool { return it.ApprovalSubject == "timesheet" })
+	out.Counts.Decisions = len(items)
+	if len(items) > todoLimit {
+		items, more = items[:todoLimit], true
+	}
+	if full {
+		if out.Decisions, err = s.decisionContext(r, p, tx, items); err != nil {
+			return false, err
+		}
+	}
+
+	// Valutazioni da compilare o da esaminare.
+	rin, err := s.Reviews.InboxN(ctx, tx, actor, todoLimit)
+	if err != nil {
+		return false, err
+	}
+	out.Counts.Reviews = len(rin.Compile) + len(rin.Team) + len(rin.Dispute)
+	more = more || rin.More
+	if full {
+		for _, group := range [][]reviews.Summary{rin.Dispute, rin.Compile, rin.Team} {
+			for _, x := range group {
+				out.Reviews = append(out.Reviews, todoReview{ID: x.ID, Key: x.Key, Title: x.Title, Role: x.Role, TypeName: x.TypeName, Team: x.Team,
+					RequestKey: x.RequestKey, RequestTitle: x.RequestTitle, Application: x.Application, Stage: x.Stage, Mandatory: x.Mandatory,
+					Due: x.Due, LateDays: x.LateDays, RequiredTotal: x.RequiredTotal, RequiredMissing: x.RequiredMissing})
+			}
+		}
+	}
+
+	// Verifiche: celle da verificare.
+	ver, vmore, err := s.Requirements.InboxN(ctx, tx, actor, todoLimit)
+	if err != nil {
+		return false, err
+	}
+	out.Counts.Verifications = len(ver)
+	more = more || vmore
+	if full {
+		for _, v := range ver {
+			out.Verifications = append(out.Verifications, todoVerify{RequirementKey: v.RequirementKey, RequirementID: v.RequirementID, Title: v.Title, Category: v.Category,
+				ImpactKey: v.ImpactKey, Application: v.Application, Team: v.Team, RequestKey: v.RequestKey, RequestTitle: v.RequestTitle,
+				ImplementedBy: v.ImplementedBy, Since: v.Since})
+		}
+	}
+
+	return more, nil
+}
+
+// collectPersonal conta (e, se full, elenca) impatti, tempo, status report, menzioni e modifiche di configurazione.
+func (s *Server) collectPersonal(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, out *todoResponse, full bool) error {
+	// Impatti del team dell'attore.
+	imp, err := s.teamImpacts(ctx, tx, actor, full)
+	if err != nil {
+		return err
+	}
+	out.Counts.Impacts = len(imp)
+	if full {
+		out.Impacts = imp
+	}
+
+	// Timesheet da inviare o da approvare, status report da scrivere.
+	weeks, err := s.timeWeeks(ctx, tx, actor)
+	if err != nil {
+		return err
+	}
+	out.Counts.Time = len(weeks)
+	reps, err := todo.DueReports(ctx, tx, p.MemberID)
+	if err != nil {
+		return err
+	}
+	out.Counts.Reports = len(reps)
+	if full {
+		out.Time, out.Reports = weeks, reps
+		out.CanTime = actor.Has("element.write")
+	}
+
+	// Menzioni non lette (le sole notifiche che chiedono una risposta).
+	men, err := unreadMentions(ctx, tx, p.MemberID)
+	if err != nil {
+		return err
+	}
+	out.Counts.Mentions = len(men)
+	if full {
+		out.Mentions = men
+	}
+
+	// Modifiche alla configurazione da approvare (quattro occhi): quelle che l'attore può decidere.
+	props, err := s.FourEyes.Proposals(ctx, tx, actor, engine.ProposalFilter{ToDo: true, Limit: todoLimit})
+	if err != nil {
+		return err
+	}
+	out.Counts.ConfigChanges = len(props)
+	if full {
+		out.ConfigProposals = props
+	}
+	return nil
+}
+
+// collectFullExtras carica le parti che compaiono solo nella pagina completa: prossima riunione, silenziate, ferme, rilasci e vulnerabilità senza responsabile.
+func (s *Server) collectFullExtras(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, out *todoResponse) error {
+	var err error
+	if out.NextMeeting, err = todo.NextMeeting(ctx, tx, p.MemberID, actor.Has(rbac.ElementRead)); err != nil {
+		return err
+	}
+	if out.Silenced, err = notify.Silenced(ctx, tx, p.MemberID); err != nil {
+		return err
+	}
+	if out.Stalled, err = s.todoStalled(ctx, tx, actor); err != nil {
+		return err
+	}
+	if out.Stalled == nil {
+		out.Stalled = []todoItem{}
+	}
+	if off, err := s.ModulesOff(ctx, p.TenantID); err != nil {
+		return err
+	} else if !off["devsecops"] {
+		if out.Releases, err = s.todoReleaseSummary(ctx, tx, actor); err != nil {
+			return err
+		}
+		if out.ToDecide, err = s.todoToDecide(ctx, tx, actor); err != nil {
+			return err
+		}
+	}
+	if s.DevSecOps != nil {
+		if out.UnownedVulns, err = s.DevSecOps.Unowned(ctx, tx, actor); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // decisionContext arricchisce i passi con tipo, organo e, per le richieste, punteggio, posizione in
@@ -382,8 +409,26 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 		return nil, err
 	}
 
-	// Graduatoria: una volta sola, e solo se c'è almeno una richiesta tra le decisioni.
+	rk, byID := s.decisionRanking(r, p, tx, items, metas)
+	for _, it := range items {
+		out = append(out, newTodoDecision(it, metas[it.StepID], gap[it.ElementID], rk, byID))
+	}
+	if err := fillDecisionSummaries(ctx, tx, out); err != nil {
+		return nil, err
+	}
+	if err := todo.FillDecisionContext(ctx, tx, out); err != nil {
+		return nil, err
+	}
+	if err := todo.FillVulnExceptions(ctx, tx, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// decisionRanking legge la graduatoria una volta sola, e solo se c'è almeno una richiesta tra le decisioni.
+func (s *Server) decisionRanking(r *http.Request, p *auth.Principal, tx pgx.Tx, items []approval.InboxItem, metas map[string]todo.DecisionMeta) (*portfolio.Ranking, map[string]*portfolio.Item) {
 	var rk *portfolio.Ranking
+	var err error
 	byID := map[string]*portfolio.Item{}
 	for _, it := range items {
 		if metas[it.StepID].Type == "business_request" {
@@ -398,25 +443,31 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 			byID[it.ID] = it
 		}
 	}
-	for _, it := range items {
-		m := metas[it.StepID]
-		d := todoDecision{InboxItem: it, Subject: m.Subject, Type: m.Type, Body: m.Body, IsRequest: m.Type == "business_request"}
-		if m.Subject == "stage_gate" && len(m.Rules) > 0 {
-			var pol approval.Policy
-			if json.Unmarshal(m.Rules, &pol) == nil {
-				d.ToApprove, d.ToReject, d.ToDefer = pol.Outcomes.Approve, pol.Outcomes.Reject, pol.Outcomes.Defer
-			}
+	return rk, byID
+}
+
+// newTodoDecision compone la riga di una decisione con tipo, esiti, lacune e posizione in graduatoria.
+func newTodoDecision(it approval.InboxItem, m todo.DecisionMeta, gp *todo.DecisionGap, rk *portfolio.Ranking, byID map[string]*portfolio.Item) todoDecision {
+	d := todoDecision{InboxItem: it, Subject: m.Subject, Type: m.Type, Body: m.Body, IsRequest: m.Type == "business_request"}
+	if m.Subject == "stage_gate" && len(m.Rules) > 0 {
+		var pol approval.Policy
+		if json.Unmarshal(m.Rules, &pol) == nil {
+			d.ToApprove, d.ToReject, d.ToDefer = pol.Outcomes.Approve, pol.Outcomes.Reject, pol.Outcomes.Defer
 		}
-		if gp := gap[it.ElementID]; gp != nil {
-			d.ReviewsOpen, d.ReviewsMandatoryOpen, d.RequirementsToAccept = gp.Open, gp.Mandatory, gp.Requirements
-		}
-		if ri := byID[it.ElementID]; ri != nil && rk != nil {
-			pos := ri.Position
-			cum := ri.CumulativeCents
-			d.Score, d.Position, d.RankTotal, d.Funded, d.CumulativeCents, d.BudgetCents, d.Mandatory = ri.Score, &pos, len(rk.Items), ri.Funded, &cum, rk.BudgetCents, ri.IsMandatory
-		}
-		out = append(out, d)
 	}
+	if gp != nil {
+		d.ReviewsOpen, d.ReviewsMandatoryOpen, d.RequirementsToAccept = gp.Open, gp.Mandatory, gp.Requirements
+	}
+	if ri := byID[it.ElementID]; ri != nil && rk != nil {
+		pos := ri.Position
+		cum := ri.CumulativeCents
+		d.Score, d.Position, d.RankTotal, d.Funded, d.CumulativeCents, d.BudgetCents, d.Mandatory = ri.Score, &pos, len(rk.Items), ri.Funded, &cum, rk.BudgetCents, ri.IsMandatory
+	}
+	return d
+}
+
+// fillDecisionSummaries aggiunge alle richieste le prime righe della descrizione e alle change request che cosa cambiano, per decidere senza aprire il progetto.
+func fillDecisionSummaries(ctx context.Context, tx pgx.Tx, out []todoDecision) error {
 	// Di cosa si tratta: le prime righe della descrizione delle richieste.
 	var reqIDs []string
 	for _, d := range out {
@@ -427,7 +478,7 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 	if len(reqIDs) > 0 {
 		sums, err := todo.RequestSummaries(ctx, tx, reqIDs)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for i := range out {
 			out[i].Summary = sums[out[i].ElementID]
@@ -443,7 +494,7 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 	if len(crs) > 0 {
 		changes, err := todo.PendingChanges(ctx, tx, crs)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for i := range out {
 			if out[i].ApprovalSubject == approval.AreaChangeRequest {
@@ -451,13 +502,7 @@ func (s *Server) decisionContext(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 			}
 		}
 	}
-	if err := todo.FillDecisionContext(ctx, tx, out); err != nil {
-		return nil, err
-	}
-	if err := todo.FillVulnExceptions(ctx, tx, out); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return nil
 }
 
 // teamImpacts: gli impatti di cui l'attore è referente del team (sull'impatto, del team o membro del team)
@@ -471,6 +516,15 @@ func (s *Server) teamImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil || !full || len(out) == 0 {
 		return out, err
 	}
+	if err := s.fillImpactTransitions(ctx, tx, actor, out); err != nil {
+		return nil, err
+	}
+	s.fillImpactCapacity(ctx, tx, actor, out)
+	return out, nil
+}
+
+// fillImpactTransitions aggiunge a ogni impatto i passaggi disponibili e chi può correggere la stima.
+func (s *Server) fillImpactTransitions(ctx context.Context, tx pgx.Tx, actor engine.Actor, out []todoImpact) error {
 	// Passaggi disponibili, e chi può correggere la stima.
 	for i := range out {
 		el, err := s.Engine.Get(ctx, tx, actor, out[i].ID)
@@ -479,7 +533,7 @@ func (s *Server) teamImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		tr, err := s.Engine.Available(ctx, tx, actor, el)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, t := range tr {
 			out[i].Transitions = append(out[i].Transitions, todoTransition{To: t.To, Label: t.Label, Forward: t.Forward, CommentRequired: t.CommentRequired, Blocked: t.Blocked})
@@ -487,11 +541,16 @@ func (s *Server) teamImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		ok := actor.Has("element.write")
 		if !ok {
 			if ok, err = engine.HasRole(ctx, tx, out[i].ID, actor.MemberID, []string{"team_lead", "technical_analyst"}); err != nil {
-				return nil, err
+				return err
 			}
 		}
 		out[i].CanEstimate = ok
 	}
+	return nil
+}
+
+// fillImpactCapacity aggiunge la capacità libera del team nelle settimane dell'impatto; se il piano non si legge le righe restano senza.
+func (s *Server) fillImpactCapacity(ctx context.Context, tx pgx.Tx, actor engine.Actor, out []todoImpact) {
 	// Capacità libera del team nelle settimane dell'impatto.
 	if actor.Has("element.read") {
 		today := time.Now().UTC()
@@ -552,7 +611,6 @@ func (s *Server) teamImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			}
 		}
 	}
-	return out, nil
 }
 
 // weekEnd è la domenica della settimana che inizia il lunedì indicato (AAAA-MM-GG).

@@ -71,15 +71,30 @@ func (s *Service) ReorderImpacts(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
+	order, names, before, err := wantedOrder(current, ids)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Equal(order, before) {
+		if err := writeOrder(ctx, tx, actor, req, order, names); err != nil {
+			return nil, err
+		}
+	}
+	return s.Analysis(ctx, tx, actor, req.ID)
+}
+
+// wantedOrder combina l'ordine richiesto con le aree esistenti: restituisce id e titoli nel nuovo ordine
+// e l'ordine in vigore (solo le aree che hanno un posto).
+func wantedOrder(current []archsql.ImpactAreasInOrderRow, ids []string) (order, names, before []string, err error) {
 	byID := map[string]archsql.ImpactAreasInOrderRow{}
-	before := []string{} // l'ordine in vigore: solo le aree che hanno un posto
+	before = []string{}
 	for _, a := range current {
 		byID[a.ElementID] = a
 		if a.Placed {
 			before = append(before, a.ElementID)
 		}
 	}
-	order, names := []string{}, []string{}
+	order, names = []string{}, []string{}
 	place := func(a archsql.ImpactAreasInOrderRow) {
 		if a.Cancelled || slices.Contains(order, a.ElementID) {
 			return
@@ -90,10 +105,10 @@ func (s *Service) ReorderImpacts(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	for _, id := range ids {
 		a, ok := byID[id]
 		if !ok {
-			return nil, engine.InvalidParams("validation.architecture.depends_on_unknown", "ids", map[string]any{"ref": id}, "%q non è un impatto di questa richiesta", id)
+			return nil, nil, nil, engine.InvalidParams("validation.architecture.depends_on_unknown", "ids", map[string]any{"ref": id}, "%q non è un impatto di questa richiesta", id)
 		}
 		if seen[id] {
-			return nil, engine.InvalidCode("validation.duplicate", "ids", "la stessa area toccata compare due volte nell'ordine")
+			return nil, nil, nil, engine.InvalidCode("validation.duplicate", "ids", "la stessa area toccata compare due volte nell'ordine")
 		}
 		seen[id] = true
 		place(a)
@@ -101,23 +116,24 @@ func (s *Service) ReorderImpacts(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	for _, a := range current {
 		place(a)
 	}
-	if !slices.Equal(order, before) {
-		if err := q.ClearPriorityOrder(ctx, req.ID); err != nil {
-			return nil, err
-		}
-		if err := q.SetPriorityOrder(ctx, archsql.SetPriorityOrderParams{RequestID: req.ID, Ids: order}); err != nil {
-			return nil, err
-		}
-		payload := reorderPayload{Request: req.Key, Order: names}
-		if err := engine.AddActivity(ctx, tx, req.ID, actor.MemberID, "impact", "reordered", struct {
-			Order []string `json:"order"`
-		}{names}, nil); err != nil {
-			return nil, err
-		}
-		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "impact.reorder", EntityType: RequestType, EntityID: req.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
-			return nil, err
-		}
+	return order, names, before, nil
+}
+
+// writeOrder scrive il nuovo ordine di priorità con la sua attività e la traccia.
+func writeOrder(ctx context.Context, tx pgx.Tx, actor engine.Actor, req *engine.Element, order, names []string) error {
+	q := archsql.New(tx)
+	if err := q.ClearPriorityOrder(ctx, req.ID); err != nil {
+		return err
 	}
-	return s.Analysis(ctx, tx, actor, req.ID)
+	if err := q.SetPriorityOrder(ctx, archsql.SetPriorityOrderParams{RequestID: req.ID, Ids: order}); err != nil {
+		return err
+	}
+	payload := reorderPayload{Request: req.Key, Order: names}
+	if err := engine.AddActivity(ctx, tx, req.ID, actor.MemberID, "impact", "reordered", struct {
+		Order []string `json:"order"`
+	}{names}, nil); err != nil {
+		return err
+	}
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "impact.reorder", EntityType: RequestType, EntityID: req.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }

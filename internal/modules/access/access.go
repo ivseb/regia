@@ -314,6 +314,26 @@ func checkDay(field string, v string) (*string, error) {
 
 // apply copia in c i campi dell'input, con i controlli.
 func (s *Service) applyInput(ctx context.Context, tx pgx.Tx, c *Campaign, in CampaignInput, draft bool) error {
+	if err := s.applyTexts(c, in); err != nil {
+		return err
+	}
+	if err := applyLimits(c, in); err != nil {
+		return err
+	}
+	if !draft && (in.Scope != nil || in.Reviewers != nil || in.DefaultReviewerID != nil) {
+		return invalid("validation.access.launched", "scope", "perimetro e revisori si scelgono prima del lancio: dopo si riassegnano le voci")
+	}
+	if err := applyReviewers(ctx, tx, c, in); err != nil {
+		return err
+	}
+	if in.Scope != nil {
+		return applyScope(ctx, tx, c, *in.Scope)
+	}
+	return nil
+}
+
+// applyTexts copia titolo, descrizione e scadenza.
+func (s *Service) applyTexts(c *Campaign, in CampaignInput) error {
 	if in.Title != nil {
 		t := strings.Join(strings.Fields(*in.Title), " ")
 		if t == "" || len([]rune(t)) > 200 {
@@ -337,6 +357,11 @@ func (s *Service) applyInput(ctx context.Context, tx pgx.Tx, c *Campaign, in Cam
 		}
 		c.DueOn = d
 	}
+	return nil
+}
+
+// applyLimits copia promemoria, esito delle voci non decise e validità dell'evidenza, entro i loro limiti.
+func applyLimits(c *Campaign, in CampaignInput) error {
 	if in.ReminderDays != nil {
 		if *in.ReminderDays < 1 || *in.ReminderDays > 60 {
 			return invalid("validation.access.reminder_days", "reminder_days", "promemoria ogni 1-60 giorni")
@@ -355,9 +380,11 @@ func (s *Service) applyInput(ctx context.Context, tx pgx.Tx, c *Campaign, in Cam
 		}
 		c.EvidenceValidDays = *in.EvidenceValidDays
 	}
-	if !draft && (in.Scope != nil || in.Reviewers != nil || in.DefaultReviewerID != nil) {
-		return invalid("validation.access.launched", "scope", "perimetro e revisori si scelgono prima del lancio: dopo si riassegnano le voci")
-	}
+	return nil
+}
+
+// applyReviewers copia il revisore predefinito e quelli per gruppo, ruolo, applicazione o esterni; devono essere membri attivi.
+func applyReviewers(ctx context.Context, tx pgx.Tx, c *Campaign, in CampaignInput) error {
 	if in.DefaultReviewerID != nil {
 		id := strings.TrimSpace(*in.DefaultReviewerID)
 		if id == "" {
@@ -390,40 +417,56 @@ func (s *Service) applyInput(ctx context.Context, tx pgx.Tx, c *Campaign, in Cam
 		}
 		c.Reviewers = out
 	}
-	if in.Scope != nil {
-		sc := *in.Scope
-		normScope(&sc)
-		if c.Kind == KindRegia {
-			sc.Applications = []string{}
-			for _, p := range sc.Parts {
-				if p != PartRoles && p != PartGroups && p != PartGroupRoles && p != PartExternals && p != PartUnitAssignments {
-					return invalid("validation.access.part", "scope", "parte non valida")
-				}
-			}
-			for _, list := range [][]string{sc.Roles, sc.Groups} {
-				for _, id := range list {
-					if !validID(id) {
-						return invalid("validation.access.scope_id", "scope", "ruolo o gruppo inesistente")
-					}
-				}
-			}
-		} else {
-			sc.Parts, sc.Roles, sc.Groups = []string{}, []string{}, []string{}
-			apps := []string{}
-			for _, ref := range sc.Applications {
-				app, err := resolveApp(ctx, tx, ref)
-				if err != nil {
-					return err
-				}
-				apps = append(apps, app.ID)
-			}
-			sc.Applications = dedupe(apps)
+	return nil
+}
+
+// applyScope copia il perimetro: per le campagne di Regia parti, ruoli e gruppi; per le altre le applicazioni, risolte.
+func applyScope(ctx context.Context, tx pgx.Tx, c *Campaign, sc Scope) error {
+	normScope(&sc)
+	if c.Kind == KindRegia {
+		if err := regiaScope(&sc); err != nil {
+			return err
 		}
-		if len(sc.Controls) > 50 {
-			return invalid("validation.access.controls", "scope", "al massimo 50 controlli")
-		}
-		c.Scope = sc
+	} else if err := appScope(ctx, tx, &sc); err != nil {
+		return err
 	}
+	if len(sc.Controls) > 50 {
+		return invalid("validation.access.controls", "scope", "al massimo 50 controlli")
+	}
+	c.Scope = sc
+	return nil
+}
+
+// regiaScope controlla il perimetro di una campagna sui dati di Regia.
+func regiaScope(sc *Scope) error {
+	sc.Applications = []string{}
+	for _, p := range sc.Parts {
+		if p != PartRoles && p != PartGroups && p != PartGroupRoles && p != PartExternals && p != PartUnitAssignments {
+			return invalid("validation.access.part", "scope", "parte non valida")
+		}
+	}
+	for _, list := range [][]string{sc.Roles, sc.Groups} {
+		for _, id := range list {
+			if !validID(id) {
+				return invalid("validation.access.scope_id", "scope", "ruolo o gruppo inesistente")
+			}
+		}
+	}
+	return nil
+}
+
+// appScope risolve le applicazioni del perimetro di una campagna su applicazioni.
+func appScope(ctx context.Context, tx pgx.Tx, sc *Scope) error {
+	sc.Parts, sc.Roles, sc.Groups = []string{}, []string{}, []string{}
+	apps := []string{}
+	for _, ref := range sc.Applications {
+		app, err := resolveApp(ctx, tx, ref)
+		if err != nil {
+			return err
+		}
+		apps = append(apps, app.ID)
+	}
+	sc.Applications = dedupe(apps)
 	return nil
 }
 

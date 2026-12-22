@@ -327,48 +327,8 @@ func (s *Service) Start(ctx context.Context, tenantID string, actor engine.Actor
 	}
 	var out *Run
 	err := s.db.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		status, source, hb, err := lockRun(ctx, tx, runID)
-		if err != nil {
-			return err
-		}
-		interrupted := status == "running" && (hb == nil || time.Since(*hb) > staleAfter)
-		if status != "preview" && status != "failed" && !interrupted {
-			if status == "pending" {
-				return engine.InvalidCode("validation.importer.preview_first", "status", "prima fai l'anteprima")
-			}
-			return engine.InvalidParams("validation.importer.state_not_startable", "status", map[string]any{"status": status}, "l'import non si può avviare in questo stato (%s)", status)
-		}
-		if strings.HasSuffix(source, "_api") {
-			var m Mapping
-			raw, err := importsql.New(tx).GetRunMapping(ctx, runID)
-			if err != nil {
-				return err
-			}
-			_ = json.Unmarshal(raw, &m)
-			if conn != nil && conn.Token != "" {
-				s.keepToken(runID, *conn)
-			}
-			if m.Include.Attachments && s.files != nil {
-				if _, ok := s.token(runID); !ok {
-					return engine.InvalidCode("validation.importer.token_for_attachments", "token", "per scaricare gli allegati serve di nuovo il token dell'API (non si salva)")
-				}
-			}
-		}
-		running, err := importsql.New(tx).CountOtherRunningImports(ctx, importsql.CountOtherRunningImportsParams{Target: Target, ID: runID})
-		if err != nil {
-			return err
-		}
-		if running > 0 {
-			return engine.Duplicate("status", "c'è già un import in corso: aspetta che finisca")
-		}
-		if err := importsql.New(tx).MarkRunRunning(ctx, importsql.MarkRunRunningParams{ID: runID, Progress: jsonb(Progress{Phase: "preparing"})}); err != nil {
-			return err
-		}
-		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "import.start", EntityType: "import_run", EntityID: runID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, startPayload{Resume: interrupted || status == "failed"}); err != nil {
-			return err
-		}
-		out, err = s.run(ctx, tx, runID)
+		var err error
+		out, err = s.startInTx(ctx, tx, actor, runID, conn)
 		return err
 	})
 	if err != nil {
@@ -426,6 +386,123 @@ func (s *Service) runImport(ctx context.Context, tenantID, runID string, actor e
 		return err
 	}
 	// 2. Elementi, a lotti (i genitori prima dei figli).
+	if err := s.writeIssueBatches(ctx, inTx, runID, p, rec); err != nil {
+		return err
+	}
+	// 3. Collegamenti.
+	relations, err := s.writeLinkBatches(ctx, inTx, runID, p, rec)
+	if err != nil {
+		return err
+	}
+	// 4. Commenti.
+	cs, ws := childRows(p)
+	if err := s.writeCommentBatches(ctx, inTx, runID, p, cs); err != nil {
+		return err
+	}
+	// 5. Ore: in work_logs; il costo lo calcola il modulo finance in una transazione di sistema.
+	if err := s.writeWorklogBatches(ctx, tenantID, inTx, runID, actor, p, ws); err != nil {
+		return err
+	}
+	// 6. Allegati (solo dall'API e con l'archivio dei file).
+	atts, err := s.downloadAttachments(ctx, tenantID, runID, p, rec)
+	if err != nil {
+		return err
+	}
+	// 7. Ordine manuale, report, audit.
+	return inTx(func(tx pgx.Tx) error {
+		return s.finishImport(ctx, tx, runID, actor, p, relations, atts, start)
+	})
+}
+
+// finishImport riempie l'ordine manuale, scrive il report finale e la traccia nel registro.
+func (s *Service) finishImport(ctx context.Context, tx pgx.Tx, runID string, actor engine.Actor, p *plan, relations, atts int, start time.Time) error {
+	if err := work.FillRanks(ctx, tx, p.space.id); err != nil {
+		return err
+	}
+	rep := p.report()
+	rep.Relations = relations
+	for _, pi := range p.issues {
+		if pi.sprint >= 0 {
+			rep.Relations++
+		}
+	}
+	rep.Attachments = atts
+	rep.DurationMS = time.Since(start).Milliseconds()
+	errs := p.errors
+	if errs == nil {
+		errs = []RowError{}
+	}
+	if err := importsql.New(tx).FinishRun(ctx, importsql.FinishRunParams{ID: runID, Report: jsonb(rep), Errors: jsonb(errs),
+		RowsOk: int32(rep.Created + rep.Updated), RowsError: int32(rep.Errors),
+		Progress: jsonb(Progress{Phase: "completed", Done: len(p.issues), Total: len(p.issues)})}); err != nil {
+		return err
+	}
+	s.forgetToken(runID)
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "import.done", EntityType: "import_run", EntityID: runID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		donePayload{Created: rep.Created, Updated: rep.Updated, Comments: rep.Comments, Worklogs: rep.Worklogs,
+			Relations: rep.Relations, Errors: rep.Errors, SpaceID: p.space.id, DurationMS: rep.DurationMS})
+}
+
+// startInTx controlla lo stato della corsa, la segna in esecuzione e lascia il segno nel registro.
+func (s *Service) startInTx(ctx context.Context, tx pgx.Tx, actor engine.Actor, runID string, conn *Connection) (*Run, error) {
+	status, source, hb, err := lockRun(ctx, tx, runID)
+	if err != nil {
+		return nil, err
+	}
+	interrupted := status == "running" && (hb == nil || time.Since(*hb) > staleAfter)
+	if status != "preview" && status != "failed" && !interrupted {
+		if status == "pending" {
+			return nil, engine.InvalidCode("validation.importer.preview_first", "status", "prima fai l'anteprima")
+		}
+		return nil, engine.InvalidParams("validation.importer.state_not_startable", "status", map[string]any{"status": status}, "l'import non si può avviare in questo stato (%s)", status)
+	}
+	if strings.HasSuffix(source, "_api") {
+		if err := s.keepRunToken(ctx, tx, runID, conn); err != nil {
+			return nil, err
+		}
+	}
+	running, err := importsql.New(tx).CountOtherRunningImports(ctx, importsql.CountOtherRunningImportsParams{Target: Target, ID: runID})
+	if err != nil {
+		return nil, err
+	}
+	if running > 0 {
+		return nil, engine.Duplicate("status", "c'è già un import in corso: aspetta che finisca")
+	}
+	if err := importsql.New(tx).MarkRunRunning(ctx, importsql.MarkRunRunningParams{ID: runID, Progress: jsonb(Progress{Phase: "preparing"})}); err != nil {
+		return nil, err
+	}
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "import.start", EntityType: "import_run", EntityID: runID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, startPayload{Resume: interrupted || status == "failed"}); err != nil {
+		return nil, err
+	}
+	return s.run(ctx, tx, runID)
+}
+
+// keepRunToken tiene in memoria il token dell'API e verifica che ci sia se servono gli allegati.
+func (s *Service) keepRunToken(ctx context.Context, tx pgx.Tx, runID string, conn *Connection) error {
+	var m Mapping
+	raw, err := importsql.New(tx).GetRunMapping(ctx, runID)
+	if err != nil {
+		return err
+	}
+	_ = json.Unmarshal(raw, &m)
+	if conn != nil && conn.Token != "" {
+		s.keepToken(runID, *conn)
+	}
+	if m.Include.Attachments && s.files != nil {
+		if _, ok := s.token(runID); !ok {
+			return engine.InvalidCode("validation.importer.token_for_attachments", "token", "per scaricare gli allegati serve di nuovo il token dell'API (non si salva)")
+		}
+	}
+	return nil
+}
+
+// txRunner esegue una funzione in una transazione del tenant dell'import.
+type txRunner func(fn func(tx pgx.Tx) error) error
+
+// writeIssueBatches scrive gli elementi a lotti, ciascuno nella sua transazione.
+func (s *Service) writeIssueBatches(ctx context.Context, inTx txRunner, runID string, p *plan, rec *recorder) error {
 	for i := 0; i < len(p.issues); i += s.batch {
 		j := min(i+s.batch, len(p.issues))
 		if err := inTx(func(tx pgx.Tx) error {
@@ -437,7 +514,11 @@ func (s *Service) runImport(ctx context.Context, tenantID, runID string, actor e
 			return fmt.Errorf("elementi %d-%d: %w", i+1, j, err)
 		}
 	}
-	// 3. Collegamenti.
+	return nil
+}
+
+// writeLinkBatches scrive i collegamenti a lotti e restituisce quante relazioni ha creato.
+func (s *Service) writeLinkBatches(ctx context.Context, inTx txRunner, runID string, p *plan, rec *recorder) (int, error) {
 	relations := 0
 	for i := 0; i < len(p.links); i += 5000 {
 		j := min(i+5000, len(p.links))
@@ -449,10 +530,14 @@ func (s *Service) runImport(ctx context.Context, tenantID, runID string, actor e
 			}
 			return s.progress(ctx, tx, runID, Progress{Phase: "links", Done: j, Total: len(p.links)})
 		}); err != nil {
-			return err
+			return relations, err
 		}
 	}
-	// 4. Commenti.
+	return relations, nil
+}
+
+// childRows raccoglie i commenti e le ore di tutti gli elementi del piano.
+func childRows(p *plan) ([]commentRow, []worklogRow) {
 	var cs []commentRow
 	var ws []worklogRow
 	for _, pi := range p.issues {
@@ -463,6 +548,11 @@ func (s *Service) runImport(ctx context.Context, tenantID, runID string, actor e
 			ws = append(ws, worklogRow{pi, w})
 		}
 	}
+	return cs, ws
+}
+
+// writeCommentBatches scrive i commenti a lotti.
+func (s *Service) writeCommentBatches(ctx context.Context, inTx txRunner, runID string, p *plan, cs []commentRow) error {
 	for i := 0; i < len(cs); i += 2000 {
 		j := min(i+2000, len(cs))
 		if err := inTx(func(tx pgx.Tx) error {
@@ -477,7 +567,11 @@ func (s *Service) runImport(ctx context.Context, tenantID, runID string, actor e
 			return err
 		}
 	}
-	// 5. Ore: in work_logs; il costo lo calcola il modulo finance in una transazione di sistema.
+	return nil
+}
+
+// writeWorklogBatches scrive le ore a lotti e ne calcola il costo (un errore sul costo è solo un avviso).
+func (s *Service) writeWorklogBatches(ctx context.Context, tenantID string, inTx txRunner, runID string, actor engine.Actor, p *plan, ws []worklogRow) error {
 	for i := 0; i < len(ws); i += 2000 {
 		j := min(i+2000, len(ws))
 		var ids []string
@@ -497,38 +591,5 @@ func (s *Service) runImport(ctx context.Context, tenantID, runID string, actor e
 			s.log.Warn("costi delle ore importate non calcolati", "run", runID, "errore", err)
 		}
 	}
-	// 6. Allegati (solo dall'API e con l'archivio dei file).
-	atts, err := s.downloadAttachments(ctx, tenantID, runID, p, rec)
-	if err != nil {
-		return err
-	}
-	// 7. Ordine manuale, report, audit.
-	return inTx(func(tx pgx.Tx) error {
-		if err := work.FillRanks(ctx, tx, p.space.id); err != nil {
-			return err
-		}
-		rep := p.report()
-		rep.Relations = relations
-		for _, pi := range p.issues {
-			if pi.sprint >= 0 {
-				rep.Relations++
-			}
-		}
-		rep.Attachments = atts
-		rep.DurationMS = time.Since(start).Milliseconds()
-		errs := p.errors
-		if errs == nil {
-			errs = []RowError{}
-		}
-		if err := importsql.New(tx).FinishRun(ctx, importsql.FinishRunParams{ID: runID, Report: jsonb(rep), Errors: jsonb(errs),
-			RowsOk: int32(rep.Created + rep.Updated), RowsError: int32(rep.Errors),
-			Progress: jsonb(Progress{Phase: "completed", Done: len(p.issues), Total: len(p.issues)})}); err != nil {
-			return err
-		}
-		s.forgetToken(runID)
-		return audit.AppendPayload(ctx, tx, audit.Event{Action: "import.done", EntityType: "import_run", EntityID: runID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-			donePayload{Created: rep.Created, Updated: rep.Updated, Comments: rep.Comments, Worklogs: rep.Worklogs,
-				Relations: rep.Relations, Errors: rep.Errors, SpaceID: p.space.id, DurationMS: rep.DurationMS})
-	})
+	return nil
 }

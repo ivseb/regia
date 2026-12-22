@@ -124,52 +124,22 @@ func (s *Service) Save(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Pa
 		// I parametri di traduzione degli errori sono dati liberi del motore (engine.InvalidParams): restano mappe.
 		return nil, engine.InvalidParams("validation.docplan.too_many", "rows", map[string]any{"max": maxRows}, "al massimo %d righe", maxRows)
 	}
-	seen := map[string]bool{}
-	for i := range in.Rows {
-		r := &in.Rows[i]
-		if err := s.validateRow(ctx, tx, r); err != nil {
-			return nil, err
-		}
-		if seen[r.Key] {
-			return nil, engine.Duplicate("rows", "la chiave «%s» c'è due volte", r.Key)
-		}
-		seen[r.Key] = true
+	if err := s.validateRows(ctx, tx, in.Rows); err != nil {
+		return nil, err
 	}
 	before, err := s.state(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	if in.Settings != nil {
-		if in.Settings.GateMode == "" {
-			in.Settings.GateMode = GateBlock
-		}
-		if in.Settings.GateMode != GateBlock && in.Settings.GateMode != GateWarn {
-			return nil, engine.InvalidValue("gate_mode", "modalità del cancello non ammessa (block, warn)")
-		}
-		in.Settings.SpaceKey = strings.ToUpper(strings.TrimSpace(in.Settings.SpaceKey))
-		if in.Settings.SpaceKey != "" {
-			ok, err := s.kb.SpaceExists(ctx, tx, in.Settings.SpaceKey)
-			if err != nil {
-				return nil, err
-			}
-			if !ok {
-				return nil, engine.InvalidCode("validation.docplan.space", "space_key", "lo spazio di documentazione indicato non esiste")
-			}
-		}
-		if err := docplansql.New(tx).SaveSettings(ctx, docplansql.SaveSettingsParams{SpaceKey: in.Settings.SpaceKey, GateMode: in.Settings.GateMode}); err != nil {
+		if err := s.saveSettings(ctx, tx, in.Settings); err != nil {
 			return nil, err
 		}
 	}
 	q := docplansql.New(tx)
-	keys := make([]string, 0, len(in.Rows))
-	for i, r := range in.Rows {
-		// Le righe sono al più maxRows (200): l'ordinale sta in 32 bit.
-		if err := q.SaveRow(ctx, docplansql.SaveRowParams{Key: r.Key, Name: r.Name, Condition: r.Condition, PhaseName: r.Phase, AuthorRole: r.AuthorRole,
-			AuthorGroup: r.AuthorGroup, ReviewerRole: r.ReviewerRole, ApproverRole: r.ApproverRole, ApproverGroup: r.ApproverGroup, TemplateKey: r.Template,
-			Source: r.Source, Ordinal: int32(i), Archived: r.Archived}); err != nil {
-			return nil, err
-		}
-		keys = append(keys, r.Key)
+	keys, err := saveRows(ctx, q, in.Rows)
+	if err != nil {
+		return nil, err
 	}
 	archived, err := q.ArchiveMissingRows(ctx, keys)
 	if err != nil {
@@ -188,6 +158,58 @@ func (s *Service) Save(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Pa
 		return nil, err
 	}
 	return s.Config(ctx, tx, actor)
+}
+
+// validateRows controlla ogni riga del pacchetto e che le chiavi non si ripetano.
+func (s *Service) validateRows(ctx context.Context, tx pgx.Tx, rows []Row) error {
+	seen := map[string]bool{}
+	for i := range rows {
+		r := &rows[i]
+		if err := s.validateRow(ctx, tx, r); err != nil {
+			return err
+		}
+		if seen[r.Key] {
+			return engine.Duplicate("rows", "la chiave «%s» c'è due volte", r.Key)
+		}
+		seen[r.Key] = true
+	}
+	return nil
+}
+
+// saveSettings normalizza e controlla le impostazioni del pacchetto prima di scriverle.
+func (s *Service) saveSettings(ctx context.Context, tx pgx.Tx, st *Settings) error {
+	if st.GateMode == "" {
+		st.GateMode = GateBlock
+	}
+	if st.GateMode != GateBlock && st.GateMode != GateWarn {
+		return engine.InvalidValue("gate_mode", "modalità del cancello non ammessa (block, warn)")
+	}
+	st.SpaceKey = strings.ToUpper(strings.TrimSpace(st.SpaceKey))
+	if st.SpaceKey != "" {
+		ok, err := s.kb.SpaceExists(ctx, tx, st.SpaceKey)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return engine.InvalidCode("validation.docplan.space", "space_key", "lo spazio di documentazione indicato non esiste")
+		}
+	}
+	return docplansql.New(tx).SaveSettings(ctx, docplansql.SaveSettingsParams{SpaceKey: st.SpaceKey, GateMode: st.GateMode})
+}
+
+// saveRows scrive le righe nell'ordine dell'elenco e restituisce le loro chiavi.
+func saveRows(ctx context.Context, q *docplansql.Queries, rows []Row) ([]string, error) {
+	keys := make([]string, 0, len(rows))
+	for i, r := range rows {
+		// Le righe sono al più maxRows (200): l'ordinale sta in 32 bit.
+		if err := q.SaveRow(ctx, docplansql.SaveRowParams{Key: r.Key, Name: r.Name, Condition: r.Condition, PhaseName: r.Phase, AuthorRole: r.AuthorRole,
+			AuthorGroup: r.AuthorGroup, ReviewerRole: r.ReviewerRole, ApproverRole: r.ApproverRole, ApproverGroup: r.ApproverGroup, TemplateKey: r.Template,
+			Source: r.Source, Ordinal: int32(i), Archived: r.Archived}); err != nil {
+			return nil, err
+		}
+		keys = append(keys, r.Key)
+	}
+	return keys, nil
 }
 
 // configAudit è il dato registrato al salvataggio del piano.

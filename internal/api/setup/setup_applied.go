@@ -128,33 +128,13 @@ func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		return nil, err
 	}
 	for _, st := range cat.Starters {
-		info, err := s.Engine.GetProcess(ctx, tx, actor, st.Key)
-		if errors.Is(err, engine.ErrNotFound) {
-			continue
-		}
+		row, ok, err := s.appliedProcessRow(ctx, tx, actor, st.Key, carried, restored)
 		if err != nil {
 			return nil, err
 		}
-		row := setupProcess{Key: st.Key, Name: info.Name, Type: info.TypeKey, TypeName: info.TypeName, State: "modified", Archived: info.Archived, HasDraft: info.Draft != nil, Model: carried[st.Key]}
-		for _, v := range info.Versions {
-			if v.Status == "published" {
-				row.Version = v.Number
-			}
+		if ok {
+			out.Processes = append(out.Processes, row)
 		}
-		orig, err := s.originalOf(ctx, tx, actor, st.Key)
-		if err != nil {
-			return nil, err
-		}
-		switch {
-		case orig == nil:
-			row.State = "unknown"
-		case info.Current != nil && defKey(info.Current) == defKey(orig):
-			row.State = "original"
-		}
-		if at, ok := restored[st.Key]; ok {
-			row.Restored = &at
-		}
-		out.Processes = append(out.Processes, row)
 	}
 
 	if out.Catalogs, err = setup.StarterCatalogs(ctx, tx); err != nil {
@@ -164,6 +144,46 @@ func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		out.Catalogs = []setupCatalog{}
 	}
 
+	if err := appendAppliedBodies(ctx, tx, out); err != nil {
+		return nil, err
+	}
+	out.Modules, err = shared.ReadModules(ctx, tx)
+	return out, err
+}
+
+// appliedProcessRow descrive un processo di partenza e dice se è cambiato rispetto all'originale; ok è falso se il processo non esiste più.
+func (s *Server) appliedProcessRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, carried map[string]string, restored map[string]time.Time) (setupProcess, bool, error) {
+	info, err := s.Engine.GetProcess(ctx, tx, actor, key)
+	if errors.Is(err, engine.ErrNotFound) {
+		return setupProcess{}, false, nil
+	}
+	if err != nil {
+		return setupProcess{}, false, err
+	}
+	row := setupProcess{Key: key, Name: info.Name, Type: info.TypeKey, TypeName: info.TypeName, State: "modified", Archived: info.Archived, HasDraft: info.Draft != nil, Model: carried[key]}
+	for _, v := range info.Versions {
+		if v.Status == "published" {
+			row.Version = v.Number
+		}
+	}
+	orig, err := s.originalOf(ctx, tx, actor, key)
+	if err != nil {
+		return setupProcess{}, false, err
+	}
+	switch {
+	case orig == nil:
+		row.State = "unknown"
+	case info.Current != nil && defKey(info.Current) == defKey(orig):
+		row.State = "original"
+	}
+	if at, ok := restored[key]; ok {
+		row.Restored = &at
+	}
+	return row, true, nil
+}
+
+// appendAppliedBodies aggiunge gli organi che i modelli hanno creato.
+func appendAppliedBodies(ctx context.Context, tx pgx.Tx, out *setupApplied) error {
 	for _, m := range SetupCatalogItem {
 		for _, b := range m.Bodies {
 			key, name, model, err := setup.AppliedBody(ctx, tx, b.Key, []string{b.It, b.En}, m.Key)
@@ -171,13 +191,12 @@ func (s *Server) readApplied(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 				continue
 			}
 			if err != nil {
-				return nil, err
+				return err
 			}
 			out.Bodies = append(out.Bodies, setupBodyRow{Key: key, Name: name, Model: model})
 		}
 	}
-	out.Modules, err = shared.ReadModules(ctx, tx)
-	return out, err
+	return nil
 }
 
 type setupRestorePreview struct {

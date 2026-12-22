@@ -151,24 +151,9 @@ func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil || !involved {
 		return nil, err
 	}
-	// Le fasi da far avanzare dipendono dalla versione del processo: si leggono una volta per versione.
-	pairs, err := todo.RequestTypeVersions(ctx, tx, actor.MemberID)
+	phases, err := s.advancePhases(ctx, tx, actor)
 	if err != nil {
 		return nil, err
-	}
-	var phases []string
-	for _, x := range pairs {
-		var ver *string
-		if x.Version != "" {
-			ver = &x.Version
-		}
-		ph, err := s.Engine.AdvancePhasesOf(ctx, tx, x.Type, ver)
-		if err != nil {
-			return nil, err
-		}
-		for name := range ph {
-			phases = append(phases, x.Version+":"+name)
-		}
 	}
 	if len(phases) == 0 {
 		return nil, nil
@@ -200,46 +185,80 @@ func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if el == nil {
 			continue
 		}
-		kind, st, err := s.Engine.NextStep(preview, tx, actor, el)
+		it, ok, err := s.requestToAdvance(ctx, tx, preview, actor, c, el)
 		if err != nil {
 			return nil, err
 		}
-		if st == nil || (kind == engine.AdvanceResubmit && (c.From == "" || strings.EqualFold(c.From, el.State))) {
-			continue
+		if ok {
+			out = append(out, it)
 		}
-		ok, err := todo.StepIsMine(ctx, tx, actor.MemberID, el, kind, st)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			continue
-		}
-		it := todoItem{Kind: kind, ID: el.ID, Key: el.Key, Title: el.Title, State: el.State, Step: stepOf(st)}
-		if kind == engine.AdvanceStart {
-			// Il progetto nato dalla richiesta è ancora da impostare: prima quello (todo_tasks.go).
-			setup, err := todo.ProjectToSetUp(ctx, tx, el.ID)
-			if err != nil {
-				return nil, err
-			}
-			if setup != nil {
-				it.Kind, it.Step = "project_setup", nil
-				it.Context, it.ContextKey, it.ContextID = setup.Context, setup.ContextKey, setup.ContextID
-			} else if prj, err := todo.ProjectOfRequest(ctx, tx, el.ID); err != nil {
-				return nil, err
-			} else if prj != nil {
-				// L'esecuzione si avvia sul progetto: la richiesta avanza con lui, senza un secondo «Avvia».
-				it.Kind, it.Step = "project_follow", nil
-				it.Context, it.ContextKey, it.ContextID = prj.Context, prj.ContextKey, prj.ContextID
-			}
-		}
-		if kind == engine.AdvanceResubmit {
-			it.Note, it.By, it.Since = c.Comment, c.By, c.At
-		} else {
-			it.Since = c.At
-		}
-		out = append(out, it)
 	}
 	return out, nil
+}
+
+// advancePhases elenca le fasi da far avanzare, nella forma «versione:fase»; dipendono dalla versione del processo e si leggono una volta per versione.
+func (s *Server) advancePhases(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]string, error) {
+	pairs, err := todo.RequestTypeVersions(ctx, tx, actor.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	var phases []string
+	for _, x := range pairs {
+		var ver *string
+		if x.Version != "" {
+			ver = &x.Version
+		}
+		ph, err := s.Engine.AdvancePhasesOf(ctx, tx, x.Type, ver)
+		if err != nil {
+			return nil, err
+		}
+		for name := range ph {
+			phases = append(phases, x.Version+":"+name)
+		}
+	}
+	return phases, nil
+}
+
+// requestToAdvance compone la voce di una richiesta che l'attore deve far avanzare; ok è falso se la richiesta non è sua da muovere.
+func (s *Server) requestToAdvance(ctx context.Context, tx pgx.Tx, preview context.Context, actor engine.Actor, c todo.AdvanceCandidate, el *engine.Element) (todoItem, bool, error) {
+	kind, st, err := s.Engine.NextStep(preview, tx, actor, el)
+	if err != nil {
+		return todoItem{}, false, err
+	}
+	if st == nil || (kind == engine.AdvanceResubmit && (c.From == "" || strings.EqualFold(c.From, el.State))) {
+		return todoItem{}, false, nil
+	}
+	ok, err := todo.StepIsMine(ctx, tx, actor.MemberID, el, kind, st)
+	if err != nil {
+		return todoItem{}, false, err
+	}
+	if !ok {
+		return todoItem{}, false, nil
+	}
+	it := todoItem{Kind: kind, ID: el.ID, Key: el.Key, Title: el.Title, State: el.State, Step: stepOf(st)}
+	if kind == engine.AdvanceStart {
+		// Il progetto nato dalla richiesta è ancora da impostare: prima quello (todo_tasks.go).
+		setup, err := todo.ProjectToSetUp(ctx, tx, el.ID)
+		if err != nil {
+			return todoItem{}, false, err
+		}
+		if setup != nil {
+			it.Kind, it.Step = "project_setup", nil
+			it.Context, it.ContextKey, it.ContextID = setup.Context, setup.ContextKey, setup.ContextID
+		} else if prj, err := todo.ProjectOfRequest(ctx, tx, el.ID); err != nil {
+			return todoItem{}, false, err
+		} else if prj != nil {
+			// L'esecuzione si avvia sul progetto: la richiesta avanza con lui, senza un secondo «Avvia».
+			it.Kind, it.Step = "project_follow", nil
+			it.Context, it.ContextKey, it.ContextID = prj.Context, prj.ContextKey, prj.ContextID
+		}
+	}
+	if kind == engine.AdvanceResubmit {
+		it.Note, it.By, it.Since = c.Comment, c.By, c.At
+	} else {
+		it.Since = c.At
+	}
+	return it, true, nil
 }
 
 func (s *Server) todoProjects(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]todoItem, error) {
@@ -467,41 +486,11 @@ func (s *Server) todoChecks(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		out = append(out, ev...)
 	}
 	if !off["knowledge"] && s.Knowledge != nil {
-		td, err := s.Knowledge.ToDoOf(ctx, tx, actor, 150)
+		docs, err := s.documentsToReview(ctx, tx, actor)
 		if err != nil {
 			return nil, err
 		}
-		// Un documento che aspetta la mia firma è già tra le «Decisioni»: qui non si ripete.
-		decided := map[string]bool{}
-		if len(td.Review) > 0 {
-			inbox, err := s.Approvals.Inbox(ctx, tx, actor)
-			if err != nil {
-				return nil, err
-			}
-			for _, it := range inbox {
-				decided[it.ElementKey] = true
-			}
-		}
-		// Un documento che ho mandato io in approvazione e che aspetta altri sta in «In attesa di altri»: qui no.
-		if len(td.Review) > 0 && s.Approvals != nil {
-			asked, err := s.Approvals.WaitingOn(ctx, tx, actor)
-			if err != nil {
-				return nil, err
-			}
-			for _, w := range asked {
-				if !w.OnMe {
-					decided[w.ElementKey] = true
-				}
-			}
-		}
-		for _, d := range td.Review {
-			if decided[d.Key] {
-				continue
-			}
-			at := d.UpdatedAt
-			out = append(out, todoItem{Kind: "document", ID: d.Key, Key: d.Key, Title: d.Title, Context: d.SpaceName, ContextKey: d.SpaceKey, State: d.State,
-				By: d.UpdatedBy, Since: &at})
-		}
+		out = append(out, docs...)
 	}
 	biaOK, biaFallback := false, ""
 	if !off["continuity"] {
@@ -513,6 +502,47 @@ func (s *Server) todoChecks(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return nil, err
 		}
 		out = append(out, bs...)
+	}
+	return out, nil
+}
+
+// documentsToReview elenca i documenti da rivedere, senza quelli che compaiono già tra le decisioni o tra le attese di altri.
+func (s *Server) documentsToReview(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]todoItem, error) {
+	var out []todoItem
+	td, err := s.Knowledge.ToDoOf(ctx, tx, actor, 150)
+	if err != nil {
+		return nil, err
+	}
+	// Un documento che aspetta la mia firma è già tra le «Decisioni»: qui non si ripete.
+	decided := map[string]bool{}
+	if len(td.Review) > 0 {
+		inbox, err := s.Approvals.Inbox(ctx, tx, actor)
+		if err != nil {
+			return nil, err
+		}
+		for _, it := range inbox {
+			decided[it.ElementKey] = true
+		}
+	}
+	// Un documento che ho mandato io in approvazione e che aspetta altri sta in «In attesa di altri»: qui no.
+	if len(td.Review) > 0 && s.Approvals != nil {
+		asked, err := s.Approvals.WaitingOn(ctx, tx, actor)
+		if err != nil {
+			return nil, err
+		}
+		for _, w := range asked {
+			if !w.OnMe {
+				decided[w.ElementKey] = true
+			}
+		}
+	}
+	for _, d := range td.Review {
+		if decided[d.Key] {
+			continue
+		}
+		at := d.UpdatedAt
+		out = append(out, todoItem{Kind: "document", ID: d.Key, Key: d.Key, Title: d.Title, Context: d.SpaceName, ContextKey: d.SpaceKey, State: d.State,
+			By: d.UpdatedBy, Since: &at})
 	}
 	return out, nil
 }

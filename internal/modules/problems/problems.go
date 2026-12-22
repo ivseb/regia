@@ -149,96 +149,21 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, ki
 		return nil, engine.Required("ref", "indica il problema")
 	}
 	sub := &subject{extra: map[string]string{}}
+	var err error
 	switch kind {
 	case KindFinding:
-		f, err := problemsql.New(tx).FindingSubject(ctx, ref)
-		app, team, cve, sev, pkg, ver, fixed, due := f.ApplicationElementID, f.TeamID, f.Cve, f.Severity, f.Package, f.InstalledVersion, f.FixedIn, f.DueAt
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.NotFound("ref", "", "vulnerabilità inesistente")
-		}
-		if err != nil {
-			return nil, err
-		}
-		if app == nil {
-			return nil, engine.InvalidCode("validation.problems.no_application", "ref", "la vulnerabilità non ha un'applicazione")
-		}
-		sub.app = *app
-		if team != nil {
-			sub.team = *team
-		}
-		sub.label = strings.TrimSpace(cve + " · " + pkg)
-		sub.extra["cve"], sub.extra["severity"] = cve, sev
-		dueText := i18n.T(lang, "problems.none")
-		if due != nil {
-			dueText = due.Format(time.DateOnly)
-		}
-		sub.extra["due"] = dueText
-		sub.extra["fixed_in"] = fixed
-		sub.extra["package"], sub.extra["version"] = pkg, ver
+		err = resolveFinding(ctx, tx, lang, ref, sub)
 	case KindGate:
-		g, err := problemsql.New(tx).GateSubject(ctx, ref)
-		app, env, version, outcome := g.ApplicationElementID, g.Environment, g.Version, g.Outcome
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.NotFound("ref", "", "decisione inesistente")
-		}
-		if err != nil {
-			return nil, err
-		}
-		sub.app = app
-		sub.label = env + " · " + orDash(lang, version)
-		msgs, err := gateMessages(ctx, tx, ref)
-		if err != nil {
-			return nil, err
-		}
-		sub.extra["environment"], sub.extra["version"], sub.extra["outcome"] = env, version, outcome
-		sub.extra["reasons"] = strings.Join(msgs, "; ")
-		sub.extra["reasons_list"] = "- " + strings.Join(msgs, "\n- ")
+		err = resolveGate(ctx, tx, lang, ref, sub)
 	case KindRequirement:
-		el, err := s.eng.Get(ctx, tx, actor, ref)
-		if err != nil {
-			return nil, err
-		}
-		impact, err := problemsql.New(tx).RequirementImpact(ctx, el.ID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.NotFound("ref", "", "requisito inesistente")
-		}
-		if err != nil {
-			return nil, err
-		}
-		sub.label = el.Key + " · " + el.Title
-		sub.element = el.ID
-		sub.extra["key"], sub.extra["title"] = el.Key, el.Title
-		if impact != nil {
-			ia, err := problemsql.New(tx).ImpactApplication(ctx, *impact)
-			if err != nil {
-				return nil, err
-			}
-			sub.app = ia.ApplicationID
-			if ia.TeamID != nil {
-				sub.team = *ia.TeamID
-			}
-		}
+		err = s.resolveRequirement(ctx, tx, actor, ref, sub)
 	case KindAdherence:
-		el, err := s.eng.Get(ctx, tx, actor, ref)
-		if err != nil {
-			return nil, err
-		}
-		sub.app = el.ID
-		sub.label = el.Title
-		sub.extra["controls"] = strings.TrimSpace(control)
+		err = s.resolveAdherence(ctx, tx, actor, ref, control, sub)
 	default:
-		fn, ok := resolvers[kind]
-		if !ok {
-			return nil, engine.InvalidValue("kind", "tipo di problema non ammesso (%s)", strings.Join(Kinds, ", "))
-		}
-		c, err := fn(ctx, tx, actor, ref)
-		if err != nil {
-			return nil, err
-		}
-		sub.custom, sub.label, sub.app, sub.team, sub.element = c, c.Label, c.App, c.Team, c.Element
-		for k, v := range c.Extra {
-			sub.extra[k] = v
-		}
+		err = resolveCustom(ctx, tx, actor, kind, ref, sub)
+	}
+	if err != nil {
+		return nil, err
 	}
 	if sub.app != "" && sub.team == "" {
 		// L'errore si ignora: senza squadra proprietaria la proposta resta vuota.
@@ -247,6 +172,115 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, ki
 		}
 	}
 	return sub, nil
+}
+
+// resolveFinding compila il soggetto dalla vulnerabilità.
+func resolveFinding(ctx context.Context, tx pgx.Tx, lang, ref string, sub *subject) error {
+	f, err := problemsql.New(tx).FindingSubject(ctx, ref)
+	app, team, cve, sev, pkg, ver, fixed, due := f.ApplicationElementID, f.TeamID, f.Cve, f.Severity, f.Package, f.InstalledVersion, f.FixedIn, f.DueAt
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.NotFound("ref", "", "vulnerabilità inesistente")
+	}
+	if err != nil {
+		return err
+	}
+	if app == nil {
+		return engine.InvalidCode("validation.problems.no_application", "ref", "la vulnerabilità non ha un'applicazione")
+	}
+	sub.app = *app
+	if team != nil {
+		sub.team = *team
+	}
+	sub.label = strings.TrimSpace(cve + " · " + pkg)
+	sub.extra["cve"], sub.extra["severity"] = cve, sev
+	dueText := i18n.T(lang, "problems.none")
+	if due != nil {
+		dueText = due.Format(time.DateOnly)
+	}
+	sub.extra["due"] = dueText
+	sub.extra["fixed_in"] = fixed
+	sub.extra["package"], sub.extra["version"] = pkg, ver
+	return nil
+}
+
+// resolveGate compila il soggetto dalla decisione del cancello.
+func resolveGate(ctx context.Context, tx pgx.Tx, lang, ref string, sub *subject) error {
+	g, err := problemsql.New(tx).GateSubject(ctx, ref)
+	app, env, version, outcome := g.ApplicationElementID, g.Environment, g.Version, g.Outcome
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.NotFound("ref", "", "decisione inesistente")
+	}
+	if err != nil {
+		return err
+	}
+	sub.app = app
+	sub.label = env + " · " + orDash(lang, version)
+	msgs, err := gateMessages(ctx, tx, ref)
+	if err != nil {
+		return err
+	}
+	sub.extra["environment"], sub.extra["version"], sub.extra["outcome"] = env, version, outcome
+	sub.extra["reasons"] = strings.Join(msgs, "; ")
+	sub.extra["reasons_list"] = "- " + strings.Join(msgs, "\n- ")
+	return nil
+}
+
+// resolveRequirement compila il soggetto dal requisito e dall'applicazione toccata dal suo impatto.
+func (s *Service) resolveRequirement(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, sub *subject) error {
+	el, err := s.eng.Get(ctx, tx, actor, ref)
+	if err != nil {
+		return err
+	}
+	impact, err := problemsql.New(tx).RequirementImpact(ctx, el.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.NotFound("ref", "", "requisito inesistente")
+	}
+	if err != nil {
+		return err
+	}
+	sub.label = el.Key + " · " + el.Title
+	sub.element = el.ID
+	sub.extra["key"], sub.extra["title"] = el.Key, el.Title
+	if impact != nil {
+		ia, err := problemsql.New(tx).ImpactApplication(ctx, *impact)
+		if err != nil {
+			return err
+		}
+		sub.app = ia.ApplicationID
+		if ia.TeamID != nil {
+			sub.team = *ia.TeamID
+		}
+	}
+	return nil
+}
+
+// resolveAdherence compila il soggetto dall'applicazione di cui si chiede l'adesione.
+func (s *Service) resolveAdherence(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, control string, sub *subject) error {
+	el, err := s.eng.Get(ctx, tx, actor, ref)
+	if err != nil {
+		return err
+	}
+	sub.app = el.ID
+	sub.label = el.Title
+	sub.extra["controls"] = strings.TrimSpace(control)
+	return nil
+}
+
+// resolveCustom compila il soggetto con il risolutore registrato per un tipo di problema di un modulo.
+func resolveCustom(ctx context.Context, tx pgx.Tx, actor engine.Actor, kind, ref string, sub *subject) error {
+	fn, ok := resolvers[kind]
+	if !ok {
+		return engine.InvalidValue("kind", "tipo di problema non ammesso (%s)", strings.Join(Kinds, ", "))
+	}
+	c, err := fn(ctx, tx, actor, ref)
+	if err != nil {
+		return err
+	}
+	sub.custom, sub.label, sub.app, sub.team, sub.element = c, c.Label, c.App, c.Team, c.Element
+	for k, v := range c.Extra {
+		sub.extra[k] = v
+	}
+	return nil
 }
 
 func gateMessages(ctx context.Context, tx pgx.Tx, id string) ([]string, error) {
@@ -384,50 +418,13 @@ func (s *Service) CreateWork(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if teamID == "" {
 		return nil, engine.Required("team_id", "scegli il team a cui va il lavoro")
 	}
-	spaceKey, err := problemsql.New(tx).TeamSpaceKey(ctx, teamID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
-	}
+	spaceKey, err := ensureSpaceKey(ctx, tx, actor, teamID)
 	if err != nil {
 		return nil, err
 	}
-	if spaceKey == nil {
-		// Un team senza spazio di lavoro lo riceve adesso (come alla creazione di un team nuovo).
-		if _, err := work.EnsureTeamSpace(ctx, tx, actor, work.SpaceInput{TeamID: teamID}); err != nil {
-			return nil, err
-		}
-		key, err := problemsql.New(tx).TeamSpaceKeyAfterEnsure(ctx, teamID)
-		if err != nil {
-			return nil, err
-		}
-		spaceKey = &key
-	}
-	title, body, _ := compose(ctx, in.Kind, sub, app)
-	if t := strings.TrimSpace(in.Title); t != "" {
-		title = t
-	}
-	if b := strings.TrimSpace(in.Body); b != "" {
-		body = b
-	}
-	var due *time.Time
-	if d := strings.TrimSpace(in.Due); d != "" {
-		t, err := time.Parse(time.DateOnly, d)
-		if err != nil {
-			return nil, engine.DateInvalid("due", "data non valida (AAAA-MM-GG)")
-		}
-		due = &t
-	}
-	task, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: *spaceKey, TypeKey: TaskType, Title: clip.TrimmedRunes(title, 500), BodyText: clip.TrimmedRunes(body, 20000), AssigneeID: strings.TrimSpace(in.AssigneeID)})
+	task, err := s.createTask(ctx, tx, actor, in, sub, app, spaceKey)
 	if err != nil {
-		if strings.Contains(err.Error(), "foreign key") {
-			return nil, engine.InvalidCode("validation.member_not_found", "assignee_id", "membro inesistente")
-		}
 		return nil, err
-	}
-	if due != nil {
-		if err := problemsql.New(tx).SetDue(ctx, problemsql.SetDueParams{ID: task.ID, DueAt: due}); err != nil {
-			return nil, err
-		}
 	}
 	if err := s.ensureRelation(ctx, tx); err != nil {
 		return nil, err
@@ -450,6 +447,61 @@ func (s *Service) CreateWork(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	now := s.Now()
 	return &Link{ID: id, Action: "work_item", Ref: task.Key, Label: task.Title, Element: task.Key, Status: task.State, At: &now}, nil
+}
+
+// ensureSpaceKey restituisce la chiave dello spazio del team, creandolo se il team non ne ha ancora uno.
+func ensureSpaceKey(ctx context.Context, tx pgx.Tx, actor engine.Actor, teamID string) (string, error) {
+	spaceKey, err := problemsql.New(tx).TeamSpaceKey(ctx, teamID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
+	}
+	if err != nil {
+		return "", err
+	}
+	if spaceKey == nil {
+		// Un team senza spazio di lavoro lo riceve adesso (come alla creazione di un team nuovo).
+		if _, err := work.EnsureTeamSpace(ctx, tx, actor, work.SpaceInput{TeamID: teamID}); err != nil {
+			return "", err
+		}
+		key, err := problemsql.New(tx).TeamSpaceKeyAfterEnsure(ctx, teamID)
+		if err != nil {
+			return "", err
+		}
+		spaceKey = &key
+	}
+	return *spaceKey, nil
+}
+
+// createTask crea il task nello spazio del team, con titolo e testo proposti o scelti da chi chiede, e la scadenza se c'è.
+func (s *Service) createTask(ctx context.Context, tx pgx.Tx, actor engine.Actor, in WorkInput, sub *subject, app *AppRef, spaceKey string) (*engine.Element, error) {
+	title, body, _ := compose(ctx, in.Kind, sub, app)
+	if t := strings.TrimSpace(in.Title); t != "" {
+		title = t
+	}
+	if b := strings.TrimSpace(in.Body); b != "" {
+		body = b
+	}
+	var due *time.Time
+	if d := strings.TrimSpace(in.Due); d != "" {
+		t, err := time.Parse(time.DateOnly, d)
+		if err != nil {
+			return nil, engine.DateInvalid("due", "data non valida (AAAA-MM-GG)")
+		}
+		due = &t
+	}
+	task, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: spaceKey, TypeKey: TaskType, Title: clip.TrimmedRunes(title, 500), BodyText: clip.TrimmedRunes(body, 20000), AssigneeID: strings.TrimSpace(in.AssigneeID)})
+	if err != nil {
+		if strings.Contains(err.Error(), "foreign key") {
+			return nil, engine.InvalidCode("validation.member_not_found", "assignee_id", "membro inesistente")
+		}
+		return nil, err
+	}
+	if due != nil {
+		if err := problemsql.New(tx).SetDue(ctx, problemsql.SetDueParams{ID: task.ID, DueAt: due}); err != nil {
+			return nil, err
+		}
+	}
+	return task, nil
 }
 
 // LinkInput registra un collegamento già creato altrove (la pull request di adozione).

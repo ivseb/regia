@@ -347,40 +347,14 @@ func (s *Service) Book(ctx context.Context, tx pgx.Tx, actor engine.Actor, meeti
 		return nil, engine.ErrNotFound
 	}
 	q := govsql.New(tx)
-	win, err := q.LockMeetingForBooking(ctx, meetingID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, engine.ErrNotFound
-	}
+	win, err := lockBookableWindow(ctx, q, meetingID)
 	if err != nil {
 		return nil, err
 	}
-	bodyID, bodyName, bookable, capacity, status, at := win.BodyID, win.Name, win.Bookable, win.Capacity, win.Status, win.ScheduledAt
-	if !bookable || capacity == nil {
-		return nil, engine.InvalidCode("validation.agenda.not_bookable", "meeting", "questa seduta non è una finestra prenotabile")
-	}
-	if status != Planned && status != Convened {
-		return nil, engine.InvalidParams("validation.agenda.window_closed", "meeting", map[string]any{"status": StatusNames[status]}, "la finestra è %s: non si prenota più", StatusNames[status])
-	}
-	if at.Before(time.Now()) {
-		return nil, engine.InvalidCode("validation.agenda.window_past", "meeting", "la finestra è già passata: scegline una futura")
-	}
-	if strings.TrimSpace(in.Element) == "" {
-		return nil, engine.Required("element", "scegli l'iniziativa da portare all'organo")
-	}
-	el, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(in.Element))
+	bodyID, bodyName, at := win.BodyID, win.Name, win.ScheduledAt
+	el, err := s.bookableElement(ctx, tx, actor, in.Element)
 	if err != nil {
-		if errors.Is(err, engine.ErrNotFound) {
-			return nil, engine.NotFound("element", "element", "iniziativa inesistente")
-		}
 		return nil, err
-	}
-	if !slices.Contains(BookableTypes, el.TypeKey) {
-		return nil, engine.InvalidParams("validation.agenda.element_type", "element", map[string]any{"type": el.TypeName}, "un elemento di tipo «%s» non si prenota: servono un progetto, una richiesta o un work package", el.TypeName)
-	}
-	if ok, err := canBook(ctx, tx, actor, el); err != nil {
-		return nil, err
-	} else if !ok {
-		return nil, engine.ErrForbidden
 	}
 	note := strings.TrimSpace(in.Note)
 	if len([]rune(note)) > 2000 {
@@ -390,32 +364,9 @@ func (s *Service) Book(ctx context.Context, tx pgx.Tx, actor engine.Actor, meeti
 	if err != nil {
 		return nil, err
 	}
-	booked, err := q.CountActiveBookings(ctx, meetingID)
+	existing, err := checkBookingRoom(ctx, q, meetingID, el, win)
 	if err != nil {
 		return nil, err
-	}
-	var existing *string
-	var existingStatus string
-	prev, err := q.ExistingBooking(ctx, govsql.ExistingBookingParams{MeetingID: meetingID, ElementID: el.ID})
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, err
-	}
-	if err == nil {
-		existing, existingStatus = &prev.ID, prev.Status
-	}
-	if existing != nil && existingStatus != BookingCancelled {
-		return nil, engine.InvalidParams("validation.agenda.already_booked", "element", map[string]any{"key": el.Key}, "%s è già prenotato in questa finestra", el.Key)
-	}
-	// Una sola prenotazione aperta per organo: chi ha già una finestra non ancora tenuta non ne prende un'altra.
-	other, err := q.HasOtherOpenBooking(ctx, govsql.HasOtherOpenBookingParams{ElementID: el.ID, BodyID: bodyID, MeetingID: meetingID})
-	if err != nil {
-		return nil, err
-	}
-	if other {
-		return nil, engine.InvalidParams("validation.agenda.already_booked", "element", map[string]any{"key": el.Key}, "%s è già prenotato in una finestra di %s", el.Key, bodyName)
-	}
-	if int(booked) >= int(*capacity) {
-		return nil, engine.InvalidParams("validation.agenda.window_full", "meeting", map[string]any{"capacity": *capacity}, "la finestra è piena: %d iniziative su %d", booked, *capacity)
 	}
 	var id string
 	if existing != nil {
@@ -428,19 +379,8 @@ func (s *Service) Book(ctx context.Context, tx pgx.Tx, actor engine.Actor, meeti
 	if err != nil {
 		return nil, err
 	}
-	// Il punto: se c'è già (iscritto da Regia o dal segretario) la prenotazione si aggancia, altrimenti lo crea.
-	item, err := q.ItemProposal(ctx, govsql.ItemProposalParams{MeetingID: meetingID, ElementID: el.ID})
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		if err := s.addItem(ctx, tx, actor, meetingID, bodyName, at, el.ID, false, PurposeDecision); err != nil {
-			return nil, err
-		}
-	case err != nil:
+	if err := s.attachBookingToAgenda(ctx, tx, q, actor, meetingID, bodyName, at, el.ID); err != nil {
 		return nil, err
-	case item.Proposed && item.Purpose == PurposeDecision:
-		if err := q.ConfirmItem(ctx, govsql.ConfirmItemParams{MeetingID: meetingID, ElementID: el.ID}); err != nil {
-			return nil, err
-		}
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "booking", "book",
 		meetingFact{MeetingID: meetingID, Body: bodyName, ScheduledAt: at}, nil); err != nil {
@@ -460,6 +400,96 @@ func (s *Service) Book(ctx context.Context, tx pgx.Tx, actor engine.Actor, meeti
 		}
 	}
 	return s.oneBooking(ctx, tx, actor, id)
+}
+
+// lockBookableWindow blocca la seduta e garantisce che sia una finestra prenotabile, aperta e futura.
+func lockBookableWindow(ctx context.Context, q *govsql.Queries, meetingID string) (govsql.LockMeetingForBookingRow, error) {
+	win, err := q.LockMeetingForBooking(ctx, meetingID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return win, engine.ErrNotFound
+	}
+	if err != nil {
+		return win, err
+	}
+	if !win.Bookable || win.Capacity == nil {
+		return win, engine.InvalidCode("validation.agenda.not_bookable", "meeting", "questa seduta non è una finestra prenotabile")
+	}
+	if win.Status != Planned && win.Status != Convened {
+		return win, engine.InvalidParams("validation.agenda.window_closed", "meeting", map[string]any{"status": StatusNames[win.Status]}, "la finestra è %s: non si prenota più", StatusNames[win.Status])
+	}
+	if win.ScheduledAt.Before(time.Now()) {
+		return win, engine.InvalidCode("validation.agenda.window_past", "meeting", "la finestra è già passata: scegline una futura")
+	}
+	return win, nil
+}
+
+// bookableElement carica l'elemento indicato e verifica che sia di un tipo prenotabile e che l'attore possa portarlo all'organo.
+func (s *Service) bookableElement(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, error) {
+	if strings.TrimSpace(ref) == "" {
+		return nil, engine.Required("element", "scegli l'iniziativa da portare all'organo")
+	}
+	el, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(ref))
+	if err != nil {
+		if errors.Is(err, engine.ErrNotFound) {
+			return nil, engine.NotFound("element", "element", "iniziativa inesistente")
+		}
+		return nil, err
+	}
+	if !slices.Contains(BookableTypes, el.TypeKey) {
+		return nil, engine.InvalidParams("validation.agenda.element_type", "element", map[string]any{"type": el.TypeName}, "un elemento di tipo «%s» non si prenota: servono un progetto, una richiesta o un work package", el.TypeName)
+	}
+	if ok, err := canBook(ctx, tx, actor, el); err != nil {
+		return nil, err
+	} else if !ok {
+		return nil, engine.ErrForbidden
+	}
+	return el, nil
+}
+
+// checkBookingRoom verifica doppie prenotazioni e capienza; restituisce l'eventuale prenotazione annullata da riaprire.
+func checkBookingRoom(ctx context.Context, q *govsql.Queries, meetingID string, el *engine.Element, win govsql.LockMeetingForBookingRow) (*string, error) {
+	booked, err := q.CountActiveBookings(ctx, meetingID)
+	if err != nil {
+		return nil, err
+	}
+	var existing *string
+	var existingStatus string
+	prev, err := q.ExistingBooking(ctx, govsql.ExistingBookingParams{MeetingID: meetingID, ElementID: el.ID})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	if err == nil {
+		existing, existingStatus = &prev.ID, prev.Status
+	}
+	if existing != nil && existingStatus != BookingCancelled {
+		return nil, engine.InvalidParams("validation.agenda.already_booked", "element", map[string]any{"key": el.Key}, "%s è già prenotato in questa finestra", el.Key)
+	}
+	// Una sola prenotazione aperta per organo: chi ha già una finestra non ancora tenuta non ne prende un'altra.
+	other, err := q.HasOtherOpenBooking(ctx, govsql.HasOtherOpenBookingParams{ElementID: el.ID, BodyID: win.BodyID, MeetingID: meetingID})
+	if err != nil {
+		return nil, err
+	}
+	if other {
+		return nil, engine.InvalidParams("validation.agenda.already_booked", "element", map[string]any{"key": el.Key}, "%s è già prenotato in una finestra di %s", el.Key, win.Name)
+	}
+	if int(booked) >= int(*win.Capacity) {
+		return nil, engine.InvalidParams("validation.agenda.window_full", "meeting", map[string]any{"capacity": *win.Capacity}, "la finestra è piena: %d iniziative su %d", booked, *win.Capacity)
+	}
+	return existing, nil
+}
+
+// attachBookingToAgenda aggancia la prenotazione al punto già iscritto (da Regia o dal segretario), altrimenti lo crea.
+func (s *Service) attachBookingToAgenda(ctx context.Context, tx pgx.Tx, q *govsql.Queries, actor engine.Actor, meetingID, bodyName string, at time.Time, elementID string) error {
+	item, err := q.ItemProposal(ctx, govsql.ItemProposalParams{MeetingID: meetingID, ElementID: elementID})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return s.addItem(ctx, tx, actor, meetingID, bodyName, at, elementID, false, PurposeDecision)
+	case err != nil:
+		return err
+	case item.Proposed && item.Purpose == PurposeDecision:
+		return q.ConfirmItem(ctx, govsql.ConfirmItemParams{MeetingID: meetingID, ElementID: elementID})
+	}
+	return nil
 }
 
 // meetingFact è il fatto che compare nella storia dell'elemento prenotato, annullato o tolto dall'ordine del giorno.
@@ -582,19 +612,8 @@ func (s *Service) CancelBooking(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, engine.TooLong("reason", 500, "motivazione troppo lunga")
 	}
 	mine := bookedBy != nil && *bookedBy == actor.MemberID
-	officer := (chair != nil && *chair == actor.MemberID) || (secretary != nil && *secretary == actor.MemberID)
-	allowed := mine || officer || actor.Has(rbac.PortfolioAdmin) || engine.ActsAsAdmin(actor)
-	if !allowed {
-		el, err := s.eng.Get(ctx, tx, actor, elID)
-		if err != nil {
-			return nil, err
-		}
-		if allowed, err = canBook(ctx, tx, actor, el); err != nil {
-			return nil, err
-		}
-	}
-	if !allowed {
-		return nil, engine.ErrForbidden
+	if err := s.requireCancelRight(ctx, tx, actor, mine, elID, chair, secretary); err != nil {
+		return nil, err
 	}
 	if status != BookingBooked || (mStatus != Planned && mStatus != Convened) {
 		return nil, engine.InvalidCode("validation.agenda.booking_locked", "booking", "la prenotazione non si annulla più: la seduta si è già tenuta")
@@ -614,17 +633,40 @@ func (s *Service) CancelBooking(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}{meetingID, elID}); err != nil {
 		return nil, err
 	}
-	// Avvisa l'altra parte: chi ha prenotato se annulla un altro, altrimenti presidente e segretario.
+	if err := s.notifyCancelled(ctx, tx, actor, mine, bookedBy, bodyID, elID, meetingID, body, at, reason); err != nil {
+		return nil, err
+	}
+	return s.oneBooking(ctx, tx, actor, bookingID)
+}
+
+// requireCancelRight lascia annullare a chi ha prenotato, ai responsabili dell'organo, al governo e a chi può portare l'elemento.
+func (s *Service) requireCancelRight(ctx context.Context, tx pgx.Tx, actor engine.Actor, mine bool, elID string, chair, secretary *string) error {
+	officer := (chair != nil && *chair == actor.MemberID) || (secretary != nil && *secretary == actor.MemberID)
+	allowed := mine || officer || actor.Has(rbac.PortfolioAdmin) || engine.ActsAsAdmin(actor)
+	if !allowed {
+		el, err := s.eng.Get(ctx, tx, actor, elID)
+		if err != nil {
+			return err
+		}
+		if allowed, err = canBook(ctx, tx, actor, el); err != nil {
+			return err
+		}
+	}
+	if !allowed {
+		return engine.ErrForbidden
+	}
+	return nil
+}
+
+// notifyCancelled avvisa l'altra parte: chi ha prenotato se annulla un altro, altrimenti presidente e segretario.
+func (s *Service) notifyCancelled(ctx context.Context, tx pgx.Tx, actor engine.Actor, mine bool, bookedBy *string, bodyID, elID, meetingID, body string, at time.Time, reason string) error {
 	who := []string{}
 	if mine {
 		who, _ = officerIDs(ctx, tx, bodyID)
 	} else if bookedBy != nil {
 		who = []string{*bookedBy}
 	}
-	if err := s.notifyBooking(ctx, tx, actor, elID, "booking_cancelled", who, meetingID, body, at, reason); err != nil {
-		return nil, err
-	}
-	return s.oneBooking(ctx, tx, actor, bookingID)
+	return s.notifyBooking(ctx, tx, actor, elID, "booking_cancelled", who, meetingID, body, at, reason)
 }
 
 // bookingsOnStatus: le prenotazioni seguono lo stato della seduta. Convocata o svolta: i punti prenotati

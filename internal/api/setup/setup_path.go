@@ -92,18 +92,84 @@ func (s *Server) computePath(ctx context.Context, tx pgx.Tx, tenantID string) (*
 	}
 	out := &pathState{Tappe: []stagePath{}, Model: av.Model, Closed: av.Closed}
 
-	// 1. Organizzazione e persone.
-	people, err := setup.StandardMembers(ctx, tx)
+	t1, members, err := pathPeopleStage(ctx, tx, av)
 	if err != nil {
 		return nil, err
+	}
+	out.Tappe = append(out.Tappe, t1)
+
+	t2, teams, err := pathTeamStage(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	out.Tappe = append(out.Tappe, t2)
+
+	// Mappa dei processi: serve a processi, valutazioni e approvazioni (incoerenze tra regole e configurazione).
+	mp, err := processmaphttp.LoadMap(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	refs := mapReferences{referenced: map[string]bool{}}
+	for _, p := range mp.Processes {
+		for _, ph := range p.Phases {
+			for _, it := range ph.Items {
+				refs.note(it.Kind, it.Key, it.Missing)
+			}
+		}
+	}
+
+	t3, err := pathProcessStage(ctx, tx, len(mp.Processes), len(mp.Unpublished), av, off)
+	if err != nil {
+		return nil, err
+	}
+	out.Tappe = append(out.Tappe, t3)
+
+	t4, err := pathAssessmentStage(ctx, tx, refs, off)
+	if err != nil {
+		return nil, err
+	}
+	out.Tappe = append(out.Tappe, t4)
+
+	t5, err := pathSpaceStage(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	out.Tappe = append(out.Tappe, t5)
+
+	t6, err := pathModuleStage(ctx, tx, av, off)
+	if err != nil {
+		return nil, err
+	}
+	out.Tappe = append(out.Tappe, t6)
+
+	for _, t := range out.Tappe {
+		if t.Optional || t.NotNeeded {
+			continue
+		}
+		out.Total++
+		if t.Status == "done" {
+			out.Done++
+		} else if out.Next == "" {
+			out.Next = t.Key
+		}
+	}
+	out.Fresh = members <= 1 && teams == 0 && av.Model == ""
+	return out, nil
+}
+
+// pathPeopleStage calcola la tappa «Organizzazione e persone»; restituisce anche persone più inviti, che servono a stabilire se l'organizzazione è appena nata.
+func pathPeopleStage(ctx context.Context, tx pgx.Tx, av *setupState) (stagePath, int, error) {
+	people, err := setup.StandardMembers(ctx, tx)
+	if err != nil {
+		return stagePath{}, 0, err
 	}
 	invited, err := setup.Invitations(ctx, tx)
 	if err != nil {
-		return nil, err
+		return stagePath{}, 0, err
 	}
 	units, err := setup.OrgUnits(ctx, tx)
 	if err != nil {
-		return nil, err
+		return stagePath{}, 0, err
 	}
 	t1 := stagePath{Key: "people", Counts: map[string]int{"people": people, "invited": invited, "units": units},
 		Issues: keepIssues(issuePath{Code: "uncovered_roles", Count: av.RoleGaps})}
@@ -117,96 +183,98 @@ func (s *Server) computePath(ctx context.Context, tx pgx.Tx, tenantID string) (*
 	default:
 		t1.Status = "todo"
 	}
-	out.Tappe = append(out.Tappe, t1)
+	return t1, people + invited, nil
+}
 
-	// 2. Team.
+// pathTeamStage calcola la tappa «Team»; restituisce anche il numero di team attivi.
+func pathTeamStage(ctx context.Context, tx pgx.Tx) (stagePath, int, error) {
 	teams, err := setup.ActiveTeams(ctx, tx)
 	if err != nil {
-		return nil, err
+		return stagePath{}, 0, err
 	}
 	noMembers, err := setup.TeamsWithoutMembers(ctx, tx)
 	if err != nil {
-		return nil, err
+		return stagePath{}, 0, err
 	}
 	noSpace, err := setup.TeamsWithoutSpace(ctx, tx)
 	if err != nil {
-		return nil, err
+		return stagePath{}, 0, err
 	}
 	t2 := stagePath{Key: "team", Counts: map[string]int{"teams": teams},
 		Issues: keepIssues(issuePath{"team_without_members", noMembers}, issuePath{"team_without_space", noSpace})}
 	t2.Status = statusFor(teams, t2.Issues)
-	out.Tappe = append(out.Tappe, t2)
+	return t2, teams, nil
+}
 
-	// Mappa dei processi: serve a processi, valutazioni e approvazioni (incoerenze tra regole e configurazione).
-	mp, err := processmaphttp.LoadMap(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
-	referenced := map[string]bool{}
-	missingReview, missingApproval := 0, 0
-	for _, p := range mp.Processes {
-		for _, ph := range p.Phases {
-			for _, it := range ph.Items {
-				switch it.Kind {
-				case "review":
-					referenced[it.Key] = true
-					if it.Missing {
-						missingReview++
-					}
-				case "approval":
-					if it.Missing {
-						missingApproval++
-					}
-				}
-			}
+// mapReferences riassume ciò che la mappa dei processi dice delle valutazioni e delle approvazioni.
+type mapReferences struct {
+	referenced      map[string]bool
+	missingReview   int
+	missingApproval int
+}
+
+// note conta una voce della mappa dei processi tra quelle richiamate o mancanti.
+func (r *mapReferences) note(kind, key string, missing bool) {
+	switch kind {
+	case "review":
+		r.referenced[key] = true
+		if missing {
+			r.missingReview++
+		}
+	case "approval":
+		if missing {
+			r.missingApproval++
 		}
 	}
+}
 
-	// 3. Tipi di richiesta e processi.
-	published := len(mp.Processes)
+// pathProcessStage calcola la tappa «Tipi di richiesta e processi».
+func pathProcessStage(ctx context.Context, tx pgx.Tx, published, unpublished int, av *setupState, off map[string]bool) (stagePath, error) {
 	custom, err := setup.PublishedVersionsAfterFirst(ctx, tx)
 	if err != nil {
-		return nil, err
+		return stagePath{}, err
 	}
 	types, err := setup.ElementTypes(ctx, tx)
 	if err != nil {
-		return nil, err
+		return stagePath{}, err
 	}
 	t3 := stagePath{Key: "processes", NotNeeded: off["demand"],
 		Counts: map[string]int{"processes": published, "types": types, "custom": custom},
-		Issues: keepIssues(issuePath{"process_not_published", len(mp.Unpublished)})}
+		Issues: keepIssues(issuePath{"process_not_published", unpublished})}
 	t3.Status = statusFor(published, t3.Issues)
 	if t3.Status == "done" && custom == 0 && av.Model == "" {
 		// Solo i processi di partenza: vanno bene, ma non sono stati ancora adattati.
 		t3.Status = "partial"
 		t3.Issues = append(t3.Issues, issuePath{"starter_process", published})
 	}
-	out.Tappe = append(out.Tappe, t3)
+	return t3, nil
+}
 
-	// 4. Valutazioni e approvazioni.
+// pathAssessmentStage calcola la tappa «Valutazioni e approvazioni».
+func pathAssessmentStage(ctx context.Context, tx pgx.Tx, refs mapReferences, off map[string]bool) (stagePath, error) {
 	rteams, err := setup.ActiveReviewTeams(ctx, tx)
 	if err != nil {
-		return nil, err
+		return stagePath{}, err
 	}
 	rtypes, err := setup.ActiveReviewTypes(ctx, tx)
 	if err != nil {
-		return nil, err
+		return stagePath{}, err
 	}
 	policies, err := setup.ActivePolicies(ctx, tx)
 	if err != nil {
-		return nil, err
+		return stagePath{}, err
 	}
 	emptyTeams, err := setup.ReviewTeamsWithoutMembers(ctx, tx)
 	if err != nil {
-		return nil, err
+		return stagePath{}, err
 	}
 	keys, err := setup.RequestReviewTypeKeys(ctx, tx)
 	if err != nil {
-		return nil, err
+		return stagePath{}, err
 	}
 	unused := 0
 	for _, k := range keys {
-		if !referenced[k] {
+		if !refs.referenced[k] {
 			unused++
 		}
 	}
@@ -214,36 +282,40 @@ func (s *Server) computePath(ctx context.Context, tx pgx.Tx, tenantID string) (*
 		Counts: map[string]int{"review_teams": rteams, "review_types": rtypes, "policies": policies},
 		Issues: keepIssues(issuePath{"assessment_team_without_members", emptyTeams},
 			issuePath{"assessment_without_rule", unused},
-			issuePath{"missing_assessment_rule", missingReview},
-			issuePath{"approval_without_policy", missingApproval})}
+			issuePath{"missing_assessment_rule", refs.missingReview},
+			issuePath{"approval_without_policy", refs.missingApproval})}
 	t4.Status = statusFor(rtypes+policies, t4.Issues)
 	if t4.Status == "todo" && rteams > 0 {
 		t4.Status = "partial"
 	}
-	out.Tappe = append(out.Tappe, t4)
+	return t4, nil
+}
 
-	// 5. Spazi di lavoro.
+// pathSpaceStage calcola la tappa «Spazi di lavoro».
+func pathSpaceStage(ctx context.Context, tx pgx.Tx) (stagePath, error) {
 	spaces, err := setup.ActiveSpaces(ctx, tx)
 	if err != nil {
-		return nil, err
+		return stagePath{}, err
 	}
 	// Due cose diverse, ognuna con la sua pagina: gli spazi di documentazione senza
 	// responsabile si sistemano in «Documenti»; gli spazi di consegna dei team prendono il referente del team,
 	// che si sceglie nella pagina dei team. Gli altri spazi (portafoglio, conformità…) nascono con un responsabile.
 	noLead, err := setup.KnowledgeSpacesWithoutLead(ctx, tx)
 	if err != nil {
-		return nil, err
+		return stagePath{}, err
 	}
 	noContact, err := setup.DeliveryTeamsWithoutLead(ctx, tx)
 	if err != nil {
-		return nil, err
+		return stagePath{}, err
 	}
 	t5 := stagePath{Key: "spaces", Counts: map[string]int{"spaces": spaces},
 		Issues: keepIssues(issuePath{"space_without_owner", noLead}, issuePath{"team_space_without_contact", noContact})}
 	t5.Status = statusFor(spaces, t5.Issues)
-	out.Tappe = append(out.Tappe, t5)
+	return t5, nil
+}
 
-	// 6. Moduli facoltativi: non contano nel progresso, ma si vede cosa è acceso.
+// pathModuleStage calcola la tappa dei moduli facoltativi: non conta nel progresso, ma mostra cosa è acceso.
+func pathModuleStage(ctx context.Context, tx pgx.Tx, av *setupState, off map[string]bool) (stagePath, error) {
 	t6 := stagePath{Key: "modules", Optional: true, Counts: map[string]int{}, Issues: []issuePath{}, Modules: []pathModule{}}
 	on := 0
 	for _, m := range shared.ModuleDefs {
@@ -259,28 +331,14 @@ func (s *Server) computePath(ctx context.Context, tx pgx.Tx, tenantID string) (*
 	t6.Counts["enabled"], t6.Counts["total"] = on, len(t6.Modules)
 	configured, err := setup.ModuleRows(ctx, tx)
 	if err != nil {
-		return nil, err
+		return stagePath{}, err
 	}
 	if configured > 0 || av.Model != "" {
 		t6.Status = "done"
 	} else {
 		t6.Status = "todo"
 	}
-	out.Tappe = append(out.Tappe, t6)
-
-	for _, t := range out.Tappe {
-		if t.Optional || t.NotNeeded {
-			continue
-		}
-		out.Total++
-		if t.Status == "done" {
-			out.Done++
-		} else if out.Next == "" {
-			out.Next = t.Key
-		}
-	}
-	out.Fresh = people+invited <= 1 && teams == 0 && av.Model == ""
-	return out, nil
+	return t6, nil
 }
 
 func (s *Server) setupPath(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

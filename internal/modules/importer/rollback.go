@@ -87,24 +87,8 @@ func (s *Service) rollback(ctx context.Context, tenantID, runID string, actor en
 	inTx := func(fn func(tx pgx.Tx) error) error { return s.db.InTenant(ctx, tenantID, db.TenantOpts{}, fn) }
 	var candidates []string
 	if err := inTx(func(tx pgx.Tx) error {
-		// Elementi creati da questo import: si tengono quelli cambiati dopo.
-		q := importsql.New(tx)
-		rows, err := q.ListRollbackCandidates(ctx, runID)
-		if err != nil {
-			return err
-		}
-		for _, r := range rows {
-			switch r.Why {
-			case "updated":
-				rep.KeptUpdated++
-			case "modified":
-				rep.KeptModified++
-			default:
-				candidates = append(candidates, r.TargetID)
-			}
-		}
-		n, err := q.CountRewrittenElements(ctx, runID)
-		rep.NotReverted = int(n)
+		var err error
+		candidates, err = collectRollbackCandidates(ctx, tx, runID, rep)
 		return err
 	}); err != nil {
 		return err
@@ -127,65 +111,102 @@ func (s *Service) rollback(ctx context.Context, tenantID, runID string, actor en
 		}
 	}
 	return inTx(func(tx pgx.Tx) error {
-		// Commenti, ore e relazioni dell'import sugli elementi che restano, tranne quelli degli
-		// elementi riscritti da un import successivo (che ne ha preso il posto).
-		q := importsql.New(tx)
-		n, err := q.DeleteImportedComments(ctx, runID)
-		if err != nil {
-			return err
-		}
-		rep.Comments = int(n)
-		if n, err = q.DeleteImportedWorkLogs(ctx, runID); err != nil {
-			return err
-		}
-		rep.Worklogs = int(n)
-		if n, err = q.DeleteImportedRelations(ctx, runID); err != nil {
-			return err
-		}
-		rep.Relations = int(n)
-		if err := q.RemoveImportedAttachments(ctx, runID); err != nil {
-			return err
-		}
-		// Le chiavi d'origine degli oggetti che non ci sono più.
-		if err := q.DeleteOrphanOrigins(ctx, runID); err != nil {
-			return err
-		}
-		// Oggetti di configurazione creati dall'import, se nessuno li usa.
-		objs, err := q.ListCreatedConfiguration(ctx, runID)
-		if err != nil {
-			return err
-		}
-		for _, o := range objs {
-			ok, err := deleteIfUnused(ctx, tx, o.Kind, o.TargetID)
-			if err != nil {
-				return err
-			}
-			if ok {
-				switch o.Kind {
-				case "field":
-					rep.Fields++
-				case "option":
-					rep.Options++
-				case "space":
-					rep.SpaceDeleted = true
-				}
-			}
-		}
-		var report Report
-		raw, err := q.GetRunReport(ctx, runID)
-		if err != nil {
-			return err
-		}
-		_ = json.Unmarshal(raw, &report)
-		report.Rollback = rep
-		if err := q.FinishRollback(ctx, importsql.FinishRollbackParams{ID: runID, Report: jsonb(report),
-			Progress: jsonb(Progress{Phase: "rolled_back", Done: len(candidates), Total: len(candidates)})}); err != nil {
-			return err
-		}
-		return audit.AppendPayload(ctx, tx, audit.Event{Action: "import.rollback", EntityType: "import_run", EntityID: runID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-			rollbackPayload{Deleted: rep.Deleted, Kept: rep.Kept, Comments: rep.Comments, Worklogs: rep.Worklogs})
+		return finishRollback(ctx, tx, runID, actor, rep, len(candidates))
 	})
+}
+
+// collectRollbackCandidates separa gli elementi da eliminare da quelli che si tengono perché cambiati dopo l'import.
+func collectRollbackCandidates(ctx context.Context, tx pgx.Tx, runID string, rep *RollbackReport) ([]string, error) {
+	var candidates []string
+	// Elementi creati da questo import: si tengono quelli cambiati dopo.
+	q := importsql.New(tx)
+	rows, err := q.ListRollbackCandidates(ctx, runID)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		switch r.Why {
+		case "updated":
+			rep.KeptUpdated++
+		case "modified":
+			rep.KeptModified++
+		default:
+			candidates = append(candidates, r.TargetID)
+		}
+	}
+	n, err := q.CountRewrittenElements(ctx, runID)
+	rep.NotReverted = int(n)
+	return candidates, err
+}
+
+// finishRollback toglie commenti, ore, relazioni e configurazione dell'import e chiude la corsa nel registro.
+func finishRollback(ctx context.Context, tx pgx.Tx, runID string, actor engine.Actor, rep *RollbackReport, total int) error {
+	// Commenti, ore e relazioni dell'import sugli elementi che restano, tranne quelli degli
+	// elementi riscritti da un import successivo (che ne ha preso il posto).
+	q := importsql.New(tx)
+	n, err := q.DeleteImportedComments(ctx, runID)
+	if err != nil {
+		return err
+	}
+	rep.Comments = int(n)
+	if n, err = q.DeleteImportedWorkLogs(ctx, runID); err != nil {
+		return err
+	}
+	rep.Worklogs = int(n)
+	if n, err = q.DeleteImportedRelations(ctx, runID); err != nil {
+		return err
+	}
+	rep.Relations = int(n)
+	if err := q.RemoveImportedAttachments(ctx, runID); err != nil {
+		return err
+	}
+	// Le chiavi d'origine degli oggetti che non ci sono più.
+	if err := q.DeleteOrphanOrigins(ctx, runID); err != nil {
+		return err
+	}
+	if err := dropCreatedConfiguration(ctx, tx, q, runID, rep); err != nil {
+		return err
+	}
+	var report Report
+	raw, err := q.GetRunReport(ctx, runID)
+	if err != nil {
+		return err
+	}
+	_ = json.Unmarshal(raw, &report)
+	report.Rollback = rep
+	if err := q.FinishRollback(ctx, importsql.FinishRollbackParams{ID: runID, Report: jsonb(report),
+		Progress: jsonb(Progress{Phase: "rolled_back", Done: total, Total: total})}); err != nil {
+		return err
+	}
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "import.rollback", EntityType: "import_run", EntityID: runID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		rollbackPayload{Deleted: rep.Deleted, Kept: rep.Kept, Comments: rep.Comments, Worklogs: rep.Worklogs})
+}
+
+// dropCreatedConfiguration elimina gli oggetti di configurazione creati dall'import, se nessuno li usa.
+func dropCreatedConfiguration(ctx context.Context, tx pgx.Tx, q *importsql.Queries, runID string, rep *RollbackReport) error {
+	// Oggetti di configurazione creati dall'import, se nessuno li usa.
+	objs, err := q.ListCreatedConfiguration(ctx, runID)
+	if err != nil {
+		return err
+	}
+	for _, o := range objs {
+		ok, err := deleteIfUnused(ctx, tx, o.Kind, o.TargetID)
+		if err != nil {
+			return err
+		}
+		if ok {
+			switch o.Kind {
+			case "field":
+				rep.Fields++
+			case "option":
+				rep.Options++
+			case "space":
+				rep.SpaceDeleted = true
+			}
+		}
+	}
+	return nil
 }
 
 // deleteElements elimina gli elementi (con valori, commenti, relazioni e ore). Se un vincolo

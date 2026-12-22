@@ -81,28 +81,9 @@ func (s *Service) ImportApplications(ctx context.Context, tx pgx.Tx, actor engin
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden
 	}
-	data = strings.TrimPrefix(data, "\ufeff") // BOM di Excel
-	first, _, _ := strings.Cut(data, "\n")
-	r := csv.NewReader(strings.NewReader(data))
-	if strings.Count(first, ";") > strings.Count(first, ",") {
-		r.Comma = ';'
-	}
-	r.FieldsPerRecord = -1
-	r.TrimLeadingSpace = true
-	header, err := r.Read()
+	r, cols, err := openImportCSV(data)
 	if err != nil {
-		return nil, engine.InvalidParams("validation.architecture.csv_unreadable", "csv", map[string]any{"detail": err}, "file vuoto o non leggibile: %v", err)
-	}
-	cols := map[string]int{}
-	for i, h := range header {
-		key, ok := headerAliases[strings.ToLower(strings.TrimSpace(h))]
-		if !ok {
-			return nil, engine.InvalidValue("csv", "colonna %q non riconosciuta (codice, nome, descrizione, criticita, funzione_critica, classificazione_dati, hosting, rto_minuti, rpo_minuti, team, asset, origine)", h)
-		}
-		cols[key] = i
-	}
-	if _, ok := cols["name"]; !ok {
-		return nil, engine.Required("csv", "manca la colonna \"nome\"")
+		return nil, err
 	}
 	rep := &ImportReport{DryRun: dryRun, TeamsCreated: []string{}, AssetsCreated: []string{}, Rows: []ImportRow{}}
 	line := 1
@@ -120,44 +101,12 @@ func (s *Service) ImportApplications(ctx context.Context, tx pgx.Tx, actor engin
 		if len(rep.Rows) >= maxImportRows {
 			return nil, engine.InvalidParams("validation.architecture.import_too_many_rows", "csv", map[string]any{"max": maxImportRows}, "troppe righe (massimo %d per import)", maxImportRows)
 		}
-		get := func(k string) string {
-			if i, ok := cols[k]; ok && i < len(rec) {
-				return strings.TrimSpace(rec[i])
-			}
-			return ""
-		}
 		if strings.Join(rec, "") == "" {
 			continue
 		}
-		row := ImportRow{Line: line, Code: get("code"), Name: get("name")}
-		// Ogni riga in un savepoint: una riga sbagliata non annulla le altre.
-		sp, err := tx.Begin(ctx)
-		if err != nil {
+		if err := s.importRecord(ctx, tx, actor, line, cols, rec, rep); err != nil {
 			return nil, err
 		}
-		outcome, teams, assets, err := s.importRow(ctx, sp, actor, get)
-		if err != nil {
-			_ = sp.Rollback(ctx)
-			var ve *engine.ValidationError
-			if !errors.As(err, &ve) {
-				return nil, err
-			}
-			row.Outcome, row.Message = "error", ve.Error()
-			rep.Errors++
-		} else {
-			if err := sp.Commit(ctx); err != nil {
-				return nil, err
-			}
-			row.Outcome = outcome
-			rep.TeamsCreated = append(rep.TeamsCreated, teams...)
-			rep.AssetsCreated = append(rep.AssetsCreated, assets...)
-			if outcome == "created" {
-				rep.Created++
-			} else {
-				rep.Updated++
-			}
-		}
-		rep.Rows = append(rep.Rows, row)
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "application.import", EntityType: AppType,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
@@ -170,13 +119,81 @@ func (s *Service) ImportApplications(ctx context.Context, tx pgx.Tx, actor engin
 	return rep, nil
 }
 
-func (s *Service) importRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, get func(string) string) (outcome string, teams, assets []string, err error) {
-	fail := func(e error) (string, []string, []string, error) { return "", nil, nil, e }
+// openImportCSV prepara il lettore (BOM, separatore) e mappa le colonne del file sui campi noti.
+func openImportCSV(data string) (*csv.Reader, map[string]int, error) {
+	data = strings.TrimPrefix(data, "\ufeff") // BOM di Excel
+	first, _, _ := strings.Cut(data, "\n")
+	r := csv.NewReader(strings.NewReader(data))
+	if strings.Count(first, ";") > strings.Count(first, ",") {
+		r.Comma = ';'
+	}
+	r.FieldsPerRecord = -1
+	r.TrimLeadingSpace = true
+	header, err := r.Read()
+	if err != nil {
+		return nil, nil, engine.InvalidParams("validation.architecture.csv_unreadable", "csv", map[string]any{"detail": err}, "file vuoto o non leggibile: %v", err)
+	}
+	cols := map[string]int{}
+	for i, h := range header {
+		key, ok := headerAliases[strings.ToLower(strings.TrimSpace(h))]
+		if !ok {
+			return nil, nil, engine.InvalidValue("csv", "colonna %q non riconosciuta (codice, nome, descrizione, criticita, funzione_critica, classificazione_dati, hosting, rto_minuti, rpo_minuti, team, asset, origine)", h)
+		}
+		cols[key] = i
+	}
+	if _, ok := cols["name"]; !ok {
+		return nil, nil, engine.Required("csv", "manca la colonna \"nome\"")
+	}
+	return r, cols, nil
+}
+
+// importRecord importa una riga non vuota e ne registra l'esito nel resoconto.
+func (s *Service) importRecord(ctx context.Context, tx pgx.Tx, actor engine.Actor, line int, cols map[string]int, rec []string, rep *ImportReport) error {
+	get := func(k string) string {
+		if i, ok := cols[k]; ok && i < len(rec) {
+			return strings.TrimSpace(rec[i])
+		}
+		return ""
+	}
+	row := ImportRow{Line: line, Code: get("code"), Name: get("name")}
+	// Ogni riga in un savepoint: una riga sbagliata non annulla le altre.
+	sp, err := tx.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	outcome, teams, assets, err := s.importRow(ctx, sp, actor, get)
+	if err != nil {
+		_ = sp.Rollback(ctx)
+		var ve *engine.ValidationError
+		if !errors.As(err, &ve) {
+			return err
+		}
+		row.Outcome, row.Message = "error", ve.Error()
+		rep.Errors++
+	} else {
+		if err := sp.Commit(ctx); err != nil {
+			return err
+		}
+		row.Outcome = outcome
+		rep.TeamsCreated = append(rep.TeamsCreated, teams...)
+		rep.AssetsCreated = append(rep.AssetsCreated, assets...)
+		if outcome == "created" {
+			rep.Created++
+		} else {
+			rep.Updated++
+		}
+	}
+	rep.Rows = append(rep.Rows, row)
+	return nil
+}
+
+// importRowInput legge la riga in un ApplicationInput; crea il team se non esiste e ne riporta il nome.
+func importRowInput(ctx context.Context, tx pgx.Tx, actor engine.Actor, get func(string) string) (in ApplicationInput, teams []string, err error) {
 	name := get("name")
 	if name == "" {
-		return fail(engine.Required("nome", "manca il nome"))
+		return in, nil, engine.Required("nome", "manca il nome")
 	}
-	in := ApplicationInput{Name: &name}
+	in = ApplicationInput{Name: &name}
 	set := func(k string, dst **string) {
 		if v := get(k); v != "" {
 			*dst = &v
@@ -191,7 +208,7 @@ func (s *Service) importRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if v := strings.ToLower(get("critical")); v != "" {
 		b := v == "sì" || v == "si" || v == "yes" || v == "true" || v == "1" || v == "x"
 		if !b && v != "no" && v != "false" && v != "0" {
-			return fail(engine.InvalidValue("funzione_critica", "valore %q non valido (sì o no)", v))
+			return in, nil, engine.InvalidValue("funzione_critica", "valore %q non valido (sì o no)", v)
 		}
 		in.CriticalFunction = &b
 	}
@@ -199,7 +216,7 @@ func (s *Service) importRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if v := get(k); v != "" {
 			n, err := strconv.Atoi(v)
 			if err != nil {
-				return fail(engine.InvalidParams("validation.architecture.minutes_not_number", k, map[string]any{"value": v}, "%q non è un numero di minuti", v))
+				return in, nil, engine.InvalidParams("validation.architecture.minutes_not_number", k, map[string]any{"value": v}, "%q non è un numero di minuti", v)
 			}
 			*dst = &n
 		}
@@ -207,16 +224,50 @@ func (s *Service) importRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if t := get("team"); t != "" {
 		id, err := teamByName(ctx, tx, t)
 		if err != nil {
-			return fail(err)
+			return in, nil, err
 		}
 		if id == "" {
 			if id, err = createTeam(ctx, tx, actor, TeamInput{Name: t}); err != nil {
-				return fail(err)
+				return in, nil, err
 			}
 			teams = append(teams, t)
 		}
 		in.TeamID = &id
 	}
+	return in, teams, nil
+}
+
+// importRowAssets collega l'applicazione agli asset elencati, creando quelli che mancano.
+func (s *Service) importRowAssets(ctx context.Context, tx pgx.Tx, actor engine.Actor, list, appID string) (assets []string, err error) {
+	for _, an := range strings.Split(list, "|") {
+		an = strings.TrimSpace(an)
+		if an == "" {
+			continue
+		}
+		id, err := assetByName(ctx, tx, an)
+		if err != nil {
+			return nil, err
+		}
+		if id == "" {
+			if id, err = s.createAsset(ctx, tx, actor, AssetInput{Name: an}); err != nil {
+				return nil, fmt.Errorf("asset %q: %w", an, err)
+			}
+			assets = append(assets, an)
+		}
+		if err := s.AddComponent(ctx, tx, actor, id, appID, RelComposedOf); err != nil {
+			return nil, err
+		}
+	}
+	return assets, nil
+}
+
+func (s *Service) importRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, get func(string) string) (outcome string, teams, assets []string, err error) {
+	fail := func(e error) (string, []string, []string, error) { return "", nil, nil, e }
+	in, teams, err := importRowInput(ctx, tx, actor, get)
+	if err != nil {
+		return fail(err)
+	}
+	name := get("name")
 	appID, err := appByCode(ctx, tx, in.Code)
 	if err != nil {
 		return fail(err)
@@ -240,24 +291,9 @@ func (s *Service) importRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		outcome = "updated"
 	}
-	for _, an := range strings.Split(get("asset"), "|") {
-		an = strings.TrimSpace(an)
-		if an == "" {
-			continue
-		}
-		id, err := assetByName(ctx, tx, an)
-		if err != nil {
-			return fail(err)
-		}
-		if id == "" {
-			if id, err = s.createAsset(ctx, tx, actor, AssetInput{Name: an}); err != nil {
-				return fail(fmt.Errorf("asset %q: %w", an, err))
-			}
-			assets = append(assets, an)
-		}
-		if err := s.AddComponent(ctx, tx, actor, id, appID, RelComposedOf); err != nil {
-			return fail(err)
-		}
+	assets, err = s.importRowAssets(ctx, tx, actor, get("asset"), appID)
+	if err != nil {
+		return fail(err)
 	}
 	return outcome, teams, assets, nil
 }

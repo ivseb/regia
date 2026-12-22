@@ -108,88 +108,110 @@ func buildMap(rows []mapProcRow, reviews map[string]mapReviewType, policies map[
 		if json.Unmarshal(r.Definition, &w) != nil {
 			continue
 		}
-		p := mapProcess{Key: r.Key, Name: r.Name, TypeKey: r.TypeKey, TypeName: r.TypeName, Version: r.Version,
-			AppliesWhen: r.AppliesWhen, Phases: []mapPhase{}, Teams: []string{}, Links: []mapLink{}}
-		idx := map[string]int{}
-		for _, ph := range w.Phases {
-			idx[ph.Name] = len(p.Phases)
-			p.Phases = append(p.Phases, mapPhase{Name: ph.Name, Category: ph.Category, OffPath: ph.OffPath,
-				Initial: ph.Name == w.Initial, Items: []mapItem{}})
-		}
-		teamSeen := map[string]bool{}
-		add := func(phase string, it mapItem) {
-			i, ok := idx[phase]
-			if !ok {
-				return
-			}
-			p.Phases[i].Items = append(p.Phases[i].Items, it)
-			if it.Team != "" && !teamSeen[it.Team] {
-				teamSeen[it.Team] = true
-				p.Teams = append(p.Teams, it.Team)
-			}
-		}
-		// Regole: «create» sulla fase iniziale, «enter:X» / «exit:X» sulla fase X.
-		for _, rule := range w.Rules {
-			on, phase := "create", w.Initial
-			if k, ph, ok := strings.Cut(rule.On, ":"); ok {
-				on, phase = k, ph
-			}
-			for _, a := range rule.Actions {
-				it := mapItem{Kind: "action", Key: a.Kind, Name: rule.Name, On: on, When: joinWhen(rule.When, a.When), Rule: rule.Key}
-				switch a.Kind {
-				case "open_review":
-					rt, ok := reviews[a.Ref]
-					it.Kind, it.Key = "review", a.Ref
-					it.Name, it.Team, it.Scope, it.Mandatory = rt.Name, rt.Team, rt.Scope, rt.Mandatory
-					if !ok || rt.Archived {
-						it.Missing = true
-						it.Name = a.Ref
-					}
-					p.Links = append(p.Links, mapLink{Kind: "review", Scope: rt.Scope, Phase: phase})
-				case "create_epic":
-					p.Links = append(p.Links, mapLink{Kind: "epic", Phase: phase})
-				case "assign_role":
-					it.Team = a.Group
-					it.Role = a.Role
-				}
-				add(phase, it)
-			}
-		}
-		// Transitions: gate e approvazioni si agganciano alla fase di arrivo.
-		for _, tr := range w.Transitions {
-			i, ok := idx[tr.To]
-			if !ok {
-				continue
-			}
-			for _, gk := range tr.Gates {
-				g := engine.Gate{Key: gk, Name: gk}
-				for _, x := range w.Gates {
-					if x.Key == gk {
-						g = x
-					}
-				}
-				if hasItem(p.Phases[i].Items, "gate", g.Key) {
-					continue
-				}
-				add(tr.To, mapItem{Kind: "gate", Key: g.Key, Name: g.Name, On: "transition", When: g.Condition})
-			}
-			if tr.Approval != "" && !hasItem(p.Phases[i].Items, "approval", tr.To) {
-				it := mapItem{Kind: "approval", Key: tr.To, Name: tr.To, On: "transition", When: tr.When}
-				pol, ok := policies[strings.ToLower(r.TypeKey+"|"+tr.To)]
-				if !ok {
-					pol, ok = policies[strings.ToLower("|"+tr.To)]
-				}
-				if ok {
-					it.Steps = pol.Steps
-				} else {
-					it.Missing = true
-				}
-				add(tr.To, it)
-			}
-		}
-		out = append(out, p)
+		b := newProcessBuilder(r, w)
+		b.addRuleItems(w, reviews)
+		b.addTransitionItems(w, r.TypeKey, policies)
+		out = append(out, b.p)
 	}
 	return out
+}
+
+// processBuilder accumula fasi e voci di un processo e tiene l'elenco dei team senza doppioni.
+type processBuilder struct {
+	p        mapProcess
+	idx      map[string]int
+	teamSeen map[string]bool
+}
+
+// newProcessBuilder prepara il processo con le sue fasi, ancora senza voci.
+func newProcessBuilder(r mapProcRow, w engine.Workflow) *processBuilder {
+	b := &processBuilder{idx: map[string]int{}, teamSeen: map[string]bool{}}
+	b.p = mapProcess{Key: r.Key, Name: r.Name, TypeKey: r.TypeKey, TypeName: r.TypeName, Version: r.Version,
+		AppliesWhen: r.AppliesWhen, Phases: []mapPhase{}, Teams: []string{}, Links: []mapLink{}}
+	for _, ph := range w.Phases {
+		b.idx[ph.Name] = len(b.p.Phases)
+		b.p.Phases = append(b.p.Phases, mapPhase{Name: ph.Name, Category: ph.Category, OffPath: ph.OffPath,
+			Initial: ph.Name == w.Initial, Items: []mapItem{}})
+	}
+	return b
+}
+
+// add mette la voce nella fase indicata (se esiste) e registra il suo team.
+func (b *processBuilder) add(phase string, it mapItem) {
+	i, ok := b.idx[phase]
+	if !ok {
+		return
+	}
+	b.p.Phases[i].Items = append(b.p.Phases[i].Items, it)
+	if it.Team != "" && !b.teamSeen[it.Team] {
+		b.teamSeen[it.Team] = true
+		b.p.Teams = append(b.p.Teams, it.Team)
+	}
+}
+
+// addRuleItems aggiunge le azioni delle regole: «create» sulla fase iniziale, «enter:X» / «exit:X» sulla fase X.
+func (b *processBuilder) addRuleItems(w engine.Workflow, reviews map[string]mapReviewType) {
+	for _, rule := range w.Rules {
+		on, phase := "create", w.Initial
+		if k, ph, ok := strings.Cut(rule.On, ":"); ok {
+			on, phase = k, ph
+		}
+		for _, a := range rule.Actions {
+			it := mapItem{Kind: "action", Key: a.Kind, Name: rule.Name, On: on, When: joinWhen(rule.When, a.When), Rule: rule.Key}
+			switch a.Kind {
+			case "open_review":
+				rt, ok := reviews[a.Ref]
+				it.Kind, it.Key = "review", a.Ref
+				it.Name, it.Team, it.Scope, it.Mandatory = rt.Name, rt.Team, rt.Scope, rt.Mandatory
+				if !ok || rt.Archived {
+					it.Missing = true
+					it.Name = a.Ref
+				}
+				b.p.Links = append(b.p.Links, mapLink{Kind: "review", Scope: rt.Scope, Phase: phase})
+			case "create_epic":
+				b.p.Links = append(b.p.Links, mapLink{Kind: "epic", Phase: phase})
+			case "assign_role":
+				it.Team = a.Group
+				it.Role = a.Role
+			}
+			b.add(phase, it)
+		}
+	}
+}
+
+// addTransitionItems aggancia gate e approvazioni alla fase di arrivo delle transizioni.
+func (b *processBuilder) addTransitionItems(w engine.Workflow, typeKey string, policies map[string]mapPolicy) {
+	for _, tr := range w.Transitions {
+		i, ok := b.idx[tr.To]
+		if !ok {
+			continue
+		}
+		for _, gk := range tr.Gates {
+			g := engine.Gate{Key: gk, Name: gk}
+			for _, x := range w.Gates {
+				if x.Key == gk {
+					g = x
+				}
+			}
+			if hasItem(b.p.Phases[i].Items, "gate", g.Key) {
+				continue
+			}
+			b.add(tr.To, mapItem{Kind: "gate", Key: g.Key, Name: g.Name, On: "transition", When: g.Condition})
+		}
+		if tr.Approval != "" && !hasItem(b.p.Phases[i].Items, "approval", tr.To) {
+			it := mapItem{Kind: "approval", Key: tr.To, Name: tr.To, On: "transition", When: tr.When}
+			pol, ok := policies[strings.ToLower(typeKey+"|"+tr.To)]
+			if !ok {
+				pol, ok = policies[strings.ToLower("|"+tr.To)]
+			}
+			if ok {
+				it.Steps = pol.Steps
+			} else {
+				it.Missing = true
+			}
+			b.add(tr.To, it)
+		}
+	}
 }
 
 func joinWhen(a, b string) string {

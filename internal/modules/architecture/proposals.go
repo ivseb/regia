@@ -160,109 +160,137 @@ func (s *Service) ActOnDiagram(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	in := DiagramInput{Version: a.Version, Layout: &d.Layout}
 	switch a.Action {
 	case "link", "unlink":
-		el, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(a.Ref))
-		if err != nil {
-			return nil, err
-		}
-		if el.Key == "" {
-			return nil, engine.ErrNotFound
-		}
-		if a.Action == "link" {
-			err = q.LinkDiagramElement(ctx, archsql.LinkDiagramElementParams{DiagramID: id, ElementID: el.ID})
-		} else {
-			err = q.UnlinkDiagramElement(ctx, archsql.UnlinkDiagramElementParams{DiagramID: id, ElementID: el.ID})
-		}
-		if err != nil {
-			return nil, err
-		}
-		if err = s.auditEA(ctx, tx, actor, "diagram."+a.Action, "diagram", id, elementIDPayload{ElementID: el.ID}); err != nil {
-			return nil, err
-		}
-		return s.DiagramView(ctx, tx, actor, id)
+		return s.linkDiagramElement(ctx, tx, actor, id, a)
 	case "restore":
-		rev, err := diagramRevision(ctx, q, id, a.Revision)
-		if err != nil {
-			return nil, err
-		}
-		in.Name, in.Kind, in.Description = &rev.Name, &rev.Kind, &rev.Description
-		in.Layout = &DiagramLayout{}
-		if err = json.Unmarshal(rev.Layout, in.Layout); err != nil {
+		if err := restoreDiagramRevision(ctx, q, id, a, &in); err != nil {
 			return nil, err
 		}
 	case "application", "match":
-		if !strings.HasPrefix(a.Node, "p-") {
-			return nil, engine.ErrNotFound
-		}
-		found := false
-		for i, n := range d.Layout.Nodes {
-			if n.ID != a.Node {
-				continue
-			}
-			if n.Shape != "application" {
-				return nil, engine.InvalidValue("node", "seleziona una proposta di applicazione")
-			}
-			var app *Application
-			if a.Action == "application" {
-				a.Code = strings.TrimSpace(a.Code)
-				if a.Code == "" {
-					return nil, engine.InvalidValue("code", "indica il codice della nuova applicazione")
-				}
-				app, err = s.CreateApplication(ctx, tx, actor, ApplicationInput{Name: &n.Title, Code: &a.Code})
-			} else {
-				if !uuidRe.MatchString(a.Ref) {
-					return nil, engine.ErrNotFound
-				}
-				app, err = s.Application(ctx, tx, a.Ref)
-			}
-			if err != nil {
-				return nil, err
-			}
-			if app == nil {
-				return nil, engine.ErrNotFound
-			}
-			for _, other := range d.Layout.Nodes {
-				if other.ID == app.ID {
-					return nil, engine.InvalidValue("node", "applicazione già nella vista")
-				}
-			}
-			d.Layout.Nodes[i] = DiagramNode{ID: app.ID, X: n.X, Y: n.Y, Group: n.Group}
-			for j := range d.Layout.Proposals {
-				e := &d.Layout.Proposals[j]
-				if e.Source == a.Node {
-					e.Source = app.ID
-				}
-				if e.Target == a.Node {
-					e.Target = app.ID
-				}
-			}
-			found = true
-			break
-		}
-		if !found {
-			return nil, engine.ErrNotFound
+		if err := s.promoteProposedApplication(ctx, tx, actor, d, a); err != nil {
+			return nil, err
 		}
 	case "relation":
-		if a.Edge == nil || !uuidRe.MatchString(a.Edge.Source) || !uuidRe.MatchString(a.Edge.Target) {
-			return nil, engine.InvalidValue("edge", "scegli due elementi di catalogo")
-		}
-		found := false
-		for i, e := range d.Layout.Proposals {
-			if e != *a.Edge {
-				continue
-			}
-			if _, err = s.CreateRelation(ctx, tx, actor, RelationInput{Type: a.Relation, Source: e.Source, Target: e.Target}); err != nil {
-				return nil, err
-			}
-			d.Layout.Proposals = append(d.Layout.Proposals[:i], d.Layout.Proposals[i+1:]...)
-			d.Layout.EdgeTypes = nil
-			found = true
-			break
-		}
-		if !found {
-			return nil, engine.ErrNotFound
+		if err := s.acceptProposedRelation(ctx, tx, actor, d, a); err != nil {
+			return nil, err
 		}
 	default:
 		return nil, engine.InvalidValue("action", "azione sconosciuta")
 	}
 	return s.UpdateDiagram(ctx, tx, actor, id, in)
+}
+
+// linkDiagramElement collega o scollega un elemento del catalogo al diagramma e ne restituisce la vista.
+func (s *Service) linkDiagramElement(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, a DiagramAction) (*DiagramView, error) {
+	q := archsql.New(tx)
+	el, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(a.Ref))
+	if err != nil {
+		return nil, err
+	}
+	if el.Key == "" {
+		return nil, engine.ErrNotFound
+	}
+	if a.Action == "link" {
+		err = q.LinkDiagramElement(ctx, archsql.LinkDiagramElementParams{DiagramID: id, ElementID: el.ID})
+	} else {
+		err = q.UnlinkDiagramElement(ctx, archsql.UnlinkDiagramElementParams{DiagramID: id, ElementID: el.ID})
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err = s.auditEA(ctx, tx, actor, "diagram."+a.Action, "diagram", id, elementIDPayload{ElementID: el.ID}); err != nil {
+		return nil, err
+	}
+	return s.DiagramView(ctx, tx, actor, id)
+}
+
+// restoreDiagramRevision riempie l'input di aggiornamento con nome, tipo, descrizione e layout di una revisione.
+func restoreDiagramRevision(ctx context.Context, q *archsql.Queries, id string, a DiagramAction, in *DiagramInput) error {
+	rev, err := diagramRevision(ctx, q, id, a.Revision)
+	if err != nil {
+		return err
+	}
+	in.Name, in.Kind, in.Description = &rev.Name, &rev.Kind, &rev.Description
+	in.Layout = &DiagramLayout{}
+	return json.Unmarshal(rev.Layout, in.Layout)
+}
+
+// promoteProposedApplication sostituisce una forma proposta con un'applicazione del catalogo (nuova o esistente)
+// e riaggancia le relazioni proposte al nuovo elemento.
+func (s *Service) promoteProposedApplication(ctx context.Context, tx pgx.Tx, actor engine.Actor, d *DiagramView, a DiagramAction) error {
+	if !strings.HasPrefix(a.Node, "p-") {
+		return engine.ErrNotFound
+	}
+	for i, n := range d.Layout.Nodes {
+		if n.ID != a.Node {
+			continue
+		}
+		if n.Shape != "application" {
+			return engine.InvalidValue("node", "seleziona una proposta di applicazione")
+		}
+		app, err := s.proposedApplication(ctx, tx, actor, n, &a)
+		if err != nil {
+			return err
+		}
+		for _, other := range d.Layout.Nodes {
+			if other.ID == app.ID {
+				return engine.InvalidValue("node", "applicazione già nella vista")
+			}
+		}
+		d.Layout.Nodes[i] = DiagramNode{ID: app.ID, X: n.X, Y: n.Y, Group: n.Group}
+		for j := range d.Layout.Proposals {
+			e := &d.Layout.Proposals[j]
+			if e.Source == a.Node {
+				e.Source = app.ID
+			}
+			if e.Target == a.Node {
+				e.Target = app.ID
+			}
+		}
+		return nil
+	}
+	return engine.ErrNotFound
+}
+
+// proposedApplication crea l'applicazione della proposta (azione application) o legge quella indicata (match).
+func (s *Service) proposedApplication(ctx context.Context, tx pgx.Tx, actor engine.Actor, n DiagramNode, a *DiagramAction) (*Application, error) {
+	var app *Application
+	var err error
+	if a.Action == "application" {
+		a.Code = strings.TrimSpace(a.Code)
+		if a.Code == "" {
+			return nil, engine.InvalidValue("code", "indica il codice della nuova applicazione")
+		}
+		app, err = s.CreateApplication(ctx, tx, actor, ApplicationInput{Name: &n.Title, Code: &a.Code})
+	} else {
+		if !uuidRe.MatchString(a.Ref) {
+			return nil, engine.ErrNotFound
+		}
+		app, err = s.Application(ctx, tx, a.Ref)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if app == nil {
+		return nil, engine.ErrNotFound
+	}
+	return app, nil
+}
+
+// acceptProposedRelation registra nel catalogo una relazione proposta e la toglie dalle proposte del diagramma.
+func (s *Service) acceptProposedRelation(ctx context.Context, tx pgx.Tx, actor engine.Actor, d *DiagramView, a DiagramAction) error {
+	if a.Edge == nil || !uuidRe.MatchString(a.Edge.Source) || !uuidRe.MatchString(a.Edge.Target) {
+		return engine.InvalidValue("edge", "scegli due elementi di catalogo")
+	}
+	for i, e := range d.Layout.Proposals {
+		if e != *a.Edge {
+			continue
+		}
+		if _, err := s.CreateRelation(ctx, tx, actor, RelationInput{Type: a.Relation, Source: e.Source, Target: e.Target}); err != nil {
+			return err
+		}
+		d.Layout.Proposals = append(d.Layout.Proposals[:i], d.Layout.Proposals[i+1:]...)
+		d.Layout.EdgeTypes = nil
+		return nil
+	}
+	return engine.ErrNotFound
 }

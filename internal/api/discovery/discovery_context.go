@@ -84,35 +84,11 @@ func (s *Server) relatedEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 	}
 	info := &discoveryEvidence{Topics: topics}
 	c.Company = info
-	if !e.off["architecture"] && e.actor.Has("element.read") {
-		terms := dsc.Topics(applicationQuery(in.Mapping["focus"]), applicationQuery(strings.Join(materials, " ")))
-		search := []rune(strings.Join(terms, " "))
-		if len(search) > 1 {
-			item, err := s.discoveryContext(tx, e, h, discoveryRequest{Kind: "architecture", Text: string(search[:min(4900, len(search))])})
-			if err != nil {
-				return err
-			}
-			info.Applications = item.(applicationMatches).Matches
-			for _, m := range info.Applications {
-				c.add(m.Key+" · "+m.App, "Catalog: "+m.Code+" "+m.App+" · capability: "+m.Capability+" · dependency via: "+m.Via)
-			}
-		}
+	if err := s.addApplicationEvidence(tx, e, h, in, c, info, materials); err != nil {
+		return err
 	}
-	if !e.off["knowledge"] && s.Knowledge != nil && e.actor.Has("element.read") {
-		hits, err := s.Knowledge.Related(e.ctx, tx, e.actor, topics)
-		if err != nil {
-			return err
-		}
-		for _, hit := range hits {
-			var excerpt strings.Builder
-			for _, segment := range hit.Excerpt {
-				excerpt.WriteString(segment.Text)
-			}
-			if relevantExcerpt(hit.Title, excerpt.String(), topics) {
-				info.Documents = append(info.Documents, hit)
-				c.add(hit.Key+" · "+hit.Title, excerpt.String())
-			}
-		}
+	if err := s.addKnowledgeEvidence(tx, e, c, info, topics); err != nil {
+		return err
 	}
 	linked, err := s.operationalEvidence(tx, e, h, c, materials)
 	if err != nil {
@@ -130,6 +106,48 @@ func (s *Server) relatedEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 			return x
 		}
 		c.add(i18n.T(i18n.Lang(e.ctx), "discovery.settings.production"), string(raw))
+	}
+	return nil
+}
+
+// addApplicationEvidence cerca nel catalogo le applicazioni citate dalle fonti e le aggiunge al contesto.
+func (s *Server) addApplicationEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest, c *discoveryContext, info *discoveryEvidence, materials []string) error {
+	if e.off["architecture"] || !e.actor.Has("element.read") {
+		return nil
+	}
+	terms := dsc.Topics(applicationQuery(in.Mapping["focus"]), applicationQuery(strings.Join(materials, " ")))
+	search := []rune(strings.Join(terms, " "))
+	if len(search) > 1 {
+		item, err := s.discoveryContext(tx, e, h, discoveryRequest{Kind: "architecture", Text: string(search[:min(4900, len(search))])})
+		if err != nil {
+			return err
+		}
+		info.Applications = item.(applicationMatches).Matches
+		for _, m := range info.Applications {
+			c.add(m.Key+" · "+m.App, "Catalog: "+m.Code+" "+m.App+" · capability: "+m.Capability+" · dependency via: "+m.Via)
+		}
+	}
+	return nil
+}
+
+// addKnowledgeEvidence aggiunge al contesto i documenti della base di conoscenza pertinenti ai temi.
+func (s *Server) addKnowledgeEvidence(tx pgx.Tx, e *discoveryEnv, c *discoveryContext, info *discoveryEvidence, topics []string) error {
+	if e.off["knowledge"] || s.Knowledge == nil || !e.actor.Has("element.read") {
+		return nil
+	}
+	hits, err := s.Knowledge.Related(e.ctx, tx, e.actor, topics)
+	if err != nil {
+		return err
+	}
+	for _, hit := range hits {
+		var excerpt strings.Builder
+		for _, segment := range hit.Excerpt {
+			excerpt.WriteString(segment.Text)
+		}
+		if relevantExcerpt(hit.Title, excerpt.String(), topics) {
+			info.Documents = append(info.Documents, hit)
+			c.add(hit.Key+" · "+hit.Title, excerpt.String())
+		}
 	}
 	return nil
 }

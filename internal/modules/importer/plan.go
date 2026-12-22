@@ -209,14 +209,38 @@ func buildPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, ds *Dataset, 
 	if err := p.resolveFields(); err != nil {
 		return nil, err
 	}
+	byKey, byID, keys := p.planIssues(issues)
+	if err := p.resolveExisting(ctx, tx, keys); err != nil {
+		return nil, err
+	}
+	if err := p.resolveSprints(ctx, tx); err != nil {
+		return nil, err
+	}
+	if err := p.resolveParents(ctx, tx, byKey, byID); err != nil {
+		return nil, err
+	}
+	if err := p.resolveLinks(ctx, tx, byKey); err != nil {
+		return nil, err
+	}
+	if err := p.resolveNumbers(ctx, tx); err != nil {
+		return nil, err
+	}
+	p.order()
+	p.tally()
+	p.warnUnmappedStates()
+	sort.Strings(p.warnings)
+	return p, nil
+}
+
+// planIssues trasforma le righe in elementi del piano saltando le chiavi ripetute; restituisce gli indici per chiave e per id.
+func (p *plan) planIssues(issues []Issue) (byKey, byID map[string]int, keys []string) {
 	// Ultima occorrenza di ogni chiave.
 	last := map[string]int{}
 	for i, is := range issues {
 		last[strings.ToUpper(is.Key)] = i
 	}
-	byKey := map[string]int{}
-	byID := map[string]int{}
-	var keys []string
+	byKey = map[string]int{}
+	byID = map[string]int{}
 	for i := range issues {
 		is := &issues[i]
 		if last[strings.ToUpper(is.Key)] != i {
@@ -234,22 +258,11 @@ func buildPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, ds *Dataset, 
 		keys = append(keys, is.Key)
 		p.issues = append(p.issues, pi)
 	}
-	if err := p.resolveExisting(ctx, tx, keys); err != nil {
-		return nil, err
-	}
-	if err := p.resolveSprints(ctx, tx); err != nil {
-		return nil, err
-	}
-	if err := p.resolveParents(ctx, tx, byKey, byID); err != nil {
-		return nil, err
-	}
-	if err := p.resolveLinks(ctx, tx, byKey); err != nil {
-		return nil, err
-	}
-	if err := p.resolveNumbers(ctx, tx); err != nil {
-		return nil, err
-	}
-	p.order()
+	return byKey, byID, keys
+}
+
+// tally conta tipi, creazioni e aggiornamenti e segna i campi che hanno almeno un valore.
+func (p *plan) tally() {
 	for _, pi := range p.issues {
 		for k := range pi.raw {
 			if f := p.fields[k]; f != nil {
@@ -263,12 +276,14 @@ func buildPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, ds *Dataset, 
 			p.created++
 		}
 	}
+}
+
+// warnUnmappedStates aggiunge un avviso per ogni stato senza fase corrispondente.
+func (p *plan) warnUnmappedStates() {
 	for k, n := range p.unmapped {
 		t, st, _ := strings.Cut(k, "/")
 		p.warnings = append(p.warnings, fmt.Sprintf("%d elementi %s con lo stato «%s» senza fase corrispondente: vanno nella fase iniziale", n, t, st))
 	}
-	sort.Strings(p.warnings)
-	return p, nil
 }
 
 func (p *plan) loadTenant(ctx context.Context, tx pgx.Tx) error {
@@ -407,55 +422,19 @@ func (p *plan) resolveSpace(ctx context.Context, tx pgx.Tx) error {
 
 // resolveFields controlla i campi di destinazione e prepara quelli nuovi.
 func (p *plan) resolveFields() error {
-	ensureNew := func(key, name, dataType string, multi bool) (*fieldMeta, error) {
-		if f, ok := p.fields[key]; ok {
-			if f.isNew || (p.byImport[f.id] && f.dataType == dataType && !f.archived) {
-				return f, nil // campo creato da un import precedente: si riusa
-			}
-			return nil, engine.Duplicate("fields", "la chiave %q è già usata dal campo «%s»: scegli «campo esistente» o un'altra chiave", key, f.name)
-		}
-		f := &fieldMeta{id: db.NewID(), key: key, name: strings.TrimSpace(name), dataType: dataType, multi: multi, isNew: true,
-			options: map[string]string{}, optionNames: map[string]string{}, types: map[string]bool{}, hoursPerDay: 8}
-		p.fields[key] = f
-		return f, nil
-	}
-	check := func(section, src string, t FieldTarget) (string, error) {
-		switch t.Mode {
-		case "existing":
-			f, ok := p.fields[t.Key]
-			if !ok {
-				return "", engine.NotFound(section, "", "%s: il campo %q non esiste", src, t.Key)
-			}
-			if f.archived {
-				return "", engine.InvalidParams("validation.importer.field_archived", section, map[string]any{"source": src, "field": f.name}, "%s: il campo «%s» è archiviato", src, f.name)
-			}
-			switch f.dataType {
-			case "money", "group", "element", "version", "state":
-				return "", engine.InvalidParams("validation.importer.field_type_unsupported", section, map[string]any{"source": src, "type": f.dataType}, "%s: i campi di tipo %s non si importano", src, f.dataType)
-			}
-			return f.key, nil
-		case "new":
-			f, err := ensureNew(t.Key, t.Name, t.DataType, t.Multi)
-			if err != nil {
-				return "", err
-			}
-			return f.key, nil
-		}
-		return "", nil
-	}
 	if f, ok := p.fields[originFieldKey]; ok {
 		if f.dataType != "string" {
 			return engine.Duplicate("fields", "il campo «origine» esiste già con un tipo diverso da testo: rinominane la chiave")
 		}
 	} else {
-		ensureNew(originFieldKey, "Origine", "string", false) //nolint:errcheck // non può fallire: la chiave è libera
+		p.ensureNewField(originFieldKey, "Origine", "string", false) //nolint:errcheck // non può fallire: la chiave è libera
 	}
 	p.originField = originFieldKey
 	if f, ok := p.fields["stima"]; ok && f.dataType == "duration" && !f.archived {
 		p.estimateField = "stima"
 	}
 	for src, t := range p.m.Fields {
-		if _, err := check("fields", src, t); err != nil {
+		if _, err := p.checkFieldTarget("fields", src, t); err != nil {
 			return err
 		}
 	}
@@ -465,7 +444,7 @@ func (p *plan) resolveFields() error {
 		if t.Mode == "new" {
 			t.Multi = true
 		}
-		if p.labelsField, err = check("labels", "etichette", t); err != nil {
+		if p.labelsField, err = p.checkFieldTarget("labels", "etichette", t); err != nil {
 			return err
 		}
 		if f := p.fields[p.labelsField]; f != nil && f.dataType != "enum" && f.dataType != "string" {
@@ -480,6 +459,46 @@ func (p *plan) resolveFields() error {
 		p.priorityField = k
 	}
 	return nil
+}
+
+// ensureNewField restituisce il campo da creare, riusando quello creato da un import precedente.
+func (p *plan) ensureNewField(key, name, dataType string, multi bool) (*fieldMeta, error) {
+	if f, ok := p.fields[key]; ok {
+		if f.isNew || (p.byImport[f.id] && f.dataType == dataType && !f.archived) {
+			return f, nil // campo creato da un import precedente: si riusa
+		}
+		return nil, engine.Duplicate("fields", "la chiave %q è già usata dal campo «%s»: scegli «campo esistente» o un'altra chiave", key, f.name)
+	}
+	f := &fieldMeta{id: db.NewID(), key: key, name: strings.TrimSpace(name), dataType: dataType, multi: multi, isNew: true,
+		options: map[string]string{}, optionNames: map[string]string{}, types: map[string]bool{}, hoursPerDay: 8}
+	p.fields[key] = f
+	return f, nil
+}
+
+// checkFieldTarget verifica la destinazione scelta per un campo e ne restituisce la chiave.
+func (p *plan) checkFieldTarget(section, src string, t FieldTarget) (string, error) {
+	switch t.Mode {
+	case "existing":
+		f, ok := p.fields[t.Key]
+		if !ok {
+			return "", engine.NotFound(section, "", "%s: il campo %q non esiste", src, t.Key)
+		}
+		if f.archived {
+			return "", engine.InvalidParams("validation.importer.field_archived", section, map[string]any{"source": src, "field": f.name}, "%s: il campo «%s» è archiviato", src, f.name)
+		}
+		switch f.dataType {
+		case "money", "group", "element", "version", "state":
+			return "", engine.InvalidParams("validation.importer.field_type_unsupported", section, map[string]any{"source": src, "type": f.dataType}, "%s: i campi di tipo %s non si importano", src, f.dataType)
+		}
+		return f.key, nil
+	case "new":
+		f, err := p.ensureNewField(t.Key, t.Name, t.DataType, t.Multi)
+		if err != nil {
+			return "", err
+		}
+		return f.key, nil
+	}
+	return "", nil
 }
 
 // issue risolve tipo, fase, date, persone e campi di una issue.
@@ -524,7 +543,20 @@ func (p *plan) issue(is *Issue) *pIssue {
 		p.addWarning(is, "summary", "titolo troppo lungo: accorciato a 500 caratteri")
 	}
 	pi := &pIssue{src: is, id: db.NewID(), typ: typ, title: title, parent: -1, sprint: -1, raw: map[string][]any{}, userNote: map[string]string{}}
-	// Fase.
+	p.issuePhase(pi, is, tt, typ)
+	p.issueDates(pi, is)
+	// Persone.
+	pi.assignee = p.member(is.Assignee, pi, "assignee")
+	pi.reporter = p.member(is.Reporter, pi, "reporter")
+	p.issueBody(pi, is)
+	p.issueFields(pi, is)
+	p.issueComments(pi, is)
+	p.issueWorklogs(pi, is)
+	return pi
+}
+
+// issuePhase sceglie la fase di destinazione dallo stato di origine; se manca usa quella iniziale e lo conta.
+func (p *plan) issuePhase(pi *pIssue, is *Issue, tt *typeTarget, typ string) {
 	st := is.Status
 	if st == "" {
 		st = "(senza stato)"
@@ -544,49 +576,54 @@ func (p *plan) issue(is *Issue) *pIssue {
 		pi.state = tt.initial
 		p.unmapped[typ+"/"+st]++
 	}
-	// Date.
-	now := time.Now().UTC()
-	date := func(field, v string) *time.Time {
-		if strings.TrimSpace(v) == "" {
-			return nil
-		}
-		t, err := parseDate(v, p.dateFmt, p.loc)
-		if err != nil {
-			p.addWarning(is, field, "data %q non riconosciuta: scegli il formato delle date nella mappatura", short(v))
-			return nil
-		}
-		return &t
+}
+
+// dateOf legge una data dell'origine; se non è riconoscibile avvisa e restituisce nil.
+func (p *plan) dateOf(is *Issue, field, v string) *time.Time {
+	if strings.TrimSpace(v) == "" {
+		return nil
 	}
-	if c := date("created", is.Created); c != nil {
+	t, err := parseDate(v, p.dateFmt, p.loc)
+	if err != nil {
+		p.addWarning(is, field, "data %q non riconosciuta: scegli il formato delle date nella mappatura", short(v))
+		return nil
+	}
+	return &t
+}
+
+// issueDates calcola creazione, aggiornamento, risoluzione, scadenza e inizio.
+func (p *plan) issueDates(pi *pIssue, is *Issue) {
+	now := time.Now().UTC()
+	if c := p.dateOf(is, "created", is.Created); c != nil {
 		pi.created = *c
 	} else {
 		pi.created = now
 	}
-	if u := date("updated", is.Updated); u != nil && !u.Before(pi.created) {
+	if u := p.dateOf(is, "updated", is.Updated); u != nil && !u.Before(pi.created) {
 		pi.updated = *u
 	} else {
 		pi.updated = pi.created
 	}
 	if pi.state.Category == "done" || pi.state.Category == "cancelled" {
-		if r := date("resolved", is.Resolved); r != nil {
+		if r := p.dateOf(is, "resolved", is.Resolved); r != nil {
 			pi.resolved = r
 		} else {
 			r := pi.updated
 			pi.resolved = &r
 		}
 	}
-	if d := date("due", is.Due); d != nil {
+	if d := p.dateOf(is, "due", is.Due); d != nil {
 		x := dayOnly(*d, p.loc)
 		pi.due = &x
 	}
-	if s := date("start", is.Start); s != nil {
+	if s := p.dateOf(is, "start", is.Start); s != nil {
 		x := dayOnly(*s, p.loc)
 		pi.start = &x
 	}
-	// Persone.
-	pi.assignee = p.member(is.Assignee, pi, "assignee")
-	pi.reporter = p.member(is.Reporter, pi, "reporter")
-	// Testo: descrizione e allegati come link (dall'API si scaricano, se richiesto).
+}
+
+// issueBody compone il testo: descrizione e allegati come link (dall'API si scaricano, se richiesto).
+func (p *plan) issueBody(pi *pIssue, is *Issue) {
 	body := is.Description
 	if p.system == "jira" {
 		body = wikiToMarkdown(body)
@@ -617,7 +654,10 @@ func (p *plan) issue(is *Issue) *pIssue {
 		p.addWarning(is, "description", "descrizione troppo lunga: accorciata a 200.000 caratteri")
 	}
 	pi.body = body
-	// Campi.
+}
+
+// issueFields riempie priorità, etichette, stima e campi personalizzati.
+func (p *plan) issueFields(pi *pIssue, is *Issue) {
 	p.setRaw(pi, p.originField, is.Key)
 	if p.priorityField != "" && is.Priority != "" {
 		name := p.m.Priority.Values[is.Priority]
@@ -659,7 +699,10 @@ func (p *plan) issue(is *Issue) *pIssue {
 			}
 		}
 	}
-	// Commenti e ore.
+}
+
+// issueComments converte i commenti, attribuendoli al titolare dell'import se l'autore non c'è.
+func (p *plan) issueComments(pi *pIssue, is *Issue) {
 	if p.m.Include.Comments {
 		for i, c := range is.Comments {
 			body := strings.TrimSpace(c.Body)
@@ -670,7 +713,7 @@ func (p *plan) issue(is *Issue) *pIssue {
 				body = wikiToMarkdown(body)
 			}
 			pc := pComment{key: commentKey(is.Key, c, i), body: body}
-			if t := date("comment", c.Created); t != nil {
+			if t := p.dateOf(is, "comment", c.Created); t != nil {
 				pc.created = *t
 			} else {
 				pc.created = pi.created
@@ -691,6 +734,10 @@ func (p *plan) issue(is *Issue) *pIssue {
 			pi.comments = append(pi.comments, pc)
 		}
 	}
+}
+
+// issueWorklogs converte le ore registrate.
+func (p *plan) issueWorklogs(pi *pIssue, is *Issue) {
 	if p.m.Include.Worklogs {
 		for i, w := range is.Worklogs {
 			mins := int(math.Round(w.Minutes))
@@ -698,7 +745,7 @@ func (p *plan) issue(is *Issue) *pIssue {
 				continue
 			}
 			pw := pWorklog{key: worklogKey(is.Key, w, i), minutes: mins, text: w.Comment}
-			if t := date("worklog", w.Started); t != nil {
+			if t := p.dateOf(is, "worklog", w.Started); t != nil {
 				pw.day = dayOnly(*t, p.loc)
 			} else {
 				pw.day = dayOnly(pi.created, p.loc)
@@ -713,7 +760,6 @@ func (p *plan) issue(is *Issue) *pIssue {
 			pi.worklogs = append(pi.worklogs, pw)
 		}
 	}
-	return pi
 }
 
 // clean toglie ciò che Postgres non accetta in un testo (NUL, UTF-8 non valido).
@@ -842,6 +888,21 @@ func (p *plan) convert(f *fieldMeta, v string) (any, error) {
 		return nil, nil
 	}
 	switch f.dataType {
+	case "string", "text", "url", "integer", "decimal", "boolean":
+		return convertSimple(f.dataType, v)
+	case "date", "datetime", "duration":
+		return p.convertTime(f, v)
+	case "enum":
+		return p.optionName(f, v), nil
+	case "member":
+		return p.convertMember(v)
+	}
+	return nil, fmt.Errorf("tipo di campo %s non importabile", f.dataType)
+}
+
+// convertSimple converte i valori testuali, numerici e booleani.
+func convertSimple(dataType, v string) (any, error) {
+	switch dataType {
 	case "string":
 		if utf8.RuneCountInString(v) > 1000 {
 			v = string([]rune(v)[:1000])
@@ -863,7 +924,7 @@ func (p *plan) convert(f *fieldMeta, v string) (any, error) {
 		if err != nil || math.IsNaN(n) || math.IsInf(n, 0) {
 			return nil, fmt.Errorf("«%s» non è un numero", short(v))
 		}
-		if f.dataType == "integer" {
+		if dataType == "integer" {
 			n = math.Round(n)
 		}
 		return n, nil
@@ -875,6 +936,13 @@ func (p *plan) convert(f *fieldMeta, v string) (any, error) {
 			return false, nil
 		}
 		return nil, fmt.Errorf("«%s» non è sì o no", short(v))
+	}
+	return nil, fmt.Errorf("tipo di campo %s non importabile", dataType)
+}
+
+// convertTime converte date e durate.
+func (p *plan) convertTime(f *fieldMeta, v string) (any, error) {
+	switch f.dataType {
 	case "date", "datetime":
 		t, err := parseDate(v, p.dateFmt, p.loc)
 		if err != nil {
@@ -890,25 +958,26 @@ func (p *plan) convert(f *fieldMeta, v string) (any, error) {
 			return nil, fmt.Errorf("«%s» non è una durata", short(v))
 		}
 		return math.Round(mins), nil
-	case "enum":
-		return p.optionName(f, v), nil
-	case "member":
-		for ref, t := range p.m.Users {
-			if t.Mode != "member" {
-				continue
-			}
-			if strings.EqualFold(ref, v) {
-				return t.MemberID, nil
-			}
-		}
-		for _, mr := range p.members {
-			if strings.EqualFold(mr.name, v) || (mr.email != "" && strings.EqualFold(mr.email, v)) {
-				return mr.id, nil
-			}
-		}
-		return nil, fmt.Errorf("persona «%s» senza corrispondenza", short(v))
 	}
 	return nil, fmt.Errorf("tipo di campo %s non importabile", f.dataType)
+}
+
+// convertMember cerca la persona per riferimento della mappatura, nome o email.
+func (p *plan) convertMember(v string) (any, error) {
+	for ref, t := range p.m.Users {
+		if t.Mode != "member" {
+			continue
+		}
+		if strings.EqualFold(ref, v) {
+			return t.MemberID, nil
+		}
+	}
+	for _, mr := range p.members {
+		if strings.EqualFold(mr.name, v) || (mr.email != "" && strings.EqualFold(mr.email, v)) {
+			return mr.id, nil
+		}
+	}
+	return nil, fmt.Errorf("persona «%s» senza corrispondenza", short(v))
 }
 
 // resolveExisting: le issue già importate (stessa chiave d'origine) si aggiornano.
@@ -925,6 +994,17 @@ func (p *plan) resolveExisting(ctx context.Context, tx pgx.Tx, keys []string) er
 	for _, o := range origins {
 		found[o.SourceKey] = o
 	}
+	p.adoptExisting(found)
+	seen, err := p.importedChildKeys(ctx, q)
+	if err != nil {
+		return err
+	}
+	p.dropImportedChildren(seen)
+	return nil
+}
+
+// adoptExisting aggancia agli elementi già importati id e versione, mantenendone il tipo.
+func (p *plan) adoptExisting(found map[string]importsql.ListElementOriginsRow) {
 	for _, pi := range p.issues {
 		e, ok := found[pi.src.Key]
 		if !ok {
@@ -948,7 +1028,10 @@ func (p *plan) resolveExisting(ctx context.Context, tx pgx.Tx, keys []string) er
 			}
 		}
 	}
-	// Commenti e ore già importati non si ripetono.
+}
+
+// importedChildKeys elenca le chiavi di commenti e ore già importati per gli elementi esistenti.
+func (p *plan) importedChildKeys(ctx context.Context, q *importsql.Queries) (map[string]bool, error) {
 	var ckeys, wkeys []string
 	for _, pi := range p.issues {
 		if !pi.existing {
@@ -968,12 +1051,17 @@ func (p *plan) resolveExisting(ctx context.Context, tx pgx.Tx, keys []string) er
 		}
 		done, err := q.ListOriginKeys(ctx, importsql.ListOriginKeysParams{System: p.system, Kind: kind, Keys: list})
 		if err != nil {
-			return err
+			return nil, err
 		}
 		for _, sk := range done {
 			seen[sk] = true
 		}
 	}
+	return seen, nil
+}
+
+// dropImportedChildren toglie commenti e ore già importati, che non si ripetono.
+func (p *plan) dropImportedChildren(seen map[string]bool) {
 	for _, pi := range p.issues {
 		if !pi.existing {
 			continue
@@ -993,7 +1081,6 @@ func (p *plan) resolveExisting(ctx context.Context, tx pgx.Tx, keys []string) er
 		}
 		pi.worklogs = ws
 	}
-	return nil
 }
 
 // resolveSprints: gli sprint usati dalle issue (e quelli letti dall'API), nuovi o già
@@ -1002,6 +1089,20 @@ func (p *plan) resolveSprints(ctx context.Context, tx pgx.Tx) error {
 	if !p.m.Include.Sprints {
 		return nil
 	}
+	p.collectSprints()
+	p.renumberSprints()
+	if len(p.sprints) == 0 {
+		return nil
+	}
+	q := importsql.New(tx)
+	if err := p.markExistingSprints(ctx, q); err != nil {
+		return err
+	}
+	return p.limitActiveSprints(ctx, q)
+}
+
+// collectSprints crea gli sprint citati dagli elementi e assegna a ciascuno il più recente.
+func (p *plan) collectSprints() {
 	info := map[string]SprintInfo{}
 	for _, s := range p.ds.Sprints {
 		info[s.Name] = s
@@ -1018,31 +1119,7 @@ func (p *plan) resolveSprints(ctx context.Context, tx pgx.Tx) error {
 			}
 			j, ok := idx[name]
 			if !ok {
-				ps := &pSprint{name: name, key: "sprint:" + p.space.key + ":" + name, id: db.NewID(), state: t.State}
-				in := info[name]
-				if ps.state == "" {
-					ps.state = map[string]string{"future": "planned", "active": "active", "closed": "closed"}[strings.ToLower(in.State)]
-				}
-				if ps.state == "" {
-					ps.state = "planned"
-				}
-				start, end := t.Start, t.End
-				if start == "" {
-					start = in.Start
-				}
-				if end == "" {
-					end = in.End
-				}
-				for k, v := range map[**time.Time]string{&ps.start: start, &ps.end: end} {
-					if v == "" {
-						continue
-					}
-					if d, err := parseDate(v, p.dateFmt, p.loc); err == nil {
-						x := dayOnly(d, p.loc)
-						*k = &x
-					}
-				}
-				ps.goal = in.Goal
+				ps := p.newSprint(name, t, info[name])
 				j = len(p.sprints)
 				idx[name] = j
 				p.sprints = append(p.sprints, ps)
@@ -1052,6 +1129,39 @@ func (p *plan) resolveSprints(ctx context.Context, tx pgx.Tx) error {
 			}
 		}
 	}
+}
+
+// newSprint prepara uno sprint nuovo con stato, date e obiettivo (la mappatura vince sull'origine).
+func (p *plan) newSprint(name string, t SprintTarget, in SprintInfo) *pSprint {
+	ps := &pSprint{name: name, key: "sprint:" + p.space.key + ":" + name, id: db.NewID(), state: t.State}
+	if ps.state == "" {
+		ps.state = map[string]string{"future": "planned", "active": "active", "closed": "closed"}[strings.ToLower(in.State)]
+	}
+	if ps.state == "" {
+		ps.state = "planned"
+	}
+	start, end := t.Start, t.End
+	if start == "" {
+		start = in.Start
+	}
+	if end == "" {
+		end = in.End
+	}
+	for k, v := range map[**time.Time]string{&ps.start: start, &ps.end: end} {
+		if v == "" {
+			continue
+		}
+		if d, err := parseDate(v, p.dateFmt, p.loc); err == nil {
+			x := dayOnly(d, p.loc)
+			*k = &x
+		}
+	}
+	ps.goal = in.Goal
+	return ps
+}
+
+// renumberSprints ordina gli sprint e riallinea l'indice di quello di ogni elemento.
+func (p *plan) renumberSprints() {
 	// Numeri degli sprint in ordine di inizio (poi di nome: «Sprint 2» prima di «Sprint 10»).
 	order := make([]int, len(p.sprints))
 	for i := range order {
@@ -1075,14 +1185,14 @@ func (p *plan) resolveSprints(ctx context.Context, tx pgx.Tx) error {
 			pi.sprint = pos[pi.sprint]
 		}
 	}
-	if len(p.sprints) == 0 {
-		return nil
-	}
+}
+
+// markExistingSprints riconosce gli sprint già importati in precedenza.
+func (p *plan) markExistingSprints(ctx context.Context, q *importsql.Queries) error {
 	keys := make([]string, len(p.sprints))
 	for i, s := range p.sprints {
 		keys[i] = s.key
 	}
-	q := importsql.New(tx)
 	found, err := q.ListLiveElementIDsByOrigin(ctx, importsql.ListLiveElementIDsByOriginParams{System: p.system, Keys: keys})
 	if err != nil {
 		return err
@@ -1094,6 +1204,11 @@ func (p *plan) resolveSprints(ctx context.Context, tx pgx.Tx) error {
 			}
 		}
 	}
+	return nil
+}
+
+// limitActiveSprints lascia un solo sprint attivo per spazio.
+func (p *plan) limitActiveSprints(ctx context.Context, q *importsql.Queries) error {
 	// Un solo sprint attivo per spazio (il gate dei processi lo chiede): gli altri restano pianificati.
 	active := 0
 	if !p.space.isNew {
@@ -1211,60 +1326,25 @@ func (p *plan) resolveLinks(ctx context.Context, tx pgx.Tx, byKey map[string]int
 	if !p.m.Include.Links {
 		return nil
 	}
-	var external []string
-	for _, pi := range p.issues {
-		for _, l := range pi.src.Links {
-			if _, ok := byKey[strings.ToUpper(l.Target)]; !ok {
-				external = append(external, l.Target)
-			}
-		}
-	}
-	existing := map[string]string{}
-	if len(external) > 0 {
-		found, err := importsql.New(tx).ListLiveElementIDsByOrigin(ctx, importsql.ListLiveElementIDsByOriginParams{System: p.system, Keys: external})
-		if err != nil {
-			return err
-		}
-		for _, f := range found {
-			existing[strings.ToUpper(f.SourceKey)] = f.ID
-		}
+	existing, err := p.existingLinkTargets(ctx, tx, p.externalLinkTargets(byKey))
+	if err != nil {
+		return err
 	}
 	seen := map[string]bool{}
 	missing := 0
 	for i, pi := range p.issues {
 		for _, l := range pi.src.Links {
-			rel, ok := p.m.Links[l.Type]
-			if !ok {
-				rel = defaultRelation(l.Type)
-			}
-			if rel == "" {
-				continue
-			}
-			if _, ok := p.relTypes[rel]; !ok && !builtinRelation(rel) {
-				p.addWarning(pi.src, "links", "tipo di relazione %q inesistente: il collegamento si salta", rel)
-				continue
-			}
-			other := -1
-			otherID := ""
-			if j, ok := byKey[strings.ToUpper(l.Target)]; ok {
-				other = j
-			} else if id, ok := existing[strings.ToUpper(l.Target)]; ok {
-				otherID = id
-			} else {
+			lk, ok, miss := p.linkOf(i, pi, l, byKey, existing)
+			if miss {
 				missing++
-				continue
 			}
-			if other == i {
+			if !ok {
 				continue
-			}
-			lk := pLink{relType: rel, source: i, target: other, target2: otherID}
-			if !l.Out {
-				lk = pLink{relType: rel, source: other, sourceID: otherID, target: i}
 			}
 			a, b := p.linkEnd(lk.source, lk.sourceID), p.linkEnd(lk.target, lk.target2)
-			sig := rel + "|" + a + "|" + b
-			if rel == "relates" && b < a {
-				sig = rel + "|" + b + "|" + a
+			sig := lk.relType + "|" + a + "|" + b
+			if lk.relType == "relates" && b < a {
+				sig = lk.relType + "|" + b + "|" + a
 			}
 			if seen[sig] {
 				continue
@@ -1277,6 +1357,66 @@ func (p *plan) resolveLinks(ctx context.Context, tx pgx.Tx, byKey map[string]int
 		p.warnings = append(p.warnings, fmt.Sprintf("%d collegamenti verso elementi che non sono nel file né già importati: si saltano", missing))
 	}
 	return nil
+}
+
+// externalLinkTargets elenca i bersagli dei collegamenti che non sono nel file.
+func (p *plan) externalLinkTargets(byKey map[string]int) []string {
+	var external []string
+	for _, pi := range p.issues {
+		for _, l := range pi.src.Links {
+			if _, ok := byKey[strings.ToUpper(l.Target)]; !ok {
+				external = append(external, l.Target)
+			}
+		}
+	}
+	return external
+}
+
+// existingLinkTargets cerca tra gli elementi già importati i bersagli esterni al file.
+func (p *plan) existingLinkTargets(ctx context.Context, tx pgx.Tx, external []string) (map[string]string, error) {
+	existing := map[string]string{}
+	if len(external) > 0 {
+		found, err := importsql.New(tx).ListLiveElementIDsByOrigin(ctx, importsql.ListLiveElementIDsByOriginParams{System: p.system, Keys: external})
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range found {
+			existing[strings.ToUpper(f.SourceKey)] = f.ID
+		}
+	}
+	return existing, nil
+}
+
+// linkOf risolve un collegamento: ok dice se va tenuto, miss se il bersaglio non è né nel file né già importato.
+func (p *plan) linkOf(i int, pi *pIssue, l Link, byKey map[string]int, existing map[string]string) (lk pLink, ok, miss bool) {
+	rel, found := p.m.Links[l.Type]
+	if !found {
+		rel = defaultRelation(l.Type)
+	}
+	if rel == "" {
+		return pLink{}, false, false
+	}
+	if _, known := p.relTypes[rel]; !known && !builtinRelation(rel) {
+		p.addWarning(pi.src, "links", "tipo di relazione %q inesistente: il collegamento si salta", rel)
+		return pLink{}, false, false
+	}
+	other := -1
+	otherID := ""
+	if j, found := byKey[strings.ToUpper(l.Target)]; found {
+		other = j
+	} else if id, found := existing[strings.ToUpper(l.Target)]; found {
+		otherID = id
+	} else {
+		return pLink{}, false, true
+	}
+	if other == i {
+		return pLink{}, false, false
+	}
+	lk = pLink{relType: rel, source: i, target: other, target2: otherID}
+	if !l.Out {
+		lk = pLink{relType: rel, source: other, sourceID: otherID, target: i}
+	}
+	return lk, true, false
 }
 
 func (p *plan) linkEnd(idx int, id string) string {
@@ -1385,61 +1525,69 @@ func defaultType(src string) string {
 func defaultPhase(tt *typeTarget, status, cat string) string {
 	g := guessCategory(status)
 	if g == "" {
-		switch strings.ToLower(cat) {
-		case "to do", "da fare", "new":
-			g = "todo"
-		case "in progress", "in corso", "indeterminate":
-			g = "in_progress"
-		case "done", "fatto", "completata":
-			g = "done"
-		}
+		g = categoryOfSource(cat)
 	}
 	for _, s := range tt.info.States {
 		if strings.EqualFold(s.Name, status) {
 			return s.Name
 		}
 	}
-	pick := func(cat string, nth int) string {
-		i := 0
-		for _, s := range tt.info.States {
-			if s.Category == cat && !s.OffPath {
-				if i == nth {
-					return s.Name
-				}
-				i++
-			}
-		}
-		for _, s := range tt.info.States {
-			if s.Category == cat {
-				return s.Name
-			}
-		}
-		return ""
-	}
 	switch g {
 	case "todo":
-		return pick("todo", 0)
+		return pickPhase(tt, "todo", 0)
 	case "in_progress":
-		return pick("in_progress", 0)
+		return pickPhase(tt, "in_progress", 0)
 	case "review":
-		if n := pick("in_progress", 1); n != "" {
+		if n := pickPhase(tt, "in_progress", 1); n != "" {
 			return n
 		}
-		return pick("in_progress", 0)
+		return pickPhase(tt, "in_progress", 0)
 	case "verify":
 		for _, s := range tt.info.States {
 			if strings.EqualFold(s.Name, "Da verificare") {
 				return s.Name
 			}
 		}
-		if n := pick("in_progress", 1); n != "" {
+		if n := pickPhase(tt, "in_progress", 1); n != "" {
 			return n
 		}
-		return pick("in_progress", 0)
+		return pickPhase(tt, "in_progress", 0)
 	case "done":
-		return pick("done", 0)
+		return pickPhase(tt, "done", 0)
 	case "cancelled":
-		return pick("cancelled", 0)
+		return pickPhase(tt, "cancelled", 0)
+	}
+	return ""
+}
+
+// categoryOfSource traduce la categoria di stato dell'origine in quella interna.
+func categoryOfSource(cat string) string {
+	switch strings.ToLower(cat) {
+	case "to do", "da fare", "new":
+		return "todo"
+	case "in progress", "in corso", "indeterminate":
+		return "in_progress"
+	case "done", "fatto", "completata":
+		return "done"
+	}
+	return ""
+}
+
+// pickPhase sceglie l'nth-esima fase della categoria sul percorso; se non c'è ripiega sulla prima della categoria.
+func pickPhase(tt *typeTarget, cat string, nth int) string {
+	i := 0
+	for _, s := range tt.info.States {
+		if s.Category == cat && !s.OffPath {
+			if i == nth {
+				return s.Name
+			}
+			i++
+		}
+	}
+	for _, s := range tt.info.States {
+		if s.Category == cat {
+			return s.Name
+		}
 	}
 	return ""
 }

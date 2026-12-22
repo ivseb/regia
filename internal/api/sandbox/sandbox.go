@@ -361,84 +361,103 @@ func (s *Server) sandboxPromote(w http.ResponseWriter, r *http.Request, p *auth.
 	ip := shared.ClientIP(r)
 	var promoted []sandbox.Item
 	err := s.DB.InTenant(ctx, p.TenantID, dbRW, func(tx pgx.Tx) error {
-		env, err := s.sandboxEnv(ctx, tx, p, ip)
-		if err != nil {
-			return err
-		}
-		items, sbx, err := s.diffNow(ctx, tx, env)
-		if err != nil {
-			return err
-		}
-		byKey := map[string]sandbox.Item{}
-		for _, it := range items {
-			byKey[sandbox.SnapKey(it.Kind, it.Key)] = it
-		}
-		picked := map[string]sandbox.Item{}
-		for _, pk := range in.Items {
-			it, ok := byKey[sandbox.SnapKey(pk.Kind, pk.Key)]
-			if !ok {
-				return engine.InvalidCode("validation.sandbox.item_unknown", "items", "«%s» non è tra le differenze: ricarica il confronto", pk.Key)
-			}
-			picked[sandbox.SnapKey(pk.Kind, pk.Key)] = it
-		}
-		pm := &sandbox.Promoter{Eng: s.Engine, Env: env, Sbx: sbx, ActorMain: env.Actor[env.MainID], ActorSbx: env.Actor[env.SbxID],
-			Remap: sandbox.Remapper{env.SbxID: env.MainID, env.SbxAdminMember: env.Member[env.MainID]}}
-		for _, kind := range sandbox.Kinds {
-			for _, it := range items {
-				if it.Kind != kind {
-					continue
-				}
-				if _, ok := picked[sandbox.SnapKey(it.Kind, it.Key)]; !ok {
-					continue
-				}
-				if err := pm.Apply(ctx, tx, it); err != nil {
-					return err
-				}
-				promoted = append(promoted, it)
-			}
-		}
-		// La baseline avanza per gli oggetti promossi: da ora il principale li ha uguali alla prova.
-		base := env.Baseline
-		for _, it := range promoted {
-			k := sandbox.SnapKey(it.Kind, it.Key)
-			if o := sbx[k]; o != nil {
-				base[k] = o.Hash
-			} else {
-				delete(base, k)
-			}
-		}
-		if err := sandbox.BindTo(ctx, tx, env.SbxID); err != nil {
-			return err
-		}
-		if err := sandbox.SetBaseline(ctx, tx, base); err != nil {
-			return err
-		}
-		list := make([]promotedItem, 0, len(promoted))
-		summary := map[string]int{}
-		for _, it := range promoted {
-			list = append(list, promotedItem{Kind: it.Kind, Key: it.Key, Name: it.Name, Change: it.Change})
-			summary[it.Change]++
-		}
-		if err := sandbox.BindTo(ctx, tx, env.MainID); err != nil {
-			return err
-		}
-		raw, _ := json.Marshal(list)
-		if err := sandbox.InsertPromotion(ctx, tx, env.SbxID, env.Member[env.MainID], raw, summary); err != nil {
-			return err
-		}
-		if err := s.sandboxAudit(ctx, tx, env, env.MainID, "sandbox.promote", p, ip, promoteMainAudit{SandboxTenantID: env.SbxID, Items: list}); err != nil {
-			return err
-		}
-		if err := s.sandboxAudit(ctx, tx, env, env.SbxID, "sandbox.promote", p, ip, promoteSandboxAudit{MainTenantID: env.MainID, Items: list}); err != nil {
-			return err
-		}
-		return sandbox.BindTo(ctx, tx, p.TenantID)
+		return s.promoteInTx(ctx, tx, p, ip, in, &promoted)
 	})
 	if err != nil {
 		s.EngineError(w, r, err)
 		return
 	}
 	shared.WriteJSON(w, http.StatusOK, promoteResponse{Promoted: promoted})
+}
+
+// promoteInTx applica nella principale gli oggetti scelti, avanza la baseline e scrive storico e registro.
+func (s *Server) promoteInTx(ctx context.Context, tx pgx.Tx, p *auth.Principal, ip netip.Addr, in promoteInput, promoted *[]sandbox.Item) error {
+	env, err := s.sandboxEnv(ctx, tx, p, ip)
+	if err != nil {
+		return err
+	}
+	items, sbx, err := s.diffNow(ctx, tx, env)
+	if err != nil {
+		return err
+	}
+	picked, err := pickPromoteItems(items, in.Items)
+	if err != nil {
+		return err
+	}
+	pm := &sandbox.Promoter{Eng: s.Engine, Env: env, Sbx: sbx, ActorMain: env.Actor[env.MainID], ActorSbx: env.Actor[env.SbxID],
+		Remap: sandbox.Remapper{env.SbxID: env.MainID, env.SbxAdminMember: env.Member[env.MainID]}}
+	for _, kind := range sandbox.Kinds {
+		for _, it := range items {
+			if it.Kind != kind {
+				continue
+			}
+			if _, ok := picked[sandbox.SnapKey(it.Kind, it.Key)]; !ok {
+				continue
+			}
+			if err := pm.Apply(ctx, tx, it); err != nil {
+				return err
+			}
+			*promoted = append(*promoted, it)
+		}
+	}
+	// La baseline avanza per gli oggetti promossi: da ora il principale li ha uguali alla prova.
+	base := env.Baseline
+	for _, it := range *promoted {
+		k := sandbox.SnapKey(it.Kind, it.Key)
+		if o := sbx[k]; o != nil {
+			base[k] = o.Hash
+		} else {
+			delete(base, k)
+		}
+	}
+	if err := sandbox.BindTo(ctx, tx, env.SbxID); err != nil {
+		return err
+	}
+	if err := sandbox.SetBaseline(ctx, tx, base); err != nil {
+		return err
+	}
+	return s.recordPromotion(ctx, tx, env, p, ip, *promoted)
+}
+
+// pickPromoteItems controlla che ogni oggetto scelto sia ancora tra le differenze.
+func pickPromoteItems(items []sandbox.Item, picks []sandboxPick) (map[string]sandbox.Item, error) {
+	byKey := map[string]sandbox.Item{}
+	for _, it := range items {
+		byKey[sandbox.SnapKey(it.Kind, it.Key)] = it
+	}
+	picked := map[string]sandbox.Item{}
+	for _, pk := range picks {
+		it, ok := byKey[sandbox.SnapKey(pk.Kind, pk.Key)]
+		if !ok {
+			return nil, engine.InvalidCode("validation.sandbox.item_unknown", "items", "«%s» non è tra le differenze: ricarica il confronto", pk.Key)
+		}
+		picked[sandbox.SnapKey(pk.Kind, pk.Key)] = it
+	}
+	return picked, nil
+}
+
+// recordPromotion scrive lo storico delle promozioni e le due righe di registro, poi riaggancia l'organizzazione di chi chiama.
+func (s *Server) recordPromotion(ctx context.Context, tx pgx.Tx, env *sandbox.Env, p *auth.Principal, ip netip.Addr, promoted []sandbox.Item) error {
+	list := make([]promotedItem, 0, len(promoted))
+	summary := map[string]int{}
+	for _, it := range promoted {
+		list = append(list, promotedItem{Kind: it.Kind, Key: it.Key, Name: it.Name, Change: it.Change})
+		summary[it.Change]++
+	}
+	if err := sandbox.BindTo(ctx, tx, env.MainID); err != nil {
+		return err
+	}
+	raw, _ := json.Marshal(list)
+	if err := sandbox.InsertPromotion(ctx, tx, env.SbxID, env.Member[env.MainID], raw, summary); err != nil {
+		return err
+	}
+	if err := s.sandboxAudit(ctx, tx, env, env.MainID, "sandbox.promote", p, ip, promoteMainAudit{SandboxTenantID: env.SbxID, Items: list}); err != nil {
+		return err
+	}
+	if err := s.sandboxAudit(ctx, tx, env, env.SbxID, "sandbox.promote", p, ip, promoteSandboxAudit{MainTenantID: env.MainID, Items: list}); err != nil {
+		return err
+	}
+	return sandbox.BindTo(ctx, tx, p.TenantID)
 }
 
 func (s *Server) sandboxHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

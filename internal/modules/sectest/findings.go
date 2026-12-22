@@ -68,42 +68,11 @@ func (s *Service) AddFindings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	inputs := make([]devsecops.ManualFindingInput, 0, len(list))
 	for i, f := range list {
-		app := strings.TrimSpace(f.Application)
-		switch {
-		case app == "" && len(apps) == 1:
-			app = apps[0]
-		case app == "":
-			return nil, engine.InvalidCode("validation.sectest.finding_app", fmt.Sprintf("findings[%d].application", i), "il test prova più applicazioni: indica a quale si riferisce il rilievo")
-		default:
-			a, err := resolveApp(ctx, tx, app)
-			if err != nil {
-				return nil, err
-			}
-			if !slices.Contains(apps, a.id) {
-				return nil, engine.InvalidCode("validation.sectest.finding_app", fmt.Sprintf("findings[%d].application", i), "l'applicazione non fa parte del test")
-			}
-			app = a.id
+		in, err := s.findingInput(ctx, tx, actor, el, i, f, findingContext{kind: kind, apps: apps, prefix: prefix, existing: int(n)})
+		if err != nil {
+			return nil, err
 		}
-		var reqIDs []string
-		for _, rk := range f.Requirements {
-			rk = strings.TrimSpace(rk)
-			if rk == "" {
-				continue
-			}
-			r, err := s.eng.Get(ctx, tx, actor, rk)
-			if err != nil || r.TypeKey != "requirement" {
-				return nil, engine.NotFound(fmt.Sprintf("findings[%d].requirements", i), "", "il requisito %q non esiste", rk)
-			}
-			if !slices.Contains(reqIDs, r.ID) {
-				reqIDs = append(reqIDs, r.ID)
-			}
-		}
-		reference := strings.TrimSpace(f.Reference)
-		if reference == "" {
-			reference = fmt.Sprintf("%s-F%02d", prefix, int(n)+i+1)
-		}
-		inputs = append(inputs, devsecops.ManualFindingInput{Application: app, Kind: kind, Title: f.Title, Severity: f.Severity, Reference: reference,
-			Description: f.Description, Reporter: s.provider(ctx, tx, el.ID), URL: f.URL, SecurityTestID: el.ID, RequirementIDs: reqIDs})
+		inputs = append(inputs, in)
 	}
 	ids, err := s.dso.CreateManualFindings(ctx, tx, actor, inputs)
 	if err != nil {
@@ -121,6 +90,70 @@ func (s *Service) AddFindings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	return &FindingsResult{Created: len(ids), Findings: all}, nil
+}
+
+// findingContext raccoglie ciò che del test serve a comporre ogni rilievo.
+type findingContext struct {
+	kind     string
+	apps     []string
+	prefix   string
+	existing int // rilievi già registrati sul test, per numerare i nuovi
+}
+
+// findingInput compone il rilievo i-esimo: applicazione, requisiti smentiti e riferimento.
+func (s *Service) findingInput(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, i int, f FindingInput, fc findingContext) (devsecops.ManualFindingInput, error) {
+	app, err := findingApplication(ctx, tx, i, f, fc.apps)
+	if err != nil {
+		return devsecops.ManualFindingInput{}, err
+	}
+	reqIDs, err := s.findingRequirements(ctx, tx, actor, i, f)
+	if err != nil {
+		return devsecops.ManualFindingInput{}, err
+	}
+	reference := strings.TrimSpace(f.Reference)
+	if reference == "" {
+		reference = fmt.Sprintf("%s-F%02d", fc.prefix, fc.existing+i+1)
+	}
+	return devsecops.ManualFindingInput{Application: app, Kind: fc.kind, Title: f.Title, Severity: f.Severity, Reference: reference,
+		Description: f.Description, Reporter: s.provider(ctx, tx, el.ID), URL: f.URL, SecurityTestID: el.ID, RequirementIDs: reqIDs}, nil
+}
+
+// findingApplication sceglie l'applicazione del rilievo: l'unica del test se non è indicata, altrimenti quella indicata se fa parte del test.
+func findingApplication(ctx context.Context, tx pgx.Tx, i int, f FindingInput, apps []string) (string, error) {
+	app := strings.TrimSpace(f.Application)
+	switch {
+	case app == "" && len(apps) == 1:
+		return apps[0], nil
+	case app == "":
+		return "", engine.InvalidCode("validation.sectest.finding_app", fmt.Sprintf("findings[%d].application", i), "il test prova più applicazioni: indica a quale si riferisce il rilievo")
+	}
+	a, err := resolveApp(ctx, tx, app)
+	if err != nil {
+		return "", err
+	}
+	if !slices.Contains(apps, a.id) {
+		return "", engine.InvalidCode("validation.sectest.finding_app", fmt.Sprintf("findings[%d].application", i), "l'applicazione non fa parte del test")
+	}
+	return a.id, nil
+}
+
+// findingRequirements risolve i requisiti smentiti dal rilievo, senza doppioni.
+func (s *Service) findingRequirements(ctx context.Context, tx pgx.Tx, actor engine.Actor, i int, f FindingInput) ([]string, error) {
+	var reqIDs []string
+	for _, rk := range f.Requirements {
+		rk = strings.TrimSpace(rk)
+		if rk == "" {
+			continue
+		}
+		r, err := s.eng.Get(ctx, tx, actor, rk)
+		if err != nil || r.TypeKey != "requirement" {
+			return nil, engine.NotFound(fmt.Sprintf("findings[%d].requirements", i), "", "il requisito %q non esiste", rk)
+		}
+		if !slices.Contains(reqIDs, r.ID) {
+			reqIDs = append(reqIDs, r.ID)
+		}
+	}
+	return reqIDs, nil
 }
 
 // findingsActivity e findingsAudit sono i dati mostrati sul test e registrati quando si aggiungono rilievi.

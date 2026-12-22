@@ -120,17 +120,7 @@ func (s *Service) Run(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 	if err != nil {
 		return nil, err
 	}
-	for _, r := range steps {
-		st := RunStep{Position: int(r.Position), Action: r.Action, Expected: r.Expected, Data: r.Data, Status: r.Status, Actual: r.Actual}
-		if r.BugID != nil && r.BugKey != nil {
-			st.Bug = &Ref{ID: *r.BugID, Key: *r.BugKey, Title: sqlval.Deref(r.BugTitle)}
-		}
-		if r.ExecutedAt != nil {
-			x := r.ExecutedAt.Format(time.RFC3339)
-			st.At = &x
-		}
-		v.Steps = append(v.Steps, st)
-	}
+	v.Steps = append(v.Steps, runStepsOf(steps)...)
 	v.Can.Execute = v.InProgress && denied == nil
 	v.Can.Bug = v.Origin == "native" && denied == nil
 	if v.Can.Bug {
@@ -142,6 +132,23 @@ func (s *Service) Run(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 		}
 	}
 	return v, nil
+}
+
+// runStepsOf porta i passi letti dal database nella forma della vista.
+func runStepsOf(rows []testsql.GetRunStepsRow) []RunStep {
+	var out []RunStep
+	for _, r := range rows {
+		st := RunStep{Position: int(r.Position), Action: r.Action, Expected: r.Expected, Data: r.Data, Status: r.Status, Actual: r.Actual}
+		if r.BugID != nil && r.BugKey != nil {
+			st.Bug = &Ref{ID: *r.BugID, Key: *r.BugKey, Title: sqlval.Deref(r.BugTitle)}
+		}
+		if r.ExecutedAt != nil {
+			x := r.ExecutedAt.Format(time.RFC3339)
+			st.At = &x
+		}
+		out = append(out, st)
+	}
+	return out
 }
 
 // bugSpaces: gli spazi in cui l'attore può aprire un bug, quello del caso per primo.
@@ -458,6 +465,21 @@ func (s *Service) BugFromStep(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err := linkStepToBug(ctx, tx, actor, v, pos, bug.ID); err != nil {
 		return nil, err
 	}
+	if err := registerNativeDefect(ctx, tx, v, bug, in.Severity); err != nil {
+		return nil, err
+	}
+	if err := shareStepBug(ctx, tx, actor, v, bug, st); err != nil {
+		return nil, err
+	}
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "testing.run.bug", EntityType: "test_run", EntityID: v.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, stepBugPayload{Bug: bug.Key, Step: pos}); err != nil {
+		return nil, err
+	}
+	return s.Run(ctx, tx, actor, v.ID)
+}
+
+// registerNativeDefect registra il bug appena aperto fra i difetti del ciclo e ne imposta la gravità, se indicata.
+func registerNativeDefect(ctx context.Context, tx pgx.Tx, v *RunView, bug *engine.Element, severity string) error {
 	// Una priorità illeggibile non blocca il bug: resta vuota, come prima.
 	prio, _ := testsql.New(tx).BugPriorityName(ctx, &bug.ID)
 	sets, changes := []string{}, []string{}
@@ -470,24 +492,17 @@ func (s *Service) BugFromStep(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	q := testsql.New(tx)
 	if err := q.InsertNativeDefect(ctx, testsql.InsertNativeDefectParams{BugID: bug.ID, ExternalID: bug.Key, Project: bug.SpaceKey, Summary: bug.Title,
 		Status: bug.State, Priority: prio, TestSetIds: sets, ChangeNumbers: changes}); err != nil {
-		return nil, err
+		return err
 	}
-	if in.Severity != "" {
-		if !slices.Contains([]string{"critical", "high", "medium", "low"}, in.Severity) {
-			return nil, planError(ctx)
+	if severity != "" {
+		if !slices.Contains([]string{"critical", "high", "medium", "low"}, severity) {
+			return planError(ctx)
 		}
-		if err = q.SetDefectSeverity(ctx, testsql.SetDefectSeverityParams{ElementID: bug.ID, Severity: in.Severity}); err != nil {
-			return nil, err
+		if err := q.SetDefectSeverity(ctx, testsql.SetDefectSeverityParams{ElementID: bug.ID, Severity: severity}); err != nil {
+			return err
 		}
 	}
-	if err := shareStepBug(ctx, tx, actor, v, bug, st); err != nil {
-		return nil, err
-	}
-	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "testing.run.bug", EntityType: "test_run", EntityID: v.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, stepBugPayload{Bug: bug.Key, Step: pos}); err != nil {
-		return nil, err
-	}
-	return s.Run(ctx, tx, actor, v.ID)
+	return nil
 }
 
 // bugBody è la descrizione precompilata del bug: dove, cosa ci si aspettava, cosa è successo.

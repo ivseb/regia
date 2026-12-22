@@ -47,45 +47,12 @@ func (s *Service) SetControl(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	if !in.Controlled {
-		if !k.controlled {
-			return s.GetPage(ctx, tx, actor, el.ID)
-		}
-		if k.approvedVersion != nil || (el.StateCategory != "" && el.StateCategory != "todo") {
-			return nil, engine.InvalidCode("validation.knowledge.controlled_locked", "controlled", "il documento è già stato in revisione o approvato: resta controllato (si può rendere obsoleto)")
-		}
-		if err := s.releaseControl(ctx, tx, el.ID); err != nil {
-			return nil, err
-		}
-		if err := s.controlAudit(ctx, tx, actor, el.ID, false); err != nil {
-			return nil, err
-		}
-		return s.GetPage(ctx, tx, actor, el.ID)
+		return s.dropControl(ctx, tx, actor, el, k)
 	}
-	// Revisori e approvatori non devono poter leggere lo spazio: leggono solo la versione da decidere, attraverso il
-	// passo (PageForApproval). Devono essere persone attive.
-	rules, e := rbac.Governance(ctx, tx)
-	if e != nil {
-		return nil, e
-	}
-	if rules.ControlledDocs && !engine.ActsAsAdmin(actor) {
-		for _, id := range in.Reviewers {
-			if slices.Contains(in.Approvers, id) {
-				return nil, engine.Invalid("approvers", "Scegli una persona diversa per la firma del documento controllato")
-			}
-		}
+	if err := s.checkControlPeople(ctx, tx, actor, in); err != nil {
+		return nil, err
 	}
 	q := knowledgesql.New(tx)
-	for _, list := range [][]string{in.Reviewers, in.Approvers} {
-		for _, m := range list {
-			ok, err := q.ActiveMemberExists(ctx, m)
-			if err != nil {
-				return nil, err
-			}
-			if !ok {
-				return nil, engine.NotFound("reviewers", "", "revisore o approvatore inesistente")
-			}
-		}
-	}
 	if err := q.EnableControl(ctx, knowledgesql.EnableControlParams{PageID: el.ID, ReviewMonths: optInt32(in.ReviewMonths)}); err != nil {
 		return nil, err
 	}
@@ -106,6 +73,53 @@ func (s *Service) SetControl(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	}
 	return s.GetPage(ctx, tx, actor, el.ID)
+}
+
+// dropControl riporta il documento a pagina semplice, se non è già passato da revisione o approvazione.
+func (s *Service) dropControl(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, k *kbRow) (*PageView, error) {
+	if !k.controlled {
+		return s.GetPage(ctx, tx, actor, el.ID)
+	}
+	if k.approvedVersion != nil || (el.StateCategory != "" && el.StateCategory != "todo") {
+		return nil, engine.InvalidCode("validation.knowledge.controlled_locked", "controlled", "il documento è già stato in revisione o approvato: resta controllato (si può rendere obsoleto)")
+	}
+	if err := s.releaseControl(ctx, tx, el.ID); err != nil {
+		return nil, err
+	}
+	if err := s.controlAudit(ctx, tx, actor, el.ID, false); err != nil {
+		return nil, err
+	}
+	return s.GetPage(ctx, tx, actor, el.ID)
+}
+
+// checkControlPeople verifica separazione dei ruoli ed esistenza di revisori e approvatori prima di attivare il controllo.
+func (s *Service) checkControlPeople(ctx context.Context, tx pgx.Tx, actor engine.Actor, in ControlInput) error {
+	// Revisori e approvatori non devono poter leggere lo spazio: leggono solo la versione da decidere, attraverso il
+	// passo (PageForApproval). Devono essere persone attive.
+	rules, e := rbac.Governance(ctx, tx)
+	if e != nil {
+		return e
+	}
+	if rules.ControlledDocs && !engine.ActsAsAdmin(actor) {
+		for _, id := range in.Reviewers {
+			if slices.Contains(in.Approvers, id) {
+				return engine.Invalid("approvers", "Scegli una persona diversa per la firma del documento controllato")
+			}
+		}
+	}
+	q := knowledgesql.New(tx)
+	for _, list := range [][]string{in.Reviewers, in.Approvers} {
+		for _, m := range list {
+			ok, err := q.ActiveMemberExists(ctx, m)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return engine.NotFound("reviewers", "", "revisore o approvatore inesistente")
+			}
+		}
+	}
+	return nil
 }
 
 // releaseControl riporta la pagina a documento semplice: toglie processo, fase e persone del ciclo di approvazione.

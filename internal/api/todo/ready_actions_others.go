@@ -192,45 +192,12 @@ func (e *actionEnv) slaVulnerability(raw json.RawMessage) (*actionResult, error)
 	if err != nil {
 		return nil, err
 	}
-	// Copia della matrice: si cambia solo ciò che si è chiesto.
-	next := pol
-	next.Matrix = map[string]map[string]*int{}
-	for sev, row := range pol.Matrix {
-		next.Matrix[sev] = map[string]*int{}
-		for c, v := range row {
-			next.Matrix[sev][c] = v
-		}
-	}
-	crits := devsecops.VulnCriticalities
-	if in.Criticality != "" {
-		crits = []string{in.Criticality}
-	}
-	var before []string
-	for _, c := range crits {
-		d := in.Days
-		old := "–"
-		if v := pol.Matrix[in.Severity][c]; v != nil {
-			old = strconv.Itoa(*v)
-		}
-		if !slices.Contains(before, old) {
-			before = append(before, old)
-		}
-		next.Matrix[in.Severity][c] = &d
-	}
+	next, crits, before := slaNextPolicy(pol, in)
 	pv, err := svc.PreviewVulnPolicy(e.ctx, e.tx, e.actor, next)
 	if err != nil {
 		return nil, err
 	}
-	// Le vulnerabilità aperte che cadono nelle caselle cambiate (con giorni diversi da prima).
-	changed := 0
-	for _, c := range pv.Cells {
-		if c.Severity != in.Severity || !slices.Contains(crits, c.Criticality) {
-			continue
-		}
-		if v := pol.Matrix[in.Severity][c.Criticality]; v == nil || *v != in.Days {
-			changed += c.Open
-		}
-	}
+	changed := slaChangedOpen(pv, pol, in, crits)
 	saved, recomputed, err := svc.SaveVulnPolicy(e.ctx, e.tx, e.actor, next)
 	if err != nil {
 		return nil, err
@@ -257,6 +224,50 @@ func (e *actionEnv) slaVulnerability(raw json.RawMessage) (*actionResult, error)
 	res.entityType = "vuln_policy"
 	res.Data["severity"], res.Data["days"], res.Data["criticality"], res.Data["changed"], res.Data["recomputed"] = in.Severity, in.Days, in.Criticality, changed, recomputed
 	return res, nil
+}
+
+// slaNextPolicy copia la matrice dei tempi cambiando solo le caselle chieste; restituisce anche le criticità toccate e i giorni che avevano prima.
+func slaNextPolicy(pol devsecops.VulnPolicy, in slaIn) (devsecops.VulnPolicy, []string, []string) {
+	// Copia della matrice: si cambia solo ciò che si è chiesto.
+	next := pol
+	next.Matrix = map[string]map[string]*int{}
+	for sev, row := range pol.Matrix {
+		next.Matrix[sev] = map[string]*int{}
+		for c, v := range row {
+			next.Matrix[sev][c] = v
+		}
+	}
+	crits := devsecops.VulnCriticalities
+	if in.Criticality != "" {
+		crits = []string{in.Criticality}
+	}
+	var before []string
+	for _, c := range crits {
+		d := in.Days
+		old := "–"
+		if v := pol.Matrix[in.Severity][c]; v != nil {
+			old = strconv.Itoa(*v)
+		}
+		if !slices.Contains(before, old) {
+			before = append(before, old)
+		}
+		next.Matrix[in.Severity][c] = &d
+	}
+	return next, crits, before
+}
+
+// slaChangedOpen conta le vulnerabilità aperte che cadono nelle caselle cambiate (con giorni diversi da prima).
+func slaChangedOpen(pv *devsecops.PolicyPreview, pol devsecops.VulnPolicy, in slaIn, crits []string) int {
+	changed := 0
+	for _, c := range pv.Cells {
+		if c.Severity != in.Severity || !slices.Contains(crits, c.Criticality) {
+			continue
+		}
+		if v := pol.Matrix[in.Severity][c.Criticality]; v == nil || *v != in.Days {
+			changed += c.Open
+		}
+	}
+	return changed
 }
 
 type normaIn struct {

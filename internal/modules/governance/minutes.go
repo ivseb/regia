@@ -39,6 +39,24 @@ func draftMinutes(m *Meeting) string {
 	if m.Link != "" {
 		fmt.Fprintf(&b, "Collegamento: %s\n", m.Link)
 	}
+	writeMinutesAttendance(&b, m)
+	b.WriteString("\nORDINE DEL GIORNO E DECISIONI\n")
+	if len(m.Items) == 0 {
+		b.WriteString("Nessun punto all'ordine del giorno.\n")
+	}
+	writeMinutesItems(&b, m)
+	b.WriteString("\n")
+	if m.Chair != nil {
+		fmt.Fprintf(&b, "Il presidente: %s\n", *m.Chair)
+	}
+	if m.Secretary != nil {
+		fmt.Fprintf(&b, "Il segretario: %s\n", *m.Secretary)
+	}
+	return b.String()
+}
+
+// writeMinutesAttendance scrive presenze, assenze e quorum.
+func writeMinutesAttendance(b *strings.Builder, m *Meeting) {
 	b.WriteString("\nPRESENZE\n")
 	var present, absent []string
 	for _, a := range m.Attendance {
@@ -57,47 +75,39 @@ func draftMinutes(m *Meeting) string {
 			absent = append(absent, name)
 		}
 	}
-	fmt.Fprintf(&b, "Presenti: %s\n", orNone(present))
-	fmt.Fprintf(&b, "Assenti: %s\n", orNone(absent))
+	fmt.Fprintf(b, "Presenti: %s\n", orNone(present))
+	fmt.Fprintf(b, "Assenti: %s\n", orNone(absent))
 	verdict := "raggiunto"
 	if !m.Quorum.Reached {
 		verdict = "NON raggiunto: la seduta non può deliberare"
 	}
-	fmt.Fprintf(&b, "Quorum: %d votanti presenti su %d, richiesti %d — %s.\n", m.Quorum.Present, m.Quorum.Voting, m.Quorum.Required, verdict)
+	fmt.Fprintf(b, "Quorum: %d votanti presenti su %d, richiesti %d — %s.\n", m.Quorum.Present, m.Quorum.Voting, m.Quorum.Required, verdict)
 
-	b.WriteString("\nORDINE DEL GIORNO E DECISIONI\n")
-	if len(m.Items) == 0 {
-		b.WriteString("Nessun punto all'ordine del giorno.\n")
-	}
+}
+
+// writeMinutesItems scrive un paragrafo per ogni punto: conflitti, decisione, condizioni e note.
+func writeMinutesItems(b *strings.Builder, m *Meeting) {
 	for i, it := range m.Items {
 		amount := ""
 		if it.AmountCents != nil {
 			amount = " (" + euro(it.AmountCents) + ")"
 		}
-		fmt.Fprintf(&b, "%d. %s %s%s\n", i+1, it.Key, it.Title, amount)
+		fmt.Fprintf(b, "%d. %s %s%s\n", i+1, it.Key, it.Title, amount)
 		if len(it.Conflicts) > 0 {
-			fmt.Fprintf(&b, "   Avviso di conflitto d'interesse: %s.\n", conflictLine(it.Conflicts))
+			fmt.Fprintf(b, "   Avviso di conflitto d'interesse: %s.\n", conflictLine(it.Conflicts))
 		}
 		if it.Outcome == nil {
 			b.WriteString("   Non discusso: torna alla prossima seduta.\n")
 			continue
 		}
-		fmt.Fprintf(&b, "   Decisione: %s.\n", Outcomes[*it.Outcome])
+		fmt.Fprintf(b, "   Decisione: %s.\n", Outcomes[*it.Outcome])
 		if it.Conditions != nil && *it.Conditions != "" {
-			fmt.Fprintf(&b, "   Condizioni: %s\n", *it.Conditions)
+			fmt.Fprintf(b, "   Condizioni: %s\n", *it.Conditions)
 		}
 		if it.Note != nil && *it.Note != "" {
-			fmt.Fprintf(&b, "   Motivazione e note: %s\n", *it.Note)
+			fmt.Fprintf(b, "   Motivazione e note: %s\n", *it.Note)
 		}
 	}
-	b.WriteString("\n")
-	if m.Chair != nil {
-		fmt.Fprintf(&b, "Il presidente: %s\n", *m.Chair)
-	}
-	if m.Secretary != nil {
-		fmt.Fprintf(&b, "Il segretario: %s\n", *m.Secretary)
-	}
-	return b.String()
 }
 
 func orNone(xs []string) string {

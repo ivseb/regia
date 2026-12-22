@@ -278,18 +278,8 @@ type impactAudit struct {
 // createImpact è la creazione vera e propria, senza il controllo dei permessi: la usano
 // anche le regole dei processi (azione create_impact), che agiscono per conto del motore.
 func (s *Service) createImpact(ctx context.Context, tx pgx.Tx, actor engine.Actor, req *engine.Element, in ImpactInput) (*Impact, error) {
-	if err := in.validate(); err != nil {
+	if err := prepareNewImpactInput(&in); err != nil {
 		return nil, err
-	}
-	if in.ChangeKind != nil && !operational(*in.ChangeKind) {
-		if err := decisionNote(*in.ChangeKind, in.TechnicalNote); err != nil {
-			return nil, err
-		}
-		if err := nonDeliveryInput(in); err != nil {
-			return nil, err
-		}
-		in.EffortDays = nil
-		in.CostCents = nil
 	}
 	app, err := s.Application(ctx, tx, in.ApplicationID)
 	if err != nil {
@@ -336,26 +326,49 @@ func (s *Service) createImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		return nil, err
 	}
-	if err := engine.SetStakeholder(ctx, tx, actor, el.ID, "technical_analyst", actor.MemberID, "", false); err != nil {
-		return nil, err
-	}
-	if err := setTeamLead(ctx, tx, actor, el.ID, teamID); err != nil {
-		return nil, err
-	}
-	if err := s.setDependencies(ctx, tx, actor, req.ID, el.ID, in.DependsOn); err != nil {
-		return nil, err
-	}
-	if _, err := s.eng.StartProcess(ctx, tx, actor, el); err != nil {
-		return nil, err
-	}
-	if err := engine.AddActivity(ctx, tx, req.ID, actor.MemberID, "impact", "created", impactCreated{Impact: el.Key, Application: app.Name}, nil); err != nil {
-		return nil, err
-	}
-	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "impact.create", EntityType: ImpactType, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, impactAudit{Request: req.Key, Application: app.Key}); err != nil {
+	if err := s.finishNewImpact(ctx, tx, actor, req, el, app, teamID, in.DependsOn); err != nil {
 		return nil, err
 	}
 	return s.ImpactView(ctx, tx, el.ID)
+}
+
+// prepareNewImpactInput valida l'input e, per le aree non operative, ne azzera impegno e costo.
+func prepareNewImpactInput(in *ImpactInput) error {
+	if err := in.validate(); err != nil {
+		return err
+	}
+	if in.ChangeKind != nil && !operational(*in.ChangeKind) {
+		if err := decisionNote(*in.ChangeKind, in.TechnicalNote); err != nil {
+			return err
+		}
+		if err := nonDeliveryInput(*in); err != nil {
+			return err
+		}
+		in.EffortDays = nil
+		in.CostCents = nil
+	}
+	return nil
+}
+
+// finishNewImpact completa la creazione: responsabili, dipendenze, avvio del processo, attività e traccia.
+func (s *Service) finishNewImpact(ctx context.Context, tx pgx.Tx, actor engine.Actor, req, el *engine.Element, app *Application, teamID *string, dependsOn []string) error {
+	if err := engine.SetStakeholder(ctx, tx, actor, el.ID, "technical_analyst", actor.MemberID, "", false); err != nil {
+		return err
+	}
+	if err := setTeamLead(ctx, tx, actor, el.ID, teamID); err != nil {
+		return err
+	}
+	if err := s.setDependencies(ctx, tx, actor, req.ID, el.ID, dependsOn); err != nil {
+		return err
+	}
+	if _, err := s.eng.StartProcess(ctx, tx, actor, el); err != nil {
+		return err
+	}
+	if err := engine.AddActivity(ctx, tx, req.ID, actor.MemberID, "impact", "created", impactCreated{Impact: el.Key, Application: app.Name}, nil); err != nil {
+		return err
+	}
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "impact.create", EntityType: ImpactType, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, impactAudit{Request: req.Key, Application: app.Key})
 }
 
 func setTeamLead(ctx context.Context, tx pgx.Tx, actor engine.Actor, impactID string, teamID *string) error {
@@ -430,8 +443,8 @@ func nonDeliveryInput(in ImpactInput) error {
 	return nil
 }
 
-// UpdateImpact modifica i dati dell'analisi tecnica. Le dipendenze indicate sostituiscono le precedenti.
-func (s *Service) UpdateImpact(ctx context.Context, tx pgx.Tx, actor engine.Actor, impactID string, in ImpactInput) (*Impact, error) {
+// authorizeImpactUpdate verifica che l'attore possa modificare l'analisi e restituisce la richiesta.
+func (s *Service) authorizeImpactUpdate(ctx context.Context, tx pgx.Tx, actor engine.Actor, impactID string) (*engine.Element, error) {
 	cur, err := s.ImpactView(ctx, tx, impactID)
 	if err != nil {
 		return nil, err
@@ -453,55 +466,40 @@ func (s *Service) UpdateImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, firstErr(err, engine.ErrForbidden)
 		}
 	}
-	if err := in.validate(); err != nil {
-		return nil, err
-	}
-	if err := lockRequestAreas(ctx, tx, req.ID); err != nil {
-		return nil, err
-	}
-	cur, err = s.ImpactView(ctx, tx, impactID)
-	if err != nil {
-		return nil, err
-	}
-	if cur == nil {
-		return nil, engine.ErrNotFound
-	}
-	kind := cur.ChangeKind
-	if in.ChangeKind != nil {
-		kind = *in.ChangeKind
-	}
-	changed := kind != cur.ChangeKind
-	if changed || in.TeamID != nil || (in.DependsOn != nil && !slices.Equal(in.DependsOn, cur.DependsOn)) {
-		if err := s.eng.CheckContent(ctx, tx, actor, req); err != nil {
-			return nil, err
+	return req, nil
+}
+
+// makeImpactNonOperational controlla e prepara l'input di un'area che non prevede intervento: niente stime né dipendenze.
+func (s *Service) makeImpactNonOperational(ctx context.Context, tx pgx.Tx, impactID, requestID string, cur *Impact, kind string, changed bool, in *ImpactInput) error {
+	if changed || in.TechnicalNote != nil {
+		if err := decisionNote(kind, in.TechnicalNote); err != nil {
+			return err
 		}
 	}
-	if !operational(kind) {
-		if changed || in.TechnicalNote != nil {
-			if err := decisionNote(kind, in.TechnicalNote); err != nil {
-				return nil, err
-			}
-		}
-		if err := nonDeliveryInput(in); err != nil {
-			return nil, err
-		}
-		if changed && operational(cur.ChangeKind) {
-			linked, err := archsql.New(tx).ImpactHasDependents(ctx, archsql.ImpactHasDependentsParams{ImpactID: impactID, RequestID: req.ID})
-			if err != nil {
-				return nil, err
-			}
-			if linked {
-				return nil, engine.InvalidValue("depends_on", "rivedi prima le attività che dipendono da questo impatto")
-			}
-		}
-		in.DependsOn = []string{}
-		in.EffortDays = nil
-		in.CostCents = nil
-		in.Clear = []string{"estimate_effort_days", "estimate_cost_cents"}
+	if err := nonDeliveryInput(*in); err != nil {
+		return err
 	}
-	// Una stima che il processo dell'impatto chiede per una fase già raggiunta si cambia, non si toglie.
+	if changed && operational(cur.ChangeKind) {
+		linked, err := archsql.New(tx).ImpactHasDependents(ctx, archsql.ImpactHasDependentsParams{ImpactID: impactID, RequestID: requestID})
+		if err != nil {
+			return err
+		}
+		if linked {
+			return engine.InvalidValue("depends_on", "rivedi prima le attività che dipendono da questo impatto")
+		}
+	}
+	in.DependsOn = []string{}
+	in.EffortDays = nil
+	in.CostCents = nil
+	in.Clear = []string{"estimate_effort_days", "estimate_cost_cents"}
+	return nil
+}
+
+// clearableEstimates tiene le stime da togliere che esistono e che il processo consente di togliere.
+// Una stima che il processo dell'impatto chiede per una fase già raggiunta si cambia, non si toglie.
+func (s *Service) clearableEstimates(ctx context.Context, tx pgx.Tx, actor engine.Actor, impactID string, cur *Impact, names []string) ([]string, error) {
 	clear := []string{}
-	for _, name := range in.Clear {
+	for _, name := range names {
 		had, label, fact := cur.EffortDays != nil, "Stima in giornate", "person_days"
 		if name == "estimate_cost_cents" {
 			had, label, fact = cur.CostCents != nil, "Stima di costo", "cost"
@@ -518,41 +516,95 @@ func (s *Service) UpdateImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		clear = append(clear, name)
 	}
+	return clear, nil
+}
+
+// changesPlanScope dice se la modifica cambia team o dipendenze rispetto all'analisi attuale.
+func (in ImpactInput) changesPlanScope(cur *Impact) bool {
+	return in.TeamID != nil || (in.DependsOn != nil && !slices.Equal(in.DependsOn, cur.DependsOn))
+}
+
+// writeImpactUpdate scrive la modifica dell'analisi: riga, date, referente del team, dipendenze, versione, attività e traccia.
+func (s *Service) writeImpactUpdate(ctx context.Context, tx pgx.Tx, actor engine.Actor, impactID string, req *engine.Element, cur *Impact, kind string, clear []string, in ImpactInput) error {
 	q := archsql.New(tx)
 	if err := q.UpdateImpact(ctx, archsql.UpdateImpactParams{ElementID: impactID, SetTeam: in.TeamID != nil,
 		TeamID: optionalNonBlank(sqlval.Deref(in.TeamID)), ChangeKind: in.ChangeKind, TechnicalNote: in.TechnicalNote,
 		EffortDays: in.EffortDays, CostCents: in.CostCents, Clear: clear}); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
-			return nil, engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
+			return engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
 		}
-		return nil, err
+		return err
 	}
 	if !operational(kind) {
 		if err := clearScheduleOfArea(ctx, q, impactID, req.ID); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if in.TeamID != nil {
 		if err := setTeamLead(ctx, tx, actor, impactID, in.TeamID); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if in.DependsOn != nil {
 		if err := q.DeleteDependsOn(ctx, impactID); err != nil {
-			return nil, err
+			return err
 		}
 		if err := s.setDependencies(ctx, tx, actor, cur.RequestID, impactID, in.DependsOn); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if err := q.BumpElementVersion(ctx, archsql.BumpElementVersionParams{ID: impactID, MemberID: optionalNonBlank(actor.MemberID)}); err != nil {
-		return nil, err
+		return err
 	}
 	if err := engine.AddActivity(ctx, tx, impactID, actor.MemberID, "field", "impact", in, nil); err != nil {
-		return nil, err
+		return err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "impact.update", EntityType: ImpactType, EntityID: impactID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}); err != nil {
+		return err
+	}
+	return nil
+}
+
+// UpdateImpact modifica i dati dell'analisi tecnica. Le dipendenze indicate sostituiscono le precedenti.
+func (s *Service) UpdateImpact(ctx context.Context, tx pgx.Tx, actor engine.Actor, impactID string, in ImpactInput) (*Impact, error) {
+	req, err := s.authorizeImpactUpdate(ctx, tx, actor, impactID)
+	if err != nil {
+		return nil, err
+	}
+	if err := in.validate(); err != nil {
+		return nil, err
+	}
+	if err := lockRequestAreas(ctx, tx, req.ID); err != nil {
+		return nil, err
+	}
+	cur, err := s.ImpactView(ctx, tx, impactID)
+	if err != nil {
+		return nil, err
+	}
+	if cur == nil {
+		return nil, engine.ErrNotFound
+	}
+	kind := cur.ChangeKind
+	if in.ChangeKind != nil {
+		kind = *in.ChangeKind
+	}
+	changed := kind != cur.ChangeKind
+	if changed || in.changesPlanScope(cur) {
+		if err := s.eng.CheckContent(ctx, tx, actor, req); err != nil {
+			return nil, err
+		}
+	}
+	if !operational(kind) {
+		if err := s.makeImpactNonOperational(ctx, tx, impactID, req.ID, cur, kind, changed, &in); err != nil {
+			return nil, err
+		}
+	}
+	clear, err := s.clearableEstimates(ctx, tx, actor, impactID, cur, in.Clear)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.writeImpactUpdate(ctx, tx, actor, impactID, req, cur, kind, clear, in); err != nil {
 		return nil, err
 	}
 	return s.ImpactView(ctx, tx, impactID)

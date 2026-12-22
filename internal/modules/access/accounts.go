@@ -74,6 +74,47 @@ var headerAliases = map[string]string{
 // ParseCSV legge il CSV dei conti: intestazione obbligatoria (italiano o inglese), separatore
 // «;» o «,», ruoli separati da «;» o «|» nella loro cella. Le righe scartate tornano con il motivo.
 func ParseCSV(r io.Reader) ([]AccountIn, []RowError, error) {
+	cr, col, err := openCSV(r)
+	if err != nil {
+		return nil, nil, err
+	}
+	get := func(rec []string, k string) string {
+		if i, ok := col[k]; ok && i < len(rec) {
+			return strings.TrimSpace(rec[i])
+		}
+		return ""
+	}
+	out := []AccountIn{}
+	errs := []RowError{}
+	row := 1
+	for {
+		rec, err := cr.Read()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		row++
+		if err != nil {
+			errs = append(errs, RowError{Row: row, Code: "csv_syntax"})
+			continue
+		}
+		if strings.TrimSpace(strings.Join(rec, "")) == "" {
+			continue
+		}
+		in, code := csvAccount(rec, get, cr.Comma)
+		if code != "" {
+			errs = append(errs, RowError{Row: row, Code: code})
+			continue
+		}
+		out = append(out, in)
+		if len(out) > maxAccounts {
+			return nil, nil, invalid("validation.access.too_many_accounts", "file", "al massimo 50.000 conti per import")
+		}
+	}
+	return out, errs, nil
+}
+
+// openCSV legge il file, sceglie il separatore dalla prima riga e mappa le colonne dell'intestazione sui nomi interni.
+func openCSV(r io.Reader) (*csv.Reader, map[string]int, error) {
 	data, err := io.ReadAll(io.LimitReader(r, 20<<20))
 	if err != nil {
 		return nil, nil, err
@@ -107,56 +148,32 @@ func ParseCSV(r io.Reader) ([]AccountIn, []RowError, error) {
 			return nil, nil, invalid("validation.access.csv_header", "file", "serve una colonna con il conto (account, utente) o l'email")
 		}
 	}
-	get := func(rec []string, k string) string {
-		if i, ok := col[k]; ok && i < len(rec) {
-			return strings.TrimSpace(rec[i])
-		}
-		return ""
+	return cr, col, nil
+}
+
+// csvAccount legge un conto da una riga del CSV; se la riga va scartata restituisce il codice del motivo.
+func csvAccount(rec []string, get func([]string, string) string, comma rune) (AccountIn, string) {
+	in := AccountIn{Account: get(rec, "account"), Email: get(rec, "email"), Name: get(rec, "name"),
+		Privileged: truthy(get(rec, "privileged"))}
+	if in.Account == "" {
+		in.Account = in.Email
 	}
-	out := []AccountIn{}
-	errs := []RowError{}
-	row := 1
-	for {
-		rec, err := cr.Read()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		row++
-		if err != nil {
-			errs = append(errs, RowError{Row: row, Code: "csv_syntax"})
-			continue
-		}
-		if strings.TrimSpace(strings.Join(rec, "")) == "" {
-			continue
-		}
-		in := AccountIn{Account: get(rec, "account"), Email: get(rec, "email"), Name: get(rec, "name"),
-			Privileged: truthy(get(rec, "privileged"))}
-		if in.Account == "" {
-			in.Account = in.Email
-		}
-		if in.Account == "" {
-			errs = append(errs, RowError{Row: row, Code: "account_missing"})
-			continue
-		}
-		for _, r := range strings.FieldsFunc(get(rec, "roles"), func(c rune) bool { return c == ';' || c == '|' || (cr.Comma == ';' && c == ',') }) {
-			if r = strings.TrimSpace(r); r != "" {
-				in.Roles = append(in.Roles, r)
-			}
-		}
-		if v := get(rec, "last_login"); v != "" {
-			t, ok := parseWhen(v)
-			if !ok {
-				errs = append(errs, RowError{Row: row, Code: "last_login_invalid"})
-				continue
-			}
-			in.LastLoginAt = &t
-		}
-		out = append(out, in)
-		if len(out) > maxAccounts {
-			return nil, nil, invalid("validation.access.too_many_accounts", "file", "al massimo 50.000 conti per import")
+	if in.Account == "" {
+		return in, "account_missing"
+	}
+	for _, r := range strings.FieldsFunc(get(rec, "roles"), func(c rune) bool { return c == ';' || c == '|' || (comma == ';' && c == ',') }) {
+		if r = strings.TrimSpace(r); r != "" {
+			in.Roles = append(in.Roles, r)
 		}
 	}
-	return out, errs, nil
+	if v := get(rec, "last_login"); v != "" {
+		t, ok := parseWhen(v)
+		if !ok {
+			return in, "last_login_invalid"
+		}
+		in.LastLoginAt = &t
+	}
+	return in, ""
 }
 
 func truthy(s string) bool {
@@ -192,22 +209,48 @@ type existing struct {
 	member                       *string
 }
 
-// ImportAccounts importa i conti di un'applicazione e verifica le revoche richieste.
-func (s *Service) ImportAccounts(ctx context.Context, tx pgx.Tx, a engine.Actor, appRef, source string, in ImportInput) (*ImportResult, error) {
-	if !canManage(a) && !a.Has(rbac.AccessImport) {
-		return nil, engine.ErrForbidden
-	}
+// checkImportInput controlla modalità e dimensione dell'import e ne normalizza modalità e origine.
+func checkImportInput(in *ImportInput, source string) (string, error) {
 	if in.Mode == "" {
 		in.Mode = "full"
 	}
 	if in.Mode != "full" && in.Mode != "delta" {
-		return nil, invalid("validation.access.import_mode", "mode", "modalità: full o delta")
+		return source, invalid("validation.access.import_mode", "mode", "modalità: full o delta")
 	}
 	if source != "csv" && source != "api" {
 		source = "api"
 	}
 	if len(in.Accounts) > maxAccounts {
-		return nil, invalid("validation.access.too_many_accounts", "accounts", "al massimo 50.000 conti per import")
+		return source, invalid("validation.access.too_many_accounts", "accounts", "al massimo 50.000 conti per import")
+	}
+	return source, nil
+}
+
+// verifyRevocations verifica le revoche richieste il cui conto non c'è più o non ha più quel ruolo, e ne registra gli eventi.
+func verifyRevocations(ctx context.Context, tx pgx.Tx, q *accesssql.Queries, appID, importID string, actor *string) (int, error) {
+	verified, err := q.VerifyRequestedRevocations(ctx, accesssql.VerifyRequestedRevocationsParams{AppID: appID, ActorMemberID: actor})
+	if err != nil {
+		return 0, err
+	}
+	verifiedEvents := make([]accesssql.InsertAccountEventParams, 0, len(verified))
+	for _, v := range verified {
+		verifiedEvents = append(verifiedEvents, accesssql.InsertAccountEventParams{ApplicationID: appID, AccountID: &v.AccountID, AccountKey: v.AccountKey,
+			ImportID: &importID, ItemID: &v.ItemID, Event: "revoke_verified", Roles: rolesOf(v.AppRole), ActorMemberID: actor})
+	}
+	if err := insertAccountEvents(ctx, tx, verifiedEvents); err != nil {
+		return 0, err
+	}
+	return len(verified), nil
+}
+
+// ImportAccounts importa i conti di un'applicazione e verifica le revoche richieste.
+func (s *Service) ImportAccounts(ctx context.Context, tx pgx.Tx, a engine.Actor, appRef, source string, in ImportInput) (*ImportResult, error) {
+	if !canManage(a) && !a.Has(rbac.AccessImport) {
+		return nil, engine.ErrForbidden
+	}
+	source, err := checkImportInput(&in, source)
+	if err != nil {
+		return nil, err
 	}
 	app, err := resolveApp(ctx, tx, appRef)
 	if err != nil {
@@ -249,20 +292,11 @@ func (s *Service) ImportAccounts(ctx context.Context, tx pgx.Tx, a engine.Actor,
 	if err := insertAccountEvents(ctx, tx, w.events); err != nil {
 		return nil, err
 	}
-	// Revoche richieste: verificate se il conto non c'è più o non ha più quel ruolo.
-	verified, err := q.VerifyRequestedRevocations(ctx, accesssql.VerifyRequestedRevocationsParams{AppID: app.ID, ActorMemberID: actor})
+	verified, err := verifyRevocations(ctx, tx, q, app.ID, importID, actor)
 	if err != nil {
 		return nil, err
 	}
-	verifiedEvents := make([]accesssql.InsertAccountEventParams, 0, len(verified))
-	for _, v := range verified {
-		verifiedEvents = append(verifiedEvents, accesssql.InsertAccountEventParams{ApplicationID: app.ID, AccountID: &v.AccountID, AccountKey: v.AccountKey,
-			ImportID: &importID, ItemID: &v.ItemID, Event: "revoke_verified", Roles: rolesOf(v.AppRole), ActorMemberID: actor})
-	}
-	if err := insertAccountEvents(ctx, tx, verifiedEvents); err != nil {
-		return nil, err
-	}
-	res.Verified = len(verified)
+	res.Verified = verified
 	counts := ImportCounts{Added: res.Added, Removed: res.Removed, Changed: res.Changed, Unchanged: res.Unchanged,
 		Unmatched: res.Unmatched, Verified: res.Verified, Total: len(order)}
 	raw, err := json.Marshal(counts)

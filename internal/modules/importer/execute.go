@@ -112,7 +112,61 @@ func (p *plan) prepare(ctx context.Context, tx pgx.Tx, eng *engine.Service, runI
 	}
 	adm := admin(p.actor)
 	q := importsql.New(tx)
-	// Tipi di relazione dell'import (blocca, collegato a, duplica), se mancano.
+	if err := p.createRelationTypes(ctx, q, rec); err != nil {
+		return err
+	}
+	if err := p.createSpace(ctx, tx, adm, rec); err != nil {
+		return err
+	}
+	if err := p.raiseNextNumber(ctx, tx, q); err != nil {
+		return err
+	}
+	if err := p.createHolder(ctx, q, rec); err != nil {
+		return err
+	}
+	// Valori dei campi con i nomi delle opzioni: i campi nuovi nascono con le loro opzioni.
+	for _, pi := range p.issues {
+		for k := range pi.raw {
+			if f := p.fields[k]; f != nil {
+				f.hasValues = true
+			}
+		}
+	}
+	types := map[string]bool{}
+	for _, pi := range p.issues {
+		types[pi.typ] = true
+	}
+	if err := p.createNewFields(ctx, tx, eng, adm, types, rec); err != nil {
+		return err
+	}
+	// Opzioni nuove nei campi esistenti.
+	for _, f := range p.fields {
+		if f.isNew || len(f.newOptions) == 0 || f.optionSetID == nil {
+			continue
+		}
+		if err := p.addOptions(ctx, q, rec, f); err != nil {
+			return err
+		}
+	}
+	if err := p.associateFields(ctx, tx, eng, adm, types); err != nil {
+		return err
+	}
+	for t := range types {
+		defs, err := engine.TypeFieldDefs(ctx, tx, p.types[t].info.ID)
+		if err != nil {
+			return err
+		}
+		p.types[t].defs = defs
+	}
+	p.resolveValues()
+	if err := p.writeSprints(ctx, tx, runID); err != nil {
+		return err
+	}
+	return rec.flush(ctx, tx, runID)
+}
+
+// createRelationTypes crea, se mancano, i tipi di relazione dell'import (blocca, collegato a, duplica).
+func (p *plan) createRelationTypes(ctx context.Context, q *importsql.Queries, rec *recorder) error {
 	for _, r := range builtinRelations {
 		if _, ok := p.relTypes[r.key]; ok {
 			continue
@@ -129,7 +183,11 @@ func (p *plan) prepare(ctx context.Context, tx pgx.Tx, eng *engine.Service, runI
 			p.relTypes[r.key] = existing
 		}
 	}
-	// Spazio nuovo: un team con il suo spazio di delivery, con la chiave scelta.
+	return nil
+}
+
+// createSpace crea, per uno spazio nuovo, un team con il suo spazio di delivery, con la chiave scelta.
+func (p *plan) createSpace(ctx context.Context, tx pgx.Tx, adm engine.Actor, rec *recorder) error {
 	if p.space.isNew {
 		teamID, err := (&architecture.Service{}).CreateTeam(ctx, tx, adm, architecture.TeamInput{Name: p.space.team})
 		if err != nil {
@@ -143,6 +201,11 @@ func (p *plan) prepare(ctx context.Context, tx pgx.Tx, eng *engine.Service, runI
 		p.space.id = spaceID
 		rec.add("space", spaceID)
 	}
+	return nil
+}
+
+// raiseNextNumber fa partire i numeri nuovi dopo quelli d'origine, se si conservano.
+func (p *plan) raiseNextNumber(ctx context.Context, tx pgx.Tx, q *importsql.Queries) error {
 	if p.keepNumbers {
 		// I numeri nuovi vengono dopo quelli d'origine.
 		var max int64
@@ -158,8 +221,11 @@ func (p *plan) prepare(ctx context.Context, tx pgx.Tx, eng *engine.Service, runI
 			return err
 		}
 	}
-	// Membro «importato»: per le persone senza corrispondenza scelte così, e come autore dei
-	// commenti e delle ore di chi non ha un membro.
+	return nil
+}
+
+// createHolder crea il membro «importato», per le persone senza corrispondenza e come autore di commenti e ore.
+func (p *plan) createHolder(ctx context.Context, q *importsql.Queries, rec *recorder) error {
 	if p.needHolder && p.holderID == "" {
 		id := db.NewID()
 		if err := q.InsertServiceMember(ctx, importsql.InsertServiceMemberParams{ID: id, DisplayName: p.holderName}); err != nil {
@@ -168,18 +234,11 @@ func (p *plan) prepare(ctx context.Context, tx pgx.Tx, eng *engine.Service, runI
 		p.holderID = id
 		rec.add("member", id)
 	}
-	// Valori dei campi con i nomi delle opzioni: i campi nuovi nascono con le loro opzioni.
-	for _, pi := range p.issues {
-		for k := range pi.raw {
-			if f := p.fields[k]; f != nil {
-				f.hasValues = true
-			}
-		}
-	}
-	types := map[string]bool{}
-	for _, pi := range p.issues {
-		types[pi.typ] = true
-	}
+	return nil
+}
+
+// createNewFields crea i campi nuovi usati dal piano, con le loro opzioni.
+func (p *plan) createNewFields(ctx context.Context, tx pgx.Tx, eng *engine.Service, adm engine.Actor, types map[string]bool, rec *recorder) error {
 	for _, f := range p.fields {
 		if !f.isNew || !f.used() {
 			continue
@@ -208,16 +267,11 @@ func (p *plan) prepare(ctx context.Context, tx pgx.Tx, eng *engine.Service, runI
 		}
 		rec.add("field", f.id)
 	}
-	// Opzioni nuove nei campi esistenti.
-	for _, f := range p.fields {
-		if f.isNew || len(f.newOptions) == 0 || f.optionSetID == nil {
-			continue
-		}
-		if err := p.addOptions(ctx, q, rec, f); err != nil {
-			return err
-		}
-	}
-	// Associazione ai tipi importati dei campi usati.
+	return nil
+}
+
+// associateFields associa ai tipi importati i campi usati.
+func (p *plan) associateFields(ctx context.Context, tx pgx.Tx, eng *engine.Service, adm engine.Actor, types map[string]bool) error {
 	for _, f := range p.fields {
 		if !f.used() || f.id == "" {
 			continue
@@ -232,18 +286,7 @@ func (p *plan) prepare(ctx context.Context, tx pgx.Tx, eng *engine.Service, runI
 			f.types[t] = true
 		}
 	}
-	for t := range types {
-		defs, err := engine.TypeFieldDefs(ctx, tx, p.types[t].info.ID)
-		if err != nil {
-			return err
-		}
-		p.types[t].defs = defs
-	}
-	p.resolveValues()
-	if err := p.writeSprints(ctx, tx, runID); err != nil {
-		return err
-	}
-	return rec.flush(ctx, tx, runID)
+	return nil
 }
 
 // addOptions aggiunge a un campo esistente le opzioni nuove, fino al limite di 500.
