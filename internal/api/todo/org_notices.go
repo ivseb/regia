@@ -25,12 +25,15 @@ func (s *Server) noticesOrgRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/org-notification-rules/{id}", shared.InTenant(s.deleteOrgRule))
 }
 
+// listOrgRules elenca le regole di avviso dell'organizzazione, di un processo (parametro process) o tutte, con processi, fasi e liste di scelta.
 func (s *Server) listOrgRules(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*engine.OrgRuleList, error) {
 		return s.Engine.ListOrgRules(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("process"))
 	})
 }
 
+// createOrgRule crea una regola che avvisa un gruppo quando una richiesta entra in una fase.
+// Lo può fare chi configura il processo (responsabile del processo o amministratore).
 func (s *Server) createOrgRule(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in engine.OrgRuleInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -41,6 +44,7 @@ func (s *Server) createOrgRule(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// updateOrgRule sostituisce i campi di una regola di avviso; il processo della regola resta lo stesso.
 func (s *Server) updateOrgRule(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in engine.OrgRuleInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -51,6 +55,7 @@ func (s *Server) updateOrgRule(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// deleteOrgRule cancella una regola di avviso.
 func (s *Server) deleteOrgRule(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (struct{}, error) {
 		return struct{}{}, s.Engine.DeleteOrgRule(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))

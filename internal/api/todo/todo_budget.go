@@ -20,6 +20,8 @@ type budgetAskOut struct {
 	Already bool `json:"already"`
 }
 
+// askBudget chiede alla finanza di preparare il budget di una richiesta ferma in attesa del budget, avvisando chi lo prepara.
+// Risponde con quante persone sono state avvisate e se la richiesta era già partita da poco; se il budget è già approvato la richiesta è respinta.
 func (s *Server) askBudget(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (budgetAskOut, error) {
 		return s.budgetAsk(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))

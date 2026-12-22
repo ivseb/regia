@@ -33,6 +33,8 @@ type doveOrg struct {
 	Name     string `json:"name"`
 }
 
+// whereExists elenca le altre organizzazioni attive di cui la persona è membro in cui esiste, e può vedere, l'elemento con la chiave indicata (parametro key).
+// Se la chiave non ha la forma di una chiave di elemento risponde con un elenco vuoto; delle organizzazioni di cui la persona non è membro non rivela nulla.
 func (s *Server) whereExists(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	key := strings.TrimSpace(r.URL.Query().Get("key"))
 	out := []doveOrg{}

@@ -27,6 +27,8 @@ type todoElsewhere struct {
 	Total    int    `json:"total"`
 }
 
+// todoElsewhere elenca, per ogni altra organizzazione attiva di cui la persona è membro, quante cose ha in «Da fare» (lo stesso numero del campanello).
+// Se il conteggio di un'organizzazione fallisce la voce manca; le organizzazioni in cui è fornitore non compaiono.
 func (s *Server) todoElsewhere(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	out := []todoElsewhere{}
 	for _, m := range p.Tenants {

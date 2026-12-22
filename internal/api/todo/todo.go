@@ -166,6 +166,8 @@ func (s *Server) todoRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/todo/born-epics/{ref}", shared.InTenant(s.bornEpics))
 }
 
+// projectWaiting elenca i SAL dichiarati e i deliverable consegnati dai fornitori che aspettano di essere accettati o respinti in un progetto.
+// Gli importi li vede chi pianifica; decide il PM o il PMO.
 func (s *Server) projectWaiting(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Projects.WaitingOf(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -173,6 +175,7 @@ func (s *Server) projectWaiting(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// todo restituisce il «Da fare» della persona che chiama: tutto ciò che le chiede un'azione, con i conteggi per sezione.
 func (s *Server) todo(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var out *todoResponse
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true, Finance: p.Can(rbac.FinanceRead), Member: p.MemberID}, func(tx pgx.Tx) error {
@@ -505,6 +508,7 @@ func fillDecisionSummaries(ctx context.Context, tx pgx.Tx, out []todoDecision) e
 	return nil
 }
 
+// listSilenced elenca gli elementi di cui la persona ha silenziato le notifiche.
 func (s *Server) listSilenced(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[string], error) {
 		ids, err := notify.Silenced(r.Context(), tx, p.MemberID)
@@ -512,10 +516,12 @@ func (s *Server) listSilenced(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// silenceElement silenzia le notifiche di un elemento per la persona che chiama; serve poter leggere l'elemento.
 func (s *Server) silenceElement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.setSilence(w, r, p, true)
 }
 
+// unsilenceElement riattiva le notifiche di un elemento che la persona aveva silenziato.
 func (s *Server) unsilenceElement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.setSilence(w, r, p, false)
 }
