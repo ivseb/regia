@@ -57,10 +57,14 @@ type OpItem struct {
 	Deduplicated bool `json:"deduplicated,omitempty"`
 }
 
+// OpCols sono le colonne della richiesta operativa nell'ordine letto da ScanOp: va usata
+// insieme a OpFrom, che definisce gli alias r, sv, oa, ae, fa e m.
 const OpCols = `r.id::text, r.number, r.kind, r.action_id::text, oa.name, r.service_id::text, sv.name, r.application_element_id::text, ae.ref, ae.title,
 	r.finding_id::text, r.cve, r.package, r.environment, r.status, r.reason, r.detail, r.engine, r.sha, r.run_id, r.run_url, r.expected_ref,
 	r.fix_attempt_id::text, case when fa.id is null then null else 'FX-' || fa.number end, m.display_name, r.via, r.created_at, r.updated_at, r.finished_at`
 
+// OpFrom è la clausola from con i collegamenti che servono alle colonne di OpCols; chi la
+// usa aggiunge il proprio where.
 const OpFrom = `
 	from ops_requests r
 	join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
@@ -69,6 +73,8 @@ const OpFrom = `
 	left join fix_attempts fa on fa.tenant_id = r.tenant_id and fa.id = r.fix_attempt_id
 	left join members m on m.tenant_id = r.tenant_id and m.id = r.requested_by`
 
+// ScanOp legge una riga selezionata con OpCols in una richiesta della cronologia e ne
+// calcola il codice (OP-n) e se è ferma da troppo (Stale), rispetto a now.
 func ScanOp(row pgx.Row, now time.Time) (OpItem, error) {
 	var x OpItem
 	err := row.Scan(&x.ID, &x.Number, &x.Kind, &x.ActionID, &x.Action, &x.ServiceID, &x.Service, &x.AppID, &x.AppKey, &x.App,
