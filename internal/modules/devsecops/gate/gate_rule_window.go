@@ -237,42 +237,49 @@ func (s *Service) ruleChecks(ctx context.Context, tx pgx.Tx, g *GateCtx, r GateR
 		if p.RequireCommit && (len(g.svcIDs) != 1 || g.in.Commit == "") {
 			return []GateReason{g.Reason(r, "fail", "Indica il servizio e il commit da verificare.", link)}, nil
 		}
-		run, err := latestCheckRun(ctx, tx, id, g.in.Commit)
-		if errors.Is(err, pgx.ErrNoRows) {
-			out = append(out, g.Reason(r, "fail", "Nessun esito dei controlli per "+g.svcName[id]+commitText(g.in.Commit)+".", link))
-			continue
-		}
+		reason, err := serviceChecksReason(ctx, tx, g, r, p, names, id, link)
 		if err != nil {
 			return nil, err
 		}
-		raw, commit, at := run.Checks, run.Commit, run.At
-		hash := sha256.Sum256(raw)
-		g.evidence = append(g.evidence, run.ID+"|"+at.UTC().Format(time.RFC3339Nano)+"|"+hex.EncodeToString(hash[:]))
-		if at.After(g.now.Add(time.Minute)) || p.MaxAgeDays > 0 && at.Before(g.now.Add(-time.Duration(p.MaxAgeDays)*24*time.Hour)) {
-			out = append(out, g.Reason(r, "fail", "La data dei controlli è futura o supera il limite consentito.", link))
-			continue
-		}
-		var checks []contract.CheckResult
-		_ = json.Unmarshal(raw, &checks)
-		missing := []string{}
-		for _, name := range p.Names {
-			ok := false
-			for _, c := range checks {
-				if strings.EqualFold(c.Name, name) && c.Outcome == "passed" && c.Skip == nil && c.Mode != "off" {
-					ok = true
-				}
-			}
-			if !ok {
-				missing = append(missing, name)
-			}
-		}
-		if len(missing) > 0 {
-			out = append(out, g.Reason(r, "fail", fmt.Sprintf("%s (%s): controlli non superati o non eseguiti: %s.", g.svcName[id], vulns.Short(commit), strings.Join(names(missing), ", ")), link))
-		} else {
-			out = append(out, g.Reason(r, "pass", fmt.Sprintf("%s (%s): superati %s.", g.svcName[id], vulns.Short(commit), strings.Join(names(p.Names), ", ")), link))
-		}
+		out = append(out, reason)
 	}
 	return collapse(g, r, out), nil
+}
+
+// serviceChecksReason valuta l'ultima esecuzione dei controlli di un servizio e
+// ne registra l'evidenza.
+func serviceChecksReason(ctx context.Context, tx pgx.Tx, g *GateCtx, r GateRule, p checksParams, names func([]string) []string, id, link string) (GateReason, error) {
+	run, err := latestCheckRun(ctx, tx, id, g.in.Commit)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return g.Reason(r, "fail", "Nessun esito dei controlli per "+g.svcName[id]+commitText(g.in.Commit)+".", link), nil
+	}
+	if err != nil {
+		return GateReason{}, err
+	}
+	raw, commit, at := run.Checks, run.Commit, run.At
+	hash := sha256.Sum256(raw)
+	g.evidence = append(g.evidence, run.ID+"|"+at.UTC().Format(time.RFC3339Nano)+"|"+hex.EncodeToString(hash[:]))
+	if at.After(g.now.Add(time.Minute)) || p.MaxAgeDays > 0 && at.Before(g.now.Add(-time.Duration(p.MaxAgeDays)*24*time.Hour)) {
+		return g.Reason(r, "fail", "La data dei controlli è futura o supera il limite consentito.", link), nil
+	}
+	var checks []contract.CheckResult
+	_ = json.Unmarshal(raw, &checks)
+	missing := []string{}
+	for _, name := range p.Names {
+		ok := false
+		for _, c := range checks {
+			if strings.EqualFold(c.Name, name) && c.Outcome == "passed" && c.Skip == nil && c.Mode != "off" {
+				ok = true
+			}
+		}
+		if !ok {
+			missing = append(missing, name)
+		}
+	}
+	if len(missing) > 0 {
+		return g.Reason(r, "fail", fmt.Sprintf("%s (%s): controlli non superati o non eseguiti: %s.", g.svcName[id], vulns.Short(commit), strings.Join(names(missing), ", ")), link), nil
+	}
+	return g.Reason(r, "pass", fmt.Sprintf("%s (%s): superati %s.", g.svcName[id], vulns.Short(commit), strings.Join(names(p.Names), ", ")), link), nil
 }
 
 // latestCheckRun legge l'ultima esecuzione dei controlli del servizio; con un commit indicato, l'ultima di quel commit.
