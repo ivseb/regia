@@ -2,6 +2,20 @@
 
 Il modulo `report` è l'avanzamento del demand e dei progetti: status report periodici con semafori precompilati dai dati, cruscotto di portafoglio con numeri che portano alla query corrispondente, indicatori configurabili con monitoraggio per eccezione e portale del richiedente (richieste, chiarimenti, chiusure, catalogo, documenti da scrivere). Legge solo aggregati del budget e dei costi: tariffe e singole voci restano a `finance`. Non contiene la graduatoria (`portfolio`), il piano dei progetti (`projects`) né le richieste vere e proprie (`demand`).
 
+## Come è diviso
+
+La radice è la facciata: `report.go` costruisce il servizio e registra i campi di ricerca del cruscotto, `service.go` riunisce i servizi dei sottopacchetti, `exports.go` riesporta ciò che il resto di Regia usa. Chi sta fuori importa solo `regia/internal/modules/report`.
+
+| Sottopacchetto | Che cosa contiene |
+|---|---|
+| `core` | servizio di base, orologio, impostazioni, tipi dello status report e della fotografia, catalogo delle misure |
+| `status` | status report: fotografia, bozza, modifica, confronto, esportazione, promemoria, richiesta di aggiornamento |
+| `indicators` | indicatori: definizione, periodo, calcolo, valori a mano, pacchetto di partenza |
+| `dashboard` | cruscotto di portafoglio e disposizione dei riquadri |
+| `portal` | portale del richiedente: catalogo, bozze, vista della richiesta, chiarimenti, allegati, chiusura |
+
+`core` non importa gli altri; `status`, `indicators`, `dashboard` e `portal` importano `core`, e `dashboard` e `portal` i tipi di `status`.
+
 ## Entità e tabelle
 
 - Status report (`status_reports`) e periodicità (`status_report_schedules`, con promemoria): letti e scritti. Impostazioni (`report_settings`).
@@ -11,15 +25,15 @@ Il modulo `report` è l'avanzamento del demand e dei progetti: status report per
 - Chiarimenti (`clarifications`) e richieste di chiusura (`request_closures`): letti e scritti, con commenti e allegati (`comments`, `attachments`) e notifiche.
 - Richiesta e progetto visti dal richiedente (`elements`, `project_requests`, `delivery_impacts`, `ext_review`, `ext_work_package`, `ext_milestone`): letti. Bozze guidate (`guided_drafts`) lette e scritte.
 
-Le query sono in `internal/reportsql` (`dashboard.sql`, `statusreport.sql`, `indicators.sql`, `measures.sql`, `reminders.sql`, `settings.sql`, `snapshot.sql`, `project.sql`, `misc.sql`) e in `internal/portalsql` (`drafts.sql`, `catalog_entries.sql`, `catalog_config.sql`, `clarifications.sql`, `closing.sql`, `requests.sql`, `request_view.sql`, `support.sql`, `settings.sql`, `units.sql`, `draft_files.sql`, `demand_fields.sql`, `reminder.sql`). Il pacchetto di indicatori di partenza è `starter/indicators.json`.
+Le query sono in `internal/reportsql` (`dashboard.sql`, `statusreport.sql`, `indicators.sql`, `measures.sql`, `reminders.sql`, `settings.sql`, `snapshot.sql`, `project.sql`, `misc.sql`) e in `internal/portalsql` (`drafts.sql`, `catalog_entries.sql`, `catalog_config.sql`, `clarifications.sql`, `closing.sql`, `requests.sql`, `request_view.sql`, `support.sql`, `settings.sql`, `units.sql`, `draft_files.sql`, `demand_fields.sql`, `reminder.sql`). Il pacchetto di indicatori di partenza è `indicators/starter/indicators.json`.
 
 ## Flussi principali
 
-- **Status report:** `internal/api/report/routes.go` → `internal/api/report/report.go` (`CreateStatusReport`, `SubmitStatusReport`) → `statusreport.go` (e `snapshot.go` per il precompilato) → `internal/reportsql/statusreport.sql`.
-- **Indicatore:** `internal/api/report/indicators.go` (`IndicatorsInit`, `computeIndicator`) → `indicator.go`, `indicator_compute.go` (`CheckIndicators`) → `measures.go` → `internal/reportsql/indicators.sql`.
-- **Portale, invio di una richiesta:** `internal/api/report/report.go` (`savePortalDraft`, `submitPortalDraft`) → `portal.go` → `internal/portalsql/drafts.sql`.
-- **Chiarimenti e chiusura dal portale:** `internal/api/report/report.go` (`askClarification`, `askRequestClose`) → `portal_clarifications.go`, `portal_closing.go` → `internal/portalsql/clarifications.sql`, `closing.sql`.
-- **Catalogo del portale:** `internal/api/report/portal_catalog.go` → `portal_catalog.go` (modulo) → `internal/portalsql/catalog_entries.sql`.
+- **Status report:** `internal/api/report/routes.go` → `internal/api/report/report.go` (`CreateStatusReport`, `SubmitStatusReport`) → `status/statusreport.go` (e `status/snapshot.go` per il precompilato) → `internal/reportsql/statusreport.sql`.
+- **Indicatore:** `internal/api/report/indicators.go` (`IndicatorsInit`, `computeIndicator`) → `indicators/indicator.go`, `indicators/indicator_compute.go` (`CheckIndicators`) → `indicators/measures.go` → `internal/reportsql/indicators.sql`.
+- **Portale, invio di una richiesta:** `internal/api/report/report.go` (`savePortalDraft`, `submitPortalDraft`) → `portal/portal.go` → `internal/portalsql/drafts.sql`.
+- **Chiarimenti e chiusura dal portale:** `internal/api/report/report.go` (`askClarification`, `askRequestClose`) → `portal/portal_clarifications.go`, `portal/portal_closing.go` → `internal/portalsql/clarifications.sql`, `closing.sql`.
+- **Catalogo del portale:** `internal/api/report/portal_catalog.go` → `portal/portal_catalog.go` (modulo) → `internal/portalsql/catalog_entries.sql`.
 
 ## Punti d'ingresso
 
@@ -34,8 +48,8 @@ Rotte registrate da `internal/api/report/routes.go` e dai file indicati:
 
 Lavori periodici, avviati da `cmd/regia/serve.go`:
 
-- `RunReminders` (`reminders.go`): promemoria dei status report, ogni `REGIA_REPORT_INTERVAL` (1 ora).
-- `RunIndicators` (`indicator_compute.go`): calcolo degli indicatori del periodo corrente e chiusura del precedente, ogni `REGIA_INDICATORS_INTERVAL` (1 ora).
+- `RunReminders` (`status/reminders.go`): promemoria dei status report, ogni `REGIA_REPORT_INTERVAL` (1 ora).
+- `RunIndicators` (`indicators/indicator_compute.go`): calcolo degli indicatori del periodo corrente e chiusura del precedente, ogni `REGIA_INDICATORS_INTERVAL` (1 ora).
 
 ## Permessi
 

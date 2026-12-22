@@ -86,7 +86,7 @@ linters:
             - "!${base-path}/internal/modules/projects/*.go"
             - "!${base-path}/internal/modules/regulated/*.go"
             - "!${base-path}/internal/modules/reorg/*.go"
-            - "!${base-path}/internal/modules/report/*.go"
+            - "!${base-path}/internal/modules/report/**"
             - "!${base-path}/internal/modules/requirements/*.go"
             - "!${base-path}/internal/modules/responsibilities/*.go"
             - "!${base-path}/internal/modules/reviews/*.go"
@@ -361,16 +361,53 @@ linters:
             - regia/internal/modules/sectest$ # La configurazione stabilisce la frequenza dei test di sicurezza.
             - regia/internal/modules/testmgmt$ # La configurazione imposta i criteri di uscita dal collaudo e i limiti sui difetti.
             - regia/internal/modules/regulated/internal/regulatedsql$ # Modello di avvio SDLC regolato.
+        # Il pacchetto radice dei report è la facciata: costruisce il servizio e
+        # riesporta i sottopacchetti, che non importano la radice e dichiarano
+        # ciascuno le aree esterne che usano.
         report:
           list-mode: lax
           files: ["${base-path}/internal/modules/report/*.go"]
           deny: *moduleImports
           allow:
+            - regia/internal/modules/report$
+            - regia/internal/modules/report/
+            - regia/internal/modules/finance$ # Il servizio nasce con quello della finanza, per i prospetti economici.
+            - regia/internal/modules/planning$ # Il servizio nasce con quello del piano, per le viste del progetto.
+        report-core:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/report/core/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/report/
+            - regia/internal/modules/finance$ # Il servizio di base tiene quello della finanza: valuta e permessi di lettura dei prospetti.
+            - regia/internal/modules/planning$ # Il servizio di base tiene quello del piano per le viste del progetto.
+        report-status:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/report/status/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/report/
+            - regia/internal/modules/planning$ # La fotografia dello stato di avanzamento legge il piano e i carichi di lavoro.
+        report-indicators:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/report/indicators/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/report/
+        report-dashboard:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/report/dashboard/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/report/
+            - regia/internal/modules/finance$ # Il cruscotto mostra il dettaglio economico solo a chi ha la lettura della finanza.
+        report-portal:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/report/portal/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/report/
             - regia/internal/modules/demand$ # Il portale precompila le richieste e le collega alle campagne aperte.
-            - regia/internal/modules/finance$ # I prospetti economici rispettano la valuta e i permessi di lettura finanziaria.
-            - regia/internal/modules/planning$ # Le viste del progetto riportano il piano e i carichi di lavoro.
-            - regia/internal/modules/report/internal/reportsql$ # Stato di avanzamento, cruscotto, indicatori, misure e promemoria.
-            - regia/internal/modules/report/internal/portalsql$ # Portale: richieste, bozze, catalogo, chiarimenti, allegati e chiusura.
         requirements:
           list-mode: lax
           files: ["${base-path}/internal/modules/requirements/*.go"]

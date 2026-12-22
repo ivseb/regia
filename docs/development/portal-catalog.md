@@ -9,7 +9,7 @@ instradamento. Si configura in Configurazione → Portale (`/settings/portal`, `
 - Tabella `portal_entries` (migrazione `0067`, RLS come le vicine): `key`, `label`, `description`, `category`, `icon`,
   `type_key`, `position`, `active`, `group_id` (visibilità per gruppo, sotto-gruppi compresi), `form` (pubblicato),
   `draft` (modifiche non pubblicate).
-- Il modulo (`EntryForm`, `internal/modules/report/portal_catalog.go`): testo introduttivo, domande del titolo e della
+- Il modulo (`EntryForm`, `internal/modules/report/portal/portal_catalog.go`): testo introduttivo, domande del titolo e della
   descrizione, **passi** (`title`, `intro`, `fields`) e **regole** (`routes`). Un campo (`FormField`) è un campo del tipo
   o, solo per le richieste, un dato della domanda (`std`); ha etichetta per il richiedente, testo di aiuto, obbligo
   e condizione di visibilità (`visible_when`, il linguaggio di condizioni di sempre, costruito con `ConditionBuilder`).

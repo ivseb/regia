@@ -1,0 +1,113 @@
+package report
+
+import (
+	"regia/internal/modules/report/core"
+	"regia/internal/modules/report/dashboard"
+	"regia/internal/modules/report/indicators"
+	"regia/internal/modules/report/portal"
+	"regia/internal/modules/report/status"
+)
+
+// Tipi del pacchetto core che il resto di Regia usa attraverso il modulo.
+type (
+	CostData      = core.CostData
+	Measure       = core.Measure
+	MeasureEnv    = core.MeasureEnv
+	MeasureParam  = core.MeasureParam
+	MeasureResult = core.MeasureResult
+	ProjRef       = core.ProjRef
+	ProjectData   = core.ProjectData
+	Report        = core.Report
+	Settings      = core.Settings
+	SettingsInput = core.SettingsInput
+	Snapshot      = core.Snapshot
+	TaskRef       = core.TaskRef
+)
+
+// Funzioni del pacchetto core che il resto di Regia usa attraverso il modulo.
+var (
+	GetSettings          = core.GetSettings
+	LatestStatusReportID = core.LatestStatusReportID
+)
+
+// Tipi del pacchetto status che il resto di Regia usa attraverso il modulo.
+type (
+	AskUpdateResult = status.AskUpdateResult
+	Comparison      = status.Comparison
+	Input           = status.Input
+	List            = status.List
+	Prefill         = status.Prefill
+	ScheduleInput   = status.ScheduleInput
+)
+
+// Funzioni del pacchetto status che il resto di Regia usa attraverso il modulo.
+var (
+	Markdown = status.Markdown
+)
+
+// Tipi del pacchetto indicators che il resto di Regia usa attraverso il modulo.
+type (
+	IndicatorInput = indicators.IndicatorInput
+	IndicatorView  = indicators.IndicatorView
+)
+
+// Costanti del pacchetto indicators che il resto di Regia usa attraverso il modulo.
+const (
+	NoteIncomplete = indicators.NoteIncomplete
+	ParamBool      = indicators.ParamBool
+	ParamEnumList  = indicators.ParamEnumList
+)
+
+// Funzioni del pacchetto indicators che il resto di Regia usa attraverso il modulo.
+var (
+	CanConfigureIndicators = indicators.CanConfigureIndicators
+	MeasureBool            = indicators.MeasureBool
+	PList                  = indicators.PList
+	ProvisionIndicators    = indicators.ProvisionIndicators
+	StarterKeys            = indicators.StarterKeys
+)
+
+// Tipi del pacchetto dashboard che il resto di Regia usa attraverso il modulo.
+type (
+	Filter    = dashboard.Filter
+	PanelPref = dashboard.PanelPref
+)
+
+// Variabili del pacchetto dashboard che il resto di Regia usa attraverso il modulo.
+var (
+	Panels = dashboard.Panels
+)
+
+// Tipi del pacchetto portal che il resto di Regia usa attraverso il modulo.
+type (
+	CatalogConfig       = portal.CatalogConfig
+	Choice              = portal.Choice
+	Clarification       = portal.Clarification
+	ClarifyView         = portal.ClarifyView
+	CloseAsk            = portal.CloseAsk
+	Draft               = portal.Draft
+	DraftFile           = portal.DraftFile
+	DraftFileBlob       = portal.DraftFileBlob
+	DraftInput          = portal.DraftInput
+	Entry               = portal.Entry
+	EntryForm           = portal.EntryForm
+	EntryInput          = portal.EntryInput
+	EntryPatch          = portal.EntryPatch
+	EntryPreview        = portal.EntryPreview
+	NamedField          = portal.NamedField
+	NudgeResult         = portal.NudgeResult
+	Portal              = portal.Portal
+	PortalEditInput     = portal.PortalEditInput
+	PortalRequest       = portal.PortalRequest
+	PortalSettings      = portal.PortalSettings
+	PortalSettingsInput = portal.PortalSettingsInput
+	SimilarRequest      = portal.SimilarRequest
+)
+
+// Funzioni del pacchetto portal che il resto di Regia usa attraverso il modulo.
+var (
+	CloseTarget              = portal.CloseTarget
+	FieldChoices             = portal.FieldChoices
+	MarkGuidedDraftPublished = portal.MarkGuidedDraftPublished
+	ReviewTypeChoices        = portal.ReviewTypeChoices
+)

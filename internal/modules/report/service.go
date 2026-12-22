@@ -1,0 +1,39 @@
+package report
+
+import (
+	"regia/internal/modules/report/core"
+	"regia/internal/modules/report/dashboard"
+	"regia/internal/modules/report/indicators"
+	"regia/internal/modules/report/portal"
+	"regia/internal/modules/report/status"
+)
+
+// Due campi incorporati non possono chiamarsi entrambi Service: ogni servizio sottostante
+// entra con un nome suo.
+type (
+	coreService       = core.Service
+	statusService     = status.Service
+	indicatorsService = indicators.Service
+	dashboardService  = dashboard.Service
+	portalService     = portal.Service
+)
+
+// Service raccoglie le operazioni di questo pacchetto.
+type Service struct {
+	*coreService
+	*statusService
+	*indicatorsService
+	*dashboardService
+	*portalService
+}
+
+// newService crea i servizi dei sottopacchetti dal basso verso l'alto e li riunisce.
+func newService() *Service {
+	s := &Service{}
+	s.coreService = &core.Service{}
+	s.statusService = status.New(s.coreService)
+	s.indicatorsService = indicators.New(s.coreService)
+	s.dashboardService = dashboard.New(s.coreService)
+	s.portalService = portal.New(s.coreService)
+	return s
+}
