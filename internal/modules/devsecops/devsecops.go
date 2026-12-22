@@ -75,13 +75,7 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if !core.CanConfigure(actor) {
 		return core.Settings{}, engine.ErrForbidden
 	}
-	envs := []string{}
-	for _, e := range in.ProductionEnvs {
-		e = core.NormEnv(e)
-		if e != "" && !slices.Contains(envs, e) {
-			envs = append(envs, e)
-		}
-	}
+	envs := normProductionEnvs(in.ProductionEnvs)
 	if len(envs) == 0 {
 		return core.Settings{}, engine.Required("production_envs", "serve almeno un nome di ambiente di produzione")
 	}
@@ -98,23 +92,9 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return core.Settings{}, engine.NotFound("change_field", "field", "campo personalizzato inesistente: %s", field)
 		}
 	}
-	rts := []core.RuntimeEOL{}
-	for i, r := range in.Runtimes {
-		r.Name, r.Version, r.EndOfSupport = strings.ToLower(strings.TrimSpace(r.Name)), strings.TrimSpace(r.Version), strings.TrimSpace(r.EndOfSupport)
-		if r.Name == "" && r.Version == "" && r.EndOfSupport == "" {
-			continue
-		}
-		if r.Name == "" || r.Version == "" || len(r.Name) > 60 || len(r.Version) > 30 {
-			// I parametri di traduzione sono una mappa per costruzione di engine.InvalidParams.
-			return core.Settings{}, engine.InvalidParams("validation.devsecops.runtime_incomplete", "runtimes", map[string]any{"row": i + 1}, "riga %d: servono nome e versione del runtime", i+1)
-		}
-		if _, err := time.Parse(time.DateOnly, r.EndOfSupport); err != nil {
-			return core.Settings{}, engine.DateInvalid("runtimes", "riga %d: data di fine supporto non valida (AAAA-MM-GG)", i+1)
-		}
-		rts = append(rts, r)
-	}
-	if len(rts) > 500 {
-		return core.Settings{}, engine.InvalidCode("validation.devsecops.runtimes_too_many", "runtimes", "al massimo 500 righe")
+	rts, err := normRuntimes(in.Runtimes)
+	if err != nil {
+		return core.Settings{}, err
 	}
 	raw, _ := json.Marshal(rts)
 	if err := coresql.New(tx).SaveDevsecopsSettings(ctx, coresql.SaveDevsecopsSettingsParams{ProductionEnvs: envs, StaleDays: int32(in.StaleDays), // già limitato a 1-3650
@@ -126,6 +106,41 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return core.Settings{}, err
 	}
 	return core.LoadSettings(ctx, tx)
+}
+
+// normProductionEnvs normalizza i nomi degli ambienti di produzione, senza vuoti né doppioni.
+func normProductionEnvs(in []string) []string {
+	envs := []string{}
+	for _, e := range in {
+		e = core.NormEnv(e)
+		if e != "" && !slices.Contains(envs, e) {
+			envs = append(envs, e)
+		}
+	}
+	return envs
+}
+
+// normRuntimes controlla e normalizza l'elenco dei runtime con la data di fine supporto; le righe vuote si saltano.
+func normRuntimes(in []core.RuntimeEOL) ([]core.RuntimeEOL, error) {
+	rts := []core.RuntimeEOL{}
+	for i, r := range in {
+		r.Name, r.Version, r.EndOfSupport = strings.ToLower(strings.TrimSpace(r.Name)), strings.TrimSpace(r.Version), strings.TrimSpace(r.EndOfSupport)
+		if r.Name == "" && r.Version == "" && r.EndOfSupport == "" {
+			continue
+		}
+		if r.Name == "" || r.Version == "" || len(r.Name) > 60 || len(r.Version) > 30 {
+			// I parametri di traduzione sono una mappa per costruzione di engine.InvalidParams.
+			return nil, engine.InvalidParams("validation.devsecops.runtime_incomplete", "runtimes", map[string]any{"row": i + 1}, "riga %d: servono nome e versione del runtime", i+1)
+		}
+		if _, err := time.Parse(time.DateOnly, r.EndOfSupport); err != nil {
+			return nil, engine.DateInvalid("runtimes", "riga %d: data di fine supporto non valida (AAAA-MM-GG)", i+1)
+		}
+		rts = append(rts, r)
+	}
+	if len(rts) > 500 {
+		return nil, engine.InvalidCode("validation.devsecops.runtimes_too_many", "runtimes", "al massimo 500 righe")
+	}
+	return rts, nil
 }
 
 type settingsAudit struct {
