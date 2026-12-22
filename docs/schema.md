@@ -127,6 +127,24 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Wiki personale dell’AI: pagine, revisioni, condivisioni e stato | [wikisql](../internal/ai/wiki/internal/wikisql) |
 | Ruoli, campi, politica del budget e modello di pagina del modello di avvio | [demandprojectsql](../internal/modules/demandproject/internal/demandprojectsql) |
 | Modello di avvio SDLC regolato | [regulatedsql](../internal/modules/regulated/internal/regulatedsql) |
+| DevSecOps: bonifica delle vulnerabilità (ricette, campagne, decisioni sulle correzioni, Renovate, interventi) | [remedysql](../internal/modules/devsecops/internal/remedysql) |
+| DevSecOps: piani di rilascio, finestre e autorizzazione del cambio | [plansql](../internal/modules/devsecops/internal/plansql) |
+| DevSecOps: operazioni sulle pipeline, impostazioni e limiti orari | [opssql](../internal/modules/devsecops/internal/opssql) |
+| DevSecOps: dati dimostrativi degli scenari | [scenariosql](../internal/modules/devsecops/scenarios/internal/scenariosql) |
+| Connettore GitHub: integrazioni, repository, profili delle pipeline, adozione e sincronizzazione | [githubsql](../internal/modules/devsecops/connectors/github/internal/githubsql) |
+| Connettore GitLab: integrazioni, progetti, corrispondenze e sincronizzazione | [gitlabsql](../internal/modules/devsecops/connectors/gitlab/internal/gitlabsql) |
+| Connettore Gitea: integrazioni, repository, corrispondenze e sincronizzazione | [giteasql](../internal/modules/devsecops/connectors/gitea/internal/giteasql) |
+| Connettore ServiceNow: integrazioni, servizi, incidenti, change e sincronizzazione | [servicenowsql](../internal/modules/devsecops/connectors/servicenow/internal/servicenowsql) |
+| Connettore Sonar: integrazioni, progetti e qualità del codice | [sonarsql](../internal/modules/devsecops/connectors/sonar/internal/sonarsql) |
+| Connettore ALM: integrazioni, insiemi di test, esecuzioni e difetti | [almsql](../internal/modules/devsecops/connectors/alm/internal/almsql) |
+| DevSecOps: pipeline, criteri e aderenza, scansioni del codice, controllo delle vulnerabilità | [pipelinesql](../internal/modules/devsecops/internal/pipelinesql) |
+| DevSecOps: viste per servizio (bacheca, installazioni, ambienti) | [devboardsql](../internal/modules/devsecops/internal/devboardsql) |
+| DevSecOps: metriche DORA, cruscotto e tentativi di correzione | [metricssql](../internal/modules/devsecops/internal/metricssql) |
+| Rilasci, piani, certificazione e fascicolo del CAB di DevSecOps | [releasesql](../internal/modules/devsecops/internal/releasesql) |
+| Registro delle vulnerabilità, eccezioni, piani e SBOM | [vulnsql](../internal/modules/devsecops/internal/vulnsql) |
+| DevSecOps: servizi, ambienti, change, rilasci, deploy, inventario e configurazione | [deploysql](../internal/modules/devsecops/internal/deploysql) |
+| DevSecOps: impostazioni, politica degli SLA, fatti delle vulnerabilità e qualità del codice | [coresql](../internal/modules/devsecops/internal/coresql) |
+| Cancelli di rilascio: politiche, valutazione, evidenze, deroghe e viste | [gatesql](../internal/modules/devsecops/internal/gatesql) |
 | Ritorni alla richiesta, decisioni del business e proposte dalle valutazioni | [sendbacksql](../internal/modules/sendback/internal/sendbacksql) |
 | Query tipizzate delle voci di «Da fare» | [todosql](../internal/modules/todo/internal/todosql) |
 | Regole, coda dei reparti e incarichi da regola dell'identità aziendale | [identityrulessql](../internal/modules/identityrules/internal/identityrulessql) |

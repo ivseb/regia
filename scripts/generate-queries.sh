@@ -60,7 +60,17 @@ if [ "$#" -eq 0 ]; then
         responsibilitiessql \
         processmapsql \
         regulatedsql \
-        auditsql calendarsql separationsql rbacsql i18nsql
+        auditsql calendarsql separationsql rbacsql i18nsql \
+        almsql giteasql \
+        gitlabsql servicenowsql sonarsql \
+        scenariosql githubsql \
+        gatesql \
+        plansql opssql \
+        deploysql coresql \
+        vulnsql \
+        remedysql \
+        releasesql \
+        pipelinesql devboardsql metricssql
 fi
 # Verificare anche i file rimasti dopo la rimozione di una query. In modalità
 # di controllo si confronta il codice senza riscrivere il worktree.
@@ -126,6 +136,20 @@ for name do
         responsibilitiessql) dir="internal/modules/responsibilities/internal/$name" ;;
         processmapsql) dir="internal/modules/processmap/internal/$name" ;;
         regulatedsql) dir="internal/modules/regulated/internal/$name" ;;
+        almsql) dir="internal/modules/devsecops/connectors/alm/internal/$name" ;;
+        giteasql) dir="internal/modules/devsecops/connectors/gitea/internal/$name" ;;
+        gitlabsql) dir="internal/modules/devsecops/connectors/gitlab/internal/$name" ;;
+        servicenowsql) dir="internal/modules/devsecops/connectors/servicenow/internal/$name" ;;
+        sonarsql) dir="internal/modules/devsecops/connectors/sonar/internal/$name" ;;
+        scenariosql) dir="internal/modules/devsecops/scenarios/internal/$name" ;;
+        githubsql) dir="internal/modules/devsecops/connectors/github/internal/$name" ;;
+        gatesql) dir="internal/modules/devsecops/internal/$name" ;;
+        plansql|opssql) dir="internal/modules/devsecops/internal/$name" ;;
+        deploysql|coresql) dir="internal/modules/devsecops/internal/$name" ;;
+        vulnsql) dir="internal/modules/devsecops/internal/$name" ;;
+        remedysql) dir="internal/modules/devsecops/internal/$name" ;;
+        releasesql) dir="internal/modules/devsecops/internal/$name" ;;
+        pipelinesql|devboardsql|metricssql) dir="internal/modules/devsecops/internal/$name" ;;
         approvalsql|policysql) dir="internal/engine/approval/internal/$name" ;;
         *) echo "$name" >&2; exit 1 ;;
     esac
@@ -357,6 +381,50 @@ sql:
               type: "float64"
               pointer: true
           - column: "value_observations.actual"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "code_quality.coverage"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "code_quality.duplications"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "code_quality.bugs"
+            go_type:
+              type: "int"
+              pointer: true
+          - column: "code_quality.vulnerabilities"
+            go_type:
+              type: "int"
+              pointer: true
+          - column: "code_quality.hotspots"
+            go_type:
+              type: "int"
+              pointer: true
+          - column: "code_quality.code_smells"
+            go_type:
+              type: "int"
+              pointer: true
+          - column: "code_quality.lines_of_code"
+            go_type:
+              type: "int"
+              pointer: true
+          - column: "gate_evidence_map.valid_days"
+            go_type:
+              type: "int"
+              pointer: true
+          - column: "environments.ordinal"
+            go_type:
+              type: "int"
+              pointer: false
+          - column: "fix_attempts.coverage_before"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "fix_attempts.coverage_after"
             go_type:
               type: "float64"
               pointer: true
