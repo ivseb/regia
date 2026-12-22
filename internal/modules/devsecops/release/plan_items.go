@@ -37,6 +37,10 @@ func (s *Service) PlanRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if strings.TrimSpace(in.Application) != "" && appID == "" {
 		return nil, engine.NotFound("application", "application", "applicazione inesistente: %s", in.Application)
 	}
+	// L'applicazione riservata che chi pianifica non vede non esiste: neanche per pianificarci un rilascio.
+	if err := core.AppReadable(ctx, tx, appID); err != nil {
+		return nil, err
+	}
 	q := plansql.New(tx)
 	spaceID, err := planSpaceID(ctx, q, in.Space)
 	if err != nil {
@@ -44,6 +48,9 @@ func (s *Service) PlanRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	svcID, appID, err := planServiceID(ctx, q, in.Service, appID)
 	if err != nil {
+		return nil, err
+	}
+	if err := core.AppReadable(ctx, tx, appID); err != nil {
 		return nil, err
 	}
 	if appID == "" && spaceID == "" {
@@ -127,6 +134,9 @@ func (s *Service) CancelPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !engine.IsUUID(id) {
 		return nil, engine.ErrNotFound
 	}
+	if err := plan.TargetReadable(ctx, tx, id); err != nil {
+		return nil, err
+	}
 	q := plansql.New(tx)
 	status, err := q.LockPlanStatus(ctx, id)
 	if err != nil {
@@ -176,6 +186,9 @@ func (s *Service) AddReleaseItem(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if el.Key == "" {
 		return nil, engine.NotFound("element", "element", "elemento inesistente: %s", in.Element)
 	}
+	if err := plan.TargetReadable(ctx, tx, target); err != nil {
+		return nil, err
+	}
 	q := plansql.New(tx)
 	if err := q.LockPlan(ctx, target); err != nil {
 		return nil, err
@@ -220,6 +233,9 @@ func (s *Service) RemoveReleaseItem(ctx context.Context, tx pgx.Tx, actor engine
 	reason = strings.TrimSpace(reason)
 	if reason == "" {
 		return nil, engine.InvalidCode("validation.reason_required", "reason", "serve una motivazione")
+	}
+	if err := plan.ItemReadable(ctx, tx, id); err != nil {
+		return nil, err
 	}
 	q := plansql.New(tx)
 	if err := q.LockPlanOfItem(ctx, id); err != nil {

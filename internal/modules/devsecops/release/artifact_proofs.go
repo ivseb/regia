@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -146,6 +147,19 @@ func bindArtifact(ctx context.Context, tx pgx.Tx, key ArtifactKey) (ArtifactKey,
 	return x, nil
 }
 
+// artifactReadable risponde engine.ErrNotFound se il servizio è di un'applicazione riservata nascosta a chi
+// legge. Un servizio che non esiste passa: lo dirà chi chiama.
+func artifactReadable(ctx context.Context, tx pgx.Tx, service string) error {
+	id, err := releasesql.New(tx).ActiveServiceID(ctx, service)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return core.ServiceReadable(ctx, tx, id)
+}
+
 // ArtifactSummary dà il riepilogo delle prove per l'identità esatta presa dalla riga del rilascio.
 // Non controlla permessi: chi chiama ha già tolto i rilasci delle applicazioni che chi legge non vede.
 func (s *Service) ArtifactSummary(ctx context.Context, tx pgx.Tx, serviceID, version, digest, commit string) (ArtifactProofSummary, error) {
@@ -159,6 +173,9 @@ func (s *Service) ArtifactSummary(ctx context.Context, tx pgx.Tx, serviceID, ver
 func (s *Service) ArtifactEvidence(ctx context.Context, tx pgx.Tx, a engine.Actor, key ArtifactKey) (ArtifactView, error) {
 	if !a.Has(core.PermRead) {
 		return ArtifactView{}, engine.ErrForbidden
+	}
+	if err := artifactReadable(ctx, tx, key.Service); err != nil {
+		return ArtifactView{}, err
 	}
 	key, err := bindArtifact(ctx, tx, key)
 	if err != nil {
@@ -531,6 +548,9 @@ type ServiceExposure struct {
 func (s *Service) ServiceExposures(ctx context.Context, tx pgx.Tx, a engine.Actor, service string) ([]ServiceExposure, error) {
 	if !a.Has(core.PermRead) || !a.Has(rbac.VulnRead) {
 		return nil, engine.ErrForbidden
+	}
+	if err := artifactReadable(ctx, tx, service); err != nil {
+		return nil, err
 	}
 	now := s.NowUTC()
 	rows, err := releasesql.New(tx).ServiceExposures(ctx, releasesql.ServiceExposuresParams{Service: service, FreshFrom: now.Add(-metrics.ScanFreshDays * 24 * time.Hour), FreshTo: now})

@@ -42,6 +42,9 @@ func releaseRowOf(ctx context.Context, tx pgx.Tx, id string) (*relRow, error) {
 	if !engine.IsUUID(id) {
 		return nil, engine.ErrNotFound
 	}
+	if err := plan.TargetReadable(ctx, tx, id); err != nil {
+		return nil, err
+	}
 	row, err := releasesql.New(tx).ReleaseRowOf(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound

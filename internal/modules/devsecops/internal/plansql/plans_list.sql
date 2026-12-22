@@ -35,6 +35,9 @@ with x as (
   left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
   left join release_plans p on p.tenant_id = r.tenant_id and p.release_id = r.id
   where r.withdrawn_reason is null
+    -- Un'applicazione riservata che chi legge non vede non ha né rilasci né piani.
+    and not exists (select 1 from elements hap where hap.tenant_id = sv.tenant_id and hap.id = sv.application_element_id
+      and hap.confidential_root_id is not null and not conf_viewer_ok(hap.confidential_root_id))
   union all
   select 'plan', p.id, p.version, coalesce(sv.name, ''), coalesce(ap.title, ''), coalesce(xa.code, ''),
     coalesce(ap.ref, ''), coalesce(sp.name, ''), coalesce(p.environment, ''), coalesce(en.is_production, p.environment = any(sqlc.arg(production_envs)::text[])),
@@ -53,6 +56,8 @@ with x as (
   left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
   left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
   where p.release_id is null and (p.service_id is null or sv.id is not null)
+    and not exists (select 1 from elements hap where hap.tenant_id = p.tenant_id and hap.id in (p.application_id, sv.application_element_id)
+      and hap.confidential_root_id is not null and not conf_viewer_ok(hap.confidential_root_id))
 )
 select kind, id, version, service, application, app_code, app_key, space, environment, production, status, at, planned_for,
   change_number, request_key, request_title, plan_id, manual_items, coalesce(is_cur, false) as is_cur, running_in, manual_at, manual_by, manual_reason

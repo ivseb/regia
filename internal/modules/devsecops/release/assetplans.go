@@ -510,6 +510,13 @@ func (s *Service) CancelAssetRelease(ctx context.Context, tx pgx.Tx, actor engin
 	if err != nil {
 		return err
 	}
+	// Annullare il rilascio annullerebbe anche i piani di un'applicazione riservata che chi annulla non vede:
+	// per lui il rilascio dell'asset, così com'è, non si può annullare.
+	if shown, err := plan.VisiblePlans(ctx, tx, plans); err != nil {
+		return err
+	} else if len(shown) != len(plans) {
+		return engine.ErrNotFound
+	}
 	for _, p := range plans {
 		if err := plan.CancelPlan(ctx, tx, actor, p.ID, reason); err != nil {
 			return err

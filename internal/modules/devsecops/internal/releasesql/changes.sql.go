@@ -64,6 +64,7 @@ const calendarApplications = `-- name: CalendarApplications :many
 select distinct r.source_id::text as change_id, a.element_id::text as application_id, coalesce(a.code, '')::text as code, ae.title
 from relations r join ext_application a on a.tenant_id = r.tenant_id and a.element_id = r.target_id
 join elements ae on ae.tenant_id = a.tenant_id and ae.id = a.element_id
+  and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
 where r.source_id::text = any($1::text[]) order by 3
 `
 

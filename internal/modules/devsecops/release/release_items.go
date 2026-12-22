@@ -79,6 +79,9 @@ func (s *Service) ReleaseDetailOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if !engine.IsUUID(id) {
 		return nil, engine.ErrNotFound
 	}
+	if err := plan.TargetReadable(ctx, tx, id); err != nil {
+		return nil, err
+	}
 	rels, linked, err := s.locateRelease(ctx, tx, id)
 	if err != nil {
 		return nil, err

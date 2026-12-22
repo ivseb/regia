@@ -33,7 +33,25 @@ order by rc.change_id, rc.version desc;
 
 -- name: CertifiedComponents :many
 select distinct rc.change_id::text as change_id, sv.name, r.version from release_changes rc join releases r on r.id = rc.release_id
-join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id where rc.change_id = any(sqlc.arg(ids)::uuid[]) order by 2, 3;
+join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
+where rc.change_id = any(sqlc.arg(ids)::uuid[])
+  and not exists (select 1 from elements hap where hap.tenant_id = sv.tenant_id and hap.id = sv.application_element_id
+    and hap.confidential_root_id is not null and not conf_viewer_ok(hap.confidential_root_id))
+order by 2, 3;
+
+-- name: HiddenCertChanges :many
+-- I change, fra quelli indicati, che hanno rilasci o piani di un'applicazione riservata che chi legge non vede.
+select distinct x.change_id from (
+  select rc.change_id::text as change_id, sv.application_element_id as app_id
+  from release_changes rc join releases r on r.tenant_id = rc.tenant_id and r.id = rc.release_id
+  join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
+  where rc.change_id = any(sqlc.arg(ids)::uuid[])
+  union all
+  select p.change_id::text, p.application_id from release_plans p where p.change_id = any(sqlc.arg(ids)::uuid[])
+  union all
+  select p.change_id::text, sv.application_element_id from release_plans p join services sv on sv.tenant_id = p.tenant_id and sv.id = p.service_id
+  where p.change_id = any(sqlc.arg(ids)::uuid[])
+) x join elements ap on ap.id = x.app_id and ap.confidential_root_id is not null and not conf_viewer_ok(ap.confidential_root_id);
 
 -- name: CertifyReleaseInfo :one
 select sv.id::text as service_id, sv.name, r.version,

@@ -379,7 +379,7 @@ func (s *Service) ReleaseBoardOf(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return len(g.Components) == 0 && !slices.ContainsFunc(g.Expected, func(e RelExpected) bool { return fl.Application != "" && sqlval.Deref(e.AppRef) == fl.Application })
 		})
 	}
-	if out.Plans, err = s.LoadPlans(ctx, tx, "p.status = 'planned' and (p.service_id is null or sv.id is not null) order by p.planned_for nulls last, p.created_at limit 100"); err != nil {
+	if out.Plans, err = s.LoadVisiblePlans(ctx, tx, "p.status = 'planned' and (p.service_id is null or sv.id is not null) order by p.planned_for nulls last, p.created_at limit 100"); err != nil {
 		return nil, err
 	}
 	// Un piano per cui la pipeline ha già mandato qualcosa è già tra i rilasci.

@@ -247,7 +247,10 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 	}
 	d := &CertData{Change: *ch, Sections: st.CertSections, Items: []plan.ReleaseItem{}, Tests: []TestRun{}, Sonar: []CertCheck{},
 		Security: []CertSecurity{}, Gate: []CertGate{}, Approvals: []CertApproval{}, At: s.NowUTC()}
-	if d.Releases, err = vulns.LoadReleases(ctx, tx, "r.id in (select rc.release_id from release_changes rc where rc.change_id = $1) order by r.released_at, sv.name", ch.ID); err != nil {
+	if d.Releases, err = vulns.LoadReleases(ctx, tx, certReleasesWhere, ch.ID); err != nil {
+		return nil, err
+	}
+	if d.Releases, err = plan.VisibleReleases(ctx, tx, d.Releases); err != nil {
 		return nil, err
 	}
 	// Un elemento può comparire su più componenti dello stesso change.
@@ -258,7 +261,7 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 	}
 	// Rilasci pianificati del change, non ancora dichiarati dalla pipeline: i loro elementi
 	// collegati a mano entrano nella certificazione.
-	if d.Plans, err = s.LoadPlans(ctx, tx, "p.change_id = $1 and p.status = 'planned' order by p.planned_for nulls last, p.created_at", ch.ID); err != nil {
+	if d.Plans, err = s.LoadVisiblePlans(ctx, tx, "p.change_id = $1 and p.status = 'planned' order by p.planned_for nulls last, p.created_at", ch.ID); err != nil {
 		return nil, err
 	}
 	if err = s.certPlanItems(ctx, tx, actor, d, seen); err != nil {
@@ -401,6 +404,10 @@ func (s *Service) CertificationOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
+	hidden, err := s.certReadable(ctx, tx, ch.ID, false)
+	if err != nil {
+		return nil, err
+	}
 	out := &Certification{CanGenerate: canCertify(actor), Path: certPath(ch.Number), Grantors: []string{}}
 	if !out.CanGenerate {
 		if out.Grantors, err = plan.Grantors(ctx, tx); err != nil {
@@ -409,6 +416,11 @@ func (s *Service) CertificationOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	if out.Generated, err = s.certVersions(ctx, tx, ch.ID); err != nil {
 		return nil, err
+	}
+	// Le istantanee dicono ciò che c'era quando sono state generate, anche l'applicazione nascosta: a chi non la
+	// vede non se ne mostra nessuna.
+	if hidden {
+		out.Generated = []CertVersion{}
 	}
 	if out.EvidenceMapped, err = s.certMapped(ctx, tx); err != nil {
 		return nil, err
@@ -421,6 +433,9 @@ func (s *Service) CertificationOf(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	if version != "" {
+		if hidden {
+			return nil, engine.ErrNotFound
+		}
 		n, err := strconv.Atoi(version)
 		if err != nil || n < 1 {
 			return nil, engine.ErrNotFound
@@ -470,6 +485,9 @@ func (s *Service) GenerateCertification(ctx context.Context, tx pgx.Tx, actor en
 	}
 	ch, err := findChange(ctx, tx, number)
 	if err != nil {
+		return nil, err
+	}
+	if _, err := s.certReadable(ctx, tx, ch.ID, true); err != nil {
 		return nil, err
 	}
 	if err := core.Lock(ctx, tx, "dso/cert/"+ch.ID); err != nil {

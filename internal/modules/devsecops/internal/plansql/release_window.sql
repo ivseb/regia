@@ -15,4 +15,7 @@ left join spaces sp on sp.tenant_id = p.tenant_id and sp.id = p.space_id
 left join environments en on en.tenant_id = p.tenant_id and lower(en.name) = p.environment
 left join changes c on c.tenant_id = p.tenant_id and c.id = p.change_id
 where p.status = 'planned' and (p.planned_for is not null or p.window_start is not null or c.number is not null)
+  and not exists (select 1 from elements hap left join services hsv on hsv.tenant_id = p.tenant_id and hsv.id = p.service_id
+    where hap.tenant_id = p.tenant_id and hap.id in (p.application_id, hsv.application_element_id)
+      and hap.confidential_root_id is not null and not conf_viewer_ok(hap.confidential_root_id))
 order by p.planned_for nulls last, p.version limit 500;

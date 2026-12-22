@@ -183,6 +183,9 @@ func (s *Service) UpdatePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !engine.IsUUID(id) {
 		return nil, engine.ErrNotFound
 	}
+	if err := plan.TargetReadable(ctx, tx, id); err != nil {
+		return nil, err
+	}
 	p, err := s.loadPlanToEdit(ctx, tx, id)
 	if err != nil {
 		return nil, err
@@ -363,6 +366,9 @@ func (s *Service) DeclarePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	if !engine.IsUUID(id) {
 		return nil, engine.ErrNotFound
+	}
+	if err := plan.TargetReadable(ctx, tx, id); err != nil {
+		return nil, err
 	}
 	reason, at, err := s.parseDeclareInput(in)
 	if err != nil {

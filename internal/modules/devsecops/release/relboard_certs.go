@@ -38,7 +38,25 @@ func (s *Service) recentCerts(ctx context.Context, tx pgx.Tx, visible map[string
 		c := &out[pos[x.ChangeID]]
 		c.Components = append(c.Components, CertedItem{Service: x.Name, Version: x.Version})
 	}
+	// Un change che porta solo rilasci di un'applicazione riservata nascosta non compare: senza componenti
+	// visibili sembrerebbe un change certificato prima che la pipeline mandi qualcosa.
+	hidden, err := q.HiddenCertChanges(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	hiddenIDs := map[string]bool{}
+	for _, id := range hidden {
+		hiddenIDs[id] = true
+	}
+	for id, i := range pos {
+		if hiddenIDs[id] && len(out[i].Components) == 0 {
+			out[i].Change = ""
+		}
+	}
 	out = slices.DeleteFunc(out, func(c RelCert) bool {
+		if c.Change == "" {
+			return true
+		}
 		seen := slices.ContainsFunc(c.Components, func(i CertedItem) bool { return visible[i.Service] })
 		return !seen && (filtered || len(c.Components) > 0)
 	})
@@ -48,7 +66,7 @@ func (s *Service) recentCerts(ctx context.Context, tx pgx.Tx, visible map[string
 	}
 	// Certificato prima che la pipeline mandi qualcosa: valgono le versioni pianificate con quel change.
 	if slices.ContainsFunc(out, func(c RelCert) bool { return len(c.Components) == 0 }) {
-		plans, err := s.LoadPlans(ctx, tx, "p.status <> 'cancelled' and p.change_id = any($1::uuid[]) order by ap.title, p.version", ids)
+		plans, err := s.LoadVisiblePlans(ctx, tx, "p.status <> 'cancelled' and p.change_id = any($1::uuid[]) order by ap.title, p.version", ids)
 		if err != nil {
 			return nil, err
 		}
@@ -77,6 +95,9 @@ func (s *Service) recentCerts(ctx context.Context, tx pgx.Tx, visible map[string
 func (s *Service) CertifyRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor, releaseID string) (*Certification, error) {
 	if !canCertify(actor) {
 		return nil, engine.ErrForbidden
+	}
+	if err := plan.TargetReadable(ctx, tx, releaseID); err != nil {
+		return nil, err
 	}
 	info, err := releasesql.New(tx).CertifyReleaseInfo(ctx, releaseID)
 	if err == pgx.ErrNoRows {

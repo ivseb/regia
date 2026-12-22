@@ -77,64 +77,85 @@ func (s *Service) Promotions(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	type step struct {
-		env     devboard.EnvColumn
-		version string
-	}
-	type svc struct {
-		id, name string
-		steps    []step
-	}
-	var list []*svc
+	var list []*promoSvc
 	var sid, sname, env, version string
 	var prod bool
 	_, err = pgx.ForEachRow(rows, []any{&sid, &sname, &env, &prod, &version}, func() error {
 		if len(list) == 0 || list[len(list)-1].id != sid {
-			list = append(list, &svc{id: sid, name: sname})
+			list = append(list, &promoSvc{id: sid, name: sname})
 		}
 		cur := list[len(list)-1]
-		cur.steps = append(cur.steps, step{devboard.EnvColumn{Name: env, Production: prod}, version})
+		cur.steps = append(cur.steps, promoStep{devboard.EnvColumn{Name: env, Production: prod}, version})
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
+	ids := make([]string, len(list))
+	for i, sv := range list {
+		ids[i] = sv.id
+	}
+	hidden, err := core.HiddenServices(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
 	for _, sv := range list {
+		if hidden[sv.id] {
+			continue
+		}
 		for i := 0; i+1 < len(sv.steps); i++ {
-			from, to := sv.steps[i], sv.steps[i+1]
-			if strings.EqualFold(from.version, to.version) {
+			if strings.EqualFold(sv.steps[i].version, sv.steps[i+1].version) {
 				continue
 			}
-			p := Promotion{ServiceID: sv.id, Service: sv.name, From: from.env, To: to.env, FromVersion: from.version, ToVersion: to.version,
-				Fixed: []PromoCVE{}, Introduced: []PromoCVE{}, Added: []PromoComponent{}, Removed: []PromoComponent{}, Changed: []PromoComponent{}}
-			up, upOK, err := versionCVEs(ctx, tx, sv.id, from.version)
+			p, err := promotionOf(ctx, tx, sv, sv.steps[i], sv.steps[i+1])
 			if err != nil {
 				return nil, err
-			}
-			down, downOK, err := versionCVEs(ctx, tx, sv.id, to.version)
-			if err != nil {
-				return nil, err
-			}
-			p.Analyzed = upOK && downOK
-			if p.Analyzed {
-				p.Fixed, p.Introduced = cveDiff(down, up), cveDiff(up, down)
-			}
-			upC, upHas, err := versionComponents(ctx, tx, sv.id, from.version)
-			if err != nil {
-				return nil, err
-			}
-			downC, downHas, err := versionComponents(ctx, tx, sv.id, to.version)
-			if err != nil {
-				return nil, err
-			}
-			p.SBOM = upHas && downHas
-			if p.SBOM {
-				p.Added, p.Removed, p.Changed = componentDiff(downC, upC)
 			}
 			out = append(out, p)
 		}
 	}
 	return out, nil
+}
+
+type promoStep struct {
+	env     devboard.EnvColumn
+	version string
+}
+
+type promoSvc struct {
+	id, name string
+	steps    []promoStep
+}
+
+// promotionOf confronta le due versioni consecutive di un servizio: vulnerabilità e componenti che il passaggio porta.
+func promotionOf(ctx context.Context, tx pgx.Tx, sv *promoSvc, from, to promoStep) (Promotion, error) {
+	p := Promotion{ServiceID: sv.id, Service: sv.name, From: from.env, To: to.env, FromVersion: from.version, ToVersion: to.version,
+		Fixed: []PromoCVE{}, Introduced: []PromoCVE{}, Added: []PromoComponent{}, Removed: []PromoComponent{}, Changed: []PromoComponent{}}
+	up, upOK, err := versionCVEs(ctx, tx, sv.id, from.version)
+	if err != nil {
+		return p, err
+	}
+	down, downOK, err := versionCVEs(ctx, tx, sv.id, to.version)
+	if err != nil {
+		return p, err
+	}
+	p.Analyzed = upOK && downOK
+	if p.Analyzed {
+		p.Fixed, p.Introduced = cveDiff(down, up), cveDiff(up, down)
+	}
+	upC, upHas, err := versionComponents(ctx, tx, sv.id, from.version)
+	if err != nil {
+		return p, err
+	}
+	downC, downHas, err := versionComponents(ctx, tx, sv.id, to.version)
+	if err != nil {
+		return p, err
+	}
+	p.SBOM = upHas && downHas
+	if p.SBOM {
+		p.Added, p.Removed, p.Changed = componentDiff(downC, upC)
+	}
+	return p, nil
 }
 
 // versionCVEs sono le vulnerabilità ancora da decidere nell'ultima analisi per scanner della

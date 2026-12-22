@@ -59,7 +59,7 @@ type relPlans struct {
 func (s *Service) loadRelPlans(ctx context.Context, tx pgx.Tx) (*relPlans, error) {
 	out := &relPlans{}
 	var err error
-	if out.open, err = s.LoadPlans(ctx, tx, `(p.status = 'planned' or p.status = 'released' and p.asset_release_id is not null
+	if out.open, err = s.LoadVisiblePlans(ctx, tx, `(p.status = 'planned' or p.status = 'released' and p.asset_release_id is not null
 		and exists (select 1 from ext_application x where x.tenant_id = p.tenant_id and x.element_id = p.application_id and x.origin = 'third_party'))
 		order by p.status, p.planned_for nulls last, p.created_at limit 1000`); err != nil {
 		return nil, err

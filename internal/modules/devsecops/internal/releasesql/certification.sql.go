@@ -14,9 +14,11 @@ const certGateDecisions = `-- name: CertGateDecisions :many
 select distinct on (coalesce(sv.name, ''), g.environment, coalesce(g.version, ''))
 	coalesce(sv.name, '')::text as service, g.environment, coalesce(g.version, '')::text as version, g.outcome, g.overridden, g.created_at
 from gate_decisions g left join services sv on sv.tenant_id = g.tenant_id and sv.id = g.service_id
-where upper(g.change_number) = any($1::text[])
+left join elements ga on ga.tenant_id = sv.tenant_id and ga.id = sv.application_element_id
+where (ga.confidential_root_id is null or conf_viewer_ok(ga.confidential_root_id))
+  and (upper(g.change_number) = any($1::text[])
    or exists (select 1 from releases r join release_arrivals ra on ra.release_id = r.id join environments en on en.tenant_id = ra.tenant_id and en.id = ra.environment_id
-              where r.id in (select rc.release_id from release_changes rc where rc.change_id = $2::uuid) and r.service_id = g.service_id and lower(r.version) = lower(g.version) and lower(en.name) = lower(g.environment))
+              where r.id in (select rc.release_id from release_changes rc where rc.change_id = $2::uuid) and r.service_id = g.service_id and lower(r.version) = lower(g.version) and lower(en.name) = lower(g.environment)))
 order by coalesce(sv.name, ''), g.environment, coalesce(g.version, ''), g.created_at desc
 `
 
