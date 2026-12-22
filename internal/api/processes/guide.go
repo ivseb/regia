@@ -26,6 +26,8 @@ func (s *Server) guideRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/processes/{ref}/guides/{id}", pa(s.deleteGuide))
 }
 
+// previewPublish mostra che cosa farebbe la pubblicazione della bozza: da quando vale, quale versione sostituisce e, per fase, quante richieste migrano, restano o vanno spostate a mano.
+// Senza una regola nel corpo propone quella predefinita.
 func (s *Server) previewPublish(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var body configurationhttp.PublishBody
 	if !shared.DecodeJSON(w, r, &body) {
@@ -41,6 +43,8 @@ func (s *Server) previewPublish(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// setInForce cambia le date di vigore di una versione pubblicata di un processo: l'entrata in vigore (solo per una versione programmata) e la data di fine.
+// Il contenuto della versione resta immutabile; una data di fine vuota la toglie.
 func (s *Server) setInForce(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	n, err := strconv.Atoi(r.PathValue("number"))
 	if err != nil || n < 1 {
@@ -70,6 +74,7 @@ func (s *Server) setInForce(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// listGuides elenca le guide allegate a un processo o alle sue fasi.
 func (s *Server) listGuides(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (guideListResponse, error) {
 		list, err := s.Engine.Guides(r.Context(), tx, r.PathValue("ref"))
@@ -77,6 +82,7 @@ func (s *Server) listGuides(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// createGuide allega una guida al processo o a una sua fase.
 func (s *Server) createGuide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in engine.GuideInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -87,6 +93,7 @@ func (s *Server) createGuide(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// updateGuide sostituisce i dati di una guida di un processo.
 func (s *Server) updateGuide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in engine.GuideInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -97,6 +104,7 @@ func (s *Server) updateGuide(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// deleteGuide toglie una guida da un processo.
 func (s *Server) deleteGuide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (struct{}, error) {
 		return struct{}{}, s.Engine.DeleteGuide(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), r.PathValue("id"))

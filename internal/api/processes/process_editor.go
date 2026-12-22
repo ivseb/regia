@@ -11,6 +11,7 @@ import (
 	"regia/internal/platform/db"
 )
 
+// processMeta restituisce i dati di riferimento per l'editor di un processo.
 func (s *Server) processMeta(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var out *engine.ProcessMeta
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
@@ -25,6 +26,7 @@ func (s *Server) processMeta(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// processCatalog elenca i tipi di elemento e i pacchetti di partenza registrati dai moduli per creare processi.
 func (s *Server) processCatalog(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var out *engine.ProcessCatalog
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
@@ -39,6 +41,8 @@ func (s *Server) processCatalog(w http.ResponseWriter, r *http.Request, p *auth.
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// checkDefinition valida una definizione di processo senza salvarla, con gli stessi controlli della pubblicazione, e restituisce i problemi trovati.
+// È una lettura fatta con POST: non cambia nulla.
 func (s *Server) checkDefinition(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in checkDefinitionInput
 	if !shared.DecodeJSON(w, r, &in) {

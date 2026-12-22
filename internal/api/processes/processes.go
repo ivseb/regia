@@ -15,6 +15,8 @@ import (
 	"regia/internal/platform/db"
 )
 
+// listProcesses elenca i processi dell'organizzazione con le versioni, i controlli e i tipi di azione disponibili.
+// Per ogni processo `can_edit` dice se la persona lo può modificare.
 func (s *Server) listProcesses(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var out []engine.ProcessInfo
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
@@ -29,6 +31,7 @@ func (s *Server) listProcesses(w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.WriteJSON(w, http.StatusOK, processListResponse{Items: out, Checks: s.Engine.GuardNames(), Actions: s.Engine.ActionKinds()})
 }
 
+// getProcess restituisce un processo con la definizione corrente e la bozza.
 func (s *Server) getProcess(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var out *engine.ProcessInfo
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
@@ -43,6 +46,8 @@ func (s *Server) getProcess(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// getProcessVersion restituisce la definizione di una versione di un processo, per numero.
+// Un numero non valido dà 400.
 func (s *Server) getProcessVersion(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	n, err := strconv.Atoi(r.PathValue("number"))
 	if err != nil || n < 1 {
@@ -62,6 +67,7 @@ func (s *Server) getProcessVersion(w http.ResponseWriter, r *http.Request, p *au
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// createProcess crea un processo con una prima bozza, vuota o copiata.
 func (s *Server) createProcess(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in engine.ProcessInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -80,6 +86,7 @@ func (s *Server) createProcess(w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.WriteJSON(w, http.StatusCreated, out)
 }
 
+// updateProcess modifica i dati di un processo.
 func (s *Server) updateProcess(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in engine.ProcessInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -98,6 +105,7 @@ func (s *Server) updateProcess(w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// saveDraft salva la bozza di un processo: la definizione e le note.
 func (s *Server) saveDraft(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in saveDraftInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -116,6 +124,7 @@ func (s *Server) saveDraft(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// discardDraft scarta la bozza di un processo.
 func (s *Server) discardDraft(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		return s.Engine.DiscardDraft(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -127,6 +136,8 @@ func (s *Server) discardDraft(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// publishProcess pubblica la bozza di un processo come nuova versione.
+// Se la bozza ha passi di approvazione e chi pubblica non amministra, la pubblicazione va ai quattro occhi come modifica alla configurazione.
 func (s *Server) publishProcess(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var body configurationhttp.PublishBody
 	if !shared.DecodeJSON(w, r, &body) {
@@ -142,6 +153,8 @@ func (s *Server) publishProcess(w http.ResponseWriter, r *http.Request, p *auth.
 	(&configurationhttp.Server{State: s.State}).SubmitJSON(w, r, p, configurationhttp.VProcessPublish, r.PathValue("ref"), body, http.StatusOK)
 }
 
+// exportProcess scarica un processo come pacchetto JSON.
+// `version` sceglie la versione; senza, esporta la corrente (o la bozza se non ce n'è una corrente).
 func (s *Server) exportProcess(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	n, _ := strconv.Atoi(r.URL.Query().Get("version"))
 	var out *engine.Bundle
@@ -161,6 +174,8 @@ func (s *Server) exportProcess(w http.ResponseWriter, r *http.Request, p *auth.P
 	_ = enc.Encode(out)
 }
 
+// importProcess importa un pacchetto JSON di un processo e restituisce il processo con gli eventuali problemi.
+// Con `publish=true` lo pubblica subito.
 func (s *Server) importProcess(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var raw json.RawMessage
 	if !shared.DecodeJSON(w, r, &raw) {
@@ -186,6 +201,7 @@ func (s *Server) importProcess(w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.WriteJSON(w, http.StatusOK, importProcessResponse{Process: out, Problems: problems})
 }
 
+// previewMigration mostra che cosa succederebbe migrando gli elementi alla versione di arrivo, senza spostare nulla.
 func (s *Server) previewMigration(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in engine.MigrationInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -204,6 +220,8 @@ func (s *Server) previewMigration(w http.ResponseWriter, r *http.Request, p *aut
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// migrateProcess sposta gli elementi sulla versione di arrivo.
+// Si rifiuta se qualche fase non ha corrispondenza: va indicata nella mappa delle fasi. Ogni elemento migrato ha una voce nella storia.
 func (s *Server) migrateProcess(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in engine.MigrationInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -222,6 +240,8 @@ func (s *Server) migrateProcess(w http.ResponseWriter, r *http.Request, p *auth.
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// checkCondition analizza una condizione e, se si indica un elemento, la valuta sui dati di quell'elemento.
+// Un errore di sintassi non è un errore HTTP: la risposta ha `ok` falso e il messaggio in `error`.
 func (s *Server) checkCondition(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in checkConditionInput
 	if !shared.DecodeJSON(w, r, &in) {

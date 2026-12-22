@@ -12,6 +12,8 @@ import (
 	"regia/internal/platform/db"
 )
 
+// previewRule conta gli elementi del tipo indicato su cui la regola scatterebbe, senza eseguirla.
+// Per le regole programmate (`at:`) conta le occorrenze nei prossimi `days` giorni; per quelle periodiche (`every:`) il prossimo giro; per gli altri eventi, oggi.
 func (s *Server) previewRule(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in previewRuleRequest
 	if !shared.DecodeJSON(w, r, &in) {
@@ -30,6 +32,7 @@ func (s *Server) previewRule(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// ruleRuns elenca le ultime esecuzioni di una regola di un processo (al massimo `limit`).
 func (s *Server) ruleRuns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	var out []engine.RuleRunItem
@@ -48,6 +51,8 @@ func (s *Server) ruleRuns(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	shared.WriteJSON(w, http.StatusOK, ruleRunsResponse{Items: out})
 }
 
+// automationSettings restituisce le impostazioni delle automazioni dei processi (attive, ora di esecuzione, massimo per esecuzione).
+// Serve un permesso di configurazione dell'area processi.
 func (s *Server) automationSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var out engine.AutomationSettings
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
@@ -65,6 +70,8 @@ func (s *Server) automationSettings(w http.ResponseWriter, r *http.Request, p *a
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// setAutomationSettings salva le impostazioni delle automazioni dei processi.
+// Serve il permesso di amministrare i processi.
 func (s *Server) setAutomationSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in engine.AutomationSettings
 	if !shared.DecodeJSON(w, r, &in) {
