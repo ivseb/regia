@@ -190,65 +190,95 @@ func (s *Service) proofsFor(ctx context.Context, tx pgx.Tx, key ArtifactKey) (Ar
 	return v, nil
 }
 
+// artifactSummarizer tiene lo stato del riepilogo mentre si scorrono le prove.
+type artifactSummarizer struct {
+	v          *ArtifactView
+	seen       map[string]bool
+	matched    map[string]bool
+	spec       string
+	priorCycle bool
+}
+
 func summarizeArtifact(v *ArtifactView) {
-	seen := map[string]bool{}
-	matched := map[string]bool{}
-	spec := ""
-	priorCycle := false
+	z := &artifactSummarizer{v: v, seen: map[string]bool{}, matched: map[string]bool{}}
 	for i := range v.Items {
-		p := &v.Items[i]
-		if p.Digest != v.Key.Digest || (p.Commit != "" && p.Commit != v.Key.Commit) || (p.Digest == "" && v.Key.Commit != "" && p.Commit == "") {
-			p.State = "different"
-			v.Summary.Review++
-			continue
-		}
-		slot := p.Kind
-		stream := p.Kind + "|" + p.Source
-		if p.Kind == "api" {
-			identity := p.SpecHash + "|" + p.RuleVersion
-			if spec == "" {
-				spec = identity
-			}
-			if priorCycle || spec != identity {
-				priorCycle = true
-				p.State = "superseded"
-				continue
-			}
-			slot = p.Phase
-			stream = slot
-		}
-		if seen[stream] {
-			p.State = "superseded"
-			continue
-		}
-		seen[stream] = true
-		matched[slot] = true
-		if v.Summary.LatestID == "" {
-			v.Summary.LatestID = p.ID
-			t := p.ObservedAt
-			v.Summary.LatestAt = &t
-		}
-		switch {
-		case p.Outcome == "failed" && len(p.Exceptions) > 0 && p.Exceptions[0].Active:
-			p.State = "waived"
-			v.Summary.Review++
-		case p.Outcome == "failed":
-			p.State = "blocked"
-			v.Summary.Blocked++
-		case p.Outcome == "warning":
-			p.State = "review"
-			v.Summary.Review++
-		default:
-			p.State = "valid"
-			v.Summary.Valid++
-		}
+		z.addProof(&v.Items[i])
 	}
+	z.finish()
+}
+
+func (z *artifactSummarizer) addProof(p *ArtifactProof) {
+	v := z.v
+	if p.Digest != v.Key.Digest || (p.Commit != "" && p.Commit != v.Key.Commit) || (p.Digest == "" && v.Key.Commit != "" && p.Commit == "") {
+		p.State = "different"
+		v.Summary.Review++
+		return
+	}
+	slot, stream, ok := z.slotOf(p)
+	if !ok {
+		return
+	}
+	if z.seen[stream] {
+		p.State = "superseded"
+		return
+	}
+	z.seen[stream] = true
+	z.matched[slot] = true
+	if v.Summary.LatestID == "" {
+		v.Summary.LatestID = p.ID
+		t := p.ObservedAt
+		v.Summary.LatestAt = &t
+	}
+	z.classify(p)
+}
+
+// slotOf dice in quale casella e flusso cade la prova; false se è già stata
+// sostituita da un ciclo più recente della specifica.
+func (z *artifactSummarizer) slotOf(p *ArtifactProof) (string, string, bool) {
+	slot := p.Kind
+	stream := p.Kind + "|" + p.Source
+	if p.Kind == "api" {
+		identity := p.SpecHash + "|" + p.RuleVersion
+		if z.spec == "" {
+			z.spec = identity
+		}
+		if z.priorCycle || z.spec != identity {
+			z.priorCycle = true
+			p.State = "superseded"
+			return "", "", false
+		}
+		slot = p.Phase
+		stream = slot
+	}
+	return slot, stream, true
+}
+
+func (z *artifactSummarizer) classify(p *ArtifactProof) {
+	v := z.v
+	switch {
+	case p.Outcome == "failed" && len(p.Exceptions) > 0 && p.Exceptions[0].Active:
+		p.State = "waived"
+		v.Summary.Review++
+	case p.Outcome == "failed":
+		p.State = "blocked"
+		v.Summary.Blocked++
+	case p.Outcome == "warning":
+		p.State = "review"
+		v.Summary.Review++
+	default:
+		p.State = "valid"
+		v.Summary.Valid++
+	}
+}
+
+func (z *artifactSummarizer) finish() {
+	v := z.v
 	required := slices.Clone(proofKinds)
-	if spec != "" {
+	if z.spec != "" {
 		required = append(required, proofPhases...)
 	}
 	for _, kind := range required {
-		if !matched[kind] {
+		if !z.matched[kind] {
 			v.Missing = append(v.Missing, kind)
 		}
 	}
