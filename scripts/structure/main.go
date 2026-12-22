@@ -51,18 +51,24 @@ func run(check, update bool, base string, asJSON bool) error {
 	if err = json.Unmarshal(data, &stored); err != nil {
 		return err
 	}
-	moves, err := checkBase(base, stored, r)
+	moves, inherit, err := checkBase(base, stored, r)
 	if err != nil {
 		return err
 	}
-	return verify(r.Limits, stored, update, listFile, moves...)
+	return verifyWithin(r.Limits, stored, inherit(stored, r.Limits), update, listFile, moves...)
 }
 
 func verify(current, stored limits, update bool, path string, moves ...transfer) error {
+	return verifyWithin(current, stored, stored, update, path, moves...)
+}
+
+// budget è il registro salvato dopo aver seguito i moduli divisi in
+// sottopacchetti: coincide con stored quando non ce ne sono.
+func verifyWithin(current, stored, budget limits, update bool, path string, moves ...transfer) error {
 	if current.within(stored) == nil && stored.within(current) == nil {
 		return nil
 	}
-	if err := current.within(stored.adjusted(current, moves)); err != nil {
+	if err := current.within(budget.adjusted(current, moves)); err != nil {
 		return err
 	}
 	if !update {

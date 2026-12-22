@@ -31,22 +31,23 @@ func registryRef(base string) (string, error) {
 	return first, nil
 }
 
-func checkBase(base string, stored limits, current *report) ([]transfer, error) {
+func checkBase(base string, stored limits, current *report) ([]transfer, func(l, target limits) limits, error) {
+	same := func(l, _ limits) limits { return l }
 	ref, err := registryRef(base)
 	if err != nil || ref == "" {
-		return nil, err
+		return nil, same, err
 	}
 	data, err := exec.Command("git", "show", ref+":"+listFile).Output()
 	if err != nil {
-		return nil, err
+		return nil, same, err
 	}
 	var previous limits
 	if err = json.Unmarshal(data, &previous); err != nil {
-		return nil, err
+		return nil, same, err
 	}
 	old, err := sourceAt(ref)
 	if err != nil {
-		return nil, err
+		return nil, same, err
 	}
 	// Il registro della base può avere contato in altro modo gli import fra aree
 	// (i file che importano, tipi compresi) e le mappe (anche nelle firme): il confronto usa i
@@ -54,17 +55,26 @@ func checkBase(base string, stored limits, current *report) ([]transfer, error) 
 	for _, group := range []string{"moduleImports", "maps"} {
 		previous[group] = old.Limits[group]
 	}
-	if err = current.sqlInventory().within(old.sqlInventory()); err != nil {
-		return nil, err
+	split := splitFamily(old, current)
+	if err = current.sqlInventory().rehomed(split).within(old.sqlInventory()); err != nil {
+		return nil, same, err
+	}
+	// Un modulo diviso in sottopacchetti porta con sé i propri massimi.
+	// Un modulo diviso in sottopacchetti porta con sé i propri massimi, nella
+	// misura in cui il registro che si controlla li richiede.
+	inherit := func(l, target limits) limits {
+		return l.inherited(split, target, old.moduleUses, current.moduleUses)
 	}
 	if stored.within(previous) == nil && current.Limits.within(previous) == nil {
-		return nil, nil
+		return nil, inherit, nil
 	}
 	moves := old.api.transfers(current.api)
-	if err = checkTransfers(previous, stored, current.Limits, moves); err != nil {
-		return nil, fmt.Errorf("rispetto a %s: %w", ref, err)
+	for _, target := range []limits{stored, current.Limits} {
+		if err = checkTransfers(inherit(previous, target), target, target, moves); err != nil {
+			return nil, inherit, fmt.Errorf("rispetto a %s: %w", ref, err)
+		}
 	}
-	return moves, nil
+	return moves, inherit, nil
 }
 
 // Un aumento a mano nel registro non deve bastare, nemmeno con -update.

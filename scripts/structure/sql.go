@@ -4,9 +4,13 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // La misura conta i punti in cui si passa il testo al driver, anche se arriva
@@ -152,6 +156,42 @@ type sqlInventory map[sqlUse][]string
 type sqlSource struct {
 	src  []byte
 	base token.Pos
+	// Gli import verso i moduli, per nome locale: servono a seguire una
+	// costante o una funzione passata in un sottopacchetto.
+	modules map[string]string
+}
+
+var identifier = regexp.MustCompile(`[\pL_][\pL\pN_]*\.?`)
+
+// canonical toglie da un'espressione ciò che cambia quando una dichiarazione
+// passa in un altro pacchetto dello stesso modulo: il qualificatore e la
+// maiuscola iniziale che la rende visibile.
+func (f sqlSource) canonical(text string) string {
+	return identifier.ReplaceAllStringFunc(text, func(word string) string {
+		name, qualifier := strings.CutSuffix(word, ".")
+		if _, module := f.modules[name]; module && qualifier {
+			return ""
+		}
+		r, n := utf8.DecodeRuneInString(word)
+		return string(unicode.ToUpper(r)) + word[n:]
+	})
+}
+
+func moduleImports(file *ast.File) map[string]string {
+	out := map[string]string{}
+	for _, imp := range file.Imports {
+		literal, err := strconv.Unquote(imp.Path.Value)
+		dir, local := strings.CutPrefix(literal, "regia/")
+		if err != nil || !local || !strings.HasPrefix(dir, modulesRoot+"/") {
+			continue
+		}
+		name := path.Base(dir)
+		if imp.Name != nil {
+			name = imp.Name.Name
+		}
+		out[name] = dir
+	}
+	return out
 }
 
 func (f sqlSource) text(e ast.Expr) string {
@@ -174,7 +214,7 @@ type sqlCall struct {
 }
 
 func (r *report) handwrittenSQL(file *ast.File, path, pkg string, src []byte) int {
-	source := sqlSource{src, file.FileStart}
+	source := sqlSource{src, file.FileStart, moduleImports(file)}
 	if r.sqlConsts == nil {
 		r.sqlConsts = map[string]map[string]sqlConst{}
 	}
@@ -230,7 +270,7 @@ func localConsts(decl ast.Decl, source sqlSource) map[string]sqlConst {
 func (r *report) sqlInventory() sqlInventory {
 	inv := sqlInventory{}
 	for _, c := range r.sqlCalls {
-		var b sqlKey
+		b := sqlKey{all: r.sqlConsts}
 		b.write(c.text, c.file, c.local, r.sqlConsts[c.pkg], 0)
 		key := sqlUse{c.pkg, c.method, b.String()}
 		inv[key] = append(inv[key], c.path)
@@ -240,7 +280,10 @@ func (r *report) sqlInventory() sqlInventory {
 
 // sqlKey compone il testo di confronto: i letterali uno di seguito all'altro,
 // ogni altra espressione fra parentesi uncinate.
-type sqlKey struct{ strings.Builder }
+type sqlKey struct {
+	strings.Builder
+	all map[string]map[string]sqlConst
+}
 
 func (b *sqlKey) write(e ast.Expr, file sqlSource, local, pkg map[string]sqlConst, depth int) {
 	switch x := ast.Unparen(e).(type) {
@@ -257,13 +300,23 @@ func (b *sqlKey) write(e ast.Expr, file sqlSource, local, pkg map[string]sqlCons
 		}
 	case *ast.CallExpr:
 		// In fmt.Sprintf(modello, …) il modello è spesso una costante.
-		b.WriteString("‹" + file.text(x.Fun) + "(")
+		b.WriteString("‹" + file.canonical(file.text(x.Fun)) + "(")
 		for _, arg := range x.Args {
 			b.write(arg, file, local, pkg, depth)
 			b.WriteString(",")
 		}
 		b.WriteString(")›")
 		return
+	case *ast.SelectorExpr:
+		// Una costante passata in un sottopacchetto si legge dove sta ora.
+		if id, ok := x.X.(*ast.Ident); ok && depth < 8 {
+			if consts := b.all[file.modules[id.Name]]; consts != nil {
+				if c, ok := consts[x.Sel.Name]; ok {
+					b.write(c.value, c.file, nil, consts, depth+1)
+					return
+				}
+			}
+		}
 	case *ast.Ident:
 		// Il limite ferma una costante che per errore rimanda a sé stessa.
 		if c, ok := local[x.Name]; ok && depth < 8 {
@@ -275,11 +328,27 @@ func (b *sqlKey) write(e ast.Expr, file sqlSource, local, pkg map[string]sqlCons
 			return
 		}
 	}
-	b.WriteString("‹" + file.text(e) + "›")
+	b.WriteString("‹" + file.canonical(file.text(e)) + "›")
 }
 
 func (b *sqlKey) String() string {
 	return strings.Join(strings.Fields(b.Builder.String()), " ")
+}
+
+// rehomed attribuisce le chiamate dei pacchetti nati da una divisione al
+// pacchetto d'origine: lì erano prima, e lì si confrontano.
+func (current sqlInventory) rehomed(f family) sqlInventory {
+	if len(f) == 0 {
+		return current
+	}
+	out := sqlInventory{}
+	for k, files := range current {
+		if from, ok := f[k.pkg]; ok {
+			k.pkg = from
+		}
+		out[k] = append(out[k], files...)
+	}
+	return out
 }
 
 func (current sqlInventory) within(previous sqlInventory) error {
