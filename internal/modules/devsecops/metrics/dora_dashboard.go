@@ -172,17 +172,8 @@ func levelName(dims doraPointDims) string { return dims.Level }
 // con il precedente, le serie dei grafici e il confronto tra i soggetti dell'ambito
 // compareScope (vuoto: nessun confronto). I punti sono quelli salvati.
 func (s *Service) Dashboard(ctx context.Context, tx pgx.Tx, actor engine.Actor, period, scope, ref, compareScope string) (*Dashboard, error) {
-	if !actor.Has(core.PermRead) {
-		return nil, engine.ErrForbidden
-	}
-	if !validPeriod(period) {
-		return nil, engine.InvalidValue("period", "periodo non valido (week, month, quarter)")
-	}
-	if !validScope(scope) {
-		return nil, engine.InvalidValue("scope", "ambito non valido")
-	}
-	if compareScope != "" && (!validScope(compareScope) || compareScope == ScopeTenant) {
-		return nil, engine.InvalidValue("compare", "ambito del confronto non valido")
+	if err := checkDashboardArgs(actor, period, scope, compareScope); err != nil {
+		return nil, err
 	}
 	tenant, err := s.tenantID(ctx, tx)
 	if err != nil {
@@ -191,19 +182,11 @@ func (s *Service) Dashboard(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	// Ambito scelto senza ancora un soggetto (si è appena cambiato l'ambito): si apre il primo
 	// che ha metriche nel periodo; se non ce n'è nessuno la pagina lo dice, senza errore.
 	if scope != ScopeTenant && strings.TrimSpace(ref) == "" {
-		subs, err := subjectsOf(ctx, tx, scope, period, windowFrom(s.NowUTC(), period, true))
-		if err != nil {
-			return nil, err
+		first, empty, err := s.firstSubject(ctx, tx, actor, period, scope)
+		if err != nil || empty != nil {
+			return empty, err
 		}
-		if len(subs) == 0 {
-			st, err := loadDoraSettings(ctx, tx)
-			if err != nil {
-				return nil, err
-			}
-			return &Dashboard{Period: period, Subject: SubjectRef{Scope: scope}, Metrics: []MetricCard{}, Compare: []CompareRow{},
-				Settings: st, CanConfigure: core.CanConfigure(actor), Subjects: []SubjectRef{}, Computed: true, Empty: true}, nil
-		}
-		ref = subs[0].ID
+		ref = first
 	}
 	subject, err := resolveSubject(ctx, tx, scope, ref, tenant)
 	if err != nil {
@@ -234,46 +217,12 @@ func (s *Service) Dashboard(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	dash.Computed = computed != nil
 	dash.ComputedAt = computed
+	win := dashWindow{period: period, from: from, cur: cur, last: last, prev: prev}
 	for _, m := range Metrics {
-		m.Name, m.Unit, m.Hint = i18n.Phrase(i18n.Lang(ctx), m.Name), i18n.Phrase(i18n.Lang(ctx), m.Unit), i18n.Phrase(i18n.Lang(ctx), m.Hint)
-		c := MetricCard{MetricDef: m, Series: []SeriesPt{}, Ladder: st.Thresholds[m.Key]}
-		for b := from; !b.After(cur); b = bucketEnd(b, period) {
-			pt := SeriesPt{At: b, Partial: b.Equal(cur)}
-			if p, ok := series[b][m.Key]; ok {
-				v := p.value
-				pt.Value, pt.Level = &v, levelName(p.dims)
-			}
-			c.Series = append(c.Series, pt)
-		}
-		if p, ok := series[last][m.Key]; ok {
-			v := p.value
-			c.Value, c.Level = &v, levelName(p.dims)
-			if n := p.dims.Attempts; n != nil && m.Key == MetricFailure {
-				c.N = *n
-			} else if n := p.dims.N; n != nil {
-				c.N = *n
-			} else if n := p.dims.Deploys; n != nil {
-				c.N = *n
-			}
-		}
-		if p, ok := series[prev][m.Key]; ok {
-			v := p.value
-			c.Prev, c.PrevLevel = &v, levelName(p.dims)
-		}
-		dash.Metrics = append(dash.Metrics, c)
+		dash.Metrics = append(dash.Metrics, metricCard(ctx, m, st, series, win))
 	}
 	if restore := dash.Metrics[len(dash.Metrics)-1]; restore.Key == MetricRestore && restore.Value == nil {
-		win := time.Duration(st.FailureWindowHours) * time.Hour
-		if data, err := loadDora(ctx, tx, last.Add(-90*24*time.Hour), bucketEnd(last, period).Add(win), ""); err == nil {
-			data.analyze(st)
-			if ev := data.bySubject(tenant)[Subject{scope, subject}]; ev != nil {
-				for _, in := range ev.incidents {
-					if in.ResolvedAt == nil {
-						dash.OpenIncidents++
-					}
-				}
-			}
-		}
+		dash.OpenIncidents = s.openIncidentsOf(ctx, tx, st, tenant, scope, subject, period, last)
 	}
 	dash.Level = levelName(series[last][metricLevel].dims)
 	dash.PrevLevel = levelName(series[prev][metricLevel].dims)
@@ -293,6 +242,94 @@ func (s *Service) Dashboard(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 	}
 	return dash, nil
+}
+
+func checkDashboardArgs(actor engine.Actor, period, scope, compareScope string) error {
+	if !actor.Has(core.PermRead) {
+		return engine.ErrForbidden
+	}
+	if !validPeriod(period) {
+		return engine.InvalidValue("period", "periodo non valido (week, month, quarter)")
+	}
+	if !validScope(scope) {
+		return engine.InvalidValue("scope", "ambito non valido")
+	}
+	if compareScope != "" && (!validScope(compareScope) || compareScope == ScopeTenant) {
+		return engine.InvalidValue("compare", "ambito del confronto non valido")
+	}
+	return nil
+}
+
+// firstSubject restituisce il primo soggetto con metriche nel periodo; se non ce n'è nessuno
+// restituisce la pagina vuota da mostrare.
+func (s *Service) firstSubject(ctx context.Context, tx pgx.Tx, actor engine.Actor, period, scope string) (string, *Dashboard, error) {
+	subs, err := subjectsOf(ctx, tx, scope, period, windowFrom(s.NowUTC(), period, true))
+	if err != nil {
+		return "", nil, err
+	}
+	if len(subs) == 0 {
+		st, err := loadDoraSettings(ctx, tx)
+		if err != nil {
+			return "", nil, err
+		}
+		return "", &Dashboard{Period: period, Subject: SubjectRef{Scope: scope}, Metrics: []MetricCard{}, Compare: []CompareRow{},
+			Settings: st, CanConfigure: core.CanConfigure(actor), Subjects: []SubjectRef{}, Computed: true, Empty: true}, nil
+	}
+	return subs[0].ID, nil, nil
+}
+
+// dashWindow raccoglie gli istanti che delimitano la finestra della pagina: inizio delle serie,
+// periodo in corso, ultimo concluso e quello prima.
+type dashWindow struct {
+	period                string
+	from, cur, last, prev time.Time
+}
+
+func metricCard(ctx context.Context, m MetricDef, st DoraSettings, series map[time.Time]map[string]storedPoint, w dashWindow) MetricCard {
+	period, from, cur, last, prev := w.period, w.from, w.cur, w.last, w.prev
+	m.Name, m.Unit, m.Hint = i18n.Phrase(i18n.Lang(ctx), m.Name), i18n.Phrase(i18n.Lang(ctx), m.Unit), i18n.Phrase(i18n.Lang(ctx), m.Hint)
+	c := MetricCard{MetricDef: m, Series: []SeriesPt{}, Ladder: st.Thresholds[m.Key]}
+	for b := from; !b.After(cur); b = bucketEnd(b, period) {
+		pt := SeriesPt{At: b, Partial: b.Equal(cur)}
+		if p, ok := series[b][m.Key]; ok {
+			v := p.value
+			pt.Value, pt.Level = &v, levelName(p.dims)
+		}
+		c.Series = append(c.Series, pt)
+	}
+	if p, ok := series[last][m.Key]; ok {
+		v := p.value
+		c.Value, c.Level = &v, levelName(p.dims)
+		if n := p.dims.Attempts; n != nil && m.Key == MetricFailure {
+			c.N = *n
+		} else if n := p.dims.N; n != nil {
+			c.N = *n
+		} else if n := p.dims.Deploys; n != nil {
+			c.N = *n
+		}
+	}
+	if p, ok := series[prev][m.Key]; ok {
+		v := p.value
+		c.Prev, c.PrevLevel = &v, levelName(p.dims)
+	}
+	return c
+}
+
+// openIncidentsOf conta gli incidenti ancora aperti del soggetto quando il tempo di ripristino non ha valore.
+func (s *Service) openIncidentsOf(ctx context.Context, tx pgx.Tx, st DoraSettings, tenant, scope, subject, period string, last time.Time) int {
+	open := 0
+	win := time.Duration(st.FailureWindowHours) * time.Hour
+	if data, err := loadDora(ctx, tx, last.Add(-90*24*time.Hour), bucketEnd(last, period).Add(win), ""); err == nil {
+		data.analyze(st)
+		if ev := data.bySubject(tenant)[Subject{scope, subject}]; ev != nil {
+			for _, in := range ev.incidents {
+				if in.ResolvedAt == nil {
+					open++
+				}
+			}
+		}
+	}
+	return open
 }
 
 func (s *Service) compare(ctx context.Context, tx pgx.Tx, scope, period string, at time.Time, st DoraSettings) ([]CompareRow, error) {
