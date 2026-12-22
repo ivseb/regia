@@ -146,18 +146,8 @@ func (s *Service) AssetReleaseFormOf(ctx context.Context, tx pgx.Tx, actor engin
 		return nil, err
 	}
 	if id != "" {
-		ar, err := loadAssetRelease(ctx, tx, id)
+		asset, env, err = fillExistingRelease(ctx, tx, out, id)
 		if err != nil {
-			return nil, err
-		}
-		out.ID, out.Change, out.ChangeID, out.PlannedFor, out.Note = ar.id, ar.number, ar.change, ar.plannedFor, ar.note
-		asset, env = ar.asset, ar.env
-		request, err := releasesql.New(tx).ChangeRequestOf(ctx, ar.change)
-		if err != nil {
-			return nil, err
-		}
-		out.Request, out.RequestTitle = sqlval.Deref(request.Ref), sqlval.Deref(request.Title)
-		if out.ChangeLocked, err = assetReleaseOut(ctx, tx, ar.id); err != nil {
 			return nil, err
 		}
 	}
@@ -175,15 +165,43 @@ func (s *Service) AssetReleaseFormOf(ctx context.Context, tx pgx.Tx, actor engin
 	if out.Rows == nil {
 		out.Rows = []AssetReleaseRow{}
 	}
+	if err := s.fillRowVersions(ctx, tx, actor, out, id); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// fillExistingRelease carica il rilascio da modificare e restituisce asset e
+// ambiente che lo identificano.
+func fillExistingRelease(ctx context.Context, tx pgx.Tx, out *AssetReleaseForm, id string) (string, string, error) {
+	ar, err := loadAssetRelease(ctx, tx, id)
+	if err != nil {
+		return "", "", err
+	}
+	out.ID, out.Change, out.ChangeID, out.PlannedFor, out.Note = ar.id, ar.number, ar.change, ar.plannedFor, ar.note
+	request, err := releasesql.New(tx).ChangeRequestOf(ctx, ar.change)
+	if err != nil {
+		return "", "", err
+	}
+	out.Request, out.RequestTitle = sqlval.Deref(request.Ref), sqlval.Deref(request.Title)
+	if out.ChangeLocked, err = assetReleaseOut(ctx, tx, ar.id); err != nil {
+		return "", "", err
+	}
+	return ar.asset, ar.env, nil
+}
+
+// fillRowVersions completa ogni riga con la versione in esecuzione, quella
+// proposta e lo stato del piano aperto.
+func (s *Service) fillRowVersions(ctx context.Context, tx pgx.Tx, actor engine.Actor, out *AssetReleaseForm, id string) error {
 	board, _, err := s.LoadBoard(ctx, tx, actor.MemberID, devboard.MatrixFilter{ApplicationReleases: true})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	open := map[string]plan.PlanView{}
 	if id != "" {
 		plans, err := s.LoadPlans(ctx, tx, "p.asset_release_id = $1 and p.status <> 'cancelled' order by p.created_at", id)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, p := range plans {
 			open[p.Unit()] = p
@@ -200,7 +218,7 @@ func (s *Service) AssetReleaseFormOf(ctx context.Context, tx pgx.Tx, actor engin
 			r.Version, r.Status = p.Version, p.Status
 		}
 	}
-	return out, nil
+	return nil
 }
 
 func loadAssetRelease(ctx context.Context, tx pgx.Tx, id string) (*assetRelease, error) {
