@@ -154,110 +154,6 @@ func (s *Service) snapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, e
 	return sn, nil
 }
 
-// suggest propone i semafori dai dati. Le soglie sono volutamente semplici e dette nei
-// motivi: il PM vede perché e corregge.
-func suggest(sn *Snapshot, asOf time.Time) Suggested {
-	g := Suggested{Reasons: map[string][]string{}}
-	add := func(dim, why string) { g.Reasons[dim] = append(g.Reasons[dim], why) }
-	sc := sn.Schedule
-	parse := func(p *string) *time.Time {
-		if p == nil {
-			return nil
-		}
-		t, err := calendar.Parse(*p)
-		if err != nil {
-			return nil
-		}
-		return &t
-	}
-	end, deadline, desired := parse(sc.End), parse(sc.Deadline), parse(sc.DesiredDate)
-
-	g.Schedule = suggestSchedule(sc, end, deadline, desired, add)
-	g.Cost = suggestCost(sn, add)
-	g.Risk = suggestRisk(sn, g.Schedule, deadline, asOf, add)
-
-	// Perimetro: non si deduce dai dati; resta da confermare.
-	g.Scope = "green"
-	add("scope", "nessun dato sul perimetro: da confermare")
-
-	g.Overall = worst(g.Schedule, g.Cost, g.Risk, g.Scope)
-	return g
-}
-
-// suggestCost propone il semaforo dei costi dagli aggregati e dall'earned value (richiesta e progetto).
-func suggestCost(sn *Snapshot, add func(dim, why string)) string {
-	if cost := suggestCostRed(sn.Cost, add); cost != "" {
-		return cost
-	}
-	if cost := suggestCostAmber(sn.Cost, sn.Schedule, add); cost != "" {
-		return cost
-	}
-	return "green"
-}
-
-func it(t time.Time) string { return t.Format("02/01/2006") }
-
-func plural(n int, one, many string) string {
-	if n == 1 {
-		return one
-	}
-	return many
-}
-
-// prefillText scrive la bozza delle sezioni dai dati: il PM la corregge.
-func (s *Service) prefillText(ctx context.Context, tx pgx.Tx, el *engine.Element, sn *Snapshot, from, to time.Time, freq string) (Sections, error) {
-	if sn.Project != nil {
-		return s.prefillProjectText(ctx, tx, el, sn, from, to, freq)
-	}
-	var sec Sections
-	var b strings.Builder
-	fmt.Fprintf(&b, "Fase «%s».", sn.Phase)
-	if sn.Schedule.ActualPct != nil {
-		fmt.Fprintf(&b, " Lavoro completato %.0f%% (atteso %.0f%%).", *sn.Schedule.ActualPct, *sn.Schedule.PlannedPct)
-	}
-	if sn.Cost.ConsumptionPct != nil {
-		fmt.Fprintf(&b, " Consumo del budget %.0f%%.", *sn.Cost.ConsumptionPct)
-	}
-	sec.Summary = b.String()
-
-	// Fatte nel periodo: impatti rilasciati e cambi di fase della richiesta.
-	b.Reset()
-	q := reportsql.New(tx)
-	lines, err := q.RequestDoneLines(ctx, reportsql.RequestDoneLinesParams{RequestID: el.ID, FromAt: &from, ToAt: new(to.AddDate(0, 0, 1))})
-	if err != nil {
-		return sec, err
-	}
-	sec.Done = strings.Join(lines, "\n")
-
-	// Prossime: impatti aperti che iniziano o finiscono nel prossimo periodo.
-	next := addPeriod(to, freq)
-	if lines, err = q.RequestNextLines(ctx, reportsql.RequestNextLinesParams{RequestID: el.ID, FromAt: &to, ToAt: &next}); err != nil {
-		return sec, err
-	}
-	sec.Next = strings.Join(lines, "\n")
-
-	// Rischi e problemi: ciò che i dati segnalano.
-	var risks []string
-	for _, t := range sn.Schedule.Late {
-		end := ""
-		if t.End != nil {
-			if d, err := calendar.Parse(*t.End); err == nil {
-				end = " (fine prevista " + it(d) + ")"
-			}
-		}
-		risks = append(risks, "- "+t.Key+" "+t.Application+": in ritardo"+end)
-	}
-	for _, r := range sn.ReviewsLate {
-		risks = append(risks, fmt.Sprintf("- valutazione %s (%s) in ritardo di %d giorni lavorativi", r.Key, r.Team, r.LateDays))
-	}
-	for _, b := range sn.ImpactsBlocked {
-		risks = append(risks, "- "+b.Key+" "+b.Application+": "+b.Reason)
-	}
-	sort.Strings(risks)
-	sec.Risks = strings.Join(risks, "\n")
-	return sec, nil
-}
-
 // projectSnapshot costruisce l'istantanea di un progetto con il fornitore di dati dedicato e ne normalizza le liste.
 func (s *Service) projectSnapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, asOf time.Time) (*Snapshot, error) {
 	if s.ProjectSnapshot == nil {
@@ -329,6 +225,36 @@ func fillScheduleProgress(sn *Snapshot, tasks []planning.Task, asOf time.Time) {
 		p, a := round1(plannedW*100/totalW), round1(actualW*100/totalW)
 		sn.Schedule.PlannedPct, sn.Schedule.ActualPct = &p, &a
 	}
+}
+
+// suggest propone i semafori dai dati. Le soglie sono volutamente semplici e dette nei
+// motivi: il PM vede perché e corregge.
+func suggest(sn *Snapshot, asOf time.Time) Suggested {
+	g := Suggested{Reasons: map[string][]string{}}
+	add := func(dim, why string) { g.Reasons[dim] = append(g.Reasons[dim], why) }
+	sc := sn.Schedule
+	parse := func(p *string) *time.Time {
+		if p == nil {
+			return nil
+		}
+		t, err := calendar.Parse(*p)
+		if err != nil {
+			return nil
+		}
+		return &t
+	}
+	end, deadline, desired := parse(sc.End), parse(sc.Deadline), parse(sc.DesiredDate)
+
+	g.Schedule = suggestSchedule(sc, end, deadline, desired, add)
+	g.Cost = suggestCost(sn, add)
+	g.Risk = suggestRisk(sn, g.Schedule, deadline, asOf, add)
+
+	// Perimetro: non si deduce dai dati; resta da confermare.
+	g.Scope = "green"
+	add("scope", "nessun dato sul perimetro: da confermare")
+
+	g.Overall = worst(g.Schedule, g.Cost, g.Risk, g.Scope)
+	return g
 }
 
 // suggestSchedule propone il semaforo dei tempi da scostamento, scadenze e date mancanti.
@@ -404,6 +330,17 @@ func suggestRisk(sn *Snapshot, schedule string, deadline *time.Time, asOf time.T
 	return risk
 }
 
+// suggestCost propone il semaforo dei costi dagli aggregati e dall'earned value (richiesta e progetto).
+func suggestCost(sn *Snapshot, add func(dim, why string)) string {
+	if cost := suggestCostRed(sn.Cost, add); cost != "" {
+		return cost
+	}
+	if cost := suggestCostAmber(sn.Cost, sn.Schedule, add); cost != "" {
+		return cost
+	}
+	return "green"
+}
+
 // suggestCostRed riconosce gli scostamenti di costo gravi; stringa vuota se non ce ne sono.
 func suggestCostRed(c CostData, add func(dim, why string)) string {
 	switch {
@@ -436,4 +373,67 @@ func suggestCostAmber(c CostData, sc ScheduleData, add func(dim, why string)) st
 		return ""
 	}
 	return "amber"
+}
+
+func it(t time.Time) string { return t.Format("02/01/2006") }
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
+// prefillText scrive la bozza delle sezioni dai dati: il PM la corregge.
+func (s *Service) prefillText(ctx context.Context, tx pgx.Tx, el *engine.Element, sn *Snapshot, from, to time.Time, freq string) (Sections, error) {
+	if sn.Project != nil {
+		return s.prefillProjectText(ctx, tx, el, sn, from, to, freq)
+	}
+	var sec Sections
+	var b strings.Builder
+	fmt.Fprintf(&b, "Fase «%s».", sn.Phase)
+	if sn.Schedule.ActualPct != nil {
+		fmt.Fprintf(&b, " Lavoro completato %.0f%% (atteso %.0f%%).", *sn.Schedule.ActualPct, *sn.Schedule.PlannedPct)
+	}
+	if sn.Cost.ConsumptionPct != nil {
+		fmt.Fprintf(&b, " Consumo del budget %.0f%%.", *sn.Cost.ConsumptionPct)
+	}
+	sec.Summary = b.String()
+
+	// Fatte nel periodo: impatti rilasciati e cambi di fase della richiesta.
+	b.Reset()
+	q := reportsql.New(tx)
+	lines, err := q.RequestDoneLines(ctx, reportsql.RequestDoneLinesParams{RequestID: el.ID, FromAt: &from, ToAt: new(to.AddDate(0, 0, 1))})
+	if err != nil {
+		return sec, err
+	}
+	sec.Done = strings.Join(lines, "\n")
+
+	// Prossime: impatti aperti che iniziano o finiscono nel prossimo periodo.
+	next := addPeriod(to, freq)
+	if lines, err = q.RequestNextLines(ctx, reportsql.RequestNextLinesParams{RequestID: el.ID, FromAt: &to, ToAt: &next}); err != nil {
+		return sec, err
+	}
+	sec.Next = strings.Join(lines, "\n")
+
+	// Rischi e problemi: ciò che i dati segnalano.
+	var risks []string
+	for _, t := range sn.Schedule.Late {
+		end := ""
+		if t.End != nil {
+			if d, err := calendar.Parse(*t.End); err == nil {
+				end = " (fine prevista " + it(d) + ")"
+			}
+		}
+		risks = append(risks, "- "+t.Key+" "+t.Application+": in ritardo"+end)
+	}
+	for _, r := range sn.ReviewsLate {
+		risks = append(risks, fmt.Sprintf("- valutazione %s (%s) in ritardo di %d giorni lavorativi", r.Key, r.Team, r.LateDays))
+	}
+	for _, b := range sn.ImpactsBlocked {
+		risks = append(risks, "- "+b.Key+" "+b.Application+": "+b.Reason)
+	}
+	sort.Strings(risks)
+	sec.Risks = strings.Join(risks, "\n")
+	return sec, nil
 }

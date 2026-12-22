@@ -231,48 +231,6 @@ func (s *Service) AskClose(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	return pending, err
 }
 
-// AnswerClose: chi la segue chiude la richiesta (answer = "close") o risponde senza chiuderla ("decline").
-// L'amministratore decide d'ufficio, con la motivazione (engine/by_admin.go).
-func (s *Service) AnswerClose(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, answer, note string) error {
-	if !engine.IsUUID(id) {
-		return engine.ErrNotFound
-	}
-	q := portalsql.New(tx)
-	open, err := q.OpenClose(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return engine.InvalidCode("validation.report.close_answered", "id", "la richiesta di chiusura è già stata decisa")
-	}
-	if err != nil {
-		return err
-	}
-	el, err := s.eng.Get(ctx, tx, actor, open.ElementID)
-	if err != nil {
-		return err
-	}
-	note = strings.TrimSpace(note)
-	if len([]rune(note)) > maxCloseReason {
-		return engine.TooLong("note", maxCloseReason, "risposta troppo lunga (massimo %d caratteri)", maxCloseReason)
-	}
-	if err := s.authorizeCloseAnswer(ctx, tx, actor, el, answer, note); err != nil {
-		return err
-	}
-	if err := s.applyCloseAnswer(ctx, tx, actor, el, open, answer, note); err != nil {
-		return err
-	}
-	result := map[string]string{"close": "closed", "decline": "declined"}[answer]
-	if err := q.AnswerClose(ctx, portalsql.AnswerCloseParams{ID: id, AnsweredBy: sqlval.OptionalString(actor.MemberID), Answer: result, AnswerNote: note}); err != nil {
-		return err
-	}
-	if open.RequestedBy != nil {
-		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReferent, ElementID: el.ID, ActorID: actor.MemberID, Members: []string{*open.RequestedBy}},
-			referentNotice{Event: "close_" + result, Quote: note}); err != nil {
-			return err
-		}
-	}
-	return audit.AppendPayload(ctx, tx, audit.Event{Action: "demand.close_answer", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, closeAnswerAudit{Answer: result})
-}
-
 // authorizeCloseAnswer verifica che risponda chi segue la richiesta; l'amministratore passa d'ufficio, con motivazione e traccia.
 func (s *Service) authorizeCloseAnswer(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, answer, note string) error {
 	names, members, groups, err := deciders(ctx, tx, el.ID)
@@ -337,4 +295,46 @@ func (s *Service) applyCloseAnswer(ctx context.Context, tx pgx.Tx, actor engine.
 		return engine.InvalidValue("answer", "la risposta è close o decline")
 	}
 	return nil
+}
+
+// AnswerClose: chi la segue chiude la richiesta (answer = "close") o risponde senza chiuderla ("decline").
+// L'amministratore decide d'ufficio, con la motivazione (engine/by_admin.go).
+func (s *Service) AnswerClose(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, answer, note string) error {
+	if !engine.IsUUID(id) {
+		return engine.ErrNotFound
+	}
+	q := portalsql.New(tx)
+	open, err := q.OpenClose(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.InvalidCode("validation.report.close_answered", "id", "la richiesta di chiusura è già stata decisa")
+	}
+	if err != nil {
+		return err
+	}
+	el, err := s.eng.Get(ctx, tx, actor, open.ElementID)
+	if err != nil {
+		return err
+	}
+	note = strings.TrimSpace(note)
+	if len([]rune(note)) > maxCloseReason {
+		return engine.TooLong("note", maxCloseReason, "risposta troppo lunga (massimo %d caratteri)", maxCloseReason)
+	}
+	if err := s.authorizeCloseAnswer(ctx, tx, actor, el, answer, note); err != nil {
+		return err
+	}
+	if err := s.applyCloseAnswer(ctx, tx, actor, el, open, answer, note); err != nil {
+		return err
+	}
+	result := map[string]string{"close": "closed", "decline": "declined"}[answer]
+	if err := q.AnswerClose(ctx, portalsql.AnswerCloseParams{ID: id, AnsweredBy: sqlval.OptionalString(actor.MemberID), Answer: result, AnswerNote: note}); err != nil {
+		return err
+	}
+	if open.RequestedBy != nil {
+		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReferent, ElementID: el.ID, ActorID: actor.MemberID, Members: []string{*open.RequestedBy}},
+			referentNotice{Event: "close_" + result, Quote: note}); err != nil {
+			return err
+		}
+	}
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "demand.close_answer", EntityType: el.TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, closeAnswerAudit{Answer: result})
 }

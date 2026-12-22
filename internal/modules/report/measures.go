@@ -174,10 +174,8 @@ func PList(p map[string]any, k string) []string {
 }
 
 // Helper per i moduli che registrano misure da fuori.
-func MeasureStr(p map[string]any, k string) string { return pStr(p, k) }
-
-func MeasureBool(p map[string]any, k string) bool { return pBool(p, k) }
-
+func MeasureStr(p map[string]any, k string) string               { return pStr(p, k) }
+func MeasureBool(p map[string]any, k string) bool                { return pBool(p, k) }
 func MeasureNum(p map[string]any, k string, def float64) float64 { return pNum(p, k, def) }
 
 func (s *Service) registerBuiltinMeasures() {

@@ -93,6 +93,103 @@ func suggestProject(sn *Snapshot, asOf time.Time) Suggested {
 	return g
 }
 
+// suggestProjectSchedule propone il semaforo dei tempi del progetto da ritardi, margine, tolleranza e avanzamento.
+func suggestProjectSchedule(sn *Snapshot, add func(dim, why string)) string {
+	pd := sn.Project
+	sc := sn.Schedule
+	gap := 0.0
+	if sc.PlannedPct != nil && sc.ActualPct != nil {
+		gap = *sc.PlannedPct - *sc.ActualPct
+	}
+	lateMs, lateWp := 0, 0
+	for _, l := range pd.Late {
+		if l.Kind == "milestone" {
+			lateMs++
+		} else {
+			lateWp++
+		}
+	}
+
+	sched := "green"
+	switch {
+	case lateMs > 0:
+		sched = "red"
+		add("schedule", fmt.Sprintf("%d %s in ritardo", lateMs, plural(lateMs, "milestone", "milestone")))
+	case pd.MarginDays != nil && *pd.MarginDays < 0:
+		sched = "red"
+		add("schedule", fmt.Sprintf("la fine prevista supera la scadenza di %d giorni lavorativi", -*pd.MarginDays))
+	case len(pd.OverTolerance) > 0 || (pd.VarianceDays != nil && *pd.VarianceDays > pd.ToleranceDays):
+		sched = "red"
+		add("schedule", fmt.Sprintf("oltre la tolleranza di %d giorni lavorativi sulla baseline", pd.ToleranceDays))
+	case gap > 25:
+		sched = "red"
+		add("schedule", fmt.Sprintf("avanzamento %.0f%% contro %.0f%% atteso", *sc.ActualPct, *sc.PlannedPct))
+	}
+	if sched != "red" {
+		switch {
+		case lateWp > 0:
+			sched = "amber"
+			add("schedule", fmt.Sprintf("%d work package in ritardo", lateWp))
+		case pd.Blocked > 0:
+			sched = "amber"
+			add("schedule", fmt.Sprintf("%d %s bloccate da una dipendenza", pd.Blocked, plural(pd.Blocked, "voce", "voci")))
+		case gap > 10:
+			sched = "amber"
+			add("schedule", fmt.Sprintf("avanzamento %.0f%% contro %.0f%% atteso", *sc.ActualPct, *sc.PlannedPct))
+		case pd.VarianceDays != nil && *pd.VarianceDays > 0:
+			sched = "amber"
+			add("schedule", fmt.Sprintf("fine prevista %d giorni lavorativi dopo la baseline, dentro la tolleranza", *pd.VarianceDays))
+		case sc.Tasks > sc.TasksScheduled:
+			sched = "amber"
+			add("schedule", fmt.Sprintf("%d work package ancora senza date", sc.Tasks-sc.TasksScheduled))
+		}
+	}
+	return sched
+}
+
+// suggestProjectScope propone il semaforo del perimetro dagli scostamenti dalla baseline e dalle change request.
+func suggestProjectScope(pd *ProjectData, add func(dim, why string)) string {
+	scope := "green"
+	changed := len(pd.ScopeAdded) + len(pd.ScopeRemoved)
+	switch {
+	case changed > 0:
+		scope = "amber"
+		add("scope", fmt.Sprintf("%d %s aggiunte e %d tolte rispetto alla baseline", len(pd.ScopeAdded), plural(len(pd.ScopeAdded), "voce", "voci"), len(pd.ScopeRemoved)))
+	case pd.OpenChanges > 0:
+		scope = "amber"
+		add("scope", "una change request è in corso")
+	case pd.Baseline != nil:
+		add("scope", fmt.Sprintf("perimetro uguale alla baseline %d", *pd.Baseline))
+	default:
+		add("scope", "nessuna baseline: perimetro da confermare")
+	}
+	return scope
+}
+
+// suggestProjectRisk propone il semaforo dei rischi dalla scadenza normativa, dai rischi aperti, dai conflitti e dai ruoli mancanti.
+func suggestProjectRisk(pd *ProjectData, schedule string, asOf time.Time, add func(dim, why string)) string {
+	risk := "green"
+	soon := pd.TargetKind == "regulatory" && pd.Target != nil && func() bool {
+		t, err := time.Parse(time.DateOnly, *pd.Target)
+		return err == nil && !t.After(asOf.AddDate(0, 0, 30))
+	}()
+	switch {
+	case soon && schedule != "green":
+		risk = "red"
+		add("risk", "scadenza normativa vicina con i tempi non in linea")
+	case len(pd.Risks) > 0:
+		risk = "amber"
+		add("risk", fmt.Sprintf("%d %s aperti", len(pd.Risks), plural(len(pd.Risks), "rischio", "rischi")))
+	case pd.Conflicts > 0:
+		risk = "amber"
+		add("risk", fmt.Sprintf("%d %s con altri progetti sulla stessa applicazione", pd.Conflicts, plural(pd.Conflicts, "conflitto", "conflitti")))
+	case len(pd.MissingRoles) > 0:
+		risk = "amber"
+		add("risk", "mancano ruoli obbligatori: "+strings.Join(pd.MissingRoles, ", "))
+	}
+	return risk
+}
+
 // prefillProjectText scrive la bozza delle sezioni dai numeri del progetto: il PM la corregge.
 func (s *Service) prefillProjectText(ctx context.Context, tx pgx.Tx, el *engine.Element, sn *Snapshot, from, to time.Time, freq string) (Sections, error) {
 	var sec Sections
@@ -269,101 +366,4 @@ func (s *Service) redactProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 	}
 	return nil
-}
-
-// suggestProjectSchedule propone il semaforo dei tempi del progetto da ritardi, margine, tolleranza e avanzamento.
-func suggestProjectSchedule(sn *Snapshot, add func(dim, why string)) string {
-	pd := sn.Project
-	sc := sn.Schedule
-	gap := 0.0
-	if sc.PlannedPct != nil && sc.ActualPct != nil {
-		gap = *sc.PlannedPct - *sc.ActualPct
-	}
-	lateMs, lateWp := 0, 0
-	for _, l := range pd.Late {
-		if l.Kind == "milestone" {
-			lateMs++
-		} else {
-			lateWp++
-		}
-	}
-
-	sched := "green"
-	switch {
-	case lateMs > 0:
-		sched = "red"
-		add("schedule", fmt.Sprintf("%d %s in ritardo", lateMs, plural(lateMs, "milestone", "milestone")))
-	case pd.MarginDays != nil && *pd.MarginDays < 0:
-		sched = "red"
-		add("schedule", fmt.Sprintf("la fine prevista supera la scadenza di %d giorni lavorativi", -*pd.MarginDays))
-	case len(pd.OverTolerance) > 0 || (pd.VarianceDays != nil && *pd.VarianceDays > pd.ToleranceDays):
-		sched = "red"
-		add("schedule", fmt.Sprintf("oltre la tolleranza di %d giorni lavorativi sulla baseline", pd.ToleranceDays))
-	case gap > 25:
-		sched = "red"
-		add("schedule", fmt.Sprintf("avanzamento %.0f%% contro %.0f%% atteso", *sc.ActualPct, *sc.PlannedPct))
-	}
-	if sched != "red" {
-		switch {
-		case lateWp > 0:
-			sched = "amber"
-			add("schedule", fmt.Sprintf("%d work package in ritardo", lateWp))
-		case pd.Blocked > 0:
-			sched = "amber"
-			add("schedule", fmt.Sprintf("%d %s bloccate da una dipendenza", pd.Blocked, plural(pd.Blocked, "voce", "voci")))
-		case gap > 10:
-			sched = "amber"
-			add("schedule", fmt.Sprintf("avanzamento %.0f%% contro %.0f%% atteso", *sc.ActualPct, *sc.PlannedPct))
-		case pd.VarianceDays != nil && *pd.VarianceDays > 0:
-			sched = "amber"
-			add("schedule", fmt.Sprintf("fine prevista %d giorni lavorativi dopo la baseline, dentro la tolleranza", *pd.VarianceDays))
-		case sc.Tasks > sc.TasksScheduled:
-			sched = "amber"
-			add("schedule", fmt.Sprintf("%d work package ancora senza date", sc.Tasks-sc.TasksScheduled))
-		}
-	}
-	return sched
-}
-
-// suggestProjectScope propone il semaforo del perimetro dagli scostamenti dalla baseline e dalle change request.
-func suggestProjectScope(pd *ProjectData, add func(dim, why string)) string {
-	scope := "green"
-	changed := len(pd.ScopeAdded) + len(pd.ScopeRemoved)
-	switch {
-	case changed > 0:
-		scope = "amber"
-		add("scope", fmt.Sprintf("%d %s aggiunte e %d tolte rispetto alla baseline", len(pd.ScopeAdded), plural(len(pd.ScopeAdded), "voce", "voci"), len(pd.ScopeRemoved)))
-	case pd.OpenChanges > 0:
-		scope = "amber"
-		add("scope", "una change request è in corso")
-	case pd.Baseline != nil:
-		add("scope", fmt.Sprintf("perimetro uguale alla baseline %d", *pd.Baseline))
-	default:
-		add("scope", "nessuna baseline: perimetro da confermare")
-	}
-	return scope
-}
-
-// suggestProjectRisk propone il semaforo dei rischi dalla scadenza normativa, dai rischi aperti, dai conflitti e dai ruoli mancanti.
-func suggestProjectRisk(pd *ProjectData, schedule string, asOf time.Time, add func(dim, why string)) string {
-	risk := "green"
-	soon := pd.TargetKind == "regulatory" && pd.Target != nil && func() bool {
-		t, err := time.Parse(time.DateOnly, *pd.Target)
-		return err == nil && !t.After(asOf.AddDate(0, 0, 30))
-	}()
-	switch {
-	case soon && schedule != "green":
-		risk = "red"
-		add("risk", "scadenza normativa vicina con i tempi non in linea")
-	case len(pd.Risks) > 0:
-		risk = "amber"
-		add("risk", fmt.Sprintf("%d %s aperti", len(pd.Risks), plural(len(pd.Risks), "rischio", "rischi")))
-	case pd.Conflicts > 0:
-		risk = "amber"
-		add("risk", fmt.Sprintf("%d %s con altri progetti sulla stessa applicazione", pd.Conflicts, plural(pd.Conflicts, "conflitto", "conflitti")))
-	case len(pd.MissingRoles) > 0:
-		risk = "amber"
-		add("risk", "mancano ruoli obbligatori: "+strings.Join(pd.MissingRoles, ", "))
-	}
-	return risk
 }
