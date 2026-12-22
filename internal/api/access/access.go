@@ -99,6 +99,7 @@ func (s *Server) decodeExpiry(w http.ResponseWriter, r *http.Request, field stri
 	return t, true
 }
 
+// adminMemberExpiry imposta o toglie (`access_until` nullo) la scadenza dell'accesso di un membro. La data è un istante RFC 3339 o un giorno (fine giornata, ora di Roma). Solo per l'amministratore, con sessione.
 func (s *Server) adminMemberExpiry(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	at, ok := s.decodeExpiry(w, r, "access_until")
 	if !ok {
@@ -111,6 +112,7 @@ func (s *Server) adminMemberExpiry(w http.ResponseWriter, r *http.Request, p *au
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminAssignmentExpiry imposta o toglie (`expires_at` nullo) la scadenza di un ruolo assegnato. La data è un istante RFC 3339 o un giorno (fine giornata, ora di Roma). Solo per l'amministratore, con sessione.
 func (s *Server) adminAssignmentExpiry(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	at, ok := s.decodeExpiry(w, r, "expires_at")
 	if !ok {
@@ -123,6 +125,7 @@ func (s *Server) adminAssignmentExpiry(w http.ResponseWriter, r *http.Request, p
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminGroupMemberExpiry imposta o toglie (`expires_at` nullo) la scadenza dell'appartenenza manuale di un membro a un gruppo. La data è un istante RFC 3339 o un giorno (fine giornata, ora di Roma). Solo per l'amministratore, con sessione.
 func (s *Server) adminGroupMemberExpiry(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	at, ok := s.decodeExpiry(w, r, "expires_at")
 	if !ok {
@@ -135,6 +138,7 @@ func (s *Server) adminGroupMemberExpiry(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminExpiring elenca gli accessi con una scadenza nei prossimi `days` giorni, compresi quelli già scaduti dei membri, che restano finché qualcuno non toglie la scadenza. Solo per l'amministratore.
 func (s *Server) adminExpiring(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
 	items, err := s.Administration.Admin.ListExpiring(r.Context(), p.TenantID, days)
@@ -145,6 +149,8 @@ func (s *Server) adminExpiring(w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.WriteJSON(w, http.StatusOK, itemsOf(items))
 }
 
+// accList elenca le campagne di revisione degli accessi: tutte a chi le gestisce o le audita, a un revisore quelle in cui ha voci.
+// La risposta dice anche se chi chiama può gestirle (`can_manage`) e se le vede tutte (`can_see_all`).
 func (s *Server) accList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.AccessService.List(r.Context(), tx, shared.ActorOf(r, p))
@@ -154,6 +160,7 @@ func (s *Server) accList(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	})
 }
 
+// accCreate crea una campagna di revisione degli accessi in bozza.
 func (s *Server) accCreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in access.CampaignInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -164,12 +171,14 @@ func (s *Server) accCreate(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// accGet restituisce una campagna di revisione degli accessi.
 func (s *Server) accGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*access.Campaign, error) {
 		return s.AccessService.Get(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// accUpdate modifica una campagna di revisione degli accessi: tutto se è in bozza; titolo, descrizione, scadenza, promemoria e regola di chiusura se è aperta; niente se è chiusa.
 func (s *Server) accUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in access.CampaignInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -180,24 +189,29 @@ func (s *Server) accUpdate(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// accDelete cancella una campagna di revisione degli accessi in bozza.
 func (s *Server) accDelete(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.AccessService.Delete(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// accLaunch avvia una campagna: fotografa le voci, assegna i revisori e la apre.
 func (s *Server) accLaunch(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*access.Campaign, error) {
 		return s.AccessService.Launch(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// accClose chiude una campagna: le voci non decise si mantengono o si revocano secondo la regola della campagna, poi si registra l'evidenza automatica per la conformità.
+// Una campagna chiusa non cambia più; le revoche già decise seguono il loro corso.
 func (s *Server) accClose(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*access.Campaign, error) {
 		return s.AccessService.Close(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// accMine elenca le voci da decidere di chi chiama, nelle campagne aperte.
 func (s *Server) accMine(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.AccessService.Mine(r.Context(), tx, shared.ActorOf(r, p))
@@ -205,6 +219,8 @@ func (s *Server) accMine(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	})
 }
 
+// accItems elenca le voci di una campagna: tutte a chi la gestisce, la audita o segue la conformità, le proprie a un revisore.
+// Si filtra con `reviewer`, `decision`, `outcome`, `kind` e `q`.
 func (s *Server) accItems(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	f := access.ItemFilter{Reviewer: q.Get("reviewer"), Decision: q.Get("decision"), Outcome: q.Get("outcome"), Kind: q.Get("kind"), Q: q.Get("q")}
@@ -214,6 +230,7 @@ func (s *Server) accItems(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// accDecide registra la decisione del revisore (o di chi gestisce la campagna) su una voce; una revoca si applica subito se si può.
 func (s *Server) accDecide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in access.DecideInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -235,18 +252,22 @@ func (s *Server) accIDs(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	})
 }
 
+// accReassign cambia il revisore delle voci indicate ancora da decidere. Lo fa chi gestisce la campagna.
 func (s *Server) accReassign(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.accIDs(w, r, p, s.AccessService.Reassign)
 }
 
+// accApply riprova ad applicare le revoche indicate rimaste da applicare, con i permessi di chi gestisce la campagna. Vale anche a campagna chiusa.
 func (s *Server) accApply(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.accIDs(w, r, p, s.AccessService.Apply)
 }
 
+// accResolve segna come eseguite, con una nota, le revoche fatte fuori da Regia: nell'IdP o nell'applicazione. Lo fa chi gestisce la campagna o il revisore della voce.
 func (s *Server) accResolve(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.accIDs(w, r, p, s.AccessService.Resolve)
 }
 
+// accExport scarica come file CSV lo storico della campagna per l'auditor: una riga per voce, con decisione ed esito.
 func (s *Server) accExport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var data []byte
 	var name string
@@ -264,6 +285,8 @@ func (s *Server) accExport(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	_, _ = w.Write(data)
 }
 
+// accApps elenca le applicazioni del catalogo con i loro conti: tutte a chi gestisce o audita, quelle del proprio team a un responsabile.
+// La risposta dice anche se chi chiama può importare i conti (`can_import`).
 func (s *Server) accApps(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		a := shared.ActorOf(r, p)
@@ -272,12 +295,14 @@ func (s *Server) accApps(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	})
 }
 
+// accAccounts restituisce i conti di un'applicazione; `status` sceglie tra attivi, rimossi o tutti.
 func (s *Server) accAccounts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*access.AccountsView, error) {
 		return s.AccessService.Accounts(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("app"), r.URL.Query().Get("status"))
 	})
 }
 
+// accHistory restituisce lo storico dei conti di un'applicazione, dal più recente.
 func (s *Server) accHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.AccessService.History(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("app"))
