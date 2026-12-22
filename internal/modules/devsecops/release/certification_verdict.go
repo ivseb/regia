@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"regia/internal/modules/devsecops/plan"
+	"regia/internal/modules/devsecops/vulns"
 )
 
 // Verdetto della certificazione: in testa al documento, prima delle sezioni, dice se i dati
@@ -33,11 +34,30 @@ type CertFinding struct {
 // certVerdict legge i dati della certificazione e ne ricava il verdetto.
 func certVerdict(d *CertData) *CertVerdict {
 	v := &CertVerdict{Findings: []CertFinding{}, Missing: []string{}}
-	add := func(kind string, n int) {
-		if n > 0 {
-			v.Findings = append(v.Findings, CertFinding{Kind: kind, Count: n})
-		}
+	v.addTestFindings(d)
+	scanned := v.addReleaseFindings(d)
+	v.addChangeFileFindings(d)
+	v.addMissing(d, scanned)
+	switch {
+	case len(v.Findings) > 0:
+		v.Outcome = VerdictFindings
+	case len(v.Missing) > 0:
+		v.Outcome = VerdictIncomplete
+	default:
+		v.Outcome = VerdictClean
 	}
+	return v
+}
+
+// add registra un rilievo solo se ce n'è almeno uno.
+func (v *CertVerdict) add(kind string, n int) {
+	if n > 0 {
+		v.Findings = append(v.Findings, CertFinding{Kind: kind, Count: n})
+	}
+}
+
+// addTestFindings registra i rilievi dei test e dei difetti aperti.
+func (v *CertVerdict) addTestFindings(d *CertData) {
 	// Test: i numeri se ci sono, altrimenti gli esiti delle singole esecuzioni.
 	failed, failedRuns := d.TestTotals.Failed, 0
 	for _, t := range d.Tests {
@@ -45,11 +65,15 @@ func certVerdict(d *CertData) *CertVerdict {
 			failedRuns++
 		}
 	}
-	add("tests_failed", failed+failedRuns)
+	v.add("tests_failed", failed+failedRuns)
 	if d.Defects != nil {
-		add("defects_critical", d.Defects.BySeverity["critical"])
-		add("defects_high", d.Defects.BySeverity["high"])
+		v.add("defects_critical", d.Defects.BySeverity["critical"])
+		v.add("defects_high", d.Defects.BySeverity["high"])
 	}
+}
+
+// addReleaseFindings registra i rilievi di elementi, sicurezza, gate e Sonar; dice se almeno un rilascio ha la scansione delle CVE.
+func (v *CertVerdict) addReleaseFindings(d *CertData) bool {
 	// Bug e incidenti del rilascio ancora aperti.
 	open := 0
 	for _, it := range d.Items {
@@ -57,7 +81,7 @@ func certVerdict(d *CertData) *CertVerdict {
 			open++
 		}
 	}
-	add("open_bugs", open)
+	v.add("open_bugs", open)
 	crit, scanned := 0, false
 	for _, s := range d.Security {
 		if s.CVEs != nil {
@@ -65,7 +89,7 @@ func certVerdict(d *CertData) *CertVerdict {
 			crit += s.CVEs.Critical
 		}
 	}
-	add("cves_critical", crit)
+	v.add("cves_critical", crit)
 	gateFail, overridden := 0, 0
 	for _, g := range d.Gate {
 		switch {
@@ -75,33 +99,42 @@ func certVerdict(d *CertData) *CertVerdict {
 			gateFail++
 		}
 	}
-	add("gate_failed", gateFail)
-	add("gate_overridden", overridden)
+	v.add("gate_failed", gateFail)
+	v.add("gate_overridden", overridden)
 	sonar := 0
 	for _, c := range d.Sonar {
 		if c.Outcome == "failed" {
 			sonar++
 		}
 	}
-	add("sonar_failed", sonar)
-	add("tests_not_run", d.TestTotals.Blocked+d.TestTotals.NotRun)
-	// Fascicolo del change: verifiche dopo il rilascio con esito negativo e condizioni del CAB ancora aperte.
-	if f := d.ChangeFile; f != nil {
-		ko, openConds := 0, 0
-		for _, c := range f.Verifications {
-			if c.Outcome == "ko" {
-				ko++
-			}
-		}
-		for _, c := range f.Conditions {
-			if c.Status == "open" {
-				openConds++
-			}
-		}
-		add("change_checks_ko", ko)
-		add("change_conditions_open", openConds)
-	}
+	v.add("sonar_failed", sonar)
+	v.add("tests_not_run", d.TestTotals.Blocked+d.TestTotals.NotRun)
+	return scanned
+}
 
+// addChangeFileFindings registra i rilievi del fascicolo del change: verifiche dopo il rilascio con esito negativo e condizioni del CAB ancora aperte.
+func (v *CertVerdict) addChangeFileFindings(d *CertData) {
+	f := d.ChangeFile
+	if f == nil {
+		return
+	}
+	ko, openConds := 0, 0
+	for _, c := range f.Verifications {
+		if c.Outcome == "ko" {
+			ko++
+		}
+	}
+	for _, c := range f.Conditions {
+		if c.Status == "open" {
+			openConds++
+		}
+	}
+	v.add("change_checks_ko", ko)
+	v.add("change_conditions_open", openConds)
+}
+
+// addMissing elenca i dati che mancano alla certificazione.
+func (v *CertVerdict) addMissing(d *CertData, scanned bool) {
 	// Le prove storiche si conservano, distinguendo la consegna che coprono.
 	pending, different := false, false
 	for _, test := range d.Tests {
@@ -111,14 +144,7 @@ func certVerdict(d *CertData) *CertVerdict {
 		if test.Origin != "native" || len(d.Releases) == 0 {
 			continue
 		}
-		covered := false
-		for _, r := range d.Releases {
-			if test.ApplicationID != "" && r.ApplicationID != nil && test.ApplicationID == *r.ApplicationID && test.Version != "" && strings.EqualFold(test.Version, r.Version) {
-				covered = true
-				break
-			}
-		}
-		if !covered {
+		if !coversAnyRelease(test, d.Releases) {
 			different = true
 		}
 	}
@@ -134,13 +160,14 @@ func certVerdict(d *CertData) *CertVerdict {
 	if len(d.Releases) > 0 && !scanned {
 		v.Missing = append(v.Missing, "security")
 	}
-	switch {
-	case len(v.Findings) > 0:
-		v.Outcome = VerdictFindings
-	case len(v.Missing) > 0:
-		v.Outcome = VerdictIncomplete
-	default:
-		v.Outcome = VerdictClean
+}
+
+// coversAnyRelease dice se la prova riguarda la stessa applicazione e versione di almeno un rilascio.
+func coversAnyRelease(test TestRun, releases []vulns.ReleaseView) bool {
+	for _, r := range releases {
+		if test.ApplicationID != "" && r.ApplicationID != nil && test.ApplicationID == *r.ApplicationID && test.Version != "" && strings.EqualFold(test.Version, r.Version) {
+			return true
+		}
 	}
-	return v
+	return false
 }
