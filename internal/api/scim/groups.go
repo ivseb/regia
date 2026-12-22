@@ -87,6 +87,7 @@ func dropRefs(cur []admin.SCIMRef, ids map[string]bool) []admin.SCIMRef {
 
 var scimMemberPathRe = regexp.MustCompile(`(?i)^members\[\s*value\s+eq\s+"([^"]+)"\s*\]$`)
 
+// scimListGroups elenca i gruppi arrivati da SCIM, a pagine (`startIndex`, `count`); `filter` restringe l'elenco; i membri sono inclusi salvo `excludedAttributes=members`.
 func (s *Server) scimListGroups(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
 	f, err := scimParseFilter(r.URL.Query().Get("filter"))
 	if err != nil {
@@ -107,6 +108,7 @@ func (s *Server) scimListGroups(w http.ResponseWriter, r *http.Request, a admin.
 	scimList(w, total, start, items)
 }
 
+// scimGetGroup restituisce un gruppo SCIM; i membri sono inclusi salvo `excludedAttributes=members`.
 func (s *Server) scimGetGroup(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
 	members := wantMembers(r)
 	g, err := s.Administration.Admin.SCIMGetGroup(r.Context(), a, r.PathValue("id"), members)
@@ -117,6 +119,7 @@ func (s *Server) scimGetGroup(w http.ResponseWriter, r *http.Request, a admin.SC
 	scimWrite(w, http.StatusOK, s.scimGroupJSON(g, members))
 }
 
+// scimCreateGroup crea un gruppo dell'IdP. Se lo stesso identificativo era già stato scritto a mano o visto nel claim, il gruppo si adotta.
 func (s *Server) scimCreateGroup(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
 	m, ok := scimBody(w, r)
 	if !ok {
@@ -133,6 +136,7 @@ func (s *Server) scimCreateGroup(w http.ResponseWriter, r *http.Request, a admin
 	scimWrite(w, http.StatusCreated, s.scimGroupJSON(out, true))
 }
 
+// scimPutGroup sostituisce nome e membri di un gruppo SCIM. L'identificativo esterno resta com'è: le mappature lo usano.
 func (s *Server) scimPutGroup(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
 	m, ok := scimBody(w, r)
 	if !ok {
@@ -154,6 +158,7 @@ func (s *Server) scimPutGroup(w http.ResponseWriter, r *http.Request, a admin.SC
 	scimWrite(w, http.StatusOK, s.scimGroupJSON(out, true))
 }
 
+// scimPatchGroup modifica nome e membri di un gruppo SCIM con le operazioni `add`, `replace` e `remove` di una PatchOp. L'identificativo esterno non cambia.
 func (s *Server) scimPatchGroup(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
 	m, ok := scimBody(w, r)
 	if !ok {
@@ -224,6 +229,7 @@ func (s *Server) scimPatchGroup(w http.ResponseWriter, r *http.Request, a admin.
 	scimWrite(w, http.StatusOK, s.scimGroupJSON(out, true))
 }
 
+// scimDeleteGroup cancella un gruppo dell'IdP con le sue mappature e riallinea i membri.
 func (s *Server) scimDeleteGroup(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
 	if err := s.Administration.Admin.SCIMDeleteGroup(r.Context(), a, r.PathValue("id")); err != nil {
 		s.scimError(w, r, err)

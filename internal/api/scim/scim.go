@@ -152,6 +152,7 @@ func scimList[T any](w http.ResponseWriter, total, start int, items []T) {
 		StartIndex: start, ItemsPerPage: len(items), Resources: items})
 }
 
+// scimConfig restituisce la configurazione del servizio SCIM: supporta PATCH e filtri, non le operazioni in blocco, e si autentica con il token SCIM.
 func (s *Server) scimConfig(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
 	scimWrite(w, http.StatusOK, scimServiceProviderConfig{
 		Schemas:          []string{"urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig"},
@@ -165,6 +166,7 @@ func (s *Server) scimConfig(w http.ResponseWriter, r *http.Request, a admin.SCIM
 	})
 }
 
+// scimResourceTypes elenca i tipi di risorsa SCIM offerti: User e Group.
 func (s *Server) scimResourceTypes(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
 	rt := func(name, endpoint, schema string) scimResourceType {
 		return scimResourceType{Schemas: []string{"urn:ietf:params:scim:schemas:core:2.0:ResourceType"}, ID: name, Name: name,
@@ -173,6 +175,7 @@ func (s *Server) scimResourceTypes(w http.ResponseWriter, r *http.Request, a adm
 	scimList(w, 2, 1, []scimResourceType{rt("User", "/Users", scimUserSchema), rt("Group", "/Groups", scimGroupSchema)})
 }
 
+// scimSchemas elenca gli schemi SCIM delle risorse User e Group.
 func (s *Server) scimSchemas(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
 	attr := func(name, typ string, multi, required bool) scimSchemaAttribute {
 		return scimSchemaAttribute{Name: name, Type: typ, MultiValued: multi, Required: required, Mutability: "readWrite",
@@ -362,6 +365,7 @@ func applyUserObject(u *admin.SCIMUser, m map[string]any) error {
 	return nil
 }
 
+// scimListUsers elenca gli utenti SCIM, a pagine (`startIndex`, `count`); `filter` restringe l'elenco.
 func (s *Server) scimListUsers(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
 	f, err := scimParseFilter(r.URL.Query().Get("filter"))
 	if err != nil {
@@ -381,6 +385,7 @@ func (s *Server) scimListUsers(w http.ResponseWriter, r *http.Request, a admin.S
 	scimList(w, total, start, items)
 }
 
+// scimGetUser restituisce un utente SCIM.
 func (s *Server) scimGetUser(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
 	u, err := s.Administration.Admin.SCIMGetUser(r.Context(), a, r.PathValue("id"))
 	if err != nil {
@@ -390,6 +395,7 @@ func (s *Server) scimGetUser(w http.ResponseWriter, r *http.Request, a admin.SCI
 	scimWrite(w, http.StatusOK, s.scimUserJSON(u))
 }
 
+// scimCreateUser crea un utente SCIM: riusa l'account se esiste e crea un membro senza ruoli.
 func (s *Server) scimCreateUser(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
 	m, ok := scimBody(w, r)
 	if !ok {
@@ -409,6 +415,7 @@ func (s *Server) scimCreateUser(w http.ResponseWriter, r *http.Request, a admin.
 	scimWrite(w, http.StatusCreated, s.scimUserJSON(out))
 }
 
+// scimPutUser sostituisce gli attributi di un utente SCIM. L'email dell'account non cambia: è globale e vale anche altrove.
 func (s *Server) scimPutUser(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
 	m, ok := scimBody(w, r)
 	if !ok {
@@ -458,6 +465,7 @@ func scimOps(m map[string]any) ([]scimOp, error) {
 	return out, nil
 }
 
+// scimPatchUser modifica un utente SCIM con le operazioni `add`, `replace` e `remove` di una PatchOp. L'email dell'account non cambia.
 func (s *Server) scimPatchUser(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
 	m, ok := scimBody(w, r)
 	if !ok {
@@ -501,6 +509,7 @@ func (s *Server) scimPatchUser(w http.ResponseWriter, r *http.Request, a admin.S
 	scimWrite(w, http.StatusOK, s.scimUserJSON(out))
 }
 
+// scimDeleteUser sospende un utente SCIM; non lo cancella.
 func (s *Server) scimDeleteUser(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
 	if err := s.Administration.Admin.SCIMDeleteUser(r.Context(), a, r.PathValue("id")); err != nil {
 		s.scimError(w, r, err)
