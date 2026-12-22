@@ -233,6 +233,8 @@ func hasItem(items []mapItem, kind, key string) bool {
 	return false
 }
 
+// mappaProcessi restituisce la mappa dei processi pubblicati dell'organizzazione, con fasi, revisioni, politiche attive, nomi di organi e ruoli e i nomi dei dati usati dalle condizioni.
+// Serve un'organizzazione attiva.
 func (s *Server) mappaProcessi(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if p.TenantID == "" {
 		shared.WriteProblem(w, r, http.StatusForbidden, "tenant.required", "nessun tenant attivo")
