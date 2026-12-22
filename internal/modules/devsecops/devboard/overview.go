@@ -51,104 +51,16 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 		return nil, err
 	}
 	o := &vulns.Overview{CanPlan: plan.CanManageReleases(actor), Assets: []vulns.AssetSummary{}, Unassigned: vulns.AssetSummary{Name: "Senza asset"}}
-	// I tre numeri in testa contano i servizi del codice che scriviamo noi: il software di terze
-	// parti (le sue CVE si correggono aggiornando il prodotto) si legge a parte.
-	tpApps := map[string]bool{}
-	{
-		var appIDs []string
-		for _, r := range rows {
-			if r.ApplicationID != nil {
-				appIDs = append(appIDs, *r.ApplicationID)
-			}
-		}
-		if len(appIDs) > 0 {
-			thirdIDs, err := vulnsql.New(tx).ThirdPartyApplicationIDs(ctx, appIDs)
-			if err != nil {
-				return nil, err
-			}
-			for _, id := range thirdIDs {
-				tpApps[id] = true
-			}
-		}
-	}
-	var ours []vulns.ServiceRow
-	ids := []string{}
-	tpCritical := 0
-	for _, r := range rows {
-		if r.ApplicationID != nil && tpApps[*r.ApplicationID] {
-			if r.CVEToday != nil {
-				tpCritical += r.CVEToday.Critical
-			}
-			continue
-		}
-		ours = append(ours, r)
-		ids = append(ids, r.ID)
+	ours, ids, tpCritical, err := overviewOurs(ctx, tx, rows)
+	if err != nil {
+		return nil, err
 	}
 	if o.KPIs, err = s.Kpis(ctx, tx, ids, ours, st); err != nil {
 		return nil, err
 	}
 	o.KPIs.ThirdPartyCritical = tpCritical
-	// Asset → applicazioni.
-	arows, err := vulnsql.New(tx).AssetsWithApplications(ctx, vulns.AssetRelationKeys())
-	if err != nil {
+	if err := overviewAssets(ctx, tx, rows, o); err != nil {
 		return nil, err
-	}
-	type assetApps struct {
-		sum  vulns.AssetSummary
-		apps []string
-	}
-	assets := make([]assetApps, 0, len(arows))
-	for _, r := range arows {
-		assets = append(assets, assetApps{sum: vulns.AssetSummary{ID: r.ID, Key: r.Key, Name: r.Name, Applications: len(r.Applications), DORA: r.Dora}, apps: r.Applications})
-	}
-	inAsset := map[string]bool{}
-	for _, as := range assets {
-		for _, ap := range as.apps {
-			inAsset[ap] = true
-		}
-	}
-	add := func(sum *vulns.AssetSummary, r vulns.ServiceRow) {
-		sum.Services++
-		if r.OnPipeline {
-			sum.OnPipeline++
-		}
-		if r.CVEToday != nil {
-			sum.Critical += r.CVEToday.Critical
-			sum.High += r.CVEToday.High
-		}
-		if r.Release != nil && vulns.Blocking(r.Release.Checks) {
-			sum.Blocking++
-		}
-		if r.Stale {
-			sum.Stale++
-		}
-		for _, rt := range r.Runtimes {
-			if rt.Unsupported {
-				sum.Unsupported++
-				break
-			}
-		}
-		if r.Release != nil && (sum.LastRelease == nil || r.Release.At.After(*sum.LastRelease)) {
-			t := r.Release.At
-			sum.LastRelease = &t
-		}
-	}
-	for _, as := range assets {
-		sum := as.sum
-		for _, r := range rows {
-			if r.ApplicationID != nil && slices.Contains(as.apps, *r.ApplicationID) {
-				add(&sum, r)
-			}
-		}
-		o.Assets = append(o.Assets, sum)
-	}
-	for _, r := range rows {
-		if r.ApplicationID == nil {
-			o.Pending++
-		}
-		if r.ApplicationID == nil || !inAsset[*r.ApplicationID] {
-			add(&o.Unassigned, r)
-		}
 	}
 	// Vulnerabilità critiche in produzione, le applicazioni DORA prima: come il numero in testa,
 	// solo dei servizi nostri (quelle del software di terze parti stanno nella sua scheda).
@@ -165,4 +77,109 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 		return nil, err
 	}
 	return o, nil
+}
+
+// overviewOurs separa i servizi del codice che scriviamo noi da quelli del software di terze parti e
+// conta le critiche di questi ultimi.
+func overviewOurs(ctx context.Context, tx pgx.Tx, rows []vulns.ServiceRow) (ours []vulns.ServiceRow, ids []string, tpCritical int, err error) {
+	// I tre numeri in testa contano i servizi del codice che scriviamo noi: il software di terze
+	// parti (le sue CVE si correggono aggiornando il prodotto) si legge a parte.
+	tpApps := map[string]bool{}
+	var appIDs []string
+	for _, r := range rows {
+		if r.ApplicationID != nil {
+			appIDs = append(appIDs, *r.ApplicationID)
+		}
+	}
+	if len(appIDs) > 0 {
+		thirdIDs, err := vulnsql.New(tx).ThirdPartyApplicationIDs(ctx, appIDs)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		for _, id := range thirdIDs {
+			tpApps[id] = true
+		}
+	}
+	ids = []string{}
+	for _, r := range rows {
+		if r.ApplicationID != nil && tpApps[*r.ApplicationID] {
+			if r.CVEToday != nil {
+				tpCritical += r.CVEToday.Critical
+			}
+			continue
+		}
+		ours = append(ours, r)
+		ids = append(ids, r.ID)
+	}
+	return ours, ids, tpCritical, nil
+}
+
+// assetApps è un asset con gli identificativi delle sue applicazioni.
+type assetApps struct {
+	sum  vulns.AssetSummary
+	apps []string
+}
+
+// overviewAssets riempie il riepilogo per asset, i servizi senza asset e il numero di quelli senza applicazione.
+func overviewAssets(ctx context.Context, tx pgx.Tx, rows []vulns.ServiceRow, o *vulns.Overview) error {
+	arows, err := vulnsql.New(tx).AssetsWithApplications(ctx, vulns.AssetRelationKeys())
+	if err != nil {
+		return err
+	}
+	assets := make([]assetApps, 0, len(arows))
+	for _, r := range arows {
+		assets = append(assets, assetApps{sum: vulns.AssetSummary{ID: r.ID, Key: r.Key, Name: r.Name, Applications: len(r.Applications), DORA: r.Dora}, apps: r.Applications})
+	}
+	inAsset := map[string]bool{}
+	for _, as := range assets {
+		for _, ap := range as.apps {
+			inAsset[ap] = true
+		}
+	}
+	for _, as := range assets {
+		sum := as.sum
+		for _, r := range rows {
+			if r.ApplicationID != nil && slices.Contains(as.apps, *r.ApplicationID) {
+				addToAssetSummary(&sum, r)
+			}
+		}
+		o.Assets = append(o.Assets, sum)
+	}
+	for _, r := range rows {
+		if r.ApplicationID == nil {
+			o.Pending++
+		}
+		if r.ApplicationID == nil || !inAsset[*r.ApplicationID] {
+			addToAssetSummary(&o.Unassigned, r)
+		}
+	}
+	return nil
+}
+
+// addToAssetSummary somma un servizio ai numeri del riepilogo di un asset.
+func addToAssetSummary(sum *vulns.AssetSummary, r vulns.ServiceRow) {
+	sum.Services++
+	if r.OnPipeline {
+		sum.OnPipeline++
+	}
+	if r.CVEToday != nil {
+		sum.Critical += r.CVEToday.Critical
+		sum.High += r.CVEToday.High
+	}
+	if r.Release != nil && vulns.Blocking(r.Release.Checks) {
+		sum.Blocking++
+	}
+	if r.Stale {
+		sum.Stale++
+	}
+	for _, rt := range r.Runtimes {
+		if rt.Unsupported {
+			sum.Unsupported++
+			break
+		}
+	}
+	if r.Release != nil && (sum.LastRelease == nil || r.Release.At.After(*sum.LastRelease)) {
+		t := r.Release.At
+		sum.LastRelease = &t
+	}
 }
