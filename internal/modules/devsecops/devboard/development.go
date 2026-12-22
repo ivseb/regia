@@ -155,6 +155,7 @@ type Development struct {
 	Silent []MatrixAppRef `json:"silent"`
 }
 
+// DaysSince conta i giorni interi trascorsi da «at» a «now»; mai negativo, anche se «at» è nel futuro.
 func DaysSince(now, at time.Time) int { return max(0, int(now.Sub(at).Hours()/24)) }
 
 // branchDiff confronta un ramo con la destinazione, se è stata analizzata, altrimenti con ciò che gira.
@@ -254,6 +255,8 @@ func (b *BoardService) attention(x *boardBranch, d BranchDiff, now time.Time) *A
 	return nil
 }
 
+// BranchStaleDays dà i giorni senza attività dopo cui un ramo è «fermo»: il valore configurato
+// dall'organizzazione, o quello predefinito se non è stato impostato.
 func BranchStaleDays(ctx context.Context, tx pgx.Tx) (int, error) {
 	n, err := devboardsql.New(tx).BranchStaleDays(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {

@@ -63,6 +63,8 @@ type UpdateImpact struct {
 	AnalyzedAt time.Time `json:"analyzed_at,omitzero"`
 }
 
+// MaxImpactCount è il massimo accettato per ciascun conteggio d'impatto di un aggiornamento di
+// dipendenza; oltre il valore, i numeri sono considerati errati.
 const MaxImpactCount = 1000000
 
 // Valid dice se i conteggi sono sensati (non negativi, non assurdi).

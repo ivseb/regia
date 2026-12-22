@@ -179,6 +179,8 @@ func EnvServiceScope(team, application, origin string, mine bool, member, q stri
 	return strings.Join(cond, " and ")
 }
 
+// EnvServiceFrom è la clausola FROM comune delle query sui servizi: servizio, applicazione (se non
+// cancellata), suo dettaglio e team proprietario. I filtri di EnvServiceScope usano questi alias.
 const EnvServiceFrom = `
 	from services sv
 	left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id and ae.deleted_at is null

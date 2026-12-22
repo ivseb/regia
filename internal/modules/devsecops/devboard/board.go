@@ -49,6 +49,8 @@ type BoardService struct {
 	LastCommit  *time.Time
 }
 
+// BoardRun è ciò che gira ora in un ambiente di un servizio: versione, impronta e commit installati e da
+// quando. Production segna gli ambienti di produzione; Ordinal è la posizione nel percorso degli ambienti.
 type BoardRun struct {
 	Digest     string
 	ReleaseID  string
@@ -93,6 +95,7 @@ type BoardVersion struct {
 	Previous     string // la versione che c'era in produzione prima
 }
 
+// BoardScan riassume l'ultima analisi di una versione o di un ramo: data e rilievi critici, alti e in KEV.
 type BoardScan struct {
 	At             time.Time
 	Critical, High int
@@ -131,6 +134,8 @@ func (b *BoardService) Prod() *BoardRun {
 	return out
 }
 
+// Scan restituisce l'analisi della versione indicata (senza distinguere maiuscole), o nil se non è
+// stata analizzata.
 func (b *BoardService) Scan(version string) *BoardScan { return b.scans[strings.ToLower(version)] }
 
 // LastRelease è l'ultima versione pubblicata, se c'è.
@@ -232,6 +237,8 @@ func (s *Service) LoadBoard(ctx context.Context, tx pgx.Tx, member string, fl Ma
 	return s.LoadServiceBoard(ctx, tx, member, fl, nil)
 }
 
+// LoadServiceBoard legge i servizi del filtro nel perimetro di visibilità del membro; con «services»
+// non nil restringe l'elenco a quei servizi. Il secondo valore dice se l'elenco è stato troncato.
 func (s *Service) LoadServiceBoard(ctx context.Context, tx pgx.Tx, member string, fl MatrixFilter, services []string) ([]*BoardService, bool, error) {
 	var args []any
 	scope := EnvServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, member, fl.Q, &args)

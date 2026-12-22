@@ -14,6 +14,7 @@ import (
 	"regia/internal/modules/devsecops/vulns"
 )
 
+// IntOr legge un intero opzionale: nil vale 0.
 func IntOr(p *int) int {
 	if p == nil {
 		return 0
