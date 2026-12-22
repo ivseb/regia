@@ -19,12 +19,17 @@ func TestStructure(t *testing.T) {
   "regia/internal/engine"
   "regia/internal/\x61pi"
  )
+ // Due simboli diversi dell'altra area, uno usato due volte. I tipi non contano.
+ var _, _, _ = alias.One, alias.One, alias.Two
+ var _ []*alias.Kind = make([]*alias.Kind, 0)
+ var _ = alias.Shape{}
  // Sample raggruppa i dati.
  type Sample[T any] struct{ V map [string] any }
  // Il gruppo riguarda la stessa unità.
  const ( One = 1; Two = 2 )
  var Visible string
  type Missing int
+ func (s *Sample[T]) step(in map[string]any) map[string]any { return in }
  func (s *Sample[T]) Run(){
   // map[string]any
   _ = "map[string]any"
@@ -41,7 +46,7 @@ func TestStructure(t *testing.T) {
 		"maps":             {pkg: 1},
 		"sql":              {pkg: 1},
 		"areaDependencies": {"a -> b": 1},
-		"moduleImports":    {pkg + " -> internal/modules/b/child": 2},
+		"moduleImports":    {pkg + " -> internal/modules/b/child": 3},
 		"reverseImports":   {pkg + "/a.go -> internal/api": 1, pkg + "/a_test.go -> internal/api": 1},
 		"undocumented":     {pkg + ".Sample.Run": 1, pkg + ".Visible": 1, pkg + ".Missing": 1},
 		"nolint":           {pkg + "/a.go:errcheck": 1, pkg + "/a.go:unconvert": 1, pkg + "/a_test.go:errcheck": 1, pkg + "/a_test.go:unconvert": 1},

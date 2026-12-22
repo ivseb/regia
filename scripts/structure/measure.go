@@ -30,15 +30,21 @@ func (l limits) add(group, key string, count int) {
 type size struct{ Files, Lines int }
 type report struct {
 	api                                                 inventory
-	sql                                                 sqlInventory
+	sqlCalls                                            []sqlCall
+	moduleUses                                          map[string]bool
+	sqlConsts                                           map[string]map[string]sqlConst
 	GeneratedQueries                                    int
 	Packages                                            map[string]size
 	Limits                                              limits
 	Functions, Over200, PhysicalOver80, PhysicalOver200 int
 }
 
+func newReport() *report {
+	return &report{Packages: map[string]size{}, Limits: limits{}}
+}
+
 func measure(root string) (*report, error) {
-	r := &report{Packages: map[string]size{}, Limits: limits{}}
+	r := newReport()
 	for _, dir := range []string{"cmd", "internal", "migrations"} {
 		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
@@ -79,7 +85,7 @@ func (r *report) inspect(path string, src []byte) error {
 		return err
 	}
 	pkg := filepath.ToSlash(filepath.Dir(path))
-	r.Limits.imports(pkg, path, file)
+	r.imports(pkg, path, file)
 	r.Limits.suppressions(path, file)
 	// Anche le prove devono rispettare i confini. Non entrano nelle
 	// dimensioni del prodotto né nel controllo di lunghezza di funlen.
@@ -120,14 +126,34 @@ func (r *report) inspect(path string, src []byte) error {
 	return nil
 }
 
+// Si contano le mappe dove nascono o si conservano (letterali, variabili, campi,
+// tipi), non dove passano: il parametro o il risultato di un passo estratto da
+// una funzione più lunga non è una mappa in più.
 func mapCount(node ast.Node) int {
 	count := 0
+	ast.Inspect(node, func(n ast.Node) bool {
+		switch m := n.(type) {
+		case *ast.FuncType:
+			return false
+		case *ast.MapType:
+			if isIdent(m.Key, "string") && isIdent(m.Value, "any") {
+				count++
+			}
+		}
+		return true
+	})
+	return count
+}
+
+// mentionsMap vede anche le firme: una facciata che dichiara una mappa non è
+// una semplice delega.
+func mentionsMap(node ast.Node) bool {
 	for n := range ast.Preorder(node) {
 		if m, ok := n.(*ast.MapType); ok && isIdent(m.Key, "string") && isIdent(m.Value, "any") {
-			count++
+			return true
 		}
 	}
-	return count
+	return false
 }
 
 func isIdent(expr ast.Expr, name string) bool {
@@ -222,8 +248,12 @@ func area(pkg string) string {
 	return ""
 }
 
-func (l limits) imports(pkg, path string, file *ast.File) {
-	from := area(pkg)
+// Di una dipendenza fra aree si contano le funzioni, le costanti e le variabili
+// diverse che si usano, non i file che la importano né i tipi: dividere un file
+// o dare un nome al tipo di un valore già ricevuto, come fa un passo estratto,
+// non la allarga; chiamare qualcosa di nuovo dell'altra area sì.
+func (r *report) imports(pkg, path string, file *ast.File) {
+	l, from := r.Limits, area(pkg)
 	for _, imp := range file.Imports {
 		literal, err := strconv.Unquote(imp.Path.Value)
 		if err != nil || !strings.HasPrefix(literal, "regia/") {
@@ -232,7 +262,15 @@ func (l limits) imports(pkg, path string, file *ast.File) {
 		dest := strings.TrimPrefix(literal, "regia/")
 		to := area(dest)
 		if from != "" && to != "" && from != to {
-			l.add("moduleImports", pkg+" -> "+dest, 1)
+			for _, symbol := range importedSymbols(file, imp, dest) {
+				if use := pkg + " -> " + dest + " " + symbol; !r.moduleUses[use] {
+					if r.moduleUses == nil {
+						r.moduleUses = map[string]bool{}
+					}
+					r.moduleUses[use] = true
+					l.add("moduleImports", pkg+" -> "+dest, 1)
+				}
+			}
 			if !strings.HasSuffix(path, "_test.go") {
 				l.recordMax("areaDependencies", from+" -> "+to, 1)
 			}
@@ -241,6 +279,71 @@ func (l limits) imports(pkg, path string, file *ast.File) {
 			l.add("reverseImports", path+" -> "+dest, 1)
 		}
 	}
+}
+
+// Il nome locale è l'alias o l'ultimo tratto del percorso. Il simbolo vuoto
+// sta per la dipendenza in sé: conta uno anche quando si usano solo tipi.
+func importedSymbols(file *ast.File, imp *ast.ImportSpec, dest string) []string {
+	local := dest[strings.LastIndex(dest, "/")+1:]
+	if imp.Name != nil {
+		local = imp.Name.Name
+	}
+	types := typePositions(file)
+	symbols := []string{""}
+	for n := range ast.Preorder(file) {
+		if sel, ok := n.(*ast.SelectorExpr); ok && isIdent(sel.X, local) && !types[sel] {
+			symbols = append(symbols, sel.Sel.Name)
+		}
+	}
+	return symbols
+}
+
+// typePositions riconosce dalla sintassi i selettori scritti dove va un tipo.
+// Una conversione ha la forma di una chiamata e resta contata come uso.
+func typePositions(file *ast.File) map[*ast.SelectorExpr]bool {
+	found := map[*ast.SelectorExpr]bool{}
+	var mark func(ast.Expr)
+	mark = func(e ast.Expr) {
+		switch x := e.(type) {
+		case *ast.SelectorExpr:
+			found[x] = true
+		case *ast.StarExpr:
+			mark(x.X)
+		case *ast.ParenExpr:
+			mark(x.X)
+		case *ast.ArrayType:
+			mark(x.Elt)
+		case *ast.Ellipsis:
+			mark(x.Elt)
+		case *ast.ChanType:
+			mark(x.Value)
+		case *ast.MapType:
+			mark(x.Key)
+			mark(x.Value)
+		case *ast.IndexExpr:
+			mark(x.X)
+			mark(x.Index)
+		}
+	}
+	for n := range ast.Preorder(file) {
+		switch x := n.(type) {
+		case *ast.Field:
+			mark(x.Type)
+		case *ast.ValueSpec:
+			mark(x.Type)
+		case *ast.TypeSpec:
+			mark(x.Type)
+		case *ast.CompositeLit:
+			mark(x.Type)
+		case *ast.TypeAssertExpr:
+			mark(x.Type)
+		case *ast.CallExpr:
+			if (isIdent(x.Fun, "make") || isIdent(x.Fun, "new")) && len(x.Args) > 0 {
+				mark(x.Args[0])
+			}
+		}
+	}
+	return found
 }
 
 // Si controllano anche import con alias o percorsi scritti con escape.

@@ -48,7 +48,13 @@ func checkBase(base string, stored limits, current *report) ([]transfer, error) 
 	if err != nil {
 		return nil, err
 	}
-	if err = current.sql.within(old.sql); err != nil {
+	// Il registro della base può avere contato in altro modo gli import fra aree
+	// (i file che importano, tipi compresi) e le mappe (anche nelle firme): il confronto usa i
+	// sorgenti della base, ricontati come oggi.
+	for _, group := range []string{"moduleImports", "maps"} {
+		previous[group] = old.Limits[group]
+	}
+	if err = current.sqlInventory().within(old.sqlInventory()); err != nil {
 		return nil, err
 	}
 	if stored.within(previous) == nil && current.Limits.within(previous) == nil {
@@ -83,16 +89,17 @@ func sourceAt(ref string) (*report, error) {
 
 func readSourceArchive(reader io.Reader) (*report, error) {
 	tr := tar.NewReader(reader)
-	r := report{Packages: map[string]size{}, Limits: limits{}}
+	r := newReport()
 	for {
 		hdr, err := tr.Next()
 		if err == io.EOF {
-			return &r, nil
+			return r, nil
 		}
 		if err != nil {
 			return nil, err
 		}
-		if hdr.Typeflag != tar.TypeReg || !strings.HasSuffix(hdr.Name, ".go") || strings.HasSuffix(hdr.Name, "_test.go") {
+		// Le prove entrano per gli import fra aree: inspect non ne legge altro.
+		if hdr.Typeflag != tar.TypeReg || !strings.HasSuffix(hdr.Name, ".go") {
 			continue
 		}
 		src, err := io.ReadAll(tr)

@@ -118,7 +118,7 @@ func TestSQLReplacement(t *testing.T) {
 		if err := r.inspect(path, []byte("package a\nfunc call(){ "+query+" }")); err != nil {
 			t.Fatal(err)
 		}
-		return r.sql
+		return r.sqlInventory()
 	}
 	const first = `tx.Query(ctx,"select a")`
 	old := scan("internal/a/main.go", first)
@@ -129,6 +129,42 @@ func TestSQLReplacement(t *testing.T) {
 	for _, src := range []string{`tx.Query(ctx,"select b")`, first + ";" + first, `tx.Exec(ctx,"select a")`} {
 		if err := scan("internal/a/main.go", src).within(old); err == nil {
 			t.Errorf("accepted %s", src)
+		}
+	}
+}
+
+// Spostare una query, rientrarla o rinominare la costante che la contiene non la
+// rende nuova. Cambiarne il testo sì, anche dentro una costante dal nome invariato.
+func TestSQLSameQueryAfterMove(t *testing.T) {
+	scan := func(files map[string]string) sqlInventory {
+		r := report{Packages: map[string]size{}, Limits: limits{}}
+		for path, src := range files {
+			if err := r.inspect(path, []byte("package a\n"+src)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return r.sqlInventory()
+	}
+	old := scan(map[string]string{"internal/a/main.go": "func list(){\n\tconst open = `select id\n\t\t\tfrom t`\n\ttx.Query(ctx, `with o as (`+open+`)\n\t\t\tselect 1 from o where `+where, a)\n}"})
+	same := map[string]string{
+		"internal/a/main.go":  "const listOpen = `select id\n\tfrom t`",
+		"internal/a/moved.go": "func rows(){ tx.Query(ctx, `with o as (`+listOpen+`)\n\tselect 1 from o where `+where, a) }",
+	}
+	if err := scan(same).within(old); err != nil {
+		t.Fatal(err)
+	}
+	format := scan(map[string]string{"internal/a/main.go": "func list(){\n\tconst card = `select %s`\n\ttx.Query(ctx, fmt.Sprintf(card, cols), a)\n}"})
+	renamed := scan(map[string]string{"internal/a/main.go": "const listCard = `select %s`\nfunc list(){ tx.Query(ctx, fmt.Sprintf(listCard, cols), a) }"})
+	if err := renamed.within(format); err != nil {
+		t.Fatal(err)
+	}
+	for name, src := range map[string]string{
+		"costante cambiata":   "const listOpen = `select id from u`\nfunc rows(){ tx.Query(ctx, `with o as (`+listOpen+`) select 1 from o where `+where, a) }",
+		"variabile diversa":   "const listOpen = `select id from t`\nfunc rows(){ tx.Query(ctx, `with o as (`+listOpen+`) select 1 from o where `+other, a) }",
+		"testo attorno nuovo": "const listOpen = `select id from t`\nfunc rows(){ tx.Query(ctx, `with o as (`+listOpen+`) select 2 from o where `+where, a) }",
+	} {
+		if err := scan(map[string]string{"internal/a/main.go": src}).within(old); err == nil {
+			t.Errorf("accettata: %s", name)
 		}
 	}
 }

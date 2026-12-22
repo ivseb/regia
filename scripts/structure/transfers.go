@@ -71,7 +71,7 @@ func (inv *inventory) record(kind, file, symbol string, node ast.Node, src *ast.
 	first, n := utf8.DecodeRuneInString(name)
 	key := kind + ":" + recv + "." + string(unicode.ToUpper(first)) + name[n:]
 	d := declaration{file: file, symbol: symbol, maps: mapCount(node)}
-	if path.Dir(file) == apiRoot && d.maps == 0 {
+	if path.Dir(file) == apiRoot && !mentionsMap(node) {
 		d.forward = directTarget(src, node, symbol)
 	}
 	inv.declarations[key] = append(inv.declarations[key], d)
@@ -206,8 +206,10 @@ func (old inventory) transfers(next inventory) []transfer {
 		if path.Base(src.file) == path.Base(dst.file) {
 			matched[src.file] = true
 		}
-		if n := min(src.maps, dst.maps); n > 0 {
-			moves = append(moves, transfer{"maps", apiRoot, pkg, n})
+		// La dichiarazione porta con sé le mappe che aveva: nel pacchetto d'arrivo
+		// possono trovarsi in un passo estratto da lei.
+		if src.maps > 0 {
+			moves = append(moves, transfer{"maps", apiRoot, pkg, src.maps})
 		}
 		if strings.HasPrefix(key, "func:") {
 			moves = append(moves, transfer{"longFunctions", src.file + ":" + src.symbol, dst.file + ":" + dst.symbol, 0})

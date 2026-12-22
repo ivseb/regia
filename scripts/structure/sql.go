@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"go/ast"
+	"go/token"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -137,19 +139,147 @@ func sqlType(expr ast.Expr, kind string) bool {
 }
 
 // Il massimo per pacchetto da solo consentirebbe di sostituire una query con
-// un'altra. Il confronto con Git conserva anche l'espressione passata al driver.
-// Per una variabile vede il nome e non il testo calcolato a tempo di esecuzione.
+// un'altra. Il confronto con Git conserva anche il testo passato al driver: le
+// costanti si sostituiscono con il loro valore e gli spazi non contano, così una
+// query spostata in un'altra funzione, rientrata diversamente o con la costante
+// rinominata resta la stessa, mentre una costante dal contenuto cambiato è una
+// query nuova. Di una variabile si vede il nome e non il testo calcolato a tempo
+// di esecuzione.
 type sqlUse struct{ pkg, method, expression string }
 type sqlInventory map[sqlUse][]string
 
+// sqlSource è il file da cui leggere il testo di un'espressione.
+type sqlSource struct {
+	src  []byte
+	base token.Pos
+}
+
+func (f sqlSource) text(e ast.Expr) string {
+	return string(f.src[e.Pos()-f.base : e.End()-f.base])
+}
+
+// sqlConst è il valore di una costante con il file in cui è scritta.
+type sqlConst struct {
+	value ast.Expr
+	file  sqlSource
+}
+
+// sqlCall è una chiamata in attesa del confronto: le costanti di pacchetto si
+// conoscono solo dopo aver letto tutti i file.
+type sqlCall struct {
+	pkg, method, path string
+	text              ast.Expr
+	file              sqlSource
+	local             map[string]sqlConst
+}
+
 func (r *report) handwrittenSQL(file *ast.File, path, pkg string, src []byte) int {
-	if r.sql == nil {
-		r.sql = sqlInventory{}
+	source := sqlSource{src, file.FileStart}
+	if r.sqlConsts == nil {
+		r.sqlConsts = map[string]map[string]sqlConst{}
+	}
+	if r.sqlConsts[pkg] == nil {
+		r.sqlConsts[pkg] = map[string]sqlConst{}
+	}
+	scopes := map[ast.Decl]map[string]sqlConst{}
+	for _, decl := range file.Decls {
+		if gen, ok := decl.(*ast.GenDecl); ok {
+			collectConsts(gen, source, r.sqlConsts[pkg])
+			continue
+		}
+		scopes[decl] = localConsts(decl, source)
 	}
 	return countCalls(file, func(method string, expr ast.Expr) {
-		key := sqlUse{pkg, method, string(src[expr.Pos()-file.FileStart : expr.End()-file.FileStart])}
-		r.sql[key] = append(r.sql[key], path)
+		call := sqlCall{pkg: pkg, method: method, path: path, text: expr, file: source}
+		for decl, consts := range scopes {
+			if decl.Pos() <= expr.Pos() && expr.End() <= decl.End() {
+				call.local = consts
+			}
+		}
+		r.sqlCalls = append(r.sqlCalls, call)
 	})
+}
+
+func collectConsts(gen *ast.GenDecl, source sqlSource, into map[string]sqlConst) {
+	if gen.Tok != token.CONST {
+		return
+	}
+	for _, spec := range gen.Specs {
+		values := spec.(*ast.ValueSpec)
+		for i, name := range values.Names {
+			if i < len(values.Values) {
+				into[name.Name] = sqlConst{values.Values[i], source}
+			}
+		}
+	}
+}
+
+// Una costante dichiarata in un blocco interno vale qui per tutta la funzione:
+// basta a riconoscere una query, non a risolvere due costanti locali omonime.
+func localConsts(decl ast.Decl, source sqlSource) map[string]sqlConst {
+	consts := map[string]sqlConst{}
+	ast.Inspect(decl, func(n ast.Node) bool {
+		if gen, ok := n.(*ast.GenDecl); ok {
+			collectConsts(gen, source, consts)
+		}
+		return true
+	})
+	return consts
+}
+
+func (r *report) sqlInventory() sqlInventory {
+	inv := sqlInventory{}
+	for _, c := range r.sqlCalls {
+		var b sqlKey
+		b.write(c.text, c.file, c.local, r.sqlConsts[c.pkg], 0)
+		key := sqlUse{c.pkg, c.method, b.String()}
+		inv[key] = append(inv[key], c.path)
+	}
+	return inv
+}
+
+// sqlKey compone il testo di confronto: i letterali uno di seguito all'altro,
+// ogni altra espressione fra parentesi uncinate.
+type sqlKey struct{ strings.Builder }
+
+func (b *sqlKey) write(e ast.Expr, file sqlSource, local, pkg map[string]sqlConst, depth int) {
+	switch x := ast.Unparen(e).(type) {
+	case *ast.BasicLit:
+		if text, err := strconv.Unquote(x.Value); err == nil && x.Kind == token.STRING {
+			b.WriteString(text)
+			return
+		}
+	case *ast.BinaryExpr:
+		if x.Op == token.ADD {
+			b.write(x.X, file, local, pkg, depth)
+			b.write(x.Y, file, local, pkg, depth)
+			return
+		}
+	case *ast.CallExpr:
+		// In fmt.Sprintf(modello, …) il modello è spesso una costante.
+		b.WriteString("‹" + file.text(x.Fun) + "(")
+		for _, arg := range x.Args {
+			b.write(arg, file, local, pkg, depth)
+			b.WriteString(",")
+		}
+		b.WriteString(")›")
+		return
+	case *ast.Ident:
+		// Il limite ferma una costante che per errore rimanda a sé stessa.
+		if c, ok := local[x.Name]; ok && depth < 8 {
+			b.write(c.value, c.file, local, pkg, depth+1)
+			return
+		}
+		if c, ok := pkg[x.Name]; ok && depth < 8 {
+			b.write(c.value, c.file, nil, pkg, depth+1)
+			return
+		}
+	}
+	b.WriteString("‹" + file.text(e) + "›")
+}
+
+func (b *sqlKey) String() string {
+	return strings.Join(strings.Fields(b.Builder.String()), " ")
 }
 
 func (current sqlInventory) within(previous sqlInventory) error {
