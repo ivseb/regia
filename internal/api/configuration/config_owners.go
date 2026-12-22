@@ -29,7 +29,7 @@ func (s *Server) listConfigOwners(w http.ResponseWriter, r *http.Request, p *aut
 	q := r.URL.Query()
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := engine.ListConfigOwners(r.Context(), tx, engine.ConfigOwnerFilter{Area: q.Get("area"), Kind: q.Get("kind"), Key: q.Get("key")})
-		return map[string]any{"items": items}, err
+		return itemsOut[engine.ConfigOwner]{Items: items}, err
 	})
 }
 
@@ -39,7 +39,7 @@ func (s *Server) configObjects(w http.ResponseWriter, r *http.Request, p *auth.P
 			return nil, engine.ErrForbidden
 		}
 		items, err := engine.ConfigObjects(r.Context(), tx, r.URL.Query().Get("area"))
-		return map[string]any{"items": items}, err
+		return itemsOut[engine.ConfigObject]{Items: items}, err
 	})
 }
 

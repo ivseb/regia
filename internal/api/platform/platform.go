@@ -62,7 +62,7 @@ func (s *Server) platformRenameTenant(w http.ResponseWriter, r *http.Request, p 
 		s.Internal(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"id": id, "name": in.Name})
+	shared.WriteJSON(w, http.StatusOK, renamedOut{ID: id, Name: in.Name})
 }
 
 // platformSetStatus sospende («suspended») o riattiva («active») un'organizzazione. Quella in cui
@@ -83,7 +83,7 @@ func (s *Server) platformSetStatus(status string) func(http.ResponseWriter, *htt
 			s.Internal(w, r, err)
 			return
 		}
-		shared.WriteJSON(w, http.StatusOK, map[string]any{"id": id, "status": status})
+		shared.WriteJSON(w, http.StatusOK, statusOut{ID: id, Status: status})
 	}
 }
 
@@ -93,7 +93,7 @@ func (s *Server) platformTenants(w http.ResponseWriter, r *http.Request, p *auth
 		s.Internal(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": rows})
+	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: rows})
 }
 
 type newTenantBody struct {
@@ -157,15 +157,15 @@ func (s *Server) platformCreateTenant(w http.ResponseWriter, r *http.Request, p 
 		s.Internal(w, r, err)
 		return
 	}
-	res := map[string]any{"tenant_id": out.TenantID, "slug": in.Slug, "name": in.Name}
+	res := createdOut{TenantID: out.TenantID, Slug: in.Slug, Name: in.Name}
 	if in.AdminEmail != "" && in.AdminEmail != strings.ToLower(p.Email) {
 		inv, err := s.inviteFirstAdmin(r, p, out, in)
 		if err != nil {
 			// L'organizzazione c'è: l'invito si può rifare da Configurazione → Persone.
 			s.Log.Warn("organizzazioni: invito del primo amministratore non riuscito", "error", err, "request_id", shared.RequestID(r.Context()))
-			res["invite_error"] = true
+			res.InviteError = true
 		} else {
-			res["invite"] = inv
+			res.Invite = inv
 		}
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -173,7 +173,7 @@ func (s *Server) platformCreateTenant(w http.ResponseWriter, r *http.Request, p 
 }
 
 // inviteFirstAdmin invita un'altra persona nell'organizzazione appena creata, con il ruolo di amministratore.
-func (s *Server) inviteFirstAdmin(r *http.Request, p *auth.Principal, out tenant.Created, in newTenantBody) (map[string]any, error) {
+func (s *Server) inviteFirstAdmin(r *http.Request, p *auth.Principal, out tenant.Created, in newTenantBody) (*inviteOut, error) {
 	ctx := r.Context()
 	var roleID string
 	if err := s.DB.InTenant(ctx, out.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
@@ -192,5 +192,6 @@ func (s *Server) inviteFirstAdmin(r *http.Request, p *auth.Principal, out tenant
 	pc := *p
 	pc.TenantID = out.TenantID
 	pc.Tenants = append(append([]auth.Membership{}, p.Tenants...), auth.Membership{TenantID: out.TenantID, Slug: in.Slug, Name: in.Name, Status: "active"})
-	return map[string]any{"email": in.AdminEmail, "link": (&adminhttp.Server{State: s.State}).LinkView(c.Link), "emailed": (&adminhttp.Server{State: s.State}).MailLink(ctx, &pc, c.MemberID, in.AdminEmail, c.Link)}, nil
+	ah := &adminhttp.Server{State: s.State}
+	return &inviteOut{Email: in.AdminEmail, Link: ah.LinkView(c.Link), Emailed: ah.MailLink(ctx, &pc, c.MemberID, in.AdminEmail, c.Link)}, nil
 }

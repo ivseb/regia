@@ -404,8 +404,8 @@ func (s *Server) configRestore(w http.ResponseWriter, r *http.Request, p *auth.P
 		if err != nil {
 			return nil, err
 		}
-		res := map[string]any{"seq": ev.Seq, "action": ev.Action, "at": ev.At, "area": audit.AreaOf(ev.Action, ev.EntityType),
-			"changes": changes, "newer": newer, "restored": false}
+		res := &restoreResult{Seq: ev.Seq, Action: ev.Action, At: ev.At, Area: audit.AreaOf(ev.Action, ev.EntityType),
+			Changes: changes, Newer: newer}
 		if dry {
 			return res, nil
 		}
@@ -421,16 +421,16 @@ func (s *Server) configRestore(w http.ResponseWriter, r *http.Request, p *auth.P
 				return nil, err
 			}
 			if sub.ProposalID != "" {
-				res["proposed"], res["proposal_id"] = true, sub.ProposalID
+				res.Proposed, res.ProposalID = true, sub.ProposalID
 				return res, nil
 			}
-			res["restored"] = true
+			res.Restored = true
 			return res, nil
 		}
 		if err := op.apply(ctx); err != nil {
 			return nil, err
 		}
-		res["restored"] = true
+		res.Restored = true
 		return res, nil
 	})
 }

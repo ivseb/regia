@@ -267,7 +267,7 @@ type contenuto struct {
 }
 
 func (s *Server) configContents(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ctx, a := r.Context(), shared.ActorOf(r, p)
 		if !a.Has("element.read") {
 			return nil, engine.ErrForbidden
@@ -359,7 +359,7 @@ func (s *Server) configContents(w http.ResponseWriter, r *http.Request, p *auth.
 				items = append(items, contenuto{Kind: "gate", ID: g.ID, Name: g.Environment, CanEdit: true, Owners: []string{}})
 			}
 		}
-		return map[string]any{"items": items}, nil
+		return itemsOut[contenuto]{Items: items}, nil
 	})
 }
 

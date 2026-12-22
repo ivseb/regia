@@ -174,7 +174,7 @@ func (s *Server) configAudit(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			items = append(items, it)
 		}
 		// can_audit: il link «Vedi tutto nel registro» serve solo a chi può leggerlo.
-		return map[string]any{"items": items, "can_audit": p.Can(rbac.AuditRead)}, nil
+		return auditItemsOut{Items: items, CanAudit: p.Can(rbac.AuditRead)}, nil
 	})
 }
 

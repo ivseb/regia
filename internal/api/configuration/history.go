@@ -66,9 +66,9 @@ func (s *Server) auditPage(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	}
 	// restorable: gli eventi che chi legge può ripristinare («Ripristina questi valori»).
 	// entities: chiave e nome degli oggetti citati (audit.go), per non mostrare identificativi.
-	resp := map[string]any{"items": items, "actors": actors, "restorable": restorable, "entities": entities}
+	resp := auditPageOut{Items: items, Actors: actors, Restorable: restorable, Entities: entities}
 	if len(items) == limit {
-		resp["next_before"] = items[len(items)-1].Seq
+		resp.NextBefore = &items[len(items)-1].Seq
 	}
 	shared.WriteJSON(w, http.StatusOK, resp)
 }

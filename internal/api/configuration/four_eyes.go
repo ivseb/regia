@@ -60,7 +60,7 @@ func (s *Server) submitReply(w http.ResponseWriter, r *http.Request, sub *engine
 	case err != nil:
 		s.EngineError(w, r, err)
 	case sub.ProposalID != "":
-		shared.WriteJSON(w, http.StatusAccepted, map[string]any{"proposed": true, "proposal_id": sub.ProposalID})
+		shared.WriteJSON(w, http.StatusAccepted, proposedOut{Proposed: true, ProposalID: sub.ProposalID})
 	case status == http.StatusNoContent:
 		w.WriteHeader(http.StatusNoContent)
 	default:
@@ -85,7 +85,7 @@ func (s *Server) listProposals(w http.ResponseWriter, r *http.Request, p *auth.P
 	f := engine.ProposalFilter{Status: q.Get("status"), Kind: q.Get("kind"), Key: q.Get("key"), Mine: q.Get("mine") == "1", ToDo: q.Get("todo") == "1"}
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.FourEyes.Proposals(r.Context(), tx, shared.ActorOf(r, p), f)
-		return map[string]any{"items": items}, err
+		return itemsOut[engine.Proposal]{Items: items}, err
 	})
 }
 

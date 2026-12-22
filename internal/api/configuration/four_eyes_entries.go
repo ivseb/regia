@@ -91,7 +91,7 @@ func (s *Server) registerSensitive() {
 			if err != nil {
 				return nil, engine.ErrNotFound
 			}
-			return map[string]any{"version": v}, nil
+			return versionOut{Version: v}, nil
 		},
 		Changes: func(ctx context.Context, tx pgx.Tx, a engine.Actor, key string, raw json.RawMessage) ([]engine.SensitiveChange, error) {
 			in, err := decodeRaw[policyPayload](raw)
@@ -212,7 +212,7 @@ func (s *Server) registerSensitive() {
 				}
 				return out
 			}
-			return engine.FieldChanges(map[string]any{"approvers": names(cur)}, map[string]any{"approvers": names(in.Approvers)}), nil
+			return engine.FieldChanges(approversOut[string]{Approvers: names(cur)}, approversOut[string]{Approvers: names(in.Approvers)}), nil
 		},
 		Apply: func(ctx context.Context, tx pgx.Tx, a engine.Actor, _ string, raw json.RawMessage) (any, error) {
 			in, err := decodeRaw[approversPayload](raw)
@@ -220,7 +220,7 @@ func (s *Server) registerSensitive() {
 				return nil, err
 			}
 			out, err := s.DevSecOps.SaveApprovers(ctx, tx, a, in.Approvers)
-			return map[string]any{"approvers": out}, err
+			return approversOut[devsecops.GateApprover]{Approvers: out}, err
 		},
 	})
 
@@ -265,12 +265,12 @@ func (s *Server) registerSensitive() {
 	type evidencePayload struct {
 		Items []devsecops.EvidenceMapItem `json:"items"`
 	}
-	evidenceView := func(items []devsecops.EvidenceMapItem) map[string]any {
-		out := []map[string]any{}
+	evidenceView := func(items []devsecops.EvidenceMapItem) itemsOut[evidenceRowOut] {
+		out := []evidenceRowOut{}
 		for _, it := range items {
-			out = append(out, map[string]any{"key": it.Source + " → " + strings.ToUpper(strings.TrimSpace(it.Control)), "valid_days": it.ValidDays, "production_only": it.ProductionOnly})
+			out = append(out, evidenceRowOut{Key: it.Source + " → " + strings.ToUpper(strings.TrimSpace(it.Control)), ValidDays: it.ValidDays, ProductionOnly: it.ProductionOnly})
 		}
-		return map[string]any{"items": out}
+		return itemsOut[evidenceRowOut]{Items: out}
 	}
 	fe.Register(engine.Sensitive{
 		Kind: VGateEvidence, Area: engine.AreaDevsecops, Perms: []string{"devsecops.admin"}, Default: true, Can: dso,
@@ -508,7 +508,7 @@ func rebaseDecisions(current, pending, proposed json.RawMessage) (json.RawMessag
 			out = append(out, d)
 		}
 	}
-	return json.Marshal(map[string]any{"items": out})
+	return json.Marshal(itemsOut[grc.Decision]{Items: out})
 }
 
 // stageChanges: «Cosa cambia» di una politica di stage, con l'anteprima di «Chi approva».
@@ -577,9 +577,9 @@ func (s *Server) registerProcessPublish() {
 		Current: func(ctx context.Context, tx pgx.Tx, key string) (any, error) {
 			d, err := load(ctx, tx, key)
 			if err != nil || d == nil {
-				return map[string]any{"draft": nil}, err
+				return processDraftOut{}, err
 			}
-			return map[string]any{"draft": d.ID, "number": d.Number, "hash": d.Hash}, nil
+			return processDraftOut{Draft: &d.ID, Number: &d.Number, Hash: &d.Hash}, nil
 		},
 		Changes: func(ctx context.Context, tx pgx.Tx, _ engine.Actor, key string, _ json.RawMessage) ([]engine.SensitiveChange, error) {
 			d, err := load(ctx, tx, key)
@@ -606,7 +606,7 @@ func (s *Server) registerProcessPublish() {
 			if err != nil {
 				return nil, &ProblemsErr{Err: err, Problems: problems}
 			}
-			return map[string]any{"process": out, "problems": problems}, nil
+			return processPublishOut{Process: out, Problems: problems}, nil
 		},
 	})
 }
