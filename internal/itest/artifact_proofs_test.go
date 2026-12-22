@@ -29,10 +29,15 @@ func TestArtifactEvidenceLifecycle(t *testing.T) {
 		t.Fatalf("prove non ricevute %v", summary())
 	}
 	proof := map[string]any{"service": service, "version": "1.0", "kind": "test", "reference": "T-100", "source": "QA", "source_version": "1.1", "source_commit": "a1", "observed_at": time.Now().UTC(), "outcome": "passed"}
-	push("artifact-evidence", proof, 422)
+	// Il campo dell'errore è quello della fonte che non coincide, non sempre la versione.
+	if f := push("artifact-evidence", proof, 422)["field"]; f != "source_version" {
+		t.Fatalf("campo con la versione della fonte diversa: %v", f)
+	}
 	proof["source_version"] = "1.0"
 	proof["source_commit"] = "a2"
-	push("artifact-evidence", proof, 422)
+	if f := push("artifact-evidence", proof, 422)["field"]; f != "source_commit" {
+		t.Fatalf("campo con il commit della fonte diverso: %v", f)
+	}
 	proof["source_commit"] = "a1"
 	other.do("POST", endpoint, proof, 403)
 	push("artifact-evidence", proof, 201)

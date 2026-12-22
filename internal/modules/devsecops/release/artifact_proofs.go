@@ -114,11 +114,41 @@ type ArtifactWaiver struct {
 var proofKinds = []string{"test", "quality", "security", "sbom", "deployment"}
 var proofPhases = []string{"design", "validation", "delivery"}
 
+// invalidKeyField dice quale parte dell'identità dell'artefatto non è valida; vuoto se lo è tutta.
+func invalidKeyField(key ArtifactKey) string {
+	switch {
+	case key.Version == "" || key.Version != strings.TrimSpace(key.Version) || len(key.Version) > 200:
+		return "version"
+	case len(key.Digest) > 256:
+		return "digest"
+	case len(key.Commit) > 160:
+		return "commit"
+	}
+	return ""
+}
+
+// sourceMismatchField riceve, nell'ordine versione, digest, commit, quali identificativi della
+// fonte non coincidono: con uno solo sbagliato indica il suo campo, con più d'uno resta la
+// versione (il problema è l'insieme); nessuno sbagliato: stringa vuota.
+func sourceMismatchField(mismatch []bool) string {
+	fields := []string{"source_version", "source_digest", "source_commit"}
+	field, n := "", 0
+	for i, bad := range mismatch {
+		if bad {
+			field, n = fields[i], n+1
+		}
+	}
+	if n > 1 {
+		return "version"
+	}
+	return field
+}
+
 // Risolve le impronte dalla pubblicazione solo se univoche. Due immagini con la
 // stessa etichetta richiedono una scelta esplicita, anche per la consultazione.
 func bindArtifact(ctx context.Context, tx pgx.Tx, key ArtifactKey) (ArtifactKey, error) {
-	if key.Version == "" || key.Version != strings.TrimSpace(key.Version) || len(key.Version) > 200 || len(key.Digest) > 256 || len(key.Commit) > 160 {
-		return key, engine.InvalidValue("version", "identità dell'artefatto non valida")
+	if field := invalidKeyField(key); field != "" {
+		return key, engine.InvalidValue(field, "identità dell'artefatto non valida")
 	}
 	q := releasesql.New(tx)
 	id, err := q.ActiveServiceID(ctx, key.Service)
@@ -457,8 +487,10 @@ func checkProofSource(in *ArtifactInput, key ArtifactKey) error {
 	if !vulns.ValidExternalRef(in.Reference) {
 		return engine.InvalidValue("reference", "indica un collegamento HTTPS senza credenziali, parametri o frammenti")
 	}
-	if (in.SourceVersion != "" && in.SourceVersion != key.Version) || (in.SourceCommit != "" && in.SourceCommit != key.Commit) || (in.SourceDigest != "" && in.SourceDigest != key.Digest) {
-		return engine.InvalidValue("version", "gli identificativi della fonte sono diversi da quelli selezionati")
+	mismatch := []bool{in.SourceVersion != "" && in.SourceVersion != key.Version,
+		in.SourceDigest != "" && in.SourceDigest != key.Digest, in.SourceCommit != "" && in.SourceCommit != key.Commit}
+	if field := sourceMismatchField(mismatch); field != "" {
+		return engine.InvalidValue(field, "gli identificativi della fonte sono diversi da quelli selezionati")
 	}
 	return nil
 }
@@ -478,8 +510,9 @@ func (s *Service) checkManualProof(in *ArtifactInput, key ArtifactKey) error {
 	if !slices.Contains(proofKinds, in.Kind) || !slices.Contains([]string{"passed", "warning", "failed"}, in.Outcome) || len(in.Source) < 1 || len(in.Source) > 120 || in.ObservedAt.IsZero() || in.ObservedAt.After(s.NowUTC().Add(time.Minute)) {
 		return engine.InvalidValue("source", "indica tipo, fonte, esito e data della prova")
 	}
-	if in.SourceVersion != key.Version || in.SourceDigest != key.Digest || in.SourceCommit != key.Commit {
-		return engine.InvalidValue("version", "la fonte deve indicare esattamente versione, digest e commit dell'artefatto")
+	mismatch := []bool{in.SourceVersion != key.Version, in.SourceDigest != key.Digest, in.SourceCommit != key.Commit}
+	if field := sourceMismatchField(mismatch); field != "" {
+		return engine.InvalidValue(field, "la fonte deve indicare esattamente versione, digest e commit dell'artefatto")
 	}
 	in.Phase, in.RuleVersion = "", ""
 	return nil
