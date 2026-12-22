@@ -57,77 +57,116 @@ func (s *Service) IngestCommits(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		return 0, err
 	}
-	repo := core.Clip(svc.Repository, 300)
-	type target struct{ id, space string }
-	elements := map[contract.ElementRef]target{} // chiave → elemento (id "" = non esiste)
-	closing := map[string]bool{}                 // spazio → chiusura con le parole chiave accesa
-	n := 0
+	ing := &commitIngest{s: s, tx: tx, actor: actor, q: q, serviceID: serviceID, repo: core.Clip(svc.Repository, 300),
+		elements: map[contract.ElementRef]commitTarget{}, closing: map[string]bool{}}
 	for _, c := range commits {
-		sha := strings.ToLower(strings.TrimSpace(c.SHA))
-		if sha == "" || c.At.IsZero() {
-			continue
-		}
-		linked := false
-		closes := map[contract.ElementRef]contract.CloseKey{}
-		for _, ck := range contract.CloseKeys(c.Message) {
-			closes[ck.Ref] = ck
-		}
-		for _, ref := range contract.CommitKeys(c.Message, c.Branch) {
-			tg, seen := elements[ref]
-			if !seen {
-				// Chiave di oggi o di prima della rinumerazione (alias): i commit vecchi restano collegati.
-				row, err := q.CommitElementByKey(ctx, ref.String())
-				tg.id, tg.space = row.ID, row.SpaceID
-				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-					return n, err
-				}
-				elements[ref] = tg
-			}
-			id := tg.id
-			if id == "" {
-				continue
-			}
-			linked = true
-			source := c.Source
-			if source != "pull_request" {
-				source = "commit"
-			}
-			pr, err := commitPullRequest(c.PRNumber)
-			if err != nil {
-				return n, err
-			}
-			added, err := q.ElementCommitAdd(ctx, pipelinesql.ElementCommitAddParams{ID: db.NewID(), ElementID: id, ServiceID: serviceID, Repository: repo,
-				Sha: core.Clip(sha, 64), Title: contract.CommitTitle(c.Message, maxCommitTitle), Author: core.Clip(c.Author, maxCommitAuthor), CommittedAt: c.At.UTC(),
-				Url: core.Clip(vulns.CleanURL(c.URL), 500), Source: source, PrNumber: pr})
-			if err != nil {
-				return n, err
-			}
-			n += int(added)
-			// Chiusura con le parole chiave: solo per un collegamento nuovo (una rilettura non
-			// richiude un elemento riaperto a mano).
-			if ck, ok := closes[ref]; ok && added == 1 {
-				on, seen := closing[tg.space]
-				if !seen {
-					if on, err = vulns.CloseEnabled(ctx, tx, tg.space); err != nil {
-						return n, err
-					}
-					closing[tg.space] = on
-				}
-				if on {
-					if err := s.CloseByCommit(ctx, tx, actor, id, c, sha, ck); err != nil {
-						return n, err
-					}
-				}
-			}
-		}
-		// I file cambiati si conservano solo per i commit legati ad almeno un elemento.
-		if linked && len(c.Files) > 0 {
-			if err := saveCommitFiles(ctx, tx, serviceID, core.Clip(sha, 64), c.Files); err != nil {
-				return n, err
-			}
+		if err := ing.commit(ctx, c); err != nil {
+			return ing.n, err
 		}
 	}
-	return n, nil
+	return ing.n, nil
+}
+
+type commitTarget struct{ id, space string }
+
+// commitIngest tiene lo stato di una lettura di commit: l'elemento cercato per ogni chiave, la chiusura per spazio e i
+// collegamenti nuovi contati finora.
+type commitIngest struct {
+	s         *Service
+	tx        pgx.Tx
+	actor     engine.Actor
+	q         *pipelinesql.Queries
+	serviceID string
+	repo      string
+	elements  map[contract.ElementRef]commitTarget // chiave → elemento (id "" = non esiste)
+	closing   map[string]bool                      // spazio → chiusura con le parole chiave accesa
+	n         int
+}
+
+// commit lega un commit agli elementi che cita e ne conserva i file cambiati.
+func (ing *commitIngest) commit(ctx context.Context, c contract.Commit) error {
+	sha := strings.ToLower(strings.TrimSpace(c.SHA))
+	if sha == "" || c.At.IsZero() {
+		return nil
+	}
+	linked := false
+	closes := map[contract.ElementRef]contract.CloseKey{}
+	for _, ck := range contract.CloseKeys(c.Message) {
+		closes[ck.Ref] = ck
+	}
+	for _, ref := range contract.CommitKeys(c.Message, c.Branch) {
+		ok, err := ing.link(ctx, c, sha, ref, closes)
+		if err != nil {
+			return err
+		}
+		if ok {
+			linked = true
+		}
+	}
+	// I file cambiati si conservano solo per i commit legati ad almeno un elemento.
+	if linked && len(c.Files) > 0 {
+		if err := saveCommitFiles(ctx, ing.tx, ing.serviceID, core.Clip(sha, 64), c.Files); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// link lega il commit all'elemento di una chiave; dice se l'elemento esiste.
+func (ing *commitIngest) link(ctx context.Context, c contract.Commit, sha string, ref contract.ElementRef, closes map[contract.ElementRef]contract.CloseKey) (bool, error) {
+	tg, seen := ing.elements[ref]
+	if !seen {
+		// Chiave di oggi o di prima della rinumerazione (alias): i commit vecchi restano collegati.
+		row, err := ing.q.CommitElementByKey(ctx, ref.String())
+		tg.id, tg.space = row.ID, row.SpaceID
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return false, err
+		}
+		ing.elements[ref] = tg
+	}
+	id := tg.id
+	if id == "" {
+		return false, nil
+	}
+	source := c.Source
+	if source != "pull_request" {
+		source = "commit"
+	}
+	pr, err := commitPullRequest(c.PRNumber)
+	if err != nil {
+		return true, err
+	}
+	added, err := ing.q.ElementCommitAdd(ctx, pipelinesql.ElementCommitAddParams{ID: db.NewID(), ElementID: id, ServiceID: ing.serviceID, Repository: ing.repo,
+		Sha: core.Clip(sha, 64), Title: contract.CommitTitle(c.Message, maxCommitTitle), Author: core.Clip(c.Author, maxCommitAuthor), CommittedAt: c.At.UTC(),
+		Url: core.Clip(vulns.CleanURL(c.URL), 500), Source: source, PrNumber: pr})
+	if err != nil {
+		return true, err
+	}
+	ing.n += int(added)
+	// Chiusura con le parole chiave: solo per un collegamento nuovo (una rilettura non
+	// richiude un elemento riaperto a mano).
+	if ck, ok := closes[ref]; ok && added == 1 {
+		if err := ing.closeByKeyword(ctx, c, sha, tg, ck); err != nil {
+			return true, err
+		}
+	}
+	return true, nil
+}
+
+// closeByKeyword chiude l'elemento se lo spazio ha la chiusura con le parole chiave accesa.
+func (ing *commitIngest) closeByKeyword(ctx context.Context, c contract.Commit, sha string, tg commitTarget, ck contract.CloseKey) error {
+	on, seen := ing.closing[tg.space]
+	if !seen {
+		var err error
+		if on, err = vulns.CloseEnabled(ctx, ing.tx, tg.space); err != nil {
+			return err
+		}
+		ing.closing[tg.space] = on
+	}
+	if on {
+		return ing.s.CloseByCommit(ctx, ing.tx, ing.actor, tg.id, c, sha, ck)
+	}
+	return nil
 }
 
 // saveCommitFiles conserva i file cambiati di un commit (percorso, stato, righe; mai il
