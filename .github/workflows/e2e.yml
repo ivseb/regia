@@ -145,14 +145,16 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - name: Browser
+      # Su ubuntu-latest le librerie di Chromium sono già presenti; install-deps scarica solo font
+      # CJK/Thai (non usati dall'app, che include i propri font) e può rallentare gli shard di minuti.
+      - name: Scarica Chromium se assente in cache
+        if: steps.pw-cache.outputs.cache-hit != 'true'
         working-directory: web
-        run: |
-          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
-            pnpm exec playwright install-deps chromium
-          else
-            pnpm exec playwright install --with-deps chromium
-          fi
+        run: pnpm exec playwright install chromium
+
+      # Gli spec possono importare moduli i18n che dipendono da loaders.gen.ts (generato da gen-i18n).
+      - name: Cataloghi i18n generati
+        run: node scripts/gen-i18n.mjs
 
       - name: Test end-to-end
         if: matrix.shard != 'readability' && matrix.shard != 'volumes'

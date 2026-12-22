@@ -174,6 +174,32 @@ jobs:
           CGO_ENABLED=0 go build -buildvcs=false -o bin/regia ./cmd/regia
           bash scripts/test-postgres-external.sh
 
+  # Controlli statici Go e licenze in parallelo ai test unitari.
+  go-vet:
+    name: Vet e licenze Go
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Vet (con e senza gli strumenti di sviluppo)
+        run: |
+          go vet ./...
+          go vet -tags devtools ./...
+      - name: Cache di go-licenses
+        uses: actions/cache@v4
+        with:
+          path: ~/go/bin/go-licenses
+          # Il programma riconosce la libreria standard dal Go con cui è compilato: la chiave segue go.mod.
+          key: go-licenses-${{ env.GO_LICENSES_VERSION }}-${{ runner.os }}-${{ hashFiles('go.mod') }}
+      - name: Licenze Go (solo permissive)
+        run: |
+          test -x ~/go/bin/go-licenses || go install github.com/google/go-licenses/v2@${GO_LICENSES_VERSION}
+          ~/go/bin/go-licenses check ./... --ignore regia --disallowed_types=forbidden,restricted,unknown
+
   # I test unitari non usano il frontend compilato (internal/webui ha il segnaposto README.txt)
   # né Postgres: partono subito in parallelo a Frontend, divisi in due parti.
   go-unit:
@@ -191,31 +217,12 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
-      - name: Vet (con e senza gli strumenti di sviluppo)
-        if: matrix.shard == 1
-        run: |
-          go vet ./...
-          go vet -tags devtools ./...
-
       # Le prove d'integrazione girano nel lavoro «Integrazione»; scripts/openapi e scripts/structure in «lint».
       - name: Test unitari (con race detector; le prove usano i finti connettori, tag devtools)
         run: |
           set -euo pipefail
           pkgs=$(go list -tags devtools ./... | grep -Ev '/(internal/itest|scripts/openapi|scripts/structure)$' | sort | awk -v i="${{ matrix.shard }}" -v n=2 'NR % n == i % n')
           go test -tags devtools -race -count=1 -timeout 20m $pkgs
-
-      - name: Cache di go-licenses
-        if: matrix.shard == 1
-        uses: actions/cache@v4
-        with:
-          path: ~/go/bin/go-licenses
-          # Il programma riconosce la libreria standard dal Go con cui è compilato: la chiave segue go.mod.
-          key: go-licenses-${{ env.GO_LICENSES_VERSION }}-${{ runner.os }}-${{ hashFiles('go.mod') }}
-      - name: Licenze Go (solo permissive)
-        if: matrix.shard == 1
-        run: |
-          test -x ~/go/bin/go-licenses || go install github.com/google/go-licenses/v2@${GO_LICENSES_VERSION}
-          ~/go/bin/go-licenses check ./... --ignore regia --disallowed_types=forbidden,restricted,unknown
 
   # Compila una sola volta sia il binario di produzione sia quello di sviluppo con versione e commit
   # definitivi: li riusano i controlli a valle e il workflow di deploy.
@@ -251,11 +258,11 @@ jobs:
           versione=$(git describe --tags --always); versione=${versione#v}
           commit=$(git rev-parse --short HEAD)
           mkdir -p bin
+          # In sequenza: il secondo binario riusa la cache di compilazione del primo ed esce in pochi secondi.
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-            -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o bin/regia ./cmd/regia &
+            -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o bin/regia ./cmd/regia
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags devtools -trimpath \
-            -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o bin/regia-dev ./cmd/regia &
-          wait -n && wait -n
+            -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o bin/regia-dev ./cmd/regia
 
       - uses: actions/upload-artifact@v4
         with:
@@ -396,14 +403,15 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - name: Browser
+      # Su ubuntu-latest le librerie di Chromium sono già presenti; install-deps scarica solo font
+      # CJK/Thai (non usati dall'app, che include i propri font) e può rallentare il job di minuti.
+      - name: Scarica Chromium se assente in cache
+        if: steps.pw-cache.outputs.cache-hit != 'true'
         working-directory: web
-        run: |
-          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
-            pnpm exec playwright install-deps chromium
-          else
-            pnpm exec playwright install --with-deps chromium
-          fi
+        run: pnpm exec playwright install chromium
+
+      - name: Cataloghi i18n generati
+        run: node scripts/gen-i18n.mjs
 
       - name: Smoke end-to-end
         working-directory: web

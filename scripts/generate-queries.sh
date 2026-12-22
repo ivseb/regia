@@ -1,6 +1,6 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # Una configurazione sola evita che il tipo di uno stesso parametro cambi fra pacchetti.
-set -eu
+set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${PILOT_URL:?}"
 test "$(sqlc version)" = v1.30.0 || { echo 'sqlc v1.30.0' >&2; exit 1; }
@@ -75,9 +75,10 @@ fi
 # Verificare anche i file rimasti dopo la rimozione di una query. In modalità
 # di controllo si confronta il codice senza riscrivere il worktree.
 tmp=$(mktemp -d ./.queries.XXXXXXXX)
-config="$tmp/sqlc.yaml"
 trap 'rm -rf "$tmp"' EXIT
-for name do
+
+run_one() {
+    local name="$1" dir export_queries config file
     case "$name" in
         requestsql|campaignsql|planningsql) dir="internal/modules/demand/internal/$name" ;;
         itemssql|suppliersql|changesql|projectsql) dir="internal/modules/projects/internal/$name" ;;
@@ -158,6 +159,7 @@ for name do
         # Il nucleo inserisce le viste sulle date in un piano SQL più ampio.
         export_queries=true
     fi
+    config="$tmp/$name.yaml"
     cat > "$config" <<YAML
 version: "2"
 sql:
@@ -528,4 +530,25 @@ YAML
             exit 1
         fi
     done
+}
+
+# Esegue i pacchetti in parallelo (predefinito: 4 worker) per non analizzare le migrazioni in fila.
+jobs=${SQLC_JOBS:-4}
+pids=()
+failed=0
+for name do
+    run_one "$name" &
+    pids+=("$!")
+    if [ "${#pids[@]}" -ge "$jobs" ]; then
+        if ! wait "${pids[0]}"; then
+            failed=1
+        fi
+        pids=("${pids[@]:1}")
+    fi
 done
+for pid in "${pids[@]}"; do
+    if ! wait "$pid"; then
+        failed=1
+    fi
+done
+exit "$failed"
