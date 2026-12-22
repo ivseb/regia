@@ -158,11 +158,38 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	out := &ThirdPartySheet{CanJoin: core.CanConfigure(actor), Services: []ThirdPartyService{}, Updates: []ThirdPartyUpdate{}, Groups: []ThirdPartyGroup{}, Highlights: []ThirdPartyHighlight{}}
 
+	if err := out.loadServices(ctx, tx, s, id); err != nil {
+		return nil, err
+	}
+
+	// Le vulnerabilità da correggere dell'applicazione (stessa condizione del cruscotto).
+	fl := vulns.VulnFilter{Scoped: true, Apps: []string{id}}
+	where, args := fl.Where(1, "", true, s.NowUTC(), 0)
+	where += " and " + fl.OpenCond()
+
+	if err := out.loadTotals(ctx, tx, where, args); err != nil {
+		return nil, err
+	}
+	gAt, err := out.loadGroups(ctx, tx, where, args)
+	if err != nil {
+		return nil, err
+	}
+	if err := out.loadPackages(ctx, tx, where, args, gAt); err != nil {
+		return nil, err
+	}
+	if err := out.loadHighlights(ctx, tx, where, args); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// loadServices legge i servizi dell'applicazione, la versione che gira in ogni ambiente e gli aggiornamenti aperti.
+func (out *ThirdPartySheet) loadServices(ctx context.Context, tx pgx.Tx, s *Service, id string) error {
 	// I servizi dell'applicazione e la versione che gira in ogni ambiente.
 	q := remedysql.New(tx)
 	svcs, err := q.ApplicationServices(ctx, id)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var svcIDs []string
 	at := map[string]int{}
@@ -174,7 +201,7 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 	if len(svcIDs) > 0 {
 		running, err := q.ServicesRunning(ctx, svcIDs)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, r := range running {
 			i := at[r.ServiceID]
@@ -182,7 +209,7 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 		analyzed, err := q.ServicesLastAnalysis(ctx, svcIDs)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, r := range analyzed {
 			w := r.AnalyzedAt
@@ -191,19 +218,18 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 
 		ups, err := s.OpenUpdates(ctx, tx, svcIDs)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, u := range ups { // già dal più vecchio
 			out.Updates = append(out.Updates, ThirdPartyUpdate{ID: u.ID, Service: u.Service, Title: u.Title, URL: u.URL, State: u.State,
 				UpdateType: u.UpdateType, Packages: u.Packages, Impact: u.Impact, OpenedAt: u.OpenedAt, SeenAt: u.SeenAt})
 		}
 	}
+	return nil
+}
 
-	// Le vulnerabilità da correggere dell'applicazione (stessa condizione del cruscotto).
-	fl := vulns.VulnFilter{Scoped: true, Apps: []string{id}}
-	where, args := fl.Where(1, "", true, s.NowUTC(), 0)
-	where += " and " + fl.OpenCond()
-
+// loadTotals legge le vulnerabilità da correggere per gravità, con e senza correzione disponibile.
+func (out *ThirdPartySheet) loadTotals(ctx context.Context, tx pgx.Tx, where string, args []any) error {
 	// Testuale: la condizione viene da VulnFilter.where e le colonne dai frammenti countSev, countVulns e tp* condivisi.
 	if err := tx.QueryRow(ctx, `select
 		`+vulns.CountSev("critical", "")+`, `+vulns.CountSev("high", "")+`,
@@ -216,9 +242,13 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 		Scan(&out.Totals.Critical, &out.Totals.High, &out.Totals.Medium, &out.Totals.Low, &out.Totals.KEV,
 			&out.Fix.WithFix.Critical, &out.Fix.WithFix.High, &out.Fix.WithFix.Other,
 			&out.Fix.WithoutFix.Critical, &out.Fix.WithoutFix.High, &out.Fix.WithoutFix.Other); err != nil {
-		return nil, err
+		return err
 	}
+	return nil
+}
 
+// loadGroups legge i gruppi «dove sta», nell'ordine di presentazione, e dice dove sta ciascuno.
+func (out *ThirdPartySheet) loadGroups(ctx context.Context, tx pgx.Tx, where string, args []any) (map[string]int, error) {
 	// I gruppi «dove sta».
 	// Testuale: stessa condizione composta a runtime e frammenti tp*.
 	rows, err := tx.Query(ctx, `select `+tpKind+`, `+tpSub+`,
@@ -267,10 +297,14 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 	for i, g := range out.Groups {
 		gAt[g.Key+"|"+g.Subtype] = i
 	}
+	return gAt, nil
+}
 
+// loadPackages legge i pacchetti di ogni gruppo.
+func (out *ThirdPartySheet) loadPackages(ctx context.Context, tx pgx.Tx, where string, args []any, gAt map[string]int) error {
 	// I pacchetti di ogni gruppo, aggregati: i primi tpPackagesPerGroup per sfruttate, critiche, alte.
 	// Testuale: stessa condizione composta a runtime e frammenti tp*.
-	rows, err = tx.Query(ctx, `with base as (
+	rows, err := tx.Query(ctx, `with base as (
 			select `+tpKind+` as kind, `+tpSub+` as sub, coalesce(nullif(f.package, ''), c.name, '') as pkg, f.installed_version as ver,
 				max(f.fixed_in) filter (where `+tpFixed+`) as fixed, count(*) as cnt,
 				count(*) filter (where f.severity = 'critical') as crit, count(*) filter (where f.severity = 'high') as high, count(*) filter (where f.kev) as kev
@@ -281,7 +315,7 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 		)
 		select kind, sub, pkg, ver, fixed, crit, high, kev, cnt, n from ranked where rn <= `+core.Itoa(tpPackagesPerGroup)+` order by kind, sub, rn`, args...)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var kind, sub string
 	var n int
@@ -292,27 +326,31 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 		out.Groups[i].More = n - len(out.Groups[i].Packages)
 		return nil
 	}); err != nil {
-		return nil, err
+		return err
 	}
+	return nil
+}
 
+// loadHighlights legge le vulnerabilità da guardare per prime.
+func (out *ThirdPartySheet) loadHighlights(ctx context.Context, tx pgx.Tx, where string, args []any) error {
 	// Da guardare per prime: tutte le sfruttate, poi critiche e alte del prodotto stesso.
 	const sev = "case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end"
 	// Testuale: stessa condizione composta a runtime e frammenti tp*.
-	rows, err = tx.Query(ctx, `select min(f.id::text), f.cve, (array_agg(f.severity order by `+sev+` desc))[1], f.package, f.installed_version,
+	rows, err := tx.Query(ctx, `select min(f.id::text), f.cve, (array_agg(f.severity order by `+sev+` desc))[1], f.package, f.installed_version,
 			max(f.fixed_in), bool_or(f.kev), coalesce(array_agg(distinct sv.name) filter (where sv.name is not null), '{}')
 		`+tpFrom+` where `+where+` and (f.kev or (f.severity in ('critical','high') and `+tpKind+` = 'product'))
 		group by f.cve, f.package, f.installed_version
 		order by bool_or(f.kev) desc, max(`+sev+`) desc, f.cve, f.package
 		limit `+core.Itoa(tpHighlights), args...)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var h ThirdPartyHighlight
 	if _, err = pgx.ForEachRow(rows, []any{&h.ID, &h.CVE, &h.Severity, &h.Package, &h.Version, &h.FixedIn, &h.KEV, &h.Services}, func() error {
 		out.Highlights = append(out.Highlights, h)
 		return nil
 	}); err != nil {
-		return nil, err
+		return err
 	}
-	return out, nil
+	return nil
 }
