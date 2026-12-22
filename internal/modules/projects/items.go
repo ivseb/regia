@@ -3,7 +3,6 @@ package projects
 import (
 	"context"
 	"errors"
-	"math"
 	"strings"
 	"time"
 
@@ -12,7 +11,6 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/planning"
 	"regia/internal/modules/projects/internal/itemssql"
-	"regia/internal/modules/work"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/sqlval"
@@ -412,193 +410,6 @@ func (s *Service) DeleteItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return nil
 }
 
-// Schedule sposta o ridimensiona una voce; con cascade chi ne dipende slitta in avanti.
-func (s *Service) Schedule(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef, startS, endS string, cascade bool) ([]planning.Change, error) {
-	el, projectID, err := s.item(ctx, tx, actor, itemRef)
-	if err != nil {
-		return nil, err
-	}
-	if ok, err := canUpdateItem(ctx, tx, actor, projectID, el); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
-	}
-	start, err1 := calendar.Parse(startS)
-	end, err2 := calendar.Parse(endS)
-	if err1 != nil || err2 != nil {
-		return nil, engine.DateInvalid("start", "date non valide, formato AAAA-MM-GG")
-	}
-	if end.Before(start) {
-		return nil, engine.InvalidCode("validation.planning.end_before_start", "end", "la fine è prima dell'inizio")
-	}
-	if end.Sub(start) > 5*365*24*time.Hour {
-		return nil, engine.InvalidCode("validation.planning.duration_too_long", "end", "durata eccessiva (massimo 5 anni)")
-	}
-	proj, err := s.eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, projectID)
-	if err != nil {
-		return nil, err
-	}
-	p, err := s.loadPlan(ctx, tx, proj)
-	if err != nil {
-		return nil, err
-	}
-	sch := planning.NewScheduler(p.tasks())
-	changes := sch.Move(el.ID, start, end, cascade)
-	return changes, s.saveChanges(ctx, tx, actor, proj.ID, sch, changes)
-}
-
-// AutoPlan dà le date alle voci senza date (o a tutte con replan), rispettando le dipendenze.
-func (s *Service) AutoPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, replan bool, from string) ([]planning.Change, error) {
-	proj, err := s.project(ctx, tx, actor, ref)
-	if err != nil {
-		return nil, err
-	}
-	if ok, err := canPlan(ctx, tx, actor, proj.ID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
-	}
-	base := calendar.NextWorkday(time.Now())
-	if proj.StartAt != nil && proj.StartAt.After(base) {
-		base = calendar.NextWorkday(*proj.StartAt)
-	}
-	if from != "" {
-		t, err := calendar.Parse(from)
-		if err != nil {
-			return nil, engine.DateInvalid("from", "data non valida, formato AAAA-MM-GG")
-		}
-		base = calendar.NextWorkday(t)
-	}
-	p, err := s.loadPlan(ctx, tx, proj)
-	if err != nil {
-		return nil, err
-	}
-	sch := planning.NewScheduler(p.tasks())
-	changes, err := sch.Auto(base, replan)
-	if err != nil {
-		return nil, err
-	}
-	return changes, s.saveChanges(ctx, tx, actor, proj.ID, sch, changes)
-}
-
-type planUpdated struct {
-	Changes []planning.Change `json:"changes"`
-}
-
-// saveChanges scrive le date cambiate, allarga la finestra del progetto (inviluppo delle voci),
-// registra storia e audit e controlla le tolleranze della baseline.
-func (s *Service) saveChanges(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string, sch *planning.Scheduler, changes []planning.Change) error {
-	for _, c := range changes {
-		st, en := sch.Span(c.ID)
-		if err := itemssql.New(tx).ScheduleItem(ctx, itemssql.ScheduleItemParams{ID: c.ID, StartAt: st, DueAt: en, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
-			return err
-		}
-		if err := engine.AddActivity(ctx, tx, c.ID, actor.MemberID, "schedule", c.Cause, scheduledDates{Start: c.Start, End: c.End}, nil); err != nil {
-			return err
-		}
-	}
-	if err := itemssql.New(tx).SetProjectDates(ctx, projectID); err != nil {
-		return err
-	}
-	if len(changes) == 0 {
-		return nil
-	}
-	// Date nuove: conflitti con altri progetti sulle stesse applicazioni e dipendenze tra
-	// progetti oltre la data che serve.
-	if err := s.notifyConflicts(ctx, tx, actor, projectID); err != nil {
-		return err
-	}
-	if err := s.notifyDeps(ctx, tx, actor, projectID); err != nil {
-		return err
-	}
-	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.update", EntityType: TypeProject, EntityID: projectID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, planUpdated{Changes: changes}); err != nil {
-		return err
-	}
-	// Oltre le tolleranze rispetto alla baseline nasce la change request.
-	return s.checkTolerances(ctx, tx, actor, projectID)
-}
-
-// ProgressEntry è una riga dello storico dell'avanzamento dichiarato.
-type ProgressEntry struct {
-	ID      string  `json:"id"`
-	Date    string  `json:"date"`
-	Percent float64 `json:"percent"`
-	Note    string  `json:"note"`
-	Member  *string `json:"member"`
-	At      string  `json:"created_at"`
-}
-
-// ProgressInput dichiara l'avanzamento di un'attività o di un work package senza epic.
-type ProgressInput struct {
-	Percent float64 `json:"percent"`
-	Note    string  `json:"note"`
-	Date    string  `json:"date"` // AAAA-MM-GG; vuota = oggi
-}
-
-// RecordProgress registra l'avanzamento dichiarato (storicizzato) di una voce. Sull'attività
-// aggiorna anche la percentuale corrente. Il work package agile con epic prende l'avanzamento
-// dagli epic: lì la dichiarazione non serve.
-func (s *Service) RecordProgress(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef string, in ProgressInput) (*ItemView, error) {
-	el, projectID, err := s.item(ctx, tx, actor, itemRef)
-	if err != nil {
-		return nil, err
-	}
-	if ok, err := canUpdateItem(ctx, tx, actor, projectID, el); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
-	}
-	if el.TypeKey == TypeMilestone {
-		return nil, engine.InvalidCode("validation.projects.progress_milestone", "percent", "la milestone si raggiunge, non avanza: usa il passaggio «Segna come raggiunta»")
-	}
-	if math.IsNaN(in.Percent) || in.Percent < 0 || in.Percent > 100 {
-		return nil, engine.InvalidCode("validation.projects.percent", "percent", "la percentuale va da 0 a 100")
-	}
-	if len(in.Note) > 2000 {
-		return nil, engine.TooLong("note", 2000, "nota troppo lunga (massimo 2000 caratteri)")
-	}
-	day := today()
-	if in.Date != "" {
-		d, err := calendar.Parse(in.Date)
-		if err != nil {
-			return nil, engine.DateInvalid("date", "data non valida, formato AAAA-MM-GG")
-		}
-		day = d
-	}
-	pct := math.Round(in.Percent*100) / 100
-	q := itemssql.New(tx)
-	if err := q.RecordProgress(ctx, itemssql.RecordProgressParams{
-		ElementID: el.ID, RecordedOn: day, Percent: pct, Note: strings.TrimSpace(in.Note), MemberID: sqlval.OptionalString(actor.MemberID),
-	}); err != nil {
-		return nil, err
-	}
-	if el.TypeKey == TypeActivity {
-		if err := q.ActivityPercent(ctx, itemssql.ActivityPercentParams{ElementID: el.ID, Percent: pct}); err != nil {
-			return nil, err
-		}
-	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "progress", "percent", progressActivity{Percent: pct, Note: in.Note}, nil); err != nil {
-		return nil, err
-	}
-	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.progress", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, progressRecorded{Percent: pct}); err != nil {
-		return nil, err
-	}
-	return s.ItemView(ctx, tx, actor, el.ID)
-}
-
-// ProgressHistory è l'andamento dichiarato della voce, dal più recente.
-func (s *Service) ProgressHistory(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef string) ([]ProgressEntry, error) {
-	el, _, err := s.item(ctx, tx, actor, itemRef)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := itemssql.New(tx).ProgressHistory(ctx, el.ID)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]ProgressEntry, len(rows))
-	for i, r := range rows {
-		out[i] = ProgressEntry{ID: r.ID, Date: r.RecordedOn, Percent: r.Percent, Note: r.Note, Member: r.DisplayName, At: r.CreatedAt}
-	}
-	return out, nil
-}
-
 // ItemView è la voce con il suo progetto, per la scheda della voce e le risposte delle API.
 type ItemView struct {
 	Item
@@ -670,36 +481,4 @@ func (s *Service) ItemView(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		}
 	}
 	return out, nil
-}
-
-// modeChangeAllowed: il modo di consegna di un work package non si cambia quando il lavoro del modo
-// attuale esiste già: un'epic sulla board (agile) o delle attività (a cascata) resterebbero senza
-// padrone. Ammesso se il modo non cambia o se non c'è ancora nulla da perdere.
-func modeChangeAllowed(ctx context.Context, tx pgx.Tx, wpID, next string) error {
-	cur, err := itemssql.New(tx).DeliveryMode(ctx, wpID)
-	if err != nil {
-		return err
-	}
-	if cur == next {
-		return nil
-	}
-	switch cur {
-	case ModeAgile:
-		ids, err := work.EpicsOfWorkPackage(ctx, tx, wpID)
-		if err != nil {
-			return err
-		}
-		if len(ids) > 0 {
-			return engine.InvalidCode("validation.projects.mode_locked_epic", "delivery_mode", "il work package ha già un'epic sulla board: il modo di consegna non si cambia")
-		}
-	case ModeWaterfall:
-		n, err := itemssql.New(tx).CountActivities(ctx, wpID)
-		if err != nil {
-			return err
-		}
-		if n > 0 {
-			return engine.InvalidCode("validation.projects.mode_locked_activities", "delivery_mode", "il work package ha già delle attività: il modo di consegna non si cambia")
-		}
-	}
-	return nil
 }
