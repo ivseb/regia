@@ -304,22 +304,42 @@ func evaluateSpec(raw json.RawMessage, version, phase, rule string) (string, str
 	}
 	canonical, _ := json.Marshal(spec)
 	hash := fmt.Sprintf("%x", sha256.Sum256(canonical))
-	failures := []string{}
-	add := func(code string) {
-		if !slices.Contains(failures, code) {
-			failures = append(failures, code)
-		}
-	}
+	c := &specChecker{phase: phase, rule: rule, failures: []string{}}
 	openapi, _ := spec["openapi"].(string)
 	if !strings.HasPrefix(openapi, "3.") {
-		add("format")
+		c.add("format")
 	}
 	paths, _ := spec["paths"].(map[string]any)
+	c.checkPaths(paths)
+	slices.Sort(c.failures)
+	result := "passed"
+	if len(c.failures) > 0 {
+		result = "warning"
+		if rule == "2" {
+			result = "failed"
+		}
+	}
+	return hash, result, c.failures, nil
+}
+
+// specChecker raccoglie i codici di difetto trovati nella specifica.
+type specChecker struct {
+	phase, rule string
+	failures    []string
+}
+
+func (c *specChecker) add(code string) {
+	if !slices.Contains(c.failures, code) {
+		c.failures = append(c.failures, code)
+	}
+}
+
+func (c *specChecker) checkPaths(paths map[string]any) {
 	ids := map[string]bool{}
 	n := 0
 	for path, entry := range paths {
 		if !strings.HasPrefix(path, "/") {
-			add("path")
+			c.add("path")
 		}
 		methods, _ := entry.(map[string]any)
 		for method, operation := range methods {
@@ -327,38 +347,33 @@ func evaluateSpec(raw json.RawMessage, version, phase, rule string) (string, str
 				continue
 			}
 			n++
-			op, _ := operation.(map[string]any)
-			id, _ := op["operationId"].(string)
-			if strings.TrimSpace(id) == "" || ids[id] {
-				add("operation")
-			}
-			ids[id] = true
-			if phase != "design" {
-				responses, _ := op["responses"].(map[string]any)
-				if len(responses) == 0 {
-					add("responses")
-				}
-			}
-			if rule == "2" && phase == "delivery" {
-				summary, _ := op["summary"].(string)
-				if strings.TrimSpace(summary) == "" {
-					add("summary")
-				}
-			}
+			c.checkOperation(operation, ids)
 		}
 	}
 	if n == 0 {
-		add("paths")
+		c.add("paths")
 	}
-	slices.Sort(failures)
-	result := "passed"
-	if len(failures) > 0 {
-		result = "warning"
-		if rule == "2" {
-			result = "failed"
+}
+
+func (c *specChecker) checkOperation(operation any, ids map[string]bool) {
+	op, _ := operation.(map[string]any)
+	id, _ := op["operationId"].(string)
+	if strings.TrimSpace(id) == "" || ids[id] {
+		c.add("operation")
+	}
+	ids[id] = true
+	if c.phase != "design" {
+		responses, _ := op["responses"].(map[string]any)
+		if len(responses) == 0 {
+			c.add("responses")
 		}
 	}
-	return hash, result, failures, nil
+	if c.rule == "2" && c.phase == "delivery" {
+		summary, _ := op["summary"].(string)
+		if strings.TrimSpace(summary) == "" {
+			c.add("summary")
+		}
+	}
 }
 
 func (s *Service) AddArtifactProof(ctx context.Context, tx pgx.Tx, a engine.Actor, in ArtifactInput) (string, error) {
