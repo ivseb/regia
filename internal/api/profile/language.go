@@ -120,6 +120,7 @@ func (s *Server) LanguageFor(r *http.Request, p *auth.Principal) (LanguageView, 
 	return resolveLanguage(member, tenantLang, r.Header.Get("Accept-Language")), nil
 }
 
+// getLanguage restituisce la lingua effettiva della persona, da dove deriva (scelta personale, organizzazione, browser o predefinita) e le lingue supportate.
 func (s *Server) getLanguage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	v, err := s.LanguageFor(r, p)
 	if err != nil {
@@ -137,6 +138,8 @@ func normalizeLocale(in *string) (*string, bool) {
 	return in, okLang(*in)
 }
 
+// setMyLanguage salva la lingua scelta dalla persona; un valore vuoto toglie la scelta e si torna a quella dell'organizzazione o del browser.
+// Risponde con la lingua effettiva aggiornata; una lingua non supportata è respinta.
 func (s *Server) setMyLanguage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in languageChoice
 	if !shared.DecodeJSON(w, r, &in) {
@@ -157,6 +160,8 @@ func (s *Server) setMyLanguage(w http.ResponseWriter, r *http.Request, p *auth.P
 	s.getLanguage(w, r, p)
 }
 
+// setTenantLanguage imposta la lingua dell'organizzazione, o con un valore vuoto la toglie, e lo registra nel registro di audit; riservato a chi amministra.
+// Risponde con la lingua effettiva aggiornata.
 func (s *Server) setTenantLanguage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in languageChoice
 	if !shared.DecodeJSON(w, r, &in) {

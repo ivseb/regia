@@ -162,6 +162,7 @@ func (s *Server) preferencesView(ctx context.Context, p *auth.Principal) (prefer
 	return out, nil
 }
 
+// getPreferences restituisce l'aspetto scelto dalla persona (tema e font), quello predefinito dell'organizzazione, quello effettivo e le opzioni disponibili.
 func (s *Server) getPreferences(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	out, err := s.preferencesView(r.Context(), p)
 	if err != nil {
@@ -171,6 +172,8 @@ func (s *Server) getPreferences(w http.ResponseWriter, r *http.Request, p *auth.
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// setPreferences salva il tema e il font scelti dalla persona; una chiave non indicata segue il predefinito dell'organizzazione.
+// Risponde con le preferenze aggiornate; un valore non ammesso è respinto.
 func (s *Server) setPreferences(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Appearance appearance `json:"appearance"`
@@ -200,12 +203,14 @@ func (s *Server) setPreferences(w http.ResponseWriter, r *http.Request, p *auth.
 	s.getPreferences(w, r, p)
 }
 
+// getTenantAppearance restituisce l'aspetto predefinito dell'organizzazione, che vale per chi non ha scelto il proprio.
 func (s *Server) getTenantAppearance(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (tenantAppearance, error) {
 		return readTenantAppearance(r.Context(), tx)
 	})
 }
 
+// setTenantAppearance salva tema e font predefiniti dell'organizzazione e lo registra nel registro di audit; riservato a chi amministra.
 func (s *Server) setTenantAppearance(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in appearance
 	if !shared.DecodeJSON(w, r, &in) {
