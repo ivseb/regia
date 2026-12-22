@@ -18,7 +18,7 @@ func TestCompareVersions(t *testing.T) {
 		{"1:2.3-1", "1:2.3-1", 0},
 		{"1.0.0+build5", "1.0.0", 0},
 	} {
-		if got := compareVersions(c.a, c.b); got != c.want {
+		if got := CompareVersions(c.a, c.b); got != c.want {
 			t.Errorf("compareVersions(%q, %q) = %d, atteso %d", c.a, c.b, got, c.want)
 		}
 	}
@@ -38,7 +38,7 @@ func TestTargetFor(t *testing.T) {
 		{"5.0.0", "4.1.5", "4.1.5"},
 		{"", "1.2.4, 2.0.1", "1.2.4"},
 	} {
-		if got := targetFor(c.installed, c.fixed); got != c.want {
+		if got := TargetFor(c.installed, c.fixed); got != c.want {
 			t.Errorf("targetFor(%q, %q) = %q, atteso %q", c.installed, c.fixed, got, c.want)
 		}
 	}
@@ -56,7 +56,7 @@ func TestVersionJump(t *testing.T) {
 		{"abc", "1.0.0", JumpUnknown, false},
 		{"", "1.0.0", JumpUnknown, false},
 	} {
-		j, u := versionJump(c.from, c.to)
+		j, u := VersionJump(c.from, c.to)
 		if j != c.jump || u != c.unstable {
 			t.Errorf("versionJump(%q, %q) = %s %v, atteso %s %v", c.from, c.to, j, u, c.jump, c.unstable)
 		}
@@ -71,13 +71,13 @@ func TestReleaseLink(t *testing.T) {
 		{"pkg:pypi/requests@2.0.0", "2.31.0", "https://pypi.org/project/requests/2.31.0/", "package"},
 		{"pkg:maven/org.apache.logging.log4j/log4j-core@2.14.0", "2.17.1", "https://central.sonatype.com/artifact/org.apache.logging.log4j/log4j-core/2.17.1", "package"},
 	} {
-		l := releaseLink(c.purl, c.target)
+		l := NewReleaseLink(c.purl, c.target)
 		if l == nil || l.URL != c.url || l.Kind != c.kind {
 			t.Errorf("releaseLink(%q) = %+v, atteso %s %s", c.purl, l, c.url, c.kind)
 		}
 	}
 	for _, p := range []string{"", "pkg:generic/foo@1", "pkg:deb/debian/openssl@3", "https://x"} {
-		if l := releaseLink(p, "1"); l != nil {
+		if l := NewReleaseLink(p, "1"); l != nil {
 			t.Errorf("releaseLink(%q) = %+v, atteso nil", p, l)
 		}
 	}
@@ -90,7 +90,7 @@ func TestGroupRemedies(t *testing.T) {
 	soon, late := now.AddDate(0, 0, 5), now.AddDate(0, 0, -2)
 	app, key, name := "app-1", "ORD", "Ordini"
 	purl := "pkg:golang/github.com/go-jose/go-jose/v4@v4.1.4"
-	rows := []remedyRow{
+	rows := []RemedyRow{
 		{ID: "f1", CVE: "CVE-1", Sev: "high", Pkg: "go-jose", Installed: "4.1.4", FixedIn: "4.1.5", Layer: "app", Due: &soon, ServiceID: "s1", Service: "orders", AppID: &app, AppKey: &key, App: &name, PURL: &purl},
 		{ID: "f2", CVE: "CVE-2", Sev: "medium", Pkg: "go-jose", Installed: "4.1.4", FixedIn: "4.1.6", Layer: "app", Due: &late, ServiceID: "s1", Service: "orders", AppID: &app, AppKey: &key, App: &name, PURL: &purl},
 		{ID: "f3", CVE: "CVE-3", Sev: "critical", Pkg: "busybox", Installed: "1.36", FixedIn: "1.36.1-r1", Layer: "image", ServiceID: "s1", Service: "orders"},
@@ -99,7 +99,7 @@ func TestGroupRemedies(t *testing.T) {
 		{ID: "f6", CVE: "CVE-5", Sev: "high", Pkg: "left-pad", Installed: "1.0.0", Layer: "app", ServiceID: "s2", Service: "web", KEV: true},
 		{ID: "f7", CVE: "CVE-6", Sev: "high", Pkg: "go-jose", Installed: "4.1.4", FixedIn: "4.1.5", Layer: "app", ServiceID: "s2", Service: "web"},
 	}
-	items, total, withFix := groupRemedies(rows, now)
+	items, total, withFix := GroupRemedies(rows, now)
 	if total != 7 || withFix != 5 {
 		t.Fatalf("totali: %d, %d", total, withFix)
 	}
@@ -141,13 +141,13 @@ func TestGroupRemedies(t *testing.T) {
 // La libreria standard di Go arriva come «go1.25.0»: il salto si classifica e l'obiettivo resta
 // sulla linea più vicina che chiude la vulnerabilità.
 func TestGoVersions(t *testing.T) {
-	if got := targetFor("go1.25.0", "1.25.5, 1.26.2, 1.27.4"); got != "1.25.5" {
+	if got := TargetFor("go1.25.0", "1.25.5, 1.26.2, 1.27.4"); got != "1.25.5" {
 		t.Fatalf("obiettivo per go1.25.0: %q", got)
 	}
-	if j, _ := versionJump("go1.25.0", "1.25.5"); j != JumpPatch {
+	if j, _ := VersionJump("go1.25.0", "1.25.5"); j != JumpPatch {
 		t.Fatalf("salto da go1.25.0 a 1.25.5: %q", j)
 	}
-	if compareVersions("go1.25.0", "1.24.9") <= 0 {
+	if CompareVersions("go1.25.0", "1.24.9") <= 0 {
 		t.Fatal("go1.25.0 deve stare sopra 1.24.9")
 	}
 }

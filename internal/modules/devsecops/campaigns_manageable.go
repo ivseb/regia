@@ -39,9 +39,9 @@ func (s *Service) UpdateCampaign(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if d.Status == "closed" {
 		return nil, engine.InvalidCode("validation.devsecops.campaign_closed_edit", "id", "una campagna chiusa non si modifica: aprine una nuova")
 	}
-	changed := campaignUpdateAudit{Number: d.Number}
+	changed := CampaignUpdateAudit{Number: d.Number}
 	if in.Title != nil {
-		t := clip(*in.Title, 200)
+		t := Clip(*in.Title, 200)
 		if t == "" {
 			return nil, engine.Required("title", "il titolo non può essere vuoto")
 		}
@@ -53,7 +53,7 @@ func (s *Service) UpdateCampaign(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 	}
 	if in.DueAt != nil {
-		due, now := in.DueAt.UTC(), s.now()
+		due, now := in.DueAt.UTC(), s.NowUTC()
 		if due.Before(now.Add(-time.Hour)) || due.After(now.AddDate(1, 0, 1)) {
 			return nil, engine.InvalidCode("validation.devsecops.campaign_due", "due_at", "la scadenza va da oggi a un anno")
 		}
@@ -83,7 +83,7 @@ func (s *Service) UpdateCampaign(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			changed.Owner = id
 		}
 	}
-	if changed.changed() {
+	if changed.Changed() {
 		if err := remedyAudit(ctx, tx, actor, "devsecops.campaign_update", "vuln_campaign", d.ID, changed); err != nil {
 			return nil, err
 		}
@@ -108,7 +108,7 @@ func (s *Service) DeleteRecipe(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := remedysql.New(tx).DeleteRecipe(ctx, r.ID); err != nil {
 		return 0, err
 	}
-	err = remedyAudit(ctx, tx, actor, "devsecops.recipe_delete", "vuln_recipe", r.ID, recipeDeleteAudit{Number: r.Number, Package: r.Package,
+	err = remedyAudit(ctx, tx, actor, "devsecops.recipe_delete", "vuln_recipe", r.ID, RecipeDeleteAudit{Number: r.Number, Package: r.Package,
 		Strategy: r.Strategy, Campaigns: r.Campaigns})
 	return r.Campaigns, err
 }
@@ -121,7 +121,7 @@ func remedyAudit(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, ent
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }
 
-type recipeSaveAudit struct {
+type RecipeSaveAudit struct {
 	Number      int    `json:"number"`
 	Package     string `json:"package"`
 	Strategy    string `json:"strategy"`
@@ -129,14 +129,14 @@ type recipeSaveAudit struct {
 	Parent      string `json:"parent"`
 }
 
-type recipeDeleteAudit struct {
+type RecipeDeleteAudit struct {
 	Number    int    `json:"number"`
 	Package   string `json:"package"`
 	Strategy  string `json:"strategy"`
 	Campaigns int    `json:"campaigns"`
 }
 
-type campaignOpenAudit struct {
+type CampaignOpenAudit struct {
 	Number   int32     `json:"number"`
 	Title    string    `json:"title"`
 	CVE      string    `json:"cve"`
@@ -146,7 +146,7 @@ type campaignOpenAudit struct {
 	Upstream bool      `json:"upstream"`
 }
 
-type campaignCloseAudit struct {
+type CampaignCloseAudit struct {
 	Number   int    `json:"number"`
 	Complete bool   `json:"complete"`
 	Done     int    `json:"done"`
@@ -156,11 +156,11 @@ type campaignCloseAudit struct {
 
 // campaignUpdateAudit porta solo i campi cambiati; Number c'è sempre.
 
-type campaignUpdateAudit struct {
+type CampaignUpdateAudit struct {
 	Title  bool       `json:"title,omitempty"`
 	DueAt  *time.Time `json:"due_at,omitempty"`
 	Owner  string     `json:"owner,omitempty"`
 	Number int        `json:"number"`
 }
 
-func (c campaignUpdateAudit) changed() bool { return c.Title || c.DueAt != nil || c.Owner != "" }
+func (c CampaignUpdateAudit) Changed() bool { return c.Title || c.DueAt != nil || c.Owner != "" }

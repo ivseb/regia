@@ -27,7 +27,7 @@ func (s *Service) scopeLinks(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return err
 		}
 		for _, x := range related {
-			ok, err := s.eng.CanRead(ctx, tx, actor, x.TargetID)
+			ok, err := s.Eng.CanRead(ctx, tx, actor, x.TargetID)
 			if err != nil {
 				return err
 			}
@@ -37,7 +37,7 @@ func (s *Service) scopeLinks(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	}
 	if ch != nil && ch.ElementKey != nil && ch.ElementID != nil && d.ScheduledWindow != nil {
-		ok, err := s.eng.CanRead(ctx, tx, actor, *ch.ElementID)
+		ok, err := s.Eng.CanRead(ctx, tx, actor, *ch.ElementID)
 		if err != nil || !ok {
 			return err
 		}
@@ -72,7 +72,7 @@ func (s *Service) VisibleChangeConflicts(ctx context.Context, tx pgx.Tx, actor e
 				visible = false
 				break
 			}
-			ok, err := s.eng.CanRead(ctx, tx, actor, id)
+			ok, err := s.Eng.CanRead(ctx, tx, actor, id)
 			if err != nil {
 				return nil, err
 			}

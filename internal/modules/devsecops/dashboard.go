@@ -124,8 +124,8 @@ type ServiceDashboard struct {
 }
 
 const (
-	// scanFreshDays: la pipeline analizza almeno una volta alla settimana; un giorno di margine.
-	scanFreshDays   = 8
+	// ScanFreshDays: la pipeline analizza almeno una volta alla settimana; un giorno di margine.
+	ScanFreshDays   = 8
 	dashPoints      = 30
 	maxDashReleases = 1000
 )
@@ -144,16 +144,16 @@ func (s *Service) ServiceDashboardOf(ctx context.Context, tx pgx.Tx, actor engin
 	if !slices.Contains(DashboardPeriods, days) {
 		return nil, engine.InvalidValue("days", "il periodo è 30, 90 o 360 giorni")
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	board, truncated, err := s.loadBoard(ctx, tx, actor.MemberID, fl)
+	board, truncated, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
 	if err != nil {
 		return nil, err
 	}
-	now := s.now()
-	out := &ServiceDashboard{Envs: []EnvColumn{}, Assets: []MatrixAppRef{}, Installs: []*DashInstall{}, Releases: []DashRelease{}, StaleDays: st.StaleDays, ScanDays: scanFreshDays, Truncated: truncated}
+	now := s.NowUTC()
+	out := &ServiceDashboard{Envs: []EnvColumn{}, Assets: []MatrixAppRef{}, Installs: []*DashInstall{}, Releases: []DashRelease{}, StaleDays: st.StaleDays, ScanDays: ScanFreshDays, Truncated: truncated}
 	step := time.Duration(days) * 24 * time.Hour / dashPoints
 	for i := dashPoints; i >= 0; i-- {
 		out.Points = append(out.Points, now.Add(-time.Duration(i)*step).UTC())
@@ -200,7 +200,7 @@ func (s *Service) ServiceDashboardOf(ctx context.Context, tx pgx.Tx, actor engin
 	return out, nil
 }
 
-func dashInstallOf(b *boardService, r boardRun) *DashInstall {
+func dashInstallOf(b *BoardService, r BoardRun) *DashInstall {
 	x := &DashInstall{ServiceID: b.ID, Service: b.Name, AppRef: b.AppRef, App: b.App, Origin: b.Origin, TeamID: b.TeamID, Team: b.Team, Assets: []string{},
 		EnvID: r.EnvID, Environment: r.Env, Production: r.Production, Version: r.Version, Commit: r.Commit, Since: r.Since.UTC(), Checks: "none", Runtimes: []RuntimeView{}}
 	for _, w := range b.Waiting {
@@ -208,18 +208,18 @@ func dashInstallOf(b *boardService, r boardRun) *DashInstall {
 			x.Waiting = w.Version
 		}
 	}
-	if p := b.prod(); p != nil && !r.Production {
+	if p := b.Prod(); p != nil && !r.Production {
 		x.Versus = &DashVersus{Version: p.Version, Same: strings.EqualFold(p.Version, r.Version)}
-		if here, there := b.scan(r.Version), b.scan(p.Version); here != nil && there != nil {
+		if here, there := b.Scan(r.Version), b.Scan(p.Version); here != nil && there != nil {
 			x.Versus.Known = true
-			x.Versus.Added, x.Versus.Fixed = here.diff(there)
+			x.Versus.Added, x.Versus.Fixed = here.Diff(there)
 		}
 	}
 	return x
 }
 
 // dashAssets: gli asset logici che comprendono le applicazioni, tra quelli che chi guarda può vedere.
-func dashAssets(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, board []*boardService, apps []string) error {
+func dashAssets(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, board []*BoardService, apps []string) error {
 	links, err := metricssql.New(tx).DashAssets(ctx, metricssql.DashAssetsParams{ComposedOf: architecture.RelComposedOf, Uses: architecture.RelUses, Applications: apps})
 	if err != nil {
 		return err
@@ -279,17 +279,17 @@ func dashScans(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, now time.T
 		uses = append(uses, use{n, k, i})
 		if k == week-1 {
 			t := at.UTC()
-			out.Installs[n].ScannedAt, out.Installs[n].OldScan = &t, now.Sub(t) > scanFreshDays*24*time.Hour
+			out.Installs[n].ScannedAt, out.Installs[n].OldScan = &t, now.Sub(t) > ScanFreshDays*24*time.Hour
 		}
 	}
 	// Testuale: i conteggi usano countSev, countVulns e envOpenCond, composti a runtime.
 	rows, err := tx.Query(ctx, `
 		with s as (select * from unnest($1::text[], $2::uuid[]) as s(g, rid))
-		select s.g, `+countSev("critical", "")+`, `+countSev("high", "")+`, `+countSev("medium", "")+`, `+countSev("low", "")+`, `+countVulns("f.kev")+`,
-			`+countVulns("coalesce(f.fixed_in, '') <> '' and f.severity in ('critical', 'high')")+`,
-			`+countSev("critical", "f.layer = 'image'")+`, `+countSev("high", "f.layer = 'image'")+`,
-			`+countSev("critical", "f.layer is distinct from 'image'")+`, `+countSev("high", "f.layer is distinct from 'image'")+`
-		from s join vuln_report_findings l on l.report_id = s.rid join findings f on f.id = l.finding_id and `+envOpenCond+` group by 1`, setOf, reports)
+		select s.g, `+CountSev("critical", "")+`, `+CountSev("high", "")+`, `+CountSev("medium", "")+`, `+CountSev("low", "")+`, `+CountVulns("f.kev")+`,
+			`+CountVulns("coalesce(f.fixed_in, '') <> '' and f.severity in ('critical', 'high')")+`,
+			`+CountSev("critical", "f.layer = 'image'")+`, `+CountSev("high", "f.layer = 'image'")+`,
+			`+CountSev("critical", "f.layer is distinct from 'image'")+`, `+CountSev("high", "f.layer is distinct from 'image'")+`
+		from s join vuln_report_findings l on l.report_id = s.rid join findings f on f.id = l.finding_id and `+EnvOpenCond+` group by 1`, setOf, reports)
 	if err != nil {
 		return err
 	}
@@ -329,7 +329,7 @@ func dashReleaseFacts(ctx context.Context, tx pgx.Tx, out *ServiceDashboard) err
 	for i, x := range out.Installs {
 		svcs[i], vers[i] = x.ServiceID, strings.ToLower(x.Version)
 	}
-	rels, err := loadReleases(ctx, tx, `r.withdrawn_at is null and exists (select 1 from unnest($1::uuid[], $2::text[]) as w(sid, v) where w.sid = r.service_id and w.v = lower(r.version))
+	rels, err := LoadReleases(ctx, tx, `r.withdrawn_at is null and exists (select 1 from unnest($1::uuid[], $2::text[]) as w(sid, v) where w.sid = r.service_id and w.v = lower(r.version))
 		order by r.released_at, r.id`, svcs, vers)
 	if err != nil {
 		return err
@@ -369,12 +369,12 @@ func dashReleaseFacts(ctx context.Context, tx pgx.Tx, out *ServiceDashboard) err
 // dashStates: ciò che il pannello dell'applicazione dice della produzione (servizi fermi, controlli, runtime), oggi e
 // sette giorni fa, con le stesse definizioni.
 func dashStates(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, ids []string, now time.Time, st Settings) error {
-	today, err := statesAt(ctx, tx, ids, now.Add(time.Minute), true)
+	today, err := StatesAt(ctx, tx, ids, now.Add(time.Minute), true)
 	if err != nil {
 		return err
 	}
 	before := now.AddDate(0, 0, -7)
-	week, err := statesAt(ctx, tx, ids, before, false)
+	week, err := StatesAt(ctx, tx, ids, before, false)
 	if err != nil {
 		return err
 	}
@@ -385,12 +385,12 @@ func dashStates(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, ids []str
 			continue
 		}
 		if t := today[x.ServiceID]; t != nil && t.LastProdRelease != nil {
-			x.Days, x.Stale = daysSince(now, *t.LastProdRelease), stale(t, now, st.StaleDays)
+			x.Days, x.Stale = DaysSince(now, *t.LastProdRelease), Stale(t, now, st.StaleDays)
 		} else {
-			x.Days = daysSince(now, x.Since)
+			x.Days = DaysSince(now, x.Since)
 		}
 		if w := week[x.ServiceID]; w != nil {
-			x.Week.Blocking, x.Week.Stale = blocking(w.Checks), stale(w, before, st.StaleDays)
+			x.Week.Blocking, x.Week.Stale = Blocking(w.Checks), Stale(w, before, st.StaleDays)
 		}
 	}
 	// runtimes lavora per servizio: un ambiente alla volta, perché lo stesso servizio può avere versioni diverse.
@@ -399,7 +399,7 @@ func dashStates(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, ids []str
 		for i, x := range list {
 			svcs[i], vers[i] = x.ServiceID, x.Version
 		}
-		rts, err := runtimes(ctx, tx, svcs, vers, st, now)
+		rts, err := Runtimes(ctx, tx, svcs, vers, st, now)
 		if err != nil {
 			return err
 		}

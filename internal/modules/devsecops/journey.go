@@ -53,7 +53,7 @@ func (s *Service) JourneysOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, engine.InvalidValue("application", "serve un'applicazione")
 	}
 	fl := MatrixFilter{Application: application}
-	board, _, err := s.loadBoard(ctx, tx, actor.MemberID, fl)
+	board, _, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +61,7 @@ func (s *Service) JourneysOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	days, err := branchStaleDays(ctx, tx)
+	days, err := BranchStaleDays(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -73,8 +73,8 @@ func (s *Service) JourneysOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	out := make([]Journey, 0, len(board))
 	for _, b := range board {
-		rows, _, _ := b.devBranches(s.now(), days)
-		addTemporary(b.ID, rows, m.Temporary)
+		rows, _, _ := b.DevBranches(s.NowUTC(), days)
+		AddTemporary(b.ID, rows, m.Temporary)
 		j := Journey{ServiceID: b.ID, Service: b.Name, App: b.App, Provider: b.Provider, Repository: b.Repository, Team: b.Team, Supplier: b.Supplier, Origin: b.Origin,
 			Declared: len(b.Stages) > 0, Stages: []JourneyStage{}, Branches: rows}
 		if j.Declared {
@@ -140,7 +140,7 @@ func branchStage(name, ref string, rows []DevBranch) JourneyStage {
 	return st
 }
 
-func envStageOf(b *boardService, name, env string, cells map[string]*MatrixCell) JourneyStage {
+func envStageOf(b *BoardService, name, env string, cells map[string]*MatrixCell) JourneyStage {
 	st := JourneyStage{Kind: "environment", Name: name}
 	for k, c := range cells {
 		if !strings.EqualFold(k, env) {
@@ -173,7 +173,7 @@ func envStageOf(b *boardService, name, env string, cells map[string]*MatrixCell)
 }
 
 // gateStageOf è un passaggio che non è un ramo né un ambiente: aspetta se c'è una versione pronta e non uscita.
-func gateStageOf(b *boardService, kind, name string) JourneyStage {
+func gateStageOf(b *BoardService, kind, name string) JourneyStage {
 	st := JourneyStage{Kind: kind, Name: name}
 	if kind == "approval" {
 		for _, w := range b.Waiting {
@@ -192,7 +192,7 @@ func gateStageOf(b *boardService, kind, name string) JourneyStage {
 		}
 		return st
 	}
-	if r := b.lastRelease(); r != nil {
+	if r := b.LastRelease(); r != nil {
 		at := r.At.UTC()
 		if kind == "approval" && r.ApprovedAt != nil {
 			at = r.ApprovedAt.UTC()
@@ -236,7 +236,7 @@ func (s *Service) SignalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, engine.ErrForbidden
 	}
 	var args []any
-	scope := envServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, actor.MemberID, fl.Q, &args)
+	scope := EnvServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, actor.MemberID, fl.Q, &args)
 	// Testuale: il perimetro (envServiceScope, envServiceFrom) si compone a runtime.
 	rows, err := tx.Query(ctx, `select (select m.display_name from members m where m.id=sv.intake_owner_id and m.status='active'
       and (m.access_until is null or m.access_until>now())),sv.intake_owner_id::text,sv.first_seen_at,sv.last_seen_at, sv.id::text, sv.name, coalesce(sv.provider, ''), coalesce(sv.repository, ''), ae.ref, ae.title, coalesce(a.origin, 'internal'),
@@ -245,7 +245,7 @@ func (s *Service) SignalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			(select max(r.scanned_at) from vuln_reports r where r.service_id = sv.id),
 			(select max(c.scanned_at) from code_scans c where c.service_id = sv.id),
 			greatest((select max(r.released_at) from releases r where r.service_id = sv.id), (select max(c.at) from release_candidates c where c.service_id = sv.id)),
-			greatest((select max(i.signal_at) from installations i where i.service_id = sv.id), (select max(d.started_at) from deployments d where d.service_id = sv.id))`+envServiceFrom+`
+			greatest((select max(i.signal_at) from installations i where i.service_id = sv.id), (select max(d.started_at) from deployments d where d.service_id = sv.id))`+EnvServiceFrom+`
 		where `+scope+` order by lower(ae.title) nulls last, lower(sv.name)`, args...)
 	if err != nil {
 		return nil, err

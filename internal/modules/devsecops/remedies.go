@@ -81,7 +81,7 @@ type RemedyList struct {
 	Manual int `json:"manual"`
 }
 
-type remedyRow struct {
+type RemedyRow struct {
 	Source                                       string
 	Assignee                                     string
 	First                                        time.Time
@@ -99,49 +99,49 @@ func (s *Service) Remedies(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	all, out, err := s.remedyRows(ctx, tx, actor, fl)
+	all, out, err := s.RemedyRows(ctx, tx, actor, fl)
 	if err != nil {
 		return nil, err
 	}
-	out.Items, out.Findings, out.WithFix = groupRemedies(all, s.now())
+	out.Items, out.Findings, out.WithFix = GroupRemedies(all, s.NowUTC())
 	if err := remedyWhere(ctx, tx, all, out.Items); err != nil {
 		return nil, err
 	}
-	if err := s.remedyPaths(ctx, tx, out.Items); err != nil {
+	if err := s.RemedyPaths(ctx, tx, out.Items); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// remedyRows legge le vulnerabilità da correggere del filtro, una riga per vulnerabilità.
-func (s *Service) remedyRows(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter) ([]remedyRow, *RemedyList, error) {
-	return s.remedyRowsFor(ctx, tx, actor, fl, nil)
+// RemedyRows legge le vulnerabilità da correggere del filtro, una riga per vulnerabilità.
+func (s *Service) RemedyRows(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter) ([]RemedyRow, *RemedyList, error) {
+	return s.RemedyRowsFor(ctx, tx, actor, fl, nil)
 }
 
-func (s *Service) remedyRowsFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter, cves []string) ([]remedyRow, *RemedyList, error) {
-	pol, err := loadVulnPolicy(ctx, tx)
+func (s *Service) RemedyRowsFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter, cves []string) ([]RemedyRow, *RemedyList, error) {
+	pol, err := LoadVulnPolicy(ctx, tx)
 	if err != nil {
 		return nil, nil, err
 	}
-	now := s.now()
+	now := s.NowUTC()
 	// Si guardano solo le da correggere: un rimedio è un lavoro da fare.
 	fl.Stage, fl.Due = "open", ""
-	where, args := fl.where(1, actor.MemberID, false, now, pol.SoonDays)
+	where, args := fl.Where(1, actor.MemberID, false, now, pol.SoonDays)
 	if cves != nil {
 		args = append(args, cves)
-		where += " and f.cve=any($" + itoa(len(args)) + "::text[])"
+		where += " and f.cve=any($" + Itoa(len(args)) + "::text[])"
 	}
 	// SQL testuale: il filtro (where) e le colonne di base (vulnFrom) si compongono a runtime, e gli stessi frammenti servono anche al conteggio dei rilievi a mano.
 	rows, err := tx.Query(ctx, `select f.id::text, f.cve, f.severity, coalesce(f.package, ''), coalesce(f.installed_version, ''), coalesce(f.fixed_in, ''),
 		coalesce(f.layer, 'app'), f.due_at, f.kev, f.service_id::text, sv.name, f.application_element_id::text, ae.ref, ae.title, cmp.purl, f.assignee_id is not null,coalesce(am.display_name,''), f.first_seen, f.source`+
-		vulnFrom+` left join components cmp on cmp.tenant_id = f.tenant_id and cmp.id = f.component_id
+		VulnFrom+` left join components cmp on cmp.tenant_id = f.tenant_id and cmp.id = f.component_id
 		where f.service_id is not null and `+where+` order by f.cve, f.id`, args...)
 	if err != nil {
 		return nil, nil, err
 	}
-	var all []remedyRow
+	var all []RemedyRow
 	for rows.Next() {
-		var r remedyRow
+		var r RemedyRow
 		if err := rows.Scan(&r.ID, &r.CVE, &r.Sev, &r.Pkg, &r.Installed, &r.FixedIn, &r.Layer, &r.Due, &r.KEV, &r.ServiceID, &r.Service, &r.AppID, &r.AppKey, &r.App, &r.PURL, &r.Assigned, &r.Assignee, &r.First, &r.Source); err != nil {
 			rows.Close()
 			return nil, nil, err
@@ -153,15 +153,15 @@ func (s *Service) remedyRowsFor(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, nil, err
 	}
 	out := &RemedyList{Items: []Remedy{}}
-	if err := tx.QueryRow(ctx, "select count(*)::int "+vulnFrom+" where f.service_id is null and f.source like 'manual:%' and "+where, args...).Scan(&out.Manual); err != nil {
+	if err := tx.QueryRow(ctx, "select count(*)::int "+VulnFrom+" where f.service_id is null and f.source like 'manual:%' and "+where, args...).Scan(&out.Manual); err != nil {
 		return nil, nil, err
 	}
 	return all, out, nil
 }
 
-// groupRemedies raggruppa le righe per servizio e intervento e ordina i gruppi: prima le
+// GroupRemedies raggruppa le righe per servizio e intervento e ordina i gruppi: prima le
 // vulnerabilità più gravi e sfruttate, poi quelle che ne chiudono di più.
-func groupRemedies(rows []remedyRow, now time.Time) (items []Remedy, total, withFix int) {
+func GroupRemedies(rows []RemedyRow, now time.Time) (items []Remedy, total, withFix int) {
 	type acc struct {
 		r      Remedy
 		cves   map[string]bool
@@ -172,7 +172,7 @@ func groupRemedies(rows []remedyRow, now time.Time) (items []Remedy, total, with
 	var order []string
 	for _, f := range rows {
 		total++
-		target := targetFor(f.Installed, f.FixedIn)
+		target := TargetFor(f.Installed, f.FixedIn)
 		kind, pkg, cur := RemedyLibrary, f.Pkg, f.Installed
 		switch {
 		case target == "":
@@ -200,7 +200,7 @@ func groupRemedies(rows []remedyRow, now time.Time) (items []Remedy, total, with
 		a.r.FindingIDs = append(a.r.FindingIDs, f.ID)
 		a.cves[f.CVE] = true
 		a.pkgs[f.Pkg] = true
-		if sevRank[f.Sev] > sevRank[a.r.MaxSeverity] {
+		if SevRank[f.Sev] > SevRank[a.r.MaxSeverity] {
 			a.r.MaxSeverity = f.Sev
 		}
 		a.r.KEV = a.r.KEV || f.KEV
@@ -209,7 +209,7 @@ func groupRemedies(rows []remedyRow, now time.Time) (items []Remedy, total, with
 			a.r.DueAt = &d
 		}
 		// La versione obiettivo del gruppo è la più alta tra quelle che servono a ogni vulnerabilità.
-		if target != "" && kind != RemedyImage && (a.target == "" || compareVersions(target, a.target) > 0) {
+		if target != "" && kind != RemedyImage && (a.target == "" || CompareVersions(target, a.target) > 0) {
 			a.target = target
 		}
 	}
@@ -236,9 +236,9 @@ func groupRemedies(rows []remedyRow, now time.Time) (items []Remedy, total, with
 			r.Packages = r.Packages[:12]
 		}
 		if r.Kind == RemedyLibrary {
-			r.Jump, r.JumpUnstable = versionJump(r.Current, r.Target)
+			r.Jump, r.JumpUnstable = VersionJump(r.Current, r.Target)
 			if r.PURL != nil {
-				r.Release = releaseLink(*r.PURL, r.Target)
+				r.Release = NewReleaseLink(*r.PURL, r.Target)
 			}
 		}
 		if r.Kind != RemedyLibrary {
@@ -255,8 +255,8 @@ func groupRemedies(rows []remedyRow, now time.Time) (items []Remedy, total, with
 				return 1
 			}
 			return -1
-		case sevRank[a.MaxSeverity] != sevRank[b.MaxSeverity]:
-			return sevRank[b.MaxSeverity] - sevRank[a.MaxSeverity]
+		case SevRank[a.MaxSeverity] != SevRank[b.MaxSeverity]:
+			return SevRank[b.MaxSeverity] - SevRank[a.MaxSeverity]
 		case a.KEV != b.KEV:
 			if a.KEV {
 				return -1
@@ -271,7 +271,7 @@ func groupRemedies(rows []remedyRow, now time.Time) (items []Remedy, total, with
 }
 
 // remedyWhere riempie Where: gli ambienti dove gira una versione con le vulnerabilità del gruppo.
-func remedyWhere(ctx context.Context, tx pgx.Tx, rows []remedyRow, items []Remedy) error {
+func remedyWhere(ctx context.Context, tx pgx.Tx, rows []RemedyRow, items []Remedy) error {
 	vs := make([]VulnItem, len(rows))
 	at := map[string]int{}
 	for i, r := range rows {
@@ -279,7 +279,7 @@ func remedyWhere(ctx context.Context, tx pgx.Tx, rows []remedyRow, items []Remed
 		vs[i] = VulnItem{ID: r.ID, ServiceID: &sid}
 		at[r.ID] = i
 	}
-	if err := vulnWhere(ctx, tx, vs); err != nil {
+	if err := FillVulnWhere(ctx, tx, vs); err != nil {
 		return err
 	}
 	for i := range items {

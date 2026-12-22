@@ -66,12 +66,12 @@ func ChangeScheduleOf(ctx context.Context, tx pgx.Tx, elementID string) (*Change
 	if err != nil {
 		return nil, err
 	}
-	return &ChangeSchedule{Class: classOf(row.ClassName), Start: parseFlexTime(row.WindowStart, false), End: parseFlexTime(row.WindowEnd, true),
+	return &ChangeSchedule{Class: ClassOf(row.ClassName), Start: ParseFlexTime(row.WindowStart, false), End: ParseFlexTime(row.WindowEnd, true),
 		Model: strings.TrimSpace(row.Model)}, nil
 }
 
-// classOf riconduce il nome della classe a una delle tre note (anche in inglese); il resto è «».
-func classOf(name string) string {
+// ClassOf riconduce il nome della classe a una delle tre note (anche in inglese); il resto è «».
+func ClassOf(name string) string {
 	n := strings.ToLower(strings.TrimSpace(name))
 	switch {
 	case strings.HasPrefix(n, "emerg"):
@@ -84,9 +84,9 @@ func classOf(name string) string {
 	return ""
 }
 
-// parseFlexTime legge un istante in modo tollerante: RFC 3339 (il formato dei campi data-ora), senza
+// ParseFlexTime legge un istante in modo tollerante: RFC 3339 (il formato dei campi data-ora), senza
 // fuso («2026-12-10T20:00», UTC) o una sola data (inizio o fine della giornata). Illeggibile: nil.
-func parseFlexTime(s string, endOfDay bool) *time.Time {
+func ParseFlexTime(s string, endOfDay bool) *time.Time {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		return nil
@@ -106,24 +106,24 @@ func parseFlexTime(s string, endOfDay bool) *time.Time {
 	return nil
 }
 
-// changeInfo è il change del gate con autorizzazione e pianificazione.
-type changeInfo struct {
+// ChangeInfo è il change del gate con autorizzazione e pianificazione.
+type ChangeInfo struct {
 	Auth  *ChangeAuth
 	Sched *ChangeSchedule
 }
 
-func (c *changeInfo) authorized() bool { return c != nil && c.Auth.Authorized() }
+func (c *ChangeInfo) Authorized() bool { return c != nil && c.Auth.Authorized() }
 
-func (c *changeInfo) emergency() bool {
-	return c.authorized() && c.Sched != nil && c.Sched.Class == ChangeClassEmerg
+func (c *ChangeInfo) Emergency() bool {
+	return c.Authorized() && c.Sched != nil && c.Sched.Class == ChangeClassEmerg
 }
 
-func loadChangeInfo(ctx context.Context, tx pgx.Tx, number string) (*changeInfo, error) {
+func LoadChangeInfo(ctx context.Context, tx pgx.Tx, number string) (*ChangeInfo, error) {
 	ca, err := ChangeAuthorization(ctx, tx, number)
 	if err != nil || ca == nil {
 		return nil, err
 	}
-	ci := &changeInfo{Auth: ca, Sched: &ChangeSchedule{}}
+	ci := &ChangeInfo{Auth: ca, Sched: &ChangeSchedule{}}
 	if ca.ElementID != nil {
 		if ci.Sched, err = ChangeScheduleOf(ctx, tx, *ca.ElementID); err != nil {
 			return nil, err
@@ -180,10 +180,10 @@ func cleanBlackout(in BlackoutInput) (BlackoutInput, error) {
 	if e1 != nil || e2 != nil || t.Before(f) {
 		return in, engine.InvalidCode("validation.devsecops.blackout_dates", "from", "un blocco ha date non valide (AAAA-MM-GG, dal non dopo al)")
 	}
-	in.From, in.To, in.Label = f.Format(time.DateOnly), t.Format(time.DateOnly), clip(strings.TrimSpace(in.Label), 120)
+	in.From, in.To, in.Label = f.Format(time.DateOnly), t.Format(time.DateOnly), Clip(strings.TrimSpace(in.Label), 120)
 	envs := []string{}
 	for _, e := range in.Environments {
-		if e = normEnv(strings.TrimSpace(e)); e != "" && !slices.Contains(envs, e) {
+		if e = NormEnv(strings.TrimSpace(e)); e != "" && !slices.Contains(envs, e) {
 			envs = append(envs, e)
 		}
 	}
@@ -224,7 +224,7 @@ func SaveBlackout(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string,
 	if id != "" {
 		action = "devsecops.blackout.updated"
 	}
-	if err := planOpsAudit(ctx, tx, actor, action, "change_blackout", out.ID, blackoutPayload(in)); err != nil {
+	if err := PlanOpsAudit(ctx, tx, actor, action, "change_blackout", out.ID, BlackoutPayload(in)); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -242,18 +242,18 @@ func DeleteBlackout(ctx context.Context, tx pgx.Tx, actor engine.Actor, id strin
 	if err != nil {
 		return err
 	}
-	return planOpsAudit(ctx, tx, actor, "devsecops.blackout.deleted", "change_blackout", id, blackoutDeletedPayload{Label: label})
+	return PlanOpsAudit(ctx, tx, actor, "devsecops.blackout.deleted", "change_blackout", id, blackoutDeletedPayload{Label: label})
 }
 
-// sharedBlackouts sono i blocchi condivisi che coprono il giorno (AAAA-MM-GG) per l'ambiente, come blocchi della regola.
-func sharedBlackouts(ctx context.Context, tx pgx.Tx, env, day string) ([]blackout, error) {
+// SharedBlackouts sono i blocchi condivisi che coprono il giorno (AAAA-MM-GG) per l'ambiente, come blocchi della regola.
+func SharedBlackouts(ctx context.Context, tx pgx.Tx, env, day string) ([]BlackoutPeriod, error) {
 	rows, err := plansql.New(tx).SharedBlackouts(ctx, plansql.SharedBlackoutsParams{Day: day, Env: env})
 	if err != nil {
 		return nil, err
 	}
-	out := make([]blackout, 0, len(rows))
+	out := make([]BlackoutPeriod, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, blackout{From: r.DateFrom, To: r.DateTo, Label: r.Label})
+		out = append(out, BlackoutPeriod{From: r.DateFrom, To: r.DateTo, Label: r.Label})
 	}
 	return out, nil
 }
@@ -261,8 +261,8 @@ func sharedBlackouts(ctx context.Context, tx pgx.Tx, env, day string) ([]blackou
 // ---------------------------------------------------------------------------
 // Condizioni del CAB ancora aperte
 
-// openCABConditions sono le condizioni aperte dell'ultima approvazione andata a buon fine dell'elemento del change.
-func openCABConditions(ctx context.Context, tx pgx.Tx, elementID string) ([]string, error) {
+// OpenCABConditions sono le condizioni aperte dell'ultima approvazione andata a buon fine dell'elemento del change.
+func OpenCABConditions(ctx context.Context, tx pgx.Tx, elementID string) ([]string, error) {
 	rows, err := plansql.New(tx).OpenCABConditions(ctx, &elementID)
 	if err != nil {
 		return nil, err
@@ -283,14 +283,14 @@ func openCABConditions(ctx context.Context, tx pgx.Tx, elementID string) ([]stri
 	return out, nil
 }
 
-// windowSpanText scrive la finestra del change nel suo fuso: «gio 10/12, 20:00–23:00» o «dal gio 10/12 20:00 al ven 11/12 02:00».
-func windowSpanText(start, end time.Time) string {
+// WindowSpanText scrive la finestra del change nel suo fuso: «gio 10/12, 20:00–23:00» o «dal gio 10/12 20:00 al ven 11/12 02:00».
+func WindowSpanText(start, end time.Time) string {
 	d := func(t time.Time) string {
 		wd := int(t.Weekday())
 		if wd == 0 {
 			wd = 7
 		}
-		return dayNames[wd] + " " + t.Format("02/01")
+		return DayNames[wd] + " " + t.Format("02/01")
 	}
 	if start.Format(time.DateOnly) == end.Format(time.DateOnly) {
 		return d(start) + ", " + start.Format("15:04") + "–" + end.Format("15:04")

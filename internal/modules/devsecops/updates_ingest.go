@@ -28,9 +28,9 @@ func (s *Service) IngestDependencyUpdates(ctx context.Context, tx pgx.Tx, actor 
 		eng = contract.EngineRenovate
 	}
 	if len(in.Updates) == 0 {
-		name := clip(in.Service.Name, 200)
+		name := Clip(in.Service.Name, 200)
 		if name == "" {
-			name = clip(in.Service.Repository, 200)
+			name = Clip(in.Service.Repository, 200)
 		}
 		open, err := remedysql.New(tx).HasOpenEngineUpdates(ctx, remedysql.HasOpenEngineUpdatesParams{Name: name, Engine: eng})
 		if err != nil {

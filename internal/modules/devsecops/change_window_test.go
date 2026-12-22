@@ -12,7 +12,7 @@ import (
 func TestChangeWindowReading(t *testing.T) {
 	for in, want := range map[string]string{"Emergenza": ChangeClassEmerg, "emergency": ChangeClassEmerg, "Standard": ChangeClassStandard,
 		"Normale": ChangeClassNormal, "normal": ChangeClassNormal, "": "", "boh": ""} {
-		if got := classOf(in); got != want {
+		if got := ClassOf(in); got != want {
 			t.Errorf("classOf(%q) = %q, atteso %q", in, got, want)
 		}
 	}
@@ -29,7 +29,7 @@ func TestChangeWindowReading(t *testing.T) {
 		{"", false, ""},
 		{"domani sera", false, ""},
 	} {
-		got := parseFlexTime(c.in, c.end)
+		got := ParseFlexTime(c.in, c.end)
 		switch {
 		case c.out == "" && got != nil:
 			t.Errorf("%q: atteso nil, trovato %v", c.in, got)
@@ -39,10 +39,10 @@ func TestChangeWindowReading(t *testing.T) {
 	}
 	loc, _ := time.LoadLocation("Europe/Rome")
 	a := time.Date(2026, 12, 10, 20, 0, 0, 0, loc)
-	if got := windowSpanText(a, a.Add(3*time.Hour)); got != "gio 10/12, 20:00–23:00" {
+	if got := WindowSpanText(a, a.Add(3*time.Hour)); got != "gio 10/12, 20:00–23:00" {
 		t.Errorf("finestra di un giorno: %q", got)
 	}
-	got := windowSpanText(a, a.Add(6*time.Hour))
+	got := WindowSpanText(a, a.Add(6*time.Hour))
 	if got != "dal gio 10/12 20:00 al ven 11/12 02:00" {
 		t.Errorf("finestra su due giorni: %q", got)
 	}
@@ -79,17 +79,17 @@ func TestAuditPayloadsKeepKeys(t *testing.T) {
 		in   any
 		want string
 	}{
-		"azione senza credenziale": {opsActionPayload{Kind: "rescan", Name: "n", Engine: "github", Workflow: "w.yml", Ref: "main", Created: true},
+		"azione senza credenziale": {OpsActionPayload{Kind: "rescan", Name: "n", Engine: "github", Workflow: "w.yml", Ref: "main", Created: true},
 			`{"kind":"rescan","name":"n","engine":"github","workflow":"w.yml","ref":"main","created":true}`},
-		"azione con revisione e credenziale": {opsActionPayload{Kind: "k", Created: false, Revision: &rev, Enabled: &on, TriggerToken: "set"},
+		"azione con revisione e credenziale": {OpsActionPayload{Kind: "k", Created: false, Revision: &rev, Enabled: &on, TriggerToken: "set"},
 			`{"kind":"k","name":"","engine":"","workflow":"","ref":"","created":false,"revision":3,"enabled":true,"trigger_token":"set"}`},
-		"richiesta respinta senza sha": {opsRequestPayload{Number: 4, Kind: "rescan", Params: map[string]string{}, Status: "rejected", Reason: "production", Via: "team"},
+		"richiesta respinta senza sha": {OpsRequestPayload{Number: 4, Kind: "rescan", Params: map[string]string{}, Status: "rejected", Reason: "production", Via: "team"},
 			`{"number":4,"kind":"rescan","action":"","service":"","params":{},"status":"rejected","reason":"production","via":"team"}`},
-		"richiesta avviata con sha vuoto": {opsRequestPayload{Number: 5, Params: map[string]string{"service": "s"}, Status: "failed", SHA: &sha},
+		"richiesta avviata con sha vuoto": {OpsRequestPayload{Number: 5, Params: map[string]string{"service": "s"}, Status: "failed", SHA: &sha},
 			`{"number":5,"kind":"","action":"","service":"","params":{"service":"s"},"status":"failed","reason":"","sha":"","via":""}`},
-		"piano senza data": {releasePlanCreatedPayload{Version: "1.0", Environment: "prod"},
+		"piano senza data": {ReleasePlanCreatedPayload{Version: "1.0", Environment: "prod"},
 			`{"version":"1.0","application":"","space":"","service":"","environment":"prod","change":"","asset_release":"","planned_for":null}`},
-		"blocco": {blackoutPayload{From: "2026-12-01", To: "2026-12-02", Label: "l", Environments: []string{}},
+		"blocco": {BlackoutPayload{From: "2026-12-01", To: "2026-12-02", Label: "l", Environments: []string{}},
 			`{"from":"2026-12-01","to":"2026-12-02","label":"l","environments":[]}`},
 	} {
 		raw, err := json.Marshal(c.in)

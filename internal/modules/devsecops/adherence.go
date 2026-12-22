@@ -448,7 +448,7 @@ func (s *Service) PolicyImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	im.BeforeConfigured = cur != nil
-	im.Changes = changesIn(i18n.Lang(ctx), DiffPolicy(cur, &draft))
+	im.Changes = ChangesIn(i18n.Lang(ctx), DiffPolicy(cur, &draft))
 	apps, _, err := loadFleet(ctx, tx, draft.ExposureField, nil)
 	if err != nil {
 		return nil, err
@@ -551,7 +551,7 @@ func (s *Service) PolicyImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 // ---------------------------------------------------------------------------
 // Fatti per le condizioni dei processi
 
-func (s *Service) registerPolicyFacts(eng *engine.Service) {
+func (s *Service) RegisterPolicyFacts(eng *engine.Service) {
 	eng.Facts(architecture.AppType, s.policyFacts)
 	eng.DescribeFacts(architecture.AppType,
 		engine.FactInfo{Key: "pipeline_adherence", Name: "Aderenza della pipeline alla politica", Kind: "text",
@@ -576,7 +576,7 @@ func (s *Service) policyFacts(ctx context.Context, tx pgx.Tx, el *engine.Element
 	f.Set("pipeline_adherence", ev.Status)
 	f.Set("missing_controls", len(ev.Missing))
 	if len(ev.Missing) > 0 {
-		f.Set("missing_controls_list", toAny(ev.Missing)...)
+		f.Set("missing_controls_list", ToAny(ev.Missing)...)
 	}
 	return nil
 }
@@ -624,14 +624,14 @@ func (s *Service) PipelineOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	id, key, title, typ, err := elementRef(ctx, tx, ref)
+	id, key, title, typ, err := ElementRef(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
 	var appIDs []string
 	switch typ {
 	case architecture.AssetType:
-		if appIDs, err = assetApps(ctx, tx, id); err != nil {
+		if appIDs, err = AssetApps(ctx, tx, id); err != nil {
 			return nil, err
 		}
 	case architecture.AppType:

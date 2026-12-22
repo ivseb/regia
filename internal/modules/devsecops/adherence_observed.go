@@ -262,7 +262,7 @@ func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def
 				key, name = controlKeyOf(ch.Name), ch.Name
 				if names[key] != "" {
 					// La chiave è già di un controllo del catalogo con un altro nome: non si sovrappone.
-					key = clip(key, 31) + "_pipeline"
+					key = Clip(key, 31) + "_pipeline"
 				}
 			}
 			if ctl[key] == nil {
@@ -360,7 +360,7 @@ func observedDraft(saved, catalog *PolicyDef, seen []ObservedControl) PolicyDef 
 // aliasOf: il nome con cui arriva un controllo nuovo, se è diverso dalla sua chiave.
 func aliasOf(c ObservedControl) []string {
 	if n := strings.ToLower(strings.TrimSpace(c.Name)); n != c.Key && n != "" {
-		return []string{clip(n, 80)}
+		return []string{Clip(n, 80)}
 	}
 	return nil
 }

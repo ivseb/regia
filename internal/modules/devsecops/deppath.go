@@ -38,8 +38,8 @@ type DepPath struct {
 // maxPathRemedies: quanti rimedi di tipo libreria ricevono il percorso in una sola lettura.
 const maxPathRemedies = 300
 
-// remedyPaths riempie Path dei rimedi di tipo libreria.
-func (s *Service) remedyPaths(ctx context.Context, tx pgx.Tx, items []Remedy) error {
+// RemedyPaths riempie Path dei rimedi di tipo libreria.
+func (s *Service) RemedyPaths(ctx context.Context, tx pgx.Tx, items []Remedy) error {
 	graphs := map[string]*sbomGraph{}
 	n := 0
 	for i := range items {

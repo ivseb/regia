@@ -23,7 +23,7 @@ func TestParseScannerReportDescription(t *testing.T) {
 	if tv[0].Summary != "Descrizione lunga" || tv[1].Summary != "Solo titolo" {
 		t.Fatalf("trivy: %+v", tv)
 	}
-	n, ok := normVuln(tv[0])
+	n, ok := NormVuln(tv[0])
 	if !ok || n.Summary != "Descrizione lunga" {
 		t.Fatalf("normalizzazione: %+v", n)
 	}

@@ -61,8 +61,8 @@ type BranchRun struct {
 	Temporary bool `json:"temporary"`
 }
 
-// addTemporary aggiunge ai rami gli ambienti temporanei nati per loro.
-func addTemporary(service string, rows []DevBranch, temps []TemporaryEnv) {
+// AddTemporary aggiunge ai rami gli ambienti temporanei nati per loro.
+func AddTemporary(service string, rows []DevBranch, temps []TemporaryEnv) {
 	for _, t := range temps {
 		for i := range rows {
 			if t.ServiceID == service && t.Branch != "" && rows[i].Ref == t.Branch {
@@ -77,9 +77,9 @@ var describedCommit = regexp.MustCompile(`-g([0-9a-f]{7,40})$`)
 
 // branchRuns: dove gira il ramo. Un ramo secondario si riconosce dal commit o dall'ambiente che alimenta; tutto ciò
 // che non viene da un ramo secondario è uscito dal principale.
-func (b *boardService) branchRuns(x *boardBranch) []BranchRun {
+func (b *BoardService) branchRuns(x *boardBranch) []BranchRun {
 	out := []BranchRun{}
-	feeds := func(y *boardBranch, r boardRun) bool {
+	feeds := func(y *boardBranch, r BoardRun) bool {
 		return y.Environment != "" && strings.EqualFold(y.Environment, r.Env) || sameCommit(y.Commit, r.Commit)
 	}
 	def := b.defaultBranch()
@@ -153,19 +153,19 @@ type Development struct {
 }
 
 const (
-	defaultBranchDays = 30
-	readyDays         = 2 // una proposta pronta e non unita si segnala dopo due giorni
-	reviewDays        = 3 // una pull request che aspetta la revisione, dopo tre
+	DefaultBranchDays = 30
+	ReadyDays         = 2 // una proposta pronta e non unita si segnala dopo due giorni
+	ReviewDays        = 3 // una pull request che aspetta la revisione, dopo tre
 )
 
-func daysSince(now, at time.Time) int { return max(0, int(now.Sub(at).Hours()/24)) }
+func DaysSince(now, at time.Time) int { return max(0, int(now.Sub(at).Hours()/24)) }
 
 // branchDiff confronta un ramo con la destinazione, se è stata analizzata, altrimenti con ciò che gira.
-func (b *boardService) branchDiff(x *boardBranch) BranchDiff {
+func (b *BoardService) branchDiff(x *boardBranch) BranchDiff {
 	out := BranchDiff{}
 	sc := b.branchScans[x.Ref]
 	if sc == nil {
-		if v := b.scan(b.lastScanned); v != nil && x == b.defaultBranch() {
+		if v := b.Scan(b.lastScanned); v != nil && x == b.defaultBranch() {
 			at := v.At.UTC()
 			return BranchDiff{Analyzed: true, Version: b.lastScanned, Critical: v.Critical, High: v.High, ScannedAt: &at}
 		}
@@ -173,7 +173,7 @@ func (b *boardService) branchDiff(x *boardBranch) BranchDiff {
 	}
 	at := sc.At.UTC()
 	out.Analyzed, out.Critical, out.High, out.ScannedAt = true, sc.Critical, sc.High, &at
-	var base *boardScan
+	var base *BoardScan
 	if !x.Default {
 		target := x.Target
 		if target == "" {
@@ -188,13 +188,13 @@ func (b *boardService) branchDiff(x *boardBranch) BranchDiff {
 		}
 	}
 	if base == nil {
-		kind, v := b.reference()
-		if base = b.scan(v); base != nil {
+		kind, v := b.Reference()
+		if base = b.Scan(v); base != nil {
 			out.Base, out.BaseName = kind, v
 		}
 	}
 	if base != nil {
-		out.Added, out.Fixed = sc.diff(base)
+		out.Added, out.Fixed = sc.Diff(base)
 	}
 	return out
 }
@@ -202,7 +202,7 @@ func (b *boardService) branchDiff(x *boardBranch) BranchDiff {
 // lasting: il ramo resta in vista anche fermo.
 func (x *boardBranch) lasting() bool { return x.Default || x.Durable || x.Environment != "" }
 
-func (b *boardService) attention(x *boardBranch, d BranchDiff, now time.Time) *Attention {
+func (b *BoardService) attention(x *boardBranch, d BranchDiff, now time.Time) *Attention {
 	update := func() *DependencyUpdate {
 		for i := range b.Updates {
 			if b.Updates[i].Ref == x.Ref && b.Updates[i].State == "open" {
@@ -222,21 +222,21 @@ func (b *boardService) attention(x *boardBranch, d BranchDiff, now time.Time) *A
 	case d.Analyzed && d.Added > 0 && !x.lasting():
 		return &Attention{Code: "new_vulns", N: d.Added, Action: "open"}
 	case p.State == PipelineFailed && bot:
-		return &Attention{Code: "blocked", N: d.Fixed, Days: daysSince(now, *p.At), Name: p.Stage, Action: "rerun", Update: upID}
+		return &Attention{Code: "blocked", N: d.Fixed, Days: DaysSince(now, *p.At), Name: p.Stage, Action: "rerun", Update: upID}
 	case p.State == PipelineFailed:
-		return &Attention{Code: "failed", Days: daysSince(now, *p.At), Name: p.Stage, Action: "rerun"}
+		return &Attention{Code: "failed", Days: DaysSince(now, *p.At), Name: p.Stage, Action: "rerun"}
 	}
 	// Uscita da un ramo che al principale non è mai tornato.
 	for _, r := range b.Running {
 		if r.Production {
-			if m := b.unmerged(r.Commit); m != nil && m.ID == x.ID {
-				return &Attention{Code: "hotfix", Name: r.Version, N: intOr(x.Ahead), Action: "open"}
+			if m := b.Unmerged(r.Commit); m != nil && m.ID == x.ID {
+				return &Attention{Code: "hotfix", Name: r.Version, N: IntOr(x.Ahead), Action: "open"}
 			}
 		}
 	}
-	if r := b.lastRelease(); r != nil && !b.onTrial(r.Version) {
-		if m := b.unmerged(r.Commit); m != nil && m.ID == x.ID {
-			return &Attention{Code: "unmerged", Name: r.Version, N: intOr(x.Ahead), Action: "open"}
+	if r := b.LastRelease(); r != nil && !b.onTrial(r.Version) {
+		if m := b.Unmerged(r.Commit); m != nil && m.ID == x.ID {
+			return &Attention{Code: "unmerged", Name: r.Version, N: IntOr(x.Ahead), Action: "open"}
 		}
 	}
 	since := x.LastAt
@@ -245,38 +245,38 @@ func (b *boardService) attention(x *boardBranch, d BranchDiff, now time.Time) *A
 	}
 	pr := x.Kind == "pull_request" && x.State == "open"
 	switch {
-	case pr && bot && p.State == PipelinePassed && daysSince(now, since) >= readyDays:
-		return &Attention{Code: "ready", Days: daysSince(now, since), Action: "merge_update", Update: upID}
-	case pr && p.State == PipelinePassed && daysSince(now, since) >= reviewDays:
-		return &Attention{Code: "review", Days: daysSince(now, since), Action: "open"}
-	case p.State == PipelineNone && !x.Default && (b.anyRun || x.Kind == "pull_request") && daysSince(now, x.LastAt) >= 1:
-		return &Attention{Code: "never_ran", Days: daysSince(now, x.LastAt), Action: "rerun"}
+	case pr && bot && p.State == PipelinePassed && DaysSince(now, since) >= ReadyDays:
+		return &Attention{Code: "ready", Days: DaysSince(now, since), Action: "merge_update", Update: upID}
+	case pr && p.State == PipelinePassed && DaysSince(now, since) >= ReviewDays:
+		return &Attention{Code: "review", Days: DaysSince(now, since), Action: "open"}
+	case p.State == PipelineNone && !x.Default && (b.anyRun || x.Kind == "pull_request") && DaysSince(now, x.LastAt) >= 1:
+		return &Attention{Code: "never_ran", Days: DaysSince(now, x.LastAt), Action: "rerun"}
 	case x.Default && !d.Analyzed && b.Origin != "third_party":
 		return &Attention{Code: "never_scanned", Action: "rescan"}
 	}
 	return nil
 }
 
-func branchStaleDays(ctx context.Context, tx pgx.Tx) (int, error) {
+func BranchStaleDays(ctx context.Context, tx pgx.Tx) (int, error) {
 	n, err := devboardsql.New(tx).BranchStaleDays(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return defaultBranchDays, nil
+		return DefaultBranchDays, nil
 	}
 	return int(n), err
 }
 
-// devBranches sono le righe in vista di un servizio, dal ramo principale in poi, con quelle fuori.
-func (b *boardService) devBranches(now time.Time, days int) (rows []DevBranch, closed, stale int) {
+// DevBranches sono le righe in vista di un servizio, dal ramo principale in poi, con quelle fuori.
+func (b *BoardService) DevBranches(now time.Time, days int) (rows []DevBranch, closed, stale int) {
 	rows = []DevBranch{}
 	for i := range b.Branches {
 		x := &b.Branches[i]
 		if x.State != "open" && x.State != "draft" {
-			if daysSince(now, x.LastAt) <= 90 {
+			if DaysSince(now, x.LastAt) <= 90 {
 				closed++
 			}
 			continue
 		}
-		if !x.lasting() && daysSince(now, x.LastAt) > days {
+		if !x.lasting() && DaysSince(now, x.LastAt) > days {
 			stale++
 			continue
 		}
@@ -286,7 +286,7 @@ func (b *boardService) devBranches(now time.Time, days int) (rows []DevBranch, c
 			Pipeline: x.Pipeline, Vulns: d, Attention: b.attention(x, d, now), Runs: b.branchRuns(x)}
 		if x.Default {
 			r.Updates, r.Unreleased = len(b.Updates), b.Pending
-			if l := b.lastRelease(); l != nil {
+			if l := b.LastRelease(); l != nil {
 				at := l.At.UTC()
 				r.Released, r.ReleasedAt = l.Version, &at
 			}
@@ -319,23 +319,23 @@ func (s *Service) DevelopmentOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, engine.ErrForbidden
 	}
 	fl.Origin = "internal" // il software di terze parti non ha rami nostri
-	days, err := branchStaleDays(ctx, tx)
+	days, err := BranchStaleDays(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	board, truncated, err := s.loadBoard(ctx, tx, actor.MemberID, fl)
+	board, truncated, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
 	if err != nil {
 		return nil, err
 	}
 	out := &Development{Services: []DevService{}, Days: days, Truncated: truncated, Silent: []MatrixAppRef{}}
-	now := s.now()
-	temps, err := s.temporaryEnvs(ctx, tx, board)
+	now := s.NowUTC()
+	temps, err := s.TemporaryEnvs(ctx, tx, board)
 	if err != nil {
 		return nil, err
 	}
 	for _, b := range board {
-		rows, closed, stale := b.devBranches(now, days)
-		addTemporary(b.ID, rows, temps)
+		rows, closed, stale := b.DevBranches(now, days)
+		AddTemporary(b.ID, rows, temps)
 		out.Closed, out.Stale = out.Closed+closed, out.Stale+stale
 		if len(b.Branches) == 0 {
 			out.Silent = append(out.Silent, MatrixAppRef{Ref: sqlval.Deref(b.AppRef), Title: b.Name, Origin: b.Origin})
@@ -390,12 +390,12 @@ func (s *Service) UpdatesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, engine.ErrForbidden
 	}
 	fl.Origin = "internal"
-	board, _, err := s.loadBoard(ctx, tx, actor.MemberID, fl)
+	board, _, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
 	if err != nil {
 		return nil, err
 	}
 	out := &UpdatesBoard{Items: []UpdatesRow{}, Images: []ImageRow{}}
-	by := map[string]*boardService{}
+	by := map[string]*BoardService{}
 	for _, b := range board {
 		by[b.ID] = b
 		if len(b.Updates) == 0 {
@@ -423,14 +423,14 @@ func (s *Service) UpdatesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	now := s.now()
+	now := s.NowUTC()
 	for _, r := range rem.Items {
 		b := by[r.ServiceID]
 		if r.Kind != RemedyImage || b == nil {
 			continue
 		}
 		row := ImageRow{ServiceID: b.ID, Service: b.Name, AppRef: b.AppRef, Closes: r.Findings}
-		_, row.Version = b.reference()
+		_, row.Version = b.Reference()
 		for _, v := range b.Releases {
 			if strings.EqualFold(v.Version, row.Version) {
 				row.BuiltAt = v.At.UTC()
@@ -444,7 +444,7 @@ func (s *Service) UpdatesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			}
 		}
 		if !row.BuiltAt.IsZero() {
-			row.Days = daysSince(now, row.BuiltAt)
+			row.Days = DaysSince(now, row.BuiltAt)
 		}
 		out.Images = append(out.Images, row)
 	}

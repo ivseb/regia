@@ -49,7 +49,7 @@ func certVerdict(d *CertData) *CertVerdict {
 	// Bug e incidenti del rilascio ancora aperti.
 	open := 0
 	for _, it := range d.Items {
-		if noteGroup(it.Type) == NoteFix && it.StateCategory != "done" && it.StateCategory != "cancelled" {
+		if NoteGroup(it.Type) == NoteFix && it.StateCategory != "done" && it.StateCategory != "cancelled" {
 			open++
 		}
 	}

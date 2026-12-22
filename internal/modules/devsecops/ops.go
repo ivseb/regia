@@ -80,8 +80,8 @@ var opsSupplier = []string{OpsRescan, OpsPrepareFix}
 
 // Compiti dell'azione renovate, passati al workflow come input «task».
 const (
-	renovateCheck   = "check"
-	renovateApprove = "approve"
+	RenovateCheck   = "check"
+	RenovateApprove = "approve"
 )
 
 // OpsKinds sono i tipi di azione del catalogo.
@@ -215,10 +215,10 @@ func (o *Ops) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	}
 	// I tre valori sono già stati limitati sopra: la conversione a 32 bit non perde nulla.
 	if err := opssql.New(tx).UpsertOpsSettings(ctx, opssql.UpsertOpsSettingsParams{PerServiceHour: int32(in.PerServiceHour), PerTenantHour: int32(in.PerTenantHour),
-		WindowMinutes: int32(in.WindowMinutes), UpdatedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)), UpdatedAt: o.s.now()}); err != nil {
+		WindowMinutes: int32(in.WindowMinutes), UpdatedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)), UpdatedAt: o.s.NowUTC()}); err != nil {
 		return OpsSettings{}, err
 	}
-	if err := planOpsAudit(ctx, tx, actor, "devsecops.ops_settings", "ops_settings", "", opsSettingsPayload{PerServiceHour: in.PerServiceHour,
+	if err := PlanOpsAudit(ctx, tx, actor, "devsecops.ops_settings", "ops_settings", "", opsSettingsPayload{PerServiceHour: in.PerServiceHour,
 		PerTenantHour: in.PerTenantHour, WindowMinutes: in.WindowMinutes}); err != nil {
 		return OpsSettings{}, err
 	}
@@ -254,7 +254,7 @@ func (o *Ops) cleanAction(ctx context.Context, tx pgx.Tx, in *OpsActionInput) er
 	if !slices.Contains(OpsKinds, in.Kind) {
 		return engine.InvalidValue("kind", "tipo di azione non valido (%s)", strings.Join(OpsKinds, ", "))
 	}
-	in.Name = clip(strings.Join(strings.Fields(in.Name), " "), 120)
+	in.Name = Clip(strings.Join(strings.Fields(in.Name), " "), 120)
 	if in.Name == "" {
 		in.Name = opsKindName[in.Kind]
 	}
@@ -318,7 +318,7 @@ func (o *Ops) SaveAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	if err := o.cleanAction(ctx, tx, &in); err != nil {
 		return nil, err
 	}
-	now := o.s.now()
+	now := o.s.NowUTC()
 	q := opssql.New(tx)
 	created := id == ""
 	if created {
@@ -381,7 +381,7 @@ func (o *Ops) SaveAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		}
 	}
 	// Il registro dice cosa è cambiato, mai la credenziale.
-	payload := opsActionPayload{Kind: in.Kind, Name: in.Name, Engine: in.Engine, Workflow: in.Workflow, Ref: in.Ref, Created: created,
+	payload := OpsActionPayload{Kind: in.Kind, Name: in.Name, Engine: in.Engine, Workflow: in.Workflow, Ref: in.Ref, Created: created,
 		Revision: in.Revision, Enabled: in.Enabled}
 	switch {
 	case in.RemoveTriggerToken:
@@ -389,7 +389,7 @@ func (o *Ops) SaveAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	case token != "":
 		payload.TriggerToken = "set"
 	}
-	if err := planOpsAudit(ctx, tx, actor, "devsecops.ops_action", "ops_action", id, payload); err != nil {
+	if err := PlanOpsAudit(ctx, tx, actor, "devsecops.ops_action", "ops_action", id, payload); err != nil {
 		return nil, err
 	}
 	return o.actionView(ctx, tx, id)
@@ -411,12 +411,12 @@ func (o *Ops) ApproveSHA(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 	} else if err != nil {
 		return nil, err
 	}
-	note = clip(note, 2000)
+	note = Clip(note, 2000)
 	if err := q.ApproveOpsSHA(ctx, opssql.ApproveOpsSHAParams{ActionID: actionID, Sha: sha, Note: note,
-		ApprovedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)), ApprovedAt: o.s.now()}); err != nil {
+		ApprovedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)), ApprovedAt: o.s.NowUTC()}); err != nil {
 		return nil, err
 	}
-	if err := planOpsAudit(ctx, tx, actor, "devsecops.ops_approve", "ops_action", actionID, opsApprovePayload{SHA: sha, Note: note}); err != nil {
+	if err := PlanOpsAudit(ctx, tx, actor, "devsecops.ops_approve", "ops_action", actionID, opsApprovePayload{SHA: sha, Note: note}); err != nil {
 		return nil, err
 	}
 	return o.actionView(ctx, tx, actionID)
@@ -435,7 +435,7 @@ func (o *Ops) RevokeSHA(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, 
 	if n == 0 {
 		return nil, engine.ErrNotFound
 	}
-	if err := planOpsAudit(ctx, tx, actor, "devsecops.ops_revoke", "ops_action", id, opsRevokePayload{SHA: sha}); err != nil {
+	if err := PlanOpsAudit(ctx, tx, actor, "devsecops.ops_revoke", "ops_action", id, opsRevokePayload{SHA: sha}); err != nil {
 		return nil, err
 	}
 	return o.actionView(ctx, tx, id)
@@ -548,18 +548,18 @@ func (o *Ops) CheckAction(ctx context.Context, run TxRunner, tenantID string, ac
 		case errors.Is(err, ErrOpsFileMissing):
 			res[i] = seen{err: opsFileMissing}
 		case err != nil:
-			res[i] = seen{err: clip(err.Error(), 500)}
+			res[i] = seen{err: Clip(err.Error(), 500)}
 		}
 	}
 	var out *OpsActionView
 	err := run(ctx, false, func(tx pgx.Tx) error {
-		now := o.s.now()
+		now := o.s.NowUTC()
 		for i, sv := range svcs {
 			if err := upsertFileState(ctx, tx, a.ID, sv.ID, res[i].sha, res[i].err, now); err != nil {
 				return err
 			}
 		}
-		if err := planOpsAudit(ctx, tx, actor, "devsecops.ops_check", "ops_action", a.ID, opsCheckPayload{Services: len(svcs)}); err != nil {
+		if err := PlanOpsAudit(ctx, tx, actor, "devsecops.ops_check", "ops_action", a.ID, opsCheckPayload{Services: len(svcs)}); err != nil {
 			return err
 		}
 		var err error
@@ -598,9 +598,9 @@ type OpsScope struct {
 	Apps     []string
 }
 
-// opsTarget è la richiesta risolta sugli oggetti di Regia.
-type opsTarget struct {
-	kind                         string
+// OpsTarget è la richiesta risolta sugli oggetti di Regia.
+type OpsTarget struct {
+	Kind                         string
 	svc                          opsService
 	findingID, cve, pkg          string
 	envID, envName               string
@@ -611,13 +611,13 @@ type opsTarget struct {
 	actionID                     string
 	settings                     OpsSettings
 	tenantID                     string
-	requestID, code, expectedRef string
+	requestID, Code, expectedRef string
 	number                       int
 	action                       *opsAction
 	token                        string
 	// renovate: il compito (check o approve) e, per approve, l'aggiornamento e il suo ramo
 	// (letto dal database, mai dalla richiesta).
-	task, updateID, updateBranch string
+	Task, updateID, UpdateBranch string
 	// branch, commit e pull: il ramo letto dal database, per le azioni che ne hanno uno; version: ciò che gira.
 	branch, commit, version string
 	pull                    int
@@ -641,22 +641,22 @@ func mayRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope OpsScope, 
 }
 
 // resolve trasforma la richiesta in oggetti di Regia e controlla chi può.
-func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope OpsScope, in OpsRequestInput) (*opsTarget, error) {
-	t := &opsTarget{kind: strings.TrimSpace(in.Kind), params: map[string]string{}}
-	if !slices.Contains(OpsKinds, t.kind) {
+func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope OpsScope, in OpsRequestInput) (*OpsTarget, error) {
+	t := &OpsTarget{Kind: strings.TrimSpace(in.Kind), params: map[string]string{}}
+	if !slices.Contains(OpsKinds, t.Kind) {
 		return nil, engine.InvalidValue("kind", "azione non valida (%s)", strings.Join(OpsKinds, ", "))
 	}
 	svcRef := strings.TrimSpace(in.Service)
-	if scope.Supplier && !slices.Contains(opsSupplier, t.kind) { // le altre le muovono il team e la sicurezza
+	if scope.Supplier && !slices.Contains(opsSupplier, t.Kind) { // le altre le muovono il team e la sicurezza
 		return nil, engine.ErrNotFound
 	}
-	if t.kind == OpsRenovate {
+	if t.Kind == OpsRenovate {
 		var err error
 		if svcRef, err = o.resolveRenovate(ctx, tx, t, svcRef, strings.TrimSpace(in.Update)); err != nil {
 			return nil, err
 		}
 	}
-	if t.kind == OpsPrepareFix {
+	if t.Kind == OpsPrepareFix {
 		fid := strings.TrimSpace(in.Finding)
 		if fid == "" {
 			return nil, engine.Required("finding", "indica la vulnerabilità da correggere")
@@ -699,7 +699,7 @@ func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope 
 		return nil, engine.InvalidCode("validation.devsecops.service_archived", "service", "il servizio %s è archiviato: ripristinalo in configurazione per avviare azioni", t.svc.Name)
 	}
 	via, ok, err := mayRun(ctx, tx, actor, scope, t.svc.AppID)
-	if err == nil && slices.Contains(opsGuarded, t.kind) {
+	if err == nil && slices.Contains(opsGuarded, t.Kind) {
 		via, ok, err = mayMerge(ctx, tx, actor, t.svc.AppID)
 	}
 	if err != nil {
@@ -725,14 +725,14 @@ func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope 
 			return nil, err
 		}
 		t.envID, t.envName = e.ID, e.Name
-		st, err := loadSettings(ctx, tx)
+		st, err := LoadSettings(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
-		t.production = e.IsProduction || st.isProduction(t.envName)
+		t.production = e.IsProduction || st.IsProduction(t.envName)
 		t.params["environment"] = t.envID
 	}
-	if t.kind == OpsRemoveEnv {
+	if t.Kind == OpsRemoveEnv {
 		if t.envID == "" {
 			return nil, engine.Required("environment", "indica l'ambiente da spegnere")
 		}
@@ -754,7 +754,7 @@ func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope 
 	for _, k := range keys {
 		// «Prepara la correzione» vale per la CVE e il pacchetto di un servizio, non per la singola riga:
 		// la stessa correzione chiesta da un'altra riga (altro strato, altra versione) non ne avvia una seconda.
-		if t.kind == OpsPrepareFix && k == "finding" {
+		if t.Kind == OpsPrepareFix && k == "finding" {
 			continue
 		}
 		sb.WriteString(k + "=" + t.params[k] + ";")
@@ -778,9 +778,9 @@ func mayMerge(ctx context.Context, tx pgx.Tx, actor engine.Actor, appID *string)
 
 // resolveBranch legge dal database il ramo delle azioni che ne hanno uno: alla pipeline arriva quello, mai il
 // testo della richiesta.
-func (o *Ops) resolveBranch(ctx context.Context, tx pgx.Tx, t *opsTarget, branch, update string) error {
+func (o *Ops) resolveBranch(ctx context.Context, tx pgx.Tx, t *OpsTarget, branch, update string) error {
 	q := opssql.New(tx)
-	switch t.kind {
+	switch t.Kind {
 	case OpsRescan:
 		if branch == "" {
 			return nil
@@ -806,7 +806,7 @@ func (o *Ops) resolveBranch(ctx context.Context, tx pgx.Tx, t *opsTarget, branch
 	default:
 		return nil
 	}
-	br, err := q.BranchForOps(ctx, opssql.BranchForOpsParams{ServiceID: t.svc.ID, Ref: cleanRef(branch)})
+	br, err := q.BranchForOps(ctx, opssql.BranchForOpsParams{ServiceID: t.svc.ID, Ref: CleanRef(branch)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.NotFound("branch", "", "ramo sconosciuto")
 	}
@@ -815,20 +815,20 @@ func (o *Ops) resolveBranch(ctx context.Context, tx pgx.Tx, t *opsTarget, branch
 	}
 	t.branch, t.commit, t.pull = br.Ref, br.Commit, int(br.Pull)
 	state, kind := br.State, br.Kind
-	if !renovateBranchRe.MatchString(t.branch) || strings.Contains(t.branch, "..") {
+	if !RenovateBranchRe.MatchString(t.branch) || strings.Contains(t.branch, "..") {
 		return engine.InvalidCode("validation.devsecops.ops_update_branch", "branch", "il nome del ramo non è valido")
 	}
 	t.params["branch"] = t.branch
 	if state != "open" && state != "draft" {
 		return engine.InvalidCode("validation.devsecops.ops_update_closed", "branch", "il ramo è già unito o chiuso")
 	}
-	if t.kind != OpsCloseUpdate && t.kind != OpsMergeUpdate {
+	if t.Kind != OpsCloseUpdate && t.Kind != OpsMergeUpdate {
 		return nil
 	}
 	if kind != "pull_request" {
 		return engine.InvalidCode("validation.devsecops.ops_no_pull", "branch", "su questo ramo non c'è una pull request aperta")
 	}
-	if t.kind == OpsCloseUpdate {
+	if t.Kind == OpsCloseUpdate {
 		return nil
 	}
 	// Si unisce solo ciò che ha i controlli riusciti sull'ultimo commit che Regia conosce.
@@ -866,9 +866,9 @@ func (o *Ops) Ready(ctx context.Context, tx pgx.Tx, actor engine.Actor) (map[str
 	return out, nil
 }
 
-// renovateBranchRe è il ramo di Renovate come arriva al workflow: prudente, senza spazi né
+// RenovateBranchRe è il ramo di Renovate come arriva al workflow: prudente, senza spazi né
 // caratteri della shell.
-var renovateBranchRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$`)
+var RenovateBranchRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$`)
 
 // resolveRenovate risolve il tipo renovate: senza aggiornamento è «cerca aggiornamenti» sul servizio
 // (che è obbligatorio); con l'aggiornamento è «chiedi la proposta»: deve essere aperto e in attesa
@@ -877,13 +877,13 @@ var renovateBranchRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$`)
 // La regola «mai produzione» riguarda l'ambiente della richiesta, che qui non c'è: un repository
 // infrastrutturale è per natura di produzione, ma chiedere a Renovate di proporre non tocca la
 // produzione (apre al più una pull request, che passa dalle revisioni e dal cancello di rilascio).
-func (o *Ops) resolveRenovate(ctx context.Context, tx pgx.Tx, t *opsTarget, svcRef, updateRef string) (string, error) {
+func (o *Ops) resolveRenovate(ctx context.Context, tx pgx.Tx, t *OpsTarget, svcRef, updateRef string) (string, error) {
 	if updateRef == "" {
 		if svcRef == "" {
 			return "", engine.Required("service", "indica il servizio")
 		}
-		t.task = renovateCheck
-		t.params["task"] = renovateCheck
+		t.Task = RenovateCheck
+		t.params["task"] = RenovateCheck
 		return svcRef, nil
 	}
 	q := opssql.New(tx)
@@ -894,7 +894,7 @@ func (o *Ops) resolveRenovate(ctx context.Context, tx pgx.Tx, t *opsTarget, svcR
 	if err != nil {
 		return "", err
 	}
-	t.updateID, t.updateBranch = u.ID, u.Ref
+	t.updateID, t.UpdateBranch = u.ID, u.Ref
 	svcID, state, closed := u.ServiceID, u.State, u.Closed
 	if svcRef != "" && svcRef != svcID {
 		same, err := q.ServiceNameMatches(ctx, opssql.ServiceNameMatchesParams{ServiceID: svcID, Name: svcRef})
@@ -910,11 +910,11 @@ func (o *Ops) resolveRenovate(ctx context.Context, tx pgx.Tx, t *opsTarget, svcR
 		return "", engine.InvalidCode("validation.devsecops.ops_update_closed", "update", "l'aggiornamento è chiuso")
 	case state != "pending_approval":
 		return "", engine.InvalidCode("validation.devsecops.ops_update_not_pending", "update", "l'aggiornamento non è in attesa di approvazione")
-	case !renovateBranchRe.MatchString(t.updateBranch) || strings.Contains(t.updateBranch, ".."):
+	case !RenovateBranchRe.MatchString(t.UpdateBranch) || strings.Contains(t.UpdateBranch, ".."):
 		return "", engine.InvalidCode("validation.devsecops.ops_update_branch", "update", "il ramo dell'aggiornamento non è valido")
 	}
-	t.task = renovateApprove
-	t.params["task"], t.params["update"] = renovateApprove, t.updateID
+	t.Task = RenovateApprove
+	t.params["task"], t.params["update"] = RenovateApprove, t.updateID
 	return svcID, nil
 }
 
@@ -922,7 +922,7 @@ func (o *Ops) resolveRenovate(ctx context.Context, tx pgx.Tx, t *opsTarget, svcR
 // uguale già in corso: Deduplicated) oppure l'errore: le richieste respinte (produzione,
 // limite, file cambiato) restano salvate e l'errore lo dice.
 func (o *Ops) RequestOperation(ctx context.Context, run TxRunner, tenantID string, actor engine.Actor, scope OpsScope, in OpsRequestInput) (*OpItem, error) {
-	var t *opsTarget
+	var t *OpsTarget
 	var existing *OpItem
 	var rejected error
 	// 1. Registrazione: controlli, idempotenza, limiti.
@@ -932,7 +932,7 @@ func (o *Ops) RequestOperation(ctx context.Context, run TxRunner, tenantID strin
 			return err
 		}
 		t.tenantID = tenantID
-		if t.actionID, err = actionFor(ctx, tx, t.kind, t.svc.Provider); err != nil {
+		if t.actionID, err = actionFor(ctx, tx, t.Kind, t.svc.Provider); err != nil {
 			return err
 		}
 		if t.actionID == "" || t.svc.Repository == "" {
@@ -947,20 +947,20 @@ func (o *Ops) RequestOperation(ctx context.Context, run TxRunner, tenantID strin
 		if len(t.action.Approved) == 0 {
 			return engine.InvalidCode("validation.devsecops.ops_not_approved", "kind", "la sicurezza non ha ancora approvato il file di questa azione")
 		}
-		if err := lock(ctx, tx, "dso/ops/"+t.svc.ID); err != nil {
+		if err := Lock(ctx, tx, "dso/ops/"+t.svc.ID); err != nil {
 			return err
 		}
 		if t.settings, err = loadOpsSettings(ctx, tx); err != nil {
 			return err
 		}
-		now := o.s.now()
+		now := o.s.NowUTC()
 		if t.production {
 			rejected = engine.InvalidCode("validation.devsecops.ops_production", "environment", "la produzione passa solo dal cancello di rilascio")
 			return o.insertRequest(ctx, tx, actor, t, "rejected", "production", "La produzione passa solo dal cancello di rilascio.", now)
 		}
 		// Idempotenza: la stessa richiesta in corso, o riuscita da poco, si restituisce.
 		q := opssql.New(tx)
-		exID, err := q.OpsRequestDuplicate(ctx, opssql.OpsRequestDuplicateParams{ServiceID: t.svc.ID, Kind: t.kind, ParamsKey: t.paramsKey, Now: now,
+		exID, err := q.OpsRequestDuplicate(ctx, opssql.OpsRequestDuplicateParams{ServiceID: t.svc.ID, Kind: t.Kind, ParamsKey: t.paramsKey, Now: now,
 			StaleHours: opsStaleHours, WindowMinutes: int32(t.settings.WindowMinutes)})
 		if err == nil {
 			existing, err = o.item(ctx, tx, exID)
@@ -973,7 +973,7 @@ func (o *Ops) RequestOperation(ctx context.Context, run TxRunner, tenantID strin
 			return err
 		}
 		// Limiti di frequenza: contano le richieste avviate o in corso dell'ultima ora.
-		if err := lock(ctx, tx, "dso/ops-rate"); err != nil {
+		if err := Lock(ctx, tx, "dso/ops-rate"); err != nil {
 			return err
 		}
 		rates, err := q.OpsRequestRates(ctx, opssql.OpsRequestRatesParams{ServiceID: t.svc.ID, Now: now})
@@ -1003,7 +1003,7 @@ func (o *Ops) RequestOperation(ctx context.Context, run TxRunner, tenantID strin
 		return existing, nil
 	}
 	if rejected != nil {
-		return nil, withOperation(rejected, t.code)
+		return nil, withOperation(rejected, t.Code)
 	}
 	// 2. Lo SHA del file e l'avvio, fuori dalla transazione.
 	eng := o.engines[t.action.Engine]
@@ -1013,7 +1013,7 @@ func (o *Ops) RequestOperation(ctx context.Context, run TxRunner, tenantID strin
 	if eng == nil {
 		status, reason, detail = "failed", "engine_error", "Motore non disponibile."
 	} else if s, err := eng.FileSHA(ctx, c); err != nil {
-		status, reason, detail = "failed", "engine_error", "Lettura del file non riuscita: "+clip(err.Error(), 1500)
+		status, reason, detail = "failed", "engine_error", "Lettura del file non riuscita: "+Clip(err.Error(), 1500)
 	} else {
 		sha = strings.ToLower(s)
 		if !slices.Contains(t.action.Approved, sha) {
@@ -1021,22 +1021,22 @@ func (o *Ops) RequestOperation(ctx context.Context, run TxRunner, tenantID strin
 			rejected = engine.InvalidParams("validation.devsecops.ops_sha_changed", "kind", nil, "il file del workflow è cambiato: la sicurezza deve riapprovarlo")
 		} else {
 			c.Token = t.token
-			c.Inputs = opsInputs(t)
+			c.Inputs = OpsInputs(t)
 			if runRes, err = eng.Dispatch(ctx, c); err != nil {
-				status, reason, detail = "failed", "engine_error", "Avvio non riuscito: "+clip(err.Error(), 1500)
+				status, reason, detail = "failed", "engine_error", "Avvio non riuscito: "+Clip(err.Error(), 1500)
 			}
 		}
 	}
 	// 3. L'esito.
 	var out *OpItem
 	err = run(ctx, false, func(tx pgx.Tx) error {
-		now := o.s.now()
+		now := o.s.NowUTC()
 		var fin *time.Time
 		if status != "running" {
 			fin = &now
 		}
 		if err := opssql.New(tx).FinishOpsRequest(ctx, opssql.FinishOpsRequestParams{ID: t.requestID, Status: status, Reason: reason, Detail: detail, Sha: sha,
-			RunID: clip(runRes.ID, 200), RunUrl: sqlval.OptionalString(strings.TrimSpace(cleanURL(runRes.URL))), At: now, FinishedAt: fin}); err != nil {
+			RunID: Clip(runRes.ID, 200), RunUrl: sqlval.OptionalString(strings.TrimSpace(CleanURL(runRes.URL))), At: now, FinishedAt: fin}); err != nil {
 			return err
 		}
 		if sha != "" {
@@ -1044,7 +1044,7 @@ func (o *Ops) RequestOperation(ctx context.Context, run TxRunner, tenantID strin
 				return err
 			}
 		}
-		if err := planOpsAudit(ctx, tx, actor, "devsecops.ops_request", "ops_request", t.requestID, opsRequestPayload{Number: t.number, Kind: t.kind,
+		if err := PlanOpsAudit(ctx, tx, actor, "devsecops.ops_request", "ops_request", t.requestID, OpsRequestPayload{Number: t.number, Kind: t.Kind,
 			Action: t.action.Name, Service: t.svc.Name, Params: t.params, Status: status, Reason: reason, SHA: &sha, Via: t.via}); err != nil {
 			return err
 		}
@@ -1056,7 +1056,7 @@ func (o *Ops) RequestOperation(ctx context.Context, run TxRunner, tenantID strin
 		return nil, err
 	}
 	if rejected != nil {
-		return nil, withOperation(rejected, t.code)
+		return nil, withOperation(rejected, t.Code)
 	}
 	return out, nil
 }
@@ -1075,8 +1075,8 @@ func withOperation(err error, code string) error {
 }
 
 // insertRequest salva la richiesta con il suo numero; le respinte vanno anche nel registro.
-func (o *Ops) insertRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, t *opsTarget, status, reason, detail string, now time.Time) error {
-	if err := lock(ctx, tx, "dso/ops-number"); err != nil {
+func (o *Ops) insertRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, t *OpsTarget, status, reason, detail string, now time.Time) error {
+	if err := Lock(ctx, tx, "dso/ops-number"); err != nil {
 		return err
 	}
 	n, err := opssql.New(tx).NextOpsNumber(ctx)
@@ -1084,8 +1084,8 @@ func (o *Ops) insertRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return err
 	}
 	t.number = int(n)
-	t.requestID, t.code = db.NewID(), fmt.Sprintf("OP-%d", t.number)
-	if t.kind == OpsPrepareFix {
+	t.requestID, t.Code = db.NewID(), fmt.Sprintf("OP-%d", t.number)
+	if t.Kind == OpsPrepareFix {
 		t.expectedRef = fmt.Sprintf("regia/op-%d", t.number)
 	}
 	params, _ := json.Marshal(t.params)
@@ -1094,29 +1094,29 @@ func (o *Ops) insertRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		fin = &now
 	}
 	if err := opssql.New(tx).InsertOpsRequest(ctx, opssql.InsertOpsRequestParams{ID: t.requestID, Number: n, ActionID: sqlval.OptionalString(strings.TrimSpace(t.actionID)),
-		Kind: t.kind, ServiceID: t.svc.ID, ApplicationElementID: t.svc.AppID, FindingID: sqlval.OptionalString(strings.TrimSpace(t.findingID)), Cve: t.cve, Package: t.pkg,
+		Kind: t.Kind, ServiceID: t.svc.ID, ApplicationElementID: t.svc.AppID, FindingID: sqlval.OptionalString(strings.TrimSpace(t.findingID)), Cve: t.cve, Package: t.pkg,
 		EnvironmentID: sqlval.OptionalString(strings.TrimSpace(t.envID)), Environment: t.envName, Params: params, ParamsKey: t.paramsKey, Status: status,
 		Reason: reason, Detail: detail, Engine: t.action.Engine, ExpectedRef: t.expectedRef, RequestedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)),
 		Via: t.via, At: now, FinishedAt: fin, DependencyUpdateID: sqlval.OptionalString(strings.TrimSpace(t.updateID))}); err != nil {
 		return err
 	}
 	if status == "rejected" {
-		return planOpsAudit(ctx, tx, actor, "devsecops.ops_request", "ops_request", t.requestID, opsRequestPayload{Number: t.number, Kind: t.kind,
+		return PlanOpsAudit(ctx, tx, actor, "devsecops.ops_request", "ops_request", t.requestID, OpsRequestPayload{Number: t.number, Kind: t.Kind,
 			Action: t.action.Name, Service: t.svc.Name, Params: t.params, Status: status, Reason: reason, Via: t.via})
 	}
 	return nil
 }
 
-// opsInputs sono gli input del workflow: il codice della richiesta e i dati presi da Regia.
-func opsInputs(t *opsTarget) map[string]string {
-	in := map[string]string{"regia_operation": t.code}
-	if t.kind == OpsPrepareFix {
+// OpsInputs sono gli input del workflow: il codice della richiesta e i dati presi da Regia.
+func OpsInputs(t *OpsTarget) map[string]string {
+	in := map[string]string{"regia_operation": t.Code}
+	if t.Kind == OpsPrepareFix {
 		in["cve"], in["package"], in["fix_branch"] = t.cve, t.pkg, t.expectedRef
 	}
-	if t.kind == OpsRenovate {
-		in["task"] = t.task
-		if t.task == renovateApprove {
-			in["update_branch"] = t.updateBranch
+	if t.Kind == OpsRenovate {
+		in["task"] = t.Task
+		if t.Task == RenovateApprove {
+			in["update_branch"] = t.UpdateBranch
 		}
 	}
 	if t.envName != "" {
@@ -1125,10 +1125,10 @@ func opsInputs(t *opsTarget) map[string]string {
 	if t.branch != "" {
 		in["branch"] = t.branch
 	}
-	if t.kind == OpsRerun || t.kind == OpsMergeUpdate {
+	if t.Kind == OpsRerun || t.Kind == OpsMergeUpdate {
 		in["commit"] = t.commit
 	}
-	if t.pull > 0 && (t.kind == OpsCloseUpdate || t.kind == OpsMergeUpdate) {
+	if t.pull > 0 && (t.Kind == OpsCloseUpdate || t.Kind == OpsMergeUpdate) {
 		in["pull_request"] = strconv.Itoa(t.pull)
 	}
 	if t.version != "" {
@@ -1169,7 +1169,7 @@ func (o *Ops) ReportStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		}
 		return nil, engine.InvalidCode("validation.devsecops.ops_closed", "status", "la richiesta è già chiusa")
 	}
-	now := o.s.now()
+	now := o.s.NowUTC()
 	reason, fin := "", (*time.Time)(nil)
 	if st != "running" {
 		fin = &now
@@ -1177,20 +1177,20 @@ func (o *Ops) ReportStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if st == "failed" {
 		reason = "ci"
 	}
-	if err := q.ReportOpsStatus(ctx, opssql.ReportOpsStatusParams{ID: id, Status: st, Reason: reason, Detail: clip(in.Detail, 2000),
-		RunUrl: sqlval.OptionalString(strings.TrimSpace(cleanURL(in.URL))), At: now, FinishedAt: fin}); err != nil {
+	if err := q.ReportOpsStatus(ctx, opssql.ReportOpsStatusParams{ID: id, Status: st, Reason: reason, Detail: Clip(in.Detail, 2000),
+		RunUrl: sqlval.OptionalString(strings.TrimSpace(CleanURL(in.URL))), At: now, FinishedAt: fin}); err != nil {
 		return nil, err
 	}
-	if err := planOpsAudit(ctx, tx, actor, "devsecops.ops_status", "ops_request", id, opsStatusPayload{Status: st, From: cur}); err != nil {
+	if err := PlanOpsAudit(ctx, tx, actor, "devsecops.ops_status", "ops_request", id, opsStatusPayload{Status: st, From: cur}); err != nil {
 		return nil, err
 	}
 	return o.item(ctx, tx, id)
 }
 
-// linkFixAttempt collega un resoconto del correttore alla richiesta che l'ha avviato: stesso
+// LinkFixAttempt collega un resoconto del correttore alla richiesta che l'ha avviato: stesso
 // servizio e ref (o ramo) uguale a quello passato al correttore. Il contratto del resoconto
 // non cambia. La richiesta si chiude con l'esito del tentativo.
-func linkFixAttempt(ctx context.Context, tx pgx.Tx, serviceID, ref, branch, attemptID, attemptStatus string, at time.Time) error {
+func LinkFixAttempt(ctx context.Context, tx pgx.Tx, serviceID, ref, branch, attemptID, attemptStatus string, at time.Time) error {
 	refs := []string{strings.ToLower(ref)}
 	if b := strings.ToLower(strings.TrimSpace(branch)); b != "" && b != refs[0] {
 		refs = append(refs, b)

@@ -77,7 +77,7 @@ func TestFrasiInglesi(t *testing.T) {
 		"api 1.4.0: " + cveDescr(2, "medium", true) + ".":                                                                                                                                                                            "api 1.4.0: 2 critical, high or medium CVEs with a fix available.",
 		"api 1.4.0: " + cveDescr(3, "critical", false) + " (se ne tollerano 2).":                                                                                                                                                     "api 1.4.0: 3 critical CVEs (2 tolerated).",
 		"api 1.4.0: la correzione FX-3 (rossa, respinta), FX-4 (gialla, aspetta la firma).":                                                                                                                                          "api 1.4.0: the fix FX-3 (red, rejected), FX-4 (yellow, waiting for sign-off).",
-		"Dentro la finestra di rilascio (" + windowText(windowParams{Days: []int{1, 2, 3, 4, 5}, From: "07:00", To: "20:00", Timezone: "Europe/Rome"}) + ").":                                                                        "Inside the release window (Mon–Fri 07:00–20:00, Europe/Rome).",
+		"Dentro la finestra di rilascio (" + windowText(WindowParams{Days: []int{1, 2, 3, 4, 5}, From: "07:00", To: "20:00", Timezone: "Europe/Rome"}) + ").":                                                                        "Inside the release window (Mon–Fri 07:00–20:00, Europe/Rome).",
 		"Fuori dalla finestra di rilascio (lun, gio 07:00–20:00, Europe/Rome): oggi è sab.":                                                                                                                                          "Outside the release window (Mon, Thu 07:00–20:00, Europe/Rome): today is Sat.",
 		"Il change CHG-1 non è noto a Regia e non è collegato a nessuna richiesta. " + (*snChange)(nil).why("CHG-1"):                                                                                                                 "Change CHG-1 is not known to Regia and is not linked to any request. Change CHG-1 is not among those read from ServiceNow: check the number or the connector sync.",
 		"Il change CHG-7 è autorizzato (modello standard: MCS-2, il 12/12/2026).":                                                                                                                                                    "Change CHG-7 is authorized (standard model: MCS-2, on 12/12/2026).",
@@ -108,7 +108,7 @@ func TestRuleChangesInEnglish(t *testing.T) {
 		Classes:  []Class{{Key: "k", Name: "Critiche", Criticality: []string{"Alta", "Media"}, CriticalFunction: "yes", Modes: map[string]string{"a": "block", "c": "warn"}}},
 		Fallback: Class{Key: "z", Name: "Altre"}}
 	var got []string
-	for _, c := range changesIn(i18n.En, DiffPolicy(from, to)) {
+	for _, c := range ChangesIn(i18n.En, DiffPolicy(from, to)) {
 		got = append(got, c.Text)
 	}
 	want := []string{"New check: Segreti", "Check removed: Firma",

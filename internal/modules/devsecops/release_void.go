@@ -57,7 +57,7 @@ func (s *Service) SetReleaseChange(ctx context.Context, tx pgx.Tx, actor engine.
 	if err != nil {
 		return nil, err
 	}
-	if err := lock(ctx, tx, "dso/release-change/"+rel.id); err != nil {
+	if err := Lock(ctx, tx, "dso/release-change/"+rel.id); err != nil {
 		return nil, err
 	}
 	if rel.voided {
@@ -74,11 +74,11 @@ func (s *Service) SetReleaseChange(ctx context.Context, tx pgx.Tx, actor engine.
 	if strings.TrimSpace(in.Change) == "" && strings.TrimSpace(in.Request) == "" {
 		return nil, engine.Required("change", "indica il change da collegare al rilascio")
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	changeID, number, err := s.planChangeOf(ctx, tx, actor, in.Change, in.Request, rel.appID, st)
+	changeID, number, err := s.PlanChangeOf(ctx, tx, actor, in.Change, in.Request, rel.appID, st)
 	if err != nil {
 		return nil, err
 	}
@@ -106,11 +106,11 @@ func (s *Service) SetReleaseChange(ctx context.Context, tx pgx.Tx, actor engine.
 		return nil, err
 	}
 	// Il rilascio ora c'è: l'elemento del change annota l'origine e, se è in produzione, il change va avanti.
-	if err := s.eng.Emit(ctx, tx, EventChange, changeID); err != nil {
+	if err := s.Eng.Emit(ctx, tx, EventChange, changeID); err != nil {
 		return nil, err
 	}
 	if rel.production {
-		if err := s.eng.Emit(ctx, tx, EventChangeInProduction, changeID); err != nil {
+		if err := s.Eng.Emit(ctx, tx, EventChangeInProduction, changeID); err != nil {
 			return nil, err
 		}
 	}
@@ -134,7 +134,7 @@ func (s *Service) VoidRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	if err := lock(ctx, tx, "dso/rel/"+rel.serviceID); err != nil {
+	if err := Lock(ctx, tx, "dso/rel/"+rel.serviceID); err != nil {
 		return nil, err
 	}
 	if !rel.manual {
@@ -163,11 +163,11 @@ func (s *Service) VoidRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err == nil {
 		planID = &reopened
 	}
-	if err := s.refreshFindings(ctx, tx, rel.serviceID); err != nil {
+	if err := s.RefreshFindings(ctx, tx, rel.serviceID); err != nil {
 		return nil, err
 	}
 	if err := releaseAuditPayload(ctx, tx, actor, "devsecops.release.void", "release", rel.id,
-		releaseVoidAudit{Plan: sqlval.Deref(planID), Version: rel.version, Environment: rel.env, Change: number, Reason: reason}); err != nil {
+		ReleaseVoidAudit{Plan: sqlval.Deref(planID), Version: rel.version, Environment: rel.env, Change: number, Reason: reason}); err != nil {
 		return nil, err
 	}
 	if planID != nil {
@@ -208,7 +208,7 @@ type assetReleaseChangeAudit struct {
 	To    string `json:"to"`
 }
 
-type assetReleaseSaveAudit struct {
+type AssetReleaseSaveAudit struct {
 	Asset       string  `json:"asset"`
 	Change      string  `json:"change"`
 	Environment string  `json:"environment"`
@@ -224,7 +224,7 @@ type assetReleaseCancelAudit struct {
 	Plans  int    `json:"plans"`
 }
 
-type certificationAudit struct {
+type CertificationAudit struct {
 	Change   string `json:"change"`
 	Version  int    `json:"version"`
 	SHA256   string `json:"sha256"`
@@ -232,7 +232,7 @@ type certificationAudit struct {
 	Items    int    `json:"items"`
 }
 
-type releaseManualAudit struct {
+type ReleaseManualAudit struct {
 	Plan        string    `json:"plan"`
 	Service     string    `json:"service"`
 	Version     string    `json:"version"`
@@ -258,7 +258,7 @@ type releaseChangeAudit struct {
 	Environment string `json:"environment"`
 }
 
-type releaseVoidAudit struct {
+type ReleaseVoidAudit struct {
 	Plan        string `json:"plan"`
 	Version     string `json:"version"`
 	Environment string `json:"environment"`

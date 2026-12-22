@@ -76,7 +76,7 @@ func (s *Service) ApplicationContext(ctx context.Context, tx pgx.Tx, actor engin
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	id, _, _, typ, err := elementRef(ctx, tx, ref)
+	id, _, _, typ, err := ElementRef(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +120,7 @@ func (s *Service) ApplicationContext(ctx context.Context, tx pgx.Tx, actor engin
 			return nil, err
 		}
 		// Testuale: la sottoquery dei deploy in corso è un frammento condiviso (envRunningSQL).
-		prod, err := tx.Query(ctx, `with run as (`+envRunningSQL("d.service_id in (select id from application_release_services where archived_at is null and application_element_id = $1)")+`)
+		prod, err := tx.Query(ctx, `with run as (`+EnvRunningSQL("d.service_id in (select id from application_release_services where archived_at is null and application_element_id = $1)")+`)
 			select sv.name, run.name, run.version, run.started_at from run
 			join application_release_services sv on sv.id = run.service_id where run.is_production
 			order by run.ordinal, sv.name`, id)
@@ -139,8 +139,8 @@ func (s *Service) ApplicationContext(ctx context.Context, tx pgx.Tx, actor engin
 	}
 
 	// Testuale: i conteggi per gravità e le fasi aperte sono frammenti condivisi (countSev, openStages).
-	err = tx.QueryRow(ctx, `select `+countSev("critical", "")+`, `+countSev("high", "")+` from findings f
-		where f.application_element_id = $1 and f.category = 'vulnerability' and f.severity in ('critical', 'high') and f.status not in ('accepted', 'false_positive') and f.stage in `+openStages+findingNotArchived, id).
+	err = tx.QueryRow(ctx, `select `+CountSev("critical", "")+`, `+CountSev("high", "")+` from findings f
+		where f.application_element_id = $1 and f.category = 'vulnerability' and f.severity in ('critical', 'high') and f.status not in ('accepted', 'false_positive') and f.stage in `+OpenStages+FindingNotArchived, id).
 		Scan(&out.Vulns.Critical, &out.Vulns.High)
 	return out, err
 }

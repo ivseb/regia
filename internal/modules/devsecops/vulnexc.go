@@ -39,7 +39,7 @@ func (s *Service) UseApprovals(ap *approval.Service) {
 	if ap == nil {
 		return
 	}
-	s.ap = ap
+	s.Ap = ap
 	ap.OnClose(SubjectVulnException, s.closeException)
 	ap.SeparateRequester(SubjectVulnException)
 }
@@ -145,7 +145,7 @@ func (s *Service) scanExceptions(ctx context.Context, tx pgx.Tx, where, order st
 	if err != nil {
 		return nil, err
 	}
-	today := s.today()
+	today := s.Today()
 	type row struct {
 		v   ExceptionView
 		req *string
@@ -194,8 +194,8 @@ func waitingFor(ctx context.Context, tx pgx.Tx, requestID string) ([]string, err
 	return vulnsql.New(tx).ExceptionWaiting(ctx, requestID)
 }
 
-func (s *Service) today() time.Time {
-	n := s.now()
+func (s *Service) Today() time.Time {
+	n := s.NowUTC()
 	return time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, time.UTC)
 }
 
@@ -208,10 +208,10 @@ func (s *Service) ListExceptions(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if status != "" {
 		where, args = "where x.status = $1", []any{status}
 	}
-	if err := page.count(ctx, tx, exceptionFrom+" "+where, args...); err != nil {
+	if err := page.Count(ctx, tx, exceptionFrom+" "+where, args...); err != nil {
 		return nil, err
 	}
-	out, err := s.scanExceptions(ctx, tx, where, "order by x.number desc,x.id"+page.window(" limit 300"), args...)
+	out, err := s.scanExceptions(ctx, tx, where, "order by x.number desc,x.id"+page.Window(" limit 300"), args...)
 	if out == nil {
 		out = []ExceptionView{}
 	}
@@ -239,10 +239,10 @@ func (s *Service) ListTeamExceptions(ctx context.Context, tx pgx.Tx, memberID, s
 	}
 	// Solo le applicazioni che può vedere: la riservatezza vale comunque.
 	where += " and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))"
-	if err := page.count(ctx, tx, exceptionFrom+" "+where, args...); err != nil {
+	if err := page.Count(ctx, tx, exceptionFrom+" "+where, args...); err != nil {
 		return nil, err
 	}
-	list, err := s.scanExceptions(ctx, tx, where, "order by x.number desc,x.id"+page.window(" limit 300"), args...)
+	list, err := s.scanExceptions(ctx, tx, where, "order by x.number desc,x.id"+page.Window(" limit 300"), args...)
 	if list != nil {
 		out = list
 	}
@@ -261,7 +261,7 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 	if !CanAct(actor) {
 		return nil, engine.ErrForbidden
 	}
-	if s.ap == nil {
+	if s.Ap == nil {
 		return nil, engine.InvalidCode("validation.devsecops.approval_unavailable", "approval", "motore delle approvazioni non disponibile")
 	}
 	ids := dedupe(in.IDs)
@@ -271,11 +271,11 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 	if len(ids) > maxBulk {
 		return nil, engine.InvalidParams("validation.devsecops.vuln_bulk_limit", "ids", map[string]any{"max": maxBulk}, "al massimo %d vulnerabilità per volta", maxBulk)
 	}
-	reason := clip(in.Reason, 4000)
+	reason := Clip(in.Reason, 4000)
 	if reason == "" {
 		return nil, engine.Required("reason", "spiega perché la vulnerabilità si accetta")
 	}
-	pol, err := loadVulnPolicy(ctx, tx)
+	pol, err := LoadVulnPolicy(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -283,7 +283,7 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 	if err != nil {
 		return nil, engine.Required("until", "indica fino a quando vale l'eccezione (AAAA-MM-GG)")
 	}
-	today := s.today()
+	today := s.Today()
 	if !until.After(today) {
 		return nil, engine.InvalidCode("validation.devsecops.exception_until_past", "until", "la scadenza dell'eccezione deve essere futura")
 	}
@@ -300,13 +300,13 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 	}
 	riskID := ""
 	if r := strings.TrimSpace(in.Risk); r != "" {
-		id, _, _, typ, err := elementRef(ctx, tx, r)
+		id, _, _, typ, err := ElementRef(ctx, tx, r)
 		if err != nil || typ != "risk" {
 			return nil, engine.NotFound("risk", "", "rischio inesistente: %s", r)
 		}
 		riskID = id
 	}
-	if err := lock(ctx, tx, "dso/vulnexc"); err != nil {
+	if err := Lock(ctx, tx, "dso/vulnexc"); err != nil {
 		return nil, err
 	}
 	fs, err := lockExceptionFindings(ctx, tx, ids)
@@ -378,8 +378,8 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 			classID = &class.ID
 		}
 		if err := q.InsertException(ctx, vulnsql.InsertExceptionParams{ID: excID, Number: number, ApplicationID: appID, Reason: reason,
-			Compensating: clip(in.Compensating, 4000), Until: until, RiskScore: int32(score), RiskElementID: sqlval.OptionalString(riskID),
-			RequestedBy: sqlval.OptionalString(actor.MemberID), RequestedAt: s.now(), Kind: kind, WaiverClassID: classID}); err != nil {
+			Compensating: Clip(in.Compensating, 4000), Until: until, RiskScore: int32(score), RiskElementID: sqlval.OptionalString(riskID),
+			RequestedBy: sqlval.OptionalString(actor.MemberID), RequestedAt: s.NowUTC(), Kind: kind, WaiverClassID: classID}); err != nil {
 			return nil, err
 		}
 		if err := insertSteps(ctx, tx, excID, steps); err != nil {
@@ -395,7 +395,7 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 		if err := q.TakeFindingsForException(ctx, vulnsql.TakeFindingsForExceptionParams{ExceptionID: excID, FindingIds: fids}); err != nil {
 			return nil, err
 		}
-		el, err := s.eng.Get(ctx, tx, asReader(actor.MemberID), appID)
+		el, err := s.Eng.Get(ctx, tx, asReader(actor.MemberID), appID)
 		if err != nil {
 			return nil, err
 		}
@@ -404,7 +404,7 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 			label = "Piano di rimedio"
 		}
 		cs := s.caseOf(ctx, tx, appID, kind, worst, 0)
-		reqID, err := s.ap.OpenSubjectWith(ctx, tx, actor, el, SubjectVulnException, PolicyVulnException, label, approval.Facts{Risk: &score, Extra: cs.Extra(class)})
+		reqID, err := s.Ap.OpenSubjectWith(ctx, tx, actor, el, SubjectVulnException, PolicyVulnException, label, approval.Facts{Risk: &score, Extra: cs.Extra(class)})
 		if err != nil {
 			return nil, err
 		}
@@ -414,9 +414,9 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 		if err := q.SetExceptionApproval(ctx, vulnsql.SetExceptionApprovalParams{ID: excID, ApprovalRequestID: reqID}); err != nil {
 			return nil, err
 		}
-		requestedAt := s.now()
+		requestedAt := s.NowUTC()
 		if err := q.InsertExceptionRequestedEvents(ctx, vulnsql.InsertExceptionRequestedEventsParams{FindingIds: fids, At: requestedAt,
-			ActorID: sqlval.OptionalString(actor.MemberID), Note: "EV-" + fmt.Sprint(number) + ": " + clip(reason, 300)}); err != nil {
+			ActorID: sqlval.OptionalString(actor.MemberID), Note: "EV-" + fmt.Sprint(number) + ": " + Clip(reason, 300)}); err != nil {
 			return nil, err
 		}
 		if riskID != "" {
@@ -462,7 +462,7 @@ func (s *Service) SetExceptionRisk(ctx context.Context, tx pgx.Tx, actor engine.
 	appID := exc.ApplicationID
 	riskID := ""
 	if ref = strings.TrimSpace(ref); ref != "" {
-		rid, _, _, typ, err := elementRef(ctx, tx, ref)
+		rid, _, _, typ, err := ElementRef(ctx, tx, ref)
 		if err != nil || typ != "risk" {
 			return nil, engine.NotFound("risk", "", "rischio inesistente: %s", ref)
 		}
@@ -500,7 +500,7 @@ func (s *Service) RevokeException(ctx context.Context, tx pgx.Tx, actor engine.A
 	if exc.Status != "pending" && exc.Status != "approved" {
 		return nil, engine.InvalidCode("validation.devsecops.exception_closed", "status", "l'eccezione è già conclusa")
 	}
-	if err := s.endException(ctx, tx, actor, id, "revoked", clip(comment, 1000)); err != nil {
+	if err := s.endException(ctx, tx, actor, id, "revoked", Clip(comment, 1000)); err != nil {
 		return nil, err
 	}
 	v, err := s.exceptionsByID(ctx, tx, []string{id})
@@ -514,7 +514,7 @@ func (s *Service) RevokeException(ctx context.Context, tx pgx.Tx, actor engine.A
 // corso, rimette le vulnerabilità da correggere e ne riallinea la presenza nei report.
 func (s *Service) endException(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, status, note string) error {
 	q := vulnsql.New(tx)
-	closedAt := s.now()
+	closedAt := s.NowUTC()
 	reqID, err := q.EndException(ctx, vulnsql.EndExceptionParams{ID: id, Status: status, ClosedAt: &closedAt})
 	if err != nil {
 		return err
@@ -534,13 +534,13 @@ func (s *Service) endException(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 	}
 	kind := "exception_" + status
-	svcs, err := q.ReleaseExceptionFindings(ctx, vulnsql.ReleaseExceptionFindingsParams{ExceptionID: id, At: s.now(),
+	svcs, err := q.ReleaseExceptionFindings(ctx, vulnsql.ReleaseExceptionFindingsParams{ExceptionID: id, At: s.NowUTC(),
 		ActorID: sqlval.OptionalString(actor.MemberID), Kind: kind, Note: note})
 	if err != nil {
 		return err
 	}
 	for _, sv := range svcs {
-		if err := s.refreshFindings(ctx, tx, sv); err != nil {
+		if err := s.RefreshFindings(ctx, tx, sv); err != nil {
 			return err
 		}
 	}
@@ -565,7 +565,7 @@ func (s *Service) closeException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if exc.RequestedBy != nil {
 		members = append(members, *exc.RequestedBy)
 	}
-	now := s.now()
+	now := s.NowUTC()
 	switch outcome {
 	case "approved", "approved_with_conditions":
 		if err := q.ApproveException(ctx, vulnsql.ApproveExceptionParams{ID: id, DecidedAt: &now}); err != nil {
@@ -587,24 +587,24 @@ func (s *Service) closeException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		if err := vulnAudit(ctx, tx, actor, "devsecops.vuln_exception_approved", "vuln_exception", id, vulnExceptionDecisionAudit{Number: number}); err != nil {
 			return err
 		}
-		return s.notifyVuln(ctx, tx, appID, actor.MemberID, members, nil, vulnExceptionNotice{Event: "vuln_exception_approved", Exception: key, Until: until.Format("02/01/2006")})
+		return s.NotifyVuln(ctx, tx, appID, actor.MemberID, members, nil, vulnExceptionNotice{Event: "vuln_exception_approved", Exception: key, Until: until.Format("02/01/2006")})
 	default:
 		if err := q.RejectException(ctx, vulnsql.RejectExceptionParams{ID: id, DecidedAt: &now}); err != nil {
 			return err
 		}
 		if err := q.RejectExceptionFindings(ctx, vulnsql.RejectExceptionFindingsParams{ExceptionID: id, At: now,
-			ActorID: sqlval.OptionalString(actor.MemberID), Note: clip(key+": "+comment, 500)}); err != nil {
+			ActorID: sqlval.OptionalString(actor.MemberID), Note: Clip(key+": "+comment, 500)}); err != nil {
 			return err
 		}
 		if err := vulnAudit(ctx, tx, actor, "devsecops.vuln_exception_rejected", "vuln_exception", id, vulnExceptionDecisionAudit{Number: number, Outcome: &outcome}); err != nil {
 			return err
 		}
-		return s.notifyVuln(ctx, tx, appID, actor.MemberID, members, nil, vulnExceptionNotice{Event: "vuln_exception_rejected", Exception: key})
+		return s.NotifyVuln(ctx, tx, appID, actor.MemberID, members, nil, vulnExceptionNotice{Event: "vuln_exception_rejected", Exception: key})
 	}
 }
 
-// notifyVuln manda una notifica sull'applicazione ai membri e ai gruppi indicati.
-func (s *Service) notifyVuln(ctx context.Context, tx pgx.Tx, appID, actorID string, members, groups []string, payload any) error {
+// NotifyVuln manda una notifica sull'applicazione ai membri e ai gruppi indicati.
+func (s *Service) NotifyVuln(ctx context.Context, tx pgx.Tx, appID, actorID string, members, groups []string, payload any) error {
 	if len(members) == 0 && len(groups) == 0 {
 		return nil
 	}
@@ -615,7 +615,7 @@ func (s *Service) notifyVuln(ctx context.Context, tx pgx.Tx, appID, actorID stri
 // ExpireExceptions chiude le eccezioni scadute e avvisa di quelle che stanno per scadere.
 // Restituisce quante ne ha chiuse e quanti avvisi ha mandato.
 func (s *Service) ExpireExceptions(ctx context.Context, tx pgx.Tx, pol VulnPolicy) (expired, notices int, err error) {
-	today := s.today()
+	today := s.Today()
 	q := vulnsql.New(tx)
 	ids, err := q.LapsedExceptionIDs(ctx, today)
 	if err != nil {
@@ -639,7 +639,7 @@ func (s *Service) ExpireExceptions(ctx context.Context, tx pgx.Tx, pol VulnPolic
 		if err != nil {
 			return expired, notices, err
 		}
-		if err := s.notifyVuln(ctx, tx, appID, "", append(members, lead...), nil, vulnExceptionNotice{Event: "vuln_exception_expired", Exception: key}); err != nil {
+		if err := s.NotifyVuln(ctx, tx, appID, "", append(members, lead...), nil, vulnExceptionNotice{Event: "vuln_exception_expired", Exception: key}); err != nil {
 			return expired, notices, err
 		}
 		expired++
@@ -650,7 +650,7 @@ func (s *Service) ExpireExceptions(ctx context.Context, tx pgx.Tx, pol VulnPolic
 			return expired, notices, err
 		}
 		for _, d := range dues {
-			sentAt := s.now()
+			sentAt := s.NowUTC()
 			if err := q.MarkExceptionNoticeSent(ctx, vulnsql.MarkExceptionNoticeSentParams{ID: d.ID, NoticeSentAt: &sentAt}); err != nil {
 				return expired, notices, err
 			}
@@ -662,7 +662,7 @@ func (s *Service) ExpireExceptions(ctx context.Context, tx pgx.Tx, pol VulnPolic
 			if err != nil {
 				return expired, notices, err
 			}
-			if err := s.notifyVuln(ctx, tx, d.ApplicationID, "", append(members, lead...), nil, vulnExceptionNotice{Event: "vuln_exception_expiring",
+			if err := s.NotifyVuln(ctx, tx, d.ApplicationID, "", append(members, lead...), nil, vulnExceptionNotice{Event: "vuln_exception_expiring",
 				Exception: fmt.Sprintf("EV-%d", d.Number), Until: d.Until.Format("02/01/2006")}); err != nil {
 				return expired, notices, err
 			}

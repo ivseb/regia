@@ -43,17 +43,17 @@ type EvidenceMapItem struct {
 }
 
 type controlMap struct {
-	key       string
+	Key       string
 	validDays *int
 }
 
-// sysGRC è l'attore con cui si registrano le evidenze automatiche: la pipeline ha solo i
+// SysGRC è l'attore con cui si registrano le evidenze automatiche: la pipeline ha solo i
 // permessi di invio, ma la mappatura l'ha decisa chi configura.
-func sysGRC(actor engine.Actor) engine.Actor {
+func SysGRC(actor engine.Actor) engine.Actor {
 	return engine.Actor{AccountID: actor.AccountID, MemberID: actor.MemberID, IP: actor.IP, Permissions: []string{"*"}}
 }
 
-func (s *Service) mapped(ctx context.Context, tx pgx.Tx, sources []string, production bool) (map[string][]controlMap, error) {
+func (s *Service) Mapped(ctx context.Context, tx pgx.Tx, sources []string, production bool) (map[string][]controlMap, error) {
 	out := map[string][]controlMap{}
 	if len(sources) == 0 {
 		return out, nil
@@ -81,8 +81,8 @@ func (s *Service) recordEvidence(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		if m.validDays != nil {
 			d = *m.validDays
 		}
-		if !slices.Contains(groups[d], m.key) {
-			groups[d] = append(groups[d], m.key)
+		if !slices.Contains(groups[d], m.Key) {
+			groups[d] = append(groups[d], m.Key)
 		}
 	}
 	days := make([]int, 0, len(groups))
@@ -100,7 +100,7 @@ func (s *Service) recordEvidence(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		if len(in.ExternalRef) > 200 {
 			in.ExternalRef = in.ExternalRef[:200]
 		}
-		_, err := s.grc.RecordAutomatic(ctx, tx, sysGRC(actor), in)
+		_, err := s.GRC.RecordAutomatic(ctx, tx, SysGRC(actor), in)
 		var ve *engine.ValidationError
 		if err != nil && !errors.As(err, &ve) {
 			return err
@@ -109,19 +109,19 @@ func (s *Service) recordEvidence(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return nil
 }
 
-// releaseEvidence: i controlli block superati di un rilascio diventano evidenze dei controlli
+// ReleaseEvidence: i controlli block superati di un rilascio diventano evidenze dei controlli
 // GRC mappati. Un'evidenza per rilascio e durata di validità; ripetere l'invio non la duplica.
-func (s *Service) releaseEvidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, appID, releaseID, service, version, env string, production bool,
+func (s *Service) ReleaseEvidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, appID, releaseID, service, version, env string, production bool,
 	checks []contract.CheckResult, at time.Time, releaseURL, change string) ([]string, error) {
-	if s.grc == nil || appID == "" {
+	if s.GRC == nil || appID == "" {
 		return nil, nil
 	}
-	passed := blockPassed(checks)
+	passed := BlockPassed(checks)
 	sources := make([]string, len(passed))
 	for i, n := range passed {
 		sources[i] = "check:" + strings.ToLower(n)
 	}
-	m, err := s.mapped(ctx, tx, sources, production)
+	m, err := s.Mapped(ctx, tx, sources, production)
 	if err != nil || len(m) == 0 {
 		return nil, err
 	}
@@ -135,8 +135,8 @@ func (s *Service) releaseEvidence(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 	}
 	for _, c := range all {
-		if !slices.Contains(keys, c.key) {
-			keys = append(keys, c.key)
+		if !slices.Contains(keys, c.Key) {
+			keys = append(keys, c.Key)
 		}
 	}
 	appKey, err := s.appKey(ctx, tx, appID)
@@ -155,22 +155,22 @@ func (s *Service) releaseEvidence(ctx context.Context, tx pgx.Tx, actor engine.A
 		summary += " Change " + change + "."
 	}
 	title := fmt.Sprintf("Rilascio %s %s %s: controlli superati", service, version, where)
-	if err := s.recordEvidence(ctx, tx, actor, CollectorRelease, ref, title, summary, cleanURL(releaseURL), appKey, at, all); err != nil {
+	if err := s.recordEvidence(ctx, tx, actor, CollectorRelease, ref, title, summary, CleanURL(releaseURL), appKey, at, all); err != nil {
 		return nil, err
 	}
 	return keys, nil
 }
 
 // gateEvidence: una decisione di gate superata è un'evidenza dei controlli mappati su "gate".
-func (s *Service) gateEvidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, g *gateCtx, out *GateOutcome) error {
-	if s.grc == nil {
+func (s *Service) gateEvidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, g *GateCtx, out *GateOutcome) error {
+	if s.GRC == nil {
 		return nil
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return err
 	}
-	m, err := s.mapped(ctx, tx, []string{sourceGate}, st.isProduction(g.env))
+	m, err := s.Mapped(ctx, tx, []string{sourceGate}, st.IsProduction(g.env))
 	if err != nil || len(m[sourceGate]) == 0 {
 		return err
 	}
@@ -214,7 +214,7 @@ type ControlOption struct {
 }
 
 func (s *Service) evidenceConfig(ctx context.Context, tx pgx.Tx) (*EvidenceConfig, error) {
-	cfg := &EvidenceConfig{Items: []EvidenceMapItem{}, Controls: []ControlOption{}, CheckNames: []string{}, Enabled: s.grc != nil}
+	cfg := &EvidenceConfig{Items: []EvidenceMapItem{}, Controls: []ControlOption{}, CheckNames: []string{}, Enabled: s.GRC != nil}
 	q := gatesql.New(tx)
 	items, err := q.EvidenceMapItems(ctx)
 	if err != nil {
@@ -258,7 +258,7 @@ func (s *Service) SaveEvidenceMap(ctx context.Context, tx pgx.Tx, actor engine.A
 				return nil, engine.InvalidValue("items", "riga %d: nome del controllo non valido", i+1)
 			}
 			src = "check:" + name
-		} else if src != sourceGate && src != sourceCertification && src != sourceTests {
+		} else if src != sourceGate && src != SourceCertification && src != SourceTests {
 			return nil, engine.InvalidParams("validation.devsecops.evidence_source", "items", map[string]any{"row": i + 1}, "riga %d: la sorgente è un controllo della pipeline, la decisione di gate, la certificazione o i test", i+1)
 		}
 		if it.ValidDays != nil && (*it.ValidDays < 1 || *it.ValidDays > 3650) {

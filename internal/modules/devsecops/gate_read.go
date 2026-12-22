@@ -14,7 +14,7 @@ import (
 
 // GatePolicyOf è la politica di un ambiente (o di "*"); nil se non c'è.
 func (s *Service) GatePolicyOf(ctx context.Context, tx pgx.Tx, env string) (*GatePolicy, error) {
-	ps, err := loadPolicies(ctx, tx)
+	ps, err := LoadPolicies(ctx, tx)
 	if err != nil {
 		return nil, err
 	}

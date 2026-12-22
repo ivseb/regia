@@ -46,10 +46,10 @@ const (
 // CampaignStates sono gli stati nell'ordine in cui si mostrano.
 var CampaignStates = []string{TargetLate, TargetTodo, TargetUpstream, TargetInProgress, TargetReady, TargetReleased, TargetNotAffected, TargetException}
 
-func strategyRank(s string) int { return slices.Index(fixStrategies, s) }
+func strategyRank(s string) int { return slices.Index(FixStrategies, s) }
 
 // RecipeStrategies sono le strade di una ricetta, dalla più leggera alla più invasiva.
-func RecipeStrategies() []string { return slices.Clone(fixStrategies) }
+func RecipeStrategies() []string { return slices.Clone(FixStrategies) }
 
 // ---------------------------------------------------------------------------
 // Ricette
@@ -100,12 +100,12 @@ func (s *Service) ListRecipes(ctx context.Context, tx pgx.Tx, actor engine.Actor
 }
 
 func (in *RecipeInput) clean() error {
-	in.Package, in.SafeVersion, in.Parent, in.Notes = clip(in.Package, 300), clip(in.SafeVersion, 120), clip(in.Parent, 300), clip(in.Notes, 4000)
+	in.Package, in.SafeVersion, in.Parent, in.Notes = Clip(in.Package, 300), Clip(in.SafeVersion, 120), Clip(in.Parent, 300), Clip(in.Notes, 4000)
 	in.Strategy = strings.ToLower(strings.TrimSpace(in.Strategy))
 	if in.Package == "" {
 		return engine.Required("recipe.package", "indica il pacchetto da correggere")
 	}
-	if !slices.Contains(fixStrategies, in.Strategy) {
+	if !slices.Contains(FixStrategies, in.Strategy) {
 		return engine.InvalidCode("validation.devsecops.recipe_strategy", "recipe.strategy",
 			"strada non valida (lockfile, direct, parent, major, override, base_image, os_packages, remove)")
 	}
@@ -123,9 +123,9 @@ func (s *Service) SaveRecipe(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := in.clean(); err != nil {
 		return nil, err
 	}
-	now := s.now()
+	now := s.NowUTC()
 	if id == "" {
-		if err := lock(ctx, tx, "dso/recipe-number"); err != nil {
+		if err := Lock(ctx, tx, "dso/recipe-number"); err != nil {
 			return nil, err
 		}
 		id = db.NewID()
@@ -148,7 +148,7 @@ func (s *Service) SaveRecipe(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	r := recipeFromRow(remedysql.RecipeByIDRow(row))
-	if err := remedyAudit(ctx, tx, actor, "devsecops.recipe_save", "vuln_recipe", r.ID, recipeSaveAudit{Number: r.Number, Package: r.Package,
+	if err := remedyAudit(ctx, tx, actor, "devsecops.recipe_save", "vuln_recipe", r.ID, RecipeSaveAudit{Number: r.Number, Package: r.Package,
 		Strategy: r.Strategy, SafeVersion: r.SafeVersion, Parent: r.Parent}); err != nil {
 		return nil, err
 	}
@@ -309,7 +309,7 @@ var fixStatusRank = map[string]int{"proposed": 1, "ready": 2, "merged": 3, "rele
 
 // computeTargets calcola i bersagli e il riepilogo di una campagna.
 func (s *Service) computeTargets(ctx context.Context, tx pgx.Tx, actor engine.Actor, c *CampaignItem, recipe *Recipe) ([]CampaignTarget, *UpstreamView, error) {
-	now := s.now()
+	now := s.NowUTC()
 	finds, err := loadCampaignFindings(ctx, tx, c.CVE, c.Package, c.CreatedAt)
 	if err != nil {
 		return nil, nil, err
@@ -323,7 +323,7 @@ func (s *Service) computeTargets(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 		bySvc[f.service] = append(bySvc[f.service], f)
 		findIDs = append(findIDs, f.id)
-		if sevRank[f.severity] > sevRank[c.Severity] {
+		if SevRank[f.severity] > SevRank[c.Severity] {
 			c.Severity = f.severity
 		}
 	}
@@ -363,7 +363,7 @@ func (s *Service) computeTargets(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, nil, err
 	}
-	led, err := ledApps(ctx, tx, actor)
+	led, err := LedApps(ctx, tx, actor)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -515,7 +515,7 @@ func (s *Service) ListCampaigns(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		fl.Page.Total = int(total)
 		// window porta limite e posizione della pagina entro i valori ammessi.
-		fl.Page.window("")
+		fl.Page.Window("")
 		limit, offset = int64(fl.Page.Limit), int64(fl.Page.Offset)
 	}
 	rows, err := q.ListCampaigns(ctx, remedysql.ListCampaignsParams{Status: status, Cve: cve, RowLimit: limit, RowOffset: offset})
@@ -540,7 +540,7 @@ func (s *Service) ListCampaigns(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return nil, err
 		}
 		c.Summary = summarizeTargets(targets)
-		c.Overdue = c.Status == "open" && s.now().After(c.DueAt) && !c.Summary.Complete
+		c.Overdue = c.Status == "open" && s.NowUTC().After(c.DueAt) && !c.Summary.Complete
 		out = append(out, c)
 	}
 	return out, nil
@@ -567,7 +567,7 @@ func (s *Service) CampaignDetail(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	c.Summary = summarizeTargets(targets)
-	c.Overdue = c.Status == "open" && s.now().After(c.DueAt) && !c.Summary.Complete
+	c.Overdue = c.Status == "open" && s.NowUTC().After(c.DueAt) && !c.Summary.Complete
 	return &CampaignDetail{CampaignItem: c, Targets: targets, UpstreamInfo: up, CanManage: CanSecure(actor)}, nil
 }
 
@@ -607,18 +607,18 @@ func (s *Service) OpenCampaign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, engine.ErrForbidden
 	}
 	cve := strings.ToUpper(strings.TrimSpace(in.CVE))
-	pkg := clip(in.Package, 300)
+	pkg := Clip(in.Package, 300)
 	if cve == "" && pkg == "" {
 		return nil, engine.InvalidCode("validation.devsecops.campaign_subject", "cve", "indica la CVE o il pacchetto vulnerabile")
 	}
-	if cve != "" && !cveRe.MatchString(cve) {
+	if cve != "" && !CveRe.MatchString(cve) {
 		return nil, engine.InvalidCode("validation.devsecops.vex_cve", "cve", "identificativo non valido (es. CVE-2024-3094 o GHSA-…)")
 	}
-	title := clip(in.Title, 200)
+	title := Clip(in.Title, 200)
 	if title == "" {
 		title = strings.TrimSpace(cve + " " + pkg)
 	}
-	now := s.now()
+	now := s.NowUTC()
 	finds, err := loadCampaignFindings(ctx, tx, cve, pkg, now)
 	if err != nil {
 		return nil, err
@@ -681,13 +681,13 @@ func (s *Service) OpenCampaign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		upID = &si.ID
 	}
-	if err := lock(ctx, tx, "dso/campaign-number"); err != nil {
+	if err := Lock(ctx, tx, "dso/campaign-number"); err != nil {
 		return nil, err
 	}
 	id := db.NewID()
 	number, err := remedysql.New(tx).InsertCampaign(ctx, remedysql.InsertCampaignParams{ID: id, Title: title, Cve: cve, Package: pkg, RecipeID: recipeID, DueAt: due,
 		ReferenceAt: &ref.At, ReferenceDueAt: &ref.DueAt, ReferenceRule: &ref.Rule, OwnerID: sqlval.OptionalString(owner), UpstreamServiceID: upID,
-		UpstreamPackage: clip(in.UpstreamPackage, 300), UpstreamVersion: clip(in.UpstreamVersion, 120), CreatedBy: sqlval.OptionalString(actor.MemberID), CreatedAt: now})
+		UpstreamPackage: Clip(in.UpstreamPackage, 300), UpstreamVersion: Clip(in.UpstreamVersion, 120), CreatedBy: sqlval.OptionalString(actor.MemberID), CreatedAt: now})
 	if err != nil {
 		return nil, err
 	}
@@ -695,7 +695,7 @@ func (s *Service) OpenCampaign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		Note: fmt.Sprintf("CMP-%d: entra nella campagna «%s»", number, title), FindingIds: findingIDs(finds)}); err != nil {
 		return nil, err
 	}
-	if err := remedyAudit(ctx, tx, actor, "devsecops.campaign_open", "vuln_campaign", id, campaignOpenAudit{Number: number, Title: title, CVE: cve,
+	if err := remedyAudit(ctx, tx, actor, "devsecops.campaign_open", "vuln_campaign", id, CampaignOpenAudit{Number: number, Title: title, CVE: cve,
 		Package: pkg, DueAt: due, Targets: open, Upstream: upID != nil}); err != nil {
 		return nil, err
 	}
@@ -722,16 +722,16 @@ func (s *Service) CloseCampaign(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if d.Status == "closed" {
 		return nil, engine.InvalidCode("validation.devsecops.campaign_closed", "id", "la campagna è già chiusa")
 	}
-	note = clip(note, 2000)
+	note = Clip(note, 2000)
 	if !d.Summary.Complete && note == "" {
 		return nil, engine.InvalidParam("validation.devsecops.campaign_close_note", "note", "count", d.Summary.Total-d.Summary.Done,
 			"%d bersagli non sono ancora chiusi: spiega perché chiudi lo stesso", d.Summary.Total-d.Summary.Done)
 	}
-	closedAt := s.now()
+	closedAt := s.NowUTC()
 	if err := remedysql.New(tx).CloseCampaign(ctx, remedysql.CloseCampaignParams{ID: d.ID, At: &closedAt, ActorID: sqlval.OptionalString(actor.MemberID), Note: note}); err != nil {
 		return nil, err
 	}
-	if err := remedyAudit(ctx, tx, actor, "devsecops.campaign_close", "vuln_campaign", d.ID, campaignCloseAudit{Number: d.Number, Complete: d.Summary.Complete,
+	if err := remedyAudit(ctx, tx, actor, "devsecops.campaign_close", "vuln_campaign", d.ID, CampaignCloseAudit{Number: d.Number, Complete: d.Summary.Complete,
 		Done: d.Summary.Done, Total: d.Summary.Total, Note: note}); err != nil {
 		return nil, err
 	}

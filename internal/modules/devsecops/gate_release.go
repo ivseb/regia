@@ -103,7 +103,7 @@ func (s *Service) ReleaseGates(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		seen[it.CheckID] = true
 	}
-	policies, err := loadPolicies(ctx, tx)
+	policies, err := LoadPolicies(ctx, tx)
 	if err != nil {
 		return nil, false, err
 	}
@@ -191,7 +191,7 @@ func (s *Service) ReleaseGates(ctx context.Context, tx pgx.Tx, actor engine.Acto
 				continue
 			}
 		}
-		g.Accepted = acceptedBy(o, it.Installed, g.Recorded)
+		g.Accepted = AcceptedBy(o, it.Installed, g.Recorded)
 		if g.Blocked && !it.Installed {
 			ab, err := s.abilityOf(ctx, tx, actor, policies, o.Application.ID, o)
 			if err != nil {
@@ -212,8 +212,8 @@ func (g *ReleaseGate) localized(ctx context.Context) *ReleaseGate {
 	return g
 }
 
-// acceptedBy: se la versione va avanti senza il via libera pieno del gate, in che modo e chi l'ha accettato.
-func acceptedBy(o *GateOutcome, installed bool, recorded *GateRecorded) *GateAccepted {
+// AcceptedBy: se la versione va avanti senza il via libera pieno del gate, in che modo e chi l'ha accettato.
+func AcceptedBy(o *GateOutcome, installed bool, recorded *GateRecorded) *GateAccepted {
 	// Una modifica alle regole di oggi non riscrive l'esito di ieri. Usa lo
 	// stesso record mostrato dall'interfaccia, senza una seconda lettura.
 	if installed {
@@ -247,7 +247,7 @@ func acceptedBy(o *GateOutcome, installed bool, recorded *GateRecorded) *GateAcc
 func (s *Service) recordedReleaseDecision(ctx context.Context, tx pgx.Tx, appID, env string, it ReleaseGateItem) (*GateRecorded, error) {
 	var scope *string
 	if it.CheckID != "" || it.Change != "" {
-		change := normChange(it.Change)
+		change := NormChange(it.Change)
 		scope = &change
 	}
 	row, err := gatesql.New(tx).RecordedReleaseDecision(ctx, gatesql.RecordedReleaseDecisionParams{

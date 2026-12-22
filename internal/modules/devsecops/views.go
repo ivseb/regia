@@ -107,7 +107,7 @@ const selectRelease = `
 	left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id
 	left join elements ce on ce.tenant_id = c.tenant_id and ce.id = c.element_id and ce.deleted_at is null`
 
-func loadReleases(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]ReleaseView, error) {
+func LoadReleases(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]ReleaseView, error) {
 	// SQL testuale: la condizione sui rilasci arriva dal chiamante (per servizio, per cambio, per elenco di id).
 	rows, err := tx.Query(ctx, selectRelease+" where "+where, args...)
 	if err != nil {
@@ -256,8 +256,8 @@ type Panel struct {
 	CanConfigure bool              `json:"can_configure"`
 }
 
-// elementRef risolve una chiave (ARC-3) o un id in elemento con il tipo.
-func elementRef(ctx context.Context, tx pgx.Tx, ref string) (id, key, title, typ string, err error) {
+// ElementRef risolve una chiave (ARC-3) o un id in elemento con il tipo.
+func ElementRef(ctx context.Context, tx pgx.Tx, ref string) (id, key, title, typ string, err error) {
 	// Mantiene la ricerca sull'indice per id. Nel precedente OR la funzione
 	// element_ref_id veniva ripetuta per ogni elemento dell'organizzazione.
 	ref = strings.TrimSpace(ref)
@@ -289,23 +289,23 @@ func appsOf(ctx context.Context, tx pgx.Tx, ids []string) ([]AppRef, error) {
 	return out, nil
 }
 
-// assetApps: le applicazioni che compongono l'asset o che l'asset usa.
-func assetApps(ctx context.Context, tx pgx.Tx, assetID string) ([]string, error) {
-	return vulnsql.New(tx).AssetApplicationIDs(ctx, vulnsql.AssetApplicationIDsParams{AssetID: assetID, RelationKeys: assetRelationKeys()})
+// AssetApps: le applicazioni che compongono l'asset o che l'asset usa.
+func AssetApps(ctx context.Context, tx pgx.Tx, assetID string) ([]string, error) {
+	return vulnsql.New(tx).AssetApplicationIDs(ctx, vulnsql.AssetApplicationIDsParams{AssetID: assetID, RelationKeys: AssetRelationKeys()})
 }
 
 func panelScope(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (map[string]string, []string, error) {
 	if !actor.Has(PermRead) {
 		return nil, nil, engine.ErrForbidden
 	}
-	id, key, title, typ, err := elementRef(ctx, tx, ref)
+	id, key, title, typ, err := ElementRef(ctx, tx, ref)
 	if err != nil {
 		return nil, nil, err
 	}
 	var appIDs []string
 	switch typ {
 	case architecture.AssetType:
-		if appIDs, err = assetApps(ctx, tx, id); err != nil {
+		if appIDs, err = AssetApps(ctx, tx, id); err != nil {
 			return nil, nil, err
 		}
 	case architecture.AppType:
@@ -327,7 +327,7 @@ func (s *Service) ProductionPanel(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -335,7 +335,7 @@ func (s *Service) ProductionPanel(ctx context.Context, tx pgx.Tx, actor engine.A
 	if p.Applications, err = appsOf(ctx, tx, appIDs); err != nil {
 		return nil, err
 	}
-	rows, err := s.serviceRows(ctx, tx, "s.archived_at is null and s.application_element_id = any($1) and s.id in (select id from application_release_services)", st, appIDs)
+	rows, err := s.ServiceRows(ctx, tx, "s.archived_at is null and s.application_element_id = any($1) and s.id in (select id from application_release_services)", st, appIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -344,7 +344,7 @@ func (s *Service) ProductionPanel(ctx context.Context, tx pgx.Tx, actor engine.A
 	for i, r := range rows {
 		svcIDs[i] = r.ID
 	}
-	if p.KPIs, err = s.kpis(ctx, tx, svcIDs, rows, st); err != nil {
+	if p.KPIs, err = s.Kpis(ctx, tx, svcIDs, rows, st); err != nil {
 		return nil, err
 	}
 	if p.Environments, err = envsOf(ctx, tx, svcIDs); err != nil {
@@ -355,7 +355,7 @@ func (s *Service) ProductionPanel(ctx context.Context, tx pgx.Tx, actor engine.A
 		return p, nil
 	}
 	// Compatibilità con il riepilogo usato dalla scheda.
-	rels, err := loadReleases(ctx, tx, "r.service_id = any($1) order by r.released_at desc,r.id desc limit 120", svcIDs)
+	rels, err := LoadReleases(ctx, tx, "r.service_id = any($1) order by r.released_at desc,r.id desc limit 120", svcIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -378,12 +378,12 @@ func (s *Service) PanelChanges(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	var ids []string
 	var totals map[string]int
 	if group != "" {
-		err = tx.QueryRow(ctx, base+`select count(*),array(select id::text from scoped where bucket=$2 order by released_at desc,id desc `+page.window("")+`)
+		err = tx.QueryRow(ctx, base+`select count(*),array(select id::text from scoped where bucket=$2 order by released_at desc,id desc `+page.Window("")+`)
    from scoped where bucket=$2`, apps, group).Scan(&page.Total, &ids)
 		totals = map[string]int{group: page.Total}
 	} else {
 		err = tx.QueryRow(ctx, base+`, groups as (select bucket,max(released_at) last_at,count(*) n from scoped group by bucket),
-   wanted as (select * from groups order by bucket='none',last_at desc,bucket `+page.window("")+`),
+   wanted as (select * from groups order by bucket='none',last_at desc,bucket `+page.Window("")+`),
    ranked as (select id,row_number() over(partition by bucket order by released_at desc,id desc) rn from scoped join wanted using(bucket))
    select count(*),array(select id::text from ranked where rn<=10),
    (select jsonb_object_agg(bucket,n) from wanted) from groups`, apps).Scan(&page.Total, &ids, &totals)
@@ -394,7 +394,7 @@ func (s *Service) PanelChanges(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if len(ids) == 0 {
 		return []ChangeGroup{}, nil
 	}
-	releases, err := loadReleases(ctx, tx, "r.id=any($1::uuid[]) order by r.released_at desc,r.id desc", ids)
+	releases, err := LoadReleases(ctx, tx, "r.id=any($1::uuid[]) order by r.released_at desc,r.id desc", ids)
 	if err != nil {
 		return nil, err
 	}
@@ -447,8 +447,8 @@ func envsOf(ctx context.Context, tx pgx.Tx, svcIDs []string) ([]EnvView, error) 
 	return out, nil
 }
 
-// serviceRows carica i servizi con lo stato di oggi, gli ambienti, le CVE e i runtime.
-func (s *Service) serviceRows(ctx context.Context, tx pgx.Tx, where string, st Settings, args ...any) ([]ServiceRow, error) {
+// ServiceRows carica i servizi con lo stato di oggi, gli ambienti, le CVE e i runtime.
+func (s *Service) ServiceRows(ctx context.Context, tx pgx.Tx, where string, st Settings, args ...any) ([]ServiceRow, error) {
 	// SQL testuale: la condizione sui servizi arriva dal chiamante e le colonne si leggono nella stessa riga di ServiceRow.
 	rows, err := tx.Query(ctx, `select s.id::text, s.name, s.repository, s.provider, s.url, s.application_element_id::text,
 		e.ref, e.title, s.first_seen_at is not null, s.first_seen_at, s.last_seen_at,
@@ -469,14 +469,14 @@ func (s *Service) serviceRows(ctx context.Context, tx pgx.Tx, where string, st S
 	if err != nil || len(list) == 0 {
 		return list, err
 	}
-	now := s.now()
+	now := s.NowUTC()
 	ids := make([]string, len(list))
 	byID := map[string]*ServiceRow{}
 	for i := range list {
 		ids[i] = list[i].ID
 		byID[list[i].ID] = &list[i]
 	}
-	states, err := statesAt(ctx, tx, ids, now.Add(time.Minute), true)
+	states, err := StatesAt(ctx, tx, ids, now.Add(time.Minute), true)
 	if err != nil {
 		return nil, err
 	}
@@ -487,7 +487,7 @@ func (s *Service) serviceRows(ctx context.Context, tx pgx.Tx, where string, st S
 		if x.LastProdRelease != nil {
 			d := int(now.Sub(*x.LastProdRelease).Hours() / 24)
 			r.DaysSinceRelease = &d
-			r.Stale = stale(x, now, st.StaleDays)
+			r.Stale = Stale(x, now, st.StaleDays)
 		}
 		if x.ReleaseID != "" {
 			relIDs = append(relIDs, x.ReleaseID)
@@ -497,7 +497,7 @@ func (s *Service) serviceRows(ctx context.Context, tx pgx.Tx, where string, st S
 		}
 	}
 	if len(relIDs) > 0 {
-		rels, err := loadReleases(ctx, tx, "r.id = any($1)", relIDs)
+		rels, err := LoadReleases(ctx, tx, "r.id = any($1)", relIDs)
 		if err != nil {
 			return nil, err
 		}
@@ -506,7 +506,7 @@ func (s *Service) serviceRows(ctx context.Context, tx pgx.Tx, where string, st S
 		}
 	}
 	// CVE al rilascio: dichiarate dal rilascio, altrimenti il primo report della versione.
-	first, err := cveCounts(ctx, tx, verSvc, verVer, now.Add(time.Minute), true, allStages)
+	first, err := CveCounts(ctx, tx, verSvc, verVer, now.Add(time.Minute), true, allStages)
 	if err != nil {
 		return nil, err
 	}
@@ -520,7 +520,7 @@ func (s *Service) serviceRows(ctx context.Context, tx pgx.Tx, where string, st S
 			x.CVEAtRelease = c
 		}
 	}
-	rts, err := runtimes(ctx, tx, verSvc, verVer, st, now)
+	rts, err := Runtimes(ctx, tx, verSvc, verVer, st, now)
 	if err != nil {
 		return nil, err
 	}
@@ -542,9 +542,9 @@ func (s *Service) serviceRows(ctx context.Context, tx pgx.Tx, where string, st S
 	return list, nil
 }
 
-// kpis: CVE critiche in produzione, servizi con controlli bloccanti falliti o in eccezione,
+// Kpis: CVE critiche in produzione, servizi con controlli bloccanti falliti o in eccezione,
 // servizi non rilasciati da più di N giorni; oggi e sette giorni fa.
-func (s *Service) kpis(ctx context.Context, tx pgx.Tx, ids []string, rows []ServiceRow, st Settings) (KPIs, error) {
+func (s *Service) Kpis(ctx context.Context, tx pgx.Tx, ids []string, rows []ServiceRow, st Settings) (KPIs, error) {
 	k := KPIs{StaleDays: st.StaleDays, Services: len(rows)}
 	for _, r := range rows {
 		if r.OnPipeline {
@@ -555,7 +555,7 @@ func (s *Service) kpis(ctx context.Context, tx pgx.Tx, ids []string, rows []Serv
 		} else if r.ProdVersion != "" {
 			k.Unscanned++
 		}
-		if r.Release != nil && blocking(r.Release.Checks) {
+		if r.Release != nil && Blocking(r.Release.Checks) {
 			k.BlockingChecks.Now++
 		}
 		if r.Release != nil && len(r.Release.Checks) == 0 {
@@ -565,8 +565,8 @@ func (s *Service) kpis(ctx context.Context, tx pgx.Tx, ids []string, rows []Serv
 			k.Stale.Now++
 		}
 	}
-	week := s.now().AddDate(0, 0, -7)
-	past, err := statesAt(ctx, tx, ids, week, false)
+	week := s.NowUTC().AddDate(0, 0, -7)
+	past, err := StatesAt(ctx, tx, ids, week, false)
 	if err != nil {
 		return k, err
 	}
@@ -574,10 +574,10 @@ func (s *Service) kpis(ctx context.Context, tx pgx.Tx, ids []string, rows []Serv
 		if x.CVE != nil {
 			k.CriticalCVEs.WeekAgo += x.CVE.Critical
 		}
-		if blocking(x.Checks) {
+		if Blocking(x.Checks) {
 			k.BlockingChecks.WeekAgo++
 		}
-		if stale(x, week, st.StaleDays) {
+		if Stale(x, week, st.StaleDays) {
 			k.Stale.WeekAgo++
 		}
 	}
@@ -596,12 +596,12 @@ type ServiceView struct {
 	History  []ReleaseView `json:"history"`
 }
 
-func (s *Service) serviceView(ctx context.Context, tx pgx.Tx, id string) (*ServiceView, error) {
-	st, err := loadSettings(ctx, tx)
+func (s *Service) ServiceView(ctx context.Context, tx pgx.Tx, id string) (*ServiceView, error) {
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.serviceRows(ctx, tx, "s.id::text = $1", st, id)
+	rows, err := s.ServiceRows(ctx, tx, "s.id::text = $1", st, id)
 	if err != nil {
 		return nil, err
 	}
@@ -622,15 +622,15 @@ func (s *Service) ServiceHistory(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	v, err := s.serviceView(ctx, tx, id)
+	v, err := s.ServiceView(ctx, tx, id)
 	if err != nil {
 		return nil, err
 	}
 	v.Page = page
-	if err = page.count(ctx, tx, "from releases where service_id=$1", v.ID); err != nil {
+	if err = page.Count(ctx, tx, "from releases where service_id=$1", v.ID); err != nil {
 		return nil, err
 	}
-	if v.History, err = loadReleases(ctx, tx, "r.service_id = $1 order by r.released_at desc,r.id desc"+page.window(" limit 200"), v.ID); err != nil {
+	if v.History, err = LoadReleases(ctx, tx, "r.service_id = $1 order by r.released_at desc,r.id desc"+page.Window(" limit 200"), v.ID); err != nil {
 		return nil, err
 	}
 	return v, nil
@@ -692,11 +692,11 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.serviceRows(ctx, tx, "s.archived_at is null", st)
+	rows, err := s.ServiceRows(ctx, tx, "s.archived_at is null", st)
 	if err != nil {
 		return nil, err
 	}
@@ -734,12 +734,12 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 		ours = append(ours, r)
 		ids = append(ids, r.ID)
 	}
-	if o.KPIs, err = s.kpis(ctx, tx, ids, ours, st); err != nil {
+	if o.KPIs, err = s.Kpis(ctx, tx, ids, ours, st); err != nil {
 		return nil, err
 	}
 	o.KPIs.ThirdPartyCritical = tpCritical
 	// Asset → applicazioni.
-	arows, err := vulnsql.New(tx).AssetsWithApplications(ctx, assetRelationKeys())
+	arows, err := vulnsql.New(tx).AssetsWithApplications(ctx, AssetRelationKeys())
 	if err != nil {
 		return nil, err
 	}
@@ -766,7 +766,7 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 			sum.Critical += r.CVEToday.Critical
 			sum.High += r.CVEToday.High
 		}
-		if r.Release != nil && blocking(r.Release.Checks) {
+		if r.Release != nil && Blocking(r.Release.Checks) {
 			sum.Blocking++
 		}
 		if r.Stale {
@@ -808,10 +808,10 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 			verSvc, verVer = append(verSvc, r.ID), append(verVer, r.ProdVersion)
 		}
 	}
-	if o.Critical, err = criticalInProd(ctx, tx, verSvc, verVer); err != nil {
+	if o.Critical, err = CriticalInProd(ctx, tx, verSvc, verVer); err != nil {
 		return nil, err
 	}
-	if o.Releases, err = loadReleases(ctx, tx, "true order by r.released_at desc limit 25"); err != nil {
+	if o.Releases, err = LoadReleases(ctx, tx, "true order by r.released_at desc limit 25"); err != nil {
 		return nil, err
 	}
 	return o, nil
@@ -825,7 +825,7 @@ func (s *Service) prodCriticalIDs(ctx context.Context, tx pgx.Tx) ([]string, err
 	if err != nil || len(ids) == 0 {
 		return []string{}, err
 	}
-	states, err := statesAt(ctx, tx, ids, s.now().Add(time.Minute), true)
+	states, err := StatesAt(ctx, tx, ids, s.NowUTC().Add(time.Minute), true)
 	if err != nil {
 		return nil, err
 	}
@@ -843,7 +843,7 @@ func (s *Service) prodCriticalIDs(ctx context.Context, tx pgx.Tx) ([]string, err
 
 var critOrder = map[string]int{"critical": 4, "high": 3, "medium": 2, "low": 1}
 
-func criticalInProd(ctx context.Context, tx pgx.Tx, svcs, versions []string) ([]VulnRow, error) {
+func CriticalInProd(ctx context.Context, tx pgx.Tx, svcs, versions []string) ([]VulnRow, error) {
 	if len(svcs) == 0 {
 		return []VulnRow{}, nil
 	}
@@ -877,7 +877,7 @@ func criticalInProd(ctx context.Context, tx pgx.Tx, svcs, versions []string) ([]
 	return list, nil
 }
 
-// assetRelationKeys sono le relazioni con cui un asset logico raggiunge le sue applicazioni.
-func assetRelationKeys() []string {
+// AssetRelationKeys sono le relazioni con cui un asset logico raggiunge le sue applicazioni.
+func AssetRelationKeys() []string {
 	return []string{architecture.RelComposedOf, architecture.RelUses}
 }

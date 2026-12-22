@@ -29,10 +29,10 @@ func (s *Service) tenantID(ctx context.Context, tx pgx.Tx) (string, error) {
 	return metricssql.New(tx).TenantID(ctx)
 }
 
-// recompute ricalcola e salva i punti dei periodi (tutta la finestra se full, altrimenti il
+// RecomputeDora ricalcola e salva i punti dei periodi (tutta la finestra se full, altrimenti il
 // periodo in corso e il precedente). Sostituisce i punti dora.* della finestra.
-func (s *Service) recompute(ctx context.Context, tx pgx.Tx, full bool) (RecomputeReport, error) {
-	now := s.now()
+func (s *Service) RecomputeDora(ctx context.Context, tx pgx.Tx, full bool) (RecomputeReport, error) {
+	now := s.NowUTC()
 	rep := RecomputeReport{At: now}
 	st, err := loadDoraSettings(ctx, tx)
 	if err != nil {
@@ -93,16 +93,16 @@ func (s *Service) Recompute(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	if !CanConfigure(actor) {
 		return RecomputeReport{}, engine.ErrForbidden
 	}
-	rep, err := s.recompute(ctx, tx, true)
+	rep, err := s.RecomputeDora(ctx, tx, true)
 	if err != nil {
 		return rep, err
 	}
-	return rep, auditEvent(ctx, tx, actor, "devsecops.dora_recompute", "metric_points", "", map[string]any{"points": rep.Points, "deploys": rep.Deploys, "incidents": rep.Incidnt})
+	return rep, AuditEvent(ctx, tx, actor, "devsecops.dora_recompute", "metric_points", "", map[string]any{"points": rep.Points, "deploys": rep.Deploys, "incidents": rep.Incidnt})
 }
 
 // RecomputeTenant è il ricalcolo del job per un tenant già in transazione.
 func (s *Service) RecomputeTenant(ctx context.Context, tx pgx.Tx, full bool) (RecomputeReport, error) {
-	return s.recompute(ctx, tx, full)
+	return s.RecomputeDora(ctx, tx, full)
 }
 
 // RunDora ricalcola ogni ora i punti del periodo in corso e del precedente per i tenant con
@@ -117,7 +117,7 @@ func (s *Service) RunDora(ctx context.Context, d *db.DB, interval time.Duration,
 		total := 0
 		var failed error
 		defer func() { finish(total, failed) }()
-		full := s.now().Sub(lastFull) >= 23*time.Hour
+		full := s.NowUTC().Sub(lastFull) >= 23*time.Hour
 		tenants, err := metricssql.New(d.Owner).DoraTenants(ctx)
 		if err != nil {
 			failed = err
@@ -127,7 +127,7 @@ func (s *Service) RunDora(ctx context.Context, d *db.DB, interval time.Duration,
 		for _, t := range tenants {
 			count := 0
 			err := d.InTenant(ctx, t, db.TenantOpts{}, func(tx pgx.Tx) error {
-				rep, err := s.recompute(ctx, tx, full)
+				rep, err := s.RecomputeDora(ctx, tx, full)
 				if err == nil {
 					count = rep.Points
 					log.Debug("metriche DORA ricalcolate", "tenant", t, "points", rep.Points, "full", full)
@@ -142,7 +142,7 @@ func (s *Service) RunDora(ctx context.Context, d *db.DB, interval time.Duration,
 			}
 		}
 		if full {
-			lastFull = s.now()
+			lastFull = s.NowUTC()
 		}
 	}
 	run()
@@ -255,7 +255,7 @@ func resolveSubject(ctx context.Context, tx pgx.Tx, scope, ref, tenant string) (
 		return tenant, nil
 	}
 	if scope == ScopeApplication || scope == ScopeAsset {
-		id, _, _, _, err := elementRef(ctx, tx, ref)
+		id, _, _, _, err := ElementRef(ctx, tx, ref)
 		return id, err
 	}
 	return ref, nil
@@ -334,7 +334,7 @@ func (s *Service) Dashboard(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	// Ambito scelto senza ancora un soggetto (si è appena cambiato l'ambito): si apre il primo
 	// che ha metriche nel periodo; se non ce n'è nessuno la pagina lo dice, senza errore.
 	if scope != ScopeTenant && strings.TrimSpace(ref) == "" {
-		subs, err := subjectsOf(ctx, tx, scope, period, windowFrom(s.now(), period, true))
+		subs, err := subjectsOf(ctx, tx, scope, period, windowFrom(s.NowUTC(), period, true))
 		if err != nil {
 			return nil, err
 		}
@@ -360,7 +360,7 @@ func (s *Service) Dashboard(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	now := s.now()
+	now := s.NowUTC()
 	cur := bucketStart(now, period)
 	last := prevBucket(cur, period)
 	prev := prevBucket(last, period)
@@ -561,7 +561,7 @@ func (s *Service) Drilldown(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		ev = &events{}
 	}
 	d := &Drill{Subject: SubjectRef{scope, subject, name}, Period: period, Start: start, End: end, Deploys: []*DeployRow{}, Incidents: []*IncidentRow{}}
-	d.Values = calcValues(ev.deploys, ev.incidents, start, end, s.now())
+	d.Values = calcValues(ev.deploys, ev.incidents, start, end, s.NowUTC())
 	lv, _ := d.Values.Levels(st.Thresholds)
 	d.Levels = map[string]string{}
 	for k, l := range lv {
@@ -622,7 +622,7 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, pe
 	if err != nil {
 		return nil, err
 	}
-	now := s.now()
+	now := s.NowUTC()
 	end := bucketStart(now, period)
 	start := prevBucket(end, period)
 	maxWin := max(cur.FailureWindowHours, proposed.FailureWindowHours)
@@ -695,13 +695,13 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, pe
 // ---------------------------------------------------------------------------
 // Fatti
 
-// doraFacts: i quattro numeri dell'applicazione sugli ultimi fact_days giorni.
-func (s *Service) doraFacts(ctx context.Context, tx pgx.Tx, appID string, f engine.Facts) error {
+// DoraFacts: i quattro numeri dell'applicazione sugli ultimi fact_days giorni.
+func (s *Service) DoraFacts(ctx context.Context, tx pgx.Tx, appID string, f engine.Facts) error {
 	st, err := loadDoraSettings(ctx, tx)
 	if err != nil {
 		return err
 	}
-	now := s.now()
+	now := s.NowUTC()
 	from := now.AddDate(0, 0, -st.FactDays)
 	data, err := loadDora(ctx, tx, from.Add(-90*24*time.Hour), now.Add(time.Minute), appID)
 	if err != nil {
@@ -725,7 +725,7 @@ func (s *Service) doraFacts(ctx context.Context, tx pgx.Tx, appID string, f engi
 	return nil
 }
 
-func (s *Service) registerDoraFacts(eng *engine.Service, appType string) {
+func (s *Service) RegisterDoraFacts(eng *engine.Service, appType string) {
 	eng.DescribeFacts(appType,
 		engine.FactInfo{Key: "release_frequency", Name: "Rilasci in produzione a settimana (ultimi giorni configurati)", Kind: "number", Example: "2"},
 		engine.FactInfo{Key: "lead_time_days", Name: "Lead time delle modifiche, mediana in giorni", Kind: "number", Example: "3"},

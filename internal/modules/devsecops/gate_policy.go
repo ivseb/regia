@@ -38,7 +38,7 @@ const (
 	RuleCodeQuality     = "code_quality"    // quality gate di Sonar (connettore in lettura)
 	RuleAcceptance      = "acceptance"      // UAT firmato dal business (gate_acceptance.go)
 	// RuleSectest (gate_sectest.go): il test di sicurezza concluso, senza rilievi bloccanti aperti.
-	gateWildcard        = "*"              // ambiente: tutti gli altri
+	GateWildcard        = "*"              // ambiente: tutti gli altri
 	gateOverrideStage   = "@gate_override" // approval_policies.stage
 	gateOverrideSubject = "gate_override"  // approval_requests.subject
 	maxGateRules        = 30
@@ -82,18 +82,18 @@ const (
 	SNApprovalRequire = "require"
 )
 
-type blackout struct {
+type BlackoutPeriod struct {
 	From  string `json:"from"` // AAAA-MM-GG
 	To    string `json:"to"`
 	Label string `json:"label,omitempty"`
 }
 
-type windowParams struct {
-	Days      []int      `json:"days"` // 1 = lunedì … 7 = domenica; vuoto = tutti
-	From      string     `json:"from"` // HH:MM
-	To        string     `json:"to"`
-	Timezone  string     `json:"timezone"`
-	Blackouts []blackout `json:"blackouts"`
+type WindowParams struct {
+	Days      []int            `json:"days"` // 1 = lunedì … 7 = domenica; vuoto = tutti
+	From      string           `json:"from"` // HH:MM
+	To        string           `json:"to"`
+	Timezone  string           `json:"timezone"`
+	Blackouts []BlackoutPeriod `json:"blackouts"`
 	// Finestra del change. UseChangeWindow: un change autorizzato con una sua finestra passa
 	// dentro quella finestra, anche fuori da giorni e ore standard, e non fuori. EmergencyIgnoresWindow:
 	// un change di emergenza autorizzato passa a qualsiasi ora. EmergencyIgnoresBlackout: lo stesso per i
@@ -114,9 +114,9 @@ type checksParams struct {
 	Names         []string `json:"names"`
 }
 
-// testsParams sono le soglie della regola sui test del change. Si contano i test pianificati
+// TestsParams sono le soglie della regola sui test del change. Si contano i test pianificati
 // nei test set del numero di change (stato attuale di ciascuno) e i difetti aperti collegati.
-type testsParams struct {
+type TestsParams struct {
 	MaxFailed       int    `json:"max_failed"`       // falliti tollerati
 	MaxBlocked      *int   `json:"max_blocked"`      // bloccati tollerati; nil = non contano
 	MinExecutedPct  int    `json:"min_executed_pct"` // eseguiti sul totale (senza i non applicabili), 0-100
@@ -142,7 +142,7 @@ func newRuleID() string {
 	return hex.EncodeToString(b)
 }
 
-func strictDecode(raw json.RawMessage, dst any) error {
+func StrictDecode(raw json.RawMessage, dst any) error {
 	if len(raw) == 0 || string(raw) == "null" {
 		raw = []byte("{}")
 	}
@@ -160,7 +160,7 @@ func DefaultGateRules(production bool) []GateRule {
 		mk(RuleRequirements, production, "block", struct{}{}),
 		mk(RuleVulnerabilities, true, "block", vulnParams{Severity: "high", OnlyFixable: true, Max: 0, RequireReport: false}),
 		mk(RuleChangeApproved, production, "block", changeParams{Phases: []string{}, RequireChange: true}),
-		mk(RuleWindow, false, "warn", windowParams{Days: []int{1, 2, 3, 4, 5}, From: "08:00", To: "18:00", Timezone: "Europe/Rome", Blackouts: []blackout{}}),
+		mk(RuleWindow, false, "warn", WindowParams{Days: []int{1, 2, 3, 4, 5}, From: "08:00", To: "18:00", Timezone: "Europe/Rome", Blackouts: []BlackoutPeriod{}}),
 		mk(RuleChecks, false, "block", checksParams{Names: []string{}}),
 	}
 	return rules
@@ -175,11 +175,11 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 	if r.Level != "block" && r.Level != "warn" {
 		return r, engine.InvalidParams("validation.devsecops.gate_rule_level", field, map[string]any{"rule": i + 1}, "regola %d: il livello è block o warn", i+1)
 	}
-	r.ID = clip(r.ID, 40)
+	r.ID = Clip(r.ID, 40)
 	if r.ID == "" {
 		r.ID = newRuleID()
 	}
-	r.Label = clip(r.Label, 200)
+	r.Label = Clip(r.Label, 200)
 	bad := func(format string, a ...any) error {
 		return engine.InvalidParams("validation.devsecops.gate_rule_invalid", field, map[string]any{"rule": i + 1, "detail": fmt.Sprintf(format, a...)}, "regola %d: "+format, append([]any{i + 1}, a...)...)
 	}
@@ -187,13 +187,13 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 	switch r.Kind {
 	case RuleRequirements:
 		var p struct{}
-		if err := strictDecode(r.Params, &p); err != nil {
+		if err := StrictDecode(r.Params, &p); err != nil {
 			return r, bad("parametri non validi")
 		}
 		out = p
 	case RuleVulnerabilities:
 		var p vulnParams
-		if err := strictDecode(r.Params, &p); err != nil {
+		if err := StrictDecode(r.Params, &p); err != nil {
 			return r, bad("parametri non validi")
 		}
 		if p.Severity != "critical" && p.Severity != "high" && p.Severity != "medium" {
@@ -217,12 +217,12 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 		out = p
 	case RuleChangeApproved:
 		var p changeParams
-		if err := strictDecode(r.Params, &p); err != nil {
+		if err := StrictDecode(r.Params, &p); err != nil {
 			return r, bad("parametri non validi")
 		}
 		ph := []string{}
 		for _, x := range p.Phases {
-			if x = clip(x, 100); x != "" && !slices.Contains(ph, x) {
+			if x = Clip(x, 100); x != "" && !slices.Contains(ph, x) {
 				ph = append(ph, x)
 			}
 		}
@@ -238,8 +238,8 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 		p.Phases = ph
 		out = p
 	case RuleWindow:
-		var p windowParams
-		if err := strictDecode(r.Params, &p); err != nil {
+		var p WindowParams
+		if err := StrictDecode(r.Params, &p); err != nil {
 			return r, bad("parametri non validi")
 		}
 		for _, d := range p.Days {
@@ -263,7 +263,7 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 		if _, err := time.LoadLocation(p.Timezone); err != nil {
 			return r, bad("fuso orario sconosciuto: %s", p.Timezone)
 		}
-		bo := []blackout{}
+		bo := []BlackoutPeriod{}
 		for _, b := range p.Blackouts {
 			if b.From == "" && b.To == "" {
 				continue
@@ -273,7 +273,7 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 			if e1 != nil || e2 != nil || t.Before(f) {
 				return r, bad("un blocco ha date non valide (AAAA-MM-GG, dal non dopo al)")
 			}
-			b.Label = clip(b.Label, 120)
+			b.Label = Clip(b.Label, 120)
 			bo = append(bo, b)
 		}
 		if len(bo) > 50 {
@@ -283,7 +283,7 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 		out = p
 	case RuleChecks:
 		var p checksParams
-		if err := strictDecode(r.Params, &p); err != nil {
+		if err := StrictDecode(r.Params, &p); err != nil {
 			return r, bad("parametri non validi")
 		}
 		if p.MaxAgeDays < 0 || p.MaxAgeDays > 3650 {
@@ -291,7 +291,7 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 		}
 		names := []string{}
 		for _, n := range p.Names {
-			if n = strings.ToLower(clip(n, 60)); n != "" && !slices.Contains(names, n) {
+			if n = strings.ToLower(Clip(n, 60)); n != "" && !slices.Contains(names, n) {
 				names = append(names, n)
 			}
 		}
@@ -301,8 +301,8 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 		p.Names = names
 		out = p
 	case RuleTests:
-		var p testsParams
-		if err := strictDecode(r.Params, &p); err != nil {
+		var p TestsParams
+		if err := StrictDecode(r.Params, &p); err != nil {
 			return r, bad("parametri non validi")
 		}
 		if p.MaxFailed < 0 || p.MaxFailed > 100000 || p.MaxOpenDefects < 0 || p.MaxOpenDefects > 100000 {
@@ -322,7 +322,7 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 		out = p
 	case RuleAcceptance:
 		var p acceptanceParams
-		if err := strictDecode(r.Params, &p); err != nil {
+		if err := StrictDecode(r.Params, &p); err != nil {
 			return r, bad("parametri non validi")
 		}
 		for _, k := range p.Kinds {
@@ -337,7 +337,7 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 		out = p
 	case RuleCodeQuality:
 		var p qualityParams
-		if err := strictDecode(r.Params, &p); err != nil {
+		if err := StrictDecode(r.Params, &p); err != nil {
 			return r, bad("parametri non validi")
 		}
 		if p.MaxAgeDays < 0 || p.MaxAgeDays > 3650 {
@@ -352,7 +352,7 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 		out = p
 	case RuleCondition:
 		var p conditionParams
-		if err := strictDecode(r.Params, &p); err != nil {
+		if err := StrictDecode(r.Params, &p); err != nil {
 			return r, bad("parametri non validi")
 		}
 		p.When = strings.TrimSpace(p.When)
@@ -376,7 +376,7 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 	return r, nil
 }
 
-func loadPolicies(ctx context.Context, tx pgx.Tx) ([]GatePolicy, error) {
+func LoadPolicies(ctx context.Context, tx pgx.Tx) ([]GatePolicy, error) {
 	rows, err := gatesql.New(tx).Policies(ctx)
 	if err != nil {
 		return nil, err
@@ -403,7 +403,7 @@ func policyFor(ps []GatePolicy, env string) *GatePolicy {
 		}
 	}
 	for i := range ps {
-		if ps[i].Environment == gateWildcard {
+		if ps[i].Environment == GateWildcard {
 			return &ps[i]
 		}
 	}
@@ -416,8 +416,8 @@ func (s *Service) SaveGatePolicy(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, engine.ErrForbidden
 	}
 	env = strings.ToLower(strings.TrimSpace(env))
-	if env != gateWildcard {
-		env = normEnv(env)
+	if env != GateWildcard {
+		env = NormEnv(env)
 	}
 	if env == "" {
 		return nil, engine.Required("environment", "indica l'ambiente")
@@ -436,7 +436,7 @@ func (s *Service) SaveGatePolicy(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	rules := make([]GateRule, 0, len(in.Rules))
 	seen := map[string]bool{}
-	now := s.now()
+	now := s.NowUTC()
 	for i, r := range in.Rules {
 		n, err := normRule(r, i, now)
 		if err != nil {
@@ -475,10 +475,10 @@ func (s *Service) SaveGatePolicy(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	if err := gateAuditPayload(ctx, tx, actor, "devsecops.gate_policy", "gate_policy", id,
-		gatePolicyAudit{Environment: env, Mode: in.Mode, Rules: len(rules), Override: in.OverrideEnabled}); err != nil {
+		GatePolicyAudit{Environment: env, Mode: in.Mode, Rules: len(rules), Override: in.OverrideEnabled}); err != nil {
 		return nil, err
 	}
-	ps, err := loadPolicies(ctx, tx)
+	ps, err := LoadPolicies(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -681,7 +681,7 @@ func (s *Service) GatePolicyHistory(ctx context.Context, tx pgx.Tx, actor engine
 		return nil, engine.ErrForbidden
 	}
 	env = strings.ToLower(strings.TrimSpace(env))
-	if err := page.count(ctx, tx, `from (select version from gate_policies where environment=$1 union all select version from gate_policy_versions where environment=$1) h`, env); err != nil {
+	if err := page.Count(ctx, tx, `from (select version from gate_policies where environment=$1 union all select version from gate_policy_versions where environment=$1) h`, env); err != nil {
 		return nil, err
 	}
 	// Testuale: la pagina (limit e offset) si compone a runtime con page.window, condiviso con le altre cronologie.
@@ -695,7 +695,7 @@ func (s *Service) GatePolicyHistory(ctx context.Context, tx pgx.Tx, actor engine
 		left join members cm on cm.tenant_id = v.tenant_id and cm.id = v.created_by
 		left join members rm on rm.tenant_id = v.tenant_id and rm.id = v.replaced_by
 		where v.environment = $1
-		order by 1 desc`+page.window(""), env)
+		order by 1 desc`+page.Window(""), env)
 	if err != nil {
 		return nil, err
 	}

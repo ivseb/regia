@@ -39,7 +39,7 @@ type SpaceFlag struct {
 // CertSections sono le sezioni della certificazione del rilascio, nell'ordine predefinito.
 var CertSections = []string{"change", "releases", "items", "tests", "sonar", "security", "gate"}
 
-func loadReleaseSettings(ctx context.Context, tx pgx.Tx) (ReleaseSettings, error) {
+func LoadReleaseSettings(ctx context.Context, tx pgx.Tx) (ReleaseSettings, error) {
 	st := ReleaseSettings{CertSections: append([]string(nil), CertSections...), Spaces: []SpaceFlag{}}
 	q := vulnsql.New(tx)
 	row, err := q.ReleaseSettings(ctx)
@@ -63,7 +63,7 @@ func (s *Service) ReleaseSettingsOf(ctx context.Context, tx pgx.Tx, actor engine
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	st, err := loadReleaseSettings(ctx, tx)
+	st, err := LoadReleaseSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -139,16 +139,16 @@ func (s *Service) SaveReleaseSettings(ctx context.Context, tx pgx.Tx, actor engi
 	return s.ReleaseSettingsOf(ctx, tx, actor)
 }
 
-// closeEnabled: la chiusura con le parole chiave vale per lo spazio indicato?
-func closeEnabled(ctx context.Context, tx pgx.Tx, spaceID string) (bool, error) {
+// CloseEnabled: la chiusura con le parole chiave vale per lo spazio indicato?
+func CloseEnabled(ctx context.Context, tx pgx.Tx, spaceID string) (bool, error) {
 	return vulnsql.New(tx).CloseOnKeywordsEnabled(ctx, spaceID)
 }
 
-// closeByCommit porta l'elemento nella fase finale per un commit con «fixes KEY». Non
+// CloseByCommit porta l'elemento nella fase finale per un commit con «fixes KEY». Non
 // restituisce mai un errore di processo: un passaggio non possibile lascia una nota nella
 // storia. Gli errori del database sì.
-func (s *Service) closeByCommit(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string, c contract.Commit, sha string, ck contract.CloseKey) error {
-	el, err := s.eng.Get(ctx, tx, actor, elementID)
+func (s *Service) CloseByCommit(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string, c contract.Commit, sha string, ck contract.CloseKey) error {
+	el, err := s.Eng.Get(ctx, tx, actor, elementID)
 	if err != nil {
 		if errors.Is(err, engine.ErrNotFound) || errors.Is(err, engine.ErrForbidden) {
 			return nil
@@ -162,11 +162,11 @@ func (s *Service) closeByCommit(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if len(short) > 7 {
 		short = short[:7]
 	}
-	note := &vulnCloseNote{SHA: sha, URL: cleanURL(c.URL), Keyword: ck.Keyword, Key: ck.Ref.String(), Source: c.Source}
+	note := &vulnCloseNote{SHA: sha, URL: CleanURL(c.URL), Keyword: ck.Keyword, Key: ck.Ref.String(), Source: c.Source}
 	if c.PRNumber > 0 {
 		note.PRNumber = c.PRNumber
 	}
-	avail, err := s.eng.Available(ctx, tx, actor, el)
+	avail, err := s.Eng.Available(ctx, tx, actor, el)
 	if err != nil {
 		return err
 	}
@@ -208,7 +208,7 @@ func (s *Service) closeByCommit(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return err
 	}
 	comment := "Chiuso dal commit " + short + " (" + ck.Keyword + " " + ck.Ref.String() + ")"
-	if _, err := s.eng.Transition(ctx, sp, actor, el.ID, to, comment, engine.TransitionOpts{}); err != nil {
+	if _, err := s.Eng.Transition(ctx, sp, actor, el.ID, to, comment, engine.TransitionOpts{}); err != nil {
 		if rbErr := sp.Rollback(ctx); rbErr != nil {
 			return rbErr
 		}

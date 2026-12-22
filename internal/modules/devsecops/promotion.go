@@ -65,9 +65,9 @@ func (s *Service) Promotions(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return out, nil
 	}
 	var args []any
-	scope := envServiceScope("", application, "", false, "", "", &args)
+	scope := EnvServiceScope("", application, "", false, "", "", &args)
 	// Testuale: il perimetro dei servizi (envServiceScope) e la vista delle versioni in esercizio (envRunningSQL) sono frammenti composti a runtime.
-	rows, err := tx.Query(ctx, `with run as (`+envRunningSQL("d.service_id in (select sv.id"+envServiceFrom+" where "+scope+")")+`)
+	rows, err := tx.Query(ctx, `with run as (`+EnvRunningSQL("d.service_id in (select sv.id"+EnvServiceFrom+" where "+scope+")")+`)
 		select run.service_id::text, sv.name, run.name, run.is_production, run.version
 		from run join services sv on sv.id = run.service_id
 		order by sv.name, run.ordinal, run.name`, args...)
@@ -164,7 +164,7 @@ func cveDiff(a, b map[string]PromoCVE) []PromoCVE {
 		}
 	}
 	slices.SortFunc(out, func(x, y PromoCVE) int {
-		if d := sevRank[y.Severity] - sevRank[x.Severity]; d != 0 {
+		if d := SevRank[y.Severity] - SevRank[x.Severity]; d != 0 {
 			return d
 		}
 		return strings.Compare(x.CVE, y.CVE)

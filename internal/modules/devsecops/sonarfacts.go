@@ -22,12 +22,12 @@ import (
 
 // qualityRow è la lettura di un progetto Sonar dell'applicazione.
 type qualityRow struct {
-	key, name, gate, url                 string
-	conditions                           []qualityCond
+	key, Name, Gate, URL                 string
+	Conditions                           []qualityCond
 	bugs, vulns, hotspots, smells, lines *int
 	coverage, dup                        *float64
 	security                             string
-	analysis                             *time.Time
+	Analysis                             *time.Time
 }
 
 type qualityCond struct {
@@ -38,22 +38,22 @@ type qualityCond struct {
 	Actual     string `json:"actual"`
 }
 
-func appQuality(ctx context.Context, tx pgx.Tx, appID string) ([]qualityRow, error) {
+func AppQuality(ctx context.Context, tx pgx.Tx, appID string) ([]qualityRow, error) {
 	rows, err := coresql.New(tx).ApplicationCodeQuality(ctx, &appID)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]qualityRow, len(rows))
 	for i, r := range rows {
-		q := qualityRow{key: r.ProjectKey, name: r.Name, gate: r.GateStatus, url: r.Url, bugs: r.Bugs, vulns: r.Vulnerabilities, hotspots: r.Hotspots,
-			smells: r.CodeSmells, lines: r.LinesOfCode, coverage: r.Coverage, dup: r.Duplications, security: r.SecurityRating, analysis: r.AnalysisAt}
-		_ = json.Unmarshal(r.Conditions, &q.conditions)
+		q := qualityRow{key: r.ProjectKey, Name: r.Name, Gate: r.GateStatus, URL: r.Url, bugs: r.Bugs, vulns: r.Vulnerabilities, hotspots: r.Hotspots,
+			smells: r.CodeSmells, lines: r.LinesOfCode, coverage: r.Coverage, dup: r.Duplications, security: r.SecurityRating, Analysis: r.AnalysisAt}
+		_ = json.Unmarshal(r.Conditions, &q.Conditions)
 		out[i] = q
 	}
 	return out, nil
 }
 
-func (s *Service) registerSonarFacts(eng *engine.Service) {
+func (s *Service) RegisterSonarFacts(eng *engine.Service) {
 	eng.Facts(architecture.AppType, s.sonarFacts)
 	eng.DescribeFacts(architecture.AppType,
 		engine.FactInfo{Key: "sonar_projects", Name: "Progetti Sonar letti dell'applicazione", Kind: "number", Example: "2"},
@@ -73,7 +73,7 @@ func (s *Service) registerSonarFacts(eng *engine.Service) {
 // sonarFacts: senza progetti Sonar letti c'è solo sonar_projects = 0 (gli altri fatti non
 // esistono, e una condizione su di essi non è vera).
 func (s *Service) sonarFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	list, err := appQuality(ctx, tx, el.ID)
+	list, err := AppQuality(ctx, tx, el.ID)
 	if err != nil {
 		return err
 	}
@@ -100,10 +100,10 @@ func (s *Service) sonarFacts(ctx context.Context, tx pgx.Tx, el *engine.Element,
 	var oldest *time.Time
 	missing := false
 	for _, q := range list {
-		if q.gate == "error" {
+		if q.Gate == "error" {
 			failed++
 		}
-		if q.gate != "ok" && q.gate != "warn" {
+		if q.Gate != "ok" && q.Gate != "warn" {
 			passed = false
 		}
 		if q.coverage != nil && (cov == nil || *q.coverage < *cov) {
@@ -115,10 +115,10 @@ func (s *Service) sonarFacts(ctx context.Context, tx pgx.Tx, el *engine.Element,
 		if q.security > worst {
 			worst = q.security
 		}
-		if q.analysis == nil {
+		if q.Analysis == nil {
 			missing = true
-		} else if oldest == nil || q.analysis.Before(*oldest) {
-			oldest = q.analysis
+		} else if oldest == nil || q.Analysis.Before(*oldest) {
+			oldest = q.Analysis
 		}
 	}
 	f.Set("sonar_gate_passed", passed)
@@ -133,7 +133,7 @@ func (s *Service) sonarFacts(ctx context.Context, tx pgx.Tx, el *engine.Element,
 		f.Set("sonar_security_rating", worst)
 	}
 	if oldest != nil && !missing {
-		f.Set("sonar_analysis_days", int(s.now().Sub(*oldest).Hours()/24))
+		f.Set("sonar_analysis_days", int(s.NowUTC().Sub(*oldest).Hours()/24))
 	}
 	return nil
 }
@@ -145,8 +145,8 @@ func intFact(v *int) any {
 	return *v
 }
 
-// text spiega una condizione del quality gate: «new_coverage 62.5 (minimo 80)».
-func (c qualityCond) text() string {
+// Text spiega una condizione del quality gate: «new_coverage 62.5 (minimo 80)».
+func (c qualityCond) Text() string {
 	switch strings.ToUpper(c.Comparator) {
 	case "LT":
 		return fmt.Sprintf("%s %s (minimo %s)", c.Metric, c.Actual, c.Threshold)

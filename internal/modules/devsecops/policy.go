@@ -112,7 +112,7 @@ type PolicyProblem struct {
 func cleanList(in []string, lower bool) []string {
 	out := []string{}
 	for _, v := range in {
-		v = clip(v, 80)
+		v = Clip(v, 80)
 		if lower {
 			v = strings.ToLower(v)
 		}
@@ -139,7 +139,7 @@ func (d *PolicyDef) Normalize() []PolicyProblem {
 	names := map[string]string{} // nome di un controllo (chiave o alias) → controllo
 	for i := range d.Controls {
 		c := &d.Controls[i]
-		c.Key, c.Name, c.Help = strings.ToLower(strings.TrimSpace(c.Key)), clip(c.Name, 80), clip(c.Help, 300)
+		c.Key, c.Name, c.Help = strings.ToLower(strings.TrimSpace(c.Key)), Clip(c.Name, 80), Clip(c.Help, 300)
 		w := fmt.Sprintf("controls[%d]", i)
 		switch {
 		case !keyRe.MatchString(c.Key):
@@ -167,7 +167,7 @@ func (d *PolicyDef) Normalize() []PolicyProblem {
 		add("exposure_field", "chiave del campo non valida")
 	}
 	check := func(c *Class, w string, fallback bool) {
-		c.Key, c.Name = strings.ToLower(strings.TrimSpace(c.Key)), clip(c.Name, 80)
+		c.Key, c.Name = strings.ToLower(strings.TrimSpace(c.Key)), Clip(c.Name, 80)
 		if !classKey.MatchString(c.Key) {
 			add(w+".key", "la chiave della classe non è valida")
 		}
@@ -398,12 +398,12 @@ func (s *Service) PolicyVersions(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if !actor.Has(PermRead) && !CanConfigure(actor) {
 		return nil, engine.ErrForbidden
 	}
-	if err := page.count(ctx, tx, "from pipeline_policy_versions"); err != nil {
+	if err := page.Count(ctx, tx, "from pipeline_policy_versions"); err != nil {
 		return nil, err
 	}
 	// Testuale: limite e scostamento arrivano da HistoryPage.window, che compone il frammento a runtime.
 	rows, err := tx.Query(ctx, `select v.version, v.note, v.created_at, m.display_name from pipeline_policy_versions v
-		left join members m on m.tenant_id = v.tenant_id and m.id = v.created_by order by v.version desc`+page.window(" limit 100"))
+		left join members m on m.tenant_id = v.tenant_id and m.id = v.created_by order by v.version desc`+page.Window(" limit 100"))
 	if err != nil {
 		return nil, err
 	}
@@ -473,7 +473,7 @@ func (s *Service) SavePolicy(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := checkExposureField(ctx, tx, &def); err != nil {
 		return nil, err
 	}
-	if err := lock(ctx, tx, "pipeline-policy"); err != nil {
+	if err := Lock(ctx, tx, "pipeline-policy"); err != nil {
 		return nil, err
 	}
 	cur, v, err := LoadPolicy(ctx, tx)
@@ -484,13 +484,13 @@ func (s *Service) SavePolicy(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		raw, _ := json.Marshal(def)
 		v++
 		q := pipelinesql.New(tx)
-		if err := q.PolicyVersionAdd(ctx, pipelinesql.PolicyVersionAddParams{Version: int32(v), Definition: raw, Note: clip(in.Note, 500), CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
+		if err := q.PolicyVersionAdd(ctx, pipelinesql.PolicyVersionAddParams{Version: int32(v), Definition: raw, Note: Clip(in.Note, 500), CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return nil, err
 		}
 		if err := q.PolicyCurrentSet(ctx, int32(v)); err != nil {
 			return nil, err
 		}
-		if err := auditEvent(ctx, tx, actor, "devsecops.policy.save", "pipeline_policy", "", map[string]any{"version": v, "controls": len(def.Controls), "classes": len(def.Classes) + 1}); err != nil {
+		if err := AuditEvent(ctx, tx, actor, "devsecops.policy.save", "pipeline_policy", "", map[string]any{"version": v, "controls": len(def.Controls), "classes": len(def.Classes) + 1}); err != nil {
 			return nil, err
 		}
 	}
@@ -688,5 +688,5 @@ func (s *Service) PolicyDiff(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	return changesIn(i18n.Lang(ctx), DiffPolicy(from, v.Def)), nil
+	return ChangesIn(i18n.Lang(ctx), DiffPolicy(from, v.Def)), nil
 }

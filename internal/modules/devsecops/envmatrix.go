@@ -130,7 +130,7 @@ type BranchCell struct {
 
 // MatrixFilter restringe la matrice. Mine: le applicazioni dei team di chi guarda.
 type MatrixFilter struct {
-	applicationReleases bool
+	ApplicationReleases bool `json:"-"`
 	Team                string
 	Application         string
 	Mine                bool
@@ -145,9 +145,9 @@ const branchDays = 60
 // maxBranches per servizio, le più recenti.
 const maxBranches = 6
 
-// envServiceScope costruisce la condizione sui servizi (alias sv, ae, a) per team e applicazione. I
+// EnvServiceScope costruisce la condizione sui servizi (alias sv, ae, a) per team e applicazione. I
 // servizi di un'applicazione riservata si vedono solo se chi guarda può vedere l'applicazione.
-func envServiceScope(team, application, origin string, mine bool, member, q string, args *[]any) string {
+func EnvServiceScope(team, application, origin string, mine bool, member, q string, args *[]any) string {
 	arg := func(v any) string {
 		*args = append(*args, v)
 		return "$" + strconv.Itoa(len(*args))
@@ -159,7 +159,7 @@ func envServiceScope(team, application, origin string, mine bool, member, q stri
 	case team != "":
 		cond = append(cond, "a.owner_team_id::text = "+arg(team))
 	}
-	if c := originCond(origin, "a.origin"); c != "" {
+	if c := OriginCond(origin, "a.origin"); c != "" {
 		cond = append(cond, c)
 	}
 	if application != "" {
@@ -176,7 +176,7 @@ func envServiceScope(team, application, origin string, mine bool, member, q stri
 	return strings.Join(cond, " and ")
 }
 
-const envServiceFrom = `
+const EnvServiceFrom = `
 	from services sv
 	left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id and ae.deleted_at is null
 	left join ext_application a on a.tenant_id = ae.tenant_id and a.element_id = ae.id
@@ -189,9 +189,9 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, engine.ErrForbidden
 	}
 	var args []any
-	scope := envServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, actor.MemberID, fl.Q, &args)
+	scope := EnvServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, actor.MemberID, fl.Q, &args)
 	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) si compone a runtime.
-	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, ae.id::text, ae.ref, ae.title, t.id::text, t.name, coalesce(a.origin, 'internal')`+envServiceFrom+`
+	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, ae.id::text, ae.ref, ae.title, t.id::text, t.name, coalesce(a.origin, 'internal')`+EnvServiceFrom+`
 		where `+scope+` and (exists (select 1 from deployments d where d.tenant_id = sv.tenant_id and d.service_id = sv.id)
 		  or exists (select 1 from releases r where r.tenant_id = sv.tenant_id and r.service_id = sv.id)
 		  or exists (select 1 from vuln_reports r where r.tenant_id = sv.tenant_id and r.service_id = sv.id))
@@ -264,17 +264,17 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	only := "d.service_id = any($1::uuid[])"
 	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) e le condizioni sulle vulnerabilità (countSev, envOpenCond) si compongono a runtime.
 	rows, err = tx.Query(ctx, `
-		with run as (`+envRunningSQL(only)+`),
-		rep as (`+envReportsSQL(only)+`),
+		with run as (`+EnvRunningSQL(only)+`),
+		rep as (`+EnvReportsSQL(only)+`),
 		cnt as (
 			select rep.service_id, rep.environment_id, max(rep.scanned_at) as scanned_at,
-				`+countSev("critical", "")+` as critical,
-				`+countSev("high", "")+` as high,
-				`+countVulns(`f.kev`)+` as kev,
-				`+countSev("critical", `f.fixed_in is not null`)+` as fixable
+				`+CountSev("critical", "")+` as critical,
+				`+CountSev("high", "")+` as high,
+				`+CountVulns(`f.kev`)+` as kev,
+				`+CountSev("critical", `f.fixed_in is not null`)+` as fixable
 			from rep
 			left join vuln_report_findings l on l.report_id = rep.report_id
-			left join findings f on f.id = l.finding_id and `+envOpenCond+`
+			left join findings f on f.id = l.finding_id and `+EnvOpenCond+`
 			group by 1, 2
 		), fail as (
 			select distinct on (d.service_id, d.environment_id) d.service_id, d.environment_id, d.version, d.started_at
@@ -330,12 +330,12 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			order by pub.service_id, vr.scanner, vr.scanned_at desc
 		)
 		select pub.service_id::text, pub.version, pub.released_at, pub.id::text, max(rep.scanned_at),
-			`+countSev("critical", "")+`, `+countSev("high", "")+`,
-			`+countVulns(`f.kev`)+`, `+countSev("critical", `f.fixed_in is not null`)+`
+			`+CountSev("critical", "")+`, `+CountSev("high", "")+`,
+			`+CountVulns(`f.kev`)+`, `+CountSev("critical", `f.fixed_in is not null`)+`
 		from pub
 		left join rep on rep.service_id = pub.service_id
 		left join vuln_report_findings l on l.report_id = rep.id
-		left join findings f on f.id = l.finding_id and `+envOpenCond+`
+		left join findings f on f.id = l.finding_id and `+EnvOpenCond+`
 		group by 1, 2, 3, 4`, ids)
 	if err != nil {
 		return nil, err
@@ -388,7 +388,7 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 
 	// Le analisi dei rami: l'ultima per ramo, con le CVE ancora da decidere.
-	durable, err := durableBranches(ctx, tx)
+	durable, err := DurableBranches(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -401,10 +401,10 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			order by r.service_id, r.branch, r.scanned_at desc
 		)
 		select br.service_id::text, br.branch, br.version, br.scanned_at,
-			`+countSev("critical", "")+`, `+countSev("high", "")+`
+			`+CountSev("critical", "")+`, `+CountSev("high", "")+`
 		from br
 		left join vuln_report_findings l on l.report_id = br.id
-		left join findings f on f.id = l.finding_id and `+envOpenCond+`
+		left join findings f on f.id = l.finding_id and `+EnvOpenCond+`
 		group by 1, 2, 3, 4 order by 1, 4 desc`, ids, branchDays)
 	if err != nil {
 		return nil, err
@@ -412,7 +412,7 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	var b BranchCell
 	_, err = pgx.ForEachRow(rows, []any{&sid, &b.Branch, &b.Version, &b.ScannedAt, &b.Critical, &b.High}, func() error {
 		// Solo i rami duraturi: quelli effimeri (feature/*, pull request) non stanno nella matrice.
-		if !branchIsDurable(durable, b.Branch) {
+		if !BranchIsDurable(durable, b.Branch) {
 			return nil
 		}
 		out.HasBranches = true
@@ -431,14 +431,14 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 // indietro rispetto all'ambiente precedente, le correzioni urgenti mai tornate nel ramo principale, e gli
 // ambienti temporanei.
 func (s *Service) matrixAhead(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl MatrixFilter, out *EnvMatrix) error {
-	board, _, err := s.loadBoard(ctx, tx, actor.MemberID, fl)
+	board, _, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
 	if err != nil {
 		return err
 	}
-	if out.Temporary, err = s.temporaryEnvs(ctx, tx, board); err != nil {
+	if out.Temporary, err = s.TemporaryEnvs(ctx, tx, board); err != nil {
 		return err
 	}
-	by := map[string]*boardService{}
+	by := map[string]*BoardService{}
 	for _, b := range board {
 		by[b.ID] = b
 	}
@@ -459,13 +459,13 @@ func (s *Service) matrixAhead(ctx context.Context, tx pgx.Tx, actor engine.Actor
 				if cell == nil {
 					continue
 				}
-				if x := b.unmerged(r.Commit); x != nil && r.Production { // in prova è il giro normale, non una correzione urgente
+				if x := b.Unmerged(r.Commit); x != nil && r.Production { // in prova è il giro normale, non una correzione urgente
 					cell.Hotfix = x.Ref
 				}
 				if k > 0 && cell.Hotfix == "" {
 					// Il confronto è con l'ambiente precedente più vicino; tra produzioni vale quella più avanti.
 					prev := b.Running[k-1]
-					if compareVersions(prev.Version, r.Version) > 0 && prev.Since.After(r.Since) {
+					if CompareVersions(prev.Version, r.Version) > 0 && prev.Since.After(r.Since) {
 						cell.Behind = prev.Env
 					}
 				}
@@ -516,7 +516,7 @@ func (s *Service) matrixNoData(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if fl.Mine && actor.MemberID != "" {
 		cond += " and a.owner_team_id in (select tm.unit_id from unit_members tm where tm.member_id::text = " + arg(actor.MemberID) + ")"
 	}
-	if c := originCond(fl.Origin, "a.origin"); c != "" {
+	if c := OriginCond(fl.Origin, "a.origin"); c != "" {
 		cond += " and " + c
 	}
 	if q := strings.TrimSpace(fl.Q); q != "" {
@@ -589,15 +589,15 @@ func (s *Service) EnvSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, engine.ErrForbidden
 	}
 	fl.Env = ""
-	where, args := fl.where(1, actor.MemberID, true, s.now(), 0)
+	where, args := fl.Where(1, actor.MemberID, true, s.NowUTC(), 0)
 	out := &EnvSecurity{Envs: []EnvColumn{}, Teams: []EnvTeamRow{}, Summary: []EnvSummary{}, Never: []NeverScanned{}}
 	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) e le condizioni sulle vulnerabilità (countSev, envOpenCond) si compongono a runtime.
 	rows, err := tx.Query(ctx, `
-		with er as (`+envReportsSQL("")+`)
+		with er as (`+EnvReportsSQL("")+`)
 		select coalesce(f.team_id::text, ''), coalesce(t.name, ''), er.name,
-			`+countSev("critical", envOpenCond)+`,
-			`+countSev("high", envOpenCond)+`
-		`+vulnFrom+`
+			`+CountSev("critical", EnvOpenCond)+`,
+			`+CountSev("high", EnvOpenCond)+`
+		`+VulnFrom+`
 		join vuln_report_findings l on l.finding_id = f.id
 		join er on er.report_id = l.report_id
 		where `+where+`
@@ -628,14 +628,14 @@ func (s *Service) EnvSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	// Il riepilogo per ambiente, sulle stesse vulnerabilità.
 	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) e le condizioni sulle vulnerabilità (countSev, envOpenCond) si compongono a runtime.
 	rows, err = tx.Query(ctx, `
-		with er as (`+envReportsSQL("")+`)
+		with er as (`+EnvReportsSQL("")+`)
 		select er.name,
-			`+countSev("critical", envOpenCond)+`,
-			`+countSev("high", envOpenCond)+`,
-			`+countVulns(`f.kev and `+envOpenCond)+`,
-			`+countSev("critical", `f.fixed_in is not null and `+envOpenCond)+`,
-			`+countVulns(`f.stage = 'exception'`)+`
-		`+vulnFrom+`
+			`+CountSev("critical", EnvOpenCond)+`,
+			`+CountSev("high", EnvOpenCond)+`,
+			`+CountVulns(`f.kev and `+EnvOpenCond)+`,
+			`+CountSev("critical", `f.fixed_in is not null and `+EnvOpenCond)+`,
+			`+CountVulns(`f.stage = 'exception'`)+`
+		`+VulnFrom+`
 		join vuln_report_findings l on l.finding_id = f.id
 		join er on er.report_id = l.report_id
 		where `+where+`
@@ -655,10 +655,10 @@ func (s *Service) EnvSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor
 
 	// Gli ambienti, le versioni che ci girano e quelle mai analizzate, per i servizi del filtro.
 	var sargs []any
-	scope := envServiceScope(fl.Team, fl.Application, fl.Origin, false, "", "", &sargs)
+	scope := EnvServiceScope(fl.Team, fl.Application, fl.Origin, false, "", "", &sargs)
 	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) e le condizioni sulle vulnerabilità (countSev, envOpenCond) si compongono a runtime.
 	rows, err = tx.Query(ctx, `
-		with run as (`+envRunningSQL("d.service_id in (select sv.id"+envServiceFrom+" where "+scope+")")+`)
+		with run as (`+EnvRunningSQL("d.service_id in (select sv.id"+EnvServiceFrom+" where "+scope+")")+`)
 		select run.name, run.is_production, run.service_id::text, sv.name, run.version, run.started_at,
 			exists (select 1 from vuln_reports r where r.service_id = run.service_id and lower(r.version) = lower(run.version))
 		from run join services sv on sv.id = run.service_id

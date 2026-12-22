@@ -58,12 +58,12 @@ func (s *Service) GateConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	var err error
 	for _, typ := range []string{"application", "business_request", "change", "project"} {
 		var sample string
-		if c.Facts[typ], sample, err = s.eng.TypeFacts(ctx, tx, actor, typ); err != nil {
+		if c.Facts[typ], sample, err = s.Eng.TypeFacts(ctx, tx, actor, typ); err != nil {
 			return nil, err
 		}
 		c.Samples[typ] = sample
 	}
-	if c.Policies, err = loadPolicies(ctx, tx); err != nil {
+	if c.Policies, err = LoadPolicies(ctx, tx); err != nil {
 		return nil, err
 	}
 	if c.Approvers, err = loadApprovers(ctx, tx); err != nil {
@@ -200,19 +200,19 @@ and (d.request_element_id is null or exists(select 1 from elements a where a.id=
 	args := []any{}
 	if f.Application != "" {
 		args = append(args, f.Application)
-		where += ` and d.application_element_id::text = $` + itoa(len(args))
+		where += ` and d.application_element_id::text = $` + Itoa(len(args))
 	}
 	if f.Request != "" {
 		args = append(args, f.Request)
-		where += ` and d.request_element_id::text = $` + itoa(len(args))
+		where += ` and d.request_element_id::text = $` + Itoa(len(args))
 	}
 	if f.Change != "" {
 		args = append(args, f.Change)
-		where += ` and d.change_number = upper($` + itoa(len(args)) + `)`
+		where += ` and d.change_number = upper($` + Itoa(len(args)) + `)`
 	}
 	if f.Result != "" {
 		args = append(args, f.Result)
-		where += ` and d.outcome = $` + itoa(len(args))
+		where += ` and d.outcome = $` + Itoa(len(args))
 	}
 	q += where
 	if f.Page != nil {
@@ -224,10 +224,10 @@ and (d.request_element_id is null or exists(select 1 from elements a where a.id=
 			return []DecisionView{}, nil
 		}
 		args = append(args, ids)
-		q += " and d.id=any($" + itoa(len(args)) + "::uuid[]) order by d.created_at desc,d.id desc"
+		q += " and d.id=any($" + Itoa(len(args)) + "::uuid[]) order by d.created_at desc,d.id desc"
 	} else {
 		args = append(args, f.Limit)
-		q += ` order by d.created_at desc,d.id desc limit $` + itoa(len(args))
+		q += ` order by d.created_at desc,d.id desc limit $` + Itoa(len(args))
 	}
 	rows, err := tx.Query(ctx, q, args...)
 	if err != nil {
@@ -280,7 +280,7 @@ and (d.request_element_id is null or exists(select 1 from elements a where a.id=
 			ovs[all[i].DecisionID] = all[i]
 		}
 	}
-	policies, err := loadPolicies(ctx, tx)
+	policies, err := LoadPolicies(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -303,7 +303,7 @@ and (d.request_element_id is null or exists(select 1 from elements a where a.id=
 	canPlan := CanManageReleases(actor)
 	canLink := false
 	if len(list) > 0 {
-		if canLink, err = canLinkChange(ctx, tx, actor, ""); err != nil {
+		if canLink, err = CanLinkChange(ctx, tx, actor, ""); err != nil {
 			return nil, err
 		}
 	}
@@ -378,7 +378,7 @@ func overrideApprovers(ctx context.Context, tx pgx.Tx) ([]string, error) {
 	return out, nil
 }
 
-func itoa(n int) string { return strconv.Itoa(n) }
+func Itoa(n int) string { return strconv.Itoa(n) }
 
 // ---------------------------------------------------------------------------
 // Pannello dell'applicazione e della richiesta
@@ -443,7 +443,7 @@ func (s *Service) GatePanelPage(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -479,7 +479,7 @@ func (s *Service) GatePanelPage(ctx context.Context, tx pgx.Tx, actor engine.Act
 	default:
 		return nil, engine.InvalidCode("validation.devsecops.gate_ref_scope", "ref", "il gate vale per applicazioni, richieste e change")
 	}
-	policies, err := loadPolicies(ctx, tx)
+	policies, err := LoadPolicies(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -496,7 +496,7 @@ func (s *Service) GatePanelPage(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 	}
 	for _, pol := range policies {
-		if pol.Environment != gateWildcard && !slices.ContainsFunc(show, func(e EnvView) bool { return e.Name == pol.Environment }) {
+		if pol.Environment != GateWildcard && !slices.ContainsFunc(show, func(e EnvView) bool { return e.Name == pol.Environment }) {
 			show = append(show, EnvView{Name: pol.Environment})
 		}
 	}
@@ -601,7 +601,7 @@ func (s *Service) GatePanelPage(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	where += ` and exists(select 1 from elements a where a.id=o.application_element_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id)))
  and (o.request_element_id is null or exists(select 1 from elements r where r.id=o.request_element_id and r.deleted_at is null and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id))))`
-	if err = overrides.count(ctx, tx, "from gate_overrides o where "+where, arg); err != nil {
+	if err = overrides.Count(ctx, tx, "from gate_overrides o where "+where, arg); err != nil {
 		return nil, err
 	}
 	if p.Overrides, err = s.loadOverrides(ctx, tx, overrides, where, arg); err != nil {

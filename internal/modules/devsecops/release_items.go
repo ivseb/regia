@@ -29,8 +29,8 @@ const (
 	NoteOther = "other" // altro
 )
 
-// noteGroup sceglie il gruppo delle note dal tipo dell'elemento.
-func noteGroup(typeKey string) string {
+// NoteGroup sceglie il gruppo delle note dal tipo dell'elemento.
+func NoteGroup(typeKey string) string {
 	switch typeKey {
 	case "story", "epic", "feature", "change_request", "business_request", "requirement":
 		return NoteNew
@@ -124,13 +124,13 @@ func (s *Service) ReleaseDetailOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if !engine.IsUUID(id) {
 		return nil, engine.ErrNotFound
 	}
-	rels, err := loadReleases(ctx, tx, "r.id = $1", id)
+	rels, err := LoadReleases(ctx, tx, "r.id = $1", id)
 	if err != nil {
 		return nil, err
 	}
 	var linked *PlanView
 	if len(rels) == 0 {
-		plans, err := s.loadPlans(ctx, tx, "p.id = $1", id)
+		plans, err := s.LoadPlans(ctx, tx, "p.id = $1", id)
 		if err != nil {
 			return nil, err
 		}
@@ -145,14 +145,14 @@ func (s *Service) ReleaseDetailOf(ctx context.Context, tx pgx.Tx, actor engine.A
 			}
 			return out, s.scopeContext(ctx, tx, actor, out)
 		}
-		if rels, err = loadReleases(ctx, tx, "r.id = $1", *linked.ReleaseID); err != nil {
+		if rels, err = LoadReleases(ctx, tx, "r.id = $1", *linked.ReleaseID); err != nil {
 			return nil, err
 		}
 		if len(rels) == 0 {
 			return nil, engine.ErrNotFound
 		}
 	} else {
-		plans, err := s.loadPlans(ctx, tx, "p.release_id = $1", id)
+		plans, err := s.LoadPlans(ctx, tx, "p.release_id = $1", id)
 		if err != nil {
 			return nil, err
 		}
@@ -203,7 +203,7 @@ func (s *Service) detailCommon(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	var err error
 	out.CanManage, out.Grantors = CanManageReleases(actor), []string{}
 	if !out.CanManage {
-		if out.Grantors, err = grantors(ctx, tx); err != nil {
+		if out.Grantors, err = Grantors(ctx, tx); err != nil {
 			return err
 		}
 	}
@@ -215,7 +215,7 @@ func (s *Service) detailCommon(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if out.Plan != nil {
 		planIDs = append(planIDs, out.Plan.ID)
 	}
-	byChange, byPlan, err := windows(ctx, tx, numbers, planIDs)
+	byChange, byPlan, err := Windows(ctx, tx, numbers, planIDs)
 	if err != nil {
 		return err
 	}
@@ -226,7 +226,7 @@ func (s *Service) detailCommon(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		out.ScheduledWindow = byPlan[out.Plan.ID]
 	}
 	if ch := out.Release.Change; ch != nil {
-		if out.CanLinkRequest, err = canLinkChange(ctx, tx, actor, sqlval.Deref(ch.RequestID)); err != nil {
+		if out.CanLinkRequest, err = CanLinkChange(ctx, tx, actor, sqlval.Deref(ch.RequestID)); err != nil {
 			return err
 		}
 		sn, err := certServiceNow(ctx, tx, &CertChange{Number: ch.Number, Aliases: ch.Aliases})
@@ -234,7 +234,7 @@ func (s *Service) detailCommon(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return err
 		}
 		if sn != nil {
-			out.ChangeURL = cleanURL(sn.URL)
+			out.ChangeURL = CleanURL(sn.URL)
 		}
 	}
 	return nil
@@ -289,7 +289,7 @@ func (s *Service) planDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 // planItems: gli elementi collegati a mano al piano, con quelli che l'attore non legge lasciati
 // con ID vuoto.
 func (s *Service) planItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, planID string) ([]ReleaseItem, error) {
-	items, err := manualItems(ctx, tx, "", planID)
+	items, err := ManualItems(ctx, tx, "", planID)
 	if err != nil {
 		return nil, err
 	}
@@ -300,7 +300,7 @@ func (s *Service) planItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 // prima le novità, poi le correzioni, poi il resto; dentro il gruppo l'ordine ricevuto.
 func (s *Service) hideUnreadable(ctx context.Context, tx pgx.Tx, actor engine.Actor, items []ReleaseItem) ([]ReleaseItem, error) {
 	for i := range items {
-		ok, err := s.eng.CanRead(ctx, tx, actor, items[i].ID)
+		ok, err := s.Eng.CanRead(ctx, tx, actor, items[i].ID)
 		if err != nil {
 			return nil, err
 		}
@@ -361,14 +361,14 @@ func (s *Service) releaseItems(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	items := make([]ReleaseItem, len(rows))
 	for i, r := range rows {
 		items[i] = ReleaseItem{ID: r.EID, Key: r.Ref, Title: r.Title, Type: r.Key, TypeName: r.Name, State: r.State, StateCategory: r.StateCategory,
-			Commits: int(r.N), Continues: r.Continues, Group: noteGroup(r.Key)}
+			Commits: int(r.N), Continues: r.Continues, Group: NoteGroup(r.Key)}
 	}
 	total := 0
 	for i := range items {
 		total += items[i].Commits
 	}
 	// Gli elementi collegati a mano (plans.go): se c'è già dai commit si segna solo il «a mano».
-	manual, err := manualItems(ctx, tx, releaseID, "")
+	manual, err := ManualItems(ctx, tx, releaseID, "")
 	if err != nil {
 		return nil, w, 0, err
 	}
@@ -409,9 +409,9 @@ type ElementProduction struct {
 	Pending []string `json:"pending"`
 }
 
-// productionOf calcola lo stato di produzione degli elementi indicati che hanno commit (gli
+// ProductionOf calcola lo stato di produzione degli elementi indicati che hanno commit (gli
 // altri mancano dalla mappa).
-func productionOf(ctx context.Context, tx pgx.Tx, ids []string) (map[string]*ElementProduction, error) {
+func ProductionOf(ctx context.Context, tx pgx.Tx, ids []string) (map[string]*ElementProduction, error) {
 	out := map[string]*ElementProduction{}
 	if len(ids) == 0 {
 		return out, nil
@@ -494,7 +494,7 @@ func (s *Service) ProductionOf(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	ids := []string{elementID}
 	var visible []desc
 	for _, d := range all {
-		ok, err := s.eng.CanRead(ctx, tx, actor, d.id)
+		ok, err := s.Eng.CanRead(ctx, tx, actor, d.id)
 		if err != nil {
 			return nil, err
 		}
@@ -503,7 +503,7 @@ func (s *Service) ProductionOf(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			ids = append(ids, d.id)
 		}
 	}
-	prod, err := productionOf(ctx, tx, ids)
+	prod, err := ProductionOf(ctx, tx, ids)
 	if err != nil {
 		return nil, err
 	}

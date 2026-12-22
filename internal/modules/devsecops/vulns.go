@@ -30,7 +30,7 @@ const MaxVulnerabilities = 20000
 var severities = map[string]string{"critical": "critical", "high": "high", "important": "high", "medium": "medium", "moderate": "medium",
 	"low": "low", "negligible": "low", "minor": "low", "info": "info", "informational": "info", "unknown": "info", "none": "info"}
 
-var sevRank = map[string]int{"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
+var SevRank = map[string]int{"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
 
 // osPURL: tipi di package URL dei pacchetti del sistema operativo (strato immagine).
 var osPURL = map[string]bool{"deb": true, "apk": true, "rpm": true, "alpm": true, "alpine": true, "debian": true, "ubuntu": true}
@@ -43,11 +43,11 @@ type vuln struct {
 	fp                                                                 string
 }
 
-func normVuln(v contract.Vulnerability) (vuln, bool) {
-	id := strings.ToUpper(clip(v.ID, 100))
+func NormVuln(v contract.Vulnerability) (vuln, bool) {
+	id := strings.ToUpper(Clip(v.ID, 100))
 	als := []string{}
 	for _, a := range v.Aliases {
-		if a = strings.ToUpper(clip(a, 100)); a != "" && a != id && !slices.Contains(als, a) && len(als) < 20 {
+		if a = strings.ToUpper(Clip(a, 100)); a != "" && a != id && !slices.Contains(als, a) && len(als) < 20 {
 			als = append(als, a)
 		}
 	}
@@ -63,8 +63,8 @@ func normVuln(v contract.Vulnerability) (vuln, bool) {
 	if id == "" {
 		return vuln{}, false
 	}
-	out := vuln{ID: id, Aliases: als, Package: clip(v.Package, 300), PURL: clip(v.PURL, 1000), Version: clip(v.Version, 120),
-		FixedIn: clip(v.FixedIn, 200), URL: cleanURL(v.URL), Summary: clip(strings.TrimSpace(v.Summary), 600), KEV: v.Exploited}
+	out := vuln{ID: id, Aliases: als, Package: Clip(v.Package, 300), PURL: Clip(v.PURL, 1000), Version: Clip(v.Version, 120),
+		FixedIn: Clip(v.FixedIn, 200), URL: CleanURL(v.URL), Summary: Clip(strings.TrimSpace(v.Summary), 600), KEV: v.Exploited}
 	if v.EPSS != nil && *v.EPSS >= 0 && *v.EPSS <= 1 {
 		e := *v.EPSS
 		out.EPSS = &e
@@ -75,7 +75,7 @@ func normVuln(v contract.Vulnerability) (vuln, bool) {
 	}
 	out.Severity = sev
 	if out.Package == "" && out.PURL != "" {
-		out.Package = clip(purlName(out.PURL), 300)
+		out.Package = Clip(purlName(out.PURL), 300)
 	}
 	if out.Package == "" {
 		return vuln{}, false
@@ -85,7 +85,7 @@ func normVuln(v contract.Vulnerability) (vuln, bool) {
 		out.Layer = l
 	default:
 		out.Layer = "app"
-		if osPURL[purlType(out.PURL)] {
+		if osPURL[PurlType(out.PURL)] {
 			out.Layer = "image"
 		}
 	}
@@ -95,19 +95,19 @@ func normVuln(v contract.Vulnerability) (vuln, bool) {
 // IngestVulnReport salva un report: i finding deduplicati, il report con i conteggi e i
 // collegamenti; poi allinea lo stato dei finding alla versione in produzione.
 func (s *Service) IngestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.VulnReport) error {
-	_, err := s.ingestVulnReport(ctx, tx, actor, in)
+	_, err := s.ReceiveVulnReport(ctx, tx, actor, in)
 	return err
 }
 
-func (s *Service) ingestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.VulnReport) (*Receipt, error) {
+func (s *Service) ReceiveVulnReport(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.VulnReport) (*Receipt, error) {
 	if len(in.Vulnerabilities) > MaxVulnerabilities {
 		return nil, engine.InvalidParams("validation.devsecops.vulns_too_many", "vulnerabilities", map[string]any{"max": MaxVulnerabilities}, "troppe vulnerabilità in un report (massimo %d)", MaxVulnerabilities)
 	}
-	scanner := strings.ToLower(clip(in.Scanner, 60))
+	scanner := strings.ToLower(Clip(in.Scanner, 60))
 	if scanner == "" {
 		scanner = "other"
 	}
-	version, digest := clip(in.Version, 200), clip(in.Digest, 200)
+	version, digest := Clip(in.Version, 200), Clip(in.Digest, 200)
 	var err error
 	if version == "" {
 		if version, err = versionOfDigest(ctx, tx, in.Service, digest); err != nil {
@@ -117,16 +117,16 @@ func (s *Service) ingestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.
 	if version == "" {
 		return nil, engine.Required("version", "serve la versione (o il digest di un artefatto già rilasciato)")
 	}
-	ref, err := s.ensureService(ctx, tx, actor, in.Service, "pipeline", true)
+	ref, err := s.EnsureService(ctx, tx, actor, in.Service, "pipeline", true)
 	if err != nil {
 		return nil, err
 	}
-	if err := lock(ctx, tx, "dso/vuln/"+ref.ID); err != nil {
+	if err := Lock(ctx, tx, "dso/vuln/"+ref.ID); err != nil {
 		return nil, err
 	}
 	at := in.ScannedAt
 	if at.IsZero() {
-		at = s.now()
+		at = s.NowUTC()
 	}
 	at = at.UTC().Truncate(time.Microsecond)
 	rc := &Receipt{Kind: "vuln_report", Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID}
@@ -145,7 +145,7 @@ func (s *Service) ingestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.
 	var vs []vuln
 	skipped := 0
 	for _, raw := range in.Vulnerabilities {
-		v, ok := normVuln(raw)
+		v, ok := NormVuln(raw)
 		if !ok {
 			skipped++
 			continue
@@ -156,7 +156,7 @@ func (s *Service) ingestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.
 		h := sha256.Sum256([]byte(ref.ID + "|" + v.ID + "|" + v.PURL))
 		v.fp = hex.EncodeToString(h[:])
 		if i, ok := byFP[v.fp]; ok {
-			if sevRank[v.Severity] > sevRank[vs[i].Severity] {
+			if SevRank[v.Severity] > SevRank[vs[i].Severity] {
 				vs[i].Severity = v.Severity
 			}
 			if vs[i].FixedIn == "" {
@@ -239,29 +239,29 @@ func (s *Service) ingestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.
 		Low: counts["low"], Unknown: counts["unknown"], FixableCritical: counts["fixable_critical"], FixableHigh: counts["fixable_high"],
 		Image: vulnLayerCounts{Critical: layer["image"]["critical"], High: layer["image"]["high"]}, App: vulnLayerCounts{Critical: layer["app"]["critical"], High: layer["app"]["high"]}})
 	id := db.NewID()
-	reportEnv := normEnv(strings.TrimSpace(in.Environment))
+	reportEnv := NormEnv(strings.TrimSpace(in.Environment))
 	// I vulnerabili di un report sono al più MaxVulnerabilities (controllato in testa): il totale sta in un int32.
 	if err := q.InsertVulnReport(ctx, vulnsql.InsertVulnReportParams{ID: id, ServiceID: ref.ID, Version: version, Digest: digest, Scanner: scanner,
-		ScannedAt: at, Counts: rawCounts, Total: int32(len(vs)), Branch: clip(strings.TrimPrefix(strings.TrimSpace(in.Branch), "refs/heads/"), 200),
-		Environment: reportEnv, Commit: clip(in.Commit, 80), Target: cleanRef(in.Target)}); err != nil {
+		ScannedAt: at, Counts: rawCounts, Total: int32(len(vs)), Branch: Clip(strings.TrimPrefix(strings.TrimSpace(in.Branch), "refs/heads/"), 200),
+		Environment: reportEnv, Commit: Clip(in.Commit, 80), Target: CleanRef(in.Target)}); err != nil {
 		return nil, err
 	}
-	if err := seeBranch(ctx, tx, ref.ID, in.Branch, in.Target, in.Commit, 0, at); err != nil {
+	if err := SeeBranch(ctx, tx, ref.ID, in.Branch, in.Target, in.Commit, 0, at); err != nil {
 		return nil, err
 	}
 	if reportEnv != "" {
-		if err := s.declareFromReport(ctx, tx, ref, reportEnv, version, digest, at); err != nil {
+		if err := s.DeclareFromReport(ctx, tx, ref, reportEnv, version, digest, at); err != nil {
 			return nil, err
 		}
 	}
 	if err := q.InsertReportFindings(ctx, vulnsql.InsertReportFindingsParams{ReportID: id, FindingIds: findingIDs}); err != nil {
 		return nil, err
 	}
-	if err := s.refreshFindings(ctx, tx, ref.ID); err != nil {
+	if err := s.RefreshFindings(ctx, tx, ref.ID); err != nil {
 		return nil, err
 	}
 	// Le correzioni di questa versione si ricontrollano con la scansione nuova.
-	if err := s.recheckFixes(ctx, tx, ref.ID, version); err != nil {
+	if err := s.RecheckFixes(ctx, tx, ref.ID, version); err != nil {
 		return nil, err
 	}
 	rc.ID, rc.Created, rc.Changed = id, true, true

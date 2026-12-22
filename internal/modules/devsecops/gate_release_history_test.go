@@ -22,7 +22,7 @@ func TestReleaseOutcomeForecastAndHistory(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got := ""
-			if a := acceptedBy(oggi, tt.installed, tt.recorded); a != nil {
+			if a := AcceptedBy(oggi, tt.installed, tt.recorded); a != nil {
 				got = a.How
 			}
 			if got != tt.want {
@@ -39,15 +39,15 @@ func TestGatePayloadsKeepKeys(t *testing.T) {
 		got  any
 		want string
 	}{
-		{"decisione senza deroga", gateDecisionActivity{Environment: "prod", Result: "fail", RawResult: "fail", Version: "1.0", Decision: "d1", Mode: "block"},
+		{"decisione senza deroga", GateDecisionActivity{Environment: "prod", Result: "fail", RawResult: "fail", Version: "1.0", Decision: "d1", Mode: "block"},
 			`{"environment":"prod","result":"fail","raw_result":"fail","version":"1.0","decision":"d1","mode":"block"}`},
-		{"decisione con deroga", gateDecisionActivity{Environment: "prod", Result: "pass", RawResult: "fail", Version: "", Decision: "d1", Mode: "block", Override: "o1"},
+		{"decisione con deroga", GateDecisionActivity{Environment: "prod", Result: "pass", RawResult: "fail", Version: "", Decision: "d1", Mode: "block", Override: "o1"},
 			`{"environment":"prod","result":"pass","raw_result":"fail","version":"","decision":"d1","mode":"block","override":"o1"}`},
-		{"registro della decisione", gateDecisionAudit{Application: "a", Environment: "prod", Result: "pass", RawResult: "pass", Mode: "warn", Reasons: 2},
+		{"registro della decisione", GateDecisionAudit{Application: "a", Environment: "prod", Result: "pass", RawResult: "pass", Mode: "warn", Reasons: 2},
 			`{"application":"a","request":"","environment":"prod","version":"","commit":"","change":"","result":"pass","raw_result":"pass","mode":"warn","overridden":false,"reasons":2}`},
-		{"richiesta di deroga", gateOverrideRequestAudit{Application: "a", Environment: "prod", Decision: "d", Hours: 24, Approval: "r"},
+		{"richiesta di deroga", GateOverrideRequestAudit{Application: "a", Environment: "prod", Decision: "d", Hours: 24, Approval: "r"},
 			`{"application":"a","environment":"prod","decision":"d","hours":24,"approval":"r"}`},
-		{"politica", gatePolicyAudit{Environment: "prod", Mode: "block", Rules: 0, Override: true}, `{"environment":"prod","mode":"block","rules":0,"override":true}`},
+		{"politica", GatePolicyAudit{Environment: "prod", Mode: "block", Rules: 0, Override: true}, `{"environment":"prod","mode":"block","rules":0,"override":true}`},
 	} {
 		b, err := json.Marshal(tt.got)
 		if err != nil || string(b) != tt.want {

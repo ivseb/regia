@@ -104,7 +104,7 @@ func (s *Service) Installations(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	id, _, _, typ, err := elementRef(ctx, tx, application)
+	id, _, _, typ, err := ElementRef(ctx, tx, application)
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +116,7 @@ func (s *Service) Installations(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	if !out.CanManage {
-		out.Grantors, err = grantors(ctx, tx)
+		out.Grantors, err = Grantors(ctx, tx)
 	}
 	return out, err
 }
@@ -148,7 +148,7 @@ func (s *Service) AllInstallations(ctx context.Context, tx pgx.Tx, actor engine.
 		return nil, err
 	}
 	var args []any
-	where := envServiceScope(fl.Team, "", fl.Origin, false, "", "", &args)
+	where := EnvServiceScope(fl.Team, "", fl.Origin, false, "", "", &args)
 	arg := func(v string) string {
 		args = append(args, v)
 		return "$" + strconv.Itoa(len(args))
@@ -197,7 +197,7 @@ type InstallationInput struct {
 func (in *InstallationInput) check() error {
 	if in.URL != nil {
 		u := strings.TrimSpace(*in.URL)
-		if u != "" && cleanURL(u) == "" {
+		if u != "" && CleanURL(u) == "" {
 			return engine.InvalidValue("url", "l'indirizzo deve cominciare con http:// o https://")
 		}
 		in.URL = &u
@@ -210,7 +210,7 @@ func (in *InstallationInput) check() error {
 		}
 	}
 	if in.Note != nil {
-		n := clip(*in.Note, 2000)
+		n := Clip(*in.Note, 2000)
 		in.Note = &n
 	}
 	return nil
@@ -237,19 +237,19 @@ func (s *Service) UpdateInstallation(ctx context.Context, tx pgx.Tx, actor engin
 		if err := q.InstallationDetailsUpdate(ctx, devboardsql.InstallationDetailsUpdateParams{ID: id, Url: in.URL, Exposure: in.Exposure, Note: in.Note}); err != nil {
 			return nil, err
 		}
-		if err := auditEvent(ctx, tx, actor, "devsecops.installation.update", "installation", id, map[string]any{"url": in.URL, "exposure": in.Exposure, "note": in.Note}); err != nil {
+		if err := AuditEvent(ctx, tx, actor, "devsecops.installation.update", "installation", id, map[string]any{"url": in.URL, "exposure": in.Exposure, "note": in.Note}); err != nil {
 			return nil, err
 		}
 	}
 	if in.Retired != nil && *in.Retired != retired {
-		reason := clip(in.Reason, 2000)
+		reason := Clip(in.Reason, 2000)
 		action := "devsecops.installation.restore"
 		if *in.Retired {
 			if reason == "" {
 				return nil, engine.Required("reason", "scrivi perché qui non gira più")
 			}
 			action = "devsecops.installation.retire"
-			now := s.now()
+			now := s.NowUTC()
 			err = q.InstallationRetire(ctx, devboardsql.InstallationRetireParams{ID: id, RetiredAt: &now, RetiredBy: sqlval.OptionalString(actor.MemberID), RetiredNote: reason})
 		} else {
 			err = q.InstallationRestore(ctx, id)
@@ -257,7 +257,7 @@ func (s *Service) UpdateInstallation(ctx context.Context, tx pgx.Tx, actor engin
 		if err != nil {
 			return nil, err
 		}
-		if err := auditEvent(ctx, tx, actor, action, "installation", id, map[string]any{"service": serviceID, "reason": reason}); err != nil {
+		if err := AuditEvent(ctx, tx, actor, action, "installation", id, map[string]any{"service": serviceID, "reason": reason}); err != nil {
 			return nil, err
 		}
 	}
@@ -267,7 +267,7 @@ func (s *Service) UpdateInstallation(ctx context.Context, tx pgx.Tx, actor engin
 // installationAfter riallinea le vulnerabilità del servizio (può essere cambiata la versione seguita, o
 // la scadenza per l'esposizione) e restituisce l'installazione.
 func (s *Service) installationAfter(ctx context.Context, tx pgx.Tx, serviceID, where string, args ...any) (*Installation, error) {
-	if err := s.refreshFindings(ctx, tx, serviceID); err != nil {
+	if err := s.RefreshFindings(ctx, tx, serviceID); err != nil {
 		return nil, err
 	}
 	list, err := loadInstallations(ctx, tx, where, args...)
@@ -301,7 +301,7 @@ func (s *Service) DeclareInstallation(ctx context.Context, tx pgx.Tx, actor engi
 	if strings.TrimSpace(in.Environment) == "" {
 		return nil, engine.Required("environment", "serve l'ambiente")
 	}
-	at := s.now()
+	at := s.NowUTC()
 	if in.At != nil {
 		if in.At.After(at.Add(time.Minute)) {
 			return nil, engine.InvalidValue("at", "la data è nel futuro")
@@ -315,7 +315,7 @@ func (s *Service) DeclareInstallation(ctx context.Context, tx pgx.Tx, actor engi
 	if err != nil {
 		return nil, err
 	}
-	rc, err := s.ingestDeployment(ctx, tx, actor, contract.Deployment{Service: contract.Service{Name: name}, Environment: in.Environment, Version: in.Version,
+	rc, err := s.ReceiveDeployment(ctx, tx, actor, contract.Deployment{Service: contract.Service{Name: name}, Environment: in.Environment, Version: in.Version,
 		Status: "succeeded", At: at, Source: "manual"})
 	if err != nil {
 		return nil, err

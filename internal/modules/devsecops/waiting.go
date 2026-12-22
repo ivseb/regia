@@ -20,10 +20,10 @@ import (
 // approvate non ancora fatte. Finché aspettano, Regia conta le vulnerabilità della versione che gira.
 
 // ingestCandidate salva una versione proposta, approvata o ritirata.
-func (s *Service) ingestCandidate(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref svcRef, r contract.Release, version string, checks []contract.CheckResult, st Settings) (*Receipt, error) {
+func (s *Service) ingestCandidate(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref SvcRef, r contract.Release, version string, checks []contract.CheckResult, st Settings) (*Receipt, error) {
 	at := r.At
 	if at.IsZero() {
-		at = s.now()
+		at = s.NowUTC()
 	}
 	rc := &Receipt{Kind: "release", Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Summary: fmt.Sprintf("%s %s: già nota", ref.Name, version)}
 	q := deploysql.New(tx)
@@ -42,14 +42,14 @@ func (s *Service) ingestCandidate(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 		rc.Changed, rc.Summary = withdrawn > 0, fmt.Sprintf("%s %s ritirata", ref.Name, version)
 		if rc.Changed {
-			if err := s.refreshFindings(ctx, tx, ref.ID); err != nil {
+			if err := s.RefreshFindings(ctx, tx, ref.ID); err != nil {
 				return nil, err
 			}
-			return rc, auditDeployPayload(ctx, tx, actor, "devsecops.release_withdrawn", "release", released, releaseWithdrawnAudit{Service: ref.ID, Version: version})
+			return rc, AuditDeployPayload(ctx, tx, actor, "devsecops.release_withdrawn", "release", released, releaseWithdrawnAudit{Service: ref.ID, Version: version})
 		}
 		return rc, nil
 	}
-	changeID, _, err := s.ensureChange(ctx, tx, actor, r.ChangeNumber, r.ChangeTitle, r.ChangeAliases, st)
+	changeID, _, err := s.EnsureChange(ctx, tx, actor, r.ChangeNumber, r.ChangeTitle, r.ChangeAliases, st)
 	if err != nil {
 		return nil, err
 	}
@@ -57,9 +57,9 @@ func (s *Service) ingestCandidate(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	raw, _ := json.Marshal(checks)
-	saved, err := q.UpsertReleaseCandidate(ctx, deploysql.UpsertReleaseCandidateParams{ServiceID: ref.ID, Version: version, State: r.State, Commit: clip(r.Commit, 80),
-		ChangeID: ingestOptional(changeID), ApprovedBy: ingestOptional(clip(r.ApprovedBy, 200)), ApprovedAt: approvedAt(r.ApprovedAt, r.State, at),
-		PullRequest: ingestOptional(cleanURL(r.PullRequest)), Url: ingestOptional(cleanURL(r.ReleaseURL)), Checks: raw, PlannedFor: r.PlannedFor, At: at.UTC()})
+	saved, err := q.UpsertReleaseCandidate(ctx, deploysql.UpsertReleaseCandidateParams{ServiceID: ref.ID, Version: version, State: r.State, Commit: Clip(r.Commit, 80),
+		ChangeID: IngestOptional(changeID), ApprovedBy: IngestOptional(Clip(r.ApprovedBy, 200)), ApprovedAt: approvedAt(r.ApprovedAt, r.State, at),
+		PullRequest: IngestOptional(CleanURL(r.PullRequest)), Url: IngestOptional(CleanURL(r.ReleaseURL)), Checks: raw, PlannedFor: r.PlannedFor, At: at.UTC()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return rc, nil
 	}
@@ -69,8 +69,8 @@ func (s *Service) ingestCandidate(ctx context.Context, tx pgx.Tx, actor engine.A
 	rc.ID, rc.Created = saved.ID, saved.Inserted
 	rc.Changed = true
 	rc.Summary = fmt.Sprintf("%s %s: %s", ref.Name, version, map[string]string{"candidate": "candidata", "approved": "approvata", "withdrawn": "ritirata"}[r.State])
-	return rc, auditDeployPayload(ctx, tx, actor, "devsecops.release_candidate", "release_candidate", rc.ID,
-		releaseCandidateAudit{Service: ref.ID, Version: version, State: r.State, Change: ingestOptional(changeID)})
+	return rc, AuditDeployPayload(ctx, tx, actor, "devsecops.release_candidate", "release_candidate", rc.ID,
+		ReleaseCandidateAudit{Service: ref.ID, Version: version, State: r.State, Change: IngestOptional(changeID)})
 }
 
 func approvedAt(given *time.Time, state string, at time.Time) *time.Time {
@@ -121,11 +121,11 @@ func (s *Service) describeEnv(ctx context.Context, tx pgx.Tx, envID string, prod
 	if !d.Temporary || prod {
 		return nil
 	}
-	return deploysql.New(tx).MarkTemporaryEnvironment(ctx, deploysql.MarkTemporaryEnvironmentParams{ID: envID, Branch: cleanRef(d.Branch), ExpiresAt: d.ExpiresAt})
+	return deploysql.New(tx).MarkTemporaryEnvironment(ctx, deploysql.MarkTemporaryEnvironmentParams{ID: envID, Branch: CleanRef(d.Branch), ExpiresAt: d.ExpiresAt})
 }
 
 // waitDeployment registra un'installazione approvata e non ancora fatta.
-func (s *Service) waitDeployment(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref svcRef, envID, changeID, version, source, extRef string, at time.Time, d contract.Deployment) (*Receipt, error) {
+func (s *Service) waitDeployment(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref SvcRef, envID, changeID, version, source, extRef string, at time.Time, d contract.Deployment) (*Receipt, error) {
 	rc := &Receipt{Kind: "deployment", Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID}
 	q := deploysql.New(tx)
 	env, err := q.EnvironmentNameAndProduction(ctx, envID)
@@ -144,8 +144,8 @@ func (s *Service) waitDeployment(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return rc, nil
 	}
 	saved, err := q.UpsertWaitingDeployment(ctx, deploysql.UpsertWaitingDeploymentParams{ServiceID: ref.ID, EnvironmentID: envID, Version: version, Source: source,
-		ExternalRef: extRef, ChangeID: ingestOptional(changeID), RequestedBy: ingestOptional(clip(d.RequestedBy, 200)), ApprovedBy: ingestOptional(clip(d.ApprovedBy, 200)),
-		ApprovedAt: d.ApprovedAt, Note: clip(strings.TrimSpace(d.Note), 300), At: at.UTC()})
+		ExternalRef: extRef, ChangeID: IngestOptional(changeID), RequestedBy: IngestOptional(Clip(d.RequestedBy, 200)), ApprovedBy: IngestOptional(Clip(d.ApprovedBy, 200)),
+		ApprovedAt: d.ApprovedAt, Note: Clip(strings.TrimSpace(d.Note), 300), At: at.UTC()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return rc, nil
 	}
@@ -157,7 +157,7 @@ func (s *Service) waitDeployment(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if !rc.Created {
 		return rc, nil
 	}
-	return rc, auditDeployPayload(ctx, tx, actor, "devsecops.deployment_waiting", "deployment", rc.ID, deploymentWaitingAudit{Service: ref.ID, Environment: envID, Version: version})
+	return rc, AuditDeployPayload(ctx, tx, actor, "devsecops.deployment_waiting", "deployment", rc.ID, deploymentWaitingAudit{Service: ref.ID, Environment: envID, Version: version})
 }
 
 // clearWaiting toglie l'attesa quando l'installazione riesce (la stessa, la stessa versione o una successiva)
@@ -168,7 +168,7 @@ func clearWaiting(ctx context.Context, tx pgx.Tx, serviceID, envID, extRef, vers
 }
 
 // removeDeployment: qui il servizio non gira più. È la dismissione dell'installazione, detta dalla pipeline.
-func (s *Service) removeDeployment(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref svcRef, envID, version string, at time.Time) (*Receipt, error) {
+func (s *Service) removeDeployment(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref SvcRef, envID, version string, at time.Time) (*Receipt, error) {
 	rc := &Receipt{Kind: "deployment", Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID}
 	q := deploysql.New(tx)
 	env, err := q.EnvironmentNameAndProduction(ctx, envID)
@@ -189,11 +189,11 @@ func (s *Service) removeDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 	if err := q.DeleteWaitingBefore(ctx, deploysql.DeleteWaitingBeforeParams{ServiceID: ref.ID, EnvironmentID: envID, At: at}); err != nil {
 		return nil, err
 	}
-	if err := s.refreshFindings(ctx, tx, ref.ID); err != nil {
+	if err := s.RefreshFindings(ctx, tx, ref.ID); err != nil {
 		return nil, err
 	}
 	rc.Changed = true
-	return rc, auditDeployPayload(ctx, tx, actor, "devsecops.installation.retire", "installation", rc.ID, installationRetireAudit{Service: ref.ID, Environment: envID, Version: version, By: "pipeline"})
+	return rc, AuditDeployPayload(ctx, tx, actor, "devsecops.installation.retire", "installation", rc.ID, installationRetireAudit{Service: ref.ID, Environment: envID, Version: version, By: "pipeline"})
 }
 
 // deploymentWrite è ciò che si scrive di un deploy ricevuto. Con ExternalRef il deploy si riconosce per

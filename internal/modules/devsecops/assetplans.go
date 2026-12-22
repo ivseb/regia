@@ -118,7 +118,7 @@ func (r AssetReleaseRow) unit() string {
 }
 
 // proposedVersion è la versione più recente del servizio che non gira nell'ambiente, e quella che ci gira.
-func proposedVersion(b *boardService, env string) (running, next string, at time.Time) {
+func proposedVersion(b *BoardService, env string) (running, next string, at time.Time) {
 	var since time.Time
 	for _, r := range b.Running {
 		if strings.EqualFold(r.Env, env) {
@@ -139,7 +139,7 @@ func (s *Service) AssetReleaseFormOf(ctx context.Context, tx pgx.Tx, actor engin
 		return nil, engine.ErrForbidden
 	}
 	out := &AssetReleaseForm{Rows: []AssetReleaseRow{}}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +164,7 @@ func (s *Service) AssetReleaseFormOf(ctx context.Context, tx pgx.Tx, actor engin
 		return nil, err
 	}
 	out.Asset = ref
-	if out.Environment, err = planEnv(ctx, tx, env, st); err != nil {
+	if out.Environment, err = PlanEnv(ctx, tx, env, st); err != nil {
 		return nil, err
 	}
 	if out.Rows, err = assetRows(ctx, tx, assetID); err != nil {
@@ -173,18 +173,18 @@ func (s *Service) AssetReleaseFormOf(ctx context.Context, tx pgx.Tx, actor engin
 	if out.Rows == nil {
 		out.Rows = []AssetReleaseRow{}
 	}
-	board, _, err := s.loadBoard(ctx, tx, actor.MemberID, MatrixFilter{applicationReleases: true})
+	board, _, err := s.LoadBoard(ctx, tx, actor.MemberID, MatrixFilter{ApplicationReleases: true})
 	if err != nil {
 		return nil, err
 	}
 	open := map[string]PlanView{}
 	if id != "" {
-		plans, err := s.loadPlans(ctx, tx, "p.asset_release_id = $1 and p.status <> 'cancelled' order by p.created_at", id)
+		plans, err := s.LoadPlans(ctx, tx, "p.asset_release_id = $1 and p.status <> 'cancelled' order by p.created_at", id)
 		if err != nil {
 			return nil, err
 		}
 		for _, p := range plans {
-			open[p.unit()] = p
+			open[p.Unit()] = p
 		}
 	}
 	for i := range out.Rows {
@@ -201,10 +201,10 @@ func (s *Service) AssetReleaseFormOf(ctx context.Context, tx pgx.Tx, actor engin
 	return out, nil
 }
 
-// unit: il servizio o l'applicazione del piano.
-func (p PlanView) unit() string {
-	if p.serviceID != nil {
-		return *p.serviceID
+// Unit: il servizio o l'applicazione del piano.
+func (p PlanView) Unit() string {
+	if p.ServiceID != nil {
+		return *p.ServiceID
 	}
 	return sqlval.Deref(p.ApplicationID)
 }
@@ -229,22 +229,22 @@ func (s *Service) PlanAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.
 	if err != nil {
 		return nil, err
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	env, err := planEnv(ctx, tx, in.Environment, st)
+	env, err := PlanEnv(ctx, tx, in.Environment, st)
 	if err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(in.Change) == "" && strings.TrimSpace(in.Request) == "" {
 		return nil, engine.Required("change", "indica il numero di change o la richiesta: è ciò che tiene insieme le applicazioni")
 	}
-	changeID, number, err := s.planChangeOf(ctx, tx, actor, in.Change, in.Request, "", st)
+	changeID, number, err := s.PlanChangeOf(ctx, tx, actor, in.Change, in.Request, "", st)
 	if err != nil {
 		return nil, err
 	}
-	if err := lock(ctx, tx, "dso/asset-release/"+assetID); err != nil {
+	if err := Lock(ctx, tx, "dso/asset-release/"+assetID); err != nil {
 		return nil, err
 	}
 	dup, err := releasesql.New(tx).AssetReleaseExists(ctx, releasesql.AssetReleaseExistsParams{AssetID: assetID, ChangeID: changeID, Environment: env})
@@ -268,7 +268,7 @@ func (s *Service) UpdateAssetRelease(ctx context.Context, tx pgx.Tx, actor engin
 	if !CanManageReleases(actor) {
 		return nil, engine.ErrForbidden
 	}
-	if err := lock(ctx, tx, "dso/asset-release/"+id); err != nil {
+	if err := Lock(ctx, tx, "dso/asset-release/"+id); err != nil {
 		return nil, err
 	}
 	ar, err := loadAssetRelease(ctx, tx, id)
@@ -298,7 +298,7 @@ func assetReleaseOut(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
 // Senza un change nuovo, la richiesta si collega a quello che c'è. Il change passa
 // anche ai piani ancora aperti; ar prende i valori nuovi.
 func (s *Service) changeAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor, ar *assetRelease, in AssetReleaseInput) error {
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -306,7 +306,7 @@ func (s *Service) changeAssetRelease(ctx context.Context, tx pgx.Tx, actor engin
 	if change == "" {
 		change = ar.number
 	}
-	changeID, number, err := s.planChangeOf(ctx, tx, actor, change, in.Request, "", st)
+	changeID, number, err := s.PlanChangeOf(ctx, tx, actor, change, in.Request, "", st)
 	if err != nil {
 		return err
 	}
@@ -343,11 +343,11 @@ func (s *Service) changeAssetRelease(ctx context.Context, tx pgx.Tx, actor engin
 }
 
 func (s *Service) saveAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor, ar assetRelease, in AssetReleaseInput, action string) (*AssetReleaseForm, error) {
-	plannedFor, err := planDate(in.PlannedFor)
+	plannedFor, err := PlanDate(in.PlannedFor)
 	if err != nil {
 		return nil, err
 	}
-	note, err := planNote(in.Note)
+	note, err := PlanNote(in.Note)
 	if err != nil {
 		return nil, err
 	}
@@ -373,13 +373,13 @@ func (s *Service) saveAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.
 		if rows[i].Service != "" {
 			name = rows[i].Service
 		}
-		v := clip(strings.TrimSpace(it.Version), 200)
+		v := Clip(strings.TrimSpace(it.Version), 200)
 		if v == "" {
 			return nil, engine.InvalidParams("validation.devsecops.asset_version_required", "items", map[string]any{"name": name}, "indica la versione di %s, oppure toglila dal rilascio", name)
 		}
 		wanted[rows[i].unit()] = v
 	}
-	plans, err := s.loadPlans(ctx, tx, "p.asset_release_id = $1 and p.status <> 'cancelled' order by p.created_at", ar.id)
+	plans, err := s.LoadPlans(ctx, tx, "p.asset_release_id = $1 and p.status <> 'cancelled' order by p.created_at", ar.id)
 	if err != nil {
 		return nil, err
 	}
@@ -387,12 +387,12 @@ func (s *Service) saveAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.
 		return nil, engine.InvalidCode("validation.devsecops.asset_release_empty", "items", "scegli almeno un'applicazione che esce")
 	}
 	have := map[string]bool{}
-	reason := clip(strings.TrimSpace(in.Reason), 1000)
+	reason := Clip(strings.TrimSpace(in.Reason), 1000)
 	if reason == "" {
 		reason = "Tolta dal rilascio"
 	}
 	for _, p := range plans {
-		u := p.unit()
+		u := p.Unit()
 		v, in := wanted[u]
 		switch {
 		case p.Status == "released":
@@ -400,7 +400,7 @@ func (s *Service) saveAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.
 		case !in:
 			// Una riga che chi modifica non vede non è stata tolta da chi modifica.
 			if slices.ContainsFunc(rows, func(r AssetReleaseRow) bool { return r.unit() == u }) {
-				if err := cancelPlan(ctx, tx, actor, p.ID, reason); err != nil {
+				if err := CancelPlan(ctx, tx, actor, p.ID, reason); err != nil {
 					return nil, err
 				}
 			}
@@ -410,7 +410,7 @@ func (s *Service) saveAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.
 				return nil, err
 			}
 			if !strings.EqualFold(v, p.Version) {
-				if err := s.attachDeclared(ctx, tx, actor, p.ID); err != nil {
+				if err := s.AttachDeclared(ctx, tx, actor, p.ID); err != nil {
 					return nil, err
 				}
 			}
@@ -433,7 +433,7 @@ func (s *Service) saveAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.
 	if err := releasesql.New(tx).SaveAssetRelease(ctx, releasesql.SaveAssetReleaseParams{ID: ar.id, PlannedFor: releasePlannedDate(plannedFor), Note: note, Excluded: excluded}); err != nil {
 		return nil, err
 	}
-	if err := releaseAuditPayload(ctx, tx, actor, action, "asset_release", ar.id, assetReleaseSaveAudit{Asset: ar.asset, Change: ar.number, Environment: ar.env,
+	if err := releaseAuditPayload(ctx, tx, actor, action, "asset_release", ar.id, AssetReleaseSaveAudit{Asset: ar.asset, Change: ar.number, Environment: ar.env,
 		PlannedFor: releasePlannedDate(plannedFor), Items: len(wanted), Excluded: len(excluded)}); err != nil {
 		return nil, err
 	}
@@ -447,7 +447,7 @@ func (s *Service) openAssetPlan(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil || adopted > 0 {
 		return err
 	}
-	_, err = s.openPlan(ctx, tx, actor, newPlan{version: version, app: r.ApplicationID, service: r.ServiceID, env: ar.env, change: ar.change, number: ar.number, asset: ar.id, plannedFor: plannedFor})
+	_, err = s.OpenPlan(ctx, tx, actor, NewPlan{Version: version, App: r.ApplicationID, Service: r.ServiceID, Env: ar.env, Change: ar.change, Number: ar.number, Asset: ar.id, PlannedFor: plannedFor})
 	return err
 }
 
@@ -456,23 +456,23 @@ func (s *Service) CancelAssetRelease(ctx context.Context, tx pgx.Tx, actor engin
 	if !CanManageReleases(actor) {
 		return engine.ErrForbidden
 	}
-	reason = clip(strings.TrimSpace(reason), 1000)
+	reason = Clip(strings.TrimSpace(reason), 1000)
 	if reason == "" {
 		return engine.InvalidCode("validation.reason_required", "reason", "serve una motivazione")
 	}
-	if err := lock(ctx, tx, "dso/asset-release/"+id); err != nil {
+	if err := Lock(ctx, tx, "dso/asset-release/"+id); err != nil {
 		return err
 	}
 	ar, err := loadAssetRelease(ctx, tx, id)
 	if err != nil {
 		return err
 	}
-	plans, err := s.loadPlans(ctx, tx, "p.asset_release_id = $1 and p.status = 'planned'", id)
+	plans, err := s.LoadPlans(ctx, tx, "p.asset_release_id = $1 and p.status = 'planned'", id)
 	if err != nil {
 		return err
 	}
 	for _, p := range plans {
-		if err := cancelPlan(ctx, tx, actor, p.ID, reason); err != nil {
+		if err := CancelPlan(ctx, tx, actor, p.ID, reason); err != nil {
 			return err
 		}
 	}
@@ -526,7 +526,7 @@ type relPlans struct {
 func (s *Service) loadRelPlans(ctx context.Context, tx pgx.Tx) (*relPlans, error) {
 	out := &relPlans{}
 	var err error
-	if out.open, err = s.loadPlans(ctx, tx, `(p.status = 'planned' or p.status = 'released' and p.asset_release_id is not null
+	if out.open, err = s.LoadPlans(ctx, tx, `(p.status = 'planned' or p.status = 'released' and p.asset_release_id is not null
 		and exists (select 1 from ext_application x where x.tenant_id = p.tenant_id and x.element_id = p.application_id and x.origin = 'third_party'))
 		order by p.status, p.planned_for nulls last, p.created_at limit 1000`); err != nil {
 		return nil, err
@@ -538,7 +538,7 @@ func (s *Service) loadRelPlans(ctx context.Context, tx pgx.Tx) (*relPlans, error
 	// Testuale: la vista delle versioni in esercizio (envRunningSQL) è un frammento SQL composto a runtime e condiviso con altri file.
 	run, err := tx.Query(ctx, `select p.id::text, run.version from release_plans p
 		join application_release_services sv on sv.tenant_id = p.tenant_id and (sv.id = p.service_id or p.service_id is null and sv.application_element_id = p.application_id)
-		join (`+envRunningSQL("")+`) run on run.service_id = sv.id and lower(run.name) = p.environment
+		join (`+EnvRunningSQL("")+`) run on run.service_id = sv.id and lower(run.name) = p.environment
 		where p.id = any($1::uuid[]) order by lower(run.version) = lower(p.version)`, ids)
 	if err != nil {
 		return nil, err
@@ -567,19 +567,19 @@ func (s *Service) loadRelPlans(ctx context.Context, tx pgx.Tx) (*relPlans, error
 }
 
 // changeOf è il change previsto per la versione di un servizio che non ne ha dichiarato uno.
-func (p *relPlans) changeOf(b *boardService, version string) string {
+func (p *relPlans) changeOf(b *BoardService, version string) string {
 	for _, x := range p.open {
-		if x.Status == "planned" && x.changeID != nil && strings.EqualFold(x.Version, version) && planCovers(x, b) {
-			return *x.changeID
+		if x.Status == "planned" && x.ChangeID != nil && strings.EqualFold(x.Version, version) && planCovers(x, b) {
+			return *x.ChangeID
 		}
 	}
 	return ""
 }
 
 // planCovers: il piano riguarda questo servizio.
-func planCovers(p PlanView, b *boardService) bool {
-	if p.serviceID != nil {
-		return *p.serviceID == b.ID
+func planCovers(p PlanView, b *BoardService) bool {
+	if p.ServiceID != nil {
+		return *p.ServiceID == b.ID
 	}
 	return p.ApplicationID != nil && b.AppID != nil && *p.ApplicationID == *b.AppID
 }
@@ -589,7 +589,7 @@ func planCovers(p PlanView, b *boardService) bool {
 func (p *relPlans) expected(change string, ps []relPart) (out []RelExpected, planned map[string]string) {
 	planned = map[string]string{}
 	for _, x := range p.open {
-		if sqlval.Deref(x.changeID) != change {
+		if sqlval.Deref(x.ChangeID) != change {
 			continue
 		}
 		arrived := false

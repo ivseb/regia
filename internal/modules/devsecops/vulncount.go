@@ -7,26 +7,26 @@ import "strings"
 // pacchetti diventavano 836). Segreti, codice, configurazione e licenze contano uno per uno.
 // L'elenco completo resta una riga per pacchetto, perché è lì che si corregge.
 
-// vulnKey è la chiave con cui si contano i rilievi f; nulla se f non c'è (left join).
-const vulnKey = `(case when f.category = 'vulnerability' and f.cve <> ''
+// VulnKey è la chiave con cui si contano i rilievi f; nulla se f non c'è (left join).
+const VulnKey = `(case when f.category = 'vulnerability' and f.cve <> ''
 	then hashtextextended(coalesce(f.service_id, f.application_element_id)::text || '|' || f.cve, 0) else hashtextextended(f.id::text, 0) end)`
 
-// countVulns conta le vulnerabilità diverse tra i rilievi f che rispettano la condizione (vuota: tutti).
-func countVulns(cond string) string {
+// CountVulns conta le vulnerabilità diverse tra i rilievi f che rispettano la condizione (vuota: tutti).
+func CountVulns(cond string) string {
 	if cond == "" {
-		return "count(distinct " + vulnKey + ")::int"
+		return "count(distinct " + VulnKey + ")::int"
 	}
-	return "count(distinct " + vulnKey + ") filter (where " + cond + ")::int"
+	return "count(distinct " + VulnKey + ") filter (where " + cond + ")::int"
 }
 
-// countSev conta le vulnerabilità di una gravità. Una CVE critica in un pacchetto e alta in un altro è
+// CountSev conta le vulnerabilità di una gravità. Una CVE critica in un pacchetto e alta in un altro è
 // critica e basta: le gravità si sommano senza contarla due volte. "other" è tutto ciò che non è critico né alto.
-func countSev(sev, cond string) string {
+func CountSev(sev, cond string) string {
 	if cond != "" {
 		cond = " and " + cond
 	}
 	if sev == "other" {
-		return "(" + countVulns("true"+cond) + " - " + countVulns("f.severity in ('critical','high')"+cond) + ")"
+		return "(" + CountVulns("true"+cond) + " - " + CountVulns("f.severity in ('critical','high')"+cond) + ")"
 	}
 	worse := ""
 	for _, s := range []string{"critical", "high", "medium", "low"} {
@@ -36,21 +36,21 @@ func countSev(sev, cond string) string {
 		worse += "'" + s + "',"
 	}
 	if worse == "" {
-		return countVulns("f.severity = '" + sev + "'" + cond)
+		return CountVulns("f.severity = '" + sev + "'" + cond)
 	}
-	return "(" + countVulns("f.severity in ("+worse+"'"+sev+"')"+cond) + " - " + countVulns("f.severity in ("+strings.TrimSuffix(worse, ",")+")"+cond) + ")"
+	return "(" + CountVulns("f.severity in ("+worse+"'"+sev+"')"+cond) + " - " + CountVulns("f.severity in ("+strings.TrimSuffix(worse, ",")+")"+cond) + ")"
 }
 
-// vulnTally conta in memoria con la stessa regola: per ogni CVE resta la gravità peggiore.
-type vulnTally map[string]string
+// VulnTally conta in memoria con la stessa regola: per ogni CVE resta la gravità peggiore.
+type VulnTally map[string]string
 
-func (t vulnTally) add(key, sev string) {
-	if old, ok := t[key]; !ok || sevRank[sev] > sevRank[old] {
+func (t VulnTally) Add(key, sev string) {
+	if old, ok := t[key]; !ok || SevRank[sev] > SevRank[old] {
 		t[key] = sev
 	}
 }
 
-func (t vulnTally) severities() (critical, high int) {
+func (t VulnTally) Severities() (critical, high int) {
 	for _, s := range t {
 		switch s {
 		case "critical":

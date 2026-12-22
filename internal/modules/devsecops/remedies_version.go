@@ -49,10 +49,10 @@ func versionParts(v string) (nums []int, pre string) {
 	return nums, strings.Trim(rest, "-._ ")
 }
 
-// compareVersions confronta due versioni con la regola di semver, che basta per la grande
+// CompareVersions confronta due versioni con la regola di semver, che basta per la grande
 // maggioranza dei pacchetti: i numeri uno per uno, e a parità un prerilascio sta sotto la versione
 // piena. Versioni che non si leggono come numeri si confrontano come testo.
-func compareVersions(a, b string) int {
+func CompareVersions(a, b string) int {
 	na, pa := versionParts(a)
 	nb, pb := versionParts(b)
 	if len(na) == 0 || len(nb) == 0 {
@@ -96,10 +96,10 @@ func fixCandidates(fixedIn string) []string {
 	return out
 }
 
-// targetFor è la versione più bassa che chiude la vulnerabilità a partire da quella installata:
+// TargetFor è la versione più bassa che chiude la vulnerabilità a partire da quella installata:
 // la più bassa sulla stessa linea maggiore (un salto di patch o di minor) e, solo se non ce n'è
 // nessuna, la più bassa di tutte (un salto di major). Vuota se non c'è nessuna correzione.
-func targetFor(installed, fixedIn string) string {
+func TargetFor(installed, fixedIn string) string {
 	cands := fixCandidates(fixedIn)
 	if len(cands) == 0 {
 		return ""
@@ -107,7 +107,7 @@ func targetFor(installed, fixedIn string) string {
 	inst, _ := versionParts(installed)
 	var higher, sameLine []string
 	for _, c := range cands {
-		if installed != "" && compareVersions(c, installed) <= 0 {
+		if installed != "" && CompareVersions(c, installed) <= 0 {
 			continue
 		}
 		higher = append(higher, c)
@@ -123,7 +123,7 @@ func targetFor(installed, fixedIn string) string {
 		pool = cands
 		best := pool[0]
 		for _, c := range pool[1:] {
-			if compareVersions(c, best) > 0 {
+			if CompareVersions(c, best) > 0 {
 				best = c
 			}
 		}
@@ -131,7 +131,7 @@ func targetFor(installed, fixedIn string) string {
 	}
 	best := pool[0]
 	for _, c := range pool[1:] {
-		if compareVersions(c, best) < 0 {
+		if CompareVersions(c, best) < 0 {
 			best = c
 		}
 	}
@@ -146,9 +146,9 @@ const (
 	JumpUnknown = "unknown"
 )
 
-// versionJump dice di che salto si tratta tra due versioni. Con un major a 0 (0.x) ogni salto di
+// VersionJump dice di che salto si tratta tra due versioni. Con un major a 0 (0.x) ogni salto di
 // minor può rompere la compatibilità: lo dice il secondo valore.
-func versionJump(from, to string) (jump string, unstable bool) {
+func VersionJump(from, to string) (jump string, unstable bool) {
 	f, _ := versionParts(from)
 	t, _ := versionParts(to)
 	if len(f) == 0 || len(t) == 0 {
@@ -178,9 +178,9 @@ type ReleaseLink struct {
 	Kind string `json:"kind"`
 }
 
-// releaseLink ricava dal package URL il collegamento alle note di rilascio. Solo indirizzi
+// NewReleaseLink ricava dal package URL il collegamento alle note di rilascio. Solo indirizzi
 // costruiti da purl noti, senza chiamate di rete; nil se il tipo non si conosce.
-func releaseLink(purl, target string) *ReleaseLink {
+func NewReleaseLink(purl, target string) *ReleaseLink {
 	rest, ok := strings.CutPrefix(purl, "pkg:")
 	if !ok {
 		return nil

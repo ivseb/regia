@@ -42,7 +42,7 @@ func withInclusion(ctx context.Context, tx pgx.Tx, id string, items []ReleaseIte
 		it := ReleaseItem{ID: r.EID, Key: sqlval.Deref(r.Ref), Title: r.Title, Type: r.Key, TypeName: r.Name, State: r.State, StateCategory: r.StateCategory}
 		i, ok := pos[it.ID]
 		if !ok {
-			it.Group = noteGroup(it.Type)
+			it.Group = NoteGroup(it.Type)
 			i = len(items)
 			items = append(items, it)
 		}
@@ -75,7 +75,7 @@ func (s *Service) scopeContext(ctx context.Context, tx pgx.Tx, a engine.Actor, d
 		}
 	}
 	if ch != nil && ch.ElementID != nil {
-		ok, e := s.eng.CanRead(ctx, tx, a, *ch.ElementID)
+		ok, e := s.Eng.CanRead(ctx, tx, a, *ch.ElementID)
 		if e != nil {
 			return e
 		}
@@ -96,7 +96,7 @@ func (s *Service) scopeContext(ctx context.Context, tx pgx.Tx, a engine.Actor, d
 			return err
 		}
 		for _, r := range removed {
-			ok, err := s.eng.CanRead(ctx, tx, a, r.EID)
+			ok, err := s.Eng.CanRead(ctx, tx, a, r.EID)
 			if err != nil {
 				return err
 			}
@@ -126,7 +126,7 @@ func (s *Service) scopeContext(ctx context.Context, tx pgx.Tx, a engine.Actor, d
 	for _, v := range list {
 		ok, seen := visible[v.RSourceID]
 		if !seen {
-			ok, err = s.eng.CanRead(ctx, tx, a, v.RSourceID)
+			ok, err = s.Eng.CanRead(ctx, tx, a, v.RSourceID)
 			if err != nil {
 				return err
 			}
@@ -161,8 +161,8 @@ type ScopeCard struct {
 	Done        int              `json:"done"`
 }
 
-// scopeBoardOut è la risposta della bacheca: i piani aperti e se chi legge può gestirli.
-type scopeBoardOut struct {
+// ScopeBoardOut è la risposta della bacheca: i piani aperti e se chi legge può gestirli.
+type ScopeBoardOut struct {
 	Plans  []ScopeCard `json:"plans"`
 	Manage bool        `json:"manage"`
 }
@@ -171,11 +171,11 @@ func (s *Service) ScopeBoard(ctx context.Context, tx pgx.Tx, a engine.Actor) (an
 	if !a.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	plans, err := s.loadPlans(ctx, tx, "p.status='planned' order by p.planned_for nulls last,p.created_at desc")
+	plans, err := s.LoadPlans(ctx, tx, "p.status='planned' order by p.planned_for nulls last,p.created_at desc")
 	if err != nil {
 		return nil, err
 	}
-	hidden, err := s.eng.HiddenSpaces(ctx, tx, a)
+	hidden, err := s.Eng.HiddenSpaces(ctx, tx, a)
 	if err != nil {
 		return nil, err
 	}
@@ -186,11 +186,11 @@ func (s *Service) ScopeBoard(ctx context.Context, tx pgx.Tx, a engine.Actor) (an
 	cards := []ScopeCard{}
 	idx := map[string]int{}
 	for _, p := range plans {
-		if blocked[p.spaceIDForScope] {
+		if blocked[p.SpaceIDForScope] {
 			continue
 		}
 		if p.ApplicationID != nil {
-			ok, err := s.eng.CanRead(ctx, tx, a, *p.ApplicationID)
+			ok, err := s.Eng.CanRead(ctx, tx, a, *p.ApplicationID)
 			if err != nil {
 				return nil, err
 			}
@@ -210,7 +210,7 @@ func (s *Service) ScopeBoard(ctx context.Context, tx pgx.Tx, a engine.Actor) (an
 		cards = append(cards, card)
 	}
 	if len(cards) == 0 {
-		return scopeBoardOut{Plans: cards, Manage: CanManageReleases(a)}, nil
+		return ScopeBoardOut{Plans: cards, Manage: CanManageReleases(a)}, nil
 	}
 	// Stessi vincoli di lettura aggregata dei risultati di ricerca, in una sola
 	// interrogazione anche quando i piani contengono migliaia di elementi.
@@ -246,7 +246,7 @@ func (s *Service) ScopeBoard(ctx context.Context, tx pgx.Tx, a engine.Actor) (an
 			cards[n].Done++
 		}
 	}
-	return scopeBoardOut{Plans: cards, Manage: CanManageReleases(a)}, nil
+	return ScopeBoardOut{Plans: cards, Manage: CanManageReleases(a)}, nil
 }
 
 type ScopeInput struct {
@@ -338,7 +338,7 @@ func (s *Service) SetScope(ctx context.Context, tx pgx.Tx, a engine.Actor, in Sc
 		}
 		frozen = frozen || v.Frozen
 		if v.Space != "" {
-			rights, err := s.eng.Rights(ctx, tx, a, v.Space)
+			rights, err := s.Eng.Rights(ctx, tx, a, v.Space)
 			if err != nil {
 				return err
 			}
@@ -347,7 +347,7 @@ func (s *Service) SetScope(ctx context.Context, tx pgx.Tx, a engine.Actor, in Sc
 			}
 		}
 		if v.App != "" {
-			ok, err := s.eng.CanRead(ctx, tx, a, v.App)
+			ok, err := s.Eng.CanRead(ctx, tx, a, v.App)
 			if err != nil {
 				return err
 			}
@@ -399,7 +399,7 @@ func (s *Service) SetScope(ctx context.Context, tx pgx.Tx, a engine.Actor, in Sc
 		old = in.Plan
 	}
 	for _, key := range in.Keys {
-		el, err := s.eng.Get(ctx, tx, a, key)
+		el, err := s.Eng.Get(ctx, tx, a, key)
 		if err != nil {
 			return err
 		}
@@ -415,10 +415,10 @@ func (s *Service) SetScope(ctx context.Context, tx pgx.Tx, a engine.Actor, in Sc
 			if !a.Has("element.write") {
 				return engine.ErrForbidden
 			}
-			if err = s.eng.CheckUpdate(ctx, tx, a, el, engine.UpdateInput{}); err != nil {
+			if err = s.Eng.CheckUpdate(ctx, tx, a, el, engine.UpdateInput{}); err != nil {
 				return err
 			}
-			if err = s.eng.CheckEditable(ctx, tx, el); err != nil {
+			if err = s.Eng.CheckEditable(ctx, tx, el); err != nil {
 				return err
 			}
 		}

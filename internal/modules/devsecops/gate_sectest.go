@@ -38,7 +38,7 @@ var sectestKinds = []string{"pentest", "dast", "code_review", "audit"}
 
 // normSectestParams controlla e normalizza i parametri; msg non vuoto = errore da mostrare.
 func normSectestParams(raw []byte) (p sectestParams, msg string) {
-	if err := strictDecode(raw, &p); err != nil {
+	if err := StrictDecode(raw, &p); err != nil {
 		return p, "parametri non validi"
 	}
 	if len(p.Kinds) == 0 {
@@ -86,7 +86,7 @@ var sectestSeverityText = map[string][3]string{
 	"low":      {"1 rilievo basso aperto", "{n} rilievi bassi aperti", "3"},
 }
 
-func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRule) ([]GateReason, error) {
+func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *GateCtx, r GateRule) ([]GateReason, error) {
 	p, msg := normSectestParams(r.Params)
 	if msg != "" {
 		return nil, engine.Invalid("params", "%s", msg)
@@ -102,18 +102,18 @@ func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *gateCtx, r Gate
 			return nil, err
 		}
 		if !cond.Eval(facts) {
-			return []GateReason{g.reason(r, "pass", fmt.Sprintf("Il test di sicurezza non è richiesto: la condizione «%s» non è vera.", p.When), link)}, nil
+			return []GateReason{g.Reason(r, "pass", fmt.Sprintf("Il test di sicurezza non è richiesto: la condizione «%s» non è vera.", p.When), link)}, nil
 		}
 	}
 	q := gatesql.New(tx)
-	crit, err := q.ApplicationCriticality(ctx, g.appID)
+	crit, err := q.ApplicationCriticality(ctx, g.AppID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
 	var out []GateReason
 	for _, kind := range p.Kinds {
 		txt := sectestKindText[kind]
-		test, testErr := q.LatestConcludedSecurityTest(ctx, gatesql.LatestConcludedSecurityTestParams{Kind: kind, AppID: g.appID})
+		test, testErr := q.LatestConcludedSecurityTest(ctx, gatesql.LatestConcludedSecurityTestParams{Kind: kind, AppID: g.AppID})
 		months := 0
 		if crit != nil {
 			m, err := q.SecurityTestCadenceMonths(ctx, gatesql.SecurityTestCadenceMonthsParams{Kind: kind, Criticality: *crit})
@@ -134,7 +134,7 @@ func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *gateCtx, r Gate
 			if n > 0 {
 				m = fmt.Sprintf("%s per %s negli ultimi %d %s.", txt[0], g.app.Key, n, unit)
 			}
-			out = append(out, g.reason(r, "fail", m, link))
+			out = append(out, g.Reason(r, "fail", m, link))
 			continue
 		}
 		if testErr != nil {
@@ -147,14 +147,14 @@ func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *gateCtx, r Gate
 		testLink := s.elementLinkOf("security_test", key, "")
 		day := concluded.In(time.UTC).Format(time.DateOnly)
 		if outcome == "failed" {
-			out = append(out, g.reason(r, "fail", fmt.Sprintf("%s %s non è superato.", txt[1], key), testLink))
+			out = append(out, g.Reason(r, "fail", fmt.Sprintf("%s %s non è superato.", txt[1], key), testLink))
 			continue
 		}
 		if !limit.IsZero() && concluded.Before(limit) {
-			out = append(out, g.reason(r, "fail", fmt.Sprintf("%s %s è scaduto: concluso il %s, più vecchio di %d %s.", txt[1], key, day, n, unit), testLink))
+			out = append(out, g.Reason(r, "fail", fmt.Sprintf("%s %s è scaduto: concluso il %s, più vecchio di %d %s.", txt[1], key, day, n, unit), testLink))
 			continue
 		}
-		counts, err := sectestOpenCounts(ctx, tx, test.ID, g.appID, p.BlockOn)
+		counts, err := sectestOpenCounts(ctx, tx, test.ID, g.AppID, p.BlockOn)
 		if err != nil {
 			return nil, err
 		}
@@ -167,10 +167,10 @@ func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *gateCtx, r Gate
 					parts = append(parts, strings.ReplaceAll(sectestSeverityText[sv][1], "{n}", fmt.Sprint(c)))
 				}
 			}
-			out = append(out, g.reason(r, "fail", fmt.Sprintf("%s %s ha %s.", txt[1], key, strings.Join(parts, ", ")), testLink))
+			out = append(out, g.Reason(r, "fail", fmt.Sprintf("%s %s ha %s.", txt[1], key, strings.Join(parts, ", ")), testLink))
 			continue
 		}
-		out = append(out, g.reason(r, "pass", fmt.Sprintf("%s %s è in regola: concluso il %s, esito %s, nessun rilievo bloccante aperto.", txt[1], key, day, sectestOutcomeText[outcome]), testLink))
+		out = append(out, g.Reason(r, "pass", fmt.Sprintf("%s %s è in regola: concluso il %s, esito %s, nessun rilievo bloccante aperto.", txt[1], key, day, sectestOutcomeText[outcome]), testLink))
 	}
 	return out, nil
 }
@@ -179,7 +179,7 @@ func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *gateCtx, r Gate
 // openStages è una lista di fasi condivisa col resto del modulo, inserita come testo: sqlc non la può esprimere.
 func sectestOpenCounts(ctx context.Context, tx pgx.Tx, testID, appID string, blockOn []string) (map[string]int, error) {
 	rows, err := tx.Query(ctx, `select f.severity, count(*) from findings f where f.security_test_element_id = $1 and f.application_element_id = $2
-			and f.stage in `+openStages+` and f.severity = any($3) group by 1`, testID, appID, blockOn)
+			and f.stage in `+OpenStages+` and f.severity = any($3) group by 1`, testID, appID, blockOn)
 	if err != nil {
 		return nil, err
 	}
@@ -195,13 +195,13 @@ func sectestOpenCounts(ctx context.Context, tx pgx.Tx, testID, appID string, blo
 var sectestOutcomeText = map[string]string{"passed": "passed", "passed_with_findings": "superato con rilievi"}
 
 // sectestFacts uniscono i fatti dell'applicazione, della richiesta e dei progetti della richiesta (i più specifici vincono).
-func (s *Service) sectestFacts(ctx context.Context, tx pgx.Tx, g *gateCtx) (engine.Facts, error) {
-	facts, err := s.eng.ElementFacts(ctx, tx, g.appEl)
+func (s *Service) sectestFacts(ctx context.Context, tx pgx.Tx, g *GateCtx) (engine.Facts, error) {
+	facts, err := s.Eng.ElementFacts(ctx, tx, g.appEl)
 	if err != nil {
 		return nil, err
 	}
 	merge := func(el *engine.Element) error {
-		f, err := s.eng.ElementFacts(ctx, tx, el)
+		f, err := s.Eng.ElementFacts(ctx, tx, el)
 		if err != nil {
 			return err
 		}
@@ -218,7 +218,7 @@ func (s *Service) sectestFacts(ctx context.Context, tx pgx.Tx, g *gateCtx) (engi
 			return nil, err
 		}
 		if ca != nil && ca.ElementID != nil {
-			if ce, err := s.eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, *ca.ElementID); err == nil {
+			if ce, err := s.Eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, *ca.ElementID); err == nil {
 				if err := merge(ce); err != nil {
 					return nil, err
 				}
@@ -231,7 +231,7 @@ func (s *Service) sectestFacts(ctx context.Context, tx pgx.Tx, g *gateCtx) (engi
 		}
 		projectID, err := gatesql.New(tx).RequestProject(ctx, g.reqEl.ID)
 		if err == nil {
-			if pe, err := s.eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, projectID); err == nil {
+			if pe, err := s.Eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, projectID); err == nil {
 				if err := merge(pe); err != nil {
 					return nil, err
 				}

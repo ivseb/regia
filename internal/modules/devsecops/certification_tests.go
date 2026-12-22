@@ -23,7 +23,7 @@ import (
 
 const (
 	CollectorTests = "devsecops.tests"
-	sourceTests    = "tests"
+	SourceTests    = "tests"
 )
 
 // CertDefects sono i difetti aperti dei test del change.
@@ -132,16 +132,16 @@ func certDefects(ctx context.Context, tx pgx.Tx, numbers []string) (*CertDefects
 // sulla sorgente «tests», alla generazione della certificazione. Senza mappatura o senza test,
 // niente.
 func (s *Service) certTestsEvidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, ch *CertChange, d *CertData, version int) error {
-	if s.grc == nil || !d.TestTotals.Counted {
+	if s.GRC == nil || !d.TestTotals.Counted {
 		return nil
 	}
-	m, err := s.mapped(ctx, tx, []string{sourceTests}, true)
-	if err != nil || len(m[sourceTests]) == 0 {
+	m, err := s.Mapped(ctx, tx, []string{SourceTests}, true)
+	if err != nil || len(m[SourceTests]) == 0 {
 		return err
 	}
 	controls := []string{}
-	for _, c := range m[sourceTests] {
-		controls = append(controls, c.key)
+	for _, c := range m[SourceTests] {
+		controls = append(controls, c.Key)
 	}
 	t := d.TestTotals
 	summary := fmt.Sprintf("Change %s: %d test pianificati, %d eseguiti, %d superati, %d falliti, %d bloccati, %d non eseguiti.",
@@ -160,9 +160,9 @@ func (s *Service) certTestsEvidence(ctx context.Context, tx pgx.Tx, actor engine
 		Title: fmt.Sprintf("Esito dei test del change %s (certificazione v%d)", ch.Number, version), Summary: summary,
 		Controls: controls, OccurredAt: &d.At}
 	if s.PublicURL != "" {
-		in.URL = s.link(certPath(ch.Number) + "?version=" + fmt.Sprint(version))
+		in.URL = s.Link(certPath(ch.Number) + "?version=" + fmt.Sprint(version))
 	}
-	_, err = s.grc.RecordAutomatic(ctx, tx, sysGRC(actor), in)
+	_, err = s.GRC.RecordAutomatic(ctx, tx, SysGRC(actor), in)
 	var ve *engine.ValidationError
 	if errors.As(err, &ve) {
 		return nil

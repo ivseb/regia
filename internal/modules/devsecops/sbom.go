@@ -39,8 +39,8 @@ type comp struct {
 // depEdge è «from dipende da to», con gli identificativi del documento; from vuoto è la radice.
 type depEdge struct{ From, To string }
 
-// purlType è il tipo del package URL (pkg:npm/... → npm).
-func purlType(p string) string {
+// PurlType è il tipo del package URL (pkg:npm/... → npm).
+func PurlType(p string) string {
 	rest, ok := strings.CutPrefix(p, "pkg:")
 	if !ok {
 		return ""
@@ -193,7 +193,7 @@ func parseCycloneDX(doc []byte) ([]comp, string, error) {
 				return
 			}
 			name := c.Name
-			if c.Group != "" && purlType(c.PURL) != "maven" {
+			if c.Group != "" && PurlType(c.PURL) != "maven" {
 				name = c.Group + "/" + c.Name
 			}
 			lic := ""
@@ -304,7 +304,7 @@ func spdxEdges(doc []byte) (edges []depEdge, has bool) {
 // regComp normalizza un componente; senza purl se ne costruisce uno generico. Falso se non
 // ha né purl né nome.
 func regComp(c comp) (comp, bool) {
-	c.Name, c.Version, c.License, c.PURL = clip(c.Name, 300), clip(c.Version, 120), clip(c.License, 200), clip(c.PURL, 1000)
+	c.Name, c.Version, c.License, c.PURL = Clip(c.Name, 300), Clip(c.Version, 120), Clip(c.License, 200), Clip(c.PURL, 1000)
 	if c.PURL == "" {
 		if c.Name == "" {
 			return c, false
@@ -312,7 +312,7 @@ func regComp(c comp) (comp, bool) {
 		c.PURL = genericPURL(c.Name, c.Version)
 	}
 	if c.Name == "" {
-		c.Name = clip(purlName(c.PURL), 300)
+		c.Name = Clip(purlName(c.PURL), 300)
 	}
 	return c, true
 }
@@ -372,11 +372,11 @@ func upsertComponents(ctx context.Context, tx pgx.Tx, cs []comp) (map[string]str
 // IngestSBOM scompone la SBOM nei componenti. La stessa SBOM (servizio, versione, digest,
 // formato e contenuto) ricevuta di nuovo non cambia nulla; un contenuto diverso la sostituisce.
 func (s *Service) IngestSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.SBOM) error {
-	_, err := s.ingestSBOM(ctx, tx, actor, in)
+	_, err := s.ReceiveSBOM(ctx, tx, actor, in)
 	return err
 }
 
-func (s *Service) ingestSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.SBOM) (*Receipt, error) {
+func (s *Service) ReceiveSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.SBOM) (*Receipt, error) {
 	doc := bytes.TrimSpace(in.Document)
 	if len(doc) == 0 || doc[0] != '{' {
 		return nil, engine.Required("document", "serve il documento SBOM (oggetto JSON CycloneDX o SPDX)")
@@ -413,7 +413,7 @@ func (s *Service) ingestSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if len(cs) > MaxComponents {
 		return nil, engine.InvalidParams("validation.devsecops.sbom_too_many_components", "document", map[string]any{"max": MaxComponents}, "troppi componenti (massimo %d)", MaxComponents)
 	}
-	version, digest := clip(in.Version, 200), clip(in.Digest, 200)
+	version, digest := Clip(in.Version, 200), Clip(in.Digest, 200)
 	if version == "" {
 		if version, err = versionOfDigest(ctx, tx, in.Service, digest); err != nil {
 			return nil, err
@@ -422,11 +422,11 @@ func (s *Service) ingestSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if version == "" {
 		return nil, engine.Required("version", "serve la versione (o il digest di un artefatto già rilasciato)")
 	}
-	ref, err := s.ensureService(ctx, tx, actor, in.Service, "pipeline", true)
+	ref, err := s.EnsureService(ctx, tx, actor, in.Service, "pipeline", true)
 	if err != nil {
 		return nil, err
 	}
-	if err := lock(ctx, tx, "dso/sbom/"+ref.ID); err != nil {
+	if err := Lock(ctx, tx, "dso/sbom/"+ref.ID); err != nil {
 		return nil, err
 	}
 	sum := sha256.Sum256(doc)
@@ -448,13 +448,13 @@ func (s *Service) ingestSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 		// I componenti sono al più MaxComponents (controllato sopra): stanno in un int32.
-		if err := q.ReplaceSBOM(ctx, vulnsql.ReplaceSBOMParams{ID: id, DocumentSha256: hash, SpecVersion: ingestOptional(spec), Components: int32(len(cs))}); err != nil {
+		if err := q.ReplaceSBOM(ctx, vulnsql.ReplaceSBOMParams{ID: id, DocumentSha256: hash, SpecVersion: IngestOptional(spec), Components: int32(len(cs))}); err != nil {
 			return nil, err
 		}
 	case errors.Is(err, pgx.ErrNoRows):
 		id, rc.Created = db.NewID(), true
 		if err := q.InsertSBOM(ctx, vulnsql.InsertSBOMParams{ID: id, ServiceID: ref.ID, Version: version, Digest: digest, Format: format,
-			SpecVersion: ingestOptional(spec), DocumentSha256: hash, Components: int32(len(cs))}); err != nil {
+			SpecVersion: IngestOptional(spec), DocumentSha256: hash, Components: int32(len(cs))}); err != nil {
 			return nil, err
 		}
 	default:
@@ -480,7 +480,7 @@ func (s *Service) ingestSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	}
 	// Le correzioni di questa versione confrontano le librerie mosse con quelle dichiarate.
-	if err := s.recheckFixes(ctx, tx, ref.ID, version); err != nil {
+	if err := s.RecheckFixes(ctx, tx, ref.ID, version); err != nil {
 		return nil, err
 	}
 	rc.ID, rc.Changed = id, true

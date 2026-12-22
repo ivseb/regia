@@ -102,7 +102,7 @@ func vulnEventWindow(page *HistoryPage) (limit, offset int64) {
 	if page == nil {
 		return 60, 0
 	}
-	page.window("")
+	page.Window("")
 	return int64(page.Limit), int64(page.Offset)
 }
 

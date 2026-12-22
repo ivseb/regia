@@ -29,9 +29,9 @@ const (
 // IngestWorkflows salva l'elenco dei workflow di un servizio, sostituendo il precedente; con
 // Unreadable salva solo il motivo (l'elenco precedente resta, segnato come non aggiornato).
 func (s *Service) IngestWorkflows(ctx context.Context, tx pgx.Tx, actor engine.Actor, set contract.WorkflowSet) error {
-	name := clip(set.Service.Name, 200)
+	name := Clip(set.Service.Name, 200)
 	if name == "" {
-		name = clip(set.Service.Repository, 200)
+		name = Clip(set.Service.Repository, 200)
 	}
 	q := pipelinesql.New(tx)
 	serviceID, err := q.ServiceIDByName(ctx, name)
@@ -46,7 +46,7 @@ func (s *Service) IngestWorkflows(ctx context.Context, tx pgx.Tx, actor engine.A
 		at = time.Now()
 	}
 	if set.Unreadable != "" {
-		return q.WorkflowReadUnreadable(ctx, pipelinesql.WorkflowReadUnreadableParams{ServiceID: serviceID, Reason: clip(set.Unreadable, 40), ReadAt: at.UTC()})
+		return q.WorkflowReadUnreadable(ctx, pipelinesql.WorkflowReadUnreadableParams{ServiceID: serviceID, Reason: Clip(set.Unreadable, 40), ReadAt: at.UTC()})
 	}
 	if err := q.WorkflowsClear(ctx, serviceID); err != nil {
 		return err
@@ -64,8 +64,8 @@ func (s *Service) IngestWorkflows(ctx context.Context, tx pgx.Tx, actor engine.A
 			t := w.UpdatedAt.UTC()
 			upd = &t
 		}
-		if err := q.WorkflowAdd(ctx, pipelinesql.WorkflowAddParams{ID: db.NewID(), ServiceID: serviceID, ExternalID: clip(w.ExternalID, 60), Name: clip(w.Name, 200),
-			Path: clip(w.Path, 300), State: clip(w.State, 40), Url: clip(cleanURL(w.URL), 500), Triggers: capStrings(w.Triggers, maxWorkflowTriggers, 60),
+		if err := q.WorkflowAdd(ctx, pipelinesql.WorkflowAddParams{ID: db.NewID(), ServiceID: serviceID, ExternalID: Clip(w.ExternalID, 60), Name: Clip(w.Name, 200),
+			Path: Clip(w.Path, 300), State: Clip(w.State, 40), Url: Clip(CleanURL(w.URL), 500), Triggers: capStrings(w.Triggers, maxWorkflowTriggers, 60),
 			Jobs: capStrings(w.Jobs, maxWorkflowJobs, 120), UpdatedAt: upd}); err != nil {
 			return err
 		}
@@ -80,7 +80,7 @@ func capStrings(in []string, n, max int) []string {
 		if len(out) == n {
 			break
 		}
-		if s = clip(s, max); s != "" {
+		if s = Clip(s, max); s != "" {
 			out = append(out, s)
 		}
 	}
@@ -126,14 +126,14 @@ func (s *Service) ApplicationPipelines(ctx context.Context, tx pgx.Tx, actor eng
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	id, _, _, typ, err := elementRef(ctx, tx, ref)
+	id, _, _, typ, err := ElementRef(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
 	var appIDs []string
 	switch typ {
 	case architecture.AssetType:
-		if appIDs, err = assetApps(ctx, tx, id); err != nil {
+		if appIDs, err = AssetApps(ctx, tx, id); err != nil {
 			return nil, err
 		}
 	case architecture.AppType:

@@ -35,7 +35,7 @@ type Handoff struct {
 	By           string    `json:"by"`
 }
 
-func handoffs(ctx context.Context, tx pgx.Tx, items []VulnItem) (map[string]Handoff, error) {
+func Handoffs(ctx context.Context, tx pgx.Tx, items []VulnItem) (map[string]Handoff, error) {
 	ids := make([]string, 0, len(items))
 	for _, v := range items {
 		ids = append(ids, v.ID)
@@ -52,7 +52,7 @@ func handoffs(ctx context.Context, tx pgx.Tx, items []VulnItem) (map[string]Hand
 	return out, nil
 }
 
-func validExternalRef(ref string) bool {
+func ValidExternalRef(ref string) bool {
 	if len(ref) > 500 || strings.ContainsAny(ref, "\r\n\t") {
 		return false
 	}
@@ -68,7 +68,7 @@ func (s *Service) SetHandoff(ctx context.Context, tx pgx.Tx, a engine.Actor, id 
 		return engine.ErrForbidden
 	}
 	in.Ticket, in.Change, in.Next = strings.TrimSpace(in.Ticket), strings.TrimSpace(in.Change), strings.TrimSpace(in.Next)
-	if !validExternalRef(in.Ticket) || !validExternalRef(in.Change) || len(in.Next) < 5 || len(in.Next) > 500 {
+	if !ValidExternalRef(in.Ticket) || !ValidExternalRef(in.Change) || len(in.Next) < 5 || len(in.Next) > 500 {
 		return engine.InvalidValue("next", "indica una prossima azione e riferimenti esterni senza parametri o credenziali")
 	}
 	q := vulnsql.New(tx)
@@ -91,7 +91,7 @@ func (s *Service) SetHandoff(ctx context.Context, tx pgx.Tx, a engine.Actor, id 
 		return engine.InvalidValue("revision", "l'incarico è cambiato, ricarica la scheda prima di confermare")
 	}
 	err = q.InsertHandoff(ctx, vulnsql.InsertHandoffParams{FindingID: id, Revision: state.Revision + 1, OwnerID: in.Owner, BackupID: in.Backup,
-		Ticket: in.Ticket, ChangeRef: in.Change, NextAction: in.Next, DecidedBy: sqlval.OptionalString(a.MemberID), DecidedAt: s.now()})
+		Ticket: in.Ticket, ChangeRef: in.Change, NextAction: in.Next, DecidedBy: sqlval.OptionalString(a.MemberID), DecidedAt: s.NowUTC()})
 	if err != nil {
 		return err
 	}

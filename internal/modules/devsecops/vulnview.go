@@ -51,9 +51,9 @@ type VulnFilter struct {
 	Category string
 }
 
-// originCond è la condizione sull'origine dell'applicazione (col: la colonna, può essere nulla se
+// OriginCond è la condizione sull'origine dell'applicazione (col: la colonna, può essere nulla se
 // non c'è l'applicazione: allora vale «sviluppata da noi»). Vuota se l'origine non filtra.
-func originCond(origin, col string) string {
+func OriginCond(origin, col string) string {
 	switch strings.TrimSpace(origin) {
 	case "third_party":
 		return col + " = 'third_party'"
@@ -63,29 +63,29 @@ func originCond(origin, col string) string {
 	return ""
 }
 
-// openCond è la condizione «da correggere»: senza ambiente, gli stadi aperti; con un ambiente
+// OpenCond è la condizione «da correggere»: senza ambiente, gli stadi aperti; con un ambiente
 // envOpenCond, perché lo stadio segue la produzione e in pre o in int la CVE può esserci ancora.
-func (fl VulnFilter) openCond() string {
+func (fl VulnFilter) OpenCond() string {
 	switch strings.TrimSpace(fl.Env) {
 	case "":
-		return "f.stage in " + openStages
+		return "f.stage in " + OpenStages
 	case "*":
 		// Tutti gli ambienti: le aperte di sempre più quelle che girano ancora da qualche parte.
-		return "(f.stage in " + openStages + " or (" + envOpenCond + " and f.id in (select l.finding_id from vuln_report_findings l where l.report_id in (select er.report_id from (" +
-			envReportsSQL("") + ") er))))"
+		return "(f.stage in " + OpenStages + " or (" + EnvOpenCond + " and f.id in (select l.finding_id from vuln_report_findings l where l.report_id in (select er.report_id from (" +
+			EnvReportsSQL("") + ") er))))"
 	}
-	return envOpenCond
+	return EnvOpenCond
 }
 
-// envOpenCond: da correggere in un ambiente. Oltre agli stadi aperti, le CVE chiuse da sole
+// EnvOpenCond: da correggere in un ambiente. Oltre agli stadi aperti, le CVE chiuse da sole
 // perché non sono più nella versione in produzione (closed_reason auto) e quelle segnate come
 // risolte: altrove possono girare ancora. Eccezioni, falsi positivi, «non ci riguarda» e
 // chiusure a mano sono decisioni sul finding e valgono ovunque.
-const envOpenCond = `(f.stage in ('open','taken','in_progress','resolved') or (f.stage = 'closed' and f.closed_reason = 'auto'))`
+const EnvOpenCond = `(f.stage in ('open','taken','in_progress','resolved') or (f.stage = 'closed' and f.closed_reason = 'auto'))`
 
-// envRunningSQL: per ogni servizio e ambiente, la versione che gira (l'ultimo deploy riuscito o
+// EnvRunningSQL: per ogni servizio e ambiente, la versione che gira (l'ultimo deploy riuscito o
 // in corso, se l'installazione non è dismessa). cond restringe i deploy (per esempio ai servizi della pagina).
-func envRunningSQL(cond string) string {
+func EnvRunningSQL(cond string) string {
 	if cond != "" {
 		cond = " and " + cond
 	}
@@ -96,19 +96,19 @@ func envRunningSQL(cond string) string {
 		order by d.service_id, d.environment_id, d.started_at desc`
 }
 
-// envReportsSQL: l'ultima analisi per scanner della versione che gira in ogni ambiente, con
+// EnvReportsSQL: l'ultima analisi per scanner della versione che gira in ogni ambiente, con
 // l'ambiente. Una vulnerabilità è presente in un ambiente se una di queste analisi la contiene.
-func envReportsSQL(cond string) string {
+func EnvReportsSQL(cond string) string {
 	return `select distinct on (run.service_id, run.environment_id, r.scanner) r.id as report_id, r.scanned_at, run.service_id,
 			run.environment_id, run.name, run.ordinal, run.is_production, run.version
-		from (` + envRunningSQL(cond) + `) run
+		from (` + EnvRunningSQL(cond) + `) run
 		join vuln_reports r on r.service_id = run.service_id and lower(r.version) = lower(run.version)
 		order by run.service_id, run.environment_id, r.scanner, r.scanned_at desc, r.received_at desc, r.id desc`
 }
 
-// where costruisce la clausola con i parametri numerati da first. forDashboard ignora stadio
+// Where costruisce la clausola con i parametri numerati da first. forDashboard ignora stadio
 // e scadenza: il cruscotto li definisce da sé.
-func (fl VulnFilter) where(first int, member string, forDashboard bool, now time.Time, soon int) (string, []any) {
+func (fl VulnFilter) Where(first int, member string, forDashboard bool, now time.Time, soon int) (string, []any) {
 	var cond []string
 	var args []any
 	arg := func(v any) string {
@@ -133,7 +133,7 @@ func (fl VulnFilter) where(first int, member string, forDashboard bool, now time
 		}
 		cond = append(cond, "f.application_element_id = any("+arg(apps)+"::uuid[])")
 	}
-	if c := originCond(fl.Origin, "a.origin"); c != "" {
+	if c := OriginCond(fl.Origin, "a.origin"); c != "" {
 		cond = append(cond, c)
 	}
 	if fl.Team == "none" {
@@ -175,10 +175,10 @@ func (fl VulnFilter) where(first int, member string, forDashboard bool, now time
 	default:
 		// I rilievi a mano non hanno una versione: valgono in ogni ambiente.
 		cond = append(cond, "(f.source like 'manual:%' or f.category <> 'vulnerability' or f.id in (select l.finding_id from vuln_report_findings l where l.report_id in (select er.report_id from ("+
-			envReportsSQL("lower(e.name) = lower("+arg(env)+")")+") er)))")
+			EnvReportsSQL("lower(e.name) = lower("+arg(env)+")")+") er)))")
 	}
 	if !forDashboard {
-		open := fl.openCond()
+		open := fl.OpenCond()
 		switch fl.Stage {
 		case "", "open":
 			cond = append(cond, open)
@@ -220,11 +220,11 @@ func splitList(s string) []string {
 	return out
 }
 
-// findingNotArchived esclude le vulnerabilità di un servizio archiviato (alias f), per i contatori
+// FindingNotArchived esclude le vulnerabilità di un servizio archiviato (alias f), per i contatori
 // che non passano da vulnFrom.
-const findingNotArchived = ` and not exists (select 1 from services sa where sa.tenant_id = f.tenant_id and sa.id = f.service_id and sa.archived_at is not null)`
+const FindingNotArchived = ` and not exists (select 1 from services sa where sa.tenant_id = f.tenant_id and sa.id = f.service_id and sa.archived_at is not null)`
 
-const vulnFrom = `
+const VulnFrom = `
 	from findings f
 	left join elements ae on ae.tenant_id = f.tenant_id and ae.id = f.application_element_id
 	left join spaces asp on asp.tenant_id = ae.tenant_id and asp.id = ae.space_id
@@ -311,7 +311,7 @@ type VulnWhere struct {
 	Production  bool   `json:"production"`
 }
 
-const vulnCols = `f.id::text, f.cve, f.severity, f.package, f.installed_version, f.fixed_in, f.layer, f.url, f.stage, f.first_seen, f.due_at, f.sla_days,
+const VulnCols = `f.id::text, f.cve, f.severity, f.package, f.installed_version, f.fixed_in, f.layer, f.url, f.stage, f.first_seen, f.due_at, f.sla_days,
 	f.service_id::text, sv.name, f.application_element_id::text, ae.ref, ae.title, a.criticality, coalesce(a.supports_critical_function, false),
 	f.team_id::text, t.name, f.team_manual, f.assignee_id::text, am.display_name,
 	case when x.id is null then null else 'EV-' || x.number end, x.status, to_char(x.until, 'YYYY-MM-DD'), f.closed_at, f.closed_reason,
@@ -319,7 +319,7 @@ const vulnCols = `f.id::text, f.cve, f.severity, f.package, f.installed_version,
 	coalesce(a.origin, 'internal'), f.category, case when f.category = 'vulnerability' then '' else coalesce(f.details ->> 'file', '') end,
 	case when f.category = 'vulnerability' then 0 else coalesce((f.details ->> 'line')::int, 0) end`
 
-func scanVuln(row pgx.Row, now time.Time) (VulnItem, error) {
+func ScanVuln(row pgx.Row, now time.Time) (VulnItem, error) {
 	var v VulnItem
 	err := row.Scan(&v.ID, &v.CVE, &v.Severity, &v.Package, &v.Version, &v.FixedIn, &v.Layer, &v.URL, &v.Stage, &v.FirstSeen, &v.DueAt, &v.SLADays,
 		&v.ServiceID, &v.Service, &v.AppID, &v.AppKey, &v.App, &v.Criticality, &v.DORA, &v.TeamID, &v.Team, &v.TeamManual, &v.AssigneeID, &v.Assignee,
@@ -351,15 +351,15 @@ func (s *Service) ListVulns(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	pol, err := loadVulnPolicy(ctx, tx)
+	pol, err := LoadVulnPolicy(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	now := s.now()
-	where, args := fl.where(1, actor.MemberID, false, now, pol.SoonDays)
+	now := s.NowUTC()
+	where, args := fl.Where(1, actor.MemberID, false, now, pol.SoonDays)
 	var total, distinct int
 	// SQL testuale: filtro, ordine e conteggi delle vulnerabilità (VulnFilter, vulnCols, countVulns) sono frammenti costruiti a runtime; vale per le altre letture di questo file che li usano.
-	if err := tx.QueryRow(ctx, "select count(*), "+countVulns("")+" "+vulnFrom+" where "+where, args...).Scan(&total, &distinct); err != nil {
+	if err := tx.QueryRow(ctx, "select count(*), "+CountVulns("")+" "+VulnFrom+" where "+where, args...).Scan(&total, &distinct); err != nil {
 		return nil, err
 	}
 	limit := fl.Limit
@@ -375,13 +375,13 @@ func (s *Service) ListVulns(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	case "application":
 		order = "ae.title nulls last, f.due_at nulls last"
 	}
-	rows, err := tx.Query(ctx, "select "+vulnCols+vulnFrom+" where "+where+" order by "+order+", f.id limit "+strconv.Itoa(limit)+" offset "+strconv.Itoa(max(fl.Offset, 0)), args...)
+	rows, err := tx.Query(ctx, "select "+VulnCols+VulnFrom+" where "+where+" order by "+order+", f.id limit "+strconv.Itoa(limit)+" offset "+strconv.Itoa(max(fl.Offset, 0)), args...)
 	if err != nil {
 		return nil, err
 	}
 	out := &VulnList{Items: []VulnItem{}, Total: total, Distinct: distinct}
 	for rows.Next() {
-		v, err := scanVuln(rows, now)
+		v, err := ScanVuln(rows, now)
 		if err != nil {
 			rows.Close()
 			return nil, err
@@ -392,7 +392,7 @@ func (s *Service) ListVulns(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	if err := vulnWhere(ctx, tx, out.Items); err != nil {
+	if err := FillVulnWhere(ctx, tx, out.Items); err != nil {
 		return nil, err
 	}
 	return out, vulnUpdates(ctx, tx, out.Items)
@@ -429,10 +429,10 @@ func vulnUpdates(ctx context.Context, tx pgx.Tx, items []VulnItem) error {
 	return nil
 }
 
-// vulnWhere riempie Where per le vulnerabilità della pagina: per ogni servizio, la versione che
+// FillVulnWhere riempie Where per le vulnerabilità della pagina: per ogni servizio, la versione che
 // gira in ogni ambiente (l'ultimo deploy riuscito) e l'ultimo report per scanner di
 // quella versione; la vulnerabilità gira dove quel report la contiene.
-func vulnWhere(ctx context.Context, tx pgx.Tx, items []VulnItem) error {
+func FillVulnWhere(ctx context.Context, tx pgx.Tx, items []VulnItem) error {
 	ids, svcs := make([]string, 0, len(items)), []string{}
 	at := map[string]int{}
 	for i, it := range items {
@@ -446,7 +446,7 @@ func vulnWhere(ctx context.Context, tx pgx.Tx, items []VulnItem) error {
 		return nil
 	}
 	rows, err := tx.Query(ctx, `
-		with rep as (`+envReportsSQL("d.service_id = any($1::uuid[]) and d.status='succeeded'")+`)
+		with rep as (`+EnvReportsSQL("d.service_id = any($1::uuid[]) and d.status='succeeded'")+`)
 		select distinct l.finding_id::text, rep.name, rep.version, rep.is_production, rep.ordinal
 		from rep join vuln_report_findings l on l.report_id = rep.report_id
 		where l.finding_id = any($2::uuid[])
@@ -522,8 +522,8 @@ func (s *Service) VulnDetailPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	now := s.now()
-	v, err := scanVuln(tx.QueryRow(ctx, "select "+vulnCols+vulnFrom+" where f.id::text = $1", id), now)
+	now := s.NowUTC()
+	v, err := ScanVuln(tx.QueryRow(ctx, "select "+VulnCols+VulnFrom+" where f.id::text = $1", id), now)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -531,7 +531,7 @@ func (s *Service) VulnDetailPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	one := []VulnItem{v}
-	if err := s.closedBy(ctx, tx, one); err != nil {
+	if err := s.ClosedBy(ctx, tx, one); err != nil {
 		return nil, err
 	}
 	v = one[0]
@@ -539,10 +539,10 @@ func (s *Service) VulnDetailPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if d.Aliases, err = vulnsql.New(tx).FindingAliases(ctx, id); err != nil {
 		return nil, err
 	}
-	if d.Phases, err = s.findingPhases(ctx, tx, id); err != nil {
+	if d.Phases, err = s.FindingPhases(ctx, tx, id); err != nil {
 		return nil, err
 	}
-	if d.Fixes, err = s.fixesOfFinding(ctx, tx, id); err != nil {
+	if d.Fixes, err = s.FixesOfFinding(ctx, tx, id); err != nil {
 		return nil, err
 	}
 	if d.Manual, err = manualInfo(ctx, tx, id); err != nil {
@@ -552,7 +552,7 @@ func (s *Service) VulnDetailPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	d.EventPage = page
-	if err := page.count(ctx, tx, "from vuln_events where finding_id=$1", id); err != nil {
+	if err := page.Count(ctx, tx, "from vuln_events where finding_id=$1", id); err != nil {
 		return nil, err
 	}
 	limit, offset := vulnEventWindow(page)
@@ -567,12 +567,12 @@ func (s *Service) VulnDetailPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	orows, err := tx.Query(ctx, "select "+vulnCols+vulnFrom+" where f.cve = $1 and f.id <> $2 and f.stage in "+openStages+" order by f.due_at nulls last limit 12", d.CVE, id)
+	orows, err := tx.Query(ctx, "select "+VulnCols+VulnFrom+" where f.cve = $1 and f.id <> $2 and f.stage in "+OpenStages+" order by f.due_at nulls last limit 12", d.CVE, id)
 	if err != nil {
 		return nil, err
 	}
 	for orows.Next() {
-		o, err := scanVuln(orows, now)
+		o, err := ScanVuln(orows, now)
 		if err != nil {
 			orows.Close()
 			return nil, err
@@ -709,12 +709,12 @@ func (s *Service) vulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	pol, err := loadVulnPolicy(ctx, tx)
+	pol, err := LoadVulnPolicy(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	now := s.now()
-	where, args := fl.where(3, actor.MemberID, true, now, pol.SoonDays)
+	now := s.NowUTC()
+	where, args := fl.Where(3, actor.MemberID, true, now, pol.SoonDays)
 	d := &VulnDashboard{Aging: []AgingRow{}, Teams: []GroupRow{}, Apps: []GroupRow{}, Trend: []TrendPoint{}, Ownerless: []GroupRow{}, PhaseTeams: []PhaseStats{}, CanAct: CanAct(actor), CanConfigure: CanConfigure(actor), CanSecure: CanSecure(actor)}
 	d.KPIs.SoonDays = pol.SoonDays
 	prodIDs, err := s.prodCriticalIDs(ctx, tx)
@@ -723,29 +723,29 @@ func (s *Service) vulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	common := append([]any{now, pol.SoonDays}, args...)
 	prodArg := "$" + strconv.Itoa(len(common)+1)
-	openish := fl.openCond()
+	openish := fl.OpenCond()
 
-	err = tx.QueryRow(ctx, `select `+countVulns(openish)+`,
-		`+countVulns(openish+` and f.due_at < $1::timestamptz`)+`,
-		`+countVulns(openish+` and f.due_at >= $1::timestamptz and f.due_at < $1::timestamptz + $2::int * interval '1 day'`)+`,
-		`+countVulns(openish+` and f.due_at is null`)+`,
-		`+countVulns(openish+` and f.severity = 'critical'`)+`,
-		`+countVulns(openish+` and f.severity = 'critical' and f.id::text = any(`+prodArg+`::text[])`)+`,
-		`+countVulns(`f.stage in ('resolved','closed') and f.closed_at >= $1::timestamptz - interval '30 days'`)+`,
+	err = tx.QueryRow(ctx, `select `+CountVulns(openish)+`,
+		`+CountVulns(openish+` and f.due_at < $1::timestamptz`)+`,
+		`+CountVulns(openish+` and f.due_at >= $1::timestamptz and f.due_at < $1::timestamptz + $2::int * interval '1 day'`)+`,
+		`+CountVulns(openish+` and f.due_at is null`)+`,
+		`+CountVulns(openish+` and f.severity = 'critical'`)+`,
+		`+CountVulns(openish+` and f.severity = 'critical' and f.id::text = any(`+prodArg+`::text[])`)+`,
+		`+CountVulns(`f.stage in ('resolved','closed') and f.closed_at >= $1::timestamptz - interval '30 days'`)+`,
 		avg(extract(epoch from (f.closed_at - f.first_seen)) / 86400) filter (where f.stage in ('resolved','closed') and f.closed_at >= $1::timestamptz - interval '90 days'),
 		avg(extract(epoch from ($1::timestamptz - f.first_seen)) / 86400) filter (where `+openish+`),
-		`+countVulns(openish+` and f.kev`)+`,
-		`+countVulns(openish+` and f.application_element_id is not null and a.owner_team_id is null`)+`,
-		`+countVulns(openish+` and f.statement_id is null`)+`,
-		`+countVulns(`f.stage = 'not_affected'`)+`
-		`+vulnFrom+` where `+where, append(slices.Clone(common), prodIDs)...).
+		`+CountVulns(openish+` and f.kev`)+`,
+		`+CountVulns(openish+` and f.application_element_id is not null and a.owner_team_id is null`)+`,
+		`+CountVulns(openish+` and f.statement_id is null`)+`,
+		`+CountVulns(`f.stage = 'not_affected'`)+`
+		`+VulnFrom+` where `+where, append(slices.Clone(common), prodIDs)...).
 		Scan(&d.KPIs.Open, &d.KPIs.Overdue, &d.KPIs.Soon, &d.KPIs.NoSLA, &d.KPIs.CriticalOpen, &d.KPIs.CriticalProd, &d.KPIs.Resolved30, &d.KPIs.MTTRDays, &d.KPIs.AvgAgeDays,
 			&d.KPIs.KEVOpen, &d.KPIs.Ownerless, &d.KPIs.Untriaged, &d.KPIs.NotAffected)
 	if err != nil {
 		return nil, err
 	}
 	// Eccezioni: in vigore e in attesa, per le applicazioni del filtro.
-	exCounts, err := vulnsql.New(tx).ExceptionCountsForDashboard(ctx, vulnsql.ExceptionCountsForDashboardParams{Today: s.today(), Application: sqlval.OptionalString(fl.Application)})
+	exCounts, err := vulnsql.New(tx).ExceptionCountsForDashboard(ctx, vulnsql.ExceptionCountsForDashboardParams{Today: s.Today(), Application: sqlval.OptionalString(fl.Application)})
 	if err != nil {
 		return nil, err
 	}
@@ -757,22 +757,22 @@ func (s *Service) vulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	// Le terze parti, senza il filtro di origine: gli altri filtri restano.
 	flTP := fl
 	flTP.Origin = "third_party"
-	whereTP, argsTP := flTP.where(3, actor.MemberID, true, now, pol.SoonDays)
-	if err := tx.QueryRow(ctx, `select `+countVulns(openish)+`,
-		`+countVulns(openish+` and f.severity = 'critical'`)+`,
-		`+countVulns(openish+` and f.severity = 'high'`)+`
-		`+vulnFrom+` where `+whereTP+` and $1::timestamptz is not null and $2::int is not null`, append([]any{now, pol.SoonDays}, argsTP...)...).
+	whereTP, argsTP := flTP.Where(3, actor.MemberID, true, now, pol.SoonDays)
+	if err := tx.QueryRow(ctx, `select `+CountVulns(openish)+`,
+		`+CountVulns(openish+` and f.severity = 'critical'`)+`,
+		`+CountVulns(openish+` and f.severity = 'high'`)+`
+		`+VulnFrom+` where `+whereTP+` and $1::timestamptz is not null and $2::int is not null`, append([]any{now, pol.SoonDays}, argsTP...)...).
 		Scan(&d.ThirdParty.Open, &d.ThirdParty.Critical, &d.ThirdParty.High); err != nil {
 		return nil, err
 	}
 	// Età delle vulnerabilità da correggere per gravità.
 	rows, err := tx.Query(ctx, `select f.severity,
-		`+countVulns(`$1::timestamptz - f.first_seen < interval '8 days'`)+`,
-		`+countVulns(`$1::timestamptz - f.first_seen >= interval '8 days' and $1::timestamptz - f.first_seen < interval '31 days'`)+`,
-		`+countVulns(`$1::timestamptz - f.first_seen >= interval '31 days' and $1::timestamptz - f.first_seen < interval '91 days'`)+`,
-		`+countVulns(`$1::timestamptz - f.first_seen >= interval '91 days'`)+`,
-		`+countVulns(`f.due_at < $1::timestamptz`)+`, `+countVulns("")+`
-		`+vulnFrom+` where `+where+` and `+openish+` and $2::int is not null group by 1`, common...)
+		`+CountVulns(`$1::timestamptz - f.first_seen < interval '8 days'`)+`,
+		`+CountVulns(`$1::timestamptz - f.first_seen >= interval '8 days' and $1::timestamptz - f.first_seen < interval '31 days'`)+`,
+		`+CountVulns(`$1::timestamptz - f.first_seen >= interval '31 days' and $1::timestamptz - f.first_seen < interval '91 days'`)+`,
+		`+CountVulns(`$1::timestamptz - f.first_seen >= interval '91 days'`)+`,
+		`+CountVulns(`f.due_at < $1::timestamptz`)+`, `+CountVulns("")+`
+		`+VulnFrom+` where `+where+` and `+openish+` and $2::int is not null group by 1`, common...)
 	if err != nil {
 		return nil, err
 	}
@@ -797,9 +797,9 @@ func (s *Service) vulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	// Per team e per applicazione.
 	group := func(sel, from, groupBy, order string, limit int) ([]GroupRow, error) {
 		rows, err := tx.Query(ctx, `select `+sel+`,
-			`+countVulns("")+`, `+countVulns(`f.due_at < $1::timestamptz`)+`,
-			`+countVulns(`f.due_at >= $1::timestamptz and f.due_at < $1::timestamptz + $2::int * interval '1 day'`)+`,
-			`+countVulns(`f.severity in ('critical','high')`)+`,
+			`+CountVulns("")+`, `+CountVulns(`f.due_at < $1::timestamptz`)+`,
+			`+CountVulns(`f.due_at >= $1::timestamptz and f.due_at < $1::timestamptz + $2::int * interval '1 day'`)+`,
+			`+CountVulns(`f.severity in ('critical','high')`)+`,
 			coalesce(max(extract(epoch from ($1::timestamptz - f.due_at)) / 86400) filter (where f.due_at < $1::timestamptz), 0)::int
 			`+from+` where `+where+` and `+openish+` group by `+groupBy+` order by `+order+` limit `+strconv.Itoa(limit), common...)
 		if err != nil {
@@ -825,18 +825,18 @@ func (s *Service) vulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 		rows.Close()
 		return out, rows.Err()
 	}
-	if d.Teams, err = group(`f.team_id::text, null::text, coalesce(t.name, 'Senza team'), null::text, null::text, false`, vulnFrom,
+	if d.Teams, err = group(`f.team_id::text, null::text, coalesce(t.name, 'Senza team'), null::text, null::text, false`, VulnFrom,
 		"f.team_id, t.name", "8 desc, 7 desc, 3", 25); err != nil {
 		return nil, err
 	}
 	// Ordine: scadute, poi aperte.
-	if d.Apps, err = group(`f.application_element_id::text, ae.ref, coalesce(ae.title, 'Senza applicazione'), t.name, a.criticality, coalesce(a.supports_critical_function, false)`, vulnFrom,
+	if d.Apps, err = group(`f.application_element_id::text, ae.ref, coalesce(ae.title, 'Senza applicazione'), t.name, a.criticality, coalesce(a.supports_critical_function, false)`, VulnFrom,
 		"f.application_element_id, ae.ref, ae.title, t.name, a.criticality, a.supports_critical_function", "8 desc, 7 desc, 3", 30); err != nil {
 		return nil, err
 	}
 	// Le colonne dell'elenco per team contano da sole le eccezioni: una query a parte.
 	exc := map[string]int{}
-	erows, err := vulnsql.New(tx).ApprovedExceptionsPerApplication(ctx, s.today())
+	erows, err := vulnsql.New(tx).ApprovedExceptionsPerApplication(ctx, s.Today())
 	if err != nil {
 		return nil, err
 	}
@@ -848,7 +848,7 @@ func (s *Service) vulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	// La coda senza padrone: applicazioni senza team owner con vulnerabilità da correggere.
 	if d.Ownerless, err = group(`f.application_element_id::text, ae.ref, ae.title, null::text, a.criticality, coalesce(a.supports_critical_function, false)`,
-		vulnFrom, "f.application_element_id, ae.ref, ae.title, a.criticality, a.supports_critical_function having bool_and(a.owner_team_id is null) and f.application_element_id is not null",
+		VulnFrom, "f.application_element_id, ae.ref, ae.title, a.criticality, a.supports_critical_function having bool_and(a.owner_team_id is null) and f.application_element_id is not null",
 		"8 desc, 7 desc, 3", 50); err != nil {
 		return nil, err
 	}
@@ -856,21 +856,21 @@ func (s *Service) vulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	d.PhaseDays = PhaseDays
-	if d.Phases, d.PhaseTeams, err = s.phaseStats(ctx, tx, actor, fl); err != nil {
+	if d.Phases, d.PhaseTeams, err = s.PhaseStats(ctx, tx, actor, fl); err != nil {
 		return nil, err
 	}
-	if d.Fixes, err = s.fixStats(ctx, tx); err != nil {
+	if d.Fixes, err = s.FixStats(ctx, tx); err != nil {
 		return nil, err
 	}
 
 	// Andamento delle ultime dodici settimane.
 	trows, err := tx.Query(ctx, `select w.t,
-		`+countVulns(`f.first_seen <= w.t and (f.closed_at is null or f.closed_at > w.t)`)+`,
-		`+countVulns(`f.first_seen <= w.t and (f.closed_at is null or f.closed_at > w.t) and f.due_at < w.t`)+`,
-		`+countVulns(`f.first_seen > w.t - interval '7 days' and f.first_seen <= w.t`)+`,
-		`+countVulns(`f.closed_at > w.t - interval '7 days' and f.closed_at <= w.t`)+`
+		`+CountVulns(`f.first_seen <= w.t and (f.closed_at is null or f.closed_at > w.t)`)+`,
+		`+CountVulns(`f.first_seen <= w.t and (f.closed_at is null or f.closed_at > w.t) and f.due_at < w.t`)+`,
+		`+CountVulns(`f.first_seen > w.t - interval '7 days' and f.first_seen <= w.t`)+`,
+		`+CountVulns(`f.closed_at > w.t - interval '7 days' and f.closed_at <= w.t`)+`
 		from generate_series($1::timestamptz - interval '77 days', $1::timestamptz, interval '7 days') w(t)
-		left join lateral (select f.* `+vulnFrom+` where `+where+` and $2::int is not null) f on true
+		left join lateral (select f.* `+VulnFrom+` where `+where+` and $2::int is not null) f on true
 		group by w.t order by w.t`, common...)
 	if err != nil {
 		return nil, err
@@ -899,7 +899,7 @@ func (s *Service) vulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	arows, err := tx.Query(ctx, `select distinct ae.id::text, ae.ref, ae.title
 		from findings f join elements ae on ae.tenant_id = f.tenant_id and ae.id = f.application_element_id
 		join spaces asp on asp.tenant_id = ae.tenant_id and asp.id = ae.space_id
-		where f.stage in `+openStages+findingNotArchived+` order by 3 limit 300`)
+		where f.stage in `+OpenStages+FindingNotArchived+` order by 3 limit 300`)
 	if err != nil {
 		return nil, err
 	}

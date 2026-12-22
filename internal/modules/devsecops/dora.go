@@ -236,12 +236,12 @@ func (s *Service) SaveDoraSettings(ctx context.Context, tx pgx.Tx, actor engine.
 		HotfixWords: in.HotfixWords, LeadTimeStart: in.LeadTimeStart, Thresholds: raw, FactDays: int32(in.FactDays), UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return DoraSettings{}, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.dora_settings", "dora_settings", "", map[string]any{
+	if err := AuditEvent(ctx, tx, actor, "devsecops.dora_settings", "dora_settings", "", map[string]any{
 		"failure_window_hours": in.FailureWindowHours, "hotfix_words": in.HotfixWords, "lead_time_start": in.LeadTimeStart,
 		"thresholds": in.Thresholds, "fact_days": in.FactDays}); err != nil {
 		return DoraSettings{}, err
 	}
-	if _, err := s.recompute(ctx, tx, true); err != nil {
+	if _, err := s.RecomputeDora(ctx, tx, true); err != nil {
 		return DoraSettings{}, err
 	}
 	return loadDoraSettings(ctx, tx)

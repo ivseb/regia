@@ -22,9 +22,9 @@ var _ contract.RenovateConfigIngestor = (*Service)(nil)
 // IngestRenovateConfig salva il file letto per un servizio già noto (un repository senza
 // servizio non ne crea uno) e chiude le proposte di Regia che non sono più aperte.
 func (s *Service) IngestRenovateConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.RenovateConfigRead) error {
-	name := clip(in.Service.Name, 200)
+	name := Clip(in.Service.Name, 200)
 	if name == "" {
-		name = clip(in.Service.Repository, 200)
+		name = Clip(in.Service.Repository, 200)
 	}
 	q := remedysql.New(tx)
 	id, err := q.ServiceIDByName(ctx, name)
@@ -53,6 +53,6 @@ func (s *Service) IngestRenovateConfig(ctx context.Context, tx pgx.Tx, actor eng
 			return err
 		}
 	}
-	at := s.now()
+	at := s.NowUTC()
 	return q.CloseVanishedProposals(ctx, remedysql.CloseVanishedProposalsParams{ServiceID: id, OpenNumbers: open, At: &at, Before: in.At})
 }

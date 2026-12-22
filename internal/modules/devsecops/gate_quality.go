@@ -20,33 +20,33 @@ type qualityParams struct {
 	MaxAgeDays      int  `json:"max_age_days"`     // analisi al massimo di N giorni fa; 0 = non conta
 }
 
-func (s *Service) ruleQuality(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRule) ([]GateReason, error) {
+func (s *Service) ruleQuality(ctx context.Context, tx pgx.Tx, g *GateCtx, r GateRule) ([]GateReason, error) {
 	var p qualityParams
-	if err := strictDecode(r.Params, &p); err != nil {
+	if err := StrictDecode(r.Params, &p); err != nil {
 		return nil, err
 	}
 	link := s.elementLinkOf("application", g.app.Key, "production")
-	list, err := appQuality(ctx, tx, g.appID)
+	list, err := AppQuality(ctx, tx, g.AppID)
 	if err != nil {
 		return nil, err
 	}
 	if len(list) == 0 {
 		if p.RequireAnalysis {
-			return []GateReason{g.reason(r, "fail", "Nessun progetto Sonar letto per l'applicazione: associa i progetti in Configurazione → Integrazioni → Sonar.", link)}, nil
+			return []GateReason{g.Reason(r, "fail", "Nessun progetto Sonar letto per l'applicazione: associa i progetti in Configurazione → Integrazioni → Sonar.", link)}, nil
 		}
-		return []GateReason{g.reason(r, "pass", "Nessun progetto Sonar associato all'applicazione: la regola non si applica.", link)}, nil
+		return []GateReason{g.Reason(r, "pass", "Nessun progetto Sonar associato all'applicazione: la regola non si applica.", link)}, nil
 	}
 	var problems []string
 	firstBad := ""
 	passed := 0
 	for _, q := range list {
 		var why []string
-		switch q.gate {
+		switch q.Gate {
 		case "error":
 			var failing []string
-			for _, c := range q.conditions {
+			for _, c := range q.Conditions {
 				if strings.EqualFold(c.Status, "ERROR") {
-					failing = append(failing, c.text())
+					failing = append(failing, c.Text())
 				}
 			}
 			msg := "quality gate non superato"
@@ -58,9 +58,9 @@ func (s *Service) ruleQuality(ctx context.Context, tx pgx.Tx, g *gateCtx, r Gate
 			why = append(why, "nessun quality gate calcolato")
 		}
 		if p.MaxAgeDays > 0 {
-			if q.analysis == nil {
+			if q.Analysis == nil {
 				why = append(why, "nessuna analisi")
-			} else if days := int(g.now.Sub(*q.analysis).Hours() / 24); days > p.MaxAgeDays {
+			} else if days := int(g.now.Sub(*q.Analysis).Hours() / 24); days > p.MaxAgeDays {
 				why = append(why, fmt.Sprintf("ultima analisi di %d giorni fa (al massimo %d)", days, p.MaxAgeDays))
 			}
 		}
@@ -69,18 +69,18 @@ func (s *Service) ruleQuality(ctx context.Context, tx pgx.Tx, g *gateCtx, r Gate
 			continue
 		}
 		if firstBad == "" {
-			firstBad = q.url
+			firstBad = q.URL
 		}
-		problems = append(problems, fmt.Sprintf("«%s»: %s", q.name, strings.Join(why, ", ")))
+		problems = append(problems, fmt.Sprintf("«%s»: %s", q.Name, strings.Join(why, ", ")))
 	}
 	if len(problems) > 0 {
 		if firstBad != "" {
 			link = firstBad
 		}
-		return []GateReason{g.reason(r, "fail", fmt.Sprintf("Sonar, %d progetti su %d a posto. Non va: %s.", passed, len(list), strings.Join(problems, "; ")), link)}, nil
+		return []GateReason{g.Reason(r, "fail", fmt.Sprintf("Sonar, %d progetti su %d a posto. Non va: %s.", passed, len(list), strings.Join(problems, "; ")), link)}, nil
 	}
 	if len(list) == 1 {
-		return []GateReason{g.reason(r, "pass", fmt.Sprintf("Quality gate Sonar superato per «%s».", list[0].name), list[0].url)}, nil
+		return []GateReason{g.Reason(r, "pass", fmt.Sprintf("Quality gate Sonar superato per «%s».", list[0].Name), list[0].URL)}, nil
 	}
-	return []GateReason{g.reason(r, "pass", fmt.Sprintf("Quality gate Sonar superato per tutti i %d progetti dell'applicazione.", len(list)), link)}, nil
+	return []GateReason{g.Reason(r, "pass", fmt.Sprintf("Quality gate Sonar superato per tutti i %d progetti dell'applicazione.", len(list)), link)}, nil
 }

@@ -143,7 +143,7 @@ func declareInfo(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *PlanView
 	if di.Services, err = appServices(ctx, tx, *p.ApplicationID); err != nil {
 		return nil, err
 	}
-	row, err := releasesql.New(tx).PipelineSeen(ctx, releasesql.PipelineSeenParams{ApplicationID: *p.ApplicationID, ServiceID: sqlval.Deref(p.serviceID)})
+	row, err := releasesql.New(tx).PipelineSeen(ctx, releasesql.PipelineSeenParams{ApplicationID: *p.ApplicationID, ServiceID: sqlval.Deref(p.ServiceID)})
 	if err != nil {
 		return nil, err
 	}
@@ -180,10 +180,10 @@ func (s *Service) UpdatePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !engine.IsUUID(id) {
 		return nil, engine.ErrNotFound
 	}
-	if err := lock(ctx, tx, "dso/plan/"+id); err != nil {
+	if err := Lock(ctx, tx, "dso/plan/"+id); err != nil {
 		return nil, err
 	}
-	plans, err := s.loadPlans(ctx, tx, "p.id = $1", id)
+	plans, err := s.LoadPlans(ctx, tx, "p.id = $1", id)
 	if err != nil {
 		return nil, err
 	}
@@ -198,29 +198,29 @@ func (s *Service) UpdatePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, engine.InvalidCode("validation.devsecops.plan_in_asset", "plan",
 			"questo rilascio fa parte del rilascio di un asset: si modifica da «Modifica il rilascio» dell'asset")
 	}
-	version := clip(strings.TrimSpace(in.Version), 200)
+	version := Clip(strings.TrimSpace(in.Version), 200)
 	if version == "" {
 		return nil, engine.Required("version", "indica la versione o il nome del rilascio")
 	}
-	plannedFor, err := planDate(in.PlannedFor)
+	plannedFor, err := PlanDate(in.PlannedFor)
 	if err != nil {
 		return nil, err
 	}
-	winStart, winEnd, err := planWindow(in.WindowStart, in.WindowEnd)
+	winStart, winEnd, err := PlanWindow(in.WindowStart, in.WindowEnd)
 	if err != nil {
 		return nil, err
 	}
 	note := p.Note
 	if in.Note != nil {
-		if note, err = planNote(*in.Note); err != nil {
+		if note, err = PlanNote(*in.Note); err != nil {
 			return nil, err
 		}
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	changeID, number, err := s.planChangeOf(ctx, tx, actor, in.Change, in.Request, sqlval.Deref(p.ApplicationID), st)
+	changeID, number, err := s.PlanChangeOf(ctx, tx, actor, in.Change, in.Request, sqlval.Deref(p.ApplicationID), st)
 	if err != nil {
 		return nil, err
 	}
@@ -273,12 +273,12 @@ func (s *Service) UpdatePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := releasesql.New(tx).UpdatePlan(ctx, update); err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.release_plan.update", "release_plan", id, diff); err != nil {
+	if err := AuditEvent(ctx, tx, actor, "devsecops.release_plan.update", "release_plan", id, diff); err != nil {
 		return nil, err
 	}
 	// Con la versione nuova il rilascio può essere già arrivato.
 	if !strings.EqualFold(version, p.Version) {
-		if err := s.attachDeclared(ctx, tx, actor, id); err != nil {
+		if err := s.AttachDeclared(ctx, tx, actor, id); err != nil {
 			return nil, err
 		}
 	}
@@ -325,7 +325,7 @@ func (s *Service) DeclarePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if len([]rune(reason)) > 1000 {
 		return nil, engine.TooLong("reason", 1000, "il motivo è troppo lungo (al massimo 1000 caratteri)")
 	}
-	now := s.now()
+	now := s.NowUTC()
 	at := now
 	if v := strings.TrimSpace(in.At); v != "" {
 		t, err := time.Parse(time.RFC3339, v)
@@ -337,10 +337,10 @@ func (s *Service) DeclarePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if at.After(now.Add(5 * time.Minute)) {
 		return nil, engine.InvalidCode("validation.devsecops.release_manual_future", "at", "la data è nel futuro: si registra un rilascio quando è uscito")
 	}
-	if err := lock(ctx, tx, "dso/plan/"+id); err != nil {
+	if err := Lock(ctx, tx, "dso/plan/"+id); err != nil {
 		return nil, err
 	}
-	plans, err := s.loadPlans(ctx, tx, "p.id = $1", id)
+	plans, err := s.LoadPlans(ctx, tx, "p.id = $1", id)
 	if err != nil {
 		return nil, err
 	}
@@ -393,7 +393,7 @@ func (s *Service) DeclarePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !known {
 		rel.Service.Application = sqlval.Deref(p.ApplicationKey)
 	}
-	rc, err := s.ingestReleaseAs(ctx, tx, actor, rel, true)
+	rc, err := s.IngestReleaseAs(ctx, tx, actor, rel, true)
 	if err != nil {
 		return nil, err
 	}
@@ -413,12 +413,12 @@ func (s *Service) DeclarePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			return nil, err
 		}
 		if !taken {
-			if err := s.attachPlan(ctx, tx, actor, id, rc.ID); err != nil {
+			if err := s.AttachPlan(ctx, tx, actor, id, rc.ID); err != nil {
 				return nil, err
 			}
 		}
 	}
-	if err := releaseAuditPayload(ctx, tx, actor, "devsecops.release.manual", "release", rc.ID, releaseManualAudit{Plan: id, Service: svc,
+	if err := releaseAuditPayload(ctx, tx, actor, "devsecops.release.manual", "release", rc.ID, ReleaseManualAudit{Plan: id, Service: svc,
 		Version: p.Version, Environment: p.Environment, Change: number, At: at.UTC(), Reason: reason,
 		Gate: out.Result, Decision: out.DecisionID, ByAdmin: byAdmin, Created: rc.Created}); err != nil {
 		return nil, err

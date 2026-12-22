@@ -200,7 +200,7 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	now := s.now()
+	now := s.NowUTC()
 	v := &PrepareView{Items: []PrepareApp{}, Teams: []IDName{}, Integrations: []PrepareIntegration{}, RecentDays: PrepareRecentDays,
 		CanConnect: actor.Has(rbac.TenantAdmin), CanPolicy: CanConfigure(actor), CanActions: CanSecure(actor), CanToken: actor.Has(PermWrite)}
 	v.Summary.Missing = map[string]int{}

@@ -16,7 +16,7 @@ type HistoryPage struct {
 	Search string `json:"-"`
 }
 
-func (p *HistoryPage) window(fallback string) string {
+func (p *HistoryPage) Window(fallback string) string {
 	if p == nil {
 		return fallback
 	}
@@ -31,9 +31,9 @@ func (p *HistoryPage) normalize() {
 	p.Offset = max(p.Offset, 0)
 }
 
-// limitOffset dà la finestra della pagina come parametri di query tipizzata; senza pagina
+// LimitOffset dà la finestra della pagina come parametri di query tipizzata; senza pagina
 // vale il tetto indicato, come il frammento di window.
-func (p *HistoryPage) limitOffset(fallback int64) (int64, int64) {
+func (p *HistoryPage) LimitOffset(fallback int64) (int64, int64) {
 	if p == nil {
 		return fallback, 0
 	}
@@ -41,8 +41,8 @@ func (p *HistoryPage) limitOffset(fallback int64) (int64, int64) {
 	return int64(p.Limit), int64(p.Offset)
 }
 
-// count resta testuale: il frammento «from» con i filtri lo compone chi chiama.
-func (p *HistoryPage) count(ctx context.Context, tx pgx.Tx, from string, args ...any) error {
+// Count resta testuale: il frammento «from» con i filtri lo compone chi chiama.
+func (p *HistoryPage) Count(ctx context.Context, tx pgx.Tx, from string, args ...any) error {
 	if p == nil {
 		return nil
 	}

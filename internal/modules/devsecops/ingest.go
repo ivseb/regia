@@ -26,8 +26,8 @@ import (
 // duplicati) e lavora nella transazione del tenant. I servizi si creano al primo dato,
 // gli ambienti al primo utilizzo, i change al primo rilascio che li cita.
 
-// svcRef è un servizio risolto: id e applicazione associata (se c'è).
-type svcRef struct {
+// SvcRef è un servizio risolto: id e applicazione associata (se c'è).
+type SvcRef struct {
 	ID    string
 	AppID string
 	Name  string
@@ -35,8 +35,8 @@ type svcRef struct {
 
 var providers = map[string]bool{"github": true, "gitlab": true, "gitea": true, "azure_devops": true, "bitbucket": true, "other": true}
 
-func cleanURL(s string) string {
-	s = clip(s, 2000)
+func CleanURL(s string) string {
+	s = Clip(s, 2000)
 	if s == "" {
 		return ""
 	}
@@ -47,8 +47,8 @@ func cleanURL(s string) string {
 	return s
 }
 
-// appByRef trova un'applicazione per codice del catalogo o chiave (ARC-5), o per id.
-func appByRef(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
+// AppByRef trova un'applicazione per codice del catalogo o chiave (ARC-5), o per id.
+func AppByRef(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
 		return "", nil
@@ -60,34 +60,34 @@ func appByRef(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
 	return id, err
 }
 
-// ensureService crea o aggiorna il servizio. source: "pipeline" (dati della pipeline o di un
+// EnsureService crea o aggiorna il servizio. source: "pipeline" (dati della pipeline o di un
 // connettore) o "manual" (interfaccia). touch: il servizio è sulla pipeline (ha mandato dati).
 // L'associazione fatta dall'interfaccia prevale su quella dichiarata dalla pipeline.
-func (s *Service) ensureService(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.Service, source string, touch bool) (svcRef, error) {
-	name := clip(in.Name, 200)
+func (s *Service) EnsureService(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.Service, source string, touch bool) (SvcRef, error) {
+	name := Clip(in.Name, 200)
 	if name == "" {
-		name = clip(in.Repository, 200)
+		name = Clip(in.Repository, 200)
 	}
 	if name == "" {
-		return svcRef{}, engine.Required("service.name", "serve il nome del servizio")
+		return SvcRef{}, engine.Required("service.name", "serve il nome del servizio")
 	}
 	provider := strings.ToLower(strings.TrimSpace(in.Provider))
 	if provider != "" && !providers[provider] {
 		provider = "other"
 	}
-	if err := lock(ctx, tx, "dso/svc/"+strings.ToLower(name)); err != nil {
-		return svcRef{}, err
+	if err := Lock(ctx, tx, "dso/svc/"+strings.ToLower(name)); err != nil {
+		return SvcRef{}, err
 	}
-	declared := clip(in.Application, 120)
-	appID, err := appByRef(ctx, tx, declared)
+	declared := Clip(in.Application, 120)
+	appID, err := AppByRef(ctx, tx, declared)
 	if err != nil {
-		return svcRef{}, err
+		return SvcRef{}, err
 	}
-	var ref svcRef
+	var ref SvcRef
 	q := deploysql.New(tx)
 	cur, err := q.ServiceByName(ctx, name)
 	ref.Name = name
-	now := s.now()
+	now := s.NowUTC()
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		ref.ID = db.NewID()
@@ -98,14 +98,14 @@ func (s *Service) ensureService(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if touch {
 			seen = &now
 		}
-		if err := q.InsertService(ctx, deploysql.InsertServiceParams{ID: ref.ID, Name: name, Repository: ingestOptional(clip(in.Repository, 300)), Provider: ingestOptional(provider),
-			Url: ingestOptional(cleanURL(in.URL)), ApplicationID: ingestOptional(appID), DeclaredApplication: ingestOptional(declared), MappingSource: src, SeenAt: seen, CreatedAt: now}); err != nil {
-			return svcRef{}, err
+		if err := q.InsertService(ctx, deploysql.InsertServiceParams{ID: ref.ID, Name: name, Repository: IngestOptional(Clip(in.Repository, 300)), Provider: IngestOptional(provider),
+			Url: IngestOptional(CleanURL(in.URL)), ApplicationID: IngestOptional(appID), DeclaredApplication: IngestOptional(declared), MappingSource: src, SeenAt: seen, CreatedAt: now}); err != nil {
+			return SvcRef{}, err
 		}
 		ref.AppID = appID
-		return ref, auditDeployPayload(ctx, tx, actor, "devsecops.service.create", "service", ref.ID, serviceCreateAudit{Application: appID, Source: source})
+		return ref, AuditDeployPayload(ctx, tx, actor, "devsecops.service.create", "service", ref.ID, serviceCreateAudit{Application: appID, Source: source})
 	case err != nil:
-		return svcRef{}, err
+		return SvcRef{}, err
 	}
 	ref.ID = cur.ID
 	curApp, curSource := cur.ApplicationElementID, cur.MappingSource
@@ -117,13 +117,13 @@ func (s *Service) ensureService(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if appID != "" && (source == "manual" || curSource == nil || *curSource != "manual") {
 		newApp = appID
 	}
-	if err := q.UpdateServiceFromIngest(ctx, deploysql.UpdateServiceFromIngestParams{ID: ref.ID, Repository: ingestOptional(clip(in.Repository, 300)), Provider: ingestOptional(provider),
-		Url: ingestOptional(cleanURL(in.URL)), DeclaredApplication: ingestOptional(declared), ApplicationID: ingestOptional(newApp), Source: source, Touch: touch, Now: &now}); err != nil {
-		return svcRef{}, err
+	if err := q.UpdateServiceFromIngest(ctx, deploysql.UpdateServiceFromIngestParams{ID: ref.ID, Repository: IngestOptional(Clip(in.Repository, 300)), Provider: IngestOptional(provider),
+		Url: IngestOptional(CleanURL(in.URL)), DeclaredApplication: IngestOptional(declared), ApplicationID: IngestOptional(newApp), Source: source, Touch: touch, Now: &now}); err != nil {
+		return SvcRef{}, err
 	}
 	if newApp != ref.AppID {
 		if err := s.remap(ctx, tx, actor, ref.ID, ref.AppID, newApp, source); err != nil {
-			return svcRef{}, err
+			return SvcRef{}, err
 		}
 		ref.AppID = newApp
 	}
@@ -133,10 +133,10 @@ func (s *Service) ensureService(ctx context.Context, tx pgx.Tx, actor engine.Act
 // remap allinea all'associazione nuova i deploy del servizio e l'uso dei componenti.
 func (s *Service) remap(ctx context.Context, tx pgx.Tx, actor engine.Actor, serviceID, oldApp, newApp, source string) error {
 	q := deploysql.New(tx)
-	if err := q.RemapServiceDeployments(ctx, deploysql.RemapServiceDeploymentsParams{ServiceID: &serviceID, ApplicationID: ingestOptional(newApp)}); err != nil {
+	if err := q.RemapServiceDeployments(ctx, deploysql.RemapServiceDeploymentsParams{ServiceID: &serviceID, ApplicationID: IngestOptional(newApp)}); err != nil {
 		return err
 	}
-	if err := q.RemapServiceFindings(ctx, deploysql.RemapServiceFindingsParams{ServiceID: &serviceID, ApplicationID: ingestOptional(newApp)}); err != nil {
+	if err := q.RemapServiceFindings(ctx, deploysql.RemapServiceFindingsParams{ServiceID: &serviceID, ApplicationID: IngestOptional(newApp)}); err != nil {
 		return err
 	}
 	if newApp != "" {
@@ -150,24 +150,24 @@ func (s *Service) remap(ctx context.Context, tx pgx.Tx, actor engine.Actor, serv
 			return err
 		}
 	}
-	return auditDeployPayload(ctx, tx, actor, "devsecops.service.map", "service", serviceID, serviceMapAudit{From: oldApp, To: newApp, Source: source})
+	return AuditDeployPayload(ctx, tx, actor, "devsecops.service.map", "service", serviceID, ServiceMapAudit{From: oldApp, To: newApp, Source: source})
 }
 
 // IngestService registra un servizio (repository scoperto, servizio censito) senza segnarlo
 // come già sulla pipeline.
 func (s *Service) IngestService(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.Service) error {
-	_, err := s.ensureService(ctx, tx, actor, in, "pipeline", false)
+	_, err := s.EnsureService(ctx, tx, actor, in, "pipeline", false)
 	return err
 }
 
 // RegisterService è IngestService con la fonte esplicita e il risultato (API di push e
 // interfaccia).
 func (s *Service) RegisterService(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.Service, source string) (*ServiceView, error) {
-	ref, err := s.ensureService(ctx, tx, actor, in, source, false)
+	ref, err := s.EnsureService(ctx, tx, actor, in, source, false)
 	if err != nil {
 		return nil, err
 	}
-	return s.serviceView(ctx, tx, ref.ID)
+	return s.ServiceView(ctx, tx, ref.ID)
 }
 
 // ---------------------------------------------------------------------------
@@ -180,7 +180,7 @@ var envOrdinals = map[string]int{
 
 // ensureEnv trova o crea l'ambiente; è di produzione se il nome è tra quelli delle impostazioni.
 func ensureEnv(ctx context.Context, tx pgx.Tx, name string, st Settings) (string, bool, error) {
-	name = normEnv(name)
+	name = NormEnv(name)
 	if name == "" {
 		name = st.ProductionEnvs[0]
 	}
@@ -193,7 +193,7 @@ func ensureEnv(ctx context.Context, tx pgx.Tx, name string, st Settings) (string
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return "", false, err
 	}
-	prod := st.isProduction(name)
+	prod := st.IsProduction(name)
 	ord, ok := envOrdinals[name]
 	if !ok {
 		ord = 35
@@ -211,7 +211,7 @@ func ensureEnv(ctx context.Context, tx pgx.Tx, name string, st Settings) (string
 // ---------------------------------------------------------------------------
 // Change
 
-func normChange(s string) string { return strings.ToUpper(clip(s, 120)) }
+func NormChange(s string) string { return strings.ToUpper(Clip(s, 120)) }
 
 // changeFound è un change già noto con il numero, o con uno degli alias, cercato.
 type changeFound struct {
@@ -221,21 +221,21 @@ type changeFound struct {
 	element    string // l'elemento del change, se c'è già
 }
 
-// ensureChange trova o crea il change del numero (o di un suo alias) e prova a collegarlo
+// EnsureChange trova o crea il change del numero (o di un suo alias) e prova a collegarlo
 // alla richiesta. Gli alias sono numeri provvisori: se esiste già un change con un alias come
 // numero, quel change prende il numero definitivo; se ne esistono due si uniscono.
-func (s *Service) ensureChange(ctx context.Context, tx pgx.Tx, actor engine.Actor, number, title string, aliases []string, st Settings) (string, string, error) {
-	number = normChange(number)
+func (s *Service) EnsureChange(ctx context.Context, tx pgx.Tx, actor engine.Actor, number, title string, aliases []string, st Settings) (string, string, error) {
+	number = NormChange(number)
 	if number == "" {
 		return "", "", nil
 	}
 	als := []string{}
 	for _, a := range aliases {
-		if a = normChange(a); a != "" && a != number && !slices.Contains(als, a) && len(als) < 20 {
+		if a = NormChange(a); a != "" && a != number && !slices.Contains(als, a) && len(als) < 20 {
 			als = append(als, a)
 		}
 	}
-	if err := lock(ctx, tx, "dso/change"); err != nil { // i change sono pochi: un solo lucchetto per tenant
+	if err := Lock(ctx, tx, "dso/change"); err != nil { // i change sono pochi: un solo lucchetto per tenant
 		return "", "", err
 	}
 	all := append([]string{number}, als...)
@@ -251,10 +251,10 @@ func (s *Service) ensureChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	var id, request string
 	if len(found) == 0 {
 		id = db.NewID()
-		if err := q.InsertChange(ctx, deploysql.InsertChangeParams{ID: id, Number: number, Aliases: als, Title: clip(title, 300)}); err != nil {
+		if err := q.InsertChange(ctx, deploysql.InsertChangeParams{ID: id, Number: number, Aliases: als, Title: Clip(title, 300)}); err != nil {
 			return "", "", err
 		}
-		if err := auditDeployPayload(ctx, tx, actor, "devsecops.change.create", "change", id, changeCreateAudit{Number: number, Aliases: als}); err != nil {
+		if err := AuditDeployPayload(ctx, tx, actor, "devsecops.change.create", "change", id, ChangeCreateAudit{Number: number, Aliases: als}); err != nil {
 			return "", "", err
 		}
 	} else {
@@ -265,7 +265,7 @@ func (s *Service) ensureChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		all = append([]string{number}, clean...)
 	}
 	if request == "" {
-		req, how, err := matchRequest(ctx, tx, all, st.ChangeField)
+		req, how, err := MatchRequest(ctx, tx, all, st.ChangeField)
 		if err != nil {
 			return "", "", err
 		}
@@ -274,13 +274,13 @@ func (s *Service) ensureChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			if err := q.SetChangeRequestFromIngest(ctx, deploysql.SetChangeRequestFromIngestParams{ID: id, RequestElementID: &req, RequestSource: &how}); err != nil {
 				return "", "", err
 			}
-			if err := auditDeployPayload(ctx, tx, actor, "devsecops.change.link", "change", id, changeLinkAudit{Request: req, By: how}); err != nil {
+			if err := AuditDeployPayload(ctx, tx, actor, "devsecops.change.link", "change", id, changeLinkAudit{Request: req, By: how}); err != nil {
 				return "", "", err
 			}
 		}
 	}
 	// Il change ha il suo elemento con processo (modulo «change»): se non c'è lo crea chi ascolta.
-	if err := s.eng.Emit(ctx, tx, EventChange, id); err != nil {
+	if err := s.Eng.Emit(ctx, tx, EventChange, id); err != nil {
 		return "", "", err
 	}
 	return id, request, nil
@@ -323,13 +323,13 @@ func (s *Service) mergeChanges(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			clean = append(clean, a)
 		}
 	}
-	if err := q.MergeChange(ctx, deploysql.MergeChangeParams{ID: id, Number: number, Aliases: clean, Title: clip(title, 300), RequestID: ingestOptional(request)}); err != nil {
+	if err := q.MergeChange(ctx, deploysql.MergeChangeParams{ID: id, Number: number, Aliases: clean, Title: Clip(title, 300), RequestID: IngestOptional(request)}); err != nil {
 		return "", "", nil, err
 	}
 	if keep.number != number || len(found) > 1 {
 		dropped := len(found) - 1
-		if err := auditDeployPayload(ctx, tx, actor, "devsecops.change.renumber", "change", id,
-			changeRenumberAudit{Number: number, Previous: keep.number, Merged: &dropped}); err != nil {
+		if err := AuditDeployPayload(ctx, tx, actor, "devsecops.change.renumber", "change", id,
+			ChangeRenumberAudit{Number: number, Previous: keep.number, Merged: &dropped}); err != nil {
 			return "", "", nil, err
 		}
 	}
@@ -366,8 +366,8 @@ func moveChangeReferences(ctx context.Context, q *deploysql.Queries, keep, drop 
 	return nil
 }
 
-// matchRequest cerca la richiesta del change: per chiave (DEM-12) o per il campo configurato.
-func matchRequest(ctx context.Context, tx pgx.Tx, numbers []string, field string) (string, string, error) {
+// MatchRequest cerca la richiesta del change: per chiave (DEM-12) o per il campo configurato.
+func MatchRequest(ctx context.Context, tx pgx.Tx, numbers []string, field string) (string, string, error) {
 	q := deploysql.New(tx)
 	id, err := q.RequestByKeys(ctx, numbers)
 	if err == nil {
@@ -398,19 +398,19 @@ func matchRequest(ctx context.Context, tx pgx.Tx, numbers []string, field string
 
 var (
 	modes    = map[string]bool{"off": true, "warn": true, "block": true}
-	outcomes = map[string]string{"passed": "passed", "pass": "passed", "success": "passed", "ok": "passed",
+	Outcomes = map[string]string{"passed": "passed", "pass": "passed", "success": "passed", "ok": "passed",
 		"failed": "failed", "fail": "failed", "failure": "failed", "error": "failed",
 		"skipped": "skipped", "skip": "skipped", "not_run": "not_run", "neutral": "not_run", "cancelled": "not_run"}
 )
 
-// normChecks pulisce gli esiti: nomi in minuscolo, modalità e esiti nei valori del contratto.
-func normChecks(in []contract.CheckResult) ([]contract.CheckResult, error) {
+// NormChecks pulisce gli esiti: nomi in minuscolo, modalità e esiti nei valori del contratto.
+func NormChecks(in []contract.CheckResult) ([]contract.CheckResult, error) {
 	if len(in) > 200 {
 		return nil, engine.InvalidCode("validation.devsecops.checks_too_many", "checks", "al massimo 200 controlli")
 	}
 	out := make([]contract.CheckResult, 0, len(in))
 	for i, c := range in {
-		c.Name = strings.ToLower(clip(c.Name, 80))
+		c.Name = strings.ToLower(Clip(c.Name, 80))
 		if c.Name == "" {
 			// I parametri di traduzione sono una mappa per costruzione di engine.InvalidParams.
 			return nil, engine.InvalidParams("validation.devsecops.check_unnamed", "checks", map[string]any{"row": i + 1}, "controllo %d senza nome", i+1)
@@ -422,7 +422,7 @@ func normChecks(in []contract.CheckResult) ([]contract.CheckResult, error) {
 		if !modes[c.Mode] {
 			return nil, engine.InvalidValue("checks", "controllo %s: modalità non ammessa (off, warn, block)", c.Name)
 		}
-		o, ok := outcomes[strings.ToLower(strings.TrimSpace(c.Outcome))]
+		o, ok := Outcomes[strings.ToLower(strings.TrimSpace(c.Outcome))]
 		if !ok {
 			return nil, engine.InvalidValue("checks", "controllo %s: esito non ammesso (passed, failed, skipped, not_run)", c.Name)
 		}
@@ -430,9 +430,9 @@ func normChecks(in []contract.CheckResult) ([]contract.CheckResult, error) {
 		if c.DurationMS < 0 || c.DurationMS > 2592000000 {
 			return nil, engine.InvalidValue("duration_ms", "durata non valida")
 		}
-		c.Summary, c.URL, c.Stage = clip(c.Summary, 500), cleanURL(c.URL), clip(strings.TrimSpace(c.Stage), 80)
+		c.Summary, c.URL, c.Stage = Clip(c.Summary, 500), CleanURL(c.URL), Clip(strings.TrimSpace(c.Stage), 80)
 		if c.Skip != nil {
-			c.Skip.By, c.Skip.Reason = clip(c.Skip.By, 120), clip(c.Skip.Reason, 1000)
+			c.Skip.By, c.Skip.Reason = Clip(c.Skip.By, 120), Clip(c.Skip.Reason, 1000)
 			if c.Skip.By == "" {
 				c.Skip.By = "?"
 			}
@@ -444,26 +444,26 @@ func normChecks(in []contract.CheckResult) ([]contract.CheckResult, error) {
 
 // IngestCheckRun salva l'esito dei controlli di un commit (uno per commit ed esecuzione).
 func (s *Service) IngestCheckRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, c contract.CheckRun) error {
-	_, err := s.ingestCheckRun(ctx, tx, actor, c)
+	_, err := s.ReceiveCheckRun(ctx, tx, actor, c)
 	return err
 }
 
-func (s *Service) ingestCheckRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, c contract.CheckRun) (*Receipt, error) {
+func (s *Service) ReceiveCheckRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, c contract.CheckRun) (*Receipt, error) {
 	if c.DurationMS < 0 || c.DurationMS > 2592000000 {
 		return nil, engine.InvalidValue("duration_ms", "durata non valida")
 	}
-	commit := clip(c.Commit, 80)
+	commit := Clip(c.Commit, 80)
 	if commit == "" {
 		return nil, engine.Required("commit", "serve il commit")
 	}
 	switch status := strings.ToLower(strings.TrimSpace(c.Status)); status {
 	case "", "completed":
 	case "queued", "running":
-		return s.ingestActiveRun(ctx, tx, actor, c, status)
+		return s.IngestActiveRun(ctx, tx, actor, c, status)
 	default:
 		return nil, engine.InvalidValue("status", "stato non ammesso (queued, running, completed)")
 	}
-	checks, err := normChecks(c.Checks)
+	checks, err := NormChecks(c.Checks)
 	if err != nil {
 		return nil, err
 	}
@@ -476,18 +476,18 @@ func (s *Service) ingestCheckRun(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			}
 		}
 	}
-	if o := outcomes[verdict]; o == "passed" || o == "failed" {
+	if o := Outcomes[verdict]; o == "passed" || o == "failed" {
 		verdict = o
 	} else {
 		return nil, engine.InvalidValue("verdict", "esito complessivo non ammesso (passed, failed)")
 	}
-	ref, err := s.ensureService(ctx, tx, actor, c.Service, "pipeline", true)
+	ref, err := s.EnsureService(ctx, tx, actor, c.Service, "pipeline", true)
 	if err != nil {
 		return nil, err
 	}
 	at := c.At
 	if at.IsZero() {
-		at = s.now()
+		at = s.NowUTC()
 	}
 	raw, _ := json.Marshal(checks)
 	pullRequest, err := sqlval.Int32(max(c.PullRequest, 0))
@@ -496,36 +496,36 @@ func (s *Service) ingestCheckRun(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	q := deploysql.New(tx)
 	saved, err := q.UpsertCheckRun(ctx, deploysql.UpsertCheckRunParams{ID: db.NewID(), ServiceID: ref.ID, Commit: commit,
-		Ref: ingestOptional(clip(strings.TrimPrefix(c.Ref, "refs/heads/"), 200)), RunID: clip(c.RunID, 120), Url: ingestOptional(cleanURL(c.URL)),
-		Verdict: verdict, Checks: raw, At: at, Target: cleanRef(c.Target), PullRequest: pullRequest, DurationMs: c.DurationMS})
+		Ref: IngestOptional(Clip(strings.TrimPrefix(c.Ref, "refs/heads/"), 200)), RunID: Clip(c.RunID, 120), Url: IngestOptional(CleanURL(c.URL)),
+		Verdict: verdict, Checks: raw, At: at, Target: CleanRef(c.Target), PullRequest: pullRequest, DurationMs: c.DurationMS})
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Il vincolo e il lock del servizio serializzano i reinvii. Un esito tardivo non annulla il successivo.
-		current, err := q.CheckRunVerdict(ctx, deploysql.CheckRunVerdictParams{ServiceID: ref.ID, Commit: commit, RunID: clip(c.RunID, 120)})
+		current, err := q.CheckRunVerdict(ctx, deploysql.CheckRunVerdictParams{ServiceID: ref.ID, Commit: commit, RunID: Clip(c.RunID, 120)})
 		if err != nil {
 			return nil, err
 		}
 		return &Receipt{Kind: "check_run", ID: current.ID, Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID,
-			Summary: fmt.Sprintf("%s: esito invariato (%s)", short(commit), current.Verdict)}, nil
+			Summary: fmt.Sprintf("%s: esito invariato (%s)", Short(commit), current.Verdict)}, nil
 	} else if err != nil {
 		return nil, err
 	}
 	id, inserted := saved.ID, saved.Inserted
-	if err := q.DeleteActiveCheckRun(ctx, deploysql.DeleteActiveCheckRunParams{ServiceID: ref.ID, Commit: commit, RunID: clip(c.RunID, 120)}); err != nil {
+	if err := q.DeleteActiveCheckRun(ctx, deploysql.DeleteActiveCheckRunParams{ServiceID: ref.ID, Commit: commit, RunID: Clip(c.RunID, 120)}); err != nil {
 		return nil, err
 	}
-	if err := seeBranch(ctx, tx, ref.ID, c.Ref, c.Target, commit, c.PullRequest, at); err != nil {
+	if err := SeeBranch(ctx, tx, ref.ID, c.Ref, c.Target, commit, c.PullRequest, at); err != nil {
 		return nil, err
 	}
 	if inserted {
-		if err := auditDeployPayload(ctx, tx, actor, "devsecops.check_run", "check_run", id, checkRunAudit{Service: ref.ID, Verdict: verdict, Checks: len(checks)}); err != nil {
+		if err := AuditDeployPayload(ctx, tx, actor, "devsecops.check_run", "check_run", id, checkRunAudit{Service: ref.ID, Verdict: verdict, Checks: len(checks)}); err != nil {
 			return nil, err
 		}
 	}
 	return &Receipt{Kind: "check_run", ID: id, Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Created: inserted, Changed: true,
-		Summary: fmt.Sprintf("%s: %d controlli, esito %s", short(commit), len(checks), verdict)}, nil
+		Summary: fmt.Sprintf("%s: %d controlli, esito %s", Short(commit), len(checks), verdict)}, nil
 }
 
-func short(commit string) string {
+func Short(commit string) string {
 	if len(commit) > 12 {
 		return commit[:12]
 	}
@@ -576,26 +576,26 @@ func normSummary(v *contract.VulnSummary) *contract.VulnSummary {
 // deploy, collega il change alla richiesta e verifica i requisiti da evidenza. Senza ambiente è
 // una versione pubblicata: niente deploy, perché nessuno ha detto dove gira.
 func (s *Service) IngestRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor, r contract.Release) error {
-	_, err := s.ingestRelease(ctx, tx, actor, r)
+	_, err := s.ReceiveRelease(ctx, tx, actor, r)
 	return err
 }
 
-func (s *Service) ingestRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor, r contract.Release) (*Receipt, error) {
-	return s.ingestReleaseAs(ctx, tx, actor, r, false)
+func (s *Service) ReceiveRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor, r contract.Release) (*Receipt, error) {
+	return s.IngestReleaseAs(ctx, tx, actor, r, false)
 }
 
-// ingestReleaseAs è l'ingest del rilascio; manual: lo registra a mano il release manager (plans_manual.go),
+// IngestReleaseAs è l'ingest del rilascio; manual: lo registra a mano il release manager (plans_manual.go),
 // quindi un servizio nuovo nasce dall'interfaccia e non risulta visto da una pipeline.
-func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.Actor, r contract.Release, manual bool) (*Receipt, error) {
-	version := clip(r.Version, 200)
+func (s *Service) IngestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.Actor, r contract.Release, manual bool) (*Receipt, error) {
+	version := Clip(r.Version, 200)
 	if version == "" {
 		return nil, engine.Required("version", "serve la versione rilasciata")
 	}
-	checks, err := normChecks(r.Checks)
+	checks, err := NormChecks(r.Checks)
 	if err != nil {
 		return nil, err
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -603,7 +603,7 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 	if manual {
 		source, touch = "manual", false
 	}
-	ref, err := s.ensureService(ctx, tx, actor, r.Service, source, touch)
+	ref, err := s.EnsureService(ctx, tx, actor, r.Service, source, touch)
 	if err != nil {
 		return nil, err
 	}
@@ -611,7 +611,7 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	if err := lock(ctx, tx, "dso/rel/"+ref.ID); err != nil {
+	if err := Lock(ctx, tx, "dso/rel/"+ref.ID); err != nil {
 		return nil, err
 	}
 	switch r.State = strings.ToLower(strings.TrimSpace(r.State)); r.State {
@@ -624,14 +624,14 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	var envID string
 	var prod bool
-	if normEnv(r.Environment) != "" {
+	if NormEnv(r.Environment) != "" {
 		if envID, prod, err = ensureEnv(ctx, tx, r.Environment, st); err != nil {
 			return nil, err
 		}
 	}
 	at := r.At
 	if at.IsZero() {
-		at = s.now()
+		at = s.NowUTC()
 	}
 	if r.IncludedKeys != nil {
 		if len(*r.IncludedKeys) > 500 {
@@ -646,7 +646,7 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 	}
 	r.Version, r.Checks, r.At, r.CVEsAtRelease = version, checks, at.UTC(), normSummary(r.CVEsAtRelease)
-	r.Environment = normEnv(r.Environment)
+	r.Environment = NormEnv(r.Environment)
 	r.Service = contract.Service{Name: ref.Name}
 	norm, _ := json.Marshal(r)
 	sum := sha256.Sum256(norm)
@@ -666,7 +666,7 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 	// Una versione sta in una riga sola finché si può: il primo rilascio che dice l'ambiente prende la
 	// riga della versione pubblicata, e una pubblicazione non si aggiunge a un rilascio che l'ambiente
 	// ce l'ha già (known: non c'è niente da cambiare).
-	prev, err := q.ReleaseForIngest(ctx, deploysql.ReleaseForIngestParams{ServiceID: ref.ID, Version: version, EnvironmentID: ingestOptional(envID)})
+	prev, err := q.ReleaseForIngest(ctx, deploysql.ReleaseForIngestParams{ServiceID: ref.ID, Version: version, EnvironmentID: IngestOptional(envID)})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
@@ -687,7 +687,7 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 		return rc, nil
 	}
-	changeID, requestID, err := s.ensureChange(ctx, tx, actor, r.ChangeNumber, r.ChangeTitle, r.ChangeAliases, st)
+	changeID, requestID, err := s.EnsureChange(ctx, tx, actor, r.ChangeNumber, r.ChangeTitle, r.ChangeAliases, st)
 	if err != nil {
 		return nil, err
 	}
@@ -698,7 +698,7 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 	checksSource := "release"
 	if len(checks) == 0 {
 		checksSource = ""
-		if c := clip(r.Commit, 80); c != "" {
+		if c := Clip(r.Commit, 80); c != "" {
 			raw, err := q.LatestCheckRunChecks(ctx, deploysql.LatestCheckRunChecksParams{ServiceID: ref.ID, Commit: c})
 			if err == nil {
 				_ = json.Unmarshal(raw, &checks)
@@ -717,17 +717,17 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 	if existing == "" {
 		existing = db.NewID()
 		rc.Created = true
-		err = q.InsertRelease(ctx, deploysql.InsertReleaseParams{ID: existing, ServiceID: ref.ID, EnvironmentID: ingestOptional(envID), Version: version,
-			Commit: ingestOptional(clip(r.Commit, 80)), Image: ingestOptional(clip(r.Image, 500)), Digest: ingestOptional(clip(r.Digest, 200)), ChangeID: ingestOptional(changeID),
-			ChangeNumber: ingestOptional(normChange(r.ChangeNumber)), RequestedBy: ingestOptional(clip(r.RequestedBy, 200)), ApprovedBy: ingestOptional(clip(r.ApprovedBy, 200)),
-			ApprovedAt: r.ApprovedAt, PullRequest: ingestOptional(cleanURL(r.PullRequest)), ReleaseUrl: ingestOptional(cleanURL(r.ReleaseURL)), ReleasedAt: r.At,
-			CvesAtRelease: cves, Checks: rawChecks, ChecksSource: ingestOptional(checksSource), PayloadSha256: hash, ReceivedBy: ingestOptional(actor.MemberID)})
+		err = q.InsertRelease(ctx, deploysql.InsertReleaseParams{ID: existing, ServiceID: ref.ID, EnvironmentID: IngestOptional(envID), Version: version,
+			Commit: IngestOptional(Clip(r.Commit, 80)), Image: IngestOptional(Clip(r.Image, 500)), Digest: IngestOptional(Clip(r.Digest, 200)), ChangeID: IngestOptional(changeID),
+			ChangeNumber: IngestOptional(NormChange(r.ChangeNumber)), RequestedBy: IngestOptional(Clip(r.RequestedBy, 200)), ApprovedBy: IngestOptional(Clip(r.ApprovedBy, 200)),
+			ApprovedAt: r.ApprovedAt, PullRequest: IngestOptional(CleanURL(r.PullRequest)), ReleaseUrl: IngestOptional(CleanURL(r.ReleaseURL)), ReleasedAt: r.At,
+			CvesAtRelease: cves, Checks: rawChecks, ChecksSource: IngestOptional(checksSource), PayloadSha256: hash, ReceivedBy: IngestOptional(actor.MemberID)})
 	} else {
-		err = q.UpdateRelease(ctx, deploysql.UpdateReleaseParams{ID: existing, ServiceID: ref.ID, EnvironmentID: ingestOptional(envID), Version: version,
-			Commit: ingestOptional(clip(r.Commit, 80)), Image: ingestOptional(clip(r.Image, 500)), Digest: ingestOptional(clip(r.Digest, 200)), ChangeID: ingestOptional(changeID),
-			ChangeNumber: ingestOptional(normChange(r.ChangeNumber)), RequestedBy: ingestOptional(clip(r.RequestedBy, 200)), ApprovedBy: ingestOptional(clip(r.ApprovedBy, 200)),
-			ApprovedAt: r.ApprovedAt, PullRequest: ingestOptional(cleanURL(r.PullRequest)), ReleaseUrl: ingestOptional(cleanURL(r.ReleaseURL)), ReleasedAt: r.At,
-			CvesAtRelease: cves, Checks: rawChecks, ChecksSource: ingestOptional(checksSource), PayloadSha256: hash, ReceivedBy: ingestOptional(actor.MemberID)})
+		err = q.UpdateRelease(ctx, deploysql.UpdateReleaseParams{ID: existing, ServiceID: ref.ID, EnvironmentID: IngestOptional(envID), Version: version,
+			Commit: IngestOptional(Clip(r.Commit, 80)), Image: IngestOptional(Clip(r.Image, 500)), Digest: IngestOptional(Clip(r.Digest, 200)), ChangeID: IngestOptional(changeID),
+			ChangeNumber: IngestOptional(NormChange(r.ChangeNumber)), RequestedBy: IngestOptional(Clip(r.RequestedBy, 200)), ApprovedBy: IngestOptional(Clip(r.ApprovedBy, 200)),
+			ApprovedAt: r.ApprovedAt, PullRequest: IngestOptional(CleanURL(r.PullRequest)), ReleaseUrl: IngestOptional(CleanURL(r.ReleaseURL)), ReleasedAt: r.At,
+			CvesAtRelease: cves, Checks: rawChecks, ChecksSource: IngestOptional(checksSource), PayloadSha256: hash, ReceivedBy: IngestOptional(actor.MemberID)})
 	}
 	if err != nil {
 		return nil, err
@@ -745,7 +745,7 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	// Il rilascio pianificato con la stessa versione si aggancia (plans.go); se la pipeline non
 	// dichiara il change, vale quello del piano.
-	if err := s.matchPlan(ctx, tx, actor, existing); err != nil {
+	if err := s.MatchPlan(ctx, tx, actor, existing); err != nil {
 		return nil, err
 	}
 	if changeID == "" {
@@ -763,18 +763,18 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 	} else if err := markInstalled(ctx, tx, ref.ID, envID, r.At); err != nil {
 		return nil, err
 	}
-	if err := s.refreshFindings(ctx, tx, ref.ID); err != nil {
+	if err := s.RefreshFindings(ctx, tx, ref.ID); err != nil {
 		return nil, err
 	}
 	if changeID != "" {
 		// Il rilascio ora c'è: l'elemento del change può annotarne l'origine.
-		if err := s.eng.Emit(ctx, tx, EventChange, changeID); err != nil {
+		if err := s.Eng.Emit(ctx, tx, EventChange, changeID); err != nil {
 			return nil, err
 		}
 	}
 	if changeID != "" && envID != "" && prod {
 		// Un rilascio riuscito in produzione porta il change in attuazione e in osservazione.
-		if err := s.eng.Emit(ctx, tx, EventChangeInProduction, changeID); err != nil {
+		if err := s.Eng.Emit(ctx, tx, EventChangeInProduction, changeID); err != nil {
 			return nil, err
 		}
 	}
@@ -789,21 +789,21 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 			}
 		}
 	}
-	if err := auditDeployPayload(ctx, tx, actor, "devsecops.release", "release", existing, releaseAudit{Service: ref.ID, Environment: ingestOptional(envID),
+	if err := AuditDeployPayload(ctx, tx, actor, "devsecops.release", "release", existing, ReleaseAudit{Service: ref.ID, Environment: IngestOptional(envID),
 		Change: changeID, Request: requestID, Created: rc.Created, Checks: len(checks)}); err != nil {
 		return nil, err
 	}
 	// Requisiti da evidenza: i controlli in block superati senza eccezioni.
-	if application && s.req != nil && ref.AppID != "" {
+	if application && s.Req != nil && ref.AppID != "" {
 		passed := evidenceKeys(checks, r.CVEsAtRelease)
 		if len(passed) > 0 {
 			note := fmt.Sprintf("Rilascio %s %s %s del %s: controlli in modalità block superati (%s).",
-				ref.Name, version, where, r.At.Format("02/01/2006"), strings.Join(blockPassed(checks), ", "))
+				ref.Name, version, where, r.At.Format("02/01/2006"), strings.Join(BlockPassed(checks), ", "))
 			if rc.Change != "" {
 				note += " Change " + rc.Change + "."
 			}
-			v, err := s.req.VerifyFromEvidence(ctx, tx, actor, requirements.PipelineEvidence{ApplicationID: ref.AppID, RequestID: requestID,
-				Checks: passed, Collector: "devsecops", Note: note, Links: []string{cleanURL(r.ReleaseURL), cleanURL(r.PullRequest)}, Ref: existing})
+			v, err := s.Req.VerifyFromEvidence(ctx, tx, actor, requirements.PipelineEvidence{ApplicationID: ref.AppID, RequestID: requestID,
+				Checks: passed, Collector: "devsecops", Note: note, Links: []string{CleanURL(r.ReleaseURL), CleanURL(r.PullRequest)}, Ref: existing})
 			if err != nil {
 				return nil, err
 			}
@@ -812,7 +812,7 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	// Evidenze automatiche dei controlli GRC mappati (gate_evidence.go).
 	if application && ref.AppID != "" {
-		if _, err := s.releaseEvidence(ctx, tx, actor, ref.AppID, existing, ref.Name, version, rc.Environment, prod, checks, r.At, r.ReleaseURL, rc.Change); err != nil {
+		if _, err := s.ReleaseEvidence(ctx, tx, actor, ref.AppID, existing, ref.Name, version, rc.Environment, prod, checks, r.At, r.ReleaseURL, rc.Change); err != nil {
 			return nil, err
 		}
 	}
@@ -824,11 +824,11 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 }
 
 // releaseDeployment è il deploy riuscito che un rilascio in un ambiente porta con sé.
-func releaseDeployment(releaseID, envID, version string, ref svcRef, r contract.Release, changeID string) deploysql.UpsertReleaseDeploymentParams {
+func releaseDeployment(releaseID, envID, version string, ref SvcRef, r contract.Release, changeID string) deploysql.UpsertReleaseDeploymentParams {
 	extRef := "release:" + releaseID
-	return deploysql.UpsertReleaseDeploymentParams{ID: db.NewID(), ApplicationID: ingestOptional(ref.AppID), EnvironmentID: envID, Version: version, At: r.At,
-		ExternalRef: &extRef, ServiceID: &ref.ID, Digest: ingestOptional(clip(r.Digest, 200)), ReleaseID: &releaseID, ChangeID: ingestOptional(changeID),
-		RequestedBy: ingestOptional(clip(r.RequestedBy, 200)), ApprovedBy: ingestOptional(clip(r.ApprovedBy, 200)), ApprovedAt: r.ApprovedAt}
+	return deploysql.UpsertReleaseDeploymentParams{ID: db.NewID(), ApplicationID: IngestOptional(ref.AppID), EnvironmentID: envID, Version: version, At: r.At,
+		ExternalRef: &extRef, ServiceID: &ref.ID, Digest: IngestOptional(Clip(r.Digest, 200)), ReleaseID: &releaseID, ChangeID: IngestOptional(changeID),
+		RequestedBy: IngestOptional(Clip(r.RequestedBy, 200)), ApprovedBy: IngestOptional(Clip(r.ApprovedBy, 200)), ApprovedAt: r.ApprovedAt}
 }
 
 // cveChecks sono i controlli delle dipendenze e dell'immagine: per l'evidenza vogliono anche
@@ -842,7 +842,7 @@ var checkAliases = map[string][]string{
 	"cves":    {"sca_block", "sca"}, "sca": {"sca_block"}, "dependencies": {"sca_block"},
 }
 
-func blockPassed(checks []contract.CheckResult) []string {
+func BlockPassed(checks []contract.CheckResult) []string {
 	out := []string{}
 	for _, c := range checks {
 		if c.Mode == "block" && c.Outcome == "passed" && c.Skip == nil {
@@ -861,7 +861,7 @@ func evidenceKeys(checks []contract.CheckResult, cves *contract.VulnSummary) []s
 			keys = append(keys, k)
 		}
 	}
-	for _, name := range blockPassed(checks) {
+	for _, name := range BlockPassed(checks) {
 		if cveChecks[name] && cves != nil && cves.FixableCritical+cves.FixableHigh > 0 {
 			continue
 		}
@@ -887,12 +887,12 @@ var deploySources = map[string]bool{"gitops": true, "pipeline": true, "manual": 
 // IngestDeployment salva un deploy: per riferimento esterno (aggiornamenti di stato dello
 // stesso deploy) o per servizio, ambiente, versione e istante.
 func (s *Service) IngestDeployment(ctx context.Context, tx pgx.Tx, actor engine.Actor, d contract.Deployment) error {
-	_, err := s.ingestDeployment(ctx, tx, actor, d)
+	_, err := s.ReceiveDeployment(ctx, tx, actor, d)
 	return err
 }
 
-func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.Actor, d contract.Deployment) (*Receipt, error) {
-	version := clip(d.Version, 200)
+func (s *Service) ReceiveDeployment(ctx context.Context, tx pgx.Tx, actor engine.Actor, d contract.Deployment) (*Receipt, error) {
+	version := Clip(d.Version, 200)
 	if version == "" {
 		return nil, engine.Required("version", "serve la versione")
 	}
@@ -904,11 +904,11 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 	if !deploySources[source] {
 		source = "pipeline"
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	ref, err := s.ensureService(ctx, tx, actor, d.Service, "pipeline", true)
+	ref, err := s.EnsureService(ctx, tx, actor, d.Service, "pipeline", true)
 	if err != nil {
 		return nil, err
 	}
@@ -919,7 +919,7 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 	if !role.Application() {
 		return nil, unsupportedVersion(ctx)
 	}
-	if err := lock(ctx, tx, "dso/rel/"+ref.ID); err != nil {
+	if err := Lock(ctx, tx, "dso/rel/"+ref.ID); err != nil {
 		return nil, err
 	}
 	envID, prod, err := ensureEnv(ctx, tx, d.Environment, st)
@@ -928,7 +928,7 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 	}
 	at := d.At
 	if at.IsZero() {
-		at = s.now()
+		at = s.NowUTC()
 	}
 	if err := s.describeEnv(ctx, tx, envID, prod, d); err != nil {
 		return nil, err
@@ -941,14 +941,14 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 	if status != "running" {
 		finished = &at
 	}
-	extRef := clip(d.ExternalRef, 300)
+	extRef := Clip(d.ExternalRef, 300)
 	if strings.HasPrefix(extRef, "release:") {
 		extRef = "x-" + extRef // riservato ai deploy dei rilasci
 	}
 	if status == "removed" {
 		return s.removeDeployment(ctx, tx, actor, ref, envID, version, at)
 	}
-	changeID, requestID, err := s.ensureChange(ctx, tx, actor, d.ChangeNumber, d.ChangeTitle, d.ChangeAliases, st)
+	changeID, requestID, err := s.EnsureChange(ctx, tx, actor, d.ChangeNumber, d.ChangeTitle, d.ChangeAliases, st)
 	if err != nil {
 		return nil, err
 	}
@@ -960,7 +960,7 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 			return nil, err
 		}
 		if !known {
-			if _, err := s.ingestRelease(ctx, tx, actor, contract.Release{Service: contract.Service{Name: ref.Name}, Version: version, Digest: d.Digest, At: at}); err != nil {
+			if _, err := s.ReceiveRelease(ctx, tx, actor, contract.Release{Service: contract.Service{Name: ref.Name}, Version: version, Digest: d.Digest, At: at}); err != nil {
 				return nil, err
 			}
 		}
@@ -969,10 +969,10 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 		return s.waitDeployment(ctx, tx, actor, ref, envID, changeID, version, source, extRef, at, d)
 	}
 	q := deploysql.New(tx)
-	write := deploymentWrite{ID: db.NewID(), ApplicationID: ingestOptional(ref.AppID), EnvironmentID: envID, Version: version, Status: status, StartedAt: at,
-		FinishedAt: finished, ServiceID: ref.ID, Digest: ingestOptional(clip(d.Digest, 200)), Source: source, ChangeID: ingestOptional(changeID),
-		RequestedBy: ingestOptional(clip(d.RequestedBy, 200)), ApprovedBy: ingestOptional(clip(d.ApprovedBy, 200)), ApprovedAt: d.ApprovedAt,
-		ReworkFor: ingestOptional(clip(strings.TrimSpace(d.ReworkFor), 200))}
+	write := deploymentWrite{ID: db.NewID(), ApplicationID: IngestOptional(ref.AppID), EnvironmentID: envID, Version: version, Status: status, StartedAt: at,
+		FinishedAt: finished, ServiceID: ref.ID, Digest: IngestOptional(Clip(d.Digest, 200)), Source: source, ChangeID: IngestOptional(changeID),
+		RequestedBy: IngestOptional(Clip(d.RequestedBy, 200)), ApprovedBy: IngestOptional(Clip(d.ApprovedBy, 200)), ApprovedAt: d.ApprovedAt,
+		ReworkFor: IngestOptional(Clip(strings.TrimSpace(d.ReworkFor), 200))}
 	if extRef != "" {
 		write.ExternalRef = &extRef
 	}
@@ -989,7 +989,7 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 				return nil, err
 			}
 		}
-		if u := cleanURL(d.URL); u != "" {
+		if u := CleanURL(d.URL); u != "" {
 			if err := q.SetInstallationURL(ctx, deploysql.SetInstallationURLParams{ServiceID: ref.ID, EnvironmentID: envID, Url: &u}); err != nil {
 				return nil, err
 			}
@@ -999,12 +999,12 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 		return nil, err
 	}
 	if changeID != "" && prod && status == "succeeded" {
-		if err := s.eng.Emit(ctx, tx, EventChangeInProduction, changeID); err != nil {
+		if err := s.Eng.Emit(ctx, tx, EventChangeInProduction, changeID); err != nil {
 			return nil, err
 		}
 	}
 	// Anche fuori produzione: può essere cambiata la versione seguita (trackedVersion).
-	if err := s.refreshFindings(ctx, tx, ref.ID); err != nil {
+	if err := s.RefreshFindings(ctx, tx, ref.ID); err != nil {
 		return nil, err
 	}
 	if inserted && requestID != "" {
@@ -1018,7 +1018,7 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 		}
 	}
 	if inserted {
-		if err := auditDeployPayload(ctx, tx, actor, "devsecops.deployment", "deployment", id, deploymentAudit{Service: ref.ID, Environment: envID, Status: status, Change: ingestOptional(changeID)}); err != nil {
+		if err := AuditDeployPayload(ctx, tx, actor, "devsecops.deployment", "deployment", id, DeploymentAudit{Service: ref.ID, Environment: envID, Status: status, Change: IngestOptional(changeID)}); err != nil {
 			return nil, err
 		}
 	}
@@ -1040,19 +1040,19 @@ func prodVersion(ctx context.Context, tx pgx.Tx, serviceID string, at time.Time)
 	return v, err
 }
 
-// trackedVersion è la versione su cui si seguono le vulnerabilità del servizio: quella in
+// TrackedVersion è la versione su cui si seguono le vulnerabilità del servizio: quella in
 // produzione; se non è in produzione, quella che gira nell'ambiente più vicino; se non risulta
 // installato da nessuna parte, l'ultima pubblicata; se non ha mai pubblicato, l'ultima analizzata
 // (non di un ramo). Un'applicazione che si distribuisce soltanto ha comunque vulnerabilità da
 // correggere, e si chiudono con la versione nuova.
-func trackedVersion(ctx context.Context, tx pgx.Tx, serviceID string, at time.Time) (string, error) {
+func TrackedVersion(ctx context.Context, tx pgx.Tx, serviceID string, at time.Time) (string, error) {
 	v, err := prodVersion(ctx, tx, serviceID, at)
 	if err != nil || v != "" {
 		return v, err
 	}
 	// Testuale: la sottoquery dei deploy in corso è un frammento condiviso (envRunningSQL).
 	err = tx.QueryRow(ctx, `select version from (
-			(select run.version, 0 as pri from (`+envRunningSQL("d.service_id = $1")+`) run order by run.ordinal desc, run.started_at desc limit 1)
+			(select run.version, 0 as pri from (`+EnvRunningSQL("d.service_id = $1")+`) run order by run.ordinal desc, run.started_at desc limit 1)
 			union all
 			(select r.version, 1 from releases r where r.service_id = $1 and r.released_at <= $2 and r.withdrawn_at is null order by r.released_at desc, r.id desc limit 1)
 			union all
@@ -1064,19 +1064,19 @@ func trackedVersion(ctx context.Context, tx pgx.Tx, serviceID string, at time.Ti
 	return v, err
 }
 
-// refreshFindings allinea lo stato dei finding del servizio alla versione seguita (trackedVersion):
+// RefreshFindings allinea lo stato dei finding del servizio alla versione seguita (trackedVersion):
 // aperti quelli dell'ultimo report (per scanner) di quella versione e di quelle che girano nelle altre
 // produzioni, corretti gli altri. Le decisioni di una persona (accettato, falso positivo) non si toccano.
-func (s *Service) refreshFindings(ctx context.Context, tx pgx.Tx, serviceID string) error {
-	if err := s.refreshStatus(ctx, tx, serviceID); err != nil {
+func (s *Service) RefreshFindings(ctx context.Context, tx pgx.Tx, serviceID string) error {
+	if err := s.RefreshStatus(ctx, tx, serviceID); err != nil {
 		return err
 	}
 	// Ciclo di vita, scadenze e team (vulnlife.go).
-	return s.syncVulnLifecycle(ctx, tx, serviceID)
+	return s.SyncVulnLifecycle(ctx, tx, serviceID)
 }
 
-func (s *Service) refreshStatus(ctx context.Context, tx pgx.Tx, serviceID string) error {
-	v, err := trackedVersion(ctx, tx, serviceID, s.now().Add(time.Minute))
+func (s *Service) RefreshStatus(ctx context.Context, tx pgx.Tx, serviceID string) error {
+	v, err := TrackedVersion(ctx, tx, serviceID, s.NowUTC().Add(time.Minute))
 	if err != nil || v == "" {
 		return err
 	}
@@ -1088,8 +1088,8 @@ func (s *Service) refreshStatus(ctx context.Context, tx pgx.Tx, serviceID string
 	// Testuale: come in trackedVersion, la sottoquery dei deploy in corso è un frammento condiviso (envRunningSQL).
 	_, err = tx.Exec(ctx, `
 		with versions as (
-			select lower($2::text) as v union select lower(run.version) from (`+envRunningSQL("d.service_id = $1")+`) run where run.is_production
-			union select lower(run.version) from (`+envRunningSQL("d.service_id = $1 and d.status = 'succeeded'")+`) run where run.is_production
+			select lower($2::text) as v union select lower(run.version) from (`+EnvRunningSQL("d.service_id = $1")+`) run where run.is_production
+			union select lower(run.version) from (`+EnvRunningSQL("d.service_id = $1 and d.status = 'succeeded'")+`) run where run.is_production
 		), rep as (
 			select distinct on (lower(version), scanner) id,lower(version) as v,scanner
 			from vuln_reports where service_id = $1 and lower(version) in (select v from versions)

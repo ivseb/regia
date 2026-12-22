@@ -51,7 +51,7 @@ func changeAuthOf(r plansql.ChangeAuthByElementRow) *ChangeAuth {
 
 // ChangeAuthorization cerca un change per numero o alias (anche senza richiesta): nil se non c'è.
 func ChangeAuthorization(ctx context.Context, tx pgx.Tx, number string) (*ChangeAuth, error) {
-	n := normChange(number)
+	n := NormChange(number)
 	if n == "" {
 		return nil, nil
 	}
@@ -85,13 +85,13 @@ func SetChangeAuthorized(ctx context.Context, tx pgx.Tx, actor engine.Actor, cha
 	default:
 		return engine.InvalidValue("authorized_via", "via di autorizzazione sconosciuta: %s", via)
 	}
-	ref = clip(ref, 200)
+	ref = Clip(ref, 200)
 	n, err := plansql.New(tx).SetChangeAuthorized(ctx, plansql.SetChangeAuthorizedParams{ID: changeID,
 		AuthorizedBy: sqlval.OptionalString(actor.MemberID), Via: via, Ref: ref})
 	if err != nil || n == 0 {
 		return err
 	}
-	return planOpsAudit(ctx, tx, actor, "devsecops.change.authorized", "change", changeID, changeAuthorizedPayload{Via: via, Ref: ref})
+	return PlanOpsAudit(ctx, tx, actor, "devsecops.change.authorized", "change", changeID, changeAuthorizedPayload{Via: via, Ref: ref})
 }
 
 // ClearChangeAuthorized toglie l'autorizzazione (change respinto, annullato o revocato).
@@ -100,11 +100,11 @@ func ClearChangeAuthorized(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 	if err != nil || n == 0 {
 		return err
 	}
-	return planOpsAudit(ctx, tx, actor, "devsecops.change.revoked", "change", changeID, changeRevokedPayload{Reason: clip(reason, 500)})
+	return PlanOpsAudit(ctx, tx, actor, "devsecops.change.revoked", "change", changeID, changeRevokedPayload{Reason: Clip(reason, 500)})
 }
 
-// changeViaLabel è la via di autorizzazione in parole.
-func changeViaLabel(via string) string {
+// ChangeViaLabel è la via di autorizzazione in parole.
+func ChangeViaLabel(via string) string {
 	switch via {
 	case ChangeViaStandard:
 		return "modello standard"

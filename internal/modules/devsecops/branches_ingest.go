@@ -38,13 +38,13 @@ var branchStates = []string{"open", "draft", "merged", "closed", "deleted"}
 // versionTagRe riconosce i riferimenti che sono versioni, non rami (v1.2.3, 2026.11).
 var versionTagRe = regexp.MustCompile(`^v?[0-9]+(\.[0-9]+)+`)
 
-// cleanRef toglie il prefisso di git. Vuoto se non è un ramo (un tag, il riferimento di una pull request).
-func cleanRef(ref string) string {
+// CleanRef toglie il prefisso di git. Vuoto se non è un ramo (un tag, il riferimento di una pull request).
+func CleanRef(ref string) string {
 	ref = strings.TrimPrefix(strings.TrimSpace(ref), "refs/heads/")
 	if strings.HasPrefix(ref, "refs/") || versionTagRe.MatchString(ref) || strings.ContainsAny(ref, " \t\n") {
 		return ""
 	}
-	return clip(ref, 200)
+	return Clip(ref, 200)
 }
 
 // PushBranches salva i rami mandati da una pipeline.
@@ -68,10 +68,10 @@ func (s *Service) ingestBranches(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	for i := range in.Items {
 		b := &in.Items[i]
 		raw := b.Ref
-		if b.Ref = clip(strings.TrimPrefix(strings.TrimSpace(b.Ref), "refs/heads/"), 200); b.Ref == "" {
+		if b.Ref = Clip(strings.TrimPrefix(strings.TrimSpace(b.Ref), "refs/heads/"), 200); b.Ref == "" {
 			return nil, engine.InvalidValue("items", "ramo %d: serve ref", i+1)
 		}
-		b.Target = clip(strings.TrimPrefix(strings.TrimSpace(b.Target), "refs/heads/"), 200)
+		b.Target = Clip(strings.TrimPrefix(strings.TrimSpace(b.Target), "refs/heads/"), 200)
 		b.Kind = strings.ToLower(strings.TrimSpace(b.Kind))
 		switch b.Kind {
 		case "branch", "pull_request":
@@ -99,17 +99,17 @@ func (s *Service) ingestBranches(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return nil, engine.InvalidValue("items", "ramo %s: origin non ammesso (person, bot)", raw)
 		}
 		if b.At.IsZero() {
-			b.At = s.now()
+			b.At = s.NowUTC()
 		}
 		if b.Number < 0 || (b.Ahead != nil && *b.Ahead < 0) || (b.Behind != nil && *b.Behind < 0) {
 			return nil, engine.InvalidValue("items", "ramo %s: number, ahead e behind non sono negativi", raw)
 		}
 	}
-	ref, err := s.ensureService(ctx, tx, actor, in.Service, "pipeline", true)
+	ref, err := s.EnsureService(ctx, tx, actor, in.Service, "pipeline", true)
 	if err != nil {
 		return nil, err
 	}
-	if err := lock(ctx, tx, "dso/branches/"+ref.ID); err != nil {
+	if err := Lock(ctx, tx, "dso/branches/"+ref.ID); err != nil {
 		return nil, err
 	}
 	q := vulnsql.New(tx)
@@ -140,10 +140,10 @@ func (s *Service) ingestBranches(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		Summary: fmt.Sprintf("%s: %d rami aggiornati, %d chiusi", ref.Name, changed, closed)}, nil
 }
 
-// seeBranch prende nota di un ramo nominato da un controllo o da un'analisi. Se Regia lo conosce già
+// SeeBranch prende nota di un ramo nominato da un controllo o da un'analisi. Se Regia lo conosce già
 // aggiorna solo l'ultima attività e il commit: non riapre un ramo chiuso da un evento.
-func seeBranch(ctx context.Context, tx pgx.Tx, serviceID, branch, target, commit string, pr int, at time.Time) error {
-	ref := cleanRef(branch)
+func SeeBranch(ctx context.Context, tx pgx.Tx, serviceID, branch, target, commit string, pr int, at time.Time) error {
+	ref := CleanRef(branch)
 	if ref == "" {
 		return nil
 	}
@@ -156,15 +156,15 @@ func seeBranch(ctx context.Context, tx pgx.Tx, serviceID, branch, target, commit
 		return err
 	}
 	return vulnsql.New(tx).SeeBranch(ctx, vulnsql.SeeBranchParams{ServiceID: serviceID, Ref: ref, Kind: kind, Number: number,
-		Target: cleanRef(target), Commit: clip(commit, 80), LastAt: at.UTC()})
+		Target: CleanRef(target), Commit: Clip(commit, 80), LastAt: at.UTC()})
 }
 
 // ---------------------------------------------------------------------------
 // Pipeline in corso
 
-// ingestActiveRun salva una pipeline che non ha ancora un esito. Se l'esito è già arrivato non fa niente.
-func (s *Service) ingestActiveRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, c contract.CheckRun, status string) (*Receipt, error) {
-	commit := clip(c.Commit, 80)
+// IngestActiveRun salva una pipeline che non ha ancora un esito. Se l'esito è già arrivato non fa niente.
+func (s *Service) IngestActiveRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, c contract.CheckRun, status string) (*Receipt, error) {
+	commit := Clip(c.Commit, 80)
 	for i := range c.Checks { // in corso: la fase che gira adesso non è un esito del contratto
 		if o := strings.ToLower(strings.TrimSpace(c.Checks[i].Outcome)); o == "running" || o == "in_progress" || o == "queued" || o == "" {
 			c.Checks[i].Outcome = "not_run"
@@ -173,7 +173,7 @@ func (s *Service) ingestActiveRun(ctx context.Context, tx pgx.Tx, actor engine.A
 			}
 		}
 	}
-	checks, err := normChecks(c.Checks)
+	checks, err := NormChecks(c.Checks)
 	if err != nil {
 		return nil, err
 	}
@@ -182,28 +182,28 @@ func (s *Service) ingestActiveRun(ctx context.Context, tx pgx.Tx, actor engine.A
 			checks[i].Outcome, checks[i].Summary = "running", ""
 		}
 	}
-	ref, err := s.ensureService(ctx, tx, actor, c.Service, "pipeline", true)
+	ref, err := s.EnsureService(ctx, tx, actor, c.Service, "pipeline", true)
 	if err != nil {
 		return nil, err
 	}
 	at := c.At
 	if at.IsZero() {
-		at = s.now()
+		at = s.NowUTC()
 	}
-	rc := &Receipt{Kind: "check_run", Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Summary: fmt.Sprintf("%s: pipeline in corso", short(commit))}
-	runID := clip(c.RunID, 120)
+	rc := &Receipt{Kind: "check_run", Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Summary: fmt.Sprintf("%s: pipeline in corso", Short(commit))}
+	runID := Clip(c.RunID, 120)
 	q := vulnsql.New(tx)
 	done, err := q.CheckRunDone(ctx, vulnsql.CheckRunDoneParams{ServiceID: ref.ID, Commit: commit, RunID: runID})
 	if err != nil {
 		return nil, err
 	}
 	if done {
-		rc.Summary = fmt.Sprintf("%s: l'esito è già arrivato", short(commit))
+		rc.Summary = fmt.Sprintf("%s: l'esito è già arrivato", Short(commit))
 		return rc, nil
 	}
 	raw, _ := json.Marshal(checks)
 	active, err := q.UpsertActiveCheckRun(ctx, vulnsql.UpsertActiveCheckRunParams{ServiceID: ref.ID, Commit: commit, RunID: runID,
-		Ref: clip(strings.TrimPrefix(c.Ref, "refs/heads/"), 200), Url: sqlval.OptionalString(strings.TrimSpace(cleanURL(c.URL))), Status: status, Checks: raw, At: at.UTC()})
+		Ref: Clip(strings.TrimPrefix(c.Ref, "refs/heads/"), 200), Url: sqlval.OptionalString(strings.TrimSpace(CleanURL(c.URL))), Status: status, Checks: raw, At: at.UTC()})
 	rc.ID, rc.Created = active.ID, active.Created
 	if errors.Is(err, pgx.ErrNoRows) {
 		return rc, nil // più vecchio di ciò che c'è
@@ -212,7 +212,7 @@ func (s *Service) ingestActiveRun(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	rc.Changed = true
-	return rc, seeBranch(ctx, tx, ref.ID, c.Ref, c.Target, commit, c.PullRequest, at)
+	return rc, SeeBranch(ctx, tx, ref.ID, c.Ref, c.Target, commit, c.PullRequest, at)
 }
 
 const activeCheck = "\x00running"
@@ -227,7 +227,7 @@ func (s *Service) PushLifecycle(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	out := make([]contract.Stage, 0, len(in.Stages))
 	for i, st := range in.Stages {
-		st.Name, st.Ref, st.Kind = clip(strings.TrimSpace(st.Name), 80), clip(strings.TrimSpace(st.Ref), 200), strings.ToLower(strings.TrimSpace(st.Kind))
+		st.Name, st.Ref, st.Kind = Clip(strings.TrimSpace(st.Name), 80), Clip(strings.TrimSpace(st.Ref), 200), strings.ToLower(strings.TrimSpace(st.Kind))
 		if st.Name == "" {
 			st.Name = st.Ref
 		}
@@ -239,7 +239,7 @@ func (s *Service) PushLifecycle(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		out = append(out, st)
 	}
-	ref, err := s.ensureService(ctx, tx, actor, in.Service, "pipeline", true)
+	ref, err := s.EnsureService(ctx, tx, actor, in.Service, "pipeline", true)
 	if err != nil {
 		return nil, err
 	}
@@ -267,9 +267,9 @@ func branchUpsertParams(serviceID string, b contract.Branch, source string) (vul
 	if err != nil {
 		return vulnsql.UpsertBranchParams{}, err
 	}
-	return vulnsql.UpsertBranchParams{ServiceID: serviceID, Ref: b.Ref, Kind: b.Kind, Number: number, Title: clip(b.Title, 300), Target: b.Target,
-		State: b.State, Origin: b.Origin, Commit: clip(b.Commit, 80), Ahead: ahead, Behind: behind, IsDefault: b.Default,
-		Environment: normEnv(b.Environment), Url: sqlval.OptionalString(cleanURL(b.URL)), OpenedAt: b.OpenedAt, LastAt: b.At.UTC(), Source: source}, nil
+	return vulnsql.UpsertBranchParams{ServiceID: serviceID, Ref: b.Ref, Kind: b.Kind, Number: number, Title: Clip(b.Title, 300), Target: b.Target,
+		State: b.State, Origin: b.Origin, Commit: Clip(b.Commit, 80), Ahead: ahead, Behind: behind, IsDefault: b.Default,
+		Environment: NormEnv(b.Environment), Url: sqlval.OptionalString(CleanURL(b.URL)), OpenedAt: b.OpenedAt, LastAt: b.At.UTC(), Source: source}, nil
 }
 
 // branchCount converte il numero di commit avanti o indietro di un ramo, assente se non dichiarato.

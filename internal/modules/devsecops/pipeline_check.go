@@ -33,7 +33,7 @@ func CheckPipeline(ctx context.Context, tx pgx.Tx, in contract.Service, environm
 	if !pipelineServiceName.MatchString(in.Name) || len(in.Repository) > 300 || !pipelineRepository.MatchString(in.Repository) {
 		return out, engine.InvalidValue("service", "indica un nome servizio e il percorso gruppo/repository")
 	}
-	app, err := appByRef(ctx, tx, in.Application)
+	app, err := AppByRef(ctx, tx, in.Application)
 	if err != nil {
 		return out, err
 	}

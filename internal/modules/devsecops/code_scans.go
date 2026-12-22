@@ -206,34 +206,34 @@ func (s *Service) PushCodeScan(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if len(list) > maxCodeFindings {
 		return nil, engine.InvalidValue("findings", "al massimo %d rilievi per analisi", maxCodeFindings)
 	}
-	scanner := strings.ToLower(clip(strings.TrimSpace(in.Scanner), 60))
+	scanner := strings.ToLower(Clip(strings.TrimSpace(in.Scanner), 60))
 	if scanner == "" {
 		scanner = "other"
 	}
-	branch, version := clip(strings.TrimPrefix(strings.TrimSpace(in.Branch), "refs/heads/"), 200), clip(strings.TrimSpace(in.Version), 200)
+	branch, version := Clip(strings.TrimPrefix(strings.TrimSpace(in.Branch), "refs/heads/"), 200), Clip(strings.TrimSpace(in.Version), 200)
 	if branch == "" && version == "" {
 		return nil, engine.Required("branch", "serve il ramo o la versione analizzata")
 	}
 	at := in.ScannedAt
 	if at.IsZero() {
-		at = s.now()
+		at = s.NowUTC()
 	}
 	at = at.UTC().Truncate(time.Microsecond)
-	ref, err := s.ensureService(ctx, tx, actor, in.Service, "pipeline", true)
+	ref, err := s.EnsureService(ctx, tx, actor, in.Service, "pipeline", true)
 	if err != nil {
 		return nil, err
 	}
-	if err := lock(ctx, tx, "dso/vuln/"+ref.ID); err != nil {
+	if err := Lock(ctx, tx, "dso/vuln/"+ref.ID); err != nil {
 		return nil, err
 	}
 	seen := map[string]bool{}
 	rows, fps := []codeRow{}, []string{}
 	for i, f := range list {
-		f.Rule, f.File = clip(strings.TrimSpace(f.Rule), 200), clip(strings.TrimSpace(f.File), 500)
+		f.Rule, f.File = Clip(strings.TrimSpace(f.Rule), 200), Clip(strings.TrimSpace(f.File), 500)
 		if f.Rule == "" {
 			return nil, engine.InvalidValue("findings", "rilievo %d: serve la regola", i+1)
 		}
-		f.Severity, f.Summary, f.URL = codeSeverity(in.Category, f.Severity), clip(strings.TrimSpace(f.Summary), 300), cleanURL(f.URL)
+		f.Severity, f.Summary, f.URL = codeSeverity(in.Category, f.Severity), Clip(strings.TrimSpace(f.Summary), 300), CleanURL(f.URL)
 		key := prints[i]
 		if key == "" {
 			key = strconv.Itoa(f.Line)
@@ -247,7 +247,7 @@ func (s *Service) PushCodeScan(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	q := pipelinesql.New(tx)
 	id, err := q.CodeScanUpsert(ctx, pipelinesql.CodeScanUpsertParams{ServiceID: ref.ID, Category: in.Category, Scanner: scanner, Branch: branch,
-		Version: version, Commit: clip(in.Commit, 80), Fingerprints: fps, ScannedAt: at})
+		Version: version, Commit: Clip(in.Commit, 80), Fingerprints: fps, ScannedAt: at})
 	rc := &Receipt{Kind: "findings", Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID}
 	if errors.Is(err, pgx.ErrNoRows) {
 		rc.Summary = fmt.Sprintf("%s: analisi già ricevuta, o più vecchia di quella che c'è", ref.Name)
@@ -257,7 +257,7 @@ func (s *Service) PushCodeScan(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	if branch != "" {
-		if err := seeBranch(ctx, tx, ref.ID, branch, "", in.Commit, 0, at); err != nil {
+		if err := SeeBranch(ctx, tx, ref.ID, branch, "", in.Commit, 0, at); err != nil {
 			return nil, err
 		}
 	}
@@ -274,7 +274,7 @@ func (s *Service) PushCodeScan(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			if title == "" {
 				title = r.Rule
 			}
-			pkg := clip(title, 200)
+			pkg := Clip(title, 200)
 			if err := q.CodeFindingUpsert(ctx, pipelinesql.CodeFindingUpsertParams{Fingerprint: r.fp, Source: scanner, Category: in.Category, Rule: &r.Rule,
 				Severity: r.Severity, ApplicationElementID: sqlval.OptionalString(ref.AppID), SeenAt: at, ServiceID: &ref.ID, Package: &pkg,
 				Url: sqlval.OptionalString(r.URL), Summary: sqlval.OptionalString(r.Summary), Details: details}); err != nil {
@@ -291,7 +291,7 @@ func (s *Service) PushCodeScan(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		rc.Counts[r.Severity]++
 	}
 	rc.Summary = fmt.Sprintf("%s, %s: %d rilievi", ref.Name, in.Category, len(rows))
-	return rc, auditEvent(ctx, tx, actor, "devsecops.findings", "code_scan", id, map[string]any{"service": ref.ID, "category": in.Category, "scanner": scanner, "total": len(rows)})
+	return rc, AuditEvent(ctx, tx, actor, "devsecops.findings", "code_scan", id, map[string]any{"service": ref.ID, "category": in.Category, "scanner": scanner, "total": len(rows)})
 }
 
 // codeFindingDetails è il dettaglio salvato con un rilievo del codice (colonna details).
@@ -302,11 +302,11 @@ type codeFindingDetails struct {
 
 // lastingBranch: il ramo principale o uno di quelli duraturi, non un ramo di lavoro.
 func lastingBranch(ctx context.Context, tx pgx.Tx, serviceID, branch string) (bool, error) {
-	durable, err := durableBranches(ctx, tx)
+	durable, err := DurableBranches(ctx, tx)
 	if err != nil {
 		return false, err
 	}
-	if branchIsDurable(durable, branch) {
+	if BranchIsDurable(durable, branch) {
 		return true, nil
 	}
 	return pipelinesql.New(tx).BranchIsDefault(ctx, pipelinesql.BranchIsDefaultParams{ServiceID: serviceID, Ref: branch})
@@ -320,18 +320,18 @@ func (s *Service) refreshCodeFindings(ctx context.Context, tx pgx.Tx, serviceID 
 	if err != nil {
 		return err
 	}
-	durable, err := durableBranches(ctx, tx)
+	durable, err := DurableBranches(ctx, tx)
 	if err != nil {
 		return err
 	}
 	open := []string{}
 	for _, x := range scans {
-		if x.Branch == "" || x.IsDefault || branchIsDurable(durable, x.Branch) {
+		if x.Branch == "" || x.IsDefault || BranchIsDurable(durable, x.Branch) {
 			open = append(open, x.Fingerprints...)
 		}
 	}
 	if err := q.CodeFindingsRefresh(ctx, pipelinesql.CodeFindingsRefreshParams{ServiceID: &serviceID, Open: open}); err != nil {
 		return err
 	}
-	return s.syncVulnLifecycle(ctx, tx, serviceID)
+	return s.SyncVulnLifecycle(ctx, tx, serviceID)
 }

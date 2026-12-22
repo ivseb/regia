@@ -45,9 +45,9 @@ func (s *Service) IngestCommits(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if len(commits) == 0 {
 		return 0, nil
 	}
-	name := clip(svc.Name, 200)
+	name := Clip(svc.Name, 200)
 	if name == "" {
-		name = clip(svc.Repository, 200)
+		name = Clip(svc.Repository, 200)
 	}
 	q := pipelinesql.New(tx)
 	serviceID, err := q.ServiceIDByName(ctx, name)
@@ -57,7 +57,7 @@ func (s *Service) IngestCommits(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		return 0, err
 	}
-	repo := clip(svc.Repository, 300)
+	repo := Clip(svc.Repository, 300)
 	type target struct{ id, space string }
 	elements := map[contract.ElementRef]target{} // chiave → elemento (id "" = non esiste)
 	closing := map[string]bool{}                 // spazio → chiusura con le parole chiave accesa
@@ -97,8 +97,8 @@ func (s *Service) IngestCommits(ctx context.Context, tx pgx.Tx, actor engine.Act
 				return n, err
 			}
 			added, err := q.ElementCommitAdd(ctx, pipelinesql.ElementCommitAddParams{ID: db.NewID(), ElementID: id, ServiceID: serviceID, Repository: repo,
-				Sha: clip(sha, 64), Title: contract.CommitTitle(c.Message, maxCommitTitle), Author: clip(c.Author, maxCommitAuthor), CommittedAt: c.At.UTC(),
-				Url: clip(cleanURL(c.URL), 500), Source: source, PrNumber: pr})
+				Sha: Clip(sha, 64), Title: contract.CommitTitle(c.Message, maxCommitTitle), Author: Clip(c.Author, maxCommitAuthor), CommittedAt: c.At.UTC(),
+				Url: Clip(CleanURL(c.URL), 500), Source: source, PrNumber: pr})
 			if err != nil {
 				return n, err
 			}
@@ -108,13 +108,13 @@ func (s *Service) IngestCommits(ctx context.Context, tx pgx.Tx, actor engine.Act
 			if ck, ok := closes[ref]; ok && added == 1 {
 				on, seen := closing[tg.space]
 				if !seen {
-					if on, err = closeEnabled(ctx, tx, tg.space); err != nil {
+					if on, err = CloseEnabled(ctx, tx, tg.space); err != nil {
 						return n, err
 					}
 					closing[tg.space] = on
 				}
 				if on {
-					if err := s.closeByCommit(ctx, tx, actor, id, c, sha, ck); err != nil {
+					if err := s.CloseByCommit(ctx, tx, actor, id, c, sha, ck); err != nil {
 						return n, err
 					}
 				}
@@ -122,7 +122,7 @@ func (s *Service) IngestCommits(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		// I file cambiati si conservano solo per i commit legati ad almeno un elemento.
 		if linked && len(c.Files) > 0 {
-			if err := saveCommitFiles(ctx, tx, serviceID, clip(sha, 64), c.Files); err != nil {
+			if err := saveCommitFiles(ctx, tx, serviceID, Clip(sha, 64), c.Files); err != nil {
 				return n, err
 			}
 		}
@@ -137,7 +137,7 @@ func saveCommitFiles(ctx context.Context, tx pgx.Tx, serviceID, sha string, file
 	var adds, dels []*int32
 	seen := map[string]bool{}
 	for _, f := range files {
-		p := clip(strings.TrimSpace(f.Path), 1000)
+		p := Clip(strings.TrimSpace(f.Path), 1000)
 		if p == "" || seen[p] {
 			continue
 		}
@@ -192,7 +192,7 @@ func (s *Service) RecomputeDoraIfEmpty(ctx context.Context, tx pgx.Tx) (bool, er
 	if found {
 		return false, nil
 	}
-	if _, err := s.recompute(ctx, tx, true); err != nil {
+	if _, err := s.RecomputeDora(ctx, tx, true); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -260,7 +260,7 @@ func (s *Service) ElementCommitsOf(ctx context.Context, tx pgx.Tx, elementID str
 	out.FirstAt = &first
 	// In produzione quando ogni servizio con commit ha un deploy (o rilascio) di produzione
 	// successivo all'ultimo commit su quel servizio: si mostra quello che entra per ultimo.
-	prod, err := productionOf(ctx, tx, []string{elementID})
+	prod, err := ProductionOf(ctx, tx, []string{elementID})
 	if err != nil {
 		return nil, err
 	}

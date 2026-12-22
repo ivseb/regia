@@ -202,14 +202,14 @@ func (s *Service) SaveRenovatePolicy(ctx context.Context, tx pgx.Tx, actor engin
 	}
 	in.normalize()
 	raw, _ := json.Marshal(in)
-	if err := remedysql.New(tx).SaveRenovatePolicy(ctx, remedysql.SaveRenovatePolicyParams{Policy: raw, UpdatedBy: sqlval.OptionalString(actor.MemberID), At: s.now()}); err != nil {
+	if err := remedysql.New(tx).SaveRenovatePolicy(ctx, remedysql.SaveRenovatePolicyParams{Policy: raw, UpdatedBy: sqlval.OptionalString(actor.MemberID), At: s.NowUTC()}); err != nil {
 		return nil, err
 	}
 	auto := map[string]string{}
 	for k, c := range in.Classes {
 		auto[k] = fmt.Sprintf("%d giorni, %s", c.MinReleaseAgeDays, c.Automerge)
 	}
-	if err := remedyAudit(ctx, tx, actor, "devsecops.renovate_policy", "renovate_policy", "", renovatePolicyAudit{Classes: auto, Schedule: in.Schedule,
+	if err := remedyAudit(ctx, tx, actor, "devsecops.renovate_policy", "renovate_policy", "", RenovatePolicyAudit{Classes: auto, Schedule: in.Schedule,
 		BlockOverrides: in.BlockOverrides, LockFixes: in.LockFixes}); err != nil {
 		return nil, err
 	}
@@ -295,7 +295,7 @@ func RenderRenovate(p RenovatePolicy, crit string, locks []string) []byte {
 	f := renovateFile{
 		Schema: "https://docs.renovatebot.com/renovate-schema.json",
 		Description: fmt.Sprintf("Generato da Regia dalla politica di Renovate (criticità %s). Le modifiche si fanno in Regia: "+
-			"questo file si riallinea con una pull request.", critName[crit]),
+			"questo file si riallinea con una pull request.", CritName[crit]),
 		Extends:             []string{"config:recommended"},
 		Automerge:           false,
 		DependencyDashboard: renovateDash{Enabled: true},
@@ -556,8 +556,8 @@ type DependencyUpdate struct {
 	Application    *string `json:"application"`
 }
 
-// openUpdates legge gli aggiornamenti aperti dei servizi e li confronta con i blocchi.
-func (s *Service) openUpdates(ctx context.Context, tx pgx.Tx, serviceIDs []string) ([]DependencyUpdate, error) {
+// OpenUpdates legge gli aggiornamenti aperti dei servizi e li confronta con i blocchi.
+func (s *Service) OpenUpdates(ctx context.Context, tx pgx.Tx, serviceIDs []string) ([]DependencyUpdate, error) {
 	locks, err := serviceLocks(ctx, tx, serviceIDs)
 	if err != nil {
 		return nil, err
@@ -566,7 +566,7 @@ func (s *Service) openUpdates(ctx context.Context, tx pgx.Tx, serviceIDs []strin
 	if err != nil {
 		return nil, err
 	}
-	now := s.now()
+	now := s.NowUTC()
 	out := make([]DependencyUpdate, 0, len(rows))
 	for _, r := range rows {
 		x := DependencyUpdate{ID: r.ID, ServiceID: r.ServiceID, Service: r.Service, ApplicationKey: r.ApplicationRef, Application: r.ApplicationTitle, Ref: r.Ref,
@@ -703,7 +703,7 @@ func (s *Service) RenovateForService(ctx context.Context, tx pgx.Tx, actor engin
 	if v.Dependabot, err = q.HasEngineUpdates(ctx, remedysql.HasEngineUpdatesParams{ServiceID: si.ID, Engine: contract.EngineDependabot}); err != nil {
 		return nil, err
 	}
-	if v.Updates, err = s.openUpdates(ctx, tx, []string{si.ID}); err != nil {
+	if v.Updates, err = s.OpenUpdates(ctx, tx, []string{si.ID}); err != nil {
 		return nil, err
 	}
 	props, err := q.RenovateProposals(ctx, si.ID)
@@ -748,7 +748,7 @@ func mayActOnApp(ctx context.Context, tx pgx.Tx, actor engine.Actor, appID *stri
 	if !CanAct(actor) || appID == nil {
 		return false, nil
 	}
-	led, err := ledApps(ctx, tx, actor)
+	led, err := LedApps(ctx, tx, actor)
 	return slices.Contains(led, *appID), err
 }
 
@@ -757,7 +757,7 @@ func (s *Service) SaveRepoConfig(ctx context.Context, tx pgx.Tx, serviceID, path
 	if len(content) > 200000 {
 		return engine.InvalidCode("validation.devsecops.renovate_config_too_big", "config", "il file di configurazione è troppo grande")
 	}
-	path = clip(path, 300)
+	path = Clip(path, 300)
 	if path == "" {
 		path = RenovatePath
 	}
@@ -771,7 +771,7 @@ func (s *Service) RepoConfigMissing(ctx context.Context, tx pgx.Tx, serviceID, s
 }
 
 func (s *Service) saveRepoConfig(ctx context.Context, tx pgx.Tx, serviceID, path, content, source string, found bool) error {
-	return remedysql.New(tx).UpsertRepoConfig(ctx, remedysql.UpsertRepoConfigParams{ServiceID: serviceID, Path: path, Content: content, Source: source, ReadAt: s.now(), Found: found})
+	return remedysql.New(tx).UpsertRepoConfig(ctx, remedysql.UpsertRepoConfigParams{ServiceID: serviceID, Path: path, Content: content, Source: source, ReadAt: s.NowUTC(), Found: found})
 }
 
 // RecordRenovateProposal registra la pull request aperta dal connettore.
@@ -781,10 +781,10 @@ func (s *Service) RecordRenovateProposal(ctx context.Context, tx pgx.Tx, actor e
 		return err
 	}
 	if err := remedysql.New(tx).InsertRenovateProposal(ctx, remedysql.InsertRenovateProposalParams{ServiceID: serviceID, Repository: repository, Path: path, Branch: branch,
-		PrNumber: &pr, PrUrl: ingestOptional(url), CreatedBy: sqlval.OptionalString(actor.MemberID), CreatedAt: s.now()}); err != nil {
+		PrNumber: &pr, PrUrl: IngestOptional(url), CreatedBy: sqlval.OptionalString(actor.MemberID), CreatedAt: s.NowUTC()}); err != nil {
 		return err
 	}
-	return remedyAudit(ctx, tx, actor, "devsecops.renovate_pr", "service", serviceID, renovatePRAudit{Repository: repository, Path: path,
+	return remedyAudit(ctx, tx, actor, "devsecops.renovate_pr", "service", serviceID, RenovatePRAudit{Repository: repository, Path: path,
 		PullRequest: number, URL: url})
 }
 
@@ -832,12 +832,12 @@ type UpdateImpact struct {
 	AnalyzedAt time.Time `json:"analyzed_at,omitzero"`
 }
 
-const maxImpactCount = 1000000
+const MaxImpactCount = 1000000
 
-// valid dice se i conteggi sono sensati (non negativi, non assurdi).
-func (s SevSplit) valid() bool {
+// Valid dice se i conteggi sono sensati (non negativi, non assurdi).
+func (s SevSplit) Valid() bool {
 	for _, n := range []int{s.Critical, s.High, s.Other} {
-		if n < 0 || n > maxImpactCount {
+		if n < 0 || n > MaxImpactCount {
 			return false
 		}
 	}
@@ -879,13 +879,13 @@ func (s *Service) pushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor en
 	}
 	at := in.At
 	if at.IsZero() {
-		at = s.now()
+		at = s.NowUTC()
 	}
 	at = at.UTC().Truncate(time.Microsecond)
 	var ups []upd
 	seen := map[string]bool{}
 	for i, u := range in.Updates {
-		ref := clip(u.Ref, 300)
+		ref := Clip(u.Ref, 300)
 		if ref == "" {
 			return nil, engine.InvalidParam("validation.devsecops.update_ref", "updates", "item", i+1,
 				"aggiornamento %d: serve il riferimento (il ramo o il numero della pull request)", i+1)
@@ -903,21 +903,21 @@ func (s *Service) pushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor en
 			state = UpdateOpen
 		}
 		if !slices.Contains(updateStates, state) {
-			return nil, engine.InvalidParamPair("validation.devsecops.update_state", "updates", "item", i+1, "state", clip(u.State, 40),
-				"aggiornamento %d: lo stato %q non è valido (open o pending_approval)", i+1, clip(u.State, 40))
+			return nil, engine.InvalidParamPair("validation.devsecops.update_state", "updates", "item", i+1, "state", Clip(u.State, 40),
+				"aggiornamento %d: lo stato %q non è valido (open o pending_approval)", i+1, Clip(u.State, 40))
 		}
-		x := upd{ref: ref, title: clip(u.Title, 500), url: cleanURL(u.URL), kind: kind, state: state, opened: u.OpenedAt, automerge: u.Automerge, override: u.Override}
+		x := upd{ref: ref, title: Clip(u.Title, 500), url: CleanURL(u.URL), kind: kind, state: state, opened: u.OpenedAt, automerge: u.Automerge, override: u.Override}
 		if x.opened.IsZero() {
 			x.opened = at
 		}
 		x.opened = x.opened.UTC().Truncate(time.Microsecond)
 		if im := u.Impact; im != nil {
-			if !im.Closes.valid() || !im.Adds.valid() || !im.Remains.valid() {
-				return nil, engine.InvalidParamPair("validation.devsecops.update_impact", "updates", "item", i+1, "max", maxImpactCount,
-					"aggiornamento %d: i numeri dell'impatto devono stare tra 0 e %d", i+1, maxImpactCount)
+			if !im.Closes.Valid() || !im.Adds.Valid() || !im.Remains.Valid() {
+				return nil, engine.InvalidParamPair("validation.devsecops.update_impact", "updates", "item", i+1, "max", MaxImpactCount,
+					"aggiornamento %d: i numeri dell'impatto devono stare tra 0 e %d", i+1, MaxImpactCount)
 			}
 			c := *im
-			c.Target = clip(c.Target, 300)
+			c.Target = Clip(c.Target, 300)
 			if c.AnalyzedAt.IsZero() {
 				c.AnalyzedAt = at
 			}
@@ -925,29 +925,29 @@ func (s *Service) pushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor en
 			x.impact, _ = json.Marshal(c)
 		}
 		for _, p := range u.Packages {
-			n := clip(p.Name, 300)
+			n := Clip(p.Name, 300)
 			if n == "" || len(x.pkgs) >= 100 {
 				continue
 			}
-			dt := clip(p.DepType, 60)
+			dt := Clip(p.DepType, 60)
 			if slices.Contains(overrideDepTypes, dt) || strings.EqualFold(dt, "override") {
 				x.override = true
 			}
-			x.pkgs = append(x.pkgs, DepPackage{Name: n, From: clip(p.From, 120), To: clip(p.To, 120), DepType: dt})
+			x.pkgs = append(x.pkgs, DepPackage{Name: n, From: Clip(p.From, 120), To: Clip(p.To, 120), DepType: dt})
 		}
 		if x.pkgs == nil {
 			x.pkgs = []DepPackage{}
 		}
 		ups = append(ups, x)
 	}
-	ref, err := s.ensureService(ctx, tx, actor, in.Service, "pipeline", true)
+	ref, err := s.EnsureService(ctx, tx, actor, in.Service, "pipeline", true)
 	if err != nil {
 		return nil, err
 	}
-	if err := lock(ctx, tx, "dso/updates/"+ref.ID); err != nil {
+	if err := Lock(ctx, tx, "dso/updates/"+ref.ID); err != nil {
 		return nil, err
 	}
-	engineName := clip(in.Engine, 120)
+	engineName := Clip(in.Engine, 120)
 	if engineName == "" {
 		engineName = "renovate"
 	}
@@ -969,7 +969,7 @@ func (s *Service) pushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor en
 			return nil, err
 		}
 	}
-	open, err := s.openUpdates(ctx, tx, []string{ref.ID})
+	open, err := s.OpenUpdates(ctx, tx, []string{ref.ID})
 	if err != nil {
 		return nil, err
 	}
@@ -982,7 +982,7 @@ func (s *Service) pushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor en
 			pending++
 		}
 	}
-	if err := remedyAudit(ctx, tx, actor, "devsecops.dependency_updates", "service", ref.ID, dependencyUpdatesAudit{Service: ref.Name, Open: len(open),
+	if err := remedyAudit(ctx, tx, actor, "devsecops.dependency_updates", "service", ref.ID, DependencyUpdatesAudit{Service: ref.Name, Open: len(open),
 		PendingApproval: pending, Risky: risky, Config: in.Config != nil}); err != nil {
 		return nil, err
 	}
@@ -1001,7 +1001,7 @@ func (s *Service) DependencyUpdates(ctx context.Context, tx pgx.Tx, actor engine
 	if err != nil {
 		return nil, err
 	}
-	all, err := s.openUpdates(ctx, tx, ids)
+	all, err := s.OpenUpdates(ctx, tx, ids)
 	if err != nil || !risky {
 		return all, err
 	}
@@ -1014,21 +1014,21 @@ func (s *Service) DependencyUpdates(ctx context.Context, tx pgx.Tx, actor engine
 	return out, nil
 }
 
-type renovatePolicyAudit struct {
+type RenovatePolicyAudit struct {
 	Classes        map[string]string `json:"classes"`
 	Schedule       string            `json:"schedule"`
 	BlockOverrides bool              `json:"block_overrides"`
 	LockFixes      bool              `json:"lock_fixes"`
 }
 
-type renovatePRAudit struct {
+type RenovatePRAudit struct {
 	Repository  string `json:"repository"`
 	Path        string `json:"path"`
 	PullRequest int    `json:"pull_request"`
 	URL         string `json:"url"`
 }
 
-type dependencyUpdatesAudit struct {
+type DependencyUpdatesAudit struct {
 	Service         string `json:"service"`
 	Open            int    `json:"open"`
 	PendingApproval int    `json:"pending_approval"`

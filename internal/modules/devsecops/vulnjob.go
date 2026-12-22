@@ -97,7 +97,7 @@ func (s *Service) RealignUndeployed(ctx context.Context, d *db.DB) error {
 	for t, ids := range byTenant {
 		errs = append(errs, d.InTenant(ctx, t, db.TenantOpts{}, func(tx pgx.Tx) error {
 			for _, id := range ids {
-				if err := s.refreshFindings(ctx, tx, id); err != nil {
+				if err := s.RefreshFindings(ctx, tx, id); err != nil {
 					return err
 				}
 			}
@@ -132,11 +132,11 @@ func (s *Service) CheckVulnerabilities(ctx context.Context, d *db.DB) (VulnRepor
 // CheckVulnerabilitiesTenant esegue il giro per un tenant.
 func (s *Service) CheckVulnerabilitiesTenant(ctx context.Context, tx pgx.Tx) (VulnReport, error) {
 	var rep VulnReport
-	pol, err := loadVulnPolicy(ctx, tx)
+	pol, err := LoadVulnPolicy(ctx, tx)
 	if err != nil {
 		return rep, err
 	}
-	if rep.Recomputed, err = s.recomputeDue(ctx, tx, pol, ""); err != nil {
+	if rep.Recomputed, err = s.RecomputeDue(ctx, tx, pol, ""); err != nil {
 		return rep, err
 	}
 	if rep.ExpiredExceptions, rep.ExceptionNotices, err = s.ExpireExceptions(ctx, tx, pol); err != nil {
@@ -147,12 +147,12 @@ func (s *Service) CheckVulnerabilitiesTenant(ctx context.Context, tx pgx.Tx) (Vu
 		return rep, err
 	}
 	// Dichiarazioni di triage scadute: i finding tornano da correggere (e ne ricalcola le scadenze).
-	if _, rep.StatementsEnded, err = s.applyStatements(ctx, tx); err != nil {
+	if _, rep.StatementsEnded, err = s.ApplyStatements(ctx, tx); err != nil {
 		return rep, err
 	}
 	// Un'eccezione scaduta rimette in gioco delle vulnerabilità: scadenze da ricalcolare.
 	if rep.ExpiredExceptions > 0 {
-		n, err := s.recomputeDue(ctx, tx, pol, "")
+		n, err := s.RecomputeDue(ctx, tx, pol, "")
 		if err != nil {
 			return rep, err
 		}
@@ -175,7 +175,7 @@ type escGroup struct {
 }
 
 func (s *Service) escalate(ctx context.Context, tx pgx.Tx, pol VulnPolicy, rep *VulnReport) error {
-	now := s.now()
+	now := s.NowUTC()
 	for idx := len(pol.Escalation) - 1; idx >= 0; idx-- {
 		st := pol.Escalation[idx]
 		found, err := pipelinesql.New(tx).EscalationFindings(ctx, pipelinesql.EscalationFindingsParams{Level: int32(idx + 1), Days: int32(st.Days), Now: &now})
@@ -239,7 +239,7 @@ func (s *Service) escalate(ctx context.Context, tx pgx.Tx, pol VulnPolicy, rep *
 					payload["days"] = int(now.Sub(g.oldest).Hours() / 24)
 				}
 			}
-			if err := s.notifyVuln(ctx, tx, g.app, "", members, groupIDs, payload); err != nil {
+			if err := s.NotifyVuln(ctx, tx, g.app, "", members, groupIDs, payload); err != nil {
 				return err
 			}
 			rep.Notifications++

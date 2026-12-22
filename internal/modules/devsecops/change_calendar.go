@@ -93,7 +93,7 @@ var changeEndedPhases = map[string]bool{"respinto": true, "annullato": true, "ch
 
 // RuleBlackouts sono i blocchi scritti dentro le regole «finestra» dei gate, con l'ambiente.
 func RuleBlackouts(ctx context.Context, tx pgx.Tx) ([]CalendarBlackout, error) {
-	policies, err := loadPolicies(ctx, tx)
+	policies, err := LoadPolicies(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -103,13 +103,13 @@ func RuleBlackouts(ctx context.Context, tx pgx.Tx) ([]CalendarBlackout, error) {
 			if r.Kind != RuleWindow || !r.Enabled {
 				continue
 			}
-			var p windowParams
+			var p WindowParams
 			if json.Unmarshal(r.Params, &p) != nil {
 				continue
 			}
 			for _, b := range p.Blackouts {
 				envs := []string{}
-				if pol.Environment != gateWildcard {
+				if pol.Environment != GateWildcard {
 					envs = []string{pol.Environment}
 				}
 				out = append(out, CalendarBlackout{From: b.From, To: b.To, Label: b.Label, Environments: envs, Source: "rule"})
@@ -130,7 +130,7 @@ func (s *Service) ChangeCalendar(ctx context.Context, tx pgx.Tx, from, to string
 	start, end := f, t.AddDate(0, 0, 1)
 	cal := &Calendar{From: from, To: to, Blackouts: []CalendarBlackout{}, Meetings: []CalendarMeeting{}, Changes: []CalendarChange{}, Conflicts: []CalendarConflict{}, Releases: []CalendarRelease{}}
 
-	rel, err := calendarReleases(ctx, tx, start, end)
+	rel, err := CalendarReleases(ctx, tx, start, end)
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +189,7 @@ func calendarChanges(ctx context.Context, tx pgx.Tx, start, end time.Time) ([]Ca
 	out := []CalendarChange{}
 	ids := []string{}
 	for _, x := range all {
-		s, e := parseFlexTime(x.st, false), parseFlexTime(x.en, true)
+		s, e := ParseFlexTime(x.st, false), ParseFlexTime(x.en, true)
 		if s == nil {
 			continue
 		}
@@ -200,7 +200,7 @@ func calendarChanges(ctx context.Context, tx pgx.Tx, start, end time.Time) ([]Ca
 		if !e.After(start) || !s.Before(end) {
 			continue
 		}
-		x.Class, x.Start, x.End, x.Applications = classOf(x.class), *s, *e, []CalendarApp{}
+		x.Class, x.Start, x.End, x.Applications = ClassOf(x.class), *s, *e, []CalendarApp{}
 		out = append(out, x.CalendarChange)
 		ids = append(ids, x.ID)
 	}
@@ -240,7 +240,7 @@ func (s *Service) calendarConflicts(ctx context.Context, tx pgx.Tx, cal *Calenda
 					l = "blocco dei rilasci"
 				}
 				out = append(out, CalendarConflict{Kind: ConflictBlackout, Changes: []string{c.Key}, Blackout: l,
-					Message: fmt.Sprintf("Il change %s cade nel blocco dei rilasci «%s» (dal %s al %s).", c.Key, l, dayIT(b.From), dayIT(b.To))})
+					Message: fmt.Sprintf("Il change %s cade nel blocco dei rilasci «%s» (dal %s al %s).", c.Key, l, DayIT(b.From), DayIT(b.To))})
 				break
 			}
 		}

@@ -55,11 +55,11 @@ type OpItem struct {
 	Deduplicated bool `json:"deduplicated,omitempty"`
 }
 
-const opCols = `r.id::text, r.number, r.kind, r.action_id::text, oa.name, r.service_id::text, sv.name, r.application_element_id::text, ae.ref, ae.title,
+const OpCols = `r.id::text, r.number, r.kind, r.action_id::text, oa.name, r.service_id::text, sv.name, r.application_element_id::text, ae.ref, ae.title,
 	r.finding_id::text, r.cve, r.package, r.environment, r.status, r.reason, r.detail, r.engine, r.sha, r.run_id, r.run_url, r.expected_ref,
 	r.fix_attempt_id::text, case when fa.id is null then null else 'FX-' || fa.number end, m.display_name, r.via, r.created_at, r.updated_at, r.finished_at`
 
-const opFrom = `
+const OpFrom = `
 	from ops_requests r
 	join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
 	left join ops_actions oa on oa.tenant_id = r.tenant_id and oa.id = r.action_id
@@ -67,7 +67,7 @@ const opFrom = `
 	left join fix_attempts fa on fa.tenant_id = r.tenant_id and fa.id = r.fix_attempt_id
 	left join members m on m.tenant_id = r.tenant_id and m.id = r.requested_by`
 
-func scanOp(row pgx.Row, now time.Time) (OpItem, error) {
+func ScanOp(row pgx.Row, now time.Time) (OpItem, error) {
 	var x OpItem
 	err := row.Scan(&x.ID, &x.Number, &x.Kind, &x.ActionID, &x.Action, &x.ServiceID, &x.Service, &x.AppID, &x.AppKey, &x.App,
 		&x.FindingID, &x.CVE, &x.Package, &x.Environment, &x.Status, &x.Reason, &x.Detail, &x.Engine, &x.SHA, &x.RunID, &x.RunURL, &x.ExpectedRef,
@@ -97,7 +97,7 @@ func (o *Ops) item(ctx context.Context, tx pgx.Tx, id string) (*OpItem, error) {
 	if err != nil {
 		return nil, err
 	}
-	x := opItemOf(r, o.s.now())
+	x := opItemOf(r, o.s.NowUTC())
 	return &x, nil
 }
 
@@ -165,7 +165,7 @@ func (o *Ops) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl OpsFil
 	if err != nil {
 		return nil, err
 	}
-	now := o.s.now()
+	now := o.s.NowUTC()
 	out := &OpsList{Items: make([]OpItem, 0, len(rows)), Total: int(total), Counts: map[string]int{"all": int(counts.Total), "active": int(counts.Active),
 		"succeeded": int(counts.Succeeded), "failed": int(counts.Failed), "stopped": int(counts.Stopped)}}
 	for _, r := range rows {
@@ -230,7 +230,7 @@ func (o *Ops) Availability(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 		return nil, err
 	}
 	av.Service = t.svc.Name
-	actionID, err := actionFor(ctx, tx, t.kind, t.svc.Provider)
+	actionID, err := actionFor(ctx, tx, t.Kind, t.svc.Provider)
 	if err != nil || actionID == "" || t.svc.Repository == "" {
 		return av, err
 	}
@@ -255,7 +255,7 @@ func (o *Ops) Availability(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 			av.State = "blocked"
 		}
 	}
-	lastID, err := q.LastOpsRequest(ctx, opssql.LastOpsRequestParams{ServiceID: t.svc.ID, Kind: t.kind, ParamsKey: t.paramsKey})
+	lastID, err := q.LastOpsRequest(ctx, opssql.LastOpsRequestParams{ServiceID: t.svc.ID, Kind: t.Kind, ParamsKey: t.paramsKey})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
@@ -438,8 +438,8 @@ type opsSettingsPayload struct {
 	WindowMinutes  int `json:"window_minutes"`
 }
 
-// opsActionPayload dice cosa è cambiato in un'azione del catalogo, mai la credenziale: trigger_token vale «set» o «removed».
-type opsActionPayload struct {
+// OpsActionPayload dice cosa è cambiato in un'azione del catalogo, mai la credenziale: trigger_token vale «set» o «removed».
+type OpsActionPayload struct {
 	Kind         string `json:"kind"`
 	Name         string `json:"name"`
 	Engine       string `json:"engine"`
@@ -464,9 +464,9 @@ type opsCheckPayload struct {
 	Services int `json:"services"`
 }
 
-// opsRequestPayload è la richiesta nel registro. Params: i parametri chiusi della richiesta, per chiavi che dipendono dal
+// OpsRequestPayload è la richiesta nel registro. Params: i parametri chiusi della richiesta, per chiavi che dipendono dal
 // tipo di azione, perciò restano una mappa. SHA c'è solo a richiesta avviata (anche vuoto), non nelle respinte.
-type opsRequestPayload struct {
+type OpsRequestPayload struct {
 	Number  int               `json:"number"`
 	Kind    string            `json:"kind"`
 	Action  string            `json:"action"`

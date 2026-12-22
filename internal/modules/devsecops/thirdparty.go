@@ -142,7 +142,7 @@ const tpKind = `case
 const tpSub = `case when ` + tpType + ` is null or ` + tpType + ` in ('github','docker','oci','generic','deb','apk','rpm') then ''
 	when ` + tpType + ` in ('pypi','golang','npm','maven','gem','cargo','nuget','composer') then ` + tpType + ` else 'other' end`
 
-const tpFrom = vulnFrom + `
+const tpFrom = VulnFrom + `
 	left join components c on c.tenant_id = f.tenant_id and c.id = f.component_id`
 
 const tpFixed = `(f.fixed_in is not null and f.fixed_in <> '')`
@@ -153,7 +153,7 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	id, _, _, typ, err := elementRef(ctx, tx, ref)
+	id, _, _, typ, err := ElementRef(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +193,7 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 			out.Services[at[r.ServiceID]].AnalyzedAt = &w
 		}
 
-		ups, err := s.openUpdates(ctx, tx, svcIDs)
+		ups, err := s.OpenUpdates(ctx, tx, svcIDs)
 		if err != nil {
 			return nil, err
 		}
@@ -205,18 +205,18 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 
 	// Le vulnerabilità da correggere dell'applicazione (stessa condizione del cruscotto).
 	fl := VulnFilter{Scoped: true, Apps: []string{id}}
-	where, args := fl.where(1, "", true, s.now(), 0)
-	where += " and " + fl.openCond()
+	where, args := fl.Where(1, "", true, s.NowUTC(), 0)
+	where += " and " + fl.OpenCond()
 
 	// Testuale: la condizione viene da VulnFilter.where e le colonne dai frammenti countSev, countVulns e tp* condivisi.
 	if err := tx.QueryRow(ctx, `select
-		`+countSev("critical", "")+`, `+countSev("high", "")+`,
-		`+countSev("medium", "")+`, `+countSev("low", "")+`, `+countVulns("f.kev")+`,
-		`+countSev("critical", tpFixed)+`, `+countSev("high", tpFixed)+`,
-		`+countSev("other", tpFixed)+`,
-		greatest(0, `+countSev("critical", "")+` - `+countSev("critical", tpFixed)+`), greatest(0, `+countSev("high", "")+` - `+countSev("high", tpFixed)+`),
-		greatest(0, `+countSev("other", "")+` - `+countSev("other", tpFixed)+`)
-		`+vulnFrom+` where `+where, args...).
+		`+CountSev("critical", "")+`, `+CountSev("high", "")+`,
+		`+CountSev("medium", "")+`, `+CountSev("low", "")+`, `+CountVulns("f.kev")+`,
+		`+CountSev("critical", tpFixed)+`, `+CountSev("high", tpFixed)+`,
+		`+CountSev("other", tpFixed)+`,
+		greatest(0, `+CountSev("critical", "")+` - `+CountSev("critical", tpFixed)+`), greatest(0, `+CountSev("high", "")+` - `+CountSev("high", tpFixed)+`),
+		greatest(0, `+CountSev("other", "")+` - `+CountSev("other", tpFixed)+`)
+		`+VulnFrom+` where `+where, args...).
 		Scan(&out.Totals.Critical, &out.Totals.High, &out.Totals.Medium, &out.Totals.Low, &out.Totals.KEV,
 			&out.Fix.WithFix.Critical, &out.Fix.WithFix.High, &out.Fix.WithFix.Other,
 			&out.Fix.WithoutFix.Critical, &out.Fix.WithoutFix.High, &out.Fix.WithoutFix.Other); err != nil {
@@ -226,8 +226,8 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 	// I gruppi «dove sta».
 	// Testuale: stessa condizione composta a runtime e frammenti tp*.
 	rows, err := tx.Query(ctx, `select `+tpKind+`, `+tpSub+`,
-		`+countSev("critical", "")+`, `+countSev("high", "")+`,
-		`+countSev("other", "")+`, `+countVulns("f.kev")+`, `+countVulns(tpFixed)+`
+		`+CountSev("critical", "")+`, `+CountSev("high", "")+`,
+		`+CountSev("other", "")+`, `+CountVulns("f.kev")+`, `+CountVulns(tpFixed)+`
 		`+tpFrom+` where `+where+` group by 1, 2`, args...)
 	if err != nil {
 		return nil, err
@@ -283,7 +283,7 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 			select *, row_number() over (partition by kind, sub order by kev desc, crit desc, high desc, cnt desc, pkg, ver) as rn,
 				count(*) over (partition by kind, sub) as n from base
 		)
-		select kind, sub, pkg, ver, fixed, crit, high, kev, cnt, n from ranked where rn <= `+itoa(tpPackagesPerGroup)+` order by kind, sub, rn`, args...)
+		select kind, sub, pkg, ver, fixed, crit, high, kev, cnt, n from ranked where rn <= `+Itoa(tpPackagesPerGroup)+` order by kind, sub, rn`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -307,7 +307,7 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 		`+tpFrom+` where `+where+` and (f.kev or (f.severity in ('critical','high') and `+tpKind+` = 'product'))
 		group by f.cve, f.package, f.installed_version
 		order by bool_or(f.kev) desc, max(`+sev+`) desc, f.cve, f.package
-		limit `+itoa(tpHighlights), args...)
+		limit `+Itoa(tpHighlights), args...)
 	if err != nil {
 		return nil, err
 	}

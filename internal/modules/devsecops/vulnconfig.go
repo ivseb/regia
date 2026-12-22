@@ -32,7 +32,7 @@ func (s *Service) VulnConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	}
 	c := &VulnConfig{CanEdit: CanConfigure(actor)}
 	var err error
-	if c.Policy, err = loadVulnPolicy(ctx, tx); err != nil {
+	if c.Policy, err = LoadVulnPolicy(ctx, tx); err != nil {
 		return nil, err
 	}
 	if c.ExceptionPolicy, err = s.GetExceptionPolicy(ctx, tx); err != nil {

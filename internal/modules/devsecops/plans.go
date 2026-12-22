@@ -32,9 +32,9 @@ func CanManageReleases(a engine.Actor) bool {
 	return a.Has(rbac.ReleaseManage) || CanConfigure(a)
 }
 
-// grantors sono i nomi (al massimo tre) di chi può concedere un ruolo: gli amministratori
+// Grantors sono i nomi (al massimo tre) di chi può concedere un ruolo: gli amministratori
 // dell'organizzazione attivi. Servono a dire «chiedi a…» dove manca il permesso.
-func grantors(ctx context.Context, tx pgx.Tx) ([]string, error) {
+func Grantors(ctx context.Context, tx pgx.Tx) ([]string, error) {
 	out, err := plansql.New(tx).Grantors(ctx)
 	if out == nil {
 		out = []string{}
@@ -44,7 +44,7 @@ func grantors(ctx context.Context, tx pgx.Tx) ([]string, error) {
 
 // PlanView è un rilascio pianificato.
 type PlanView struct {
-	spaceIDForScope string
+	SpaceIDForScope string     `json:"-"`
 	FrozenAt        *time.Time `json:"frozen_at,omitempty"`
 	DisplayName     string     `json:"display_name,omitempty"`
 	ID              string     `json:"id"`
@@ -74,7 +74,7 @@ type PlanView struct {
 	WindowEnd       *time.Time       `json:"window_end"`
 	// Asset: il piano fa parte del rilascio di un asset.
 	Asset               *PlanAsset `json:"asset"`
-	changeID, serviceID *string
+	ChangeID, ServiceID *string    `json:"-"`
 }
 
 // PlanAsset è il rilascio di un asset di cui un piano fa parte (assetplans.go).
@@ -102,7 +102,7 @@ const selectPlan = `select p.id::text, p.version, p.application_id::text, ap.ref
 	left join members xm on xm.tenant_id = p.tenant_id and xm.id = p.cancelled_by
 	where `
 
-func (s *Service) loadPlans(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]PlanView, error) {
+func (s *Service) LoadPlans(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]PlanView, error) {
 	rows, err := tx.Query(ctx, selectPlan+where, args...)
 	if err != nil {
 		return nil, err
@@ -113,7 +113,7 @@ func (s *Service) loadPlans(ctx context.Context, tx pgx.Tx, where string, args .
 		var a PlanAsset
 		err := r.Scan(&p.ID, &p.Version, &p.ApplicationID, &p.ApplicationKey, &p.Application, &p.SpaceKey, &p.Space, &p.Service,
 			&p.Environment, &p.Production, &p.PlannedFor, &p.Note, &p.Status, &p.ReleaseID, &p.AttachedAt, &p.CreatedBy, &p.CreatedAt,
-			&p.CancelledBy, &p.CancelledAt, &p.CancelReason, &p.changeID, &asset, &a.Key, &a.Title, &p.serviceID, &p.WindowStart, &p.WindowEnd, &p.FrozenAt, &p.DisplayName, &p.spaceIDForScope)
+			&p.CancelledBy, &p.CancelledAt, &p.CancelReason, &p.ChangeID, &asset, &a.Key, &a.Title, &p.ServiceID, &p.WindowStart, &p.WindowEnd, &p.FrozenAt, &p.DisplayName, &p.SpaceIDForScope)
 		if asset != nil && a.Key != "" {
 			a.ID = *asset
 			p.Asset = &a
@@ -127,19 +127,19 @@ func (s *Service) loadPlans(ctx context.Context, tx pgx.Tx, where string, args .
 	if plans == nil {
 		plans = []PlanView{}
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	ids := []string{}
 	for _, p := range plans {
-		if p.changeID != nil {
-			ids = append(ids, *p.changeID)
+		if p.ChangeID != nil {
+			ids = append(ids, *p.ChangeID)
 		}
 	}
 	refs := map[string]ChangeRef{}
 	if len(ids) > 0 {
-		cs, err := s.changes(ctx, tx, "c.id = any($1::uuid[])", ids)
+		cs, err := s.Changes(ctx, tx, "c.id = any($1::uuid[])", ids)
 		if err != nil {
 			return nil, err
 		}
@@ -158,8 +158,8 @@ func (s *Service) loadPlans(ctx context.Context, tx pgx.Tx, where string, args .
 		if p.ApplicationKey == nil {
 			p.ApplicationID, p.Application = nil, nil
 		}
-		p.Production = p.Production || st.isProduction(p.Environment)
-		if c, ok := refs[sqlval.Deref(p.changeID)]; ok {
+		p.Production = p.Production || st.IsProduction(p.Environment)
+		if c, ok := refs[sqlval.Deref(p.ChangeID)]; ok {
 			p.Change = &c
 		}
 	}
@@ -170,7 +170,7 @@ func (s *Service) loadPlans(ctx context.Context, tx pgx.Tx, where string, args .
 		}
 		planIDs = append(planIDs, p.ID)
 	}
-	byChange, byPlan, err := windows(ctx, tx, numbers, planIDs)
+	byChange, byPlan, err := Windows(ctx, tx, numbers, planIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -266,7 +266,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	default:
 		return nil, engine.InvalidValue("status", "stato sconosciuto: %s", f.Status)
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -275,7 +275,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 		limit = maxReleaseRows
 	}
 	rows, err := plansql.New(tx).ReleaseList(ctx, plansql.ReleaseListParams{Change: strings.TrimSpace(f.Change), Exact: f.Exact,
-		Environment: normEnv(f.Environment), Status: f.Status, Application: strings.TrimSpace(f.Application),
+		Environment: NormEnv(f.Environment), Status: f.Status, Application: strings.TrimSpace(f.Application),
 		Search: strings.TrimSpace(f.Query), RowOffset: int64(max(f.Offset, 0)), RowLimit: int64(limit + 1), ProductionEnvs: st.ProductionEnvs})
 	if err != nil {
 		return nil, err
@@ -297,7 +297,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 			planIDs = append(planIDs, *x.PlanID)
 		}
 	}
-	byChange, byPlan, err := windows(ctx, tx, numbers, planIDs)
+	byChange, byPlan, err := Windows(ctx, tx, numbers, planIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -340,7 +340,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 		out.Spaces = append(out.Spaces, SpaceRef(sp))
 	}
 	if !out.CanPlan {
-		if out.Grantors, err = grantors(ctx, tx); err != nil {
+		if out.Grantors, err = Grantors(ctx, tx); err != nil {
 			return nil, err
 		}
 	}
@@ -396,15 +396,15 @@ func (s *Service) PlanRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !CanManageReleases(actor) {
 		return nil, engine.ErrForbidden
 	}
-	version := clip(strings.TrimSpace(in.Version), 200)
+	version := Clip(strings.TrimSpace(in.Version), 200)
 	if version == "" {
 		return nil, engine.Required("version", "indica la versione o il nome del rilascio")
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	appID, err := appByRef(ctx, tx, in.Application)
+	appID, err := AppByRef(ctx, tx, in.Application)
 	if err != nil {
 		return nil, err
 	}
@@ -444,37 +444,37 @@ func (s *Service) PlanRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if appID == "" && spaceID == "" {
 		return nil, engine.Required("application", "indica l'applicazione o lo spazio del rilascio")
 	}
-	env, err := planEnv(ctx, tx, in.Environment, st)
+	env, err := PlanEnv(ctx, tx, in.Environment, st)
 	if err != nil {
 		return nil, err
 	}
-	plannedFor, err := planDate(in.PlannedFor)
+	plannedFor, err := PlanDate(in.PlannedFor)
 	if err != nil {
 		return nil, err
 	}
-	note, err := planNote(in.Note)
+	note, err := PlanNote(in.Note)
 	if err != nil {
 		return nil, err
 	}
-	winStart, winEnd, err := planWindow(in.WindowStart, in.WindowEnd)
+	winStart, winEnd, err := PlanWindow(in.WindowStart, in.WindowEnd)
 	if err != nil {
 		return nil, err
 	}
-	changeID, number, err := s.planChangeOf(ctx, tx, actor, in.Change, in.Request, appID, st)
+	changeID, number, err := s.PlanChangeOf(ctx, tx, actor, in.Change, in.Request, appID, st)
 	if err != nil {
 		return nil, err
 	}
-	id, err := s.openPlan(ctx, tx, actor, newPlan{version: version, app: appID, space: spaceID, service: svcID, env: env, change: changeID, number: number, plannedFor: plannedFor, note: note, winStart: winStart, winEnd: winEnd})
+	id, err := s.OpenPlan(ctx, tx, actor, NewPlan{Version: version, App: appID, Space: spaceID, Service: svcID, Env: env, Change: changeID, Number: number, PlannedFor: plannedFor, Note: note, WinStart: winStart, WinEnd: winEnd})
 	if err != nil {
 		return nil, err
 	}
 	return s.ReleaseDetailOf(ctx, tx, actor, id)
 }
 
-// planEnv è l'ambiente del piano. Se non è indicato vale la produzione vera, quella dove gira più roba; senza
+// PlanEnv è l'ambiente del piano. Se non è indicato vale la produzione vera, quella dove gira più roba; senza
 // ambienti conosciuti, il primo nome di produzione della configurazione.
-func planEnv(ctx context.Context, tx pgx.Tx, env string, st Settings) (string, error) {
-	if env = normEnv(env); env != "" {
+func PlanEnv(ctx context.Context, tx pgx.Tx, env string, st Settings) (string, error) {
+	if env = NormEnv(env); env != "" {
 		return env, nil
 	}
 	env, err := plansql.New(tx).DefaultPlanEnvironment(ctx)
@@ -484,8 +484,8 @@ func planEnv(ctx context.Context, tx pgx.Tx, env string, st Settings) (string, e
 	return env, err
 }
 
-// planDate legge la data prevista (AAAA-MM-GG); vuota è nil.
-func planDate(s string) (any, error) {
+// PlanDate legge la data prevista (AAAA-MM-GG); vuota è nil.
+func PlanDate(s string) (any, error) {
 	d := strings.TrimSpace(s)
 	if d == "" {
 		return nil, nil
@@ -497,7 +497,7 @@ func planDate(s string) (any, error) {
 	return t.Format(time.DateOnly), nil
 }
 
-func planNote(s string) (string, error) {
+func PlanNote(s string) (string, error) {
 	note := strings.TrimSpace(s)
 	if len([]rune(note)) > 2000 {
 		return "", engine.TooLong("note", 2000, "la nota è troppo lunga (al massimo 2000 caratteri)")
@@ -505,12 +505,12 @@ func planNote(s string) (string, error) {
 	return note, nil
 }
 
-// planChangeOf trova o crea il change del piano e gli collega la richiesta. Con la sola richiesta il
+// PlanChangeOf trova o crea il change del piano e gli collega la richiesta. Con la sola richiesta il
 // numero è la sua chiave; senza né l'uno né l'altra è vuoto.
-func (s *Service) planChangeOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, change, request, appID string, st Settings) (id, number string, err error) {
+func (s *Service) PlanChangeOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, change, request, appID string, st Settings) (id, number string, err error) {
 	var reqID, reqKey string
 	if ref := strings.TrimSpace(request); ref != "" {
-		if reqID, err = requestByRef(ctx, tx, ref); err != nil {
+		if reqID, err = RequestByRef(ctx, tx, ref); err != nil {
 			return "", "", err
 		}
 		if reqID == "" {
@@ -534,20 +534,20 @@ func (s *Service) planChangeOf(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		change = cur
 	}
-	number = normChange(change)
+	number = NormChange(change)
 	if number == "" {
 		number = reqKey
 	}
 	if number == "" {
 		return "", "", nil
 	}
-	id, linked, err := s.ensureChange(ctx, tx, actor, number, "", nil, st)
+	id, linked, err := s.EnsureChange(ctx, tx, actor, number, "", nil, st)
 	if err != nil {
 		return "", "", err
 	}
 	// Il change nato dal piano non resta senza nessuno: chi pianifica lo porta avanti, il responsabile
 	// dell'applicazione si copia dall'applicazione.
-	if err := s.eng.Emit(context.WithValue(ctx, plannedKey{}, PlannedBy{Actor: actor, AppID: appID}), tx, EventChangePlanned, id); err != nil {
+	if err := s.Eng.Emit(context.WithValue(ctx, plannedKey{}, PlannedBy{Actor: actor, AppID: appID}), tx, EventChangePlanned, id); err != nil {
 		return "", "", err
 	}
 	switch {
@@ -555,7 +555,7 @@ func (s *Service) planChangeOf(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if err := plansql.New(tx).LinkChangeRequestManual(ctx, plansql.LinkChangeRequestManualParams{ID: id, RequestElementID: &reqID}); err != nil {
 			return "", "", err
 		}
-		if err := planOpsAudit(ctx, tx, actor, "devsecops.change.link", "change", id, changeLinkPayload{Request: reqID, By: "manual"}); err != nil {
+		if err := PlanOpsAudit(ctx, tx, actor, "devsecops.change.link", "change", id, changeLinkPayload{Request: reqID, By: "manual"}); err != nil {
 			return "", "", err
 		}
 	case reqID != "" && linked != reqID:
@@ -565,18 +565,18 @@ func (s *Service) planChangeOf(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return id, number, nil
 }
 
-// newPlan è un piano da aprire, con i riferimenti già risolti.
-type newPlan struct {
-	version, app, space, service, env, note string
-	change, number                          string // id e numero del change
-	asset                                   string // il rilascio dell'asset di cui fa parte
-	plannedFor                              any
-	winStart, winEnd                        any // la finestra (time.Time) o nil
+// NewPlan è un piano da aprire, con i riferimenti già risolti.
+type NewPlan struct {
+	Version, App, Space, Service, Env, Note string
+	Change, Number                          string // id e numero del change
+	Asset                                   string // il rilascio dell'asset di cui fa parte
+	PlannedFor                              any
+	WinStart, WinEnd                        any // la finestra (time.Time) o nil
 }
 
 // plannedForText è la data prevista (AAAA-MM-GG) o nil, come la restituisce planDate.
-func (p newPlan) plannedForText() *string {
-	d, ok := p.plannedFor.(string)
+func (p NewPlan) plannedForText() *string {
+	d, ok := p.PlannedFor.(string)
 	if !ok {
 		return nil
 	}
@@ -584,7 +584,7 @@ func (p newPlan) plannedForText() *string {
 }
 
 // windowTime è un estremo della finestra (time.Time) o nil, come lo restituisce planWindow.
-func (newPlan) windowTime(v any) *time.Time {
+func (NewPlan) windowTime(v any) *time.Time {
 	t, ok := v.(time.Time)
 	if !ok {
 		return nil
@@ -592,36 +592,36 @@ func (newPlan) windowTime(v any) *time.Time {
 	return &t
 }
 
-// openPlan apre il piano e lo aggancia subito se la pipeline ha già dichiarato quella versione.
-func (s *Service) openPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, p newPlan) (string, error) {
+// OpenPlan apre il piano e lo aggancia subito se la pipeline ha già dichiarato quella versione.
+func (s *Service) OpenPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, p NewPlan) (string, error) {
 	q := plansql.New(tx)
-	dup, err := q.PlanDuplicate(ctx, plansql.PlanDuplicateParams{Version: p.version, Environment: p.env, Application: p.app, Space: p.space, Service: p.service})
+	dup, err := q.PlanDuplicate(ctx, plansql.PlanDuplicateParams{Version: p.Version, Environment: p.Env, Application: p.App, Space: p.Space, Service: p.Service})
 	if err != nil {
 		return "", err
 	}
 	if dup {
-		return "", engine.InvalidParams("validation.devsecops.plan_duplicate", "version", map[string]any{"version": p.version, "environment": p.env},
-			"c'è già un rilascio pianificato %s in %s", p.version, p.env)
+		return "", engine.InvalidParams("validation.devsecops.plan_duplicate", "version", map[string]any{"version": p.Version, "environment": p.Env},
+			"c'è già un rilascio pianificato %s in %s", p.Version, p.Env)
 	}
 	id := db.NewID()
-	plannedFor, winStart, winEnd := p.plannedForText(), p.windowTime(p.winStart), p.windowTime(p.winEnd)
-	if err := q.InsertReleasePlan(ctx, plansql.InsertReleasePlanParams{ID: id, Version: p.version,
-		ApplicationID: sqlval.OptionalString(strings.TrimSpace(p.app)), SpaceID: sqlval.OptionalString(strings.TrimSpace(p.space)),
-		ServiceID: sqlval.OptionalString(strings.TrimSpace(p.service)), Environment: &p.env, ChangeID: sqlval.OptionalString(strings.TrimSpace(p.change)),
-		PlannedFor: plannedFor, Note: p.note, CreatedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)),
-		AssetReleaseID: sqlval.OptionalString(strings.TrimSpace(p.asset)), WindowStart: winStart, WindowEnd: winEnd}); err != nil {
+	plannedFor, winStart, winEnd := p.plannedForText(), p.windowTime(p.WinStart), p.windowTime(p.WinEnd)
+	if err := q.InsertReleasePlan(ctx, plansql.InsertReleasePlanParams{ID: id, Version: p.Version,
+		ApplicationID: sqlval.OptionalString(strings.TrimSpace(p.App)), SpaceID: sqlval.OptionalString(strings.TrimSpace(p.Space)),
+		ServiceID: sqlval.OptionalString(strings.TrimSpace(p.Service)), Environment: &p.Env, ChangeID: sqlval.OptionalString(strings.TrimSpace(p.Change)),
+		PlannedFor: plannedFor, Note: p.Note, CreatedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)),
+		AssetReleaseID: sqlval.OptionalString(strings.TrimSpace(p.Asset)), WindowStart: winStart, WindowEnd: winEnd}); err != nil {
 		return "", err
 	}
-	if err := planOpsAudit(ctx, tx, actor, "devsecops.release_plan.create", "release_plan", id, releasePlanCreatedPayload{Version: p.version,
-		Application: p.app, Space: p.space, Service: p.service, Environment: p.env, Change: p.number, AssetRelease: p.asset, PlannedFor: plannedFor}); err != nil {
+	if err := PlanOpsAudit(ctx, tx, actor, "devsecops.release_plan.create", "release_plan", id, ReleasePlanCreatedPayload{Version: p.Version,
+		Application: p.App, Space: p.Space, Service: p.Service, Environment: p.Env, Change: p.Number, AssetRelease: p.Asset, PlannedFor: plannedFor}); err != nil {
 		return "", err
 	}
-	return id, s.attachDeclared(ctx, tx, actor, id)
+	return id, s.AttachDeclared(ctx, tx, actor, id)
 }
 
-// attachDeclared aggancia il piano alla versione già dichiarata dalla pipeline, se c'è. Nel rilascio di un asset il
+// AttachDeclared aggancia il piano alla versione già dichiarata dalla pipeline, se c'è. Nel rilascio di un asset il
 // change è di tutte le applicazioni: non basta a dire che la versione è di questa.
-func (s *Service) attachDeclared(ctx context.Context, tx pgx.Tx, actor engine.Actor, planID string) error {
+func (s *Service) AttachDeclared(ctx context.Context, tx pgx.Tx, actor engine.Actor, planID string) error {
 	relID, err := plansql.New(tx).DeclaredRelease(ctx, planID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -629,13 +629,13 @@ func (s *Service) attachDeclared(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return err
 	}
-	return s.attachPlan(ctx, tx, actor, planID, relID)
+	return s.AttachPlan(ctx, tx, actor, planID, relID)
 }
 
-// matchPlan aggancia al rilascio appena ricevuto dalla pipeline il rilascio pianificato con la
+// MatchPlan aggancia al rilascio appena ricevuto dalla pipeline il rilascio pianificato con la
 // stessa versione e lo stesso ambiente (o senza ambiente, da una parte o dall'altra), per lo stesso servizio, la stessa
 // applicazione o lo stesso change. Se il rilascio ha già un piano, ne riallinea solo il change.
-func (s *Service) matchPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, releaseID string) error {
+func (s *Service) MatchPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, releaseID string) error {
 	q := plansql.New(tx)
 	planID, err := q.PlanOfRelease(ctx, &releaseID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -649,20 +649,20 @@ func (s *Service) matchPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if err != nil {
 			return err
 		}
-		return s.attachPlan(ctx, tx, actor, planID, releaseID)
+		return s.AttachPlan(ctx, tx, actor, planID, releaseID)
 	}
 	return planChange(ctx, tx, planID, releaseID)
 }
 
-// attachPlan aggancia il piano al rilascio della pipeline.
-func (s *Service) attachPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, planID, releaseID string) error {
+// AttachPlan aggancia il piano al rilascio della pipeline.
+func (s *Service) AttachPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, planID, releaseID string) error {
 	if err := plansql.New(tx).AttachPlan(ctx, plansql.AttachPlanParams{ID: planID, ReleaseID: &releaseID}); err != nil {
 		return err
 	}
 	if err := planChange(ctx, tx, planID, releaseID); err != nil {
 		return err
 	}
-	return planOpsAudit(ctx, tx, actor, "devsecops.release_plan.attach", "release_plan", planID, releasePlanAttachedPayload{Release: releaseID})
+	return PlanOpsAudit(ctx, tx, actor, "devsecops.release_plan.attach", "release_plan", planID, releasePlanAttachedPayload{Release: releaseID})
 }
 
 // planChange: se la pipeline non ha dichiarato il change, il rilascio prende quello del piano.
@@ -670,9 +670,9 @@ func planChange(ctx context.Context, tx pgx.Tx, planID, releaseID string) error 
 	return plansql.New(tx).PlanChangeToRelease(ctx, plansql.PlanChangeToReleaseParams{PlanID: planID, ReleaseID: releaseID})
 }
 
-// plannedChange è il change del rilascio pianificato per l'applicazione (o uno dei servizi), la
+// PlannedChange è il change del rilascio pianificato per l'applicazione (o uno dei servizi), la
 // versione e l'ambiente: il gate lo usa quando la pipeline non dichiara né change né richiesta.
-func plannedChange(ctx context.Context, tx pgx.Tx, appID string, svcIDs []string, version, env string) (string, error) {
+func PlannedChange(ctx context.Context, tx pgx.Tx, appID string, svcIDs []string, version, env string) (string, error) {
 	if version == "" {
 		return "", nil
 	}
@@ -706,7 +706,7 @@ func (s *Service) CancelPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if status != "planned" {
 		return nil, engine.InvalidCode("validation.devsecops.plan_not_open", "status", "il rilascio non è più pianificato: è già arrivato dalla pipeline o è stato annullato")
 	}
-	if err := cancelPlan(ctx, tx, actor, id, clip(reason, 1000)); err != nil {
+	if err := CancelPlan(ctx, tx, actor, id, Clip(reason, 1000)); err != nil {
 		return nil, err
 	}
 	// Tolto dal rilascio di un asset: resta scritto che è fuori di proposito.
@@ -716,11 +716,11 @@ func (s *Service) CancelPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return s.ReleaseDetailOf(ctx, tx, actor, id)
 }
 
-func cancelPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, reason string) error {
+func CancelPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, reason string) error {
 	if err := plansql.New(tx).CancelPlan(ctx, plansql.CancelPlanParams{ID: id, CancelledBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)), Reason: &reason}); err != nil {
 		return err
 	}
-	return planOpsAudit(ctx, tx, actor, "devsecops.release_plan.cancel", "release_plan", id, releasePlanCancelledPayload{Reason: reason})
+	return PlanOpsAudit(ctx, tx, actor, "devsecops.release_plan.cancel", "release_plan", id, releasePlanCancelledPayload{Reason: reason})
 }
 
 // ---------------------------------------------------------------------------
@@ -736,9 +736,9 @@ type ManualLink struct {
 	Reason   string    `json:"reason"`
 }
 
-// manualItems: gli elementi collegati a mano (non tolti) al rilascio della pipeline (e al suo
+// ManualItems: gli elementi collegati a mano (non tolti) al rilascio della pipeline (e al suo
 // piano) o al rilascio pianificato.
-func manualItems(ctx context.Context, tx pgx.Tx, releaseID, planID string) ([]ReleaseItem, error) {
+func ManualItems(ctx context.Context, tx pgx.Tx, releaseID, planID string) ([]ReleaseItem, error) {
 	rows, err := plansql.New(tx).ManualItems(ctx, plansql.ManualItemsParams{ReleaseID: releaseID, PlanID: planID})
 	if err != nil {
 		return nil, err
@@ -747,7 +747,7 @@ func manualItems(ctx context.Context, tx pgx.Tx, releaseID, planID string) ([]Re
 	for _, r := range rows {
 		m := ManualLink{ID: r.LinkID, By: r.AddedBy, At: r.AddedAt.UTC(), Reason: r.Reason, Planned: r.Planned, Baseline: r.Baseline}
 		out = append(out, ReleaseItem{ID: r.ID, Key: r.Ref, Title: r.Title, Type: r.TypeKey, TypeName: r.TypeName, State: r.State,
-			StateCategory: r.StateCategory, Manual: &m, Group: noteGroup(r.TypeKey)})
+			StateCategory: r.StateCategory, Manual: &m, Group: NoteGroup(r.TypeKey)})
 	}
 	return out, nil
 }
@@ -776,7 +776,7 @@ func (s *Service) AddReleaseItem(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if strings.TrimSpace(in.Element) == "" {
 		return nil, engine.Required("element", "scegli l'elemento da aggiungere")
 	}
-	el, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(in.Element))
+	el, err := s.Eng.Get(ctx, tx, actor, strings.TrimSpace(in.Element))
 	if errors.Is(err, engine.ErrNotFound) {
 		return nil, engine.NotFound("element", "element", "elemento inesistente: %s", in.Element)
 	}
@@ -790,11 +790,11 @@ func (s *Service) AddReleaseItem(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := q.LockPlan(ctx, target); err != nil {
 		return nil, err
 	}
-	releaseID, planID, err := itemTarget(ctx, tx, target)
+	releaseID, planID, err := ItemTarget(ctx, tx, target)
 	if err != nil {
 		return nil, err
 	}
-	if err := lock(ctx, tx, "dso/items/"+releaseID+planID); err != nil {
+	if err := Lock(ctx, tx, "dso/items/"+releaseID+planID); err != nil {
 		return nil, err
 	}
 	dup, err := q.ManualItemDuplicate(ctx, plansql.ManualItemDuplicateParams{ElementID: el.ID, ReleaseID: releaseID, PlanID: planID})
@@ -811,16 +811,16 @@ func (s *Service) AddReleaseItem(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		AddedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID))}); err != nil {
 		return nil, err
 	}
-	if err := planOpsAudit(ctx, tx, actor, "devsecops.release_item.add", "release_item", id, releaseItemAddedPayload{Release: releaseID, Plan: planID,
+	if err := PlanOpsAudit(ctx, tx, actor, "devsecops.release_item.add", "release_item", id, ReleaseItemAddedPayload{Release: releaseID, Plan: planID,
 		Element: el.ID, Key: el.Key, Reason: reason}); err != nil {
 		return nil, err
 	}
 	return s.ReleaseDetailOf(ctx, tx, actor, target)
 }
 
-// itemTarget: il rilascio della pipeline o il piano a cui collegare. Un piano già agganciato
+// ItemTarget: il rilascio della pipeline o il piano a cui collegare. Un piano già agganciato
 // passa al suo rilascio; un piano annullato non riceve elementi.
-func itemTarget(ctx context.Context, tx pgx.Tx, target string) (releaseID, planID string, err error) {
+func ItemTarget(ctx context.Context, tx pgx.Tx, target string) (releaseID, planID string, err error) {
 	q := plansql.New(tx)
 	ok, err := q.ReleaseExists(ctx, target)
 	if err != nil {
@@ -863,7 +863,7 @@ func (s *Service) RemoveReleaseItem(ctx context.Context, tx pgx.Tx, actor engine
 	if err := q.LockPlanOfItem(ctx, id); err != nil {
 		return nil, err
 	}
-	removed, err := q.RemoveManualItem(ctx, plansql.RemoveManualItemParams{ID: id, RemovedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)), Reason: sqlval.OptionalString(clip(reason, 1000))})
+	removed, err := q.RemoveManualItem(ctx, plansql.RemoveManualItemParams{ID: id, RemovedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)), Reason: sqlval.OptionalString(Clip(reason, 1000))})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -871,8 +871,8 @@ func (s *Service) RemoveReleaseItem(ctx context.Context, tx pgx.Tx, actor engine
 		return nil, err
 	}
 	rel, planID := removed.ReleaseID, removed.PlanID
-	if err := planOpsAudit(ctx, tx, actor, "devsecops.release_item.remove", "release_item", id, releaseItemRemovedPayload{Release: sqlval.Deref(rel),
-		Plan: sqlval.Deref(planID), Element: removed.ElementID, Reason: clip(reason, 1000)}); err != nil {
+	if err := PlanOpsAudit(ctx, tx, actor, "devsecops.release_item.remove", "release_item", id, ReleaseItemRemovedPayload{Release: sqlval.Deref(rel),
+		Plan: sqlval.Deref(planID), Element: removed.ElementID, Reason: Clip(reason, 1000)}); err != nil {
 		return nil, err
 	}
 	target := sqlval.Deref(rel)
@@ -897,7 +897,7 @@ type changeRevokedPayload struct {
 	Reason string `json:"reason"`
 }
 
-type blackoutPayload struct {
+type BlackoutPayload struct {
 	From         string   `json:"from"`
 	To           string   `json:"to"`
 	Label        string   `json:"label"`
@@ -913,7 +913,7 @@ type changeLinkPayload struct {
 	By      string `json:"by"`
 }
 
-type releasePlanCreatedPayload struct {
+type ReleasePlanCreatedPayload struct {
 	Version      string  `json:"version"`
 	Application  string  `json:"application"`
 	Space        string  `json:"space"`
@@ -932,7 +932,7 @@ type releasePlanCancelledPayload struct {
 	Reason string `json:"reason"`
 }
 
-type releaseItemAddedPayload struct {
+type ReleaseItemAddedPayload struct {
 	Release string `json:"release"`
 	Plan    string `json:"plan"`
 	Element string `json:"element"`
@@ -940,15 +940,15 @@ type releaseItemAddedPayload struct {
 	Reason  string `json:"reason"`
 }
 
-type releaseItemRemovedPayload struct {
+type ReleaseItemRemovedPayload struct {
 	Release string `json:"release"`
 	Plan    string `json:"plan"`
 	Element string `json:"element"`
 	Reason  string `json:"reason"`
 }
 
-// planOpsAudit scrive nel registro un'azione con i dati tipizzati.
-func planOpsAudit(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entityType, id string, payload any) error {
+// PlanOpsAudit scrive nel registro un'azione con i dati tipizzati.
+func PlanOpsAudit(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entityType, id string, payload any) error {
 	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }

@@ -20,8 +20,8 @@ import (
 //
 // Le vulnerabilità si confrontano per CVE e pacchetto, e contano le critiche e le alte non ancora decise.
 
-// boardService è un servizio con tutto ciò che Regia sa di lui adesso.
-type boardService struct {
+// BoardService è un servizio con tutto ciò che Regia sa di lui adesso.
+type BoardService struct {
 	ID, Name             string
 	Provider, Repository string
 	AppID, AppRef, App   *string
@@ -30,15 +30,15 @@ type boardService struct {
 	Supplier             *string
 	Stages               []contract.Stage
 
-	Running    []boardRun     // per ambiente, nell'ordine del percorso; senza ignorati e temporanei
+	Running    []BoardRun     // per ambiente, nell'ordine del percorso; senza ignorati e temporanei
 	Waiting    []boardWaiting // approvate e non ancora installate
-	Candidates []boardVersion // proposte o approvate, non ancora pubblicate
-	Releases   []boardVersion // pubblicate, dalla più recente (al massimo maxBoardReleases)
+	Candidates []BoardVersion // proposte o approvate, non ancora pubblicate
+	Releases   []BoardVersion // pubblicate, dalla più recente (al massimo maxBoardReleases)
 	Branches   []boardBranch
 	Updates    []DependencyUpdate
 
-	scans       map[string]*boardScan // per versione minuscola
-	branchScans map[string]*boardScan // per ramo
+	scans       map[string]*BoardScan // per versione minuscola
+	branchScans map[string]*BoardScan // per ramo
 	lastScanned string                // l'ultima versione analizzata senza dire il ramo
 	anyRun      bool                  // almeno un controllo ricevuto negli ultimi 90 giorni
 	Unreleased  int                   // commit del ramo principale dopo l'ultima versione pubblicata
@@ -46,7 +46,7 @@ type boardService struct {
 	LastCommit  *time.Time
 }
 
-type boardRun struct {
+type BoardRun struct {
 	Digest     string
 	ReleaseID  string
 	EnvID, Env string
@@ -68,8 +68,8 @@ type boardWaiting struct {
 	ExternalRef string
 }
 
-// boardVersion è una versione candidata o pubblicata.
-type boardVersion struct {
+// BoardVersion è una versione candidata o pubblicata.
+type BoardVersion struct {
 	Digest     string
 	ID         string // id del rilascio; vuoto per una candidata
 	Version    string
@@ -90,7 +90,7 @@ type boardVersion struct {
 	Previous     string // la versione che c'era in produzione prima
 }
 
-type boardScan struct {
+type BoardScan struct {
 	At             time.Time
 	Critical, High int
 	KEV            int
@@ -115,10 +115,10 @@ const (
 	activeRunHours   = 6 // dopo, una pipeline mai conclusa non è più «in corso»
 )
 
-// prod è l'installazione di produzione da usare come riferimento: quella più indietro tra le produzioni, cioè
+// Prod è l'installazione di produzione da usare come riferimento: quella più indietro tra le produzioni, cioè
 // la più vecchia, perché è lì che un problema resta più a lungo.
-func (b *boardService) prod() *boardRun {
-	var out *boardRun
+func (b *BoardService) Prod() *BoardRun {
+	var out *BoardRun
 	for i := range b.Running {
 		r := &b.Running[i]
 		if r.Production && (out == nil || r.Since.Before(out.Since)) {
@@ -128,32 +128,32 @@ func (b *boardService) prod() *boardRun {
 	return out
 }
 
-func (b *boardService) scan(version string) *boardScan { return b.scans[strings.ToLower(version)] }
+func (b *BoardService) Scan(version string) *BoardScan { return b.scans[strings.ToLower(version)] }
 
-// lastRelease è l'ultima versione pubblicata, se c'è.
-func (b *boardService) lastRelease() *boardVersion {
+// LastRelease è l'ultima versione pubblicata, se c'è.
+func (b *BoardService) LastRelease() *BoardVersion {
 	if len(b.Releases) == 0 {
 		return nil
 	}
 	return &b.Releases[0]
 }
 
-// reference è la versione con cui si confronta il ramo principale: quella in produzione, altrimenti la più
+// Reference è la versione con cui si confronta il ramo principale: quella in produzione, altrimenti la più
 // avanti che gira, altrimenti l'ultima pubblicata.
-func (b *boardService) reference() (kind, version string) {
-	if p := b.prod(); p != nil {
+func (b *BoardService) Reference() (kind, version string) {
+	if p := b.Prod(); p != nil {
 		return "production", p.Version
 	}
 	if n := len(b.Running); n > 0 {
 		return "environment", b.Running[n-1].Version
 	}
-	if r := b.lastRelease(); r != nil {
+	if r := b.LastRelease(); r != nil {
 		return "published", r.Version
 	}
 	return "", ""
 }
 
-func (b *boardService) defaultBranch() *boardBranch {
+func (b *BoardService) defaultBranch() *boardBranch {
 	for i := range b.Branches {
 		if b.Branches[i].Default {
 			return &b.Branches[i]
@@ -169,9 +169,9 @@ func (b *boardService) defaultBranch() *boardBranch {
 	return nil
 }
 
-// unmerged è il ramo, diverso dal principale, da cui viene un commit uscito e che al principale non è mai
+// Unmerged è il ramo, diverso dal principale, da cui viene un commit uscito e che al principale non è mai
 // tornato: di solito una correzione urgente. Non vale per i rami che alimentano un ambiente.
-func (b *boardService) unmerged(commit string) *boardBranch {
+func (b *BoardService) Unmerged(commit string) *boardBranch {
 	if len(commit) < 7 {
 		return nil
 	}
@@ -190,7 +190,7 @@ func (b *boardService) unmerged(commit string) *boardBranch {
 }
 
 // onTrial: la versione gira solo fuori dalla produzione. Provare un ramo prima di unirlo è il giro normale.
-func (b *boardService) onTrial(version string) bool {
+func (b *BoardService) onTrial(version string) bool {
 	trial := false
 	for _, r := range b.Running {
 		if strings.EqualFold(r.Version, version) {
@@ -209,8 +209,8 @@ func sameCommit(a, b string) bool {
 	return n >= 7 && a[:n] == b[:n]
 }
 
-// diff conta le vulnerabilità che a ha e b no, e viceversa.
-func (a *boardScan) diff(b *boardScan) (added, fixed int) {
+// Diff conta le vulnerabilità che a ha e b no, e viceversa.
+func (a *BoardScan) Diff(b *BoardScan) (added, fixed int) {
 	for k := range a.keys {
 		if !b.keys[k] {
 			added++
@@ -224,30 +224,30 @@ func (a *boardScan) diff(b *boardScan) (added, fixed int) {
 	return added, fixed
 }
 
-// loadBoard legge i servizi del filtro, con gli stessi permessi della matrice degli ambienti.
-func (s *Service) loadBoard(ctx context.Context, tx pgx.Tx, member string, fl MatrixFilter) ([]*boardService, bool, error) {
-	return s.loadServiceBoard(ctx, tx, member, fl, nil)
+// LoadBoard legge i servizi del filtro, con gli stessi permessi della matrice degli ambienti.
+func (s *Service) LoadBoard(ctx context.Context, tx pgx.Tx, member string, fl MatrixFilter) ([]*BoardService, bool, error) {
+	return s.LoadServiceBoard(ctx, tx, member, fl, nil)
 }
 
-func (s *Service) loadServiceBoard(ctx context.Context, tx pgx.Tx, member string, fl MatrixFilter, services []string) ([]*boardService, bool, error) {
+func (s *Service) LoadServiceBoard(ctx context.Context, tx pgx.Tx, member string, fl MatrixFilter, services []string) ([]*BoardService, bool, error) {
 	var args []any
-	scope := envServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, member, fl.Q, &args)
-	if fl.applicationReleases {
+	scope := EnvServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, member, fl.Q, &args)
+	if fl.ApplicationReleases {
 		scope += " and sv.id in (select id from application_release_services)"
 	}
 	if services != nil {
 		args = append(args, services)
-		scope = "(" + scope + ") and sv.id=any($" + itoa(len(args)) + "::uuid[])"
+		scope = "(" + scope + ") and sv.id=any($" + Itoa(len(args)) + "::uuid[])"
 	}
 	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) si compone a runtime.
 	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, coalesce(sv.provider, ''), coalesce(sv.repository, ''), ae.id::text, ae.ref, ae.title, coalesce(a.origin, 'internal'),
-			t.id::text, t.name, (select sp.name from app_suppliers(ae.id) sp order by sp.valid_from desc limit 1), sv.stages`+envServiceFrom+`
+			t.id::text, t.name, (select sp.name from app_suppliers(ae.id) sp order by sp.valid_from desc limit 1), sv.stages`+EnvServiceFrom+`
 		where `+scope+` order by lower(ae.title) nulls last, lower(sv.name),sv.id`, args...)
 	if err != nil {
 		return nil, false, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (*boardService, error) {
-		b := &boardService{scans: map[string]*boardScan{}, branchScans: map[string]*boardScan{}}
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (*BoardService, error) {
+		b := &BoardService{scans: map[string]*BoardScan{}, branchScans: map[string]*BoardScan{}}
 		var stages []byte
 		err := r.Scan(&b.ID, &b.Name, &b.Provider, &b.Repository, &b.AppID, &b.AppRef, &b.App, &b.Origin, &b.TeamID, &b.Team, &b.Supplier, &stages)
 		_ = json.Unmarshal(stages, &b.Stages)
@@ -268,20 +268,20 @@ func (s *Service) loadServiceBoard(ctx context.Context, tx pgx.Tx, member string
 	return out, false, nil
 }
 
-func (s *Service) hydrateBoard(ctx context.Context, tx pgx.Tx, out []*boardService) error {
-	by := make(map[string]*boardService, len(out))
+func (s *Service) hydrateBoard(ctx context.Context, tx pgx.Tx, out []*BoardService) error {
+	by := make(map[string]*BoardService, len(out))
 	ids := make([]string, len(out))
 	for i, b := range out {
 		by[b.ID], ids[i] = b, b.ID
 	}
-	for _, f := range []func(context.Context, pgx.Tx, map[string]*boardService, []string) error{
+	for _, f := range []func(context.Context, pgx.Tx, map[string]*BoardService, []string) error{
 		boardRunning, boardWaitingRows, boardCandidates, boardReleases, boardBranches, s.boardPipelines, boardCommits, boardScans,
 	} {
 		if err := f(ctx, tx, by, ids); err != nil {
 			return err
 		}
 	}
-	ups, err := s.openUpdates(ctx, tx, ids)
+	ups, err := s.OpenUpdates(ctx, tx, ids)
 	if err != nil {
 		return err
 	}
@@ -291,7 +291,7 @@ func (s *Service) hydrateBoard(ctx context.Context, tx pgx.Tx, out []*boardServi
 	return nil
 }
 
-func boardRunning(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {
+func boardRunning(ctx context.Context, tx pgx.Tx, by map[string]*BoardService, ids []string) error {
 	rows, err := devboardsql.New(tx).BoardRunning(ctx, ids)
 	if err != nil {
 		return err
@@ -303,7 +303,7 @@ func boardRunning(ctx context.Context, tx pgx.Tx, by map[string]*boardService, i
 	return nil
 }
 
-func boardWaitingRows(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {
+func boardWaitingRows(ctx context.Context, tx pgx.Tx, by map[string]*BoardService, ids []string) error {
 	rows, err := devboardsql.New(tx).BoardWaiting(ctx, ids)
 	if err != nil {
 		return err
@@ -314,7 +314,7 @@ func boardWaitingRows(ctx context.Context, tx pgx.Tx, by map[string]*boardServic
 	return nil
 }
 
-func boardCandidates(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {
+func boardCandidates(ctx context.Context, tx pgx.Tx, by map[string]*BoardService, ids []string) error {
 	rows, err := devboardsql.New(tx).BoardCandidates(ctx, ids)
 	if err != nil {
 		return err
@@ -327,7 +327,7 @@ func boardCandidates(ctx context.Context, tx pgx.Tx, by map[string]*boardService
 
 // boardReleases legge le ultime versioni pubblicate: una riga per versione anche se il rilascio è stato
 // dichiarato in più ambienti, con l'arrivo in produzione e ciò che c'era prima.
-func boardReleases(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {
+func boardReleases(ctx context.Context, tx pgx.Tx, by map[string]*BoardService, ids []string) error {
 	rows, err := devboardsql.New(tx).BoardReleases(ctx, devboardsql.BoardReleasesParams{Services: ids, MaxReleases: maxBoardReleases})
 	if err != nil {
 		return err
@@ -338,8 +338,8 @@ func boardReleases(ctx context.Context, tx pgx.Tx, by map[string]*boardService, 
 	return nil
 }
 
-func boardBranches(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {
-	durable, err := durableBranches(ctx, tx)
+func boardBranches(ctx context.Context, tx pgx.Tx, by map[string]*BoardService, ids []string) error {
+	durable, err := DurableBranches(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -350,7 +350,7 @@ func boardBranches(ctx context.Context, tx pgx.Tx, by map[string]*boardService, 
 	}
 	for _, r := range rows {
 		b := boardBranchOf(r)
-		b.Durable = branchIsDurable(durable, b.Ref)
+		b.Durable = BranchIsDurable(durable, b.Ref)
 		b.Pipeline = Pipeline{State: PipelineNone, Stages: []PipelineStage{}}
 		by[r.ServiceID].Branches = append(by[r.ServiceID].Branches, b)
 	}
@@ -438,7 +438,7 @@ func pipelineOf(state string, checks []contract.CheckResult, at time.Time, url s
 }
 
 // boardPipelines assegna a ogni ramo l'ultima esecuzione: le esecuzioni diverse sullo stesso commit si sommano.
-func (s *Service) boardPipelines(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {
+func (s *Service) boardPipelines(ctx context.Context, tx pgx.Tx, by map[string]*BoardService, ids []string) error {
 	q := devboardsql.New(tx)
 	last, err := q.BoardLastRuns(ctx, ids)
 	if err != nil {
@@ -455,7 +455,7 @@ func (s *Service) boardPipelines(ctx context.Context, tx pgx.Tx, by map[string]*
 		}
 		runs[r.ServiceID+"|"+r.Ref] = pipelineOf(state, slices.Concat(groups...), r.At.UTC(), r.Url)
 	}
-	active, err := q.BoardActiveRuns(ctx, devboardsql.BoardActiveRunsParams{Services: ids, Since: s.now().Add(-activeRunHours * time.Hour)})
+	active, err := q.BoardActiveRuns(ctx, devboardsql.BoardActiveRunsParams{Services: ids, Since: s.NowUTC().Add(-activeRunHours * time.Hour)})
 	if err != nil {
 		return err
 	}
@@ -478,7 +478,7 @@ func (s *Service) boardPipelines(ctx context.Context, tx pgx.Tx, by map[string]*
 
 // boardCommits conta i commit del ramo principale dopo l'ultima versione pubblicata, e dopo l'ultima uscita: chi
 // installa a ogni commit spesso non pubblica rilasci, e i suoi commit sono usciti lo stesso.
-func boardCommits(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {
+func boardCommits(ctx context.Context, tx pgx.Tx, by map[string]*BoardService, ids []string) error {
 	rows, err := devboardsql.New(tx).BoardCommitCounts(ctx, ids)
 	if err != nil {
 		return err
@@ -490,14 +490,14 @@ func boardCommits(ctx context.Context, tx pgx.Tx, by map[string]*boardService, i
 	return nil
 }
 
-var scanAgg = `max(rep.scanned_at), ` + countSev("critical", "") + `, ` + countSev("high", "") + `, ` + countVulns("f.kev") + `,
-	coalesce(array_agg(distinct ` + vulnKey + `) filter (where f.severity in ('critical', 'high')), '{}')`
+var scanAgg = `max(rep.scanned_at), ` + CountSev("critical", "") + `, ` + CountSev("high", "") + `, ` + CountVulns("f.kev") + `,
+	coalesce(array_agg(distinct ` + VulnKey + `) filter (where f.severity in ('critical', 'high')), '{}')`
 
-const scanJoin = ` from rep left join vuln_report_findings l on l.report_id = rep.id left join findings f on f.id = l.finding_id and ` + envOpenCond
+const scanJoin = ` from rep left join vuln_report_findings l on l.report_id = rep.id left join findings f on f.id = l.finding_id and ` + EnvOpenCond
 
 // boardScans legge le vulnerabilità delle versioni che contano (quelle che girano, che aspettano e le ultime
 // pubblicate) e dei rami aperti.
-func boardScans(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {
+func boardScans(ctx context.Context, tx pgx.Tx, by map[string]*BoardService, ids []string) error {
 	var svcs, vers, bsvcs, refs []string
 	// Molte pipeline analizzano la versione e non dicono il ramo: serve per il ramo principale.
 	lastCommit := map[string]string{}
@@ -537,13 +537,13 @@ func boardScans(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids
 		}
 	}
 	// Testuale: le colonne di conteggio (scanAgg, scanJoin) usano countSev, countVulns e envOpenCond, composti a runtime.
-	read := func(q string, a, b []string, put func(sid, key string, sc *boardScan)) error {
+	read := func(q string, a, b []string, put func(sid, key string, sc *BoardScan)) error {
 		rows, err := tx.Query(ctx, q, a, b)
 		if err != nil {
 			return err
 		}
 		var sid, key string
-		var sc boardScan
+		var sc BoardScan
 		var keys []int64
 		_, err = pgx.ForEachRow(rows, []any{&sid, &key, &sc.At, &sc.Critical, &sc.High, &sc.KEV, &keys}, func() error {
 			x := sc
@@ -559,19 +559,19 @@ func boardScans(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids
 	if err := read(`with want as (select * from unnest($1::uuid[], $2::text[]) as w(sid, v)),
 		rep as (select distinct on (w.sid, w.v, r.scanner) w.sid, w.v, r.id, r.scanned_at from want w join vuln_reports r on r.service_id = w.sid and lower(r.version) = w.v
 			order by w.sid, w.v, r.scanner, r.scanned_at desc)
-		select rep.sid::text, rep.v, `+scanAgg+scanJoin+` group by 1, 2`, svcs, vers, func(sid, v string, sc *boardScan) { by[sid].scans[v] = sc }); err != nil {
+		select rep.sid::text, rep.v, `+scanAgg+scanJoin+` group by 1, 2`, svcs, vers, func(sid, v string, sc *BoardScan) { by[sid].scans[v] = sc }); err != nil {
 		return err
 	}
 	if err := read(`with want as (select * from unnest($1::uuid[], $2::text[]) as w(sid, v)),
 		rep as (select distinct on (w.sid, w.v, r.scanner) w.sid, w.v, r.id, r.scanned_at from want w
 			join vuln_reports r on r.service_id = w.sid and regexp_replace(r.branch, '^refs/heads/', '') = w.v
 			order by w.sid, w.v, r.scanner, r.scanned_at desc)
-		select rep.sid::text, rep.v, `+scanAgg+scanJoin+` group by 1, 2`, bsvcs, refs, func(sid, v string, sc *boardScan) { by[sid].branchScans[v] = sc }); err != nil {
+		select rep.sid::text, rep.v, `+scanAgg+scanJoin+` group by 1, 2`, bsvcs, refs, func(sid, v string, sc *BoardScan) { by[sid].branchScans[v] = sc }); err != nil {
 		return err
 	}
 	// Se l'ultima versione analizzata è proprio il commit del ramo principale, è l'analisi del ramo.
 	for id, b := range by {
-		d, sc := b.defaultBranch(), b.scan(b.lastScanned)
+		d, sc := b.defaultBranch(), b.Scan(b.lastScanned)
 		if d == nil || sc == nil || !sameCommit(d.Commit, b.commitOf(b.lastScanned, lastCommit[id])) {
 			continue
 		}
@@ -586,7 +586,7 @@ func boardScans(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids
 var versionCommit = regexp.MustCompile(`(?i)(?:^git-|-g)([0-9a-f]{7,40})$`)
 
 // commitOf è il commit di una versione: detto dall'analisi, scritto nel nome, o quello del rilascio.
-func (b *boardService) commitOf(version, reported string) string {
+func (b *BoardService) commitOf(version, reported string) string {
 	if reported != "" {
 		return reported
 	}
@@ -608,8 +608,8 @@ func boardChecks(raw []byte) []contract.CheckResult {
 	return out
 }
 
-func boardRunOf(r devboardsql.BoardRunningRow) boardRun {
-	return boardRun{EnvID: r.EnvironmentID, Env: r.Name, Production: r.IsProduction, Ordinal: r.Ordinal, Version: r.Version, Since: r.StartedAt,
+func boardRunOf(r devboardsql.BoardRunningRow) BoardRun {
+	return BoardRun{EnvID: r.EnvironmentID, Env: r.Name, Production: r.IsProduction, Ordinal: r.Ordinal, Version: r.Version, Since: r.StartedAt,
 		Commit: r.Commit, ReleaseID: r.ReleaseID, Digest: r.Digest}
 }
 
@@ -618,13 +618,13 @@ func boardWaitingOf(r devboardsql.BoardWaitingRow) boardWaiting {
 		Note: r.Note, ChangeID: r.ChangeID, ExternalRef: r.ExternalRef}
 }
 
-func boardCandidateOf(r devboardsql.BoardCandidatesRow) boardVersion {
-	return boardVersion{Version: r.Version, State: r.State, Commit: r.Commit, ChangeID: r.ChangeID, ApprovedBy: r.ApprovedBy, ApprovedAt: r.ApprovedAt,
+func boardCandidateOf(r devboardsql.BoardCandidatesRow) BoardVersion {
+	return BoardVersion{Version: r.Version, State: r.State, Commit: r.Commit, ChangeID: r.ChangeID, ApprovedBy: r.ApprovedBy, ApprovedAt: r.ApprovedAt,
 		PullReq: r.PullRequest, URL: r.Url, Checks: boardChecks(r.Checks), PlannedFor: r.PlannedFor, At: r.At}
 }
 
-func boardReleaseOf(r devboardsql.BoardReleasesRow) boardVersion {
-	return boardVersion{ID: r.ID, Version: r.Version, State: "published", Commit: r.Commit, ChangeID: sqlval.Deref(r.ChangeID), ApprovedBy: r.ApprovedBy,
+func boardReleaseOf(r devboardsql.BoardReleasesRow) BoardVersion {
+	return BoardVersion{ID: r.ID, Version: r.Version, State: "published", Commit: r.Commit, ChangeID: sqlval.Deref(r.ChangeID), ApprovedBy: r.ApprovedBy,
 		ApprovedAt: r.ApprovedAt, PullReq: r.PullRequest, URL: r.ReleaseUrl, Checks: boardChecks(r.Checks), PlannedFor: r.PlannedFor, At: r.ReleasedAt,
 		Arrived: r.ArrivedAt, ArrivedEnvs: r.ArrivedEnvs, Previous: r.Previous, RecordedEnvs: r.RecordedEnvs, Digest: r.Digest}
 }

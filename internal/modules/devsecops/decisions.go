@@ -88,11 +88,11 @@ func (s *Service) DecisionsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	board, _, err := s.loadBoard(ctx, tx, actor.MemberID, fl)
+	board, _, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
 	if err != nil {
 		return nil, err
 	}
-	groups, err := s.relGroups(ctx, tx, board)
+	groups, err := s.RelGroups(ctx, tx, board)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func (s *Service) DecisionsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	temps, err := s.temporaryEnvs(ctx, tx, board)
+	temps, err := s.TemporaryEnvs(ctx, tx, board)
 	if err != nil {
 		return nil, err
 	}
@@ -108,11 +108,11 @@ func (s *Service) DecisionsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	days, err := branchStaleDays(ctx, tx)
+	days, err := BranchStaleDays(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	now := s.now()
+	now := s.NowUTC()
 	out := &DecisionList{Items: []Decision{}, SoonDays: decisionSoonDays}
 	by := map[string][]Intervention{}
 	for _, it := range iv.Items {
@@ -130,7 +130,7 @@ func (s *Service) DecisionsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		for _, t := range temps {
 			if t.ServiceID == b.ID && t.Forgotten != "" {
 				at := t.LastAt
-				ds = append(ds, Decision{Code: "temporary", Name: t.Name, Days: daysSince(now, at), Since: &at, Action: "remove_environment", Panel: "environments", EnvID: t.ID, Branch: t.Branch})
+				ds = append(ds, Decision{Code: "temporary", Name: t.Name, Days: DaysSince(now, at), Since: &at, Action: "remove_environment", Panel: "environments", EnvID: t.ID, Branch: t.Branch})
 			}
 		}
 		for i := range ds {
@@ -186,10 +186,10 @@ func productKey(ref *string, service string) string {
 	return service
 }
 
-func productOf(b *boardService) string { return productKey(b.AppRef, b.ID) }
+func productOf(b *BoardService) string { return productKey(b.AppRef, b.ID) }
 
 // decisionsOf sono le cose da decidere di un servizio.
-func decisionsOf(b *boardService, now time.Time, staleDays int, ivs []Intervention, groups []RelGroup) []Decision {
+func decisionsOf(b *BoardService, now time.Time, staleDays int, ivs []Intervention, groups []RelGroup) []Decision {
 	out := []Decision{}
 	soon := now.AddDate(0, 0, decisionSoonDays)
 	isSoon := func(t *time.Time) bool { return t != nil && t.Before(soon) }
@@ -286,14 +286,14 @@ func decisionsOf(b *boardService, now time.Time, staleDays int, ivs []Interventi
 		if !w.Production {
 			continue
 		}
-		d := Decision{Code: "waiting", Version: w.Version, Env: w.Env, Name: w.Note, Days: daysSince(now, w.At), Since: &w.At, Panel: "environments"}
+		d := Decision{Code: "waiting", Version: w.Version, Env: w.Env, Name: w.Note, Days: DaysSince(now, w.At), Since: &w.At, Panel: "environments"}
 		for _, r := range b.Running {
 			if r.EnvID == w.EnvID {
 				d.Current = r.Version
-				if sc := b.scan(r.Version); sc != nil {
+				if sc := b.Scan(r.Version); sc != nil {
 					d.Critical, d.High = sc.Critical, sc.High
-					if n := b.scan(w.Version); n != nil {
-						_, d.N = n.diff(sc)
+					if n := b.Scan(w.Version); n != nil {
+						_, d.N = n.Diff(sc)
 					}
 				}
 			}
@@ -311,7 +311,7 @@ func decisionsOf(b *boardService, now time.Time, staleDays int, ivs []Interventi
 
 	// Rami.
 	var blocked, neverRan, ready []Attention
-	rows, _, _ := b.devBranches(now, staleDays)
+	rows, _, _ := b.DevBranches(now, staleDays)
 	for _, r := range rows {
 		a := r.Attention
 		if a == nil {
@@ -387,7 +387,7 @@ func decisionsOf(b *boardService, now time.Time, staleDays int, ivs []Interventi
 
 	// Ciò che gira e non è mai stato analizzato.
 	for _, r := range b.Running {
-		if b.scan(r.Version) == nil && (r.Production || len(b.Running) == 1) {
+		if b.Scan(r.Version) == nil && (r.Production || len(b.Running) == 1) {
 			out = append(out, Decision{Code: "never_scanned", Env: r.Env, Version: r.Version, Action: "rescan", Panel: "environments"})
 			break
 		}
@@ -424,8 +424,8 @@ type TemporaryEnv struct {
 	Forgotten string `json:"forgotten"`
 }
 
-func (s *Service) temporaryEnvs(ctx context.Context, tx pgx.Tx, board []*boardService) ([]TemporaryEnv, error) {
-	by := map[string]*boardService{}
+func (s *Service) TemporaryEnvs(ctx context.Context, tx pgx.Tx, board []*BoardService) ([]TemporaryEnv, error) {
+	by := map[string]*BoardService{}
 	ids := []string{}
 	for _, b := range board {
 		by[b.ID] = b
@@ -436,7 +436,7 @@ func (s *Service) temporaryEnvs(ctx context.Context, tx pgx.Tx, board []*boardSe
 		return nil, err
 	}
 	out := make([]TemporaryEnv, 0, len(rows))
-	now := s.now()
+	now := s.NowUTC()
 	for _, r := range rows {
 		b := by[r.ServiceID]
 		x := TemporaryEnv{ID: r.ID, Name: r.Name, ServiceID: r.ServiceID, Service: b.Name, AppRef: b.AppRef, Version: r.Version, Branch: r.Branch, BranchEnd: r.BranchState,

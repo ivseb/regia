@@ -15,7 +15,7 @@ import (
 // esempio un gate può dire «vuln_overdue: 0» prima di un rilascio, o una regola può aprire un
 // rischio se «vuln_exceptions» supera una soglia.
 
-func (s *Service) registerVuln(eng *engine.Service) {
+func (s *Service) RegisterVuln(eng *engine.Service) {
 	// Nel linguaggio di query: le applicazioni con vulnerabilità da correggere
 	// per data di scadenza, così «applicazioni con vulnerabilità scadute» è
 	// «tipo: application scadenza_vulnerabilità: <oggi». Indici: findings_work_idx (scadenza) e
@@ -25,7 +25,7 @@ func (s *Service) registerVuln(eng *engine.Service) {
 		Label: "Scadenza delle vulnerabilità da correggere (applicazioni): <oggi = scadute, -7g..+7g = in scadenza",
 		Kind:  "date", Types: []string{architecture.AppType},
 		Source: `select application_element_id as element_id, due_at as v from findings
-			where stage in ` + openStages + ` and due_at is not null and application_element_id is not null`,
+			where stage in ` + OpenStages + ` and due_at is not null and application_element_id is not null`,
 	})
 	eng.Facts(architecture.AppType, s.vulnAppFacts)
 	eng.Facts(architecture.RequestType, s.vulnRequestFacts)
@@ -43,9 +43,9 @@ func (s *Service) registerVuln(eng *engine.Service) {
 
 // Testuale: i conteggi per gravità e le fasi aperte sono frammenti condivisi (countVulns, openStages).
 var vulnFactsSQL = `
-	select ` + countVulns("f.due_at < $2") + `, ` + countVulns("f.due_at >= $2 and f.due_at < $2 + $3::int * interval '1 day'") + `,
+	select ` + CountVulns("f.due_at < $2") + `, ` + CountVulns("f.due_at >= $2 and f.due_at < $2 + $3::int * interval '1 day'") + `,
 	       (select count(*) from vuln_exceptions x where x.application_id = any($1::uuid[]) and x.status = 'approved' and x.until >= $2::date)
-	from findings f where f.application_element_id = any($1::uuid[]) and f.stage in ` + openStages + ` and f.due_at is not null`
+	from findings f where f.application_element_id = any($1::uuid[]) and f.stage in ` + OpenStages + ` and f.due_at is not null`
 
 func (s *Service) setVulnFacts(ctx context.Context, tx pgx.Tx, apps []string, f engine.Facts) error {
 	if len(apps) == 0 {
@@ -54,12 +54,12 @@ func (s *Service) setVulnFacts(ctx context.Context, tx pgx.Tx, apps []string, f 
 		f.Set("vuln_exceptions", 0)
 		return nil
 	}
-	pol, err := loadVulnPolicy(ctx, tx)
+	pol, err := LoadVulnPolicy(ctx, tx)
 	if err != nil {
 		return err
 	}
 	var over, soon, exc int
-	if err := tx.QueryRow(ctx, vulnFactsSQL, apps, s.now(), pol.SoonDays).Scan(&over, &soon, &exc); err != nil {
+	if err := tx.QueryRow(ctx, vulnFactsSQL, apps, s.NowUTC(), pol.SoonDays).Scan(&over, &soon, &exc); err != nil {
 		return err
 	}
 	f.Set("vuln_overdue", over)

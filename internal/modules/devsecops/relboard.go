@@ -209,7 +209,7 @@ func isReviewCheck(name string) bool {
 }
 
 // proofsOf valuta le quattro prove di una versione.
-func proofsOf(v boardVersion, analyzed, testsElsewhere bool) []RelProof {
+func proofsOf(v BoardVersion, analyzed, testsElsewhere bool) []RelProof {
 	state := func(match func(string) bool) string {
 		st := "missing"
 		for _, c := range v.Checks {
@@ -241,7 +241,7 @@ func proofsOf(v boardVersion, analyzed, testsElsewhere bool) []RelProof {
 	return out
 }
 
-func scanTotal(sc *boardScan) *int {
+func scanTotal(sc *BoardScan) *int {
 	if sc == nil {
 		return nil
 	}
@@ -250,26 +250,26 @@ func scanTotal(sc *boardScan) *int {
 }
 
 type relPart struct {
-	b *boardService
-	v boardVersion
+	b *BoardService
+	v BoardVersion
 }
 
 // comingVersions sono le versioni di un servizio che interessano al pannello: candidate, in attesa di
 // installazione, l'ultima pubblicata non ancora in produzione, e quella arrivata da poco.
-func comingVersions(b *boardService, now time.Time) []boardVersion {
-	var out []boardVersion
-	add := func(v boardVersion) {
-		if !slices.ContainsFunc(out, func(x boardVersion) bool { return strings.EqualFold(x.Version, v.Version) }) {
+func comingVersions(b *BoardService, now time.Time) []BoardVersion {
+	var out []BoardVersion
+	add := func(v BoardVersion) {
+		if !slices.ContainsFunc(out, func(x BoardVersion) bool { return strings.EqualFold(x.Version, v.Version) }) {
 			out = append(out, v)
 		}
 	}
-	find := func(version string) (boardVersion, bool) {
+	find := func(version string) (BoardVersion, bool) {
 		for _, v := range b.Releases {
 			if strings.EqualFold(v.Version, version) {
 				return v, true
 			}
 		}
-		return boardVersion{}, false
+		return BoardVersion{}, false
 	}
 	for _, v := range b.Candidates {
 		add(v)
@@ -280,7 +280,7 @@ func comingVersions(b *boardService, now time.Time) []boardVersion {
 		}
 		v, ok := find(w.Version)
 		if !ok {
-			v = boardVersion{Version: w.Version, State: "approved", At: w.At}
+			v = BoardVersion{Version: w.Version, State: "approved", At: w.At}
 		}
 		if v.ChangeID == "" {
 			v.ChangeID = w.ChangeID
@@ -290,14 +290,14 @@ func comingVersions(b *boardService, now time.Time) []boardVersion {
 		}
 		add(v)
 	}
-	if r := b.lastRelease(); r != nil {
-		recent := daysSince(now, r.At) <= 90
+	if r := b.LastRelease(); r != nil {
+		recent := DaysSince(now, r.At) <= 90
 		switch {
-		case r.Arrived != nil && daysSince(now, *r.Arrived) <= doneReleaseDays:
+		case r.Arrived != nil && DaysSince(now, *r.Arrived) <= doneReleaseDays:
 			add(*r)
 		case r.Arrived == nil && recent:
 			// Superata da ciò che gira in produzione: non è in attesa di niente.
-			if p := b.prod(); p == nil || p.Since.Before(r.At) {
+			if p := b.Prod(); p == nil || p.Since.Before(r.At) {
 				add(*r)
 			}
 		}
@@ -305,7 +305,7 @@ func comingVersions(b *boardService, now time.Time) []boardVersion {
 	return out
 }
 
-func componentOf(b *boardService, v boardVersion, tests bool) RelComponent {
+func ComponentOf(b *BoardService, v BoardVersion, tests bool) RelComponent {
 	c := RelComponent{ServiceID: b.ID, Service: b.Name, AppRef: b.AppRef, App: b.App, ReleaseID: v.ID, To: v.Version, State: v.State,
 		Installed: []string{}, Waiting: []string{}, Elsewhere: []string{}}
 	for _, r := range b.Running {
@@ -339,8 +339,8 @@ func componentOf(b *boardService, v boardVersion, tests bool) RelComponent {
 			}
 		}
 	}
-	c.Downgrade = c.From != "" && !strings.EqualFold(c.From, v.Version) && compareVersions(v.Version, c.From) < 0
-	c.Before, c.After = scanTotal(b.scan(c.From)), scanTotal(b.scan(v.Version))
+	c.Downgrade = c.From != "" && !strings.EqualFold(c.From, v.Version) && CompareVersions(v.Version, c.From) < 0
+	c.Before, c.After = scanTotal(b.Scan(c.From)), scanTotal(b.Scan(v.Version))
 	if c.From == "" {
 		c.Before = nil
 	}
@@ -349,7 +349,7 @@ func componentOf(b *boardService, v boardVersion, tests bool) RelComponent {
 }
 
 // buildGroups compone i rilasci dalla fotografia.
-func buildGroups(board []*boardService, changes map[string]*relChange, tests map[string]bool, plans *relPlans, now time.Time) []RelGroup {
+func buildGroups(board []*BoardService, changes map[string]*relChange, tests map[string]bool, plans *relPlans, now time.Time) []RelGroup {
 	parts := map[string][]relPart{}
 	var order []string
 	for _, b := range board {
@@ -460,7 +460,7 @@ func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[
 		}
 	}
 	for _, p := range ps {
-		c := componentOf(p.b, p.v, tests[key+"|"+sqlval.Deref(p.b.AppID)+"|"+p.v.Version])
+		c := ComponentOf(p.b, p.v, tests[key+"|"+sqlval.Deref(p.b.AppID)+"|"+p.v.Version])
 		c.Planned = planned[c.ServiceID]
 		g.Components = append(g.Components, c)
 		if c.After == nil || c.Before == nil {
@@ -491,7 +491,7 @@ func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[
 			}
 		}
 		for _, w := range p.b.Waiting {
-			if w.Production && !slices.ContainsFunc(p.b.Running, func(r boardRun) bool { return r.EnvID == w.EnvID }) {
+			if w.Production && !slices.ContainsFunc(p.b.Running, func(r BoardRun) bool { return r.EnvID == w.EnvID }) {
 				prodEnvs++
 			}
 			if w.Production && strings.EqualFold(w.Version, p.v.Version) && w.Note != "" {
@@ -509,7 +509,7 @@ func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[
 		if len(c.Installed) == 0 {
 			for _, r := range p.b.Running {
 				if r.Production {
-					if x := p.b.unmerged(r.Commit); x != nil {
+					if x := p.b.Unmerged(r.Commit); x != nil {
 						miss["hotfix"] = append(miss["hotfix"], c.Service)
 						break
 					}
@@ -598,7 +598,7 @@ func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[
 }
 
 // relData legge i change e le prove che servono ai rilasci della fotografia.
-func (s *Service) relGroups(ctx context.Context, tx pgx.Tx, board []*boardService) ([]RelGroup, error) {
+func (s *Service) RelGroups(ctx context.Context, tx pgx.Tx, board []*BoardService) ([]RelGroup, error) {
 	ids := []string{}
 	for _, b := range board {
 		for _, v := range slices.Concat(b.Candidates, b.Releases) {
@@ -617,8 +617,8 @@ func (s *Service) relGroups(ctx context.Context, tx pgx.Tx, board []*boardServic
 		return nil, err
 	}
 	for _, p := range plans.open {
-		if p.changeID != nil && !slices.Contains(ids, *p.changeID) {
-			ids = append(ids, *p.changeID)
+		if p.ChangeID != nil && !slices.Contains(ids, *p.ChangeID) {
+			ids = append(ids, *p.ChangeID)
 		}
 	}
 	changes, err := loadRelChanges(ctx, tx, ids)
@@ -635,7 +635,7 @@ func (s *Service) relGroups(ctx context.Context, tx pgx.Tx, board []*boardServic
 	for _, t := range tested {
 		tests[t.ChangeID+"|"+t.ApplicationID+"|"+t.Release] = true
 	}
-	return buildGroups(board, changes, tests, plans, s.now()), nil
+	return buildGroups(board, changes, tests, plans, s.NowUTC()), nil
 }
 
 // ReleaseBoardOf compone il pannello.
@@ -644,13 +644,13 @@ func (s *Service) ReleaseBoardOf(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, engine.ErrForbidden
 	}
 	fl.Origin = "internal"
-	fl.applicationReleases = true
-	board, truncated, err := s.loadBoard(ctx, tx, actor.MemberID, fl)
+	fl.ApplicationReleases = true
+	board, truncated, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
 	if err != nil {
 		return nil, err
 	}
 	out := &ReleaseBoard{Unreleased: []RelUnreleased{}, Certs: []RelCert{}, CanCertify: canCertify(actor), CanPlan: CanManageReleases(actor), Truncated: truncated}
-	if out.Groups, err = s.relGroups(ctx, tx, board); err != nil {
+	if out.Groups, err = s.RelGroups(ctx, tx, board); err != nil {
 		return nil, err
 	}
 	// Con un filtro restano i rilasci che toccano ciò che si guarda.
@@ -659,7 +659,7 @@ func (s *Service) ReleaseBoardOf(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return len(g.Components) == 0 && !slices.ContainsFunc(g.Expected, func(e RelExpected) bool { return fl.Application != "" && sqlval.Deref(e.AppRef) == fl.Application })
 		})
 	}
-	if out.Plans, err = s.loadPlans(ctx, tx, "p.status = 'planned' and (p.service_id is null or sv.id is not null) order by p.planned_for nulls last, p.created_at limit 100"); err != nil {
+	if out.Plans, err = s.LoadPlans(ctx, tx, "p.status = 'planned' and (p.service_id is null or sv.id is not null) order by p.planned_for nulls last, p.created_at limit 100"); err != nil {
 		return nil, err
 	}
 	// Un piano per cui la pipeline ha già mandato qualcosa è già tra i rilasci.
@@ -681,7 +681,7 @@ func (s *Service) ReleaseBoardOf(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		})
 	})
 	for _, b := range board {
-		if r := b.lastRelease(); r != nil && b.Unreleased > 0 {
+		if r := b.LastRelease(); r != nil && b.Unreleased > 0 {
 			out.Unreleased = append(out.Unreleased, RelUnreleased{ServiceID: b.ID, Service: b.Name, AppRef: b.AppRef, Version: r.Version, Commits: b.Unreleased, Since: r.At.UTC()})
 		}
 	}
@@ -701,7 +701,7 @@ func (s *Service) recentCerts(ctx context.Context, tx pgx.Tx, visible map[string
 	ids := []string{}
 	for _, r := range recent {
 		c := RelCert{Components: []CertedItem{}, Change: r.Number, Title: r.Title, OwnVersion: r.OwnVersion, Version: int(r.Version), At: r.GeneratedAt.UTC(), By: r.DisplayName}
-		c.Path = certPath(c.Change) + "?version=" + url.QueryEscape(itoa(c.Version))
+		c.Path = certPath(c.Change) + "?version=" + url.QueryEscape(Itoa(c.Version))
 		pos[r.CID] = len(out)
 		ids = append(ids, r.CID)
 		out = append(out, c)
@@ -724,7 +724,7 @@ func (s *Service) recentCerts(ctx context.Context, tx pgx.Tx, visible map[string
 	}
 	// Certificato prima che la pipeline mandi qualcosa: valgono le versioni pianificate con quel change.
 	if slices.ContainsFunc(out, func(c RelCert) bool { return len(c.Components) == 0 }) {
-		plans, err := s.loadPlans(ctx, tx, "p.status <> 'cancelled' and p.change_id = any($1::uuid[]) order by ap.title, p.version", ids)
+		plans, err := s.LoadPlans(ctx, tx, "p.status <> 'cancelled' and p.change_id = any($1::uuid[]) order by ap.title, p.version", ids)
 		if err != nil {
 			return nil, err
 		}
@@ -763,8 +763,8 @@ func (s *Service) CertifyRelease(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	svcID, service, version, number := info.ServiceID, info.Name, info.Version, info.ChangeNumber
 	if number == nil {
-		n := normChange(service + "@" + version)
-		id, _, err := s.ensureChange(ctx, tx, actor, n, service+" "+version, nil, Settings{})
+		n := NormChange(service + "@" + version)
+		id, _, err := s.EnsureChange(ctx, tx, actor, n, service+" "+version, nil, Settings{})
 		if err != nil {
 			return nil, err
 		}

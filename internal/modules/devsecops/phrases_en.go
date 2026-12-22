@@ -263,8 +263,8 @@ func init() {
 	})
 }
 
-// changesIn mette nella lingua di chi legge l'elenco delle modifiche alle regole: si calcola ogni volta, non si conserva.
-func changesIn(lang string, cs []Change) []Change {
+// ChangesIn mette nella lingua di chi legge l'elenco delle modifiche alle regole: si calcola ogni volta, non si conserva.
+func ChangesIn(lang string, cs []Change) []Change {
 	for i := range cs {
 		cs[i].Text = i18n.Phrase(lang, cs[i].Text)
 		if lang == i18n.En {

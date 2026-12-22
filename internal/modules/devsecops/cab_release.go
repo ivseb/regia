@@ -45,7 +45,7 @@ func (s *Service) CABReleases(ctx context.Context, tx pgx.Tx, a engine.Actor, ch
 	out := []CABRelease{}
 	for _, x := range items {
 		if x.appID != "" {
-			ok, err := s.eng.CanRead(ctx, tx, a, x.appID)
+			ok, err := s.Eng.CanRead(ctx, tx, a, x.appID)
 			if err != nil {
 				return nil, err
 			}

@@ -25,7 +25,7 @@ import (
 // SetGate collega al modulo il motore delle approvazioni (override) e la conformità
 // (evidenze automatiche). Entrambi facoltativi.
 func (s *Service) SetGate(g *grc.Service, ap *approval.Service) {
-	s.grc, s.ap = g, ap
+	s.GRC, s.Ap = g, ap
 	if ap != nil {
 		ap.OnClose(gateOverrideSubject, s.closeOverride)
 		ap.SeparateRequester(gateOverrideSubject)
@@ -33,11 +33,11 @@ func (s *Service) SetGate(g *grc.Service, ap *approval.Service) {
 }
 
 // activeOverride: l'override approvato e non scaduto che copre la domanda.
-func (s *Service) activeOverride(ctx context.Context, tx pgx.Tx, g *gateCtx) (*OverrideRef, error) {
+func (s *Service) activeOverride(ctx context.Context, tx pgx.Tx, g *GateCtx) (*OverrideRef, error) {
 	if g.policy == nil || !g.policy.OverrideEnabled || g.overrideScope == "" {
 		return nil, nil
 	}
-	row, err := gatesql.New(tx).ActiveOverride(ctx, gatesql.ActiveOverrideParams{Scope: g.overrideScope, AppID: g.appID, Env: g.env, Now: &g.now,
+	row, err := gatesql.New(tx).ActiveOverride(ctx, gatesql.ActiveOverrideParams{Scope: g.overrideScope, AppID: g.AppID, Env: g.env, Now: &g.now,
 		Version: g.in.Version, RequestID: sqlval.OptionalString(g.reqID)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -92,7 +92,7 @@ func (s *Service) loadOverrides(ctx context.Context, tx pgx.Tx, page *HistoryPag
 	rows, err := tx.Query(ctx, `select o.id::text, o.decision_id::text, o.application_element_id::text, o.request_element_id::text, o.environment, coalesce(o.version, ''),
 		o.reason, o.hours, o.status, coalesce(m.display_name, ''), o.requested_at, o.decided_at, o.expires_at, o.approval_request_id::text
 		from gate_overrides o left join members m on m.tenant_id = o.tenant_id and m.id = o.requested_by
-		where `+where+` order by o.requested_at desc,o.id desc`+page.window(""), args...)
+		where `+where+` order by o.requested_at desc,o.id desc`+page.Window(""), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +119,7 @@ func (s *Service) loadOverrides(ctx context.Context, tx pgx.Tx, page *HistoryPag
 		return nil, err
 	}
 	out := make([]OverrideView, 0, len(list))
-	now := s.now()
+	now := s.NowUTC()
 	for _, r := range list {
 		if r.v.Application, err = s.elementRefByID(ctx, tx, r.app); err != nil {
 			return nil, err
@@ -165,7 +165,7 @@ func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.A
 	if len(reason) > 4000 {
 		return nil, engine.InvalidCode("validation.devsecops.override_reason_too_long", "reason", "la motivazione è troppo lunga")
 	}
-	if s.ap == nil {
+	if s.Ap == nil {
 		return nil, engine.InvalidCode("validation.devsecops.approval_unavailable", "approval", "motore delle approvazioni non disponibile")
 	}
 	gq := gatesql.New(tx)
@@ -181,14 +181,14 @@ func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, engine.InvalidValue("decision", "ripeti il gate per confermare il perimetro della deroga")
 	}
 	if reqID != nil {
-		if _, err := s.eng.Get(ctx, tx, actor, *reqID); err != nil {
+		if _, err := s.Eng.Get(ctx, tx, actor, *reqID); err != nil {
 			return nil, err
 		}
 	}
 	if outcome != "fail" {
 		return nil, engine.InvalidCode("validation.devsecops.override_only_fail", "decision", "si supera solo una decisione con esito fail")
 	}
-	policies, err := loadPolicies(ctx, tx)
+	policies, err := LoadPolicies(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -202,11 +202,11 @@ func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.A
 	if hours < 1 || hours > pol.OverrideHours {
 		return nil, engine.InvalidParams("validation.devsecops.override_hours_range", "hours", map[string]any{"max": pol.OverrideHours}, "la durata va da 1 a %d ore (il massimo dell'ambiente)", pol.OverrideHours)
 	}
-	app, err := s.eng.Get(ctx, tx, actor, appID)
+	app, err := s.Eng.Get(ctx, tx, actor, appID)
 	if err != nil {
 		return nil, err
 	}
-	if err := lock(ctx, tx, "dso/gate/"+appID); err != nil {
+	if err := Lock(ctx, tx, "dso/gate/"+appID); err != nil {
 		return nil, err
 	}
 	pending, err := gq.PendingOverrideForDecision(ctx, gatesql.PendingOverrideForDecisionParams{AppID: appID, Env: env, DecisionID: decisionID})
@@ -221,7 +221,7 @@ func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.A
 		Version: sqlval.OptionalString(strings.TrimSpace(version)), Reason: reason, Hours: int32(hours), RequestedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID))}); err != nil {
 		return nil, err
 	}
-	rq, err := s.ap.OpenSubjectWith(ctx, tx, actor, app, gateOverrideSubject, gateOverrideStage, "Override del gate", approval.Facts{})
+	rq, err := s.Ap.OpenSubjectWith(ctx, tx, actor, app, gateOverrideSubject, gateOverrideStage, "Override del gate", approval.Facts{})
 	if err != nil {
 		return nil, err
 	}
@@ -236,7 +236,7 @@ func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	if err := gateAuditPayload(ctx, tx, actor, "devsecops.gate_override_request", "gate_override", id,
-		gateOverrideRequestAudit{Application: appID, Environment: env, Decision: decisionID, Hours: hours, Approval: rq}); err != nil {
+		GateOverrideRequestAudit{Application: appID, Environment: env, Decision: decisionID, Hours: hours, Approval: rq}); err != nil {
 		return nil, err
 	}
 	list, err := s.loadOverrides(ctx, tx, nil, "o.id::text = $1", id)
@@ -261,7 +261,7 @@ func (s *Service) closeOverride(ctx context.Context, tx pgx.Tx, actor engine.Act
 	var exp *time.Time
 	if outcome == "approved" || outcome == "approved_with_conditions" {
 		status, field = "approved", "override_approved"
-		at := s.now().Add(time.Duration(ov.Hours) * time.Hour)
+		at := s.NowUTC().Add(time.Duration(ov.Hours) * time.Hour)
 		exp = &at
 	}
 	if err := gq.DecideOverride(ctx, gatesql.DecideOverrideParams{ID: id, Status: status, ExpiresAt: exp}); err != nil {
@@ -324,7 +324,7 @@ func gateAuditPayload(ctx context.Context, tx pgx.Tx, actor engine.Actor, action
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }
 
-type gateDecisionAudit struct {
+type GateDecisionAudit struct {
 	Application string `json:"application"`
 	Request     string `json:"request"`
 	Environment string `json:"environment"`
@@ -338,7 +338,7 @@ type gateDecisionAudit struct {
 	Reasons     int    `json:"reasons"`
 }
 
-type gateOverrideRequestAudit struct {
+type GateOverrideRequestAudit struct {
 	Application string `json:"application"`
 	Environment string `json:"environment"`
 	Decision    string `json:"decision"`
@@ -356,7 +356,7 @@ type gateOverrideRevokeAudit struct {
 	Application string `json:"application"`
 }
 
-type gatePolicyAudit struct {
+type GatePolicyAudit struct {
 	Environment string `json:"environment"`
 	Mode        string `json:"mode"`
 	Rules       int    `json:"rules"`

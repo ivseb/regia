@@ -67,11 +67,11 @@ type ManualInfo struct {
 func (in *ManualFindingInput) clean(now time.Time) (time.Time, error) {
 	in.Application = strings.TrimSpace(in.Application)
 	in.Kind = strings.TrimSpace(in.Kind)
-	in.Title = clip(strings.TrimSpace(in.Title), 200)
+	in.Title = Clip(strings.TrimSpace(in.Title), 200)
 	in.Severity = strings.TrimSpace(in.Severity)
-	in.Reference = clip(strings.ToUpper(strings.TrimSpace(in.Reference)), 60)
-	in.Description = clip(strings.TrimSpace(in.Description), 4000)
-	in.Reporter = clip(strings.TrimSpace(in.Reporter), 200)
+	in.Reference = Clip(strings.ToUpper(strings.TrimSpace(in.Reference)), 60)
+	in.Description = Clip(strings.TrimSpace(in.Description), 4000)
+	in.Reporter = Clip(strings.TrimSpace(in.Reporter), 200)
 	in.URL = strings.TrimSpace(in.URL)
 	in.FoundAt = strings.TrimSpace(in.FoundAt)
 	if in.Application == "" {
@@ -124,11 +124,11 @@ func (s *Service) CreateManualFinding(ctx context.Context, tx pgx.Tx, actor engi
 		return nil, err
 	}
 	// Scadenza e team come per le altre: dalla politica e dall'applicazione.
-	pol, err := loadVulnPolicy(ctx, tx)
+	pol, err := LoadVulnPolicy(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.recomputeDue(ctx, tx, pol, ""); err != nil {
+	if _, err := s.RecomputeDue(ctx, tx, pol, ""); err != nil {
 		return nil, err
 	}
 	return s.VulnDetail(ctx, tx, actor, id)
@@ -148,11 +148,11 @@ func (s *Service) CreateManualFindings(ctx context.Context, tx pgx.Tx, actor eng
 	if len(ids) == 0 {
 		return ids, nil
 	}
-	pol, err := loadVulnPolicy(ctx, tx)
+	pol, err := LoadVulnPolicy(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.recomputeDue(ctx, tx, pol, ""); err != nil {
+	if _, err := s.RecomputeDue(ctx, tx, pol, ""); err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -163,7 +163,7 @@ func (s *Service) insertManual(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if !CanSecure(actor) {
 		return "", engine.ErrForbidden
 	}
-	now := s.now()
+	now := s.NowUTC()
 	found, err := in.clean(now)
 	if err != nil {
 		return "", err
@@ -197,7 +197,7 @@ func (s *Service) insertManual(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	id, err := vulnsql.New(sp).InsertManualFinding(ctx, vulnsql.InsertManualFindingParams{Fingerprint: fingerprint, Source: manualSourcePrefix + in.Kind,
 		Cve: ref, Severity: in.Severity, ApplicationElementID: appID, FirstSeen: found, LastSeen: now, Details: details, Package: in.Title,
-		Url: sqlval.OptionalString(strings.TrimSpace(in.URL)), SecurityTestElementID: ingestOptional(in.SecurityTestID), RequirementIds: reqs})
+		Url: sqlval.OptionalString(strings.TrimSpace(in.URL)), SecurityTestElementID: IngestOptional(in.SecurityTestID), RequirementIds: reqs})
 	if err != nil {
 		_ = sp.Rollback(ctx)
 		var pg *pgconn.PgError
@@ -287,7 +287,7 @@ func (s *Service) UpdateManualFinding(ctx context.Context, tx pgx.Tx, actor engi
 	}
 	var changed vulnManualChanged
 	if in.Title != nil {
-		t := clip(strings.TrimSpace(*in.Title), 200)
+		t := Clip(strings.TrimSpace(*in.Title), 200)
 		if t == "" {
 			return nil, engine.Required("title", "scrivi che cosa è stato trovato")
 		}
@@ -311,7 +311,7 @@ func (s *Service) UpdateManualFinding(ctx context.Context, tx pgx.Tx, actor engi
 		}
 	}
 	if in.Description != nil {
-		d := clip(strings.TrimSpace(*in.Description), 4000)
+		d := Clip(strings.TrimSpace(*in.Description), 4000)
 		var cur struct {
 			Description string `json:"description"`
 		}
@@ -365,18 +365,18 @@ func (s *Service) UpdateManualFinding(ctx context.Context, tx pgx.Tx, actor engi
 	if changed.none() {
 		return s.VulnDetail(ctx, tx, actor, id)
 	}
-	if err := q.InsertManualEditedEvent(ctx, vulnsql.InsertManualEditedEventParams{FindingID: id, At: s.now(), ActorID: sqlval.OptionalString(actor.MemberID)}); err != nil {
+	if err := q.InsertManualEditedEvent(ctx, vulnsql.InsertManualEditedEventParams{FindingID: id, At: s.NowUTC(), ActorID: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	if err := vulnAudit(ctx, tx, actor, "devsecops.vuln_manual.update", "finding", id, changed); err != nil {
 		return nil, err
 	}
 	if changed.Severity != nil || appChanged {
-		pol, err := loadVulnPolicy(ctx, tx)
+		pol, err := LoadVulnPolicy(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
-		if _, err := s.recomputeDue(ctx, tx, pol, ""); err != nil {
+		if _, err := s.RecomputeDue(ctx, tx, pol, ""); err != nil {
 			return nil, err
 		}
 	}

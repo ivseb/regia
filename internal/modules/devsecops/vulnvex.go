@@ -46,7 +46,7 @@ var VEXJustificationNames = map[string]string{
 // MaxStatementDays: una dichiarazione dura al massimo un anno, poi si rivede.
 const MaxStatementDays = 366
 
-var cveRe = regexp.MustCompile(`^[A-Z0-9][A-Z0-9._:-]{2,99}$`)
+var CveRe = regexp.MustCompile(`^[A-Z0-9][A-Z0-9._:-]{2,99}$`)
 
 // Statement è una dichiarazione di triage.
 type Statement struct {
@@ -124,7 +124,7 @@ func (s *Service) ListStatements(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	args := []any{s.today()}
+	args := []any{s.Today()}
 	where := " where true"
 	order := " order by st.number desc,st.id"
 	if c := strings.ToUpper(strings.TrimSpace(cve)); c != "" {
@@ -146,12 +146,12 @@ func (s *Service) ListStatements(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	if page != nil && page.Search != "" {
 		args = append(args, page.Search)
-		where += ` and strpos(lower(concat_ws(' ',st.cve,st.package,ae.title,ae.ref,'VEX-'||st.number)),lower($` + itoa(len(args)) + `::text))>0`
+		where += ` and strpos(lower(concat_ws(' ',st.cve,st.package,ae.title,ae.ref,'VEX-'||st.number)),lower($` + Itoa(len(args)) + `::text))>0`
 	}
-	if err := page.count(ctx, tx, statementFrom+where+" and $1::date is not null", args...); err != nil {
+	if err := page.Count(ctx, tx, statementFrom+where+" and $1::date is not null", args...); err != nil {
 		return nil, err
 	}
-	return s.statements(ctx, tx, actor, where+order+page.window(""), args...)
+	return s.statements(ctx, tx, actor, where+order+page.Window(""), args...)
 }
 
 func (s *Service) statements(ctx context.Context, tx pgx.Tx, actor engine.Actor, tail string, args ...any) ([]Statement, error) {
@@ -175,7 +175,7 @@ func (s *Service) statements(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	led, err := ledApps(ctx, tx, actor)
+	led, err := LedApps(ctx, tx, actor)
 	if err != nil {
 		return nil, err
 	}
@@ -185,9 +185,9 @@ func (s *Service) statements(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return out, nil
 }
 
-// ledApps sono le applicazioni il cui team owner è guidato dall'attore: lì il referente
+// LedApps sono le applicazioni il cui team owner è guidato dall'attore: lì il referente
 // dichiara da sé. Per chi fa sicurezza non serve (vale ovunque).
-func ledApps(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]string, error) {
+func LedApps(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]string, error) {
 	if actor.MemberID == "" || CanSecure(actor) {
 		return nil, nil
 	}
@@ -203,10 +203,10 @@ func (s *Service) CreateStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 	if cve == "" {
 		return nil, engine.Required("cve", "indica la CVE")
 	}
-	if !cveRe.MatchString(cve) {
+	if !CveRe.MatchString(cve) {
 		return nil, engine.InvalidCode("validation.devsecops.vex_cve", "cve", "identificativo non valido (es. CVE-2024-3094 o GHSA-…)")
 	}
-	pkg := clip(in.Package, 300)
+	pkg := Clip(in.Package, 300)
 	status := strings.TrimSpace(in.Status)
 	just := strings.TrimSpace(in.Justification)
 	switch status {
@@ -222,7 +222,7 @@ func (s *Service) CreateStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 	default:
 		return nil, engine.InvalidValue("status", "scegli se ci riguarda o no")
 	}
-	note := clip(in.Note, 4000)
+	note := Clip(in.Note, 4000)
 	if note == "" {
 		return nil, engine.Required("note", "spiega come lo sai: è ciò che leggerà chi la rivede")
 	}
@@ -230,7 +230,7 @@ func (s *Service) CreateStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, engine.Required("until", "indica fino a quando vale (AAAA-MM-GG)")
 	}
-	today := s.today()
+	today := s.Today()
 	if !until.After(today) {
 		return nil, engine.InvalidCode("validation.devsecops.vex_until_past", "until", "la scadenza deve essere futura")
 	}
@@ -250,7 +250,7 @@ func (s *Service) CreateStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err := s.mayDeclare(ctx, tx, actor, appID); err != nil {
 		return nil, err
 	}
-	if err := lock(ctx, tx, "dso/vex"); err != nil {
+	if err := Lock(ctx, tx, "dso/vex"); err != nil {
 		return nil, err
 	}
 	q := vulnsql.New(tx)
@@ -261,14 +261,14 @@ func (s *Service) CreateStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 	id := db.NewID()
 	if err := q.InsertStatement(ctx, vulnsql.InsertStatementParams{ID: id, Number: number, Cve: cve, Package: sqlval.OptionalString(pkg),
 		ApplicationID: sqlval.OptionalString(appID), Status: status, Justification: sqlval.OptionalString(just), Note: note, Until: until,
-		CreatedBy: sqlval.OptionalString(actor.MemberID), CreatedAt: s.now()}); err != nil {
+		CreatedBy: sqlval.OptionalString(actor.MemberID), CreatedAt: s.NowUTC()}); err != nil {
 		var pe *pgconn.PgError
 		if errors.As(err, &pe) && pe.Code == "23505" {
 			return nil, engine.InvalidCode("validation.devsecops.vex_duplicate", "cve", "c'è già una dichiarazione in vigore per questa CVE con lo stesso pacchetto e la stessa applicazione: revocala prima")
 		}
 		return nil, err
 	}
-	applied, ended, err := s.applyStatements(ctx, tx)
+	applied, ended, err := s.ApplyStatements(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -285,7 +285,7 @@ func (s *Service) RevokeStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 	if !CanAct(actor) {
 		return nil, engine.ErrForbidden
 	}
-	note = clip(note, 2000)
+	note = Clip(note, 2000)
 	if note == "" {
 		return nil, engine.Required("note", "spiega perché la ritiri")
 	}
@@ -304,11 +304,11 @@ func (s *Service) RevokeStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 	if revoked != nil {
 		return nil, engine.InvalidCode("validation.devsecops.vex_revoked", "id", "la dichiarazione è già stata ritirata")
 	}
-	revokedAt := s.now()
+	revokedAt := s.NowUTC()
 	if err := q.RevokeStatement(ctx, vulnsql.RevokeStatementParams{ID: id, RevokedAt: &revokedAt, RevokedBy: sqlval.OptionalString(actor.MemberID), RevokeNote: note}); err != nil {
 		return nil, err
 	}
-	applied, ended, err := s.applyStatements(ctx, tx)
+	applied, ended, err := s.ApplyStatements(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -322,7 +322,7 @@ func (s *Service) RevokeStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 }
 
 func (s *Service) statementResult(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, applied, ended int) (*StatementResult, error) {
-	list, err := s.statements(ctx, tx, actor, " where st.id::text = $2", s.today(), id)
+	list, err := s.statements(ctx, tx, actor, " where st.id::text = $2", s.Today(), id)
 	if err != nil {
 		return nil, err
 	}
@@ -341,7 +341,7 @@ func (s *Service) mayDeclare(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if appID == "" {
 		return engine.InvalidCode("validation.devsecops.vex_security_only", "application", "una dichiarazione per tutte le applicazioni la scrive solo chi fa sicurezza: scegli un'applicazione del tuo team")
 	}
-	led, err := ledApps(ctx, tx, actor)
+	led, err := LedApps(ctx, tx, actor)
 	if err != nil {
 		return err
 	}
@@ -351,12 +351,12 @@ func (s *Service) mayDeclare(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return nil
 }
 
-// applyStatements allinea i finding alle dichiarazioni in vigore: chi corrisponde a un «non ci
+// ApplyStatements allinea i finding alle dichiarazioni in vigore: chi corrisponde a un «non ci
 // riguarda» esce dal lavoro da fare, chi non corrisponde più torna da correggere (o chiuso, se
 // nel frattempo è sparito dai report), e ogni finding da correggere ricorda la dichiarazione
 // che lo riguarda. Restituisce quanti sono usciti e quanti sono tornati.
-func (s *Service) applyStatements(ctx context.Context, tx pgx.Tx) (applied, ended int, err error) {
-	now, today := s.now(), s.today()
+func (s *Service) ApplyStatements(ctx context.Context, tx pgx.Tx) (applied, ended int, err error) {
+	now, today := s.NowUTC(), s.Today()
 	q := vulnsql.New(tx)
 	// Tornano: la dichiarazione è scaduta, revocata o superata da una più specifica.
 	reopened, err := q.ReopenEndedStatementFindings(ctx, vulnsql.ReopenEndedStatementFindingsParams{Now: now, Today: today})
@@ -376,11 +376,11 @@ func (s *Service) applyStatements(ctx context.Context, tx pgx.Tx) (applied, ende
 		return 0, 0, err
 	}
 	if ended > 0 {
-		pol, err := loadVulnPolicy(ctx, tx)
+		pol, err := LoadVulnPolicy(ctx, tx)
 		if err != nil {
 			return 0, 0, err
 		}
-		if _, err := s.recomputeDue(ctx, tx, pol, ""); err != nil {
+		if _, err := s.RecomputeDue(ctx, tx, pol, ""); err != nil {
 			return 0, 0, err
 		}
 	}

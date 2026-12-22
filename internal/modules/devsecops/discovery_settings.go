@@ -47,7 +47,7 @@ func ReadDiscoverySettings(ctx context.Context, tx pgx.Tx, a engine.Actor, vulne
 	}
 	out := &DiscoverySettings{}
 	if vulnerabilities {
-		p, err := loadVulnPolicy(ctx, tx)
+		p, err := LoadVulnPolicy(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
@@ -58,7 +58,7 @@ func ReadDiscoverySettings(ctx context.Context, tx pgx.Tx, a engine.Actor, vulne
 		}
 	}
 	if gates {
-		ps, err := loadPolicies(ctx, tx)
+		ps, err := LoadPolicies(ctx, tx)
 		if err != nil {
 			return nil, err
 		}

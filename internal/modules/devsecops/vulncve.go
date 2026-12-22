@@ -61,18 +61,18 @@ type CVEList struct {
 const cveAgg = `f.cve as cve,
 	(array['info','low','medium','high','critical'])[max(array_position(array['info','low','medium','high','critical'], f.severity))] as severity,
 	bool_or(f.kev) as kev, round(max(f.epss)::numeric, 4)::float8 as epss,
-	count(distinct f.application_element_id) filter (where f.stage in ` + openStages + `)::int as apps,
-	count(*) filter (where f.stage in ` + openStages + `)::int as open,
-	count(*) filter (where f.stage in ` + openStages + ` and f.due_at < $1::timestamptz)::int as overdue,
+	count(distinct f.application_element_id) filter (where f.stage in ` + OpenStages + `)::int as apps,
+	count(*) filter (where f.stage in ` + OpenStages + `)::int as open,
+	count(*) filter (where f.stage in ` + OpenStages + ` and f.due_at < $1::timestamptz)::int as overdue,
 	count(*) filter (where f.stage = 'not_affected')::int as not_affected,
 	count(*) filter (where f.stage = 'exception')::int as exc,
 	count(*) filter (where f.stage in ('resolved','closed','false_positive'))::int as closed,
 	count(*)::int as total,
-	min(f.due_at) filter (where f.stage in ` + openStages + `) as due_at,
+	min(f.due_at) filter (where f.stage in ` + OpenStages + `) as due_at,
 	min(f.first_seen) as first_seen,
 	(array_agg(distinct f.package order by f.package) filter (where f.package is not null))[1:5] as packages,
 	max(f.fixed_in) as fixed_in,
-	count(*) filter (where f.stage in ` + openStages + ` and vst.status = 'affected')::int as affected,
+	count(*) filter (where f.stage in ` + OpenStages + ` and vst.status = 'affected')::int as affected,
 	(select count(*) from vuln_statements s2 where s2.cve = f.cve and s2.revoked_at is null and s2.until >= $2::date)::int as statements`
 
 func scanCVE(row pgx.Row) (CVERow, error) {
@@ -105,20 +105,20 @@ func (s *Service) ListCVEs(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	now := s.now()
-	where, args := fl.where(3, actor.MemberID, true, now, 0)
-	having := "count(*) filter (where f.stage in " + openStages + " or f.stage = 'not_affected') > 0"
+	now := s.NowUTC()
+	where, args := fl.Where(3, actor.MemberID, true, now, 0)
+	having := "count(*) filter (where f.stage in " + OpenStages + " or f.stage = 'not_affected') > 0"
 	switch fl.Stage {
 	case "all":
 		having = "true"
 	case "untriaged":
-		having = "count(*) filter (where f.stage in " + openStages + " and vst.id is null) > 0"
+		having = "count(*) filter (where f.stage in " + OpenStages + " and vst.id is null) > 0"
 	}
 	if fl.Due == "overdue" {
-		having += " and count(*) filter (where f.stage in " + openStages + " and f.due_at < $1::timestamptz) > 0"
+		having += " and count(*) filter (where f.stage in " + OpenStages + " and f.due_at < $1::timestamptz) > 0"
 	}
-	common := append([]any{now, s.today()}, args...)
-	base := " " + vulnFrom + " where $1::timestamptz is not null and $2::date is not null and " + where + " and f.cve is not null group by f.cve having " + having
+	common := append([]any{now, s.Today()}, args...)
+	base := " " + VulnFrom + " where $1::timestamptz is not null and $2::date is not null and " + where + " and f.cve is not null group by f.cve having " + having
 	var total int
 	// Testuale: il perimetro (base) e il suo ordinamento sono composti a runtime da VulnFilter, con i frammenti condivisi della vista delle vulnerabilità.
 	if err := tx.QueryRow(ctx, "select count(*) from (select f.cve"+base+") q", common...).Scan(&total); err != nil {
@@ -177,7 +177,7 @@ func (s *Service) readyCVEs(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil
 	}
 	vf := VulnFilter{Team: fl.Team, Application: fl.Application, Origin: fl.Origin}
-	rows, _, err := s.remedyRowsFor(ctx, tx, actor, vf, codes)
+	rows, _, err := s.RemedyRowsFor(ctx, tx, actor, vf, codes)
 	if err != nil || len(rows) == 0 {
 		return err
 	}
@@ -189,11 +189,11 @@ func (s *Service) readyCVEs(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			seen[r.ServiceID] = true
 		}
 	}
-	board, _, err := s.loadServiceBoard(ctx, tx, actor.MemberID, MatrixFilter{Team: fl.Team, Application: fl.Application, Origin: fl.Origin}, services)
+	board, _, err := s.LoadServiceBoard(ctx, tx, actor.MemberID, MatrixFilter{Team: fl.Team, Application: fl.Application, Origin: fl.Origin}, services)
 	if err != nil {
 		return err
 	}
-	by := make(map[string]*boardService, len(board))
+	by := make(map[string]*BoardService, len(board))
 	for _, b := range board {
 		by[b.ID] = b
 	}
@@ -240,9 +240,9 @@ type CVEDetail struct {
 	CampaignReferences map[string]CampaignReference `json:"campaign_references,omitempty"`
 }
 
-// closedBy scrive, per le vulnerabilità chiuse da sole, la versione in produzione al momento della
+// ClosedBy scrive, per le vulnerabilità chiuse da sole, la versione in produzione al momento della
 // chiusura e il change che l'ha portata («chiusa dalla versione 1.4.2, CHG-12»).
-func (s *Service) closedBy(ctx context.Context, tx pgx.Tx, items []VulnItem) error {
+func (s *Service) ClosedBy(ctx context.Context, tx pgx.Tx, items []VulnItem) error {
 	type chiave struct {
 		svc string
 		at  time.Time
@@ -262,7 +262,7 @@ func (s *Service) closedBy(ctx context.Context, tx pgx.Tx, items []VulnItem) err
 			}
 			ver, chg := dep.Version, dep.ChangeRef
 			if ver == "" {
-				if ver, err = trackedVersion(ctx, tx, k.svc, k.at); err != nil {
+				if ver, err = TrackedVersion(ctx, tx, k.svc, k.at); err != nil {
 					return err
 				}
 			}
@@ -276,7 +276,7 @@ func (s *Service) closedBy(ctx context.Context, tx pgx.Tx, items []VulnItem) err
 
 // fixesOfCVE: le correzioni che dichiarano di correggere almeno una vulnerabilità di questa CVE.
 func (s *Service) fixesOfCVE(ctx context.Context, tx pgx.Tx, cve string) ([]FixItem, error) {
-	pol, _, err := loadFixPolicy(ctx, tx)
+	pol, _, err := LoadFixPolicy(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -294,14 +294,14 @@ func (s *Service) fixesOfCVE(ctx context.Context, tx pgx.Tx, cve string) ([]FixI
 // opsOfCVE: le ultime richieste «Prepara la correzione» per la CVE.
 func (s *Service) opsOfCVE(ctx context.Context, tx pgx.Tx, cve string) ([]OpItem, error) {
 	// Testuale: colonne e join delle richieste operative sono i frammenti opCols e opFrom di ops.go.
-	rows, err := tx.Query(ctx, "select "+opCols+opFrom+" where r.kind = 'prepare_fix' and r.cve = $1 order by r.created_at desc limit 5", cve)
+	rows, err := tx.Query(ctx, "select "+OpCols+OpFrom+" where r.kind = 'prepare_fix' and r.cve = $1 order by r.created_at desc limit 5", cve)
 	if err != nil {
 		return nil, err
 	}
 	out := []OpItem{}
-	now := s.now()
+	now := s.NowUTC()
 	for rows.Next() {
-		x, err := scanOp(rows, now)
+		x, err := ScanOp(rows, now)
 		if err != nil {
 			rows.Close()
 			return nil, err
@@ -318,15 +318,15 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, engine.ErrForbidden
 	}
 	cve = strings.ToUpper(strings.TrimSpace(cve))
-	now := s.now()
+	now := s.NowUTC()
 	fl.CVE = ""
-	where, args := fl.where(4, actor.MemberID, true, now, 0)
-	common := append([]any{now, s.today(), cve}, args...)
+	where, args := fl.Where(4, actor.MemberID, true, now, 0)
+	common := append([]any{now, s.Today(), cve}, args...)
 	// Il limite dei cinque pacchetti serve soltanto nell'elenco. Triage e
 	// campagne hanno bisogno di tutti i pacchetti, anche oltre la pagina.
 	detailAgg := strings.Replace(cveAgg, "[1:5] as packages", " as packages", 1)
 	// Testuale: perimetro composto a runtime da VulnFilter (where) sui frammenti condivisi.
-	row, err := scanCVE(tx.QueryRow(ctx, "select "+detailAgg+" "+vulnFrom+" where "+where+" and f.cve = $3 group by f.cve", common...))
+	row, err := scanCVE(tx.QueryRow(ctx, "select "+detailAgg+" "+VulnFrom+" where "+where+" and f.cve = $3 group by f.cve", common...))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -338,28 +338,28 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	d.Page = page
 	// Il filtro della tabella non restringe il perimetro di dichiarazioni,
 	// assegnazioni o campagne. La ricerca è letterale, anche per % e _.
-	scope := vulnFrom + ` where $1::timestamptz is not null and $2::date is not null and ` + where + ` and f.cve=$3`
+	scope := VulnFrom + ` where $1::timestamptz is not null and $2::date is not null and ` + where + ` and f.cve=$3`
 	table := scope
 	params := common
 	if page != nil {
 		page.Total = d.Total
 		if page.Search != "" {
 			params = append(params, StageNames, page.Search)
-			table += ` and strpos(lower(concat_ws(' ',ae.title,ae.ref,sv.name,f.package,f.installed_version,$` + itoa(len(params)-1) + `::jsonb->>f.stage)),lower($` + itoa(len(params)) + `::text))>0`
-			if err := page.count(ctx, tx, table, params...); err != nil {
+			table += ` and strpos(lower(concat_ws(' ',ae.title,ae.ref,sv.name,f.package,f.installed_version,$` + Itoa(len(params)-1) + `::jsonb->>f.stage)),lower($` + Itoa(len(params)) + `::text))>0`
+			if err := page.Count(ctx, tx, table, params...); err != nil {
 				return nil, err
 			}
 		}
 	}
-	const order = ` order by case when f.stage in ` + openStages + ` then 0 when f.stage = 'exception' then 1 when f.stage = 'not_affected' then 2 else 3 end,
+	const order = ` order by case when f.stage in ` + OpenStages + ` then 0 when f.stage = 'exception' then 1 when f.stage = 'not_affected' then 2 else 3 end,
   f.due_at nulls last, ae.title nulls last,f.id`
 	// Testuale: tabella e ordine dipendono dal filtro e dalla pagina scelti dal chiamante.
-	rows, err := tx.Query(ctx, "select "+vulnCols+table+order+page.window(""), params...)
+	rows, err := tx.Query(ctx, "select "+VulnCols+table+order+page.Window(""), params...)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
-		v, err := scanVuln(rows, now)
+		v, err := ScanVuln(rows, now)
 		if err != nil {
 			rows.Close()
 			return nil, err
@@ -371,13 +371,13 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	d.CanAssign = CanAct(actor)
-	if d.Handoffs, err = handoffs(ctx, tx, d.Items); err != nil {
+	if d.Handoffs, err = Handoffs(ctx, tx, d.Items); err != nil {
 		return nil, err
 	}
-	if err := vulnWhere(ctx, tx, d.Items); err != nil {
+	if err := FillVulnWhere(ctx, tx, d.Items); err != nil {
 		return nil, err
 	}
-	if err := s.closedBy(ctx, tx, d.Items); err != nil {
+	if err := s.ClosedBy(ctx, tx, d.Items); err != nil {
 		return nil, err
 	}
 	if rowsOnly {
@@ -424,7 +424,7 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	if CanAct(actor) {
-		led, err := ledApps(ctx, tx, actor)
+		led, err := LedApps(ctx, tx, actor)
 		if err != nil {
 			return nil, err
 		}
@@ -574,9 +574,9 @@ func (p phaseRaw) compute(now time.Time) Phases {
 	return ph
 }
 
-// findingPhases calcola le fasi di un finding.
-func (s *Service) findingPhases(ctx context.Context, tx pgx.Tx, id string) (Phases, error) {
-	now := s.now()
+// FindingPhases calcola le fasi di un finding.
+func (s *Service) FindingPhases(ctx context.Context, tx pgx.Tx, id string) (Phases, error) {
+	now := s.NowUTC()
 	r, err := remedysql.New(tx).FindingPhaseInstants(ctx, remedysql.FindingPhaseInstantsParams{Now: now, ID: id})
 	if err != nil {
 		return Phases{}, err
@@ -616,13 +616,13 @@ func medianHours(v []float64) *float64 {
 	return &m
 }
 
-// phaseStats calcola le mediane, in tutto e per team, sulle vulnerabilità risolte o chiuse
+// PhaseStats calcola le mediane, in tutto e per team, sulle vulnerabilità risolte o chiuse
 // negli ultimi PhaseDays giorni (con i filtri del cruscotto).
-func (s *Service) phaseStats(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter) (PhaseStats, []PhaseStats, error) {
-	now := s.now()
-	where, args := fl.where(2, actor.MemberID, true, now, 0)
+func (s *Service) PhaseStats(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter) (PhaseStats, []PhaseStats, error) {
+	now := s.NowUTC()
+	where, args := fl.Where(2, actor.MemberID, true, now, 0)
 	// Testuale: i filtri del cruscotto sono composti a runtime da VulnFilter.where.
-	rows, err := tx.Query(ctx, "select "+phaseCols+`, f.team_id::text, coalesce(t.name, ''), f.severity `+vulnFrom+` where `+where+`
+	rows, err := tx.Query(ctx, "select "+phaseCols+`, f.team_id::text, coalesce(t.name, ''), f.severity `+VulnFrom+` where `+where+`
 		and f.stage in ('resolved','closed') and f.closed_at >= $1::timestamptz - interval '`+strconv.Itoa(PhaseDays)+` days'
 		order by f.closed_at desc,f.id`, append([]any{now}, args...)...)
 	if err != nil {

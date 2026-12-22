@@ -12,8 +12,8 @@ import (
 // viene sempre limitato ai permessi e ai filtri di portafoglio del chiamante.
 func deskScope(fl MatrixFilter, a engine.Actor, args *[]any) string {
 	return `select sv.id,sv.name,ae.ref,ae.title,t.name team,sv.repository,a.supports_critical_function critical_function,
- a.criticality,sv.application_element_id app ` + envServiceFrom + ` where (sv.application_element_id is null or ae.id is not null) and ` +
-		envServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, a.MemberID, fl.Q, args)
+ a.criticality,sv.application_element_id app ` + EnvServiceFrom + ` where (sv.application_element_id is null or ae.id is not null) and ` +
+		EnvServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, a.MemberID, fl.Q, args)
 }
 
 // readDesk esegue una query testuale: il perimetro (deskScope) si compone a runtime con envServiceScope.
@@ -29,7 +29,7 @@ func (s *Service) PipelineDesk(ctx context.Context, tx pgx.Tx, a engine.Actor, f
 	if !a.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	args := []any{status, max(0, offset), service, s.now()}
+	args := []any{status, max(0, offset), service, s.NowUTC()}
 	scope := deskScope(fl, a, &args)
 	if service != "" {
 		return readDesk(ctx, tx, `with fleet as (`+scope+`),
@@ -77,10 +77,10 @@ func (s *Service) ExposureDesk(ctx context.Context, tx pgx.Tx, a engine.Actor, f
 	if !a.Has(rbac.VulnRead) {
 		return nil, engine.ErrForbidden
 	}
-	args := []any{status, max(offset, 0), s.now(), a.Has(rbac.ProviderRead)}
+	args := []any{status, max(offset, 0), s.NowUTC(), a.Has(rbac.ProviderRead)}
 	scope := deskScope(fl, a, &args)
 	return readDesk(ctx, tx, `with fleet as (`+scope+`),
- prod as (`+envRunningSQL("d.status='succeeded' and e.is_production and d.service_id in (select id from fleet)")+`),
+ prod as (`+EnvRunningSQL("d.status='succeeded' and e.is_production and d.service_id in (select id from fleet)")+`),
  reports as (select p.*,r.id rid,r.scanned_at,coalesce(r.digest<>'' and inst.digest<>'' and lower(r.digest)<>lower(inst.digest),false) mismatch from prod p
  left join lateral (select digest from deployments where service_id=p.service_id and environment_id=p.environment_id and started_at=p.started_at and version=p.version and status='succeeded' order by id desc limit 1) inst on true
  left join lateral
@@ -118,7 +118,7 @@ func (s *Service) DeliveryDesk(ctx context.Context, tx pgx.Tx, a engine.Actor, f
 	if !a.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	args := []any{s.now()}
+	args := []any{s.NowUTC()}
 	scope := deskScope(fl, a, &args)
 	return readDesk(ctx, tx, `with fleet as (`+scope+`),
  events as(select d.service_id,d.environment_id,d.status,d.started_at,v.rework_for,

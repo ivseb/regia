@@ -63,14 +63,14 @@ type CriticalCase struct {
 	Exposed    int `json:"exposed"`
 }
 
-func (s *Service) cveOperations(ctx context.Context, tx pgx.Tx, board []*boardService) (*CVEOperations, error) {
-	now := s.now()
-	result := &CVEOperations{AsOf: now, Days: PhaseDays, ScanDays: scanFreshDays, Installs: []CVEInstall{}, Cases: []CriticalCase{}}
+func (s *Service) cveOperations(ctx context.Context, tx pgx.Tx, board []*BoardService) (*CVEOperations, error) {
+	now := s.NowUTC()
+	result := &CVEOperations{AsOf: now, Days: PhaseDays, ScanDays: ScanFreshDays, Installs: []CVEInstall{}, Cases: []CriticalCase{}}
 	if len(board) == 0 {
 		return result, nil
 	}
 	ids := make([]string, 0, len(board))
-	by := make(map[string]*boardService, len(board))
+	by := make(map[string]*BoardService, len(board))
 	for _, b := range board {
 		ids = append(ids, b.ID)
 		by[b.ID] = b
@@ -99,7 +99,7 @@ func (s *Service) cveOperations(ctx context.Context, tx pgx.Tx, board []*boardSe
 	// Le prove sono correnti. Una chiusura storica è misurata sul suo timestamp
 	// esatto e rimane distinta dalla copertura e dalla presenza odierne.
 	cases, err := q.CriticalCases(ctx, remedysql.CriticalCasesParams{ServiceIds: ids, ClosedFrom: now.Add(-PhaseDays * 24 * time.Hour), ClosedTo: now,
-		FreshFrom: now.Add(-scanFreshDays * 24 * time.Hour)})
+		FreshFrom: now.Add(-ScanFreshDays * 24 * time.Hour)})
 	if err != nil {
 		return nil, err
 	}

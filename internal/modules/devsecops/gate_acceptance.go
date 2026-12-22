@@ -33,9 +33,9 @@ func (p acceptanceParams) kinds() []string {
 	return p.Kinds
 }
 
-func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRule) ([]GateReason, error) {
+func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *GateCtx, r GateRule) ([]GateReason, error) {
 	var p acceptanceParams
-	if err := strictDecode(r.Params, &p); err != nil {
+	if err := StrictDecode(r.Params, &p); err != nil {
 		return nil, err
 	}
 	what := g.app.Code
@@ -55,15 +55,15 @@ func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r G
 			return nil, err
 		}
 		if !cond.Eval(facts) {
-			return []GateReason{g.reason(r, "pass", fmt.Sprintf("L'UAT non è richiesto: la condizione «%s» non è vera.", when), "")}, nil
+			return []GateReason{g.Reason(r, "pass", fmt.Sprintf("L'UAT non è richiesto: la condizione «%s» non è vera.", when), "")}, nil
 		}
 	}
 	// Un'altra modifica appartenente alla stessa richiesta non è un alias.
 	scope := *g
-	if normChange(g.in.Change) != "" {
+	if NormChange(g.in.Change) != "" {
 		scope.reqID = ""
 	}
-	numbers, err := changeNumbers(ctx, tx, &scope)
+	numbers, err := ChangeNumbers(ctx, tx, &scope)
 	if err != nil {
 		return nil, err
 	}
@@ -72,37 +72,37 @@ func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r G
 	}
 	// La firma vale per la versione dichiarata. Un change comune non trasferisce
 	// la firma a un'altra versione. Fra prove equivalenti conta il ciclo più recente.
-	change := normChange(g.in.Change)
+	change := NormChange(g.in.Change)
 	if change == "" && len(numbers) > 0 {
 		change = numbers[0]
 	}
-	q := url.Values{"status": {"all"}, "app": {g.appID}, "version": {g.in.Version}, "kind": {p.kinds()[0]}}
+	q := url.Values{"status": {"all"}, "app": {g.AppID}, "version": {g.in.Version}, "kind": {p.kinds()[0]}}
 	if change != "" {
 		q.Set("change", change)
 	}
-	link := s.link("/test/cycles?" + q.Encode())
+	link := s.Link("/test/cycles?" + q.Encode())
 	if strings.TrimSpace(g.in.Version) == "" {
-		return []GateReason{g.reason(r, "fail", "Indica la versione per verificare la firma UAT di "+what+".", link)}, nil
+		return []GateReason{g.Reason(r, "fail", "Indica la versione per verificare la firma UAT di "+what+".", link)}, nil
 	}
 	if planned, err := plannedAcceptance(ctx, tx, g, r, link, numbers); err != nil || planned != nil {
 		return planned, err
 	}
 	gq := gatesql.New(tx)
-	cycle, err := gq.AcceptanceCycle(ctx, gatesql.AcceptanceCycleParams{Kinds: p.kinds(), AppID: g.appID, Version: g.in.Version, Numbers: numbers})
+	cycle, err := gq.AcceptanceCycle(ctx, gatesql.AcceptanceCycleParams{Kinds: p.kinds(), AppID: g.AppID, Version: g.in.Version, Numbers: numbers})
 	if err == pgx.ErrNoRows {
-		return []GateReason{g.reason(r, "fail", fmt.Sprintf("Manca l'accettazione del business per %s.", what), link)}, nil
+		return []GateReason{g.Reason(r, "fail", fmt.Sprintf("Manca l'accettazione del business per %s.", what), link)}, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	link = s.link("/test/cycles/" + url.PathEscape(cycle.ID))
+	link = s.Link("/test/cycles/" + url.PathEscape(cycle.ID))
 	status := cycle.AcceptanceStatus
 	if status == "signed" {
 		who := "Business"
 		if cycle.DisplayName != nil {
 			who = *cycle.DisplayName
 		}
-		return []GateReason{g.reason(r, "pass", fmt.Sprintf("UAT di %s firmato da %s.", what, who), link)}, nil
+		return []GateReason{g.Reason(r, "pass", fmt.Sprintf("UAT di %s firmato da %s.", what, who), link)}, nil
 	}
 	counts, err := gq.AcceptanceCaseCounts(ctx, cycle.ID)
 	if err != nil {
@@ -130,11 +130,11 @@ func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r G
 	default:
 		why = "la firma non è stata ancora chiesta"
 	}
-	return []GateReason{g.reason(r, "fail", fmt.Sprintf("UAT di %s non firmato: %s.", what, why), link)}, nil
+	return []GateReason{g.Reason(r, "fail", fmt.Sprintf("UAT di %s non firmato: %s.", what, why), link)}, nil
 }
 
-func plannedAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRule, link string, numbers []string) ([]GateReason, error) {
-	plan, err := gatesql.New(tx).PlannedAcceptance(ctx, gatesql.PlannedAcceptanceParams{AppID: g.appID, Version: g.in.Version, Numbers: numbers})
+func plannedAcceptance(ctx context.Context, tx pgx.Tx, g *GateCtx, r GateRule, link string, numbers []string) ([]GateReason, error) {
+	plan, err := gatesql.New(tx).PlannedAcceptance(ctx, gatesql.PlannedAcceptanceParams{AppID: g.AppID, Version: g.in.Version, Numbers: numbers})
 	if err != nil || !plan.PlanExists {
 		return nil, err
 	}
@@ -144,7 +144,7 @@ func plannedAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRule, l
 	} else if plan.PlanResidual {
 		key = "programs.residual"
 	}
-	return []GateReason{g.reason(r, status, i18n.Tc(ctx, key), link)}, nil
+	return []GateReason{g.Reason(r, status, i18n.Tc(ctx, key), link)}, nil
 }
 
 func countPhrase(n int, one, many string) string {

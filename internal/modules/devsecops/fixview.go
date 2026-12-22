@@ -75,7 +75,7 @@ func fixItemFromRow(r remedysql.FixByRefRow, pol FixPolicy) FixItem {
 	switch {
 	case r.Rejected:
 		f.Approval = "rejected"
-	case active && levelRank[f.Verdict] > levelRank[f.ApprovedLevel]:
+	case active && LevelRank[f.Verdict] > LevelRank[f.ApprovedLevel]:
 		f.Approval = "pending"
 	default:
 		f.Approval = "none"
@@ -119,7 +119,7 @@ func (s *Service) ListFixes(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	pol, _, err := loadFixPolicy(ctx, tx)
+	pol, _, err := LoadFixPolicy(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -218,7 +218,7 @@ func (s *Service) FixDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	pol, _, err := loadFixPolicy(ctx, tx)
+	pol, _, err := LoadFixPolicy(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -235,14 +235,14 @@ func (s *Service) FixDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := loadFixDetailRows(ctx, tx, d); err != nil {
 		return nil, err
 	}
-	now := s.now()
+	now := s.NowUTC()
 	// Testuale: colonne e join delle vulnerabilità sono i frammenti vulnCols e vulnFrom, condivisi con la vista delle vulnerabilità.
-	vrows, err := tx.Query(ctx, "select "+vulnCols+vulnFrom+" where f.id in (select finding_id from fix_attempt_findings where attempt_id = $1) order by f.cve limit 200", f.ID)
+	vrows, err := tx.Query(ctx, "select "+VulnCols+VulnFrom+" where f.id in (select finding_id from fix_attempt_findings where attempt_id = $1) order by f.cve limit 200", f.ID)
 	if err != nil {
 		return nil, err
 	}
 	for vrows.Next() {
-		v, err := scanVuln(vrows, now)
+		v, err := ScanVuln(vrows, now)
 		if err != nil {
 			vrows.Close()
 			return nil, err
@@ -270,7 +270,7 @@ func (s *Service) FixDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 
 func fixTimeline(d *FixDetail) []FixStep {
 	t := func(x time.Time) *time.Time { return &x }
-	steps := []FixStep{{At: t(d.FirstAt), Kind: "proposed", Text: fmt.Sprintf("Correzione preparata (%s), verdetto %s", d.Engine, verdictName[d.Verdict]), Done: true}}
+	steps := []FixStep{{At: t(d.FirstAt), Kind: "proposed", Text: fmt.Sprintf("Correzione preparata (%s), verdetto %s", d.Engine, VerdictName[d.Verdict]), Done: true}}
 	if d.AskedAt != nil {
 		steps = append(steps, FixStep{At: d.AskedAt, Kind: "approval_asked", Text: "Chiesta la firma", Done: true})
 	}
@@ -299,7 +299,7 @@ func fixTimeline(d *FixDetail) []FixStep {
 		return steps
 	}
 	if d.Status == "failed" || d.Status == "abandoned" {
-		steps = append(steps, FixStep{At: t(d.UpdatedAt), Kind: d.Status, Text: "Correzione " + fixStatusName[d.Status], Done: true})
+		steps = append(steps, FixStep{At: t(d.UpdatedAt), Kind: d.Status, Text: "Correzione " + FixStatusName[d.Status], Done: true})
 		return steps
 	}
 	if d.ReleasedAt != nil {
@@ -330,7 +330,7 @@ func (s *Service) mayDecideFix(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if f.Verdict != "yellow" || pol.Approvers != "security_or_lead" || f.AppID == nil {
 		return false, nil
 	}
-	led, err := ledApps(ctx, tx, actor)
+	led, err := LedApps(ctx, tx, actor)
 	return slices.Contains(led, *f.AppID), err
 }
 
@@ -354,7 +354,7 @@ func (s *Service) DecideFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if decision != "approved" && decision != "rejected" {
 		return nil, engine.InvalidValue("decision", "firma o respingi")
 	}
-	note = clip(note, 2000)
+	note = Clip(note, 2000)
 	if decision == "rejected" && note == "" {
 		return nil, engine.Required("note", "spiega perché la respingi: lo leggerà chi la rifà")
 	}
@@ -389,11 +389,11 @@ func (s *Service) DecideFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		complete = true
 	}
-	now := s.now()
+	now := s.NowUTC()
 	if err := q.InsertFixDecision(ctx, remedysql.InsertFixDecisionParams{AttemptID: d.ID, MemberID: &actor.MemberID, Decision: decision, Level: d.Verdict, Note: note, At: now}); err != nil {
 		return nil, err
 	}
-	pol, _, err := loadFixPolicy(ctx, tx)
+	pol, _, err := LoadFixPolicy(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -408,14 +408,14 @@ func (s *Service) DecideFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if err := q.ApproveFixLevel(ctx, remedysql.ApproveFixLevelParams{ID: d.ID, At: &now}); err != nil {
 			return nil, err
 		}
-		eventNote = fmt.Sprintf("%s: correzione %s firmata", d.Code, verdictName[d.Verdict])
+		eventNote = fmt.Sprintf("%s: correzione %s firmata", d.Code, VerdictName[d.Verdict])
 	}
 	if eventNote != "" {
 		if err := q.InsertFixEvents(ctx, remedysql.InsertFixEventsParams{AttemptID: d.ID, At: now, ActorID: sqlval.OptionalString(actor.MemberID), Kind: "fix_decision", Note: eventNote}); err != nil {
 			return nil, err
 		}
 	}
-	if err := remedyAudit(ctx, tx, actor, "devsecops.fix_decision", "fix_attempt", d.ID, fixDecisionAudit{Number: d.Number, Decision: decision,
+	if err := remedyAudit(ctx, tx, actor, "devsecops.fix_decision", "fix_attempt", d.ID, FixDecisionAudit{Number: d.Number, Decision: decision,
 		Level: d.Verdict, Note: note, ByAdmin: d.ByAdmin}); err != nil {
 		return nil, err
 	}
@@ -429,7 +429,7 @@ func (s *Service) WithdrawFix(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !CanAct(actor) {
 		return nil, engine.ErrForbidden
 	}
-	note = clip(note, 2000)
+	note = Clip(note, 2000)
 	if note == "" {
 		return nil, engine.Required("note", "spiega perché la ritiri: cosa si è rotto")
 	}
@@ -440,7 +440,7 @@ func (s *Service) WithdrawFix(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !d.CanWithdraw {
 		return nil, engine.InvalidCode("validation.devsecops.fix_not_withdrawable", "id", "la correzione è già chiusa")
 	}
-	now := s.now()
+	now := s.NowUTC()
 	q := remedysql.New(tx)
 	if err := q.WithdrawFix(ctx, remedysql.WithdrawFixParams{ID: d.ID, At: &now, ActorID: sqlval.OptionalString(actor.MemberID), Note: note}); err != nil {
 		return nil, err
@@ -449,7 +449,7 @@ func (s *Service) WithdrawFix(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		Note: d.Code + ": correzione ritirata (" + note + ")"}); err != nil {
 		return nil, err
 	}
-	if err := remedyAudit(ctx, tx, actor, "devsecops.fix_withdraw", "fix_attempt", d.ID, fixWithdrawAudit{Number: d.Number, Note: note, Status: d.Status}); err != nil {
+	if err := remedyAudit(ctx, tx, actor, "devsecops.fix_withdraw", "fix_attempt", d.ID, FixWithdrawAudit{Number: d.Number, Note: note, Status: d.Status}); err != nil {
 		return nil, err
 	}
 	return s.FixDetail(ctx, tx, actor, d.ID)
@@ -470,15 +470,15 @@ type FixLock struct {
 // FixLocksView sono i blocchi con la regola pronta per Renovate.
 type FixLocksView struct {
 	Locks    []FixLock        `json:"locks"`
-	Renovate fixLocksRenovate `json:"renovate"`
+	Renovate FixLocksRenovate `json:"renovate"`
 }
 
-// fixLocksRenovate usa le chiavi del file di configurazione di Renovate.
-type fixLocksRenovate struct {
-	PackageRules []fixLockRule `json:"packageRules"`
+// FixLocksRenovate usa le chiavi del file di configurazione di Renovate.
+type FixLocksRenovate struct {
+	PackageRules []FixLockRule `json:"packageRules"`
 }
 
-type fixLockRule struct {
+type FixLockRule struct {
 	Description       string   `json:"description"`
 	Enabled           bool     `json:"enabled"`
 	MatchPackageNames []string `json:"matchPackageNames"`
@@ -506,12 +506,12 @@ func (s *Service) FixLocks(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 			names = append(names, r.Package)
 		}
 	}
-	rules := []fixLockRule{}
+	rules := []FixLockRule{}
 	if len(names) > 0 {
-		rules = append(rules, fixLockRule{MatchPackageNames: names, Enabled: false,
+		rules = append(rules, FixLockRule{MatchPackageNames: names, Enabled: false,
 			Description: "Correzione delle vulnerabilità in corso in Regia: non aggiornare questi pacchetti finché non è rilasciata."})
 	}
-	return FixLocksView{Locks: locks, Renovate: fixLocksRenovate{PackageRules: rules}}, nil
+	return FixLocksView{Locks: locks, Renovate: FixLocksRenovate{PackageRules: rules}}, nil
 }
 
 // OverrideDebt è un override entrato nel ramo principale e non ancora tolto dai file.
@@ -531,7 +531,7 @@ func (s *Service) OverrideDebts(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	search, limit, offset, now := "", int64(math.MaxInt64), int64(0), s.now()
+	search, limit, offset, now := "", int64(math.MaxInt64), int64(0), s.NowUTC()
 	q := remedysql.New(tx)
 	if page != nil {
 		search = page.Search
@@ -541,7 +541,7 @@ func (s *Service) OverrideDebts(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		page.Total = int(total)
 		// window porta limite e posizione della pagina entro i valori ammessi.
-		page.window("")
+		page.Window("")
 		limit, offset = int64(page.Limit), int64(page.Offset)
 	}
 	rows, err := q.OverrideDebts(ctx, remedysql.OverrideDebtsParams{Search: search, Now: now, RowLimit: limit, RowOffset: offset})
@@ -567,15 +567,15 @@ type FixStats struct {
 	OverrideDebts int `json:"override_debts"`
 }
 
-func (s *Service) fixStats(ctx context.Context, tx pgx.Tx) (FixStats, error) {
-	r, err := remedysql.New(tx).FixStats(ctx, remedysql.FixStatsParams{Now: s.now(), Days: PhaseDays})
+func (s *Service) FixStats(ctx context.Context, tx pgx.Tx) (FixStats, error) {
+	r, err := remedysql.New(tx).FixStats(ctx, remedysql.FixStatsParams{Now: s.NowUTC(), Days: PhaseDays})
 	return FixStats{Total: int(r.Total), Green: int(r.Green), Yellow: int(r.Yellow), Red: int(r.Red), Withdrawn: int(r.Withdrawn), Pending: int(r.Pending),
 		OverrideDebts: int(r.OverrideDebts)}, err
 }
 
-// fixesOfFinding: le correzioni che dichiarano di correggere una vulnerabilità.
-func (s *Service) fixesOfFinding(ctx context.Context, tx pgx.Tx, findingID string) ([]FixItem, error) {
-	pol, _, err := loadFixPolicy(ctx, tx)
+// FixesOfFinding: le correzioni che dichiarano di correggere una vulnerabilità.
+func (s *Service) FixesOfFinding(ctx context.Context, tx pgx.Tx, findingID string) ([]FixItem, error) {
+	pol, _, err := LoadFixPolicy(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -651,7 +651,7 @@ func loadFixDetailRows(ctx context.Context, tx pgx.Tx, d *FixDetail) error {
 	return nil
 }
 
-type fixDecisionAudit struct {
+type FixDecisionAudit struct {
 	Number   int    `json:"number"`
 	Decision string `json:"decision"`
 	Level    string `json:"level"`
@@ -659,7 +659,7 @@ type fixDecisionAudit struct {
 	ByAdmin  bool   `json:"by_admin"`
 }
 
-type fixWithdrawAudit struct {
+type FixWithdrawAudit struct {
 	Number int    `json:"number"`
 	Note   string `json:"note"`
 	Status string `json:"status"`

@@ -263,7 +263,7 @@ func sbomPackages(ctx context.Context, tx pgx.Tx, serviceID, version string) (ma
 	}
 	out := map[string]PackageChange{}
 	for _, r := range rows {
-		t := purlType(r.Purl)
+		t := PurlType(r.Purl)
 		out[t+"|"+strings.ToLower(r.Name)] = PackageChange{Name: r.Name, Type: t, To: r.Version}
 	}
 	return out, true, nil

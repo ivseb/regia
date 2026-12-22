@@ -55,7 +55,7 @@ func (s *Service) SyncInventory(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden
 	}
-	source := clip(strings.TrimSpace(in.Source), 120)
+	source := Clip(strings.TrimSpace(in.Source), 120)
 	if source == "" {
 		return nil, engine.Required("source", "serve il nome dell'inventario (source)")
 	}
@@ -65,7 +65,7 @@ func (s *Service) SyncInventory(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if len(in.Services) > maxInventory {
 		return nil, engine.Invalid("services", "troppi servizi in un solo inventario")
 	}
-	if err := lock(ctx, tx, "dso/inventario/"+strings.ToLower(source)); err != nil {
+	if err := Lock(ctx, tx, "dso/inventario/"+strings.ToLower(source)); err != nil {
 		return nil, err
 	}
 	origin := ""
@@ -82,7 +82,7 @@ func (s *Service) SyncInventory(ctx context.Context, tx pgx.Tx, actor engine.Act
 		ApplicationsCreated: []string{}, ApplicationsRetired: []string{}, ApplicationsRestored: []string{}}
 	declared := map[string]bool{}
 	for _, sv := range in.Services {
-		name := clip(sv.Name, 200)
+		name := Clip(sv.Name, 200)
 		if name == "" {
 			return nil, engine.Required("services.name", "ogni servizio dell'inventario vuole il nome")
 		}
@@ -105,7 +105,7 @@ func (s *Service) SyncInventory(ctx context.Context, tx pgx.Tx, actor engine.Act
 				out.ApplicationsCreated = append(out.ApplicationsCreated, created)
 			}
 		}
-		ref, err := s.ensureService(ctx, tx, actor, decl, "pipeline", false)
+		ref, err := s.EnsureService(ctx, tx, actor, decl, "pipeline", false)
 		if err != nil {
 			return nil, err
 		}
@@ -118,7 +118,7 @@ func (s *Service) SyncInventory(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		if restored {
 			out.Restored = append(out.Restored, ref.Name)
-			if err := auditDeployPayload(ctx, tx, actor, "devsecops.service.restore", "service", ref.ID, inventorySourceAudit{By: "inventory", Source: source}); err != nil {
+			if err := AuditDeployPayload(ctx, tx, actor, "devsecops.service.restore", "service", ref.ID, inventorySourceAudit{By: "inventory", Source: source}); err != nil {
 				return nil, err
 			}
 		}
@@ -137,7 +137,7 @@ func (s *Service) SyncInventory(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if err := deploysql.New(tx).ArchiveInventoryService(ctx, deploysql.ArchiveInventoryServiceParams{ID: r.ID, ArchivedNote: &note}); err != nil {
 			return nil, err
 		}
-		if err := auditDeployPayload(ctx, tx, actor, "devsecops.service.archive", "service", r.ID, inventoryArchiveAudit{By: "inventory", Source: source, Note: note}); err != nil {
+		if err := AuditDeployPayload(ctx, tx, actor, "devsecops.service.archive", "service", r.ID, inventoryArchiveAudit{By: "inventory", Source: source, Note: note}); err != nil {
 			return nil, err
 		}
 		out.Archived = append(out.Archived, r.Name)
@@ -159,9 +159,9 @@ func (s *Service) SyncInventory(ctx context.Context, tx pgx.Tx, actor engine.Act
 // (con lo stesso percorso del catalogo: spazio, chiave, processo). Un servizio già associato a mano
 // dall'interfaccia non crea nulla: la sua associazione prevale. created è il titolo, se l'ha creata.
 func (s *Service) inventoryApplication(ctx context.Context, tx pgx.Tx, actor engine.Actor, sv InventoryService, name, source, origin string) (code, created string, err error) {
-	code = clip(strings.TrimSpace(sv.Application), 60)
+	code = Clip(strings.TrimSpace(sv.Application), 60)
 	if code == "" {
-		code = clip(name, 60)
+		code = Clip(name, 60)
 	}
 	manual, err := deploysql.New(tx).ServiceManuallyMapped(ctx, name)
 	if err != nil {
@@ -170,25 +170,25 @@ func (s *Service) inventoryApplication(ctx context.Context, tx pgx.Tx, actor eng
 	if manual {
 		return "", "", nil
 	}
-	if err := lock(ctx, tx, "dso/app/"+strings.ToLower(code)); err != nil {
+	if err := Lock(ctx, tx, "dso/app/"+strings.ToLower(code)); err != nil {
 		return "", "", err
 	}
-	id, err := appByRef(ctx, tx, code)
+	id, err := AppByRef(ctx, tx, code)
 	if err != nil || id != "" {
 		return code, "", err // già in catalogo: non si modifica
 	}
-	title := clip(strings.TrimSpace(sv.ApplicationName), 500)
+	title := Clip(strings.TrimSpace(sv.ApplicationName), 500)
 	if title == "" {
 		title = name
 	}
-	id, err = architecture.CreateApplicationElement(ctx, tx, s.eng, actor, architecture.ApplicationInput{Name: &title, Code: &code, Origin: &origin})
+	id, err = architecture.CreateApplicationElement(ctx, tx, s.Eng, actor, architecture.ApplicationInput{Name: &title, Code: &code, Origin: &origin})
 	if err != nil {
 		return "", "", err
 	}
 	if err := deploysql.New(tx).MarkInventoryApplication(ctx, deploysql.MarkInventoryApplicationParams{ElementID: id, InventorySource: &source}); err != nil {
 		return "", "", err
 	}
-	if err := auditDeployPayload(ctx, tx, actor, "devsecops.application.create", "application", id, inventoryApplicationAudit{By: "inventory", Source: source, Code: code, Origin: origin}); err != nil {
+	if err := AuditDeployPayload(ctx, tx, actor, "devsecops.application.create", "application", id, inventoryApplicationAudit{By: "inventory", Source: source, Code: code, Origin: origin}); err != nil {
 		return "", "", err
 	}
 	return code, title, nil
@@ -204,7 +204,7 @@ func (s *Service) inventoryLifecycle(ctx context.Context, tx pgx.Tx, actor engin
 		return err
 	}
 	for _, r := range retired {
-		if err := auditDeployPayload(ctx, tx, actor, "devsecops.application.retire", "application", r.ID, inventorySourceAudit{By: "inventory", Source: source}); err != nil {
+		if err := AuditDeployPayload(ctx, tx, actor, "devsecops.application.retire", "application", r.ID, inventorySourceAudit{By: "inventory", Source: source}); err != nil {
 			return err
 		}
 		out.ApplicationsRetired = append(out.ApplicationsRetired, r.Title)
@@ -214,7 +214,7 @@ func (s *Service) inventoryLifecycle(ctx context.Context, tx pgx.Tx, actor engin
 		return err
 	}
 	for _, r := range restored {
-		if err := auditDeployPayload(ctx, tx, actor, "devsecops.application.restore", "application", r.ID, inventorySourceAudit{By: "inventory", Source: source}); err != nil {
+		if err := AuditDeployPayload(ctx, tx, actor, "devsecops.application.restore", "application", r.ID, inventorySourceAudit{By: "inventory", Source: source}); err != nil {
 			return err
 		}
 		out.ApplicationsRestored = append(out.ApplicationsRestored, r.Title)

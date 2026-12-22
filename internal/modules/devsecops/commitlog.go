@@ -21,9 +21,9 @@ func (s *Service) IngestCommitLog(ctx context.Context, tx pgx.Tx, actor engine.A
 	if len(commits) == 0 {
 		return 0, nil
 	}
-	name := clip(svc.Name, 200)
+	name := Clip(svc.Name, 200)
 	if name == "" {
-		name = clip(svc.Repository, 200)
+		name = Clip(svc.Repository, 200)
 	}
 	q := pipelinesql.New(tx)
 	serviceID, err := q.ServiceIDByName(ctx, name)
@@ -39,8 +39,8 @@ func (s *Service) IngestCommitLog(ctx context.Context, tx pgx.Tx, actor engine.A
 		if sha == "" || c.At.IsZero() {
 			continue
 		}
-		added, err := q.ServiceCommitAdd(ctx, pipelinesql.ServiceCommitAddParams{ID: db.NewID(), ServiceID: serviceID, Sha: clip(sha, 64),
-			Title: contract.CommitTitle(c.Message, maxCommitTitle), Author: clip(c.Author, maxCommitAuthor), CommittedAt: c.At.UTC(), Url: clip(cleanURL(c.URL), 500)})
+		added, err := q.ServiceCommitAdd(ctx, pipelinesql.ServiceCommitAddParams{ID: db.NewID(), ServiceID: serviceID, Sha: Clip(sha, 64),
+			Title: contract.CommitTitle(c.Message, maxCommitTitle), Author: Clip(c.Author, maxCommitAuthor), CommittedAt: c.At.UTC(), Url: Clip(CleanURL(c.URL), 500)})
 		if err != nil {
 			return n, err
 		}

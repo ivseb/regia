@@ -14,13 +14,13 @@ import (
 // Fatti per le condizioni dei processi (es. "production_critical_cves: 0" in un gate, o una
 // regola che apre un rischio se "runtime_out_of_support: sì").
 
-func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
+func (s *Service) AppFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	// Metriche DORA dell'applicazione (dora_store.go).
-	if err := s.doraFacts(ctx, tx, el.ID, f); err != nil {
+	if err := s.DoraFacts(ctx, tx, el.ID, f); err != nil {
 		return err
 	}
 	// Tappe dei piani di rimedio in vigore scadute e non fatte (vulnplan.go).
-	late, err := deploysql.New(tx).LateRemediationSteps(ctx, deploysql.LateRemediationStepsParams{ApplicationID: el.ID, Today: s.today()})
+	late, err := deploysql.New(tx).LateRemediationSteps(ctx, deploysql.LateRemediationStepsParams{ApplicationID: el.ID, Today: s.Today()})
 	if err != nil {
 		return err
 	}
@@ -47,8 +47,8 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 	if len(ids) == 0 {
 		return nil
 	}
-	now := s.now()
-	states, err := statesAt(ctx, tx, ids, now.Add(time.Minute), true)
+	now := s.NowUTC()
+	states, err := StatesAt(ctx, tx, ids, now.Add(time.Minute), true)
 	if err != nil {
 		return err
 	}
@@ -72,11 +72,11 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 	if last != nil {
 		f.Set("last_release_days", int(now.Sub(*last).Hours()/24))
 	}
-	settings, err := loadSettings(ctx, tx)
+	settings, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return err
 	}
-	rts, err := runtimes(ctx, tx, verSvc, verVer, settings, now)
+	rts, err := Runtimes(ctx, tx, verSvc, verVer, settings, now)
 	if err != nil {
 		return err
 	}
@@ -92,7 +92,7 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 	return nil
 }
 
-func (s *Service) requestFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
+func (s *Service) RequestFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	rel, err := deploysql.New(tx).RequestReleaseFacts(ctx, &el.ID)
 	if err != nil {
 		return err
@@ -101,12 +101,12 @@ func (s *Service) requestFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 	f.Set("production_releases", int(rel.Production))
 	f.Set("released", rel.Production > 0)
 	f.Set("last_release", rel.LastRelease)
-	f.Set("change", toAny(rel.Changes)...)
-	f.Set("released_services", toAny(rel.Services)...)
+	f.Set("change", ToAny(rel.Changes)...)
+	f.Set("released_services", ToAny(rel.Services)...)
 	return nil
 }
 
-func toAny(ss []string) []any {
+func ToAny(ss []string) []any {
 	out := make([]any, len(ss))
 	for i, s := range ss {
 		out[i] = s

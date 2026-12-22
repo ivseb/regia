@@ -46,13 +46,13 @@ func (s *Service) PruneReleases(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := q.DeleteReleases(ctx, drop); err != nil {
 		return 0, err
 	}
-	if err := s.refreshFindings(ctx, tx, serviceID); err != nil {
+	if err := s.RefreshFindings(ctx, tx, serviceID); err != nil {
 		return 0, err
 	}
-	if err := s.refreshStatus(ctx, tx, serviceID); err != nil {
+	if err := s.RefreshStatus(ctx, tx, serviceID); err != nil {
 		return 0, err
 	}
-	if _, err := s.recompute(ctx, tx, true); err != nil {
+	if _, err := s.RecomputeDora(ctx, tx, true); err != nil {
 		return 0, err
 	}
 	return len(drop), releaseAuditPayload(ctx, tx, actor, "devsecops.releases_pruned", "service", serviceID, releasesPrunedAudit{Service: svc.Name, Releases: len(drop)})

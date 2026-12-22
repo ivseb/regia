@@ -30,7 +30,7 @@ import (
 
 const (
 	CollectorCertification = "devsecops.certification"
-	sourceCertification    = "certification"
+	SourceCertification    = "certification"
 )
 
 // CertChange è il change della certificazione.
@@ -199,7 +199,7 @@ func certPath(number string) string { return "/change/" + url.PathEscape(number)
 
 // findChange trova il change dal numero o da un suo alias.
 func findChange(ctx context.Context, tx pgx.Tx, number string) (*CertChange, error) {
-	n := normChange(strings.TrimSpace(number))
+	n := NormChange(strings.TrimSpace(number))
 	if n == "" {
 		return nil, engine.ErrNotFound
 	}
@@ -248,13 +248,13 @@ func certServiceNow(ctx context.Context, tx pgx.Tx, c *CertChange) (*CertSnChang
 
 // certData legge dal vivo i dati della certificazione di un change.
 func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, ch *CertChange) (*CertData, error) {
-	st, err := loadReleaseSettings(ctx, tx)
+	st, err := LoadReleaseSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	d := &CertData{Change: *ch, Sections: st.CertSections, Items: []ReleaseItem{}, Tests: []TestRun{}, Sonar: []CertCheck{},
-		Security: []CertSecurity{}, Gate: []CertGate{}, Approvals: []CertApproval{}, At: s.now()}
-	if d.Releases, err = loadReleases(ctx, tx, "r.id in (select rc.release_id from release_changes rc where rc.change_id = $1) order by r.released_at, sv.name", ch.ID); err != nil {
+		Security: []CertSecurity{}, Gate: []CertGate{}, Approvals: []CertApproval{}, At: s.NowUTC()}
+	if d.Releases, err = LoadReleases(ctx, tx, "r.id in (select rc.release_id from release_changes rc where rc.change_id = $1) order by r.released_at, sv.name", ch.ID); err != nil {
 		return nil, err
 	}
 	// Elementi: dai rilasci di produzione (se non ce ne sono, da tutti), senza doppioni.
@@ -288,7 +288,7 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 	}
 	// Rilasci pianificati del change, non ancora dichiarati dalla pipeline: i loro elementi
 	// collegati a mano entrano nella certificazione.
-	if d.Plans, err = s.loadPlans(ctx, tx, "p.change_id = $1 and p.status = 'planned' order by p.planned_for nulls last, p.created_at", ch.ID); err != nil {
+	if d.Plans, err = s.LoadPlans(ctx, tx, "p.change_id = $1 and p.status = 'planned' order by p.planned_for nulls last, p.created_at", ch.ID); err != nil {
 		return nil, err
 	}
 	for _, p := range d.Plans {
@@ -338,14 +338,14 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 		if t.Planned != nil {
 			d.TestTotals.Planned += *t.Planned
 		} else {
-			d.TestTotals.Planned += intOr(t.Executed)
+			d.TestTotals.Planned += IntOr(t.Executed)
 		}
-		d.TestTotals.Blocked += intOr(t.Blocked)
-		d.TestTotals.NotRun += intOr(t.NotRun)
-		d.TestTotals.Executed += intOr(t.Executed)
-		d.TestTotals.Passed += intOr(t.Passed)
-		d.TestTotals.Failed += intOr(t.Failed)
-		d.TestTotals.Skipped += intOr(t.Skipped)
+		d.TestTotals.Blocked += IntOr(t.Blocked)
+		d.TestTotals.NotRun += IntOr(t.NotRun)
+		d.TestTotals.Executed += IntOr(t.Executed)
+		d.TestTotals.Passed += IntOr(t.Passed)
+		d.TestTotals.Failed += IntOr(t.Failed)
+		d.TestTotals.Skipped += IntOr(t.Skipped)
 	}
 	// Gate: l'ultima decisione per servizio, ambiente e versione rilasciati (o col numero).
 	decisions, err := releasesql.New(tx).CertGateDecisions(ctx, releasesql.CertGateDecisionsParams{Numbers: append([]string{ch.Number}, ch.Aliases...), ChangeID: ch.ID})
@@ -362,7 +362,7 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 	return d, nil
 }
 
-func intOr(p *int) int {
+func IntOr(p *int) int {
 	if p == nil {
 		return 0
 	}
@@ -415,7 +415,7 @@ func testRunOf(origin string, r ReleaseView, c contract.CheckResult) TestRun {
 	t.Passed, t.Failed, t.Skipped = firstInt(reTestPassed, c.Summary), firstInt(reTestFailed, c.Summary), firstInt(reTestSkipped, c.Summary)
 	t.Executed = firstInt(reTestTotal, c.Summary)
 	if t.Executed == nil && (t.Passed != nil || t.Failed != nil || t.Skipped != nil) {
-		n := intOr(t.Passed) + intOr(t.Failed) + intOr(t.Skipped)
+		n := IntOr(t.Passed) + IntOr(t.Failed) + IntOr(t.Skipped)
 		t.Executed = &n
 	}
 	return t
@@ -444,7 +444,7 @@ func (s *Service) CertificationOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	out := &Certification{CanGenerate: canCertify(actor), Path: certPath(ch.Number), Grantors: []string{}}
 	if !out.CanGenerate {
-		if out.Grantors, err = grantors(ctx, tx); err != nil {
+		if out.Grantors, err = Grantors(ctx, tx); err != nil {
 			return nil, err
 		}
 	}
@@ -454,11 +454,11 @@ func (s *Service) CertificationOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if out.EvidenceMapped, err = s.certMapped(ctx, tx); err != nil {
 		return nil, err
 	}
-	cur, err := changeRequestID(ctx, tx, ch.ID)
+	cur, err := ChangeRequestID(ctx, tx, ch.ID)
 	if err != nil {
 		return nil, err
 	}
-	if out.CanLinkRequest, err = canLinkChange(ctx, tx, actor, cur); err != nil {
+	if out.CanLinkRequest, err = CanLinkChange(ctx, tx, actor, cur); err != nil {
 		return nil, err
 	}
 	if version != "" {
@@ -497,10 +497,10 @@ func (s *Service) CertificationOf(ctx context.Context, tx pgx.Tx, actor engine.A
 }
 
 func (s *Service) certMapped(ctx context.Context, tx pgx.Tx) (bool, error) {
-	if s.grc == nil {
+	if s.GRC == nil {
 		return false, nil
 	}
-	return releasesql.New(tx).CertMapped(ctx, []string{sourceCertification, sourceTests})
+	return releasesql.New(tx).CertMapped(ctx, []string{SourceCertification, SourceTests})
 }
 
 // GenerateCertification congela i dati dal vivo in una nuova versione e registra l'evidenza.
@@ -513,7 +513,7 @@ func (s *Service) GenerateCertification(ctx context.Context, tx pgx.Tx, actor en
 	if err != nil {
 		return nil, err
 	}
-	if err := lock(ctx, tx, "dso/cert/"+ch.ID); err != nil {
+	if err := Lock(ctx, tx, "dso/cert/"+ch.ID); err != nil {
 		return nil, err
 	}
 	d, err := s.certData(ctx, tx, actor, ch)
@@ -546,7 +546,7 @@ func (s *Service) GenerateCertification(ctx context.Context, tx pgx.Tx, actor en
 	if err := s.certTestsEvidence(ctx, tx, actor, ch, d, version); err != nil {
 		return nil, err
 	}
-	if err := releaseAuditPayload(ctx, tx, actor, "devsecops.certification", "release_certification", id, certificationAudit{
+	if err := releaseAuditPayload(ctx, tx, actor, "devsecops.certification", "release_certification", id, CertificationAudit{
 		Change: ch.Number, Version: version, SHA256: hash, Releases: len(d.Releases), Items: len(d.Items)}); err != nil {
 		return nil, err
 	}
@@ -556,16 +556,16 @@ func (s *Service) GenerateCertification(ctx context.Context, tx pgx.Tx, actor en
 // certEvidence registra l'evidenza GRC della certificazione sui controlli mappati sulla
 // sorgente «certification» (Configurazione → Gate di rilascio). Senza mappatura, niente.
 func (s *Service) certEvidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, ch *CertChange, d *CertData, id string, version int, hash string) error {
-	if s.grc == nil {
+	if s.GRC == nil {
 		return nil
 	}
-	m, err := s.mapped(ctx, tx, []string{sourceCertification}, true)
-	if err != nil || len(m[sourceCertification]) == 0 {
+	m, err := s.Mapped(ctx, tx, []string{SourceCertification}, true)
+	if err != nil || len(m[SourceCertification]) == 0 {
 		return err
 	}
 	controls := []string{}
-	for _, c := range m[sourceCertification] {
-		controls = append(controls, c.key)
+	for _, c := range m[SourceCertification] {
+		controls = append(controls, c.Key)
 	}
 	services := []string{}
 	for _, r := range d.Releases {
@@ -577,9 +577,9 @@ func (s *Service) certEvidence(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		Title: fmt.Sprintf("Certificazione del rilascio %s (v%d)", ch.Number, version), Summary: summary,
 		Controls: controls, OccurredAt: &d.At}
 	if s.PublicURL != "" { // l'evidenza vuole un indirizzo assoluto
-		in.URL = s.link(certPath(ch.Number) + "?version=" + strconv.Itoa(version))
+		in.URL = s.Link(certPath(ch.Number) + "?version=" + strconv.Itoa(version))
 	}
-	res, err := s.grc.RecordAutomatic(ctx, tx, sysGRC(actor), in)
+	res, err := s.GRC.RecordAutomatic(ctx, tx, SysGRC(actor), in)
 	var ve *engine.ValidationError
 	if errors.As(err, &ve) {
 		return nil // conformità non configurata o controllo sparito: la certificazione resta valida

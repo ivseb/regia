@@ -68,8 +68,8 @@ func envConfigs(ctx context.Context, tx pgx.Tx) ([]EnvConfig, error) {
 // DefaultDurableBranches: i rami che durano, nei flussi più comuni. Il tenant li cambia.
 var DefaultDurableBranches = []string{"main", "master", "develop", "release/*", "hotfix/*"}
 
-// durableBranches sono i modelli dei rami duraturi (glob: release/* vale per release/2.6).
-func durableBranches(ctx context.Context, tx pgx.Tx) ([]string, error) {
+// DurableBranches sono i modelli dei rami duraturi (glob: release/* vale per release/2.6).
+func DurableBranches(ctx context.Context, tx pgx.Tx) ([]string, error) {
 	bs, err := deploysql.New(tx).DurableBranches(ctx)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && bs == nil) {
 		return slices.Clone(DefaultDurableBranches), nil
@@ -77,7 +77,7 @@ func durableBranches(ctx context.Context, tx pgx.Tx) ([]string, error) {
 	return bs, err
 }
 
-func branchIsDurable(patterns []string, branch string) bool {
+func BranchIsDurable(patterns []string, branch string) bool {
 	b := strings.TrimPrefix(strings.TrimSpace(branch), "refs/heads/")
 	for _, p := range patterns {
 		if ok, _ := path.Match(p, b); ok || strings.EqualFold(p, b) {
@@ -101,7 +101,7 @@ func (s *Service) Branches(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 		return nil, engine.ErrForbidden
 	}
 	row, err := deploysql.New(tx).BranchSettings(ctx)
-	days := defaultBranchDays
+	days := DefaultBranchDays
 	if err == nil {
 		days = int(row.BranchDays)
 	} else if !errors.Is(err, pgx.ErrNoRows) {
@@ -138,27 +138,27 @@ func (s *Service) SaveBranches(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	// Senza impostazioni salvate i tempi di supporto dei runtime sono quelli predefiniti:
 	// la riga nuova li copia, così non spariscono.
-	raw, err := json.Marshal(defaultRuntimes)
+	raw, err := json.Marshal(DefaultRuntimes)
 	if err != nil {
 		return nil, err
 	}
 	saved, err := deploysql.New(tx).SaveBranchSettings(ctx, deploysql.SaveBranchSettingsParams{Runtimes: raw, DurableBranches: out,
-		UpdatedBy: ingestOptional(actor.MemberID), Days: int32(in.Days), DefaultDays: defaultBranchDays}) // Days è già limitato a 0-365
+		UpdatedBy: IngestOptional(actor.MemberID), Days: int32(in.Days), DefaultDays: DefaultBranchDays}) // Days è già limitato a 0-365
 	if err != nil {
 		return nil, err
 	}
 	days := int(saved)
-	if err := auditDeployPayload(ctx, tx, actor, "devsecops.branches.update", "devsecops_settings", "", branchesAudit{DurableBranches: out, BranchDays: days}); err != nil {
+	if err := AuditDeployPayload(ctx, tx, actor, "devsecops.branches.update", "devsecops_settings", "", branchesAudit{DurableBranches: out, BranchDays: days}); err != nil {
 		return nil, err
 	}
 	return &BranchSettings{Durable: out, Days: days}, nil
 }
 
-// declareFromReport: un'analisi che dice l'ambiente (l'analisi periodica di prod) fa da
+// DeclareFromReport: un'analisi che dice l'ambiente (l'analisi periodica di prod) fa da
 // dichiarazione solo se Regia non ha mai visto deploy del servizio in quell'ambiente. Se li ha
 // visti valgono quelli: un'analisi non sposta la versione che gira.
-func (s *Service) declareFromReport(ctx context.Context, tx pgx.Tx, ref svcRef, env, version, digest string, at time.Time) error {
-	st, err := loadSettings(ctx, tx)
+func (s *Service) DeclareFromReport(ctx context.Context, tx pgx.Tx, ref SvcRef, env, version, digest string, at time.Time) error {
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -175,11 +175,11 @@ func (s *Service) declareFromReport(ctx context.Context, tx pgx.Tx, ref svcRef, 
 	}
 	extRef := "scan:" + env + ":" + version
 	if err := deploysql.New(tx).DeclareScanDeployment(ctx, deploysql.DeclareScanDeploymentParams{ID: db.NewID(), ApplicationID: sqlval.OptionalString(ref.AppID),
-		EnvironmentID: envID, Version: version, At: at, ExternalRef: &extRef, ServiceID: &ref.ID, Digest: ingestOptional(digest)}); err != nil {
+		EnvironmentID: envID, Version: version, At: at, ExternalRef: &extRef, ServiceID: &ref.ID, Digest: IngestOptional(digest)}); err != nil {
 		return err
 	}
 	if err := markInstalled(ctx, tx, ref.ID, envID, at); err != nil {
 		return err
 	}
-	return s.refreshFindings(ctx, tx, ref.ID)
+	return s.RefreshFindings(ctx, tx, ref.ID)
 }

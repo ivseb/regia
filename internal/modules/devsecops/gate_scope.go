@@ -17,7 +17,7 @@ import (
 
 // Un via libera eccezionale copre soltanto i motivi che sono stati esaminati.
 // Gli ID casuali dell'editor non cambiano la semantica della singola regola.
-func (g *gateCtx) seal(ctx context.Context, tx pgx.Tx, out *GateOutcome) error {
+func (g *GateCtx) seal(ctx context.Context, tx pgx.Tx, out *GateOutcome) error {
 	ca, err := ChangeAuthorization(ctx, tx, g.in.Change)
 	if err != nil {
 		return err
@@ -40,7 +40,7 @@ func (g *gateCtx) seal(ctx context.Context, tx pgx.Tx, out *GateOutcome) error {
 	services := slices.Clone(g.svcIDs)
 	slices.Sort(services)
 	slices.Sort(g.evidence)
-	data, err := json.Marshal([]any{g.appID, services, g.env, g.reqID, normChange(g.in.Change), ca, g.in.Version, g.in.Commit, g.in.Digest, denied, g.evidence})
+	data, err := json.Marshal([]any{g.AppID, services, g.env, g.reqID, NormChange(g.in.Change), ca, g.in.Version, g.in.Commit, g.in.Digest, denied, g.evidence})
 	if err != nil {
 		return err
 	}
@@ -51,7 +51,7 @@ func (g *gateCtx) seal(ctx context.Context, tx pgx.Tx, out *GateOutcome) error {
 
 // La scansione di una fonte non aggiorna la data delle altre. La provenienza
 // e l'impronta sono valutate insieme per ciascuna versione candidata.
-func (g *gateCtx) reportIssues(ctx context.Context, tx pgx.Tx, p vulnParams, versions []string) (map[string][]string, error) {
+func (g *GateCtx) reportIssues(ctx context.Context, tx pgx.Tx, p vulnParams, versions []string) (map[string][]string, error) {
 	problems := map[string][]string{}
 	seen := map[string][]string{}
 	rows, err := gatesql.New(tx).LatestReportsByService(ctx, gatesql.LatestReportsByServiceParams{ServiceIds: g.svcIDs, Versions: versions})

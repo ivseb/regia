@@ -56,10 +56,10 @@ func reservedFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []strin
 	return vulnsql.New(tx).FindingsReservedFor(ctx, vulnsql.FindingsReservedForParams{Ids: ids, Action: action, ManagerID: sqlval.OptionalString(actor.MemberID)})
 }
 
-// syncVulnLifecycle allinea stadi, scadenze e team dei finding di un servizio dopo che i
+// SyncVulnLifecycle allinea stadi, scadenze e team dei finding di un servizio dopo che i
 // report ne hanno cambiato la presenza. Si chiama alla fine di refreshFindings.
-func (s *Service) syncVulnLifecycle(ctx context.Context, tx pgx.Tx, serviceID string) error {
-	now := s.now()
+func (s *Service) SyncVulnLifecycle(ctx context.Context, tx pgx.Tx, serviceID string) error {
+	now := s.NowUTC()
 	// Spariti dai report della versione seguita (trackedVersion): chiusi da soli.
 	q := vulnsql.New(tx)
 	if err := q.CloseFindingsGoneFromReports(ctx, vulnsql.CloseFindingsGoneFromReportsParams{ServiceID: serviceID, At: now}); err != nil {
@@ -70,14 +70,14 @@ func (s *Service) syncVulnLifecycle(ctx context.Context, tx pgx.Tx, serviceID st
 		return err
 	}
 	// I finding nuovi (o ricomparsi) seguono le dichiarazioni di triage già scritte.
-	if _, _, err := s.applyStatements(ctx, tx); err != nil {
+	if _, _, err := s.ApplyStatements(ctx, tx); err != nil {
 		return err
 	}
-	pol, err := loadVulnPolicy(ctx, tx)
+	pol, err := LoadVulnPolicy(ctx, tx)
 	if err != nil {
 		return err
 	}
-	_, err = s.recomputeDue(ctx, tx, pol, serviceID)
+	_, err = s.RecomputeDue(ctx, tx, pol, serviceID)
 	return err
 }
 
@@ -119,7 +119,7 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if len(ids) > maxBulk {
 		return nil, engine.InvalidParams("validation.devsecops.vuln_bulk_limit", "ids", map[string]any{"max": maxBulk}, "al massimo %d vulnerabilità per volta", maxBulk)
 	}
-	note := clip(in.Note, 2000)
+	note := Clip(in.Note, 2000)
 	res := &BulkResult{Notes: []string{}}
 	total, err := vulnsql.New(tx).CountFindings(ctx, ids)
 	if err != nil {
@@ -175,11 +175,11 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	if in.Action == "reopen" || in.Action == "assign" {
 		// Il tempo ricomincia a scorrere o il team è cambiato: scadenze e team si ricalcolano.
-		pol, err := loadVulnPolicy(ctx, tx)
+		pol, err := LoadVulnPolicy(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
-		if _, err := s.recomputeDue(ctx, tx, pol, ""); err != nil {
+		if _, err := s.RecomputeDue(ctx, tx, pol, ""); err != nil {
 			return nil, err
 		}
 	}
@@ -219,7 +219,7 @@ func (s *Service) transition(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		upd as (update findings f set stage = $3, `+set+` from old where f.id = old.id returning f.id, old.stage as from_stage)
 		insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, from_stage, to_stage, note)
 		select app_tenant(), id, $4, $5::uuid, $6, from_stage, $3, $7 from upd`,
-		ids, from, to, s.now(), sqlval.NullableTrim(actor.MemberID), kind, note)
+		ids, from, to, s.NowUTC(), sqlval.NullableTrim(actor.MemberID), kind, note)
 	if err != nil {
 		return 0, err
 	}
@@ -251,7 +251,7 @@ func (s *Service) assign(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids
 			return 0, engine.InvalidCode("validation.member_not_found", "assignee", "persona inesistente")
 		}
 	}
-	assigned, err := q.AssignFindings(ctx, vulnsql.AssignFindingsParams{Ids: ids, Team: team, Assignee: assignee, At: s.now(),
+	assigned, err := q.AssignFindings(ctx, vulnsql.AssignFindingsParams{Ids: ids, Team: team, Assignee: assignee, At: s.NowUTC(),
 		ActorID: sqlval.OptionalString(actor.MemberID), Note: note})
 	if err != nil {
 		return 0, err

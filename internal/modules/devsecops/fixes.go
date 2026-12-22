@@ -30,7 +30,7 @@ import (
 // ferma quella versione. Regia non avvia mai il rilascio: la produzione passa dal cancello.
 
 // Strade di correzione, dalla più leggera alla più invasiva.
-var fixStrategies = []string{"lockfile", "direct", "parent", "base_image", "os_packages", "remove", "major", "override"}
+var FixStrategies = []string{"lockfile", "direct", "parent", "base_image", "os_packages", "remove", "major", "override"}
 
 // strategyClass raggruppa le strade per la politica: aggiornamento, nuova major, override.
 func strategyClass(s string) string {
@@ -54,10 +54,10 @@ var (
 	fixStatuses        = []string{"proposed", "ready", "merged", "released", "failed", "abandoned"}
 )
 
-var levelRank = map[string]int{"green": 0, "yellow": 1, "red": 2}
+var LevelRank = map[string]int{"green": 0, "yellow": 1, "red": 2}
 
 func maxLevel(a, b string) string {
-	if levelRank[b] > levelRank[a] {
+	if LevelRank[b] > LevelRank[a] {
 		return b
 	}
 	return a
@@ -103,7 +103,7 @@ func (p *FixPolicy) normalize() {
 			p.Matrix[c] = def.Matrix[c]
 		}
 		for _, k := range FixCriticalities {
-			if _, ok := levelRank[p.Matrix[c][k]]; !ok {
+			if _, ok := LevelRank[p.Matrix[c][k]]; !ok {
 				p.Matrix[c][k] = def.Matrix[c][k]
 			}
 		}
@@ -113,7 +113,7 @@ func (p *FixPolicy) normalize() {
 	}
 }
 
-func loadFixPolicy(ctx context.Context, tx pgx.Tx) (FixPolicy, bool, error) {
+func LoadFixPolicy(ctx context.Context, tx pgx.Tx) (FixPolicy, bool, error) {
 	raw, err := metricssql.New(tx).FixPolicyGet(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return DefaultFixPolicy(), true, nil
@@ -144,11 +144,11 @@ func (s *Service) GetFixPolicy(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	p, def, err := loadFixPolicy(ctx, tx)
+	p, def, err := LoadFixPolicy(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	return &FixPolicyView{Policy: p, Default: def, CanConfigure: CanConfigure(actor), Strategies: fixStrategies, Classes: FixStrategyClasses, Levels: FixCriticalities}, nil
+	return &FixPolicyView{Policy: p, Default: def, CanConfigure: CanConfigure(actor), Strategies: FixStrategies, Classes: FixStrategyClasses, Levels: FixCriticalities}, nil
 }
 
 // SaveFixPolicy salva la politica e rivaluta i tentativi ancora in corso.
@@ -158,7 +158,7 @@ func (s *Service) SaveFixPolicy(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	for _, c := range FixStrategyClasses {
 		for _, k := range FixCriticalities {
-			if _, ok := levelRank[in.Matrix[c][k]]; !ok {
+			if _, ok := LevelRank[in.Matrix[c][k]]; !ok {
 				return nil, 0, engine.InvalidCode("validation.devsecops.fix_matrix", "matrix", "la tabella va compilata tutta: verde, giallo o rosso per ogni strada e criticità")
 			}
 		}
@@ -174,7 +174,7 @@ func (s *Service) SaveFixPolicy(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	in.normalize()
 	raw, _ := json.Marshal(in)
-	if err := metricssql.New(tx).FixPolicySave(ctx, metricssql.FixPolicySaveParams{Policy: raw, UpdatedBy: sqlval.OptionalString(actor.MemberID), UpdatedAt: s.now()}); err != nil {
+	if err := metricssql.New(tx).FixPolicySave(ctx, metricssql.FixPolicySaveParams{Policy: raw, UpdatedBy: sqlval.OptionalString(actor.MemberID), UpdatedAt: s.NowUTC()}); err != nil {
 		return nil, 0, err
 	}
 	ids, err := metricssql.New(tx).FixAttemptsOpen(ctx)
@@ -186,7 +186,7 @@ func (s *Service) SaveFixPolicy(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return nil, 0, err
 		}
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.fix_policy", "fix_policy", "", map[string]any{"approvers": in.Approvers,
+	if err := AuditEvent(ctx, tx, actor, "devsecops.fix_policy", "fix_policy", "", map[string]any{"approvers": in.Approvers,
 		"red_two_people": in.RedTwoPeople, "reevaluated": len(ids)}); err != nil {
 		return nil, 0, err
 	}
@@ -205,7 +205,7 @@ const (
 func fixList(in []string, n int, upper bool) []string {
 	out := []string{}
 	for _, x := range in {
-		x = clip(x, 300)
+		x = Clip(x, 300)
 		if upper {
 			x = strings.ToUpper(x)
 		}
@@ -216,13 +216,13 @@ func fixList(in []string, n int, upper bool) []string {
 	return out
 }
 
-var fixStatusName = map[string]string{"proposed": "proposta", "ready": "pronta", "merged": "unita al ramo principale", "released": "rilasciata",
+var FixStatusName = map[string]string{"proposed": "proposta", "ready": "pronta", "merged": "unita al ramo principale", "released": "rilasciata",
 	"failed": "non riuscita", "abandoned": "abbandonata", "withdrawn": "ritirata"}
 
 // PushFixAttempt riceve il resoconto di un tentativo. Idempotente sul ref: lo stesso tentativo
 // si aggiorna (stato, versione, controlli) e il verdetto si ricalcola.
 func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.FixAttempt) (*Receipt, error) {
-	ref := clip(in.Ref, 300)
+	ref := Clip(in.Ref, 300)
 	if ref == "" {
 		return nil, engine.Required("ref", "serve l'identificativo del tentativo (es. il ramo o la pull request)")
 	}
@@ -237,11 +237,11 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	var changes []change
 	for i, c := range in.Changes {
 		st := strings.ToLower(strings.TrimSpace(c.Strategy))
-		if !slices.Contains(fixStrategies, st) {
+		if !slices.Contains(FixStrategies, st) {
 			return nil, engine.InvalidParams("validation.devsecops.fix_strategy", "changes", map[string]any{"item": i + 1},
 				"libreria %d: strada non valida (lockfile, direct, parent, major, override, base_image, os_packages, remove)", i+1)
 		}
-		pkg := clip(c.Package, 300)
+		pkg := Clip(c.Package, 300)
 		if pkg == "" {
 			return nil, engine.Required("changes", "libreria %d: manca il nome", i+1)
 		}
@@ -252,7 +252,7 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 				layer = "image"
 			}
 		}
-		changes = append(changes, change{pkg, clip(c.From, 120), clip(c.To, 120), st, clip(c.Parent, 300), layer})
+		changes = append(changes, change{pkg, Clip(c.From, 120), Clip(c.To, 120), st, Clip(c.Parent, 300), layer})
 	}
 	type check struct {
 		Name   string `json:"name"`
@@ -272,7 +272,7 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return ""
 	}
 	for _, c := range in.Checks {
-		if n := clip(strings.ToLower(c.Name), 60); n != "" && len(checks) < 50 {
+		if n := Clip(strings.ToLower(c.Name), 60); n != "" && len(checks) < 50 {
 			checks = append(checks, check{n, outcome(c.Before), outcome(c.After)})
 		}
 	}
@@ -302,16 +302,16 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	fixed, remaining := fixList(in.Fixed, maxFixList, true), fixList(in.Remaining, maxFixList, true)
 
-	ref2, err := s.ensureService(ctx, tx, actor, in.Service, "pipeline", true)
+	ref2, err := s.EnsureService(ctx, tx, actor, in.Service, "pipeline", true)
 	if err != nil {
 		return nil, err
 	}
-	if err := lock(ctx, tx, "dso/fix/"+ref2.ID); err != nil {
+	if err := Lock(ctx, tx, "dso/fix/"+ref2.ID); err != nil {
 		return nil, err
 	}
 	at := in.At
 	if at.IsZero() {
-		at = s.now()
+		at = s.NowUTC()
 	}
 	at = at.UTC().Truncate(time.Microsecond)
 	strategy := "none"
@@ -333,7 +333,7 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		status = "withdrawn"
 	}
 	if created {
-		if err := lock(ctx, tx, "dso/fix-number"); err != nil {
+		if err := Lock(ctx, tx, "dso/fix-number"); err != nil {
 			return nil, err
 		}
 		n, err := q.FixAttemptNextNumber(ctx)
@@ -348,8 +348,8 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 	}
 	if err := q.FixAttemptUpdate(ctx, metricssql.FixAttemptUpdateParams{ID: id, ApplicationElementID: sqlval.OptionalString(ref2.AppID),
-		BaseVersion: clip(in.BaseVersion, 200), Version: clip(in.Version, 200), Status: status, Engine: clip(in.Engine, 120),
-		Url: sqlval.OptionalString(cleanURL(in.URL)), Branch: clip(in.Branch, 300), Summary: clip(in.Summary, 4000), Strategy: strategy,
+		BaseVersion: Clip(in.BaseVersion, 200), Version: Clip(in.Version, 200), Status: status, Engine: Clip(in.Engine, 120),
+		Url: sqlval.OptionalString(CleanURL(in.URL)), Branch: Clip(in.Branch, 300), Summary: Clip(in.Summary, 4000), Strategy: strategy,
 		Checks: checksRaw, TestsBefore: tbi, TestsAfter: tai, CoverageBefore: cb, CoverageAfter: ca, CodeFiles: codeFiles, CodeLines: codeLines,
 		Fixed: fixed, Remaining: remaining, Overrides: overrides, At: at}); err != nil {
 		return nil, err
@@ -368,7 +368,7 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	if created || oldStatus != status {
-		note := fmt.Sprintf("FX-%d: correzione %s", number, fixStatusName[status])
+		note := fmt.Sprintf("FX-%d: correzione %s", number, FixStatusName[status])
 		if err := q.FixAttemptEventsAdd(ctx, metricssql.FixAttemptEventsAddParams{AttemptID: id, At: at, Note: note}); err != nil {
 			return nil, err
 		}
@@ -395,7 +395,7 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 	}
 	// Operazioni: il tentativo avviato da Regia si collega alla sua richiesta.
-	if err := linkFixAttempt(ctx, tx, ref2.ID, ref, in.Branch, id, status, at); err != nil {
+	if err := LinkFixAttempt(ctx, tx, ref2.ID, ref, in.Branch, id, status, at); err != nil {
 		return nil, err
 	}
 	if err := s.evaluateFix(ctx, tx, id); err != nil {
@@ -405,16 +405,16 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.fix_attempt", "fix_attempt", id, map[string]any{"number": number, "service": ref2.ID,
+	if err := AuditEvent(ctx, tx, actor, "devsecops.fix_attempt", "fix_attempt", id, map[string]any{"number": number, "service": ref2.ID,
 		"status": status, "strategy": strategy, "verdict": verdict, "changes": len(changes)}); err != nil {
 		return nil, err
 	}
 	rc := &Receipt{Kind: "fix_attempt", ID: id, Service: ref2.Name, ServiceID: ref2.ID, Application: ref2.AppID, Created: created, Changed: true}
-	rc.Summary = fmt.Sprintf("correzione FX-%d di %s: %s, verdetto %s", number, ref2.Name, fixStatusName[status], verdictName[verdict])
+	rc.Summary = fmt.Sprintf("correzione FX-%d di %s: %s, verdetto %s", number, ref2.Name, FixStatusName[status], VerdictName[verdict])
 	return rc, nil
 }
 
-var verdictName = map[string]string{"green": "verde", "yellow": "giallo", "red": "rosso"}
+var VerdictName = map[string]string{"green": "verde", "yellow": "giallo", "red": "rosso"}
 
 // ---------------------------------------------------------------------------
 // Verdetto e ricontrollo
@@ -426,13 +426,13 @@ type FixReason struct {
 	Text  string `json:"text"`
 }
 
-var critName = map[string]string{"low": "bassa", "medium": "media", "high": "alta", "critical": "critica"}
+var CritName = map[string]string{"low": "bassa", "medium": "media", "high": "alta", "critical": "critica"}
 var classText = map[string]string{"update": "aggiornamento delle librerie", "major": "una nuova versione principale (major)",
 	"override": "un override che forza una dipendenza indiretta", "none": "nessuna libreria dichiarata"}
 
 // evaluateFix ricalcola verdetto, motivi e ricontrollo di un tentativo, e dice se serve una firma.
 func (s *Service) evaluateFix(ctx context.Context, tx pgx.Tx, id string) error {
-	pol, _, err := loadFixPolicy(ctx, tx)
+	pol, _, err := LoadFixPolicy(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -450,12 +450,12 @@ func (s *Service) evaluateFix(ctx context.Context, tx pgx.Tx, id string) error {
 		level = maxLevel(level, l)
 	}
 	c := "medium"
-	if crit != nil && critName[*crit] != "" {
+	if crit != nil && CritName[*crit] != "" {
 		c = *crit
 	}
 	if strategy != "none" {
 		l := pol.Matrix[strategy][c]
-		add(l, "strategy", fmt.Sprintf("Strada: %s, su un'applicazione a criticità %s.", classText[strategy], critName[c]))
+		add(l, "strategy", fmt.Sprintf("Strada: %s, su un'applicazione a criticità %s.", classText[strategy], CritName[c]))
 	} else {
 		add("yellow", "no_changes", "Il resoconto non dice quali librerie ha mosso.")
 	}
@@ -545,7 +545,7 @@ func (s *Service) evaluateFix(ctx context.Context, tx pgx.Tx, id string) error {
 	reasonsRaw, _ := json.Marshal(reasons)
 	// Serve una firma se il verdetto supera quello già firmato (e non è stata respinta): la
 	// richiesta parte adesso, anche se ne era già stata firmata una a un livello più basso.
-	now := s.now()
+	now := s.NowUTC()
 	return q.FixAttemptVerdictSave(ctx, metricssql.FixAttemptVerdictSaveParams{ID: id, Verdict: level, Reasons: reasonsRaw, Recheck: recheck,
 		Active: status != "failed" && status != "abandoned" && status != "withdrawn", Now: &now})
 }
@@ -605,8 +605,8 @@ func sbomMoves(ctx context.Context, tx pgx.Tx, svcID, base, version string) ([]s
 	return moved, nil
 }
 
-// recheckFixes rivaluta i tentativi di un servizio quando arriva una scansione o uno SBOM.
-func (s *Service) recheckFixes(ctx context.Context, tx pgx.Tx, serviceID, version string) error {
+// RecheckFixes rivaluta i tentativi di un servizio quando arriva una scansione o uno SBOM.
+func (s *Service) RecheckFixes(ctx context.Context, tx pgx.Tx, serviceID, version string) error {
 	ids, err := metricssql.New(tx).FixAttemptsToRecheck(ctx, metricssql.FixAttemptsToRecheckParams{ServiceID: serviceID, Version: version})
 	if err != nil {
 		return err

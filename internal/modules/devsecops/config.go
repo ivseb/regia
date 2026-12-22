@@ -67,7 +67,7 @@ func (s *Service) Config(ctx context.Context, tx pgx.Tx, actor engine.Actor, sum
 	}
 	c := &Config{CanEdit: CanConfigure(actor)}
 	var err error
-	if c.Settings, err = loadSettings(ctx, tx); err != nil {
+	if c.Settings, err = LoadSettings(ctx, tx); err != nil {
 		return nil, err
 	}
 	if c.Environments, err = envConfigs(ctx, tx); err != nil {
@@ -104,7 +104,7 @@ func (s *Service) Config(ctx context.Context, tx pgx.Tx, actor engine.Actor, sum
 	if summary {
 		return c, nil
 	}
-	if c.Changes, err = s.changes(ctx, tx, "true order by c.updated_at desc limit 50"); err != nil {
+	if c.Changes, err = s.Changes(ctx, tx, "true order by c.updated_at desc limit 50"); err != nil {
 		return nil, err
 	}
 	return c, nil
@@ -126,10 +126,10 @@ func (s *Service) ConfigHistory(ctx context.Context, tx pgx.Tx, actor engine.Act
 			where = `strpos(lower(concat_ws(' ',c.number,array_to_string(c.aliases,' '),c.title,re.ref,re.title,ce.ref)), lower($1::text))>0`
 			args = append(args, page.Search)
 		}
-		if err := page.count(ctx, tx, configChangeFrom+where, args...); err != nil {
+		if err := page.Count(ctx, tx, configChangeFrom+where, args...); err != nil {
 			return nil, err
 		}
-		return s.changes(ctx, tx, where+" order by c.updated_at desc,c.id desc"+page.window(""), args...)
+		return s.Changes(ctx, tx, where+" order by c.updated_at desc,c.id desc"+page.Window(""), args...)
 	default:
 		return nil, engine.ErrNotFound
 	}
@@ -148,7 +148,7 @@ func (s *Service) configServices(ctx context.Context, tx pgx.Tx, section string,
 		}
 		page.Total = int(total)
 	}
-	limit, offset := page.limitOffset(2000)
+	limit, offset := page.LimitOffset(2000)
 	rows, err := q.ConfigServices(ctx, deploysql.ConfigServicesParams{Section: section, Search: search, RowLimit: limit, RowOffset: offset})
 	if err != nil {
 		return nil, err
@@ -166,8 +166,8 @@ const configChangeFrom = ` from changes c
 		left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 		left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id where `
 
-// changes resta testuale: il filtro lo compone chi chiama (elenco paginato, ricerca, id multipli del piano).
-func (s *Service) changes(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]ChangeRef, error) {
+// Changes resta testuale: il filtro lo compone chi chiama (elenco paginato, ricerca, id multipli del piano).
+func (s *Service) Changes(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]ChangeRef, error) {
 	rows, err := tx.Query(ctx, `select c.id::text, c.number, c.aliases, c.title, c.request_element_id::text, re.ref, re.title, ro.name, c.request_source, ce.ref, ce.id::text
 		`+configChangeFrom+where, args...)
 	if err != nil {
@@ -231,7 +231,7 @@ func (s *Service) UpdateEnvironment(ctx context.Context, tx pgx.Tx, actor engine
 	if in.Aliases != nil {
 		aliases = []string{}
 		for _, a := range *in.Aliases {
-			a = normEnv(strings.TrimSpace(a))
+			a = NormEnv(strings.TrimSpace(a))
 			if a != "" && !slices.Contains(aliases, a) {
 				aliases = append(aliases, a)
 			}
@@ -265,12 +265,12 @@ func (s *Service) UpdateEnvironment(ctx context.Context, tx pgx.Tx, actor engine
 		return err
 	}
 	for _, sid := range ids {
-		if err := s.refreshFindings(ctx, tx, sid); err != nil {
+		if err := s.RefreshFindings(ctx, tx, sid); err != nil {
 			return err
 		}
 	}
-	return auditDeployPayload(ctx, tx, actor, "devsecops.environment.update", "environment", id,
-		environmentUpdateAudit{Production: in.Production, Ordinal: in.Ordinal, Kind: in.Kind, Ignored: in.Ignored, Aliases: aliases})
+	return AuditDeployPayload(ctx, tx, actor, "devsecops.environment.update", "environment", id,
+		EnvironmentUpdateAudit{Production: in.Production, Ordinal: in.Ordinal, Kind: in.Kind, Ignored: in.Ignored, Aliases: aliases})
 }
 
 // ServiceInput associa un servizio a un'applicazione (vuoto = nessuna) e lo archivia o lo ripristina.
@@ -310,7 +310,7 @@ func (s *Service) UpdateService(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if err := deploysql.New(tx).SetServiceIntakeOwner(ctx, deploysql.SetServiceIntakeOwnerParams{ID: id, Owner: sqlval.OptionalString(owner)}); err != nil {
 			return nil, err
 		}
-		if err := auditDeployPayload(ctx, tx, actor, "devsecops.service.intake_owner", "service", id, serviceOwnerAudit{Owner: owner}); err != nil {
+		if err := AuditDeployPayload(ctx, tx, actor, "devsecops.service.intake_owner", "service", id, serviceOwnerAudit{Owner: owner}); err != nil {
 			return nil, err
 		}
 	}
@@ -329,7 +329,7 @@ func (s *Service) UpdateService(ctx context.Context, tx pgx.Tx, actor engine.Act
 		} else if err := deploysql.New(tx).RestoreService(ctx, id); err != nil {
 			return nil, err
 		}
-		if err := auditDeployPayload(ctx, tx, actor, action, "service", id, serviceNoteAudit{Note: note}); err != nil {
+		if err := AuditDeployPayload(ctx, tx, actor, action, "service", id, serviceNoteAudit{Note: note}); err != nil {
 			return nil, err
 		}
 	}
@@ -337,7 +337,7 @@ func (s *Service) UpdateService(ctx context.Context, tx pgx.Tx, actor engine.Act
 		app := ""
 		if ref := strings.TrimSpace(*in.Application); ref != "" {
 			var err error
-			if app, err = appByRef(ctx, tx, ref); err != nil {
+			if app, err = AppByRef(ctx, tx, ref); err != nil {
 				return nil, err
 			}
 			if app == "" {
@@ -357,7 +357,7 @@ func (s *Service) UpdateService(ctx context.Context, tx pgx.Tx, actor engine.Act
 			}
 		}
 	}
-	return s.serviceView(ctx, tx, id)
+	return s.ServiceView(ctx, tx, id)
 }
 
 // ChangeInput collega un change a una richiesta o gli dà il numero definitivo (il numero
@@ -376,10 +376,10 @@ func (s *Service) UpdateChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if !admin && (in.Number != nil || in.Title != nil || in.Request == nil || !actor.Has(PermRead)) {
 		return nil, engine.ErrForbidden
 	}
-	if err := lock(ctx, tx, "dso/change"); err != nil {
+	if err := Lock(ctx, tx, "dso/change"); err != nil {
 		return nil, err
 	}
-	found, err := findChangeID(ctx, tx, id)
+	found, err := FindChangeID(ctx, tx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -393,7 +393,7 @@ func (s *Service) UpdateChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	number, aliases := locked.Number, locked.Aliases
 	if in.Number != nil {
-		n := normChange(*in.Number)
+		n := NormChange(*in.Number)
 		if n == "" {
 			return nil, engine.Required("number", "serve il numero del change")
 		}
@@ -410,20 +410,20 @@ func (s *Service) UpdateChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			if err := deploysql.New(tx).RenumberChange(ctx, deploysql.RenumberChangeParams{ID: id, Number: n, Aliases: aliases}); err != nil {
 				return nil, err
 			}
-			if err := auditDeployPayload(ctx, tx, actor, "devsecops.change.renumber", "change", id, changeRenumberAudit{Number: n, Previous: number}); err != nil {
+			if err := AuditDeployPayload(ctx, tx, actor, "devsecops.change.renumber", "change", id, ChangeRenumberAudit{Number: n, Previous: number}); err != nil {
 				return nil, err
 			}
 		}
 	}
 	if in.Title != nil {
-		if err := deploysql.New(tx).RetitleChange(ctx, deploysql.RetitleChangeParams{ID: id, Title: clip(*in.Title, 300)}); err != nil {
+		if err := deploysql.New(tx).RetitleChange(ctx, deploysql.RetitleChangeParams{ID: id, Title: Clip(*in.Title, 300)}); err != nil {
 			return nil, err
 		}
 	}
 	if in.Request != nil {
 		req := ""
 		if ref := strings.TrimSpace(*in.Request); ref != "" {
-			rid, _, _, typ, err := elementRef(ctx, tx, ref)
+			rid, _, _, typ, err := ElementRef(ctx, tx, ref)
 			if err != nil || typ != "business_request" {
 				return nil, engine.NotFound("request", "request", "richiesta inesistente: %s", ref)
 			}
@@ -431,7 +431,7 @@ func (s *Service) UpdateChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		// Il release manager collega qualunque change.
 		if !admin && !CanManageReleases(actor) {
-			cur, err := changeRequestID(ctx, tx, id)
+			cur, err := ChangeRequestID(ctx, tx, id)
 			if err != nil {
 				return nil, err
 			}
@@ -439,7 +439,7 @@ func (s *Service) UpdateChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 				if r == "" || (r == cur && r == req) {
 					continue
 				}
-				ok, err := managesRequest(ctx, tx, actor, r)
+				ok, err := ManagesRequest(ctx, tx, actor, r)
 				if err != nil {
 					return nil, err
 				}
@@ -455,11 +455,11 @@ func (s *Service) UpdateChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if err := deploysql.New(tx).LinkChangeRequest(ctx, deploysql.LinkChangeRequestParams{ID: id, RequestID: sqlval.OptionalString(req), Source: src}); err != nil {
 			return nil, err
 		}
-		if err := auditDeployPayload(ctx, tx, actor, "devsecops.change.link", "change", id, changeLinkAudit{Request: req, By: "manual"}); err != nil {
+		if err := AuditDeployPayload(ctx, tx, actor, "devsecops.change.link", "change", id, changeLinkAudit{Request: req, By: "manual"}); err != nil {
 			return nil, err
 		}
 	}
-	list, err := s.changes(ctx, tx, "c.id::text = $1", id)
+	list, err := s.Changes(ctx, tx, "c.id::text = $1", id)
 	if err != nil || len(list) == 0 {
 		return nil, err
 	}
@@ -474,7 +474,7 @@ func (s *Service) CreatePlannedService(ctx context.Context, tx pgx.Tx, actor eng
 	if strings.TrimSpace(in.Application) == "" {
 		return nil, engine.Required("application", "indica l'applicazione del servizio")
 	}
-	app, err := appByRef(ctx, tx, in.Application)
+	app, err := AppByRef(ctx, tx, in.Application)
 	if err != nil {
 		return nil, err
 	}

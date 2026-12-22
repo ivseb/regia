@@ -168,7 +168,7 @@ func (s *Service) proofsFor(ctx context.Context, tx pgx.Tx, key ArtifactKey) (Ar
 			ids = append(ids, r.ID)
 		}
 	}
-	now := s.now()
+	now := s.NowUTC()
 	if len(ids) > 0 {
 		exceptions, err := releasesql.New(tx).ArtifactExceptions(ctx, ids)
 		if err != nil {
@@ -342,7 +342,7 @@ func (s *Service) AddArtifactProof(ctx context.Context, tx pgx.Tx, a engine.Acto
 	if len(in.Reference) < 3 || len(in.Reference) > 500 {
 		return "", engine.InvalidValue("reference", "indica il riferimento alla prova originale")
 	}
-	if !validExternalRef(in.Reference) {
+	if !ValidExternalRef(in.Reference) {
 		return "", engine.InvalidValue("reference", "indica un collegamento HTTPS senza credenziali, parametri o frammenti")
 	}
 	if (in.SourceVersion != "" && in.SourceVersion != key.Version) || (in.SourceCommit != "" && in.SourceCommit != key.Commit) || (in.SourceDigest != "" && in.SourceDigest != key.Digest) {
@@ -351,17 +351,17 @@ func (s *Service) AddArtifactProof(ctx context.Context, tx pgx.Tx, a engine.Acto
 	hash := ""
 	details := []string{}
 	if api {
-		if err := lock(ctx, tx, "api-proof/"+key.Service+"/"+key.Version); err != nil {
+		if err := Lock(ctx, tx, "api-proof/"+key.Service+"/"+key.Version); err != nil {
 			return "", err
 		}
 		in.Source = "OpenAPI"
-		in.ObservedAt = s.now()
+		in.ObservedAt = s.NowUTC()
 		hash, in.Outcome, details, err = evaluateSpec(in.Specification, key.Version, in.Phase, in.RuleVersion)
 		if err != nil {
 			return "", err
 		}
 	} else {
-		if !slices.Contains(proofKinds, in.Kind) || !slices.Contains([]string{"passed", "warning", "failed"}, in.Outcome) || len(in.Source) < 1 || len(in.Source) > 120 || in.ObservedAt.IsZero() || in.ObservedAt.After(s.now().Add(time.Minute)) {
+		if !slices.Contains(proofKinds, in.Kind) || !slices.Contains([]string{"passed", "warning", "failed"}, in.Outcome) || len(in.Source) < 1 || len(in.Source) > 120 || in.ObservedAt.IsZero() || in.ObservedAt.After(s.NowUTC().Add(time.Minute)) {
 			return "", engine.InvalidValue("source", "indica tipo, fonte, esito e data della prova")
 		}
 		if in.SourceVersion != key.Version || in.SourceDigest != key.Digest || in.SourceCommit != key.Commit {
@@ -383,7 +383,7 @@ func (s *Service) WaiveArtifact(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 		return "", engine.ErrForbidden
 	}
 	in.Reason = strings.TrimSpace(in.Reason)
-	now := s.now()
+	now := s.NowUTC()
 	if len(in.Reason) < 5 || len(in.Reason) > 1000 || !in.Until.After(now) || in.Owner == "" {
 		return "", engine.InvalidValue("reason", "indica titolare, scadenza futura e motivazione")
 	}
@@ -396,7 +396,7 @@ func (s *Service) WaiveArtifact(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 		return "", err
 	}
 	current := ArtifactKey{Service: row.Service, Version: row.Version, Digest: row.Digest, Commit: row.CommitRef}
-	if err := lock(ctx, tx, "api-proof/"+current.Service+"/"+current.Version); err != nil {
+	if err := Lock(ctx, tx, "api-proof/"+current.Service+"/"+current.Version); err != nil {
 		return "", err
 	}
 	resolved, err := bindArtifact(ctx, tx, current)
@@ -438,8 +438,8 @@ func (s *Service) ServiceExposures(ctx context.Context, tx pgx.Tx, a engine.Acto
 	if !a.Has(PermRead) || !a.Has(rbac.VulnRead) {
 		return nil, engine.ErrForbidden
 	}
-	now := s.now()
-	rows, err := releasesql.New(tx).ServiceExposures(ctx, releasesql.ServiceExposuresParams{Service: service, FreshFrom: now.Add(-scanFreshDays * 24 * time.Hour), FreshTo: now})
+	now := s.NowUTC()
+	rows, err := releasesql.New(tx).ServiceExposures(ctx, releasesql.ServiceExposuresParams{Service: service, FreshFrom: now.Add(-ScanFreshDays * 24 * time.Hour), FreshTo: now})
 	if err != nil {
 		return nil, err
 	}

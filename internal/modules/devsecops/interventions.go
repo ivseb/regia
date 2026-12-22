@@ -64,8 +64,8 @@ type Intervention struct {
 	FindingIDs  []string   `json:"finding_ids"`
 	CVEs        []string   `json:"cves"`
 	CVECount    int        `json:"cve_count"`
-	tally       vulnTally  // le CVE della riga, per i totali; nil se la riga è un rilievo solo
-	free        vulnTally  // tra quelle, le CVE che nessuno ha in carico
+	tally       VulnTally  // le CVE della riga, per i totali; nil se la riga è un rilievo solo
+	free        VulnTally  // tra quelle, le CVE che nessuno ha in carico
 	// Important: la riga si mostra di partenza (critiche e alte, rilievi del codice, già corrette, sfruttate); le
 	// medie e basse restano dietro «Anche medie e basse». La regola sta qui, per la pagina e per «Da fare».
 	Important bool `json:"important"`
@@ -122,13 +122,13 @@ const (
 
 // aheadVersionsOf sono le versioni analizzate più avanti di quella in produzione, dalla più vicina a uscire:
 // attesa, approvata, candidata, pubblicata, già in un altro ambiente. Senza produzione non c'è «più avanti».
-func aheadVersionsOf(b *boardService) []string {
-	p := b.prod()
+func aheadVersionsOf(b *BoardService) []string {
+	p := b.Prod()
 	if p == nil {
 		// Niente in produzione: il riferimento è la versione pubblicata; più avanti ci sono solo le candidate.
 		out := []string{}
 		for _, v := range b.Candidates {
-			if b.scan(v.Version) != nil {
+			if b.Scan(v.Version) != nil {
 				out = append(out, v.Version)
 			}
 		}
@@ -136,7 +136,7 @@ func aheadVersionsOf(b *boardService) []string {
 	}
 	out := []string{}
 	add := func(v string) {
-		if v != "" && !strings.EqualFold(v, p.Version) && b.scan(v) != nil && !slices.ContainsFunc(out, func(x string) bool { return strings.EqualFold(x, v) }) {
+		if v != "" && !strings.EqualFold(v, p.Version) && b.Scan(v) != nil && !slices.ContainsFunc(out, func(x string) bool { return strings.EqualFold(x, v) }) {
 			out = append(out, v)
 		}
 	}
@@ -196,7 +196,7 @@ func versionSets(ctx context.Context, tx pgx.Tx, svcs, vers []string) (map[strin
 // InterventionFilter restringe il pannello per applicazione, origine e gravità.
 // Le due viste usano la stessa regola. Solo una scansione della fonte
 // originale può confermare la correzione in una versione successiva.
-func fixedVersionLookup(ctx context.Context, tx pgx.Tx, by map[string]*boardService) (func(remedyRow) string, error) {
+func fixedVersionLookup(ctx context.Context, tx pgx.Tx, by map[string]*BoardService) (func(RemedyRow) string, error) {
 	// Le versioni più avanti, per sapere che cosa è già corretto.
 	ahead := map[string][]string{}
 	var svcs, vers []string
@@ -213,7 +213,7 @@ func fixedVersionLookup(ctx context.Context, tx pgx.Tx, by map[string]*boardServ
 	if err != nil {
 		return nil, err
 	}
-	return func(r remedyRow) string {
+	return func(r RemedyRow) string {
 		for _, v := range ahead[r.ServiceID] {
 			if set, ok := sets[r.ServiceID+"|"+strings.ToLower(v)]; ok && set.scanners[r.Source] && !set.findings[r.CVE+"|"+strings.ToLower(r.Pkg)] {
 				return v
@@ -234,11 +234,11 @@ func (s *Service) InterventionsOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	board, truncated, err := s.loadBoard(ctx, tx, actor.MemberID, fl.MatrixFilter)
+	board, truncated, err := s.LoadBoard(ctx, tx, actor.MemberID, fl.MatrixFilter)
 	if err != nil {
 		return nil, err
 	}
-	groups, err := s.relGroups(ctx, tx, board)
+	groups, err := s.RelGroups(ctx, tx, board)
 	if err != nil {
 		return nil, err
 	}
@@ -257,26 +257,26 @@ func (s *Service) InterventionsOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	return out, err
 }
 
-func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl InterventionFilter, board []*boardService, groups []RelGroup) (*InterventionList, error) {
-	by := map[string]*boardService{}
+func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl InterventionFilter, board []*BoardService, groups []RelGroup) (*InterventionList, error) {
+	by := map[string]*BoardService{}
 	for _, b := range board {
 		by[b.ID] = b
 	}
 	vf := VulnFilter{Team: fl.Team, Application: fl.Application, Severity: fl.Severity, Origin: fl.Origin}
-	rows, meta, err := s.remedyRows(ctx, tx, actor, vf)
+	rows, meta, err := s.RemedyRows(ctx, tx, actor, vf)
 	if err != nil {
 		return nil, err
 	}
 	out := &InterventionList{Items: []Intervention{}, Counts: map[string]int{}, Truncated: meta.Truncated, Manual: meta.Manual}
-	now := s.now()
+	now := s.NowUTC()
 
 	fixedVersion, err := fixedVersionLookup(ctx, tx, by)
 	if err != nil {
 		return nil, err
 	}
-	var todo, vendor []remedyRow
+	var todo, vendor []RemedyRow
 	type readyKey struct{ svc, version string }
-	ready := map[readyKey][]remedyRow{}
+	ready := map[readyKey][]RemedyRow{}
 	var readyOrder []readyKey
 	for _, r := range rows {
 		b := by[r.ServiceID]
@@ -299,12 +299,12 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 		ready[k] = append(ready[k], r)
 	}
 
-	base := func(b *boardService, state, kind string) Intervention {
+	base := func(b *BoardService, state, kind string) Intervention {
 		return Intervention{State: state, Kind: kind, ServiceID: b.ID, Service: b.Name, AppID: b.AppID, AppRef: b.AppRef, App: b.App, Origin: b.Origin,
 			TeamID: b.TeamID, Team: b.Team, Supplier: b.Supplier, FindingIDs: []string{}, CVEs: []string{}, Where: []string{}, MaxSeverity: "info"}
 	}
-	sum := func(it *Intervention, rs []remedyRow) {
-		seen, free := vulnTally{}, vulnTally{}
+	sum := func(it *Intervention, rs []RemedyRow) {
+		seen, free := VulnTally{}, VulnTally{}
 		for _, r := range rs {
 			if r.Assignee != "" && !slices.Contains(it.Assignees, r.Assignee) {
 				it.Assignees = append(it.Assignees, r.Assignee)
@@ -314,9 +314,9 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 				it.CriticalSince = &first
 			}
 			if !r.Assigned {
-				free.add(r.CVE, r.Sev)
+				free.Add(r.CVE, r.Sev)
 			}
-			if sevRank[r.Sev] > sevRank[it.MaxSeverity] {
+			if SevRank[r.Sev] > SevRank[it.MaxSeverity] {
 				it.MaxSeverity = r.Sev
 			}
 			it.KEV = it.KEV || r.KEV
@@ -325,10 +325,10 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 				it.DueAt = &d
 			}
 			it.FindingIDs = append(it.FindingIDs, r.ID)
-			seen.add(r.CVE, r.Sev)
+			seen.Add(r.CVE, r.Sev)
 		}
 		it.Count = len(seen)
-		it.Critical, it.High = seen.severities()
+		it.Critical, it.High = seen.Severities()
 		it.tally, it.free = seen, free
 		for c := range seen {
 			it.CVEs = append(it.CVEs, c)
@@ -339,14 +339,14 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		it.Overdue = it.DueAt != nil && it.DueAt.Before(now)
 	}
-	rowByID := make(map[string]remedyRow, len(rows))
+	rowByID := make(map[string]RemedyRow, len(rows))
 	for _, r := range rows {
 		rowByID[r.ID] = r
 	}
 
 	// Da fare e senza correzione: gli stessi gruppi dei rimedi.
-	rem, _, _ := groupRemedies(todo, now)
-	if err := s.remedyPaths(ctx, tx, rem); err != nil {
+	rem, _, _ := GroupRemedies(todo, now)
+	if err := s.RemedyPaths(ctx, tx, rem); err != nil {
 		return nil, err
 	}
 	for _, r := range rem {
@@ -359,7 +359,7 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 			}
 		}
 		it := base(b, state, kind)
-		rs := make([]remedyRow, 0, len(r.FindingIDs))
+		rs := make([]RemedyRow, 0, len(r.FindingIDs))
 		for _, id := range r.FindingIDs {
 			rs = append(rs, rowByID[id])
 		}
@@ -371,7 +371,7 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 		out.Items = append(out.Items, it)
 	}
 	// Software di terze parti: si aggiorna il prodotto, non la libreria.
-	vs := map[string][]remedyRow{}
+	vs := map[string][]RemedyRow{}
 	for _, r := range vendor {
 		vs[r.ServiceID] = append(vs[r.ServiceID], r)
 	}
@@ -383,7 +383,7 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 		it := base(b, InterventionTodo, "vendor")
 		sum(&it, rs)
 		it.ID = b.ID + "|vendor"
-		_, it.Current = b.reference()
+		_, it.Current = b.Reference()
 		for i := range b.Updates {
 			u := &b.Updates[i]
 			it.Update = &InterventionUpdate{ID: u.ID, Ref: u.Ref, State: u.State, URL: u.URL, Engine: u.Engine, Packages: len(u.Packages), Days: u.Days}
@@ -392,7 +392,7 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 			}
 			break
 		}
-		if it.Update == nil && !slices.ContainsFunc(rs, func(r remedyRow) bool { return r.FixedIn != "" }) {
+		if it.Update == nil && !slices.ContainsFunc(rs, func(r RemedyRow) bool { return r.FixedIn != "" }) {
 			it.State = InterventionNoFix // nessuna versione nuova e nessuna correzione a monte
 		}
 		out.Items = append(out.Items, it)
@@ -403,7 +403,7 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 		it := base(b, InterventionReady, "version")
 		sum(&it, ready[k])
 		it.ID, it.Target = k.svc+"|ready|"+k.version, k.version
-		if p := b.prod(); p != nil {
+		if p := b.Prod(); p != nil {
 			it.Current = p.Version
 		}
 		for _, r := range b.Running {
@@ -445,7 +445,7 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if a.DueAt != nil && !a.DueAt.Equal(*c.DueAt) {
 			return a.DueAt.Compare(*c.DueAt)
 		}
-		if d := sevRank[c.MaxSeverity] - sevRank[a.MaxSeverity]; d != 0 {
+		if d := SevRank[c.MaxSeverity] - SevRank[a.MaxSeverity]; d != 0 {
 			return d
 		}
 		return c.Count - a.Count
@@ -500,7 +500,7 @@ func (l *InterventionList) countOnce() {
 		if d := rank[a.State] - rank[b.State]; d != 0 {
 			return d
 		}
-		return sevRank[b.MaxSeverity] - sevRank[a.MaxSeverity]
+		return SevRank[b.MaxSeverity] - SevRank[a.MaxSeverity]
 	})
 	seen := map[string]bool{}
 	// Un duplicato in un gruppo nascosto non deve sottrarre una CVE
@@ -529,7 +529,7 @@ func (l *InterventionList) countOnce() {
 }
 
 // updateOf è la proposta che aggiorna il pacchetto; quella con la pull request aperta viene prima.
-func updateOf(b *boardService, pkg string) *InterventionUpdate {
+func updateOf(b *BoardService, pkg string) *InterventionUpdate {
 	var best *InterventionUpdate
 	for i := range b.Updates {
 		u := &b.Updates[i]
@@ -547,8 +547,8 @@ func updateOf(b *boardService, pkg string) *InterventionUpdate {
 }
 
 // codeInterventions: segreti, codice, configurazione, licenze e rilievi a mano, uno per riga.
-func (s *Service) codeInterventions(ctx context.Context, tx pgx.Tx, actor engine.Actor, vf VulnFilter, by map[string]*boardService,
-	base func(*boardService, string, string) Intervention, out *InterventionList) error {
+func (s *Service) codeInterventions(ctx context.Context, tx pgx.Tx, actor engine.Actor, vf VulnFilter, by map[string]*BoardService,
+	base func(*BoardService, string, string) Intervention, out *InterventionList) error {
 	vf.Category, vf.Stage = "code", "open"
 	items, err := s.allVulns(ctx, tx, actor, vf)
 	if err != nil {
@@ -565,7 +565,7 @@ func (s *Service) codeInterventions(ctx context.Context, tx pgx.Tx, actor engine
 			it.Title = v.CVE
 		}
 		if v.AssigneeID == nil {
-			it.free = vulnTally{v.ID: v.Severity}
+			it.free = VulnTally{v.ID: v.Severity}
 		}
 		it.Team, it.TeamID, it.FindingIDs, it.CVEs, it.CVECount, it.InProgress = v.Team, v.TeamID, []string{v.ID}, []string{v.CVE}, 1, v.Stage != "open"
 		countSeverity(&it, v.Severity)
@@ -600,8 +600,8 @@ func countSeverity(it *Intervention, sev string) {
 }
 
 // decidedInterventions: le decisioni in vigore (non ci riguarda, eccezione), una riga per decisione e servizio.
-func (s *Service) decidedInterventions(ctx context.Context, tx pgx.Tx, actor engine.Actor, vf VulnFilter, by map[string]*boardService,
-	base func(*boardService, string, string) Intervention, out *InterventionList) error {
+func (s *Service) decidedInterventions(ctx context.Context, tx pgx.Tx, actor engine.Actor, vf VulnFilter, by map[string]*BoardService,
+	base func(*BoardService, string, string) Intervention, out *InterventionList) error {
 	pos := map[string]int{}
 	for _, stage := range []string{"not_affected", "exception"} {
 		vf.Category, vf.Stage = "all", stage
@@ -634,16 +634,16 @@ func (s *Service) decidedInterventions(ctx context.Context, tx pgx.Tx, actor eng
 				key = v.ID
 			}
 			if it.tally == nil {
-				it.tally = vulnTally{}
+				it.tally = VulnTally{}
 			}
-			it.tally.add(key, v.Severity)
+			it.tally.Add(key, v.Severity)
 			it.Count = len(it.tally)
-			it.Critical, it.High = it.tally.severities()
+			it.Critical, it.High = it.tally.Severities()
 			if !slices.Contains(it.CVEs, v.CVE) && len(it.CVEs) < 12 {
 				it.CVEs = append(it.CVEs, v.CVE)
 				it.CVECount++
 			}
-			if sevRank[v.Severity] > sevRank[it.MaxSeverity] {
+			if SevRank[v.Severity] > SevRank[it.MaxSeverity] {
 				it.MaxSeverity = v.Severity
 			}
 		}

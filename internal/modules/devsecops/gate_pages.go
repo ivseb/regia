@@ -19,12 +19,12 @@ func (s *Service) gatePage(ctx context.Context, tx pgx.Tx, p *GatePage, size int
 		args = append(args, p.Leader)
 		err := tx.QueryRow(ctx, `with prior as (
    select d.id,d.created_at from gate_decisions d
-   join gate_decisions h on h.tenant_id=d.tenant_id and h.id::text=$`+itoa(len(args))+` and d.id<>h.id
+   join gate_decisions h on h.tenant_id=d.tenant_id and h.id::text=$`+Itoa(len(args))+` and d.id<>h.id
     and h.version<>'' and d.application_element_id=h.application_element_id and h.version=d.version and h.environment=d.environment
     and d.service_id is not distinct from h.service_id and d.request_element_id is not distinct from h.request_element_id
     and d.change_number is not distinct from h.change_number
    where `+where+`)
-   select count(*),array(select id::text from prior order by created_at desc,id desc limit `+itoa(size)+` offset `+itoa(p.Offset)+`) from prior`, args...).Scan(&p.Total, &ids)
+   select count(*),array(select id::text from prior order by created_at desc,id desc limit `+Itoa(size)+` offset `+Itoa(p.Offset)+`) from prior`, args...).Scan(&p.Total, &ids)
 		return ids, err
 	}
 	selection := `array(select id::text from ranked join page using(leader)),null::jsonb`
@@ -48,7 +48,7 @@ func (s *Service) gatePage(ctx context.Context, tx pgx.Tx, p *GatePage, size int
  window w as (partition by d.application_element_id,d.service_id,d.environment,d.version,d.change_number,d.request_element_id,case when coalesce(d.version,'')='' then d.id end
  order by coalesce(d.created_at>l.cutoff,false),d.created_at desc,d.id desc)
  ), heads as(select * from ranked where rn=1),
- page as (select leader from heads order by blocked desc,created_at desc,id desc limit `+itoa(size)+` offset `+itoa(p.Offset)+`)
+ page as (select leader from heads order by blocked desc,created_at desc,id desc limit `+Itoa(size)+` offset `+Itoa(p.Offset)+`)
  select count(*),count(*) filter(where blocked),`+selection+` from heads`, args...).Scan(&p.Total, &p.Blocks, &ids, &p.history)
 	return ids, err
 }

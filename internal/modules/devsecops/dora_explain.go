@@ -210,7 +210,7 @@ func (s *Service) DoraExplainOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	end := bucketStart(s.now(), period)
+	end := bucketStart(s.NowUTC(), period)
 	start := prevBucket(end, period)
 	win := time.Duration(st.FailureWindowHours) * time.Hour
 	data, err := loadDora(ctx, tx, start.Add(-90*24*time.Hour), end.Add(win), "")

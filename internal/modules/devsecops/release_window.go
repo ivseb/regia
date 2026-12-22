@@ -22,8 +22,8 @@ type ScheduledWindow struct {
 	Source string     `json:"source"` // change | plan
 }
 
-// planWindow legge la finestra scritta sul piano: inizio e fine (RFC 3339) insieme o nessuna.
-func planWindow(start, end string) (s, e any, err error) {
+// PlanWindow legge la finestra scritta sul piano: inizio e fine (RFC 3339) insieme o nessuna.
+func PlanWindow(start, end string) (s, e any, err error) {
 	start, end = strings.TrimSpace(start), strings.TrimSpace(end)
 	if start == "" && end == "" {
 		return nil, nil, nil
@@ -45,8 +45,8 @@ func planWindow(start, end string) (s, e any, err error) {
 	return ts.UTC(), te.UTC(), nil
 }
 
-// windows dà la finestra per numero di change e per piano: quella del change prevale su quella del piano.
-func windows(ctx context.Context, tx pgx.Tx, numbers, planIDs []string) (byChange, byPlan map[string]*ScheduledWindow, err error) {
+// Windows dà la finestra per numero di change e per piano: quella del change prevale su quella del piano.
+func Windows(ctx context.Context, tx pgx.Tx, numbers, planIDs []string) (byChange, byPlan map[string]*ScheduledWindow, err error) {
 	byChange, byPlan = map[string]*ScheduledWindow{}, map[string]*ScheduledWindow{}
 	q := plansql.New(tx)
 	if len(numbers) > 0 {
@@ -55,9 +55,9 @@ func windows(ctx context.Context, tx pgx.Tx, numbers, planIDs []string) (byChang
 			return nil, nil, err
 		}
 		for _, r := range rows {
-			if s := parseFlexTime(r.WindowStart, false); s != nil {
+			if s := ParseFlexTime(r.WindowStart, false); s != nil {
 				f := &ScheduledWindow{Start: *s, Source: "change"}
-				if e := parseFlexTime(r.WindowEnd, true); e != nil && e.After(*s) {
+				if e := ParseFlexTime(r.WindowEnd, true); e != nil && e.After(*s) {
 					f.End = e
 				}
 				byChange[r.Number] = f
@@ -93,8 +93,8 @@ type CalendarRelease struct {
 	Change          string           `json:"change"`
 }
 
-// calendarReleases: i rilasci pianificati con il giorno previsto o la finestra dentro l'intervallo.
-func calendarReleases(ctx context.Context, tx pgx.Tx, start, end time.Time) ([]CalendarRelease, error) {
+// CalendarReleases: i rilasci pianificati con il giorno previsto o la finestra dentro l'intervallo.
+func CalendarReleases(ctx context.Context, tx pgx.Tx, start, end time.Time) ([]CalendarRelease, error) {
 	rows, err := plansql.New(tx).CalendarReleases(ctx)
 	if err != nil {
 		return nil, err
@@ -111,7 +111,7 @@ func calendarReleases(ctx context.Context, tx pgx.Tx, start, end time.Time) ([]C
 			numbers = append(numbers, x.Change)
 		}
 	}
-	byChange, byPlan, err := windows(ctx, tx, numbers, ids)
+	byChange, byPlan, err := Windows(ctx, tx, numbers, ids)
 	if err != nil {
 		return nil, err
 	}

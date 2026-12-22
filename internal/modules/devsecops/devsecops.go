@@ -40,14 +40,14 @@ const (
 // Service tiene ciò che serve a ogni parte del modulo: il motore, i requisiti, l'orologio e i
 // collegamenti del gate di rilascio.
 type Service struct {
-	eng *engine.Service
-	req *requirements.Service
+	Eng *engine.Service
+	Req *requirements.Service
 	Now func() time.Time
 	// Gate di rilascio (gate_*.go): conformità per le evidenze automatiche e motore delle
 	// approvazioni per gli override; si collegano con SetGate. PublicURL (REGIA_BASE_URL)
 	// rende assoluti i link delle risposte del gate.
-	grc       *grc.Service
-	ap        *approval.Service
+	GRC       *grc.Service
+	Ap        *approval.Service
 	PublicURL string
 }
 
@@ -63,9 +63,9 @@ func newService() *Service { return &Service{} }
 // essere nil (niente verifica automatica dei requisiti).
 func Register(eng *engine.Service, req *requirements.Service) *Service {
 	s := newService()
-	s.eng, s.req, s.Now = eng, req, time.Now
-	eng.Facts(architecture.AppType, s.appFacts)
-	eng.Facts(architecture.RequestType, s.requestFacts)
+	s.Eng, s.Req, s.Now = eng, req, time.Now
+	eng.Facts(architecture.AppType, s.AppFacts)
+	eng.Facts(architecture.RequestType, s.RequestFacts)
 	eng.DescribeFacts(architecture.AppType,
 		engine.FactInfo{Key: "production_critical_cves", Name: "CVE critiche in produzione (da correggere, non in eccezione, sulla versione in produzione)", Kind: "number", Example: "0"},
 		engine.FactInfo{Key: "production_high_cves", Name: "CVE alte in produzione (stessa definizione delle critiche)", Kind: "number", Example: "2"},
@@ -76,7 +76,7 @@ func Register(eng *engine.Service, req *requirements.Service) *Service {
 		engine.FactInfo{Key: "ratification_denied", Name: "Decisione non ratificata dall'organo", Kind: "bool", Example: "sì"},
 		engine.FactInfo{Key: "runtime_out_of_support", Name: "Runtime fuori supporto in produzione", Kind: "bool", Values: []string{"sì", "no"}},
 	)
-	s.registerDoraFacts(eng, architecture.AppType)
+	s.RegisterDoraFacts(eng, architecture.AppType)
 	eng.DescribeFacts(architecture.RequestType,
 		engine.FactInfo{Key: "releases", Name: "Rilasci collegati (numero di change)", Kind: "number", Example: "2"},
 		engine.FactInfo{Key: "production_releases", Name: "Rilasci collegati in produzione", Kind: "number", Example: "1"},
@@ -85,14 +85,14 @@ func Register(eng *engine.Service, req *requirements.Service) *Service {
 		engine.FactInfo{Key: "change", Name: "Numeri di change", Kind: "text", Example: "CHG0012345"},
 		engine.FactInfo{Key: "released_services", Name: "Servizi rilasciati", Kind: "text", Example: "orders-api"},
 	)
-	eng.On(architecture.EventAppSLAChange, s.recomputeDueForApp) // scadenze subito (vulnpolicy.go)
-	s.registerVuln(eng)                                          // vulnerabilità governate (vulnfacts.go)
-	s.registerPolicyFacts(eng)                                   // politica della pipeline (adherence.go, fase 3)
-	s.registerSonarFacts(eng)                                    // qualità del codice dal connettore Sonar (sonarfacts.go)
+	eng.On(architecture.EventAppSLAChange, s.RecomputeDueForApp) // scadenze subito (vulnpolicy.go)
+	s.RegisterVuln(eng)                                          // vulnerabilità governate (vulnfacts.go)
+	s.RegisterPolicyFacts(eng)                                   // politica della pipeline (adherence.go, fase 3)
+	s.RegisterSonarFacts(eng)                                    // qualità del codice dal connettore Sonar (sonarfacts.go)
 	return s
 }
 
-func (s *Service) now() time.Time { return s.Now().UTC() }
+func (s *Service) NowUTC() time.Time { return s.Now().UTC() }
 
 // CanConfigure: il responsabile DevSecOps (o l'amministratore) configura il modulo.
 func CanConfigure(a engine.Actor) bool {
@@ -120,17 +120,17 @@ type Settings struct {
 	Default        bool         `json:"default"` // nessuna impostazione salvata: valgono i default
 }
 
-// defaultRuntimes: cicli pubblici con la fine del supporto della comunità; il tenant li
+// DefaultRuntimes: cicli pubblici con la fine del supporto della comunità; il tenant li
 // modifica da Configurazione → DevSecOps.
-var defaultRuntimes = []RuntimeEOL{
+var DefaultRuntimes = []RuntimeEOL{
 	{"node", "14", "2023-04-30"}, {"node", "16", "2023-09-11"}, {"node", "18", "2025-04-30"}, {"node", "20", "2026-04-30"},
 	{"python", "3.7", "2023-06-27"}, {"python", "3.8", "2024-10-07"}, {"python", "3.9", "2025-10-31"},
 	{"php", "8.0", "2023-11-26"}, {"php", "8.1", "2025-12-31"},
 	{"dotnet", "6", "2024-11-12"}, {"dotnet", "7", "2024-05-14"},
 }
 
-func loadSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
-	st := Settings{ProductionEnvs: []string{"prod", "production"}, StaleDays: 30, Runtimes: slices.Clone(defaultRuntimes), Default: true}
+func LoadSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
+	st := Settings{ProductionEnvs: []string{"prod", "production"}, StaleDays: 30, Runtimes: slices.Clone(DefaultRuntimes), Default: true}
 	row, err := coresql.New(tx).DevsecopsSettings(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return st, nil
@@ -148,7 +148,7 @@ func loadSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
 	return st, nil
 }
 
-func (st Settings) isProduction(env string) bool {
+func (st Settings) IsProduction(env string) bool {
 	return slices.Contains(st.ProductionEnvs, strings.ToLower(env))
 }
 
@@ -160,7 +160,7 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	envs := []string{}
 	for _, e := range in.ProductionEnvs {
-		e = normEnv(e)
+		e = NormEnv(e)
 		if e != "" && !slices.Contains(envs, e) {
 			envs = append(envs, e)
 		}
@@ -201,20 +201,20 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	raw, _ := json.Marshal(rts)
 	if err := coresql.New(tx).SaveDevsecopsSettings(ctx, coresql.SaveDevsecopsSettingsParams{ProductionEnvs: envs, StaleDays: int32(in.StaleDays), // già limitato a 1-3650
-		ChangeField: ingestOptional(field), Runtimes: raw, UpdatedBy: ingestOptional(actor.MemberID)}); err != nil {
+		ChangeField: IngestOptional(field), Runtimes: raw, UpdatedBy: IngestOptional(actor.MemberID)}); err != nil {
 		return Settings{}, err
 	}
-	if err := auditDeployPayload(ctx, tx, actor, "devsecops.settings", "devsecops_settings", "",
+	if err := AuditDeployPayload(ctx, tx, actor, "devsecops.settings", "devsecops_settings", "",
 		settingsAudit{ProductionEnvs: envs, StaleDays: in.StaleDays, ChangeField: field, Runtimes: len(rts)}); err != nil {
 		return Settings{}, err
 	}
-	return loadSettings(ctx, tx)
+	return LoadSettings(ctx, tx)
 }
 
 // ---------------------------------------------------------------------------
 // Utilità
 
-func clip(s string, n int) string {
+func Clip(s string, n int) string {
 	s = strings.TrimSpace(s)
 	if len(s) <= n {
 		return s
@@ -226,34 +226,34 @@ func clip(s string, n int) string {
 	return s[:n]
 }
 
-func normEnv(s string) string { return clip(strings.ToLower(s), 60) }
+func NormEnv(s string) string { return Clip(strings.ToLower(s), 60) }
 
-// auditEvent serve a chi ha un payload già in forma di mappa; i payload di questo gruppo di file
+// AuditEvent serve a chi ha un payload già in forma di mappa; i payload di questo gruppo di file
 // passano da auditDeployPayload.
-func auditEvent(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entityType, id string, payload map[string]any) error {
+func AuditEvent(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entityType, id string, payload map[string]any) error {
 	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
 }
 
-func lock(ctx context.Context, tx pgx.Tx, key string) error {
+func Lock(ctx context.Context, tx pgx.Tx, key string) error {
 	return coresql.New(tx).AdvisoryLock(ctx, key)
 }
 
 // ---------------------------------------------------------------------------
 // Parametri e registro di servizi, ambienti, change, rilasci e deploy
 
-// ingestOptional passa NULL ai parametri tipizzati per una stringa vuota o di soli spazi e il valore
+// IngestOptional passa NULL ai parametri tipizzati per una stringa vuota o di soli spazi e il valore
 // com'è altrimenti: è sqlval.NullableTrim per le query sqlc, che vogliono un puntatore.
-func ingestOptional(s string) *string {
+func IngestOptional(s string) *string {
 	if strings.TrimSpace(s) == "" {
 		return nil
 	}
 	return &s
 }
 
-// auditDeployPayload scrive nel registro un evento con il payload tipizzato: stessa catena e
+// AuditDeployPayload scrive nel registro un evento con il payload tipizzato: stessa catena e
 // stessi metadati di auditEvent, che accetta solo una mappa.
-func auditDeployPayload(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entityType, id string, payload any) error {
+func AuditDeployPayload(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entityType, id string, payload any) error {
 	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }
@@ -266,18 +266,18 @@ type serviceCreateAudit struct {
 	Source      string `json:"source"`
 }
 
-type serviceMapAudit struct {
+type ServiceMapAudit struct {
 	From   string `json:"from"`
 	To     string `json:"to"`
 	Source string `json:"source"`
 }
 
-type changeCreateAudit struct {
+type ChangeCreateAudit struct {
 	Number  string   `json:"number"`
 	Aliases []string `json:"aliases"`
 }
 
-type changeRenumberAudit struct {
+type ChangeRenumberAudit struct {
 	Number   string `json:"number"`
 	Previous string `json:"previous"`
 	// Merged è assente quando l'unione non c'è stata (la rinumerazione a mano non unisce nulla).
@@ -295,7 +295,7 @@ type checkRunAudit struct {
 	Checks  int    `json:"checks"`
 }
 
-type releaseAudit struct {
+type ReleaseAudit struct {
 	Service     string  `json:"service"`
 	Environment *string `json:"environment"`
 	Change      string  `json:"change"`
@@ -304,14 +304,14 @@ type releaseAudit struct {
 	Checks      int     `json:"checks"`
 }
 
-type deploymentAudit struct {
+type DeploymentAudit struct {
 	Service     string  `json:"service"`
 	Environment string  `json:"environment"`
 	Status      string  `json:"status"`
 	Change      *string `json:"change"`
 }
 
-type environmentUpdateAudit struct {
+type EnvironmentUpdateAudit struct {
 	Production *bool    `json:"production"`
 	Ordinal    *int     `json:"ordinal"`
 	Kind       *string  `json:"kind"`
@@ -379,7 +379,7 @@ type releaseWithdrawnAudit struct {
 	Version string `json:"version"`
 }
 
-type releaseCandidateAudit struct {
+type ReleaseCandidateAudit struct {
 	Service string  `json:"service"`
 	Version string  `json:"version"`
 	State   string  `json:"state"`

@@ -34,9 +34,9 @@ func TestCampaignDeadlineDoesNotRestart(t *testing.T) {
 
 func TestPriorityCountsIgnoreHiddenDuplicates(t *testing.T) {
 	x := InterventionList{Counts: map[string]int{}, Items: []Intervention{
-		{State: InterventionTodo, ServiceID: "1", tally: vulnTally{"A": "medium"}},
-		{State: InterventionReady, ServiceID: "1", Important: true, tally: vulnTally{"A": "medium"}},
-		{State: InterventionReady, ServiceID: "2", Important: true, tally: vulnTally{"A": "medium"}},
+		{State: InterventionTodo, ServiceID: "1", tally: VulnTally{"A": "medium"}},
+		{State: InterventionReady, ServiceID: "1", Important: true, tally: VulnTally{"A": "medium"}},
+		{State: InterventionReady, ServiceID: "2", Important: true, tally: VulnTally{"A": "medium"}},
 	}}
 	x.countOnce()
 	if x.Items[0].Distinct != 1 || x.Items[1].Distinct != 0 || x.Items[1].PriorityDistinct != 1 || x.Items[2].PriorityDistinct != 1 {

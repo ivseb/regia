@@ -50,7 +50,7 @@ func (s *Service) JoinProduct(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !CanConfigure(actor) {
 		return nil, engine.ErrForbidden
 	}
-	target, _, _, typ, err := elementRef(ctx, tx, ref)
+	target, _, _, typ, err := ElementRef(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +60,7 @@ func (s *Service) JoinProduct(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	out := &JoinResult{Applications: []JoinedApplication{}}
 	var ids []string
 	for _, r := range in.Applications {
-		id, key, title, typ, err := elementRef(ctx, tx, r)
+		id, key, title, typ, err := ElementRef(ctx, tx, r)
 		if err != nil || typ != architecture.AppType {
 			if err != nil && !errors.Is(err, engine.ErrNotFound) {
 				return nil, err
@@ -95,7 +95,7 @@ func (s *Service) JoinProduct(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if compat.Confidential > 0 {
 		return nil, engine.InvalidCode("validation.devsecops.join_confidential", "applications", "le applicazioni da riunire devono avere la stessa riservatezza")
 	}
-	scope, err := q.JoinStatementScope(ctx, deploysql.JoinStatementScopeParams{Ids: all, Target: target, Today: s.today()})
+	scope, err := q.JoinStatementScope(ctx, deploysql.JoinStatementScopeParams{Ids: all, Target: target, Today: s.Today()})
 	if err != nil {
 		return nil, err
 	}
@@ -129,11 +129,11 @@ func (s *Service) JoinProduct(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	// Scadenze e team sono quelli del prodotto, e le dichiarazioni si ricalcolano.
 	for _, id := range moved {
-		if err := s.refreshFindings(ctx, tx, id); err != nil {
+		if err := s.RefreshFindings(ctx, tx, id); err != nil {
 			return nil, err
 		}
 	}
-	if _, _, err := s.applyStatements(ctx, tx); err != nil {
+	if _, _, err := s.ApplyStatements(ctx, tx); err != nil {
 		return nil, err
 	}
 	// Anche quelle riunite prima in una di queste ora puntano al prodotto.
@@ -141,7 +141,7 @@ func (s *Service) JoinProduct(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	for i, id := range ids {
-		if err := auditDeployPayload(ctx, tx, actor, "devsecops.application.join", "application", id, applicationJoinAudit{Into: target, Services: out.Applications[i].Services}); err != nil {
+		if err := AuditDeployPayload(ctx, tx, actor, "devsecops.application.join", "application", id, applicationJoinAudit{Into: target, Services: out.Applications[i].Services}); err != nil {
 			return nil, err
 		}
 	}
@@ -154,5 +154,5 @@ func unjoin(ctx context.Context, tx pgx.Tx, actor engine.Actor, appID string) er
 	if err != nil || changed == 0 {
 		return err
 	}
-	return auditDeployPayload(ctx, tx, actor, "devsecops.application.restore", "application", appID, applicationUnjoinAudit{By: "service"})
+	return AuditDeployPayload(ctx, tx, actor, "devsecops.application.restore", "application", appID, applicationUnjoinAudit{By: "service"})
 }

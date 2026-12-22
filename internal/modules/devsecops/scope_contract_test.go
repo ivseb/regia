@@ -14,14 +14,14 @@ func TestReleasePayloadContract(t *testing.T) {
 		got  any
 		want string
 	}{
-		{"bacheca vuota", scopeBoardOut{Plans: []ScopeCard{}, Manage: true}, `{"plans":[],"manage":true}`},
-		{"rilascio dell'asset senza data", assetReleaseSaveAudit{Asset: "a", Change: "CHG1", Environment: "prod", Items: 2},
+		{"bacheca vuota", ScopeBoardOut{Plans: []ScopeCard{}, Manage: true}, `{"plans":[],"manage":true}`},
+		{"rilascio dell'asset senza data", AssetReleaseSaveAudit{Asset: "a", Change: "CHG1", Environment: "prod", Items: 2},
 			`{"asset":"a","change":"CHG1","environment":"prod","planned_for":null,"items":2,"excluded":0}`},
-		{"certificazione", certificationAudit{Change: "CHG1", Version: 3, SHA256: "ab", Releases: 1, Items: 4},
+		{"certificazione", CertificationAudit{Change: "CHG1", Version: 3, SHA256: "ab", Releases: 1, Items: 4},
 			`{"change":"CHG1","version":3,"sha256":"ab","releases":1,"items":4}`},
-		{"registrazione a mano", releaseManualAudit{Plan: "p", Service: "s", Version: "1.0", Environment: "prod", Change: "CHG1", At: at, Reason: "r", Gate: "pass", Decision: "d", Created: true},
+		{"registrazione a mano", ReleaseManualAudit{Plan: "p", Service: "s", Version: "1.0", Environment: "prod", Change: "CHG1", At: at, Reason: "r", Gate: "pass", Decision: "d", Created: true},
 			`{"plan":"p","service":"s","version":"1.0","environment":"prod","change":"CHG1","at":"2026-03-01T10:00:00Z","reason":"r","gate":"pass","decision":"d","by_admin":false,"created":true}`},
-		{"annullo", releaseVoidAudit{Version: "1.0", Environment: "prod"}, `{"plan":"","version":"1.0","environment":"prod","change":"","reason":""}`},
+		{"annullo", ReleaseVoidAudit{Version: "1.0", Environment: "prod"}, `{"plan":"","version":"1.0","environment":"prod","change":"","reason":""}`},
 	}
 	for _, c := range cases {
 		raw, err := json.Marshal(c.got)

@@ -33,24 +33,24 @@ func severitiesFrom(sev string) []string {
 
 var sevLabel = map[string]string{"critical": "critici", "high": "critici o alti", "medium": "di gravità media o superiore", "low": "di qualunque gravità"}
 
-func (s *Service) ruleTests(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRule) ([]GateReason, error) {
-	var p testsParams
-	if err := strictDecode(r.Params, &p); err != nil {
+func (s *Service) RuleTests(ctx context.Context, tx pgx.Tx, g *GateCtx, r GateRule) ([]GateReason, error) {
+	var p TestsParams
+	if err := StrictDecode(r.Params, &p); err != nil {
 		return nil, err
 	}
-	numbers, err := changeNumbers(ctx, tx, g)
+	numbers, err := ChangeNumbers(ctx, tx, g)
 	if err != nil {
 		return nil, err
 	}
 	if len(numbers) == 0 {
 		if p.RequireResults {
-			return []GateReason{g.reason(r, "fail", "Nessun numero di change: servono i test del change.", "")}, nil
+			return []GateReason{g.Reason(r, "fail", "Nessun numero di change: servono i test del change.", "")}, nil
 		}
-		return []GateReason{g.reason(r, "pass", "Nessun numero di change: la regola non si applica.", "")}, nil
+		return []GateReason{g.Reason(r, "pass", "Nessun numero di change: la regola non si applica.", "")}, nil
 	}
 	label := numbers[0]
-	link := s.link("/change/" + url.PathEscape(label) + "/certification")
-	row, err := releasesql.New(tx).GateTestCounts(ctx, releasesql.GateTestCountsParams{Numbers: numbers, ApplicationID: g.appID})
+	link := s.Link("/change/" + url.PathEscape(label) + "/certification")
+	row, err := releasesql.New(tx).GateTestCounts(ctx, releasesql.GateTestCountsParams{Numbers: numbers, ApplicationID: g.AppID})
 	if err != nil {
 		return nil, err
 	}
@@ -59,9 +59,9 @@ func (s *Service) ruleTests(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRu
 	if c.planned == 0 {
 		msg := fmt.Sprintf("Nessun test per il change %s: controlla il numero di change nei test set di ALM o nei cicli di test, e lo strumento dei test scelto.", label)
 		if p.RequireResults {
-			return []GateReason{g.reason(r, "fail", msg, link)}, nil
+			return []GateReason{g.Reason(r, "fail", msg, link)}, nil
 		}
-		return []GateReason{g.reason(r, "pass", fmt.Sprintf("Nessun test per il change %s: la regola non si applica.", label), link)}, nil
+		return []GateReason{g.Reason(r, "pass", fmt.Sprintf("Nessun test per il change %s: la regola non si applica.", label), link)}, nil
 	}
 	base := c.planned - c.na
 	pct := 0
@@ -100,7 +100,7 @@ func (s *Service) ruleTests(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRu
 		summary += fmt.Sprintf(", difetti aperti %s %d", sevLabel[p.DefectsSeverity], open)
 	}
 	if len(problems) > 0 {
-		return []GateReason{g.reason(r, "fail", summary+". Non va: "+strings.Join(problems, "; ")+".", link)}, nil
+		return []GateReason{g.Reason(r, "fail", summary+". Non va: "+strings.Join(problems, "; ")+".", link)}, nil
 	}
-	return []GateReason{g.reason(r, "pass", summary+".", link)}, nil
+	return []GateReason{g.Reason(r, "pass", summary+".", link)}, nil
 }

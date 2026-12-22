@@ -39,8 +39,8 @@ func TestTestRunOf(t *testing.T) {
 
 func TestNoteGroup(t *testing.T) {
 	for k, want := range map[string]string{"story": NoteNew, "bug": NoteFix, "incident": NoteFix, "task": NoteOther, "epic": NoteNew} {
-		if noteGroup(k) != want {
-			t.Errorf("noteGroup(%q) = %q", k, noteGroup(k))
+		if NoteGroup(k) != want {
+			t.Errorf("noteGroup(%q) = %q", k, NoteGroup(k))
 		}
 	}
 }
