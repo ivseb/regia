@@ -52,6 +52,8 @@ type FieldOption struct {
 	Name string `json:"name"`
 }
 
+// Config è la configurazione dei deploy: ambienti, servizi, applicazioni e campi della richiesta
+// per il numero di change; CanEdit dice se chi legge può modificarla.
 type Config struct {
 	Unmapped     int               `json:"unmapped"`
 	Archived     int               `json:"archived"`
@@ -64,6 +66,8 @@ type Config struct {
 	CanEdit      bool              `json:"can_edit"`
 }
 
+// Config legge la configurazione per chi ha il permesso di lettura o può configurare. Con summary
+// mancano l'elenco dei servizi e dei change, restano i conteggi.
 func (s *Service) Config(ctx context.Context, tx pgx.Tx, actor engine.Actor, summary bool) (*Config, error) {
 	if !actor.Has(core.PermRead) && !core.CanConfigure(actor) {
 		return nil, engine.ErrForbidden
@@ -192,6 +196,8 @@ type EnvInput struct {
 	Aliases *[]string `json:"aliases"`
 }
 
+// UpdateEnvironment cambia ordine, tipo, produzione, esclusione e alias di un ambiente; solo chi
+// configura. Se cambia cosa è produzione riallinea lo stato delle vulnerabilità dei servizi. Scrive nel registro.
 func (s *Service) UpdateEnvironment(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in EnvInput) error {
 	if !core.CanConfigure(actor) {
 		return engine.ErrForbidden
@@ -312,6 +318,8 @@ type ServiceInput struct {
 	Note        string  `json:"note"`        // nota facoltativa dell'archiviazione o del ripristino
 }
 
+// UpdateService assegna il referente di un servizio in attesa, lo archivia o ripristina e lo associa
+// a un'applicazione; solo chi configura. Restituisce il servizio aggiornato.
 func (s *Service) UpdateService(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in ServiceInput) (*vulns.ServiceView, error) {
 	if !core.CanConfigure(actor) {
 		return nil, engine.ErrForbidden
