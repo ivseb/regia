@@ -39,8 +39,9 @@ type TemporaryEnv struct {
 }
 
 // Overview compone il quadro d'insieme delle vulnerabilità per asset: indicatori, vulnerabilità
-// critiche in produzione e riepiloghi per asset. Conta solo i servizi non archiviati e, per le
-// critiche, solo i nostri. Richiede il permesso di lettura.
+// critiche in produzione e riepiloghi per asset. Conta solo i servizi non archiviati; i tre numeri
+// in testa riguardano quelli nostri, l'elenco delle critiche e i riepiloghi tutti. Richiede il
+// permesso di lettura.
 func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*vulns.Overview, error) {
 	if !actor.Has(core.PermRead) {
 		return nil, engine.ErrForbidden
@@ -69,10 +70,11 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	if err := overviewAssets(ctx, tx, rows, o); err != nil {
 		return nil, err
 	}
-	// Vulnerabilità critiche in produzione, le applicazioni DORA prima: come il numero in testa,
-	// solo dei servizi nostri (quelle del software di terze parti stanno nella sua scheda).
+	// Vulnerabilità critiche in produzione, le applicazioni DORA prima: di tutti i servizi non
+	// archiviati, come i riepiloghi per asset. Le critiche del software di terze parti stanno
+	// quindi nell'elenco e nel suo contatore a parte (third_party_critical), mai nel numero in testa.
 	var verSvc, verVer []string
-	for _, r := range ours {
+	for _, r := range rows {
 		if r.ProdVersion != "" {
 			verSvc, verVer = append(verSvc, r.ID), append(verVer, r.ProdVersion)
 		}
