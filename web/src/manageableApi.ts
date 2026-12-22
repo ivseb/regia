@@ -1,5 +1,5 @@
 // Client del lavoro gestibile dalla scheda: scadenza, etichette, eliminazione, spostamento in un altro team,
-// cambio di tipo e chi segue un elemento (internal/modules/work/manageable.go, internal/api/work_manageable.go).
+// cambio di tipo e chi segue un elemento (internal/modules/work/items/manageable.go, internal/api/work_manageable.go).
 import { call, type Element, type Tag, q } from "./api";
 
 export type ElementLabels = { labels: Tag[]; suggestions: string[] };

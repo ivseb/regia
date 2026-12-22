@@ -27,7 +27,7 @@ Il motore la leggeva già, senza che nessuno la scrivesse:
 - `approval.go`, `mayDecide`: decide chi è candidato, oppure chi ha una sostituzione valida (`now() between valid_from and valid_to`) da un candidato. La decisione finisce nell'audit `approval.decision` con `on_behalf_of`.
 - `approval.go`, `Inbox`: il CTE `who` aggiunge le persone sostituite. **Un passaggio solo**: non è ricorsivo.
 - `notify.go`, `ApprovalActive`: la notifica del passo attivo va anche ai sostituti.
-- `internal/modules/work/timesheet.go` e `timesheet_approval.go`: settimane da approvare.
+- `internal/modules/work/timesheet/timesheet.go` e `timesheet_approval.go` (stessa cartella): settimane da approvare.
 
 In `approval.go` la sostituzione aggiunge solo due campi: `InboxItem.OnBehalfOf` (riempito da `markOnBehalf`, che non costa nulla se l'attore non sostituisce nessuno) e `StepView.OnBehalfOf` (in `ForElement`, quando il passo si può decidere solo per sostituzione). Tutti e due sono il nome di chi si sostituisce.
 

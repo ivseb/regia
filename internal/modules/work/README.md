@@ -2,6 +2,22 @@
 
 Il modulo `work` è il lavoro di base dei team: spazi con epic, story, task e bug, board con colonne dalle fasi del processo e limiti di lavoro in corso (WIP), ordinamento manuale del backlog, sprint come elementi con backlog e burndown, operazioni in blocco, etichette, assenze, ore lavorate e foglio ore con approvazione e correzioni, e l'epic che nasce nello spazio del team quando il team accetta l'impatto di una richiesta. Tipi, processi, campi e relazioni sono dati del motore (`starter/`); il modulo aggiunge viste e azioni. Non contiene il motore del Gantt (`planning`), il piano dei progetti (`projects`) né i costi e le tariffe (`finance`), a cui le ore alimentano i costi. Guide: [docs/development/work.md](../../../docs/development/work.md), [board-team](../../../docs/development/board-team.md), [timesheet-approvals](../../../docs/development/timesheet-approvals.md), [work-types](../../../docs/development/work-types.md).
 
+## Come è diviso
+
+La radice è la facciata: `work.go` registra il modulo nel motore, `provision.go` crea tipi, relazioni e campi, `service.go` riunisce i servizi dei sottopacchetti, `exports.go` riesporta ciò che il resto di Regia usa. Chi sta fuori importa solo `regia/internal/modules/work`.
+
+| Sottopacchetto | Che cosa contiene |
+|---|---|
+| `core` | servizio di base, permessi, tipi di lavoro e campi, ordinamento frazionario, record della board, supporto all'importazione |
+| `teams` | spazi dei team, chiavi, membri, assenze |
+| `epic` | epic di un impatto o di una richiesta: creazione, collegamento delle story, avvio, avanzamento |
+| `items` | elementi di lavoro, spostamenti, operazioni in blocco con annullamento, «Il mio lavoro», voci di piano, verifica dei difetti, presa in carico |
+| `timesheet` | ore lavorate, foglio ore, approvazione, correzioni, report, impostazioni del tempo |
+| `board` | board a colonne, limiti WIP, lettura a pagine, vista del team |
+| `sprint` | sprint, backlog, burndown |
+
+`core` non importa gli altri; `teams` importa `core`; `epic` importa `core` e `teams`; `items` importa `core`, `teams` ed `epic`; `timesheet` importa `core`, `teams` e `items`; `board` importa `core`, `epic` e `items`; `sprint` importa anche `board`. L'unico legame all'indietro è quello di `teams`, che per creare lo spazio di un team chiede a `board` di applicare il modello di board (`Upstream.ApplyModelToSpace`): lo collega `service.go` e lo verifica `upstream_test.go`.
+
 ## Entità e tabelle
 
 - Elementi di lavoro (`elements`, `element_types`, `options`, `spaces`, `space_types`, `field_defs`, `type_fields`): letti e scritti. Spazi e team (`org_units`, `unit_members`, `members`).
@@ -15,11 +31,11 @@ Le query sono in `internal/boardsql` (spazi, board, sprint, epic, blocchi) e `in
 
 ## Flussi principali
 
-- **Board e spostamento di una carta:** `internal/api/work/routes.go` → `internal/api/work/work.go`, `work_board_team.go` → `board.go`, `board_team.go`, `board_paged.go` → `internal/boardsql`.
-- **Backlog, ordine e sprint:** `internal/api/work/work.go` → `rank.go` (`canRank` in `work.go`), `sprint.go`, `burndown.go` → `internal/boardsql`.
-- **Epic dall'impatto accettato:** `internal/api/work/work.go` (`POST /api/v1/work/impacts/{ref}/epic`) → `epic.go`, `epic_link.go`, `epic_setup.go` → `internal/boardsql/epic.sql`.
-- **Ore e foglio ore:** `internal/api/work/work_tempo.go` → `time.go`, `timesheet.go`, `timesheet_approval.go`, `timesheet_correction.go` → `internal/timesql`.
-- **Operazioni in blocco:** `internal/api/work/work_manageable.go` e `work.go` → `bulk.go` → `internal/boardsql`.
+- **Board e spostamento di una carta:** `internal/api/work/routes.go` → `internal/api/work/work.go`, `work_board_team.go` → `board/board.go`, `board/board_team.go`, `board/board_paged.go` → `internal/boardsql`.
+- **Backlog, ordine e sprint:** `internal/api/work/work.go` → `core/rank.go` (`canRank` in `core/work.go`), `sprint/sprint.go`, `sprint/burndown.go` → `internal/boardsql`.
+- **Epic dall'impatto accettato:** `internal/api/work/work.go` (`POST /api/v1/work/impacts/{ref}/epic`) → `epic/epic.go`, `epic/epic_link.go`, `epic/epic_setup.go` → `internal/boardsql/epic.sql`.
+- **Ore e foglio ore:** `internal/api/work/work_tempo.go` → `timesheet/time.go`, `timesheet/timesheet.go`, `timesheet/timesheet_approval.go`, `timesheet/timesheet_correction.go` → `internal/timesql`.
+- **Operazioni in blocco:** `internal/api/work/work_manageable.go` e `work.go` → `items/bulk.go` → `internal/boardsql`.
 
 ## Punti d'ingresso
 
@@ -31,14 +47,14 @@ Rotte in `internal/api/work/` (registrate da `routes.go`), sotto `/api/v1/work` 
 - Foglio ore e tempo (`work_tempo.go`): `/timesheet` (`cells`, `copy`, `submit`, `withdraw`, `decide`, `reopen`, `correction`, `pending`), `/time/settings`, `/time/report`, `/time/records`, `DELETE /time/{id}`.
 - Team, assenze e blocchi: `/teams` (`PUT /teams/{id}/members`), `/absences`, `/bulk` (`context`, `last`, `undo`).
 
-Aggancio al nucleo (`work.go`, `Register`): fatti sui tipi epic, sprint, impatto, richiesta e work package. Nessun lavoro periodico proprio.
+Aggancio al nucleo (`work.go`, `Register`; i gestori sono nei sottopacchetti): fatti sui tipi epic, sprint, impatto, richiesta e work package. Nessun lavoro periodico proprio.
 
 ## Permessi
 
 - `element.read` per leggere; `element.write` per creare e modificare elementi, registrare ore e spostare carte.
 - `backlog.rank`: ordinare il backlog di uno spazio (sull'organizzazione o sull'unità del team), distinto dalla pianificazione negli sprint; lo hanno di partenza i ruoli che modificano gli elementi.
-- `architecture.write` o `tenant.admin`: creare spazi e gestire i membri dei team (`teams.go`, `spaces.go`).
-- `finance.write` o `tenant.admin`: regole del tempo, approvazione, correzioni e ore di altre persone (`canAdminTime`); `finance.read` per costi nel rapporto del tempo.
+- `architecture.write` o `tenant.admin`: creare spazi e gestire i membri dei team (`teams/teams.go`, `teams/spaces.go`).
+- `finance.write` o `tenant.admin`: regole del tempo, approvazione, correzioni e ore di altre persone (`canAdminTime` in `timesheet`); `finance.read` per costi nel rapporto del tempo.
 - `tenant.admin` passa ogni controllo, con motivazione quando scavalca qualcuno e traccia nel registro (vedi [docs/admin-ex-officio.md](../../../docs/admin-ex-officio.md)): per esempio il proprio foglio ore. Azioni registrate, tra le altre: `sprint.update`, `board.settings`, `board.publish`, `timesheet.submit`, `timesheet.reopen`, `time.settings`, `team.member`, `absence.create`.
 
 ## Metriche

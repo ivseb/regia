@@ -2,7 +2,7 @@
 
 La richiesta dice perché e quanto, il progetto come, quando e chi, l'epic cosa fa un team. Le due viste si toccano nel work package.
 
-- Backend: `internal/modules/projects` (modulo `projects`), motore del Gantt in `internal/modules/planning/graph.go`, epic dei work package in `internal/modules/work/epic.go`.
+- Backend: `internal/modules/projects` (modulo `projects`), motore del Gantt in `internal/modules/planning/graph.go`, epic dei work package in `internal/modules/work/epic/epic.go`.
 - API: `internal/api/projects/projects.go`.
 - Schema: `migrations/0000_baseline.sql`; il passo 5 usa `budgets`, `status_reports` ed `ext_project` come sono.
 - Interfaccia: `web/src/projectsApi.ts`, `web/src/pages/projects/` (passo 4: `SupplierPanel.tsx`, `ProgramOverview.tsx`), schede in `web/src/pages/ElementPage.tsx`.

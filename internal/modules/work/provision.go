@@ -11,7 +11,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/work/core"
 	"regia/internal/modules/work/internal/timesql"
+	"regia/internal/modules/work/teams"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -21,7 +23,7 @@ import (
 // sulla richiesta) dall'editor dei processi.
 var impactPatch = engine.Rule{
 	Key: "epic_del_team", Name: "All'accettazione nasce l'epic nello spazio del team", On: "enter:Accettato",
-	Actions: []engine.Action{{Kind: ActionCreateEpic}},
+	Actions: []engine.Action{{Kind: core.ActionCreateEpic}},
 }
 
 // Provision configura il modulo in un tenant. È idempotente e va eseguito dopo demand e
@@ -35,7 +37,7 @@ var impactPatch = engine.Rule{
 // Gli spazi dei team si creano dalla scheda Team (o alla creazione del team).
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	q := timesql.New(tx)
-	for _, t := range WorkTypes {
+	for _, t := range core.WorkTypes {
 		_, err := q.ElementTypeID(ctx, t.Key)
 		if errors.Is(err, pgx.ErrNoRows) {
 			err = q.InsertWorkType(ctx, timesql.InsertWorkTypeParams{ID: db.NewID(), Key: t.Key, Name: t.Name, Extension: sqlval.OptionalString(t.Ext)})
@@ -44,11 +46,11 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 			return err
 		}
 	}
-	if err := q.InsertPlannedInRelation(ctx, timesql.InsertPlannedInRelationParams{ID: db.NewID(), Key: RelPlannedIn}); err != nil {
+	if err := q.InsertPlannedInRelation(ctx, timesql.InsertPlannedInRelationParams{ID: db.NewID(), Key: core.RelPlannedIn}); err != nil {
 		return err
 	}
 	// Gli spazi dei team esistenti (creati prima di un aggiornamento) ricevono i tipi nuovi.
-	if err := q.AddTypesToTeamSpaces(ctx, TypeKeys()); err != nil {
+	if err := q.AddTypesToTeamSpaces(ctx, teams.TypeKeys()); err != nil {
 		return err
 	}
 	eng := engine.New()
@@ -75,7 +77,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		}
 	}
 	// Campi di default: si importano una volta (poi sono configurazione del tenant).
-	hasFields, err := q.HasField(ctx, FieldPoints)
+	hasFields, err := q.HasField(ctx, core.FieldPoints)
 	if err != nil {
 		return err
 	}
@@ -103,7 +105,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 // già (anche archiviato o rinominato) non si tocca.
 func provisionCriteria(ctx context.Context, tx pgx.Tx, eng *engine.Service, actor engine.Actor) error {
 	q := timesql.New(tx)
-	has, err := q.HasField(ctx, FieldCriteria)
+	has, err := q.HasField(ctx, core.FieldCriteria)
 	if err != nil || has {
 		return err
 	}
@@ -118,15 +120,7 @@ func provisionCriteria(ctx context.Context, tx pgx.Tx, eng *engine.Service, acto
 	if _, err := eng.ImportFields(ctx, tx, actor, fb); err != nil {
 		return fmt.Errorf("campo dei criteri di accettazione: %w", err)
 	}
-	return q.MarkFieldSystem(ctx, FieldCriteria)
-}
-
-func TypeKeys() []string {
-	out := make([]string, len(WorkTypes))
-	for i, t := range WorkTypes {
-		out[i] = t.Key
-	}
-	return out
+	return q.MarkFieldSystem(ctx, core.FieldCriteria)
 }
 
 // patchImpactProcess aggiunge la regola dell'epic al processo degli impatti, come nuova
@@ -151,7 +145,7 @@ func (s *Service) patchImpactProcess(ctx context.Context, tx pgx.Tx, actor engin
 		return err
 	}
 	for _, r := range w.Rules {
-		if r.Key == impactPatch.Key || slices.ContainsFunc(r.Actions, func(a engine.Action) bool { return a.Kind == ActionCreateEpic }) {
+		if r.Key == impactPatch.Key || slices.ContainsFunc(r.Actions, func(a engine.Action) bool { return a.Kind == core.ActionCreateEpic }) {
 			return nil
 		}
 	}

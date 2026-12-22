@@ -1,5 +1,5 @@
 // Il lavoro si gestisce dalla scheda: scadenza, etichette, chi segue, e le azioni di «Altro» (eliminare, spostare in
-// un altro team, cambiare tipo) con la conferma in pagina che dice cosa succede. Server: modules/work/manageable.go.
+// un altro team, cambiare tipo) con la conferma in pagina che dice cosa succede. Server: modules/work/items/manageable.go.
 import { useState, type ComponentType, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

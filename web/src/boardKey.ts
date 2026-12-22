@@ -1,5 +1,5 @@
 // Chiave della board di un team (pilota home lab, difetto 7): la stessa proposta del server
-// (internal/modules/work/spaces.go, ProposeKey), mostrata mentre si scrive il nome del team.
+// (internal/modules/work/teams/spaces.go, ProposeKey), mostrata mentre si scrive il nome del team.
 // Il server la rende unica (WEB2…) se è già usata; quella scelta a mano si controlla e basta.
 
 const STOP = new Set([

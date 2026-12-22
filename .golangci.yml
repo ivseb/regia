@@ -99,7 +99,7 @@ linters:
             - "!${base-path}/internal/modules/testmgmt/*.go"
             - "!${base-path}/internal/modules/todo/*.go"
             - "!${base-path}/internal/modules/views/*.go"
-            - "!${base-path}/internal/modules/work/*.go"
+            - "!${base-path}/internal/modules/work/**"
         access:
           list-mode: lax
           files: ["${base-path}/internal/modules/access/*.go"]
@@ -460,13 +460,77 @@ linters:
             - regia/internal/modules/demand$ # Le attività di bilancio distinguono le richieste già presentate.
             - regia/internal/modules/report$ # Il contesto delle decisioni usa le impostazioni del portale dei report.
             - regia/internal/modules/todo/internal/todosql$ # Query tipizzate delle voci di «Da fare».
+        # Il pacchetto radice del lavoro è la facciata: costruisce il servizio, registra
+        # il modulo nel motore e riesporta i sottopacchetti, che non importano la radice e
+        # dichiarano ciascuno le query che usano.
         work:
           list-mode: lax
           files: ["${base-path}/internal/modules/work/*.go"]
           deny: *moduleImports
           allow:
-            - regia/internal/modules/work/internal/timesql$ # Ore, timesheet, team, assenze e spazi dei team.
-            - regia/internal/modules/work/internal/boardsql$ # Board, sprint, epic, backlog e operazioni in blocco.
+            - regia/internal/modules/work$
+            - regia/internal/modules/work/
+            - regia/internal/modules/work/internal/timesql$ # Il provisioning crea tipi, relazioni e campi del lavoro.
+        work-core:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/work/core/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/work/internal/boardsql$ # Record della board e ordinamento frazionario.
+            - regia/internal/modules/work/internal/timesql$ # Spazi, tipi di lavoro e permessi del servizio di base.
+        work-teams:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/work/teams/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/work/core$
+            - regia/internal/modules/work/internal/timesql$ # Team, assenze e spazi dei team.
+        work-epic:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/work/epic/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/work/core$
+            - regia/internal/modules/work/teams$
+            - regia/internal/modules/work/internal/boardsql$ # Epic, collegamenti e avanzamento.
+        work-items:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/work/items/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/work/core$
+            - regia/internal/modules/work/teams$
+            - regia/internal/modules/work/epic$
+            - regia/internal/modules/work/internal/boardsql$ # Elementi, spostamenti e operazioni in blocco.
+            - regia/internal/modules/work/internal/timesql$ # «Il mio lavoro» e voci di piano.
+        work-timesheet:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/work/timesheet/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/work/core$
+            - regia/internal/modules/work/teams$
+            - regia/internal/modules/work/items$
+            - regia/internal/modules/work/internal/timesql$ # Ore, timesheet e approvazioni.
+        work-board:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/work/board/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/work/core$
+            - regia/internal/modules/work/epic$
+            - regia/internal/modules/work/items$
+            - regia/internal/modules/work/internal/boardsql$ # Board a colonne e limiti WIP.
+        work-sprint:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/work/sprint/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/work/core$
+            - regia/internal/modules/work/epic$
+            - regia/internal/modules/work/items$
+            - regia/internal/modules/work/board$
+            - regia/internal/modules/work/internal/boardsql$ # Sprint, backlog e burndown.
         sandbox:
           list-mode: lax
           files: ["${base-path}/internal/modules/sandbox/*.go"]

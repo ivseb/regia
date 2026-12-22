@@ -1,5 +1,5 @@
 // Chiave proposta per la board di un team: `pnpm test` (node:test). Deve dare le stesse chiavi
-// di ProposeKey in internal/modules/work/spaces.go.
+// di ProposeKey in internal/modules/work/teams/spaces.go.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BOARD_KEY_RE, proposeKey } from "../src/boardKey.ts";

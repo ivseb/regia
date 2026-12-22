@@ -4,7 +4,7 @@ La board di un team (lo spazio di delivery) ha le colonne che il team sceglie; s
 
 ## Dati
 
-- Configurazione pubblicata: vista di sistema `board:<spazio>` (tabella `views`), JSON `BoardSettings` in `internal/modules/work/board.go`. Una colonna ha `name`, `phases`, `wip`, `color` e `type_phases` (fasi diverse per tipo: se il tipo ha una voce, vale quella al posto di `phases`). Campi di impostazione: `model`, `no_sprint` (flusso continuo: la board non mostra né filtra per sprint), `sort` (`""` manuale, `due` per scadenza).
+- Configurazione pubblicata: vista di sistema `board:<spazio>` (tabella `views`), JSON `BoardSettings` in `internal/modules/work/board/board.go`. Una colonna ha `name`, `phases`, `wip`, `color` e `type_phases` (fasi diverse per tipo: se il tipo ha una voce, vale quella al posto di `phases`). Campi di impostazione: `model`, `no_sprint` (flusso continuo: la board non mostra né filtra per sprint), `sort` (`""` manuale, `due` per scadenza).
 - Bozza: tabella `board_drafts` (migrazione `0068_board_team.sql`, una riga per spazio, RLS). La bozza può avere colonne senza fasi; la pubblicazione le ammette e l'anteprima le segnala.
 
 ## Spostamento
