@@ -109,7 +109,7 @@ func TestAIGRC(t *testing.T) {
 	if st := co.do("GET", "/api/v1/ai/status", nil, http.StatusOK); obj(st["features"])["grc"] != true {
 		t.Fatalf("funzione grc non pronta: %v", st["features"])
 	}
-	if !strings.Contains(jsonString(admin.do("GET", "/api/v1/ai/settings", nil, http.StatusOK)["features"]), `{"active":true,"key":"grc","needs_tools":true,"tier":"deep"}`) {
+	if !strings.Contains(jsonString(admin.do("GET", "/api/v1/ai/settings", nil, http.StatusOK)["features"]), `{"active":true,"can_switch_off":false,"key":"grc","needs_tools":true,"tier":"deep"}`) {
 		t.Fatal("funzione grc non attiva nelle impostazioni")
 	}
 

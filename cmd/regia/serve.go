@@ -300,6 +300,8 @@ func (st *serveState) startPeriodicJobs(apiSrv *api.Server) {
 	jobs.withLog(intervals.AIRetention, apiSrv.AI().Run)
 	// Wiki personali: aggiornamento con l'AI per chi l'ha acceso o l'ha chiesto.
 	jobs.withLog(intervals.Wiki, apiSrv.AI().RunWiki)
+	// Discovery: lettura del materiale in coda e di quello nuovo, per chi l'ha accesa.
+	jobs.withLog(intervals.Discovery, apiSrv.RunDiscoveryReadings)
 	jobs.withDB(intervals.GRC, mods.grc.RunRecompute)
 	// Metriche DORA: ricalcolo orario dei punti di metric_points (DevSecOps, fase 5a).
 	jobs.withDB(intervals.DORA, mods.dso.RunDora)

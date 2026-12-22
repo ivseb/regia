@@ -20,11 +20,6 @@ func SetArchived(ctx context.Context, tx pgx.Tx, id string, archived bool) error
 	return discoverysql.New(tx).SetArchived(ctx, discoverysql.SetArchivedParams{ID: id, Archived: archived})
 }
 
-// DeleteMemberSummaries scarta le sintesi di una persona quando cambia il suo accesso.
-func DeleteMemberSummaries(ctx context.Context, tx pgx.Tx, id, member string) error {
-	return discoverysql.New(tx).DeleteMemberSummaries(ctx, discoverysql.DeleteMemberSummariesParams{DiscoveryID: id, Member: member})
-}
-
 // SourceIsCurrent verifica che la versione indicata sia l'ultima, con la stessa riservatezza e un autore ammesso.
 func SourceIsCurrent(ctx context.Context, tx pgx.Tx, id, source string, version int, private, admin bool) (bool, error) {
 	v, err := sqlval.Int32(version)

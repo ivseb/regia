@@ -1,9 +1,8 @@
 package discovery
 
 import (
-	"regia/internal/ai"
+	dai "regia/internal/ai/discovery"
 	guidedhttp "regia/internal/api/guided"
-	"regia/internal/modules/devsecops/connectors/github"
 	dsc "regia/internal/modules/discovery"
 	"regia/internal/modules/knowledge"
 )
@@ -30,29 +29,29 @@ type historyResponse struct {
 
 // viewResponse è la scheda di un'area di lavoro con ciò che la persona può fare da lì.
 type viewResponse struct {
-	ProductionScope    bool            `json:"production_scope"`
-	ReleaseScope       bool            `json:"release_scope"`
-	Space              dsc.Head        `json:"space"`
-	People             []dsc.Person    `json:"people"`
-	Sources            []dsc.Source    `json:"sources"`
-	Records            []dsc.Record    `json:"records"`
-	Links              []discoveryLink `json:"links"`
-	Topics             []dsc.Topic     `json:"topics"`
-	Leads              []dsc.Lead      `json:"leads"`
-	Materials          []dsc.Material  `json:"materials"`
-	Decisions          []dsc.Decision  `json:"decisions"`
-	Needs              []dsc.Need      `json:"needs"`
-	AI                 bool            `json:"ai"`
-	AIReason           string          `json:"ai_reason"`
-	Configure          bool            `json:"configure"`
-	Repositories       []string        `json:"repositories"`
-	SourceTargets      github.Targets  `json:"source_targets"`
-	Demand             bool            `json:"demand"`
-	Projects           bool            `json:"projects"`
-	Knowledge          bool            `json:"knowledge"`
-	Architecture       bool            `json:"architecture"`
-	Repository         bool            `json:"repository"`
-	VulnerabilityScope bool            `json:"vulnerability_scope"`
+	Production   bool               `json:"production"`
+	Space        dsc.Head           `json:"space"`
+	People       []dsc.Person       `json:"people"`
+	Sources      []dsc.Source       `json:"sources"`
+	Records      []dsc.Record       `json:"records"`
+	Links        []discoveryLink    `json:"links"`
+	Topics       []dsc.Topic        `json:"topics"`
+	Leads        []dsc.Lead         `json:"leads"`
+	Materials    []dsc.Material     `json:"materials"`
+	Decisions    []dsc.Decision     `json:"decisions"`
+	Needs        []dsc.Need         `json:"needs"`
+	Readings     []dsc.Reading      `json:"readings"`
+	Assistant    dsc.AssistantState `json:"assistant"`
+	Lookups      []dsc.Lookup       `json:"lookups"`
+	AI           bool               `json:"ai"`
+	AIReason     string             `json:"ai_reason"`
+	Configure    bool               `json:"configure"`
+	Repositories []string           `json:"repositories"`
+	Demand       bool               `json:"demand"`
+	Projects     bool               `json:"projects"`
+	Knowledge    bool               `json:"knowledge"`
+	Architecture bool               `json:"architecture"`
+	Repository   bool               `json:"repository"`
 }
 
 // searchResponse sono le fonti che contengono il testo cercato.
@@ -132,22 +131,31 @@ type assignmentAudit struct {
 
 // Risposte dell'assistente.
 
-type evidenceResponse struct {
-	Evidence discoveryEvidence `json:"evidence"`
-	Snapshot string            `json:"snapshot"`
+// askResponse è una domanda con la sua risposta, nella conversazione in cui è stata salvata.
+type askResponse struct {
+	Chat     dsc.Chat     `json:"chat"`
+	Exchange dsc.Exchange `json:"exchange"`
 }
 
-type partialResponse struct {
-	Remaining int     `json:"remaining"`
-	Partial   bool    `json:"partial"`
-	Cost      float64 `json:"cost"`
-	Tokens    int64   `json:"tokens"`
+// tidyResponse è la proposta di riscrittura di un argomento; Rev è la revisione da cui è partita.
+type tidyResponse struct {
+	dai.Tidy
+	Rev int `json:"rev"`
 }
 
-type resultResponse struct {
-	Result   ai.DiscoveryOutput `json:"result"`
-	Labels   []string           `json:"labels"`
-	Personal bool               `json:"personal"`
-	Cost     float64            `json:"cost"`
-	Tokens   int64              `json:"tokens"`
+type prepareResponse struct {
+	Questions []dai.Question `json:"questions"`
+}
+
+type chatsResponse struct {
+	Items []dsc.Chat `json:"items"`
+}
+
+type chatResponse struct {
+	Chat      dsc.Chat       `json:"chat"`
+	Exchanges []dsc.Exchange `json:"exchanges"`
+}
+
+type suggestionsResponse struct {
+	Items []dsc.Suggestion `json:"items"`
 }

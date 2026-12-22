@@ -1,22 +1,67 @@
 -- name: SourceForAssistant :one
-select version::text as version,title,body,private from discovery_sources where discovery_id=sqlc.arg(discovery_id)::uuid and id=sqlc.arg(id)::uuid order by version desc limit 1;
+select version, title, kind, body, private, (author_id=app_member())::boolean as mine from discovery_sources
+where discovery_id=sqlc.arg(discovery_id)::uuid and id=sqlc.arg(id)::uuid order by version desc limit 1;
 
--- name: ConfirmedNotes :many
-select x.kind::text as kind, x.content::jsonb as content from (
- select 'topic' as kind, jsonb_build_object('title',title,'body',known) as content, position as rank, id from discovery_topics
- where discovery_id=sqlc.arg(discovery_id)::uuid and state='clear' and known<>''
+-- name: SourcesForAssistant :many
+select distinct on(s.id) s.id::text as id, s.version, s.title, s.kind, s.body, s.private, s.added as at,
+ m.held_at, coalesce(m.people,'')::text as people, coalesce(m.area,'')::text as area, coalesce(m.topic_id::text,'')::text as topic_id, coalesce(m.meeting_id::text,'')::text as meeting_id
+from discovery_sources s left join discovery_materials m on m.discovery_id=s.discovery_id and m.source_id=s.id
+where s.discovery_id=sqlc.arg(discovery_id)::uuid and s.body<>'' and (not s.private or sqlc.arg(own_notes)::boolean and s.author_id=app_member())
+order by s.id, s.version desc;
+
+-- name: AskReading :execrows
+insert into discovery_readings(discovery_id,source_id,version,member_id) values(sqlc.arg(discovery_id)::uuid,sqlc.arg(source_id)::uuid,sqlc.arg(version)::int,app_member())
+on conflict(tenant_id,discovery_id,source_id,version) do update set state='asked',member_id=app_member(),error='',tries=0,lease=null,asked=now(),finished=null
+where discovery_readings.state in ('failed','done');
+
+-- name: ClaimReading :execrows
+insert into discovery_readings(discovery_id,source_id,version,member_id,state,tries,lease)
+values(sqlc.arg(discovery_id)::uuid,sqlc.arg(source_id)::uuid,sqlc.arg(version)::int,app_member(),'running',1,now()+interval '15 min')
+on conflict(tenant_id,discovery_id,source_id,version) do update set state='running',tries=discovery_readings.tries+1,lease=now()+interval '15 min'
+where discovery_readings.state='asked' or discovery_readings.state='running' and discovery_readings.lease<now();
+
+-- name: FinishReading :exec
+update discovery_readings set state=sqlc.arg(state),error=sqlc.arg(error),lease=null,finished=case when sqlc.arg(state)='asked' then null else now() end
+where discovery_id=sqlc.arg(discovery_id)::uuid and source_id=sqlc.arg(source_id)::uuid and version=sqlc.arg(version)::int and state='running';
+
+-- name: AbandonReading :exec
+insert into discovery_readings(tenant_id,discovery_id,source_id,version,member_id,state,error,finished)
+values(sqlc.arg(tenant_id)::uuid,sqlc.arg(discovery_id)::uuid,sqlc.arg(source_id)::uuid,sqlc.arg(version)::int,sqlc.arg(member_id)::uuid,'failed','access',now())
+on conflict(tenant_id,discovery_id,source_id,version) do update set state='failed',error='access',lease=null,finished=now();
+
+-- name: DueReadings :many
+select x.tenant_id::text as tenant_id, x.discovery_id::text as discovery_id, x.source_id::text as source_id, x.version, x.member_id::text as member_id, x.tries from (
+ select r.tenant_id, r.discovery_id, r.source_id, r.version, r.member_id, r.tries, r.asked as since from discovery_readings r
+ where r.state='asked' or r.state='running' and r.lease<now() and r.tries<3
  union all
- select 'candidate', content, 1000, id from (select distinct on(id) id,content from discovery_notes where discovery_id=sqlc.arg(discovery_id)::uuid and kind='candidate' order by id,version desc) c
- where c.content->>'confirmed'='true') x order by x.rank,x.id limit 18;
+ select d.tenant_id, d.id, s.id, s.version, d.reader_id, 0, s.added from discoveries d
+ join lateral (select distinct on(v.id) v.id, v.version, v.private, v.added, v.body, v.kind from discovery_sources v
+  where v.tenant_id=d.tenant_id and v.discovery_id=d.id order by v.id, v.version desc) s on not s.private and s.kind<>'code' and length(btrim(s.body))>=60 and s.added<now()-case when s.kind in('note','interview') then interval '2 min' else interval '0' end
+ where d.reader_id is not null and not d.archived
+ and not exists(select from discovery_readings r where r.tenant_id=d.tenant_id and r.discovery_id=d.id and r.source_id=s.id and r.version=s.version)) x
+join members m on m.tenant_id=x.tenant_id and m.id=x.member_id and m.status='active'
+join ai_settings a on a.tenant_id=x.tenant_id and a.enabled
+order by x.since limit sqlc.arg(max_rows)::int;
 
--- name: CachedSummary :one
-select (result->>'summary')::text from discovery_summaries where discovery_id=sqlc.arg(discovery_id)::uuid and member_id=app_member() and digest=sqlc.arg(digest) and expires>now();
+-- name: Readings :many
+select distinct on(r.source_id) r.source_id::text as source_id, r.version, r.state, r.error,
+ (select count(*) from discovery_suggestions g where g.discovery_id=r.discovery_id and g.source_id=r.source_id and g.state='new')::int as pending,
+ (select count(*) from discovery_suggestions g where g.discovery_id=r.discovery_id and g.source_id=r.source_id)::int as total
+from discovery_readings r where r.discovery_id=sqlc.arg(discovery_id)::uuid order by r.source_id, r.version desc;
 
--- name: DeleteExpiredSummaries :exec
-delete from discovery_summaries where expires<now() and member_id=app_member();
+-- name: AssistantState :one
+select (d.reader_id is not null)::boolean as reading, coalesce(m.display_name,'')::text as reader, d.ai_limit::float8 as spend_limit,
+ coalesce((select sum(u.cost) from discovery_uses u where u.discovery_id=d.id and u.at>=date_trunc('month',now())),0)::float8 as spent
+from discoveries d left join members m on m.tenant_id=d.tenant_id and m.id=d.reader_id where d.id=sqlc.arg(id)::uuid;
 
--- name: InsertSummary :exec
-insert into discovery_summaries(discovery_id,member_id,digest,result)values(sqlc.arg(discovery_id)::uuid,app_member(),sqlc.arg(digest),jsonb_build_object('summary',sqlc.arg(summary)::text)) on conflict do nothing;
+-- name: SetReader :exec
+update discoveries set reader_id=case when sqlc.arg(reading)::boolean then app_member() end where id=sqlc.arg(id)::uuid;
+
+-- name: SetSpendLimit :exec
+update discoveries set ai_limit=sqlc.arg(spend_limit)::float8::numeric where id=sqlc.arg(id)::uuid;
+
+-- name: AddUse :exec
+insert into discovery_uses(discovery_id,member_id,kind,cost,tokens) values(sqlc.arg(discovery_id)::uuid,app_member(),sqlc.arg(kind),sqlc.arg(cost)::float8::numeric,sqlc.arg(tokens)::bigint);
 
 -- name: GithubRepositoryIsUnique :one
 select (count(*)=1)::boolean from connector_repositories r

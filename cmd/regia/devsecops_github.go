@@ -2,7 +2,6 @@ package main
 
 import (
 	"log/slog"
-	"path/filepath"
 
 	ghconn "regia/internal/modules/devsecops/connectors/github"
 	"regia/internal/modules/devsecops/contract"
@@ -21,9 +20,5 @@ func devsecopsGitHub(d *db.DB, box *secretbox.Box, cfg config.Config, ing contra
 	if ing == nil {
 		log.Info("connettore GitHub senza archiviazione DevSecOps: i dati letti non vengono salvati")
 	}
-	var indexDir string
-	if cfg.Connectors.DiscoveryIndex && cfg.DataDir != "" {
-		indexDir = filepath.Join(cfg.DataDir, "cache", "discovery")
-	}
-	return ghconn.New(ghconn.Options{IndexDir: indexDir, DB: d, Box: box, Ingestor: ing, Dev: cfg.Dev, AllowPrivate: allow, Log: log})
+	return ghconn.New(ghconn.Options{DB: d, Box: box, Ingestor: ing, Dev: cfg.Dev, AllowPrivate: allow, Log: log})
 }

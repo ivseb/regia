@@ -543,6 +543,8 @@ var Discoveries = struct {
 	Rev       Column
 	Archived  Column
 	Changed   Column
+	ReaderID  Column
+	AILimit   Column
 }{
 	TableName: "discoveries",
 	TenantID:  Column{"tenant_id", "uuid", false},
@@ -553,6 +555,33 @@ var Discoveries = struct {
 	Rev:       Column{"rev", "integer", false},
 	Archived:  Column{"archived", "boolean", false},
 	Changed:   Column{"changed", "timestamp with time zone", false},
+	ReaderID:  Column{"reader_id", "uuid", true},
+	AILimit:   Column{"ai_limit", "numeric(8,2)", false},
+}
+
+// DiscoveryChats descrive public.discovery_chats.
+var DiscoveryChats = struct {
+	TableName   string
+	TenantID    Column
+	DiscoveryID Column
+	ID          Column
+	MemberID    Column
+	Title       Column
+	OwnNotes    Column
+	Company     Column
+	Added       Column
+	Changed     Column
+}{
+	TableName:   "discovery_chats",
+	TenantID:    Column{"tenant_id", "uuid", false},
+	DiscoveryID: Column{"discovery_id", "uuid", false},
+	ID:          Column{"id", "uuid", false},
+	MemberID:    Column{"member_id", "uuid", false},
+	Title:       Column{"title", "text", false},
+	OwnNotes:    Column{"own_notes", "boolean", false},
+	Company:     Column{"company", "boolean", false},
+	Added:       Column{"added", "timestamp with time zone", false},
+	Changed:     Column{"changed", "timestamp with time zone", false},
 }
 
 // DiscoveryConfig descrive public.discovery_config.

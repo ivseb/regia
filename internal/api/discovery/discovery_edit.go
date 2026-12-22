@@ -57,7 +57,7 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 		err = s.discoveryHandOver(tx, e, h, in, &result)
 	default:
 		var handled bool
-		handled, err = editNotebook(tx, e, h, &in, &result)
+		handled, err = s.editNotebook(tx, e, h, &in, &result)
 		if !handled {
 			return nil, engine.ErrNotFound
 		}
@@ -132,6 +132,9 @@ func editSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryReques
 		}
 		if !ok {
 			return nil, true, engine.ErrConflict
+		}
+		if err := notFromCode(tx, e, id, in.ID); err != nil {
+			return nil, true, err
 		}
 	}
 	hash := dsc.Hash(strings.Join(strings.Fields(in.Text), " "))
@@ -345,7 +348,7 @@ func (s *Server) discoveryAccess(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 	}
 	meta.Holder = &holderAudit{Member: holder.Member, Group: holder.Group, Unit: holder.Unit}
 	meta.Reason = payload.Reason
-	return dsc.ForgetSummaries(e.ctx, tx, h.ID, holder)
+	return nil
 }
 
 func (e *discoveryEnv) assignmentRecord(tx pgx.Tx, action, id string, h dsc.Holder, payload assignmentAudit) error {

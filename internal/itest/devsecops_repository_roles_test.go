@@ -5,6 +5,7 @@ package itest
 import (
 	"context"
 	"github.com/jackc/pgx/v5"
+	"regia/internal/devtools/fakeai"
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
 	"regia/internal/platform/db"
@@ -201,8 +202,7 @@ func TestDiscoveryPipelineSource(t *testing.T) {
 	i, _ := e.setup()
 	a := e.admin
 	a.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]bool{"architecture": true, "discovery": true, "devsecops": true}}, 200)
-	provider := a.do("POST", "/api/v1/ai/providers", map[string]any{"kind": "fake", "name": "Context test"}, 201)
-	a.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": provider["id"], "model": "fake-deep"}}, 200)
+	turnOnDiscoveryModel(a)
 	const name = "esempio/ordini-api"
 	const file = ".github/workflows/scan.yml"
 	repo := e.repos(i)[name]
@@ -211,19 +211,13 @@ func TestDiscoveryPipelineSource(t *testing.T) {
 	cfg := map[string]any{"repository": repo["id"], "role": "pipeline", "branch": "main", "enabled": true, "reason": "Verifica del contesto applicativo"}
 	a.do("PUT", path, cfg, 200)
 	key := a.do("POST", "/api/v1/discovery", map[string]any{"tenant": e.ten.TenantID, "action": "create", "title": "Orders", "text": "Analizzare ordini e correzioni"}, 200)["id"].(string)
-	url := "/api/v1/discovery/" + key + "/assist"
-	in := map[string]any{"tenant": e.ten.TenantID, "action": "explore", "rev": 1, "private": true, "kind": "auto", "mapping": map[string]any{"repo": name, "focus": "Pipeline workflow scan.yml"}}
-	got := a.do("POST", url, in, 200)["evidence"].(map[string]any)
-	target := got["targets"].([]any)[0].(map[string]any)
-	if target["role"] != "pipeline" || target["application_version"] != false || target["versions"] != false {
-		t.Fatal(target)
-	}
-	files, ok := got["files"].([]any)
-	if !ok || len(files) != 1 {
+	got := lookUp(t, a, "/api/v1/discovery/"+key, e.ten.TenantID, name, "Come parte example/test?", 200)
+	if got["outcome"] != "partial" {
 		t.Fatal(got)
 	}
-	body := files[0].(map[string]any)["text"].(string)
-	if files[0].(map[string]any)["line"] != float64(2) || !strings.Contains(body, "L6  uses: example/test@main") || strings.Contains(body, "omitted") {
+	list := fakeai.Requests("fake-deep")
+	last := list[len(list)-1].Messages
+	if body := last[len(last)-1].ToolResults[0].Content; !strings.Contains(body, file+":6: uses: example/test@main") || strings.Contains(body, "omitted") {
 		t.Fatal(body)
 	}
 }

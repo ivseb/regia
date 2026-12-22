@@ -45,6 +45,7 @@ DELETE /api/v1/devsecops/pipeline-profiles/{id}	devsecops	adminSession	tenant-ad
 DELETE /api/v1/devsecops/servicenow/integrations/{id}	devsecops	adminSession	tenant-admin
 DELETE /api/v1/devsecops/sonar/integrations/{id}	devsecops	adminSession	tenant-admin
 DELETE /api/v1/devsecops/vuln/recipes/{id}	devsecops	inTenant	tenant-actor
+DELETE /api/v1/discovery/{id}/chats/{chat}	discovery	inTenant	tenant-actor
 DELETE /api/v1/elements/{id}/shares/{unit}	core	inTenant	tenant-actor
 DELETE /api/v1/elements/{id}/watch	core	inTenant	tenant-actor
 DELETE /api/v1/elements/{id}/watchers/{member}	core	inTenant	tenant-actor
@@ -389,9 +390,12 @@ GET /api/v1/devsecops/vuln/risks	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/vuln/statements	devsecops	reads(rbac.VulnRead)	tenant-actor
 GET /api/v1/discovery	discovery	inTenant	tenant-actor
 GET /api/v1/discovery/{id}	discovery	inTenant	tenant-actor
+GET /api/v1/discovery/{id}/chats	discovery	inTenant	tenant-actor
+GET /api/v1/discovery/{id}/chats/{chat}	discovery	inTenant	tenant-actor
 GET /api/v1/discovery/{id}/files/{source}	discovery	inTenant	tenant-actor
 GET /api/v1/discovery/{id}/history/{entry}	discovery	inTenant	tenant-actor
 GET /api/v1/discovery/{id}/search	discovery	inTenant	tenant-actor
+GET /api/v1/discovery/{id}/suggestions	discovery	inTenant	tenant-actor
 GET /api/v1/elements	core	inTenant	tenant-actor
 GET /api/v1/elements/{id}/activity	core	inTenant	tenant-actor
 GET /api/v1/elements/{id}/attachments	core	inTenant	tenant-actor

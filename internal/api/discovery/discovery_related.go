@@ -18,19 +18,25 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// Only link to routes constructed by Regia. Neither retrieved text nor model
-// output may supply a URL or select a tool.
-type relatedItem struct {
-	Key    string `json:"key"`
-	Title  string `json:"title"`
-	Detail string `json:"detail"`
-	Kind   string `json:"kind"`
+// companyDoc è una cosa che Regia sa dell'azienda, da dare in lettura a chi risponde. Ref è la chiave da aprire: i
+// collegamenti li costruisce l'interfaccia, mai il modello.
+type companyDoc struct {
+	Kind, Ref, Label, Body string
 }
 
-func (c *discoveryContext) related(kind, key, title, detail string) {
-	item := relatedItem{key, shortEvidence(title, 150), shortEvidence(detail, 450), kind}
-	c.Company.Related = append(c.Company.Related, item)
-	c.add(item.Kind+" · "+item.Key+" · "+item.Title, item.Detail)
+// companyContext raccoglie ciò che Regia sa sugli argomenti di una domanda, con i permessi di chi chiede.
+type companyContext struct {
+	Topics       []string
+	Applications []guidedhttp.GuideMatch
+	Docs         []companyDoc
+}
+
+func (c *companyContext) add(kind, ref, label, body string) {
+	c.Docs = append(c.Docs, companyDoc{Kind: kind, Ref: ref, Label: label, Body: body})
+}
+
+func (c *companyContext) related(kind, key, title, detail string) {
+	c.add(kind, key, key+" · "+shortEvidence(title, 150), shortEvidence(detail, 450))
 }
 
 func shortEvidence(text string, maxLen int) string {
@@ -103,11 +109,11 @@ func relevantExcerpt(title, body string, topics []string) bool {
 	return false
 }
 
-func (s *Server) relatedWork(tx pgx.Tx, e *discoveryEnv, c *discoveryContext, materials []string, changes bool) error {
+func (s *Server) relatedWork(tx pgx.Tx, e *discoveryEnv, c *companyContext, materials []string, changes bool) error {
 	// Use the ordinary engine, including confidential parents, space and type visibility.
 	// Never pass free text as the query language.
 	terms := discoveryExplicitKey.FindAllString(strings.Join(materials, " "), 3)
-	for _, topic := range c.Company.Topics[:min(6, len(c.Company.Topics))] {
+	for _, topic := range c.Topics[:min(6, len(c.Topics))] {
 		terms = append(terms, `"`+topic+`"`)
 	}
 	seen := map[string]bool{}
@@ -126,14 +132,13 @@ func (s *Server) relatedWork(tx pgx.Tx, e *discoveryEnv, c *discoveryContext, ma
 				continue
 			}
 			excerpt := shortEvidence(el.BodyText, 450)
-			if !strings.EqualFold(term, el.Key) && !relevantExcerpt(el.Title, excerpt, c.Company.Topics) {
+			if !strings.EqualFold(term, el.Key) && !relevantExcerpt(el.Title, excerpt, c.Topics) {
 				continue
 			}
 			seen[el.Key] = true
 			counts[area]++
 			c.related("element", el.Key, el.Title, el.TypeName+" · "+el.State+" · "+excerpt)
 			if len(seen) >= 12 {
-				c.Company.PartialWork = true
 				return nil
 			}
 		}
@@ -145,11 +150,11 @@ func (s *Server) relatedWork(tx pgx.Tx, e *discoveryEnv, c *discoveryContext, ma
 // temi (mai le interviste, mai con l'accesso d'emergenza dell'amministratore). Solo quelli che ogni persona del
 // Discovery corrente può già leggere: la bozza la vedono tutti loro, e non deve mostrare il contenuto di uno
 // spazio a chi non ne fa parte.
-func relatedVisions(tx pgx.Tx, e *discoveryEnv, h discoveryHead, c *discoveryContext) error {
-	if len(c.Company.Topics) == 0 {
+func relatedVisions(tx pgx.Tx, e *discoveryEnv, h discoveryHead, c *companyContext) error {
+	if len(c.Topics) == 0 {
 		return nil
 	}
-	found, err := dsc.RelatedVisions(e.ctx, tx, h.ID, c.Company.Topics)
+	found, err := dsc.RelatedVisions(e.ctx, tx, h.ID, c.Topics)
 	if err != nil {
 		return err
 	}
@@ -159,45 +164,43 @@ func relatedVisions(tx pgx.Tx, e *discoveryEnv, h discoveryHead, c *discoveryCon
 	return nil
 }
 
-func (s *Server) operationalEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, c *discoveryContext, materials []string) ([]string, error) {
+// operationalEvidence aggiunge altre Discovery, elementi, impostazioni, rilasci e vulnerabilità che c'entrano.
+func (s *Server) operationalEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, c *companyContext, materials []string) error {
 	if err := relatedVisions(tx, e, h, c); err != nil {
-		return nil, err
+		return err
 	}
 	if !e.actor.Has("element.read") {
-		return nil, nil
+		return nil
 	}
 	focused, features, err := shared.CveFocus(e.ctx, tx, e.p)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	visible := func(feature string) bool { return !focused || slices.Contains(features, feature) }
 	if !focused {
 		if err = s.relatedWork(tx, e, c, materials, visible("changes")); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if e.off["devsecops"] || s.DevSecOps == nil {
-		return nil, nil
+		return nil
 	}
 	if err = c.settingsEvidence(e, tx, materials, visible("releases")); err != nil {
-		return nil, err
+		return err
 	}
-	ev := &appEvidence{s: s, tx: tx, e: e, c: c, visible: visible, apps: slices.Clone(c.Company.Applications), known: map[string]bool{}, seen: map[string]bool{}}
+	ev := &appEvidence{s: s, tx: tx, e: e, c: c, visible: visible, apps: slices.Clone(c.Applications), known: map[string]bool{}, seen: map[string]bool{}}
 	for _, app := range ev.apps {
 		ev.known[app.Key] = true
 	}
 	if err = ev.addCitedCVEApplications(materials); err != nil {
-		return nil, err
+		return err
 	}
-	var linked []string
 	for _, m := range ev.apps[:min(4, len(ev.apps))] {
-		repos, err := ev.addApplicationContext(m)
-		if err != nil {
-			return nil, err
+		if err := ev.addApplicationContext(m); err != nil {
+			return err
 		}
-		linked = append(linked, repos...)
 	}
-	return linked, nil
+	return nil
 }
 
 // appEvidence tiene lo stato della raccolta di evidenze operative: applicazioni note, vulnerabilità già citate e che cosa può vedere chi legge.
@@ -205,7 +208,7 @@ type appEvidence struct {
 	s       *Server
 	tx      pgx.Tx
 	e       *discoveryEnv
-	c       *discoveryContext
+	c       *companyContext
 	visible func(feature string) bool
 	apps    []guidedhttp.GuideMatch
 	known   map[string]bool
@@ -260,19 +263,13 @@ func (ev *appEvidence) addCitedCVEApplications(materials []string) error {
 	return nil
 }
 
-// addApplicationContext aggiunge rilascio, produzione e vulnerabilità aperte di un'applicazione e restituisce i suoi repository GitHub attivi.
-func (ev *appEvidence) addApplicationContext(m guidedhttp.GuideMatch) ([]string, error) {
+// addApplicationContext aggiunge rilascio, produzione e vulnerabilità aperte di un'applicazione.
+func (ev *appEvidence) addApplicationContext(m guidedhttp.GuideMatch) error {
 	e, tx := ev.e, ev.tx
-	var linked []string
 	// Catalog was filtered with eng.Get before resolving each reference.
 	info, x := ev.s.DevSecOps.ApplicationContext(e.ctx, tx, e.actor, m.Key)
 	if x != nil {
-		return nil, x
-	}
-	for _, r := range info.Repositories {
-		if r.Provider == "github" && !r.Archived {
-			linked = append(linked, r.FullName)
-		}
+		return x
 	}
 	if r := info.LastRelease; r != nil && ev.visible("releases") {
 		ev.c.related("release", m.Key, m.App, fmt.Sprintf("%s · %s · %s · %s", r.Service, r.Version, r.Environment, r.At.UTC().Format("2006-01-02")))
@@ -284,10 +281,10 @@ func (ev *appEvidence) addApplicationContext(m guidedhttp.GuideMatch) ([]string,
 	}
 	list, x := ev.s.DevSecOps.ListVulns(e.ctx, tx, e.actor, devsecops.VulnFilter{Application: m.Key, Stage: "open", Limit: 3, Followed: !devsecopshttp.SeesVulns(e.p)})
 	if x != nil {
-		return nil, x
+		return x
 	}
 	for _, v := range list.Items {
 		ev.finding(v, m.Key, m.App)
 	}
-	return linked, nil
+	return nil
 }

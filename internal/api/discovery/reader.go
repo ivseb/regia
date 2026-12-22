@@ -1,0 +1,239 @@
+package discovery
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"time"
+
+	pgx "github.com/jackc/pgx/v5"
+
+	"regia/internal/ai"
+	dai "regia/internal/ai/discovery"
+	"regia/internal/api/shared"
+	"regia/internal/engine"
+	dsc "regia/internal/modules/discovery"
+	"regia/internal/platform/auth"
+	"regia/internal/platform/i18n"
+	"regia/internal/platform/telemetry"
+)
+
+const (
+	// readersAtOnce: quante letture insieme, perché venti trascrizioni caricate di fila non occupino il servizio AI.
+	readersAtOnce = 3
+	readingTries  = 2
+	readingTime   = 14 * time.Minute
+)
+
+var readingSlots = make(chan struct{}, readersAtOnce)
+
+// RunReadings legge a intervalli il materiale in coda e quello nuovo delle Discovery con la lettura automatica, e
+// riprende le ricerche nel codice rimaste in coda.
+func RunReadings(state *shared.State) func(context.Context, time.Duration, *slog.Logger) {
+	s := &Server{state}
+	return func(ctx context.Context, interval time.Duration, log *slog.Logger) {
+		if interval <= 0 {
+			return
+		}
+		t := time.NewTicker(interval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if n, err := telemetry.Run(ctx, "discovery_readings", s.readDue); err != nil {
+					log.Warn("lettura del materiale delle Discovery", "error", err)
+				} else if n > 0 {
+					log.Info("materiale delle Discovery letto", "count", n)
+				}
+				// Una ricerca nel codice può durare minuti: non deve fermare le letture.
+				s.lookSoon(ctx)
+			}
+		}
+	}
+}
+
+// readSoon avvia subito le letture in coda, senza aspettare il prossimo giro.
+func (s *Server) readSoon(ctx context.Context) {
+	go func() {
+		if _, err := s.readDue(context.WithoutCancel(ctx)); err != nil {
+			s.Log.Warn("lettura del materiale delle Discovery", "error", err)
+		}
+	}()
+}
+
+// readDue legge finché c'è qualcosa in coda; se le letture insieme sono già al massimo lascia fare a quelle in corso.
+func (s *Server) readDue(ctx context.Context) (int, error) {
+	if s.Assistant == nil {
+		return 0, nil
+	}
+	select {
+	case readingSlots <- struct{}{}:
+		defer func() { <-readingSlots }()
+	default:
+		return 0, nil
+	}
+	done := 0
+	for ctx.Err() == nil {
+		due, err := dsc.DueReadings(ctx, s.DB.Owner, 200)
+		if err != nil {
+			return done, err
+		}
+		worked := false
+		for _, d := range due {
+			ok, err := s.readOne(ctx, d)
+			if err != nil {
+				return done, err
+			}
+			if ok {
+				worked = true
+				done++
+				break
+			}
+		}
+		if !worked {
+			return done, nil
+		}
+	}
+	return done, nil
+}
+
+// readOne legge una fonte a nome di chi l'ha chiesto; false se l'ha già presa un'altra replica o non si può più leggere.
+func (s *Server) readOne(ctx context.Context, d dsc.DueReading) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, readingTime)
+	defer cancel()
+	actor, lang, err := s.Assistant.MemberActor(ctx, d.TenantID, d.MemberID)
+	if errors.Is(err, ai.ErrForbidden) {
+		return false, dsc.AbandonReading(ctx, s.DB.Owner, d)
+	}
+	if err != nil {
+		return false, err
+	}
+	e := &discoveryEnv{ctx: i18n.WithLang(ctx, lang), actor: actor, p: &auth.Principal{TenantID: d.TenantID, MemberID: d.MemberID, AccountID: actor.AccountID, MemberType: "standard"}}
+	in, room, ok, err := s.claimReading(e, d)
+	if err != nil && ignoreGone(err) == nil {
+		return false, dsc.AbandonReading(ctx, s.DB.Owner, d)
+	}
+	if err != nil || !ok {
+		return false, err
+	}
+	run := &dai.Run{TenantID: d.TenantID, Actor: actor, Lang: lang, Room: room}
+	found, failure := s.discoveryAI().Read(ctx, run, in)
+	// L'esito si scrive anche se il tempo è finito: altrimenti la lettura resterebbe in corso fino alla scadenza.
+	e.ctx = context.WithoutCancel(e.ctx)
+	return true, ignoreGone(s.finishReading(e, d, run, found, failure))
+}
+
+// ignoreGone: una Discovery eliminata, spenta o non più visibile a chi ha chiesto la lettura non è un guasto.
+func ignoreGone(err error) error {
+	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, engine.ErrNotFound) || errors.Is(err, engine.ErrForbidden) {
+		return nil
+	}
+	return err
+}
+
+// claimReading prende la lettura e raccoglie testo, argomenti e proposte già valutate della stessa fonte.
+func (s *Server) claimReading(e *discoveryEnv, d dsc.DueReading) (in dai.ReadInput, room float64, ok bool, err error) {
+	err = s.discoveryTx(e, false, func(tx pgx.Tx) error {
+		h, err := e.writable(tx, d.DiscoveryID, false)
+		if err != nil {
+			return err
+		}
+		source, err := dsc.SourceForAssistant(e.ctx, tx, d.DiscoveryID, d.SourceID)
+		if err != nil {
+			return err
+		}
+		if source.Private || source.Version != d.Version {
+			return nil
+		}
+		if ok, err = dsc.ClaimReading(e.ctx, tx, d); err != nil || !ok {
+			return err
+		}
+		in = dai.ReadInput{Goal: h.Title + ". " + h.Goal, Title: source.Title, Body: source.Body}
+		book, err := dsc.LoadNotebook(e.ctx, tx, d.DiscoveryID)
+		if err != nil {
+			return err
+		}
+		in.Topics = topicsForAI(book.Topics)
+		judged, err := dsc.Suggestions(e.ctx, tx, d.DiscoveryID, d.SourceID, false)
+		if err != nil {
+			return err
+		}
+		for _, g := range judged {
+			if g.State != "new" {
+				in.Judged = append(in.Judged, g.Text)
+			}
+		}
+		state, err := dsc.LoadAssistant(e.ctx, tx, d.DiscoveryID)
+		room = state.Limit - state.Spent
+		return err
+	})
+	return in, room, ok && err == nil, err
+}
+
+// finishReading salva ciò che la lettura ha trovato, o il motivo per cui non è riuscita, e quanto è costata.
+func (s *Server) finishReading(e *discoveryEnv, d dsc.DueReading, run *dai.Run, found []dai.Finding, failure error) error {
+	return s.discoveryTx(e, false, func(tx pgx.Tx) error {
+		if run.Cost > 0 || run.Tokens > 0 {
+			if err := dsc.AddUse(e.ctx, tx, d.DiscoveryID, "read", run.Cost, run.Tokens); err != nil {
+				return err
+			}
+		}
+		if failure != nil {
+			state, reason := "failed", failureCode(failure)
+			if d.Tries+1 < readingTries && reason == "ai.discovery_answer" {
+				state = "asked"
+			}
+			return dsc.FinishReading(e.ctx, tx, d, state, reason)
+		}
+		source, err := dsc.SourceForAssistant(e.ctx, tx, d.DiscoveryID, d.SourceID)
+		if err != nil {
+			return err
+		}
+		// Tornata personale mentre si leggeva: le proposte la mostrerebbero al gruppo.
+		if source.Private {
+			return dsc.FinishReading(e.ctx, tx, d, "failed", "private")
+		}
+		if err := dsc.StoreSuggestions(e.ctx, tx, d.DiscoveryID, suggestionsFrom(found), d.SourceID, d.Version); err != nil {
+			return err
+		}
+		if err := dsc.FinishReading(e.ctx, tx, d, "done", ""); err != nil {
+			return err
+		}
+		if len(found) > 0 {
+			if err := dsc.Touch(e.ctx, tx, d.DiscoveryID); err != nil {
+				return err
+			}
+		}
+		return e.auditDiscovery(tx, d.DiscoveryID, "ai.read", assistantAudit{Tokens: run.Tokens, Sources: 1})
+	})
+}
+
+func suggestionsFrom(found []dai.Finding) []dsc.Suggestion {
+	out := make([]dsc.Suggestion, len(found))
+	for i, f := range found {
+		out[i] = dsc.Suggestion{Kind: f.Kind, LeadKind: f.LeadKind, TopicID: f.TopicID, NewTopic: f.NewTopic, Text: f.Text, Why: f.Why, Quote: f.Quote, Moment: f.Moment}
+	}
+	return out
+}
+
+func topicsForAI(topics []dsc.Topic) []dai.Topic {
+	out := make([]dai.Topic, len(topics))
+	for i, t := range topics {
+		out[i] = dai.Topic{ID: t.ID, Title: t.Title, Known: t.Known, State: t.State}
+	}
+	return out
+}
+
+// failureCode è il codice con cui l'interfaccia spiega perché l'AI non ha finito.
+func failureCode(err error) string {
+	var known *ai.Error
+	if errors.As(err, &known) {
+		return known.Code
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "timeout"
+	}
+	return ai.ErrorCode(err)
+}

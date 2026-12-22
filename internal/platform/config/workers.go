@@ -14,6 +14,7 @@ type Workers struct {
 	Sonar            time.Duration `env:"REGIA_SONAR_INTERVAL" default:"1m" area:"Lavori periodici" desc:"Sincronizzazione SonarQube. Zero disattiva il lavoro."`
 	AIRetention      time.Duration `env:"REGIA_AI_RETENTION_INTERVAL" default:"1h" area:"Lavori periodici" desc:"Pulizia delle conversazioni AI. Zero disattiva il lavoro."`
 	Wiki             time.Duration `env:"REGIA_WIKI_INTERVAL" default:"5m" area:"Lavori periodici" desc:"Aggiornamento delle wiki personali. Zero disattiva il lavoro."`
+	Discovery        time.Duration `env:"REGIA_DISCOVERY_INTERVAL" default:"30s" area:"Lavori periodici" desc:"Lettura del materiale delle Discovery. Zero disattiva il lavoro."`
 	GRC              time.Duration `env:"REGIA_GRC_INTERVAL" default:"1h" area:"Lavori periodici" desc:"Ricalcolo dell’applicabilità dei controlli. Zero disattiva il lavoro."`
 	DORA             time.Duration `env:"REGIA_DORA_INTERVAL" default:"1h" area:"Lavori periodici" desc:"Ricalcolo delle metriche DORA. Zero disattiva il lavoro."`
 	SecurityCadence  time.Duration `env:"REGIA_SECURITY_CADENCE_INTERVAL" default:"24h" area:"Lavori periodici" desc:"Scadenze dei test di sicurezza. Zero disattiva il lavoro."`

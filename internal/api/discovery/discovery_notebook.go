@@ -30,10 +30,10 @@ const maxTopics = 100
 // entryActions sono le azioni che confrontano la revisione della singola voce: due persone possono
 // scrivere insieme cose diverse, quindi la revisione dell'intera Discovery non le ferma.
 var entryActions = []string{"source", "note", "topic", "topic_delete", "topic_order", "lead", "lead_delete", "material", "source_delete", "source_visibility",
-	"decision", "decision_delete", "need", "need_delete"}
+	"decision", "decision_delete", "need", "need_delete", "read", "assistant", "verdict", "lookup", "lookup_delete"}
 
 // editNotebook salva o elimina una voce del quaderno; handled dice se l'azione era una di queste.
-func editNotebook(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest, result *editResult) (handled bool, err error) {
+func (s *Server) editNotebook(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest, result *editResult) (handled bool, err error) {
 	var saved bool
 	n := &in.Notebook
 	switch in.Action {
@@ -69,7 +69,9 @@ func editNotebook(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequ
 		saved, err = changeSource(tx, e, h, in)
 	default:
 		if handled, saved, err = editDocument(tx, e, h, in, result); !handled {
-			return false, nil
+			if handled, saved, err = s.editAssistant(tx, e, h, in, result); !handled {
+				return false, nil
+			}
 		}
 	}
 	if err == nil && !saved {
@@ -171,7 +173,22 @@ func changeSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequ
 	if !in.Private && !in.Consent {
 		return false, engine.ErrForbidden
 	}
+	if err := notFromCode(tx, e, h.ID, in.ID); err != nil {
+		return false, err
+	}
 	return dsc.SetSourcePrivate(e.ctx, tx, h.ID, in.ID, in.Version, in.Private, admin)
+}
+
+// notFromCode nega di riscrivere o nascondere una risposta trovata nel codice: è di tutto il gruppo e porta le sue prove.
+func notFromCode(tx pgx.Tx, e *discoveryEnv, id, source string) error {
+	src, err := dsc.SourceForAssistant(e.ctx, tx, id, source)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil // lo dirà il salvataggio, come per ogni fonte che non si vede
+	}
+	if err == nil && src.Kind == "code" {
+		err = engine.InvalidValue("source", "Una risposta trovata nel codice non si riscrive: si può eliminare e rifare la domanda.")
+	}
+	return err
 }
 
 // describeSource salva insieme alla fonte nuova i suoi dati (argomento, quando, con chi, domande), se ci sono.

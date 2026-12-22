@@ -38,6 +38,8 @@ type Feature struct {
 	Active     bool   `json:"active"`
 	// DeepEffort: il ragionamento automatico al livello approfondito, se non è «alto».
 	DeepEffort string `json:"-"`
+	// CanSwitchOff: si può spegnere da sola, lasciando acceso il resto dell'AI.
+	CanSwitchOff bool `json:"can_switch_off"`
 }
 
 // Features sono le funzioni dell'AI.
@@ -54,7 +56,7 @@ var Features = []Feature{
 	// classificazione alla creazione. Il modello non chiama strumenti: Regia gli dà il contesto.
 	{Key: FeatureSummary, Tier: TierFast, Active: true},
 	{Key: FeatureGaps, Tier: TierDeep, Active: true},
-	{Key: FeatureDrafts, Tier: TierDeep, Active: true},
+	{Key: FeatureDrafts, Tier: TierDeep, Active: true, CanSwitchOff: true},
 	{Key: FeatureTriage, Tier: TierFast, Active: true},
 	// Wiki personale: aggiornamento in background con gli strumenti di lettura.
 	{Key: FeatureWiki, Tier: TierFast, NeedsTools: true, Active: true},
@@ -76,7 +78,12 @@ var Features = []Feature{
 	// Story dall'epic: fino a dieci story con criteri di accettazione da epic, origine (impatto e
 	// richiesta o work package e progetto), applicazioni e story esistenti. Non chiama strumenti.
 	{Key: FeatureStories, Tier: TierDeep, Active: true},
-	{Key: FeaturePlan, Tier: TierDeep, Active: true, DeepEffort: EffortMedium},
+	{Key: FeaturePlan, Tier: TierDeep, Active: true, DeepEffort: EffortMedium, CanSwitchOff: true},
+	// Discovery: punti e piste da ogni fonte, letta una volta sola; domande sul materiale, riscrittura
+	// di un argomento e preparazione degli incontri. Non chiamano strumenti.
+	{Key: FeatureDiscoveryRead, Tier: TierDeep, Active: true, DeepEffort: EffortMedium, CanSwitchOff: true},
+	{Key: FeatureDiscovery, Tier: TierDeep, Active: true, DeepEffort: EffortMedium, CanSwitchOff: true},
+	{Key: FeatureDiscoveryCode, Tier: TierDeep, NeedsTools: true, Active: true, DeepEffort: EffortMedium, CanSwitchOff: true},
 }
 
 func featureByKey(key string) (Feature, bool) {
@@ -315,7 +322,8 @@ func checkSettingsLimits(in *SettingsInput) error {
 func cleanRoutes(in map[string]Route, has func(string) bool) (map[string]Route, error) {
 	routes := map[string]Route{}
 	for key, r := range in {
-		if _, ok := featureByKey(key); !ok {
+		f, ok := featureByKey(key)
+		if !ok {
 			return nil, invalid("routes", "ai.feature_unknown", "funzione sconosciuta: "+key)
 		}
 		r.Tier, r.ProviderID, r.Model, r.Reasoning = strings.TrimSpace(r.Tier), strings.TrimSpace(r.ProviderID), strings.TrimSpace(r.Model), strings.TrimSpace(r.Reasoning)
@@ -323,26 +331,28 @@ func cleanRoutes(in map[string]Route, has func(string) bool) (map[string]Route, 
 			return nil, invalid("routes", "ai.reasoning_invalid", "ragionamento sconosciuto per la funzione "+key)
 		}
 		switch {
-		case (key == FeaturePlan || key == FeatureDrafts) && r.Disabled:
+		case f.CanSwitchOff && r.Disabled:
 			routes[key] = Route{Disabled: true}
 		case r.ProviderID != "":
 			if !has(r.ProviderID) || r.Model == "" || utf8.RuneCountInString(r.Model) > 200 {
 				return nil, invalid("routes", "ai.route_invalid", "per la funzione "+key+" scegli fornitore e modello")
 			}
 			routes[key] = Route{ProviderID: r.ProviderID, Model: r.Model, Reasoning: r.Reasoning}
-		case r.Tier == TierFast || r.Tier == TierDeep:
-			if f, _ := featureByKey(key); f.Tier != r.Tier {
-				routes[key] = Route{Tier: r.Tier, Reasoning: r.Reasoning}
-			} else if r.Reasoning != "" {
-				routes[key] = Route{Reasoning: r.Reasoning}
-			}
-		case r.Tier == "":
-			if r.Reasoning != "" {
-				routes[key] = Route{Reasoning: r.Reasoning}
-			}
-		default:
+		case r.Tier != "" && r.Tier != TierFast && r.Tier != TierDeep:
 			return nil, invalid("routes", "ai.route_invalid", "livello sconosciuto per la funzione "+key)
+		case r.Tier != "" && r.Tier != f.Tier:
+			routes[key] = Route{Tier: r.Tier, Reasoning: r.Reasoning}
+		case r.Reasoning != "":
+			routes[key] = Route{Reasoning: r.Reasoning}
 		}
 	}
 	return routes, nil
 }
+
+// Funzioni dell'AI nella Discovery: la lettura del materiale, il lavoro sul testo (domande, riscrittura,
+// preparazione degli incontri) e la ricerca nel codice.
+const (
+	FeatureDiscoveryRead = "discovery_read"
+	FeatureDiscovery     = "discovery"
+	FeatureDiscoveryCode = "discovery_code"
+)

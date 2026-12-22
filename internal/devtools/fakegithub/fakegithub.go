@@ -355,6 +355,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/commits", s.authed(true, s.commits))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/commits/{ref}", s.authed(true, s.commit))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/git/trees/{sha}", s.authed(true, s.sourceTree))
+	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/tarball/{sha}", s.authed(true, s.tarball))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/branches/{branch}", s.authed(true, s.branch))
 	mux.HandleFunc("GET "+b+"/repos/{owner}/{repo}/contents/{path...}", s.authed(true, s.contents))
 	// Scritture (pulls.go): adozione guidata di Regia.

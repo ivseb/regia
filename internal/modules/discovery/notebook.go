@@ -284,7 +284,7 @@ func SourceWritable(ctx context.Context, tx pgx.Tx, id, source string) (bool, er
 	return discoverysql.New(tx).SourceWritable(ctx, discoverysql.SourceWritableParams{DiscoveryID: id, ID: source})
 }
 
-// DeleteSource elimina una fonte con tutte le sue versioni e i dati che l'accompagnano. false se la versione non
+// DeleteSource elimina una fonte con tutte le sue versioni, i dati che l'accompagnano e ciò che l'assistente ne ha ricavato. false se la versione non
 // è quella corrente o se la persona non ne è l'autore (admin è l'accesso d'emergenza).
 func DeleteSource(ctx context.Context, tx pgx.Tx, id, source string, version int, admin bool) (bool, error) {
 	v, err := sqlval.Int32(version)
@@ -294,6 +294,12 @@ func DeleteSource(ctx context.Context, tx pgx.Tx, id, source string, version int
 	q := discoverysql.New(tx)
 	n, err := q.DeleteSource(ctx, discoverysql.DeleteSourceParams{DiscoveryID: id, ID: source, Version: v, Admin: admin})
 	if err != nil || n == 0 {
+		return false, err
+	}
+	if err := q.DropReadings(ctx, discoverysql.DropReadingsParams{DiscoveryID: id, SourceID: source}); err != nil {
+		return false, err
+	}
+	if err := q.DropSourceLookups(ctx, discoverysql.DropSourceLookupsParams{DiscoveryID: id, SourceID: source}); err != nil {
 		return false, err
 	}
 	return true, q.DeleteMaterial(ctx, discoverysql.DeleteMaterialParams{DiscoveryID: id, SourceID: source})

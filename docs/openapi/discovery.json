@@ -1,525 +1,6 @@
 {
   "components": {
     "schemas": {
-      "Decision": {
-        "properties": {
-          "at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "chosen": {
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "decided_at": {
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "decided_by": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "options": {
-            "items": {
-              "$ref": "#/components/schemas/Option"
-            },
-            "type": "array"
-          },
-          "question": {
-            "type": "string"
-          },
-          "rev": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "topic_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "at",
-          "chosen",
-          "decided_at",
-          "decided_by",
-          "id",
-          "name",
-          "options",
-          "question",
-          "rev",
-          "topic_id"
-        ],
-        "type": "object"
-      },
-      "DiscoveryOutput": {
-        "properties": {
-          "citations": {
-            "items": {
-              "format": "int64",
-              "type": "integer"
-            },
-            "type": "array"
-          },
-          "cost": {
-            "type": "number"
-          },
-          "criteria": {
-            "type": "string"
-          },
-          "estimate": {
-            "type": "string"
-          },
-          "facts": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "gaps": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "impacts": {
-            "type": "string"
-          },
-          "next": {
-            "type": "string"
-          },
-          "questions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "requirements": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "summary": {
-            "type": "string"
-          },
-          "tasks": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "title": {
-            "type": "string"
-          },
-          "tokens": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "citations",
-          "cost",
-          "criteria",
-          "estimate",
-          "facts",
-          "gaps",
-          "impacts",
-          "questions",
-          "requirements",
-          "summary",
-          "tasks",
-          "title",
-          "tokens"
-        ],
-        "type": "object"
-      },
-      "DiscoverySettings": {
-        "properties": {
-          "configured_gates": {
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "release_gates": {
-            "items": {
-              "$ref": "#/components/schemas/GateEvidence"
-            },
-            "type": "array"
-          },
-          "vulnerabilities": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/PolicyEvidence"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object"
-      },
-      "Evidence": {
-        "properties": {
-          "commit": {
-            "type": "string"
-          },
-          "line": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "path": {
-            "type": "string"
-          },
-          "ref": {
-            "type": "string"
-          },
-          "repo": {
-            "type": "string"
-          },
-          "text": {
-            "type": "string"
-          },
-          "via": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "commit",
-          "line",
-          "path",
-          "repo",
-          "text"
-        ],
-        "type": "object"
-      },
-      "GateEvidence": {
-        "properties": {
-          "enabled_rules": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "environment": {
-            "type": "string"
-          },
-          "mode": {
-            "type": "string"
-          },
-          "override_allowed": {
-            "type": "boolean"
-          },
-          "warning_only_rules": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "enabled_rules",
-          "environment",
-          "mode",
-          "override_allowed"
-        ],
-        "type": "object"
-      },
-      "Lead": {
-        "properties": {
-          "at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          },
-          "parent_id": {
-            "type": "string"
-          },
-          "rev": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "state": {
-            "type": "string"
-          },
-          "suggested_by": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "topic_id": {
-            "type": "string"
-          },
-          "waiting_since": {
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "at",
-          "id",
-          "kind",
-          "name",
-          "note",
-          "parent_id",
-          "rev",
-          "state",
-          "suggested_by",
-          "title",
-          "topic_id",
-          "waiting_since"
-        ],
-        "type": "object"
-      },
-      "Match": {
-        "properties": {
-          "app": {
-            "type": "string"
-          },
-          "capability": {
-            "type": "string"
-          },
-          "code": {
-            "type": "string"
-          },
-          "key": {
-            "type": "string"
-          },
-          "recorded": {
-            "type": "boolean"
-          },
-          "via": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "app",
-          "capability",
-          "code",
-          "key",
-          "recorded"
-        ],
-        "type": "object"
-      },
-      "Material": {
-        "properties": {
-          "area": {
-            "type": "string"
-          },
-          "file_name": {
-            "type": "string"
-          },
-          "file_size": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "held_at": {
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "meeting_id": {
-            "type": "string"
-          },
-          "people": {
-            "type": "string"
-          },
-          "questions": {
-            "items": {
-              "$ref": "#/components/schemas/Question"
-            },
-            "type": "array"
-          },
-          "rev": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "source_id": {
-            "type": "string"
-          },
-          "topic_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "area",
-          "file_name",
-          "file_size",
-          "held_at",
-          "meeting_id",
-          "people",
-          "questions",
-          "rev",
-          "source_id",
-          "topic_id"
-        ],
-        "type": "object"
-      },
-      "Need": {
-        "properties": {
-          "at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          },
-          "rev": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "text": {
-            "type": "string"
-          },
-          "topic_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "at",
-          "id",
-          "name",
-          "note",
-          "rev",
-          "text",
-          "topic_id"
-        ],
-        "type": "object"
-      },
-      "Option": {
-        "properties": {
-          "cites": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "text": {
-            "type": "string"
-          },
-          "who": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "cites",
-          "text",
-          "who"
-        ],
-        "type": "object"
-      },
-      "PolicyEvidence": {
-        "properties": {
-          "effective": {
-            "$ref": "#/components/schemas/PolicyValues"
-          },
-          "product_default": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/PolicyValues"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "updated_at": {
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "using_default": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "effective",
-          "using_default"
-        ],
-        "type": "object"
-      },
-      "PolicyValues": {
-        "properties": {
-          "auto_assign": {
-            "type": "boolean"
-          },
-          "days_by_severity_and_criticality": {
-            "additionalProperties": {
-              "additionalProperties": {
-                "format": "int64",
-                "type": [
-                  "integer",
-                  "null"
-                ]
-              },
-              "type": "object"
-            },
-            "type": "object"
-          },
-          "dora_percent": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "internet_percent": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "max_exception_days": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "warning_days": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "auto_assign",
-          "days_by_severity_and_criticality",
-          "dora_percent",
-          "internet_percent",
-          "max_exception_days",
-          "warning_days"
-        ],
-        "type": "object"
-      },
       "Problem": {
         "properties": {
           "code": {
@@ -574,120 +55,6 @@
         ],
         "type": "object"
       },
-      "Proposal": {
-        "properties": {
-          "answer": {
-            "type": "string"
-          },
-          "body": {
-            "type": "string"
-          },
-          "confirmed": {
-            "type": "boolean"
-          },
-          "criteria": {
-            "type": "string"
-          },
-          "estimate": {
-            "type": "string"
-          },
-          "evidence": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "impacts": {
-            "type": "string"
-          },
-          "needs": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "requirements": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "tasks": {
-            "items": {
-              "$ref": "#/components/schemas/Task"
-            },
-            "type": "array"
-          },
-          "title": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "body",
-          "title"
-        ],
-        "type": "object"
-      },
-      "Question": {
-        "properties": {
-          "done": {
-            "type": "boolean"
-          },
-          "text": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "done",
-          "text"
-        ],
-        "type": "object"
-      },
-      "SearchHit": {
-        "properties": {
-          "excerpt": {
-            "items": {
-              "$ref": "#/components/schemas/Segment"
-            },
-            "type": "array"
-          },
-          "key": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "excerpt",
-          "key",
-          "state",
-          "title",
-          "updated_at"
-        ],
-        "type": "object"
-      },
-      "Segment": {
-        "properties": {
-          "hit": {
-            "type": "boolean"
-          },
-          "t": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "t"
-        ],
-        "type": "object"
-      },
       "SourceHit": {
         "properties": {
           "id": {
@@ -703,446 +70,42 @@
         ],
         "type": "object"
       },
-      "SourceTarget": {
+      "assistRequest": {
         "properties": {
-          "application": {
-            "type": "string"
-          },
-          "application_version": {
-            "type": "boolean"
-          },
-          "branch": {
-            "type": "string"
-          },
-          "catalog_application": {
-            "type": "string"
-          },
-          "commit": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "repository": {
-            "type": "string"
-          },
-          "revision": {
-            "type": "string"
-          },
-          "role": {
-            "type": "string"
-          },
-          "versions": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "application_version",
-          "name",
-          "versions"
-        ],
-        "type": "object"
-      },
-      "Task": {
-        "properties": {
-          "app": {
-            "type": "string"
-          },
-          "days": {
-            "type": "number"
-          },
-          "end": {
-            "type": "string"
-          },
-          "start": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "title"
-        ],
-        "type": "object"
-      },
-      "Topic": {
-        "properties": {
-          "at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "cites": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "id": {
-            "type": "string"
-          },
-          "known": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "position": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "rev": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "state": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "at",
-          "cites",
-          "id",
-          "known",
-          "name",
-          "position",
-          "rev",
-          "state",
-          "title"
-        ],
-        "type": "object"
-      },
-      "discoveryEvidence": {
-        "properties": {
-          "applications": {
-            "items": {
-              "$ref": "#/components/schemas/Match"
-            },
-            "type": "array"
-          },
-          "deep": {
-            "type": "boolean"
-          },
-          "documents": {
-            "items": {
-              "$ref": "#/components/schemas/SearchHit"
-            },
-            "type": "array"
-          },
-          "files": {
-            "items": {
-              "$ref": "#/components/schemas/Evidence"
-            },
-            "type": "array"
-          },
-          "missing_ref": {
-            "type": "boolean"
-          },
-          "more_repos": {
-            "type": "boolean"
-          },
-          "partial": {
-            "type": "boolean"
-          },
-          "partial_work": {
-            "type": "boolean"
-          },
-          "production": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "quota": {
-            "type": "boolean"
-          },
-          "related": {
-            "items": {
-              "$ref": "#/components/schemas/relatedItem"
-            },
-            "type": "array"
-          },
-          "repositories": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "settings": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/DiscoverySettings"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "targets": {
-            "items": {
-              "$ref": "#/components/schemas/SourceTarget"
-            },
-            "type": "array"
-          },
-          "topics": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "unavailable": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "applications",
-          "documents",
-          "topics"
-        ],
-        "type": "object"
-      },
-      "discoveryRequest": {
-        "properties": {
-          "access": {
-            "type": "string"
-          },
           "action": {
             "type": "string"
+          },
+          "chat": {
+            "type": "string"
+          },
+          "company": {
+            "type": "boolean"
           },
           "consent": {
             "type": "boolean"
           },
-          "content": {
-            "$ref": "#/components/schemas/Proposal"
-          },
-          "group": {
+          "item": {
             "type": "string"
           },
-          "holder_unit": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "mapping": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "member": {
-            "type": "string"
-          },
-          "notebook": {
-            "$ref": "#/components/schemas/notebookRequest"
-          },
-          "private": {
+          "own_notes": {
             "type": "boolean"
-          },
-          "project": {
-            "type": "string"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "repositories": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "rev": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "selected": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "sponsor": {
-            "type": "string"
           },
           "tenant": {
             "type": "string"
           },
           "text": {
             "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "unit": {
-            "type": "string"
-          },
-          "until": {
-            "type": "string"
-          },
-          "version": {
-            "format": "int64",
-            "type": "integer"
           }
         },
         "required": [
-          "access",
           "action",
+          "chat",
+          "company",
           "consent",
-          "content",
-          "group",
-          "holder_unit",
-          "id",
-          "kind",
-          "mapping",
-          "member",
-          "notebook",
-          "private",
-          "project",
-          "reason",
-          "repositories",
-          "rev",
-          "selected",
-          "sponsor",
+          "item",
+          "own_notes",
           "tenant",
-          "text",
-          "title",
-          "unit",
-          "until",
-          "version"
-        ],
-        "type": "object"
-      },
-      "evidenceResponse": {
-        "properties": {
-          "evidence": {
-            "$ref": "#/components/schemas/discoveryEvidence"
-          },
-          "snapshot": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "evidence",
-          "snapshot"
-        ],
-        "type": "object"
-      },
-      "notebookRequest": {
-        "properties": {
-          "decision": {
-            "$ref": "#/components/schemas/Decision"
-          },
-          "lead": {
-            "$ref": "#/components/schemas/Lead"
-          },
-          "material": {
-            "$ref": "#/components/schemas/Material"
-          },
-          "need": {
-            "$ref": "#/components/schemas/Need"
-          },
-          "order": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "topic": {
-            "$ref": "#/components/schemas/Topic"
-          }
-        },
-        "required": [
-          "decision",
-          "lead",
-          "material",
-          "need",
-          "order",
-          "topic"
-        ],
-        "type": "object"
-      },
-      "partialResponse": {
-        "properties": {
-          "cost": {
-            "type": "number"
-          },
-          "partial": {
-            "type": "boolean"
-          },
-          "remaining": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "tokens": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "cost",
-          "partial",
-          "remaining",
-          "tokens"
-        ],
-        "type": "object"
-      },
-      "relatedItem": {
-        "properties": {
-          "detail": {
-            "type": "string"
-          },
-          "key": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "detail",
-          "key",
-          "kind",
-          "title"
-        ],
-        "type": "object"
-      },
-      "resultResponse": {
-        "properties": {
-          "cost": {
-            "type": "number"
-          },
-          "labels": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "personal": {
-            "type": "boolean"
-          },
-          "result": {
-            "$ref": "#/components/schemas/DiscoveryOutput"
-          },
-          "tokens": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "cost",
-          "labels",
-          "personal",
-          "result",
-          "tokens"
+          "text"
         ],
         "type": "object"
       },
@@ -1171,7 +134,7 @@
   "paths": {
     "/api/v1/discovery/{id}/assist": {
       "post": {
-        "description": "Per le azioni dell'assistente serve il consenso esplicito (consent); la lettura di un repository è registrata nel registro di audit.",
+        "description": "Niente viene cambiato: ciò che propone lo salva una persona. Una conversazione nuova chiede il consenso (consent) e lo conserva; le altre azioni lo chiedono ogni volta.",
         "operationId": "discovery_discoveryAssist",
         "parameters": [
           {
@@ -1187,7 +150,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/discoveryRequest"
+                "$ref": "#/components/schemas/assistRequest"
               }
             }
           },
@@ -1197,25 +160,7 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/evidenceResponse"
-                    },
-                    {
-                      "additionalProperties": {
-                        "type": "string"
-                      },
-                      "type": "object"
-                    },
-                    {
-                      "$ref": "#/components/schemas/partialResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/resultResponse"
-                    }
-                  ]
-                }
+                "schema": {}
               }
             },
             "description": "OK"
@@ -1281,7 +226,223 @@
             "description": "Errore"
           }
         },
-        "summary": "Chiede all'assistente di lavorare su una Discovery a partire dalle fonti scelte: visione, intervista, analisi, candidato, domanda o sintesi (campo action), oppure esplora il codice dell'organizzazione (explore) o restituisce un file di un repository (file)",
+        "summary": "Chiede all'assistente di rispondere a una domanda sul materiale (ask), di riscrivere quello che si sa su un argomento (tidy) o di preparare le domande di un incontro (prepare)",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
+    "/api/v1/discovery/{id}/chats": {
+      "get": {
+        "operationId": "discovery_listChats",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca le conversazioni di chi chiede, dall'ultima usata",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
+    "/api/v1/discovery/{id}/chats/{chat}": {
+      "delete": {
+        "operationId": "discovery_deleteChat",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chat",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elimina una conversazione di chi chiede",
+        "tags": [
+          "discovery"
+        ]
+      },
+      "get": {
+        "operationId": "discovery_getChat",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chat",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Legge una conversazione di chi chiede con domande e risposte",
         "tags": [
           "discovery"
         ]
@@ -1561,6 +722,93 @@
           }
         },
         "summary": "Cerca nei testi delle fonti che la persona può leggere (parametro `q`, almeno due caratteri)",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
+    "/api/v1/discovery/{id}/suggestions": {
+      "get": {
+        "operationId": "discovery_listSuggestions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca ciò che l'assistente propone: di una fonte (parametro `source`) o tutto ciò che aspetta una decisione",
         "tags": [
           "discovery"
         ]

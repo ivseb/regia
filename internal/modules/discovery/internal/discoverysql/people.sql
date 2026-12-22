@@ -42,9 +42,3 @@ update role_assignments set expires_at = greatest(now(), valid_from), revoked_at
     revoked_by = nullif(sqlc.arg(revoked_by)::text, '')::uuid, revoke_reason = sqlc.arg(reason)
     where id = sqlc.arg(id)::uuid and discovery_id = sqlc.arg(discovery_id)::uuid and revoked_at is null and (expires_at is null or expires_at > now())
     returning member_id, group_id, holder_unit_id, role_id::text as role_id;
-
--- name: DeleteMemberSummaries :exec
-delete from discovery_summaries where discovery_id=sqlc.arg(discovery_id)::uuid and member_id=sqlc.arg(member)::uuid;
-
--- name: DeleteSummaries :exec
-delete from discovery_summaries where discovery_id=sqlc.arg(discovery_id)::uuid;

@@ -44,7 +44,7 @@ func manual() string {
 			out.WriteString("Queste variabili riguardano il comando `regia-ci`. Il client legge il proprio ambiente e i flag, indipendentemente dal TOML del server. I metadati del job provengono dal fornitore della pipeline.\n\n")
 		}
 		if area == "AI" {
-			out.WriteString("Le stringhe `REGIA_DISCOVERY_1`, `REGIA_GUIDED_DRAFT_1` e `REGIA_PLAN_V1` identificano formati di prompt interni. Non sono variabili di configurazione.\n\n")
+			out.WriteString("Le stringhe `REGIA_GUIDED_DRAFT_1` e `REGIA_PLAN_V1` identificano formati di prompt interni. Non sono variabili di configurazione.\n\n")
 		}
 		out.WriteString("| Variabile | Predefinito | Obbligatoria | Segreto | Uso |\n|---|---|---|---|---|\n")
 		for _, f := range fields {

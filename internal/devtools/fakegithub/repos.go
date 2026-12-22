@@ -3,9 +3,12 @@
 package fakegithub
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"path"
@@ -357,6 +360,29 @@ func (s *Server) sourceTree(w http.ResponseWriter, r *http.Request) {
 		tree = append(tree, map[string]any{"type": "blob", "path": name, "size": len(data), "mode": "100644", "sha": blobSHA(data)})
 	}
 	writeJSON(w, map[string]any{"tree": tree, "truncated": false})
+}
+
+// tarball risponde con l'archivio di un commit, con la cartella iniziale che mette GitHub.
+func (s *Server) tarball(w http.ResponseWriter, r *http.Request) {
+	rp := s.find(w, r)
+	if rp == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	zw := gzip.NewWriter(w)
+	tw := tar.NewWriter(zw)
+	for name, data := range rp.Files[rp.branchOf(r.PathValue("sha"))] {
+		if err := tw.WriteHeader(&tar.Header{Name: r.PathValue("repo") + "-" + r.PathValue("sha")[:7] + "/" + name, Typeflag: tar.TypeReg, Mode: 0o644, Size: int64(len(data))}); err != nil {
+			panic(err)
+		}
+		if _, err := tw.Write(data); err != nil {
+			panic(err)
+		}
+	}
+	if err := errors.Join(tw.Close(), zw.Close()); err != nil {
+		panic(err)
+	}
 }
 
 func (s *Server) branch(w http.ResponseWriter, r *http.Request) {

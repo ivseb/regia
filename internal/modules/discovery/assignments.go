@@ -156,12 +156,3 @@ func RevokeHolder(ctx context.Context, tx pgx.Tx, actor engine.Actor, discoveryI
 	}
 	return err
 }
-
-// ForgetSummaries scarta le sintesi personali di chi cambia accesso: di una persona, o di tutti se il
-// titolare è un gruppo o un'unità.
-func ForgetSummaries(ctx context.Context, tx pgx.Tx, discoveryID string, h Holder) error {
-	if h.Member != "" {
-		return DeleteMemberSummaries(ctx, tx, discoveryID, h.Member)
-	}
-	return discoverysql.New(tx).DeleteSummaries(ctx, discoveryID)
-}

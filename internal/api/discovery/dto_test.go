@@ -63,7 +63,6 @@ func TestAuditPayloadsJSON(t *testing.T) {
 		{"commit", repositoryCommitAudit{Commit: "c"}, `{"commit":"c"}`},
 		{"assistente", assistantAudit{Tokens: 3, Sources: 1}, `{"tokens":3,"sources":1}`},
 		{"emergenza", overrideAudit{Reason: "r", Minutes: 15}, `{"reason":"r","minutes":15}`},
-		{"parziale", partialResponse{Remaining: 1, Partial: true}, `{"remaining":1,"partial":true,"cost":0,"tokens":0}`},
 		{"cronologia", historyResponse{Records: []dsc.Record{}, Sources: []dsc.Source{}, Topics: []dsc.TopicVersion{}}, `{"records":[],"sources":[],"topics":[]}`},
 	}
 	for _, c := range cases {
@@ -78,8 +77,8 @@ func TestViewResponseKeys(t *testing.T) {
 	if err := json.Unmarshal([]byte(jsonOf(t, viewResponse{})), &out); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"production_scope", "release_scope", "space", "people", "sources", "records", "links", "ai", "ai_reason",
-		"configure", "repositories", "source_targets", "demand", "projects", "knowledge", "architecture", "repository", "vulnerability_scope",
+	for _, key := range []string{"production", "space", "people", "sources", "records", "links", "ai", "ai_reason",
+		"configure", "repositories", "demand", "projects", "knowledge", "architecture", "repository", "readings", "assistant", "lookups",
 		"topics", "leads", "materials", "decisions", "needs"} {
 		if _, ok := out[key]; !ok {
 			t.Errorf("manca la chiave %s", key)

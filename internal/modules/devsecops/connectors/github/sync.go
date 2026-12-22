@@ -224,14 +224,12 @@ func (s *Service) background(c *claim) {
 func (s *Service) Run(ctx context.Context, every time.Duration) {
 	t := time.NewTicker(every)
 	defer t.Stop()
-	defer s.index.flush()
 	for {
 		select {
 		case <-ctx.Done():
 			s.WaitIdle()
 			return
 		case <-t.C:
-			s.index.flush()
 			if n, err := telemetry.Run(ctx, "github_sync", s.RunDue); err != nil {
 				s.o.Log.Warn("connettore GitHub", "error", err)
 			} else if n > 0 {

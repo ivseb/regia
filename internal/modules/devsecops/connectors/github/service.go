@@ -77,10 +77,8 @@ type Actor struct {
 
 // Options configura il servizio.
 type Options struct {
-	// Directory locale facoltativa delle impronte numeriche di Discovery.
-	IndexDir string
-	DB       *db.DB
-	Box      *secretbox.Box
+	DB  *db.DB
+	Box *secretbox.Box
 	// Ingestor salva gli oggetti del contratto (modulo devsecops); nil = DiscardIngestor.
 	Ingestor contract.Ingestor
 	// Dev toglie la protezione SSRF (http e indirizzi locali: il finto GitHub di sviluppo).
@@ -101,14 +99,12 @@ type Options struct {
 
 // Service gestisce le integrazioni GitHub di tutti i tenant.
 type Service struct {
-	index       sourceIndex
-	publicTrees []publicTree         // immutable metadata only, never repository contents
-	publicUse   map[string]publicUse // organizzazione → richieste all'API pubblica nell'ora in corso
-	o           Options
-	tokens      *ghapi.TokenCache
-	mu          sync.Mutex
-	clients     map[string]*http.Client // politica + CA → client HTTP condiviso
-	caps        map[string]capEntry     // integrazione → può aprire pull request (adopt.go)
+	publicUse map[string]publicUse // organizzazione → richieste all'API pubblica nell'ora in corso
+	o         Options
+	tokens    *ghapi.TokenCache
+	mu        sync.Mutex
+	clients   map[string]*http.Client // politica + CA → client HTTP condiviso
+	caps      map[string]capEntry     // integrazione → può aprire pull request (adopt.go)
 	// manifests: le App in creazione con il manifest (manifest.go), per un'ora.
 	manifests map[string]*manifestState
 	wg        sync.WaitGroup
@@ -132,7 +128,6 @@ func New(o Options) *Service {
 		o.Now = time.Now
 	}
 	s := &Service{o: o, tokens: ghapi.NewTokenCache(), clients: map[string]*http.Client{}, caps: map[string]capEntry{}}
-	s.index.initCache(o)
 	return s
 }
 

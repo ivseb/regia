@@ -98,6 +98,7 @@ Non impostare sia il valore sia la variante `_FILE` nella stessa fonte. La varia
 | `REGIA_SONAR_INTERVAL` | `1m` | no | no | Sincronizzazione SonarQube. Zero disattiva il lavoro. |
 | `REGIA_AI_RETENTION_INTERVAL` | `1h` | no | no | Pulizia delle conversazioni AI. Zero disattiva il lavoro. |
 | `REGIA_WIKI_INTERVAL` | `5m` | no | no | Aggiornamento delle wiki personali. Zero disattiva il lavoro. |
+| `REGIA_DISCOVERY_INTERVAL` | `30s` | no | no | Lettura del materiale delle Discovery. Zero disattiva il lavoro. |
 | `REGIA_GRC_INTERVAL` | `1h` | no | no | Ricalcolo dell’applicabilità dei controlli. Zero disattiva il lavoro. |
 | `REGIA_DORA_INTERVAL` | `1h` | no | no | Ricalcolo delle metriche DORA. Zero disattiva il lavoro. |
 | `REGIA_SECURITY_CADENCE_INTERVAL` | `24h` | no | no | Scadenze dei test di sicurezza. Zero disattiva il lavoro. |
@@ -139,13 +140,12 @@ Non impostare sia il valore sia la variante `_FILE` nella stessa fonte. La varia
 |---|---|---|---|---|
 | `REGIA_CONNECTOR_ALLOW_PRIVATE` | `false` | no | no | Consente di abilitare la rete interna sulle singole integrazioni DevSecOps. |
 | `REGIA_CONNECTOR_PROXY` | `—` | no | sì, `REGIA_CONNECTOR_PROXY_FILE` | Proxy HTTP o HTTPS in uscita, eventualmente con credenziali. |
-| `REGIA_DISCOVERY_INDEX` | `true` | no | no | Conserva localmente le impronte della discovery. |
 | `REGIA_WEBHOOK_ALLOW_PRIVATE` | `false` | no | no | Consente ai webhook di raggiungere reti interne e indirizzi HTTP. Implicito in sviluppo. |
 | `REGIA_IMPORT_ALLOW_PRIVATE` | `false` | no | no | Consente le importazioni da Jira o YouTrack su reti interne. |
 
 ## AI
 
-Le stringhe `REGIA_DISCOVERY_1`, `REGIA_GUIDED_DRAFT_1` e `REGIA_PLAN_V1` identificano formati di prompt interni. Non sono variabili di configurazione.
+Le stringhe `REGIA_GUIDED_DRAFT_1` e `REGIA_PLAN_V1` identificano formati di prompt interni. Non sono variabili di configurazione.
 
 | Variabile | Predefinito | Obbligatoria | Segreto | Uso |
 |---|---|---|---|---|

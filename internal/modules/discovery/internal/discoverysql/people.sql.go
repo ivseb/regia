@@ -93,29 +93,6 @@ func (q *Queries) CloseHeld(ctx context.Context, arg CloseHeldParams) (int64, er
 	return result.RowsAffected(), nil
 }
 
-const deleteMemberSummaries = `-- name: DeleteMemberSummaries :exec
-delete from discovery_summaries where discovery_id=$1::uuid and member_id=$2::uuid
-`
-
-type DeleteMemberSummariesParams struct {
-	DiscoveryID string
-	Member      string
-}
-
-func (q *Queries) DeleteMemberSummaries(ctx context.Context, arg DeleteMemberSummariesParams) error {
-	_, err := q.db.Exec(ctx, deleteMemberSummaries, arg.DiscoveryID, arg.Member)
-	return err
-}
-
-const deleteSummaries = `-- name: DeleteSummaries :exec
-delete from discovery_summaries where discovery_id=$1::uuid
-`
-
-func (q *Queries) DeleteSummaries(ctx context.Context, discoveryID string) error {
-	_, err := q.db.Exec(ctx, deleteSummaries, discoveryID)
-	return err
-}
-
 const groupExists = `-- name: GroupExists :one
 select exists(select from groups where id=$1::uuid)
 `

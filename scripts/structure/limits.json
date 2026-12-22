@@ -89,7 +89,7 @@
     "internal/api/todo": 14,
     "internal/api/work": 1,
     "internal/bench": 12,
-    "internal/devtools/fakeai": 31,
+    "internal/devtools/fakeai": 30,
     "internal/devtools/fakealm": 3,
     "internal/devtools/fakegithub": 88,
     "internal/devtools/fakegitlab": 38,
@@ -200,7 +200,6 @@
     "internal/modules/devsecops -> internal/modules/architecture": 4,
     "internal/modules/devsecops -> internal/modules/requirements": 1,
     "internal/modules/devsecops/connectors/github -> internal/modules/architecture": 2,
-    "internal/modules/devsecops/connectors/github -> internal/modules/discovery": 2,
     "internal/modules/devsecops/core -> internal/modules/architecture": 2,
     "internal/modules/devsecops/core -> internal/modules/grc": 1,
     "internal/modules/devsecops/core -> internal/modules/requirements": 1,
@@ -284,8 +283,8 @@
     "internal/platform/db/migrate.go:errcheck": 2
   },
   "packageSize": {
-    "files": 45,
-    "lines": 11316
+    "files": 43,
+    "lines": 11264
   },
   "reverseImports": {
     "internal/platform/admin/security.go -> internal/engine": 1,

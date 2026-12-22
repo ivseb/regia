@@ -90,7 +90,7 @@ Lavori misurati con `telemetry`: `dora`, `vulnerabilities`, `github_sync`, `gith
 ## Configurazione
 
 - Intervalli dei lavori: `REGIA_GITHUB_INTERVAL`, `REGIA_GITLAB_INTERVAL`, `REGIA_GITEA_INTERVAL`, `REGIA_SERVICENOW_INTERVAL`, `REGIA_ALM_INTERVAL`, `REGIA_SONAR_INTERVAL` (predefinito 1 minuto), `REGIA_DORA_INTERVAL` (1 ora), `REGIA_VULNERABILITY_INTERVAL` (15 minuti); zero disattiva il lavoro, `REGIA_WORKERS=off` ferma tutto.
-- Rete: `REGIA_CONNECTOR_ALLOW_PRIVATE` (abilita la rete interna sulle singole integrazioni), `REGIA_CONNECTOR_PROXY` (proxy in uscita), `REGIA_WEBHOOK_ALLOW_PRIVATE`, `REGIA_DISCOVERY_INDEX` (impronte locali della discovery, predefinito attivo).
+- Rete: `REGIA_CONNECTOR_ALLOW_PRIVATE` (abilita la rete interna sulle singole integrazioni), `REGIA_CONNECTOR_PROXY` (proxy in uscita), `REGIA_WEBHOOK_ALLOW_PRIVATE`.
 - Impostazioni dell'organizzazione: ambienti di produzione, giorni di obsolescenza, politica delle vulnerabilità, politica del gate per ambiente, soglie DORA, politica della pipeline.
 
 ## Prove

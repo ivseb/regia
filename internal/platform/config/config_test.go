@@ -34,7 +34,7 @@ func TestConfigDefaults(t *testing.T) {
 		c.Collab.MaxUploadMB != 25 || c.Collab.SMTPPort != 587 || c.Collab.MailInterval != 3*time.Minute ||
 		c.OIDC.Enabled() || c.OIDC.Name != "SSO" || strings.Join(c.OIDC.Scopes, " ") != "openid email profile" ||
 		c.Backup.Dir != filepath.Join(c.DataDir, "backups") || c.Backup.Keep != 5 || !c.Backup.BeforeMigrate ||
-		!c.Connectors.DiscoveryIndex || c.Connectors.AllowPrivate || c.Connectors.WebhookAllowPrivate || c.Connectors.ImportAllowPrivate {
+		c.Connectors.AllowPrivate || c.Connectors.WebhookAllowPrivate || c.Connectors.ImportAllowPrivate {
 		t.Fatal("impostazioni predefinite cambiate")
 	}
 	names := map[string]bool{}

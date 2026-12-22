@@ -148,7 +148,7 @@ func TestAIQuestionnaires(t *testing.T) {
 	if st := man.do("GET", "/api/v1/ai/status", nil, http.StatusOK); obj(st["features"])["questionnaires"] != true {
 		t.Fatalf("funzione questionari non pronta: %v", st["features"])
 	}
-	if !strings.Contains(jsonString(admin.do("GET", "/api/v1/ai/settings", nil, http.StatusOK)["features"]), `{"active":true,"key":"questionnaires","needs_tools":false,"tier":"deep"}`) {
+	if !strings.Contains(jsonString(admin.do("GET", "/api/v1/ai/settings", nil, http.StatusOK)["features"]), `{"active":true,"can_switch_off":false,"key":"questionnaires","needs_tools":false,"tier":"deep"}`) {
 		t.Fatal("funzione questionari non attiva nelle impostazioni")
 	}
 

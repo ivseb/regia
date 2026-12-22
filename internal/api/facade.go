@@ -2,8 +2,11 @@ package api
 
 import (
 	"context"
+	"log/slog"
+	"time"
 
 	aihttp "regia/internal/api/ai"
+	discoveryhttp "regia/internal/api/discovery"
 	setuphttp "regia/internal/api/setup"
 	"regia/internal/api/shared"
 	"regia/internal/platform/db"
@@ -43,6 +46,11 @@ func Provisioners() []tenant.Provisioner { return setuphttp.Provisioners() }
 // PrepareInitialSetup prepara il primo accesso solo quando manca un amministratore.
 func PrepareInitialSetup(ctx context.Context, d *db.DB, dir string) (*InitialSetup, error) {
 	return shared.PrepareInitialSetup(ctx, d, dir)
+}
+
+// RunDiscoveryReadings legge in background il materiale delle Discovery.
+func (s *Server) RunDiscoveryReadings(ctx context.Context, interval time.Duration, log *slog.Logger) {
+	discoveryhttp.RunReadings(s.State)(ctx, interval, log)
 }
 
 // NewOCR configura la lettura dei documenti per l’organizzazione indicata.

@@ -10,7 +10,6 @@ import (
 	pgx "github.com/jackc/pgx/v5"
 
 	"regia/internal/ai"
-	devsecopshttp "regia/internal/api/devsecops"
 	"regia/internal/api/shared"
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/connectors/github"
@@ -45,6 +44,9 @@ type discoveryRequest struct {
 	Project      string            `json:"project"`
 	Mapping      map[string]string `json:"mapping"`
 	Notebook     notebookRequest   `json:"notebook"`
+	Assistant    assistantSettings `json:"assistant"`
+	Verdict      dsc.Verdict       `json:"verdict"`
+	Lookup       dsc.Lookup        `json:"lookup"`
 }
 
 type discoveryHead = dsc.Head
@@ -64,6 +66,10 @@ func (s *Server) discoveryRoutes(mux *http.ServeMux) {
 		mux.HandleFunc(route, shared.InTenant(s.discoveryHTTP))
 	}
 	mux.HandleFunc("POST "+path+"/{id}/assist", shared.InTenant(s.discoveryAssist))
+	mux.HandleFunc("GET "+path+"/{id}/chats", shared.InTenant(s.listChats))
+	mux.HandleFunc("GET "+path+"/{id}/chats/{chat}", shared.InTenant(s.getChat))
+	mux.HandleFunc("DELETE "+path+"/{id}/chats/{chat}", shared.InTenant(s.deleteChat))
+	mux.HandleFunc("GET "+path+"/{id}/suggestions", shared.InTenant(s.listSuggestions))
 	mux.HandleFunc("GET "+path+"/{id}/search", shared.InTenant(s.searchSources))
 	mux.HandleFunc("POST "+path+"/{id}/files", shared.InTenant(s.uploadSource))
 	mux.HandleFunc("GET "+path+"/{id}/files/{source}", shared.InTenant(s.downloadSource))
@@ -157,6 +163,12 @@ func (s *Server) discoveryHTTP(w http.ResponseWriter, r *http.Request, p *auth.P
 		}
 		s.EngineError(w, r, err)
 		return
+	}
+	switch in.Action {
+	case "read":
+		s.readSoon(r.Context())
+	case "lookup":
+		s.lookSoon(r.Context())
 	}
 	shared.WriteJSON(w, 200, out)
 }
@@ -313,48 +325,62 @@ func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any
 		return nil, err
 	}
 	slices.SortFunc(notes, func(a, b dsc.Record) int { return b.At.Compare(a.At) })
-	repos, targets, err := github.AllowedSources(e.ctx, tx, !e.off["architecture"], s.Engine, e.actor)
+	repos, targets, err := s.readableCode(tx, e)
 	if err != nil {
 		return nil, err
 	}
-	if s.GitHub == nil || e.off["devsecops"] {
-		repos = nil
-		targets = nil
+	lookups, err := dsc.Lookups(e.ctx, tx, h.ID)
+	if err != nil {
+		return nil, err
 	}
-	reason := s.aiReason(tx, e)
+	reason, routes := s.aiReason(tx, e)
+	if routes[ai.FeatureDiscoveryCode].Disabled {
+		repos = nil
+	}
 	notebook, err := dsc.LoadNotebook(e.ctx, tx, h.ID)
 	if err != nil {
 		return nil, err
 	}
+	readings, err := dsc.Readings(e.ctx, tx, h.ID)
+	if err != nil {
+		return nil, err
+	}
+	assistant, err := dsc.LoadAssistant(e.ctx, tx, h.ID)
+	if err != nil {
+		return nil, err
+	}
+	assistant.CanRead = reason == "" && !routes[ai.FeatureDiscoveryRead].Disabled
 	links, err := s.discoveryLinks(tx, e, h.ID)
 	if err != nil {
 		return nil, err
 	}
-	live, releases, err := e.analysisVisibility(tx)
+	live, _, err := e.analysisVisibility(tx)
 	if err != nil {
 		return nil, err
 	}
-	return viewResponse{ProductionScope: live, ReleaseScope: releases, Space: h, People: people, Sources: sources, Records: notes, Links: links,
-		Topics: notebook.Topics, Leads: notebook.Leads, Materials: notebook.Materials, Decisions: notebook.Decisions, Needs: notebook.Needs,
-		AI: reason == "", AIReason: reason, Configure: e.admin, Repositories: repos, SourceTargets: targets,
+	return viewResponse{Production: live && producedBy(repos, targets, ""), Space: h, People: people, Sources: sources, Records: notes, Links: links,
+		Topics: notebook.Topics, Leads: notebook.Leads, Materials: notebook.Materials, Decisions: notebook.Decisions, Needs: notebook.Needs, Readings: readings, Assistant: assistant, Lookups: lookups,
+		AI: reason == "", AIReason: reason, Configure: e.admin, Repositories: repos,
 		Demand: !e.off["demand"] && e.actor.Has("element.write"), Projects: !e.off["projects"] && e.actor.Has("projects.plan"),
 		Knowledge: !e.off["knowledge"], Architecture: !e.off["architecture"] && e.actor.Has("element.read"),
-		Repository: len(repos) > 0, VulnerabilityScope: devsecopshttp.SeesVulns(e.p)}, nil
+		Repository: len(repos) > 0}, nil
 }
 
-// aiReason dice perché l'AI non è disponibile; vuoto se si può usare.
-func (s *Server) aiReason(tx pgx.Tx, e *discoveryEnv) string {
+// aiReason dice perché l'AI non è disponibile, vuoto se si può usare, e come sono impostate le singole funzioni.
+func (s *Server) aiReason(tx pgx.Tx, e *discoveryEnv) (string, map[string]ai.Route) {
 	reason := ""
+	var routes map[string]ai.Route
 	// L'AI di Discovery segue l'impostazione dell'organizzazione: non c'è un interruttore proprio del modulo.
 	switch {
 	case s.Assistant == nil:
 		reason = "service"
 	default:
-		_, settings, x := s.Assistant.Resolve(e.ctx, tx, ai.FeatureDrafts)
+		_, settings, x := s.Assistant.Resolve(e.ctx, tx, ai.FeatureDiscovery)
+		routes = settings.Routes
 		switch {
 		case x != nil && !settings.Enabled:
 			reason = "organisation"
-		case settings.Routes[ai.FeatureDrafts].Disabled:
+		case settings.Routes[ai.FeatureDiscovery].Disabled:
 			reason = "drafts"
 		case errors.Is(x, ai.ErrBilling):
 			reason = "billing"
@@ -369,5 +395,5 @@ func (s *Server) aiReason(tx pgx.Tx, e *discoveryEnv) string {
 			}
 		}
 	}
-	return reason
+	return reason, routes
 }

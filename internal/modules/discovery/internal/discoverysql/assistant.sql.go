@@ -7,48 +7,164 @@ package discoverysql
 
 import (
 	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const cachedSummary = `-- name: CachedSummary :one
-select (result->>'summary')::text from discovery_summaries where discovery_id=$1::uuid and member_id=app_member() and digest=$2 and expires>now()
+const abandonReading = `-- name: AbandonReading :exec
+insert into discovery_readings(tenant_id,discovery_id,source_id,version,member_id,state,error,finished)
+values($1::uuid,$2::uuid,$3::uuid,$4::int,$5::uuid,'failed','access',now())
+on conflict(tenant_id,discovery_id,source_id,version) do update set state='failed',error='access',lease=null,finished=now()
 `
 
-type CachedSummaryParams struct {
+type AbandonReadingParams struct {
+	TenantID    string
 	DiscoveryID string
-	Digest      string
+	SourceID    string
+	Version     int32
+	MemberID    string
 }
 
-func (q *Queries) CachedSummary(ctx context.Context, arg CachedSummaryParams) (string, error) {
-	row := q.db.QueryRow(ctx, cachedSummary, arg.DiscoveryID, arg.Digest)
-	var column_1 string
-	err := row.Scan(&column_1)
-	return column_1, err
+func (q *Queries) AbandonReading(ctx context.Context, arg AbandonReadingParams) error {
+	_, err := q.db.Exec(ctx, abandonReading,
+		arg.TenantID,
+		arg.DiscoveryID,
+		arg.SourceID,
+		arg.Version,
+		arg.MemberID,
+	)
+	return err
 }
 
-const confirmedNotes = `-- name: ConfirmedNotes :many
-select x.kind::text as kind, x.content::jsonb as content from (
- select 'topic' as kind, jsonb_build_object('title',title,'body',known) as content, position as rank, id from discovery_topics
- where discovery_id=$1::uuid and state='clear' and known<>''
- union all
- select 'candidate', content, 1000, id from (select distinct on(id) id,content from discovery_notes where discovery_id=$1::uuid and kind='candidate' order by id,version desc) c
- where c.content->>'confirmed'='true') x order by x.rank,x.id limit 18
+const addUse = `-- name: AddUse :exec
+insert into discovery_uses(discovery_id,member_id,kind,cost,tokens) values($1::uuid,app_member(),$2,$3::float8::numeric,$4::bigint)
 `
 
-type ConfirmedNotesRow struct {
-	Kind    string
-	Content []byte
+type AddUseParams struct {
+	DiscoveryID string
+	Kind        string
+	Cost        float64
+	Tokens      int64
 }
 
-func (q *Queries) ConfirmedNotes(ctx context.Context, discoveryID string) ([]ConfirmedNotesRow, error) {
-	rows, err := q.db.Query(ctx, confirmedNotes, discoveryID)
+func (q *Queries) AddUse(ctx context.Context, arg AddUseParams) error {
+	_, err := q.db.Exec(ctx, addUse,
+		arg.DiscoveryID,
+		arg.Kind,
+		arg.Cost,
+		arg.Tokens,
+	)
+	return err
+}
+
+const askReading = `-- name: AskReading :execrows
+insert into discovery_readings(discovery_id,source_id,version,member_id) values($1::uuid,$2::uuid,$3::int,app_member())
+on conflict(tenant_id,discovery_id,source_id,version) do update set state='asked',member_id=app_member(),error='',tries=0,lease=null,asked=now(),finished=null
+where discovery_readings.state in ('failed','done')
+`
+
+type AskReadingParams struct {
+	DiscoveryID string
+	SourceID    string
+	Version     int32
+}
+
+func (q *Queries) AskReading(ctx context.Context, arg AskReadingParams) (int64, error) {
+	result, err := q.db.Exec(ctx, askReading, arg.DiscoveryID, arg.SourceID, arg.Version)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const assistantState = `-- name: AssistantState :one
+select (d.reader_id is not null)::boolean as reading, coalesce(m.display_name,'')::text as reader, d.ai_limit::float8 as spend_limit,
+ coalesce((select sum(u.cost) from discovery_uses u where u.discovery_id=d.id and u.at>=date_trunc('month',now())),0)::float8 as spent
+from discoveries d left join members m on m.tenant_id=d.tenant_id and m.id=d.reader_id where d.id=$1::uuid
+`
+
+type AssistantStateRow struct {
+	Reading    bool
+	Reader     string
+	SpendLimit float64
+	Spent      float64
+}
+
+func (q *Queries) AssistantState(ctx context.Context, id string) (AssistantStateRow, error) {
+	row := q.db.QueryRow(ctx, assistantState, id)
+	var i AssistantStateRow
+	err := row.Scan(
+		&i.Reading,
+		&i.Reader,
+		&i.SpendLimit,
+		&i.Spent,
+	)
+	return i, err
+}
+
+const claimReading = `-- name: ClaimReading :execrows
+insert into discovery_readings(discovery_id,source_id,version,member_id,state,tries,lease)
+values($1::uuid,$2::uuid,$3::int,app_member(),'running',1,now()+interval '15 min')
+on conflict(tenant_id,discovery_id,source_id,version) do update set state='running',tries=discovery_readings.tries+1,lease=now()+interval '15 min'
+where discovery_readings.state='asked' or discovery_readings.state='running' and discovery_readings.lease<now()
+`
+
+type ClaimReadingParams struct {
+	DiscoveryID string
+	SourceID    string
+	Version     int32
+}
+
+func (q *Queries) ClaimReading(ctx context.Context, arg ClaimReadingParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimReading, arg.DiscoveryID, arg.SourceID, arg.Version)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const dueReadings = `-- name: DueReadings :many
+select x.tenant_id::text as tenant_id, x.discovery_id::text as discovery_id, x.source_id::text as source_id, x.version, x.member_id::text as member_id, x.tries from (
+ select r.tenant_id, r.discovery_id, r.source_id, r.version, r.member_id, r.tries, r.asked as since from discovery_readings r
+ where r.state='asked' or r.state='running' and r.lease<now() and r.tries<3
+ union all
+ select d.tenant_id, d.id, s.id, s.version, d.reader_id, 0, s.added from discoveries d
+ join lateral (select distinct on(v.id) v.id, v.version, v.private, v.added, v.body, v.kind from discovery_sources v
+  where v.tenant_id=d.tenant_id and v.discovery_id=d.id order by v.id, v.version desc) s on not s.private and s.kind<>'code' and length(btrim(s.body))>=60 and s.added<now()-case when s.kind in('note','interview') then interval '2 min' else interval '0' end
+ where d.reader_id is not null and not d.archived
+ and not exists(select from discovery_readings r where r.tenant_id=d.tenant_id and r.discovery_id=d.id and r.source_id=s.id and r.version=s.version)) x
+join members m on m.tenant_id=x.tenant_id and m.id=x.member_id and m.status='active'
+join ai_settings a on a.tenant_id=x.tenant_id and a.enabled
+order by x.since limit $1::int
+`
+
+type DueReadingsRow struct {
+	TenantID    string
+	DiscoveryID string
+	SourceID    string
+	Version     int32
+	MemberID    string
+	Tries       int32
+}
+
+func (q *Queries) DueReadings(ctx context.Context, maxRows int32) ([]DueReadingsRow, error) {
+	rows, err := q.db.Query(ctx, dueReadings, maxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ConfirmedNotesRow{}
+	items := []DueReadingsRow{}
 	for rows.Next() {
-		var i ConfirmedNotesRow
-		if err := rows.Scan(&i.Kind, &i.Content); err != nil {
+		var i DueReadingsRow
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.DiscoveryID,
+			&i.SourceID,
+			&i.Version,
+			&i.MemberID,
+			&i.Tries,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -59,12 +175,27 @@ func (q *Queries) ConfirmedNotes(ctx context.Context, discoveryID string) ([]Con
 	return items, nil
 }
 
-const deleteExpiredSummaries = `-- name: DeleteExpiredSummaries :exec
-delete from discovery_summaries where expires<now() and member_id=app_member()
+const finishReading = `-- name: FinishReading :exec
+update discovery_readings set state=$1,error=$2,lease=null,finished=case when $1='asked' then null else now() end
+where discovery_id=$3::uuid and source_id=$4::uuid and version=$5::int and state='running'
 `
 
-func (q *Queries) DeleteExpiredSummaries(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, deleteExpiredSummaries)
+type FinishReadingParams struct {
+	State       string
+	Error       string
+	DiscoveryID string
+	SourceID    string
+	Version     int32
+}
+
+func (q *Queries) FinishReading(ctx context.Context, arg FinishReadingParams) error {
+	_, err := q.db.Exec(ctx, finishReading,
+		arg.State,
+		arg.Error,
+		arg.DiscoveryID,
+		arg.SourceID,
+		arg.Version,
+	)
 	return err
 }
 
@@ -82,19 +213,47 @@ func (q *Queries) GithubRepositoryIsUnique(ctx context.Context, repo string) (bo
 	return column_1, err
 }
 
-const insertSummary = `-- name: InsertSummary :exec
-insert into discovery_summaries(discovery_id,member_id,digest,result)values($1::uuid,app_member(),$2,jsonb_build_object('summary',$3::text)) on conflict do nothing
+const readings = `-- name: Readings :many
+select distinct on(r.source_id) r.source_id::text as source_id, r.version, r.state, r.error,
+ (select count(*) from discovery_suggestions g where g.discovery_id=r.discovery_id and g.source_id=r.source_id and g.state='new')::int as pending,
+ (select count(*) from discovery_suggestions g where g.discovery_id=r.discovery_id and g.source_id=r.source_id)::int as total
+from discovery_readings r where r.discovery_id=$1::uuid order by r.source_id, r.version desc
 `
 
-type InsertSummaryParams struct {
-	DiscoveryID string
-	Digest      string
-	Summary     string
+type ReadingsRow struct {
+	SourceID string
+	Version  int32
+	State    string
+	Error    string
+	Pending  int32
+	Total    int32
 }
 
-func (q *Queries) InsertSummary(ctx context.Context, arg InsertSummaryParams) error {
-	_, err := q.db.Exec(ctx, insertSummary, arg.DiscoveryID, arg.Digest, arg.Summary)
-	return err
+func (q *Queries) Readings(ctx context.Context, discoveryID string) ([]ReadingsRow, error) {
+	rows, err := q.db.Query(ctx, readings, discoveryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReadingsRow{}
+	for rows.Next() {
+		var i ReadingsRow
+		if err := rows.Scan(
+			&i.SourceID,
+			&i.Version,
+			&i.State,
+			&i.Error,
+			&i.Pending,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const relatedVisions = `-- name: RelatedVisions :many
@@ -149,8 +308,37 @@ func (q *Queries) RelatedVisions(ctx context.Context, arg RelatedVisionsParams) 
 	return items, nil
 }
 
+const setReader = `-- name: SetReader :exec
+update discoveries set reader_id=case when $1::boolean then app_member() end where id=$2::uuid
+`
+
+type SetReaderParams struct {
+	Reading bool
+	ID      string
+}
+
+func (q *Queries) SetReader(ctx context.Context, arg SetReaderParams) error {
+	_, err := q.db.Exec(ctx, setReader, arg.Reading, arg.ID)
+	return err
+}
+
+const setSpendLimit = `-- name: SetSpendLimit :exec
+update discoveries set ai_limit=$1::float8::numeric where id=$2::uuid
+`
+
+type SetSpendLimitParams struct {
+	SpendLimit float64
+	ID         string
+}
+
+func (q *Queries) SetSpendLimit(ctx context.Context, arg SetSpendLimitParams) error {
+	_, err := q.db.Exec(ctx, setSpendLimit, arg.SpendLimit, arg.ID)
+	return err
+}
+
 const sourceForAssistant = `-- name: SourceForAssistant :one
-select version::text as version,title,body,private from discovery_sources where discovery_id=$1::uuid and id=$2::uuid order by version desc limit 1
+select version, title, kind, body, private, (author_id=app_member())::boolean as mine from discovery_sources
+where discovery_id=$1::uuid and id=$2::uuid order by version desc limit 1
 `
 
 type SourceForAssistantParams struct {
@@ -159,10 +347,12 @@ type SourceForAssistantParams struct {
 }
 
 type SourceForAssistantRow struct {
-	Version string
+	Version int32
 	Title   string
+	Kind    string
 	Body    string
 	Private bool
+	Mine    bool
 }
 
 func (q *Queries) SourceForAssistant(ctx context.Context, arg SourceForAssistantParams) (SourceForAssistantRow, error) {
@@ -171,8 +361,71 @@ func (q *Queries) SourceForAssistant(ctx context.Context, arg SourceForAssistant
 	err := row.Scan(
 		&i.Version,
 		&i.Title,
+		&i.Kind,
 		&i.Body,
 		&i.Private,
+		&i.Mine,
 	)
 	return i, err
+}
+
+const sourcesForAssistant = `-- name: SourcesForAssistant :many
+select distinct on(s.id) s.id::text as id, s.version, s.title, s.kind, s.body, s.private, s.added as at,
+ m.held_at, coalesce(m.people,'')::text as people, coalesce(m.area,'')::text as area, coalesce(m.topic_id::text,'')::text as topic_id, coalesce(m.meeting_id::text,'')::text as meeting_id
+from discovery_sources s left join discovery_materials m on m.discovery_id=s.discovery_id and m.source_id=s.id
+where s.discovery_id=$1::uuid and s.body<>'' and (not s.private or $2::boolean and s.author_id=app_member())
+order by s.id, s.version desc
+`
+
+type SourcesForAssistantParams struct {
+	DiscoveryID string
+	OwnNotes    bool
+}
+
+type SourcesForAssistantRow struct {
+	ID        string
+	Version   int32
+	Title     string
+	Kind      string
+	Body      string
+	Private   bool
+	At        time.Time
+	HeldAt    pgtype.Timestamptz
+	People    string
+	Area      string
+	TopicID   string
+	MeetingID string
+}
+
+func (q *Queries) SourcesForAssistant(ctx context.Context, arg SourcesForAssistantParams) ([]SourcesForAssistantRow, error) {
+	rows, err := q.db.Query(ctx, sourcesForAssistant, arg.DiscoveryID, arg.OwnNotes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SourcesForAssistantRow{}
+	for rows.Next() {
+		var i SourcesForAssistantRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Version,
+			&i.Title,
+			&i.Kind,
+			&i.Body,
+			&i.Private,
+			&i.At,
+			&i.HeldAt,
+			&i.People,
+			&i.Area,
+			&i.TopicID,
+			&i.MeetingID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

@@ -4,7 +4,6 @@ package itest
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"net/http/httptest"
 	"os"
@@ -98,7 +97,7 @@ func TestDiscoveryIsolationAndPublication(t *testing.T) {
 	post(owner, url, 8, "revoke", map[string]any{"member": reader.member, "reason": "Prova di revoca"}, 200)
 	reader.do("GET", url, nil, 404)
 	reader.do("GET", url+"/history/"+pub, nil, 404)
-	post(reader, url+"/assist", 9, "ask", map[string]any{"consent": true, "selected": []string{pub + ":1"}}, 404)
+	reader.do("POST", url+"/assist", map[string]any{"tenant": e.tenantID, "action": "ask", "consent": true, "text": "Che cosa dice il verbale?"}, 404)
 	post(a, url, 0, "override", map[string]any{"text": "Verifica accessi su richiesta del titolare"}, 200)
 	a.do("GET", url+"/history/"+source, nil, 200)
 	post(a, url, 9, "end_override", nil, 200)
@@ -247,8 +246,7 @@ func TestDiscoveryContextRevocation(t *testing.T) {
 	admin := login(t, e.srv.URL, "admin@"+e.slug+".test", testPassword)
 	reader := e.member("editor", tenant.MemberInput{Roles: []string{"editor"}})
 	admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]bool{"discovery": true}}, 200)
-	provider := admin.do("POST", "/api/v1/ai/providers", map[string]any{"kind": "fake", "name": "Context test"}, 201)
-	admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": provider["id"], "model": "fake-deep"}}, 200)
+	turnOnDiscoveryModel(admin)
 	const path = "/api/v1/discovery"
 	post := func(u *user, url string, rev int, action string, body map[string]any, status int) map[string]any {
 		body["action"] = action
@@ -264,25 +262,19 @@ func TestDiscoveryContextRevocation(t *testing.T) {
 		post(admin, url, 1, "invite", map[string]any{"member": reader.member, "access": "read", "reason": "Prova di accesso"}, 200)
 	}
 	grant(one)
-	preview := func() map[string]any {
-		return post(reader, one+"/assist", 2, "explore", map[string]any{"kind": "auto", "private": true}, 200)
-	}
-	if strings.Contains(fmt.Sprint(preview()), "accordi") {
+	post(admin, one, 1, "topic", map[string]any{"notebook": map[string]any{"topic": map[string]any{"title": "Come si emette"}}}, 200)
+	look := func() string { return askedWithCompany(t, reader, one, e.tenantID, "Come funziona la fatturazione?") }
+	if strings.Contains(look(), "accordi") {
 		t.Fatal("uninvited discovery")
 	}
 	grant(two)
 	post(admin, two, 2, "source", map[string]any{"kind": "note", "private": true, "title": "Hidden", "text": "fatturazione SEGRETO"}, 200)
 	post(admin, two, 2, "topic", map[string]any{"notebook": map[string]any{"topic": map[string]any{"title": "Accordi", "known": "CONFERMATO", "state": "clear"}}}, 200)
-	snapshot := preview()
-	if out := fmt.Sprint(snapshot); !strings.Contains(out, "CONFERMATO") || strings.Contains(out, "SEGRETO") {
+	if out := look(); !strings.Contains(out, "CONFERMATO") || strings.Contains(out, "SEGRETO") {
 		t.Fatal(out)
 	}
-	run := map[string]any{"kind": "auto", "private": true, "consent": true, "mapping": map[string]string{"snapshot": snapshot["snapshot"].(string)}}
-	post(reader, one+"/assist", 2, "vision", run, 200)
-	post(reader, one+"/assist", 2, "explore", map[string]any{"kind": "auto", "private": true, "mapping": map[string]string{"repo": "@auto"}}, 403)
 	post(admin, two, 3, "revoke", map[string]any{"member": reader.member, "reason": "Prova di revoca"}, 200)
-	post(reader, one+"/assist", 2, "vision", run, 409)
-	if out := fmt.Sprint(preview()); strings.Contains(out, "accordi") || strings.Contains(out, "CONFERMATO") {
+	if out := look(); strings.Contains(out, "accordi") || strings.Contains(out, "CONFERMATO") {
 		t.Fatal(out)
 	}
 
@@ -290,25 +282,19 @@ func TestDiscoveryContextRevocation(t *testing.T) {
 	request := admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Fatturazione pagamenti", "sponsor_id": sponsor.member}, 201)
 	url := "/api/v1/elements/" + request["id"].(string)
 	admin.do("POST", url+"/transitions", map[string]any{"to": "Inviata"}, 200)
-	before := preview()
-	if !strings.Contains(fmt.Sprint(before), "Fatturazione pagamenti") {
-		t.Fatal("missing visible demand", before)
+	if out := look(); !strings.Contains(out, "Fatturazione pagamenti") {
+		t.Fatal("missing visible demand", out)
 	}
-	run["mapping"] = map[string]string{"snapshot": before["snapshot"].(string)}
 	admin.do("PUT", url+"/confidential", map[string]any{"on": true, "members": []string{admin.member}}, 200)
-	post(reader, one+"/assist", 2, "vision", run, 409)
-	if strings.Contains(fmt.Sprint(preview()), "Fatturazione pagamenti") {
+	if strings.Contains(look(), "Fatturazione pagamenti") {
 		t.Fatal("restricted demand disclosed")
 	}
 
-	// Ciò che è chiaro in un'altra Discovery entra solo se tutte le persone di questo la possono già leggere.
+	// Ciò che è chiaro in un'altra Discovery entra solo se tutte le persone di questa la possono già leggere.
 	rev := func(url string) int {
 		return int(admin.do("GET", url, nil, 200)["space"].(map[string]any)["rev"].(float64))
 	}
 	post(admin, two, rev(two), "invite", map[string]any{"member": reader.member, "access": "read", "reason": "Prova di accesso"}, 200)
-	look := func() string {
-		return fmt.Sprint(post(reader, one+"/assist", rev(one), "explore", map[string]any{"kind": "auto", "private": true}, 200))
-	}
 	if !strings.Contains(look(), "CONFERMATO") {
 		t.Fatal("la Vision condivisa da tutti non entra nel contesto")
 	}
@@ -323,8 +309,7 @@ func TestDiscoveryWithoutCatalogCode(t *testing.T) {
 	e := newTracEnv(t)
 	admin := e.admin
 	admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]bool{"discovery": true, "architecture": true}}, 200)
-	provider := admin.do("POST", "/api/v1/ai/providers", map[string]any{"kind": "fake", "name": "Catalog test"}, 201)
-	admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": provider["id"], "model": "fake-deep"}}, 200)
+	turnOnDiscoveryModel(admin)
 	const title = "Fatturazione elettronica"
 	project := admin.do("POST", "/api/v1/projects", map[string]any{"title": title, "template": "mixed", "no_phases": true}, 201)
 	// Riproduciamo anche un progetto storico senza riferimento leggibile.
@@ -334,11 +319,8 @@ func TestDiscoveryWithoutCatalogCode(t *testing.T) {
 	app := admin.do("POST", "/api/v1/architecture/applications", map[string]any{"name": title}, 201)
 	const path = "/api/v1/discovery"
 	space := admin.do("POST", path, map[string]any{"tenant": e.tenantID, "rev": 0, "action": "create", "title": title, "text": title}, 200)
-	preview := admin.do("POST", path+"/"+space["id"].(string)+"/assist", map[string]any{
-		"tenant": e.tenantID, "rev": 1, "action": "explore", "kind": "auto", "private": true,
-	}, 200)
-	apps := cList(cObj(preview["evidence"])["applications"])
-	if len(apps) != 1 || cObj(apps[0])["code"] != app["key"] || cObj(apps[0])["app"] != title || preview["snapshot"] == nil {
-		t.Fatal("manca il riscontro dal catalogo")
+	out := askedWithCompany(t, admin, path+"/"+space["id"].(string), e.tenantID, "Che cosa sappiamo della fatturazione elettronica?")
+	if !strings.Contains(out, "Applicazione del catalogo: "+app["key"].(string)+" "+title) {
+		t.Fatal("manca il riscontro dal catalogo", out)
 	}
 }

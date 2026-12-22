@@ -514,19 +514,7 @@ func (c *Client) download(ctx context.Context, full string, max int64) ([]byte, 
 	if err != nil {
 		return nil, err
 	}
-	// L'allegato risponde con un redirect a un URL già firmato: lì il token non va mai
-	// (GitHub e gli storage rifiutano due autenticazioni, e il token non deve uscire),
-	// anche quando l'URL è sullo stesso host, come su GitHub Enterprise Server.
-	dl := *c.o.HTTP
-	base := c.o.HTTP.CheckRedirect
-	dl.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		req.Header.Del("Authorization")
-		if base != nil {
-			return base(req, via)
-		}
-		return nil
-	}
-	resp, err := c.sendWith(ctx, &dl, http.MethodGet, full, auth, "application/octet-stream")
+	resp, err := c.sendWith(ctx, c.signedDownloads(), http.MethodGet, full, auth, "application/octet-stream")
 	if err != nil {
 		return nil, err
 	}
@@ -539,4 +527,20 @@ func (c *Client) download(ctx context.Context, full string, max int64) ([]byte, 
 		return nil, fmt.Errorf("allegato più grande del limite (%d MB)", max>>20)
 	}
 	return b, nil
+}
+
+// signedDownloads è il client per allegati e archivi: rispondono con un redirect a un URL già firmato, e lì il token
+// non va mai (GitHub e gli storage rifiutano due autenticazioni, e il token non deve uscire), anche quando l'URL è
+// sullo stesso host, come su GitHub Enterprise Server.
+func (c *Client) signedDownloads() *http.Client {
+	dl := *c.o.HTTP
+	base := c.o.HTTP.CheckRedirect
+	dl.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		req.Header.Del("Authorization")
+		if base != nil {
+			return base(req, via)
+		}
+		return nil
+	}
+	return &dl
 }
