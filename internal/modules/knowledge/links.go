@@ -87,7 +87,7 @@ func (s *Service) Unlink(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	return s.GetPage(ctx, tx, actor, el.ID)
 }
 
-// Document è una pagina collegata a un elemento.
+// ProofPoint è una revisione di un documento controllato che fa da prova, con la data e se segnala una decisione o una modifica.
 type ProofPoint struct {
 	Revision int       `json:"revision"`
 	At       time.Time `json:"at"`

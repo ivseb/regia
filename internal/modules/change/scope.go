@@ -55,7 +55,7 @@ func beginScope(ctx context.Context, tx pgx.Tx, id, member string) error {
 	return changemgmtsql.New(tx).BeginScope(ctx, changemgmtsql.BeginScopeParams{ID: id, Member: member})
 }
 
-// Il controllo vale per ciascuna firma, anche prima del quorum.
+// guardScope rifiuta la firma se il perimetro è cambiato dopo l'invio dell'autorizzazione. Il controllo vale per ciascuna firma, anche prima del quorum.
 func guardScope(ctx context.Context, tx pgx.Tx, element, stage string) error {
 	if stage != PhaseInAuthorization || element == "" {
 		return nil
@@ -70,7 +70,7 @@ func guardScope(ctx context.Context, tx pgx.Tx, element, stage string) error {
 	return nil
 }
 
-// La proiezione degli id usa sempre i diritti di oggi, anche per la storia.
+// scope compone il perimetro del change con la storia delle revisioni. La proiezione degli id usa sempre i diritti di oggi, anche per la storia.
 func (s *Service) scope(ctx context.Context, tx pgx.Tx, a engine.Actor, el *engine.Element, id string) (*Scope, error) {
 	v := &Scope{History: []ScopeRevision{}, Targets: []ScopeTarget{}}
 	rows, err := changemgmtsql.New(tx).ScopeVersions(ctx, id)

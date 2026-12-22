@@ -66,7 +66,7 @@ const (
 	// FieldCriteria: criteri di accettazione della story (campo di sistema, testo in Markdown).
 	FieldCriteria = "criteri_accettazione"
 
-	// PermWrite: gestire spazi e sprint (oltre a tenant.admin e ai referenti).
+	// permArch è il permesso di gestire team e spazi (oltre a tenant.admin e ai referenti dello spazio).
 	permArch = "architecture.write"
 )
 

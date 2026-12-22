@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-// LoadOptions descrive una misura di carico.
+// profileRole dà il ruolo del profilo i-esimo, a rotazione, così il carico si distribuisce tra i ruoli.
 func profileRole(i int) string {
 	return []string{"editor", "viewer", "portfolio_manager", "architect"}[i%4]
 }

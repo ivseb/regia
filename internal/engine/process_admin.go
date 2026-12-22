@@ -447,7 +447,7 @@ func (s *Service) DiscardDraft(ctx context.Context, tx pgx.Tx, actor Actor, ref 
 	return auditProcess(ctx, tx, actor, "process.draft.discard", id, nil)
 }
 
-// CheckCondition analizza una condizione e, se c'è un elemento, la valuta sui suoi fatti.
+// ConditionCheck è l'esito di CheckCondition: se la condizione è valida, le chiavi dei fatti che usa e, con un elemento, il risultato sui suoi fatti.
 type ConditionCheck struct {
 	OK     bool     `json:"ok"`
 	Error  string   `json:"error,omitempty"`

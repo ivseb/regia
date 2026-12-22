@@ -136,7 +136,7 @@ func thinkingHeadroom(maxTokens int, deep bool) int {
 	return min(maxTokens+extra, ceiling)
 }
 
-// Stop: perché il modello si è fermato.
+// Valori di Response.Stop: perché il modello si è fermato.
 const (
 	StopEnd       = "end"
 	StopToolUse   = "tool_use"

@@ -62,7 +62,7 @@ const (
 	// in cui si trova la richiesta.
 	ActionSync = "sync_reviews" // su un impatto nuovo: riapplica le regole open_review della fase della richiesta
 	// ActionStage è l'azione di processo che porta la valutazione da uno stadio all'altro (compile, submitted,
-	// exam, clarification, concluded, cancelled).
+	// exam, clarification, cancelled); la conclusione non passa da qui.
 	ActionStage = "review_stage" // sulla valutazione: compile, submitted, exam, clarification, cancelled
 )
 

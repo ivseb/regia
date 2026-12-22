@@ -172,7 +172,7 @@ func (d *Definition) validate() []Problem {
 	return ps
 }
 
-// ErrInvalidDefinition accompagna i problemi di validazione.
+// InvalidDefinition accompagna i problemi di validazione.
 type InvalidDefinition struct{ Problems []Problem }
 
 // Error riassume l'errore con il primo problema di validazione (percorso e messaggio); l'elenco completo è in
