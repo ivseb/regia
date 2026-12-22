@@ -56,8 +56,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 	if g.req != nil {
 		reqID = g.req.ID
 	}
-	h := sha256.Sum256([]byte(strings.Join([]string{g.AppID, strings.Join(g.svcIDs, ","), g.in.Digest, g.overrideScope, g.env, g.in.Version, g.in.Commit, plan.NormChange(g.in.Change), reqID, out.Result, out.RawResult, string(reasons)}, "\x00")))
-	digest := hex.EncodeToString(h[:])
+	digest := decisionDigest(g, out, reqID, reasons)
 	gq := gatesql.New(tx)
 	existing, err := gq.RecentDecision(ctx, gatesql.RecentDecisionParams{ApplicationElementID: g.AppID, Digest: digest})
 	if err == nil {
@@ -83,21 +82,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 		return nil, err
 	}
 	out.DecisionID = id
-	payload := GateDecisionActivity{Environment: g.env, Result: out.Result, RawResult: out.RawResult, Version: g.in.Version, Decision: id, Mode: out.Mode}
-	if out.Overridden {
-		payload.Override = out.Override.ID
-	}
-	for _, el := range []string{g.AppID, reqID} {
-		if el == "" {
-			continue
-		}
-		if err := engine.AddActivity(ctx, tx, el, actor.MemberID, "gate", out.Result, payload, nil); err != nil {
-			return nil, err
-		}
-	}
-	auditPayload := GateDecisionAudit{Application: g.AppID, Request: reqID, Environment: g.env, Version: g.in.Version, Commit: g.in.Commit,
-		Change: g.in.Change, Result: out.Result, RawResult: out.RawResult, Mode: out.Mode, Overridden: out.Overridden, Reasons: len(out.Reasons)}
-	if err := gateAuditPayload(ctx, tx, actor, "devsecops.gate", "gate_decision", id, auditPayload); err != nil {
+	if err := s.recordDecisionTrail(ctx, tx, actor, g, out, id, reqID); err != nil {
 		return nil, err
 	}
 	// Una decisione superata davvero (non per override) è un'evidenza dei controlli mappati.
@@ -107,6 +92,34 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 		}
 	}
 	return out, nil
+}
+
+// decisionDigest è l'impronta che fa valere una sola decisione per chiamate identiche.
+func decisionDigest(g *GateCtx, out *GateOutcome, reqID string, reasons []byte) string {
+	h := sha256.Sum256([]byte(strings.Join([]string{g.AppID, strings.Join(g.svcIDs, ","), g.in.Digest, g.overrideScope, g.env, g.in.Version, g.in.Commit, plan.NormChange(g.in.Change), reqID, out.Result, out.RawResult, string(reasons)}, "\x00")))
+	return hex.EncodeToString(h[:])
+}
+
+// recordDecisionTrail scrive la storia dell'applicazione e della richiesta e il registro di audit.
+func (s *Service) recordDecisionTrail(ctx context.Context, tx pgx.Tx, actor engine.Actor, g *GateCtx, out *GateOutcome, id, reqID string) error {
+	payload := GateDecisionActivity{Environment: g.env, Result: out.Result, RawResult: out.RawResult, Version: g.in.Version, Decision: id, Mode: out.Mode}
+	if out.Overridden {
+		payload.Override = out.Override.ID
+	}
+	for _, el := range []string{g.AppID, reqID} {
+		if el == "" {
+			continue
+		}
+		if err := engine.AddActivity(ctx, tx, el, actor.MemberID, "gate", out.Result, payload, nil); err != nil {
+			return err
+		}
+	}
+	auditPayload := GateDecisionAudit{Application: g.AppID, Request: reqID, Environment: g.env, Version: g.in.Version, Commit: g.in.Commit,
+		Change: g.in.Change, Result: out.Result, RawResult: out.RawResult, Mode: out.Mode, Overridden: out.Overridden, Reasons: len(out.Reasons)}
+	if err := gateAuditPayload(ctx, tx, actor, "devsecops.gate", "gate_decision", id, auditPayload); err != nil {
+		return err
+	}
+	return nil
 }
 
 // controlNames dà, per ogni chiave e alias dei controlli della pipeline, il nome leggibile: dalla politica
