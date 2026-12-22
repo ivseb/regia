@@ -26,6 +26,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/collab"
+	"regia/internal/modules/importer/internal/importsql"
 	"regia/internal/platform/db"
 )
 
@@ -166,41 +167,29 @@ type Run struct {
 	NeedsToken bool `json:"needs_token"`
 }
 
-const runColumns = `r.id::text, coalesce(r.source, ''), r.file_name, r.status, r.profile_id::text, p.name, coalesce(r.rows_total, 0),
-	coalesce(r.rows_ok, 0), coalesce(r.rows_error, 0), r.analysis, r.mapping, r.progress, r.report, r.errors, r.space_id::text, sp.key,
-	m.display_name, r.created_at, r.started_at, r.finished_at, r.heartbeat_at`
-
-const runFrom = ` from import_runs r
-	left join import_profiles p on p.tenant_id = r.tenant_id and p.id = r.profile_id
-	left join spaces sp on sp.tenant_id = r.tenant_id and sp.id = r.space_id
-	left join members m on m.tenant_id = r.tenant_id and m.id = r.created_by`
-
-func (s *Service) scanRun(row pgx.CollectableRow, full bool) (Run, error) {
-	var x Run
-	var analysis, mapping, progress, report, errs []byte
-	if err := row.Scan(&x.ID, &x.Source, &x.FileName, &x.Status, &x.ProfileID, &x.Profile, &x.RowsTotal, &x.RowsOK, &x.RowsError,
-		&analysis, &mapping, &progress, &report, &errs, &x.SpaceID, &x.SpaceKey, &x.CreatedBy, &x.CreatedAt, &x.StartedAt,
-		&x.FinishedAt, &x.HeartbeatAt); err != nil {
-		return x, err
-	}
+// scanRun costruisce l'esecuzione dalla riga letta. Con full si includono analisi, mappatura ed errori.
+func (s *Service) scanRun(row importsql.GetImportRunRow, full bool) Run {
+	x := Run{ID: row.ID, Source: row.Source, FileName: row.FileName, Status: row.Status, ProfileID: row.ProfileID, Profile: row.ProfileName,
+		RowsTotal: int(row.RowsTotal), RowsOK: int(row.RowsOk), RowsError: int(row.RowsError), SpaceID: row.SpaceID, SpaceKey: row.SpaceKey,
+		CreatedBy: row.CreatedByName, CreatedAt: row.CreatedAt, StartedAt: row.StartedAt, FinishedAt: row.FinishedAt, HeartbeatAt: row.HeartbeatAt}
 	x.System = sourceSystem[x.Source]
-	_ = json.Unmarshal(progress, &x.Progress)
-	if len(report) > 0 {
+	_ = json.Unmarshal(row.Progress, &x.Progress)
+	if len(row.Report) > 0 {
 		x.Report = &Report{}
-		_ = json.Unmarshal(report, x.Report)
+		_ = json.Unmarshal(row.Report, x.Report)
 	}
 	x.Errors = []RowError{}
 	if full {
-		if len(analysis) > 0 {
+		if len(row.Analysis) > 0 {
 			x.Analysis = &Analysis{}
-			_ = json.Unmarshal(analysis, x.Analysis)
+			_ = json.Unmarshal(row.Analysis, x.Analysis)
 		}
-		if len(mapping) > 0 {
+		if len(row.Mapping) > 0 {
 			x.Mapping = &Mapping{}
-			_ = json.Unmarshal(mapping, x.Mapping)
+			_ = json.Unmarshal(row.Mapping, x.Mapping)
 		}
-		if len(errs) > 0 {
-			_ = json.Unmarshal(errs, &x.Errors)
+		if len(row.Errors) > 0 {
+			_ = json.Unmarshal(row.Errors, &x.Errors)
 		}
 	}
 	if x.Status == "running" && (x.HeartbeatAt == nil || time.Since(*x.HeartbeatAt) > staleAfter) {
@@ -212,7 +201,7 @@ func (s *Service) scanRun(row pgx.CollectableRow, full bool) (Run, error) {
 		s.mu.Unlock()
 		x.NeedsToken = !ok || time.Now().After(c.expires)
 	}
-	return x, nil
+	return x
 }
 
 // Runs elenca le ultime esecuzioni (senza analisi ed errori).
@@ -220,15 +209,15 @@ func (s *Service) Runs(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Ru
 	if err := requireAdmin(actor); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select `+runColumns+runFrom+` where r.target = $1 order by r.created_at desc limit 50`, Target)
+	rows, err := importsql.New(tx).ListImportRuns(ctx, Target)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Run, error) { return s.scanRun(r, false) })
-	if out == nil {
-		out = []Run{}
+	out := make([]Run, len(rows))
+	for i, r := range rows {
+		out[i] = s.scanRun(importsql.GetImportRunRow(r), false)
 	}
-	return out, err
+	return out, nil
 }
 
 // GetRun restituisce un'esecuzione con analisi, mappatura, errori e report.
@@ -243,18 +232,15 @@ func (s *Service) run(ctx context.Context, tx pgx.Tx, id string) (*Run, error) {
 	if !engine.IsUUID(strings.ToLower(id)) {
 		return nil, engine.ErrNotFound
 	}
-	rows, err := tx.Query(ctx, `select `+runColumns+runFrom+` where r.id = $1 and r.target = $2`, strings.ToLower(id), Target)
-	if err != nil {
-		return nil, err
-	}
-	runs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Run, error) { return s.scanRun(r, true) })
-	if err != nil {
-		return nil, err
-	}
-	if len(runs) == 0 {
+	row, err := importsql.New(tx).GetImportRun(ctx, importsql.GetImportRunParams{ID: strings.ToLower(id), Target: Target})
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
-	return &runs[0], nil
+	if err != nil {
+		return nil, err
+	}
+	run := s.scanRun(row, true)
+	return &run, nil
 }
 
 // lockRun blocca la riga dell'esecuzione e ne restituisce stato e sorgente.
@@ -262,12 +248,11 @@ func lockRun(ctx context.Context, tx pgx.Tx, id string) (status, source string, 
 	if !engine.IsUUID(strings.ToLower(id)) {
 		return "", "", nil, engine.ErrNotFound
 	}
-	err = tx.QueryRow(ctx, `select status, coalesce(source, ''), heartbeat_at from import_runs where id = $1 and target = $2 for update`,
-		strings.ToLower(id), Target).Scan(&status, &source, &heartbeat)
+	row, err := importsql.New(tx).LockImportRun(ctx, importsql.LockImportRunParams{ID: strings.ToLower(id), Target: Target})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", "", nil, engine.ErrNotFound
 	}
-	return status, source, heartbeat, err
+	return row.Status, row.Source, row.HeartbeatAt, err
 }
 
 func jsonb(v any) []byte {

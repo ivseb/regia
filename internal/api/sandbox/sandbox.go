@@ -107,12 +107,12 @@ func (s *Server) sandboxEnv(ctx context.Context, tx pgx.Tx, p *auth.Principal, i
 	return env, sandbox.BindTo(ctx, tx, p.TenantID)
 }
 
-func (s *Server) sandboxAudit(ctx context.Context, tx pgx.Tx, env *sandbox.Env, tenantID, action string, p *auth.Principal, ip netip.Addr, payload map[string]any) error {
+func (s *Server) sandboxAudit(ctx context.Context, tx pgx.Tx, env *sandbox.Env, tenantID, action string, p *auth.Principal, ip netip.Addr, payload any) error {
 	if err := sandbox.BindTo(ctx, tx, tenantID); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "sandbox", EntityID: tenantID, Payload: payload,
-		ActorAccountID: p.AccountID, ActorMemberID: env.Member[tenantID], IP: ip})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "sandbox", EntityID: tenantID,
+		ActorAccountID: p.AccountID, ActorMemberID: env.Member[tenantID], IP: ip}, payload)
 }
 
 type sandboxState struct {
@@ -153,9 +153,7 @@ func (s *Server) sandboxState(w http.ResponseWriter, r *http.Request, p *auth.Pr
 }
 
 func (s *Server) sandboxCreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Sample bool `json:"sample"`
-	}
+	var in createInput
 	if r.ContentLength != 0 && !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -221,11 +219,11 @@ func (s *Server) sandboxCreate(w http.ResponseWriter, r *http.Request, p *auth.P
 			return err
 		}
 		env := &sandbox.Env{Member: map[string]string{p.TenantID: p.MemberID, created.TenantID: created.AdminMemberID}}
-		pl := map[string]any{"sandbox_tenant_id": created.TenantID, "sample": in.Sample, "objects": len(snap)}
-		if err := s.sandboxAudit(ctx, tx, env, created.TenantID, "sandbox.create", p, ip, map[string]any{"main_tenant_id": p.TenantID, "sample": in.Sample}); err != nil {
+		if err := s.sandboxAudit(ctx, tx, env, created.TenantID, "sandbox.create", p, ip, createSandboxAudit{MainTenantID: p.TenantID, Sample: in.Sample}); err != nil {
 			return err
 		}
-		return s.sandboxAudit(ctx, tx, env, p.TenantID, "sandbox.create", p, ip, pl)
+		return s.sandboxAudit(ctx, tx, env, p.TenantID, "sandbox.create", p, ip,
+			createMainAudit{SandboxTenantID: created.TenantID, Sample: in.Sample, Objects: len(snap)})
 	})
 	if err != nil {
 		// Si toglie il tenant appena creato: senza collegamento non servirebbe a niente.
@@ -233,7 +231,7 @@ func (s *Server) sandboxCreate(w http.ResponseWriter, r *http.Request, p *auth.P
 		s.Internal(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"tenant_id": created.TenantID, "slug": base + "-prova"})
+	shared.WriteJSON(w, http.StatusCreated, createdResponse{TenantID: created.TenantID, Slug: base + "-prova"})
 }
 
 func baselineOf(snap sandbox.Snap) map[string]string {
@@ -247,7 +245,7 @@ func baselineOf(snap sandbox.Snap) map[string]string {
 func (s *Server) sandboxRecreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ctx := r.Context()
 	ip := shared.ClientIP(r)
-	var out map[string]any
+	var out recreatedResponse
 	err := s.DB.InTenant(ctx, p.TenantID, dbRW, func(tx pgx.Tx) error {
 		env, err := s.sandboxEnv(ctx, tx, p, ip)
 		if err != nil {
@@ -272,14 +270,13 @@ func (s *Server) sandboxRecreate(w http.ResponseWriter, r *http.Request, p *auth
 		if err := sandbox.TouchRefreshed(ctx, tx); err != nil {
 			return err
 		}
-		pl := map[string]any{"sandbox_tenant_id": env.SbxID, "objects": len(snap)}
-		if err := s.sandboxAudit(ctx, tx, env, env.SbxID, "sandbox.recreate", p, ip, map[string]any{"main_tenant_id": env.MainID}); err != nil {
+		if err := s.sandboxAudit(ctx, tx, env, env.SbxID, "sandbox.recreate", p, ip, recreateSandboxAudit{MainTenantID: env.MainID}); err != nil {
 			return err
 		}
-		if err := s.sandboxAudit(ctx, tx, env, env.MainID, "sandbox.recreate", p, ip, pl); err != nil {
+		if err := s.sandboxAudit(ctx, tx, env, env.MainID, "sandbox.recreate", p, ip, recreateMainAudit{SandboxTenantID: env.SbxID, Objects: len(snap)}); err != nil {
 			return err
 		}
-		out = map[string]any{"objects": len(snap)}
+		out = recreatedResponse{Objects: len(snap)}
 		return sandbox.BindTo(ctx, tx, p.TenantID)
 	})
 	if errors.Is(err, sandbox.ErrPublishedScorecard) {
@@ -352,9 +349,7 @@ type sandboxPick struct {
 }
 
 func (s *Server) sandboxPromote(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Items []sandboxPick `json:"items"`
-	}
+	var in promoteInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -418,10 +413,10 @@ func (s *Server) sandboxPromote(w http.ResponseWriter, r *http.Request, p *auth.
 		if err := sandbox.SetBaseline(ctx, tx, base); err != nil {
 			return err
 		}
-		list := make([]map[string]string, 0, len(promoted))
+		list := make([]promotedItem, 0, len(promoted))
 		summary := map[string]int{}
 		for _, it := range promoted {
-			list = append(list, map[string]string{"kind": it.Kind, "key": it.Key, "name": it.Name, "change": it.Change})
+			list = append(list, promotedItem{Kind: it.Kind, Key: it.Key, Name: it.Name, Change: it.Change})
 			summary[it.Change]++
 		}
 		if err := sandbox.BindTo(ctx, tx, env.MainID); err != nil {
@@ -431,10 +426,10 @@ func (s *Server) sandboxPromote(w http.ResponseWriter, r *http.Request, p *auth.
 		if err := sandbox.InsertPromotion(ctx, tx, env.SbxID, env.Member[env.MainID], raw, summary); err != nil {
 			return err
 		}
-		if err := s.sandboxAudit(ctx, tx, env, env.MainID, "sandbox.promote", p, ip, map[string]any{"sandbox_tenant_id": env.SbxID, "items": list}); err != nil {
+		if err := s.sandboxAudit(ctx, tx, env, env.MainID, "sandbox.promote", p, ip, promoteMainAudit{SandboxTenantID: env.SbxID, Items: list}); err != nil {
 			return err
 		}
-		if err := s.sandboxAudit(ctx, tx, env, env.SbxID, "sandbox.promote", p, ip, map[string]any{"main_tenant_id": env.MainID, "items": list}); err != nil {
+		if err := s.sandboxAudit(ctx, tx, env, env.SbxID, "sandbox.promote", p, ip, promoteSandboxAudit{MainTenantID: env.MainID, Items: list}); err != nil {
 			return err
 		}
 		return sandbox.BindTo(ctx, tx, p.TenantID)
@@ -443,11 +438,11 @@ func (s *Server) sandboxPromote(w http.ResponseWriter, r *http.Request, p *auth.
 		s.EngineError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"promoted": promoted})
+	shared.WriteJSON(w, http.StatusOK, promoteResponse{Promoted: promoted})
 }
 
 func (s *Server) sandboxHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*historyResponse, error) {
 		ctx := r.Context()
 		env, err := s.sandboxEnv(ctx, tx, p, shared.ClientIP(r))
 		if err != nil {
@@ -460,6 +455,6 @@ func (s *Server) sandboxHistory(w http.ResponseWriter, r *http.Request, p *auth.
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"items": items}, sandbox.BindTo(ctx, tx, p.TenantID)
+		return &historyResponse{Items: items}, sandbox.BindTo(ctx, tx, p.TenantID)
 	})
 }

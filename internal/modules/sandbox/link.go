@@ -2,6 +2,7 @@ package sandbox
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"regia/internal/engine"
+	"regia/internal/modules/sandbox/internal/sandboxsql"
 	"regia/internal/platform/rbac"
 )
 
@@ -38,16 +40,23 @@ type Link struct {
 
 // ReadLink legge il collegamento del tenant corrente; nil se non ce n'è.
 func ReadLink(ctx context.Context, tx pgx.Tx) (*Link, error) {
-	l := &Link{}
-	err := tx.QueryRow(ctx, `select role, linked_tenant_id, with_sample, created_at, refreshed_at, baseline from sandbox_links`).
-		Scan(&l.Role, &l.Linked, &l.WithSample, &l.CreatedAt, &l.RefreshedAt, &l.Baseline)
+	row, err := sandboxsql.New(tx).GetSandboxLink(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	l := &Link{Role: row.Role, Linked: row.LinkedTenantID, WithSample: row.WithSample, CreatedAt: row.CreatedAt, RefreshedAt: row.RefreshedAt}
+	if len(row.Baseline) > 0 {
+		if err := json.Unmarshal(row.Baseline, &l.Baseline); err != nil {
+			return nil, err
+		}
 	}
 	if l.Baseline == nil {
 		l.Baseline = map[string]string{}
 	}
-	return l, err
+	return l, nil
 }
 
 // PermsIn legge i permessi di un membro in un tenant (come auth.loadTenant).
@@ -55,13 +64,7 @@ func PermsIn(ctx context.Context, tx pgx.Tx, tenantID, memberID string) ([]strin
 	if err := BindTo(ctx, tx, tenantID); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select distinct unnest(r.permissions) from role_assignments ra
-		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1)`, memberID)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return sandboxsql.New(tx).ListMemberPermissions(ctx, memberID)
 }
 
 // IsAdmin dice se l'elenco dei permessi comprende l'amministrazione del tenant.
@@ -71,82 +74,93 @@ func IsAdmin(perms []string) bool {
 
 // Locale legge la lingua del tenant corrente (vuota se non è impostata).
 func Locale(ctx context.Context, tx pgx.Tx) string {
-	var lang string
-	_ = tx.QueryRow(ctx, "select locale from tenant_language").Scan(&lang)
+	lang, _ := sandboxsql.New(tx).GetTenantLocale(ctx)
 	return lang
 }
 
 // BaseCurrency legge la valuta di base di un tenant, fuori dalle regole di riga.
 func BaseCurrency(ctx context.Context, owner *pgxpool.Pool, tenantID string) (string, error) {
-	var currency string
-	err := owner.QueryRow(ctx, "select base_currency from tenants where id = $1", tenantID).Scan(&currency)
-	return currency, err
+	return sandboxsql.New(owner).GetBaseCurrency(ctx, tenantID)
 }
 
 // DeleteTenant toglie un tenant appena creato, fuori dalle regole di riga.
 func DeleteTenant(ctx context.Context, owner *pgxpool.Pool, tenantID string) error {
-	_, err := owner.Exec(ctx, "delete from tenants where id = $1", tenantID)
-	return err
+	return sandboxsql.New(owner).DeleteTenant(ctx, tenantID)
 }
 
 // InsertMainLink registra nel principale il collegamento alla prova.
 func InsertMainLink(ctx context.Context, tx pgx.Tx, sandboxTenantID string, withSample bool, memberID string) error {
-	_, err := tx.Exec(ctx, `insert into sandbox_links (tenant_id, role, linked_tenant_id, with_sample, created_by)
-			values (app_tenant(), 'main', $1, $2, $3)`, sandboxTenantID, withSample, memberID)
-	return err
+	return sandboxsql.New(tx).InsertMainLink(ctx, sandboxsql.InsertMainLinkParams{LinkedTenantID: sandboxTenantID, WithSample: withSample, CreatedBy: memberID})
 }
 
 // InsertSandboxLink registra nella prova il collegamento al principale, con la baseline di partenza.
 func InsertSandboxLink(ctx context.Context, tx pgx.Tx, mainTenantID string, withSample bool, adminMemberID string, baseline map[string]string) error {
-	_, err := tx.Exec(ctx, `insert into sandbox_links (tenant_id, role, linked_tenant_id, with_sample, created_by, baseline)
-			values (app_tenant(), 'sandbox', $1, $2, $3, $4)`, mainTenantID, withSample, adminMemberID, baseline)
-	return err
+	raw, err := marshalMap(baseline)
+	if err != nil {
+		return err
+	}
+	return sandboxsql.New(tx).InsertSandboxLink(ctx, sandboxsql.InsertSandboxLinkParams{LinkedTenantID: mainTenantID, WithSample: withSample,
+		CreatedBy: adminMemberID, Baseline: raw})
 }
 
 // RefreshBaseline aggiorna baseline e data di riallineamento nella prova.
 func RefreshBaseline(ctx context.Context, tx pgx.Tx, baseline map[string]string) error {
-	_, err := tx.Exec(ctx, "update sandbox_links set baseline = $1, refreshed_at = now()", baseline)
-	return err
+	raw, err := marshalMap(baseline)
+	if err != nil {
+		return err
+	}
+	return sandboxsql.New(tx).RefreshBaseline(ctx, raw)
 }
 
 // TouchRefreshed segna il riallineamento nel principale.
 func TouchRefreshed(ctx context.Context, tx pgx.Tx) error {
-	_, err := tx.Exec(ctx, "update sandbox_links set refreshed_at = now()")
-	return err
+	return sandboxsql.New(tx).TouchRefreshed(ctx)
 }
 
 // SetBaseline sostituisce la baseline della prova.
 func SetBaseline(ctx context.Context, tx pgx.Tx, baseline map[string]string) error {
-	_, err := tx.Exec(ctx, "update sandbox_links set baseline = $1", baseline)
-	return err
+	raw, err := marshalMap(baseline)
+	if err != nil {
+		return err
+	}
+	return sandboxsql.New(tx).SetBaseline(ctx, raw)
 }
 
 // InsertPromotion registra una promozione nello storico del principale.
 func InsertPromotion(ctx context.Context, tx pgx.Tx, sandboxTenantID, memberID string, items []byte, summary map[string]int) error {
-	_, err := tx.Exec(ctx, `insert into sandbox_promotions (tenant_id, sandbox_tenant_id, promoted_by, items, summary)
-			values (app_tenant(), $1, $2, $3, $4)`, sandboxTenantID, memberID, items, summary)
-	return err
+	raw, err := marshalMap(summary)
+	if err != nil {
+		return err
+	}
+	return sandboxsql.New(tx).InsertPromotion(ctx, sandboxsql.InsertPromotionParams{SandboxTenantID: sandboxTenantID, PromotedBy: memberID, Items: items, Summary: raw})
+}
+
+// marshalMap codifica una mappa come JSON; una mappa nulla diventa NULL, non il JSON «null».
+func marshalMap[V any](m map[string]V) ([]byte, error) {
+	if m == nil {
+		return nil, nil
+	}
+	return json.Marshal(m)
+}
+
+// Promotion è una promozione dello storico, con il nome di chi l'ha fatta.
+type Promotion struct {
+	ID         string          `json:"id"`
+	PromotedAt time.Time       `json:"promoted_at"`
+	PromotedBy string          `json:"promoted_by"`
+	Items      json.RawMessage `json:"items"`
+	Summary    json.RawMessage `json:"summary"`
 }
 
 // PromotionHistory elenca le ultime promozioni del tenant corrente, con il nome di chi le ha fatte.
-func PromotionHistory(ctx context.Context, tx pgx.Tx) ([]map[string]any, error) {
-	rows, err := tx.Query(ctx, `select h.id, h.promoted_at, coalesce(m.display_name, ''), h.items, h.summary
-			from sandbox_promotions h left join members m on m.tenant_id = h.tenant_id and m.id = h.promoted_by
-			order by h.promoted_at desc limit 50`)
+func PromotionHistory(ctx context.Context, tx pgx.Tx) ([]Promotion, error) {
+	rows, err := sandboxsql.New(tx).ListPromotions(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	items := []map[string]any{}
-	for rows.Next() {
-		var id, by string
-		var at time.Time
-		var list, summary any
-		if err := rows.Scan(&id, &at, &by, &list, &summary); err != nil {
-			return nil, err
-		}
-		items = append(items, map[string]any{"id": id, "promoted_at": at, "promoted_by": by, "items": list, "summary": summary})
+	items := make([]Promotion, len(rows))
+	for i, r := range rows {
+		items[i] = Promotion{ID: r.ID, PromotedAt: r.PromotedAt, PromotedBy: r.PromotedBy, Items: r.Items, Summary: r.Summary}
 	}
-	rows.Close()
 	return items, nil
 }

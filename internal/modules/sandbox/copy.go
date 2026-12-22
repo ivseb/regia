@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/sandbox/internal/sandboxsql"
 	"regia/internal/platform/db"
 )
 
@@ -81,10 +82,12 @@ var appendOnlyTables = map[string]bool{"questionnaire_templates": true, "require
 // sampleLimit: quanti elementi per tipo entrano nel campione.
 const sampleLimit = 6
 
+// auxNumberBase è il numero da cui parte la numerazione ausiliaria degli spazi (come engine.AuxNumberBase).
+const auxNumberBase = 1_000_000_000
+
 // BindTo lega la transazione a un tenant: da qui in poi la RLS mostra solo i suoi dati.
 func BindTo(ctx context.Context, tx pgx.Tx, tenantID string) error {
-	_, err := tx.Exec(ctx, "select set_config('app.tenant_id', $1, true)", tenantID)
-	return err
+	return sandboxsql.New(tx).BindTenant(ctx, tenantID)
 }
 
 // readRows legge, nel tenant corrente, le righe della tabella come JSON.
@@ -93,6 +96,8 @@ func readRows(ctx context.Context, tx pgx.Tx, table, where string) (string, erro
 }
 
 // readRowsPatched è readRows con un oggetto JSON (espressione SQL) sovrapposto a ogni riga.
+// Il nome della tabella e i filtri vengono dall'elenco copyTables, non dall'utente: l'istruzione
+// si compone a runtime su tabelle diverse e resta testuale.
 func readRowsPatched(ctx context.Context, tx pgx.Tx, table, where, patch string) (string, error) {
 	row := "to_jsonb(t)"
 	if patch != "" {
@@ -103,7 +108,8 @@ func readRowsPatched(ctx context.Context, tx pgx.Tx, table, where, patch string)
 	return string(raw), err
 }
 
-// writeRows scrive nel tenant corrente le righe lette da readRows. Con skipExisting una riga già
+// writeRows scrive nel tenant corrente le righe lette da readRows. La tabella è scelta a runtime
+// (elenco copyTables), quindi l'INSERT resta testuale. Con skipExisting una riga già
 // presente (stessa chiave) resta com'è.
 func writeRows(ctx context.Context, tx pgx.Tx, table, rows string, skipExisting bool) error {
 	if rows == "[]" {
@@ -159,25 +165,23 @@ func copyRemap(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember str
 	if err := BindTo(ctx, tx, mainID); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, "select id from members")
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	q := sandboxsql.New(tx)
+	ids, err := q.ListMemberIDs(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, id := range ids {
 		remap[id] = sbxAdminMember
 	}
-	var mainAll, sbxAll string
-	if err := tx.QueryRow(ctx, "select id from groups where system_kind = 'all_members'").Scan(&mainAll); err != nil {
+	mainAll, err := q.GetAllMembersGroupID(ctx)
+	if err != nil {
 		return nil, err
 	}
 	if err := BindTo(ctx, tx, sbxID); err != nil {
 		return nil, err
 	}
-	if err := tx.QueryRow(ctx, "select id from groups where system_kind = 'all_members'").Scan(&sbxAll); err != nil {
+	sbxAll, err := q.GetAllMembersGroupID(ctx)
+	if err != nil {
 		return nil, err
 	}
 	remap[mainAll] = sbxAll
@@ -226,9 +230,7 @@ func copySharedRoles(ctx context.Context, tx pgx.Tx, mainID, sbxID string) error
 	if err := BindTo(ctx, tx, sbxID); err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `update roles r set capabilities = x.capabilities, scopes = x.scopes
-		from jsonb_to_recordset($1::jsonb) as x(key text, capabilities jsonb, scopes text[]) where r.key = x.key`, rows)
-	return err
+	return sandboxsql.New(tx).UpdateSharedRoles(ctx, []byte(rows))
 }
 
 // copySample porta nella prova un campione anonimizzato di elementi: solo i tipi senza estensione
@@ -238,25 +240,12 @@ func copySample(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember st
 	if err := BindTo(ctx, tx, mainID); err != nil {
 		return err
 	}
-	var raw []byte
-	err := tx.QueryRow(ctx, `
-		select coalesce(jsonb_agg(
-			to_jsonb(e) || jsonb_build_object(
-				'number', n, 'title', tname || ' di prova ' || n, 'body', null, 'body_text', '', 'fields', '{}'::jsonb,
-				'assignee_id', null, 'reporter_id', null, 'parent_id', null, 'created_by', null, 'updated_by', null,
-				'process_version_id', null, 'visibility_limited', false, 'search', null, 'version', 1, 'ref', null)
-		), '[]'::jsonb)
-		from (
-			select x.*, row_number() over (partition by x.space_id order by x.created_at, x.id) n
-			from (
-				select e.*, t.name tname, row_number() over (partition by e.type_id order by e.created_at desc, e.id) rk
-				from elements e join element_types t on t.id = e.type_id
-				where not e.is_draft and e.deleted_at is null and t.extension is null and e.state_id is not null
-			) x where x.rk <= $1
-		) e`, sampleLimit).Scan(&raw)
+	q := sandboxsql.New(tx)
+	raw, err := q.ReadSample(ctx, sampleLimit)
 	if err != nil {
 		return fmt.Errorf("lettura del campione: %w", err)
 	}
+	// Righe di elements lette come JSON: le colonne sono quelle della tabella, copiata senza interpretarle.
 	var rows []map[string]any
 	if err := json.Unmarshal(raw, &rows); err != nil {
 		return err
@@ -282,10 +271,7 @@ func copySample(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember st
 		return fmt.Errorf("copia del campione: %w", err)
 	}
 	// Il prossimo numero di ogni spazio riparte dopo l'ultimo del campione.
-	_, err = tx.Exec(ctx, `update spaces s set
-		next_number = coalesce((select max(number) from elements e where e.space_id = s.id and e.number < $1), 0) + 1,
-		next_aux_number = coalesce((select max(number) - $1 from elements e where e.space_id = s.id and e.number >= $1), 0) + 1`, int64(1_000_000_000)) // engine.AuxNumberBase
-	return err
+	return q.ResetSpaceCounters(ctx, auxNumberBase)
 }
 
 var ErrPublishedScorecard = errors.New("la prova contiene schede di valutazione pubblicate")
@@ -299,11 +285,12 @@ func ClearConfig(ctx context.Context, tx pgx.Tx, mainID, sbxID string) error {
 		return err
 	}
 	// Prima gli elementi (e quel che ne dipende), poi la configurazione in ordine inverso.
-	if _, err := tx.Exec(ctx, "delete from elements"); err != nil {
+	q := sandboxsql.New(tx)
+	if err := q.DeleteAllElements(ctx); err != nil {
 		return fmt.Errorf("pulizia degli elementi: %w", err)
 	}
 	// I contatori delle chiavi con prefisso (WP-1...) ripartono con il nuovo campione.
-	if _, err := tx.Exec(ctx, "delete from element_ref_counters"); err != nil {
+	if err := q.DeleteElementRefCounters(ctx); err != nil {
 		return fmt.Errorf("pulizia dei contatori delle chiavi: %w", err)
 	}
 	for i := len(copyTables) - 1; i >= 0; i-- {
@@ -318,6 +305,8 @@ func ClearConfig(ctx context.Context, tx pgx.Tx, mainID, sbxID string) error {
 		if appendOnlyTables[spec.table] {
 			where = "status = 'draft'"
 		}
+		// Tabelle e filtri vengono da copyTables e si compongono a runtime, a cascata e in ordine inverso
+		// alle chiavi esterne: l'istruzione resta testuale.
 		if _, err := tx.Exec(ctx, fmt.Sprintf("delete from %s where %s", spec.table, where)); err != nil {
 			return fmt.Errorf("pulizia di %s: %w", spec.table, err)
 		}
@@ -336,6 +325,7 @@ func copyAppendOnly(ctx context.Context, tx pgx.Tx, from, to string, spec copySp
 	if err != nil {
 		return fmt.Errorf("lettura di %s: %w", spec.table, err)
 	}
+	// Righe lette come JSON generico: le tabelle (cataloghi e schede) hanno colonne diverse e si copiano senza interpretarle.
 	var rows []map[string]any
 	if err := json.Unmarshal([]byte(remap.apply(raw)), &rows); err != nil {
 		return err
@@ -343,6 +333,8 @@ func copyAppendOnly(ctx context.Context, tx pgx.Tx, from, to string, spec copySp
 	if err := BindTo(ctx, tx, to); err != nil {
 		return err
 	}
+	// Le due tabelle append-only hanno la stessa forma e il nome si sceglie a runtime: le istruzioni
+	// che seguono restano testuali.
 	for _, r := range rows {
 		var same bool
 		err := tx.QueryRow(ctx, fmt.Sprintf(`select exists (select 1 from %s where key = $1 and status = 'published' and name = $2 and description = $3 and definition = $4::jsonb)`, spec.table),

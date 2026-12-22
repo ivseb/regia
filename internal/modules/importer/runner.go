@@ -16,6 +16,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/finance"
+	"regia/internal/modules/importer/internal/importsql"
 	"regia/internal/modules/work"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
@@ -111,9 +112,8 @@ func (s *Service) createRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if a != nil {
 		analysis, total = jsonb(a), a.Issues
 	}
-	if _, err := tx.Exec(ctx, `insert into import_runs (tenant_id, id, target, source, file_name, file_sha256, status, rows_total, analysis, mapping, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		id, Target, source, name, sha, status, total, analysis, mapping, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := importsql.New(tx).InsertImportRun(ctx, importsql.InsertImportRunParams{ID: id, Target: Target, Source: source, FileName: name,
+		FileSha256: sha, Status: status, RowsTotal: int32(total), Analysis: analysis, Mapping: mapping, CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return "", err
 	}
 	if ds != nil {
@@ -121,9 +121,9 @@ func (s *Service) createRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return "", err
 		}
 	}
-	return id, audit.Append(ctx, tx, audit.Event{Action: "import.upload", EntityType: "import_run", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"source": source, "rows": total, "file_sha256": hex.EncodeToString(sha)}})
+	return id, audit.AppendPayload(ctx, tx, audit.Event{Action: "import.upload", EntityType: "import_run", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		uploadPayload{Source: source, Rows: total, FileSHA256: hex.EncodeToString(sha)})
 }
 
 // MappingResult è l'esecuzione con i problemi della mappatura salvata.
@@ -162,8 +162,8 @@ func (s *Service) SaveMapping(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if problems == nil {
 		problems = []Problem{}
 	}
-	if _, err := tx.Exec(ctx, `update import_runs set mapping = $2, analysis = $3, status = 'pending', rows_total = $4 where id = $1`,
-		runID, jsonb(m), jsonb(analysis), analysis.Issues); err != nil {
+	if err := importsql.New(tx).SaveRunMapping(ctx, importsql.SaveRunMappingParams{ID: runID, Mapping: jsonb(m), Analysis: jsonb(analysis),
+		RowsTotal: int32(analysis.Issues)}); err != nil {
 		return nil, err
 	}
 	run, err := s.run(ctx, tx, runID)
@@ -230,8 +230,8 @@ func (s *Service) Preview(ctx context.Context, tenantID string, actor engine.Act
 		if rowErrs == nil {
 			rowErrs = []RowError{}
 		}
-		if _, err := tx.Exec(ctx, `update import_runs set status = 'preview', dry_run = true, report = $2, errors = $3, rows_ok = $4, rows_error = $5
-			where id = $1`, runID, jsonb(rep), jsonb(rowErrs), rep.Created+rep.Updated, rep.Errors); err != nil {
+		if err := importsql.New(tx).SaveRunPreview(ctx, importsql.SaveRunPreviewParams{ID: runID, Report: jsonb(rep), Errors: jsonb(rowErrs),
+			RowsOk: int32(rep.Created + rep.Updated), RowsError: int32(rep.Errors)}); err != nil {
 			return err
 		}
 		var err error
@@ -290,8 +290,8 @@ func (s *Service) trial(ctx context.Context, tx pgx.Tx, p *plan, runID string) e
 
 // loadPlan rilegge mappatura e dati dell'esecuzione e calcola il piano.
 func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, runID string) (*plan, error) {
-	var raw []byte
-	if err := tx.QueryRow(ctx, `select mapping from import_runs where id = $1`, runID).Scan(&raw); err != nil {
+	raw, err := importsql.New(tx).GetRunMapping(ctx, runID)
+	if err != nil {
 		return nil, err
 	}
 	if len(raw) == 0 {
@@ -340,8 +340,8 @@ func (s *Service) Start(ctx context.Context, tenantID string, actor engine.Actor
 		}
 		if strings.HasSuffix(source, "_api") {
 			var m Mapping
-			var raw []byte
-			if err := tx.QueryRow(ctx, `select mapping from import_runs where id = $1`, runID).Scan(&raw); err != nil {
+			raw, err := importsql.New(tx).GetRunMapping(ctx, runID)
+			if err != nil {
 				return err
 			}
 			_ = json.Unmarshal(raw, &m)
@@ -354,19 +354,18 @@ func (s *Service) Start(ctx context.Context, tenantID string, actor engine.Actor
 				}
 			}
 		}
-		var running int
-		if err := tx.QueryRow(ctx, `select count(*) from import_runs where target = $1 and status = 'running' and id <> $2`, Target, runID).Scan(&running); err != nil {
+		running, err := importsql.New(tx).CountOtherRunningImports(ctx, importsql.CountOtherRunningImportsParams{Target: Target, ID: runID})
+		if err != nil {
 			return err
 		}
 		if running > 0 {
 			return engine.Duplicate("status", "c'è già un import in corso: aspetta che finisca")
 		}
-		if _, err := tx.Exec(ctx, `update import_runs set status = 'running', dry_run = false, started_at = coalesce(started_at, now()),
-			heartbeat_at = now(), finished_at = null, progress = $2 where id = $1`, runID, jsonb(Progress{Phase: "preparing"})); err != nil {
+		if err := importsql.New(tx).MarkRunRunning(ctx, importsql.MarkRunRunningParams{ID: runID, Progress: jsonb(Progress{Phase: "preparing"})}); err != nil {
 			return err
 		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: "import.start", EntityType: "import_run", EntityID: runID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"resume": interrupted || status == "failed"}}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "import.start", EntityType: "import_run", EntityID: runID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, startPayload{Resume: interrupted || status == "failed"}); err != nil {
 			return err
 		}
 		out, err = s.run(ctx, tx, runID)
@@ -398,15 +397,12 @@ func (s *Service) execute(tenantID, runID string, actor engine.Actor) {
 		msg = ve.Error()
 	}
 	_ = s.db.InTenant(context.Background(), tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		_, err := tx.Exec(context.Background(), `update import_runs set status = 'failed', finished_at = now(),
-			progress = progress || jsonb_build_object('message', $2::text) where id = $1`, runID, msg)
-		return err
+		return importsql.New(tx).FailRun(context.Background(), importsql.FailRunParams{ID: runID, Message: msg})
 	})
 }
 
 func (s *Service) progress(ctx context.Context, tx pgx.Tx, runID string, pr Progress) error {
-	_, err := tx.Exec(ctx, `update import_runs set progress = $2, heartbeat_at = now() where id = $1`, runID, jsonb(pr))
-	return err
+	return importsql.New(tx).UpdateRunProgress(ctx, importsql.UpdateRunProgressParams{ID: runID, Progress: jsonb(pr)})
 }
 
 func (s *Service) runImport(ctx context.Context, tenantID, runID string, actor engine.Actor, start time.Time) error {
@@ -422,7 +418,7 @@ func (s *Service) runImport(ctx context.Context, tenantID, runID string, actor e
 		if err := p.prepare(ctx, tx, s.eng, runID, rec); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update import_runs set space_id = $2 where id = $1`, runID, p.space.id); err != nil {
+		if err := importsql.New(tx).SetRunSpace(ctx, importsql.SetRunSpaceParams{ID: runID, SpaceID: p.space.id}); err != nil {
 			return err
 		}
 		return s.progress(ctx, tx, runID, Progress{Phase: "items", Total: len(p.issues)})
@@ -524,15 +520,15 @@ func (s *Service) runImport(ctx context.Context, tenantID, runID string, actor e
 		if errs == nil {
 			errs = []RowError{}
 		}
-		if _, err := tx.Exec(ctx, `update import_runs set status = 'done', finished_at = now(), report = $2, errors = $3, rows_ok = $4,
-			rows_error = $5, progress = $6, heartbeat_at = now() where id = $1`, runID, jsonb(rep), jsonb(errs), rep.Created+rep.Updated, rep.Errors,
-			jsonb(Progress{Phase: "completed", Done: len(p.issues), Total: len(p.issues)})); err != nil {
+		if err := importsql.New(tx).FinishRun(ctx, importsql.FinishRunParams{ID: runID, Report: jsonb(rep), Errors: jsonb(errs),
+			RowsOk: int32(rep.Created + rep.Updated), RowsError: int32(rep.Errors),
+			Progress: jsonb(Progress{Phase: "completed", Done: len(p.issues), Total: len(p.issues)})}); err != nil {
 			return err
 		}
 		s.forgetToken(runID)
-		return audit.Append(ctx, tx, audit.Event{Action: "import.done", EntityType: "import_run", EntityID: runID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"created": rep.Created, "updated": rep.Updated, "comments": rep.Comments, "worklogs": rep.Worklogs,
-				"relations": rep.Relations, "errors": rep.Errors, "space_id": p.space.id, "duration_ms": rep.DurationMS}})
+		return audit.AppendPayload(ctx, tx, audit.Event{Action: "import.done", EntityType: "import_run", EntityID: runID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+			donePayload{Created: rep.Created, Updated: rep.Updated, Comments: rep.Comments, Worklogs: rep.Worklogs,
+				Relations: rep.Relations, Errors: rep.Errors, SpaceID: p.space.id, DurationMS: rep.DurationMS})
 	})
 }

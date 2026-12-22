@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/importer/internal/importsql"
 	"regia/internal/platform/db"
 )
 
@@ -97,7 +98,7 @@ type pIssue struct {
 	depth    int
 	sprint   int              // indice dello sprint, -1
 	raw      map[string][]any // valori dei campi per chiave, prima di risolvere le opzioni
-	fields   map[string]any
+	fields   map[string]any   // campi personalizzati: chiavi e tipi li decide l'utente con la mappatura
 	comments []pComment
 	worklogs []pWorklog
 	atts     []Attachment // da scaricare (solo API)
@@ -293,84 +294,72 @@ func (p *plan) loadTenant(ctx context.Context, tx pgx.Tx) error {
 		}
 		p.types[t] = tt
 	}
-	rows, err := tx.Query(ctx, `select distinct target_id::text from import_created where kind in ('field', 'space')`)
+	return p.loadCatalogs(ctx, tx)
+}
+
+// loadCatalogs legge dal database gli oggetti già presenti che il piano deve riconoscere.
+func (p *plan) loadCatalogs(ctx context.Context, tx pgx.Tx) error {
+	q := importsql.New(tx)
+	roots, err := q.ListImportCreatedRoots(ctx)
 	if err != nil {
 		return err
 	}
-	var cid string
-	if _, err := pgx.ForEachRow(rows, []any{&cid}, func() error { p.byImport[cid] = true; return nil }); err != nil {
-		return err
+	for _, id := range roots {
+		p.byImport[id] = true
 	}
-	rows, err = tx.Query(ctx, `select id::text, display_name, coalesce(lower(email), ''), status from members`)
+	members, err := q.ListMembersForPlan(ctx)
 	if err != nil {
 		return err
 	}
-	var mr memberRow
-	if _, err := pgx.ForEachRow(rows, []any{&mr.id, &mr.name, &mr.email, &mr.status}, func() error {
+	for _, m := range members {
+		mr := memberRow{id: m.ID, name: m.DisplayName, email: m.Email, status: m.Status}
 		p.members[mr.id] = mr
 		if mr.name == p.holderName && mr.email == "" {
 			p.holderID = mr.id
 		}
-		return nil
-	}); err != nil {
-		return err
 	}
 	if p.holderID != "" {
-		var service bool
-		if err := tx.QueryRow(ctx, `select member_type = 'service' and account_id is null from members where id = $1`, p.holderID).Scan(&service); err != nil || !service {
+		if service, err := q.IsServiceMember(ctx, p.holderID); err != nil || !service {
 			p.holderID = ""
 		}
 	}
-	rows, err = tx.Query(ctx, `select f.id::text, f.key, f.name, f.data_type, f.is_multi, f.option_set_id::text, f.archived,
-		coalesce((f.settings->>'hours_per_day')::float8, 8),
-		coalesce((select array_agg(t.key) from type_fields tf join element_types t on t.tenant_id = tf.tenant_id and t.id = tf.type_id
-		          where tf.field_id = f.id and tf.space_id is null), '{}')
-		from field_defs f`)
+	fields, err := q.ListFieldsForPlan(ctx)
 	if err != nil {
 		return err
 	}
-	var f fieldMeta
-	var types []string
-	if _, err := pgx.ForEachRow(rows, []any{&f.id, &f.key, &f.name, &f.dataType, &f.multi, &f.optionSetID, &f.archived, &f.hoursPerDay, &types}, func() error {
-		fm := f
-		fm.types = map[string]bool{}
-		for _, t := range types {
+	for _, f := range fields {
+		fm := fieldMeta{id: f.ID, key: f.Key, name: f.Name, dataType: f.DataType, multi: f.IsMulti, optionSetID: f.OptionSetID,
+			archived: f.Archived, hoursPerDay: f.HoursPerDay, types: map[string]bool{}, options: map[string]string{}, optionNames: map[string]string{}}
+		for _, t := range f.Types {
 			fm.types[t] = true
 		}
-		fm.options, fm.optionNames = map[string]string{}, map[string]string{}
 		p.fields[fm.key] = &fm
-		return nil
-	}); err != nil {
-		return err
 	}
-	rows, err = tx.Query(ctx, `select f.key, o.id::text, o.name from options o join field_defs f on f.tenant_id = o.tenant_id and f.option_set_id = o.option_set_id
-		where not o.archived`)
+	options, err := q.ListFieldOptionsForPlan(ctx)
 	if err != nil {
 		return err
 	}
-	var fk, oid, oname string
-	if _, err := pgx.ForEachRow(rows, []any{&fk, &oid, &oname}, func() error {
-		if fm := p.fields[fk]; fm != nil {
-			fm.options[strings.ToLower(oname)] = oid
-			fm.optionNames[strings.ToLower(oname)] = oname
+	for _, o := range options {
+		if fm := p.fields[o.Key]; fm != nil {
+			fm.options[strings.ToLower(o.Name)] = o.ID
+			fm.optionNames[strings.ToLower(o.Name)] = o.Name
 		}
-		return nil
-	}); err != nil {
-		return err
 	}
-	rows, err = tx.Query(ctx, `select key, id::text from relation_types`)
+	relations, err := q.ListRelationTypeIDs(ctx)
 	if err != nil {
 		return err
 	}
-	var rk, rid string
-	_, err = pgx.ForEachRow(rows, []any{&rk, &rid}, func() error { p.relTypes[rk] = rid; return nil })
-	return err
+	for _, r := range relations {
+		p.relTypes[r.Key] = r.ID
+	}
+	return nil
 }
 
 func (p *plan) resolveSpace(ctx context.Context, tx pgx.Tx) error {
 	key := strings.ToUpper(strings.TrimSpace(p.m.Space.Key))
-	var id, name string
-	err := tx.QueryRow(ctx, `select id::text, name from spaces where key = $1`, key).Scan(&id, &name)
+	q := importsql.New(tx)
+	sp, err := q.GetSpaceByKey(ctx, key)
+	id, name := sp.ID, sp.Name
 	switch {
 	case p.m.Space.Mode == "existing":
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -379,12 +368,11 @@ func (p *plan) resolveSpace(ctx context.Context, tx pgx.Tx) error {
 		if err != nil {
 			return err
 		}
-		var allowed int
-		if err := tx.QueryRow(ctx, `select count(*) from space_types st join element_types t on t.tenant_id = st.tenant_id and t.id = st.type_id
-			where st.space_id = $1 and t.key = any($2)`, id, WorkTypes).Scan(&allowed); err != nil {
+		allowed, err := q.CountWorkTypesInSpace(ctx, importsql.CountWorkTypesInSpaceParams{SpaceID: id, Keys: WorkTypes})
+		if err != nil {
 			return err
 		}
-		if allowed < len(WorkTypes) {
+		if int(allowed) < len(WorkTypes) {
 			return engine.InvalidParams("validation.importer.space_not_team", "space", map[string]any{"key": key}, "lo spazio %s non è uno spazio di team: scegli lo spazio di un team o creane uno nuovo", key)
 		}
 		p.space.id, p.space.key, p.space.name = id, key, name
@@ -404,8 +392,8 @@ func (p *plan) resolveSpace(ctx context.Context, tx pgx.Tx) error {
 		if engine.ReservedSpaceKey(key) {
 			return engine.InvalidParams("validation.space_key_reserved", "space", map[string]any{"key": key}, "la chiave %s è riservata alle chiavi di un tipo di elemento", key)
 		}
-		var teamUsed bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from org_units where kind = 'team' and lower(name) = lower($1))`, strings.TrimSpace(p.m.Space.TeamName)).Scan(&teamUsed); err != nil {
+		teamUsed, err := q.TeamNameUsed(ctx, strings.TrimSpace(p.m.Space.TeamName))
+		if err != nil {
 			return err
 		}
 		if teamUsed {
@@ -928,35 +916,26 @@ func (p *plan) resolveExisting(ctx context.Context, tx pgx.Tx, keys []string) er
 	if len(keys) == 0 {
 		return nil
 	}
-	rows, err := tx.Query(ctx, `select o.source_key, e.id::text, e.version, t.key from import_origins o
-		join elements e on e.tenant_id = o.tenant_id and e.id = o.target_id and e.deleted_at is null
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where o.system = $1 and o.kind = 'element' and o.source_key = any($2)`, p.system, keys)
+	q := importsql.New(tx)
+	origins, err := q.ListElementOrigins(ctx, importsql.ListElementOriginsParams{System: p.system, Keys: keys})
 	if err != nil {
 		return err
 	}
-	type ex struct {
-		id      string
-		version int
-		typ     string
-	}
-	found := map[string]ex{}
-	var k string
-	var x ex
-	if _, err := pgx.ForEachRow(rows, []any{&k, &x.id, &x.version, &x.typ}, func() error { found[k] = x; return nil }); err != nil {
-		return err
+	found := map[string]importsql.ListElementOriginsRow{}
+	for _, o := range origins {
+		found[o.SourceKey] = o
 	}
 	for _, pi := range p.issues {
 		e, ok := found[pi.src.Key]
 		if !ok {
 			continue
 		}
-		pi.id, pi.existing, pi.version = e.id, true, e.version
-		if e.typ != pi.typ {
+		pi.id, pi.existing, pi.version = e.ID, true, int(e.Version)
+		if e.TypeKey != pi.typ {
 			// Il tipo non cambia su un elemento esistente: si resta sul suo processo.
-			p.addWarning(pi.src, "type", "già importato come %s: il tipo resta quello", e.typ)
-			pi.typ = e.typ
-			if tt := p.types[e.typ]; tt != nil {
+			p.addWarning(pi.src, "type", "già importato come %s: il tipo resta quello", e.TypeKey)
+			pi.typ = e.TypeKey
+			if tt := p.types[e.TypeKey]; tt != nil {
 				found := false
 				for _, s := range tt.info.States {
 					if strings.EqualFold(s.Name, pi.state.Name) {
@@ -987,13 +966,12 @@ func (p *plan) resolveExisting(ctx context.Context, tx pgx.Tx, keys []string) er
 		if len(list) == 0 {
 			continue
 		}
-		rows, err := tx.Query(ctx, `select source_key from import_origins where system = $1 and kind = $2 and source_key = any($3)`, p.system, kind, list)
+		done, err := q.ListOriginKeys(ctx, importsql.ListOriginKeysParams{System: p.system, Kind: kind, Keys: list})
 		if err != nil {
 			return err
 		}
-		var sk string
-		if _, err := pgx.ForEachRow(rows, []any{&sk}, func() error { seen[sk] = true; return nil }); err != nil {
-			return err
+		for _, sk := range done {
+			seen[sk] = true
 		}
 	}
 	for _, pi := range p.issues {
@@ -1104,31 +1082,26 @@ func (p *plan) resolveSprints(ctx context.Context, tx pgx.Tx) error {
 	for i, s := range p.sprints {
 		keys[i] = s.key
 	}
-	rows, err := tx.Query(ctx, `select o.source_key, e.id::text from import_origins o
-		join elements e on e.tenant_id = o.tenant_id and e.id = o.target_id and e.deleted_at is null
-		where o.system = $1 and o.kind = 'element' and o.source_key = any($2)`, p.system, keys)
+	q := importsql.New(tx)
+	found, err := q.ListLiveElementIDsByOrigin(ctx, importsql.ListLiveElementIDsByOriginParams{System: p.system, Keys: keys})
 	if err != nil {
 		return err
 	}
-	var k, id string
-	if _, err := pgx.ForEachRow(rows, []any{&k, &id}, func() error {
+	for _, f := range found {
 		for _, s := range p.sprints {
-			if s.key == k {
-				s.id, s.existing = id, true
+			if s.key == f.SourceKey {
+				s.id, s.existing = f.ID, true
 			}
 		}
-		return nil
-	}); err != nil {
-		return err
 	}
 	// Un solo sprint attivo per spazio (il gate dei processi lo chiede): gli altri restano pianificati.
 	active := 0
 	if !p.space.isNew {
-		if err := tx.QueryRow(ctx, `select count(*) from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'sprint'
-			join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category = 'in_progress'
-			where e.space_id = $1 and e.deleted_at is null and not (e.id = any($2::uuid[]))`, p.space.id, sprintIDs(p.sprints)).Scan(&active); err != nil {
+		n, err := q.CountOtherActiveSprints(ctx, importsql.CountOtherActiveSprintsParams{SpaceID: p.space.id, SprintIds: sprintIDs(p.sprints)})
+		if err != nil {
 			return err
 		}
+		active = int(n)
 	}
 	for i := len(p.sprints) - 1; i >= 0; i-- {
 		s := p.sprints[i]
@@ -1173,15 +1146,12 @@ func (p *plan) resolveParents(ctx context.Context, tx pgx.Tx, byKey, byID map[st
 	}
 	existing := map[string]string{}
 	if len(missing) > 0 {
-		rows, err := tx.Query(ctx, `select o.source_key, e.id::text from import_origins o
-			join elements e on e.tenant_id = o.tenant_id and e.id = o.target_id and e.deleted_at is null
-			where o.system = $1 and o.kind = 'element' and o.source_key = any($2)`, p.system, missing)
+		found, err := importsql.New(tx).ListLiveElementIDsByOrigin(ctx, importsql.ListLiveElementIDsByOriginParams{System: p.system, Keys: missing})
 		if err != nil {
 			return err
 		}
-		var k, id string
-		if _, err := pgx.ForEachRow(rows, []any{&k, &id}, func() error { existing[strings.ToUpper(k)] = id; return nil }); err != nil {
-			return err
+		for _, f := range found {
+			existing[strings.ToUpper(f.SourceKey)] = f.ID
 		}
 	}
 	for i, pi := range p.issues {
@@ -1251,15 +1221,12 @@ func (p *plan) resolveLinks(ctx context.Context, tx pgx.Tx, byKey map[string]int
 	}
 	existing := map[string]string{}
 	if len(external) > 0 {
-		rows, err := tx.Query(ctx, `select o.source_key, e.id::text from import_origins o
-			join elements e on e.tenant_id = o.tenant_id and e.id = o.target_id and e.deleted_at is null
-			where o.system = $1 and o.kind = 'element' and o.source_key = any($2)`, p.system, external)
+		found, err := importsql.New(tx).ListLiveElementIDsByOrigin(ctx, importsql.ListLiveElementIDsByOriginParams{System: p.system, Keys: external})
 		if err != nil {
 			return err
 		}
-		var k, id string
-		if _, err := pgx.ForEachRow(rows, []any{&k, &id}, func() error { existing[strings.ToUpper(k)] = id; return nil }); err != nil {
-			return err
+		for _, f := range found {
+			existing[strings.ToUpper(f.SourceKey)] = f.ID
 		}
 	}
 	seen := map[string]bool{}
@@ -1326,22 +1293,16 @@ func (p *plan) resolveNumbers(ctx context.Context, tx pgx.Tx) error {
 	}
 	used := map[int64]string{}
 	if !p.space.isNew {
-		rows, err := tx.Query(ctx, `select number, coalesce(o.source_key, '') from elements e
-			left join import_origins o on o.tenant_id = e.tenant_id and o.target_id = e.id and o.kind = 'element'
-			where e.space_id = $1 and e.number is not null`, p.space.id)
+		rows, err := importsql.New(tx).ListSpaceNumbers(ctx, p.space.id)
 		if err != nil {
 			return err
 		}
-		var n int64
-		var k string
-		if _, err := pgx.ForEachRow(rows, []any{&n, &k}, func() error {
+		for _, r := range rows {
+			k := r.SourceKey
 			if k == "" {
-				k = p.space.key + "-" + strconv.FormatInt(n, 10)
+				k = p.space.key + "-" + strconv.FormatInt(*r.Number, 10)
 			}
-			used[n] = k
-			return nil
-		}); err != nil {
-			return err
+			used[*r.Number] = k
 		}
 	}
 	for _, pi := range p.issues {

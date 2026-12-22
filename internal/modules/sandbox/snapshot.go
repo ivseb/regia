@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/sandbox/internal/sandboxsql"
 )
 
 // Confronto e promozione della configurazione tra la prova e il principale (migrazione 0065).
@@ -75,106 +76,82 @@ func Snapshot(ctx context.Context, tx pgx.Tx) (Snap, error) {
 	return out, nil
 }
 
+// decodeJSON legge una colonna jsonb nel valore generico che entra nell'impronta: le chiavi delle
+// mappe si ordinano nella codifica, quindi l'impronta non dipende dall'ordine di PostgreSQL.
+func decodeJSON(raw []byte) any {
+	if len(raw) == 0 {
+		return nil
+	}
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return nil
+	}
+	return v
+}
+
+// I dati di ogni oggetto sono mappe generiche perché il confronto li tratta per attributo e l'impronta
+// (baseline salvata nel database) è calcolata sul JSON con le chiavi ordinate: una struct la cambierebbe.
 func snapFields(ctx context.Context, tx pgx.Tx, out Snap) error {
+	q := sandboxsql.New(tx)
 	opts := map[string]map[string]any{}
-	rows, err := tx.Query(ctx, `select option_set_id, name, color, ordinal, archived, category, labels from options`)
+	options, err := q.ListSnapOptions(ctx)
 	if err != nil {
 		return err
 	}
-	for rows.Next() {
-		var set, name string
-		var color, category *string
-		var ord int
-		var archived bool
-		var labels any
-		if err := rows.Scan(&set, &name, &color, &ord, &archived, &category, &labels); err != nil {
-			rows.Close()
-			return err
+	for _, o := range options {
+		if opts[o.OptionSetID] == nil {
+			opts[o.OptionSetID] = map[string]any{}
 		}
-		if opts[set] == nil {
-			opts[set] = map[string]any{}
-		}
-		opts[set][name] = map[string]any{"color": color, "ordinal": ord, "archived": archived, "category": category, "labels": labels}
+		opts[o.OptionSetID][o.Name] = map[string]any{"color": o.Color, "ordinal": int(o.Ordinal), "archived": o.Archived, "category": o.Category, "labels": decodeJSON(o.Labels)}
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	fr, err := tx.Query(ctx, `select key, name, data_type, is_multi, settings, aliases, help, default_value, archived, option_set_id from field_defs order by key`)
+	fields, err := q.ListSnapFields(ctx)
 	if err != nil {
 		return err
 	}
-	defer fr.Close()
-	for fr.Next() {
-		var key, name, dt, help string
-		var multi, archived bool
-		var settings, def any
-		var aliases []string
-		var set *string
-		if err := fr.Scan(&key, &name, &dt, &multi, &settings, &aliases, &help, &def, &archived, &set); err != nil {
-			return err
+	for _, f := range fields {
+		d := map[string]any{"name": f.Name, "data_type": f.DataType, "multi": f.IsMulti, "settings": decodeJSON(f.Settings), "aliases": f.Aliases,
+			"help": f.Help, "default": decodeJSON(f.DefaultValue), "archived": f.Archived}
+		if f.OptionSetID != nil {
+			d["options"] = opts[*f.OptionSetID]
 		}
-		d := map[string]any{"name": name, "data_type": dt, "multi": multi, "settings": settings, "aliases": aliases, "help": help, "default": def, "archived": archived}
-		if set != nil {
-			d["options"] = opts[*set]
-		}
-		out.add(&Obj{Kind: kindField, Key: key, Name: name, Data: d})
+		out.add(&Obj{Kind: kindField, Key: f.Key, Name: f.Name, Data: d})
 	}
-	return fr.Err()
+	return nil
 }
 
 func snapTypes(ctx context.Context, tx pgx.Tx, out Snap) error {
+	q := sandboxsql.New(tx)
 	tf := map[string]map[string]any{}
-	rows, err := tx.Query(ctx, `select tf.type_id, f.key, tf.required, tf.default_value, tf.ordinal, tf.is_private, tf.show_in_list, tf.condition,
-		tf.section, tf.visible_when, tf.required_from, tf.editable_until from type_fields tf join field_defs f on f.id = tf.field_id where tf.space_id is null`)
+	typeFields, err := q.ListSnapTypeFields(ctx)
 	if err != nil {
 		return err
 	}
-	for rows.Next() {
-		var typ, key, section, vis, reqFrom, until string
-		var required, private, show bool
-		var def, cond any
-		var ord int
-		if err := rows.Scan(&typ, &key, &required, &def, &ord, &private, &show, &cond, &section, &vis, &reqFrom, &until); err != nil {
-			rows.Close()
-			return err
+	for _, f := range typeFields {
+		if tf[f.TypeID] == nil {
+			tf[f.TypeID] = map[string]any{}
 		}
-		if tf[typ] == nil {
-			tf[typ] = map[string]any{}
-		}
-		tf[typ][key] = map[string]any{"required": required, "default": def, "ordinal": ord, "private": private, "show_in_list": show,
-			"condition": cond, "section": section, "visible_when": vis, "required_from": reqFrom, "editable_until": until}
+		tf[f.TypeID][f.Key] = map[string]any{"required": f.Required, "default": decodeJSON(f.DefaultValue), "ordinal": int(f.Ordinal), "private": f.IsPrivate,
+			"show_in_list": f.ShowInList, "condition": decodeJSON(f.Condition), "section": f.Section, "visible_when": f.VisibleWhen,
+			"required_from": f.RequiredFrom, "editable_until": f.EditableUntil}
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	locks, modes, err := snapTypeLocks(ctx, tx)
+	locks, modes, err := snapTypeLocks(ctx, q)
 	if err != nil {
 		return err
 	}
-	tr, err := tx.Query(ctx, `select id, key, name, plural_name, description, icon, color, portal_enabled, archived_at is not null, labels from element_types order by key`)
+	types, err := q.ListSnapTypes(ctx)
 	if err != nil {
 		return err
 	}
-	defer tr.Close()
-	for tr.Next() {
-		var id, key, name, desc string
-		var plural, icon, color *string
-		var portal, archived bool
-		var labels any
-		if err := tr.Scan(&id, &key, &name, &plural, &desc, &icon, &color, &portal, &archived, &labels); err != nil {
-			return err
-		}
-		d := map[string]any{"name": name, "plural_name": plural, "description": desc, "icon": icon, "color": color, "portal": portal,
-			"archived": archived, "labels": labels, "fields": tf[id]}
-		// Blocchi per fase dei dati del modulo (migrazione 0181), quelli in vigore: senza il modo valgono i
+	for _, t := range types {
+		d := map[string]any{"name": t.Name, "plural_name": t.PluralName, "description": t.Description, "icon": t.Icon, "color": t.Color, "portal": t.PortalEnabled,
+			"archived": t.Archived, "labels": decodeJSON(t.Labels), "fields": tf[t.ID]}
+		// Blocchi per fase dei dati del modulo, quelli in vigore: senza il modo valgono i
 		// predefiniti del modulo. Solo se il tipo ne ha, così l'impronta dei tipi che non li usano resta
 		// quella di prima.
-		m, configured := modes[id]
-		l := locks[id]
+		m, configured := modes[t.ID]
+		l := locks[t.ID]
 		if !configured {
-			l = defaultLocks(key)
+			l = defaultLocks(t.Key)
 		} else {
 			d["lock_mode"] = m
 		}
@@ -184,9 +161,9 @@ func snapTypes(ctx context.Context, tx pgx.Tx, out Snap) error {
 			}
 			d["data_locks"] = l
 		}
-		out.add(&Obj{Kind: kindType, Key: key, Name: name, Data: d})
+		out.add(&Obj{Kind: kindType, Key: t.Key, Name: t.Name, Data: d})
 	}
-	return tr.Err()
+	return nil
 }
 
 // defaultLocks: i blocchi consigliati dal modulo per il tipo (quelli che valgono senza configurazione).
@@ -205,118 +182,72 @@ func defaultLocks(typeKey string) map[string]any {
 
 // snapTypeLocks legge i blocchi per fase dei dati dei moduli (type_data_locks: dato → fase fino a cui si
 // modifica) e il modo dei predefiniti (type_lock_settings), per id del tipo.
-func snapTypeLocks(ctx context.Context, tx pgx.Tx) (map[string]map[string]any, map[string]string, error) {
+func snapTypeLocks(ctx context.Context, q *sandboxsql.Queries) (map[string]map[string]any, map[string]string, error) {
 	locks := map[string]map[string]any{}
-	rows, err := tx.Query(ctx, `select type_id, data_key, editable_until from type_data_locks`)
+	rows, err := q.ListTypeDataLocks(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	var typ, key, until string
-	if _, err := pgx.ForEachRow(rows, []any{&typ, &key, &until}, func() error {
-		if locks[typ] == nil {
-			locks[typ] = map[string]any{}
+	for _, r := range rows {
+		if locks[r.TypeID] == nil {
+			locks[r.TypeID] = map[string]any{}
 		}
-		locks[typ][key] = until
-		return nil
-	}); err != nil {
-		return nil, nil, err
+		locks[r.TypeID][r.DataKey] = r.EditableUntil
 	}
 	modes := map[string]string{}
-	rows, err = tx.Query(ctx, `select type_id, mode from type_lock_settings`)
+	settings, err := q.ListTypeLockModes(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	var mode string
-	if _, err := pgx.ForEachRow(rows, []any{&typ, &mode}, func() error {
-		modes[typ] = mode
-		return nil
-	}); err != nil {
-		return nil, nil, err
+	for _, r := range settings {
+		modes[r.TypeID] = r.Mode
 	}
 	return locks, modes, nil
 }
 
 func snapProcesses(ctx context.Context, tx pgx.Tx, out Snap) error {
-	rows, err := tx.Query(ctx, `select d.key, d.name, d.description, t.key, d.priority, d.applies_when, d.archived, v.definition
-		from process_definitions d join element_types t on t.id = d.type_id
-		join process_versions v on v.process_id = d.id and v.status = 'published' order by d.key`)
+	rows, err := sandboxsql.New(tx).ListSnapProcesses(ctx)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var key, name, desc, typ, when string
-		var prio int
-		var archived bool
-		var raw []byte
-		if err := rows.Scan(&key, &name, &desc, &typ, &prio, &when, &archived, &raw); err != nil {
-			return err
-		}
-		w, err := engine.DecodeDefinition(raw)
+	for _, r := range rows {
+		w, err := engine.DecodeDefinition(r.Definition)
 		if err != nil {
-			return fmt.Errorf("processo %s: %w", key, err)
+			return fmt.Errorf("processo %s: %w", r.Key, err)
 		}
 		norm, _ := json.Marshal(w)
 		var def any
 		_ = json.Unmarshal(norm, &def)
-		out.add(&Obj{Kind: kindProcess, Key: key, Name: name, Def: w, Data: map[string]any{"name": name, "description": desc, "type": typ,
-			"priority": prio, "applies_when": when, "archived": archived, "definition": def}})
+		out.add(&Obj{Kind: kindProcess, Key: r.Key, Name: r.Name, Def: w, Data: map[string]any{"name": r.Name, "description": r.Description, "type": r.TypeKey,
+			"priority": int(r.Priority), "applies_when": r.AppliesWhen, "archived": r.Archived, "definition": def}})
 	}
-	return rows.Err()
+	return nil
 }
 
 func snapMisc(ctx context.Context, tx pgx.Tx, out Snap) error {
-	g, err := tx.Query(ctx, `select environment, mode, rules, override_enabled, override_hours from gate_policies order by environment`)
+	q := sandboxsql.New(tx)
+	gates, err := q.ListSnapGates(ctx)
 	if err != nil {
 		return err
 	}
-	for g.Next() {
-		var env, mode string
-		var rules any
-		var en bool
-		var hours int
-		if err := g.Scan(&env, &mode, &rules, &en, &hours); err != nil {
-			g.Close()
-			return err
-		}
-		out.add(&Obj{Kind: kindGate, Key: env, Name: env, Data: map[string]any{"mode": mode, "rules": rules, "override_enabled": en, "override_hours": hours}})
+	for _, g := range gates {
+		out.add(&Obj{Kind: kindGate, Key: g.Environment, Name: g.Environment, Data: map[string]any{"mode": g.Mode, "rules": decodeJSON(g.Rules),
+			"override_enabled": g.OverrideEnabled, "override_hours": int(g.OverrideHours)}})
 	}
-	g.Close()
-	if err := g.Err(); err != nil {
-		return err
-	}
-	b, err := tx.Query(ctx, `select id, name, kind, description, approval_limit_cents, quorum, archived, inline_decision from governance_bodies order by name`)
+	bodies, err := q.ListSnapBodies(ctx)
 	if err != nil {
 		return err
 	}
-	for b.Next() {
-		var id, name, kind, desc string
-		var limit *int64
-		var quorum *int16
-		var archived, inline bool
-		if err := b.Scan(&id, &name, &kind, &desc, &limit, &quorum, &archived, &inline); err != nil {
-			b.Close()
-			return err
-		}
-		out.add(&Obj{Kind: kindBody, Key: id, Name: name, Data: map[string]any{"name": name, "kind": kind, "description": desc,
-			"approval_limit_cents": limit, "quorum": quorum, "archived": archived, "inline_decision": inline}})
+	for _, b := range bodies {
+		out.add(&Obj{Kind: kindBody, Key: b.ID, Name: b.Name, Data: map[string]any{"name": b.Name, "kind": b.Kind, "description": b.Description,
+			"approval_limit_cents": b.ApprovalLimitCents, "quorum": b.Quorum, "archived": b.Archived, "inline_decision": b.InlineDecision}})
 	}
-	b.Close()
-	if err := b.Err(); err != nil {
-		return err
-	}
-	c, err := tx.Query(ctx, `select key, name, description, definition from requirement_catalogs where status = 'published' order by key`)
+	catalogs, err := q.ListSnapCatalogs(ctx)
 	if err != nil {
 		return err
 	}
-	defer c.Close()
-	for c.Next() {
-		var key, name, desc string
-		var def any
-		if err := c.Scan(&key, &name, &desc, &def); err != nil {
-			return err
-		}
-		out.add(&Obj{Kind: kindCatalog, Key: key, Name: name, Data: map[string]any{"name": name, "description": desc, "definition": def}})
+	for _, c := range catalogs {
+		out.add(&Obj{Kind: kindCatalog, Key: c.Key, Name: c.Name, Data: map[string]any{"name": c.Name, "description": c.Description, "definition": decodeJSON(c.Definition)}})
 	}
-	return c.Err()
+	return nil
 }

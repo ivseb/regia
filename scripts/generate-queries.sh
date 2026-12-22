@@ -19,6 +19,8 @@ if [ "$#" -eq 0 ]; then
         incidentsql risksql \
         grcsql \
         knowledgesql \
+        importsql \
+        sandboxsql \
         membersql rolesql idpsql \
         authsql \
         tenantsql \
@@ -43,6 +45,8 @@ for name do
         incidentsql|risksql) dir="internal/modules/risk/internal/$name" ;;
         grcsql) dir="internal/modules/grc/internal/$name" ;;
         knowledgesql) dir="internal/modules/knowledge/internal/$name" ;;
+        importsql) dir="internal/modules/importer/internal/$name" ;;
+        sandboxsql) dir="internal/modules/sandbox/internal/$name" ;;
         membersql|rolesql|idpsql) dir="internal/platform/admin/internal/$name" ;;
         authsql) dir="internal/platform/auth/internal/$name" ;;
         tenantsql) dir="internal/platform/tenant/internal/$name" ;;

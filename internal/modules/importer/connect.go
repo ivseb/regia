@@ -18,6 +18,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/webhooks"
 	"regia/internal/modules/collab"
+	"regia/internal/modules/importer/internal/importsql"
 	"regia/internal/platform/db"
 )
 
@@ -174,7 +175,8 @@ func (s *Service) Connect(ctx context.Context, tenantID string, actor engine.Act
 	}
 	c.BaseURL = a.base.String()
 	// Prova delle credenziali, subito.
-	var me map[string]any
+	// Si legge solo l'esito della chiamata: il contenuto della risposta non serve.
+	var me struct{}
 	if c.Source == SourceJiraAPI {
 		err = a.get(ctx, "/rest/api/2/myself", nil, &me)
 	} else {
@@ -193,7 +195,7 @@ func (s *Service) Connect(ctx context.Context, tenantID string, actor engine.Act
 		}
 		saved := c
 		saved.Token = ""
-		if _, err := tx.Exec(ctx, `update import_runs set progress = $2, connection = $3 where id = $1`, id, jsonb(Progress{Phase: "reading"}), jsonb(saved)); err != nil {
+		if err := importsql.New(tx).SetRunReadingProgress(ctx, importsql.SetRunReadingProgressParams{ID: id, Progress: jsonb(Progress{Phase: "reading"}), Connection: jsonb(saved)}); err != nil {
 			return err
 		}
 		out, err = s.run(ctx, tx, id)
@@ -235,9 +237,7 @@ func (s *Service) fetch(tenantID, runID string, a *api) {
 			if errors.As(err, &ve) {
 				msg = ve.Msg
 			}
-			_, e := tx.Exec(ctx, `update import_runs set status = 'failed', finished_at = now(), progress = $2 where id = $1`,
-				runID, jsonb(Progress{Phase: "reading", Message: msg}))
-			return e
+			return importsql.New(tx).FailRunReading(ctx, importsql.FailRunReadingParams{ID: runID, Progress: jsonb(Progress{Phase: "reading", Message: msg})})
 		}
 		issues, cols, warns := issuesOf(ds, nil)
 		an := analyze(ds, issues, cols, warns)
@@ -248,9 +248,8 @@ func (s *Service) fetch(tenantID, runID string, a *api) {
 		if e := saveDataset(ctx, tx, runID, ds); e != nil {
 			return e
 		}
-		_, e = tx.Exec(ctx, `update import_runs set status = 'pending', analysis = $2, mapping = $3, rows_total = $4, progress = $5 where id = $1`,
-			runID, jsonb(an), jsonb(m), an.Issues, jsonb(Progress{Phase: "reading", Done: an.Issues, Total: an.Issues}))
-		return e
+		return importsql.New(tx).FinishRunReading(ctx, importsql.FinishRunReadingParams{ID: runID, Analysis: jsonb(an), Mapping: jsonb(m),
+			RowsTotal: int32(an.Issues), Progress: jsonb(Progress{Phase: "reading", Done: an.Issues, Total: an.Issues})})
 	})
 	if err != nil {
 		s.log.Error("lettura dell'API per l'import", "run", runID, "errore", err)
@@ -308,10 +307,10 @@ func (s *Service) downloadAttachments(ctx context.Context, tenantID, runID strin
 			ok = append(ok, got{j.pi, j.at, b})
 		}
 		if err := s.db.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+			q := importsql.New(tx)
 			for _, g := range ok {
-				var exists bool
-				if err := tx.QueryRow(ctx, `select exists (select 1 from attachments where element_id = $1 and name = $2 and size_bytes = $3 and removed_at is null)`,
-					g.pi.id, collab.CleanName(g.at.Name), g.blob.Size).Scan(&exists); err != nil {
+				exists, err := q.AttachmentExists(ctx, importsql.AttachmentExistsParams{ElementID: g.pi.id, Name: collab.CleanName(g.at.Name), SizeBytes: g.blob.Size})
+				if err != nil {
 					return err
 				}
 				if exists {
@@ -327,9 +326,9 @@ func (s *Service) downloadAttachments(ctx context.Context, tenantID, runID strin
 				if g.at.Author != nil {
 					author = p.memberOnly(g.at.Author)
 				}
-				if _, err := tx.Exec(ctx, `insert into attachments (tenant_id, id, element_id, author_id, name, mime_type, size_bytes, sha256, storage_key, width, height, created_at)
-					values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`, id, g.pi.id, author, collab.CleanName(g.at.Name), g.blob.Mime, g.blob.Size,
-					sum, "sha256/"+g.blob.SHA256, g.blob.Width, g.blob.Height, created); err != nil {
+				if err := q.InsertAttachment(ctx, importsql.InsertAttachmentParams{ID: id, ElementID: g.pi.id, AuthorID: author, Name: collab.CleanName(g.at.Name),
+					MimeType: g.blob.Mime, SizeBytes: g.blob.Size, Sha256: sum, StorageKey: "sha256/" + g.blob.SHA256,
+					Width: g.blob.Width, Height: g.blob.Height, CreatedAt: created}); err != nil {
 					return err
 				}
 				rec.add("attachment", id)
@@ -374,8 +373,7 @@ func (s *Service) Reconnect(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := requireAdmin(actor); err != nil {
 		return nil, err
 	}
-	var raw []byte
-	err := tx.QueryRow(ctx, `select connection from import_runs where id::text = $1 and target = $2`, runID, Target).Scan(&raw)
+	raw, err := importsql.New(tx).GetRunConnection(ctx, importsql.GetRunConnectionParams{ID: runID, Target: Target})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}

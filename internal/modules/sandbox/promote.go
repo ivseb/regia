@@ -9,6 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/sandbox/internal/sandboxsql"
+	"regia/internal/platform/sqlval"
 )
 
 // ---------------------------------------------------------------------
@@ -52,7 +54,8 @@ func (pr *Promoter) Apply(ctx context.Context, tx pgx.Tx, it Item) error {
 	return engine.InvalidCode("validation.sandbox.item_unknown", "items", "oggetto sconosciuto: %s", it.Kind)
 }
 
-// fromSandbox legge righe della prova (JSON) e torna nel principale.
+// fromSandbox legge righe della prova (JSON) e torna nel principale. La tabella e il filtro si scelgono
+// a runtime (opzioni, tipi, spazi…): l'istruzione resta testuale.
 func (pr *Promoter) fromSandbox(ctx context.Context, tx pgx.Tx, table, where string, args ...any) (string, error) {
 	if err := BindTo(ctx, tx, pr.Env.SbxID); err != nil {
 		return "", err
@@ -69,53 +72,27 @@ func (pr *Promoter) fromSandbox(ctx context.Context, tx pgx.Tx, table, where str
 }
 
 func (pr *Promoter) field(ctx context.Context, tx pgx.Tx, it Item, o *Obj) error {
+	q := sandboxsql.New(tx)
 	if it.Change == "removed" {
-		_, err := tx.Exec(ctx, "update field_defs set archived = true, updated_at = now() where key = $1", it.Key)
-		return err
+		return q.ArchiveFieldByKey(ctx, it.Key)
 	}
-	var setID *string
 	if err := BindTo(ctx, tx, pr.Env.SbxID); err != nil {
 		return err
 	}
-	if err := tx.QueryRow(ctx, "select option_set_id from field_defs where key = $1", it.Key).Scan(&setID); err != nil {
+	setID, err := q.GetFieldOptionSetID(ctx, it.Key)
+	if err != nil {
 		return err
 	}
-	var exists bool
 	if err := BindTo(ctx, tx, pr.Env.MainID); err != nil {
 		return err
 	}
-	if err := tx.QueryRow(ctx, "select exists (select 1 from field_defs where key = $1)", it.Key).Scan(&exists); err != nil {
+	exists, err := q.FieldKeyExists(ctx, it.Key)
+	if err != nil {
 		return err
 	}
 	if setID != nil {
-		sets, err := pr.fromSandbox(ctx, tx, "option_sets", "id = $1", *setID)
-		if err != nil {
+		if err := pr.copyOptions(ctx, tx, q, *setID); err != nil {
 			return err
-		}
-		if err := writeRows(ctx, tx, "option_sets", sets, true); err != nil {
-			return err
-		}
-		// Le opzioni: quelle già presenti (per nome) si aggiornano, le altre si aggiungono.
-		opts, err := pr.fromSandbox(ctx, tx, "options", "option_set_id = $1", *setID)
-		if err != nil {
-			return err
-		}
-		var rows []map[string]any
-		if err := json.Unmarshal([]byte(opts), &rows); err != nil {
-			return err
-		}
-		for _, r := range rows {
-			tag, err := tx.Exec(ctx, `update options set color = $3, ordinal = $4, archived = $5, category = $6, labels = $7
-				where option_set_id = $1 and name = $2`, r["option_set_id"], r["name"], r["color"], r["ordinal"], r["archived"], r["category"], r["labels"])
-			if err != nil {
-				return err
-			}
-			if tag.RowsAffected() == 0 {
-				one, _ := json.Marshal([]map[string]any{r})
-				if err := writeRows(ctx, tx, "options", string(one), true); err != nil {
-					return err
-				}
-			}
 		}
 	}
 	if !exists {
@@ -125,110 +102,137 @@ func (pr *Promoter) field(ctx context.Context, tx pgx.Tx, it Item, o *Obj) error
 		}
 		return writeRows(ctx, tx, "field_defs", row, false)
 	}
-	d := o.Data
-	_, err := tx.Exec(ctx, `update field_defs set name = $2, help = $3, default_value = $4, settings = $5, aliases = $6, archived = $7, updated_at = now() where key = $1`,
-		it.Key, d["name"], d["help"], d["default"], d["settings"], d["aliases"], d["archived"])
-	return err
+	d, err := dataOf[fieldData](o)
+	if err != nil {
+		return err
+	}
+	return q.UpdateFieldDef(ctx, sandboxsql.UpdateFieldDefParams{Key: it.Key, Name: d.Name, Help: d.Help, DefaultValue: sqlJSON(d.Default),
+		Settings: sqlJSON(d.Settings), Aliases: d.Aliases, Archived: d.Archived})
+}
+
+// copyOptions porta nel principale l'insieme di valori e le sue opzioni: quelle già presenti (per nome)
+// si aggiornano, le altre si aggiungono.
+func (pr *Promoter) copyOptions(ctx context.Context, tx pgx.Tx, q *sandboxsql.Queries, setID string) error {
+	sets, err := pr.fromSandbox(ctx, tx, "option_sets", "id = $1", setID)
+	if err != nil {
+		return err
+	}
+	if err := writeRows(ctx, tx, "option_sets", sets, true); err != nil {
+		return err
+	}
+	opts, err := pr.fromSandbox(ctx, tx, "options", "option_set_id = $1", setID)
+	if err != nil {
+		return err
+	}
+	// Le righe intere restano JSON grezzo: la tabella si copia colonna per colonna senza interpretarla.
+	var rows []json.RawMessage
+	if err := json.Unmarshal([]byte(opts), &rows); err != nil {
+		return err
+	}
+	for _, raw := range rows {
+		var r optionRow
+		if err := json.Unmarshal(raw, &r); err != nil {
+			return err
+		}
+		n, err := q.UpdateOptionByName(ctx, sandboxsql.UpdateOptionByNameParams{OptionSetID: setID, Name: r.Name, Color: r.Color, Ordinal: r.Ordinal,
+			Archived: r.Archived, Category: r.Category, Labels: sqlJSON(r.Labels)})
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			if err := writeRows(ctx, tx, "options", "["+string(raw)+"]", true); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (pr *Promoter) typ(ctx context.Context, tx pgx.Tx, it Item, o *Obj) error {
+	q := sandboxsql.New(tx)
 	if it.Change == "removed" {
-		_, err := tx.Exec(ctx, "update element_types set archived_at = now(), updated_at = now() where key = $1 and archived_at is null", it.Key)
-		return err
+		return q.ArchiveTypeByKey(ctx, it.Key)
 	}
 	if err := BindTo(ctx, tx, pr.Env.SbxID); err != nil {
 		return err
 	}
-	var typeID string
-	if err := tx.QueryRow(ctx, "select id from element_types where key = $1", it.Key).Scan(&typeID); err != nil {
+	typeID, err := q.GetElementTypeID(ctx, it.Key)
+	if err != nil {
 		return err
 	}
 	if err := BindTo(ctx, tx, pr.Env.MainID); err != nil {
 		return err
 	}
-	var mainID *string
-	err := tx.QueryRow(ctx, "select id from element_types where key = $1", it.Key).Scan(&mainID)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	mainID, err := q.GetElementTypeID(ctx, it.Key)
+	isNew := errors.Is(err, pgx.ErrNoRows)
+	if err != nil && !isNew {
 		return err
 	}
-	d := o.Data
-	if mainID == nil {
+	d, err := dataOf[typeData](o)
+	if err != nil {
+		return err
+	}
+	if isNew {
 		if err := pr.insertType(ctx, tx, it, typeID); err != nil {
 			return err
 		}
-		mainID = &typeID
-	} else {
-		_, err := tx.Exec(ctx, `update element_types set name = $2, plural_name = $3, description = $4, icon = $5, color = $6, portal_enabled = $7,
-			labels = coalesce($8, labels), archived_at = case when $9 then coalesce(archived_at, now()) else null end, updated_at = now() where id = $1`,
-			*mainID, d["name"], d["plural_name"], d["description"], d["icon"], d["color"], d["portal"], d["labels"], d["archived"])
-		if err != nil {
-			return err
-		}
-	}
-	if err := pr.typeFields(ctx, tx, it, *mainID, d); err != nil {
+		mainID = typeID
+	} else if err := q.UpdateElementType(ctx, sandboxsql.UpdateElementTypeParams{ID: mainID, Name: d.Name, PluralName: d.PluralName,
+		Description: d.Description, Icon: d.Icon, Color: d.Color, PortalEnabled: d.Portal, Labels: sqlJSON(d.Labels), Archived: d.Archived}); err != nil {
 		return err
 	}
-	return pr.typeLocks(ctx, tx, *mainID, d)
+	if err := pr.typeFields(ctx, q, it, mainID, d.Fields); err != nil {
+		return err
+	}
+	return pr.typeLocks(ctx, q, mainID, d)
 }
 
 // typeLocks riallinea i blocchi per fase dei dati del modulo e il modo dei predefiniti: il principale
 // diventa come la prova (senza blocchi né modo nella prova valgono i predefiniti del modulo).
-func (pr *Promoter) typeLocks(ctx context.Context, tx pgx.Tx, typeID string, d map[string]any) error {
-	var who any
-	if m := pr.Env.Member[pr.Env.MainID]; m != "" {
-		who = m
-	}
-	if _, err := tx.Exec(ctx, "delete from type_data_locks where type_id = $1", typeID); err != nil {
+func (pr *Promoter) typeLocks(ctx context.Context, q *sandboxsql.Queries, typeID string, d typeData) error {
+	who := sqlval.OptionalString(pr.Env.Member[pr.Env.MainID])
+	if err := q.DeleteTypeDataLocks(ctx, typeID); err != nil {
 		return err
 	}
-	mode, _ := d["lock_mode"].(string)
-	if mode == "" {
+	if d.LockMode == "" {
 		// La prova usa i predefiniti del modulo: anche il principale.
-		_, err := tx.Exec(ctx, "delete from type_lock_settings where type_id = $1", typeID)
-		return err
+		return q.DeleteTypeLockSettings(ctx, typeID)
 	}
-	locks, _ := d["data_locks"].(map[string]any)
-	for key, until := range locks {
-		if _, err := tx.Exec(ctx, `insert into type_data_locks (tenant_id, type_id, data_key, editable_until, updated_by)
-			values (app_tenant(), $1, $2, $3, $4)`, typeID, key, fmt.Sprint(until), who); err != nil {
+	for key, until := range d.DataLocks {
+		if err := q.InsertTypeDataLock(ctx, sandboxsql.InsertTypeDataLockParams{TypeID: typeID, DataKey: key, EditableUntil: until, UpdatedBy: who}); err != nil {
 			return err
 		}
 	}
-	_, err := tx.Exec(ctx, `insert into type_lock_settings (tenant_id, type_id, mode, decided_at, decided_by) values (app_tenant(), $1, $2, now(), $3)
-		on conflict (tenant_id, type_id) do update set mode = excluded.mode, decided_at = now(), decided_by = excluded.decided_by`, typeID, mode, who)
-	return err
+	return q.UpsertTypeLockSettings(ctx, sandboxsql.UpsertTypeLockSettingsParams{TypeID: typeID, Mode: d.LockMode, DecidedBy: who})
 }
 
 // typeFields riallinea i campi del tipo (quelli di base, non gli override per spazio).
-func (pr *Promoter) typeFields(ctx context.Context, tx pgx.Tx, it Item, typeID string, d map[string]any) error {
-	fields, _ := d["fields"].(map[string]any)
+func (pr *Promoter) typeFields(ctx context.Context, q *sandboxsql.Queries, it Item, typeID string, fields map[string]typeFieldData) error {
 	keep := []string{}
-	for fkey, v := range fields {
-		f, _ := v.(map[string]any)
-		var fieldID string
-		if err := tx.QueryRow(ctx, "select id from field_defs where key = $1", fkey).Scan(&fieldID); err != nil {
+	for fkey, f := range fields {
+		fieldID, err := q.GetFieldIDByKey(ctx, fkey)
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return depError(it.Kind, it.Key, fkey)
 			}
 			return err
 		}
 		keep = append(keep, fieldID)
-		tag, err := tx.Exec(ctx, `update type_fields set required = $3, default_value = $4, ordinal = $5, is_private = $6, show_in_list = $7, condition = $8,
-			section = $9, visible_when = $10, required_from = $11, editable_until = coalesce($12::text, '') where type_id = $1 and field_id = $2 and space_id is null`,
-			typeID, fieldID, f["required"], f["default"], f["ordinal"], f["private"], f["show_in_list"], f["condition"], f["section"], f["visible_when"], f["required_from"], f["editable_until"])
+		n, err := q.UpdateTypeField(ctx, sandboxsql.UpdateTypeFieldParams{TypeID: typeID, FieldID: fieldID, Required: f.Required, DefaultValue: sqlJSON(f.Default),
+			Ordinal: f.Ordinal, IsPrivate: f.Private, ShowInList: f.ShowInList, Condition: sqlJSON(f.Condition), Section: f.Section,
+			VisibleWhen: f.VisibleWhen, RequiredFrom: f.RequiredFrom, EditableUntil: f.EditableUntil})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
-			if _, err := tx.Exec(ctx, `insert into type_fields (tenant_id, id, type_id, field_id, required, default_value, ordinal, is_private, show_in_list, condition,
-				section, visible_when, required_from, editable_until) values (app_tenant(), gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, coalesce($12::text, ''))`,
-				typeID, fieldID, f["required"], f["default"], f["ordinal"], f["private"], f["show_in_list"], f["condition"], f["section"], f["visible_when"], f["required_from"], f["editable_until"]); err != nil {
+		if n == 0 {
+			if err := q.InsertTypeField(ctx, sandboxsql.InsertTypeFieldParams{TypeID: typeID, FieldID: fieldID, Required: f.Required, DefaultValue: sqlJSON(f.Default),
+				Ordinal: f.Ordinal, IsPrivate: f.Private, ShowInList: f.ShowInList, Condition: sqlJSON(f.Condition), Section: f.Section,
+				VisibleWhen: f.VisibleWhen, RequiredFrom: f.RequiredFrom, EditableUntil: f.EditableUntil}); err != nil {
 				return err
 			}
 		}
 	}
-	_, err := tx.Exec(ctx, "delete from type_fields where type_id = $1 and space_id is null and not (field_id = any($2::uuid[]))", typeID, keep)
-	return err
+	return q.DeleteTypeFieldsExcept(ctx, sandboxsql.DeleteTypeFieldsExceptParams{TypeID: typeID, Keep: keep})
 }
 
 func (pr *Promoter) process(ctx context.Context, tx pgx.Tx, it Item, o *Obj) error {
@@ -247,8 +251,8 @@ func (pr *Promoter) process(ctx context.Context, tx pgx.Tx, it Item, o *Obj) err
 	if err := BindTo(ctx, tx, pr.Env.MainID); err != nil {
 		return err
 	}
-	var exists bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from process_definitions where key = $1)", it.Key).Scan(&exists); err != nil {
+	exists, err := sandboxsql.New(tx).ProcessExists(ctx, it.Key)
+	if err != nil {
 		return err
 	}
 	b.Notes = "Promosso dall'ambiente di prova"
@@ -260,67 +264,68 @@ func (pr *Promoter) process(ctx context.Context, tx pgx.Tx, it Item, o *Obj) err
 	if !exists {
 		return nil
 	}
-	d := o.Data
-	name, desc, when := fmt.Sprint(d["name"]), fmt.Sprint(d["description"]), fmt.Sprint(d["applies_when"])
-	prio, _ := d["priority"].(int)
-	archived, _ := d["archived"].(bool)
-	_, err = pr.Eng.UpdateProcess(ctx, tx, pr.ActorMain, it.Key, engine.ProcessInput{Name: &name, Description: &desc, Priority: &prio, AppliesWhen: &when, Archived: &archived})
+	d, err := dataOf[processData](o)
+	if err != nil {
+		return err
+	}
+	_, err = pr.Eng.UpdateProcess(ctx, tx, pr.ActorMain, it.Key, engine.ProcessInput{Name: &d.Name, Description: &d.Description, Priority: &d.Priority,
+		AppliesWhen: &d.AppliesWhen, Archived: &d.Archived})
 	return err
 }
 
 func (pr *Promoter) gate(ctx context.Context, tx pgx.Tx, it Item, o *Obj) error {
+	q := sandboxsql.New(tx)
 	if it.Change == "removed" {
-		_, err := tx.Exec(ctx, "delete from gate_policies where environment = $1", it.Key)
-		return err
+		return q.DeleteGatePolicy(ctx, it.Key)
 	}
-	d := o.Data
-	tag, err := tx.Exec(ctx, `update gate_policies set mode = $2, rules = $3, override_enabled = $4, override_hours = $5, updated_by = $6, updated_at = now() where environment = $1`,
-		it.Key, d["mode"], d["rules"], d["override_enabled"], d["override_hours"], pr.Env.Member[pr.Env.MainID])
+	d, err := dataOf[gateData](o)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() > 0 {
-		return nil
+	who := pr.Env.Member[pr.Env.MainID]
+	n, err := q.UpdateGatePolicy(ctx, sandboxsql.UpdateGatePolicyParams{Environment: it.Key, Mode: d.Mode, Rules: sqlJSON(d.Rules),
+		OverrideEnabled: d.OverrideEnabled, OverrideHours: d.OverrideHours, UpdatedBy: who})
+	if err != nil || n > 0 {
+		return err
 	}
-	_, err = tx.Exec(ctx, `insert into gate_policies (tenant_id, id, environment, mode, rules, override_enabled, override_hours, updated_by)
-		values (app_tenant(), gen_random_uuid(), $1, $2, $3, $4, $5, $6)`,
-		it.Key, d["mode"], d["rules"], d["override_enabled"], d["override_hours"], pr.Env.Member[pr.Env.MainID])
-	return err
+	return q.InsertGatePolicy(ctx, sandboxsql.InsertGatePolicyParams{Environment: it.Key, Mode: d.Mode, Rules: sqlJSON(d.Rules),
+		OverrideEnabled: d.OverrideEnabled, OverrideHours: d.OverrideHours, UpdatedBy: who})
 }
 
 func (pr *Promoter) body(ctx context.Context, tx pgx.Tx, it Item, o *Obj) error {
+	q := sandboxsql.New(tx)
 	if it.Change == "removed" {
-		_, err := tx.Exec(ctx, "update governance_bodies set archived = true where id = $1", it.Key)
-		return err
+		return q.ArchiveBody(ctx, it.Key)
 	}
-	d := o.Data
-	tag, err := tx.Exec(ctx, `update governance_bodies set name = $2, kind = $3, description = $4, approval_limit_cents = $5, quorum = $6, archived = $7, inline_decision = $8
-		where id = $1`, it.Key, d["name"], d["kind"], d["description"], d["approval_limit_cents"], d["quorum"], d["archived"], d["inline_decision"])
+	d, err := dataOf[bodyData](o)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() > 0 {
-		return nil
+	n, err := q.UpdateBody(ctx, sandboxsql.UpdateBodyParams{ID: it.Key, Name: d.Name, Kind: d.Kind, Description: d.Description,
+		ApprovalLimitCents: d.ApprovalLimitCents, Quorum: d.Quorum, Archived: d.Archived, InlineDecision: d.InlineDecision})
+	if err != nil || n > 0 {
+		return err
 	}
-	_, err = tx.Exec(ctx, `insert into governance_bodies (tenant_id, id, name, kind, description, approval_limit_cents, quorum, archived, inline_decision)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`, it.Key, d["name"], d["kind"], d["description"], d["approval_limit_cents"], d["quorum"], d["archived"], d["inline_decision"])
-	return err
+	return q.InsertBody(ctx, sandboxsql.InsertBodyParams{ID: it.Key, Name: d.Name, Kind: d.Kind, Description: d.Description,
+		ApprovalLimitCents: d.ApprovalLimitCents, Quorum: d.Quorum, Archived: d.Archived, InlineDecision: d.InlineDecision})
 }
 
 // catalog pubblica il catalogo come nuova versione (le pubblicate sono immutabili: la vecchia diventa superata).
 func (pr *Promoter) catalog(ctx context.Context, tx pgx.Tx, it Item, o *Obj) error {
-	d := o.Data
-	var next int
-	if err := tx.QueryRow(ctx, "select coalesce(max(version), 0) + 1 from requirement_catalogs where key = $1", it.Key).Scan(&next); err != nil {
+	d, err := dataOf[catalogData](o)
+	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "update requirement_catalogs set status = 'superseded' where key = $1 and status = 'published'", it.Key); err != nil {
+	q := sandboxsql.New(tx)
+	next, err := q.NextCatalogVersion(ctx, it.Key)
+	if err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `insert into requirement_catalogs (tenant_id, id, key, version, status, name, description, definition, notes, created_by, published_by, published_at)
-		values (app_tenant(), gen_random_uuid(), $1, $2, 'published', $3, $4, $5, $6, $7, $7, now())`,
-		it.Key, next, d["name"], d["description"], d["definition"], "Promosso dall'ambiente di prova", pr.Env.Member[pr.Env.MainID])
-	return err
+	if err := q.SupersedeCatalog(ctx, it.Key); err != nil {
+		return err
+	}
+	return q.InsertCatalog(ctx, sandboxsql.InsertCatalogParams{Key: it.Key, Version: next, Name: d.Name, Description: d.Description,
+		Definition: sqlJSON(d.Definition), Notes: "Promosso dall'ambiente di prova", MemberID: pr.Env.Member[pr.Env.MainID]})
 }
 
 // insertType porta nel principale un tipo nuovo della prova: insieme degli stati e flusso di lavoro
@@ -330,19 +335,22 @@ func (pr *Promoter) insertType(ctx context.Context, tx pgx.Tx, it Item, typeID s
 	if err != nil {
 		return err
 	}
-	var rows []map[string]any
+	var rows []struct {
+		StateSetID *string `json:"state_set_id"`
+		WorkflowID *string `json:"workflow_id"`
+	}
 	if err := json.Unmarshal([]byte(row), &rows); err != nil || len(rows) != 1 {
 		return fmt.Errorf("tipo %s non leggibile", it.Key)
 	}
-	if set, ok := rows[0]["state_set_id"].(string); ok {
-		sets, err := pr.fromSandbox(ctx, tx, "option_sets", "id = $1", set)
+	if set := rows[0].StateSetID; set != nil {
+		sets, err := pr.fromSandbox(ctx, tx, "option_sets", "id = $1", *set)
 		if err != nil {
 			return err
 		}
 		if err := writeRows(ctx, tx, "option_sets", sets, true); err != nil {
 			return err
 		}
-		opts, err := pr.fromSandbox(ctx, tx, "options", "option_set_id = $1", set)
+		opts, err := pr.fromSandbox(ctx, tx, "options", "option_set_id = $1", *set)
 		if err != nil {
 			return err
 		}
@@ -350,8 +358,8 @@ func (pr *Promoter) insertType(ctx context.Context, tx pgx.Tx, it Item, typeID s
 			return err
 		}
 	}
-	if wf, ok := rows[0]["workflow_id"].(string); ok {
-		w, err := pr.fromSandbox(ctx, tx, "workflows", "id = $1", wf)
+	if wf := rows[0].WorkflowID; wf != nil {
+		w, err := pr.fromSandbox(ctx, tx, "workflows", "id = $1", *wf)
 		if err != nil {
 			return err
 		}
@@ -366,16 +374,23 @@ func (pr *Promoter) insertType(ctx context.Context, tx pgx.Tx, it Item, typeID s
 	if err != nil {
 		return err
 	}
-	var sts []map[string]any
+	// Righe intere di space_types, copiate senza interpretarle: restano JSON grezzo.
+	var sts []json.RawMessage
 	_ = json.Unmarshal([]byte(st), &sts)
-	for _, r := range sts {
-		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from spaces where id = $1)", r["space_id"]).Scan(&ok); err != nil {
+	q := sandboxsql.New(tx)
+	for _, raw := range sts {
+		var r struct {
+			SpaceID string `json:"space_id"`
+		}
+		if err := json.Unmarshal(raw, &r); err != nil {
+			return err
+		}
+		ok, err := q.SpaceExists(ctx, r.SpaceID)
+		if err != nil {
 			return err
 		}
 		if ok {
-			one, _ := json.Marshal([]map[string]any{r})
-			if err := writeRows(ctx, tx, "space_types", string(one), true); err != nil {
+			if err := writeRows(ctx, tx, "space_types", "["+string(raw)+"]", true); err != nil {
 				return err
 			}
 		}

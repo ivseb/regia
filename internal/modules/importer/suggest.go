@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/importer/internal/importsql"
 	"regia/internal/modules/work"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
@@ -24,23 +25,25 @@ func suggest(ctx context.Context, tx pgx.Tx, a *Analysis) (*Mapping, error) {
 	m := &Mapping{Columns: a.Columns, DateFormat: a.DateFormat, Types: map[string]string{}, States: map[string]map[string]string{},
 		Users: map[string]UserTarget{}, Fields: map[string]FieldTarget{}, Sprints: map[string]SprintTarget{}, Links: map[string]string{},
 		Include: Include{Comments: true, Worklogs: true, Attachments: a.Format == "api", Links: true, Sprints: true}}
-	if err := tx.QueryRow(ctx, `select coalesce((select default_timezone from tenants where id = app_tenant()), 'Europe/Rome')`).Scan(&m.Timezone); err != nil {
+	q := importsql.New(tx)
+	tz, err := q.GetTenantTimezone(ctx)
+	if err != nil {
 		return nil, err
 	}
+	m.Timezone = tz
 	// Spazio: quello con la chiave del progetto, se è di un team; altrimenti uno nuovo.
 	key := a.KeyPrefix
 	team := key
 	if key == "" {
 		key, team = "IMP", "Importati"
 	}
-	var spaceID string
-	err := tx.QueryRow(ctx, `select s.id::text from spaces s join org_units t on t.tenant_id = s.tenant_id and t.space_id = s.id where s.key = $1`, key).Scan(&spaceID)
+	_, err = q.GetTeamSpaceByKey(ctx, key)
 	switch {
 	case err == nil:
 		m.Space = SpaceTarget{Mode: "existing", Key: key}
 	case errors.Is(err, pgx.ErrNoRows):
-		var used bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from spaces where key = $1)`, key).Scan(&used); err != nil {
+		used, err := q.SpaceKeyUsed(ctx, key)
+		if err != nil {
 			return nil, err
 		}
 		if used {
@@ -77,49 +80,32 @@ func suggest(ctx context.Context, tx pgx.Tx, a *Analysis) (*Mapping, error) {
 		}
 	}
 	// Persone: per email, poi per nome, poi per nome utente uguale alla parte locale dell'email.
-	rows, err := tx.Query(ctx, `select id::text, display_name, coalesce(lower(email), '') from members
-		where status in ('active', 'invited') and member_type <> 'service'`)
+	members, err := q.ListMappableMembers(ctx)
 	if err != nil {
-		return nil, err
-	}
-	type mem struct{ id, name, email string }
-	var members []mem
-	var x mem
-	if _, err := pgx.ForEachRow(rows, []any{&x.id, &x.name, &x.email}, func() error { members = append(members, x); return nil }); err != nil {
 		return nil, err
 	}
 	for _, u := range a.Users {
 		t := UserTarget{Mode: "placeholder"}
 		for _, mm := range members {
-			local, _, _ := strings.Cut(mm.email, "@")
-			if (u.Email != "" && strings.EqualFold(mm.email, u.Email)) || strings.EqualFold(mm.email, u.Ref) {
-				t = UserTarget{Mode: "member", MemberID: mm.id}
+			local, _, _ := strings.Cut(mm.Email, "@")
+			if (u.Email != "" && strings.EqualFold(mm.Email, u.Email)) || strings.EqualFold(mm.Email, u.Ref) {
+				t = UserTarget{Mode: "member", MemberID: mm.ID}
 				break
 			}
-			if t.Mode != "member" && (strings.EqualFold(mm.name, u.Name) || (local != "" && strings.EqualFold(local, u.Ref))) {
-				t = UserTarget{Mode: "member", MemberID: mm.id}
+			if t.Mode != "member" && (strings.EqualFold(mm.DisplayName, u.Name) || (local != "" && strings.EqualFold(local, u.Ref))) {
+				t = UserTarget{Mode: "member", MemberID: mm.ID}
 			}
 		}
 		m.Users[u.Ref] = t
 	}
 	// Campi: per nome, chiave o alias; i più comuni hanno già un posto (Punti).
-	rows, err = tx.Query(ctx, `select key, name, data_type, is_multi, aliases from field_defs where not archived`)
+	defs, err := q.ListActiveFieldDefs(ctx)
 	if err != nil {
-		return nil, err
-	}
-	type fd struct {
-		key, name, dt string
-		multi         bool
-		aliases       []string
-	}
-	var defs []fd
-	var f fd
-	if _, err := pgx.ForEachRow(rows, []any{&f.key, &f.name, &f.dt, &f.multi, &f.aliases}, func() error { defs = append(defs, f); return nil }); err != nil {
 		return nil, err
 	}
 	taken := map[string]bool{}
 	for _, d := range defs {
-		taken[d.key] = true
+		taken[d.Key] = true
 	}
 	prefix := map[string]string{"jira": "jira_", "youtrack": "yt_"}[a.System]
 	if prefix == "" {
@@ -134,23 +120,23 @@ func suggest(ctx context.Context, tx pgx.Tx, a *Analysis) (*Mapping, error) {
 	}
 	for _, fi := range a.Fields {
 		low := strings.ToLower(fi.Name)
-		var match *fd
+		var match *importsql.ListActiveFieldDefsRow
 		for i := range defs {
 			d := &defs[i]
-			if strings.EqualFold(d.name, fi.Name) || strings.EqualFold(d.key, fi.Name) || containsFold(d.aliases, low) {
+			if strings.EqualFold(d.Name, fi.Name) || strings.EqualFold(d.Key, fi.Name) || containsFold(d.Aliases, low) {
 				match = d
 				break
 			}
 		}
 		if match == nil && (low == "story points" || low == "story point estimate" || low == "punti") {
 			for i := range defs {
-				if defs[i].key == "punti" {
+				if defs[i].Key == "punti" {
 					match = &defs[i]
 				}
 			}
 		}
-		if match != nil && compatible(match.dt, fi.DataType) {
-			m.Fields[fi.Name] = FieldTarget{Mode: "existing", Key: match.key}
+		if match != nil && compatible(match.DataType, fi.DataType) {
+			m.Fields[fi.Name] = FieldTarget{Mode: "existing", Key: match.Key}
 			continue
 		}
 		k := prefix + slug(fi.Name)
@@ -163,14 +149,14 @@ func suggest(ctx context.Context, tx pgx.Tx, a *Analysis) (*Mapping, error) {
 	}
 	// Priorità e etichette.
 	for _, d := range defs {
-		if d.key == "priorita" && d.dt == "enum" {
-			m.Priority.Field = d.key
+		if d.Key == "priorita" && d.DataType == "enum" {
+			m.Priority.Field = d.Key
 		}
 	}
 	if m.Priority.Field == "" && len(a.Priorities) > 0 {
 		for _, d := range defs {
-			if d.dt == "enum" && (strings.EqualFold(d.name, "priorità") || strings.EqualFold(d.name, "priority") || containsFold(d.aliases, "priority")) {
-				m.Priority.Field = d.key
+			if d.DataType == "enum" && (strings.EqualFold(d.Name, "priorità") || strings.EqualFold(d.Name, "priority") || containsFold(d.Aliases, "priority")) {
+				m.Priority.Field = d.Key
 			}
 		}
 	}
@@ -188,9 +174,9 @@ func suggest(ctx context.Context, tx pgx.Tx, a *Analysis) (*Mapping, error) {
 	if a.LabelsTotal > 0 {
 		m.Labels = FieldTarget{Mode: "new", Key: "etichette", Name: "Etichette", DataType: "enum", Multi: true}
 		for _, d := range defs {
-			if d.key == "etichette" || strings.EqualFold(d.name, "etichette") || strings.EqualFold(d.name, "labels") {
-				if d.dt == "enum" || d.dt == "string" {
-					m.Labels = FieldTarget{Mode: "existing", Key: d.key}
+			if d.Key == "etichette" || strings.EqualFold(d.Name, "etichette") || strings.EqualFold(d.Name, "labels") {
+				if d.DataType == "enum" || d.DataType == "string" {
+					m.Labels = FieldTarget{Mode: "existing", Key: d.Key}
 				} else {
 					m.Labels.Key = "etichette_import"
 				}
@@ -240,15 +226,15 @@ func isoDay(v string, m *Mapping) string {
 }
 
 func optionNames(ctx context.Context, tx pgx.Tx, fieldKey string) (map[string]string, error) {
-	rows, err := tx.Query(ctx, `select o.name from options o join field_defs f on f.tenant_id = o.tenant_id and f.option_set_id = o.option_set_id
-		where f.key = $1 and not o.archived`, fieldKey)
+	names, err := importsql.New(tx).ListFieldOptionNames(ctx, fieldKey)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]string{}
-	var n string
-	_, err = pgx.ForEachRow(rows, []any{&n}, func() error { out[strings.ToLower(n)] = n; return nil })
-	return out, err
+	for _, n := range names {
+		out[strings.ToLower(n)] = n
+	}
+	return out, nil
 }
 
 // slug: chiave di un campo dal nome (minuscole ASCII, cifre e _).
@@ -328,16 +314,51 @@ type CatalogRelation struct {
 }
 
 type Catalog struct {
-	Spaces      []CatalogSpace      `json:"spaces"`
-	Types       []CatalogType       `json:"types"`
-	Members     []CatalogMember     `json:"members"`
-	Fields      []CatalogField      `json:"fields"`
-	Relations   []CatalogRelation   `json:"relations"`
-	DateFormats []DateFormat        `json:"date_formats"`
-	Roles       map[string]string   `json:"roles"`
-	DataTypes   []string            `json:"data_types"`
-	Profiles    []Profile           `json:"profiles"`
-	Sources     []map[string]string `json:"sources"`
+	Spaces      []CatalogSpace    `json:"spaces"`
+	Types       []CatalogType     `json:"types"`
+	Members     []CatalogMember   `json:"members"`
+	Fields      []CatalogField    `json:"fields"`
+	Relations   []CatalogRelation `json:"relations"`
+	DateFormats []DateFormat      `json:"date_formats"`
+	Roles       map[string]string `json:"roles"`
+	DataTypes   []string          `json:"data_types"`
+	Profiles    []Profile         `json:"profiles"`
+	Sources     []CatalogSource   `json:"sources"`
+}
+
+// CatalogSource è un'origine che la procedura guidata sa leggere.
+type CatalogSource struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+}
+
+// catalogLists legge dal database persone, campi e tipi di relazione del catalogo.
+func catalogLists(ctx context.Context, q *importsql.Queries, c *Catalog) error {
+	members, err := q.ListCatalogMembers(ctx)
+	if err != nil {
+		return err
+	}
+	c.Members = make([]CatalogMember, len(members))
+	for i, r := range members {
+		c.Members[i] = CatalogMember(r)
+	}
+	fields, err := q.ListCatalogFields(ctx)
+	if err != nil {
+		return err
+	}
+	c.Fields = make([]CatalogField, len(fields))
+	for i, r := range fields {
+		c.Fields[i] = CatalogField(r)
+	}
+	relations, err := q.ListCatalogRelations(ctx, []string{work.RelPlannedIn, "composed_of", "origin"})
+	if err != nil {
+		return err
+	}
+	c.Relations = make([]CatalogRelation, len(relations))
+	for i, r := range relations {
+		c.Relations[i] = CatalogRelation(r)
+	}
+	return nil
 }
 
 // GetCatalog restituisce i dati del tenant che servono alla mappatura.
@@ -346,16 +367,17 @@ func (s *Service) GetCatalog(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		return nil, err
 	}
 	c := &Catalog{DateFormats: DateFormats, Roles: RoleNames, DataTypes: creatable,
-		Sources: []map[string]string{
-			{"key": SourceJiraCSV, "name": "Jira, file CSV"}, {"key": SourceYouTrackCSV, "name": "YouTrack, file CSV"},
-			{"key": SourceCSV, "name": "CSV generico"}, {"key": SourceJiraAPI, "name": "Jira, API REST"}, {"key": SourceYouTrackAPI, "name": "YouTrack, API REST"}}}
-	rows, err := tx.Query(ctx, `select s.key, s.name, t.name from spaces s join org_units t on t.tenant_id = s.tenant_id and t.space_id = s.id
-		where not s.archived order by s.key`)
+		Sources: []CatalogSource{
+			{Key: SourceJiraCSV, Name: "Jira, file CSV"}, {Key: SourceYouTrackCSV, Name: "YouTrack, file CSV"},
+			{Key: SourceCSV, Name: "CSV generico"}, {Key: SourceJiraAPI, Name: "Jira, API REST"}, {Key: SourceYouTrackAPI, Name: "YouTrack, API REST"}}}
+	q := importsql.New(tx)
+	spaces, err := q.ListCatalogSpaces(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if c.Spaces, err = pgx.CollectRows(rows, pgx.RowToStructByPos[CatalogSpace]); err != nil {
-		return nil, err
+	c.Spaces = make([]CatalogSpace, len(spaces))
+	for i, r := range spaces {
+		c.Spaces[i] = CatalogSpace(r)
 	}
 	for _, t := range WorkTypes {
 		ti, err := engine.LoadType(ctx, tx, t)
@@ -364,29 +386,7 @@ func (s *Service) GetCatalog(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		}
 		c.Types = append(c.Types, CatalogType{Key: ti.Key, Name: ti.Name, Phases: ti.States})
 	}
-	rows, err = tx.Query(ctx, `select id::text, display_name, coalesce(email, ''), status from members
-		where status in ('active', 'invited') and member_type <> 'service' order by lower(display_name)`)
-	if err != nil {
-		return nil, err
-	}
-	if c.Members, err = pgx.CollectRows(rows, pgx.RowToStructByPos[CatalogMember]); err != nil {
-		return nil, err
-	}
-	rows, err = tx.Query(ctx, `select f.key, f.name, f.data_type, f.is_multi,
-		coalesce((select array_agg(o.name order by o.ordinal) from options o where o.option_set_id = f.option_set_id and not o.archived), '{}')
-		from field_defs f where not f.archived and f.data_type not in ('money', 'group', 'element', 'version', 'state') order by lower(f.name)`)
-	if err != nil {
-		return nil, err
-	}
-	if c.Fields, err = pgx.CollectRows(rows, pgx.RowToStructByPos[CatalogField]); err != nil {
-		return nil, err
-	}
-	rows, err = tx.Query(ctx, `select key, outward_name from relation_types where key <> all($1) order by key`,
-		[]string{work.RelPlannedIn, "composed_of", "origin"})
-	if err != nil {
-		return nil, err
-	}
-	if c.Relations, err = pgx.CollectRows(rows, pgx.RowToStructByPos[CatalogRelation]); err != nil {
+	if err := catalogLists(ctx, q, c); err != nil {
 		return nil, err
 	}
 	for _, r := range builtinRelations {
@@ -419,23 +419,18 @@ func (s *Service) Profiles(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	if err := requireAdmin(actor); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select id::text, name, coalesce(options->>'source', ''), mapping, updated_at from import_profiles
-		where target = $1 order by lower(name)`, Target)
+	rows, err := importsql.New(tx).ListImportProfiles(ctx, Target)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Profile, error) {
-		var p Profile
-		var raw []byte
-		if err := r.Scan(&p.ID, &p.Name, &p.Source, &raw, &p.UpdatedAt); err != nil {
-			return p, err
+	out := make([]Profile, len(rows))
+	for i, r := range rows {
+		out[i] = Profile{ID: r.ID, Name: r.Name, Source: r.Source, UpdatedAt: r.UpdatedAt}
+		if err := json.Unmarshal(r.Mapping, &out[i].Mapping); err != nil {
+			return nil, err
 		}
-		return p, json.Unmarshal(raw, &p.Mapping)
-	})
-	if out == nil {
-		out = []Profile{}
 	}
-	return out, err
+	return out, nil
 }
 
 // ProfileInput salva la mappatura di un'esecuzione (o una indicata) come profilo.
@@ -474,20 +469,19 @@ func (s *Service) SaveProfile(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	opts := jsonb(map[string]string{"source": source})
 	if id == "" {
 		id = db.NewID()
-		if _, err := tx.Exec(ctx, `insert into import_profiles (tenant_id, id, name, target, mapping, options, created_by) values (app_tenant(), $1, $2, $3, $4, $5, $6)`,
-			id, name, Target, jsonb(clean), opts, sqlval.Nullable(actor.MemberID)); err != nil {
+		if err := importsql.New(tx).InsertImportProfile(ctx, importsql.InsertImportProfileParams{ID: id, Name: name, Target: Target,
+			Mapping: jsonb(clean), Options: opts, CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			if strings.Contains(err.Error(), "import_profiles_name_uq") {
 				return nil, engine.Duplicate("name", "esiste già un profilo con questo nome")
 			}
 			return nil, err
 		}
 	} else {
-		tag, err := tx.Exec(ctx, `update import_profiles set name = $2, mapping = $3, options = $4, updated_at = now() where id::text = $1 and target = $5`,
-			id, name, jsonb(clean), opts, Target)
+		n, err := importsql.New(tx).UpdateImportProfile(ctx, importsql.UpdateImportProfileParams{ID: id, Name: name, Mapping: jsonb(clean), Options: opts, Target: Target})
 		if err != nil {
 			return nil, err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return nil, engine.ErrNotFound
 		}
 	}
@@ -511,11 +505,11 @@ func (s *Service) DeleteProfile(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := requireAdmin(actor); err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, `delete from import_profiles where id::text = $1 and target = $2`, id, Target)
+	n, err := importsql.New(tx).DeleteImportProfile(ctx, importsql.DeleteImportProfileParams{ID: id, Target: Target})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return engine.ErrNotFound
 	}
 	return nil
@@ -600,7 +594,7 @@ func (s *Service) ApplyProfile(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		base.Links[k] = v
 	}
 	base.Include = pm.Include
-	if _, err := tx.Exec(ctx, `update import_runs set profile_id = $2 where id = $1`, r.ID, prof.ID); err != nil {
+	if err := importsql.New(tx).SetRunProfile(ctx, importsql.SetRunProfileParams{ID: r.ID, ProfileID: prof.ID}); err != nil {
 		return nil, err
 	}
 	return s.SaveMapping(ctx, tx, actor, r.ID, *base)

@@ -8,6 +8,8 @@ import (
 	"io"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/importer/internal/importsql"
 )
 
 // Dataset sono i dati letti dall'origine, prima della mappatura. Ha due forme:
@@ -126,15 +128,12 @@ func saveDataset(ctx context.Context, tx pgx.Tx, runID string, ds *Dataset) erro
 	if err := gz.Close(); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `insert into import_datasets (tenant_id, run_id, content, size_bytes) values (app_tenant(), $1, $2, $3)
-		on conflict (tenant_id, run_id) do update set content = excluded.content, size_bytes = excluded.size_bytes`,
-		runID, buf.Bytes(), buf.Len())
-	return err
+	return importsql.New(tx).SaveImportDataset(ctx, importsql.SaveImportDatasetParams{RunID: runID, Content: buf.Bytes(), SizeBytes: int64(buf.Len())})
 }
 
 func loadDataset(ctx context.Context, tx pgx.Tx, runID string) (*Dataset, error) {
-	var raw []byte
-	if err := tx.QueryRow(ctx, "select content from import_datasets where run_id = $1", runID).Scan(&raw); err != nil {
+	raw, err := importsql.New(tx).GetImportDataset(ctx, runID)
+	if err != nil {
 		return nil, err
 	}
 	gz, err := gzip.NewReader(bytes.NewReader(raw))

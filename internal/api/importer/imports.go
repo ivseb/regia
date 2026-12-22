@@ -54,7 +54,7 @@ func (s *Server) importRoutes(mux *http.ServeMux) {
 func (s *Server) listImportRuns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Importer.Runs(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsResponse[importer.Run]{Items: items}, err
 	})
 }
 
@@ -183,10 +183,7 @@ func (s *Server) previewImportRun(w http.ResponseWriter, r *http.Request, p *aut
 }
 
 func (s *Server) startImportRun(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Token string `json:"token"`
-		Email string `json:"email"`
-	}
+	var in startInput
 	if r.ContentLength != 0 && !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -230,7 +227,7 @@ func (s *Server) rollbackImportRun(w http.ResponseWriter, r *http.Request, p *au
 func (s *Server) listWorkImportProfiles(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Importer.Profiles(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsResponse[importer.Profile]{Items: items}, err
 	})
 }
 

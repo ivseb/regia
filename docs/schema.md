@@ -91,6 +91,8 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Rischi, fornitori, contratti, entità e scadenze | [risksql](../internal/modules/risk/internal/risksql) |
 | Norme, controlli, evidenze, campagne e audit di conformità | [grcsql](../internal/modules/grc/internal/grcsql) |
 | Pagine, spazi, versioni, bozze, commenti, letture e ricerca della conoscenza | [knowledgesql](../internal/modules/knowledge/internal/knowledgesql) |
+| Importazioni: esecuzioni, profili, chiavi d’origine, scrittura degli elementi e annullamento | [importsql](../internal/modules/importer/internal/importsql) |
+| Ambienti di prova: collegamento, copia, confronto e promozione della configurazione | [sandboxsql](../internal/modules/sandbox/internal/sandboxsql) |
 | Persone, inviti e link, scadenze, accesso agli oggetti e simulazione | [membersql](../internal/platform/admin/internal/membersql) |
 | Ruoli, ruoli sugli oggetti, gruppi, MFA e separazione dei compiti | [rolesql](../internal/platform/admin/internal/rolesql) |
 | Identità aziendale, accesso OIDC, mappature dei gruppi e SCIM | [idpsql](../internal/platform/admin/internal/idpsql) |

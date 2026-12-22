@@ -74,6 +74,7 @@ linters:
             - "!${base-path}/internal/modules/report/*.go"
             - "!${base-path}/internal/modules/requirements/*.go"
             - "!${base-path}/internal/modules/risk/*.go"
+            - "!${base-path}/internal/modules/sandbox/*.go"
             - "!${base-path}/internal/modules/sectest/*.go"
             - "!${base-path}/internal/modules/sendback/*.go"
             - "!${base-path}/internal/modules/testmgmt/*.go"
@@ -216,6 +217,7 @@ linters:
             - regia/internal/modules/collab$ # I file da importare usano l’archivio e le regole sui nomi degli allegati.
             - regia/internal/modules/finance$ # Al termine dell’importazione le ore registrate vengono valorizzate.
             - regia/internal/modules/work$ # Le attività importate richiedono spazi di squadra, chiavi e ordinamento.
+            - regia/internal/modules/importer/internal/importsql$ # Esecuzioni, profili, chiavi d’origine, scrittura degli elementi e annullamento.
         knowledge:
           list-mode: lax
           files: ["${base-path}/internal/modules/knowledge/*.go"]
@@ -327,6 +329,12 @@ linters:
           allow:
             - regia/internal/modules/work/internal/timesql$ # Ore, timesheet, team, assenze e spazi dei team.
             - regia/internal/modules/work/internal/boardsql$ # Board, sprint, epic, backlog e operazioni in blocco.
+        sandbox:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/sandbox/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/sandbox/internal/sandboxsql$ # Collegamento, copia, confronto e promozione della configurazione.
     staticcheck:
       # Le correzioni suggerite (QF) e le regole di stile sui messaggi d'errore in inglese non si applicano:
       # i messaggi sono in italiano e spesso finiscono con un punto.
