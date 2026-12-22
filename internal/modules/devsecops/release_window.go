@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/plansql"
 )
 
 // La finestra di un rilascio: quando esce, con data e ora di inizio e di fine.
@@ -47,40 +48,34 @@ func planWindow(start, end string) (s, e any, err error) {
 // windows dà la finestra per numero di change e per piano: quella del change prevale su quella del piano.
 func windows(ctx context.Context, tx pgx.Tx, numbers, planIDs []string) (byChange, byPlan map[string]*ScheduledWindow, err error) {
 	byChange, byPlan = map[string]*ScheduledWindow{}, map[string]*ScheduledWindow{}
+	q := plansql.New(tx)
 	if len(numbers) > 0 {
-		rows, err := tx.Query(ctx, `select c.number, coalesce(e.fields->>'`+FieldChangeStart+`', ''), coalesce(e.fields->>'`+FieldChangeEnd+`', '')
-			from changes c join elements e on e.tenant_id = c.tenant_id and e.id = c.element_id
-			where c.number = any($1::text[]) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`, numbers)
+		rows, err := q.ChangeWindows(ctx, plansql.ChangeWindowsParams{StartKey: FieldChangeStart, EndKey: FieldChangeEnd, Numbers: numbers})
 		if err != nil {
 			return nil, nil, err
 		}
-		var n, st, en string
-		if _, err := pgx.ForEachRow(rows, []any{&n, &st, &en}, func() error {
-			if s := parseFlexTime(st, false); s != nil {
+		for _, r := range rows {
+			if s := parseFlexTime(r.WindowStart, false); s != nil {
 				f := &ScheduledWindow{Start: *s, Source: "change"}
-				if e := parseFlexTime(en, true); e != nil && e.After(*s) {
+				if e := parseFlexTime(r.WindowEnd, true); e != nil && e.After(*s) {
 					f.End = e
 				}
-				byChange[n] = f
+				byChange[r.Number] = f
 			}
-			return nil
-		}); err != nil {
-			return nil, nil, err
 		}
 	}
 	if len(planIDs) > 0 {
-		rows, err := tx.Query(ctx, `select id::text, window_start, window_end from release_plans where id = any($1::uuid[]) and window_start is not null`, planIDs)
+		rows, err := q.PlanWindows(ctx, planIDs)
 		if err != nil {
 			return nil, nil, err
 		}
-		var id string
-		var st, en time.Time
-		if _, err := pgx.ForEachRow(rows, []any{&id, &st, &en}, func() error {
-			e := en.UTC()
-			byPlan[id] = &ScheduledWindow{Start: st.UTC(), End: &e, Source: "plan"}
-			return nil
-		}); err != nil {
-			return nil, nil, err
+		for _, r := range rows {
+			w := &ScheduledWindow{Start: r.WindowStart.UTC(), Source: "plan"}
+			if r.WindowEnd != nil {
+				e := r.WindowEnd.UTC()
+				w.End = &e
+			}
+			byPlan[r.ID] = w
 		}
 	}
 	return byChange, byPlan, nil
@@ -100,25 +95,14 @@ type CalendarRelease struct {
 
 // calendarReleases: i rilasci pianificati con il giorno previsto o la finestra dentro l'intervallo.
 func calendarReleases(ctx context.Context, tx pgx.Tx, start, end time.Time) ([]CalendarRelease, error) {
-	rows, err := tx.Query(ctx, `select p.id::text, p.version, coalesce(ap.title, sp.name, ''), coalesce(p.environment, ''), coalesce(en.is_production, false),
-			to_char(p.planned_for, 'YYYY-MM-DD'), coalesce(c.number, '')
-		from release_plans p
-		left join elements ap on ap.tenant_id = p.tenant_id and ap.id = p.application_id and ap.deleted_at is null
-		left join spaces sp on sp.tenant_id = p.tenant_id and sp.id = p.space_id
-		left join environments en on en.tenant_id = p.tenant_id and lower(en.name) = p.environment
-		left join changes c on c.tenant_id = p.tenant_id and c.id = p.change_id
-		where p.status = 'planned' and (p.planned_for is not null or p.window_start is not null or c.number is not null)
-		order by p.planned_for nulls last, p.version limit 500`)
+	rows, err := plansql.New(tx).CalendarReleases(ctx)
 	if err != nil {
 		return nil, err
 	}
-	all, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (CalendarRelease, error) {
-		var x CalendarRelease
-		err := r.Scan(&x.ID, &x.Version, &x.Name, &x.Environment, &x.Production, &x.Day, &x.Change)
-		return x, err
-	})
-	if err != nil {
-		return nil, err
+	all := make([]CalendarRelease, 0, len(rows))
+	for _, r := range rows {
+		all = append(all, CalendarRelease{ID: r.ID, Version: r.Version, Name: r.Name, Environment: r.Environment,
+			Production: r.Production, Day: r.Day, Change: r.Change})
 	}
 	numbers, ids := []string{}, []string{}
 	for _, x := range all {

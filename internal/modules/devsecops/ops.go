@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/opssql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/secretbox"
@@ -191,12 +192,11 @@ func defaultOpsSettings() OpsSettings {
 
 func loadOpsSettings(ctx context.Context, tx pgx.Tx) (OpsSettings, error) {
 	st := defaultOpsSettings()
-	err := tx.QueryRow(ctx, "select per_service_hour, per_tenant_hour, window_minutes from ops_settings").Scan(&st.PerServiceHour, &st.PerTenantHour, &st.WindowMinutes)
+	row, err := opssql.New(tx).OpsSettings(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return st, nil
 	}
-	st.Default = false
-	return st, err
+	return OpsSettings{PerServiceHour: int(row.PerServiceHour), PerTenantHour: int(row.PerTenantHour), WindowMinutes: int(row.WindowMinutes)}, err
 }
 
 // SaveSettings salva i limiti (solo la sicurezza).
@@ -213,14 +213,13 @@ func (o *Ops) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if in.WindowMinutes < 0 || in.WindowMinutes > 1440 {
 		return OpsSettings{}, engine.OutOfRange("window_minutes", 0, 1440, "tra 0 e 1440 minuti")
 	}
-	if _, err := tx.Exec(ctx, `insert into ops_settings (tenant_id, per_service_hour, per_tenant_hour, window_minutes, updated_by, updated_at)
-		values (app_tenant(), $1, $2, $3, $4, $5) on conflict (tenant_id) do update set per_service_hour = excluded.per_service_hour,
-		per_tenant_hour = excluded.per_tenant_hour, window_minutes = excluded.window_minutes, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
-		in.PerServiceHour, in.PerTenantHour, in.WindowMinutes, sqlval.NullableTrim(actor.MemberID), o.s.now()); err != nil {
+	// I tre valori sono già stati limitati sopra: la conversione a 32 bit non perde nulla.
+	if err := opssql.New(tx).UpsertOpsSettings(ctx, opssql.UpsertOpsSettingsParams{PerServiceHour: int32(in.PerServiceHour), PerTenantHour: int32(in.PerTenantHour),
+		WindowMinutes: int32(in.WindowMinutes), UpdatedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)), UpdatedAt: o.s.now()}); err != nil {
 		return OpsSettings{}, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.ops_settings", "ops_settings", "", map[string]any{"per_service_hour": in.PerServiceHour,
-		"per_tenant_hour": in.PerTenantHour, "window_minutes": in.WindowMinutes}); err != nil {
+	if err := planOpsAudit(ctx, tx, actor, "devsecops.ops_settings", "ops_settings", "", opsSettingsPayload{PerServiceHour: in.PerServiceHour,
+		PerTenantHour: in.PerTenantHour, WindowMinutes: in.WindowMinutes}); err != nil {
 		return OpsSettings{}, err
 	}
 	return loadOpsSettings(ctx, tx)
@@ -283,8 +282,8 @@ func (o *Ops) cleanAction(ctx context.Context, tx pgx.Tx, in *OpsActionInput) er
 		in.IntegrationID = ""
 		return nil
 	}
-	var ok bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from integrations where id::text = $1 and kind = $2)", in.IntegrationID, in.Engine).Scan(&ok); err != nil {
+	ok, err := opssql.New(tx).IntegrationOfKindExists(ctx, opssql.IntegrationOfKindExistsParams{ID: in.IntegrationID, Kind: in.Engine})
+	if err != nil {
 		return err
 	}
 	if !ok {
@@ -320,27 +319,29 @@ func (o *Ops) SaveAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		return nil, err
 	}
 	now := o.s.now()
+	q := opssql.New(tx)
 	created := id == ""
 	if created {
 		id = db.NewID()
-		if _, err := tx.Exec(ctx, `insert into ops_actions (tenant_id, id, kind, name, engine, integration_id, workflow, ref, created_by, created_at, updated_at)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $9)`, id, in.Kind, in.Name, in.Engine, sqlval.NullableTrim(in.IntegrationID), in.Workflow, in.Ref,
-			sqlval.NullableTrim(actor.MemberID), now); err != nil {
+		err := q.InsertOpsAction(ctx, opssql.InsertOpsActionParams{ID: id, Kind: in.Kind, Name: in.Name, Engine: in.Engine,
+			IntegrationID: sqlval.OptionalString(strings.TrimSpace(in.IntegrationID)), Workflow: in.Workflow, Ref: in.Ref,
+			CreatedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)), At: now})
+		if err != nil {
 			if isUnique(err) {
 				return nil, engine.Duplicate("name", "esiste già un'azione con questo nome")
 			}
 			return nil, err
 		}
 	} else {
-		tag, err := tx.Exec(ctx, `update ops_actions set kind = $2, name = $3, engine = $4, integration_id = $5, workflow = $6, ref = $7, updated_at = $8
-			where id::text = $1`, id, in.Kind, in.Name, in.Engine, sqlval.NullableTrim(in.IntegrationID), in.Workflow, in.Ref, now)
+		n, err := q.UpdateOpsAction(ctx, opssql.UpdateOpsActionParams{ID: id, Kind: in.Kind, Name: in.Name, Engine: in.Engine,
+			IntegrationID: sqlval.OptionalString(strings.TrimSpace(in.IntegrationID)), Workflow: in.Workflow, Ref: in.Ref, At: now})
 		if isUnique(err) {
 			return nil, engine.Duplicate("name", "esiste già un'azione con questo nome")
 		}
 		if err != nil {
 			return nil, err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return nil, engine.ErrNotFound
 		}
 	}
@@ -348,12 +349,13 @@ func (o *Ops) SaveAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		if *in.Revision < 1 || *in.Revision > 1000000 {
 			return nil, engine.OutOfRange("revision", 1, 1000000, "revisione non valida")
 		}
-		if _, err := tx.Exec(ctx, "update ops_actions set revision = $2 where id = $1", id, *in.Revision); err != nil {
+		// La revisione è già limitata a 1..1000000.
+		if err := q.SetOpsActionRevision(ctx, opssql.SetOpsActionRevisionParams{ID: id, Revision: int32(*in.Revision)}); err != nil {
 			return nil, err
 		}
 	}
 	if in.Enabled != nil {
-		if _, err := tx.Exec(ctx, "update ops_actions set enabled = $2 where id = $1", id, *in.Enabled); err != nil {
+		if err := q.SetOpsActionEnabled(ctx, opssql.SetOpsActionEnabledParams{ID: id, Enabled: *in.Enabled}); err != nil {
 			return nil, err
 		}
 	}
@@ -363,7 +365,7 @@ func (o *Ops) SaveAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	}
 	switch {
 	case in.RemoveTriggerToken:
-		if _, err := tx.Exec(ctx, "update ops_actions set trigger_secret_enc = null, trigger_set_at = null where id = $1", id); err != nil {
+		if err := q.ClearOpsActionTrigger(ctx, id); err != nil {
 			return nil, err
 		}
 	case token != "":
@@ -374,25 +376,20 @@ func (o *Ops) SaveAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		if err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, "update ops_actions set trigger_secret_enc = $2, trigger_set_at = $3 where id = $1", id, sealed, now); err != nil {
+		if err := q.SetOpsActionTrigger(ctx, opssql.SetOpsActionTriggerParams{ID: id, TriggerSecretEnc: sealed, TriggerSetAt: &now}); err != nil {
 			return nil, err
 		}
 	}
 	// Il registro dice cosa è cambiato, mai la credenziale.
-	payload := map[string]any{"kind": in.Kind, "name": in.Name, "engine": in.Engine, "workflow": in.Workflow, "ref": in.Ref, "created": created}
-	if in.Revision != nil {
-		payload["revision"] = *in.Revision
+	payload := opsActionPayload{Kind: in.Kind, Name: in.Name, Engine: in.Engine, Workflow: in.Workflow, Ref: in.Ref, Created: created,
+		Revision: in.Revision, Enabled: in.Enabled}
+	switch {
+	case in.RemoveTriggerToken:
+		payload.TriggerToken = "removed"
+	case token != "":
+		payload.TriggerToken = "set"
 	}
-	if in.Enabled != nil {
-		payload["enabled"] = *in.Enabled
-	}
-	if token != "" {
-		payload["trigger_token"] = "set"
-	}
-	if in.RemoveTriggerToken {
-		payload["trigger_token"] = "removed"
-	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.ops_action", "ops_action", id, payload); err != nil {
+	if err := planOpsAudit(ctx, tx, actor, "devsecops.ops_action", "ops_action", id, payload); err != nil {
 		return nil, err
 	}
 	return o.actionView(ctx, tx, id)
@@ -407,19 +404,19 @@ func (o *Ops) ApproveSHA(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 	if !shaRe.MatchString(sha) {
 		return nil, engine.InvalidCode("validation.devsecops.ops_sha", "sha", "lo SHA del file va scritto per intero (40 o 64 caratteri esadecimali)")
 	}
-	var actionID string
-	if err := tx.QueryRow(ctx, "select id::text from ops_actions where id::text = $1", id).Scan(&actionID); errors.Is(err, pgx.ErrNoRows) {
+	q := opssql.New(tx)
+	actionID, err := q.OpsActionID(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	} else if err != nil {
 		return nil, err
 	}
 	note = clip(note, 2000)
-	if _, err := tx.Exec(ctx, `insert into ops_action_shas (tenant_id, action_id, sha, note, approved_by, approved_at) values (app_tenant(), $1, $2, $3, $4, $5)
-		on conflict (tenant_id, action_id, sha) do update set note = excluded.note, approved_by = excluded.approved_by, approved_at = excluded.approved_at`,
-		actionID, sha, note, sqlval.NullableTrim(actor.MemberID), o.s.now()); err != nil {
+	if err := q.ApproveOpsSHA(ctx, opssql.ApproveOpsSHAParams{ActionID: actionID, Sha: sha, Note: note,
+		ApprovedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)), ApprovedAt: o.s.now()}); err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.ops_approve", "ops_action", actionID, map[string]any{"sha": sha, "note": note}); err != nil {
+	if err := planOpsAudit(ctx, tx, actor, "devsecops.ops_approve", "ops_action", actionID, opsApprovePayload{SHA: sha, Note: note}); err != nil {
 		return nil, err
 	}
 	return o.actionView(ctx, tx, actionID)
@@ -431,14 +428,14 @@ func (o *Ops) RevokeSHA(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, 
 		return nil, engine.ErrForbidden
 	}
 	sha = strings.ToLower(strings.TrimSpace(sha))
-	tag, err := tx.Exec(ctx, "delete from ops_action_shas where action_id::text = $1 and sha = $2", id, sha)
+	n, err := opssql.New(tx).RevokeOpsSHA(ctx, opssql.RevokeOpsSHAParams{ActionID: id, Sha: sha})
 	if err != nil {
 		return nil, err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return nil, engine.ErrNotFound
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.ops_revoke", "ops_action", id, map[string]any{"sha": sha}); err != nil {
+	if err := planOpsAudit(ctx, tx, actor, "devsecops.ops_revoke", "ops_action", id, opsRevokePayload{SHA: sha}); err != nil {
 		return nil, err
 	}
 	return o.actionView(ctx, tx, id)
@@ -465,16 +462,15 @@ func (a *opsAction) canTrigger() bool { return len(a.Sealed) > 0 || a.AppTrigger
 const integrationTriggerSQL = `coalesce(i.config->>'actions_installation_id', '') <> ''`
 
 func (o *Ops) loadAction(ctx context.Context, tx pgx.Tx, id string) (*opsAction, error) {
-	var a opsAction
-	err := tx.QueryRow(ctx, `select a.id::text, a.kind, a.name, a.engine, a.workflow, a.ref, a.integration_id::text, a.revision, a.enabled, a.trigger_secret_enc,
-		coalesce((select array_agg(sha order by sha) from ops_action_shas s where s.tenant_id = a.tenant_id and s.action_id = a.id), '{}'),
-		coalesce(`+integrationTriggerSQL+`, false)
-		from ops_actions a left join integrations i on i.tenant_id = a.tenant_id and i.id = a.integration_id where a.id::text = $1`, id).
-		Scan(&a.ID, &a.Kind, &a.Name, &a.Engine, &a.Workflow, &a.Ref, &a.IntegrationID, &a.Revision, &a.Enabled, &a.Sealed, &a.Approved, &a.AppTrigger)
+	r, err := opssql.New(tx).LoadOpsAction(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
-	return &a, err
+	if err != nil {
+		return nil, err
+	}
+	return &opsAction{ID: r.ID, Kind: r.Kind, Name: r.Name, Engine: r.Engine, Workflow: r.Workflow, Ref: r.Ref, IntegrationID: r.IntegrationID,
+		Revision: int(r.Revision), Enabled: r.Enabled, Sealed: r.TriggerSecretEnc, Approved: r.Approved, AppTrigger: r.AppTrigger}, nil
 }
 
 func (o *Ops) token(a *opsAction) (string, error) {
@@ -499,10 +495,7 @@ func (o *Ops) call(tenantID string, a *opsAction, repo string) OpsCall {
 // actionFor sceglie l'azione del tipo indicato che vale per il servizio: prima quella del motore
 // del servizio, poi il motore simulato. Le azioni spente non contano.
 func actionFor(ctx context.Context, tx pgx.Tx, kind, provider string) (string, error) {
-	var id string
-	err := tx.QueryRow(ctx, `select id::text from ops_actions where kind = $1 and enabled
-		and ($2 = '' or $2 = 'other' or engine = $2 or engine = 'simulated')
-		order by (engine = $2) desc, created_at limit 1`, kind, provider).Scan(&id)
+	id, err := opssql.New(tx).OpsActionFor(ctx, opssql.OpsActionForParams{Kind: kind, Provider: provider})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
@@ -511,17 +504,15 @@ func actionFor(ctx context.Context, tx pgx.Tx, kind, provider string) (string, e
 
 // servicesFor sono i servizi su cui vale un'azione: con il repository e il motore giusto.
 func servicesFor(ctx context.Context, tx pgx.Tx, engineName string, limit int) ([]opsService, error) {
-	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, coalesce(sv.repository, ''), coalesce(sv.provider, ''), sv.application_element_id::text
-		from services sv where sv.archived_at is null and coalesce(sv.repository, '') <> ''
-		  and ($1 = 'simulated' or sv.provider is null or sv.provider = 'other' or sv.provider = $1)
-		order by lower(sv.name) limit $2`, engineName, limit)
+	rows, err := opssql.New(tx).OpsServicesFor(ctx, opssql.OpsServicesForParams{EngineName: engineName, RowLimit: int64(limit)})
 	if err != nil {
 		return nil, err
 	}
-	out := []opsService{}
-	var v opsService
-	_, err = pgx.ForEachRow(rows, []any{&v.ID, &v.Name, &v.Repository, &v.Provider, &v.AppID}, func() error { out = append(out, v); return nil })
-	return out, err
+	out := make([]opsService, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, opsService{ID: r.ID, Name: r.Name, Repository: r.Repository, Provider: r.Provider, AppID: r.ApplicationElementID})
+	}
+	return out, nil
 }
 
 type opsService struct {
@@ -572,7 +563,7 @@ func (o *Ops) CheckAction(ctx context.Context, run TxRunner, tenantID string, ac
 				return err
 			}
 		}
-		if err := auditEvent(ctx, tx, actor, "devsecops.ops_check", "ops_action", a.ID, map[string]any{"services": len(svcs)}); err != nil {
+		if err := planOpsAudit(ctx, tx, actor, "devsecops.ops_check", "ops_action", a.ID, opsCheckPayload{Services: len(svcs)}); err != nil {
 			return err
 		}
 		var err error
@@ -583,10 +574,8 @@ func (o *Ops) CheckAction(ctx context.Context, run TxRunner, tenantID string, ac
 }
 
 func upsertFileState(ctx context.Context, tx pgx.Tx, actionID, serviceID, sha, errText string, at time.Time) error {
-	_, err := tx.Exec(ctx, `insert into ops_file_states (tenant_id, action_id, service_id, sha, error, checked_at) values (app_tenant(), $1, $2, $3, $4, $5)
-		on conflict (tenant_id, action_id, service_id) do update set sha = case when excluded.error in ('', '`+opsFileMissing+`') then excluded.sha else ops_file_states.sha end,
-		error = excluded.error, checked_at = excluded.checked_at`, actionID, serviceID, sha, errText, at)
-	return err
+	return opssql.New(tx).UpsertOpsFileState(ctx, opssql.UpsertOpsFileStateParams{ActionID: actionID, ServiceID: serviceID, Sha: sha,
+		Error: errText, CheckedAt: at, FileMissing: opsFileMissing})
 }
 
 // ---------------------------------------------------------------------------
@@ -651,10 +640,7 @@ func mayRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope OpsScope, 
 	if !canAct(actor) || appID == nil || actor.MemberID == "" {
 		return "", false, nil
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from ext_application a join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-		where a.element_id = $1::uuid and (t.manager_id = $2::uuid or exists (select 1 from unit_members tm where tm.tenant_id = t.tenant_id and tm.unit_id = t.id
-		  and tm.member_id = $2::uuid and (tm.valid_to is null or tm.valid_to >= current_date))))`, *appID, actor.MemberID).Scan(&ok)
+	ok, err := opssql.New(tx).ApplicationTeamMember(ctx, opssql.ApplicationTeamMemberParams{AppID: *appID, MemberID: actor.MemberID})
 	return "team", ok, err
 }
 
@@ -679,15 +665,15 @@ func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope 
 		if fid == "" {
 			return nil, engine.Required("finding", "indica la vulnerabilità da correggere")
 		}
-		var stage, svcID string
-		err := tx.QueryRow(ctx, `select f.id::text, coalesce(f.service_id::text, ''), f.cve, coalesce(f.package, ''), f.stage from findings f where f.id::text = $1`, fid).
-			Scan(&t.findingID, &svcID, &t.cve, &t.pkg, &stage)
+		f, err := opssql.New(tx).FindingForFix(ctx, fid)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}
 		if err != nil {
 			return nil, err
 		}
+		svcID, stage := f.ServiceID, f.Stage
+		t.findingID, t.cve, t.pkg = f.ID, sqlval.Deref(f.Cve), f.Package
 		if svcID == "" {
 			// Un rilievo inserito a mano non ha un repository su cui aprire la correzione.
 			return nil, engine.InvalidCode("validation.devsecops.manual_no_fix", "finding", "un rilievo inserito a mano non ha un servizio: la correzione non si prepara da qui")
@@ -704,16 +690,15 @@ func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope 
 	if svcRef == "" {
 		return nil, engine.Required("service", "indica il servizio")
 	}
-	var archived bool
-	err := tx.QueryRow(ctx, `select id::text, name, coalesce(repository, ''), coalesce(provider, ''), application_element_id::text, archived_at is not null from services
-		where id::text = $1 or lower(name) = lower($1) order by id::text = $1 desc limit 1`, svcRef).
-		Scan(&t.svc.ID, &t.svc.Name, &t.svc.Repository, &t.svc.Provider, &t.svc.AppID, &archived)
+	svc, err := opssql.New(tx).ServiceForOps(ctx, svcRef)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	t.svc = opsService{ID: svc.ID, Name: svc.Name, Repository: svc.Repository, Provider: svc.Provider, AppID: svc.ApplicationElementID}
+	archived := svc.Archived
 	if archived {
 		return nil, engine.InvalidCode("validation.devsecops.service_archived", "service", "il servizio %s è archiviato: ripristinalo in configurazione per avviare azioni", t.svc.Name)
 	}
@@ -736,28 +721,28 @@ func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope 
 		return nil, err
 	}
 	if env := strings.TrimSpace(in.Environment); env != "" {
-		var isProd bool
-		err := tx.QueryRow(ctx, "select id::text, name, is_production from environments where id::text = $1 or lower(name) = lower($1) order by id::text = $1 desc limit 1", env).
-			Scan(&t.envID, &t.envName, &isProd)
+		e, err := opssql.New(tx).EnvironmentForOps(ctx, env)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.NotFound("environment", "", "ambiente sconosciuto")
 		}
 		if err != nil {
 			return nil, err
 		}
+		t.envID, t.envName = e.ID, e.Name
 		st, err := loadSettings(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
-		t.production = isProd || st.isProduction(t.envName)
+		t.production = e.IsProduction || st.isProduction(t.envName)
 		t.params["environment"] = t.envID
 	}
 	if t.kind == OpsRemoveEnv {
 		if t.envID == "" {
 			return nil, engine.Required("environment", "indica l'ambiente da spegnere")
 		}
-		if err := tx.QueryRow(ctx, `select coalesce((select d.version from environments e join deployments_live d on d.tenant_id = e.tenant_id and d.environment_id = e.id
-			where e.id::text = $1 and e.temporary and d.service_id::text = $2 order by d.started_at desc limit 1), '')`, t.envID, t.svc.ID).Scan(&t.version); err != nil {
+		var err error
+		t.version, err = opssql.New(tx).TemporaryEnvironmentVersion(ctx, opssql.TemporaryEnvironmentVersionParams{EnvironmentID: t.envID, ServiceID: t.svc.ID})
+		if err != nil {
 			return nil, err
 		}
 		if t.version == "" && !t.production { // per la produzione il rifiuto è quello di tutte le azioni, e resta scritto
@@ -791,25 +776,27 @@ func mayMerge(ctx context.Context, tx pgx.Tx, actor engine.Actor, appID *string)
 	if appID == nil || actor.MemberID == "" {
 		return "", false, nil
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from ext_application a join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-		where a.element_id = $1::uuid and t.manager_id = $2::uuid)`, *appID, actor.MemberID).Scan(&ok)
+	ok, err := opssql.New(tx).ApplicationTeamLead(ctx, opssql.ApplicationTeamLeadParams{AppID: *appID, MemberID: actor.MemberID})
 	return "team", ok, err
 }
 
 // resolveBranch legge dal database il ramo delle azioni che ne hanno uno: alla pipeline arriva quello, mai il
 // testo della richiesta.
 func (o *Ops) resolveBranch(ctx context.Context, tx pgx.Tx, t *opsTarget, branch, update string) error {
+	q := opssql.New(tx)
 	switch t.kind {
 	case OpsRescan:
 		if branch == "" {
 			return nil
 		}
 	case OpsRebuild:
-		return tx.QueryRow(ctx, `select coalesce((select run.version from (`+envRunningSQL("d.service_id = $1::uuid")+`) run order by run.is_production desc, run.started_at limit 1), '')`, t.svc.ID).Scan(&t.version)
+		var err error
+		t.version, err = q.RunningVersionForRebuild(ctx, t.svc.ID)
+		return err
 	case OpsRerun, OpsCloseUpdate, OpsMergeUpdate:
 		if update != "" {
-			err := tx.QueryRow(ctx, "select id::text, ref from dependency_updates where id::text = $1 and service_id = $2::uuid and closed_at is null", update, t.svc.ID).Scan(&t.updateID, &branch)
+			u, err := q.OpenDependencyUpdate(ctx, opssql.OpenDependencyUpdateParams{UpdateID: update, ServiceID: t.svc.ID})
+			t.updateID, branch = u.ID, u.Ref
 			if errors.Is(err, pgx.ErrNoRows) {
 				return engine.InvalidCode("validation.devsecops.ops_update_closed", "update", "l'aggiornamento è chiuso")
 			}
@@ -823,15 +810,15 @@ func (o *Ops) resolveBranch(ctx context.Context, tx pgx.Tx, t *opsTarget, branch
 	default:
 		return nil
 	}
-	var state, kind string
-	err := tx.QueryRow(ctx, "select ref, commit, state, kind, coalesce(number, 0) from branches where service_id = $1::uuid and ref = $2", t.svc.ID, cleanRef(branch)).
-		Scan(&t.branch, &t.commit, &state, &kind, &t.pull)
+	br, err := q.BranchForOps(ctx, opssql.BranchForOpsParams{ServiceID: t.svc.ID, Ref: cleanRef(branch)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.NotFound("branch", "", "ramo sconosciuto")
 	}
 	if err != nil {
 		return err
 	}
+	t.branch, t.commit, t.pull = br.Ref, br.Commit, int(br.Pull)
+	state, kind := br.State, br.Kind
 	if !renovateBranchRe.MatchString(t.branch) || strings.Contains(t.branch, "..") {
 		return engine.InvalidCode("validation.devsecops.ops_update_branch", "branch", "il nome del ramo non è valido")
 	}
@@ -850,9 +837,8 @@ func (o *Ops) resolveBranch(ctx context.Context, tx pgx.Tx, t *opsTarget, branch
 	}
 	// Si unisce solo ciò che ha i controlli riusciti sull'ultimo commit che Regia conosce.
 	t.params["commit"] = t.commit
-	var passed bool
-	if err := tx.QueryRow(ctx, `select coalesce(bool_and(c.verdict = 'passed'), false) from check_runs c where c.service_id = $1::uuid and $2 <> ''
-		and lower(left(c.commit, least(length(c.commit), length($2)))) = lower(left($2, least(length(c.commit), length($2))))`, t.svc.ID, t.commit).Scan(&passed); err != nil {
+	passed, err := q.CommitChecksPassed(ctx, opssql.CommitChecksPassedParams{ServiceID: t.svc.ID, Commit: t.commit})
+	if err != nil {
 		return err
 	}
 	if !passed || state == "draft" {
@@ -867,36 +853,21 @@ func (o *Ops) Ready(ctx context.Context, tx pgx.Tx, actor engine.Actor) (map[str
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, `select sv.id::text, a.kind, a.engine,
-			exists (select 1 from ext_application x join org_units t on t.tenant_id = x.tenant_id and t.id = x.owner_team_id
-				where x.element_id = sv.application_element_id and t.manager_id = $1::uuid),
-			exists (select 1 from ext_application x join unit_members tm on tm.tenant_id = x.tenant_id and tm.unit_id = x.owner_team_id
-				where x.element_id = sv.application_element_id and tm.member_id = $1::uuid and (tm.valid_to is null or tm.valid_to >= current_date))
-		from services sv join lateral (
-			select distinct on (a.kind) a.* from ops_actions a where a.enabled and (coalesce(sv.provider, '') in ('', 'other') or a.engine in (sv.provider, 'simulated'))
-			order by a.kind, (a.engine = sv.provider) desc nulls last, a.created_at) a on true
-		left join integrations i on i.tenant_id = a.tenant_id and i.id = a.integration_id
-		left join ops_file_states fs on fs.action_id = a.id and fs.service_id = sv.id
-		where sv.archived_at is null and coalesce(sv.repository, '') <> '' and (a.trigger_secret_enc is not null or coalesce(`+integrationTriggerSQL+`, false))
-		  and exists (select 1 from ops_action_shas s where s.action_id = a.id and (coalesce(fs.sha, '') = '' or s.sha = fs.sha)) and coalesce(fs.error, '') <> '`+opsFileMissing+`'
-		order by sv.id, a.kind`, sqlval.NullableTrim(actor.MemberID))
+	rows, err := opssql.New(tx).OpsReady(ctx, opssql.OpsReadyParams{MemberID: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)), FileMissing: opsFileMissing})
 	if err != nil {
 		return nil, err
 	}
 	out := map[string][]string{}
-	var sid, kind, eng string
-	var lead, member bool
-	_, err = pgx.ForEachRow(rows, []any{&sid, &kind, &eng, &lead, &member}, func() error {
-		ok := canSecure(actor) || canAct(actor) && (lead || member)
-		if slices.Contains(opsGuarded, kind) {
-			ok = lead || actor.Has(rbac.TenantAdmin) || actor.Has(rbac.ReleaseManage)
+	for _, r := range rows {
+		ok := canSecure(actor) || canAct(actor) && (r.Lead || r.Member)
+		if slices.Contains(opsGuarded, r.Kind) {
+			ok = r.Lead || actor.Has(rbac.TenantAdmin) || actor.Has(rbac.ReleaseManage)
 		}
-		if ok && o.engines[eng] != nil {
-			out[sid] = append(out[sid], kind)
+		if ok && o.engines[r.Engine] != nil {
+			out[r.ID] = append(out[r.ID], r.Kind)
 		}
-		return nil
-	})
-	return out, err
+	}
+	return out, nil
 }
 
 // renovateBranchRe è il ramo di Renovate come arriva al workflow: prudente, senza spazi né
@@ -919,19 +890,19 @@ func (o *Ops) resolveRenovate(ctx context.Context, tx pgx.Tx, t *opsTarget, svcR
 		t.params["task"] = renovateCheck
 		return svcRef, nil
 	}
-	var svcID, state string
-	var closed bool
-	err := tx.QueryRow(ctx, `select id::text, service_id::text, ref, state, closed_at is not null from dependency_updates where id::text = $1`, updateRef).
-		Scan(&t.updateID, &svcID, &t.updateBranch, &state, &closed)
+	q := opssql.New(tx)
+	u, err := q.DependencyUpdateForOps(ctx, updateRef)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", engine.NotFound("update", "", "aggiornamento sconosciuto")
 	}
 	if err != nil {
 		return "", err
 	}
+	t.updateID, t.updateBranch = u.ID, u.Ref
+	svcID, state, closed := u.ServiceID, u.State, u.Closed
 	if svcRef != "" && svcRef != svcID {
-		var same bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from services where id::text = $1 and lower(name) = lower($2))", svcID, svcRef).Scan(&same); err != nil {
+		same, err := q.ServiceNameMatches(ctx, opssql.ServiceNameMatchesParams{ServiceID: svcID, Name: svcRef})
+		if err != nil {
 			return "", err
 		}
 		if !same {
@@ -992,11 +963,9 @@ func (o *Ops) RequestOperation(ctx context.Context, run TxRunner, tenantID strin
 			return o.insertRequest(ctx, tx, actor, t, "rejected", "production", "La produzione passa solo dal cancello di rilascio.", now)
 		}
 		// Idempotenza: la stessa richiesta in corso, o riuscita da poco, si restituisce.
-		var exID string
-		err = tx.QueryRow(ctx, `select id::text from ops_requests where service_id = $1 and kind = $2 and params_key = $3
-			and ((status in ('checking','running') and updated_at > $4::timestamptz - make_interval(hours => $5))
-			  or (status = 'succeeded' and created_at > $4::timestamptz - make_interval(mins => $6)))
-			order by created_at desc limit 1`, t.svc.ID, t.kind, t.paramsKey, now, opsStaleHours, t.settings.WindowMinutes).Scan(&exID)
+		q := opssql.New(tx)
+		exID, err := q.OpsRequestDuplicate(ctx, opssql.OpsRequestDuplicateParams{ServiceID: t.svc.ID, Kind: t.kind, ParamsKey: t.paramsKey, Now: now,
+			StaleHours: opsStaleHours, WindowMinutes: int32(t.settings.WindowMinutes)})
 		if err == nil {
 			existing, err = o.item(ctx, tx, exID)
 			if existing != nil {
@@ -1011,11 +980,11 @@ func (o *Ops) RequestOperation(ctx context.Context, run TxRunner, tenantID strin
 		if err := lock(ctx, tx, "dso/ops-rate"); err != nil {
 			return err
 		}
-		var perSvc, perTenant int
-		if err := tx.QueryRow(ctx, `select count(*) filter (where service_id = $1), count(*) from ops_requests
-			where created_at > $2::timestamptz - interval '1 hour' and status not in ('rejected','blocked')`, t.svc.ID, now).Scan(&perSvc, &perTenant); err != nil {
+		rates, err := q.OpsRequestRates(ctx, opssql.OpsRequestRatesParams{ServiceID: t.svc.ID, Now: now})
+		if err != nil {
 			return err
 		}
+		perSvc, perTenant := int(rates.PerService), int(rates.PerTenant)
 		switch {
 		case perSvc >= t.settings.PerServiceHour:
 			rejected = engine.InvalidParams("validation.devsecops.ops_rate_service", "service", map[string]any{"max": t.settings.PerServiceHour},
@@ -1066,12 +1035,12 @@ func (o *Ops) RequestOperation(ctx context.Context, run TxRunner, tenantID strin
 	var out *OpItem
 	err = run(ctx, false, func(tx pgx.Tx) error {
 		now := o.s.now()
-		var fin any
+		var fin *time.Time
 		if status != "running" {
-			fin = now
+			fin = &now
 		}
-		if _, err := tx.Exec(ctx, `update ops_requests set status = $2, reason = $3, detail = $4, sha = $5, run_id = $6, run_url = $7, updated_at = $8, finished_at = $9
-			where id = $1`, t.requestID, status, reason, detail, sha, clip(runRes.ID, 200), sqlval.NullableTrim(cleanURL(runRes.URL)), now, fin); err != nil {
+		if err := opssql.New(tx).FinishOpsRequest(ctx, opssql.FinishOpsRequestParams{ID: t.requestID, Status: status, Reason: reason, Detail: detail, Sha: sha,
+			RunID: clip(runRes.ID, 200), RunUrl: sqlval.OptionalString(strings.TrimSpace(cleanURL(runRes.URL))), At: now, FinishedAt: fin}); err != nil {
 			return err
 		}
 		if sha != "" {
@@ -1079,8 +1048,8 @@ func (o *Ops) RequestOperation(ctx context.Context, run TxRunner, tenantID strin
 				return err
 			}
 		}
-		if err := auditEvent(ctx, tx, actor, "devsecops.ops_request", "ops_request", t.requestID, map[string]any{"number": t.number, "kind": t.kind,
-			"action": t.action.Name, "service": t.svc.Name, "params": t.params, "status": status, "reason": reason, "sha": sha, "via": t.via}); err != nil {
+		if err := planOpsAudit(ctx, tx, actor, "devsecops.ops_request", "ops_request", t.requestID, opsRequestPayload{Number: t.number, Kind: t.kind,
+			Action: t.action.Name, Service: t.svc.Name, Params: t.params, Status: status, Reason: reason, SHA: &sha, Via: t.via}); err != nil {
 			return err
 		}
 		var err error
@@ -1114,29 +1083,30 @@ func (o *Ops) insertRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := lock(ctx, tx, "dso/ops-number"); err != nil {
 		return err
 	}
-	if err := tx.QueryRow(ctx, "select coalesce(max(number), 0) + 1 from ops_requests").Scan(&t.number); err != nil {
+	n, err := opssql.New(tx).NextOpsNumber(ctx)
+	if err != nil {
 		return err
 	}
+	t.number = int(n)
 	t.requestID, t.code = db.NewID(), fmt.Sprintf("OP-%d", t.number)
 	if t.kind == OpsPrepareFix {
 		t.expectedRef = fmt.Sprintf("regia/op-%d", t.number)
 	}
 	params, _ := json.Marshal(t.params)
-	var fin any
+	var fin *time.Time
 	if status == "rejected" {
-		fin = now
+		fin = &now
 	}
-	if _, err := tx.Exec(ctx, `insert into ops_requests (tenant_id, id, number, action_id, kind, service_id, application_element_id, finding_id, cve, package,
-		environment_id, environment, params, params_key, status, reason, detail, engine, expected_ref, requested_by, via, created_at, updated_at, finished_at,
-		dependency_update_id)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $21, $22, $23)`,
-		t.requestID, t.number, sqlval.NullableTrim(t.actionID), t.kind, t.svc.ID, t.svc.AppID, sqlval.NullableTrim(t.findingID), t.cve, t.pkg, sqlval.NullableTrim(t.envID), t.envName,
-		params, t.paramsKey, status, reason, detail, t.action.Engine, t.expectedRef, sqlval.NullableTrim(actor.MemberID), t.via, now, fin, sqlval.NullableTrim(t.updateID)); err != nil {
+	if err := opssql.New(tx).InsertOpsRequest(ctx, opssql.InsertOpsRequestParams{ID: t.requestID, Number: n, ActionID: sqlval.OptionalString(strings.TrimSpace(t.actionID)),
+		Kind: t.kind, ServiceID: t.svc.ID, ApplicationElementID: t.svc.AppID, FindingID: sqlval.OptionalString(strings.TrimSpace(t.findingID)), Cve: t.cve, Package: t.pkg,
+		EnvironmentID: sqlval.OptionalString(strings.TrimSpace(t.envID)), Environment: t.envName, Params: params, ParamsKey: t.paramsKey, Status: status,
+		Reason: reason, Detail: detail, Engine: t.action.Engine, ExpectedRef: t.expectedRef, RequestedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)),
+		Via: t.via, At: now, FinishedAt: fin, DependencyUpdateID: sqlval.OptionalString(strings.TrimSpace(t.updateID))}); err != nil {
 		return err
 	}
 	if status == "rejected" {
-		return auditEvent(ctx, tx, actor, "devsecops.ops_request", "ops_request", t.requestID, map[string]any{"number": t.number, "kind": t.kind,
-			"action": t.action.Name, "service": t.svc.Name, "params": t.params, "status": status, "reason": reason, "via": t.via})
+		return planOpsAudit(ctx, tx, actor, "devsecops.ops_request", "ops_request", t.requestID, opsRequestPayload{Number: t.number, Kind: t.kind,
+			Action: t.action.Name, Service: t.svc.Name, Params: t.params, Status: status, Reason: reason, Via: t.via})
 	}
 	return nil
 }
@@ -1188,14 +1158,15 @@ func (o *Ops) ReportStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if st != "running" && st != "succeeded" && st != "failed" {
 		return nil, engine.InvalidValue("status", "stato non valido (running, succeeded, failed)")
 	}
-	var id, cur string
-	err := tx.QueryRow(ctx, `select id::text, status from ops_requests where id::text = $1 or ('OP-' || number) = upper($1) for update`, strings.TrimSpace(ref)).Scan(&id, &cur)
+	q := opssql.New(tx)
+	locked, err := q.LockOpsRequest(ctx, strings.TrimSpace(ref))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	id, cur := locked.ID, locked.Status
 	if cur != "running" && cur != "checking" {
 		if cur == st {
 			return o.item(ctx, tx, id)
@@ -1203,19 +1174,18 @@ func (o *Ops) ReportStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return nil, engine.InvalidCode("validation.devsecops.ops_closed", "status", "la richiesta è già chiusa")
 	}
 	now := o.s.now()
-	reason, fin := "", any(nil)
+	reason, fin := "", (*time.Time)(nil)
 	if st != "running" {
-		fin = now
+		fin = &now
 	}
 	if st == "failed" {
 		reason = "ci"
 	}
-	if _, err := tx.Exec(ctx, `update ops_requests set status = $2, reason = $3, detail = coalesce(nullif($4, ''), detail),
-		run_url = coalesce($5, run_url), updated_at = $6, finished_at = $7 where id = $1`,
-		id, st, reason, clip(in.Detail, 2000), sqlval.NullableTrim(cleanURL(in.URL)), now, fin); err != nil {
+	if err := q.ReportOpsStatus(ctx, opssql.ReportOpsStatusParams{ID: id, Status: st, Reason: reason, Detail: clip(in.Detail, 2000),
+		RunUrl: sqlval.OptionalString(strings.TrimSpace(cleanURL(in.URL))), At: now, FinishedAt: fin}); err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.ops_status", "ops_request", id, map[string]any{"status": st, "from": cur}); err != nil {
+	if err := planOpsAudit(ctx, tx, actor, "devsecops.ops_status", "ops_request", id, opsStatusPayload{Status: st, From: cur}); err != nil {
 		return nil, err
 	}
 	return o.item(ctx, tx, id)
@@ -1233,14 +1203,7 @@ func linkFixAttempt(ctx context.Context, tx pgx.Tx, serviceID, ref, branch, atte
 	if attemptStatus == "failed" || attemptStatus == "abandoned" {
 		status = "failed"
 	}
-	_, err := tx.Exec(ctx, `update ops_requests set fix_attempt_id = $3::uuid,
-		status = case when status in ('checking','running') then $4 else status end,
-		reason = case when status in ('checking','running') and $4 = 'failed' then 'ci' else reason end,
-		finished_at = case when status in ('checking','running') then $5 else finished_at end,
-		updated_at = greatest(updated_at, $5)
-		where service_id = $1 and kind = 'prepare_fix' and expected_ref <> '' and lower(expected_ref) = any($2::text[])
-		  and (fix_attempt_id is null or fix_attempt_id = $3::uuid)`, serviceID, refs, attemptID, status, at)
-	return err
+	return opssql.New(tx).LinkOpsFixAttempt(ctx, opssql.LinkOpsFixAttemptParams{ServiceID: serviceID, Refs: refs, AttemptID: attemptID, Status: status, At: &at})
 }
 
 func isUnique(err error) bool {

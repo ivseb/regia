@@ -10,6 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/plansql"
+	"regia/internal/platform/sqlval"
 )
 
 // Finestra e classe del change. Il change è un elemento con processo (changes.element_id) e
@@ -56,19 +58,16 @@ func (c *ChangeSchedule) HasWindow() bool {
 
 // ChangeScheduleOf legge classe, finestra e modello dall'elemento del change.
 func ChangeScheduleOf(ctx context.Context, tx pgx.Tx, elementID string) (*ChangeSchedule, error) {
-	var class, start, end, model string
-	err := tx.QueryRow(ctx, `select coalesce(o.name, e.fields->>'`+FieldChangeClass+`', ''),
-			coalesce(e.fields->>'`+FieldChangeStart+`', ''), coalesce(e.fields->>'`+FieldChangeEnd+`', ''),
-			coalesce(e.fields->>'`+FieldChangeModel+`', '')
-		from elements e left join options o on o.tenant_id = e.tenant_id and o.id::text = e.fields->>'`+FieldChangeClass+`'
-		where e.id = $1`, elementID).Scan(&class, &start, &end, &model)
+	row, err := plansql.New(tx).ChangeScheduleFields(ctx, plansql.ChangeScheduleFieldsParams{ClassKey: FieldChangeClass,
+		StartKey: FieldChangeStart, EndKey: FieldChangeEnd, ModelKey: FieldChangeModel, ElementID: elementID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &ChangeSchedule{}, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &ChangeSchedule{Class: classOf(class), Start: parseFlexTime(start, false), End: parseFlexTime(end, true), Model: strings.TrimSpace(model)}, nil
+	return &ChangeSchedule{Class: classOf(row.ClassName), Start: parseFlexTime(row.WindowStart, false), End: parseFlexTime(row.WindowEnd, true),
+		Model: strings.TrimSpace(row.Model)}, nil
 }
 
 // classOf riconduce il nome della classe a una delle tre note (anche in inglese); il resto è «».
@@ -154,26 +153,25 @@ type BlackoutInput struct {
 	Environments []string `json:"environments"`
 }
 
-const blackoutCols = `id::text, to_char(date_from, 'YYYY-MM-DD'), to_char(date_to, 'YYYY-MM-DD'), label, environments, created_at`
-
 // ListBlackouts elenca i blocchi condivisi che toccano l'intervallo (date AAAA-MM-GG; vuote = senza limite).
 func ListBlackouts(ctx context.Context, tx pgx.Tx, from, to string) ([]Blackout, error) {
-	rows, err := tx.Query(ctx, `select `+blackoutCols+` from change_blackouts
-		where ($1 = '' or date_to >= nullif($1, '')::date) and ($2 = '' or date_from <= nullif($2, '')::date)
-		order by date_from, date_to, created_at`, from, to)
+	rows, err := plansql.New(tx).ListBlackouts(ctx, plansql.ListBlackoutsParams{FromDay: from, ToDay: to})
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, scanBlackout)
+	out := make([]Blackout, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, blackoutOf(plansql.InsertBlackoutRow(r)))
+	}
+	return out, nil
 }
 
-func scanBlackout(row pgx.CollectableRow) (Blackout, error) {
-	var b Blackout
-	err := row.Scan(&b.ID, &b.From, &b.To, &b.Label, &b.Environments, &b.CreatedAt)
+func blackoutOf(r plansql.InsertBlackoutRow) Blackout {
+	b := Blackout{ID: r.ID, From: r.DateFrom, To: r.DateTo, Label: r.Label, Environments: r.Environments, CreatedAt: r.CreatedAt}
 	if b.Environments == nil {
 		b.Environments = []string{}
 	}
-	return b, err
+	return b
 }
 
 func cleanBlackout(in BlackoutInput) (BlackoutInput, error) {
@@ -205,36 +203,31 @@ func SaveBlackout(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string,
 	if err != nil {
 		return nil, err
 	}
-	var by *string
-	if actor.MemberID != "" {
-		by = &actor.MemberID
-	}
-	var row pgx.Rows
+	q := plansql.New(tx)
+	var row plansql.InsertBlackoutRow
 	if id == "" {
-		row, err = tx.Query(ctx, `insert into change_blackouts (tenant_id, date_from, date_to, label, environments, created_by)
-			values (app_tenant(), $1, $2, $3, $4, $5) returning `+blackoutCols, in.From, in.To, in.Label, in.Environments, by)
+		row, err = q.InsertBlackout(ctx, plansql.InsertBlackoutParams{FromDay: in.From, ToDay: in.To, Label: in.Label,
+			Environments: in.Environments, CreatedBy: sqlval.OptionalString(actor.MemberID)})
 	} else {
-		row, err = tx.Query(ctx, `update change_blackouts set date_from = $2, date_to = $3, label = $4, environments = $5
-			where id = $1 returning `+blackoutCols, id, in.From, in.To, in.Label, in.Environments)
+		var upd plansql.UpdateBlackoutRow
+		upd, err = q.UpdateBlackout(ctx, plansql.UpdateBlackoutParams{ID: id, FromDay: in.From, ToDay: in.To, Label: in.Label, Environments: in.Environments})
+		row = plansql.InsertBlackoutRow(upd)
 	}
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(row, scanBlackout)
-	if err != nil {
-		return nil, err
-	}
-	if len(out) == 0 {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
+	if err != nil {
+		return nil, err
+	}
+	out := blackoutOf(row)
 	action := "devsecops.blackout.created"
 	if id != "" {
 		action = "devsecops.blackout.updated"
 	}
-	if err := auditEvent(ctx, tx, actor, action, "change_blackout", out[0].ID, map[string]any{"from": in.From, "to": in.To, "label": in.Label, "environments": in.Environments}); err != nil {
+	if err := planOpsAudit(ctx, tx, actor, action, "change_blackout", out.ID, blackoutPayload(in)); err != nil {
 		return nil, err
 	}
-	return &out[0], nil
+	return &out, nil
 }
 
 // DeleteBlackout toglie un blocco condiviso.
@@ -242,30 +235,27 @@ func DeleteBlackout(ctx context.Context, tx pgx.Tx, actor engine.Actor, id strin
 	if !CanConfigure(actor) {
 		return engine.ErrForbidden
 	}
-	var label string
-	err := tx.QueryRow(ctx, `delete from change_blackouts where id = $1 returning label`, id).Scan(&label)
+	label, err := plansql.New(tx).DeleteBlackout(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	return auditEvent(ctx, tx, actor, "devsecops.blackout.deleted", "change_blackout", id, map[string]any{"label": label})
+	return planOpsAudit(ctx, tx, actor, "devsecops.blackout.deleted", "change_blackout", id, blackoutDeletedPayload{Label: label})
 }
 
 // sharedBlackouts sono i blocchi condivisi che coprono il giorno (AAAA-MM-GG) per l'ambiente, come blocchi della regola.
 func sharedBlackouts(ctx context.Context, tx pgx.Tx, env, day string) ([]blackout, error) {
-	rows, err := tx.Query(ctx, `select to_char(date_from, 'YYYY-MM-DD'), to_char(date_to, 'YYYY-MM-DD'), label from change_blackouts
-		where date_from <= $1::date and date_to >= $1::date and (cardinality(environments) = 0 or $2 = any(environments))
-		order by date_from`, day, env)
+	rows, err := plansql.New(tx).SharedBlackouts(ctx, plansql.SharedBlackoutsParams{Day: day, Env: env})
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (blackout, error) {
-		var b blackout
-		err := r.Scan(&b.From, &b.To, &b.Label)
-		return b, err
-	})
+	out := make([]blackout, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, blackout{From: r.DateFrom, To: r.DateTo, Label: r.Label})
+	}
+	return out, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -273,30 +263,24 @@ func sharedBlackouts(ctx context.Context, tx pgx.Tx, env, day string) ([]blackou
 
 // openCABConditions sono le condizioni aperte dell'ultima approvazione andata a buon fine dell'elemento del change.
 func openCABConditions(ctx context.Context, tx pgx.Tx, elementID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select c.text, coalesce(m.display_name, ''), coalesce(to_char(c.due_date, 'DD/MM/YYYY'), '')
-		from approval_conditions c left join members m on m.tenant_id = c.tenant_id and m.id = c.owner_id
-		where c.status = 'open' and c.request_id = (select r.id from approval_requests r where r.element_id = $1
-			and r.status in ('approved', 'approved_with_conditions') order by r.closed_at desc nulls last, r.requested_at desc limit 1)
-		order by c.ordinal`, elementID)
+	rows, err := plansql.New(tx).OpenCABConditions(ctx, &elementID)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (string, error) {
-		var text, owner, due string
-		if err := r.Scan(&text, &owner, &due); err != nil {
-			return "", err
-		}
-		text = strings.TrimSpace(text)
+	out := make([]string, 0, len(rows))
+	for _, r := range rows {
+		text := strings.TrimSpace(r.Text)
 		switch {
-		case owner != "" && due != "":
-			return text + " (responsabile " + owner + ", entro " + due + ")", nil
-		case owner != "":
-			return text + " (responsabile " + owner + ")", nil
-		case due != "":
-			return text + " (entro " + due + ")", nil
+		case r.Owner != "" && r.Due != "":
+			text += " (responsabile " + r.Owner + ", entro " + r.Due + ")"
+		case r.Owner != "":
+			text += " (responsabile " + r.Owner + ")"
+		case r.Due != "":
+			text += " (entro " + r.Due + ")"
 		}
-		return text, nil
-	})
+		out = append(out, text)
+	}
+	return out, nil
 }
 
 // windowSpanText scrive la finestra del change nel suo fuso: «gio 10/12, 20:00–23:00» o «dal gio 10/12 20:00 al ven 11/12 02:00».
