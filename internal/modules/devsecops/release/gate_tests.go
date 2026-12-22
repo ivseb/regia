@@ -71,18 +71,7 @@ func (s *Service) RuleTests(ctx context.Context, tx pgx.Tx, g *gate.GateCtx, r g
 	if base > 0 {
 		pct = c.executed() * 100 / base
 	}
-	var problems []string
-	if c.failed > p.MaxFailed {
-		problems = append(problems, fmt.Sprintf("%d falliti (tollerati %d)", c.failed, p.MaxFailed))
-	}
-	if p.MaxBlocked != nil && c.blocked > *p.MaxBlocked {
-		problems = append(problems, fmt.Sprintf("%d bloccati (tollerati %d)", c.blocked, *p.MaxBlocked))
-	}
-	if base == 0 && (p.RequireResults || p.MinExecutedPct > 0) {
-		problems = append(problems, "nessun caso applicabile")
-	} else if pct < p.MinExecutedPct {
-		problems = append(problems, fmt.Sprintf("eseguiti il %d%% (minimo %d%%)", pct, p.MinExecutedPct))
-	}
+	problems := testCountProblems(c, p, base, pct)
 	open := 0
 	if sevs := severitiesFrom(p.DefectsSeverity); sevs != nil {
 		defects, err := releasesql.New(tx).GateOpenDefects(ctx, releasesql.GateOpenDefectsParams{Numbers: numbers, Severities: sevs})
@@ -106,4 +95,21 @@ func (s *Service) RuleTests(ctx context.Context, tx pgx.Tx, g *gate.GateCtx, r g
 		return []gate.GateReason{g.Reason(r, "fail", summary+". Non va: "+strings.Join(problems, "; ")+".", link)}, nil
 	}
 	return []gate.GateReason{g.Reason(r, "pass", summary+".", link)}, nil
+}
+
+// testCountProblems elenca i motivi per cui i conteggi dei test non rispettano i limiti della regola.
+func testCountProblems(c testCounts, p gate.TestsParams, base, pct int) []string {
+	var problems []string
+	if c.failed > p.MaxFailed {
+		problems = append(problems, fmt.Sprintf("%d falliti (tollerati %d)", c.failed, p.MaxFailed))
+	}
+	if p.MaxBlocked != nil && c.blocked > *p.MaxBlocked {
+		problems = append(problems, fmt.Sprintf("%d bloccati (tollerati %d)", c.blocked, *p.MaxBlocked))
+	}
+	if base == 0 && (p.RequireResults || p.MinExecutedPct > 0) {
+		problems = append(problems, "nessun caso applicabile")
+	} else if pct < p.MinExecutedPct {
+		problems = append(problems, fmt.Sprintf("eseguiti il %d%% (minimo %d%%)", pct, p.MinExecutedPct))
+	}
+	return problems
 }
