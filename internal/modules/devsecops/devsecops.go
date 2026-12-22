@@ -37,7 +37,8 @@ const (
 	PermRead  = "element.read"
 )
 
-// Service implementa contract.Ingestor e contract.ServiceIngestor.
+// Service tiene ciò che serve a ogni parte del modulo: il motore, i requisiti, l'orologio e i
+// collegamenti del gate di rilascio.
 type Service struct {
 	eng *engine.Service
 	req *requirements.Service
@@ -50,15 +51,19 @@ type Service struct {
 	PublicURL string
 }
 
+// Il servizio riceve gli oggetti del contratto neutro dall'API di push e dai connettori.
 var (
 	_ contract.Ingestor        = (*Service)(nil)
 	_ contract.ServiceIngestor = (*Service)(nil)
 )
 
+func newService() *Service { return &Service{} }
+
 // Register collega il modulo al motore: fatti sull'applicazione e sulla richiesta. req può
 // essere nil (niente verifica automatica dei requisiti).
 func Register(eng *engine.Service, req *requirements.Service) *Service {
-	s := &Service{eng: eng, req: req, Now: time.Now}
+	s := newService()
+	s.eng, s.req, s.Now = eng, req, time.Now
 	eng.Facts(architecture.AppType, s.appFacts)
 	eng.Facts(architecture.RequestType, s.requestFacts)
 	eng.DescribeFacts(architecture.AppType,
