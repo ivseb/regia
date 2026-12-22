@@ -54,13 +54,35 @@ type VulnFilter struct {
 // Where costruisce la clausola con i parametri numerati da first. forDashboard ignora stadio
 // e scadenza: il cruscotto li definisce da sé.
 func (fl VulnFilter) Where(first int, member string, forDashboard bool, now time.Time, soon int) (string, []any) {
-	var cond []string
-	var args []any
-	arg := func(v any) string {
-		args = append(args, v)
-		return "$" + strconv.Itoa(first+len(args)-1)
+	b := &whereBuilder{fl: fl, first: first}
+	b.cond = append(b.cond, "f.severity <> 'info'")
+	b.scopeConds()
+	b.searchConds(member)
+	env := strings.TrimSpace(fl.Env)
+	b.envCond(env)
+	if !forDashboard {
+		b.stageConds(env, now, soon)
 	}
-	cond = append(cond, "f.severity <> 'info'")
+	return strings.Join(b.cond, " and "), b.args
+}
+
+// whereBuilder accumula le condizioni di Where e i parametri numerati a partire da first.
+type whereBuilder struct {
+	fl    VulnFilter
+	first int
+	cond  []string
+	args  []any
+}
+
+func (b *whereBuilder) arg(v any) string {
+	b.args = append(b.args, v)
+	return "$" + strconv.Itoa(b.first+len(b.args)-1)
+}
+
+// scopeConds limita per categoria, servizi archiviati, applicazioni visibili e origine.
+func (b *whereBuilder) scopeConds() {
+	fl, arg := b.fl, b.arg
+	cond := b.cond
 	switch fl.Category {
 	case "":
 		cond = append(cond, "f.category = 'vulnerability'")
@@ -81,6 +103,13 @@ func (fl VulnFilter) Where(first int, member string, forDashboard bool, now time
 	if c := OriginCond(fl.Origin, "a.origin"); c != "" {
 		cond = append(cond, c)
 	}
+	b.cond = cond
+}
+
+// searchConds applica team, applicazione, gravità, testo libero, CVE e le viste personali.
+func (b *whereBuilder) searchConds(member string) {
+	fl, arg := b.fl, b.arg
+	cond := b.cond
 	if fl.Team == "none" {
 		cond = append(cond, "f.team_id is null")
 	} else if fl.Team != "" {
@@ -112,47 +141,55 @@ func (fl VulnFilter) Where(first int, member string, forDashboard bool, now time
 		// Senza membro (un token di servizio) non segue nulla.
 		cond = append(cond, FollowedSQL("f", arg(member)))
 	}
-	env := strings.TrimSpace(fl.Env)
+	b.cond = cond
+}
+
+func (b *whereBuilder) envCond(env string) {
+	arg := b.arg
 	switch env {
 	case "":
 	case "*":
 		// Tutti gli ambienti: la condizione sta in openCond.
 	default:
 		// I rilievi a mano non hanno una versione: valgono in ogni ambiente.
-		cond = append(cond, "(f.source like 'manual:%' or f.category <> 'vulnerability' or f.id in (select l.finding_id from vuln_report_findings l where l.report_id in (select er.report_id from ("+
+		b.cond = append(b.cond, "(f.source like 'manual:%' or f.category <> 'vulnerability' or f.id in (select l.finding_id from vuln_report_findings l where l.report_id in (select er.report_id from ("+
 			EnvReportsSQL("lower(e.name) = lower("+arg(env)+")")+") er)))")
 	}
-	if !forDashboard {
-		open := fl.OpenCond()
-		switch fl.Stage {
-		case "", "open":
-			cond = append(cond, open)
-		case "closed":
-			switch env {
-			case "":
-				cond = append(cond, "f.stage in ('resolved','closed','false_positive','not_affected')")
-			case "*":
-				// Tutti gli ambienti: chiuse sono quelle che non stanno tra le «da correggere». Una
-				// segnata come risolta che non gira più da nessuna parte resta qui, invece di sparire
-				// da tutti e due gli elenchi.
-				cond = append(cond, "f.stage in ('resolved','closed','false_positive','not_affected') and not "+open)
-			default:
-				cond = append(cond, "f.stage in ('closed','false_positive','not_affected') and f.closed_reason is distinct from 'auto'")
-			}
-		case "all":
+}
+
+// stageConds applica stadio e scadenza, che il cruscotto definisce da sé.
+func (b *whereBuilder) stageConds(env string, now time.Time, soon int) {
+	fl, arg := b.fl, b.arg
+	cond := b.cond
+	open := fl.OpenCond()
+	switch fl.Stage {
+	case "", "open":
+		cond = append(cond, open)
+	case "closed":
+		switch env {
+		case "":
+			cond = append(cond, "f.stage in ('resolved','closed','false_positive','not_affected')")
+		case "*":
+			// Tutti gli ambienti: chiuse sono quelle che non stanno tra le «da correggere». Una
+			// segnata come risolta che non gira più da nessuna parte resta qui, invece di sparire
+			// da tutti e due gli elenchi.
+			cond = append(cond, "f.stage in ('resolved','closed','false_positive','not_affected') and not "+open)
 		default:
-			cond = append(cond, "f.stage = "+arg(fl.Stage))
+			cond = append(cond, "f.stage in ('closed','false_positive','not_affected') and f.closed_reason is distinct from 'auto'")
 		}
-		switch fl.Due {
-		case "overdue":
-			cond = append(cond, open+" and f.due_at < "+arg(now))
-		case "soon":
-			cond = append(cond, open+" and f.due_at >= "+arg(now)+" and f.due_at < "+arg(now)+"::timestamptz + "+arg(soon)+"::int * interval '1 day'")
-		case "nosla":
-			cond = append(cond, open+" and f.due_at is null")
-		}
+	case "all":
+	default:
+		cond = append(cond, "f.stage = "+arg(fl.Stage))
 	}
-	return strings.Join(cond, " and "), args
+	switch fl.Due {
+	case "overdue":
+		cond = append(cond, open+" and f.due_at < "+arg(now))
+	case "soon":
+		cond = append(cond, open+" and f.due_at >= "+arg(now)+" and f.due_at < "+arg(now)+"::timestamptz + "+arg(soon)+"::int * interval '1 day'")
+	case "nosla":
+		cond = append(cond, open+" and f.due_at is null")
+	}
+	b.cond = cond
 }
 
 func splitList(s string) []string {
