@@ -455,27 +455,6 @@ func (s *Service) DeliveryOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return out, nil
 }
 
-func epicViews(ctx context.Context, tx pgx.Tx, ids []string) ([]EpicView, error) {
-	if len(ids) == 0 {
-		return []EpicView{}, nil
-	}
-	rows, err := boardsql.New(tx).EpicViews(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]EpicView, len(rows))
-	for i, r := range rows {
-		out[i] = EpicView{ID: r.ID, Key: r.Ref, Title: r.Title, State: r.State, StateCategory: r.StateCategory, SpaceKey: r.SpaceKey,
-			Team: r.Team, ImpactKey: r.ImpactKey, Application: r.Application, Assignee: r.Assignee}
-	}
-	for i := range out {
-		if out[i].Progress, err = progressOf(ctx, tx, []string{out[i].ID}); err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
-}
-
 // deliveryDemand compila epic, avanzamento e possibilità di creare l'epic per richiesta, impatto e work package.
 func (s *Service) deliveryDemand(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, out *Delivery) error {
 	ids, err := epicsOf(ctx, tx, el)
@@ -548,4 +527,25 @@ func deliveryItem(ctx context.Context, tx pgx.Tx, q *boardsql.Queries, el *engin
 		return err
 	}
 	return nil
+}
+
+func epicViews(ctx context.Context, tx pgx.Tx, ids []string) ([]EpicView, error) {
+	if len(ids) == 0 {
+		return []EpicView{}, nil
+	}
+	rows, err := boardsql.New(tx).EpicViews(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]EpicView, len(rows))
+	for i, r := range rows {
+		out[i] = EpicView{ID: r.ID, Key: r.Ref, Title: r.Title, State: r.State, StateCategory: r.StateCategory, SpaceKey: r.SpaceKey,
+			Team: r.Team, ImpactKey: r.ImpactKey, Application: r.Application, Assignee: r.Assignee}
+	}
+	for i := range out {
+		if out[i].Progress, err = progressOf(ctx, tx, []string{out[i].ID}); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }

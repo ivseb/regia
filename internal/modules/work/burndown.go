@@ -113,44 +113,6 @@ func (s *Service) SprintBurndown(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return out, nil
 }
 
-// loadBurndownItems legge gli elementi pianificati ora (con la data della pianificazione) e quelli spostati alla chiusura.
-func loadBurndownItems(ctx context.Context, q *boardsql.Queries, sprintID string, carried []string, begin time.Time, started *time.Time) (map[string]*bdItem, error) {
-	rows, err := q.BurndownItems(ctx, boardsql.BurndownItemsParams{SprintID: sprintID, Carried: carried})
-	if err != nil {
-		return nil, err
-	}
-	items := map[string]*bdItem{}
-	for _, r := range rows {
-		if _, ok := items[r.ID]; ok {
-			continue
-		}
-		// Pianificato prima dell'avvio: fa parte dell'impegno da subito. Dopo l'avvio: entra
-		// nel conto dal momento in cui è stato aggiunto (aumento del perimetro).
-		it := &bdItem{added: begin, points: r.Points, cat: r.Category}
-		if r.Added != nil && r.Added.After(begin) && (started == nil || r.Added.After(*started)) {
-			it.added = *r.Added
-		}
-		items[r.ID] = it
-	}
-	return items, nil
-}
-
-// loadBurndownEvents aggiunge a ogni elemento i passaggi di fase, in ordine di tempo.
-func loadBurndownEvents(ctx context.Context, q *boardsql.Queries, ids []string, items map[string]*bdItem) error {
-	rows, err := q.BurndownStateEvents(ctx, ids)
-	if err != nil {
-		return err
-	}
-	for _, r := range rows {
-		if it := items[r.ElementID]; it != nil {
-			it.events = append(it.events, bdEvent{at: r.CreatedAt, from: r.FromCategory, to: r.ToCategory})
-		}
-	}
-	return nil
-}
-
-func round1(f float64) float64 { return math.Round(f*10) / 10 }
-
 // dayIn è la mezzanotte del giorno di t nel fuso dell'organizzazione.
 func dayIn(loc *time.Location, t time.Time) time.Time {
 	t = t.In(loc)
@@ -251,3 +213,41 @@ func burndownSeries(out *Burndown, items map[string]*bdItem, loc *time.Location,
 	}
 	out.Ideal = []Point{{Day: out.Start, Value: out.Committed}, {Day: out.End, Value: 0}}
 }
+
+// loadBurndownItems legge gli elementi pianificati ora (con la data della pianificazione) e quelli spostati alla chiusura.
+func loadBurndownItems(ctx context.Context, q *boardsql.Queries, sprintID string, carried []string, begin time.Time, started *time.Time) (map[string]*bdItem, error) {
+	rows, err := q.BurndownItems(ctx, boardsql.BurndownItemsParams{SprintID: sprintID, Carried: carried})
+	if err != nil {
+		return nil, err
+	}
+	items := map[string]*bdItem{}
+	for _, r := range rows {
+		if _, ok := items[r.ID]; ok {
+			continue
+		}
+		// Pianificato prima dell'avvio: fa parte dell'impegno da subito. Dopo l'avvio: entra
+		// nel conto dal momento in cui è stato aggiunto (aumento del perimetro).
+		it := &bdItem{added: begin, points: r.Points, cat: r.Category}
+		if r.Added != nil && r.Added.After(begin) && (started == nil || r.Added.After(*started)) {
+			it.added = *r.Added
+		}
+		items[r.ID] = it
+	}
+	return items, nil
+}
+
+// loadBurndownEvents aggiunge a ogni elemento i passaggi di fase, in ordine di tempo.
+func loadBurndownEvents(ctx context.Context, q *boardsql.Queries, ids []string, items map[string]*bdItem) error {
+	rows, err := q.BurndownStateEvents(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if it := items[r.ElementID]; it != nil {
+			it.events = append(it.events, bdEvent{at: r.CreatedAt, from: r.FromCategory, to: r.ToCategory})
+		}
+	}
+	return nil
+}
+
+func round1(f float64) float64 { return math.Round(f*10) / 10 }

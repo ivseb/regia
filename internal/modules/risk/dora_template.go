@@ -201,52 +201,6 @@ var doraCriteria = map[string]string{
 	"reputational_impact": "reputational impact",
 }
 
-// PrefillDora prepara il modello della notifica con i dati dell'incidente (incident.manage).
-// Non chiama il modello: i campi descrittivi restano da scrivere (Narrative) e quelli che Regia
-// non conosce restano mancanti, con l'indicazione di dove si ricavano.
-func (s *Service) PrefillDora(ctx context.Context, tx pgx.Tx, actor engine.Actor, notificationID string) (*DoraPrefill, error) {
-	n, err := s.NotificationOf(ctx, tx, actor, notificationID)
-	if err != nil {
-		return nil, err
-	}
-	iv, err := s.IncidentView(ctx, tx, actor, n.IncidentID)
-	if err != nil {
-		return nil, err
-	}
-	var reference string
-	for _, c := range iv.Classification {
-		if c.Key == n.SchemeKey {
-			reference = c.Reference
-		}
-	}
-	if !IsDora(n, reference) {
-		return nil, engine.InvalidCode("validation.risk.notification_not_dora", "notification", "il modello DORA vale solo per le notifiche dello schema DORA")
-	}
-	upTo, submission := doraSections(n.StageKey, n.StageName, n.Ordinal)
-	tenantName, currency, err := tenantProfile(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
-	// Un contatto che manca non ferma la bozza: il campo resta da compilare.
-	leadEmail, _ := leadEmailOf(ctx, tx, iv.LeadID)
-	fill := newDoraFill(n, iv, currency)
-	// Chi invia e la capogruppo dal registro delle entità (entities.go), se è indicata chi lo tiene.
-	entities, err := s.Entities(ctx, tx, actor)
-	if err != nil {
-		return nil, err
-	}
-	fill.fillSender(submission, tenantName, leadEmail, entities)
-	fill.fillClassification()
-	fill.fillImpact()
-	fill.fillClosing()
-	return fill.prefill(reference, upTo), nil
-}
-
-// DoraMarkdown scrive la bozza come documento Markdown da esportare (o da salvare come contenuto).
-func DoraMarkdown(n *Notification, fields []NoticeField, version int, source string, at time.Time) string {
-	return noticeMarkdown(&doraTemplate, n, fields, version, source, at)
-}
-
 // doraFill accumula i valori certi (values) e quelli da verificare (guesses) del modello DORA.
 type doraFill struct {
 	n        *Notification
@@ -455,4 +409,50 @@ func (f *doraFill) fillClosing() {
 	} else {
 		guess("4.15", "no", "incidente non segnato come ricorrente")
 	}
+}
+
+// PrefillDora prepara il modello della notifica con i dati dell'incidente (incident.manage).
+// Non chiama il modello: i campi descrittivi restano da scrivere (Narrative) e quelli che Regia
+// non conosce restano mancanti, con l'indicazione di dove si ricavano.
+func (s *Service) PrefillDora(ctx context.Context, tx pgx.Tx, actor engine.Actor, notificationID string) (*DoraPrefill, error) {
+	n, err := s.NotificationOf(ctx, tx, actor, notificationID)
+	if err != nil {
+		return nil, err
+	}
+	iv, err := s.IncidentView(ctx, tx, actor, n.IncidentID)
+	if err != nil {
+		return nil, err
+	}
+	var reference string
+	for _, c := range iv.Classification {
+		if c.Key == n.SchemeKey {
+			reference = c.Reference
+		}
+	}
+	if !IsDora(n, reference) {
+		return nil, engine.InvalidCode("validation.risk.notification_not_dora", "notification", "il modello DORA vale solo per le notifiche dello schema DORA")
+	}
+	upTo, submission := doraSections(n.StageKey, n.StageName, n.Ordinal)
+	tenantName, currency, err := tenantProfile(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	// Un contatto che manca non ferma la bozza: il campo resta da compilare.
+	leadEmail, _ := leadEmailOf(ctx, tx, iv.LeadID)
+	fill := newDoraFill(n, iv, currency)
+	// Chi invia e la capogruppo dal registro delle entità (entities.go), se è indicata chi lo tiene.
+	entities, err := s.Entities(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	fill.fillSender(submission, tenantName, leadEmail, entities)
+	fill.fillClassification()
+	fill.fillImpact()
+	fill.fillClosing()
+	return fill.prefill(reference, upTo), nil
+}
+
+// DoraMarkdown scrive la bozza come documento Markdown da esportare (o da salvare come contenuto).
+func DoraMarkdown(n *Notification, fields []NoticeField, version int, source string, at time.Time) string {
+	return noticeMarkdown(&doraTemplate, n, fields, version, source, at)
 }

@@ -118,27 +118,6 @@ func (s *Server) stAIDecide(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
-func samePoints(a, b *float64) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
-}
-
-// storyErrorText è il motivo leggibile per cui una story non si è creata (false = errore interno).
-func storyErrorText(err error) (string, bool) {
-	var ve *engine.ValidationError
-	switch {
-	case errors.As(err, &ve):
-		return ve.Msg, true
-	case errors.Is(err, engine.ErrForbidden):
-		return "non puoi creare story in questo spazio", true
-	case errors.Is(err, engine.ErrNotFound):
-		return "spazio o epic inesistente", true
-	}
-	return "errore interno: riprova", false
-}
-
 // stAIAcceptOne crea la story di una proposta accettata e accoda l'esito a out; restituisce la decisione da registrare.
 func (s *Server) stAIAcceptOne(r *http.Request, p *auth.Principal, actor engine.Actor, open *ai.StoriesResult, prop ai.StoryProposal, a stAIAccept, out *stAIDecideResult) ai.StoryDecision {
 	title, desc, crit, points := stAIEdited(prop, a)
@@ -215,4 +194,25 @@ func (s *Server) stAICreateStory(r *http.Request, tx pgx.Tx, p *auth.Principal, 
 		item.Fields[work.FieldPoints] = *points
 	}
 	return s.Work.CreateItem(shared.LangCtx(r.Context(), tx, p), tx, actor, open.SpaceKey, item)
+}
+
+func samePoints(a, b *float64) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+// storyErrorText è il motivo leggibile per cui una story non si è creata (false = errore interno).
+func storyErrorText(err error) (string, bool) {
+	var ve *engine.ValidationError
+	switch {
+	case errors.As(err, &ve):
+		return ve.Msg, true
+	case errors.Is(err, engine.ErrForbidden):
+		return "non puoi creare story in questo spazio", true
+	case errors.Is(err, engine.ErrNotFound):
+		return "spazio o epic inesistente", true
+	}
+	return "errore interno: riprova", false
 }

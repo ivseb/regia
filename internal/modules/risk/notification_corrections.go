@@ -51,6 +51,41 @@ func orDash(s *string) string {
 	return *s
 }
 
+// fixedSubmission ricava data, protocollo e canale corretti e rifiuta date future, testi troppo lunghi o nessuna modifica.
+func (s *Service) fixedSubmission(n *Notification, in NotificationFix) (*time.Time, *string, *string, error) {
+	at := n.SubmittedAt
+	if in.SubmittedAt != nil {
+		t, err := parseTime("submitted_at", *in.SubmittedAt)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		if t != nil {
+			at = t
+		}
+	}
+	if at != nil && at.After(s.now().Add(5*time.Minute)) {
+		return nil, nil, nil, engine.InvalidCode("validation.risk.sent_future", "submitted_at", "l'invio non può essere nel futuro")
+	}
+	ref, ch := n.Reference, n.Channel
+	if in.Reference != nil {
+		v := strings.TrimSpace(*in.Reference)
+		ref = &v
+	}
+	if in.Channel != nil {
+		v := strings.TrimSpace(*in.Channel)
+		ch = &v
+	}
+	if len(sqlval.Deref(ref)) > 200 || len(sqlval.Deref(ch)) > 200 {
+		return nil, nil, nil, engine.InvalidCode("validation.risk.reference_channel_too_long", "reference", "riferimento o canale troppo lunghi")
+	}
+	same := (at == nil && n.SubmittedAt == nil || at != nil && n.SubmittedAt != nil && at.Equal(*n.SubmittedAt)) &&
+		strings.TrimSpace(sqlval.Deref(ref)) == strings.TrimSpace(sqlval.Deref(n.Reference)) && strings.TrimSpace(sqlval.Deref(ch)) == strings.TrimSpace(sqlval.Deref(n.Channel))
+	if same {
+		return nil, nil, nil, engine.InvalidCode("validation.risk.fix_nothing", "submitted_at", "non è cambiato niente: modifica la data, il protocollo o il canale")
+	}
+	return at, ref, ch, nil
+}
+
 // CorrectSubmission corregge data, protocollo e canale di un invio già registrato.
 func (s *Service) CorrectSubmission(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in NotificationFix) (*Notification, error) {
 	if err := requireIncident(actor); err != nil {
@@ -129,39 +164,4 @@ func (s *Service) ReopenNotRequired(ctx context.Context, tx pgx.Tx, actor engine
 		return nil, err
 	}
 	return s.notification(ctx, tx, n.ID, false)
-}
-
-// fixedSubmission ricava data, protocollo e canale corretti e rifiuta date future, testi troppo lunghi o nessuna modifica.
-func (s *Service) fixedSubmission(n *Notification, in NotificationFix) (*time.Time, *string, *string, error) {
-	at := n.SubmittedAt
-	if in.SubmittedAt != nil {
-		t, err := parseTime("submitted_at", *in.SubmittedAt)
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		if t != nil {
-			at = t
-		}
-	}
-	if at != nil && at.After(s.now().Add(5*time.Minute)) {
-		return nil, nil, nil, engine.InvalidCode("validation.risk.sent_future", "submitted_at", "l'invio non può essere nel futuro")
-	}
-	ref, ch := n.Reference, n.Channel
-	if in.Reference != nil {
-		v := strings.TrimSpace(*in.Reference)
-		ref = &v
-	}
-	if in.Channel != nil {
-		v := strings.TrimSpace(*in.Channel)
-		ch = &v
-	}
-	if len(sqlval.Deref(ref)) > 200 || len(sqlval.Deref(ch)) > 200 {
-		return nil, nil, nil, engine.InvalidCode("validation.risk.reference_channel_too_long", "reference", "riferimento o canale troppo lunghi")
-	}
-	same := (at == nil && n.SubmittedAt == nil || at != nil && n.SubmittedAt != nil && at.Equal(*n.SubmittedAt)) &&
-		strings.TrimSpace(sqlval.Deref(ref)) == strings.TrimSpace(sqlval.Deref(n.Reference)) && strings.TrimSpace(sqlval.Deref(ch)) == strings.TrimSpace(sqlval.Deref(n.Channel))
-	if same {
-		return nil, nil, nil, engine.InvalidCode("validation.risk.fix_nothing", "submitted_at", "non è cambiato niente: modifica la data, il protocollo o il canale")
-	}
-	return at, ref, ch, nil
 }

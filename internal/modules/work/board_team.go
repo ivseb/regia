@@ -108,7 +108,6 @@ type modelDef struct {
 }
 
 var reviewWords = []string{"revision", "review", "verific", "test", "collaud"}
-
 var waitWords = []string{"attesa", "cliente", "waiting", "sospes", "bloccat"}
 
 var boardModels = []modelDef{
