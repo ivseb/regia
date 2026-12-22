@@ -83,12 +83,18 @@ func (s *Server) readyActions() []readyAction {
 var errActionDry = errors.New("anteprima")
 
 func (s *Server) readyActionsPage(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/v1/ready-actions/{name}/preview", shared.InTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-		s.actionDo(w, r, p, true)
-	}))
-	mux.HandleFunc("POST /api/v1/ready-actions/{name}", shared.InTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-		s.actionDo(w, r, p, false)
-	}))
+	mux.HandleFunc("POST /api/v1/ready-actions/{name}/preview", shared.InTenant(s.previewReadyAction))
+	mux.HandleFunc("POST /api/v1/ready-actions/{name}", shared.InTenant(s.runReadyAction))
+}
+
+// previewReadyAction mostra che cosa farebbe un'azione pronta con i dati indicati, senza applicarla: le modifiche si annullano insieme alla richiesta.
+func (s *Server) previewReadyAction(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	s.actionDo(w, r, p, true)
+}
+
+// runReadyAction esegue un'azione pronta con i dati indicati e risponde con l'esito (frasi, avvisi, collegamenti); un nome sconosciuto dà «non trovato».
+func (s *Server) runReadyAction(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	s.actionDo(w, r, p, false)
 }
 
 func (s *Server) actionDo(w http.ResponseWriter, r *http.Request, p *auth.Principal, dry bool) {
