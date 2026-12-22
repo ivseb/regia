@@ -11,6 +11,9 @@ test("la parte del progetto: il referente la accetta, nomina chi la segue, la st
   playwright,
   baseURL,
 }) => {
+  // Il percorso attraversa accettazione, nomina, stima, milestone e quota con due persone: in CI dura circa un
+  // minuto, cioè quanto il limite comune.
+  test.setTimeout(150_000);
   const admin = await apiAs(playwright, baseURL!, "admin");
   const lead = await apiAs(playwright, baseURL!, "lead");
   const teamName = uniq("Area clienti");
