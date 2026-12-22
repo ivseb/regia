@@ -128,7 +128,7 @@ func (s *Service) ReleaseDetailOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	var plan *PlanView
+	var linked *PlanView
 	if len(rels) == 0 {
 		plans, err := s.loadPlans(ctx, tx, "p.id = $1", id)
 		if err != nil {
@@ -137,15 +137,15 @@ func (s *Service) ReleaseDetailOf(ctx context.Context, tx pgx.Tx, actor engine.A
 		if len(plans) == 0 {
 			return nil, engine.ErrNotFound
 		}
-		plan = &plans[0]
-		if plan.ReleaseID == nil {
-			out, err := s.planDetail(ctx, tx, actor, plan)
+		linked = &plans[0]
+		if linked.ReleaseID == nil {
+			out, err := s.planDetail(ctx, tx, actor, linked)
 			if err != nil {
 				return nil, err
 			}
 			return out, s.scopeContext(ctx, tx, actor, out)
 		}
-		if rels, err = loadReleases(ctx, tx, "r.id = $1", *plan.ReleaseID); err != nil {
+		if rels, err = loadReleases(ctx, tx, "r.id = $1", *linked.ReleaseID); err != nil {
 			return nil, err
 		}
 		if len(rels) == 0 {
@@ -157,17 +157,17 @@ func (s *Service) ReleaseDetailOf(ctx context.Context, tx pgx.Tx, actor engine.A
 			return nil, err
 		}
 		if len(plans) > 0 {
-			plan = &plans[0]
+			linked = &plans[0]
 		}
 	}
-	out := &ReleaseDetail{Release: rels[0], Items: []ReleaseItem{}, Plan: plan}
+	out := &ReleaseDetail{Release: rels[0], Items: []ReleaseItem{}, Plan: linked}
 	if err := s.detailCommon(ctx, tx, actor, out); err != nil {
 		return nil, err
 	}
 	out.CanVoid = out.CanManage && out.Release.Manual != nil && out.Release.Voided == nil
-	out.CanSetChange = out.CanManage && out.Release.Voided == nil && (plan == nil || plan.Asset == nil)
-	if plan != nil {
-		if out.Next, err = nextStep(ctx, tx, plan); err != nil {
+	out.CanSetChange = out.CanManage && out.Release.Voided == nil && (linked == nil || linked.Asset == nil)
+	if linked != nil {
+		if out.Next, err = nextStep(ctx, tx, linked); err != nil {
 			return nil, err
 		}
 	}

@@ -870,14 +870,14 @@ func (s *Service) RemoveReleaseItem(ctx context.Context, tx pgx.Tx, actor engine
 	if err != nil {
 		return nil, err
 	}
-	rel, plan := removed.ReleaseID, removed.PlanID
+	rel, planID := removed.ReleaseID, removed.PlanID
 	if err := planOpsAudit(ctx, tx, actor, "devsecops.release_item.remove", "release_item", id, releaseItemRemovedPayload{Release: sqlval.Deref(rel),
-		Plan: sqlval.Deref(plan), Element: removed.ElementID, Reason: clip(reason, 1000)}); err != nil {
+		Plan: sqlval.Deref(planID), Element: removed.ElementID, Reason: clip(reason, 1000)}); err != nil {
 		return nil, err
 	}
 	target := sqlval.Deref(rel)
 	if target == "" {
-		target = sqlval.Deref(plan)
+		target = sqlval.Deref(planID)
 	}
 	return s.ReleaseDetailOf(ctx, tx, actor, target)
 }
