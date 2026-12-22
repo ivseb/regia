@@ -116,6 +116,40 @@ var groupRe = regexp.MustCompile(`^group:[0-9a-f-]{36}$`)
 // validate normalizza e controlla la politica; i gruppi citati devono esistere.
 // I parametri di traduzione degli errori sono mappe per costruzione di engine.InvalidParams.
 func (p *VulnPolicy) validate(ctx context.Context, tx pgx.Tx) error {
+	if err := p.normalizeMatrix(); err != nil {
+		return err
+	}
+	if p.DoraPercent < 10 || p.DoraPercent > 300 || p.ExposedPercent < 10 || p.ExposedPercent > 300 {
+		return engine.OutOfRange("percent", 10, 300, "le percentuali vanno da 10 a 300")
+	}
+	if p.SoonDays < 1 || p.SoonDays > 90 {
+		return engine.OutOfRange("soon_days", 1, 90, "«in scadenza» vale da 1 a 90 giorni")
+	}
+	if p.ExceptionNoticeDays < 0 || p.ExceptionNoticeDays > 120 {
+		return engine.OutOfRange("exception_notice_days", 0, 120, "preavviso tra 0 e 120 giorni")
+	}
+	if p.MaxExceptionDays < 1 || p.MaxExceptionDays > 1095 {
+		return engine.OutOfRange("max_exception_days", 1, 1095, "durata massima tra 1 e 1095 giorni")
+	}
+	if err := p.normalizeExposure(ctx, tx); err != nil {
+		return err
+	}
+	if len(p.Escalation) > 8 {
+		return engine.InvalidCode("validation.devsecops.escalation_too_many", "escalation", "al massimo 8 passi")
+	}
+	for i := range p.Escalation {
+		if err := p.validateEscalationStep(ctx, tx, i); err != nil {
+			return err
+		}
+	}
+	if p.Escalation == nil {
+		p.Escalation = []EscStep{}
+	}
+	return nil
+}
+
+// normalizeMatrix riempie la matrice con tutte le combinazioni di gravità e criticità e ne controlla i giorni.
+func (p *VulnPolicy) normalizeMatrix() error {
 	m := map[string]map[string]*int{}
 	for _, sev := range VulnSeverities {
 		m[sev] = map[string]*int{}
@@ -131,18 +165,10 @@ func (p *VulnPolicy) validate(ctx context.Context, tx pgx.Tx) error {
 		}
 	}
 	p.Matrix = m
-	if p.DoraPercent < 10 || p.DoraPercent > 300 || p.ExposedPercent < 10 || p.ExposedPercent > 300 {
-		return engine.OutOfRange("percent", 10, 300, "le percentuali vanno da 10 a 300")
-	}
-	if p.SoonDays < 1 || p.SoonDays > 90 {
-		return engine.OutOfRange("soon_days", 1, 90, "«in scadenza» vale da 1 a 90 giorni")
-	}
-	if p.ExceptionNoticeDays < 0 || p.ExceptionNoticeDays > 120 {
-		return engine.OutOfRange("exception_notice_days", 0, 120, "preavviso tra 0 e 120 giorni")
-	}
-	if p.MaxExceptionDays < 1 || p.MaxExceptionDays > 1095 {
-		return engine.OutOfRange("max_exception_days", 1, 1095, "durata massima tra 1 e 1095 giorni")
-	}
+	return nil
+}
+
+func (p *VulnPolicy) normalizeExposure(ctx context.Context, tx pgx.Tx) error {
 	p.ExposureField = strings.TrimSpace(p.ExposureField)
 	if p.ExposureField != "" {
 		ok, err := coresql.New(tx).CustomFieldExists(ctx, p.ExposureField)
@@ -163,48 +189,44 @@ func (p *VulnPolicy) validate(ctx context.Context, tx pgx.Tx) error {
 		return engine.Required("exposure_values", "indica almeno un valore che significa «esposta su Internet»")
 	}
 	p.ExposureValues = vals
-	if len(p.Escalation) > 8 {
-		return engine.InvalidCode("validation.devsecops.escalation_too_many", "escalation", "al massimo 8 passi")
+	return nil
+}
+
+func (p *VulnPolicy) validateEscalationStep(ctx context.Context, tx pgx.Tx, i int) error {
+	st := &p.Escalation[i]
+	st.Name = core.Clip(st.Name, 60)
+	if st.Name == "" {
+		return engine.Required("escalation", "passo %d: serve un nome", i+1)
 	}
-	for i := range p.Escalation {
-		st := &p.Escalation[i]
-		st.Name = core.Clip(st.Name, 60)
-		if st.Name == "" {
-			return engine.Required("escalation", "passo %d: serve un nome", i+1)
-		}
-		if st.Days < -90 || st.Days > 365 {
-			return engine.InvalidParams("validation.devsecops.escalation_step_days", "escalation", map[string]any{"step": i + 1}, "passo %d: i giorni vanno da -90 a 365", i+1)
-		}
-		if i > 0 && st.Days <= p.Escalation[i-1].Days {
-			return engine.InvalidParams("validation.devsecops.escalation_order", "escalation", map[string]any{"step": i + 1}, "i passi vanno in ordine di tempo (il passo %d non è dopo il precedente)", i+1)
-		}
-		if len(st.To) == 0 {
-			return engine.InvalidParams("validation.devsecops.escalation_step_notify", "escalation", map[string]any{"step": i + 1}, "passo %d: indica chi avvisare", i+1)
-		}
-		seen := []string{}
-		for _, to := range st.To {
-			switch {
-			case to == "assignee" || to == "team" || to == "team_lead" || to == "unit_manager" || to == "parent_manager":
-			case groupRe.MatchString(to):
-				ok, err := coresql.New(tx).GroupExists(ctx, strings.TrimPrefix(to, "group:"))
-				if err != nil {
-					return err
-				}
-				if !ok {
-					return engine.NotFound("escalation", "", "passo %d: gruppo inesistente", i+1)
-				}
-			default:
-				return engine.InvalidValue("escalation", "passo %d: destinatario %q non valido", i+1, to)
+	if st.Days < -90 || st.Days > 365 {
+		return engine.InvalidParams("validation.devsecops.escalation_step_days", "escalation", map[string]any{"step": i + 1}, "passo %d: i giorni vanno da -90 a 365", i+1)
+	}
+	if i > 0 && st.Days <= p.Escalation[i-1].Days {
+		return engine.InvalidParams("validation.devsecops.escalation_order", "escalation", map[string]any{"step": i + 1}, "i passi vanno in ordine di tempo (il passo %d non è dopo il precedente)", i+1)
+	}
+	if len(st.To) == 0 {
+		return engine.InvalidParams("validation.devsecops.escalation_step_notify", "escalation", map[string]any{"step": i + 1}, "passo %d: indica chi avvisare", i+1)
+	}
+	seen := []string{}
+	for _, to := range st.To {
+		switch {
+		case to == "assignee" || to == "team" || to == "team_lead" || to == "unit_manager" || to == "parent_manager":
+		case groupRe.MatchString(to):
+			ok, err := coresql.New(tx).GroupExists(ctx, strings.TrimPrefix(to, "group:"))
+			if err != nil {
+				return err
 			}
-			if !slices.Contains(seen, to) {
-				seen = append(seen, to)
+			if !ok {
+				return engine.NotFound("escalation", "", "passo %d: gruppo inesistente", i+1)
 			}
+		default:
+			return engine.InvalidValue("escalation", "passo %d: destinatario %q non valido", i+1, to)
 		}
-		st.To = seen
+		if !slices.Contains(seen, to) {
+			seen = append(seen, to)
+		}
 	}
-	if p.Escalation == nil {
-		p.Escalation = []EscStep{}
-	}
+	st.To = seen
 	return nil
 }
 
