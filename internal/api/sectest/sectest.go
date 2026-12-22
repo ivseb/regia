@@ -58,6 +58,7 @@ func (s *Server) sectestRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/elements/{ref}/requirements/bulk", shared.InTenant(s.requirementsBulk))
 }
 
+// secCreate richiede un test di sicurezza; nasce nello stato «Richiesto».
 func (s *Server) secCreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in sectest.CreateInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -68,6 +69,7 @@ func (s *Server) secCreate(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// secList elenca i test di sicurezza, i più recenti per primi; si filtra con `application`, `kind`, `stage` e `project`.
 func (s *Server) secList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	f := sectest.ListFilter{Application: q.Get("application"), Kind: q.Get("kind"), Stage: q.Get("stage"), Project: q.Get("project")}
@@ -77,6 +79,7 @@ func (s *Server) secList(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	})
 }
 
+// secDue elenca le applicazioni con un test scaduto, in scadenza entro `within` giorni (di default 60) o mai fatto, le più urgenti per prime; `kind` restringe il tipo di test.
 func (s *Server) secDue(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	within, err := strconv.Atoi(r.URL.Query().Get("within"))
 	if err != nil {
@@ -89,6 +92,7 @@ func (s *Server) secDue(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	})
 }
 
+// secBook crea un test di sicurezza già compilato con l'applicazione e il tipo, nello stato «Richiesto».
 func (s *Server) secBook(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in sectest.BookInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -99,12 +103,14 @@ func (s *Server) secBook(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	})
 }
 
+// secConfig restituisce la configurazione dei test di sicurezza: lista di partenza, anticipo delle scadenze, preavviso e cadenza.
 func (s *Server) secConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*sectest.Config, error) {
 		return s.SecurityTests.Config(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// secSaveConfig salva la configurazione dei test di sicurezza.
 func (s *Server) secSaveConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in sectest.ConfigInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -115,18 +121,21 @@ func (s *Server) secSaveConfig(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// secSetup prepara il modulo dei test di sicurezza in un'organizzazione esistente.
 func (s *Server) secSetup(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (map[string]bool, error) {
 		return s.SecurityTests.Setup(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p))
 	})
 }
 
+// secGet restituisce il dettaglio di un test di sicurezza.
 func (s *Server) secGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*sectest.View, error) {
 		return s.SecurityTests.View(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// secUpdate modifica un test di sicurezza. Un test annullato non cambia; uno concluso cambia solo il link del rapporto.
 func (s *Server) secUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in sectest.UpdateInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -137,6 +146,7 @@ func (s *Server) secUpdate(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// secTransition porta un test di sicurezza in un nuovo stato (`to`), con un commento; con `override` forza il passaggio, se chi chiama può farlo.
 func (s *Server) secTransition(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		To       string `json:"to"`
@@ -159,6 +169,7 @@ func (s *Server) secTransition(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// secChecklist elenca le voci della lista di controllo di un test di sicurezza.
 func (s *Server) secChecklist(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.SecurityTests.Checklist(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -166,6 +177,7 @@ func (s *Server) secChecklist(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// secChecklistAdd aggiunge una voce in fondo alla lista di controllo di un test e restituisce la lista aggiornata.
 func (s *Server) secChecklistAdd(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in sectest.ChecklistInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -177,6 +189,8 @@ func (s *Server) secChecklistAdd(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// secChecklistRemove toglie una voce dalla lista di controllo di un test, indicata dal suo numero, e restituisce la lista aggiornata.
+// Le altre voci tengono il loro numero: un numero tolto non si riusa.
 func (s *Server) secChecklistRemove(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	n, err := strconv.Atoi(r.PathValue("n"))
 	if err != nil {
@@ -189,6 +203,8 @@ func (s *Server) secChecklistRemove(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// secChecklistItem spunta o modifica una voce della lista di controllo di un test, indicata dal suo numero, e restituisce la lista aggiornata.
+// Chi spunta o toglie la spunta è registrato con la data.
 func (s *Server) secChecklistItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	n, err := strconv.Atoi(r.PathValue("n"))
 	if err != nil {
@@ -205,6 +221,7 @@ func (s *Server) secChecklistItem(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// secFindings elenca i rilievi registrati su un test di sicurezza.
 func (s *Server) secFindings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.SecurityTests.Findings(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -239,7 +256,8 @@ func (s *Server) secAddFindings(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
-// secVerify: l'anteprima (dry_run) non scrive niente.
+// secVerify verifica, o respinge, in blocco le celle dei requisiti coperti da un test di sicurezza concluso con esito diverso da «non superato».
+// Con `dry_run` non scrive niente e dice cosa succederebbe.
 func (s *Server) secVerify(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in requirements.BulkVerifyInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -254,6 +272,8 @@ func (s *Server) secVerify(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// requirementsBulk accetta o segna come realizzati (`action`: `accept` o `ready`) in blocco i requisiti di una richiesta scelti da un filtro, escludendo le chiavi indicate.
+// Con `dry_run` mostra cosa succederebbe senza cambiare niente.
 func (s *Server) requirementsBulk(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in requirements.BulkActionInput
 	if !shared.DecodeJSON(w, r, &in) {
