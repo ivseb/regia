@@ -5,14 +5,14 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/devsecops/internal/deploysql"
 )
 
 // ServiceUnit dà l'unità responsabile dell'applicazione di un servizio: nil se il servizio non c'è o non è
 // associato a un'applicazione con un'unità.
 func ServiceUnit(ctx context.Context, tx pgx.Tx, serviceID string) (*string, error) {
-	var unit *string
-	err := tx.QueryRow(ctx, `select e.unit_id::text from services sv join elements e on e.tenant_id = sv.tenant_id
-		and e.id = sv.application_element_id where sv.id = $1`, serviceID).Scan(&unit)
+	unit, err := deploysql.New(tx).ServiceApplicationUnit(ctx, serviceID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

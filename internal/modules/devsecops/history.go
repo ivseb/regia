@@ -20,13 +20,28 @@ func (p *HistoryPage) window(fallback string) string {
 	if p == nil {
 		return fallback
 	}
+	p.normalize()
+	return " limit " + strconv.Itoa(p.Limit) + " offset " + strconv.Itoa(p.Offset)
+}
+
+func (p *HistoryPage) normalize() {
 	if p.Limit < 1 || p.Limit > 100 {
 		p.Limit = 25
 	}
 	p.Offset = max(p.Offset, 0)
-	return " limit " + strconv.Itoa(p.Limit) + " offset " + strconv.Itoa(p.Offset)
 }
 
+// limitOffset dà la finestra della pagina come parametri di query tipizzata; senza pagina
+// vale il tetto indicato, come il frammento di window.
+func (p *HistoryPage) limitOffset(fallback int64) (int64, int64) {
+	if p == nil {
+		return fallback, 0
+	}
+	p.normalize()
+	return int64(p.Limit), int64(p.Offset)
+}
+
+// count resta testuale: il frammento «from» con i filtri lo compone chi chiama.
 func (p *HistoryPage) count(ctx context.Context, tx pgx.Tx, from string, args ...any) error {
 	if p == nil {
 		return nil

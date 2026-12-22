@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
+	"regia/internal/modules/devsecops/internal/deploysql"
 )
 
 // Contesto di un'applicazione: ciò che Regia già sa e che chi apre la scheda vuole vedere insieme.
@@ -84,20 +85,14 @@ func (s *Service) ApplicationContext(ctx context.Context, tx pgx.Tx, actor engin
 	}
 	out := &AppContext{Repositories: []ContextRepo{}, Services: []ContextService{}, Production: []ContextRunning{}}
 
-	rows, err := tx.Query(ctx, `select r.full_name, r.html_url, r.description, r.default_branch, i.kind, r.archived, r.private, r.service_name, r.last_synced_at
-		from connector_repositories r join integrations i on i.tenant_id = r.tenant_id and i.id = r.integration_id
-		where r.application_element_id = $1 and r.mapping_status = 'confirmed' and r.missing_since is null
-		union all select a.source, a.source, '', '', 'github', false, false, '', null
-		from application_sources a where a.application_id = $1 and a.repository_id is null
-		order by 6, 1`, id)
+	repos, err := deploysql.New(tx).ContextRepositories(ctx, &id)
 	if err != nil {
 		return nil, err
 	}
-	if out.Repositories, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ContextRepo]); err != nil {
-		return nil, err
-	}
-	if out.Repositories == nil {
-		out.Repositories = []ContextRepo{}
+	out.Repositories = make([]ContextRepo, len(repos))
+	for i, r := range repos {
+		out.Repositories[i] = ContextRepo{FullName: r.FullName, URL: r.Url, Description: r.Description, DefaultBranch: r.DefaultBranch,
+			Provider: r.Provider, Archived: r.Archived, Private: r.Private, Service: r.Service, LastSyncedAt: r.LastSyncedAt}
 	}
 	for i := range out.Repositories {
 		if t := out.Repositories[i].LastSyncedAt; t != nil {
@@ -106,30 +101,25 @@ func (s *Service) ApplicationContext(ctx context.Context, tx pgx.Tx, actor engin
 		}
 	}
 
-	rows, err = tx.Query(ctx, `select s.id::text, s.name, s.repository from application_release_services s where s.archived_at is null and s.application_element_id = $1 order by s.name`, id)
+	services, err := deploysql.New(tx).ContextServices(ctx, &id)
 	if err != nil {
 		return nil, err
 	}
-	if out.Services, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ContextService]); err != nil {
-		return nil, err
-	}
-	if out.Services == nil {
-		out.Services = []ContextService{}
+	out.Services = make([]ContextService, len(services))
+	for i, sv := range services {
+		out.Services[i] = ContextService(sv)
 	}
 	if len(out.Services) > 0 {
-		var rel ContextRelease
-		err = tx.QueryRow(ctx, `select r.id::text, sv.name, r.version, coalesce(en.name, ''), coalesce(en.is_production, false), r.released_at
-			from releases r join application_release_services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
-			left join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
-			where sv.archived_at is null and sv.application_element_id = $1 order by r.released_at desc, r.id limit 1`, id).
-			Scan(&rel.ID, &rel.Service, &rel.Version, &rel.Environment, &rel.Production, &rel.At)
+		last, err := deploysql.New(tx).ContextLastRelease(ctx, &id)
 		switch {
 		case err == nil:
+			rel := ContextRelease(last)
 			rel.At = rel.At.UTC()
 			out.LastRelease = &rel
 		case !errors.Is(err, pgx.ErrNoRows):
 			return nil, err
 		}
+		// Testuale: la sottoquery dei deploy in corso è un frammento condiviso (envRunningSQL).
 		prod, err := tx.Query(ctx, `with run as (`+envRunningSQL("d.service_id in (select id from application_release_services where archived_at is null and application_element_id = $1)")+`)
 			select sv.name, run.name, run.version, run.started_at from run
 			join application_release_services sv on sv.id = run.service_id where run.is_production
@@ -148,6 +138,7 @@ func (s *Service) ApplicationContext(ctx context.Context, tx pgx.Tx, actor engin
 		}
 	}
 
+	// Testuale: i conteggi per gravità e le fasi aperte sono frammenti condivisi (countSev, openStages).
 	err = tx.QueryRow(ctx, `select `+countSev("critical", "")+`, `+countSev("high", "")+` from findings f
 		where f.application_element_id = $1 and f.category = 'vulnerability' and f.severity in ('critical', 'high') and f.status not in ('accepted', 'false_positive') and f.stage in `+openStages+findingNotArchived, id).
 		Scan(&out.Vulns.Critical, &out.Vulns.High)
