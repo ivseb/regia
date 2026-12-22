@@ -10,15 +10,34 @@
 
 Open **Personal → Discovery**, select **New Discovery**, give it a name and describe the problem. A tenant administrator can enable the module under **Configuration → Modules** and grant creation rights in Discovery settings. Existing organisations start with Discovery disabled.
 
-The owner controls invitations and archiving. Readers see shared material. Editors add sources and work on drafts. Publishers can also confirm content and prepare handover within their permissions in the destination module. An administrator can use a logged override for 15 minutes by providing the Discovery identifier and a reason. This includes access to personal sources.
+The owner controls invitations and archiving. Readers see shared material. Editors add notes, meetings, files and leads and work on drafts. Publishers can also confirm content and prepare handover within their permissions in the destination module. An administrator can use a logged override for 15 minutes by providing the Discovery identifier and a reason. This includes access to personal sources.
 
-## From interviews to a shared Vision
+## Now: what you want to understand
 
-1. Paste notes or import text from a DOCX, Markdown or TXT file. Review the extracted text. Retain the original for pictures, comments and embedded files.
-2. Personal sources are the default. Shared sources and their history are available to current and future invitees. Write separate minutes if only part of an interview should be shared.
-3. Use **Vision** to define outcomes and boundaries. Use **Open points** for questions and decisions. Record requirements, assumptions, dependencies and acceptance criteria in **Analysis**.
-4. To get help from the AI assistant, select the purpose and the sources. Check the goal and confirmed contributions before authorising a model call. Inspect the citations and edit the draft before sharing it. Personal analysis may include private notes or individually authorised context. Its output cannot be turned directly into shared content.
-5. Save versions as you go. You can export the reviewed material to PDF or DOCX.
+A discovery opens on **Now**. Write a note at the top at any time: text is enough and the first line becomes the title. The sections below appear once they have something to tell you.
+
+1. Under **What you want to understand** write the questions you need to answer, one at a time. For example, “Who decides what is urgent?”. Use **Change the order** to put the important ones first.
+2. Open a question to write **What we know** and say how far you have got.
+3. Use **Leads** to note what to try: a person, an office, a supplier, a former colleague, a document or an idea of your own. Afterwards select **How did it go?** and say whether it is done, you are waiting for an answer or you were sent to someone else. In that case the new lead stays linked to the one that suggested it.
+4. **For you today** reminds you of upcoming meetings, answers you have been waiting for and choices to make. **Latest updates** shows what colleagues changed.
+
+If a colleague changes the same text while you are writing, yours is kept: read the new version and choose which one to use.
+
+## Meetings and material
+
+Use **Add** to prepare a meeting, upload a file or paste text.
+
+- **A meeting** holds the people, the date and the questions to ask, which you tick off as you talk. Write notes on the same page. If the call was transcribed, upload its `.vtt` file there: times and speakers are kept in the text.
+- **A file** can be Word, PDF, text or a transcript, up to 16 MB. The original stays available next to the extracted text. Pictures and scanned PDFs are not turned into text.
+- **Search** finds a word in all the material you can read and opens the exact place. You can filter by type and by person.
+
+A note marked as visible only to you stays yours. Everything else belongs to the group, including people invited later. At the bottom of what you wrote you can share it, make it visible only to you or delete it. Write a separate note if only part of a private conversation should be shared.
+
+## Vision and initiatives
+
+1. Use **Vision** to define outcomes and boundaries. Use **Open points** for questions and decisions. Record requirements, assumptions, dependencies and acceptance criteria in **Analysis**.
+2. To get help from the AI assistant, select the purpose and the sources. Check the goal and confirmed contributions before authorising a model call. Inspect the citations and edit the draft before sharing it. Personal analysis may include private notes or individually authorised context. Its output cannot be turned directly into shared content.
+3. Save versions as you go. You can export the reviewed material to PDF or DOCX.
 
 ## Review company context
 

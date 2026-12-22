@@ -10,23 +10,42 @@
 
 In **Personale → Discovery** scegli **Nuova Discovery**. Scrivi il risultato desiderato e crea lo spazio privato. Ad esempio, «Ridurre i tempi di verifica delle vulnerabilità e migliorare la qualità delle richieste». Se non trovi il modulo, chi amministra l’organizzazione può attivarlo in **Configurazione → Moduli** e abilitare i creatori in **Discovery → Configurazione Discovery**.
 
-In **Partecipanti** cerca la persona e scegli cosa potrà fare. Puoi cambiare il ruolo o revocare l’invito. Gli aggiornamenti compaiono nell’elenco delle Discovery. Il salvataggio segnala se un collega ha già modificato la scheda.
+In **Partecipanti**, in alto a destra, cerca la persona e scegli cosa potrà fare. Puoi cambiare il ruolo o revocare l’invito. Gli aggiornamenti compaiono nell’elenco delle Discovery.
 
 | Ruolo | Azioni consentite |
 | --- | --- |
 | Lettore | Legge il materiale condiviso e può interrogare l’assistente per uso personale se disponibile. |
-| Collaboratore | Aggiunge fonti, prepara bozze e aggiorna le schede ancora da verificare. |
+| Collaboratore | Aggiunge note, incontri, file e piste, prepara bozze e aggiorna le schede ancora da verificare. |
 | Collaboratore con facoltà di pubblicare | Conferma versioni e prepara il passaggio a Demand e progetti, nei limiti del ruolo nella destinazione. |
 | Titolare | Gestisce anche partecipanti e archiviazione. |
 | Amministratore | Può creare spazi e configurare il modulo. Con identificativo e motivazione può ottenere accesso straordinario per 15 minuti, registrato, anche alle fonti personali. |
 
-## Dall’intervista alla Vision
+## Adesso: che cosa volete capire
 
-1. **Aggiungi fonte** accetta testo incollato, DOCX, TXT e Markdown. Rileggi l’estrazione. Conserva l’originale per immagini, allegati e commenti. Puoi provare con l’esempio sintetico.
-2. **Solo per me** è la scelta iniziale. Il gruppo, inclusi i futuri invitati, vede le fonti condivise e le loro versioni. Per divulgare solo una parte di un colloquio privato prepara un verbale separato.
-3. In **Vision** descrivi risultato, benefici, perimetro ed esclusioni. In **Approfondimenti** separa domande aperte e decisioni. In **Analisi** raccogli requisiti, alternative, vincoli e dipendenze.
-4. Per usare l’**Assistente AI**, scegli lo scopo e le fonti. Controlla cosa autorizzi a inviare al modello, inclusi obiettivo e contributi confermati. Puoi interrompere l’elaborazione. Verifica le citazioni, scegli **Rivedi come bozza** e correggi il testo. La conferma è una decisione umana.
-5. Con **Analisi personale** puoi selezionare anche le tue fonti riservate. I risultati che includono contesto aziendale o materiale personale rimangono nella tua sessione e non hanno il comando per pubblicarli. Per le proposte condivise seleziona solo fonti comuni. Le schede salvate sono versionate ed esportabili in PDF e DOCX.
+La Discovery si apre su **Adesso**. In alto scrivi una nota in qualunque momento: basta il testo, la prima riga fa da titolo. Le parti sotto compaiono quando hanno qualcosa da dirti.
+
+1. In **Che cosa volete capire** scrivi le domande a cui volete rispondere, una per volta. Ad esempio, «Chi decide che cosa è urgente?». Con **Cambia l’ordine** metti in cima le più importanti.
+2. Apri una domanda per scrivere **Quello che sappiamo** e indicare a che punto siete: *Ne sappiamo poco*, *Da decidere* o *Chiaro*.
+3. In **Le piste** segna che cosa provare: una persona, un ufficio, un fornitore, un ex collega, un documento o un’ipotesi vostra. Dopo averci provato scegli **Com’è andata?** e indica se è fatta, se aspetti una risposta o se ti hanno mandato da qualcun altro. In questo caso la nuova pista resta collegata a quella che l’ha suggerita.
+4. **Per te oggi** ricorda gli incontri vicini, le risposte che aspetti da giorni e le scelte da fare. **Ultime novità** mostra che cosa hanno cambiato i colleghi.
+
+Se un collega modifica lo stesso testo mentre scrivi, il tuo non va perso: leggi la versione nuova e scegli quale tenere.
+
+## Incontri e materiale
+
+Con **Aggiungi** prepari un incontro, carichi un file o incolli un testo.
+
+- **Un incontro** ha le persone, la data e le domande da fare, da spuntare mentre parlate. Le note si scrivono nella stessa pagina. Se la call è stata trascritta, carica lì il file `.vtt`: i minuti e chi parla restano nel testo.
+- **Un file** può essere Word, PDF, testo o trascrizione, fino a 16 MB. L’originale resta disponibile accanto al testo estratto. Le immagini e i PDF fatti di sole scansioni non diventano testo.
+- **Cerca** trova una parola in tutto il materiale che puoi leggere e apre il punto esatto. Puoi filtrare per tipo e per persona.
+
+Una nota con **La vedo solo io** resta tua. Tutto il resto è del gruppo, compreso chi verrà invitato dopo. In fondo a ciò che hai scritto trovi **Condividi con il gruppo**, **Rendi visibile solo a me** ed **Elimina**. Per divulgare solo una parte di un colloquio privato scrivi una nota separata.
+
+## Vision e iniziative
+
+1. In **Vision** descrivi risultato, benefici, perimetro ed esclusioni. In **Approfondimenti** separa domande aperte e decisioni. In **Analisi** raccogli requisiti, alternative, vincoli e dipendenze.
+2. Per usare l’**Assistente AI**, scegli lo scopo e le fonti. Controlla cosa autorizzi a inviare al modello, inclusi obiettivo e contributi confermati. Puoi interrompere l’elaborazione. Verifica le citazioni, scegli **Rivedi come bozza** e correggi il testo. La conferma è una decisione umana.
+3. Con **Analisi personale** puoi selezionare anche le tue fonti riservate. I risultati che includono contesto aziendale o materiale personale rimangono nella tua sessione e non hanno il comando per pubblicarli. Per le proposte condivise seleziona solo fonti comuni. Le schede salvate sono versionate ed esportabili in PDF e DOCX.
 
 ## Cosa trova il contesto aziendale
 
@@ -44,7 +63,7 @@ La ricerca automatica interroga al massimo tre repository. Per ciascuno legge fi
 
 Apri **Guidami** in una Discovery. Il pannello suggerisce il prossimo passo in base al materiale raccolto. Puoi scrivere «Apri la Vision» per cambiare vista senza chiamare il modello. Autorizza l’invio per la chat e chiedi «Quali domande fare al responsabile dei sinistri?». Verifica le fonti citate. La chat usa fino a 20 fonti comuni recenti. Le note private vanno selezionate nell’analisi personale della pagina.
 
-Con **Usa il mio messaggio come nota privata** apri il modulo già compilato. Per la **bozza del gruppo** Regia esegue un’analisi separata con obiettivo, schede confermate e fonti comuni. La chat, il codice e i riscontri personali restano esclusi. Rileggi, modifica e salva la bozza. Conferma e passaggio a Demand restano decisioni umane. Chiudendo la chat locale perdi i messaggi della sessione.
+Con **Usa il mio messaggio come nota privata** trovi il testo già scritto nella nota, visibile solo a te finché non la condividi. Per la **bozza del gruppo** Regia esegue un’analisi separata con obiettivo, schede confermate e fonti comuni. La chat, il codice e i riscontri personali restano esclusi. Rileggi, modifica e salva la bozza. Conferma e passaggio a Demand restano decisioni umane. Chiudendo la chat locale perdi i messaggi della sessione.
 
 L’assistente è facoltativo. Se è indisponibile, controlla il consenso in **Configurazione Discovery**, l’attivazione dell’AI per l’organizzazione, la funzione **Bozze** e il budget. Per sospendere solo i suggerimenti di Discovery usa le impostazioni del modulo. Disattivare **Bozze** sospende anche la generazione dei BR e delle altre bozze aziendali. Se Regia segnala un problema di fatturazione, verifica il credito presso il fornitore. Puoi continuare a lavorare manualmente.
 

@@ -5,17 +5,19 @@ Discovery è lo spazio che precede il demand: interviste, documenti e note racco
 ## Codice
 - Pacchetto `internal/modules/discovery`:
   - `discovery.go`: tipi `Proposal`, `Task`, `Record`, `Source`; `Valid` (testo non vuoto, UTF-8, senza byte nulli, lunghezza massima); `Proposal.Valid(kind)`; `Proposal.Publication()` (il testo che esce da Discovery); `Hash`;
+  - `notebook.go`: il quaderno, cioè cose da capire (`Topic`), piste (`Lead`) e dati di una fonte (`Material`);
   - `topics.go`: `Topics`, le parole chiave (massimo 12) estratte in locale dalle fonti, senza chiamare il modello.
 - Rotte in `internal/api/discovery/` (tutte sotto `/api/v1/discovery`, un unico gestore `discoveryHTTP` che smista per `action`):
   - `discovery.go`: sessione, elenco, creazione, impostazioni, accesso d'emergenza (`override`), storico;
   - `discovery_edit.go`: archivio, inviti, fonti, note, pubblicazione, contesto;
+  - `discovery_notebook.go`, `discovery_files.go`: azioni sulle voci del quaderno, ricerca nel materiale, caricamento dei file;
   - `discovery_publish.go`: da candidato a richiesta di demand (`publish`) e da richiesta a progetto (`project`, `transfer`);
   - `discovery_ai.go`: `POST /discovery/{id}/assist`, analisi con il modello;
   - `discovery_context.go`, `discovery_related.go`: materiale collegato (elementi visibili alla persona, Vision di altre Discovery, codice dei repository, evidenze operative).
 - Rotte: `GET|POST /discovery`, `GET|POST /discovery/{id}`, `GET /discovery/{id}/history/{entry}`, `POST /discovery/{id}/assist`.
 - Fornitore del modello: `internal/ai/discovery.go` (`Service.Discover`).
-- Migrazioni: `0441_discovery.sql` (tabelle e criteri di riga), `0443_navigazione_discovery.sql` (profili di navigazione), `0444_discovery_global_ai.sql` (l'AI segue l'impostazione dell'organizzazione).
-- Web: `web/src/pages/discovery/` (`Discovery.tsx`, `Initiatives.tsx`, `Records.tsx`, `Access.tsx`, `Assistant.tsx`, `CompanyEvidence.tsx`, `Guide.tsx`, `model.ts`, `analysis.ts`), rotta `/discovery`. Testi in `web/src/i18n/{it,en}/discovery.ts` e `settings-discovery.ts`.
+- Migrazioni: `0441_discovery.sql` (tabelle e criteri di riga), `0443_navigazione_discovery.sql` (profili di navigazione), `0444_discovery_global_ai.sql` (l'AI segue l'impostazione dell'organizzazione), `0584_discovery_notebook.sql` (quaderno).
+- Web: `web/src/pages/discovery/` (`Discovery.tsx` smista; `Workspace.tsx` è la cornice della Discovery aperta; `NowPage.tsx`, `TopicPage.tsx`, `MaterialPage.tsx`, `SourcePage.tsx`, `MeetingPage.tsx` sono le pagine del quaderno, `WorkPage.tsx` quella di Vision e iniziative; `today.ts` la logica di «Per te oggi» senza React; `Initiatives.tsx`, `Records.tsx`, `Access.tsx`, `Assistant.tsx`, `CompanyEvidence.tsx`, `Guide.tsx`, `model.ts`, `analysis.ts`), rotta `/discovery`. Testi in `web/src/i18n/{it,en}/discovery.ts`, `discovery-notebook.ts` e `settings-discovery.ts`.
 
 ## Modello
 - **Modulo `discovery`:** spento di default (`defaultOff` in `internal/api/shared/modules.go`), con il modulo spento le rotte rispondono 404.
@@ -25,6 +27,8 @@ Discovery è lo spazio che precede il demand: interviste, documenti e note racco
   - `discovery_members`: accesso per persona, `read`, `edit` o `publish`;
   - `discovery_overrides`: accesso d'emergenza dell'amministratore, per sessione;
   - `discovery_sources`: fonti versionate (`interview`, `note`, `document`, `minutes`), con `private`;
+  - `discovery_topics`, `discovery_leads`: cose da capire e piste, con una pista che può nascere da un'altra; `editor_id` è chi le ha cambiate per ultimo;
+  - `discovery_materials`: i dati di una fonte (persone, data, domande, argomento, file originale, incontro a cui appartiene la trascrizione);
   - `discovery_notes`: note versionate di tipo `vision`, `question`, `decision`, `analysis`, `candidate`, con il contenuto come JSON (`Proposal`);
   - `discovery_publications`, `discovery_transfers`: cosa è stato pubblicato come richiesta o trasferito in un progetto;
   - `discovery_summaries`: sintesi per persona e per versione, non condivise;
@@ -36,6 +40,7 @@ Discovery è lo spazio che precede il demand: interviste, documenti e note racco
 ## Regole
 - **Solo persone:** la sessione deve essere di un membro `standard` autenticato da browser. Token API e OAuth sono rifiutati. Ogni scrittura porta `tenant` e `rev` e, se `rev` non è quella corrente, risponde 409.
 - **Fonti:** titolo fino a 240 caratteri, testo fino a 300 000. Una fonte condivisa (non privata) richiede il consenso esplicito. Una stessa fonte (stesso testo normalizzato, stessa riservatezza) non si duplica. Una fonte privata la legge solo chi l'ha scritta, anche in SQL; non entra in pubblicazioni né in prove condivise.
+- **Quaderno:** ogni voce ha la sua `rev` e chi la salva non tocca la `rev` della Discovery: due persone possono lavorare insieme su voci diverse. Se la voce è cambiata nel frattempo il server risponde 409 e il web fa scegliere quale testo tenere. Una fonte si elimina o cambia visibilità solo per mano di chi l'ha scritta (o con l'accesso d'emergenza); passarla al gruppo richiede il consenso.
 - **Note:** titolo fino a 160, testo fino a 8000 caratteri, al massimo 80 riferimenti alle evidenze (solo fonti condivise e di quella Discovery). I compiti hanno titolo unico, date valide (la fine non precede l'inizio) e giorni tra 0 e 5000. Una sola Vision per Discovery. Ogni modifica crea una versione nuova; se la versione inviata non è l'ultima, 409.
 - **Conferma:** solo chi può pubblicare conferma un candidato e può modificare un candidato già confermato.
 - **Gestione:** solo proprietario e amministratore archiviano, ripristinano e invitano. Chi ha il solo accesso `read` non scrive. In una Discovery archiviata si può solo ripristinare o togliere un accesso.
@@ -51,5 +56,6 @@ Discovery è lo spazio che precede il demand: interviste, documenti e note racco
 - **Navigazione:** il menu segue i permessi e gli incarichi della persona; non c'è un elenco di moduli per gruppo.
 
 ## Prove
-- Integrazione: `internal/itest/discovery_test.go` (`TestDiscoveryIsolationAndPublication`, `TestDiscoveryBranches`, `TestDiscoveryContextRevocation`) e `internal/api/discovery/discovery_context_test.go`.
-- Browser (`web/e2e/discovery`): `discovery.spec.ts`, `guided-draft.spec.ts`, `brief.spec.ts`, `brief-generation.spec.ts`, `brief-scan.spec.ts`, `project-brief.spec.ts`.
+- Integrazione: `internal/itest/discovery_test.go` (`TestDiscoveryIsolationAndPublication`, `TestDiscoveryBranches`, `TestDiscoveryContextRevocation`), `internal/itest/discovery_notebook_test.go` e `internal/api/discovery/discovery_context_test.go`.
+- Unitarie del web: `web/test/discoveryNotebook.test.ts`.
+- Browser (`web/e2e/discovery`): `notebook.spec.ts`, `discovery.spec.ts`, `guided-draft.spec.ts`, `brief.spec.ts`, `brief-generation.spec.ts`, `brief-scan.spec.ts`, `project-brief.spec.ts`.
