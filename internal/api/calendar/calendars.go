@@ -25,12 +25,14 @@ func (s *Server) calendarRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/calendars/{id}", shared.InTenant(s.deleteCalendar))
 }
 
+// listCalendars elenca i calendari aziendali, il predefinito per primo; li può leggere chiunque sia nell'organizzazione.
 func (s *Server) listCalendars(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*engine.CalendarList, error) {
 		return engine.ListCalendars(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// createCalendar crea un calendario aziendale; serve essere amministratore, avere la scrittura sulla finanza o essere responsabile dell'organizzazione.
 func (s *Server) createCalendar(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in engine.CalendarInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -41,6 +43,7 @@ func (s *Server) createCalendar(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// saveCalendar sostituisce un calendario aziendale; con l'identificativo «default» si modifica il predefinito.
 func (s *Server) saveCalendar(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in engine.CalendarInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -51,12 +54,14 @@ func (s *Server) saveCalendar(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// deleteCalendar elimina un calendario aziendale; il predefinito non si elimina.
 func (s *Server) deleteCalendar(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (struct{}, error) {
 		return struct{}{}, engine.DeleteCalendar(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// previewCalendar mostra un mese di un calendario non ancora salvato, senza scrivere nulla.
 func (s *Server) previewCalendar(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Calendar engine.CalendarInput `json:"calendar"`
