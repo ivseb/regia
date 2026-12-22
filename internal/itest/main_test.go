@@ -19,7 +19,7 @@ import (
 var (
 	testDB  *db.DB
 	skipMsg string
-	// Cartella dati e Postgres incluso dei test (backup e ripristino, production_readiness_test.go).
+	// Cartella dati e Postgres incluso dei test (backup e ripristino, platform_production_readiness_test.go).
 	testDataDir string
 	testPG      *embeddedpg.Server
 )
