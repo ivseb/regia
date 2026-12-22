@@ -57,7 +57,7 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	if rows, err = visibleServiceRows(ctx, tx, rows); err != nil {
 		return nil, err
 	}
-	o := &vulns.Overview{CanPlan: plan.CanManageReleases(actor), Assets: []vulns.AssetSummary{}, Unassigned: vulns.AssetSummary{Name: "Senza asset"}}
+	o := &vulns.Overview{CanPlan: plan.CanManageReleases(actor), Assets: []vulns.AssetSummary{}, Unassigned: vulns.AssetSummary{Name: unassignedName(ctx)}}
 	ours, ids, tpCritical, err := overviewOurs(ctx, tx, rows)
 	if err != nil {
 		return nil, err

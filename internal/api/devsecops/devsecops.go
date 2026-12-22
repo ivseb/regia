@@ -310,7 +310,7 @@ func (s *Server) dsoPushVulnReport(w http.ResponseWriter, r *http.Request, p *au
 
 func (s *Server) dsoOverview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		return s.DevSecOps.Overview(r.Context(), tx, shared.ActorOf(r, p))
+		return s.DevSecOps.Overview(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p))
 	})
 }
 

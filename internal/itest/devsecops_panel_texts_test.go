@@ -135,6 +135,9 @@ func TestDevsecopsTweaks(t *testing.T) {
 	if s := obj(obj(list(panel["cells"])[0])["outcome"])["summary"]; s != "The release is blocked: 2 rules not met." {
 		t.Fatalf("esito in inglese: %v", s)
 	}
+	if n := obj(admin.do("GET", "/api/v1/devsecops/overview", nil, http.StatusOK)["unassigned"])["name"]; n != "No asset" {
+		t.Fatalf("gruppo dei servizi senza asset in inglese: %v", n)
+	}
 	dora := admin.do("GET", "/api/v1/devsecops/dora", nil, http.StatusOK)
 	if ms := list(dora["metrics"]); len(ms) > 0 && obj(ms[0])["name"] != "Deployment frequency" {
 		t.Fatalf("metriche in inglese: %s", jsonString(ms[0]))
