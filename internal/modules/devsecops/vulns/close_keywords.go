@@ -169,26 +169,9 @@ func (s *Service) CloseByCommit(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if c.PRNumber > 0 {
 		note.PRNumber = c.PRNumber
 	}
-	avail, err := s.Eng.Available(ctx, tx, actor, el)
+	done, forward, err := s.doneTransitions(ctx, tx, actor, el)
 	if err != nil {
 		return err
-	}
-	var done, forward []string
-	for _, tv := range avail {
-		if len(tv.Blocked) > 0 {
-			continue
-		}
-		cat, err := vulnsql.New(tx).DoneTransitionCategory(ctx, vulnsql.DoneTransitionCategoryParams{CurrentStateID: el.StateID, Name: tv.To})
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-		if cat != "done" {
-			continue
-		}
-		done = append(done, tv.To)
-		if tv.Forward {
-			forward = append(forward, tv.To)
-		}
 	}
 	to := ""
 	switch {
@@ -204,13 +187,43 @@ func (s *Service) CloseByCommit(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		return engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "commit", "close_skipped", note, nil)
 	}
-	// Il passaggio in un savepoint: un errore del motore (guardia, campo) non deve annullare
-	// la sincronizzazione.
+	comment := "Chiuso dal commit " + short + " (" + ck.Keyword + " " + ck.Ref.String() + ")"
+	return s.transitionClosing(ctx, tx, actor, el, to, comment, note)
+}
+
+// doneTransitions elenca i passaggi disponibili che portano in una fase finale, e tra
+// questi quelli in avanti.
+func (s *Service) doneTransitions(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (done, forward []string, err error) {
+	avail, err := s.Eng.Available(ctx, tx, actor, el)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, tv := range avail {
+		if len(tv.Blocked) > 0 {
+			continue
+		}
+		cat, err := vulnsql.New(tx).DoneTransitionCategory(ctx, vulnsql.DoneTransitionCategoryParams{CurrentStateID: el.StateID, Name: tv.To})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil, err
+		}
+		if cat != "done" {
+			continue
+		}
+		done = append(done, tv.To)
+		if tv.Forward {
+			forward = append(forward, tv.To)
+		}
+	}
+	return done, forward, nil
+}
+
+// transitionClosing esegue il passaggio in un savepoint: un errore del motore (guardia,
+// campo) non deve annullare la sincronizzazione.
+func (s *Service) transitionClosing(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, to, comment string, note *vulnCloseNote) error {
 	sp, err := tx.Begin(ctx)
 	if err != nil {
 		return err
 	}
-	comment := "Chiuso dal commit " + short + " (" + ck.Keyword + " " + ck.Ref.String() + ")"
 	if _, err := s.Eng.Transition(ctx, sp, actor, el.ID, to, comment, engine.TransitionOpts{}); err != nil {
 		if rbErr := sp.Rollback(ctx); rbErr != nil {
 			return rbErr
