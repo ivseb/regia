@@ -107,15 +107,9 @@ func (s *Service) ReceiveVulnReport(ctx context.Context, tx pgx.Tx, actor engine
 	if scanner == "" {
 		scanner = "other"
 	}
-	version, digest := Clip(in.Version, 200), Clip(in.Digest, 200)
-	var err error
-	if version == "" {
-		if version, err = versionOfDigest(ctx, tx, in.Service, digest); err != nil {
-			return nil, err
-		}
-	}
-	if version == "" {
-		return nil, engine.Required("version", "serve la versione (o il digest di un artefatto già rilasciato)")
+	version, digest, err := resolveVersion(ctx, tx, in.Service, in.Version, in.Digest)
+	if err != nil {
+		return nil, err
 	}
 	ref, err := s.EnsureService(ctx, tx, actor, in.Service, "pipeline", true)
 	if err != nil {
@@ -139,41 +133,7 @@ func (s *Service) ReceiveVulnReport(ctx context.Context, tx pgx.Tx, actor engine
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	// Deduplica nel report: stessa vulnerabilità sullo stesso componente una volta, con la
-	// severità più alta.
-	byFP := map[string]int{}
-	var vs []vuln
-	skipped := 0
-	for _, raw := range in.Vulnerabilities {
-		v, ok := NormVuln(raw)
-		if !ok {
-			skipped++
-			continue
-		}
-		if v.PURL == "" {
-			v.PURL = genericPURL(v.Package, v.Version)
-		}
-		h := sha256.Sum256([]byte(ref.ID + "|" + v.ID + "|" + v.PURL))
-		v.fp = hex.EncodeToString(h[:])
-		if i, ok := byFP[v.fp]; ok {
-			if SevRank[v.Severity] > SevRank[vs[i].Severity] {
-				vs[i].Severity = v.Severity
-			}
-			if vs[i].FixedIn == "" {
-				vs[i].FixedIn = v.FixedIn
-			}
-			if vs[i].Summary == "" {
-				vs[i].Summary = v.Summary
-			}
-			vs[i].KEV = vs[i].KEV || v.KEV
-			if v.EPSS != nil && (vs[i].EPSS == nil || *v.EPSS > *vs[i].EPSS) {
-				vs[i].EPSS = v.EPSS
-			}
-			continue
-		}
-		byFP[v.fp] = len(vs)
-		vs = append(vs, v)
-	}
+	vs, skipped := dedupVulns(ref.ID, in.Vulnerabilities)
 	if skipped > 0 {
 		rc.Warnings = append(rc.Warnings, fmt.Sprintf("%d vulnerabilità senza identificativo o pacchetto ignorate", skipped))
 	}
@@ -185,26 +145,93 @@ func (s *Service) ReceiveVulnReport(ctx context.Context, tx pgx.Tx, actor engine
 	if err != nil {
 		return nil, err
 	}
-	counts := map[string]int{}
-	layer := map[string]map[string]int{"image": {}, "app": {}}
 	findingIDs := make([]string, 0, len(vs))
 	for start := 0; start < len(vs); start += 2000 {
-		end := min(start+2000, len(vs))
-		n := end - start
-		fps, ids, sevs, cves, comps, pkgs, vers, fixes, layers, urls, sums := make([]string, n), make([]string, n), make([]string, n), make([]string, n),
-			make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n)
-		aliases := make([]string, n)
-		kevs := make([]bool, n)
-		epss := make([]*float64, n)
-		for i, v := range vs[start:end] {
-			fps[i], ids[i], sevs[i], cves[i], comps[i] = v.fp, db.NewID(), v.Severity, v.ID, compIDs[v.PURL]
-			pkgs[i], vers[i], fixes[i], layers[i], urls[i], sums[i] = v.Package, v.Version, v.FixedIn, v.Layer, v.URL, v.Summary
-			raw, _ := json.Marshal(v.Aliases)
-			aliases[i] = string(raw)
-			kevs[i], epss[i] = v.KEV, v.EPSS
+		got, err := upsertFindingsBatch(ctx, tx, scanner, ref, at, vs[start:min(start+2000, len(vs))], compIDs)
+		if err != nil {
+			return nil, err
 		}
-		// SQL testuale: epss è un array di reali con elementi nulli, che sqlc genererebbe non nulli (float32).
-		rows, err := tx.Query(ctx, `insert into findings (tenant_id, id, fingerprint, source, rule_ref, cve, severity, application_element_id, component_id,
+		findingIDs = append(findingIDs, got...)
+	}
+	counts, rawCounts := countVulns(vs)
+	id := db.NewID()
+	reportEnv := NormEnv(strings.TrimSpace(in.Environment))
+	// I vulnerabili di un report sono al più MaxVulnerabilities (controllato in testa): il totale sta in un int32.
+	if err := q.InsertVulnReport(ctx, vulnsql.InsertVulnReportParams{ID: id, ServiceID: ref.ID, Version: version, Digest: digest, Scanner: scanner,
+		ScannedAt: at, Counts: rawCounts, Total: int32(len(vs)), Branch: Clip(strings.TrimPrefix(strings.TrimSpace(in.Branch), "refs/heads/"), 200),
+		Environment: reportEnv, Commit: Clip(in.Commit, 80), Target: CleanRef(in.Target)}); err != nil {
+		return nil, err
+	}
+	if err := s.linkVulnReport(ctx, tx, q, ref, in, id, reportEnv, version, digest, at, findingIDs); err != nil {
+		return nil, err
+	}
+	rc.ID, rc.Created, rc.Changed = id, true, true
+	rc.Counts = map[string]int{"critical": counts["critical"], "high": counts["high"], "medium": counts["medium"], "low": counts["low"],
+		"fixable_critical": counts["fixable_critical"], "fixable_high": counts["fixable_high"], "total": len(vs)}
+	rc.Summary = fmt.Sprintf("report %s di %s %s: %d vulnerabilità (%d critiche, %d alte)", scanner, ref.Name, version, len(vs), counts["critical"], counts["high"])
+	return rc, vulnAudit(ctx, tx, actor, "devsecops.vuln_report", "vuln_report", id, vulnReportAudit{Service: ref.ID, Scanner: scanner,
+		Total: len(vs), Critical: counts["critical"], High: counts["high"]})
+}
+
+// dedupVulns normalizza le vulnerabilità del report e le deduplica: stessa vulnerabilità sullo
+// stesso componente una volta, con la severità più alta. skipped conta quelle scartate.
+func dedupVulns(serviceID string, raws []contract.Vulnerability) (vs []vuln, skipped int) {
+	byFP := map[string]int{}
+	for _, raw := range raws {
+		v, ok := NormVuln(raw)
+		if !ok {
+			skipped++
+			continue
+		}
+		if v.PURL == "" {
+			v.PURL = genericPURL(v.Package, v.Version)
+		}
+		h := sha256.Sum256([]byte(serviceID + "|" + v.ID + "|" + v.PURL))
+		v.fp = hex.EncodeToString(h[:])
+		if i, ok := byFP[v.fp]; ok {
+			mergeVuln(&vs[i], v)
+			continue
+		}
+		byFP[v.fp] = len(vs)
+		vs = append(vs, v)
+	}
+	return vs, skipped
+}
+
+// mergeVuln fonde in dst un duplicato della stessa vulnerabilità.
+func mergeVuln(dst *vuln, v vuln) {
+	if SevRank[v.Severity] > SevRank[dst.Severity] {
+		dst.Severity = v.Severity
+	}
+	if dst.FixedIn == "" {
+		dst.FixedIn = v.FixedIn
+	}
+	if dst.Summary == "" {
+		dst.Summary = v.Summary
+	}
+	dst.KEV = dst.KEV || v.KEV
+	if v.EPSS != nil && (dst.EPSS == nil || *v.EPSS > *dst.EPSS) {
+		dst.EPSS = v.EPSS
+	}
+}
+
+// upsertFindingsBatch scrive un blocco di finding e ne restituisce gli id, nell'ordine di ritorno del database.
+func upsertFindingsBatch(ctx context.Context, tx pgx.Tx, scanner string, ref SvcRef, at time.Time, batch []vuln, compIDs map[string]string) ([]string, error) {
+	n := len(batch)
+	fps, ids, sevs, cves, comps, pkgs, vers, fixes, layers, urls, sums := make([]string, n), make([]string, n), make([]string, n), make([]string, n),
+		make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n)
+	aliases := make([]string, n)
+	kevs := make([]bool, n)
+	epss := make([]*float64, n)
+	for i, v := range batch {
+		fps[i], ids[i], sevs[i], cves[i], comps[i] = v.fp, db.NewID(), v.Severity, v.ID, compIDs[v.PURL]
+		pkgs[i], vers[i], fixes[i], layers[i], urls[i], sums[i] = v.Package, v.Version, v.FixedIn, v.Layer, v.URL, v.Summary
+		raw, _ := json.Marshal(v.Aliases)
+		aliases[i] = string(raw)
+		kevs[i], epss[i] = v.KEV, v.EPSS
+	}
+	// SQL testuale: epss è un array di reali con elementi nulli, che sqlc genererebbe non nulli (float32).
+	rows, err := tx.Query(ctx, `insert into findings (tenant_id, id, fingerprint, source, rule_ref, cve, severity, application_element_id, component_id,
 			status, first_seen, last_seen, service_id, package, installed_version, fixed_in, layer, aliases, url, kev, epss, summary)
 			select app_tenant(), t.id::uuid, t.fp, $1, t.cve, t.cve, t.sev, $2::uuid, nullif(t.comp, '')::uuid, 'open', $3, $3, $4::uuid, t.pkg,
 			       nullif(t.ver, ''), nullif(t.fix, ''), t.layer, array(select jsonb_array_elements_text(t.al::jsonb)), nullif(t.url, ''), t.kev, t.epss, nullif(t.summ, '')
@@ -216,16 +243,17 @@ func (s *Service) ReceiveVulnReport(ctx context.Context, tx pgx.Tx, actor engine
 			  aliases = excluded.aliases, url = coalesce(excluded.url, findings.url), application_element_id = excluded.application_element_id,
 			  kev = findings.kev or excluded.kev, epss = coalesce(excluded.epss, findings.epss), summary = coalesce(excluded.summary, findings.summary)
 			returning id::text`,
-			scanner, sqlval.NullableTrim(ref.AppID), at, ref.ID, fps, ids, sevs, cves, comps, pkgs, vers, fixes, layers, urls, aliases, kevs, epss, sums)
-		if err != nil {
-			return nil, err
-		}
-		got, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return nil, err
-		}
-		findingIDs = append(findingIDs, got...)
+		scanner, sqlval.NullableTrim(ref.AppID), at, ref.ID, fps, ids, sevs, cves, comps, pkgs, vers, fixes, layers, urls, aliases, kevs, epss, sums)
+	if err != nil {
+		return nil, err
 	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+// countVulns conta le vulnerabilità per severità e livello e ne produce il JSON dei conteggi del report.
+func countVulns(vs []vuln) (map[string]int, []byte) {
+	counts := map[string]int{}
+	layer := map[string]map[string]int{"image": {}, "app": {}}
 	for _, v := range vs {
 		counts[sevKey(v.Severity)]++
 		if v.FixedIn != "" && (v.Severity == "critical" || v.Severity == "high") {
@@ -238,38 +266,27 @@ func (s *Service) ReceiveVulnReport(ctx context.Context, tx pgx.Tx, actor engine
 	rawCounts, _ := json.Marshal(vulnReportCounts{Critical: counts["critical"], High: counts["high"], Medium: counts["medium"],
 		Low: counts["low"], Unknown: counts["unknown"], FixableCritical: counts["fixable_critical"], FixableHigh: counts["fixable_high"],
 		Image: vulnLayerCounts{Critical: layer["image"]["critical"], High: layer["image"]["high"]}, App: vulnLayerCounts{Critical: layer["app"]["critical"], High: layer["app"]["high"]}})
-	id := db.NewID()
-	reportEnv := NormEnv(strings.TrimSpace(in.Environment))
-	// I vulnerabili di un report sono al più MaxVulnerabilities (controllato in testa): il totale sta in un int32.
-	if err := q.InsertVulnReport(ctx, vulnsql.InsertVulnReportParams{ID: id, ServiceID: ref.ID, Version: version, Digest: digest, Scanner: scanner,
-		ScannedAt: at, Counts: rawCounts, Total: int32(len(vs)), Branch: Clip(strings.TrimPrefix(strings.TrimSpace(in.Branch), "refs/heads/"), 200),
-		Environment: reportEnv, Commit: Clip(in.Commit, 80), Target: CleanRef(in.Target)}); err != nil {
-		return nil, err
-	}
+	return counts, rawCounts
+}
+
+// linkVulnReport collega il report appena scritto a ramo, ambiente e finding, poi allinea lo stato dei finding.
+func (s *Service) linkVulnReport(ctx context.Context, tx pgx.Tx, q *vulnsql.Queries, ref SvcRef, in contract.VulnReport, id, reportEnv, version, digest string, at time.Time, findingIDs []string) error {
 	if err := SeeBranch(ctx, tx, ref.ID, in.Branch, in.Target, in.Commit, 0, at); err != nil {
-		return nil, err
+		return err
 	}
 	if reportEnv != "" {
 		if err := s.DeclareFromReport(ctx, tx, ref, reportEnv, version, digest, at); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if err := q.InsertReportFindings(ctx, vulnsql.InsertReportFindingsParams{ReportID: id, FindingIds: findingIDs}); err != nil {
-		return nil, err
+		return err
 	}
 	if err := s.RefreshFindings(ctx, tx, ref.ID); err != nil {
-		return nil, err
+		return err
 	}
 	// Le correzioni di questa versione si ricontrollano con la scansione nuova.
-	if err := s.RecheckFixes(ctx, tx, ref.ID, version); err != nil {
-		return nil, err
-	}
-	rc.ID, rc.Created, rc.Changed = id, true, true
-	rc.Counts = map[string]int{"critical": counts["critical"], "high": counts["high"], "medium": counts["medium"], "low": counts["low"],
-		"fixable_critical": counts["fixable_critical"], "fixable_high": counts["fixable_high"], "total": len(vs)}
-	rc.Summary = fmt.Sprintf("report %s di %s %s: %d vulnerabilità (%d critiche, %d alte)", scanner, ref.Name, version, len(vs), counts["critical"], counts["high"])
-	return rc, vulnAudit(ctx, tx, actor, "devsecops.vuln_report", "vuln_report", id, vulnReportAudit{Service: ref.ID, Scanner: scanner,
-		Total: len(vs), Critical: counts["critical"], High: counts["high"]})
+	return s.RecheckFixes(ctx, tx, ref.ID, version)
 }
 
 func sevKey(s string) string {
