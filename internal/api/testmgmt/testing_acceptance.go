@@ -34,6 +34,8 @@ func (s *Server) testingAcceptanceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/projects/{ref}/traceability.csv", shared.InTenant(s.tmTraceabilityCSV))
 }
 
+// tmRequestAcceptance chiede la firma del business sul ciclo di accettazione.
+// Se i criteri di uscita non bastano risponde 422 con le righe che mancano.
 func (s *Server) tmRequestAcceptance(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*testmgmt.CycleView, error) {
 		return s.TestManagement.RequestAcceptance(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), r.PathValue("id"))
@@ -45,12 +47,15 @@ func traceFilter(r *http.Request) testmgmt.TraceFilter {
 	return testmgmt.TraceFilter{OnlyUncovered: q.Get("uncovered") == "true", OnlyDefects: q.Get("defects") == "true"}
 }
 
+// tmTraceability restituisce la matrice di tracciabilità di un progetto.
+// Con `uncovered=true` solo ciò che non è coperto; con `defects=true` solo ciò che ha difetti.
 func (s *Server) tmTraceability(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*testmgmt.Matrix, error) {
 		return s.TestManagement.Traceability(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), r.PathValue("ref"), traceFilter(r))
 	})
 }
 
+// tmTraceabilityCSV scarica in CSV la matrice di tracciabilità di un progetto, con gli stessi filtri della matrice.
 func (s *Server) tmTraceabilityCSV(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var buf bytes.Buffer
 	var name string

@@ -41,6 +41,7 @@ type regressionView struct {
 	Dependents *int                          `json:"dependents,omitempty"` // applicazioni dipendenti
 }
 
+// tmRegressionOpen elenca le proposte di casi di regressione ancora aperte per un ciclo e dice se l'assistente AI è pronto.
 func (s *Server) tmRegressionOpen(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*regressionView, error) {
 		props, err := s.TestManagement.OpenRegression(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
@@ -73,6 +74,8 @@ func (s *Server) regressionCycle(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return cv, nil
 }
 
+// tmRegressionPropose calcola le proposte di casi di regressione per un ciclo in base a ciò che è cambiato nell'applicazione e alle applicazioni che ne dipendono.
+// Serve il permesso di scrivere i test; il ciclo deve essere nativo e avere un'applicazione. L'assistente AI, se disponibile, ordina e spiega le proposte; un suo errore non toglie la proposta.
 func (s *Server) tmRegressionPropose(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ctx := r.Context()
 	actor := shared.ActorOf(r, p)
@@ -214,6 +217,8 @@ func aiErrorCode(err error) string {
 	return "ai.provider_error"
 }
 
+// tmRegressionDecide accetta o scarta le proposte di regressione, assegnando i casi accettati a una persona.
+// Serve il permesso di scrivere i test e almeno una proposta da accettare o scartare.
 func (s *Server) tmRegressionDecide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Accept   []string `json:"accept"`

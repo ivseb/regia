@@ -82,12 +82,15 @@ func (s *Server) testingRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+base+"/alm-imports/{id}/{action}", shared.InTenant(s.tmImportAction))
 }
 
+// tmSetup prepara la gestione dei test nell'organizzazione e ne restituisce l'esito.
+// Serve il permesso di amministrare i test o essere amministratore dell'organizzazione.
 func (s *Server) tmSetup(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*testmgmt.SetupResult, error) {
 		return s.TestManagement.Setup(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p))
 	})
 }
 
+// tmSpaces elenca gli spazi in cui si possono scrivere casi di test e che la persona può leggere.
 func (s *Server) tmSpaces(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.TestManagement.Spaces(r.Context(), tx, shared.ActorOf(r, p))
@@ -95,6 +98,8 @@ func (s *Server) tmSpaces(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// tmPlan restituisce il piano dei test di uno spazio: cartelle e casi.
+// Si filtra per spazio, cartella (con `deep=true` anche le sottocartelle), testo, tipo e stato; `limit` e `offset` paginano i casi.
 func (s *Server) tmPlan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
@@ -106,6 +111,7 @@ func (s *Server) tmPlan(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	})
 }
 
+// tmCreateFolder crea una cartella nel piano dei test.
 func (s *Server) tmCreateFolder(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in testmgmt.FolderInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -116,6 +122,7 @@ func (s *Server) tmCreateFolder(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// tmUpdateFolder modifica una cartella del piano dei test.
 func (s *Server) tmUpdateFolder(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in testmgmt.FolderInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -126,12 +133,14 @@ func (s *Server) tmUpdateFolder(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// tmDeleteFolder elimina una cartella del piano dei test.
 func (s *Server) tmDeleteFolder(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.TestManagement.DeleteFolder(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// tmCreateCase crea un caso di test.
 func (s *Server) tmCreateCase(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in testmgmt.CaseInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -142,6 +151,8 @@ func (s *Server) tmCreateCase(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// tmCase restituisce un caso di test con i passi, la copertura (che cosa verifica) e l'origine.
+// Risponde 404 se il caso non esiste o non è visibile.
 func (s *Server) tmCase(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	// Non in sola lettura: un caso nato da «Nuovo elemento» riceve qui la sua estensione vuota.
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*testmgmt.CaseView, error) {
@@ -149,6 +160,7 @@ func (s *Server) tmCase(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	})
 }
 
+// tmUpdateCase modifica un caso di test.
 func (s *Server) tmUpdateCase(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in testmgmt.CaseUpdate
 	if !shared.DecodeJSON(w, r, &in) {
@@ -159,6 +171,7 @@ func (s *Server) tmUpdateCase(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// tmVersions elenca le versioni di un caso di test.
 func (s *Server) tmVersions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.TestManagement.Versions(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -166,6 +179,7 @@ func (s *Server) tmVersions(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// tmLink collega un caso di test a un elemento che verifica (relazione «verifica»).
 func (s *Server) tmLink(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Target string `json:"target"`
@@ -178,18 +192,21 @@ func (s *Server) tmLink(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	})
 }
 
+// tmUnlink toglie il collegamento tra un caso di test e l'elemento indicato in `target`.
 func (s *Server) tmUnlink(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.TestManagement.Unlink(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), r.PathValue("ref"), r.URL.Query().Get("target"))
 	})
 }
 
+// tmCoverage restituisce la copertura dei test di un elemento.
 func (s *Server) tmCoverage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*testmgmt.Coverage, error) {
 		return s.TestManagement.CoverageOf(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// tmCaseRuns elenca le esecuzioni di un caso di test.
 func (s *Server) tmCaseRuns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.TestManagement.CaseRuns(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -197,6 +214,7 @@ func (s *Server) tmCaseRuns(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// tmCycles elenca i cicli di test, filtrabili per applicazione, stato, tipo, progetto, testo e solo i propri (`mine=true`).
 func (s *Server) tmCycles(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	f := testmgmt.CycleFilter{Application: q.Get("application"), Status: q.Get("status"), Mine: q.Get("mine") == "true", Q: q.Get("q"), Kind: q.Get("kind"), Project: q.Get("project")}
@@ -206,6 +224,7 @@ func (s *Server) tmCycles(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// tmCreateCycle crea un ciclo di test.
 func (s *Server) tmCreateCycle(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in testmgmt.CycleInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -216,12 +235,14 @@ func (s *Server) tmCreateCycle(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// tmCycle restituisce un ciclo di test.
 func (s *Server) tmCycle(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*testmgmt.CycleView, error) {
 		return s.TestManagement.Cycle(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// tmUpdateCycle modifica un ciclo di test.
 func (s *Server) tmUpdateCycle(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in testmgmt.CycleInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -232,6 +253,7 @@ func (s *Server) tmUpdateCycle(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// tmAddItems pianifica casi di test in un ciclo; quelli già presenti vengono saltati.
 func (s *Server) tmAddItems(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in testmgmt.PlanInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -242,6 +264,7 @@ func (s *Server) tmAddItems(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// tmAssignItem cambia chi esegue un caso pianificato; `assignee` vuoto lo lascia senza esecutore.
 func (s *Server) tmAssignItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Assignee string `json:"assignee"`
@@ -254,18 +277,22 @@ func (s *Server) tmAssignItem(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// tmRemoveItem toglie un caso pianificato da un ciclo.
 func (s *Server) tmRemoveItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.TestManagement.RemoveItem(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// tmStartRun avvia, o riprende, l'esecuzione di un caso pianificato.
+// Serve il permesso di eseguire i test.
 func (s *Server) tmStartRun(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*testmgmt.RunView, error) {
 		return s.TestManagement.StartRun(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// tmMine elenca i casi da eseguire assegnati alla persona nei cicli aperti.
 func (s *Server) tmMine(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.TestManagement.Mine(r.Context(), tx, shared.ActorOf(r, p))
@@ -273,6 +300,7 @@ func (s *Server) tmMine(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	})
 }
 
+// tmRun restituisce un'esecuzione di test.
 func (s *Server) tmRun(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*testmgmt.RunView, error) {
 		return s.TestManagement.Run(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
@@ -288,6 +316,7 @@ func stepNumber(w http.ResponseWriter, r *http.Request) (int, bool) {
 	return n, true
 }
 
+// tmRecordStep registra l'esito e il risultato effettivo di un passo dell'esecuzione.
 func (s *Server) tmRecordStep(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	n, ok := stepNumber(w, r)
 	if !ok {
@@ -302,6 +331,8 @@ func (s *Server) tmRecordStep(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// tmBug apre un bug precompilato a partire da un passo dell'esecuzione.
+// Il bug verifica il caso ed è un difetto del ciclo.
 func (s *Server) tmBug(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	n, ok := stepNumber(w, r)
 	if !ok {
@@ -344,6 +375,8 @@ func (s *Server) tmUnlinkBug(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// tmFinish conclude l'esecuzione e riporta l'esito sul caso pianificato.
+// Il corpo è facoltativo.
 func (s *Server) tmFinish(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in testmgmt.FinishInput
 	if r.ContentLength != 0 && !shared.DecodeJSON(w, r, &in) {
@@ -354,18 +387,21 @@ func (s *Server) tmFinish(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// tmAbort annulla un'esecuzione in corso e lascia il caso come era.
 func (s *Server) tmAbort(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.TestManagement.AbortRun(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// tmSettings restituisce le impostazioni della gestione dei test.
 func (s *Server) tmSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*testmgmt.Settings, error) {
 		return s.TestManagement.GetSettings(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// tmSaveSettings salva le impostazioni della gestione dei test.
 func (s *Server) tmSaveSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in testmgmt.SettingsInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -376,6 +412,8 @@ func (s *Server) tmSaveSettings(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// tmAppSource sceglie lo strumento dei test di un'applicazione (`source` vuoto = come l'organizzazione).
+// Serve il permesso di amministrare i test.
 func (s *Server) tmAppSource(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Source string `json:"source"`
@@ -434,6 +472,7 @@ func (s *Server) tmJUnit(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	})
 }
 
+// tmImports elenca le migrazioni di test da ALM.
 func (s *Server) tmImports(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.TestManagement.Imports(r.Context(), tx, shared.ActorOf(r, p))
@@ -441,6 +480,7 @@ func (s *Server) tmImports(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// tmImportSources elenca le integrazioni ALM disponibili e i loro progetti.
 func (s *Server) tmImportSources(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.TestManagement.ImportSources(r.Context(), tx, shared.ActorOf(r, p))
@@ -448,6 +488,7 @@ func (s *Server) tmImportSources(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// tmImportPreview conta che cosa c'è nel progetto ALM e propone l'abbinamento delle persone, senza importare nulla.
 func (s *Server) tmImportPreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in testmgmt.ImportInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -462,6 +503,8 @@ func (s *Server) tmImportPreview(w http.ResponseWriter, r *http.Request, p *auth
 	shared.WriteJSON(w, http.StatusOK, pv)
 }
 
+// tmStartImport registra una migrazione di test da ALM e la avvia in background.
+// Risponde 202: l'avanzamento si legge dalla migrazione.
 func (s *Server) tmStartImport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in testmgmt.ImportInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -472,12 +515,15 @@ func (s *Server) tmStartImport(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// tmImport restituisce lo stato di una migrazione di test da ALM.
 func (s *Server) tmImport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*testmgmt.ImportView, error) {
 		return s.TestManagement.Import(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// tmImportAction esegue un'azione su una migrazione da ALM: `cancel` la ferma, `retry` la rimette in coda, `rollback` toglie ciò che aveva scritto.
+// Un'azione diversa dà 404.
 func (s *Server) tmImportAction(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	id := r.PathValue("id")
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*testmgmt.ImportView, error) {
