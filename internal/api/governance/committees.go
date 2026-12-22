@@ -59,6 +59,7 @@ func (s *Server) updateCondition(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// conditionMet segna una condizione di approvazione come soddisfatta o la riapre, secondo la rotta, con una nota facoltativa.
 func (s *Server) conditionMet(met bool) func(http.ResponseWriter, *http.Request, *auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 		var in struct {
