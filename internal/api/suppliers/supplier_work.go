@@ -45,6 +45,7 @@ type supplierWorkTransition struct {
 	CommentRequired bool   `json:"comment_required"`
 }
 
+// supplierWorkList elenca le story e i difetti delle applicazioni affidate al fornitore che chiama, i più recenti per primi. Solo per i fornitori.
 func (s *Server) supplierWorkList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !s.OnlySuppliers(w, r, p) {
 		return
@@ -88,6 +89,8 @@ func (s *Server) supplierWorkItem(ctx context.Context, tx pgx.Tx, r *http.Reques
 	return v, nil
 }
 
+// supplierWorkGet restituisce una story o un difetto di un'applicazione affidata, con le transizioni disponibili.
+// Solo per i fornitori; fuori dal loro perimetro l'elemento risulta inesistente.
 func (s *Server) supplierWorkGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !s.OnlySuppliers(w, r, p) {
 		return
@@ -97,6 +100,8 @@ func (s *Server) supplierWorkGet(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// supplierWorkUpdate modifica titolo e testo di una story o di un difetto di un'applicazione affidata, indicando la versione letta.
+// Solo per i fornitori; fuori dal loro perimetro l'elemento risulta inesistente.
 func (s *Server) supplierWorkUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !s.OnlySuppliers(w, r, p) {
 		return
@@ -125,6 +130,8 @@ func (s *Server) supplierWorkUpdate(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// supplierWorkTransition porta una story o un difetto di un'applicazione affidata in un nuovo stato, con un commento.
+// Solo per i fornitori, fuori dal loro perimetro l'elemento risulta inesistente.
 func (s *Server) supplierWorkTransition(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !s.OnlySuppliers(w, r, p) {
 		return

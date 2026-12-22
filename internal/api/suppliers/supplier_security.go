@@ -88,6 +88,7 @@ func (s *Server) workRecords(ctx context.Context, tx pgx.Tx, a engine.Actor, id 
 	return out, nil
 }
 
+// securityWork elenca gli incarichi affidati ai fornitori su un collaudo di sicurezza, con le persone attive a cui affidarli e i cambiamenti collegati.
 func (s *Server) securityWork(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
@@ -137,6 +138,8 @@ func validateWorkText(field, text string, max int, required bool) error {
 	return nil
 }
 
+// createSecurityWork affida a una persona di un fornitore un incarico su un collaudo di sicurezza, legato a un cambiamento, con ambito, materiali e scadenza (futura, entro 366 giorni).
+// Se il collaudo è concluso o l'incarico esiste già risponde con un conflitto.
 func (s *Server) createSecurityWork(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		ChangeID  string    `json:"change_id"`
@@ -193,6 +196,7 @@ func (s *Server) createSecurityWork(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// reviewSecurityWork approva o revoca (`decision`: `approve` o `revoke`) un incarico ancora aperto di un collaudo di sicurezza. Se non è più aperto risponde con un conflitto.
 func (s *Server) reviewSecurityWork(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		ctx := r.Context()
@@ -228,6 +232,8 @@ func (s *Server) reviewSecurityWork(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// approvedReports elenca gli incarichi approvati di un cambiamento, con i rapporti consegnati dai fornitori.
+// Servono `element.read` e `devsecops.vuln` (o `tenant.admin`); senza, l'elenco è vuoto.
 func (s *Server) approvedReports(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
@@ -250,6 +256,7 @@ func (s *Server) approvedReports(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// externalWork elenca gli incarichi di collaudo attivi della persona del fornitore che chiama. Solo per i fornitori.
 func (s *Server) externalWork(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !s.OnlySuppliers(w, r, p) {
 		return
@@ -261,6 +268,7 @@ func (s *Server) externalWork(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// deliverWork prende in carico (`decision`: `take`) o consegna con il rapporto (`return`) un incarico di collaudo del fornitore che chiama. Solo per i fornitori.
 func (s *Server) deliverWork(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !s.OnlySuppliers(w, r, p) {
 		return

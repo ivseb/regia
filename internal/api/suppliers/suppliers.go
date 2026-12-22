@@ -57,6 +57,7 @@ func isUniqueViolation(err error) bool {
 	return errors.As(err, &pg) && pg.Code == "23505"
 }
 
+// listSuppliers elenca i fornitori dell'organizzazione. Serve `tenant.admin` o `devsecops.admin`.
 func (s *Server) listSuppliers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !canManageSuppliers(p) {
 		s.EngineError(w, r, engine.ErrForbidden)
@@ -85,6 +86,7 @@ func cleanSupplierName(v string) (string, error) {
 	return n, nil
 }
 
+// createSupplier crea un fornitore, con nome (al massimo 120 caratteri, unico) e nota. Serve `tenant.admin` o `devsecops.admin`.
 func (s *Server) createSupplier(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !canManageSuppliers(p) {
 		s.EngineError(w, r, engine.ErrForbidden)
@@ -115,6 +117,7 @@ func (s *Server) createSupplier(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// getSupplier restituisce un fornitore con le sue persone e i suoi affidamenti. Serve `tenant.admin` o `devsecops.admin`.
 func (s *Server) getSupplier(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !canManageSuppliers(p) {
 		s.EngineError(w, r, engine.ErrForbidden)
@@ -141,6 +144,8 @@ func (s *Server) getSupplier(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// updateSupplier modifica nome, nota o archiviazione di un fornitore; i campi non indicati restano come sono.
+// Serve `tenant.admin` o `devsecops.admin`. Archiviato, il fornitore perde subito il perimetro; gli affidamenti restano nella storia.
 func (s *Server) updateSupplier(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !canManageSuppliers(p) {
 		s.EngineError(w, r, engine.ErrForbidden)
@@ -247,6 +252,8 @@ func (s *Server) addSupplierMember(w http.ResponseWriter, r *http.Request, p *au
 		Emailed: admins.MailLink(r.Context(), p, out.MemberID, strings.ToLower(strings.TrimSpace(in.Email)), out.Link)})
 }
 
+// assignToSupplier affida un'applicazione del catalogo a un fornitore per un periodo (la fine va dopo l'inizio e al massimo un anno dopo; senza `starts_on` parte da oggi).
+// Serve `tenant.admin` o `devsecops.admin`; un fornitore archiviato non si può incaricare, e se l'applicazione è già affidata allo stesso fornitore va prima revocato l'affidamento in corso.
 func (s *Server) assignToSupplier(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !canManageSuppliers(p) {
 		s.EngineError(w, r, engine.ErrForbidden)
@@ -318,6 +325,7 @@ func (s *Server) assignToSupplier(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// revokeSupplierAssignment revoca un affidamento a un fornitore, con una nota. Serve `tenant.admin` o `devsecops.admin`.
 func (s *Server) revokeSupplierAssignment(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !canManageSuppliers(p) {
 		s.EngineError(w, r, engine.ErrForbidden)
@@ -373,6 +381,7 @@ func (s *Server) supplierAudit(ctx context.Context, tx pgx.Tx, r *http.Request, 
 		ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: shared.ClientIP(r)}, payload)
 }
 
+// supplierPortal restituisce la home del portale del fornitore che chiama: il nome del fornitore e le applicazioni del suo perimetro. Solo per i fornitori.
 func (s *Server) supplierPortal(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !s.OnlySuppliers(w, r, p) {
 		return
@@ -391,6 +400,7 @@ func (s *Server) supplierPortal(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// supplierVulns elenca le vulnerabilità delle applicazioni nel perimetro del fornitore che chiama. Solo per i fornitori.
 func (s *Server) supplierVulns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !s.OnlySuppliers(w, r, p) {
 		return
@@ -413,6 +423,7 @@ func inPerimeter(ctx context.Context, tx pgx.Tx, memberID string, ids []string) 
 	return n == len(ids) && n > 0, err
 }
 
+// supplierVuln restituisce una vulnerabilità di un'applicazione del perimetro del fornitore che chiama; le altre applicazioni colpite sono solo quelle del suo perimetro e le eccezioni non si vedono. Solo per i fornitori.
 func (s *Server) supplierVuln(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !s.OnlySuppliers(w, r, p) {
 		return
@@ -447,6 +458,8 @@ func (s *Server) supplierVuln(w http.ResponseWriter, r *http.Request, p *auth.Pr
 // critiche: le chiude chi fa sicurezza o il referente del team owner).
 var supplierVulnActions = []string{"take", "start", "resolve"}
 
+// supplierVulnAction applica a più vulnerabilità del perimetro del fornitore che chiama un'azione fra `take`, `start` e `resolve`.
+// Solo per i fornitori; le vulnerabilità critiche le chiude chi fa sicurezza o il referente del team proprietario.
 func (s *Server) supplierVulnAction(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !s.OnlySuppliers(w, r, p) {
 		return
