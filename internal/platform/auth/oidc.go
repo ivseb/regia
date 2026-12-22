@@ -17,6 +17,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"regia/internal/platform/audit"
+	"regia/internal/platform/auth/internal/authsql"
 	"regia/internal/platform/config"
 )
 
@@ -246,11 +247,11 @@ func (s *Service) LoginOIDC(ctx context.Context, id *Identity, ip netip.Addr, us
 func (s *Service) linkOIDC(ctx context.Context, id *Identity, ip netip.Addr, create bool) (string, error) {
 	var accountID string
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, "select account_id from account_identities where issuer = $1 and subject = $2",
-			id.Issuer, id.Subject).Scan(&accountID)
+		q := authsql.New(tx)
+		var err error
+		accountID, err = q.IdentityAccount(ctx, authsql.IdentityAccountParams{Issuer: id.Issuer, Subject: id.Subject})
 		if err == nil {
-			_, err = tx.Exec(ctx, "update account_identities set last_login_at = now() where issuer = $1 and subject = $2", id.Issuer, id.Subject)
-			return err
+			return q.TouchIdentity(ctx, authsql.TouchIdentityParams{Issuer: id.Issuer, Subject: id.Subject})
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
@@ -259,7 +260,7 @@ func (s *Service) linkOIDC(ctx context.Context, id *Identity, ip netip.Addr, cre
 		if id.Email == "" || !id.EmailVerified {
 			return ErrOIDCEmailNotVerified
 		}
-		err = tx.QueryRow(ctx, "select id from accounts where lower(email) = $1", id.Email).Scan(&accountID)
+		accountID, err = q.AccountIDByEmail(ctx, id.Email)
 		if errors.Is(err, pgx.ErrNoRows) {
 			if !create {
 				return ErrOIDCUnknownAccount
@@ -271,31 +272,29 @@ func (s *Service) linkOIDC(ctx context.Context, id *Identity, ip netip.Addr, cre
 			if r := []rune(name); len(r) > 120 {
 				name = string(r[:120])
 			}
-			if err := tx.QueryRow(ctx, "insert into accounts (email, display_name) values ($1, $2) returning id", id.Email, name).Scan(&accountID); err != nil {
+			if accountID, err = q.InsertAccount(ctx, authsql.InsertAccountParams{Email: id.Email, DisplayName: name}); err != nil {
 				return err
 			}
-			if err := audit.Append(ctx, tx, audit.Event{Action: "auth.account_provision", EntityType: "account", EntityID: accountID,
-				ActorAccountID: accountID, IP: ip, Payload: map[string]any{"method": "oidc"}}); err != nil {
+			if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "auth.account_provision", EntityType: "account", EntityID: accountID,
+				ActorAccountID: accountID, IP: ip}, provisionPayload{Method: "oidc"}); err != nil {
 				return err
 			}
 		} else if err != nil {
 			return err
 		}
-		var other bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from account_identities where account_id = $1 and issuer = $2)",
-			accountID, id.Issuer).Scan(&other); err != nil {
+		other, err := q.IssuerLinked(ctx, authsql.IssuerLinkedParams{AccountID: accountID, Issuer: id.Issuer})
+		if err != nil {
 			return err
 		}
 		if other {
 			return ErrOIDCAlreadyLinked
 		}
-		var identityID string
-		if err := tx.QueryRow(ctx, `insert into account_identities (account_id, issuer, subject, last_login_at)
-			values ($1, $2, $3, now()) returning id`, accountID, id.Issuer, id.Subject).Scan(&identityID); err != nil {
+		identityID, err := q.InsertIdentity(ctx, authsql.InsertIdentityParams{AccountID: accountID, Issuer: id.Issuer, Subject: id.Subject})
+		if err != nil {
 			return err
 		}
-		return audit.Append(ctx, tx, audit.Event{Action: "auth.identity_link", EntityType: "account", EntityID: accountID,
-			ActorAccountID: accountID, IP: ip, Payload: map[string]any{"identity": identityID}})
+		return audit.AppendPayload(ctx, tx, audit.Event{Action: "auth.identity_link", EntityType: "account", EntityID: accountID,
+			ActorAccountID: accountID, IP: ip}, identityLinkPayload{Identity: identityID})
 	})
 	return accountID, err
 }
@@ -317,16 +316,21 @@ type AccountInfo struct {
 func (s *Service) AccountInfo(ctx context.Context, accountID string) (*AccountInfo, error) {
 	out := &AccountInfo{Identities: []LinkedIdentity{}}
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, "select password_hash is not null, last_login_at from accounts where id = $1", accountID).
-			Scan(&out.HasPassword, &out.LastLoginAt); err != nil {
-			return err
-		}
-		rows, err := tx.Query(ctx, "select issuer, created_at, last_login_at from account_identities where account_id = $1 order by created_at", accountID)
+		q := authsql.New(tx)
+		info, err := q.AccountLoginInfo(ctx, accountID)
 		if err != nil {
 			return err
 		}
-		out.Identities, err = pgx.CollectRows(rows, pgx.RowToStructByPos[LinkedIdentity])
-		return err
+		out.HasPassword, out.LastLoginAt = info.HasPassword, info.LastLoginAt
+		rows, err := q.LinkedIdentities(ctx, accountID)
+		if err != nil {
+			return err
+		}
+		out.Identities = make([]LinkedIdentity, len(rows))
+		for i, r := range rows {
+			out.Identities[i] = LinkedIdentity(r)
+		}
+		return nil
 	})
 	return out, err
 }

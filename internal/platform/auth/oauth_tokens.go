@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/audit"
+	"regia/internal/platform/auth/internal/authsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -59,7 +60,9 @@ var errInvalidGrant = oauthErr(400, "invalid_grant", "codice o refresh token non
 func (s *Service) tokenTenant(ctx context.Context, h []byte) (string, error) {
 	var tenant *string
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, "select oauth_token_tenant($1)::text", h).Scan(&tenant)
+		var err error
+		tenant, err = authsql.New(tx).OAuthTokenTenant(ctx, h)
+		return err
 	})
 	if err != nil {
 		return "", err
@@ -75,20 +78,11 @@ type oauthGrantRow struct {
 }
 
 func loadGrant(ctx context.Context, tx pgx.Tx, grantID string) (*oauthGrantRow, error) {
-	var g oauthGrantRow
-	err := tx.QueryRow(ctx, `select g.id, g.member_id, g.client_id, g.resource, g.read_only,
-			g.revoked_at is null and g.expires_at > now() and c.revoked_at is null
-			and m.status = 'active' and m.account_id is not null and (m.access_until is null or m.access_until > now())
-			and t.status = 'active' and (select enabled from oauth_settings)
-			and coalesce((select enabled from mcp_oauth_settings where tenant_id = app_tenant()), true)
-		from oauth_grants g
-		join oauth_clients c on c.id = g.client_id
-		join members m on m.tenant_id = g.tenant_id and m.id = g.member_id
-		join tenants t on t.id = g.tenant_id
-		where g.id = $1`, grantID).Scan(&g.ID, &g.MemberID, &g.ClientID, &g.Resource, &g.ReadOnly, &g.Usable)
+	row, err := authsql.New(tx).LoadOAuthGrant(ctx, grantID)
 	if err != nil {
 		return nil, err
 	}
+	g := oauthGrantRow(row)
 	return &g, nil
 }
 
@@ -103,12 +97,12 @@ func issueTokens(ctx context.Context, tx pgx.Tx, tenantID string, g *oauthGrantR
 		return nil, err
 	}
 	now := time.Now()
-	if _, err := tx.Exec(ctx, `insert into oauth_tokens (tenant_id, grant_id, kind, token_hash, expires_at)
-		values ($1, $2, 'access', $3, $4), ($1, $2, 'refresh', $5, $6)`,
-		tenantID, g.ID, ah, now.Add(OAuthAccessTTL), rh, now.Add(OAuthRefreshTTL)); err != nil {
+	q := authsql.New(tx)
+	if err := q.InsertOAuthAccessRefresh(ctx, authsql.InsertOAuthAccessRefreshParams{TenantID: tenantID, GrantID: g.ID,
+		AccessHash: ah, AccessExpires: now.Add(OAuthAccessTTL), RefreshHash: rh, RefreshExpires: now.Add(OAuthRefreshTTL)}); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, "update oauth_grants set last_used_at = now() where id = $1", g.ID); err != nil {
+	if err := q.TouchOAuthGrant(ctx, g.ID); err != nil {
 		return nil, err
 	}
 	return &OAuthTokens{AccessToken: access, RefreshToken: refresh, ExpiresIn: int(OAuthAccessTTL.Seconds()), Scope: grantScope(g.ReadOnly)}, nil
@@ -116,14 +110,15 @@ func issueTokens(ctx context.Context, tx pgx.Tx, tenantID string, g *oauthGrantR
 
 // revokeGrant revoca un consenso e cancella i suoi token (nel tenant della transazione).
 func revokeGrant(ctx context.Context, tx pgx.Tx, grantID, reason string) (bool, error) {
-	tag, err := tx.Exec(ctx, "update oauth_grants set revoked_at = now(), revoked_reason = $2 where id = $1 and revoked_at is null", grantID, reason)
+	q := authsql.New(tx)
+	n, err := q.RevokeOAuthGrantRow(ctx, authsql.RevokeOAuthGrantRowParams{Reason: reason, ID: grantID})
 	if err != nil {
 		return false, err
 	}
-	if _, err := tx.Exec(ctx, "delete from oauth_tokens where grant_id = $1", grantID); err != nil {
+	if err := q.DeleteGrantTokens(ctx, grantID); err != nil {
 		return false, err
 	}
-	return tag.RowsAffected() > 0, nil
+	return n > 0, nil
 }
 
 // OAuthCodeExchange è la richiesta grant_type=authorization_code.
@@ -151,17 +146,15 @@ func (s *Service) ExchangeOAuthCode(ctx context.Context, in OAuthCodeExchange) (
 	var out *OAuthTokens
 	var reused bool
 	err = s.db.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var grantID, redirectURI, challenge string
-		var expires time.Time
-		var used *time.Time
-		err := tx.QueryRow(ctx, `select grant_id, redirect_uri, code_challenge, expires_at, used_at from oauth_tokens
-			where token_hash = $1 and kind = 'code' for update`, h).Scan(&grantID, &redirectURI, &challenge, &expires, &used)
+		q := authsql.New(tx)
+		code, err := q.LockOAuthCode(ctx, h)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errInvalidGrant
 		}
 		if err != nil {
 			return err
 		}
+		grantID, redirectURI, challenge, expires, used := code.GrantID, code.RedirectUri, code.CodeChallenge, code.ExpiresAt, code.UsedAt
 		g, err := loadGrant(ctx, tx, grantID)
 		if err != nil {
 			return err
@@ -175,8 +168,8 @@ func (s *Service) ExchangeOAuthCode(ctx context.Context, in OAuthCodeExchange) (
 			if _, err := revokeGrant(ctx, tx, grantID, "code_reuse"); err != nil {
 				return err
 			}
-			return audit.Append(ctx, tx, audit.Event{Action: "oauth.code_reuse", EntityType: "oauth_grant", EntityID: grantID, ActorMemberID: g.MemberID, IP: in.IP,
-				Payload: map[string]any{"client_id": g.ClientID}})
+			return audit.AppendPayload(ctx, tx, audit.Event{Action: "oauth.code_reuse", EntityType: "oauth_grant", EntityID: grantID, ActorMemberID: g.MemberID, IP: in.IP},
+				oauthClientPayload{ClientID: g.ClientID})
 		}
 		if time.Now().After(expires) {
 			return oauthErr(400, "invalid_grant", "codice scaduto: ripeti l'autorizzazione")
@@ -193,15 +186,15 @@ func (s *Service) ExchangeOAuthCode(ctx context.Context, in OAuthCodeExchange) (
 		if !g.Usable {
 			return errInvalidGrant
 		}
-		if _, err := tx.Exec(ctx, "update oauth_tokens set used_at = now() where token_hash = $1", h); err != nil {
+		if err := q.MarkOAuthTokenUsed(ctx, h); err != nil {
 			return err
 		}
 		out, err = issueTokens(ctx, tx, tenantID, g)
 		if err != nil {
 			return err
 		}
-		return audit.Append(ctx, tx, audit.Event{Action: "oauth.token_issue", EntityType: "oauth_grant", EntityID: grantID, ActorMemberID: g.MemberID, IP: in.IP,
-			Payload: map[string]any{"client_id": g.ClientID, "read_only": g.ReadOnly}})
+		return audit.AppendPayload(ctx, tx, audit.Event{Action: "oauth.token_issue", EntityType: "oauth_grant", EntityID: grantID, ActorMemberID: g.MemberID, IP: in.IP},
+			oauthTokenIssuePayload{ClientID: g.ClientID, ReadOnly: g.ReadOnly})
 	})
 	if reused && err == nil {
 		return nil, oauthErr(400, "invalid_grant", "codice già usato: il collegamento è stato revocato")
@@ -215,8 +208,7 @@ func (s *Service) ExchangeOAuthCode(ctx context.Context, in OAuthCodeExchange) (
 
 func (s *Service) touchClient(ctx context.Context, clientID string) {
 	_ = s.db.Global(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, "update oauth_clients set last_used_at = now() where id = $1 and (last_used_at is null or last_used_at < now() - interval '1 hour')", clientID)
-		return err
+		return authsql.New(tx).TouchOAuthClientHourly(ctx, clientID)
 	})
 }
 
@@ -243,17 +235,15 @@ func (s *Service) RefreshOAuth(ctx context.Context, in OAuthRefreshInput) (*OAut
 	var out *OAuthTokens
 	var reused bool
 	err = s.db.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var grantID string
-		var expires time.Time
-		var used *time.Time
-		err := tx.QueryRow(ctx, `select grant_id, expires_at, used_at from oauth_tokens
-			where token_hash = $1 and kind = 'refresh' for update`, h).Scan(&grantID, &expires, &used)
+		q := authsql.New(tx)
+		refresh, err := q.LockOAuthRefresh(ctx, h)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errInvalidGrant
 		}
 		if err != nil {
 			return err
 		}
+		grantID, expires, used := refresh.GrantID, refresh.ExpiresAt, refresh.UsedAt
 		g, err := loadGrant(ctx, tx, grantID)
 		if err != nil {
 			return err
@@ -266,8 +256,8 @@ func (s *Service) RefreshOAuth(ctx context.Context, in OAuthRefreshInput) (*OAut
 			if _, err := revokeGrant(ctx, tx, grantID, "reuse"); err != nil {
 				return err
 			}
-			return audit.Append(ctx, tx, audit.Event{Action: "oauth.refresh_reuse", EntityType: "oauth_grant", EntityID: grantID, ActorMemberID: g.MemberID, IP: in.IP,
-				Payload: map[string]any{"client_id": g.ClientID}})
+			return audit.AppendPayload(ctx, tx, audit.Event{Action: "oauth.refresh_reuse", EntityType: "oauth_grant", EntityID: grantID, ActorMemberID: g.MemberID, IP: in.IP},
+				oauthClientPayload{ClientID: g.ClientID})
 		}
 		if time.Now().After(expires) || !g.Usable {
 			return errInvalidGrant
@@ -284,7 +274,7 @@ func (s *Service) RefreshOAuth(ctx context.Context, in OAuthRefreshInput) (*OAut
 				return oauthErr(400, "invalid_scope", "lo scope chiesto è più ampio di quello autorizzato")
 			}
 		}
-		if _, err := tx.Exec(ctx, "update oauth_tokens set used_at = now() where token_hash = $1", h); err != nil {
+		if err := q.MarkOAuthTokenUsed(ctx, h); err != nil {
 			return err
 		}
 		out, err = issueTokens(ctx, tx, tenantID, g)
@@ -313,15 +303,15 @@ func (s *Service) RevokeOAuthToken(ctx context.Context, token, clientID string, 
 		return err
 	}
 	return s.db.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var grantID, kind, client, member string
-		err := tx.QueryRow(ctx, `select t.grant_id, t.kind, g.client_id, g.member_id from oauth_tokens t
-			join oauth_grants g on g.tenant_id = t.tenant_id and g.id = t.grant_id where t.token_hash = $1`, h).Scan(&grantID, &kind, &client, &member)
+		q := authsql.New(tx)
+		owner, err := q.OAuthTokenOwner(ctx, h)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
+		grantID, kind, client, member := owner.GrantID, owner.Kind, owner.ClientID, owner.MemberID
 		if clientID != "" && subtle.ConstantTimeCompare([]byte(clientID), []byte(client)) != 1 {
 			return nil
 		}
@@ -331,14 +321,14 @@ func (s *Service) RevokeOAuthToken(ctx context.Context, token, clientID string, 
 				return err
 			}
 		case "access":
-			if _, err := tx.Exec(ctx, "delete from oauth_tokens where token_hash = $1", h); err != nil {
+			if err := q.DeleteOAuthToken(ctx, h); err != nil {
 				return err
 			}
 		default:
 			return nil
 		}
-		return audit.Append(ctx, tx, audit.Event{Action: "oauth.token_revoke", EntityType: "oauth_grant", EntityID: grantID, ActorMemberID: member, IP: ip,
-			Payload: map[string]any{"client_id": client, "kind": kind}})
+		return audit.AppendPayload(ctx, tx, audit.Event{Action: "oauth.token_revoke", EntityType: "oauth_grant", EntityID: grantID, ActorMemberID: member, IP: ip},
+			oauthTokenRevokePayload{ClientID: client, Kind: kind})
 	})
 }
 
@@ -367,11 +357,13 @@ func (s *Service) AuthenticateOAuth(ctx context.Context, raw string) (*Principal
 			return err
 		}
 		// Ultimo uso al più una volta al minuto, per non scrivere a ogni richiesta.
-		if _, err := tx.Exec(ctx, `update oauth_grants set last_used_at = now() where id = $1
-			and (last_used_at is null or last_used_at < now() - interval '1 minute')`, p.TokenID); err != nil {
+		q := authsql.New(tx)
+		if err := q.TouchOAuthGrantMinutely(ctx, p.TokenID); err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, "select email, display_name from accounts where id = $1", p.AccountID).Scan(&p.Email, &p.DisplayName)
+		acc, err := q.AccountEmailName(ctx, p.AccountID)
+		p.Email, p.DisplayName = acc.Email, acc.DisplayName
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -399,28 +391,18 @@ func restrictOAuthReadOnly(p *Principal) {
 }
 
 func resolveOAuthGrant(ctx context.Context, tx pgx.Tx, h []byte, p *Principal, m *Membership, readOnly *bool) error {
-	var usable bool
-	err := tx.QueryRow(ctx, `select g.id, g.client_id, g.resource, g.read_only, g.member_id, m.account_id, m.member_type, t.slug, t.name,
-				g.revoked_at is null and g.expires_at > now() and c.revoked_at is null
-				and m.status = 'active' and m.account_id is not null and (m.access_until is null or m.access_until > now())
-				and t.status = 'active' and (select enabled from oauth_settings)
-				and coalesce((select enabled from mcp_oauth_settings where tenant_id = app_tenant()), true)
-			from oauth_tokens tk
-			join oauth_grants g on g.tenant_id = tk.tenant_id and g.id = tk.grant_id
-			join oauth_clients c on c.id = g.client_id
-			join members m on m.tenant_id = g.tenant_id and m.id = g.member_id
-			join tenants t on t.id = g.tenant_id
-			where tk.token_hash = $1 and tk.kind = 'access' and tk.expires_at > now()`, h).
-		Scan(&p.TokenID, &p.OAuthClientID, &p.OAuthAudience, readOnly, &m.MemberID, &p.AccountID, &m.MemberType, &m.Slug, &m.Name, &usable)
+	row, err := authsql.New(tx).ResolveOAuthAccess(ctx, h)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrTokenInvalid
 	}
 	if err != nil {
 		return err
 	}
-	if !usable {
+	if !row.Usable {
 		return ErrTokenInvalid
 	}
+	p.TokenID, p.OAuthClientID, p.OAuthAudience, *readOnly = row.ID, row.ClientID, row.Resource, row.ReadOnly
+	m.MemberID, p.AccountID, m.MemberType, m.Slug, m.Name = row.MemberID, row.AccountID, row.MemberType, row.Slug, row.Name
 	return nil
 }
 
@@ -445,30 +427,20 @@ type OAuthGrant struct {
 }
 
 func listGrants(ctx context.Context, tx pgx.Tx, memberID string) ([]OAuthGrant, error) {
-	rows, err := tx.Query(ctx, `select g.id, g.client_id, c.name, c.redirect_uris, g.read_only, g.member_id, coalesce(m.display_name, ''),
-			g.created_at, g.expires_at, g.last_used_at, c.revoked_at is not null
-		from oauth_grants g
-		join oauth_clients c on c.id = g.client_id
-		join members m on m.tenant_id = g.tenant_id and m.id = g.member_id
-		where g.revoked_at is null and g.expires_at > now() and ($1::uuid is null or g.member_id = $1)
-		order by coalesce(g.last_used_at, g.created_at) desc limit 500`, sqlval.Nullable(memberID))
+	rows, err := authsql.New(tx).ListOAuthGrants(ctx, sqlval.OptionalString(memberID))
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []OAuthGrant{}
-	for rows.Next() {
-		var g OAuthGrant
-		var uris []string
-		if err := rows.Scan(&g.ID, &g.ClientID, &g.ClientName, &uris, &g.ReadOnly, &g.MemberID, &g.MemberName, &g.CreatedAt, &g.ExpiresAt, &g.LastUsedAt, &g.ClientRevoked); err != nil {
-			return nil, err
-		}
-		if hs := redirectHosts(uris); len(hs) > 0 {
+	out := make([]OAuthGrant, 0, len(rows))
+	for _, r := range rows {
+		g := OAuthGrant{ID: r.ID, ClientID: r.ClientID, ClientName: r.ClientName, ReadOnly: r.ReadOnly, MemberID: r.MemberID, MemberName: r.MemberName,
+			CreatedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt, LastUsedAt: r.LastUsedAt, ClientRevoked: r.ClientRevoked}
+		if hs := redirectHosts(r.RedirectUris); len(hs) > 0 {
 			g.RedirectHost = hs[0]
 		}
 		out = append(out, g)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // ListOAuthGrants sono le app collegate della persona nell'organizzazione attiva.
@@ -499,8 +471,8 @@ func (s *Service) RevokeOAuthGrant(ctx context.Context, p *Principal, id string,
 		return ErrOAuthNotFound
 	}
 	return s.db.InTenant(ctx, p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var member, client string
-		err := tx.QueryRow(ctx, "select member_id, client_id from oauth_grants where id = $1 and revoked_at is null for update", id).Scan(&member, &client)
+		owner, err := authsql.New(tx).LockOAuthGrantOwner(ctx, id)
+		member, client := owner.MemberID, owner.ClientID
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !admin && member != p.MemberID) {
 			return ErrOAuthNotFound
 		}
@@ -514,8 +486,8 @@ func (s *Service) RevokeOAuthGrant(ctx context.Context, p *Principal, id string,
 		if _, err := revokeGrant(ctx, tx, id, reason); err != nil {
 			return err
 		}
-		return audit.Append(ctx, tx, audit.Event{Action: "oauth.grant_revoke", EntityType: "oauth_grant", EntityID: id,
-			ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: ip, Payload: map[string]any{"client_id": client, "member_id": member, "reason": reason}})
+		return audit.AppendPayload(ctx, tx, audit.Event{Action: "oauth.grant_revoke", EntityType: "oauth_grant", EntityID: id,
+			ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: ip}, oauthGrantRevokePayload{ClientID: client, MemberID: member, Reason: reason})
 	})
 }
 
@@ -533,12 +505,11 @@ func (s *Service) TenantOAuthEnabled(ctx context.Context, p *Principal) (mcpOn, 
 // emessi smettono di valere subito e la pagina del consenso non la propone.
 func (s *Service) SetTenantOAuth(ctx context.Context, p *Principal, enabled bool, ip netip.Addr) error {
 	return s.db.InTenant(ctx, p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `insert into mcp_oauth_settings (tenant_id, enabled) values ($1, $2)
-			on conflict (tenant_id) do update set enabled = excluded.enabled, updated_at = now()`, p.TenantID, enabled); err != nil {
+		if err := authsql.New(tx).UpsertTenantOAuth(ctx, authsql.UpsertTenantOAuthParams{TenantID: p.TenantID, Enabled: enabled}); err != nil {
 			return err
 		}
-		return audit.Append(ctx, tx, audit.Event{Action: "oauth.tenant_settings", EntityType: "mcp_oauth_settings",
-			ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: ip, Payload: map[string]any{"enabled": enabled}})
+		return audit.AppendPayload(ctx, tx, audit.Event{Action: "oauth.tenant_settings", EntityType: "mcp_oauth_settings",
+			ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: ip}, enabledPayload{Enabled: enabled})
 	})
 }
 
@@ -546,7 +517,9 @@ func (s *Service) SetTenantOAuth(ctx context.Context, p *Principal, enabled bool
 func (s *Service) PurgeOAuth(ctx context.Context) (int64, error) {
 	var n int64
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, "select oauth_purge()").Scan(&n)
+		var err error
+		n, err = authsql.New(tx).PurgeOAuthData(ctx)
+		return err
 	})
 	return n, err
 }

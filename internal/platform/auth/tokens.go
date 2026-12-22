@@ -15,8 +15,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/audit"
+	"regia/internal/platform/auth/internal/authsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Token API personali: "Authorization: Bearer myt_…".
@@ -125,20 +127,21 @@ func (s *Service) CreateToken(ctx context.Context, p *Principal, name string, da
 	t := APIToken{ID: db.NewID(), Name: name, Hint: secret[:len(TokenPrefix)+6], Scopes: clean,
 		ExpiresAt: time.Now().Add(time.Duration(days) * 24 * time.Hour).Truncate(time.Second), CreatedAt: time.Now()}
 	err := s.db.InTenant(ctx, p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var n int
-		if err := tx.QueryRow(ctx, "select count(*) from api_tokens where member_id = $1", p.MemberID).Scan(&n); err != nil {
+		q := authsql.New(tx)
+		n, err := q.CountAPITokens(ctx, p.MemberID)
+		if err != nil {
 			return err
 		}
 		if n >= maxTokens {
 			return &TokenInputError{"name", "hai già 50 token: revocane qualcuno"}
 		}
-		if _, err := tx.Exec(ctx, `insert into api_tokens (tenant_id, id, member_id, name, token_hash, scopes, expires_at, hint, mfa_verified)
-			values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, p.TenantID, t.ID, p.MemberID, t.Name, h[:], t.Scopes, t.ExpiresAt, t.Hint, p.MFA && p.SessionID != "" && p.Impersonator == nil); err != nil {
+		if err := q.InsertAPIToken(ctx, authsql.InsertAPITokenParams{TenantID: p.TenantID, ID: t.ID, MemberID: p.MemberID, Name: t.Name,
+			TokenHash: h[:], Scopes: t.Scopes, ExpiresAt: &t.ExpiresAt, Hint: t.Hint, MfaVerified: p.MFA && p.SessionID != "" && p.Impersonator == nil}); err != nil {
 			return err
 		}
-		return audit.Append(ctx, tx, audit.Event{Action: "api_token.create", EntityType: "api_token", EntityID: t.ID,
-			ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: ip,
-			Payload: map[string]any{"scopes": t.Scopes, "expires_at": t.ExpiresAt}})
+		return audit.AppendPayload(ctx, tx, audit.Event{Action: "api_token.create", EntityType: "api_token", EntityID: t.ID,
+			ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: ip},
+			apiTokenCreatePayload{Scopes: t.Scopes, ExpiresAt: t.ExpiresAt})
 	})
 	if err != nil {
 		return "", APIToken{}, err
@@ -150,13 +153,19 @@ func (s *Service) CreateToken(ctx context.Context, p *Principal, name string, da
 func (s *Service) ListTokens(ctx context.Context, p *Principal) ([]APIToken, error) {
 	var out []APIToken
 	err := s.db.InTenant(ctx, p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `select id, name, hint, scopes, expires_at, last_used_at, created_at
-			from api_tokens where member_id = $1 order by created_at desc`, p.MemberID)
+		rows, err := authsql.New(tx).ListAPITokens(ctx, p.MemberID)
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[APIToken])
-		return err
+		out = make([]APIToken, len(rows))
+		for i, r := range rows {
+			out[i] = APIToken{ID: r.ID, Name: r.Name, Hint: r.Hint, Scopes: r.Scopes, LastUsedAt: r.LastUsedAt, CreatedAt: r.CreatedAt}
+			// La scadenza è obbligatoria alla creazione: un valore nullo non si dà.
+			if r.ExpiresAt != nil {
+				out[i].ExpiresAt = *r.ExpiresAt
+			}
+		}
+		return nil
 	})
 	if out == nil {
 		out = []APIToken{}
@@ -167,11 +176,11 @@ func (s *Service) ListTokens(ctx context.Context, p *Principal) ([]APIToken, err
 // RevokeToken cancella un token del membro: smette di valere subito.
 func (s *Service) RevokeToken(ctx context.Context, p *Principal, id string, ip netip.Addr) error {
 	return s.db.InTenant(ctx, p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, "delete from api_tokens where id = $1 and member_id = $2", id, p.MemberID)
+		n, err := authsql.New(tx).DeleteAPIToken(ctx, authsql.DeleteAPITokenParams{ID: id, MemberID: p.MemberID})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return ErrTokenNotFound
 		}
 		return audit.Append(ctx, tx, audit.Event{Action: "api_token.revoke", EntityType: "api_token", EntityID: id,
@@ -194,7 +203,9 @@ func (s *Service) AuthenticateToken(ctx context.Context, raw string) (*Principal
 		if err := resolveAPIGrant(ctx, tx, h[:], p, &m, &scopes); err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, "select email, display_name from accounts where id = $1", p.AccountID).Scan(&p.Email, &p.DisplayName)
+		acc, err := authsql.New(tx).AccountEmailName(ctx, p.AccountID)
+		p.Email, p.DisplayName = acc.Email, acc.DisplayName
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -210,11 +221,13 @@ func (s *Service) AuthenticateToken(ctx context.Context, raw string) (*Principal
 }
 
 func resolveAPIGrant(ctx context.Context, tx pgx.Tx, hash []byte, p *Principal, m *Membership, scopes *[]string) error {
-	err := tx.QueryRow(ctx, "select tenant_id, token_id, member_id, account_id, member_type, slug, name, scopes from api_token_use($1)", hash).
-		Scan(&m.TenantID, &p.TokenID, &m.MemberID, &p.AccountID, &m.MemberType, &m.Slug, &m.Name, scopes)
+	row, err := authsql.New(tx).APITokenGrant(ctx, hash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrTokenInvalid
 	}
+	// La funzione restituisce solo righe complete: i puntatori sono nulli solo se la riga manca.
+	m.TenantID, p.TokenID, m.MemberID, p.AccountID = sqlval.Deref(row.TenantID), sqlval.Deref(row.TokenID), sqlval.Deref(row.MemberID), sqlval.Deref(row.AccountID)
+	m.MemberType, m.Slug, m.Name, *scopes = sqlval.Deref(row.MemberType), sqlval.Deref(row.Slug), sqlval.Deref(row.Name), row.Scopes
 	return err
 }
 

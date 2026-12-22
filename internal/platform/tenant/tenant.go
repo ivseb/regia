@@ -17,6 +17,7 @@ import (
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/tenant/internal/tenantsql"
 )
 
 var slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
@@ -85,20 +86,21 @@ func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
 	out := Created{TenantID: db.NewID(), AdminMemberID: db.NewID()}
 
 	err := pgx.BeginFunc(ctx, d.Owner, func(tx pgx.Tx) error {
+		q := tenantsql.New(tx)
 		if in.FirstInstance {
+			// Il blocco di tabella non ha una forma in sqlc: serve a rendere atomico il controllo di istanza vuota.
 			if _, err := tx.Exec(ctx, "lock table tenants, accounts in share row exclusive mode"); err != nil {
 				return err
 			}
-			var used bool
-			if err := tx.QueryRow(ctx, "select exists(select from tenants) or exists(select from accounts)").Scan(&used); err != nil {
+			used, err := q.InstanceUsed(ctx)
+			if err != nil {
 				return err
 			}
 			if used {
 				return ErrInitialized
 			}
 		}
-		if _, err := tx.Exec(ctx, "insert into tenants (id, slug, name, base_currency) values ($1, $2, $3, $4)",
-			out.TenantID, in.Slug, in.Name, in.BaseCurrency); err != nil {
+		if err := q.InsertTenant(ctx, tenantsql.InsertTenantParams{ID: out.TenantID, Slug: in.Slug, Name: in.Name, BaseCurrency: in.BaseCurrency}); err != nil {
 			var pgErr *pgconn.PgError
 			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 				return ErrSlugTaken
@@ -109,89 +111,23 @@ func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
 		if err := bindTenant(ctx, tx, out.TenantID); err != nil {
 			return err
 		}
-
-		roleIDs := map[string]string{}
-		for _, r := range rbac.SystemRoles {
-			id := db.NewID()
-			roleIDs[r.Key] = id
-			if _, err := tx.Exec(ctx, "insert into roles (tenant_id, id, key, name, permissions, delegable) values ($1, $2, $3, $4, $5, $6)",
-				out.TenantID, id, r.Key, i18n.Name(lang, r.Name), r.Permissions, slices.Contains(rbac.DelegableRoles, r.Key)); err != nil {
-				return err
-			}
-		}
-		if err := ensureExternalReviewer(ctx, tx, lang); err != nil {
-			return err
-		}
-		if err := ensureDiscoveryRoles(ctx, tx, lang); err != nil {
-			return err
-		}
-		for _, r := range rbac.ImplicitUnitRoles {
-			if _, err := tx.Exec(ctx, "insert into roles (tenant_id, key, name, permissions, scopes, delegable) values ($1, $2, $3, $4, '{unit}', $5)",
-				out.TenantID, r.Key, i18n.Name(lang, r.Name), r.Permissions, slices.Contains(rbac.DelegableRoles, r.Key)); err != nil {
-				return err
-			}
-		}
-		if _, err := tx.Exec(ctx, "insert into roles (tenant_id, key, name, scopes) values ($1, $2, $3, '{object}')",
-			out.TenantID, rbac.SupplierRole.Key, i18n.Name(lang, rbac.SupplierRole.Name)); err != nil {
-			return err
-		}
-		for _, r := range rbac.UnitRoles {
-			if _, err := tx.Exec(ctx, "insert into roles (tenant_id, key, name, permissions, scopes, delegable) values ($1, $2, $3, $4, '{unit}', true)",
-				out.TenantID, r.Key, i18n.Name(lang, r.Name), append([]string{}, r.Permissions...)); err != nil {
-				return err
-			}
-		}
-		if err := ensureConfigManagerRoles(ctx, tx, lang); err != nil {
+		roleIDs, err := seedRoles(ctx, tx, out.TenantID, lang)
+		if err != nil {
 			return err
 		}
 		allMembers := db.NewID()
-		if _, err := tx.Exec(ctx, "insert into groups (tenant_id, id, name, system_kind) values ($1, $2, $3, 'all_members')",
-			out.TenantID, allMembers, i18n.T(lang, "tenant.all_members")); err != nil {
+		if err := q.InsertAllMembersGroup(ctx, tenantsql.InsertAllMembersGroupParams{TenantID: out.TenantID, ID: allMembers, Name: i18n.T(lang, "tenant.all_members")}); err != nil {
 			return err
 		}
 		if in.Language != "" {
-			if _, err := tx.Exec(ctx, "insert into tenant_language (tenant_id, locale) values ($1, $2)", out.TenantID, lang); err != nil {
+			if err := q.InsertTenantLanguage(ctx, tenantsql.InsertTenantLanguageParams{TenantID: out.TenantID, Locale: lang}); err != nil {
 				return err
 			}
 		}
-
-		// Account: si riusa se esiste (un consulente può stare su più tenant).
-		err := tx.QueryRow(ctx, "select id from accounts where lower(email) = $1", in.AdminEmail).Scan(&out.AdminAccountID)
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			if in.AdminPassword == "" {
-				return errors.New("l'account non esiste: serve una password iniziale")
-			}
-			hash, err := auth.HashPassword(in.AdminPassword)
-			if err != nil {
-				return err
-			}
-			out.AdminAccountID, out.NewAccount = db.NewID(), true
-			if _, err := tx.Exec(ctx, "insert into accounts (id, email, password_hash, display_name) values ($1, $2, $3, $4)",
-				out.AdminAccountID, in.AdminEmail, hash, in.AdminName); err != nil {
-				return err
-			}
-		case err != nil:
+		if err := ensureAdminAccount(ctx, q, in, &out); err != nil {
 			return err
 		}
-
-		// La società nasce prima dell'amministratore, così ne fa parte anche lui.
-		if in.Company {
-			if _, err := tx.Exec(ctx, `insert into org_units (tenant_id, name, kind, member_role_id)
-				select $1, $2, 'company', id from roles where tenant_id = $1 and key = 'contributor'`, out.TenantID, in.Name); err != nil {
-				return err
-			}
-		}
-		if _, err := tx.Exec(ctx, "insert into members (tenant_id, id, account_id, display_name, email) values ($1, $2, $3, $4, $5)",
-			out.TenantID, out.AdminMemberID, out.AdminAccountID, in.AdminName, in.AdminEmail); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, "insert into group_members (tenant_id, group_id, member_id) values ($1, $2, $3)",
-			out.TenantID, allMembers, out.AdminMemberID); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, "insert into role_assignments (tenant_id, id, role_id, member_id) values ($1, $2, $3, $4)",
-			out.TenantID, db.NewID(), roleIDs["tenant_admin"], out.AdminMemberID); err != nil {
+		if err := seedAdmin(ctx, q, in, out, allMembers, roleIDs["tenant_admin"]); err != nil {
 			return err
 		}
 		// I tipi base di collegamento servono a ogni organizzazione (collegamenti dalla scheda). L'ambiente di prova
@@ -217,23 +153,99 @@ func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
 			if !out.NewAccount {
 				return ErrInitialized
 			}
+			// Il ruolo applicativo non può promuovere un account: si torna al proprietario per la sola promozione.
 			if _, err := tx.Exec(ctx, "reset role"); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(ctx, "update accounts set is_platform_admin=true where id=$1", out.AdminAccountID); err != nil {
+			if err := q.MarkPlatformAdmin(ctx, out.AdminAccountID); err != nil {
 				return err
 			}
 			if err := bindTenant(ctx, tx, out.TenantID); err != nil {
 				return err
 			}
 		}
-		return audit.Append(ctx, tx, audit.Event{
+		return audit.AppendPayload(ctx, tx, audit.Event{
 			Action: "tenant.create", EntityType: "tenant", EntityID: out.TenantID,
 			ActorAccountID: out.AdminAccountID, ActorMemberID: out.AdminMemberID,
-			Payload: map[string]any{"slug": in.Slug, "base_currency": in.BaseCurrency, "first_instance": in.FirstInstance},
-		})
+		}, createPayload{Slug: in.Slug, BaseCurrency: in.BaseCurrency, FirstInstance: in.FirstInstance})
 	})
 	return out, err
+}
+
+// seedRoles crea i ruoli di sistema del tenant appena nato e restituisce gli id di quelli
+// di organizzazione per chiave.
+func seedRoles(ctx context.Context, tx pgx.Tx, tenantID, lang string) (map[string]string, error) {
+	q := tenantsql.New(tx)
+	roleIDs := map[string]string{}
+	for _, r := range rbac.SystemRoles {
+		id := db.NewID()
+		roleIDs[r.Key] = id
+		if err := q.InsertSystemRole(ctx, tenantsql.InsertSystemRoleParams{TenantID: tenantID, ID: id, Key: r.Key, Name: i18n.Name(lang, r.Name),
+			Permissions: r.Permissions, Delegable: slices.Contains(rbac.DelegableRoles, r.Key)}); err != nil {
+			return nil, err
+		}
+	}
+	if err := ensureExternalReviewer(ctx, tx, lang); err != nil {
+		return nil, err
+	}
+	if err := ensureDiscoveryRoles(ctx, tx, lang); err != nil {
+		return nil, err
+	}
+	for _, r := range rbac.ImplicitUnitRoles {
+		if err := q.InsertImplicitUnitRole(ctx, tenantsql.InsertImplicitUnitRoleParams{TenantID: tenantID, Key: r.Key, Name: i18n.Name(lang, r.Name),
+			Permissions: r.Permissions, Delegable: slices.Contains(rbac.DelegableRoles, r.Key)}); err != nil {
+			return nil, err
+		}
+	}
+	if err := q.InsertSupplierRole(ctx, tenantsql.InsertSupplierRoleParams{TenantID: tenantID, Key: rbac.SupplierRole.Key, Name: i18n.Name(lang, rbac.SupplierRole.Name)}); err != nil {
+		return nil, err
+	}
+	for _, r := range rbac.UnitRoles {
+		if err := q.InsertUnitRole(ctx, tenantsql.InsertUnitRoleParams{TenantID: tenantID, Key: r.Key, Name: i18n.Name(lang, r.Name),
+			Permissions: append([]string{}, r.Permissions...)}); err != nil {
+			return nil, err
+		}
+	}
+	return roleIDs, ensureConfigManagerRoles(ctx, tx, lang)
+}
+
+// ensureAdminAccount riusa l'account dell'amministratore se esiste (un consulente può stare su più
+// tenant) o lo crea con la password iniziale.
+func ensureAdminAccount(ctx context.Context, q *tenantsql.Queries, in CreateInput, out *Created) error {
+	var err error
+	out.AdminAccountID, err = q.AccountIDByEmail(ctx, in.AdminEmail)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		if in.AdminPassword == "" {
+			return errors.New("l'account non esiste: serve una password iniziale")
+		}
+		hash, err := auth.HashPassword(in.AdminPassword)
+		if err != nil {
+			return err
+		}
+		out.AdminAccountID, out.NewAccount = db.NewID(), true
+		return q.InsertAccountWithPassword(ctx, tenantsql.InsertAccountWithPasswordParams{ID: out.AdminAccountID, Email: in.AdminEmail, PasswordHash: hash, DisplayName: in.AdminName})
+	default:
+		return err
+	}
+}
+
+// seedAdmin crea la società (se richiesta) e l'amministratore con il suo ruolo. La società nasce prima
+// dell'amministratore, così ne fa parte anche lui.
+func seedAdmin(ctx context.Context, q *tenantsql.Queries, in CreateInput, out Created, allMembers, adminRoleID string) error {
+	if in.Company {
+		if err := q.InsertCompanyUnit(ctx, tenantsql.InsertCompanyUnitParams{TenantID: out.TenantID, Name: in.Name}); err != nil {
+			return err
+		}
+	}
+	if err := q.InsertAdminMember(ctx, tenantsql.InsertAdminMemberParams{TenantID: out.TenantID, ID: out.AdminMemberID, AccountID: out.AdminAccountID,
+		DisplayName: in.AdminName, Email: in.AdminEmail}); err != nil {
+		return err
+	}
+	if err := q.InsertGroupMember(ctx, tenantsql.InsertGroupMemberParams{TenantID: out.TenantID, GroupID: allMembers, MemberID: out.AdminMemberID}); err != nil {
+		return err
+	}
+	return q.InsertAdminAssignment(ctx, tenantsql.InsertAdminAssignmentParams{TenantID: out.TenantID, ID: db.NewID(), RoleID: adminRoleID, MemberID: out.AdminMemberID})
 }
 
 // MemberInput aggiunge una persona a un tenant (comando di amministrazione e test).
@@ -258,78 +270,77 @@ func AddMember(ctx context.Context, d *db.DB, in MemberInput) (memberID string, 
 		in.MemberType = "standard"
 	}
 	err = pgx.BeginFunc(ctx, d.Owner, func(tx pgx.Tx) error {
-		var tenantID string
-		if err := tx.QueryRow(ctx, "select id from tenants where slug = $1", in.TenantSlug).Scan(&tenantID); err != nil {
+		q := tenantsql.New(tx)
+		tenantID, err := q.TenantIDBySlug(ctx, in.TenantSlug)
+		if err != nil {
 			return fmt.Errorf("tenant %q inesistente", in.TenantSlug)
 		}
 		if err := bindTenant(ctx, tx, tenantID); err != nil {
 			return err
 		}
-		var accountID string
-		err := tx.QueryRow(ctx, "select id from accounts where lower(email) = $1", in.Email).Scan(&accountID)
+		accountID, err := q.AccountIDByEmail(ctx, in.Email)
 		if errors.Is(err, pgx.ErrNoRows) {
 			hash, err := auth.HashPassword(in.Password)
 			if err != nil {
 				return err
 			}
 			accountID = db.NewID()
-			if _, err := tx.Exec(ctx, "insert into accounts (id, email, password_hash, display_name) values ($1, $2, $3, $4)",
-				accountID, in.Email, hash, in.Name); err != nil {
+			if err := q.InsertAccountWithPassword(ctx, tenantsql.InsertAccountWithPasswordParams{ID: accountID, Email: in.Email, PasswordHash: hash, DisplayName: in.Name}); err != nil {
 				return err
 			}
 		} else if err != nil {
 			return err
 		}
 		memberID = db.NewID()
-		if _, err := tx.Exec(ctx, `insert into members (tenant_id, id, account_id, display_name, email, member_type) values ($1, $2, $3, $4, $5, $6)`,
-			tenantID, memberID, accountID, in.Name, in.Email, in.MemberType); err != nil {
+		if err := q.InsertMemberOfType(ctx, tenantsql.InsertMemberOfTypeParams{TenantID: tenantID, ID: memberID, AccountID: accountID,
+			DisplayName: in.Name, Email: in.Email, MemberType: in.MemberType}); err != nil {
 			var pgErr *pgconn.PgError
 			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 				return errors.New("questa persona è già membro del tenant")
 			}
 			return err
 		}
-		// Una persona del fornitore non entra nei gruppi (il database la scarta: migrazione 0231).
-		if _, err := tx.Exec(ctx, `insert into group_members (tenant_id, group_id, member_id)
-			select $1, id, $2 from groups where system_kind = 'all_members' or name = any($3)`, tenantID, memberID, in.Groups); err != nil {
+		if err := addMemberships(ctx, q, tenantID, memberID, in); err != nil {
 			return err
 		}
-		if len(in.Units) > 0 && in.MemberType != "supplier" {
-			if _, err := tx.Exec(ctx, `insert into unit_members (tenant_id, unit_id, member_id)
-				select $1, id, $2 from org_units where kind <> 'supplier' and (code = any($3) or name = any($3)) on conflict do nothing`,
-				tenantID, memberID, in.Units); err != nil {
-				return err
-			}
-		}
-		for _, r := range in.Roles {
-			tag, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, id, role_id, member_id)
-				select $1, $2, id, $3 from roles where key = $4`, tenantID, db.NewID(), memberID, r)
-			if err != nil {
-				return err
-			}
-			if tag.RowsAffected() == 0 {
-				return fmt.Errorf("ruolo %q inesistente", r)
-			}
-		}
-		return audit.Append(ctx, tx, audit.Event{Action: "member.add", EntityType: "member", EntityID: memberID,
-			ActorAccountID: "", Payload: map[string]any{"roles": in.Roles, "groups": in.Groups, "member_type": in.MemberType}})
+		return audit.AppendPayload(ctx, tx, audit.Event{Action: "member.add", EntityType: "member", EntityID: memberID, ActorAccountID: ""},
+			memberAddPayload{Roles: in.Roles, Groups: in.Groups, MemberType: in.MemberType})
 	})
 	return memberID, err
+}
+
+// addMemberships inserisce la persona nei gruppi, nelle unità e nei ruoli richiesti.
+func addMemberships(ctx context.Context, q *tenantsql.Queries, tenantID, memberID string, in MemberInput) error {
+	// Una persona del fornitore non entra nei gruppi (il database la scarta: migrazione 0231).
+	if err := q.AddToGroupsByName(ctx, tenantsql.AddToGroupsByNameParams{TenantID: tenantID, MemberID: memberID, Names: in.Groups}); err != nil {
+		return err
+	}
+	if len(in.Units) > 0 && in.MemberType != "supplier" {
+		if err := q.AddToUnits(ctx, tenantsql.AddToUnitsParams{TenantID: tenantID, MemberID: memberID, Units: in.Units}); err != nil {
+			return err
+		}
+	}
+	for _, r := range in.Roles {
+		n, err := q.AssignRoleByKey(ctx, tenantsql.AssignRoleByKeyParams{TenantID: tenantID, ID: db.NewID(), MemberID: memberID, Key: r})
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return fmt.Errorf("ruolo %q inesistente", r)
+		}
+	}
+	return nil
 }
 
 // Provision applica le configurazioni iniziali dei moduli a un tenant esistente
 // (i provisioner sono idempotenti). Serve dopo un aggiornamento che aggiunge un modulo.
 func Provision(ctx context.Context, d *db.DB, slug string, ps []Provisioner) error {
 	return pgx.BeginFunc(ctx, d.Owner, func(tx pgx.Tx) error {
-		var tenantID, adminID string
-		err := tx.QueryRow(ctx, `select t.id, ra.member_id from tenants t
-			join roles r on r.tenant_id = t.id and r.key = 'tenant_admin'
-			join role_assignments ra on ra.tenant_id = t.id and ra.role_id = r.id and ra.member_id is not null
-				and ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
-			where t.slug = $1 order by ra.created_at limit 1`, slug).Scan(&tenantID, &adminID)
+		admin, err := tenantsql.New(tx).TenantAdminBySlug(ctx, slug)
 		if err != nil {
 			return fmt.Errorf("tenant %q inesistente o senza amministratore", slug)
 		}
+		tenantID, adminID := admin.TenantID, admin.MemberID
 		if err := bindTenant(ctx, tx, tenantID); err != nil {
 			return err
 		}
@@ -339,9 +350,9 @@ func Provision(ctx context.Context, d *db.DB, slug string, ps []Provisioner) err
 		if err != nil {
 			return err
 		}
+		q := tenantsql.New(tx)
 		for _, r := range rbac.SystemRoles {
-			if _, err := tx.Exec(ctx, `insert into roles (tenant_id, id, key, name, permissions) values (app_tenant(), $1, $2, $3, $4)
-				on conflict (tenant_id, key) where key is not null do nothing`, db.NewID(), r.Key, i18n.Name(lang, r.Name), r.Permissions); err != nil {
+			if err := q.EnsureSystemRole(ctx, tenantsql.EnsureSystemRoleParams{ID: db.NewID(), Key: r.Key, Name: i18n.Name(lang, r.Name), Permissions: r.Permissions}); err != nil {
 				return err
 			}
 		}
@@ -374,4 +385,17 @@ func bindTenant(ctx context.Context, tx pgx.Tx, tenantID string) error {
 	}
 	_, err := tx.Exec(ctx, "set local role mytrack_app")
 	return err
+}
+
+type createPayload struct {
+	Slug          string `json:"slug"`
+	BaseCurrency  string `json:"base_currency"`
+	FirstInstance bool   `json:"first_instance"`
+}
+
+// memberAddPayload: le liste nulle restano null nel registro, come prima.
+type memberAddPayload struct {
+	Roles      []string `json:"roles"`
+	Groups     []string `json:"groups"`
+	MemberType string   `json:"member_type"`
 }

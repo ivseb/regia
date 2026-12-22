@@ -97,7 +97,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 
 // LinkView è un link monouso da consegnare: percorso dell'interfaccia e, con
 // REGIA_BASE_URL, l'indirizzo completo. Non è mai salvato in chiaro.
-func (s *Server) LinkView(l *admin.Link) map[string]any {
+func (s *Server) LinkView(l *admin.Link) *LinkJSON {
 	if l == nil {
 		return nil
 	}
@@ -105,9 +105,9 @@ func (s *Server) LinkView(l *admin.Link) map[string]any {
 	if l.Kind == "password" {
 		path = "/password/" + l.Token
 	}
-	out := map[string]any{"kind": l.Kind, "path": path, "expires_at": l.ExpiresAt}
+	out := &LinkJSON{Kind: l.Kind, Path: path, ExpiresAt: l.ExpiresAt}
 	if s.Administration.BaseURL != "" {
-		out["url"] = s.Administration.BaseURL + path
+		out.URL = s.Administration.BaseURL + path
 	}
 	return out
 }
@@ -129,7 +129,7 @@ func (s *Server) MailLink(ctx context.Context, p *auth.Principal, memberID, emai
 	if lang == i18n.En {
 		expires = l.ExpiresAt.Format("Jan 2, 2006 15:04")
 	}
-	params := i18n.P{"tenant": tenantName(p), "expires": expires, "url": view["url"]}
+	params := i18n.P{"tenant": tenantName(p), "expires": expires, "url": view.URL}
 	subject, body := i18n.T(lang, "mail.invite.subject", params), i18n.T(lang, "mail.invite.body", params)
 	if l.Kind == "password" {
 		subject, body = i18n.T(lang, "mail.password.subject", params), i18n.T(lang, "mail.password.body", params)
@@ -156,8 +156,8 @@ func (s *Server) adminMembers(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		s.AdminError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "me": p.MemberID, "sso_only": s.Auth.PasswordLoginDisabled(),
-		"email_available": s.Administration.InviteMail != nil && s.Administration.BaseURL != ""})
+	shared.WriteJSON(w, http.StatusOK, membersResponse{Items: items, Me: p.MemberID, SSOOnly: s.Auth.PasswordLoginDisabled(),
+		EmailAvailable: s.Administration.InviteMail != nil && s.Administration.BaseURL != ""})
 }
 
 func (s *Server) adminMember(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -190,8 +190,8 @@ func (s *Server) adminAddMember(w http.ResponseWriter, r *http.Request, p *auth.
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"member_id": out.MemberID, "new_account": out.NewAccount,
-		"link": s.LinkView(out.Link), "emailed": s.MailLink(r.Context(), p, out.MemberID, strings.ToLower(strings.TrimSpace(in.Email)), out.Link)})
+	shared.WriteJSON(w, http.StatusCreated, memberCreatedResponse{MemberID: out.MemberID, NewAccount: out.NewAccount,
+		Link: s.LinkView(out.Link), Emailed: s.MailLink(r.Context(), p, out.MemberID, strings.ToLower(strings.TrimSpace(in.Email)), out.Link)})
 }
 
 func (s *Server) adminUpdateMember(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -240,7 +240,7 @@ func (s *Server) adminResendInvite(w http.ResponseWriter, r *http.Request, p *au
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"link": s.LinkView(l), "emailed": s.MailLink(r.Context(), p, r.PathValue("id"), s.memberEmail(r, p, r.PathValue("id")), l)})
+	shared.WriteJSON(w, http.StatusOK, linkResponse{Link: s.LinkView(l), Emailed: s.MailLink(r.Context(), p, r.PathValue("id"), s.memberEmail(r, p, r.PathValue("id")), l)})
 }
 
 func (s *Server) adminPasswordLink(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -250,7 +250,7 @@ func (s *Server) adminPasswordLink(w http.ResponseWriter, r *http.Request, p *au
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"link": s.LinkView(l), "emailed": s.MailLink(r.Context(), p, r.PathValue("id"), s.memberEmail(r, p, r.PathValue("id")), l)})
+	shared.WriteJSON(w, http.StatusOK, linkResponse{Link: s.LinkView(l), Emailed: s.MailLink(r.Context(), p, r.PathValue("id"), s.memberEmail(r, p, r.PathValue("id")), l)})
 }
 
 func (s *Server) adminResetMFA(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -267,7 +267,7 @@ func (s *Server) adminRoles(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		s.AdminError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "permissions": rbac.Catalog()})
+	shared.WriteJSON(w, http.StatusOK, rolesResponse{Items: items, Permissions: rbac.Catalog()})
 }
 
 func (s *Server) adminCreateRole(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -280,7 +280,7 @@ func (s *Server) adminCreateRole(w http.ResponseWriter, r *http.Request, p *auth
 		s.AdminError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"id": id})
+	shared.WriteJSON(w, http.StatusCreated, createdID{ID: id})
 }
 
 func (s *Server) adminUpdateRole(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -331,7 +331,7 @@ func (s *Server) adminAssign(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		s.AdminError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"id": id, "warnings": warnings})
+	shared.WriteJSON(w, http.StatusCreated, assignedResponse{ID: id, Warnings: warnings})
 }
 
 func (s *Server) adminUnassign(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -348,7 +348,7 @@ func (s *Server) adminGroups(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		s.AdminError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, groupsResponse{Items: items})
 }
 
 func (s *Server) adminCreateGroup(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -361,7 +361,7 @@ func (s *Server) adminCreateGroup(w http.ResponseWriter, r *http.Request, p *aut
 		s.AdminError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"id": id})
+	shared.WriteJSON(w, http.StatusCreated, createdID{ID: id})
 }
 
 func (s *Server) adminUpdateGroup(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -417,7 +417,7 @@ func (s *Server) adminStakeholderRoles(w http.ResponseWriter, r *http.Request, p
 		s.AdminError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "body_kinds": opts.BodyKinds})
+	shared.WriteJSON(w, http.StatusOK, stakeholderRolesResponse{Items: items, BodyKinds: opts.BodyKinds})
 }
 
 // adminStakeholderRoleCapabilities: che cosa il ruolo può fare e chi lo nomina (engine.RoleCaps).
@@ -446,7 +446,7 @@ func (s *Server) adminCreateStakeholderRole(w http.ResponseWriter, r *http.Reque
 		s.AdminError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"id": id})
+	shared.WriteJSON(w, http.StatusCreated, createdID{ID: id})
 }
 
 func (s *Server) adminRenameStakeholderRole(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -489,7 +489,7 @@ func (s *Server) adminSetSecurity(w http.ResponseWriter, r *http.Request, p *aut
 		s.AdminError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"security": sec, "sessions_closed": closed})
+	shared.WriteJSON(w, http.StatusOK, securityResponse{Security: sec, SessionsClosed: closed})
 }
 
 // auditVerify ricalcola la catena di hash del tenant e dice se è integra.

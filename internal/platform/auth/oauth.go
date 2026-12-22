@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/audit"
+	"regia/internal/platform/auth/internal/authsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
@@ -131,12 +132,11 @@ func hashSecret(s string) []byte {
 // ---------------------------------------------------------------------
 
 func oauthSettings(ctx context.Context, tx pgx.Tx) (OAuthSettings, error) {
-	var st OAuthSettings
-	err := tx.QueryRow(ctx, "select enabled, registration_enabled, updated_at from oauth_settings").Scan(&st.Enabled, &st.RegistrationEnabled, &st.UpdatedAt)
+	row, err := authsql.New(tx).OAuthSettings(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return OAuthSettings{Enabled: true, RegistrationEnabled: true}, nil
 	}
-	return st, err
+	return OAuthSettings(row), err
 }
 
 // OAuthSettings legge le impostazioni dell'istanza.
@@ -154,12 +154,13 @@ func (s *Service) OAuthSettings(ctx context.Context) (OAuthSettings, error) {
 func (s *Service) SetOAuthSettings(ctx context.Context, p *Principal, enabled, registration bool, ip netip.Addr) (OAuthSettings, error) {
 	var st OAuthSettings
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `update oauth_settings set enabled = $1, registration_enabled = $2, updated_at = now(), updated_by = $3
-			returning enabled, registration_enabled, updated_at`, enabled, registration, p.AccountID).Scan(&st.Enabled, &st.RegistrationEnabled, &st.UpdatedAt); err != nil {
+		row, err := authsql.New(tx).UpdateOAuthSettings(ctx, authsql.UpdateOAuthSettingsParams{Enabled: enabled, RegistrationEnabled: registration, AccountID: p.AccountID})
+		if err != nil {
 			return err
 		}
-		return audit.Append(ctx, tx, audit.Event{Action: "oauth.settings", EntityType: "oauth_settings", ActorAccountID: p.AccountID, IP: ip,
-			Payload: map[string]any{"enabled": enabled, "registration_enabled": registration}})
+		st = OAuthSettings(row)
+		return audit.AppendPayload(ctx, tx, audit.Event{Action: "oauth.settings", EntityType: "oauth_settings", ActorAccountID: p.AccountID, IP: ip},
+			oauthSettingsPayload{Enabled: enabled, RegistrationEnabled: registration})
 	})
 	return st, err
 }
@@ -261,20 +262,22 @@ func (s *Service) RegisterOAuthClient(ctx context.Context, in OAuthClientInput, 
 		if !st.RegistrationEnabled {
 			return oauthErr(403, "access_denied", "la registrazione dinamica dei client è spenta in questa istanza")
 		}
-		var n int
-		if err := tx.QueryRow(ctx, "select count(*) from oauth_clients where revoked_at is null").Scan(&n); err != nil {
+		q := authsql.New(tx)
+		n, err := q.CountActiveOAuthClients(ctx)
+		if err != nil {
 			return err
 		}
 		if n >= MaxOAuthClients {
 			return oauthErr(503, "temporarily_unavailable", "troppi client registrati: riprova più tardi")
 		}
-		if err := tx.QueryRow(ctx, `insert into oauth_clients (name, client_uri, software_id, software_version, redirect_uris, created_ip)
-			values ($1, nullif($2, ''), nullif($3, ''), nullif($4, ''), $5, $6) returning id, created_at`,
-			c.Name, c.ClientURI, c.SoftwareID, c.SoftwareVersion, c.RedirectURIs, ipOrNil(ip)).Scan(&c.ID, &c.CreatedAt); err != nil {
+		created, err := q.InsertOAuthClient(ctx, authsql.InsertOAuthClientParams{Name: c.Name, ClientUri: c.ClientURI, SoftwareID: c.SoftwareID,
+			SoftwareVersion: c.SoftwareVersion, RedirectUris: c.RedirectURIs, CreatedIp: ipOrNil(ip)})
+		if err != nil {
 			return err
 		}
-		return audit.Append(ctx, tx, audit.Event{Action: "oauth.client_register", EntityType: "oauth_client", EntityID: c.ID, IP: ip,
-			Payload: map[string]any{"redirect_hosts": redirectHosts(c.RedirectURIs), "software_id": c.SoftwareID}})
+		c.ID, c.CreatedAt = created.ID, created.CreatedAt
+		return audit.AppendPayload(ctx, tx, audit.Event{Action: "oauth.client_register", EntityType: "oauth_client", EntityID: c.ID, IP: ip},
+			oauthClientRegisterPayload{RedirectHosts: redirectHosts(c.RedirectURIs), SoftwareID: c.SoftwareID})
 	})
 	return c, err
 }
@@ -289,19 +292,6 @@ func redirectHosts(uris []string) []string {
 	return out
 }
 
-func scanClient(row pgx.Row) (*OAuthClient, error) {
-	var c OAuthClient
-	var uri, sid, sver *string
-	err := row.Scan(&c.ID, &c.Name, &uri, &sid, &sver, &c.RedirectURIs, &c.CreatedAt, &c.LastUsedAt, &c.RevokedAt)
-	if err != nil {
-		return nil, err
-	}
-	c.ClientURI, c.SoftwareID, c.SoftwareVersion = sqlval.Deref(uri), sqlval.Deref(sid), sqlval.Deref(sver)
-	return &c, nil
-}
-
-const clientCols = "id, name, client_uri, software_id, software_version, redirect_uris, created_at, last_used_at, revoked_at"
-
 var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // OAuthClientByID legge un client (anche revocato); ErrOAuthNotFound se non c'è.
@@ -311,12 +301,16 @@ func (s *Service) OAuthClientByID(ctx context.Context, id string) (*OAuthClient,
 	}
 	var c *OAuthClient
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		var err error
-		c, err = scanClient(tx.QueryRow(ctx, "select "+clientCols+" from oauth_clients where id = $1", id))
+		row, err := authsql.New(tx).OAuthClientByID(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrOAuthNotFound
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		c = &OAuthClient{ID: row.ID, Name: row.Name, ClientURI: row.ClientUri, SoftwareID: row.SoftwareID, SoftwareVersion: row.SoftwareVersion,
+			RedirectURIs: row.RedirectUris, CreatedAt: row.CreatedAt, LastUsedAt: row.LastUsedAt, RevokedAt: row.RevokedAt}
+		return nil
 	})
 	return c, err
 }
@@ -331,21 +325,16 @@ type OAuthClientView struct {
 func (s *Service) ListOAuthClients(ctx context.Context) ([]OAuthClientView, error) {
 	out := []OAuthClientView{}
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, "select "+clientCols+", coalesce(u.grants, 0) from oauth_clients c left join oauth_client_usage() u on u.client_id = c.id order by c.created_at desc limit 500")
+		rows, err := authsql.New(tx).ListOAuthClients(ctx)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var v OAuthClientView
-			var uri, sid, sver *string
-			if err := rows.Scan(&v.ID, &v.Name, &uri, &sid, &sver, &v.RedirectURIs, &v.CreatedAt, &v.LastUsedAt, &v.RevokedAt, &v.Grants); err != nil {
-				return err
-			}
-			v.ClientURI, v.SoftwareID, v.SoftwareVersion = sqlval.Deref(uri), sqlval.Deref(sid), sqlval.Deref(sver)
-			out = append(out, v)
+		for _, r := range rows {
+			out = append(out, OAuthClientView{Grants: int(r.Grants), OAuthClient: OAuthClient{ID: r.ID, Name: r.Name, ClientURI: r.ClientUri,
+				SoftwareID: r.SoftwareID, SoftwareVersion: r.SoftwareVersion, RedirectURIs: r.RedirectUris, CreatedAt: r.CreatedAt,
+				LastUsedAt: r.LastUsedAt, RevokedAt: r.RevokedAt}})
 		}
-		return rows.Err()
+		return nil
 	})
 	return out, err
 }
@@ -356,14 +345,15 @@ func (s *Service) RevokeOAuthClient(ctx context.Context, p *Principal, id string
 		return ErrOAuthNotFound
 	}
 	return s.db.Global(ctx, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, "update oauth_clients set revoked_at = now(), revoked_by = $2 where id = $1 and revoked_at is null", id, p.AccountID)
+		q := authsql.New(tx)
+		n, err := q.RevokeOAuthClient(ctx, authsql.RevokeOAuthClientParams{ID: id, AccountID: p.AccountID})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return ErrOAuthNotFound
 		}
-		if _, err := tx.Exec(ctx, "delete from oauth_requests where client_id = $1", id); err != nil {
+		if err := q.DeleteClientRequests(ctx, id); err != nil {
 			return err
 		}
 		return audit.Append(ctx, tx, audit.Event{Action: "oauth.client_revoke", EntityType: "oauth_client", EntityID: id, ActorAccountID: p.AccountID, IP: ip})
@@ -405,9 +395,11 @@ type OAuthAuthorizeInput struct {
 func (s *Service) NewOAuthRequest(ctx context.Context, in OAuthAuthorizeInput, ip netip.Addr) (string, error) {
 	var id string
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `insert into oauth_requests (client_id, redirect_uri, state, code_challenge, scope, resource, created_ip, expires_at)
-			values ($1, $2, nullif($3, ''), $4, $5, $6, $7, $8) returning id`,
-			in.ClientID, in.RedirectURI, in.State, in.CodeChallenge, in.Scope, in.Resource, ipOrNil(ip), time.Now().Add(OAuthRequestTTL)).Scan(&id)
+		var err error
+		id, err = authsql.New(tx).InsertOAuthRequest(ctx, authsql.InsertOAuthRequestParams{ClientID: in.ClientID, RedirectUri: in.RedirectURI,
+			State: in.State, CodeChallenge: in.CodeChallenge, Scope: in.Scope, Resource: in.Resource, CreatedIp: ipOrNil(ip),
+			ExpiresAt: time.Now().Add(OAuthRequestTTL)})
+		return err
 	})
 	return id, err
 }
@@ -443,27 +435,25 @@ func (s *Service) OAuthRequest(ctx context.Context, id, accountID string) (*OAut
 		if !st.Enabled {
 			return ErrOAuthOff
 		}
-		var p OAuthPending
-		var state *string
-		var clientID string
-		err = tx.QueryRow(ctx, `update oauth_requests set account_id = $2
-			where id = $1 and (account_id is null or account_id = $2) and expires_at > now()
-			returning id, client_id, redirect_uri, state, scope, resource, expires_at, code_challenge`, id, accountID).
-			Scan(&p.ID, &clientID, &p.RedirectURI, &state, &p.Scope, &p.Resource, &p.ExpiresAt, &p.CodeChallenge)
+		q := authsql.New(tx)
+		req, err := q.BindOAuthRequest(ctx, authsql.BindOAuthRequestParams{ID: id, AccountID: accountID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrOAuthNotFound
 		}
 		if err != nil {
 			return err
 		}
-		c, err := scanClient(tx.QueryRow(ctx, "select "+clientCols+" from oauth_clients where id = $1 and revoked_at is null", clientID))
+		p := OAuthPending{ID: req.ID, RedirectURI: req.RedirectUri, Scope: req.Scope, Resource: req.Resource, ExpiresAt: req.ExpiresAt,
+			CodeChallenge: req.CodeChallenge, State: sqlval.Deref(req.State)}
+		row, err := q.ActiveOAuthClientByID(ctx, req.ClientID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrOAuthNotFound
 		}
 		if err != nil {
 			return err
 		}
-		p.Client, p.State = *c, sqlval.Deref(state)
+		p.Client = OAuthClient{ID: row.ID, Name: row.Name, ClientURI: row.ClientUri, SoftwareID: row.SoftwareID, SoftwareVersion: row.SoftwareVersion,
+			RedirectURIs: row.RedirectUris, CreatedAt: row.CreatedAt, LastUsedAt: row.LastUsedAt, RevokedAt: row.RevokedAt}
 		p.WriteRequested, _ = parseScope(p.Scope)
 		p.ReadOnlyRequested = !p.WriteRequested && slices.Contains(strings.Fields(p.Scope), ScopeRead)
 		out = &p
@@ -487,9 +477,8 @@ type OAuthTenantChoice struct {
 
 // tenantOAuthOpen dice se nel tenant della transazione il server MCP e l'OAuth sono accesi.
 func tenantOAuthOpen(ctx context.Context, tx pgx.Tx) (mcpOn, oauthOn bool, err error) {
-	err = tx.QueryRow(ctx, `select coalesce((select mcp_enabled from ai_settings where tenant_id = app_tenant()), false),
-		coalesce((select enabled from mcp_oauth_settings where tenant_id = app_tenant()), true)`).Scan(&mcpOn, &oauthOn)
-	return
+	row, err := authsql.New(tx).TenantOAuthOpen(ctx)
+	return row.McpOn, row.OauthOn, err
 }
 
 func hasWrite(perms []string) bool {
@@ -601,19 +590,7 @@ func (s *Service) DecideOAuthRequest(ctx context.Context, p *Principal, id strin
 		}
 	}
 	// La richiesta vale una volta sola: si consuma prima di emettere il codice.
-	if err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, "delete from oauth_requests where id = $1 and account_id = $2 and expires_at > now()", req.ID, p.AccountID)
-		if err != nil {
-			return err
-		}
-		if tag.RowsAffected() == 0 {
-			return ErrOAuthNotFound
-		}
-		if d.Approve {
-			_, err = tx.Exec(ctx, "update oauth_clients set last_used_at = now() where id = $1", req.Client.ID)
-		}
-		return err
-	}); err != nil {
+	if err := s.consumeOAuthRequest(ctx, req, p.AccountID, d.Approve); err != nil {
 		return nil, err
 	}
 	out := &OAuthRedirect{RedirectURI: req.RedirectURI, State: req.State}
@@ -626,40 +603,61 @@ func (s *Service) DecideOAuthRequest(ctx context.Context, p *Principal, id strin
 		return nil, err
 	}
 	err = s.db.InTenant(ctx, m.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var grantID string
-		err := tx.QueryRow(ctx, `update oauth_grants set read_only = $3, resource = $4
-			where member_id = $1 and client_id = $2 and revoked_at is null and expires_at > now() returning id`,
-			m.MemberID, req.Client.ID, d.ReadOnly, req.Resource).Scan(&grantID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			// Un consenso scaduto ma non revocato lascia il posto al nuovo.
-			if _, err := tx.Exec(ctx, `update oauth_grants set revoked_at = now(), revoked_reason = 'expired'
-				where member_id = $1 and client_id = $2 and revoked_at is null`, m.MemberID, req.Client.ID); err != nil {
-				return err
-			}
-			var n int
-			if err := tx.QueryRow(ctx, "select count(*) from oauth_grants where member_id = $1 and revoked_at is null and expires_at > now()", m.MemberID).Scan(&n); err != nil {
-				return err
-			}
-			if n >= maxOAuthGrants {
-				return oauthErr(409, "too_many_grants", "hai già 50 app collegate: scollegane qualcuna dal profilo")
-			}
-			err = tx.QueryRow(ctx, `insert into oauth_grants (tenant_id, member_id, client_id, read_only, resource, expires_at)
-				values ($1, $2, $3, $4, $5, $6) returning id`, m.TenantID, m.MemberID, req.Client.ID, d.ReadOnly, req.Resource, time.Now().Add(OAuthGrantTTL)).Scan(&grantID)
-		}
+		q := authsql.New(tx)
+		grantID, err := upsertOAuthGrant(ctx, q, m, req, d.ReadOnly)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into oauth_tokens (tenant_id, grant_id, kind, token_hash, redirect_uri, code_challenge, expires_at)
-			values ($1, $2, 'code', $3, $4, $5, $6)`, m.TenantID, grantID, codeHash, req.RedirectURI, req.CodeChallenge, time.Now().Add(OAuthCodeTTL)); err != nil {
+		if err := q.InsertOAuthCode(ctx, authsql.InsertOAuthCodeParams{TenantID: m.TenantID, GrantID: grantID, TokenHash: codeHash,
+			RedirectUri: req.RedirectURI, CodeChallenge: req.CodeChallenge, ExpiresAt: time.Now().Add(OAuthCodeTTL)}); err != nil {
 			return err
 		}
-		return audit.Append(ctx, tx, audit.Event{Action: "oauth.consent", EntityType: "oauth_grant", EntityID: grantID,
-			ActorAccountID: p.AccountID, ActorMemberID: m.MemberID, IP: ip,
-			Payload: map[string]any{"client_id": req.Client.ID, "read_only": d.ReadOnly, "redirect_host": redirectHosts([]string{req.RedirectURI})}})
+		return audit.AppendPayload(ctx, tx, audit.Event{Action: "oauth.consent", EntityType: "oauth_grant", EntityID: grantID,
+			ActorAccountID: p.AccountID, ActorMemberID: m.MemberID, IP: ip},
+			oauthConsentPayload{ClientID: req.Client.ID, ReadOnly: d.ReadOnly, RedirectHost: redirectHosts([]string{req.RedirectURI})})
 	})
 	if err != nil {
 		return nil, err
 	}
 	out.Code = code
 	return out, nil
+}
+
+// consumeOAuthRequest cancella la richiesta in attesa e, se approvata, segna l'uso del client.
+func (s *Service) consumeOAuthRequest(ctx context.Context, req *OAuthPending, accountID string, approve bool) error {
+	return s.db.Global(ctx, func(tx pgx.Tx) error {
+		q := authsql.New(tx)
+		n, err := q.ConsumeOAuthRequest(ctx, authsql.ConsumeOAuthRequestParams{ID: req.ID, AccountID: accountID})
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrOAuthNotFound
+		}
+		if approve {
+			return q.TouchOAuthClient(ctx, req.Client.ID)
+		}
+		return nil
+	})
+}
+
+// upsertOAuthGrant aggiorna il consenso vivo della persona per il client o ne crea uno nuovo.
+func upsertOAuthGrant(ctx context.Context, q *authsql.Queries, m *Membership, req *OAuthPending, readOnly bool) (string, error) {
+	grantID, err := q.UpdateOAuthGrant(ctx, authsql.UpdateOAuthGrantParams{ReadOnly: readOnly, Resource: req.Resource, MemberID: m.MemberID, ClientID: req.Client.ID})
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return grantID, err
+	}
+	// Un consenso scaduto ma non revocato lascia il posto al nuovo.
+	if err := q.ExpireOAuthGrants(ctx, authsql.ExpireOAuthGrantsParams{MemberID: m.MemberID, ClientID: req.Client.ID}); err != nil {
+		return "", err
+	}
+	n, err := q.CountLiveOAuthGrants(ctx, m.MemberID)
+	if err != nil {
+		return "", err
+	}
+	if n >= maxOAuthGrants {
+		return "", oauthErr(409, "too_many_grants", "hai già 50 app collegate: scollegane qualcuna dal profilo")
+	}
+	return q.InsertOAuthGrant(ctx, authsql.InsertOAuthGrantParams{TenantID: m.TenantID, MemberID: m.MemberID, ClientID: req.Client.ID,
+		ReadOnly: readOnly, Resource: req.Resource, ExpiresAt: time.Now().Add(OAuthGrantTTL)})
 }

@@ -8,6 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/platform/admin/internal/membersql"
+	"regia/internal/platform/admin/internal/rolesql"
 	"regia/internal/platform/db"
 )
 
@@ -48,20 +50,6 @@ type Group struct {
 	Created    time.Time  `json:"created_at"`
 }
 
-// usageSQL calcola gli utilizzi del gruppo g. Le regole si cercano nelle versioni
-// pubblicate e nelle bozze dei processi non archiviati (azioni con "group": nome).
-// Gli organi di governance non hanno oggi un gruppo collegato: l'elenco resta vuoto
-// finché lo schema non lo prevede.
-const usageSQL = `
-	coalesce((select jsonb_agg(distinct p.name) from process_definitions p
-	          join process_versions v on v.tenant_id = p.tenant_id and v.process_id = p.id and v.status in ('published', 'draft')
-	          where not p.archived and exists (select 1 from jsonb_path_query(v.definition, 'lax $.**.group') x
-	                                           where jsonb_typeof(x) = 'string' and lower(x #>> '{}') = lower(g.name))), '[]'),
-	'[]'::jsonb,
-	(select count(distinct sh.element_id) from role_assignments sh where sh.group_id = g.id and sh.element_id is not null),
-	(select count(*) from approval_step_assignees asg join approval_steps st on st.tenant_id = asg.tenant_id and st.id = asg.step_id
-	 where asg.group_id = g.id and st.decision = 'pending')`
-
 func scanUsage(procs, bodies []byte, u *GroupUsage) {
 	_ = json.Unmarshal(procs, &u.Processes)
 	_ = json.Unmarshal(bodies, &u.Bodies)
@@ -73,57 +61,57 @@ func scanUsage(procs, bodies []byte, u *GroupUsage) {
 	}
 }
 
-// ListGroups elenca i gruppi con membri, ruoli e utilizzi.
+// ListGroups elenca i gruppi con membri, ruoli e utilizzi. Le regole dei processi si cercano nelle versioni
+// pubblicate e nelle bozze dei processi non archiviati (azioni con "group": nome); gli organi di governance non
+// hanno oggi un gruppo collegato e l'elenco resta vuoto finché lo schema non lo prevede.
 func (s *Service) ListGroups(ctx context.Context, tenantID string) ([]Group, error) {
 	out := []Group{}
 	err := s.read(ctx, tenantID, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `
-			select g.id, g.name, g.system_kind is not null, g.created_at,
-			  exists (select 1 from idp_group_mappings mp where mp.group_id = g.id),
-			  coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'name', m.display_name, 'status', m.status, 'assignment_id', '') order by lower(m.display_name))
-			            from group_members gm join members m on m.tenant_id = gm.tenant_id and m.id = gm.member_id
-			            where gm.group_id = g.id and m.status <> 'anonymized'), '[]'),
-			  coalesce((select jsonb_agg(jsonb_build_object('assignment_id', ra.id, 'id', r.id, 'name', r.name) order by lower(r.name))
-			            from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			            where ra.group_id = g.id and ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null), '[]'),
-			  `+usageSQL+`
-			from groups g
-			order by g.system_kind is null, lower(g.name)`)
+		rows, err := rolesql.New(tx).ListGroups(ctx)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var g Group
-			var members, roles, procs, bodies []byte
-			if err := rows.Scan(&g.ID, &g.Name, &g.System, &g.Created, &g.IdPManaged, &members, &roles,
-				&procs, &bodies, &g.Usage.Elements, &g.Usage.Approvals); err != nil {
-				return err
-			}
-			_ = json.Unmarshal(members, &g.Members)
-			_ = json.Unmarshal(roles, &g.Roles)
-			scanUsage(procs, bodies, &g.Usage)
+		for _, r := range rows {
+			g := Group{ID: r.ID, Name: r.Name, System: r.System, Created: r.CreatedAt, IdPManaged: r.IdpManaged}
+			g.Usage.Elements, g.Usage.Approvals = int(r.Elements), int(r.Approvals)
+			_ = json.Unmarshal(r.Members, &g.Members)
+			_ = json.Unmarshal(r.Roles, &g.Roles)
+			scanUsage(r.Processes, r.Bodies, &g.Usage)
 			out = append(out, g)
 		}
-		return rows.Err()
+		return nil
 	})
 	return out, err
 }
 
 func groupUsage(ctx context.Context, tx pgx.Tx, id string) (name string, system bool, u GroupUsage, err error) {
-	var procs, bodies []byte
-	err = tx.QueryRow(ctx, `select g.name, g.system_kind is not null, `+usageSQL+` from groups g where g.id = $1`, id).
-		Scan(&name, &system, &procs, &bodies, &u.Elements, &u.Approvals)
+	r, err := rolesql.New(tx).GroupUsage(ctx, id)
 	if err != nil {
 		return "", false, u, notFound(err)
 	}
-	scanUsage(procs, bodies, &u)
-	return name, system, u, nil
+	u.Elements, u.Approvals = int(r.Elements), int(r.Approvals)
+	scanUsage(r.Processes, r.Bodies, &u)
+	return r.Name, r.System, u, nil
 }
 
 // GroupInput crea o modifica un gruppo.
 type GroupInput struct {
 	Name string `json:"name"`
+}
+
+// groupRenamedPayload è il registro della modifica di un gruppo.
+type groupRenamedPayload struct {
+	Renamed bool `json:"renamed"`
+}
+
+// groupDeletedPayload è il registro della cancellazione di un gruppo.
+type groupDeletedPayload struct {
+	Members int `json:"members"`
+}
+
+// groupMemberPayload è il registro dell'aggiunta o della rimozione di un membro da un gruppo.
+type groupMemberPayload struct {
+	Member string `json:"member"`
 }
 
 // CreateGroup crea un gruppo.
@@ -134,13 +122,13 @@ func (s *Service) CreateGroup(ctx context.Context, a Actor, in GroupInput) (stri
 	}
 	id := db.NewID()
 	err := s.tx(ctx, a, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "insert into groups (tenant_id, id, name) values (app_tenant(), $1, $2)", id, in.Name); err != nil {
+		if err := rolesql.New(tx).InsertGroup(ctx, rolesql.InsertGroupParams{ID: id, Name: in.Name}); err != nil {
 			if isUnique(err) {
 				return invalid("name", "esiste già un gruppo con questo nome")
 			}
 			return err
 		}
-		return a.audit(ctx, tx, "group.create", "group", id, map[string]any{})
+		return a.audit(ctx, tx, "group.create", "group", id, struct{}{})
 	})
 	return id, err
 }
@@ -160,24 +148,20 @@ func (s *Service) UpdateGroup(ctx context.Context, a Actor, id string, in GroupI
 		if system {
 			return conflict("group.system", "il gruppo «Tutti i membri» è di sistema e non si modifica")
 		}
-		payload := map[string]any{}
-		if in.Name != "" && in.Name != name {
-			if len(usage.Processes) > 0 && !strings.EqualFold(in.Name, name) {
-				return conflict("group.in_use", "il gruppo è citato per nome nelle regole dei processi ("+strings.Join(usage.Processes, ", ")+
-					"): aggiorna prima le regole, poi rinominalo")
-			}
-			if _, err := tx.Exec(ctx, "update groups set name = $2 where id = $1", id, in.Name); err != nil {
-				if isUnique(err) {
-					return invalid("name", "esiste già un gruppo con questo nome")
-				}
-				return err
-			}
-			payload["renamed"] = true
-		}
-		if len(payload) == 0 {
+		if in.Name == "" || in.Name == name {
 			return nil
 		}
-		return a.audit(ctx, tx, "group.update", "group", id, payload)
+		if len(usage.Processes) > 0 && !strings.EqualFold(in.Name, name) {
+			return conflict("group.in_use", "il gruppo è citato per nome nelle regole dei processi ("+strings.Join(usage.Processes, ", ")+
+				"): aggiorna prima le regole, poi rinominalo")
+		}
+		if err := rolesql.New(tx).RenameGroup(ctx, rolesql.RenameGroupParams{ID: id, Name: in.Name}); err != nil {
+			if isUnique(err) {
+				return invalid("name", "esiste già un gruppo con questo nome")
+			}
+			return err
+		}
+		return a.audit(ctx, tx, "group.update", "group", id, groupRenamedPayload{Renamed: true})
 	})
 }
 
@@ -207,17 +191,18 @@ func (s *Service) DeleteGroup(ctx context.Context, a Actor, id string) error {
 		if err := a.canGrantGroups(ctx, tx, []string{id}); err != nil {
 			return err
 		}
-		var members int
-		if err := tx.QueryRow(ctx, "select count(*) from group_members where group_id = $1", id).Scan(&members); err != nil {
+		q := rolesql.New(tx)
+		members, err := q.CountGroupMembers(ctx, id)
+		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "delete from groups where id = $1", id); err != nil {
+		if err := q.DeleteGroup(ctx, id); err != nil {
 			return err
 		}
 		if err := ensureAdmin(ctx, tx); err != nil {
 			return err
 		}
-		return a.audit(ctx, tx, "group.delete", "group", id, map[string]any{"members": members})
+		return a.audit(ctx, tx, "group.delete", "group", id, groupDeletedPayload{Members: int(members)})
 	})
 }
 
@@ -227,8 +212,8 @@ func (s *Service) AddGroupMember(ctx context.Context, a Actor, groupID, memberID
 		return ErrNotFound
 	}
 	return s.tx(ctx, a, func(tx pgx.Tx) error {
-		var system bool
-		if err := tx.QueryRow(ctx, "select system_kind is not null from groups where id = $1", groupID).Scan(&system); err != nil {
+		system, err := membersql.New(tx).GroupIsSystem(ctx, groupID)
+		if err != nil {
 			return notFound(err)
 		}
 		if system {
@@ -240,28 +225,26 @@ func (s *Service) AddGroupMember(ctx context.Context, a Actor, groupID, memberID
 		if err := a.canGrantGroups(ctx, tx, []string{groupID}); err != nil {
 			return err
 		}
-		var supplier bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from members where id = $1 and member_type = 'supplier')", memberID).Scan(&supplier); err != nil {
+		q := rolesql.New(tx)
+		supplier, err := q.SupplierMemberExists(ctx, memberID)
+		if err != nil {
 			return err
 		}
 		if supplier {
 			return supplierNoRoles()
 		}
-		tag, err := tx.Exec(ctx, `insert into group_members (tenant_id, group_id, member_id)
-			select app_tenant(), $1, m.id from members m where m.id = $2 and m.status <> 'anonymized'
-			on conflict do nothing`, groupID, memberID)
+		added, err := q.InsertGroupMember(ctx, rolesql.InsertGroupMemberParams{GroupID: groupID, MemberID: memberID})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
-			var exists bool
-			_ = tx.QueryRow(ctx, "select exists (select 1 from group_members where group_id = $1 and member_id = $2)", groupID, memberID).Scan(&exists)
+		if added == 0 {
+			exists, _ := q.GroupMemberExists(ctx, rolesql.GroupMemberExistsParams{GroupID: groupID, MemberID: memberID})
 			if exists {
 				return nil
 			}
 			return invalid("member_id", "membro inesistente")
 		}
-		return a.audit(ctx, tx, "group.member_add", "group", groupID, map[string]any{"member": memberID})
+		return a.audit(ctx, tx, "group.member_add", "group", groupID, groupMemberPayload{Member: memberID})
 	})
 }
 
@@ -271,8 +254,9 @@ func (s *Service) RemoveGroupMember(ctx context.Context, a Actor, groupID, membe
 		return ErrNotFound
 	}
 	return s.tx(ctx, a, func(tx pgx.Tx) error {
-		var system bool
-		if err := tx.QueryRow(ctx, "select system_kind is not null from groups where id = $1", groupID).Scan(&system); err != nil {
+		q := membersql.New(tx)
+		system, err := q.GroupIsSystem(ctx, groupID)
+		if err != nil {
 			return notFound(err)
 		}
 		if system {
@@ -284,17 +268,17 @@ func (s *Service) RemoveGroupMember(ctx context.Context, a Actor, groupID, membe
 		if err := a.canGrantGroups(ctx, tx, []string{groupID}); err != nil {
 			return err
 		}
-		tag, err := tx.Exec(ctx, "delete from group_members where group_id = $1 and member_id = $2", groupID, memberID)
+		removed, err := q.DeleteGroupMember(ctx, membersql.DeleteGroupMemberParams{GroupID: groupID, MemberID: memberID})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if removed == 0 {
 			return ErrNotFound
 		}
 		if err := ensureAdmin(ctx, tx); err != nil {
 			return err
 		}
-		return a.audit(ctx, tx, "group.member_remove", "group", groupID, map[string]any{"member": memberID})
+		return a.audit(ctx, tx, "group.member_remove", "group", groupID, groupMemberPayload{Member: memberID})
 	})
 }
 
@@ -307,8 +291,8 @@ func checkNotIdPManaged(ctx context.Context, tx pgx.Tx, groupIDs []string) error
 	if len(groupIDs) == 0 {
 		return nil
 	}
-	var managed bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from idp_group_mappings where group_id = any($1::uuid[]))", groupIDs).Scan(&managed); err != nil {
+	managed, err := membersql.New(tx).AnyGroupIdPManaged(ctx, groupIDs)
+	if err != nil {
 		return err
 	}
 	if managed {

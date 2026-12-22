@@ -89,6 +89,11 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Portale delle richieste: bozze, catalogo, chiarimenti e chiusura | [portalsql](../internal/modules/report/internal/portalsql) |
 | Incidenti, notifiche normative e bozze | [incidentsql](../internal/modules/risk/internal/incidentsql) |
 | Rischi, fornitori, contratti, entità e scadenze | [risksql](../internal/modules/risk/internal/risksql) |
+| Persone, inviti e link, scadenze, accesso agli oggetti e simulazione | [membersql](../internal/platform/admin/internal/membersql) |
+| Ruoli, ruoli sugli oggetti, gruppi, MFA e separazione dei compiti | [rolesql](../internal/platform/admin/internal/rolesql) |
+| Identità aziendale, accesso OIDC, mappature dei gruppi e SCIM | [idpsql](../internal/platform/admin/internal/idpsql) |
+| Sessioni, permessi, MFA, identità esterne, token API e OAuth | [authsql](../internal/platform/auth/internal/authsql) |
+| Organizzazioni, account, ruoli iniziali, impostazioni e lingue | [tenantsql](../internal/platform/tenant/internal/tenantsql) |
 | Visibilità di un elemento e ruoli | [visibilitysql](../internal/engine/internal/visibilitysql) |
 
 Installa sqlc v1.30.0 nel PATH. Imposta `PILOT_URL` con la connessione a un

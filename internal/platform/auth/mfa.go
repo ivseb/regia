@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/audit"
+	"regia/internal/platform/auth/internal/authsql"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/qr"
 	"regia/internal/platform/secretbox"
@@ -86,15 +87,17 @@ func mfaContext(accountID string) string { return "mfa:" + accountID }
 
 // mfaGate decide, dopo la password, se serve il secondo fattore.
 func (s *Service) mfaGate(ctx context.Context, accountID string, ip netip.Addr, userAgent string) error {
-	var enabled, required bool
+	var gate authsql.MFAGateRow
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, "select mfa_enabled_at is not null and mfa_secret_enc is not null, account_mfa_required($1) from accounts where id = $1",
-			accountID).Scan(&enabled, &required)
+		var err error
+		gate, err = authsql.New(tx).MFAGate(ctx, accountID)
+		return err
 	})
 	if err != nil {
 		return err
 	}
-	if !enabled && !required {
+	enabled := gate.Enabled
+	if !enabled && !gate.Required {
 		return nil
 	}
 	purpose := "verify"
@@ -115,12 +118,12 @@ func (s *Service) newChallenge(ctx context.Context, accountID, purpose string, i
 	}
 	err = s.db.Global(ctx, func(tx pgx.Tx) error {
 		// Una sola sfida aperta per account: un nuovo login annulla la precedente.
-		if _, err := tx.Exec(ctx, "delete from mfa_challenges where account_id = $1 or expires_at < now()", accountID); err != nil {
+		q := authsql.New(tx)
+		if err := q.DeleteChallengesOfAccount(ctx, accountID); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `insert into mfa_challenges (token_hash, account_id, purpose, ip, user_agent, expires_at)
-			values ($1, $2, $3, $4, $5, $6)`, h, accountID, purpose, ipOrNil(ip), clip.Bytes(userAgent, 400), time.Now().Add(mfaChallengeTTL))
-		return err
+		return q.InsertChallenge(ctx, authsql.InsertChallengeParams{TokenHash: h, AccountID: accountID, Purpose: purpose, Ip: ipOrNil(ip),
+			UserAgent: clip.Bytes(userAgent, 400), ExpiresAt: time.Now().Add(mfaChallengeTTL)})
 	})
 	return token, err
 }
@@ -134,11 +137,11 @@ func (s *Service) useChallenge(ctx context.Context, token, purpose string) (stri
 	h := sha256.Sum256([]byte(token))
 	var accountID string
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `update mfa_challenges set attempts = attempts + 1
-			where token_hash = $1 and purpose = $2 and expires_at > now() and attempts < $3
-			returning account_id`, h[:], purpose, mfaChallengeAttempts).Scan(&accountID)
+		q := authsql.New(tx)
+		var err error
+		accountID, err = q.CountChallengeAttempt(ctx, authsql.CountChallengeAttemptParams{TokenHash: h[:], Purpose: purpose, MaxAttempts: mfaChallengeAttempts})
 		if errors.Is(err, pgx.ErrNoRows) {
-			_, _ = tx.Exec(ctx, "delete from mfa_challenges where token_hash = $1", h[:])
+			_, _ = q.DeleteChallenge(ctx, h[:])
 			return ErrMFAChallenge
 		}
 		return err
@@ -157,8 +160,8 @@ func (s *Service) useChallenge(ctx context.Context, token, purpose string) (stri
 
 func (s *Service) dropChallenge(ctx context.Context, tx pgx.Tx, token string) error {
 	h := sha256.Sum256([]byte(token))
-	tag, err := tx.Exec(ctx, "delete from mfa_challenges where token_hash = $1", h[:])
-	if err == nil && tag.RowsAffected() == 0 {
+	n, err := authsql.New(tx).DeleteChallenge(ctx, h[:])
+	if err == nil && n == 0 {
 		return ErrMFAChallenge // già consumata da una richiesta parallela
 	}
 	return err
@@ -167,10 +170,9 @@ func (s *Service) dropChallenge(ctx context.Context, tx pgx.Tx, token string) er
 // checkCode verifica un codice TOTP del segreto attivo (o, con recovery, un codice di
 // recupero) e lo consuma. Restituisce il metodo usato: "totp" o "recovery".
 func (s *Service) checkCode(ctx context.Context, tx pgx.Tx, accountID, code string, recovery bool) (string, error) {
-	var sealed []byte
-	var last *int64
-	err := tx.QueryRow(ctx, "select mfa_secret_enc, mfa_last_step from accounts where id = $1 and mfa_enabled_at is not null for update",
-		accountID).Scan(&sealed, &last)
+	q := authsql.New(tx)
+	locked, err := q.LockActiveMFASecret(ctx, accountID)
+	sealed, last := locked.MfaSecretEnc, locked.MfaLastStep
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && sealed == nil) {
 		return "", ErrMFANotEnabled
 	}
@@ -186,8 +188,7 @@ func (s *Service) checkCode(ctx context.Context, tx pgx.Tx, accountID, code stri
 		lastStep = *last
 	}
 	if step, ok := verifyTOTP(secret, code, time.Now(), lastStep); ok {
-		_, err := tx.Exec(ctx, "update accounts set mfa_last_step = $2 where id = $1", accountID, step)
-		return "totp", err
+		return "totp", q.SetMFALastStep(ctx, authsql.SetMFALastStepParams{Step: step, ID: accountID})
 	}
 	if !recovery {
 		return "", ErrMFACode
@@ -196,20 +197,19 @@ func (s *Service) checkCode(ctx context.Context, tx pgx.Tx, accountID, code stri
 	if len(rc) != 10 {
 		return "", ErrMFACode
 	}
-	tag, err := tx.Exec(ctx, "update mfa_recovery_codes set used_at = now() where account_id = $1 and code_hash = $2 and used_at is null",
-		accountID, s.recoveryHash(accountID, rc))
+	used, err := q.UseRecoveryCode(ctx, authsql.UseRecoveryCodeParams{AccountID: accountID, CodeHash: s.recoveryHash(accountID, rc)})
 	if err != nil {
 		return "", err
 	}
-	if tag.RowsAffected() == 0 {
+	if used == 0 {
 		return "", ErrMFACode
 	}
 	return "recovery", nil
 }
 
-func (s *Service) auditMFA(ctx context.Context, accountID, action string, ip netip.Addr, payload map[string]any) {
+func (s *Service) auditMFA(ctx context.Context, accountID, action string, ip netip.Addr, payload mfaFailedPayload) {
 	_ = s.db.Global(ctx, func(tx pgx.Tx) error {
-		return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "account", EntityID: accountID, ActorAccountID: accountID, IP: ip, Payload: payload})
+		return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "account", EntityID: accountID, ActorAccountID: accountID, IP: ip}, payload)
 	})
 }
 
@@ -233,7 +233,7 @@ func (s *Service) VerifyMFA(ctx context.Context, challenge, code string, ip neti
 		return nil
 	})
 	if errors.Is(err, ErrMFACode) {
-		s.auditMFA(ctx, accountID, "auth.mfa_failed", ip, nil)
+		s.auditMFA(ctx, accountID, "auth.mfa_failed", ip, mfaFailedPayload{})
 		return "", err
 	}
 	if err != nil {
@@ -251,7 +251,8 @@ func (s *Service) BeginMFAChallengeSetup(ctx context.Context, challenge string) 
 	h := sha256.Sum256([]byte(challenge))
 	var accountID string
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, "select account_id from mfa_challenges where token_hash = $1 and purpose = 'setup' and expires_at > now()", h[:]).Scan(&accountID)
+		var err error
+		accountID, err = authsql.New(tx).SetupChallengeAccount(ctx, h[:])
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrMFAChallenge
 		}
@@ -277,7 +278,7 @@ func (s *Service) ConfirmMFAChallengeSetup(ctx context.Context, challenge, code 
 		return s.dropChallenge(ctx, tx, challenge)
 	})
 	if errors.Is(err, ErrMFACode) {
-		s.auditMFA(ctx, accountID, "auth.mfa_failed", ip, map[string]any{"setup": true})
+		s.auditMFA(ctx, accountID, "auth.mfa_failed", ip, mfaFailedPayload{Setup: true})
 		return "", nil, err
 	}
 	if err != nil {
@@ -292,9 +293,9 @@ func (s *Service) ConfirmMFAChallengeSetup(ctx context.Context, challenge, code 
 func (s *Service) MFAStatus(ctx context.Context, p *Principal) (*MFAStatus, error) {
 	out := &MFAStatus{SessionMFA: p.MFA}
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `select password_hash is not null, mfa_enabled_at is not null and mfa_secret_enc is not null, mfa_enabled_at,
-			(select count(*) from mfa_recovery_codes where account_id = a.id and used_at is null), account_mfa_required(a.id)
-			from accounts a where a.id = $1`, p.AccountID).Scan(&out.Available, &out.Enabled, &out.EnabledAt, &out.RecoveryLeft, &out.Required)
+		row, err := authsql.New(tx).MFAStatus(ctx, p.AccountID)
+		out.Available, out.Enabled, out.EnabledAt, out.RecoveryLeft, out.Required = row.Available, row.Enabled, row.EnabledAt, int(row.RecoveryLeft), row.Required
+		return err
 	})
 	if !out.Enabled {
 		out.EnabledAt = nil
@@ -315,19 +316,19 @@ func (s *Service) beginSetup(ctx context.Context, accountID string) (*MFASetup, 
 	}
 	var email string
 	err = s.db.Global(ctx, func(tx pgx.Tx) error {
-		var hasPassword, enabled bool
-		if err := tx.QueryRow(ctx, "select email, password_hash is not null, mfa_enabled_at is not null from accounts where id = $1", accountID).
-			Scan(&email, &hasPassword, &enabled); err != nil {
+		q := authsql.New(tx)
+		acc, err := q.AccountForMFASetup(ctx, accountID)
+		if err != nil {
 			return err
 		}
-		if !hasPassword {
+		email = acc.Email
+		if !acc.HasPassword {
 			return ErrMFAUnavailable
 		}
-		if enabled {
+		if acc.Enabled {
 			return ErrMFAAlready
 		}
-		_, err := tx.Exec(ctx, "update accounts set mfa_pending_enc = $2 where id = $1", accountID, sealed)
-		return err
+		return q.SetPendingMFA(ctx, authsql.SetPendingMFAParams{Sealed: sealed, ID: accountID})
 	})
 	if err != nil {
 		return nil, err
@@ -348,14 +349,15 @@ func (s *Service) beginSetup(ctx context.Context, accountID string) (*MFASetup, 
 
 // enable verifica il codice sul segreto in attesa e lo rende attivo, con i codici di recupero.
 func (s *Service) enable(ctx context.Context, tx pgx.Tx, accountID, code string, ip netip.Addr) ([]string, error) {
-	var pending []byte
-	var enabled bool
-	if err := tx.QueryRow(ctx, "select mfa_pending_enc, mfa_enabled_at is not null from accounts where id = $1 for update", accountID).Scan(&pending, &enabled); err != nil {
+	q := authsql.New(tx)
+	locked, err := q.LockPendingMFA(ctx, accountID)
+	if err != nil {
 		return nil, err
 	}
-	if enabled {
+	if locked.Enabled {
 		return nil, ErrMFAAlready
 	}
+	pending := locked.MfaPendingEnc
 	if pending == nil {
 		return nil, ErrMFANotPending
 	}
@@ -367,8 +369,7 @@ func (s *Service) enable(ctx context.Context, tx pgx.Tx, accountID, code string,
 	if !ok {
 		return nil, ErrMFACode
 	}
-	if _, err := tx.Exec(ctx, `update accounts set mfa_secret_enc = mfa_pending_enc, mfa_pending_enc = null,
-		mfa_enabled_at = now(), mfa_last_step = $2 where id = $1`, accountID, step); err != nil {
+	if err := q.ActivatePendingMFA(ctx, authsql.ActivatePendingMFAParams{Step: step, ID: accountID}); err != nil {
 		return nil, err
 	}
 	codes, err := s.newRecoveryCodes(ctx, tx, accountID)
@@ -390,7 +391,7 @@ func (s *Service) EnableMFA(ctx context.Context, p *Principal, code string, ip n
 			return err
 		}
 		if p.SessionID != "" {
-			_, err = tx.Exec(ctx, "update sessions set mfa = true where id = $1", p.SessionID)
+			err = authsql.New(tx).SetSessionMFA(ctx, p.SessionID)
 		}
 		return err
 	})
@@ -406,8 +407,8 @@ func (s *Service) DisableMFA(ctx context.Context, p *Principal, code string, ip 
 		return ErrRateLimited
 	}
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		var required bool
-		if err := tx.QueryRow(ctx, "select account_mfa_required($1)", p.AccountID).Scan(&required); err != nil {
+		required, err := authsql.New(tx).AccountMFARequired(ctx, p.AccountID)
+		if err != nil {
 			return err
 		}
 		if required {
@@ -422,7 +423,7 @@ func (s *Service) DisableMFA(ctx context.Context, p *Principal, code string, ip 
 		return audit.Append(ctx, tx, audit.Event{Action: "auth.mfa_disable", EntityType: "account", EntityID: p.AccountID, ActorAccountID: p.AccountID, IP: ip})
 	})
 	if errors.Is(err, ErrMFACode) {
-		s.auditMFA(ctx, p.AccountID, "auth.mfa_failed", ip, map[string]any{"disable": true})
+		s.auditMFA(ctx, p.AccountID, "auth.mfa_failed", ip, mfaFailedPayload{Disable: true})
 	}
 	if err == nil {
 		s.mfaLimiter.reset(p.AccountID)
@@ -447,7 +448,7 @@ func (s *Service) RegenerateRecoveryCodes(ctx context.Context, p *Principal, cod
 		return audit.Append(ctx, tx, audit.Event{Action: "auth.mfa_recovery_regenerate", EntityType: "account", EntityID: p.AccountID, ActorAccountID: p.AccountID, IP: ip})
 	})
 	if errors.Is(err, ErrMFACode) {
-		s.auditMFA(ctx, p.AccountID, "auth.mfa_failed", ip, map[string]any{"recovery_codes": true})
+		s.auditMFA(ctx, p.AccountID, "auth.mfa_failed", ip, mfaFailedPayload{RecoveryCodes: true})
 	}
 	if err == nil {
 		s.mfaLimiter.reset(p.AccountID)
@@ -458,15 +459,14 @@ func (s *Service) RegenerateRecoveryCodes(ctx context.Context, p *Principal, cod
 // clearMFA toglie segreto, attivazione in corso e codici di recupero (anche per il reset
 // fatto da un amministratore, in internal/platform/admin).
 func clearMFA(ctx context.Context, tx pgx.Tx, accountID string) error {
-	if _, err := tx.Exec(ctx, `update accounts set mfa_secret_enc = null, mfa_pending_enc = null, mfa_enabled_at = null,
-		mfa_last_step = null where id = $1`, accountID); err != nil {
+	q := authsql.New(tx)
+	if err := q.ResetAccountMFA(ctx, accountID); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "delete from mfa_challenges where account_id = $1", accountID); err != nil {
+	if err := q.DeleteAccountChallenges(ctx, accountID); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, "delete from mfa_recovery_codes where account_id = $1", accountID)
-	return err
+	return q.DeleteRecoveryCodes(ctx, accountID)
 }
 
 // ClearMFA è clearMFA per il pacchetto di amministrazione.
@@ -475,7 +475,8 @@ func ClearMFA(ctx context.Context, tx pgx.Tx, accountID string) error {
 }
 
 func (s *Service) newRecoveryCodes(ctx context.Context, tx pgx.Tx, accountID string) ([]string, error) {
-	if _, err := tx.Exec(ctx, "delete from mfa_recovery_codes where account_id = $1", accountID); err != nil {
+	q := authsql.New(tx)
+	if err := q.DeleteRecoveryCodes(ctx, accountID); err != nil {
 		return nil, err
 	}
 	out := make([]string, 0, recoveryCodes)
@@ -498,12 +499,11 @@ func (s *Service) newRecoveryCodes(ctx context.Context, tx pgx.Tx, accountID str
 			sb.WriteByte(recoveryAlphabet[int(x)%len(recoveryAlphabet)])
 		}
 		code := sb.String()
-		tag, err := tx.Exec(ctx, "insert into mfa_recovery_codes (account_id, code_hash) values ($1, $2) on conflict do nothing",
-			accountID, s.recoveryHash(accountID, normalizeRecovery(code)))
+		inserted, err := q.InsertRecoveryCode(ctx, authsql.InsertRecoveryCodeParams{AccountID: accountID, CodeHash: s.recoveryHash(accountID, normalizeRecovery(code))})
 		if err != nil {
 			return nil, err
 		}
-		if tag.RowsAffected() == 1 {
+		if inserted == 1 {
 			out = append(out, code)
 		}
 	}

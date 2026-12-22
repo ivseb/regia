@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/audit"
+	"regia/internal/platform/auth/internal/authsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 )
@@ -71,8 +72,7 @@ func (p *Principal) CanImpersonate() bool {
 func (s *Service) impersonated(ctx context.Context, real *Principal, targetAccount string) (*Principal, error) {
 	drop := func() (*Principal, error) {
 		err := s.db.Global(ctx, func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, "update sessions set impersonated_account_id = null, impersonation_read_only = false where id = $1", real.SessionID)
-			return err
+			return authsql.New(tx).ClearSessionImpersonation(ctx, real.SessionID)
 		})
 		return real, err
 	}
@@ -85,10 +85,11 @@ func (s *Service) impersonated(ctx context.Context, real *Principal, targetAccou
 	}
 	var target *Membership
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, "select email, display_name from accounts where id = $1", targetAccount).
-			Scan(&p.Email, &p.DisplayName); err != nil {
+		acc, err := authsql.New(tx).AccountEmailName(ctx, targetAccount)
+		if err != nil {
 			return err
 		}
+		p.Email, p.DisplayName = acc.Email, acc.DisplayName
 		all, err := memberships(ctx, tx, targetAccount)
 		if err != nil {
 			return err
@@ -132,9 +133,8 @@ func (s *Service) StartImpersonation(ctx context.Context, p *Principal, memberID
 		return ErrImpersonateSelf
 	}
 	return s.db.InTenant(ctx, p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var account *string
-		err := tx.QueryRow(ctx, `select account_id::text from members
-			where id = $1 and status = 'active' and (access_until is null or access_until > now())`, memberID).Scan(&account)
+		q := authsql.New(tx)
+		account, err := q.ImpersonableAccount(ctx, memberID)
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && account == nil) {
 			return ErrImpersonateTarget
 		}
@@ -144,11 +144,11 @@ func (s *Service) StartImpersonation(ctx context.Context, p *Principal, memberID
 		if *account == realAccount {
 			return ErrImpersonateSelf
 		}
-		if _, err := tx.Exec(ctx, "update sessions set impersonated_account_id = $1, impersonation_read_only = $3 where id = $2", *account, p.SessionID, readOnly); err != nil {
+		if err := q.SetSessionImpersonation(ctx, authsql.SetSessionImpersonationParams{AccountID: account, ReadOnly: readOnly, SessionID: p.SessionID}); err != nil {
 			return err
 		}
-		return audit.Append(audit.WithImpersonator(ctx, ""), tx, audit.Event{Action: "auth.impersonation.start", EntityType: "member", EntityID: memberID,
-			Payload: map[string]any{"read_only": readOnly}, ActorAccountID: realAccount, ActorMemberID: realMember, IP: ip})
+		return audit.AppendPayload(audit.WithImpersonator(ctx, ""), tx, audit.Event{Action: "auth.impersonation.start", EntityType: "member", EntityID: memberID,
+			ActorAccountID: realAccount, ActorMemberID: realMember, IP: ip}, impersonationPayload{ReadOnly: readOnly})
 	})
 }
 
@@ -159,10 +159,10 @@ func (s *Service) StopImpersonation(ctx context.Context, p *Principal, ip netip.
 		return nil
 	}
 	return s.db.InTenant(ctx, p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "update sessions set impersonated_account_id = null, impersonation_read_only = false where id = $1", p.SessionID); err != nil {
+		if err := authsql.New(tx).ClearSessionImpersonation(ctx, p.SessionID); err != nil {
 			return err
 		}
-		return audit.Append(audit.WithImpersonator(ctx, ""), tx, audit.Event{Action: "auth.impersonation.stop", EntityType: "member", EntityID: p.MemberID,
-			Payload: map[string]any{"read_only": p.Preview}, ActorAccountID: p.Impersonator.AccountID, ActorMemberID: p.Impersonator.MemberID, IP: ip})
+		return audit.AppendPayload(audit.WithImpersonator(ctx, ""), tx, audit.Event{Action: "auth.impersonation.stop", EntityType: "member", EntityID: p.MemberID,
+			ActorAccountID: p.Impersonator.AccountID, ActorMemberID: p.Impersonator.MemberID, IP: ip}, impersonationPayload{ReadOnly: p.Preview})
 	})
 }

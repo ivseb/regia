@@ -8,6 +8,8 @@ import (
 	"sort"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/platform/admin/internal/membersql"
 	"regia/internal/platform/rbac"
 )
 
@@ -56,77 +58,73 @@ func (s *Service) ExplainAccess(ctx context.Context, tenantID, memberID string) 
 		if err != nil {
 			return err
 		}
-		var exists bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from members where id = $1)", memberID).Scan(&exists); err != nil {
+		q := membersql.New(tx)
+		exists, err := q.MemberIDExists(ctx, memberID)
+		if err != nil {
 			return err
 		}
 		if !exists {
 			return ErrNotFound
 		}
-		rows, err := tx.Query(ctx, `select g.id, g.name from groups g
-			where g.id in (select group_id from group_members where member_id = $1) order by g.name`, memberID)
+		names, err := loadAccessGroups(ctx, q, memberID, out)
 		if err != nil {
 			return err
 		}
-		names := map[string]string{}
-		for rows.Next() {
-			var g AccessGroup
-			if err := rows.Scan(&g.ID, &g.Name); err != nil {
-				rows.Close()
-				return err
-			}
-			names[g.ID] = g.Name
-			out.Groups = append(out.Groups, g)
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return err
-		}
-
-		rows, err = tx.Query(ctx, `select r.id, r.name, r.permissions, ra.group_id, ra.member_id is not null, sp.name
-			from role_assignments ra
-			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			left join spaces sp on sp.tenant_id = ra.tenant_id and sp.id = ra.space_id
-			where ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and (ra.member_id = $1 or ra.group_id is not null)
-			order by r.name`, memberID)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var g AccessGrant
-			var gid *string
-			var isMember bool
-			if err := rows.Scan(&g.RoleID, &g.Role, &g.Permissions, &gid, &isMember, &g.Space); err != nil {
-				return err
-			}
-			g.Scope = "tenant"
-			if g.Space == nil {
-				g.Permissions = rules.Permissions(g.Permissions)
-			}
-			if g.Space != nil {
-				g.Scope = "space"
-			}
-			switch {
-			case isMember:
-				g.Source, g.Chain = "direct", []string{}
-			case gid != nil && names[*gid] != "":
-				g.Chain = []string{names[*gid]}
-				g.Source = "group"
-			default:
-				continue // gruppo a cui la persona non appartiene
-			}
-			out.Grants = append(out.Grants, g)
-		}
-		return rows.Err()
+		return loadAccessGrants(ctx, q, memberID, names, rules, out)
 	})
 	if err != nil {
 		return nil, err
 	}
-	// Il permesso vale per ambito: un ruolo di spazio non concede il permesso del tenant.
+	out.Permissions = accessPermissions(out.Grants)
+	return out, nil
+}
+
+// loadAccessGroups elenca i gruppi del membro e restituisce i loro nomi per identificativo.
+func loadAccessGroups(ctx context.Context, q *membersql.Queries, memberID string, out *AccessExplain) (map[string]string, error) {
+	groups, err := q.MemberGroups(ctx, memberID)
+	if err != nil {
+		return nil, err
+	}
+	names := map[string]string{}
+	for _, g := range groups {
+		names[g.ID] = g.Name
+		out.Groups = append(out.Groups, AccessGroup(g))
+	}
+	return names, nil
+}
+
+func loadAccessGrants(ctx context.Context, q *membersql.Queries, memberID string, names map[string]string, rules rbac.Rules, out *AccessExplain) error {
+	rows, err := q.AccessGrants(ctx, memberID)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		g := AccessGrant{RoleID: r.ID, Role: r.Name, Permissions: r.Permissions, Space: r.Space, Scope: "tenant"}
+		if g.Space == nil {
+			g.Permissions = rules.Permissions(g.Permissions)
+		}
+		if g.Space != nil {
+			g.Scope = "space"
+		}
+		switch {
+		case r.IsMember:
+			g.Source, g.Chain = "direct", []string{}
+		case r.GroupID != nil && names[*r.GroupID] != "":
+			g.Chain = []string{names[*r.GroupID]}
+			g.Source = "group"
+		default:
+			continue // gruppo a cui la persona non appartiene
+		}
+		out.Grants = append(out.Grants, g)
+	}
+	return nil
+}
+
+// accessPermissions raggruppa i permessi per ambito: un ruolo di spazio non concede il permesso del tenant.
+func accessPermissions(grants []AccessGrant) []AccessPermission {
 	type key struct{ perm, space string }
 	byPerm := map[key][]int{}
-	for i, g := range out.Grants {
+	for i, g := range grants {
 		for _, p := range g.Permissions {
 			k := key{perm: p}
 			if g.Space != nil {
@@ -145,13 +143,14 @@ func (s *Service) ExplainAccess(ctx context.Context, tenantID, memberID string) 
 		}
 		return keys[i].perm < keys[j].perm
 	})
+	out := []AccessPermission{}
 	for _, k := range keys {
 		ap := AccessPermission{Permission: k.perm, From: byPerm[k]}
 		if k.space != "" {
 			sp := k.space
 			ap.Space = &sp
 		}
-		out.Permissions = append(out.Permissions, ap)
+		out = append(out, ap)
 	}
-	return out, nil
+	return out
 }

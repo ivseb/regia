@@ -11,10 +11,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/platform/admin/internal/membersql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
-	"regia/internal/platform/sqlval"
 )
 
 // Link monouso a scadenza per gli inviti e per scegliere o reimpostare la password.
@@ -47,11 +47,12 @@ func (s *Service) newInvitation(ctx context.Context, tx pgx.Tx, a Actor, memberI
 		return nil, err
 	}
 	l := &Link{Kind: "invite", Token: token, ExpiresAt: time.Now().Add(s.opts.InviteTTL).Truncate(time.Second)}
-	if _, err := tx.Exec(ctx, `update invitations set revoked_at = now() where member_id = $1 and accepted_at is null and revoked_at is null`, memberID); err != nil {
+	q := membersql.New(tx)
+	if err := q.RevokeMemberInvitations(ctx, memberID); err != nil {
 		return nil, err
 	}
-	_, err = tx.Exec(ctx, `insert into invitations (tenant_id, id, member_id, token_hash, new_account, created_by, expires_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6)`, db.NewID(), memberID, h, newAccount, sqlval.NullableTrim(a.MemberID), l.ExpiresAt)
+	err = q.InsertInvitation(ctx, membersql.InsertInvitationParams{ID: db.NewID(), MemberID: memberID, TokenHash: h,
+		NewAccount: newAccount, CreatedBy: optionalTrim(a.MemberID), ExpiresAt: l.ExpiresAt})
 	return l, err
 }
 
@@ -62,11 +63,12 @@ func (s *Service) newReset(ctx context.Context, tx pgx.Tx, a Actor, accountID st
 	}
 	l := &Link{Kind: "password", Token: token, ExpiresAt: time.Now().Add(s.opts.ResetTTL).Truncate(time.Second)}
 	// Un link nuovo annulla i precedenti dello stesso account.
-	if _, err := tx.Exec(ctx, "update password_resets set used_at = now() where account_id = $1 and used_at is null", accountID); err != nil {
+	q := membersql.New(tx)
+	if err := q.ExpirePasswordResets(ctx, accountID); err != nil {
 		return nil, err
 	}
-	_, err = tx.Exec(ctx, `insert into password_resets (id, account_id, token_hash, issued_tenant_id, issued_by, expires_at)
-		values ($1, $2, $3, app_tenant(), $4, $5)`, db.NewID(), accountID, h, sqlval.NullableTrim(a.MemberID), l.ExpiresAt)
+	err = q.InsertPasswordReset(ctx, membersql.InsertPasswordResetParams{ID: db.NewID(), AccountID: accountID, TokenHash: h,
+		IssuedBy: optionalTrim(a.MemberID), ExpiresAt: l.ExpiresAt})
 	return l, err
 }
 
@@ -77,21 +79,17 @@ func (s *Service) ResendInvitation(ctx context.Context, a Actor, memberID string
 	}
 	var l *Link
 	err := s.tx(ctx, a, func(tx pgx.Tx) error {
-		var status string
-		var newAccount bool
-		if err := tx.QueryRow(ctx, `select m.status, coalesce(a.password_hash is null and not exists
-			(select 1 from account_identities ai where ai.account_id = a.id), false)
-			from members m left join accounts a on a.id = m.account_id where m.id = $1`, memberID).Scan(&status, &newAccount); err != nil {
+		state, err := membersql.New(tx).MemberInvitationState(ctx, memberID)
+		if err != nil {
 			return notFound(err)
 		}
-		if status != "invited" {
+		if state.Status != "invited" {
 			return conflict("member.not_invited", "il membro ha già accettato l'invito")
 		}
 		if err := a.canActOn(ctx, tx, memberID); err != nil {
 			return err
 		}
-		var err error
-		if l, err = s.newInvitation(ctx, tx, a, memberID, newAccount); err != nil {
+		if l, err = s.newInvitation(ctx, tx, a, memberID, state.NewAccount); err != nil {
 			return err
 		}
 		return a.audit(ctx, tx, "member.invitation_renew", "member", memberID, nil)
@@ -120,9 +118,27 @@ func (s *Service) PasswordLink(ctx context.Context, a Actor, memberID string) (*
 		if l, err = s.newReset(ctx, tx, a, accountID); err != nil {
 			return err
 		}
-		return a.audit(ctx, tx, "member.password_link", "member", memberID, map[string]any{"account": accountID, "expires_at": l.ExpiresAt})
+		return a.audit(ctx, tx, "member.password_link", "member", memberID, passwordLinkPayload{Account: accountID, ExpiresAt: l.ExpiresAt})
 	})
 	return l, err
+}
+
+// passwordLinkPayload è il registro dell'emissione di un link per la password.
+type passwordLinkPayload struct {
+	Account   string    `json:"account"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// invitationAcceptedPayload è il registro dell'accettazione di un invito.
+type invitationAcceptedPayload struct {
+	NewAccount  bool `json:"new_account"`
+	PasswordSet bool `json:"password_set,omitempty"`
+}
+
+// passwordResetPayload è il registro della reimpostazione di una password.
+type passwordResetPayload struct {
+	Link           string `json:"link"`
+	SessionsClosed int64  `json:"sessions_closed"`
 }
 
 // InviteInfo è ciò che la pagina pubblica dell'invito mostra prima di accettare.
@@ -141,8 +157,9 @@ func (s *Service) invitationTenant(ctx context.Context, token string) (string, [
 		return "", nil, ErrLinkInvalid
 	}
 	var tenantID *string
-	if err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, "select invitation_tenant($1)::text", h).Scan(&tenantID)
+	if err := s.db.Global(ctx, func(tx pgx.Tx) (err error) {
+		tenantID, err = membersql.New(tx).InvitationTenant(ctx, h)
+		return err
 	}); err != nil {
 		return "", nil, err
 	}
@@ -160,19 +177,12 @@ func (s *Service) Invitation(ctx context.Context, token string) (*InviteInfo, er
 	}
 	out := &InviteInfo{SSOOnly: s.opts.PasswordOff()}
 	err = s.read(ctx, tenantID, func(tx pgx.Tx) error {
-		var hasPassword bool
-		err := tx.QueryRow(ctx, `select t.name, m.display_name, coalesce(nullif(m.email, ''), a.email), i.expires_at,
-				i.new_account, a.password_hash is not null
-			from invitations i
-			join members m on m.tenant_id = i.tenant_id and m.id = i.member_id and m.status = 'invited'
-			join accounts a on a.id = m.account_id
-			join tenants t on t.id = i.tenant_id
-			where i.token_hash = $1 and i.accepted_at is null and i.revoked_at is null and i.expires_at > now()`, h).
-			Scan(&out.Tenant, &out.DisplayName, &out.Email, &out.ExpiresAt, &out.NeedsPassword, &hasPassword)
+		r, err := membersql.New(tx).InvitationInfo(ctx, h)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrLinkInvalid
 		}
-		out.NeedsPassword = out.NeedsPassword && !hasPassword && !out.SSOOnly
+		out.Tenant, out.DisplayName, out.Email, out.ExpiresAt = r.Name, r.DisplayName, r.Email, r.ExpiresAt
+		out.NeedsPassword = r.NewAccount && !r.HasPassword && !out.SSOOnly
 		return err
 	})
 	if err != nil {
@@ -189,53 +199,56 @@ func (s *Service) AcceptInvitation(ctx context.Context, token, name, password st
 		return err
 	}
 	return s.db.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var invID, memberID, accountID string
-		var newAccount, hasPassword bool
-		err := tx.QueryRow(ctx, `select i.id, i.member_id, m.account_id, i.new_account, a.password_hash is not null
-			from invitations i
-			join members m on m.tenant_id = i.tenant_id and m.id = i.member_id and m.status = 'invited'
-			join accounts a on a.id = m.account_id
-			where i.token_hash = $1 and i.accepted_at is null and i.revoked_at is null and i.expires_at > now()
-			for update of i`, h).Scan(&invID, &memberID, &accountID, &newAccount, &hasPassword)
+		q := membersql.New(tx)
+		inv, err := q.InvitationForAccept(ctx, h)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrLinkInvalid
 		}
 		if err != nil {
 			return err
 		}
-		payload := map[string]any{"new_account": newAccount}
-		if newAccount && !hasPassword {
-			if n := cleanName(name, 120); n != "" {
-				if _, err := tx.Exec(ctx, "update accounts set display_name = $2, updated_at = now() where id = $1", accountID, n); err != nil {
-					return err
-				}
-				if _, err := tx.Exec(ctx, "update members set display_name = $2 where id = $1", memberID, n); err != nil {
-					return err
-				}
-			}
-			if !s.opts.PasswordOff() {
-				if err := auth.ValidatePassword(password); err != nil {
-					return invalid("password", err.Error())
-				}
-				hash, err := auth.HashPassword(password)
-				if err != nil {
-					return err
-				}
-				if _, err := tx.Exec(ctx, "update accounts set password_hash = $2, updated_at = now() where id = $1", accountID, hash); err != nil {
-					return err
-				}
-				payload["password_set"] = true
+		payload := invitationAcceptedPayload{NewAccount: inv.NewAccount}
+		if inv.NewAccount && !inv.HasPassword {
+			if payload.PasswordSet, err = s.chooseNameAndPassword(ctx, q, inv, name, password); err != nil {
+				return err
 			}
 		}
-		if _, err := tx.Exec(ctx, "update members set status = 'active', updated_at = now() where id = $1", memberID); err != nil {
+		if err := q.ActivateMember(ctx, inv.MemberID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "update invitations set accepted_at = now() where id = $1", invID); err != nil {
+		if err := q.AcceptInvitation(ctx, inv.ID); err != nil {
 			return err
 		}
-		return audit.Append(ctx, tx, audit.Event{Action: "member.invitation_accept", EntityType: "member", EntityID: memberID,
-			ActorAccountID: accountID, ActorMemberID: memberID, IP: ip, Payload: payload})
+		return audit.AppendPayload(ctx, tx, audit.Event{Action: "member.invitation_accept", EntityType: "member", EntityID: inv.MemberID,
+			ActorAccountID: inv.AccountID, ActorMemberID: inv.MemberID, IP: ip}, payload)
 	})
+}
+
+// chooseNameAndPassword salva il nome e la password scelti da chi accetta l'invito di un account nuovo; dice se
+// la password è stata impostata.
+func (s *Service) chooseNameAndPassword(ctx context.Context, q *membersql.Queries, inv membersql.InvitationForAcceptRow, name, password string) (bool, error) {
+	if n := cleanName(name, 120); n != "" {
+		if err := q.SetAccountDisplayName(ctx, membersql.SetAccountDisplayNameParams{ID: inv.AccountID, DisplayName: n}); err != nil {
+			return false, err
+		}
+		if err := q.SetMemberDisplayName(ctx, membersql.SetMemberDisplayNameParams{ID: inv.MemberID, DisplayName: n}); err != nil {
+			return false, err
+		}
+	}
+	if s.opts.PasswordOff() {
+		return false, nil
+	}
+	if err := auth.ValidatePassword(password); err != nil {
+		return false, invalid("password", err.Error())
+	}
+	hash, err := auth.HashPassword(password)
+	if err != nil {
+		return false, err
+	}
+	if err := q.SetAccountPasswordHash(ctx, membersql.SetAccountPasswordHashParams{ID: inv.AccountID, PasswordHash: hash}); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // ResetInfo legge un link di reimpostazione valido (per la pagina pubblica).
@@ -245,11 +258,11 @@ func (s *Service) ResetInfo(ctx context.Context, token string) (email string, ex
 		return "", time.Time{}, ErrLinkInvalid
 	}
 	err = s.db.Global(ctx, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `select a.email, r.expires_at from password_resets r join accounts a on a.id = r.account_id
-			where r.token_hash = $1 and r.used_at is null and r.expires_at > now()`, h).Scan(&email, &expires)
+		r, err := membersql.New(tx).PasswordResetInfo(ctx, h)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrLinkInvalid
 		}
+		email, expires = r.Email, r.ExpiresAt
 		return err
 	})
 	return email, expires, err
@@ -273,26 +286,25 @@ func (s *Service) ResetPassword(ctx context.Context, token, password string, ip 
 		return err
 	}
 	return s.db.Global(ctx, func(tx pgx.Tx) error {
-		var id, accountID string
-		err := tx.QueryRow(ctx, `update password_resets set used_at = now()
-			where token_hash = $1 and used_at is null and expires_at > now() returning id, account_id`, h).Scan(&id, &accountID)
+		q := membersql.New(tx)
+		used, err := q.UsePasswordReset(ctx, h)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrLinkInvalid
 		}
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "update accounts set password_hash = $2, updated_at = now() where id = $1", accountID, hash); err != nil {
+		if err := q.SetAccountPasswordHash(ctx, membersql.SetAccountPasswordHashParams{ID: used.AccountID, PasswordHash: hash}); err != nil {
 			return err
 		}
-		tag, err := tx.Exec(ctx, "delete from sessions where account_id = $1", accountID)
+		closed, err := q.CloseAllSessions(ctx, used.AccountID)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "delete from mfa_challenges where account_id = $1", accountID); err != nil {
+		if err := q.DeleteMFAChallenges(ctx, used.AccountID); err != nil {
 			return err
 		}
-		return audit.Append(ctx, tx, audit.Event{Action: "auth.password_reset", EntityType: "account", EntityID: accountID,
-			ActorAccountID: accountID, IP: ip, Payload: map[string]any{"link": id, "sessions_closed": tag.RowsAffected()}})
+		return audit.AppendPayload(ctx, tx, audit.Event{Action: "auth.password_reset", EntityType: "account", EntityID: used.AccountID,
+			ActorAccountID: used.AccountID, IP: ip}, passwordResetPayload{Link: used.ID, SessionsClosed: closed})
 	})
 }

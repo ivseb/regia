@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/platform/admin/internal/idpsql"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 )
@@ -42,32 +43,14 @@ func groupState(ctx context.Context, tx pgx.Tx, m auth.Membership) (GroupState, 
 		out.Permissions = []string{}
 	}
 	slices.Sort(out.Permissions)
-	list := func(q string) ([]string, error) {
-		rows, err := tx.Query(ctx, q, m.MemberID)
-		if err != nil {
-			return nil, err
-		}
-		return pgx.CollectRows(rows, pgx.RowTo[string])
-	}
-	out.Memberships, err = list(`select 'idp:'||idp_group_id::text from idp_group_members where member_id=$1
- union select 'local:'||group_id::text from group_members where member_id=$1 order by 1`)
-	if err != nil {
+	q := idpsql.New(tx)
+	if out.Memberships, err = q.PreviewMemberships(ctx, m.MemberID); err != nil {
 		return out, err
 	}
-	out.Sources, err = list(`select distinct concat_ws(' → ',g.name,r.name,sp.name)
-  from role_assignments a join roles r on r.tenant_id=a.tenant_id and r.id=a.role_id
-  left join groups g on g.tenant_id=a.tenant_id and g.id=a.group_id
-  left join spaces sp on sp.tenant_id=a.tenant_id and sp.id=a.space_id
-  where a.element_id is null and a.unit_id is null and a.discovery_id is null and a.config_kind is null and (a.member_id=$1 or a.group_id in (select member_groups($1))) order by 1`)
-	if err != nil {
+	if out.Sources, err = q.PreviewSources(ctx, m.MemberID); err != nil {
 		return out, err
 	}
-	out.ObjectRoles, err = list(`select concat_ws(' → ',g.name,r.name)||' ('||count(distinct sh.element_id)||')'
-  from role_assignments sh join roles r on r.tenant_id=sh.tenant_id and r.id=sh.role_id
-  join elements e on e.id=sh.element_id and e.tenant_id=sh.tenant_id and e.deleted_at is null
-  left join groups g on g.tenant_id=sh.tenant_id and g.id=sh.group_id
-  where sh.element_id is not null and (sh.member_id=$1 or sh.group_id in (select member_groups($1)))
-  group by g.name,r.name order by 1`)
+	out.ObjectRoles, err = q.PreviewObjectRoles(ctx, m.MemberID)
 	return out, err
 }
 
@@ -81,8 +64,9 @@ func (s *Service) PreviewGroups(ctx context.Context, tenantID string, in GroupPr
 	rollback := errors.New("fine anteprima gruppi")
 	err := s.db.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		m := auth.Membership{MemberID: in.Member, TenantID: tenantID}
-		err := tx.QueryRow(ctx, `select member_type from members where id=$1 and status='active'
-   and member_type<>'supplier' and account_id is not null and (access_until is null or access_until>now())`, in.Member).Scan(&m.MemberType)
+		q := idpsql.New(tx)
+		var err error
+		m.MemberType, err = q.PreviewMemberType(ctx, in.Member)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -102,8 +86,8 @@ func (s *Service) PreviewGroups(ctx context.Context, tenantID string, in GroupPr
 			}
 			switch kind {
 			case "idp":
-				var mapped bool
-				if err := tx.QueryRow(ctx, `select exists(select 1 from idp_group_mappings where idp_group_id=$1)`, id).Scan(&mapped); err != nil {
+				mapped, err := q.IdPGroupMapped(ctx, id)
+				if err != nil {
 					return err
 				}
 				if !mapped {
@@ -112,19 +96,18 @@ func (s *Service) PreviewGroups(ctx context.Context, tenantID string, in GroupPr
 			case "local":
 				// Una mappatura effimera riproduce il risultato di una directory ipotetica.
 				// I gruppi reali gestiti da directory si cambiano solo tramite l'origine IdP.
-				var valid bool
-				if err := tx.QueryRow(ctx, `select exists(select 1 from groups g where g.id=$1 and g.system_kind is null
-      and not exists(select 1 from idp_group_mappings where group_id=g.id))`, id).Scan(&valid); err != nil {
+				valid, err := q.LocalGroupPreviewable(ctx, id)
+				if err != nil {
 					return err
 				}
 				if !valid {
 					return ErrNotFound
 				}
 				temporary := db.NewID()
-				if _, err := tx.Exec(ctx, `insert into idp_groups(tenant_id,id,external_id,source) values(app_tenant(),$1,$2,'manual')`, temporary, "preview-"+temporary); err != nil {
+				if err := q.InsertPreviewIdPGroup(ctx, idpsql.InsertPreviewIdPGroupParams{ID: temporary, ExternalID: "preview-" + temporary}); err != nil {
 					return err
 				}
-				if _, err := tx.Exec(ctx, `insert into idp_group_mappings(tenant_id,idp_group_id,group_id) values(app_tenant(),$1,$2)`, temporary, id); err != nil {
+				if err := q.InsertPreviewMapping(ctx, idpsql.InsertPreviewMappingParams{IdpGroupID: temporary, GroupID: id}); err != nil {
 					return err
 				}
 				id = temporary
@@ -132,9 +115,9 @@ func (s *Service) PreviewGroups(ctx context.Context, tenantID string, in GroupPr
 				return ErrNotFound
 			}
 			if i == 0 {
-				_, err = tx.Exec(ctx, `delete from idp_group_members where idp_group_id=$1 and member_id=$2`, id, in.Member)
+				err = q.DeletePreviewMembership(ctx, idpsql.DeletePreviewMembershipParams{IdpGroupID: id, MemberID: in.Member})
 			} else {
-				_, err = tx.Exec(ctx, `insert into idp_group_members(tenant_id,idp_group_id,member_id) values(app_tenant(),$1,$2)`, id, in.Member)
+				err = q.InsertPreviewMembership(ctx, idpsql.InsertPreviewMembershipParams{IdpGroupID: id, MemberID: in.Member})
 			}
 			if err != nil {
 				return err

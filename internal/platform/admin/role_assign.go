@@ -6,9 +6,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/platform/admin/internal/membersql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/separation"
-	"regia/internal/platform/sqlval"
 )
 
 // roleExpiryRule: un ruolo con scadenza obbligatoria (expiry_max_days) si assegna solo con una scadenza entro
@@ -26,6 +26,17 @@ func roleExpiryRule(maxDays *int, at *time.Time) error {
 			Msg: "la scadenza di questo ruolo non può superare il limite del ruolo"}
 	}
 	return nil
+}
+
+// roleAssignedPayload è il registro di un incarico di ruolo d'organizzazione; i campi della separazione dei
+// compiti si aggiungono solo quando ci sono conflitti.
+type roleAssignedPayload struct {
+	Assignment         string               `json:"assignment"`
+	Member             *string              `json:"member"`
+	Group              *string              `json:"group"`
+	ExpiresAt          *time.Time           `json:"expires_at"`
+	SeparationOverride string               `json:"separation_override,omitempty"`
+	SeparationWarnings []separation.Warning `json:"separation_warnings,omitempty"`
 }
 
 // AssignUntil assegna un ruolo (a livello di tenant) a un membro o a un gruppo, con una scadenza se serve. Una
@@ -51,10 +62,10 @@ func (s *Service) AssignUntil(ctx context.Context, a Actor, roleID, memberID, gr
 	id := db.NewID()
 	warnings := []separation.Warning{}
 	err := s.tx(ctx, a, func(tx pgx.Tx) error {
-		var exists bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments where role_id = $1 and space_id is null and element_id is null and unit_id is null and discovery_id is null and config_kind is null
-			and member_id is not distinct from $2::uuid and group_id is not distinct from $3::uuid)`,
-			roleID, sqlval.NullableTrim(memberID), sqlval.NullableTrim(groupID)).Scan(&exists); err != nil {
+		q := membersql.New(tx)
+		holderMember, holderGroup := optionalTrim(memberID), optionalTrim(groupID)
+		exists, err := q.RoleAssignmentExists(ctx, membersql.RoleAssignmentExistsParams{RoleID: roleID, MemberID: holderMember, GroupID: holderGroup})
+		if err != nil {
 			return err
 		}
 		if exists {
@@ -63,13 +74,11 @@ func (s *Service) AssignUntil(ctx context.Context, a Actor, roleID, memberID, gr
 		if err := checkAssignable(ctx, tx, a, roleID, memberID, until); err != nil {
 			return err
 		}
-		payload := map[string]any{"assignment": id, "member": sqlval.NullableTrim(memberID), "group": sqlval.NullableTrim(groupID), "expires_at": until}
-		var err error
-		if warnings, err = checkSeparation(ctx, tx, roleID, memberID, groupID, override, payload); err != nil {
+		payload := roleAssignedPayload{Assignment: id, Member: holderMember, Group: holderGroup, ExpiresAt: until}
+		if warnings, err = checkSeparation(ctx, tx, roleID, memberID, groupID, override, &payload); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "insert into role_assignments (tenant_id, id, role_id, member_id, group_id, expires_at) values (app_tenant(), $1, $2, $3, $4, $5)",
-			id, roleID, sqlval.NullableTrim(memberID), sqlval.NullableTrim(groupID), until); err != nil {
+		if err := q.InsertRoleAssignment(ctx, membersql.InsertRoleAssignmentParams{ID: id, RoleID: roleID, MemberID: holderMember, GroupID: holderGroup, ExpiresAt: until}); err != nil {
 			if isFK(err) {
 				return invalid("role_id", "ruolo, membro o gruppo inesistente")
 			}
@@ -82,26 +91,25 @@ func (s *Service) AssignUntil(ctx context.Context, a Actor, roleID, memberID, gr
 
 // checkAssignable: chi assegna può dare quei permessi, la scadenza rispetta il ruolo e la persona può riceverlo.
 func checkAssignable(ctx context.Context, tx pgx.Tx, a Actor, roleID, memberID string, until *time.Time) error {
-	var perms []string
-	var externalOrg bool
-	var maxDays *int
-	if err := tx.QueryRow(ctx, "select permissions, external_org, expiry_max_days from roles where id = $1", roleID).Scan(&perms, &externalOrg, &maxDays); err != nil {
+	q := membersql.New(tx)
+	role, err := q.RoleForAssignment(ctx, roleID)
+	if err != nil {
 		return invalid("role_id", "ruolo inesistente")
 	}
-	if err := a.canGrant(ctx, tx, perms); err != nil {
+	if err := a.canGrant(ctx, tx, role.Permissions); err != nil {
 		return err
 	}
-	if err := roleExpiryRule(maxDays, until); err != nil {
+	if err := roleExpiryRule(optionalDays(role.ExpiryMaxDays), until); err != nil {
 		return err
 	}
 	if memberID == "" {
 		return nil
 	}
-	var status, typ string
-	if err := tx.QueryRow(ctx, "select status, member_type from members where id = $1", memberID).Scan(&status, &typ); err != nil || status == "anonymized" {
+	m, err := q.MemberKind(ctx, memberID)
+	if err != nil || m.Status == "anonymized" {
 		return invalid("member_id", "membro inesistente")
 	}
-	if typ == "supplier" && !externalOrg {
+	if m.MemberType == "supplier" && !role.ExternalOrg {
 		return supplierNoRoles()
 	}
 	return nil

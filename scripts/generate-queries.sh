@@ -16,7 +16,10 @@ if [ "$#" -eq 0 ]; then
         notifysql webhooksql \
         timesql boardsql \
         reportsql portalsql \
-        incidentsql risksql
+        incidentsql risksql \
+        membersql rolesql idpsql \
+        authsql \
+        tenantsql
 fi
 # Verificare anche i file rimasti dopo la rimozione di una query. In modalità
 # di controllo si confronta il codice senza riscrivere il worktree.
@@ -34,6 +37,9 @@ for name do
         timesql|boardsql) dir="internal/modules/work/internal/$name" ;;
         reportsql|portalsql) dir="internal/modules/report/internal/$name" ;;
         incidentsql|risksql) dir="internal/modules/risk/internal/$name" ;;
+        membersql|rolesql|idpsql) dir="internal/platform/admin/internal/$name" ;;
+        authsql) dir="internal/platform/auth/internal/$name" ;;
+        tenantsql) dir="internal/platform/tenant/internal/$name" ;;
         approvalsql|policysql) dir="internal/engine/approval/internal/$name" ;;
         *) echo "$name" >&2; exit 1 ;;
     esac
@@ -185,6 +191,89 @@ sql:
             go_type:
               type: "int"
               pointer: false
+          - column: "ext_impact.estimate_effort_days"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "ai_calls.input_tokens"
+            go_type:
+              type: "int64"
+              pointer: true
+          - column: "ai_calls.output_tokens"
+            go_type:
+              type: "int64"
+              pointer: true
+          - column: "ai_calls.duration_ms"
+            go_type:
+              type: "int64"
+              pointer: true
+          - column: "ai_calls.cache_read_tokens"
+            go_type:
+              type: "int64"
+              pointer: false
+          - column: "ai_calls.cache_write_tokens"
+            go_type:
+              type: "int64"
+              pointer: false
+          - column: "story_ai_proposals.points"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "ai_calls.cost_usd"
+            go_type:
+              type: "float64"
+              pointer: false
+          - column: "ai_settings.monthly_budget_usd"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "ai_providers.price_input_usd"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "ai_providers.price_output_usd"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "wiki_pages.version"
+            go_type:
+              type: "int"
+              pointer: false
+          - column: "wiki_revisions.version"
+            go_type:
+              type: "int"
+              pointer: false
+          - column: "wiki_revisions.added"
+            go_type:
+              type: "int"
+              pointer: false
+          - column: "wiki_revisions.removed"
+            go_type:
+              type: "int"
+              pointer: false
+          - column: "wiki_revisions.restored_version"
+            go_type:
+              type: "int"
+              pointer: true
+          - column: "wiki_state.last_pages"
+            go_type:
+              type: "int"
+              pointer: false
+          - column: "scorecard_results.total"
+            go_type:
+              type: "float64"
+          - column: "value_plans.baseline"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "value_plans.target"
+            go_type:
+              type: "float64"
+              pointer: true
+          - column: "value_observations.actual"
+            go_type:
+              type: "float64"
+              pointer: true
           - column: "exchange_rates.rate_to_base"
             go_type:
               type: "float64"

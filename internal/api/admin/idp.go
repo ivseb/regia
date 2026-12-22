@@ -36,14 +36,14 @@ func (s *Server) adminIdP(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		}
 		base = scheme + "://" + r.Host
 	}
-	oidc := map[string]any{"enabled": s.OIDC != nil, "name": ""}
+	oidc := oidcInfo{Enabled: s.OIDC != nil}
 	if s.OIDC != nil {
-		oidc["name"] = s.OIDC.Name()
+		oidc.Name = s.OIDC.Name()
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{
-		"settings": out.Settings, "groups": out.Groups, "scim_tokens": out.SCIMTokens, "scim_active": out.SCIMActive,
-		"scim_base_url": base + scimhttp.ScimPrefix, "oidc": oidc,
-		"all_members_roles": out.AllMembersRoles, "only_viewer": out.OnlyViewer,
+	shared.WriteJSON(w, http.StatusOK, idpResponse{
+		Settings: out.Settings, Groups: out.Groups, SCIMTokens: out.SCIMTokens, SCIMActive: out.SCIMActive,
+		SCIMBaseURL: base + scimhttp.ScimPrefix, OIDC: oidc,
+		AllMembersRoles: out.AllMembersRoles, OnlyViewer: out.OnlyViewer,
 	})
 }
 
@@ -72,7 +72,7 @@ func (s *Server) adminCreateIdPGroup(w http.ResponseWriter, r *http.Request, p *
 		s.AdminError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"id": id})
+	shared.WriteJSON(w, http.StatusCreated, createdID{ID: id})
 }
 
 func (s *Server) adminDeleteIdPGroup(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -96,7 +96,7 @@ func (s *Server) adminCreateMapping(w http.ResponseWriter, r *http.Request, p *a
 		s.AdminError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"id": id})
+	shared.WriteJSON(w, http.StatusCreated, createdID{ID: id})
 }
 
 func (s *Server) adminDeleteMapping(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -120,7 +120,7 @@ func (s *Server) adminCreateSCIMToken(w http.ResponseWriter, r *http.Request, p 
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"token": secret, "item": t})
+	shared.WriteJSON(w, http.StatusCreated, scimTokenResponse{Token: secret, Item: t})
 }
 
 func (s *Server) adminRevokeSCIMToken(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

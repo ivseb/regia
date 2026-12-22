@@ -6,7 +6,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"regia/internal/platform/sqlval"
+
+	"regia/internal/platform/admin/internal/membersql"
 )
 
 // Scadenze degli accessi (migrazione 0140, docs/development/access-review.md).
@@ -40,23 +41,41 @@ func checkExpiry(field string, at time.Time) error {
 // ensureLastingAdmin: almeno un amministratore attivo con un account e senza alcuna scadenza
 // (né del membro, né del ruolo, né di un'appartenenza a un gruppo, per prudenza tutte).
 func ensureLastingAdmin(ctx context.Context, tx pgx.Tx) error {
-	var n int
-	if err := tx.QueryRow(ctx, `select count(*) from members m
-		where m.status = 'active' and m.account_id is not null and m.access_until is null
-		  and exists (
-			select 1 from role_assignments ra
-			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and ra.expires_at is null
-			  and r.permissions && array['*', 'tenant.admin']
-			  and (ra.member_id = m.id
-			       or ra.group_id in (select member_groups(m.id))
-			          and not exists (select 1 from group_members x where x.member_id = m.id and x.expires_at is not null)))`).Scan(&n); err != nil {
+	n, err := membersql.New(tx).CountLastingAdmins(ctx)
+	if err != nil {
 		return err
 	}
 	if n == 0 {
 		return ErrNoLastingAdmin
 	}
 	return nil
+}
+
+// setBy è chi imposta una scadenza: nessuno se la scadenza si toglie.
+func setBy(a Actor, at *time.Time) *string {
+	if at == nil {
+		return nil
+	}
+	return optionalTrim(a.MemberID)
+}
+
+// memberExpiryPayload è il registro dell'impostazione della scadenza di un membro.
+type memberExpiryPayload struct {
+	AccessUntil *time.Time `json:"access_until"`
+}
+
+// assignmentExpiryPayload è il registro della scadenza di un ruolo dato.
+type assignmentExpiryPayload struct {
+	Assignment string     `json:"assignment"`
+	Member     *string    `json:"member"`
+	Group      *string    `json:"group"`
+	ExpiresAt  *time.Time `json:"expires_at"`
+}
+
+// groupMemberExpiryPayload è il registro della scadenza di un'appartenenza a un gruppo.
+type groupMemberExpiryPayload struct {
+	Member    string     `json:"member"`
+	ExpiresAt *time.Time `json:"expires_at"`
 }
 
 // SetMemberExpiry imposta (at) o toglie (nil) la scadenza dell'accesso del membro.
@@ -73,15 +92,14 @@ func (s *Service) SetMemberExpiry(ctx context.Context, a Actor, memberID string,
 		}
 	}
 	return s.tx(ctx, a, func(tx pgx.Tx) error {
-		var status string
-		if err := tx.QueryRow(ctx, "select status from members where id = $1 and status <> 'anonymized' for update", memberID).Scan(&status); err != nil {
+		q := membersql.New(tx)
+		if _, err := q.MemberForExpiry(ctx, memberID); err != nil {
 			return notFound(err)
 		}
 		if err := a.canActOn(ctx, tx, memberID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update members set access_until = $2, access_until_set_by = case when $2::timestamptz is null then null else $3::uuid end,
-			access_until_reminded_at = null, updated_at = now() where id = $1`, memberID, at, sqlval.NullableTrim(a.MemberID)); err != nil {
+		if err := q.SetMemberAccessUntil(ctx, membersql.SetMemberAccessUntilParams{ID: memberID, AccessUntil: at, SetBy: setBy(a, at)}); err != nil {
 			return err
 		}
 		if at != nil {
@@ -89,7 +107,7 @@ func (s *Service) SetMemberExpiry(ctx context.Context, a Actor, memberID string,
 				return err
 			}
 		}
-		return a.audit(ctx, tx, "member.expiry", "member", memberID, map[string]any{"access_until": at})
+		return a.audit(ctx, tx, "member.expiry", "member", memberID, memberExpiryPayload{AccessUntil: at})
 	})
 }
 
@@ -104,23 +122,18 @@ func (s *Service) SetAssignmentExpiry(ctx context.Context, a Actor, assignmentID
 		}
 	}
 	return s.tx(ctx, a, func(tx pgx.Tx) error {
-		var roleID string
-		var memberID, groupID *string
-		var perms []string
-		var maxDays *int
-		if err := tx.QueryRow(ctx, `select ra.role_id, ra.member_id, ra.group_id, r.permissions, r.expiry_max_days from role_assignments ra
-			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id where ra.id = $1 and ra.space_id is null and ra.element_id is null and ra.discovery_id is null and ra.config_kind is null for update of ra`, assignmentID).
-			Scan(&roleID, &memberID, &groupID, &perms, &maxDays); err != nil {
+		q := membersql.New(tx)
+		ra, err := q.AssignmentForExpiry(ctx, assignmentID)
+		if err != nil {
 			return notFound(err)
 		}
-		if err := a.canGrant(ctx, tx, perms); err != nil {
+		if err := a.canGrant(ctx, tx, ra.Permissions); err != nil {
 			return err
 		}
-		if err := roleExpiryRule(maxDays, at); err != nil {
+		if err := roleExpiryRule(optionalDays(ra.ExpiryMaxDays), at); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update role_assignments set expires_at = $2, expiry_set_by = case when $2::timestamptz is null then null else $3::uuid end,
-			expiry_reminded_at = null where id = $1`, assignmentID, at, sqlval.NullableTrim(a.MemberID)); err != nil {
+		if err := q.SetAssignmentExpiresAt(ctx, membersql.SetAssignmentExpiresAtParams{ID: assignmentID, ExpiresAt: at, SetBy: setBy(a, at)}); err != nil {
 			return err
 		}
 		if at != nil {
@@ -128,7 +141,8 @@ func (s *Service) SetAssignmentExpiry(ctx context.Context, a Actor, assignmentID
 				return err
 			}
 		}
-		return a.audit(ctx, tx, "role.expiry", "role", roleID, map[string]any{"assignment": assignmentID, "member": memberID, "group": groupID, "expires_at": at})
+		return a.audit(ctx, tx, "role.expiry", "role", ra.RoleID, assignmentExpiryPayload{
+			Assignment: assignmentID, Member: ra.MemberID, Group: ra.GroupID, ExpiresAt: at})
 	})
 }
 
@@ -143,8 +157,9 @@ func (s *Service) SetGroupMemberExpiry(ctx context.Context, a Actor, groupID, me
 		}
 	}
 	return s.tx(ctx, a, func(tx pgx.Tx) error {
-		var system bool
-		if err := tx.QueryRow(ctx, "select system_kind is not null from groups where id = $1", groupID).Scan(&system); err != nil {
+		q := membersql.New(tx)
+		system, err := q.GroupIsSystem(ctx, groupID)
+		if err != nil {
 			return notFound(err)
 		}
 		if system {
@@ -156,12 +171,11 @@ func (s *Service) SetGroupMemberExpiry(ctx context.Context, a Actor, groupID, me
 		if err := a.canGrantGroups(ctx, tx, []string{groupID}); err != nil {
 			return err
 		}
-		tag, err := tx.Exec(ctx, `update group_members set expires_at = $3, expiry_set_by = case when $3::timestamptz is null then null else $4::uuid end,
-			expiry_reminded_at = null where group_id = $1 and member_id = $2`, groupID, memberID, at, sqlval.NullableTrim(a.MemberID))
+		n, err := q.SetGroupMemberExpiresAt(ctx, membersql.SetGroupMemberExpiresAtParams{GroupID: groupID, MemberID: memberID, ExpiresAt: at, SetBy: setBy(a, at)})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return ErrNotFound
 		}
 		if at != nil {
@@ -169,7 +183,7 @@ func (s *Service) SetGroupMemberExpiry(ctx context.Context, a Actor, groupID, me
 				return err
 			}
 		}
-		return a.audit(ctx, tx, "group.member_expiry", "group", groupID, map[string]any{"member": memberID, "expires_at": at})
+		return a.audit(ctx, tx, "group.member_expiry", "group", groupID, groupMemberExpiryPayload{Member: memberID, ExpiresAt: at})
 	})
 }
 
@@ -196,36 +210,18 @@ func (s *Service) ListExpiring(ctx context.Context, tenantID string, days int) (
 	}
 	out := []Expiring{}
 	err := s.read(ctx, tenantID, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `
-			select 'member', m.id, m.display_name, null::uuid, '', null::uuid, '', m.access_until, coalesce(sb.display_name, ''), null::uuid
-			from members m left join members sb on sb.tenant_id = m.tenant_id and sb.id = m.access_until_set_by
-			where m.access_until is not null and m.status in ('active', 'invited') and m.access_until < now() + make_interval(days => $1)
-			union all
-			select 'role', m.id, coalesce(m.display_name, ''), g.id, coalesce(g.name, ''), r.id, r.name, ra.expires_at, coalesce(sb.display_name, ''), ra.id
-			from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			left join members m on m.tenant_id = ra.tenant_id and m.id = ra.member_id
-			left join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
-			left join members sb on sb.tenant_id = ra.tenant_id and sb.id = ra.expiry_set_by
-			where ra.element_id is null and ra.discovery_id is null and ra.config_kind is null and ra.expires_at is not null and ra.expires_at < now() + make_interval(days => $1)
-			union all
-			select 'group', m.id, m.display_name, g.id, g.name, null::uuid, '', gm.expires_at, coalesce(sb.display_name, ''), null::uuid
-			from group_members gm join members m on m.tenant_id = gm.tenant_id and m.id = gm.member_id
-			join groups g on g.tenant_id = gm.tenant_id and g.id = gm.group_id
-			left join members sb on sb.tenant_id = gm.tenant_id and sb.id = gm.expiry_set_by
-			where gm.expires_at is not null and gm.expires_at < now() + make_interval(days => $1)
-			order by 8 limit 1000`, days)
+		rows, err := membersql.New(tx).ListExpiring(ctx, int32(days))
 		if err != nil {
 			return err
 		}
 		now := time.Now()
-		var e Expiring
-		_, err = pgx.ForEachRow(rows, []any{&e.Kind, &e.MemberID, &e.MemberName, &e.GroupID, &e.GroupName, &e.RoleID, &e.RoleName,
-			&e.ExpiresAt, &e.SetByName, &e.Assignment}, func() error {
+		for _, r := range rows {
+			e := Expiring{Kind: r.Kind, MemberID: r.MemberID, MemberName: r.MemberName, GroupID: r.GroupID, GroupName: r.GroupName,
+				RoleID: r.RoleID, RoleName: r.RoleName, ExpiresAt: timeOrZero(r.ExpiresAt), SetByName: r.SetByName, Assignment: r.AssignmentID}
 			e.PastExpired = !e.ExpiresAt.After(now)
 			out = append(out, e)
-			return nil
-		})
-		return err
+		}
+		return nil
 	})
 	return out, err
 }

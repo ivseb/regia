@@ -5,6 +5,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/platform/admin/internal/rolesql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/separation"
 )
@@ -15,7 +16,7 @@ import (
 
 // checkSeparation controlla l'incarico d'organizzazione che si sta per creare. Restituisce gli avvisi;
 // con il blocco attivo e senza motivazione è un errore 422 con i nomi dei ruoli.
-func checkSeparation(ctx context.Context, tx pgx.Tx, roleID, memberID, groupID, override string, payload map[string]any) ([]separation.Warning, error) {
+func checkSeparation(ctx context.Context, tx pgx.Tx, roleID, memberID, groupID, override string, payload *roleAssignedPayload) ([]separation.Warning, error) {
 	cs, err := separation.Check(ctx, tx, roleID, separation.Holder{MemberID: memberID, GroupID: groupID}, separation.Scope{})
 	if err != nil || len(cs) == 0 {
 		return []separation.Warning{}, err
@@ -29,12 +30,13 @@ func checkSeparation(ctx context.Context, tx pgx.Tx, roleID, memberID, groupID, 
 		if override == "" {
 			roles, members := separation.Names(cs)
 			return nil, &Error{Status: 422, Code: "validation.separation.blocked", Field: "role_id",
-				Msg:    "i ruoli " + roles + " sono incompatibili per " + members + ": l'organizzazione non consente di assegnarli insieme",
+				Msg: "i ruoli " + roles + " sono incompatibili per " + members + ": l'organizzazione non consente di assegnarli insieme",
+				// Params è per definizione una mappa: i valori variabili del messaggio per la traduzione.
 				Params: map[string]any{"roles": roles, "members": members, "can_override": true}}
 		}
-		payload["separation_override"] = override
+		payload.SeparationOverride = override
 	}
-	payload["separation_warnings"] = warnings
+	payload.SeparationWarnings = warnings
 	return warnings, nil
 }
 
@@ -52,15 +54,15 @@ func (s *Service) Separation(ctx context.Context, tenantID string) (*SeparationV
 		if out.Mode, err = separation.Mode(ctx, tx); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `select role_a::text, role_b::text from role_incompatibilities order by 1, 2`)
+		rows, err := rolesql.New(tx).RoleIncompatiblePairs(ctx)
 		if err != nil {
 			return err
 		}
-		out.Pairs, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) ([2]string, error) {
-			var p [2]string
-			return p, r.Scan(&p[0], &p[1])
-		})
-		return err
+		out.Pairs = make([][2]string, len(rows))
+		for i, r := range rows {
+			out.Pairs[i] = [2]string{r.RoleA, r.RoleB}
+		}
+		return nil
 	})
 	return out, err
 }
@@ -86,11 +88,11 @@ func (s *Service) SetRoleIncompatible(ctx context.Context, a Actor, roleID strin
 		}
 	}
 	return s.tx(ctx, a, func(tx pgx.Tx) error {
-		var n int
-		if err := tx.QueryRow(ctx, `select count(*) from roles where id = $1::uuid or id = any($2::uuid[])`, roleID, others).Scan(&n); err != nil {
+		n, err := rolesql.New(tx).CountRolesByID(ctx, rolesql.CountRolesByIDParams{RoleID: roleID, Others: others})
+		if err != nil {
 			return err
 		}
-		if want := 1 + len(distinct(others, roleID)); n != want {
+		if want := 1 + len(distinct(others, roleID)); int(n) != want {
 			return invalid("role_ids", "ruolo inesistente")
 		}
 		return separation.SetIncompatible(ctx, tx, a.event(), roleID, others)

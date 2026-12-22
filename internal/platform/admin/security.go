@@ -11,8 +11,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/admin/internal/rolesql"
 	"regia/internal/platform/db"
-	"regia/internal/platform/sqlval"
 )
 
 // ---------------------------------------------------------------------
@@ -43,25 +43,13 @@ type StakeholderRoleOptions struct {
 func (s *Service) ListStakeholderRoles(ctx context.Context, tenantID string) ([]StakeholderRole, error) {
 	out := []StakeholderRole{}
 	err := s.read(ctx, tenantID, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `
-			select r.id, r.key, r.name, r.capabilities,
-			  (select count(distinct sh.element_id) from role_assignments sh where sh.role_id = r.id and sh.element_id is not null),
-			  coalesce((select jsonb_agg(distinct p.name) from process_definitions p
-			            join process_versions v on v.tenant_id = p.tenant_id and v.process_id = p.id and v.status in ('published', 'draft')
-			            where not p.archived and exists (select 1 from jsonb_path_query(v.definition, 'lax $.**') x
-			                                             where jsonb_typeof(x) = 'string' and x #>> '{}' = r.key)), '[]')
-			from roles r where 'object' = any(r.scopes) and r.key is not null order by lower(r.name)`)
+		rows, err := rolesql.New(tx).ListStakeholderRoles(ctx)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var r StakeholderRole
-			var procs, caps []byte
-			if err := rows.Scan(&r.ID, &r.Key, &r.Name, &caps, &r.Elements, &procs); err != nil {
-				return err
-			}
-			if c, declared := engine.ParseRoleCaps(caps); declared {
+		for _, row := range rows {
+			r := StakeholderRole{ID: row.ID, Key: row.Key, Name: row.Name, Elements: int(row.Elements)}
+			if c, declared := engine.ParseRoleCaps(row.Capabilities); declared {
 				r.Capabilities = c
 			} else {
 				r.Capabilities, _ = engine.DefaultCapsOf(r.Key)
@@ -69,15 +57,26 @@ func (s *Service) ListStakeholderRoles(ctx context.Context, tenantID string) ([]
 			if r.Capabilities.AppointedBy == nil {
 				r.Capabilities.AppointedBy = []string{}
 			}
-			_ = json.Unmarshal(procs, &r.Processes)
+			_ = json.Unmarshal(row.Processes, &r.Processes)
 			if r.Processes == nil {
 				r.Processes = []string{}
 			}
 			out = append(out, r)
 		}
-		return rows.Err()
+		return nil
 	})
 	return out, err
+}
+
+// stakeholderRolePayload è il registro della creazione di un ruolo sugli oggetti.
+type stakeholderRolePayload struct {
+	Key string `json:"key"`
+}
+
+// stakeholderCapsPayload è il registro del cambio di capacità di un ruolo sugli oggetti.
+type stakeholderCapsPayload struct {
+	Key          string          `json:"key"`
+	Capabilities json.RawMessage `json:"capabilities"`
 }
 
 // CreateStakeholderRole crea un ruolo sugli oggetti.
@@ -94,13 +93,13 @@ func (s *Service) CreateStakeholderRole(ctx context.Context, a Actor, key, name 
 		if err := checkRoleFree(ctx, tx, key, name); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "insert into roles (tenant_id, id, key, name, scopes) values (app_tenant(), $1, $2, $3, '{object}')", id, key, name); err != nil {
+		if err := rolesql.New(tx).InsertStakeholderRole(ctx, rolesql.InsertStakeholderRoleParams{ID: id, Key: key, Name: name}); err != nil {
 			if isUnique(err) {
 				return invalid("key", "esiste già un ruolo con questa chiave")
 			}
 			return err
 		}
-		return a.audit(ctx, tx, "stakeholder_role.create", "stakeholder_role", id, map[string]any{"key": key})
+		return a.audit(ctx, tx, "stakeholder_role.create", "stakeholder_role", id, stakeholderRolePayload{Key: key})
 	})
 	return id, err
 }
@@ -108,15 +107,14 @@ func (s *Service) CreateStakeholderRole(ctx context.Context, a Actor, key, name 
 // checkRoleFree verifica prima dell'inserimento che chiave e nome siano liberi nel catalogo dei ruoli: un
 // errore di unicità a metà transazione la lascerebbe inutilizzabile e non direbbe quale dei due correggere.
 func checkRoleFree(ctx context.Context, tx pgx.Tx, key, name string) error {
-	var keyTaken, nameTaken bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from roles where key = $1), exists (select 1 from roles where lower(name) = lower($2))",
-		key, name).Scan(&keyTaken, &nameTaken); err != nil {
+	taken, err := rolesql.New(tx).RoleKeyAndNameTaken(ctx, rolesql.RoleKeyAndNameTakenParams{Key: key, Name: name})
+	if err != nil {
 		return err
 	}
-	if keyTaken {
+	if taken.KeyTaken {
 		return invalid("key", "esiste già un ruolo con questa chiave")
 	}
-	if nameTaken {
+	if taken.NameTaken {
 		return invalid("name", "esiste già un ruolo con questo nome")
 	}
 	return nil
@@ -132,14 +130,14 @@ func (s *Service) RenameStakeholderRole(ctx context.Context, a Actor, id, name s
 		return invalid("name", "serve un nome")
 	}
 	return s.tx(ctx, a, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, "update roles set name = $2 where id = $1 and 'object' = any(scopes)", id, name)
+		n, err := rolesql.New(tx).RenameStakeholderRole(ctx, rolesql.RenameStakeholderRoleParams{ID: id, Name: name})
 		if err != nil {
 			if isUnique(err) {
 				return invalid("name", "esiste già un ruolo con questo nome")
 			}
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return ErrNotFound
 		}
 		return a.audit(ctx, tx, "stakeholder_role.rename", "stakeholder_role", id, nil)
@@ -161,15 +159,26 @@ type Security struct {
 func (s *Service) GetSecurity(ctx context.Context, tenantID string) (*Security, error) {
 	out := &Security{MFAPolicy: "off"}
 	err := s.read(ctx, tenantID, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, "select mfa_policy, updated_at from tenant_security").Scan(&out.MFAPolicy, &out.UpdatedAt)
+		q := rolesql.New(tx)
+		sec, err := q.TenantSecurity(ctx)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
-		return tx.QueryRow(ctx, `select count(*) from members m join accounts a on a.id = m.account_id
-			where m.status = 'active' and a.password_hash is not null and a.mfa_enabled_at is null
-			  and ($1 = 'all' or ($1 = 'admins' and `+adminHolderSQL+`))`, out.MFAPolicy).Scan(&out.PendingMFA)
+		if err == nil {
+			out.MFAPolicy, out.UpdatedAt = sec.MfaPolicy, &sec.UpdatedAt
+		}
+		pending, err := q.CountPendingMFA(ctx, out.MFAPolicy)
+		out.PendingMFA = int(pending)
+		return err
 	})
 	return out, err
+}
+
+// securityUpdatedPayload è il registro del cambio di politica MFA.
+type securityUpdatedPayload struct {
+	MFAPolicy      string `json:"mfa_policy"`
+	From           string `json:"from"`
+	SessionsClosed int64  `json:"sessions_closed"`
 }
 
 // SetSecurity cambia la politica MFA. Rendendola più severa si chiudono le sessioni con
@@ -181,29 +190,27 @@ func (s *Service) SetSecurity(ctx context.Context, a Actor, policy string) (int6
 	}
 	var closed int64
 	err := s.tx(ctx, a, func(tx pgx.Tx) error {
+		q := rolesql.New(tx)
 		before := "off"
-		if err := tx.QueryRow(ctx, "select mfa_policy from tenant_security for update").Scan(&before); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		cur, err := q.TenantSecurityForUpdate(ctx)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
+		}
+		if err == nil {
+			before = cur
 		}
 		if before == policy {
 			return nil
 		}
-		if _, err := tx.Exec(ctx, `insert into tenant_security (tenant_id, mfa_policy, updated_at, updated_by) values (app_tenant(), $1, now(), $2)
-			on conflict (tenant_id) do update set mfa_policy = excluded.mfa_policy, updated_at = now(), updated_by = excluded.updated_by`,
-			policy, sqlval.NullableTrim(a.MemberID)); err != nil {
+		if err := q.UpsertTenantSecurity(ctx, rolesql.UpsertTenantSecurityParams{Policy: policy, UpdatedBy: optionalTrim(a.MemberID)}); err != nil {
 			return err
 		}
 		if policy != "off" {
-			tag, err := tx.Exec(ctx, `delete from sessions s using members m
-				where m.account_id = s.account_id and m.status = 'active'
-				  and s.auth_method = 'password' and not s.mfa and s.id is distinct from $2::uuid
-				  and ($1 = 'all' or `+adminHolderSQL+`)`, policy, sqlval.NullableTrim(a.SessionID))
-			if err != nil {
+			if closed, err = q.CloseUnprotectedSessions(ctx, rolesql.CloseUnprotectedSessionsParams{Policy: policy, KeepSession: optionalTrim(a.SessionID)}); err != nil {
 				return err
 			}
-			closed = tag.RowsAffected()
 		}
-		return a.audit(ctx, tx, "tenant.security.update", "tenant", a.TenantID, map[string]any{"mfa_policy": policy, "from": before, "sessions_closed": closed})
+		return a.audit(ctx, tx, "tenant.security.update", "tenant", a.TenantID, securityUpdatedPayload{MFAPolicy: policy, From: before, SessionsClosed: closed})
 	})
 	return closed, err
 }
@@ -211,12 +218,8 @@ func (s *Service) SetSecurity(ctx context.Context, a Actor, policy string) (int6
 // StakeholderRoleBodyKinds elenca i tipi di organo (non archiviato) per la scelta di «Chi lo nomina».
 func (s *Service) StakeholderRoleBodyKinds(ctx context.Context, tenantID string) (StakeholderRoleOptions, error) {
 	out := StakeholderRoleOptions{BodyKinds: []string{}}
-	err := s.read(ctx, tenantID, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `select distinct kind from governance_bodies where not archived order by 1`)
-		if err != nil {
-			return err
-		}
-		out.BodyKinds, err = pgx.CollectRows(rows, pgx.RowTo[string])
+	err := s.read(ctx, tenantID, func(tx pgx.Tx) (err error) {
+		out.BodyKinds, err = rolesql.New(tx).StakeholderRoleBodyKinds(ctx)
 		return err
 	})
 	return out, err
@@ -255,8 +258,9 @@ func (s *Service) SetStakeholderRoleCapabilities(ctx context.Context, a Actor, i
 	}
 	c.AppointedBy = by
 	return s.tx(ctx, a, func(tx pgx.Tx) error {
-		var key string
-		if err := tx.QueryRow(ctx, "select key from roles where id = $1 and 'object' = any(scopes) and key is not null", id).Scan(&key); err != nil {
+		q := rolesql.New(tx)
+		key, err := q.StakeholderRoleKey(ctx, id)
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
@@ -267,9 +271,10 @@ func (s *Service) SetStakeholderRoleCapabilities(ctx context.Context, a Actor, i
 				return invalid("appointed_by", "un ruolo non può nominare se stesso")
 			}
 		}
-		if _, err := tx.Exec(ctx, "update roles set capabilities = $2::jsonb where id = $1", id, engine.MarshalRoleCaps(c)); err != nil {
+		caps := engine.MarshalRoleCaps(c)
+		if err := q.SetStakeholderRoleCapabilities(ctx, rolesql.SetStakeholderRoleCapabilitiesParams{ID: id, Capabilities: caps}); err != nil {
 			return err
 		}
-		return a.audit(ctx, tx, "stakeholder_role.capabilities", "stakeholder_role", id, map[string]any{"key": key, "capabilities": json.RawMessage(engine.MarshalRoleCaps(c))})
+		return a.audit(ctx, tx, "stakeholder_role.capabilities", "stakeholder_role", id, stakeholderCapsPayload{Key: key, Capabilities: caps})
 	})
 }

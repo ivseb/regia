@@ -117,7 +117,7 @@ func (s *Server) simulatePeople(w http.ResponseWriter, r *http.Request, p *auth.
 		s.Internal(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, simulablePeopleResponse{Items: items})
 }
 
 func (s *Server) simulateStart(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

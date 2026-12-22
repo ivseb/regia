@@ -7,15 +7,13 @@ import (
 
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/tenant/internal/tenantsql"
 )
 
 // ensureExternalReviewer crea il ruolo di sistema del revisore esterno: sola lettura su tutta
 // l'organizzazione, assegnabile a una persona esterna, con scadenza obbligatoria. Vale solo
 // sull'organizzazione, quindi non è mai un ruolo sugli oggetti e non firma. Se c'è già, non si tocca.
 func ensureExternalReviewer(ctx context.Context, tx pgx.Tx, lang string) error {
-	_, err := tx.Exec(ctx, `insert into roles (tenant_id, key, name, permissions, scopes, external_org, expiry_max_days)
-		values (app_tenant(), $1, $2, $3, '{org}', true, $4)
-		on conflict (tenant_id, key) where key is not null do nothing`,
-		rbac.ExternalReviewerKey, i18n.Name(lang, "Revisore esterno"), rbac.ReadOnlyPermissions(), rbac.ExternalReviewerMaxDays)
-	return err
+	return tenantsql.New(tx).EnsureExternalReviewerRole(ctx, tenantsql.EnsureExternalReviewerRoleParams{Key: rbac.ExternalReviewerKey,
+		Name: i18n.Name(lang, "Revisore esterno"), Permissions: rbac.ReadOnlyPermissions(), ExpiryMaxDays: rbac.ExternalReviewerMaxDays})
 }

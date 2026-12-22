@@ -21,13 +21,13 @@ func (s *Server) idpRuleRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) idpRules(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (idpRulesResponse, error) {
 		items, err := identityrules.List(r.Context(), tx)
 		if err != nil {
-			return nil, err
+			return idpRulesResponse{}, err
 		}
 		roles, err := identityrules.RoleOptions(r.Context(), tx)
-		return map[string]any{"items": items, "roles": roles}, err
+		return idpRulesResponse{Items: items, Roles: roles}, err
 	})
 }
 
@@ -60,9 +60,9 @@ func (s *Server) idpRuleDelete(w http.ResponseWriter, r *http.Request, p *auth.P
 }
 
 func (s *Server) idpUnplaced(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (unplacedResponse, error) {
 		items, err := identityrules.UnplacedQueue(r.Context(), tx)
-		return map[string]any{"items": items}, err
+		return unplacedResponse{Items: items}, err
 	})
 }
 
