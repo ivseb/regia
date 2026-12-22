@@ -315,7 +315,14 @@ func (q *Queries) RelAssets(ctx context.Context) ([]RelAssetsRow, error) {
 }
 
 const saveAssetRelease = `-- name: SaveAssetRelease :exec
-update asset_releases set planned_for = $3::text::date, note = $2, excluded = $4::uuid[], updated_at = now() where id = $1
+update asset_releases ar set planned_for = $3::text::date, note = $2, updated_at = now(),
+	excluded = $4::uuid[] || array(
+		select x from unnest(ar.excluded) x
+		where x <> all($4::uuid[]) and exists (
+			select 1 from elements ap
+			where ap.confidential_root_id is not null and not conf_viewer_ok(ap.confidential_root_id)
+				and (ap.id = x or ap.id = (select sv.application_element_id from services sv where sv.id = x))))
+where ar.id = $1
 `
 
 type SaveAssetReleaseParams struct {
@@ -325,6 +332,7 @@ type SaveAssetReleaseParams struct {
 	Excluded   []string
 }
 
+// Chi salva decide solo sulle righe che vede: un'esclusione che riguarda un'applicazione riservata a lui nascosta resta com'era.
 func (q *Queries) SaveAssetRelease(ctx context.Context, arg SaveAssetReleaseParams) error {
 	_, err := q.db.Exec(ctx, saveAssetRelease,
 		arg.ID,

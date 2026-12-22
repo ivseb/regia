@@ -49,7 +49,15 @@ update release_plans set change_id = sqlc.arg(change_id)::uuid, updated_at = now
 update release_plans set version = $2, planned_for = sqlc.narg(planned_for)::text::date, updated_at = now() where id = $1;
 
 -- name: SaveAssetRelease :exec
-update asset_releases set planned_for = sqlc.narg(planned_for)::text::date, note = $2, excluded = sqlc.arg(excluded)::uuid[], updated_at = now() where id = $1;
+-- Chi salva decide solo sulle righe che vede: un'esclusione che riguarda un'applicazione riservata a lui nascosta resta com'era.
+update asset_releases ar set planned_for = sqlc.narg(planned_for)::text::date, note = $2, updated_at = now(),
+	excluded = sqlc.arg(excluded)::uuid[] || array(
+		select x from unnest(ar.excluded) x
+		where x <> all(sqlc.arg(excluded)::uuid[]) and exists (
+			select 1 from elements ap
+			where ap.confidential_root_id is not null and not conf_viewer_ok(ap.confidential_root_id)
+				and (ap.id = x or ap.id = (select sv.application_element_id from services sv where sv.id = x))))
+where ar.id = $1;
 
 -- name: AdoptAssetPlan :execrows
 update release_plans set asset_release_id = sqlc.arg(asset_release_id)::uuid, change_id = sqlc.arg(change_id)::uuid, planned_for = sqlc.narg(planned_for)::text::date, updated_at = now()
