@@ -91,7 +91,7 @@ At least one application must have its code linked and authorised: see [Applicat
 
 ## Two initiatives, independent decisions
 
-![One deferred request alongside an approved initiative](../img/13-discovery.en.jpg)
+![At the end of the document, the two requests created from here with their status.](../img/13-discovery.en.jpg)
 
 The same material can lead to requests with different outcomes. Open a request from the end of the document to see the decision and the project that follows.
 

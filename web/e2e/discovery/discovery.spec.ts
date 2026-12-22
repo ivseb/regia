@@ -46,7 +46,7 @@ test("Discovery · consenso, note personali e funzioni AI spente @readability", 
   const desk = page.getByTestId("discovery");
   await page.goto("/discovery?view=sources&id=" + id + "&item=" + shared.id);
   await expect(desk).toContainText("Le versioni si controllano ogni venerdì");
-  await expect(desk.getByRole("button", { name: "Che cosa ne è uscito" })).toHaveCount(0);
+  await expect(desk.getByRole("button", { name: /Leggi e dimmi/ })).toHaveCount(0);
   await expect(desk.getByTestId("discovery-guide")).toBeVisible();
   await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep, routes: routes("discovery") });
   expect(await view()).toMatchObject({ ai: false, ai_reason: "drafts" });

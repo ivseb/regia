@@ -48,7 +48,6 @@ test("Discovery · la lettura propone, le persone decidono @readability", async 
   });
   await page.goto(path + "&view=sources&item=" + source.id);
   await expect(desk(page)).toContainText("Compilare il modulo richiede mezza giornata");
-  await button(page, "Che cosa ne è uscito").click();
   await button(page, /Leggi e dimmi che cosa ne esce/).click();
   // La prima volta si dice che cosa succede ai testi, e si può rinunciare.
   await expect(desk(page)).toContainText("vanno al servizio AI scelto dalla tua organizzazione");

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SourceText } from "../../api/discoveryNotebookApi";
-import { readingOf, useA, useSuggestions, willRead } from "./assistant";
+import { readingOf, useA, useSuggestions } from "./assistant";
 import { Findings, hasFindings } from "./Findings";
 import { markQuotes } from "./quotes";
 import type { Desk, Source } from "./model";
@@ -8,7 +8,7 @@ import type { Desk, Source } from "./model";
 /** Il testo originale, con in evidenza le frasi da cui è stato ricavato qualcosa. */
 function OriginalText({ d, source, text, focus }: { d: Desk; source: Source; text: SourceText; focus?: string }) {
   const t = useA();
-  const list = useSuggestions(d, source, !!readingOf(d, source.id));
+  const list = useSuggestions(d, source, true);
   const target = useRef<HTMLElement | null>(null);
   const used = (list.data?.items ?? []).filter((x) => x.state !== "discarded" || x.quote === focus);
   const pieces = markQuotes(
@@ -54,14 +54,16 @@ export function SourceBody({
   const reading = readingOf(d, source.id);
   const [picked, pick] = useState<"findings" | "text">();
   const [focus, look] = useState<string>();
-  if (!hasFindings(d, source, text.body ?? ""))
+  // Finché nessuno l'ha fatto leggere c'è solo il testo, con sopra il comando per farlo.
+  if (!reading)
     return (
       <>
+        {hasFindings(d, source, text.body ?? "") && <Findings d={d} source={source} />}
         <div className="ds-read dn-text">{text.body}</div>
         {tools}
       </>
     );
-  const tab = picked ?? (reading || willRead(d, source) ? "findings" : "text");
+  const tab = picked ?? "findings";
   return (
     <>
       <div className="ds-tabs" role="group" aria-label={t("tabs")}>

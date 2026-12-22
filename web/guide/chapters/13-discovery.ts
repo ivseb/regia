@@ -13,9 +13,9 @@ const F: Film = {
     en: "One set of meetings, one document, two independent decisions.",
   },
   points: {
-    it: ["Proteggi le fonti personali", "Scrivi il documento con le fonti", "Segui ogni Demand fino al progetto"],
+    it: ["Tieni ciò che serve dalle call", "Scrivi il documento con le fonti", "Segui ogni Demand fino al progetto"],
     en: [
-      "Keep personal notes private",
+      "Keep what matters from your calls",
       "Write the document with its sources",
       "Follow each request through to delivery",
     ],
@@ -40,6 +40,11 @@ film(F, async (s) => {
   await createTenant(api, t("Insurance lab", "Assicurazioni · Pilota"), slug);
   const me = (await login(page, "admin", slug)).active_tenant!;
   await call(api, "PUT", "/api/v1/tenant/modules", { modules: { discovery: true } });
+  const provider = await call(api, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Demo" });
+  await call(api, "PUT", "/api/v1/ai/settings", {
+    enabled: true,
+    deep: { provider_id: provider.id, model: "fake-deep" },
+  });
   const path = "/api/v1/discovery",
     tenant = me.tenant_id;
   const { id } = await call(api, "POST", path, {
@@ -51,9 +56,10 @@ film(F, async (s) => {
       "Ridurre le rilavorazioni delle richieste e i tempi di verifica delle vulnerabilità.",
     ),
   });
-  let rev = 1;
-  const post = async (action: string, data: object) =>
-    call(api, "POST", path + "/" + id, { tenant, action, rev, ...data });
+  const post = async (action: string, data: object) => {
+    const { space } = await call(api, "GET", path + "/" + id);
+    return call(api, "POST", path + "/" + id, { tenant, action, rev: space.rev, ...data });
+  };
   const personal = t("Interview notes", "Appunti di intervista"),
     shared = t("Meeting minutes", "Verbale della riunione");
   await post("source", {
@@ -66,13 +72,11 @@ film(F, async (s) => {
     kind: "minutes",
     title: shared,
     text: t(
-      "Compare versions across environments. Clarify requirements before estimating.",
-      "Confrontare le versioni per ambiente. Chiarire i requisiti prima della stima.",
+      "Claims: The same finding arrives twice every month.\nClaims: I think nobody checks the version in production.",
+      "Sinistri: La stessa segnalazione arriva due volte ogni mese.\nSinistri: Secondo me nessuno controlla la versione in produzione.",
     ),
     consent: true,
   });
-  rev++;
-  // Le voci del documento hanno la propria versione e non toccano quella della Discovery.
   const draft = async (title: string, known: string, need: string) => {
     const topic = await post("topic", {
       notebook: { topic: { title, known, state: "clear", cites: [source.id + ":1"] } },
@@ -83,7 +87,6 @@ film(F, async (s) => {
     ];
     const content = { title: need, body: known, requirements: [need], needs: [needed], tasks, confirmed: true };
     const entry = await post("note", { kind: "candidate", content });
-    rev++;
     return entry.id;
   };
   const a = await draft(
@@ -125,6 +128,25 @@ film(F, async (s) => {
       en: "Open the minutes to check what participants actually said.",
     },
     () => s.click(desk.getByRole("button", { name: new RegExp(shared) })),
+  );
+  await s.step(
+    {
+      it: "Se vuoi, l’AI lo legge e propone fatti, opinioni e piste. Prima chiede il consenso.",
+      en: "If you wish, AI reads it and suggests facts, opinions and leads. It asks for consent first.",
+    },
+    async () => {
+      await s.click(desk.getByRole("button", { name: t("Read it and tell me", "Leggi e dimmi") }));
+      await s.click(desk.getByRole("button", { name: t("That’s fine, go ahead", "Va bene, procedi") }));
+      await expect(desk.getByTestId("discovery-finding").first()).toBeVisible();
+    },
+  );
+  const finding = desk.getByTestId("discovery-finding").first();
+  await s.step(
+    {
+      it: "Ogni proposta mostra la frase da cui viene. Decidi tu che cosa tenere.",
+      en: "Each suggestion shows the sentence it comes from. You decide what to keep.",
+    },
+    () => s.click(finding.getByRole("button", { name: t("That’s right", "Giusto") })),
   );
   await s.step(
     {

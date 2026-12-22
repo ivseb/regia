@@ -99,7 +99,7 @@ In fondo a **Incontri e materiale**, **L’AI in questa Discovery** mostra la sp
 
 ## Due proposte, due esiti
 
-![Il Demand sulle vulnerabilità è approvato. Il BR guidato è da integrare.](img/13-discovery.it.jpg)
+![In fondo al documento, le due richieste nate da qui con il loro stato.](img/13-discovery.it.jpg)
 
 Dallo stesso materiale possono nascere richieste con esiti diversi. Apri una richiesta dal fondo del documento per vedere la decisione e il progetto che ne segue.
 
