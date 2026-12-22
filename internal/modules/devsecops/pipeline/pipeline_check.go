@@ -27,6 +27,9 @@ type PipelineCheck struct {
 var pipelineServiceName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,199}$`)
 var pipelineRepository = regexp.MustCompile(`^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+$`)
 
+// CheckPipeline verifica nome, repository, applicazione ed eventuale coppia ambiente/versione di un
+// servizio, rifiutando i nomi già usati con un'altra associazione. Con record scrive la ricevuta
+// (chiamata col token della pipeline); senza, valida soltanto e non registra nulla.
 func CheckPipeline(ctx context.Context, tx pgx.Tx, in contract.Service, environment, version string, record bool) (PipelineCheck, error) {
 	out := PipelineCheck{Application: in.Application, Environment: environment, Version: version}
 	if (environment == "") != (version == "") || len(environment) > 120 || len(version) > 120 || len(in.Application) > 120 {
@@ -61,6 +64,7 @@ func CheckPipeline(ctx context.Context, tx pgx.Tx, in contract.Service, environm
 	return out, err
 }
 
+// RecentPipelineChecks elenca le ricevute di prova più recenti, per mostrare se la pipeline ha raggiunto Regia.
 func RecentPipelineChecks(ctx context.Context, tx pgx.Tx) ([]PipelineCheck, error) {
 	rows, err := pipelinesql.New(tx).PipelineChecksRecent(ctx)
 	if err != nil {

@@ -35,6 +35,8 @@ type ImpactItem struct {
 	Of   string `json:"of,omitempty"` // per un servizio, l'applicazione
 }
 
+// ImpactReview è un'applicazione i cui piani di rilascio vanno rivisti perché la nuova politica
+// ne cambia lo stato: con il team responsabile e il numero di piani coinvolti.
 type ImpactReview struct {
 	Key   string `json:"key"`
 	Name  string `json:"name"`

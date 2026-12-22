@@ -32,10 +32,14 @@ import (
 //   - non in pipeline: nessun esito dei controlli è mai arrivato.
 
 const (
+	// StAdherent: ogni controllo richiesto gira in una modalità almeno forte quanto richiesto.
 	StAdherent = "adherent"
-	StPartial  = "partial"
-	StOff      = "out_of_policy"
-	StNone     = "not_on_pipeline"
+	// StPartial: alcuni controlli richiesti girano, gli altri non sono riportati.
+	StPartial = "partial"
+	// StOff: un controllo richiesto gira in modalità più debole, oppure nessuno di quelli richiesti gira.
+	StOff = "out_of_policy"
+	// StNone: dal servizio non è mai arrivato alcun esito dei controlli.
+	StNone = "not_on_pipeline"
 )
 
 var statusRank = map[string]int{StAdherent: 0, StPartial: 1, StNone: 2, StOff: 3}

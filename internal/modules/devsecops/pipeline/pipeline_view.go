@@ -55,6 +55,9 @@ type PipelineView struct {
 	CanConfigure bool            `json:"can_configure"`
 }
 
+// PipelineOf restituisce la pipeline guidata di un'applicazione o, per un asset logico, di tutte le
+// sue applicazioni, con lo stato di aderenza alla politica. Richiede il permesso di lettura;
+// per altri tipi di elemento risponde con errore di validazione.
 func (s *Service) PipelineOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*PipelineView, error) {
 	if !actor.Has(core.PermRead) {
 		return nil, engine.ErrForbidden

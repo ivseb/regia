@@ -381,6 +381,9 @@ func (s *Service) Policy(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*P
 	return s.PolicyState(ctx, tx, actor, true)
 }
 
+// PolicyState restituisce la politica corrente (o quella di partenza se non ne è mai stata salvata
+// una) con i campi selezionabili e i dati osservati; lo storico delle versioni solo se history.
+// Lo legge chi ha il permesso di lettura o può configurare.
 func (s *Service) PolicyState(ctx context.Context, tx pgx.Tx, actor engine.Actor, history bool) (*PolicyState, error) {
 	if !actor.Has(core.PermRead) && !core.CanConfigure(actor) {
 		return nil, engine.ErrForbidden
@@ -462,6 +465,7 @@ type PolicyInput struct {
 // ValidationError porta i problemi di una definizione.
 type ValidationError struct{ Problems []PolicyProblem }
 
+// Error riassume l'errore con il primo problema della definizione.
 func (e *ValidationError) Error() string {
 	if len(e.Problems) == 0 {
 		return "politica non valida"

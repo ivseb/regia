@@ -17,22 +17,27 @@ import (
 
 // Push*: i metodi di Ingestor con il riepilogo dell'invio, per l'API di push.
 
+// PushCheckRun è l'ingresso dell'API di invio per gli esiti dei controlli di una pipeline.
 func (s *Service) PushCheckRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, c contract.CheckRun) (*vulns.Receipt, error) {
 	return s.ReceiveCheckRun(ctx, tx, actor, c)
 }
 
+// PushRelease è l'ingresso dell'API di invio per un rilascio pubblicato o installato.
 func (s *Service) PushRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor, r contract.Release) (*vulns.Receipt, error) {
 	return s.ReceiveRelease(ctx, tx, actor, r)
 }
 
+// PushDeployment è l'ingresso dell'API di invio per l'esito di un deploy.
 func (s *Service) PushDeployment(ctx context.Context, tx pgx.Tx, actor engine.Actor, d contract.Deployment) (*vulns.Receipt, error) {
 	return s.ReceiveDeployment(ctx, tx, actor, d)
 }
 
+// PushSBOM è l'ingresso dell'API di invio per la SBOM di una versione.
 func (s *Service) PushSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor, b contract.SBOM) (*vulns.Receipt, error) {
 	return s.ReceiveSBOM(ctx, tx, actor, b)
 }
 
+// PushVulnReport è l'ingresso dell'API di invio per il report di vulnerabilità di una versione.
 func (s *Service) PushVulnReport(ctx context.Context, tx pgx.Tx, actor engine.Actor, v contract.VulnReport) (*vulns.Receipt, error) {
 	return s.ReceiveVulnReport(ctx, tx, actor, v)
 }
