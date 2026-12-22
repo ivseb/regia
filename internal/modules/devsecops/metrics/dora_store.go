@@ -3,6 +3,7 @@ package metrics
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -281,9 +282,13 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, pe
 			continue
 		}
 		r := previewRowOf(sub, va, vb, cur, proposed)
-		if r.Name, err = subjectName(ctx, tx, sub.Scope, sub.ID); err != nil {
+		name, err := subjectName(ctx, tx, sub.Scope, sub.ID)
+		if skip, ferr := skipPreviewSubject(err); ferr != nil {
+			return nil, ferr
+		} else if skip {
 			continue
 		}
+		r.Name = name
 		rows = append(rows, r)
 	}
 	sortPreviewRows(rows)
@@ -291,6 +296,18 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, pe
 		rows = rows[:80]
 	}
 	return rows, nil
+}
+
+// skipPreviewSubject distingue il soggetto che non esiste più o che chi legge non può vedere
+// (la riga non si mostra) da un errore di lettura vero, che deve risalire.
+func skipPreviewSubject(err error) (skip bool, fail error) {
+	if err == nil {
+		return false, nil
+	}
+	if errors.Is(err, engine.ErrNotFound) {
+		return true, nil
+	}
+	return false, err
 }
 
 // previewValues analizza i dati con le impostazioni date e calcola i valori di ogni soggetto
