@@ -132,6 +132,8 @@ type sandboxPeer struct {
 	Name     string `json:"name"`
 }
 
+// sandboxState dice se l'organizzazione ha un ambiente di prova collegato: nessuno, principale con la sua prova, oppure «sono nella prova».
+// Indica anche l'organizzazione collegata e se chi chiede può gestire la prova.
 func (s *Server) sandboxState(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*sandboxState, error) {
 		out := &sandboxState{Role: "none", CanManage: p.Can(rbac.TenantAdmin)}
@@ -152,6 +154,8 @@ func (s *Server) sandboxState(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// sandboxCreate crea l'ambiente di prova collegato all'organizzazione principale, con o senza un campione di elementi.
+// Riservato a chi amministra; è respinta se l'organizzazione è già un ambiente di prova.
 func (s *Server) sandboxCreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in createInput
 	if r.ContentLength != 0 && !shared.DecodeJSON(w, r, &in) {
@@ -242,6 +246,8 @@ func baselineOf(snap sandbox.Snap) map[string]string {
 	return out
 }
 
+// sandboxRecreate riallinea l'ambiente di prova alla configurazione del principale: svuota la prova e la ricopia.
+// Riservato a chi amministra entrambe le organizzazioni; ciò che era stato cambiato nella prova va perso.
 func (s *Server) sandboxRecreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ctx := r.Context()
 	ip := shared.ClientIP(r)
@@ -316,6 +322,8 @@ func (s *Server) diffNow(ctx context.Context, tx pgx.Tx, env *sandbox.Env) ([]sa
 	return sandbox.ComputeDiff(main, sbx, env.Baseline), sbx, nil
 }
 
+// sandboxDiff confronta ambiente di prova e principale e dice, per oggetto, che cosa cambia: aggiunto, modificato, tolto.
+// Riservato a chi amministra entrambe le organizzazioni.
 func (s *Server) sandboxDiff(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*sandboxDiffOut, error) {
 		ctx := r.Context()
@@ -348,6 +356,8 @@ type sandboxPick struct {
 	Key  string `json:"key"`
 }
 
+// sandboxPromote applica nel principale gli oggetti scelti della prova, in un'unica transazione, e restituisce quelli promossi.
+// Serve scegliere almeno un oggetto; l'operazione è registrata nel registro di audit.
 func (s *Server) sandboxPromote(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in promoteInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -460,6 +470,7 @@ func (s *Server) recordPromotion(ctx context.Context, tx pgx.Tx, env *sandbox.En
 	return sandbox.BindTo(ctx, tx, p.TenantID)
 }
 
+// sandboxHistory elenca lo storico delle promozioni dalla prova al principale; riservato a chi amministra.
 func (s *Server) sandboxHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*historyResponse, error) {
 		ctx := r.Context()
