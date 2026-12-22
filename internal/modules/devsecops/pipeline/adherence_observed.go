@@ -185,9 +185,47 @@ func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def
 	// I servizi con almeno un dato dalla pipeline; quelli di un'applicazione che chi guarda non
 	// vede restano fuori.
 	q := pipelinesql.New(tx)
-	services, err := q.ObservedServices(ctx, appIDs)
+	at, ids, err := loadObservedServices(ctx, q, out, appIDs)
 	if err != nil {
 		return nil, err
+	}
+	out.Draft = observedDraft(def, catalog, nil)
+	if len(ids) == 0 {
+		return out, nil
+	}
+	svc := func(id string) *ObservedService { return &out.Services[at[id]] }
+
+	if err := loadObservedRuns(ctx, q, ids, svc); err != nil {
+		return nil, err
+	}
+	if err := loadObservedChecks(ctx, q, ids, idx, names, svc); err != nil {
+		return nil, err
+	}
+
+	// Ultima analisi delle vulnerabilità (con gli scanner degli ultimi 90 giorni), SBOM e rilascio.
+	if err := observedArtifacts(ctx, q, ids, svc); err != nil {
+		return nil, err
+	}
+
+	for i := range out.Services {
+		out.Services[i].Families = serviceFamilies(&out.Services[i])
+	}
+
+	ctl, order := countObservedControls(out.Services, names)
+	sortObservedControls(order, ctl, catalog)
+	for _, k := range order {
+		out.Controls = append(out.Controls, *ctl[k])
+	}
+	out.Draft = observedDraft(def, catalog, out.Controls)
+	return out, nil
+}
+
+// loadObservedServices riempie out.Services con i servizi attivi e conta quelli silenziosi;
+// restituisce la posizione di ciascun servizio e i loro id.
+func loadObservedServices(ctx context.Context, q *pipelinesql.Queries, out *ObservedPipelines, appIDs []string) (map[string]int, []string, error) {
+	services, err := q.ObservedServices(ctx, appIDs)
+	if err != nil {
+		return nil, nil, err
 	}
 	at := map[string]int{}
 	var ids []string
@@ -204,27 +242,29 @@ func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def
 		ids = append(ids, x.ID)
 		out.Services = append(out.Services, x)
 	}
-	out.Draft = observedDraft(def, catalog, nil)
-	if len(ids) == 0 {
-		return out, nil
-	}
-	svc := func(id string) *ObservedService { return &out.Services[at[id]] }
+	return at, ids, nil
+}
 
-	// Ultima esecuzione e numero di esecuzioni recenti.
+// loadObservedRuns assegna a ogni servizio l'ultima esecuzione e il numero di esecuzioni recenti.
+func loadObservedRuns(ctx context.Context, q *pipelinesql.Queries, ids []string, svc func(string) *ObservedService) error {
 	lastRuns, err := q.ObservedLastRuns(ctx, pipelinesql.ObservedLastRunsParams{Days: observedDays, Services: ids})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, r := range lastRuns {
 		s := svc(r.ServiceID)
 		s.LastRun, s.Runs = &ObservedRun{At: r.At, Commit: r.Commit, Ref: r.Ref, RunID: r.RunID, URL: r.Url, Verdict: r.Verdict}, int(r.Runs)
 	}
+	return nil
+}
 
-	// I controlli: per nome, l'ultima volta che una pipeline l'ha riportato (fra le 50
-	// esecuzioni più recenti degli ultimi 90 giorni), con l'esecuzione.
+// loadObservedChecks assegna a ogni servizio i controlli che la pipeline ha riportato.
+// I controlli: per nome, l'ultima volta che una pipeline l'ha riportato (fra le 50
+// esecuzioni più recenti degli ultimi 90 giorni), con l'esecuzione.
+func loadObservedChecks(ctx context.Context, q *pipelinesql.Queries, ids []string, idx map[string]string, names map[string]string, svc func(string) *ObservedService) error {
 	checks, err := q.ObservedChecks(ctx, pipelinesql.ObservedChecksParams{Services: ids, Days: observedDays})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, r := range checks {
 		x := ObservedCheck{Name: r.Name, Mode: r.Mode, Outcome: r.Outcome, Summary: r.Summary, URL: r.CheckUrl, At: r.At, Ref: r.Ref, RunID: r.RunID, RunURL: r.RunUrl, Runs: int(r.Runs)}
@@ -238,20 +278,15 @@ func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def
 		s := svc(r.ServiceID)
 		s.Checks = append(s.Checks, x)
 	}
+	return nil
+}
 
-	// Ultima analisi delle vulnerabilità (con gli scanner degli ultimi 90 giorni), SBOM e rilascio.
-	if err := observedArtifacts(ctx, q, ids, svc); err != nil {
-		return nil, err
-	}
-
-	for i := range out.Services {
-		out.Services[i].Families = serviceFamilies(&out.Services[i])
-	}
-
-	// Per controllo: quanti servizi lo eseguono (un esito diverso da «non eseguito»).
+// countObservedControls conta, per controllo, quanti servizi lo eseguono (un esito diverso
+// da «non eseguito»), nell'ordine in cui i controlli compaiono.
+func countObservedControls(services []ObservedService, names map[string]string) (map[string]*ObservedControl, []string) {
 	ctl := map[string]*ObservedControl{}
 	var order []string
-	for _, s := range out.Services {
+	for _, s := range services {
 		seen := map[string]bool{}
 		block := map[string]bool{}
 		for _, ch := range s.Checks {
@@ -285,7 +320,12 @@ func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def
 			}
 		}
 	}
-	// Prima i controlli del catalogo nel suo ordine, poi gli altri per numero di servizi.
+	return ctl, order
+}
+
+// sortObservedControls ordina le chiavi: prima i controlli del catalogo nel suo ordine,
+// poi gli altri per numero di servizi.
+func sortObservedControls(order []string, ctl map[string]*ObservedControl, catalog *PolicyDef) {
 	pos := map[string]int{}
 	for i, c := range catalog.Controls {
 		pos[c.Key] = i
@@ -306,11 +346,6 @@ func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def
 		}
 		return strings.Compare(a, b)
 	})
-	for _, k := range order {
-		out.Controls = append(out.Controls, *ctl[k])
-	}
-	out.Draft = observedDraft(def, catalog, out.Controls)
-	return out, nil
 }
 
 // observedDraft: la politica precompilata da quello che le pipeline fanno. Senza politica salvata
