@@ -9,24 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
-
-	"regia/internal/api"
-	"regia/internal/modules/demandproject"
 	"regia/internal/platform/tenant"
 )
-
-// reapply applica di nuovo il modello «Dal demand al progetto» all'organizzazione di prova.
-func (e *dpEnv) reapply() {
-	e.t.Helper()
-	ctx := context.Background()
-	if err := tenant.Apply(ctx, needDB(e.t), e.slug, func(tx pgx.Tx, adminID string) error {
-		_, err := api.ApplyModelFull(ctx, tx, adminID, demandproject.ModelKey)
-		return err
-	}); err != nil {
-		e.t.Fatalf("riapplicazione del modello: %v", err)
-	}
-}
 
 // Dopo l'ingresso in portafoglio la richiesta si cambia solo nel budget, se l'organizzazione ha scelto così (il
 // modello «Dal demand al progetto» accende la scelta): contenuto e aree toccate sono rifiutati con il loro codice,

@@ -10,21 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// approveAll fa decidere a sponsor e PMO tutti i passi aperti della richiesta di approvazione più recente.
-func (e *ondataEnv) approveAll(key string) {
-	e.t.Helper()
-	for range 3 {
-		for _, u := range []*user{e.sponsor, e.pmo} {
-			for _, s := range e.approvals(u, key)[0]["steps"].([]any) {
-				st := s.(map[string]any)
-				if st["can_decide"] == true {
-					u.do("POST", "/api/v1/approvals/steps/"+st["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
-				}
-			}
-		}
-	}
-}
-
 // I dati della domanda si cambiano dopo la creazione e le date si svuotano; cambiare l'obbligo
 // normativo chiede il perché. Dopo l'approvazione cambiare la stima chiede il perché, e superare
 // l'approvato resta nella storia, nel registro e nella Sintesi.

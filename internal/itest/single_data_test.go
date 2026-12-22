@@ -24,5 +24,3 @@ func TestITContactRole(t *testing.T) {
 		t.Fatalf("ruolo Referente IT: %d %v", roles, err)
 	}
 }
-
-func listOf(v any) []any { l, _ := v.([]any); return l }

@@ -4,118 +4,13 @@ package itest
 
 import (
 	"context"
-	"log/slog"
 	"net/http"
-	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-
-	"regia/internal/api"
-	"regia/internal/engine"
-	"regia/internal/engine/approval"
-	"regia/internal/modules/demand"
-	"regia/internal/modules/finance"
-	"regia/internal/platform/auth"
-	"regia/internal/platform/db"
-	"regia/internal/platform/tenant"
 )
-
-// Ambiente: demand e finanza, con il
-// demand manager e il PMO nei loro gruppi, uno sponsor, la finanza e un curioso che può leggere.
-type ondataEnv struct {
-	t                                 *testing.T
-	d                                 *db.DB
-	tenantID                          string
-	ap                                *approval.Service
-	admin, dm, pmo, sponsor, fin, cur *user
-}
-
-func newOndataEnv(t *testing.T, prefix string) *ondataEnv {
-	t.Helper()
-	d := needDB(t)
-	ctx := context.Background()
-	slug := strings.ReplaceAll(prefix+"-"+time.Now().Format("150405.000000"), ".", "")
-	ten, err := tenant.Create(ctx, d, tenant.CreateInput{Slug: slug, Name: "Ondata " + prefix, AdminEmail: "admin@" + slug + ".test",
-		AdminPassword: testPassword, Provision: []tenant.Provisioner{demand.Provision, finance.Provision}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, in := range map[string]tenant.MemberInput{
-		"dm":      {Roles: []string{"editor"}, Groups: []string{"Demand management"}},
-		"pmo":     {Roles: []string{"editor"}, Groups: []string{"PMO"}},
-		"sponsor": {Roles: []string{"viewer"}},
-		"fin":     {Roles: []string{"editor", "finance"}},
-		"cur":     {Roles: []string{"editor"}},
-	} {
-		in.TenantSlug, in.Email, in.Name, in.Password = slug, name+"@"+slug+".test", name, testPassword
-		if _, err := tenant.AddMember(ctx, d, in); err != nil {
-			t.Fatal(err)
-		}
-	}
-	eng := engine.New()
-	ap := approval.Register(eng)
-	dmSvc := demand.Register(eng, ap)
-	apiSrv := api.New(api.Options{
-		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: dmSvc,
-		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
-		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour,
-	})
-	srv := httptest.NewServer(apiSrv.Handler())
-	t.Cleanup(func() { srv.Close(); apiSrv.Close() })
-	l := func(n string) *user { return login(t, srv.URL, n+"@"+slug+".test", testPassword) }
-	return &ondataEnv{t: t, d: d, tenantID: ten.TenantID, ap: ap,
-		admin: l("admin"), dm: l("dm"), pmo: l("pmo"), sponsor: l("sponsor"), fin: l("fin"), cur: l("cur")}
-}
-
-// tx esegue fn nel tenant come piattaforma (per preparare o leggere dati che l'API non espone).
-func (e *ondataEnv) tx(fn func(tx pgx.Tx) error) {
-	e.t.Helper()
-	if err := e.d.InTenant(context.Background(), e.tenantID, db.TenantOpts{Finance: true}, fn); err != nil {
-		e.t.Fatal(err)
-	}
-}
-
-// request apre una richiesta del demand manager con lo sponsor e la porta in Prioritizzazione con la stima.
-func (e *ondataEnv) request(title string, highCents int64) (key, id string) {
-	e.t.Helper()
-	r := e.dm.do("POST", "/api/v1/demand/requests", map[string]any{"title": title, "sponsor_id": e.sponsor.member}, http.StatusCreated)
-	key, id = r["key"].(string), r["id"].(string)
-	for _, to := range []string{"Inviata", "Triage", "Valutazione"} {
-		e.dm.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": to}, http.StatusOK)
-	}
-	e.dm.do("PATCH", "/api/v1/demand/requests/"+id, map[string]any{"estimate_low_cents": highCents / 2, "estimate_high_cents": highCents}, http.StatusNoContent)
-	e.dm.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Prioritizzazione"}, http.StatusOK)
-	return key, id
-}
-
-func (e *ondataEnv) approvals(u *user, key string) []map[string]any {
-	e.t.Helper()
-	var out []map[string]any
-	for _, a := range u.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["approvals"].([]any) {
-		out = append(out, a.(map[string]any))
-	}
-	return out
-}
-
-// notices sono le notifiche della persona per tipo ed evento («approval/withdrawn», «phase/»).
-func (e *ondataEnv) notices(u *user) map[string]map[string]any {
-	e.t.Helper()
-	out := map[string]map[string]any{}
-	for _, n := range u.do("GET", "/api/v1/notifications", nil, http.StatusOK)["items"].([]any) {
-		m := n.(map[string]any)
-		p, _ := m["payload"].(map[string]any)
-		ev, _ := p["event"].(string)
-		k := m["kind"].(string) + "/" + ev
-		if _, seen := out[k]; !seen {
-			out[k] = p
-		}
-	}
-	return out
-}
 
 // Un'approvazione chiesta per errore si ritira. Possono farlo chi l'ha chiesta, il demand manager e
 // il PMO, con una motivazione; la richiesta torna alla fase precedente e chi doveva decidere lo sa.
@@ -254,19 +149,6 @@ func TestApprovalWithdrawal(t *testing.T) {
 			t.Fatalf("riga dopo il ritiro del trasferimento: %v", m)
 		}
 	}
-}
-
-// decideFirst approva il primo passo della posta di u con quell'etichetta.
-func decideFirst(t *testing.T, u *user, stage string) {
-	t.Helper()
-	for _, it := range u.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"].([]any) {
-		m := it.(map[string]any)
-		if m["stage"] == stage {
-			u.do("POST", "/api/v1/approvals/steps/"+m["step_id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
-			return
-		}
-	}
-	t.Fatalf("nessun passo %q nella posta", stage)
 }
 
 // Scadenza, sollecito ed escalation delle approvazioni ferme.

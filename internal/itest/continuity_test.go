@@ -351,6 +351,3 @@ func findRow(rows []any, id string) map[string]any {
 	}
 	return nil
 }
-
-func cList(v any) []any         { l, _ := v.([]any); return l }
-func cObj(v any) map[string]any { m, _ := v.(map[string]any); return m }

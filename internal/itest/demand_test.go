@@ -3,13 +3,9 @@
 package itest
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"io"
 	"log/slog"
 	"net/http"
-	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
 	"strings"
@@ -25,55 +21,6 @@ import (
 	"regia/internal/platform/auth"
 	"regia/internal/platform/tenant"
 )
-
-// user è un client HTTP con la propria sessione.
-type user struct {
-	t      *testing.T
-	base   string
-	c      *http.Client
-	member string
-}
-
-func (u *user) do(method, path string, body any, wantStatus int) map[string]any {
-	u.t.Helper()
-	var rd io.Reader
-	if body != nil {
-		b, _ := json.Marshal(body)
-		rd = bytes.NewReader(b)
-	}
-	req, _ := http.NewRequest(method, u.base+path, rd)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	resp, err := u.c.Do(req)
-	if err != nil {
-		u.t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != wantStatus {
-		u.t.Fatalf("%s %s: stato %d, atteso %d: %s", method, path, resp.StatusCode, wantStatus, raw)
-	}
-	out := map[string]any{}
-	if len(raw) > 0 && raw[0] == '{' {
-		_ = json.Unmarshal(raw, &out)
-	}
-	return out
-}
-
-func login(t *testing.T, base, email, password string) *user {
-	jar, _ := cookiejar.New(nil)
-	u := &user{t: t, base: base, c: &http.Client{Jar: jar}}
-	me := u.do("POST", "/api/v1/auth/login", map[string]string{"email": email, "password": password}, http.StatusOK)
-	u.member = me["active_tenant"].(map[string]any)["member_id"].(string)
-	return u
-}
-
-func state(t *testing.T, u *user, key string) string {
-	t.Helper()
-	d := u.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)
-	return d["element"].(map[string]any)["state"].(string)
-}
 
 // La fetta verticale del demand (architecture.md §11.0.2): richiesta dal portale,
 // triage, valutazione, approvazione a due livelli secondo soglia, query, storia, audit.
@@ -273,9 +220,4 @@ func TestDemandVerticalSlice(t *testing.T) {
 	if broken != nil {
 		t.Fatalf("catena di audit rotta al seq %d", *broken)
 	}
-}
-
-func urlq(s string) string {
-	r := strings.NewReplacer(" ", "%20", ":", "%3A", ",", "%2C")
-	return r.Replace(s)
 }

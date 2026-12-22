@@ -26,8 +26,6 @@ import (
 // sono state affidate. Fuori dal perimetro, o con un'azione che non gli spetta, non cambia nulla; chi non è
 // un fornitore non usa il portale; il fornitore di un'altra organizzazione non tocca i dati della prima.
 
-const portalRegressionSupplierRoute = "POST /api/v1/supplier-portal/vulnerabilities/actions"
-
 const portalRegressionSupplierActions = "/api/v1/supplier-portal/vulnerabilities/actions"
 
 type portalRegressionSupplierOrg struct {

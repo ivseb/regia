@@ -7,18 +7,6 @@ import (
 	"testing"
 )
 
-func (e *budgetEnv) eventi(u *user, event string) []map[string]any {
-	e.t.Helper()
-	var out []map[string]any
-	for _, it := range u.do("GET", "/api/v1/notifications", nil, http.StatusOK)["items"].([]any) {
-		m := it.(map[string]any)
-		if p, _ := m["payload"].(map[string]any); m["kind"] == "budget" && p["event"] == event {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
 // I budget inviati e non ancora decisi si vedono dagli altri sul nodo; un budget
 // respinto non sembra una bozza nuova.
 func TestBudgetInApprovalOnNode(t *testing.T) {

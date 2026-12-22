@@ -80,11 +80,6 @@ func (e *blocksEnv) approved(title string) (key, id string) {
 	return key, id
 }
 
-func params(m map[string]any) map[string]any {
-	p, _ := m["params"].(map[string]any)
-	return p
-}
-
 // Blocchi per fase dei dati della richiesta (processo di partenza): dall'Approvazione in poi stima,
 // obbligo, scadenza normativa, driver e unità sono bloccati per tutti (l'amministratore li cambia d'ufficio); il
 // rifiuto dice perché e che cosa fare. Dopo «Correggi la fase» in Prioritizzazione si cambiano di nuovo,
@@ -295,14 +290,4 @@ func TestStageBlocksExistingOrganization(t *testing.T) {
 	if n := auditCount(t, o.ondataEnv, "field.lock_proposal"); n != 1 {
 		t.Fatalf("registro della proposta: %d", n)
 	}
-}
-
-// auditCount conta gli eventi del registro dell'organizzazione con quell'azione.
-func auditCount(t *testing.T, e *ondataEnv, action string) int {
-	t.Helper()
-	var n int
-	if err := e.d.Owner.QueryRow(context.Background(), `select count(*) from audit_log where tenant_id = $1 and action = $2`, e.tenantID, action).Scan(&n); err != nil {
-		t.Fatal(err)
-	}
-	return n
 }

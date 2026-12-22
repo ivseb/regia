@@ -5,7 +5,6 @@ package itest
 import (
 	"archive/zip"
 	"bytes"
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -14,7 +13,6 @@ import (
 	"time"
 
 	ghconn "regia/internal/modules/devsecops/connectors/github"
-	"regia/internal/platform/tenant"
 )
 
 // DevSecOps fase 3 (migrazione 0034): politica centrale
@@ -345,14 +343,4 @@ func serviceID(t *testing.T, e *ghEnv, name string) string {
 	}
 	t.Fatalf("servizio %s non trovato", name)
 	return ""
-}
-
-// reader è una persona che può leggere ma non gestisce il catalogo.
-func (e *ghEnv) reader() *user {
-	e.t.Helper()
-	if _, err := tenant.AddMember(context.Background(), needDB(e.t), tenant.MemberInput{TenantSlug: e.slug, Email: "lettore@" + e.slug + ".test",
-		Name: "Lettore", Password: testPassword, Roles: []string{"viewer"}}); err != nil {
-		e.t.Fatal(err)
-	}
-	return login(e.t, e.base, "lettore@"+e.slug+".test", testPassword)
 }

@@ -312,14 +312,3 @@ func TestDevsecopsPanelActions(t *testing.T) {
 	ask(sic, http.StatusForbidden, map[string]any{"kind": "prepare_release", "service": web})
 	ask(sic, http.StatusAccepted, map[string]any{"kind": "rebuild_image", "service": "motore-tariffe"})
 }
-
-func appRef(t *testing.T, matrix map[string]any, title string) string {
-	t.Helper()
-	for _, a := range matrix["apps"].([]any) {
-		if m := a.(map[string]any); m["title"] == title {
-			return m["ref"].(string)
-		}
-	}
-	t.Fatalf("applicazione %s assente: %s", title, jsonString(matrix["apps"]))
-	return ""
-}

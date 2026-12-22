@@ -73,15 +73,6 @@ func sentences(r map[string]any) string {
 	return strings.Join(out, " | ")
 }
 
-func (e *respEnv) countAudit(action string) int {
-	e.t.Helper()
-	var n int
-	if err := needDB(e.t).Owner.QueryRow(context.Background(), `select count(*) from audit_log l join tenants t on t.id = l.tenant_id where t.slug = $1 and l.action = $2`, e.slug, action).Scan(&n); err != nil {
-		e.t.Fatal(err)
-	}
-	return n
-}
-
 func versionsOf(u *user, key string) int {
 	return len(asList(u.do("GET", "/api/v1/processes/"+key, nil, http.StatusOK)["versions"]))
 }

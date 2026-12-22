@@ -6,258 +6,25 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"encoding/pem"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
-	"net/http/httptest"
-	"os"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
-	"regia/internal/api"
 	"regia/internal/devtools/fakegithub"
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
-	"regia/internal/modules/architecture"
-	"regia/internal/modules/demand"
 	"regia/internal/modules/devsecops"
 	ghconn "regia/internal/modules/devsecops/connectors/github"
 	"regia/internal/modules/devsecops/connectors/profile"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/modules/requirements"
-	"regia/internal/platform/auth"
-	"regia/internal/platform/secretbox"
-	"regia/internal/platform/tenant"
 )
 
 // DevSecOps fase 1: connettore GitHub / GitHub Enterprise Server e profili di pipeline
 // (migrazione 0025), contro un finto GitHub in httptest.
-
-// recIngestor è un Ingestor finto che registra le chiamate con il tenant della transazione.
-type recIngestor struct {
-	mu    sync.Mutex
-	calls []ingested
-	// extra: registro dei commit e workflow, a parte perché non fanno parte di take().
-	extra []ingested
-}
-
-type ingested struct {
-	kind, tenant string
-	obj          any
-}
-
-func (r *recIngestor) add(ctx context.Context, tx pgx.Tx, kind string, obj any) error {
-	var t string
-	if err := tx.QueryRow(ctx, "select app_tenant()::text").Scan(&t); err != nil {
-		return err
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.calls = append(r.calls, ingested{kind: kind, tenant: t, obj: obj})
-	return nil
-}
-
-func (r *recIngestor) IngestCheckRun(ctx context.Context, tx pgx.Tx, _ engine.Actor, c contract.CheckRun) error {
-	return r.add(ctx, tx, "check_run", c)
-}
-func (r *recIngestor) IngestRelease(ctx context.Context, tx pgx.Tx, _ engine.Actor, x contract.Release) error {
-	return r.add(ctx, tx, "release", x)
-}
-func (r *recIngestor) IngestDeployment(ctx context.Context, tx pgx.Tx, _ engine.Actor, d contract.Deployment) error {
-	return r.add(ctx, tx, "deployment", d)
-}
-func (r *recIngestor) IngestSBOM(ctx context.Context, tx pgx.Tx, _ engine.Actor, s contract.SBOM) error {
-	return r.add(ctx, tx, "sbom", s)
-}
-func (r *recIngestor) IngestVulnReport(ctx context.Context, tx pgx.Tx, _ engine.Actor, v contract.VulnReport) error {
-	return r.add(ctx, tx, "vulns", v)
-}
-func (r *recIngestor) IngestService(ctx context.Context, tx pgx.Tx, _ engine.Actor, s contract.Service) error {
-	return r.add(ctx, tx, "service", s)
-}
-
-func (r *recIngestor) IngestCommitLog(_ context.Context, _ pgx.Tx, _ engine.Actor, s contract.Service, c []contract.Commit) (int, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.extra = append(r.extra, ingested{kind: "commit_log", obj: struct {
-		S contract.Service
-		C []contract.Commit
-	}{s, c}})
-	return len(c), nil
-}
-func (r *recIngestor) IngestWorkflows(_ context.Context, _ pgx.Tx, _ engine.Actor, set contract.WorkflowSet) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.extra = append(r.extra, ingested{kind: "workflows", obj: set})
-	return nil
-}
-
-// takeExtra restituisce i workflow e i registri dei commit ricevuti dall'ultima volta.
-func (r *recIngestor) takeExtra() []ingested {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	out := r.extra
-	r.extra = nil
-	return out
-}
-
-// take restituisce le chiamate dall'ultima volta, escluse quelle dei servizi.
-func (r *recIngestor) take() []ingested {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var out []ingested
-	for _, c := range r.calls {
-		if c.kind != "service" {
-			out = append(out, c)
-		}
-	}
-	r.calls = nil
-	return out
-}
-
-func countKind(calls []ingested, kind string) int {
-	n := 0
-	for _, c := range calls {
-		if c.kind == kind {
-			n++
-		}
-	}
-	return n
-}
-
-type ghEnv struct {
-	t     *testing.T
-	base  string
-	gh    *ghconn.Service
-	ing   *recIngestor
-	fg    *fakegithub.Server
-	fgURL string
-	caPEM string
-	ten   tenant.Created
-	admin *user
-	slug  string
-}
-
-var ghSeq int
-
-func newGHEnv(t *testing.T) *ghEnv {
-	d := needDB(t)
-	ctx := context.Background()
-	ghSeq++
-	slug := fmt.Sprintf("gh%d-%s", ghSeq, strings.ReplaceAll(time.Now().Format("150405.000000"), ".", ""))
-	ten, err := tenant.Create(ctx, d, tenant.CreateInput{
-		Slug: slug, Name: "GitHub " + slug, AdminEmail: "admin@" + slug + ".test", AdminName: "Amministratrice", AdminPassword: testPassword,
-		Provision: []tenant.Provisioner{demand.Provision, architecture.Provision},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Un finto GitHub Enterprise Server in https (certificato del test, da fidare come CA interna).
-	fg := fakegithub.New()
-	fg.BasePath, fg.Enterprise = "/api/v3", "3.15.0"
-	fakegithub.Demo(fg, time.Now())
-	fgs := httptest.NewTLSServer(fg.Handler())
-	t.Cleanup(fgs.Close)
-	ca := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: fgs.Certificate().Raw}))
-
-	eng := engine.New()
-	ap := approval.Register(eng)
-	dm := demand.Register(eng, ap)
-	arc := architecture.Register(eng)
-	box := secretbox.Random()
-	svc := auth.NewService(d, time.Hour)
-	svc.SetSecretBox(box)
-	ing := &recIngestor{}
-	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
-	// Dev falso: la protezione SSRF è attiva; l'operatore consente le reti interne.
-	gh := ghconn.New(ghconn.Options{DB: d, Box: box, Ingestor: ing, AllowPrivate: true, Log: log, Timeout: 5 * time.Second,
-		Sleep: func(context.Context, time.Duration) error { return nil }})
-	srv := api.New(api.Options{
-		DB: d, Auth: svc, Engine: eng, Approvals: ap, Demand: dm, Arch: arc, Log: log,
-		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour, SecretBox: box, GitHub: gh,
-	})
-	hs := httptest.NewServer(srv.Handler())
-	t.Cleanup(hs.Close)
-	t.Cleanup(srv.Close)
-	t.Cleanup(gh.WaitIdle)
-	e := &ghEnv{t: t, base: hs.URL, gh: gh, ing: ing, fg: fg, fgURL: fgs.URL, caPEM: ca, ten: ten, slug: slug}
-	e.admin = login(t, hs.URL, "admin@"+slug+".test", testPassword)
-	return e
-}
-
-func (e *ghEnv) integrationInput(profileID string) map[string]any {
-	return map[string]any{
-		"name": "GitHub Enterprise", "base_url": e.fgURL, "owners": []string{"esempio"}, "auth_mode": "app",
-		"app_id": e.fg.AppID, "installation_id": e.fg.InstallationID, "private_key": e.fg.PrivateKeyPEM(),
-		"webhook_secret": "segreto-del-webhook-di-prova", "profile_id": profileID, "gitops_repositories": []string{"esempio/negozio-gitops"},
-		"private_network": true, "ca_certificate": e.caPEM,
-	}
-}
-
-const ghAPI = "/api/v1/devsecops/github"
-
-func (e *ghEnv) repos(id string) map[string]map[string]any {
-	out := map[string]map[string]any{}
-	for _, it := range e.admin.do("GET", ghAPI+"/integrations/"+id+"/repositories", nil, http.StatusOK)["items"].([]any) {
-		r := it.(map[string]any)
-		out[r["full_name"].(string)] = r
-	}
-	return out
-}
-
-func (e *ghEnv) sync(id string, full bool) map[string]any {
-	e.t.Helper()
-	q := ""
-	if full {
-		q = "?full=true"
-	}
-	e.admin.do("POST", ghAPI+"/integrations/"+id+"/sync"+q, nil, http.StatusAccepted)
-	e.gh.WaitIdle()
-	runs := e.admin.do("GET", ghAPI+"/integrations/"+id+"/runs", nil, http.StatusOK)["items"].([]any)
-	return runs[0].(map[string]any)
-}
-
-// setup crea applicazioni, profilo dal preset, integrazione, e associa i repository.
-func (e *ghEnv) setup() (integrationID, profileID string) {
-	t := e.t
-	for _, a := range []map[string]any{{"name": "Ordini", "code": "ORD"}, {"name": "Pagamenti", "code": "PAG"}, {"name": "Catalogo web"}} {
-		e.admin.do("POST", "/api/v1/architecture/applications", a, http.StatusCreated)
-	}
-	profileID = e.admin.do("POST", "/api/v1/devsecops/pipeline-profiles", map[string]any{"preset": profile.PresetGitOpsArgo}, http.StatusCreated)["id"].(string)
-	integrationID = e.admin.do("POST", ghAPI+"/integrations", e.integrationInput(profileID), http.StatusCreated)["id"].(string)
-	res := e.admin.do("POST", ghAPI+"/integrations/"+integrationID+"/discover", nil, http.StatusOK)
-	if res["found"].(float64) != 5 || res["new"].(float64) != 5 {
-		t.Fatalf("scoperta: %v", res)
-	}
-	repos := e.repos(integrationID)
-	want := map[string]string{"esempio/ordini-api": "Ordini", "esempio/pagamenti-api": "Pagamenti", "esempio/catalogo-web": "Catalogo web"}
-	var ids []string
-	for full, app := range want {
-		r := repos[full]
-		sg, _ := r["suggestion"].(map[string]any)
-		if r["status"] != "suggested" || sg == nil || sg["application"].(map[string]any)["name"] != app {
-			t.Fatalf("proposta per %s: %v", full, r)
-		}
-		if full != "esempio/catalogo-web" {
-			ids = append(ids, r["id"].(string))
-		}
-	}
-	if repos["esempio/strumenti-interni"]["status"] != "none" || repos["esempio/negozio-gitops"]["status"] != "none" {
-		t.Fatalf("proposte inattese: %v %v", repos["esempio/strumenti-interni"], repos["esempio/negozio-gitops"])
-	}
-	if n := e.admin.do("POST", ghAPI+"/integrations/"+integrationID+"/repositories/accept", map[string]any{"ids": ids}, http.StatusOK)["confirmed"]; n != 2.0 {
-		t.Fatalf("conferme: %v", n)
-	}
-	e.admin.do("PUT", ghAPI+"/integrations/"+integrationID+"/repositories/"+repos["esempio/catalogo-web"]["id"].(string),
-		map[string]any{"status": "ignored"}, http.StatusOK)
-	return integrationID, profileID
-}
 
 func TestGitHubConnectorSync(t *testing.T) {
 	e := newGHEnv(t)
@@ -705,17 +472,6 @@ func TestGitHubProfilesPreviewAndIsolation(t *testing.T) {
 	member.do("GET", ghAPI+"/integrations", nil, http.StatusForbidden)
 	member.do("GET", profiles, nil, http.StatusForbidden)
 	member.do("POST", ghAPI+"/integrations/"+id+"/sync", nil, http.StatusForbidden)
-}
-
-// createPlainMember crea una persona senza ruoli di amministrazione.
-func createPlainMember(t *testing.T, e *ghEnv) *user {
-	t.Helper()
-	res := e.admin.do("POST", "/api/v1/admin/members", map[string]any{
-		"email": "persona@" + e.slug + ".test", "display_name": "Persona", "mode": "create", "role_ids": []string{},
-	}, http.StatusCreated)
-	token := strings.TrimPrefix(res["link"].(map[string]any)["path"].(string), "/password/")
-	anonClient(t, e.base).do("POST", "/api/v1/auth/password-reset/"+token, map[string]any{"password": testPassword}, http.StatusNoContent)
-	return login(t, e.base, "persona@"+e.slug+".test", testPassword)
 }
 
 // Con l'Ingestor vero del modulo devsecops: servizi, Release, deploy, SBOM e controlli

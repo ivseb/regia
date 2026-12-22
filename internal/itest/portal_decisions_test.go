@@ -3,26 +3,10 @@
 package itest
 
 import (
-	"context"
 	"net/http"
 	"strings"
 	"testing"
-
-	"regia/internal/platform/tenant"
 )
-
-// aggiungi crea un membro con i ruoli dati nell'organizzazione dell'ambiente e lo fa entrare.
-func (e *ondataEnv) aggiungi(name string, roles ...string) *user {
-	e.t.Helper()
-	var slug string
-	if err := e.d.Owner.QueryRow(context.Background(), `select slug from tenants where id = $1`, e.tenantID).Scan(&slug); err != nil {
-		e.t.Fatal(err)
-	}
-	if _, err := tenant.AddMember(context.Background(), e.d, tenant.MemberInput{TenantSlug: slug, Email: name + "@" + slug + ".test", Name: name, Password: testPassword, Roles: roles}); err != nil {
-		e.t.Fatal(err)
-	}
-	return login(e.t, e.dm.base, name+"@"+slug+".test", testPassword)
-}
 
 // Chi ha solo il ruolo «Richiedente» ed è sponsor di una richiesta vede nella sua
 // posta il passo di approvazione del budget, ne legge le righe e decide, senza il permesso della finanza.

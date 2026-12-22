@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -35,32 +34,6 @@ import (
 
 // Pronti per la produzione: migrazioni fuori transazione, backup e
 // ripristino, backup automatico prima delle migrazioni, doctor.
-
-var quietLog = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
-
-// scratchDB crea un database vuoto sullo stesso server dei test e ne restituisce l'URL.
-func scratchDB(t *testing.T, prefix string) string {
-	t.Helper()
-	ctx := context.Background()
-	name := fmt.Sprintf("%s_%d", prefix, time.Now().UnixNano())
-	if _, err := needDB(t).Owner.Exec(ctx, "create database "+name); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_, _ = testDB.Owner.Exec(context.Background(), "drop database if exists "+name+" with (force)")
-	})
-	return strings.Replace(testPG.OwnerURL(), "dbname="+embeddedpg.Database, "dbname="+name, 1)
-}
-
-func scratchPool(t *testing.T, url string) *pgxpool.Pool {
-	t.Helper()
-	p, err := pgxpool.New(context.Background(), url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(p.Close)
-	return p
-}
 
 func TestMigrationsOutsideTransaction(t *testing.T) {
 	ctx := context.Background()

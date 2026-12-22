@@ -12,81 +12,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/db"
-	"regia/internal/platform/tenant"
 )
 
 // Comitati: l'organo preciso in «Chi approva», la seduta che si
 // sposta e si annulla con la motivazione, la decisione corretta prima del verbale e rettificata dopo,
 // le condizioni come voci con responsabile e scadenza.
-
-type comitatiEnv struct {
-	e                        *sgEnv
-	admin, dm, pmo, spo, seg *user
-	mem                      *user
-	bodyID, chair            string
-	list                     func(v any) []any
-	obj                      func(v any) map[string]any
-	toApproval               func(title string, highK int64) (string, string)
-	steps                    func(key string) []any
-	auditCount               func(action string) int
-}
-
-func newComitatiEnv(t *testing.T, prefix string) *comitatiEnv {
-	c := &comitatiEnv{e: newSGEnv(t, prefix)}
-	e := c.e
-	c.admin = login(t, e.srv.URL, "admin@"+e.slug+".test", testPassword)
-	c.dm = e.member("demandmanager", tenant.MemberInput{Roles: []string{"editor"}, Groups: []string{"Demand management"}})
-	c.pmo = e.member("pmo", tenant.MemberInput{Roles: []string{"editor"}, Groups: []string{"PMO"}})
-	c.spo = e.member("sponsor", tenant.MemberInput{Roles: []string{"viewer"}})
-	c.seg = e.member("segretario", tenant.MemberInput{Roles: []string{"viewer"}})
-	c.mem = e.member("consigliere", tenant.MemberInput{Roles: []string{"viewer"}})
-	c.list = func(v any) []any { l, _ := v.([]any); return l }
-	c.obj = func(v any) map[string]any { m, _ := v.(map[string]any); return m }
-	body := c.obj(c.list(c.admin.do("GET", "/api/v1/governance/bodies", nil, http.StatusOK)["items"])[0])
-	c.bodyID, c.chair = body["id"].(string), body["chair_id"].(string)
-	c.admin.do("PATCH", "/api/v1/governance/bodies/"+c.bodyID, map[string]any{"name": "Comitato investimenti", "kind": "investment_committee",
-		"chair_id": c.chair, "secretary_id": c.seg.member, "quorum": 1,
-		"members": []any{map[string]any{"member_id": c.mem.member}, map[string]any{"member_id": c.seg.member, "voting": false}}}, http.StatusOK)
-	c.toApproval = func(title string, highK int64) (string, string) {
-		r := c.dm.do("POST", "/api/v1/demand/requests", map[string]any{"title": title, "sponsor_id": c.spo.member,
-			"estimate_low_cents": highK * 80_000, "estimate_high_cents": highK * 100_000}, http.StatusCreated)
-		id := r["id"].(string)
-		c.dm.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Inviata"}, http.StatusOK)
-		budgetApprovato(t, id)
-		for _, to := range []string{"Triage", "Valutazione", "Prioritizzazione", "Approvazione"} {
-			c.dm.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": to}, http.StatusOK)
-		}
-		return id, r["key"].(string)
-	}
-	c.steps = func(key string) []any {
-		return c.obj(c.list(c.admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["approvals"])[0])["steps"].([]any)
-	}
-	c.auditCount = func(action string) int {
-		var n int
-		if err := testDB.Owner.QueryRow(context.Background(), `select count(*) from audit_log where tenant_id = $1 and action = $2`, e.tenantID, action).Scan(&n); err != nil {
-			t.Fatal(err)
-		}
-		return n
-	}
-	return c
-}
-
-// toCommittee: sponsor e PMO approvano, la richiesta aspetta il comitato.
-func (c *comitatiEnv) toCommittee(key string) {
-	sp := c.steps(key)
-	c.spo.do("POST", "/api/v1/approvals/steps/"+c.obj(sp[0])["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
-	c.pmo.do("POST", "/api/v1/approvals/steps/"+c.obj(sp[1])["id"].(string)+"/decision", map[string]any{"decision": "approved"}, http.StatusNoContent)
-}
-
-// heldMeeting: una seduta del comitato con la richiesta all'ordine del giorno, svolta e con il quorum.
-func (c *comitatiEnv) heldMeeting(t *testing.T, when string) string {
-	mt := c.seg.do("POST", "/api/v1/governance/meetings", map[string]any{"body_id": c.bodyID, "scheduled_at": when}, http.StatusCreated)
-	mid := mt["id"].(string)
-	c.seg.do("POST", "/api/v1/governance/meetings/"+mid+"/status", map[string]any{"status": "held"}, http.StatusOK)
-	c.seg.do("PUT", "/api/v1/governance/meetings/"+mid+"/attendance", map[string]any{"attendance": []any{
-		map[string]any{"member_id": c.mem.member, "present": true}}}, http.StatusOK)
-	return mid
-}
 
 // Con due comitati investimenti la politica che indica il tipo è ambigua; si sceglie l'organo preciso
 // e l'approvazione va a quello. Una politica con il solo tipo continua a funzionare.

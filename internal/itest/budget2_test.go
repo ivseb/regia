@@ -5,7 +5,6 @@ package itest
 import (
 	"context"
 	"net/http"
-	"strings"
 	"testing"
 	"time"
 
@@ -13,48 +12,6 @@ import (
 
 	"regia/internal/modules/finance"
 )
-
-// decideInbox decide il primo passo in attesa il cui stage è quello indicato.
-func (e *budgetEnv) decideInbox(u *user, stage, decision string) {
-	e.t.Helper()
-	for _, it := range u.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"].([]any) {
-		m := it.(map[string]any)
-		if m["stage"] == stage {
-			u.do("POST", "/api/v1/approvals/steps/"+m["step_id"].(string)+"/decision", map[string]any{"decision": decision, "comment": "ok"}, http.StatusNoContent)
-			return
-		}
-	}
-	e.t.Fatalf("nessun passo %q nella posta di %s", stage, u.member)
-}
-
-// openPeriods apre i periodi in pianificazione (gli esercizi futuri nascono in pianificazione).
-func (e *budgetEnv) openPeriods(ps []map[string]any) {
-	e.t.Helper()
-	for _, p := range ps {
-		if p["status"] == "planning" {
-			e.fin.do("POST", "/api/v1/budget/periods/"+p["id"].(string)+"/open", nil, http.StatusOK)
-		}
-	}
-}
-
-func (e *budgetEnv) categories() map[string]string {
-	cats := map[string]string{}
-	for _, c := range e.fin.do("GET", "/api/v1/finance/overview", nil, http.StatusOK)["categories"].([]any) {
-		m := c.(map[string]any)
-		cats[m["code"].(string)] = m["id"].(string)
-	}
-	return cats
-}
-
-// allocated restituisce lo stanziato del primo nodo del periodo la cui etichetta contiene label (-1 se manca).
-func (e *budgetEnv) allocated(period, label string) int64 {
-	for _, n := range e.fin.do("GET", "/api/v1/budget/tree?period_id="+period, nil, http.StatusOK)["items"].([]any) {
-		if m := n.(map[string]any); strings.Contains(m["label"].(string), label) {
-			return i64(m["allocated_cents"])
-		}
-	}
-	return -1
-}
 
 // ---------------------------------------------------------------------
 // Collegamento con i budget di progetto: l'approvazione impegna lo stanziamento

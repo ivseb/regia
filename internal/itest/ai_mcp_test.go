@@ -3,18 +3,13 @@
 package itest
 
 import (
-	"context"
 	"encoding/json"
 	"io"
-	"log/slog"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
-	"os"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -22,113 +17,8 @@ import (
 	"regia/internal/ai"
 	"regia/internal/api"
 	"regia/internal/devtools/fakeai"
-	"regia/internal/engine"
-	"regia/internal/engine/approval"
-	"regia/internal/modules/architecture"
-	"regia/internal/modules/demand"
-	"regia/internal/modules/work"
-	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
-	"regia/internal/platform/tenant"
 )
-
-// bearerRT aggiunge il token API a ogni richiesta del client MCP.
-type bearerRT struct{ token string }
-
-func (b bearerRT) RoundTrip(r *http.Request) (*http.Response, error) {
-	r = r.Clone(r.Context())
-	r.Header.Set("Authorization", "Bearer "+b.token)
-	return http.DefaultTransport.RoundTrip(r)
-}
-
-// ondata2Env è l'ambiente comune dei test dell'AI: un tenant con un amministratore, un
-// editor e un richiedente del portale, il server API e l'accesso al database.
-type ondata2Env struct {
-	d              *db.DB
-	srv            *httptest.Server
-	slug, tid      string
-	admin, ed, cur *user
-	ctx            context.Context
-	obj            func(any) map[string]any
-	list           func(any) []any
-	// api è il server, per i lavori in background (wiki personale).
-	api *api.Server
-}
-
-func newOndata2(t *testing.T, prefix string) *ondata2Env {
-	d := needDB(t)
-	ctx := context.Background()
-	stamp := strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
-	slug := prefix + "-" + stamp
-	if _, err := tenant.Create(ctx, d, tenant.CreateInput{Slug: slug, Name: "AI " + slug, AdminEmail: "admin@" + slug + ".test", AdminPassword: testPassword,
-		Provision: []tenant.Provisioner{demand.Provision, architecture.Provision, work.Provision}}); err != nil {
-		t.Fatal(err)
-	}
-	for n, in := range map[string]tenant.MemberInput{
-		"ed":      {Roles: []string{"editor"}},
-		"curioso": {MemberType: "requester", Roles: []string{"requester"}},
-	} {
-		in.TenantSlug, in.Email, in.Name, in.Password = slug, n+"@"+slug+".test", n, testPassword
-		if _, err := tenant.AddMember(ctx, d, in); err != nil {
-			t.Fatal(err)
-		}
-	}
-	eng := engine.New()
-	ap := approval.Register(eng)
-	dm := demand.Register(eng, ap)
-	arc := architecture.Register(eng)
-	wk := work.Register(eng)
-	apiSrv := api.New(api.Options{
-		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: dm, Arch: arc, Work: wk,
-		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
-		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour, FilesDir: t.TempDir(),
-	})
-	srv := httptest.NewServer(apiSrv.Handler())
-	t.Cleanup(srv.Close)
-	e := &ondata2Env{d: d, srv: srv, slug: slug, ctx: ctx, api: apiSrv,
-		obj:  func(v any) map[string]any { m, _ := v.(map[string]any); return m },
-		list: func(v any) []any { l, _ := v.([]any); return l }}
-	if err := d.Owner.QueryRow(ctx, `select id::text from tenants where slug = $1`, slug).Scan(&e.tid); err != nil {
-		t.Fatal(err)
-	}
-	e.admin = login(t, srv.URL, "admin@"+slug+".test", testPassword)
-	e.ed = login(t, srv.URL, "ed@"+slug+".test", testPassword)
-	e.cur = login(t, srv.URL, "curioso@"+slug+".test", testPassword)
-	return e
-}
-
-func (e *ondata2Env) count(t *testing.T, sql string, args ...any) int {
-	t.Helper()
-	var n int
-	if err := e.d.InTenant(e.ctx, e.tid, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return tx.QueryRow(e.ctx, sql, args...).Scan(&n)
-	}); err != nil {
-		t.Fatal(err)
-	}
-	return n
-}
-
-func (e *ondata2Env) mcpSession(t *testing.T, token string) *mcp.ClientSession {
-	t.Helper()
-	c := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
-	s, err := c.Connect(e.ctx, &mcp.StreamableClientTransport{Endpoint: e.srv.URL + api.MCPPath,
-		HTTPClient: &http.Client{Transport: bearerRT{token}}, DisableStandaloneSSE: true, MaxRetries: -1}, nil)
-	if err != nil {
-		t.Fatalf("connessione MCP: %v", err)
-	}
-	t.Cleanup(func() { _ = s.Close() })
-	return s
-}
-
-func toolText(r *mcp.CallToolResult) string {
-	var b strings.Builder
-	for _, c := range r.Content {
-		if tc, ok := c.(*mcp.TextContent); ok {
-			b.WriteString(tc.Text)
-		}
-	}
-	return b.String()
-}
 
 // Server MCP: token del membro, interruttore suo spento di
 // default, strumenti con i permessi della persona, scritture come proposte confermate con uno
@@ -434,9 +324,4 @@ func TestAIOndata2(t *testing.T) {
 	if n := e.count(t, `select count(*) from ai_calls where cache_read_tokens = 0 and cache_write_tokens = 0`); n == 0 {
 		t.Fatal("colonne della cache assenti")
 	}
-}
-
-func fmtJSON(v any) string {
-	b, _ := json.Marshal(v)
-	return string(b)
 }

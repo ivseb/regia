@@ -16,26 +16,6 @@ import (
 // (solo per chi può creare gli impatti della richiesta) e la prova all'indietro, riservata a chi
 // amministra l'organizzazione.
 
-var (
-	demandRegressionAIReady    = map[string]bool{}
-	demandRegressionAIProvider = map[string]any{} // fornitore finto per organizzazione
-)
-
-// demandRegressionEnableAI accende l'AI con il fornitore finto nell'organizzazione e le dà un catalogo con una sola applicazione.
-func demandRegressionEnableAI(t *testing.T, o *demandRegressionOrg) {
-	t.Helper()
-	if demandRegressionAIReady[o.tenantID] {
-		return
-	}
-	admin := o.u("admin")
-	fake := admin.do("POST", "/api/v1/ai/providers", map[string]any{"kind": "fake", "name": "Finto"}, http.StatusCreated)
-	admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": map[string]any{"provider_id": fake["id"], "model": fakeai.ModelDeep}}, http.StatusOK)
-	admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{
-		"csv": "codice;nome;criticita;funzione_critica;classificazione_dati;team;asset\nCRM;Anagrafica clienti CRM;media;no;personali;Dati;\n"}, http.StatusOK)
-	demandRegressionAIProvider[o.tenantID] = fake["id"]
-	demandRegressionAIReady[o.tenantID] = true
-}
-
 // demandRegressionAIRequest apre una richiesta il cui testo cita l'applicazione del catalogo.
 func demandRegressionAIRequest(t *testing.T, e *demandRegressionEnv) string {
 	t.Helper()

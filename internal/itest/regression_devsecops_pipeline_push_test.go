@@ -14,8 +14,6 @@ import (
 // revocato, con un token di sola lettura o con una persona che non ha il permesso non cambia nulla,
 // e che il token di un'altra organizzazione non scrive nella prima nemmeno quando nomina lo stesso servizio.
 
-const dsoPipelineFormat = "regia.devsecops/v1"
-
 type dsoPipelinePushCase struct {
 	route string
 	// body è un invio valido per l'organizzazione indicata.

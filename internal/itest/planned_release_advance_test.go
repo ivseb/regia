@@ -16,44 +16,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
-	"regia/internal/modules/architecture"
-	"regia/internal/modules/change"
-	"regia/internal/modules/demand"
 	"regia/internal/modules/devsecops"
-	"regia/internal/modules/requirements"
-	"regia/internal/modules/reviews"
-	"regia/internal/platform/tenant"
 )
 
 // Portare avanti un rilascio pianificato (docs/releases.md; devsecops/plans_manual.go): la modifica sul posto,
 // la pianificazione dal change e la registrazione a mano, senza pipeline, con il gate dell'ambiente.
-
-type avantiEnv struct {
-	*changeEnv
-	rm, reader *user
-}
-
-func newAvantiEnv(t *testing.T, prefix string) *avantiEnv {
-	t.Helper()
-	e := newChangeEnv(t, prefix, []tenant.Provisioner{demand.Provision, architecture.Provision, reviews.Provision, requirements.Provision, change.Provision})
-	for name, role := range map[string]string{"rm": "release_manager", "lettore": "viewer"} {
-		if _, err := tenant.AddMember(context.Background(), e.d, tenant.MemberInput{TenantSlug: e.slug, Email: name + "@" + e.slug + ".test", Name: name,
-			Password: testPassword, Roles: []string{role}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	e.admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice;nome;criticita\nSIN;Gestione sinistri;alta\nPOL;Gestione polizze;media\n"}, http.StatusOK)
-	return &avantiEnv{changeEnv: e, rm: login(t, e.srv.URL, "rm@"+e.slug+".test", testPassword), reader: login(t, e.srv.URL, "lettore@"+e.slug+".test", testPassword)}
-}
-
-func (e *avantiEnv) audits(action string) int {
-	e.t.Helper()
-	var n int
-	if err := e.d.Owner.QueryRow(context.Background(), "select count(*) from audit_log where tenant_id = $1 and action = $2", e.ten.TenantID, action).Scan(&n); err != nil {
-		e.t.Fatal(err)
-	}
-	return n
-}
 
 // Punto 2: un rilascio pianificato si modifica sul posto (versione, data, change), con il registro.
 func TestPlannedReleaseEdit(t *testing.T) {

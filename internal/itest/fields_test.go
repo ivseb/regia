@@ -426,49 +426,6 @@ func TestCustomFields(t *testing.T) {
 	}
 }
 
-type rawResp struct {
-	status int
-	body   string
-}
-
-func (r rawResp) expect(t *testing.T, status int) {
-	t.Helper()
-	if r.status != status {
-		t.Fatalf("stato %d, atteso %d: %s", r.status, status, r.body)
-	}
-}
-
-// doRaw esegue la richiesta senza verificare lo stato (per leggere i messaggi di errore).
-func (u *user) doRaw(method, path string, body any) rawResp {
-	u.t.Helper()
-	var rd *strings.Reader
-	if body != nil {
-		b, _ := json.Marshal(body)
-		rd = strings.NewReader(string(b))
-	} else {
-		rd = strings.NewReader("")
-	}
-	req, _ := http.NewRequest(method, u.base+path, rd)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	resp, err := u.c.Do(req)
-	if err != nil {
-		u.t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	buf := new(strings.Builder)
-	b := make([]byte, 4096)
-	for {
-		n, err := resp.Body.Read(b)
-		buf.Write(b[:n])
-		if err != nil {
-			break
-		}
-	}
-	return rawResp{status: resp.StatusCode, body: buf.String()}
-}
-
 // Campi calcolati (tabella a due entrate e percentuale), forzatura con motivazione, criticità con i nomi
 // dell'azienda e campo «Tipo di intervento» del modello di partenza dei progetti.
 func TestComputedFields(t *testing.T) {

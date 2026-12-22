@@ -4,108 +4,14 @@ package itest
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strings"
-	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
-	"regia/internal/modules/architecture"
-	"regia/internal/modules/change"
-	"regia/internal/modules/demand"
 	"regia/internal/modules/devsecops"
-	"regia/internal/modules/requirements"
-	"regia/internal/modules/reviews"
-	"regia/internal/platform/db"
-	"regia/internal/platform/tenant"
 )
-
-// chgEnv: tre change veri (creati con POST /api/v1/changes e autorizzati dal processo, con l'approvazione del
-// responsabile dell'applicazione) che i test ribattezzano CHG-W-1, CHG-W-2 e CHG-W-3 (numero esterno) e di cui
-// cambiano classe, finestra e autorizzazione con scritture dirette, per provare le combinazioni del gate.
-type chgEnv struct {
-	*changeEnv
-	ctx       context.Context
-	d         *db.DB
-	ten       tenant.Created
-	req       *user
-	rome      *time.Location
-	el        map[string]string // CHG-W-n -> id dell'elemento
-	keys      map[string]string // CHG-W-n -> chiave dell'elemento (CHG-n)
-	exec      func(sql string, args ...any)
-	setClock  func(y int, m time.Month, day, h, mi int)
-	setChange func(n, cl, start, end, model string, authorized bool)
-}
-
-func newChgEnv(t *testing.T, prefix string) *chgEnv {
-	t.Helper()
-	ce := newChangeEnv(t, prefix, []tenant.Provisioner{demand.Provision, architecture.Provision, reviews.Provision, requirements.Provision, change.Provision})
-	ctx := context.Background()
-	rome, _ := time.LoadLocation("Europe/Rome")
-	var clock atomic.Int64
-	e := &chgEnv{changeEnv: ce, ctx: ctx, d: ce.d, ten: ce.ten, rome: rome, el: map[string]string{}, keys: map[string]string{}}
-	e.exec = func(sql string, args ...any) {
-		t.Helper()
-		if _, err := ce.d.Owner.Exec(ctx, sql, args...); err != nil {
-			t.Fatalf("%s: %v", sql, err)
-		}
-	}
-	ce.admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice;nome;criticita\nPOL;Gestione polizze;alta\nSIN;Sinistri;alta\n"}, http.StatusOK)
-	e.req = ce.ao
-	for _, n := range []string{"CHG-W-1", "CHG-W-2", "CHG-W-3"} {
-		c := ce.admin.do("POST", "/api/v1/changes", map[string]any{"title": "Change " + n, "class": "Normale", "applications": []string{"POL"},
-			"window_start": "2025-01-10T20:00:00+01:00", "window_end": "2025-01-10T23:00:00+01:00"}, http.StatusCreated)
-		key := c["key"].(string)
-		id := ce.eid(key)
-		el := ce.element(key)
-		ce.admin.do("PATCH", "/api/v1/elements/"+id, map[string]any{"version": el["version"], "fields": map[string]any{"strategia_rollback": "Si ripristina la versione precedente."}}, http.StatusOK)
-		ce.admin.do("PUT", "/api/v1/elements/"+id+"/stakeholders/application_owner", map[string]any{"member_id": ce.ao.member, "replace": true}, http.StatusOK)
-		ce.admin.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "In autorizzazione"}, http.StatusOK)
-		reqs := chgList(ce.admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["approvals"])
-		step := chgList(chgObj(reqs[0])["steps"])[0].(map[string]any)["id"].(string)
-		ce.ao.do("POST", "/api/v1/approvals/steps/"+step+"/decision", map[string]any{"decision": "approved", "comment": "Va bene"}, http.StatusNoContent)
-		if got := ce.element(key)["state"]; got != "Autorizzato" {
-			t.Fatalf("%s dopo l'approvazione: %v", key, got)
-		}
-		e.el[n], e.keys[n] = id, key
-		e.exec(`update changes set number = $3 where tenant_id = $1 and element_id = $2`, ce.ten.TenantID, id, n)
-	}
-	setClock := func(y int, m time.Month, day, h, mi int) {
-		clock.Store(time.Date(y, m, day, h, mi, 0, 0, rome).Unix())
-	}
-	e.setClock = setClock
-	setClock(2026, 12, 1, 9, 0) // martedì
-	ce.dso.Now = func() time.Time { return time.Unix(clock.Load(), 0).UTC() }
-	e.setChange = func(n, cl, start, end, model string, authorized bool) {
-		t.Helper()
-		f := map[string]any{devsecops.FieldChangeStart: start, devsecops.FieldChangeEnd: end, devsecops.FieldChangeModel: model}
-		for k, v := range f {
-			if v == "" {
-				delete(f, k)
-			}
-		}
-		if cl != "" {
-			var opt string
-			if err := ce.d.Owner.QueryRow(ctx, `select o.id::text from options o join field_defs f on f.tenant_id = o.tenant_id and f.option_set_id = o.option_set_id
-				where o.tenant_id = $1 and f.key = $2 and o.name = $3`, ce.ten.TenantID, devsecops.FieldChangeClass, cl).Scan(&opt); err != nil {
-				t.Fatal(err)
-			}
-			f[devsecops.FieldChangeClass] = opt
-		}
-		raw, _ := json.Marshal(f)
-		e.exec(`update elements set fields = (fields - $4::text[]) || $2::jsonb where tenant_id = $3 and id = $1`, e.el[n], string(raw), ce.ten.TenantID,
-			[]string{devsecops.FieldChangeStart, devsecops.FieldChangeEnd, devsecops.FieldChangeModel})
-		if authorized {
-			e.exec(`update changes set authorized_at = now(), authorized_via = 'owner' where tenant_id = $1 and number = $2`, ce.ten.TenantID, n)
-		} else {
-			e.exec(`update changes set authorized_at = null, authorized_via = null where tenant_id = $1 and number = $2`, ce.ten.TenantID, n)
-		}
-	}
-	return e
-}
 
 // La finestra del change nel gate, le condizioni del CAB, i blocchi condivisi e il
 // calendario. Il legame col change è changes.element_id; qui punta a una richiesta di demand su cui sono

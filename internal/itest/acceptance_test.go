@@ -4,76 +4,10 @@ package itest
 
 import (
 	"context"
-	"log/slog"
 	"net/http"
-	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
-	"time"
-
-	"regia/internal/api"
-	"regia/internal/engine"
-	"regia/internal/engine/approval"
-	"regia/internal/modules/architecture"
-	"regia/internal/modules/demand"
-	"regia/internal/modules/devsecops"
-	"regia/internal/modules/finance"
-	"regia/internal/modules/grc"
-	"regia/internal/modules/knowledge"
-	"regia/internal/modules/projects"
-	"regia/internal/modules/requirements"
-	"regia/internal/modules/reviews"
-	"regia/internal/modules/work"
-	"regia/internal/platform/auth"
-	"regia/internal/platform/tenant"
 )
-
-// tracEnv: test e accettazione del business: un progetto con la sua referente di business (solo
-// il ruolo «Richiedente»), il responsabile dei test, un tester, il PM e un estraneo.
-type tracEnv struct {
-	t                                     *testing.T
-	slug                                  string
-	tenantID                              string
-	admin, qa, tester, pm, ref, ref2, apr *user
-	url                                   string
-}
-
-func newTracEnv(t *testing.T) *tracEnv {
-	t.Helper()
-	d := needDB(t)
-	ctx := context.Background()
-	eng := engine.New()
-	ap := approval.Register(eng)
-	rq := requirements.Register(eng, ap)
-	kb := knowledge.Register(eng, ap)
-	apiSrv := api.New(api.Options{
-		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: demand.Register(eng, ap), Arch: architecture.Register(eng),
-		Requirements: rq, Devsecops: devsecops.Register(eng, rq), GRC: grc.Register(eng), Knowledge: kb,
-		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
-		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour, FilesDir: t.TempDir(),
-	})
-	srv := httptest.NewServer(apiSrv.Handler())
-	t.Cleanup(func() { srv.Close(); apiSrv.Close() })
-	slug := strings.ReplaceAll("acc-"+time.Now().Format("150405.000"), ".", "")
-	ten, err := tenant.Create(ctx, d, tenant.CreateInput{Slug: slug, Name: "Accettazione", AdminEmail: "admin@" + slug + ".test", AdminPassword: testPassword,
-		Provision: []tenant.Provisioner{demand.Provision, architecture.Provision, finance.Provision, reviews.Provision, requirements.Provision, work.Provision,
-			grc.Provision, projects.Provision, knowledge.Provision}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	e := &tracEnv{t: t, slug: slug, tenantID: ten.TenantID, url: srv.URL, admin: login(t, srv.URL, "admin@"+slug+".test", testPassword)}
-	e.admin.do("POST", "/api/v1/teams", map[string]any{"name": "Web"}, http.StatusCreated)
-	e.admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]any{"testing": true}}, http.StatusOK)
-	for name, roles := range map[string][]string{"qa": {"test_manager"}, "tester": {"tester"}, "pm": {"viewer"}, "ref": {"requester"}, "ref2": {"viewer"}, "apr": {"editor"}} {
-		if _, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: name + "@" + slug + ".test", Name: name, Password: testPassword, Roles: roles}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	l := func(n string) *user { return login(t, srv.URL, n+"@"+slug+".test", testPassword) }
-	e.qa, e.tester, e.pm, e.ref, e.ref2, e.apr = l("qa"), l("tester"), l("pm"), l("ref"), l("ref2"), l("apr")
-	return e
-}
 
 // Accettazione firmata dal business: tipo e progetto del ciclo, criteri di uscita, firma dal passo senza il ruolo
 // «Lettore», decadenza della firma, fatti per i cancelli, regola «UAT firmato» del gate, matrice di tracciabilità,

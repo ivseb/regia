@@ -9,12 +9,6 @@ import (
 
 // Budget di progetto: creazione, righe, invio, eliminazione della bozza, collegamento a un nodo e importo approvato.
 
-// financeRegressionNoWrite sono le persone della stessa organizzazione che non scrivono la finanza: chi non ha
-// finance.read (modifica elementi, sola lettura, sponsor) e chi la legge soltanto (auditor).
-func financeRegressionNoWrite() []financeRegressionDenial {
-	return []financeRegressionDenial{{who: "team"}, {who: "sponsor"}, {who: "auditor"}}
-}
-
 var financeRegressionBudgetCases = []financeRegressionCase{
 	{route: "POST /api/v1/finance/budgets", prepare: func(f *financeRegressionEnv) financeRegressionCall {
 		f.base()

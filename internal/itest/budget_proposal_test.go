@@ -12,32 +12,6 @@ import (
 // Un solo budget: il nodo da cui attinge il budget di una richiesta si propone dall'unità richiedente
 // (il suo nodo, o quello della prima unità sopra che ne ha uno). I budget approvati o già collegati restano com'erano.
 
-// requestWithUnit crea una richiesta e le assegna l'unità richiedente (vuota = nessuna).
-func (e *budgetEnv) requestWithUnit(title, unit string) (key, id string) {
-	e.t.Helper()
-	key, id = e.request(title)
-	if unit != "" {
-		if _, err := e.d.Owner.Exec(context.Background(), `update ext_demand set requesting_unit_id = $2 where element_id = $1`, id, unit); err != nil {
-			e.t.Fatal(err)
-		}
-	}
-	return key, id
-}
-
-func (e *budgetEnv) newBudget(key, cat string, amount int64, extra map[string]any) map[string]any {
-	e.t.Helper()
-	body := map[string]any{"element": key, "fiscal_year_id": e.fy, "lines": []map[string]any{{"cost_category_id": cat, "amount_cents": amount}}}
-	for k, v := range extra {
-		body[k] = v
-	}
-	return e.fin.do("POST", "/api/v1/finance/budgets", body, http.StatusCreated)
-}
-
-func (e *budgetEnv) opzioni(budgetID string) map[string]any {
-	e.t.Helper()
-	return e.fin.do("GET", "/api/v1/budget/element-allocations?budget_id="+budgetID, nil, http.StatusOK)
-}
-
 // Unità con un nodo: il budget nuovo si collega al suo nodo, lo dichiara, impegna all'approvazione e si può cambiare.
 func TestBudgetProposalUnitWithNode(t *testing.T) {
 	e := newBudgetEnv(t, "bprp")

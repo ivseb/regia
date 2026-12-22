@@ -4,7 +4,6 @@ package itest
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"testing"
 )
@@ -12,43 +11,6 @@ import (
 // Ritorno alla richiesta: una valutazione del progetto dice «così non si può», il PM riporta la richiesta al
 // business, il business decide dal portale (le tre strade) e la chiusura restituisce il budget non impegnato
 // con un movimento «return» tracciato.
-
-// returnPair crea una richiesta e un progetto collegati, con la richiesta «In esecuzione» e uno stanziamento
-// di 30.000 € per il progetto sotto Sviluppo. Restituisce chiavi e id.
-func (e *budgetEnv) returnPair(title string, period, devNode string) (reqKey, reqID, prjKey, prjID, alloc string) {
-	e.t.Helper()
-	reqKey, reqID = e.request(title)
-	p := e.admin.do("POST", "/api/v1/projects", map[string]any{"title": "Progetto " + title, "template": "mixed"}, http.StatusCreated)
-	prjKey, prjID = p["key"].(string), p["id"].(string)
-	ctx := context.Background()
-	if _, err := e.d.Owner.Exec(ctx, `insert into project_requests (tenant_id, project_id, request_id) values ($1, $2, $3)`, e.tenantID, prjID, reqID); err != nil {
-		e.t.Fatal(err)
-	}
-	// La richiesta è già in esecuzione (si salta la catena di approvazioni, che qui non è in prova).
-	if _, err := e.d.Owner.Exec(ctx, `update elements e set state_id = o.id from element_types t, options o
-		where e.id = $1 and t.id = e.type_id and t.tenant_id = e.tenant_id and o.tenant_id = e.tenant_id and o.option_set_id = t.state_set_id and o.name = 'In esecuzione'`, reqID); err != nil {
-		e.t.Fatal(err)
-	}
-	if got := e.statusOf(reqKey); got != "In esecuzione" {
-		e.t.Fatalf("stato della richiesta: %q", got)
-	}
-	alloc = e.alloc(e.dev, period, devNode, map[string]any{"element_id": prjID, "amount_cents": 3_000_000}, http.StatusCreated)["id"].(string)
-	return
-}
-
-func (e *budgetEnv) speso(elementID string, cents int64) {
-	e.t.Helper()
-	if _, err := e.d.Owner.Exec(context.Background(), `insert into cost_rollups (tenant_id, element_id, period, cost_category_id, kind, amount_base_cents)
-		values ($1, $2, '2026-03-01', $3, 'actual', $4)`, e.tenantID, elementID, e.categories()["PERS"], cents); err != nil {
-		e.t.Fatal(err)
-	}
-}
-
-func errorCode(r rawResp) string {
-	var p struct{ Code string }
-	_ = json.Unmarshal([]byte(r.body), &p)
-	return p.Code
-}
 
 func TestReturnToRequest(t *testing.T) {
 	e := newBudgetEnv(t, "rit")

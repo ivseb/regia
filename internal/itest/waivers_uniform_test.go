@@ -504,16 +504,3 @@ func mustDay(s string) time.Time {
 	}
 	return x
 }
-
-func ratifyList(t *testing.T, d *db.DB, tenantID, bodyID string) []governance.RatifyItem {
-	t.Helper()
-	var out []governance.RatifyItem
-	if err := d.InTenant(context.Background(), tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		var err error
-		out, err = governance.OffSessionToRatify(context.Background(), tx, bodyID)
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	return out
-}

@@ -11,23 +11,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// gateOf cerca un controllo del passaggio verso «to» nel dettaglio dell'elemento.
-func gateOf(t *testing.T, u *user, key, to, gate string) map[string]any {
-	t.Helper()
-	for _, tr := range u.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["transitions"].([]any) {
-		m := tr.(map[string]any)
-		if m["to"] != to {
-			continue
-		}
-		for _, g := range m["gates"].([]any) {
-			if gm := g.(map[string]any); gm["key"] == gate {
-				return gm
-			}
-		}
-	}
-	return nil
-}
-
 // Il budget entra nelle condizioni dei processi. Nel processo di partenza la richiesta non chiede
 // l'approvazione con un budget non ancora approvato; l'avvio dell'esecuzione chiede conferma; la
 // Sintesi avvisa «budget non approvato»; chi amministra il processo cambia o toglie il controllo.

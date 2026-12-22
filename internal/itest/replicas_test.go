@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"os"
 	"os/exec"
@@ -18,72 +17,14 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"regia/internal/api"
-	"regia/internal/engine"
-	"regia/internal/engine/approval"
 	"regia/internal/modules/access"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/demand"
 	"regia/internal/modules/risk"
 	"regia/internal/modules/work"
-	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/tenant"
 )
-
-func replicaAPI(d *db.DB, dir string) (*httptest.Server, *risk.Service, func()) {
-	eng := engine.New()
-	ap := approval.Register(eng)
-	risks := risk.Register(eng, ap)
-	s := api.New(api.Options{
-		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Risk: risks,
-		Demand: demand.Register(eng, ap), Arch: architecture.Register(eng), Work: work.Register(eng),
-		Log: quietLog, Web: os.DirFS(dir), FilesDir: dir, Version: "test", Dev: true, SessionTTL: time.Hour,
-	})
-	srv := httptest.NewServer(s.Handler())
-	return srv, risks, func() { s.Close(); srv.Close() }
-}
-
-// Il processo figlio ha pool, sessioni HTTP e cache propri. Dalla pipe riceve
-// il tenant su cui eseguire il lavoro mentre l'altro processo tiene i blocchi.
-func runReplica() error {
-	ctx := context.Background()
-	d, err := db.Open(ctx, os.Getenv("REGIA_TEST_OWNER"), os.Getenv("REGIA_TEST_APP"))
-	if err != nil {
-		return err
-	}
-	defer d.Close()
-	srv, risks, closeServer := replicaAPI(d, os.Getenv("REGIA_TEST_REPLICA"))
-	defer closeServer()
-	fmt.Println(srv.URL)
-	for input := bufio.NewScanner(os.Stdin); input.Scan(); {
-		err := d.InTenant(ctx, input.Text(), db.TenantOpts{}, func(tx pgx.Tx) error {
-			if _, err := tx.Exec(ctx, "set local lock_timeout = '500ms'"); err != nil {
-				return err
-			}
-			rep, err := risks.CheckDeadlinesTenant(ctx, tx)
-			if err != nil {
-				return err
-			}
-			if rep.Reviews != 0 {
-				return fmt.Errorf("avvisi duplicati: %d", rep.Reviews)
-			}
-			n, err := access.New(d, nil, "").RunTenant(ctx, tx)
-			if err != nil {
-				return err
-			}
-			if n != 0 {
-				return fmt.Errorf("promemoria duplicati: %d", n)
-			}
-			return nil
-		})
-		if err != nil {
-			return err
-		}
-		fmt.Println("ok")
-	}
-	return nil
-}
 
 func startReplica(t *testing.T) (string, func(string) error) {
 	t.Helper()

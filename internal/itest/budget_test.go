@@ -8,177 +8,20 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
-	"net/http/httptest"
-	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
-	"regia/internal/api"
-	"regia/internal/engine"
-	"regia/internal/engine/approval"
-	"regia/internal/modules/architecture"
-	"regia/internal/modules/demand"
-	"regia/internal/modules/finance"
-	"regia/internal/modules/portfolio"
-	"regia/internal/modules/projects"
-	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
-	"regia/internal/platform/tenant"
 )
 
 // Budget gerarchico: organizzazione, stanziamenti a cascata,
 // registro dei movimenti, visibilità per area con la RLS, ripartizione, fine periodo e
 // trasferimenti con approvazione.
-
-type budgetEnv struct {
-	t        *testing.T
-	d        *db.DB
-	slug     string
-	tenantID string
-	url      string
-	// persone: finanza, amministratore, responsabile dell'area IT, di Sviluppo e di Infrastruttura,
-	// responsabile di Marketing, PM di un progetto, sponsor, un membro del team senza ruoli di budget.
-	admin, fin, area, dev, infra, mk, pm, sponsor, team *user
-	// unità
-	it, dsv, dinf, marketing string
-	fy                       string
-}
-
-func newBudgetEnv(t *testing.T, prefix string) *budgetEnv {
-	t.Helper()
-	d := needDB(t)
-	ctx := context.Background()
-	slug := strings.ReplaceAll(prefix+"-"+time.Now().Format("150405.000000"), ".", "")
-	ten, err := tenant.Create(ctx, d, tenant.CreateInput{
-		Slug: slug, Name: "Budget " + prefix, AdminEmail: "admin@" + slug + ".test", AdminPassword: testPassword,
-		Provision: []tenant.Provisioner{demand.Provision, architecture.Provision, portfolio.Provision, finance.Provision, projects.Provision},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, m := range []struct{ email, roles string }{
-		{"fin", "editor,finance"}, {"area", "viewer"}, {"dev", "viewer"}, {"infra", "viewer"}, {"mk", "viewer"},
-		{"pm", "editor"}, {"sponsor", "viewer"}, {"team", "editor"},
-	} {
-		if _, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: m.email + "@" + slug + ".test", Name: m.email,
-			Password: testPassword, Roles: strings.Split(m.roles, ",")}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	eng := engine.New()
-	ap := approval.Register(eng)
-	dm := demand.Register(eng, ap)
-	arc := architecture.Register(eng)
-	apiSrv := api.New(api.Options{
-		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: dm, Arch: arc,
-		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
-		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour,
-	})
-	srv := httptest.NewServer(apiSrv.Handler())
-	t.Cleanup(func() { srv.Close(); apiSrv.Close() })
-	e := &budgetEnv{t: t, d: d, slug: slug, tenantID: ten.TenantID, url: srv.URL}
-	l := func(n string) *user { return login(t, srv.URL, n+"@"+slug+".test", testPassword) }
-	e.admin, e.fin, e.area, e.dev, e.infra, e.mk = l("admin"), l("fin"), l("area"), l("dev"), l("infra"), l("mk")
-	e.pm, e.sponsor, e.team = l("pm"), l("sponsor"), l("team")
-
-	// Organizzazione: Direzione IT (area) con Sviluppo e Infrastruttura; Marketing a parte.
-	unit := func(name, code, kind, parent, manager string) string {
-		body := map[string]any{"name": name, "code": code, "kind": kind}
-		if parent != "" {
-			body["parent_id"] = parent
-		}
-		if manager != "" {
-			body["manager_id"] = manager
-		}
-		return e.admin.do("POST", "/api/v1/org/units", body, http.StatusCreated)["id"].(string)
-	}
-	e.it = unit("Direzione IT", "IT", "division", "", e.area.member)
-	e.dsv = unit("Sviluppo", "IT-DEV", "department", e.it, e.dev.member)
-	e.dinf = unit("Infrastruttura", "IT-INF", "department", e.it, e.infra.member)
-	e.marketing = unit("Marketing", "MKT", "division", "", e.mk.member)
-	return e
-}
-
-// asTx esegue fn in una transazione del tenant con il profilo indicato (membro e, se serve, finanza).
-func (e *budgetEnv) asTx(member string, finance bool, fn func(tx pgx.Tx)) {
-	e.t.Helper()
-	if err := e.d.InTenant(context.Background(), e.tenantID, db.TenantOpts{Member: member, Finance: finance}, func(tx pgx.Tx) error {
-		fn(tx)
-		return nil
-	}); err != nil {
-		e.t.Fatal(err)
-	}
-}
-
-// fiscalYear crea un esercizio con plafond e restituisce il suo id.
-func (e *budgetEnv) fiscalYear(name, start, end string, envelope int64) string {
-	return e.fin.do("POST", "/api/v1/finance/fiscal-years", map[string]any{"name": name, "start_date": start, "end_date": end,
-		"envelope_cents": envelope}, http.StatusCreated)["id"].(string)
-}
-
-func (e *budgetEnv) periods(fy string) []map[string]any {
-	e.t.Helper()
-	var out []map[string]any
-	for _, p := range e.fin.do("GET", "/api/v1/budget/periods?fiscal_year_id="+fy, nil, http.StatusOK)["items"].([]any) {
-		out = append(out, p.(map[string]any))
-	}
-	return out
-}
-
-// tree restituisce i nodi del periodo come li vede l'utente, per etichetta.
-func (e *budgetEnv) tree(u *user, period string) map[string]map[string]any {
-	e.t.Helper()
-	out := map[string]map[string]any{}
-	for _, n := range u.do("GET", "/api/v1/budget/tree?period_id="+period, nil, http.StatusOK)["items"].([]any) {
-		m := n.(map[string]any)
-		out[m["label"].(string)] = m
-		if m["kind"] == "element" { // anche per titolo, senza la chiave («DEM-1 Titolo»)
-			_, title, _ := strings.Cut(m["label"].(string), " ")
-			out[title] = m
-		}
-	}
-	return out
-}
-
-func (e *budgetEnv) alloc(u *user, period, parent string, body map[string]any, want int) map[string]any {
-	e.t.Helper()
-	body["period_id"], body["parent_id"] = period, parent
-	return u.do("POST", "/api/v1/budget/allocations", body, want)
-}
-
-func i64(v any) int64 { f, _ := v.(float64); return int64(f) }
-
-// Un albero base: plafond 1.000.000 → IT 400.000 (Sviluppo 150.000, Infrastruttura 100.000), Marketing 200.000.
-func (e *budgetEnv) baseTree() (period string, ids map[string]string) {
-	e.t.Helper()
-	fy := e.fiscalYear("2026", "2026-01-01", "2026-12-31", 100_000_000)
-	ps := e.periods(fy)
-	if len(ps) != 1 {
-		e.t.Fatalf("periodi: %v", ps)
-	}
-	e.fy = fy
-	period = ps[0]["id"].(string)
-	root := ps[0]["root_id"].(string)
-	ids = map[string]string{"root": root}
-	ids["it"] = e.alloc(e.fin, period, root, map[string]any{"org_unit_id": e.it, "amount_cents": 40_000_000}, http.StatusCreated)["id"].(string)
-	ids["mkt"] = e.alloc(e.fin, period, root, map[string]any{"org_unit_id": e.marketing, "amount_cents": 20_000_000}, http.StatusCreated)["id"].(string)
-	ids["dev"] = e.alloc(e.area, period, ids["it"], map[string]any{"org_unit_id": e.dsv, "amount_cents": 15_000_000}, http.StatusCreated)["id"].(string)
-	ids["inf"] = e.alloc(e.area, period, ids["it"], map[string]any{"org_unit_id": e.dinf, "amount_cents": 10_000_000}, http.StatusCreated)["id"].(string)
-	return period, ids
-}
-
-func (e *budgetEnv) request(title string) (key, id string) {
-	e.t.Helper()
-	r := e.admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": title, "sponsor_id": e.sponsor.member}, http.StatusCreated)
-	return r["key"].(string), r["id"].(string)
-}
 
 // ---------------------------------------------------------------------
 // Organizzazione

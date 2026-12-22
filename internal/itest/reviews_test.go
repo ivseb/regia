@@ -4,7 +4,6 @@ package itest
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -496,19 +495,4 @@ func TestReviews(t *testing.T) {
 	if n := len(list(other.do("GET", "/api/v1/review-config", nil, http.StatusOK)["types"])); n != 4 {
 		t.Fatalf("tipi dell'altro tenant: %d", n)
 	}
-}
-
-func toStrings(v any) []string {
-	var out []string
-	for _, x := range func() []any { l, _ := v.([]any); return l }() {
-		if s, ok := x.(string); ok {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
-func jsonString(v any) string {
-	b, _ := json.Marshal(v)
-	return string(b)
 }

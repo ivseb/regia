@@ -4,7 +4,6 @@ package itest
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -18,60 +17,6 @@ import (
 // L'amministratore può decidere anche ciò che ha chiesto lui, e lo trova: in «Da fare», nell'elenco delle approvazioni
 // e nella scheda. Nacque dal budget di una richiesta: il server lo lasciava approvare, ma l'approvazione spariva da
 // ogni elenco e la pagina non diceva come.
-
-// withReason è do con la motivazione d'ufficio nell'intestazione, come fa il client dopo averla chiesta.
-func (u *user) withReason(method, path string, body any, reason string, want int) {
-	u.t.Helper()
-	b, _ := json.Marshal(body)
-	req, _ := http.NewRequest(method, u.base+path, strings.NewReader(string(b)))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Regia-Reason", reason)
-	resp, err := u.c.Do(req)
-	if err != nil {
-		u.t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != want {
-		u.t.Fatalf("%s %s: %d, atteso %d", method, path, resp.StatusCode, want)
-	}
-}
-
-// entriesOf sono le voci di una chiave in un elenco di «Da fare» (decisions, waiting) o nelle approvazioni da decidere.
-func entriesOf(items any, field, key string) (out []map[string]any) {
-	list, _ := items.([]any)
-	for _, x := range list {
-		if m := x.(map[string]any); m[field] == key {
-			out = append(out, m)
-		}
-	}
-	return out
-}
-
-// budgetSubmitted crea e invia da u il budget di una richiesta nuova, con lo sponsor indicato; restituisce la chiave, il
-// budget e il passo in attesa come lo vede u.
-func (e *budgetEnv) budgetSubmitted(u *user, titolo, sponsor string) (key, budget string) {
-	e.t.Helper()
-	r := e.admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": titolo, "sponsor_id": sponsor}, http.StatusCreated)
-	key = r["key"].(string)
-	b := u.do("POST", "/api/v1/finance/budgets", map[string]any{"element": key, "fiscal_year_id": e.fy,
-		"lines": []map[string]any{{"cost_category_id": e.categories()["CONS"], "amount_cents": 1_000_000}}}, http.StatusCreated)
-	budget = b["id"].(string)
-	u.do("POST", "/api/v1/finance/budgets/"+budget+"/submit", nil, http.StatusOK)
-	return key, budget
-}
-
-func passoAttivo(t *testing.T, u *user, key string) map[string]any {
-	t.Helper()
-	for _, a := range u.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["approvals"].([]any) {
-		for _, s := range a.(map[string]any)["steps"].([]any) {
-			if m := s.(map[string]any); m["decision"] == "pending" && (m["can_decide"] == true || m["not_you"] != nil) {
-				return m
-			}
-		}
-	}
-	t.Fatalf("nessun passo attivo su %s", key)
-	return nil
-}
 
 func TestAdminApprovesOwnBudget(t *testing.T) {
 	e := newBudgetEnv(t, "bamm")

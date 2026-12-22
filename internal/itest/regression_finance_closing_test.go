@@ -10,35 +10,6 @@ import (
 
 // Impostazioni del budget, periodi e chiusure: aprire, chiudere e riaprire un periodo muove gli importi dei nodi.
 
-// year crea un esercizio nuovo e distinto da quelli già creati (nel futuro, quindi con i periodi in pianificazione) e
-// restituisce l'esercizio e il suo primo periodo.
-func (f *financeRegressionEnv) year() (fy string, period map[string]any) {
-	f.t.Helper()
-	f.seq++
-	y := 2040 + f.seq
-	fy = f.a.fiscalYear(fmt.Sprint(y), fmt.Sprintf("%d-01-01", y), fmt.Sprintf("%d-12-31", y), 90_000_000)
-	return fy, f.a.periods(fy)[0]
-}
-
-// periodStatus rilegge lo stato di un periodo come la finanza.
-func (f *financeRegressionEnv) periodStatus(fy, id string) string {
-	f.t.Helper()
-	for _, p := range f.a.periods(fy) {
-		if p["id"] == id {
-			return p["status"].(string)
-		}
-	}
-	f.t.Fatalf("periodo %s non trovato", id)
-	return ""
-}
-
-func (f *financeRegressionEnv) openYear() (fy string, period map[string]any) {
-	f.t.Helper()
-	fy, period = f.year()
-	f.a.fin.do("POST", "/api/v1/budget/periods/"+period["id"].(string)+"/open", nil, http.StatusOK)
-	return fy, period
-}
-
 // financeRegressionNoPeriodWrite: nemmeno il responsabile dell'area (che ripartisce) apre o chiude i periodi.
 func financeRegressionNoPeriodWrite() []financeRegressionDenial {
 	return []financeRegressionDenial{{who: "area"}, {who: "team"}, {who: "sponsor"}, {who: "auditor"}}
@@ -124,12 +95,6 @@ var financeRegressionClosingCases = []financeRegressionCase{
 				}
 			}}
 	}},
-}
-
-// allocatedIn restituisce lo stanziato del primo nodo del periodo la cui etichetta contiene label.
-func (f *financeRegressionEnv) allocatedIn(period, label string) int64 {
-	f.t.Helper()
-	return f.a.allocated(period, label)
 }
 
 func TestRegressionFinanceClosingAllowed(t *testing.T) {

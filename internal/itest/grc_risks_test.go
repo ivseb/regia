@@ -677,5 +677,3 @@ func hasRiskNote(u *user, event string) bool {
 	}
 	return false
 }
-
-func obj0(v any) map[string]any { m, _ := v.(map[string]any); return m }

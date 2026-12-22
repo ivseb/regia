@@ -3,39 +3,15 @@
 package itest
 
 import (
-	"bytes"
-	"context"
-	"encoding/json"
 	"fmt"
-	"io"
-	"log/slog"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
-	"os"
 	"strings"
 	"testing"
-	"time"
-
-	"regia/internal/api"
-	"regia/internal/engine"
-	"regia/internal/engine/approval"
-	"regia/internal/modules/architecture"
-	"regia/internal/modules/demand"
-	"regia/internal/platform/auth"
-	"regia/internal/platform/config"
-	"regia/internal/platform/secretbox"
-	"regia/internal/platform/tenant"
 )
 
 // Identità aziendale (migrazioni 0102-0103): scalata chiusa, esterni a zero ruoli,
 // OIDC con creazione al primo accesso e gruppi mappati, SCIM 2.0.
-
-func errCode(t *testing.T, u *user, method, path string, body any, want int) string {
-	t.Helper()
-	c, _ := u.do(method, path, body, want)["code"].(string)
-	return c
-}
 
 // Un ruolo con tenant.admin è un amministratore pieno, come quello di sistema: dà anche i ruoli più forti e
 // agisce sugli altri amministratori. La delega limitata passa dai responsabili delle unità
@@ -68,75 +44,6 @@ func TestTenantAdminRoleIsFullAdmin(t *testing.T) {
 // ---------------------------------------------------------------------
 // OIDC: creazione al primo accesso e gruppi mappati
 // ---------------------------------------------------------------------
-
-type idpEnv struct {
-	*adminEnv
-	idp *fakeIdP
-	app *ssoApp
-	srv *api.Server
-}
-
-func newIdPEnv(t *testing.T) *idpEnv {
-	d := needDB(t)
-	ctx := context.Background()
-	adminSeq++
-	slug := fmt.Sprintf("idp%d-%s", adminSeq, strings.ReplaceAll(time.Now().Format("150405.000000"), ".", ""))
-	ten, err := tenant.Create(ctx, d, tenant.CreateInput{
-		Slug: slug, Name: "IdP " + slug, AdminEmail: "admin@" + slug + ".test", AdminName: "Amministratrice", AdminPassword: testPassword,
-		Provision: []tenant.Provisioner{demand.Provision, architecture.Provision},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	idp := newFakeIdP(t, "regia", "segreto-del-client")
-	hs := httptest.NewUnstartedServer(nil)
-	hs.Start()
-	t.Cleanup(hs.Close)
-	eng := engine.New()
-	ap := approval.Register(eng)
-	dm := demand.Register(eng, ap)
-	arc := architecture.Register(eng)
-	svc := auth.NewService(d, time.Hour)
-	box := secretbox.Random()
-	svc.SetSecretBox(box)
-	cfg := config.OIDC{Issuer: idp.URL, ClientID: idp.clientID, ClientSecret: idp.secret, RedirectURL: hs.URL + "/api/v1/auth/oidc/callback",
-		Name: "IdP aziendale", Scopes: []string{"openid", "email", "profile"}}
-	srv := api.New(api.Options{
-		DB: d, Auth: svc, Engine: eng, Approvals: ap, Demand: dm, Arch: arc,
-		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError})),
-		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour, SecretBox: box,
-		OIDC: auth.NewOIDC(cfg, nil),
-	})
-	hs.Config.Handler = srv.Handler()
-	t.Cleanup(srv.Close)
-	e := &adminEnv{t: t, base: hs.URL, slug: slug, ten: ten, auth: svc, eng: eng, box: box}
-	e.admin = login(t, hs.URL, "admin@"+slug+".test", testPassword)
-	return &idpEnv{adminEnv: e, idp: idp, app: &ssoApp{Server: hs, auth: svc}, srv: srv}
-}
-
-// oidc entra con l'IdP finto; restituisce la sessione e dove è finito il browser.
-func (e *idpEnv) oidc(sub, email string, extra map[string]any) (*user, string) {
-	e.t.Helper()
-	claims := map[string]any{"sub": sub, "email": email, "email_verified": true, "name": "Persona " + sub}
-	for k, v := range extra {
-		claims[k] = v
-	}
-	e.idp.next(claims)
-	c := browser()
-	loc := ssoLogin(e.t, c, e.app, "/", nil)
-	return &user{t: e.t, base: e.base, c: c}, loc
-}
-
-func (e *idpEnv) memberByEmail(email string) map[string]any {
-	e.t.Helper()
-	for _, it := range e.admin.do("GET", "/api/v1/admin/members?q="+email, nil, http.StatusOK)["items"].([]any) {
-		m := it.(map[string]any)
-		if m["email"] == email {
-			return m
-		}
-	}
-	return nil
-}
 
 func groupNames(m map[string]any) string {
 	var out []string
@@ -256,42 +163,6 @@ func TestCorporateIdentityOIDC(t *testing.T) {
 // ---------------------------------------------------------------------
 // SCIM 2.0
 // ---------------------------------------------------------------------
-
-type scimClient struct {
-	t     *testing.T
-	base  string
-	token string
-}
-
-func (c *scimClient) do(method, path string, body any, want int) map[string]any {
-	c.t.Helper()
-	var rd io.Reader
-	if body != nil {
-		b, _ := json.Marshal(body)
-		rd = bytes.NewReader(b)
-	}
-	req, _ := http.NewRequest(method, c.base+"/scim/v2"+path, rd)
-	req.Header.Set("Authorization", "Bearer "+c.token)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/scim+json")
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		c.t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != want {
-		c.t.Fatalf("SCIM %s %s: stato %d, atteso %d: %s", method, path, resp.StatusCode, want, raw)
-	}
-	out := map[string]any{}
-	_ = json.Unmarshal(raw, &out)
-	return out
-}
-
-func patchOp(ops ...map[string]any) map[string]any {
-	return map[string]any{"schemas": []string{"urn:ietf:params:scim:api:messages:2.0:PatchOp"}, "Operations": ops}
-}
 
 func TestCorporateIdentitySCIM(t *testing.T) {
 	e := newIdPEnv(t)

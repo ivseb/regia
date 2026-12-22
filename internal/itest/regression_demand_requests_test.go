@@ -14,25 +14,6 @@ import (
 
 const demandRegressionProcess = "/api/v1/processes/demand_standard"
 
-var demandRegressionCounter int
-
-func demandRegressionName(prefix string) string {
-	demandRegressionCounter++
-	return fmt.Sprintf("%s %d", prefix, demandRegressionCounter)
-}
-
-// demandRegressionNewRequest apre una richiesta come la persona indicata e restituisce chiave e identificativo.
-func demandRegressionNewRequest(o *demandRegressionOrg, who, title string) (key, id string) {
-	r := o.u(who).do("POST", "/api/v1/demand/requests", map[string]any{"title": title}, http.StatusCreated)
-	return r["key"].(string), r["id"].(string)
-}
-
-func demandRegressionMove(o *demandRegressionOrg, who, id string, to ...string) {
-	for _, s := range to {
-		o.u(who).do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": s, "comment": "passaggio della prova"}, http.StatusOK)
-	}
-}
-
 // demandRegressionPublish pubblica una nuova versione del processo delle richieste dopo aver
 // applicato la modifica indicata, come fa l'editor dei processi.
 func demandRegressionPublish(o *demandRegressionOrg, change func(def map[string]any)) {
@@ -57,20 +38,6 @@ func demandRegressionTransitionsFrom(def map[string]any, phase string, f func(tr
 		kept = append(kept, tr)
 	}
 	return kept
-}
-
-func demandRegressionElementProbe(o *demandRegressionOrg, key string, extra ...string) func(t *testing.T) string {
-	paths := append([]string{"/api/v1/elements/" + key}, extra...)
-	return func(t *testing.T) string { return demandRegressionSnapshot(t, o.u("admin"), paths...) }
-}
-
-// demandRegressionTeam crea un team con il referente indicato e restituisce l'identificativo.
-func demandRegressionTeam(o *demandRegressionOrg, name, lead string) string {
-	body := map[string]any{"name": name}
-	if lead != "" {
-		body["lead_id"] = o.u(lead).member
-	}
-	return o.u("admin").do("POST", "/api/v1/teams", body, http.StatusCreated)["id"].(string)
 }
 
 func demandRegressionRequestCases() []demandRegressionCase {

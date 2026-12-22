@@ -6,13 +6,11 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
-	"encoding/json"
 	"image"
 	"image/color"
 	"image/png"
 	"io"
 	"log/slog"
-	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -457,36 +455,6 @@ func TestKnowledgePlus(t *testing.T) {
 			t.Fatalf("manca l'audit %s: %v", a, seen)
 		}
 	}
-}
-
-// importZip invia lo zip in multipart (campi file, parent, dry).
-func (u *user) importZip(path string, data []byte, dry bool, parent string, wantStatus int) map[string]any {
-	u.t.Helper()
-	var buf bytes.Buffer
-	mw := multipart.NewWriter(&buf)
-	if dry {
-		_ = mw.WriteField("dry", "1")
-	}
-	if parent != "" {
-		_ = mw.WriteField("parent", parent)
-	}
-	fw, _ := mw.CreateFormFile("file", "import.zip")
-	_, _ = fw.Write(data)
-	_ = mw.Close()
-	req, _ := http.NewRequest("POST", u.base+path, &buf)
-	req.Header.Set("Content-Type", mw.FormDataContentType())
-	resp, err := u.c.Do(req)
-	if err != nil {
-		u.t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != wantStatus {
-		u.t.Fatalf("import %s: stato %d, atteso %d: %s", path, resp.StatusCode, wantStatus, raw)
-	}
-	out := map[string]any{}
-	_ = json.Unmarshal(raw, &out)
-	return out
 }
 
 func keysOfMap(m map[string]string) []string {

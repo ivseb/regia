@@ -6,75 +6,18 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"net/http"
-	"net/http/httptest"
-	"os"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/api"
-	"regia/internal/engine"
-	"regia/internal/engine/approval"
-	"regia/internal/modules/architecture"
-	"regia/internal/modules/demand"
 	"regia/internal/modules/demandproject"
 	"regia/internal/modules/regulated"
-	"regia/internal/platform/auth"
 	"regia/internal/platform/tenant"
 )
-
-// dpEnv è un'organizzazione nuova con il modello «Dal demand al progetto» già applicato e qualche persona.
-type dpEnv struct {
-	t     *testing.T
-	slug  string
-	tenID string
-	srv   *httptest.Server
-	users map[string]*user
-}
-
-func newDpEnv(t *testing.T, prefix string, before ...string) *dpEnv {
-	d := needDB(t)
-	ctx := context.Background()
-	slug := strings.ReplaceAll(prefix+"-"+time.Now().Format("150405.000"), ".", "")
-	ten, err := tenant.Create(ctx, d, tenant.CreateInput{Slug: slug, Name: "Dal demand al progetto", AdminEmail: "admin@" + slug + ".test",
-		AdminPassword: testPassword, Provision: api.Provisioners()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, key := range append(before, demandproject.ModelKey) {
-		if err := tenant.Apply(ctx, d, slug, func(tx pgx.Tx, adminID string) error {
-			_, err := api.ApplyModelFull(ctx, tx, adminID, key)
-			return err
-		}); err != nil {
-			t.Fatalf("modello %s: %v", key, err)
-		}
-	}
-	names := []string{"sponsor", "membro", "estraneo", "lead", "pmo"}
-	for _, n := range names {
-		if _, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: n + "@" + slug + ".test", Name: strings.ToUpper(n[:1]) + n[1:],
-			Password: testPassword, Roles: []string{"editor"}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	eng := engine.New()
-	ap := approval.Register(eng)
-	srv := httptest.NewServer(api.New(api.Options{
-		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: demand.Register(eng, ap), Arch: architecture.Register(eng),
-		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
-		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour, FilesDir: t.TempDir(),
-	}).Handler())
-	t.Cleanup(srv.Close)
-	e := &dpEnv{t: t, slug: slug, tenID: ten.TenantID, srv: srv, users: map[string]*user{}}
-	for _, n := range append([]string{"admin"}, names...) {
-		e.users[n] = login(t, srv.URL, n+"@"+slug+".test", testPassword)
-	}
-	return e
-}
 
 func phaseNames(def map[string]any) []string {
 	var out []string

@@ -9,23 +9,6 @@ import (
 	"testing"
 )
 
-// approvaBudget crea, invia e fa approvare dallo sponsor un budget senza area (la richiesta non ha un'unità).
-func (e *budgetEnv) approvaBudget(title, cat string, amount int64) string {
-	e.t.Helper()
-	key, _ := e.request(title)
-	b := e.newBudget(key, cat, amount, nil)
-	e.fin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
-	e.decideInbox(e.sponsor, "Budget 2026 · v1", "approved")
-	return key
-}
-
-// smallExercise crea l'esercizio 2026 con plafond 10.000 € (un solo passo di approvazione) e ne restituisce il periodo.
-func (e *budgetEnv) smallExercise() string {
-	e.t.Helper()
-	e.fy = e.fiscalYear("2026", "2026-01-01", "2026-12-31", 1_000_000)
-	return e.periods(e.fy)[0]["id"].(string)
-}
-
 // Il plafond dell'esercizio vale anche per i budget senza area: non si inviano né si approvano oltre il plafond, e
 // l'albero mostra i budget approvati senza area con i totali dell'esercizio.
 func TestBudgetCeilingFiscalYear(t *testing.T) {

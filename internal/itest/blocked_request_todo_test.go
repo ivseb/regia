@@ -12,7 +12,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"regia/internal/platform/db"
 	"regia/internal/platform/tenant"
 )
 
@@ -24,38 +23,6 @@ import (
 //   - «Avvia l'esecuzione» da «Da fare» porta la conferma e gli avvisi della scheda;
 //   - la vista breve distingue il budget approvato da quello in preparazione;
 //   - la correzione delle ore chiesta arriva come correzione, non come settimana da approvare.
-
-// addPerson aggiunge una persona all'organizzazione di «Da fare» e la fa entrare.
-func (e *todoEnv) addPerson(name string, in tenant.MemberInput) *user {
-	e.t.Helper()
-	in.TenantSlug, in.Email, in.Name, in.Password = e.slug, name+"@"+e.slug+".test", strings.ToUpper(name[:1])+name[1:], testPassword
-	if _, err := tenant.AddMember(context.Background(), needDB(e.t), in); err != nil {
-		e.t.Fatal(err)
-	}
-	u := login(e.t, e.srv.URL, name+"@"+e.slug+".test", testPassword)
-	e.users[name] = u
-	return u
-}
-
-func (e *todoEnv) tx(fn func(tx pgx.Tx) error) {
-	e.t.Helper()
-	if err := needDB(e.t).InTenant(context.Background(), e.ten.TenantID, db.TenantOpts{Finance: true}, fn); err != nil {
-		e.t.Fatal(err)
-	}
-}
-
-// toPrioritization porta una richiesta nuova (con sponsor e stima) fino a Prioritizzazione, presa da dm1.
-func (e *todoEnv) toPrioritization(title string) string {
-	e.t.Helper()
-	u := e.users
-	id := u["req"].do("POST", "/api/v1/demand/requests", map[string]any{"title": title, "sponsor_id": u["spo"].member,
-		"estimate_low_cents": 2_000_000, "estimate_high_cents": 3_000_000}, http.StatusCreated)["id"].(string)
-	e.move("req", id, "Inviata", "")
-	for _, to := range []string{"Triage", "Valutazione", "Prioritizzazione"} {
-		e.move("dm1", id, to, "")
-	}
-	return id
-}
 
 func stepOfItem(it map[string]any) map[string]any {
 	s, _ := it["step"].(map[string]any)

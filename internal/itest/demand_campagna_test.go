@@ -10,7 +10,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"regia/internal/modules/demand"
 	"regia/internal/platform/db"
 	"regia/internal/platform/tenant"
 )
@@ -18,69 +17,6 @@ import (
 // La campagna di demand per esercizio: il censimento fino al plafond con la linea, il budget
 // approvato al posto della stima, le scadenze per gruppo con i solleciti, la richiesta del portale che entra nella
 // campagna con il gruppo precompilato, il workshop e la chiusura con la baseline immutabile.
-
-type campEnv struct {
-	e                *sgEnv
-	admin, dm, req   *user
-	fy               string
-	alfa, beta       string // identificativi delle opzioni del campo del gruppo
-	keys             map[string]string
-	ids              map[string]string
-	camp             string
-	svc              *demand.Campaigns
-	exec             func(q string, args ...any)
-	today, yesterday string
-}
-
-func newCampEnv(t *testing.T) *campEnv {
-	e := newSGEnv(t, "camp")
-	c := &campEnv{e: e, keys: map[string]string{}, ids: map[string]string{}}
-	c.admin = login(t, e.srv.URL, "admin@"+e.slug+".test", testPassword)
-	c.dm = e.member("demandmanager", tenant.MemberInput{Roles: []string{"editor"}, Groups: []string{"Demand management"}})
-	c.req = e.member("richiedente", tenant.MemberInput{Roles: []string{"requester"}})
-	c.svc = demand.NewCampaigns(nil, nil, nil)
-	now := time.Now().UTC()
-	c.today, c.yesterday = now.Format("2006-01-02"), now.AddDate(0, 0, -1).Format("2006-01-02")
-	c.exec = func(q string, args ...any) {
-		t.Helper()
-		if _, err := testDB.Owner.Exec(context.Background(), q, append([]any{e.tenantID}, args...)...); err != nil {
-			t.Fatalf("%v: %s", err, q)
-		}
-	}
-	// Il campo del gruppo, a scelta tra due programmi.
-	f := c.admin.do("POST", "/api/v1/fields", map[string]any{"key": "programma_demand", "name": "Programma", "data_type": "enum",
-		"options": []map[string]any{{"name": "Alfa"}, {"name": "Beta"}}}, http.StatusCreated)
-	for _, o := range f["options"].([]any) {
-		m := o.(map[string]any)
-		if m["name"] == "Alfa" {
-			c.alfa = m["id"].(string)
-		} else {
-			c.beta = m["id"].(string)
-		}
-	}
-	c.admin.do("PUT", "/api/v1/fields/programma_demand/types/business_request", map[string]any{}, http.StatusOK)
-	// L'esercizio 2027 con un plafond da 1.000 € (100.000 centesimi).
-	if err := testDB.Owner.QueryRow(context.Background(), `insert into fiscal_years (tenant_id, name, start_date, end_date, envelope_cents)
-		values ($1, '2027', '2027-01-01', '2027-12-31', 100000) returning id::text`, e.tenantID).Scan(&c.fy); err != nil {
-		t.Fatal(err)
-	}
-	return c
-}
-
-// request crea una richiesta (fuori dalla Bozza, così entra in graduatoria) con stima e programma.
-func (c *campEnv) request(name, group string, estimate int64) {
-	body := map[string]any{"title": name, "fields": map[string]any{"programma_demand": group}}
-	if estimate > 0 {
-		body["estimate_low_cents"], body["estimate_high_cents"] = estimate, estimate
-	}
-	r := c.dm.do("POST", "/api/v1/demand/requests", body, http.StatusCreated)
-	c.dm.do("POST", "/api/v1/elements/"+r["id"].(string)+"/transitions", map[string]any{"to": "Inviata"}, http.StatusOK)
-	c.keys[name], c.ids[name] = r["key"].(string), r["id"].(string)
-}
-
-func (c *campEnv) census() map[string]any {
-	return c.admin.do("GET", "/api/v1/demand/campaigns/"+c.camp+"/census", nil, http.StatusOK)
-}
 
 func campItem(cen map[string]any, key string) map[string]any {
 	for _, it := range cen["items"].([]any) {
@@ -337,12 +273,4 @@ func TestCampaignClosureAndBaseline(t *testing.T) {
 	if n := c.auditN(t, "demand.campaign.close"); n != 1 {
 		t.Fatalf("registro della chiusura: %d", n)
 	}
-}
-
-func (c *campEnv) auditN(t *testing.T, action string) int {
-	var n int
-	if err := testDB.Owner.QueryRow(context.Background(), `select count(*) from audit_log where tenant_id = $1 and action = $2`, c.e.tenantID, action).Scan(&n); err != nil {
-		t.Fatal(err)
-	}
-	return n
 }

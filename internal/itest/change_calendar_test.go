@@ -116,12 +116,3 @@ func TestChangeCalendar(t *testing.T) {
 		t.Fatalf("intervallo ristretto: %d", n)
 	}
 }
-
-// keyOf è la chiave dell'elemento di un change.
-func (e *chgEnv) keyOf(n string) string {
-	var k string
-	if err := e.d.Owner.QueryRow(e.ctx, `select ref from elements where tenant_id = $1 and id = $2`, e.ten.TenantID, e.el[n]).Scan(&k); err != nil {
-		e.t.Fatal(err)
-	}
-	return k
-}

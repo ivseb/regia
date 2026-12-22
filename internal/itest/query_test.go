@@ -11,7 +11,6 @@ import (
 	"os"
 	"reflect"
 	"sort"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -450,5 +449,3 @@ func TestQueryLanguage(t *testing.T) {
 		t.Error("senza demand=1 la risposta non porta le colonne della domanda")
 	}
 }
-
-func itoa(n int) string { return strconv.Itoa(n) }

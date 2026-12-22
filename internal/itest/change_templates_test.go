@@ -108,16 +108,6 @@ func (e *cabEnv) hold(mid string) {
 	e.pres.do("PUT", "/api/v1/governance/meetings/"+mid+"/attendance", map[string]any{"attendance": []any{map[string]any{"member_id": e.pres.member, "present": true}}}, http.StatusOK)
 }
 
-func items(m map[string]any) map[string]map[string]any {
-	out := map[string]map[string]any{}
-	l, _ := m["items"].([]any)
-	for _, it := range l {
-		x := it.(map[string]any)
-		out[x["key"].(string)] = x
-	}
-	return out
-}
-
 // Un modello di change standard: si scrive in bozza, il CAB lo approva in seduta (chi lo ha proposto no),
 // poi Check dice se un change lo rispetta, con il perché; scadenza e revoca lo sospendono.
 func TestStandardModelCycleAndCheck(t *testing.T) {

@@ -10,32 +10,6 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// headerTransport aggiunge un'intestazione a ogni richiesta (per provare Accept-Language).
-type headerTransport struct{ k, v string }
-
-func (h headerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
-	r = r.Clone(r.Context())
-	r.Header.Set(h.k, h.v)
-	return http.DefaultTransport.RoundTrip(r)
-}
-
-func langOf(t *testing.T, me map[string]any) (effective, source string) {
-	t.Helper()
-	l, ok := me["language"].(map[string]any)
-	if !ok {
-		t.Fatalf("/me senza lingua: %v", me)
-	}
-	return l["effective"].(string), l["source"].(string)
-}
-
-func wantLang(t *testing.T, label string, me map[string]any, effective, source string) {
-	t.Helper()
-	e, s := langOf(t, me)
-	if e != effective || s != source {
-		t.Fatalf("%s: lingua %s da %s, attesa %s da %s", label, e, s, effective, source)
-	}
-}
-
 // Lingua: la scelta del membro vale sopra il default del tenant, che vale sopra
 // Accept-Language; senza nulla l'italiano. Il default lo cambia solo tenant.admin.
 func TestLanguagePrecedence(t *testing.T) {

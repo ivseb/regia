@@ -4,95 +4,16 @@ package itest
 
 import (
 	"context"
-	"io"
-	"log/slog"
 	"math"
 	"net/http"
-	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
-	"regia/internal/api"
-	"regia/internal/engine"
-	"regia/internal/engine/approval"
-	"regia/internal/modules/architecture"
-	"regia/internal/modules/demand"
-	"regia/internal/modules/portfolio"
-	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/tenant"
 )
-
-// sgEnv è un tenant con demand, architettura e portafoglio, servito via HTTP.
-type sgEnv struct {
-	t        *testing.T
-	slug     string
-	tenantID string
-	srv      *httptest.Server
-}
-
-func newSGEnv(t *testing.T, prefix string) *sgEnv {
-	t.Helper()
-	d := needDB(t)
-	ctx := context.Background()
-	slug := strings.ReplaceAll(prefix+"-"+time.Now().Format("150405.000000"), ".", "")
-	ten, err := tenant.Create(ctx, d, tenant.CreateInput{
-		Slug: slug, Name: "Portafoglio " + prefix, AdminEmail: "admin@" + slug + ".test", AdminPassword: testPassword,
-		Provision: []tenant.Provisioner{demand.Provision, architecture.Provision, portfolio.Provision},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Il provisioning è idempotente: ripeterlo non crea una seconda scorecard.
-	if err := tenant.Provision(ctx, d, slug, []tenant.Provisioner{demand.Provision, architecture.Provision, portfolio.Provision}); err != nil {
-		t.Fatal(err)
-	}
-	eng := engine.New()
-	ap := approval.Register(eng)
-	dm := demand.Register(eng, ap)
-	arc := architecture.Register(eng)
-	apiSrv := api.New(api.Options{
-		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: dm, Arch: arc,
-		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
-		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour,
-	})
-	srv := httptest.NewServer(apiSrv.Handler())
-	t.Cleanup(func() { srv.Close(); apiSrv.Close() })
-	return &sgEnv{t: t, slug: slug, tenantID: ten.TenantID, srv: srv}
-}
-
-func (e *sgEnv) member(name string, in tenant.MemberInput) *user {
-	e.t.Helper()
-	in.TenantSlug, in.Email, in.Name, in.Password = e.slug, name+"@"+e.slug+".test", name, testPassword
-	if _, err := tenant.AddMember(context.Background(), testDB, in); err != nil {
-		e.t.Fatal(err)
-	}
-	return login(e.t, e.srv.URL, in.Email, testPassword)
-}
-
-// raw esegue una richiesta e restituisce il corpo così com'è.
-func (u *user) raw(path string, wantStatus int) string {
-	u.t.Helper()
-	resp, err := u.c.Get(u.base + path)
-	if err != nil {
-		u.t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	b, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != wantStatus {
-		u.t.Fatalf("GET %s: stato %d, atteso %d: %s", path, resp.StatusCode, wantStatus, b)
-	}
-	return string(b)
-}
-
-func num(v any) float64 {
-	f, _ := v.(float64)
-	return f
-}
 
 // votes costruisce una valutazione completa con lo stesso voto per ogni criterio, salvo eccezioni.
 func votes(all float64, except map[string]float64) map[string]any {

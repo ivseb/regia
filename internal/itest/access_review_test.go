@@ -4,111 +4,19 @@ package itest
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
-	"log/slog"
 	"mime/multipart"
 	"net/http"
-	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
-
-	"regia/internal/api"
-	"regia/internal/engine"
-	"regia/internal/engine/approval"
-	"regia/internal/modules/architecture"
-	"regia/internal/modules/demand"
-	"regia/internal/modules/grc"
-	"regia/internal/platform/auth"
-	"regia/internal/platform/db"
-	"regia/internal/platform/tenant"
 )
 
 // Revisione degli accessi (migrazioni 0140-0141): scadenze, campagne su Regia e sulle
 // applicazioni, revoche con le regole di escalation, segnalazioni all'IdP, import dei conti,
 // promemoria ed evidenza della conformità.
-
-type accEnv struct {
-	*adminEnv
-	d   *db.DB
-	srv *api.Server
-	ctx context.Context
-}
-
-func newAccEnv(t *testing.T) *accEnv {
-	d := needDB(t)
-	ctx := context.Background()
-	adminSeq++
-	slug := fmt.Sprintf("acc%d-%s", adminSeq, strings.ReplaceAll(time.Now().Format("150405.000000"), ".", ""))
-	ten, err := tenant.Create(ctx, d, tenant.CreateInput{
-		Slug: slug, Name: "Accessi " + slug, AdminEmail: "admin@" + slug + ".test", AdminName: "Amministratrice", AdminPassword: testPassword,
-		Provision: []tenant.Provisioner{demand.Provision, architecture.Provision, grc.Provision},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	eng := engine.New()
-	ap := approval.Register(eng)
-	dm := demand.Register(eng, ap)
-	arc := architecture.Register(eng)
-	svc := auth.NewService(d, time.Hour)
-	srv := api.New(api.Options{
-		DB: d, Auth: svc, Engine: eng, Approvals: ap, Demand: dm, Arch: arc,
-		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError})),
-		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour, BaseURL: "https://regia.test",
-	})
-	hs := httptest.NewServer(srv.Handler())
-	t.Cleanup(hs.Close)
-	t.Cleanup(srv.Close)
-	e := &accEnv{adminEnv: &adminEnv{t: t, base: hs.URL, slug: slug, ten: ten, auth: svc, eng: eng}, d: d, srv: srv, ctx: ctx}
-	e.admin = login(t, hs.URL, "admin@"+slug+".test", testPassword)
-	return e
-}
-
-// owner esegue SQL con il ruolo di piattaforma (per simulare il tempo che passa o l'IdP).
-func (e *accEnv) owner(sql string, args ...any) {
-	e.t.Helper()
-	if _, err := e.d.Owner.Exec(e.ctx, sql, args...); err != nil {
-		e.t.Fatal(err)
-	}
-}
-
-func (e *accEnv) run() {
-	e.t.Helper()
-	if _, err := e.srv.Access().RunOnce(e.ctx); err != nil {
-		e.t.Fatal(err)
-	}
-}
-
-func roleAssignment(m map[string]any, roleID string) string {
-	for _, r := range cList(m["roles"]) {
-		if x := cObj(r); x["id"] == roleID && x["via_group"] == nil {
-			return x["assignment_id"].(string)
-		}
-	}
-	return ""
-}
-
-func itemsOf(u *user, ref string, query string) []map[string]any {
-	out := []map[string]any{}
-	for _, it := range cList(u.do("GET", "/api/v1/access-reviews/"+ref+"/items"+query, nil, http.StatusOK)["items"]) {
-		out = append(out, cObj(it))
-	}
-	return out
-}
-
-func findItem(items []map[string]any, kind, subject, target string) map[string]any {
-	for _, it := range items {
-		if it["kind"] == kind && it["subject"] == subject && (target == "" || it["target"] == target) {
-			return it
-		}
-	}
-	return nil
-}
 
 func TestAccessDeadlines(t *testing.T) {
 	e := newAccEnv(t)

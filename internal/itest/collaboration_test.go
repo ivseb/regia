@@ -5,19 +5,15 @@ package itest
 import (
 	"bytes"
 	"context"
-	"encoding/json"
-	"errors"
 	"image"
 	"image/png"
 	"io"
 	"log/slog"
-	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -30,86 +26,6 @@ import (
 	"regia/internal/platform/auth"
 	"regia/internal/platform/tenant"
 )
-
-// upload invia un file in multipart; restituisce il JSON della risposta.
-func (u *user) upload(path, name string, content []byte, commentID string, wantStatus int) map[string]any {
-	u.t.Helper()
-	var buf bytes.Buffer
-	mw := multipart.NewWriter(&buf)
-	if commentID != "" {
-		_ = mw.WriteField("comment_id", commentID)
-	}
-	fw, _ := mw.CreateFormFile("file", name)
-	_, _ = fw.Write(content)
-	_ = mw.Close()
-	req, _ := http.NewRequest("POST", u.base+path, &buf)
-	req.Header.Set("Content-Type", mw.FormDataContentType())
-	resp, err := u.c.Do(req)
-	if err != nil {
-		u.t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != wantStatus {
-		u.t.Fatalf("upload %s: stato %d, atteso %d: %s", name, resp.StatusCode, wantStatus, raw)
-	}
-	out := map[string]any{}
-	_ = json.Unmarshal(raw, &out)
-	return out
-}
-
-// get restituisce stato, intestazioni e corpo grezzo.
-func (u *user) get(path string) (int, http.Header, []byte) {
-	u.t.Helper()
-	resp, err := u.c.Get(u.base + path)
-	if err != nil {
-		u.t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
-	return resp.StatusCode, resp.Header, raw
-}
-
-func (u *user) notes() []map[string]any {
-	u.t.Helper()
-	var out []map[string]any
-	for _, it := range u.do("GET", "/api/v1/notifications", nil, http.StatusOK)["items"].([]any) {
-		out = append(out, it.(map[string]any))
-	}
-	return out
-}
-
-func (u *user) unread() int {
-	u.t.Helper()
-	return int(u.do("GET", "/api/v1/notifications/count", nil, http.StatusOK)["unread"].(float64))
-}
-
-// kinds conta le notifiche per tipo (per un elemento, se key non è vuota).
-func kinds(items []map[string]any, key string) map[string]int {
-	out := map[string]int{}
-	for _, it := range items {
-		if key == "" || it["element_key"] == key {
-			out[it["kind"].(string)]++
-		}
-	}
-	return out
-}
-
-type fakeMail struct {
-	mu   sync.Mutex
-	sent []string // destinatario + oggetto + corpo
-	fail bool
-}
-
-func (f *fakeMail) Send(_ context.Context, to, subject, body string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.fail {
-		return errors.New("server SMTP non raggiungibile")
-	}
-	f.sent = append(f.sent, to+"\n"+subject+"\n"+body)
-	return nil
-}
 
 func pngBytes(t *testing.T, w, h int) []byte {
 	var b bytes.Buffer

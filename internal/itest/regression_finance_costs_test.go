@@ -3,85 +3,12 @@
 package itest
 
 import (
-	"fmt"
 	"net/http"
-	"strings"
 	"testing"
 )
 
 // Costi, ore, tariffe e importazioni: i dati riservati della finanza (finance.read per leggerli, finance.write per
 // scriverli).
-
-// requestKey crea una richiesta nuova e ne restituisce la chiave.
-func (f *financeRegressionEnv) requestKey() string {
-	f.t.Helper()
-	f.base()
-	key, _ := f.a.request(f.name("Richiesta dei costi"))
-	return key
-}
-
-// costBody è una voce di costo valida su una richiesta.
-func (f *financeRegressionEnv) costBody(key string) map[string]any {
-	return map[string]any{"element": key, "cost_category_id": f.a.categories()["LIC"], "entry_date": "2026-03-01", "amount_cents": 123_400,
-		"source": "invoice", "description": "Licenze"}
-}
-
-func (f *financeRegressionEnv) costCount(key string) int {
-	f.t.Helper()
-	return int(i64(f.a.fin.do("GET", "/api/v1/finance/costs?element="+key, nil, http.StatusOK)["count"]))
-}
-
-func (f *financeRegressionEnv) workLogCount(key string) int {
-	f.t.Helper()
-	return len(f.a.fin.do("GET", "/api/v1/finance/work-logs?element="+key, nil, http.StatusOK)["items"].([]any))
-}
-
-// roleKey dà una chiave di ruolo nuova: le tariffe dello stesso ruolo non si sovrappongono.
-func (f *financeRegressionEnv) roleKey() string {
-	return strings.ToLower(strings.ReplaceAll(f.name("ruolo"), " ", "-"))
-}
-
-func (f *financeRegressionEnv) rateCount() int {
-	f.t.Helper()
-	return len(f.a.fin.do("GET", "/api/v1/finance/rates", nil, http.StatusOK)["items"].([]any))
-}
-
-func (f *financeRegressionEnv) newRate() string {
-	f.t.Helper()
-	f.base()
-	return f.a.fin.do("POST", "/api/v1/finance/rates", map[string]any{"role_key": f.roleKey(), "hourly_cents": 5000, "valid_from": "2026-01-01"},
-		http.StatusCreated)["id"].(string)
-}
-
-// importMapping è la mappatura dei costi con le colonne di un CSV di prova.
-func financeRegressionImportMapping() map[string]any {
-	return map[string]any{"columns": map[string]string{"Data": "entry_date", "Elemento": "element", "Importo": "amount",
-		"Categoria": "category", "Fornitore": "supplier", "Numero": "source_ref"}, "date_format": "GG/MM/AAAA", "decimal": ","}
-}
-
-func (f *financeRegressionEnv) newProfile() string {
-	f.t.Helper()
-	f.base()
-	return f.a.fin.do("POST", "/api/v1/finance/import-profiles", map[string]any{"name": f.name("Fatture"), "mapping": financeRegressionImportMapping()},
-		http.StatusCreated)["id"].(string)
-}
-
-// importCSV ha due righe valide con numeri di fattura nuovi (l'importazione scarta i duplicati).
-func (f *financeRegressionEnv) importCSV(key string) string {
-	f.seq++
-	return fmt.Sprintf("Data;Elemento;Importo;Categoria;Fornitore;Numero\n15/03/2026;%s;1.234,56;CONS;Studio Alfa;F-%d-1\n16/03/2026;%s;500,00;LIC;Beta srl;F-%d-2\n",
-		key, f.seq, key, f.seq)
-}
-
-// importPreview prepara la prova di un'importazione e restituisce l'identificativo, il file e la richiesta.
-func (f *financeRegressionEnv) importPreview() (run, csv, key string) {
-	f.t.Helper()
-	key = f.requestKey()
-	csv = f.importCSV(key)
-	run = f.a.fin.do("POST", "/api/v1/finance/imports", map[string]any{"profile_id": f.newProfile(), "file_name": "fatture.csv", "csv": csv},
-		http.StatusCreated)["id"].(string)
-	return run, csv, key
-}
 
 var financeRegressionCostCases = []financeRegressionCase{
 	{route: "POST /api/v1/finance/costs", prepare: func(f *financeRegressionEnv) financeRegressionCall {

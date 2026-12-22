@@ -13,38 +13,6 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// unitMember aggiunge una persona senza alcun incarico d'organizzazione.
-func unitMember(t *testing.T, e *tracEnv, name string) *user {
-	t.Helper()
-	email := name + "@" + e.slug + ".test"
-	if _, err := tenant.AddMember(context.Background(), testDB, tenant.MemberInput{TenantSlug: e.slug, Email: email, Name: name, Password: testPassword}); err != nil {
-		t.Fatal(err)
-	}
-	return login(t, e.url, email, testPassword)
-}
-
-// teamOf dà l'unità del team che lavora nello spazio.
-func teamOf(t *testing.T, e *tracEnv, space string) string {
-	t.Helper()
-	var id string
-	if err := testDB.Owner.QueryRow(context.Background(), `select t.id::text from org_units t join spaces s on s.id = t.space_id
-		where s.key = $1 and s.tenant_id = $2`, space, e.tenantID).Scan(&id); err != nil {
-		t.Fatal(err)
-	}
-	return id
-}
-
-// teamStory crea un team sotto l'unità e una story nel suo spazio; dà la chiave della story.
-func teamStory(t *testing.T, e *tracEnv, team, parent, title string) (space, key string) {
-	t.Helper()
-	id := e.admin.do("POST", "/api/v1/teams", map[string]any{"name": team, "parent_id": parent}, http.StatusCreated)["id"].(string)
-	if err := testDB.Owner.QueryRow(context.Background(), `select s.key from spaces s join org_units t on t.space_id = s.id where t.id = $1`, id).Scan(&space); err != nil {
-		t.Fatal(err)
-	}
-	key = e.admin.do("POST", "/api/v1/work/spaces/"+space+"/items", map[string]any{"type": "story", "title": title}, http.StatusCreated)["key"].(string)
-	return space, key
-}
-
 // Il PM di un reparto lavora sulle story dei team del reparto e aiuta il collega con lo stesso
 // incarico; il PM di un altro reparto non le vede, né dalla scheda né dalla ricerca né dalla board.
 func TestUnitAssignmentCoversItsSubtreeOnly(t *testing.T) {

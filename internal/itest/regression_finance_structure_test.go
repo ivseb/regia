@@ -16,32 +16,6 @@ func financeRegressionNoOrgWrite() []financeRegressionDenial {
 	return []financeRegressionDenial{{who: "area"}, {who: "dev"}, {who: "team"}, {who: "sponsor"}, {who: "auditor"}}
 }
 
-func (f *financeRegressionEnv) unitNames() map[string]string {
-	f.t.Helper()
-	out := map[string]string{}
-	for _, u := range f.a.fin.do("GET", "/api/v1/org/units?archived=1", nil, http.StatusOK)["items"].([]any) {
-		m := u.(map[string]any)
-		out[m["id"].(string)] = m["name"].(string) + "|" + fmt.Sprint(m["parent_id"])
-	}
-	return out
-}
-
-func (f *financeRegressionEnv) unitMembers(unit string) []any {
-	f.t.Helper()
-	return f.a.fin.do("GET", "/api/v1/org/units/"+unit+"/members", nil, http.StatusOK)["items"].([]any)
-}
-
-// orgCSV propone una sola unità nuova, con codice e nome distinti a ogni chiamata.
-func (f *financeRegressionEnv) orgCSV() string {
-	f.seq++
-	return fmt.Sprintf("codice;nome;padre;tipo\nIT-N%d;Unità importata %d;IT;reparto\n", f.seq, f.seq)
-}
-
-func (f *financeRegressionEnv) projectEV(key string) map[string]any {
-	f.t.Helper()
-	return f.a.fin.do("GET", "/api/v1/demand/requests/"+key+"/ev", nil, http.StatusOK)
-}
-
 var financeRegressionStructureCases = []financeRegressionCase{
 	{route: "POST /api/v1/org/units", prepare: func(f *financeRegressionEnv) financeRegressionCall {
 		f.base()

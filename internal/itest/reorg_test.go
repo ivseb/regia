@@ -12,29 +12,6 @@ import (
 	"regia/internal/modules/reorg"
 )
 
-// reorgSetup: reparti Pagamenti e Sinistri, il team Mobile sotto Pagamenti con una story, Mario editor su
-// Pagamenti e Laura editor su Sinistri.
-func reorgSetup(t *testing.T) (e *tracEnv, payments, claims, mobile, key string, mario, laura *user) {
-	t.Helper()
-	e = newTracEnv(t)
-	unit := func(name string) string {
-		return e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": name, "kind": "department"}, http.StatusCreated)["id"].(string)
-	}
-	payments, claims = unit("Reparto pagamenti"), unit("Reparto sinistri")
-	space, key := teamStory(t, e, "Mobile", payments, "Pagamento con il telefono")
-	mobile = teamOf(t, e, space)
-	editor := func(name, unitID string) *user {
-		u := unitMember(t, e, name)
-		if _, err := testDB.Owner.Exec(context.Background(), `insert into role_assignments (tenant_id, role_id, member_id, unit_id)
-			select m.tenant_id, r.id, m.id, $2 from members m join roles r on r.tenant_id = m.tenant_id and r.key = 'editor'
-			where m.id = $1`, u.member, unitID); err != nil {
-			t.Fatal(err)
-		}
-		return u
-	}
-	return e, payments, claims, mobile, key, editor("mario", payments), editor("laura", claims)
-}
-
 // Il team Mobile passa da Pagamenti a Sinistri con una riorganizzazione preparata in bozza: l'anteprima
 // dice chi guadagna e chi perde; fino alla data non cambia niente; alla data il lavoro di Mobile passa nel
 // perimetro di Sinistri. Un ciclo o la chiusura di un'unità con unità sotto si fermano già nell'anteprima.

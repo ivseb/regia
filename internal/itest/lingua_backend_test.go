@@ -7,30 +7,14 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"net/http/httptest"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"regia/internal/api"
-	"regia/internal/engine"
-	"regia/internal/engine/approval"
-	"regia/internal/engine/notify"
-	"regia/internal/modules/architecture"
-	"regia/internal/modules/demand"
-	"regia/internal/modules/finance"
-	"regia/internal/modules/grc"
-	"regia/internal/modules/knowledge"
-	"regia/internal/modules/portfolio"
-	"regia/internal/modules/requirements"
-	"regia/internal/modules/reviews"
-	"regia/internal/modules/risk"
-	"regia/internal/modules/work"
 
-	"regia/internal/platform/auth"
+	"regia/internal/engine/notify"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/tenant"
@@ -108,33 +92,6 @@ func TestNotificationEmailInRecipientLanguage(t *testing.T) {
 	if err != nil || lang != "en" {
 		t.Fatalf("lingua di chi segue il tenant: %q %v", lang, err)
 	}
-}
-
-// newLangEnv crea un tenant con tutti i moduli nella lingua indicata e un server di prova.
-func newLangEnv(t *testing.T, lang string) (slug, tenantID string, admin *user, all []tenant.Provisioner) {
-	t.Helper()
-	d := needDB(t)
-	ctx := context.Background()
-	all = []tenant.Provisioner{demand.Provision, architecture.Provision, portfolio.Provision, finance.Provision,
-		reviews.Provision, work.Provision, requirements.Provision, risk.Provision, grc.Provision, knowledge.Provision}
-	slug = strings.ReplaceAll("lingua-"+lang+"-"+time.Now().Format("150405.000000"), ".", "")
-	ten, err := tenant.Create(ctx, d, tenant.CreateInput{Slug: slug, Name: "Lingua " + lang, Language: lang,
-		AdminEmail: "admin@" + slug + ".test", AdminPassword: testPassword, Provision: all})
-	if err != nil {
-		t.Fatal(err)
-	}
-	eng := engine.New()
-	ap := approval.Register(eng)
-	dm := demand.Register(eng, ap)
-	arc := architecture.Register(eng)
-	apiSrv := api.New(api.Options{
-		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: dm, Arch: arc,
-		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
-		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour,
-	})
-	srv := httptest.NewServer(apiSrv.Handler())
-	t.Cleanup(func() { srv.Close(); apiSrv.Close() })
-	return slug, ten.TenantID, login(t, srv.URL, "admin@"+slug+".test", testPassword), all
 }
 
 func nameOfType(items []any, key string) string {

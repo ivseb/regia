@@ -10,22 +10,6 @@ import (
 
 // Stanziamenti, ripartizioni e trasferimenti: i gruppi di rotte che muovono importi.
 
-// nodeAmount legge lo stanziato di un nodo come la finanza.
-func (f *financeRegressionEnv) nodeAmount(id string) int64 {
-	f.t.Helper()
-	return i64(f.a.fin.do("GET", "/api/v1/budget/allocations/"+id, nil, http.StatusOK)["allocated_cents"])
-}
-
-// approvedLine crea un budget approvato e restituisce l'id di una sua riga (per i trasferimenti fra righe).
-func (f *financeRegressionEnv) approvedLine(amount int64) string {
-	f.t.Helper()
-	f.base()
-	key := f.a.approvaBudget(f.name("Budget approvato"), f.a.categories()["CONS"], amount)
-	items := f.a.fin.do("GET", "/api/v1/finance/budgets?element="+key, nil, http.StatusOK)["items"].([]any)
-	b := f.budgetOf(items[0].(map[string]any)["id"].(string))
-	return b["lines"].([]any)[0].(map[string]any)["id"].(string)
-}
-
 var financeRegressionAllocationCases = []financeRegressionCase{
 	{route: "POST /api/v1/budget/allocations", prepare: func(f *financeRegressionEnv) financeRegressionCall {
 		period, ids := f.base()

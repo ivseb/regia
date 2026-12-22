@@ -321,20 +321,6 @@ func TestProjectSuppliers(t *testing.T) {
 	vendor.do("GET", "/api/v1/programs/"+pgk, nil, http.StatusNotFound)
 }
 
-// hasNotice dice se la persona ha una notifica del tipo e dell'evento indicati.
-func hasNotice(u *user, kind, event string) bool {
-	for _, it := range u.do("GET", "/api/v1/notifications", nil, http.StatusOK)["items"].([]any) {
-		m := it.(map[string]any)
-		if m["kind"] != kind {
-			continue
-		}
-		if p, _ := m["payload"].(map[string]any); p != nil && p["event"] == event {
-			return true
-		}
-	}
-	return false
-}
-
 // countNotices conta le notifiche dei progetti con l'evento indicato.
 func countNotices(t *testing.T, run func(func(tx pgx.Tx) error) error, event string) int {
 	t.Helper()

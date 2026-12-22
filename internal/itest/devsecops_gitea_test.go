@@ -29,9 +29,6 @@ import (
 // Connettore Gitea, contro un Gitea finto in httptest (http, rete interna): configurazione
 // con RLS, scoperta paginata, associazione, sincronizzazione idempotente e webhook firmato.
 
-const gtToken = "gitea-token-di-prova"
-const gtAPI = "/api/v1/devsecops/gitea"
-
 func fakeGiteaServer() *httptest.Server {
 	now := time.Now().UTC().Format(time.RFC3339)
 	mux := http.NewServeMux()

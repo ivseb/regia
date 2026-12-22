@@ -3,36 +3,10 @@
 package itest
 
 import (
-	"log/slog"
 	"net/http"
-	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
-	"time"
-
-	"regia/internal/api"
-	"regia/internal/engine"
-	"regia/internal/engine/approval"
-	"regia/internal/modules/architecture"
-	"regia/internal/modules/demand"
-	"regia/internal/platform/auth"
 )
-
-func c4Server(t *testing.T) *httptest.Server {
-	t.Helper()
-	eng := engine.New()
-	ap := approval.Register(eng)
-	dmSvc := demand.Register(eng, ap)
-	arc := architecture.Register(eng)
-	srv := httptest.NewServer(api.New(api.Options{
-		DB: needDB(t), Auth: auth.NewService(needDB(t), time.Hour), Engine: eng, Approvals: ap, Demand: dmSvc, Arch: arc,
-		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
-		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour,
-	}).Handler())
-	t.Cleanup(srv.Close)
-	return srv
-}
 
 // Permessi dei gruppi: il ruolo del gruppo vale per i suoi membri e la spiegazione mostra il
 // gruppo; i gruppi negli organi di governance danno membri effettivi, quorum e presenze

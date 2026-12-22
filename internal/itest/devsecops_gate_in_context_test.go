@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 	"testing"
 
@@ -172,43 +171,6 @@ func TestGateWhereWorkHappens(t *testing.T) {
 	for _, d := range chgList(l["items"]) {
 		if chgObj(d)["change"] != number {
 			t.Fatalf("decisione di un altro change: %v", d)
-		}
-	}
-}
-
-func str(v any) string { s, _ := v.(string); return s }
-
-// checkGateLinks: ogni link dei motivi (e delle celle) chiede, di un elemento, una scheda che per quel tipo esiste
-// (devsecops.GateLinkTabs, uguale a tabsFor di ElementPage.tsx).
-func (e *avantiEnv) checkGateLinks(panels ...map[string]any) {
-	e.t.Helper()
-	seen := map[string]bool{}
-	check := func(raw string) {
-		if raw == "" {
-			return
-		}
-		u, err := url.Parse(raw)
-		if err != nil || !strings.HasPrefix(u.Path, "/e/") || seen[raw] {
-			return
-		}
-		seen[raw] = true
-		tab := u.Query().Get("tab")
-		if tab == "" {
-			return
-		}
-		key := strings.TrimPrefix(u.Path, "/e/")
-		typeKey, _ := chgObj(e.admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["element"])["type"].(string)
-		if !slices.Contains(devsecops.GateLinkTabs[typeKey], tab) {
-			e.t.Errorf("il link %s chiede la scheda «%s», che un elemento di tipo %s non ha", raw, tab, typeKey)
-		}
-	}
-	for _, p := range panels {
-		for _, c := range chgList(p["cells"]) {
-			o := chgObj(chgObj(c)["outcome"])
-			check(str(o["url"]))
-			for _, r := range chgList(o["reasons"]) {
-				check(str(chgObj(r)["url"]))
-			}
 		}
 	}
 }

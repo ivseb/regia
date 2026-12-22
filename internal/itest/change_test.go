@@ -4,130 +4,24 @@ package itest
 
 import (
 	"context"
-	"log/slog"
 	"net/http"
-	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
-	"regia/internal/api"
 	"regia/internal/engine"
-	"regia/internal/engine/approval"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/change"
 	"regia/internal/modules/demand"
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/reviews"
-	"regia/internal/platform/auth"
-	"regia/internal/platform/db"
 	"regia/internal/platform/tenant"
 )
 
 // Il change di esercizio come elemento con processo.
-
-type changeEnv struct {
-	t      *testing.T
-	d      *db.DB
-	ten    tenant.Created
-	srv    *httptest.Server
-	slug   string
-	admin  *user
-	ao     *user // responsabile dell'applicazione
-	ops    *user // responsabile in esercizio
-	ci     *user
-	ciTok  string
-	dso    *devsecops.Service
-	svc    map[string]any
-	inTxFn func(fn func(tx pgx.Tx) error)
-}
-
-func newChangeEnv(t *testing.T, prefix string, provision []tenant.Provisioner) *changeEnv {
-	t.Helper()
-	d := needDB(t)
-	ctx := context.Background()
-	slug := prefix + "-" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
-	ten, err := tenant.Create(ctx, d, tenant.CreateInput{Slug: slug, Name: "Change " + prefix, AdminEmail: "admin@" + slug + ".test", AdminPassword: testPassword, Provision: provision})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, m := range []struct{ email, name, role string }{{"ci", "ci", "pipeline"}, {"ao", "Resp App", "editor"}, {"ops", "Resp Esercizio", "editor"}} {
-		if _, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: m.email + "@" + slug + ".test", Name: m.name, Password: testPassword, Roles: []string{m.role}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	eng := engine.New()
-	ap := approval.Register(eng)
-	dmSvc := demand.Register(eng, ap)
-	arc := architecture.Register(eng)
-	rev := reviews.Register(eng)
-	rq := requirements.Register(eng, ap)
-	dso := devsecops.Register(eng, rq)
-	srv := httptest.NewServer(api.New(api.Options{
-		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: dmSvc, Arch: arc, Reviews: rev, Requirements: rq, Devsecops: dso,
-		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
-		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour, FilesDir: t.TempDir(),
-		BaseURL: "https://regia.example.test",
-	}).Handler())
-	t.Cleanup(srv.Close)
-	e := &changeEnv{t: t, d: d, ten: ten, srv: srv, slug: slug, dso: dso}
-	e.admin = login(t, srv.URL, "admin@"+slug+".test", testPassword)
-	e.ao = login(t, srv.URL, "ao@"+slug+".test", testPassword)
-	e.ops = login(t, srv.URL, "ops@"+slug+".test", testPassword)
-	e.ci = login(t, srv.URL, "ci@"+slug+".test", testPassword)
-	e.ciTok = e.ci.do("POST", "/api/v1/me/tokens", map[string]any{"name": "CI"}, http.StatusCreated)["token"].(string)
-	e.svc = map[string]any{"name": "polizze-core", "repository": "core/polizze", "provider": "gitlab", "application": "POL"}
-	e.inTxFn = func(fn func(tx pgx.Tx) error) {
-		t.Helper()
-		if err := d.InTenant(ctx, ten.TenantID, db.TenantOpts{}, fn); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return e
-}
-
-func (e *changeEnv) push(path string, body map[string]any) {
-	e.t.Helper()
-	body["format"] = "regia.devsecops/v1"
-	bearerDo(e.t, e.srv.URL, e.ciTok, "POST", "/api/v1/devsecops/"+path, body, http.StatusAccepted)
-}
-
-func (e *changeEnv) release(env, version, change string) {
-	e.t.Helper()
-	e.push("releases", map[string]any{"service": map[string]any{"name": "polizze-core", "application": "POL"}, "version": version, "commit": "abc1234",
-		"environment": env, "change_number": change, "change_title": "Titolo da pipeline", "at": time.Now().UTC().Add(-time.Hour).Format(time.RFC3339)})
-}
-
-func (e *changeEnv) eid(key string) string {
-	e.t.Helper()
-	return e.element(key)["id"].(string)
-}
-
-func chgObj(v any) map[string]any { m, _ := v.(map[string]any); return m }
-func chgList(v any) []any         { l, _ := v.([]any); return l }
-
-func (e *changeEnv) element(key string) map[string]any {
-	e.t.Helper()
-	return chgObj(e.admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["element"])
-}
-
-func (e *changeEnv) gate(change string) (string, string) {
-	e.t.Helper()
-	body := map[string]any{"format": "regia.devsecops/v1", "application": "POL", "service": "polizze-core", "environment": "prod", "version": "1.0.0",
-		"commit": "abc1234", "change": change}
-	g := e.admin.do("POST", "/api/v1/devsecops/gate/preview", body, http.StatusOK)
-	for _, r := range chgList(g["reasons"]) {
-		if chgObj(r)["kind"] == "change_approved" {
-			return chgObj(r)["status"].(string), chgObj(r)["message"].(string)
-		}
-	}
-	e.t.Fatalf("manca il motivo del change: %v", g)
-	return "", ""
-}
 
 // TestChangeCycle: il change creato in Regia, approvato dal responsabile, fa passare il gate senza richiesta e
 // senza override; il deploy lo porta in osservazione e le verifiche in consegna.
@@ -351,13 +245,6 @@ func TestChangeRollbackAndRevokedAuthorization(t *testing.T) {
 	if err := e.d.Owner.QueryRow(ctx, `select count(*) from audit_log where tenant_id = $1 and action = 'devsecops.change.revoked'`, e.ten.TenantID).Scan(&rev); err != nil || rev != 1 {
 		t.Fatalf("audit della revoca: %d %v", rev, err)
 	}
-}
-
-func (e *changeEnv) count(sql string) int {
-	e.t.Helper()
-	var n int
-	e.inTxFn(func(tx pgx.Tx) error { return tx.QueryRow(context.Background(), sql).Scan(&n) })
-	return n
 }
 
 // TestChangeReleaseCreatesElement: un change che nasce da un rilascio ha il suo elemento in «Registrato», con
