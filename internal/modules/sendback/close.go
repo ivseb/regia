@@ -1,0 +1,201 @@
+package sendback
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+	"regia/internal/modules/finance"
+	"regia/internal/modules/projects"
+	"regia/internal/modules/sendback/internal/sendbacksql"
+	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
+)
+
+// ---------------------------------------------------------------------
+// Chiudi e restituisci
+
+// ClosePreview: cosa succede chiudendo il progetto e quanto budget torna a chi.
+type ClosePreview struct {
+	ProjectOpen bool                   `json:"project_open"`
+	Requests    []RequestRef           `json:"requests"`
+	Waiting     bool                   `json:"waiting"` // c'è un ritorno aperto: decide il business
+	ByAdmin     bool                   `json:"by_admin"`
+	Budget      *finance.ReturnPreview `json:"budget"`
+}
+
+func (s *Service) closeIDs(pj *engine.Element, reqs []*engine.Element) []string {
+	ids := []string{pj.ID}
+	for _, r := range reqs {
+		ids = append(ids, r.ID)
+	}
+	return ids
+}
+
+func (s *Service) ClosePreview(ctx context.Context, tx pgx.Tx, a engine.Actor, ref string) (*ClosePreview, error) {
+	pj, err := s.project(ctx, tx, a, ref)
+	if err != nil {
+		return nil, err
+	}
+	ok, err := s.canClose(ctx, tx, a, pj.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, engine.ErrForbidden
+	}
+	reqs, err := s.requestsOf(ctx, tx, pj.ID)
+	if err != nil {
+		return nil, err
+	}
+	out := &ClosePreview{ProjectOpen: open(pj), Requests: []RequestRef{}}
+	for _, r := range reqs {
+		out.Requests = append(out.Requests, RequestRef{ID: r.ID, Key: r.Key, Title: r.Title, Phase: r.State, Open: open(r)})
+	}
+	if out.Waiting, err = sendbacksql.New(tx).OpenReturnOfProjectExists(ctx, pj.ID); err != nil {
+		return nil, err
+	}
+	out.ByAdmin = engine.ActsAsAdmin(a)
+	out.Budget, err = s.fin.ElementReturnPreview(ctx, tx, s.closeIDs(pj, reqs))
+	return out, err
+}
+
+// CloseInput: la motivazione della chiusura.
+type CloseInput struct {
+	Reason string `json:"reason"`
+}
+
+// CloseResult: cosa è stato chiuso.
+type CloseResult struct {
+	ProjectPhase string                `json:"project_phase"`
+	Requests     []RequestRef          `json:"requests"`
+	Budget       *finance.ReturnResult `json:"budget,omitempty"`
+}
+
+// Close: il progetto si annulla, la richiesta si chiude e il budget non impegnato torna al padre.
+func (s *Service) Close(ctx context.Context, tx pgx.Tx, a engine.Actor, ref string, in CloseInput) (*CloseResult, error) {
+	pj, err := s.project(ctx, tx, a, ref)
+	if err != nil {
+		return nil, err
+	}
+	ok, err := s.canClose(ctx, tx, a, pj.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, engine.ErrForbidden
+	}
+	in.Reason = strings.TrimSpace(in.Reason)
+	if in.Reason == "" {
+		return nil, engine.Required("reason", "scrivi perché si chiude il progetto")
+	}
+	if len([]rune(in.Reason)) > maxText {
+		return nil, engine.TooLong("reason", maxText, "testo troppo lungo (massimo %d caratteri)", maxText)
+	}
+	// Con un ritorno aperto decide il business; chi amministra può chiuderlo d'ufficio, con la motivazione.
+	var retID *string
+	if id, err := sendbacksql.New(tx).OpenReturnOfProject(ctx, pj.ID); err == nil {
+		retID = &id
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	if retID != nil && !engine.ActsAsAdmin(a) {
+		return nil, engine.InvalidCode("validation.sendback.decision_pending", "project", "la richiesta aspetta la decisione del business: la chiusura la decide lui dal portale")
+	}
+	res, err := s.closeProject(ctx, tx, a, pj, retID, in.Reason, true)
+	if err != nil {
+		return nil, err
+	}
+	if retID != nil {
+		if err := sendbacksql.New(tx).CloseReturnByAdmin(ctx, sendbacksql.CloseReturnByAdminParams{ID: *retID, DecidedBy: sqlval.OptionalString(a.MemberID), Note: "D'ufficio: " + in.Reason}); err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+// closeRequest porta una richiesta aperta del progetto chiuso in una fase di annullamento o di fine, se il processo lo permette.
+func (s *Service) closeRequest(ctx context.Context, tx pgx.Tx, a engine.Actor, r *engine.Element, reason string) (RequestRef, error) {
+	ref := RequestRef{ID: r.ID, Key: r.Key, Title: r.Title, Phase: r.State, Open: open(r)}
+	if !ref.Open {
+		return ref, nil
+	}
+	rp, _, err := s.eng.Phases(ctx, tx, r)
+	if err != nil {
+		return ref, err
+	}
+	var cands []string
+	for _, cat := range []string{"cancelled", "done"} {
+		for _, st := range rp {
+			if st.Category == cat && !strings.EqualFold(st.Name, r.State) {
+				cands = append(cands, st.Name)
+				break
+			}
+		}
+	}
+	for _, to := range cands {
+		if err := s.move(ctx, tx, a, r, to, "Il progetto è stato chiuso: "+reason); err == nil {
+			ref.Phase, ref.Open = to, false
+			break
+		}
+	}
+	return ref, nil
+}
+
+// closeProject è il cuore comune della chiusura (azione diretta e decisione «chiudi»).
+func (s *Service) closeProject(ctx context.Context, tx pgx.Tx, a engine.Actor, pj *engine.Element, returnID *string, reason string, withBudget bool) (*CloseResult, error) {
+	if !open(pj) {
+		return nil, engine.InvalidCode("validation.sendback.project_closed", "project", "il progetto è già chiuso o annullato")
+	}
+	phases, _, err := s.eng.Phases(ctx, tx, pj)
+	if err != nil {
+		return nil, err
+	}
+	target := ""
+	for _, st := range phases {
+		if st.Category == "cancelled" {
+			target = st.Name
+			break
+		}
+	}
+	if target == "" {
+		return nil, engine.InvalidCode("validation.sendback.project_cannot_cancel", "project", "il processo del progetto non ha una fase di annullamento")
+	}
+	if err := s.move(ctx, tx, a, pj, target, "Chiuso senza completare: "+reason); err != nil {
+		return nil, err
+	}
+	res := &CloseResult{ProjectPhase: target, Requests: []RequestRef{}}
+	reqs, err := s.requestsOf(ctx, tx, pj.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range reqs {
+		ref, err := s.closeRequest(ctx, tx, a, r, reason)
+		if err != nil {
+			return nil, err
+		}
+		res.Requests = append(res.Requests, ref)
+	}
+	ids := s.closeIDs(pj, reqs)
+	br, err := s.fin.ReturnUnused(ctx, tx, a, ids, reason)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.fin.SaveProjectReturn(ctx, tx, a, pj.ID, returnID, br, reason); err != nil {
+		return nil, err
+	}
+	if withBudget {
+		res.Budget = br
+	}
+	if err := engine.AddActivity(ctx, tx, pj.ID, a.MemberID, "project", "closed_unfinished", closedActivity{Reason: reason, ReturnedCents: br.TotalCents}, nil); err != nil {
+		return nil, err
+	}
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "project.close_return", EntityType: projects.TypeProject, EntityID: pj.ID, ActorAccountID: a.AccountID,
+		ActorMemberID: a.MemberID, IP: a.IP}, closeAudit{Reason: reason, ReturnCents: br.TotalCents, BatchID: br.BatchID}); err != nil {
+		return nil, err
+	}
+	return res, nil
+}
