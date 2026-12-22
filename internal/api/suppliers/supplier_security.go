@@ -118,13 +118,13 @@ func (s *Server) securityWork(w http.ResponseWriter, r *http.Request, p *auth.Pr
 				choices = append(choices, c)
 			}
 		}
-		return map[string]any{"items": history, "people": people, "changes": choices}, nil
+		return securityWorkView{Items: history, People: people, Changes: choices}, nil
 	})
 }
 
 func workAudit(ctx context.Context, tx pgx.Tx, r *http.Request, p *auth.Principal, action, id, testID string) error {
-	return audit.Append(ctx, tx, audit.Event{Action: "sectest.supplier." + action, EntityType: "security_test", EntityID: testID,
-		ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: shared.ClientIP(r), Payload: map[string]any{"assignment_id": id}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "sectest.supplier." + action, EntityType: "security_test", EntityID: testID,
+		ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: shared.ClientIP(r)}, workAssignmentAudit{AssignmentID: id})
 }
 
 func validateWorkText(field, text string, max int, required bool) error {
@@ -189,7 +189,7 @@ func (s *Server) createSecurityWork(w http.ResponseWriter, r *http.Request, p *a
 		if err != nil {
 			return nil, err
 		}
-		return map[string]string{"id": id}, workAudit(ctx, tx, r, p, "assign", id, test.ID)
+		return createdID{ID: id}, workAudit(ctx, tx, r, p, "assign", id, test.ID)
 	})
 }
 
@@ -243,10 +243,10 @@ func (s *Server) approvedReports(w http.ResponseWriter, r *http.Request, p *auth
 			return nil, engine.ErrNotFound
 		}
 		if !a.Has(rbac.ElementRead) || (!a.Has(rbac.DevsecopsVuln) && !a.Has(rbac.TenantAdmin)) {
-			return map[string]any{"items": []internalWork{}}, nil
+			return itemsResponse[internalWork]{Items: []internalWork{}}, nil
 		}
 		records, err := s.workRecords(ctx, tx, a, el.ID, true)
-		return map[string]any{"items": records}, err
+		return itemsResponse[internalWork]{Items: records}, err
 	})
 }
 
@@ -257,7 +257,7 @@ func (s *Server) externalWork(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	w.Header().Set("Cache-Control", "private, no-store")
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := suppliers.ExternalWork(r.Context(), tx, p.MemberID)
-		return map[string]any{"items": items, "now": time.Now().UTC()}, err
+		return externalWorkView{Items: items, Now: time.Now().UTC()}, err
 	})
 }
 

@@ -8,6 +8,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/docplan/internal/docplansql"
 	"regia/internal/modules/projects"
 	"regia/internal/platform/audit"
 )
@@ -19,6 +20,14 @@ const (
 	docNudgeSecs  = 24 * 3600
 )
 
+// nudgeNotice è il contenuto dell'avviso di sollecito.
+type nudgeNotice struct {
+	Event        string `json:"event"`
+	Document     string `json:"document"`
+	Project      string `json:"project"`
+	ProjectTitle string `json:"project_title"`
+}
+
 // Remind avvisa l'autore (la persona o i membri del gruppo) del documento richiesto ancora da scrivere o da completare.
 // Risponde con la scheda aggiornata; già: l'autore è stato sollecitato nelle ultime 24 ore.
 func (s *Service) Remind(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*View, bool, int, error) {
@@ -29,16 +38,15 @@ func (s *Service) Remind(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if del.TypeKey != projects.TypeDeliverable {
 		return nil, false, 0, engine.ErrNotFound
 	}
-	var projectID, status string
-	var pageID, authorMember, authorGroup *string
-	err = tx.QueryRow(ctx, `select d.project_id::text, d.status, d.kb_page_id::text, d.author_member_id::text, d.author_group_id::text
-		from ext_deliverable d where d.element_id = $1 and d.internal`, del.ID).Scan(&projectID, &status, &pageID, &authorMember, &authorGroup)
+	q := docplansql.New(tx)
+	d, err := q.DeliverableForRemind(ctx, del.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, 0, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, false, 0, err
 	}
+	projectID, status, pageID, authorMember, authorGroup := d.ProjectID, d.Status, d.KbPageID, d.AuthorMemberID, d.AuthorGroupID
 	planner, err := s.canPlan(ctx, tx, actor, projectID)
 	if err != nil {
 		return nil, false, 0, err
@@ -52,9 +60,8 @@ func (s *Service) Remind(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if pageID == nil || (authorMember == nil && authorGroup == nil) {
 		return nil, false, 0, engine.InvalidCode("validation.docplan.remind_no_author", "ref", "il documento non ha un autore da sollecitare: indicalo nelle persone del progetto")
 	}
-	var already bool
-	if err := tx.QueryRow(ctx, `select coalesce(reminded_at > now() - make_interval(secs => $2), false) from ext_deliverable where element_id = $1`,
-		del.ID, docNudgeSecs).Scan(&already); err != nil {
+	already, err := q.RecentlyReminded(ctx, docplansql.RecentlyRemindedParams{ElementID: del.ID, Secs: docNudgeSecs})
+	if err != nil {
 		return nil, false, 0, err
 	}
 	proj, err := s.eng.Get(ctx, tx, engine.SystemReader, projectID)
@@ -63,20 +70,19 @@ func (s *Service) Remind(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	}
 	sent := 0
 	if !already {
-		n := notify.Notice{Kind: notify.KindReferent, ElementID: projectID, ActorID: actor.MemberID,
-			Payload: map[string]any{"event": docNudgeEvent, "document": del.Title, "project": proj.Key, "project_title": proj.Title}}
+		n := notify.Notice{Kind: notify.KindReferent, ElementID: projectID, ActorID: actor.MemberID}
 		if authorMember != nil {
 			n.Members = []string{*authorMember}
 		}
 		if authorGroup != nil {
 			n.Groups = []string{*authorGroup}
 		}
-		got, err := notify.Emit(ctx, tx, n)
+		got, err := notify.EmitPayload(ctx, tx, n, nudgeNotice{Event: docNudgeEvent, Document: del.Title, Project: proj.Key, ProjectTitle: proj.Title})
 		if err != nil {
 			return nil, false, 0, err
 		}
 		sent = len(got)
-		if _, err := tx.Exec(ctx, `update ext_deliverable set reminded_at = now() where element_id = $1`, del.ID); err != nil {
+		if err := q.MarkReminded(ctx, del.ID); err != nil {
 			return nil, false, 0, err
 		}
 		if err := audit.Append(ctx, tx, audit.Event{Action: "docplan.remind", EntityType: projects.TypeDeliverable, EntityID: del.ID,

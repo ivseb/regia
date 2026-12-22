@@ -3,6 +3,8 @@ package docplan
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -10,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/docplan/internal/docplansql"
+	"regia/internal/platform/sqlval"
 )
 
 // Versioni del piano documentale (migrazione 0363) e anteprima di «cosa cambia se salvi»: come per «Chi approva»,
@@ -29,7 +33,8 @@ type Version struct {
 // Change è una differenza tra il piano in vigore e quello che si sta per salvare: il codice e i parametri li
 // trasforma in frase l'interfaccia (row_added, row_removed, row_changed, order_changed, settings_changed).
 type Change struct {
-	Code   string         `json:"code"`
+	Code string `json:"code"`
+	// Params dipende dal codice (nome, campi, prima e dopo…): sono dati liberi per la frase dell'interfaccia, restano una mappa.
 	Params map[string]any `json:"params,omitempty"`
 }
 
@@ -71,9 +76,8 @@ func (s *Service) state(ctx context.Context, tx pgx.Tx) (planState, error) {
 }
 
 func (s *Service) currentVersion(ctx context.Context, tx pgx.Tx) (int, error) {
-	var v int
-	err := tx.QueryRow(ctx, `select coalesce(max(version), 0) from document_plan_versions`).Scan(&v)
-	return v, err
+	v, err := docplansql.New(tx).CurrentVersion(ctx)
+	return int(v), err
 }
 
 // recordVersion conserva lo stato dopo un salvataggio. Se non c'è ancora nessuna versione conserva prima il piano di
@@ -86,26 +90,25 @@ func (s *Service) recordVersion(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return err
 	}
+	q := docplansql.New(tx)
 	if cur == 0 {
 		rb, sb := before.json()
-		if _, err := tx.Exec(ctx, `insert into document_plan_versions (tenant_id, version, rows, settings, created_by, created_at)
-			values (app_tenant(), 1, $1, $2, null, null)`, rb, sb); err != nil {
+		if err := q.InsertInitialVersion(ctx, docplansql.InsertInitialVersionParams{Rows: rb, Settings: sb}); err != nil {
 			return err
 		}
 		cur = 1
 	}
 	ra, sa := after.json()
-	var by any
-	if actor.MemberID != "" {
-		by = actor.MemberID
-	}
-	var rf any
+	var rf *int32
 	if restoredFrom > 0 {
-		rf = restoredFrom
+		// restored_from arriva dall'utente: la colonna è a 32 bit, un numero più grande non si salva.
+		if restoredFrom > math.MaxInt32 {
+			return fmt.Errorf("restored_from fuori intervallo: %d", restoredFrom)
+		}
+		v := int32(restoredFrom)
+		rf = &v
 	}
-	_, err = tx.Exec(ctx, `insert into document_plan_versions (tenant_id, version, rows, settings, created_by, created_at, restored_from)
-		values (app_tenant(), $1, $2, $3, $4, now(), $5)`, cur+1, ra, sa, by, rf)
-	return err
+	return q.InsertVersion(ctx, docplansql.InsertVersionParams{Version: int32(cur + 1), Rows: ra, Settings: sa, CreatedBy: sqlval.OptionalString(actor.MemberID), RestoredFrom: rf})
 }
 
 // History: la versione in vigore e le precedenti, dalla più recente.
@@ -114,30 +117,24 @@ func (s *Service) History(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([
 	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
-	q, err := tx.Query(ctx, `select v.version, v.created_at, m.display_name, v.restored_from, v.rows, v.settings
-		from document_plan_versions v left join members m on m.tenant_id = v.tenant_id and m.id = v.created_by
-		order by v.version desc`)
+	list, err := docplansql.New(tx).History(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer q.Close()
-	out := []Version{}
-	for q.Next() {
-		var v Version
-		var rows, st []byte
-		if err := q.Scan(&v.Version, &v.At, &v.By, &v.RestoredFrom, &rows, &st); err != nil {
+	out := make([]Version, 0, len(list))
+	for _, r := range list {
+		v := Version{Version: int(r.Version), At: r.CreatedAt, By: r.CreatedBy}
+		if r.RestoredFrom != nil {
+			n := int(*r.RestoredFrom)
+			v.RestoredFrom = &n
+		}
+		if err := json.Unmarshal(r.Rows, &v.Rows); err != nil {
 			return nil, err
 		}
-		if err := json.Unmarshal(rows, &v.Rows); err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal(st, &v.Settings); err != nil {
+		if err := json.Unmarshal(r.Settings, &v.Settings); err != nil {
 			return nil, err
 		}
 		out = append(out, v)
-	}
-	if err := q.Err(); err != nil {
-		return nil, err
 	}
 	if len(out) > 0 {
 		out[0].Current = true
@@ -226,11 +223,11 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 		}
 	}
 	if len(touched) > 0 {
-		if err := tx.QueryRow(ctx, `select count(*) from ext_deliverable d
-			join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
-			where d.internal and d.status <> 'cancelled' and d.plan_row_key = any($1)`, touched).Scan(&out.Existing); err != nil {
+		n, err := docplansql.New(tx).CountExistingDocs(ctx, touched)
+		if err != nil {
 			return nil, err
 		}
+		out.Existing = int(n)
 	}
 	return out, nil
 }

@@ -24,6 +24,17 @@ func (s *Server) SectestInit(o shared.Options) {
 	s.SecurityTests = sectest.Register(o.Engine, s.Requirements, s.DevSecOps)
 }
 
+// itemsResponse avvolge un elenco nella chiave «items».
+type itemsResponse[T any] struct {
+	Items []T `json:"items"`
+}
+
+// dueResponse sono le scadenze con la finestra, in giorni, usata per calcolarle.
+type dueResponse struct {
+	Items  []sectest.DueItem `json:"items"`
+	Within int               `json:"within"`
+}
+
 func (s *Server) sectestRoutes(mux *http.ServeMux) {
 	const base = "/api/v1/security-tests"
 	mux.HandleFunc("POST "+base, shared.InTenant(s.secCreate))
@@ -62,7 +73,7 @@ func (s *Server) secList(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	f := sectest.ListFilter{Application: q.Get("application"), Kind: q.Get("kind"), Stage: q.Get("stage"), Project: q.Get("project")}
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.SecurityTests.List(r.Context(), tx, shared.ActorOf(r, p), f)
-		return map[string]any{"items": items}, err
+		return itemsResponse[sectest.Brief]{Items: items}, err
 	})
 }
 
@@ -74,7 +85,7 @@ func (s *Server) secDue(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	kind := r.URL.Query().Get("kind")
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.SecurityTests.Due(r.Context(), tx, shared.ActorOf(r, p), within, kind)
-		return map[string]any{"items": items, "within": within}, err
+		return dueResponse{Items: items, Within: within}, err
 	})
 }
 
@@ -151,7 +162,7 @@ func (s *Server) secTransition(w http.ResponseWriter, r *http.Request, p *auth.P
 func (s *Server) secChecklist(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.SecurityTests.Checklist(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return map[string]any{"items": items}, err
+		return itemsResponse[sectest.ChecklistItem]{Items: items}, err
 	})
 }
 
@@ -162,7 +173,7 @@ func (s *Server) secChecklistAdd(w http.ResponseWriter, r *http.Request, p *auth
 	}
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
 		items, err := s.SecurityTests.AddChecklistItem(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), in)
-		return map[string]any{"items": items}, err
+		return itemsResponse[sectest.ChecklistItem]{Items: items}, err
 	})
 }
 
@@ -174,7 +185,7 @@ func (s *Server) secChecklistRemove(w http.ResponseWriter, r *http.Request, p *a
 	}
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.SecurityTests.RemoveChecklistItem(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), n)
-		return map[string]any{"items": items}, err
+		return itemsResponse[sectest.ChecklistItem]{Items: items}, err
 	})
 }
 
@@ -190,14 +201,14 @@ func (s *Server) secChecklistItem(w http.ResponseWriter, r *http.Request, p *aut
 	}
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.SecurityTests.UpdateChecklistItem(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), n, in)
-		return map[string]any{"items": items}, err
+		return itemsResponse[sectest.ChecklistItem]{Items: items}, err
 	})
 }
 
 func (s *Server) secFindings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.SecurityTests.Findings(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return map[string]any{"items": items}, err
+		return itemsResponse[sectest.FindingBrief]{Items: items}, err
 	})
 }
 

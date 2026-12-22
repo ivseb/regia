@@ -13,6 +13,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/sectest/internal/sectestsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
@@ -60,15 +61,14 @@ func (s *Service) Config(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*C
 		return nil, err
 	}
 	c := &Config{ChecklistTemplate: tpl, DueDaysBefore: due, NoticeDays: notice, Cadence: []CadenceRow{}, Kinds: Kinds, Criticalities: criticalities}
-	rows, err := tx.Query(ctx, `select kind, criticality, months from sectest_cadence order by kind, array_position(array['low','medium','high','critical'], criticality)`)
+	rows, err := sectestsql.New(tx).CadenceRows(ctx)
 	if err != nil {
 		return nil, err
 	}
-	c.Cadence, err = pgx.CollectRows(rows, pgx.RowToStructByPos[CadenceRow])
-	if c.Cadence == nil {
-		c.Cadence = []CadenceRow{}
+	for _, r := range rows {
+		c.Cadence = append(c.Cadence, CadenceRow{Kind: r.Kind, Criticality: r.Criticality, Months: int(r.Months)})
 	}
-	return c, err
+	return c, nil
 }
 
 // SaveConfig salva la configurazione.
@@ -114,9 +114,8 @@ func (s *Service) SaveConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		notice = *in.NoticeDays
 	}
 	raw, _ := json.Marshal(tpl)
-	if _, err := tx.Exec(ctx, `insert into sectest_settings (tenant_id, checklist_template, due_days_before, notice_days) values (app_tenant(), $1, $2, $3)
-		on conflict (tenant_id) do update set checklist_template = excluded.checklist_template, due_days_before = excluded.due_days_before,
-		  notice_days = excluded.notice_days, updated_at = now()`, raw, due, notice); err != nil {
+	q := sectestsql.New(tx)
+	if err := q.SaveSettings(ctx, sectestsql.SaveSettingsParams{ChecklistTemplate: raw, DueDaysBefore: int32(due), NoticeDays: int32(notice)}); err != nil {
 		return nil, err
 	}
 	if in.Cadence != nil {
@@ -128,12 +127,11 @@ func (s *Service) SaveConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 				return nil, engine.OutOfRange("cadence", 0, 120, "i mesi vanno da 0 a 120")
 			}
 		}
-		if _, err := tx.Exec(ctx, `delete from sectest_cadence`); err != nil {
+		if err := q.ClearCadence(ctx); err != nil {
 			return nil, err
 		}
 		for _, r := range *in.Cadence {
-			if _, err := tx.Exec(ctx, `insert into sectest_cadence (tenant_id, kind, criticality, months) values (app_tenant(), $1, $2, $3)
-				on conflict (tenant_id, kind, criticality) do update set months = excluded.months`, r.Kind, r.Criticality, r.Months); err != nil {
+			if err := q.SaveCadence(ctx, sectestsql.SaveCadenceParams{Kind: r.Kind, Criticality: r.Criticality, Months: int32(r.Months)}); err != nil {
 				return nil, err
 			}
 		}
@@ -147,20 +145,23 @@ func (s *Service) SaveConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 // DueItem è la scadenza di un tipo di test su un'applicazione.
 type DueItem struct {
-	Application Ref    `json:"application"`
-	Criticality string `json:"criticality"`
-	Kind        string `json:"kind"`
-	Months      int    `json:"months"`
-	Last        *struct {
-		Key         string `json:"key"`
-		ConcludedAt string `json:"concluded_at"`
-		Outcome     string `json:"outcome"`
-	} `json:"last_test"`
-	DueOn    *string `json:"due_on"`
-	DaysLeft *int    `json:"days_left"`
+	Application Ref       `json:"application"`
+	Criticality string    `json:"criticality"`
+	Kind        string    `json:"kind"`
+	Months      int       `json:"months"`
+	Last        *LastTest `json:"last_test"`
+	DueOn       *string   `json:"due_on"`
+	DaysLeft    *int      `json:"days_left"`
 	// Status: overdue, due_soon, never_done o ok.
 	Status string `json:"status"`
 	Booked *Ref   `json:"booked"` // un test già richiesto o in corso per l'applicazione
+}
+
+// LastTest è l'ultimo test concluso di un tipo su un'applicazione.
+type LastTest struct {
+	Key         string `json:"key"`
+	ConcludedAt string `json:"concluded_at"`
+	Outcome     string `json:"outcome"`
 }
 
 // Stati della scadenza.
@@ -173,68 +174,43 @@ const (
 
 // dueRows calcola la scadenza di ogni applicazione per ogni tipo con una ripetizione configurata.
 func (s *Service) dueRows(ctx context.Context, tx pgx.Tx, appID, kind string, within int) ([]DueItem, error) {
-	rows, err := tx.Query(ctx, `select e.id::text, e.ref, coalesce(a.code, ''), e.title, a.criticality, c.kind, c.months,
-			lt.ref, lt.concluded_at, lt.outcome, bk.id::text, bk.ref, bk.title
-		from ext_application a
-		join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join sectest_cadence c on c.tenant_id = a.tenant_id and c.criticality = a.criticality and c.months > 0
-		left join lateral (select t.ref, x.concluded_at, x.outcome from ext_security_test x
-			join elements t on t.tenant_id = x.tenant_id and t.id = x.element_id and t.deleted_at is null
-			where x.tenant_id = a.tenant_id and x.kind = c.kind and a.element_id = any(x.application_ids) and x.stage = 'concluded'
-			order by x.concluded_at desc limit 1) lt on true
-		left join lateral (select t.id, t.ref, t.title from ext_security_test x
-			join elements t on t.tenant_id = x.tenant_id and t.id = x.element_id and t.deleted_at is null
-			where x.tenant_id = a.tenant_id and x.kind = c.kind and a.element_id = any(x.application_ids) and x.stage in ('requested','preparing','planned','running')
-			order by t.number desc limit 1) bk on true
-		where coalesce(a.lifecycle, '') <> 'retired' and ($1 = '' or a.element_id::text = $1) and ($2 = '' or c.kind = $2)
-		order by e.ref, c.kind`, appID, kind)
+	rows, err := sectestsql.New(tx).DueRows(ctx, sectestsql.DueRowsParams{AppID: appID, Kind: kind})
 	if err != nil {
 		return nil, err
 	}
 	today := s.today()
 	var out []DueItem
-	for rows.Next() {
-		var d DueItem
-		var crit *string
-		var lastKey, lastOutcome, bkID, bkKey, bkTitle *string
-		var lastAt *time.Time
-		if err := rows.Scan(&d.Application.ID, &d.Application.Key, &d.Application.Code, &d.Application.Title, &crit, &d.Kind, &d.Months,
-			&lastKey, &lastAt, &lastOutcome, &bkID, &bkKey, &bkTitle); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		if crit != nil {
-			d.Criticality = *crit
-		}
-		if bkID != nil {
-			d.Booked = &Ref{ID: *bkID, Key: *bkKey, Title: *bkTitle}
-		}
-		if lastKey == nil || lastAt == nil {
-			d.Status = DueNever
-		} else {
-			c := lastAt.In(rome())
-			d.Last = &struct {
-				Key         string `json:"key"`
-				ConcludedAt string `json:"concluded_at"`
-				Outcome     string `json:"outcome"`
-			}{Key: *lastKey, ConcludedAt: c.Format(time.DateOnly), Outcome: sqlval.Deref(lastOutcome)}
-			due := time.Date(c.Year(), c.Month(), c.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, d.Months, 0)
-			ds := due.Format(time.DateOnly)
-			left := int(due.Sub(today).Hours() / 24)
-			d.DueOn, d.DaysLeft = &ds, &left
-			switch {
-			case left < 0:
-				d.Status = DueOverdue
-			case left <= within:
-				d.Status = DueSoon
-			default:
-				d.Status = DueOK
-			}
-		}
-		out = append(out, d)
+	for _, r := range rows {
+		out = append(out, s.dueItem(r, today, within))
 	}
-	rows.Close()
-	return out, rows.Err()
+	return out, nil
+}
+
+// dueItem calcola lo stato della scadenza di un tipo di test su un'applicazione.
+func (s *Service) dueItem(r sectestsql.DueRowsRow, today time.Time, within int) DueItem {
+	d := DueItem{Application: Ref{ID: r.ID, Key: r.Ref, Code: r.Code, Title: r.Title}, Kind: r.Kind, Months: int(r.Months), Criticality: sqlval.Deref(r.Criticality)}
+	if r.BookedID != nil {
+		d.Booked = &Ref{ID: *r.BookedID, Key: *r.BookedRef, Title: *r.BookedTitle}
+	}
+	if r.LastRef == nil || r.LastConcludedAt == nil {
+		d.Status = DueNever
+		return d
+	}
+	c := r.LastConcludedAt.In(rome())
+	d.Last = &LastTest{Key: *r.LastRef, ConcludedAt: c.Format(time.DateOnly), Outcome: sqlval.Deref(r.LastOutcome)}
+	due := time.Date(c.Year(), c.Month(), c.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, d.Months, 0)
+	ds := due.Format(time.DateOnly)
+	left := int(due.Sub(today).Hours() / 24)
+	d.DueOn, d.DaysLeft = &ds, &left
+	switch {
+	case left < 0:
+		d.Status = DueOverdue
+	case left <= within:
+		d.Status = DueSoon
+	default:
+		d.Status = DueOK
+	}
+	return d
 }
 
 // Due elenca le applicazioni con un test scaduto, in scadenza entro within giorni o mai fatto, i più urgenti per primi.
@@ -288,9 +264,8 @@ func (s *Service) Book(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Bo
 	if err != nil {
 		return nil, err
 	}
-	var booked bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from ext_security_test where kind = $1 and $2::uuid = any(application_ids)
-		and stage in ('requested','preparing','planned','running'))`, in.Kind, app.id).Scan(&booked); err != nil {
+	booked, err := sectestsql.New(tx).AlreadyBooked(ctx, sectestsql.AlreadyBookedParams{Kind: in.Kind, ApplicationID: app.id})
+	if err != nil {
 		return nil, err
 	}
 	if booked {
@@ -335,11 +310,7 @@ func (s *Service) RunCadence(ctx context.Context, d *db.DB, interval time.Durati
 
 // CheckCadence controlla tutti i tenant che hanno una ripetizione configurata.
 func (s *Service) CheckCadence(ctx context.Context, d *db.DB) (CadenceReport, error) {
-	rows, err := d.Owner.Query(ctx, `select distinct tenant_id::text from sectest_cadence where months > 0`)
-	if err != nil {
-		return CadenceReport{}, err
-	}
-	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	tenants, err := sectestsql.New(d.Owner).CadenceTenants(ctx)
 	if err != nil {
 		return CadenceReport{}, err
 	}
@@ -372,12 +343,11 @@ func (s *Service) CheckCadenceTenant(ctx context.Context, tx pgx.Tx) (CadenceRep
 		if it.DueOn == nil || it.Booked != nil || (it.Status != DueOverdue && it.Status != DueSoon) {
 			continue
 		}
-		tag, err := tx.Exec(ctx, `insert into sectest_notices (tenant_id, application_element_id, kind, due_on) values (app_tenant(), $1, $2, $3) on conflict do nothing`,
-			it.Application.ID, it.Kind, *it.DueOn)
+		inserted, err := sectestsql.New(tx).RecordNotice(ctx, sectestsql.RecordNoticeParams{ApplicationID: it.Application.ID, Kind: it.Kind, DueOn: *it.DueOn})
 		if err != nil {
 			return rep, err
 		}
-		if tag.RowsAffected() == 0 {
+		if inserted == 0 {
 			continue
 		}
 		members, err := s.recipients(ctx, tx, it.Application.ID)
@@ -392,8 +362,8 @@ func (s *Service) CheckCadenceTenant(ctx context.Context, tx pgx.Tx) (CadenceRep
 		if it.Status == DueOverdue {
 			event = "sectest_overdue_" + it.Kind
 		}
-		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindVulnerability, ElementID: it.Application.ID, Members: members,
-			Payload: map[string]any{"event": event, "kind": it.Kind, "due": *it.DueOn}}); err != nil {
+		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindVulnerability, ElementID: it.Application.ID, Members: members},
+			cadenceNotice{Event: event, Kind: it.Kind, Due: *it.DueOn}); err != nil {
 			return rep, err
 		}
 		rep.Notices++
@@ -403,14 +373,12 @@ func (s *Service) CheckCadenceTenant(ctx context.Context, tx pgx.Tx) (CadenceRep
 
 // recipients: il referente del team proprietario dell'applicazione e chi fa sicurezza (devsecops.vuln).
 func (s *Service) recipients(ctx context.Context, tx pgx.Tx, appID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `
-		select t.manager_id::text from ext_application a join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-			where a.element_id = $1 and t.manager_id is not null
-		union
-		select m.id::text from members m where m.status = 'active' and exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and 'devsecops.vuln' = any(r.permissions) and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))`, appID)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return sectestsql.New(tx).NoticeRecipients(ctx, appID)
+}
+
+// cadenceNotice è il contenuto dell'avviso di scadenza al responsabile dell'applicazione.
+type cadenceNotice struct {
+	Event string `json:"event"`
+	Kind  string `json:"kind"`
+	Due   string `json:"due"`
 }

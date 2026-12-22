@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/docplan/internal/docplansql"
 )
 
 // Segnaposto della richiesta d'origine nei modelli dei documenti: {{richiesta.titolo}},
@@ -17,8 +18,7 @@ import (
 // alla prima richiesta d'origine del progetto, la più vecchia. Senza richiesta, o senza il dato,
 // il segnaposto resta vuoto (come quelli del progetto senza valore).
 func (s *Service) requestVars(ctx context.Context, tx pgx.Tx, projectID string, vars map[string]string) error {
-	var reqID string
-	err := tx.QueryRow(ctx, `select request_id::text from project_requests where project_id = $1 order by created_at, request_id limit 1`, projectID).Scan(&reqID)
+	reqID, err := docplansql.New(tx).FirstProjectRequest(ctx, projectID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}

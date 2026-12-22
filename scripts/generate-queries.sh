@@ -39,7 +39,12 @@ if [ "$#" -eq 0 ]; then
         reorgsql \
         programsql \
         setupsql \
-        portfoliosql
+        portfoliosql \
+        privacysql \
+        vendorsql \
+        sectestsql \
+        continuitysql \
+        docplansql
 fi
 # Verificare anche i file rimasti dopo la rimozione di una query. In modalità
 # di controllo si confronta il codice senza riscrivere il worktree.
@@ -80,6 +85,11 @@ for name do
         programsql) dir="internal/modules/programs/internal/$name" ;;
         setupsql) dir="internal/modules/setup/internal/$name" ;;
         portfoliosql) dir="internal/modules/portfolio/internal/$name" ;;
+        privacysql) dir="internal/modules/privacy/internal/$name" ;;
+        vendorsql) dir="internal/modules/suppliers/internal/$name" ;;
+        sectestsql) dir="internal/modules/sectest/internal/$name" ;;
+        continuitysql) dir="internal/modules/continuity/internal/$name" ;;
+        docplansql) dir="internal/modules/docplan/internal/$name" ;;
         approvalsql|policysql) dir="internal/engine/approval/internal/$name" ;;
         *) echo "$name" >&2; exit 1 ;;
     esac

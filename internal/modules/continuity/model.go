@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/continuity/internal/continuitysql"
 )
 
 // Il modello della continuità si carica tutto in poche query e si calcola in memoria: le
@@ -95,13 +97,6 @@ type model struct {
 	testByID map[string]*testN
 }
 
-// depAppEdgesSQL: archi «dependent dipende da dependency» fra applicazioni, secondo il verso del
-// tipo di relazione (come l'analisi d'impatto dell'architettura).
-const depAppEdgesSQL = `select distinct case when rt.impact_direction = 'reverse' then r.target_id else r.source_id end,
-	       case when rt.impact_direction = 'reverse' then r.source_id else r.target_id end
-	from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id
-	where rt.ea_category = 'dependency' and rt.impact_direction <> 'none'`
-
 func loadModel(ctx context.Context, tx pgx.Tx, now time.Time) (*model, error) {
 	cfg, _, err := loadConfig(ctx, tx)
 	if err != nil {
@@ -109,205 +104,139 @@ func loadModel(ctx context.Context, tx pgx.Tx, now time.Time) (*model, error) {
 	}
 	m := &model{cfg: cfg, now: now, apps: map[string]*appN{}, caps: map[string]*capN{}, bias: map[string]*biaN{}, provs: map[string]*provN{},
 		deps: map[string][]string{}, provided: map[string][]string{}, plans: map[string][]planN{}, tests: map[string][]*testN{}, testByID: map[string]*testN{}}
-
-	// Applicazioni in vita (non dismesse).
-	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, a.owner_team_id::text, t.name, a.rto_minutes, a.rpo_minutes, a.supports_critical_function
-		from elements e join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id and et.key = $1
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
-		order by e.title`, AppType)
-	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
-		a := &appN{}
-		if err := rows.Scan(&a.ID, &a.Key, &a.Title, &a.TeamID, &a.Team, &a.RTO, &a.RPO, &a.Critical); err != nil {
-			rows.Close()
+	q := continuitysql.New(tx)
+	for _, load := range []func(context.Context, *continuitysql.Queries) error{m.loadApps, m.loadCaps, m.loadLinks, m.loadProviders, m.loadBIAs, m.loadPlans, m.loadTests} {
+		if err := load(ctx, q); err != nil {
 			return nil, err
 		}
+	}
+	return m, nil
+}
+
+// loadApps legge le applicazioni in vita (non dismesse).
+func (m *model) loadApps(ctx context.Context, q *continuitysql.Queries) error {
+	rows, err := q.ModelApplications(ctx, AppType)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		a := &appN{Ref: Ref{ID: r.ID, Key: r.Ref, Title: r.Title}, TeamID: r.OwnerTeamID, Team: r.TeamName, RTO: r.RtoMinutes, RPO: intOf(r.RpoMinutes),
+			Critical: r.SupportsCriticalFunction}
 		m.apps[a.ID] = a
 		m.appOrder = append(m.appOrder, a.ID)
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
+	return nil
+}
 
-	// Capability non dismesse.
-	rows, err = tx.Query(ctx, `select e.id::text, e.ref, e.title, c.code, e.parent_id::text
-		from elements e join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id and et.key = $1
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join ext_capability c on c.tenant_id = e.tenant_id and c.element_id = e.id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and coalesce(o.category, '') <> 'done'
-		order by coalesce(c.position, 0), e.title`, CapabilityType)
+// loadCaps legge le capability non dismesse.
+func (m *model) loadCaps(ctx context.Context, q *continuitysql.Queries) error {
+	rows, err := q.ModelCapabilities(ctx, CapabilityType)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	for rows.Next() {
-		c := &capN{}
-		if err := rows.Scan(&c.ID, &c.Key, &c.Title, &c.Code, &c.Parent); err != nil {
-			rows.Close()
-			return nil, err
-		}
+	for _, r := range rows {
+		c := &capN{Ref: Ref{ID: r.ID, Key: r.Ref, Title: r.Title}, Code: r.Code, Parent: r.ParentID}
 		m.caps[c.ID] = c
 		m.capOrder = append(m.capOrder, c.ID)
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
+	return nil
+}
 
-	// Applicazione → capability (supports).
-	rows, err = tx.Query(ctx, `select r.source_id::text, r.target_id::text from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $1`, RelSupports)
+// loadLinks legge le relazioni: applicazione → capability, dipendenze dirette e fornitori.
+func (m *model) loadLinks(ctx context.Context, q *continuitysql.Queries) error {
+	supports, err := q.ModelRelations(ctx, RelSupports)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	var a, b string
-	if _, err := pgx.ForEachRow(rows, []any{&a, &b}, func() error {
-		if app, ok := m.apps[a]; ok {
-			if _, ok := m.caps[b]; ok {
-				app.Caps = append(app.Caps, b)
+	for _, r := range supports {
+		if app, ok := m.apps[r.SourceID]; ok {
+			if _, ok := m.caps[r.TargetID]; ok {
+				app.Caps = append(app.Caps, r.TargetID)
 			}
 		}
-		return nil
-	}); err != nil {
-		return nil, err
 	}
-
-	// Dipendenze dirette fra applicazioni.
-	rows, err = tx.Query(ctx, depAppEdgesSQL)
+	edges, err := q.ModelDependencyEdges(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if _, err := pgx.ForEachRow(rows, []any{&a, &b}, func() error {
-		if _, ok := m.apps[a]; ok && a != b {
-			if _, ok := m.apps[b]; ok {
-				m.deps[a] = append(m.deps[a], b)
+	for _, e := range edges {
+		if _, ok := m.apps[e.Dependent]; ok && e.Dependent != e.Dependency {
+			if _, ok := m.apps[e.Dependency]; ok {
+				m.deps[e.Dependent] = append(m.deps[e.Dependent], e.Dependency)
 			}
 		}
-		return nil
-	}); err != nil {
-		return nil, err
 	}
+	return nil
+}
 
-	// Fornitori collegati e impegno peggiore fra i contratti attivi.
-	rows, err = tx.Query(ctx, `select p.id::text, p.ref, p.title,
-			(select max(c.rto_minutes) from ict_contracts c where c.provider_element_id = p.id and (c.end_date is null or c.end_date >= $2::date)),
-			(select max(c.rpo_minutes) from ict_contracts c where c.provider_element_id = p.id and (c.end_date is null or c.end_date >= $2::date))
-		from elements p join element_types et on et.tenant_id = p.tenant_id and et.id = p.type_id and et.key = $1
-		join spaces s on s.tenant_id = p.tenant_id and s.id = p.space_id
-		where p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) and not p.is_draft`, ProviderType, today(now))
+// loadProviders legge i fornitori con l'impegno peggiore fra i contratti attivi e i loro legami con le applicazioni.
+func (m *model) loadProviders(ctx context.Context, q *continuitysql.Queries) error {
+	rows, err := q.ModelProviders(ctx, continuitysql.ModelProvidersParams{TypeKey: ProviderType, Today: today(m.now)})
 	if err != nil {
-		return nil, err
+		return err
 	}
-	for rows.Next() {
-		p := &provN{}
-		if err := rows.Scan(&p.ID, &p.Key, &p.Title, &p.RTO, &p.RPO); err != nil {
-			rows.Close()
-			return nil, err
-		}
+	for _, r := range rows {
+		p := &provN{Ref: Ref{ID: r.ID, Key: r.Ref, Title: r.Title}, RTO: intOf(r.RtoMinutes), RPO: intOf(r.RpoMinutes)}
 		m.provs[p.ID] = p
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	rows, err = tx.Query(ctx, `select r.source_id::text, r.target_id::text from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $1`, RelProvided)
+	provided, err := q.ModelRelations(ctx, RelProvided)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if _, err := pgx.ForEachRow(rows, []any{&a, &b}, func() error {
-		if _, ok := m.apps[a]; ok {
-			if _, ok := m.provs[b]; ok {
-				m.provided[a] = append(m.provided[a], b)
+	for _, r := range provided {
+		if _, ok := m.apps[r.SourceID]; ok {
+			if _, ok := m.provs[r.TargetID]; ok {
+				m.provided[r.SourceID] = append(m.provided[r.SourceID], r.TargetID)
 			}
 		}
-		return nil
-	}); err != nil {
-		return nil, err
 	}
+	return nil
+}
 
-	// BIA (con l'ultima versione approvata).
-	rows, err = tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''), x.capability_id::text,
-			x.critical, x.mtpd_minutes, x.rto_minutes, x.rpo_minutes, e.created_at,
-			v.version, v.approved_at, (select m.display_name from members m where m.tenant_id = v.tenant_id and m.id = v.approved_by),
-			v.critical, v.mtpd_minutes, v.rto_minutes, v.rpo_minutes
-		from ext_bia x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join lateral (select * from bia_versions bv where bv.tenant_id = x.tenant_id and bv.bia_id = x.element_id order by bv.version desc limit 1) v on true
-		where coalesce(o.category, '') <> 'cancelled'
-		order by e.created_at`)
+// loadBIAs legge le BIA con l'ultima versione approvata.
+func (m *model) loadBIAs(ctx context.Context, q *continuitysql.Queries) error {
+	rows, err := q.ModelBIAs(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	for rows.Next() {
-		bn := &biaN{}
-		var ver *int
-		var at *time.Time
-		var by *string
-		var crit *bool
-		var mt, rt, rp *int
-		if err := rows.Scan(&bn.ID, &bn.Key, &bn.Title, &bn.State, &bn.StateCat, &bn.CapID, &bn.Critical, &bn.MTPD, &bn.RTO, &bn.RPO, &bn.CreatedAt,
-			&ver, &at, &by, &crit, &mt, &rt, &rp); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		if ver != nil {
-			bn.Approved = &approvedV{Version: *ver, At: *at, By: by, Critical: crit != nil && *crit, MTPD: mt, RTO: rt, RPO: rp}
+	for _, r := range rows {
+		bn := &biaN{Ref: Ref{ID: r.ID, Key: r.Ref, Title: r.Title}, State: r.State, StateCat: r.StateCategory, CapID: r.CapabilityID, Critical: r.Critical,
+			MTPD: intOf(r.MtpdMinutes), RTO: intOf(r.RtoMinutes), RPO: intOf(r.RpoMinutes), CreatedAt: r.CreatedAt}
+		if r.ApprovedVersion != nil {
+			bn.Approved = &approvedV{Version: int(*r.ApprovedVersion), At: *r.ApprovedAt, By: r.ApprovedBy, Critical: r.ApprovedCritical != nil && *r.ApprovedCritical,
+				MTPD: intOf(r.ApprovedMtpd), RTO: intOf(r.ApprovedRto), RPO: intOf(r.ApprovedRpo)}
 		}
 		m.bias[bn.CapID] = bn // l'ordine per data lascia la più recente
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
+	return nil
+}
 
-	// Piani di continuità.
-	rows, err = tx.Query(ctx, `select pg.id::text, pg.ref, pg.title, r.target_id::text, kp.approved_version
-		from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $1
-		join elements pg on pg.tenant_id = r.tenant_id and pg.id = r.source_id and pg.deleted_at is null and (pg.confidential_root_id is null or conf_viewer_ok(pg.confidential_root_id))
-		join spaces s on s.tenant_id = pg.tenant_id and s.id = pg.space_id
-		left join kb_pages kp on kp.tenant_id = pg.tenant_id and kp.element_id = pg.id
-		order by pg.title`, RelPlanFor)
+// loadPlans legge i piani di continuità.
+func (m *model) loadPlans(ctx context.Context, q *continuitysql.Queries) error {
+	rows, err := q.ModelPlans(ctx, RelPlanFor)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	var p planN
-	if _, err := pgx.ForEachRow(rows, []any{&p.Page.ID, &p.Page.Key, &p.Page.Title, &p.Target, &p.ApprovedVersion}, func() error {
+	for _, r := range rows {
+		p := planN{Page: Ref{ID: r.ID, Key: r.Ref, Title: r.Title}, Target: r.TargetID, ApprovedVersion: intOf(r.ApprovedVersion)}
 		m.plans[p.Target] = append(m.plans[p.Target], p)
-		return nil
-	}); err != nil {
-		return nil, err
 	}
+	return nil
+}
 
-	// Test di resilienza.
-	rows, err = tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''), x.test_type, x.subject_id::text,
-			x.planned_on, x.executed_on, x.outcome, x.rto_measured_minutes, x.rpo_measured_minutes
-		from ext_resilience_test x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		order by coalesce(x.executed_on, x.planned_on) desc nulls last, e.created_at desc`)
+// loadTests legge i test di resilienza, dal più recente.
+func (m *model) loadTests(ctx context.Context, q *continuitysql.Queries) error {
+	rows, err := q.ModelTests(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	for rows.Next() {
-		t := &testN{}
-		if err := rows.Scan(&t.ID, &t.Key, &t.Title, &t.State, &t.StateCat, &t.Type, &t.Subject, &t.Planned, &t.Executed, &t.Outcome, &t.RTOm, &t.RPOm); err != nil {
-			rows.Close()
-			return nil, err
-		}
+	for _, r := range rows {
+		t := &testN{Ref: Ref{ID: r.ID, Key: r.Ref, Title: r.Title}, State: r.State, StateCat: r.StateCategory, Type: r.TestType, Subject: r.SubjectID,
+			Planned: r.PlannedOn, Executed: r.ExecutedOn, Outcome: r.Outcome, RTOm: intOf(r.RtoMeasuredMinutes), RPOm: intOf(r.RpoMeasuredMinutes)}
 		m.tests[t.Subject] = append(m.tests[t.Subject], t)
 		m.testByID[t.ID] = t
 	}
-	rows.Close()
-	return m, rows.Err()
+	return nil
 }
 
 // ancestors restituisce la capability e quelle che la contengono (senza cicli).

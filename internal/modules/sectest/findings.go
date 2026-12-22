@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
+	"regia/internal/modules/sectest/internal/sectestsql"
 	"regia/internal/platform/audit"
 )
 
@@ -48,22 +49,21 @@ func (s *Service) AddFindings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	var kind, stage string
-	var ext *string
-	var apps []string
-	if err := tx.QueryRow(ctx, `select kind, stage, external_ref, application_ids::text[] from ext_security_test where element_id = $1 for update`, el.ID).
-		Scan(&kind, &stage, &ext, &apps); err != nil {
+	q := sectestsql.New(tx)
+	test, err := q.TestForFindings(ctx, el.ID)
+	if err != nil {
 		return nil, err
 	}
-	if stage == StageCancelled {
+	kind, apps := test.Kind, test.ApplicationIds
+	if test.Stage == StageCancelled {
 		return nil, engine.InvalidCode("validation.sectest.locked", "stage", "il test è annullato: riaprilo per modificarlo")
 	}
 	prefix := el.Key
-	if ext != nil && *ext != "" {
-		prefix = *ext
+	if test.ExternalRef != nil && *test.ExternalRef != "" {
+		prefix = *test.ExternalRef
 	}
-	var n int
-	if err := tx.QueryRow(ctx, `select count(*) from findings where security_test_element_id = $1`, el.ID).Scan(&n); err != nil {
+	n, err := q.CountTestFindings(ctx, el.ID)
+	if err != nil {
 		return nil, err
 	}
 	inputs := make([]devsecops.ManualFindingInput, 0, len(list))
@@ -100,7 +100,7 @@ func (s *Service) AddFindings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		reference := strings.TrimSpace(f.Reference)
 		if reference == "" {
-			reference = fmt.Sprintf("%s-F%02d", prefix, n+i+1)
+			reference = fmt.Sprintf("%s-F%02d", prefix, int(n)+i+1)
 		}
 		inputs = append(inputs, devsecops.ManualFindingInput{Application: app, Kind: kind, Title: f.Title, Severity: f.Severity, Reference: reference,
 			Description: f.Description, Reporter: s.provider(ctx, tx, el.ID), URL: f.URL, SecurityTestID: el.ID, RequirementIDs: reqIDs})
@@ -109,11 +109,11 @@ func (s *Service) AddFindings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "security_test", "findings", map[string]any{"count": len(ids)}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "security_test", "findings", findingsActivity{Count: len(ids)}, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "sectest.findings", EntityType: TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"count": len(ids), "findings": ids}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "sectest.findings", EntityType: TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, findingsAudit{Count: len(ids), Findings: ids}); err != nil {
 		return nil, err
 	}
 	all, err := s.findingsOf(ctx, tx, el.ID)
@@ -123,10 +123,19 @@ func (s *Service) AddFindings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return &FindingsResult{Created: len(ids), Findings: all}, nil
 }
 
+// findingsActivity e findingsAudit sono i dati mostrati sul test e registrati quando si aggiungono rilievi.
+type findingsActivity struct {
+	Count int `json:"count"`
+}
+
+type findingsAudit struct {
+	Count    int      `json:"count"`
+	Findings []string `json:"findings"`
+}
+
 // provider è la società che ha eseguito il test (il «segnalatore» dei rilievi).
 func (s *Service) provider(ctx context.Context, tx pgx.Tx, testID string) string {
-	var p string
-	_ = tx.QueryRow(ctx, `select provider from ext_security_test where element_id = $1`, testID).Scan(&p)
+	p, _ := sectestsql.New(tx).TestProvider(ctx, testID)
 	return p
 }
 

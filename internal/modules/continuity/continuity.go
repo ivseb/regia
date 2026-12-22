@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/continuity/internal/continuitysql"
 	"regia/internal/modules/grc"
 	"regia/internal/platform/rbac"
 )
@@ -103,9 +104,7 @@ func canRead(a engine.Actor) bool { return a.Has(rbac.ElementRead) }
 
 // isReady dice se il modulo è stato preparato nel tenant (tipi e configurazione).
 func isReady(ctx context.Context, tx pgx.Tx) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from element_types where key = $1) and exists (select 1 from continuity_settings)`, BIAType).Scan(&ok)
-	return ok, err
+	return continuitysql.New(tx).Ready(ctx, BIAType)
 }
 
 func requireReady(ctx context.Context, tx pgx.Tx) error {

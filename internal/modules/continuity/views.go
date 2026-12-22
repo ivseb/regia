@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/continuity/internal/continuitysql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -141,8 +142,14 @@ type BIARow struct {
 	CriticalApplications int       `json:"critical_applications"`
 }
 
+// BIAListView è l'elenco delle capability con la BIA e le azioni permesse.
+type BIAListView struct {
+	Items []BIARow `json:"items"`
+	Can   Can      `json:"can"`
+}
+
 // BIAList elenca le capability, in albero, con la BIA.
-func (s *Service) BIAList(ctx context.Context, tx pgx.Tx, actor engine.Actor) (map[string]any, error) {
+func (s *Service) BIAList(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*BIAListView, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
 	}
@@ -188,7 +195,7 @@ func (s *Service) BIAList(ctx context.Context, tx pgx.Tx, actor engine.Actor) (m
 	for _, id := range roots {
 		walk(id, 0)
 	}
-	return map[string]any{"items": rows, "can": can(actor)}, nil
+	return &BIAListView{Items: rows, Can: can(actor)}, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -361,8 +368,14 @@ type GraphEdge struct {
 	Incoherent bool   `json:"incoherent"`
 }
 
+// GraphView sono i nodi (per id) e gli archi del livello «Continuità».
+type GraphView struct {
+	Nodes map[string]GraphNode `json:"nodes"`
+	Edges []GraphEdge          `json:"edges"`
+}
+
 // Graph sono i dati del livello «Continuità» della mappa.
-func (s *Service) Graph(ctx context.Context, tx pgx.Tx, actor engine.Actor) (map[string]any, error) {
+func (s *Service) Graph(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*GraphView, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
 	}
@@ -393,7 +406,7 @@ func (s *Service) Graph(ctx context.Context, tx pgx.Tx, actor engine.Actor) (map
 			nodes[id] = GraphNode{RTORequired: bn.Approved.RTO, Critical: bn.Approved.Critical}
 		}
 	}
-	return map[string]any{"nodes": nodes, "edges": edges}, nil
+	return &GraphView{Nodes: nodes, Edges: edges}, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -458,6 +471,11 @@ func (s *Service) Plans(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]P
 	return s.plansFor(ctx, tx, actor, m, ids)
 }
 
+// planAudit è il dato registrato quando un piano viene collegato o scollegato.
+type planAudit struct {
+	Target string `json:"target"`
+}
+
 // PlanInput collega una pagina come piano di continuità.
 type PlanInput struct {
 	Page   string `json:"page"`
@@ -488,13 +506,12 @@ func (s *Service) LinkPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
-		select app_tenant(), $1, rt.id, $3, $4, $5 from relation_types rt where rt.key = $2
-		on conflict do nothing`, db.NewID(), RelPlanFor, pg.ID, t.ID, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := continuitysql.New(tx).LinkPlan(ctx, continuitysql.LinkPlanParams{ID: db.NewID(), RelationKey: RelPlanFor, PageID: pg.ID, TargetID: t.ID,
+		CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "continuity.plan.link", EntityType: PageType, EntityID: pg.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"target": t.Key}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "continuity.plan.link", EntityType: PageType, EntityID: pg.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, planAudit{Target: t.Key}); err != nil {
 		return nil, err
 	}
 	m, err := loadModel(ctx, tx, s.Now())
@@ -518,10 +535,9 @@ func (s *Service) UnlinkPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `delete from relations r using relation_types rt where rt.tenant_id = r.tenant_id and rt.id = r.type_id
-		and rt.key = $1 and r.source_id = $2 and r.target_id = $3`, RelPlanFor, pg.ID, t.ID); err != nil {
+	if err := continuitysql.New(tx).UnlinkPlan(ctx, continuitysql.UnlinkPlanParams{RelationKey: RelPlanFor, PageID: pg.ID, TargetID: t.ID}); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "continuity.plan.unlink", EntityType: PageType, EntityID: pg.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"target": t.Key}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "continuity.plan.unlink", EntityType: PageType, EntityID: pg.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, planAudit{Target: t.Key})
 }

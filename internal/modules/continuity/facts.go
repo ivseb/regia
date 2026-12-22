@@ -2,10 +2,12 @@ package continuity
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/continuity/internal/continuitysql"
 )
 
 // Fatti per le condizioni di processi, regole e automazioni. Si calcolano solo se il modulo è
@@ -66,38 +68,32 @@ func (s *Service) capabilityFacts(ctx context.Context, tx pgx.Tx, el *engine.Ele
 }
 
 func (s *Service) biaFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	var crit *bool
-	var mtpd, rto, rpo *int
-	err := tx.QueryRow(ctx, `select critical, mtpd_minutes, rto_minutes, rpo_minutes from ext_bia where element_id = $1`, el.ID).Scan(&crit, &mtpd, &rto, &rpo)
+	r, err := continuitysql.New(tx).BIAFacts(ctx, el.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
 	if err != nil {
-		if err == pgx.ErrNoRows {
-			return nil
-		}
 		return err
 	}
-	f.Set("critical", crit)
-	setInt(f, "mtpd_minutes", mtpd)
-	setInt(f, "rto_minutes", rto)
-	setInt(f, "rpo_minutes", rpo)
+	f.Set("critical", r.Critical)
+	setInt(f, "mtpd_minutes", intOf(r.MtpdMinutes))
+	setInt(f, "rto_minutes", intOf(r.RtoMinutes))
+	setInt(f, "rpo_minutes", intOf(r.RpoMinutes))
 	return nil
 }
 
 func (s *Service) testFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	var typ string
-	var outcome *string
-	var rto, rpo *int
-	err := tx.QueryRow(ctx, `select test_type, outcome, rto_measured_minutes, rpo_measured_minutes from ext_resilience_test where element_id = $1`, el.ID).
-		Scan(&typ, &outcome, &rto, &rpo)
+	r, err := continuitysql.New(tx).TestFacts(ctx, el.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
 	if err != nil {
-		if err == pgx.ErrNoRows {
-			return nil
-		}
 		return err
 	}
-	f.Set("test_type", typ)
-	f.Set("outcome", outcome)
-	setInt(f, "measured_rto_minutes", rto)
-	setInt(f, "measured_rpo_minutes", rpo)
+	f.Set("test_type", r.TestType)
+	f.Set("outcome", r.Outcome)
+	setInt(f, "measured_rto_minutes", intOf(r.RtoMeasuredMinutes))
+	setInt(f, "measured_rpo_minutes", intOf(r.RpoMeasuredMinutes))
 	return nil
 }
 

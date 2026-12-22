@@ -86,6 +86,7 @@ linters:
             - "!${base-path}/internal/modules/sectest/*.go"
             - "!${base-path}/internal/modules/sendback/*.go"
             - "!${base-path}/internal/modules/setup/*.go"
+            - "!${base-path}/internal/modules/suppliers/*.go"
             - "!${base-path}/internal/modules/testmgmt/*.go"
             - "!${base-path}/internal/modules/todo/*.go"
             - "!${base-path}/internal/modules/work/*.go"
@@ -119,6 +120,7 @@ linters:
           allow:
             - regia/internal/modules/grc$ # Le prove di continuità alimentano le evidenze automatiche dei controlli.
             - regia/internal/modules/problems$ # Il registro dei problemi deve riconoscere i rilievi delle prove di continuità.
+            - regia/internal/modules/continuity/internal/continuitysql$ # BIA, test di resilienza, configurazione e piani di continuità.
         demand:
           list-mode: lax
           files: ["${base-path}/internal/modules/demand/*.go"]
@@ -203,6 +205,7 @@ linters:
           allow:
             - regia/internal/modules/knowledge$ # Il piano crea e sincronizza le pagine e ne rispetta versioni e blocchi di modifica.
             - regia/internal/modules/projects$ # Il piano collega i documenti ai prodotti attesi dal progetto e segnala le mancanze.
+            - regia/internal/modules/docplan/internal/docplansql$ # Righe, versioni e documenti richiesti del piano documentale.
         finance:
           list-mode: lax
           files: ["${base-path}/internal/modules/finance/*.go"]
@@ -242,6 +245,7 @@ linters:
           deny: *moduleImports
           allow:
             - regia/internal/modules/architecture$ # La valutazione individua le applicazioni che trattano dati personali.
+            - regia/internal/modules/privacy/internal/privacysql$ # Registro dei trattamenti, DPIA, violazioni e flussi di dati.
         problems:
           list-mode: lax
           files: ["${base-path}/internal/modules/problems/*.go"]
@@ -313,6 +317,7 @@ linters:
             - regia/internal/modules/deadlines$ # Il calendario comune mostra i test di sicurezza in scadenza.
             - regia/internal/modules/devsecops$ # I rilievi manuali dei test entrano nel registro delle vulnerabilità.
             - regia/internal/modules/requirements$ # La registrazione dei test di sicurezza riceve il servizio dei requisiti.
+            - regia/internal/modules/sectest/internal/sectestsql$ # Test di sicurezza, lista di controllo, rilievi e ripetizione periodica.
         sendback:
           list-mode: lax
           files: ["${base-path}/internal/modules/sendback/*.go"]
@@ -403,6 +408,12 @@ linters:
           deny: *moduleImports
           allow:
             - regia/internal/modules/setup/internal/setupsql$ # Modelli di avvio, guida, incarichi e controlli della prova.
+        suppliers:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/suppliers/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/suppliers/internal/vendorsql$ # Fornitori, affidamenti, incarichi di collaudo e lavoro del portale.
     staticcheck:
       # Le correzioni suggerite (QF) e le regole di stile sui messaggi d'errore in inglese non si applicano:
       # i messaggi sono in italiano e spesso finiscono con un punto.

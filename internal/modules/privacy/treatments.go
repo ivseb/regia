@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/privacy/internal/privacysql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -84,34 +85,29 @@ type TreatmentInput struct {
 	Applications      []string `json:"applications"`
 }
 
-const selectTreatment = `
-	select t.id::text, t.name, t.purpose, coalesce(t.legal_basis, ''), t.legal_basis_note, t.data_subjects, t.data_categories,
-	       t.special_categories, t.large_scale, t.profiling, t.high_risk, t.recipients, t.transfers_extra_eu, t.transfer_details,
-	       t.retention, t.owner_id::text, m.display_name, t.status, t.updated_at,
-	       d.id::text, d.status
-	from privacy_treatments t
-	left join members m on m.tenant_id = t.tenant_id and m.id = t.owner_id
-	left join privacy_dpias d on d.tenant_id = t.tenant_id and d.treatment_id = t.id`
-
-func scanTreatments(rows pgx.Rows) ([]Treatment, error) {
-	defer rows.Close()
-	out := []Treatment{}
-	for rows.Next() {
-		var t Treatment
-		var did, dst *string
-		if err := rows.Scan(&t.ID, &t.Name, &t.Purpose, &t.LegalBasis, &t.LegalBasisNote, &t.DataSubjects, &t.DataCategories,
-			&t.SpecialCategories, &t.LargeScale, &t.Profiling, &t.HighRisk, &t.Recipients, &t.TransfersExtraEU, &t.TransferDetails,
-			&t.Retention, &t.OwnerID, &t.Owner, &t.Status, &t.UpdatedAt, &did, &dst); err != nil {
-			return nil, err
-		}
-		if did != nil {
-			t.DPIA = &DPIAStub{ID: *did, Status: *dst}
-		}
-		t.Applications = []AppRef{}
-		t.DPIARequired = t.SpecialCategories || t.LargeScale || t.Profiling || t.HighRisk
-		out = append(out, t)
+// treatmentOf converte la riga del registro; le segnalazioni e le applicazioni le aggiunge fill.
+func treatmentOf(r privacysql.ListTreatmentsRow) Treatment {
+	t := Treatment{ID: r.ID, Name: r.Name, Purpose: r.Purpose, LegalBasis: r.LegalBasis, LegalBasisNote: r.LegalBasisNote,
+		DataSubjects: r.DataSubjects, DataCategories: r.DataCategories, SpecialCategories: r.SpecialCategories, LargeScale: r.LargeScale,
+		Profiling: r.Profiling, HighRisk: r.HighRisk, Recipients: r.Recipients, TransfersExtraEU: r.TransfersExtraEu, TransferDetails: r.TransferDetails,
+		Retention: r.Retention, OwnerID: r.OwnerID, Owner: r.Owner, Status: r.Status, UpdatedAt: r.UpdatedAt, Applications: []AppRef{}}
+	if r.DpiaID != nil {
+		t.DPIA = &DPIAStub{ID: *r.DpiaID, Status: *r.DpiaStatus}
 	}
-	return out, rows.Err()
+	t.DPIARequired = t.SpecialCategories || t.LargeScale || t.Profiling || t.HighRisk
+	return t
+}
+
+func listTreatments(ctx context.Context, tx pgx.Tx, id *string, archived bool) ([]Treatment, error) {
+	rows, err := privacysql.New(tx).ListTreatments(ctx, privacysql.ListTreatmentsParams{ID: id, Archived: archived})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Treatment, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, treatmentOf(r))
+	}
+	return out, nil
 }
 
 // fill aggiunge le applicazioni e le segnalazioni a una lista di trattamenti (una sola query per le applicazioni).
@@ -124,28 +120,14 @@ func fill(ctx context.Context, tx pgx.Tx, list []Treatment) error {
 	for i, t := range list {
 		idx[t.ID], ids[i] = i, t.ID
 	}
-	rows, err := tx.Query(ctx, `select ta.treatment_id::text, e.id::text, coalesce(e.ref, ''), e.title, coalesce(a.data_classification, '')
-		from privacy_treatment_apps ta
-		join elements e on e.tenant_id = ta.tenant_id and e.id = ta.application_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		where ta.treatment_id = any($1::uuid[]) order by e.title`, ids)
+	rows, err := privacysql.New(tx).TreatmentApplications(ctx, ids)
 	if err != nil {
 		return err
 	}
-	for rows.Next() {
-		var tid string
-		var a AppRef
-		if err := rows.Scan(&tid, &a.ID, &a.Key, &a.Name, &a.Classification); err != nil {
-			rows.Close()
-			return err
-		}
+	for _, r := range rows {
+		a := AppRef{ID: r.ID, Key: r.Ref, Name: r.Title, Classification: r.Classification}
 		a.Personal, a.Credentials, a.Financial = dataKinds(a.Classification)
-		list[idx[tid]].Applications = append(list[idx[tid]].Applications, a)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
+		list[idx[r.TreatmentID]].Applications = append(list[idx[r.TreatmentID]].Applications, a)
 	}
 	for i := range list {
 		t := &list[i]
@@ -171,11 +153,7 @@ func (s *Service) Treatments(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, selectTreatment+` where ($1 or t.status = 'active') order by lower(t.name)`, archived)
-	if err != nil {
-		return nil, err
-	}
-	list, err := scanTreatments(rows)
+	list, err := listTreatments(ctx, tx, nil, archived)
 	if err != nil {
 		return nil, err
 	}
@@ -194,11 +172,7 @@ func loadTreatment(ctx context.Context, tx pgx.Tx, id string) (*Treatment, error
 	if !isUUID(id) {
 		return nil, engine.ErrNotFound
 	}
-	rows, err := tx.Query(ctx, selectTreatment+` where t.id = $1`, id)
-	if err != nil {
-		return nil, err
-	}
-	list, err := scanTreatments(rows)
+	list, err := listTreatments(ctx, tx, &id, true)
 	if err != nil {
 		return nil, err
 	}
@@ -251,11 +225,11 @@ func (in *TreatmentInput) validate(ctx context.Context, tx pgx.Tx) error {
 		return err
 	}
 	if in.OwnerID != "" {
-		var ok bool
 		if !isUUID(in.OwnerID) {
 			return engine.NotFound("owner_id", "member", "persona non trovata")
 		}
-		if err := tx.QueryRow(ctx, `select exists (select 1 from members where id = $1)`, in.OwnerID).Scan(&ok); err != nil {
+		ok, err := privacysql.New(tx).MemberExists(ctx, in.OwnerID)
+		if err != nil {
 			return err
 		}
 		if !ok {
@@ -279,27 +253,25 @@ func checkElements(ctx context.Context, tx pgx.Tx, field, what string, ids []str
 			return engine.NotFound(field, what, "elemento non trovato")
 		}
 	}
-	var n int
-	if err := tx.QueryRow(ctx, `select count(*) from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where e.id = any($1::uuid[]) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and t.key = $2`, ids, typeKey).Scan(&n); err != nil {
+	n, err := privacysql.New(tx).CountElementsOfType(ctx, privacysql.CountElementsOfTypeParams{Ids: ids, TypeKey: typeKey})
+	if err != nil {
 		return err
 	}
-	if n != len(ids) {
+	if n != int64(len(ids)) {
 		return engine.NotFound(field, what, "uno degli elementi indicati non esiste")
 	}
 	return nil
 }
 
 func setApps(ctx context.Context, tx pgx.Tx, id string, apps []string) error {
-	if _, err := tx.Exec(ctx, `delete from privacy_treatment_apps where treatment_id = $1`, id); err != nil {
+	q := privacysql.New(tx)
+	if err := q.ClearTreatmentApps(ctx, id); err != nil {
 		return err
 	}
 	if len(apps) == 0 {
 		return nil
 	}
-	_, err := tx.Exec(ctx, `insert into privacy_treatment_apps (tenant_id, treatment_id, application_id)
-		select app_tenant(), $1, a from unnest($2::uuid[]) a`, id, apps)
-	return err
+	return q.LinkTreatmentApps(ctx, privacysql.LinkTreatmentAppsParams{TreatmentID: id, Applications: apps})
 }
 
 func isDuplicate(err error) bool {
@@ -316,12 +288,11 @@ func (s *Service) CreateTreatment(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	id := db.NewID()
-	_, err := tx.Exec(ctx, `insert into privacy_treatments (tenant_id, id, name, purpose, legal_basis, legal_basis_note, data_subjects, data_categories,
-		special_categories, large_scale, profiling, high_risk, recipients, transfers_extra_eu, transfer_details, retention, owner_id, status, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
-		id, in.Name, in.Purpose, sqlval.Nullable(in.LegalBasis), in.LegalBasisNote, in.DataSubjects, in.DataCategories,
-		in.SpecialCategories, in.LargeScale, in.Profiling, in.HighRisk, in.Recipients, in.TransfersExtraEU, in.TransferDetails, in.Retention,
-		sqlval.Nullable(in.OwnerID), in.Status, sqlval.Nullable(actor.MemberID))
+	err := privacysql.New(tx).CreateTreatment(ctx, privacysql.CreateTreatmentParams{ID: id, Name: in.Name, Purpose: in.Purpose,
+		LegalBasis: sqlval.OptionalString(in.LegalBasis), LegalBasisNote: in.LegalBasisNote, DataSubjects: in.DataSubjects, DataCategories: in.DataCategories,
+		SpecialCategories: in.SpecialCategories, LargeScale: in.LargeScale, Profiling: in.Profiling, HighRisk: in.HighRisk, Recipients: in.Recipients,
+		TransfersExtraEu: in.TransfersExtraEU, TransferDetails: in.TransferDetails, Retention: in.Retention, OwnerID: sqlval.OptionalString(in.OwnerID),
+		Status: in.Status, CreatedBy: sqlval.OptionalString(actor.MemberID)})
 	if isDuplicate(err) {
 		return nil, engine.Duplicate("name", "esiste già un trattamento con questo nome")
 	}
@@ -331,7 +302,7 @@ func (s *Service) CreateTreatment(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err := setApps(ctx, tx, id, in.Applications); err != nil {
 		return nil, err
 	}
-	if err := auditEv(ctx, tx, actor, "privacy.treatment.create", "privacy_treatment", id, map[string]any{"name": in.Name}); err != nil {
+	if err := auditEv(ctx, tx, actor, "privacy.treatment.create", "privacy_treatment", id, treatmentAudit{Name: in.Name}); err != nil {
 		return nil, err
 	}
 	return loadTreatment(ctx, tx, id)
@@ -348,12 +319,11 @@ func (s *Service) UpdateTreatment(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err := in.validate(ctx, tx); err != nil {
 		return nil, err
 	}
-	_, err := tx.Exec(ctx, `update privacy_treatments set name = $2, purpose = $3, legal_basis = $4, legal_basis_note = $5, data_subjects = $6,
-		data_categories = $7, special_categories = $8, large_scale = $9, profiling = $10, high_risk = $11, recipients = $12,
-		transfers_extra_eu = $13, transfer_details = $14, retention = $15, owner_id = $16, status = $17, updated_at = now() where id = $1`,
-		id, in.Name, in.Purpose, sqlval.Nullable(in.LegalBasis), in.LegalBasisNote, in.DataSubjects, in.DataCategories,
-		in.SpecialCategories, in.LargeScale, in.Profiling, in.HighRisk, in.Recipients, in.TransfersExtraEU, in.TransferDetails, in.Retention,
-		sqlval.Nullable(in.OwnerID), in.Status)
+	err := privacysql.New(tx).UpdateTreatment(ctx, privacysql.UpdateTreatmentParams{ID: id, Name: in.Name, Purpose: in.Purpose,
+		LegalBasis: sqlval.OptionalString(in.LegalBasis), LegalBasisNote: in.LegalBasisNote, DataSubjects: in.DataSubjects, DataCategories: in.DataCategories,
+		SpecialCategories: in.SpecialCategories, LargeScale: in.LargeScale, Profiling: in.Profiling, HighRisk: in.HighRisk, Recipients: in.Recipients,
+		TransfersExtraEu: in.TransfersExtraEU, TransferDetails: in.TransferDetails, Retention: in.Retention, OwnerID: sqlval.OptionalString(in.OwnerID),
+		Status: in.Status})
 	if isDuplicate(err) {
 		return nil, engine.Duplicate("name", "esiste già un trattamento con questo nome")
 	}
@@ -363,7 +333,7 @@ func (s *Service) UpdateTreatment(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err := setApps(ctx, tx, id, in.Applications); err != nil {
 		return nil, err
 	}
-	if err := auditEv(ctx, tx, actor, "privacy.treatment.update", "privacy_treatment", id, map[string]any{"name": in.Name}); err != nil {
+	if err := auditEv(ctx, tx, actor, "privacy.treatment.update", "privacy_treatment", id, treatmentAudit{Name: in.Name}); err != nil {
 		return nil, err
 	}
 	return loadTreatment(ctx, tx, id)
@@ -377,14 +347,19 @@ func (s *Service) DeleteTreatment(ctx context.Context, tx pgx.Tx, actor engine.A
 	if !isUUID(id) {
 		return engine.ErrNotFound
 	}
-	tag, err := tx.Exec(ctx, `delete from privacy_treatments where id = $1`, id)
+	n, err := privacysql.New(tx).DeleteTreatment(ctx, id)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return engine.ErrNotFound
 	}
 	return auditEv(ctx, tx, actor, "privacy.treatment.delete", "privacy_treatment", id, nil)
+}
+
+// treatmentAudit è il dato registrato alla creazione e alla modifica di un trattamento.
+type treatmentAudit struct {
+	Name string `json:"name"`
 }
 
 var dpiaStatusIt = map[string]string{"draft": "bozza", "in_review": "in revisione", "approved": "approvata"}

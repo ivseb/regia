@@ -107,6 +107,11 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Modelli di change standard: definizione, finestra e revoca | [changemodelsql](../internal/modules/changemodel/internal/changemodelsql) |
 | Change: anagrafica, verifiche, perimetro e preparazione del tipo | [changemgmtsql](../internal/modules/change/internal/changemgmtsql) |
 | Discovery: aree di lavoro, fonti, note, incarichi e pubblicazioni | [discoverysql](../internal/modules/discovery/internal/discoverysql) |
+| Registro dei trattamenti, DPIA, violazioni e flussi di dati | [privacysql](../internal/modules/privacy/internal/privacysql) |
+| Fornitori, affidamenti, incarichi di collaudo e lavoro del portale | [vendorsql](../internal/modules/suppliers/internal/vendorsql) |
+| Test di sicurezza, lista di controllo, rilievi e ripetizione periodica | [sectestsql](../internal/modules/sectest/internal/sectestsql) |
+| BIA, test di resilienza, configurazione e piani di continuità | [continuitysql](../internal/modules/continuity/internal/continuitysql) |
+| Piano documentale: righe, versioni e documenti richiesti | [docplansql](../internal/modules/docplan/internal/docplansql) |
 | Persone, inviti e link, scadenze, accesso agli oggetti e simulazione | [membersql](../internal/platform/admin/internal/membersql) |
 | Ruoli, ruoli sugli oggetti, gruppi, MFA e separazione dei compiti | [rolesql](../internal/platform/admin/internal/rolesql) |
 | Identità aziendale, accesso OIDC, mappature dei gruppi e SCIM | [idpsql](../internal/platform/admin/internal/idpsql) |

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/continuity/internal/continuitysql"
 	"regia/internal/modules/problems"
 	"regia/internal/platform/i18n"
 )
@@ -109,18 +110,13 @@ func (s *Service) resolveFinding(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	var raw []byte
-	var subjID, subjType, subjTitle string
-	var team *string
-	if err := tx.QueryRow(ctx, `select x.findings, x.subject_id::text, st.key, se.title, a.owner_team_id::text
-		from ext_resilience_test x join elements se on se.tenant_id = x.tenant_id and se.id = x.subject_id
-		join element_types st on st.tenant_id = se.tenant_id and st.id = se.type_id
-		left join ext_application a on a.tenant_id = x.tenant_id and a.element_id = x.subject_id
-		where x.element_id = $1`, el.ID).Scan(&raw, &subjID, &subjType, &subjTitle, &team); err != nil {
+	subj, err := continuitysql.New(tx).FindingSubject(ctx, el.ID)
+	if err != nil {
 		return nil, err
 	}
+	subjID, subjType, subjTitle, team := subj.SubjectID, subj.SubjectType, subj.SubjectTitle, subj.OwnerTeamID
 	var texts []string
-	if err := json.Unmarshal(raw, &texts); err != nil {
+	if err := json.Unmarshal(subj.Findings, &texts); err != nil {
 		return nil, err
 	}
 	if idx >= len(texts) {

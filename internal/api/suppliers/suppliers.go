@@ -64,7 +64,7 @@ func (s *Server) listSuppliers(w http.ResponseWriter, r *http.Request, p *auth.P
 	}
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := suppliers.List(r.Context(), tx)
-		return map[string]any{"items": items}, err
+		return itemsResponse[suppliers.Row]{Items: items}, err
 	})
 }
 
@@ -108,7 +108,7 @@ func (s *Server) createSupplier(w http.ResponseWriter, r *http.Request, p *auth.
 			}
 			return nil, err
 		}
-		if err := s.supplierAudit(ctx, tx, r, p, "supplier.create", id, map[string]any{"name": name}); err != nil {
+		if err := s.supplierAudit(ctx, tx, r, p, "supplier.create", id, supplierCreateAudit{Name: name}); err != nil {
 			return nil, err
 		}
 		return suppliers.ByID(ctx, tx, id)
@@ -137,7 +137,7 @@ func (s *Server) getSupplier(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"supplier": sup, "people": people, "assignments": as}, nil
+		return supplierDetail{Supplier: sup, People: people, Assignments: as}, nil
 	})
 }
 
@@ -159,7 +159,8 @@ func (s *Server) updateSupplier(w http.ResponseWriter, r *http.Request, p *auth.
 		} else if err != nil {
 			return nil, err
 		}
-		payload := map[string]any{}
+		var payload supplierUpdateAudit
+		changed := false
 		if in.Name != nil {
 			name, err := cleanSupplierName(*in.Name)
 			if err != nil {
@@ -171,22 +172,22 @@ func (s *Server) updateSupplier(w http.ResponseWriter, r *http.Request, p *auth.
 				}
 				return nil, err
 			}
-			payload["name"] = name
+			payload.Name, changed = name, true
 		}
 		if in.Note != nil {
 			if err := suppliers.SetNote(ctx, tx, cur, clip.TrimmedRunes(*in.Note, 2000)); err != nil {
 				return nil, err
 			}
-			payload["note"] = true
+			payload.Note, changed = true, true
 		}
 		if in.Archived != nil {
 			// Archiviato, il fornitore perde subito il perimetro (perimeter_apps); gli affidamenti restano nella storia.
 			if err := suppliers.SetArchived(ctx, tx, cur, *in.Archived); err != nil {
 				return nil, err
 			}
-			payload["archived"] = *in.Archived
+			payload.Archived, changed = in.Archived, true
 		}
-		if len(payload) > 0 {
+		if changed {
 			if err := s.supplierAudit(ctx, tx, r, p, "supplier.update", cur, payload); err != nil {
 				return nil, err
 			}
@@ -241,8 +242,9 @@ func (s *Server) addSupplierMember(w http.ResponseWriter, r *http.Request, p *au
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"member_id": out.MemberID, "new_account": out.NewAccount,
-		"link": (&adminhttp.Server{State: s.State}).LinkView(out.Link), "emailed": (&adminhttp.Server{State: s.State}).MailLink(r.Context(), p, out.MemberID, strings.ToLower(strings.TrimSpace(in.Email)), out.Link)})
+	admins := &adminhttp.Server{State: s.State}
+	shared.WriteJSON(w, http.StatusCreated, memberAdded{MemberID: out.MemberID, NewAccount: out.NewAccount, Link: admins.LinkView(out.Link),
+		Emailed: admins.MailLink(r.Context(), p, out.MemberID, strings.ToLower(strings.TrimSpace(in.Email)), out.Link)})
 }
 
 func (s *Server) assignToSupplier(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -304,8 +306,8 @@ func (s *Server) assignToSupplier(w http.ResponseWriter, r *http.Request, p *aut
 		if err != nil {
 			return nil, err
 		}
-		if err := s.supplierAudit(ctx, tx, r, p, "supplier.assign", supplierID, map[string]any{
-			"assignment": id, "application": appID, "starts_on": st.Format(time.DateOnly), "ends_on": en.Format(time.DateOnly)}); err != nil {
+		if err := s.supplierAudit(ctx, tx, r, p, "supplier.assign", supplierID, supplierAssignAudit{
+			Assignment: id, Application: appID, StartsOn: st.Format(time.DateOnly), EndsOn: en.Format(time.DateOnly)}); err != nil {
 			return nil, err
 		}
 		as, err := suppliers.AssignmentByID(ctx, tx, id)
@@ -336,7 +338,7 @@ func (s *Server) revokeSupplierAssignment(w http.ResponseWriter, r *http.Request
 		if err != nil {
 			return nil, err
 		}
-		if err := s.supplierAudit(ctx, tx, r, p, "supplier.revoke", supplierID, map[string]any{"assignment": id, "application": appID}); err != nil {
+		if err := s.supplierAudit(ctx, tx, r, p, "supplier.revoke", supplierID, supplierRevokeAudit{Assignment: id, Application: appID}); err != nil {
 			return nil, err
 		}
 		as, err := suppliers.AssignmentByID(ctx, tx, id)
@@ -362,13 +364,13 @@ func (s *Server) listSupplierAssignments(w http.ResponseWriter, r *http.Request,
 		} else {
 			items, err = suppliers.ActiveAssignments(r.Context(), tx)
 		}
-		return map[string]any{"items": items, "can_manage": canManageSuppliers(p)}, err
+		return assignmentsResponse{Items: items, CanManage: canManageSuppliers(p)}, err
 	})
 }
 
-func (s *Server) supplierAudit(ctx context.Context, tx pgx.Tx, r *http.Request, p *auth.Principal, action, id string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "supplier", EntityID: id, Payload: payload,
-		ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: shared.ClientIP(r)})
+func (s *Server) supplierAudit(ctx context.Context, tx pgx.Tx, r *http.Request, p *auth.Principal, action, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "supplier", EntityID: id,
+		ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: shared.ClientIP(r)}, payload)
 }
 
 func (s *Server) supplierPortal(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -385,7 +387,7 @@ func (s *Server) supplierPortal(w http.ResponseWriter, r *http.Request, p *auth.
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"supplier": name, "applications": apps}, nil
+		return portalHome{Supplier: name, Applications: apps}, nil
 	})
 }
 

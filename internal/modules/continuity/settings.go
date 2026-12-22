@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/continuity/internal/continuitysql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/sqlval"
@@ -189,9 +190,7 @@ type SettingsView struct {
 // loadConfig legge la configurazione; senza riga (modulo non preparato) dà il pacchetto di
 // partenza con versione 0.
 func loadConfig(ctx context.Context, tx pgx.Tx) (*Config, int, error) {
-	var raw []byte
-	var version int
-	err := tx.QueryRow(ctx, `select config, version from continuity_settings`).Scan(&raw, &version)
+	row, err := continuitysql.New(tx).Settings(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		lang, _ := i18n.TenantLang(ctx, tx)
 		c := DefaultConfig(lang)
@@ -201,11 +200,11 @@ func loadConfig(ctx context.Context, tx pgx.Tx) (*Config, int, error) {
 		return nil, 0, err
 	}
 	var c Config
-	if err := json.Unmarshal(raw, &c); err != nil {
+	if err := json.Unmarshal(row.Config, &c); err != nil {
 		return nil, 0, err
 	}
 	sort.SliceStable(c.Horizons, func(a, b int) bool { return c.Horizons[a].Minutes < c.Horizons[b].Minutes })
-	return &c, version, nil
+	return &c, int(row.Version), nil
 }
 
 // Settings restituisce la configurazione.
@@ -222,10 +221,12 @@ func (s *Service) Settings(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 		return nil, err
 	}
 	out := &SettingsView{Ready: ready, Version: v, Config: *c, Can: can(actor)}
-	err = tx.QueryRow(ctx, `select (select m.display_name from members m where m.id = cs.updated_by), cs.updated_at from continuity_settings cs`).
-		Scan(&out.UpdatedBy, &out.UpdatedAt)
+	author, err := continuitysql.New(tx).SettingsAuthor(ctx)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
+	}
+	if err == nil {
+		out.UpdatedBy, out.UpdatedAt = author.UpdatedBy, &author.UpdatedAt
 	}
 	return out, nil
 }
@@ -247,11 +248,12 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := in.Config.validate(); err != nil {
 		return nil, err
 	}
-	var current int
-	if err := tx.QueryRow(ctx, `select version from continuity_settings for update`).Scan(&current); err != nil {
+	q := continuitysql.New(tx)
+	current, err := q.LockSettingsVersion(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if in.Version != current {
+	if in.Version != int(current) {
 		return nil, engine.ErrConflict // 409: la configurazione è cambiata, si ricarica
 	}
 	raw, err := json.Marshal(in.Config)
@@ -259,18 +261,22 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	next := current + 1
-	if _, err := tx.Exec(ctx, `update continuity_settings set config = $1, version = $2, updated_by = $3, updated_at = now()`, raw, next, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.UpdateSettings(ctx, continuitysql.UpdateSettingsParams{Config: raw, Version: next, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into continuity_settings_versions (tenant_id, version, config, created_by) values (app_tenant(), $1, $2, $3)`,
-		next, raw, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.InsertSettingsVersion(ctx, continuitysql.InsertSettingsVersionParams{Version: next, Config: raw, CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "continuity.settings.update", EntityType: "continuity_settings",
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"version": next}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "continuity.settings.update", EntityType: "continuity_settings",
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, settingsAudit{Version: int(next)}); err != nil {
 		return nil, err
 	}
 	return s.Settings(ctx, tx, actor)
+}
+
+// settingsAudit è il dato registrato al salvataggio della configurazione.
+type settingsAudit struct {
+	Version int `json:"version"`
 }
 
 // SettingsVersion è una voce dello storico.
@@ -286,24 +292,17 @@ func (s *Service) SettingsVersions(ctx context.Context, tx pgx.Tx, actor engine.
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, `select v.version, m.display_name, v.created_at, v.config from continuity_settings_versions v
-		left join members m on m.tenant_id = v.tenant_id and m.id = v.created_by order by v.version desc limit 100`)
+	rows, err := continuitysql.New(tx).SettingsVersions(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := []SettingsVersion{}
-	var raw []byte
-	var it SettingsVersion
-	if _, err := pgx.ForEachRow(rows, []any{&it.Version, &it.By, &it.At, &raw}, func() error {
+	out := make([]SettingsVersion, 0, len(rows))
+	for _, r := range rows {
 		var c Config
-		if err := json.Unmarshal(raw, &c); err != nil {
-			return err
+		if err := json.Unmarshal(r.Config, &c); err != nil {
+			return nil, err
 		}
-		it.Config = c
-		out = append(out, it)
-		return nil
-	}); err != nil {
-		return nil, err
+		out = append(out, SettingsVersion{Version: int(r.Version), By: r.CreatedBy, At: r.CreatedAt, Config: c})
 	}
 	return out, nil
 }

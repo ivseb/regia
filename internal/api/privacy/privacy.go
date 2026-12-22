@@ -23,14 +23,25 @@ func (s *Server) privacyHome(w http.ResponseWriter, r *http.Request, p *auth.Pri
 func (s *Server) privacyTreatments(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Privacy.Treatments(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("archived") == "1")
-		return map[string]any{"items": items, "legal_bases": legalBases()}, err
+		return treatmentsResponse{Items: items, LegalBases: legalBases()}, err
 	})
 }
 
-func legalBases() []map[string]string {
-	out := make([]map[string]string, 0, len(privacy.LegalBases))
+// treatmentsResponse è l'elenco dei trattamenti con le basi giuridiche tra cui scegliere.
+type treatmentsResponse struct {
+	Items      []privacy.Treatment `json:"items"`
+	LegalBases []legalBase         `json:"legal_bases"`
+}
+
+type legalBase struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+}
+
+func legalBases() []legalBase {
+	out := make([]legalBase, 0, len(privacy.LegalBases))
 	for _, b := range privacy.LegalBases {
-		out = append(out, map[string]string{"key": b.Key, "name": b.Name})
+		out = append(out, legalBase{Key: b.Key, Name: b.Name})
 	}
 	return out
 }
@@ -84,8 +95,13 @@ func (s *Server) privacyCSV(w http.ResponseWriter, r *http.Request, p *auth.Prin
 func (s *Server) privacyDPIAs(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Privacy.DPIAs(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return dpiasResponse{Items: items}, err
 	})
+}
+
+// dpiasResponse è l'elenco delle DPIA.
+type dpiasResponse struct {
+	Items []privacy.DPIAItem `json:"items"`
 }
 
 func (s *Server) privacyDPIA(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -124,8 +140,15 @@ func (s *Server) privacyBreaches(w http.ResponseWriter, r *http.Request, p *auth
 		}
 		// Chi apre gli incidenti: la Vista DPO lo nomina a chi non può segnalare da sé.
 		managers, err := privacy.IncidentManagers(r.Context(), tx)
-		return map[string]any{"items": items, "hours": privacy.BreachHours, "incident_managers": managers}, err
+		return breachesResponse{Items: items, Hours: privacy.BreachHours, IncidentManagers: managers}, err
 	})
+}
+
+// breachesResponse è l'elenco delle violazioni con le ore per notificarle e chi può aprire gli incidenti.
+type breachesResponse struct {
+	Items            []privacy.Breach `json:"items"`
+	Hours            int              `json:"hours"`
+	IncidentManagers []string         `json:"incident_managers"`
 }
 
 // reportBreachInput: l'incidente da aprire e, per la violazione, la nota e i trattamenti coinvolti.

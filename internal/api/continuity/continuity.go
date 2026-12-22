@@ -20,6 +20,11 @@ func (s *Server) ContinuityInit(o shared.Options) {
 	s.Continuity.UseGRC(s.GRC)
 }
 
+// itemsResponse avvolge un elenco nella chiave «items».
+type itemsResponse[T any] struct {
+	Items []T `json:"items"`
+}
+
 func (s *Server) continuityRoutes(mux *http.ServeMux) {
 	const base = "/api/v1/continuity"
 	mux.HandleFunc("GET "+base+"/settings", shared.InTenant(s.contSettings))
@@ -63,7 +68,7 @@ func (s *Server) contSaveSettings(w http.ResponseWriter, r *http.Request, p *aut
 func (s *Server) contSettingsVersions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Continuity.SettingsVersions(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsResponse[continuity.SettingsVersion]{Items: items}, err
 	})
 }
 
@@ -82,7 +87,7 @@ func (s *Server) contOverview(w http.ResponseWriter, r *http.Request, p *auth.Pr
 }
 
 func (s *Server) contBIAList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*continuity.BIAListView, error) {
 		return s.Continuity.BIAList(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
@@ -136,7 +141,7 @@ func (s *Server) contCapability(w http.ResponseWriter, r *http.Request, p *auth.
 }
 
 func (s *Server) contGraph(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*continuity.GraphView, error) {
 		return s.Continuity.Graph(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
@@ -144,7 +149,7 @@ func (s *Server) contGraph(w http.ResponseWriter, r *http.Request, p *auth.Princ
 func (s *Server) contPlans(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Continuity.Plans(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsResponse[continuity.PlanRef]{Items: items}, err
 	})
 }
 

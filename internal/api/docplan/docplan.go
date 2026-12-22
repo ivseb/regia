@@ -40,6 +40,18 @@ func (s *Server) plandocRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/plan-templates/{key}", shared.InTenant(s.savePlanTemplate))
 }
 
+// itemsResponse avvolge un elenco nella chiave «items».
+type itemsResponse[T any] struct {
+	Items []T `json:"items"`
+}
+
+// remindResponse è la scheda aggiornata dopo un sollecito, con l'esito: già sollecitato nelle ultime 24 ore e quanti avvisi sono partiti.
+type remindResponse struct {
+	View    *docplan.View `json:"view"`
+	Already bool          `json:"already"`
+	Sent    int           `json:"sent"`
+}
+
 func (s *Server) docPlanConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*docplan.Package, error) {
 		return s.DocumentPlan.Config(r.Context(), tx, shared.ActorOf(r, p))
@@ -47,9 +59,9 @@ func (s *Server) docPlanConfig(w http.ResponseWriter, r *http.Request, p *auth.P
 }
 
 func (s *Server) docPlanHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsResponse[docplan.Version], error) {
 		items, err := s.DocumentPlan.History(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsResponse[docplan.Version]{Items: items}, err
 	})
 }
 
@@ -120,16 +132,16 @@ func (s *Server) docPlanComplete(w http.ResponseWriter, r *http.Request, p *auth
 
 // docPlanRemind: «Sollecita» l'autore di un documento del piano; risponde con la scheda e se era già stato sollecitato.
 func (s *Server) docPlanRemind(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (remindResponse, error) {
 		v, already, sent, err := s.DocumentPlan.Remind(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
-		return map[string]any{"view": v, "already": already, "sent": sent}, err
+		return remindResponse{View: v, Already: already, Sent: sent}, err
 	})
 }
 
 func (s *Server) planTemplates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Projects.PlanTemplates(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsResponse[projects.PlanTemplate]{Items: items}, err
 	})
 }
 

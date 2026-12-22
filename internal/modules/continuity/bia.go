@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/continuity/internal/continuitysql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
@@ -221,43 +222,41 @@ func (s *Service) BIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref st
 		return nil, err
 	}
 	v := &BIAView{ID: el.ID, Key: el.Key, Title: el.Title, State: el.State, StateCategory: el.StateCategory, Config: *cfg, Versions: []BIAVersion{}, Applications: []BIAApp{}}
-	var raw []byte
-	err = tx.QueryRow(ctx, `select x.capability_id::text, c.ref, c.title, x.impacts, x.critical, x.critical_reason,
-			x.mtpd_minutes, x.rto_minutes, x.rpo_minutes, x.notes, x.settings_version
-		from ext_bia x join elements c on c.tenant_id = x.tenant_id and c.id = x.capability_id
-		join spaces s on s.tenant_id = c.tenant_id and s.id = c.space_id where x.element_id = $1`, el.ID).
-		Scan(&v.Capability.ID, &v.Capability.Key, &v.Capability.Title, &raw, &v.Critical, &v.CriticalReason, &v.MTPD, &v.RTO, &v.RPO, &v.Notes, &v.SettingsVersion)
+	q := continuitysql.New(tx)
+	d, err := q.BIADetail(ctx, el.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.NotFound("ref", "", "BIA %q senza dati", ref)
 	}
 	if err != nil {
 		return nil, err
 	}
-	if err := json.Unmarshal(raw, &v.Impacts); err != nil {
+	v.Capability = Ref{ID: d.CapabilityID, Key: d.Ref, Title: d.Title}
+	v.Critical, v.CriticalReason, v.MTPD, v.RTO, v.RPO = d.Critical, d.CriticalReason, intOf(d.MtpdMinutes), intOf(d.RtoMinutes), intOf(d.RpoMinutes)
+	v.Notes, v.SettingsVersion = d.Notes, int(d.SettingsVersion)
+	if err := json.Unmarshal(d.Impacts, &v.Impacts); err != nil {
 		return nil, err
 	}
 	if v.Impacts == nil {
 		v.Impacts = Impacts{}
 	}
 	if el.AssigneeID != nil {
-		if err := tx.QueryRow(ctx, `select display_name from members where id = $1`, *el.AssigneeID).Scan(&v.Owner); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		name, err := q.MemberName(ctx, *el.AssigneeID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
+		}
+		if err == nil {
+			v.Owner = &name
 		}
 	}
 	v.Proposal = propose(cfg, v.Impacts)
 	v.ConfigChanged = version > 0 && v.SettingsVersion != version
-	rows, err := tx.Query(ctx, `select bv.version, bv.approved_at, m.display_name, bv.mtpd_minutes, bv.rto_minutes, bv.rpo_minutes, bv.critical, bv.settings_version
-		from bia_versions bv left join members m on m.tenant_id = bv.tenant_id and m.id = bv.approved_by
-		where bv.bia_id = $1 order by bv.version desc`, el.ID)
+	versions, err := q.BIAVersions(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	var it BIAVersion
-	if _, err := pgx.ForEachRow(rows, []any{&it.Version, &it.At, &it.By, &it.MTPD, &it.RTO, &it.RPO, &it.Critical, &it.SettingsVersion}, func() error {
-		v.Versions = append(v.Versions, it)
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range versions {
+		v.Versions = append(v.Versions, BIAVersion{SettingsVersion: int(r.SettingsVersion), BIAApproved: BIAApproved{Version: int(r.Version), At: r.ApprovedAt,
+			By: r.ApprovedBy, MTPD: intOf(r.MtpdMinutes), RTO: intOf(r.RtoMinutes), RPO: intOf(r.RpoMinutes), Critical: r.Critical}})
 	}
 	if len(v.Versions) > 0 {
 		a := v.Versions[0].BIAApproved
@@ -302,12 +301,9 @@ func (s *Service) CreateBIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if c.TypeKey != CapabilityType {
 		return nil, engine.InvalidCode("validation.continuity.not_capability", "capability", "la BIA si fa su una capability")
 	}
-	var existing string
-	err = tx.QueryRow(ctx, `select e.ref from ext_bia x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where x.capability_id = $1 and coalesce(o.category, '') <> 'cancelled' limit 1`, c.ID).Scan(&existing)
+	existing, err := continuitysql.New(tx).ExistingBIA(ctx, c.ID)
 	if err == nil {
+		// I parametri di traduzione dell'errore sono dati liberi del motore: restano una mappa.
 		return nil, engine.InvalidParams("validation.continuity.bia_exists", "capability", map[string]any{"key": existing}, "la capability ha già la BIA %s", existing)
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
@@ -325,23 +321,41 @@ func (s *Service) CreateBIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_bia (tenant_id, element_id, capability_id, settings_version) values (app_tenant(), $1, $2, $3)`,
-		el.ID, c.ID, max(version, 1)); err != nil {
+	if err := continuitysql.New(tx).InsertBIA(ctx, continuitysql.InsertBIAParams{ElementID: el.ID, CapabilityID: c.ID, SettingsVersion: int32(max(version, 1))}); err != nil {
 		return nil, err
 	}
 	if _, err := s.eng.StartProcess(ctx, tx, actor, el); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "continuity.bia.create", EntityType: BIAType, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"capability": c.Key}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "continuity.bia.create", EntityType: BIAType, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, biaCreateAudit{Capability: c.Key}); err != nil {
 		return nil, err
 	}
-	if actor.MemberID != "" {
-		if _, e := tx.Exec(ctx, `insert into bia_preparers(tenant_id,bia_id,member_id) values(app_tenant(),$1,$2) on conflict do nothing`, el.ID, actor.MemberID); e != nil {
-			return nil, e
-		}
+	if err := addPreparer(ctx, tx, el.ID, actor.MemberID); err != nil {
+		return nil, err
 	}
 	return s.BIA(ctx, tx, actor, el.ID)
+}
+
+// biaCreateAudit è il dato registrato all'avvio di una BIA.
+type biaCreateAudit struct {
+	Capability string `json:"capability"`
+}
+
+// biaApproveAudit è il dato registrato quando la versione della BIA viene congelata.
+type biaApproveAudit struct {
+	Version int    `json:"version"`
+	RTO     *int32 `json:"rto_minutes"`
+	RPO     *int32 `json:"rpo_minutes"`
+	MTPD    *int32 `json:"mtpd_minutes"`
+}
+
+// addPreparer ricorda chi ha preparato questa versione, per la separazione fra chi prepara e chi approva.
+func addPreparer(ctx context.Context, tx pgx.Tx, biaID, memberID string) error {
+	if memberID == "" {
+		return nil
+	}
+	return continuitysql.New(tx).AddPreparer(ctx, continuitysql.AddPreparerParams{BiaID: biaID, MemberID: memberID})
 }
 
 // optInt distingue un campo assente da uno messo a null.
@@ -419,30 +433,22 @@ func (s *Service) UpdateBIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if in.Notes != nil && len(*in.Notes) > 20000 {
 		return nil, engine.TooLong("notes", 20000, "note troppo lunghe")
 	}
-	if _, err := tx.Exec(ctx, `update ext_bia set
-			impacts = coalesce($2::jsonb, impacts),
-			critical = case when $3 then $4 else critical end,
-			critical_reason = coalesce($5, critical_reason),
-			mtpd_minutes = case when $6 then $7 else mtpd_minutes end,
-			rto_minutes = case when $8 then $9 else rto_minutes end,
-			rpo_minutes = case when $10 then $11 else rpo_minutes end,
-			notes = coalesce($12, notes),
-			settings_version = $13
-		where element_id = $1`, el.ID, impacts, in.Critical.Set, in.Critical.V, in.CriticalReason, in.MTPD.Set, in.MTPD.V,
-		in.RTO.Set, in.RTO.V, in.RPO.Set, in.RPO.V, in.Notes, max(version, 1)); err != nil {
+	q := continuitysql.New(tx)
+	// I minuti hanno già passato checkMinutes (0–5256000): la conversione a 32 bit non perde nulla.
+	if err := q.UpdateBIA(ctx, continuitysql.UpdateBIAParams{Impacts: impacts, CriticalSet: in.Critical.Set, Critical: in.Critical.V,
+		CriticalReason: in.CriticalReason, MtpdSet: in.MTPD.Set, Mtpd: int32Of(in.MTPD.V), RtoSet: in.RTO.Set, Rto: int32Of(in.RTO.V),
+		RpoSet: in.RPO.Set, Rpo: int32Of(in.RPO.V), Notes: in.Notes, SettingsVersion: int32(max(version, 1)), ElementID: el.ID}); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update elements set version = version + 1, updated_at = now(), updated_by = $2 where id = $1`, el.ID, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.TouchElement(ctx, continuitysql.TouchElementParams{ID: el.ID, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "continuity.bia.update", EntityType: BIAType, EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}); err != nil {
 		return nil, err
 	}
-	if actor.MemberID != "" {
-		if _, e := tx.Exec(ctx, `insert into bia_preparers(tenant_id,bia_id,member_id) values(app_tenant(),$1,$2) on conflict do nothing`, el.ID, actor.MemberID); e != nil {
-			return nil, e
-		}
+	if err := addPreparer(ctx, tx, el.ID, actor.MemberID); err != nil {
+		return nil, err
 	}
 	return s.BIA(ctx, tx, actor, el.ID)
 }
@@ -493,23 +499,22 @@ func (s *Service) ApproveBIA(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 // guardBIA: griglia completa e RTO/RPO indicati.
 func (s *Service) guardBIA(ctx context.Context, tx pgx.Tx, el *engine.Element) error {
-	var raw []byte
-	var rto, rpo *int
-	if err := tx.QueryRow(ctx, `select impacts, rto_minutes, rpo_minutes from ext_bia where element_id = $1`, el.ID).Scan(&raw, &rto, &rpo); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return engine.InvalidCode("validation.continuity.bia_incomplete", "impacts", "BIA senza dati")
-		}
+	r, err := continuitysql.New(tx).BIAForGuard(ctx, el.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.InvalidCode("validation.continuity.bia_incomplete", "impacts", "BIA senza dati")
+	}
+	if err != nil {
 		return err
 	}
 	var imp Impacts
-	if err := json.Unmarshal(raw, &imp); err != nil {
+	if err := json.Unmarshal(r.Impacts, &imp); err != nil {
 		return err
 	}
 	cfg, _, err := loadConfig(ctx, tx)
 	if err != nil {
 		return err
 	}
-	if !complete(cfg, imp) || rto == nil || rpo == nil {
+	if !complete(cfg, imp) || r.RtoMinutes == nil || r.RpoMinutes == nil {
 		return engine.InvalidCode("validation.continuity.bia_incomplete", "impacts", "compila tutta la griglia degli impatti e indica RTO e RPO")
 	}
 	return nil
@@ -518,33 +523,25 @@ func (s *Service) guardBIA(ctx context.Context, tx pgx.Tx, el *engine.Element) e
 // freezeBIA congela la versione approvata.
 func (s *Service) freezeBIA(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
 	el := ev.Element
-	var snap []byte
-	var crit *bool
-	var mtpd, rto, rpo *int
-	var sv int
-	err := tx.QueryRow(ctx, `select jsonb_build_object('impacts', impacts, 'critical', critical, 'critical_reason', critical_reason,
-			'mtpd_minutes', mtpd_minutes, 'rto_minutes', rto_minutes, 'rpo_minutes', rpo_minutes, 'notes', notes,
-			'config', (select config from continuity_settings)),
-			critical, mtpd_minutes, rto_minutes, rpo_minutes, settings_version
-		from ext_bia where element_id = $1`, el.ID).Scan(&snap, &crit, &mtpd, &rto, &rpo, &sv)
+	q := continuitysql.New(tx)
+	snap, err := q.BIASnapshot(ctx, el.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	var version int
-	if err := tx.QueryRow(ctx, `insert into bia_versions (tenant_id, bia_id, version, snapshot, critical, mtpd_minutes, rto_minutes, rpo_minutes, settings_version, approved_by)
-		values (app_tenant(), $1, coalesce((select max(version) from bia_versions where bia_id = $1), 0) + 1, $2, $3, $4, $5, $6, $7, $8) returning version`,
-		el.ID, snap, crit != nil && *crit, mtpd, rto, rpo, sv, sqlval.Nullable(ev.Actor.MemberID)).Scan(&version); err != nil {
+	version, err := q.InsertBIAVersion(ctx, continuitysql.InsertBIAVersionParams{BiaID: el.ID, Snapshot: snap.Snapshot, Critical: snap.Critical != nil && *snap.Critical,
+		Mtpd: snap.MtpdMinutes, Rto: snap.RtoMinutes, Rpo: snap.RpoMinutes, SettingsVersion: snap.SettingsVersion, ApprovedBy: sqlval.OptionalString(ev.Actor.MemberID)})
+	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "delete from bia_preparers where bia_id=$1", el.ID); err != nil {
+	if err := q.ClearPreparers(ctx, el.ID); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "continuity.bia.approve", EntityType: BIAType, EntityID: el.ID,
-		ActorAccountID: ev.Actor.AccountID, ActorMemberID: ev.Actor.MemberID, IP: ev.Actor.IP,
-		Payload: map[string]any{"version": version, "rto_minutes": rto, "rpo_minutes": rpo, "mtpd_minutes": mtpd}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "continuity.bia.approve", EntityType: BIAType, EntityID: el.ID,
+		ActorAccountID: ev.Actor.AccountID, ActorMemberID: ev.Actor.MemberID, IP: ev.Actor.IP},
+		biaApproveAudit{Version: int(version), RTO: snap.RtoMinutes, RPO: snap.RpoMinutes, MTPD: snap.MtpdMinutes})
 }
 
 // afterTransition: BIA approvata → versione congelata; test con esito → evidenza.
@@ -565,8 +562,5 @@ func preparedBIA(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) (boo
 	if err != nil || !opt.IndependentBIA {
 		return false, err
 	}
-	var yes bool
-	err = tx.QueryRow(ctx, `select exists(select 1 from bia_preparers where bia_id=$1 and member_id::text=$2)
- or (not exists(select 1 from bia_versions where bia_id=$1) and exists(select 1 from elements where id=$1 and created_by::text=$2))`, id, a.MemberID).Scan(&yes)
-	return yes, err
+	return continuitysql.New(tx).IsPreparer(ctx, continuitysql.IsPreparerParams{BiaID: id, MemberID: a.MemberID})
 }

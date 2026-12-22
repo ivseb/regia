@@ -51,7 +51,7 @@ func (s *Server) supplierWorkList(w http.ResponseWriter, r *http.Request, p *aut
 	}
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := suppliers.PortalWorkItems(r.Context(), tx, p.MemberID)
-		return map[string]any{"items": items}, err
+		return itemsResponse[suppliers.PortalWork]{Items: items}, err
 	})
 }
 
