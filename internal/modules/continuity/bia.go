@@ -223,18 +223,41 @@ func (s *Service) BIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref st
 	}
 	v := &BIAView{ID: el.ID, Key: el.Key, Title: el.Title, State: el.State, StateCategory: el.StateCategory, Config: *cfg, Versions: []BIAVersion{}, Applications: []BIAApp{}}
 	q := continuitysql.New(tx)
-	d, err := q.BIADetail(ctx, el.ID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, engine.NotFound("ref", "", "BIA %q senza dati", ref)
+	if err := fillBIADetail(ctx, q, el, ref, v); err != nil {
+		return nil, err
 	}
+	v.Proposal = propose(cfg, v.Impacts)
+	v.ConfigChanged = version > 0 && v.SettingsVersion != version
+	if err := fillBIAVersions(ctx, q, el.ID, v); err != nil {
+		return nil, err
+	}
+	m, err := loadModel(ctx, tx, s.Now())
 	if err != nil {
 		return nil, err
+	}
+	fillBIAApplications(m, v)
+	conflict, e := preparedBIA(ctx, tx, actor, el.ID)
+	if e != nil {
+		return nil, e
+	}
+	v.Can = BIAViewAccess{Conflict: conflict, Edit: actor.Has(PermWrite) && el.StateCategory == "todo", Approve: (engine.ActsAsAdmin(actor) || actor.Has(PermApprove) && !conflict) && el.StateCategory == "in_progress"}
+	return v, nil
+}
+
+// fillBIADetail legge i dati della BIA, gli impatti e il nome del responsabile.
+func fillBIADetail(ctx context.Context, q *continuitysql.Queries, el *engine.Element, ref string, v *BIAView) error {
+	d, err := q.BIADetail(ctx, el.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.NotFound("ref", "", "BIA %q senza dati", ref)
+	}
+	if err != nil {
+		return err
 	}
 	v.Capability = Ref{ID: d.CapabilityID, Key: d.Ref, Title: d.Title}
 	v.Critical, v.CriticalReason, v.MTPD, v.RTO, v.RPO = d.Critical, d.CriticalReason, intOf(d.MtpdMinutes), intOf(d.RtoMinutes), intOf(d.RpoMinutes)
 	v.Notes, v.SettingsVersion = d.Notes, int(d.SettingsVersion)
 	if err := json.Unmarshal(d.Impacts, &v.Impacts); err != nil {
-		return nil, err
+		return err
 	}
 	if v.Impacts == nil {
 		v.Impacts = Impacts{}
@@ -242,17 +265,20 @@ func (s *Service) BIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref st
 	if el.AssigneeID != nil {
 		name, err := q.MemberName(ctx, *el.AssigneeID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
+			return err
 		}
 		if err == nil {
 			v.Owner = &name
 		}
 	}
-	v.Proposal = propose(cfg, v.Impacts)
-	v.ConfigChanged = version > 0 && v.SettingsVersion != version
-	versions, err := q.BIAVersions(ctx, el.ID)
+	return nil
+}
+
+// fillBIAVersions carica le versioni approvate; la più recente è quella in vigore.
+func fillBIAVersions(ctx context.Context, q *continuitysql.Queries, id string, v *BIAView) error {
+	versions, err := q.BIAVersions(ctx, id)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, r := range versions {
 		v.Versions = append(v.Versions, BIAVersion{SettingsVersion: int(r.SettingsVersion), BIAApproved: BIAApproved{Version: int(r.Version), At: r.ApprovedAt,
@@ -262,10 +288,11 @@ func (s *Service) BIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref st
 		a := v.Versions[0].BIAApproved
 		v.Approved = &a
 	}
-	m, err := loadModel(ctx, tx, s.Now())
-	if err != nil {
-		return nil, err
-	}
+	return nil
+}
+
+// fillBIAApplications confronta RTO e RPO delle applicazioni con quelli richiesti dalla BIA (l'approvata, se c'è).
+func fillBIAApplications(m *model, v *BIAView) {
 	reqRTO, reqRPO := v.RTO, v.RPO
 	if v.Approved != nil {
 		reqRTO, reqRPO = v.Approved.RTO, v.Approved.RPO
@@ -273,12 +300,6 @@ func (s *Service) BIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref st
 	for _, a := range m.appsOfCap(v.Capability.ID) {
 		v.Applications = append(v.Applications, BIAApp{Ref: a.Ref, RTO: a.RTO, RPO: a.RPO, RTOOK: cmpOK(a.RTO, reqRTO), RPOOK: cmpOK(a.RPO, reqRPO)})
 	}
-	conflict, e := preparedBIA(ctx, tx, actor, el.ID)
-	if e != nil {
-		return nil, e
-	}
-	v.Can = BIAViewAccess{Conflict: conflict, Edit: actor.Has(PermWrite) && el.StateCategory == "todo", Approve: (engine.ActsAsAdmin(actor) || actor.Has(PermApprove) && !conflict) && el.StateCategory == "in_progress"}
-	return v, nil
 }
 
 // BIAInput crea la BIA di una capability.

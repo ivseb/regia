@@ -319,6 +319,58 @@ func optDate(field string, o optStr) (*time.Time, error) {
 	return parseDate(field, *o.V)
 }
 
+// parseTestDates legge data pianificata ed eseguita; quella di esecuzione non può essere futura.
+func parseTestDates(in TestUpdate, now time.Time) (planned, executed *time.Time, err error) {
+	planned, err = optDate("planned_on", in.PlannedOn)
+	if err != nil {
+		return nil, nil, err
+	}
+	if in.PlannedOn.Set && planned == nil {
+		return nil, nil, engine.Required("planned_on", "indica la data pianificata")
+	}
+	executed, err = optDate("executed_on", in.ExecutedOn)
+	if err != nil {
+		return nil, nil, err
+	}
+	if executed != nil && executed.After(now) {
+		return nil, nil, engine.DateInvalid("executed_on", "la data di esecuzione non può essere nel futuro")
+	}
+	return planned, executed, nil
+}
+
+// validateTestMeasures controlla i minuti misurati e l'esito.
+func validateTestMeasures(in TestUpdate) error {
+	for f, o := range map[string]optInt{"rto_measured_minutes": in.RTOMeasured, "rpo_measured_minutes": in.RPOMeasured} {
+		if err := checkMinutes(f, o); err != nil {
+			return err
+		}
+	}
+	if in.Outcome.Set && in.Outcome.V != nil && !slices.Contains(outcomes, *in.Outcome.V) {
+		return engine.InvalidCode("validation.continuity.outcome", "outcome", "esito non valido")
+	}
+	return nil
+}
+
+// encodeFindings ripulisce i rilievi, ne controlla numero e lunghezza e li serializza; nil se non sono stati inviati.
+func encodeFindings(in *[]string) ([]byte, error) {
+	if in == nil {
+		return nil, nil
+	}
+	clean := []string{}
+	for _, f := range *in {
+		if f = strings.TrimSpace(f); f != "" {
+			if len(f) > 2000 {
+				return nil, engine.TooLong("findings", 2000, "rilievo troppo lungo")
+			}
+			clean = append(clean, f)
+		}
+	}
+	if len(clean) > 50 {
+		return nil, engine.InvalidCode("validation.continuity.outcome", "findings", "al massimo 50 rilievi")
+	}
+	return json.Marshal(clean)
+}
+
 // UpdateTest modifica il test (continuity.write); un test chiuso o annullato non cambia più.
 func (s *Service) UpdateTest(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in TestUpdate) (*TestView, error) {
 	if !actor.Has(PermWrite) {
@@ -340,45 +392,16 @@ func (s *Service) UpdateTest(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, engine.InvalidCode("validation.continuity.test_type", "type", "tipo di test non configurato")
 		}
 	}
-	planned, err := optDate("planned_on", in.PlannedOn)
+	planned, executed, err := parseTestDates(in, today(s.Now()))
 	if err != nil {
 		return nil, err
 	}
-	if in.PlannedOn.Set && planned == nil {
-		return nil, engine.Required("planned_on", "indica la data pianificata")
-	}
-	executed, err := optDate("executed_on", in.ExecutedOn)
-	if err != nil {
+	if err := validateTestMeasures(in); err != nil {
 		return nil, err
 	}
-	if executed != nil && executed.After(today(s.Now())) {
-		return nil, engine.DateInvalid("executed_on", "la data di esecuzione non può essere nel futuro")
-	}
-	for f, o := range map[string]optInt{"rto_measured_minutes": in.RTOMeasured, "rpo_measured_minutes": in.RPOMeasured} {
-		if err := checkMinutes(f, o); err != nil {
-			return nil, err
-		}
-	}
-	if in.Outcome.Set && in.Outcome.V != nil && !slices.Contains(outcomes, *in.Outcome.V) {
-		return nil, engine.InvalidCode("validation.continuity.outcome", "outcome", "esito non valido")
-	}
-	var findings []byte
-	if in.Findings != nil {
-		clean := []string{}
-		for _, f := range *in.Findings {
-			if f = strings.TrimSpace(f); f != "" {
-				if len(f) > 2000 {
-					return nil, engine.TooLong("findings", 2000, "rilievo troppo lungo")
-				}
-				clean = append(clean, f)
-			}
-		}
-		if len(clean) > 50 {
-			return nil, engine.InvalidCode("validation.continuity.outcome", "findings", "al massimo 50 rilievi")
-		}
-		if findings, err = json.Marshal(clean); err != nil {
-			return nil, err
-		}
+	findings, err := encodeFindings(in.Findings)
+	if err != nil {
+		return nil, err
 	}
 	if in.Notes != nil && len(*in.Notes) > 20000 {
 		return nil, engine.TooLong("notes", 20000, "note troppo lunghe")

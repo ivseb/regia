@@ -163,55 +163,14 @@ func (s *Service) SaveVerifications(ctx context.Context, tx pgx.Tx, actor engine
 	if len(in) > 100 {
 		return nil, engine.InvalidValue("items", "al massimo 100 voci per volta")
 	}
-	for _, x := range in {
-		if x.Outcome != nil && !slices.Contains(Outcomes, *x.Outcome) {
-			return nil, engine.InvalidCode("validation.change.verification_outcome", "outcome", "esito non ammesso (%s)", strings.Join(Outcomes, ", "))
-		}
-		note := ""
-		if x.Note != nil {
-			note = *x.Note
-		}
-		if len([]rune(note)) > 2000 {
-			return nil, engine.TooLong("note", 2000, "nota troppo lunga")
-		}
+	if err := validateVerificationInputs(in); err != nil {
+		return nil, err
 	}
 	changed := 0
 	q := changemgmtsql.New(tx)
 	for _, x := range in {
-		switch {
-		case x.ID == "" && !x.Remove:
-			item := strings.TrimSpace(x.Item)
-			if item == "" {
-				return nil, engine.Required("item", "scrivi la voce da verificare")
-			}
-			if len([]rune(item)) > 300 {
-				return nil, engine.TooLong("item", 300, "voce troppo lunga")
-			}
-			outcome := "todo"
-			if x.Outcome != nil {
-				outcome = *x.Outcome
-			}
-			if err := q.AddVerification(ctx, changemgmtsql.AddVerificationParams{ID: db.NewID(), ChangeID: id, Item: item, Outcome: outcome,
-				Note: deref2(x.Note), DecidedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
-				return nil, err
-			}
-		case x.Remove:
-			n, err := q.RemoveVerification(ctx, changemgmtsql.RemoveVerificationParams{ID: x.ID, ChangeID: id})
-			if err != nil {
-				return nil, err
-			}
-			if n == 0 {
-				return nil, engine.InvalidCode("validation.change.verification_remove", "id", "si toglie solo una voce non ancora decisa")
-			}
-		default:
-			n, err := q.DecideVerification(ctx, changemgmtsql.DecideVerificationParams{ID: x.ID, ChangeID: id, Outcome: x.Outcome, Note: x.Note,
-				DecidedBy: sqlval.OptionalString(actor.MemberID)})
-			if err != nil {
-				return nil, err
-			}
-			if n == 0 {
-				return nil, engine.NotFound("id", "", "voce inesistente")
-			}
+		if err := applyVerification(ctx, q, actor, id, x); err != nil {
+			return nil, err
 		}
 		changed++
 	}
@@ -222,6 +181,62 @@ func (s *Service) SaveVerifications(ctx context.Context, tx pgx.Tx, actor engine
 		}
 	}
 	return s.verificationsOf(ctx, tx, actor, el, id)
+}
+
+// validateVerificationInputs controlla esiti e lunghezza delle note prima di scrivere qualsiasi voce.
+func validateVerificationInputs(in []VerificationInput) error {
+	for _, x := range in {
+		if x.Outcome != nil && !slices.Contains(Outcomes, *x.Outcome) {
+			return engine.InvalidCode("validation.change.verification_outcome", "outcome", "esito non ammesso (%s)", strings.Join(Outcomes, ", "))
+		}
+		note := ""
+		if x.Note != nil {
+			note = *x.Note
+		}
+		if len([]rune(note)) > 2000 {
+			return engine.TooLong("note", 2000, "nota troppo lunga")
+		}
+	}
+	return nil
+}
+
+// applyVerification aggiunge, toglie o decide una voce secondo i campi compilati.
+func applyVerification(ctx context.Context, q *changemgmtsql.Queries, actor engine.Actor, id string, x VerificationInput) error {
+	switch {
+	case x.ID == "" && !x.Remove:
+		item := strings.TrimSpace(x.Item)
+		if item == "" {
+			return engine.Required("item", "scrivi la voce da verificare")
+		}
+		if len([]rune(item)) > 300 {
+			return engine.TooLong("item", 300, "voce troppo lunga")
+		}
+		outcome := "todo"
+		if x.Outcome != nil {
+			outcome = *x.Outcome
+		}
+		return q.AddVerification(ctx, changemgmtsql.AddVerificationParams{ID: db.NewID(), ChangeID: id, Item: item, Outcome: outcome,
+			Note: deref2(x.Note), DecidedBy: sqlval.OptionalString(actor.MemberID)})
+	case x.Remove:
+		n, err := q.RemoveVerification(ctx, changemgmtsql.RemoveVerificationParams{ID: x.ID, ChangeID: id})
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return engine.InvalidCode("validation.change.verification_remove", "id", "si toglie solo una voce non ancora decisa")
+		}
+		return nil
+	default:
+		n, err := q.DecideVerification(ctx, changemgmtsql.DecideVerificationParams{ID: x.ID, ChangeID: id, Outcome: x.Outcome, Note: x.Note,
+			DecidedBy: sqlval.OptionalString(actor.MemberID)})
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return engine.NotFound("id", "", "voce inesistente")
+		}
+		return nil
+	}
 }
 
 func deref2(s *string) string {

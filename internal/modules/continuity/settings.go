@@ -111,6 +111,20 @@ func (c *Config) validate() error {
 		return cfgErr("servono da 1 a 20 tipi di test")
 	}
 	seen := map[string]bool{}
+	if err := c.validateCategories(seen); err != nil {
+		return err
+	}
+	if err := c.validateHorizons(seen); err != nil {
+		return err
+	}
+	if err := c.validateTestTypes(seen); err != nil {
+		return err
+	}
+	return c.validateThresholds()
+}
+
+// validateCategories normalizza le categorie d'impatto e ordina i livelli per valore; seen segna le chiavi già usate.
+func (c *Config) validateCategories(seen map[string]bool) error {
 	for i := range c.Categories {
 		k := &c.Categories[i]
 		k.Name = strings.TrimSpace(k.Name)
@@ -135,6 +149,11 @@ func (c *Config) validate() error {
 			return cfgErr("categoria %q: il livello intollerabile deve essere uno dei livelli", k.Key)
 		}
 	}
+	return nil
+}
+
+// validateHorizons normalizza gli orizzonti, li ordina per durata e rifiuta durate uguali.
+func (c *Config) validateHorizons(seen map[string]bool) error {
 	for i := range c.Horizons {
 		h := &c.Horizons[i]
 		h.Name = strings.TrimSpace(h.Name)
@@ -149,6 +168,11 @@ func (c *Config) validate() error {
 			return cfgErr("due orizzonti hanno la stessa durata")
 		}
 	}
+	return nil
+}
+
+// validateTestTypes normalizza i tipi di test e controlla chiavi e descrizioni.
+func (c *Config) validateTestTypes(seen map[string]bool) error {
 	for i := range c.TestTypes {
 		t := &c.TestTypes[i]
 		t.Name, t.Description = strings.TrimSpace(t.Name), strings.TrimSpace(t.Description)
@@ -157,6 +181,11 @@ func (c *Config) validate() error {
 		}
 		seen["t:"+t.Key] = true
 	}
+	return nil
+}
+
+// validateThresholds controlla le soglie numeriche della configurazione.
+func (c *Config) validateThresholds() error {
 	if c.TestMaxAgeDays < 30 || c.TestMaxAgeDays > 1825 {
 		return cfgErr("l'età massima di un test va da 30 a 1825 giorni")
 	}

@@ -45,40 +45,13 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 	if err := s.ensureReady(ctx, tx); err != nil {
 		return nil, err
 	}
-	apps := []string{}
-	for _, ref := range in.Applications {
-		ref = strings.TrimSpace(ref)
-		if ref == "" {
-			continue
-		}
-		a, err := s.eng.Get(ctx, tx, actor, ref)
-		if err != nil {
-			return nil, engine.NotFound("applications", "application", "applicazione %q inesistente", ref)
-		}
-		if a.TypeKey != "application" {
-			return nil, engine.InvalidCode("validation.change.application", "applications", "%s non è un'applicazione", a.Key)
-		}
-		apps = append(apps, a.ID)
+	apps, err := s.resolveApplications(ctx, tx, actor, in.Applications)
+	if err != nil {
+		return nil, err
 	}
-	// Campi personalizzati: chiavi e tipi li decide la configurazione dell'organizzazione.
-	fields := map[string]any{}
-	for k, v := range in.Fields {
-		fields[k] = v
-	}
-	if in.Class != "" {
-		fields[FieldClass] = in.Class
-	}
-	for k, v := range map[string]string{FieldWindowStart: in.WindowStart, FieldWindowEnd: in.WindowEnd} {
-		if v = strings.TrimSpace(v); v != "" {
-			if _, err := time.Parse(time.RFC3339, v); err != nil {
-				return nil, engine.InvalidCode("validation.change.window", k, "data e ora non valide: formato RFC 3339, es. 2026-12-12T22:00:00+01:00")
-			}
-			fields[k] = v
-		}
-	}
-	// Inizio e fine in ordine, come quando la finestra si scrive dalla scheda (plan.go).
-	if a, b := fieldTime(&engine.Element{Fields: fields}, FieldWindowStart, nil), fieldTime(&engine.Element{Fields: fields}, FieldWindowEnd, nil); !a.IsZero() && !b.IsZero() && !b.After(a) {
-		return nil, engine.InvalidCode("validation.change.window_order", FieldWindowEnd, "la fine della finestra deve venire dopo l'inizio")
+	fields, err := createFields(in)
+	if err != nil {
+		return nil, err
 	}
 	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: TypeKey, Title: in.Title, Fields: fields, DeferStart: true})
 	if err != nil {
@@ -103,6 +76,51 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
+}
+
+// resolveApplications traduce chiavi e codici nelle applicazioni toccate, scartando i riferimenti vuoti.
+func (s *Service) resolveApplications(ctx context.Context, tx pgx.Tx, actor engine.Actor, refs []string) ([]string, error) {
+	apps := []string{}
+	for _, ref := range refs {
+		ref = strings.TrimSpace(ref)
+		if ref == "" {
+			continue
+		}
+		a, err := s.eng.Get(ctx, tx, actor, ref)
+		if err != nil {
+			return nil, engine.NotFound("applications", "application", "applicazione %q inesistente", ref)
+		}
+		if a.TypeKey != "application" {
+			return nil, engine.InvalidCode("validation.change.application", "applications", "%s non è un'applicazione", a.Key)
+		}
+		apps = append(apps, a.ID)
+	}
+	return apps, nil
+}
+
+// createFields compone i campi del nuovo change e controlla formato e ordine della finestra.
+func createFields(in CreateInput) (map[string]any, error) {
+	// Campi personalizzati: chiavi e tipi li decide la configurazione dell'organizzazione.
+	fields := map[string]any{}
+	for k, v := range in.Fields {
+		fields[k] = v
+	}
+	if in.Class != "" {
+		fields[FieldClass] = in.Class
+	}
+	for k, v := range map[string]string{FieldWindowStart: in.WindowStart, FieldWindowEnd: in.WindowEnd} {
+		if v = strings.TrimSpace(v); v != "" {
+			if _, err := time.Parse(time.RFC3339, v); err != nil {
+				return nil, engine.InvalidCode("validation.change.window", k, "data e ora non valide: formato RFC 3339, es. 2026-12-12T22:00:00+01:00")
+			}
+			fields[k] = v
+		}
+	}
+	// Inizio e fine in ordine, come quando la finestra si scrive dalla scheda (plan.go).
+	if a, b := fieldTime(&engine.Element{Fields: fields}, FieldWindowStart, nil), fieldTime(&engine.Element{Fields: fields}, FieldWindowEnd, nil); !a.IsZero() && !b.IsZero() && !b.After(a) {
+		return nil, engine.InvalidCode("validation.change.window_order", FieldWindowEnd, "la fine della finestra deve venire dopo l'inizio")
+	}
+	return fields, nil
 }
 
 // ReleaseRef è un deploy del change.

@@ -59,59 +59,87 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	if err != nil {
 		return nil, err
 	}
-	var capFilter map[string]bool
-	if strings.TrimSpace(f.Capability) != "" {
-		c, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(f.Capability))
-		if err != nil {
-			return nil, err
-		}
-		capFilter = map[string]bool{c.ID: true}
-		for _, a := range m.appsOfCap(c.ID) {
-			capFilter[a.ID] = true
-		}
-		for _, id := range m.capOrder { // capability contenute
-			if containsStr(m.ancestors(id), c.ID) {
-				capFilter[id] = true
-			}
-		}
+	capFilter, err := s.capabilityFilter(ctx, tx, actor, m, f.Capability)
+	if err != nil {
+		return nil, err
 	}
 	for _, i := range m.allIssues() {
-		if f.Code != "" && i.Code != f.Code {
+		if !issueMatches(i, f, capFilter) {
 			continue
-		}
-		if f.Team != "" && (i.Team == nil || i.Team.ID != f.Team) {
-			continue
-		}
-		if capFilter != nil {
-			id := ""
-			if i.Application != nil {
-				id = i.Application.ID
-			} else if i.Capability != nil {
-				id = i.Capability.ID
-			}
-			if !capFilter[id] {
-				continue
-			}
 		}
 		out.Issues = append(out.Issues, i)
-		out.Summary.Issues++
-		if i.Severity == "high" {
-			out.Summary.High++
-		}
-		switch i.Code {
-		case IssueTestMissing, IssueTestFailed:
-			out.Summary.TestsDue++
-		case IssuePlanMissing:
-			out.Summary.PlansMissing++
-		case IssueBIAMissing:
-			out.Summary.BIAMissing++
+		out.Summary.countIssue(i)
+	}
+	out.Summary.countBIAAndCritical(m)
+	return out, nil
+}
+
+// capabilityFilter dà l'insieme di capability, applicazioni e capability contenute da tenere; nil senza filtro.
+func (s *Service) capabilityFilter(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *model, ref string) (map[string]bool, error) {
+	if strings.TrimSpace(ref) == "" {
+		return nil, nil
+	}
+	c, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(ref))
+	if err != nil {
+		return nil, err
+	}
+	capFilter := map[string]bool{c.ID: true}
+	for _, a := range m.appsOfCap(c.ID) {
+		capFilter[a.ID] = true
+	}
+	for _, id := range m.capOrder { // capability contenute
+		if containsStr(m.ancestors(id), c.ID) {
+			capFilter[id] = true
 		}
 	}
+	return capFilter, nil
+}
+
+// issueMatches applica i filtri per codice, team e capability a un'incoerenza.
+func issueMatches(i Issue, f OverviewFilter, capFilter map[string]bool) bool {
+	if f.Code != "" && i.Code != f.Code {
+		return false
+	}
+	if f.Team != "" && (i.Team == nil || i.Team.ID != f.Team) {
+		return false
+	}
+	if capFilter != nil {
+		id := ""
+		if i.Application != nil {
+			id = i.Application.ID
+		} else if i.Capability != nil {
+			id = i.Capability.ID
+		}
+		if !capFilter[id] {
+			return false
+		}
+	}
+	return true
+}
+
+// countIssue aggiorna i contatori del riepilogo con un'incoerenza.
+func (sm *Summary) countIssue(i Issue) {
+	sm.Issues++
+	if i.Severity == "high" {
+		sm.High++
+	}
+	switch i.Code {
+	case IssueTestMissing, IssueTestFailed:
+		sm.TestsDue++
+	case IssuePlanMissing:
+		sm.PlansMissing++
+	case IssueBIAMissing:
+		sm.BIAMissing++
+	}
+}
+
+// countBIAAndCritical conta le BIA approvate e le funzioni critiche.
+func (sm *Summary) countBIAAndCritical(m *model) {
 	for _, id := range m.capOrder {
 		if bn := m.bias[id]; bn != nil && bn.Approved != nil {
-			out.Summary.BIAApproved++
+			sm.BIAApproved++
 			if bn.Approved.Critical {
-				out.Summary.CriticalFunctions++
+				sm.CriticalFunctions++
 			}
 		}
 	}
@@ -120,10 +148,9 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	for _, id := range m.appOrder {
 		a := m.apps[id]
 		if a.Critical || m.required(a).Critical {
-			out.Summary.CriticalFunctions++
+			sm.CriticalFunctions++
 		}
 	}
-	return out, nil
 }
 
 // ---------------------------------------------------------------------------

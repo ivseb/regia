@@ -74,67 +74,93 @@ func severity(code string) string {
 	return "high"
 }
 
+// appIssueSink raccoglie le incoerenze di una sola applicazione, completandole con gravità, applicazione e team.
+type appIssueSink struct {
+	app    *appN
+	team   *TeamRef
+	source *Ref
+	out    []Issue
+}
+
+// add completa l'incoerenza con i dati dell'applicazione e la accoda.
+func (c *appIssueSink) add(i Issue) {
+	i.Severity = severity(i.Code)
+	i.Application = refOf(c.app.Ref)
+	if i.Team == nil {
+		i.Team = c.team
+	}
+	c.out = append(c.out, i)
+}
+
 // appIssues sono le incoerenze di un'applicazione.
 func (m *model) appIssues(app *appN) []Issue {
 	r := m.required(app)
-	var team *TeamRef
+	c := &appIssueSink{app: app, out: []Issue{}}
 	if app.TeamID != nil && app.Team != nil {
-		team = &TeamRef{ID: *app.TeamID, Name: *app.Team}
+		c.team = &TeamRef{ID: *app.TeamID, Name: *app.Team}
 	}
-	var source *Ref
 	if r.Source != nil {
-		source = refOf(r.Source.Ref)
+		c.source = refOf(r.Source.Ref)
 	}
-	out := []Issue{}
-	add := func(i Issue) {
-		i.Severity = severity(i.Code)
-		i.Application = refOf(app.Ref)
-		if i.Team == nil {
-			i.Team = team
-		}
-		out = append(out, i)
+	c.recoveryObjectiveIssues(r)
+	if eff := effective(app, r); eff != nil {
+		m.dependencyIssues(c, eff)
 	}
+	if r.Critical && !app.Critical {
+		c.add(Issue{Code: IssueCriticalUndecl, Ref: issueRef(IssueCriticalUndecl, app.ID), Source: c.source, Action: Action{"set_critical", app.Key}})
+	}
+	if app.Critical || r.Critical {
+		m.criticalIssues(c, r)
+	}
+	return c.out
+}
+
+// recoveryObjectiveIssues segnala RTO e RPO mancanti o oltre il richiesto.
+func (c *appIssueSink) recoveryObjectiveIssues(r requirement) {
+	app := c.app
 	if r.RTO != nil {
 		if app.RTO == nil {
-			add(Issue{Code: IssueRTOMissing, Ref: issueRef(IssueRTOMissing, app.ID), Required: r.RTO, Source: source, Action: Action{"set_rto", app.Key}})
+			c.add(Issue{Code: IssueRTOMissing, Ref: issueRef(IssueRTOMissing, app.ID), Required: r.RTO, Source: c.source, Action: Action{"set_rto", app.Key}})
 		} else if *app.RTO > *r.RTO {
-			add(Issue{Code: IssueRTOOver, Ref: issueRef(IssueRTOOver, app.ID), Declared: app.RTO, Required: r.RTO, Source: source, Action: Action{"set_rto", app.Key}})
+			c.add(Issue{Code: IssueRTOOver, Ref: issueRef(IssueRTOOver, app.ID), Declared: app.RTO, Required: r.RTO, Source: c.source, Action: Action{"set_rto", app.Key}})
 		}
 	}
 	if r.RPO != nil && app.RPO != nil && *app.RPO > *r.RPO {
-		add(Issue{Code: IssueRPOOver, Ref: issueRef(IssueRPOOver, app.ID), Declared: app.RPO, Required: r.RPO, Source: source, Action: Action{"set_rpo", app.Key}})
+		c.add(Issue{Code: IssueRPOOver, Ref: issueRef(IssueRPOOver, app.ID), Declared: app.RPO, Required: r.RPO, Source: c.source, Action: Action{"set_rpo", app.Key}})
 	}
-	if eff := effective(app, r); eff != nil {
-		for _, d := range m.deps[app.ID] {
-			dep := m.apps[d]
-			o := &OtherRef{Ref: dep.Ref, Kind: "application"}
-			if dep.RTO == nil {
-				add(Issue{Code: IssueDepMissing, Ref: issueRef(IssueDepMissing, app.ID, dep.ID), Other: o, Declared: eff, Action: Action{"set_rto", dep.Key}})
-			} else if *dep.RTO > *eff {
-				add(Issue{Code: IssueDepSlower, Ref: issueRef(IssueDepSlower, app.ID, dep.ID), Other: o, Declared: eff, OtherValue: dep.RTO, Action: Action{"set_rto", dep.Key}})
-			}
-		}
-		for _, pid := range m.provided[app.ID] {
-			p := m.provs[pid]
-			o := &OtherRef{Ref: p.Ref, Kind: "provider"}
-			if p.RTO == nil {
-				add(Issue{Code: IssueDepMissing, Ref: issueRef(IssueDepMissing, app.ID, p.ID), Other: o, Declared: eff, Action: Action{"set_provider_rto", p.Key}})
-			} else if *p.RTO > *eff {
-				add(Issue{Code: IssueDepSlower, Ref: issueRef(IssueDepSlower, app.ID, p.ID), Other: o, Declared: eff, OtherValue: p.RTO, Action: Action{"set_provider_rto", p.Key}})
-			}
+}
+
+// dependencyIssues segnala dipendenze e fornitori senza RTO o più lenti dell'RTO effettivo dell'applicazione.
+func (m *model) dependencyIssues(c *appIssueSink, eff *int) {
+	app := c.app
+	for _, d := range m.deps[app.ID] {
+		dep := m.apps[d]
+		o := &OtherRef{Ref: dep.Ref, Kind: "application"}
+		if dep.RTO == nil {
+			c.add(Issue{Code: IssueDepMissing, Ref: issueRef(IssueDepMissing, app.ID, dep.ID), Other: o, Declared: eff, Action: Action{"set_rto", dep.Key}})
+		} else if *dep.RTO > *eff {
+			c.add(Issue{Code: IssueDepSlower, Ref: issueRef(IssueDepSlower, app.ID, dep.ID), Other: o, Declared: eff, OtherValue: dep.RTO, Action: Action{"set_rto", dep.Key}})
 		}
 	}
-	if r.Critical && !app.Critical {
-		add(Issue{Code: IssueCriticalUndecl, Ref: issueRef(IssueCriticalUndecl, app.ID), Source: source, Action: Action{"set_critical", app.Key}})
-	}
-	if app.Critical || r.Critical {
-		if !m.approvedPlan(append([]string{app.ID}, r.Caps...)...) {
-			add(Issue{Code: IssuePlanMissing, Ref: issueRef(IssuePlanMissing, app.ID), Action: Action{"write_plan", app.Key}})
+	for _, pid := range m.provided[app.ID] {
+		p := m.provs[pid]
+		o := &OtherRef{Ref: p.Ref, Kind: "provider"}
+		if p.RTO == nil {
+			c.add(Issue{Code: IssueDepMissing, Ref: issueRef(IssueDepMissing, app.ID, p.ID), Other: o, Declared: eff, Action: Action{"set_provider_rto", p.Key}})
+		} else if *p.RTO > *eff {
+			c.add(Issue{Code: IssueDepSlower, Ref: issueRef(IssueDepSlower, app.ID, p.ID), Other: o, Declared: eff, OtherValue: p.RTO, Action: Action{"set_provider_rto", p.Key}})
 		}
-		// Vale anche un test fatto sulla capability (per esempio uno scenario o un tabletop).
-		out = append(out, m.testIssues(app.ID, refOf(app.Ref), nil, team, append([]string{app.ID}, r.Caps...))...)
 	}
-	return out
+}
+
+// criticalIssues segnala piano e test mancanti per un'applicazione critica.
+func (m *model) criticalIssues(c *appIssueSink, r requirement) {
+	app := c.app
+	if !m.approvedPlan(append([]string{app.ID}, r.Caps...)...) {
+		c.add(Issue{Code: IssuePlanMissing, Ref: issueRef(IssuePlanMissing, app.ID), Action: Action{"write_plan", app.Key}})
+	}
+	// Vale anche un test fatto sulla capability (per esempio uno scenario o un tabletop).
+	c.out = append(c.out, m.testIssues(app.ID, refOf(app.Ref), nil, c.team, append([]string{app.ID}, r.Caps...))...)
 }
 
 // testIssues: test mancante, scaduto o fallito per una funzione critica.
