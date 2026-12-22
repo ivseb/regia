@@ -247,6 +247,7 @@ func (s *Server) setupSteps(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// setupClose chiude «Inizia da qui» (POST) o lo riapre (DELETE) per l'organizzazione e risponde con lo stato aggiornato dei passi; riservato a chi amministra.
 func (s *Server) setupClose(closed bool) func(http.ResponseWriter, *http.Request, *auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 		shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*setupState, error) {
