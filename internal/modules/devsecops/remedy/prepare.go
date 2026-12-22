@@ -198,6 +198,20 @@ type prepIntegration struct {
 	readsSBOM, reads bool
 }
 
+// prepareData raccoglie quello che serve per calcolare i passi, letto dal database una volta sola.
+type prepareData struct {
+	integ      map[string]prepIntegration
+	all        []prepSvcRow
+	ids        []string
+	scans      map[string]scanFacts
+	actions    []prepAction
+	fileSHA    map[[2]string]string
+	pol        RenovatePolicy
+	locks      map[string][]string
+	current    map[string]prepRepoRead
+	dependabot map[string]bool
+}
+
 // PrepareVulns calcola la lista di controllo per le applicazioni con servizi.
 func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl PrepareFilter) (*PrepareView, error) {
 	if !actor.Has(core.PermRead) {
@@ -208,220 +222,284 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		CanConnect: actor.Has(rbac.TenantAdmin), CanPolicy: core.CanConfigure(actor), CanActions: vulns.CanSecure(actor), CanToken: actor.Has(core.PermWrite)}
 	v.Summary.Missing = map[string]int{}
 
-	// Integrazioni attive con il profilo e cosa legge.
-	integ := map[string]prepIntegration{}
 	q := remedysql.New(tx)
-	ints, err := q.PrepareIntegrations(ctx)
+	d := &prepareData{}
+	if err := d.load(ctx, tx, q, v, fl); err != nil {
+		return nil, err
+	}
+	v.addServices(d, now)
+	v.summarize()
+	// Voci del filtro: i team attivi.
+	teams, err := q.PrepareTeams(ctx)
 	if err != nil {
 		return nil, err
+	}
+	for _, t := range teams {
+		v.Teams = append(v.Teams, vulns.IDName{ID: t.ID, Name: t.Name})
+	}
+	return v, nil
+}
+
+// load legge i dati nell'ordine in cui servono: integrazioni, servizi, scansioni, azioni e
+// Renovate.
+func (d *prepareData) load(ctx context.Context, tx pgx.Tx, q *remedysql.Queries, v *PrepareView, fl PrepareFilter) error {
+	if err := d.loadIntegrations(ctx, q, v); err != nil {
+		return err
+	}
+	if err := d.loadServices(ctx, q, fl); err != nil {
+		return err
+	}
+	if err := d.loadScans(ctx, q); err != nil {
+		return err
+	}
+	if err := d.loadActions(ctx, q); err != nil {
+		return err
+	}
+	return d.loadRenovate(ctx, tx, q)
+}
+
+// loadIntegrations legge le integrazioni attive con il profilo e cosa legge.
+func (d *prepareData) loadIntegrations(ctx context.Context, q *remedysql.Queries, v *PrepareView) error {
+	d.integ = map[string]prepIntegration{}
+	ints, err := q.PrepareIntegrations(ctx)
+	if err != nil {
+		return err
 	}
 	for _, r := range ints {
 		pi := prepIntegration{PrepareIntegration: PrepareIntegration{ID: r.ID, Kind: r.Kind, Name: r.Name}, profile: r.ProfileName, readsSBOM: r.ReadsSbom, reads: r.ReadsVulnerabilities}
-		integ[pi.ID] = pi
+		d.integ[pi.ID] = pi
 		v.Integrations = append(v.Integrations, pi.PrepareIntegration)
 	}
+	return nil
+}
 
-	// Le applicazioni con servizi e i loro servizi, con il repository
-	// visto dai connettori (prima quello confermato).
+// loadServices legge le applicazioni con servizi e i loro servizi, con il repository
+// visto dai connettori (prima quello confermato).
+func (d *prepareData) loadServices(ctx context.Context, q *remedysql.Queries, fl PrepareFilter) error {
 	svcRows, err := q.PrepareServices(ctx, strings.TrimSpace(fl.Team))
 	if err != nil {
-		return nil, err
+		return err
 	}
-	all := make([]prepSvcRow, 0, len(svcRows))
+	d.all = make([]prepSvcRow, 0, len(svcRows))
 	for _, r := range svcRows {
 		x := prepSvcRow{appID: r.AppID, appKey: r.AppRef, app: r.AppTitle, teamID: r.TeamID, team: r.TeamName, crit: r.Criticality, provider: r.Provider,
 			integID: r.IntegrationID, mapping: r.MappingStatus}
 		x.svc.ID, x.svc.Name, x.svc.Repository, x.svc.Facts.ConnectorRepo = r.ServiceID, r.ServiceName, r.Repository, r.ConnectorRepo
-		all = append(all, x)
+		d.all = append(d.all, x)
 	}
-	ids := make([]string, len(all))
-	for i, x := range all {
-		ids[i] = x.svc.ID
+	d.ids = make([]string, len(d.all))
+	for i, x := range d.all {
+		d.ids[i] = x.svc.ID
 	}
+	return nil
+}
 
-	// Rilasci, SBOM e scansioni per servizio, in una query.
-	scans := map[string]scanFacts{}
-	facts, err := q.PrepareScanFacts(ctx, remedysql.PrepareScanFactsParams{ServiceIds: ids, GapHours: int32(prepareRescanGap / time.Hour)})
+// loadScans legge rilasci, SBOM e scansioni per servizio, in una query.
+func (d *prepareData) loadScans(ctx context.Context, q *remedysql.Queries) error {
+	d.scans = map[string]scanFacts{}
+	facts, err := q.PrepareScanFacts(ctx, remedysql.PrepareScanFactsParams{ServiceIds: d.ids, GapHours: int32(prepareRescanGap / time.Hour)})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, r := range facts {
-		scans[r.ID] = scanFacts{lastRelease: r.LastRelease, lastScan: r.LastScan, lastPeriodic: r.LastPeriodic, sbom: r.HasSbom, report: r.HasReport}
+		d.scans[r.ID] = scanFacts{lastRelease: r.LastRelease, lastScan: r.LastScan, lastPeriodic: r.LastPeriodic, sbom: r.HasSbom, report: r.HasReport}
 	}
+	return nil
+}
 
-	// Azioni consentite accese, con i contenuti approvati, e l'ultimo SHA visto per servizio.
-	var actions []prepAction
+// loadActions legge le azioni consentite accese, con i contenuti approvati, e l'ultimo SHA visto per servizio.
+func (d *prepareData) loadActions(ctx context.Context, q *remedysql.Queries) error {
 	acts, err := q.PrepareActions(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, r := range acts {
-		actions = append(actions, prepAction{id: r.ID, kind: r.Kind, engine: r.Engine, trigger: r.HasTrigger, approved: r.Approved})
+		d.actions = append(d.actions, prepAction{id: r.ID, kind: r.Kind, engine: r.Engine, trigger: r.HasTrigger, approved: r.Approved})
 	}
-	fileSHA := map[[2]string]string{}
-	states, err := q.PrepareFileStates(ctx, ids)
+	d.fileSHA = map[[2]string]string{}
+	states, err := q.PrepareFileStates(ctx, d.ids)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, r := range states {
-		fileSHA[[2]string{r.ActionID, r.ServiceID}] = r.Sha
+		d.fileSHA[[2]string{r.ActionID, r.ServiceID}] = r.Sha
 	}
+	return nil
+}
 
-	// Renovate: la politica, i pacchetti bloccati dalle correzioni e il file dei repository.
+// loadRenovate legge la politica di Renovate, i pacchetti bloccati dalle correzioni e il file dei repository.
+func (d *prepareData) loadRenovate(ctx context.Context, tx pgx.Tx, q *remedysql.Queries) error {
 	pol, _, err := loadRenovatePolicy(ctx, tx)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	locks := map[string][]string{}
-	lockRows, err := q.PrepareLocks(ctx, ids)
+	d.pol = pol
+	d.locks = map[string][]string{}
+	lockRows, err := q.PrepareLocks(ctx, d.ids)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, r := range lockRows {
-		locks[r.ServiceID] = append(locks[r.ServiceID], r.Package)
+		d.locks[r.ServiceID] = append(d.locks[r.ServiceID], r.Package)
 	}
 	// L'ultima lettura del file: found = false se il repository non lo ha.
-	current := map[string]prepRepoRead{}
-	reads, err := q.PrepareRepoConfigs(ctx, ids)
+	d.current = map[string]prepRepoRead{}
+	reads, err := q.PrepareRepoConfigs(ctx, d.ids)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, r := range reads {
-		current[r.ServiceID] = prepRepoRead{content: r.Content, found: r.Found, at: r.ReadAt}
+		d.current[r.ServiceID] = prepRepoRead{content: r.Content, found: r.Found, at: r.ReadAt}
 	}
 	// I servizi da cui sono arrivate pull request di Dependabot.
-	dependabot := map[string]bool{}
-	depIDs, err := q.PrepareDependabot(ctx, remedysql.PrepareDependabotParams{ServiceIds: ids, Engine: contract.EngineDependabot})
+	d.dependabot = map[string]bool{}
+	depIDs, err := q.PrepareDependabot(ctx, remedysql.PrepareDependabotParams{ServiceIds: d.ids, Engine: contract.EngineDependabot})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, id := range depIDs {
-		dependabot[id] = true
+		d.dependabot[id] = true
 	}
+	return nil
+}
 
-	// I passi di ogni servizio, poi il riepilogo per applicazione.
+// addServices calcola i passi di ogni servizio e li raggruppa per applicazione.
+func (v *PrepareView) addServices(d *prepareData, now time.Time) {
 	var app *PrepareApp
-	for _, x := range all {
+	for _, x := range d.all {
 		if app == nil || app.ID != x.appID {
 			v.Items = append(v.Items, PrepareApp{ID: x.appID, Key: x.appKey, Name: x.app, TeamID: x.teamID, Team: x.team, Services: []PrepareService{}})
 			app = &v.Items[len(v.Items)-1]
 		}
-		sv := x.svc
-		f := &sv.Facts
-		f.MappingStatus = x.mapping
-		var it *prepIntegration
-		if x.integID != nil {
-			if p, ok := integ[*x.integID]; ok {
-				it = &p
-				f.IntegrationID, f.IntegrationKind, f.IntegrationName = x.integID, p.Kind, p.Name
-				f.Profile, f.ProfileReadsSBOM, f.ProfileReadsVulns = p.profile, p.readsSBOM, p.reads
-			}
-		}
-		repo := sv.Repository
-		if repo == "" {
-			repo = f.ConnectorRepo
-		}
-		step := func(key, state, reason string) PrepareStep {
-			return PrepareStep{Key: key, State: state, Reason: reason}
-		}
-
-		// 1. Collegata al connettore.
-		var s1 PrepareStep
-		switch {
-		case it != nil && x.mapping == "confirmed":
-			s1 = step(StepConnected, PrepDone, "confirmed")
-		case it != nil:
-			s1 = step(StepConnected, PrepTodo, "not_confirmed")
-		case len(integ) == 0:
-			s1 = step(StepConnected, PrepTodo, "no_integration")
-		default:
-			s1 = step(StepConnected, PrepTodo, "not_found")
-		}
-
-		// 2. SBOM e scansione al rilascio.
-		sc := scans[sv.ID]
-		f.LastReleaseAt, f.ReleaseSBOM, f.ReleaseReport, f.LastScanAt, f.LastPeriodicScan = sc.lastRelease, sc.sbom, sc.report, sc.lastScan, sc.lastPeriodic
-		var s2 PrepareStep
-		switch {
-		case sc.sbom && sc.report:
-			s2 = step(StepReleaseScan, PrepDone, "received")
-		case it != nil && x.mapping == "confirmed" && it.readsSBOM && it.reads:
-			s2 = step(StepReleaseScan, PrepTodo, "profile_ready")
-		default:
-			s2 = step(StepReleaseScan, PrepTodo, "pipeline_missing")
-		}
-
-		// 3. Scansione periodica recente.
-		var s3 PrepareStep
-		switch {
-		case sc.lastPeriodic != nil && !sc.lastPeriodic.Before(now.AddDate(0, 0, -PrepareRecentDays)):
-			s3 = step(StepWeeklyScan, PrepDone, "recent")
-		case sc.lastPeriodic != nil:
-			s3 = step(StepWeeklyScan, PrepTodo, "stale")
-		case sc.lastScan != nil:
-			s3 = step(StepWeeklyScan, PrepTodo, "never")
-		default:
-			s3 = step(StepWeeklyScan, PrepTodo, "no_scan")
-		}
-
-		// 4. Azioni consentite (le stesse regole di Availability, per il servizio).
-		var s4 PrepareStep
-		if repo == "" {
-			s4 = step(StepActions, PrepNA, "needs_repository")
-			f.Rescan, f.PrepareFix = "none", "none"
-		} else {
-			f.Rescan = prepActionState(actions, fileSHA, ops.OpsRescan, x.provider, sv.ID, sv.Repository)
-			f.PrepareFix = prepActionState(actions, fileSHA, ops.OpsPrepareFix, x.provider, sv.ID, sv.Repository)
-			s4 = step(StepActions, PrepDone, "ready")
-			for _, st := range []string{"none", "read_only", "unapproved", "blocked"} {
-				if f.Rescan == st || f.PrepareFix == st {
-					s4 = step(StepActions, PrepTodo, st)
-					break
-				}
-			}
-		}
-
-		// 5. Renovate come la politica.
-		var s5 PrepareStep
-		if repo == "" {
-			s5 = step(StepRenovate, PrepNA, "needs_repository")
-			f.Renovate = "unknown"
-		} else {
-			si := serviceInfo{Criticality: x.crit}
-			names := lockedNames(locks[sv.ID])
-			var cur *string
-			c, read := current[sv.ID]
-			if read {
-				f.RenovateReadAt = &c.at
-				if c.found {
-					cur = &c.content
-				}
-			}
-			cmp := CompareRenovate(RenderRenovate(pol, si.crit(), names), cur, pol, names)
-			if read && !c.found {
-				cmp.Status = "missing"
-			}
-			f.Renovate = cmp.Status
-			f.Dependabot = dependabot[sv.ID]
-			f.RenovatePullRepo = it != nil && (it.Kind == "github" || it.Kind == "gitea")
-			if cmp.Status == "aligned" {
-				s5 = step(StepRenovate, PrepDone, "aligned")
-			} else {
-				s5 = step(StepRenovate, PrepTodo, cmp.Status)
-			}
-		}
-
-		sv.Steps = []PrepareStep{s1, s2, s3, s4, s5}
-		for _, st := range sv.Steps {
-			if st.State == PrepDone {
-				sv.Done++
-			}
-		}
-		app.Services = append(app.Services, sv)
+		app.Services = append(app.Services, d.serviceSteps(x, now))
 	}
+}
 
-	// L'applicazione: per ogni passo lo stato del servizio peggiore (da fare prima di non
-	// applicabile prima di fatto); pronta se non ha niente da fare.
+func prepStep(key, state, reason string) PrepareStep {
+	return PrepareStep{Key: key, State: state, Reason: reason}
+}
+
+// serviceSteps calcola i cinque passi di un servizio e i dati tecnici che li spiegano.
+func (d *prepareData) serviceSteps(x prepSvcRow, now time.Time) PrepareService {
+	sv := x.svc
+	f := &sv.Facts
+	f.MappingStatus = x.mapping
+	var it *prepIntegration
+	if x.integID != nil {
+		if p, ok := d.integ[*x.integID]; ok {
+			it = &p
+			f.IntegrationID, f.IntegrationKind, f.IntegrationName = x.integID, p.Kind, p.Name
+			f.Profile, f.ProfileReadsSBOM, f.ProfileReadsVulns = p.profile, p.readsSBOM, p.reads
+		}
+	}
+	repo := sv.Repository
+	if repo == "" {
+		repo = f.ConnectorRepo
+	}
+	s1 := d.connectedStep(x, it)
+	sc := d.scans[sv.ID]
+	f.LastReleaseAt, f.ReleaseSBOM, f.ReleaseReport, f.LastScanAt, f.LastPeriodicScan = sc.lastRelease, sc.sbom, sc.report, sc.lastScan, sc.lastPeriodic
+	s2 := releaseScanStep(x, it, sc)
+	s3 := weeklyScanStep(sc, now)
+	s4 := d.actionsStep(f, x, sv, repo)
+	s5 := d.renovateStep(f, x, sv.ID, it, repo)
+	sv.Steps = []PrepareStep{s1, s2, s3, s4, s5}
+	for _, st := range sv.Steps {
+		if st.State == PrepDone {
+			sv.Done++
+		}
+	}
+	return sv
+}
+
+// connectedStep: 1. collegata al connettore.
+func (d *prepareData) connectedStep(x prepSvcRow, it *prepIntegration) PrepareStep {
+	switch {
+	case it != nil && x.mapping == "confirmed":
+		return prepStep(StepConnected, PrepDone, "confirmed")
+	case it != nil:
+		return prepStep(StepConnected, PrepTodo, "not_confirmed")
+	case len(d.integ) == 0:
+		return prepStep(StepConnected, PrepTodo, "no_integration")
+	default:
+		return prepStep(StepConnected, PrepTodo, "not_found")
+	}
+}
+
+// releaseScanStep: 2. SBOM e scansione al rilascio.
+func releaseScanStep(x prepSvcRow, it *prepIntegration, sc scanFacts) PrepareStep {
+	switch {
+	case sc.sbom && sc.report:
+		return prepStep(StepReleaseScan, PrepDone, "received")
+	case it != nil && x.mapping == "confirmed" && it.readsSBOM && it.reads:
+		return prepStep(StepReleaseScan, PrepTodo, "profile_ready")
+	default:
+		return prepStep(StepReleaseScan, PrepTodo, "pipeline_missing")
+	}
+}
+
+// weeklyScanStep: 3. scansione periodica recente.
+func weeklyScanStep(sc scanFacts, now time.Time) PrepareStep {
+	switch {
+	case sc.lastPeriodic != nil && !sc.lastPeriodic.Before(now.AddDate(0, 0, -PrepareRecentDays)):
+		return prepStep(StepWeeklyScan, PrepDone, "recent")
+	case sc.lastPeriodic != nil:
+		return prepStep(StepWeeklyScan, PrepTodo, "stale")
+	case sc.lastScan != nil:
+		return prepStep(StepWeeklyScan, PrepTodo, "never")
+	default:
+		return prepStep(StepWeeklyScan, PrepTodo, "no_scan")
+	}
+}
+
+// actionsStep: 4. azioni consentite (le stesse regole di Availability, per il servizio).
+func (d *prepareData) actionsStep(f *PrepareFacts, x prepSvcRow, sv PrepareService, repo string) PrepareStep {
+	if repo == "" {
+		f.Rescan, f.PrepareFix = "none", "none"
+		return prepStep(StepActions, PrepNA, "needs_repository")
+	}
+	f.Rescan = prepActionState(d.actions, d.fileSHA, ops.OpsRescan, x.provider, sv.ID, sv.Repository)
+	f.PrepareFix = prepActionState(d.actions, d.fileSHA, ops.OpsPrepareFix, x.provider, sv.ID, sv.Repository)
+	for _, st := range []string{"none", "read_only", "unapproved", "blocked"} {
+		if f.Rescan == st || f.PrepareFix == st {
+			return prepStep(StepActions, PrepTodo, st)
+		}
+	}
+	return prepStep(StepActions, PrepDone, "ready")
+}
+
+// renovateStep: 5. Renovate come la politica.
+func (d *prepareData) renovateStep(f *PrepareFacts, x prepSvcRow, serviceID string, it *prepIntegration, repo string) PrepareStep {
+	if repo == "" {
+		f.Renovate = "unknown"
+		return prepStep(StepRenovate, PrepNA, "needs_repository")
+	}
+	si := serviceInfo{Criticality: x.crit}
+	names := lockedNames(d.locks[serviceID])
+	var cur *string
+	c, read := d.current[serviceID]
+	if read {
+		f.RenovateReadAt = &c.at
+		if c.found {
+			cur = &c.content
+		}
+	}
+	cmp := CompareRenovate(RenderRenovate(d.pol, si.crit(), names), cur, d.pol, names)
+	if read && !c.found {
+		cmp.Status = "missing"
+	}
+	f.Renovate = cmp.Status
+	f.Dependabot = d.dependabot[serviceID]
+	f.RenovatePullRepo = it != nil && (it.Kind == "github" || it.Kind == "gitea")
+	if cmp.Status == "aligned" {
+		return prepStep(StepRenovate, PrepDone, "aligned")
+	}
+	return prepStep(StepRenovate, PrepTodo, cmp.Status)
+}
+
+// summarize riassume per applicazione: per ogni passo lo stato del servizio peggiore (da fare
+// prima di non applicabile prima di fatto); pronta se non ha niente da fare.
+func (v *PrepareView) summarize() {
 	rank := map[string]int{PrepTodo: 0, PrepNA: 1, PrepDone: 2}
 	for i := range v.Items {
 		a := &v.Items[i]
@@ -458,15 +536,6 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			best, v.Summary.MostMissing = n, k
 		}
 	}
-	// Voci del filtro: i team attivi.
-	teams, err := q.PrepareTeams(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, t := range teams {
-		v.Teams = append(v.Teams, vulns.IDName{ID: t.ID, Name: t.Name})
-	}
-	return v, nil
 }
 
 // prepActionState è lo stato di un tipo di azione per un servizio, con le regole di actionFor e
