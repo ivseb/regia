@@ -31,6 +31,7 @@ const MaxVulnerabilities = 20000
 var severities = map[string]string{"critical": "critical", "high": "high", "important": "high", "medium": "medium", "moderate": "medium",
 	"low": "low", "negligible": "low", "minor": "low", "info": "info", "informational": "info", "unknown": "info", "none": "info"}
 
+// SevRank ordina le gravità normalizzate: più alto è peggio.
 var SevRank = map[string]int{"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
 
 // osPURL: tipi di package URL dei pacchetti del sistema operativo (strato immagine).
@@ -44,6 +45,9 @@ type vuln struct {
 	fp                                                                 string
 }
 
+// NormVuln pulisce una vulnerabilità del report: identificativo in maiuscolo (si preferisce la
+// CVE agli alias), gravità normalizzata, strato dedotto dal tipo di PURL. Falso se mancano
+// identificativo o pacchetto.
 func NormVuln(v contract.Vulnerability) (vuln, bool) {
 	id := strings.ToUpper(core.Clip(v.ID, 100))
 	als := []string{}
@@ -100,6 +104,8 @@ func (s *Service) IngestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.
 	return err
 }
 
+// ReceiveVulnReport salva un report e dà la ricevuta; scrive nel registro di audit e prende un
+// blocco per servizio, quindi due report dello stesso servizio non corrono insieme.
 func (s *Service) ReceiveVulnReport(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.VulnReport) (*Receipt, error) {
 	if len(in.Vulnerabilities) > MaxVulnerabilities {
 		return nil, engine.InvalidParams("validation.devsecops.vulns_too_many", "vulnerabilities", map[string]any{"max": MaxVulnerabilities}, "troppe vulnerabilità in un report (massimo %d)", MaxVulnerabilities)

@@ -47,6 +47,8 @@ var VEXJustificationNames = map[string]string{
 // MaxStatementDays: una dichiarazione dura al massimo un anno, poi si rivede.
 const MaxStatementDays = 366
 
+// CveRe è la forma ammessa per l'identificativo di una vulnerabilità (CVE, GHSA o simili):
+// maiuscole, cifre e . _ : -, da 3 a 100 caratteri.
 var CveRe = regexp.MustCompile(`^[A-Z0-9][A-Z0-9._:-]{2,99}$`)
 
 // Statement è una dichiarazione di triage.

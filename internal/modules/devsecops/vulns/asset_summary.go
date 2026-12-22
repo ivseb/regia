@@ -90,6 +90,9 @@ func (s *Service) prodCriticalIDs(ctx context.Context, tx pgx.Tx) ([]string, err
 
 var critOrder = map[string]int{"critical": 4, "high": 3, "medium": 2, "low": 1}
 
+// CriticalInProd elenca i rilievi aperti nelle versioni in produzione dei servizi indicati
+// (svcs e versions sono in parallelo), prima quelli su funzioni critiche, poi per criticità
+// dell'applicazione e anzianità; al massimo 300 righe.
 func CriticalInProd(ctx context.Context, tx pgx.Tx, svcs, versions []string) ([]VulnRow, error) {
 	if len(svcs) == 0 {
 		return []VulnRow{}, nil

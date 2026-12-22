@@ -377,6 +377,8 @@ func (s *Service) IngestSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return err
 }
 
+// ReceiveSBOM salva la SBOM e dà la ricevuta; scrive nel registro di audit e prende un blocco
+// per servizio. Una SBOM identica a quella già salvata non cambia nulla.
 func (s *Service) ReceiveSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.SBOM) (*Receipt, error) {
 	d, err := parseSBOMDocument(in)
 	if err != nil {

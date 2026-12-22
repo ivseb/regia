@@ -21,6 +21,8 @@ type SvcRef struct {
 	Name  string
 }
 
+// CleanURL accetta solo link http(s) con host, al massimo 2000 byte; altrimenti dà la stringa
+// vuota, perché il valore viene mostrato come collegamento.
 func CleanURL(s string) string {
 	s = core.Clip(s, 2000)
 	if s == "" {
@@ -37,7 +39,9 @@ func CleanURL(s string) string {
 // Esiti dei controlli
 
 var (
-	modes    = map[string]bool{"off": true, "warn": true, "block": true}
+	modes = map[string]bool{"off": true, "warn": true, "block": true}
+	// Outcomes porta i sinonimi degli esiti dei controlli (pass, success, error…) a quelli del
+	// contratto: passed, failed, skipped, not_run.
 	Outcomes = map[string]string{"passed": "passed", "pass": "passed", "success": "passed", "ok": "passed",
 		"failed": "failed", "fail": "failed", "failure": "failed", "error": "failed",
 		"skipped": "skipped", "skip": "skipped", "not_run": "not_run", "neutral": "not_run", "cancelled": "not_run"}
@@ -82,6 +86,7 @@ func NormChecks(in []contract.CheckResult) ([]contract.CheckResult, error) {
 	return out, nil
 }
 
+// Short abbrevia un hash di commit ai primi 12 caratteri.
 func Short(commit string) string {
 	if len(commit) > 12 {
 		return commit[:12]

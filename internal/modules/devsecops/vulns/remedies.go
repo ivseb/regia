@@ -82,6 +82,8 @@ type RemedyList struct {
 	Manual int `json:"manual"`
 }
 
+// RemedyRow è un rilievo da correggere prima del raggruppamento per rimedio: una riga per
+// vulnerabilità, con servizio, applicazione, scadenza e se qualcuno l'ha in carico.
 type RemedyRow struct {
 	Source                                       string
 	Assignee                                     string
@@ -119,6 +121,8 @@ func (s *Service) RemedyRows(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return s.RemedyRowsFor(ctx, tx, actor, fl, nil)
 }
 
+// RemedyRowsFor è RemedyRows ristretta alle CVE indicate (nil = tutte); considera sempre e solo
+// i rilievi da correggere, perché un rimedio è un lavoro ancora da fare.
 func (s *Service) RemedyRowsFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter, cves []string) ([]RemedyRow, *RemedyList, error) {
 	pol, err := LoadVulnPolicy(ctx, tx)
 	if err != nil {

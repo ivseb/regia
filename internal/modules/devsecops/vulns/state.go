@@ -209,6 +209,8 @@ func checksStatus(cs []contract.CheckResult) string {
 	return st
 }
 
+// Blocking dice se un controllo bloccante non è passato: fallito, oppure saltato, non eseguito
+// o in deroga (stato failed o exception). Una deroga non lo fa passare: resta da mostrare.
 func Blocking(cs []contract.CheckResult) bool {
 	s := checksStatus(cs)
 	return s == "failed" || s == "exception"

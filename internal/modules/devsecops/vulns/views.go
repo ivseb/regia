@@ -449,6 +449,8 @@ type ServiceView struct {
 	History  []ReleaseView `json:"history"`
 }
 
+// ServiceView legge un servizio con la sua mappatura sull'applicazione, senza lo storico dei
+// rilasci; ErrNotFound se non esiste. Non controlla i permessi: lo fa chi chiama.
 func (s *Service) ServiceView(ctx context.Context, tx pgx.Tx, id string) (*ServiceView, error) {
 	st, err := core.LoadSettings(ctx, tx)
 	if err != nil {

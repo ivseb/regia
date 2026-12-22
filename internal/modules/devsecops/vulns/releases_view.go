@@ -99,6 +99,8 @@ const selectRelease = `
 	left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id
 	left join elements ce on ce.tenant_id = c.tenant_id and ce.id = c.element_id and ce.deleted_at is null`
 
+// LoadReleases legge i rilasci che soddisfano la condizione where (testo SQL composto da chi
+// chiama, con i valori in args); where può chiudersi con ordinamento e limite.
 func LoadReleases(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]ReleaseView, error) {
 	// SQL testuale: la condizione sui rilasci arriva dal chiamante (per servizio, per cambio, per elenco di id).
 	rows, err := tx.Query(ctx, selectRelease+" where "+where, args...)

@@ -82,6 +82,8 @@ func DefaultVulnPolicy() VulnPolicy {
 	}
 }
 
+// LoadVulnPolicy legge la politica sulle vulnerabilità (matrice, scalate, soglie); senza riga
+// salvata dà DefaultVulnPolicy.
 func LoadVulnPolicy(ctx context.Context, tx pgx.Tx) (VulnPolicy, error) {
 	p := DefaultVulnPolicy()
 	row, err := coresql.New(tx).VulnPolicyRow(ctx)

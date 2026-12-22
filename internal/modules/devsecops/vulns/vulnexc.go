@@ -191,6 +191,7 @@ func waitingFor(ctx context.Context, tx pgx.Tx, requestID string) ([]string, err
 	return vulnsql.New(tx).ExceptionWaiting(ctx, requestID)
 }
 
+// Today è la data di oggi alla mezzanotte UTC, per confrontare le scadenze delle deroghe.
 func (s *Service) Today() time.Time {
 	n := s.NowUTC()
 	return time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, time.UTC)

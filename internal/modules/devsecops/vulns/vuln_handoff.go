@@ -35,6 +35,8 @@ type Handoff struct {
 	By           string    `json:"by"`
 }
 
+// Handoffs dà il passaggio di consegne di ciascun rilievo dell'elenco, indicizzato per id;
+// i rilievi senza passaggio mancano dalla mappa.
 func Handoffs(ctx context.Context, tx pgx.Tx, items []VulnItem) (map[string]Handoff, error) {
 	ids := make([]string, 0, len(items))
 	for _, v := range items {
@@ -52,6 +54,8 @@ func Handoffs(ctx context.Context, tx pgx.Tx, items []VulnItem) (map[string]Hand
 	return out, nil
 }
 
+// ValidExternalRef accetta un riferimento esterno (ticket, change) di testo libero senza
+// a capo né tabulazioni, oppure un URL https senza credenziali, query o frammento.
 func ValidExternalRef(ref string) bool {
 	if len(ref) > 500 || strings.ContainsAny(ref, "\r\n\t") {
 		return false

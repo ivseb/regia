@@ -15,6 +15,8 @@ import (
 // esempio un gate può dire «vuln_overdue: 0» prima di un rilascio, o una regola può aprire un
 // rischio se «vuln_exceptions» supera una soglia.
 
+// RegisterVuln registra nel motore il campo di ricerca della scadenza delle vulnerabilità e i
+// fatti vuln_* di applicazioni e richieste, usati dalle condizioni di gate e di processo.
 func (s *Service) RegisterVuln(eng *engine.Service) {
 	// Nel linguaggio di query: le applicazioni con vulnerabilità da correggere
 	// per data di scadenza, così «applicazioni con vulnerabilità scadute» è

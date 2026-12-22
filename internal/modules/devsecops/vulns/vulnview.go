@@ -224,6 +224,8 @@ func splitList(s string) []string {
 // che non passano da vulnFrom.
 const FindingNotArchived = ` and not exists (select 1 from services sa where sa.tenant_id = f.tenant_id and sa.id = f.service_id and sa.archived_at is not null)`
 
+// VulnFrom è la FROM comune dell'elenco dei rilievi (alias f e join di applicazione, spazio e
+// team): le colonne da leggere sono VulnCols.
 const VulnFrom = `
 	from findings f
 	left join elements ae on ae.tenant_id = f.tenant_id and ae.id = f.application_element_id
@@ -311,6 +313,7 @@ type VulnWhere struct {
 	Production  bool   `json:"production"`
 }
 
+// VulnCols sono le colonne di un rilievo, nell'ordine in cui le legge ScanVuln.
 const VulnCols = `f.id::text, f.cve, f.severity, f.package, f.installed_version, f.fixed_in, f.layer, f.url, f.stage, f.first_seen, f.due_at, f.sla_days,
 	f.service_id::text, sv.name, f.application_element_id::text, ae.ref, ae.title, a.criticality, coalesce(a.supports_critical_function, false),
 	f.team_id::text, t.name, f.team_manual, f.assignee_id::text, am.display_name,
@@ -319,6 +322,8 @@ const VulnCols = `f.id::text, f.cve, f.severity, f.package, f.installed_version,
 	coalesce(a.origin, 'internal'), f.category, case when f.category = 'vulnerability' then '' else coalesce(f.details ->> 'file', '') end,
 	case when f.category = 'vulnerability' then 0 else coalesce((f.details ->> 'line')::int, 0) end`
 
+// ScanVuln legge una riga di VulnCols e calcola i giorni alla scadenza (negativi se scaduto) per
+// i rilievi ancora da correggere; now è l'istante di riferimento.
 func ScanVuln(row pgx.Row, now time.Time) (VulnItem, error) {
 	var v VulnItem
 	err := row.Scan(&v.ID, &v.CVE, &v.Severity, &v.Package, &v.Version, &v.FixedIn, &v.Layer, &v.URL, &v.Stage, &v.FirstSeen, &v.DueAt, &v.SLADays,

@@ -44,12 +44,14 @@ func CountSev(sev, cond string) string {
 // VulnTally conta in memoria con la stessa regola: per ogni CVE resta la gravità peggiore.
 type VulnTally map[string]string
 
+// Add registra la gravità del rilievo per la chiave, tenendo la peggiore già vista.
 func (t VulnTally) Add(key, sev string) {
 	if old, ok := t[key]; !ok || SevRank[sev] > SevRank[old] {
 		t[key] = sev
 	}
 }
 
+// Severities conta le chiavi con gravità critica e alta.
 func (t VulnTally) Severities() (critical, high int) {
 	for _, s := range t {
 		switch s {

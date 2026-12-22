@@ -40,6 +40,8 @@ type SpaceFlag struct {
 // CertSections sono le sezioni della certificazione del rilascio, nell'ordine predefinito.
 var CertSections = []string{"change", "releases", "items", "tests", "sonar", "security", "gate"}
 
+// LoadReleaseSettings legge le impostazioni dei rilasci con le eccezioni per spazio; senza riga
+// salvata valgono la chiusura per parole chiave spenta e l'ordine predefinito delle sezioni.
 func LoadReleaseSettings(ctx context.Context, tx pgx.Tx) (ReleaseSettings, error) {
 	st := ReleaseSettings{CertSections: append([]string(nil), CertSections...), Spaces: []SpaceFlag{}}
 	q := vulnsql.New(tx)
