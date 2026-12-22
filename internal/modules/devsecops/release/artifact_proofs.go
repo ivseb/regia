@@ -385,37 +385,18 @@ func (s *Service) AddArtifactProof(ctx context.Context, tx pgx.Tx, a engine.Acto
 	if err != nil {
 		return "", err
 	}
-	in.Reference = strings.TrimSpace(in.Reference)
-	in.Source = strings.TrimSpace(in.Source)
-	if len(in.Reference) < 3 || len(in.Reference) > 500 {
-		return "", engine.InvalidValue("reference", "indica il riferimento alla prova originale")
-	}
-	if !vulns.ValidExternalRef(in.Reference) {
-		return "", engine.InvalidValue("reference", "indica un collegamento HTTPS senza credenziali, parametri o frammenti")
-	}
-	if (in.SourceVersion != "" && in.SourceVersion != key.Version) || (in.SourceCommit != "" && in.SourceCommit != key.Commit) || (in.SourceDigest != "" && in.SourceDigest != key.Digest) {
-		return "", engine.InvalidValue("version", "gli identificativi della fonte sono diversi da quelli selezionati")
+	if err := checkProofSource(&in, key); err != nil {
+		return "", err
 	}
 	hash := ""
 	details := []string{}
 	if api {
-		if err := core.Lock(ctx, tx, "api-proof/"+key.Service+"/"+key.Version); err != nil {
-			return "", err
-		}
-		in.Source = "OpenAPI"
-		in.ObservedAt = s.NowUTC()
-		hash, in.Outcome, details, err = evaluateSpec(in.Specification, key.Version, in.Phase, in.RuleVersion)
+		hash, details, err = s.evaluateAPIProof(ctx, tx, &in, key)
 		if err != nil {
 			return "", err
 		}
-	} else {
-		if !slices.Contains(proofKinds, in.Kind) || !slices.Contains([]string{"passed", "warning", "failed"}, in.Outcome) || len(in.Source) < 1 || len(in.Source) > 120 || in.ObservedAt.IsZero() || in.ObservedAt.After(s.NowUTC().Add(time.Minute)) {
-			return "", engine.InvalidValue("source", "indica tipo, fonte, esito e data della prova")
-		}
-		if in.SourceVersion != key.Version || in.SourceDigest != key.Digest || in.SourceCommit != key.Commit {
-			return "", engine.InvalidValue("version", "la fonte deve indicare esattamente versione, digest e commit dell'artefatto")
-		}
-		in.Phase, in.RuleVersion = "", ""
+	} else if err := s.checkManualProof(&in, key); err != nil {
+		return "", err
 	}
 	id, err := releasesql.New(tx).InsertArtifactProof(ctx, releasesql.InsertArtifactProofParams{ServiceID: key.Service, Version: key.Version, Digest: key.Digest, CommitRef: key.Commit,
 		Kind: in.Kind, Source: in.Source, Reference: in.Reference, Outcome: in.Outcome, Phase: in.Phase, RuleVersion: in.RuleVersion, SpecHash: hash, Details: details,
@@ -424,6 +405,45 @@ func (s *Service) AddArtifactProof(ctx context.Context, tx pgx.Tx, a engine.Acto
 		return "", err
 	}
 	return id, releaseAuditPayload(ctx, tx, a, "devsecops.artifact_proof", "artifact_proof", id, artifactProofAudit{Service: key.Service, Version: key.Version, Kind: in.Kind, Rule: in.RuleVersion, Spec: hash, Outcome: in.Outcome})
+}
+
+// checkProofSource normalizza e controlla riferimento e identificativi della
+// fonte, comuni a ogni tipo di prova.
+func checkProofSource(in *ArtifactInput, key ArtifactKey) error {
+	in.Reference = strings.TrimSpace(in.Reference)
+	in.Source = strings.TrimSpace(in.Source)
+	if len(in.Reference) < 3 || len(in.Reference) > 500 {
+		return engine.InvalidValue("reference", "indica il riferimento alla prova originale")
+	}
+	if !vulns.ValidExternalRef(in.Reference) {
+		return engine.InvalidValue("reference", "indica un collegamento HTTPS senza credenziali, parametri o frammenti")
+	}
+	if (in.SourceVersion != "" && in.SourceVersion != key.Version) || (in.SourceCommit != "" && in.SourceCommit != key.Commit) || (in.SourceDigest != "" && in.SourceDigest != key.Digest) {
+		return engine.InvalidValue("version", "gli identificativi della fonte sono diversi da quelli selezionati")
+	}
+	return nil
+}
+
+func (s *Service) evaluateAPIProof(ctx context.Context, tx pgx.Tx, in *ArtifactInput, key ArtifactKey) (string, []string, error) {
+	if err := core.Lock(ctx, tx, "api-proof/"+key.Service+"/"+key.Version); err != nil {
+		return "", []string{}, err
+	}
+	in.Source = "OpenAPI"
+	in.ObservedAt = s.NowUTC()
+	hash, outcome, details, err := evaluateSpec(in.Specification, key.Version, in.Phase, in.RuleVersion)
+	in.Outcome = outcome
+	return hash, details, err
+}
+
+func (s *Service) checkManualProof(in *ArtifactInput, key ArtifactKey) error {
+	if !slices.Contains(proofKinds, in.Kind) || !slices.Contains([]string{"passed", "warning", "failed"}, in.Outcome) || len(in.Source) < 1 || len(in.Source) > 120 || in.ObservedAt.IsZero() || in.ObservedAt.After(s.NowUTC().Add(time.Minute)) {
+		return engine.InvalidValue("source", "indica tipo, fonte, esito e data della prova")
+	}
+	if in.SourceVersion != key.Version || in.SourceDigest != key.Digest || in.SourceCommit != key.Commit {
+		return engine.InvalidValue("version", "la fonte deve indicare esattamente versione, digest e commit dell'artefatto")
+	}
+	in.Phase, in.RuleVersion = "", ""
+	return nil
 }
 
 func (s *Service) WaiveArtifact(ctx context.Context, tx pgx.Tx, a engine.Actor, in ArtifactWaiver) (string, error) {
