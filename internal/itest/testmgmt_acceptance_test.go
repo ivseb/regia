@@ -29,7 +29,7 @@ func TestSignedAcceptance(t *testing.T) {
 	epic := admin.do("POST", "/api/v1/work/spaces/WEB/items", map[string]any{"type": "epic", "title": "Ordini"}, http.StatusCreated)
 	s1 := admin.do("POST", "/api/v1/work/spaces/WEB/items", map[string]any{"type": "story", "title": "Nuovo ordine", "parent": epic["key"]}, http.StatusCreated)
 	s2 := admin.do("POST", "/api/v1/work/spaces/WEB/items", map[string]any{"type": "story", "title": "Storico ordini", "parent": epic["key"]}, http.StatusCreated)
-	if _, err := testDB.Owner.Exec(context.Background(), `update elements set parent_id = (select id from elements where ref = $1) where ref = $2`, pk, epic["key"]); err != nil {
+	if _, err := testDB.Owner.Exec(context.Background(), `update elements set parent_id = (select id from elements where tenant_id = $3 and ref = $1) where tenant_id = $3 and ref = $2`, pk, epic["key"], e.tenantID); err != nil {
 		t.Fatal(err)
 	}
 	step := func(a, x string) map[string]any { return map[string]any{"action": a, "expected": x} }
