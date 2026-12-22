@@ -65,43 +65,8 @@ func (s *Service) ingestBranches(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, engine.InvalidValue("items", "al massimo %d rami per invio", maxPushBranches)
 	}
 	for i := range in.Items {
-		b := &in.Items[i]
-		raw := b.Ref
-		if b.Ref = core.Clip(strings.TrimPrefix(strings.TrimSpace(b.Ref), "refs/heads/"), 200); b.Ref == "" {
-			return nil, engine.InvalidValue("items", "ramo %d: serve ref", i+1)
-		}
-		b.Target = core.Clip(strings.TrimPrefix(strings.TrimSpace(b.Target), "refs/heads/"), 200)
-		b.Kind = strings.ToLower(strings.TrimSpace(b.Kind))
-		switch b.Kind {
-		case "branch", "pull_request":
-		case "":
-			b.Kind = "branch"
-			if b.Number > 0 {
-				b.Kind = "pull_request"
-			}
-		case "merge_request":
-			b.Kind = "pull_request"
-		default:
-			return nil, engine.InvalidValue("items", "ramo %s: kind non ammesso (branch, pull_request)", raw)
-		}
-		if b.State = strings.ToLower(strings.TrimSpace(b.State)); b.State == "" {
-			b.State = "open"
-		}
-		if !slices.Contains(branchStates, b.State) {
-			return nil, engine.InvalidValue("items", "ramo %s: state non ammesso (%s)", raw, strings.Join(branchStates, ", "))
-		}
-		switch b.Origin = strings.ToLower(strings.TrimSpace(b.Origin)); b.Origin {
-		case "person", "bot":
-		case "":
-			b.Origin = "person"
-		default:
-			return nil, engine.InvalidValue("items", "ramo %s: origin non ammesso (person, bot)", raw)
-		}
-		if b.At.IsZero() {
-			b.At = s.NowUTC()
-		}
-		if b.Number < 0 || (b.Ahead != nil && *b.Ahead < 0) || (b.Behind != nil && *b.Behind < 0) {
-			return nil, engine.InvalidValue("items", "ramo %s: number, ahead e behind non sono negativi", raw)
+		if err := s.normalizeBranch(i, &in.Items[i]); err != nil {
+			return nil, err
 		}
 	}
 	ref, err := s.EnsureService(ctx, tx, actor, in.Service, "pipeline", true)
@@ -112,20 +77,9 @@ func (s *Service) ingestBranches(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	q := vulnsql.New(tx)
-	changed := 0
-	refs := make([]string, 0, len(in.Items))
-	for _, b := range in.Items {
-		refs = append(refs, b.Ref)
-		// Un evento più vecchio di ciò che Regia sa già non lo riscrive; una riga dedotta cede sempre.
-		params, err := branchUpsertParams(ref.ID, b, source)
-		if err != nil {
-			return nil, err
-		}
-		n, err := q.UpsertBranch(ctx, params)
-		if err != nil {
-			return nil, err
-		}
-		changed += int(n)
+	changed, refs, err := upsertBranches(ctx, q, ref.ID, in.Items, source)
+	if err != nil {
+		return nil, err
 	}
 	closed := 0
 	if in.Complete {
@@ -137,6 +91,68 @@ func (s *Service) ingestBranches(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	return &Receipt{Kind: "branches", ID: ref.ID, Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Created: changed > 0, Changed: changed+closed > 0,
 		Summary: fmt.Sprintf("%s: %d rami aggiornati, %d chiusi", ref.Name, changed, closed)}, nil
+}
+
+// normalizeBranch ripulisce e convalida un ramo ricevuto (l'i-esimo dell'invio), completando i valori assenti.
+func (s *Service) normalizeBranch(i int, b *contract.Branch) error {
+	raw := b.Ref
+	if b.Ref = core.Clip(strings.TrimPrefix(strings.TrimSpace(b.Ref), "refs/heads/"), 200); b.Ref == "" {
+		return engine.InvalidValue("items", "ramo %d: serve ref", i+1)
+	}
+	b.Target = core.Clip(strings.TrimPrefix(strings.TrimSpace(b.Target), "refs/heads/"), 200)
+	b.Kind = strings.ToLower(strings.TrimSpace(b.Kind))
+	switch b.Kind {
+	case "branch", "pull_request":
+	case "":
+		b.Kind = "branch"
+		if b.Number > 0 {
+			b.Kind = "pull_request"
+		}
+	case "merge_request":
+		b.Kind = "pull_request"
+	default:
+		return engine.InvalidValue("items", "ramo %s: kind non ammesso (branch, pull_request)", raw)
+	}
+	if b.State = strings.ToLower(strings.TrimSpace(b.State)); b.State == "" {
+		b.State = "open"
+	}
+	if !slices.Contains(branchStates, b.State) {
+		return engine.InvalidValue("items", "ramo %s: state non ammesso (%s)", raw, strings.Join(branchStates, ", "))
+	}
+	switch b.Origin = strings.ToLower(strings.TrimSpace(b.Origin)); b.Origin {
+	case "person", "bot":
+	case "":
+		b.Origin = "person"
+	default:
+		return engine.InvalidValue("items", "ramo %s: origin non ammesso (person, bot)", raw)
+	}
+	if b.At.IsZero() {
+		b.At = s.NowUTC()
+	}
+	if b.Number < 0 || (b.Ahead != nil && *b.Ahead < 0) || (b.Behind != nil && *b.Behind < 0) {
+		return engine.InvalidValue("items", "ramo %s: number, ahead e behind non sono negativi", raw)
+	}
+	return nil
+}
+
+// upsertBranches scrive i rami e restituisce quanti sono cambiati e i loro riferimenti, in ordine di arrivo.
+func upsertBranches(ctx context.Context, q *vulnsql.Queries, serviceID string, items []contract.Branch, source string) (int, []string, error) {
+	changed := 0
+	refs := make([]string, 0, len(items))
+	for _, b := range items {
+		refs = append(refs, b.Ref)
+		// Un evento più vecchio di ciò che Regia sa già non lo riscrive; una riga dedotta cede sempre.
+		params, err := branchUpsertParams(serviceID, b, source)
+		if err != nil {
+			return 0, nil, err
+		}
+		n, err := q.UpsertBranch(ctx, params)
+		if err != nil {
+			return 0, nil, err
+		}
+		changed += int(n)
+	}
+	return changed, refs, nil
 }
 
 // SeeBranch prende nota di un ramo nominato da un controllo o da un'analisi. Se Regia lo conosce già
