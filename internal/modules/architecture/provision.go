@@ -14,17 +14,27 @@ import (
 )
 
 const (
-	SpaceKey     = "ARC"
-	AssetType    = "logical_asset"
-	AppType      = "application"
-	ImpactType   = "impact"
-	RequestType  = "business_request" // tipo del modulo demand
+	// SpaceKey è la chiave dello spazio del catalogo di architettura.
+	SpaceKey = "ARC"
+	// AssetType è il tipo di elemento dell'asset logico.
+	AssetType = "logical_asset"
+	// AppType è il tipo di elemento dell'applicazione.
+	AppType = "application"
+	// ImpactType è il tipo di elemento dell'impatto di una richiesta su un'applicazione; sta nello spazio delle richieste.
+	ImpactType = "impact"
+	// RequestType è il tipo di elemento della richiesta di business, definito dal modulo del demand.
+	RequestType = "business_request" // tipo del modulo demand
+	// RequestSpace è la chiave dello spazio delle richieste di business.
 	RequestSpace = "DEM"
 
+	// RelComposedOf è la relazione asset logico → applicazione che lo compone.
 	RelComposedOf = "composed_of"
-	RelUses       = "uses"
-	RelConcerns   = "concerns"
-	RelDependsOn  = "depends_on"
+	// RelUses è la relazione asset logico → applicazione che usa senza farne parte.
+	RelUses = "uses"
+	// RelConcerns è la relazione richiesta → asset logico citato.
+	RelConcerns = "concerns"
+	// RelDependsOn è la dipendenza generica tra due impatti della stessa richiesta.
+	RelDependsOn = "depends_on"
 )
 
 //go:embed starter/*.json

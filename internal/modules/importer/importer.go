@@ -86,6 +86,8 @@ type apiCreds struct {
 	expires time.Time
 }
 
+// New avvia il servizio con il suo contesto di lavoro in background; allegati di default fino a 25 MiB.
+// Close ferma il lavoro in background.
 func New(o Options) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
 	if o.Log == nil {

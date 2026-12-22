@@ -15,6 +15,9 @@ import (
 	"regia/internal/platform/rbac"
 )
 
+// Service gestisce gli organi (comitati, CAB), le loro sedute e l'ordine del giorno.
+// Le decisioni passano dalle approvazioni del nucleo; i moduli possono aggiungere punti
+// all'agenda (Compose) e reagire alle decisioni (OnDecision).
 type Service struct {
 	eng       *engine.Service
 	approvals *approval.Service
@@ -26,6 +29,9 @@ type Service struct {
 	milestones MilestoneFunc
 }
 
+// New costruisce il servizio; con ap non nil iscrive in seduta le richieste di
+// approvazione che si aprono per un organo. Le decisioni prese fuori seduta
+// tornano in seduta per la ratifica.
 func New(eng *engine.Service, ap *approval.Service) *Service {
 	s := &Service{eng: eng, approvals: ap}
 	s.Compose(s.composeRatify) // Le decisioni prese fuori seduta tornano in seduta per la ratifica

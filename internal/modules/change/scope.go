@@ -14,6 +14,7 @@ import (
 	"regia/internal/platform/audit"
 )
 
+// ScopeTarget è un bersaglio del perimetro di un change: l'applicazione, con servizio, versione e ambiente se noti, a cui l'autorizzazione si riferisce.
 type ScopeTarget struct {
 	Digest      string `json:"digest,omitempty"`
 	Title       string `json:"title,omitempty"`
@@ -23,6 +24,8 @@ type ScopeTarget struct {
 	Environment string `json:"environment,omitempty"`
 	Origin      string `json:"origin,omitempty"`
 }
+
+// ScopeRevision è una revisione passata del perimetro, con chi l'ha presentata e quando, e quando è stata concessa l'autorizzazione.
 type ScopeRevision struct {
 	Admin     bool          `json:"admin,omitempty"`
 	Revision  int           `json:"revision"`
@@ -33,6 +36,10 @@ type ScopeRevision struct {
 	Reason    string        `json:"reason,omitempty"`
 	Targets   []ScopeTarget `json:"targets"`
 }
+
+// Scope è il perimetro dell'autorizzazione di un change: i bersagli correnti e la storia delle revisioni. Review non è vuoto
+// se il perimetro è da riesaminare. MayReset e MayConfirm dicono se chi guarda può riaprire la preparazione o confermare;
+// Stamp cambia a ogni modifica e serve a non decidere su dati superati.
 type Scope struct {
 	Revision   int             `json:"revision"`
 	Review     string          `json:"review,omitempty"`
@@ -107,6 +114,8 @@ func (s *Service) scope(ctx context.Context, tx pgx.Tx, a engine.Actor, el *engi
 	return v, err
 }
 
+// ReviewInput è la richiesta di riesame del perimetro: Revision e Stamp devono essere quelli letti, Reason (al più 500 caratteri) è obbligatoria.
+// Con Confirm l'amministratore conferma l'autorizzazione già data invece di riaprire la preparazione.
 type ReviewInput struct {
 	Revision int    `json:"revision"`
 	Stamp    string `json:"stamp"`

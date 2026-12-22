@@ -20,6 +20,8 @@ import (
 // Ore registrate e costi calcolati
 // ---------------------------------------------------------------------
 
+// WorkLog è una registrazione di ore su un elemento. CostCents è il costo in valuta base e resta nil se non c'è una tariffa valida;
+// RateKind dice se la tariffa è della persona o del ruolo.
 type WorkLog struct {
 	ID         string `json:"id"`
 	ElementID  string `json:"element_id"`
@@ -40,12 +42,14 @@ type WorkLog struct {
 	FxRate        *float64 `json:"fx_rate"`
 }
 
+// WorkLogFilter restringe le ore per elemento, persona e intervallo di date (From e To in AAAA-MM-GG); i campi vuoti non filtrano.
 type WorkLogFilter struct {
 	Element  string
 	MemberID string
 	From, To string
 }
 
+// WorkLogs elenca le ore secondo il filtro; serve il permesso di lettura sulla finanza.
 func (s *Service) WorkLogs(ctx context.Context, tx pgx.Tx, actor engine.Actor, f WorkLogFilter) ([]WorkLog, error) {
 	if err := requireRead(actor); err != nil {
 		return nil, err
@@ -99,6 +103,8 @@ type WorkLogInput struct {
 	Text          *string `json:"text"`
 }
 
+// CreateWorkLog registra ore su un elemento per una persona (chi chiama se manca), da più di 0 a 24 ore; servono lettura e scrittura sulla finanza.
+// Ne calcola subito il costo con la tariffa valida.
 func (s *Service) CreateWorkLog(ctx context.Context, tx pgx.Tx, actor engine.Actor, in WorkLogInput) (*WorkLog, error) {
 	if err := requireWrite(actor); err != nil {
 		return nil, err
@@ -153,6 +159,7 @@ func (s *Service) CreateWorkLog(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return nil, engine.ErrNotFound
 }
 
+// DeleteWorkLog elimina una registrazione di ore; serve il permesso di scrittura sulla finanza, ErrNotFound se non esiste.
 func (s *Service) DeleteWorkLog(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
 	if err := requireWrite(actor); err != nil {
 		return err
@@ -189,6 +196,7 @@ func (s *Service) Recompute(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 		ActorMemberID: actor.MemberID, IP: actor.IP}, recomputeAudit(res))
 }
 
+// RecomputeResult è l'esito di un ricalcolo del costo delle ore: quante hanno un costo e quante restano senza tariffa o senza cambio.
 type RecomputeResult struct {
 	Costed      int64 `json:"costed"`       // ore con un costo
 	WithoutRate int64 `json:"without_rate"` // ore senza tariffa valida (o senza cambio)

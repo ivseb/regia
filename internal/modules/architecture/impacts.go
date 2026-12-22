@@ -122,6 +122,7 @@ func (s *Service) canCite(ctx context.Context, tx pgx.Tx, actor engine.Actor, el
 	return engine.HasRole(ctx, tx, el.ID, actor.MemberID, []string{"requester", "business_owner"})
 }
 
+// Analysis restituisce l'analisi tecnica di una richiesta di business: asset citati, applicazioni proposte e impatti; CanEdit dice se chi chiama può modificarla.
 func (s *Service) Analysis(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*Analysis, error) {
 	el, err := s.request(ctx, tx, actor, ref)
 	if err != nil {
@@ -174,6 +175,8 @@ func (s *Service) CiteAsset(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	return err
 }
 
+// UnciteAsset toglie da una richiesta il riferimento a un asset logico. Lo possono fare gli analisti, il richiedente e il referente di business,
+// e solo se il contenuto della richiesta è ancora modificabile.
 func (s *Service) UnciteAsset(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, assetID string) error {
 	el, err := s.request(ctx, tx, actor, ref)
 	if err != nil {

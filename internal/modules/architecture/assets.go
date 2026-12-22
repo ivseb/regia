@@ -13,6 +13,7 @@ import (
 	"regia/internal/platform/db"
 )
 
+// Component è un'applicazione dentro un asset logico: Relation dice se ne fa parte (composed_of) o la usa (uses).
 type Component struct {
 	ApplicationID string  `json:"application_id"`
 	Key           string  `json:"key"`
@@ -23,6 +24,7 @@ type Component struct {
 	Criticality   *string `json:"criticality"`
 }
 
+// Asset è un asset logico del catalogo (prodotto, servizio, canale, capability o altro) con le applicazioni che lo compongono.
 type Asset struct {
 	ID          string      `json:"id"`
 	Key         string      `json:"key"`
@@ -35,6 +37,7 @@ type Asset struct {
 	Components  []Component `json:"components"`
 }
 
+// Assets elenca gli asset logici con i loro componenti; elenco vuoto, mai nil, se non ce ne sono.
 func (s *Service) Assets(ctx context.Context, tx pgx.Tx) ([]Asset, error) {
 	q := archsql.New(tx)
 	rows, err := q.ListAssets(ctx)
@@ -61,6 +64,7 @@ func (s *Service) Assets(ctx context.Context, tx pgx.Tx) ([]Asset, error) {
 	return list, nil
 }
 
+// AssetInput è la creazione di un asset logico. Kind assente vale «product»; OwnerUnitID è l'unità organizzativa responsabile, facoltativa.
 type AssetInput struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -70,6 +74,8 @@ type AssetInput struct {
 
 var assetKinds = map[string]bool{"product": true, "service": true, "channel": true, "capability": true, "other": true}
 
+// CreateAsset crea un asset logico e ne avvia il processo; serve PermWrite. Restituisce l'id dell'elemento.
+// Un'unità responsabile inesistente è un errore di validazione.
 func (s *Service) CreateAsset(ctx context.Context, tx pgx.Tx, actor engine.Actor, in AssetInput) (string, error) {
 	if !actor.Has(PermWrite) {
 		return "", engine.ErrForbidden
@@ -170,6 +176,7 @@ func (s *Service) AddComponent(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return err
 }
 
+// RemoveComponent toglie il legame tra asset e applicazione, qualunque sia (composed_of o uses); serve PermWrite.
 func (s *Service) RemoveComponent(ctx context.Context, tx pgx.Tx, actor engine.Actor, assetID, appID string) error {
 	if !actor.Has(PermWrite) {
 		return engine.ErrForbidden

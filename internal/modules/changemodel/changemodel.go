@@ -22,9 +22,13 @@ import (
 var starters embed.FS
 
 const (
-	TypeKey   = "change_model"
-	TypeName  = "Modello di change standard"
-	SpaceKey  = "CAB"
+	// TypeKey è la chiave del tipo di elemento «modello di change standard».
+	TypeKey = "change_model"
+	// TypeName è il nome mostrato del tipo di elemento dei modelli.
+	TypeName = "Modello di change standard"
+	// SpaceKey è la chiave dello spazio dei modelli di change e delle sedute del CAB.
+	SpaceKey = "CAB"
+	// SpaceName è il nome mostrato dello spazio «Change e CAB».
 	SpaceName = "Change e CAB"
 	// Prefisso delle chiavi: MCS-1, MCS-2…
 	RefPrefix = "MCS"

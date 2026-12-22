@@ -38,6 +38,7 @@ type DistTarget struct {
 	Percent         *float64 `json:"percent"`
 }
 
+// DistInput è la richiesta di ripartire lo stanziato di un nodo ai figli, secondo Mode, con la motivazione.
 type DistInput struct {
 	Mode       string       `json:"mode"`
 	TotalCents *int64       `json:"total_cents"` // da ripartire; predefinito: lo stanziato del nodo
@@ -45,6 +46,7 @@ type DistInput struct {
 	Reason     string       `json:"reason"`
 }
 
+// DistLine è una riga dell'anteprima di ripartizione: lo stanziato attuale e quello proposto, la differenza e gli avvisi, in centesimi.
 type DistLine struct {
 	AllocationID   *string  `json:"allocation_id"`
 	OrgUnitID      *string  `json:"org_unit_id"`
@@ -61,6 +63,8 @@ type DistLine struct {
 	target         DistTarget
 }
 
+// DistPreview è l'anteprima di una ripartizione: le righe, quanto resterebbe distribuito e di riserva dopo la conferma, e di quanto
+// si supera il nodo. Valid dice se si può confermare.
 type DistPreview struct {
 	NodeID           string     `json:"node_id"`
 	Mode             string     `json:"mode"`

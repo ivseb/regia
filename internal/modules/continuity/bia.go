@@ -385,6 +385,7 @@ type optInt struct {
 	V   *int
 }
 
+// UnmarshalJSON segna il campo come presente anche quando il valore è null, così un aggiornamento parziale distingue «non toccare» da «svuota».
 func (o *optInt) UnmarshalJSON(b []byte) error {
 	o.Set = true
 	return json.Unmarshal(b, &o.V)
@@ -395,6 +396,7 @@ type optBool struct {
 	V   *bool
 }
 
+// UnmarshalJSON segna il campo come presente anche quando il valore è null, così un aggiornamento parziale distingue «non toccare» da «svuota».
 func (o *optBool) UnmarshalJSON(b []byte) error {
 	o.Set = true
 	return json.Unmarshal(b, &o.V)

@@ -19,17 +19,26 @@ import (
 )
 
 const (
-	SpaceKey       = "ARC"
-	BIAType        = "bia"
-	ResTestType    = "resilience_test"
-	AppType        = "application"
+	// SpaceKey è la chiave dello spazio con le BIA e i test di resilienza.
+	SpaceKey = "ARC"
+	// BIAType è il tipo di elemento dell'analisi d'impatto (BIA) di una capability.
+	BIAType = "bia"
+	// ResTestType è il tipo di elemento del test di resilienza.
+	ResTestType = "resilience_test"
+	// AppType è il tipo di elemento «applicazione» del catalogo di architettura.
+	AppType = "application"
+	// CapabilityType è il tipo di elemento «capability» del catalogo di architettura.
 	CapabilityType = "capability"
-	ProviderType   = "ict_provider"
-	PageType       = "page"
+	// ProviderType è il tipo di elemento del fornitore ICT, gestito dal modulo del rischio.
+	ProviderType = "ict_provider"
+	// PageType è il tipo di elemento della pagina della conoscenza che può fare da piano di continuità.
+	PageType = "page"
 
 	// RelPlanFor: pagina della Knowledge → capability o applicazione di cui è il piano di continuità.
-	RelPlanFor  = "continuity_plan_for"
+	RelPlanFor = "continuity_plan_for"
+	// RelSupports è la relazione «sostiene» che il modello di continuità segue lungo il grafo.
 	RelSupports = "supports"
+	// RelProvided è la relazione «erogato da» verso il fornitore ICT, letta dal modello di continuità.
 	RelProvided = "provided_by"
 
 	// Collector è il collettore delle evidenze automatiche dei test.
@@ -37,11 +46,15 @@ const (
 
 	// Fasi dei processi di partenza (le guardie e gli agganci le cercano per nome e categoria).
 	PhaseBIAApproved = "Approvata"
-	PhaseTestDone    = "Eseguito"
+	// PhaseTestDone è la fase del test di resilienza eseguito.
+	PhaseTestDone = "Eseguito"
 
-	PermWrite   = rbac.ContinuityWrite
+	// PermWrite permette di scrivere BIA in bozza e test e di collegare i piani.
+	PermWrite = rbac.ContinuityWrite
+	// PermApprove permette di approvare la BIA, che ne congela la versione in vigore.
 	PermApprove = rbac.ContinuityApprove
-	PermAdmin   = rbac.ContinuityAdmin
+	// PermAdmin permette di configurare scale, orizzonti e tipi di test.
+	PermAdmin = rbac.ContinuityAdmin
 )
 
 // Esiti di un test.

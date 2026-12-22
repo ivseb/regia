@@ -18,6 +18,7 @@ import (
 // ---------------------------------------------------------------------
 // Profili di mappatura (import_profiles, target work_items)
 
+// Profile è una mappatura salvata con un nome, da riusare in un altro import dello stesso tipo di origine.
 type Profile struct {
 	ID        string    `json:"id"`
 	Name      string    `json:"name"`
@@ -26,6 +27,7 @@ type Profile struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+// Profiles elenca i profili di mappatura salvati; solo per chi amministra.
 func (s *Service) Profiles(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Profile, error) {
 	if err := requireAdmin(actor); err != nil {
 		return nil, err
@@ -51,6 +53,9 @@ type ProfileInput struct {
 	Mapping *Mapping `json:"mapping"`
 }
 
+// SaveProfile crea (id vuoto) o aggiorna un profilo dalla mappatura indicata o da quella
+// dell'esecuzione in.RunID, senza le date degli sprint di quell'export. Nome obbligatorio e unico
+// (altrimenti errore di duplicato); solo per chi amministra. Restituisce il profilo salvato.
 func (s *Service) SaveProfile(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in ProfileInput) (*Profile, error) {
 	if err := requireAdmin(actor); err != nil {
 		return nil, err
@@ -112,6 +117,7 @@ func (s *Service) SaveProfile(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return nil, engine.ErrNotFound
 }
 
+// DeleteProfile elimina un profilo; ErrNotFound se non esiste. Solo per chi amministra.
 func (s *Service) DeleteProfile(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
 	if err := requireAdmin(actor); err != nil {
 		return err

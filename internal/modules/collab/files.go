@@ -115,6 +115,7 @@ type headWriter struct {
 	max int
 }
 
+// Write tiene solo i primi max byte (la testa del file, per riconoscerne il formato) e scarta il resto senza errore.
 func (w *headWriter) Write(p []byte) (int, error) {
 	if room := w.max - w.buf.Len(); room > 0 {
 		if len(p) < room {

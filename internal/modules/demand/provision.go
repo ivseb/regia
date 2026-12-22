@@ -15,8 +15,10 @@ import (
 )
 
 const (
+	// SpaceKey è la chiave dello spazio delle richieste di business.
 	SpaceKey = "DEM"
-	TypeKey  = "business_request"
+	// TypeKey è la chiave del tipo di elemento «richiesta di business».
+	TypeKey = "business_request"
 	// ApprovalStage è la fase in cui si apre l'approvazione dello stage-gate.
 	ApprovalStage = "Approvazione"
 )

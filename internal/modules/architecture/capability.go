@@ -16,6 +16,7 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
+// CapabilityApp è un'applicazione che sostiene una capability, con criticità, classificazione TIME e team; Retired segna quelle dismesse.
 type CapabilityApp struct {
 	ID          string  `json:"id"`
 	Key         string  `json:"key"`
@@ -28,12 +29,15 @@ type CapabilityApp struct {
 	Retired     bool    `json:"retired"`
 }
 
+// CapabilityAsset è un asset logico che realizza una capability.
 type CapabilityAsset struct {
 	ID   string `json:"id"`
 	Key  string `json:"key"`
 	Name string `json:"name"`
 }
 
+// Capability è una capacità di business nell'albero delle capability, con livello e percorso dalla radice,
+// le applicazioni che la sostengono e gli asset che la realizzano.
 type Capability struct {
 	ID            string            `json:"id"`
 	Key           string            `json:"key"`
@@ -98,6 +102,8 @@ type parentChange struct {
 	Parent *string `json:"parent"`
 }
 
+// CapabilityInput è la creazione o la modifica di una capability: un campo nil resta invariato in modifica.
+// ParentID vuoto sposta la capability alla radice; Position è tra 0 e 999999, Criticality una delle quattro scale (bassa, media, alta, critica).
 type CapabilityInput struct {
 	Name        *string `json:"name"`
 	Description *string `json:"description"`
@@ -129,6 +135,7 @@ func (in *CapabilityInput) validate() error {
 	return nil
 }
 
+// CreateCapability crea una capability; serve PermWrite e il nome è obbligatorio.
 func (s *Service) CreateCapability(ctx context.Context, tx pgx.Tx, actor engine.Actor, in CapabilityInput) (*Capability, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden
@@ -242,6 +249,7 @@ func (s *Service) capability(ctx context.Context, tx pgx.Tx, id string) (*Capabi
 	return &list[0], nil
 }
 
+// UpdateCapability modifica solo i campi non nil di una capability, indicata per id, chiave, codice o nome; serve PermWrite.
 func (s *Service) UpdateCapability(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in CapabilityInput) (*Capability, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden
@@ -313,6 +321,7 @@ func (s *Service) LinkCapability(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return err
 }
 
+// UnlinkCapability toglie il legame tra una capability e un'applicazione o un asset logico (sostiene o realizza); serve PermWrite.
 func (s *Service) UnlinkCapability(ctx context.Context, tx pgx.Tx, actor engine.Actor, capRef, elementRef string) error {
 	if !actor.Has(PermWrite) {
 		return engine.ErrForbidden

@@ -31,6 +31,7 @@ func normTime(s string) (string, bool) {
 	return "", s == ""
 }
 
+// TimeInput è la valutazione TIME di un'applicazione (tollerare, investire, migrare, eliminare) con la motivazione; valutazione vuota = nessuna.
 type TimeInput struct {
 	Rating string `json:"time_rating"` // "" = nessuna valutazione
 	Note   string `json:"note"`
@@ -71,6 +72,8 @@ func (s *Service) SetTime(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 // ---------------------------------------------------------------------------
 // Tecnologie
 
+// Technology è una tecnologia del catalogo con le date di fine supporto e fine vita e il numero di applicazioni che la usano.
+// DaysLeft sono i giorni alla prima scadenza, negativi se già passata.
 type Technology struct {
 	ID           string `json:"id"`
 	Name         string `json:"name"`
@@ -93,8 +96,10 @@ func today() time.Time {
 // Day è una data senza ora: in JSON "AAAA-MM-GG".
 type Day struct{ time.Time }
 
+// MarshalJSON scrive la data come stringa AAAA-MM-GG.
 func (d Day) MarshalJSON() ([]byte, error) { return []byte(`"` + d.Format(time.DateOnly) + `"`), nil }
 
+// Scan legge una colonna data del database; un valore che non è una data è un errore.
 func (d *Day) Scan(src any) error {
 	t, ok := src.(time.Time)
 	if !ok {
@@ -118,6 +123,7 @@ func daysLeft(dates ...*Day) *int {
 	return best
 }
 
+// Technologies elenca le tecnologie con i giorni alla scadenza; serve il permesso di lettura del catalogo.
 func (s *Service) Technologies(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Technology, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
@@ -136,6 +142,7 @@ func (s *Service) Technologies(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return out, nil
 }
 
+// TechnologyInput è la creazione o la modifica di una tecnologia: un campo nil resta invariato; le date sono AAAA-MM-GG e la stringa vuota le toglie.
 type TechnologyInput struct {
 	Name         *string `json:"name"`
 	Version      *string `json:"version"`
@@ -182,6 +189,7 @@ func (in *TechnologyInput) clean() error {
 	return nil
 }
 
+// SaveTechnology crea (id vuoto) o modifica una tecnologia; serve PermWrite. ErrNotFound se l'id non esiste.
 func (s *Service) SaveTechnology(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in TechnologyInput) (*Technology, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden
@@ -236,6 +244,7 @@ func (s *Service) SaveTechnology(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return nil, engine.ErrNotFound
 }
 
+// DeleteTechnology elimina una tecnologia; serve PermWrite, ErrNotFound se non esiste.
 func (s *Service) DeleteTechnology(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
 	if !actor.Has(PermWrite) {
 		return engine.ErrForbidden
@@ -306,6 +315,7 @@ func uniq(ss []string) []string {
 // ---------------------------------------------------------------------------
 // Razionalizzazione
 
+// RatApp è un'applicazione nel quadro della razionalizzazione; Dependents conta le applicazioni che ne dipendono, a tutti i livelli.
 type RatApp struct {
 	ID          string  `json:"id"`
 	Key         string  `json:"key"`
@@ -320,6 +330,7 @@ type RatApp struct {
 	Dependents  int     `json:"dependents"`
 }
 
+// Duplicate è una capability sostenuta da più applicazioni, almeno la soglia DuplicateMin delle impostazioni: candidata alla razionalizzazione.
 type Duplicate struct {
 	CapabilityID   string   `json:"capability_id"`
 	CapabilityKey  string   `json:"capability_key"`
@@ -328,6 +339,7 @@ type Duplicate struct {
 	Apps           []RatApp `json:"applications"`
 }
 
+// EndOfSupport è una tecnologia vicina alla fine del supporto (entro il preavviso delle impostazioni) con l'applicazione che la usa.
 type EndOfSupport struct {
 	App          RatApp `json:"application"`
 	TechnologyID string `json:"technology_id"`
@@ -337,6 +349,8 @@ type EndOfSupport struct {
 	DaysLeft     int    `json:"days_left"`
 }
 
+// Rationalization è il quadro per decidere su quali applicazioni intervenire: conteggi per valutazione TIME, doppioni, fine supporto,
+// applicazioni orfane (in esercizio e senza capability) e dismissioni con dipendenti ancora attivi.
 type Rationalization struct {
 	Settings     Settings       `json:"settings"`
 	TimeCounts   map[string]int `json:"time_counts"` // tolerate, invest, migrate, eliminate, none
@@ -349,6 +363,7 @@ type Rationalization struct {
 	RetiringWithDependents []RatApp `json:"retiring_with_dependents"`
 }
 
+// Rationalization costruisce il quadro dalle sole applicazioni non dismesse; serve il permesso di lettura del catalogo.
 func (s *Service) Rationalization(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Rationalization, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden

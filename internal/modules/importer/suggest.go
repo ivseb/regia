@@ -329,18 +329,21 @@ func itoa(n int) string {
 // ---------------------------------------------------------------------
 // Catalogo per la procedura guidata
 
+// CatalogSpace è uno spazio di destinazione possibile, col team che lo possiede.
 type CatalogSpace struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
 	Team string `json:"team"`
 }
 
+// CatalogType è un tipo di elemento di destinazione con le sue fasi.
 type CatalogType struct {
 	Key    string         `json:"key"`
 	Name   string         `json:"name"`
 	Phases []engine.State `json:"phases"`
 }
 
+// CatalogMember è una persona a cui abbinare gli utenti dell'origine.
 type CatalogMember struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
@@ -348,6 +351,7 @@ type CatalogMember struct {
 	Status string `json:"status"`
 }
 
+// CatalogField è un campo di destinazione già esistente, con le opzioni se è a scelta.
 type CatalogField struct {
 	Key      string   `json:"key"`
 	Name     string   `json:"name"`
@@ -356,11 +360,14 @@ type CatalogField struct {
 	Options  []string `json:"options,omitempty"`
 }
 
+// CatalogRelation è un tipo di relazione di destinazione per i collegamenti dell'origine.
 type CatalogRelation struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
 }
 
+// Catalog raccoglie ciò che la procedura guidata offre come destinazioni della mappatura:
+// spazi, tipi, persone, campi, relazioni, formati di data, profili e sorgenti.
 type Catalog struct {
 	Spaces      []CatalogSpace    `json:"spaces"`
 	Types       []CatalogType     `json:"types"`

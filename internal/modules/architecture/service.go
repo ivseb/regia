@@ -27,6 +27,8 @@ var analystRoles = []string{"demand_manager", "pmo", "project_manager", "archite
 // proprietario di un'applicazione (l'id dell'elemento).
 const EventAppSLAChange = "architecture.application_sla_change"
 
+// Service gestisce il catalogo di architettura (applicazioni, asset, team, capability, dipendenze, diagrammi)
+// e l'analisi tecnica delle richieste. I metodi di scrittura chiedono PermWrite, quelli di lettura il diritto di leggere il catalogo.
 type Service struct {
 	eng *engine.Service
 }
@@ -73,6 +75,8 @@ var changeKinds = map[string]string{"new": "nuova", "change": "modifica", "confi
 // ---------------------------------------------------------------------------
 // Team
 
+// Team è un'unità di tipo team dell'organigramma con il responsabile e il numero di applicazioni che possiede;
+// Capacity è in giorni a settimana.
 type Team struct {
 	ID     string  `json:"id"`
 	Name   string  `json:"name"`
@@ -84,6 +88,7 @@ type Team struct {
 	ParentID *string  `json:"parent_id"`
 }
 
+// Teams elenca tutti i team, senza filtro né limite.
 func (s *Service) Teams(ctx context.Context, tx pgx.Tx) ([]Team, error) {
 	return s.TeamsSearch(ctx, tx, "", 0, []string{})
 }
@@ -133,6 +138,7 @@ func CanManageTeams(actor engine.Actor) bool {
 	return actor.Has(PermWrite) || actor.Has("tenant.admin")
 }
 
+// CreateTeam crea un team e restituisce l'id; serve PermWrite o tenant.admin (CanManageTeams).
 func (s *Service) CreateTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, in TeamInput) (string, error) {
 	if !CanManageTeams(actor) {
 		return "", engine.ErrForbidden
@@ -174,6 +180,7 @@ func createTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, in TeamInput
 	}{name})
 }
 
+// UpdateTeam modifica nome, responsabile o unità padre di un team; serve PermWrite o tenant.admin (CanManageTeams).
 func (s *Service) UpdateTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in TeamInput) error {
 	if !CanManageTeams(actor) {
 		return engine.ErrForbidden
@@ -217,6 +224,8 @@ func teamByName(ctx context.Context, tx pgx.Tx, name string) (string, error) {
 // ---------------------------------------------------------------------------
 // Applicazioni
 
+// Application è un'applicazione del catalogo con criticità, funzione critica DORA, classificazione dei dati, RTO e RPO in minuti,
+// team proprietario e asset cui appartiene. Origin è internal o third_party.
 type Application struct {
 	ID                 string  `json:"id"`
 	Key                string  `json:"key"`
@@ -274,6 +283,7 @@ func (s *Service) ApplicationsSearch(ctx context.Context, tx pgx.Tx, q string, l
 	return s.ApplicationsPage(ctx, tx, q, limit, ids, 0)
 }
 
+// ApplicationsPage è ApplicationsSearch con la paginazione: offset negativo vale 0.
 func (s *Service) ApplicationsPage(ctx context.Context, tx pgx.Tx, q string, limit int, ids []string, offset int) ([]Application, error) {
 	if ids == nil {
 		ids = []string{} // NULL escluderebbe ogni riga
@@ -286,6 +296,7 @@ func (s *Service) ApplicationsPage(ctx context.Context, tx pgx.Tx, q string, lim
 	return applicationsFromRows(rows), nil
 }
 
+// Application legge un'applicazione per id; restituisce nil, senza errore, se non esiste.
 func (s *Service) Application(ctx context.Context, tx pgx.Tx, id string) (*Application, error) {
 	rows, err := archsql.New(tx).ApplicationByID(ctx, id)
 	if err != nil {
@@ -298,6 +309,7 @@ func (s *Service) Application(ctx context.Context, tx pgx.Tx, id string) (*Appli
 	return &list[0], nil
 }
 
+// ApplicationInput è la creazione o la modifica di un'applicazione: un campo nil resta invariato, una stringa vuota lo svuota.
 type ApplicationInput struct {
 	Name               *string `json:"name"`
 	Description        *string `json:"description"`
@@ -394,6 +406,7 @@ func NormOrigin(s string) (string, bool) {
 	return "", false
 }
 
+// CreateApplication crea un'applicazione del catalogo e ne avvia il processo; serve PermWrite e il nome.
 func (s *Service) CreateApplication(ctx context.Context, tx pgx.Tx, actor engine.Actor, in ApplicationInput) (*Application, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden

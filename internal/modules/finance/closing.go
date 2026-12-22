@@ -21,6 +21,8 @@ import (
 // Fine periodo
 // ---------------------------------------------------------------------
 
+// ClosureLine è l'effetto della chiusura su un nodo: la politica applicata (return, carry o lapse) e da dove viene (organizzazione o nodo),
+// il non impegnato e non ripartito che ne risulta e quanto va restituito, riportato o decade, in centesimi.
 type ClosureLine struct {
 	AllocationID   string   `json:"allocation_id"`
 	Label          string   `json:"label"`
@@ -37,6 +39,8 @@ type ClosureLine struct {
 	Warnings       []string `json:"warnings"`
 }
 
+// ClosurePreview è l'anteprima della chiusura di un periodo: una riga per nodo e i totali da restituire, riportare e lasciar decadere.
+// NeedsApproval è vero se c'è un riporto, che va confermato in modo esplicito.
 type ClosurePreview struct {
 	PeriodID       string        `json:"period_id"`
 	NextPeriodID   *string       `json:"next_period_id"`
@@ -338,6 +342,7 @@ func (s *Service) mirror(ctx context.Context, tx pgx.Tx, a engine.Actor, next *P
 	return id, nil
 }
 
+// Closure è una chiusura di periodo registrata; Status è confirmed o undone se è stata annullata.
 type Closure struct {
 	ID           string     `json:"id"`
 	PeriodID     string     `json:"period_id"`

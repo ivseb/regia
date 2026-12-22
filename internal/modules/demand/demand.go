@@ -19,6 +19,8 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
+// Service è il modulo del demand: collega la richiesta di business al motore con i
+// controlli del processo (stima, approvazione) e ne compone la scheda con View.
 type Service struct {
 	eng       *engine.Service
 	approvals *approval.Service
@@ -432,6 +434,10 @@ type View struct {
 	Needed map[string]engine.ClearNeed `json:"needed"`
 }
 
+// View legge i dati propri della richiesta (unità richiedente, stime in centesimi,
+// punteggio, periodo di budget) con i blocchi di fase. Restituisce nil, senza errore,
+// se l'elemento non ha dati di richiesta; per una bozza personale non ancora
+// nel motore i blocchi restano vuoti.
 func (s *Service) View(ctx context.Context, tx pgx.Tx, elementID string) (*View, error) {
 	row, err := requestsql.New(tx).ViewData(ctx, elementID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -493,6 +499,9 @@ type OrgUnit struct {
 	ParentID *string `json:"parent_id"`
 }
 
+// CreateOrgUnit crea un'unità dell'albero gestionale; solo chi amministra l'organizzazione
+// (tenant.admin). Il tipo manca = reparto; i tipi ammessi sono società, divisione, reparto
+// e programma. Scrive il registro d'audit.
 func CreateOrgUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor, u OrgUnit) (OrgUnit, error) {
 	if !actor.Has("tenant.admin") {
 		return u, engine.ErrForbidden
@@ -517,6 +526,7 @@ func CreateOrgUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor, u OrgUnit
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP})
 }
 
+// ListOrgUnits elenca tutte le unità organizzative, senza filtro né limite.
 func ListOrgUnits(ctx context.Context, tx pgx.Tx) ([]OrgUnit, error) {
 	return SearchOrgUnits(ctx, tx, "", 0, []string{})
 }

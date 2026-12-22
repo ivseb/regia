@@ -10,6 +10,7 @@ import (
 	"regia/internal/modules/architecture/internal/archsql"
 )
 
+// ProfileTech è una tecnologia usata dall'applicazione nel suo profilo, con i giorni alla scadenza.
 type ProfileTech struct {
 	ID           string `json:"id"`
 	Name         string `json:"name"`
@@ -19,6 +20,7 @@ type ProfileTech struct {
 	DaysLeft     *int   `json:"days_left"`
 }
 
+// ProfileCap è una capability che l'elemento sostiene o realizza, con il percorso nell'albero.
 type ProfileCap struct {
 	ID   string   `json:"id"`
 	Key  string   `json:"key"`
@@ -26,6 +28,7 @@ type ProfileCap struct {
 	Path []string `json:"path"`
 }
 
+// Profile è la scheda d'architettura di un elemento: le sue relazioni, capability e tecnologie e quante applicazioni dipendono da lui o da cui dipende.
 type Profile struct {
 	Node          Node           `json:"node"`
 	Relations     []Relation     `json:"relations"`
@@ -39,6 +42,7 @@ type Profile struct {
 	RelationTypes []RelationType `json:"relation_types"`
 }
 
+// Profile compone la scheda d'architettura di un elemento indicato per id, chiave, codice o nome; serve il permesso di lettura del catalogo.
 func (s *Service) Profile(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*Profile, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden

@@ -34,25 +34,33 @@ import (
 var starters embed.FS
 
 const (
-	SpaceKey     = "GRC"
-	ControlType  = "control"
+	// SpaceKey è la chiave dello spazio dei controlli e delle evidenze.
+	SpaceKey = "GRC"
+	// ControlType è il tipo di elemento del controllo.
+	ControlType = "control"
+	// EvidenceType è il tipo di elemento dell'evidenza raccolta per un controllo.
 	EvidenceType = "evidence"
-	AppType      = "application"
+	// AppType è il tipo di elemento «applicazione» del catalogo di architettura, a cui si collegano i controlli.
+	AppType = "application"
 
 	// Permessi.
-	PermAdmin   = "grc.admin"   // cataloghi, controlli, applicabilità, validazione delle evidenze
-	PermRead    = "grc.read"    // cruscotto, cataloghi, controlli ed evidenze in lettura (auditor)
+	PermAdmin = "grc.admin" // cataloghi, controlli, applicabilità, validazione delle evidenze
+	// PermRead dà la sola lettura (auditor).
+	PermRead = "grc.read" // cruscotto, cataloghi, controlli ed evidenze in lettura (auditor)
+	// PermCollect permette di registrare evidenze automatiche.
 	PermCollect = "grc.collect" // evidenze automatiche dalle pipeline e dai collettori
 
 	// Ruoli sul controllo.
-	RoleOwner    = "control_owner" // responsabile del controllo
-	RoleReviewer = "grc_reviewer"  // la compliance che lo segue
+	RoleOwner = "control_owner" // responsabile del controllo
+	// RoleReviewer è il ruolo sul controllo di chi lo segue per la compliance.
+	RoleReviewer = "grc_reviewer" // la compliance che lo segue
 
 	// GroupCompliance è il gruppo della compliance (esiste già se ci sono le valutazioni).
 	GroupCompliance = "Compliance"
 
 	// Formati di scambio.
 	CatalogFormat = "regia.grc.catalog/v1"
+	// PackageFormat è l'identificativo di versione del pacchetto di esportazione e importazione; un altro valore è rifiutato.
 	PackageFormat = "regia.grc/v1"
 
 	// CollectorVerification: evidenza che nasce dalla verifica di un requisito di progetto.

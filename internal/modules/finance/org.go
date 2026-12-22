@@ -386,6 +386,7 @@ func (s *Service) MoveOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, id
 // Persone nelle unità
 // ---------------------------------------------------------------------
 
+// OrgMember è una persona di un'unità organizzativa con il suo ruolo in quell'unità.
 type OrgMember struct {
 	MemberID string `json:"member_id"`
 	Name     string `json:"name"`
@@ -393,6 +394,7 @@ type OrgMember struct {
 	Role     string `json:"role"`
 }
 
+// OrgUnitMembers elenca le persone di un'unità organizzativa; vuoto, mai nil, in caso di errore.
 func (s *Service) OrgUnitMembers(ctx context.Context, tx pgx.Tx, unitID string) ([]OrgMember, error) {
 	rows, err := structuresql.New(tx).OrgUnitMembers(ctx, unitID)
 	if err != nil {
@@ -442,6 +444,7 @@ func (s *Service) applyOrgRole(ctx context.Context, tx pgx.Tx, unitID, memberID,
 	return q.SetFinanceRef(ctx, structuresql.SetFinanceRefParams{UnitID: unitID, MemberID: memberID, FinanceRef: role == RoleFinanceRef})
 }
 
+// RemoveOrgMember toglie una persona da un'unità e, se ne era il responsabile, svuota il responsabile dell'unità; serve tenant.admin o la scrittura sulla finanza.
 func (s *Service) RemoveOrgMember(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID, memberID string) error {
 	if err := requireOrgAdmin(a); err != nil {
 		return err
@@ -469,6 +472,7 @@ type PersonUnit struct {
 	Role   string `json:"role"`
 }
 
+// Person è una persona con le unità organizzative a cui appartiene.
 type Person struct {
 	MemberID string       `json:"member_id"`
 	Name     string       `json:"name"`

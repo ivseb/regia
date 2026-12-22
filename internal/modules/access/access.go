@@ -41,14 +41,19 @@ const (
 	// access_review_days dei controlli vivi (grc/living.go).
 	Collector = "iam.access_review"
 
+	// KindRegia è il tipo di campagna che rivede i ruoli e le appartenenze dentro Regia.
 	KindRegia = "regia"
-	KindApps  = "applications"
+	// KindApps è il tipo di campagna che rivede gli accessi alle applicazioni censite, con le voci caricate dall'esterno.
+	KindApps = "applications"
 
 	// Parti di una campagna su Regia.
-	PartRoles      = "roles"       // ruoli dati direttamente alle persone
-	PartGroups     = "groups"      // appartenenze ai gruppi
+	PartRoles = "roles" // ruoli dati direttamente alle persone
+	// PartGroups: parte di campagna con le appartenenze ai gruppi.
+	PartGroups = "groups" // appartenenze ai gruppi
+	// PartGroupRoles: parte di campagna con i ruoli dati ai gruppi.
 	PartGroupRoles = "group_roles" // ruoli dati ai gruppi
-	PartExternals  = "externals"   // persone senza ruoli propri (esterni)
+	// PartExternals: parte di campagna con le persone esterne, che non hanno ruoli propri.
+	PartExternals = "externals" // persone senza ruoli propri (esterni)
 
 	// dormantDays: senza accessi da tanto, la voce lo segnala al revisore.
 	dormantDays = 90

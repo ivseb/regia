@@ -45,6 +45,9 @@ type Numbers struct {
 	ownBudget, ownOrders, ownSpent, ownForecast, ownPending int64
 }
 
+// Node è un nodo dell'albero del budget di un periodo: la radice, un'unità organizzativa o un elemento (richiesta o progetto).
+// Gli importi sono quelli di Numbers, in centesimi; CanAllocate e CanEdit dicono che cosa può fare chi guarda e Restricted che
+// il nodo è di una richiesta riservata (restano solo gli importi).
 type Node struct {
 	ID              string  `json:"id"`
 	PeriodID        string  `json:"period_id"`
@@ -73,6 +76,8 @@ type Node struct {
 	Budgets []NodeBudget `json:"budgets,omitempty"`
 }
 
+// NodeBudget è un budget di progetto che attinge da un nodo. CommittedCents è ciò che impegna sul nodo: il totale se il budget è
+// approvato e non è una previsione, altrimenti zero.
 type NodeBudget struct {
 	ID         string `json:"id"`
 	Kind       string `json:"kind"`
@@ -390,6 +395,8 @@ func (s *Service) Node(ctx context.Context, tx pgx.Tx, a engine.Actor, id string
 // Movimenti
 // ---------------------------------------------------------------------
 
+// Movement è un movimento sullo stanziato di un nodo (ripartizione, trasferimento, chiusura del periodo), con il saldo dopo di esso.
+// Le righe dello stesso gruppo hanno lo stesso BatchID.
 type Movement struct {
 	ID           string    `json:"id"`
 	Kind         string    `json:"kind"`

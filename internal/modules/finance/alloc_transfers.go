@@ -20,6 +20,8 @@ import (
 // Trasferimenti tra nodi
 // ---------------------------------------------------------------------
 
+// AllocTransfer è il trasferimento di stanziato tra due nodi del budget gerarchico; ApprovalKind dice chi decide (nessuno, il responsabile
+// o un organo). Se il trasferimento tocca una richiesta o un progetto la decisione sta su quell'elemento (ApprovalElement), altrimenti in Approval.
 type AllocTransfer struct {
 	ID           string  `json:"id"`
 	PeriodID     string  `json:"period_id"`
@@ -72,6 +74,7 @@ func (s *Service) allocTransfers(ctx context.Context, tx pgx.Tx, periodID string
 	return out, err
 }
 
+// AllocTransferInput è la richiesta di trasferire AmountCents (centesimi) tra due nodi, con la motivazione.
 type AllocTransferInput struct {
 	FromID      string `json:"from_allocation_id"`
 	ToID        string `json:"to_allocation_id"`

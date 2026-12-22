@@ -34,6 +34,8 @@ const (
 	requestType    = "business_request"
 )
 
+// Service gestisce il denaro: esercizi, categorie, budget e trasferimenti, budget gerarchico per periodi, costi, ore e tariffe, earned value.
+// Changed, se impostata, è chiamata quando cambia il budget in vigore di un elemento.
 type Service struct {
 	eng *engine.Service
 	ap  *approval.Service

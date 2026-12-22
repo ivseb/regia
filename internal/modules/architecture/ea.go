@@ -21,14 +21,21 @@ import (
 )
 
 const (
+	// CapabilityType è il tipo di elemento della capability di business.
 	CapabilityType = "capability"
 
-	RelSupports  = "supports"        // applicazione → capability
-	RelRealizes  = "realizes"        // asset logico → capability
-	RelCallsAPI  = "calls_api"       // applicazione → applicazione
+	// RelSupports è la relazione applicazione → capability sostenuta.
+	RelSupports = "supports" // applicazione → capability
+	// RelRealizes è la relazione asset logico → capability realizzata.
+	RelRealizes = "realizes" // asset logico → capability
+	// RelCallsAPI è la dipendenza applicazione → applicazione di cui chiama le API.
+	RelCallsAPI = "calls_api" // applicazione → applicazione
+	// RelReadsData è la dipendenza applicazione → applicazione da cui legge dati.
 	RelReadsData = "reads_data_from" // applicazione → applicazione
+	// RelSendsEvts è la dipendenza applicazione → applicazione a cui manda eventi.
 	RelSendsEvts = "sends_events_to" // applicazione → applicazione
-	RelUsesApp   = "uses_app"        // applicazione → applicazione
+	// RelUsesApp è la dipendenza applicazione → applicazione che usa.
+	RelUsesApp = "uses_app" // applicazione → applicazione
 
 	catDependency  = "dependency"
 	catCapability  = "capability"
@@ -131,6 +138,8 @@ func problemsText(ps []engine.Problem) string {
 // ---------------------------------------------------------------------------
 // Impostazioni
 
+// Settings sono le impostazioni del catalogo: i tipi di elemento che compaiono nel grafo, il preavviso in giorni
+// sulla fine del supporto delle tecnologie e il numero minimo di applicazioni sulla stessa capability per segnalare un doppione.
 type Settings struct {
 	NodeTypes      []string `json:"node_types"`
 	EOLWarningDays int      `json:"eol_warning_days"`
@@ -149,6 +158,7 @@ func settings(ctx context.Context, tx pgx.Tx) (Settings, error) {
 	return Settings{NodeTypes: row.NodeTypes, EOLWarningDays: int(row.EolWarningDays), DuplicateMin: int(row.DuplicateMin)}, nil
 }
 
+// Settings legge le impostazioni del catalogo; senza righe salvate valgono quelle di partenza (preavviso 180 giorni, doppione da 2 applicazioni).
 func (s *Service) Settings(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Settings, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
@@ -159,6 +169,7 @@ func (s *Service) Settings(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 
 var typeKeyRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
 
+// UpdateSettings salva le impostazioni; serve PermWrite. Da 1 a 30 tipi di elemento, preavviso tra 0 e 3650 giorni, soglia dei doppioni tra 2 e 50.
 func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Settings) (*Settings, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden

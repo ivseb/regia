@@ -53,6 +53,8 @@ type bodyField[T any] struct {
 	present bool
 }
 
+// UnmarshalJSON segna il campo come presente anche se il valore è null, così una
+// modifica parziale distingue «invariato» da «rimuovi».
 func (f *bodyField[T]) UnmarshalJSON(data []byte) error {
 	f.present = true
 	var value T
@@ -69,6 +71,8 @@ func (f bodyField[T]) apply(dst *T) {
 	}
 }
 
+// BodyPatch è la modifica parziale di un organo: un campo omesso resta invariato,
+// uno a null toglie il valore. merge lo applica ai dati correnti, letti con la riga bloccata.
 type BodyPatch struct {
 	BodyOptions
 	Name               bodyField[string] `json:"name"`
@@ -125,6 +129,7 @@ type GroupInput struct {
 	Voting  *bool  `json:"voting"`
 }
 
+// MemberInput è un membro dell'organo; Voting assente conta come votante.
 type MemberInput struct {
 	MemberID string `json:"member_id"`
 	Voting   *bool  `json:"voting"`

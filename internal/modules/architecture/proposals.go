@@ -21,12 +21,16 @@ type DraftEdge struct {
 	Target string `json:"target"`
 	Label  string `json:"label"`
 }
+
+// Revision è una versione archiviata di un diagramma, ripristinabile con l'azione «restore».
 type Revision struct {
 	Version   int       `json:"version"`
 	Name      string    `json:"name"`
 	UpdatedAt time.Time `json:"updated_at"`
 	UpdatedBy *string   `json:"updated_by"`
 }
+
+// DiagramRef è un elemento del catalogo a cui il diagramma è collegato.
 type DiagramRef struct {
 	Key   string `json:"key"`
 	Title string `json:"title"`
@@ -89,6 +93,7 @@ func (s *Service) additions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	return nil
 }
 
+// RelatedDiagrams elenca i diagrammi collegati a un elemento (id o chiave); serve il permesso di lettura del catalogo.
 func (s *Service) RelatedDiagrams(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) ([]Diagram, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
@@ -104,6 +109,9 @@ func (s *Service) RelatedDiagrams(ctx context.Context, tx pgx.Tx, actor engine.A
 	return diagramsFromRows(asDiagramRows(rows))
 }
 
+// DiagramAction è un'azione su un diagramma salvato: Action è link, unlink, restore, application, match o relation e
+// Version deve essere quella corrente. Gli altri campi servono ad alcune azioni: Revision a restore, Node, Code, Edge e Relation
+// alla promozione di una proposta in applicazione o in relazione.
 type DiagramAction struct {
 	Action   string     `json:"action"`
 	Version  int        `json:"version"`

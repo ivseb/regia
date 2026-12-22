@@ -21,6 +21,8 @@ import (
 // Trasferimenti
 // ---------------------------------------------------------------------
 
+// Transfer è il trasferimento di budget tra due righe di budget approvate in un esercizio; Status è pending, approved o rejected.
+// FromRestricted e ToRestricted nascondono il lato che è di una richiesta riservata.
 type Transfer struct {
 	ID          string `json:"id"`
 	FromLineID  string `json:"from_line_id"`
@@ -44,6 +46,7 @@ type Transfer struct {
 	DecisionNote   *string    `json:"decision_note"`
 }
 
+// Transfers elenca i trasferimenti di budget di un esercizio.
 func (s *Service) Transfers(ctx context.Context, tx pgx.Tx, fyID string) ([]Transfer, error) {
 	rows, err := budgetsql.New(tx).ListBudgetTransfers(ctx, fyID)
 	out := make([]Transfer, len(rows))
@@ -56,6 +59,7 @@ func (s *Service) Transfers(ctx context.Context, tx pgx.Tx, fyID string) ([]Tran
 	return out, err
 }
 
+// TransferInput è la richiesta di trasferire AmountCents (centesimi) tra due righe di budget, con la motivazione.
 type TransferInput struct {
 	FromLineID  string `json:"from_line_id"`
 	ToLineID    string `json:"to_line_id"`
@@ -249,6 +253,8 @@ func (s *Service) commitCheckWithLines(ctx context.Context, tx pgx.Tx, b *Budget
 	return s.commitCheck(ctx, tx, b.ID, *b.AllocationID)
 }
 
+// PreviewTransfer dice, senza creare nulla, chi dovrà approvare il trasferimento; serve il permesso di scrittura sulla finanza e un importo positivo.
+// ErrNotFound se la riga di partenza non esiste.
 func (s *Service) PreviewTransfer(ctx context.Context, tx pgx.Tx, a engine.Actor, in TransferInput) (*approval.Route, error) {
 	if e := requireWrite(a); e != nil {
 		return nil, e

@@ -23,6 +23,7 @@ import (
 // Profili
 // ---------------------------------------------------------------------
 
+// Profile è una mappatura di colonne salvata con un nome per importare di nuovo fogli dello stesso formato.
 type Profile struct {
 	ID        string    `json:"id"`
 	Name      string    `json:"name"`
@@ -64,6 +65,7 @@ func (s *Service) profile(ctx context.Context, tx pgx.Tx, id string) (*Profile, 
 	return &p, json.Unmarshal(row.Mapping, &p.Mapping)
 }
 
+// ProfileInput è il salvataggio di un profilo di mappatura; Target vuoto vale costi e di un profilo esistente non cambia.
 type ProfileInput struct {
 	Name    string  `json:"name"`
 	Target  string  `json:"target"` // vuoto = costi; di un profilo esistente non cambia
@@ -118,6 +120,7 @@ func (s *Service) SaveProfile(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return s.profile(ctx, tx, id)
 }
 
+// DeleteProfile elimina un profilo di mappatura; serve il permesso di scrittura sulla finanza, ErrNotFound se non esiste.
 func (s *Service) DeleteProfile(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
 	if err := requireWrite(actor); err != nil {
 		return err

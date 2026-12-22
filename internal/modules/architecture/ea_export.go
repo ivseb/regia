@@ -16,6 +16,7 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
+// EACapability è una capability nel file di scambio: il genitore e le applicazioni sono indicati per codice o, se manca, per chiave, gli asset per nome.
 type EACapability struct {
 	Code         string   `json:"code,omitempty"`
 	Name         string   `json:"name"`
@@ -27,6 +28,7 @@ type EACapability struct {
 	Assets       []string `json:"assets,omitempty"`
 }
 
+// EADependency è una dipendenza nel file di scambio, con gli estremi per codice o chiave e gli attributi del tipo.
 type EADependency struct {
 	Source string         `json:"source"`
 	Target string         `json:"target"`
@@ -34,6 +36,7 @@ type EADependency struct {
 	Attrs  map[string]any `json:"attrs,omitempty"`
 }
 
+// EATechnology è una tecnologia nel file di scambio, con le date AAAA-MM-GG di fine supporto e fine vita e le applicazioni che la usano.
 type EATechnology struct {
 	Name         string   `json:"name"`
 	Version      string   `json:"version,omitempty"`
@@ -44,12 +47,14 @@ type EATechnology struct {
 	Applications []string `json:"applications,omitempty"`
 }
 
+// EATime è la valutazione TIME di un'applicazione nel file di scambio.
 type EATime struct {
 	Application string `json:"application"`
 	Rating      string `json:"time_rating"`
 	Note        string `json:"note,omitempty"`
 }
 
+// EABundle è il catalogo di architettura nel formato di scambio EAFormat: capability, dipendenze, tecnologie, valutazioni TIME e tipi di relazione.
 type EABundle struct {
 	Format        string              `json:"format"`
 	ExportedAt    string              `json:"exported_at,omitempty"`
@@ -68,6 +73,8 @@ func appRef(code *string, key string) string {
 	return key
 }
 
+// ExportCatalog esporta il catalogo nel formato EAFormat, con le sole dipendenze del catalogo (non i vincoli del piano di lavoro);
+// serve il permesso di lettura del catalogo.
 func (s *Service) ExportCatalog(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*EABundle, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden

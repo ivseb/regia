@@ -19,6 +19,7 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
+// DiagramNode è un elemento del catalogo posizionato in un diagramma libero (x, y); Title, Shape e Group sono scelte di disegno.
 type DiagramNode struct {
 	Title string  `json:"title,omitempty"`
 	Shape string  `json:"shape,omitempty"`
@@ -28,6 +29,7 @@ type DiagramNode struct {
 	Y     float64 `json:"y"`
 }
 
+// DiagramNote è una nota di testo libera posizionata nel diagramma, senza legame con il catalogo.
 type DiagramNote struct {
 	ID   string  `json:"id"`
 	X    float64 `json:"x"`
@@ -36,6 +38,8 @@ type DiagramNote struct {
 	Text string  `json:"text"`
 }
 
+// DiagramLayout è il contenuto disegnato di un diagramma: nodi, note, tipi di relazione da mostrare (vuoto = tutti) e,
+// per i diagrammi C4, la specifica da cui il modello genera i nodi e le posizioni scelte dalla persona.
 type DiagramLayout struct {
 	Proposals []DraftEdge   `json:"proposals,omitempty"`
 	Nodes     []DiagramNode `json:"nodes"`
@@ -48,11 +52,14 @@ type DiagramLayout struct {
 	Pos map[string]DiagramPos `json:"pos,omitempty"`
 }
 
+// DiagramPos è la posizione scelta dalla persona per un riquadro di un diagramma C4.
 type DiagramPos struct {
 	X float64 `json:"x"`
 	Y float64 `json:"y"`
 }
 
+// Diagram è un diagramma di architettura salvato, libero o C4. Version cresce a ogni modifica e serve a non
+// sovrascrivere il lavoro di un'altra persona; NodeCount è il numero di nodi disegnati.
 type Diagram struct {
 	ID          string        `json:"id"`
 	Name        string        `json:"name"`
@@ -114,6 +121,7 @@ func diagramsFromRows(rows []diagramRow) ([]Diagram, error) {
 	return out, nil
 }
 
+// Diagrams elenca i diagrammi salvati; serve il permesso di lettura del catalogo.
 func (s *Service) Diagrams(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Diagram, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
@@ -125,6 +133,7 @@ func (s *Service) Diagrams(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	return diagramsFromRows(rows)
 }
 
+// DiagramView restituisce un diagramma con i dati attuali dei nodi e gli archi tra di loro; ErrNotFound se l'id non è valido o non esiste.
 func (s *Service) DiagramView(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*DiagramView, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
@@ -183,6 +192,8 @@ func errC4Generate() error {
 	return engine.InvalidCode("validation.architecture.c4_generate", "kind", "i diagrammi C4 si generano da un'applicazione o da un asset logico (POST /api/v1/architecture/diagrams/c4 con root_id e level)")
 }
 
+// DiagramInput è la creazione o la modifica di un diagramma. In modifica un campo nil resta invariato e Version deve
+// essere quella corrente; Ref, solo alla creazione, collega il diagramma a un elemento nella stessa transazione.
 type DiagramInput struct {
 	Ref         string         `json:"ref"` // solo alla creazione, per collegare il lavoro nella stessa transazione
 	Name        *string        `json:"name"`
@@ -337,6 +348,8 @@ func checkNodes(ctx context.Context, tx pgx.Tx, l *DiagramLayout) error {
 	return nil
 }
 
+// CreateDiagram salva un diagramma libero (tipo «dependency» se non indicato); serve PermWrite e il nome. I diagrammi C4 non si
+// disegnano a mano: si generano dal modello.
 func (s *Service) CreateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Actor, in DiagramInput) (*DiagramView, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden
@@ -377,6 +390,8 @@ func (s *Service) CreateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return s.DiagramView(ctx, tx, actor, id)
 }
 
+// UpdateDiagram modifica un diagramma e archivia la revisione precedente; serve PermWrite. ErrConflict se Version non è quella
+// corrente. Un diagramma libero non diventa C4 e viceversa.
 func (s *Service) UpdateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in DiagramInput) (*DiagramView, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden
@@ -423,6 +438,7 @@ func (s *Service) UpdateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return s.DiagramView(ctx, tx, actor, id)
 }
 
+// DeleteDiagram elimina un diagramma; serve PermWrite, ErrNotFound se non esiste.
 func (s *Service) DeleteDiagram(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
 	if !actor.Has(PermWrite) {
 		return engine.ErrForbidden

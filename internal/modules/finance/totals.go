@@ -43,6 +43,7 @@ type Totals struct {
 	CanEdit       bool `json:"can_edit"`
 }
 
+// CatTotal è il budget, il consuntivo e l'impegnato di una categoria di costo, in centesimi.
 type CatTotal struct {
 	CategoryID     string `json:"cost_category_id"`
 	Category       string `json:"category"`
@@ -52,6 +53,7 @@ type CatTotal struct {
 	CommittedCents int64  `json:"committed_cents"`
 }
 
+// MonthTotal è il consuntivo e l'impegnato di un mese (AAAA-MM), in centesimi.
 type MonthTotal struct {
 	Month          string `json:"month"` // AAAA-MM
 	ActualCents    int64  `json:"actual_cents"`
@@ -72,6 +74,8 @@ type BudgetRef struct {
 	TotalCents int64  `json:"total_cents"`
 }
 
+// RequestTotals dà i totali di una richiesta o di un progetto (stima del demand, budget approvato e in lavorazione, consuntivo, impegnato, previsione).
+// Sono sempre aggregati: mai voci singole, persone o tariffe.
 func (s *Service) RequestTotals(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*Totals, error) {
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {

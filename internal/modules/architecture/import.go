@@ -34,6 +34,7 @@ import (
 // ErrDryRun fa annullare la transazione della prova senza errore per l'utente.
 var ErrDryRun = errors.New("prova: nessuna modifica salvata")
 
+// ImportRow è l'esito di una riga dell'importazione delle applicazioni; Outcome è created, updated o error.
 type ImportRow struct {
 	Line    int    `json:"line"`
 	Code    string `json:"code"`
@@ -50,6 +51,7 @@ type importAudit struct {
 	DryRun  bool `json:"dry_run"`
 }
 
+// ImportReport è l'esito dell'importazione delle applicazioni da CSV: i totali, i team e gli asset creati lungo la strada e una riga per applicazione.
 type ImportReport struct {
 	DryRun        bool        `json:"dry_run"`
 	Created       int         `json:"created"`
@@ -77,6 +79,8 @@ var headerAliases = map[string]string{
 
 const maxImportRows = 5000
 
+// ImportApplications importa applicazioni da CSV (al massimo 5000 righe; separatore «;» o «,» riconosciuto dalla prima riga); serve PermWrite.
+// Un errore su una riga non ferma le altre. Con dryRun fa la prova senza salvare.
 func (s *Service) ImportApplications(ctx context.Context, tx pgx.Tx, actor engine.Actor, data string, dryRun bool) (*ImportReport, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden

@@ -19,6 +19,7 @@ import (
 	"regia/internal/platform/db"
 )
 
+// AttrField è un attributo che un tipo di relazione chiede su ogni relazione; Kind è text, enum, number o bool e per enum Values elenca i valori ammessi.
 type AttrField struct {
 	Key    string   `json:"key"`
 	Name   string   `json:"name"`
@@ -26,10 +27,14 @@ type AttrField struct {
 	Values []string `json:"values,omitempty"`
 }
 
+// AttrSchema è l'elenco degli attributi richiesti da un tipo di relazione.
 type AttrSchema struct {
 	Fields []AttrField `json:"fields"`
 }
 
+// RelationType è un tipo di relazione del catalogo, con i nomi nei due versi, la categoria (dipendenza, capability, composizione),
+// la direzione dell'impatto e i tipi di elemento ammessi alle estremità (vuoti = qualunque).
+// System segna quelli di serie; Count è il numero di relazioni che lo usano.
 type RelationType struct {
 	ID              string      `json:"id"`
 	Key             string      `json:"key"`
@@ -106,6 +111,8 @@ func relationType(ctx context.Context, tx pgx.Tx, key string, category ...string
 	return &list[0], nil
 }
 
+// RelationTypeInput è la creazione o la modifica di un tipo di relazione. Key serve solo alla creazione; in modifica un campo nil resta invariato.
+// Un elenco di tipi vuoto o nullo significa «qualunque tipo»; ImpactDirection è forward, reverse o none.
 type RelationTypeInput struct {
 	Key             string      `json:"key"`
 	OutwardName     *string     `json:"outward_name"`
@@ -203,6 +210,8 @@ func schemaJSON(schema *AttrSchema) []byte {
 	return b
 }
 
+// CreateRelationType crea un tipo di relazione personalizzato; serve PermWrite. La chiave è in minuscole, cifre e «_», e
+// servono sia il nome diretto sia quello inverso.
 func (s *Service) CreateRelationType(ctx context.Context, tx pgx.Tx, actor engine.Actor, in RelationTypeInput) (*RelationType, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden
@@ -247,6 +256,7 @@ func (s *Service) CreateRelationType(ctx context.Context, tx pgx.Tx, actor engin
 	return relationType(ctx, tx, in.Key)
 }
 
+// UpdateRelationType modifica un tipo di relazione per chiave; serve PermWrite. ErrNotFound se non esiste.
 func (s *Service) UpdateRelationType(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, in RelationTypeInput) (*RelationType, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden
@@ -294,6 +304,8 @@ func (s *Service) UpdateRelationType(ctx context.Context, tx pgx.Tx, actor engin
 // ---------------------------------------------------------------------------
 // Relazioni
 
+// Relation è un legame tra due elementi del catalogo, con chiavi, nomi e tipi di entrambe le estremità e gli attributi previsti dal suo tipo.
+// SourceParent e TargetParent danno la chiave del padre di un'estremità che non è del catalogo (work package, impatto), per distinguerla da un'applicazione omonima.
 type Relation struct {
 	ID         string  `json:"id"`
 	Type       string  `json:"type"`
@@ -349,6 +361,8 @@ func (s *Service) Relations(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	return s.RelationsPage(ctx, tx, actor, category, elementRef, "", 5000, 0)
 }
 
+// RelationsPage è Relations con filtro di testo e paginazione (limit e offset); serve il permesso di lettura del catalogo.
+// elementRef inesistente dà ErrNotFound.
 func (s *Service) RelationsPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, category, elementRef, filter string, limit, offset int) ([]Relation, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
@@ -387,6 +401,8 @@ func relationByID(ctx context.Context, tx pgx.Tx, id string) (*Relation, error) 
 	return &list[0], nil
 }
 
+// RelationInput è la creazione di una relazione: Type è la chiave del tipo, Source e Target si indicano per id, chiave, codice o nome,
+// Attrs sono gli attributi del tipo.
 type RelationInput struct {
 	Type   string         `json:"type"`
 	Source string         `json:"source"` // id, chiave, codice o nome
@@ -394,6 +410,8 @@ type RelationInput struct {
 	Attrs  map[string]any `json:"attrs"`
 }
 
+// CreateRelation crea una relazione tra due elementi controllando tipo, estremi e attributi; serve PermWrite.
+// Un tipo archiviato è rifiutato.
 func (s *Service) CreateRelation(ctx context.Context, tx pgx.Tx, actor engine.Actor, in RelationInput) (*Relation, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden

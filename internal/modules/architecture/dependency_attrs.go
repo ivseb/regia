@@ -138,6 +138,7 @@ type relationAudit struct {
 	Type string `json:"type"`
 }
 
+// UpdateRelation sostituisce gli attributi di una relazione dopo averli ripuliti con lo schema del suo tipo; serve PermWrite.
 func (s *Service) UpdateRelation(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, attrs map[string]any) (*Relation, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden
@@ -173,6 +174,7 @@ func (s *Service) UpdateRelation(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return relationByID(ctx, tx, id)
 }
 
+// DeleteRelation elimina una relazione e lascia traccia nell'attività dell'elemento di partenza e nel registro; serve PermWrite.
 func (s *Service) DeleteRelation(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
 	if !actor.Has(PermWrite) {
 		return engine.ErrForbidden

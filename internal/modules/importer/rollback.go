@@ -24,6 +24,8 @@ import (
 //     se nessuno li usa più.
 // Gli aggiornamenti fatti a elementi che esistevano già non si annullano.
 
+// RollbackReport è l'esito di un annullamento: quanto è stato eliminato e quanto è rimasto perché
+// toccato dopo l'import. NotReverted conta gli elementi già esistenti che l'import aveva solo aggiornato.
 type RollbackReport struct {
 	Deleted      int  `json:"deleted"`
 	Kept         int  `json:"kept"`

@@ -56,6 +56,9 @@ func (s *Service) Tree(ctx context.Context, tx pgx.Tx, actor engine.Actor, space
 	return s.Browse(ctx, tx, actor, spaceKey, TreeWindow{})
 }
 
+// TreeWindow sceglie quanto dell'albero caricare. Mode «branch» pagina sempre; «auto» pagina
+// solo se lo spazio supera 400 pagine; con altri valori si carica tutto. Parent e Search
+// restringono ai figli o ai titoli trovati, Page conta a blocchi di 40 voci da 0.
 type TreeWindow struct {
 	Mode, Parent, Search string
 	Page                 int

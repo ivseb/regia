@@ -39,6 +39,7 @@ type hashingReader struct {
 	n int64
 }
 
+// Read legge dall'origine e intanto calcola l'hash e la dimensione di ciò che passa.
 func (h *hashingReader) Read(p []byte) (int, error) {
 	n, err := h.r.Read(p)
 	h.h.Write(p[:n])

@@ -29,11 +29,13 @@ import (
 
 const (
 	// TypePage è il tipo delle pagine; SpaceKind il kind degli spazi di documentazione.
-	TypePage  = "page"
+	TypePage = "page"
+	// SpaceKind è il genere degli spazi di documentazione.
 	SpaceKind = "knowledge"
 
 	// Ruoli sull'elemento per i documenti controllati (gate e passi di approvazione).
 	RoleReviewer = "doc_reviewer"
+	// RoleApprover è il ruolo sul documento controllato di chi lo approva.
 	RoleApprover = "doc_approver"
 
 	// ApprovalSubject: soggetto delle richieste di approvazione dei documenti. Chi invia in
@@ -65,12 +67,15 @@ type LockedError struct {
 	Lock *Lock
 }
 
+// Error dice chi tiene il blocco e fino a che ora (fuso locale).
 func (e *LockedError) Error() string {
 	return fmt.Sprintf("%s sta modificando la pagina (blocco fino alle %s)", e.Lock.Name, e.Lock.ExpiresAt.Local().Format("15:04"))
 }
 
+// Unwrap fa sì che errors.Is(err, ErrLocked) valga per questo errore.
 func (e *LockedError) Unwrap() error { return ErrLocked }
 
+// Service gestisce spazi, pagine con versioni, bozze, documenti controllati e conferme di lettura.
 type Service struct {
 	eng   *engine.Service
 	files FileStore // allegati per export e import (SetFiles)

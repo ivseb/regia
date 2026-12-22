@@ -35,6 +35,8 @@ const (
 // Impostazioni del tenant
 // ---------------------------------------------------------------------
 
+// BudgetSettings sono le regole del budget gerarchico dell'organizzazione: granularità dei periodi, politica di fine periodo di partenza,
+// soglia oltre cui un trasferimento va approvato da un organo (centesimi) e preavviso in giorni sulla chiusura.
 type BudgetSettings struct {
 	PeriodGranularity      string `json:"period_granularity"` // year | semester | quarter | month
 	EndPolicy              string `json:"end_policy"`         // return | carry | lapse
@@ -47,6 +49,8 @@ type BudgetSettings struct {
 	ApprovalMode string `json:"approval_mode"`
 }
 
+// GetBudgetSettings legge le regole del budget; senza righe salvate valgono quelle di partenza (periodi annuali, residuo restituito,
+// ripartizione libera, preavviso 30 giorni, approvazione congiunta).
 func GetBudgetSettings(ctx context.Context, tx pgx.Tx) (BudgetSettings, error) {
 	st := BudgetSettings{PeriodGranularity: "year", EndPolicy: "return", TransferBodyKind: "investment_committee", FreeAllocation: true, WarnDays: 30, ApprovalMode: ApprovalTogether}
 	row, err := allocsql.New(tx).BudgetSettings(ctx)
@@ -61,6 +65,7 @@ func GetBudgetSettings(ctx context.Context, tx pgx.Tx) (BudgetSettings, error) {
 	return st, nil
 }
 
+// BudgetSettingsInput è la modifica delle regole del budget: un campo nil resta invariato; ClearThreshold toglie la soglia di approvazione.
 type BudgetSettingsInput struct {
 	PeriodGranularity      *string `json:"period_granularity"`
 	EndPolicy              *string `json:"end_policy"`
@@ -78,6 +83,7 @@ var (
 	bodyKinds     = map[string]bool{"investment_committee": true, "steering": true, "architecture_board": true, "cab": true, "other": true}
 )
 
+// UpdateBudgetSettings salva le regole del budget; serve il permesso di scrittura sulla finanza. Restituisce le regole aggiornate.
 func (s *Service) UpdateBudgetSettings(ctx context.Context, tx pgx.Tx, a engine.Actor, in BudgetSettingsInput) (BudgetSettings, error) {
 	if err := requireWrite(a); err != nil {
 		return BudgetSettings{}, err
@@ -140,6 +146,8 @@ func (s *Service) UpdateBudgetSettings(ctx context.Context, tx pgx.Tx, a engine.
 // Periodi
 // ---------------------------------------------------------------------
 
+// Period è un periodo del budget dentro un esercizio. Status è planning, open, closing o closed; DaysToClose è nil se è chiuso o già finito
+// e RootID, il nodo radice, lo vede solo la finanza.
 type Period struct {
 	ID           string     `json:"id"`
 	FiscalYearID string     `json:"fiscal_year_id"`

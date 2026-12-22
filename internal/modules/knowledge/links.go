@@ -94,6 +94,9 @@ type ProofPoint struct {
 	Decision bool      `json:"decision"`
 	Changed  bool      `json:"changed"`
 }
+
+// Document è una pagina collegata a un elemento: per link esplicito «documenta» o perché
+// citata nel testo (Via). Per i documenti controllati porta la versione approvata e i punti di prova.
 type Document struct {
 	Key             string       `json:"key"`
 	Title           string       `json:"title"`

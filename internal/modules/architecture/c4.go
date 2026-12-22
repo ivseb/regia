@@ -27,8 +27,11 @@ import (
 )
 
 const (
-	C4Context   = "c4_context"
+	// C4Context è il livello 1 del modello C4: il sistema nel suo contesto.
+	C4Context = "c4_context"
+	// C4Container è il livello 2 del modello C4: i contenitori che compongono il sistema.
 	C4Container = "c4_container"
+	// C4Component è il livello 3 del modello C4: i componenti dentro un contenitore.
 	C4Component = "c4_component"
 )
 

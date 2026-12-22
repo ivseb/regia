@@ -31,6 +31,7 @@ type Settings struct {
 	AlertThresholds []int  `json:"alert_thresholds"`
 }
 
+// GetSettings legge le impostazioni della finanza; senza righe salvate valgono quelle di partenza (base «residual», soglie di allerta all'80% e al 100%).
 func GetSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
 	st := Settings{PortfolioBasis: "residual", AlertThresholds: []int{80, 100}}
 	var err error
@@ -57,6 +58,7 @@ type SettingsInput struct {
 	AlertThresholds       *[]int  `json:"alert_thresholds"`
 }
 
+// UpdateSettings modifica le impostazioni della finanza; serve il permesso di scrittura sulla finanza. Il «prima» completo va nel registro d'audit.
 func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor, in SettingsInput) (Settings, error) {
 	if err := requireWrite(actor); err != nil {
 		return Settings{}, err

@@ -23,6 +23,8 @@ import (
 // Voci di costo
 // ---------------------------------------------------------------------
 
+// CostEntry è una voce di costo di un elemento, impegnato o consuntivo (Kind), con importo nella valuta della voce e nella valuta base
+// (centesimi) al cambio del giorno. Per le voci nate dalle ore compaiono persona, ore e tariffa. BudgetOverrun c'è solo nella risposta alla creazione.
 type CostEntry struct {
 	ID           string `json:"id"`
 	ElementID    string `json:"element_id"`
@@ -67,6 +69,7 @@ type CostFilter struct {
 	id         string // una sola voce (uso interno)
 }
 
+// CostPage è una pagina di voci di costo; Next è il cursore della successiva. I totali valgono per l'intera selezione, non per la pagina.
 type CostPage struct {
 	Items     []CostEntry `json:"items"`
 	Next      string      `json:"next,omitempty"`
@@ -76,6 +79,7 @@ type CostPage struct {
 	Committed int64       `json:"committed_base_cents"`
 }
 
+// Costs elenca le voci di costo secondo il filtro, a pagine (limite 100 se manca o supera 200); serve il permesso di lettura sulla finanza.
 func (s *Service) Costs(ctx context.Context, tx pgx.Tx, actor engine.Actor, f CostFilter) (*CostPage, error) {
 	if err := requireRead(actor); err != nil {
 		return nil, err
@@ -171,6 +175,9 @@ type CostInput struct {
 	Supplier      *string `json:"supplier"`
 }
 
+// CreateCost registra una voce di costo su un elemento; servono lettura e scrittura sulla finanza. Converte nella valuta base al cambio
+// del giorno (senza cambio è un errore) e rifiuta date in un periodo chiuso. Un riferimento esterno già usato è un duplicato.
+// La risposta segnala lo sforamento del budget approvato.
 func (s *Service) CreateCost(ctx context.Context, tx pgx.Tx, actor engine.Actor, in CostInput) (*CostEntry, error) {
 	if err := requireWrite(actor); err != nil {
 		return nil, err

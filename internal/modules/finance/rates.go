@@ -19,6 +19,7 @@ import (
 // Tariffe
 // ---------------------------------------------------------------------
 
+// Rate è una tariffa oraria (centesimi) per una persona o per un ruolo, valida in un intervallo di date; Uses conta le voci di costo calcolate con essa.
 type Rate struct {
 	ID          string  `json:"id"`
 	MemberID    *string `json:"member_id"`
@@ -32,6 +33,7 @@ type Rate struct {
 	Uses        int64   `json:"uses"` // voci di costo calcolate con questa tariffa
 }
 
+// Rates elenca le tariffe; serve il permesso di lettura sulla finanza.
 func (s *Service) Rates(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Rate, error) {
 	if err := requireRead(actor); err != nil {
 		return nil, err
@@ -48,6 +50,7 @@ func (s *Service) Rates(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]R
 	return out, nil
 }
 
+// RateInput è la creazione di una tariffa oraria (centesimi) per una persona o per un ruolo.
 type RateInput struct {
 	MemberID    *string `json:"member_id"`
 	RoleKey     *string `json:"role_key"`

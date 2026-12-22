@@ -86,6 +86,7 @@ type Link struct {
 	Target string `json:"target"`
 }
 
+// Comment è un commento dell'origine, con autore e data così come li riporta l'export.
 type Comment struct {
 	ID      string   `json:"id,omitempty"`
 	Author  *UserRef `json:"author,omitempty"`
@@ -93,6 +94,7 @@ type Comment struct {
 	Body    string   `json:"body"`
 }
 
+// Worklog è una registrazione di tempo dell'origine, in minuti.
 type Worklog struct {
 	ID      string   `json:"id,omitempty"`
 	Author  *UserRef `json:"author,omitempty"`
@@ -101,6 +103,7 @@ type Worklog struct {
 	Comment string   `json:"comment,omitempty"`
 }
 
+// Attachment è un allegato dell'origine; Size è in byte e URL è dove l'API lo rende scaricabile.
 type Attachment struct {
 	ID      string   `json:"id,omitempty"`
 	Name    string   `json:"name"`

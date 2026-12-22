@@ -30,8 +30,10 @@ const (
 	// FactRequired: documenti richiesti dal piano.
 	FactRequired = "required_documents"
 
+	// GateBlock è la modalità del cancello in cui un documento richiesto e non approvato blocca il passaggio di fase; è quella di partenza.
 	GateBlock = "block"
-	GateWarn  = "warn"
+	// GateWarn è la modalità del cancello in cui un documento mancante avvisa soltanto.
+	GateWarn = "warn"
 )
 
 // Service è il modulo del piano documentale.

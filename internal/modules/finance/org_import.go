@@ -39,6 +39,8 @@ type OrgImportRow struct {
 	Message string `json:"message,omitempty"`
 }
 
+// OrgImportReport è l'esito di un'importazione dell'organigramma da file: righe e conteggi per voci da creare, aggiornare, invariate ed errate.
+// Applied dice se è stata applicata o era solo una prova; SHA256 identifica il file letto.
 type OrgImportReport struct {
 	SHA256    string         `json:"sha256"`
 	Rows      []OrgImportRow `json:"rows"`

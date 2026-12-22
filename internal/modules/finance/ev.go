@@ -32,6 +32,8 @@ import (
 
 var pmRoles = []string{"pmo", "project_manager"}
 
+// Snapshot è la fotografia mensile dell'earned value di un progetto: valore pianificato (PV), maturato (EV) e costo reale (AC) con gli indici
+// CPI e SPI e le stime a finire, in centesimi. Manual è vero se la percentuale di completamento è stata indicata a mano.
 type Snapshot struct {
 	PeriodEnd  string    `json:"period_end"`
 	BACCents   int64     `json:"bac_cents"`
@@ -47,11 +49,14 @@ type Snapshot struct {
 	ComputedAt time.Time `json:"computed_at"`
 }
 
+// CurvePoint è un punto della curva del valore pianificato nel tempo.
 type CurvePoint struct {
 	Date    string `json:"date"`
 	PVCents int64  `json:"pv_cents"`
 }
 
+// Project è un progetto con earned value: il metodo, il budget di baseline (BAC), le ultime fotografie e la curva pianificata.
+// CanEdit dice se chi guarda può modificarlo.
 type Project struct {
 	ElementID        string       `json:"element_id"`
 	Key              string       `json:"key"`
@@ -355,6 +360,7 @@ func setEvBaseline(ctx context.Context, tx pgx.Tx, p *evPlan, elementID string, 
 	return nil
 }
 
+// SaveProject imposta l'earned value di un progetto; solo chi può modificarlo (canEditProject), altrimenti ErrForbidden.
 func (s *Service) SaveProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in ProjectInput) (*Project, error) {
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {
@@ -418,6 +424,8 @@ type SnapshotInput struct {
 	PercentComplete *float64 `json:"percent_complete"`
 }
 
+// TakeSnapshot scatta la fotografia dell'earned value alla data indicata (oggi se manca; non nel futuro). Per un mese già chiuso la fotografia
+// è a fine mese. Con una percentuale (0–100) il completamento è manuale. Solo chi può modificare il progetto.
 func (s *Service) TakeSnapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in SnapshotInput) (*Project, error) {
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {

@@ -45,6 +45,7 @@ func (q quarter) start() time.Time {
 // end è l'ultimo giorno del trimestre.
 func (q quarter) end() time.Time { return q.start().AddDate(0, 3, -1) }
 
+// String formatta il trimestre come «2027-Q1», il formato che parseQuarter rilegge.
 func (q quarter) String() string { return fmt.Sprintf("%04d-Q%d", q.year, q.n) }
 
 func (q quarter) before(o quarter) bool { return q.year < o.year || (q.year == o.year && q.n < o.n) }

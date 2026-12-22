@@ -32,12 +32,15 @@ const (
 	maxCommentRunes  = 20000
 )
 
+// Service gestisce commenti, menzioni e allegati degli elementi. Gli allegati
+// richiedono Files; senza, le operazioni sui file non sono disponibili.
 type Service struct {
 	eng       *engine.Service
 	Files     *FileStore // nil = allegati non disponibili
 	MaxUpload int64      // byte
 }
 
+// New costruisce il servizio; files può essere nil e maxUpload è in byte.
 func New(eng *engine.Service, files *FileStore, maxUpload int64) *Service {
 	return &Service{eng: eng, Files: files, MaxUpload: maxUpload}
 }

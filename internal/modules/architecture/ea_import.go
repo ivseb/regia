@@ -25,6 +25,7 @@ import (
 	"regia/internal/modules/architecture/internal/archsql"
 )
 
+// EAFormat è l'identificativo di versione del file di scambio del catalogo.
 const EAFormat = "regia.ea/v1"
 
 var capHeaders = map[string]string{
@@ -112,6 +113,7 @@ func (c *csvRows) getter(i int) func(string) string {
 	}
 }
 
+// EAImportRow è l'esito di una riga di importazione: Kind dice che cosa era e Line la riga del CSV; Outcome è created, updated o error.
 type EAImportRow struct {
 	Kind    string `json:"kind"` // capability | dependency | technology | relation_type
 	Line    int    `json:"line"`
@@ -120,6 +122,7 @@ type EAImportRow struct {
 	Message string `json:"message,omitempty"`
 }
 
+// EAImportReport è l'esito di un'importazione del catalogo, con i totali e una riga per voce; in prova (DryRun) non si salva nulla.
 type EAImportReport struct {
 	DryRun  bool          `json:"dry_run"`
 	Created int           `json:"created"`
@@ -161,6 +164,7 @@ func inSavepoint(ctx context.Context, tx pgx.Tx, fn func(pgx.Tx) (string, error)
 	return outcome, "", sp.Commit(ctx)
 }
 
+// EAImportInput è il contenuto da importare: un CSV (Kind capabilities o dependencies) oppure un catalogo JSON.
 type EAImportInput struct {
 	Kind string    `json:"kind"` // capabilities | dependencies (per il CSV)
 	CSV  string    `json:"csv"`

@@ -17,6 +17,7 @@ import (
 // Categorie e fonti di finanziamento
 // ---------------------------------------------------------------------
 
+// Category è una categoria di costo; Nature è capex o opex e Sourcing dice se il costo è interno o esterno.
 type Category struct {
 	ID       string  `json:"id"`
 	Name     string  `json:"name"`
@@ -27,6 +28,7 @@ type Category struct {
 	Active   bool    `json:"active"`
 }
 
+// Categories elenca le categorie di costo, anche quelle disattivate; elenco vuoto, mai nil, in caso di errore.
 func (s *Service) Categories(ctx context.Context, tx pgx.Tx) ([]Category, error) {
 	rows, err := structuresql.New(tx).Categories(ctx)
 	if err != nil {
@@ -39,6 +41,7 @@ func (s *Service) Categories(ctx context.Context, tx pgx.Tx) ([]Category, error)
 	return out, nil
 }
 
+// CategoryInput è la creazione o la modifica di una categoria: un campo nil resta invariato.
 type CategoryInput struct {
 	Name     *string `json:"name"`
 	Code     *string `json:"code"`
@@ -89,6 +92,8 @@ func applyCategoryInput(ctx context.Context, tx pgx.Tx, id string, c *Category, 
 	return nil
 }
 
+// SaveCategory crea (id vuoto) o modifica una categoria di costo; serve il permesso di scrittura sulla finanza.
+// In creazione valgono opex, interna e attiva se non indicato.
 func (s *Service) SaveCategory(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in CategoryInput) (*Category, error) {
 	if err := requireWrite(actor); err != nil {
 		return nil, err
@@ -124,6 +129,7 @@ func (s *Service) SaveCategory(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return &c, s.audTyped(ctx, tx, actor, action, "cost_category", c.ID, categoryAudit{Nature: c.Nature, Sourcing: c.Sourcing, Active: c.Active})
 }
 
+// FundingSource è una fonte di finanziamento a cui si imputa il budget.
 type FundingSource struct {
 	ID     string  `json:"id"`
 	Name   string  `json:"name"`
@@ -131,6 +137,7 @@ type FundingSource struct {
 	Active bool    `json:"active"`
 }
 
+// FundingSources elenca le fonti di finanziamento, anche quelle disattivate.
 func (s *Service) FundingSources(ctx context.Context, tx pgx.Tx) ([]FundingSource, error) {
 	rows, err := structuresql.New(tx).FundingSources(ctx)
 	if err != nil {
@@ -143,6 +150,7 @@ func (s *Service) FundingSources(ctx context.Context, tx pgx.Tx) ([]FundingSourc
 	return out, nil
 }
 
+// CreateFundingSource crea una fonte di finanziamento attiva; il nome è obbligatorio, il codice facoltativo. Serve il permesso di scrittura sulla finanza.
 func (s *Service) CreateFundingSource(ctx context.Context, tx pgx.Tx, actor engine.Actor, name, code string) (*FundingSource, error) {
 	if err := requireWrite(actor); err != nil {
 		return nil, err
@@ -216,12 +224,14 @@ func (s *Service) UpdateFundingSource(ctx context.Context, tx pgx.Tx, actor engi
 // Cambi
 // ---------------------------------------------------------------------
 
+// ExchangeRate è un cambio storico: dal giorno ValidOn una unità della valuta vale RateToBase unità della valuta base.
 type ExchangeRate struct {
 	Currency   string  `json:"currency"`
 	ValidOn    string  `json:"valid_on"`
 	RateToBase float64 `json:"rate_to_base"` // 1 unità della valuta = rate_to_base unità della valuta base
 }
 
+// ExchangeRates elenca i cambi storici di una valuta.
 func (s *Service) ExchangeRates(ctx context.Context, tx pgx.Tx, currency string) ([]ExchangeRate, error) {
 	rows, err := structuresql.New(tx).ExchangeRates(ctx, currency)
 	if err != nil {

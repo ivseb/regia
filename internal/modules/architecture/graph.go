@@ -23,6 +23,7 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
+// Node è un elemento del grafo del catalogo, con criticità, classificazione TIME, team e la più vicina data di fine supporto delle sue tecnologie.
 type Node struct {
 	ID            string  `json:"id"`
 	Key           string  `json:"key"`
@@ -42,6 +43,7 @@ type Node struct {
 	EndOfSupport *string `json:"end_of_support,omitempty"`
 }
 
+// Edge è una relazione del grafo, dall'origine alla destinazione secondo il verso del suo tipo.
 type Edge struct {
 	ID     string         `json:"id"`
 	Type   string         `json:"type"`
@@ -50,6 +52,7 @@ type Edge struct {
 	Attrs  map[string]any `json:"attrs,omitempty"`
 }
 
+// EdgeType è un tipo di relazione presente nel grafo, con i due nomi e la direzione dell'impatto (forward, reverse, none).
 type EdgeType struct {
 	Key             string `json:"key"`
 	OutwardName     string `json:"outward_name"`
@@ -58,6 +61,7 @@ type EdgeType struct {
 	ImpactDirection string `json:"impact_direction"`
 }
 
+// Graph è il grafo del catalogo: elementi, relazioni e le tabelle di tipi e team per filtrarlo.
 type Graph struct {
 	Nodes     []Node     `json:"nodes"`
 	Edges     []Edge     `json:"edges"`
@@ -66,6 +70,7 @@ type Graph struct {
 	Teams     []NamedKey `json:"teams"`
 }
 
+// NamedKey è una voce chiave–nome dei filtri del grafo.
 type NamedKey struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
@@ -169,6 +174,7 @@ func graphEdges(ctx context.Context, q *archsql.Queries, nodeIDs []string) ([]Ed
 	return edges, nil
 }
 
+// Graph legge l'intero grafo del catalogo; serve il permesso di lettura del catalogo.
 func (s *Service) Graph(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Graph, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
@@ -179,6 +185,8 @@ func (s *Service) Graph(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Gr
 // ---------------------------------------------------------------------------
 // Analisi d'impatto
 
+// ImpactItem è un elemento raggiunto da un'analisi d'impatto, al Level di distanza dalla radice; Via è la relazione con il livello precedente e
+// Path le chiavi del percorso più breve.
 type ImpactItem struct {
 	Level       int     `json:"level"`
 	ID          string  `json:"id"`
@@ -197,6 +205,8 @@ type ImpactItem struct {
 	Path []string `json:"path"`
 }
 
+// ImpactResult è l'esito di un'analisi d'impatto da un elemento: Direction è dependents (chi dipende) o dependencies (da chi dipende).
+// Cycles conta gli archi che tornano su un elemento già raggiunto, cioè le dipendenze circolari.
 type ImpactResult struct {
 	Root      Node         `json:"root"`
 	Direction string       `json:"direction"` // dependents | dependencies

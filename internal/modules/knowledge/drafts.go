@@ -35,6 +35,7 @@ func draftOf(r knowledgesql.GetDraftRow) Draft {
 		Revision: int(r.Revision), BaseVersion: int(r.BaseVersion), Updated: r.UpdatedAt}
 }
 
+// Drafts elenca le bozze private di chi chiama, solo degli spazi in cui oggi può scrivere.
 func (s *Service) Drafts(ctx context.Context, tx pgx.Tx, a engine.Actor) ([]Draft, error) {
 	spaces, err := s.Spaces(ctx, tx, a)
 	if err != nil {
@@ -57,6 +58,8 @@ func (s *Service) Drafts(ctx context.Context, tx pgx.Tx, a engine.Actor) ([]Draf
 	return list, nil
 }
 
+// Draft legge una bozza di chi chiama; ErrNotFound se è di un altro. Con lock la riga si
+// blocca per la transazione. Serve il diritto di scrittura sullo spazio.
 func (s *Service) Draft(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, lock bool) (Draft, error) {
 	q := knowledgesql.New(tx)
 	var row knowledgesql.GetDraftRow
@@ -90,6 +93,9 @@ func (s *Service) Draft(ctx context.Context, tx pgx.Tx, a engine.Actor, id strin
 	return d, nil
 }
 
+// WriteDraft crea (id vuoto) o aggiorna una bozza privata. In aggiornamento ErrStale se la
+// revisione non è quella corrente; in creazione la bozza su una pagina esistente vale solo
+// se la versione di base è ancora quella in vigore. Restituisce la bozza riletta.
 func (s *Service) WriteDraft(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, in Draft) (Draft, error) {
 	if id != "" {
 		d, err := s.Draft(ctx, tx, a, id, true)
@@ -176,6 +182,7 @@ func (s *Service) prepareNewDraft(ctx context.Context, tx pgx.Tx, a engine.Actor
 	return nil, nil
 }
 
+// DiscardDraft elimina la bozza alla revisione indicata; ErrStale se nel frattempo è cambiata o non c'è più.
 func (s *Service) DiscardDraft(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, revision int) error {
 	rev, err := sqlval.Int32(revision)
 	if err != nil {
@@ -188,6 +195,9 @@ func (s *Service) DiscardDraft(ctx context.Context, tx pgx.Tx, a engine.Actor, i
 	return err
 }
 
+// PublishDraft pubblica la bozza come nuova pagina o come nuova versione della pagina di
+// partenza, poi la elimina. ErrStale se la revisione non è quella corrente o la pagina è
+// cambiata dopo la base.
 func (s *Service) PublishDraft(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, revision int) (*PageView, error) {
 	d, err := s.Draft(ctx, tx, a, id, true)
 	if err != nil {

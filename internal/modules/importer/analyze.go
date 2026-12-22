@@ -12,11 +12,13 @@ import (
 // Analisi: cosa c'è nell'origine (tipi, stati, persone, campi, sprint) con i conteggi.
 // È la base della mappatura e si ricalcola quando cambiano i ruoli delle colonne.
 
+// NameCount è un valore d'origine (progetto, tipo, priorità, etichetta) con il numero di elementi in cui compare.
 type NameCount struct {
 	Name  string `json:"name"`
 	Count int    `json:"count"`
 }
 
+// StateInfo è uno stato dell'origine con i conteggi e i tipi in cui compare, base della mappatura sulle fasi di Regia.
 type StateInfo struct {
 	Name     string   `json:"name"`
 	Count    int      `json:"count"`
@@ -24,6 +26,7 @@ type StateInfo struct {
 	Types    []string `json:"types"`              // tipi d'origine in cui compare
 }
 
+// UserInfo è una persona citata nell'origine, da abbinare a un membro di Regia; Count somma elementi, commenti e ore.
 type UserInfo struct {
 	Ref   string `json:"ref"`
 	Name  string `json:"name"`
@@ -31,6 +34,7 @@ type UserInfo struct {
 	Count int    `json:"count"` // elementi, commenti e ore in cui compare
 }
 
+// FieldInfo è un campo dell'origine con i valori d'esempio e il tipo di dato dedotto da quelli.
 type FieldInfo struct {
 	Name     string   `json:"name"`
 	Count    int      `json:"count"`    // elementi con un valore
@@ -40,6 +44,7 @@ type FieldInfo struct {
 	Multi    bool     `json:"multi"`
 }
 
+// SprintRow è uno sprint dell'origine con gli elementi che contiene e quanti sono ancora aperti.
 type SprintRow struct {
 	Name  string `json:"name"`
 	Count int    `json:"count"`
@@ -49,6 +54,8 @@ type SprintRow struct {
 	End   string `json:"end,omitempty"`
 }
 
+// Analysis è la fotografia dell'origine (tipi, stati, persone, campi, sprint, collegamenti) con i conteggi.
+// Serve a proporre la mappatura e si ricalcola quando cambiano i ruoli delle colonne.
 type Analysis struct {
 	System      string      `json:"system"`
 	Format      string      `json:"format"`

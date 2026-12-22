@@ -17,6 +17,8 @@ import (
 // Esercizi
 // ---------------------------------------------------------------------
 
+// FiscalYear è un esercizio fiscale con il plafond e i totali dei budget (centesimi): AllocatedCents sono i budget approvati,
+// RequestedCents quelli in lavorazione, ResidualCents il plafond meno gli approvati (nil senza plafond).
 type FiscalYear struct {
 	ID            string `json:"id"`
 	Name          string `json:"name"`
@@ -31,6 +33,7 @@ type FiscalYear struct {
 	Budgets        int    `json:"budgets"`
 }
 
+// FiscalYears elenca gli esercizi con i totali calcolati.
 func (s *Service) FiscalYears(ctx context.Context, tx pgx.Tx) ([]FiscalYear, error) {
 	rows, err := structuresql.New(tx).FiscalYears(ctx)
 	if err != nil {
@@ -49,6 +52,7 @@ func (s *Service) FiscalYears(ctx context.Context, tx pgx.Tx) ([]FiscalYear, err
 	return out, nil
 }
 
+// FiscalYearInput è la creazione o la modifica di un esercizio: un campo nil resta invariato; ClearEnvelope toglie il plafond.
 type FiscalYearInput struct {
 	Name          *string `json:"name"`
 	Start         *string `json:"start_date"`

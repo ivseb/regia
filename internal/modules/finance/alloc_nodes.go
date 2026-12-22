@@ -318,6 +318,9 @@ type NodePatch struct {
 	CostCategoryID *string `json:"cost_category_id"`
 }
 
+// PatchNode cambia politica di fine periodo, nota, archiviazione o categoria di costo di un nodo, in un periodo ancora scrivibile.
+// Chi non è della finanza può agire solo sui nodi sotto un padre su cui può ripartire e non può toccare la politica di fine periodo.
+// L'archiviazione è rifiutata se il nodo non è archiviabile.
 func (s *Service) PatchNode(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, in NodePatch) (*Node, error) {
 	q := allocsql.New(tx)
 	parent, err := q.AllocationParent(ctx, id)

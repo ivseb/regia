@@ -22,6 +22,8 @@ import (
 // Esecuzioni: prova, conferma, annullamento
 // ---------------------------------------------------------------------
 
+// Run è una esecuzione di importazione di costi o ore da un foglio, con le righe lette, buone, errate e duplicate.
+// Status è preview, done, rolled_back o failed.
 type Run struct {
 	ID         string       `json:"id"`
 	Target     string       `json:"target"`
